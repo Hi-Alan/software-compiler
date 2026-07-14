@@ -1,0 +1,6 @@
+    public function destroy({{ .Model.Name }} ${{ .Controller.Parameter }}): Response
+    {
+        ${{ .Controller.Parameter }}->delete();
+
+        return response()->noContent();
+    }

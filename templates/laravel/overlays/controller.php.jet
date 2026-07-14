@@ -3,65 +3,23 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+{{- if .Controller.HasCreate }}
 use App\Http\Requests\{{ .Model.Name }}\Store{{ .Model.Name }}Request;
+{{- end }}
+{{- if .Controller.HasUpdate }}
 use App\Http\Requests\{{ .Model.Name }}\Update{{ .Model.Name }}Request;
+{{- end }}
 use App\Http\Resources\{{ .Model.Name }}Resource;
 use App\Models\{{ .Model.Name }};
+{{- if .Controller.HasList }}
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+{{- end }}
+{{- if .Controller.HasDelete }}
 use Illuminate\Http\Response;
+{{- end }}
 
 class {{ .Controller.Name }} extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $query = {{ .Model.Name }}::query();
-        if ($search = $request->query('search')) {
-            $query->where('{{ .Controller.SearchCol }}', 'like', '%'.$search.'%');
-        }
-
-        return {{ .Model.Name }}Resource::collection(
-            $query->orderByDesc('id')->paginate(20)
-        );
-    }
-
-    public function store(Store{{ .Model.Name }}Request $request): {{ .Model.Name }}Resource
-    {
-        $data = $request->validated();
-{{- range .Controller.FieldMaps }}
-        if (array_key_exists('{{ .From }}', $data)) {
-            $data['{{ .To }}'] = $data['{{ .From }}'];
-            unset($data['{{ .From }}']);
-        }
-{{- end }}
-        ${{ .Controller.Parameter }} = {{ .Model.Name }}::create($data);
-
-        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
-    }
-
-    public function show({{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
-    {
-        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
-    }
-
-    public function update(Update{{ .Model.Name }}Request $request, {{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
-    {
-        $data = $request->validated();
-{{- range .Controller.FieldMaps }}
-        if (array_key_exists('{{ .From }}', $data)) {
-            $data['{{ .To }}'] = $data['{{ .From }}'];
-            unset($data['{{ .From }}']);
-        }
-{{- end }}
-        ${{ .Controller.Parameter }}->update($data);
-
-        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
-    }
-
-    public function destroy({{ .Model.Name }} ${{ .Controller.Parameter }}): Response
-    {
-        ${{ .Controller.Parameter }}->delete();
-
-        return response()->noContent();
-    }
+{{ .Controller.MethodsBody -}}
 }

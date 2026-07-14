@@ -1,0 +1,1 @@
+            $table->foreignId('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }}->constrained('{{ .FKTable }}')->cascadeOnDelete();

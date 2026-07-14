@@ -18,7 +18,7 @@ class {{ .Name }} extends FormRequest
     {
         return [
 {{- range .Rules }}
-            '{{ .Field }}' => [{{ range i, r := .Rules }}{{ if i > 0 }}, {{ end }}'{{ r }}'{{ end }}],
+            '{{ .Field }}' => [{{ .RulesBody }}],
 {{- end }}
         ];
     }

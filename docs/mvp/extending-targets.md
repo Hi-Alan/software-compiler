@@ -9,9 +9,31 @@
 | Business IR / schemas/business | 通常否 |
 | portable Target IR (`internal/tir`) | **仅当语义不足**（新 column type、新 page kind 等） |
 | Lower (`internal/pass/lower.go`) | 仅当需产出新语义字段 |
-| **Renderer + templates + 注册** | **是（主路径）** |
+| **Renderer + templates + `registry.yaml`** | **是（主路径）** |
 
 框架 DSL（Eloquent、Validation 字符串、UI 组件库）只允许出现在 Renderer / templates。
+
+## 在现有 Target 上扩展（不改 Go）
+
+官方 laravel / vue overlays 使用 **配置驱动碎片组合**：
+
+1. 在 `templates/<target>/overlays/` 下新增碎片（如 `methods/export.php.jet`、`fields/money/form_item.vue.jet`）
+2. 在同目录 [`registry.yaml`](../../templates/laravel/overlays/registry.yaml) 注册语义键 → 碎片路径
+3. 重新编译；**无需修改 Go**
+
+| registry 段 | 驱动源 | 作用 |
+|-------------|--------|------|
+| `actions` / `action_methods` | `endpoints[].actions` | Controller method 碎片 + 路由 `only` 方言名 |
+| `columns` | schema 列派生类型 | Migration 列碎片 |
+| `constraints` | `validation.*.constraints[].kind` | Form Request 规则碎片 |
+| `widgets` / `field_*` | `pages[].fields[].type` | Vue 表单控件与 setup 碎片 |
+
+引擎在组合前会 **Resolve + Preflight**：未注册或文件缺失时以 `scc overlay:` 前缀报错并列出已知键。
+
+新增 endpoint action 或字段类型时：
+
+- **仅目标框架表现变化** → 只加碎片 + registry 行
+- **可移植语义（多 Target 共用）** → 先扩展 TIR / Lower，再为各 Target 补 registry
 
 ## 检查清单：新增后端 Target（例：nestjs）
 
@@ -29,7 +51,7 @@
 2. **模板资产**
    - 添加 `templates/nestjs/{skeleton,overlays}/`
    - 目录约定与 Laravel 相同：`render.TargetPaths(templatesRoot, "nestjs")`
-   - MVP 官方 Target 的 overlay 使用 Jet（`*.jet`）；其他 Target 可自选模板技术，只要实现 `Render` 契约即可
+   - MVP 官方 Target 的 overlay 使用 Jet（`*.jet`）+ `registry.yaml` 碎片注册；其他 Target 可自选模板技术，只要实现 `Render` 契约即可
 
 3. **注册进编译管线**
    - 在 `internal/compile/compile.go`（或 CLI）增加 blank import：

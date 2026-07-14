@@ -1,9 +1,6 @@
 package laravel
 
 import (
-	"fmt"
-	"strings"
-
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -20,14 +17,15 @@ type viewModel struct {
 }
 
 type migTable struct {
-	Name    string
-	Columns []migColumn
-	Indexes []tir.Index
+	Name        string
+	Columns     []migColumn
+	Indexes     []tir.Index
+	ColumnsBody string
 }
 
 type migColumn struct {
 	Name       string
-	Type       string // string | enum | foreignId | timestamp | id
+	Type       string // string | enum | foreignId | timestamp | id — registry key
 	Nullable   bool
 	EnumValues []string
 	FKTable    string
@@ -49,11 +47,18 @@ type modelRelationVM struct {
 }
 
 type controllerVM struct {
-	Name       string
-	Model      string
-	Parameter  string
-	FieldMaps  []fieldMap // semantic → physical for create/update
-	SearchCol  string
+	Name        string
+	Model       string
+	Parameter   string
+	FieldMaps   []fieldMap
+	SearchCol   string
+	Actions     []string
+	MethodsBody string
+	HasList     bool
+	HasCreate   bool
+	HasGet      bool
+	HasUpdate   bool
+	HasDelete   bool
 }
 
 type fieldMap struct {
@@ -76,8 +81,8 @@ type formRequestVM struct {
 }
 
 type validationRuleVM struct {
-	Field string
-	Rules []string
+	Field     string
+	RulesBody string
 }
 
 type apiResourceVM struct {
@@ -92,36 +97,13 @@ type apiResourceFieldVM struct {
 
 func buildViewModel(backend *tir.BackendIR) *viewModel {
 	vm := &viewModel{App: backend.App}
-	resByName := map[string]tir.Resource{}
-	for _, r := range backend.Resources {
-		resByName[r.Name] = r
-	}
-
 	for _, t := range backend.Schema.Tables {
 		vm.Tables = append(vm.Tables, toMigTable(t))
 	}
-
 	for _, r := range backend.Resources {
 		vm.Models = append(vm.Models, toModel(r))
 		vm.APIResources = append(vm.APIResources, toAPIResource(r))
 	}
-
-	for _, ep := range backend.Endpoints {
-		res := resByName[ep.Resource]
-		ctrlName := ep.Resource + "Controller"
-		vm.Controllers = append(vm.Controllers, toController(ep, res))
-		vm.Routes = append(vm.Routes, routeVM{
-			Path:       ep.Path,
-			Controller: ctrlName,
-			Parameter:  ep.Parameter,
-			Only:       mapActionsToLaravel(ep.Actions),
-		})
-		vm.Requests = append(vm.Requests,
-			toFormRequest(ep, "store", ep.Validation.Create),
-			toFormRequest(ep, "update", ep.Validation.Update),
-		)
-	}
-
 	return vm
 }
 
@@ -189,6 +171,21 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 		Model:     ep.Resource,
 		Parameter: ep.Parameter,
 		SearchCol: "name",
+		Actions:   append([]string(nil), ep.Actions...),
+	}
+	for _, a := range ep.Actions {
+		switch a {
+		case "list":
+			c.HasList = true
+		case "create":
+			c.HasCreate = true
+		case "get":
+			c.HasGet = true
+		case "update":
+			c.HasUpdate = true
+		case "delete":
+			c.HasDelete = true
+		}
 	}
 	for _, f := range res.Fields {
 		if f.Name != f.Column {
@@ -203,52 +200,11 @@ func toFormRequest(ep tir.Endpoint, action string, fields []tir.FieldConstraints
 	if action == "update" {
 		prefix = "Update"
 	}
-	req := formRequestVM{
+	return formRequestVM{
 		Name:   prefix + ep.Resource + "Request",
 		Entity: ep.Resource,
 		Action: action,
 	}
-	for _, fc := range fields {
-		req.Rules = append(req.Rules, validationRuleVM{
-			Field: fc.Field,
-			Rules: constraintsToLaravel(fc.Constraints),
-		})
-	}
-	return req
-}
-
-func constraintsToLaravel(cs []tir.Constraint) []string {
-	hasRequired := false
-	for _, c := range cs {
-		if c.Kind == "required" {
-			hasRequired = true
-			break
-		}
-	}
-	var rules []string
-	if hasRequired {
-		rules = append(rules, "required")
-	} else {
-		rules = append(rules, "nullable")
-	}
-	for _, c := range cs {
-		switch c.Kind {
-		case "required":
-			// already handled
-		case "string":
-			rules = append(rules, "string")
-			if c.Max > 0 {
-				rules = append(rules, fmt.Sprintf("max:%d", c.Max))
-			}
-		case "enum":
-			rules = append(rules, "string", "in:"+strings.Join(c.Values, ","))
-		case "integer":
-			rules = append(rules, "integer")
-		case "exists":
-			rules = append(rules, fmt.Sprintf("exists:%s,%s", c.Table, c.Column))
-		}
-	}
-	return rules
 }
 
 func toAPIResource(r tir.Resource) apiResourceVM {
@@ -259,18 +215,41 @@ func toAPIResource(r tir.Resource) apiResourceVM {
 	return out
 }
 
-func mapActionsToLaravel(actions []string) []string {
-	m := map[string]string{
-		"list":   "index",
-		"create": "store",
-		"get":    "show",
-		"update": "update",
-		"delete": "destroy",
-	}
-	var out []string
+func hasAction(actions []string, want string) bool {
 	for _, a := range actions {
-		if v, ok := m[a]; ok {
-			out = append(out, v)
+		if a == want {
+			return true
+		}
+	}
+	return false
+}
+
+func findModelVM(vm *viewModel, name string) *modelVM {
+	for i := range vm.Models {
+		if vm.Models[i].Name == name {
+			return &vm.Models[i]
+		}
+	}
+	return nil
+}
+
+func columnTypes(cols []migColumn) []string {
+	out := make([]string, len(cols))
+	for i, c := range cols {
+		out[i] = c.Type
+	}
+	return out
+}
+
+func constraintKinds(fields []tir.FieldConstraints) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, f := range fields {
+		for _, c := range f.Constraints {
+			if !seen[c.Kind] {
+				seen[c.Kind] = true
+				out = append(out, c.Kind)
+			}
 		}
 	}
 	return out

@@ -1,0 +1,14 @@
+    public function store(Store{{ .Model.Name }}Request $request): {{ .Model.Name }}Resource
+    {
+        $data = $request->validated();
+{{- range .Controller.FieldMaps }}
+        if (array_key_exists('{{ .From }}', $data)) {
+            $data['{{ .To }}'] = $data['{{ .From }}'];
+            unset($data['{{ .From }}']);
+        }
+{{- end }}
+        ${{ .Controller.Parameter }} = {{ .Model.Name }}::create($data);
+
+        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
+    }
+

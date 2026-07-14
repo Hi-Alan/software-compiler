@@ -9,20 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('{{ .Name }}', function (Blueprint $table) {
-{{- range .Columns }}
-{{- if .Type == "id" }}
-            $table->id();
-{{- else if .Type == "timestamp" }}
-{{- else if .Type == "string" }}
-            $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
-{{- else if .Type == "enum" }}
-            $table->enum('{{ .Name }}', [{{ range i, v := .EnumValues }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}]){{ if .Nullable }}->nullable(){{ end }};
-{{- else if .Type == "foreignId" }}
-            $table->foreignId('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }}->constrained('{{ .FKTable }}')->cascadeOnDelete();
-{{- else }}
-            $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
-{{- end }}
-{{- end }}
+{{ .ColumnsBody }}
             $table->timestamps();
 {{- range .Indexes }}
 {{- if .Unique }}

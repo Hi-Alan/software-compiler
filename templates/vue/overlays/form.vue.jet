@@ -2,13 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }} } from '@/api/{{ .API }}'
-{{ hasRef := false }}
-{{- range .Fields }}
-{{- if .Type == "reference" }}
-{{ hasRef = true }}
-{{- end }}
-{{- end }}
-{{- if hasRef }}
+{{- if .HasReference }}
 import http from '@/api/http'
 {{- end }}
 
@@ -19,22 +13,10 @@ const isEdit = computed(() => !!id.value)
 const saving = ref(false)
 
 const form = reactive<Record<string, any>>({
-{{- range .Fields }}
-  {{ .Name }}: {{ if .Type == "reference" }}null{{ else if .Type == "enum" && len(.Values) > 0 }}'{{ .Values[0] }}'{{ else }}''{{ end }},
-{{- end }}
+{{ .InitBody }}
 })
 
-{{- range .Fields }}
-{{- if .Type == "reference" }}
-const {{ .Name }}Options = ref<{ label: string; value: number }[]>([])
-async function load_{{ .Name }}() {
-  const { data } = await http.get('/api/{{ .TargetAPI }}', { params: { per_page: 100 } })
-  const items = data.data ?? data
-  {{ .Name }}Options.value = items.map((x: any) => ({ label: x.name, value: x.id }))
-}
-{{- end }}
-{{- end }}
-
+{{ .SetupBody }}
 async function load() {
   if (!id.value) return
   const { data } = await get{{ .Entity }}(Number(id.value))
@@ -58,11 +40,7 @@ async function submit() {
 }
 
 onMounted(async () => {
-{{- range .Fields }}
-{{- if .Type == "reference" }}
-  await load_{{ .Name }}()
-{{- end }}
-{{- end }}
+{{ .MountBody }}
   await load()
 })
 </script>
@@ -71,21 +49,7 @@ onMounted(async () => {
   <div style="max-width:640px">
     <h2>{{ .Label }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
     <t-form @submit.prevent="submit">
-{{- range .Fields }}
-      <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
-{{- if .Type == "enum" }}
-        <t-select v-model="form.{{ .Name }}" clearable>
-{{- range .Values }}
-          <t-option value="{{ . }}" label="{{ . }}" />
-{{- end }}
-        </t-select>
-{{- else if .Type == "reference" }}
-        <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ .TargetLabel }}" />
-{{- else }}
-        <t-input v-model="form.{{ .Name }}" />
-{{- end }}
-      </t-form-item>
-{{- end }}
+{{ .WidgetsBody }}
       <t-form-item>
         <t-space>
           <t-button theme="primary" type="submit" :loading="saving">保存</t-button>

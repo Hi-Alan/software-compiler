@@ -1,0 +1,7 @@
+const {{ .Name }}Options = ref<{ label: string; value: number }[]>([])
+async function load_{{ .Name }}() {
+  const { data } = await http.get('/api/{{ .TargetAPI }}', { params: { per_page: 100 } })
+  const items = data.data ?? data
+  {{ .Name }}Options.value = items.map((x: any) => ({ label: x.name, value: x.id }))
+}
+

@@ -1,0 +1,5 @@
+    public function show({{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
+    {
+        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
+    }
+

@@ -31,7 +31,7 @@ go run ./cmd/scc compile examples/crm -o output
 # 可选：--backend laravel --frontend vue-tdesign
 ```
 
-模板资产在仓库根 [`templates/`](../../templates/)（`laravel|vue/{skeleton,overlays}`）；overlay 使用 [Jet](https://github.com/CloudyKit/jet)（`*.jet`），Go Renderer 只读盘填模板，不 embed。HTML 转义已关闭（生成源码而非 HTML 页）。
+模板资产在仓库根 [`templates/`](../../templates/)（`laravel|vue/{skeleton,overlays}`）；overlay 使用 [Jet](https://github.com/CloudyKit/jet)（`*.jet`），并由 [`registry.yaml`](../../templates/laravel/overlays/registry.yaml) 将 IR 语义键映射到碎片模板。Go Renderer 只做通用 Resolve / Preflight / 预渲染组合，**扩展 action / 字段类型 / 约束不改 Go**。HTML 转义已关闭（生成源码而非 HTML 页）。
 
 ## 边界原则
 
@@ -82,11 +82,11 @@ Renderer 从 portable IR **本地派生** view-model（框架词法仅出现于�
 | 产物 | 约定 |
 |------|------|
 | Model | 物理列 `$fillable` + `casts()` + Eloquent 关系方法 |
-| Form Request | 语义字段名校验；结构化约束 → Laravel rule 字符串 |
+| Form Request | 语义字段名校验；`constraints` registry → 规则碎片（按 IR validation） |
 | API Resource | JSON 键用语义名；`reference` 映射物理属性 |
-| Controller | 校验后将语义字段映射到物理列再 create/update |
-| Migration | `reference` → `foreignId()->constrained()`；表按 FK 拓扑序 |
-| routes/scc_api.php | `apiResource` + `parameters` + `only`（由 rest_resource 派生） |
+| Controller | `actions` registry → method 碎片；仅生成 IR 声明的 actions；校验后语义→物理列再 create/update |
+| Migration | `columns` registry；`reference` 派生为 `foreignId` 键后查碎片；表按 FK 拓扑序 |
+| routes/scc_api.php | `apiResource` + `parameters` + `only`（`action_methods` 方言映射） |
 
 共享入口约定：**骨架只 require/import，旁路 `scc_*` 由 overlay 整文件覆写**。
 
@@ -96,7 +96,7 @@ Renderer 从 portable IR **本地派生** view-model（框架词法仅出现于�
 
 | 产物 | 约定 |
 |------|------|
-| 表单 | `reference` → `t-select`；语义字段名提交 API |
+| 表单 | `widgets` / `field_init` / `field_setup` / `field_mount` registry 按字段 type 组合；语义字段名提交 API |
 | 菜单 | 抽象 `icon` key → TDesign 图标名 |
 | router / menu | `scc_*` overlay 整文件覆写 |
 

@@ -1,0 +1,7 @@
+      <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
+        <t-select v-model="form.{{ .Name }}" clearable>
+{{- range .Values }}
+          <t-option value="{{ . }}" label="{{ . }}" />
+{{- end }}
+        </t-select>
+      </t-form-item>
