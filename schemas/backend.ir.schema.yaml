@@ -1,0 +1,93 @@
+# Backend Target IR Schema (portable)
+
+type: object
+required: [version, target, app, schema, resources, endpoints]
+properties:
+  version: { type: string }
+  target: { type: string, description: Selected backend renderer name }
+  app:
+    type: object
+    properties:
+      name: { type: string }
+      title: { type: string }
+  schema:
+    type: object
+    required: [tables]
+    properties:
+      tables:
+        type: array
+        items:
+          type: object
+          required: [name, columns]
+          properties:
+            name: { type: string }
+            columns:
+              type: array
+              items:
+                type: object
+                required: [name, type]
+                properties:
+                  name: { type: string }
+                  type: { type: string, enum: [id, string, enum, reference, timestamp] }
+                  nullable: { type: boolean }
+                  enum_values:
+                    type: array
+                    items: { type: string }
+                  ref_table: { type: string }
+                  ref_column: { type: string }
+                  field: { type: string }
+            indexes:
+              type: array
+              items:
+                type: object
+                properties:
+                  columns:
+                    type: array
+                    items: { type: string }
+                  unique: { type: boolean }
+                  name: { type: string }
+  resources:
+    type: array
+    items:
+      type: object
+      required: [name, table, fields]
+      properties:
+        name: { type: string }
+        table: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [name, column, type]
+            properties:
+              name: { type: string }
+              column: { type: string }
+              type: { type: string }
+        relations:
+          type: array
+          items:
+            type: object
+            required: [name, kind, target, fk]
+            properties:
+              name: { type: string }
+              kind: { type: string, enum: [reference, collection] }
+              target: { type: string }
+              fk: { type: string }
+  endpoints:
+    type: array
+    items:
+      type: object
+      required: [resource, style, path, parameter, actions, validation]
+      properties:
+        resource: { type: string }
+        style: { type: string, enum: [rest_resource] }
+        path: { type: string }
+        parameter: { type: string }
+        actions:
+          type: array
+          items: { type: string, enum: [list, create, get, update, delete] }
+        validation:
+          type: object
+          properties:
+            create: { type: array }
+            update: { type: array }

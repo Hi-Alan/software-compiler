@@ -1,0 +1,57 @@
+# Business IR Schema (MVP subset)
+
+type: object
+required: [version, app, entities]
+properties:
+  version:
+    type: string
+  app:
+    type: object
+    required: [name, title]
+    properties:
+      name: { type: string }
+      title: { type: string }
+  entities:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [name, label, fields, patterns]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        patterns:
+          type: array
+          items: { type: string, enum: [crud] }
+        list_columns:
+          type: array
+          items: { type: string }
+          description: Presentation hint (convention); not a UI target
+        form_fields:
+          type: array
+          items: { type: string }
+          description: Presentation hint (convention); not a UI target
+        fields:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [string, enum, reference] }
+              required: { type: boolean }
+              label: { type: string }
+              values:
+                type: array
+                items: { type: string }
+              target: { type: string }
+        relations:
+          type: array
+          items:
+            type: object
+            required: [name, type, target]
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [collection, reference] }
+              target: { type: string }

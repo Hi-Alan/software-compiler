@@ -1,0 +1,134 @@
+version: "0.1"
+target: vue-tdesign
+app:
+    name: crm
+    title: CRM
+menus:
+    - title: 客户
+      path: /customers
+      icon: entity
+    - title: 联系人
+      path: /contacts
+      icon: entity
+pages:
+    - kind: list
+      entity: Customer
+      label: 客户
+      path: /customers
+      api: customers
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: phone
+          label: 电话
+          type: string
+        - name: level
+          label: 等级
+          type: enum
+      search: name
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/create
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+          required: false
+        - name: level
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - normal
+            - vip
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/:id/edit
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+          required: false
+        - name: level
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - normal
+            - vip
+    - kind: list
+      entity: Contact
+      label: 联系人
+      path: /contacts
+      api: contacts
+      columns:
+        - name: name
+          label: 姓名
+          type: string
+        - name: email
+          label: 邮箱
+          type: string
+        - name: customer
+          label: 所属客户
+          type: reference
+      search: name
+    - kind: form
+      entity: Contact
+      label: 联系人
+      path: /contacts/create
+      api: contacts
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: email
+          label: 邮箱
+          type: string
+          required: false
+        - name: customer
+          label: 所属客户
+          type: reference
+          required: false
+          target_api: customers
+          target_label: 客户
+    - kind: form
+      entity: Contact
+      label: 联系人
+      path: /contacts/:id/edit
+      api: contacts
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: email
+          label: 邮箱
+          type: string
+          required: false
+        - name: customer
+          label: 所属客户
+          type: reference
+          required: false
+          target_api: customers
+          target_label: 客户
+apis:
+    - name: customers
+      entity: Customer
+      base: /api/customers
+    - name: contacts
+      entity: Contact
+      base: /api/contacts

@@ -1,0 +1,42 @@
+{{ define "migration.php.tmpl" }}<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('{{ .Name }}', function (Blueprint $table) {
+{{- range .Columns }}
+{{- if eq .Type "id" }}
+            $table->id();
+{{- else if eq .Type "timestamp" }}
+{{- else if eq .Type "string" }}
+            $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
+{{- else if eq .Type "enum" }}
+            $table->enum('{{ .Name }}', [{{ range $i, $v := .EnumValues }}{{ if $i }}, {{ end }}'{{ $v }}'{{ end }}]){{ if .Nullable }}->nullable(){{ end }};
+{{- else if eq .Type "foreignId" }}
+            $table->foreignId('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }}->constrained('{{ .FKTable }}')->cascadeOnDelete();
+{{- else }}
+            $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
+{{- end }}
+{{- end }}
+            $table->timestamps();
+{{- range .Indexes }}
+{{- if .Unique }}
+            $table->unique([{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}'{{ $c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
+{{- else }}
+            $table->index([{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}'{{ $c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
+{{- end }}
+{{- end }}
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('{{ .Name }}');
+    }
+};
+{{ end }}

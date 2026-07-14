@@ -1,0 +1,54 @@
+{{ define "list.vue.tmpl" }}<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { list{{ .Entity }}, remove{{ .Entity }} } from '@/api/{{ .API }}'
+
+const router = useRouter()
+const loading = ref(false)
+const keyword = ref('')
+const rows = ref<any[]>([])
+
+const columns = [
+{{- range .Columns }}
+  { colKey: '{{ .Name }}', title: '{{ .Label }}' },
+{{- end }}
+  { colKey: 'ops', title: '操作', width: 160 },
+]
+
+async function load() {
+  loading.value = true
+  try {
+    const { data } = await list{{ .Entity }}({ search: keyword.value || undefined })
+    rows.value = data.data ?? data
+  } finally {
+    loading.value = false
+  }
+}
+
+async function onDelete(row: any) {
+  await remove{{ .Entity }}(row.id)
+  await load()
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <div style="display:flex;gap:12px;margin-bottom:16px;align-items:center">
+      <h2 style="margin:0;flex:1">{{ .Label }}列表</h2>
+      <t-input v-model="keyword" placeholder="搜索名称" style="width:220px" clearable @enter="load" />
+      <t-button theme="default" @click="load">搜索</t-button>
+      <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
+    </div>
+    <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
+      <template #ops="{ row }">
+        <t-space>
+          <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+          <t-link theme="danger" @click="onDelete(row)">删除</t-link>
+        </t-space>
+      </template>
+    </t-table>
+  </div>
+</template>
+{{ end }}

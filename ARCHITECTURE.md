@@ -371,17 +371,17 @@ Renderer：
 
 ```
 Business
-
-↓
-
-Business IR
-
-↓
-
-Target IR
-
-↓
-
+        │
+        ▼
+Business IR          ← 技术无关（实体 / 字段 / 关系 / pattern）
+        │
+        ▼
+Target IR            ← 可移植语义（schema / resource / endpoint / page）
+        │
+        ▼
+Target-specific Renderer + templates
+        │
+        ▼
 Code
 ```
 
@@ -389,23 +389,24 @@ Code
 
 ```
 Business
-
-↓
-
+        │
+        ▼
 Template
-
-↓
-
+        │
+        ▼
 Code
 ```
 
-双 IR：
+也不是「每 Target 一份互不兼容的 codegen 配置直接当 IR」。
 
-意味着：
+双 IR 意味着：
 
-Business 永远保持稳定。
+- **Business IR** 永远保持业务语义稳定，不含 ORM / 框架 DSL。
+- **Target IR** 是可移植中间层；框架词法（Eloquent、`apiResource`、Validation 字符串、TDesign 控件）**只存在于 Renderer / templates**。
+- 扩展新 Target：实现 Renderer + 注册 + templates；仅当语义不足时扩展 TIR 形状。
+- Business 稳定；Renderer 可以增加。
 
-Renderer 可以无限增加。
+> MVP 现状与目标：见 [MVP.md](MVP.md)、[docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)。
 
 ---
 

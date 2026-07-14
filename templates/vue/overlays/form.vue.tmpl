@@ -1,0 +1,93 @@
+{{ define "form.vue.tmpl" }}<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }} } from '@/api/{{ .API }}'
+{{- $hasRef := false }}{{ range .Fields }}{{ if eq .Type "reference" }}{{ $hasRef = true }}{{ end }}{{ end }}
+{{- if $hasRef }}
+import http from '@/api/http'
+{{- end }}
+
+const route = useRoute()
+const router = useRouter()
+const id = computed(() => route.params.id as string | undefined)
+const isEdit = computed(() => !!id.value)
+const saving = ref(false)
+
+const form = reactive<Record<string, any>>({
+{{- range .Fields }}
+  {{ .Name }}: {{ if eq .Type "reference" }}null{{ else if and (eq .Type "enum") (gt (len .Values) 0) }}'{{ index .Values 0 }}'{{ else }}''{{ end }},
+{{- end }}
+})
+
+{{- range .Fields }}
+{{- if eq .Type "reference" }}
+const {{ .Name }}Options = ref<{ label: string; value: number }[]>([])
+async function load_{{ .Name }}() {
+  const { data } = await http.get('/api/{{ .TargetAPI }}', { params: { per_page: 100 } })
+  const items = data.data ?? data
+  {{ .Name }}Options.value = items.map((x: any) => ({ label: x.name, value: x.id }))
+}
+{{- end }}
+{{- end }}
+
+async function load() {
+  if (!id.value) return
+  const { data } = await get{{ .Entity }}(Number(id.value))
+{{- range .Fields }}
+  form.{{ .Name }} = data.{{ .Name }}
+{{- end }}
+}
+
+async function submit() {
+  saving.value = true
+  try {
+    if (id.value) {
+      await update{{ .Entity }}(Number(id.value), form)
+    } else {
+      await create{{ .Entity }}(form)
+    }
+    router.push('/{{ .API }}')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(async () => {
+{{- range .Fields }}
+{{- if eq .Type "reference" }}
+  await load_{{ .Name }}()
+{{- end }}
+{{- end }}
+  await load()
+})
+</script>
+
+<template>
+  <div style="max-width:640px">
+    <h2>{{ .Label }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
+    <t-form @submit.prevent="submit">
+{{- range .Fields }}
+      <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
+{{- if eq .Type "enum" }}
+        <t-select v-model="form.{{ .Name }}" clearable>
+{{- range .Values }}
+          <t-option value="{{ . }}" label="{{ . }}" />
+{{- end }}
+        </t-select>
+{{- else if eq .Type "reference" }}
+        <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ .TargetLabel }}" />
+{{- else }}
+        <t-input v-model="form.{{ .Name }}" />
+{{- end }}
+      </t-form-item>
+{{- end }}
+      <t-form-item>
+        <t-space>
+          <t-button theme="primary" type="submit" :loading="saving">保存</t-button>
+          <t-button variant="outline" @click="router.back()">取消</t-button>
+        </t-space>
+      </t-form-item>
+    </t-form>
+  </div>
+</template>
+{{ end }}

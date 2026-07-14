@@ -1,0 +1,63 @@
+# Frontend Target IR Schema (portable)
+
+type: object
+required: [version, target, app, menus, pages, apis]
+properties:
+  version: { type: string }
+  target: { type: string, description: Selected frontend renderer name }
+  app:
+    type: object
+    properties:
+      name: { type: string }
+      title: { type: string }
+  menus:
+    type: array
+    items:
+      type: object
+      properties:
+        title: { type: string }
+        path: { type: string }
+        icon: { type: string, description: Abstract icon key (e.g. entity) }
+  pages:
+    type: array
+    items:
+      type: object
+      required: [kind, entity, path, api]
+      properties:
+        kind: { type: string, enum: [list, form] }
+        entity: { type: string }
+        label: { type: string }
+        path: { type: string }
+        api: { type: string }
+        search: { type: string }
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              label: { type: string }
+              type: { type: string, enum: [string, enum, reference] }
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              label: { type: string }
+              type: { type: string, enum: [string, enum, reference] }
+              required: { type: boolean }
+              values:
+                type: array
+                items: { type: string }
+              target_api: { type: string }
+              target_label: { type: string }
+  apis:
+    type: array
+    items:
+      type: object
+      required: [name, entity, base]
+      properties:
+        name: { type: string }
+        entity: { type: string }
+        base: { type: string }

@@ -1,0 +1,155 @@
+package tir
+
+// BackendIR is the portable backend target IR (framework-agnostic).
+type BackendIR struct {
+	Version   string     `yaml:"version"`
+	Target    string     `yaml:"target"` // selected renderer name
+	App       AppMeta    `yaml:"app"`
+	Schema    Schema     `yaml:"schema"`
+	Resources []Resource `yaml:"resources"`
+	Endpoints []Endpoint `yaml:"endpoints"`
+}
+
+// FrontendIR is the portable frontend target IR (framework-agnostic).
+type FrontendIR struct {
+	Version string  `yaml:"version"`
+	Target  string  `yaml:"target"` // selected renderer name
+	App     AppMeta `yaml:"app"`
+	Menus   []Menu  `yaml:"menus"`
+	Pages   []Page  `yaml:"pages"`
+	Apis    []API   `yaml:"apis"`
+}
+
+// AppMeta is shared app metadata on target IR.
+type AppMeta struct {
+	Name  string `yaml:"name"`
+	Title string `yaml:"title"`
+}
+
+// Schema holds portable database schema semantics.
+type Schema struct {
+	Tables []Table `yaml:"tables"`
+}
+
+// Table describes a DB table with semantic column types.
+type Table struct {
+	Name    string   `yaml:"name"`
+	Columns []Column `yaml:"columns"`
+	Indexes []Index  `yaml:"indexes,omitempty"`
+}
+
+// Column types: id | string | enum | reference | timestamp
+type Column struct {
+	Name       string   `yaml:"name"`
+	Type       string   `yaml:"type"`
+	Nullable   bool     `yaml:"nullable"`
+	EnumValues []string `yaml:"enum_values,omitempty"`
+	RefTable   string   `yaml:"ref_table,omitempty"`
+	RefColumn  string   `yaml:"ref_column,omitempty"`
+	Field      string   `yaml:"field,omitempty"` // logical field name (for reference columns)
+}
+
+// Index describes a table index.
+type Index struct {
+	Columns []string `yaml:"columns"`
+	Unique  bool     `yaml:"unique,omitempty"`
+	Name    string   `yaml:"name,omitempty"`
+}
+
+// Resource is an API-facing entity resource (not a framework JsonResource).
+type Resource struct {
+	Name      string             `yaml:"name"`
+	Table     string             `yaml:"table"`
+	Fields    []ResourceField    `yaml:"fields"`
+	Relations []ResourceRelation `yaml:"relations,omitempty"`
+}
+
+// ResourceField maps logical API names to physical columns.
+type ResourceField struct {
+	Name   string `yaml:"name"`
+	Column string `yaml:"column"`
+	Type   string `yaml:"type"` // string | enum | reference | id | timestamp
+}
+
+// ResourceRelation kinds: reference | collection
+type ResourceRelation struct {
+	Name   string `yaml:"name"`
+	Kind   string `yaml:"kind"`
+	Target string `yaml:"target"`
+	FK     string `yaml:"fk"`
+}
+
+// Endpoint describes a REST resource endpoint with structured validation.
+type Endpoint struct {
+	Resource   string             `yaml:"resource"`
+	Style      string             `yaml:"style"` // rest_resource
+	Path       string             `yaml:"path"`
+	Parameter  string             `yaml:"parameter"`
+	Actions    []string           `yaml:"actions"` // list, create, get, update, delete
+	Validation EndpointValidation `yaml:"validation"`
+}
+
+// EndpointValidation holds create/update field constraints.
+type EndpointValidation struct {
+	Create []FieldConstraints `yaml:"create"`
+	Update []FieldConstraints `yaml:"update"`
+}
+
+// FieldConstraints is a field plus structured constraints.
+type FieldConstraints struct {
+	Field       string       `yaml:"field"`
+	Constraints []Constraint `yaml:"constraints"`
+}
+
+// Constraint kinds: required | string | enum | integer | exists
+type Constraint struct {
+	Kind   string   `yaml:"kind"`
+	Max    int      `yaml:"max,omitempty"`
+	Values []string `yaml:"values,omitempty"`
+	Table  string   `yaml:"table,omitempty"`
+	Column string   `yaml:"column,omitempty"`
+}
+
+// Menu describes a sidebar menu entry. Icon is an abstract key (e.g. entity).
+type Menu struct {
+	Title string `yaml:"title"`
+	Path  string `yaml:"path"`
+	Icon  string `yaml:"icon"`
+}
+
+// Page describes a frontend page.
+type Page struct {
+	Kind    string      `yaml:"kind"`
+	Entity  string      `yaml:"entity"`
+	Label   string      `yaml:"label"`
+	Path    string      `yaml:"path"`
+	API     string      `yaml:"api"`
+	Columns []PageCol   `yaml:"columns,omitempty"`
+	Fields  []PageField `yaml:"fields,omitempty"`
+	Search  string      `yaml:"search,omitempty"`
+}
+
+// PageCol is a list column.
+type PageCol struct {
+	Name  string `yaml:"name"`
+	Label string `yaml:"label"`
+	Type  string `yaml:"type"`
+}
+
+// PageField is a form field. Types: string | enum | reference
+type PageField struct {
+	Name        string   `yaml:"name"`
+	Label       string   `yaml:"label"`
+	Type        string   `yaml:"type"`
+	Required    bool     `yaml:"required"`
+	Values      []string `yaml:"values,omitempty"`
+	TargetAPI   string   `yaml:"target_api,omitempty"`
+	TargetLabel string   `yaml:"target_label,omitempty"`
+}
+
+// API describes a frontend API client.
+type API struct {
+	Name   string `yaml:"name"`
+	Entity string `yaml:"entity"`
+	Base   string `yaml:"base"`
+}

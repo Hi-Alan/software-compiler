@@ -1,0 +1,6 @@
+{{ define "scc_menu.ts.tmpl" }}export const menus = [
+{{- range .Menus }}
+  { title: '{{ .Title }}', path: '{{ .Path }}', icon: '{{ .Icon }}' },
+{{- end }}
+]
+{{ end }}

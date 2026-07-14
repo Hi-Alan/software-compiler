@@ -1,0 +1,130 @@
+# Software Compiler
+
+> Compile Business into Software.
+
+Software Compiler 是一个面向 AI 时代的软件编译器。
+
+它不是 Low-Code，也不是代码生成器，而是将**业务模型**编译成为企业软件。
+
+最终目标：
+
+```
+Business Model
+↓
+Business DSL
+↓
+Business IR
+↓
+Compiler
+↓
+Backend / Frontend / Workflow / AI Agent
+↓
+Deployable Enterprise Software
+```
+
+---
+
+# Why
+
+今天的大模型已经可以写代码。真正困难的是把企业业务准确、稳定地描述出来。
+
+Software Compiler 希望解决：
+
+> 软件开发不是生成代码，而是编译业务。
+
+详见 [MANIFESTO.md](MANIFESTO.md)、[PHILOSOPHY.md](PHILOSOPHY.md)、[ARCHITECTURE.md](ARCHITECTURE.md)。
+
+---
+
+# MVP（当前）
+
+**范围：** IR ⇒ Code（从手写 Business IR 起步），业务样例为客户与联系人管理。
+
+**技术目标：** Go 编译器 → Laravel + Vue(TDesign) + MySQL。
+
+**不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现。
+
+```
+examples/crm/business.ir.yaml
+        │
+        ▼
+   Normalize / Relation（enrichment）
+        │
+        ▼
+   Lower → portable Target IR
+        │
+        ▼
+ output/ir/*.ir.yaml
+        │
+        ▼
+ Renderer Registry（laravel / vue-tdesign）
+        │
+        ▼
+ output/backend + output/frontend
+```
+
+### Dual IR（本 MVP 兑现）
+
+| 层 | 职责 |
+|----|------|
+| **Business IR** | 业务实体 / 字段 / 关系 / pattern；技术无关（`reference` / `collection`） |
+| **Target IR** | 可移植语义中间层（schema / resource / endpoint / page）；不含框架 DSL |
+| **Renderer** | 唯一允许出现框架词法（Eloquent、Laravel Validation、TDesign） |
+
+扩展新 Target：实现 Renderer + 注册 + `templates/` 目录；语义不足时再扩展 TIR。见 [docs/mvp/extending-targets.md](docs/mvp/extending-targets.md)。
+
+### 快速开始
+
+```bash
+# 编译 CRM 样例
+go run ./cmd/scc compile examples/crm -o output
+
+# 可选：指定 target（默认 laravel + vue-tdesign）
+go run ./cmd/scc compile examples/crm -o output --backend laravel --frontend vue-tdesign
+
+# 启动 MySQL
+docker compose up -d
+
+# 后端
+cd output/backend && cp .env.example .env
+composer install && php artisan key:generate && php artisan migrate && php artisan serve
+
+# 前端（另开终端）
+cd output/frontend && npm install && npm run dev
+```
+
+无 Docker 时：`output/backend` 可用 SQLite（`DB_CONNECTION=sqlite` + `touch database/database.sqlite`）。
+
+文档：[docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)
+
+### 目录结构
+
+```
+SoftwareCompiler/
+├── cmd/scc/                 # CLI
+├── internal/
+│   ├── bir/                 # Business IR
+│   ├── tir/                 # portable Target IR
+│   ├── pass/                # Compiler passes + enrichment
+│   ├── render/              # engine + registry + laravel/vue
+│   └── compile/             # Pipeline
+├── templates/
+│   ├── laravel/{skeleton,overlays}
+│   └── vue/{skeleton,overlays}
+├── schemas/                 # IR YAML schema
+├── examples/crm/            # 手写 Business IR
+├── testdata/crm/            # Target IR golden
+├── docs/mvp/                # MVP 说明
+└── docker-compose.yml       # MySQL
+```
+
+---
+
+# Design Philosophy（摘要）
+
+- **Business First** — 业务优先于技术栈
+- **Dual IR** — Business IR → portable Target IR → Target-specific Renderer → Code
+- **Pattern 一等公民** — MVP 仅实现 `crud`
+- **Convention over Configuration** — 缺省由 Pass / enrichment 补全
+
+MVP 成功后再完善完整规范与更多 Pattern。

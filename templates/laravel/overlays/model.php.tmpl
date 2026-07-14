@@ -1,0 +1,42 @@
+{{ define "model.php.tmpl" }}<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class {{ .Name }} extends Model
+{
+    protected $table = '{{ .Table }}';
+
+    protected $fillable = [{{ quoteList .Fillable }}];
+
+{{- if .Casts }}
+
+    protected function casts(): array
+    {
+        return [
+{{- range $k, $v := .Casts }}
+            '{{ $k }}' => '{{ $v }}',
+{{- end }}
+        ];
+    }
+{{- end }}
+{{- range .Relations }}
+{{- if eq .Type "hasMany" }}
+
+    public function {{ .Name }}(): HasMany
+    {
+        return $this->hasMany({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- else if eq .Type "belongsTo" }}
+
+    public function {{ .Name }}(): BelongsTo
+    {
+        return $this->belongsTo({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- end }}
+{{- end }}
+}
+{{ end }}

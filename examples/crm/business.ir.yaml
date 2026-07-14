@@ -1,0 +1,23 @@
+version: "0.1"
+app:
+  name: crm
+  title: CRM
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: level, type: enum, values: [normal, vip], label: 等级 }
+    relations:
+      - { name: contacts, type: collection, target: Contact }
+    patterns: [crud]
+
+  - name: Contact
+    label: 联系人
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: email, type: string, label: 邮箱 }
+      - { name: customer, type: reference, target: Customer, label: 所属客户 }
+    patterns: [crud]

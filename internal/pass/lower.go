@@ -1,0 +1,331 @@
+package pass
+
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/bir"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
+)
+
+var crudActions = []string{"list", "create", "get", "update", "delete"}
+
+// LowerOptions selects renderer names stamped onto Target IR.
+type LowerOptions struct {
+	BackendTarget  string
+	FrontendTarget string
+}
+
+// LowerToTargetPass converts enriched Business IR into portable Backend + Frontend Target IR.
+func LowerToTargetPass(doc *bir.Document, enr *Enrichment, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
+	if opts.BackendTarget == "" {
+		opts.BackendTarget = "laravel"
+	}
+	if opts.FrontendTarget == "" {
+		opts.FrontendTarget = "vue-tdesign"
+	}
+	if enr == nil {
+		return nil, nil, fmt.Errorf("enrichment is required")
+	}
+
+	backend := &tir.BackendIR{
+		Version: doc.Version,
+		Target:  opts.BackendTarget,
+		App:     tir.AppMeta{Name: doc.App.Name, Title: doc.App.Title},
+	}
+	frontend := &tir.FrontendIR{
+		Version: doc.Version,
+		Target:  opts.FrontendTarget,
+		App:     tir.AppMeta{Name: doc.App.Name, Title: doc.App.Title},
+	}
+
+	entityByName := map[string]bir.Entity{}
+	for _, e := range doc.Entities {
+		entityByName[e.Name] = e
+	}
+
+	var tables []tir.Table
+
+	for _, e := range doc.Entities {
+		if !hasPattern(e, "crud") {
+			continue
+		}
+
+		searchField := "name"
+		table := buildTable(e, enr, searchField)
+		tables = append(tables, table)
+
+		res := buildResource(e, enr)
+		backend.Resources = append(backend.Resources, res)
+
+		path := ResourcePath(e.Name)
+		param := ToSnake(e.Name)
+		backend.Endpoints = append(backend.Endpoints, tir.Endpoint{
+			Resource:   e.Name,
+			Style:      "rest_resource",
+			Path:       path,
+			Parameter:  param,
+			Actions:    append([]string{}, crudActions...),
+			Validation: buildValidation(e, enr),
+		})
+
+		apiName := path
+		frontend.Apis = append(frontend.Apis, tir.API{
+			Name:   apiName,
+			Entity: e.Name,
+			Base:   "/api/" + path,
+		})
+		frontend.Menus = append(frontend.Menus, tir.Menu{
+			Title: e.Label,
+			Path:  "/" + path,
+			Icon:  "entity",
+		})
+
+		listPage := tir.Page{
+			Kind:   "list",
+			Entity: e.Name,
+			Label:  e.Label,
+			Path:   "/" + path,
+			API:    apiName,
+			Search: searchField,
+		}
+		for _, colName := range e.ListCols {
+			f := findField(e, colName)
+			if f == nil {
+				continue
+			}
+			listPage.Columns = append(listPage.Columns, tir.PageCol{
+				Name:  f.Name,
+				Label: fieldLabel(*f),
+				Type:  f.Type,
+			})
+		}
+		frontend.Pages = append(frontend.Pages, listPage)
+
+		createForm := tir.Page{
+			Kind:   "form",
+			Entity: e.Name,
+			Label:  e.Label,
+			Path:   "/" + path + "/create",
+			API:    apiName,
+		}
+		editForm := tir.Page{
+			Kind:   "form",
+			Entity: e.Name,
+			Label:  e.Label,
+			Path:   "/" + path + "/:id/edit",
+			API:    apiName,
+		}
+		for _, fname := range e.FormFields {
+			f := findField(e, fname)
+			if f == nil {
+				continue
+			}
+			pf := tir.PageField{
+				Name:     f.Name,
+				Label:    fieldLabel(*f),
+				Type:     f.Type,
+				Required: f.Required,
+				Values:   f.Values,
+			}
+			if f.Type == "reference" {
+				pf.TargetAPI = ResourcePath(f.Target)
+				if t, ok := entityByName[f.Target]; ok {
+					pf.TargetLabel = t.Label
+				}
+			}
+			createForm.Fields = append(createForm.Fields, pf)
+			editForm.Fields = append(editForm.Fields, pf)
+		}
+		frontend.Pages = append(frontend.Pages, createForm, editForm)
+	}
+
+	ordered, err := orderTablesByFK(tables)
+	if err != nil {
+		return nil, nil, err
+	}
+	backend.Schema.Tables = ordered
+
+	return backend, frontend, nil
+}
+
+func hasPattern(e bir.Entity, name string) bool {
+	for _, p := range e.Patterns {
+		if p == name {
+			return true
+		}
+	}
+	return false
+}
+
+func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
+	t := tir.Table{Name: enr.TableFor(e.Name)}
+	t.Columns = append(t.Columns, tir.Column{Name: "id", Type: "id", Nullable: false, Field: "id"})
+	for _, f := range e.Fields {
+		colName := enr.ColumnFor(e.Name, f.Name)
+		col := tir.Column{Name: colName, Nullable: !f.Required, Field: f.Name}
+		switch f.Type {
+		case "string":
+			col.Type = "string"
+		case "enum":
+			col.Type = "enum"
+			col.EnumValues = f.Values
+		case "reference":
+			col.Type = "reference"
+			col.RefTable = enr.TableFor(f.Target)
+			col.RefColumn = "id"
+		default:
+			col.Type = "string"
+		}
+		t.Columns = append(t.Columns, col)
+	}
+	t.Columns = append(t.Columns,
+		tir.Column{Name: "created_at", Type: "timestamp", Nullable: true, Field: "created_at"},
+		tir.Column{Name: "updated_at", Type: "timestamp", Nullable: true, Field: "updated_at"},
+	)
+
+	if findField(e, searchField) != nil {
+		t.Indexes = append(t.Indexes, tir.Index{Columns: []string{enr.ColumnFor(e.Name, searchField)}})
+	}
+	return t
+}
+
+func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
+	res := tir.Resource{
+		Name:  e.Name,
+		Table: enr.TableFor(e.Name),
+	}
+	res.Fields = append(res.Fields, tir.ResourceField{Name: "id", Column: "id", Type: "id"})
+	for _, fname := range e.FormFields {
+		f := findField(e, fname)
+		if f == nil {
+			continue
+		}
+		res.Fields = append(res.Fields, tir.ResourceField{
+			Name:   f.Name,
+			Column: enr.ColumnFor(e.Name, f.Name),
+			Type:   f.Type,
+		})
+	}
+	res.Fields = append(res.Fields,
+		tir.ResourceField{Name: "created_at", Column: "created_at", Type: "timestamp"},
+		tir.ResourceField{Name: "updated_at", Column: "updated_at", Type: "timestamp"},
+	)
+
+	for _, r := range e.Relations {
+		if r.Type == "collection" {
+			res.Relations = append(res.Relations, tir.ResourceRelation{
+				Name:   r.Name,
+				Kind:   "collection",
+				Target: r.Target,
+				FK:     enr.CollectionFK[e.Name][r.Name],
+			})
+		}
+	}
+	for _, f := range e.Fields {
+		if f.Type == "reference" {
+			res.Relations = append(res.Relations, tir.ResourceRelation{
+				Name:   f.Name,
+				Kind:   "reference",
+				Target: f.Target,
+				FK:     enr.ColumnFor(e.Name, f.Name),
+			})
+		}
+	}
+	return res
+}
+
+func buildValidation(e bir.Entity, enr *Enrichment) tir.EndpointValidation {
+	var create, update []tir.FieldConstraints
+	for _, f := range e.Fields {
+		c := fieldConstraints(f, enr)
+		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c})
+		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c})
+	}
+	return tir.EndpointValidation{Create: create, Update: update}
+}
+
+func fieldConstraints(f bir.Field, enr *Enrichment) []tir.Constraint {
+	var out []tir.Constraint
+	if f.Required {
+		out = append(out, tir.Constraint{Kind: "required"})
+	}
+	switch f.Type {
+	case "string":
+		out = append(out, tir.Constraint{Kind: "string", Max: 255})
+	case "enum":
+		out = append(out, tir.Constraint{Kind: "enum", Values: append([]string{}, f.Values...)})
+	case "reference":
+		out = append(out,
+			tir.Constraint{Kind: "integer"},
+			tir.Constraint{Kind: "exists", Table: enr.TableFor(f.Target), Column: "id"},
+		)
+	default:
+		out = append(out, tir.Constraint{Kind: "string", Max: 255})
+	}
+	return out
+}
+
+// orderTablesByFK topological-sorts tables so FK parents come first.
+func orderTablesByFK(tables []tir.Table) ([]tir.Table, error) {
+	byName := map[string]tir.Table{}
+	deps := map[string]map[string]bool{}
+	for _, t := range tables {
+		byName[t.Name] = t
+		deps[t.Name] = map[string]bool{}
+		for _, c := range t.Columns {
+			if c.Type == "reference" && c.RefTable != "" && c.RefTable != t.Name {
+				deps[t.Name][c.RefTable] = true
+			}
+		}
+	}
+
+	var ordered []tir.Table
+	visited := map[string]bool{}
+	visiting := map[string]bool{}
+
+	var visit func(name string) error
+	visit = func(name string) error {
+		if visited[name] {
+			return nil
+		}
+		if visiting[name] {
+			return fmt.Errorf("cyclic foreign key dependency involving %s", name)
+		}
+		visiting[name] = true
+		for dep := range deps[name] {
+			if _, ok := byName[dep]; !ok {
+				continue
+			}
+			if err := visit(dep); err != nil {
+				return err
+			}
+		}
+		visiting[name] = false
+		visited[name] = true
+		ordered = append(ordered, byName[name])
+		return nil
+	}
+
+	for _, t := range tables {
+		if err := visit(t.Name); err != nil {
+			return nil, err
+		}
+	}
+	return ordered, nil
+}
+
+func findField(e bir.Entity, name string) *bir.Field {
+	for i := range e.Fields {
+		if e.Fields[i].Name == name {
+			return &e.Fields[i]
+		}
+	}
+	return nil
+}
+
+func fieldLabel(f bir.Field) string {
+	if f.Label != "" {
+		return f.Label
+	}
+	return f.Name
+}
