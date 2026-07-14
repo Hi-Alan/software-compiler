@@ -37,7 +37,7 @@ flowchart TD
 
 阅读顺序即上表顺序：BOSE 立论，BCT 给出机制，POEA 沉淀资产，AAC 界定人机边界。
 
-理论层之下另有规范设计文档：[BM-Spec](BM-SPEC.md) 回答 Business Model 的表达力与复杂度问题，给出四层语言架构（Kernel / Pattern / Expression / Escape）、声明式函数注入机制与规范构建方法论，是 BCT 开放问题 1、3 的设计答案。
+理论层之下另有规范设计文档：[BM-Spec](BM-SPEC.md) 回答 Business Model 的表达力与复杂度问题，给出四层语言架构（Kernel / Pattern / Expression / Escape）、能力注册表（Function / Service + 发现接口）与规范构建方法论，是 BCT 开放问题 1、3 的设计答案。
 
 ---
 
@@ -109,8 +109,11 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | Business Engineer | 学派设想的新职业角色：设计与审计 Business Model 的人 | BOSE |
 | Kernel | Business Model 语言的极小内核：实体/字段/关系/约束元模型 | BM-Spec |
 | Expression | 受限表达式语言：非图灵完备、无副作用、保证终止 | BM-Spec |
-| Declared Function | 声明式外部函数：契约（签名/纯度/确定性/意图）在模型内，实现在模型外 | BM-Spec |
-| Projection Degradation | 投影降级：含外部函数的规则显式收缩为部分层执行 | BM-Spec |
+| Capability Registry | 能力注册表：统一登记 Function / Service 的契约，供编译器与建模环节发现 | BM-Spec |
+| Declared Function | 声明式计算/校验函数：契约在模型内，实现在模型外；可进入 Expression | BM-Spec |
+| Declared Service | 声明式系统服务：允许副作用；用于 Workflow / Action / Agent，默认禁止进入 Expression | BM-Spec |
+| Capability Catalog | 能力发现接口：list / get / resolve / search，暴露清单与详细用法 | BM-Spec |
+| Projection Degradation | 投影降级：含外部能力的规则或动作显式收缩为部分层执行 | BM-Spec |
 
 ---
 

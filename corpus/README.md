@@ -1,0 +1,79 @@
+# Corpus：Business Model 规范的语料库
+
+> 规范建设从语料清点开始，而不是从写 schema 开始。 —— [BM-SPEC §4.1](../theory/BM-SPEC.md)
+
+本目录是 [BM-SPEC §4.1 语料驱动设计（Corpus-driven）](../theory/BM-SPEC.md) 的落地：选取若干真实企业系统，把其业务机制**逐条清点**，强制归类到四层语言架构（Kernel / Pattern / Expression / Escape）之一，无法归类的记为**缺口（Gap）**。
+
+产出两个东西：
+
+1. **Kernel 概念清单的经验依据**——规范的每个概念都应能指着语料说「因为这 N 条需求需要它」；
+2. **覆盖率基线数据**——对应 [README §3 命题 1](../theory/README.md)（逃生舱 < 20%）的第一手证据。
+
+---
+
+## 1. 系统选样
+
+| 系统 | 类型 | 选取理由 | 清点文件 |
+|------|------|---------|---------|
+| Odoo | 开源 ERP+CRM（Python） | 元模型驱动的典范：ORM 模型层、ir.rule 权限、二十年生产验证，是 BM-SPEC §1「结构层存在性证明」的直接依据 | [systems/odoo.md](systems/odoo.md) |
+| Dolibarr | 开源 ERP+CRM（PHP） | 反面参照：**无**元模型层、业务直接写进代码与 SQL 的传统形态，暴露「业务知识散落在实现里」的真实成本 | [systems/dolibarr.md](systems/dolibarr.md) |
+| Pipedrive | 商业 SaaS CRM | 纯 CRM 垂直样本：pipeline/stage 语义、可见性组、运行时自定义字段，代表「配置即建模」的 SaaS 路线 | [systems/pipedrive.md](systems/pipedrive.md) |
+| ERPNext / Frappe | 开源 ERP（Python） | 第二个元模型驱动样本，且把「模型即数据」推到极致（DocType 本身是文档、运行时可改）——检验编译期模型 vs 运行时模型张力的最佳样本 | [systems/erpnext.md](systems/erpnext.md) |
+| Salesforce | 商业 SaaS 平台型 CRM | 声明式分层最完整的生产系统：公式语言是 Expression 层直接蓝本，OWD/角色层级/共享规则是权限组合语义参照，BM-SPEC 两处点名 | [systems/salesforce.md](systems/salesforce.md) |
+
+五个样本覆盖四种知识承载形态：**元模型驱动（Odoo、ERPNext）→ 代码驱动（Dolibarr）→ 运行时配置驱动（Pipedrive）→ 平台化声明分层（Salesforce）**。这个光谱本身就是语料结论的一部分（见 [inventory.md §5](inventory.md)）。
+
+后续扩样候选：钉钉宜搭/简道云（国内表单驱动样本）、一个非 CRM/ERP 域样本（如 OA 或 MES，检验 Pattern 收敛命题的域外推广）。
+
+## 2. 清点方法
+
+每个系统文件按统一格式逐条清点，每条记录：
+
+| 列 | 含义 |
+|----|------|
+| 编号 | `<系统前缀>-<序号>`，如 `OD-01`、`DL-07`、`PD-12`、`EN-04`、`SF-10`，供 inventory.md 与后续 RFC 引用 |
+| 机制/需求 | 该系统中真实存在的业务机制，尽量还原为业务语言 |
+| 归类 | Kernel / Pattern / Expression / Escape / **Gap** 五选一（归类依据见下） |
+| BM 映射 | 对应的 Kernel 概念、POEA Pattern 候选或 Declared Function 形态 |
+| 备注 | 证据出处、归类争议、跨系统对照线索 |
+
+### 归类判据（依 [BM-SPEC §2](../theory/BM-SPEC.md)）
+
+- **Kernel**：实体/字段/关系/约束的元模型级概念。入选门槛最高——必须论证「无法作为 Pattern 表达」；
+- **Pattern**：可参数化、可展开、带不变量的业务模式（对照 [POEA §3 六族分类](../theory/POEA.md)）;
+- **Expression**：受限表达式可表达的条件/计算/守卫（无循环、无副作用、可静态分析）；
+- **Escape**：需要 Declared Function（契约声明 + 黑盒实现）或命名扩展点的部分；
+- **Gap**：现有四层都放不下、或归属存疑的机制——这是最有价值的记录，直接驱动规范 RFC。
+
+### 纪律
+
+1. **只清点业务机制，不清点实现细节**。「Odoo 用 PostgreSQL」不是语料；「订单确认后行项目冻结」是语料。
+2. **归类必须唯一**。一个机制若跨层（如审批 = Pattern 展开 + Expression 路由条件），拆成多条分别归类。
+3. **诚实记录 Gap**。语料驱动的意义就在于暴露规范设计的盲区，把 Gap 归入最接近的层是自欺。
+4. **标注证据**。每条尽量给出可核查出处（官方文档、源码路径、知识库文章）。
+
+## 3. 文件结构
+
+```
+corpus/
+├── README.md          # 本文件：方法论与索引
+├── systems/
+│   ├── odoo.md        # Odoo 逐条清点
+│   ├── dolibarr.md    # Dolibarr 逐条清点
+│   ├── pipedrive.md   # Pipedrive 逐条清点
+│   ├── erpnext.md     # ERPNext / Frappe 逐条清点
+│   └── salesforce.md  # Salesforce 逐条清点
+└── inventory.md       # 跨系统汇总：概念对照、Pattern 频次、Kernel 候选、Gap 清单
+```
+
+阅读顺序：先看各系统清点，再看 `inventory.md` 的横向汇总——BM-SPEC 的规划应以 `inventory.md` 为直接输入。
+
+## 4. 与理论文档的关系
+
+| 语料产出 | 喂给 |
+|---------|------|
+| Kernel 概念候选 + 证据计数 | BM-SPEC §2.1 Kernel 设计、§4.4 RFC 流程 |
+| Pattern 频次表 | POEA §3 分类学验证、[README §3 命题 3](../theory/README.md)（收敛命题） |
+| Expression 需求样本 | BM-SPEC §2.3 表达式语言边界设计 |
+| Escape 占比估算 | BM-SPEC §5 健康度指标、BOSE §6 的 20% 红线 |
+| Gap 清单 | 规范 RFC 的待办来源 |

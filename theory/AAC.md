@@ -53,7 +53,7 @@ AI 以 Pass 形式接入管线的各阶段。按介入点划分：
 | **Elicitation 提取** | 建模前 | 自然语言需求/旧系统 → Business Model 草案 | 从需求文档提取实体、关系、规则草案 |
 | **Elaboration 补全** | Normalize 阶段 | 稀疏 IR → 补全提案 | 「客户有联系人」→ 补全联系人的常见字段、标签、校验 |
 | **Inference 推断** | Enrichment 阶段 | IR → 隐含结构提案 | 推断缺失的反向关系、建议索引、识别应为 lookup 的字段 |
-| **Recommendation 推荐** | Pattern 选型 | 实体语义 → Pattern + 参数提案 | 识别「订单需要审批」并推荐 approval 的参数配置 |
+| **Recommendation 推荐** | Pattern 选型 | 实体语义 → Pattern + 参数提案；也可基于 Capability Catalog 推荐已注册 Service | 识别「订单需要审批」并推荐 approval；识别「审批通过后通知」并绑定 `send_contract_sms` |
 | **Verification 审查** | Validate 阶段 | IR → Diagnostics | 发现命名不一致、权限漏洞、生命周期死状态——超出机械规则的语义审查 |
 | **Explanation 解释** | 全程 | IR/diff → 自然语言 | 把 BIR diff 讲给业务方听，支撑评审 |
 | **Repair 修复** | 诊断之后 | Diagnostics → 修复提案 | 针对验证失败自动给出候选修正 |

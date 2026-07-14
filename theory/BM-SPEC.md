@@ -19,7 +19,7 @@
 | 权限 | 归属、组织范围、字段级安全 | **能** | 前提是收敛为权限族 Pattern，而非任意判断逻辑 |
 | 流程 | 状态机、审批 | **边界内能** | 状态机与审批是良性结构；自由编排 workflow 是第一个危险区 |
 | 派生逻辑 | 计算字段、汇总、条件路由 | **部分能** | 取决于表达式语言的边界（§2） |
-| 任意业务逻辑 | 特殊算法、外部集成 | **不能，也不应该试** | 声明式函数注入的领地（§3） |
+| 任意业务逻辑 | 特殊算法、外部集成、非常规服务 | **不能，也不应该试** | 能力注册表的领地（§3）：Declared Function + Declared Service |
 
 **根本张力**：表达力和可分析性此消彼长。若 Business Model 强大到能表达任意逻辑，它就是又一门图灵完备语言——图灵完备意味着大多数性质不可判定，可验证、可 diff、可推导各层投影的全部优势随之丧失。这是理论必然，不是工程偷懒。
 
@@ -34,7 +34,7 @@ flowchart TD
     K["Kernel 内核层<br/>实体/字段/关系/约束的元模型<br/>纯声明式，封闭，全可分析"]
     P["Pattern 层<br/>crud / approval / ownership / tree ...<br/>封闭词汇 + 开放注册表（POEA）"]
     E["Expression 层<br/>受限表达式语言（条件/计算/守卫）<br/>非图灵完备：无循环、无副作用、保证终止"]
-    X["Escape 层<br/>声明式函数注入 + 命名扩展点<br/>显式隔离，纳入 20% 红线统计"]
+    X["Escape 层<br/>能力注册表（Function / Service）+ 命名扩展点<br/>显式隔离，纳入 20% 红线统计"]
     K --> P --> E --> X
 ```
 
@@ -58,58 +58,131 @@ UML 死于"再往元模型加一个概念"的循环。防守规则：**任何新
 
 ### 2.4 Escape：诚实的边界
 
-模型覆盖不了的部分显式声明，而非悄悄混入。Escape 层的主要形态是 §3 的声明式函数注入；剩余部分为命名扩展点上的手写代码。两者都计入逃生舱占比统计（[BOSE §6](BOSE.md) 的 20% 红线）。
+模型覆盖不了的部分显式声明，而非悄悄混入。Escape 层的主要形态是 §3 的**能力注册表（Capability Registry）**——统一覆盖表达式级函数与系统级服务；剩余部分为命名扩展点上的手写代码。两者都计入逃生舱占比统计（[BOSE §6](BOSE.md) 的 20% 红线）。
 
 ---
 
-## 3. 声明式函数注入（Declared Functions）
+## 3. 能力注册表（Capability Registry）
 
-**立场**：表达力不足是常态而非失败。解决形态是允许注入新函数增强表达能力——**系统不关心实现，但必须关心契约**。这在成熟系统中有直接先例：SQL UDF、Google CEL function bindings、Excel 自定义函数。
+**立场**：表达力不足是常态而非失败。缺口不只出现在表达式里，也出现在系统内部非常规的 **Service** 能力上（发短信、调支付、生成 PDF、同步外部 ERP、领域特有的对账服务……）。解决形态不是把 Kernel 做大，而是提供统一的**能力注册与发现机制**——**系统不关心实现，但必须关心契约、清单与用法**，以便编译器提前识别，并让用户在模型的其他环节引用。
 
-在四层架构中，它是 Expression 层与 Escape 层之间的正式接口：把无结构的"手写代码逃生"收编为有类型、有纯度标注、可审计、可统计的扩展机制。
+成熟先例：SQL UDF / Stored Procedure、OSGi / SPI 服务发现、Salesforce Apex + Platform Events、Kubernetes CRD + API discovery。本体系把同类思想收进 Business Model 的 Escape 层。
 
-### 3.1 契约四要素
+### 3.1 两类能力：Function 与 Service
 
-函数实现是黑盒，声明必须是白盒：
+同一注册表，两种语义角色——不能混用：
+
+| | Declared Function | Declared Service |
+|--|-------------------|------------------|
+| 典型用途 | 校验、计算字段、守卫条件 | Workflow 步骤、实体动作、Agent Tool、批处理、外部集成 |
+| 副作用 | 通常要求 `pure: true` 才可进入 Expression | 默认允许副作用（写库、调外部、发通知） |
+| 调用方 | Expression 层 | Action / Workflow / Agent / 批任务；**默认禁止**进入 Expression |
+| 执行模型 | 同步、短时、可内联到规则求值 | 同步或异步；可有超时、重试、幂等语义 |
+| 失败模型 | 返回值或表达式错误 | 显式错误码 / 可重试分类 / 补偿提示 |
+
+把 Service 伪装成 Function 塞进表达式，会把副作用与重试语义带进校验路径——这是分层失守。编译器必须按 `kind` 与 `usable_in` 强制拦截。
+
+### 3.2 统一契约（声明白盒，实现黑盒）
+
+能力实现是黑盒，注册声明必须是白盒。Function 与 Service 共享基础字段，Service 追加执行与发现字段：
 
 ```yaml
-functions:
-  - name: credit_score
-    description: "调用外部征信服务，返回客户信用分（0-100）"
+capabilities:
+  # —— Expression 级函数 ——
+  - kind: function
+    name: credit_score
+    title: 信用评分
+    description: |
+      调用外部征信服务，返回客户信用分（0-100）。
+      用于授信校验与风险看板；非实时交易链路。
     params: [{ name: customer, type: Customer }]
     returns: number
-    pure: true            # 无副作用：能否用于校验规则取决于它
-    deterministic: false  # 同输入是否同输出：外部数据源为 false
+    pure: true
+    deterministic: false
+    usable_in: [expression, validation]
+
+  # —— 系统级服务 ——
+  - kind: service
+    name: send_contract_sms
+    title: 发送合同签署短信
+    description: |
+      向联系人手机号发送合同签署链接短信。
+      依赖短信网关；同一合同同一联系人 5 分钟内幂等。
+    params:
+      - { name: contract, type: Contract }
+      - { name: contact, type: Contact }
+    returns:
+      type: object
+      fields:
+        - { name: message_id, type: string }
+        - { name: status, type: enum, values: [queued, sent, failed] }
+    pure: false
+    deterministic: false
+    async: true
+    idempotent: true
+    effects: [external_io, notification]
+    usable_in: [workflow_step, entity_action, agent_tool]
+    errors:
+      - { code: GATEWAY_UNAVAILABLE, retryable: true }
+      - { code: INVALID_PHONE, retryable: false }
+    examples:
+      - intent: "合同审批通过后通知签署人"
+        usage: "send_contract_sms(contract, contact)"
 ```
 
-| 要素 | 缺失的后果 |
-|------|-----------|
-| 类型签名 | Expression 层失去静态类型检查；"改字段影响哪些规则"的影响分析断裂 |
-| 纯度（pure） | 有副作用的函数（如发通知）进入校验规则——校验可能被重试、被多层重复执行 |
-| 确定性（deterministic） | 无法判断能否缓存、能否进入数据库层约束、golden 测试无法编写 |
-| 意图描述 | 实现对编译器不透明可以接受，对人和 AI 也不透明不可接受——AAC 的 Verification/Recommendation Pass 依赖它推理语义角色 |
+| 契约要素 | 作用 |
+|---------|------|
+| `kind` / `name` / `title` / `description` | 身份与意图；清单展示与 AI 推荐的主输入 |
+| 类型签名（params / returns） | 静态检查；跨环节引用时参数对齐 |
+| `pure` / `deterministic` | 决定能否进入 Expression、能否缓存、能否进库级约束 |
+| `usable_in` | **允许出现的环节白名单**——编译期强制，防止 Service 渗入校验表达式 |
+| `async` / `idempotent` / `effects` / `errors` | Service 特有：编排、重试、审计与投影降级的依据 |
+| `examples` | 给人与 AI 的用法样例；发现接口的一部分 |
 
-**词法边界**：`implementations` 绑定（Laravel 下是哪个类、Spring 下是哪个 Bean）**不属于 Business Model**，属于 Target 配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md) 的词法边界。
+**词法边界**：`implementations` 绑定（Laravel 类、Spring Bean、HTTP endpoint、WASM 模块）**不属于 Business Model**，属于 Target / 运行时配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md)。
 
-### 3.2 投影降级（Projection Degradation）
+### 3.3 发现接口：清单与详细用法
 
-[BCT §3](BCT.md) 的 L2 语义保持要求一条规则投影到数据库约束、后端校验、前端表单三层。含自定义函数的规则做不到——前端与数据库没有该函数的实现。编译器必须**显式处理投影降级**：
+注册 alone 不够。体系必须提供**可查询的能力目录**，让编译器、建模 UI、AI Pass、业务用户在建模与编排的其他环节复用同一份真相：
 
-- 该规则收缩为仅后端执行，前端最多得到"提交后校验"的提示；
-- 降级必须是编译期的显式声明（Diagnostic 提示），而非各层悄悄不一致——否则学派批评 AI Coding 的"口径漂移"就在自己体系内复活。
+```
+CapabilityCatalog
+  list(filter?)           → CapabilitySummary[]   # 清单：name / kind / title / usable_in
+  get(name)               → CapabilityDetail      # 详情：完整契约 + examples + 当前 Target 是否已绑定实现
+  resolve(usable_in)      → CapabilitySummary[]   # 按环节过滤：如「workflow 节点可选服务」
+  search(query)           → CapabilitySummary[]   # 按意图文本检索（供人与 AI）
+```
 
-### 3.3 多 Target 的重实现成本
+设计要求：
 
-客户以 PHP 实现的函数，迁移到 Spring 时需要重写。[BOSE](BOSE.md) 的资产命题在此打一个诚实的补丁：**Business Model 零成本迁移，函数实现按 Target 计费。**
+1. **编译期可见**：Normalize / Validate Pass 在编译开始前加载目录；引用未注册能力 = 编译错误；引用能力但 `usable_in` 不含当前环节 = 编译错误。
+2. **建模期可见**：Business Model Editor / Workflow 设计器通过同一接口拉取清单，用户只能从合法集合中选择，而不是手写魔法字符串。
+3. **AI 期可见**：[AAC](AAC.md) 的 Recommendation / Elicitation Pass 以目录为词汇表——推荐「审批通过后发短信」时引用已注册的 `send_contract_sms`，而不是幻觉出一个未实现的服务名。
+4. **运行时可选二次发现**：若 Target 支持热插拔实现，运行时目录可补充「已绑定 / 未绑定」状态；**语义契约仍以编译期 BIR 为准**，避免运行时漂移掏空模型。
 
-缓解方案：允许函数以 **WASM 模块**交付，实现本身变成 Target 无关（与 TODO 中"render 编译为 wasm 动态加载"共用同一套加载机制）。代价：WASM 函数访问上下文（数据库、外部服务）受限，适合纯计算类函数，不适合集成类函数。
+「提前自动识别」的含义是：能力一旦注册，就成为 Business Model 宇宙中的一等名字——后续 Pattern 展开、Workflow、Agent Tool 列表、权限审计都可以机械地枚举「本系统依赖了哪些外部能力」，而无需翻代码。
 
-### 3.4 防空心化纪律
+### 3.4 投影降级（Projection Degradation）
 
-最大风险：团队图省事，把本该建模的规则塞进 `validate_order()` 这类上帝函数，业务知识重新逃回实现层，模型退化为函数调用的胶水——[BOSE](BOSE.md) 公理一被架空。防守两条：
+[BCT §3](BCT.md) 的 L2 语义保持要求一条规则投影到数据库约束、后端校验、前端表单三层。含自定义 Function 的规则做不到全层投影；含 Service 的动作更不可能出现在数据库约束里。编译器必须**显式处理投影降级**：
 
-1. 自定义函数计入逃生舱占比，受 20% 红线约束；
-2. 监控函数复用形态：**一个函数被多个实体、多条规则引用，恰恰说明它是未被识别的 Pattern 或标准函数库候选**——这是 Pattern 发现（[AAC](AAC.md) Discovery 职责）的反馈回路。
+- Function 用于校验 → 收缩为仅后端（或声明的可执行层）执行，前端最多「提交后校验」提示；
+- Service 用于动作 / 流程 → 投影为后端 Job / API Action / Agent Tool 绑定，前端仅保留触发入口与状态展示；
+- 降级必须是编译期 Diagnostic，而非各层悄悄不一致。
+
+### 3.5 多 Target 的重实现成本
+
+客户以 PHP 实现的 Function / Service，迁移到 Spring 时需要重写。[BOSE](BOSE.md) 的资产命题在此打一个诚实的补丁：**Business Model（含能力契约与引用）零成本迁移，能力实现按 Target 计费。**
+
+缓解方案：纯计算类 Function 允许以 **WASM** 交付（与 TODO 中「render 编译为 wasm 动态加载」共用加载机制）；带 `external_io` 的 Service 通常只能按 Target 绑定，目录中的 `get(name)` 应暴露「当前 Target 是否已实现」。
+
+### 3.6 防空心化纪律
+
+最大风险：把本该建模的规则与流程塞进少数上帝 Service（`do_business_stuff`），模型退化为服务调用胶水——[BOSE](BOSE.md) 公理一被架空。防守：
+
+1. Function 与 Service 均计入逃生舱占比，受 20% 红线约束；
+2. 监控复用形态：跨实体、跨流程高频引用的能力 = Pattern 或标准库晋升候选（[AAC](AAC.md) Discovery）；
+3. 禁止无 `usable_in`、无 `description`、无类型签名的「匿名能力」进入目录——发现接口拒绝不完整契约。
 
 ---
 
@@ -136,7 +209,7 @@ functions:
 |------|------|------|
 | Level 1 | Kernel + crud | 即当前 MVP |
 | Level 2 | + Expression 层 + 权限族 + lifecycle | 规划 |
-| Level 3 | + approval/workflow + 数据族 + 分析族 + Declared Functions | 规划 |
+| Level 3 | + approval/workflow + 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 |
 
 ### 4.4 演进机制
 
@@ -148,12 +221,13 @@ functions:
 
 以下信号比任何论证都诚实，应持续监测：
 
-1. **逃生舱占比**（含 Declared Functions）：> 20% 说明表达力不足或系统不在适用域；
+1. **逃生舱占比**（含 Declared Function 与 Declared Service）：> 20% 说明表达力不足或系统不在适用域；
 2. **Kernel 概念数增速**：每接新项目 Kernel 就要加概念 = 分层失守，复杂度在往语言里漏。健康状态是 Pattern 库在长、Kernel 不动；
 3. **Expression 使用形态**：用户在表达式里写"程序"（深度嵌套、模拟循环）= 有该沉淀的 Pattern 未被识别；
-4. **函数复用形态**：跨实体、跨规则高频复用的自定义函数 = Pattern 或标准库晋升候选。
+4. **能力复用形态**：跨实体、跨流程高频引用的 Function/Service = Pattern 或标准库晋升候选；
+5. **目录完整度**：被引用但未注册、或已注册但缺少 `usable_in`/用法样例的能力占比——发现接口形同虚设的领先指标。
 
-信号 3、4 都汇入同一个反馈回路：Expression/Escape 层的异常使用是 Pattern 层的最佳发现源。
+信号 3、4、5 汇入同一反馈回路：Escape 层的异常使用与目录缺口，是 Pattern 层与标准能力库的最佳发现源。
 
 ---
 
@@ -161,5 +235,6 @@ functions:
 
 - 结构化的 70–80% 有存在性证明，表达力不必担心；
 - 真正的胜负手是 **Expression 层的边界纪律**和 **Pattern 层能否吸收增长**；
-- 表达力不足是常态，声明式函数注入是正确的解决形态——设计工作量不在"允许注入"，而在契约四要素、投影降级语义、防空心化纪律三处；
+- 表达力不足是常态；正确形态不是只注入表达式函数，而是 **Capability Registry**：Function 管计算与校验，Service 管副作用与集成，二者共享契约与发现接口，编译器按 `usable_in` 强制环节边界；
+- 设计工作量不在「允许注册」，而在契约完整性、发现接口、投影降级、防空心化四处；
 - 规范建设从语料清点开始，而不是从写 schema 开始。
