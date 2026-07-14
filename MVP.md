@@ -34,6 +34,8 @@ Software Compiler 希望解决：
 
 详见 [MANIFESTO.md](MANIFESTO.md)、[PHILOSOPHY.md](PHILOSOPHY.md)、[ARCHITECTURE.md](ARCHITECTURE.md)。
 
+完整理论体系见 [theory/](theory/README.md)：BOSE（业务导向软件工程）、BCT（业务编译理论）、POEA（模式导向企业架构）、AAC（AI 增强编译器）。本仓库是该理论体系的参考实现，MVP 是其中可证伪命题的第一个实验。
+
 ---
 
 # MVP（当前）

@@ -1,0 +1,130 @@
+# The School of Software Compilation
+## 软件编译学派：理论体系总览
+
+> 一个项目会过时，一套理论不会。
+>
+> Software Compiler 是这套理论的参考实现（Reference Implementation），而不是理论本身。
+
+---
+
+## 1. 为什么需要一个学派
+
+“AI 写代码”类工具的竞争，最终都会收敛到模型能力的竞争——而模型能力不属于任何一家工具。真正能建立长期壁垒的，是**一套完整的、可检验的、能指导企业软件开发的理论体系**，以及在这套理论下沉淀出的业务资产（Business Model、Pattern、Target）。
+
+因此，Software Compiler 的定位不是一个开源仓库，而是**软件编译学派（The School of Software Compilation）**的参考实现。学派由四个相互支撑的理论构成：
+
+| 理论 | 全称 | 层次 | 回答的问题 |
+|------|------|------|-----------|
+| [BOSE](BOSE.md) | Business-Oriented Software Engineering | 价值层（世界观） | 软件的源代码是什么？工程应围绕什么组织？ |
+| [BCT](BCT.md) | Business Compiler Theory | 机制层（方法论） | 业务如何被形式化、编译和验证？ |
+| [POEA](POEA.md) | Pattern-Oriented Enterprise Architecture | 资产层（知识体系） | 企业软件中什么是真正可复用的？ |
+| [AAC](AAC.md) | AI-Augmented Compiler | 协作层（人机分工） | AI 在软件生产中应处于什么位置？ |
+
+四者的依赖关系：
+
+```mermaid
+flowchart TD
+    BOSE["BOSE 业务导向软件工程<br/>价值层：Business is Source Code"]
+    BCT["BCT 业务编译理论<br/>机制层：DSL / IR / Pass / Renderer"]
+    POEA["POEA 模式导向企业架构<br/>资产层：可执行的 Business Pattern"]
+    AAC["AAC AI 增强编译器<br/>协作层：AI proposes, Compiler disposes"]
+
+    BOSE -->|"确立编译对象：业务"| BCT
+    BCT -->|"提供 Pattern 的执行载体：IR 变换"| POEA
+    BCT -->|"提供 AI 的接入点：Compiler Pass"| AAC
+    POEA -->|"为 AI 提供推荐与补全的词汇表"| AAC
+```
+
+阅读顺序即上表顺序：BOSE 立论，BCT 给出机制，POEA 沉淀资产，AAC 界定人机边界。
+
+理论层之下另有规范设计文档：[BM-Spec](BM-SPEC.md) 回答 Business Model 的表达力与复杂度问题，给出四层语言架构（Kernel / Pattern / Expression / Escape）、声明式函数注入机制与规范构建方法论，是 BCT 开放问题 1、3 的设计答案。
+
+---
+
+## 2. 思想谱系与前车之鉴
+
+学派不是凭空发明的。诚实地列出承继与批判的对象，是理论成立的前提。
+
+### 2.1 承继
+
+- **编译原理**：Source → AST → IR → Target 的分层思想、Pass 架构、语义保持（semantic preservation）的正确性标准。
+- **DDD（Eric Evans, 2003）**：统一语言（Ubiquitous Language）、领域模型是核心资产。BOSE 接受其问题定义，拒绝其解决方案——DDD 把领域模型仍然写在代码里，模型与实现没有机器可验证的对应关系。
+- **Analysis Patterns（Martin Fowler, 1996）**：企业业务存在可复用的分析模式。POEA 接受其观察，批判其形态——Fowler 的模式是给人读的文档，POEA 要求模式是可执行、可参数化的编译单元。
+- **Language Workbenches（JetBrains MPS、Xtext）**：DSL 工程化是可行的，但它们服务于“造语言的人”，没有回答“企业软件该用什么语言描述”。
+
+### 2.2 批判：为什么 MDA 失败了
+
+OMG 的 MDA（Model-Driven Architecture, 2001）与本学派高度同构：PIM（平台无关模型）对应 Business IR，PSM（平台相关模型）对应 Target IR，模型变换对应 Compiler Pass。**MDA 失败了，学派必须回答为什么这次不同。**
+
+MDA 的四个致命伤，以及本学派的对应回答：
+
+| MDA 的失败原因 | 本学派的回答 |
+|---------------|-------------|
+| **建模成本高于编码成本**：UML 模型比代码更难写、更难改，收益倒挂 | AI 承担建模成本：补全、推断、推荐（见 [AAC](AAC.md)）；DSL 采用轻量文本格式（YAML/DSL），可 diff、可版本化，建模成本低于编码成本 |
+| **模型表达力不足，逃生舱失控**：模型覆盖不了的部分靠手写代码补，最终模型与代码失同步，模型沦为文档 | 以 Pattern 提高表达密度（见 [POEA](POEA.md)）；明确适用边界（见 BOSE §6），不宣称覆盖一切；生成物与模型的同步由确定性重编译保证，而非人工维护 |
+| **重量级标准与厂商锁定**：UML/XMI/MOF 标准繁重，工具链封闭昂贵 | 开源、纯文本 IR、schema 公开；Target 可由任何团队自行扩展，不存在唯一权威 |
+| **忽视了“模式”这一层**：MDA 只有元模型，没有沉淀业务模式，每个模型都从零画起 | Pattern 是一等公民：CRUD、审批、主从、树等直接作为语言级构造（见 [POEA](POEA.md)） |
+
+一句话总结：**MDA 死于建模成本与表达力，而大模型恰好消解了这两个成本。** 这是时机论据，不是技术论据——时机论据同样重要，深度学习理论在 1980 年代就存在，成立却在 GPU 之后。
+
+### 2.3 与同时代路线的区别
+
+- **Low-Code/No-Code**：面向 UI 与流程拖拽，业务语义锁死在私有运行时里，无法迁移、无法 diff、无法被 AI 理解。学派要求业务定义是开放文本。
+- **AI Coding（Copilot/Cursor 范式）**：以代码为最终产物，无稳定中间表示，同一意图多次生成结果漂移，无回归锚点（详见 [AAC](AAC.md) §2）。学派把 AI 放进编译管线而非输出端。
+- **Scaffold/Generator**：一次性生成后靠人维护，业务变更无法重编译。学派要求生成是可重复的编译，不是一次性的脚手架。
+
+---
+
+## 3. 学派的可证伪性
+
+一套不能被证伪的理论只是修辞。学派对自己提出以下可检验命题，任何一条被证伪都要求修订理论：
+
+1. **表达力命题**（BOSE/POEA）：一个真实 CRM 的结构化部分（实体、关系、CRUD、权限、审批）能被 Business Model 完整表达，手写逃生舱代码占比低于 20%。
+2. **稳定性命题**（BCT）：同一 Business IR 重复编译，输出逐字节一致；业务不变而更换 Target（如 Laravel → Spring），Business IR 零修改。
+3. **收敛命题**（POEA）：随样本增长，企业信息系统所需的业务模式集合收敛于低两位数（约 20–30 个），而非线性发散。
+4. **协作命题**（AAC）：AI 参与的每一个 Pass，其输出经确定性验证后的缺陷率显著低于 AI 直接生成等价代码的缺陷率。
+5. **资产命题**（BOSE）：以 Business Model 为资产的系统，其技术栈迁移成本相比传统系统下降一个数量级。
+
+MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验。
+
+---
+
+## 4. 术语表（Canonical Vocabulary）
+
+学派内所有文档使用统一术语，定义以本表为准：
+
+| 术语 | 定义 | 所属理论 |
+|------|------|---------|
+| Business Knowledge | 关于企业如何运作的知识：实体、规则、流程、权限 | BOSE |
+| Technical Knowledge | 关于如何在特定平台实现的知识：框架、数据库、协议 | BOSE |
+| Business Model | 对一个企业业务的完整描述，软件真正的源代码 | BOSE |
+| Business DSL | 供人书写 Business Model 的具体语法 | BCT |
+| Business IR | Business Model 的规范化机器表示，技术无关 | BCT |
+| Target IR | 面向一类平台的可移植技术表示，不含具体框架词法 | BCT |
+| Compiler Pass | IR → IR 的变换，编译管线的组成单元 | BCT |
+| Renderer | Target IR → 代码的最后一步，唯一允许出现框架词法的层 | BCT |
+| Pattern | 可参数化、可组合、可执行的业务模式，语言级一等公民 | POEA |
+| Expansion | Pattern 在 IR 上的展开：一次确定性的 IR → IR 变换 | POEA |
+| AI Pass | 由 AI 驱动、输出必须经确定性验证的 Compiler Pass | AAC |
+| Business Engineer | 学派设想的新职业角色：设计与审计 Business Model 的人 | BOSE |
+| Kernel | Business Model 语言的极小内核：实体/字段/关系/约束元模型 | BM-Spec |
+| Expression | 受限表达式语言：非图灵完备、无副作用、保证终止 | BM-Spec |
+| Declared Function | 声明式外部函数：契约（签名/纯度/确定性/意图）在模型内，实现在模型外 | BM-Spec |
+| Projection Degradation | 投影降级：含外部函数的规则显式收缩为部分层执行 | BM-Spec |
+
+---
+
+## 5. 理论与实现的关系
+
+理论指导实现，实现检验理论。本仓库的映射关系：
+
+| 理论构造 | 仓库实现 |
+|---------|---------|
+| Business IR | `schemas/business.ir.schema.yaml`、`internal/bir/` |
+| Target IR | `schemas/backend.ir.schema.yaml`、`internal/tir/` |
+| Compiler Pass | `internal/pass/` |
+| Renderer 与词法边界 | `internal/render/`、`templates/*/overlays/` |
+| Pattern（当前仅 crud） | Business IR 中的 `patterns` 字段与对应展开 |
+| AI Pass | 尚未实现（MVP 明确不做，见 `MVP.md`） |
+
+实现落后于理论是正常状态；理论声称而实现长期无法兑现的部分，应回到 §3 的证伪流程。
