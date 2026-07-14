@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"text/template"
 
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -31,7 +30,7 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 		return fmt.Errorf("copy vue skeleton: %w", err)
 	}
 
-	funcs := template.FuncMap{
+	tmpls, err := render.ParseOverlays(overlays, map[string]any{
 		"join": strings.Join,
 		"pascal": func(s string) string {
 			parts := strings.Split(s, "_")
@@ -43,7 +42,7 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 			}
 			return strings.Join(parts, "")
 		},
-		"json": func(v any) string {
+		"jsStringArray": func(v any) string {
 			switch t := v.(type) {
 			case []string:
 				b := make([]string, len(t))
@@ -55,9 +54,7 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 				return fmt.Sprintf("%v", v)
 			}
 		},
-	}
-
-	tmpls, err := render.ParseOverlays(overlays, funcs)
+	})
 	if err != nil {
 		return fmt.Errorf("parse vue overlays: %w", err)
 	}
@@ -91,13 +88,13 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 		}
 		if list != nil {
 			path := filepath.Join(outDir, "src/views", entity+"List.vue")
-			if err := render.ExecuteTemplate(tmpls, "list.vue.tmpl", path, list); err != nil {
+			if err := render.ExecuteTemplate(tmpls, "list.vue.jet", path, list); err != nil {
 				return err
 			}
 		}
 		if form != nil {
 			path := filepath.Join(outDir, "src/views", entity+"Form.vue")
-			if err := render.ExecuteTemplate(tmpls, "form.vue.tmpl", path, form); err != nil {
+			if err := render.ExecuteTemplate(tmpls, "form.vue.jet", path, form); err != nil {
 				return err
 			}
 		}
@@ -105,15 +102,15 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 
 	for _, api := range frontend.Apis {
 		path := filepath.Join(outDir, "src/api", api.Name+".ts")
-		if err := render.ExecuteTemplate(tmpls, "api.ts.tmpl", path, api); err != nil {
+		if err := render.ExecuteTemplate(tmpls, "api.ts.jet", path, api); err != nil {
 			return err
 		}
 	}
 
-	if err := render.ExecuteTemplate(tmpls, "scc_routes.ts.tmpl", filepath.Join(outDir, "src/router/scc_routes.ts"), frontend); err != nil {
+	if err := render.ExecuteTemplate(tmpls, "scc_routes.ts.jet", filepath.Join(outDir, "src/router/scc_routes.ts"), frontend); err != nil {
 		return err
 	}
-	if err := render.ExecuteTemplate(tmpls, "scc_menu.ts.tmpl", filepath.Join(outDir, "src/config/scc_menu.ts"), &menuIR); err != nil {
+	if err := render.ExecuteTemplate(tmpls, "scc_menu.ts.jet", filepath.Join(outDir, "src/config/scc_menu.ts"), &menuIR); err != nil {
 		return err
 	}
 

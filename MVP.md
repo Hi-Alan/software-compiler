@@ -109,7 +109,7 @@ SoftwareCompiler/
 │   ├── render/              # engine + registry + laravel/vue
 │   └── compile/             # Pipeline
 ├── templates/
-│   ├── laravel/{skeleton,overlays}
+│   ├── laravel/{skeleton,overlays}  # overlays: Jet (*.jet)
 │   └── vue/{skeleton,overlays}
 ├── schemas/                 # IR YAML schema
 ├── examples/crm/            # 手写 Business IR

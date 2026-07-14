@@ -1,9 +1,14 @@
-{{ define "form.vue.tmpl" }}<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }} } from '@/api/{{ .API }}'
-{{- $hasRef := false }}{{ range .Fields }}{{ if eq .Type "reference" }}{{ $hasRef = true }}{{ end }}{{ end }}
-{{- if $hasRef }}
+{{ hasRef := false }}
+{{- range .Fields }}
+{{- if .Type == "reference" }}
+{{ hasRef = true }}
+{{- end }}
+{{- end }}
+{{- if hasRef }}
 import http from '@/api/http'
 {{- end }}
 
@@ -15,12 +20,12 @@ const saving = ref(false)
 
 const form = reactive<Record<string, any>>({
 {{- range .Fields }}
-  {{ .Name }}: {{ if eq .Type "reference" }}null{{ else if and (eq .Type "enum") (gt (len .Values) 0) }}'{{ index .Values 0 }}'{{ else }}''{{ end }},
+  {{ .Name }}: {{ if .Type == "reference" }}null{{ else if .Type == "enum" && len(.Values) > 0 }}'{{ .Values[0] }}'{{ else }}''{{ end }},
 {{- end }}
 })
 
 {{- range .Fields }}
-{{- if eq .Type "reference" }}
+{{- if .Type == "reference" }}
 const {{ .Name }}Options = ref<{ label: string; value: number }[]>([])
 async function load_{{ .Name }}() {
   const { data } = await http.get('/api/{{ .TargetAPI }}', { params: { per_page: 100 } })
@@ -54,7 +59,7 @@ async function submit() {
 
 onMounted(async () => {
 {{- range .Fields }}
-{{- if eq .Type "reference" }}
+{{- if .Type == "reference" }}
   await load_{{ .Name }}()
 {{- end }}
 {{- end }}
@@ -68,13 +73,13 @@ onMounted(async () => {
     <t-form @submit.prevent="submit">
 {{- range .Fields }}
       <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
-{{- if eq .Type "enum" }}
+{{- if .Type == "enum" }}
         <t-select v-model="form.{{ .Name }}" clearable>
 {{- range .Values }}
           <t-option value="{{ . }}" label="{{ . }}" />
 {{- end }}
         </t-select>
-{{- else if eq .Type "reference" }}
+{{- else if .Type == "reference" }}
         <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ .TargetLabel }}" />
 {{- else }}
         <t-input v-model="form.{{ .Name }}" />
@@ -90,4 +95,3 @@ onMounted(async () => {
     </t-form>
   </div>
 </template>
-{{ end }}

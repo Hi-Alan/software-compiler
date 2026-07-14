@@ -1,4 +1,4 @@
-{{ define "migration.php.tmpl" }}<?php
+<?php
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -10,14 +10,14 @@ return new class extends Migration
     {
         Schema::create('{{ .Name }}', function (Blueprint $table) {
 {{- range .Columns }}
-{{- if eq .Type "id" }}
+{{- if .Type == "id" }}
             $table->id();
-{{- else if eq .Type "timestamp" }}
-{{- else if eq .Type "string" }}
+{{- else if .Type == "timestamp" }}
+{{- else if .Type == "string" }}
             $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
-{{- else if eq .Type "enum" }}
-            $table->enum('{{ .Name }}', [{{ range $i, $v := .EnumValues }}{{ if $i }}, {{ end }}'{{ $v }}'{{ end }}]){{ if .Nullable }}->nullable(){{ end }};
-{{- else if eq .Type "foreignId" }}
+{{- else if .Type == "enum" }}
+            $table->enum('{{ .Name }}', [{{ range i, v := .EnumValues }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}]){{ if .Nullable }}->nullable(){{ end }};
+{{- else if .Type == "foreignId" }}
             $table->foreignId('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }}->constrained('{{ .FKTable }}')->cascadeOnDelete();
 {{- else }}
             $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
@@ -26,9 +26,9 @@ return new class extends Migration
             $table->timestamps();
 {{- range .Indexes }}
 {{- if .Unique }}
-            $table->unique([{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}'{{ $c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
+            $table->unique([{{ range i, c := .Columns }}{{ if i > 0 }}, {{ end }}'{{ c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
 {{- else }}
-            $table->index([{{ range $i, $c := .Columns }}{{ if $i }}, {{ end }}'{{ $c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
+            $table->index([{{ range i, c := .Columns }}{{ if i > 0 }}, {{ end }}'{{ c }}'{{ end }}]{{ if .Name }}, '{{ .Name }}'{{ end }});
 {{- end }}
 {{- end }}
         });
@@ -39,4 +39,3 @@ return new class extends Migration
         Schema::dropIfExists('{{ .Name }}');
     }
 };
-{{ end }}

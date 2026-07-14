@@ -1,4 +1,4 @@
-{{ define "form_request.php.tmpl" }}<?php
+<?php
 
 namespace App\Http\Requests\{{ .Entity }};
 
@@ -18,9 +18,8 @@ class {{ .Name }} extends FormRequest
     {
         return [
 {{- range .Rules }}
-            '{{ .Field }}' => [{{ range $i, $r := .Rules }}{{ if $i }}, {{ end }}'{{ $r }}'{{ end }}],
+            '{{ .Field }}' => [{{ range i, r := .Rules }}{{ if i > 0 }}, {{ end }}'{{ r }}'{{ end }}],
 {{- end }}
         ];
     }
 }
-{{ end }}

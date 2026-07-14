@@ -1,4 +1,4 @@
-{{ define "model.php.tmpl" }}<?php
+<?php
 
 namespace App\Models;
 
@@ -10,27 +10,27 @@ class {{ .Name }} extends Model
 {
     protected $table = '{{ .Table }}';
 
-    protected $fillable = [{{ quoteList .Fillable }}];
+    protected $fillable = [{{ quoteList(.Fillable) }}];
 
-{{- if .Casts }}
+{{- if len(.Casts) > 0 }}
 
     protected function casts(): array
     {
         return [
-{{- range $k, $v := .Casts }}
-            '{{ $k }}' => '{{ $v }}',
+{{- range k, v := .Casts }}
+            '{{ k }}' => '{{ v }}',
 {{- end }}
         ];
     }
 {{- end }}
 {{- range .Relations }}
-{{- if eq .Type "hasMany" }}
+{{- if .Type == "hasMany" }}
 
     public function {{ .Name }}(): HasMany
     {
         return $this->hasMany({{ .Model }}::class, '{{ .FK }}');
     }
-{{- else if eq .Type "belongsTo" }}
+{{- else if .Type == "belongsTo" }}
 
     public function {{ .Name }}(): BelongsTo
     {
@@ -39,4 +39,3 @@ class {{ .Name }} extends Model
 {{- end }}
 {{- end }}
 }
-{{ end }}

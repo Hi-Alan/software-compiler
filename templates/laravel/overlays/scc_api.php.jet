@@ -1,4 +1,4 @@
-{{ define "scc_api.php.tmpl" }}<?php
+<?php
 
 use Illuminate\Support\Facades\Route;
 {{- range .Controllers }}
@@ -16,6 +16,5 @@ Route::get('/', function () {
 
 Route::apiResource('{{ .Path }}', {{ .Controller }}::class)
     ->parameters(['{{ .Path }}' => '{{ .Parameter }}'])
-    ->only([{{ range $i, $a := .Only }}{{ if $i }}, {{ end }}'{{ $a }}'{{ end }}]);
+    ->only([{{ range i, a := .Only }}{{ if i > 0 }}, {{ end }}'{{ a }}'{{ end }}]);
 {{- end }}
-{{ end }}

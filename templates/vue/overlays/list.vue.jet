@@ -1,4 +1,4 @@
-{{ define "list.vue.tmpl" }}<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { list{{ .Entity }}, remove{{ .Entity }} } from '@/api/{{ .API }}'
@@ -51,4 +51,3 @@ onMounted(load)
     </t-table>
   </div>
 </template>
-{{ end }}

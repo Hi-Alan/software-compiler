@@ -29,6 +29,7 @@
 2. **模板资产**
    - 添加 `templates/nestjs/{skeleton,overlays}/`
    - 目录约定与 Laravel 相同：`render.TargetPaths(templatesRoot, "nestjs")`
+   - MVP 官方 Target 的 overlay 使用 Jet（`*.jet`）；其他 Target 可自选模板技术，只要实现 `Render` 契约即可
 
 3. **注册进编译管线**
    - 在 `internal/compile/compile.go`（或 CLI）增加 blank import：

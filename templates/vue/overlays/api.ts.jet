@@ -1,4 +1,4 @@
-{{ define "api.ts.tmpl" }}import http from './http'
+import http from './http'
 
 export function list{{ .Entity }}(params?: Record<string, unknown>) {
   return http.get('{{ .Base }}', { params })
@@ -19,4 +19,3 @@ export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
 export function remove{{ .Entity }}(id: number) {
   return http.delete(`{{ .Base }}/${id}`)
 }
-{{ end }}

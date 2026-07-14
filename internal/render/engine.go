@@ -7,7 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"text/template"
+
+	"github.com/CloudyKit/jet/v6"
 )
 
 // CopyDir copies src directory tree into dst.
@@ -48,9 +49,11 @@ func copyFile(src, dst string) error {
 	return err
 }
 
-// ParseOverlays loads all *.tmpl files from overlaysDir into a template set.
-func ParseOverlays(overlaysDir string, funcs template.FuncMap) (*template.Template, error) {
-	pattern := filepath.Join(overlaysDir, "*.tmpl")
+// ParseOverlays loads all *.jet files from overlaysDir into a Jet set.
+// globals are registered as Jet globals (helpers such as quoteList).
+// HTML escaping is disabled — overlays generate source code, not HTML pages.
+func ParseOverlays(overlaysDir string, globals map[string]any) (*jet.Set, error) {
+	pattern := filepath.Join(overlaysDir, "*.jet")
 	matches, err := filepath.Glob(pattern)
 	if err != nil {
 		return nil, err
@@ -58,24 +61,33 @@ func ParseOverlays(overlaysDir string, funcs template.FuncMap) (*template.Templa
 	if len(matches) == 0 {
 		return nil, fmt.Errorf("no templates in %s", overlaysDir)
 	}
-	root := template.New("root").Funcs(funcs)
+
+	set := jet.NewSet(
+		jet.NewOSFileSystemLoader(overlaysDir),
+		jet.WithSafeWriter(nil),
+		jet.DevelopmentMode(true),
+	)
+	for name, val := range globals {
+		set.AddGlobal(name, val)
+	}
+
 	for _, path := range matches {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
 		name := filepath.Base(path)
-		if _, err := root.New(name).Parse(string(data)); err != nil {
+		if _, err := set.GetTemplate(name); err != nil {
 			return nil, fmt.Errorf("parse %s: %w", path, err)
 		}
 	}
-	return root, nil
+	return set, nil
 }
 
-// ExecuteTemplate renders named template to outPath.
-func ExecuteTemplate(tmpls *template.Template, name, outPath string, data any) error {
+// ExecuteTemplate renders named Jet template to outPath.
+func ExecuteTemplate(set *jet.Set, name, outPath string, data any) error {
+	tmpl, err := set.GetTemplate(name)
+	if err != nil {
+		return fmt.Errorf("get %s: %w", name, err)
+	}
 	var buf bytes.Buffer
-	if err := tmpls.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := tmpl.Execute(&buf, nil, data); err != nil {
 		return fmt.Errorf("execute %s: %w", name, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {

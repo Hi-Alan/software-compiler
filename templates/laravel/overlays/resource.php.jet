@@ -1,4 +1,4 @@
-{{ define "resource.php.tmpl" }}<?php
+<?php
 
 namespace App\Http\Resources;
 
@@ -19,4 +19,3 @@ class {{ .Name }} extends JsonResource
         ];
     }
 }
-{{ end }}

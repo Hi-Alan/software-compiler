@@ -31,7 +31,7 @@ go run ./cmd/scc compile examples/crm -o output
 # 可选：--backend laravel --frontend vue-tdesign
 ```
 
-模板资产在仓库根 [`templates/`](../../templates/)（`laravel|vue/{skeleton,overlays}`）；Go Renderer 只读盘填模板，不 embed。
+模板资产在仓库根 [`templates/`](../../templates/)（`laravel|vue/{skeleton,overlays}`）；overlay 使用 [Jet](https://github.com/CloudyKit/jet)（`*.jet`），Go Renderer 只读盘填模板，不 embed。HTML 转义已关闭（生成源码而非 HTML 页）。
 
 ## 边界原则
 

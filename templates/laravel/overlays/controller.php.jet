@@ -1,4 +1,4 @@
-{{ define "controller.php.tmpl" }}<?php
+<?php
 
 namespace App\Http\Controllers\Api;
 
@@ -65,4 +65,3 @@ class {{ .Controller.Name }} extends Controller
         return response()->noContent();
     }
 }
-{{ end }}
