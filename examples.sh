@@ -1,0 +1,1 @@
+go run ./cmd/scc compile examples/crm -o output

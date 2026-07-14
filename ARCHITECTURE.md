@@ -1,613 +1,177 @@
-我建议不要继续写普通的文档，而是把整个开源项目提升到接近 LLVM、Vue、Laravel 这些成熟项目的文档体系。
-
-对于 **Software Compiler**，我认为应该有这样一套文档：
-
-```
-SoftwareCompiler/
-│
-├── README.md                    项目首页（5分钟了解）
-├── INTRO.md                     为什么要做 Software Compiler
-├── ARCHITECTURE.md              总体架构
-├── PHILOSOPHY.md                设计哲学
-├── ROADMAP.md                   路线图
-├── FAQ.md                       常见问题
-├── CONTRIBUTING.md              贡献指南
-├── LICENSE
-│
-├── docs/
-│
-├── compiler/
-├── patterns/
-├── templates/
-├── examples/
-```
-
-其中最重要的是 **ARCHITECTURE.md**，它决定别人是否真正理解你的体系。
-
----
-
-# ARCHITECTURE.md
-
 # Software Compiler Architecture
 
 ## Overview
 
-Software Compiler 并不是代码生成器（Code Generator）。
-
-它是一套真正意义上的 Compiler。
+Software Compiler 并不是代码生成器（Code Generator），而是一套真正意义上的 Compiler。
 
 整体流程：
 
-```
-Business Knowledge
-        │
-        ▼
- Domain Model
-        │
-        ▼
- Business DSL
-        │
-        ▼
-Business AST
-        │
-        ▼
- Business IR
-        │
-        ▼
- Compiler Passes
-        │
-        ▼
- Target IR
-        │
-        ▼
- Template Renderer
-        │
-        ▼
- Deployable Software
+```mermaid
+flowchart TD
+    BK[Business Knowledge] --> DM[Domain Model]
+    DM --> DSL[Business DSL]
+    DSL --> AST[Business AST]
+    AST --> BIR[Business IR]
+    BIR --> Passes[Compiler Passes]
+    Passes --> TIR[Target IR]
+    TIR --> Renderer[Template Renderer]
+    Renderer --> SW[Deployable Software]
 ```
 
 整个编译过程始终围绕**业务语义**展开，而不是围绕代码展开。
 
 ---
 
-# Compiler Pipeline
+## Compiler Pipeline
 
-## 第一层
+### 第一层：Domain Model
 
-Domain Model
+描述企业世界的核心概念：
 
-描述：
+| 实体 | |
+|------|---|
+| Customer | Contact |
+| Order | Invoice |
+| Product | |
 
-```
-Customer
+这一层完全不知道 Laravel、Vue 或数据库——只有企业世界本身。
 
-Contact
+### 第二层：Business DSL
 
-Order
-
-Invoice
-
-Product
-```
-
-这一层完全不知道 Laravel。
-
-不知道 Vue。
-
-不知道数据库。
-
-只有：
-
-> 企业世界。
-
----
-
-## 第二层
-
-Business DSL
-
-例如：
+DSL 是业务语言，例如：
 
 ```yaml
 entity: Customer
 
 fields:
-
-- name
-- phone
-- address
+  - name
+  - phone
+  - address
 
 patterns:
-
-- crud
+  - crud
 ```
 
-DSL 只是：
+### 第三层：Parser
 
-业务语言。
+DSL 经 Parser 转换为 AST，节点类型包括 `EntityNode`、`FieldNode`、`PatternNode` 等。这一层与编程语言 Compiler 的处理方式一致。
 
----
+### 第四层：Business IR
 
-## 第三层
+这是整个系统最重要的一层，描述企业软件本身，完全独立于任何编程语言：
 
-Parser
-
-DSL
-
-↓
-
-AST
-
-例如：
-
-```
-EntityNode
-
-FieldNode
-
-PatternNode
-```
-
-这里与编程语言 Compiler 完全一致。
-
----
-
-## 第四层
-
-Business IR
-
-这是整个系统最重要的一层。
-
-例如：
-
-```
-Entity
-
-Field
-
-Relation
-
-Permission
-
-Menu
-
-Workflow
-
-Dashboard
-
-Approval
-```
-
-Business IR：
-
-完全独立于任何语言。
-
-它描述的是：
-
-企业软件。
-
-而不是：
-
-PHP。
+| 概念 | |
+|------|---|
+| Entity | Field |
+| Relation | Permission |
+| Menu | Workflow |
+| Dashboard | Approval |
 
 ---
 
 ## Compiler Pass
 
-所有转换：
+所有转换均采用 Pass 机制：
 
-全部采用 Pass。
-
-例如：
-
-```
-Normalize Pass
-
-↓
-
-Validation Pass
-
-↓
-
-Relation Pass
-
-↓
-
-Permission Pass
-
-↓
-
-Workflow Pass
-
-↓
-
-Menu Pass
-
-↓
-
-API Pass
-
-↓
-
-Target Builder
+```mermaid
+flowchart TD
+    N[Normalize Pass] --> V[Validation Pass]
+    V --> R[Relation Pass]
+    R --> P[Permission Pass]
+    P --> W[Workflow Pass]
+    W --> M[Menu Pass]
+    M --> A[API Pass]
+    A --> TB[Target Builder]
 ```
 
-每一个 Pass：
+每个 Pass 的输入是 Business IR，输出是 Business IR 或 Target IR。设计与 LLVM 类似。
 
-输入：
+**示例：**
 
-Business IR
-
-输出：
-
-Business IR
-
-或者：
-
-Target IR
-
-非常类似 LLVM。
+| Pass | 输入 | 输出 |
+|------|------|------|
+| Permission Pass | `Customer` | `Customer` + Create / Edit / Delete / View 权限 |
+| Menu Pass | `Entity` | Sidebar、Menu、Icon、Order |
+| Workflow Pass | — | 自动补全审批流程 |
 
 ---
 
 ## Target IR
 
-为什么需要第二层 IR？
+### 为什么需要第二层 IR？
 
-因为：
+Business IR 中的 `Customer` 无法直接表达 Laravel Controller 或 Vue Component，因此需要 Target IR 作为技术层的中间表示：
 
-Business IR：
-
-```
-Customer
-
-```
-
-无法表达：
-
-Laravel Controller
-
-也无法表达：
-
-Vue Component。
-
-所以：
-
-Target IR：
-
-```
-BackendIR
-
-FrontendIR
-
-WorkflowIR
-
-AgentIR
-
-```
-
-例如：
-
-Backend：
-
-```
-Controller
-
-Route
-
-Policy
-
-Migration
-
-```
-
-Frontend：
-
-```
-ListPage
-
-FormPage
-
-Menu
-
-Dialog
-
-```
-
-Agent：
-
-```
-Tool
-
-Memory
-
-Workflow
-
-Prompt
-
-```
+| 子 IR | 包含内容 |
+|-------|---------|
+| BackendIR | Controller、Route、Policy、Migration |
+| FrontendIR | ListPage、FormPage、Menu、Dialog |
+| WorkflowIR | — |
+| AgentIR | Tool、Memory、Workflow、Prompt |
 
 ---
 
 ## Renderer
 
-Renderer：
+Renderer 只负责将 Target IR 输出为代码，**绝不能修改业务**。
 
-只负责：
-
-Target IR
-
-↓
-
-Code
-
-例如：
-
-```
-Laravel Renderer
-
-Vue Renderer
-
-Flutter Renderer
-
-React Renderer
-
-Spring Renderer
-```
-
-Renderer：
-
-绝不能修改业务。
-
-只负责：
-
-输出代码。
+支持的 Renderer 包括：Laravel、Vue、Flutter、React、Spring 等。
 
 ---
 
-# Dual IR
+## Dual IR
 
-整个 Compiler 最大特点：
+整个 Compiler 的最大特点是双 IR 架构：
 
-```
-Business
-        │
-        ▼
-Business IR          ← 技术无关（实体 / 字段 / 关系 / pattern）
-        │
-        ▼
-Target IR            ← 可移植语义（schema / resource / endpoint / page）
-        │
-        ▼
-Target-specific Renderer + templates
-        │
-        ▼
-Code
+```mermaid
+flowchart TD
+    B[Business] --> BIR[Business IR<br/>技术无关：实体 / 字段 / 关系 / pattern]
+    BIR --> TIR[Target IR<br/>可移植语义：schema / resource / endpoint / page]
+    TIR --> R[Target-specific Renderer + templates]
+    R --> C[Code]
 ```
 
-不是：
+**对比两种错误做法：**
 
-```
-Business
-        │
-        ▼
-Template
-        │
-        ▼
-Code
-```
+| 做法 | 问题 |
+|------|------|
+| Business → Template → Code | 模板最终会变成另一种程序 |
+| 每 Target 一份互不兼容的 codegen 配置直接当 IR | 业务语义与技术细节耦合 |
 
-也不是「每 Target 一份互不兼容的 codegen 配置直接当 IR」。
+**双 IR 的含义：**
 
-双 IR 意味着：
-
-- **Business IR** 永远保持业务语义稳定，不含 ORM / 框架 DSL。
-- **Target IR** 是可移植中间层；框架词法（Eloquent、`apiResource`、Validation 字符串、TDesign 控件）**只存在于 Renderer / templates**。
-- 扩展新 Target：实现 Renderer + 注册 + templates；仅当语义不足时扩展 TIR 形状。
-- Business 稳定；Renderer 可以增加。
+- **Business IR** 永远保持业务语义稳定，不含 ORM / 框架 DSL
+- **Target IR** 是可移植中间层；框架词法（Eloquent、`apiResource`、Validation 字符串、TDesign 控件）**只存在于 Renderer / templates**
+- 扩展新 Target：实现 Renderer + 注册 + templates；仅当语义不足时扩展 TIR 形状
+- Business 稳定；Renderer 可以增加
 
 > MVP 现状与目标：见 [MVP.md](MVP.md)、[docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)。
 
 ---
 
-# Compiler Pass
+## Backend
 
-每个 Pass：
-
-```
-Input
-
-↓
-
-Transform
-
-↓
-
-Output
-```
-
-例如：
-
-Permission Pass：
-
-输入：
-
-```
-Customer
-```
-
-输出：
-
-```
-Customer
-
-Permissions
-
-Create
-
-Edit
-
-Delete
-
-View
-```
-
-Menu Pass：
-
-输入：
-
-```
-Entity
-```
-
-输出：
-
-```
-Sidebar
-
-Menu
-
-Icon
-
-Order
-```
-
-Workflow Pass：
-
-自动补全：
-
-审批。
+Backend Renderer 输出 Laravel 项目结构：Migration、Model、Controller、Policy、Route、Service、Repository。
 
 ---
 
-# Backend
+## Frontend
 
-Backend Renderer：
-
-输出：
-
-```
-Laravel
-
-Migration
-
-Model
-
-Controller
-
-Policy
-
-Route
-
-Service
-
-Repository
-```
+Frontend Renderer 输出 Vue 项目结构：List、Form、Search、Dialog、Table。
 
 ---
 
-# Frontend
+## Agent
 
-输出：
+未来，AI Agent 也是一种 Renderer，输出 Prompt、Tool、Workflow、Memory。
 
-```
-Vue
-
-List
-
-Form
-
-Search
-
-Dialog
-
-Table
-```
+Agent 并不是外挂，而是 Business 的另一种运行方式。
 
 ---
 
-# Agent
+## 为什么这样设计？
 
-未来：
-
-AI Agent：
-
-也是一种 Renderer。
-
-输出：
-
-```
-Prompt
-
-Tool
-
-Workflow
-
-Memory
-```
-
-Agent：
-
-并不是外挂。
-
-而是：
-
-Business 的另一种运行方式。
-
----
-
-# 为什么这样设计？
-
-如果没有 Compiler：
-
-```
-业务
-
-↓
-
-程序员
-
-↓
-
-代码
-```
-
-如果有 Compiler：
-
-```
-业务
-
-↓
-
-Compiler
-
-↓
-
-软件
-```
-
-Programmer：
-
-越来越像：
-
-Compiler Engineer。
-
-而不是：
-
-CRUD Engineer。
-
----
-
-## 下一篇：PHILOSOPHY.md
-
-相比 ARCHITECTURE，我认为 **PHILOSOPHY.md** 更重要，它回答的不是“怎么实现”，而是“为什么必须这样设计”。
-
-这份文档会系统阐述：
-
-* 为什么 Software Compiler 不是 Low-Code。
-* 为什么它不是 AI Code Generator。
-* 为什么需要双 IR（Business IR + Target IR）。
-* 为什么 Pattern 是企业软件开发的核心抽象。
-* 为什么 AI 在这个体系中是 Compiler 的增强器，而不是直接替代 Compiler。
-
-这将成为整个项目最核心的思想文档，也是吸引开发者和投资人理解项目价值的关键。
+| | 没有 Compiler | 有 Compiler |
+|---|--------------|------------|
+| 链路 | 业务 → 程序员 → 代码 | 业务 → Compiler → 软件 |
+| 程序员角色 | CRUD Engineer | Compiler Engineer |

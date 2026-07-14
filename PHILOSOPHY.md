@@ -1,14 +1,3 @@
-我认为，**PHILOSOPHY.md** 不应该只是介绍设计理念，而应该像 Rust 的 *The Rust Philosophy*、Unix Philosophy、LLVM Design 那样，成为整个项目的"宣言（Manifesto）"。
-
-对于 **Software Compiler**，我建议把它定位为：
-
-> **AI 时代企业软件开发的设计哲学。**
-
----
-
-# PHILOSOPHY.md
-
-````markdown
 # Software Compiler Philosophy
 
 > Software is no longer written.
@@ -17,307 +6,113 @@
 
 ---
 
-# Introduction
+## Introduction
 
-过去几十年，软件开发的核心工作一直是：
+过去几十年，软件开发的核心工作一直是**编写代码**。整个行业围绕这条链路运转：
 
-**编写代码。**
-
-于是形成了整个行业：
-
-```
-Business
-    ↓
-Requirements
-    ↓
-Programmer
-    ↓
-Code
-    ↓
-Software
+```mermaid
+flowchart LR
+    A[Business] --> B[Requirements] --> C[Programmer] --> D[Code] --> E[Software]
 ```
 
-程序员负责：
+程序员负责理解需求、设计数据库、编写 API、页面、权限和工作流。代码成为软件唯一的表达方式。
 
-- 理解需求
-- 设计数据库
-- 编写 API
-- 编写页面
-- 编写权限
-- 编写工作流
-
-代码成为软件唯一的表达方式。
+AI 的出现改变了这一切。今天，大模型已经能够稳定生成大量代码。代码开始逐渐成为一种中间产物，而不再是最终目标。Software Compiler 正是建立在这一变化之上。
 
 ---
 
-AI 的出现改变了这一切。
+## The Problem
 
-今天，大模型已经能够稳定生成大量代码。
-
-代码开始逐渐成为一种中间产物，而不再是最终目标。
-
-Software Compiler 正是建立在这一变化之上。
-
----
-
-# The Problem
-
-真正复杂的，从来不是代码。
-
-真正复杂的是：
-
-企业如何运作。
+真正复杂的，从来不是代码，而是**企业如何运作**。
 
 例如：
 
-- 一个客户可以拥有多个联系人；
-- 合同审批需要经过三级审批；
-- 发票只能由财务确认；
-- 销售经理只能查看自己的客户；
-- 超过一定金额必须升级审批。
+- 一个客户可以拥有多个联系人
+- 合同审批需要经过三级审批
+- 发票只能由财务确认
+- 销售经理只能查看自己的客户
+- 超过一定金额必须升级审批
 
-这些都属于：
-
-**Business Knowledge。**
-
-而不是：
-
-Programming Knowledge。
+这些都属于 **Business Knowledge**，而不是 Programming Knowledge。
 
 ---
 
-# Business is the Source Code
+## Business is the Source Code
 
-Software Compiler 提出一个新的观点：
+Software Compiler 提出一个新的观点：**企业业务，就是软件真正的源代码。**
 
-> 企业业务，就是软件真正的源代码。
+程序员不应该重复实现这些业务；Compiler 应该负责把业务编译成为软件。
 
-程序员不应该重复实现这些业务。
-
-Compiler 应该负责：
-
-把业务编译成为软件。
-
-因此：
-
-```
-Business
-    ↓
-Compiler
-    ↓
-Software
-```
-
-而不是：
-
-```
-Business
-    ↓
-Programmer
-    ↓
-Code
-```
+| 传统方式 | Software Compiler |
+|---------|-------------------|
+| Business → Programmer → Code | Business → Compiler → Software |
 
 ---
 
-# Code is an Artifact
+## Code is an Artifact
 
-代码仍然重要。
+代码仍然重要，但它只是 Compiler 的输出，而不是设计的核心。
 
-但是：
-
-它只是：
-
-Compiler 的输出。
-
-而不是：
-
-设计的核心。
-
-因此：
-
-Laravel、
-
-Vue、
-
-Flutter、
-
-Spring、
-
-Go、
-
-都只是：
-
-Target。
-
-而不是：
-
-Architecture。
+Laravel、Vue、Flutter、Spring、Go——都只是 Target，而不是 Architecture。
 
 ---
 
-# Business before Technology
+## Business before Technology
 
-企业不会因为：
+企业不会因为 Laravel 升级而改变自己的业务，也不会因为 Vue 升级而改变自己的审批流程。
 
-Laravel 升级。
-
-而改变自己的业务。
-
-企业不会因为：
-
-Vue 升级。
-
-而改变自己的审批流程。
-
-因此：
-
-业务必须独立于技术。
-
-Software Compiler 永远坚持：
-
-Business First。
+因此，业务必须独立于技术。Software Compiler 永远坚持 **Business First**。
 
 ---
 
-# Dual IR
+## Dual IR
 
-很多代码生成器：
+很多代码生成器走这条路：
 
-```
-Template
-
-↓
-
-Code
+```mermaid
+flowchart LR
+    A[Template] --> B[Code]
 ```
 
-看起来简单。
+看起来简单，实际上模板会越来越复杂，最终变成另一种程序。
 
-实际上：
+Software Compiler 使用双 IR 架构：
 
-模板越来越复杂。
-
-最终：
-
-模板变成：
-
-另一种程序。
-
-Software Compiler 使用：
-
-```
-Business IR
-
-↓
-
-Target IR
-
-↓
-
-Renderer
-
-↓
-
-Code
+```mermaid
+flowchart LR
+    A[Business IR] --> B[Target IR] --> C[Renderer] --> D[Code]
 ```
 
-Business IR：
-
-保持业务语义。
-
-Target IR：
-
-表达技术细节。
+- **Business IR** 保持业务语义
+- **Target IR** 表达技术细节
 
 两者互不污染。
 
 ---
 
-# Pattern is More Important than Code
+## Pattern is More Important than Code
 
-绝大部分企业软件都在重复：
+绝大部分企业软件都在重复：CRUD、Master Detail、Approval、Dashboard、Workflow、Tree、Import、Export。
 
-- CRUD
-- Master Detail
-- Approval
-- Dashboard
-- Workflow
-- Tree
-- Import
-- Export
-
-真正应该复用的：
-
-不是代码。
-
-而是：
-
-Business Pattern。
-
-Pattern：
-
-代表一种成熟的业务解决方案。
-
-Compiler：
-
-负责实例化 Pattern。
+真正应该复用的不是代码，而是 **Business Pattern**。Pattern 代表一种成熟的业务解决方案，Compiler 负责实例化 Pattern。
 
 ---
 
-# Compiler Instead of Generator
+## Compiler Instead of Generator
 
-Generator：
+| | Generator | Compiler |
+|---|-----------|----------|
+| 输入 | Template | Business Model |
+| 输出 | Code | Executable Software |
+| 理解的对象 | 文本 | 业务 |
 
-通常：
-
-输入：
-
-```
-Template
-```
-
-输出：
-
-```
-Code
-```
-
-Compiler：
-
-输入：
-
-```
-Business Model
-```
-
-输出：
-
-```
-Executable Software
-```
-
-二者最大的区别：
-
-Compiler：
-
-理解业务。
-
-Generator：
-
-理解文本。
+二者最大的区别：Compiler 理解业务，Generator 理解文本。
 
 ---
 
-# AI is Part of the Compiler
+## AI is Part of the Compiler
 
-Software Compiler 并不是：
-
-替代 AI。
-
-而是：
-
-把 AI 放在正确的位置。
+Software Compiler 并不是替代 AI，而是把 AI 放在正确的位置。
 
 AI 可以：
 
@@ -329,167 +124,46 @@ AI 可以：
 - 自动优化 UI
 - 自动生成 Agent
 
-但是：
-
-最终的软件：
-
-仍然来自：
-
-Compiler Pipeline。
-
-这样：
-
-AI：
-
-可以不断进步。
-
-Compiler：
-
-保持稳定。
+但最终的软件仍然来自 Compiler Pipeline。这样 AI 可以不断进步，而 Compiler 保持稳定。
 
 ---
 
-# One Source of Truth
+## One Source of Truth
 
-企业业务：
+企业业务只能有一份定义，所有内容全部来自 Business IR。
 
-只能有一份定义。
-
-所有内容：
-
-全部来自：
-
-Business IR。
-
-例如：
-
-Customer：
-
-自动生成：
-
-- 数据库
-- API
-- 权限
-- 页面
-- 菜单
-- Workflow
-- Agent
-
-无需重复定义。
+以 Customer 为例，一份定义即可自动生成：数据库、API、权限、页面、菜单、Workflow、Agent——无需重复定义。
 
 ---
 
-# Evolution
+## Evolution
 
-Software Compiler 并不是替代程序员。
+Software Compiler 并不是替代程序员，而是改变程序员的工作。
 
-而是：
-
-改变程序员的工作。
-
-过去：
-
-程序员主要写：
-
-CRUD。
-
-未来：
-
-程序员主要设计：
-
-Business。
-
-程序员：
-
-越来越像：
-
-Compiler Engineer。
-
-越来越少：
-
-Template Writer。
+过去，程序员主要写 CRUD；未来，程序员主要设计 Business。程序员越来越像 Compiler Engineer，越来越少像 Template Writer。
 
 ---
 
-# Vision
+## Vision
 
 未来的软件开发：
 
-```
-Business
-
-↓
-
-Business Compiler
-
-↓
-
-Enterprise Software
+```mermaid
+flowchart LR
+    A[Business] --> B[Business Compiler] --> C[Enterprise Software]
 ```
 
 而不是：
 
-```
-Business
-
-↓
-
-Millions of Lines of Code
+```mermaid
+flowchart LR
+    A[Business] --> B[Millions of Lines of Code]
 ```
 
 ---
 
-# Our Mission
+## Our Mission
 
-Software Compiler 希望建立：
+Software Compiler 希望建立企业软件的共同语言。
 
-企业软件共同语言。
-
-未来：
-
-CRM、
-
-ERP、
-
-MES、
-
-OA、
-
-WMS、
-
-甚至 AI Agent，
-
-都能够建立在同一个 Business IR 之上。
-
-软件开发，
-
-最终回归：
-
-业务本身。
-````
-
----
-
-## 我建议增加一篇比 README 更重要的文档：**MANIFESTO.md**
-
-实际上，我认为 **Software Compiler** 真正的"灵魂"不是 README，而是一份宣言。
-
-像下面这些项目，都有一篇能够奠定思想高度的文档：
-
-* Linux → 《UNIX Philosophy》
-* Rust → 《The Rust Book》《Fearless Concurrency》
-* React → 《Thinking in React》
-* Rails → 《Convention over Configuration》
-* Kubernetes → 《Declarative Infrastructure》
-
-Software Compiler 也应该有一篇对应的宣言，例如：
-
-> **The Software Compiler Manifesto**
-
-它不讲 API、不讲架构，而是回答三个根本问题：
-
-1. **为什么 AI 时代需要 Software Compiler，而不仅仅是更强的代码生成模型？**
-2. **为什么企业软件的真正源代码应该是 Business，而不是 Code？**
-3. **未来十年的企业软件开发范式将如何从“Programming”演进到“Business Compilation”？**
-
-如果这篇宣言写得足够有说服力，它会成为整个项目最具传播力、也最能吸引开发者、架构师和投资人的核心文档。事实上，我认为它的重要性甚至高于 README。
+未来，CRM、ERP、MES、OA、WMS，甚至 AI Agent，都能够建立在同一个 Business IR 之上。软件开发，最终回归业务本身。
