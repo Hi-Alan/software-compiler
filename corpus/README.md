@@ -20,10 +20,13 @@
 | Pipedrive | 商业 SaaS CRM | 纯 CRM 垂直样本：pipeline/stage 语义、可见性组、运行时自定义字段，代表「配置即建模」的 SaaS 路线 | [systems/pipedrive.md](systems/pipedrive.md) |
 | ERPNext / Frappe | 开源 ERP（Python） | 第二个元模型驱动样本，且把「模型即数据」推到极致（DocType 本身是文档、运行时可改）——检验编译期模型 vs 运行时模型张力的最佳样本 | [systems/erpnext.md](systems/erpnext.md) |
 | Salesforce | 商业 SaaS 平台型 CRM | 声明式分层最完整的生产系统：公式语言是 Expression 层直接蓝本，OWD/角色层级/共享规则是权限组合语义参照，BM-SPEC 两处点名 | [systems/salesforce.md](systems/salesforce.md) |
+| ServiceNow | 商业 SaaS ITSM/工作流平台 | **第一个域外样本**（工单/事件/变更域）：表继承（task 层级）与字典覆盖是现有语料没有的机制；执行序魔数、update set 等反面教训密度最高 | [systems/servicenow.md](systems/servicenow.md) |
+| Workday | 商业 SaaS HCM/财务 | 第二个域外样本：双时态数据模型（effective dating）是平台公理级新 Gap；BPF 提供 approval 与自由 workflow 之间的封闭步骤中间层；「租户内零自由代码」与 BM 形态最近 | [systems/workday.md](systems/workday.md) |
+| Infor CloudSuite / Epicor Kinetic | 商业制造 ERP（双系统合并清点） | 第三个域外方向（制造域）：Mongoose「原生元模型扩展」与 Epicor「代码 + 后补扩展层」正好构成 G1 裁决的两端对照；ION BOD/BPM directive 给 G2 事务与应答语义提供参照 | [systems/infor-epicor.md](systems/infor-epicor.md) |
 
-五个样本覆盖四种知识承载形态：**元模型驱动（Odoo、ERPNext）→ 代码驱动（Dolibarr）→ 运行时配置驱动（Pipedrive）→ 平台化声明分层（Salesforce）**。这个光谱本身就是语料结论的一部分（见 [inventory.md §5](inventory.md)）。
+九个样本（八份清点文件）覆盖五种知识承载形态与四个业务域（CRM/ERP、ITSM、HCM、制造）：**元模型驱动（Odoo、ERPNext、Infor）→ 代码驱动（Dolibarr、Epicor）→ 运行时配置驱动（Pipedrive、ServiceNow）→ 平台化声明分层（Salesforce）→ 纯配置封顶、逃生舱外置（Workday）**。这个光谱本身就是语料结论的一部分（见 [inventory.md §5](inventory.md)）。
 
-后续扩样候选：钉钉宜搭/简道云（国内表单驱动样本）、一个非 CRM/ERP 域样本（如 OA 或 MES，检验 Pattern 收敛命题的域外推广）。
+后续扩样候选：钉钉宜搭/简道云（国内表单驱动样本）、OA 或 MES 执行层样本（继续检验 Pattern 收敛命题的域外推广）。
 
 ## 2. 清点方法
 
@@ -31,7 +34,7 @@
 
 | 列 | 含义 |
 |----|------|
-| 编号 | `<系统前缀>-<序号>`，如 `OD-01`、`DL-07`、`PD-12`、`EN-04`、`SF-10`，供 inventory.md 与后续 RFC 引用 |
+| 编号 | `<系统前缀>-<序号>`，如 `OD-01`、`DL-07`、`PD-12`、`EN-04`、`SF-10`、`SN-03`、`WD-02`、`IN-01`、`EP-11`，供 inventory.md 与后续 RFC 引用 |
 | 机制/需求 | 该系统中真实存在的业务机制，尽量还原为业务语言 |
 | 归类 | Kernel / Pattern / Expression / Escape / **Gap** 五选一（归类依据见下） |
 | BM 映射 | 对应的 Kernel 概念、POEA Pattern 候选或 Declared Function 形态 |
@@ -62,7 +65,10 @@ corpus/
 │   ├── dolibarr.md    # Dolibarr 逐条清点
 │   ├── pipedrive.md   # Pipedrive 逐条清点
 │   ├── erpnext.md     # ERPNext / Frappe 逐条清点
-│   └── salesforce.md  # Salesforce 逐条清点
+│   ├── salesforce.md  # Salesforce 逐条清点
+│   ├── servicenow.md  # ServiceNow 逐条清点（ITSM 域外样本）
+│   ├── workday.md     # Workday 逐条清点（HCM 域外样本）
+│   └── infor-epicor.md # Infor CloudSuite + Epicor Kinetic 合并清点（制造域）
 └── inventory.md       # 跨系统汇总：概念对照、Pattern 频次、Kernel 候选、Gap 清单
 ```
 
