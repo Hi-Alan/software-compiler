@@ -1,0 +1,387 @@
+# Quote-to-Cash — Business Model 参考案例（语义对象 / 规范目标形态）
+# 角色：BM Spec 语义参考；驱动 Level 2/3 RFC；编译器不加载
+# 对应 BIR：business.ir.yaml（L1 可编译）、business.ir.normalized.yaml（L2 七元组）
+# spec_status 标注：specified | unspecified | partial
+
+version: "0.2"  # unspecified — 目标 BIR 版本，待 08-versioning RFC
+
+app:
+  name: quote_to_cash
+  title: 报价转订单
+
+# --- Escape 层：Capability Registry (unspecified, Level 3) ---
+capabilities:
+  # concept_id: cap.function | corpus: SF-10
+  - kind: function
+    name: credit_score
+    title: 信用评分
+    description: |
+      调用外部征信服务，返回客户信用分（0-100）。
+      用于授信校验；非实时交易链路。
+    params:
+      - { name: customer, type: Customer }
+    returns: number
+    pure: true
+    deterministic: false
+    usable_in: [expression, validation]
+
+  # concept_id: cap.service | corpus: EN-24, EP-11
+  - kind: service
+    name: send_contract_sms
+    title: 发送合同签署短信
+    description: |
+      向联系人手机号发送合同签署链接短信。
+      同一订单同一联系人 5 分钟内幂等。
+    params:
+      - { name: order, type: SalesOrder }
+      - { name: contact, type: Contact }
+    returns:
+      type: object
+      fields:
+        - { name: message_id, type: string }
+        - { name: status, type: enum, values: [queued, sent, failed] }
+    pure: false
+    async: true
+    idempotent: true
+    effects: [external_io, notification]
+    usable_in: [workflow_step, entity_action]
+    errors:
+      - { code: GATEWAY_UNAVAILABLE, retryable: true }
+      - { code: INVALID_PHONE, retryable: false }
+
+  - kind: service
+    name: generate_invoice_pdf
+    title: 生成发票 PDF
+    description: 根据发票头行生成 PDF 并返回下载句柄。
+    params:
+      - { name: invoice, type: Invoice }
+    returns:
+      type: object
+      fields:
+        - { name: document_id, type: string }
+        - { name: status, type: enum, values: [queued, ready, failed] }
+    pure: false
+    async: true
+    idempotent: true
+    effects: [external_io]
+    usable_in: [entity_action, workflow_step]
+    errors:
+      - { code: RENDER_FAILED, retryable: true }
+
+entities:
+  # --- 主数据 ---
+  - name: User
+    label: 用户
+    # spec_status: partial — reference target only in L1
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: email, type: string, label: 邮箱 }
+      - name: role
+        type: enum
+        values: [sales, sales_assistant, sales_manager, general_manager, finance]
+        label: 角色
+    patterns: [crud, lookup]
+
+  - name: Customer
+    label: 客户
+    display: name  # unspecified — kernel.entity.display_field | OD-43
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - name: level
+        type: enum
+        values: [normal, vip]
+        label: 等级
+      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
+      - { name: primary_contact, type: reference, target: Contact, label: 主联系人 }
+      - { name: owner, type: reference, target: User, label: 负责人 }
+    relations:
+      - { name: contacts, type: collection, target: Contact, strength: lookup }
+      - { name: quotes, type: collection, target: Quote, strength: lookup }
+      - { name: orders, type: collection, target: SalesOrder, strength: lookup }
+    patterns:
+      - crud
+      - ownership: { field: owner }
+      - org-scope: { via: sales_org }
+      - audit-log
+
+  - name: Contact
+    label: 联系人
+    display: name
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: email, type: string, label: 邮箱 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: customer, type: reference, target: Customer, label: 所属客户 }
+    patterns: [crud, lookup]
+
+  - name: SalesOrg
+    label: 销售组织
+    display: name
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: parent, type: reference, target: SalesOrg, label: 上级组织 }
+    patterns:
+      - crud
+      - tree: { parent_field: parent }
+      - lookup
+
+  - name: Product
+    label: 商品
+    display: name
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: sku, type: string, required: true, label: SKU }
+      - { name: list_price, type: money, label: 标准价 }
+      - name: cost_price
+        type: money
+        label: 成本价
+        security: finance_only  # pattern.field-security | SF-20
+    patterns:
+      - crud
+      - lookup
+      - field-security:
+          fields:
+            - field: cost_price
+              readable_by: [finance, general_manager]
+
+  # --- 报价 ---
+  - name: Quote
+    label: 报价单
+    display: quote_number
+    fields:
+      - { name: quote_number, type: string, label: 报价单号 }
+      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
+      - { name: grand_total, type: money, label: 合计 }
+      - name: state
+        type: enum
+        values: [draft, pending_approval, sent, won, lost]
+        label: 状态
+      - { name: owner, type: reference, target: User, label: 负责人 }
+      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
+    relations:
+      - { name: lines, type: collection, target: QuoteLine, strength: master_detail }
+    patterns:
+      - crud
+      - master-detail: { child: QuoteLine, cascade_delete: true }
+      - lifecycle:
+          field: state
+          states: [draft, pending_approval, sent, won, lost]
+          transitions:
+            - { from: draft, to: pending_approval, action: submit }
+            - { from: pending_approval, to: sent, action: approve }
+            - { from: pending_approval, to: draft, action: reject }
+            - { from: sent, to: won, action: mark_won }
+            - { from: sent, to: lost, action: mark_lost }
+          field_rules:
+            pending_approval: { editable: [] }
+            sent: { editable: [] }
+            won: { editable: [] }
+            lost: { editable: [] }
+      - approval:
+          when: "grand_total > 50000"
+          approver_role: sales_manager
+          freeze_on_submit: true
+      - ownership: { field: owner }
+      - org-scope:
+          roles:
+            - role: sales_manager
+              predicate: "sales_org in current_user.managed_orgs"
+      - sharing:
+          via: RecordShare
+          record_types: [Quote]
+          predicate: "shared_with contains current_user"
+      - rbac:
+          roles:
+            - role: general_manager
+              actions: { read: all_within_tenant }
+      - sequence: { field: quote_number, mask: "QT-{YYYY}-{SEQ:5}", reset: yearly }
+      - audit-log
+    constraints:
+      - kind: validation
+        target: Quote.grand_total
+        expression: "grand_total == sum(lines.line_total)"
+        message: 合计必须等于行合计之和
+
+  - name: QuoteLine
+    label: 报价明细
+    fields:
+      - { name: quote, type: reference, target: Quote, required: true, label: 报价单 }
+      - { name: product, type: reference, target: Product, required: true, label: 商品 }
+      - { name: qty, type: decimal, required: true, label: 数量 }
+      - { name: unit_price, type: money, label: 单价 }
+      - name: line_total
+        type: money
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
+      - { name: seq, type: integer, label: 行号 }
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: QuoteLine.qty
+        expression: "qty > 0"
+        message: 数量必须大于零
+
+  # --- 销售订单 ---
+  - name: SalesOrder
+    label: 销售订单
+    display: order_number
+    fields:
+      - { name: order_number, type: string, label: 订单号 }
+      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
+      - { name: grand_total, type: money, label: 合计 }
+      - name: state
+        type: enum
+        values: [draft, pending_approval, confirmed, cancelled]
+        label: 状态
+      - { name: owner, type: reference, target: User, label: 负责人 }
+      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
+      - { name: source_quote, type: reference, target: Quote, label: 来源报价 }
+    relations:
+      - { name: lines, type: collection, target: OrderLine, strength: master_detail }
+    patterns:
+      - crud
+      - master-detail: { child: OrderLine, cascade_delete: true }
+      - lifecycle:
+          field: state
+          states: [draft, pending_approval, confirmed, cancelled]
+          transitions:
+            - { from: draft, to: pending_approval, action: submit }
+            - { from: pending_approval, to: confirmed, action: approve }
+            - { from: pending_approval, to: draft, action: reject }
+            - { from: confirmed, to: cancelled, action: cancel }
+          field_rules:
+            pending_approval: { editable: [] }
+            confirmed: { editable: [] }
+            cancelled: { editable: [] }
+      - approval:
+          when: "grand_total > 50000"
+          approver_role: sales_manager
+          freeze_on_submit: true
+      - ownership: { field: owner }
+      - org-scope:
+          roles:
+            - role: sales_manager
+              predicate: "sales_org in current_user.managed_orgs"
+      - sharing:
+          via: RecordShare
+          record_types: [SalesOrder]
+          predicate: "shared_with contains current_user"
+      - rbac:
+          roles:
+            - role: general_manager
+              actions: { read: all_within_tenant }
+      - sequence: { field: order_number, mask: "SO-{YYYY}-{SEQ:5}", reset: yearly }
+      - snapshot: { fields: [unit_price], on_state: confirmed, scope: OrderLine }
+      - document-flow: { from: Quote, action: convert, preserve: [customer, lines] }
+      - audit-log
+    constraints:
+      - kind: validation
+        target: SalesOrder.grand_total
+        expression: "grand_total == sum(lines.line_total)"
+        message: 合计必须等于行合计之和
+      - kind: validation
+        target: SalesOrder.customer
+        expression: "credit_score(customer) >= 60"
+        message: 客户信用分不足
+
+  - name: OrderLine
+    label: 订单明细
+    fields:
+      - { name: order, type: reference, target: SalesOrder, required: true, label: 订单 }
+      - { name: product, type: reference, target: Product, required: true, label: 商品 }
+      - { name: qty, type: decimal, required: true, label: 数量 }
+      - { name: unit_price, type: money, label: 单价 }
+      - name: line_total
+        type: money
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
+      - { name: seq, type: integer, label: 行号 }
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: OrderLine.qty
+        expression: "qty > 0"
+        message: 数量必须大于零
+
+  # --- 发票 ---
+  - name: Invoice
+    label: 发票
+    display: invoice_number
+    fields:
+      - { name: invoice_number, type: string, label: 发票号 }
+      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
+      - { name: grand_total, type: money, label: 合计 }
+      - name: state
+        type: enum
+        values: [draft, posted, cancelled]
+        label: 状态
+      - { name: source_order, type: reference, target: SalesOrder, label: 来源订单 }
+    relations:
+      - { name: lines, type: collection, target: InvoiceLine, strength: master_detail }
+    patterns:
+      - crud
+      - master-detail: { child: InvoiceLine, cascade_delete: true }
+      - lifecycle:
+          field: state
+          states: [draft, posted, cancelled]
+          transitions:
+            - { from: draft, to: posted, action: post }
+            - { from: posted, to: cancelled, action: cancel }
+      - sequence: { field: invoice_number, mask: "INV-{YYYY}-{SEQ:5}", reset: yearly }
+      - document-flow: { from: SalesOrder, action: generate, preserve: [customer, lines] }
+      - audit-log
+
+  - name: InvoiceLine
+    label: 发票明细
+    fields:
+      - { name: invoice, type: reference, target: Invoice, required: true, label: 发票 }
+      - { name: product, type: reference, target: Product, required: true, label: 商品 }
+      - { name: qty, type: decimal, required: true, label: 数量 }
+      - { name: unit_price, type: money, label: 单价 }
+      - name: line_total
+        type: money
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: InvoiceLine.qty
+        expression: "qty > 0"
+        message: 数量必须大于零
+
+  # --- 实例级共享 (G10) ---
+  - name: RecordShare
+    label: 记录分享
+    fields:
+      - name: record_type
+        type: enum
+        values: [Quote, SalesOrder]
+        required: true
+        label: 记录类型
+      - { name: record_id, type: integer, required: true, label: 记录ID }
+      - { name: shared_with, type: reference, target: User, required: true, label: 分享给 }
+      - { name: shared_by, type: reference, target: User, label: 分享人 }
+    patterns: [crud, audit-log]
+
+# --- Escape 层：声明式副作用动作 (unspecified, G2, Level 3) ---
+actions:
+  - on: entity.state_changed
+    when: "entity == SalesOrder && new_state == confirmed"
+    do:
+      - call: send_contract_sms
+        mode: async
+        args:
+          order: self
+          contact: self.customer.primary_contact
+
+  - on: entity.state_changed
+    when: "entity == Invoice && new_state == posted"
+    do:
+      - call: generate_invoice_pdf
+        mode: async
+        args:
+          invoice: self

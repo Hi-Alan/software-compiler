@@ -1,0 +1,227 @@
+# 02 — Kernel
+
+> **Status:** Normative (skeleton)  
+> **Version:** 0.1.0-skeleton  
+> **Layer:** Kernel — 实体 / 字段 / 关系 / 约束的元模型
+
+---
+
+## 1. Purpose
+
+Kernel 是 Business Model 的极小内核：纯声明式、封闭、全可分析。Kernel 承载**无法论证为 Pattern 参数**的元模型概念。
+
+**Normative requirement（扩展准入）：** 任何新概念欲进入 Kernel，MUST 先通过 RFC 证明其无法作为 Pattern 表达。Kernel 变更流程见 [08-versioning-and-evolution.md](08-versioning-and-evolution.md)。
+
+设计动机：[theory/BM-SPEC.md §2.1](../theory/BM-SPEC.md)。语料依据：[corpus/inventory.md §1](../corpus/inventory.md)。
+
+---
+
+## 2. Abstract Syntax
+
+### 2.1 应用元数据 `App`
+
+```
+App ::= {
+  name: Identifier,
+  title: String,
+  version: IRVersion,          -- BIR 格式版本，见 08
+  ...                          -- Unspecified in this version
+}
+```
+
+### 2.2 实体 `Entity`
+
+```
+Entity ::= {
+  name: EntityName,             -- PascalCase, globally unique
+  label: String,
+  fields: Field+,               -- min 1
+  relations?: Relation*,
+  patterns?: PatternInstance*, -- 见 03-patterns.md
+  list_columns?: FieldName*,   -- presentation hint; not a UI target
+  form_fields?: FieldName*,     -- presentation hint; not a UI target
+  ...                          -- Unspecified in this version
+}
+```
+
+### 2.3 字段 `Field`
+
+```
+Field ::= {
+  name: FieldName,              -- snake_case, unique within entity
+  type: FieldType,
+  label?: String,
+  required?: Boolean,            -- default: false
+  ...                           -- type-specific & Unspecified extensions
+}
+
+FieldType ::= string | enum | reference | ...   -- see §2.4
+```
+
+**MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 仅允许 `string | enum | reference`。
+
+### 2.4 字段类型 `FieldType`
+
+| 类型 | 参数 | 本版本状态 |
+|------|------|-----------|
+| `string` | — | **Specified** (Level 1) |
+| `enum` | `values: String+` | **Specified** (Level 1) |
+| `reference` | `target: EntityName` | **Specified** (Level 1) |
+| `money` | currency, precision | **Unspecified** — Evidence: strong (≥6 systems) |
+| `address` | — | **Unspecified** |
+| `date` / `datetime` | — | **Unspecified** |
+| `percent` | — | **Unspecified** |
+| `journal` | — | **Unspecified** — Evidence: SN-02 |
+| `boolean` | — | **Unspecified** |
+| `integer` / `decimal` | precision, scale | **Unspecified** |
+
+### 2.5 关系 `Relation`
+
+```
+Relation ::= {
+  name: RelationName,
+  type: relation_kind,
+  target: EntityName,
+  ...                           -- Unspecified: ownership strength, cascade, etc.
+}
+
+relation_kind ::= reference | collection | many_many | ...
+```
+
+| 概念 | 本版本状态 |
+|------|-----------|
+| `reference` (多对一) | **Specified** (Level 1) |
+| `collection` (一对多) | **Specified** (Level 1) |
+| `many_many` | **Unspecified** — Evidence: convergent |
+| 关系属主强度（Lookup vs Master-Detail） | **Unspecified** — Decision: RFC pending (SF-03) |
+| 实体 `display` 字段声明 | **Unspecified** — Evidence: OD-43 |
+
+### 2.6 约束 `Constraint`
+
+```
+Constraint ::= {
+  kind: constraint_kind,
+  target: FieldPath | EntityName,
+  expression?: Expression,     -- 见 04-expressions.md
+  message?: String,
+  ...
+}
+
+constraint_kind ::= required | unique | validation | ...
+```
+
+**Unspecified in this version.** MVP 仅通过 Field.required 表达必填；复合唯一、校验规则待 Level 2。
+
+---
+
+## 3. Static Semantics
+
+### 3.1 命名与唯一性
+
+| 规则 | 级别 |
+|------|------|
+| `Entity.name` MUST 在 BIR 内全局唯一 | MUST |
+| `Field.name` MUST 在所属 Entity 内唯一 | MUST |
+| `Relation.name` MUST 在所属 Entity 内唯一 | MUST |
+| 标识符格式 MUST 符合 [00-conventions.md §4](00-conventions.md) | MUST |
+
+### 3.2 引用完整性
+
+| 规则 | 级别 |
+|------|------|
+| `reference.target` 与 `collection.target` MUST 指向已声明 Entity | MUST |
+| `collection` ↔ `reference` 配对 SHOULD 在 Expand 阶段校验 | SHOULD |
+
+### 3.3 Presentation hints
+
+| 规则 | 级别 |
+|------|------|
+| `list_columns` / `form_fields` MUST NOT 引入 Target 词汇 | MUST |
+| `list_columns` / `form_fields` 缺省时 Normalize MAY 默认为全部 fields | MAY |
+| Presentation hints MUST NOT 改变业务语义 | MUST |
+
+### 3.4 Target 污染检查
+
+BIR 中任何字符串值 MUST NOT 匹配 Target 禁止词表（[00-conventions.md §3.3](00-conventions.md)）。违反 MUST 报 `KERN-TARGET-001`。
+
+---
+
+## 4. Dynamic / Expansion Semantics
+
+Kernel 构造本身无运行时求值语义。Normalize Pass 对 Kernel 的变换：
+
+| 变换 | 级别 |
+|------|------|
+| 补全缺省 `label`（如取自 `name`） | MAY |
+| 补全缺省 `list_columns` / `form_fields` | MAY |
+| 推导物理表名、FK 列名等 Enrichment | MAY — 存入 Enrichment 层，**不写入**规范定义的 BIR 源文本 |
+
+**Unspecified in this version：** Enrichment 在 BIR 中的标准表示位置（当前实现为 Pass 内存态）。
+
+---
+
+## 5. Diagnostics
+
+| Code | Severity | Condition |
+|------|----------|-----------|
+| `KERN-001` | error | 重复 Entity 名 |
+| `KERN-002` | error | 重复 Field 名（同 Entity） |
+| `KERN-003` | error | reference/collection target 不存在 |
+| `KERN-004` | error | enum 字段缺少 values |
+| `KERN-005` | warning | list_columns/form_fields 引用不存在的 field |
+| `KERN-TARGET-001` | error | 检测到 Target 污染词汇 |
+
+---
+
+## 6. Examples
+
+**Example（Informative）— Level 1 最小实体：**
+
+```yaml
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - name: name
+        type: string
+        required: true
+      - name: phone
+        type: string
+    patterns:
+      - crud
+```
+
+完整样例见 [examples/crm/business.ir.yaml](../examples/crm/business.ir.yaml)（Level 1 最小）、[examples/quote-to-cash/business.model.yaml](../examples/quote-to-cash/business.model.yaml)（Model 语义参考）与 [examples/quote-to-cash/business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)（L2 IR，含 money / display / relation strength）。L1 可编译 IR：[examples/quote-to-cash/business.ir.yaml](../examples/quote-to-cash/business.ir.yaml)、[conformance/level-1/quote-to-cash/](../conformance/level-1/quote-to-cash/)。
+
+---
+
+## 7. Conformance
+
+| 能力 | Level 1 | Level 2 | Level 3 |
+|------|---------|---------|---------|
+| Entity / Field 基本声明 | MUST | MUST | MUST |
+| string / enum / reference | MUST | MUST | MUST |
+| reference / collection 关系 | MUST | MUST | MUST |
+| presentation hints | MAY | MAY | MAY |
+| money / 复合类型 | — | **Unspecified** | **Unspecified** |
+| many_many | — | **Unspecified** | **Unspecified** |
+| 关系属主强度 | — | **Unspecified** | **Unspecified** |
+| Constraint 构造 | — | **Unspecified** | **Unspecified** |
+| 实体继承 (G13) | — | — | **Unspecified** |
+
+Level 定义见 [07-conformance.md](07-conformance.md)。
+
+---
+
+## 8. Traceability
+
+| 概念 | 语料 | RFC | Schema | Test |
+|------|------|-----|--------|------|
+| Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
+| 字段类型扩展 | inventory §1 | pending | — | — |
+| 关系属主强度 | SF-03, EN-04 | pending | — | — |
+| many_many | OD-03, EN-05, SN-07 | pending | — | — |
+| display 字段 | OD-43 | pending | — | — |
+| 实体继承 G13 | SN-03/04 | pending | — | — |
+
+详见 [appendix-a-traceability.md](appendix-a-traceability.md)。

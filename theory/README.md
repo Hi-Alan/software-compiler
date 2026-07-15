@@ -37,7 +37,15 @@ flowchart TD
 
 阅读顺序即上表顺序：BOSE 立论，BCT 给出机制，POEA 沉淀资产，AAC 界定人机边界。
 
-理论层之下另有规范设计文档：[BM-Spec](BM-SPEC.md) 回答 Business Model 的表达力与复杂度问题，给出四层语言架构（Kernel / Pattern / Expression / Escape）、能力注册表（Function / Service + 发现接口）与规范构建方法论，是 BCT 开放问题 1、3 的设计答案。
+理论层之下有两份互补文档：
+
+| 文档 | 角色 | 回答的问题 |
+|------|------|-----------|
+| [BM-Spec 设计](BM-SPEC.md) | 设计论述 | 为什么四层架构？表达力边界？如何构建规范？ |
+| [**BM Spec 正式规范**](../spec/README.md) | **规范正文** | **Business Model 必须满足什么？** |
+| [DDD 对照](DDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 DDD 何处承继、何处分歧？哪些痛点可机制化解决？ |
+
+[BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)。
 
 ---
 
@@ -48,7 +56,7 @@ flowchart TD
 ### 2.1 承继
 
 - **编译原理**：Source → AST → IR → Target 的分层思想、Pass 架构、语义保持（semantic preservation）的正确性标准。
-- **DDD（Eric Evans, 2003）**：统一语言（Ubiquitous Language）、领域模型是核心资产。BOSE 接受其问题定义，拒绝其解决方案——DDD 把领域模型仍然写在代码里，模型与实现没有机器可验证的对应关系。
+- **DDD（Eric Evans, 2003）**：统一语言（Ubiquitous Language）、领域模型是核心资产。BOSE 接受其问题定义，拒绝其解决方案——DDD 把领域模型仍然写在代码里，模型与实现没有机器可验证的对应关系。对照与展望见 [DDD-vs-SoftwareCompiler.md](DDD-vs-SoftwareCompiler.md)。
 - **Analysis Patterns（Martin Fowler, 1996）**：企业业务存在可复用的分析模式。POEA 接受其观察，批判其形态——Fowler 的模式是给人读的文档，POEA 要求模式是可执行、可参数化的编译单元。
 - **Language Workbenches（JetBrains MPS、Xtext）**：DSL 工程化是可行的，但它们服务于“造语言的人”，没有回答“企业软件该用什么语言描述”。
 
@@ -114,6 +122,8 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | Declared Service | 声明式系统服务：允许副作用；用于 Workflow / Action / Agent，默认禁止进入 Expression | BM-Spec |
 | Capability Catalog | 能力发现接口：list / get / resolve / search，暴露清单与详细用法 | BM-Spec |
 | Projection Degradation | 投影降级：含外部能力的规则或动作显式收缩为部分层执行 | BM-Spec |
+| Conformance Level | 实现声明符合 BM Spec 的能力子集（Level 1–3） | [spec/07-conformance.md](../spec/07-conformance.md) |
+| BM Spec | Business Model 的正式规范正文（normative） | [spec/README.md](../spec/README.md) |
 
 ---
 

@@ -1,0 +1,143 @@
+# Appendix B — Open Decisions
+
+> **Status:** Informative (registry)  
+> **Version:** 0.1.0-skeleton
+
+本附录登记 **尚未通过 RFC 裁决** 的事项。凡列于此的概念，在 BM Spec 正文中均为 **Unspecified in this version**。实现 MUST NOT 声称符合这些能力。
+
+来源：[corpus/inventory.md §4](../corpus/inventory.md)。编号与语料 Gap 清单（G1–G14）对齐，并补充跨切裁决项。
+
+---
+
+## 1. Decision Registry
+
+| ID | 主题 | 证据强度 | 候选去向 | 规范落点 | RFC | 优先级 |
+|----|------|---------|---------|---------|-----|--------|
+| **G1** | 运行时自定义字段/实体 | strong (8 systems) | extension slot / 重编译即配置 / 域限制 | 02-kernel, 08 | pending | P0 |
+| **G2** | 声明式副作用动作（触发-条件-动作） | strong (8 systems) | `ActionRule` + sync/async 语义 | 05, 06 | pending | P0 |
+| **G3** | 实体多角色/子类型 | convergent | Pattern(role 参数) | 03-patterns | pending | P1 |
+| **G4** | 时间触发器 | convergent | G2 的 schedule 事件 | 05 | pending | P2 |
+| **G5** | 带角色的关联 | convergent | 中间实体 + 指南 | 02-kernel (informative) | pending | P2 |
+| **G6** | 模块化扩展（overlay） | single | import/overlay 机制 | 08, 01 | pending | P2 |
+| **G7** | per-state 字段约束 | strong | lifecycle Pattern 参数 | 03-patterns | pending | P1 |
+| **G8** | 实体转化 | convergent | document-flow Pattern | 03-patterns | pending | P2 |
+| **G9** | 实体合并 | weak | crud 扩展动作 | 03-patterns | pending | P3 |
+| **G10** | 实例级权限覆盖 | convergent | 共享表机制 | 03-patterns | pending | P1 |
+| **G11** | 元数据自省 API | convergent | Target 需求池 | — (out of scope) | pending | P2 |
+| **G12** | 实体存储形态变体 | single | 观察名单 | 02-kernel | pending | P3 |
+| **G13** | 实体继承 | single (SN, 大规模生态) | Kernel `extends` vs Pattern | 02-kernel | pending | P1 |
+| **G14** | 时态数据模型 | single (WD, 域公理) | Kernel 标记 vs temporal Pattern vs 域限制 | 02-kernel / 01-scope | pending | P1 (域相关) |
+
+### 跨切裁决（非 G 编号）
+
+| ID | 主题 | 证据 | 规范落点 | RFC | 优先级 |
+|----|------|------|---------|-----|--------|
+| **X1** | 权限组合代数选型 | OD-32, SF-20, SN-20 | 03-patterns (权限族) | pending | P0 |
+| **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | pending | P0 |
+| **X3** | ownership 是否 Kernel 内建 | SF-06, SN-32 | 02-kernel vs 03 | pending | P1 |
+| **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
+| **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
+
+---
+
+## 2. G1 — 运行时自定义字段/实体
+
+**问题：** 编译期模型与运行时扩展如何共存？
+
+**语料：** DL-10, PD-06/07, EN-08, SF-05, SN-05, WD-05, IN-03/04, EP-01
+
+**关键对照：**
+
+- Mongoose（IN）：原生元模型扩展，升级自动前移
+- Epicor（EP）：后补 UD 层，类型安全沿扩展链丢失
+
+**候选路线：**
+
+1. 编译期预留 extension slot，运行时只填 slot；
+2. 划出适用域，BM 不承诺通用运行时扩展；
+3. 「重编译即配置」——扩展即 BIR 变更，靠 CI 部署。
+
+**不属于当前规范。** Level 2 RFC 前不得实现为 conformance 要求。
+
+---
+
+## 3. G2 — 声明式副作用动作
+
+**问题：** `on <event> when <expr> do <action>` 的语义与事务边界？
+
+**语料：** OD-25, DL-23, PD-24, SF-31, EN-24, SN-30/31, IN-11, EP-10/11
+
+**定论级参照：** EN-24 / EP-11 的 sync（事务内，失败回滚）vs async（事务后，不回滚）二分。
+
+**反面教训：** SN-30 十一层执行序魔数；EP-12 挂点试错——编排语义 MUST 显式，不得转嫁给用户。
+
+**不属于当前规范。**
+
+---
+
+## 4. G13 — 实体继承
+
+**问题：** 子类型独立表 + 独立字段 + 「查父得全体子表」是否进入 Kernel？
+
+**语料：** SN-03（task 层级）, SN-04（dictionary override）
+
+**与 G3 划界：** G3 是同一实体多角色；G13 是子类型有独立结构。
+
+**不属于当前规范。**
+
+---
+
+## 5. G14 — 时态数据模型
+
+**问题：** effective dating + 双时态 + correction/rescind 是否进入 BM？
+
+**语料：** WD-02, WD-03, WD-04
+
+**域声明：** HCM/财务域的入场券；CRM/ERP 主路径可声明不适用。
+
+**候选路线：**
+
+1. Kernel 字段级 `effective_dated` 标记；
+2. temporal Pattern（生效段子表展开）；
+3. 规范声明适用域，BM 不覆盖时态。
+
+**不属于当前规范。**
+
+---
+
+## 6. X1 — 权限组合代数
+
+**问题：** 多源权限规则如何组合？
+
+| 样本 | 模型 |
+|------|------|
+| Odoo (OD-32) | 全局 AND，组内 OR |
+| Salesforce (SF-20) | 底线 + 单调放开 |
+| ServiceNow (SN-20) | ACL 间 OR，字段先于表 |
+
+**规范 MUST 择一或形式化可配置代数。** 当前 **Unspecified**；SF 单调性模型为首选评估对象（informative）。
+
+---
+
+## 7. RFC Submission Checklist
+
+提交 RFC 关闭上表某项时，PR MUST：
+
+- [ ] 更新本附录对应行的 `RFC` 与状态
+- [ ] 更新 [appendix-a-traceability.md](appendix-a-traceability.md) 的 `spec_status`
+- [ ] 填充对应规范章节（02–05）的 Abstract Syntax / Static Semantics
+- [ ] 添加 conformance test 或 golden 样例
+- [ ] 更新 [07-conformance.md](07-conformance.md) 的 Level 表（若影响分级）
+
+---
+
+## 8. Priority Guide
+
+| 优先级 | 含义 | 建议顺序 |
+|--------|------|---------|
+| P0 | 阻塞 Level 2/3 语义定义 | X1, X2, G1, G2 |
+| P1 | Level 2 核心 | G7, G10, G13, X3, X4 |
+| P2 | Level 3 或 Target | G4–G6, G11, X5 |
+| P3 | 观察/弱证据 | G9, G12 |
+
+此优先级为 informative，最终由 RFC review 调整。

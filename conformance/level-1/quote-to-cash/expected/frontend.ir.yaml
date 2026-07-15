@@ -1,0 +1,547 @@
+version: "0.1"
+target: vue-tdesign
+app:
+    name: quote_to_cash
+    title: 报价转订单
+menus:
+    - title: 客户
+      path: /customers
+      icon: entity
+    - title: 联系人
+      path: /contacts
+      icon: entity
+    - title: 商品
+      path: /products
+      icon: entity
+    - title: 报价单
+      path: /quotes
+      icon: entity
+    - title: 报价明细
+      path: /quote_lines
+      icon: entity
+    - title: 销售订单
+      path: /sales_orders
+      icon: entity
+    - title: 订单明细
+      path: /order_lines
+      icon: entity
+pages:
+    - kind: list
+      entity: Customer
+      label: 客户
+      path: /customers
+      api: customers
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: phone
+          label: 电话
+          type: string
+        - name: level
+          label: 等级
+          type: enum
+      search: name
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/create
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+          required: false
+        - name: level
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - normal
+            - vip
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/:id/edit
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+          required: false
+        - name: level
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - normal
+            - vip
+    - kind: list
+      entity: Contact
+      label: 联系人
+      path: /contacts
+      api: contacts
+      columns:
+        - name: name
+          label: 姓名
+          type: string
+        - name: email
+          label: 邮箱
+          type: string
+        - name: customer
+          label: 所属客户
+          type: reference
+      search: name
+    - kind: form
+      entity: Contact
+      label: 联系人
+      path: /contacts/create
+      api: contacts
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: email
+          label: 邮箱
+          type: string
+          required: false
+        - name: customer
+          label: 所属客户
+          type: reference
+          required: false
+          target_api: customers
+          target_label: 客户
+    - kind: form
+      entity: Contact
+      label: 联系人
+      path: /contacts/:id/edit
+      api: contacts
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: email
+          label: 邮箱
+          type: string
+          required: false
+        - name: customer
+          label: 所属客户
+          type: reference
+          required: false
+          target_api: customers
+          target_label: 客户
+    - kind: list
+      entity: Product
+      label: 商品
+      path: /products
+      api: products
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: sku
+          label: SKU
+          type: string
+        - name: list_price
+          label: 标准价
+          type: string
+      search: name
+    - kind: form
+      entity: Product
+      label: 商品
+      path: /products/create
+      api: products
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sku
+          label: SKU
+          type: string
+          required: true
+        - name: list_price
+          label: 标准价
+          type: string
+          required: false
+    - kind: form
+      entity: Product
+      label: 商品
+      path: /products/:id/edit
+      api: products
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sku
+          label: SKU
+          type: string
+          required: true
+        - name: list_price
+          label: 标准价
+          type: string
+          required: false
+    - kind: list
+      entity: Quote
+      label: 报价单
+      path: /quotes
+      api: quotes
+      columns:
+        - name: quote_number
+          label: 报价单号
+          type: string
+        - name: customer
+          label: 客户
+          type: reference
+        - name: grand_total
+          label: 合计
+          type: string
+        - name: state
+          label: 状态
+          type: enum
+      search: name
+    - kind: form
+      entity: Quote
+      label: 报价单
+      path: /quotes/create
+      api: quotes
+      fields:
+        - name: quote_number
+          label: 报价单号
+          type: string
+          required: false
+        - name: customer
+          label: 客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+        - name: grand_total
+          label: 合计
+          type: string
+          required: false
+        - name: state
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - draft
+            - sent
+            - won
+            - lost
+    - kind: form
+      entity: Quote
+      label: 报价单
+      path: /quotes/:id/edit
+      api: quotes
+      fields:
+        - name: quote_number
+          label: 报价单号
+          type: string
+          required: false
+        - name: customer
+          label: 客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+        - name: grand_total
+          label: 合计
+          type: string
+          required: false
+        - name: state
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - draft
+            - sent
+            - won
+            - lost
+    - kind: list
+      entity: QuoteLine
+      label: 报价明细
+      path: /quote_lines
+      api: quote_lines
+      columns:
+        - name: quote
+          label: 报价单
+          type: reference
+        - name: product
+          label: 商品
+          type: reference
+        - name: qty
+          label: 数量
+          type: string
+        - name: unit_price
+          label: 单价
+          type: string
+        - name: line_total
+          label: 行金额
+          type: string
+      search: name
+    - kind: form
+      entity: QuoteLine
+      label: 报价明细
+      path: /quote_lines/create
+      api: quote_lines
+      fields:
+        - name: quote
+          label: 报价单
+          type: reference
+          required: true
+          target_api: quotes
+          target_label: 报价单
+        - name: product
+          label: 商品
+          type: reference
+          required: true
+          target_api: products
+          target_label: 商品
+        - name: qty
+          label: 数量
+          type: string
+          required: true
+        - name: unit_price
+          label: 单价
+          type: string
+          required: false
+        - name: line_total
+          label: 行金额
+          type: string
+          required: false
+    - kind: form
+      entity: QuoteLine
+      label: 报价明细
+      path: /quote_lines/:id/edit
+      api: quote_lines
+      fields:
+        - name: quote
+          label: 报价单
+          type: reference
+          required: true
+          target_api: quotes
+          target_label: 报价单
+        - name: product
+          label: 商品
+          type: reference
+          required: true
+          target_api: products
+          target_label: 商品
+        - name: qty
+          label: 数量
+          type: string
+          required: true
+        - name: unit_price
+          label: 单价
+          type: string
+          required: false
+        - name: line_total
+          label: 行金额
+          type: string
+          required: false
+    - kind: list
+      entity: SalesOrder
+      label: 销售订单
+      path: /sales_orders
+      api: sales_orders
+      columns:
+        - name: order_number
+          label: 订单号
+          type: string
+        - name: customer
+          label: 客户
+          type: reference
+        - name: grand_total
+          label: 合计
+          type: string
+        - name: state
+          label: 状态
+          type: enum
+        - name: source_quote
+          label: 来源报价
+          type: reference
+      search: name
+    - kind: form
+      entity: SalesOrder
+      label: 销售订单
+      path: /sales_orders/create
+      api: sales_orders
+      fields:
+        - name: order_number
+          label: 订单号
+          type: string
+          required: false
+        - name: customer
+          label: 客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+        - name: grand_total
+          label: 合计
+          type: string
+          required: false
+        - name: state
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - draft
+            - confirmed
+            - cancelled
+        - name: source_quote
+          label: 来源报价
+          type: reference
+          required: false
+          target_api: quotes
+          target_label: 报价单
+    - kind: form
+      entity: SalesOrder
+      label: 销售订单
+      path: /sales_orders/:id/edit
+      api: sales_orders
+      fields:
+        - name: order_number
+          label: 订单号
+          type: string
+          required: false
+        - name: customer
+          label: 客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+        - name: grand_total
+          label: 合计
+          type: string
+          required: false
+        - name: state
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - draft
+            - confirmed
+            - cancelled
+        - name: source_quote
+          label: 来源报价
+          type: reference
+          required: false
+          target_api: quotes
+          target_label: 报价单
+    - kind: list
+      entity: OrderLine
+      label: 订单明细
+      path: /order_lines
+      api: order_lines
+      columns:
+        - name: order
+          label: 订单
+          type: reference
+        - name: product
+          label: 商品
+          type: reference
+        - name: qty
+          label: 数量
+          type: string
+        - name: unit_price
+          label: 单价
+          type: string
+        - name: line_total
+          label: 行金额
+          type: string
+      search: name
+    - kind: form
+      entity: OrderLine
+      label: 订单明细
+      path: /order_lines/create
+      api: order_lines
+      fields:
+        - name: order
+          label: 订单
+          type: reference
+          required: true
+          target_api: sales_orders
+          target_label: 销售订单
+        - name: product
+          label: 商品
+          type: reference
+          required: true
+          target_api: products
+          target_label: 商品
+        - name: qty
+          label: 数量
+          type: string
+          required: true
+        - name: unit_price
+          label: 单价
+          type: string
+          required: false
+        - name: line_total
+          label: 行金额
+          type: string
+          required: false
+    - kind: form
+      entity: OrderLine
+      label: 订单明细
+      path: /order_lines/:id/edit
+      api: order_lines
+      fields:
+        - name: order
+          label: 订单
+          type: reference
+          required: true
+          target_api: sales_orders
+          target_label: 销售订单
+        - name: product
+          label: 商品
+          type: reference
+          required: true
+          target_api: products
+          target_label: 商品
+        - name: qty
+          label: 数量
+          type: string
+          required: true
+        - name: unit_price
+          label: 单价
+          type: string
+          required: false
+        - name: line_total
+          label: 行金额
+          type: string
+          required: false
+apis:
+    - name: customers
+      entity: Customer
+      base: /api/customers
+    - name: contacts
+      entity: Contact
+      base: /api/contacts
+    - name: products
+      entity: Product
+      base: /api/products
+    - name: quotes
+      entity: Quote
+      base: /api/quotes
+    - name: quote_lines
+      entity: QuoteLine
+      base: /api/quote_lines
+    - name: sales_orders
+      entity: SalesOrder
+      base: /api/sales_orders
+    - name: order_lines
+      entity: OrderLine
+      base: /api/order_lines

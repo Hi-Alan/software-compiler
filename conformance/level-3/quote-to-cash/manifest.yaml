@@ -1,0 +1,170 @@
+# Level 3 conformance manifest — quote-to-cash
+# Status: pending — 语义待 RFC 后升级为 executable golden
+# Source Model: examples/quote-to-cash/business.model.yaml
+# Source IR:   examples/quote-to-cash/business.ir.normalized.yaml
+
+version: "0.1"
+level: 3
+case: quote-to-cash
+spec_version: "0.1.0-skeleton"
+status: pending
+source_model: examples/quote-to-cash/business.model.yaml
+source_ir: examples/quote-to-cash/business.ir.normalized.yaml
+
+tests:
+  # --- Patterns (流程 + 数据) ---
+  - id: pattern.approval.threshold
+    type: expansion
+    rule: 4
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    entities: [Quote, SalesOrder]
+    expect:
+      when: "grand_total > 50000"
+      approver_role: sales_manager
+      freeze_on_submit: true
+    corpus: [DL-25, WD-21]
+    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
+
+  - id: pattern.lifecycle_approval.freeze_on_submit
+    type: expansion
+    rule: 15
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    entities: [Quote, SalesOrder]
+    state: pending_approval
+    expect:
+      crud.update: denied
+      approval.approve: allowed
+      approval.reject: allowed
+      field_rules.editable: []
+    corpus: [SF-30, G7, POEA-4.2]
+    spec: spec/03-patterns.md#32-组合规则
+
+  - id: pattern.sequence
+    type: expansion
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      Quote.quote_number: "QT-{YYYY}-{SEQ:5}"
+      SalesOrder.order_number: "SO-{YYYY}-{SEQ:5}"
+      Invoice.invoice_number: "INV-{YYYY}-{SEQ:5}"
+      reset: yearly
+    corpus: [EN-07, OD-27, SN-08]
+    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
+
+  - id: pattern.snapshot.unit_price
+    type: expansion
+    rule: 5
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    entity: SalesOrder
+    expect:
+      fields: [unit_price]
+      scope: OrderLine
+      on_state: confirmed
+    corpus: [SF-25]
+    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
+
+  - id: pattern.document_flow.quote_to_order
+    type: expansion
+    rule: 3
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      from: Quote
+      to: SalesOrder
+      action: convert
+      preserve: [customer, lines]
+      trace_field: source_quote
+    corpus: [DL-03]
+    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
+
+  - id: pattern.document_flow.order_to_invoice
+    type: expansion
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      from: SalesOrder
+      to: Invoice
+      action: generate
+      preserve: [customer, lines]
+      trace_field: source_order
+    corpus: [DL-03, OD-06]
+    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
+
+  # --- Expression ---
+  - id: expr.approval.threshold
+    type: well-formedness
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect_expression: "grand_total > 50000"
+    usable_in: [pattern.approval.when]
+    corpus: [DL-25, WD-21]
+    spec: spec/04-expressions.md#34-使用挂点use-sites
+
+  - id: expr.validation.credit_score
+    type: well-formedness
+    rule: 10
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    entity: SalesOrder
+    expect_expression: "credit_score(customer) >= 60"
+    expect_projection_degradation: EXPR-PROJ-001
+    corpus: [SF-10]
+    spec: spec/04-expressions.md#41-投影规则摘要
+
+  # --- Capabilities & Actions ---
+  - id: cap.registry.function
+    type: well-formedness
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      name: credit_score
+      kind: function
+      pure: true
+      usable_in: [expression, validation]
+    corpus: [BM-SPEC-3, SF-10]
+    spec: spec/05-actions-and-capabilities.md#22-capability-定义
+
+  - id: cap.registry.service
+    type: well-formedness
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      - name: send_contract_sms
+        async: true
+        usable_in: [workflow_step, entity_action]
+      - name: generate_invoice_pdf
+        async: true
+        usable_in: [entity_action]
+    corpus: [EN-24, EP-11]
+    spec: spec/05-actions-and-capabilities.md#22-capability-定义
+
+  - id: cap.kind_isolation.service_in_expression
+    type: negative
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect_diagnostic: CAP-KIND-001
+    notes: Service 不得渗入 Expression 上下文
+    spec: spec/05-actions-and-capabilities.md#32-function-vs-service-隔离
+
+  - id: action.declarative_rule.async_sms
+    type: expansion
+    rule: 9
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect:
+      on: entity.state_changed
+      when: "entity == SalesOrder && new_state == confirmed"
+      do:
+        call: send_contract_sms
+        mode: async
+    corpus: [G2, EN-24, EP-11]
+    spec: spec/05-actions-and-capabilities.md#21-事件与动作action
+
+  - id: action.sync_async.semantics
+    type: documentation
+    expect:
+      async_failure: does_not_rollback_state_change
+      sync_failure: rolls_back_transaction
+    corpus: [EN-24, EP-11]
+    spec: spec/05-actions-and-capabilities.md#41-事务语义待-rfc
+
+  - id: cap.projection_degradation
+    type: projection
+    input: examples/quote-to-cash/business.ir.normalized.yaml
+    expect_diagnostics:
+      - code: EXPR-PROJ-001
+        when: credit_score in validation
+      - code: CAP-PROJ-001
+        when: send_contract_sms in action
+    spec: spec/05-actions-and-capabilities.md#42-projection-degradation

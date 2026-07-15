@@ -20,6 +20,16 @@ func TestLowerCRMGolden(t *testing.T) {
 	assertYAMLFile(t, "../../testdata/crm/frontend.ir.yaml", frontend)
 }
 
+func TestLowerQuoteToCashGolden(t *testing.T) {
+	backend, frontend, err := compile.LowerOnly("../../conformance/level-1/quote-to-cash/input")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/backend.ir.yaml", backend)
+	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/frontend.ir.yaml", frontend)
+}
+
 func TestCompileRejectsUnknownBackend(t *testing.T) {
 	_, err := compile.Run(compile.Options{
 		InputDir:      "../../examples/crm",

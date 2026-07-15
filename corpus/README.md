@@ -72,7 +72,9 @@ corpus/
 └── inventory.md       # 跨系统汇总：概念对照、Pattern 频次、Kernel 候选、Gap 清单
 ```
 
-阅读顺序：先看各系统清点，再看 `inventory.md` 的横向汇总——BM-SPEC 的规划应以 `inventory.md` 为直接输入。
+阅读顺序：先看各系统清点，再看 `inventory.md` 的横向汇总——BM-SPEC 的规划应以 `inventory.md` 为直接输入；正式规范骨架见 [spec/README.md](../spec/README.md)。
+
+**参考案例：** [examples/quote-to-cash/](../examples/quote-to-cash/README.md) — 将语料机制落地为完整 Business Model 样例，驱动 Level 2/3 RFC 与 conformance 套件。
 
 ## 4. 与理论文档的关系
 

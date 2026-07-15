@@ -1,0 +1,108 @@
+# Quote-to-Cash — Business IR（Level 1 可编译）
+# 角色：规范化机器表示；scc compile 读取本文件
+# 仅 MVP schema：string | enum | reference + crud
+# 语义参考见 business.model.yaml；L2 七元组见 business.ir.normalized.yaml
+
+version: "0.1"
+app:
+  name: quote_to_cash
+  title: 报价转订单
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - name: level
+        type: enum
+        values: [normal, vip]
+        label: 等级
+    relations:
+      - { name: contacts, type: collection, target: Contact }
+      - { name: quotes, type: collection, target: Quote }
+      - { name: orders, type: collection, target: SalesOrder }
+    patterns: [crud]
+    list_columns: [name, phone, level]
+    form_fields: [name, phone, level]
+
+  - name: Contact
+    label: 联系人
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: email, type: string, label: 邮箱 }
+      - { name: customer, type: reference, target: Customer, label: 所属客户 }
+    patterns: [crud]
+    list_columns: [name, email, customer]
+    form_fields: [name, email, customer]
+
+  - name: Product
+    label: 商品
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: sku, type: string, required: true, label: SKU }
+      - { name: list_price, type: string, label: 标准价 }
+    relations:
+      - { name: quote_lines, type: collection, target: QuoteLine }
+      - { name: order_lines, type: collection, target: OrderLine }
+    patterns: [crud]
+    list_columns: [name, sku, list_price]
+    form_fields: [name, sku, list_price]
+
+  - name: Quote
+    label: 报价单
+    fields:
+      - { name: quote_number, type: string, label: 报价单号 }
+      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
+      - { name: grand_total, type: string, label: 合计 }
+      - name: state
+        type: enum
+        values: [draft, sent, won, lost]
+        label: 状态
+    relations:
+      - { name: lines, type: collection, target: QuoteLine }
+      - { name: sales_orders, type: collection, target: SalesOrder }
+    patterns: [crud]
+    list_columns: [quote_number, customer, grand_total, state]
+    form_fields: [quote_number, customer, grand_total, state]
+
+  - name: QuoteLine
+    label: 报价明细
+    fields:
+      - { name: quote, type: reference, target: Quote, required: true, label: 报价单 }
+      - { name: product, type: reference, target: Product, required: true, label: 商品 }
+      - { name: qty, type: string, required: true, label: 数量 }
+      - { name: unit_price, type: string, label: 单价 }
+      - { name: line_total, type: string, label: 行金额 }
+    patterns: [crud]
+    list_columns: [quote, product, qty, unit_price, line_total]
+    form_fields: [quote, product, qty, unit_price, line_total]
+
+  - name: SalesOrder
+    label: 销售订单
+    fields:
+      - { name: order_number, type: string, label: 订单号 }
+      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
+      - { name: grand_total, type: string, label: 合计 }
+      - name: state
+        type: enum
+        values: [draft, confirmed, cancelled]
+        label: 状态
+      - { name: source_quote, type: reference, target: Quote, label: 来源报价 }
+    relations:
+      - { name: lines, type: collection, target: OrderLine }
+    patterns: [crud]
+    list_columns: [order_number, customer, grand_total, state, source_quote]
+    form_fields: [order_number, customer, grand_total, state, source_quote]
+
+  - name: OrderLine
+    label: 订单明细
+    fields:
+      - { name: order, type: reference, target: SalesOrder, required: true, label: 订单 }
+      - { name: product, type: reference, target: Product, required: true, label: 商品 }
+      - { name: qty, type: string, required: true, label: 数量 }
+      - { name: unit_price, type: string, label: 单价 }
+      - { name: line_total, type: string, label: 行金额 }
+    patterns: [crud]
+    list_columns: [order, product, qty, unit_price, line_total]
+    form_fields: [order, product, qty, unit_price, line_total]

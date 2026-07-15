@@ -42,7 +42,7 @@ BOSE 建立在三条公理之上。公理不被证明，但可以被经验反驳
 
 | 学说 | 共识 | 分歧 |
 |------|------|------|
-| DDD | 领域模型是核心；统一语言 | DDD 的模型活在代码里，与实现的一致性靠人维护；BOSE 要求模型是机器可验证的形式化制品，实现由编译派生 |
+| DDD | 领域模型是核心；统一语言 | DDD 的模型活在代码里，与实现的一致性靠人维护；BOSE 要求模型是机器可验证的形式化制品，实现由编译派生（展开见 [DDD-vs-SoftwareCompiler.md](DDD-vs-SoftwareCompiler.md)） |
 | MDA | 模型驱动、PIM/PSM 分层 | MDA 死于建模成本与表达力（详见 [README §2.2](README.md)）；BOSE 以 AI 降低建模成本、以 Pattern 提高表达密度 |
 | Low-Code | 减少手写代码 | Low-Code 把业务锁进私有运行时；BOSE 要求业务定义是开放、可 diff、可迁移的文本 |
 | AI Coding | AI 极大降低了实现成本 | AI Coding 以代码为终点，无稳定合同；BOSE 以 Business Model 为终点，代码只是投影（详见 [AAC](AAC.md)） |

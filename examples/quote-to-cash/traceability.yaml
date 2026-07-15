@@ -1,0 +1,209 @@
+# Quote-to-Cash 案例 — 概念追溯索引
+# 格式见 spec/appendix-a-traceability.md §1
+# 语料编号前缀：OD / DL / SF / EN / PD / SN / WD / EP / IN
+
+source_model: examples/quote-to-cash/business.model.yaml
+source_ir: examples/quote-to-cash/business.ir.normalized.yaml
+source_ir_l1: examples/quote-to-cash/business.ir.yaml
+
+version: "0.1"
+case: quote-to-cash
+spec_version: "0.1.0-skeleton"
+
+entries:
+  # --- Kernel ---
+  - concept_id: kernel.entity
+    spec_section: spec/02-kernel.md#22-实体-entity
+    spec_status: specified
+    corpus: [universal]
+    test: conformance/level-1/quote-to-cash/
+
+  - concept_id: kernel.field.money
+    spec_section: spec/02-kernel.md#24-字段类型-fieldtype
+    spec_status: unspecified
+    corpus: [OD-02, DL-07, SF-02, EN-02]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: kernel.field.display_field
+    spec_section: spec/02-kernel.md#25-关系-relation
+    spec_status: unspecified
+    corpus: [OD-43]
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: kernel.relation.ownership_strength
+    spec_section: spec/02-kernel.md#25-关系-relation
+    spec_status: unspecified
+    corpus: [SF-03, EN-04, DL-04]
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: kernel.constraint.validation
+    spec_section: spec/02-kernel.md#26-约束-constraint
+    spec_status: unspecified
+    corpus: [OD-10, SF-12]
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  # --- Patterns ---
+  - concept_id: pattern.crud
+    spec_section: spec/03-patterns.md#41-crudlevel-1-唯一已指定展开
+    spec_status: specified
+    corpus: [universal]
+    test: conformance/level-1/quote-to-cash/
+
+  - concept_id: pattern.master_detail
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [OD-06, DL-08, SF-03, EN-04]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.lifecycle
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [OD-20, DL-20, EN-23]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.approval
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [DL-25, OD-24, WD-21]
+    evidence_strength: strong
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.ownership
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [SF-06, OD-31]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.org_scope
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [OD-31, WD-31]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.sharing
+    spec_section: spec/appendix-b-open-decisions.md#2-g1--运行时自定义字段实体
+    spec_status: unspecified
+    corpus: [PD-32, SF-23]
+    notes: G10 实例级权限覆盖；RecordShare 中间实体
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.rbac
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [EP-13, SF-20]
+    evidence_strength: strong
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.field_security
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [SF-20, SN-20, WD-32]
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.sequence
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [EN-07, OD-27, SN-08]
+    evidence_strength: convergent
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.snapshot
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [SF-25]
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.document_flow
+    spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
+    spec_status: unspecified
+    corpus: [DL-03, OD-06]
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: pattern.lifecycle_approval_interaction
+    spec_section: theory/POEA.md#4-组合代数composition
+    spec_status: unspecified
+    corpus: [SF-30, SN-10]
+    notes: 审批中禁止 crud.update；freeze_on_submit
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  # --- Expression ---
+  - concept_id: expr.validation.qty_positive
+    spec_section: spec/04-expressions.md#34-使用挂点use-sites
+    spec_status: unspecified
+    corpus: [OD-10, SF-12]
+    notes: 规则 11 — 明细 qty > 0
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.computed.line_total_readonly
+    spec_section: spec/04-expressions.md#2-abstract-syntax
+    spec_status: unspecified
+    corpus: [SF-11, SN-10]
+    notes: 规则 11 — line_total = qty * unit_price，editable false
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.aggregate.master_detail
+    spec_section: spec/04-expressions.md#2-abstract-syntax
+    spec_status: unspecified
+    corpus: [SF-13, OD-09a]
+    notes: grand_total == sum(lines.line_total)
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.approval.threshold
+    spec_section: spec/04-expressions.md#34-使用挂点use-sites
+    spec_status: unspecified
+    corpus: [DL-25, WD-21]
+    notes: grand_total > 50000
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.permission.org_scope_manager
+    spec_section: spec/04-expressions.md#34-使用挂点use-sites
+    spec_status: unspecified
+    corpus: [OD-31, WD-31]
+    notes: 规则 12 — sales_org in managed_orgs
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.permission.sharing
+    spec_section: spec/04-expressions.md#34-使用挂点use-sites
+    spec_status: unspecified
+    corpus: [PD-32, SF-23]
+    notes: 规则 13 — shared_with contains current_user
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  - concept_id: expr.permission.tenant_read_all
+    spec_section: spec/04-expressions.md#34-使用挂点use-sites
+    spec_status: unspecified
+    corpus: [EP-13]
+    notes: 规则 14 — general_manager read all_within_tenant
+    test: conformance/level-2/quote-to-cash/manifest.yaml
+
+  # --- Capabilities & Actions ---
+  - concept_id: cap.function
+    spec_section: spec/05-actions-and-capabilities.md#22-capability-定义
+    spec_status: unspecified
+    corpus: [SF-10, BM-SPEC-3]
+    notes: credit_score
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: cap.service
+    spec_section: spec/05-actions-and-capabilities.md#22-capability-定义
+    spec_status: unspecified
+    corpus: [EN-24, EP-11]
+    notes: send_contract_sms, generate_invoice_pdf
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: action.declarative_rule
+    spec_section: spec/05-actions-and-capabilities.md#21-事件与动作action
+    spec_status: unspecified
+    corpus: [G2, OD-25, SF-31]
+    test: conformance/level-3/quote-to-cash/manifest.yaml
+
+  - concept_id: action.sync_async
+    spec_section: spec/05-actions-and-capabilities.md#41-事务语义待-rfc
+    spec_status: unspecified
+    corpus: [EN-24, EP-11]
+    test: conformance/level-3/quote-to-cash/manifest.yaml

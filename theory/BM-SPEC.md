@@ -4,7 +4,9 @@
 > 正确的目标不是"表达一切"，而是最小威力原则（Rule of Least Power）：
 > 每类知识用刚好够用的、尽可能弱的语言表达。
 
-本文档是 [BCT](BCT.md) 的规范层展开，回答两个问题：**Business Model 是否有足够的表达能力与可控的复杂性**，以及**规范应当如何构建**。它直接回应 BCT §6 的开放问题 1（DSL 设计）与开放问题 3（逃生舱的形式化）。
+本文档是 [BCT](BCT.md) 的**设计层**展开，回答两个问题：**Business Model 是否有足够的表达能力与可控的复杂性**，以及**规范应当如何构建**。它直接回应 BCT §6 的开放问题 1（DSL 设计）与开放问题 3（逃生舱的形式化）。
+
+**与正式规范的关系：** 本文档回答「为什么这样设计」。实现符合性以 [spec/](../spec/README.md) 目录下的 **Business Model Specification** 正文为准。设计决策通过 RFC 写入 spec/ 后，以 spec 为权威来源。
 
 ---
 
@@ -188,7 +190,7 @@ CapabilityCatalog
 
 ## 4. 规范构建方法论
 
-反对从概念出发凭空设计 schema（MDA 的老路），主张四条：
+反对从概念出发凭空设计 schema（MDA 的老路），主张四条。正式规范的目录结构、写作约定与章节槽位见 [spec/README.md](../spec/README.md)；开放决策登记见 [spec/appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md)。
 
 ### 4.1 语料驱动设计（Corpus-driven）
 
@@ -207,9 +209,9 @@ CapabilityCatalog
 
 | 级别 | 范围 | 状态 |
 |------|------|------|
-| Level 1 | Kernel + crud | 即当前 MVP |
-| Level 2 | + Expression 层 + 权限族 + lifecycle | 规划 |
-| Level 3 | + approval/workflow + 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 |
+| Level 1 | Kernel + crud | 即当前 MVP；[spec/07-conformance.md](../spec/07-conformance.md) |
+| Level 2 | + Expression 层 + 权限族 + lifecycle | 规划 — **Unspecified in spec v0.1.0-skeleton** |
+| Level 3 | + approval/workflow + 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 — **Unspecified in spec v0.1.0-skeleton** |
 
 ### 4.4 演进机制
 

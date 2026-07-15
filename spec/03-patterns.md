@@ -1,0 +1,218 @@
+# 03 — Patterns
+
+> **Status:** Normative (skeleton)  
+> **Version:** 0.1.0-skeleton  
+> **Layer:** Pattern — 可参数化、可展开、带不变量的业务模式
+
+---
+
+## 1. Purpose
+
+Pattern 层是复杂度的泄洪区：表达力增长发生在 Pattern 库而非 Kernel。Pattern 是可执行的编译单元，由 POEA 六元组定义。
+
+**Normative requirement：** 新 Pattern 入库 MUST 提供完整六元组定义，并证明不可由既有 Pattern 组合表达（正交性）。分类学见 [theory/POEA.md §3](../theory/POEA.md)。
+
+---
+
+## 2. Abstract Syntax
+
+### 2.1 Pattern 定义（Registry 条目）
+
+```
+PatternDef ::= {
+  name: PatternName,            -- kebab-case, globally unique
+  intent: String,               -- human-facing
+  params: ParamSignature,       -- typed, with defaults
+  requires: Requirement*,        -- host entity / other patterns
+  expansion: ExpansionSpec,     -- deterministic IR → IR
+  invariants: Invariant*         -- post-expansion checks
+}
+```
+
+六元组形式化定义：[theory/POEA.md §2](../theory/POEA.md)。
+
+### 2.2 Pattern 实例（BIR 中的引用）
+
+```
+PatternInstance ::= {
+  name: PatternName,
+  params?: ParamValueMap        -- optional; defaults apply
+}
+```
+
+MVP 允许简写：`patterns: [crud]` 等价于 `{ name: crud, params: {} }`。
+
+### 2.3 Pattern Registry
+
+```
+PatternRegistry ::= PatternDef+
+```
+
+Registry 分层（informative）：核心库 → 行业库 → 企业私有库。见 [theory/POEA.md §5](../theory/POEA.md)。
+
+**Unspecified in this version：** Registry 的物理格式、版本化与分发机制。
+
+---
+
+## 3. Static Semantics
+
+### 3.1 实例良构性
+
+| 规则 | 级别 |
+|------|------|
+| `PatternInstance.name` MUST 存在于 PatternRegistry | MUST |
+| 实例 params MUST 满足 PatternDef.params 的类型与必填约束 | MUST |
+| 宿主 Entity MUST 满足 PatternDef.requires | MUST |
+
+### 3.2 组合规则
+
+组合代数（informative 摘要，normative 细节待 RFC）：
+
+1. **展开有序：** 结构族 → 流程族 → 权限族 → 协作/数据/分析族；
+2. **交互显式化：** 两 Pattern 对同一 IR 构造有冲突主张时，MUST 存在交互规则；
+3. **冲突即错误：** 无交互规则可解的冲突 MUST 报 `PAT-CONFLICT-001`；
+4. **不变量合取：** 组合后 MUST 满足所有成员 Pattern 的 Invariants。
+
+完整规则：[theory/POEA.md §4](../theory/POEA.md)。
+
+### 3.3 已登记 Pattern（inventory 摘要）
+
+以下 Pattern 在语料中有收敛证据，**语义展开 Unspecified in this version**（除 `crud`）：
+
+| Pattern | 分类 | 证据强度 | 规范状态 |
+|---------|------|---------|---------|
+| `crud` | 结构 | strong | **Specified** (Level 1, MVP) |
+| `master-detail` | 结构 | strong | Unspecified |
+| `lookup` | 结构 | strong | Unspecified |
+| `tree` | 结构 | strong | Unspecified |
+| `lifecycle` | 流程 | strong | Unspecified |
+| `approval` | 流程 | strong | Unspecified |
+| `ownership` | 权限 | strong | Unspecified |
+| `org-scope` | 权限 | strong | Unspecified |
+| `rbac` | 权限 | strong | Unspecified |
+| `field-security` | 权限 | convergent | Unspecified |
+| `audit-log` | 协作 | strong | Unspecified |
+| `assignment` | 协作 | strong | Unspecified |
+| `sequence` | 候选 | convergent | Unspecified |
+| `sla-escalation` | 候选 | single | Unspecified |
+
+完整频次表：[corpus/inventory.md §2](../corpus/inventory.md)。
+
+---
+
+## 4. Dynamic / Expansion Semantics
+
+Expand Pass MUST 对每个 PatternInstance 执行确定性 IR → IR 展开。
+
+### 4.1 `crud`（Level 1 唯一已指定展开）
+
+**Intent：** 实体具备基本 CRUD 生命周期与访问动作。
+
+**Requires：** 宿主 Entity 至少有 1 个 Field。
+
+**Expansion（normative summary）：** 展开后 IR MUST 包含以下动作词汇（名称 MAY 在 Target Lower 阶段映射）：
+
+- `list`, `create`, `get`, `update`, `delete`
+
+**Invariants：**
+
+- 每个动作 MUST 可追溯到宿主 Entity；
+- 删除行为 **Unspecified in this version**（soft-delete vs hard-delete）。
+
+### 4.2 其他 Pattern
+
+**Unspecified in this version.** 展开规格待 RFC，参数蓝本见语料（如 WD-20~25 对 approval）。
+
+---
+
+## 5. Diagnostics
+
+| Code | Severity | Condition |
+|------|----------|-----------|
+| `PAT-001` | error | 未知 Pattern 名 |
+| `PAT-002` | error | params 类型或必填项不满足 |
+| `PAT-003` | error | requires 前置条件不满足 |
+| `PAT-CONFLICT-001` | error | Pattern 组合冲突且无交互规则 |
+| `PAT-INV-001` | error | 展开后不变量验证失败 |
+
+---
+
+## 6. Examples
+
+**Example（Informative）— 组合声明：**
+
+```yaml
+entities:
+  - name: Customer
+    label: 客户
+    fields: [...]
+    patterns:
+      - crud
+      - ownership
+      - lifecycle:
+          states: [潜在, 跟进中, 成交, 流失]
+```
+
+`ownership` 与 `lifecycle` 在本版本为 **Unspecified**，仅展示语法形状。
+
+**Example（Informative）— Quote-to-Cash 权限与流程组合（语义 Unspecified）：**
+
+完整 Model 参考见 [examples/quote-to-cash/business.model.yaml](../examples/quote-to-cash/business.model.yaml)；L2 IR 见 [business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)。SalesOrder 片段：
+
+```yaml
+patterns:
+  - crud
+  - master-detail: { child: OrderLine, cascade_delete: true }
+  - lifecycle:
+      field: state
+      states: [draft, pending_approval, confirmed, cancelled]
+      field_rules:
+        pending_approval: { editable: [] }
+  - approval:
+      when: "grand_total > 50000"
+      approver_role: sales_manager
+      freeze_on_submit: true
+  - ownership: { field: owner }
+  - org-scope:
+      roles:
+        - role: sales_manager
+          predicate: "sales_org in current_user.managed_orgs"
+  - sharing:
+      via: RecordShare
+      predicate: "shared_with contains current_user"
+  - rbac:
+      roles:
+        - role: general_manager
+          actions: { read: all_within_tenant }
+```
+
+Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../conformance/level-2/quote-to-cash/manifest.yaml) 与 [level-3/](../conformance/level-3/quote-to-cash/manifest.yaml)。
+
+---
+
+## 7. Conformance
+
+| 能力 | Level 1 | Level 2 | Level 3 |
+|------|---------|---------|---------|
+| PatternInstance 引用语法 | MUST | MUST | MUST |
+| `crud` 展开 | MUST | MUST | MUST |
+| 结构族 Pattern | — | **Unspecified** | **Unspecified** |
+| 权限族 Pattern | — | **Unspecified** | **Unspecified** |
+| 流程族 Pattern | — | **Unspecified** | **Unspecified** |
+| Pattern 组合代数 | — | **Unspecified** | **Unspecified** |
+| `workflow` 自由编排 | — | — | **Unspecified** — 危险区，见 BM-SPEC §2 |
+
+---
+
+## 8. Traceability
+
+| 概念 | 语料 | RFC | Schema | Test |
+|------|------|-----|--------|------|
+| Pattern 六元组 | POEA §2 | — | — | — |
+| crud | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
+| master-detail | SF-03, EN-04 | pending | — | — |
+| approval 参数 | WD-20~25 | pending | — | — |
+| 组合代数 | POEA §4 | pending | — | — |
+| sla-escalation | SN-33 | pending | — | — |
+
+详见 [appendix-a-traceability.md](appendix-a-traceability.md)。

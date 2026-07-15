@@ -1,0 +1,111 @@
+# Business Model Specification
+
+> **Status:** Draft skeleton (v0.1.0-skeleton)  
+> **Normative from:** This directory  
+> **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
+
+本目录是 **Business Model Specification**（以下简称 **BM Spec**）的正式规范文本。它规定 Business Model 的抽象语义、良构条件、变换约束与一致性级别——回答「实现必须满足什么」，而非「为什么这样设计」。
+
+设计依据、表达力论证与语料方法论见 [theory/BM-SPEC.md](../theory/BM-SPEC.md)。编译管线与 IR 变换机制见 [theory/BCT.md](../theory/BCT.md)。Pattern 分类学与组合代数见 [theory/POEA.md](../theory/POEA.md)。
+
+---
+
+## 1. 版本与状态
+
+| 字段 | 值 |
+|------|-----|
+| 规范版本 | `0.1.0-skeleton` |
+| 状态 | **Draft skeleton** — 章节结构与写作规则已冻结；具体语义多数 **Unspecified in this version** |
+| 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
+| 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
+
+**Draft skeleton** 的含义：
+
+- 各章节的 **Purpose / Abstract Syntax / Static Semantics / …** 槽位已建立，便于后续 RFC 逐条填入语义；
+- 未通过 RFC 裁决的能力一律标为 **Unspecified in this version**，不得被解读为 MUST 要求；
+- 一致性测试套件与 golden 样例尚未覆盖 skeleton 之外的能力。
+
+---
+
+## 2. 规范性材料边界
+
+### 2.1 规范性（Normative）
+
+以下文件中的 **MUST / MUST NOT / SHOULD / MAY** 语句对本规范的符合性判定具有约束力（在当前版本范围内，多数章节仅约束文档结构与元规则，而非具体字段语义）：
+
+| 文件 | 范围 |
+|------|------|
+| [00-conventions.md](00-conventions.md) | 规范语言、术语引用、标识符、诊断格式 |
+| [01-scope-and-model.md](01-scope-and-model.md) | 适用域、非目标、Business Model / DSL / IR 关系 |
+| [02-kernel.md](02-kernel.md) | Kernel 层章节槽位与扩展准入规则 |
+| [03-patterns.md](03-patterns.md) | Pattern 层章节槽位 |
+| [04-expressions.md](04-expressions.md) | Expression 层章节槽位 |
+| [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | Action / Capability 层章节槽位 |
+| [06-processing-and-diagnostics.md](06-processing-and-diagnostics.md) | 处理阶段、确定性、诊断分类 |
+| [07-conformance.md](07-conformance.md) | 一致性级别声明方式 |
+| [08-versioning-and-evolution.md](08-versioning-and-evolution.md) | 版本、兼容、RFC、弃用 |
+
+### 2.2 非规范性（Informative）
+
+| 材料 | 角色 |
+|------|------|
+| [theory/BM-SPEC.md](../theory/BM-SPEC.md) | 设计论述与方法论；**不是**符合性依据 |
+| [corpus/](../corpus/) | 不完整语料证据；需求追溯来源，非完备性证明 |
+| [appendix-a-traceability.md](appendix-a-traceability.md) | 追溯矩阵格式与索引（informative until populated） |
+| [appendix-b-open-decisions.md](appendix-b-open-decisions.md) | 待 RFC 裁决事项登记 |
+| [docs/mvp/](../docs/mvp/) | 参考实现 MVP 切片说明 |
+| 各章 **Examples** 小节 | 说明性示例；除非显式标注为 conformance test，否则无约束力 |
+
+### 2.3 伴随物（Accompanying artifacts）
+
+| 伴随物 | 与规范的关系 |
+|--------|-------------|
+| `schemas/business.ir.schema.yaml` | Business IR 的**可执行序列化约束**；规范正文是语义来源，schema 不得反向定义语义 |
+| `testdata/` | golden 测试雏形；未来 conformance suite 的载体 |
+| 参考实现 `internal/bir/`、`internal/pass/` | 实现检验理论，不定义规范 |
+
+---
+
+## 3. 阅读顺序
+
+```mermaid
+flowchart TD
+    R[README.md] --> C[00-conventions.md]
+    C --> S[01-scope-and-model.md]
+    S --> K[02-kernel.md]
+    S --> P[03-patterns.md]
+    S --> E[04-expressions.md]
+    S --> A[05-actions-and-capabilities.md]
+    K --> PR[06-processing-and-diagnostics.md]
+    P --> PR
+    E --> PR
+    A --> PR
+    PR --> CF[07-conformance.md]
+    CF --> V[08-versioning-and-evolution.md]
+    V --> TA[appendix-a-traceability.md]
+    V --> TB[appendix-b-open-decisions.md]
+```
+
+1. **首次阅读**：README → 00 → 01，建立边界与术语。
+2. **实现者**：按 Conformance Level 声明（07）确定目标级别，再读对应层的 02–05 槽位与 06 处理规则。
+3. **规范贡献者**：读 08 的 RFC 流程与 appendix-b 的开放决策，再提交 RFC 填充 02–05 的具体语义。
+
+---
+
+## 4. 与学派其他文档的关系
+
+| 文档 | 层次 | 回答的问题 |
+|------|------|-----------|
+| [theory/BOSE.md](../theory/BOSE.md) | 价值层 | 软件的源代码是什么？ |
+| [theory/BCT.md](../theory/BCT.md) | 机制层 | 业务如何被形式化、编译和验证？ |
+| [theory/POEA.md](../theory/POEA.md) | 资产层 | 企业软件中什么是可复用的 Pattern？ |
+| [theory/BM-SPEC.md](../theory/BM-SPEC.md) | 规范设计 | 为什么四层架构？如何构建规范？ |
+| **本目录 `spec/`** | **规范正文** | **Business Model 必须满足什么？** |
+
+---
+
+## 5. 变更记录
+
+| 版本 | 日期 | 变更 |
+|------|------|------|
+| 0.1.0-skeleton | 2026-07-15 | 初始骨架：目录结构、写作约定、章节槽位、追溯与开放决策附录 |
