@@ -96,7 +96,7 @@
 
 | concept_id | spec_section | spec_status | corpus | rfc | notes |
 |------------|--------------|-------------|--------|-----|-------|
-| `perm.composition_algebra` | — | unspecified | OD-32, SF-20, SN-20 | pending | conformance/level-2/quote-to-cash/manifest.yaml |
+| `perm.composition_algebra` | [03 §3.2.1](03-patterns.md) | partial (proposed) | OD-32, SF-20, SN-20 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) draft | monotone relaxation；accept 后改 specified |
 | `perm.ownership_kernel_vs_pattern` | — | unspecified | SF-06 | pending | — |
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |

@@ -1,0 +1,78 @@
+# Permission read matrix — quote-to-cash (RFC-0001)
+
+> **Status:** pending executable — runner awaits Level 2 Expand  
+> **RFC:** [RFC-0001](../../../docs/rfcs/RFC-0001-permission-composition-algebra.md)  
+> **Model:** `monotone_relaxation` (OR of grants)  
+> **Source IR:** [examples/quote-to-cash/business.ir.normalized.yaml](../../../examples/quote-to-cash/business.ir.normalized.yaml)
+
+本文件承载 RFC-0001 §10.1 的 golden 矩阵。Accept 且 Expand Pass 落地后，由 conformance runner 执行。
+
+## Algebra
+
+```
+allowed(read, r, u) ⇔
+    ownership(r, u)          # owner == u
+  ∨ sharing(r, u)            # RecordShare: shared_with contains u
+  ∨ org_scope(r, u)          # sales_manager ∧ sales_org ∈ u.managed_orgs
+  ∨ rbac_tenant_read(r, u)   # general_manager ∧ same tenant
+```
+
+Monotonicity: adding a grant Pattern MUST NOT flip any prior `(read,r,u)` from true to false.
+
+## Fixtures
+
+### Users
+
+| id | role | notes |
+|----|------|-------|
+| u_sales_a | sales | owns Q1, O1 |
+| u_sales_b | sales | owns Q2 |
+| u_assistant | sales_assistant | shared on Q2 via RecordShare |
+| u_manager | sales_manager | managed_orgs = [OrgEast] |
+| u_gm | general_manager | tenant-wide read |
+
+### Records
+
+| id | entity | owner | sales_org | shared_with |
+|----|--------|-------|-----------|-------------|
+| Q1 | Quote | u_sales_a | OrgEast | [] |
+| Q2 | Quote | u_sales_b | OrgEast | [u_assistant] |
+| Q3 | Quote | u_sales_b | OrgWest | [] |
+| O1 | SalesOrder | u_sales_a | OrgEast | [] |
+
+## Expect matrix (`read`)
+
+| user | record | expect | via |
+|------|--------|--------|-----|
+| u_sales_a | Q1 | allow | ownership |
+| u_sales_a | Q2 | deny | — |
+| u_sales_a | Q3 | deny | — |
+| u_sales_b | Q2 | allow | ownership |
+| u_assistant | Q2 | allow | sharing |
+| u_assistant | Q1 | deny | — |
+| u_manager | Q1 | allow | org-scope |
+| u_manager | Q2 | allow | org-scope |
+| u_manager | Q3 | deny | org not managed |
+| u_gm | Q1 | allow | rbac |
+| u_gm | Q2 | allow | rbac |
+| u_gm | Q3 | allow | rbac |
+| u_sales_a | O1 | allow | ownership |
+| u_manager | O1 | allow | org-scope |
+
+## Monotonicity checks
+
+| setup | change | expect |
+|-------|--------|--------|
+| Entity with only ownership | add sharing Pattern | owners still allow; new shared subjects allow |
+| ownership + sharing | add org-scope for manager | previous allows preserved; manager gains org records |
+
+## Negative (diagnostics)
+
+| case | expect |
+|------|--------|
+| Pattern param that denies owners while granting managers | `PAT-PERM-001` |
+| field-security expression used as record filter | `PAT-PERM-003` |
+
+## Linked manifest entry
+
+`conformance/level-2/quote-to-cash/manifest.yaml` → `expr.permission.composition_algebra`

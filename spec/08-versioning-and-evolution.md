@@ -93,7 +93,7 @@ draft → review → accepted → implemented → superseded
 
 RFC 编号格式：`RFC-NNNN`（四位数字，仓库内自增）。登记处：[appendix-b-open-decisions.md](appendix-b-open-decisions.md)。
 
-**Unspecified in this version：** RFC 的物理存放路径（建议未来 `docs/rfcs/`）。
+物理路径：**[docs/rfcs/](../docs/rfcs/README.md)**（文件名 `RFC-NNNN-<kebab-title>.md`）。
 
 ---
 

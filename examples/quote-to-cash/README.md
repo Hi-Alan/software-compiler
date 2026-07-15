@@ -93,7 +93,7 @@ flowchart LR
 
 ## 4. 权限模型
 
-读访问由四条谓词 **OR** 合取（X1 权限组合代数试金石；首选 SF 单调放开模型）：
+读访问由四条谓词 **OR** 合取（[RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) 试金石；模型 `monotone_relaxation`）：
 
 ```mermaid
 flowchart TD
@@ -166,7 +166,7 @@ flowchart LR
 | 头表 Σ 行合计 | SF-13, OD-09a | 04-expressions | unspecified |
 | 编号器 | EN-07, OD-27 | 03-patterns sequence | unspecified |
 | 价格快照 | SF-25 | 03-patterns snapshot | unspecified |
-| ownership / org-scope | SF-06, OD-31 | 03-patterns 权限族 | unspecified |
+| 权限组合代数（OR / monotone） | SF-20, OD-32, SN-20 | [RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) | draft |
 | 部门经理 org-scope 读 | OD-31, WD-31 | 03-patterns org-scope | unspecified |
 | 销售助理实例共享 | PD-32, SF-23 | G10 / sharing | unspecified |
 | 总经理租户级读 | EP-13 | 03-patterns rbac | unspecified |

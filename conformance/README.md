@@ -59,6 +59,12 @@ go test ./internal/compile/ -run TestLowerQuoteToCashGolden -v
 - **L1 BIR（可编译）：** `examples/quote-to-cash/business.ir.yaml`（与 level-1 input 同步）
 - **L2 normalized BIR：** `examples/quote-to-cash/business.ir.normalized.yaml`
 
+## RFCs in flight
+
+| RFC | Closes | Status | Conformance hook |
+|-----|--------|--------|------------------|
+| [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) | X1 权限组合代数 | draft | [permission-matrix.yaml](level-2/quote-to-cash/permission-matrix.yaml) |
+
 ## 与 testdata/crm 的关系
 
 `testdata/crm/` 保留为 CRM MVP golden（历史路径）。新案例统一放入 `conformance/level-N/`。

@@ -66,7 +66,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 
 ### 3.2 组合规则
 
-组合代数（informative 摘要，normative 细节待 RFC）：
+组合代数（informative 摘要；权限族细则见 §3.2.1）：
 
 1. **展开有序：** 结构族 → 流程族 → 权限族 → 协作/数据/分析族；
 2. **交互显式化：** 两 Pattern 对同一 IR 构造有冲突主张时，MUST 存在交互规则；
@@ -74,6 +74,15 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 4. **不变量合取：** 组合后 MUST 满足所有成员 Pattern 的 Invariants。
 
 完整规则：[theory/POEA.md §4](../theory/POEA.md)。
+
+#### 3.2.1 Permission composition（Proposed — RFC-0001）
+
+> **Status:** Proposed by [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`draft`).  
+> **Not normative until RFC status is `accepted`.** Until then this subsection is **Unspecified in this version** for conformance purposes.
+
+拟采纳模型：**单调放开（monotone relaxation）** —— 记录级权限 Pattern 展开为 grant 谓词，同操作下取 **OR**；新增 Pattern MUST NOT 收紧既有访问。字段级 `field-security` 与记录级访问正交。
+
+试金石案例：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)。诊断码草案：`PAT-PERM-001` … `PAT-PERM-003`（见 RFC §6.6）。
 
 ### 3.3 已登记 Pattern（inventory 摘要）
 

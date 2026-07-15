@@ -1,0 +1,19 @@
+# RFCs — Business Model Specification
+
+本目录存放 BM Spec 的 RFC。流程与状态机见 [spec/08-versioning-and-evolution.md](../../spec/08-versioning-and-evolution.md) §4。开放决策登记见 [spec/appendix-b-open-decisions.md](../../spec/appendix-b-open-decisions.md)。
+
+## 状态
+
+```
+draft → review → accepted → implemented → superseded
+```
+
+## Index
+
+| RFC | Title | Closes | Status |
+|-----|-------|--------|--------|
+| [RFC-0001](RFC-0001-permission-composition-algebra.md) | Permission Composition Algebra | X1 | draft |
+
+## Authoring
+
+新 RFC MUST 使用下一序号 `RFC-NNNN`，文件名 `RFC-NNNN-<kebab-title>.md`，并包含 08 §4.2 要求的全部章节。

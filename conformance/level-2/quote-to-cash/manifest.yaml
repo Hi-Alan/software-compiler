@@ -144,5 +144,11 @@ tests:
     entities: [Quote, SalesOrder]
     expect_model: monotone_relaxation
     predicates: [ownership, sharing, org_scope, rbac]
+    matrix: conformance/level-2/quote-to-cash/permission-matrix.yaml
+    rfc: docs/rfcs/RFC-0001-permission-composition-algebra.md
     corpus: [SF-20, OD-32, SN-20]
-    spec: spec/appendix-b-open-decisions.md#6-x1--权限组合代数
+    spec: spec/03-patterns.md#321-permission-compositionproposed--rfc-0001
+    status: pending_rfc_accept
+    notes: |
+      RFC-0001 draft. Executable after Expand Pass + RFC accepted.
+      Matrix encodes quote-to-cash rules 7/12/13/14.
