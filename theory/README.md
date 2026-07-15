@@ -47,6 +47,8 @@ flowchart TD
 
 [BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)。
 
+本轮理论构建对话的浓缩决策见 [对话核心纪要](对话核心纪要.md)（独立纪要，不替代正式理论正文）。
+
 ---
 
 ## 2. 思想谱系与前车之鉴
