@@ -1,0 +1,26 @@
+# Golden: L3-C + L3-P (Phase 3 / R1 / R3)
+
+cases:
+  - id: TC-R1-01
+    given: { user: u_zhang, ability: update, resource: line_1 }
+    expect: { allow: true, paths: [l3c], parent: order_1 }
+
+  - id: TC-R1-02
+    given: { user: u_zhang, ability: update, resource: line_2, parent_status: pending_approval }
+    expect: { allow: false, paths_include: [l3c, state] }
+
+  - id: TC-R1-03
+    given: { api: scopeVisible, user: u_zhang, model: OrderLine }
+    expect: { ids: [line_1, line_2], must_compile_to_sql: true }
+
+  - id: TC-R3-01
+    given: { user: u_zhang, ability: read, resource: contract_2 }
+    expect: { allow: true, paths: [l3p], role_code: doc_admin }
+
+  - id: TC-R3-02
+    given: { user: u_mgr_east, ability: read, resource: contract_1 }
+    expect: { allow: true, paths: [l1] }
+
+  - id: TC-R3-04
+    given: { user: u_outsider, ability: read, resource: contract_2 }
+    expect: { allow: false }

@@ -19,12 +19,14 @@ final class OrgScopeGrantSource implements GrantSource
     /**
      * @param  array<string, bool>  $abilities
      * @param  (Closure(mixed): string[])|null  $managedOrgs
+     * @param  (Closure(string): string[])|null  $orgMembers  org id → user ids (R6 instance subjects)
      */
     public function __construct(
         private readonly array $abilities,
         private readonly string $departmentColumn = 'department_id',
         private readonly ?Closure $managedOrgs = null,
         private readonly string $l1Role = 'org_scope',
+        private readonly ?Closure $orgMembers = null,
     ) {}
 
     public function name(): string
@@ -79,12 +81,26 @@ final class OrgScopeGrantSource implements GrantSource
 
     public function isBoundedForSubjectLookup(string $ability, mixed $target): bool
     {
-        return false;
+        if ($this->isTypeLevel($target)) {
+            return false;
+        }
+
+        return $this->orgMembers !== null && $this->abilityAllowed($ability);
     }
 
     public function compileSubjects(string $ability, mixed $target): ?array
     {
-        return null;
+        if ($this->isTypeLevel($target) || $this->orgMembers === null || ! $this->abilityAllowed($ability)) {
+            return null;
+        }
+
+        $dept = $this->readField($target, $this->departmentColumn);
+
+        if ($dept === null) {
+            return [];
+        }
+
+        return array_map('strval', ($this->orgMembers)((string) $dept));
     }
 
     public function compileScope(mixed $user, string $ability): ?Closure
@@ -145,5 +161,10 @@ final class OrgScopeGrantSource implements GrantSource
         }
 
         return null;
+    }
+
+    private function isTypeLevel(mixed $target): bool
+    {
+        return is_string($target) && class_exists($target);
     }
 }

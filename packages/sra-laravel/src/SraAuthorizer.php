@@ -12,6 +12,7 @@ use SoftwareCompiler\SraLaravel\Contracts\WriteScopeBinding;
 use SoftwareCompiler\SraLaravel\Exceptions\AbilityNotListableException;
 use SoftwareCompiler\SraLaravel\Exceptions\AbilityNotSubjectListableException;
 use SoftwareCompiler\SraLaravel\Exceptions\UnboundedSubjectLookupException;
+use SoftwareCompiler\SraLaravel\Parent\ControlledByParent;
 use SoftwareCompiler\SraLaravel\Scope\ScopeCompiler;
 use SoftwareCompiler\SraLaravel\Support\Decision;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
@@ -19,7 +20,7 @@ use SoftwareCompiler\SraLaravel\Support\ReasonCode;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
- * SRA authorization pipeline: State → WSB → OR(Grants) → Decision.
+ * SRA authorization pipeline: L3-C reduce → State → WSB → OR(Grants) → Decision.
  */
 final class SraAuthorizer implements Authorizer
 {
@@ -40,6 +41,7 @@ final class SraAuthorizer implements Authorizer
         private readonly array $registeredAbilities = [],
         private readonly array $subjectListableAbilities = [],
         private readonly array $listableAbilities = [],
+        private readonly ?ControlledByParent $controlledByParent = null,
         ?ScopeCompiler $scopeCompiler = null,
     ) {
         $this->scopeCompiler = $scopeCompiler ?? new ScopeCompiler;
@@ -65,6 +67,180 @@ final class SraAuthorizer implements Authorizer
 
     public function explain(mixed $user, string $ability, mixed $resource, ?array $attributes = null): Decision
     {
+        if ($this->controlledByParent?->isControlled($resource)) {
+            return $this->explainViaParent($user, $ability, $resource, $attributes);
+        }
+
+        return $this->explainDirect($user, $ability, $resource, $attributes);
+    }
+
+    public function subjectCategories(string $ability, mixed $target): array
+    {
+        if ($this->controlledByParent?->isControlled($target)) {
+            $config = $this->controlledByParent->configFor($target);
+            $parentClass = $config['parent'] ?? null;
+
+            $categories = [
+                new SubjectCategory(
+                    path: ReasonCode::L3c,
+                    description: $parentClass ? 'controlled_by_parent → '.class_basename($parentClass) : 'controlled_by_parent',
+                ),
+            ];
+
+            if (is_string($parentClass)) {
+                foreach ($this->subjectCategories($ability, $parentClass) as $category) {
+                    $categories[] = $category;
+                }
+            }
+
+            return $categories;
+        }
+
+        $categories = [];
+
+        foreach ($this->grantSources as $source) {
+            foreach ($source->describeSubjects($ability, $target) as $category) {
+                $categories[] = $category;
+            }
+        }
+
+        return $categories;
+    }
+
+    public function subjects(string $ability, mixed $target, int $page = 1, int $perPage = 50): array
+    {
+        if ($this->controlledByParent?->isControlled($target) && ! $this->isTypeLevel($target)) {
+            $parent = $this->controlledByParent->parentOf($target);
+
+            return $parent === null
+                ? []
+                : $this->subjects($ability, $parent, $page, $perPage);
+        }
+
+        if ($this->isTypeLevel($target) && ! in_array($ability, $this->subjectListableAbilities, true)) {
+            throw new AbilityNotSubjectListableException(
+                "Ability [{$ability}] is not declared subject_listable for type-level subjects lookup."
+            );
+        }
+
+        $compiled = [];
+        $hasUnbounded = false;
+
+        foreach ($this->grantSources as $source) {
+            if (! $source->isBoundedForSubjectLookup($ability, $target)) {
+                if ($this->isTypeLevel($target)) {
+                    $hasUnbounded = true;
+                }
+                continue;
+            }
+
+            $users = $source->compileSubjects($ability, $target);
+            if ($users !== null) {
+                $compiled = array_merge($compiled, $users);
+            }
+        }
+
+        if ($this->isTypeLevel($target) && $hasUnbounded) {
+            throw new UnboundedSubjectLookupException(
+                "Type-level subjects lookup for [{$ability}] includes unbounded grant sources."
+            );
+        }
+
+        $unique = array_values(array_unique($compiled));
+        $offset = max(0, ($page - 1) * $perPage);
+
+        return array_slice($unique, $offset, $perPage);
+    }
+
+    public function scopeVisible(mixed $user, mixed $query): mixed
+    {
+        if (! $query instanceof Builder) {
+            throw new \InvalidArgumentException('scopeVisible expects an Eloquent Builder.');
+        }
+
+        $modelClass = $query->getModel()::class;
+
+        if ($this->controlledByParent?->configFor($modelClass) !== null) {
+            return $this->controlledByParent->applyScopeVisible(
+                $query,
+                fn (Builder $parentQuery) => $this->scopeCompiler->applyVisible(
+                    $user,
+                    $parentQuery,
+                    $this->grantSources
+                )
+            );
+        }
+
+        return $this->scopeCompiler->applyVisible($user, $query, $this->grantSources);
+    }
+
+    public function scopeAbility(mixed $user, string $ability, mixed $query): mixed
+    {
+        if (! in_array($ability, $this->listableAbilities, true)) {
+            throw new AbilityNotListableException(
+                "Ability [{$ability}] is not declared listable; refuse N+1 scopeAbility."
+            );
+        }
+
+        if (! $query instanceof Builder) {
+            throw new \InvalidArgumentException('scopeAbility expects an Eloquent Builder.');
+        }
+
+        $modelClass = $query->getModel()::class;
+
+        if ($this->controlledByParent?->configFor($modelClass) !== null) {
+            return $this->controlledByParent->applyScopeVisible(
+                $query,
+                fn (Builder $parentQuery) => $this->scopeCompiler->applyAbility(
+                    $user,
+                    $ability,
+                    $parentQuery,
+                    $this->grantSources
+                )
+            );
+        }
+
+        return $this->scopeCompiler->applyAbility($user, $ability, $query, $this->grantSources);
+    }
+
+    private function explainViaParent(
+        mixed $user,
+        string $ability,
+        mixed $resource,
+        ?array $attributes,
+    ): Decision {
+        $parent = $this->controlledByParent?->parentOf($resource);
+
+        if ($parent === null) {
+            return new Decision(
+                allowed: false,
+                paths: [new ExplainPath(
+                    path: ReasonCode::L3c,
+                    description: 'parent missing',
+                )],
+                denyReason: ReasonCode::L3c,
+            );
+        }
+
+        $parentDecision = $this->explain($user, $ability, $parent, $attributes);
+        $l3c = new ExplainPath(
+            path: ReasonCode::L3c,
+            description: $this->controlledByParent->parentLabel($parent),
+        );
+
+        return new Decision(
+            allowed: $parentDecision->allowed,
+            paths: array_merge([$l3c], $parentDecision->paths),
+            denyReason: $parentDecision->denyReason,
+        );
+    }
+
+    private function explainDirect(
+        mixed $user,
+        string $ability,
+        mixed $resource,
+        ?array $attributes,
+    ): Decision {
         foreach ($this->stateConstraints as $constraint) {
             if (! $constraint->supports($ability, $resource)) {
                 continue;
@@ -113,80 +289,6 @@ final class SraAuthorizer implements Authorizer
         }
 
         return new Decision(allowed: false, paths: []);
-    }
-
-    public function subjectCategories(string $ability, mixed $target): array
-    {
-        $categories = [];
-
-        foreach ($this->grantSources as $source) {
-            foreach ($source->describeSubjects($ability, $target) as $category) {
-                $categories[] = $category;
-            }
-        }
-
-        return $categories;
-    }
-
-    public function subjects(string $ability, mixed $target, int $page = 1, int $perPage = 50): array
-    {
-        if ($this->isTypeLevel($target) && ! in_array($ability, $this->subjectListableAbilities, true)) {
-            throw new AbilityNotSubjectListableException(
-                "Ability [{$ability}] is not declared subject_listable for type-level subjects lookup."
-            );
-        }
-
-        $compiled = [];
-        $hasUnbounded = false;
-
-        foreach ($this->grantSources as $source) {
-            if (! $source->isBoundedForSubjectLookup($ability, $target)) {
-                if ($this->isTypeLevel($target)) {
-                    $hasUnbounded = true;
-                }
-                continue;
-            }
-
-            $users = $source->compileSubjects($ability, $target);
-            if ($users !== null) {
-                $compiled = array_merge($compiled, $users);
-            }
-        }
-
-        if ($this->isTypeLevel($target) && $hasUnbounded) {
-            throw new UnboundedSubjectLookupException(
-                "Type-level subjects lookup for [{$ability}] includes unbounded grant sources."
-            );
-        }
-
-        $unique = array_values(array_unique($compiled));
-        $offset = max(0, ($page - 1) * $perPage);
-
-        return array_slice($unique, $offset, $perPage);
-    }
-
-    public function scopeVisible(mixed $user, mixed $query): mixed
-    {
-        if (! $query instanceof Builder) {
-            throw new \InvalidArgumentException('scopeVisible expects an Eloquent Builder.');
-        }
-
-        return $this->scopeCompiler->applyVisible($user, $query, $this->grantSources);
-    }
-
-    public function scopeAbility(mixed $user, string $ability, mixed $query): mixed
-    {
-        if (! in_array($ability, $this->listableAbilities, true)) {
-            throw new AbilityNotListableException(
-                "Ability [{$ability}] is not declared listable; refuse N+1 scopeAbility."
-            );
-        }
-
-        if (! $query instanceof Builder) {
-            throw new \InvalidArgumentException('scopeAbility expects an Eloquent Builder.');
-        }
-
-        return $this->scopeCompiler->applyAbility($user, $ability, $query, $this->grantSources);
     }
 
     private function isTypeLevel(mixed $target): bool

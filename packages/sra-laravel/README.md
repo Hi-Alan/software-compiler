@@ -70,7 +70,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 | 0 — Kernel & contracts | **done** |
 | 1 — L2 slots + scopeVisible | **done** |
 | 2 — Stakeholder table | **done** |
-| 3 — L3-P / L3-C + listable | pending |
+| 3 — L3-P / L3-C + listable | **done** |
 | 4 — WSB + L2-D | pending |
 | 5 — Cross-language hardening | pending |
 
@@ -98,6 +98,14 @@ SraGate::registerBefore($authz);                  // Gate composition
 - `explain` / `subjectCategories` 区分 `l2e_user` / `l2e_org`
 - `scopeVisible`：用户边 `EXISTS`；org 边用户展开留待 Phase 4
 - 实例级 `subjects`：仅有界用户边
+
+### Phase 3
+
+- `ControlledByParent`（L3-C）：check/explain/list 归约到父；paths 含 `l3c`
+- `PropagationGrantSource`（L3-P）：如 `Project.doc_admin → Contract.read`
+- `FieldScopeGrantSource`：列等值 + listable `scopeAbility` SQL 编译
+- L3-C `scopeVisible`：父可见集半连接（`whereIn` 子查询）
+- R3 / R6：`subjectCategories` 含 `l3p`+`l1`；实例 `subjects` UNION 有界源
 
 ## Tests
 
