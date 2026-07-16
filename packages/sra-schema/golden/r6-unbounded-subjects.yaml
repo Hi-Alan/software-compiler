@@ -1,0 +1,18 @@
+# Golden: R6 reverse subject lookup discipline
+
+cases:
+  - id: TC-R6-00
+    given:
+      api: subjects
+      ability: read
+      target: Contract
+      subject_listable: true
+      grant_sources:
+        - path: l1
+          role: tenant-admin
+          bounded: false
+    expect:
+      subjects_throws: UnboundedSubjectLookupException
+      subject_categories_include:
+        - path: l1
+          l1_role: tenant-admin

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://software-compiler.dev/schemas/sra/ability-metadata.json",
+  "title": "SRA Ability Metadata",
+  "type": "object",
+  "required": ["abilities"],
+  "properties": {
+    "abilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "listable": { "type": "boolean", "default": false },
+          "subject_listable": { "type": "boolean", "default": false },
+          "state_constraints": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "description": "field predicates AND-ed; use != for inequality"
+            }
+          },
+          "write_scope_bindings": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      }
+    },
+    "propagations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from_entity", "from_role", "to_entity", "ability"],
+        "properties": {
+          "from_entity": { "type": "string" },
+          "from_role": { "type": "string" },
+          "to_entity": { "type": "string" },
+          "ability": { "type": "string" }
+        }
+      }
+    },
+    "controlled_by_parent": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["entity", "parent"],
+        "properties": {
+          "entity": { "type": "string" },
+          "parent": { "type": "string" }
+        }
+      }
+    }
+  }
+}

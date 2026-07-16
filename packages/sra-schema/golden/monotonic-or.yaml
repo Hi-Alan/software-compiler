@@ -1,0 +1,26 @@
+# Golden: monotone OR (RFC-0001)
+
+algebra: "allowed = ∨ grants; state can only tighten"
+
+cases:
+  - id: MONO-OR-01
+    given:
+      user: u_zhang
+      ability: read
+      resource: order_1
+      grants:
+        - path: l1
+          role: sales
+        - path: l2e_user
+          role: assistant
+    expect:
+      allow: true
+      paths_count_min: 1
+
+  - id: MONO-OR-02
+    given:
+      user: u_outsider
+      ability: read
+      resource: order_1
+    expect:
+      allow: false

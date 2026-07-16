@@ -1,0 +1,25 @@
+# Golden: state priority — business state short-circuits grants (TC-STATE-*)
+
+algebra: "effective = State ∧ (G_sys ∨ G_obj ∨ …)"
+
+cases:
+  - id: TC-STATE-01
+    given:
+      user: u_zhang
+      ability: update
+      resource: order_2
+      resource_status: pending_approval
+    expect:
+      allow: false
+      paths: [state]
+
+  - id: TC-STATE-02
+    given:
+      user: u_zhang
+      ability: update
+      resource: order_1
+      resource_status: draft
+    expect:
+      allow: true
+      paths_include: [l2e_user]
+      paths_exclude: [state]
