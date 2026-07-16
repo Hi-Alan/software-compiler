@@ -6,6 +6,7 @@ namespace SoftwareCompiler\SraLaravel;
 
 use Illuminate\Support\ServiceProvider;
 use SoftwareCompiler\SraLaravel\Contracts\Authorizer;
+use SoftwareCompiler\SraLaravel\Gate\SraGate;
 use SoftwareCompiler\SraLaravel\Policy\AbilityRegistry;
 
 class SraServiceProvider extends ServiceProvider
@@ -15,12 +16,15 @@ class SraServiceProvider extends ServiceProvider
         $this->app->singleton(AbilityRegistry::class);
 
         $this->app->singleton(Authorizer::class, function ($app) {
+            $registry = $app->make(AbilityRegistry::class);
+
             return new SraAuthorizer(
                 stateConstraints: config('sra.state_constraints', []),
                 grantSources: config('sra.grant_sources', []),
                 writeScopeBindings: config('sra.write_scope_bindings', []),
-                registeredAbilities: $app->make(AbilityRegistry::class)->abilities(),
-                subjectListableAbilities: $app->make(AbilityRegistry::class)->subjectListableAbilities(),
+                registeredAbilities: $registry->abilities(),
+                subjectListableAbilities: $registry->subjectListableAbilities(),
+                listableAbilities: $registry->listableAbilities(),
             );
         });
 
@@ -30,5 +34,9 @@ class SraServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/sra.php', 'sra');
+
+        if (config('sra.register_gate_before', false)) {
+            SraGate::registerBefore($this->app->make(Authorizer::class));
+        }
     }
 }

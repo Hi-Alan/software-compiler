@@ -8,9 +8,11 @@ final class TestUser
 {
     /**
      * @param  string[]  $roles
+     * @param  string[]  $managed_orgs
      */
     public function __construct(
         public readonly string $id,
         public readonly array $roles = [],
+        public readonly array $managed_orgs = [],
     ) {}
 }

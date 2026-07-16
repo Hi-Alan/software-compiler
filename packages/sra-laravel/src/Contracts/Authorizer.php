@@ -27,4 +27,20 @@ interface Authorizer
      * @return mixed[] user identifiers (bounded enumeration)
      */
     public function subjects(string $ability, mixed $target, int $page = 1, int $perPage = 50): array;
+
+    /**
+     * Apply SQL-compiled read visibility to an Eloquent query (OR of grant scopes).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeVisible(mixed $user, mixed $query): mixed;
+
+    /**
+     * Apply SQL-compiled ability filter. Ability must be declared listable.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeAbility(mixed $user, string $ability, mixed $query): mixed;
 }

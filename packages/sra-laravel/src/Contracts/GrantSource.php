@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SoftwareCompiler\SraLaravel\Contracts;
 
+use Closure;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
@@ -33,4 +34,14 @@ interface GrantSource
      * @return mixed[]|null null when not compilable / not bounded
      */
     public function compileSubjects(string $ability, mixed $target): ?array;
+
+    /**
+     * Compile a list-scope predicate for Eloquent (Phase 1+).
+     *
+     * Returns a Closure that receives Builder and adds WHERE clauses (without outer OR),
+     * or null when this source cannot contribute to collection queries.
+     *
+     * @return (Closure(\Illuminate\Database\Eloquent\Builder): void)|null
+     */
+    public function compileScope(mixed $user, string $ability): ?Closure;
 }

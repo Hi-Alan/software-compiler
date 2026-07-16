@@ -113,6 +113,11 @@ final class RoleGrantSource implements GrantSource
         return array_values(array_unique($users));
     }
 
+    public function compileScope(mixed $user, string $ability): ?Closure
+    {
+        return null;
+    }
+
     /**
      * @return string[]
      */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SoftwareCompiler\SraLaravel\GrantSources;
 
+use Closure;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
@@ -70,6 +71,11 @@ final class BouncerGrantSource implements GrantSource
     public function compileSubjects(string $ability, mixed $target): ?array
     {
         return $this->delegate->compileSubjects($ability, $target);
+    }
+
+    public function compileScope(mixed $user, string $ability): ?Closure
+    {
+        return $this->delegate->compileScope($user, $ability);
     }
 
     public static function fromRoleGrantSource(RoleGrantSource $source): self

@@ -31,8 +31,16 @@ Monorepo path repository:
 
 ```php
 use SoftwareCompiler\SraLaravel\SraAuthorizer;
+use SoftwareCompiler\SraLaravel\Gate\SraGate;
 use SoftwareCompiler\SraLaravel\StateConstraints\FieldStateConstraint;
-use SoftwareCompiler\SraLaravel\GrantSources\ArrayGrantSource;
+use SoftwareCompiler\SraLaravel\Stakeholders\DataRoleStakeholderResolver;
+use SoftwareCompiler\SraLaravel\GrantSources\DataRoleGrantSource;
+use SoftwareCompiler\SraLaravel\GrantSources\OrgScopeGrantSource;
+
+$resolver = new DataRoleStakeholderResolver([
+    'assistant' => ['field' => 'assistant_ids', 'type' => 'array'],
+    'owner' => ['field' => 'owner_id', 'type' => 'scalar'],
+]);
 
 $authz = new SraAuthorizer(
     stateConstraints: [
@@ -40,23 +48,47 @@ $authz = new SraAuthorizer(
             'update' => ['status' => ['!=' => 'pending_approval']],
         ]),
     ],
-    grantSources: [/* GrantSource implementations */],
+    grantSources: [
+        new DataRoleGrantSource($resolver, [
+            'assistant' => ['read' => true],
+            'owner' => ['read' => true, 'update' => true],
+        ]),
+        new OrgScopeGrantSource(abilities: ['read' => true]),
+    ],
 );
 
 $authz->check($user, 'update', $order);
 $authz->explain($user, 'read', $project);
-$authz->subjectCategories('read', Contract::class);
+$authz->scopeVisible($user, Contract::query());   // SQL OR of grants
+SraGate::registerBefore($authz);                  // Gate composition
 ```
 
-## Phase 0 (current)
+## Phase status
 
-- [x] `Authorizer` pipeline: State → OR(Grants) → Decision
-- [x] `FieldStateConstraint` (abilityLogic-style field predicates + `@fn`)
-- [x] `RoleGrantSource` / `BouncerGrantSource` (L1 adapter surface)
-- [x] `ArrayGrantSource` (test / L2-E simulation)
-- [x] `check` / `abilities` / `explain`
-- [x] R6 stubs: `subjectCategories` / `subjects` + bounded/unbounded discipline
-- [x] Golden fixtures in [`packages/sra-schema`](../sra-schema)
+| Phase | Status |
+|-------|--------|
+| 0 — Kernel & contracts | **done** |
+| 1 — L2 slots + scopeVisible | **done** |
+| 2 — Stakeholder table | pending |
+| 3 — L3-P / L3-C + listable | pending |
+| 4 — WSB + L2-D | pending |
+| 5 — Cross-language hardening | pending |
+
+### Phase 0
+
+- `Authorizer` pipeline: State → OR(Grants) → Decision
+- `FieldStateConstraint`, `RoleGrantSource` / `BouncerGrantSource`, `ArrayGrantSource`
+- `check` / `abilities` / `explain` + R6 stubs
+
+### Phase 1
+
+- `DataRoleStakeholderResolver` — dataRoles 固定槽位（scalar / array）
+- `DataRoleGrantSource` — L2-E；支持多人同岗（数组槽位基数 N）
+- `OrgScopeGrantSource` — L1 org-scope + `compileScope`
+- `scopeVisible` / `ScopeCompiler` — grant 谓词 OR 进 SQL
+- `scopeAbility` — 非 listable 硬拒绝（`AbilityNotListableException`）
+- `SraGate::registerBefore` — Gate 组合集成
+- 迁移指南：[docs/MIGRATION-POLICYBASE.md](docs/MIGRATION-POLICYBASE.md)
 
 ## Tests
 
@@ -69,12 +101,3 @@ composer install
 ## Plan
 
 See [docs/superpowers/plans/2026-07-15-sra-laravel-authz.md](../../docs/superpowers/plans/2026-07-15-sra-laravel-authz.md).
-
-| Phase | Status |
-|-------|--------|
-| 0 — Kernel & contracts | **done** |
-| 1 — L2 slots + scopeVisible | pending |
-| 2 — Stakeholder table | pending |
-| 3 — L3-P / L3-C + listable | pending |
-| 4 — WSB + L2-D | pending |
-| 5 — Cross-language hardening | pending |

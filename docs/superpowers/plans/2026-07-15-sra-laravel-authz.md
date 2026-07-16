@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `in-progress` — Phase 0 实施中 |
+| **Status** | `in-progress` — Phase 1 完成，待 Phase 2 |
 | **Created** | 2026-07-15 |
 | **Theory** | [theory/SRA.md](../../../theory/SRA.md) |
 | **Algebra** | [RFC-0001](../../rfcs/RFC-0001-permission-composition-algebra.md) |
@@ -513,7 +513,7 @@ Phase 0 即产出 schema + 若干 golden（可从 [quote-to-cash permission-matr
 | ID | 内容 | Status |
 |----|------|--------|
 | phase-0-kernel | Authorizer 管线 + StateConstraint + GrantSource + Bouncer L1 + check/abilities/explain + schema/golden | done |
-| phase-1-l2-visible | L2-E dataRoles 槽位 + scopeVisible + Gate 集成 + PolicyBase 迁移指南 | pending |
+| phase-1-l2-visible | L2-E dataRoles 槽位 + scopeVisible + Gate 集成 + PolicyBase 迁移指南 | done |
 | phase-2-stakeholder-table | 干系人表：基数 N + subject_type user/org；explain l2e_* | pending |
 | phase-3-l3 | L3-P 传导 + L3-C 随父 + listable scopeAbility；R1/R3 golden | pending |
 | phase-4-wsb-derived | WSB + L2-D（含 org 边矩阵 R5）+ R2/R4/R5 golden；回写 SRA | pending |

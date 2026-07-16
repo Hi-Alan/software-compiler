@@ -1,0 +1,15 @@
+# Golden: scopeVisible SQL compilation (TC-LIST-01)
+
+cases:
+  - id: TC-LIST-01
+    given:
+      user: u_mgr_east
+      managed_orgs: [OrgEast]
+      api: scopeVisible
+      model: Contract
+      fixtures:
+        - { id: contract_1, department_id: OrgEast }
+        - { id: contract_2, department_id: OrgWest }
+    expect:
+      ids: [contract_1]
+      must_compile_to_sql: true

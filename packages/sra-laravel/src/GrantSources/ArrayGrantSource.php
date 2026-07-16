@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SoftwareCompiler\SraLaravel\GrantSources;
 
+use Closure;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
@@ -89,6 +90,11 @@ final class ArrayGrantSource implements GrantSource
         }
 
         return array_keys(array_filter($users));
+    }
+
+    public function compileScope(mixed $user, string $ability): ?Closure
+    {
+        return null;
     }
 
     private function lookup(string $ability, mixed $resource, mixed $user): ?bool
