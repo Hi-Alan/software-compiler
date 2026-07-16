@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `in-progress` — Phase 3 完成，待 Phase 4 |
+| **Status** | `in-progress` — Phase 4 完成，待 Phase 5 |
 | **Created** | 2026-07-15 |
 | **Theory** | [theory/SRA.md](../../../theory/SRA.md) |
 | **Algebra** | [RFC-0001](../../rfcs/RFC-0001-permission-composition-algebra.md) |
@@ -516,9 +516,9 @@ Phase 0 即产出 schema + 若干 golden（可从 [quote-to-cash permission-matr
 | phase-1-l2-visible | L2-E dataRoles 槽位 + scopeVisible + Gate 集成 + PolicyBase 迁移指南 | done |
 | phase-2-stakeholder-table | 干系人表：基数 N + subject_type user/org；explain l2e_* | done |
 | phase-3-l3 | L3-P 传导 + L3-C 随父 + listable scopeAbility；R1/R3 golden | done |
-| phase-4-wsb-derived | WSB + L2-D（含 org 边矩阵 R5）+ R2/R4/R5 golden；回写 SRA | pending |
+| phase-4-wsb-derived | WSB + L2-D（含 org 边矩阵 R5）+ R2/R4/R5 golden；回写 SRA | done |
 | phase-5-crosslang | 物化/缓存文档 + Go golden runner + 编译器/templates 衔接 | pending |
-| phase-r6-subjects | R6 反向主体审查：subjectCategories + subjects + subject_listable + GrantSource describe/compileSubjects（分 Phase 0–4 落地） | pending |
+| phase-r6-subjects | R6 反向主体审查：subjectCategories + subjects + subject_listable + GrantSource describe/compileSubjects（分 Phase 0–4 落地） | done |
 | golden-dialogue-cases | 对话案例 golden：[sra-laravel-authz-cases.md](../fixtures/sra-laravel-authz-cases.md) 按 Phase 落地为可执行测试 | pending |
 
 ---

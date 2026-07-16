@@ -7,6 +7,8 @@ namespace SoftwareCompiler\SraLaravel\GrantSources;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
+use SoftwareCompiler\SraLaravel\Contracts\ParentRoleProvider;
+use SoftwareCompiler\SraLaravel\Contracts\ProvidesExplainPaths;
 use SoftwareCompiler\SraLaravel\Contracts\StakeholderResolver;
 use SoftwareCompiler\SraLaravel\Models\Stakeholder;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
@@ -15,7 +17,7 @@ use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 use SoftwareCompiler\SraLaravel\Support\SubjectType;
 
 /**
- * L3-P: role on parent entity propagates ability on child (e.g. Project.doc_admin → Contract.read).
+ * L3-P: role on parent entity propagates ability on child.
  *
  * @phpstan-type PropagationRule array{
  *   from_entity: class-string,
@@ -25,15 +27,19 @@ use SoftwareCompiler\SraLaravel\Support\SubjectType;
  *   parent_id_field: string
  * }
  */
-final class PropagationGrantSource implements GrantSource
+final class PropagationGrantSource implements GrantSource, ProvidesExplainPaths
 {
     /**
      * @param  PropagationRule[]  $rules
+     * @param  ParentRoleProvider[]  $parentRoleProviders
+     * @param  (Closure(string, string): mixed)|null  $resolveParent  (entityClass, id) → parent resource
      */
     public function __construct(
         private readonly array $rules,
         private readonly StakeholderResolver $resolver,
         private readonly string $stakeholderTable = 'sra_stakeholders',
+        private readonly array $parentRoleProviders = [],
+        private readonly ?Closure $resolveParent = null,
     ) {}
 
     public function name(): string
@@ -48,17 +54,17 @@ final class PropagationGrantSource implements GrantSource
 
     public function check(mixed $user, string $ability, mixed $resource): bool
     {
-        foreach ($this->matchingRules($ability, $resource) as $rule) {
-            $parentId = $this->parentId($resource, $rule['parent_id_field']);
-            if ($parentId !== null && $this->userHasRole($user, $rule['from_entity'], $parentId, $rule['from_role'])) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->explainPaths($user, $ability, $resource) !== [];
     }
 
     public function explain(mixed $user, string $ability, mixed $resource): ?ExplainPath
+    {
+        $paths = $this->explainPaths($user, $ability, $resource);
+
+        return $paths[0] ?? null;
+    }
+
+    public function explainPaths(mixed $user, string $ability, mixed $resource): array
     {
         foreach ($this->matchingRules($ability, $resource) as $rule) {
             $parentId = $this->parentId($resource, $rule['parent_id_field']);
@@ -66,16 +72,21 @@ final class PropagationGrantSource implements GrantSource
                 continue;
             }
 
-            if ($this->userHasRole($user, $rule['from_entity'], $parentId, $rule['from_role'])) {
-                return new ExplainPath(
+            $parent = $this->resolveParentEntity($rule['from_entity'], $parentId);
+            $paths = $this->rolePaths($user, $parent, $rule['from_entity'], $parentId, $rule['from_role']);
+
+            if ($paths !== []) {
+                $l3p = new ExplainPath(
                     path: ReasonCode::L3p,
                     roleCode: $rule['from_role'],
                     description: class_basename($rule['from_entity']).'.'.$rule['from_role'],
                 );
+
+                return array_merge([$l3p], $paths);
             }
         }
 
-        return null;
+        return [];
     }
 
     public function describeSubjects(string $ability, mixed $target): array
@@ -120,6 +131,8 @@ final class PropagationGrantSource implements GrantSource
                 continue;
             }
 
+            $parent = $this->resolveParentEntity($rule['from_entity'], $parentId);
+
             $users = array_merge(
                 $users,
                 Stakeholder::query()
@@ -132,6 +145,12 @@ final class PropagationGrantSource implements GrantSource
                     ->map(fn ($id) => (string) $id)
                     ->all()
             );
+
+            if ($parent !== null) {
+                foreach ($this->parentRoleProviders as $provider) {
+                    $users = array_merge($users, $provider->subjectsWithRole($parent, $rule['from_role']));
+                }
+            }
         }
 
         return array_values(array_unique($users));
@@ -182,7 +201,50 @@ final class PropagationGrantSource implements GrantSource
         };
     }
 
-    private function userHasRole(mixed $user, string $entityType, string $entityId, string $role): bool
+    /**
+     * @return ExplainPath[] underlying L2 paths (without L3-P wrapper)
+     */
+    private function rolePaths(
+        mixed $user,
+        mixed $parent,
+        string $entityType,
+        string $entityId,
+        string $role,
+    ): array {
+        $paths = [];
+
+        if ($this->userHasTableRole($user, $entityType, $entityId, $role)) {
+            $paths[] = new ExplainPath(
+                path: ReasonCode::L2eUser,
+                roleCode: $role,
+                description: 'explicit stakeholder on parent',
+            );
+        }
+
+        if ($parent !== null) {
+            foreach ($this->parentRoleProviders as $provider) {
+                if ($provider->hasRole($user, $parent, $role)) {
+                    $derived = $provider->explainRole($user, $parent, $role);
+                    if ($derived !== null) {
+                        $paths[] = $derived;
+                    }
+                }
+            }
+        }
+
+        return $paths;
+    }
+
+    private function resolveParentEntity(string $entityClass, string $id): mixed
+    {
+        if ($this->resolveParent !== null) {
+            return ($this->resolveParent)($entityClass, $id);
+        }
+
+        return null;
+    }
+
+    private function userHasTableRole(mixed $user, string $entityType, string $entityId, string $role): bool
     {
         return Stakeholder::query()
             ->from($this->stakeholderTable)

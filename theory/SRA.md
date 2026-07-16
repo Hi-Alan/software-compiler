@@ -189,6 +189,66 @@ SRA 的价值是把需求**说清楚**，从而避免用错误的简化模型（
 
 ---
 
-## 8. 一句话
+## 8. 增强形态（子形态 + 横切，非平行新境）
 
-**SRA = 系统身份 × 对象干系人身份 × 关联传导**；它在项目制业务中具有代表性。经典 RBAC / 单 Owner **难以单独涵盖**；ReBAC、成熟 ABAC 与若干商业平台**可以涵盖**，但必须付出关系模型、列表性能与治理成本。对 BM Spec 而言，SRA 标出了权限族在 ownership/org-scope/sharing 之上的真实缺口，而不是否定 RFC-0001 的组合代数。
+> 实施对照：[SRA Laravel 计划](../docs/superpowers/plans/2026-07-15-sra-laravel-authz.md)、包 `packages/sra-laravel`。  
+> **纪律：** 不新增平行的 L4/L5「境」；缺口用 L2/L3 **子形态**与横切约束补齐。
+
+### 8.1 形状
+
+| 符号 | 名称 | 回答的问题 |
+|------|------|------------|
+| L1 | 系统境 | 我在公司是谁？默认可及多大范围？ |
+| L2-E | 显式对象境 | 本实例上哪些 **人/部门** 被写成何岗位或关系？（基数 N，主体 `user`\|`org`） |
+| L2-D | 推导对象境 | 谁因职务/部门规则**自动**获得岗位权限？（含 org 边 × L1 角色矩阵） |
+| L3-P | 岗位传导 | 父上岗位能否读/写子实体？ |
+| L3-C | 权限随父 | 子实体是否根本没有独立授权面？ |
+| State | 状态门（横切） | 审批中能否改？（失败优先于一切 grant） |
+| WSB | 写范围绑定（横切） | create/update 拟写属性是否落在授权范围？ |
+
+求值（增强后）：
+
+```
+effective(u, op, r) ⇔
+    State.allows(op, r)
+    ∧  WSB.allows(op, r, proposed_attrs?)
+    ∧  ( G_sys ∨ G_obj ∨ G_rel ∨ G_par )
+
+G_obj  = L2-E 显式边 ∨ L2-D 推导（含 org 边矩阵）
+G_rel  = L3-P 沿父角色传导
+G_par  = L3-C 时归约为 parent 上的 effective
+```
+
+### 8.2 L2-E / L2-D / org 边
+
+- **L2-E**：边 `(entity, role_code, subject_type, subject_id)`；同一 role 允许多 subject；`subject_type ∈ {user, org}`。
+- **L2-D（一般规则）**：由 L1 身份 + 实体谓词推导虚拟岗位（例：部门助理 ∧ 项目类型 → `doc_admin`）；**不**为每人每项目落用户边；换人改 L1 成员即可。
+- **L2-D（org 边矩阵）**：项目上挂部门关系边（监督/执行/协调），矩阵 `M(rel_code, l1_role) → abilities`；禁止把「部门全员」展开成海量用户级 L2-E。
+- **explain reason codes**：`l2e_user` / `l2e_org` / `l2d` / `l2d_org_edge`。
+
+### 8.3 L3-C 与 L3-P
+
+- **L3-C**：实体声明 `controlled_by_parent`；check/list/subjects 归约到父；与 L3-P **互斥声明**（明细用 C，可独立授权的子实体用 P）。
+- **L3-P**：声明式 `Parent.role → Child.ability`；列表须集合化（EXISTS / whereHas）；传导路径可叠加底层 L2-D 解释。
+
+### 8.4 WSB（写范围绑定）
+
+- 仅约束 **create/update** 拟写属性（如 `department_id ∈ 授权部门`）；与读侧 org-scope **同源范围、不同挂点**。
+- WSB **只能收紧**，不得冒充记录级 deny 去剥夺他人已有的 read（保持单调 OR）。
+- 失败路径 reason：`wsb`；与表单校验可并存，但是授权端点。
+
+### 8.5 反向主体审查（R6）
+
+与正向 `check` / `scope*` 对称：
+
+| API | 含义 |
+|-----|------|
+| `subjectCategories(op, Model\|record)` | 哪类人（必有；path 对齐 explain） |
+| `subjects(op, record)` | 有界用户枚举（SQL UNION；禁止逐用户 check） |
+| `subjects(op, Model)` | 须 `subject_listable`；含无界源则硬拒绝 |
+
+---
+
+## 9. 一句话
+
+**SRA = 系统身份 × 对象干系人身份 × 关联传导**（可经 L2-D / L3-C / WSB 增强，仍保持三境）；它在项目制业务中具有代表性。经典 RBAC / 单 Owner **难以单独涵盖**；ReBAC、成熟 ABAC 与若干商业平台**可以涵盖**，但必须付出关系模型、列表性能与治理成本。对 BM Spec 而言，SRA 标出了权限族在 ownership/org-scope/sharing 之上的真实缺口，而不是否定 RFC-0001 的组合代数。

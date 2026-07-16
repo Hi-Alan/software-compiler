@@ -71,7 +71,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 | 1 — L2 slots + scopeVisible | **done** |
 | 2 — Stakeholder table | **done** |
 | 3 — L3-P / L3-C + listable | **done** |
-| 4 — WSB + L2-D | pending |
+| 4 — WSB + L2-D | **done** |
 | 5 — Cross-language hardening | pending |
 
 ### Phase 0
@@ -106,6 +106,14 @@ SraGate::registerBefore($authz);                  // Gate composition
 - `FieldScopeGrantSource`：列等值 + listable `scopeAbility` SQL 编译
 - L3-C `scopeVisible`：父可见集半连接（`whereIn` 子查询）
 - R3 / R6：`subjectCategories` 含 `l3p`+`l1`；实例 `subjects` UNION 有界源
+
+### Phase 4
+
+- `AttributeWriteScopeBinding`（WSB / R2）：create/update 属性范围，只能收紧
+- `DerivedStakeholderGrantSource`（L2-D / R4）：推导规则 + 换人无需改项目用户边
+- `OrgEdgeMatrixGrantSource`（L2-D org 边 / R5）：`M(rel, l1_role) → abilities`
+- L3-P 可叠加 L2-D：`explain` 同时返回 `l3p` + `l2d`
+- 理论回写：[theory/SRA.md §8](../../theory/SRA.md)
 
 ## Tests
 

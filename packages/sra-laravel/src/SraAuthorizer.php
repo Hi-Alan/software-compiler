@@ -7,6 +7,7 @@ namespace SoftwareCompiler\SraLaravel;
 use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\Authorizer;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
+use SoftwareCompiler\SraLaravel\Contracts\ProvidesExplainPaths;
 use SoftwareCompiler\SraLaravel\Contracts\StateConstraint;
 use SoftwareCompiler\SraLaravel\Contracts\WriteScopeBinding;
 use SoftwareCompiler\SraLaravel\Exceptions\AbilityNotListableException;
@@ -260,7 +261,7 @@ final class SraAuthorizer implements Authorizer
                 continue;
             }
 
-            if (! $binding->allows($ability, $resource, $attributes)) {
+            if (! $binding->allows($user, $ability, $resource, $attributes)) {
                 return new Decision(
                     allowed: false,
                     paths: [new ExplainPath(path: ReasonCode::Wsb)],
@@ -276,7 +277,13 @@ final class SraAuthorizer implements Authorizer
                 continue;
             }
 
-            if ($source->check($user, $ability, $resource)) {
+            if (! $source->check($user, $ability, $resource)) {
+                continue;
+            }
+
+            if ($source instanceof ProvidesExplainPaths) {
+                $paths = array_merge($paths, $source->explainPaths($user, $ability, $resource));
+            } else {
                 $path = $source->explain($user, $ability, $resource);
                 if ($path !== null) {
                     $paths[] = $path;

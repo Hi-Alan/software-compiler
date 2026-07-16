@@ -1,0 +1,15 @@
+# Golden: WSB + L2-D + org edge matrix (Phase 4)
+
+cases:
+  - id: TC-R2-01
+    expect: { allow: true, ability: create, dept: OrgEast }
+  - id: TC-R2-02
+    expect: { allow: false, paths: [wsb], dept: OrgWest }
+  - id: TC-R4-01
+    expect: { allow: true, paths: [l2d], rule_id: rule_dept_asst_doc_admin }
+  - id: TC-R4-03
+    expect: { swap_assistant_without_project_user_edges: true }
+  - id: TC-R5-ORG-01
+    expect: { allow: [project.read, project.audit], deny: [project.update], path: l2d_org_edge }
+  - id: TC-R5-ORG-05
+    expect: { swap_auditor_without_org_edge_changes: true }
