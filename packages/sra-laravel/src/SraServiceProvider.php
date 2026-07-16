@@ -35,6 +35,8 @@ class SraServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/sra.php', 'sra');
 
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
         if (config('sra.register_gate_before', false)) {
             SraGate::registerBefore($this->app->make(Authorizer::class));
         }

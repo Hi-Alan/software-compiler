@@ -1,0 +1,26 @@
+# Golden: L2-E stakeholder table (Phase 2)
+
+cases:
+  - id: TC-R5-MULTI-TABLE-01
+    given:
+      resource: proj_A
+      edges:
+        - { role: assistant, subject_type: user, subject_ids: [u_zhang, u_li] }
+        - { role: supervising_dept, subject_type: org, subject_id: dept_A }
+      ability: read
+    expect:
+      u_zhang: { allow: true, paths: [l2e_user], role_code: assistant }
+      u_li: { allow: true, paths: [l2e_user] }
+      u_outsider: { allow: false }
+      subject_categories_include:
+        - { path: l2e_user, role_code: assistant }
+        - { path: l2e_org, role_code: supervising_dept }
+      subjects_instance: [u_zhang, u_li]  # org ids excluded until Phase 4
+
+  - id: TC-LIST-USER-EDGE
+    given:
+      api: scopeVisible
+      user: u_zhang
+    expect:
+      must_compile_exists_on: sra_stakeholders
+      ids: [proj_A]

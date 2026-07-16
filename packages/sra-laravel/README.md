@@ -69,7 +69,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 |-------|--------|
 | 0 — Kernel & contracts | **done** |
 | 1 — L2 slots + scopeVisible | **done** |
-| 2 — Stakeholder table | pending |
+| 2 — Stakeholder table | **done** |
 | 3 — L3-P / L3-C + listable | pending |
 | 4 — WSB + L2-D | pending |
 | 5 — Cross-language hardening | pending |
@@ -89,6 +89,15 @@ SraGate::registerBefore($authz);                  // Gate composition
 - `scopeAbility` — 非 listable 硬拒绝（`AbilityNotListableException`）
 - `SraGate::registerBefore` — Gate 组合集成
 - 迁移指南：[docs/MIGRATION-POLICYBASE.md](docs/MIGRATION-POLICYBASE.md)
+
+### Phase 2
+
+- `sra_stakeholders` 表：`(entity_type, entity_id, role_code, subject_type, subject_id)` 唯一
+- `Stakeholder` 模型 + `TableStakeholderResolver` + `StakeholderGrantSource`
+- 基数 N（多人同岗）+ 主体多态 `user` | `org`
+- `explain` / `subjectCategories` 区分 `l2e_user` / `l2e_org`
+- `scopeVisible`：用户边 `EXISTS`；org 边用户展开留待 Phase 4
+- 实例级 `subjects`：仅有界用户边
 
 ## Tests
 

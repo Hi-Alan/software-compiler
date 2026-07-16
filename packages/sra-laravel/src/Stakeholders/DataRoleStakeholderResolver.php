@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SoftwareCompiler\SraLaravel\Stakeholders;
 
 use SoftwareCompiler\SraLaravel\Contracts\StakeholderResolver;
+use SoftwareCompiler\SraLaravel\Support\SubjectType;
 
 /**
  * dataRoles-style fixed slots: scalar FK or array/JSON field on the resource.
@@ -24,8 +25,12 @@ final class DataRoleStakeholderResolver implements StakeholderResolver
         private readonly array $slots,
     ) {}
 
-    public function subjects(mixed $resource, string $roleCode): array
+    public function subjects(mixed $resource, string $roleCode, ?SubjectType $subjectType = null): array
     {
+        if ($subjectType === SubjectType::Org) {
+            return [];
+        }
+
         $slot = $this->slots[$roleCode] ?? null;
 
         if ($slot === null) {
@@ -47,12 +52,17 @@ final class DataRoleStakeholderResolver implements StakeholderResolver
         $roles = [];
 
         foreach (array_keys($this->slots) as $roleCode) {
-            if (in_array($userId, $this->subjects($resource, $roleCode), true)) {
+            if (in_array($userId, $this->subjects($resource, $roleCode, SubjectType::User), true)) {
                 $roles[] = $roleCode;
             }
         }
 
         return $roles;
+    }
+
+    public function orgRolesOn(mixed $resource): array
+    {
+        return [];
     }
 
     public function slots(): array
