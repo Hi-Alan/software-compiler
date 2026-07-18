@@ -79,6 +79,10 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 - **snapshot** — 交易时点数据固化（订单里的价格不随商品改价而变）
 - **soft-delete** / **versioning** — 可恢复删除、修订历史
 
+**观察候选（未入库；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)）：**
+- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。库存对照已完成（[corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)），状态 **convergent，待 RFC**
+- **time-series-aggregate** — 观测流水 → 滑动窗口与极值物化；与 ledger 同形不同机制
+
 ### 3.6 分析族（Analytical）
 - **dashboard** — 指标卡与图表
 - **report** — 多维查询、汇总、下钻

@@ -51,3 +51,4 @@
 - **归类计数**：Kernel 4 / Pattern 12 / Expression 3 / Escape 3 / Gap 3。
 - **对 BM 最有价值的输入**：a) DocType 证明「实体定义携带权限/命名/生命周期」的单元粒度可行；b) Workflow Transition Task 的 sync/async 失败语义是 Capability Registry（Service）编排语义的现成参照；c) User Permissions 的「维度值切片 + 沿 Link 传递」是 org-scope 的重要参数形态。
 - **路线分叉点**：Frappe 把「模型即数据」推到极致（定制、脚本全在运行时），换来灵活性、失去可 diff/可静态分析——恰是 BM 反向押注的两项。两条路线服务的目标不同，语料价值在于看清代价表。
+- **库存专项加深**：本清点未覆盖 Stock 细节；`ledger` Pattern 对照见 [ledger-odoo-erpnext.md](ledger-odoo-erpnext.md)（`EN-ST-*`）。

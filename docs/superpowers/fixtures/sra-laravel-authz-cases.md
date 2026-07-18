@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `pending executable` |
+| **Status** | `executable` — Phase 0–4 由 `packages/sra-laravel` PHPUnit 覆盖；schema/golden 由 Go runner 校验 |
 | **Plan** | [2026-07-15-sra-laravel-authz.md](../plans/2026-07-15-sra-laravel-authz.md) |
 | **Created** | 2026-07-15 |
 | **Runner** | 实施时由 `packages/sra-laravel` PHPUnit 执行；可选 Go golden runner |

@@ -44,8 +44,9 @@ flowchart TD
 | [BM-Spec 设计](BM-SPEC.md) | 设计论述 | 为什么四层架构？表达力边界？如何构建规范？ |
 | [**BM Spec 正式规范**](../spec/README.md) | **规范正文** | **Business Model 必须满足什么？** |
 | [DDD 对照](DDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 DDD 何处承继、何处分歧？哪些痛点可机制化解决？ |
+| [SDD 对照](SDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 Spec-Driven Development 有何不同？哪些流程成果可借鉴？ |
 
-[BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)。
+[BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)；ERP/CRM 域 Pattern 纳入判断见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)。
 
 本轮理论构建对话的浓缩决策见 [对话核心纪要](对话核心纪要.md)（独立纪要，不替代正式理论正文）。
 
@@ -83,6 +84,7 @@ MDA 的四个致命伤，以及本学派的对应回答：
 
 - **Low-Code/No-Code**：面向 UI 与流程拖拽，业务语义锁死在私有运行时里，无法迁移、无法 diff、无法被 AI 理解。学派要求业务定义是开放文本。
 - **AI Coding（Copilot/Cursor 范式）**：以代码为最终产物，无稳定中间表示，同一意图多次生成结果漂移，无回归锚点（详见 [AAC](AAC.md) §2）。学派把 AI 放进编译管线而非输出端。
+- **Spec-Driven Development（GitHub Spec Kit 等）**：以结构化规格（PRD / Plan / Tasks）为可执行源，经 AI Agent 生成实现；与学派共享「意图高于代码」的前提，但规格仍是自然语言 Markdown，确定性编译与 Dual IR 不在其主路径上。对照与借鉴见 [SDD-vs-SoftwareCompiler.md](SDD-vs-SoftwareCompiler.md)。
 - **Scaffold/Generator**：一次性生成后靠人维护，业务变更无法重编译。学派要求生成是可重复的编译，不是一次性的脚手架。
 
 ---

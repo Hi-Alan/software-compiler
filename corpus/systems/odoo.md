@@ -63,3 +63,4 @@
 - **归类计数**：Kernel 5（含候选 2）/ Pattern 15 / Expression 6 / Escape 3 / Gap 5。
 - **最有价值的正面证据**：OD-31/OD-41——「Pattern 骨架 + 统一受限谓词语言做参数」在 Odoo 生产验证了二十年。
 - **暴露的 Gap**：实体多角色（OD-04）、模块化扩展（OD-11）、per-state 字段约束（OD-21）、声明式副作用动作（OD-25）、时间触发器（OD-26）。
+- **库存专项加深**：本清点未覆盖 Inventory 细节；`ledger` Pattern 对照见 [ledger-odoo-erpnext.md](ledger-odoo-erpnext.md)（`OD-ST-*`）。

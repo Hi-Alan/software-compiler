@@ -68,11 +68,13 @@ corpus/
 │   ├── salesforce.md  # Salesforce 逐条清点
 │   ├── servicenow.md  # ServiceNow 逐条清点（ITSM 域外样本）
 │   ├── workday.md     # Workday 逐条清点（HCM 域外样本）
-│   └── infor-epicor.md # Infor CloudSuite + Epicor Kinetic 合并清点（制造域）
-└── inventory.md       # 跨系统汇总：概念对照、Pattern 频次、Kernel 候选、Gap 清单
+│   ├── infor-epicor.md # Infor CloudSuite + Epicor Kinetic 合并清点（制造域）
+│   └── ledger-odoo-erpnext.md # ledger Pattern：Odoo stock.move ↔ ERPNext SLE/Bin 对照（入库材料）
+├── inventory.md       # 跨系统汇总：概念对照、Pattern 频次、Kernel 候选、Gap 清单
+└── erp-crm-patterns.md # ERP/CRM 领域 Pattern 景观（已收敛 / 候选 / 优先级；informative）
 ```
 
-阅读顺序：先看各系统清点，再看 `inventory.md` 的横向汇总——BM-SPEC 的规划应以 `inventory.md` 为直接输入；正式规范骨架见 [spec/README.md](../spec/README.md)。
+阅读顺序：先看各系统清点，再看 `inventory.md` 的横向汇总——BM-SPEC 的规划应以 `inventory.md` 为直接输入；ERP/CRM 域的 Pattern 纳入判断见 [erp-crm-patterns.md](erp-crm-patterns.md)；`ledger` 事件→桶矩阵见 [systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)；正式规范骨架见 [spec/README.md](../spec/README.md)。
 
 **参考案例：** [examples/quote-to-cash/](../examples/quote-to-cash/README.md) — 将语料机制落地为完整 Business Model 样例，驱动 Level 2/3 RFC 与 conformance 套件。
 
@@ -82,6 +84,7 @@ corpus/
 |---------|------|
 | Kernel 概念候选 + 证据计数 | BM-SPEC §2.1 Kernel 设计、§4.4 RFC 流程 |
 | Pattern 频次表 | POEA §3 分类学验证、[README §3 命题 3](../theory/README.md)（收敛命题） |
+| ERP/CRM Pattern 景观 | [erp-crm-patterns.md](erp-crm-patterns.md) → POEA 入库优先级与行业库边界 |
 | Expression 需求样本 | BM-SPEC §2.3 表达式语言边界设计 |
 | Escape 占比估算 | BM-SPEC §5 健康度指标、BOSE §6 的 20% 红线 |
 | Gap 清单 | 规范 RFC 的待办来源 |

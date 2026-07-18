@@ -72,7 +72,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 | 2 — Stakeholder table | **done** |
 | 3 — L3-P / L3-C + listable | **done** |
 | 4 — WSB + L2-D | **done** |
-| 5 — Cross-language hardening | pending |
+| 5 — Cross-language hardening | **done** |
 
 ### Phase 0
 
@@ -114,6 +114,13 @@ SraGate::registerBefore($authz);                  // Gate composition
 - `OrgEdgeMatrixGrantSource`（L2-D org 边 / R5）：`M(rel, l1_role) → abilities`
 - L3-P 可叠加 L2-D：`explain` 同时返回 `l3p` + `l2d`
 - 理论回写：[theory/SRA.md §8](../../theory/SRA.md)
+
+### Phase 5
+
+- [缓存与物化策略](docs/CACHING-AND-MATERIALIZATION.md)
+- [授权 UI 可解释性](docs/AUTHZ-UI-EXPLAIN.md)
+- [编译器 / templates 衔接](docs/COMPILER-BRIDGE.md)（informative）
+- Go golden runner：`go test ./internal/sra/golden/...` / `go run ./cmd/sra-golden`
 
 ## Tests
 

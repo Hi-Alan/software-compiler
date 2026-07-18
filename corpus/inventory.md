@@ -61,8 +61,14 @@
 | 可复用字段组（mixin） | DL-11、OD-13 | 「Pattern 向实体注入字段」机制需明确为一等用法 |
 | sla-escalation | SN-33 | 见频次表末行 |
 | query/view 一等声明工件 | EP-03（BAQ 复用于仪表盘/报表/下拉源） | 观察项：BIR 尚无 query/view 概念，报表族设计时裁决 |
+| ledger（账本/分桶余额） | **convergent**（OD-ST / EN-ST 双系统；见 [systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)） | 数据族候选，**待 RFC**。硬流水→`on_hand` + 软事件→`reserved`/`inbound`；事件→桶矩阵与六元组草案已具备。**不是** Expression 主从 Σ、**不是** snapshot、**不是** audit-log。预算同构待第三证 |
+| time-series-aggregate（时序聚合 / rolling-metrics） | 领域观察（传感器/遥测状态表；**待 IoT/MES 语料复核**） | 数据族或行业库候选。形状：观测流水 → 物化当前值 + 滑动窗口（如 5/15/30 分钟均值）+ 极值。与 ledger **同形不同机制**（统计窗口 / 乱序迟到 vs 事务分桶）。窗口算法重时允许先落 Declared Service，契约进模型。勿与 ledger 合并为一个「自动汇总」Pattern |
 
-**收敛命题检验**：九系统（跨 CRM/ERP/ITSM/HCM/制造四个域）合计识别 Pattern 约 27 个（含候选），仍在 POEA「20–30 收敛」预测区间。**域外推广首轮通过**：ServiceNow（ITSM）仅新增 sla-escalation 一个候选，Workday（HCM）与 Infor/Epicor（制造）的域机制几乎全部落入既有词汇，新增主要是**参数形态与交互规则**而非新 Pattern。真正的新东西集中在 Kernel/Gap 层（继承 G13、时态 G14），这符合预期：域差异体现在数据语义，不在业务模式。
+**与 Expression 主从聚合的划界**：头表 `amount_total = Σ line.*`（OD-09a、DL-08、SF-13）继续归 Expression × master-detail，**不**升格为上述候选。
+
+**ERP/CRM 领域综述（判据、双侧对照、纳入优先级）：** [erp-crm-patterns.md](erp-crm-patterns.md)。
+
+**收敛命题检验**：九系统（跨 CRM/ERP/ITSM/HCM/制造四个域）合计识别 Pattern 约 27 个（含既有候选）；`ledger` 经 Odoo/ERPNext 专项对照已升为 **convergent**（见 [systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)）；`time-series-aggregate` 仍为领域观察（待 IoT/MES 复核）。整体仍在 POEA「20–30 收敛」预测区间。**域外推广首轮通过**：ServiceNow（ITSM）仅新增 sla-escalation 一个候选，Workday（HCM）与 Infor/Epicor（制造）的域机制几乎全部落入既有词汇，新增主要是**参数形态与交互规则**而非新 Pattern。真正的新东西集中在 Kernel/Gap 层（继承 G13、时态 G14），这符合预期：域差异体现在数据语义，不在业务模式。
 
 ## 3. Expression 层需求样本
 
