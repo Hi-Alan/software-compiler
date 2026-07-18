@@ -37,6 +37,7 @@
 | **X3** | ownership 是否 Kernel 内建 | SF-06, SN-32 | 02-kernel vs 03 | pending | P1 |
 | **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
+| **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | pending | P1 |
 
 ---
 
@@ -123,7 +124,24 @@
 
 ---
 
-## 7. RFC Submission Checklist
+## 7. X6 — Presentation Spec 接线与 conformance
+
+**问题：** Presentation Spec 如何接入参考实现编译管线，并使 Frontend IR / golden / conformance 可检验？
+
+**设计正文（已定）：** [theory/PRESENTATION.md](../theory/PRESENTATION.md)——PS 与 BIR 并列；只引用 BIR 符号；Lower overlay 进 Frontend Target IR；不进 BM Spec Kernel。
+
+**待 RFC / 实现：**
+
+1. `scc compile` 加载 `presentation.yaml`（或约定路径）并 Validate；
+2. Frontend Target IR 扩展 `compose` / `emphasis`（或等价可移植构造）；
+3. Presentation Lower 与 BIR `list_columns` / `form_fields` 的优先规则（见 PRESENTATION §5）；
+4. golden / conformance 样例（同 BIR、两份 PS → 两套 Frontend IR）。
+
+**不属于 BM Spec 规范性范围。** 关闭本项不要求修改 Kernel MUST，除非迁移删除 hints。
+
+---
+
+## 8. RFC Submission Checklist
 
 提交 RFC 关闭上表某项时，PR MUST：
 
@@ -135,12 +153,12 @@
 
 ---
 
-## 8. Priority Guide
+## 9. Priority Guide
 
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
 | P0 | 阻塞 Level 2/3 语义定义 | X1, X2, G1, G2 |
-| P1 | Level 2 核心 | G7, G10, G13, X3, X4 |
+| P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |
 

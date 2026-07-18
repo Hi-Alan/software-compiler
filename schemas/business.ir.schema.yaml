@@ -26,11 +26,16 @@ properties:
         list_columns:
           type: array
           items: { type: string }
-          description: Presentation hint (convention); not a UI target
+          description: >
+            Presentation hint (convention); not a UI target.
+            Deprecated-toward-PS — prefer schemas/presentation.spec.schema.yaml
+            (theory/PRESENTATION.md). Still consumed by scc until X6 wiring.
         form_fields:
           type: array
           items: { type: string }
-          description: Presentation hint (convention); not a UI target
+          description: >
+            Presentation hint (convention); not a UI target.
+            Deprecated-toward-PS — prefer Presentation Spec. Still consumed by scc until X6 wiring.
         fields:
           type: array
           minItems: 1

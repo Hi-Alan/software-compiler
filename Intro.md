@@ -84,6 +84,8 @@ Business Model
         ↓
 Business IR
         ↓
+Presentation Spec   ← 信息架构与可移植呈现语义（与 BIR 并列；见 theory/PRESENTATION.md）
+        ↓
 Target IR
         ↓
 Generator
@@ -96,7 +98,7 @@ API
 Agent
 ```
 
-这里最重要的并不是 Generator，而是 Business Model。
+这里最重要的并不是 Generator，而是 Business Model。产品友好度（列组织、组合展示、强调档位等）走 Presentation Spec，而不是塞进业务模型或手改生成代码。
 
 ---
 

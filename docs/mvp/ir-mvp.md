@@ -23,6 +23,8 @@ Business IR (YAML)
   → output/backend + output/frontend
 ```
 
+**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints。
+
 入口命令：
 
 ```bash
@@ -41,11 +43,11 @@ go run ./cmd/scc compile examples/crm -o output
 | Target IR | schema / resource / endpoint / page / api（语义类型） | `apiResource`、`fillable`、`exists:…`、`foreignId`、TDesign 控件名 |
 | Renderer / templates | 框架 DSL、物理列映射、图标映射 | 回读 Business IR |
 
-`list_columns` / `form_fields` 留在 BIR，仅为 Convention 呈现提示，**不是** UI Target。
+`list_columns` / `form_fields` 留在 BIR，仅为 Convention 呈现提示，**不是** UI Target（Deprecated-toward-PS；正式归属见 [PRESENTATION.md](../../theory/PRESENTATION.md)）。
 
 ## Business IR（MVP）
 
-见 [examples/crm/business.ir.yaml](../../examples/crm/business.ir.yaml) 与 [schemas/business.ir.schema.yaml](../../schemas/business.ir.schema.yaml)。
+见 [examples/crm/business.ir.yaml](../../examples/crm/business.ir.yaml) 与 [schemas/business.ir.schema.yaml](../../schemas/business.ir.schema.yaml)。呈现规格样例（未被 compile 消费）：[examples/crm/presentation.yaml](../../examples/crm/presentation.yaml)、[schemas/presentation.spec.schema.yaml](../../schemas/presentation.spec.schema.yaml)。
 
 | 能力 | 支持 |
 |------|------|

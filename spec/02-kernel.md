@@ -132,13 +132,16 @@ constraint_kind ::= required | unique | validation | ...
 | `reference.target` 与 `collection.target` MUST 指向已声明 Entity | MUST |
 | `collection` ↔ `reference` 配对 SHOULD 在 Expand 阶段校验 | SHOULD |
 
-### 3.3 Presentation hints
+### 3.3 Presentation hints（Deprecated-toward-PS）
+
+`list_columns` / `form_fields` 是 MVP 寄居 BIR 的 **presentation hint**（convention），**不是** UI Target。呈现决策的正式归属是独立的 [Presentation Spec](../theory/PRESENTATION.md)。新模型 SHOULD 将字段子集与列组织写在 PS 中，而非继续扩张 BIR 呈现字段。
 
 | 规则 | 级别 |
 |------|------|
 | `list_columns` / `form_fields` MUST NOT 引入 Target 词汇 | MUST |
 | `list_columns` / `form_fields` 缺省时 Normalize MAY 默认为全部 fields | MAY |
 | Presentation hints MUST NOT 改变业务语义 | MUST |
+| 参考实现在 PS 接线前 MAY 继续消费 hints；接线后同实体若存在 PS 视图则 PS SHOULD 优先 | SHOULD（informative 于实现） |
 
 ### 3.4 Target 污染检查
 

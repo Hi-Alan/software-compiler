@@ -78,8 +78,7 @@ Business Pattern
 
 ↓
 
-Business IR
-
+Business IR  (+ Presentation Spec — 信息架构 / 呈现语义)
 ↓
 
 Compiler Pass
@@ -102,9 +101,9 @@ Agent
 
 ```
 
-业务只需要描述一次。
+业务语义描述一次；产品呈现可由独立的 [Presentation Spec](theory/PRESENTATION.md) 组织（与 BIR 并列，不污染业务模型）。代码由 Compiler 生成。
 
-所有代码都由 Compiler 生成。
+MVP 仍用 BIR 上的 `list_columns` / `form_fields`；PS 样例见 [`examples/crm/presentation.yaml`](examples/crm/presentation.yaml)（compile 接线见 spec appendix-b X6）。
 
 ---
 
@@ -225,8 +224,7 @@ Compiler 使用双 IR。
 
 ```
 
-Business IR
-
+Business IR  (+ Presentation Spec → Frontend overlay)
 ↓
 
 Target IR
@@ -237,13 +235,13 @@ Code
 
 ```
 
-Business IR 保持业务语义。
+Business IR 保持业务语义；Presentation Spec 组织可移植呈现（见 [theory/PRESENTATION.md](theory/PRESENTATION.md)）。
 
 Target IR 面向具体技术栈。
 
 因此：
 
-可以支持多个 Backend。
+可以支持多个 Backend / Frontend。
 
 ---
 

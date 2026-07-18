@@ -50,6 +50,7 @@
 | 材料 | 角色 |
 |------|------|
 | [theory/BM-SPEC.md](../theory/BM-SPEC.md) | 设计论述与方法论；**不是**符合性依据 |
+| [theory/PRESENTATION.md](../theory/PRESENTATION.md) | Presentation Spec 设计正文（BCT 并列输入）；**不在** BM Spec 符合性范围内 |
 | [corpus/](../corpus/) | 不完整语料证据；需求追溯来源，非完备性证明 |
 | [appendix-a-traceability.md](appendix-a-traceability.md) | 追溯矩阵格式与索引（informative until populated） |
 | [appendix-b-open-decisions.md](appendix-b-open-decisions.md) | 待 RFC 裁决事项登记 |
@@ -61,6 +62,7 @@
 | 伴随物 | 与规范的关系 |
 |--------|-------------|
 | `schemas/business.ir.schema.yaml` | Business IR 的**可执行序列化约束**；规范正文是语义来源，schema 不得反向定义语义 |
+| `schemas/presentation.spec.schema.yaml` | Presentation Spec 序列化形状（BCT / PRESENTATION）；**非** BM Spec 符合性伴随物 |
 | `testdata/` | golden 测试雏形；未来 conformance suite 的载体 |
 | 参考实现 `internal/bir/`、`internal/pass/` | 实现检验理论，不定义规范 |
 

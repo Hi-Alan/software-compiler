@@ -15,14 +15,19 @@ BCT 是学派的机制层理论。[BOSE](BOSE.md) 确立了「业务是源代码
 flowchart TD
     BM["Business Model<br/>（人书写：Business DSL）"]
     BIR["Business IR<br/>（规范化机器表示，技术无关）"]
-    TIR["Target IR<br/>（可移植技术表示，按 Target 类别）"]
+    PS["Presentation Spec<br/>（信息架构与可移植呈现语义）"]
+    TIR["Target IR<br/>（Backend + Frontend，按 Target 类别）"]
     CODE["Code / Schema / Config<br/>（编译产物）"]
 
     BM -->|Parse + Normalize| BIR
     BIR -->|"Pattern Expansion / Enrichment / Validation<br/>（Compiler Passes）"| BIR
+    BIR -->|symbol table| PS
     BIR -->|Lowering| TIR
+    PS -->|"Presentation Lower<br/>（overlay Frontend IR）"| TIR
     TIR -->|Renderer| CODE
 ```
+
+Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR **并列**的编译输入，只影响 Frontend Target IR 的呈现投影，不进入 Backend IR，也不属于 BM Spec Kernel。完整定义见 [PRESENTATION.md](PRESENTATION.md)。
 
 与程序语言编译器的严格对应：
 
@@ -30,8 +35,9 @@ flowchart TD
 |-----------|-------------------|-----------|
 | Source Code | Business Model（DSL 文本） | `examples/crm/business.ir.yaml`（MVP 直写 IR） |
 | AST → IR | Business IR | `internal/bir/` |
+| （无直接对应；近似于独立的 UI 规格输入） | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（**文档就绪；compile 未接线**） |
 | 优化与分析 Pass | Enrichment / Validation / AI Pass | `internal/pass/` |
-| Lowering（如 LLVM IR → MIR） | Business IR → Target IR | `internal/pass/`（Lower） |
+| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay → Frontend IR | `internal/pass/`（Lower；PS overlay 待接线） |
 | Backend / CodeGen | Renderer | `internal/render/` + `templates/` |
 | 目标平台（x86/ARM） | Laravel / Vue / Spring / Flutter… | `--backend` / `--frontend` |
 
@@ -56,7 +62,9 @@ W  流程集合 Workflows（生命周期、审批，MVP 未实现）
 
 **良构性（Well-formedness）**：BIR 必须满足一组可机械检查的条件，例如：所有 `reference` 的 target 实体存在；同一实体内字段名唯一；Pattern 实例的参数满足其签名。良构性检查是编译的第一道确定性关卡——无论 IR 来自人手还是 AI。
 
-**关键设计约束**：BIR 中禁止出现任何 Target 词汇。判据是机械的：删除所有 Renderer 和 Target IR 定义后，BIR schema 不需要任何修改。`schemas/business.ir.schema.yaml` 中 `list_columns` 这类字段被标注为 presentation hint 而非 UI target，正是在守这条线。
+**关键设计约束**：BIR 中禁止出现任何 Target 词汇。判据是机械的：删除所有 Renderer 和 Target IR 定义后，BIR schema 不需要任何修改。
+
+MVP 曾将 `list_columns` / `form_fields` 作为 **presentation hint** 寄居 BIR（标注为 convention，不是 UI target），以守住词法边界。呈现决策的正式归属是独立的 [Presentation Spec](PRESENTATION.md)；hints 为过渡形态，接线后由 PS 优先，稳定态迁出 BIR（见 PRESENTATION §5）。
 
 ### 2.2 Compiler Pass
 
@@ -85,7 +93,9 @@ Pass 的组织遵循两条纪律：**每个 Pass 单一职责**；**Pass 之间�
 
 双 IR 通过引入中间层切断这个增长：Business IR 只随**业务表达力**增长，Target IR 只随**平台类别**（backend/frontend/mobile…）增长，具体框架差异被压到 Renderer 的模板里。三层各自的变化频率与变化原因不同——这是关注点分离在编译器架构上的直接应用。
 
-**Target IR 的可移植性判据**：同类别的两个框架（如 Laravel 与 Spring）应共享同一份 Target IR，只更换 Renderer。若接入新框架需要修改 Target IR schema，说明该 schema 中混入了框架词法，应当上收或下推。
+Presentation Spec 不破坏双 IR：它不引入第三套「业务 IR」，只为 Frontend Lower 提供**呈现 overlay**。产品改版改 PS；业务规则改 BIR；换控件库改 Renderer——三者解耦（见 [PRESENTATION.md](PRESENTATION.md) §3）。
+
+**Target IR 的可移植性判据**：同类别的两个框架（如 Laravel 与 Spring）应共享同一份 Target IR，只更换 Renderer。若接入新框架需要修改 Target IR schema，说明该 schema 中混入了框架词法，应当上收或下推。PS 中的 `emphasis` / `compose` 必须保持可移植语义，由各 Frontend Renderer 映射，不得写成框架专名。
 
 ### 2.4 Renderer 与词法边界
 

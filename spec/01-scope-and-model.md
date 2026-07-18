@@ -30,11 +30,14 @@ BM Spec **MUST NOT** 规范以下内容：
 | 非目标 | 归属 |
 |--------|------|
 | 具体 Renderer 或 Target 框架行为 | Target 文档 / Renderer 实现 |
-| UI 组件库、样式、布局引擎 | Frontend Target IR + Renderer |
+| UI 组件库、样式、皮肤、布局引擎（像素/画布） | Renderer / 主题 |
+| 信息架构与可移植呈现语义（视图、列序、组合列、强调档位） | **[Presentation Spec](../theory/PRESENTATION.md)**（BCT 管线并列输入；**不在** BM Spec 规范性范围内） |
 | 数据库物理设计（索引策略、分片） | Target / 运维 |
 | AI Pass 的模型选择与 prompt 工程 | [theory/AAC.md](../theory/AAC.md) |
 | Pattern 库的具体行业扩展内容 | POEA 行业库 / 企业私有库 |
 | 运行时部署、伸缩、监控 | 运维 / 平台 |
+
+**Informative：** Frontend Target IR 承载 PS Lower 后的可移植 page/column 结构；BM Spec 不规定 PS 语法。BIR 上的 `list_columns` / `form_fields` 为过渡 presentation hint，见 [02-kernel.md §3.3](02-kernel.md)。
 
 ### 2.3 适用域声明
 

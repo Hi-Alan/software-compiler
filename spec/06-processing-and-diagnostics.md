@@ -40,10 +40,11 @@ flowchart TD
 
 | 阶段 | 职责 | 规范引用 |
 |------|------|---------|
-| **Lower** | BIR → Target IR | BCT §2 |
+| **Lower** | BIR → Target IR（Backend + Frontend 初稿） | BCT §2 |
+| **Presentation Lower** | Presentation Spec + BIR 符号表 → overlay Frontend Target IR | [PRESENTATION.md](../theory/PRESENTATION.md) §3 |
 | **Render** | Target IR → Code | BCT §2.4 |
 
-Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。
+Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。Presentation Lower 的输入另须为通过校验的 Presentation Spec（若存在）；PS **不在** BM Spec 规范性范围内。参考实现接线状态见 [appendix-b X6](appendix-b-open-decisions.md)。
 
 ---
 

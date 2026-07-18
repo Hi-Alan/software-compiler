@@ -1,0 +1,59 @@
+# Presentation Spec Schema (v0)
+# Design: theory/PRESENTATION.md
+# Not consumed by scc compile yet (see spec/appendix-b X6)
+
+type: object
+required: [version, app, views]
+properties:
+  version:
+    type: string
+    description: Spec document version (e.g. "0.1")
+  app:
+    type: string
+    description: MUST match BIR app.name when wired
+  views:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [id, entity, kind]
+      properties:
+        id:
+          type: string
+          description: Globally unique view id (e.g. customer.list.default)
+        entity:
+          type: string
+          description: MUST reference a BIR entity name
+        kind:
+          type: string
+          enum: [list, form]
+        columns:
+          type: array
+          description: list views only
+          items:
+            type: object
+            required: [name]
+            properties:
+              name:
+                type: string
+                description: BIR field name, or local name when kind=compose
+              label:
+                type: string
+              kind:
+                type: string
+                enum: [compose]
+                description: Omit for a plain field column
+              parts:
+                type: array
+                items: { type: string }
+                description: BIR field names; required when kind=compose
+              format:
+                type: string
+                description: Semantic template e.g. "{name} · {level}"; not HTML
+              emphasis:
+                type: string
+                enum: [primary, secondary, muted, status]
+        fields:
+          type: array
+          description: form views — ordered BIR field names
+          items: { type: string }

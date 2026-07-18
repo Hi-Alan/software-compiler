@@ -89,6 +89,8 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 
 **收敛假设**（[README §3](README.md) 命题 3）：这份清单约 20–30 项即可覆盖典型企业信息系统结构化需求的绝大部分。这是可证伪的经验命题：若在真实项目采样中模式集合持续发散，POEA 需要修订。
 
+**与 Interaction Pattern 的边界：** UI 交互壳（list-page、wizard、drawer 等）**不是** POEA 业务 Pattern，不得并入上表六族。它们属于呈现侧的 [Interaction Pattern](PRESENTATION.md#23-interaction-pattern交互-pattern)，挂在 Presentation Spec 上展开。`dashboard` / `report` 仍是**业务/分析语义**（本库）；其页面壳可由交互 Pattern 承载，二者组合、分库。
+
 ---
 
 ## 4. 组合代数（Composition）
@@ -143,3 +145,4 @@ flowchart LR
 | Fowler 分析模式 | 业务分析 | 文档 | 继承其业务层视角；超越：从文档变为可执行编译单元 |
 | PoEAA | 实现架构 | 文档 + 框架内化 | PoEAA 的模式（Repository、Unit of Work）属于 Renderer/Target 层的实现细节，POEA 的模式属于源语言层 |
 | 企业低代码组件 | UI/流程 | 私有运行时黑盒 | 超越：开放文本、编译期展开、可 diff 可审计 |
+| Interaction Pattern（本学派呈现侧） | UI 交互壳 | 可执行模式（见 [PRESENTATION](PRESENTATION.md)） | **分库**：不进入 POEA 业务六族；业务 Pattern 与交互 Pattern 组合使用 |
