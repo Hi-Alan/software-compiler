@@ -69,7 +69,7 @@ PS MUST NOT 出现 Target 禁止词（与 [spec/00-conventions.md §3.3](../spec
 
 ### 2.2 交互模式边界
 
-v0 的 `kind: list | form` 表达的是**信息架构槽位**，**不是**交互设计系统。交互壳的收敛靠 **Interaction Pattern**（§2.3），而不是开放式页面编排 DSL。
+v0 的 `kind: list | form` 表达的是**信息架构槽位**，**不是**交互设计系统。交互壳的收敛靠 **Interaction Pattern**（权威正文见 [INTERACTION.md](INTERACTION.md)），而不是开放式页面编排 DSL。
 
 | 类别 | v0 | 后续 |
 |------|----|------|
@@ -86,9 +86,9 @@ v0 的 `kind: list | form` 表达的是**信息架构槽位**，**不是**交互
 3. PS MUST NOT 充当安全边界（见 §3）。
 4. PS 的 Frontend Lower 产出合入 Frontend Target IR，**不**直接生成框架代码；亦**不**直接书写 Backend 框架词法。
 
-### 2.3 Interaction Pattern（交互 Pattern）
+### 2.3 Interaction Pattern（摘要）
 
-若每个项目对手写 wizard / 抽屉 / 批量栏，呈现层会变成第二个「手写前端仓库」：Escape 膨胀，生成系统也无法保持 UI 家族一致性。解决办法与 [POEA](POEA.md) 同构——**有限、可执行、可组合的模式库**——但库必须与业务 Pattern **分仓**。
+交互壳（list-page / wizard / drawer 等）须 Pattern 化，以防 Escape 膨胀并保证 UI 家族一致；但**不得**并入 POEA 业务六族——业务 Pattern 改 BIR，交互 Pattern 展开 PS / Frontend IR。
 
 ```text
 POEA 业务 Pattern  →  BIR 构造（动作、状态、权限）
@@ -96,81 +96,15 @@ Interaction Pattern →  PS / Frontend IR 展开（页壳、步骤、槽位）
 Renderer            →  具体控件与皮肤
 ```
 
-#### 立论
+**权威正文**（六元组、必要/可选词表、经验目录、组合代数）：[INTERACTION.md](INTERACTION.md)。
 
-| 无 Interaction Pattern | 有 Interaction Pattern |
-|------------------------|------------------------|
-| 特异交互大量 Escape | 常见壳入库，Escape 留给真正特异 |
-| 各页交互习惯漂移 | 同一词表展开 → UI 家族一致 |
-| AI/产品各自发明流程壳 | 推荐与审查落在封闭词表上 |
+要点：
 
-收敛假设（informative，同 POEA 命题精神）：企业后台交互重复度高，**低两位数**交互 Pattern 即可覆盖结构化 UI 的绝大部分；若词表线性发散，应修订库而非放宽为开放 DSL。
-
-#### 形式化
-
-对齐 POEA 六元组精神，名称区分以免与业务 Pattern 混淆：
-
-```
-InteractionPattern = (Name, Intent, Params, Requires, Expansion, Invariants)
-```
-
-| 成分 | 含义 | 例（wizard） |
-|------|------|--------------|
-| Name | 全局唯一标识 | `wizard` |
-| Intent | 面向人的意图 | 「多步收集字段后一次提交」 |
-| Params | 类型化参数（步数、每步字段引用等） | `steps: [{ fields: [...] }]` |
-| Requires | 对宿主视图 / BIR 符号的前置条件 | 宿主实体存在；引用字段 ∈ 实体 |
-| Expansion | PS / Frontend IR 上的确定性展开 | 注入步骤槽、下一步/提交导航、缺省校验时机 |
-| Invariants | 展开后可机械检查的性质 | 每步字段 ⊆ 视图消费集 ⊆ 授权可见集（衔 §3） |
-
-**纪律：**
-
-- Expansion **MUST NOT** 改写 BIR 业务语义（不增删实体规则、不改权限）。
-- Requires 只做**符号引用**；「谁能看见」仍由 BIR 权限族决定。
-- 入库须证明**正交性**（不可由既有交互 Pattern 组合表达），与 POEA 同纪律。
-
-#### 与业务 Pattern 对照
-
-| | 业务 Pattern（POEA） | Interaction Pattern（本文） |
-|--|---------------------|---------------------------|
-| 回答 | 业务上有什么构造 | 用户怎样完成一次操作流 |
-| 例 | `approval`、`crud`、`ownership` | `wizard`、`drawer-edit`、`list-page` |
-| 换前端框架 | BIR 不变 | PS / 交互 Pattern 不变；Renderer 换皮 |
-| 换业务规则 | 改 BIR / 业务 Pattern | 通常不动交互 Pattern |
-
-`approval` 是业务；「审批用几步向导还是侧栏编辑」才是交互 Pattern——二者可组合，不可互相替代。
-
-#### v0 候选词表（informative；候选 ≠ 已入库；未接线）
-
-| 族 | 候选 Name | 意图（简述） |
-|----|-----------|--------------|
-| 结构壳 | `list-page`、`form-page`、`detail-page` | 列表 / 表单 / 详情页骨架 |
-| 容器 | `drawer`、`modal`、`tabs`、`split-pane` | 叠加层与分栏 |
-| 流程壳 | `wizard` | 多步收集与提交 |
-| 批操作 | `batch-bar` | 多选与批量动作条 |
-| 状态 | `empty-state` | 无数据时的引导壳 |
-
-MVP 的 `views.kind: list | form` 可视为结构壳的**极薄占位**；完整 Interaction Pattern 绑定（例如视图上声明 `interaction: wizard`）为**未来语法扩展**，本轮不改 [schemas/presentation.spec.schema.yaml](../schemas/presentation.spec.schema.yaml)。未入库模式继续走 Escape，并计入 [BOSE §6](BOSE.md) 红线。
-
-#### 组合与展开落点
-
-设计意图（接线后）：
-
-```yaml
-# 叙事示例——非现行 schema
-views:
-  - id: quote.create.wizard
-    entity: Quote
-    kind: form
-    interaction: wizard          # Interaction Pattern Name
-    interaction_params:
-      steps:
-        - { fields: [customer, currency] }
-        - { fields: [lines] }
-    fields: [customer, currency, lines]
-```
-
-Expand Pass 将 `interaction` 展开为 Frontend IR 页壳构造；字段消费集仍参与 §3 的 Backend projection 推导。
+- 形式：`InteractionPattern = (Name, Intent, Params, Requires, Expansion, Invariants)`；Expansion MUST NOT 改写 BIR。
+- **必要**（核心闭环）：`list-page`、`form-page`、`detail-page`、`empty-state`、`modal`。
+- **可选**（按需升格）：`drawer`、`tabs`、`wizard`、`batch-bar`、`filter-bar`、`split-pane`、`inline-edit`。
+- 候选目录可厚，Registry 须瘦；禁止开放页面编排 DSL；组合名（如 `drawer-edit`）不立名。
+- MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走 Escape（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导。
 
 ---
 
@@ -326,7 +260,7 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 1. **多视图场景绑定**（按角色/权限选默认视图）——需与权限族代数对齐后再定。
 2. **`detail` / 双栏等布局意图**——可进入后续 PS 版本的封闭枚举，或由 Interaction Pattern（`detail-page` / `split-pane`）承载；不得变成画布坐标。
-3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 §2.3 候选中选正交子集；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
+3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 必要五条起选正交子集并升格可选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
 4. **主题、品牌色、字号**——永久归属 Renderer / 主题包，不进 PS。
 5. **任意单元格渲染器**——逃生舱；计入 [BOSE §6](BOSE.md) 红线。
 6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；实现随 X6。
@@ -343,7 +277,8 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 | [BCT](BCT.md) | PS 是 Lower 前的并列输入；确定性与词法边界纪律同 BCT；可驱动 Backend projection 推导而不污染 BIR |
 | [BM-SPEC](BM-SPEC.md) / [spec/](../spec/) | PS **不在** BM Spec 规范性范围内；BM Spec 仅澄清边界并标注 hints 过渡 |
 | [AAC](AAC.md) | AI 可提案 PS 增量与 Interaction Pattern 选型，须经与人手写相同的 Validate |
-| [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 §2.3 |
+| [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 [INTERACTION](INTERACTION.md) |
+| [INTERACTION](INTERACTION.md) | 交互壳 Pattern 权威正文；PS 只绑定与消费字段，不承载词表全文 |
 
 ---
 

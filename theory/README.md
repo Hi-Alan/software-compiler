@@ -41,7 +41,8 @@ BCT 管线的扩展输入（非第四理论，而是机制层并列规格）：
 
 | 文档 | 角色 | 回答的问题 |
 |------|------|-----------|
-| [Presentation Spec](PRESENTATION.md) | 产品呈现规格 + Interaction Pattern | 信息如何组织？交互壳如何 Pattern 化且与业务 Pattern 分库？ |
+| [Presentation Spec](PRESENTATION.md) | 产品呈现规格 | 信息如何组织？视图消费集如何驱动投影？ |
+| [Interaction Pattern](INTERACTION.md) | 呈现侧交互模式库 | 交互壳如何 Pattern 化且与业务 Pattern 分库？ |
 
 理论层之下有两份互补文档：
 
@@ -122,7 +123,7 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | Business IR | Business Model 的规范化机器表示，技术无关 | BCT |
 | Target IR | 面向一类平台的可移植技术表示，不含具体框架词法 | BCT |
 | Presentation Spec | 与 BIR 并列的呈现规格：视图、列序、组合列、强调档位；只引用 BIR 符号；可绑定 Interaction Pattern | BCT / [PRESENTATION](PRESENTATION.md) |
-| Interaction Pattern | 呈现侧可执行交互模式（页壳/向导/抽屉等）；与 POEA 业务 Pattern 分库 | [PRESENTATION](PRESENTATION.md) |
+| Interaction Pattern | 呈现侧可执行交互模式（页壳/向导/抽屉等）；与 POEA 业务 Pattern 分库 | [INTERACTION](INTERACTION.md) |
 | Compiler Pass | IR → IR 的变换，编译管线的组成单元 | BCT |
 | Renderer | Target IR → 代码的最后一步，唯一允许出现框架词法的层 | BCT |
 | Pattern | 可参数化、可组合、可执行的**业务**模式，语言级一等公民（不含 UI 交互壳） | POEA |
