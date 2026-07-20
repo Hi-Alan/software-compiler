@@ -26,8 +26,11 @@ PatternDef ::= {
   requires: Requirement*,        -- host entity / other patterns
   expansion: ExpansionSpec,     -- deterministic IR → IR
   invariants: Invariant*         -- post-expansion checks
+  render_touches?: RenderTouches -- CapIR/TIR 语义键契约；见 §4.1（informative / MVP 已落地）
 }
 ```
+
+`render_touches` **不是**「对应哪个 template 目录」，而是 Expand 会写入、各 Target 的 `registry.yaml` / 前端配方 MUST 覆盖的语义键集合。组织 overlays 时按这些键分区，禁止按 Pattern 名建一级目录。
 
 六元组形式化定义：[theory/POEA.md §2](../theory/POEA.md)。
 
@@ -127,6 +130,21 @@ Expand Pass MUST 对每个 PatternInstance 执行确定性 IR → IR 展开。
 **Expansion（normative summary）：** 展开后 IR MUST 包含以下动作词汇（名称 MAY 在 Target Lower 阶段映射）：
 
 - `list`, `create`, `get`, `update`, `delete`
+
+并 MUST 产出 page kinds：`list`、`form`（create/edit 路径可为同 kind 多页）。
+
+**RenderTouches（Pattern → Target 契约）：**
+
+Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是** Pattern 名到 template 目录的映射。
+
+| touches | 落入 TIR | Target 义务 |
+|---------|----------|-------------|
+| `actions`: list, create, get, update, delete | `endpoints[].actions` | 后端 Target `registry.yaml` 的 `actions`（及建议的 `action_methods`）MUST 覆盖 |
+| `page_kinds`: list, form | `pages[].kind` | 前端 Target 的前端配方（MVP：`frontend_crud`）MUST 支持；**当前不是** registry 键 |
+
+**禁止：** 以 `templates/<target>/crud/` 或「每个 Pattern 一个 overlay 包」作为规范组织方式。overlays 按语义键分区（`actions/`、`columns/`、`widgets/`…）。
+
+实现：[`internal/pattern/contract.go`](../internal/pattern/contract.go)（`RenderTouches` / `UnionRenderTouches`）；官方 Target 对照测试见 `internal/render/pipeline/pattern_contract_test.go`。
 
 **Invariants：**
 

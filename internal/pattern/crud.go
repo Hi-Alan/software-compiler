@@ -8,6 +8,9 @@ import (
 
 var crudActions = []string{"list", "create", "get", "update", "delete"}
 
+// crudPageKinds are CapIR/TIR page.kind values emitted by crud Expand.
+var crudPageKinds = []string{"list", "form"}
+
 // CrudPattern expands standard CRUD lifecycle and access actions for a host entity.
 type CrudPattern struct{}
 

@@ -81,7 +81,21 @@ flowchart TB
 
 **边界：** 若多个 Target 都需要同一**可移植语义**（新字段类型 `money`、新 page kind `detail`），应先扩展 TIR + Lower，再为各 Target 补 registry。
 
-### 2.2 新增 Target（同构 CRUD：不改 Go）
+### 2.2 Pattern ↔ Render 契约（语义键，非目录名）
+
+Pattern **间接**决定 Target 要准备哪些碎片：经 Expand → CapIR → Lower → TIR 语义键，再由 `registry.yaml` / 前端配方消费。
+
+| 做法 | 评价 |
+|------|------|
+| 强制 `patterns/crud/` ↔ `templates/*/crud/` | **禁止**（把业务 Pattern 绑死到 Target 目录） |
+| 无约定、随意命名 overlays | **禁止**（新 Pattern 展开出新 action 时 Render 静默缺碎片） |
+| **Expand `RenderTouches` ↔ registry / 配方键** | **推荐且已小范围落地** |
+
+`crud` 的 touches 见 [spec/03-patterns.md §4.1](../spec/03-patterns.md)；Go：[`internal/pattern/contract.go`](../internal/pattern/contract.go)。Render 时 Preflight 仍按 **实际 TIR 键**校验；官方 laravel Target 另有静态测试保证覆盖 `crud` 的 `actions`。
+
+新 Pattern 入库时：在 Expand 实现旁声明 `HasRenderTouches`；为每个官方 Target 补齐对应 registry 键或配方支持。
+
+### 2.3 新增 Target（同构 CRUD：不改 Go）
 
 1. 添加 `templates/<target>/{skeleton,overlays,target.yaml}`（见 [`schemas/target.manifest.schema.yaml`](../schemas/target.manifest.schema.yaml)）
 2. `driver: generic` + `steps:`（`copy_skeleton` + `backend_crud` 或 `frontend_crud`）；路径在 yaml 中覆盖
@@ -89,7 +103,7 @@ flowchart TB
 
 官方 laravel / vue-tdesign 已用此模式证明。复杂异构再升专用 L2 driver（判据见 [extending-targets.md](mvp/extending-targets.md)）。
 
-### 2.3 未来：WASM 动态加载（开放项）
+### 2.4 未来：WASM 动态加载（开放项）
 
 [TODO.md](../TODO.md) 提到将 render 等编译为 WASM、按配置动态加载——客户不 fork `scc` 也能挂载私有 Renderer。与现有 Registry 并存，尚未设计。
 

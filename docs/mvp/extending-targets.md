@@ -84,6 +84,7 @@ steps:
 
 - **仅目标框架表现变化** → 只加碎片 + registry
 - **可移植语义（多 Target 共用）** → 先扩展 TIR / Lower，再为各 Target 补 registry
+- **Pattern 契约：** 按 [spec/03-patterns.md §4.1](../../spec/03-patterns.md) 的 `RenderTouches` 覆盖语义键；**不要**按 Pattern 名建 `overlays/crud/` 目录。`crud` 要求后端 `actions`（及建议的 `action_methods`）覆盖 list/create/get/update/delete；前端配方支持 page kind `list`/`form`。全景见 [extension-mechanism.md §2.2](../extension-mechanism.md)
 
 ---
 
@@ -94,8 +95,9 @@ steps:
 1. 复制 `templates/laravel/` → `templates/nestjs/`
 2. 改 `target.yaml`：`name: nestjs`，调整 `paths` 与 `globals`
 3. 重写 `skeleton/` 与 `overlays/*.jet` + `registry.yaml`（Nest/TS 词法）
-4. `scc compile examples/crm -o /tmp/out --backend nestjs`
-5. discover 自动注册；**无需**改 `compile.go`、**无需**新 `driverX.go`
+4. 确认 `registry.yaml` 覆盖所用 Pattern 的 `RenderTouches`（至少 `crud` 的五个 `actions`）
+5. `scc compile examples/crm -o /tmp/out --backend nestjs`
+6. discover 自动注册；**无需**改 `compile.go`、**无需**新 `driverX.go`
 
 前端同理：复制 `templates/vue/`，改 `frontend_crud` 的 `paths` / `icons`。
 
