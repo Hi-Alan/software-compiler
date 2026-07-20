@@ -23,7 +23,7 @@ Business IR (YAML)
   → output/backend + output/frontend
 ```
 
-**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR；视图可绑定 [Interaction Pattern](../../theory/INTERACTION.md)（页壳 Expand，呈现侧分库）。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints；**不消费** PS / Interaction。
+**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR；视图可绑定 [Interaction Pattern](../../theory/INTERACTION.md)（页壳 Expand，呈现侧分库）。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints；**不消费** PS / Interaction。扩展机制规划见 [extension-mechanism.md](../extension-mechanism.md)。
 
 入口命令：
 

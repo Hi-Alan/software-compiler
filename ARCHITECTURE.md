@@ -123,6 +123,8 @@ Renderer 只负责将 Target IR 输出为代码，**绝不能修改业务**。
 
 **MVP：** `laravel`、`vue-tdesign`。愿景：Flutter、React、Spring 等。
 
+客户扩展 Render（overlays / 新 Target）与 Pattern / Interaction 扩展的分工见 [docs/extension-mechanism.md](docs/extension-mechanism.md)。Target 实操见 [docs/mvp/extending-targets.md](docs/mvp/extending-targets.md)。
+
 ---
 
 ## Dual IR

@@ -14,6 +14,8 @@ draft → review → accepted → implemented → superseded
 |-----|-------|--------|--------|
 | [RFC-0001](RFC-0001-permission-composition-algebra.md) | Permission Composition Algebra | X1 | draft |
 
+规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
+
 ## Authoring
 
 新 RFC MUST 使用下一序号 `RFC-NNNN`，文件名 `RFC-NNNN-<kebab-title>.md`，并包含 08 §4.2 要求的全部章节。

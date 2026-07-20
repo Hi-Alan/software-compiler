@@ -2,6 +2,8 @@
 
 本指南说明在 **portable Target IR** 已落地的前提下，如何增加新的后端或前端 Target。
 
+**全景参考：** Render / Pattern / Interaction 三层扩展模型见 [extension-mechanism.md](../extension-mechanism.md)。本文只覆盖 **Render（Target）** 实操。
+
 ## 原则
 
 | 层 | 是否需要改 |
