@@ -75,6 +75,8 @@ flowchart LR
 
 ## 3. 实体一览
 
+> **层级说明：** 下表 Pattern 集合描述 **Business Model / L2+ 规划语义**（见 `business.model.yaml`、`business.ir.normalized.yaml`）。**Level 1 可编译子集**仅 MVP schema + `crud`（见 `business.ir.yaml` 与 [MVP.md](../../MVP.md)）；ownership / approval 等尚未被 `scc` Expand。
+
 | 实体 | 角色 | 主要 Pattern |
 |------|------|-------------|
 | Customer | 客户主数据 | crud, ownership, org-scope, audit-log |
@@ -93,7 +95,7 @@ flowchart LR
 
 ## 4. 权限模型
 
-读访问由四条谓词 **OR** 合取（[RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) 试金石；模型 `monotone_relaxation`）：
+读访问由四条谓词 **OR 析取**（[RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) 试金石；模型 `monotone_relaxation`）：
 
 ```mermaid
 flowchart TD

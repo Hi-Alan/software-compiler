@@ -28,9 +28,11 @@ SRA 的难在 **list 集合化 + 推导可编译**，不在任意深图遍历。
 
 ### 2.2 L2-D Derived 物化
 
-推导规则（R4）与 org 边矩阵（R5）默认可编译或运行时求值。若规则复杂：
+推导规则（R4）与 org 边矩阵（R5）在 **check / explain / R6 实例路径**上已实现；`DerivedStakeholderGrantSource::compileScope` 与 `OrgEdgeMatrixGrantSource::compileScope` 当前均 **`return null`**（list SQL 全量编译 deferred）。因此 `scopeVisible` **不会**默认得到这两路的 SQL 谓词。
 
-- 物化「虚拟干系人」行到旁路表（非替换 `sra_stakeholders` 显式边）
+若规则复杂、需要 list 集合化：
+
+- 物化「虚拟干系人」行到旁路表（非替换 `sra_stakeholders` 显式边），或实现完整 `compileScope`
 - **失效**：L1 成员变更、部门边变更、规则版本 bump → 按 `rule_id` / `dept_id` 失效
 - `explain` 仍返回 `l2d` / `l2d_org_edge` + `rule_id`，即使命中物化行
 

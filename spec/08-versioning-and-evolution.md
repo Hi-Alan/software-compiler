@@ -30,11 +30,19 @@ BM Spec 采用语义化版本 `MAJOR.MINOR.PATCH`，后缀 `-skeleton` 表示骨
 
 ### 2.2 BIR 版本字段
 
-BIR MUST 携带 `version` 字段（位于 App 或根级，具体位置 **Unspecified in this version** — MVP 在根级）：
+BIR MUST 在**文档根级**携带 `version` 字段（与 `app`、`entities` 同级；**不在** `App` 对象内）：
 
 ```yaml
-version: "1.0"
+version: "0.1"
+app:
+  name: crm
+  title: CRM
+entities: []
 ```
+
+**BIR 版本 grammar：** `MAJOR.MINOR`（两位数字段，例如 `"0.1"`、`"1.0"`）。与 BM Spec 的 `MAJOR.MINOR.PATCH`（§2.1）不同；BIR 不要求 PATCH 段。
+
+Schema 伴随物：[schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（`required: [version, app, entities]`）。
 
 **Normative requirement：** 编译器 MUST 拒绝无法识别的 MAJOR 版本，或执行 documented 迁移 Pass。
 

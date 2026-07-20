@@ -1,5 +1,9 @@
-# Vue 3 + TypeScript + Vite
+# Vue skeleton（SoftwareCompiler）
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+本目录是 `scc` **vue-tdesign Renderer** 使用的上游骨架（Vue 3 + Vite + TypeScript），不是独立前端脚手架说明。
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+- 编译时由 Renderer 复制本骨架，再用 [`../overlays/`](../overlays/) 覆写 `scc_*` 旁路文件（列表/表单页等）。
+- 控件与皮肤词法只出现在 Renderer / overlays；Business IR 不含 TDesign 专名。
+- 使用方式见 [MVP.md](../../../MVP.md) 与 [docs/mvp/extending-targets.md](../../../docs/mvp/extending-targets.md)。
+
+上游 Vite + Vue 说明：<https://vuejs.org/guide/typescript/overview.html>。

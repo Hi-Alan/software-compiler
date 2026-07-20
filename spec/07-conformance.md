@@ -54,7 +54,7 @@ flowchart TD
 - 字段类型扩展（Money、复合类型）
 - 多对多、关系属主强度、唯一约束、display 声明
 - Expression 层（含 master-detail 门控聚合）
-- 权限族：ownership / org-scope / rbac / field-security
+- 权限族：ownership / org-scope / rbac / field-security / **sharing**（G10）
 - **权限组合代数：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`draft`，拟 monotone relaxation）
 - lifecycle + master-detail + lookup + tree
 
@@ -63,7 +63,7 @@ flowchart TD
 **Informative note（Level 3 候选）：**
 
 - approval（BPF 中间层参数）
-- sequence、document-flow、multi-company
+- sequence、document-flow、snapshot、multi-company
 - G2 动作机制、Capability Registry
 
 来源：[corpus/inventory.md §6.2](../corpus/inventory.md)。

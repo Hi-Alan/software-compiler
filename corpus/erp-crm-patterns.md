@@ -2,7 +2,8 @@
 
 > **Status:** Informative（领域综述，非规范）  
 > **依据：** 本仓库 ERP/CRM 语料（Odoo / Dolibarr / ERPNext / Pipedrive / Salesforce）为主；辅以 Fowler《Analysis Patterns》、业界 ERP 实践叙述。  
-> **规范落点：** 已入库分类学见 [theory/POEA.md](../theory/POEA.md)；跨系统频次与候选表见 [inventory.md §2](inventory.md)；正式 Pattern 规范见 [spec/03-patterns.md](../spec/03-patterns.md)。
+> **规范落点：** 已入库分类学见 [theory/POEA.md](../theory/POEA.md)；跨系统频次与候选表见 [inventory.md §2](inventory.md)；正式 Pattern 规范见 [spec/03-patterns.md](../spec/03-patterns.md)。  
+> **相关：** 电商 / 自营 OMS 域见 [ecommerce-patterns.md](ecommerce-patterns.md)。
 
 本文回答：在 ERP / CRM 域里，哪些常见机制**可能**纳入 POEA Pattern，哪些应留在 Expression / Kernel / Escape，以及入库优先级。
 

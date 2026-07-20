@@ -27,7 +27,7 @@ Business IR / BIR Pattern
 | `propagations[]` | `PropagationGrantSource` |
 | `controlled_by_parent[]` | `ControlledByParent` |
 
-Golden YAML（`packages/sra-schema/golden/`）供 PHPUnit 与 Go runner 同学份语义。
+Golden YAML（`packages/sra-schema/golden/`）供跨语言**结构**对齐：Go runner 校验 schema 可解析与 case `id`；PHP 侧尚未消费同一批 fixture 做授权判定。**同学份语义验收尚未接线。**
 
 ## 3. Templates（Laravel）
 

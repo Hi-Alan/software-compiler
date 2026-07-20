@@ -23,7 +23,7 @@ Business IR (YAML)
   → output/backend + output/frontend
 ```
 
-**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints。
+**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR；视图可绑定 [Interaction Pattern](../../theory/INTERACTION.md)（页壳 Expand，呈现侧分库）。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints；**不消费** PS / Interaction。
 
 入口命令：
 
@@ -55,6 +55,7 @@ go run ./cmd/scc compile examples/crm -o output
 | Pattern | `crud` |
 | 关系 | `collection` ↔ `reference` 成对校验 |
 | 权限 / 工作流 / AI | 不做 |
+| Presentation Spec / Interaction Pattern | 不做（见 theory；X6 pending） |
 
 约定（Normalize / Enrichment）：
 

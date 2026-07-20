@@ -22,7 +22,7 @@ conformance/
         └── manifest.yaml
 ```
 
-当前雏形：[testdata/crm/](../testdata/crm/)（CRM MVP）与 [conformance/level-1/quote-to-cash/](../conformance/level-1/quote-to-cash/)。
+当前雏形：[testdata/crm/](../testdata/crm/)（CRM MVP）与 [level-1/quote-to-cash/](level-1/quote-to-cash/)。
 
 Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cash/README.md)：
 

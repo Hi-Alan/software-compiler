@@ -2,276 +2,83 @@
 
 > Compile Business into Software.
 
-Software Compiler 是一个面向 AI 时代的软件编译器。
-
-它不是 Low-Code，也不是代码生成器，而是将**业务模型**编译成为企业软件。
-
-最终目标：
+Software Compiler 将**业务模型**编译为企业软件——不是 Low-Code，也不是泛用代码生成器。
 
 ```
-
 Business Model
-↓
-Business DSL
-↓
-Business IR
-↓
-Compiler
-↓
-Backend / Frontend / Workflow / AI Agent
-↓
-
-Deployable Enterprise Software
-
+      ↓
+Business IR  (+ Presentation Spec → Frontend overlay；可绑定 Interaction Pattern)
+      ↓
+Compiler Pass → Target IR → Renderer
+      ↓
+Backend / Frontend / …
 ```
+
+业务语义写在 Business IR；信息架构与可移植呈现写在 [Presentation Spec](theory/PRESENTATION.md)（与 BIR 并列）；交互壳收敛靠 [Interaction Pattern](theory/INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）。二者均**尚未接入** `scc compile`（见 [spec appendix-b X6](spec/appendix-b-open-decisions.md)）。
 
 ---
 
-# Why
+## 文档入口
 
-今天的大模型已经可以写代码。
-
-真正困难的不再是：
-
-> 如何写 CRUD。
-
-而是：
-
-> 如何把企业业务准确描述出来。
-
-现实中的企业项目包含：
-
-- 组织结构
-- 权限体系
-- 数据关系
-- 工作流
-- 审批
-- 消息通知
-- AI Agent
-- UI
-- API
-- 数据一致性
-- 多租户
-
-这些都不是一句 Prompt 能够稳定生成的。
-
-Software Compiler 希望解决：
-
-> 软件开发不是生成代码，而是编译业务。
+| 文档 | 用途 |
+|------|------|
+| **[MVP.md](MVP.md)** | **当前实现事实源**：范围、快速开始、目录 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 愿景架构（含 MVP / 目标分层） |
+| [MANIFESTO.md](MANIFESTO.md) / [PHILOSOPHY.md](PHILOSOPHY.md) | 宣言与设计原则 |
+| [Intro.md](Intro.md) | 叙事导读 |
+| [theory/](theory/README.md) | 理论体系与术语表 |
+| [spec/](spec/README.md) | BM Spec（Draft skeleton） |
+| [corpus/](corpus/README.md) | 语料库 |
+| [packages/](packages/README.md) | SRA 等旁路运行时（独立于编译器权限 MVP） |
+| [docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md) | Dual IR 与 Pass 细节 |
 
 ---
 
-# Core Idea
+## 快速开始（当前 MVP）
 
-Software Compiler 把企业软件拆成多个层次。
+**范围：** 手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL。  
+**不做：** Domain DSL / Parser、权限、工作流、AI Pass、Presentation Spec / Interaction Pattern 接线。
 
+```bash
+go run ./cmd/scc compile examples/crm -o output
+docker compose up -d
+cd output/backend && cp .env.example .env && composer install && php artisan key:generate && php artisan migrate && php artisan serve
+# 另开终端
+cd output/frontend && npm install && npm run dev
 ```
 
-Business
-↓
+完整步骤与 Dual IR 说明见 [MVP.md](MVP.md)。
 
-Domain Model
-
-↓
-
-Business Pattern
-
-↓
-
-Business IR  (+ Presentation Spec — 信息架构 / 呈现语义)
-↓
-
-Compiler Pass
-
-↓
-
-Target IR
-
-↓
-
-Renderer
-
-↓
-
-Laravel
-Vue
-Flutter
-Agent
-...
-
-```
-
-业务语义描述一次；产品呈现可由独立的 [Presentation Spec](theory/PRESENTATION.md) 组织（与 BIR 并列，不污染业务模型）。代码由 Compiler 生成。
-
-MVP 仍用 BIR 上的 `list_columns` / `form_fields`；PS 样例见 [`examples/crm/presentation.yaml`](examples/crm/presentation.yaml)（compile 接线见 spec appendix-b X6）。
-
----
-
-# MVP
-
-当前 MVP 仅验证 Compiler 思路。
-
-目录结构：
-
-```
-
-compiler/
-domain/
-patterns/
-templates/
-generator/
-examples/
-
-```
-
-目前支持：
-
-- Domain Definition
-- CRUD Pattern
-- List Page
-- Form Page
-- Laravel Backend
-- Vue Frontend
-
-示例：
-
-```
-
-examples/crm/
-
-```
-
-编译后：
-
-```
-
-output/
-
-backend/
-
-frontend/
-
-```
-
----
-
-# Project Structure
-
-```
-
-SoftwareCompiler/
-
-README.md
-
-ProjectBook.md
-
-compiler/
-
-domain/
-
-patterns/
-
-templates/
-
-generator/
-
-examples/
-
-tests/
-
-docs/
-
-```
-
----
-
-# Design Philosophy
-
-Software Compiler 坚持几个原则。
-
-## Business First
-
-业务优先，而不是代码优先。
-
----
-
-## Convention over Configuration
-
-90% 企业软件应该遵循统一规范。
-
-Compiler 自动补全。
-
----
-
-## Reusable Business Patterns
-
-大量企业系统都只是：
-
-- CRUD
-- Master Detail
-- Approval
-- Workflow
-- Tree
-- Dashboard
-
-这些应该成为标准 Pattern。
-
----
-
-## Dual IR
-
-Compiler 使用双 IR。
-
-```
-
-Business IR  (+ Presentation Spec → Frontend overlay)
-↓
-
-Target IR
-
-↓
-
-Code
-
-```
-
-Business IR 保持业务语义；Presentation Spec 组织可移植呈现（见 [theory/PRESENTATION.md](theory/PRESENTATION.md)）。
-
-Target IR 面向具体技术栈。
-
-因此：
-
-可以支持多个 Backend / Frontend。
-
----
-
-# Example
-
-CRM：
-
-```
-
-Customer
-
-Contact
-
-Opportunity
-
-Order
-
-Invoice
-
-```
-
-Business DSL：
+### 输入示例（Business IR，非 DSL）
 
 ```yaml
-entity: Customer
+version: "0.1"
+app: { name: crm, title: CRM }
+entities:
+  - name: Customer
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+    patterns: [crud]
+```
 
-fields:
-  name: string
-  phone: string
-  level: enum
+样例目录：[`examples/crm/business.ir.yaml`](examples/crm/business.ir.yaml)。  
+Presentation Spec 样例（未被 compile 消费）：[`examples/crm/presentation.yaml`](examples/crm/presentation.yaml)。
 
-patterns:
-  - crud
+---
+
+## 仓库结构（摘要）
+
+```
+SoftwareCompiler/
+├── cmd/scc/                 # CLI
+├── internal/                # bir / tir / pass / render / compile
+├── templates/               # laravel + vue skeletons & overlays
+├── schemas/                 # IR / Presentation Spec schema
+├── examples/                # crm、quote-to-cash 等
+├── packages/                # sra-laravel、sra-schema（旁路包）
+├── conformance/             # BM Spec 一致性套件
+├── theory/ · spec/ · corpus/
+└── docs/mvp/
+```
+
+当前 MVP 仅实现 Pattern：`crud`。更多 Pattern 与呈现接线见 theory / spec / corpus。

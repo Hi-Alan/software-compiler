@@ -13,7 +13,7 @@
 | `ModelList::applyRoleScope` | `$authz->scopeVisible($user, Model::query())` |
 | 行内按钮权限 | `$authz->abilities($user, $record)` |
 | 队列「待我审批」 | Phase 3：`listableAbilities` + `scopeAbility` |
-| 干系人表多人同岗 | Phase 2：stakeholder 表（本 Phase 用 array 槽位模拟基数 N） |
+| 干系人表多人同岗 | Phase 2：`sra_stakeholders` + `StakeholderGrantSource`（基数 N）；Phase 1 可用 `DataRole*` 数组槽位过渡 |
 
 ## 最小迁移步骤
 

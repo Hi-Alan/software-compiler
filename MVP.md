@@ -44,7 +44,7 @@ Software Compiler 希望解决：
 
 **技术目标：** Go 编译器 → Laravel + Vue(TDesign) + MySQL。
 
-**不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现。
+**不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现；**Presentation Spec / Interaction Pattern 接线**（设计与样例见 [theory/PRESENTATION.md](theory/PRESENTATION.md)、[theory/INTERACTION.md](theory/INTERACTION.md)；MVP 仅 BIR 上的 `list_columns` / `form_fields` hints）。
 
 ```
 examples/crm/business.ir.yaml
@@ -113,8 +113,12 @@ SoftwareCompiler/
 ├── templates/
 │   ├── laravel/{skeleton,overlays}  # overlays: Jet (*.jet)
 │   └── vue/{skeleton,overlays}
-├── schemas/                 # IR YAML schema
-├── examples/crm/            # 手写 Business IR
+├── schemas/                 # IR / Presentation Spec schema
+├── examples/
+│   ├── crm/                 # 手写 Business IR（MVP 主样例）
+│   └── quote-to-cash/       # 多 Pattern 规划样例（L1 仅 crud 子集）
+├── packages/                # SRA 等旁路运行时（非编译器权限 MVP）
+├── conformance/             # BM Spec 一致性套件
 ├── testdata/crm/            # Target IR golden
 ├── docs/mvp/                # MVP 说明
 └── docker-compose.yml       # MySQL

@@ -13,19 +13,27 @@ effective(u, ability, r) ⇔
 
 ## Install
 
-```bash
-composer require software-compiler/sra-laravel
-```
+**尚未发布到 Packagist。** 请勿依赖 `composer require software-compiler/sra-laravel`（公开索引上不存在）。
 
-Monorepo path repository:
+从本 monorepo 用 path 仓库安装。消费端在仓库根下的应用（例如 `output/backend`）示例：
 
 ```json
 {
     "repositories": [
-        { "type": "path", "url": "../sra-laravel" }
-    ]
+        {
+            "type": "path",
+            "url": "../../packages/sra-laravel"
+        }
+    ],
+    "require": {
+        "software-compiler/sra-laravel": "*"
+    }
 }
 ```
+
+若消费端与 `packages/sra-laravel` 为同级 sibling，则 `"url": "../sra-laravel"`。
+
+本包独立于编译器权限 MVP：`scc` **不**生成 Policy；运行时装配由应用代码完成。见 [docs/COMPILER-BRIDGE.md](docs/COMPILER-BRIDGE.md)。
 
 ## Quick start
 
@@ -71,8 +79,8 @@ SraGate::registerBefore($authz);                  // Gate composition
 | 1 — L2 slots + scopeVisible | **done** |
 | 2 — Stakeholder table | **done** |
 | 3 — L3-P / L3-C + listable | **done** |
-| 4 — WSB + L2-D | **done** |
-| 5 — Cross-language hardening | **done** |
+| 4 — WSB + L2-D | **done**（实例路径 / explain / R6；L2-D org 边与 Derived 的 **list SQL `compileScope` 仍 deferred**） |
+| 5 — Docs + schema structure checks | **done**（文档与 Go golden **结构**校验；**非**跨语言授权语义同学份） |
 
 ### Phase 0
 
@@ -96,7 +104,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 - `Stakeholder` 模型 + `TableStakeholderResolver` + `StakeholderGrantSource`
 - 基数 N（多人同岗）+ 主体多态 `user` | `org`
 - `explain` / `subjectCategories` 区分 `l2e_user` / `l2e_org`
-- `scopeVisible`：用户边 `EXISTS`；org 边用户展开留待 Phase 4
+- `scopeVisible`：用户边 `EXISTS`；org 边实例路径由 Phase 4 `OrgEdgeMatrixGrantSource` 覆盖；**list SQL 全量 compile 仍 deferred**
 - 实例级 `subjects`：仅有界用户边
 
 ### Phase 3
@@ -120,7 +128,7 @@ SraGate::registerBefore($authz);                  // Gate composition
 - [缓存与物化策略](docs/CACHING-AND-MATERIALIZATION.md)
 - [授权 UI 可解释性](docs/AUTHZ-UI-EXPLAIN.md)
 - [编译器 / templates 衔接](docs/COMPILER-BRIDGE.md)（informative）
-- Go golden runner：`go test ./internal/sra/golden/...` / `go run ./cmd/sra-golden`
+- Go golden runner：`go test ./internal/sra/golden/...` / `go run ./cmd/sra-golden` — **仅**校验 schema 可解析与 golden case 含 `id`；PHPUnit **未**对同一 fixture 跑授权判定。跨语言「同学份语义」尚未接线。
 
 ## Tests
 

@@ -137,7 +137,7 @@ constraints:
 
 ```yaml
 # Unspecified: 具体语法待 Level 2 RFC
-# Quote-to-Cash 参考案例中的读权限谓词（OR 合取）：
+# Quote-to-Cash 参考案例中的读权限谓词（OR 析取）：
 # - ownership: owner == current_user
 # - sharing: shared_with contains current_user
 # - org-scope: sales_org in current_user.managed_orgs

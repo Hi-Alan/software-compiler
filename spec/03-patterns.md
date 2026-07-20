@@ -100,12 +100,15 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `org-scope` | 权限 | strong | Unspecified |
 | `rbac` | 权限 | strong | Unspecified |
 | `field-security` | 权限 | convergent | Unspecified |
+| `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
 | `sequence` | 候选 | convergent | Unspecified |
-| `sla-escalation` | 候选 | single | Unspecified |
+| `snapshot` | 候选（数据族） | convergent | Unspecified — 与 Expression 主从聚合划界见 inventory；conformance L3 |
+| `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；见 [appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
+| `sla-escalation` | 候选 | convergent | Unspecified — SN-33 + IN-14 近似；待 ITSM/制造语料复核 |
 | `ledger` | 候选（数据族） | convergent | Unspecified — 对照见 [corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；待 RFC |
-| `time-series-aggregate` | 候选（数据族/行业库） | domain-observation | Unspecified — 待 IoT/MES 语料复核 |
+| `time-series-aggregate` | 候选（数据族/行业库） | observation | Unspecified — 待 IoT/MES 语料复核（证据等级见 [00-conventions §7](00-conventions.md)） |
 
 完整频次表与候选说明：[corpus/inventory.md §2](../corpus/inventory.md)（含与 Expression 主从聚合、`snapshot`、`audit-log` 的划界）。
 

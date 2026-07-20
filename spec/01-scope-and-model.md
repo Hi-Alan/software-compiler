@@ -88,7 +88,7 @@ BIR 在概念上是一个七元组（与 [theory/BCT.md §2.1](../theory/BCT.md)
 ```
 BIR = (App, E, F, R, P, C, W)
 
-App   应用元数据（name, title, version, …）
+App   应用元数据（name, title, …）；BIR 格式版本在**文档根级** `version`，见 08
 E     实体集合 Entities
 F     字段映射 Fields: E → FieldList
 R     关系集合 Relations
@@ -109,7 +109,7 @@ BIR MUST 满足的可机械检查条件（具体条目在各层 Static Semantics
 2. 同一实体内字段名唯一；
 3. Pattern 实例参数满足该 Pattern 的 Params 签名（Pattern 定义见 [03-patterns.md](03-patterns.md)）；
 4. 禁止出现 Target 词汇（见 [00-conventions.md §3.3](00-conventions.md)）；
-5. `version` 字段 MUST 存在且符合 [08-versioning-and-evolution.md](08-versioning-and-evolution.md) 的版本格式。
+5. 根级 `version` 字段 MUST 存在且符合 [08-versioning-and-evolution.md](08-versioning-and-evolution.md) §2.2 的 BIR 版本格式（`MAJOR.MINOR`）。
 
 ---
 
@@ -158,9 +158,9 @@ flowchart TD
 | **Expand** | 将 Pattern 实例展开为具体 IR 构造 |
 | **Validate** | 良构性 + 业务一致性；产出 Diagnostics |
 
-**Normative requirement：** 对同一输入 BIR 与同一规范版本，Normalize → Expand → Validate 的输出 MUST 确定性等价（见 06）。
+**Normative requirement：** 对同一输入 BIR 与同一规范版本，处理管线的输出 MUST 确定性等价（见 06）。目标形态为 Normalize → Expand → Validate；Level 1 参考实现豁免见 [06 §7](06-processing-and-diagnostics.md)。
 
-Lowering（BIR → Target IR）与 Rendering（Target IR → Code）属于 [theory/BCT.md](../theory/BCT.md) 范畴，不在 BM Spec 正文定义语义，但 Lower 阶段的输入 MUST 是已通过 Validate 的 BIR。
+Lowering（BIR → Target IR）与 Rendering（Target IR → Code）属于 [theory/BCT.md](../theory/BCT.md) 范畴，不在 BM Spec 正文定义语义，但 Lower 阶段的输入 MUST 是已通过 Validate 的 BIR（或 Level 1 豁免下等价的良构诊断策略）。
 
 ---
 

@@ -2,7 +2,7 @@
 
 - **样本定位**：第二个元模型驱动样本（Python，Frappe 框架）。与 Odoo 的关键差异：Odoo 的模型定义在 Python 代码里（元数据是派生物），Frappe 的 **DocType 定义本身就是数据**（存在 `tabDocType` 表，「A DocType is also a DocType」）——模型即文档，运行时可改。这使它成为检验「编译期模型 vs 运行时模型」张力（Gap G1）的最佳样本。
 - **考察范围**：DocType 元模型与字段类型、child table、命名机制、docstatus 与 amend、Workflow、角色权限 / Permission Level / User Permissions、Server Script 与 hooks。
-- **主要证据**：[DocType 文档](https://docs.frappe.io/framework/user/en/basics/doctypes.md)、[DocType 概念](https://frappe-frappe.mintlify.app/concepts/doctype)、[Field Types](https://docs.frappe.io/framework/user/en/basics/doctypes/fieldtypes)、[Child DocType](https://docs.frappe.io/framework-copy/user/en/basics/doctypes/child-doctype)、[DocStatus](https://docs.frappe.io/framework/user/en/basics/doctypes/frameworktatus)、[Workflows](https://docs.frappe.io/erpnext/workflows)、[Workflow Transition Tasks](https://docs.frappe.io/erpnext/workflow-transition-tasks)、[Role Based Permissions](https://docs.frappe.io/erpnext/role-based-permissions)。
+- **主要证据**：[DocType 文档](https://docs.frappe.io/framework/user/en/basics/doctypes)、[DocType 概念](https://frappeframework.com/docs/user/en/basics/doctypes)、[Field Types](https://docs.frappe.io/framework/user/en/basics/doctypes/fieldtypes)、[Child DocType](https://docs.frappe.io/framework/user/en/basics/doctypes/child-doctype)、[DocStatus](https://docs.frappe.io/framework/user/en/basics/doctypes/docstatus)、[Workflows](https://docs.frappe.io/erpnext/user/manual/en/setting-up/workflows)、[Role Based Permissions](https://docs.frappe.io/erpnext/user/manual/en/setting-up/users-and-permissions/role-based-permissions)。
 
 ## 1. 结构层
 

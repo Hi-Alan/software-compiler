@@ -1,113 +1,119 @@
 # Software Compiler Architecture
 
+> **状态分层：** 下文描述**目标架构**。当前可运行切片见 [MVP.md](MVP.md) 与 [docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)。未标注「MVP」的 Pass / 产出均属目标态。
+
 ## Overview
 
 Software Compiler 并不是代码生成器（Code Generator），而是一套真正意义上的 Compiler。
 
-整体流程：
+整体流程（目标）：
 
 ```mermaid
 flowchart TD
-    BK[Business Knowledge] --> DM[Domain Model]
-    DM --> DSL[Business DSL]
-    DSL --> AST[Business AST]
-    AST --> BIR[Business IR]
+    BM[Business Model] --> BIR[Business IR]
     BIR --> Passes[Compiler Passes]
+    BIR --> PS[Presentation Spec]
+    PS -->|"可绑定 Interaction Pattern"| IP[Interaction Expand]
     Passes --> TIR[Target IR]
-    TIR --> Renderer[Template Renderer]
+    PS -->|"Presentation Lower"| TIR
+    IP -->|page shell overlay| TIR
+    TIR --> Renderer[Renderer]
     Renderer --> SW[Deployable Software]
 ```
 
+术语以 [theory/README.md](theory/README.md) §4 为准：顶层输入是 **Business Model**（非「Domain Model」独立层）。MVP 从手写 Business IR 起步，跳过 DSL / Parser。
+
 整个编译过程始终围绕**业务语义**展开，而不是围绕代码展开。
+
+### 管线对照
+
+| 视角 | 阶段 | 说明 |
+|------|------|------|
+| **BM Spec 抽象**（[spec/06](spec/06-processing-and-diagnostics.md)） | Normalize → Expand → Validate | 规范目标形态；Level 1 参考实现见该章豁免说明 |
+| **当前 MVP** | Normalize → Relation → LowerToTarget → Render | 无独立 Expand/Validate Pass；无权限/工作流 |
+| **目标架构** | 上表 + Permission / Workflow / Menu 等 Pass；PS + Interaction 接线 | 见下文各节标注 |
 
 ---
 
 ## Compiler Pipeline
 
-### 第一层：Domain Model
+### Business Model（目标）
 
-描述企业世界的核心概念：
+描述企业世界的核心概念（Customer、Contact、Order…）。这一层完全不知道 Laravel、Vue 或数据库——只有企业世界本身。
 
-| 实体 | |
-|------|---|
-| Customer | Contact |
-| Order | Invoice |
-| Product | |
+**MVP：** 不写独立 Domain DSL；直接维护 `business.ir.yaml`。
 
-这一层完全不知道 Laravel、Vue 或数据库——只有企业世界本身。
+### Business DSL / Parser（目标）
 
-### 第二层：Business DSL
+DSL 是业务语言的人写形态；Parser 产出 AST。**MVP：未实现。**
 
-DSL 是业务语言，例如：
-
-```yaml
-entity: Customer
-
-fields:
-  - name
-  - phone
-  - address
-
-patterns:
-  - crud
-```
-
-### 第三层：Parser
-
-DSL 经 Parser 转换为 AST，节点类型包括 `EntityNode`、`FieldNode`、`PatternNode` 等。这一层与编程语言 Compiler 的处理方式一致。
-
-### 第四层：Business IR
+### Business IR
 
 这是整个系统最重要的一层，描述企业软件本身，完全独立于任何编程语言：
 
 | 概念 | |
 |------|---|
 | Entity | Field |
-| Relation | Permission |
-| Menu | Workflow |
+| Relation | Permission（目标） |
+| Menu（目标） | Workflow（目标） |
 | Dashboard | Approval |
+
+**MVP：** Entity / Field / Relation / `crud` Pattern；呈现仍用 BIR 上的 `list_columns` / `form_fields` hints（过渡）。
 
 ---
 
 ## Compiler Pass
 
-所有转换均采用 Pass 机制：
+目标 Pass 链：
 
 ```mermaid
 flowchart TD
-    N[Normalize Pass] --> V[Validation Pass]
+    N[Normalize Pass] --> E[Expand Pass]
+    E --> V[Validate Pass]
     V --> R[Relation Pass]
     R --> P[Permission Pass]
     P --> W[Workflow Pass]
     W --> M[Menu Pass]
     M --> A[API Pass]
-    A --> TB[Target Builder]
+    A --> TB[Lower / Target Builder]
 ```
 
-每个 Pass 的输入是 Business IR，输出是 Business IR 或 Target IR。设计与 LLVM 类似。
-
-**示例：**
-
-| Pass | 输入 | 输出 |
+| Pass | 状态 | 说明 |
 |------|------|------|
-| Permission Pass | `Customer` | `Customer` + Create / Edit / Delete / View 权限 |
-| Menu Pass | `Entity` | Sidebar、Menu、Icon、Order |
-| Workflow Pass | — | 自动补全审批流程 |
+| Normalize | **MVP** | 缺省补全 |
+| Relation | **MVP** | 关系 enrichment |
+| Expand / Validate（独立） | 目标 | BM Spec 要求；MVP 诊断内嵌于现有 Pass |
+| Permission / Workflow / Menu | 目标 | MVP **不做** |
+| LowerToTarget | **MVP** | BIR → portable Target IR |
+| Presentation Lower + Interaction Expand | 目标 | 见下节；`scc` **未接线**（[appendix-b X6](spec/appendix-b-open-decisions.md)） |
+
+---
+
+## 呈现层（目标）
+
+与 BIR **并列**的编译输入，不污染业务半衰期：
+
+| 构件 | 职责 | 权威文档 | 接线 |
+|------|------|----------|------|
+| **Presentation Spec** | 信息架构：视图、列序、组合列、强调档位；只引用 BIR 符号 | [theory/PRESENTATION.md](theory/PRESENTATION.md) | 未接线；样例 `examples/crm/presentation.yaml` |
+| **Interaction Pattern** | 呈现侧交互壳（list-page / wizard / drawer…）；与 POEA **业务** Pattern **分库** | [theory/INTERACTION.md](theory/INTERACTION.md) | 未接线；不改当前 schema |
+
+Presentation Lower overlay 进 Frontend Target IR；Interaction Expand 展开页壳。控件皮肤仍归 Renderer；权限真相留在 BIR。
+
+**MVP：** 仅 BIR presentation hints；正式 PS / Interaction 见 theory。
 
 ---
 
 ## Target IR
 
-### 为什么需要第二层 IR？
+Business IR 中的 `Customer` 无法直接表达 Laravel Controller 或 Vue Component，因此需要 Target IR 作为技术层的中间表示。
 
-Business IR 中的 `Customer` 无法直接表达 Laravel Controller 或 Vue Component，因此需要 Target IR 作为技术层的中间表示：
-
-| 子 IR | 包含内容 |
-|-------|---------|
-| BackendIR | Controller、Route、Policy、Migration |
-| FrontendIR | ListPage、FormPage、Menu、Dialog |
-| WorkflowIR | — |
-| AgentIR | Tool、Memory、Workflow、Prompt |
+| 子 IR | 内容 | 状态 |
+|-------|------|------|
+| portable TIR | schema / resource / endpoint / page | **MVP** |
+| Backend 中的 Policy / Service 等 | 权限与领域服务投影 | 目标（ARCHITECTURE 愿景） |
+| Frontend 页壳扩展（compose / emphasis / interaction） | PS / Interaction 产物 | 目标 |
+| WorkflowIR / AgentIR | — | 目标 |
 
 ---
 
@@ -115,18 +121,18 @@ Business IR 中的 `Customer` 无法直接表达 Laravel Controller 或 Vue Comp
 
 Renderer 只负责将 Target IR 输出为代码，**绝不能修改业务**。
 
-支持的 Renderer 包括：Laravel、Vue、Flutter、React、Spring 等。
+**MVP：** `laravel`、`vue-tdesign`。愿景：Flutter、React、Spring 等。
 
 ---
 
 ## Dual IR
 
-整个 Compiler 的最大特点是双 IR 架构：
-
 ```mermaid
 flowchart TD
-    B[Business] --> BIR[Business IR<br/>技术无关：实体 / 字段 / 关系 / pattern]
+    B[Business Model] --> BIR[Business IR<br/>技术无关：实体 / 字段 / 关系 / pattern]
+    BIR --> PS[Presentation Spec]
     BIR --> TIR[Target IR<br/>可移植语义：schema / resource / endpoint / page]
+    PS --> TIR
     TIR --> R[Target-specific Renderer + templates]
     R --> C[Code]
 ```
@@ -141,31 +147,29 @@ flowchart TD
 **双 IR 的含义：**
 
 - **Business IR** 永远保持业务语义稳定，不含 ORM / 框架 DSL
-- **Target IR** 是可移植中间层；框架词法（Eloquent、`apiResource`、Validation 字符串、TDesign 控件）**只存在于 Renderer / templates**
+- **Target IR** 是可移植中间层；框架词法只存在于 Renderer / templates
 - 扩展新 Target：实现 Renderer + 注册 + templates；仅当语义不足时扩展 TIR 形状
-- Business 稳定；Renderer 可以增加
-
-> MVP 现状与目标：见 [MVP.md](MVP.md)、[docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)。
 
 ---
 
-## Backend
+## Backend / Frontend
 
-Backend Renderer 输出 Laravel 项目结构：Migration、Model、Controller、Policy、Route、Service、Repository。
-
----
-
-## Frontend
-
-Frontend Renderer 输出 Vue 项目结构：List、Form、Search、Dialog、Table。
+| | MVP | 目标 |
+|---|-----|------|
+| Backend | Migration、Model、Controller、Route、Request… | + Policy、Service、Repository 等 |
+| Frontend | List、Form、Search、Dialog、Table（TDesign） | + Interaction 页壳、多视图等 |
 
 ---
 
 ## Agent
 
-未来，AI Agent 也是一种 Renderer，输出 Prompt、Tool、Workflow、Memory。
+未来，AI Agent 也是一种 Renderer，输出 Prompt、Tool、Workflow、Memory。Agent 并不是外挂，而是 Business 的另一种运行方式。
 
-Agent 并不是外挂，而是 Business 的另一种运行方式。
+---
+
+## 旁路：权限运行时
+
+编译器 MVP **不做**权限。仓库内 [`packages/sra-laravel`](packages/README.md) 是独立的 SRA 授权运行时，与 Permission Pass / Policy 代码生成是不同轨道；集成见该包 `docs/COMPILER-BRIDGE.md`。
 
 ---
 
@@ -175,3 +179,5 @@ Agent 并不是外挂，而是 Business 的另一种运行方式。
 |---|--------------|------------|
 | 链路 | 业务 → 程序员 → 代码 | 业务 → Compiler → 软件 |
 | 程序员角色 | CRUD Engineer | Compiler Engineer |
+
+形式规范见 [spec/](spec/README.md)；理论见 [theory/](theory/README.md)。

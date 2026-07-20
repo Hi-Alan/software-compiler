@@ -21,11 +21,17 @@ Kernel 是 Business Model 的极小内核：纯声明式、封闭、全可分析
 ### 2.1 应用元数据 `App`
 
 ```
+BusinessIRDocument ::= {
+  version: IRVersion,           -- 根级 BIR 格式版本，见 08（MAJOR.MINOR）
+  app: App,
+  entities: Entity+,
+  ...                           -- Unspecified in this version
+}
+
 App ::= {
   name: Identifier,
   title: String,
-  version: IRVersion,          -- BIR 格式版本，见 08
-  ...                          -- Unspecified in this version
+  ...                          -- Unspecified in this version（不含 version）
 }
 ```
 

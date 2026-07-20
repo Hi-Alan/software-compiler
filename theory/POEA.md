@@ -60,8 +60,9 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 ### 3.2 流程族（Behavioral）
 实体随时间的演化规则。
 - **lifecycle** — 状态机：状态集合、变迁、守卫条件
-- **approval** — 审批：多级、会签/或签、金额路由、代理
-- **workflow** — 自由流程编排：人工节点 + 自动节点
+- **approval** — 审批：多级、会签/或签、金额路由、代理（**安全入库区**；参数蓝本见 WD-20~25）
+- **bpf / 封闭步骤模板**（观察候选，未入库）— 封闭步骤词汇 + 线性/有界分支 + 条件路由；approval 与自由编排之间的**安全中间层**（WD-20 BPF）。Level 3 设计输入，见 [corpus/inventory.md §6](../corpus/inventory.md)
+- ~~**workflow**（自由编排）~~ — **危险区，不按与 approval 同级入库**。人工+自动节点且允许循环时丧失可分析性（SN-31 / IN-13 / SF-32）。若业务需要开放编排，走 Escape / Declared Service，或先收敛到 bpf/approval 参数空间
 
 ### 3.3 权限族（Access）
 谁能对什么做什么。
@@ -79,8 +80,8 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 - **snapshot** — 交易时点数据固化（订单里的价格不随商品改价而变）
 - **soft-delete** / **versioning** — 可恢复删除、修订历史
 
-**观察候选（未入库；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)）：**
-- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。库存对照已完成（[corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)），状态 **convergent，待 RFC**
+**观察候选（未入库；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)；电商/OMS 景观见 [corpus/ecommerce-patterns.md](../corpus/ecommerce-patterns.md)）：**
+- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。库存对照已完成（[corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)），状态 **convergent，待 RFC**；电商侧加固见 Medusa reservation / Saleor allocation / ShopeX 五桶
 - **time-series-aggregate** — 观测流水 → 滑动窗口与极值物化；与 ledger 同形不同机制
 
 ### 3.6 分析族（Analytical）

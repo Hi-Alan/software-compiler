@@ -78,17 +78,16 @@ Machine Code
 那么企业软件为什么不能也是这样？我提出的软件编译体系是：
 
 ```
-Business Workspace
-        ↓
 Business Model
         ↓
 Business IR
         ↓
 Presentation Spec   ← 信息架构与可移植呈现语义（与 BIR 并列；见 theory/PRESENTATION.md）
+        │                 可绑定 Interaction Pattern（页壳/向导/抽屉等；见 theory/INTERACTION.md）
         ↓
 Target IR
         ↓
-Generator
+Renderer
         ↓
 Backend
 Frontend
@@ -98,7 +97,7 @@ API
 Agent
 ```
 
-这里最重要的并不是 Generator，而是 Business Model。产品友好度（列组织、组合展示、强调档位等）走 Presentation Spec，而不是塞进业务模型或手改生成代码。
+这里最重要的并不是 Renderer，而是 Business Model。产品友好度（列组织、组合展示、强调档位等）走 Presentation Spec；交互壳收敛靠 Interaction Pattern（呈现侧分库，不进业务 Pattern）。二者都不是塞进业务模型或手改生成代码。
 
 ---
 
@@ -127,19 +126,21 @@ Business Model 应当能表达领域模型（Domain）、业务规则（Rules）
 
 # 为什么需要双 IR？
 
-很多代码生成工具只有一层 IR。项目一复杂，Generator 就会和业务模型直接耦合。因此我设计了：
+很多代码生成工具只有一层 IR。项目一复杂，Renderer 就会和业务模型直接耦合。因此我设计了：
 
 ```
 Business Model
 ↓
-Business IR
+Business IR  (+ Presentation Spec → Frontend overlay)
 ↓
 Target IR
+↓
+Renderer
 ```
 
 Business IR 描述「软件应该做什么」，例如 Entity、Action、Permission、Workflow、Event、Constraint、Validation。
 
-Target IR 描述「如何在某个平台实现」。以 Laravel 为例，可能是 Controller、Policy、Migration、Route、Model、Request；以 React 为例，则是 Page、Component、Form、Table、Action。
+Target IR 描述「如何在某个平台实现」的可移植语义（schema / resource / endpoint / page）；框架词法只出现在 Renderer。愿景上可覆盖 Laravel、Vue、Flutter、React 等多种 Target。
 
 Business IR 保持稳定，Target IR 可以不断扩展。这样一来，新增一个平台不必改业务模型。
 
@@ -197,18 +198,19 @@ Deployment
 
 很多人一上来就想支持所有行业、所有框架、所有语言、所有数据库。这是错的。
 
-Compiler 的价值不在于支持多少平台，而在于验证 Business Model 是否足够表达业务。所以 MVP 我选择 CRM，技术栈定为 Laravel、React、MySQL，只验证这条链路能否完整闭环：
+Compiler 的价值不在于支持多少平台，而在于验证 Business Model 是否足够表达业务。所以 MVP 我选择 CRM，技术栈定为 **Laravel、Vue(TDesign)、MySQL**，只验证这条链路能否完整闭环：
 
 ```
-Business Model
+手写 Business IR
 ↓
-Business IR
+Normalize / Relation → Lower → Target IR
 ↓
-Laravel
-React
+Renderer（laravel / vue-tdesign）
 ```
 
-如果一个 CRM 能完全由 Business Model 自动生成，这套体系就算立住了。
+当前 MVP 从手写 Business IR 起步（不做 Domain DSL / Parser）；Presentation Spec 与 Interaction Pattern 已有设计与样例，但尚未接入 `scc compile`。详情见 [MVP.md](MVP.md)。
+
+如果一个 CRM 能由 Business IR 稳定编译为可运行的前后端，这套体系就算立住了。长期仍可扩展更多前端 Target（含 React）。
 
 ---
 
@@ -217,8 +219,6 @@ React
 我希望未来形成如下体系：
 
 ```
-Business Workspace
-↓
 Business Model Editor
 ↓
 AI Assistant

@@ -44,7 +44,7 @@ flowchart TD
 | **Presentation Lower** | Presentation Spec + BIR 符号表 → overlay Frontend Target IR | [PRESENTATION.md](../theory/PRESENTATION.md) §3 |
 | **Render** | Target IR → Code | BCT §2.4 |
 
-Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。Presentation Lower 的输入另须为通过校验的 Presentation Spec（若存在）；PS **不在** BM Spec 规范性范围内。参考实现接线状态见 [appendix-b X6](appendix-b-open-decisions.md)。
+Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。Presentation Lower 的输入另须为通过校验的 Presentation Spec（若存在）；PS **不在** BM Spec 规范性范围内。参考实现接线状态见 [appendix-b X6](appendix-b-open-decisions.md#7-x6--presentation-spec-接线与-conformance)。
 
 ---
 
@@ -121,7 +121,14 @@ Business IR (YAML)
   → Renderer
 ```
 
-MVP 尚未实现独立 Expand/Validate Pass；Future conformance suite 将要求拆分。
+MVP 尚未实现独立 Expand/Validate Pass。
+
+**Level 1 参考实现豁免（Normative for Level 1 only）：** 实现 MAY 将 Expand（`crud`）与 Validate **等价内嵌**于 Normalize / Relation（及后续 Lower 前的诊断），而不提供独立 Pass。声称 Level 1 符合时 MUST：
+
+1. 文档说明等价阶段如何覆盖 Expand（`crud` 语义）与 Validate（良构诊断）；
+2. 通过 [conformance/level-1](../conformance/level-1/) 可执行套件（当前仲裁 Lower 投影与 golden，而非独立 Expand 输出）。
+
+目标形态仍为独立 `Normalize → Expand → Validate`；Future conformance suite MAY 要求拆分。
 
 ---
 
@@ -129,8 +136,8 @@ MVP 尚未实现独立 Expand/Validate Pass；Future conformance suite 将要求
 
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|
-| Normalize + Validate 等价存在 | MUST | MUST | MUST |
-| Expand（crud） | MUST | MUST | MUST |
+| Normalize + 良构诊断（Validate 等价） | MUST（可为内嵌，见上豁免） | MUST（独立或等价） | MUST |
+| Expand（crud） | SHOULD 独立；MAY 内嵌（见豁免） | MUST | MUST |
 | 确定性 | MUST | MUST | MUST |
 | 完整 Pattern Expand | — | **Unspecified** | **Unspecified** |
 | Capability 加载与校验 | — | — | **Unspecified** |

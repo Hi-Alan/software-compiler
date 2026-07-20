@@ -25,7 +25,7 @@
 | 统一语言 | 口头/文档约定 | BIR 词汇表；禁止 Target 词法 |
 | 复用单元 | Repository、Factory 等实现层模式 | POEA Pattern（可执行 Expand） |
 | 技术栈变更 | 常与框架绑定，迁移≈重写 | 同一 BIR 换 Target（稳定性命题） |
-| 变更分类 | 业务/技术混在同一 PR | 业务 / Target / Pattern 三类变更分离 |
+| 变更分类 | 业务/技术混在同一 PR | 业务 / Pattern / **呈现**（Presentation Spec）/ 技术（Target）四类变更分离（见 [BOSE](BOSE.md)） |
 | 适用域 | 复杂核心域到 CRUD 均可谈 | 结构化企业信息系统 80% + 逃生舱 20% |
 
 ---

@@ -16,6 +16,7 @@ flowchart TD
     BM["Business Model<br/>（人书写：Business DSL）"]
     BIR["Business IR<br/>（规范化机器表示，技术无关）"]
     PS["Presentation Spec<br/>（信息架构与可移植呈现语义）"]
+    IP["Interaction Pattern Expand<br/>（页壳 / 步骤 / 槽位）"]
     TIR["Target IR<br/>（Backend + Frontend，按 Target 类别）"]
     CODE["Code / Schema / Config<br/>（编译产物）"]
 
@@ -24,10 +25,12 @@ flowchart TD
     BIR -->|symbol table| PS
     BIR -->|Lowering| TIR
     PS -->|"Presentation Lower<br/>（overlay Frontend IR）"| TIR
+    PS -->|bind| IP
+    IP -->|page shell overlay| TIR
     TIR -->|Renderer| CODE
 ```
 
-Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR **并列**的编译输入，只影响 Frontend Target IR 的呈现投影，不进入 Backend IR，也不属于 BM Spec Kernel。完整定义见 [PRESENTATION.md](PRESENTATION.md)。
+Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR **并列**的编译输入，只影响 Frontend Target IR 的呈现投影，不进入 Backend IR，也不属于 BM Spec Kernel。视图可绑定 [Interaction Pattern](INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）；Expand 写入 Frontend IR 页壳。完整定义见 [PRESENTATION.md](PRESENTATION.md)、[INTERACTION.md](INTERACTION.md)。
 
 与程序语言编译器的严格对应：
 
@@ -36,8 +39,9 @@ Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR
 | Source Code | Business Model（DSL 文本） | `examples/crm/business.ir.yaml`（MVP 直写 IR） |
 | AST → IR | Business IR | `internal/bir/` |
 | （无直接对应；近似于独立的 UI 规格输入） | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（**文档就绪；compile 未接线**） |
+| （无直接对应；UI 交互壳模式库） | Interaction Pattern | [INTERACTION.md](INTERACTION.md)（**词表就绪；schema / Expand 未接线**） |
 | 优化与分析 Pass | Enrichment / Validation / AI Pass | `internal/pass/` |
-| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay → Frontend IR | `internal/pass/`（Lower；PS overlay 待接线） |
+| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay + Interaction Expand → Frontend IR | `internal/pass/`（Lower；PS / Interaction 待接线） |
 | Backend / CodeGen | Renderer | `internal/render/` + `templates/` |
 | 目标平台（x86/ARM） | Laravel / Vue / Spring / Flutter… | `--backend` / `--frontend` |
 

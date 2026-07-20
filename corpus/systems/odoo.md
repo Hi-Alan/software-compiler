@@ -45,7 +45,8 @@
 | OD-31 | ir.rule 记录规则：domain 谓词过滤行级可见性；「销售只看自己的 lead」= `[('user_id','=',user.id)]` | 拆两条 | ownership/org-scope Pattern；domain 本身 → Expression | Odoo 用「Pattern 语义 + 谓词参数」组合表达权限，与 BM 设计完全同构，是最强的正面证据 |
 | OD-32 | 全局规则 AND、组规则 OR 的组合代数 | Kernel（候选） | 权限组合语义 | 多条权限规则如何合成必须在规范里定死，否则各 Target 实现口径漂移——这是组合语义，Pattern 自身表达不了 |
 | OD-33 | 字段级 groups：成本价仅经理可见，未授权字段从视图和 API 响应中移除 | Pattern | field-security | POEA 权限族已收录 |
-| OD-34 | 多公司 company_id + 公司规则：记录归属公司，用户跨公司切换 | Pattern | 多租户/多组织（候选新 Pattern，暂名 multi-company） | Dolibarr entity（DL-30）同构；POEA 未收录，Pattern 候选 |
+| OD-34 | 多公司 company_id + 公司规则：记录归属公司，用户跨公司切换 | Pattern | 多租户/多组织（候选新 Pattern，暂名 multi-company） | Dolibarr entity（**DL-34**）同构；POEA 未收录，Pattern 候选 |
+| OD-44 | Studio / 运行时自定义字段与视图：租户可在元模型上叠加字段与简单 UI，与 ORM 模型共存 | Gap | 运行时自定义字段（G1） | 考察范围含 Studio；补 G1 九样本中的 Odoo 侧证据（字段级扩展；实体级仍弱于 SF-05） |
 | OD-35 | 门户用户（portal）：客户本人只能看自己的订单/工单，内外身份同一套权限机制 | Pattern | ownership 的变体参数（identity=external） | 提示 ownership 的「所有者」不一定是内部员工 |
 | OD-36 | sudo() 提权逃逸：代码内绕过全部权限 | Escape | 命名扩展点内允许，模型层禁止 | 权限体系的「后门」必须被计入逃生舱统计，否则权限可审计性失效 |
 
@@ -60,7 +61,7 @@
 
 ## 5. 小结（供 inventory 汇总）
 
-- **归类计数**：Kernel 5（含候选 2）/ Pattern 15 / Expression 6 / Escape 3 / Gap 5。
+- **归类计数**：Kernel 5（含候选 2）/ Pattern 15 / Expression 6 / Escape 3 / Gap 6（含 OD-44 G1）。
 - **最有价值的正面证据**：OD-31/OD-41——「Pattern 骨架 + 统一受限谓词语言做参数」在 Odoo 生产验证了二十年。
 - **暴露的 Gap**：实体多角色（OD-04）、模块化扩展（OD-11）、per-state 字段约束（OD-21）、声明式副作用动作（OD-25）、时间触发器（OD-26）。
 - **库存专项加深**：本清点未覆盖 Inventory 细节；`ledger` Pattern 对照见 [ledger-odoo-erpnext.md](ledger-odoo-erpnext.md)（`OD-ST-*`）。

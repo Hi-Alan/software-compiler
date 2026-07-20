@@ -139,6 +139,7 @@ Evidence: SF-10, WD-11 (convergent, ≥2 systems)
 | `convergent` | ≥2 独立系统 |
 | `strong` | ≥4 系统（定论级） |
 | `single` | 仅 1 系统（孤证，不得单独支撑 Kernel 扩展） |
+| `observation` | 领域观察 / 行业库候选（样本外或未达 convergent；不得单独支撑 Kernel 扩展） |
 
 语料是**不完整参考**，不得作为「规范已完备」的论据。见 [corpus/inventory.md](../corpus/inventory.md) 与 [appendix-a-traceability.md](appendix-a-traceability.md)。
 
