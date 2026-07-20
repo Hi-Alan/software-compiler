@@ -117,11 +117,12 @@ Pass 类型形式化：[theory/BCT.md §2.2](../theory/BCT.md)。
 Business IR (YAML)
   → NormalizePass
   → RelationPass
-  → LowerToTargetPass   # BCT 范围，非 BM Spec Validate 的一部分
+  → ExpandPass            # Pattern Registry → Capability IR（参考实现已实现 crud）
+  → LowerToTargetPass     # BIR + Enrichment + Capability IR → Target IR
   → Renderer
 ```
 
-MVP 尚未实现独立 Expand/Validate Pass。
+参考实现（MVP）已提供独立 Expand Pass（[`internal/pass/expand.go`](../internal/pass/expand.go)）与 Capability IR（[`internal/capir/`](../internal/capir/)）；Level 1 conformance golden 仍仲裁 Lower 投影（Target IR），Expand 输出 golden 见 [`testdata/crm/capability.ir.yaml`](../testdata/crm/capability.ir.yaml)。
 
 **Level 1 参考实现豁免（Normative for Level 1 only）：** 实现 MAY 将 Expand（`crud`）与 Validate **等价内嵌**于 Normalize / Relation（及后续 Lower 前的诊断），而不提供独立 Pass。声称 Level 1 符合时 MUST：
 

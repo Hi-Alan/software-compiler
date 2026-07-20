@@ -56,6 +56,7 @@ func TestCompileRendersFiles(t *testing.T) {
 	}
 
 	mustExist := []string{
+		"ir/capability.ir.yaml",
 		"ir/backend.ir.yaml",
 		"ir/frontend.ir.yaml",
 		"backend/app/Models/Customer.php",

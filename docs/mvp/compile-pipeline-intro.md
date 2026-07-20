@@ -44,13 +44,15 @@ go run ./cmd/scc compile examples/crm -o output
         │  Normalize（补 list_columns / form_fields）
         │  Relation（派生表名/FK + 关系成对校验）→ Enrichment
         ▼
-        │  Lower（含 Pattern `crud` 展开）→ Backend IR + Frontend IR 初稿
+        │  Expand（Pattern Registry 展开 `crud`）→ Capability IR
+        │  Lower（BIR + Enrichment + Capability IR → Target IR）
         │
         │  【设计中】Validate PS + Presentation Lower
         │     用 PS overlay 覆盖/增强 Frontend IR 的 pages
         │     （可选：视图字段消费集参与 Backend 投影推导）
         ▼
 【中间成果】
+  output/ir/capability.ir.yaml
   output/ir/backend.ir.yaml
   output/ir/frontend.ir.yaml
 
@@ -71,7 +73,8 @@ Pattern 与 Frontend 渲染的细讲见 **§4**、**§5**。
 doc, _ := bir.LoadFromDir(opts.InputDir)
 pass.NormalizePass(doc)
 enr, _ := pass.RelationPass(doc)
-backend, frontend, _ := pass.LowerToTargetPass(doc, enr, ...)
+cap, _ := pass.ExpandPass(doc, pattern.DefaultRegistry())
+backend, frontend, _ := pass.LowerToTargetPass(doc, enr, cap, ...)
 // 写出 output/ir/*.yaml
 backendRenderer.Render(...)
 frontendRenderer.Render(...)
@@ -237,53 +240,60 @@ patterns: [crud]
 
 > 这个实体要有**标准增删改查**——表、API、校验、列表页、表单页，按固定语义一次性展开。
 
-类比：像调用一个**宏**或**代码模板**，但展开结果先进 **Target IR**（可审计），再渲染成框架代码——不是直接往磁盘糊 PHP/Vue。
+类比：像调用一个**宏**或**代码模板**，但展开结果先进 **Capability IR**（可审计的语义能力层），再经 Lower 投影到 **Target IR**，最后渲染成框架代码——不是直接往磁盘糊 PHP/Vue。
 
-理论定义（[POEA](../../theory/POEA.md)）：Pattern = `(Name, Intent, Params, Requires, Expansion, Invariants)`。MVP 只实现了 `crud`，且 Expansion 目前**嵌在 Lower 里**，还没有独立的 Expand Pass。
+理论定义（[POEA](../../theory/POEA.md)）：Pattern = `(Name, Intent, Params, Requires, Expansion, Invariants)`。MVP 实现了 `crud` 的 L2 内置 Go Expand（[`internal/pattern/crud.go`](../../internal/pattern/crud.go)），经独立 Expand Pass 产出 Capability IR；L1 声明式 Registry YAML 仍 pending。
 
 ### 4.2 编译器里实际怎么处理
 
 **① 白名单校验（Load 时）**
 
-`bir.Validate` 只允许已知 pattern；未知名字直接报错：
+`bir.Validate` 只允许 Pattern Registry 中已注册的名字；未知名字直接报错：
 
 ```go
-// 允许的 pattern（MVP）
-allowedPatterns = map[string]bool{"crud": true}
+// pattern.DefaultRegistry().KnownNames() → ["crud"]
 // 实体必须至少有一个 pattern；否则错误
 ```
 
-**② Lower 时：有 `crud` 才生成，没有就跳过**
+**② Expand 时：Pattern Registry 展开为 Capability IR**
 
 ```go
+// internal/pattern/crud.go
 var crudActions = []string{"list", "create", "get", "update", "delete"}
 
-for _, e := range doc.Entities {
-    if !hasPattern(e, "crud") {
-        continue  // 不标注 crud → 不生成表/API/页面
+cap, _ := pass.ExpandPass(doc, pattern.DefaultRegistry())
+// → capability.ir.yaml：endpoints / pages / menus / apis（逻辑名，无物理列名）
+```
+
+**③ Lower 时：Capability IR + BIR + Enrichment → Target IR**
+
+```go
+for _, ec := range cap.Entities {
+    if ec.EmitSchema {
+        buildTable(...)   // 注入 Enrichment 物理表名/列名
+        buildResource(...)
     }
-    // ↓ 下面整段都是 crud 的 Expansion
-    buildTable(...)
-    buildResource(...)
-    Endpoints{ Actions: crudActions, Validation: ... }
-    // Frontend: menu + list page + create/edit form + api
+    // 投影 endpoints / pages / menus / apis → backend.ir + frontend.ir
 }
 ```
 
-**③ `crud` 一次展开出什么（以 Customer 为例）**
+无有效 expansion 的实体不会出现在 Capability IR 中，Lower 亦跳过。
+
+**④ `crud` 一次展开出什么（以 Customer 为例）**
 
 | 层 | 展开产物 | 例子 |
 |----|----------|------|
-| Backend schema | 一张表 + id/时间戳列 | `customers` |
+| Capability IR | endpoint / page / menu / api 意图 | `actions: [list, create, get, update, delete]`，`emit_schema: true` |
+| Backend schema（Lower 投影） | 一张表 + id/时间戳列 | `customers` |
 | Backend resource | 逻辑字段 ↔ 物理列 | `name` → `name` |
-| Backend endpoint | REST + 5 个 actions + 结构化校验 | `path: customers`，`actions: [list, create, get, update, delete]` |
+| Backend endpoint | REST + 5 个 actions + 结构化校验 | `path: customers` |
 | Frontend api | 一个 API 描述 | `base: /api/customers` |
 | Frontend menu | 侧栏一项 | 标题「客户」，路径 `/customers` |
 | Frontend pages | 3 页 | list `/customers`；form `/customers/create`；form `/customers/:id/edit` |
 
 列表列来自 `list_columns`（或 Normalize 默认）；表单字段来自 `form_fields`。字段上的 `required` / `enum` / `reference` 进入 endpoint validation 与 form page fields。
 
-**④ 你没有手写的「动作清单」**
+**⑤ 你没有手写的「动作清单」**
 
 BIR 里**不会**逐条写「我要 list、create…」。写 `crud` 就等于认领这套封闭动作集。换 Pattern（未来如 `approval`）会展开另一套构造（状态机、审批记录等）——那是理论方向；今日仓库里只有 `crud`。
 
@@ -292,17 +302,18 @@ BIR 里**不会**逐条写「我要 list、create…」。写 `crud` 就等于�
 | | 手写/脚手架 | Pattern `crud` |
 |--|-------------|----------------|
 | 复用对象 | PHP/Vue 文件 | **业务语义**（再编译即可换实现） |
-| 改动作集 | 改很多文件 | 改 Expansion（理想态：独立 Expand Pass） |
-| 可审计 | 难 diff「业务意图」 | 中间有 Target IR |
-| 无 pattern 的实体 | — | Lower **跳过**，不生成 CRUD 面 |
+| 改动作集 | 改很多文件 | 改 Pattern Expansion（`internal/pattern/`） |
+| 可审计 | 难 diff「业务意图」 | 中间有 Capability IR + Target IR |
+| 无 pattern 的实体 | — | Expand **跳过**，Lower 不生成 CRUD 面 |
 
 ### 4.4 小结（模式）
 
 ```text
 YAML: patterns: [crud]
         │
-        ▼  Validate：名字合法？
-        ▼  Lower：hasPattern → Expansion
+        ▼  Validate：名字在 Registry？
+        ▼  ExpandPass：crud → Capability IR
+        ▼  Lower：CapIR + BIR + Enrichment → Target IR
         ▼
 Backend IR（表+资源+端点） + Frontend IR（菜单+页+API）
         │

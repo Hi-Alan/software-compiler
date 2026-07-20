@@ -1,0 +1,7 @@
+name: vue-tdesign
+kind: frontend
+skeleton: skeleton
+overlays: overlays
+driver: vue-tdesign
+globals:
+  - vue

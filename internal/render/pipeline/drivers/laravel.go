@@ -1,4 +1,4 @@
-package laravel
+package drivers
 
 import (
 	"fmt"
@@ -12,56 +12,20 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
-func init() {
-	render.RegisterBackend(&Renderer{})
-}
-
-// Renderer implements render.BackendRenderer for Laravel.
-type Renderer struct{}
-
-func (Renderer) Name() string { return "laravel" }
-
-// Render copies the Laravel skeleton and overlays generated files from portable Backend IR.
-func (Renderer) Render(backend *tir.BackendIR, outDir, templatesRoot string) error {
-	return Render(backend, outDir, templatesRoot)
-}
-
-// Render copies the Laravel skeleton and overlays generated files from Backend IR.
-// Framework DSL (Eloquent, Validation strings, apiResource) is derived here only.
-func Render(backend *tir.BackendIR, outDir, templatesRoot string) error {
-	skeleton, overlays := render.TargetPaths(templatesRoot, "laravel")
-	if err := render.CopyDir(skeleton, outDir); err != nil {
-		return fmt.Errorf("copy laravel skeleton: %w", err)
-	}
-
-	tmpls, err := render.ParseOverlays(overlays, map[string]any{
-		"join": strings.Join,
-		"quoteList": func(items []string) string {
-			quoted := make([]string, len(items))
-			for i, s := range items {
-				quoted[i] = "'" + s + "'"
-			}
-			return strings.Join(quoted, ", ")
-		},
-		"phpBool": func(b bool) string {
-			if b {
-				return "true"
-			}
-			return "false"
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("parse laravel overlays: %w", err)
-	}
-
-	reg, err := render.LoadOverlayRegistry(overlays)
-	if err != nil {
-		return err
+// RenderLaravel renders Backend IR using Laravel templates (driver: laravel).
+func RenderLaravel(
+	backend *tir.BackendIR,
+	outDir string,
+	skeletonDir, overlaysDir string,
+	tmpls *jet.Set,
+	reg *render.OverlayRegistry,
+) error {
+	if err := render.CopyDir(skeletonDir, outDir); err != nil {
+		return fmt.Errorf("copy skeleton: %w", err)
 	}
 
 	vm := buildViewModel(backend)
 
-	// Collect IR keys for preflight across all endpoints/tables.
 	var allActions []string
 	var allColTypes []string
 	var allConstraintKinds []string
@@ -88,7 +52,6 @@ func Render(backend *tir.BackendIR, outDir, templatesRoot string) error {
 		resByName[r.Name] = r
 	}
 
-	// Fill route Only from registry action_methods; build requests from endpoints.
 	vm.Routes = nil
 	vm.Requests = nil
 	vm.Controllers = nil
@@ -131,7 +94,6 @@ func Render(backend *tir.BackendIR, outDir, templatesRoot string) error {
 		}
 	}
 
-	// Compose columns per table with correct per-column data.
 	for i := range vm.Tables {
 		table := &vm.Tables[i]
 		var parts []string

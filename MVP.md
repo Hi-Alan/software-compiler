@@ -53,10 +53,13 @@ examples/crm/business.ir.yaml
    Normalize / Relation（enrichment）
         │
         ▼
+   Expand（Pattern Registry → Capability IR）
+        │
+        ▼
    Lower → portable Target IR
         │
         ▼
- output/ir/*.ir.yaml
+ output/ir/capability.ir.yaml + backend.ir.yaml + frontend.ir.yaml
         │
         ▼
  Renderer Registry（laravel / vue-tdesign）
@@ -70,6 +73,7 @@ examples/crm/business.ir.yaml
 | 层 | 职责 |
 |----|------|
 | **Business IR** | 业务实体 / 字段 / 关系 / pattern；技术无关（`reference` / `collection`） |
+| **Capability IR** | Pattern 展开后的可移植能力语义（actions / pages / menus）；不含物理表名 |
 | **Target IR** | 可移植语义中间层（schema / resource / endpoint / page）；不含框架 DSL |
 | **Renderer** | 唯一允许出现框架词法（Eloquent、Laravel Validation、TDesign） |
 

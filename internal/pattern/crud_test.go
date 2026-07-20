@@ -1,0 +1,89 @@
+package pattern_test
+
+import (
+	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/pattern"
+)
+
+func TestCrudExpand(t *testing.T) {
+	ctx := pattern.ExpandContext{
+		Entity: pattern.HostEntityFrom(
+			"Customer",
+			"客户",
+			[]pattern.HostField{{Name: "name"}, {Name: "phone"}},
+			[]string{"name", "phone"},
+			[]string{"name", "phone"},
+		),
+	}
+
+	got, err := pattern.CrudPattern{}.Expand(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Entity != "Customer" {
+		t.Fatalf("entity = %q, want Customer", got.Entity)
+	}
+	if !got.EmitSchema {
+		t.Fatal("expected emit_schema true")
+	}
+	if len(got.Endpoints) != 1 {
+		t.Fatalf("endpoints = %d, want 1", len(got.Endpoints))
+	}
+	ep := got.Endpoints[0]
+	if ep.Path != "customers" || ep.Parameter != "customer" {
+		t.Fatalf("endpoint path/param = %q/%q", ep.Path, ep.Parameter)
+	}
+	wantActions := []string{"list", "create", "get", "update", "delete"}
+	if len(ep.Actions) != len(wantActions) {
+		t.Fatalf("actions = %v", ep.Actions)
+	}
+	for i, a := range wantActions {
+		if ep.Actions[i] != a {
+			t.Fatalf("actions[%d] = %q, want %q", i, ep.Actions[i], a)
+		}
+	}
+	if len(got.Pages) != 3 {
+		t.Fatalf("pages = %d, want 3", len(got.Pages))
+	}
+}
+
+func TestCrudExpandRequiresField(t *testing.T) {
+	ctx := pattern.ExpandContext{
+		Entity: pattern.HostEntityFrom("Empty", "空", nil, nil, nil),
+	}
+	_, err := pattern.CrudPattern{}.Expand(ctx)
+	if err == nil {
+		t.Fatal("expected PAT-003 error for entity without fields")
+	}
+}
+
+func TestRegistryKnownNames(t *testing.T) {
+	names := pattern.DefaultRegistry().KnownNames()
+	if len(names) != 1 || names[0] != "crud" {
+		t.Fatalf("KnownNames() = %v", names)
+	}
+}
+
+func TestRegistryExpandEntity(t *testing.T) {
+	host := pattern.HostEntityFrom(
+		"Contact",
+		"联系人",
+		[]pattern.HostField{{Name: "name"}},
+		[]string{"name"},
+		[]string{"name"},
+	)
+	got, err := pattern.DefaultRegistry().ExpandEntity(host, []string{"crud"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil {
+		t.Fatal("expected capabilities")
+	}
+	if got.Entity != "Contact" {
+		t.Fatalf("entity = %q", got.Entity)
+	}
+	_ = capir.EntityCapabilities{} // ensure capir types link
+}

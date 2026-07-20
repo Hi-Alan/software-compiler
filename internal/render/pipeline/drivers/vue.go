@@ -1,4 +1,4 @@
-package vue
+package drivers
 
 import (
 	"fmt"
@@ -11,59 +11,28 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
-func init() {
-	render.RegisterFrontend(&Renderer{})
+type formPageData struct {
+	Entity       string
+	Label        string
+	API          string
+	Fields       []tir.PageField
+	HasReference bool
+	InitBody     string
+	SetupBody    string
+	MountBody    string
+	WidgetsBody  string
 }
 
-// Renderer implements render.FrontendRenderer for Vue + TDesign.
-type Renderer struct{}
-
-func (Renderer) Name() string { return "vue-tdesign" }
-
-// Render copies the Vue skeleton and overlays pages/apis/menus from Frontend IR.
-func (Renderer) Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
-	return Render(frontend, outDir, templatesRoot)
-}
-
-// Render copies the Vue skeleton and overlays pages/apis/menus from Frontend IR.
-func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
-	skeleton, overlays := render.TargetPaths(templatesRoot, "vue")
-	if err := render.CopyDir(skeleton, outDir); err != nil {
-		return fmt.Errorf("copy vue skeleton: %w", err)
-	}
-
-	tmpls, err := render.ParseOverlays(overlays, map[string]any{
-		"join": strings.Join,
-		"pascal": func(s string) string {
-			parts := strings.Split(s, "_")
-			for i, p := range parts {
-				if p == "" {
-					continue
-				}
-				parts[i] = strings.ToUpper(p[:1]) + p[1:]
-			}
-			return strings.Join(parts, "")
-		},
-		"jsStringArray": func(v any) string {
-			switch t := v.(type) {
-			case []string:
-				b := make([]string, len(t))
-				for i, s := range t {
-					b[i] = `"` + s + `"`
-				}
-				return "[" + strings.Join(b, ", ") + "]"
-			default:
-				return fmt.Sprintf("%v", v)
-			}
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("parse vue overlays: %w", err)
-	}
-
-	reg, err := render.LoadOverlayRegistry(overlays)
-	if err != nil {
-		return err
+// RenderVue renders Frontend IR using Vue templates (driver: vue-tdesign).
+func RenderVue(
+	frontend *tir.FrontendIR,
+	outDir string,
+	skeletonDir, overlaysDir string,
+	tmpls *jet.Set,
+	reg *render.OverlayRegistry,
+) error {
+	if err := render.CopyDir(skeletonDir, outDir); err != nil {
+		return fmt.Errorf("copy skeleton: %w", err)
 	}
 
 	var fieldTypes []string
@@ -137,18 +106,6 @@ func Render(frontend *tir.FrontendIR, outDir, templatesRoot string) error {
 	}
 
 	return nil
-}
-
-type formPageData struct {
-	Entity       string
-	Label        string
-	API          string
-	Fields       []tir.PageField
-	HasReference bool
-	InitBody     string
-	SetupBody    string
-	MountBody    string
-	WidgetsBody  string
 }
 
 func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) (formPageData, error) {

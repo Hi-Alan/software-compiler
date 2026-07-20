@@ -25,8 +25,8 @@
 
 | 层 | 客户改什么 | 今日 MVP | 完整系统目标 |
 |----|-----------|----------|--------------|
-| **Render** | 模板碎片 + `registry.yaml`；或新 Target 的 Renderer | **已可用** | 配置驱动 + 可选 WASM 插件 |
-| **业务 Pattern（POEA）** | 实体上的 `patterns: [...]` | **不可自扩展**（仅 `crud` 硬编码在 Go） | 分层 Registry + Expand Pass |
+| **Render** | 模板碎片 + `registry.yaml`；或新 Target 的 `target.yaml` | **已可用**（通用 [`pipeline/`](../internal/render/pipeline/) + manifest 自动发现） | 配置驱动 steps + 可选 WASM 插件 |
+| **业务 Pattern（POEA）** | 实体上的 `patterns: [...]` | **L2 内置 Go Expand**（`crud`；[`internal/pattern/`](../internal/pattern/)） | 分层 Registry + L1 声明式 YAML |
 | **Interaction Pattern** | PS 上的 `interaction: ...` | **未接线**（文档与样例已有） | 独立 Interaction Registry + Expand |
 
 设计意图：**业务语义进 Pattern 库，呈现壳进 Interaction 库，框架词法只在 Render**。客户扩展应遵循同一分层；在生成代码里「偷偷改 Vue/PHP」会在重编译时丢失，且计入 [BOSE §6](../theory/BOSE.md) 的 Escape 红线。
@@ -81,11 +81,11 @@ flowchart TB
 
 **边界：** 若多个 Target 都需要同一**可移植语义**（新字段类型 `money`、新 page kind `detail`），应先扩展 TIR + Lower，再为各 Target 补 registry。
 
-### 2.2 新增 Target（需 Compiler Engineer）
+### 2.2 新增 Target
 
-1. 实现 `render.BackendRenderer` / `FrontendRenderer` 并 `Register*`（[`internal/render/registry.go`](../internal/render/registry.go)）
-2. 添加 `templates/<target>/{skeleton,overlays}/`
-3. blank import 进编译管线
+1. 添加 `templates/<target>/{skeleton,overlays,target.yaml}`（见 [`schemas/target.manifest.schema.yaml`](../schemas/target.manifest.schema.yaml)）
+2. `scc compile` 通过 [`pipeline.DiscoverTargets`](../internal/render/pipeline/discover.go) 自动注册；**无需** blank import
+3. 官方 driver（`laravel`、`vue-tdesign`）在 [`pipeline/drivers/`](../internal/render/pipeline/drivers/)；新 Target 可复用 driver 或追加 driver / 未来 `steps:` 声明式管线
 
 ### 2.3 未来：WASM 动态加载（开放项）
 
@@ -114,10 +114,16 @@ patterns:
 | 行业库 | 行业伙伴 | 制造、贸易、医疗变体 |
 | 企业私有库 | 客户 | 本企业独特打法 |
 
-**今日实现缺口：**
+**MVP 已实现（L2 内置 Go）：**
 
-- [`internal/bir/validate.go`](../internal/bir/validate.go) 白名单仅 `crud`
-- Expansion 嵌在 [`internal/pass/lower.go`](../internal/pass/lower.go)，无独立 Expand Pass
+- [`internal/pattern/`](../internal/pattern/) — Pattern Registry + `crud` Expand
+- [`internal/pass/expand.go`](../internal/pass/expand.go) — 独立 Expand Pass → [`internal/capir/`](../internal/capir/)
+- [`internal/pass/lower.go`](../internal/pass/lower.go) — 仅做 Capability IR + BIR → Target IR 投影
+- [`internal/bir/validate.go`](../internal/bir/validate.go) — pattern 名校验委托 Registry
+
+**仍 pending：**
+
+- L1 声明式 Pattern Registry YAML（§7）
 - [spec/03-patterns.md](../spec/03-patterns.md) §2.3：Registry 物理格式 **Unspecified**
 
 ### 3.3 Pattern 覆盖不了时：Escape

@@ -4,10 +4,9 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
-
-var crudActions = []string{"list", "create", "get", "update", "delete"}
 
 // LowerOptions selects renderer names stamped onto Target IR.
 type LowerOptions struct {
@@ -15,8 +14,8 @@ type LowerOptions struct {
 	FrontendTarget string
 }
 
-// LowerToTargetPass converts enriched Business IR into portable Backend + Frontend Target IR.
-func LowerToTargetPass(doc *bir.Document, enr *Enrichment, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
+// LowerToTargetPass projects Business IR, Enrichment, and Capability IR into portable Target IR.
+func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
 	if opts.BackendTarget == "" {
 		opts.BackendTarget = "laravel"
 	}
@@ -25,6 +24,9 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, opts LowerOptions) (*
 	}
 	if enr == nil {
 		return nil, nil, fmt.Errorf("enrichment is required")
+	}
+	if cap == nil {
+		return nil, nil, fmt.Errorf("capability IR is required")
 	}
 
 	backend := &tir.BackendIR{
@@ -45,98 +47,47 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, opts LowerOptions) (*
 
 	var tables []tir.Table
 
-	for _, e := range doc.Entities {
-		if !hasPattern(e, "crud") {
-			continue
+	for _, ec := range cap.Entities {
+		e, ok := entityByName[ec.Entity]
+		if !ok {
+			return nil, nil, fmt.Errorf("capability IR references unknown entity %q", ec.Entity)
 		}
 
 		searchField := "name"
-		table := buildTable(e, enr, searchField)
-		tables = append(tables, table)
-
-		res := buildResource(e, enr)
-		backend.Resources = append(backend.Resources, res)
-
-		path := ResourcePath(e.Name)
-		param := ToSnake(e.Name)
-		backend.Endpoints = append(backend.Endpoints, tir.Endpoint{
-			Resource:   e.Name,
-			Style:      "rest_resource",
-			Path:       path,
-			Parameter:  param,
-			Actions:    append([]string{}, crudActions...),
-			Validation: buildValidation(e, enr),
-		})
-
-		apiName := path
-		frontend.Apis = append(frontend.Apis, tir.API{
-			Name:   apiName,
-			Entity: e.Name,
-			Base:   "/api/" + path,
-		})
-		frontend.Menus = append(frontend.Menus, tir.Menu{
-			Title: e.Label,
-			Path:  "/" + path,
-			Icon:  "entity",
-		})
-
-		listPage := tir.Page{
-			Kind:   "list",
-			Entity: e.Name,
-			Label:  e.Label,
-			Path:   "/" + path,
-			API:    apiName,
-			Search: searchField,
+		if ec.EmitSchema {
+			table := buildTable(e, enr, searchField)
+			tables = append(tables, table)
+			backend.Resources = append(backend.Resources, buildResource(e, enr))
 		}
-		for _, colName := range e.ListCols {
-			f := findField(e, colName)
-			if f == nil {
-				continue
-			}
-			listPage.Columns = append(listPage.Columns, tir.PageCol{
-				Name:  f.Name,
-				Label: fieldLabel(*f),
-				Type:  f.Type,
+
+		for _, ep := range ec.Endpoints {
+			backend.Endpoints = append(backend.Endpoints, tir.Endpoint{
+				Resource:   ep.Resource,
+				Style:      ep.Style,
+				Path:       ep.Path,
+				Parameter:  ep.Parameter,
+				Actions:    append([]string{}, ep.Actions...),
+				Validation: buildValidation(e, enr),
 			})
 		}
-		frontend.Pages = append(frontend.Pages, listPage)
 
-		createForm := tir.Page{
-			Kind:   "form",
-			Entity: e.Name,
-			Label:  e.Label,
-			Path:   "/" + path + "/create",
-			API:    apiName,
+		for _, api := range ec.APIs {
+			frontend.Apis = append(frontend.Apis, tir.API{
+				Name:   api.Name,
+				Entity: api.Entity,
+				Base:   api.Base,
+			})
 		}
-		editForm := tir.Page{
-			Kind:   "form",
-			Entity: e.Name,
-			Label:  e.Label,
-			Path:   "/" + path + "/:id/edit",
-			API:    apiName,
+		for _, menu := range ec.Menus {
+			frontend.Menus = append(frontend.Menus, tir.Menu{
+				Title: menu.Title,
+				Path:  menu.Path,
+				Icon:  menu.Icon,
+			})
 		}
-		for _, fname := range e.FormFields {
-			f := findField(e, fname)
-			if f == nil {
-				continue
-			}
-			pf := tir.PageField{
-				Name:     f.Name,
-				Label:    fieldLabel(*f),
-				Type:     f.Type,
-				Required: f.Required,
-				Values:   f.Values,
-			}
-			if f.Type == "reference" {
-				pf.TargetAPI = ResourcePath(f.Target)
-				if t, ok := entityByName[f.Target]; ok {
-					pf.TargetLabel = t.Label
-				}
-			}
-			createForm.Fields = append(createForm.Fields, pf)
-			editForm.Fields = append(editForm.Fields, pf)
+		for _, page := range ec.Pages {
+			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName))
 		}
-		frontend.Pages = append(frontend.Pages, createForm, editForm)
 	}
 
 	ordered, err := orderTablesByFK(tables)
@@ -148,13 +99,47 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, opts LowerOptions) (*
 	return backend, frontend, nil
 }
 
-func hasPattern(e bir.Entity, name string) bool {
-	for _, p := range e.Patterns {
-		if p == name {
-			return true
-		}
+func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity) tir.Page {
+	out := tir.Page{
+		Kind:   page.Kind,
+		Entity: page.Entity,
+		Label:  page.Label,
+		Path:   page.Path,
+		API:    page.API,
+		Search: page.Search,
 	}
-	return false
+	for _, colName := range page.ListColumns {
+		f := findField(e, colName)
+		if f == nil {
+			continue
+		}
+		out.Columns = append(out.Columns, tir.PageCol{
+			Name:  f.Name,
+			Label: fieldLabel(*f),
+			Type:  f.Type,
+		})
+	}
+	for _, fname := range page.FormFields {
+		f := findField(e, fname)
+		if f == nil {
+			continue
+		}
+		pf := tir.PageField{
+			Name:     f.Name,
+			Label:    fieldLabel(*f),
+			Type:     f.Type,
+			Required: f.Required,
+			Values:   f.Values,
+		}
+		if f.Type == "reference" {
+			pf.TargetAPI = ResourcePath(f.Target)
+			if t, ok := entityByName[f.Target]; ok {
+				pf.TargetLabel = t.Label
+			}
+		}
+		out.Fields = append(out.Fields, pf)
+	}
+	return out
 }
 
 func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {

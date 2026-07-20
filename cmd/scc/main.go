@@ -7,8 +7,6 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/render"
-	_ "github.com/Alan/SoftwareCompiler/internal/render/laravel"
-	_ "github.com/Alan/SoftwareCompiler/internal/render/vue"
 )
 
 func main() {
@@ -70,6 +68,7 @@ func main() {
 		}
 		fmt.Printf("compiled %s → %s\n", input, output)
 		fmt.Printf("  entities:  %d\n", len(res.Business.Entities))
+		fmt.Printf("  expanded:  %d\n", len(res.Capability.Entities))
 		fmt.Printf("  tables:    %d\n", len(res.Backend.Schema.Tables))
 		fmt.Printf("  pages:     %d\n", len(res.Frontend.Pages))
 		fmt.Printf("  backend:   %s\n", res.Backend.Target)

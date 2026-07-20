@@ -17,8 +17,9 @@
 Business IR (YAML)
   → NormalizePass（list_columns / form_fields 约定）
   → RelationPass（配对校验 + Enrichment：table / FK 列名）
-  → LowerToTargetPass（portable Backend + Frontend IR）
-  → backend.ir.yaml + frontend.ir.yaml
+  → ExpandPass（Pattern Registry → Capability IR）
+  → LowerToTargetPass（BIR + Enrichment + Capability IR → Target IR）
+  → capability.ir.yaml + backend.ir.yaml + frontend.ir.yaml
   → Renderer Registry → Laravel / Vue Renderer
   → output/backend + output/frontend
 ```
@@ -40,6 +41,7 @@ go run ./cmd/scc compile examples/crm -o output
 | 层 | 允许 | 禁止 |
 |----|------|------|
 | Business IR | 实体、字段、`reference`/`collection`、pattern、呈现提示 | 表名、FK 列名、ORM、校验 DSL、框架名 |
+| Capability IR | endpoint / page / menu / api 语义意图；逻辑实体名与字段名 | 物理表名/列名、框架词法 |
 | Target IR | schema / resource / endpoint / page / api（语义类型） | `apiResource`、`fillable`、`exists:…`、`foreignId`、TDesign 控件名 |
 | Renderer / templates | 框架 DSL、物理列映射、图标映射 | 回读 Business IR |
 
@@ -63,10 +65,22 @@ go run ./cmd/scc compile examples/crm -o output
 - `reference` 字段 `customer` → 物理列 `customer_id`（Enrichment / Lower）
 - `list_columns` / `form_fields` 默认取全部 fields
 
+## Capability IR（MVP）
+
+Pattern Expand 产物，落盘到 `output/ir/capability.ir.yaml`。Schema：[`schemas/capability.ir.schema.yaml`](../../schemas/capability.ir.schema.yaml)。Golden：[`testdata/crm/capability.ir.yaml`](../../testdata/crm/capability.ir.yaml)。
+
+| 能力 | 支持 |
+|------|------|
+| Pattern | `crud` → endpoints / pages / menus / apis + `emit_schema` |
+| 物理名 | 不含；Lower 阶段注入 Enrichment |
+
+实现：[`internal/capir/`](../../internal/capir/)、[`internal/pattern/`](../../internal/pattern/)、[`internal/pass/expand.go`](../../internal/pass/expand.go)。
+
 ## Target IR（MVP，可移植）
 
 中间产物落盘到 `output/ir/`：
 
+- `capability.ir.yaml` — Pattern 展开后的可移植能力语义
 - `backend.ir.yaml` — `schema.tables` / `resources` / `endpoints`（含结构化 validation）
 - `frontend.ir.yaml` — `menus` / `pages` / `apis`
 

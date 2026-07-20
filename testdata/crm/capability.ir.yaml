@@ -1,0 +1,109 @@
+version: "0.1"
+app:
+    name: crm
+    title: CRM
+entities:
+    - entity: Customer
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Customer
+          style: rest_resource
+          path: customers
+          parameter: customer
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: customers
+          entity: Customer
+          base: /api/customers
+      menus:
+        - title: 客户
+          path: /customers
+          icon: entity
+      pages:
+        - kind: list
+          entity: Customer
+          label: 客户
+          path: /customers
+          api: customers
+          search: name
+          list_columns:
+            - name
+            - phone
+            - level
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/create
+          api: customers
+          form_fields:
+            - name
+            - phone
+            - level
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/:id/edit
+          api: customers
+          form_fields:
+            - name
+            - phone
+            - level
+    - entity: Contact
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Contact
+          style: rest_resource
+          path: contacts
+          parameter: contact
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: contacts
+          entity: Contact
+          base: /api/contacts
+      menus:
+        - title: 联系人
+          path: /contacts
+          icon: entity
+      pages:
+        - kind: list
+          entity: Contact
+          label: 联系人
+          path: /contacts
+          api: contacts
+          search: name
+          list_columns:
+            - name
+            - email
+            - customer
+        - kind: form
+          entity: Contact
+          label: 联系人
+          path: /contacts/create
+          api: contacts
+          form_fields:
+            - name
+            - email
+            - customer
+        - kind: form
+          entity: Contact
+          label: 联系人
+          path: /contacts/:id/edit
+          api: contacts
+          form_fields:
+            - name
+            - email
+            - customer

@@ -2,16 +2,15 @@ package bir
 
 import (
 	"fmt"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/pattern"
 )
 
 var allowedFieldTypes = map[string]bool{
 	"string":    true,
 	"enum":      true,
 	"reference": true,
-}
-
-var allowedPatterns = map[string]bool{
-	"crud": true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -48,8 +47,9 @@ func Validate(doc *Document) error {
 			return fmt.Errorf("%s (%s).patterns must not be empty", path, e.Name)
 		}
 		for _, p := range e.Patterns {
-			if !allowedPatterns[p] {
-				return fmt.Errorf("%s (%s).patterns: unsupported %q (allowed: crud)", path, e.Name, p)
+			if !pattern.DefaultRegistry().IsKnown(p) {
+				allowed := strings.Join(pattern.DefaultRegistry().KnownNames(), ", ")
+				return fmt.Errorf("%s (%s).patterns: unsupported %q (allowed: %s)", path, e.Name, p, allowed)
 			}
 		}
 		if len(e.Fields) == 0 {

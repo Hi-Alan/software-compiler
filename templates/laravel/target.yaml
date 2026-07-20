@@ -1,0 +1,7 @@
+name: laravel
+kind: backend
+skeleton: skeleton
+overlays: overlays
+driver: laravel
+globals:
+  - php

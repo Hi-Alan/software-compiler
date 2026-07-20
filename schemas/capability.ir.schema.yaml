@@ -1,0 +1,76 @@
+# Capability IR Schema (MVP subset)
+# Pattern Expand output — portable semantic capabilities before Target IR Lower.
+
+type: object
+required: [version, app, entities]
+properties:
+  version:
+    type: string
+  app:
+    type: object
+    required: [name, title]
+    properties:
+      name: { type: string }
+      title: { type: string }
+  entities:
+    type: array
+    items:
+      type: object
+      required: [entity, patterns, emit_schema]
+      properties:
+        entity: { type: string }
+        patterns:
+          type: array
+          items: { type: string }
+        emit_schema: { type: boolean }
+        endpoints:
+          type: array
+          items:
+            type: object
+            required: [resource, style, path, parameter, actions]
+            properties:
+              resource: { type: string }
+              style: { type: string, enum: [rest_resource] }
+              path: { type: string }
+              parameter: { type: string }
+              actions:
+                type: array
+                items:
+                  type: string
+                  enum: [list, create, get, update, delete]
+        apis:
+          type: array
+          items:
+            type: object
+            required: [name, entity, base]
+            properties:
+              name: { type: string }
+              entity: { type: string }
+              base: { type: string }
+        menus:
+          type: array
+          items:
+            type: object
+            required: [title, path, icon]
+            properties:
+              title: { type: string }
+              path: { type: string }
+              icon: { type: string }
+        pages:
+          type: array
+          items:
+            type: object
+            required: [kind, entity, label, path, api]
+            properties:
+              kind: { type: string, enum: [list, form] }
+              entity: { type: string }
+              label: { type: string }
+              path: { type: string }
+              api: { type: string }
+              search: { type: string }
+              list_columns:
+                type: array
+                items: { type: string }
+              form_fields:
+                type: array
+                items: { type: string }

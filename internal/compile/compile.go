@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
+	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/render"
-	_ "github.com/Alan/SoftwareCompiler/internal/render/laravel" // register laravel
-	_ "github.com/Alan/SoftwareCompiler/internal/render/vue"     // register vue-tdesign
+	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
@@ -25,9 +26,10 @@ type Options struct {
 
 // Result holds compile artifacts.
 type Result struct {
-	Business *bir.Document
-	Backend  *tir.BackendIR
-	Frontend *tir.FrontendIR
+	Business   *bir.Document
+	Capability *capir.Document
+	Backend    *tir.BackendIR
+	Frontend   *tir.FrontendIR
 }
 
 // Run loads Business IR, runs passes, writes Target IR, and renders code.
@@ -42,6 +44,10 @@ func Run(opts Options) (*Result, error) {
 		opts.FrontendTarget = "vue-tdesign"
 	}
 
+	if err := pipeline.DiscoverTargets(opts.TemplatesDir); err != nil {
+		return nil, fmt.Errorf("discover targets: %w", err)
+	}
+
 	backendRenderer, err := render.LookupBackend(opts.BackendTarget)
 	if err != nil {
 		return nil, err
@@ -51,24 +57,12 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	doc, err := bir.LoadFromDir(opts.InputDir)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := pass.NormalizePass(doc); err != nil {
-		return nil, fmt.Errorf("normalize: %w", err)
-	}
-	enr, err := pass.RelationPass(doc)
-	if err != nil {
-		return nil, fmt.Errorf("relation: %w", err)
-	}
-	backend, frontend, err := pass.LowerToTargetPass(doc, enr, pass.LowerOptions{
+	doc, cap, backend, frontend, err := runPasses(opts.InputDir, pass.LowerOptions{
 		BackendTarget:  opts.BackendTarget,
 		FrontendTarget: opts.FrontendTarget,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("lower: %w", err)
+		return nil, err
 	}
 
 	// Fresh output each run so migrations / views don't accumulate.
@@ -78,6 +72,9 @@ func Run(opts Options) (*Result, error) {
 
 	irDir := filepath.Join(opts.OutputDir, "ir")
 	if err := os.MkdirAll(irDir, 0o755); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "capability.ir.yaml"), cap); err != nil {
 		return nil, err
 	}
 	if err := writeYAML(filepath.Join(irDir, "backend.ir.yaml"), backend); err != nil {
@@ -97,7 +94,19 @@ func Run(opts Options) (*Result, error) {
 		return nil, fmt.Errorf("%s render: %w", opts.FrontendTarget, err)
 	}
 
-	return &Result{Business: doc, Backend: backend, Frontend: frontend}, nil
+	return &Result{Business: doc, Capability: cap, Backend: backend, Frontend: frontend}, nil
+}
+
+// ExpandOnly runs through Expand Pass and returns Capability IR (for tests).
+func ExpandOnly(inputDir string) (*capir.Document, error) {
+	doc, err := bir.LoadFromDir(inputDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := pass.NormalizePass(doc); err != nil {
+		return nil, err
+	}
+	return pass.ExpandPass(doc, pattern.DefaultRegistry())
 }
 
 // LowerOnly runs passes and returns Target IR without rendering (for tests).
@@ -107,21 +116,35 @@ func LowerOnly(inputDir string) (*tir.BackendIR, *tir.FrontendIR, error) {
 
 // LowerOnlyWithTargets runs passes with explicit target names.
 func LowerOnlyWithTargets(inputDir, backendTarget, frontendTarget string) (*tir.BackendIR, *tir.FrontendIR, error) {
-	doc, err := bir.LoadFromDir(inputDir)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := pass.NormalizePass(doc); err != nil {
-		return nil, nil, err
-	}
-	enr, err := pass.RelationPass(doc)
-	if err != nil {
-		return nil, nil, err
-	}
-	return pass.LowerToTargetPass(doc, enr, pass.LowerOptions{
+	_, _, backend, frontend, err := runPasses(inputDir, pass.LowerOptions{
 		BackendTarget:  backendTarget,
 		FrontendTarget: frontendTarget,
 	})
+	return backend, frontend, err
+}
+
+func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, error) {
+	doc, err := bir.LoadFromDir(inputDir)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if err := pass.NormalizePass(doc); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	enr, err := pass.RelationPass(doc)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	reg := pattern.DefaultRegistry()
+	cap, err := pass.ExpandPass(doc, reg)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("expand: %w", err)
+	}
+	backend, frontend, err := pass.LowerToTargetPass(doc, enr, cap, opts)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("lower: %w", err)
+	}
+	return doc, cap, backend, frontend, nil
 }
 
 func writeYAML(path string, v any) error {

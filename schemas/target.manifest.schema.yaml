@@ -1,0 +1,37 @@
+# Target manifest schema (informative)
+# Declares how a templates/<target>/ bundle is rendered by the pipeline engine.
+
+type: object
+required: [name, kind, skeleton, overlays]
+properties:
+  name:
+    type: string
+    description: CLI target name (--backend / --frontend)
+  kind:
+    type: string
+    enum: [backend, frontend]
+  skeleton:
+    type: string
+    description: Relative path under templates/<target>/
+  overlays:
+    type: string
+    description: Relative path under templates/<target>/
+  driver:
+    type: string
+    description: Built-in pipeline driver id (e.g. laravel, vue-tdesign)
+  globals:
+    type: array
+    items:
+      type: string
+      enum: [php, vue]
+    description: Which shared Jet helper bundles to register
+  steps:
+    type: array
+    description: Declarative pipeline steps (alternative to driver)
+    items:
+      type: object
+      required: [op]
+      properties:
+        op:
+          type: string
+        id: { type: string }

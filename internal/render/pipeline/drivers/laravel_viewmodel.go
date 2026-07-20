@@ -1,10 +1,8 @@
-package laravel
+package drivers
 
 import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
-
-// Laravel-specific view models derived from portable BackendIR.
 
 type viewModel struct {
 	App          tir.AppMeta
@@ -25,7 +23,7 @@ type migTable struct {
 
 type migColumn struct {
 	Name       string
-	Type       string // string | enum | foreignId | timestamp | id — registry key
+	Type       string
 	Nullable   bool
 	EnumValues []string
 	FKTable    string
@@ -41,7 +39,7 @@ type modelVM struct {
 
 type modelRelationVM struct {
 	Name  string
-	Type  string // hasMany | belongsTo
+	Type  string
 	Model string
 	FK    string
 }

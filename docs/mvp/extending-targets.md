@@ -11,9 +11,26 @@
 | Business IR / schemas/business | 通常否 |
 | portable Target IR (`internal/tir`) | **仅当语义不足**（新 column type、新 page kind 等） |
 | Lower (`internal/pass/lower.go`) | 仅当需产出新语义字段 |
-| **Renderer + templates + `registry.yaml`** | **是（主路径）** |
+| **Renderer + templates + `target.yaml` + `registry.yaml`** | **是（主路径）** |
 
-框架 DSL（Eloquent、Validation 字符串、UI 组件库）只允许出现在 Renderer / templates。
+框架 DSL（Eloquent、Validation 字符串、UI 组件库）只允许出现在 templates（Jet overlays / skeleton）。
+
+## 通用 Pipeline Renderer（已实现）
+
+所有 Target 由 [`internal/render/pipeline/`](../internal/render/pipeline/) 统一渲染；`scc compile` 启动时扫描 `templates/*/target.yaml` 并自动注册（**无需 blank import**）。
+
+| 文件 | 作用 |
+|------|------|
+| `templates/<target>/target.yaml` | 声明 `name`、`kind`、`skeleton`、`overlays`、`driver`、`globals` |
+| `templates/<target>/overlays/registry.yaml` | 语义键 → Jet 碎片 |
+| `templates/<target>/overlays/*.jet` | 生成代码碎片与顶层模板 |
+
+官方 Target manifest：
+
+- [`templates/laravel/target.yaml`](../../templates/laravel/target.yaml) — `driver: laravel`
+- [`templates/vue/target.yaml`](../../templates/vue/target.yaml) — `driver: vue-tdesign`
+
+Schema（informative）：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
 
 ## 在现有 Target 上扩展（不改 Go）
 
@@ -39,39 +56,37 @@
 
 ## 检查清单：新增后端 Target（例：nestjs）
 
-1. **实现 Renderer**
-   - 新建包，例如 `internal/render/nestjs/`
-   - 实现 `render.BackendRenderer`：
-     ```go
-     type Renderer struct{}
-     func (Renderer) Name() string { return "nestjs" }
-     func (Renderer) Render(ir *tir.BackendIR, outDir, templatesRoot string) error { ... }
+1. **模板资产 + manifest**
+   - 添加 `templates/nestjs/{skeleton,overlays,target.yaml}`
+   - `target.yaml` 示例：
+     ```yaml
+     name: nestjs
+     kind: backend
+     skeleton: skeleton
+     overlays: overlays
+     driver: nestjs   # 需在 pipeline/drivers/ 实现，或改用 steps（待实现）
+     globals: []
      ```
-   - 在 `init()` 中调用 `render.RegisterBackend(&Renderer{})`
+   - overlay 使用 Jet（`*.jet`）+ `registry.yaml` 碎片注册
+
+2. **Driver（仅当现有 driver 不够用）**
+   - 在 [`internal/render/pipeline/drivers/`](../internal/render/pipeline/drivers/) 增加 `nestjs.go` 并注册到 [`engine.go`](../internal/render/pipeline/engine.go) 的 `switch`
+   - 或等待声明式 `steps:` 管线（`ops.go`）成熟后完全免 Go
    - 从 portable IR **本地派生**框架 view-model（勿把 Nest 装饰器写进 TIR）
 
-2. **模板资产**
-   - 添加 `templates/nestjs/{skeleton,overlays}/`
-   - 目录约定与 Laravel 相同：`render.TargetPaths(templatesRoot, "nestjs")`
-   - MVP 官方 Target 的 overlay 使用 Jet（`*.jet`）+ `registry.yaml` 碎片注册；其他 Target 可自选模板技术，只要实现 `Render` 契约即可
+3. **CLI**
+   - `scc compile … --backend nestjs`（discover 自动注册，无需改 `compile.go`）
 
-3. **注册进编译管线**
-   - 在 `internal/compile/compile.go`（或 CLI）增加 blank import：
-     `_ "github.com/Alan/SoftwareCompiler/internal/render/nestjs"`
-
-4. **CLI**
-   - `scc compile … --backend nestjs`（无需改 CLI 解析逻辑，只要已注册）
-
-5. **验证**
+4. **验证**
    - `go test ./...`
    - `go run ./cmd/scc compile examples/crm -o /tmp/out --backend nestjs`
    - 未知名应报错：`--backend does-not-exist`
 
 ## 检查清单：新增前端 Target（例：react）
 
-同上，实现 `render.FrontendRenderer`，`Name()` 返回如 `react`，注册 `RegisterFrontend`，模板放 `templates/react/`，使用 `--frontend react`。
+同上：添加 `templates/react/target.yaml`（`kind: frontend`），skeleton/overlays/registry；必要时在 `pipeline/drivers/` 增加 driver。使用 `--frontend react`。
 
-抽象 `menus.icon`（如 `entity`）在 Renderer 内映射到具体图标库名称。
+抽象 `menus.icon`（如 `entity`）在 driver 或模板 helper 内映射到具体图标库名称。
 
 ## 何时扩展 TIR（而不是只写 Renderer）
 
