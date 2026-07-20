@@ -6,14 +6,16 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 )
 
-func TestRenderPathTimestamp(t *testing.T) {
-	got, err := pipeline.RenderPath("migrations/{{ timestamp }}_create_{{ table.name }}_table.php", map[string]any{
-		"table": map[string]any{"name": "customers"},
+func TestExpandPath(t *testing.T) {
+	got, err := pipeline.ExpandPathForTest("migrations/{{timestamp}}_create_{{table}}_table.php", map[string]string{
+		"timestamp": "20260101120000",
+		"table":     "customers",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) < 20 {
-		t.Fatalf("unexpected path: %q", got)
+	want := "migrations/20260101120000_create_customers_table.php"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
 	}
 }

@@ -11,93 +11,122 @@
 | Business IR / schemas/business | 通常否 |
 | portable Target IR (`internal/tir`) | **仅当语义不足**（新 column type、新 page kind 等） |
 | Lower (`internal/pass/lower.go`) | 仅当需产出新语义字段 |
-| **Renderer + templates + `target.yaml` + `registry.yaml`** | **是（主路径）** |
+| **templates + `target.yaml` + `registry.yaml`** | **是（主路径）** |
 
-框架 DSL（Eloquent、Validation 字符串、UI 组件库）只允许出现在 templates（Jet overlays / skeleton）。
+框架 DSL（Eloquent、Validation、UI 组件库）只允许出现在 templates（Jet overlays / skeleton）。
 
-## 通用 Pipeline Renderer（已实现）
+---
 
-所有 Target 由 [`internal/render/pipeline/`](../internal/render/pipeline/) 统一渲染；`scc compile` 启动时扫描 `templates/*/target.yaml` 并自动注册（**无需 blank import**）。
+## 扩展模式（已落地）
 
-| 文件 | 作用 |
-|------|------|
-| `templates/<target>/target.yaml` | 声明 `name`、`kind`、`skeleton`、`overlays`、`driver`、`globals` |
-| `templates/<target>/overlays/registry.yaml` | 语义键 → Jet 碎片 |
-| `templates/<target>/overlays/*.jet` | 生成代码碎片与顶层模板 |
+```text
+Target IR
+    → 通用 CRUD Driver（pipeline steps 解释器）
+    → templates/<name>/{target.yaml, skeleton, overlays}
+    → output/
+```
 
-官方 Target manifest：
+| 层 | 谁维护 | 改什么 |
+|----|--------|--------|
+| **通用 Driver** | 厂商（[`internal/render/pipeline/`](../../internal/render/pipeline/)） | `copy_skeleton` / `backend_crud` / `frontend_crud` 等封闭 op |
+| **templates/\<name\>/** | Target 作者 | 路径、Jet、registry、skeleton |
+| **专用 L2 Driver** | 仅复杂异构时 | 新 Go 配方（非常态；须说明为何 generic 不够） |
 
-- [`templates/laravel/target.yaml`](../../templates/laravel/target.yaml) — `driver: laravel`
-- [`templates/vue/target.yaml`](../../templates/vue/target.yaml) — `driver: vue-tdesign`
+`scc compile` 启动时 [`DiscoverTargets`](../../internal/render/pipeline/discover.go) 扫描 `templates/*/target.yaml` 并自动注册（**无需 blank import**）。
 
-Schema（informative）：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
+官方证明物：
+
+- [`templates/laravel/target.yaml`](../../templates/laravel/target.yaml) — `driver: generic` + `backend_crud`
+- [`templates/vue/target.yaml`](../../templates/vue/target.yaml) — `driver: generic` + `frontend_crud`
+
+Schema：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
+
+### `target.yaml` 形状
+
+```yaml
+name: nestjs                 # --backend / --frontend 名
+kind: backend                # backend | frontend
+skeleton: skeleton
+overlays: overlays
+driver: generic
+globals: []                  # php | vue（Jet helpers）
+steps:
+  - op: copy_skeleton
+  - op: backend_crud         # 或 frontend_crud
+    paths:
+      migration: "src/migrations/{{timestamp}}_{{index}}_{{table}}.ts"
+      model: "src/models/{{model}}.ts"
+      # … 按需覆盖默认路径
+```
+
+封闭 op（MVP）：
+
+| op | 作用 |
+|----|------|
+| `copy_skeleton` | 复制 skeleton → outDir |
+| `backend_crud` | REST CRUD：表 / 模型 / 校验 / 控制器 / 路由（路径由 `paths` 配置） |
+| `frontend_crud` | list/form/api/router/menu（路径与 `icons` 可配置） |
+
+---
 
 ## 在现有 Target 上扩展（不改 Go）
 
-官方 laravel / vue overlays 使用 **配置驱动碎片组合**：
-
-1. 在 `templates/<target>/overlays/` 下新增碎片（如 `methods/export.php.jet`、`fields/money/form_item.vue.jet`）
+1. 在 `templates/<target>/overlays/` 下新增 Jet 碎片
 2. 在同目录 [`registry.yaml`](../../templates/laravel/overlays/registry.yaml) 注册语义键 → 碎片路径
-3. 重新编译；**无需修改 Go**
+3. 重新 `scc compile`
 
 | registry 段 | 驱动源 | 作用 |
 |-------------|--------|------|
-| `actions` / `action_methods` | `endpoints[].actions` | Controller method 碎片 + 路由 `only` 方言名 |
-| `columns` | schema 列派生类型 | Migration 列碎片 |
-| `constraints` | `validation.*.constraints[].kind` | Form Request 规则碎片 |
-| `widgets` / `field_*` | `pages[].fields[].type` | Vue 表单控件与 setup 碎片 |
+| `actions` / `action_methods` | `endpoints[].actions` | Controller method 碎片 + 路由方言名 |
+| `columns` | schema 列类型 | Migration 列碎片 |
+| `constraints` | validation constraints | Form Request 规则碎片 |
+| `widgets` / `field_*` | `pages[].fields[].type` | 表单控件与 setup 碎片 |
 
-引擎在组合前会 **Resolve + Preflight**：未注册或文件缺失时以 `scc overlay:` 前缀报错并列出已知键。
-
-新增 endpoint action 或字段类型时：
-
-- **仅目标框架表现变化** → 只加碎片 + registry 行
+- **仅目标框架表现变化** → 只加碎片 + registry
 - **可移植语义（多 Target 共用）** → 先扩展 TIR / Lower，再为各 Target 补 registry
 
-## 检查清单：新增后端 Target（例：nestjs）
+---
 
-1. **模板资产 + manifest**
-   - 添加 `templates/nestjs/{skeleton,overlays,target.yaml}`
-   - `target.yaml` 示例：
-     ```yaml
-     name: nestjs
-     kind: backend
-     skeleton: skeleton
-     overlays: overlays
-     driver: nestjs   # 需在 pipeline/drivers/ 实现，或改用 steps（待实现）
-     globals: []
-     ```
-   - overlay 使用 Jet（`*.jet`）+ `registry.yaml` 碎片注册
+## 检查清单：新增 Target（同构 CRUD，不改 Go）
 
-2. **Driver（仅当现有 driver 不够用）**
-   - 在 [`internal/render/pipeline/drivers/`](../internal/render/pipeline/drivers/) 增加 `nestjs.go` 并注册到 [`engine.go`](../internal/render/pipeline/engine.go) 的 `switch`
-   - 或等待声明式 `steps:` 管线（`ops.go`）成熟后完全免 Go
-   - 从 portable IR **本地派生**框架 view-model（勿把 Nest 装饰器写进 TIR）
+以假想 `nestjs` 后端为例（**不必**落盘本仓库）：
 
-3. **CLI**
-   - `scc compile … --backend nestjs`（discover 自动注册，无需改 `compile.go`）
+1. 复制 `templates/laravel/` → `templates/nestjs/`
+2. 改 `target.yaml`：`name: nestjs`，调整 `paths` 与 `globals`
+3. 重写 `skeleton/` 与 `overlays/*.jet` + `registry.yaml`（Nest/TS 词法）
+4. `scc compile examples/crm -o /tmp/out --backend nestjs`
+5. discover 自动注册；**无需**改 `compile.go`、**无需**新 `driverX.go`
 
-4. **验证**
-   - `go test ./...`
-   - `go run ./cmd/scc compile examples/crm -o /tmp/out --backend nestjs`
-   - 未知名应报错：`--backend does-not-exist`
+前端同理：复制 `templates/vue/`，改 `frontend_crud` 的 `paths` / `icons`。
 
-## 检查清单：新增前端 Target（例：react）
+---
 
-同上：添加 `templates/react/target.yaml`（`kind: frontend`），skeleton/overlays/registry；必要时在 `pipeline/drivers/` 增加 driver。使用 `--frontend react`。
+## 何时需要专用 L2 Driver（升 Go）
 
-抽象 `menus.icon`（如 `entity`）在 driver 或模板 helper 内映射到具体图标库名称。
+仅当 **generic CRUD 编排不够** 时再写专用配方（并登记理由）：
 
-## 何时扩展 TIR（而不是只写 Renderer）
+| 信号 | 例子 |
+|------|------|
+| 编排与 REST CRUD 不同构 | GraphQL schema 优先、gRPC、事件溯源 |
+| 需跨 IR 图算法 / 多遍分析 | 超出 FK 拓扑的依赖分析 |
+| 需嵌入外部 codegen | `protoc`、框架 AST 管道 |
+| steps 开始堆框架专名伪指令 | 说明该升 L2，而不是膨胀通用 op |
 
-仅当多个 Target 都需要同一语义时，例如：
+**纪律：** 禁止「每个 UI 库 / 后端框架一个私有 Go 文件」回潮；优先扩 **通用** op 或改 templates。
+
+---
+
+## 何时扩展 TIR
+
+仅当多个 Target 需要同一**可移植语义**时：
 
 - 新字段类型（`money`、`datetime`）
-- 新 endpoint style（非 `rest_resource`）
-- 新 page kind（`detail`、`dashboard`）
+- 新 endpoint style / page kind
 
-流程：先改 `internal/tir` + schemas + Lower + golden，再让各 Renderer 消费。
+流程：改 `internal/tir` + schemas + Lower + golden，再为各 Target 补 overlays。
 
-## Stub 验证（本仓库）
+---
 
-`internal/render/registry_test.go` 用临时 stub renderer 验证注册表查找与未知 target 报错，证明扩展点不依赖改 `compile.Run` 的 if-else。
+## Stub 验证
+
+`internal/render/registry_test.go` 与 `internal/render/pipeline/discover_test.go` 验证注册表与 manifest 发现，不依赖 per-Target blank import。

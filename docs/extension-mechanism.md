@@ -25,7 +25,7 @@
 
 | 层 | 客户改什么 | 今日 MVP | 完整系统目标 |
 |----|-----------|----------|--------------|
-| **Render** | 模板碎片 + `registry.yaml`；或新 Target 的 `target.yaml` | **已可用**（通用 [`pipeline/`](../internal/render/pipeline/) + manifest 自动发现） | 配置驱动 steps + 可选 WASM 插件 |
+| **Render** | 模板 + `target.yaml` steps + `registry.yaml` | **已可用**（通用 CRUD driver + discover） | 细粒度 steps 动词表扩展；可选 WASM |
 | **业务 Pattern（POEA）** | 实体上的 `patterns: [...]` | **L2 内置 Go Expand**（`crud`；[`internal/pattern/`](../internal/pattern/)） | 分层 Registry + L1 声明式 YAML |
 | **Interaction Pattern** | PS 上的 `interaction: ...` | **未接线**（文档与样例已有） | 独立 Interaction Registry + Expand |
 
@@ -81,11 +81,13 @@ flowchart TB
 
 **边界：** 若多个 Target 都需要同一**可移植语义**（新字段类型 `money`、新 page kind `detail`），应先扩展 TIR + Lower，再为各 Target 补 registry。
 
-### 2.2 新增 Target
+### 2.2 新增 Target（同构 CRUD：不改 Go）
 
 1. 添加 `templates/<target>/{skeleton,overlays,target.yaml}`（见 [`schemas/target.manifest.schema.yaml`](../schemas/target.manifest.schema.yaml)）
-2. `scc compile` 通过 [`pipeline.DiscoverTargets`](../internal/render/pipeline/discover.go) 自动注册；**无需** blank import
-3. 官方 driver（`laravel`、`vue-tdesign`）在 [`pipeline/drivers/`](../internal/render/pipeline/drivers/)；新 Target 可复用 driver 或追加 driver / 未来 `steps:` 声明式管线
+2. `driver: generic` + `steps:`（`copy_skeleton` + `backend_crud` 或 `frontend_crud`）；路径在 yaml 中覆盖
+3. [`pipeline.DiscoverTargets`](../internal/render/pipeline/discover.go) 自动注册；**无需** blank import、**无需** Target 专用 Go
+
+官方 laravel / vue-tdesign 已用此模式证明。复杂异构再升专用 L2 driver（判据见 [extending-targets.md](mvp/extending-targets.md)）。
 
 ### 2.3 未来：WASM 动态加载（开放项）
 

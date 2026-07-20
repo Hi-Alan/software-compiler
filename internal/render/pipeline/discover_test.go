@@ -38,7 +38,10 @@ func TestLoadLaravelManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Name != "laravel" || m.Driver != "laravel" {
-		t.Fatalf("unexpected manifest: %+v", m)
+	if m.Name != "laravel" || m.Driver != "generic" {
+		t.Fatalf("unexpected manifest name/driver: %s / %s", m.Name, m.Driver)
+	}
+	if len(m.Steps) < 2 {
+		t.Fatalf("expected steps for generic driver, got %d", len(m.Steps))
 	}
 }

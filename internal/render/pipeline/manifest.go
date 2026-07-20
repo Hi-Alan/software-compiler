@@ -18,21 +18,14 @@ const (
 
 // Manifest describes a templates/<target>/ bundle.
 type Manifest struct {
-	Name      string   `yaml:"name"`
-	Kind      Kind     `yaml:"kind"`
-	Skeleton  string   `yaml:"skeleton"`
-	Overlays  string   `yaml:"overlays"`
-	Driver    string   `yaml:"driver,omitempty"`
-	Globals   []string `yaml:"globals,omitempty"`
-	Steps     []Step   `yaml:"steps,omitempty"`
-	Dir       string   `yaml:"-"` // absolute templates/<target> root
-}
-
-// Step is one declarative pipeline operation (future targets).
-type Step struct {
-	Op   string         `yaml:"op"`
-	ID   string         `yaml:"id,omitempty"`
-	Raw  map[string]any `yaml:",inline"`
+	Name     string   `yaml:"name"`
+	Kind     Kind     `yaml:"kind"`
+	Skeleton string   `yaml:"skeleton"`
+	Overlays string   `yaml:"overlays"`
+	Driver   string   `yaml:"driver,omitempty"`
+	Globals  []string `yaml:"globals,omitempty"`
+	Steps    []Step   `yaml:"steps,omitempty"`
+	Dir      string   `yaml:"-"` // absolute templates/<target> root
 }
 
 // LoadManifest reads templates/<targetDir>/target.yaml.
@@ -57,6 +50,10 @@ func LoadManifest(targetDir string) (*Manifest, error) {
 	}
 	if m.Driver == "" && len(m.Steps) == 0 {
 		return nil, fmt.Errorf("target manifest %s: driver or steps is required", path)
+	}
+	// generic driver without steps: inject default CRUD recipe
+	if len(m.Steps) == 0 && (m.Driver == "generic" || m.Driver == "") {
+		return nil, fmt.Errorf("target manifest %s: steps are required for driver generic", path)
 	}
 	m.Dir = targetDir
 	return &m, nil

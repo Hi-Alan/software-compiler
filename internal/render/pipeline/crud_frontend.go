@@ -1,4 +1,4 @@
-package drivers
+package pipeline
 
 import (
 	"fmt"
@@ -23,16 +23,40 @@ type formPageData struct {
 	WidgetsBody  string
 }
 
-// RenderVue renders Frontend IR using Vue templates (driver: vue-tdesign).
-func RenderVue(
+// FrontendCRUDPaths configures emit paths for the generic frontend CRUD recipe.
+type FrontendCRUDPaths struct {
+	List  string            `yaml:"list"`
+	Form  string            `yaml:"form"`
+	API   string            `yaml:"api"`
+	Routes string           `yaml:"routes"`
+	Menu  string            `yaml:"menu"`
+	Icons map[string]string `yaml:"icons"`
+}
+
+func defaultFrontendCRUDPaths() FrontendCRUDPaths {
+	return FrontendCRUDPaths{
+		List:   "src/views/{{entity}}List.vue",
+		Form:   "src/views/{{entity}}Form.vue",
+		API:    "src/api/{{name}}.ts",
+		Routes: "src/router/scc_routes.ts",
+		Menu:   "src/config/scc_menu.ts",
+		Icons:  map[string]string{"entity": "user"},
+	}
+}
+
+// renderFrontendCRUD emits list/form/api/router/menu from portable Frontend IR.
+func renderFrontendCRUD(
 	frontend *tir.FrontendIR,
 	outDir string,
-	skeletonDir, overlaysDir string,
 	tmpls *jet.Set,
 	reg *render.OverlayRegistry,
+	paths FrontendCRUDPaths,
 ) error {
-	if err := render.CopyDir(skeletonDir, outDir); err != nil {
-		return fmt.Errorf("copy skeleton: %w", err)
+	if paths.List == "" {
+		paths = defaultFrontendCRUDPaths()
+	}
+	if paths.Icons == nil {
+		paths.Icons = map[string]string{"entity": "user"}
 	}
 
 	var fieldTypes []string
@@ -50,7 +74,7 @@ func RenderVue(
 	menus := make([]tir.Menu, len(frontend.Menus))
 	copy(menus, frontend.Menus)
 	for i := range menus {
-		menus[i].Icon = mapIcon(menus[i].Icon)
+		menus[i].Icon = mapIcon(menus[i].Icon, paths.Icons)
 	}
 	menuIR := *frontend
 	menuIR.Menus = menus
@@ -74,7 +98,11 @@ func RenderVue(
 			}
 		}
 		if list != nil {
-			path := filepath.Join(outDir, "src/views", entity+"List.vue")
+			rel, err := expandPath(paths.List, map[string]string{"entity": entity})
+			if err != nil {
+				return err
+			}
+			path := filepath.Join(outDir, rel)
 			if err := render.ExecuteTemplate(tmpls, "list.vue.jet", path, list); err != nil {
 				return err
 			}
@@ -84,7 +112,11 @@ func RenderVue(
 			if err != nil {
 				return err
 			}
-			path := filepath.Join(outDir, "src/views", entity+"Form.vue")
+			rel, err := expandPath(paths.Form, map[string]string{"entity": entity})
+			if err != nil {
+				return err
+			}
+			path := filepath.Join(outDir, rel)
 			if err := render.ExecuteTemplate(tmpls, "form.vue.jet", path, data); err != nil {
 				return err
 			}
@@ -92,16 +124,20 @@ func RenderVue(
 	}
 
 	for _, api := range frontend.Apis {
-		path := filepath.Join(outDir, "src/api", api.Name+".ts")
+		rel, err := expandPath(paths.API, map[string]string{"name": api.Name, "entity": api.Entity})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "api.ts.jet", path, api); err != nil {
 			return err
 		}
 	}
 
-	if err := render.ExecuteTemplate(tmpls, "scc_routes.ts.jet", filepath.Join(outDir, "src/router/scc_routes.ts"), frontend); err != nil {
+	if err := render.ExecuteTemplate(tmpls, "scc_routes.ts.jet", filepath.Join(outDir, paths.Routes), frontend); err != nil {
 		return err
 	}
-	if err := render.ExecuteTemplate(tmpls, "scc_menu.ts.jet", filepath.Join(outDir, "src/config/scc_menu.ts"), &menuIR); err != nil {
+	if err := render.ExecuteTemplate(tmpls, "scc_menu.ts.jet", filepath.Join(outDir, paths.Menu), &menuIR); err != nil {
 		return err
 	}
 
@@ -167,11 +203,15 @@ func composeFieldKind(
 	return strings.Join(parts, sep), nil
 }
 
-func mapIcon(key string) string {
-	switch key {
-	case "entity", "":
-		return "user"
-	default:
-		return key
+func mapIcon(key string, icons map[string]string) string {
+	if key == "" {
+		key = "entity"
 	}
+	if v, ok := icons[key]; ok && v != "" {
+		return v
+	}
+	if key == "entity" {
+		return "user"
+	}
+	return key
 }

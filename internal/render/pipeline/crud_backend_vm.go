@@ -1,4 +1,4 @@
-package drivers
+package pipeline
 
 import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"

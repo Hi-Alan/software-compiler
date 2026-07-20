@@ -1,4 +1,4 @@
-package drivers
+package pipeline
 
 import (
 	"fmt"
@@ -12,18 +12,40 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
-// RenderLaravel renders Backend IR using Laravel templates (driver: laravel).
-func RenderLaravel(
+// BackendCRUDPaths configures emit paths for the generic backend CRUD recipe.
+// Placeholders: {{timestamp}}, {{index}}, {{table}}, {{model}}, {{entity}}, {{name}}, {{controller}}
+type BackendCRUDPaths struct {
+	Migration   string `yaml:"migration"`
+	Model       string `yaml:"model"`
+	FormRequest string `yaml:"form_request"`
+	APIResource string `yaml:"api_resource"`
+	Controller  string `yaml:"controller"`
+	Routes      string `yaml:"routes"`
+}
+
+func defaultBackendCRUDPaths() BackendCRUDPaths {
+	return BackendCRUDPaths{
+		Migration:   "database/migrations/{{timestamp}}_{{index}}_create_{{table}}_table.php",
+		Model:       "app/Models/{{model}}.php",
+		FormRequest: "app/Http/Requests/{{entity}}/{{name}}.php",
+		APIResource: "app/Http/Resources/{{name}}.php",
+		Controller:  "app/Http/Controllers/Api/{{controller}}.php",
+		Routes:      "routes/scc_api.php",
+	}
+}
+
+// renderBackendCRUD emits REST CRUD backend files from portable Backend IR.
+// Caller must have copied the skeleton and loaded overlays.
+func renderBackendCRUD(
 	backend *tir.BackendIR,
 	outDir string,
-	skeletonDir, overlaysDir string,
 	tmpls *jet.Set,
 	reg *render.OverlayRegistry,
+	paths BackendCRUDPaths,
 ) error {
-	if err := render.CopyDir(skeletonDir, outDir); err != nil {
-		return fmt.Errorf("copy skeleton: %w", err)
+	if paths.Migration == "" {
+		paths = defaultBackendCRUDPaths()
 	}
-
 	vm := buildViewModel(backend)
 
 	var allActions []string
@@ -120,29 +142,51 @@ func RenderLaravel(
 
 	ts := time.Now().UTC().Format("20060102150405")
 	for i, table := range vm.Tables {
-		migName := fmt.Sprintf("%s_%02d_create_%s_table.php", ts, i+1, table.Name)
-		path := filepath.Join(outDir, "database/migrations", migName)
+		rel, err := expandPath(paths.Migration, map[string]string{
+			"timestamp": ts,
+			"index":     fmt.Sprintf("%02d", i+1),
+			"table":     table.Name,
+		})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "migration.php.jet", path, table); err != nil {
 			return err
 		}
 	}
 
 	for _, model := range vm.Models {
-		path := filepath.Join(outDir, "app/Models", model.Name+".php")
+		rel, err := expandPath(paths.Model, map[string]string{"model": model.Name})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "model.php.jet", path, model); err != nil {
 			return err
 		}
 	}
 
 	for _, req := range vm.Requests {
-		path := filepath.Join(outDir, "app/Http/Requests", req.Entity, req.Name+".php")
+		rel, err := expandPath(paths.FormRequest, map[string]string{
+			"entity": req.Entity,
+			"name":   req.Name,
+		})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "form_request.php.jet", path, req); err != nil {
 			return err
 		}
 	}
 
 	for _, res := range vm.APIResources {
-		path := filepath.Join(outDir, "app/Http/Resources", res.Name+".php")
+		rel, err := expandPath(paths.APIResource, map[string]string{"name": res.Name})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "resource.php.jet", path, res); err != nil {
 			return err
 		}
@@ -157,13 +201,21 @@ func RenderLaravel(
 			"Controller": ctrl,
 			"Model":      model,
 		}
-		path := filepath.Join(outDir, "app/Http/Controllers/Api", ctrl.Name+".php")
+		rel, err := expandPath(paths.Controller, map[string]string{"controller": ctrl.Name})
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "controller.php.jet", path, data); err != nil {
 			return err
 		}
 	}
 
-	if err := render.ExecuteTemplate(tmpls, "scc_api.php.jet", filepath.Join(outDir, "routes/scc_api.php"), vm); err != nil {
+	routesRel := paths.Routes
+	if routesRel == "" {
+		routesRel = "routes/scc_api.php"
+	}
+	if err := render.ExecuteTemplate(tmpls, "scc_api.php.jet", filepath.Join(outDir, routesRel), vm); err != nil {
 		return err
 	}
 
