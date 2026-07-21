@@ -10,6 +10,9 @@ use SoftwareCompiler\SraLaravel\GrantSources\PropagationGrantSource;
 use SoftwareCompiler\SraLaravel\GrantSources\ResourceTypedGrantSource;
 use SoftwareCompiler\SraLaravel\GrantSources\RoleGrantSource;
 use SoftwareCompiler\SraLaravel\GrantSources\StakeholderGrantSource;
+use SoftwareCompiler\SraLaravel\Matrix\BouncerRoleAbilityMatrix;
+use SoftwareCompiler\SraLaravel\Matrix\GovernedRoleAbilityMatrix;
+use SoftwareCompiler\SraLaravel\Matrix\StaticRoleAbilityMatrix;
 use SoftwareCompiler\SraLaravel\Parent\ControlledByParent;
 use SoftwareCompiler\SraLaravel\SraAuthorizer;
 use SoftwareCompiler\SraLaravel\Stakeholders\CompositeStakeholderResolver;
@@ -23,7 +26,15 @@ use SoftwareCompiler\SraLaravel\WriteScope\AttributeWriteScopeBinding;
 /**
  * Compiles per-model declarative authz definitions into one SraAuthorizer.
  *
- * @phpstan-type DataRoleDef array{field: string, type?: string, abilities: list<string>}
+ * @phpstan-type DataRoleDef array{
+ *   field: string,
+ *   type?: string,
+ *   abilities?: list<string>,
+ *   admin?: 'off'|'overlay',
+ *   floor?: list<string>,
+ *   recommend?: list<string>,
+ *   ceiling?: list<string>
+ * }
  * @phpstan-type OrgScopeDef array{abilities: list<string>, department_column?: string, l1_role?: string}
  * @phpstan-type PropagateRule array{from: class-string, role: string, ability: string, parent_id: string}
  * @phpstan-type ControlledByParentDef array{parent: class-string, parent_id?: string}
@@ -209,12 +220,21 @@ final class AuthzCompiler
     private function compileDataRoles(string $model, array $dataRoles): array
     {
         $slots = [];
-        $matrix = [];
+        $governance = [];
+        $staticByRole = [];
+        $usesOverlay = false;
 
         foreach ($dataRoles as $role => $cfg) {
-            if (! isset($cfg['field'], $cfg['abilities']) || ! is_array($cfg['abilities'])) {
+            if (! isset($cfg['field']) || ! is_string($cfg['field'])) {
                 throw new InvalidAuthzDefinitionException(
-                    "data_roles.{$role} on [{$model}] requires field and abilities."
+                    "data_roles.{$role} on [{$model}] requires field."
+                );
+            }
+
+            $admin = $cfg['admin'] ?? 'off';
+            if (! in_array($admin, ['off', 'overlay'], true)) {
+                throw new InvalidAuthzDefinitionException(
+                    "data_roles.{$role} on [{$model}] admin must be off|overlay."
                 );
             }
 
@@ -222,12 +242,73 @@ final class AuthzCompiler
                 'field' => $cfg['field'],
                 'type' => $cfg['type'] ?? 'scalar',
             ];
-            $matrix[$role] = array_fill_keys(array_map('strval', $cfg['abilities']), true);
+
+            if ($admin === 'off') {
+                $abilities = $cfg['abilities'] ?? $cfg['floor'] ?? null;
+                if (! is_array($abilities) || $abilities === []) {
+                    throw new InvalidAuthzDefinitionException(
+                        "data_roles.{$role} on [{$model}] with admin=off requires abilities (or floor)."
+                    );
+                }
+                $list = array_map('strval', $abilities);
+                $staticByRole[$role] = array_fill_keys($list, true);
+                $governance[$role] = [
+                    'admin' => 'off',
+                    'floor' => $list,
+                    'recommend' => $list,
+                    'ceiling' => isset($cfg['ceiling']) && is_array($cfg['ceiling'])
+                        ? array_map('strval', $cfg['ceiling'])
+                        : null,
+                ];
+                continue;
+            }
+
+            $usesOverlay = true;
+            $floor = $cfg['floor'] ?? $cfg['abilities'] ?? null;
+            if (! is_array($floor) || $floor === []) {
+                throw new InvalidAuthzDefinitionException(
+                    "data_roles.{$role} on [{$model}] with admin=overlay requires floor (or abilities)."
+                );
+            }
+            $floorList = array_map('strval', $floor);
+            $recommend = isset($cfg['recommend']) && is_array($cfg['recommend'])
+                ? array_map('strval', $cfg['recommend'])
+                : $floorList;
+            $ceiling = isset($cfg['ceiling']) && is_array($cfg['ceiling'])
+                ? array_map('strval', $cfg['ceiling'])
+                : null;
+
+            $governance[$role] = [
+                'admin' => 'overlay',
+                'floor' => $floorList,
+                'recommend' => $recommend,
+                'ceiling' => $ceiling,
+            ];
+        }
+
+        if ($usesOverlay && ! $this->hooks->hasBouncerRoleAbilities()) {
+            throw new InvalidAuthzDefinitionException(
+                "data_roles with admin=overlay on [{$model}] require AuthzHooks::bouncerRoleAbilities."
+            );
         }
 
         $resolver = new DataRoleStakeholderResolver($slots);
+
+        if (! $usesOverlay) {
+            $matrix = new StaticRoleAbilityMatrix($staticByRole);
+            $viaBouncer = false;
+        } else {
+            $hooks = $this->hooks;
+            $adminMatrix = new BouncerRoleAbilityMatrix(
+                bouncerRoleAbilities: fn (string $roleName) => $hooks->bouncerRoleAbilities($roleName),
+                roleName: fn (string $modelClass, string $roleCode) => $hooks->dataRoleBouncerName($modelClass, $roleCode),
+            );
+            $matrix = new GovernedRoleAbilityMatrix($model, $governance, $adminMatrix);
+            $viaBouncer = true;
+        }
+
         $source = new ResourceTypedGrantSource(
-            inner: new DataRoleGrantSource($resolver, $matrix),
+            inner: new DataRoleGrantSource($resolver, $matrix, $model, $viaBouncer),
             resourceTypes: [$model],
         );
 

@@ -7,23 +7,36 @@ namespace SoftwareCompiler\SraLaravel\GrantSources;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
+use SoftwareCompiler\SraLaravel\Contracts\RoleAbilityMatrix;
 use SoftwareCompiler\SraLaravel\Contracts\StakeholderResolver;
+use SoftwareCompiler\SraLaravel\Matrix\StaticRoleAbilityMatrix;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
  * L2-E grants from dataRoles fixed slots (scalar / array fields on the model).
+ *
+ * Ability matrix may be static or governed (e.g. Bouncer template roles).
  */
 final class DataRoleGrantSource implements GrantSource
 {
+    private readonly RoleAbilityMatrix $matrix;
+
     /**
-     * @param  array<string, array<string, bool>>  $roleAbilities  role => ability => allowed
+     * @param  RoleAbilityMatrix|array<string, array<string, bool>>  $roleAbilities
+     * @param  class-string|null  $modelClass  preferred type for matrix lookup; else resource class
      */
     public function __construct(
         private readonly StakeholderResolver $resolver,
-        private readonly array $roleAbilities,
-    ) {}
+        RoleAbilityMatrix|array $roleAbilities,
+        private readonly ?string $modelClass = null,
+        private readonly bool $matrixViaBouncer = false,
+    ) {
+        $this->matrix = is_array($roleAbilities)
+            ? new StaticRoleAbilityMatrix($roleAbilities)
+            : $roleAbilities;
+    }
 
     public function name(): string
     {
@@ -51,14 +64,17 @@ final class DataRoleGrantSource implements GrantSource
         return new ExplainPath(
             path: ReasonCode::L2eUser,
             roleCode: $roles[0],
+            description: $this->matrixViaBouncer ? 'matrix via Bouncer' : null,
         );
     }
 
     public function describeSubjects(string $ability, mixed $target): array
     {
         $categories = [];
+        $modelClass = $this->resolveModelClass($target);
 
-        foreach ($this->roleAbilities as $role => $abilities) {
+        foreach ($this->roleCodes() as $role) {
+            $abilities = $this->matrix->abilitiesFor($modelClass, $role);
             if (! ($abilities[$ability] ?? false)) {
                 continue;
             }
@@ -66,7 +82,9 @@ final class DataRoleGrantSource implements GrantSource
             $categories[] = new SubjectCategory(
                 path: ReasonCode::L2eUser,
                 roleCode: $role,
-                description: "dataRoles slot {$role}",
+                description: $this->matrixViaBouncer
+                    ? "dataRoles slot {$role} (matrix via Bouncer)"
+                    : "dataRoles slot {$role}",
             );
         }
 
@@ -84,9 +102,11 @@ final class DataRoleGrantSource implements GrantSource
             return null;
         }
 
+        $modelClass = $this->resolveModelClass($target);
         $users = [];
 
-        foreach ($this->roleAbilities as $role => $abilities) {
+        foreach ($this->roleCodes() as $role) {
+            $abilities = $this->matrix->abilitiesFor($modelClass, $role);
             if (! ($abilities[$ability] ?? false)) {
                 continue;
             }
@@ -100,9 +120,11 @@ final class DataRoleGrantSource implements GrantSource
     public function compileScope(mixed $user, string $ability): ?Closure
     {
         $userId = $this->userId($user);
+        $modelClass = $this->modelClass ?? '';
         $clauses = [];
 
-        foreach ($this->roleAbilities as $role => $abilities) {
+        foreach ($this->roleCodes() as $role) {
+            $abilities = $this->matrix->abilitiesFor($modelClass, $role);
             if (! $this->roleGrantsAbility($abilities, $ability)) {
                 continue;
             }
@@ -119,7 +141,7 @@ final class DataRoleGrantSource implements GrantSource
             return null;
         }
 
-        return function (Builder $query) use ($userId, $clauses) {
+        return function (Builder $query) use ($userId, $clauses): void {
             foreach ($clauses as $slot) {
                 $field = $slot['field'];
                 $type = $slot['type'];
@@ -154,14 +176,41 @@ final class DataRoleGrantSource implements GrantSource
     private function matchingRoles(mixed $user, mixed $resource, string $ability): array
     {
         $matched = [];
+        $modelClass = $this->resolveModelClass($resource);
 
         foreach ($this->resolver->rolesOn($user, $resource) as $role) {
-            if ($this->roleAbilities[$role][$ability] ?? false) {
+            $abilities = $this->matrix->abilitiesFor($modelClass, $role);
+            if ($abilities[$ability] ?? false) {
                 $matched[] = $role;
             }
         }
 
         return $matched;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function roleCodes(): array
+    {
+        return array_keys($this->resolver->slots());
+    }
+
+    private function resolveModelClass(mixed $resource): string
+    {
+        if ($this->modelClass !== null) {
+            return $this->modelClass;
+        }
+
+        if (is_string($resource) && class_exists($resource)) {
+            return $resource;
+        }
+
+        if (is_object($resource)) {
+            return $resource::class;
+        }
+
+        return '';
     }
 
     private function userId(mixed $user): string

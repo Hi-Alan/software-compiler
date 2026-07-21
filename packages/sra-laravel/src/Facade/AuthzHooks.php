@@ -7,7 +7,7 @@ namespace SoftwareCompiler\SraLaravel\Facade;
 use Closure;
 
 /**
- * Host-specific callbacks for AuthzCompiler (orgs, roles, parent lookup, @fn).
+ * Host-specific callbacks for AuthzCompiler (orgs, roles, parent lookup, Bouncer matrix, @fn).
  */
 final class AuthzHooks
 {
@@ -16,12 +16,16 @@ final class AuthzHooks
      * @param  (Closure(mixed, mixed): string[])|null  $userRoles
      * @param  (Closure(string, string): mixed)|null  $resolveParent  (entityClass, id) → parent
      * @param  array<string, Closure>  $callables  named @fn for state constraints
+     * @param  (Closure(string): list<string>)|null  $bouncerRoleAbilities  Bouncer role name → abilities
+     * @param  (Closure(string, string): string)|null  $dataRoleBouncerName  (modelClass, roleCode) → role name
      */
     public function __construct(
         private readonly ?Closure $managedOrgs = null,
         private readonly ?Closure $userRoles = null,
         private readonly ?Closure $resolveParent = null,
         private readonly array $callables = [],
+        private readonly ?Closure $bouncerRoleAbilities = null,
+        private readonly ?Closure $dataRoleBouncerName = null,
     ) {}
 
     /**
@@ -68,5 +72,31 @@ final class AuthzHooks
     public function callable(string $name): ?Closure
     {
         return $this->callables[$name] ?? null;
+    }
+
+    public function hasBouncerRoleAbilities(): bool
+    {
+        return $this->bouncerRoleAbilities !== null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function bouncerRoleAbilities(string $roleName): array
+    {
+        if ($this->bouncerRoleAbilities === null) {
+            return [];
+        }
+
+        return array_values(array_map('strval', ($this->bouncerRoleAbilities)($roleName)));
+    }
+
+    public function dataRoleBouncerName(string $modelClass, string $roleCode): string
+    {
+        if ($this->dataRoleBouncerName !== null) {
+            return ($this->dataRoleBouncerName)($modelClass, $roleCode);
+        }
+
+        return class_basename($modelClass).'--'.$roleCode;
     }
 }

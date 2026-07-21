@@ -8,7 +8,8 @@
 |-----------------|---------------------|
 | `PolicyBase::before` + 全局短路 | `SraGate::registerBefore($authz)` |
 | `abilityLogic` 字段谓词 | 声明 `state`（或手写 `FieldStateConstraint`） |
-| `dataRoles()` 槽位 | 声明 `data_roles` |
+| `dataRoles()` 槽位 | 声明 `data_roles`（字段 = 任命） |
+| Bouncer 配 `{Model}--{role}` 能力 | `data_roles.*.admin: overlay` + `AuthzHooks::bouncerRoleAbilities`（同一套授权 UI） |
 | Bouncer / 全局角色 | 声明 `roles`（或 `BouncerGrantSource`） |
 | `ModelList::applyRoleScope` | `$authz->scopeVisible($user, Model::query())` |
 | 行内按钮权限 | `$authz->abilities($user, $record)` |
@@ -30,6 +31,8 @@ use SoftwareCompiler\SraLaravel\Gate\SraGate;
 $hooks = new AuthzHooks(
     managedOrgs: fn ($user) => $user->managed_orgs ?? [],
     userRoles: fn ($user) => $user->getRoles()->pluck('name')->all(), // 或 Bouncer
+    bouncerRoleAbilities: fn (string $roleName) => \Bouncer::role($roleName)
+        ?->getAbilities()->pluck('name')->all() ?? [],
 );
 
 $authz = (new AuthzCompiler($hooks))->compile([
@@ -42,11 +45,15 @@ $authz = (new AuthzCompiler($hooks))->compile([
             'owner' => [
                 'field' => 'owner_id',
                 'type' => 'scalar',
-                'abilities' => ['read', 'update'],
+                'admin' => 'overlay',
+                'floor' => ['read'],
+                'recommend' => ['read', 'update'],
+                'ceiling' => ['read', 'update'],
             ],
             'assistant' => [
                 'field' => 'assistant_ids',
                 'type' => 'array',
+                'admin' => 'off',
                 'abilities' => ['read'],
             ],
         ],
@@ -61,6 +68,7 @@ app()->instance(\SoftwareCompiler\SraLaravel\Contracts\Authorizer::class, $authz
 SraGate::registerBefore($authz);
 ```
 
+在 Bouncer 管理端为模板角色 `SalesOrder--owner` 勾选 abilities（与给 L1 角色授权同一 UI）。任命仍写在 `owner_id`，不要给用户全局赋予 `SalesOrder--owner`。核对：`DataRoleTemplateRoles::names($definitions)`。
 3. 列表改为集合化：
 
 ```php

@@ -140,6 +140,8 @@ SraGate::registerBefore($authz);
 ### Declarative facade
 
 - `AuthzCompiler` + `AuthzHooks`：按模型声明 → `SraAuthorizer`（日常推荐入口）
+- `data_roles.admin`：`off`（代码矩阵）| `overlay`（Bouncer 模板角色 `{Model}--{role}` + floor/recommend/ceiling）
+- `DataRoleTemplateRoles`：列出应在 Bouncer UI 配置的模板角色名
 - `ResourceTypedGrantSource` / `ResourceTypedStateConstraint`：多模型声明互不串权
 - `CompositeStakeholderResolver` + `ResolverParentRoleProvider`：dataRoles 父岗可走 L3-P
 

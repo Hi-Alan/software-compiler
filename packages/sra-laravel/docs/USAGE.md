@@ -107,6 +107,9 @@ $hooks = new AuthzHooks(
     userRoles: fn ($user) => $user->roles ?? [],
     // L3-P / L3-C：非 Eloquent 或需缓存时提供父实体加载
     resolveParent: fn (string $class, string $id) => $class::query()->find($id),
+    // data_roles admin=overlay 时：从 Bouncer 读岗位模板矩阵（复用授权 UI）
+    bouncerRoleAbilities: fn (string $roleName) => \Bouncer::role($roleName)
+        ?->getAbilities()->pluck('name')->all() ?? [],
 );
 
 $authz = (new AuthzCompiler($hooks))->compile([
@@ -117,15 +120,21 @@ $authz = (new AuthzCompiler($hooks))->compile([
             'update' => ['status' => ['!=' => 'pending_approval']],
         ],
         'data_roles' => [
-            'owner' => [
-                'field' => 'owner_id',
-                'type' => 'scalar',
-                'abilities' => ['read', 'update'],
-            ],
+            // 代码锁死矩阵（不读 Bouncer）
             'assistant' => [
                 'field' => 'assistant_ids',
                 'type' => 'array',
+                'admin' => 'off',
                 'abilities' => ['read'],
+            ],
+            // 管理员可在 Bouncer UI 配置 SalesOrder--owner 的 abilities
+            'owner' => [
+                'field' => 'owner_id',
+                'type' => 'scalar',
+                'admin' => 'overlay',
+                'floor' => ['read'],                 // 最小：不可被配置取消
+                'recommend' => ['read', 'update'],   // Bouncer 无行时的缺省
+                'ceiling' => ['read', 'update'],     // 管理员不可越权勾选
             ],
         ],
         'org_scope' => [
@@ -146,9 +155,25 @@ SraGate::registerBefore($authz);
 | `abilities` | **必填**；`abilities()` 遍历 |
 | `listable` / `subject_listable` | 允许 `scopeAbility` / 类型级 `subjects` |
 | `state` | 字段状态门（≈ abilityLogic） |
-| `data_roles` | 模型字段岗位（≈ dataRoles） |
-| `org_scope` | 部门范围读 |
+| `data_roles` | 模型字段岗位（≈ dataRoles）；见下节治理 |
+| `org_scope` | 部门范围读（本版矩阵仍代码声明，不接 Bouncer） |
 | `roles` | L1 系统角色 × 能力（`'sales' => ['read','create']`） |
+
+#### `data_roles` 管理员可配置性（复用 Bouncer UI）
+
+| | 任命（谁是 owner） | 矩阵（owner 有哪些 ability） |
+|--|-------------------|------------------------------|
+| 存放 | 模型字段 / 干系人表 | **`admin: overlay` → Bouncer 角色** `{ModelShort}--{role}` |
+| 谁改 | 业务操作 | 系统管理员（与 L1 同一套 Bouncer UI） |
+
+| `admin` | 行为 |
+|---------|------|
+| `off`（默认） | **不读** Bouncer；用 `abilities`（或 `floor`） |
+| `overlay` | 有效 = `clamp(floor ∪ bouncer, ceiling)`；Bouncer 空则用 `recommend ?? floor` |
+
+- 不要把用户全局挂上 `SalesOrder--owner` 当成 L2 任命（角色会爆炸）。Bouncer 里只配**模板角色的能力**。
+- 实施核对可用 `DataRoleTemplateRoles::names($definitions)` 列出应存在的 Bouncer 角色名。
+- L1 仍用声明 `roles` 或 `BouncerGrantSource`；与 L2 矩阵分工：前者是「用户是谁」，后者是「岗位模板能干什么」。
 
 #### 声明键（进阶）
 
