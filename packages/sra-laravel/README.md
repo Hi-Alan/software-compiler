@@ -37,39 +37,46 @@ effective(u, ability, r) ⇔
 
 ## Quick start
 
+详细使用手册：[docs/USAGE.md](docs/USAGE.md)。**推荐**用声明式 `AuthzCompiler`（按模型填表，无需手拼 GrantSource）：
+
 ```php
-use SoftwareCompiler\SraLaravel\SraAuthorizer;
+use SoftwareCompiler\SraLaravel\Facade\AuthzCompiler;
+use SoftwareCompiler\SraLaravel\Facade\AuthzHooks;
 use SoftwareCompiler\SraLaravel\Gate\SraGate;
-use SoftwareCompiler\SraLaravel\StateConstraints\FieldStateConstraint;
-use SoftwareCompiler\SraLaravel\Stakeholders\DataRoleStakeholderResolver;
-use SoftwareCompiler\SraLaravel\GrantSources\DataRoleGrantSource;
-use SoftwareCompiler\SraLaravel\GrantSources\OrgScopeGrantSource;
 
-$resolver = new DataRoleStakeholderResolver([
-    'assistant' => ['field' => 'assistant_ids', 'type' => 'array'],
-    'owner' => ['field' => 'owner_id', 'type' => 'scalar'],
-]);
-
-$authz = new SraAuthorizer(
-    stateConstraints: [
-        new FieldStateConstraint(rules: [
-            'update' => ['status' => ['!=' => 'pending_approval']],
-        ]),
-    ],
-    grantSources: [
-        new DataRoleGrantSource($resolver, [
-            'assistant' => ['read' => true],
-            'owner' => ['read' => true, 'update' => true],
-        ]),
-        new OrgScopeGrantSource(abilities: ['read' => true]),
-    ],
+$hooks = new AuthzHooks(
+    managedOrgs: fn ($user) => $user->managed_orgs ?? [],
 );
+
+$authz = (new AuthzCompiler($hooks))->compile([
+    Order::class => [
+        'abilities' => ['read', 'update'],
+        'state' => [
+            'update' => ['status' => ['!=' => 'pending_approval']],
+        ],
+        'data_roles' => [
+            'owner' => [
+                'field' => 'owner_id',
+                'type' => 'scalar',
+                'abilities' => ['read', 'update'],
+            ],
+            'assistant' => [
+                'field' => 'assistant_ids',
+                'type' => 'array',
+                'abilities' => ['read'],
+            ],
+        ],
+        'org_scope' => ['abilities' => ['read']],
+    ],
+]);
 
 $authz->check($user, 'update', $order);
 $authz->explain($user, 'read', $project);
-$authz->scopeVisible($user, Contract::query());   // SQL OR of grants
-SraGate::registerBefore($authz);                  // Gate composition
+$authz->scopeVisible($user, Contract::query());
+SraGate::registerBefore($authz);
 ```
+
+手写 `SraAuthorizer` + 各 `GrantSource` 见 USAGE §3.4。
 
 ## Phase status
 
@@ -129,6 +136,12 @@ SraGate::registerBefore($authz);                  // Gate composition
 - [授权 UI 可解释性](docs/AUTHZ-UI-EXPLAIN.md)
 - [编译器 / templates 衔接](docs/COMPILER-BRIDGE.md)（informative）
 - Go golden runner：`go test ./internal/sra/golden/...` / `go run ./cmd/sra-golden` — **仅**校验 schema 可解析与 golden case 含 `id`；PHPUnit **未**对同一 fixture 跑授权判定。跨语言「同学份语义」尚未接线。
+
+### Declarative facade
+
+- `AuthzCompiler` + `AuthzHooks`：按模型声明 → `SraAuthorizer`（日常推荐入口）
+- `ResourceTypedGrantSource` / `ResourceTypedStateConstraint`：多模型声明互不串权
+- `CompositeStakeholderResolver` + `ResolverParentRoleProvider`：dataRoles 父岗可走 L3-P
 
 ## Tests
 

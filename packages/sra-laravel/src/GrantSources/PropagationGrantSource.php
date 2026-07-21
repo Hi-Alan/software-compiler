@@ -6,6 +6,7 @@ namespace SoftwareCompiler\SraLaravel\GrantSources;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Contracts\ParentRoleProvider;
 use SoftwareCompiler\SraLaravel\Contracts\ProvidesExplainPaths;
@@ -246,6 +247,10 @@ final class PropagationGrantSource implements GrantSource, ProvidesExplainPaths
 
     private function userHasTableRole(mixed $user, string $entityType, string $entityId, string $role): bool
     {
+        if (! Schema::hasTable($this->stakeholderTable)) {
+            return false;
+        }
+
         return Stakeholder::query()
             ->from($this->stakeholderTable)
             ->where('entity_type', $entityType)

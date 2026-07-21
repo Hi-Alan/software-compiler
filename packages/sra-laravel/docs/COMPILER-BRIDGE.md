@@ -20,12 +20,14 @@ Business IR / BIR Pattern
 
 | Schema / 声明 | 运行时挂点 |
 |---------------|------------|
-| `abilities[].name` + `listable` / `subject_listable` | `AbilityRegistry` |
-| `state_constraints` | `FieldStateConstraint` |
-| `write_scope_bindings` | `AttributeWriteScopeBinding` |
-| stakeholder 角色字典 | `StakeholderGrantSource` / dataRoles |
-| `propagations[]` | `PropagationGrantSource` |
-| `controlled_by_parent[]` | `ControlledByParent` |
+| `abilities[].name` + `listable` / `subject_listable` | `AbilityRegistry` 或 `AuthzCompiler` 声明 |
+| `state_constraints` | `FieldStateConstraint` / 声明 `state` |
+| `write_scope_bindings` | `AttributeWriteScopeBinding` / 声明 `write_scope` |
+| stakeholder 角色字典 | `StakeholderGrantSource` / 声明 `data_roles` · `stakeholders` |
+| `propagations[]` | `PropagationGrantSource` / 声明 `propagate` |
+| `controlled_by_parent[]` | `ControlledByParent` / 声明 `controlled_by_parent` |
+
+手写 / YAML 资产可先落到 **`AuthzCompiler::compile($definitions)`**（见 [USAGE.md §3.3](USAGE.md)），再进 `SraAuthorizer`；不必在 templates 里直接 `new` 各 GrantSource。
 
 Golden YAML（`packages/sra-schema/golden/`）供跨语言**结构**对齐：Go runner 校验 schema 可解析与 case `id`；PHP 侧尚未消费同一批 fixture 做授权判定。**同学份语义验收尚未接线。**
 
