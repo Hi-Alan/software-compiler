@@ -1,0 +1,234 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: lookup
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: structural
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare the host entity as a maintainable catalog of reference data that other
+  entities may weakly reference. Infrastructure-level dictionaries such as
+  payment terms, currencies, units, and countries — not business masters like
+  Product or Contact.
+
+params:
+  display_field:
+    type: field_name
+    required: false
+    default: null
+    description: >-
+      Field used for selectors and reference projection. When omitted, use host
+      display if set; otherwise require a unique name/title/label candidate.
+  on_delete:
+    type: enum
+    values: [restrict, set_null]
+    required: false
+    default: restrict
+    description: >-
+      Behavior when a catalog row is deleted while inbound references exist.
+      cascade is out of default scope for lookup catalogs.
+  allow_inactive:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      Whether inbound references may target inactive/archived catalog rows.
+      Ignored unless the host exposes an active/archived discriminator.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: host.fields
+    constraint:
+      op: min_items
+      value: 1
+    diagnostic: PAT-003
+  - subject: params.display_field
+    constraint:
+      op: resolve_display_field
+      omitted_field_policy: host_display_or_unique_name_title_label
+      ambiguous_existing_policy: error
+    diagnostic: PAT-002
+  - subject: params.on_delete
+    when: value_equals_set_null
+    constraint:
+      op: all_inbound_references_nullable_or_none
+    diagnostic: PAT-002
+
+render_touches:
+  relation_strengths: [lookup]
+  catalog_roles: [lookup_catalog]
+  delete_behaviors: [restrict, set_null]
+  validation_kinds: [exists]
+  semantic_paths:
+    - capability_ir.entities[]
+    - capability_ir.entities[].relations[]
+    - backend_ir.schema.tables[].foreign_keys[]
+    - backend_ir.endpoints[].validation
+    - frontend intents for reference selectors
+
+expansion:
+  input: business_ir.entity_graph
+  output: capability_ir.entity_graph
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    display_field: >-
+      params.display_field ?? host.display ??
+      unique(host.fields[name in [name, title, label]])
+    on_delete: params.on_delete ?? restrict
+  operations:
+    - op: mark_catalog_role
+      entity: host
+      role: lookup_catalog
+
+    - op: ensure_display_field
+      entity: host
+      field: resolved.display_field
+
+    - op: default_inbound_relation_strength
+      target: host.name
+      strength: lookup
+      skip_if_strength: master_detail
+      conflict_diagnostic: PAT-CONFLICT-001
+
+    - op: set_catalog_delete_behavior
+      entity: host
+      on_delete: resolved.on_delete
+
+    - op: extend_inbound_reference_validation
+      target: host.name
+      constraints: [exists]
+
+invariants:
+  - op: host_is_lookup_catalog
+  - op: display_field_resolvable
+  - op: inbound_relations_not_master_detail
+  - op: on_delete_in_allowed_set
+  - op: set_null_requires_nullable_inbound_references
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: structural
+  generates_crud_actions: false
+  rules:
+    - with: crud
+      effect: preserve_crud_actions_for_catalog_maintenance
+    - with: master-detail
+      when: same_relation
+      effect: conflict
+      diagnostic: PAT-CONFLICT-001
+    - with: kernel.relation
+      effect: >-
+        Business masters (Product, Contact, Customer, User, …) remain plain
+        relations with optional strength lookup; they MUST NOT host this pattern
+        solely because they are frequently referenced.
+
+proposed_interactions:
+  - with: expression
+    semantic: optional_candidate_filter_predicate
+    status: pending_rfc
+    evidence: [SN-06, OD-07]
+  - with: soft-delete
+    semantic: inactive_catalog_rows_and_allow_inactive
+    status: pending_rfc
+  - with: tree
+    semantic: hierarchical_catalogs
+    status: pending_rfc
+    evidence: [country_province_shaped_dictionaries]
+
+unspecified:
+  - topic: candidate_set_filtering
+    candidate: reference_qualifier_predicate
+    reason: SN-06 three-tier filter spectrum belongs to Expression / Escape.
+  - topic: localization
+    candidates: [display_i18n, code_plus_name]
+    reason: No cross-system normative shape yet.
+  - topic: selector_presentation
+    candidates: [dropdown, searchable_dialog]
+    reason: Belongs to Presentation Spec and Interaction Pattern.
+  - topic: cascade_delete_of_catalog_row
+    reason: Out of default lookup scope; would silently destroy business facts.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_display_resolution_ambiguous
+  - code: PAT-003
+    severity: error
+    condition: host_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: relation_claimed_as_both_lookup_and_master_detail
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - catalog_role   # lookup_catalog | null
+        - display_field
+    entity_relations:
+      item_optional:
+        - strength       # lookup | master_detail | …
+        - on_delete      # restrict | set_null | cascade
+
+examples:
+  - name: payment_term_catalog
+    host:
+      name: PaymentTerm
+      label: Payment Term
+      display: name
+      fields:
+        - { name: name, type: string, required: true }
+        - { name: days, type: integer, required: true }
+    consumer:
+      name: Quote
+      fields:
+        - { name: payment_term, type: reference, target: PaymentTerm }
+        - { name: customer, type: reference, target: Customer, required: true }
+    instance:
+      name: lookup
+      params:
+        display_field: name
+        on_delete: restrict
+    expected_candidate_capability_ir:
+      entity: PaymentTerm
+      patterns: [lookup]
+      catalog_role: lookup_catalog
+      display_field: name
+      on_delete: restrict
+      inbound_relations:
+        - from: Quote
+          field: payment_term
+          strength: lookup
+          on_delete: restrict
+
+  - name: business_master_is_relation_not_lookup_pattern
+    note: >-
+      Product is frequently referenced but remains a business master. It must
+      not declare pattern lookup; QuoteLine.product is a Kernel relation that
+      may carry strength lookup.
+    host:
+      name: Product
+      patterns: [crud]
+    consumer:
+      name: QuoteLine
+      fields:
+        - { name: product, type: reference, target: Product, required: true }
+    non_example:
+      incorrect: { entity: Product, patterns: [crud, lookup] }
+      correct: { entity: Product, patterns: [crud] }

@@ -27,7 +27,7 @@
 - 删除 master 时采用 `cascade` 还是 `restrict`；
 - 该强关系如何与 CRUD、权限、聚合表达式和展示方式组合。
 
-普通 `lookup` 只表达弱引用。`master-detail` 额外承诺 detail 的存在依赖于 master，因此不能只靠一个可空外键或 UI 上的嵌套表格来模拟。
+Kernel 关系强度 `lookup`（弱引用）不构成强属主；字典目录 Pattern 见 [`lookup.md`](lookup.md)。`master-detail` 额外承诺 detail 的存在依赖于 master，因此不能只靠一个可空外键或 UI 上的嵌套表格来模拟。
 
 ## 解决方案
 
@@ -96,7 +96,7 @@ patterns:
       line_order_field: seq
 ```
 
-同一关系不能同时声明为 `lookup` 和 `master-detail`；这种强度冲突必须报 `PAT-CONFLICT-001`。
+同一关系不能同时具有强度 `lookup` 与 `master_detail`；这种强度冲突必须报 `PAT-CONFLICT-001`。字典实体上的 Pattern `lookup` 与业务主数据上的弱引用 Relation 不是同一轴，见 [`lookup.md`](lookup.md) 双轴划界。
 
 ## 尚未确定的语义
 

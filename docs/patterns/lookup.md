@@ -1,0 +1,167 @@
+# Lookup Pattern Spec
+
+> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Registry entry: [`patterns/registry/lookup.yaml`](../../patterns/registry/lookup.yaml)  
+> Scope: Business Pattern / structural / proposed Level 2
+
+## 应用场景
+
+`lookup` 是基础设施级 Pattern：表达「低频变更、可运行时维护、供多处引用的目录数据」。典型对象是付款条件、付款方式、币种、计量单位、国家/省份、运输方式等字典表（Dolibarr 的 `llx_c_*` 族，见 DL-06）。
+
+它适合以下场景：
+
+- 取值由业务用户维护，而不是写死在模型里的封闭枚举；
+- 同一目录被多张业务表通过外键反复引用；
+- 删除目录行时，若仍被引用则应拒绝，而不是级联抹掉业务单据；
+- 引用侧需要稳定的展示名（display），供选择器与只读投影使用。
+
+它不适合：
+
+- `Product`、`Contact`、`Customer`、`User` 等业务主数据——它们被引用是 Kernel `Relation`（`reference` / `collection`），不是字典 Pattern；
+- 订单行对订单头的强属主——那是 `master-detail`；
+- 封闭且极少变更的取值集合——应使用 Kernel `enum`（OD-07）。
+
+## 双轴划界
+
+| 轴 | 载体 | 语义 | 证据 |
+|---|---|---|---|
+| **Pattern `lookup`** | 字典 Entity 上的 Pattern 声明 | 宿主是可维护的目录数据 | DL-06、OD-07、erp-crm 双侧惯例 |
+| **Relation 强度 `lookup`** | Kernel Relation 的属主强度位 | 弱引用：可空/可跨、无级联属主、不开放 roll-up | SF-03；与 `master_detail` 对立 |
+
+两轴正交：
+
+- 指向字典实体的字段，Relation 强度通常为 `lookup`；
+- 指向 `Product` / `Contact` 的字段同样可以是强度 `lookup`，但目标实体**不**因此获得 Pattern `lookup`；
+- 同一条 Relation 不能既是强度 `lookup` 又是 `master_detail`（`PAT-CONFLICT-001`）。
+
+## 业务需求
+
+一个可移植的字典 Pattern 至少需要确定：
+
+- 哪个 Entity 是目录宿主；
+- 宿主用哪个字段作为对外 display；
+- 其他实体引用该目录时，默认 Relation 强度为弱引用；
+- 目录行被引用时的删除策略（默认 `restrict`）；
+- 与 `enum`、业务主数据 Relation、`master-detail` 的边界。
+
+## 解决方案
+
+Pattern 声明挂在**字典 Entity**上，不挂在引用方字段上。引用方只需声明普通 `reference`（或 collection 的反向），由 Kernel 关系强度表达弱引用。
+
+```yaml
+# 字典宿主
+- name: PaymentTerm
+  display: name
+  fields:
+    - { name: name, type: string, required: true }
+    - { name: days, type: integer, required: true }
+  patterns:
+    - name: crud
+    - name: lookup
+      params:
+        display_field: name
+        on_delete: restrict
+
+# 业务实体仅用 Relation 引用；不把 lookup Pattern 挂到 Quote 或 Product 上
+- name: Quote
+  fields:
+    - { name: payment_term, type: reference, target: PaymentTerm }
+    - { name: customer, type: reference, target: Customer, required: true }
+    - { name: product_hint, type: reference, target: Product }  # 仅示例：业务主数据 = Relation
+```
+
+Expand 产生实体级 / 关系级 Capability IR 候选：
+
+- 将宿主标记为 `lookup_catalog: true`（或等价目录角色）；
+- 确保存在可用的 `display` 字段（显式参数或宿主已有 `display`）；
+- 将所有以宿主为 `target` 的 `reference` 默认投影为 Relation 强度 `lookup`（若尚未被 `master-detail` 占用）；
+- 将目录删除策略投影为 `on_delete: restrict`（或参数指定值）；
+- 可选：为引用字段注入「存在性」校验（目标记录必须存在）。
+
+当前 Capability IR schema 尚无关系强度与目录角色字段，因此 registry 中的 `schema_extensions` 与 `expected_candidate_capability_ir` 是拟新增形状，不是当前编译器可执行输出。
+
+## 参数决议
+
+| 参数 | 类型 | 默认值 | 语义 |
+|---|---|---|---|
+| `display_field` | Field name | 宿主 `display`，否则唯一 `name`/`title`/`label` 候选 | 选择器与引用投影使用的展示字段 |
+| `on_delete` | enum: `restrict` \| `set_null` | `restrict` | 目录行删除时对入站引用的行为；`cascade` 不在本 Pattern 默认空间内 |
+| `allow_inactive` | boolean | `false` | 是否允许引用已停用目录行（需宿主另有 active/archived 字段；否则忽略） |
+
+`display_field` 歧义时必须报错。`set_null` 仅当引用字段可空时合法。
+
+## 模式总结
+
+### POEA 六元组
+
+| 要素 | `lookup` 候选定义 |
+|---|---|
+| Name | `lookup` |
+| Intent | 将宿主声明为可维护、可被弱引用的目录数据 |
+| Params | display 字段、删除策略、是否允许引用停用行 |
+| Requires | 宿主为 Entity；至少一个可用于 display 的字段 |
+| Expansion | 标记目录角色，固定入站弱引用强度与删除策略，补齐 display |
+| Invariants | 非强属主；与同关系上的 master-detail 互斥；display 可解析；被引用删除服从策略 |
+
+### 与 `crud` 的组合
+
+`lookup` 本身不生成 CRUD 动作。字典维护入口来自同时声明的 `crud`：
+
+```yaml
+patterns:
+  - name: crud
+  - name: lookup
+    params:
+      display_field: name
+```
+
+### 与 `enum` 的判据（OD-07）
+
+| 条件 | 选择 |
+|---|---|
+| 取值封闭、仅建模者变更 | Kernel `enum` |
+| 终端用户需增删取值 | Entity + `lookup`（可再叠 `crud`） |
+
+### 与业务主数据 Relation
+
+`Product`、`Contact`、`User` 等常被引用，但它们是业务主数据，不是目录。正确写法：
+
+```yaml
+# Product：只有 crud（及权限等），没有 lookup Pattern
+- name: Product
+  patterns: [crud]
+
+# QuoteLine：用 reference 指向 Product；强度由 Kernel 标为 lookup
+- name: QuoteLine
+  fields:
+    - { name: product, type: reference, target: Product, required: true }
+```
+
+[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 `Product` / `Contact` / `User` / `SalesOrg` 上的 `patterns: [..., lookup]` 与本草案冲突，视为示例误用：应去掉实体上的 `lookup` Pattern，保留（或补齐）Relation 强度 `lookup`。
+
+## 尚未确定的语义
+
+以下行为有语料证据，但依赖其他层或专项 RFC：
+
+- 引用候选集按上下文过滤（SN-06 Reference Qualifier；简单条件 / 动态过滤器 / 脚本三级谱）；
+- 目录行的停用 / 归档与 `soft-delete` 的组合；
+- 多语言 display、编码字段（code）与 name 的分工；
+- 字典是否允许被 `tree` 化（国家→省），以及此时 Pattern 展开顺序；
+- 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
+
+候选集过滤属于 Expression（声明式）或 Escape（脚本级）；本 Pattern 最多预留谓词参数挂点，不把过滤语义做进 Expansion 必选部分。
+
+## 追溯与实现状态
+
+| 内容 | 当前来源 |
+|---|---|
+| Pattern inventory 与状态 | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
+| 关系属主强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md) |
+| 字典表基础设施证据 | [`corpus/systems/dolibarr.md`](../../corpus/systems/dolibarr.md) DL-06 |
+| 枚举 vs 字典判据 | [`corpus/systems/odoo.md`](../../corpus/systems/odoo.md) OD-07 |
+| 弱引用强度对照 | [`corpus/systems/salesforce.md`](../../corpus/systems/salesforce.md) SF-03 |
+| 候选集过滤 | [`corpus/systems/servicenow.md`](../../corpus/systems/servicenow.md) SN-06 |
+| 领域双侧惯例 | [`corpus/erp-crm-patterns.md`](../../corpus/erp-crm-patterns.md) |
+| 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
+
+当前 `internal/pattern` Registry 只登记 `crud`。本 Pattern Spec 暂不接入编译器；需与关系强度 RFC 一并推进 BIR/Capability IR 扩展、Expand 与 conformance。
