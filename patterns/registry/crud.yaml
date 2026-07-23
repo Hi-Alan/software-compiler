@@ -1,0 +1,171 @@
+# Candidate physical format for a Pattern Registry entry.
+# The registry loader and distribution mechanism are not implemented yet.
+spec_version: "0.1"
+name: crud
+version: "1.0.0-draft"
+status: specified-draft
+layer: business
+category: structural
+
+intent: >-
+  Give a host entity the standard create, read, update, and delete capability
+  surface, including portable backend access and basic frontend page intents.
+
+params: {}
+
+requires:
+  - subject: host
+    kind: entity
+    constraint:
+      path: fields
+      op: min_items
+      value: 1
+    diagnostic: PAT-003
+
+render_touches:
+  actions: [list, create, get, update, delete]
+  page_kinds: [list, form]
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  naming:
+    entity: host.name
+    label: host.label
+    resource_path: pluralize(snake_case(host.name))
+    route_parameter: snake_case(host.name)
+    api_name: resource_path
+    api_base: "/api/{resource_path}"
+  operations:
+    - op: ensure_resource
+      from: host_entity
+      emit_schema: true
+
+    - op: inject_endpoint
+      resource: host.name
+      style: rest_resource
+      path: resource_path
+      parameter: route_parameter
+      actions: [list, create, get, update, delete]
+
+    - op: inject_api
+      name: api_name
+      entity: host.name
+      base: api_base
+
+    - op: inject_menu
+      title: host.label
+      path: "/{resource_path}"
+      icon: entity
+
+    - op: inject_page
+      kind: list
+      entity: host.name
+      label: host.label
+      path: "/{resource_path}"
+      api: api_name
+      search: name
+      list_columns: host.list_columns
+
+    - op: inject_page
+      kind: form
+      mode: create
+      entity: host.name
+      label: host.label
+      path: "/{resource_path}/create"
+      api: api_name
+      form_fields: host.form_fields
+
+    - op: inject_page
+      kind: form
+      mode: edit
+      entity: host.name
+      label: host.label
+      path: "/{resource_path}/:id/edit"
+      api: api_name
+      form_fields: host.form_fields
+
+invariants:
+  - op: actions_traceable_to_host
+  - op: endpoint_actions_subset_of
+    allowed: [list, create, get, update, delete]
+  - op: references_same_host_entity
+    subjects: [endpoints, apis, pages]
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+unspecified:
+  deletion_semantics:
+    allowed_directions: [hard_delete, soft_delete]
+    reason: >-
+      The current specification exposes the delete action but does not select
+      a persistence or recovery policy.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_not_well_formed
+  - code: PAT-003
+    severity: error
+    condition: host_requirements_not_satisfied
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+examples:
+  - name: customer_crud
+    host:
+      name: Customer
+      label: Customer
+      fields:
+        - { name: name, type: string, required: true }
+        - { name: phone, type: string }
+      list_columns: [name, phone]
+      form_fields: [name, phone]
+    instance:
+      name: crud
+      params: {}
+    mvp_shorthand: crud
+    expected:
+      entity: Customer
+      patterns: [crud]
+      emit_schema: true
+      endpoints:
+        - resource: Customer
+          style: rest_resource
+          path: customers
+          parameter: customer
+          actions: [list, create, get, update, delete]
+      apis:
+        - name: customers
+          entity: Customer
+          base: /api/customers
+      menus:
+        - title: Customer
+          path: /customers
+          icon: entity
+      pages:
+        - kind: list
+          entity: Customer
+          label: Customer
+          path: /customers
+          api: customers
+          search: name
+          list_columns: [name, phone]
+        - kind: form
+          entity: Customer
+          label: Customer
+          path: /customers/create
+          api: customers
+          form_fields: [name, phone]
+        - kind: form
+          entity: Customer
+          label: Customer
+          path: /customers/:id/edit
+          api: customers
+          form_fields: [name, phone]
