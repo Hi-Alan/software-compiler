@@ -1,0 +1,260 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: master-detail
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: structural
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare a strong ownership relationship in which detail records belong to one
+  master record, carry a stable line order, and cannot outlive that master under
+  the selected deletion policy.
+
+params:
+  child:
+    type: entity_ref
+    required: true
+    description: Child entity owned by the host entity.
+  relation:
+    type: relation_name
+    required: false
+    default: null
+    description: >-
+      Host collection relation to the child. When omitted, exactly one host
+      collection relation targeting child must exist.
+  parent_field:
+    type: field_name
+    required: false
+    default: null
+    description: >-
+      Required child reference back to the host. When omitted, a unique existing
+      required reference to the host is used; if none exists, snake_case(host.name)
+      is injected. Multiple candidates are ambiguous.
+  cascade_delete:
+    type: boolean
+    required: false
+    default: true
+  line_order_field:
+    type: field_name
+    required: false
+    default: idx
+    description: Integer field that defines stable sibling order.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.child
+    kind: entity
+    constraint:
+      op: entity_exists
+    diagnostic: PAT-003
+  - subject: host.relations
+    constraint:
+      op: resolve_collection_relation
+      name: params.relation
+      target: params.child
+      omitted_name_policy: require_unique_target
+    diagnostic: PAT-003
+  - subject: resolved_relation
+    constraint:
+      path: type
+      op: equals
+      value: collection
+    diagnostic: PAT-003
+  - subject: params.parent_field
+    constraint:
+      op: resolve_or_inject_child_reference
+      child: params.child
+      target: host.name
+      required: true
+      omitted_field_policy: unique_existing_or_snake_case_host
+      ambiguous_existing_policy: error
+    diagnostic: PAT-002
+  - subject: params.line_order_field
+    constraint:
+      op: field_is_integer_or_absent
+      entity: params.child
+    diagnostic: PAT-003
+
+render_touches:
+  relation_strengths: [master_detail]
+  delete_behaviors: [cascade, restrict]
+  validation_kinds: [required, integer, exists]
+  semantic_paths:
+    - capability_ir.entities[].relations[]
+    - backend_ir.resources[].relations[]
+    - backend_ir.schema.tables[].foreign_keys[]
+    - backend_ir.endpoints[].validation
+
+expansion:
+  input: business_ir.entity_graph
+  output: capability_ir.entity_graph
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    relation: params.relation ?? unique(host.collection_relations[target == params.child])
+    parent_field: >-
+      params.parent_field ??
+      unique(entity(params.child).required_references[target == host.name]) ??
+      snake_case(host.name)
+    delete_behavior: "params.cascade_delete ? cascade : restrict"
+  operations:
+    - op: mark_relation_strength
+      relation: resolved.relation
+      strength: master_detail
+
+    - op: ensure_child_reference
+      child: params.child
+      field: resolved.parent_field
+      target: host.name
+      required: true
+
+    - op: ensure_line_order_field
+      child: params.child
+      field: params.line_order_field
+      type: integer
+      required: true
+
+    - op: set_relation_delete_behavior
+      relation: resolved.relation
+      child_reference: resolved.parent_field
+      on_delete: resolved.delete_behavior
+
+    - op: extend_endpoint_validation
+      entity: params.child
+      fields:
+        - field: resolved.parent_field
+          constraints: [required, integer, exists(host)]
+        - field: params.line_order_field
+          constraints: [required, integer]
+
+invariants:
+  - op: child_entity_exists
+  - op: collection_relation_targets_child
+  - op: relation_strength_equals
+    value: master_detail
+  - op: child_has_exactly_one_resolved_parent_reference
+    required: true
+  - op: line_order_field_is_integer
+  - op: delete_behavior_matches_param
+  - op: detail_cannot_outlive_master
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: structural
+  generates_crud_actions: false
+  rules:
+    - with: crud
+      effect: preserve_crud_actions_for_master_and_child
+    - with: lookup
+      when: same_relation
+      effect: conflict
+      diagnostic: PAT-CONFLICT-001
+
+proposed_interactions:
+  - with: permission_patterns
+    semantic: controlled_by_parent
+    status: pending_rfc
+    evidence: [SF-25]
+  - with: expression
+    semantic: allow_bounded_aggregate_over_detail_collection
+    status: pending_rfc
+    evidence: [SF-13, OD-09a, DL-08]
+
+unspecified:
+  - topic: permission_inheritance
+    candidate: controlled_by_parent
+    reason: Requires the master-detail and permission composition RFC.
+  - topic: aggregate_maintenance
+    candidate: bounded_incremental_aggregate
+    reason: Belongs to the Expression specification and Target projection rules.
+  - topic: detail_presentation
+    candidates: [inline_table, subpage, independent_page]
+    reason: Belongs to Presentation Spec and Interaction Pattern.
+  - topic: reparenting
+    candidates: [forbid, allow]
+    reason: Moving a detail between masters has lifecycle and authorization effects.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_reference_resolution_ambiguous
+  - code: PAT-003
+    severity: error
+    condition: host_child_or_relation_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: relation_claimed_as_both_lookup_and_master_detail
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity_relations:
+      type: array
+      item_required:
+        - name
+        - kind
+        - target
+        - strength
+        - parent_field
+        - line_order_field
+        - on_delete
+
+examples:
+  - name: quote_lines
+    host:
+      name: Quote
+      label: Quote
+      relations:
+        - name: lines
+          type: collection
+          target: QuoteLine
+    child:
+      name: QuoteLine
+      fields:
+        - { name: quote, type: reference, target: Quote, required: true }
+        - { name: product, type: reference, target: Product, required: true }
+        - { name: qty, type: decimal, required: true }
+        - { name: seq, type: integer }
+    instance:
+      name: master-detail
+      params:
+        child: QuoteLine
+        relation: lines
+        parent_field: quote
+        cascade_delete: true
+        line_order_field: seq
+    expected_candidate_capability_ir:
+      entity: Quote
+      patterns: [master-detail]
+      relations:
+        - name: lines
+          kind: collection
+          target: QuoteLine
+          strength: master_detail
+          parent_field: quote
+          line_order_field: seq
+          on_delete: cascade
+      child_requirements:
+        entity: QuoteLine
+        fields:
+          - name: quote
+            type: reference
+            target: Quote
+            required: true
+          - name: seq
+            type: integer
+            required: true
