@@ -65,7 +65,17 @@
 | **Projection Degradation** | 含外部能力时，投影显式收缩为部分层执行的编译期诊断 |
 | **Conformance Level** | 实现声明符合规范的能力子集（见 [07-conformance.md](07-conformance.md)） |
 
-### 3.3 禁止词汇（Target 污染）
+### 3.3 简写与可读性
+
+规范正文、Pattern Spec、theory 与 examples 导读 **MUST** 避免过度简写。简写展开表见 informative 文件 [docs/abbreviations.md](../docs/abbreviations.md)（本表只解缩写，概念定义仍以 §3.1–3.2 与 [theory/README.md §4](../theory/README.md) 为准）。
+
+1. **标题与首次出现**：应当优先使用全称；若使用简写，MUST 写作 `全称（简写）`（例如 `Quote-to-Cash（Q2C）`），并 SHOULD 链到 [docs/abbreviations.md](../docs/abbreviations.md) 对应条目。
+2. **禁止**在同一段落堆叠多个未解释简写（例如连续写出未展开的 `Q2C BIR CapIR FLS`）。
+3. **正文默认**：能写全称则写全称；同一节内已展开过的简写可以复用。
+4. **标识符例外**：代码、YAML 键、Pattern 名、文件/目录路径（如 `field-security`、`quote-to-cash`）MUST 保持原样，不得在标识符中硬展开。
+5. **登记义务**：在正文引入新简写前，MUST 先在 [docs/abbreviations.md](../docs/abbreviations.md) 登记。
+
+### 3.4 禁止词汇（Target 污染）
 
 规范正文（含示例中的 normative 部分）**MUST NOT** 出现任何 Target 框架、ORM、UI 库或数据库方言专名，包括但不限于：Laravel、Eloquent、Vue、React、Spring、PostgreSQL、`apiResource`、`fillable` 等。
 

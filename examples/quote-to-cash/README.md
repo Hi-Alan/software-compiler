@@ -1,6 +1,7 @@
 # Quote-to-Cash — Business Model 参考案例
 
 > **Status:** Informative reference case (v0.1)  
+> **Also known as:** Quote-to-Cash（常简称 [Q2C](../../docs/abbreviations.md#q2c)）  
 > **Spec version:** `0.1.0-skeleton`  
 > **Conformance:** Level 1 见 [`business.ir.yaml`](business.ir.yaml)；L2 七元组见 [`business.ir.normalized.yaml`](business.ir.normalized.yaml)；语义参考见 [`business.model.yaml`](business.model.yaml)
 

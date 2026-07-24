@@ -30,7 +30,7 @@
 - **product：** BIR 声明角色码词汇与角色×动作**策略形状**（及宽范围修饰）；列表为 recommend；客户自建角色及其矩阵勾选属管理员 overlay。
 - **embedded：** 同一 `roles` 语法即**编译期封闭矩阵**；默认 `admin: off`；改授权 = 改 BIR 再编译（最轻、最好调）。
 
-Q2C 角色表是 **product** 演示词汇。项级可覆盖姿态默认。样板细节见 [`field-security`](field-security.md)。
+Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）角色表是 **product** 演示词汇。项级可覆盖姿态默认。样板细节见 [`field-security`](field-security.md)。
 
 ## 业务需求
 

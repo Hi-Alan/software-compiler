@@ -67,7 +67,7 @@ Expand 产生协作级 Capability IR 候选：
 
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
-| （无） | — | — | — | 启用默认留痕；Q2C 形状 |
+| （无） | — | — | — | 启用默认留痕；Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）形状 |
 | `events` | enum[] | 否 | `[create, update, delete, state_change]` | 捕获哪些事件（proposal） |
 | `field_level` | boolean | 否 | `true` | 是否记录字段前后值（SN-41） |
 | `include_actions` | action[] | 否 | — | 额外业务动作；有 approval 时 Expand 可并入 approve/reject |
@@ -101,7 +101,7 @@ Workday（WD-03）把时间拆成两根轴；本 Pattern **只覆盖其中一根
 
 审批**运行时表**（步进度、会签票面）≠ **audit 轨迹**；可并存，语义勿混成一张表。
 
-### 推荐挂法（Q2C）
+### 推荐挂法（Quote-to-Cash / Q2C）
 
 宿主同时声明即可（见上文解决方案示例）。
 

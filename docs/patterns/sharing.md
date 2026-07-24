@@ -100,7 +100,7 @@ Expand 产生权限级 Capability IR 候选：
 
 `via` 不存在 → `PAT-003`。`record_id_field`（及使用多态时的 type 字段）在 `via` 上不存在 → `PAT-003`。
 
-本版以 Q2C 显式 `predicate` 为准；短形便捷默认（若有）属扩展，不在本草案锁定。
+本版以 Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）显式 `predicate` 为准；短形便捷默认（若有）属扩展，不在本草案锁定。
 
 ## 与 SRA 的关系
 

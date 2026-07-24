@@ -140,6 +140,8 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | Conformance Level | 实现声明符合 BM Spec 的能力子集（Level 1–3） | [spec/07-conformance.md](../spec/07-conformance.md) |
 | BM Spec | Business Model 的正式规范正文（normative） | [spec/README.md](../spec/README.md) |
 
+**简写展开**（`Q2C`、`BIR`、`SRA` 等缩写 → 全称）见 [docs/abbreviations.md](../docs/abbreviations.md)；概念定义仍以本表为准。
+
 ---
 
 ## 5. 理论与实现的关系

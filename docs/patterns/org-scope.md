@@ -79,7 +79,7 @@ Expand 产生权限级 Capability IR 候选：
 | 写法 | 展开 |
 |------|------|
 | `{ via: F }` | 一条 grant：`predicate: "F in current_user.managed_orgs"`，`actions: [read]`；**不**在 BIR 绑定具体 L1 角色名——「谁有非空 managed_orgs」由 rbac/身份上下文决定。短形符合 [BM-SPEC §1.5](../../theory/BM-SPEC.md)：个性化（谁有管辖集）不进谓词本身 |
-| `roles: [{ role, predicate, actions? }]` | 每条额外要求用户持有该 `role` 时 grant 才参与 OR（与 Q2C `sales_manager` 一致） |
+| `roles: [{ role, predicate, actions? }]` | 每条额外要求用户持有该 `role` 时 grant 才参与 OR（与 Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）`sales_manager` 一致） |
 
 ## 参数决议
 

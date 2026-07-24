@@ -28,7 +28,7 @@
 
 本 Pattern 是 [BM-SPEC §1.5](../../theory/BM-SPEC.md) / [appendix-b X7](../../spec/appendix-b-open-decisions.md) 的**第一个完整样板**（含双姿态）。
 
-### product 姿态（Q2C 默认）
+### product 姿态（Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）默认）
 
 | 进 BIR（不变） | 租户管理员（个性化） |
 |----------------|----------------------|

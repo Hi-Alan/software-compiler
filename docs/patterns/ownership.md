@@ -6,7 +6,7 @@
 
 ## 应用场景
 
-`ownership` 表达「记录有一个属主槽位，属主对记录享有一组默认记录级权限」。典型说法是「销售只看自己的客户 / 报价」（OD-31、EN-33），属主字段常名 `owner` / `user_id`（SF-06、Quote-to-Cash）。
+`ownership` 表达「记录有一个属主槽位，属主对记录享有一组默认记录级权限」。典型说法是「销售只看自己的客户 / 报价」（OD-31、EN-33），属主字段常名 `owner` / `user_id`（SF-06、Quote-to-Cash（[Q2C](../abbreviations.md#q2c)））。
 
 它适合以下场景：
 
