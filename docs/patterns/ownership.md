@@ -16,8 +16,8 @@
 
 它不适合：
 
-- 同实例多个具名岗位（项目经理 / 财务 / 资料员）——完整 SRA L2 / 未来 `stakeholder` 候选，不是单槽 `owner`；
-- 一任务上多部门分饰设计 / 执行 / 检验——同样是多关系组织边，不是 owner；划界见 [`org-scope` 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)；
+- 同实例多个具名岗位（项目经理 / 财务 / 资料员）——[`stakeholder`](stakeholder.md)（实现可选 SRA L2），不是单槽 `owner`；
+- 一任务上多部门分饰设计 / 执行 / 检验——同样是 [`stakeholder`](stakeholder.md)（`subject_types` 可含 `org`）；划界见 [`org-scope` 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)；
 - 沿组织树的部门可见——那是 `org-scope`；
 - 单条例外授权——那是 [`sharing`](sharing.md)（G10）；
 - 全局角色 × 动作矩阵——那是 [`rbac`](rbac.md)；
@@ -78,9 +78,9 @@ Expand 产生权限级 Capability IR 候选：
 
 > `ownership` = SRA **L2 的退化特例**（唯一角色 = owner）
 
-完整 SRA L2 是「实例上具名岗位字典 + 成员表」；本 Pattern 把它压成**单槽位** reference，grant 谓词为 `field == current_user`。
+完整形态由 [`stakeholder`](stakeholder.md) 在 BIR 声明（岗位字典 + 任命边）；[SRA](../../theory/SRA.md) L2 是**候选实现**。本 Pattern 把它压成**单槽位** reference，grant 谓词为 `field == current_user`。
 
-| | `ownership`（本 Pattern） | 完整 SRA L2 |
+| | `ownership`（本 Pattern） | [`stakeholder`](stakeholder.md) / SRA L2 |
 |---|---|---|
 | 岗位 | 隐式唯一：`owner` | 可配置多 `role_code` |
 | 存储 | 宿主上一列 reference | `(entity_id, role_code, subject)` |
@@ -95,17 +95,18 @@ Expand 产生权限级 Capability IR 候选：
 | SRA 是「完成 ownership 的具体实现」 | **不精确**——SRA 是更大求值标尺；ownership 只是 L2 退化源之一 |
 | Target 可用 SRA 管道承载 ownership grant | **对**——作为 `GrantSource` 与其它源 OR |
 | 实现 ownership 必须上完整 SRA | **错**——单谓词即可；SRA 引擎可选 |
+| 多具名岗位只需「实现用 SRA」、BIR 不写 Pattern | **错**——BIR 须挂 [`stakeholder`](stakeholder.md) |
 
 分层记法：
 
 ```text
 Pattern 语义（精准）:  ownership  →  field + grant predicate
+                     stakeholder →  roles + appointment edges (+ optional grants)
 求值标尺（更宽）:    SRA L1×L2×L3 + RFC-0001 OR
-Target 实现（可选）:  sra-laravel | Odoo ir.rule | 手写 Policy | …
+Target 实现（可选）:  sra-laravel | Odoo ir.rule | 手写 Policy | Teams | …
 ```
 
-**特例 ≠ 可删除**：完整 `stakeholder` Pattern 入库前，ownership 仍是权限族一等公民。
-
+**特例 ≠ 可删除**：[`stakeholder`](stakeholder.md) 已有 proposal-draft；ownership 仍是权限族一等公民（单槽场景不必升完整岗位表）。
 ## 模式总结
 
 ### POEA 六元组

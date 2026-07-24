@@ -20,7 +20,7 @@
 - 单槽属主——那是 [`ownership`](ownership.md)；
 - 字段级读写（FLS）——那是 [`field-security`](field-security.md)；
 - 单条例外分享——那是 [`sharing`](sharing.md)（G10）；
-- 一任务上多部门分饰设计 / 执行 / 检验——SRA L2 org 边（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
+- 一任务上多部门分饰设计 / 执行 / 检验——[`stakeholder`](stakeholder.md)（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
 - 审批**路由到谁**——那是 `approval`；路由 ≠ 有权（WD-23）。
 
 ## BIR 包络 vs 租户配置
@@ -187,7 +187,7 @@ rbac:
     - role: inspect_dept
 ```
 
-**正确方向：** SRA L2 组织边（designing / executing / inspecting）；见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)。
+**正确方向：** BIR 声明 [`stakeholder`](stakeholder.md)（designing / executing / inspecting）；见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)。
 
 ## 尚未确定的语义
 

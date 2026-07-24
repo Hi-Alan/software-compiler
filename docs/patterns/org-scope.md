@@ -17,7 +17,7 @@
 它不适合：
 
 - 单槽属主「我是负责人」——那是 [`ownership`](ownership.md)；
-- 同实例多个具名岗位（项目经理 / 财务）——完整 SRA L2 / 未来 `stakeholder`；
+- 同实例多个具名岗位（项目经理 / 财务）——[`stakeholder`](stakeholder.md)（实现可选 SRA L2）；
 - **一任务上多部门分饰设计 / 执行 / 检验**——见下文[非示例](#非示例一任务多部门职责设计--执行--检验)；
 - 单条例外授权——那是 [`sharing`](sharing.md)（G10）；
 - 全局角色 × 动作矩阵本身——那是 [`rbac`](rbac.md)（谁有 `managed_orgs` 常由 rbac/身份上下文决定）；
@@ -211,7 +211,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | 三个字段各挂一条 org-scope | 变成「任一相关部门成员按本部门规则进来」，**分不清**设计 / 执行 / 检验能力 |
 | 把 A∪B∪C 都塞进 `managed_orgs` | 污染「我管辖哪些销售组织」的身份语义 |
 
-**更贴切的落点：** SRA **L2 组织边**（或未来 `stakeholder` 的 `subject_type: org`）——边上带关系类型，再按「关系 × 部门内 L1 角色 → abilities」放权（theory R5 / L2-E org / L2-D 矩阵）：
+**更贴切的落点：** BIR 声明 [`stakeholder`](stakeholder.md)（`subject_types` 含 `org`）；实现可用 SRA **L2 组织边**或其他边表——边上带关系类型，再按「关系 × 部门内 L1 角色 → abilities」放权（theory R5 / L2-E org / L2-D 矩阵）：
 
 ```text
 任务 T：
@@ -229,11 +229,11 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | **org-scope** | 否（作主模型） | 单维归属切片，无关系类型 |
 | **ownership** | 否 | 单槽属主 |
 | **[`sharing`](sharing.md)** | 勉强凑 | 可逐条授权，无岗位语义、难审计 |
-| **SRA L2 org 边 / stakeholder** | **是** | 具名关系 + 部门主体 + 可配矩阵 |
+| **[`stakeholder`](stakeholder.md)**（实现可 SRA L2） | **是** | BIR 具名岗位；Target 可选边表 / SRA |
 
-**补充：** 若产品只要「相关部门的人都能**看见**这张任务」，仍可用 org-scope（或 [`sharing`](sharing.md)）做**粗可见性**；设计 / 执行 / 检验的**写权限与路由**仍须 L2 关系，不能指望一条 `via ∈ managed_orgs` 搞定。
+**补充：** 若产品只要「相关部门的人都能**看见**这张任务」，仍可用 org-scope（或 [`sharing`](sharing.md)）做**粗可见性**；设计 / 执行 / 检验的**写权限与路由**仍须 stakeholder / L2 关系，不能指望一条 `via ∈ managed_orgs` 搞定。
 
-参见 [`theory/SRA.md`](../../theory/SRA.md) §6–8；[`ownership`](ownership.md) 对「多具名岗位」的划界与此同构。
+参见 [`stakeholder`](stakeholder.md)；[`theory/SRA.md`](../../theory/SRA.md) §6–8；[`ownership`](ownership.md) 对「多具名岗位」的划界与此同构。
 
 ## 扩展候选（语料方案）
 
@@ -244,7 +244,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | 维度 + Link 传递 | EN-32 | 切片值沿 reference 传到引用单据 |
 | 多维 scope | EP-13 | `via: [company, site]` 或复合谓词 |
 | 管辖集如何算出 | WD-31 Role-based 组 | 身份/岗位绑定组织树位置——属 Target/身份模型，非本 Pattern Expansion |
-| 一任务多部门分责 | （交付常见；SRA R5） | **不**升格进 org-scope；用 L2 org 边 / stakeholder，见[非示例](#非示例一任务多部门职责设计--执行--检验) |
+| 一任务多部门分责 | （交付常见；SRA R5） | **不**升格进 org-scope；BIR 用 [`stakeholder`](stakeholder.md)，见[非示例](#非示例一任务多部门职责设计--执行--检验) |
 
 ## 尚未确定的语义
 

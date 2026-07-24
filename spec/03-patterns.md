@@ -106,6 +106,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
+| `stakeholder` | 权限 | convergent | Unspecified — 实例具名岗位（BIR）；实现可 SRA L2；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
 | `sequence` | 候选 | convergent | Unspecified |
 | `snapshot` | 候选（数据族） | convergent | Unspecified — 与 Expression 主从聚合划界见 inventory；conformance L3 |
 | `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；见 [appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |

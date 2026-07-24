@@ -164,12 +164,13 @@ SRA 的价值是把需求**说清楚**，从而避免用错误的简化模型（
 |-----------------|---------------|
 | `rbac` | 主要覆盖 **L1** |
 | `ownership` | L2 的**退化特例**（唯一角色 = owner） |
-| `assignment` | 单槽派单 / 认领动作；**多受派可由 L2 表达，亦可由产品设计期另选实现**，非本表强制升格 Pattern |
+| `assignment` | 同质派单/认领；**`multiplicity`** 管同质多人；异质岗位见 **`stakeholder` Pattern**（实现可 L2） |
+| `stakeholder` | Pattern Spec **proposal-draft**；BIR 声明具名岗位；**SRA L2 为实现蓝本之一**（亦可中间表 / Teams 等） |
 | `org-scope` | L1 的范围维，或 L2 的「部门」型主体 |
 | `sharing` / G10 | L2/L3 的**扁平授权**特例（无具名岗位，只有 grant） |
 | `field-security` | 横切，与 SRA 正交；BIR 包络 + 租户 FLS overlay（[BM-SPEC §1.5](BM-SPEC.md) / X7） |
 | RFC-0001 单调 OR | **组合代数建议**；SRA 三层产出的 grant 都应服从该代数 |
-| 未入库候选 | **`stakeholder`（L2）**、**`permission-propagation`（L3）** |
+| 未入库候选 | **`permission-propagation`（L3）**（`stakeholder` 已有 Pattern Spec 草案） |
 
 建议：SRA 先作为**观察命名与需求标尺**；是否升格为 Pattern，待语料中出现 ≥2 个独立完整实现后再走 RFC（样例项目目前只是「意图完整、实现子集」）。
 

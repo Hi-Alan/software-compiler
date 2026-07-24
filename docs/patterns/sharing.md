@@ -18,7 +18,7 @@
 
 - 本部门 / 组织切片的整批可见——那是 [`org-scope`](org-scope.md)；
 - 单槽属主——那是 [`ownership`](ownership.md)；
-- 同实例多具名岗位（设计/执行/检验）——SRA L2 / 未来 `stakeholder`（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
+- 同实例多具名岗位（设计/执行/检验）——[`stakeholder`](stakeholder.md)（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
 - 对象级角色×动作——那是 [`rbac`](rbac.md)；
 - 字段级隐藏——那是 [`field-security`](field-security.md)；
 - 「谁被分享」的具体用户名单——那是**运行时数据**，不是 Pattern 参数。
@@ -172,7 +172,7 @@ sharing:
 # 错误：设计人 / 执行人 / 检验人各一行 sharing，假装 L2 岗位
 ```
 
-**正确方向：** SRA L2 具名岗位边；见 org-scope 非示例。
+**正确方向：** BIR 声明 [`stakeholder`](stakeholder.md)；实现可用 SRA L2 边或其他；见 org-scope 非示例。
 
 ### 3. 把被分享用户写进 BIR
 

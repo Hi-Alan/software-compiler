@@ -1,0 +1,235 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: stakeholder
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: access
+conformance_level: 2
+evidence_strength: convergent
+
+intent: >-
+  Declare a named role dictionary on the host instance and appointment edges
+  (entity, role_code, subject). BIR expresses the business need; SRA L2 is one
+  optional Target realization (also junction tables, Teams, etc.). ownership is
+  the single-slot degenerate case; assignment covers homogeneous multi only.
+
+params:
+  roles:
+    type: role_list
+    required: true
+    description: >-
+      Named roles. Each item: code (required), cardinality one|many (default one).
+  subject_types:
+    type: enum_list
+    required: false
+    values: [user, org]
+    default: [user]
+    description: Allowed subject kinds on appointment edges.
+  actions:
+    type: action_list
+    required: false
+    default: [appoint, remove]
+    description: Appointment vocabulary injected for rbac.
+  grant_actions:
+    type: action_list_or_role_map
+    required: false
+    description: >-
+      Optional record-level grants when subject matches. Omit = no forced grant
+      this draft. May be uniform action list or per-role map (syntax open).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.roles
+    constraint:
+      op: non_empty_unique_role_codes
+    diagnostic: PAT-002
+  - subject: params.roles[].cardinality
+    constraint:
+      op: enum_one_or_many_if_present
+    diagnostic: PAT-002
+
+render_touches:
+  fields: [stakeholder_roles]
+  grants: [record_level_optional]
+  grant_compose: [monotone_or]
+  semantic_paths:
+    - capability_ir.entities[].stakeholder
+    - capability_ir.entities[].actions[]
+    - capability_ir.entities[].grants[]
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    roles: params.roles
+    subject_types: params.subject_types ?? [user]
+    actions: params.actions ?? [appoint, remove]
+    grant_actions: params.grant_actions ?? null
+  operations:
+    - op: project_role_dictionary
+      roles: resolved.roles
+    - op: project_appointment_edge_shape
+      edge: "(entity, role_code, subject)"
+      subject_types: resolved.subject_types
+    - op: inject_appointment_actions
+      entity: host
+      actions: resolved.actions
+      note: Vocabulary for rbac; does not grant by itself.
+    - op: inject_record_grants_optional
+      when: resolved.grant_actions != null
+      compose: monotone_relaxation
+      note: Target may realize via SRA L2 or other; Pattern does not bind Target.
+    - op: does_not_bind_unique_target
+      note: SRA L2 is one blueprint among others.
+
+invariants:
+  - op: roles_non_empty_codes_unique
+  - op: does_not_encode_appointment_subjects_in_bir
+  - op: does_not_replace_ownership_single_slot
+  - op: does_not_substitute_for_assignment_homogeneous_multi
+  - op: does_not_require_sra_runtime
+  - op: compose_grants_monotone_or_when_present
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: access
+  generates_crud_actions: false
+  rules:
+    - with: ownership
+      effect: ownership_is_degenerate_single_role_may_coexist
+      evidence: [SRA]
+    - with: assignment
+      effect: >-
+          orthogonal_named_roles_vs_homogeneous_slot;
+          may_compose_assign_into_role_subject
+      evidence: [SRA, DL-33]
+    - with: org-scope
+      effect: coarse_visibility_orthogonal_named_roles
+    - with: sharing
+      effect: flat_exception_not_named_roles
+      evidence: [G10]
+    - with: rbac
+      effect: appoint_enters_action_vocabulary_object_actions_orthogonal
+    - with: audit-log
+      effect: propose_merge_appoint_into_trail
+      status: proposed_interaction
+
+proposed_interactions:
+  - with: ownership
+    semantic: >-
+      ownership = sole implicit role owner. Full multi-role uses stakeholder;
+      both may coexist on one host.
+    status: informative
+    see: docs/patterns/ownership.md
+  - with: assignment
+    semantic: >-
+      Homogeneous multi = assignment.multiplicity; heterogeneous codes = this
+      Pattern. Assignment actions may write a role_code subject.
+    status: informative
+    see: docs/patterns/assignment.md
+  - with: sra_l2
+    semantic: >-
+      SRA L2-E is a preferred Target blueprint, not the BIR vocabulary itself.
+    status: informative
+    see: theory/SRA.md
+
+unspecified:
+  - topic: role_ability_matrix_dsl
+    evidence: [SRA]
+    reason: Full role→abilities matrix and tenant overlay syntax.
+  - topic: grant_actions_per_role_map_syntax
+    reason: Formal map syntax when grant_actions is per-role.
+  - topic: l3_propagation_composition
+    evidence: [SRA]
+    reason: Composition with permission-propagation candidate.
+  - topic: assign_vs_appoint_normalization
+    reason: When composing with assignment, unified action names.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: roles_missing_or_invalid_cardinality
+  - code: PAT-003
+    severity: error
+    condition: duplicate_role_code_or_host_invalid
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - stakeholder:
+            required: [roles]
+            optional: [subject_types, actions, grant_actions]
+        - actions:
+            may_include: [appoint, remove]
+
+examples:
+  - name: task_four_roles
+    host:
+      name: Task
+    instance:
+      name: stakeholder
+      params:
+        roles:
+          - { code: planner, cardinality: one }
+          - { code: designer, cardinality: one }
+          - { code: executor, cardinality: one }
+          - { code: acceptor, cardinality: one }
+        subject_types: [user]
+    expected_candidate_capability_ir:
+      stakeholder:
+        roles: [planner, designer, executor, acceptor]
+      actions: [appoint, remove]
+      note: Appointment subjects are runtime; Target may be SRA L2.
+
+  - name: org_design_execute_inspect
+    note: Org subjects for departmental duties (org-scope non-example).
+    instance:
+      name: stakeholder
+      params:
+        roles:
+          - { code: designing, cardinality: one }
+          - { code: executing, cardinality: one }
+          - { code: inspecting, cardinality: one }
+        subject_types: [org]
+    expected_candidate_capability_ir:
+      stakeholder:
+        subject_types: [org]
+
+  - name: not_seed_user_in_bir
+    non_example:
+      incorrect:
+        stakeholder:
+          roles:
+            - { code: planner, user: user_42 }
+      correct_direction: appoint at runtime; BIR only codes and cardinality
+
+  - name: not_theory_only_without_pattern
+    note: Saying "use SRA" without stakeholder in BIR leaves the need unstated.
+    non_example:
+      incorrect: implement with SRA L2, no Pattern on entity
+      correct_direction: declare stakeholder in BIR; choose SRA or other Target
+
+  - name: not_assignment_for_heterogeneous_roles
+    non_example:
+      incorrect:
+        assignment:
+          mode: assignee_field
+          field: planner
+          multiplicity: multi
+      correct_direction: docs/patterns/stakeholder.md
