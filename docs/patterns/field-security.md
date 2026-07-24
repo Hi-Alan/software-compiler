@@ -11,7 +11,7 @@
 它适合以下场景：
 
 - 对象级已允许 `read`/`update`，但仍需隐藏或锁住个别敏感字段；
-- 与 [`rbac`](rbac.md) 对象轴、[`ownership`](ownership.md) / [`org-scope`](org-scope.md) / `sharing` 记录轴**正交叠加**（SF-24）；
+- 与 [`rbac`](rbac.md) 对象轴、[`ownership`](ownership.md) / [`org-scope`](org-scope.md) / [`sharing`](sharing.md) 记录轴**正交叠加**（SF-24）；
 - 未授权字段从 UI / API 响应中剔除、掩码或只读（OD-33）。
 
 它不适合：
@@ -19,7 +19,7 @@
 - 本部门 / 组织切片的**整行**可见——那是 [`org-scope`](org-scope.md)；
 - 对象级能否 create/read/update——那是 [`rbac`](rbac.md)；
 - 单槽属主——那是 [`ownership`](ownership.md)；
-- 单条例外分享整行——那是 `sharing`（G10）；
+- 单条例外分享整行——那是 [`sharing`](sharing.md)（G10）；
 - 审批中冻结整单编辑——那是 [`lifecycle`](lifecycle.md) `field_rules`（可与本 Pattern **合取**，见下文）。
 
 **易混句：** 能 `read` 这条 `Product` ≠ 能看见 `cost_price`；记录通过之后 FLS 仍可挡字段。
@@ -181,7 +181,7 @@ Expand 产生字段级 Capability IR 候选：
 ### 与其它 Pattern
 
 - **rbac**：对象动作；FLS 叠加上去（SF-24）。同姿态继承 `config_posture`。
-- **ownership / org-scope / sharing**：能否碰到该行；碰到后仍受 FLS。
+- **ownership / org-scope / [`sharing`](sharing.md)**：能否碰到该行；碰到后仍受 FLS。
 - **lifecycle `field_rules`**：状态机下的可写性与 FLS **合取**，更严者生效。
 - **Expression / computed**（WD-32）：结果字段安全性派生——扩展，本版不规范。
 

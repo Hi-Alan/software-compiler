@@ -12,14 +12,14 @@
 
 - 业务对象需要明确负责人；
 - 记录级可见/可写的底线是「我是属主」；
-- 再与 `org-scope`、`sharing` 等按 RFC-0001 单调 OR 叠加放开。
+- 再与 `org-scope`、[`sharing`](sharing.md) 等按 RFC-0001 单调 OR 叠加放开。
 
 它不适合：
 
 - 同实例多个具名岗位（项目经理 / 财务 / 资料员）——完整 SRA L2 / 未来 `stakeholder` 候选，不是单槽 `owner`；
 - 一任务上多部门分饰设计 / 执行 / 检验——同样是多关系组织边，不是 owner；划界见 [`org-scope` 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)；
 - 沿组织树的部门可见——那是 `org-scope`；
-- 单条例外授权——那是 `sharing`（G10）；
+- 单条例外授权——那是 [`sharing`](sharing.md)（G10）；
 - 全局角色 × 动作矩阵——那是 [`rbac`](rbac.md)；
 - 派单/转交流程本身——那是 `assignment`（可改 owner，但不由本 Pattern 定义 UI）。
 
@@ -119,14 +119,14 @@ Target 实现（可选）:  sra-laravel | Odoo ir.rule | 手写 Policy | …
 | Expansion | 确保属主字段；注入记录级 grant（单调 OR） |
 | Invariants | 谓词形状稳定；不否认 crud 动作存在；不收紧其它 grant 源 |
 
-### 与 `org-scope` / `sharing` / `rbac`
+### 与 `org-scope` / [`sharing`](sharing.md) / `rbac`
 
 ```text
 allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 ```
 
 - **org-scope**：部门/维度可见；与 ownership **OR**（经理看本部门 ∪ 我看自己的）。
-- **sharing**：实例例外授权；**OR** 放开。
+- **[`sharing`](sharing.md)**：实例例外授权；**OR** 放开。
 - **rbac**：对象/动作轴；有 `read` 能力通常仍须过记录级谓词（Target 策略须声明）。
 - **assignment**：可改变 `owner` 或另建任务；交互 pending。
 - **approval 路由**：候选人集 ≠ ownership grant；正交（须再与 rbac 合取）。

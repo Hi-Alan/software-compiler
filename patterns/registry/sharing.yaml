@@ -1,0 +1,234 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: sharing
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: access
+conformance_level: 2
+evidence_strength: convergent
+gap: G10
+
+intent: >-
+  Grant record-level flat exception access via a share table (no named
+  stakeholder role_code). Instance rows are runtime data; BIR declares via,
+  predicate shape, and optional record_types/actions (BM-SPEC §1.5). Composes
+  with ownership/org-scope/rbac-wide via monotone OR (RFC-0001). SRA L2/L3
+  flat-grant special case (G10).
+
+params:
+  via:
+    type: entity_name
+    required: true
+    description: Share entity (e.g. RecordShare). Must exist in the model.
+  predicate:
+    type: expression
+    required: true
+    description: >-
+      Matches current subject as share target (Q2C:
+      shared_with contains current_user). Omit → PAT-002.
+  record_types:
+    type: entity_name_list
+    required: false
+    default: "[host]"
+    description: When share table is polymorphic, restrict to these host types.
+  actions:
+    type: action_list
+    required: false
+    default: [read]
+    description: Actions granted when a matching share row exists.
+  record_id_field:
+    type: field_name
+    required: false
+    default: record_id
+    description: Field on via pointing at host instance id.
+  record_type_field:
+    type: field_name
+    required: false
+    default: record_type
+    description: Polymorphic type field on via (when used).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.via
+    constraint:
+      op: entity_exists
+    diagnostic: PAT-003
+  - subject: params.predicate
+    constraint:
+      op: required_expression
+    diagnostic: PAT-002
+  - subject: params.record_id_field
+    constraint:
+      op: field_exists_on_via
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [record_level_sharing]
+  semantic_paths:
+    - capability_ir.entities[].record_grants[]
+    - backend_ir.policies / scopes
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    actions: params.actions ?? [read]
+    record_types: params.record_types ?? [host]
+    record_id_field: params.record_id_field ?? record_id
+    record_type_field: params.record_type_field ?? record_type
+  operations:
+    - op: validate_share_entity_and_link_fields
+      via: params.via
+    - op: inject_record_grant
+      entity: host
+      kind: sharing
+      predicate: >-
+        exists via-row where record_id_field = host.id
+        [and record_type_field in record_types]
+        and params.predicate
+      actions: resolved.actions
+      composition: monotone_or
+      evidence: [RFC-0001, G10]
+    - op: project_share_ui_optional
+      intent: [create_revoke_share]
+      target_defined: true
+      note: Pattern does not emit share UI; Target may.
+
+invariants:
+  - op: via_entity_exists
+  - op: does_not_inject_object_rbac
+  - op: does_not_replace_ownership_or_org_scope
+  - op: no_named_stakeholder_role_code
+  - op: does_not_encode_share_members_in_bir
+  - op: monotone_relaxation_only
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: access
+  generates_crud_actions: false
+  rules:
+    - with: ownership
+      effect: record_grants_monotone_or
+      evidence: [RFC-0001]
+    - with: org-scope
+      effect: record_grants_monotone_or
+      evidence: [RFC-0001]
+    - with: rbac
+      effect: >-
+        Object-axis separate; wide rbac grants OR with sharing on record axis.
+        Who may create shares is rbac, not this pattern.
+      evidence: [SF-24, RFC-0001]
+    - with: field-security
+      effect: share_opens_row_then_fls_filters_fields
+      evidence: [SF-24]
+
+proposed_interactions:
+  - with: sra
+    semantic: >-
+      Flat L2/L3 grant without role_code. Do not fake named stakeholder posts
+      with multiple share rows.
+    status: informative
+    see: theory/SRA.md
+  - with: config_stratification
+    semantic: >-
+      via/predicate in BIR; share rows are runtime (BM-SPEC §1.5). Dual posture
+      does not fork sharing syntax.
+    status: informed
+    see: theory/BM-SPEC.md §1.5
+
+unspecified:
+  - topic: predicate_expression_dialect
+    reason: Static checking scope for share predicates.
+  - topic: group_and_access_level
+    evidence: [SF-23]
+    reason: Share-to-group; per-row read|edit level.
+  - topic: short_form_default_predicate
+    reason: via-only convenience → shared_with == current_user.
+  - topic: child_inheritance
+    reason: Whether MD children inherit parent shares (L3 boundary).
+  - topic: g10_normative_promotion
+    reason: appendix-b G10 still pending RFC.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: predicate_missing_or_invalid
+  - code: PAT-003
+    severity: error
+    condition: via_or_link_fields_invalid
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - record_grants:
+            item_required: [kind, predicate, actions]
+            sharing_example:
+              kind: sharing
+              via: RecordShare
+              predicate: "shared_with contains current_user"
+              record_types: [Quote]
+              actions: [read]
+
+examples:
+  - name: quote_record_share_q2c
+    host:
+      name: Quote
+    share_entity:
+      name: RecordShare
+      fields: [record_type, record_id, shared_with, shared_by]
+    instance:
+      name: sharing
+      params:
+        via: RecordShare
+        record_types: [Quote]
+        predicate: "shared_with contains current_user"
+    expected_candidate_capability_ir:
+      entity: Quote
+      patterns: [sharing]
+      record_grants:
+        - kind: sharing
+          via: RecordShare
+          predicate: "shared_with contains current_user"
+          actions: [read]
+          composition: monotone_or
+
+  - name: not_org_scope_via_bulk_shares
+    note: Do not bulk-insert shares for every dept member to fake org-scope.
+    non_example:
+      incorrect:
+        sharing:
+          via: RecordShare
+          predicate: "shared_with contains current_user"
+        # plus runtime flood of share rows for whole department
+      correct_direction: org-scope via ∈ managed_orgs
+
+  - name: not_stakeholder_posts
+    note: Multiple share rows must not fake design/exec/inspect roles.
+    non_example:
+      incorrect: per-duty share rows as pseudo L2 posts
+      correct_direction: SRA L2 named stakeholder edges
+
+  - name: not_seed_users_in_bir
+    note: Concrete shared_with users are runtime rows, not BIR params.
+    non_example:
+      incorrect:
+        sharing:
+          via: RecordShare
+          seed_users: [user_42]
+      correct_direction: write RecordShare.shared_with at runtime

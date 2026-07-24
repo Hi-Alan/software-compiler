@@ -12,14 +12,14 @@
 
 - 需要回答「这类用户对**这个对象类型**能不能 create / read / update / delete / submit / approve…」；
 - 动作词汇由 `crud` / `lifecycle` / `approval` 等展开注入，且可扩展（EN-30、PD-34、WD-23）；
-- 与记录级 `ownership` / `org-scope` / `sharing` **正交**：对象轴允许之后，通常仍须过记录谓词（SF-24）；宽范围如 `all_within_tenant` 则作为 rbac 侧显式记录 grant 参与 RFC-0001 **OR**。
+- 与记录级 `ownership` / `org-scope` / [`sharing`](sharing.md) **正交**：对象轴允许之后，通常仍须过记录谓词（SF-24）；宽范围如 `all_within_tenant` 则作为 rbac 侧显式记录 grant 参与 RFC-0001 **OR**。
 
 它不适合：
 
 - 本部门单据可见——那是 [`org-scope`](org-scope.md)；
 - 单槽属主——那是 [`ownership`](ownership.md)；
 - 字段级读写（FLS）——那是 [`field-security`](field-security.md)；
-- 单条例外分享——那是 `sharing`（G10）；
+- 单条例外分享——那是 [`sharing`](sharing.md)（G10）；
 - 一任务上多部门分饰设计 / 执行 / 检验——SRA L2 org 边（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
 - 审批**路由到谁**——那是 `approval`；路由 ≠ 有权（WD-23）。
 
@@ -77,7 +77,7 @@ Expand 产生权限级 Capability IR 候选：
 
 | 修饰 | 含义 |
 |------|------|
-| `standard`（缺省 / 写作 `true` 或仅列出动作） | 对象级允许该动作；**记录**仍须 ownership / org-scope / sharing 等谓词（Target 策略须声明合取顺序） |
+| `standard`（缺省 / 写作 `true` 或仅列出动作） | 对象级允许该动作；**记录**仍须 ownership / org-scope / [`sharing`](sharing.md) 等谓词（Target 策略须声明合取顺序） |
 | `all_within_tenant` | 本 rbac 源对指定动作注入租户宽记录 grant，与其它记录源 **OR**（Q2C 总经理可读） |
 
 **易混句：** 有 `read` 能力 ≠ 能看每条记录；`all_within_tenant` 是显式宽 grant，不是默认。
@@ -140,14 +140,14 @@ Target 实现（可选）:  RoleGrantSource | Bouncer | ir.model.access | …
 | Expansion | 对象级矩阵；条件注入记录 grant（单调 OR） |
 | Invariants | 不代替记录谓词默认行为；不收紧其它 grant；不充当 field-security |
 
-### 与 `ownership` / `org-scope` / `sharing` / `field-security`
+### 与 `ownership` / `org-scope` / [`sharing`](sharing.md) / `field-security`
 
 ```text
 对象/动作轴:  rbac (and field-security on fields)
 记录轴:      ownership ∨ org-scope ∨ sharing ∨ rbac-wide-grant?
 ```
 
-- **ownership / org-scope / sharing**：记录谓词；与 rbac 对象轴正交；宽 rbac grant 与它们 **OR**（RFC-0001）。
+- **ownership / org-scope / [`sharing`](sharing.md)**：记录谓词；与 rbac 对象轴正交；宽 rbac grant 与它们 **OR**（RFC-0001）。
 - **[`field-security`](field-security.md)**：字段轴；与对象 CRUD 正交叠加（SF-24）。
 - **approval**：路由候选人 ≠ 已授权；`approve` 等须在 rbac 矩阵中单独出现（WD-23）。
 - **crud / lifecycle**：向 rbac 提供默认可授权动作名。

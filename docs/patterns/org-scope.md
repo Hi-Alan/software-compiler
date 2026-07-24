@@ -12,14 +12,14 @@
 
 - 业务对象有明确的组织归属（部门、销售组织、可见性组等）；
 - 记录级可见（默认）的放开轴是「维度 ∈ 我管辖的组织」；
-- 与 `ownership`、`sharing` 等按 RFC-0001 单调 OR 叠加（经理看本部门 ∪ 销售看自己的）。
+- 与 `ownership`、[`sharing`](sharing.md) 等按 RFC-0001 单调 OR 叠加（经理看本部门 ∪ 销售看自己的）。
 
 它不适合：
 
 - 单槽属主「我是负责人」——那是 [`ownership`](ownership.md)；
 - 同实例多个具名岗位（项目经理 / 财务）——完整 SRA L2 / 未来 `stakeholder`；
 - **一任务上多部门分饰设计 / 执行 / 检验**——见下文[非示例](#非示例一任务多部门职责设计--执行--检验)；
-- 单条例外授权——那是 `sharing`（G10）；
+- 单条例外授权——那是 [`sharing`](sharing.md)（G10）；
 - 全局角色 × 动作矩阵本身——那是 [`rbac`](rbac.md)（谁有 `managed_orgs` 常由 rbac/身份上下文决定）；
 - 审批候选人路由——那是 `approval`（WD-23；路由 ≠ grant）。
 
@@ -187,14 +187,14 @@ flowchart TB
 | Expansion | 确保维度字段；注入记录级 grant（单调 OR） |
 | Invariants | 谓词形状稳定；不否认 crud 动作存在；不收紧其它 grant 源 |
 
-### 与 `ownership` / `sharing` / `rbac`
+### 与 `ownership` / [`sharing`](sharing.md) / `rbac`
 
 ```text
 allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 ```
 
 - **ownership**：OR——「我的单 ∪ 本部门单」（RFC-0001 / Q2C 规则 7+12）。
-- **sharing**：实例例外授权；**OR** 放开。
+- **[`sharing`](sharing.md)**：实例例外授权；**OR** 放开。
 - **rbac**：对象/动作轴；常决定谁拥有 `managed_orgs`；有 `read` 能力通常仍须过记录级谓词。
 - **tree**：本 Pattern 只消费维度字段；子树闭包见扩展。
 - **approval 路由**：候选人集 ≠ org-scope grant；正交（须再与 rbac 合取；WD-23）。
@@ -228,10 +228,10 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 |---|---|---|
 | **org-scope** | 否（作主模型） | 单维归属切片，无关系类型 |
 | **ownership** | 否 | 单槽属主 |
-| **sharing** | 勉强凑 | 可逐条授权，无岗位语义、难审计 |
+| **[`sharing`](sharing.md)** | 勉强凑 | 可逐条授权，无岗位语义、难审计 |
 | **SRA L2 org 边 / stakeholder** | **是** | 具名关系 + 部门主体 + 可配矩阵 |
 
-**补充：** 若产品只要「相关部门的人都能**看见**这张任务」，仍可用 org-scope（或 sharing）做**粗可见性**；设计 / 执行 / 检验的**写权限与路由**仍须 L2 关系，不能指望一条 `via ∈ managed_orgs` 搞定。
+**补充：** 若产品只要「相关部门的人都能**看见**这张任务」，仍可用 org-scope（或 [`sharing`](sharing.md)）做**粗可见性**；设计 / 执行 / 检验的**写权限与路由**仍须 L2 关系，不能指望一条 `via ∈ managed_orgs` 搞定。
 
 参见 [`theory/SRA.md`](../../theory/SRA.md) §6–8；[`ownership`](ownership.md) 对「多具名岗位」的划界与此同构。
 
