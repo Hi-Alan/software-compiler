@@ -128,7 +128,7 @@ patterns:
         cancelled: { editable: [] }
 ```
 
-某些状态下收窄 `update`/`delete`（例如 `field_rules` 全只读，或与 `approval` 交互冻结编辑）属于组合/交互规则；本 Pattern 通过 `field_rules` 表达字段可写性，动作级冻结与 `approval` 的完整交互标为 pending。
+某些状态下收窄 `update`/`delete`（例如 `field_rules` 全只读，或与 `approval` 交互冻结编辑）属于组合/交互规则；本 Pattern 通过 `field_rules` 表达字段可写性。与 `approval` 的冻结合取见 [`approval.md`](approval.md)「与 lifecycle 的结合」。
 
 ### 与 `approval` 的划界
 
@@ -137,7 +137,7 @@ patterns:
 | 管什么 | 状态集、变迁、动作名、per-state 字段规则 | 准入条件、审批人/角色、会签或签、提交后冻结 |
 | 不管什么 | 谁可以点 approve | 状态机拓扑本身 |
 
-Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样本；[`docs/extension-mechanism.md`](../extension-mechanism.md) §9.2 的 `freeze_actions.update` 是交互草案形状。完整交互代数 `pending_rfc`，本 Expansion 不假装已规范。
+Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样本。完整绑定规则、扩展候选（多级链 / 会签或签 / 组织相对角色 / 路由≠rbac）见 [`docs/patterns/approval.md`](approval.md)。
 
 ### 与 `sequence`
 
@@ -145,11 +145,12 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 
 ## 尚未确定的语义
 
-- `lifecycle × approval` 冻结/解冻动作的规范交互表；
 - `lifecycle × sequence` 的「在哪条 transition 上取号」；
 - 守卫谓词挂在 transition 上（EN-23 条件表达式）——属 Expression 挂点，参数形状待 RFC；
 - 双轨状态（PD-21）与多 pipeline（PD-22）；
 - 状态携带业务属性（PD-20 probability）——状态仍是 enum 值，属性另字段或另模型。
+
+`lifecycle × approval` 的核心冻结合取已写入 [`approval.md`](approval.md)；多级链等扩展见该文「扩展候选」。
 
 `field` / `states` / `initial` / `transitions` / `field_rules`——均已收进参数空间，由建模者选型，不再作为「该不该有状态机」的规范层未决项。
 
@@ -165,5 +166,6 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) Quote / SalesOrder |
 | Conformance 挂点 | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) `pattern.lifecycle` |
 | 早期组合示例 | [`docs/extension-mechanism.md`](../extension-mechanism.md) §9.2 |
+| 与 approval 绑定 | [`docs/patterns/approval.md`](approval.md) |
 
 [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 lifecycle 实例常缺 `initial`；按本草案须显式补齐（与 `tree` 要求写齐策略参数同理）。当前 Registry 可执行集仍仅 `crud`；本草案不接入编译器。

@@ -1,0 +1,338 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: approval
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: behavioral
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Layer human approval on top of an existing lifecycle: conditional entry
+  (Expression), role-based routing, and optional freeze of bare updates while
+  pending. Does not own the state machine topology.
+
+params:
+  when:
+    type: expression
+    required: true
+    description: >-
+      Predicate that must be true to enter the approval path. Omit → PAT-002.
+  approver_role:
+    type: role_id
+    required: true
+    description: >-
+      Global role used for Level-2 flat routing (candidate set). Omit → PAT-002.
+  freeze_on_submit:
+    type: boolean
+    required: true
+    description: >-
+      When true, deny crud.update in the pending state while allowing
+      approve/reject. No compiler default — omit → PAT-002.
+  exclude_initiator:
+    type: boolean
+    required: false
+    default: null
+    description: >-
+      When true, initiator must not be in the approver candidate set (SoD, WD-24).
+      Omitted means SoD not enabled.
+  on_approve:
+    type: action_name
+    required: false
+    default: null
+    description: >-
+      Lifecycle transition action fired on approve. When omitted, resolve the
+      unique lifecycle transition with action "approve".
+  on_reject:
+    type: action_name
+    required: false
+    default: null
+    description: >-
+      Lifecycle transition action fired on reject. When omitted, resolve the
+      unique lifecycle transition with action "reject".
+  pending_state:
+    type: state_name
+    required: false
+    default: null
+    description: >-
+      Pending state name. When omitted, use "pending_approval" if present in
+      host lifecycle.states.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: host.patterns
+    constraint:
+      op: pattern_present
+      name: lifecycle
+    diagnostic: PAT-003
+  - subject: params.when
+    constraint:
+      op: required_expression
+    diagnostic: PAT-002
+  - subject: params.approver_role
+    constraint:
+      op: required_non_empty_string
+    diagnostic: PAT-002
+  - subject: params.freeze_on_submit
+    constraint:
+      op: required_boolean
+    diagnostic: PAT-002
+  - subject: params.on_approve
+    when: present
+    constraint:
+      op: lifecycle_action_exists
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.on_reject
+    when: present
+    constraint:
+      op: lifecycle_action_exists
+      entity: host
+    diagnostic: PAT-002
+  - subject: resolved.pending_state
+    constraint:
+      op: member_of
+      set: host.lifecycle.states
+    diagnostic: PAT-003
+
+render_touches:
+  actions: [approve, reject, submit]
+  predicates: [approval_when]
+  freeze_behaviors: [update_denied_while_pending]
+  routing: [approver_role]
+  semantic_paths:
+    - capability_ir.entities[].approval
+    - capability_ir.entities[].actions
+    - backend_ir.endpoints[].actions
+    - backend_ir.endpoints[].validation
+    - grants / rbac action vocabulary (injection)
+
+expansion:
+  input: capability_ir.entity   # after lifecycle expansion
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    when: params.when
+    approver_role: params.approver_role
+    freeze_on_submit: params.freeze_on_submit
+    pending_state: >-
+      params.pending_state ??
+      ( "pending_approval" if in host.lifecycle.states else error )
+    on_approve: params.on_approve ?? unique_lifecycle_action(host, "approve")
+    on_reject: params.on_reject ?? unique_lifecycle_action(host, "reject")
+  operations:
+    - op: assert_lifecycle_present
+      entity: host
+
+    - op: project_approval_gate
+      entity: host
+      when: resolved.when
+      pending_state: resolved.pending_state
+
+    - op: project_approver_routing
+      entity: host
+      kind: role
+      role: resolved.approver_role
+
+    - op: bind_lifecycle_actions
+      approve: resolved.on_approve
+      reject: resolved.on_reject
+
+    - op: inject_approval_actions
+      entity: host
+      actions: [approve, reject]
+
+    - op: project_freeze_on_submit
+      when: params.freeze_on_submit == true
+      entity: host
+      state: resolved.pending_state
+      deny: [update]
+      allow: [approve, reject]
+      conjoin_with: lifecycle.field_rules
+
+    - op: project_sod_exclude_initiator
+      when: params.exclude_initiator == true
+      entity: host
+
+invariants:
+  - op: host_has_lifecycle
+  - op: pending_state_in_lifecycle_states
+  - op: on_approve_reject_resolve_to_lifecycle_actions
+  - op: freeze_conjoins_field_rules_when_enabled
+  - op: does_not_define_own_state_set
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: behavioral
+  after: [lifecycle]
+  generates_crud_actions: false
+  rules:
+    - with: lifecycle
+      effect: approval_binds_to_existing_state_machine
+      freeze: conjoin_field_rules_and_freeze_on_submit
+      evidence: [SF-30, Quote-to-Cash, L3-manifest]
+    - with: crud
+      effect: may_deny_update_while_pending
+    - with: rbac
+      effect: inject_process_actions_into_vocabulary_routing_does_not_grant
+      status: proposed_interaction
+      evidence: [WD-23, EN-30]
+    - with: audit-log
+      effect: propose_auto_trail_on_approve_reject
+      status: proposed_interaction
+      evidence: [WD-25]
+
+proposed_params:
+  steps:
+    type: array
+    required: false
+    description: >-
+      Linear approval chain (WD-20). Each step has id, optional when, and
+      approver. No cycles. Absent steps ≡ flat Level-2 approver_role.
+    item:
+      required: [id, approver]
+      fields:
+        id: { type: string }
+        when: { type: expression }
+        approver: { type: approver_ref }
+        quorum:
+          type: object
+          fields:
+            mode: { type: enum, values: [any, all, count] }
+            count: { type: integer }
+        reject_policy: { type: enum, values: [any_reject, all_reject] }
+  approver_ref:
+    description: Discriminated routing target (Level-3 candidate).
+    kinds:
+      - kind: role
+        fields: { role: role_id }
+        evidence: [EN-23]
+      - kind: user_field
+        fields: { field: field_name }
+      - kind: org_relative
+        fields:
+          role: role_id
+          via: field_name
+          walk: { type: enum, values: [self, ancestors, subtree] }
+          tree_entity: entity_ref
+        requires: [tree on tree_entity]
+        evidence: [WD-22]
+
+proposed_interactions:
+  - with: rbac
+    semantic: >-
+      may_approve <=> actor in candidates AND rbac.allows(approve) AND SoD.
+      Routing never skips rbac; capability alone never skips routing.
+    status: proposed
+    evidence: [WD-23, EN-30, WD-24]
+  - with: tree
+    semantic: org_relative_approver_walk
+    status: proposed
+    evidence: [WD-22, WD-06]
+  - with: audit-log
+    semantic: auto_inject_approval_step_trail
+    status: proposed
+    evidence: [WD-25]
+  - with: expression
+    semantic: org_role_builtin_function_candidate
+    status: proposed
+    evidence: [WD-22, inventory-§3]
+
+unspecified:
+  - topic: multi_pending_state_mapping_during_chain
+    reason: Default is single pending_approval for the whole chain.
+  - topic: quorum_timeout_and_delegation
+    reason: May relate to sla-escalation / assignment; not convergent enough.
+  - topic: auto_synthesize_bypass_transition_when_when_false
+    reason: Modeler must declare non-approval paths explicitly in lifecycle.
+  - topic: full_bpf_step_vocabulary
+    reason: WD-20 To-Do/Integration/etc. are observation candidates, not peers.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_required_approval_params_omitted
+  - code: PAT-003
+    severity: error
+    condition: lifecycle_missing_or_pending_state_unresolved
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - approval:
+            required: [when, pending_state, freeze_on_submit]
+            optional: [approver_role, steps, exclude_initiator]
+    # Runtime instance entities injected by Expand (names Target-local).
+    runtime_entities:
+      - name: ApprovalRun
+        relates_to_host: { cardinality: many, strength: lookup, on_delete: cascade_or_restrict }
+        fields: [host_type, host_id, status, initiator_id, started_at, current_step_seq]
+      - name: ApprovalStepRun
+        relates_to: ApprovalRun
+        fields: [step_def_id, seq, status, quorum_mode_snapshot]
+      - name: ApprovalTask
+        relates_to: ApprovalStepRun
+        fields: [assignee_user_id, decision, decided_at, comment]
+        evidence: [SN-34]
+
+examples:
+  - name: quote_approval_flat
+    host:
+      name: Quote
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, pending_approval, sent, won, lost]
+            initial: draft
+            transitions:
+              - { from: draft, to: pending_approval, action: submit }
+              - { from: pending_approval, to: sent, action: approve }
+              - { from: pending_approval, to: draft, action: reject }
+            field_rules:
+              pending_approval: { editable: [] }
+    instance:
+      name: approval
+      params:
+        when: "grand_total > 50000"
+        approver_role: sales_manager
+        freeze_on_submit: true
+    expected_candidate_capability_ir:
+      entity: Quote
+      patterns: [lifecycle, approval]
+      approval:
+        when: "grand_total > 50000"
+        approver_role: sales_manager
+        freeze_on_submit: true
+        pending_state: pending_approval
+        on_approve: approve
+        on_reject: reject
+      while_pending:
+        crud.update: denied
+        approval.approve: allowed
+        approval.reject: allowed
+
+  - name: not_own_state_machine
+    note: Approval must not redefine states; bind to lifecycle actions instead.
+    non_example:
+      incorrect:
+        approval:
+          states: [draft, pending, done]
+      correct:
+        lifecycle: { field: state, states: [...], initial: draft, transitions: [...] }
+        approval: { when: "...", approver_role: sales_manager, freeze_on_submit: true }
