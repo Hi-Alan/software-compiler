@@ -1,0 +1,302 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: tree
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: structural
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare a single-parent, acyclic self-referential hierarchy on one entity —
+  organizations, categories, visibility groups — providing a traversable
+  backbone for other patterns without encoding permission or routing itself.
+
+params:
+  parent_field:
+    type: field_name
+    required: false
+    default: parent
+    description: >-
+      Nullable reference to the same host entity. Roots have a null parent.
+  children_relation:
+    type: relation_name
+    required: false
+    default: null
+    description: >-
+      Host collection of child nodes. When omitted, use a unique existing
+      self-collection targeting the host; otherwise inject "children".
+  root_mode:
+    type: enum
+    values: [forest, single_root]
+    required: true
+    description: >-
+      Modeler-selected root policy: allow multiple roots (forest) or require
+      exactly one root. No compiler default — omit → PAT-002.
+  on_delete_children:
+    type: enum
+    values: [restrict, cascade, reparent]
+    required: true
+    description: >-
+      Modeler-selected delete policy when a node still has children: reject,
+      cascade-delete the subtree, or reattach children to the grandparent
+      (null if deleting a root). No compiler default — omit → PAT-002.
+  max_depth:
+    type: integer
+    required: false
+    default: null
+    description: >-
+      Optional maximum depth chosen by the modeler; null/omitted means
+      unrestricted at Pattern layer.
+  sibling_order_field:
+    type: field_name
+    required: false
+    default: null
+    description: >-
+      Optional integer field for stable sibling order. Null/omitted means
+      unordered siblings.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.parent_field
+    constraint:
+      op: resolve_or_inject_self_reference
+      target: host.name
+      required: false
+      nullable: true
+      omitted_field_policy: default_name_parent
+      wrong_target_policy: error
+    diagnostic: PAT-002
+  - subject: params.children_relation
+    constraint:
+      op: resolve_or_inject_self_collection
+      target: host.name
+      omitted_name_policy: unique_existing_or_children
+      ambiguous_existing_policy: error
+    diagnostic: PAT-002
+  - subject: params.root_mode
+    constraint:
+      op: required_enum
+      values: [forest, single_root]
+    diagnostic: PAT-002
+  - subject: params.on_delete_children
+    constraint:
+      op: required_enum
+      values: [restrict, cascade, reparent]
+    diagnostic: PAT-002
+  - subject: params.max_depth
+    when: not_null
+    constraint:
+      op: integer_gte
+      value: 1
+    diagnostic: PAT-002
+  - subject: params.sibling_order_field
+    when: not_null
+    constraint:
+      op: field_is_integer_or_absent
+      entity: host
+    diagnostic: PAT-003
+
+render_touches:
+  relation_kinds: [self_reference_tree]
+  root_modes: [forest, single_root]
+  delete_behaviors: [restrict, cascade, reparent]
+  query_intents: [list_roots, list_children, subtree]
+  validation_kinds: [acyclic, not_self_parent, not_descendant_parent, root_mode]
+  semantic_paths:
+    - capability_ir.entities[]
+    - capability_ir.entities[].fields[]
+    - capability_ir.entities[].relations[]
+    - backend_ir.schema.tables[].foreign_keys[]
+    - backend_ir.endpoints[].validation
+    - backend_ir.query_intents[]
+
+expansion:
+  input: business_ir.entity_graph
+  output: capability_ir.entity_graph
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    parent_field: params.parent_field ?? "parent"
+    children_relation: >-
+      params.children_relation ??
+      unique(host.collection_relations[target == host.name]) ??
+      "children"
+    root_mode: params.root_mode          # required; no default
+    on_delete_children: params.on_delete_children  # required; no default
+  operations:
+    - op: ensure_self_reference
+      entity: host
+      field: resolved.parent_field
+      target: host.name
+      required: false
+      nullable: true
+
+    - op: ensure_self_collection
+      entity: host
+      relation: resolved.children_relation
+      target: host.name
+      inverse_field: resolved.parent_field
+
+    - op: mark_tree_edge
+      parent_field: resolved.parent_field
+      children_relation: resolved.children_relation
+      kind: self_reference_tree
+      # Not master_detail; strength remains weak/self-hierarchy.
+
+    - op: set_tree_root_mode
+      root_mode: resolved.root_mode
+
+    - op: set_tree_delete_behavior
+      on_delete_children: resolved.on_delete_children
+
+    - op: ensure_sibling_order_field
+      when: params.sibling_order_field != null
+      field: params.sibling_order_field
+      type: integer
+
+    - op: inject_structure_validation
+      checks: [acyclic, not_self_parent, not_descendant_parent, root_mode]
+      max_depth: params.max_depth
+
+    - op: inject_query_intents
+      intents: [list_roots, list_children, subtree]
+
+invariants:
+  - op: parent_field_targets_host
+  - op: parent_field_nullable
+  - op: children_collection_targets_host
+  - op: single_parent
+  - op: root_count_matches_root_mode   # forest: ≥0 roots; single_root: exactly 1
+  - op: no_cycles
+  - op: delete_behavior_matches_param
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: structural
+  generates_crud_actions: false
+  rules:
+    - with: crud
+      effect: preserve_crud_actions_for_node_maintenance
+    - with: master-detail
+      when: same_relation_or_pretending_hetero_as_tree
+      effect: conflict_or_guide_to_separate_patterns
+      diagnostic: PAT-CONFLICT-001
+    - with: lookup
+      effect: allow_hierarchical_catalog_on_same_host
+    - with: org-scope
+      effect: tree_provides_traversal_backbone_only
+      status: pending_interaction_rfc
+      evidence: [WD-06, SF-21, PD-31]
+    - with: approval
+      effect: tree_provides_org_relative_addressing_backbone_only
+      status: pending_interaction_rfc
+      evidence: [WD-06, WD-22]
+
+proposed_interactions:
+  - with: org-scope
+    semantic: walk_ancestors_or_subtree_for_visibility
+    status: pending_rfc
+    evidence: [WD-06, SF-21, SX-30]
+  - with: approval
+    semantic: resolve_org_relative_roles_along_tree
+    status: pending_rfc
+    evidence: [WD-22]
+  - with: report
+    semantic: rollup_along_tree
+    status: pending_rfc
+    reason: Aggregation along tree is not SF-13 master-detail roll-up.
+
+unspecified:
+  - topic: storage_projection
+    candidates: [adjacency_only, closure_table_target_optimization]
+    reason: BIR keeps adjacency; Target may materialize closure tables.
+  - topic: max_depth_enforcement_phase
+    reason: Compile-time vs runtime check split not decided.
+  - topic: dag_or_multi_parent
+    reason: Out of scope; would be a different pattern if ever needed.
+  # root_mode / on_delete_children / max_depth / sibling_order_field are
+  # closed param choices for the modeler — not open normative questions.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_self_relation_resolution_ambiguous
+  - code: PAT-003
+    severity: error
+    condition: host_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: tree_edge_claimed_as_master_detail_or_hetero_fake_tree
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - hierarchy_role   # tree | null
+        - parent_field
+        - children_relation
+        - root_mode
+        - on_delete_children
+        - max_depth
+        - sibling_order_field
+    entity_relations:
+      item_optional:
+        - kind             # self_reference_tree | …
+        - on_delete_children
+    query_intents:
+      item_enum: [list_roots, list_children, subtree]
+
+examples:
+  - name: sales_org_tree
+    host:
+      name: SalesOrg
+      label: Sales Org
+      display: name
+      fields:
+        - { name: name, type: string, required: true }
+        - { name: parent, type: reference, target: SalesOrg }
+    instance:
+      name: tree
+      params:
+        parent_field: parent
+        root_mode: forest
+        on_delete_children: restrict
+    expected_candidate_capability_ir:
+      entity: SalesOrg
+      patterns: [tree]
+      hierarchy_role: tree
+      parent_field: parent
+      children_relation: children
+      root_mode: forest
+      on_delete_children: restrict
+      query_intents: [list_roots, list_children, subtree]
+      validations: [acyclic, not_self_parent, not_descendant_parent, root_mode]
+
+  - name: not_master_detail
+    note: >-
+      Quote → QuoteLine remains master-detail. Do not model line items as a
+      self-referential tree on Quote.
+    non_example:
+      incorrect:
+        entity: Quote
+        patterns:
+          - { name: tree, params: { parent_field: parent } }
+      correct:
+        entity: Quote
+        patterns:
+          - name: master-detail
+            params: { child: QuoteLine, relation: lines, parent_field: quote }
