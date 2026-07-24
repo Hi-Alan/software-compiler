@@ -11,11 +11,12 @@ conformance_level: 2
 evidence_strength: strong
 
 intent: >-
-  Constrain which L1 roles may read or write specific fields on the host
-  entity (FLS). Field axis is orthogonal to rbac object actions and to
-  ownership/org-scope/sharing record predicates (SF-24). Unauthorized fields
-  are omitted, masked, or read-only in UI/API (OD-33). Cross-cutting relative
-  to SRA layers.
+  Declare field sensitivity and read/write role constraints (FLS) on the host
+  entity. Same syntax for two postures (BM-SPEC §1.5 / X7): product treats
+  readable_by/writable_by as recommend seeds with admin overlay; embedded
+  treats them as compile-time closed finals with admin off. Field axis is
+  orthogonal to rbac and to ownership/org-scope/sharing (SF-24). Unauthorized
+  fields are omitted, masked, or read-only (OD-33).
 
 params:
   fields:
@@ -29,19 +30,40 @@ params:
       readable_by:
         type: role_list
         required: false
-        description: L1 roles allowed to read the field.
+        description: >-
+          Role list for read. Meaning depends on config_posture: product =
+          recommend seed; embedded = compile-time closed final. Q2C-compatible
+          flat form.
       writable_by:
         type: role_list
         required: false
-        description: L1 roles allowed to write the field.
+        description: >-
+          Role list for write. Same posture semantics as readable_by.
+      floor:
+        type: role_list
+        required: false
+        description: >-
+          Product hard minimum; admin overlay cannot remove (proposal).
+      ceiling:
+        type: role_list
+        required: false
+        description: >-
+          Upper bound; admin cannot grant beyond (proposal).
+      admin:
+        type: enum
+        values: [overlay, off]
+        required: false
+        description: >-
+          Inherits config_posture when omitted (product→overlay,
+          embedded→off). overlay = union runtime FLS matrix; off = BIR
+          list/floor only, no overlay codegen.
   read_implies_write:
     type: boolean
     required: false
     default: false
     description: >-
-      When true, readable_by is unioned into the effective write set.
-      Default false (e.g. cost_price readable by finance but not writable
-      by sales).
+      When true, recommend readable_by is unioned into the write seed.
+      Default false (e.g. cost_price).
 
 requires:
   - subject: host
@@ -65,6 +87,7 @@ render_touches:
   semantic_paths:
     - capability_ir.entities[].field_grants[]
     - backend_ir.serializers / policies / UI schemas
+    - target_runtime.field_matrix_overlay
 
 expansion:
   input: business_ir.entity
@@ -73,20 +96,40 @@ expansion:
   idempotence_scope: same_input_fragment
   resolution:
     read_implies_write: params.read_implies_write ?? false
-    field_security_aliases:
+    config_posture:
+      status: proposed
+      values: [product, embedded]
+      note: >-
+        BIR root or Target default; BIR explicit wins. Maps to default admin
+        (product→overlay, embedded→off). Item admin overrides posture.
+    field_security_domains:
       status: proposed
       note: >-
-        Field annotation security: finance_only expands via a Target/alias
-        table to readable_by role lists; unresolved alias → PAT-002.
+        Field annotation security: finance_only names a sensitivity domain.
+        Field↔domain binds in BIR; under product, domain→role membership may
+        be admin-extended at runtime. Unresolved domain → PAT-002.
+    effective_grants:
+      product: "clamp(floor ∪ admin_overlay ∪ recommend?, ceiling?)"
+      embedded: "BIR role lists (and floor if present); no overlay pipeline"
+      see: theory/BM-SPEC.md §1.5
   operations:
-    - op: resolve_field_security_aliases
+    - op: resolve_config_posture_and_admin
       entity: host
-    - op: inject_field_grants
+    - op: resolve_field_security_domains
+      entity: host
+    - op: inject_field_grant_envelope
       entity: host
       from: params.fields
       read_implies_write: resolved.read_implies_write
+      note: >-
+        Inject role lists / floor / ceiling / admin. Under product, lists are
+        recommend; under embedded, closed finals.
     - op: project_unauthorized_field_handling
       intent: [omit_or_mask_or_readonly]
+      target_defined: true
+    - op: project_admin_overlay_surface
+      intent: [fls_matrix_ui]
+      when: "resolved.admin == overlay"
       target_defined: true
 
 invariants:
@@ -95,6 +138,8 @@ invariants:
   - op: does_not_inject_record_level_grants
   - op: does_not_replace_object_rbac
   - op: orthogonal_to_ownership_org_scope_sharing
+  - op: does_not_encode_tenant_final_role_table
+    when: "config_posture == product"
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -126,14 +171,26 @@ proposed_interactions:
   - with: sra
     semantic: >-
       Field-security is cross-cutting, not an SRA L1/L2/L3 context. Apply after
-      object+record authorization. packages/sra-laravel v1 has no FLS
-      implementation.
+      object+record authorization. Role codes are product vocabulary; membership
+      is tenant-configurable (BM-SPEC §1.5). packages/sra-laravel v1 has no FLS
+      implementation; data_roles floor/ceiling/overlay is the isomorphic proof.
     status: informative
     see: theory/SRA.md
+  - with: config_stratification
+    semantic: >-
+      BIR envelope vs tenant admin overlay (X7); dual posture product|embedded
+      via config_posture → default admin overlay|off.
+    status: informed
+    see: theory/BM-SPEC.md §1.5
 
 unspecified:
-  - topic: security_alias_registry
-    reason: Where finance_only and similar aliases are versioned.
+  - topic: config_posture_root_schema
+    reason: Formal BIR root field vs Target default priority RFC.
+  - topic: security_domain_vs_alias_registry
+    reason: >-
+      Domain alias table (product) vs runtime domain→role membership (tenant).
+  - topic: floor_ceiling_admin_formal_schema
+    reason: Proposal params; Q2C still uses flat readable_by as recommend.
   - topic: api_unauthorized_representation
     reason: omit vs null_mask vs error — Target policy.
   - topic: field_groups
@@ -165,15 +222,20 @@ schema_extensions:
     entity:
       optional:
         - field_grants:
-            item_required: [field, readable_by]
-            optional_item: [writable_by]
+            item_required: [field]
+            optional_item: [readable_by, writable_by, floor, ceiling, admin]
+            note: readable_by/writable_by stored as recommend seeds
             cost_price_example:
               field: cost_price
-              readable_by: [finance, general_manager]
+              readable_by: [finance, general_manager]  # recommend
               writable_by: []
+              admin: overlay
 
 examples:
   - name: product_cost_price_q2c
+    note: >-
+      config_posture product. Q2C flat readable_by is recommend seed, not
+      closed tenant allowlist.
     host:
       name: Product
       fields:
@@ -193,11 +255,36 @@ examples:
         - field: cost_price
           readable_by: [finance, general_manager]
           writable_by: []
+          semantic: recommend
+          admin: overlay
+
+  - name: embedded_cost_price_closed
+    note: >-
+      config_posture embedded. Same readable_by syntax = compile-time closed
+      final; no overlay surface projected.
+    host:
+      name: Product
+      fields:
+        - { name: cost_price, type: money }
+    instance:
+      name: field-security
+      params:
+        fields:
+          - field: cost_price
+            readable_by: [finance, general_manager]
+            # admin inherits embedded → off
+    expected_candidate_capability_ir:
+      field_grants:
+        - field: cost_price
+          readable_by: [finance, general_manager]
+          semantic: closed_final
+          admin: off
+      overlay_surface: false
 
   - name: annotation_finance_only
     note: >-
-      Field annotation security: finance_only must resolve via alias table to
-      a readable_by list (commonly including finance). Unresolved → PAT-002.
+      security: finance_only names a sensitivity domain (field↔domain in BIR).
+      Domain→role membership may be admin-extended; seed may include finance.
     host:
       name: Product
       fields:
@@ -209,10 +296,11 @@ examples:
       params:
         fields:
           - field: cost_price
-            readable_by: [finance]  # after alias expansion (illustrative)
+            readable_by: [finance]
     expected_candidate_capability_ir:
       field_grants:
         - field: cost_price
+          domain: finance_only
           readable_by: [finance]
 
   - name: not_row_org_scope
@@ -247,3 +335,25 @@ examples:
               fields:
                 - field: cost_price
                   readable_by: [finance, general_manager]
+
+  - name: not_fork_bir_for_new_role
+    note: >-
+      Under product, adding tenant role cost_auditor must not require editing
+      BIR readable_by; use admin FLS overlay (optionally list code in ceiling).
+    non_example:
+      incorrect:
+        readable_by: [finance, general_manager, cost_auditor]
+      correct_direction: >-
+        Keep recommend; admin overlays membership; see BM-SPEC §1.5 / X7.
+
+  - name: not_embedded_expecting_hot_overlay
+    note: >-
+      Under embedded with admin off, do not expect runtime UI to add readers
+      without admin: overlay or recompile.
+    non_example:
+      incorrect:
+        config_posture: embedded
+        readable_by: [finance, general_manager]
+        # expects hot FLS UI without overlay surface
+      correct_direction: >-
+        Edit BIR and recompile, or set admin: overlay and accept config weight.

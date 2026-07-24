@@ -38,6 +38,7 @@
 | **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
 | **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | pending | P1 |
+| **X7** | 配置分层：BIR 包络 vs 租户配置面（双姿态 product/embedded） | BM-SPEC §1.5；SRA 岗位可配；sra-laravel admin off/overlay | 01-scope；field-security 样板 | informed（原则+双姿态已立；`config_posture` RFC 可后补） | P0 |
 
 ---
 
@@ -59,6 +60,39 @@
 3. 「重编译即配置」——扩展即 BIR 变更，靠 CI 部署。
 
 **不属于当前规范。** Level 2 RFC 前不得实现为 conformance 要求。
+
+---
+
+## 2b. X7 — 配置分层：BIR 包络 vs 租户管理员配置面
+
+**问题：** 哪些必须由产品/BIR 锁定（不变业务知识），哪些允许租户管理员在运行时 overlay（企业个性化）？如何与「规则写死进 BIR、编译最轻」的嵌入式交付兼容？
+
+**与 G1 划界：** G1 专指**结构侧**运行时自定义字段/实体；X7 是总原则，覆盖授权矩阵、角色任命、目录数据等**配置面**。G6（模块 overlay）是另一类扩展机制，勿混。
+
+**原则（已写入）：** [theory/BM-SPEC.md §1.5](../theory/BM-SPEC.md)（含**双姿态**）；Scope 对照 [01-scope-and-model.md §2.3](01-scope-and-model.md)。
+
+```text
+config_posture: product | embedded   # BIR 根或 Target 默认；BIR 显式优先
+
+product  → 默认 admin: overlay
+           readable_by / roles = recommend（+ 可选 floor/ceiling）
+           effective = clamp(floor ∪ overlay ∪ recommend?, ceiling?)
+
+embedded → 默认 admin: off
+           readable_by / roles = 编译期封闭终态
+           effective = BIR 列表；不发射 overlay 管道
+```
+
+项级 `admin: overlay|off` 可覆盖姿态默认。根字段正式 schema RFC 可后补；**本轮文档名锁定为 `config_posture`**。
+
+**权限样板：** [`docs/patterns/field-security.md`](../docs/patterns/field-security.md)。  
+**实现证明：** [`packages/sra-laravel/docs/USAGE.md`](../packages/sra-laravel/docs/USAGE.md) `admin: overlay|off`。  
+**相关：** X1（权限组合代数）、G1（结构扩展）、G6（模块 overlay）。
+
+**状态：** `informed` — 原则、双姿态与样板已立；完整根字段 RFC 可后补。
+
+- **product：** 不得把「每租户 fork BIR 加角色」当作合规配置路径。
+- **embedded：** 「改 BIR 再编译」为显式契约，不是 product 反模式。
 
 ---
 
@@ -157,7 +191,7 @@
 
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
-| P0 | 阻塞 Level 2/3 语义定义 | X1, X2, G1, G2 |
+| P0 | 阻塞 Level 2/3 语义定义 | X1, X2, X7, G1, G2 |
 | P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |

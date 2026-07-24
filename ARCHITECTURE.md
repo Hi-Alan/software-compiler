@@ -173,6 +173,13 @@ flowchart TD
 
 编译器 MVP **不做**权限。仓库内 [`packages/sra-laravel`](packages/README.md) 是独立的 SRA 授权运行时，与 Permission Pass / Policy 代码生成是不同轨道；集成见该包 `docs/COMPILER-BRIDGE.md`。
 
+该运行时不仅是求值引擎，也是**企业个性化配置面**（角色任命、矩阵 overlay 等）。[BM-SPEC §1.5](theory/BM-SPEC.md) 双姿态：
+
+- **product：** BIR 包络 + 管理员 overlay；
+- **embedded：** BIR 封闭规则 + 默认 `admin: off`（静态求值，编译产物最轻）。
+
+同一运行时库用 `admin: overlay|off`（及模型级 `config_posture`）裁剪配置面重量。见该包 `docs/USAGE.md` 的 `floor` / `recommend` / `ceiling` / `admin`。
+
 ---
 
 ## 为什么这样设计？

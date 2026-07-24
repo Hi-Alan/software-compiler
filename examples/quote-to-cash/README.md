@@ -123,6 +123,8 @@ flowchart TD
 | 总经理 | 本租户全部 | rbac |
 | 财务 | 成本价字段 | field-security |
 
+> **产品演示词汇，非租户角色宇宙。** 本蓝本为 **`config_posture: product`**。上表与 `User.role` 封闭枚举是 Q2C **蓝本角色码**；客户自建角色及其授权属管理员配置面。成本价 `readable_by: [finance, general_manager]` 为 **recommend** 种子，不是封闭终态。若为本公司定制、希望规则写死进 BIR 并编译最轻，用 **embedded** 姿态（列表即终态、默认 `admin: off`）。见 [BM-SPEC §1.5](../../theory/BM-SPEC.md) / [field-security](../../docs/patterns/field-security.md)。
+
 ### 审批冻结（规则 15）
 
 | 状态 | 头表可编辑 | 明细 qty/unit_price | line_total | 允许动作 |

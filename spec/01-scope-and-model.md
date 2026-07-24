@@ -36,10 +36,27 @@ BM Spec **MUST NOT** 规范以下内容：
 | AI Pass 的模型选择与 prompt 工程 | [theory/AAC.md](../theory/AAC.md) |
 | Pattern 库的具体行业扩展内容 | POEA 行业库 / 企业私有库 |
 | 运行时部署、伸缩、监控 | 运维 / 平台 |
+| 租户管理员授权 UI 与矩阵持久化 | Target / [授权运行时旁路](../ARCHITECTURE.md)（如 `packages/sra-laravel`） |
 
 **Informative：** Frontend Target IR 承载 PS Lower 后的可移植 page/column 结构；BM Spec 不规定 PS 语法。BIR 上的 `list_columns` / `form_fields` 为过渡 presentation hint，见 [02-kernel.md §3.3](02-kernel.md)。
 
-### 2.3 适用域声明
+### 2.3 BIR 不变知识 vs 企业个性化
+
+一级原则与双姿态见 [theory/BM-SPEC.md §1.5](../theory/BM-SPEC.md)。本规范对配置分层的 Scope 对照：
+
+| 进 BM / BIR | 归属租户配置 / Target |
+|-------------|----------------------|
+| 权限策略形状、敏感域、floor/ceiling 意图 | L1 角色任命、字段/对象矩阵 overlay（**product**） |
+| 角色**码词汇**（产品角色名作为引用符号） | 客户自建角色及其授权勾选（**product**） |
+| Pattern 组合与记录谓词 | 目录数据行（lookup） |
+| `config_posture: product \| embedded`（根元数据；或 Target 默认，BIR 显式优先） | embedded 下通常**无**热配矩阵；改规则 = 改 BIR 再编译 |
+
+- **product：** 角色任命与矩阵终态**不进** BIR（列表为 recommend）。
+- **embedded：** 封闭角色枚举 + 编译期矩阵**可以**写进 BIR；`readable_by` / rbac `roles` 即终态；默认 `admin: off`。
+
+开放裁决登记见 [appendix-b X7](appendix-b-open-decisions.md)；G1 仅覆盖自定义字段/实体，勿与 X7 混为一谈。
+
+### 2.4 适用域声明
 
 BM Spec 首要适用域是**企业信息系统**的结构化部分：实体拓扑、CRUD、权限、生命周期、审批、协作、报表等。见 [theory/BM-SPEC.md §1](../theory/BM-SPEC.md) 的表达力谱段。
 

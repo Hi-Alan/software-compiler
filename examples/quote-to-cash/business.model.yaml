@@ -78,6 +78,7 @@ entities:
       - { name: email, type: string, label: 邮箱 }
       - name: role
         type: enum
+        # 产品演示角色码词汇，非租户角色宇宙（BM-SPEC §1.5 / X7）
         values: [sales, sales_assistant, sales_manager, general_manager, finance]
         label: 角色
     patterns: [crud, lookup]
@@ -136,12 +137,13 @@ entities:
       - name: cost_price
         type: money
         label: 成本价
-        security: finance_only  # pattern.field-security | SF-20
+        security: finance_only  # 敏感域：字段↔域进 BIR；域成员可运行时扩展（BM-SPEC §1.5）
     patterns:
       - crud
       - lookup
       - field-security:
           fields:
+            # readable_by = recommend 种子，非租户封闭终态；管理员 overlay 见 field-security / X7
             - field: cost_price
               readable_by: [finance, general_manager]
 

@@ -23,6 +23,15 @@
 - 一任务上多部门分饰设计 / 执行 / 检验——SRA L2 org 边（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
 - 审批**路由到谁**——那是 `approval`；路由 ≠ 有权（WD-23）。
 
+## BIR 包络 vs 租户配置
+
+见 [BM-SPEC §1.5](../../theory/BM-SPEC.md) / [X7](../../spec/appendix-b-open-decisions.md)（含双姿态）。
+
+- **product：** BIR 声明角色码词汇与角色×动作**策略形状**（及宽范围修饰）；列表为 recommend；客户自建角色及其矩阵勾选属管理员 overlay。
+- **embedded：** 同一 `roles` 语法即**编译期封闭矩阵**；默认 `admin: off`；改授权 = 改 BIR 再编译（最轻、最好调）。
+
+Q2C 角色表是 **product** 演示词汇。项级可覆盖姿态默认。样板细节见 [`field-security`](field-security.md)。
+
 ## 业务需求
 
 一个可移植的 RBAC 模式至少需要确定：

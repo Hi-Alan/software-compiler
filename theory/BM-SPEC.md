@@ -27,6 +27,50 @@
 
 ---
 
+## 1.5 产品不变知识与企业个性化
+
+与最小威力原则、四层语言并列的一级纪律：**同一套 Pattern 语法；默认用包络区分「产品不变」与「租户个性化」，并兼容把规则写死进 BIR 的嵌入式交付。**
+
+| 层 | 承载什么 | 例子 |
+|----|----------|------|
+| **BIR / 产品模型** | 不变语义：实体拓扑、规则形状、字段敏感度、权限代数、能力契约、`floor` / `recommend` / `ceiling` 包络 | 「成本价属财务敏感」「销售默认不可见成本价」 |
+| **租户运行时** | 企业个性化：角色任命、矩阵勾选、目录取值、（未来）扩展字段填槽 | 给自建角色「成本审计」勾上成本价读 |
+
+```text
+有效授权（示意，product）= clamp(floor ∪ admin_overlay ∪ recommend?, ceiling?)
+```
+
+- **进 BIR**：产品角色**码词汇**（作为引用符号）、策略形状、敏感域绑定（字段 ↔ 域）、不可越权的 floor/ceiling 意图；以及下文的 `config_posture`。
+- **不进 BIR（product 姿态）**：租户角色成员表、管理员勾选的 FLS/RBAC **终态**矩阵、lookup 目录行、实现类绑定（§3.2 `implementations` 是同构特例）。
+
+### 双姿态兼容
+
+**一套语法、两种解释；禁止为 bespoke 另造 Pattern。** 根元数据（或 Target 默认；BIR 显式优先）：
+
+```text
+config_posture: product | embedded
+```
+
+| 姿态 | 谁 | BIR 里的角色列表 | 默认 `admin` | 有效授权 / 编译产物 |
+|------|-----|------------------|--------------|---------------------|
+| **product** | 可售卖 / 多租户 | 内置角色 + **recommend**；可选 floor/ceiling | `overlay` | `clamp(...)`；含 overlay 配置面 |
+| **embedded** | 为本公司定制 | 列表即**封闭终态**（直白规则） | `off` | 等于 BIR 列表（及已写 floor）；**不**发射 overlay 管道——最轻、最好调 |
+
+项级可覆盖姿态默认（合规字段在 product 里可 `admin: off`；embedded 里偶发薄配置面可 `admin: overlay`）。内置角色码两种姿态都进 BIR；**补新角色并授权**在 product（或项级 overlay）走管理员面；embedded 要新角色则**改 BIR 再编译**——这是直白/轻量的显式代价。
+
+embedded **不是**对本节的违反，而是整模默认 `admin: off`：个性化需求若存在，用编译期封闭矩阵表达，而不是假装有热配置面。
+
+**反模式：**
+
+- product 下把 recommend 当封闭终态却不提供 overlay，又期望客户热加角色；
+- product 下为每个租户 fork BIR 改 `readable_by`；
+- embedded 下仍假设租户可热改矩阵却未发射配置面；
+- 为两种姿态维护两套 Pattern 名。
+
+G1（运行时自定义字段）是该原则的**结构侧**特例；权限/角色矩阵是**授权侧**同构问题。规范入口见 [spec/01-scope-and-model.md](../spec/01-scope-and-model.md)；裁决登记见 [appendix-b X7](../spec/appendix-b-open-decisions.md)；权限样板见 [field-security](../docs/patterns/field-security.md)；实现证明见 [sra-laravel USAGE](../packages/sra-laravel/docs/USAGE.md) 的 `floor` / `recommend` / `ceiling` / `admin: overlay|off`。
+
+---
+
 ## 2. 四层语言架构
 
 表达力与复杂度的矛盾无法在单层语言里解决，用分层结构拆解。每层表达力递增、可分析性递减，**层间边界由编译器强制**：
@@ -141,7 +185,7 @@ capabilities:
 | `async` / `idempotent` / `effects` / `errors` | Service 特有：编排、重试、审计与投影降级的依据 |
 | `examples` | 给人与 AI 的用法样例；发现接口的一部分 |
 
-**词法边界**：`implementations` 绑定（Laravel 类、Spring Bean、HTTP endpoint、WASM 模块）**不属于 Business Model**，属于 Target / 运行时配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md)。
+**词法边界**：`implementations` 绑定（Laravel 类、Spring Bean、HTTP endpoint、WASM 模块）**不属于 Business Model**，属于 Target / 运行时配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md)。这与 §1.5「企业个性化不进 BIR」同构：整类配置面（实现绑定、授权矩阵终态、目录行）均留在 Target / 运行时。
 
 ### 3.3 发现接口：清单与详细用法
 
