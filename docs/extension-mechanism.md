@@ -556,6 +556,8 @@ patterns:
 
 ### 9.2 示例：`lifecycle` + 组合规则
 
+完整候选规范见 [`docs/patterns/lifecycle.md`](patterns/lifecycle.md) 与 [`patterns/registry/lifecycle.yaml`](../patterns/registry/lifecycle.yaml)。
+
 **模型侧：**
 
 ```yaml

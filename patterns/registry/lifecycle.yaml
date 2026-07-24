@@ -1,0 +1,345 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: lifecycle
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: behavioral
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare a single-field finite state machine on the host entity: an explicit
+  state set, initial state, named transitions, and optional per-state field
+  rules. Modeler chooses the vocabulary; the pattern supplies shape and
+  invariants — not a prescribed business status list.
+
+params:
+  field:
+    type: field_name
+    required: true
+    description: >-
+      Enum field that stores the current state. Omit → PAT-002.
+  states:
+    type: string_list
+    required: true
+    min_items: 1
+    description: >-
+      Closed state vocabulary chosen by the modeler. Omit or empty → PAT-002.
+  initial:
+    type: string
+    required: true
+    description: >-
+      Initial state; must be a member of states. No compiler default — omit → PAT-002.
+  transitions:
+    type: array
+    required: true
+    item:
+      type: object
+      required: [from, to, action]
+      fields:
+        from: { type: string }
+        to: { type: string }
+        action: { type: string, min_length: 1 }
+    description: >-
+      Directed edges. from/to must be in states; action names the transition
+      for the capability/rbac action vocabulary. Key must be present (may be
+      an explicit empty list); omitting the key → PAT-002.
+  field_rules:
+    type: map
+    required: false
+    default: {}
+    key: state_name
+    value:
+      type: object
+      fields:
+        editable:
+          type: field_name_list
+          description: Fields writable in this state; [] means none.
+        required:
+          type: field_name_list
+          description: Fields required in this state beyond base Field.required.
+    description: >-
+      Optional per-state field constraints (G7). Keys must be in states.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.field
+    constraint:
+      op: field_exists
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.field
+    constraint:
+      op: field_type_equals
+      entity: host
+      value: enum
+    diagnostic: PAT-003
+  - subject: params.field
+    constraint:
+      op: enum_values_superset
+      entity: host
+      of: params.states
+    diagnostic: PAT-003
+  - subject: params.states
+    constraint:
+      op: required_non_empty_list
+    diagnostic: PAT-002
+  - subject: params.initial
+    constraint:
+      op: member_of
+      set: params.states
+    diagnostic: PAT-002
+  - subject: params.transitions
+    constraint:
+      op: required_key_present
+    diagnostic: PAT-002
+  - subject: params.transitions
+    constraint:
+      op: each_edge_endpoints_in
+      set: params.states
+    diagnostic: PAT-002
+  - subject: params.transitions
+    constraint:
+      op: each_action_non_empty
+    diagnostic: PAT-002
+  - subject: params.field_rules
+    when: present
+    constraint:
+      op: map_keys_subset_of
+      set: params.states
+    diagnostic: PAT-002
+
+render_touches:
+  actions: from_transitions   # inject transitions[].action
+  state_machines: [single_field]
+  validation_kinds: [legal_transition, per_state_field_rules]
+  form_intents: [per_state_editable_required]
+  semantic_paths:
+    - capability_ir.entities[].state_machine
+    - capability_ir.entities[].actions
+    - backend_ir.endpoints[].actions
+    - backend_ir.endpoints[].validation
+    - frontend form intents / field widgets
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    field: params.field
+    states: params.states
+    initial: params.initial
+    transitions: params.transitions
+    field_rules: params.field_rules ?? {}
+  operations:
+    - op: ensure_enum_state_field
+      entity: host
+      field: resolved.field
+      values_superset: resolved.states
+
+    - op: project_state_machine
+      entity: host
+      field: resolved.field
+      states: resolved.states
+      initial: resolved.initial
+      transitions: resolved.transitions
+
+    - op: inject_transition_actions
+      entity: host
+      actions: resolved.transitions[].action
+      # Does not replace crud list/create/get/update/delete.
+
+    - op: inject_illegal_transition_rejection
+      entity: host
+      field: resolved.field
+      allowed: resolved.transitions
+
+    - op: forbid_direct_state_field_update
+      entity: host
+      field: resolved.field
+      reason: state_changes_only_via_transition_actions
+
+    - op: project_per_state_field_rules
+      entity: host
+      rules: resolved.field_rules
+      dual_projection: [server_validation, client_form_intent]
+      evidence: [SN-10]
+
+invariants:
+  - op: initial_in_states
+  - op: transition_endpoints_in_states
+  - op: transition_actions_non_empty
+  - op: enum_values_cover_states
+  - op: field_rules_keys_in_states
+  - op: state_field_not_writable_via_bare_update
+  - op: dual_projection_of_field_rules
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: behavioral   # after structural family
+  generates_crud_actions: false
+  rules:
+    - with: crud
+      effect: preserve_crud_actions_add_transition_actions
+    - with: approval
+      effect: lifecycle_owns_states_approval_owns_routing
+      status: pending_interaction_rfc
+      evidence: [SF-30, Quote-to-Cash]
+    - with: sequence
+      effect: numbering_on_transition_is_interaction
+      status: pending_interaction_rfc
+      evidence: [DL-21, OD-27]
+    - with: rbac
+      effect: transition_actions_enter_permission_vocabulary
+      status: pending_interaction_rfc
+      evidence: [EN-30]
+
+proposed_interactions:
+  - with: approval
+    semantic: freeze_update_during_pending_states
+    status: pending_rfc
+    evidence: [SF-30]
+    draft_shape: docs/extension-mechanism.md#92
+  - with: sequence
+    semantic: allocate_number_on_named_transition
+    status: pending_rfc
+    evidence: [DL-21, OD-27, EN-07]
+  - with: expression
+    semantic: optional_transition_guard_predicate
+    status: pending_rfc
+    evidence: [EN-23]
+
+unspecified:
+  - topic: dual_track_status_and_stage
+    evidence: [PD-21]
+    reason: Coarse status orthogonal to fine stages; out of single-field scope.
+  - topic: multi_pipeline_instances
+    evidence: [PD-22]
+    reason: Multiple parallel lifecycle instances per entity not in this version.
+  - topic: state_carried_attributes
+    evidence: [PD-20]
+    reason: Probability-like attributes belong on fields/models, not enum tokens.
+  - topic: free_form_workflow_with_cycles
+    reason: Escape / Declared Service per POEA §3.2; not a peer of lifecycle.
+  # field / states / initial / transitions / field_rules are closed param
+  # choices for the modeler — not open normative questions.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_required_lifecycle_params_omitted
+  - code: PAT-003
+    severity: error
+    condition: host_or_state_field_requirements_not_satisfied
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - state_machine:
+            required: [field, states, initial, transitions]
+            optional: [field_rules]
+    actions:
+      item_optional:
+        - kind   # transition | crud | …
+        - from_state
+        - to_state
+
+examples:
+  - name: quote_lifecycle
+    host:
+      name: Quote
+      fields:
+        - name: state
+          type: enum
+          values: [draft, pending_approval, sent, won, lost]
+    instance:
+      name: lifecycle
+      params:
+        field: state
+        states: [draft, pending_approval, sent, won, lost]
+        initial: draft
+        transitions:
+          - { from: draft, to: pending_approval, action: submit }
+          - { from: pending_approval, to: sent, action: approve }
+          - { from: pending_approval, to: draft, action: reject }
+          - { from: sent, to: won, action: mark_won }
+          - { from: sent, to: lost, action: mark_lost }
+        field_rules:
+          pending_approval: { editable: [] }
+          sent: { editable: [] }
+          won: { editable: [] }
+          lost: { editable: [] }
+    expected_candidate_capability_ir:
+      entity: Quote
+      patterns: [lifecycle]
+      state_machine:
+        field: state
+        states: [draft, pending_approval, sent, won, lost]
+        initial: draft
+        transitions:
+          - { from: draft, to: pending_approval, action: submit }
+          - { from: pending_approval, to: sent, action: approve }
+          - { from: pending_approval, to: draft, action: reject }
+          - { from: sent, to: won, action: mark_won }
+          - { from: sent, to: lost, action: mark_lost }
+        field_rules:
+          pending_approval: { editable: [] }
+          sent: { editable: [] }
+          won: { editable: [] }
+          lost: { editable: [] }
+      injected_actions: [submit, approve, reject, mark_won, mark_lost]
+
+  - name: sales_order_lifecycle
+    host:
+      name: SalesOrder
+      fields:
+        - name: state
+          type: enum
+          values: [draft, pending_approval, confirmed, cancelled]
+    instance:
+      name: lifecycle
+      params:
+        field: state
+        states: [draft, pending_approval, confirmed, cancelled]
+        initial: draft
+        transitions:
+          - { from: draft, to: pending_approval, action: submit }
+          - { from: pending_approval, to: confirmed, action: approve }
+          - { from: pending_approval, to: draft, action: reject }
+          - { from: confirmed, to: cancelled, action: cancel }
+        field_rules:
+          pending_approval: { editable: [] }
+          confirmed: { editable: [] }
+          cancelled: { editable: [] }
+    expected_candidate_capability_ir:
+      entity: SalesOrder
+      state_machine:
+        field: state
+        initial: draft
+        injected_actions: [submit, approve, reject, cancel]
+
+  - name: not_approval
+    note: >-
+      Lifecycle owns the pending_approval state and approve action name.
+      Who may approve and under what predicate belongs to approval.
+    non_example:
+      incorrect:
+        lifecycle_params_also_encoding_approver: sales_manager
+      correct:
+        lifecycle: { field: state, states: [...], initial: draft, transitions: [...] }
+        approval: { when: "grand_total > 50000", approver_role: sales_manager }

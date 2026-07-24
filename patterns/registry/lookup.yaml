@@ -141,8 +141,9 @@ proposed_interactions:
     status: pending_rfc
   - with: tree
     semantic: hierarchical_catalogs
-    status: pending_rfc
+    status: proposed_in_tree_pattern_spec
     evidence: [country_province_shaped_dictionaries]
+    see: docs/patterns/tree.md
 
 unspecified:
   - topic: candidate_set_filtering

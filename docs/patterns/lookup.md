@@ -146,8 +146,9 @@ patterns:
 - 引用候选集按上下文过滤（SN-06 Reference Qualifier；简单条件 / 动态过滤器 / 脚本三级谱）；
 - 目录行的停用 / 归档与 `soft-delete` 的组合；
 - 多语言 display、编码字段（code）与 name 的分工；
-- 字典是否允许被 `tree` 化（国家→省），以及此时 Pattern 展开顺序；
 - 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
+
+字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
 
 候选集过滤属于 Expression（声明式）或 Escape（脚本级）；本 Pattern 最多预留谓词参数挂点，不把过滤语义做进 Expansion 必选部分。
 
@@ -163,5 +164,6 @@ patterns:
 | 候选集过滤 | [`corpus/systems/servicenow.md`](../../corpus/systems/servicenow.md) SN-06 |
 | 领域双侧惯例 | [`corpus/erp-crm-patterns.md`](../../corpus/erp-crm-patterns.md) |
 | 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
+| 层级目录组合 | [`docs/patterns/tree.md`](tree.md) |
 
 当前 `internal/pattern` Registry 只登记 `crud`。本 Pattern Spec 暂不接入编译器；需与关系强度 RFC 一并推进 BIR/Capability IR 扩展、Expand 与 conformance。
