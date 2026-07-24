@@ -282,6 +282,7 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 | [AAC](AAC.md) | AI 可提案 PS 增量与 Interaction Pattern 选型，须经与人手写相同的 Validate |
 | [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 [INTERACTION](INTERACTION.md) |
 | [INTERACTION](INTERACTION.md) | 交互壳 Pattern 权威正文；PS 只绑定与消费字段，不承载词表全文 |
+| [A2UI / AGenUI 对照](A2UI-vs-Presentation.md) | 与运行时 Agent→UI 协议的 Informative 对照；PS schema 折中演进建议（不改 v0 正文词法） |
 
 ---
 

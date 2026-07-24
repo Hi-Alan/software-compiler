@@ -52,6 +52,7 @@ BCT 管线的扩展输入（非第四理论，而是机制层并列规格）：
 | [**BM Spec 正式规范**](../spec/README.md) | **规范正文** | **Business Model 必须满足什么？** |
 | [DDD 对照](DDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 DDD 何处承继、何处分歧？哪些痛点可机制化解决？ |
 | [SDD 对照](SDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 Spec-Driven Development 有何不同？哪些流程成果可借鉴？ |
+| [A2UI / AGenUI 对照](A2UI-vs-Presentation.md) | 思想谱系展开 | 与 Agent→UI 协议及 AGenUI 何处同构、何处分歧？PS 可吸收什么？ |
 
 [BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)；ERP/CRM 域 Pattern 纳入判断见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)。
 
