@@ -21,7 +21,7 @@
 - 沿组织树的部门可见——那是 `org-scope`；
 - 单条例外授权——那是 [`sharing`](sharing.md)（G10）；
 - 全局角色 × 动作矩阵——那是 [`rbac`](rbac.md)；
-- 派单/转交流程本身——那是 `assignment`（可改 owner，但不由本 Pattern 定义 UI）。
+- 派单/转交流程本身——那是 [`assignment`](assignment.md)（可改 owner，但不由 ownership 定义 UI）。
 
 **BIR vs 个性化：** 属主**槽**（哪个字段）是 BIR 不变结构；谁被任命为 owner 是**运行时数据**，不进产品模型终态表。见 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。
 
@@ -128,7 +128,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 - **org-scope**：部门/维度可见；与 ownership **OR**（经理看本部门 ∪ 我看自己的）。
 - **[`sharing`](sharing.md)**：实例例外授权；**OR** 放开。
 - **rbac**：对象/动作轴；有 `read` 能力通常仍须过记录级谓词（Target 策略须声明）。
-- **assignment**：可改变 `owner` 或另建任务；交互 pending。
+- **[`assignment`](assignment.md)**：可改变 `owner` 或独立受派槽；改槽值，ownership 解释 grant（见 assignment Spec）。
 - **approval 路由**：候选人集 ≠ ownership grant；正交（须再与 rbac 合取）。
 
 ## 扩展候选（语料方案）
@@ -144,7 +144,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 
 - ownership 是否升格 Kernel 公理（X3）；
 - 属主为空时的可见性（仅 `required_owner: false` 时）：默认不授予 ownership 源，其它源仍可 OR；
-- 与 `assignment` 转交的标准动作名与审计。
+- 与 [`assignment`](assignment.md) 转交的标准动作名与审计（assign/reassign；claim 仍为扩展）。
 
 ## 追溯与实现状态
 

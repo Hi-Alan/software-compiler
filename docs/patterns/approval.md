@@ -77,7 +77,7 @@ Expand 产生流程级 Capability IR 候选：
 | `when` | Expression（string） | **是** | — | 为真才进入审批路径 |
 | `approver_role` | string（role id） | **是** | — | 全局角色路由（扁平单级） |
 | `freeze_on_submit` | boolean | **是** | — | 待批时是否冻结裸 `update` |
-| `exclude_initiator` | boolean | 否 | 省略=不启用 | 发起人 ∉ 审批人（SoD，WD-24） |
+| `exclude_initiator` | boolean | 否 | 省略=不启用 | 发起人 ∉ 审批人（SoD，WD-24）；assignment 侧对称物见 [`claim_own_created`](assignment.md#认领-claim-与职责分离-sod) |
 | `on_approve` | action name | 否 | 识别 lifecycle 中 `action: approve` | 批准后触发的 lifecycle 动作 |
 | `on_reject` | action name | 否 | 识别 lifecycle 中 `action: reject` | 驳回后触发的 lifecycle 动作 |
 | `pending_state` | state name | 否 | `pending_approval`（若存在于 lifecycle.states） | 待批状态名 |

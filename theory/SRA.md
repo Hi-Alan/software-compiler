@@ -164,6 +164,7 @@ SRA 的价值是把需求**说清楚**，从而避免用错误的简化模型（
 |-----------------|---------------|
 | `rbac` | 主要覆盖 **L1** |
 | `ownership` | L2 的**退化特例**（唯一角色 = owner） |
+| `assignment` | 单槽派单 / 认领动作；**多受派可由 L2 表达，亦可由产品设计期另选实现**，非本表强制升格 Pattern |
 | `org-scope` | L1 的范围维，或 L2 的「部门」型主体 |
 | `sharing` / G10 | L2/L3 的**扁平授权**特例（无具名岗位，只有 grant） |
 | `field-security` | 横切，与 SRA 正交；BIR 包络 + 租户 FLS overlay（[BM-SPEC §1.5](BM-SPEC.md) / X7） |

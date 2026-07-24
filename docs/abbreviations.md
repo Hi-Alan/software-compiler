@@ -28,12 +28,22 @@
 | <a id="bm-spec"></a>**BM Spec** | Business Model Specification | 业务模型规范 | Business Model 的正式规范正文（normative） | [spec/README.md](../spec/README.md) |
 | <a id="bose"></a>**BOSE** | Business-Oriented Software Engineering | 业务导向软件工程 | 学派价值层：业务即源代码 | [theory/BOSE.md](../theory/BOSE.md) |
 | <a id="capir"></a>**CapIR** | Capability IR | 能力中间表示 | Pattern 展开后承载权限/能力等语义的 IR 层（文档中的能力向 IR） | [spec/05-actions-and-capabilities.md](../spec/05-actions-and-capabilities.md) |
+| <a id="claim"></a>**claim** | claim（动作名） | 认领 | 执行者把自己写入受派/属主槽（自助接单）；assignment 扩展动作 | [docs/patterns/assignment.md](patterns/assignment.md#认领-claim-与职责分离-sod) |
+| <a id="dl"></a>**DL-*** | Dolibarr 语料条目 | Dolibarr 证据编号 | `corpus/systems/dolibarr.md` 中的机制编号 | [corpus/systems/dolibarr.md](../corpus/systems/dolibarr.md) |
+| <a id="en"></a>**EN-*** | ERPNext 语料条目 | ERPNext 证据编号 | `corpus/systems/erpnext.md` 中的机制编号 | [corpus/systems/erpnext.md](../corpus/systems/erpnext.md) |
 | <a id="fls"></a>**FLS** | Field-Level Security | 字段级安全 | 对象/记录允许之后仍可限制字段读/写 | [docs/patterns/field-security.md](patterns/field-security.md) |
+| <a id="od"></a>**OD-*** | Odoo 语料条目 | Odoo 证据编号 | `corpus/systems/odoo.md` 中的机制编号 | [corpus/systems/odoo.md](../corpus/systems/odoo.md) |
+| <a id="pd"></a>**PD-*** | Pipedrive 语料条目 | Pipedrive 证据编号 | `corpus/systems/pipedrive.md` 中的机制编号 | [corpus/systems/pipedrive.md](../corpus/systems/pipedrive.md) |
 | <a id="poea"></a>**POEA** | Pattern-Oriented Enterprise Architecture | 模式导向企业架构 | 学派资产层：可执行 Business Pattern | [theory/POEA.md](../theory/POEA.md) |
 | <a id="ps"></a>**PS** | Presentation Spec | 呈现规格 | 与 BIR 并列的呈现输入：视图、列序、强调等 | [theory/PRESENTATION.md](../theory/PRESENTATION.md) |
 | <a id="q2c"></a>**Q2C** | Quote-to-Cash | 报价到回款 | 仓库 golden 业务样例：报价→订单→开票闭环 | [examples/quote-to-cash/README.md](../examples/quote-to-cash/README.md) |
+| <a id="sa"></a>**SA-*** | Saleor 语料条目 | Saleor 证据编号 | `corpus/systems/saleor.md` 中的机制编号（如认领相关 SA-26） | [corpus/systems/saleor.md](../corpus/systems/saleor.md) |
+| <a id="sf"></a>**SF-*** | Salesforce 语料条目 | Salesforce 证据编号 | `corpus/systems/salesforce.md` 中的机制编号 | [corpus/systems/salesforce.md](../corpus/systems/salesforce.md) |
+| <a id="sn"></a>**SN-*** | ServiceNow 语料条目 | ServiceNow 证据编号 | `corpus/systems/servicenow.md` 中的机制编号 | [corpus/systems/servicenow.md](../corpus/systems/servicenow.md) |
+| <a id="sod"></a>**SoD** | Segregation of Duties（亦作 Separation of Duties） | 职责分离 | 合规约束：同一人不得兼任互斥职责（如自审自批、自创自领） | [docs/patterns/approval.md](patterns/approval.md)；WD-24 |
 | <a id="sra"></a>**SRA** | Stakeholder-Relational Authorization | 干系人关系型授权 | 系统境 × 对象干系人 × 关联传导的授权模型 | [theory/SRA.md](../theory/SRA.md) |
 | <a id="tir"></a>**TIR** | Target IR | 目标平台中间表示 | 面向一类平台的可移植技术表示（如 Backend/Frontend IR） | [theory/README.md §4](../theory/README.md)；[theory/BCT.md](../theory/BCT.md) |
+| <a id="wd"></a>**WD-*** | Workday 语料条目 | Workday 证据编号 | `corpus/systems/workday.md` 中的机制编号 | [corpus/systems/workday.md](../corpus/systems/workday.md) |
 
 ---
 

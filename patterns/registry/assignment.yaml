@@ -1,0 +1,390 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: assignment
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: collaboration
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare that the host supports assigning or reassigning work to a user
+  and optionally a group (actions + assignee slot). Does not define record-level
+  grant algebra (ownership and peers do). Does not define approval routing.
+  Slot/mode shapes are BIR; current assignees are runtime (BM-SPEC §1.5).
+  Blueprint: ServiceNow SN-32, ERPNext EN-25 (not Quote-to-Cash).
+
+params:
+  mode:
+    type: enum
+    required: true
+    values: [reassign_owner, assignee_field]
+    description: >-
+      reassign_owner = mutate ownership slot; assignee_field = dedicated
+      assignee (and optional group) fields.
+  field:
+    type: field_name
+    required: true
+    description: User reference field for the assignee / owner slot.
+  group_field:
+    type: field_name
+    required: false
+    description: Optional group/queue reference (SN-32 assignment_group).
+  allow_group:
+    type: boolean
+    required: false
+    default: false
+    description: Whether assignee may be a group or queue (SF-06 / SN-32). Orthogonal to multiplicity.
+  multiplicity:
+    type: enum
+    required: false
+    values: [single, multi]
+    default: single
+    description: >-
+      BIR-required homogeneous assignee cardinality. single = at most one
+      subject in the assignee semantic; multi = many allowed (storage shape
+      open). Not heterogeneous role slots (use stakeholder). Not multi-owner grant.
+  actions:
+    type: action_list
+    required: false
+    default: [assign, reassign]
+    description: >-
+      Actions injected into host vocabulary. Include claim to enable self-assign;
+      claim is not in the default list.
+  claim_own_created:
+    type: enum
+    required: false
+    values: [deny, allow, tenant]
+    default: deny
+    applies_when: claim in params.actions
+    description: >-
+      BIR-required policy: whether the record creator may claim this record.
+      deny = SoD lock (admin cannot open); allow = hard allow (admin cannot
+      tighten); tenant = admin overlay selects effective deny/allow (product
+      only; embedded must use deny or allow). Omitted with claim enabled → deny.
+      Without claim in actions, this param is N/A (must not silently enable claim).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.mode
+    constraint:
+      op: required_enum
+    diagnostic: PAT-002
+  - subject: params.field
+    constraint:
+      op: field_exists_reference
+    diagnostic: PAT-003
+  - subject: params.group_field
+    constraint:
+      op: field_exists_reference_if_present
+    diagnostic: PAT-003
+  - subject: mode_reassign_owner
+    constraint:
+      op: ownership_field_aligns_when_reassign_owner
+    diagnostic: PAT-003
+  - subject: params.claim_own_created
+    constraint:
+      op: enum_deny_allow_tenant_when_claim_enabled
+    diagnostic: PAT-002
+  - subject: claim_own_created_tenant_embedded
+    constraint:
+      op: forbid_tenant_when_config_posture_embedded
+    diagnostic: PAT-002
+
+render_touches:
+  fields: [assignment_actions]
+  semantic_paths:
+    - capability_ir.entities[].actions[]
+    - capability_ir.entities[].assignment
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    actions: params.actions ?? [assign, reassign]
+    allow_group: params.allow_group ?? false
+    multiplicity: params.multiplicity ?? single
+    claim_own_created: >-
+      if claim in resolved.actions then (params.claim_own_created ?? deny)
+      else N/A
+  operations:
+    - op: validate_assignee_slots
+      field: params.field
+      group_field: params.group_field
+      mode: params.mode
+      multiplicity: resolved.multiplicity
+    - op: resolve_claim_own_created
+      when: claim in resolved.actions
+      value: resolved.claim_own_created
+      note: deny/allow hard-lock; tenant requires product posture.
+    - op: inject_assignment_actions
+      entity: host
+      actions: resolved.actions
+      note: Vocabulary for rbac; does not grant by itself.
+    - op: project_assignment_ui_optional
+      intent: [assign_reassign_workbench]
+      target_defined: true
+
+invariants:
+  - op: does_not_inject_record_level_grants
+  - op: does_not_replace_ownership_grant
+  - op: does_not_define_approval_candidates
+  - op: does_not_encode_current_assignee_in_bir
+  - op: does_not_declare_heterogeneous_role_dictionary
+  - op: claim_own_created_is_bir_policy_when_claim_enabled
+  - op: claim_own_created_does_not_enable_claim_alone
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: collaboration
+  generates_crud_actions: false
+  rules:
+    - with: ownership
+      effect: may_share_slot_assignment_writes_ownership_grants
+      evidence: [SF-06, POEA]
+    - with: stakeholder
+      effect: >-
+          orthogonal_homogeneous_slot_vs_named_roles;
+          may_compose_assign_into_role_subject
+      evidence: [SRA, DL-33]
+    - with: approval
+      effect: >-
+          orthogonal_routing_is_not_assignment;
+          SoD_symmetric_exclude_initiator_vs_claim_own_created
+      evidence: [WD-23, WD-24]
+    - with: rbac
+      effect: assign_reassign_claim_enter_action_vocabulary
+    - with: audit-log
+      effect: propose_merge_assign_claim_actions_into_trail
+      status: proposed_interaction
+
+proposed_interactions:
+  - with: ownership
+    semantic: >-
+      reassign_owner mutates the same field ownership uses for grants.
+      Assignment without ownership (or other record grants) does not confer read.
+    status: informative
+    see: docs/patterns/ownership.md
+  - with: stakeholder
+    semantic: >-
+      Heterogeneous roles (planner/designer/…) belong in stakeholder BIR;
+      assignment multiplicity is homogeneous only. May compose to appoint
+      into a role_code subject.
+    status: informative
+    see: docs/patterns/stakeholder.md
+  - with: approval
+    semantic: >-
+      exclude_initiator (approval) ↔ claim_own_created (assignment) as SoD peers.
+    status: informative
+    see: docs/patterns/approval.md
+  - with: conditional_rules
+    semantic: SN-32 style when→assignee rules are an extension, not core params.
+    status: pending_extension
+    evidence: [SN-32]
+
+unspecified:
+  - topic: assignment_rule_dsl
+    evidence: [SN-32]
+    reason: Full conditional rule table and admin overlay.
+  - topic: creator_field_resolution
+    evidence: [SA-26, WD-24]
+    reason: >-
+      Formal creator field name / order (created_by vs owner-at-create vs
+      audit first create). Tri-state claim_own_created is locked; only
+      resolution of "creator" remains open.
+  - topic: multi_storage_shape
+    evidence: [DL-33]
+    reason: >-
+      multiplicity single|multi is locked; collection field vs junction table
+      storage remains Expand/Target open. Multi ≠ multi-owner; ≠ stakeholder roles.
+  - topic: group_as_ownership_target
+    evidence: [SF-06]
+    reason: Queue/group owner kinds on ownership Pattern.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: mode_or_field_missing_or_tenant_under_embedded
+  - code: PAT-003
+    severity: error
+    condition: field_invalid_or_ownership_misaligned
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - assignment:
+            required: [mode, field]
+            optional: [group_field, allow_group, multiplicity, actions, claim_own_created]
+        - actions:
+            may_include: [assign, reassign, claim]
+
+examples:
+  - name: reassign_owner_with_ownership
+    host:
+      name: Case
+      fields:
+        - { name: owner, type: reference, target: User }
+      patterns:
+        - ownership: { field: owner }
+        - assignment:
+            mode: reassign_owner
+            field: owner
+    expected_candidate_capability_ir:
+      actions: [assign, reassign]
+      assignment:
+        mode: reassign_owner
+        field: owner
+        multiplicity: single
+      note: Grants still from ownership, not from assignment.
+
+  - name: assignee_and_group_sn32
+    host:
+      name: Incident
+      fields:
+        - { name: assignee, type: reference, target: User }
+        - { name: assignment_group, type: reference, target: Group }
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignee
+        group_field: assignment_group
+        allow_group: true
+    expected_candidate_capability_ir:
+      assignment:
+        mode: assignee_field
+        field: assignee
+        group_field: assignment_group
+        allow_group: true
+        multiplicity: single
+
+  - name: multiplicity_multi
+    note: Homogeneous multi-assignee (DL-33); storage shape Target-open.
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignees
+        multiplicity: multi
+    expected_candidate_capability_ir:
+      assignment:
+        field: assignees
+        multiplicity: multi
+
+  - name: claim_own_created_deny
+    note: Default SoD — creator cannot claim (hard lock).
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignee
+        actions: [assign, reassign, claim]
+        claim_own_created: deny
+    expected_candidate_capability_ir:
+      actions: [assign, reassign, claim]
+      assignment:
+        claim_own_created: deny
+
+  - name: claim_own_created_allow
+    note: Product locks allow; admin cannot tighten without BIR change to tenant.
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignee
+        actions: [assign, reassign, claim]
+        claim_own_created: allow
+    expected_candidate_capability_ir:
+      assignment:
+        claim_own_created: allow
+
+  - name: claim_own_created_tenant
+    note: BIR declares configurable; effective value from tenant overlay (product).
+    config_posture: product
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignee
+        actions: [assign, reassign, claim]
+        claim_own_created: tenant
+    expected_candidate_capability_ir:
+      assignment:
+        claim_own_created: tenant
+      note: Admin overlay selects effective deny or allow at runtime.
+
+  - name: not_grant_via_assignment_alone
+    note: Assignment without ownership does not grant read.
+    non_example:
+      incorrect:
+        patterns:
+          - assignment:
+              mode: assignee_field
+              field: assignee
+      correct_direction: add ownership or other record grant sources
+
+  - name: not_approval_routing
+    note: Assignment rules are not approval candidate routing.
+    non_example:
+      incorrect: when amount > X assign_to manager as if approval
+      correct_direction: docs/patterns/approval.md
+
+  - name: not_seed_user_in_bir
+    note: Concrete assignee ids are runtime field values.
+    non_example:
+      incorrect:
+        assignment:
+          field: assignee
+          default_user: user_42
+      correct_direction: write field at runtime
+
+  - name: not_tenant_under_embedded
+    note: embedded must hard-lock deny or allow; tenant is modeling error.
+    non_example:
+      incorrect:
+        config_posture: embedded
+        assignment:
+          mode: assignee_field
+          field: assignee
+          actions: [assign, reassign, claim]
+          claim_own_created: tenant
+      correct_direction: use deny or allow under embedded
+
+  - name: not_claim_own_created_without_claim_action
+    note: Param alone must not silently enable claim.
+    non_example:
+      incorrect:
+        assignment:
+          mode: assignee_field
+          field: assignee
+          actions: [assign, reassign]
+          claim_own_created: deny
+      correct_direction: >-
+        include claim in actions when enabling claim_own_created;
+        otherwise param is N/A
+
+  - name: not_heterogeneous_roles_via_assignment
+    note: Planner/designer/executor/acceptor is stakeholder, not assignment.
+    non_example:
+      incorrect:
+        assignment:
+          mode: assignee_field
+          field: planner
+          multiplicity: multi
+      correct_direction: docs/patterns/stakeholder.md
