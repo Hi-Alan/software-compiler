@@ -1,0 +1,194 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: audit-log
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: collaboration
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Enable a transaction-axis audit trail on the host entity (who changed what,
+  when; optional field old/new values). Does not grant access. Does not
+  implement G14 effective dating (WD-03). Audit rows are runtime data;
+  enabling trail is BIR (BM-SPEC §1.5). May merge approve/reject events when
+  composed with approval (WD-25).
+
+params:
+  events:
+    type: enum_list
+    required: false
+    default: [create, update, delete, state_change]
+    values: [create, update, delete, state_change]
+    description: Which host events to capture (proposal; may extend).
+  field_level:
+    type: boolean
+    required: false
+    default: true
+    description: Record per-field old/new values (SN-41 style).
+  include_actions:
+    type: action_list
+    required: false
+    description: >-
+      Extra business actions to trail. When approval is present, Expand may
+      union submit/approve/reject without requiring this list.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [audit_trail]
+  semantic_paths:
+    - capability_ir.entities[].audit_trail
+    - backend_ir.audit_store / event_log
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    events: params.events ?? [create, update, delete, state_change]
+    field_level: params.field_level ?? true
+    g14_boundary: >-
+      Transaction axis only. Effective dating / bi-temporal replay is G14,
+      not this pattern (WD-03).
+  operations:
+    - op: inject_audit_trail_intent
+      entity: host
+      events: resolved.events
+      field_level: resolved.field_level
+    - op: merge_approval_process_actions
+      when: host_has_pattern_approval
+      actions: [submit, approve, reject]
+      effect: union_into_audit_events
+      evidence: [WD-25]
+      note: Merge intents; do not emit a second exclusive trail pipeline.
+    - op: project_audit_store
+      intent: [append_only_trail]
+      target_defined: true
+
+invariants:
+  - op: does_not_grant_business_access
+  - op: does_not_implement_effective_dating
+  - op: does_not_encode_audit_rows_in_bir
+  - op: audit_trail_not_approval_runtime_tables
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: collaboration
+  generates_crud_actions: false
+  rules:
+    - with: approval
+      effect: merge_submit_approve_reject_into_trail_events
+      status: proposed_interaction
+      evidence: [WD-25]
+    - with: lifecycle
+      effect: state_change_is_default_event_source
+      evidence: [SN-41, Q2C]
+    - with: snapshot
+      effect: orthogonal_snapshot_is_business_freeze_not_who_changed
+    - with: ledger
+      effect: orthogonal_ledger_is_balance_truth_not_trail
+      evidence: [corpus/ledger-odoo-erpnext]
+
+proposed_interactions:
+  - with: g14_temporal
+    semantic: >-
+      audit-log covers transaction time only. Effective time, bi-temporal
+      as-of queries, correction/rescind are G14 (WD-02/03/04). Example:
+      logging a raise entered on Feb 10 effective Mar 1 is in scope; answering
+      "as of Feb 15 what salary was believed effective Mar 1" is out of scope.
+    status: informative
+    see: theory corpus workday WD-03; appendix-b G14
+  - with: approval
+    semantic: >-
+      Host may declare both. Expand merges process actions into audit events.
+      Approval runtime tables (step progress) are not a substitute for entity
+      field/state trail.
+    status: proposed_interaction
+    see: docs/patterns/approval.md
+
+unspecified:
+  - topic: audit_store_physical_shape
+    reason: Side table vs event stream — Target contract.
+  - topic: failed_attempt_logging
+    reason: Whether denied actions must be trailed.
+  - topic: who_may_read_audit_rows
+    reason: Often separate rbac / sensitivity.
+  - topic: events_closed_enum
+    reason: Formal closed set beyond proposal defaults.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: events_contains_unknown_value
+  - code: PAT-003
+    severity: error
+    condition: host_invalid
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - audit_trail:
+            required: [enabled]
+            optional: [events, field_level, include_actions]
+            q2c_example:
+              enabled: true
+              events: [create, update, delete, state_change]
+              field_level: true
+
+examples:
+  - name: quote_paramless_q2c
+    note: Q2C declares audit-log with no params alongside approval.
+    host:
+      name: Quote
+      patterns: [lifecycle, approval, audit-log]
+    instance:
+      name: audit-log
+      params: {}
+    expected_candidate_capability_ir:
+      entity: Quote
+      audit_trail:
+        enabled: true
+        events: [create, update, delete, state_change]
+        field_level: true
+        merged_from_approval: [submit, approve, reject]
+
+  - name: not_g14_as_of_query
+    note: >-
+      Do not use audit-log to answer as-of effective dating questions (WD-03).
+    non_example:
+      incorrect: >-
+        Query audit rows to reconstruct "as of 2024-01-01 what was believed
+        effective on 2024-03-01"
+      correct_direction: G14 temporal / bi-temporal model
+
+  - name: not_ledger_balance
+    note: Audit trail is not inventory or AR balance truth.
+    non_example:
+      incorrect: sum(audit deltas) as on_hand
+      correct_direction: ledger pattern
+
+  - name: not_seed_rows_in_bir
+    note: Concrete actor/timestamps are runtime rows, not BIR params.
+    non_example:
+      incorrect:
+        audit-log:
+          seed:
+            - { at: "2024-01-01", actor: admin }
+      correct_direction: append at runtime

@@ -308,7 +308,7 @@ approver:
 4. 路由命中不得跳过 rbac；仅有 approve 权限也不得绕过路由（本版不提供 `any_with_capability` 缺省逃生）。
 5. 记录级读/写仍走 ownership/org-scope/sharing（RFC-0001）；流程动作是另一动作维。
 
-**自动留痕（附带，WD-25）：** Expand 可提议自动挂 `audit-log` 事件（谁在何步 approve/reject）；不强制用户重复声明。
+**自动留痕（附带，WD-25）：** Expand 可提议自动挂 [`audit-log`](audit-log.md) 事件（谁在何步 approve/reject）；不强制用户重复声明。宿主若已显式挂 `audit-log`，与本提议**合并事件意图**，不生成两套互斥管道。审批运行时表（步进度）≠ 实体 audit 轨迹；详见 [audit-log 协作专节](audit-log.md#与-approval-的协作)。
 
 ## 尚未确定的语义（细枝）
 
