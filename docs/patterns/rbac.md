@@ -18,7 +18,7 @@
 
 - 本部门单据可见——那是 [`org-scope`](org-scope.md)；
 - 单槽属主——那是 [`ownership`](ownership.md)；
-- 字段级读写（FLS）——那是 `field-security`；
+- 字段级读写（FLS）——那是 [`field-security`](field-security.md)；
 - 单条例外分享——那是 `sharing`（G10）；
 - 一任务上多部门分饰设计 / 执行 / 检验——SRA L2 org 边（见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)）；
 - 审批**路由到谁**——那是 `approval`；路由 ≠ 有权（WD-23）。
@@ -139,7 +139,7 @@ Target 实现（可选）:  RoleGrantSource | Bouncer | ir.model.access | …
 ```
 
 - **ownership / org-scope / sharing**：记录谓词；与 rbac 对象轴正交；宽 rbac grant 与它们 **OR**（RFC-0001）。
-- **field-security**：字段轴；与对象 CRUD 正交叠加（SF-24）。
+- **[`field-security`](field-security.md)**：字段轴；与对象 CRUD 正交叠加（SF-24）。
 - **approval**：路由候选人 ≠ 已授权；`approve` 等须在 rbac 矩阵中单独出现（WD-23）。
 - **crud / lifecycle**：向 rbac 提供默认可授权动作名。
 

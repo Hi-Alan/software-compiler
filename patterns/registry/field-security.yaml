@@ -1,0 +1,249 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: field-security
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: access
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Constrain which L1 roles may read or write specific fields on the host
+  entity (FLS). Field axis is orthogonal to rbac object actions and to
+  ownership/org-scope/sharing record predicates (SF-24). Unauthorized fields
+  are omitted, masked, or read-only in UI/API (OD-33). Cross-cutting relative
+  to SRA layers.
+
+params:
+  fields:
+    type: list
+    required: true
+    description: Non-empty list of per-field constraints.
+    item:
+      field:
+        type: field_name
+        required: true
+      readable_by:
+        type: role_list
+        required: false
+        description: L1 roles allowed to read the field.
+      writable_by:
+        type: role_list
+        required: false
+        description: L1 roles allowed to write the field.
+  read_implies_write:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      When true, readable_by is unioned into the effective write set.
+      Default false (e.g. cost_price readable by finance but not writable
+      by sales).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.fields
+    constraint:
+      op: non_empty_list
+    diagnostic: PAT-002
+  - subject: params.fields[]
+    constraint:
+      op: readable_by_or_writable_by_present
+    diagnostic: PAT-002
+  - subject: params.fields[].field
+    constraint:
+      op: field_exists_on_host
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [field_level_security]
+  semantic_paths:
+    - capability_ir.entities[].field_grants[]
+    - backend_ir.serializers / policies / UI schemas
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    read_implies_write: params.read_implies_write ?? false
+    field_security_aliases:
+      status: proposed
+      note: >-
+        Field annotation security: finance_only expands via a Target/alias
+        table to readable_by role lists; unresolved alias → PAT-002.
+  operations:
+    - op: resolve_field_security_aliases
+      entity: host
+    - op: inject_field_grants
+      entity: host
+      from: params.fields
+      read_implies_write: resolved.read_implies_write
+    - op: project_unauthorized_field_handling
+      intent: [omit_or_mask_or_readonly]
+      target_defined: true
+
+invariants:
+  - op: listed_fields_exist_on_host
+  - op: writer_implies_reader_or_rejected
+  - op: does_not_inject_record_level_grants
+  - op: does_not_replace_object_rbac
+  - op: orthogonal_to_ownership_org_scope_sharing
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: access
+  generates_crud_actions: false
+  rules:
+    - with: rbac
+      effect: field_axis_stacks_on_object_actions
+      evidence: [SF-24]
+    - with: ownership
+      effect: record_access_then_field_filter
+      evidence: [SF-24]
+    - with: org-scope
+      effect: record_access_then_field_filter
+      evidence: [SF-24]
+    - with: sharing
+      effect: record_access_then_field_filter
+      evidence: [SF-24, G10]
+    - with: lifecycle
+      effect: field_rules_and_fls_conjunction_stricter_wins
+      evidence: [SF-30]
+    - with: expression
+      effect: derived_field_security_from_referenced_fields
+      status: pending_interaction_rfc
+      evidence: [WD-32]
+
+proposed_interactions:
+  - with: sra
+    semantic: >-
+      Field-security is cross-cutting, not an SRA L1/L2/L3 context. Apply after
+      object+record authorization. packages/sra-laravel v1 has no FLS
+      implementation.
+    status: informative
+    see: theory/SRA.md
+
+unspecified:
+  - topic: security_alias_registry
+    reason: Where finance_only and similar aliases are versioned.
+  - topic: api_unauthorized_representation
+    reason: omit vs null_mask vs error — Target policy.
+  - topic: field_groups
+    evidence: [EN-31, WD-30]
+    reason: Extension — group id then authorize the group.
+  - topic: expression_security_derivation
+    evidence: [WD-32]
+    reason: Extension — result field inherits constraints from inputs.
+  - topic: export_and_report_channels
+    reason: Same FLS must apply; conformance detail TBD.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: fields_empty_or_item_missing_read_and_write_or_alias_unresolved
+  - code: PAT-003
+    severity: error
+    condition: field_not_on_host_or_host_invalid
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - field_grants:
+            item_required: [field, readable_by]
+            optional_item: [writable_by]
+            cost_price_example:
+              field: cost_price
+              readable_by: [finance, general_manager]
+              writable_by: []
+
+examples:
+  - name: product_cost_price_q2c
+    host:
+      name: Product
+      fields:
+        - { name: name, type: string }
+        - { name: cost_price, type: money }
+    instance:
+      name: field-security
+      params:
+        fields:
+          - field: cost_price
+            readable_by: [finance, general_manager]
+        read_implies_write: false
+    expected_candidate_capability_ir:
+      entity: Product
+      patterns: [field-security]
+      field_grants:
+        - field: cost_price
+          readable_by: [finance, general_manager]
+          writable_by: []
+
+  - name: annotation_finance_only
+    note: >-
+      Field annotation security: finance_only must resolve via alias table to
+      a readable_by list (commonly including finance). Unresolved → PAT-002.
+    host:
+      name: Product
+      fields:
+        - name: cost_price
+          type: money
+          security: finance_only
+    instance:
+      name: field-security
+      params:
+        fields:
+          - field: cost_price
+            readable_by: [finance]  # after alias expansion (illustrative)
+    expected_candidate_capability_ir:
+      field_grants:
+        - field: cost_price
+          readable_by: [finance]
+
+  - name: not_row_org_scope
+    note: >-
+      Do not use field-security readable_by to mean department row visibility.
+    non_example:
+      incorrect:
+        field-security:
+          fields:
+            - field: name
+              readable_by: [sales_manager]
+      correct_direction: org-scope for row slice; field-security only for sensitive columns.
+
+  - name: not_rbac_alone_for_cost_price
+    note: >-
+      Object-level rbac read for sales does not hide cost_price without
+      field-security.
+    non_example:
+      incorrect:
+        patterns:
+          - rbac:
+              roles:
+                - role: sales
+                  actions: { read: standard }
+      correct:
+        patterns:
+          - rbac:
+              roles:
+                - role: sales
+                  actions: { read: standard }
+          - field-security:
+              fields:
+                - field: cost_price
+                  readable_by: [finance, general_manager]
