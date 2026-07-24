@@ -521,6 +521,8 @@ views:
 
 ### 9.1 示例：`ownership`
 
+完整候选规范见 [`docs/patterns/ownership.md`](patterns/ownership.md) 与 [`patterns/registry/ownership.yaml`](../patterns/registry/ownership.yaml)。
+
 **Registry：**
 
 ```yaml

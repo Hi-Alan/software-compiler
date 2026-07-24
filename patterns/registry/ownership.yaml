@@ -1,0 +1,209 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: ownership
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: access
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Give the host entity a single owner slot and a record-level grant
+  "owner field == current_user". Degenerate SRA L2 (sole role = owner);
+  composes with other record grants via monotone OR (RFC-0001).
+
+params:
+  field:
+    type: field_name
+    required: true
+    description: >-
+      Reference field holding the owner. Omit → PAT-002. Common names: owner,
+      user_id.
+  target:
+    type: entity_ref
+    required: false
+    default: User
+    description: Entity type of the owner (default User).
+  actions:
+    type: action_list
+    required: false
+    default: [read, update, delete]
+    description: Actions granted when the ownership predicate holds.
+  required_owner:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      When true, the owner field is required (SF-06 style). Default false —
+      do not silently impose platform axiom.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.field
+    constraint:
+      op: required_field_name
+    diagnostic: PAT-002
+  - subject: params.field
+    constraint:
+      op: resolve_or_inject_reference
+      target: params.target
+      required: params.required_owner
+    diagnostic: PAT-003
+  - subject: params.target
+    constraint:
+      op: entity_exists
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [owner_reference]
+  grants: [record_level]
+  grant_compose: [monotone_or]
+  semantic_paths:
+    - capability_ir.entities[].fields[]
+    - capability_ir.entities[].grants[]
+    - backend_ir.schema / policies / query rewrites
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    field: params.field
+    target: params.target ?? User
+    actions: params.actions ?? [read, update, delete]
+    required_owner: params.required_owner ?? false
+    predicate: "params.field == current_user"
+  operations:
+    - op: ensure_reference_field
+      entity: host
+      name: resolved.field
+      target: resolved.target
+      required: resolved.required_owner
+
+    - op: inject_record_grant
+      entity: host
+      name: ownership
+      predicate: resolved.predicate
+      actions: resolved.actions
+      compose: monotone_relaxation
+      evidence: [RFC-0001]
+
+invariants:
+  - op: owner_field_is_reference_to_target
+  - op: grant_predicate_equals_field_eq_current_user
+  - op: compose_is_monotone_or
+  - op: does_not_deny_crud_actions
+  - op: does_not_tighten_other_grant_sources
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: access
+  generates_crud_actions: false
+  rules:
+    - with: crud
+      effect: preserve_crud_actions_ownership_filters_records
+    - with: org-scope
+      effect: record_grants_or
+      evidence: [RFC-0001]
+    - with: sharing
+      effect: record_grants_or
+      evidence: [RFC-0001, G10]
+    - with: rbac
+      effect: object_actions_orthogonal_to_record_predicate
+    - with: assignment
+      effect: may_change_owner_field
+      status: pending_interaction_rfc
+    - with: approval
+      effect: routing_candidates_orthogonal_to_ownership_grant
+      evidence: [WD-23]
+
+proposed_interactions:
+  - with: sra
+    semantic: >-
+      Ownership is a degenerate SRA L2 GrantSource. Optional Target pipelines
+      (e.g. packages/sra-laravel) may host it beside org-scope/sharing under
+      monotone OR. Full SRA is not required to implement this pattern.
+    status: informative
+    see: theory/SRA.md
+
+unspecified:
+  - topic: kernel_builtin_owner_axiom
+    evidence: [SF-06]
+    reason: X3 open decision — this draft keeps ownership as a Pattern.
+  - topic: null_owner_visibility
+    reason: When required_owner is false, ownership grant simply does not fire.
+  - topic: group_or_queue_owner
+    evidence: [SF-06, SN-32]
+    reason: proposed via target / owner_kinds extension.
+  - topic: claim_action
+    evidence: [SA-26]
+    reason: candidate action, not a separate pattern.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_field_omitted
+  - code: PAT-003
+    severity: error
+    condition: host_or_field_target_requirements_not_satisfied
+  - code: PAT-PERM-001
+    severity: error
+    condition: ownership_claims_to_tighten_existing_grants
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - grants:
+            item_required: [name, predicate, actions, compose]
+            ownership_example:
+              name: ownership
+              predicate: "owner == current_user"
+              actions: [read, update, delete]
+              compose: monotone_or
+
+examples:
+  - name: quote_ownership
+    host:
+      name: Quote
+      fields:
+        - { name: owner, type: reference, target: User }
+    instance:
+      name: ownership
+      params:
+        field: owner
+    expected_candidate_capability_ir:
+      entity: Quote
+      patterns: [ownership]
+      fields:
+        - { name: owner, type: reference, target: User }
+      grants:
+        - name: ownership
+          predicate: "owner == current_user"
+          actions: [read, update, delete]
+          compose: monotone_or
+
+  - name: not_full_sra
+    note: >-
+      Do not expand ownership into a multi-role stakeholder table. That is a
+      future stakeholder / SRA L2 pattern, not this one.
+    non_example:
+      incorrect:
+        ownership:
+          roles: [manager, finance, clerk]
+      correct:
+        ownership: { field: owner }
