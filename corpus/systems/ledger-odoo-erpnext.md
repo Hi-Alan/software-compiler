@@ -3,7 +3,7 @@
 > **Status:** Informative（Pattern 入库材料，非规范）  
 > **目的：** 将领域观察候选 `ledger` 升到「≥2 独立系统同构证据」  
 > **样本：** Odoo Inventory（`stock.move` / `stock.quant`）· ERPNext（`Stock Ledger Entry` + `Bin`）  
-> **规范落点：** [inventory.md §2](../inventory.md) · [erp-crm-patterns.md](../erp-crm-patterns.md) · [theory/POEA.md](../../theory/POEA.md) · 正式展开待 RFC  
+> **规范落点：** [RFC-0003](../../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md)（`draft`）· [`docs/patterns/ledger.md`](../../docs/patterns/ledger.md) · [`patterns/registry/ledger.yaml`](../../patterns/registry/ledger.yaml) · [inventory.md §2](../inventory.md) · [erp-crm-patterns.md](../erp-crm-patterns.md) · [theory/POEA.md](../../theory/POEA.md) · [appendix-b G15](../../spec/appendix-b-open-decisions.md)
 > **非目标：** 估价（valuation_rate）、批次/序列细节、会计分录——可后续作行业扩展
 
 引用格式：Odoo 侧 `OD-ST-xx`，ERPNext 侧 `EN-ST-xx`。
@@ -222,15 +222,13 @@ invariants:
 
 ---
 
-## 7. 开放裁决（RFC 前必须写清）
+## 7. 开放裁决（RFC-0003 已关闭边界；细节见 Pattern `unspecified`）
 
-1. **软事件是否进同一 Journal？**  
-   - A：统一事件流（Odoo move 心智）  
-   - B：HardJournal + SoftCommitment 两流（更贴近 ERPNext）
-2. **`in_transit` 独立桶还是 location 切片的 `on_hand`？** 推荐后者（两系统都更自然）。
-3. **负库存 / 倒签重算** 进 Pattern 不变量还是 Target/Escape？（EN-ST-07）
-4. **估值、批次** 是否同 RFC 还是 `ledger-valuation` 扩展？
-5. **预算 ledger** 是否同一 Pattern 换桶名，还是行业特化？
+1. **软事件是否进同一 Journal？** → 参数 `soft_events_in_journal`，**默认 `false`**（RFC-0003）。
+2. **`in_transit` 独立桶还是 location 切片的 `on_hand`？** → **后者**（RFC-0003）。
+3. **负库存 / 倒签重算** → `allow_negative_on_hand` 默认 false；`posting_order` ∈ Pattern；**Repost ∈ Target/Escape**（G15 / RFC-0003 §6.6）。
+4. **估值、批次** → 本 RFC 范围外；`ledger-valuation` 扩展（defer）。
+5. **预算 ledger** → Intent 可复用；待第三证（defer）。
 
 ---
 
@@ -243,7 +241,7 @@ invariants:
 | 「事件→桶可枚举矩阵」 | **可入库**（§4 足够写 Expansion） |
 | 与预算冻结/占用同形 | **类比成立**，待预算系统第三证 |
 
-→ **`ledger` 从「领域观察」升为「convergent，待 RFC」**。下一步：正式 RFC 六元组 + 是否列入 Level 2/3 conformance。
+→ **`ledger` 从「领域观察」升为「convergent」**；正式草案见 [RFC-0003](../../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) + [`docs/patterns/ledger.md`](../../docs/patterns/ledger.md)。下一步：RFC review/accept 与是否列入 Level 3 conformance MUST。
 
 ---
 
@@ -251,8 +249,10 @@ invariants:
 
 | 文档 | 关系 |
 |------|------|
-| [inventory.md](../inventory.md) | 候选表证据强度升级入口 |
+| [inventory.md](../inventory.md) | 候选表证据强度升级入口；G15 / RFC-0003 回链 |
 | [erp-crm-patterns.md](../erp-crm-patterns.md) | ERP/CRM 纳入优先级 |
-| [theory/POEA.md](../../theory/POEA.md) §3.5 | 观察候选指针 |
+| [docs/patterns/ledger.md](../../docs/patterns/ledger.md) | Pattern Spec proposal-draft |
+| [RFC-0003](../../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) | 六元组与开放裁决 |
+| [theory/POEA.md](../../theory/POEA.md) §3.5 | 数据族指针 |
 | [spec/03-patterns.md](../../spec/03-patterns.md) §3.3 | inventory 摘要 |
 | [odoo.md](odoo.md) / [erpnext.md](erpnext.md) | 原系统清点（本文件为库存专项加深） |

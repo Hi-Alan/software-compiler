@@ -19,7 +19,7 @@
 
 - 头表 `amount_total = Σ line.*`——那是 Expression × [`master-detail`](master-detail.md)（见 [inventory 划界](../../corpus/inventory.md)）；
 - 谁在何时改了字段——那是 [`audit-log`](audit-log.md)；
-- 库存/预算多桶余额——那是 `ledger`；
+- 库存/预算多桶余额——那是 [`ledger`](ledger.md)；
 - 单据派生与溯源链——那是 `document-flow`（`preserve` 是拷贝进新单，不是本 Pattern 的冻结语义）；
 - 业务单号分配——那是 [`sequence`](sequence.md)；
 - 审批提交后冻编辑面——那是 [`approval`](approval.md) 的 `freeze_on_submit`（UI/可写面），不是业务字段副本；
@@ -203,7 +203,7 @@ Product.terms（可变）
 |------|-------------|--------|
 | Expression × master-detail | 行字段交易时点副本 | 头表 `Σ line.*` 派生合计 |
 | [`audit-log`](audit-log.md) | 业务值 / 制品绑定冻结 | 谁何时改了什么；可记「绑了哪个 hash」，正文不在审计行 |
-| `ledger` | 拷贝字段或制品引用，非持续余额 | 流水 → 多桶余额真相源 |
+| [`ledger`](ledger.md) | 拷贝字段或制品引用，非持续余额 | 流水 → 多桶余额真相源 |
 | `document-flow` | 单内字段/引用在状态点锁定 | A→B 派生 + 溯源；`preserve` 可拷贝同一 `*_ref`（同 hash），仍不是活链 |
 | [`sequence`](sequence.md) | 锁业务字段 | 按掩码发业务号 |
 | [`approval`](approval.md) `freeze_on_submit` | 字段值 / 制品引用副本语义 | 提交后冻可编辑面，不是「成交副本」机制 |

@@ -113,7 +113,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；一对一派生 + 溯源；见 [`docs/patterns/document-flow.md`](../docs/patterns/document-flow.md)；[appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
 | `import-export` | 候选（数据族） | strong | Unspecified — 批量导入导出、模板、错误报告；格式/版式建议不进 BIR；见 [`docs/patterns/import-export.md`](../docs/patterns/import-export.md)；conformance L3 |
 | `sla-escalation` | 候选 | convergent | Unspecified — SN-33 + IN-14 近似；待 ITSM/制造语料复核 |
-| `ledger` | 候选（数据族） | convergent | Unspecified — 对照见 [corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；待 RFC |
+| `ledger` | 候选（数据族） | convergent | Unspecified — 流水→多桶余额；见 [`docs/patterns/ledger.md`](../docs/patterns/ledger.md)；[`patterns/registry/ledger.yaml`](../patterns/registry/ledger.yaml)；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md)（`draft`）；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；[appendix-b G15](appendix-b-open-decisions.md)；conformance L3 |
 | `time-series-aggregate` | 候选（数据族/行业库） | observation | Unspecified — 待 IoT/MES 语料复核（证据等级见 [00-conventions §7](00-conventions.md)） |
 
 完整频次表与候选说明：[corpus/inventory.md §2](../corpus/inventory.md)（含与 Expression 主从聚合、`snapshot`、`audit-log` 的划界）。

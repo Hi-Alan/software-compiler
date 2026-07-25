@@ -86,7 +86,7 @@ SRA（干系人关系型授权）是**问题结构 / Target 蓝本**，不是本
 - **soft-delete** / **versioning** — 可恢复删除、修订历史
 
 **观察候选（未入库；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)；电商/OMS 景观见 [corpus/ecommerce-patterns.md](../corpus/ecommerce-patterns.md)）：**
-- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。库存对照已完成（[corpus/systems/ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)），状态 **convergent，待 RFC**；电商侧加固见 Medusa reservation / Saleor allocation / ShopeX 五桶
+- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。状态 **convergent**；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` + [`docs/patterns/ledger.md`](../docs/patterns/ledger.md) `proposal-draft`；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；电商侧加固见 Medusa reservation / Saleor allocation / ShopeX 五桶
 - **time-series-aggregate** — 观测流水 → 滑动窗口与极值物化；与 ledger 同形不同机制
 
 ### 3.6 分析族（Analytical）

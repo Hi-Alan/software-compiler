@@ -38,7 +38,7 @@
 | `document-flow`（候选） | Checkout→Order；Order→Fulfillment；正向→逆向 | MD-21、SA-21、SX-21 |
 | `sequence`（候选） | 订单号 / 发票号 | 电商定论级需求 |
 | `multi-company` / 多站点（候选） | Channel / Region / Store + 多仓 | SA-02、MD-03、SX-02 |
-| `ledger`（候选，待 RFC） | on_hand / reserved / available / inbound / defective | MD-10、SA-10、SX-10；与 OD-ST/EN-ST **同机制** |
+| `ledger`（候选；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft`） | on_hand / reserved / available / inbound / defective | MD-10、SA-10、SX-10；与 OD-ST/EN-ST **同机制** |
 
 频次与证据编号见各系统清点与 [inventory.md §2](inventory.md)。
 
@@ -106,7 +106,7 @@
 
 | 优先级 | 项 | 动作 |
 |--------|-----|------|
-| **P0** | `ledger` 补齐电商软事件（结账预占、履约扣减、退货分良/次品、TTL 释放） | 在 OD-ST/EN-ST 上加 MD-10/11、SA-10/11、SX-10 为第三～五证；写 RFC |
+| **P0** | `ledger` 电商软事件参数（结账预占、履约扣减、退货分良/次品、TTL 释放） | 核心六元组已在 [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) / [`ledger.md`](../docs/patterns/ledger.md)；TTL 等仍见 Pattern `unspecified`；MD/SA/SX 为第三～五证 |
 | **P1** | `document-flow` 覆盖 Checkout→Order→Fulfillment / RMA；`order-split` 正交性证明 | 写候选六元组草案 |
 | **P1** | `pricing-stack`（与 [erp-crm-patterns](erp-crm-patterns.md) P2 定价栈合并论证） | 先正交性，避免「促销引擎」黑盒入库 |
 | **P2** | `sales-channel`、售后类型封闭词汇、`fulfillment-routing` | 组合 / Capability 先行 |

@@ -173,7 +173,7 @@ Expand 产生流程族 Capability IR 候选：
 | [`approval`](approval.md) | 单据派生 | 人审路由 / `freeze_on_submit` |
 | G8 lead→deal | 商业单据同构派生（本版） | CRM 实体转化近亲（另议） |
 | order-split / 一对多履约 | 本版一对一 | 一父多子拆单（未纳入） |
-| `ledger` | 单据与行拷贝 | 数量/金额多桶余额 |
+| [`ledger`](ledger.md) | 单据与行拷贝 | 数量/金额多桶余额 |
 
 ## 实现方案对照
 

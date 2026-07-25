@@ -52,7 +52,7 @@
 | `multi-company` | 记录归属公司/站点；定义共享 vs 数据跨界 | **定论级** | **ERP 更重**；CRM 亦有多事业部 |
 | `activity` | 「下一步行动」调度（call / meeting / task） | CRM 三方收敛 | **CRM 核心** |
 | `mixin`（可复用字段组） | 多实体注入同一组字段 / 能力 | 收敛 | 双侧 |
-| `ledger`（账本 / 分桶） | 流水 → on_hand / available / reserved… | **convergent**（[ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)）；待 RFC | **ERP 核心**（库存；预算同构待第三证） |
+| `ledger`（账本 / 分桶） | 流水 → on_hand / available / reserved… | **convergent**（[ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)）；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` + [ledger.md](../docs/patterns/ledger.md) | **ERP 核心**（库存；预算同构待第三证） |
 | `polymorphic` | 附件 / 评论挂任意实体 | 已收敛升级 | 双侧 |
 | `sharing`（实例级例外共享） | 单条记录例外授权（G10） | 双证 | CRM / 平台更常见 |
 | `sla-escalation` | 时限 + 升级链 | ITSM 强；ERP 有阈值告警近似 | 偏服务，ERP 弱 |
@@ -105,7 +105,7 @@
 
 | 优先级 | 项 | 动作 |
 |--------|-----|------|
-| **P0** | `sequence` · `document-flow` · `multi-company` · **`ledger`（库存对照已完成，待 RFC）** | 强语料；写 RFC 入库 |
+| **P0** | `sequence` · `document-flow` · `multi-company` · **`ledger`（[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft`）** | 强语料；RFC + Pattern Spec 已起草，待 review/accept |
 | **P1** | `activity` · `sharing` · `mixin` · G3 多角色 | 机制清晰 |
 | **P2** | 定价栈 · 信用检查 · 核销对账 · UoM · Party 完整模型 · 会计复式 | 可先用组合 / Expression / Capability；会计复式可作为 `ledger` 行业特化 |
 | **暂缓** | MRP / 排程 · 任意 BI · 主数据同步协议 · 「自动汇总」笼统说法 | 不符合判据或属 Escape |
@@ -118,7 +118,7 @@
 
 1. ERP/CRM 的「常见 Pattern」**大部分已在 POEA 六族**；双侧差异主要是参数，不是新族。
 2. 真正还缺、又值得纳入的，集中在：**编号器、单据链、多公司、账本分桶、CRM 跟进活动、实例共享、多角色 Party**。
-3. **`ledger` 库存对照已完成**（[systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)）：事件→桶矩阵与六元组草案就绪，下一步是 RFC；预算第三证与估值扩展另议。
+3. **`ledger` 库存对照已完成**（[systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)）：事件→桶矩阵与六元组已进 [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) / [`docs/patterns/ledger.md`](../docs/patterns/ledger.md)；预算第三证与估值扩展另议。
 
 ---
 

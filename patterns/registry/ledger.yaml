@@ -1,0 +1,402 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+# Design locked by docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md (draft).
+spec_version: "0.1"
+name: ledger
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: data
+conformance_level: 3
+evidence_strength: convergent
+rfc: docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md
+
+intent: >-
+  Immutable hard-event stream as source of truth; materialize multi-bucket
+  balances. Hard events mutate on_hand; soft events mutate commitment buckets;
+  derived buckets maintained by algebra. Not Expression Σ, not snapshot field
+  freeze, not audit-log trail, not document-flow derive. Soft events default
+  off the hard journal (soft_events_in_journal: false). in_transit is location-
+  sliced on_hand, not a canonical bucket.
+
+params:
+  buckets:
+    type: bucket_id_list
+    required: false
+    default: [on_hand, reserved, inbound, available]
+    description: >-
+      Declared bucket set. Minimal canonical set must be covered (on_hand,
+      reserved, inbound, available). Extensions (requested, planned, defective)
+      MUST be listed explicitly. BIR envelope.
+  balance_key:
+    type: field_name_list
+    required: true
+    description: >-
+      Balance slice key (e.g. [item, location]; MAY add company). lot in key
+      is slicing only — not valuation (deferred). BIR envelope.
+  soft_events_in_journal:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      false (default): HardJournal + soft commitment buckets (EN-ST). true:
+      allow unified intent stream (Odoo-style); I3 still holds — soft events
+      MUST NOT alone change on_hand. BIR envelope.
+  allow_negative_on_hand:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      false (default): reject postings that would make on_hand < 0.
+      true: behavior Unspecified / Target. BIR envelope.
+  posting_order:
+    type: enum
+    required: false
+    default: by_posting_datetime
+    values: [by_posting_datetime]
+    description: >-
+      Hard-journal ordering key (G15 BIR side). Repost algorithm is
+      Target/Escape (RFC-0003 §6.6). BIR envelope.
+  event_matrix:
+    type: event_bucket_delta_map
+    required: false
+    description: >-
+      Optional override/extension of the default hard/soft event → bucket
+      delta vectors. Unknown event_type MUST NOT mutate buckets (I5).
+      Omit = use Pattern Spec default vocabulary. BIR envelope.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.balance_key
+    constraint:
+      op: non_empty_list
+    diagnostic: PAT-002
+  - subject: params.buckets
+    constraint:
+      op: covers_canonical_minimal
+      must_include: [on_hand, reserved, inbound, available]
+    diagnostic: PAT-002
+  - subject: params.event_matrix
+    when: event_matrix_present
+    constraint:
+      op: every_event_has_bucket_delta_vector
+    diagnostic: PAT-002
+
+render_touches:
+  fields: [ledger_journal, ledger_balance, ledger_post]
+  semantic_paths:
+    - capability_ir.entities[].ledger
+    - capability_ir.entities[].actions[]   # post / reserve / unreserve …
+    - capability_ir.entities[].fields[]    # balance bucket fields (derived read-only)
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    buckets: params.buckets ?? [on_hand, reserved, inbound, available]
+    balance_key: params.balance_key
+    soft_events_in_journal: params.soft_events_in_journal ?? false
+    allow_negative_on_hand: params.allow_negative_on_hand ?? false
+    posting_order: params.posting_order ?? by_posting_datetime
+    event_matrix: params.event_matrix ?? default_ledger_event_matrix
+  operations:
+    - op: ensure_balance_key_fields
+      fields: resolved.balance_key
+    - op: project_hard_journal
+      append_only: true
+      ordered_by: resolved.posting_order
+      note: >-
+        Hard events only when soft_events_in_journal is false. Concrete
+        quantities and posting datetimes are runtime.
+    - op: project_balance_buckets
+      buckets: resolved.buckets
+      key: resolved.balance_key
+      derived: [available]
+    - op: register_event_bucket_vectors
+      matrix: resolved.event_matrix
+    - op: attach_posting_actions
+      hard: [receive, issue, transfer, adjust, produce, consume, reverse_hard]
+      soft: [reserve, unreserve, commit_inbound, release_inbound]
+      optional_soft: [indent, plan, reserve_mfg]
+    - op: forbid_unknown_event_type_bucket_write
+    - op: enforce_no_negative_on_hand
+      when: "resolved.allow_negative_on_hand == false"
+
+# Default event → bucket delta matrix (informative mirror of corpus §4).
+# Symbols: +q / -q / 0 / = (recompute derived). Soft rows do not enter hard
+# journal when soft_events_in_journal is false.
+default_event_matrix:
+  hard:
+    receive:
+      on_hand_dest: "+q"
+      inbound: "-q_if_releasing_commit"
+      available: "="
+      journal: required
+    issue:
+      on_hand_src: "-q"
+      reserved: "-q_on_fulfill"
+      available: "="
+      journal: required
+    transfer:
+      on_hand_src: "-q"
+      on_hand_dest: "+q"
+      available: "="
+      journal: required_double_entry
+    adjust:
+      on_hand: "+delta"
+      available: "="
+      journal: required
+    produce:
+      on_hand_dest: "+q"
+      available: "="
+      journal: required
+    consume:
+      on_hand_src: "-q"
+      reserved_mfg: "-q_if_present"
+      available: "="
+      journal: required
+    reverse_hard:
+      deltas: negate_original
+      journal: required
+  soft:
+    reserve:
+      on_hand: "0"
+      reserved: "+q"
+      available: "="
+      hard_journal: false
+    unreserve:
+      on_hand: "0"
+      reserved: "-q"
+      available: "="
+      hard_journal: false
+    commit_inbound:
+      on_hand: "0"
+      inbound: "+q"
+      hard_journal: false
+    release_inbound:
+      on_hand: "0"
+      inbound: "-q"
+      hard_journal: false
+    indent:
+      on_hand: "0"
+      requested: "+q"
+      hard_journal: false
+      when_bucket_declared: requested
+    plan:
+      on_hand: "0"
+      planned: "+q"
+      hard_journal: false
+      when_bucket_declared: planned
+    reserve_mfg:
+      on_hand: "0"
+      reserved: "+q"
+      hard_journal: false
+
+invariants:
+  - id: I1
+    op: on_hand_equals_sum_hard_journal_deltas
+    scope: balance_key
+  - id: I2
+    op: available_equals_on_hand_minus_reserved
+    note: Minus other declared hard-commitment buckets when present
+  - id: I3
+    op: soft_events_must_not_alone_change_on_hand
+  - id: I4
+    op: transfer_double_entry_conserves_global_on_hand
+    note: Virtual-location net policy parameterized
+  - id: I5
+    op: forbid_unregistered_event_type_bucket_write
+  - op: does_not_implement_header_sum_expression
+  - op: does_not_implement_snapshot_freeze
+  - op: does_not_implement_audit_trail_as_balance_source
+  - op: does_not_implement_document_flow_derive
+  - op: in_transit_not_canonical_bucket_use_location_slice
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: data
+  generates_crud_actions: false
+  rules:
+    - with: lifecycle
+      effect: optional_post_on_enter_named_state
+      status: proposed_interaction
+      evidence: [OD-ST-01, OD-ST-03, EN-ST-04]
+      see: docs/patterns/ledger.md
+    - with: document-flow
+      effect: orthogonal_derive_not_balance_may_trigger_post
+      status: proposed_interaction
+      evidence: [corpus/ledger-odoo-erpnext]
+      see: docs/patterns/document-flow.md
+    - with: master-detail
+      effect: orthogonal_line_qty_intent_not_balance
+      status: proposed_interaction
+    - with: snapshot
+      effect: orthogonal_deal_price_not_qty_balance
+      evidence: [corpus/inventory]
+      see: docs/patterns/snapshot.md
+    - with: audit-log
+      effect: orthogonal_trail_may_note_post_not_balance_source
+      see: docs/patterns/audit-log.md
+    - with: expression_rollup
+      effect: demarcation_header_sum_not_ledger
+      status: informative
+      see: corpus/inventory.md
+
+proposed_interactions:
+  - with: lifecycle
+    semantic: >-
+      Posting or soft reserve MAY be pinned to entering a named lifecycle
+      state (e.g. move done / DN submit). Lifecycle supplies vocabulary;
+      ledger supplies bucket deltas. Exact on_state param syntax still open.
+    status: proposed_interaction
+    see: docs/patterns/ledger.md; docs/patterns/lifecycle.md
+  - with: document-flow
+    semantic: >-
+      Receipt/delivery documents may derive via document-flow; quantity
+      truth remains ledger postings, not preserve copies.
+    status: proposed_interaction
+    see: docs/patterns/document-flow.md
+  - with: master-detail
+    semantic: >-
+      Document lines hold quantity intent; balance rows keyed by balance_key.
+      Line structure is not the ledger itself.
+    status: proposed_interaction
+
+unspecified:
+  - topic: ledger_valuation
+    reason: >-
+      Valuation rates, AVCO/FIFO, stock_value_difference — deferred to
+      future ledger-valuation (RFC-0003 §7).
+  - topic: budget_isomorphism
+    reason: >-
+      Same intent reusable; await third-system budget evidence before
+      industry specialization.
+  - topic: ttl_reservation
+    reason: >-
+      Soft reserve + timeout release (MD-11/SA-11). Collaboration with
+      lifecycle schedule / G4 — not a required param in this draft.
+  - topic: allow_negative_true_semantics
+    reason: Full Target contract when allow_negative_on_hand is true.
+  - topic: projected_formula_lock
+    reason: >-
+      Optional derived projected bucket; ERPNext formula informative only;
+      not locked as MUST algebra in this draft.
+  - topic: lot_serial_detail
+    reason: lot may appear in balance_key for slicing; serial workflows deferred.
+  - topic: accounting_double_entry
+    reason: Accounting journal balancing — industry library / separate RFC.
+  - topic: repost_algorithm
+    reason: >-
+      EN-ST-07 reverse-date drift — Target/Escape only (G15 / RFC-0003 §6.6).
+  - topic: lifecycle_on_state_post_syntax
+    reason: Formal params to bind post/reserve to lifecycle enter state.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: >-
+      missing_balance_key_or_buckets_omit_canonical_or_invalid_event_matrix
+  - code: PAT-003
+    severity: error
+    condition: host_or_requires_not_satisfied
+  - code: PAT-INV-001
+    severity: error
+    condition: >-
+      post_expansion_invariant_failed_I1_to_I5_including_soft_mutates_on_hand
+      or_transfer_single_sided_or_unknown_event_type
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: conflicting_ledger_claims_unresolved
+    note: Reserved; this draft has no mandatory mutual-exclusion pair
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - ledger:
+            required: [balance_key]
+            optional:
+              - buckets
+              - soft_events_in_journal
+              - allow_negative_on_hand
+              - posting_order
+              - event_matrix
+            note: >-
+              BIR envelope only. Journal lines and live balances are runtime.
+            inventory_example:
+              buckets: [on_hand, reserved, inbound, available]
+              balance_key: [item, location]
+              soft_events_in_journal: false
+              allow_negative_on_hand: false
+              posting_order: by_posting_datetime
+
+examples:
+  - name: stock_balance_slice
+    description: >-
+      Informative inventory host fragment. Not part of quote-to-cash model.
+    bir_fragment: |
+      - name: StockBalance
+        label: 库存余额
+        fields:
+          - { name: item, type: reference, target: Product }
+          - { name: location, type: reference, target: Location }
+          - { name: on_hand, type: decimal }
+          - { name: reserved, type: decimal }
+          - { name: inbound, type: decimal }
+          - { name: available, type: decimal }
+        patterns:
+          - name: crud
+          - name: ledger
+            params:
+              balance_key: [item, location]
+              buckets: [on_hand, reserved, inbound, available]
+              soft_events_in_journal: false
+              allow_negative_on_hand: false
+              posting_order: by_posting_datetime
+
+  - name: sales_fulfillment_path
+    description: Soft reserve then hard issue (informative sequence)
+    steps: |
+      SO confirm     → reserve(+q)              [soft]
+      DN / move done → issue(−q on_hand)
+                     → unreserve(−q)           [hard+soft same txn semantics]
+
+  - name: purchase_receipt_path
+    description: Soft inbound commit then hard receive
+    steps: |
+      PO submit      → commit_inbound(+q)      [soft]
+      PR / move done → receive(+q on_hand)
+                     → release_inbound(−q)
+
+anti_examples:
+  - name: header_sum_as_ledger
+    wrong: "ledger on SalesOrder for grand_total = Σ lines"
+    right: Expression × master-detail
+  - name: audit_rows_as_balance
+    wrong: "sum audit-log deltas as on_hand"
+    right: hard journal + I1
+  - name: snapshot_as_qty_truth
+    wrong: "freeze quantity field and treat as living stock"
+    right: ledger buckets
+  - name: in_transit_canonical_bucket
+    wrong: "buckets: [..., in_transit] as required minimal"
+    right: location-sliced on_hand
+  - name: soft_mutates_on_hand
+    wrong: "reserve writes on_hand without hard event"
+    right: I3 — soft only reserved/inbound/…
+  - name: transfer_single_sided
+    wrong: "transfer −q src only"
+    right: I4 double entry
+  - name: bir_runtime_qty
+    wrong: "encode concrete on_hand: 42 in BIR"
+    right: runtime balance after postings

@@ -5,7 +5,7 @@
 
 本附录登记 **尚未通过 RFC 裁决** 的事项。凡列于此的概念，在 BM Spec 正文中均为 **Unspecified in this version**。实现 MUST NOT 声称符合这些能力。
 
-来源：[corpus/inventory.md §4](../corpus/inventory.md)。编号与语料 Gap 清单（G1–G14）对齐，并补充跨切裁决项。
+来源：[corpus/inventory.md §4](../corpus/inventory.md)。编号与语料 Gap 清单（G1–G15）对齐，并补充跨切裁决项。
 
 ---
 
@@ -27,6 +27,7 @@
 | **G12** | 实体存储形态变体 | single | 观察名单 | 02-kernel | pending | P3 |
 | **G13** | 实体继承 | single (SN, 大规模生态) | Kernel `extends` vs Pattern | 02-kernel | pending | P1 |
 | **G14** | 时态数据模型 | single (WD, 域公理) | Kernel 标记 vs temporal Pattern vs 域限制 | 02-kernel / 01-scope | pending | P1 (域相关) |
+| **G15** | 过账序 / 倒签重算（Repost） | convergent（EN-ST-07；ledger 专项） | `posting_order` ∈ Pattern；Repost ∈ Target/Escape | 03-patterns（ledger） | [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` | P1 |
 
 ### 跨切裁决（非 G 编号）
 
@@ -140,6 +141,23 @@ embedded → 默认 admin: off
 
 ---
 
+## 5b. G15 — 过账序 / 倒签重算（ledger）
+
+**问题：** 并发或倒签导致余额流水漂移时，重算策略进 Pattern 不变量还是 Target/Escape？
+
+**语料：** EN-ST-07；[ledger-odoo-erpnext.md §7](../corpus/systems/ledger-odoo-erpnext.md)
+
+**RFC 划界草案：** [RFC-0003 §6.6](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md)（`draft`）
+
+| 层 | 规定 |
+|----|------|
+| BIR / Pattern | `posting_order`（默认 `by_posting_datetime`）；I1 可重放；漂移可检测 |
+| Target / Escape | Repost / 倒签重算算法 |
+
+**当前规范状态：** 仍为 Unspecified until RFC `accepted`。Pattern 草案见 [`docs/patterns/ledger.md`](../docs/patterns/ledger.md)。
+
+---
+
 ## 6. X1 — 权限组合代数
 
 **问题：** 多源权限规则如何组合？
@@ -192,7 +210,7 @@ embedded → 默认 admin: off
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
 | P0 | 阻塞 Level 2/3 语义定义 | X1, X2, X7, G1, G2 |
-| P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, X3, X4, X6 |
+| P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, G15, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |
 

@@ -65,7 +65,7 @@
 | 可复用字段组（mixin） | DL-11、OD-13 | 「Pattern 向实体注入字段」机制需明确为一等用法 |
 | sla-escalation | SN-33 | 见频次表末行 |
 | query/view 一等声明工件 | EP-03（BAQ 复用于仪表盘/报表/下拉源） | 观察项：BIR 尚无 query/view 概念，报表族设计时裁决 |
-| ledger（账本/分桶余额） | **convergent**（OD-ST / EN-ST 双系统；见 [systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)） | 数据族候选，**待 RFC**。硬流水→`on_hand` + 软事件→`reserved`/`inbound`；事件→桶矩阵与六元组草案已具备。**不是** Expression 主从 Σ、**不是** snapshot、**不是** audit-log。预算同构待第三证 |
+| ledger（账本/分桶余额） | **convergent**（OD-ST / EN-ST 双系统；见 [systems/ledger-odoo-erpnext.md](systems/ledger-odoo-erpnext.md)） | 数据族候选；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` + [`docs/patterns/ledger.md`](../docs/patterns/ledger.md) `proposal-draft`。硬流水→`on_hand` + 软事件→`reserved`/`inbound`；事件→桶矩阵与六元组已入库草案。**不是** Expression 主从 Σ、**不是** snapshot、**不是** audit-log。预算同构待第三证；G15 划界见 RFC-0003 |
 | time-series-aggregate（时序聚合 / rolling-metrics） | 领域观察（传感器/遥测状态表；**待 IoT/MES 语料复核**） | 数据族或行业库候选。形状：观测流水 → 物化当前值 + 滑动窗口（如 5/15/30 分钟均值）+ 极值。与 ledger **同形不同机制**（统计窗口 / 乱序迟到 vs 事务分桶）。窗口算法重时允许先落 Declared Service，契约进模型。勿与 ledger 合并为一个「自动汇总」Pattern |
 
 **与 Expression 主从聚合的划界**：头表 `amount_total = Σ line.*`（OD-09a、DL-08、SF-13）继续归 Expression × master-detail，**不**升格为上述候选。
@@ -113,7 +113,7 @@ Salesforce 公式语言（SF-10~15）+ Workday Calculated Field（WD-10~13）双
 | G12 | **实体的存储形态变体**（全局单例 settings、外部数据源虚拟实体） | EN-09（孤证） | 观察名单 |
 | G13 | **实体继承**（新）：子类型独立表+独立字段+独立扩展；查父表得全体子表记录；per-子类型属性覆盖 | SN-03/04（task 层级 + dictionary override） | 孤证但形态完整、生态规模大（整个 ITSM 建于其上）。裁决点：BIR 是否要 `extends` 语义；若不要，「查父得全体」的横向查询需求走什么正道。与 G3 划界后单独 RFC |
 | G14 | **时态数据模型**（新）：effective dating 按生效日分段 + 双时态（effective/transaction 二轴）+ correction/rescind/前瞻变更三分操作语义 | WD-02/03/04（HR/财务域公理级）；EN-22 修订链、archive 语义是弱形态 | HCM/财务域的入场券：BM 若进军该域无法回避。候选路线：a) Kernel 字段级 `effective_dated` 标记；b) temporal Pattern（生效段子表展开）；c) 划出适用域不做。建议先 RFC 收集 payroll/合规场景再裁决 |
-| G15 | **过账序 / 倒签重算**：并发或倒签导致余额流水漂移，需 Repost | EN-ST-07（ledger 专项）；开放裁决见 [ledger-odoo-erpnext.md §7](systems/ledger-odoo-erpnext.md) | ledger RFC 前置：重算策略进 Pattern 不变量 vs Target/Escape |
+| G15 | **过账序 / 倒签重算**：并发或倒签导致余额流水漂移，需 Repost | EN-ST-07（ledger 专项）；[appendix-b G15](../spec/appendix-b-open-decisions.md)；[RFC-0003 §6.6](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) | **划界草案**：`posting_order` ∈ Pattern；Repost 算法 ∈ Target/Escape（RFC-0003 `draft`，accept 前仍 Unspecified） |
 
 ## 5. 知识承载形态的横向结论
 
@@ -131,7 +131,7 @@ BM 路线的定位（更新）：**取 Odoo/ERPNext 的元模型可分析性、S
 
 1. **Conformance Level 2 的内容可以定了**（语料支撑）：字段类型系统扩展（含 Money、复合类型、Journal 候选）+ 多对多 + 关系属主强度 + 唯一约束 + display 声明；Expression 层（含 master-detail 门控的聚合，照 SF-13 先例；静态可分析路径边界，照 SF-10 vs WD-12 对照）；权限族 ownership/org-scope/rbac/field-security（组合代数必须显式定死——三大厂三种代数是最终警示）；lifecycle + master-detail + lookup + tree。
 2. **Level 3 增补候选**：approval（以 WD-20~25 为最完整参数蓝本：条件五型、组织相对路由、SoD、动作进权限词汇、自动留痕）、编号器（已定论级）、document-flow、multi-company（已定论级，含 Company×Site 两级）、polymorphic、sla-escalation（新）、G2 动作机制、Capability Registry（EN-24+EP-11 事务二分、SF-33 资源契约、IN-12 BOD 应答/重投语义为 §3 设计的三组现成参照）。
-3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger 前置）、G3（多角色，与 G13 划界）、G10（实例级授权）、关系属主强度（SF-03）、ownership 内建与否（SF-06）、权限组合代数选型（SF-20 vs OD-32 vs SN-20）。
+3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、关系属主强度（SF-03）、ownership 内建与否（SF-06）、权限组合代数选型（SF-20 vs OD-32 vs SN-20）。
 4. **逃生舱占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（逃生舱 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
 5. **Expression 层设计可以启动**（输入再加固）：SF-10~15 + WD-10~13 双商业蓝本 + SN-11 第三证，边界、复用面、聚合门控、溢出治理、lint 判据、绑定与安全派生六项输入齐备。
 6. **流程族设计新输入**：自由 `workflow` 不得与 `approval` 同级入库——WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）是安全中间层；SN-31/IN-13/SF-32 三个「含循环即失控」样本从反面圈出上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。
