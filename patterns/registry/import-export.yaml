@@ -1,0 +1,402 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: import-export
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: data
+conformance_level: 3
+evidence_strength: strong
+
+intent: >-
+  Enable bulk import and/or export on the host entity: downloadable templates,
+  row-level error reports, upsert by match_on, and permission-respecting field
+  exchange. BIR locks capability envelope only (directions, match_on, fields,
+  optional formats_ceiling). Concrete formats, multi-row header templates, and
+  locale formatters are Target/tenant recommendations — not forked into BIR.
+  Not ETL/EIB/DMT buses, not report aggregates, not document-flow derive, not
+  PDF/Word import as a MUST peer of csv.
+
+params:
+  directions:
+    type: direction_list
+    required: false
+    default: [import, export]
+    description: >-
+      Non-empty subset of import, export. BIR envelope.
+  match_on:
+    type: field_name_list
+    required: false
+    description: >-
+      Upsert match keys relative to host. REQUIRED and non-empty when
+      directions includes import (else PAT-002). BIR envelope.
+  fields:
+    type: field_name_list
+    required: false
+    description: >-
+      Explicit exchange field set. Omit = eligible non-system fields.
+      When present, each name MUST exist on host. BIR envelope.
+  formats_ceiling:
+    type: format_family_list
+    required: false
+    description: >-
+      Optional ceiling of format families Target MAY expose (e.g.
+      interchange, document). Not a concrete mime enum. Omit → recommend
+      treating as [interchange]. BIR envelope only when compliance must
+      forbid document exports etc.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.directions
+    constraint:
+      op: non_empty_subset_of
+      of: [import, export]
+    diagnostic: PAT-002
+  - subject: params.match_on
+    when: directions_includes_import
+    constraint:
+      op: non_empty_list
+    diagnostic: PAT-002
+  - subject: params.match_on[]
+    when: match_on_present
+    constraint:
+      op: fields_exist
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.fields[]
+    when: fields_present
+    constraint:
+      op: fields_exist
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.formats_ceiling[]
+    when: formats_ceiling_present
+    constraint:
+      op: member_of_known_format_families
+      of: [interchange, document]
+    diagnostic: PAT-002
+
+render_touches:
+  fields: [import_export_exchange, import_export_job]
+  semantic_paths:
+    - capability_ir.entities[].import_export
+    - capability_ir.entities[].actions[]   # import, export
+    - target_runtime.import_export_templates
+    - target_runtime.import_export_formatters
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    directions: params.directions ?? [import, export]
+    match_on: params.match_on
+    fields: params.fields ?? eligible_non_system_fields(host)
+    formats_ceiling: params.formats_ceiling ?? [interchange]
+  operations:
+    - op: ensure_match_on_when_import
+      directions: resolved.directions
+      match_on: resolved.match_on
+    - op: ensure_fields_exist
+      entity: host
+      fields: resolved.fields
+    - op: project_import_export_definition
+      directions: resolved.directions
+      match_on: resolved.match_on
+      fields: resolved.fields
+      formats_ceiling: resolved.formats_ceiling
+      note: >-
+        BIR envelope only; files, jobs, template layouts, and formatter
+        locales are runtime / Target config.
+    - op: inject_actions
+      actions: resolved.directions
+      into: host_action_vocabulary
+    - op: attach_import_job_intent
+      when: "import in resolved.directions"
+      effect: >-
+        template_download; parse_coerce_validate_upsert;
+        row_level_error_report
+    - op: attach_export_intent
+      when: "export in resolved.directions"
+      effect: >-
+        stream_or_file_of_visible_rows_respecting_scope_and_fls
+
+invariants:
+  - op: does_not_encode_jobs_files_or_template_layouts_in_bir
+  - op: does_not_invent_second_validation_dsl
+  - op: validation_reuses_model_constraints
+  - op: export_respects_record_visibility_and_fls
+  - op: import_respects_field_writability
+  - op: does_not_implement_etl_or_eib_bus
+  - op: does_not_implement_report_aggregates
+  - op: document_family_import_not_required
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: data
+  generates_crud_actions: false
+  generates_actions: [import, export]
+  rules:
+    - with: rbac
+      effect: inject_import_export_into_action_vocabulary
+      status: proposed_interaction
+      evidence: [EN-30, DL-30, PD-34]
+      see: docs/patterns/import-export.md; docs/patterns/rbac.md
+    - with: field-security
+      effect: export_and_import_respect_fls
+      status: proposed_interaction
+      see: docs/patterns/field-security.md
+    - with: ownership
+      effect: export_inherits_record_visibility
+      status: proposed_interaction
+    - with: org-scope
+      effect: export_inherits_record_visibility
+      status: proposed_interaction
+    - with: audit-log
+      effect: orthogonal_may_trail_job_events_not_error_report_body
+    - with: lifecycle
+      effect: no_default_state_gate_this_draft
+      status: proposed_interaction
+    - with: document-flow
+      effect: demarcation_bulk_file_not_derive
+    - with: report
+      effect: demarcation_row_interchange_not_aggregate
+      status: informative
+
+proposed_interactions:
+  - with: rbac
+    semantic: >-
+      Expand injects import/export into host action vocabulary per
+      directions; rbac matrix keys MUST be subset of registered actions.
+    status: proposed_interaction
+    see: docs/patterns/import-export.md; docs/patterns/rbac.md
+  - with: field-security
+    semantic: >-
+      Export MUST omit unreadable fields; import MUST NOT write unwritable
+      fields. Same-source discipline as reports (practitioner requirement).
+    status: proposed_interaction
+    see: docs/patterns/field-security.md
+  - with: ownership
+    semantic: Export result set MUST respect ownership visibility.
+    status: proposed_interaction
+  - with: org-scope
+    semantic: Export result set MUST respect org-scope visibility.
+    status: proposed_interaction
+  - with: audit-log
+    semantic: >-
+      May record who ran which job; does not replace row-level error report
+      payloads.
+    status: proposed_interaction
+  - with: lifecycle
+    semantic: >-
+      No default "only state S may import" in this draft; optional gate
+      remains unspecified.
+    status: proposed_interaction
+
+recommendations:
+  format_families:
+    interchange:
+      formats:
+        csv:
+          import: true
+          export: true
+          note: Default recommend; UTF-8/BOM is Target concern.
+        json:
+          import: true
+          export: true
+          note: Flat rows preferred for master data this draft; array = many records.
+        xlsx:
+          import: true
+          export: true
+          note: Multi-sheet and multi-row headers via templates; formula risk is Target.
+    document:
+      formats:
+        pdf:
+          import: false
+          export: true
+          note: >-
+            Presentation snapshot/print. Import via OCR/manual mapping is
+            Escape / Declared Service — not Pattern MUST.
+        word:
+          import: false
+          export: true
+          note: Docx layout export; import same as pdf.
+    default_ceiling_when_omitted: [interchange]
+    target_minimum: [csv]
+    strongly_suggested: [xlsx, json]
+  templates:
+    model: one_bir_field_set_times_many_layouts
+    layout_in: target_or_tenant_config
+    multi_row_header:
+      in_bir: false
+      metadata_example: [header_row_count, data_start_row, column_aliases]
+    empty_template_download: required_capability_when_import_enabled
+  validation_pipeline:
+    steps: [parse, coerce, validate, upsert]
+    reuse: entity_field_constraints_and_expressions
+    second_dsl: forbidden
+    fls_and_visibility: enforced_on_import_and_export
+  formatting:
+    in_bir: false
+    in_target: [date_masks, decimal_locale, bool_enum_labels, column_order_titles]
+    product_posture: admin_configurable_formatters
+    embedded_posture: may_compile_time_freeze_one_set
+
+unspecified:
+  - topic: partial_success_vs_all_or_nothing
+    reason: Target job policy; document should pick one default when implementing.
+  - topic: master_detail_single_file_join_import
+    reason: Header+lines in one file — no formal param syntax this draft.
+  - topic: document_family_import
+    reason: OCR / manual mapping near-relative capability undecided.
+  - topic: lifecycle_state_gate
+    reason: Optional gate that host must be in a named state before import.
+  - topic: xlsx_macro_safety_and_async_chunking
+    reason: Pure Target operational concerns.
+  - topic: soft_delete_archive_export_matrix
+    reason: Combination with archive semantics not specified.
+  - topic: q2c_conformance_hook
+    reason: No Quote-to-Cash entity mounts import-export yet.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: >-
+      directions_invalid_or_match_on_missing_for_import_or_fields_unknown_or_formats_ceiling_unknown
+  - code: PAT-003
+    severity: error
+    condition: host_not_entity_or_requires_unsatisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: conflicting_import_export_claims_unresolved
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - import_export:
+            required: [directions, fields]
+            optional: [match_on, formats_ceiling]
+            note: >-
+              match_on required when import in directions. Jobs, files, and
+              template layouts are runtime / Target config.
+            customer_bluebook:
+              directions: [import, export]
+              match_on: [code]
+              fields: [code, name]
+              formats_ceiling: [interchange]
+
+examples:
+  - name: customer_master_data_bluebook
+    note: >-
+      Master-data bluebook: both directions, upsert on code; fields omitted
+      → eligible non-system set.
+    host:
+      name: Customer
+      fields:
+        - { name: code, type: string, required: true }
+        - { name: name, type: string, required: true }
+      patterns:
+        - name: crud
+    instance:
+      name: import-export
+      params:
+        directions: [import, export]
+        match_on: [code]
+    expected_candidate_capability_ir:
+      entity: Customer
+      import_export:
+        directions: [import, export]
+        match_on: [code]
+        fields: [code, name]
+        formats_ceiling: [interchange]
+      actions: [import, export]
+
+  - name: export_only_with_interchange_ceiling
+    note: Compliance forbids document family; export only.
+    instance:
+      name: import-export
+      params:
+        directions: [export]
+        formats_ceiling: [interchange]
+    expected_candidate_capability_ir:
+      import_export:
+        directions: [export]
+        formats_ceiling: [interchange]
+      actions: [export]
+
+  - name: not_import_without_match_on
+    note: Import requires match_on.
+    non_example:
+      incorrect:
+        import-export: { directions: [import, export] }
+      correct_direction: add match_on with existing host fields
+
+  - name: not_bypass_fls_on_export
+    note: Export must not leak field-security-denied columns.
+    non_example:
+      incorrect: >-
+        export action returns cost_price to roles without FLS read
+      correct_direction: omit or mask per field-security
+
+  - name: not_eib_bus_as_pattern_params
+    note: Enterprise integration bus is Declared Service / Escape.
+    non_example:
+      incorrect:
+        import-export:
+          match_on: [code]
+          eib_endpoint: https://example.invalid/eib
+          schedule: "0 * * * *"
+      correct_direction: >-
+        User-facing template jobs via this pattern; EIB/DMT as Declared
+        Service
+
+  - name: not_pdf_import_as_must
+    note: document family defaults to export-only.
+    non_example:
+      incorrect:
+        import-export:
+          match_on: [code]
+          require_import_formats: [pdf, word]
+      correct_direction: interchange import; document export optional via Target
+
+  - name: not_multirow_header_in_bir
+    note: Layout metadata is Target/tenant template config.
+    non_example:
+      incorrect:
+        import-export:
+          match_on: [code]
+          header_rows: 3
+          data_start_row: 4
+          column_aliases: { "客户编码": code }
+      correct_direction: keep fields/match_on in BIR; layouts in template catalog
+
+  - name: not_report_aggregate_as_export
+    note: Pivot/summary exports belong to report/dashboard.
+    non_example:
+      incorrect: >-
+        use import-export to emit monthly sales pivot as the pattern's
+        export semantics
+      correct_direction: report/dashboard for aggregates; this pattern for row interchange
+
+  - name: not_second_validation_dsl
+    note: Validation must reuse entity constraints / expressions.
+    non_example:
+      incorrect:
+        import-export:
+          match_on: [code]
+          import_rules_dsl: "WHEN name EMPTY THEN FAIL"
+      correct_direction: model required/constraints; pipeline validate(model)
