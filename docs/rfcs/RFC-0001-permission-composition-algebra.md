@@ -234,9 +234,9 @@ BIR `version`：引入本语义的规范版本建议为 `0.2.0`（MINOR）；旧
 |----|------|------|
 | X3 | ownership 是否 Kernel 内建 | 后续 RFC |
 | G10 | sharing / RecordShare 完整语义 | 与本代数兼容的 grant Pattern；参数待 RFC |
-| — | Controlled by Parent（master-detail 权限随父，SF-25） | X2 / master-detail 交互 RFC |
+| — | Controlled by Parent / L3-P / WSB 落点 | **[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)**（L3-C 仍依赖 X2） |
 | — | 权限谓词的字段可达性窄化（SF-22） | Expression RFC |
-| — | 干系人关系型授权（SRA）整体入库 | 观察文档 [theory/SRA.md](../../theory/SRA.md)；待 ≥2 完整实现再 RFC |
+| — | 干系人关系型授权（SRA）整体入库 | **不入库**为单一 Pattern；分解见 RFC-0002 + [theory/SRA.md](../../theory/SRA.md) |
 
 ---
 

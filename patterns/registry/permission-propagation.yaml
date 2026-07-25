@@ -1,0 +1,248 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: permission-propagation
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: access
+conformance_level: 2
+evidence_strength: convergent
+
+intent: >-
+  Propagate record-level grants along a relation from named roles (or ownership
+  degenerate owner) on a source entity to the host. BIR declares from, via, and
+  role→actions rules (SRA L3-P). Mutually exclusive with master-detail
+  controlled_by_parent (L3-C). Composes via monotone OR (RFC-0001); discipline
+  in RFC-0002.
+
+params:
+  from:
+    type: entity_name
+    required: true
+    description: Source (parent) entity whose roles propagate.
+  via:
+    type: field_name
+    required: true
+    description: Reference field on host pointing at from.
+  rules:
+    type: propagation_rule_list
+    required: true
+    description: >-
+      Each item: role (required; stakeholder code on from, or owner when
+      ownership present), actions (default [read]).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.from
+    constraint:
+      op: entity_exists
+    diagnostic: PAT-003
+  - subject: params.via
+    constraint:
+      op: reference_field_to_from
+    diagnostic: PAT-003
+  - subject: params.rules
+    constraint:
+      op: non_empty_rules
+    diagnostic: PAT-002
+  - subject: params.rules[].role
+    constraint:
+      op: role_resolvable_on_from
+    diagnostic: PAT-003
+  - subject: controlled_by_parent
+    constraint:
+      op: must_not_coexist
+    diagnostic: PAT-CONFLICT-001
+
+render_touches:
+  fields: [record_level_propagation]
+  grants: [record_level]
+  grant_compose: [monotone_or]
+  semantic_paths:
+    - capability_ir.entities[].record_grants[]
+    - capability_ir.entities[].permission_propagation
+    - backend_ir.policies / scopes
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    from: params.from
+    via: params.via
+    rules: params.rules
+  operations:
+    - op: validate_from_via_and_roles
+      from: resolved.from
+      via: resolved.via
+      rules: resolved.rules
+    - op: inject_record_grant
+      entity: host
+      kind: permission_propagation
+      predicate: >-
+        exists source s = host.via where subject holds role on s
+        and rule grants action
+      actions: per_rule
+      composition: monotone_or
+      list_strategy: set_based
+      evidence: [RFC-0001, RFC-0002, SRA-L3-P]
+    - op: does_not_forge_host_stakeholder_edges
+    - op: conflict_if_controlled_by_parent
+      diagnostic: PAT-CONFLICT-001
+
+invariants:
+  - op: from_via_resolvable
+  - op: rules_non_empty_roles_resolvable
+  - op: monotone_relaxation_only
+  - op: mutually_exclusive_with_controlled_by_parent
+  - op: does_not_encode_appointment_subjects_in_bir
+  - op: does_not_inject_object_rbac
+  - op: list_must_be_set_based
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: access
+  generates_crud_actions: false
+  rules:
+    - with: stakeholder
+      effect: >-
+        Usually on from; this pattern consumes role_codes. Host may also have
+        its own stakeholder (orthogonal).
+      evidence: [SRA]
+    - with: ownership
+      effect: >-
+        Source ownership may supply degenerate role owner in rules.
+        Host ownership ORs on record axis.
+      evidence: [SRA, RFC-0001]
+    - with: org-scope
+      effect: record_grants_monotone_or
+      evidence: [RFC-0001]
+    - with: sharing
+      effect: record_grants_monotone_or
+      evidence: [RFC-0001, G10]
+    - with: rbac
+      effect: object_axis_separate_propagation_is_record_predicate
+      evidence: [SF-24, RFC-0001]
+    - with: master-detail
+      effect: conflict_when_controlled_by_parent
+      diagnostic: PAT-CONFLICT-001
+      evidence: [SF-25, RFC-0002, SRA-L3-C]
+
+proposed_interactions:
+  - with: master-detail
+    semantic: >-
+      L3-C controlled_by_parent reduces child auth to parent; L3-P keeps child
+      auth surface and adds role→ability grants. Mutually exclusive on same host.
+    status: proposed
+    see: docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md
+  - with: sra_l3p
+    semantic: SRA L3-P is the preferred Target blueprint for this Pattern.
+    status: informative
+    see: theory/SRA.md
+  - with: stakeholder_derived
+    semantic: >-
+      Source roles may be L2-E explicit or L2-D derived; explain distinguishes
+      paths at Target.
+    status: informative
+    see: docs/patterns/stakeholder.md
+
+unspecified:
+  - topic: multi_hop_propagation
+    reason: Grandparent→parent→child depth limits.
+  - topic: polymorphic_via
+    reason: Multi-field or polymorphic parent links.
+  - topic: explain_path_codes_for_l2d_source
+    reason: Target reason codes when source role is derived.
+  - topic: sharing_child_inheritance_boundary
+    reason: Whether MD children inherit parent shares vs L3-P.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: from_via_or_rules_missing
+  - code: PAT-003
+    severity: error
+    condition: from_via_or_role_unresolvable
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: coexist_with_controlled_by_parent
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - permission_propagation:
+            required: [from, via, rules]
+        - record_grants:
+            item_required: [kind, predicate, actions]
+            propagation_example:
+              kind: permission_propagation
+              from: Project
+              via: project
+              rules:
+                - { role: doc_admin, actions: [read] }
+
+examples:
+  - name: project_doc_admin_reads_contract
+    host:
+      name: Contract
+      fields:
+        - { name: project, type: reference, target: Project }
+    source:
+      name: Project
+      patterns:
+        - stakeholder:
+            roles:
+              - { code: doc_admin, cardinality: many }
+              - { code: manager, cardinality: one }
+    instance:
+      name: permission-propagation
+      params:
+        from: Project
+        via: project
+        rules:
+          - { role: doc_admin, actions: [read] }
+          - { role: manager, actions: [read, update] }
+    expected_candidate_capability_ir:
+      entity: Contract
+      patterns: [permission-propagation]
+      record_grants:
+        - kind: permission_propagation
+          from: Project
+          via: project
+          composition: monotone_or
+          list_strategy: set_based
+
+  - name: not_bulk_sharing_as_propagation
+    note: Do not insert share rows per child to fake parent-role visibility.
+    non_example:
+      incorrect: bulk RecordShare for each Contract when Project.manager changes
+      correct_direction: permission-propagation rules from Project roles
+
+  - name: not_with_controlled_by_parent
+    note: OrderLine uses L3-C; Contract-like children use L3-P.
+    non_example:
+      incorrect:
+        OrderLine:
+          patterns: [master-detail controlled_by_parent, permission-propagation]
+      correct_direction: RFC-0002 mutual exclusion
+
+  - name: not_seed_user_in_rules
+    non_example:
+      incorrect:
+        rules:
+          - { role: doc_admin, user: user_42, actions: [read] }
+      correct_direction: appoint on source at runtime; BIR only role→actions

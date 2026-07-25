@@ -83,7 +83,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 > **Status:** Proposed by [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`draft`).  
 > **Not normative until RFC status is `accepted`.** Until then this subsection is **Unspecified in this version** for conformance purposes.
 
-拟采纳模型：**单调放开（monotone relaxation）** —— 记录级权限 Pattern 展开为 grant 谓词，同操作下取 **OR**；新增 Pattern MUST NOT 收紧既有访问。字段级 `field-security` 与记录级访问正交。
+拟采纳模型：**单调放开（monotone relaxation）** —— 记录级权限 Pattern 展开为 grant 谓词，同操作下取 **OR**；新增 Pattern MUST NOT 收紧既有访问。字段级 `field-security` 与记录级访问正交。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`draft`）。
 
 试金石案例：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)。诊断码草案：`PAT-PERM-001` … `PAT-PERM-003`（见 RFC §6.6）。
 
@@ -106,7 +106,8 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
-| `stakeholder` | 权限 | convergent | Unspecified — 实例具名岗位（BIR）；实现可 SRA L2；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
+| `stakeholder` | 权限 | convergent | Unspecified — 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；实现可 SRA L2；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
+| `permission-propagation` | 权限 | convergent | Unspecified — 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent`（L3-C）互斥；见 [`docs/patterns/permission-propagation.md`](../docs/patterns/permission-propagation.md)；纪律 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
 | `sequence` | 候选（数据族） | strong | Unspecified — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action；见 [`docs/patterns/sequence.md`](../docs/patterns/sequence.md) |
 | `snapshot` | 候选（数据族） | convergent | Unspecified — 交易时点字段副本；与 Expression 主从聚合划界见 inventory；见 [`docs/patterns/snapshot.md`](../docs/patterns/snapshot.md) |
 | `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；一对一派生 + 溯源；见 [`docs/patterns/document-flow.md`](../docs/patterns/document-flow.md)；[appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |

@@ -196,6 +196,6 @@ embedded → 默认 admin: off
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |
 
-**观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关，升格 Pattern 前保持观察。
+**观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关。**不**升格为单一 Pattern；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`stakeholder`、`permission-propagation`、master-detail `controlled_by_parent`、WSB 横切）。
 
 此优先级为 informative，最终由 RFC review 调整。

@@ -41,7 +41,7 @@
 | <a id="sf"></a>**SF-*** | Salesforce 语料条目 | Salesforce 证据编号 | `corpus/systems/salesforce.md` 中的机制编号 | [corpus/systems/salesforce.md](../corpus/systems/salesforce.md) |
 | <a id="sn"></a>**SN-*** | ServiceNow 语料条目 | ServiceNow 证据编号 | `corpus/systems/servicenow.md` 中的机制编号 | [corpus/systems/servicenow.md](../corpus/systems/servicenow.md) |
 | <a id="sod"></a>**SoD** | Segregation of Duties（亦作 Separation of Duties） | 职责分离 | 合规约束：同一人不得兼任互斥职责（如自审自批、自创自领） | [docs/patterns/approval.md](patterns/approval.md)；WD-24 |
-| <a id="sra"></a>**SRA** | Stakeholder-Relational Authorization | 干系人关系型授权 | 系统境 × 对象干系人 × 关联传导的授权模型 | [theory/SRA.md](../theory/SRA.md) |
+| <a id="sra"></a>**SRA** | Stakeholder-Relational Authorization | 干系人关系型授权 | 系统境 × 对象干系人 × 关联传导的授权模型（观察命名 / Target 蓝本；**不是**单一 BIR Pattern） | [theory/SRA.md](../theory/SRA.md)；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)、[`stakeholder`](../docs/patterns/stakeholder.md)、[`permission-propagation`](../docs/patterns/permission-propagation.md) |
 | <a id="tir"></a>**TIR** | Target IR | 目标平台中间表示 | 面向一类平台的可移植技术表示（如 Backend/Frontend IR） | [theory/README.md §4](../theory/README.md)；[theory/BCT.md](../theory/BCT.md) |
 | <a id="wd"></a>**WD-*** | Workday 语料条目 | Workday 证据编号 | `corpus/systems/workday.md` 中的机制编号 | [corpus/systems/workday.md](../corpus/systems/workday.md) |
 

@@ -12,12 +12,14 @@ evidence_strength: strong
 
 intent: >-
   Enable bulk import and/or export on the host entity: downloadable templates,
-  row-level error reports, upsert by match_on, and permission-respecting field
-  exchange. BIR locks capability envelope only (directions, match_on, fields,
-  optional formats_ceiling). Concrete formats, multi-row header templates, and
-  locale formatters are Target/tenant recommendations — not forked into BIR.
-  Not ETL/EIB/DMT buses, not report aggregates, not document-flow derive, not
-  PDF/Word import as a MUST peer of csv.
+  row-level error reports, match_on plus job write_mode (create / update /
+  upsert / sync), and permission-respecting field exchange. BIR locks
+  capability envelope only (directions, match_on, fields, optional
+  formats_ceiling, optional write_modes_ceiling). Concrete formats, multi-row
+  header templates, locale formatters, and the per-job write_mode are
+  Target/tenant/runtime — not forked into BIR. Default write_modes_ceiling
+  excludes sync (destructive). Not ETL/EIB/DMT buses, not report aggregates,
+  not document-flow derive, not PDF/Word import as a MUST peer of csv.
 
 params:
   directions:
@@ -30,8 +32,9 @@ params:
     type: field_name_list
     required: false
     description: >-
-      Upsert match keys relative to host. REQUIRED and non-empty when
-      directions includes import (else PAT-002). BIR envelope.
+      Match keys relative to host. REQUIRED and non-empty when directions
+      includes import (else PAT-002). Used by create (dup detect), update,
+      upsert, and sync (key-set diff). BIR envelope.
   fields:
     type: field_name_list
     required: false
@@ -44,8 +47,15 @@ params:
     description: >-
       Optional ceiling of format families Target MAY expose (e.g.
       interchange, document). Not a concrete mime enum. Omit → recommend
-      treating as [interchange]. BIR envelope only when compliance must
-      forbid document exports etc.
+      treating as [interchange]. BIR envelope.
+  write_modes_ceiling:
+    type: write_mode_list
+    required: false
+    description: >-
+      Allowed import write modes. Known: create, update, upsert, sync.
+      Omit → recommend [create, update, upsert] (excludes sync). Per-job
+      write_mode is runtime and MUST be a member of this ceiling.
+      BIR envelope.
 
 requires:
   - subject: host
@@ -79,6 +89,12 @@ requires:
       op: member_of_known_format_families
       of: [interchange, document]
     diagnostic: PAT-002
+  - subject: params.write_modes_ceiling[]
+    when: write_modes_ceiling_present
+    constraint:
+      op: member_of_known_write_modes
+      of: [create, update, upsert, sync]
+    diagnostic: PAT-002
 
 render_touches:
   fields: [import_export_exchange, import_export_job]
@@ -87,6 +103,7 @@ render_touches:
     - capability_ir.entities[].actions[]   # import, export
     - target_runtime.import_export_templates
     - target_runtime.import_export_formatters
+    - target_runtime.import_export_job.write_mode
 
 expansion:
   input: business_ir.entity
@@ -98,6 +115,7 @@ expansion:
     match_on: params.match_on
     fields: params.fields ?? eligible_non_system_fields(host)
     formats_ceiling: params.formats_ceiling ?? [interchange]
+    write_modes_ceiling: params.write_modes_ceiling ?? [create, update, upsert]
   operations:
     - op: ensure_match_on_when_import
       directions: resolved.directions
@@ -110,17 +128,18 @@ expansion:
       match_on: resolved.match_on
       fields: resolved.fields
       formats_ceiling: resolved.formats_ceiling
+      write_modes_ceiling: resolved.write_modes_ceiling
       note: >-
-        BIR envelope only; files, jobs, template layouts, and formatter
-        locales are runtime / Target config.
+        BIR envelope only; files, jobs, template layouts, formatter
+        locales, and per-job write_mode are runtime / Target config.
     - op: inject_actions
       actions: resolved.directions
       into: host_action_vocabulary
     - op: attach_import_job_intent
       when: "import in resolved.directions"
       effect: >-
-        template_download; parse_coerce_validate_upsert;
-        row_level_error_report
+        template_download; parse_coerce_validate_apply_write_mode;
+        row_level_error_report; job_write_mode_in_ceiling
     - op: attach_export_intent
       when: "export in resolved.directions"
       effect: >-
@@ -128,10 +147,13 @@ expansion:
 
 invariants:
   - op: does_not_encode_jobs_files_or_template_layouts_in_bir
+  - op: does_not_encode_per_job_write_mode_in_bir
+  - op: job_write_mode_must_be_in_ceiling
   - op: does_not_invent_second_validation_dsl
   - op: validation_reuses_model_constraints
   - op: export_respects_record_visibility_and_fls
   - op: import_respects_field_writability
+  - op: default_ceiling_excludes_sync
   - op: does_not_implement_etl_or_eib_bus
   - op: does_not_implement_report_aggregates
   - op: document_family_import_not_required
@@ -153,15 +175,18 @@ composition:
       status: proposed_interaction
       see: docs/patterns/field-security.md
     - with: ownership
-      effect: export_inherits_record_visibility
+      effect: export_and_default_sync_scope_inherit_visibility
       status: proposed_interaction
     - with: org-scope
-      effect: export_inherits_record_visibility
+      effect: export_and_default_sync_scope_inherit_visibility
       status: proposed_interaction
     - with: audit-log
-      effect: orthogonal_may_trail_job_events_not_error_report_body
+      effect: orthogonal_may_trail_job_events_and_sync_removals
     - with: lifecycle
       effect: no_default_state_gate_this_draft
+      status: proposed_interaction
+    - with: soft-delete
+      effect: sync_removal_prefers_archive_when_present
       status: proposed_interaction
     - with: document-flow
       effect: demarcation_bulk_file_not_derive
@@ -174,6 +199,8 @@ proposed_interactions:
     semantic: >-
       Expand injects import/export into host action vocabulary per
       directions; rbac matrix keys MUST be subset of registered actions.
+      Sync removal reuses delete + confirmation — no import_sync action
+      this draft.
     status: proposed_interaction
     see: docs/patterns/import-export.md; docs/patterns/rbac.md
   - with: field-security
@@ -183,15 +210,22 @@ proposed_interactions:
     status: proposed_interaction
     see: docs/patterns/field-security.md
   - with: ownership
-    semantic: Export result set MUST respect ownership visibility.
+    semantic: >-
+      Export and default sync_scope MUST respect ownership visibility.
     status: proposed_interaction
   - with: org-scope
-    semantic: Export result set MUST respect org-scope visibility.
+    semantic: >-
+      Export and default sync_scope MUST respect org-scope visibility.
     status: proposed_interaction
   - with: audit-log
     semantic: >-
-      May record who ran which job; does not replace row-level error report
-      payloads.
+      May record who ran which job and sync removals; does not replace
+      row-level error report payloads.
+    status: proposed_interaction
+  - with: soft-delete
+    semantic: >-
+      When sync removes out-of-file keys, prefer soft-delete/archive if the
+      host has that capability; else hard delete with delete permission.
     status: proposed_interaction
   - with: lifecycle
     semantic: >-
@@ -237,8 +271,40 @@ recommendations:
       in_bir: false
       metadata_example: [header_row_count, data_start_row, column_aliases]
     empty_template_download: required_capability_when_import_enabled
+  write_modes:
+    known: [create, update, upsert, sync]
+    default_ceiling_when_omitted: [create, update, upsert]
+    default_job_mode: upsert
+    semantics:
+      create:
+        on_match: row_fail
+        on_miss: insert
+        out_of_file: untouched
+      update:
+        on_match: update
+        on_miss: row_fail
+        out_of_file: untouched
+      upsert:
+        on_match: update
+        on_miss: insert
+        out_of_file: untouched
+      sync:
+        on_match: update
+        on_miss: insert
+        out_of_file: remove_in_sync_scope
+    sync_scope:
+      in_bir: false
+      default: export_visible_set_ownership_union_org_scope
+      forbid_default_unscoped_table_truncate: true
+      target_may_narrow: true
+    sync_removal:
+      prefer: soft_delete_or_archive_when_available
+      else: hard_delete_requiring_delete_permission_and_confirm
+      separate_import_sync_action: false
+    sync_failure_policy:
+      recommend: skip_removal_if_file_rows_not_fully_valid
   validation_pipeline:
-    steps: [parse, coerce, validate, upsert]
+    steps: [parse, coerce, validate, apply_write_mode]
     reuse: entity_field_constraints_and_expressions
     second_dsl: forbidden
     fls_and_visibility: enforced_on_import_and_export
@@ -250,7 +316,11 @@ recommendations:
 
 unspecified:
   - topic: partial_success_vs_all_or_nothing
-    reason: Target job policy; document should pick one default when implementing.
+    reason: Target job policy; interaction with sync removal stage may become MUST.
+  - topic: sync_removal_requires_full_row_validity
+    reason: Recommended default; whether normative is open.
+  - topic: import_sync_action
+    reason: This draft reuses delete; separate action undecided.
   - topic: master_detail_single_file_join_import
     reason: Header+lines in one file — no formal param syntax this draft.
   - topic: document_family_import
@@ -260,7 +330,7 @@ unspecified:
   - topic: xlsx_macro_safety_and_async_chunking
     reason: Pure Target operational concerns.
   - topic: soft_delete_archive_export_matrix
-    reason: Combination with archive semantics not specified.
+    reason: Combination with archive semantics not fully specified.
   - topic: q2c_conformance_hook
     reason: No Quote-to-Cash entity mounts import-export yet.
 
@@ -271,7 +341,7 @@ diagnostics:
   - code: PAT-002
     severity: error
     condition: >-
-      directions_invalid_or_match_on_missing_for_import_or_fields_unknown_or_formats_ceiling_unknown
+      directions_invalid_or_match_on_missing_for_import_or_fields_unknown_or_formats_ceiling_unknown_or_write_modes_ceiling_unknown
   - code: PAT-003
     severity: error
     condition: host_not_entity_or_requires_unsatisfied
@@ -288,22 +358,25 @@ schema_extensions:
     entity:
       optional:
         - import_export:
-            required: [directions, fields]
+            required: [directions, fields, write_modes_ceiling]
             optional: [match_on, formats_ceiling]
             note: >-
-              match_on required when import in directions. Jobs, files, and
-              template layouts are runtime / Target config.
+              match_on required when import in directions. Jobs, files,
+              template layouts, and per-job write_mode are runtime /
+              Target config. write_modes_ceiling defaults to
+              [create, update, upsert] when omitted in BIR.
             customer_bluebook:
               directions: [import, export]
               match_on: [code]
               fields: [code, name]
               formats_ceiling: [interchange]
+              write_modes_ceiling: [create, update, upsert]
 
 examples:
   - name: customer_master_data_bluebook
     note: >-
-      Master-data bluebook: both directions, upsert on code; fields omitted
-      → eligible non-system set.
+      Master-data bluebook: both directions, match on code; write_modes_ceiling
+      omitted → [create, update, upsert]; default job mode upsert.
     host:
       name: Customer
       fields:
@@ -323,7 +396,20 @@ examples:
         match_on: [code]
         fields: [code, name]
         formats_ceiling: [interchange]
+        write_modes_ceiling: [create, update, upsert]
       actions: [import, export]
+
+  - name: allow_sync_in_ceiling
+    note: Product explicitly permits keep-only-imported-data sync.
+    instance:
+      name: import-export
+      params:
+        directions: [import, export]
+        match_on: [code]
+        write_modes_ceiling: [create, update, upsert, sync]
+    expected_candidate_capability_ir:
+      import_export:
+        write_modes_ceiling: [create, update, upsert, sync]
 
   - name: export_only_with_interchange_ceiling
     note: Compliance forbids document family; export only.
@@ -344,6 +430,29 @@ examples:
       incorrect:
         import-export: { directions: [import, export] }
       correct_direction: add match_on with existing host fields
+
+  - name: not_job_write_mode_outside_ceiling
+    note: Runtime write_mode must be in write_modes_ceiling.
+    non_example:
+      incorrect:
+        bir: { match_on: [code] }  # ceiling omits sync
+        job: { write_mode: sync }
+      correct_direction: >-
+        Set write_modes_ceiling to include sync in BIR, then select sync
+        on the job
+
+  - name: not_sync_unscoped_hard_truncate
+    note: Sync must not default to unscoped table truncate.
+    non_example:
+      incorrect: TRUNCATE host; then insert file rows
+      correct_direction: >-
+        sync_scope defaults to export-visible set; prefer archive; confirm
+
+  - name: not_create_mode_silent_update
+    note: create must fail the row on match_on hit.
+    non_example:
+      incorrect: write_mode create updates existing matched rows
+      correct_direction: row_fail into error report
 
   - name: not_bypass_fls_on_export
     note: Export must not leak field-security-denied columns.

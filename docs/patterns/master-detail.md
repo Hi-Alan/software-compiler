@@ -102,13 +102,13 @@ patterns:
 
 以下行为有明确语料证据，但还依赖其他层或专项 RFC，本草案不将其伪装为已规范：
 
-- `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master；
+- `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master（**L3-C**；与 [`permission-propagation`](permission-propagation.md) **互斥**；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）；
 - 仅允许沿 master-detail collection 执行的受限聚合及其增量维护；
 - detail 是内嵌表格、子页面还是独立页面；
 - 已存在 detail 是否允许从一个 master 改挂到另一个 master；
 - 级联删除与 soft-delete、audit-log、document-flow 的组合顺序。
 
-权限随父应由 `master-detail × permission` 交互规则确定；聚合属于 Expression；页面形态属于 Presentation Spec 和 Interaction Pattern。
+权限随父应由 `master-detail × permission` 交互规则确定（**不是**独立 Pattern）；聚合属于 Expression；页面形态属于 Presentation Spec 和 Interaction Pattern。按岗从父传到子（子仍有授权面）用 [`permission-propagation`](permission-propagation.md)（L3-P），不要与 `controlled_by_parent` 同挂。
 
 ## 与现有草案的差异
 

@@ -28,11 +28,12 @@
 
 | 进 BIR（不变） | 运行时 |
 |----------------|--------|
-| 岗位码列表、每岗基数、主体类型包络 | 任命边：谁在哪个 `role_code` 上 |
+| 岗位码列表、每岗基数、主体类型包络 | 任命边：谁在哪个 `role_code` 上（L2-E） |
+| （可选）`derived` / `org_edge_matrix` 规则形状 | L2-D 不落用户边；换人改 L1 成员即可 |
 | （可选）岗位 → 默认能力矩阵形状 | 矩阵在租户侧的具体成员（product overlay） |
 | 任命动作词汇（若自带） | 具体 appoint/remove 历史 |
 
-见 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。
+见 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。L2-E 与 L2-D 同属本 Pattern 的**子形态**，不另立 Pattern 名（对齐 [SRA](../../theory/SRA.md)「不新增平行境」；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）。
 
 ## 业务需求
 
@@ -40,8 +41,9 @@
 - 有哪些 `role_code`、每岗 `cardinality`（one / many）；
 - 主体可否为 `user` / `org`；
 - 岗位匹配时是否注入记录级 grant（及动作集）；
+- 是否声明 **L2-D 推导规则**（L1 + 实体谓词 → 虚拟岗位）或 **org 边 × L1 矩阵**；
 - 任命靠自带 `appoint`/`remove`，还是与 [`assignment`](assignment.md) 组合；
-- 与 ownership / sharing / org-scope 如何 OR 组合（RFC-0001）。
+- 与 ownership / sharing / org-scope / [`permission-propagation`](permission-propagation.md) 如何 OR 组合（RFC-0001）。
 
 ## 解决方案
 
@@ -69,13 +71,44 @@
     subject_types: [org]
 ```
 
+组织主体 + L2-D 推导例（部门助理自动成为某类项目的 `doc_admin`；SRA R4）：
+
+```yaml
+- name: Project
+  patterns:
+    - stakeholder:
+        roles:
+          - { code: manager, cardinality: one }
+          - { code: doc_admin, cardinality: many }
+        subject_types: [user, org]
+        derived:
+          - role: doc_admin
+            l1_roles: [dept_assistant]
+            predicate: "department_id == current_user.org AND type in ['special_type']"
+```
+
+org 边矩阵例（监督/执行部门 × 部门内 L1 角色 → abilities；SRA R5）：
+
+```yaml
+- stakeholder:
+    roles:
+      - { code: supervising, cardinality: one }
+      - { code: executing, cardinality: one }
+    subject_types: [org]
+    org_edge_matrix:
+      - { rel: supervising, l1_role: manager, actions: [read, update] }
+      - { rel: executing, l1_role: worker, actions: [read, update_progress] }
+```
+
 Expand 产生权限/协作级 Capability IR 候选：
 
 - 校验 `roles` 非空、`code` 唯一；
-- 投影岗位字典与边形状 `(entity, role_code, subject)`；
-- 可选注入记录级 grant：`subject matches current_user (or org membership) ∧ role → abilities`（单调 OR）；
-- 注入任命动作词汇（若给出）；
-- **不**写死 Target 必须用 SRA；**不**把具体任命人写进 BIR。
+- 投影岗位字典与边形状 `(entity, role_code, subject)`（L2-E）；
+- 若有 `derived`：投影推导规则；校验 `role` ∈ `roles[].code`；**不**为每人每实例落用户边；
+- 若有 `org_edge_matrix`：投影 `M(rel, l1_role) → actions`；`rel` 须为允许 org 主体的岗位码；
+- 可选注入记录级 grant：`L2-E 匹配 ∨ L2-D 推导` ∧ role → abilities（单调 OR）；
+- 注入任命动作词汇（若给出；仅约束 L2-E 边）；
+- **不**写死 Target 必须用 SRA；**不**把具体任命人写进 BIR；**不**把 L2-D 展开成海量 L2-E 边。
 
 ## 参数决议
 
@@ -83,10 +116,12 @@ Expand 产生权限/协作级 Capability IR 候选：
 |---|---|---|---|---|
 | `roles` | role[] | **是** | — | 岗位列表；每项含 `code`（必填）、`cardinality`（默认 `one`） |
 | `subject_types` | enum[] | 否 | `[user]` | 允许的主体：`user` \| `org` |
-| `actions` | action[] | 否 | `[appoint, remove]` | 任命动作词汇 |
+| `actions` | action[] | 否 | `[appoint, remove]` | 任命动作词汇（L2-E） |
 | `grant_actions` | action[] \| map | 否 | — | 省略=本版不强制注入 grant；给出则按岗或统一授予（与 ownership 同类） |
+| `derived` | derived_rule[] | 否 | — | L2-D 一般规则：L1 + 实体谓词 → 虚拟岗位 |
+| `org_edge_matrix` | matrix_row[] | 否 | — | L2-D org 边矩阵：`rel × l1_role → actions` |
 
-省略 `roles` 或空列表 → `PAT-002`。`code` 重复 → `PAT-003`。
+省略 `roles` 或空列表 → `PAT-002`。`code` 重复 → `PAT-003`。`derived[].role` / `org_edge_matrix[].rel` 不在 `roles` 中 → `PAT-003`。
 
 ### `roles[].cardinality`
 
@@ -95,12 +130,29 @@ Expand 产生权限/协作级 Capability IR 候选：
 | **`one`** | 该岗至多一个 subject |
 | **`many`** | 该岗允许多 subject（同岗多人） |
 
+### `derived[]`（L2-D 一般规则）
+
+| 字段 | 必填 | 语义 |
+|------|------|------|
+| `role` | **是** | 推导出的虚拟岗位码；须 ∈ `roles[].code` |
+| `l1_roles` | **是** | 触发推导的 L1 角色码列表（非空） |
+| `predicate` | **是** | 实体谓词（相对宿主实例 + `current_user`）；省略 → `PAT-002` |
+
+### `org_edge_matrix[]`（L2-D org 边）
+
+| 字段 | 必填 | 语义 |
+|------|------|------|
+| `rel` | **是** | 组织关系岗位码；须 ∈ `roles[].code`，且 `subject_types` 含 `org` |
+| `l1_role` | **是** | 该组织内的 L1 角色 |
+| `actions` | 否 | 默认 `[read]`；匹配时授予 |
+
 ## 与其它 Pattern
 
 - **[`ownership`](ownership.md)：** L2 单槽退化；有完整多岗位时用本 Pattern，ownership 仍可并存（例如另有商业属主）。
 - **[`assignment`](assignment.md)：** 同质槽 + 派/转/认领；异质岗不用 assignment。可组合：assignment 动作写入某 `role_code` 的 subject。
-- **[`org-scope`](org-scope.md) / [`sharing`](sharing.md)：** 粗可见或扁平例外；不能替代具名岗位。
-- **[`rbac`](rbac.md)：** 谁可执行 appoint；对象级动作与岗位 grant 正交合取。
+- **[`org-scope`](org-scope.md) / [`sharing`](sharing.md)：** 粗可见或扁平例外；不能替代具名岗位，也不能用加宽 org-scope 冒充 L2-D。
+- **[`permission-propagation`](permission-propagation.md)：** L3-P；消费本 Pattern（含 L2-D）在源实体上的岗位码。
+- **[`rbac`](rbac.md)：** 谁可执行 appoint；对象级动作与岗位 grant 正交合取；`derived.l1_roles` 引用的是 L1 词汇。
 - **[SRA](../../theory/SRA.md)：** L2-E / L2-D 为实现蓝本；非唯一 Target。
 
 ## 实现方案对照
@@ -108,7 +160,9 @@ Expand 产生权限/协作级 Capability IR 候选：
 | 方案 | 证据 | 启示 |
 |---|---|---|
 | SRA L2-E 边表 | theory/SRA | `(entity, role_code, subject)`；推荐实现之一 |
-| Salesforce Account/Opportunity Team | SF | 具名成员 + 角色 |
+| SRA L2-D / org 边矩阵 | theory/SRA §8.2；sra-laravel R4/R5 | 推导不落用户边；换人改 L1 |
+| Salesforce Account/Opportunity Team | SF | 具名成员 + 角色（偏 L2-E） |
+| SF criteria-based sharing | SF | 与 L2-D「规则推导可见」同构方向 |
 | org-scope / sharing 硬凑多岗 | — | **非示例**；见划界 |
 
 ## 模式总结
@@ -118,11 +172,11 @@ Expand 产生权限/协作级 Capability IR 候选：
 | 要素 | `stakeholder` 候选定义 |
 |---|---|
 | Name | `stakeholder` |
-| Intent | 为宿主声明具名岗位字典与任命边（可选 grant） |
-| Params | **必选** `roles`；可选 `subject_types` / `actions` / `grant_actions` |
-| Requires | 宿主 Entity；roles 合法 |
-| Expansion | 投影字典与边形状；可选 grant；注入任命动作；不绑定唯一 Target |
-| Invariants | 不替代 ownership 单槽语义；不把同质 multi 冒充岗位；不把任命人写进 BIR |
+| Intent | 为宿主声明具名岗位字典、L2-E 任命边，及可选 L2-D 推导 / org 边矩阵（可选 grant） |
+| Params | **必选** `roles`；可选 `subject_types` / `actions` / `grant_actions` / `derived` / `org_edge_matrix` |
+| Requires | 宿主 Entity；roles 合法；derived/matrix 引用的岗位码 ∈ roles |
+| Expansion | 投影字典与边形状；投影推导/矩阵；可选 grant；注入任命动作；不绑定唯一 Target |
+| Invariants | 不替代 ownership 单槽语义；不把同质 multi 冒充岗位；不把任命人写进 BIR；L2-D 不展开为海量 L2-E |
 
 ## 非示例
 
@@ -151,12 +205,25 @@ stakeholder:
 
 **正确方向：** BIR 只定 `code` / `cardinality`；任命是运行时边。
 
+### 5. 用批写 L2-E 边冒充 L2-D
+
+```yaml
+# 错误：助理换人时批改每个项目的 doc_admin 任命边
+```
+
+**正确方向：** `derived` 规则；换人只改 L1 成员。
+
+### 6. 用加宽 org-scope 冒充推导岗位
+
+无岗位码、泄密面过大。见 [org-scope 非示例](org-scope.md#非示例一任务多部门职责设计--执行--检验)。
+
 ## 尚未确定的语义
 
 - 岗位 → abilities 完整矩阵 DSL 与 tenant overlay；
-- 与 L3 传导（`permission-propagation` 候选）的组合；
 - `grant_actions` 按岗 map 的正式语法；
-- 与 assignment 组合时动作名归一（assign vs appoint）。
+- 与 assignment 组合时动作名归一（assign vs appoint）；
+- `predicate` 表达式方言与静态检查；`l1_roles` 与 rbac 角色词汇的正式绑定；
+- 若语料证明推导规则常独立于显式任命且 Requires 冲突难合，再评估拆 `derived-stakeholder`（本版不拆）。
 
 ## 追溯与实现状态
 
@@ -164,7 +231,9 @@ stakeholder:
 |---|---|
 | Pattern inventory | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
 | POEA | [`theory/POEA.md`](../../theory/POEA.md) |
-| 蓝本 | [SRA](../../theory/SRA.md) L2；SF Teams |
+| 蓝本 | [SRA](../../theory/SRA.md) L2-E / L2-D；SF Teams / criteria sharing |
+| L3-P 消费方 | [`permission-propagation`](permission-propagation.md) |
+| 纪律 | [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
 | 退化特例 | [`ownership`](ownership.md) |
 | 同质对照 | [`assignment`](assignment.md) `multiplicity` |
 

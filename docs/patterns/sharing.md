@@ -189,7 +189,7 @@ sharing:
 
 - `predicate` 表达式方言与静态检查范围；
 - 组分享、访问级别字段的规范形状；
-- 分享与 master-detail 子行是否自动继承（Target / L3 传导交界）；
+- 分享与 master-detail 子行是否自动继承（Target / L3 交界；按岗传导见 [`permission-propagation`](permission-propagation.md)；纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）；
 - G10 升格为规范 MUST 的 RFC 时机（appendix-b 仍 pending）。
 
 ## 追溯与实现状态

@@ -165,14 +165,15 @@ SRA 的价值是把需求**说清楚**，从而避免用错误的简化模型（
 | `rbac` | 主要覆盖 **L1** |
 | `ownership` | L2 的**退化特例**（唯一角色 = owner） |
 | `assignment` | 同质派单/认领；**`multiplicity`** 管同质多人；异质岗位见 **`stakeholder` Pattern**（实现可 L2） |
-| `stakeholder` | Pattern Spec **proposal-draft**；BIR 声明具名岗位；**SRA L2 为实现蓝本之一**（亦可中间表 / Teams 等） |
-| `org-scope` | L1 的范围维，或 L2 的「部门」型主体 |
+| `stakeholder` | Pattern Spec **proposal-draft**；BIR 声明具名岗位（L2-E）及可选 L2-D（`derived` / `org_edge_matrix`）；**SRA L2 为实现蓝本之一** |
+| `org-scope` | L1 的范围维，或 L2 的「部门」型主体；写侧 WSB 见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
 | `sharing` / G10 | L2/L3 的**扁平授权**特例（无具名岗位，只有 grant） |
+| `permission-propagation` | Pattern Spec **proposal-draft**；**SRA L3-P**；与 master-detail `controlled_by_parent`（L3-C）互斥 |
 | `field-security` | 横切，与 SRA 正交；BIR 包络 + 租户 FLS overlay（[BM-SPEC §1.5](BM-SPEC.md) / X7） |
 | RFC-0001 单调 OR | **组合代数建议**；SRA 三层产出的 grant 都应服从该代数 |
-| 未入库候选 | **`permission-propagation`（L3）**（`stakeholder` 已有 Pattern Spec 草案） |
+| RFC-0002 | L3-P / L3-C / WSB / L2-D 落点纪律；**禁止** BIR Pattern 名 `sra` |
 
-建议：SRA 先作为**观察命名与需求标尺**；是否升格为 Pattern，待语料中出现 ≥2 个独立完整实现后再走 RFC（样例项目目前只是「意图完整、实现子集」）。
+建议：SRA 继续作为**观察命名与需求标尺 / Target 求值蓝本**，**不**升格为单一 Pattern；缺口已按正交 Pattern 分解（`stakeholder` + `permission-propagation` 等）。各 Pattern 的 `normative_status` 升格仍建议满足 ≥2 独立完整实现。
 
 ---
 
@@ -230,8 +231,9 @@ G_par  = L3-C 时归约为 parent 上的 effective
 
 ### 8.3 L3-C 与 L3-P
 
-- **L3-C**：实体声明 `controlled_by_parent`；check/list/subjects 归约到父；与 L3-P **互斥声明**（明细用 C，可独立授权的子实体用 P）。
-- **L3-P**：声明式 `Parent.role → Child.ability`；列表须集合化（EXISTS / whereHas）；传导路径可叠加底层 L2-D 解释。
+- **L3-C**：实体声明 `controlled_by_parent`（[`master-detail`](../docs/patterns/master-detail.md) × 权限交互）；check/list/subjects 归约到父；与 L3-P **互斥声明**（明细用 C，可独立授权的子实体用 P）。
+- **L3-P**：BIR Pattern [`permission-propagation`](../docs/patterns/permission-propagation.md)；声明式 `Parent.role → Child.ability`；列表须集合化（EXISTS / whereHas）；传导路径可叠加底层 L2-D 解释。
+- 纪律：[RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)。
 
 ### 8.4 WSB（写范围绑定）
 

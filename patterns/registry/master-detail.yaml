@@ -162,7 +162,10 @@ proposed_interactions:
   - with: permission_patterns
     semantic: controlled_by_parent
     status: pending_rfc
-    evidence: [SF-25]
+    evidence: [SF-25, RFC-0002]
+    see: docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md
+    note: >-
+      Mutually exclusive with permission-propagation (L3-P) on the same host.
   - with: expression
     semantic: allow_bounded_aggregate_over_detail_collection
     status: pending_rfc
@@ -171,7 +174,9 @@ proposed_interactions:
 unspecified:
   - topic: permission_inheritance
     candidate: controlled_by_parent
-    reason: Requires the master-detail and permission composition RFC.
+    reason: >-
+      Requires the master-detail and permission composition path in RFC-0002
+      (and X2 relation strength). Not a standalone Pattern.
   - topic: aggregate_maintenance
     candidate: bounded_incremental_aggregate
     reason: Belongs to the Expression specification and Target projection rules.

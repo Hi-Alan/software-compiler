@@ -11,10 +11,11 @@ conformance_level: 2
 evidence_strength: convergent
 
 intent: >-
-  Declare a named role dictionary on the host instance and appointment edges
-  (entity, role_code, subject). BIR expresses the business need; SRA L2 is one
-  optional Target realization (also junction tables, Teams, etc.). ownership is
-  the single-slot degenerate case; assignment covers homogeneous multi only.
+  Declare a named role dictionary on the host instance, L2-E appointment edges
+  (entity, role_code, subject), and optional L2-D derived rules / org-edge
+  matrix. BIR expresses the business need; SRA L2 is one optional Target
+  realization. ownership is the single-slot degenerate case; assignment covers
+  homogeneous multi only. L2-D stays a sub-form of this Pattern (RFC-0002).
 
 params:
   roles:
@@ -32,13 +33,25 @@ params:
     type: action_list
     required: false
     default: [appoint, remove]
-    description: Appointment vocabulary injected for rbac.
+    description: Appointment vocabulary injected for rbac (L2-E only).
   grant_actions:
     type: action_list_or_role_map
     required: false
     description: >-
-      Optional record-level grants when subject matches. Omit = no forced grant
-      this draft. May be uniform action list or per-role map (syntax open).
+      Optional record-level grants when subject matches (L2-E or L2-D). Omit =
+      no forced grant this draft. May be uniform action list or per-role map.
+  derived:
+    type: derived_rule_list
+    required: false
+    description: >-
+      L2-D general rules. Each item: role (in roles[].code), l1_roles (non-empty),
+      predicate (host + current_user). Does not materialize per-user L2-E edges.
+  org_edge_matrix:
+    type: org_edge_matrix_list
+    required: false
+    description: >-
+      L2-D org-edge matrix. Each item: rel (role code with org subject), l1_role,
+      actions (default [read]). Requires subject_types includes org.
 
 requires:
   - subject: host
@@ -52,6 +65,22 @@ requires:
     constraint:
       op: enum_one_or_many_if_present
     diagnostic: PAT-002
+  - subject: params.derived[].role
+    constraint:
+      op: role_in_roles
+    diagnostic: PAT-003
+  - subject: params.derived[].l1_roles
+    constraint:
+      op: non_empty_if_derived_present
+    diagnostic: PAT-002
+  - subject: params.derived[].predicate
+    constraint:
+      op: required_expression_if_derived_present
+    diagnostic: PAT-002
+  - subject: params.org_edge_matrix[].rel
+    constraint:
+      op: role_in_roles_and_org_subject_allowed
+    diagnostic: PAT-003
 
 render_touches:
   fields: [stakeholder_roles]
@@ -72,26 +101,40 @@ expansion:
     subject_types: params.subject_types ?? [user]
     actions: params.actions ?? [appoint, remove]
     grant_actions: params.grant_actions ?? null
+    derived: params.derived ?? []
+    org_edge_matrix: params.org_edge_matrix ?? []
   operations:
     - op: project_role_dictionary
       roles: resolved.roles
     - op: project_appointment_edge_shape
       edge: "(entity, role_code, subject)"
       subject_types: resolved.subject_types
+    - op: project_derived_rules
+      when: resolved.derived != []
+      rules: resolved.derived
+      note: Virtual L2 roles; do not expand to per-user edges.
+    - op: project_org_edge_matrix
+      when: resolved.org_edge_matrix != []
+      matrix: resolved.org_edge_matrix
     - op: inject_appointment_actions
       entity: host
       actions: resolved.actions
-      note: Vocabulary for rbac; does not grant by itself.
+      note: Vocabulary for rbac; L2-E only; does not grant by itself.
     - op: inject_record_grants_optional
       when: resolved.grant_actions != null
       compose: monotone_relaxation
+      sources: [l2e_explicit, l2d_derived, l2d_org_edge]
       note: Target may realize via SRA L2 or other; Pattern does not bind Target.
     - op: does_not_bind_unique_target
       note: SRA L2 is one blueprint among others.
+    - op: does_not_materialize_l2d_as_l2e_edges
 
 invariants:
   - op: roles_non_empty_codes_unique
+  - op: derived_roles_in_dictionary
+  - op: org_edge_rel_in_dictionary_and_org_allowed
   - op: does_not_encode_appointment_subjects_in_bir
+  - op: does_not_expand_l2d_to_bulk_l2e
   - op: does_not_replace_ownership_single_slot
   - op: does_not_substitute_for_assignment_homogeneous_multi
   - op: does_not_require_sra_runtime
@@ -112,12 +155,15 @@ composition:
           may_compose_assign_into_role_subject
       evidence: [SRA, DL-33]
     - with: org-scope
-      effect: coarse_visibility_orthogonal_named_roles
+      effect: coarse_visibility_orthogonal_named_roles_not_a_l2d_substitute
     - with: sharing
       effect: flat_exception_not_named_roles
       evidence: [G10]
+    - with: permission-propagation
+      effect: source_roles_including_l2d_consumed_by_l3p
+      evidence: [SRA, RFC-0002]
     - with: rbac
-      effect: appoint_enters_action_vocabulary_object_actions_orthogonal
+      effect: appoint_enters_action_vocabulary_l1_roles_feed_derived
     - with: audit-log
       effect: propose_merge_appoint_into_trail
       status: proposed_interaction
@@ -135,9 +181,15 @@ proposed_interactions:
       Pattern. Assignment actions may write a role_code subject.
     status: informative
     see: docs/patterns/assignment.md
+  - with: permission-propagation
+    semantic: >-
+      L3-P on child entities consumes role_codes from this Pattern on from
+      (L2-E and/or L2-D).
+    status: proposed
+    see: docs/patterns/permission-propagation.md
   - with: sra_l2
     semantic: >-
-      SRA L2-E is a preferred Target blueprint, not the BIR vocabulary itself.
+      SRA L2-E / L2-D are preferred Target blueprints, not the BIR vocabulary.
     status: informative
     see: theory/SRA.md
 
@@ -147,11 +199,16 @@ unspecified:
     reason: Full role→abilities matrix and tenant overlay syntax.
   - topic: grant_actions_per_role_map_syntax
     reason: Formal map syntax when grant_actions is per-role.
-  - topic: l3_propagation_composition
-    evidence: [SRA]
-    reason: Composition with permission-propagation candidate.
+  - topic: derived_predicate_dialect
+    reason: Expression dialect and static checks for derived.predicate.
+  - topic: l1_roles_binding_to_rbac
+    reason: Formal binding of derived.l1_roles to rbac role vocabulary.
   - topic: assign_vs_appoint_normalization
     reason: When composing with assignment, unified action names.
+  - topic: split_derived_stakeholder_pattern
+    reason: >-
+      Only if corpus shows derived rules often independent with conflicting
+      Requires; this draft keeps L2-D as sub-form (RFC-0002).
 
 diagnostics:
   - code: PAT-001
@@ -159,10 +216,10 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: roles_missing_or_invalid_cardinality
+    condition: roles_missing_or_derived_fields_invalid
   - code: PAT-003
     severity: error
-    condition: duplicate_role_code_or_host_invalid
+    condition: duplicate_role_or_derived_role_not_in_dictionary
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -174,7 +231,12 @@ schema_extensions:
       optional:
         - stakeholder:
             required: [roles]
-            optional: [subject_types, actions, grant_actions]
+            optional:
+              - subject_types
+              - actions
+              - grant_actions
+              - derived
+              - org_edge_matrix
         - actions:
             may_include: [appoint, remove]
 
@@ -211,6 +273,38 @@ examples:
       stakeholder:
         subject_types: [org]
 
+  - name: derived_dept_assistant_doc_admin
+    note: SRA R4 — L2-D general rule; no per-project user edges.
+    instance:
+      name: stakeholder
+      params:
+        roles:
+          - { code: manager, cardinality: one }
+          - { code: doc_admin, cardinality: many }
+        subject_types: [user, org]
+        derived:
+          - role: doc_admin
+            l1_roles: [dept_assistant]
+            predicate: "department_id == current_user.org AND type in ['special_type']"
+    expected_candidate_capability_ir:
+      stakeholder:
+        derived:
+          - role: doc_admin
+            l1_roles: [dept_assistant]
+
+  - name: org_edge_matrix_supervise_execute
+    note: SRA R5 — org edge × L1 role matrix.
+    instance:
+      name: stakeholder
+      params:
+        roles:
+          - { code: supervising, cardinality: one }
+          - { code: executing, cardinality: one }
+        subject_types: [org]
+        org_edge_matrix:
+          - { rel: supervising, l1_role: manager, actions: [read, update] }
+          - { rel: executing, l1_role: worker, actions: [read, update_progress] }
+
   - name: not_seed_user_in_bir
     non_example:
       incorrect:
@@ -218,6 +312,12 @@ examples:
           roles:
             - { code: planner, user: user_42 }
       correct_direction: appoint at runtime; BIR only codes and cardinality
+
+  - name: not_bulk_l2e_for_l2d
+    note: Do not rewrite every project's doc_admin edge when assistants change.
+    non_example:
+      incorrect: batch update L2-E edges on every Project
+      correct_direction: derived rule; change L1 membership only
 
   - name: not_theory_only_without_pattern
     note: Saying "use SRA" without stakeholder in BIR leaves the need unstated.

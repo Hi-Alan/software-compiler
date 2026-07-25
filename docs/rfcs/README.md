@@ -13,6 +13,7 @@ draft → review → accepted → implemented → superseded
 | RFC | Title | Closes | Status |
 |-----|-------|--------|--------|
 | [RFC-0001](RFC-0001-permission-composition-algebra.md) | Permission Composition Algebra | X1 | draft |
+| [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md) | Permission Propagation, Controlled-by-Parent, and Write-Scope Binding | SRA L3-P/L3-C/WSB 落点（非 appendix-b 单号） | draft |
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
 

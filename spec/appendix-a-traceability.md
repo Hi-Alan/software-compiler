@@ -58,6 +58,8 @@
 | `pattern.org_scope` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | unspecified | PD-32, SF-23 (G10) | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.rbac` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.stakeholder` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent（SRA L2；SF Teams） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（L2-D 纪律） | — | — |
+| `pattern.permission_propagation` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent（SRA L3-P） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) draft | — | packages/sra-schema/golden/l3-propagation-parent.yaml（informative） |
 | `pattern.sequence` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
 | `pattern.sla_escalation` | [03-patterns §3.3](03-patterns.md) | unspecified | SN-33 | pending | — | — |
 | `pattern.composition_algebra` | [03-patterns §3.2](03-patterns.md) | unspecified | POEA §4 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
