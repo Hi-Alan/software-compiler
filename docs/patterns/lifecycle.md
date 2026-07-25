@@ -141,16 +141,17 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 
 ### 与 `sequence`
 
-编号常在特定变迁上触发（DL-21、OD-27）。时机规则属于 `lifecycle × sequence` 交互，不在本 Pattern 内分配号码。
+本 Pattern **不**分配号码。取号时机由 [`sequence`](sequence.md) 的 `allocate_on` 声明（方案 C）：默认 `create`；可选 `{ action: X }` 绑本机某条 `transitions[].action`（DL-21）。完整参数与不变量见 [`docs/patterns/sequence.md`](sequence.md)。
 
 ## 尚未确定的语义
 
-- `lifecycle × sequence` 的「在哪条 transition 上取号」；
 - 守卫谓词挂在 transition 上（EN-23 条件表达式）——属 Expression 挂点，参数形状待 RFC；
 - 双轨状态（PD-21）与多 pipeline（PD-22）；
 - 状态携带业务属性（PD-20 probability）——状态仍是 enum 值，属性另字段或另模型。
 
 `lifecycle × approval` 的核心冻结合取已写入 [`approval.md`](approval.md)；多级链等扩展见该文「扩展候选」。
+
+`lifecycle × sequence` 的取号挂点已由 [`sequence.md`](sequence.md) 的 `allocate_on` 决议（默认 create；可选 lifecycle action）。
 
 `field` / `states` / `initial` / `transitions` / `field_rules`——均已收进参数空间，由建模者选型，不再作为「该不该有状态机」的规范层未决项。
 
@@ -167,5 +168,6 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 | Conformance 挂点 | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) `pattern.lifecycle` |
 | 早期组合示例 | [`docs/extension-mechanism.md`](../extension-mechanism.md) §9.2 |
 | 与 approval 绑定 | [`docs/patterns/approval.md`](approval.md) |
+| 与 sequence 取号时机 | [`docs/patterns/sequence.md`](sequence.md) |
 
 [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 lifecycle 实例常缺 `initial`；按本草案须显式补齐（与 `tree` 要求写齐策略参数同理）。当前 Registry 可执行集仍仅 `crud`；本草案不接入编译器。

@@ -1,0 +1,289 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: sequence
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: data
+conformance_level: 3
+evidence_strength: strong
+
+intent: >-
+  Allocate a human-readable business number on the host entity from a naming
+  mask with optional period reset. Default allocate_on is create; optionally
+  bind to a lifecycle transition action (DL-21). Naming Series only this draft;
+  EN-07 Prompt / field-value / format modes are unspecified. Not a surrogate
+  PK; not amend versioning suffixes (EN-22).
+
+params:
+  field:
+    type: field_name
+    required: true
+    description: >-
+      String field that stores the allocated business number. Omit → PAT-002.
+  mask:
+    type: string
+    required: true
+    description: >-
+      Naming mask with closed tokens: {YYYY}, {YY}, {MM}, {DD}, {SEQ:n}.
+      Unknown token → PAT-002. Example: QT-{YYYY}-{SEQ:5}.
+  reset:
+    type: enum
+    required: false
+    default: never
+    values: [never, yearly, monthly, daily]
+    description: Period after which the SEQ counter resets.
+  allocate_on:
+    type: allocate_on
+    required: false
+    default: create
+    description: >-
+      create — allocate when the host record is created (default; omit OK).
+      { action: <name> } — allocate when that lifecycle transition action
+      succeeds; host MUST declare lifecycle and action MUST appear in
+      transitions[].action.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.field
+    constraint:
+      op: field_exists
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.mask
+    constraint:
+      op: required_non_empty_string
+    diagnostic: PAT-002
+  - subject: params.mask
+    constraint:
+      op: mask_tokens_in
+      allowed: [YYYY, YY, MM, DD, "SEQ:n"]
+    diagnostic: PAT-002
+  - subject: params.reset
+    constraint:
+      op: enum_if_present
+      values: [never, yearly, monthly, daily]
+    diagnostic: PAT-002
+  - subject: params.allocate_on
+    when: is_action_form
+    constraint:
+      op: host_has_pattern
+      name: lifecycle
+    diagnostic: PAT-003
+  - subject: params.allocate_on.action
+    when: is_action_form
+    constraint:
+      op: member_of_lifecycle_transition_actions
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [sequence_number]
+  semantic_paths:
+    - capability_ir.entities[].sequence
+    - capability_ir.entities[].actions[]   # allocate side-effect on create or named action
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    field: params.field
+    mask: params.mask
+    reset: params.reset ?? never
+    allocate_on: params.allocate_on ?? create
+  operations:
+    - op: ensure_number_field
+      field: resolved.field
+    - op: project_sequence_definition
+      field: resolved.field
+      mask: resolved.mask
+      reset: resolved.reset
+      allocate_on: resolved.allocate_on
+    - op: attach_allocate_side_effect
+      when: resolved.allocate_on == create
+      hook: create
+    - op: attach_allocate_side_effect
+      when: resolved.allocate_on.action
+      hook: lifecycle_action
+      action: resolved.allocate_on.action
+    - op: forbid_plain_update_of_number_field
+      field: resolved.field
+      after: allocated
+
+invariants:
+  - op: allocated_number_not_writable_via_crud_update
+  - op: does_not_encode_counter_state_in_bir
+  - op: unique_sequence_field_per_host
+  - op: allocate_on_action_requires_lifecycle
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: data
+  generates_crud_actions: false
+  rules:
+    - with: lifecycle
+      effect: optional_allocate_on_named_transition_action
+      status: proposed_interaction
+      evidence: [DL-21, OD-27, EN-07]
+      see: docs/patterns/sequence.md
+    - with: audit-log
+      effect: orthogonal_may_trail_allocation_event
+    - with: snapshot
+      effect: orthogonal_snapshot_is_business_freeze_not_numbering
+    - with: document-flow
+      effect: orthogonal_each_doc_may_own_sequence
+    - with: versioning
+      effect: orthogonal_amend_suffix_not_sequence
+      evidence: [EN-22]
+
+proposed_interactions:
+  - with: lifecycle
+    semantic: >-
+      Default allocate_on create needs no lifecycle. When allocate_on is
+      { action: X }, Expand binds allocation to that transition action
+      (DL-21). Lifecycle does not allocate numbers itself.
+    status: proposed_interaction
+    see: docs/patterns/sequence.md; docs/patterns/lifecycle.md
+
+unspecified:
+  - topic: provisional_number_shape
+    evidence: [DL-21]
+    reason: >-
+      Draft-time PROV... placeholders and whether they consume the formal
+      sequence — Target / later param.
+  - topic: multi_company_independent_sequences
+    reason: Interaction with multi-company scoping.
+  - topic: concurrency_and_gaps
+    reason: Locking / skip-allowed guarantees are Target-level.
+  - topic: en07_non_naming_series_modes
+    evidence: [EN-07]
+    reason: Field-value naming, Prompt, and format modes not in this draft.
+  - topic: multi_sequence_fields_matrix
+    reason: Full combinatorial tests for multiple sequence instances per host.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_mask_token_unknown
+  - code: PAT-003
+    severity: error
+    condition: host_field_or_allocate_on_lifecycle_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: duplicate_sequence_field_on_same_host
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - sequence:
+            # One entry per sequence instance; keyed or listed by field.
+            required: [field, mask, reset, allocate_on]
+            q2c_example:
+              field: quote_number
+              mask: "QT-{YYYY}-{SEQ:5}"
+              reset: yearly
+              allocate_on: create
+
+examples:
+  - name: quote_sequence_q2c_create
+    note: >-
+      Q2C omits allocate_on; equivalent to create. Yearly reset Naming Series.
+    host:
+      name: Quote
+      fields:
+        - { name: quote_number, type: string }
+    instance:
+      name: sequence
+      params:
+        field: quote_number
+        mask: "QT-{YYYY}-{SEQ:5}"
+        reset: yearly
+    expected_candidate_capability_ir:
+      entity: Quote
+      sequence:
+        field: quote_number
+        mask: "QT-{YYYY}-{SEQ:5}"
+        reset: yearly
+        allocate_on: create
+      allocate_hook: create
+
+  - name: invoice_allocate_on_validate_dl21
+    note: Formal number allocated on lifecycle validate (DL-21 style).
+    host:
+      name: Invoice
+      fields:
+        - { name: ref, type: string }
+        - name: state
+          type: enum
+          values: [draft, validated, cancelled]
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, validated, cancelled]
+            initial: draft
+            transitions:
+              - { from: draft, to: validated, action: validate }
+              - { from: validated, to: cancelled, action: cancel }
+    instance:
+      name: sequence
+      params:
+        field: ref
+        mask: "FA{YY}{MM}-{SEQ:4}"
+        reset: monthly
+        allocate_on: { action: validate }
+    expected_candidate_capability_ir:
+      entity: Invoice
+      sequence:
+        field: ref
+        mask: "FA{YY}{MM}-{SEQ:4}"
+        reset: monthly
+        allocate_on: { action: validate }
+      allocate_hook: { lifecycle_action: validate }
+
+  - name: not_surrogate_pk
+    note: Sequence is a business number field, not the storage primary key.
+    non_example:
+      incorrect:
+        sequence: { field: id, mask: "{SEQ:10}" }
+      correct_direction: >-
+        Target-defined internal id; separate business number field + sequence
+
+  - name: not_allocate_on_without_lifecycle
+    note: allocate_on.action requires host lifecycle containing that action.
+    non_example:
+      incorrect:
+        patterns:
+          - sequence:
+              field: ref
+              mask: "X-{SEQ:4}"
+              allocate_on: { action: validate }
+      correct_direction: >-
+        Declare lifecycle with transitions that include action validate, or
+        use allocate_on create
+
+  - name: not_amend_suffix
+    note: EN-22 amend -1/-2 chain is versioning, not Naming Series.
+    non_example:
+      incorrect: encode amend revision as sequence mask semantics
+      correct_direction: versioning / document amend chain (EN-22)
+
+  - name: not_unknown_mask_token
+    non_example:
+      incorrect:
+        mask: "QT-{UUID}"
+      diagnostic: PAT-002

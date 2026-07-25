@@ -208,9 +208,13 @@ proposed_interactions:
     evidence: [SF-30]
     draft_shape: docs/extension-mechanism.md#92
   - with: sequence
-    semantic: allocate_number_on_named_transition
-    status: pending_rfc
+    semantic: >-
+      Number allocation is owned by sequence.allocate_on (default create;
+      optional { action } bound to a transition action). Lifecycle does not
+      allocate numbers.
+    status: proposed_interaction
     evidence: [DL-21, OD-27, EN-07]
+    see: docs/patterns/sequence.md
   - with: expression
     semantic: optional_transition_guard_predicate
     status: pending_rfc

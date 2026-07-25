@@ -107,7 +107,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
 | `stakeholder` | 权限 | convergent | Unspecified — 实例具名岗位（BIR）；实现可 SRA L2；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
-| `sequence` | 候选 | convergent | Unspecified |
+| `sequence` | 候选（数据族） | strong | Unspecified — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action；见 [`docs/patterns/sequence.md`](../docs/patterns/sequence.md) |
 | `snapshot` | 候选（数据族） | convergent | Unspecified — 与 Expression 主从聚合划界见 inventory；conformance L3 |
 | `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；见 [appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
 | `sla-escalation` | 候选 | convergent | Unspecified — SN-33 + IN-14 近似；待 ITSM/制造语料复核 |
