@@ -1,0 +1,442 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: document-flow
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: flow
+conformance_level: 3
+evidence_strength: convergent
+
+intent: >-
+  Derive a host (target) document instance from a named source entity, copy
+  selected fields/relations via preserve, and keep a trace reference on the
+  host pointing at the source. Closed one-to-one edges, mostly sync, statically
+  analyzable on BIR. Not snapshot freeze, not free workflow graphs, not open
+  domain-event buses, not sequence numbering, not approval freeze_on_submit.
+  This draft: Q2C one-to-one only (Quote→SalesOrder, SalesOrder→Invoice).
+
+params:
+  from:
+    type: entity_name
+    required: true
+    description: >-
+      Source document entity (Q2C: Quote or SalesOrder). BIR envelope.
+  action:
+    type: action_name
+    required: true
+    description: >-
+      Derive capability name on the flow edge (Q2C: convert, generate).
+      Document-flow vocabulary — NOT a source lifecycle transition action.
+      BIR envelope.
+  preserve:
+    type: name_list
+    required: true
+    description: >-
+      Field or relation names copied from source into the new host instance.
+      Must be non-empty. Relation names like lines mean copy master-detail
+      child rows (structure + values at convert time) — not snapshot freeze.
+      BIR envelope.
+  trace_field:
+    type: field_name
+    required: false
+    description: >-
+      Host field that is reference → from. If omitted, Expand requires exactly
+      one such field on the host (Q2C: source_quote, source_order). Zero or
+      many without explicit trace_field → PAT-002.
+
+# Implicit: to = host entity (pattern instance hangs on the target).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.from
+    constraint:
+      op: required_non_empty_string
+    diagnostic: PAT-002
+  - subject: params.from
+    constraint:
+      op: entity_exists
+      name: params.from
+    diagnostic: PAT-003
+  - subject: params.action
+    constraint:
+      op: required_non_empty_string
+    diagnostic: PAT-002
+  - subject: params.preserve
+    constraint:
+      op: non_empty_list
+    diagnostic: PAT-002
+  - subject: params.preserve[]
+    constraint:
+      op: resolvable_on_source
+      entity: params.from
+    diagnostic: PAT-002
+  - subject: params.preserve[]
+    constraint:
+      op: host_can_accept
+      entity: host
+    diagnostic: PAT-002
+  - subject: params.preserve
+    when: item_is_master_detail_collection
+    constraint:
+      op: both_sides_have_master_detail_child
+      source: params.from
+      host: host
+    diagnostic: PAT-003
+  - subject: params.trace_field
+    when: trace_field_present
+    constraint:
+      op: field_is_reference_to
+      entity: host
+      target: params.from
+    diagnostic: PAT-002
+  - subject: host
+    when: trace_field_omitted
+    constraint:
+      op: exactly_one_reference_to
+      target: params.from
+    diagnostic: PAT-002
+
+render_touches:
+  fields: [document_flow_edge, document_flow_trace]
+  semantic_paths:
+    - capability_ir.entities[].document_flow
+    - capability_ir.entities[].actions[]   # derive side-effect
+    - capability_ir.entities[].fields[]    # trace_field binding
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    from: params.from
+    to: host
+    action: params.action
+    preserve: params.preserve
+    trace_field: >-
+      params.trace_field ?? unique_host_reference_to(params.from)
+  operations:
+    - op: resolve_trace_field
+      host: host
+      from: resolved.from
+      explicit: params.trace_field
+    - op: ensure_preserve_resolvable
+      source: resolved.from
+      host: host
+      names: resolved.preserve
+    - op: project_document_flow_edge
+      from: resolved.from
+      to: resolved.to
+      action: resolved.action
+      preserve: resolved.preserve
+      trace_field: resolved.trace_field
+      note: >-
+        BIR envelope only; concrete instance ids and copied values are
+        runtime.
+    - op: attach_derive_action
+      action: resolved.action
+      effect: create_host_copy_preserve_write_trace
+    - op: bind_trace_field
+      field: resolved.trace_field
+      target_entity: resolved.from
+
+invariants:
+  - op: does_not_encode_instance_ids_or_copied_values_in_bir
+  - op: to_equals_host
+  - op: trace_field_references_from
+  - op: does_not_implement_free_workflow_graph
+  - op: does_not_implement_open_domain_event_bus
+  - op: does_not_implement_snapshot_freeze
+  - op: does_not_implement_sequence_numbering
+  - op: this_draft_one_to_one_only
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: flow
+  generates_crud_actions: false
+  rules:
+    - with: master-detail
+      effect: preserve_lines_requires_md_on_both_sides
+      status: proposed_interaction
+      evidence: [DL-03, Q2C]
+      see: docs/patterns/document-flow.md
+    - with: lifecycle
+      effect: orthogonal_action_not_source_transition
+      status: proposed_interaction
+      evidence: [Q2C]
+      see: docs/patterns/document-flow.md
+    - with: snapshot
+      effect: orthogonal_preserve_may_copy_same_artifact_ref_not_live_link
+      status: proposed_interaction
+      see: docs/patterns/snapshot.md
+    - with: sequence
+      effect: orthogonal_each_doc_may_own_sequence
+      see: docs/patterns/sequence.md
+    - with: audit-log
+      effect: orthogonal_may_trail_derive_event
+    - with: approval
+      effect: orthogonal_approval_not_derive
+    - with: ledger
+      effect: orthogonal_derive_not_balance
+      evidence: [corpus/ledger-odoo-erpnext]
+    - with: workflow
+      effect: demarcation_closed_edge_not_free_graph
+      status: informative
+      see: theory/DDD-vs-SoftwareCompiler.md
+
+proposed_interactions:
+  - with: master-detail
+    semantic: >-
+      preserve including a collection relation (e.g. lines) requires
+      master-detail children on both source and host. Child entities need not
+      redeclare document-flow.
+    status: proposed_interaction
+    see: docs/patterns/document-flow.md
+  - with: lifecycle
+    semantic: >-
+      document-flow action is a derive capability on the target, not a source
+      lifecycle transition. Source-state gates (e.g. only won may convert)
+      remain unspecified.
+    status: proposed_interaction
+    see: docs/patterns/document-flow.md; docs/patterns/lifecycle.md
+  - with: snapshot
+    semantic: >-
+      preserve copies values/refs into the new document; snapshot freezes
+      fields on a lifecycle state. Ordering (copy-then-freeze vs opposite)
+      unspecified. Same artifact ref hash may be preserved without becoming a
+      live catalog link.
+    status: proposed_interaction
+    see: docs/patterns/document-flow.md; docs/patterns/snapshot.md
+  - with: sequence
+    semantic: >-
+      Each document may own its own sequence; the trace chain is not a
+      numbering pattern.
+    status: proposed_interaction
+    see: docs/patterns/sequence.md
+
+unspecified:
+  - topic: one_to_many_fanout
+    evidence: [SA-22, SX-22]
+    reason: >-
+      Order→multiple Fulfillments / warehouse split — not in this draft
+      (one-to-one only).
+  - topic: aftersales_exchange_vocab
+    evidence: [MD-22, SX-24]
+    reason: Return/exchange/claim type vocabulary and dual in/out flows.
+  - topic: extension_field_propagation
+    evidence: [IN-04]
+    reason: Custom fields flowing along document chains automatically.
+  - topic: g8_lead_to_deal
+    evidence: [PD-05, OD-21]
+    reason: >-
+      CRM entity conversion near-relative (appendix-b G8); whether to merge
+      into document-flow or keep adjacent.
+  - topic: snapshot_preserve_ordering
+    reason: Whether convert preserve copies then freezes, or opposite (incl. refs).
+  - topic: source_state_gate
+    reason: >-
+      Optional gate that source must be in a named lifecycle state before
+      action (e.g. only won → convert).
+  - topic: preserve_rename_map
+    reason: >-
+      Cross-entity field rename mapping; this draft uses same names (Q2C
+      customer, lines).
+  - topic: multi_edge_matrix
+    reason: Combinatorial tests for multiple document-flow instances per host.
+  - topic: derive_failure_rollback
+    reason: Partial copy / transaction semantics — Target / G2.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: >-
+      params_invalid_or_preserve_unresolvable_or_trace_field_ambiguous
+  - code: PAT-003
+    severity: error
+    condition: >-
+      from_missing_or_master_detail_preserve_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: conflicting_document_flow_claims_unresolved
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - document_flow:
+            required: [from, to, action, preserve, trace_field]
+            note: >-
+              One entry per flow instance. to MUST equal host. Instance ids
+              and copied values after derive are runtime.
+            q2c_quote_to_order:
+              from: Quote
+              to: SalesOrder
+              action: convert
+              preserve: [customer, lines]
+              trace_field: source_quote
+            q2c_order_to_invoice:
+              from: SalesOrder
+              to: Invoice
+              action: generate
+              preserve: [customer, lines]
+              trace_field: source_order
+
+examples:
+  - name: quote_to_sales_order_q2c
+    note: >-
+      Q2C bluebook: pattern on SalesOrder, from Quote, convert, preserve
+      customer and lines; trace_field inferred as source_quote.
+    host:
+      name: SalesOrder
+      fields:
+        - { name: customer, type: reference, target: Customer }
+        - { name: source_quote, type: reference, target: Quote }
+      relations:
+        - { name: lines, type: collection, target: OrderLine, strength: master_detail }
+      patterns:
+        - name: master-detail
+          params: { child: OrderLine, cascade_delete: true }
+    source:
+      name: Quote
+      fields:
+        - { name: customer, type: reference, target: Customer }
+      relations:
+        - { name: lines, type: collection, target: QuoteLine, strength: master_detail }
+      patterns:
+        - name: master-detail
+          params: { child: QuoteLine, cascade_delete: true }
+    instance:
+      name: document-flow
+      params:
+        from: Quote
+        action: convert
+        preserve: [customer, lines]
+    expected_candidate_capability_ir:
+      entity: SalesOrder
+      document_flow:
+        from: Quote
+        to: SalesOrder
+        action: convert
+        preserve: [customer, lines]
+        trace_field: source_quote
+      derive_action: convert
+
+  - name: sales_order_to_invoice_q2c
+    note: >-
+      Q2C second hop: pattern on Invoice, from SalesOrder, generate.
+    host:
+      name: Invoice
+      fields:
+        - { name: customer, type: reference, target: Customer }
+        - { name: source_order, type: reference, target: SalesOrder }
+      relations:
+        - { name: lines, type: collection, target: InvoiceLine, strength: master_detail }
+      patterns:
+        - name: master-detail
+          params: { child: InvoiceLine, cascade_delete: true }
+    source:
+      name: SalesOrder
+      fields:
+        - { name: customer, type: reference, target: Customer }
+      relations:
+        - { name: lines, type: collection, target: OrderLine, strength: master_detail }
+    instance:
+      name: document-flow
+      params:
+        from: SalesOrder
+        action: generate
+        preserve: [customer, lines]
+    expected_candidate_capability_ir:
+      entity: Invoice
+      document_flow:
+        from: SalesOrder
+        to: Invoice
+        action: generate
+        preserve: [customer, lines]
+        trace_field: source_order
+      derive_action: generate
+
+  - name: not_hang_on_source_with_target_param
+    note: Pattern hangs on target host; no explicit target param (vs extension-mechanism sketch).
+    non_example:
+      incorrect:
+        Quote:
+          patterns:
+            - document-flow:
+                target: SalesOrder
+                action: convert
+                preserve: [customer, lines]
+      correct_direction: >-
+        Declare on SalesOrder with from: Quote (to = host)
+
+  - name: not_lifecycle_transition_as_derive
+    note: Source lifecycle mark_won does not create SalesOrder.
+    non_example:
+      incorrect:
+        lifecycle:
+          transitions:
+            - { from: sent, to: won, action: mark_won }
+      correct_direction: >-
+        document-flow on SalesOrder with action convert; source-state gate
+        unspecified
+
+  - name: not_missing_trace_field
+    note: Host must expose exactly one reference→from or set trace_field.
+    non_example:
+      incorrect:
+        document-flow: { from: Quote, action: convert, preserve: [customer] }
+        # SalesOrder has no reference→Quote
+      correct_direction: declare source_quote or explicit trace_field
+
+  - name: not_preserve_unknown_name
+    note: preserve names must resolve on the source.
+    non_example:
+      incorrect:
+        document-flow:
+          from: Quote
+          action: convert
+          preserve: [customer, warehouse]
+      correct_direction: only names present on Quote / acceptable on host
+
+  - name: not_one_to_many_required_this_draft
+    note: Fan-out cardinality is unspecified in this draft.
+    non_example:
+      incorrect:
+        document-flow:
+          from: SalesOrder
+          action: split_fulfill
+          cardinality: one_to_many
+      correct_direction: >-
+        One-to-one bluebook only; 1:N see unspecified / SA-22 SX-22
+
+  - name: not_encode_instance_ids_in_bir
+    note: Concrete quote→order instance pairs are runtime, not BIR params.
+    non_example:
+      incorrect:
+        document-flow:
+          from: Quote
+          action: convert
+          preserve: [customer]
+          seed_pair: { quote_id: Q-100, order_id: SO-200 }
+      correct_direction: capture at runtime when action runs
+
+  - name: not_document_flow_as_snapshot
+    note: preserve copy is not on_state field freeze.
+    non_example:
+      incorrect: >-
+        Rely on document-flow alone so catalog price changes never rewrite
+        confirmed order lines
+      correct_direction: snapshot on SalesOrder for unit_price freeze
