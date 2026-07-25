@@ -134,4 +134,4 @@ BM 路线的定位（更新）：**取 Odoo/ERPNext 的元模型可分析性、S
 3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、关系属主强度（SF-03）、ownership 内建与否（SF-06）、权限组合代数选型（SF-20 vs OD-32 vs SN-20）。
 4. **逃生舱占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（逃生舱 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
 5. **Expression 层设计可以启动**（输入再加固）：SF-10~15 + WD-10~13 双商业蓝本 + SN-11 第三证，边界、复用面、聚合门控、溢出治理、lint 判据、绑定与安全派生六项输入齐备。
-6. **流程族设计新输入**：自由 `workflow` 不得与 `approval` 同级入库——WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）是安全中间层；SN-31/IN-13/SF-32 三个「含循环即失控」样本从反面圈出上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。
+6. **流程族设计新输入**：自由 `workflow` **图不进 BIR**、不得与 `approval` 同级入库；人审用 `approval`，伴随副作用用 ActionRule（`actions:`），引擎实现属 Target——纪律见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)。WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）仍是安全中间层观察候选；SN-31/IN-13/SF-32 从反面圈出「图进模型」上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。

@@ -62,7 +62,7 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 - **lifecycle** — 状态机：状态集合、变迁、守卫条件
 - **approval** — 审批：多级、会签/或签、金额路由、代理（**安全入库区**；参数蓝本见 WD-20~25）
 - **bpf / 封闭步骤模板**（观察候选，未入库）— 封闭步骤词汇 + 线性/有界分支 + 条件路由；approval 与自由编排之间的**安全中间层**（WD-20 BPF）。Level 3 设计输入，见 [corpus/inventory.md §6](../corpus/inventory.md)
-- ~~**workflow**（自由编排）~~ — **危险区，不按与 approval 同级入库**。人工+自动节点且允许循环时丧失可分析性（SN-31 / IN-13 / SF-32）。若业务需要开放编排，走 Escape / Declared Service，或先收敛到 bpf/approval 参数空间
+- **workflow（自由编排）** — **图（节点/边/循环）不进 BIR**，不与 `approval` 同级入库（SN-31 / IN-13 / SF-32）。人审业务用 `approval`；伴随副作用用 ActionRule（`actions:`）+ Capability；引擎产品与拓扑属 Target（可选 `realized_by: workflow_runtime`）。合入校验与纪律见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)
 
 ### 3.3 权限族（Access）
 谁能对什么做什么。

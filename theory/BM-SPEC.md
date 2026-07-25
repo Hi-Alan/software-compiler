@@ -19,7 +19,7 @@
 | 结构 | 实体、字段、关系、CRUD | **能，高置信度** | 存在性证明：Salesforce SObject 元数据、Odoo 模型层已在生产环境验证二十年 |
 | 约束 | 校验、唯一性、条件规则 | **能** | 需要受限表达式语言（§2 Expression 层） |
 | 权限 | 归属、组织范围、字段级安全 | **能** | 前提是收敛为权限族 Pattern，而非任意判断逻辑 |
-| 流程 | 状态机、审批 | **边界内能** | 状态机与审批是良性结构；自由编排 workflow 是第一个危险区 |
+| 流程 | 状态机、审批 | **边界内能** | 状态机与审批是良性结构；**图进 BIR** 的自由编排是第一个危险区（引擎作 Target 适配器实现 `approval` 不在此列，见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)） |
 | 派生逻辑 | 计算字段、汇总、条件路由 | **部分能** | 取决于表达式语言的边界（§2） |
 | 任意业务逻辑 | 特殊算法、外部集成、非常规服务 | **不能，也不应该试** | 能力注册表的领地（§3）：Declared Function + Declared Service |
 
@@ -185,7 +185,7 @@ capabilities:
 | `async` / `idempotent` / `effects` / `errors` | Service 特有：编排、重试、审计与投影降级的依据 |
 | `examples` | 给人与 AI 的用法样例；发现接口的一部分 |
 
-**词法边界**：`implementations` 绑定（Laravel 类、Spring Bean、HTTP endpoint、WASM 模块）**不属于 Business Model**，属于 Target / 运行时配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md)。这与 §1.5「企业个性化不进 BIR」同构：整类配置面（实现绑定、授权矩阵终态、目录行）均留在 Target / 运行时。
+**词法边界**：`implementations` 绑定（Laravel 类、Spring Bean、HTTP endpoint、WASM 模块）**不属于 Business Model**，属于 Target / 运行时配置。否则技术词汇渗入 BIR，违反 [BCT §2.4](BCT.md)。这与 §1.5「企业个性化不进 BIR」同构：整类配置面（实现绑定、授权矩阵终态、目录行）均留在 Target / 运行时。**Workflow 引擎**（Camunda / Temporal / 自研 BPM）同属 Target 适配器：可实现 `approval` 跑次与已声明 ActionRule，但产品名与流程图不进 BIR；边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)。
 
 ### 3.3 发现接口：清单与详细用法
 
@@ -255,7 +255,7 @@ CapabilityCatalog
 |------|------|------|
 | Level 1 | Kernel + crud | 即当前 MVP；[spec/07-conformance.md](../spec/07-conformance.md) |
 | Level 2 | + Expression 层 + 权限族 + lifecycle | 规划 — **Unspecified in spec v0.1.0-skeleton** |
-| Level 3 | + approval/workflow + 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 — **Unspecified in spec v0.1.0-skeleton** |
+| Level 3 | + approval（+ ActionRule/Capability；自由 workflow **不**同级入库）+ 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 — **Unspecified in spec v0.1.0-skeleton**；边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md) |
 
 ### 4.4 演进机制
 

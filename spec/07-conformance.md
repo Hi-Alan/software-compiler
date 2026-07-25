@@ -38,7 +38,7 @@ conformance:
 flowchart TD
     L1["Level 1<br/>Kernel + crud"]
     L2["Level 2<br/>+ Expression + 权限族 + lifecycle"]
-    L3["Level 3<br/>+ approval/workflow + 数据/分析族 + Capability Registry"]
+    L3["Level 3<br/>+ approval + ActionRule/Capability + 数据/分析族 + Capability Registry"]
 
     L1 --> L2 --> L3
 ```
@@ -47,7 +47,7 @@ flowchart TD
 |-------|------------------------|---------------|
 | **Level 1** | Kernel 元模型 + `crud` Pattern；即当前 MVP 目标 | **Partially specified** — 见 02, 03, 06 |
 | **Level 2** | + Expression 层 + 权限族 + lifecycle + 结构族 Pattern | **Unspecified in this version** — 语料候选见 inventory §6 |
-| **Level 3** | + approval / 受限 workflow + 数据/分析族 + Capability Registry | **Unspecified in this version** |
+| **Level 3** | + approval（自由 workflow 图不入库；见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)）+ 数据/分析族 + Capability Registry | **Unspecified in this version** |
 
 **Informative note（语料驱动的 Level 2 候选，非规范要求）：**
 

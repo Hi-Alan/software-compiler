@@ -18,8 +18,20 @@
 它不适合：
 
 - 自己维护状态枚举与变迁图——那是 [`lifecycle`](lifecycle.md)；
-- 可含循环的自由编排工作流——危险区（POEA §3.2）；线性多级链见下文扩展候选，任意图仍不入库；
+- 可含循环的自由编排工作流——图不进 BIR（POEA §3.2；[RFC-0004](../rfcs/RFC-0004-workflow-bir-boundary.md)）；线性多级链见下文扩展候选，任意图仍不入库；
 - 记录级读/写权限矩阵本身——那是 `rbac` / `ownership` / `org-scope`（路由 ≠ 授权，见扩展候选 §4）。
+
+## Target 实现与伴随副作用（RFC-0004）
+
+`approval` 是**业务包络**（`when` / 路由 / `freeze_on_submit` / 与 lifecycle 的 `approve`·`reject` 绑定），不是引擎选型。
+
+| 层 | 允许 | 禁止 |
+|----|------|------|
+| **BIR** | 本 Pattern 参数 + 宿主 `lifecycle` | 节点/边/循环；Camunda/Temporal 等产品名 |
+| **Target** | 用 workflow runtime **实现**审批跑次（ApprovalRun / StepRun / Task）；可选 `realized_by: workflow_runtime` | 扩大包络：发明未声明变迁、旁路 freeze/rbac/SoD |
+| **伴随副作用** | 同流程实例可混跑，但须在 BM 用 **`actions:`（ActionRule）+ capabilities** 单独声明 | 把发短信 / PDF / To-Do 塞进 `approval` params |
+
+合入语义：引擎人审面 ⊆ 本包络；Escape 面 ⊆ 已声明 ActionRule/Capability；交叉不得旁路冻结与授权。详见 [RFC-0004](../rfcs/RFC-0004-workflow-bir-boundary.md)。
 
 ## 业务需求
 
@@ -328,5 +340,6 @@ approver:
 | 核心参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) |
 | 冻结交互 conformance | [`conformance/level-3/quote-to-cash/manifest.yaml`](../../conformance/level-3/quote-to-cash/manifest.yaml) |
 | lifecycle 划界 | [`docs/patterns/lifecycle.md`](lifecycle.md) |
+| Workflow–BIR 边界 | [`RFC-0004`](../rfcs/RFC-0004-workflow-bir-boundary.md) |
 
 当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。

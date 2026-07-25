@@ -235,7 +235,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | 权限族 Pattern | — | **Unspecified** | **Unspecified** |
 | 流程族 Pattern | — | **Unspecified** | **Unspecified** |
 | Pattern 组合代数 | — | **Unspecified** | **Unspecified** |
-| `workflow` 自由编排 | — | — | **Unspecified** — 危险区，见 BM-SPEC §2 |
+| `workflow` 自由编排（图进 BIR） | — | — | **不入库** — 边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)；引擎实现 `approval` 属 Target |
 
 ---
 
@@ -247,6 +247,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | crud | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | master-detail | SF-03, EN-04 | pending | — | — |
 | approval 参数 | WD-20~25 | pending | — | — |
+| Workflow–BIR 边界 | SN-31, SF-32, IN-13, WD-20 | [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md) | — | — |
 | 组合代数 | POEA §4 | pending | — | — |
 | sla-escalation | SN-33 | pending | — | — |
 
