@@ -13,37 +13,65 @@ evidence_strength: strong
 intent: >-
   Allocate a human-readable business number on the host entity from a naming
   mask with optional period reset. Default allocate_on is create; optionally
-  bind to a lifecycle transition action (DL-21). Naming Series only this draft;
-  EN-07 Prompt / field-value / format modes are unspecified. Not a surrogate
-  PK; not amend versioning suffixes (EN-22).
+  bind to a lifecycle transition action (DL-21). Dual posture (BM-SPEC §1.5 /
+  X7): product treats mask/reset as recommend seeds with admin overlay;
+  embedded treats them as compile-time closed finals. field and allocate_on
+  stay in the BIR envelope either way. Naming Series only this draft; EN-07
+  Prompt / field-value / format modes are unspecified. Not a surrogate PK;
+  not amend versioning suffixes (EN-22).
 
 params:
   field:
     type: field_name
     required: true
     description: >-
-      String field that stores the allocated business number. Omit → PAT-002.
+      String field that stores the allocated business number. BIR envelope
+      (not tenant-overridable). Omit → PAT-002.
   mask:
     type: string
     required: true
     description: >-
       Naming mask with closed tokens: {YYYY}, {YY}, {MM}, {DD}, {SEQ:n}.
-      Unknown token → PAT-002. Example: QT-{YYYY}-{SEQ:5}.
+      Unknown token → PAT-002. Example: QT-{YYYY}-{SEQ:5}. Meaning depends on
+      config_posture: product = recommend seed; embedded = compile-time closed
+      final. Q2C-compatible flat form.
   reset:
     type: enum
     required: false
     default: never
     values: [never, yearly, monthly, daily]
-    description: Period after which the SEQ counter resets.
+    description: >-
+      Period after which the SEQ counter resets. Same posture semantics as
+      mask (product recommend / embedded closed final).
   allocate_on:
     type: allocate_on
     required: false
     default: create
     description: >-
-      create — allocate when the host record is created (default; omit OK).
-      { action: <name> } — allocate when that lifecycle transition action
-      succeeds; host MUST declare lifecycle and action MUST appear in
-      transitions[].action.
+      BIR envelope under both postures (not tenant overlay). create — allocate
+      when the host record is created (default; omit OK). { action: <name> } —
+      allocate when that lifecycle transition action succeeds; host MUST
+      declare lifecycle and action MUST appear in transitions[].action.
+  floor:
+    type: object
+    required: false
+    description: >-
+      Product hard minimum on mask/reset shape (proposal). Admin overlay
+      cannot weaken (e.g. must include SEQ token).
+  ceiling:
+    type: object
+    required: false
+    description: >-
+      Upper bound for overlay (proposal): allowed reset values, max SEQ
+      width, required date tokens, etc. Admin cannot exceed.
+  admin:
+    type: enum
+    values: [overlay, off]
+    required: false
+    description: >-
+      Inherits config_posture when omitted (product→overlay, embedded→off).
+      overlay = tenant may customize mask/reset within floor/ceiling; off =
+      BIR mask/reset only, no overlay codegen.
 
 requires:
   - subject: host
@@ -85,6 +113,7 @@ render_touches:
   semantic_paths:
     - capability_ir.entities[].sequence
     - capability_ir.entities[].actions[]   # allocate side-effect on create or named action
+    - target_runtime.sequence_overlay
 
 expansion:
   input: business_ir.entity
@@ -96,7 +125,21 @@ expansion:
     mask: params.mask
     reset: params.reset ?? never
     allocate_on: params.allocate_on ?? create
+    floor: params.floor ?? null
+    ceiling: params.ceiling ?? null
+    config_posture:
+      status: proposed
+      values: [product, embedded]
+      note: >-
+        BIR root or Target default; BIR explicit wins. Maps to default admin
+        (product→overlay, embedded→off). Item admin overrides posture.
+    effective_mask_reset:
+      product: "clamp(floor ∪ tenant_overlay ∪ recommend?, ceiling?)"
+      embedded: "BIR mask/reset (and floor if present); no overlay pipeline"
+      see: theory/BM-SPEC.md §1.5
   operations:
+    - op: resolve_config_posture_and_admin
+      entity: host
     - op: ensure_number_field
       field: resolved.field
     - op: project_sequence_definition
@@ -104,6 +147,11 @@ expansion:
       mask: resolved.mask
       reset: resolved.reset
       allocate_on: resolved.allocate_on
+      floor: resolved.floor
+      ceiling: resolved.ceiling
+      note: >-
+        Under product, mask/reset are recommend seeds; under embedded, closed
+        finals. field and allocate_on are always envelope.
     - op: attach_allocate_side_effect
       when: resolved.allocate_on == create
       hook: create
@@ -114,12 +162,19 @@ expansion:
     - op: forbid_plain_update_of_number_field
       field: resolved.field
       after: allocated
+    - op: project_admin_overlay_surface
+      intent: [sequence_mask_reset_ui]
+      when: "resolved.admin == overlay"
+      target_defined: true
 
 invariants:
   - op: allocated_number_not_writable_via_crud_update
   - op: does_not_encode_counter_state_in_bir
+  - op: does_not_encode_tenant_final_mask_table
+    when: "config_posture == product"
   - op: unique_sequence_field_per_host
   - op: allocate_on_action_requires_lifecycle
+  - op: allocate_on_not_tenant_overridable
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -147,9 +202,19 @@ proposed_interactions:
     semantic: >-
       Default allocate_on create needs no lifecycle. When allocate_on is
       { action: X }, Expand binds allocation to that transition action
-      (DL-21). Lifecycle does not allocate numbers itself.
+      (DL-21). Lifecycle does not allocate numbers itself. allocate_on is BIR
+      envelope — not part of tenant mask/reset overlay.
     status: proposed_interaction
     see: docs/patterns/sequence.md; docs/patterns/lifecycle.md
+  - with: config_stratification
+    semantic: >-
+      BIR envelope vs tenant admin overlay (X7); dual posture product|embedded
+      via config_posture → default admin overlay|off. mask/reset recommend vs
+      closed final; field + allocate_on always envelope. Multi-tenant = per
+      tenant overlay + isolated counters; multi-company = runtime dimension
+      key, not per-company BIR fork.
+    status: informed
+    see: theory/BM-SPEC.md §1.5; docs/patterns/field-security.md
 
 unspecified:
   - topic: provisional_number_shape
@@ -158,7 +223,15 @@ unspecified:
       Draft-time PROV... placeholders and whether they consume the formal
       sequence — Target / later param.
   - topic: multi_company_independent_sequences
-    reason: Interaction with multi-company scoping.
+    reason: >-
+      Dimension key shape (tenant, company, sequence_key) → counter. Principle
+      fixed: runtime bucketing, not BIR fork per company.
+  - topic: floor_ceiling_admin_formal_schema
+    reason: >-
+      Proposal params; Q2C still uses flat mask/reset as recommend under
+      product.
+  - topic: config_posture_root_schema
+    reason: Formal BIR root field vs Target default priority (same slot as FLS / X7).
   - topic: concurrency_and_gaps
     reason: Locking / skip-allowed guarantees are Target-level.
   - topic: en07_non_naming_series_modes
@@ -192,16 +265,22 @@ schema_extensions:
         - sequence:
             # One entry per sequence instance; keyed or listed by field.
             required: [field, mask, reset, allocate_on]
+            optional: [floor, ceiling, admin]
+            note: >-
+              Under product, mask/reset stored as recommend seeds; field and
+              allocate_on are envelope.
             q2c_example:
               field: quote_number
-              mask: "QT-{YYYY}-{SEQ:5}"
+              mask: "QT-{YYYY}-{SEQ:5}"  # recommend
               reset: yearly
               allocate_on: create
+              admin: overlay
 
 examples:
   - name: quote_sequence_q2c_create
     note: >-
-      Q2C omits allocate_on; equivalent to create. Yearly reset Naming Series.
+      config_posture product. Q2C omits allocate_on (= create). Flat mask/reset
+      are recommend seeds, not closed tenant finals.
     host:
       name: Quote
       fields:
@@ -219,10 +298,40 @@ examples:
         mask: "QT-{YYYY}-{SEQ:5}"
         reset: yearly
         allocate_on: create
+        semantic: recommend
+        admin: overlay
       allocate_hook: create
+      overlay_surface: true
+
+  - name: embedded_sequence_closed
+    note: >-
+      config_posture embedded. Same mask/reset syntax = compile-time closed
+      final; no overlay surface projected.
+    host:
+      name: Quote
+      fields:
+        - { name: quote_number, type: string }
+    instance:
+      name: sequence
+      params:
+        field: quote_number
+        mask: "QT-{YYYY}-{SEQ:5}"
+        reset: yearly
+        # admin inherits embedded → off
+    expected_candidate_capability_ir:
+      sequence:
+        field: quote_number
+        mask: "QT-{YYYY}-{SEQ:5}"
+        reset: yearly
+        allocate_on: create
+        semantic: closed_final
+        admin: off
+      overlay_surface: false
 
   - name: invoice_allocate_on_validate_dl21
-    note: Formal number allocated on lifecycle validate (DL-21 style).
+    note: >-
+      Formal number on lifecycle validate (DL-21). allocate_on is BIR envelope
+      under both postures.
     host:
       name: Invoice
       fields:
@@ -287,3 +396,25 @@ examples:
       incorrect:
         mask: "QT-{UUID}"
       diagnostic: PAT-002
+
+  - name: not_fork_bir_for_tenant_mask
+    note: >-
+      Under product, changing tenant prefix/reset must not require editing BIR
+      mask; use admin sequence overlay (optionally constrained by ceiling).
+    non_example:
+      incorrect:
+        mask: "ACME-{YYYY}-{SEQ:5}"  # per-tenant BIR fork
+      correct_direction: >-
+        Keep recommend; admin overlays mask/reset; see BM-SPEC §1.5 / X7.
+
+  - name: not_embedded_expecting_hot_overlay
+    note: >-
+      Under embedded with admin off, do not expect runtime UI to change
+      mask/reset without admin: overlay or recompile.
+    non_example:
+      incorrect:
+        config_posture: embedded
+        mask: "QT-{YYYY}-{SEQ:5}"
+        # expects hot sequence UI without overlay surface
+      correct_direction: >-
+        Use product posture, or set admin: overlay, or recompile BIR.
