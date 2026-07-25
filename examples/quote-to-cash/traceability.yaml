@@ -115,7 +115,8 @@ entries:
   - concept_id: pattern.snapshot
     spec_section: spec/03-patterns.md#33-已登记-patterninventory-摘要
     spec_status: unspecified
-    corpus: [SF-25]
+    corpus: [DL-05, MD-12, SA-12]
+    evidence_strength: convergent
     test: conformance/level-3/quote-to-cash/manifest.yaml
 
   - concept_id: pattern.document_flow

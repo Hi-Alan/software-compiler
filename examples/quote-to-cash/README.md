@@ -47,7 +47,7 @@ flowchart LR
 | 2 | 报价状态：草稿 → 已发送 → 已成交 / 已失效 | Pattern lifecycle | OD-20 |
 | 3 | 报价转订单保留溯源链 | Pattern document-flow | DL-03 |
 | 4 | 订单金额 > 50,000 需经理审批 | Pattern approval + Expression | DL-25, WD-21 |
-| 5 | 订单行确认时快照单价 | Pattern snapshot | SF-25 |
+| 5 | 订单行确认时快照单价 | Pattern snapshot | DL-05, MD-12 |
 | 6 | 单据编号按年度重置 | Pattern sequence | EN-07 |
 | 7 | 销售只能看自己负责的报价/订单 | Pattern ownership | SF-06 |
 | 8 | 成本价仅财务可见 | Pattern field-security | SF-20 |
@@ -170,7 +170,7 @@ flowchart LR
 | 金额阈值审批 | DL-25, WD-21 | 03-patterns approval | unspecified |
 | 头表 Σ 行合计 | SF-13, OD-09a | 04-expressions | unspecified |
 | 编号器 | EN-07, OD-27 | 03-patterns sequence | unspecified |
-| 价格快照 | SF-25 | 03-patterns snapshot | unspecified |
+| 价格快照 | DL-05, MD-12 | 03-patterns snapshot | unspecified |
 | 权限组合代数（OR / monotone） | SF-20, OD-32, SN-20 | [RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) | draft |
 | 部门经理 org-scope 读 | OD-31, WD-31 | 03-patterns org-scope | unspecified |
 | 销售助理实例共享 | PD-32, SF-23 | G10 / sharing | unspecified |

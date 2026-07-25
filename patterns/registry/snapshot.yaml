@@ -1,0 +1,466 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: snapshot
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: data
+conformance_level: 3
+evidence_strength: convergent
+
+intent: >-
+  On a named lifecycle state, freeze selected business content on the host
+  (or a master-detail child via scope) as transaction-time copies so later
+  catalog/master changes do not drift historical documents. Two forms:
+  inline fields (current value on scope entity) and proposed artifacts
+  (immutable content-addressed payloads; line holds ref only — for tech
+  specs / terms of service). Dedup by content_hash at Target; sharing MUST
+  NOT mutate past deals. Not Expression Σ, not audit-log, not ledger, not
+  live Product links as fake snapshots, not document-flow preserve, not
+  sequence, not approval freeze_on_submit.
+
+params:
+  on_state:
+    type: state_name
+    required: true
+    description: >-
+      Host lifecycle state that triggers freeze when entered (Q2C: confirmed).
+      BIR envelope. Host MUST declare lifecycle containing this state.
+  fields:
+    type: field_name_list
+    required: false
+    description: >-
+      Inline fields to freeze, relative to scope entity (or host when scope
+      omitted). At least one of fields or artifacts MUST be non-empty
+      (else PAT-002). BIR envelope.
+  artifacts:
+    type: artifact_capture_list
+    required: false
+    description: >-
+      Proposal: bulky/shareable payloads. Each item captures source content
+      at on_state into an immutable SnapshotArtifact, then writes a ref into
+      target_field on scope. Same content_hash → shared artifact (dedup).
+      At least one of fields or artifacts MUST be non-empty.
+    item:
+      target_field:
+        type: field_name
+        required: true
+        description: Scope field that stores artifact id or content_hash.
+      capture:
+        type: capture_path
+        required: true
+        description: >-
+          Source at freeze time (e.g. Product.tech_parameters,
+          Product.service_terms). Not a live link after freeze.
+  scope:
+    type: entity_name
+    required: false
+    description: >-
+      Optional master-detail child entity whose fields/refs are frozen. Omit =
+      host. When set, host MUST have master_detail relation to scope.
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.fields_or_artifacts
+    constraint:
+      op: at_least_one_non_empty
+      of: [params.fields, params.artifacts]
+    diagnostic: PAT-002
+  - subject: params.fields
+    when: fields_present
+    constraint:
+      op: fields_exist
+      entity: scope_or_host
+    diagnostic: PAT-002
+  - subject: params.artifacts[].target_field
+    when: artifacts_present
+    constraint:
+      op: fields_exist
+      entity: scope_or_host
+    diagnostic: PAT-002
+  - subject: params.on_state
+    constraint:
+      op: required_non_empty_string
+    diagnostic: PAT-002
+  - subject: host
+    constraint:
+      op: host_has_pattern
+      name: lifecycle
+    diagnostic: PAT-003
+  - subject: params.on_state
+    constraint:
+      op: member_of_lifecycle_states
+    diagnostic: PAT-003
+  - subject: params.scope
+    when: scope_present
+    constraint:
+      op: host_has_master_detail_child
+      child: params.scope
+    diagnostic: PAT-003
+
+render_touches:
+  fields: [snapshot_frozen, snapshot_artifact_ref]
+  semantic_paths:
+    - capability_ir.entities[].snapshot
+    - capability_ir.entities[].actions[]   # freeze side-effect on lifecycle enter state
+    - target_runtime.snapshot_artifact_store
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    fields: params.fields ?? []
+    artifacts: params.artifacts ?? []
+    on_state: params.on_state
+    scope: params.scope ?? host
+    inline_value_source: current_field_value   # scalar catalog pull still unspecified
+    artifact_storage: content_addressed        # Target: hash → immutable body
+  operations:
+    - op: resolve_scope_entity
+      scope: resolved.scope
+    - op: ensure_fields_exist
+      entity: resolved.scope
+      fields: resolved.fields
+      when: "len(resolved.fields) > 0"
+    - op: ensure_artifact_target_fields_exist
+      entity: resolved.scope
+      fields: "resolved.artifacts[].target_field"
+      when: "len(resolved.artifacts) > 0"
+    - op: project_snapshot_definition
+      fields: resolved.fields
+      artifacts: resolved.artifacts
+      on_state: resolved.on_state
+      scope: resolved.scope
+      note: >-
+        BIR envelope only; concrete frozen values and artifact bodies are
+        runtime.
+    - op: attach_freeze_side_effect
+      when: lifecycle_enters
+      state: resolved.on_state
+      effect: capture_inline_and_or_artifacts_then_forbid_plain_update
+    - op: project_artifact_capture
+      when: "len(resolved.artifacts) > 0"
+      for_each: resolved.artifacts
+      steps:
+        - capture_source: item.capture
+        - upsert_immutable_artifact_by_content_hash
+        - write_ref_to: item.target_field
+      note: >-
+        Identical content_hash shares one artifact. Artifact MUST be
+        immutable after create.
+    - op: forbid_plain_update_of_frozen_fields
+      fields: resolved.fields
+      entity: resolved.scope
+      after: frozen
+      when: "len(resolved.fields) > 0"
+    - op: forbid_plain_update_of_artifact_refs
+      fields: "resolved.artifacts[].target_field"
+      entity: resolved.scope
+      after: frozen
+      when: "len(resolved.artifacts) > 0"
+
+invariants:
+  - op: frozen_fields_not_writable_via_crud_update
+  - op: artifact_refs_not_writable_via_crud_update
+  - op: artifact_immutable_shared_by_hash
+  - op: does_not_encode_frozen_values_or_bodies_in_bir
+  - op: does_not_use_live_catalog_link_as_snapshot
+  - op: does_not_implement_header_sum_expression
+  - op: does_not_implement_audit_trail
+  - op: does_not_implement_ledger_balances
+  - op: on_state_requires_lifecycle
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: data
+  generates_crud_actions: false
+  rules:
+    - with: lifecycle
+      effect: freeze_on_enter_named_state
+      status: proposed_interaction
+      evidence: [DL-05, MD-12, SA-12, Q2C]
+      see: docs/patterns/snapshot.md
+    - with: master-detail
+      effect: optional_scope_child_for_line_fields
+      status: proposed_interaction
+      evidence: [DL-05, Q2C]
+    - with: audit-log
+      effect: orthogonal_may_trail_freeze_and_artifact_hash_binding
+    - with: ledger
+      effect: orthogonal_snapshot_is_field_copy_not_balance
+      evidence: [corpus/ledger-odoo-erpnext]
+    - with: sequence
+      effect: orthogonal_numbering_not_field_freeze
+    - with: document-flow
+      effect: orthogonal_preserve_may_copy_same_artifact_ref_not_live_link
+      status: proposed_interaction
+    - with: approval
+      effect: orthogonal_freeze_on_submit_is_edit_surface_not_value_copy
+      evidence: [Q2C]
+    - with: versioning_or_g14
+      effect: orthogonal_catalog_effective_version_not_deal_artifact_binding
+      status: informative
+
+proposed_interactions:
+  - with: lifecycle
+    semantic: >-
+      Snapshot declares on_state; lifecycle supplies state vocabulary and
+      successful transition. Lifecycle does not embed copy/lock-price or
+      artifact capture logic.
+    status: proposed_interaction
+    see: docs/patterns/snapshot.md; docs/patterns/lifecycle.md
+  - with: master-detail
+    semantic: >-
+      scope names a master-detail child (Q2C OrderLine). Pattern instance
+      typically hangs on the parent; child need not redeclare snapshot.
+    status: proposed_interaction
+    see: docs/patterns/snapshot.md
+  - with: expression_rollup
+    semantic: >-
+      Header amount_total = Σ line.* stays Expression × master-detail
+      (inventory demarcation). Not this pattern.
+    status: informative
+    see: corpus/inventory.md
+  - with: artifact_dedup
+    semantic: >-
+      Bulky tech specs / ToS use artifacts + content_hash sharing. Pattern
+      requires immutability; hash algorithm, compression, GC are Target.
+    status: proposed_interaction
+    see: docs/patterns/snapshot.md
+
+unspecified:
+  - topic: freeze_on_create
+    reason: >-
+      Second trigger form without lifecycle / on_create — not in this draft
+      (on_state required).
+  - topic: catalog_scalar_price_pull
+    reason: >-
+      Formal params to pull Product / pricelist / tax into inline line fields
+      before freeze. Distinct from artifacts.capture (proposal for bulky
+      payloads). Inline still freezes current field values by default.
+  - topic: document_flow_preserve_ordering
+    reason: Whether convert preserve copies then freezes, or opposite (incl. refs).
+  - topic: small_struct_field_group_syntax
+    reason: >-
+      Address/tax small structs may stay flat fields lists; field-group pack
+      syntax still open. Bulky payloads use artifacts, not field groups.
+  - topic: admin_correction_after_freeze
+    reason: Target/Escape paths for void-reopen vs privileged edit.
+  - topic: multi_snapshot_instances_matrix
+    reason: Combinatorial tests for multiple snapshot instances per host.
+  - topic: artifact_hash_gc_cow
+    reason: >-
+      Hash algorithm, compression, unreferenced GC, physical COW — Target
+      only. Pattern requires immutable + content-shareable.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_fields_and_artifacts_both_empty_or_missing_on_scope
+  - code: PAT-003
+    severity: error
+    condition: lifecycle_on_state_or_scope_master_detail_requirements_not_satisfied
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: conflicting_snapshot_claims_on_same_fields_unresolved
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - snapshot:
+            required: [on_state]
+            optional: [fields, artifacts, scope]
+            note: >-
+              One entry per snapshot instance. At least one of fields or
+              artifacts. Values and artifact bodies after freeze are runtime.
+            q2c_example:
+              fields: [unit_price]
+              on_state: confirmed
+              scope: OrderLine
+            artifact_example:
+              fields: [unit_price]
+              on_state: confirmed
+              scope: OrderLine
+              artifacts:
+                - { target_field: tech_spec_ref, capture: Product.tech_parameters }
+                - { target_field: terms_ref, capture: Product.service_terms }
+        - snapshot_artifact_store:
+            note: >-
+              Target runtime: SnapshotArtifact { content_hash, kind,
+              body_or_blob_ref, created_at }; immutable; share by hash.
+
+examples:
+  - name: sales_order_line_unit_price_q2c
+    note: >-
+      Q2C bluebook: pattern on SalesOrder, scope OrderLine, freeze unit_price
+      when confirmed. Freezes current line value; no Product list_price pull.
+    host:
+      name: SalesOrder
+      fields:
+        - name: state
+          type: enum
+          values: [draft, pending_approval, confirmed, cancelled]
+      relations:
+        - { name: lines, type: collection, target: OrderLine, strength: master_detail }
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, pending_approval, confirmed, cancelled]
+        - name: master-detail
+          params: { child: OrderLine, cascade_delete: true }
+    scope_entity:
+      name: OrderLine
+      fields:
+        - { name: unit_price, type: money }
+    instance:
+      name: snapshot
+      params:
+        fields: [unit_price]
+        on_state: confirmed
+        scope: OrderLine
+    expected_candidate_capability_ir:
+      entity: SalesOrder
+      snapshot:
+        fields: [unit_price]
+        on_state: confirmed
+        scope: OrderLine
+        value_source: current_field_value
+      freeze_hook: { lifecycle_enter: confirmed }
+      forbid_update_after_freeze: [OrderLine.unit_price]
+
+  - name: line_tech_spec_and_terms_artifacts
+    note: >-
+      Proposal: inline unit_price plus artifact refs for tech parameters and
+      service terms; identical content_hash shared across lines/orders.
+    host:
+      name: SalesOrder
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, confirmed]
+        - name: master-detail
+          params: { child: OrderLine }
+    scope_entity:
+      name: OrderLine
+      fields:
+        - { name: unit_price, type: money }
+        - { name: tech_spec_ref, type: string }
+        - { name: terms_ref, type: string }
+    instance:
+      name: snapshot
+      params:
+        on_state: confirmed
+        scope: OrderLine
+        fields: [unit_price]
+        artifacts:
+          - { target_field: tech_spec_ref, capture: Product.tech_parameters }
+          - { target_field: terms_ref, capture: Product.service_terms }
+    expected_candidate_capability_ir:
+      snapshot:
+        fields: [unit_price]
+        on_state: confirmed
+        scope: OrderLine
+        artifacts:
+          - { target_field: tech_spec_ref, capture: Product.tech_parameters }
+          - { target_field: terms_ref, capture: Product.service_terms }
+      artifact_store: content_addressed_immutable
+      forbid_update_after_freeze:
+        - OrderLine.unit_price
+        - OrderLine.tech_spec_ref
+        - OrderLine.terms_ref
+
+  - name: not_header_sum_expression
+    note: Snapshot is not amount_total = Σ line.*.
+    non_example:
+      incorrect:
+        snapshot: { fields: [grand_total], on_state: confirmed }
+      correct_direction: >-
+        Expression × master-detail constraint (SF-13, OD-09a)
+
+  - name: not_audit_who_changed
+    note: Snapshot does not answer who changed the price.
+    non_example:
+      incorrect: use snapshot trail as field change history
+      correct_direction: audit-log
+
+  - name: not_on_state_without_lifecycle
+    note: on_state requires host lifecycle containing that state.
+    non_example:
+      incorrect:
+        patterns:
+          - snapshot:
+              fields: [unit_price]
+              on_state: confirmed
+      correct_direction: >-
+        Declare lifecycle with confirmed in states, or do not use on_state form
+
+  - name: not_scope_non_master_detail_child
+    note: scope must be a master-detail child of the host.
+    non_example:
+      incorrect:
+        snapshot:
+          fields: [list_price]
+          on_state: confirmed
+          scope: Product
+      correct_direction: >-
+        Keep unit_price on OrderLine; scope OrderLine; catalog changes must
+        not rewrite confirmed lines
+
+  - name: not_encode_frozen_values_in_bir
+    note: Concrete deal prices and ToS bodies are runtime, not BIR params.
+    non_example:
+      incorrect:
+        snapshot:
+          fields: [unit_price]
+          on_state: confirmed
+          seed_values: [{ unit_price: 99.00 }]
+      correct_direction: capture at runtime when entering on_state
+
+  - name: not_catalog_scalar_pull_required_for_inline
+    note: >-
+      Auto-pull from Product.list_price into unit_price is unspecified for
+      inline; freeze current field value. Distinct from artifacts.capture.
+    non_example:
+      incorrect: >-
+        Require Expand to copy Product.list_price → OrderLine.unit_price on
+        confirmed as mandatory inline snapshot semantics
+      correct_direction: >-
+        Model line unit_price separately; scalar catalog pull unspecified /
+        document-flow / later param
+
+  - name: not_live_product_link_as_shared_snapshot
+    note: >-
+      A live OrderLine → Product.service_terms link saves space but drifts;
+      not a snapshot.
+    non_example:
+      incorrect:
+        OrderLine.terms_live: { ref: Product.service_terms }
+      correct_direction: >-
+        artifacts with capture Product.service_terms → immutable artifact +
+        terms_ref; share by content_hash
+
+  - name: not_omit_snapshot_to_avoid_duplication
+    note: >-
+      Do not skip snapshot for bulky ToS just because many lines repeat;
+      use artifacts + hash dedup instead of deep-copying or live links.
+    non_example:
+      incorrect: deep-copy full ToS onto every OrderLine as plain text fields
+      correct_direction: >-
+        artifacts + content-addressed SnapshotArtifact shared by hash

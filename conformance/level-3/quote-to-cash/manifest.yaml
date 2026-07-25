@@ -59,7 +59,7 @@ tests:
       fields: [unit_price]
       scope: OrderLine
       on_state: confirmed
-    corpus: [SF-25]
+    corpus: [DL-05, MD-12, SA-12]
     spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
 
   - id: pattern.document_flow.quote_to_order
