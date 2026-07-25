@@ -6,11 +6,11 @@
 
 ## 应用场景
 
-`import-export` 表达「宿主实体支持**批量导入 / 导出**：按匹配键 upsert、可下载模板、行级错误报告，并在权限边界内交换字段」。典型说法是「主数据 CSV 导入」「按模板导出客户表」（首批 5/5 + SN；WD EIB / IN DMT 为定论证据；EN-30 动作级 `import`/`export`）。
+`import-export` 表达「宿主实体支持**批量导入 / 导出**：按匹配键与**写入模式**交换记录、可下载模板、行级错误报告，并在权限边界内交换字段」。典型说法是「主数据 CSV 导入」「按模板导出客户表」（首批 5/5 + SN；WD EIB / IN DMT 为定论证据；EN-30 动作级 `import`/`export`）。
 
 它适合以下场景：
 
-- 主数据或扁平行记录的批量进入系统（新建或按业务键更新）；
+- 主数据或扁平行记录的批量进入系统（仅新建、仅更新、upsert，或「只保留文件内数据」的 sync）；
 - 用户下载空模板填写后再导入，失败行要可定位（行号 + 字段 + 原因）；
 - 在记录可见性与字段安全约束下导出当前可交换字段集。
 
@@ -22,21 +22,21 @@
 - 列表多选批量动作的 UI 壳——那是 Interaction Pattern `batch-bar`（见 [INTERACTION.md](../../theory/INTERACTION.md)）；
 - 把 PDF/Word **导入**当作与 csv 同级的 MUST 主路径——见格式族建议（呈现型默认仅导出）。
 
-**易混句：** import-export = **结构化批量互换 + 模板 + 错误报告**；不是 ETL 总线，不是报表引擎，不是转单。
+**易混句：** import-export = **结构化批量互换 + 模板 + 错误报告 + 写入模式**；不是 ETL 总线，不是报表引擎，不是转单。
 
 ## BIR 包络 vs 配置 vs 运行时（§1.5）
 
-对齐 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。是否启用批量互换、方向、匹配键与字段集是产品结构；具体格式、版式模板与 locale 建议落 Target / 租户配置；文件与作业是运行时。
+对齐 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。是否启用批量互换、方向、匹配键、字段集与**允许的写入模式天花板**是产品结构；具体格式、版式模板与 locale 建议落 Target / 租户配置；文件、作业与**本次选用的写入模式**是运行时。
 
 | 层 | 放什么 | 例 |
 |----|--------|-----|
-| **BIR 包络** | 启用；`directions`；`match_on`；可选 `fields`；可选 `formats_ceiling` | `directions: [import, export]`；`match_on: [code]` |
-| **Target / 租户配置（建议）** | 默认格式、模板目录、多行表头版式、列别名、formatters / locale | 「国标多行表头 xlsx」；默认导出 csv |
-| **永远是运行时** | 上传文件、作业 id、行错误报告、进度、本次选中的模板 | 某次导入失败行文件 |
+| **BIR 包络** | 启用；`directions`；`match_on`；可选 `fields`；可选 `formats_ceiling`；可选 `write_modes_ceiling` | `match_on: [code]`；ceiling 省略不含 `sync` |
+| **Target / 租户配置（建议）** | 默认格式、模板目录、多行表头版式、列别名、formatters / locale；`sync` 删档 soft vs hard | 「国标多行表头 xlsx」；sync 优先 archive |
+| **永远是运行时** | 上传文件、作业 id、行错误报告、进度、选中模板、**本次 `write_mode`** | `write_mode: create` |
 
-本版**不把**多行表头版式、pdf 样式、日期 mask 字符串 lock 进 BIR（与 [`sequence`](sequence.md) 的 mask overlay 不同轴：那些是编号规则；这里是互换呈现）。改「能否导入、按哪个业务键 upsert」= 改 BIR；改「用哪套表头」= 改配置。
+本版**不把**多行表头版式、pdf 样式、日期 mask、**某次作业选 create** lock 进 BIR。改「能否导入、按哪个业务键匹配、是否允许 sync」= 改 BIR；改「用哪套表头 / 本次 create 还是 update」= 配置或作业。
 
-**反模式：** 为每个租户 fork `business.model.yaml` 只为换多行表头；把某次作业文件路径写进 BIR；把 PDF/Word 导入写成 Pattern MUST。
+**反模式：** 为每个租户 fork model 只为换表头或换默认写入模式；把某次作业文件路径写进 BIR；把 PDF/Word 导入写成 Pattern MUST；默认开启无范围整表硬删的 `sync`。
 
 ## 业务需求
 
@@ -44,7 +44,8 @@
 
 - 哪个宿主 Entity 启用 import-export；
 - 支持导入、导出，或两者；
-- 导入时用哪些字段做 upsert 匹配（`match_on`）；
+- 导入时用哪些字段做匹配（`match_on`）；
+- 允许哪些写入模式（ceiling），作业如何选本次模式；
 - 交换哪些字段（显式列表或默认非系统字段）；
 - 模板与错误报告能力是否具备；
 - 格式族 / 多模板 / 校验 / 格式化落在哪一层（见下文建议）；
@@ -67,34 +68,71 @@
         match_on: [code]
         # fields 省略 = 可交换非系统字段
         # formats_ceiling 省略 = 建议默认 interchange 族
+        # write_modes_ceiling 省略 → [create, update, upsert]（不含 sync）
+        # 若允许「只保留导入数据」：
+        # write_modes_ceiling: [create, update, upsert, sync]
+```
+
+作业侧（运行时，**非** BIR）：
+
+```yaml
+# 某次导入作业示意
+write_mode: create   # 或 update | upsert | sync（须 ∈ ceiling）
 ```
 
 Expand 产生数据族 Capability IR 候选：
 
 - 校验 `directions` 非空子集；含 `import` 时 `match_on` 非空且字段存在；
-- 校验可选 `fields` 在宿主上存在；可选 `formats_ceiling` 为已知族名；
+- 校验可选 `fields` 在宿主上存在；可选 `formats_ceiling` / `write_modes_ceiling` 为已知枚举；
 - 注入宿主动作词汇 `import` / `export`（按 `directions`）；
-- 投影可交换字段集与导入作业意图（模板生成、行级错误报告、按 `match_on` upsert）；
-- **不**把作业实例、文件内容、具体模板版式写入 BIR；**不**实现集成总线。
+- 投影可交换字段集、写入模式天花板与导入作业意图（模板生成、行级错误报告、按 `match_on` + 作业 `write_mode` 应用）；
+- **不**把作业实例、文件内容、具体模板版式、本次 `write_mode` 写入 BIR；**不**实现集成总线。
 
 ## 参数决议
 
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `directions` | `import` \| `export` 的非空列表 | 否 | `[import, export]` | 启用的方向 |
-| `match_on` | Field name[] | **含 import 时必填** | — | upsert 匹配键（相对宿主） |
+| `match_on` | Field name[] | **含 import 时必填** | — | 匹配键（相对宿主）；create/update/upsert/sync 均需要 |
 | `fields` | Field name[] | 否 | 省略 = 可交换非系统字段 | 显式交换集 |
-| `formats_ceiling` | format family[] | 否 | 建议视为 `[interchange]` | 可选天花板：Target 不得开放超出所列族；**不是** mime 终态枚举 |
+| `formats_ceiling` | format family[] | 否 | 建议视为 `[interchange]` | 可选格式族天花板 |
+| `write_modes_ceiling` | write mode[] | 否 | 建议 `[create, update, upsert]` | 允许的写入模式；**默认不含 `sync`** |
 
-隐式：含 `import` → MUST 能按当前模板生成空模板；失败行 MUST 可产出错误报告（行号 + 字段 + 原因）。
+隐式：含 `import` → MUST 能按当前模板生成空模板；失败行 MUST 可产出错误报告（行号 + 字段 + 原因）。作业 `write_mode` MUST ∈ ceiling。
 
 | 条件 | 诊断 |
 |------|------|
 | 空 `directions` 或非法方向名 | `PAT-002` |
 | 含 `import` 但缺 / 空 `match_on` | `PAT-002` |
 | `match_on` / `fields` 项在宿主上不存在 | `PAT-002` |
-| `formats_ceiling` 含未知族名 | `PAT-002` |
+| `formats_ceiling` / `write_modes_ceiling` 含未知名 | `PAT-002` |
 | 宿主不是 Entity | `PAT-003` |
+
+## 写入模式
+
+四态与常见导入向导同构。作业运行时选一个 `write_mode ∈ write_modes_ceiling`；**默认作业模式建议 `upsert`**。
+
+| 模式 | 命中 `match_on` | 未命中 | 文件外记录 | 业务说法 |
+|------|-----------------|--------|------------|----------|
+| `create` | **行失败** | 新建 | 不动 | 只能新增 |
+| `update` | 更新 | **行失败** | 不动 | 只能修改 |
+| `upsert` | 更新 | 新建 | 不动 | 有则改无则增（默认） |
+| `sync` | 更新 | 新建 | **作用域内**删除或归档 | 只保留导入的数据 |
+
+### `sync`（「只保留导入的数据」）
+
+```text
+1. 按文件行 create/update（等同 upsert）
+2. 在 sync_scope 内：宿主记录的 match_on 键 ∉ 本次文件键集 → 移除
+```
+
+| 项 | 建议 |
+|----|------|
+| **`sync_scope`** | 默认 = 当前用户导出可见集（ownership ∪ org-scope）；Target 可再缩（如 `company = X`）。**禁止**无范围「整表物理清空」作为默认真相 |
+| **移除** | 优先 soft-delete / archive（若宿主有）；否则 hard delete，且须具备 `delete` 权限 + 高危确认。本版**不**另造 `import_sync` 动作名 |
+| **失败策略** | 建议：文件行校验未全过则 **不** 执行移除阶段（避免半同步掏空） |
+
+产品若允许 sync，须在 BIR 显式写入 ceiling，例如 `write_modes_ceiling: [create, update, upsert, sync]`。
 
 ## 格式族建议（非 BIR MUST 全枚举）
 
@@ -136,7 +174,7 @@ Expand 产生数据族 Capability IR 候选：
 ### 校验流水线（复用模型，不另造 DSL）
 
 ```text
-parse(format, template) → coerce(formatters) → validate(model) → upsert(match_on)
+parse(format, template) → coerce(formatters) → validate(model) → apply(write_mode, match_on)
 ```
 
 | 阶段 | 建议来源 | 失败表现 |
@@ -146,9 +184,11 @@ parse(format, template) → coerce(formatters) → validate(model) → upsert(ma
 | 必填 / 唯一 / 枚举 | Field `required`、唯一约束、enum | 行级 |
 | 引用存在性 | reference / lookup 目标 | 行级 |
 | Expression 校验 | 宿主 constraint（若有） | 行级，可定位字段 |
+| 写入模式 | `create` 撞键 / `update` 未命中 | 行级 |
 | 权限 / FLS | 不可写字段不得经导入写入；导出裁剪不可见列 | 作业拒绝或列省略 |
+| sync 移除（若启用） | 校验全过后按 scope 差集 | 作业级；建议校验失败则跳过移除 |
 
-**不变量建议：** 与表单 / API 写入同源；Pattern **不**发明第二套校验语言。部分成功 vs 全有全无 = Target 策略（见尚未确定）。
+**不变量建议：** 与表单 / API 写入同源；Pattern **不**发明第二套校验语言。部分成功 vs 全有全无 = Target 策略（见尚未确定）；与 sync 移除的组合见上表建议默认。
 
 ### 格式化（导入 coerce / 导出 render）
 
@@ -165,11 +205,12 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 
 | Pattern | 关系 |
 |---------|------|
-| [`rbac`](rbac.md) | Expand 注入 `import` / `export` 动作词汇（EN-30）；矩阵键 ⊆ 已登记动作 |
-| [`field-security`](field-security.md) | 导出 MUST 裁剪不可见字段；导入 MUST NOT 写入不可写字段（从业要求与报表同源倾向一致） |
-| [`ownership`](ownership.md) / [`org-scope`](org-scope.md) | 导出 MUST 继承记录级可见性；导入新建记录的归属规则由 Target / 权限族决定 |
-| [`audit-log`](audit-log.md) | 可记录「谁跑了哪次作业」；**不**替代行级错误报告正文 |
+| [`rbac`](rbac.md) | Expand 注入 `import` / `export`（EN-30）；`sync` 移除复用 `delete` + 确认，不另造动作 |
+| [`field-security`](field-security.md) | 导出 MUST 裁剪不可见字段；导入 MUST NOT 写入不可写字段 |
+| [`ownership`](ownership.md) / [`org-scope`](org-scope.md) | 导出与 **sync_scope 默认** 继承可见性；导入新建归属由 Target / 权限族决定 |
+| [`audit-log`](audit-log.md) | 可记录作业事件与 sync 移除；**不**替代行级错误报告 |
 | [`lifecycle`](lifecycle.md) | 本版**不**默认「仅某状态可导入」；状态门控见尚未确定 |
+| soft-delete / archive | `sync` 移除优先走归档语义（若有） |
 
 ## 划界
 
@@ -177,7 +218,7 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 |------|------------------|--------|
 | `report` / `dashboard` | 行级结构化互换 | 聚合、下钻、分析呈现 |
 | [`document-flow`](document-flow.md) | 文件 ↔ 宿主实例批量 | A→B 派生 + 溯源 |
-| soft-delete / archive | 进出系统的数据面 | 归档/可恢复删除语义 |
+| soft-delete / archive | 进出系统的数据面；sync 可调用其移除 | 归档/可恢复删除语义本身 |
 | G2 / EIB / DMT / ETL | 用户向模板作业能力包络 | 企业集成总线、定时同步 |
 | Interaction `batch-bar` | 业务能力与作业语义 | 多选后出现的 UI 批操作条 |
 | PDF 报表引擎 | 可选 `document` 导出通道 | 分析/打印版式中心（常与 report 相邻） |
@@ -187,7 +228,8 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 | 方案 | 证据 | 启示 |
 |---|---|---|
 | ERPNext / Odoo 等动作级 import·export | EN-30；首批 5/5 | 动作词汇由 Pattern 注入 rbac |
-| Dolibarr `import_key` 等杂项 | DL-11 | 幂等/外部键可落字段或 match_on，勿每表复制粘贴无模型 |
+| Dolibarr `import_key` 等杂项 | DL-11 | 幂等/外部键可落字段或 match_on |
+| Data Loader 类 Insert/Update/Upsert | 业界同构 | 写入模式四态（本版加 sync） |
 | Workday EIB / Infor·Epicor DMT | inventory | 定论级「需要批量互换」；总线本身划出 Pattern |
 | Pipedrive / Dolibarr 导出权限位 | PD-34、DL-30 | export 独立于 CRUD 四位 |
 
@@ -198,16 +240,16 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 | 要素 | `import-export` 候选定义 |
 |---|---|
 | Name | `import-export` |
-| Intent | 宿主支持按方向批量导入/导出：模板、行级错误报告、按 `match_on` upsert，并尊重权限边界 |
-| Params | `directions` 可选；含 import 时 `match_on` 必填；`fields` / `formats_ceiling` 可选 |
-| Requires | 宿主 Entity；`match_on`/`fields` 可解析；方向合法 |
-| Expansion | 注入 `import`/`export`；投影交换字段集与作业意图；不写作业/版式进 BIR |
-| Invariants | 不发明第二套校验 DSL；不实现 ETL 总线；导出继承可见性与 FLS；模板版式不进 BIR |
+| Intent | 宿主支持按方向批量导入/导出：模板、行级错误报告、按 `match_on` 与作业 `write_mode` 应用，并尊重权限边界 |
+| Params | `directions` 可选；含 import 时 `match_on` 必填；`fields` / `formats_ceiling` / `write_modes_ceiling` 可选 |
+| Requires | 宿主 Entity；`match_on`/`fields` 可解析；方向与 ceiling 枚举合法 |
+| Expansion | 注入 `import`/`export`；投影交换字段集、模式天花板与作业意图；不写作业/版式/本次 mode 进 BIR |
+| Invariants | 不发明第二套校验 DSL；不实现 ETL 总线；导出继承可见性与 FLS；模板版式与作业 mode 不进 BIR；默认 ceiling 不含 sync |
 
 ### 与其它 Pattern
 
-- **rbac / FLS / ownership / org-scope / audit-log / lifecycle：** 见上文结合专节。
-- **report / document-flow / soft-delete / G2：** 见划界表。
+- **rbac / FLS / ownership / org-scope / audit-log / lifecycle / soft-delete：** 见上文结合专节。
+- **report / document-flow / G2：** 见划界表。
 
 ## 非示例
 
@@ -268,9 +310,27 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 
 在 Pattern 参数里再写一套与 Entity constraint 无关的规则语言 → 禁止；校验复用模型。
 
+### 8. 作业选用 ceiling 外的 `sync`
+
+```yaml
+# BIR 省略 write_modes_ceiling → 默认不含 sync
+# 作业却 write_mode: sync
+```
+
+→ 拒绝。须先在 BIR 显式 `write_modes_ceiling: [..., sync]`。
+
+### 9. `sync` 默认整表硬删、无可见性作用域
+
+把「只保留导入数据」实现成无过滤的 `TRUNCATE` + 插入 → 禁止。须有 `sync_scope`（默认可见集）与显式确认；优先 archive。
+
+### 10. `create` 模式却更新已存在行
+
+命中 `match_on` 时静默 update → 违反 `create` 语义；应行失败并进错误报告。
+
 ## 尚未确定的语义
 
-- 部分成功 vs 全有全无的正式默认与作业级开关；
+- 部分成功 vs 全有全无的正式默认与作业级开关；与 **sync 移除阶段** 的组合是否升格为 MUST；
+- 是否单独 `import_sync` 动作（本版建议复用 `delete`）；
 - 跨实体 master-detail **单文件联表**导入的参数语法；
 - `document` 族导入（OCR / 人工映射）是否另开近亲能力；
 - 与 lifecycle 的「仅某状态可导入」门控；
