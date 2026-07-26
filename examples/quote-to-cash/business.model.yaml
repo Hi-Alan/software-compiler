@@ -81,7 +81,7 @@ entities:
         # 产品演示角色码词汇，非租户角色宇宙（BM-SPEC §1.5 / X7）
         values: [sales, sales_assistant, sales_manager, general_manager, finance]
         label: 角色
-    patterns: [crud, lookup]
+    patterns: [crud]
 
   - name: Customer
     label: 客户
@@ -114,7 +114,7 @@ entities:
       - { name: email, type: string, label: 邮箱 }
       - { name: phone, type: string, label: 电话 }
       - { name: customer, type: reference, target: Customer, label: 所属客户 }
-    patterns: [crud, lookup]
+    patterns: [crud]
 
   - name: SalesOrg
     label: 销售组织
@@ -125,7 +125,6 @@ entities:
     patterns:
       - crud
       - tree: { parent_field: parent }
-      - lookup
 
   - name: Product
     label: 商品
@@ -140,7 +139,6 @@ entities:
         security: finance_only  # 敏感域：字段↔域进 BIR；域成员可运行时扩展（BM-SPEC §1.5）
     patterns:
       - crud
-      - lookup
       - field-security:
           fields:
             # readable_by = recommend 种子，非租户封闭终态；管理员 overlay 见 field-security / X7

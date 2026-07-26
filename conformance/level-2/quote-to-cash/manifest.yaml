@@ -1,5 +1,5 @@
 # Level 2 conformance manifest — quote-to-cash
-# Status: pending — 语义待 RFC 后升级为 executable golden
+# Status: pending — RFC-0001/0005 已 accept；可执行 golden 仍待 Expand/schema
 # Source Model: examples/quote-to-cash/business.model.yaml
 # Source IR:   examples/quote-to-cash/business.ir.normalized.yaml
 # L1 baseline: examples/quote-to-cash/business.ir.yaml

@@ -91,7 +91,7 @@ Pattern **间接**决定 Target 要准备哪些碎片：经 Expand → CapIR →
 | 无约定、随意命名 overlays | **禁止**（新 Pattern 展开出新 action 时 Render 静默缺碎片） |
 | **Expand `RenderTouches` ↔ registry / 配方键** | **推荐且已小范围落地** |
 
-`crud` 的 touches 见 [spec/03-patterns.md §4.1](../spec/03-patterns.md)；Go：[`internal/pattern/contract.go`](../internal/pattern/contract.go)。Render 时 Preflight 仍按 **实际 TIR 键**校验；官方 laravel Target 另有静态测试保证覆盖 `crud` 的 `actions`。
+`crud` 的 `render_touches`（历史别名 `touches`）见 [spec/03-patterns.md §4.1](../spec/03-patterns.md)；Go：[`internal/pattern/contract.go`](../internal/pattern/contract.go)（`RenderTouches`）。Render 时 Preflight 仍按 **实际 TIR 键**校验；官方 laravel Target 另有静态测试保证覆盖 `crud` 的 `actions`。
 
 新 Pattern 入库时：在 Expand 实现旁声明 `HasRenderTouches`；为每个官方 Target 补齐对应 registry 键或配方支持。
 
@@ -263,7 +263,7 @@ flowchart TB
 | Yaegi / in-process Go | 沙箱弱、生态不成熟 |
 | Tengo 等嵌入式脚本 | 组合代数难静态化；Go↔VM 双栈；Invariants 难形式化；与 WASM 插件栈分裂 |
 
-Tengo 在 **规则引擎** 场景合理，但不适合作为 POEA Expand 的默认交付面。若必须用脚本 VM，须配 YAML `touches` 侧车，且 Interaction **禁止**脚本化。
+Tengo 在 **规则引擎** 场景合理，但不适合作为 POEA Expand 的默认交付面。若必须用脚本 VM，须配 YAML `render_touches` 侧车，且 Interaction **禁止**脚本化。
 
 **Expand 硬约束：** 确定性、可审计、沙箱、组合代数静态冲突检测（`PAT-CONFLICT-001`）、Interaction 不得改 BIR。
 
@@ -276,7 +276,7 @@ Tengo 在 **规则引擎** 场景合理，但不适合作为 POEA Expand 的默�
 ### 7.1 三层文本职责
 
 ```text
-① Pattern / Interaction Registry   — 六元组 + touches + expansion
+① Pattern / Interaction Registry   — 六元组 + render_touches + expansion
 ② Business Model / Presentation Spec — patterns: / interaction:
 ③ Expand Engine（Go）              — 确定性 patch + invariants
 ```
@@ -291,7 +291,7 @@ Tengo 在 **规则引擎** 场景合理，但不适合作为 POEA Expand 的默�
 |---------|---------------------|
 | 注入固定形状 IR（端点、页壳、字段、grant） | 多实体复杂图（审批链、ledger、单据转换） |
 | 封闭枚举 + Expression（状态集、谓词） | 跨实体图算法、无界迭代 |
-| `touches` 可静态列出 | 依赖运行时外部数据 |
+| `render_touches` 可静态列出 | 依赖运行时外部数据 |
 | Invariants 为子集/引用检查 | 需全局图遍历证明 |
 
 ### 7.2 Registry 条目形状（参考）
@@ -308,7 +308,7 @@ requires:
 
 params: {}
 
-touches:                           # 组合代数：静态冲突检测
+render_touches:                    # 组合代数：静态冲突检测（历史键名 touches）
   backend_ir:
     - schema.tables[]
     - resources[]
@@ -427,7 +427,7 @@ requires:
 params:
   search: { type: string, default: name }
   row_actions: { type: array, default: [view, edit, delete] }
-touches:
+render_touches:
   frontend_ir: [pages[].shell, pages[].search, pages[].row_actions]
 expansion:
   frontend:
@@ -531,7 +531,7 @@ params:
   field: { type: string, default: owner }
 requires:
   patterns_present: [crud]
-touches:
+render_touches:
   bir: [entities[].fields[]]
   grants: [record_level]
 expansion:
@@ -594,7 +594,7 @@ requires:
   relation:
     name: "{{ params.child }}"
     type: collection
-touches:
+render_touches:
   bir: [entities[]]
   backend_ir: [resources[].relations, endpoints[].validation]
 expansion:

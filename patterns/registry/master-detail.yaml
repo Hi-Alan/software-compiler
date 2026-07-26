@@ -179,15 +179,18 @@ proposed_interactions:
       Mutually exclusive with permission-propagation (L3-P) on the same host.
   - with: expression
     semantic: allow_bounded_aggregate_over_detail_collection
-    status: pending_rfc
+    status: pending_expression_rfc
     evidence: [SF-13, OD-09a, DL-08]
+    note: >-
+      Aggregate gating on master_detail edges is locked by RFC-0005.
+      Bounded incremental aggregate Expression surface still needs an Expression RFC.
 
 unspecified:
   - topic: permission_inheritance
     candidate: controlled_by_parent
     reason: >-
       Requires the master-detail and permission composition path in RFC-0002
-      (and X2 relation strength). Not a standalone Pattern.
+      (Kernel strength already Specified by RFC-0005). Not a standalone Pattern.
   - topic: aggregate_maintenance
     candidate: bounded_incremental_aggregate
     reason: Belongs to the Expression specification and Target projection rules.

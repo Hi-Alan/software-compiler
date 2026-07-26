@@ -145,7 +145,7 @@ patterns:
     - { name: product, type: reference, target: Product, required: true }
 ```
 
-[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 `Product` / `Contact` / `User` / `SalesOrg` 上的 `patterns: [..., lookup]` 与本草案冲突，视为示例误用：应去掉实体上的 `lookup` Pattern，保留（或补齐）Relation 强度 `lookup`。
+Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等），弱引用只保留 Relation `strength: lookup`。
 
 ## 尚未确定的语义
 

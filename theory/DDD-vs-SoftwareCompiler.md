@@ -63,7 +63,7 @@
 | 换栈等于重写领域实现 | 双 IR + Renderer 边界 | 命题可证伪；多 Target 未齐 |
 | 业务变更不可 diff | BIR diff / 版本化 | 机制叙述有；工具链初级 |
 | 影响分析靠人肉 | Expression 静态可分析 | 目标；语义 Unspecified |
-| 授权多层不一致、代数隐式 | 权限族 Pattern + **X1 组合代数** | **X1 为 P0，未颁布**；Q2C 试金石选 SF 单调 OR |
+| 授权多层不一致、代数隐式 | 权限族 Pattern + **X1 组合代数** | **RFC-0001 `accepted`**（Level 2 MUST；[03 §3.2.1](../spec/03-patterns.md)）；Q2C 试金石为 SF 单调 OR |
 | 「转单」巨型应用服务 | **document-flow** Pattern | Level 3 候选；案例已写 |
 | 事件处理器暗藏流程 | approval/lifecycle + G2/Service | 切分清晰；G2 待 RFC |
 | 多团队语义边界 | （应对：多 BIR / overlay / 映射） | **基本未做**（G6 弱开端） |
@@ -115,7 +115,7 @@ POEA 组合纪律（展开有序、交互显式、冲突即错、不变量合取
 
 Quote-to-Cash 试金石：`读 = ownership ∨ sharing ∨ org-scope ∨ rbac(总经理)`（SF 单调性偏好）。
 
-DDD Specification/Policy 封装「一个谓词」；本项目要的是「一族谓词 + 固定代数 + 可投影」。X1 是产品级语义选择，标为 **P0 / Unspecified**。
+DDD Specification/Policy 封装「一个谓词」；本项目要的是「一族谓词 + 固定代数 + 可投影」。X1 已由 [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) **`accepted`**（Level 2 MUST；[03-patterns §3.2.1](../spec/03-patterns.md)）。
 
 相关：G10 实例共享（RecordShare）、field-security 与记录访问正交、权限 Expression 需更窄子集（SF-22）。
 
@@ -156,9 +156,9 @@ document-flow 不是「编译出来的领域事件」：扇出封闭、偏同步
 
 若目标是接住 DDD 痛点而非复述术语：
 
-1. **X1** 权限组合代数（P0）
-2. **X2** 关系属主强度（P0）
-3. **G2** 动作 sync/async 事务语义（P0）
+1. ~~**X1** 权限组合代数~~ — **Closed**（RFC-0001 `accepted`）
+2. ~~**X2** 关系属主强度~~ — **Closed**（RFC-0005 `accepted`）
+3. **G2** 动作 sync/async 事务语义（P0）— 当前开放首项
 4. **document-flow / G8**（Level 3）
 5. **多 BIR / Context**（G6）— 宜晚不宜早
 
@@ -171,7 +171,7 @@ document-flow 不是「编译出来的领域事件」：扇出封闭、偏同步
 - Aggregate 级事务与并发的完整形式化
 - 开放订阅的领域事件总线 / Event Sourcing
 - Capability Registry **不替代** ACL 的语义翻译与 Context Map（见 §14.5）
-- X1、G2 等 P0 项颁布前，案例中的权限 OR、Service 副作用仅为**目标形态**，非 conformance MUST
+- G2 等开放 P0 项颁布前，案例中的 Service 副作用仅为**目标形态**，非 conformance MUST；权限 OR 代数已由 X1 Specified（Level 2 MUST）
 
 ---
 

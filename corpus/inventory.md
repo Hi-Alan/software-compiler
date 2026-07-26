@@ -18,10 +18,10 @@
 | 字段类型系统（含复合类型：Money、Address、DateRange、Percent、Journal） | OD-02、DL-07、PD-06、EN-02、SF-02、SN-02（六方收敛，定论级） | **缺**：现仅 string/enum/reference；Money 全系统皆有，应最先补；SN-02 的 Journal（追加式备注流）是新形态 |
 | 统一受限谓词/表达式语言（一种 Expression 复用于权限、过滤、校验、守卫、路由） | OD-41 + SF-11 + SN-11 + WD-11（四大厂全栈复用，定论级）+ EN-23/25 | **设计定论**：Expression 层必须是单一语言，Kernel 预留挂点 |
 | 多对多关系 | OD-03、DL-33、EN-05、PD-02(followers)、SN-07 | **缺** |
-| 关系的属主强度（弱引用 vs 强属主：级联删除、权限随父、聚合门控） | SF-03（Lookup vs Master-Detail）、EN-04（child 依附父）、DL-04 | **缺**，新裁决项：BIR relation 需要属主语义位，Pattern 能力按此门控 |
+| 关系的属主强度（弱引用 vs 强属主：级联删除、权限随父、聚合门控） | SF-03（Lookup vs Master-Detail）、EN-04（child 依附父）、DL-04 | **Specified**（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`；[02-kernel §2.5.1](../spec/02-kernel.md)）；schema / implemented 波次仍 pending |
 | 唯一性约束（复合、可含租户维度） | DL-09、OD-10 | **缺** |
 | 实体 display 字段声明 | OD-43（其余系统隐式为 name/title） | **缺**，投影 reference 到 UI 必需 |
-| 权限规则组合语义（组合代数必须显式定死） | OD-32（全局 AND、组 OR）、SF-20（底线+单调放开）、SN-20（ACL 间 OR、字段先于表、一过即过）、PD-30 隐含 | **缺**：三大厂三种组合代数（SN-20 补齐第三种）——不定死则各 Target 口径漂移的最终确认；SF 单调性模型仍是首选评估对象 |
+| 权限规则组合语义（组合代数必须显式定死） | OD-32（全局 AND、组 OR）、SF-20（底线+单调放开）、SN-20（ACL 间 OR、字段先于表、一过即过）、PD-30 隐含 | **Specified**（[RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted`：SF 单调 OR；[03-patterns §3.2.1](../spec/03-patterns.md)）；schema / Expand 机器化仍 pending |
 | ownership 是否 Kernel 内建 | SF-06（记录必有 Owner 是平台公理；队列可为 owner）、SN-32（组作为受派对象） | 新裁决项：内建派 vs Pattern 派，需 RFC |
 | 实体的行为/方法挂点（动作词汇可枚举） | EN-01、IN-02（IDO 封装方法）、EP-02（BO 方法目录封闭，BPM 依此挂接） | 观察升级：「方法集封闭」是扩展机制（BPM/directive）可行的前提，与 rbac 动作清单同源 |
 | 元数据自省（编译产物暴露模型定义） | SF-01、PD-07、SN-01（第三证） | 属 Target 需求而非语言概念，转 Target 需求池（G11），优先级再上调 |
@@ -129,9 +129,9 @@ BM 路线的定位（更新）：**取 Odoo/ERPNext 的元模型可分析性、S
 
 ## 6. 对 BM-SPEC 规划的直接建议
 
-1. **Conformance Level 2 的内容可以定了**（语料支撑）：字段类型系统扩展（含 Money、复合类型、Journal 候选）+ 多对多 + 关系属主强度 + 唯一约束 + display 声明；Expression 层（含 master-detail 门控的聚合，照 SF-13 先例；静态可分析路径边界，照 SF-10 vs WD-12 对照）；权限族 ownership/org-scope/rbac/field-security（组合代数必须显式定死——三大厂三种代数是最终警示）；lifecycle + master-detail + lookup + tree。
+1. **Conformance Level 2 的内容可以定了**（语料支撑）：字段类型系统扩展（含 Money、复合类型、Journal 候选）+ 多对多 + 关系属主强度（**已 Specified**，RFC-0005）+ 唯一约束 + display 声明；Expression 层（含 master-detail 门控的聚合，照 SF-13 先例；静态可分析路径边界，照 SF-10 vs WD-12 对照）；权限族 ownership/org-scope/rbac/field-security（组合代数 **已 Specified**，RFC-0001）；lifecycle + master-detail + lookup + tree。
 2. **Level 3 增补候选**：approval（以 WD-20~25 为最完整参数蓝本：条件五型、组织相对路由、SoD、动作进权限词汇、自动留痕）、编号器（已定论级）、document-flow、multi-company（已定论级，含 Company×Site 两级）、polymorphic、sla-escalation（新）、G2 动作机制、Capability Registry（EN-24+EP-11 事务二分、SF-33 资源契约、IN-12 BOD 应答/重投语义为 §3 设计的三组现成参照）。
-3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、关系属主强度（SF-03）、ownership 内建与否（SF-06）、权限组合代数选型（SF-20 vs OD-32 vs SN-20）。
+3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、ownership 内建与否（SF-06 / X3）。**已关闭：** 关系属主强度（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`）、权限组合代数（[RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted`）。
 4. **逃生舱占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（逃生舱 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
 5. **Expression 层设计可以启动**（输入再加固）：SF-10~15 + WD-10~13 双商业蓝本 + SN-11 第三证，边界、复用面、聚合门控、溢出治理、lint 判据、绑定与安全派生六项输入齐备。
 6. **流程族设计新输入**：自由 `workflow` **图不进 BIR**、不得与 `approval` 同级入库；人审用 `approval`，伴随副作用用 ActionRule（`actions:`），引擎实现属 Target——纪律见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)。WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）仍是安全中间层观察候选；SN-31/IN-13/SF-32 从反面圈出「图进模型」上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。

@@ -3,7 +3,10 @@
 > **Status:** Informative (registry)  
 > **Version:** 0.1.0-skeleton
 
-本附录登记 **尚未通过 RFC 裁决** 的事项。凡列于此的概念，在 BM Spec 正文中均为 **Unspecified in this version**。实现 MUST NOT 声称符合这些能力。
+本附录是跨切裁决的 **登记册**：含仍开放的 Gap / 跨切项，以及已关闭项的 Decision Record。
+
+- **开放项**（RFC `pending` / `draft` / `informed` 且规范未升格）：BM Spec 正文中为 **Unspecified in this version**；实现 MUST NOT 声称符合这些能力。
+- **已裁决项**（如 X1 / X2，RFC `accepted`）：保留在表与专节中便于追溯；规范状态以对应 Spec 章节与 appendix-a 为准（Specified），**不得**因仍列于本附录而当作 Unspecified。
 
 来源：[corpus/inventory.md §4](../corpus/inventory.md)。编号与语料 Gap 清单（G1–G15）对齐，并补充跨切裁决项。
 
@@ -158,27 +161,31 @@ embedded → 默认 admin: off
 
 ---
 
-## 6. X1 — 权限组合代数
+## 6. X1 — 权限组合代数（Closed）
 
-**问题：** 多源权限规则如何组合？
+**Decision：** Level 2 默认采纳 SF 风格 **monotone relaxation + OR of grants**；拒绝 per-entity 可配置代数；State/WSB 只能收紧，与 grant OR 分层合取。
+
+**Rationale（语料对照）：**
 
 | 样本 | 模型 |
 |------|------|
 | Odoo (OD-32) | 全局 AND，组内 OR |
-| Salesforce (SF-20) | 底线 + 单调放开 |
+| Salesforce (SF-20) | 底线 + 单调放开（采纳） |
 | ServiceNow (SN-20) | ACL 间 OR，字段先于表 |
 
-**RFC：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）——采纳 SF 风格 **monotone relaxation + OR of grants**；拒绝 per-entity 可配置代数作为 Level 2 默认；State/WSB 只能收紧与 grant OR 分层合取。
+**RFC：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）。
 
 **试金石：** [examples/quote-to-cash](../examples/quote-to-cash/README.md) 规则 7/12/13/14；conformance 条目 `expr.permission.composition_algebra`。
 
-**当前规范状态：** Specified（Level 2 MUST）。规范性文本见 [03-patterns.md §3.2.1](03-patterns.md)。
+**Spec 落点：** Specified（Level 2 MUST）— [03-patterns.md §3.2.1](03-patterns.md)。
 
 ---
 
-## 6b. X2 — 关系属主强度
+## 6b. X2 — 关系属主强度（Closed）
 
-**问题：** BIR `Relation` 是否需要显式属主强度位（弱引用 Lookup vs 强属主 Master-Detail）？强度如何与 Pattern、删除策略、聚合门控、L3-C 交互？
+**Decision：** Kernel `Relation.strength ∈ { lookup, master_detail }`（EdgeCarrier；`Field.type=reference` 与 `Relation.type=reference` 同型）；缺省 `lookup`；双端配对；强属主图像由 Pattern Expand 承担。拒绝「仅 Pattern、无 Kernel 位」与「L2 第三档及以上强度枚举」作为 Level 2 默认。
+
+**Rationale（语料对照）：**
 
 | 样本 | 模型 |
 |------|------|
@@ -186,17 +193,11 @@ embedded → 默认 admin: off
 | ERPNext (EN-04) | Child DocType 依附父；`idx` 行序 |
 | Dolibarr (DL-04) | 头行表对（如 commande / commandedet） |
 
-**候选路线：**
-
-1. Kernel `Relation.strength ∈ { lookup, master_detail }` + Pattern Expand（强属主图像）；
-2. 仅 Pattern、无 Kernel 位；
-3. L2 引入第三档及以上强度枚举。
-
-**RFC：** [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）——采纳路线 1（EdgeCarrier；`Field.type=reference` 与 `Relation.type=reference` 同型）；缺省 `lookup`；双端配对；拒绝路线 2/3 作为 Level 2 默认。
+**RFC：** [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
 
 **试金石：** [examples/quote-to-cash](../examples/quote-to-cash/) normalized IR；conformance 条目 `kernel.relation.ownership_strength`。
 
-**当前规范状态：** Specified（Level 2 MUST）。规范性文本见 [02-kernel.md §2.5.1](02-kernel.md)。
+**Spec 落点：** Specified（Level 2 MUST）— [02-kernel.md §2.5.1](02-kernel.md)。
 
 ---
 
@@ -237,6 +238,8 @@ embedded → 默认 admin: off
 | P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, G15, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |
+
+**已关闭（不再占用开放 P0）：** X1、X2 — 见 §6 / §6b。
 
 **观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关。**不**升格为单一 Pattern；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`stakeholder`、`permission-propagation`、master-detail `controlled_by_parent`、WSB 横切）。
 

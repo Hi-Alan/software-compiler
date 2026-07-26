@@ -255,7 +255,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | 结构族 Pattern | — | **Unspecified** | **Unspecified** |
 | 权限族 Pattern | — | **Unspecified** | **Unspecified** |
 | 流程族 Pattern | — | **Unspecified** | **Unspecified** |
-| Pattern 组合代数 | — | **Unspecified** | **Unspecified** |
+| Pattern 组合代数 | — | **权限细则 MUST**（[§3.2.1](#321-权限族组合代数-normative)；RFC-0001）；全族组合通则仍 informative | 同左 |
 | `workflow` 自由编排（图进 BIR） | — | — | **不入库** — 边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)；引擎实现 `approval` 属 Target |
 
 ---

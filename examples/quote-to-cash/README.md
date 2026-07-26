@@ -81,8 +81,8 @@ flowchart LR
 | 实体 | 角色 | 主要 Pattern |
 |------|------|-------------|
 | Customer | 客户主数据 | crud, ownership, org-scope, audit-log |
-| Contact | 联系人 | crud, lookup |
-| Product | 商品 | crud, lookup, field-security |
+| Contact | 联系人 | crud（弱引用边 `strength: lookup`，不挂 Pattern lookup） |
+| Product | 商品 | crud, field-security |
 | Quote | 报价单头 | crud, master-detail, lifecycle, approval, ownership, org-scope, sharing, rbac, sequence, audit-log |
 | QuoteLine | 报价明细 | master-detail 子实体；qty/line_total 约束 |
 | SalesOrder | 销售订单头 | 同上 + snapshot, document-flow；credit_score 校验 |
@@ -90,7 +90,7 @@ flowchart LR
 | Invoice | 发票头 | crud, master-detail, lifecycle, sequence, document-flow |
 | InvoiceLine | 发票明细 | master-detail 子实体 |
 | RecordShare | 实例级共享（G10） | crud, audit-log |
-| User | 用户（权限主体） | crud, lookup |
+| User | 用户（权限主体） | crud |
 
 ---
 
