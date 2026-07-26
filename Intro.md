@@ -234,6 +234,8 @@ Template Marketplace
 Target Plugins
 ```
 
+BM Editor 的专家面信息架构、正确性/完整性分工与可点原型见 [docs/bm-editor-authoring-guide.md](docs/bm-editor-authoring-guide.md)（线框原型：[docs/prototypes/bm-editor/](docs/prototypes/bm-editor/)）。
+
 到那时，企业的软件资产不再是几十万行代码，而是一份 Business Model。任何时候都可以重新编译、重新部署、重新生成，或迁到新的技术栈，业务知识却不会丢。
 
 ---

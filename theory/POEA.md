@@ -83,10 +83,12 @@ SRA（干系人关系型授权）是**问题结构 / Target 蓝本**，不是本
 ### 3.5 数据族（Data）
 - **import-export** — 批量导入导出、模板、错误报告
 - **snapshot** — 交易时点数据固化（订单里的价格不随商品改价而变）
-- **soft-delete** / **versioning** — 可恢复删除、修订历史
+- **sequence** — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action（registry / docs 已有 `proposal-draft`）
+- **document-flow** — 一对一单据派生 + 溯源（G8 近亲；**不是**自由 workflow；registry / docs 已有 `proposal-draft`）
+- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。状态 **convergent**；已有 registry + [`docs/patterns/ledger.md`](../docs/patterns/ledger.md) `proposal-draft` + [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft`（**勿再写「未入库」**）；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；电商侧加固见 Medusa reservation / Saleor allocation / ShopeX 五桶
+- **soft-delete** / **versioning** — 可恢复删除、修订历史（观察/收敛中，尚无独立 registry）
 
-**观察候选（未入库；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)；电商/OMS 景观见 [corpus/ecommerce-patterns.md](../corpus/ecommerce-patterns.md)）：**
-- **ledger** — 流水 → 多桶余额物化（库存/预算）；与 snapshot、audit-log 正交。状态 **convergent**；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` + [`docs/patterns/ledger.md`](../docs/patterns/ledger.md) `proposal-draft`；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；电商侧加固见 Medusa reservation / Saleor allocation / ShopeX 五桶
+**观察候选（尚无 registry；频次见 [corpus/inventory.md §2](../corpus/inventory.md)；ERP/CRM 景观见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)；电商/OMS 景观见 [corpus/ecommerce-patterns.md](../corpus/ecommerce-patterns.md)）：**
 - **time-series-aggregate** — 观测流水 → 滑动窗口与极值物化；与 ledger 同形不同机制
 
 ### 3.6 分析族（Analytical）

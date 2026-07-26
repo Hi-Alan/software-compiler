@@ -202,7 +202,7 @@ CapabilityCatalog
 设计要求：
 
 1. **编译期可见**：Normalize / Validate Pass 在编译开始前加载目录；引用未注册能力 = 编译错误；引用能力但 `usable_in` 不含当前环节 = 编译错误。
-2. **建模期可见**：Business Model Editor / Workflow 设计器通过同一接口拉取清单，用户只能从合法集合中选择，而不是手写魔法字符串。
+2. **建模期可见**：Business Model Editor / Workflow 设计器通过同一接口拉取清单，用户只能从合法集合中选择，而不是手写魔法字符串。Editor 创作面（模块树、Pattern 挂载、Validate / Completeness）见 [bm-editor-authoring-guide](../docs/bm-editor-authoring-guide.md)。
 3. **AI 期可见**：[AAC](AAC.md) 的 Recommendation / Elicitation Pass 以目录为词汇表——推荐「审批通过后发短信」时引用已注册的 `send_contract_sms`，而不是幻觉出一个未实现的服务名。
 4. **运行时可选二次发现**：若 Target 支持热插拔实现，运行时目录可补充「已绑定 / 未绑定」状态；**语义契约仍以编译期 BIR 为准**，避免运行时漂移掏空模型。
 

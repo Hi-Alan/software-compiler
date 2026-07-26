@@ -53,7 +53,7 @@ PatternRegistry ::= PatternDef+
 
 Registry 分层（informative）：核心库 → 行业库 → 企业私有库。见 [theory/POEA.md §5](../theory/POEA.md)。
 
-**Unspecified in this version：** Registry 的物理格式、版本化与分发机制。
+**Unspecified in this version：** Registry 的物理格式、版本化与分发机制。Schema 前跨切未决与建议见 [`docs/patterns/schema-prep-open-questions.md`](../docs/patterns/schema-prep-open-questions.md)。
 
 ---
 
@@ -110,7 +110,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | `permission-propagation` | 权限 | convergent | Unspecified — 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent`（L3-C）互斥；见 [`docs/patterns/permission-propagation.md`](../docs/patterns/permission-propagation.md)；纪律 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
 | `sequence` | 候选（数据族） | strong | Unspecified — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action；见 [`docs/patterns/sequence.md`](../docs/patterns/sequence.md) |
 | `snapshot` | 候选（数据族） | convergent | Unspecified — 交易时点字段副本；与 Expression 主从聚合划界见 inventory；见 [`docs/patterns/snapshot.md`](../docs/patterns/snapshot.md) |
-| `document-flow` | 候选（流程/结构） | convergent | Unspecified — G8；一对一派生 + 溯源；见 [`docs/patterns/document-flow.md`](../docs/patterns/document-flow.md)；[appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
+| `document-flow` | 候选（数据族·单据派生） | convergent | Unspecified — G8；一对一派生 + 溯源；族别 `data`（非 `flow`）；见 [`docs/patterns/document-flow.md`](../docs/patterns/document-flow.md)；[schema-prep-open-questions.md](../docs/patterns/schema-prep-open-questions.md)；[appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
 | `import-export` | 候选（数据族） | strong | Unspecified — 批量导入导出、模板、错误报告；格式/版式建议不进 BIR；见 [`docs/patterns/import-export.md`](../docs/patterns/import-export.md)；conformance L3 |
 | `sla-escalation` | 候选 | convergent | Unspecified — SN-33 + IN-14 近似；待 ITSM/制造语料复核 |
 | `ledger` | 候选（数据族） | convergent | Unspecified — 流水→多桶余额；见 [`docs/patterns/ledger.md`](../docs/patterns/ledger.md)；[`patterns/registry/ledger.yaml`](../patterns/registry/ledger.yaml)；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md)（`draft`）；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；[appendix-b G15](appendix-b-open-decisions.md)；conformance L3 |
@@ -140,7 +140,7 @@ Expand Pass MUST 对每个 PatternInstance 执行确定性 IR → IR 展开。
 
 Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是** Pattern 名到 template 目录的映射。
 
-| touches | 落入 TIR | Target 义务 |
+| render_touches（历史文称 touches，同义） | 落入 TIR | Target 义务 |
 |---------|----------|-------------|
 | `actions`: list, create, get, update, delete | `endpoints[].actions` | 后端 Target `registry.yaml` 的 `actions`（及建议的 `action_methods`）MUST 覆盖 |
 | `page_kinds`: list, form | `pages[].kind` | 前端 Target 的前端配方（MVP：`frontend_crud`）MUST 支持；**当前不是** registry 键 |
