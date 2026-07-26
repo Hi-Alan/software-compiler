@@ -38,7 +38,7 @@ Literal      ::= string | number | boolean | null
 **Unspecified in this version：**
 
 - 完整运算符集合与优先级；
-- 聚合函数（sum/count/min/max）及 master-detail 门控规则（SF-13 先例）；
+- 聚合函数（sum/count/min/max）的增量维护与函数表（细则仍 Unspecified）；**门控谓词已定：** 沿 collection 的受限聚合仅当该边 `strength = master_detail`（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) / [02-kernel §2.5.1](02-kernel.md)）；
 - 权限谓词的字段可达性子集（SF-22 警示）；
 - 表达式绑定实体上下文规则（WD-10：选定不可改）；
 - 结果字段安全性派生（WD-32）。
@@ -154,7 +154,8 @@ constraints:
 | 单一语言全栈复用 | — | **Unspecified** | **Unspecified** |
 | 静态类型检查 | — | **Unspecified** | **Unspecified** |
 | 禁止 Service 渗入 | — | MUST（一旦引入 Expression） | MUST |
-| 聚合（master-detail 门控） | — | **Unspecified** | **Unspecified** |
+| 聚合（master-detail 门控谓词） | — | **MUST**（仅 `strength=master_detail`；RFC-0005） | **MUST** |
+| 聚合增量维护 / 函数表 | — | **Unspecified** | **Unspecified** |
 | Declared Function in Expression | — | MAY | MAY |
 
 Level 1 不包含 Expression 层。
@@ -167,7 +168,8 @@ Level 1 不包含 Expression 层。
 |------|------|-----|--------|------|
 | 统一表达式语言 | SF-11, SN-11, WD-11 | pending | — | — |
 | 边界（无循环/I/O） | SF-10, WD-10 | pending | — | — |
-| 聚合门控 | SF-13 | pending | — | — |
+| 聚合门控谓词 | SF-13 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | — | — |
+| 聚合增量 / 函数表 | SF-13 | pending | — | — |
 | 路径表达式 | SF-10, WD-12 | pending | — | — |
 | 校验三元组 | SF-12 | pending | — | — |
 | lint 判据 | SF-15, WD-13 | pending | — | — |

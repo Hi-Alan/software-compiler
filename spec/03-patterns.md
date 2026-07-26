@@ -115,8 +115,8 @@ Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing�
 | Pattern | 分类 | 证据强度 | 规范状态 |
 |---------|------|---------|---------|
 | `crud` | 结构 | strong | **Specified** (Level 1, MVP) |
-| `master-detail` | 结构 | strong | Unspecified |
-| `lookup` | 结构 | strong | Unspecified |
+| `master-detail` | 结构 | strong | Unspecified（Expand）— 依赖 Kernel 强度位 [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`；与边强度 `lookup` 互斥 |
+| `lookup` | 结构 | strong | Unspecified（Expand）— 字典轴；与 Relation 强度 `lookup` 正交（RFC-0005） |
 | `tree` | 结构 | strong | Unspecified |
 | `lifecycle` | 流程 | strong | Unspecified |
 | `approval` | 流程 | strong | Unspecified |
@@ -266,10 +266,9 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 |------|------|-----|--------|------|
 | Pattern 六元组 | POEA §2 | — | — | — |
 | crud | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
-| master-detail | SF-03, EN-04 | pending | — | — |
-| approval 参数 | WD-20~25 | pending | — | — |
-| Workflow–BIR 边界 | SN-31, SF-32, IN-13, WD-20 | [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md) | — | — |
-| 组合代数 | POEA §4 | pending | — | — |
+| master-detail | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（强度位）；Expand pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| lookup | DL-06, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（双轴）；Expand pending | — | — |
+| 组合代数 | POEA §4 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | — | conformance/level-2/quote-to-cash/permission-matrix.yaml |
 | sla-escalation | SN-33 | pending | — | — |
 
 详见 [appendix-a-traceability.md](appendix-a-traceability.md)。

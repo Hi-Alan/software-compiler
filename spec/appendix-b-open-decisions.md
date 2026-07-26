@@ -34,7 +34,7 @@
 | ID | 主题 | 证据 | 规范落点 | RFC | 优先级 |
 |----|------|------|---------|-----|--------|
 | **X1** | 权限组合代数选型 | OD-32, SF-20, SN-20 | 03-patterns (权限族) | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted` | P0 |
-| **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `draft` | P0 |
+| **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted` | P0 |
 | **X3** | ownership 是否 Kernel 内建 | SF-06, SN-32 | 02-kernel vs 03 | pending | P1 |
 | **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
@@ -192,11 +192,11 @@ embedded → 默认 admin: off
 2. 仅 Pattern、无 Kernel 位；
 3. L2 引入第三档及以上强度枚举。
 
-**RFC：** [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（`draft`）——提案采纳路线 1；缺省 `lookup`；双端配对；拒绝路线 2/3 作为 Level 2 默认。
+**RFC：** [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）——采纳路线 1（EdgeCarrier；`Field.type=reference` 与 `Relation.type=reference` 同型）；缺省 `lookup`；双端配对；拒绝路线 2/3 作为 Level 2 默认。
 
 **试金石：** [examples/quote-to-cash](../examples/quote-to-cash/) normalized IR；conformance 条目 `kernel.relation.ownership_strength`。
 
-**当前规范状态：** Unspecified（至 RFC accept 并写入 [02-kernel.md §2.5](02-kernel.md)）。
+**当前规范状态：** Specified（Level 2 MUST）。规范性文本见 [02-kernel.md §2.5.1](02-kernel.md)。
 
 ---
 
@@ -233,7 +233,7 @@ embedded → 默认 admin: off
 
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
-| P0 | 阻塞 Level 2/3 语义定义 | X2, X7, G1, G2 |
+| P0 | 阻塞 Level 2/3 语义定义 | X7, G1, G2 |
 | P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, G15, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |

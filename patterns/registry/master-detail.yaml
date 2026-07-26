@@ -109,6 +109,14 @@ expansion:
       relation: resolved.relation
       strength: master_detail
 
+    - op: mark_relation_strength
+      relation: resolved.parent_field
+      entity: params.child
+      strength: master_detail
+      note: >-
+        parent_field may be Field.type=reference or Relation.type=reference
+        (EdgeCarrier); path Entity.parent_field.strength must resolve after Expand.
+
     - op: ensure_child_reference
       child: params.child
       field: resolved.parent_field
@@ -138,6 +146,9 @@ invariants:
   - op: child_entity_exists
   - op: collection_relation_targets_child
   - op: relation_strength_equals
+    value: master_detail
+  - op: child_reference_strength_equals
+    field: resolved.parent_field
     value: master_detail
   - op: child_has_exactly_one_resolved_parent_reference
     required: true
@@ -199,7 +210,9 @@ diagnostics:
     condition: host_child_or_relation_requirements_not_satisfied
   - code: PAT-CONFLICT-001
     severity: error
-    condition: relation_claimed_as_both_lookup_and_master_detail
+    condition: >-
+      relation_claimed_as_both_lookup_and_master_detail
+      or collection_and_parent_reference_strength_mismatch
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -260,6 +273,8 @@ examples:
             type: reference
             target: Quote
             required: true
+            strength: master_detail
+            on_delete: cascade
           - name: seq
             type: integer
             required: true

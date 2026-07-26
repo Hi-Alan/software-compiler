@@ -58,13 +58,15 @@ Field ::= {
   type: FieldType,
   label?: String,
   required?: Boolean,            -- default: false
+  strength?: ownership_strength, -- type=reference 时；Level 2，见 §2.5.1
+  on_delete?: delete_behavior,   -- type=reference 时；Level 2
   ...                           -- type-specific & Unspecified extensions
 }
 
 FieldType ::= string | enum | reference | ...   -- see §2.4
 ```
 
-**MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 仅允许 `string | enum | reference`。
+**MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 仅允许 `string | enum | reference`。Level 2 `strength` / `on_delete` 见 §2.5.1（schema 属 implemented 波次）。
 
 ### 2.4 字段类型 `FieldType`
 
@@ -72,7 +74,7 @@ FieldType ::= string | enum | reference | ...   -- see §2.4
 |------|------|-----------|
 | `string` | — | **Specified** (Level 1) |
 | `enum` | `values: String+` | **Specified** (Level 1) |
-| `reference` | `target: EntityName` | **Specified** (Level 1) |
+| `reference` | `target: EntityName`；可选 `strength` / `on_delete`（Level 2，§2.5.1） | **Specified** (Level 1；强度位 Level 2) |
 | `money` | currency, precision | **Unspecified** — Evidence: strong (≥6 systems) |
 | `address` | — | **Unspecified** |
 | `date` / `datetime` | — | **Unspecified** |
@@ -88,10 +90,16 @@ Relation ::= {
   name: RelationName,
   type: relation_kind,
   target: EntityName,
-  ...                           -- Unspecified: ownership strength, cascade, etc.
+  strength?: ownership_strength,   -- omit → lookup；Level 2
+  on_delete?: delete_behavior,     -- 合法空间依 strength；Level 2
+  ...
 }
 
 relation_kind ::= reference | collection | many_many | ...
+
+ownership_strength ::= lookup | master_detail
+
+delete_behavior ::= restrict | set_null | cascade
 ```
 
 | 概念 | 本版本状态 |
@@ -99,9 +107,32 @@ relation_kind ::= reference | collection | many_many | ...
 | `reference` (多对一) | **Specified** (Level 1) |
 | `collection` (一对多) | **Specified** (Level 1) |
 | `many_many` | **Unspecified** — Evidence: convergent |
-| 关系属主强度（Lookup vs Master-Detail） | **Unspecified** — Decision: RFC pending (SF-03) |
+| 关系属主强度（Lookup vs Master-Detail） | **Specified** (Level 2) — [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) |
 | 实体 `display` 字段声明 | **Unspecified** — Evidence: OD-43 |
 
+#### 2.5.1 Ownership strength（Specified — RFC-0005）
+
+> **Status:** Specified by [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) (`accepted`).  
+> **Conformance:** Level 2 MUST.
+
+**EdgeCarrier：** `Field.type = reference` 与 `Relation.type = reference` 同型承载 `strength` / `on_delete`。源文本中 detail 回指常写在 `fields[]`（如 `OrderLine.order`）；master `collection` 写在 `relations[]`（如 `SalesOrder.lines`）。
+
+**路径解析：** `EntityName.edgeName.strength`（及 `.on_delete`）先查 `relations[edgeName]`，否则查 `fields[edgeName]` 且 `type = reference`。
+
+| 规则 | 级别 |
+|------|------|
+| `strength` 省略时 MUST 视为 `lookup`；Level 1 可不出现 `strength` | MUST |
+| `lookup` 合法 `on_delete`：`restrict` \| `set_null`；`master_detail`：`cascade` \| `restrict` | MUST |
+| `lookup` + `on_delete: cascade`，或 `master_detail` + `on_delete: set_null` → `KERN-REL-001` | MUST |
+| 显式 `master_detail` 而无配套强属主图像（可解析 `master-detail` Pattern 或等价完整约束）→ `PAT-003` | MUST |
+| Pattern `master-detail` Expand MUST 将 master `collection` 与 detail 回指 **两端** 标为 `master_detail`，并投影 `on_delete` | MUST |
+| 同边主张 `lookup` 与 `master_detail`，或两端强度不一致 → `PAT-CONFLICT-001` | MUST |
+| Pattern `lookup`（字典）与边强度 `lookup` 正交；业务主数据被弱引用 MUST NOT 因此获得 Pattern `lookup` | MUST |
+| Expression 受限聚合、L3-C `controlled_by_parent` 仅当边 `strength = master_detail` | MUST（门控谓词；细则见 04 / RFC-0002） |
+
+命名：BIR / CapIR 使用 snake_case 值 `master_detail`（与 Pattern 名 `master-detail` 区分）。完整规范性文本见 RFC-0005 §6。
+
+试金石：[examples/quote-to-cash/business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)；golden：[conformance/level-2/quote-to-cash/manifest.yaml](../conformance/level-2/quote-to-cash/manifest.yaml) 条目 `kernel.relation.ownership_strength`。
 ### 2.6 约束 `Constraint`
 
 ```
@@ -137,6 +168,7 @@ constraint_kind ::= required | unique | validation | ...
 |------|------|
 | `reference.target` 与 `collection.target` MUST 指向已声明 Entity | MUST |
 | `collection` ↔ `reference` 配对 SHOULD 在 Expand 阶段校验 | SHOULD |
+| Level 2：`master_detail` 配对两端强度 MUST 一致（§2.5.1）；不一致 → `PAT-CONFLICT-001` | MUST |
 
 ### 3.3 Presentation hints（Deprecated-toward-PS）
 
@@ -178,6 +210,7 @@ Kernel 构造本身无运行时求值语义。Normalize Pass 对 Kernel 的变�
 | `KERN-003` | error | reference/collection target 不存在 |
 | `KERN-004` | error | enum 字段缺少 values |
 | `KERN-005` | warning | list_columns/form_fields 引用不存在的 field |
+| `KERN-REL-001` | error | `on_delete` 不在当前 `strength` 合法空间（§2.5.1） |
 | `KERN-TARGET-001` | error | 检测到 Target 污染词汇 |
 
 ---
@@ -214,7 +247,7 @@ entities:
 | presentation hints | MAY | MAY | MAY |
 | money / 复合类型 | — | **Unspecified** | **Unspecified** |
 | many_many | — | **Unspecified** | **Unspecified** |
-| 关系属主强度 | — | **Unspecified** | **Unspecified** |
+| 关系属主强度 | — | **MUST**（§2.5.1 / RFC-0005） | **MUST** |
 | Constraint 构造 | — | **Unspecified** | **Unspecified** |
 | 实体继承 (G13) | — | — | **Unspecified** |
 
@@ -228,7 +261,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 |------|------|-----|--------|------|
 | Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | 字段类型扩展 | inventory §1 | pending | — | — |
-| 关系属主强度 | SF-03, EN-04 | pending | — | — |
+| 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
 | display 字段 | OD-43 | pending | — | — |
 | 实体继承 G13 | SN-03/04 | pending | — | — |

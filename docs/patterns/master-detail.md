@@ -1,6 +1,6 @@
 # Master-Detail Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: `proposal-draft`；Pattern Expand 仍为 `Unspecified`；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)）
 > Registry entry: [`patterns/registry/master-detail.yaml`](../../patterns/registry/master-detail.yaml)  
 > Scope: Business Pattern / structural / proposed Level 2
 
@@ -54,13 +54,14 @@ patterns:
 
 Expand 产生关系级 Capability IR：
 
-- 将 master 的 collection relation 标记为 `master_detail`；
+- 将 master 的 collection relation 标记为 `strength: master_detail`；
+- 将 detail 上指向 master 的必填 reference（`fields[].type: reference` 或 `relations[].type: reference`）同步标记为 `strength: master_detail`；
 - 确保 detail 存在一个指向 master 的必填 reference；
 - 确保 detail 存在必填整型行序字段；
-- 将 `cascade_delete: true` 投影为 `on_delete: cascade`，否则为 `restrict`；
+- 将 `cascade_delete: true` 投影为两端 `on_delete: cascade`，否则为 `restrict`；
 - 将父引用和行序字段约束加入 detail endpoint validation。
 
-当前 Capability IR schema 尚无关系强度和删除策略字段，因此 YAML 中的 `schema_extensions` 与 `expected_candidate_capability_ir` 是拟新增形状，不是当前编译器可执行输出。
+当前 Capability IR schema 尚无关系强度和删除策略字段，因此 YAML 中的 `schema_extensions` 与 `expected_candidate_capability_ir` 是拟新增形状，不是当前编译器可执行输出。Kernel 强度位已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）写入 [02-kernel §2.5.1](../../spec/02-kernel.md)。
 
 ## 参数决议
 
@@ -84,8 +85,8 @@ Expand 产生关系级 Capability IR：
 | Intent | 表达 detail 对 master 的强存在依赖和有序集合关系 |
 | Params | child、关系消歧、父引用、删除策略、行序字段 |
 | Requires | child 存在；master 有对应 collection；字段类型和目标合法 |
-| Expansion | 标记关系强度，补全父引用和行序，投影删除及校验语义 |
-| Invariants | 关系目标一致、父引用唯一且必填、行序为整数、detail 不可脱离 master |
+| Expansion | 标记 **双端** 关系强度，补全父引用和行序，投影删除及校验语义 |
+| Invariants | 关系目标一致、父引用唯一且必填、行序为整数、两端强度一致、detail 不可脱离 master |
 
 ### 与 `crud` 的组合
 
@@ -111,7 +112,7 @@ patterns:
 以下行为有明确语料证据，但还依赖其他层或专项 RFC，本草案不将其伪装为已规范：
 
 - `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master（**L3-C**；与 [`permission-propagation`](permission-propagation.md) **互斥**；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）；
-- 仅允许沿 master-detail collection 执行的受限聚合及其增量维护；
+- 沿 master-detail collection 的受限聚合**增量维护**（门控谓词「仅 `strength=master_detail`」已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) 锁定）；
 - detail 是内嵌表格、子页面还是独立页面；
 - 已存在 detail 是否允许从一个 master 改挂到另一个 master；
 - 级联删除与 soft-delete、audit-log、document-flow 的组合顺序。
@@ -134,22 +135,22 @@ patterns:
 | 核心 params | `child`（必填）；`relation`、`cascade_delete`、`line_order_field`、`controlled_by_parent`（后者 L3-C / proposed） |
 | proposed / unspecified | 聚合、改挂 master、与 soft-delete 组合序 |
 | Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003` |
-| Expansion | 声明式：标强度、补父引用/行序、投影删除语义（不可执行） |
-| Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master |
+| Expansion | 声明式：标 **双端** 强度、补父引用/行序、投影删除语义（不可执行） |
+| Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master、两端 `strength` 一致 |
 | Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥** |
 | render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds` |
 
-**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)。
+**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
 
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |
 |---|---|
 | Pattern inventory 与状态 | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
-| 关系强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md)；纪律草案 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) |
+| 关系强度（Specified） | [`spec/02-kernel.md` §2.5.1](../../spec/02-kernel.md)；[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) `accepted` |
 | 声明式操作草案 | [`docs/extension-mechanism.md`](../extension-mechanism.md) |
 | 多系统收敛证据 | [`corpus/inventory.md`](../../corpus/inventory.md) |
 | Quote-to-Cash 参数蓝本 | [`examples/quote-to-cash/business.ir.normalized.yaml`](../../examples/quote-to-cash/business.ir.normalized.yaml) |
 | Pending Level 2 断言 | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) |
 
-当前 `internal/pattern` Registry 只登记 `crud`，BIR loader 也只接受字符串形式的 `crud`。因此本 Pattern Spec 暂不接入编译器，需先完成关系强度 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)、扩展 BIR/Capability IR schema，并实现 Expand 与 conformance golden。
+当前 `internal/pattern` Registry 只登记 `crud`，BIR loader 也只接受字符串形式的 `crud`。因此本 Pattern Spec 暂不接入编译器；Kernel 强度位已 Specified，仍需扩展 BIR/Capability IR schema，并实现 Expand 与 conformance golden（`implemented` 波次）。

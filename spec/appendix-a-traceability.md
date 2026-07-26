@@ -38,7 +38,7 @@
 | `kernel.relation.collection` | [02-kernel §2.5](02-kernel.md) | specified | convergent | — | business.ir.schema.yaml | testdata/crm/ |
 | `kernel.field.money` | [02-kernel §2.4](02-kernel.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `kernel.relation.many_many` | [02-kernel §2.5](02-kernel.md) | unspecified | convergent | pending | — | — |
-| `kernel.relation.ownership_strength` | [02-kernel §2.5](02-kernel.md) | unspecified | SF-03, EN-04 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `kernel.relation.ownership_strength` | [02-kernel §2.5.1](02-kernel.md) | specified | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | EdgeCarrier strength + on_delete；Field.reference ≡ Relation.reference | conformance/level-2/quote-to-cash/manifest.yaml |
 | `kernel.entity.display_field` | [02-kernel §2.5](02-kernel.md) | unspecified | OD-43 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `kernel.constraint.unique` | [02-kernel §2.6](02-kernel.md) | unspecified | OD-10, DL-09 | pending | — | — |
 | `kernel.inheritance` | [02-kernel §2.2](02-kernel.md) | unspecified | SN-03, SN-04 | pending (G13) | — | — |
@@ -51,7 +51,7 @@
 | concept_id | spec_section | spec_status | corpus | rfc | schema | test |
 |------------|--------------|-------------|--------|-----|--------|------|
 | `pattern.crud` | [03-patterns §4.1](03-patterns.md) | specified | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
-| `pattern.master_detail` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.master_detail` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；强度位见 RFC-0005 | strong | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（Kernel） | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.lifecycle` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.approval` | [03-patterns §3.3](03-patterns.md) | unspecified | strong, WD-20~25 | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
 | `pattern.ownership` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
@@ -73,7 +73,7 @@
 | `expr.language.core` | [04-expressions §2](04-expressions.md) | unspecified | SF-10, WD-10 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `expr.unified_use_sites` | [04-expressions §3.4](04-expressions.md) | unspecified | SF-11, SN-11, WD-11 | pending | — | — |
 | `expr.path_traversal` | [04-expressions §2](04-expressions.md) | unspecified | SF-10, WD-12 | pending | — | — |
-| `expr.aggregate.master_detail` | [04-expressions §2](04-expressions.md) | unspecified | SF-13 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `expr.aggregate.master_detail` | [04-expressions §2](04-expressions.md) | specified（门控谓词）；增量细则 unspecified | SF-13 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | 仅 `strength=master_detail` | conformance/level-2/quote-to-cash/manifest.yaml |
 | `expr.validation_triple` | [04-expressions §2](04-expressions.md) | unspecified | SF-12 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `expr.computed.readonly` | [04-expressions §2](04-expressions.md) | unspecified | SF-11, SN-10 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `expr.lint.depth` | [04-expressions §3.3](04-expressions.md) | unspecified | SF-15, WD-13 | pending | — | — |
