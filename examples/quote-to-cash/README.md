@@ -171,7 +171,7 @@ flowchart LR
 | 头表 Σ 行合计 | SF-13, OD-09a | 04-expressions | unspecified |
 | 编号器 | EN-07, OD-27 | 03-patterns sequence | unspecified |
 | 价格快照 | DL-05, MD-12 | 03-patterns snapshot | unspecified |
-| 权限组合代数（OR / monotone） | SF-20, OD-32, SN-20 | [RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) | draft |
+| 权限组合代数（OR / monotone） | SF-20, OD-32, SN-20 | [RFC-0001](../../docs/rfcs/RFC-0001-permission-composition-algebra.md) | accepted |
 | 部门经理 org-scope 读 | OD-31, WD-31 | 03-patterns org-scope | unspecified |
 | 销售助理实例共享 | PD-32, SF-23 | G10 / sharing | unspecified |
 | 总经理租户级读 | EP-13 | 03-patterns rbac | unspecified |

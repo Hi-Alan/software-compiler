@@ -33,8 +33,8 @@
 
 | ID | 主题 | 证据 | 规范落点 | RFC | 优先级 |
 |----|------|------|---------|-----|--------|
-| **X1** | 权限组合代数选型 | OD-32, SF-20, SN-20 | 03-patterns (权限族) | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `draft` | P0 |
-| **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | pending | P0 |
+| **X1** | 权限组合代数选型 | OD-32, SF-20, SN-20 | 03-patterns (权限族) | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted` | P0 |
+| **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `draft` | P0 |
 | **X3** | ownership 是否 Kernel 内建 | SF-06, SN-32 | 02-kernel vs 03 | pending | P1 |
 | **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
@@ -168,11 +168,35 @@ embedded → 默认 admin: off
 | Salesforce (SF-20) | 底线 + 单调放开 |
 | ServiceNow (SN-20) | ACL 间 OR，字段先于表 |
 
-**RFC：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`draft`）——推荐采纳 SF 风格 **monotone relaxation + OR of grants**；拒绝 per-entity 可配置代数作为 Level 2 默认。
+**RFC：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）——采纳 SF 风格 **monotone relaxation + OR of grants**；拒绝 per-entity 可配置代数作为 Level 2 默认；State/WSB 只能收紧与 grant OR 分层合取。
 
 **试金石：** [examples/quote-to-cash](../examples/quote-to-cash/README.md) 规则 7/12/13/14；conformance 条目 `expr.permission.composition_algebra`。
 
-**当前规范状态：** 仍为 Unspecified until RFC `accepted`。Proposed 文本见 [03-patterns.md §3.2.1](03-patterns.md)。
+**当前规范状态：** Specified（Level 2 MUST）。规范性文本见 [03-patterns.md §3.2.1](03-patterns.md)。
+
+---
+
+## 6b. X2 — 关系属主强度
+
+**问题：** BIR `Relation` 是否需要显式属主强度位（弱引用 Lookup vs 强属主 Master-Detail）？强度如何与 Pattern、删除策略、聚合门控、L3-C 交互？
+
+| 样本 | 模型 |
+|------|------|
+| Salesforce (SF-03) | Lookup（弱）vs Master-Detail（强：级联、权限随父、roll-up 门控） |
+| ERPNext (EN-04) | Child DocType 依附父；`idx` 行序 |
+| Dolibarr (DL-04) | 头行表对（如 commande / commandedet） |
+
+**候选路线：**
+
+1. Kernel `Relation.strength ∈ { lookup, master_detail }` + Pattern Expand（强属主图像）；
+2. 仅 Pattern、无 Kernel 位；
+3. L2 引入第三档及以上强度枚举。
+
+**RFC：** [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（`draft`）——提案采纳路线 1；缺省 `lookup`；双端配对；拒绝路线 2/3 作为 Level 2 默认。
+
+**试金石：** [examples/quote-to-cash](../examples/quote-to-cash/) normalized IR；conformance 条目 `kernel.relation.ownership_strength`。
+
+**当前规范状态：** Unspecified（至 RFC accept 并写入 [02-kernel.md §2.5](02-kernel.md)）。
 
 ---
 
@@ -209,7 +233,7 @@ embedded → 默认 admin: off
 
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
-| P0 | 阻塞 Level 2/3 语义定义 | X1, X2, X7, G1, G2 |
+| P0 | 阻塞 Level 2/3 语义定义 | X2, X7, G1, G2 |
 | P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, G15, X3, X4, X6 |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |

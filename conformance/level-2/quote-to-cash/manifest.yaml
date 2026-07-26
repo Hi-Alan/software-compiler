@@ -147,8 +147,8 @@ tests:
     matrix: conformance/level-2/quote-to-cash/permission-matrix.yaml
     rfc: docs/rfcs/RFC-0001-permission-composition-algebra.md
     corpus: [SF-20, OD-32, SN-20]
-    spec: spec/03-patterns.md#321-permission-compositionproposed--rfc-0001
-    status: pending_rfc_accept
+    spec: spec/03-patterns.md#321-permission-composition-specified--rfc-0001
+    status: pending_expand
     notes: |
-      RFC-0001 draft. Executable after Expand Pass + RFC accepted.
+      RFC-0001 accepted. Executable after Level 2 Expand Pass.
       Matrix encodes quote-to-cash rules 7/12/13/14.

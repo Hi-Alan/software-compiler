@@ -63,7 +63,7 @@ go test ./internal/compile/ -run TestLowerQuoteToCashGolden -v
 
 | RFC | Closes | Status | Conformance hook |
 |-----|--------|--------|------------------|
-| [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) | X1 权限组合代数 | draft | [permission-matrix.yaml](level-2/quote-to-cash/permission-matrix.yaml) |
+| [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) | X1 权限组合代数 | accepted | [permission-matrix.yaml](level-2/quote-to-cash/permission-matrix.yaml) |
 
 ## 与 testdata/crm 的关系
 

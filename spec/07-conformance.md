@@ -55,7 +55,7 @@ flowchart TD
 - 多对多、关系属主强度、唯一约束、display 声明
 - Expression 层（含 master-detail 门控聚合）
 - 权限族：ownership / org-scope / rbac / field-security / **sharing**（G10）
-- **权限组合代数：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`draft`，拟 monotone relaxation）
+- **权限组合代数：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）— Level 2 MUST：monotone relaxation + OR of grants；见 [03-patterns §3.2.1](03-patterns.md)
 - lifecycle + master-detail + lookup + tree
 
 来源：[corpus/inventory.md §6.1](../corpus/inventory.md)。

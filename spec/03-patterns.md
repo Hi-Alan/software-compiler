@@ -72,20 +72,41 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 组合代数（informative 摘要；权限族细则见 §3.2.1）：
 
 1. **展开有序：** 结构族 → 流程族 → 权限族 → 协作/数据/分析族；
-2. **交互显式化：** 两 Pattern 对同一 IR 构造有冲突主张时，MUST 存在交互规则；
+2. **交互显式化：** 两 Pattern 对同一 IR 构造有冲突主张时，MUST 存在交互规则（权限族见 §3.2.1）；
 3. **冲突即错误：** 无交互规则可解的冲突 MUST 报 `PAT-CONFLICT-001`；
 4. **不变量合取：** 组合后 MUST 满足所有成员 Pattern 的 Invariants。
 
 完整规则：[theory/POEA.md §4](../theory/POEA.md)。
 
-#### 3.2.1 Permission composition（Proposed — RFC-0001）
+#### 3.2.1 Permission composition（Specified — RFC-0001）
 
-> **Status:** Proposed by [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`draft`).  
-> **Not normative until RFC status is `accepted`.** Until then this subsection is **Unspecified in this version** for conformance purposes.
+> **Status:** Specified by [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`accepted`).  
+> **Conformance:** Level 2 MUST.
 
-拟采纳模型：**单调放开（monotone relaxation）** —— 记录级权限 Pattern 展开为 grant 谓词，同操作下取 **OR**；新增 Pattern MUST NOT 收紧既有访问。字段级 `field-security` 与记录级访问正交。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`draft`）。
+**模型：单调放开（monotone relaxation）。**
 
-试金石案例：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)。诊断码草案：`PAT-PERM-001` … `PAT-PERM-003`（见 RFC §6.6）。
+```
+allowed_grants(op, r, u) ⇔ ∨_i P_i(op, r, u)   # 已声明的记录级 grant Pattern
+
+effective(op, r, u [, attrs]) ⇔
+    State.allows(op, r)
+  ∧  WSB.allows(op, r, attrs?)                 # 若启用；细节 RFC-0002
+  ∧  allowed_grants(op, r, u)
+
+可见字段值 ⇔ effective(read, r, u) ∧ field_readable(f, u)
+```
+
+| 规则 | 级别 |
+|------|------|
+| 记录级 grant 同操作取 **OR**；新增 grant MUST NOT 使 `allowed_grants` 对既有 `(op,r,u)` 从 true→false | MUST |
+| State / WSB **只能收紧** `effective`，不得伪装成记录级 deny | MUST |
+| field-security 与记录级正交；不得用字段 ACL 实现记录过滤，反之亦然 | MUST |
+| 无任何记录级权限 Pattern → 访问语义 Unspecified；Validate SHOULD `PAT-PERM-002`；Target MUST 文档化默认 | SHOULD / Unspecified |
+| grant 参数/展开含 deny、except、revoke 形收紧 → `PAT-PERM-001`；field-security 耦合记录过滤 → `PAT-PERM-003` | MUST |
+
+Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing、rbac-wide、stakeholder、permission-propagation。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（可仍为 `draft`）。
+
+试金石：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)；golden：[conformance/level-2/quote-to-cash/permission-matrix.yaml](../conformance/level-2/quote-to-cash/permission-matrix.yaml)。完整规范性文本见 RFC-0001 §6。
 
 ### 3.3 已登记 Pattern（inventory 摘要）
 

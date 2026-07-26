@@ -175,14 +175,14 @@ patterns:
 | Composition | 可与 [`tree`](tree.md) 组合；≠ 业务主数据上的 lookup Relation |
 | render_touches | `relation_strengths: [lookup]`；`catalog_roles`；`delete_behaviors` |
 
-**写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注。
+**写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注；强度位见 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)。
 
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |
 |---|---|
 | Pattern inventory 与状态 | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
-| 关系属主强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md) |
+| 关系属主强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md)；纪律草案 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) |
 | 字典表基础设施证据 | [`corpus/systems/dolibarr.md`](../../corpus/systems/dolibarr.md) DL-06 |
 | 枚举 vs 字典判据 | [`corpus/systems/odoo.md`](../../corpus/systems/odoo.md) OD-07 |
 | 弱引用强度对照 | [`corpus/systems/salesforce.md`](../../corpus/systems/salesforce.md) SF-03 |
@@ -191,4 +191,4 @@ patterns:
 | 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
 | 层级目录组合 | [`docs/patterns/tree.md`](tree.md) |
 
-当前 `internal/pattern` Registry 只登记 `crud`。本 Pattern Spec 暂不接入编译器；需与关系强度 RFC 一并推进 BIR/Capability IR 扩展、Expand 与 conformance。
+当前 `internal/pattern` Registry 只登记 `crud`。本 Pattern Spec 暂不接入编译器；需与关系强度 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) 一并推进 BIR/Capability IR 扩展、Expand 与 conformance。

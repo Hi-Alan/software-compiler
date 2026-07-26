@@ -231,7 +231,7 @@ Golden 对齐：`packages/sra-schema/golden/l3-propagation-parent.yaml`、`wsb-l
 | — | WSB 完整 BIR 参数语法 | org-scope / 后续短 RFC |
 | — | 多跳 L3-P 深度 | permission-propagation unspecified |
 | — | L2-D 是否拆独立 Pattern | 待语料；本 RFC 默认不拆 |
-| X2 | Lookup vs Master-Detail 强度 | appendix-b；L3-C 依赖其落地 |
+| X2 | Lookup vs Master-Detail 强度 | [RFC-0005](RFC-0005-relation-ownership-strength.md) `draft`；L3-C 依赖其落地 |
 
 ---
 

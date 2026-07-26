@@ -1,11 +1,11 @@
 # Permission read matrix — quote-to-cash (RFC-0001)
 
 > **Status:** pending executable — runner awaits Level 2 Expand  
-> **RFC:** [RFC-0001](../../../docs/rfcs/RFC-0001-permission-composition-algebra.md)  
+> **RFC:** [RFC-0001](../../../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`accepted`)  
 > **Model:** `monotone_relaxation` (OR of grants)  
 > **Source IR:** [examples/quote-to-cash/business.ir.normalized.yaml](../../../examples/quote-to-cash/business.ir.normalized.yaml)
 
-本文件承载 RFC-0001 §10.1 的 golden 矩阵。Accept 且 Expand Pass 落地后，由 conformance runner 执行。
+本文件承载 RFC-0001 §10.1 的 golden 矩阵。Expand Pass 落地后，由 conformance runner 执行。
 
 ## Algebra
 

@@ -160,7 +160,7 @@ Evidence: SF-10, WD-11 (convergent, ≥2 systems)
 待裁决或已裁决事项引用 RFC 时使用：
 
 ```
-Decision: [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (draft) — see appendix-b-open-decisions.md §X1
+Decision: [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (accepted) — see appendix-b-open-decisions.md §X1
 ```
 
 RFC 编号、状态与落点统一登记在 [appendix-b-open-decisions.md](appendix-b-open-decisions.md) 与 [08-versioning-and-evolution.md](08-versioning-and-evolution.md)。存放目录：[docs/rfcs/](../docs/rfcs/README.md)。

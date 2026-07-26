@@ -62,7 +62,7 @@
 | `pattern.permission_propagation` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent（SRA L3-P） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) draft | — | packages/sra-schema/golden/l3-propagation-parent.yaml（informative） |
 | `pattern.sequence` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
 | `pattern.sla_escalation` | [03-patterns §3.3](03-patterns.md) | unspecified | SN-33 | pending | — | — |
-| `pattern.composition_algebra` | [03-patterns §3.2](03-patterns.md) | unspecified | POEA §4 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.composition_algebra` | [03-patterns §3.2](03-patterns.md) | specified（权限细则见 §3.2.1） | POEA §4 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | — | conformance/level-2/quote-to-cash/manifest.yaml |
 
 ---
 
@@ -98,7 +98,7 @@
 
 | concept_id | spec_section | spec_status | corpus | rfc | notes |
 |------------|--------------|-------------|--------|-----|-------|
-| `perm.composition_algebra` | [03 §3.2.1](03-patterns.md) | partial (proposed) | OD-32, SF-20, SN-20 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) draft | monotone relaxation；accept 后改 specified |
+| `perm.composition_algebra` | [03 §3.2.1](03-patterns.md) | specified | OD-32, SF-20, SN-20 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | monotone relaxation + OR of grants；effective = State ∧ WSB ∧ allowed_grants |
 | `perm.ownership_kernel_vs_pattern` | — | unspecified | SF-06 | pending | — |
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |

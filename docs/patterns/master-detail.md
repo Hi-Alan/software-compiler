@@ -139,17 +139,17 @@ patterns:
 | Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥** |
 | render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds` |
 
-**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** RFC。
+**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)。
 
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |
 |---|---|
 | Pattern inventory 与状态 | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
-| 关系强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md) |
+| 关系强度仍未规范 | [`spec/02-kernel.md`](../../spec/02-kernel.md)；纪律草案 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) |
 | 声明式操作草案 | [`docs/extension-mechanism.md`](../extension-mechanism.md) |
 | 多系统收敛证据 | [`corpus/inventory.md`](../../corpus/inventory.md) |
 | Quote-to-Cash 参数蓝本 | [`examples/quote-to-cash/business.ir.normalized.yaml`](../../examples/quote-to-cash/business.ir.normalized.yaml) |
 | Pending Level 2 断言 | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) |
 
-当前 `internal/pattern` Registry 只登记 `crud`，BIR loader 也只接受字符串形式的 `crud`。因此本 Pattern Spec 暂不接入编译器，需先完成关系强度 RFC、扩展 BIR/Capability IR schema，并实现 Expand 与 conformance golden。
+当前 `internal/pattern` Registry 只登记 `crud`，BIR loader 也只接受字符串形式的 `crud`。因此本 Pattern Spec 暂不接入编译器，需先完成关系强度 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)、扩展 BIR/Capability IR schema，并实现 Expand 与 conformance golden。
