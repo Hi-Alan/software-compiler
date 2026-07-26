@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/org-scope.yaml`](../../patterns/registry/org-scope.yaml)  
 > Scope: Business Pattern / access / proposed Level 2
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| 维度字段（`via`）、角色→谓词形状、授予动作 | `managed_orgs` 成员集、记录上的组织槽取值 |
+
+管辖集如何算出属身份/Target，不进本 Pattern Expansion。
+
 ## 应用场景
 
 `org-scope` 表达「记录挂在某个组织/维度槽位上，用户管辖组织集覆盖该槽位时，获得一组记录级权限」。典型说法是「部门经理可查看本部门所有报价/订单」（OD-31、WD-31、Quote-to-Cash 规则 12），维度字段常名 `sales_org` / `department_id`。
@@ -254,6 +262,23 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 - 空 `managed_orgs` 时：本源不授予，其它源仍可 OR（与 ownership 空属主对称）；
 - 与 `assignment` / 组织调岗导致管辖集变更的审计；
 - WSB `write_scope` 完整参数语法（纪律已见 RFC-0002）。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 组织维度字段、角色→谓词形状；`managed_orgs` 成员 ∈ 运行时/身份 |
+| 核心 params | `roles[]`（role + predicate）；可选 `via` / `include_subtree` |
+| proposed / unspecified | 多维 via；WSB 完整语法（纪律见 RFC-0002） |
+| Requires | 宿主 Entity；谓词引用字段可解析；常依赖 tree(组织) |
+| Expansion | 记录级 org grant；查询改写意图 |
+| Invariants | 只放开不收紧；≠ 一任务多部门岗位（→ stakeholder） |
+| Composition | 与 ownership/sharing **OR**；写侧 WSB 横切（非 OR） |
+| render_touches | `fields: [org_dimension_reference]`；`grants`；`grant_compose` |
+
+**写 schema 候选枚举：** `predicate`/`expression`；角色码为 string（产品词表）。
 
 ## 追溯与实现状态
 

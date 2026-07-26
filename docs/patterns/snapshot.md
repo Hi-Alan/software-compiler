@@ -307,6 +307,23 @@ OrderLine.terms_live → Product.service_terms
 - 同一宿主多个 snapshot 实例（不同 `scope` / 状态）的组合测试矩阵；
 - 制品 hash 算法、压缩、无引用 GC、物理 COW——**纯 Target**，本 Pattern 只要求不可变 + 可按内容共享。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `fields` / `scope` / `on_state` / artifacts 形状；冻结值 ∈ 运行时 |
+| 核心 params | 触发态与冻结字段集；两档 inline / artifact |
+| proposed / unspecified | on_create；与 document-flow 顺序 |
+| Requires | `on_state` ∈ 宿主 lifecycle.states；scope 若有须 master-detail |
+| Expansion | 进入状态时冻结副作用意图 |
+| Invariants | ≠ Σ 聚合、≠ audit-log、≠ 活链 |
+| Composition | 钉 lifecycle；行 scope ↔ master-detail |
+| render_touches | `fields: [snapshot_frozen, snapshot_artifact_ref]` |
+
+**写 schema 候选枚举：** `on_state: string`（∈ states）；artifact 捕获模式枚举以 YAML 为准。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

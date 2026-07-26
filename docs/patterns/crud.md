@@ -4,6 +4,10 @@
 > Registry entry: [`patterns/registry/crud.yaml`](../../patterns/registry/crud.yaml)  
 > Scope: Business Pattern / structural
 
+## BIR 包络 vs 运行时（§1.5）
+
+`crud` 无业务数据槽：BIR 仅声明「启用标准访问面」。记录内容与删除物理策略（hard/soft）属运行时 / 其他 Pattern；见文末 Schema 前资料。
+
 ## 应用场景
 
 `crud` 适用于需要为业务实体提供基础维护入口的场景，例如后台管理、主数据维护，以及订单、客户、联系人等业务对象的基础数据操作。它解决的是“让一个已经定义好字段的实体可被标准方式访问和维护”，不负责表达实体自身的业务流程。
@@ -103,13 +107,30 @@ patterns: [crud]
 
 `expansion.operations` 使用封闭的声明式操作名。它们是候选规范词汇，不是可执行脚本，也不允许携带目标框架代码。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 无业务运行时数据槽；实例即「启用标准访问面」 |
+| 核心 params | `{}`；非空 params → 未来 `PAT-002` |
+| proposed / unspecified | `deletion_semantics`（hard vs soft） |
+| Requires | 宿主 Entity 且 `fields` ≥ 1 → `PAT-003` |
+| Expansion | **可执行**（Go）；声明式 ops 与实现对齐 |
+| Invariants | 动作可追溯、动作集封闭、同宿主、幂等片段 |
+| Composition | 被 lifecycle/approval/权限族收窄或叠加；无互斥对 |
+| render_touches | `actions`: list/create/get/update/delete；`page_kinds`: list/form |
+
+**写 schema 候选枚举：** `CrudAction`；`page_kinds ∈ {list, form}`。规范字段名 **`render_touches`**（非 `touches`）。
+
 ## 与当前实现的对应关系
 
 | 规范内容 | 当前来源 |
 |---|---|
 | Pattern 抽象语法与 `crud` 语义 | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
 | Expand 行为和命名规则 | [`internal/pattern/crud.go`](../../internal/pattern/crud.go) |
-| Pattern 到 Target 的 touches | [`internal/pattern/contract.go`](../../internal/pattern/contract.go) |
+| Pattern 到 Target 的 `render_touches`（历史称 touches） | [`internal/pattern/contract.go`](../../internal/pattern/contract.go) |
 | Capability IR 字段形状 | [`schemas/capability.ir.schema.yaml`](../../schemas/capability.ir.schema.yaml) |
 | Level 1 可执行示例 | [`examples/crm/business.ir.yaml`](../../examples/crm/business.ir.yaml) |
 

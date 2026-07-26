@@ -192,6 +192,23 @@ sharing:
 - 分享与 master-detail 子行是否自动继承（Target / L3 交界；按岗传导见 [`permission-propagation`](permission-propagation.md)；纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）；
 - G10 升格为规范 MUST 的 RFC 时机（appendix-b 仍 pending）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `via` 实体 + `predicate` 形状；分享行 ∈ 运行时 |
+| 核心 params | `via`；`predicate` |
+| proposed / unspecified | 组分享/访问级别；子行继承 |
+| Requires | via 可解析；predicate 形状合法 |
+| Expansion | 记录级例外 grant（OR） |
+| Invariants | 不冒充 org-scope / stakeholder |
+| Composition | G10；与 ownership/org-scope **OR**（RFC-0001） |
+| render_touches | `fields: [record_level_sharing]` |
+
+**写 schema 候选枚举：** `predicate` type = `expression`。禁止 params 内 `seed_users`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

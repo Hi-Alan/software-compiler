@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/lookup.yaml`](../../patterns/registry/lookup.yaml)  
 > Scope: Business Pattern / structural / proposed Level 2
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| 宿主为目录实体的角色、`display_field`、入站弱引用删除策略 | 目录行内容；业务单上的引用 id |
+
+引用方**不**挂本 Pattern，只用 Relation 强度 `lookup`（双轴见下）。
+
 ## 应用场景
 
 `lookup` 是基础设施级 Pattern：表达「低频变更、可运行时维护、供多处引用的目录数据」。典型对象是付款条件、付款方式、币种、计量单位、国家/省份、运输方式等字典表（Dolibarr 的 `llx_c_*` 族，见 DL-06）。
@@ -151,6 +159,23 @@ patterns:
 字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
 
 候选集过滤属于 Expression（声明式）或 Escape（脚本级）；本 Pattern 最多预留谓词参数挂点，不把过滤语义做进 Expansion 必选部分。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 宿主为**目录实体**的角色 + `display_field` / 删除策略；引用方用 Kernel Relation 强度 `lookup`，不挂本 Pattern |
+| 核心 params | `display_field`；入站删除策略（restrict / set_null） |
+| proposed / unspecified | SN-06 候选集过滤；多语言 display |
+| Requires | 宿主 Entity；可解析 display 字段 |
+| Expansion | 标 catalog 角色、固定弱引用强度与删除策略 |
+| Invariants | 非强属主；同关系上不可与 master-detail 并存 |
+| Composition | 可与 [`tree`](tree.md) 组合；≠ 业务主数据上的 lookup Relation |
+| render_touches | `relation_strengths: [lookup]`；`catalog_roles`；`delete_behaviors` |
+
+**写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注。
 
 ## 追溯与实现状态
 

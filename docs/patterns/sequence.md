@@ -306,6 +306,23 @@ mask: "ACME-{YYYY}-{SEQ:5}"
 - 同一实体多个 sequence 字段的完整组合测试矩阵；
 - `config_posture` 根字段 vs Target 默认的优先级（与 FLS / X7 同槽）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `field` / mask / reset / `allocate_on` / admin；计数器值 ∈ 运行时 |
+| 核心 params | `field` 必填；mask/reset 视 posture |
+| proposed / unspecified | 临时号；多公司维度键形状 |
+| Requires | 字段存在；`allocate_on.action` 时须 lifecycle 含该 action |
+| Expansion | 取号副作用意图；overlay 面 |
+| Invariants | 非 surrogate PK；未知 mask token 拒绝 |
+| Composition | 与 lifecycle 挂 `allocate_on`；≠ document-flow |
+| render_touches | `fields: [sequence_number]` |
+
+**写 schema 候选枚举：** mask token **本版已封闭**（见参数决议）；`allocate_on ∈ {create} ∪ {action: name}`；`admin ∈ {overlay, off}`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

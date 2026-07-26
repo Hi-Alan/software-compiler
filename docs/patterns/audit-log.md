@@ -186,6 +186,23 @@ Workday（WD-03）把时间拆成两根轴；本 Pattern **只覆盖其中一根
 - 审计行本身的读权限（常另走 rbac / 敏感域）；
 - `events` 枚举的正式封闭集。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 启用留痕；`events` / `field_level`；审计行 ∈ 运行时 |
+| 核心 params | 均可选；无参合法 |
+| proposed / unspecified | `events` 正式封闭集；失败尝试是否必记 |
+| Requires | 宿主 Entity |
+| Expansion | 投影 audit_trail 意图；与 approval 合并事件 |
+| Invariants | 不授权；≠ ledger / snapshot / G14 |
+| Composition | 协作族；approval 可自动提议合挂 |
+| render_touches | `fields: [audit_trail]` |
+
+**写 schema 候选枚举：** `events ⊆ {create, update, delete, state_change}`（可扩展）；`field_level: boolean`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

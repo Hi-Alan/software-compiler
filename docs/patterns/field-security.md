@@ -250,6 +250,23 @@ readable_by: [finance, general_manager]
 - 与报表 / 导出通道是否强制同源 FLS（从业要求倾向「是」，Target 须可测）；
 - WD-32 派生规则的形式化。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 字段→角色可读/可写（及 floor/ceiling/admin）；租户矩阵终态视 `config_posture` |
+| 核心 params | `fields[]`；可选 `read_implies_write` |
+| proposed / unspecified | security domain；floor/ceiling 正式 schema；API 未授权表现 |
+| Requires | fields 非空；每项至少 readable_by 或 writable_by；字段存在 |
+| Expansion | 注入 field_grants 包络；overlay 面意图 |
+| Invariants | 正交记录 grant；不可读者不可写；不替代对象 rbac |
+| Composition | 与 lifecycle `field_rules` 合取取严；WD-32 派生待 RFC |
+| render_touches | `fields: [field_level_security]` |
+
+**写 schema 候选枚举：** `admin ∈ {overlay, off}`；`config_posture ∈ {product, embedded}`（根字段，非本 Pattern 独有）。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

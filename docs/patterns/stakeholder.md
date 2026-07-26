@@ -225,6 +225,23 @@ stakeholder:
 - `predicate` 表达式方言与静态检查；`l1_roles` 与 rbac 角色词汇的正式绑定；
 - 若语料证明推导规则常独立于显式任命且 Requires 冲突难合，再评估拆 `derived-stakeholder`（本版不拆）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 岗位字典、`derived` / `org_edge_matrix`、可选 grant；任命边 ∈ 运行时 |
+| 核心 params | `roles[]`（含 cardinality）；可选 L2-D 块 |
+| proposed / unspecified | 岗→abilities DSL；拆 derived-stakeholder（本版不拆） |
+| Requires | roles 合法；derived/matrix 引用 ∈ roles |
+| Expansion | 投影字典/边/推导；任命动作；不绑唯一 Target |
+| Invariants | ≠ ownership 单槽；≠ assignment 同质 multi；不写具体用户 |
+| Composition | 被 permission-propagation 消费；与 rbac 合取 |
+| render_touches | `fields: [stakeholder_roles]`；可选 grants |
+
+**写 schema 候选枚举：** `cardinality ∈ {single, multi}`（以文档/YAML 为准）；`subject_types` 候选含 `user`/`org`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

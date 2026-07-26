@@ -338,6 +338,23 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 - 与 soft-delete 归档导出的组合矩阵；
 - Q2C / conformance 挂点（本版无样例实体挂载）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | directions / match_on / fields / ceiling；作业与文件 ∈ 运行时 |
+| 核心 params | `directions`；`match_on`；可选 ceiling |
+| proposed / unspecified | 部分成功默认；联表导入语法 |
+| Requires | 宿主 Entity；match_on 字段存在 |
+| Expansion | import/export 动作 + job/模板意图 |
+| Invariants | 校验同源；sync 须显式 ceiling；禁止无作用域硬删 |
+| Composition | 权限走 rbac/FLS；UI 壳属 Interaction |
+| render_touches | `fields: [import_export_exchange, import_export_job]` |
+
+**写 schema 候选枚举：** `directions ⊆ {import, export}`；`write_modes` 候选含 `create`/`upsert`/`sync`（ceiling 控制）。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

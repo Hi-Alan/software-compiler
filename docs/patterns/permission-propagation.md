@@ -183,6 +183,23 @@ rules:
 - `via` 多态 / 多字段关联；
 - 与 sharing「子行是否继承父分享」的交界（sharing 草案已标 unspecified）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `rules[]`：from / via / role → actions；任命仍在源侧运行时 |
+| 核心 params | `rules[]` |
+| proposed / unspecified | 多跳深度；via 多态 |
+| Requires | from/via 可解析；非 L3-C |
+| Expansion | 传导记录 grant（OR）；集合化 list 标注 |
+| Invariants | 只放开；与 `controlled_by_parent` **互斥** |
+| Composition | 纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| render_touches | `fields: [record_level_propagation]`；`grants`；`grant_compose` |
+
+**写 schema 候选枚举：** `conflicts_with: [master-detail.controlled_by_parent]`（机器字段候选）。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

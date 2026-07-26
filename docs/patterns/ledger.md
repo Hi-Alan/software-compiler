@@ -255,6 +255,23 @@ PR / done   → receive(+q on_hand)
 - lifecycle `on_state` 钉过账的正式参数语法；
 - Repost 算法——**纯 Target**（G15）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。POEA 正文已列为数据族（非「未入库」）。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | balance_key、桶集、事件→增量矩阵、posting_order；余额数值 ∈ 运行时 |
+| 核心 params | 见参数决议 / RFC-0003 |
+| proposed / unspecified | 预算特化；TTL 预占；projected MUST |
+| Requires | 非空 balance_key；桶覆盖最小集；事件有向量 |
+| Expansion | HardJournal + 桶字段 + 过账/软承诺动作 |
+| Invariants | I1–I5；≠ Σ / snapshot / audit / document-flow |
+| Composition | 可钉 lifecycle；Repost ∈ Target（G15） |
+| render_touches | `fields: [ledger_journal, ledger_balance, ledger_post]` |
+
+**写 schema 候选枚举：** canonical 桶名（YAML/RFC）；硬/软事件集；`posting_order` 枚举候选。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

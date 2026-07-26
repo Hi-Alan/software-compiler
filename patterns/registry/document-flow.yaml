@@ -6,7 +6,8 @@ version: "0.1.0-draft"
 status: proposal-draft
 normative_status: unspecified
 layer: business
-category: flow
+# POEA 六族：data（单据派生）。勿用已弃用的 category: flow — 见 docs/patterns/schema-prep-open-questions.md T1/T2
+category: data
 conformance_level: 3
 evidence_strength: convergent
 

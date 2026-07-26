@@ -263,6 +263,23 @@ assignment:
 - `multiplicity: multi` 的具体存储 DSL（集合字段 vs 中间表）；
 - 与组织调岗导致受派失效的审计。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `mode` / 字段 / multiplicity / claim_own_created；当前受派人 ∈ 运行时 |
+| 核心 params | `mode`、`field`；`allow_group`；`multiplicity`；`claim_own_created` |
+| proposed / unspecified | 条件派单 DSL；multi 存储形态 |
+| Requires | 字段合法；与 ownership 单槽冲突时 `PAT-003` |
+| Expansion | 注入 assign/reassign（claim 扩展）动作意图 |
+| Invariants | ≠ stakeholder 异质岗；不替代 ownership grant |
+| Composition | 可写 owner 槽；SoD 与 claim_own_created |
+| render_touches | `fields: [assignment_actions]` |
+
+**写 schema 候选枚举：** `mode ∈ {reassign_owner, assignee_field}`；`multiplicity ∈ {single, multi}`；`claim_own_created ∈ {deny, allow, tenant}`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

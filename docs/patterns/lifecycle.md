@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/lifecycle.yaml`](../../patterns/registry/lifecycle.yaml)  
 > Scope: Business Pattern / behavioral / proposed Level 2
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| `field` / `states` / `initial` / `transitions` / `field_rules` | 记录当前状态值、谁触发了哪次变迁 |
+
+状态词汇由建模者声明，规范不强制「三态公约数」。
+
 ## 应用场景
 
 `lifecycle` 表达实体上的**单字段状态机**：封闭状态集、显式变迁、可选的按状态字段约束。典型对象是报价/订单/发票单据状态（OD-20、DL-20、EN-20），以及 CRM 中带推进动作的阶段流。
@@ -154,6 +162,23 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 `lifecycle × sequence` 的取号挂点已由 [`sequence.md`](sequence.md) 的 `allocate_on` 决议（默认 create；可选 lifecycle action）。
 
 `field` / `states` / `initial` / `transitions` / `field_rules`——均已收进参数空间，由建模者选型，不再作为「该不该有状态机」的规范层未决项。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `field` / `states` / `initial` / `transitions` / `field_rules`；当前状态值 ∈ 运行时 |
+| 核心 params | 上表均为核心；`initial` 本版必填 |
+| proposed / unspecified | transition 守卫 expression；双轨/多 pipeline |
+| Requires | 宿主 Entity；状态字段可解析为 enum |
+| Expansion | 注入状态机、变迁动作词汇、per-state 字段约束意图 |
+| Invariants | 合法变迁封闭；非法迁移拒绝 |
+| Composition | 与 approval / sequence 正交挂接；不实现审批人或取号 |
+| render_touches | `actions: from_transitions`；`state_machines`；`validation_kinds`；`form_intents` |
+
+**写 schema 候选枚举：** transition `action` 为 `action_name`（进入宿主动作表）；`field_rules` 键 ⊆ `states`。守卫 expression 类型跟全局 Expression RFC。
 
 ## 追溯与实现状态
 

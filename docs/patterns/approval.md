@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/approval.yaml`](../../patterns/registry/approval.yaml)  
 > Scope: Business Pattern / behavioral / proposed Level 2（扩展候选供 Level 3）
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| `when`、路由角色、冻结策略、（扩展）链/会签形状 | 候选人解析结果、步进度、票面 |
+
+引擎与拓扑属 Target（见下节 RFC-0004）；伴随副作用走 `actions:`，不塞进本 Pattern params。
+
 ## 应用场景
 
 `approval` 在已有 `lifecycle` 之上叠加**人审**：条件准入、审批角色路由、提交后是否冻结编辑。典型对象是超过金额阈值的报价/订单审批（OD-24、DL-25、EN-23、SF-30），以及 Workday BPF 中的 Approval / Approval Chain 形态（WD-20~25）。
@@ -328,6 +336,23 @@ approver:
 - 会签超时、代理/委托、升级（可观察 `sla-escalation`）；
 - `when` 为假时缺省旁路边的自动合成；
 - WD-20 全量 BPF 步骤类型（To-Do / Integration…）——观察候选，不与 approval 同级入库。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | when / 角色路由 / freeze 等**规则形状**；候选人解析与票面 ∈ 运行时（RFC-0004：引擎属 Target） |
+| 核心 params | Level 2：`when`、`approver_role`、`freeze_on_submit` 等（见参数决议） |
+| proposed / unspecified | 多级链、会签或签、组织相对角色 → `proposed_params` |
+| Requires | 宿主已有 [`lifecycle`](lifecycle.md) → `PAT-003` |
+| Expansion | 注入 submit/approve/reject、冻结编辑面、审批记录意图（声明式） |
+| Invariants | 非审批人不可变迁；冻结合取 lifecycle |
+| Composition | ⊂ lifecycle 之上；路由 ≠ rbac（合取）；副作用走 `actions:` 非本 params |
+| render_touches | `actions: [approve, reject, submit]`；`predicates`；`freeze_behaviors`；`routing` |
+
+**写 schema 候选枚举：** 核心动作 `{submit, approve, reject}`；扩展会签模式枚举待 L3。`when` type = `expression`。
 
 ## 追溯与实现状态
 

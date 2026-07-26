@@ -147,6 +147,23 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 - 属主为空时的可见性（仅 `required_owner: false` 时）：默认不授予 ownership 源，其它源仍可 OR；
 - 与 [`assignment`](assignment.md) 转交的标准动作名与审计（assign/reassign；claim 仍为扩展）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 属主**槽**（字段）与默认 grant 动作；任命人 ∈ 运行时 |
+| 核心 params | `field`；可选 `target`、grant 动作集、`required_owner` |
+| proposed / unspecified | Kernel 升格（X3）；组/队列 owner |
+| Requires | 宿主 Entity；字段为合法 reference |
+| Expansion | 注入 owner 字段语义 + 记录级 grant（monotone OR） |
+| Invariants | 单槽语义；不冒充 stakeholder 多岗 |
+| Composition | 与 org-scope/sharing **OR**；≠ assignment / stakeholder |
+| render_touches | `fields: [owner_reference]`；`grants: [record_level]`；`grant_compose: [monotone_or]` |
+
+**写 schema 候选枚举：** grant 动作 ⊆ 宿主动作表；`target` 默认 `User`。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

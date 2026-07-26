@@ -195,6 +195,23 @@ rbac:
 - 除 `all_within_tenant` 外的范围修饰枚举（如 `all_within_company`）；
 - 无界角色与 R6 `subjects` 类型级枚举的纪律（sra-laravel 已有 unbounded 先例）。
 
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 角色×动作矩阵及可选宽记录 grant；租户任命 ∈ 运行时（product） |
+| 核心 params | `roles[]`：role + actions（及可选范围修饰） |
+| proposed / unspecified | 范围修饰封闭集；合取点属 Target |
+| Requires | 动作键 ⊆ 宿主已登记动作 |
+| Expansion | 对象级矩阵；条件记录 grant（OR） |
+| Invariants | 不代替默认记录谓词；不充当 field-security |
+| Composition | 与记录级 Pattern 正交；流程动作由 lifecycle/approval 注入词表 |
+| render_touches | `grants: [object_level, record_level_optional]`；`grant_compose` |
+
+**写 schema 候选枚举：** 范围修饰候选 `{all_within_tenant, …}`（未封闭）；动作键开放但须 ⊆ 宿主动作表。
+
 ## 追溯与实现状态
 
 | 内容 | 当前来源 |

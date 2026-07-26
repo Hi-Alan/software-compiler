@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/tree.yaml`](../../patterns/registry/tree.yaml)  
 > Scope: Business Pattern / structural / proposed Level 2
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| 父字段、`root_mode`、`on_delete_children`、可选深度/兄弟序 | 节点父子实例、子树成员 |
+
+本 Pattern 只提供可遍历骨架，不写入 org-scope / approval 的授权或路由结果。
+
 ## 应用场景
 
 `tree` 表达**同一实体上的自引用层级**：每条记录至多一个父节点，根节点父引用为空。典型对象是销售/监督组织、商品类目、账号层级、可见性组树（OD-05、WD-06、MD-05、PD-31、SX-06）。
@@ -131,6 +139,23 @@ patterns:
 - 闭包表等 Target 物化是否允许作为优化投影而不回写 BIR。
 
 `root_mode`、`on_delete_children`、是否限制深度、是否声明兄弟序——均已收进参数空间，由建模者选型，不再作为规范层未决项。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | 父字段、`root_mode`、`on_delete_children`、可选深度/兄弟序；节点实例 ∈ 运行时 |
+| 核心 params | 父字段；`root_mode`；`on_delete_children`（均须显式） |
+| proposed / unspecified | max_depth 编译期 vs 运行时；闭包表属 Target |
+| Requires | 自反可空 reference；策略参数齐全 |
+| Expansion | 补自反边、无环校验意图、子树查询意图 |
+| Invariants | 无环、单父、根约束、迁入不环 |
+| Composition | ≠ master-detail；为 org-scope / approval 提供骨架，不伪造权限 |
+| render_touches | `relation_kinds: [self_reference_tree]`；`root_modes`；`delete_behaviors`；`query_intents` |
+
+**写 schema 候选枚举：** `root_mode ∈ {forest, single_root}`；`on_delete_children ∈ {restrict, cascade, reparent}`。
 
 ## 追溯与实现状态
 

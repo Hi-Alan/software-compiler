@@ -4,6 +4,14 @@
 > Registry entry: [`patterns/registry/master-detail.yaml`](../../patterns/registry/master-detail.yaml)  
 > Scope: Business Pattern / structural / proposed Level 2
 
+## BIR 包络 vs 运行时（§1.5）
+
+| 进 BIR | 运行时 |
+|--------|--------|
+| `child` / 可选 `relation`、级联与行序字段策略、`controlled_by_parent`（L3-C） | 具体主从实例行、行序值 |
+
+关系**强度**属 Kernel 位；本 Pattern 声明强属主意图像。
+
 ## 应用场景
 
 `master-detail` 用于表达“明细记录从属于一个主记录”的强属主结构。典型对象是订单与订单行、发票与发票行、报价单与报价明细，也包括商品与变体、带数量和单价的商机产品行等。
@@ -115,6 +123,23 @@ patterns:
 [`docs/extension-mechanism.md`](../extension-mechanism.md) 的早期示例把 `child` 同时用于“子实体”和“关系名”。Quote-to-Cash 实际声明 `child: QuoteLine`，关系名却是 `lines`。本候选规范固定 `child` 为 Entity reference，并增加可选 `relation` 完成消歧。
 
 早期草案还默认 `line_order_field: idx`，而 Quote-to-Cash 的行序字段是 `seq`。默认值继续采用有 ERPNext 证据的 `idx`，使用 `seq` 的模型必须显式声明，避免生成重复行序字段。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `child` / `relation` / 级联与行序策略；实例行数据 ∈ 运行时 |
+| 核心 params | `child`（必填）；`relation`、`cascade_delete`、`line_order_field`、`controlled_by_parent`（后者 L3-C / proposed） |
+| proposed / unspecified | 聚合、改挂 master、与 soft-delete 组合序 |
+| Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003` |
+| Expansion | 声明式：标强度、补父引用/行序、投影删除语义（不可执行） |
+| Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master |
+| Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥** |
+| render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds` |
+
+**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** RFC。
 
 ## 追溯与实现状态
 

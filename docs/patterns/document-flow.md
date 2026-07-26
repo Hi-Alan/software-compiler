@@ -2,7 +2,8 @@
 
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/document-flow.yaml`](../../patterns/registry/document-flow.yaml)  
-> Scope: Business Pattern / flow（单据派生 + 溯源）/ proposed Level 3
+> Scope: Business Pattern / data（单据派生 + 溯源）/ proposed Level 3  
+> 族别说明：POEA 六族归 **data**（与 sequence / snapshot 同族）；旧 registry `category: flow` 已弃用，见 [schema-prep-open-questions.md](schema-prep-open-questions.md) T1/T2。
 
 ## 应用场景
 
@@ -279,6 +280,23 @@ lifecycle:
 - `preserve` 跨实体字段**重命名映射**语法（本版 Q2C 同名）；
 - 同一宿主多条 document-flow 边（多源）的组合测试矩阵；
 - 派生失败回滚与部分行拷贝——**纯 Target / G2 事务语义**。
+
+## Schema 前资料（核对）
+
+跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)。**族别：`data`（已对齐）。**
+
+| 检查项 | 本版 |
+|--------|------|
+| BIR 包络 | `from` / `action` / `preserve` / `trace_field`；实例 id 与拷贝值 ∈ 运行时 |
+| 核心 params | `from`、`action`、`preserve` 必填面；`trace_field` 可推断 |
+| proposed / unspecified | 1:N 扇出；源状态门控；preserve 重命名映射 |
+| Requires | from 可解析；preserve 行集合时双方 master-detail 可承接 |
+| Expansion | 投影 derive 动作 + 溯源字段 + 边 |
+| Invariants | 挂**目标**宿主；≠ workflow / snapshot / sequence |
+| Composition | 与 snapshot/lifecycle/sequence 划界；无租户 overlay 改边 |
+| render_touches | `fields: [document_flow_edge, document_flow_trace]` |
+
+**写 schema 候选枚举：** `category: data`；`action: action_name`（能力词汇，≠ 源 transition 必同名）。
 
 ## 追溯与实现状态
 
