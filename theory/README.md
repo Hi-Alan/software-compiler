@@ -122,6 +122,7 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | Business Model | 对一个企业业务的完整描述，软件真正的源代码 | BOSE |
 | Business DSL | 供人书写 Business Model 的具体语法 | BCT |
 | Business IR | Business Model 的规范化机器表示，技术无关 | BCT |
+| Capability IR | 实现层中间表示：Pattern 展开产生的可移植、业务能力级中间表示（actions / pages / menus），不含物理表名；位于 Business IR 与 Target IR 之间。概念架构归入 Target IR 一侧的派生中间态，不改变 Dual IR 两层哲学 | BCT / POEA |
 | Target IR | 面向一类平台的可移植技术表示，不含具体框架词法 | BCT |
 | Presentation Spec | 与 BIR 并列的呈现规格：视图、列序、组合列、强调档位；只引用 BIR 符号；可绑定 Interaction Pattern | BCT / [PRESENTATION](PRESENTATION.md) |
 | Interaction Pattern | 呈现侧可执行交互模式（页壳/向导/抽屉等）；与 POEA 业务 Pattern 分库 | [INTERACTION](INTERACTION.md) |
@@ -152,6 +153,7 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 | 理论构造 | 仓库实现 |
 |---------|---------|
 | Business IR | `schemas/business.ir.schema.yaml`、`internal/bir/` |
+| Capability IR | `schemas/capability.ir.schema.yaml`、`internal/capir/` |
 | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（文档与形状就绪；`scc` 未接线） |
 | Target IR | `schemas/backend.ir.schema.yaml`、`schemas/frontend.ir.schema.yaml`、`internal/tir/` |
 | Compiler Pass | `internal/pass/` |

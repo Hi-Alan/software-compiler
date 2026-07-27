@@ -110,7 +110,7 @@ Business IR 中的 `Customer` 无法直接表达 Laravel Controller 或 Vue Comp
 
 | 子 IR | 内容 | 状态 |
 |-------|------|------|
-| portable TIR | schema / resource / endpoint / page | **MVP** |
+| portable TIR | schema / resource / endpoint / page；MVP 落盘为 `backend.ir.yaml`（schema / resources / endpoints）与 `frontend.ir.yaml`（menus / pages / apis） | **MVP** |
 | Backend 中的 Policy / Service 等 | 权限与领域服务投影 | 目标（ARCHITECTURE 愿景） |
 | Frontend 页壳扩展（compose / emphasis / interaction） | PS / Interaction 产物 | 目标 |
 | WorkflowIR / AgentIR | — | 目标 |
@@ -151,6 +151,8 @@ flowchart TD
 - **Business IR** 永远保持业务语义稳定，不含 ORM / 框架 DSL
 - **Target IR** 是可移植中间层；框架词法只存在于 Renderer / templates
 - 扩展新 Target：实现 Renderer + 注册 + templates；仅当语义不足时扩展 TIR 形状
+
+> **实现注记：** Expand Pass 在 Business IR 与 Target IR 之间产出 **Capability IR**（actions / pages / menus，不含物理表名），属编译器内部中间态，概念架构上归入 Target IR 一侧的派生中间表示——不改变 Dual IR 两层哲学。详见 [MVP.md](MVP.md) 与 [docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)。
 
 ---
 

@@ -73,7 +73,9 @@ examples/crm/business.ir.yaml
  output/backend + output/frontend
 ```
 
-### Dual IR（本 MVP 兑现）
+### IR 分层（本 MVP 兑现）
+
+> 对外沿用「Dual IR」作为两层语义哲学（业务语义层 Business IR vs 可移植技术层 Target IR）；二者之间由 Pattern 展开产生 **Capability IR**，属可移植、业务能力级中间表示，归入技术侧。
 
 | 层 | 职责 |
 |----|------|
