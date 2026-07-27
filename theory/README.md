@@ -52,6 +52,7 @@ BCT 管线的扩展输入（非第四理论，而是机制层并列规格）：
 | [**BM Spec 正式规范**](../spec/README.md) | **规范正文** | **Business Model 必须满足什么？** |
 | [DDD 对照](DDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 DDD 何处承继、何处分歧？哪些痛点可机制化解决？ |
 | [SDD 对照](SDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 Spec-Driven Development 有何不同？哪些流程成果可借鉴？ |
+| [MDA 遗产](MDA-Legacy.md) / [可落地建议集](mda/README.md) | 思想谱系展开 | MDA 虽败，其 OCL / 追溯性 / QVT / MOF 等成果哪些仍可借鉴？单篇论述见 `MDA-Legacy.md`；逐条锚定项目真实文件并给出草拟片段的可执行系列见 `mda/`（P0 表达式与溯源、P1 纪律与组合、P2 语义 diff / fUML / ODM） |
 | [A2UI / AGenUI 对照](A2UI-vs-Presentation.md) | 思想谱系展开 | 与 Agent→UI 协议及 AGenUI 何处同构、何处分歧？PS 可吸收什么？ |
 
 [BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)；ERP/CRM 域 Pattern 纳入判断见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)。
@@ -87,6 +88,8 @@ MDA 的四个致命伤，以及本学派的对应回答：
 | **忽视了“模式”这一层**：MDA 只有元模型，没有沉淀业务模式，每个模型都从零画起 | Pattern 是一等公民：CRUD、审批、主从、树等直接作为语言级构造（见 [POEA](POEA.md)） |
 
 一句话总结：**MDA 死于建模成本与表达力，而大模型恰好消解了这两个成本。** 这是时机论据，不是技术论据——时机论据同样重要，深度学习理论在 1980 年代就存在，成立却在 GPU 之后。
+
+批判之外，MDA 仍有可借鉴的成果（OCL 约束范式、模型追溯性、QVT 声明式变换、MOF 分层纪律等）。单篇论述见 [MDA-Legacy.md](MDA-Legacy.md)；逐条锚定本项目真实文件（spec/、internal/、docs/rfcs/）并给出可落地的草拟片段（schema 字段、Go 签名、RFC 草稿、conformance 用例）的可执行系列见 [mda/README.md](mda/README.md)。
 
 ### 2.3 与同时代路线的区别
 
