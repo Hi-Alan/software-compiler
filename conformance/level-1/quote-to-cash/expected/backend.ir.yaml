@@ -134,6 +134,9 @@ schema:
               type: timestamp
               nullable: true
               field: updated_at
+          indexes:
+            - columns:
+                - quote_number
         - name: quote_lines
           columns:
             - name: id
@@ -172,6 +175,9 @@ schema:
               type: timestamp
               nullable: true
               field: updated_at
+          indexes:
+            - columns:
+                - qty
         - name: sales_orders
           columns:
             - name: id
@@ -214,6 +220,9 @@ schema:
               type: timestamp
               nullable: true
               field: updated_at
+          indexes:
+            - columns:
+                - order_number
         - name: order_lines
           columns:
             - name: id
@@ -252,6 +261,9 @@ schema:
               type: timestamp
               nullable: true
               field: updated_at
+          indexes:
+            - columns:
+                - qty
 resources:
     - name: Customer
       table: customers
@@ -503,6 +515,7 @@ endpoints:
         - get
         - update
         - delete
+      search: name
       validation:
         create:
             - field: name
@@ -546,6 +559,7 @@ endpoints:
         - get
         - update
         - delete
+      search: name
       validation:
         create:
             - field: name
@@ -589,6 +603,7 @@ endpoints:
         - get
         - update
         - delete
+      search: name
       validation:
         create:
             - field: name
@@ -630,6 +645,7 @@ endpoints:
         - get
         - update
         - delete
+      search: quote_number
       validation:
         create:
             - field: quote_number
@@ -689,6 +705,7 @@ endpoints:
         - get
         - update
         - delete
+      search: qty
       validation:
         create:
             - field: quote
@@ -756,6 +773,7 @@ endpoints:
         - get
         - update
         - delete
+      search: order_number
       validation:
         create:
             - field: order_number
@@ -825,6 +843,7 @@ endpoints:
         - get
         - update
         - delete
+      search: qty
       validation:
         create:
             - field: order

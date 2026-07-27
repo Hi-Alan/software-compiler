@@ -1,0 +1,16 @@
+version: "0.1"
+app:
+  name: unpaired_reference
+  title: Unpaired reference
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+  - name: Contact
+    label: Contact
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+      - { name: customer, type: reference, target: Customer }

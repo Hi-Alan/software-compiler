@@ -1,0 +1,16 @@
+version: "0.1"
+app: { name: duplicate_members, title: Duplicate members }
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+      - { name: name, type: string }
+    relations:
+      - { name: name, type: collection, target: Contact }
+  - name: Contact
+    label: Contact
+    patterns: [crud]
+    fields:
+      - { name: customer, type: reference, target: Customer }

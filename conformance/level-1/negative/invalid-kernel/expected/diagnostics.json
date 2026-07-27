@@ -1,0 +1,10 @@
+[
+  {"code": "PROC-001", "severity": "error", "location": "version"},
+  {"code": "KERN-006", "severity": "error", "location": "app.name"},
+  {"code": "KERN-007", "severity": "error", "location": "app.title"},
+  {"code": "KERN-006", "severity": "error", "location": "entities[0].name"},
+  {"code": "PAT-001", "severity": "error", "location": "entities[0].patterns"},
+  {"code": "KERN-006", "severity": "error", "location": "entities[0].fields[0].name"},
+  {"code": "KERN-004", "severity": "error", "location": "entities[0].fields[0].values[1]"},
+  {"code": "KERN-005", "severity": "warning", "location": "entities[0].form_fields[0]"}
+]

@@ -1,7 +1,7 @@
 # 04 — Expressions
 
 > **Status:** Normative (skeleton)  
-> **Version:** 0.1.0-skeleton  
+> **Version:** 0.1.0-draft
 > **Layer:** Expression — 受限谓词/计算语言
 
 ---

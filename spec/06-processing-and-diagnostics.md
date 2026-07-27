@@ -1,7 +1,7 @@
 # 06 — Processing and Diagnostics
 
 > **Status:** Normative  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 ---
 
@@ -106,6 +106,7 @@ Pass 类型形式化：[theory/BCT.md §2.2](../theory/BCT.md)。
 | `PROC-001` | error | 输入 IR 版本不受支持 |
 | `PROC-002` | error | Pass 管线配置无效 |
 | `PROC-003` | warning | Normalize 补全了缺省值（informative） |
+| `PROC-004` | error | 输入序列化非法、包含未知字段或多个 YAML document |
 
 ---
 
@@ -124,12 +125,9 @@ Business IR (YAML)
 
 参考实现（MVP）已提供独立 Expand Pass（[`internal/pass/expand.go`](../internal/pass/expand.go)）与 Capability IR（[`internal/capir/`](../internal/capir/)）；Level 1 conformance golden 仍仲裁 Lower 投影（Target IR），Expand 输出 golden 见 [`testdata/crm/capability.ir.yaml`](../testdata/crm/capability.ir.yaml)。
 
-**Level 1 参考实现豁免（Normative for Level 1 only）：** 实现 MAY 将 Expand（`crud`）与 Validate **等价内嵌**于 Normalize / Relation（及后续 Lower 前的诊断），而不提供独立 Pass。声称 Level 1 符合时 MUST：
-
-1. 文档说明等价阶段如何覆盖 Expand（`crud` 语义）与 Validate（良构诊断）；
-2. 通过 [conformance/level-1](../conformance/level-1/) 可执行套件（当前仲裁 Lower 投影与 golden，而非独立 Expand 输出）。
-
-目标形态仍为独立 `Normalize → Expand → Validate`；Future conformance suite MAY 要求拆分。
+**Level 1 要求：** 实现 MUST 提供与 `Normalize → Validate → Expand` 等价的阶段，
+并通过 [Level 1 Profile](level-1-profile.md) 的 diagnostics、Capability IR golden 与
+确定性门槛。实现内部函数边界可以不同，但不得省略任何可观察语义。
 
 ---
 
@@ -138,7 +136,7 @@ Business IR (YAML)
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|
 | Normalize + 良构诊断（Validate 等价） | MUST（可为内嵌，见上豁免） | MUST（独立或等价） | MUST |
-| Expand（crud） | SHOULD 独立；MAY 内嵌（见豁免） | MUST | MUST |
+| Expand（crud） | MUST（可等价分阶段） | MUST | MUST |
 | 确定性 | MUST | MUST | MUST |
 | 完整 Pattern Expand | — | **Unspecified** | **Unspecified** |
 | Capability 加载与校验 | — | — | **Unspecified** |

@@ -1,0 +1,15 @@
+version: "0.1"
+app: { name: unsupported_relation, title: Unsupported relation }
+entities:
+  - name: One
+    label: One
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+    relations:
+      - { name: two, type: reference, target: Two }
+  - name: Two
+    label: Two
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }

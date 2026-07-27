@@ -132,6 +132,7 @@ endpoints:
         - get
         - update
         - delete
+      search: name
       validation:
         create:
             - field: name
@@ -175,6 +176,7 @@ endpoints:
         - get
         - update
         - delete
+      search: name
       validation:
         create:
             - field: name

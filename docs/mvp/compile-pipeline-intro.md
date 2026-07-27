@@ -52,6 +52,9 @@ go run ./cmd/scc compile examples/crm -o output
         │     （可选：视图字段消费集参与 Backend 投影推导）
         ▼
 【中间成果】
+  output/ir/business.ir.normalized.yaml
+  output/ir/diagnostics.json
+  output/ir/conformance.yaml
   output/ir/capability.ir.yaml
   output/ir/backend.ir.yaml
   output/ir/frontend.ir.yaml
@@ -491,6 +494,10 @@ BIR / PS  ──Lower──►  frontend.ir.yaml  ──Render──►  *.vue /
 | 产物 | 含义 |
 |------|------|
 | Enrichment（内存） | 表名、FK 列名等物理派生 |
+| `output/ir/business.ir.normalized.yaml` | Level 1 Normalize 的可复核输出 |
+| `output/ir/diagnostics.json` | 结构化编译诊断 |
+| `output/ir/conformance.yaml` | 编译器 BM Spec 版本与 Level 声明 |
+| `output/ir/capability.ir.yaml` | `crud` Pattern 展开后的可移植能力语义 |
 | `output/ir/backend.ir.yaml` | 可移植后端语义（含 crud 展开的表/端点） |
 | `output/ir/frontend.ir.yaml` | 可移植前端页面语义（Render 的直接输入；接线后含 PS overlay） |
 

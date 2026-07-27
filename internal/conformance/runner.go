@@ -1,0 +1,370 @@
+// Package conformance executes the BM Spec reference conformance suite.
+package conformance
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+
+	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
+	"github.com/Alan/SoftwareCompiler/internal/compile"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/pass"
+	"gopkg.in/yaml.v3"
+)
+
+// Options locates the portable suite and renderer templates.
+type Options struct {
+	SuiteDir     string
+	TemplatesDir string
+}
+
+// Report summarizes successful executable gates.
+type Report struct {
+	SpecVersion string
+	Level       int
+	Checks      []string
+}
+
+// Run executes all Level 1 positive, negative, warning, golden, and
+// determinism gates.
+func Run(opts Options) (*Report, error) {
+	if opts.SuiteDir == "" {
+		opts.SuiteDir = "conformance"
+	}
+	if opts.TemplatesDir == "" {
+		opts.TemplatesDir = "templates"
+	}
+	report := &Report{
+		SpecVersion: buildinfo.SpecVersion,
+		Level:       buildinfo.ConformanceLevel,
+	}
+	recordPass := func(name string) {
+		report.Checks = append(report.Checks, name)
+	}
+
+	declarationPath := filepath.Join(filepath.Dir(filepath.Clean(opts.SuiteDir)), "conformance.yaml")
+	if err := compareDeclaration(declarationPath); err != nil {
+		return report, confError("declaration", err)
+	}
+	recordPass("declaration")
+
+	levelRoot := filepath.Join(opts.SuiteDir, "level-1")
+	positiveRoot := filepath.Join(levelRoot, "quote-to-cash")
+	inputDir := filepath.Join(positiveRoot, "input")
+	expectedDir := filepath.Join(positiveRoot, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return report, confError("positive.normalize", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business); err != nil {
+		return report, confError("positive.normalize", err)
+	}
+	recordPass("positive.normalize")
+	beforeSecondNormalize, err := yaml.Marshal(normalized.Business)
+	if err != nil {
+		return report, confError("positive.normalize_idempotence", err)
+	}
+	if err := pass.NormalizePass(normalized.Business); err != nil {
+		return report, confError("positive.normalize_idempotence", err)
+	}
+	afterSecondNormalize, err := yaml.Marshal(normalized.Business)
+	if err != nil {
+		return report, confError("positive.normalize_idempotence", err)
+	}
+	if !bytes.Equal(beforeSecondNormalize, afterSecondNormalize) {
+		return report, confError("positive.normalize_idempotence",
+			fmt.Errorf("second Normalize changed the document"))
+	}
+	recordPass("positive.normalize_idempotence")
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return report, confError("positive.expand", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return report, confError("positive.expand", err)
+	}
+	recordPass("positive.expand")
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return report, confError("positive.projection", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return report, confError("positive.backend_projection", err)
+	}
+	recordPass("positive.backend_projection")
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return report, confError("positive.frontend_projection", err)
+	}
+	recordPass("positive.frontend_projection")
+
+	if err := compareDiagnosticsFile(
+		filepath.Join(expectedDir, "diagnostics.json"),
+		checked.Diagnostics,
+	); err != nil {
+		return report, confError("positive.diagnostics", err)
+	}
+	recordPass("positive.diagnostics")
+
+	if err := runDiagnosticCases(filepath.Join(levelRoot, "negative"), true, opts.TemplatesDir, recordPass); err != nil {
+		return report, err
+	}
+	if err := runInvalidInputNoPublish(
+		filepath.Join(levelRoot, "negative", "invalid-kernel", "input"),
+		opts.TemplatesDir,
+	); err != nil {
+		return report, confError("negative.no_publish", err)
+	}
+	recordPass("negative.no_publish")
+	if err := runDiagnosticCases(filepath.Join(levelRoot, "warnings"), false, opts.TemplatesDir, recordPass); err != nil {
+		return report, err
+	}
+
+	if err := runDeterminism(inputDir, opts.TemplatesDir); err != nil {
+		return report, confError("positive.determinism", err)
+	}
+	recordPass("positive.determinism")
+	return report, nil
+}
+
+func runInvalidInputNoPublish(inputDir, templatesDir string) error {
+	root, err := os.MkdirTemp("", "scc-conformance-invalid-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(root)
+	outputDir := filepath.Join(root, "output")
+	_, compileErr := compile.Run(compile.Options{
+		InputDir:       inputDir,
+		OutputDir:      outputDir,
+		TemplatesDir:   templatesDir,
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	})
+	if compileErr == nil {
+		return fmt.Errorf("invalid input unexpectedly compiled")
+	}
+	if _, err := os.Stat(outputDir); !os.IsNotExist(err) {
+		return fmt.Errorf("invalid input published an output directory")
+	}
+	return nil
+}
+
+func compareDeclaration(path string) error {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var published buildinfo.Declaration
+	if err := yaml.Unmarshal(body, &published); err != nil {
+		return err
+	}
+	current := buildinfo.CurrentDeclaration()
+	if !reflect.DeepEqual(published, current) {
+		return fmt.Errorf("published declaration does not match compiler build info")
+	}
+	return nil
+}
+
+func runDiagnosticCases(root string, expectError bool, templatesDir string, pass func(string)) error {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return confError(filepath.Base(root), err)
+	}
+	if len(entries) == 0 {
+		return confError(filepath.Base(root), fmt.Errorf("no cases found"))
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := filepath.Base(root) + "." + entry.Name()
+		caseRoot := filepath.Join(root, entry.Name())
+		result, checkErr := compile.Check(filepath.Join(caseRoot, "input"))
+		if expectError && checkErr == nil {
+			return confError(name, fmt.Errorf("negative case unexpectedly passed"))
+		}
+		if !expectError && checkErr != nil {
+			return confError(name, checkErr)
+		}
+		if result == nil {
+			return confError(name, fmt.Errorf("check returned no result"))
+		}
+		diagnostics := result.Diagnostics
+		if !expectError {
+			tempRoot, err := os.MkdirTemp("", "scc-conformance-warning-")
+			if err != nil {
+				return confError(name, err)
+			}
+			outputDir := filepath.Join(tempRoot, "output")
+			compiled, compileErr := compile.Run(compile.Options{
+				InputDir:       filepath.Join(caseRoot, "input"),
+				OutputDir:      outputDir,
+				TemplatesDir:   templatesDir,
+				BackendTarget:  "laravel",
+				FrontendTarget: "vue-tdesign",
+			})
+			if compileErr != nil {
+				_ = os.RemoveAll(tempRoot)
+				return confError(name, compileErr)
+			}
+			diagnostics = compiled.Diagnostics
+			emitted, readErr := readDiagnostics(filepath.Join(outputDir, "ir", "diagnostics.json"))
+			_ = os.RemoveAll(tempRoot)
+			if readErr != nil {
+				return confError(name, readErr)
+			}
+			if !reflect.DeepEqual(emitted, diagnostics) {
+				return confError(name, fmt.Errorf("emitted diagnostics differ from compile result"))
+			}
+		}
+		if err := compareDiagnosticsFile(
+			filepath.Join(caseRoot, "expected", "diagnostics.json"),
+			diagnostics,
+		); err != nil {
+			return confError(name, err)
+		}
+		pass(name)
+	}
+	return nil
+}
+
+func readDiagnostics(path string) ([]diagnostic.Diagnostic, error) {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var diagnostics []diagnostic.Diagnostic
+	if err := json.Unmarshal(body, &diagnostics); err != nil {
+		return nil, err
+	}
+	return diagnostics, nil
+}
+
+type expectedDiagnostic struct {
+	Code     string              `json:"code"`
+	Severity diagnostic.Severity `json:"severity"`
+	Message  string              `json:"message,omitempty"`
+	Location string              `json:"location,omitempty"`
+}
+
+func compareDiagnosticsFile(path string, got []diagnostic.Diagnostic) error {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var expected []expectedDiagnostic
+	if err := json.Unmarshal(body, &expected); err != nil {
+		return err
+	}
+	if len(expected) != len(got) {
+		return fmt.Errorf("diagnostic count: want %d, got %d", len(expected), len(got))
+	}
+	for i := range expected {
+		if expected[i].Code != got[i].Code || expected[i].Severity != got[i].Severity {
+			return fmt.Errorf("diagnostic[%d]: want %s/%s, got %s/%s",
+				i, expected[i].Code, expected[i].Severity, got[i].Code, got[i].Severity)
+		}
+		if expected[i].Location != "" && expected[i].Location != got[i].Location {
+			return fmt.Errorf("diagnostic[%d] location: want %q, got %q",
+				i, expected[i].Location, got[i].Location)
+		}
+		if expected[i].Message != "" && expected[i].Message != got[i].Message {
+			return fmt.Errorf("diagnostic[%d] message: want %q, got %q",
+				i, expected[i].Message, got[i].Message)
+		}
+	}
+	return nil
+}
+
+func compareYAMLFile(path string, got any) error {
+	expectedBody, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var expectedNode any
+	if err := yaml.Unmarshal(expectedBody, &expectedNode); err != nil {
+		return err
+	}
+	gotBody, err := yaml.Marshal(got)
+	if err != nil {
+		return err
+	}
+	var gotNode any
+	if err := yaml.Unmarshal(gotBody, &gotNode); err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(expectedNode, gotNode) {
+		return fmt.Errorf("golden mismatch for %s", path)
+	}
+	return nil
+}
+
+func runDeterminism(inputDir, templatesDir string) error {
+	root, err := os.MkdirTemp("", "scc-conformance-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(root)
+	first := filepath.Join(root, "first")
+	second := filepath.Join(root, "second")
+	options := compile.Options{
+		InputDir:       inputDir,
+		TemplatesDir:   templatesDir,
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+		OutputDir:      first,
+	}
+	if _, err := compile.Run(options); err != nil {
+		return err
+	}
+	options.OutputDir = second
+	if _, err := compile.Run(options); err != nil {
+		return err
+	}
+	firstFiles, err := readTree(first)
+	if err != nil {
+		return err
+	}
+	secondFiles, err := readTree(second)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(firstFiles, secondFiles) {
+		return fmt.Errorf("two complete compiles produced different output trees")
+	}
+	return nil
+}
+
+func readTree(root string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		relative, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files[relative] = bytes.Clone(body)
+		return nil
+	})
+	return files, err
+}
+
+func confError(check string, err error) error {
+	return fmt.Errorf("CONF-001 %s: %w", check, err)
+}

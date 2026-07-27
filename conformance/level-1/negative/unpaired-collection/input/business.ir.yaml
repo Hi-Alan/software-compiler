@@ -1,0 +1,15 @@
+version: "0.1"
+app: { name: unpaired_collection, title: Unpaired collection }
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+    relations:
+      - { name: contacts, type: collection, target: Contact }
+  - name: Contact
+    label: Contact
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }

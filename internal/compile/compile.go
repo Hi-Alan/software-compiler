@@ -1,12 +1,15 @@
 package compile
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
+	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/render"
@@ -26,10 +29,26 @@ type Options struct {
 
 // Result holds compile artifacts.
 type Result struct {
-	Business   *bir.Document
-	Capability *capir.Document
-	Backend    *tir.BackendIR
-	Frontend   *tir.FrontendIR
+	Business    *bir.Document
+	Capability  *capir.Document
+	Backend     *tir.BackendIR
+	Frontend    *tir.FrontendIR
+	Diagnostics []diagnostic.Diagnostic
+}
+
+// CheckResult is the BM Spec Level 1 result before Target lowering.
+type CheckResult struct {
+	Business    *bir.Document
+	Capability  *capir.Document
+	Diagnostics []diagnostic.Diagnostic
+	enrichment  *pass.Enrichment
+}
+
+// NormalizeResult is the strict parse and Normalize output before relation
+// validation or Pattern expansion.
+type NormalizeResult struct {
+	Business    *bir.Document
+	Diagnostics []diagnostic.Diagnostic
 }
 
 // Run loads Business IR, runs passes, writes Target IR, and renders code.
@@ -42,6 +61,11 @@ func Run(opts Options) (*Result, error) {
 	}
 	if opts.FrontendTarget == "" {
 		opts.FrontendTarget = "vue-tdesign"
+	}
+
+	outputDir, err := validateOutputDir(opts.OutputDir, opts.InputDir, opts.TemplatesDir)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := pipeline.DiscoverTargets(opts.TemplatesDir); err != nil {
@@ -57,7 +81,7 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	doc, cap, backend, frontend, err := runPasses(opts.InputDir, pass.LowerOptions{
+	doc, cap, backend, frontend, diagnostics, err := runPasses(opts.InputDir, pass.LowerOptions{
 		BackendTarget:  opts.BackendTarget,
 		FrontendTarget: opts.FrontendTarget,
 	})
@@ -65,13 +89,23 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	// Fresh output each run so migrations / views don't accumulate.
-	if err := os.RemoveAll(opts.OutputDir); err != nil {
-		return nil, fmt.Errorf("clean output: %w", err)
+	stagingDir, err := newStagingDir(outputDir)
+	if err != nil {
+		return nil, err
 	}
+	defer os.RemoveAll(stagingDir)
 
-	irDir := filepath.Join(opts.OutputDir, "ir")
+	irDir := filepath.Join(stagingDir, "ir")
 	if err := os.MkdirAll(irDir, 0o755); err != nil {
+		return nil, err
+	}
+	if err := writeJSON(filepath.Join(irDir, "diagnostics.json"), diagnostics); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "business.ir.normalized.yaml"), doc); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "conformance.yaml"), buildinfo.CurrentDeclaration()); err != nil {
 		return nil, err
 	}
 	if err := writeYAML(filepath.Join(irDir, "capability.ir.yaml"), cap); err != nil {
@@ -84,8 +118,8 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	backendOut := filepath.Join(opts.OutputDir, "backend")
-	frontendOut := filepath.Join(opts.OutputDir, "frontend")
+	backendOut := filepath.Join(stagingDir, "backend")
+	frontendOut := filepath.Join(stagingDir, "frontend")
 
 	if err := backendRenderer.Render(backend, backendOut, opts.TemplatesDir); err != nil {
 		return nil, fmt.Errorf("%s render: %w", opts.BackendTarget, err)
@@ -94,19 +128,63 @@ func Run(opts Options) (*Result, error) {
 		return nil, fmt.Errorf("%s render: %w", opts.FrontendTarget, err)
 	}
 
-	return &Result{Business: doc, Capability: cap, Backend: backend, Frontend: frontend}, nil
+	if err := publishStagingDir(stagingDir, outputDir); err != nil {
+		return nil, err
+	}
+	stagingDir = ""
+
+	return &Result{
+		Business: doc, Capability: cap, Backend: backend, Frontend: frontend,
+		Diagnostics: diagnostics,
+	}, nil
 }
 
 // ExpandOnly runs through Expand Pass and returns Capability IR (for tests).
 func ExpandOnly(inputDir string) (*capir.Document, error) {
-	doc, err := bir.LoadFromDir(inputDir)
+	result, err := Check(inputDir)
 	if err != nil {
 		return nil, err
 	}
-	if err := pass.NormalizePass(doc); err != nil {
-		return nil, err
+	return result.Capability, nil
+}
+
+// Check executes the BM Spec Level 1 Normalize, relation validation, and
+// Pattern Expand stages without Target lowering or rendering.
+func Check(inputDir string) (*CheckResult, error) {
+	result := &CheckResult{}
+	normalized, err := Normalize(inputDir)
+	result.Diagnostics = normalized.Diagnostics
+	if err != nil {
+		return result, err
 	}
-	return pass.ExpandPass(doc, pattern.DefaultRegistry())
+	result.Business = normalized.Business
+	enrichment, err := pass.RelationPass(result.Business)
+	if err != nil {
+		result.Diagnostics = append(result.Diagnostics, diagnostic.FromError(err)...)
+		return result, err
+	}
+	result.enrichment = enrichment
+	capability, err := pass.ExpandPass(result.Business, pattern.DefaultRegistry())
+	if err != nil {
+		return result, fmt.Errorf("expand: %w", err)
+	}
+	result.Capability = capability
+	return result, nil
+}
+
+// Normalize strictly parses Business IR and applies all Level 1 defaults.
+func Normalize(inputDir string) (*NormalizeResult, error) {
+	result := &NormalizeResult{}
+	doc, diagnostics, err := bir.LoadFromDirWithDiagnostics(inputDir)
+	result.Diagnostics = diagnostics
+	if err != nil {
+		return result, err
+	}
+	if err := pass.NormalizePass(doc); err != nil {
+		return result, err
+	}
+	result.Business = doc
+	return result, nil
 }
 
 // LowerOnly runs passes and returns Target IR without rendering (for tests).
@@ -116,35 +194,23 @@ func LowerOnly(inputDir string) (*tir.BackendIR, *tir.FrontendIR, error) {
 
 // LowerOnlyWithTargets runs passes with explicit target names.
 func LowerOnlyWithTargets(inputDir, backendTarget, frontendTarget string) (*tir.BackendIR, *tir.FrontendIR, error) {
-	_, _, backend, frontend, err := runPasses(inputDir, pass.LowerOptions{
+	_, _, backend, frontend, _, err := runPasses(inputDir, pass.LowerOptions{
 		BackendTarget:  backendTarget,
 		FrontendTarget: frontendTarget,
 	})
 	return backend, frontend, err
 }
 
-func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, error) {
-	doc, err := bir.LoadFromDir(inputDir)
+func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, []diagnostic.Diagnostic, error) {
+	check, err := Check(inputDir)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, check.Diagnostics, err
 	}
-	if err := pass.NormalizePass(doc); err != nil {
-		return nil, nil, nil, nil, err
-	}
-	enr, err := pass.RelationPass(doc)
+	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, opts)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, nil, nil, check.Diagnostics, fmt.Errorf("lower: %w", err)
 	}
-	reg := pattern.DefaultRegistry()
-	cap, err := pass.ExpandPass(doc, reg)
-	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("expand: %w", err)
-	}
-	backend, frontend, err := pass.LowerToTargetPass(doc, enr, cap, opts)
-	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("lower: %w", err)
-	}
-	return doc, cap, backend, frontend, nil
+	return check.Business, check.Capability, backend, frontend, check.Diagnostics, nil
 }
 
 func writeYAML(path string, v any) error {
@@ -152,5 +218,14 @@ func writeYAML(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return os.WriteFile(path, data, 0o644)
+}
+
+func writeJSON(path string, v any) error {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
 	return os.WriteFile(path, data, 0o644)
 }

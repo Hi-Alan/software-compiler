@@ -1,0 +1,6 @@
+implementation: scc
+version: 0.1.0-dev
+conformance:
+  spec_version: 0.1.0-draft
+  level: 1
+  extensions: []

@@ -53,7 +53,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			return nil, nil, fmt.Errorf("capability IR references unknown entity %q", ec.Entity)
 		}
 
-		searchField := "name"
+		searchField := capabilitySearchField(ec)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField)
 			tables = append(tables, table)
@@ -67,6 +67,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Path:       ep.Path,
 				Parameter:  ep.Parameter,
 				Actions:    append([]string{}, ep.Actions...),
+				Search:     searchField,
 				Validation: buildValidation(e, enr),
 			})
 		}
@@ -135,11 +136,30 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			pf.TargetAPI = ResourcePath(f.Target)
 			if t, ok := entityByName[f.Target]; ok {
 				pf.TargetLabel = t.Label
+				pf.TargetDisplay = targetDisplayField(t)
 			}
 		}
 		out.Fields = append(out.Fields, pf)
 	}
 	return out
+}
+
+func capabilitySearchField(entity capir.EntityCapabilities) string {
+	for _, page := range entity.Pages {
+		if page.Kind == "list" {
+			return page.Search
+		}
+	}
+	return ""
+}
+
+func targetDisplayField(entity bir.Entity) string {
+	for _, field := range entity.Fields {
+		if field.Type == "string" || field.Type == "enum" {
+			return field.Name
+		}
+	}
+	return "id"
 }
 
 func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
@@ -277,11 +297,11 @@ func orderTablesByFK(tables []tir.Table) ([]tir.Table, error) {
 			return fmt.Errorf("cyclic foreign key dependency involving %s", name)
 		}
 		visiting[name] = true
-		for dep := range deps[name] {
-			if _, ok := byName[dep]; !ok {
+		for _, candidate := range tables {
+			if !deps[name][candidate.Name] {
 				continue
 			}
-			if err := visit(dep); err != nil {
+			if err := visit(candidate.Name); err != nil {
 				return err
 			}
 		}

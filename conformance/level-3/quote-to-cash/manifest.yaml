@@ -6,7 +6,7 @@
 version: "0.1"
 level: 3
 case: quote-to-cash
-spec_version: "0.1.0-skeleton"
+spec_version: "0.1.0-draft"
 status: pending
 source_model: examples/quote-to-cash/business.model.yaml
 source_ir: examples/quote-to-cash/business.ir.normalized.yaml

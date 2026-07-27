@@ -1,0 +1,7 @@
+[
+  {
+    "code": "KERN-008",
+    "severity": "error",
+    "location": "entities[0].relations[0].type"
+  }
+]

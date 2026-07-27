@@ -1,6 +1,6 @@
 # Business Model Specification
 
-> **Status:** Draft skeleton (v0.1.0-skeleton)  
+> **Status:** Draft — Level 1 specified (`v0.1.0-draft`)
 > **Normative from:** This directory  
 > **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
 
@@ -14,16 +14,17 @@
 
 | 字段 | 值 |
 |------|-----|
-| 规范版本 | `0.1.0-skeleton` |
-| 状态 | **Draft skeleton** — 章节结构与写作规则已冻结；具体语义多数 **Unspecified in this version** |
+| 规范版本 | `0.1.0-draft` |
+| 状态 | **Draft** — Level 1 已形成可执行 Profile；Level 2/3 未裁决能力仍为 **Unspecified in this version** |
 | 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
 | 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
 
-**Draft skeleton** 的含义：
+**Draft** 的含义：
 
-- 各章节的 **Purpose / Abstract Syntax / Static Semantics / …** 槽位已建立，便于后续 RFC 逐条填入语义；
+- [Level 1 Profile](level-1-profile.md) 已冻结 Kernel + `crud` MVP 的最小语义与验收门槛；
+- 各章节的 **Purpose / Abstract Syntax / Static Semantics / …** 结构继续承载后续 RFC；
 - 未通过 RFC 裁决的能力一律标为 **Unspecified in this version**，不得被解读为 MUST 要求；
-- 一致性测试套件与 golden 样例尚未覆盖 skeleton 之外的能力。
+- Level 2/3 manifest 是设计输入，不代表参考实现已符合。
 
 ---
 
@@ -44,6 +45,7 @@
 | [06-processing-and-diagnostics.md](06-processing-and-diagnostics.md) | 处理阶段、确定性、诊断分类 |
 | [07-conformance.md](07-conformance.md) | 一致性级别声明方式 |
 | [08-versioning-and-evolution.md](08-versioning-and-evolution.md) | 版本、兼容、RFC、弃用 |
+| [level-1-profile.md](level-1-profile.md) | Level 1 可执行范围、语义与 conformance gates |
 
 ### 2.2 非规范性（Informative）
 
@@ -62,6 +64,7 @@
 | 伴随物 | 与规范的关系 |
 |--------|-------------|
 | `schemas/business.ir.schema.yaml` | Business IR 的**可执行序列化约束**；规范正文是语义来源，schema 不得反向定义语义 |
+| `conformance.yaml` | 参考实现公开的一致性声明；版本常量由测试保证同步 |
 | `schemas/presentation.spec.schema.yaml` | Presentation Spec 序列化形状（BCT / PRESENTATION）；**非** BM Spec 符合性伴随物 |
 | `testdata/` | golden 测试雏形；未来 conformance suite 的载体 |
 | 参考实现 `internal/bir/`、`internal/pass/` | 实现检验理论，不定义规范 |
@@ -110,4 +113,5 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| 0.1.0-draft | 2026-07-27 | 冻结 Level 1 Profile：严格序列化、Kernel、crud Expand、诊断与一致性门槛 |
 | 0.1.0-skeleton | 2026-07-15 | 初始骨架：目录结构、写作约定、章节槽位、追溯与开放决策附录 |

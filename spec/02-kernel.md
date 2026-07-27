@@ -1,7 +1,7 @@
 # 02 — Kernel
 
-> **Status:** Normative (skeleton)  
-> **Version:** 0.1.0-skeleton  
+> **Status:** Normative draft (Level 1 specified)
+> **Version:** 0.1.0-draft
 > **Layer:** Kernel — 实体 / 字段 / 关系 / 约束的元模型
 
 ---
@@ -42,8 +42,8 @@ Entity ::= {
   name: EntityName,             -- PascalCase, globally unique
   label: String,
   fields: Field+,               -- min 1
-  relations?: Relation*,
-  patterns?: PatternInstance*, -- 见 03-patterns.md
+  relations?: Relation*,        -- Level 1: collection only
+  patterns: PatternInstance+,  -- Level 1 required；见 03-patterns.md
   list_columns?: FieldName*,   -- presentation hint; not a UI target
   form_fields?: FieldName*,     -- presentation hint; not a UI target
   ...                          -- Unspecified in this version
@@ -88,14 +88,14 @@ FieldType ::= string | enum | reference | ...   -- see §2.4
 ```
 Relation ::= {
   name: RelationName,
-  type: relation_kind,
+  type: relation_kind,             -- Level 1: collection
   target: EntityName,
   strength?: ownership_strength,   -- omit → lookup；Level 2
   on_delete?: delete_behavior,     -- 合法空间依 strength；Level 2
   ...
 }
 
-relation_kind ::= reference | collection | many_many | ...
+relation_kind ::= collection | ...  -- multi-to-one is Field.type=reference in Level 1
 
 ownership_strength ::= lookup | master_detail
 
@@ -104,8 +104,9 @@ delete_behavior ::= restrict | set_null | cascade
 
 | 概念 | 本版本状态 |
 |------|-----------|
-| `reference` (多对一) | **Specified** (Level 1) |
+| Field `reference` (多对一) | **Specified** (Level 1) |
 | `collection` (一对多) | **Specified** (Level 1) |
+| Relation `reference` | **Unspecified**；Level 1 使用 Field `reference`，避免同一边双重载体 |
 | `many_many` | **Unspecified** — Evidence: convergent |
 | 关系属主强度（Lookup vs Master-Detail） | **Specified** (Level 2) — [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) |
 | 实体 `display` 字段声明 | **Unspecified** — Evidence: OD-43 |
@@ -167,7 +168,8 @@ constraint_kind ::= required | unique | validation | ...
 | 规则 | 级别 |
 |------|------|
 | `reference.target` 与 `collection.target` MUST 指向已声明 Entity | MUST |
-| `collection` ↔ `reference` 配对 SHOULD 在 Expand 阶段校验 | SHOULD |
+| Level 1：每个 Field `reference` MUST 有且只有一个反向 `collection`，反之亦然 | MUST |
+| Level 1：同一源 Entity 到同一 target Entity 最多一个 Field `reference` | MUST |
 | Level 2：`master_detail` 配对两端强度 MUST 一致（§2.5.1）；不一致 → `PAT-CONFLICT-001` | MUST |
 
 ### 3.3 Presentation hints（Deprecated-toward-PS）
@@ -177,13 +179,14 @@ constraint_kind ::= required | unique | validation | ...
 | 规则 | 级别 |
 |------|------|
 | `list_columns` / `form_fields` MUST NOT 引入 Target 词汇 | MUST |
-| `list_columns` / `form_fields` 缺省时 Normalize MAY 默认为全部 fields | MAY |
+| Level 1：`list_columns` / `form_fields` 缺失或为空时 Normalize MUST 默认为源顺序中的全部 fields | MUST |
 | Presentation hints MUST NOT 改变业务语义 | MUST |
 | 参考实现在 PS 接线前 MAY 继续消费 hints；接线后同实体若存在 PS 视图则 PS SHOULD 优先 | SHOULD（informative 于实现） |
 
 ### 3.4 Target 污染检查
 
-BIR 中任何字符串值 MUST NOT 匹配 Target 禁止词表（[00-conventions.md §3.3](00-conventions.md)）。违反 MUST 报 `KERN-TARGET-001`。
+BIR 的结构与构造 MUST 不包含 Target 配置。Level 1 通过封闭 schema 和未知字段
+拒绝来保证这一点；实现 MUST NOT 对业务 label 或普通字符串内容使用关键字黑名单。
 
 ---
 
@@ -193,8 +196,8 @@ Kernel 构造本身无运行时求值语义。Normalize Pass 对 Kernel 的变�
 
 | 变换 | 级别 |
 |------|------|
-| 补全缺省 `label`（如取自 `name`） | MAY |
-| 补全缺省 `list_columns` / `form_fields` | MAY |
+| Level 1：`label` 无缺省，缺失或空值为 `KERN-007` | MUST |
+| Level 1：补全缺省 `list_columns` / `form_fields` 为全部 fields | MUST |
 | 推导物理表名、FK 列名等 Enrichment | MAY — 存入 Enrichment 层，**不写入**规范定义的 BIR 源文本 |
 
 **Unspecified in this version：** Enrichment 在 BIR 中的标准表示位置（当前实现为 Pass 内存态）。
@@ -210,8 +213,13 @@ Kernel 构造本身无运行时求值语义。Normalize Pass 对 Kernel 的变�
 | `KERN-003` | error | reference/collection target 不存在 |
 | `KERN-004` | error | enum 字段缺少 values |
 | `KERN-005` | warning | list_columns/form_fields 引用不存在的 field |
+| `KERN-006` | error | 标识符格式非法 |
+| `KERN-007` | error | 必填构造缺失 |
+| `KERN-008` | error | Relation 非法或成员名冲突 |
+| `KERN-009` | error | Field type 或 type-specific 参数非法 |
+| `KERN-010` | error | Level 1 同一实体对存在多条 reference |
+| `KERN-011` | error | reference/collection 未双向配对 |
 | `KERN-REL-001` | error | `on_delete` 不在当前 `strength` 合法空间（§2.5.1） |
-| `KERN-TARGET-001` | error | 检测到 Target 污染词汇 |
 
 ---
 
@@ -243,7 +251,7 @@ entities:
 |------|---------|---------|---------|
 | Entity / Field 基本声明 | MUST | MUST | MUST |
 | string / enum / reference | MUST | MUST | MUST |
-| reference / collection 关系 | MUST | MUST | MUST |
+| Field reference / collection 关系 | MUST | MUST | MUST |
 | presentation hints | MAY | MAY | MAY |
 | money / 复合类型 | — | **Unspecified** | **Unspecified** |
 | many_many | — | **Unspecified** | **Unspecified** |

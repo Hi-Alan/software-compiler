@@ -1,0 +1,8 @@
+version: "0.1"
+app: { name: duplicate_pattern, title: Duplicate pattern }
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud, crud]
+    fields:
+      - { name: name, type: string }

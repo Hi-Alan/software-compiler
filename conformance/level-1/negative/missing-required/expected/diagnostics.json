@@ -1,0 +1,4 @@
+[
+  {"code": "KERN-007", "severity": "error", "location": "app.title"},
+  {"code": "KERN-007", "severity": "error", "location": "entities"}
+]

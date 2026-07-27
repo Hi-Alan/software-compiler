@@ -1,0 +1,17 @@
+version: "0.1"
+app: { name: duplicate_edges, title: Duplicate edges }
+entities:
+  - name: Target
+    label: Target
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+    relations:
+      - { name: sources, type: collection, target: Source }
+      - { name: more_sources, type: collection, target: Source }
+  - name: Source
+    label: Source
+    patterns: [crud]
+    fields:
+      - { name: primary_target, type: reference, target: Target }
+      - { name: secondary_target, type: reference, target: Target }

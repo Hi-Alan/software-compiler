@@ -1,0 +1,3 @@
+[
+  {"code": "KERN-001", "severity": "error", "location": "entities[1].name"}
+]

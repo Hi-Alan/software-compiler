@@ -27,7 +27,7 @@ Backend / Frontend / …
 | [MANIFESTO.md](MANIFESTO.md) / [PHILOSOPHY.md](PHILOSOPHY.md) | 宣言与设计原则 |
 | [Intro.md](Intro.md) | 叙事导读 |
 | [theory/](theory/README.md) | 理论体系与术语表 |
-| [spec/](spec/README.md) | BM Spec（Draft skeleton） |
+| [spec/](spec/README.md) | BM Spec（Level 1 specified draft） |
 | [corpus/](corpus/README.md) | 语料库 |
 | [packages/](packages/README.md) | SRA 等旁路运行时（独立于编译器权限 MVP） |
 | [docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md) | Dual IR 与 Pass 细节 |
@@ -40,11 +40,14 @@ Backend / Frontend / …
 **不做：** Domain DSL / Parser、权限、工作流、AI Pass、Presentation Spec / Interaction Pattern 接线。
 
 ```bash
+go run ./cmd/scc validate examples/crm
+go run ./cmd/scc normalize examples/crm -o /tmp/crm.normalized.yaml
+go run ./cmd/scc conformance
 go run ./cmd/scc compile examples/crm -o output
 docker compose up -d
 cd output/backend && cp .env.example .env && composer install && php artisan key:generate && php artisan migrate && php artisan serve
 # 另开终端
-cd output/frontend && npm install && npm run dev
+cd output/frontend && npm ci && npm run dev
 ```
 
 完整步骤与 Dual IR 说明见 [MVP.md](MVP.md)。

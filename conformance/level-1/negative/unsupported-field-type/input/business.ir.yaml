@@ -1,0 +1,8 @@
+version: "0.1"
+app: { name: unsupported_field_type, title: Unsupported field type }
+entities:
+  - name: Record
+    label: Record
+    patterns: [crud]
+    fields:
+      - { name: count, type: integer }

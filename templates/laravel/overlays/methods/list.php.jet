@@ -1,12 +1,13 @@
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = {{ .Model.Name }}::query();
+{{- if .Controller.HasSearch }}
         if ($search = $request->query('search')) {
             $query->where('{{ .Controller.SearchCol }}', 'like', '%'.$search.'%');
         }
+{{- end }}
 
         return {{ .Model.Name }}Resource::collection(
             $query->orderByDesc('id')->paginate(20)
         );
     }
-

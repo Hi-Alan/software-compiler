@@ -50,6 +50,7 @@ type controllerVM struct {
 	Parameter   string
 	FieldMaps   []fieldMap
 	SearchCol   string
+	HasSearch   bool
 	Actions     []string
 	MethodsBody string
 	HasList     bool
@@ -168,7 +169,6 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 		Name:      ep.Resource + "Controller",
 		Model:     ep.Resource,
 		Parameter: ep.Parameter,
-		SearchCol: "name",
 		Actions:   append([]string(nil), ep.Actions...),
 	}
 	for _, a := range ep.Actions {
@@ -188,6 +188,10 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 	for _, f := range res.Fields {
 		if f.Name != f.Column {
 			c.FieldMaps = append(c.FieldMaps, fieldMap{From: f.Name, To: f.Column})
+		}
+		if !c.HasSearch && f.Name == ep.Search {
+			c.SearchCol = f.Column
+			c.HasSearch = true
 		}
 	}
 	return c

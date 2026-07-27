@@ -105,6 +105,7 @@ pages:
           required: false
           target_api: customers
           target_label: 客户
+          target_display: name
     - kind: form
       entity: Contact
       label: 联系人
@@ -125,6 +126,7 @@ pages:
           required: false
           target_api: customers
           target_label: 客户
+          target_display: name
 apis:
     - name: customers
       entity: Customer

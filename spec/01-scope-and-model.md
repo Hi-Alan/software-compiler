@@ -1,7 +1,7 @@
 # 01 — Scope and Model
 
 > **Status:** Normative  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 ---
 

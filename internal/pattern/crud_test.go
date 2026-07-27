@@ -12,7 +12,10 @@ func TestCrudExpand(t *testing.T) {
 		Entity: pattern.HostEntityFrom(
 			"Customer",
 			"客户",
-			[]pattern.HostField{{Name: "name"}, {Name: "phone"}},
+			[]pattern.HostField{
+				{Name: "name", Type: "string"},
+				{Name: "phone", Type: "string"},
+			},
 			[]string{"name", "phone"},
 			[]string{"name", "phone"},
 		),
@@ -47,6 +50,32 @@ func TestCrudExpand(t *testing.T) {
 	}
 	if len(got.Pages) != 3 {
 		t.Fatalf("pages = %d, want 3", len(got.Pages))
+	}
+	if got.Pages[0].Search != "name" {
+		t.Fatalf("search = %q, want name", got.Pages[0].Search)
+	}
+}
+
+func TestCrudExpandUsesFirstSearchableScalarField(t *testing.T) {
+	ctx := pattern.ExpandContext{
+		Entity: pattern.HostEntityFrom(
+			"QuoteLine",
+			"报价明细",
+			[]pattern.HostField{
+				{Name: "quote", Type: "reference"},
+				{Name: "qty", Type: "string"},
+			},
+			[]string{"quote", "qty"},
+			[]string{"quote", "qty"},
+		),
+	}
+
+	got, err := pattern.CrudPattern{}.Expand(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Pages[0].Search != "qty" {
+		t.Fatalf("search = %q, want qty", got.Pages[0].Search)
 	}
 }
 

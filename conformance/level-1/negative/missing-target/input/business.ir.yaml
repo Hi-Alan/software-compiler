@@ -1,0 +1,10 @@
+version: "0.1"
+app: { name: missing_target, title: Missing target }
+entities:
+  - name: Record
+    label: Record
+    patterns: [crud]
+    fields:
+      - { name: missing, type: reference, target: Missing }
+    relations:
+      - { name: missing_items, type: collection, target: Missing }

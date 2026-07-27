@@ -1,7 +1,7 @@
 # Appendix B — Open Decisions
 
 > **Status:** Informative (registry)  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 本附录是跨切裁决的 **登记册**：含仍开放的 Gap / 跨切项，以及已关闭项的 Decision Record。
 

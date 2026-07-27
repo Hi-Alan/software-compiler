@@ -1,0 +1,13 @@
+version: "9.9"
+app:
+  name: Invalid-App
+  title: ""
+entities:
+  - name: invalid_entity
+    label: Invalid
+    patterns: [missing]
+    fields:
+      - name: BadField
+        type: enum
+        values: [duplicate, duplicate]
+    form_fields: [missing]

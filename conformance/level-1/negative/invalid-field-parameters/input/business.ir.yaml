@@ -1,0 +1,16 @@
+version: "0.1"
+app: { name: invalid_field_parameters, title: Invalid field parameters }
+entities:
+  - name: Record
+    label: Record
+    patterns: [crud]
+    fields:
+      - { name: status, type: enum }
+      - { name: title, type: string, values: [invalid] }
+      - { name: code, type: string, target: Other }
+      - { name: owner, type: reference }
+  - name: Other
+    label: Other
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }

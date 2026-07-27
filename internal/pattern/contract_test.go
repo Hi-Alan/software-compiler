@@ -13,7 +13,7 @@ func TestCrudRenderTouchesMatchesExpand(t *testing.T) {
 		Entity: pattern.HostEntityFrom(
 			"Customer",
 			"客户",
-			[]pattern.HostField{{Name: "name"}},
+			[]pattern.HostField{{Name: "name", Type: "string"}},
 			[]string{"name"},
 			[]string{"name"},
 		),

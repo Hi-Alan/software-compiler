@@ -86,6 +86,7 @@ type Endpoint struct {
 	Path       string             `yaml:"path"`
 	Parameter  string             `yaml:"parameter"`
 	Actions    []string           `yaml:"actions"` // list, create, get, update, delete
+	Search     string             `yaml:"search,omitempty"`
 	Validation EndpointValidation `yaml:"validation"`
 }
 
@@ -138,13 +139,14 @@ type PageCol struct {
 
 // PageField is a form field. Types: string | enum | reference
 type PageField struct {
-	Name        string   `yaml:"name"`
-	Label       string   `yaml:"label"`
-	Type        string   `yaml:"type"`
-	Required    bool     `yaml:"required"`
-	Values      []string `yaml:"values,omitempty"`
-	TargetAPI   string   `yaml:"target_api,omitempty"`
-	TargetLabel string   `yaml:"target_label,omitempty"`
+	Name          string   `yaml:"name"`
+	Label         string   `yaml:"label"`
+	Type          string   `yaml:"type"`
+	Required      bool     `yaml:"required"`
+	Values        []string `yaml:"values,omitempty"`
+	TargetAPI     string   `yaml:"target_api,omitempty"`
+	TargetLabel   string   `yaml:"target_label,omitempty"`
+	TargetDisplay string   `yaml:"target_display,omitempty"`
 }
 
 // API describes a frontend API client.

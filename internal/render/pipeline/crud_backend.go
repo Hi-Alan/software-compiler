@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/CloudyKit/jet/v6"
 
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
+
+const deterministicMigrationTimestamp = "20000101000000"
 
 // BackendCRUDPaths configures emit paths for the generic backend CRUD recipe.
 // Placeholders: {{timestamp}}, {{index}}, {{table}}, {{model}}, {{entity}}, {{name}}, {{controller}}
@@ -140,10 +141,9 @@ func renderBackendCRUD(
 		table.ColumnsBody = strings.Join(parts, "\n")
 	}
 
-	ts := time.Now().UTC().Format("20060102150405")
 	for i, table := range vm.Tables {
 		rel, err := expandPath(paths.Migration, map[string]string{
-			"timestamp": ts,
+			"timestamp": deterministicMigrationTimestamp,
 			"index":     fmt.Sprintf("%02d", i+1),
 			"table":     table.Name,
 		})

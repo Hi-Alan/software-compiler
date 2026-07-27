@@ -1,31 +1,56 @@
 package compile_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/compile"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"gopkg.in/yaml.v3"
 )
 
 func TestLowerCRMGolden(t *testing.T) {
+	normalized, err := compile.Normalize("../../examples/crm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	capability, err := compile.ExpandOnly("../../examples/crm")
+	if err != nil {
+		t.Fatal(err)
+	}
 	backend, frontend, err := compile.LowerOnly("../../examples/crm")
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	assertYAMLFile(t, "../../testdata/crm/business.ir.normalized.yaml", normalized.Business)
+	assertYAMLFile(t, "../../testdata/crm/capability.ir.yaml", capability)
 	assertYAMLFile(t, "../../testdata/crm/backend.ir.yaml", backend)
 	assertYAMLFile(t, "../../testdata/crm/frontend.ir.yaml", frontend)
 }
 
 func TestLowerQuoteToCashGolden(t *testing.T) {
+	normalized, err := compile.Normalize("../../conformance/level-1/quote-to-cash/input")
+	if err != nil {
+		t.Fatal(err)
+	}
+	capability, err := compile.ExpandOnly("../../conformance/level-1/quote-to-cash/input")
+	if err != nil {
+		t.Fatal(err)
+	}
 	backend, frontend, err := compile.LowerOnly("../../conformance/level-1/quote-to-cash/input")
 	if err != nil {
 		t.Fatal(err)
 	}
 
+	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/business.ir.normalized.yaml", normalized.Business)
+	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/capability.ir.yaml", capability)
 	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/backend.ir.yaml", backend)
 	assertYAMLFile(t, "../../conformance/level-1/quote-to-cash/expected/frontend.ir.yaml", frontend)
 }
@@ -56,6 +81,9 @@ func TestCompileRendersFiles(t *testing.T) {
 	}
 
 	mustExist := []string{
+		"ir/diagnostics.json",
+		"ir/business.ir.normalized.yaml",
+		"ir/conformance.yaml",
 		"ir/capability.ir.yaml",
 		"ir/backend.ir.yaml",
 		"ir/frontend.ir.yaml",
@@ -157,6 +185,9 @@ func TestCompileRendersFiles(t *testing.T) {
 		if strings.Contains(name, "create_customers_table") {
 			foundCustomers = true
 			customersBody = string(body)
+			if !strings.HasPrefix(name, "20000101000000_") {
+				t.Fatalf("customer migration name is not deterministic: %s", name)
+			}
 		}
 		if strings.Contains(name, "create_contacts_table") {
 			foundContacts = true
@@ -180,6 +211,76 @@ func TestCompileRendersFiles(t *testing.T) {
 	if !strings.Contains(string(provider), "JsonResource::withoutWrapping()") {
 		t.Fatal("AppServiceProvider missing withoutWrapping")
 	}
+
+	assertDiagnosticsFile(t, filepath.Join(out, "ir/diagnostics.json"), nil)
+	assertYAMLFile(t, filepath.Join(out, "ir/conformance.yaml"), buildinfo.CurrentDeclaration())
+}
+
+func TestQuoteToCashDiagnosticsGolden(t *testing.T) {
+	out := t.TempDir()
+	result, err := compile.Run(compile.Options{
+		InputDir:       "../../conformance/level-1/quote-to-cash/input",
+		OutputDir:      out,
+		TemplatesDir:   "../../templates",
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expectedBytes, err := os.ReadFile("../../conformance/level-1/quote-to-cash/expected/diagnostics.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected []diagnostic.Diagnostic
+	if err := json.Unmarshal(expectedBytes, &expected); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result.Diagnostics, expected) {
+		t.Fatalf("diagnostics mismatch\nwant: %#v\ngot:  %#v", expected, result.Diagnostics)
+	}
+	assertDiagnosticsFile(t, filepath.Join(out, "ir/diagnostics.json"), expected)
+
+	quoteLineController, err := os.ReadFile(filepath.Join(
+		out,
+		"backend/app/Http/Controllers/Api/QuoteLineController.php",
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(quoteLineController), "where('name'") {
+		t.Fatal("QuoteLine controller searches a non-existent name column")
+	}
+	if !strings.Contains(string(quoteLineController), "where('qty'") {
+		t.Fatal("QuoteLine controller should use its first searchable scalar field")
+	}
+}
+
+func TestCompileIsDeterministic(t *testing.T) {
+	root := t.TempDir()
+	first := filepath.Join(root, "first")
+	second := filepath.Join(root, "second")
+	options := compile.Options{
+		InputDir:       "../../examples/crm",
+		TemplatesDir:   "../../templates",
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	}
+	options.OutputDir = first
+	if _, err := compile.Run(options); err != nil {
+		t.Fatal(err)
+	}
+	options.OutputDir = second
+	if _, err := compile.Run(options); err != nil {
+		t.Fatal(err)
+	}
+
+	firstFiles := readTree(t, first)
+	secondFiles := readTree(t, second)
+	if !reflect.DeepEqual(firstFiles, secondFiles) {
+		t.Fatal("two compiles of the same input produced different output trees")
+	}
 }
 
 func assertYAMLFile(t *testing.T, path string, got any) {
@@ -190,16 +291,6 @@ func assertYAMLFile(t *testing.T, path string, got any) {
 	}
 	wantBytes, err := os.ReadFile(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(path, gotBytes, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("wrote golden %s — re-run test", path)
-			return
-		}
 		t.Fatal(err)
 	}
 	var want any
@@ -215,4 +306,49 @@ func assertYAMLFile(t *testing.T, path string, got any) {
 	if string(wantNorm) != string(gotNorm) {
 		t.Fatalf("golden mismatch for %s\nWANT:\n%s\nGOT:\n%s", path, wantNorm, gotNorm)
 	}
+}
+
+func assertDiagnosticsFile(t *testing.T, path string, expected []diagnostic.Diagnostic) {
+	t.Helper()
+	if expected == nil {
+		expected = []diagnostic.Diagnostic{}
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []diagnostic.Diagnostic
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("diagnostics file mismatch\nwant: %#v\ngot:  %#v", expected, got)
+	}
+}
+
+func readTree(t *testing.T, root string) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		relative, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files[relative] = bytes.Clone(body)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
 }

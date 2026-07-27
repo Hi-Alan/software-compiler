@@ -11,9 +11,11 @@
 conformance/
 ├── README.md
 ├── level-1/
-│   └── quote-to-cash/          # L1 BIR golden（可执行）
-│       ├── input/business.ir.yaml
-│       └── expected/
+│   ├── quote-to-cash/          # L1 正例与 IR golden（可执行）
+│   │   ├── input/business.ir.yaml
+│   │   └── expected/
+│   ├── negative/               # L1 反例与结构化 diagnostics
+│   └── warnings/               # L1 可继续编译的 warning 案例
 ├── level-2/
 │   └── quote-to-cash/
 │       └── manifest.yaml         # source_model + source_ir
@@ -22,7 +24,9 @@ conformance/
         └── manifest.yaml
 ```
 
-当前雏形：[testdata/crm/](../testdata/crm/)（CRM MVP）与 [level-1/quote-to-cash/](level-1/quote-to-cash/)。
+Level 1 已覆盖正例、负例、Capability/Target IR golden、诊断与确定性。
+Level 2/3 manifest 仍是设计输入，不代表参考实现已符合。
+逐条规范映射见 [Level 1 Coverage](level-1/COVERAGE.md)。
 
 Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cash/README.md)：
 
@@ -35,21 +39,22 @@ Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cas
 ## 运行 Level 1
 
 ```bash
-# 编译并产出 Target IR
-go run ./cmd/scc compile conformance/level-1/quote-to-cash/input -o output/q2c
+# 推荐：执行正例、负例、warning、全部 golden 与完整编译确定性
+go run ./cmd/scc conformance
 
-# golden 测试（Lower 投影）
-go test ./internal/compile/ -run TestLowerQuoteToCashGolden -v
+# 开发者回归
+go test ./internal/conformance ./internal/compile -v
 ```
 
 ## 测试类型
 
 | 类型 | Level 1 状态 | 说明 |
 |------|-------------|------|
-| Well-formedness | `diagnostics.json` | 期望 error/warning 集合 |
+| Well-formedness | 正例 `diagnostics.json` + `negative/*` | 期望 error/warning 集合 |
+| Normalize | `business.ir.normalized.yaml` | 缺省补全与规范化快照 |
 | Projection | `backend.ir.yaml`, `frontend.ir.yaml` | Lower 后 Target IR 快照 |
-| Expansion | — | Level 2+ Pattern 展开快照，待 RFC |
-| Determinism | via golden | 同一输入两次 Lower 等价 |
+| Expansion | `capability.ir.yaml` | `crud` Expand 快照 |
+| Determinism | executable | 同一输入两次完整编译产物等价 |
 
 ## 参考案例
 

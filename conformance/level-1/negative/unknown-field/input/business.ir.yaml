@@ -1,0 +1,11 @@
+version: "0.1"
+app:
+  name: invalid_unknown_field
+  title: Unknown field
+unknown_root: true
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }

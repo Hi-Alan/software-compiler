@@ -10,6 +10,7 @@ import (
 // HostField is the minimal field view needed for Pattern expansion.
 type HostField struct {
 	Name string
+	Type string
 }
 
 // HostEntity is the minimal entity view needed for Pattern expansion.

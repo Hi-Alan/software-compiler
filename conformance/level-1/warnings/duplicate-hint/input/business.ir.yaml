@@ -1,0 +1,9 @@
+version: "0.1"
+app: { name: duplicate_hint, title: Duplicate hint }
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+    list_columns: [name, name]

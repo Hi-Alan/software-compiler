@@ -1,7 +1,7 @@
 # 07 — Conformance
 
 > **Status:** Normative  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 ---
 
@@ -19,7 +19,7 @@
 
 ```yaml
 conformance:
-  spec_version: "0.1.0-skeleton"    # 或后续正式版本号
+  spec_version: "0.1.0-draft"       # 或后续正式版本号
   level: 1                         # 1 | 2 | 3
   extensions: []                   # 非标准扩展列表，见 §5
 ```
@@ -45,7 +45,7 @@ flowchart TD
 
 | Level | 设计意图（informative） | 本版本规范状态 |
 |-------|------------------------|---------------|
-| **Level 1** | Kernel 元模型 + `crud` Pattern；即当前 MVP 目标 | **Partially specified** — 见 02, 03, 06 |
+| **Level 1** | Kernel 元模型 + `crud` Pattern；即当前 MVP 目标 | **Specified draft** — 见 [Level 1 Profile](level-1-profile.md)、02、03、06 |
 | **Level 2** | + Expression 层 + 权限族 + lifecycle + 结构族 Pattern | **Unspecified in this version** — 语料候选见 inventory §6 |
 | **Level 3** | + approval（自由 workflow 图不入库；见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)）+ 数据/分析族 + Capability Registry | **Unspecified in this version** |
 
@@ -81,9 +81,16 @@ flowchart TD
 ```
 conformance/
   level-1/
-    quote-to-cash/          # L1 BIR golden
+    quote-to-cash/             # L1 positive goldens
       input/business.ir.yaml   # 同步 examples/quote-to-cash/business.ir.yaml
       expected/
+        business.ir.normalized.yaml
+        capability.ir.yaml
+        backend.ir.yaml
+        frontend.ir.yaml
+        diagnostics.json
+    negative/                  # error diagnostics
+    warnings/                  # non-fatal diagnostics
   level-2/
     quote-to-cash/
       manifest.yaml         # source_model + source_ir (normalized)
@@ -92,7 +99,9 @@ conformance/
       manifest.yaml
 ```
 
-当前雏形：[testdata/crm/](../testdata/crm/) 与 [conformance/level-1/quote-to-cash/](../conformance/level-1/quote-to-cash/)。
+参考实现通过 `scc conformance` 执行 Level 1 全部门槛；CRM 回归资产位于
+[testdata/crm/](../testdata/crm/)，规范套件位于
+[conformance/level-1/](../conformance/level-1/)。
 
 Quote-to-Cash 制品分层见 [examples/quote-to-cash/README.md](../examples/quote-to-cash/README.md)：`business.model.yaml` / `business.ir.yaml` / `business.ir.normalized.yaml`。
 
@@ -105,7 +114,8 @@ Quote-to-Cash 制品分层见 [examples/quote-to-cash/README.md](../examples/quo
 | **Projection** | 输入 BIR → 期望 Target IR 或产物断言（L2 语义保持） |
 | **Determinism** | 同一输入两次编译 → 输出等价 |
 
-**Unspecified in this version：** 官方 conformance suite 的发布形式与 CI 集成。
+Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实现分发协议
+**Unspecified in this version**。
 
 ---
 

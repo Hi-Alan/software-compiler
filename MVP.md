@@ -44,6 +44,10 @@ Software Compiler 希望解决：
 
 **技术目标：** Go 编译器 → Laravel + Vue(TDesign) + MySQL。
 
+**规范目标：** 符合 [BM Spec Level 1 Profile](spec/level-1-profile.md)：
+封闭 BIR `0.1`、结构化诊断、Normalize/Validate/Expand、Capability IR golden
+与确定性测试。
+
 **不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现；**Presentation Spec / Interaction Pattern 接线**（设计与样例见 [theory/PRESENTATION.md](theory/PRESENTATION.md)、[theory/INTERACTION.md](theory/INTERACTION.md)；MVP 仅 BIR 上的 `list_columns` / `form_fields` hints）。
 
 ```
@@ -59,7 +63,8 @@ examples/crm/business.ir.yaml
    Lower → portable Target IR
         │
         ▼
- output/ir/capability.ir.yaml + backend.ir.yaml + frontend.ir.yaml
+ output/ir/business.ir.normalized.yaml + diagnostics.json + conformance.yaml
+         + capability.ir.yaml + backend.ir.yaml + frontend.ir.yaml
         │
         ▼
  Renderer Registry（laravel / vue-tdesign）
@@ -82,6 +87,13 @@ examples/crm/business.ir.yaml
 ### 快速开始
 
 ```bash
+# 仅执行 Level 1 校验与 Expand
+go run ./cmd/scc validate examples/crm
+
+# 输出规范化 BIR；执行完整 Level 1 conformance
+go run ./cmd/scc normalize examples/crm -o /tmp/crm.normalized.yaml
+go run ./cmd/scc conformance
+
 # 编译 CRM 样例
 go run ./cmd/scc compile examples/crm -o output
 
@@ -96,10 +108,27 @@ cd output/backend && cp .env.example .env
 composer install && php artisan key:generate && php artisan migrate && php artisan serve
 
 # 前端（另开终端）
-cd output/frontend && npm install && npm run dev
+cd output/frontend && npm ci && npm run dev
+```
+
+编译采用 staging + replacement 发布；危险或与 input/templates 重叠的输出目录会被拒绝。
+成功产物包含 normalized BIR、结构化 diagnostics、conformance 声明、
+Capability IR 与 Target IR：
+
+```text
+output/ir/
+├── business.ir.normalized.yaml
+├── diagnostics.json
+├── conformance.yaml
+├── capability.ir.yaml
+├── backend.ir.yaml
+└── frontend.ir.yaml
 ```
 
 无 Docker 时：`output/backend` 可用 SQLite（`DB_CONNECTION=sqlite` + `touch database/database.sqlite`）。
+
+CI 会把 [`examples/crm/acceptance/GeneratedCRMTest.php`](examples/crm/acceptance/GeneratedCRMTest.php)
+注入生成后端，并在 MySQL 8 上验证 CRUD、关系映射、搜索和输入校验。
 
 文档：[docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md)
 

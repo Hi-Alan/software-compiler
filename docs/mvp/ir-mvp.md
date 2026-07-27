@@ -19,6 +19,7 @@ Business IR (YAML)
   → RelationPass（配对校验 + Enrichment：table / FK 列名）
   → ExpandPass（Pattern Registry → Capability IR）
   → LowerToTargetPass（BIR + Enrichment + Capability IR → Target IR）
+  → business.ir.normalized.yaml + diagnostics.json + conformance.yaml
   → capability.ir.yaml + backend.ir.yaml + frontend.ir.yaml
   → Renderer Registry → Laravel / Vue Renderer
   → output/backend + output/frontend
@@ -64,6 +65,7 @@ go run ./cmd/scc compile examples/crm -o output
 - 表名 = snake plural（`Customer` → `customers`），仅存 Enrichment，不进手写 YAML
 - `reference` 字段 `customer` → 物理列 `customer_id`（Enrichment / Lower）
 - `list_columns` / `form_fields` 默认取全部 fields
+- CRUD 搜索字段取源顺序中首个 `string` / `enum` 字段；不存在时不声明搜索
 
 ## Capability IR（MVP）
 
@@ -80,6 +82,9 @@ Pattern Expand 产物，落盘到 `output/ir/capability.ir.yaml`。Schema：[`sc
 
 中间产物落盘到 `output/ir/`：
 
+- `business.ir.normalized.yaml` — Level 1 缺省补全后的规范化 BIR
+- `diagnostics.json` — 结构化 error/warning/info 集合
+- `conformance.yaml` — 生成该产物的编译器规范版本与 Level 声明
 - `capability.ir.yaml` — Pattern 展开后的可移植能力语义
 - `backend.ir.yaml` — `schema.tables` / `resources` / `endpoints`（含结构化 validation）
 - `frontend.ir.yaml` — `menus` / `pages` / `apis`
@@ -89,6 +94,8 @@ Pattern Expand 产物，落盘到 `output/ir/capability.ir.yaml`。Schema：[`sc
 列类型语义枚举：`id | string | enum | reference | timestamp`。  
 Endpoint：`style: rest_resource`，actions：`list | create | get | update | delete`。  
 Frontend 字段类型与 BIR 对齐：`string | enum | reference`；`menus.icon` 为抽象 key（如 `entity`）。
+引用选择器的 `target_display` 取目标实体首个 `string` / `enum` 字段，无此字段时回退为 `id`；
+这是 Target IR 呈现约定，不是 BIR `display` 语义。
 
 Schema：`schemas/backend.ir.schema.yaml`、`schemas/frontend.ir.schema.yaml`。
 
@@ -101,7 +108,7 @@ Renderer 从 portable IR **本地派生** view-model（框架词法仅出现于�
 | Model | 物理列 `$fillable` + `casts()` + Eloquent 关系方法 |
 | Form Request | 语义字段名校验；`constraints` registry → 规则碎片（按 IR validation） |
 | API Resource | JSON 键用语义名；`reference` 映射物理属性 |
-| Controller | `actions` registry → method 碎片；仅生成 IR 声明的 actions；校验后语义→物理列再 create/update |
+| Controller | `actions` registry → method 碎片；仅生成 IR 声明的 actions；校验后语义→物理列再 create/update；搜索列来自 endpoint `search` |
 | Migration | `columns` registry；`reference` 派生为 `foreignId` 键后查碎片；表按 FK 拓扑序 |
 | routes/scc_api.php | `apiResource` + `parameters` + `only`（`action_methods` 方言映射） |
 
@@ -113,7 +120,7 @@ Renderer 从 portable IR **本地派生** view-model（框架词法仅出现于�
 
 | 产物 | 约定 |
 |------|------|
-| 表单 | `widgets` / `field_init` / `field_setup` / `field_mount` registry 按字段 type 组合；语义字段名提交 API |
+| 表单 | `widgets` / `field_init` / `field_setup` / `field_mount` registry 按字段 type 组合；语义字段名提交 API；reference 选项读取 `target_display` |
 | 菜单 | 抽象 `icon` key → TDesign 图标名 |
 | router / menu | `scc_*` overlay 整文件覆写 |
 

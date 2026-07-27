@@ -52,6 +52,9 @@ properties:
                 items: { type: string }
               target_api: { type: string }
               target_label: { type: string }
+              target_display:
+                type: string
+                description: Logical response field used as a reference option label
   apis:
     type: array
     items:

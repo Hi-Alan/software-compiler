@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // RelationPass validates bidirectional relations and builds Enrichment
@@ -32,30 +33,38 @@ func RelationPass(doc *bir.Document) (*Enrichment, error) {
 	}
 
 	type refEdge struct {
-		from, to, field, fk string
+		from, to, field, fk     string
+		entityIndex, fieldIndex int
 	}
 	var refs []refEdge
 	type collEdge struct {
-		from, to, name, fk string
+		from, to, name, fk         string
+		entityIndex, relationIndex int
 	}
 	var colls []collEdge
 
 	for i := range doc.Entities {
 		e := &doc.Entities[i]
-		for _, f := range e.Fields {
+		for fieldIndex, f := range e.Fields {
 			if f.Type != "reference" {
 				continue
 			}
 			fk := enr.FieldColumn[e.Name][f.Name]
-			refs = append(refs, refEdge{from: e.Name, to: f.Target, field: f.Name, fk: fk})
+			refs = append(refs, refEdge{
+				from: e.Name, to: f.Target, field: f.Name, fk: fk,
+				entityIndex: i, fieldIndex: fieldIndex,
+			})
 		}
-		for _, r := range e.Relations {
+		for relationIndex, r := range e.Relations {
 			if r.Type != "collection" {
 				continue
 			}
 			fk := FKName(e.Name)
 			enr.CollectionFK[e.Name][r.Name] = fk
-			colls = append(colls, collEdge{from: e.Name, to: r.Target, name: r.Name, fk: fk})
+			colls = append(colls, collEdge{
+				from: e.Name, to: r.Target, name: r.Name, fk: fk,
+				entityIndex: i, relationIndex: relationIndex,
+			})
 		}
 	}
 
@@ -68,8 +77,10 @@ func RelationPass(doc *bir.Document) (*Enrichment, error) {
 			}
 		}
 		if !found {
-			return nil, fmt.Errorf("entity %s field %s: reference %s requires reciprocal collection on %s with fk %s",
-				b.from, b.field, b.to, b.to, b.fk)
+			return nil, relationDiagnostic(
+				fmt.Sprintf("entities[%d].fields[%d]", b.entityIndex, b.fieldIndex),
+				fmt.Sprintf("reference to %s requires a reciprocal collection on %s", b.to, b.to),
+			)
 		}
 	}
 
@@ -77,7 +88,10 @@ func RelationPass(doc *bir.Document) (*Enrichment, error) {
 		found := false
 		target := byName[h.to]
 		if target == nil {
-			return nil, fmt.Errorf("entity %s relation %s: target %q missing", h.from, h.name, h.to)
+			return nil, relationDiagnostic(
+				fmt.Sprintf("entities[%d].relations[%d]", h.entityIndex, h.relationIndex),
+				fmt.Sprintf("collection target %q is missing", h.to),
+			)
 		}
 		for _, f := range target.Fields {
 			if f.Type == "reference" && f.Target == h.from {
@@ -89,10 +103,22 @@ func RelationPass(doc *bir.Document) (*Enrichment, error) {
 			}
 		}
 		if !found {
-			return nil, fmt.Errorf("entity %s relation %s: collection %s requires reciprocal reference field on %s with fk %s",
-				h.from, h.name, h.to, h.to, h.fk)
+			return nil, relationDiagnostic(
+				fmt.Sprintf("entities[%d].relations[%d]", h.entityIndex, h.relationIndex),
+				fmt.Sprintf("collection of %s requires a reciprocal reference field on %s", h.to, h.to),
+			)
 		}
 	}
 
 	return enr, nil
+}
+
+func relationDiagnostic(location, message string) error {
+	diagnostics := []diagnostic.Diagnostic{{
+		Code:     "KERN-011",
+		Severity: diagnostic.SeverityError,
+		Location: location,
+		Message:  message,
+	}}
+	return &diagnostic.Error{Diagnostics: diagnostics}
 }

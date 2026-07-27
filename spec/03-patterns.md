@@ -1,7 +1,7 @@
 # 03 — Patterns
 
-> **Status:** Normative (skeleton)  
-> **Version:** 0.1.0-skeleton  
+> **Status:** Normative draft (Level 1 specified)
+> **Version:** 0.1.0-draft
 > **Layer:** Pattern — 可参数化、可展开、带不变量的业务模式
 
 ---
@@ -37,13 +37,16 @@ PatternDef ::= {
 ### 2.2 Pattern 实例（BIR 中的引用）
 
 ```
-PatternInstance ::= {
-  name: PatternName,
-  params?: ParamValueMap        -- optional; defaults apply
-}
+PatternInstance ::=
+    PatternName                  -- Level 1 scalar form
+  | {
+      name: PatternName,
+      params?: ParamValueMap     -- Level 2+ candidate
+    }
 ```
 
-MVP 允许简写：`patterns: [crud]` 等价于 `{ name: crud, params: {} }`。
+Level 1 serialization MUST 使用 `patterns: [crud]`。对象形式和 Pattern 参数在
+Level 1 中不合法；其标准化序列化形状 **Unspecified in this version**。
 
 ### 2.3 Pattern Registry
 
@@ -64,7 +67,8 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 | 规则 | 级别 |
 |------|------|
 | `PatternInstance.name` MUST 存在于 PatternRegistry | MUST |
-| 实例 params MUST 满足 PatternDef.params 的类型与必填约束 | MUST |
+| Level 1 Pattern name MUST 唯一；重复实例报 `PAT-002` | MUST |
+| 实例 params MUST 满足 PatternDef.params 的类型与必填约束 | Level 2+（本版本 Unspecified） |
 | 宿主 Entity MUST 满足 PatternDef.requires | MUST |
 
 ### 3.2 组合规则

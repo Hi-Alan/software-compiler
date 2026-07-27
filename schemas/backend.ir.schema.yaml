@@ -83,6 +83,9 @@ properties:
         style: { type: string, enum: [rest_resource] }
         path: { type: string }
         parameter: { type: string }
+        search:
+          type: string
+          description: Logical scalar field used by list search; omitted when unsupported
         actions:
           type: array
           items: { type: string, enum: [list, create, get, update, delete] }

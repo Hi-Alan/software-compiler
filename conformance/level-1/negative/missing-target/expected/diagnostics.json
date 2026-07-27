@@ -1,0 +1,4 @@
+[
+  {"code": "KERN-003", "severity": "error", "location": "entities[0].fields[0].target"},
+  {"code": "KERN-003", "severity": "error", "location": "entities[0].relations[0].target"}
+]

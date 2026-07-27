@@ -1,0 +1,11 @@
+version: "0.1"
+app:
+  name: warning_hint
+  title: Warning hint
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+    list_columns: [name, missing]

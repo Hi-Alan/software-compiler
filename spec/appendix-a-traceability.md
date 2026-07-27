@@ -1,7 +1,7 @@
 # Appendix A — Traceability Matrix
 
 > **Status:** Informative  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 本附录定义规范概念到语料、RFC、schema、conformance test 的追溯格式，并提供初始索引。矩阵随 RFC 实施逐步填充。
 

@@ -25,7 +25,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	path := resourcePath(e.Name)
 	param := routeParam(e.Name)
 	apiName := path
-	searchField := "name"
+	searchField := firstSearchableField(e)
 
 	cap := capir.EntityCapabilities{
 		Entity:     e.Name,
@@ -77,4 +77,13 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		},
 	}
 	return cap, nil
+}
+
+func firstSearchableField(entity HostEntity) string {
+	for _, field := range entity.Fields {
+		if field.Type == "string" || field.Type == "enum" {
+			return field.Name
+		}
+	}
+	return ""
 }

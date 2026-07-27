@@ -1,36 +1,92 @@
 package bir
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"gopkg.in/yaml.v3"
 )
 
 // LoadFile loads a Business IR YAML file.
 func LoadFile(path string) (*Document, error) {
+	doc, _, err := LoadFileWithDiagnostics(path)
+	return doc, err
+}
+
+// LoadFileWithDiagnostics loads a Business IR YAML file and preserves warnings.
+func LoadFileWithDiagnostics(path string) (*Document, []diagnostic.Diagnostic, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read business ir: %w", err)
+		return nil, nil, fmt.Errorf("read business ir: %w", err)
 	}
-	return Parse(data)
+	doc, diagnostics, err := ParseWithDiagnostics(data)
+	for i := range diagnostics {
+		if diagnostics[i].Location == "" || diagnostics[i].Location == "$" {
+			diagnostics[i].Location = path
+		}
+	}
+	if diagnosticsError, ok := err.(*diagnostic.Error); ok {
+		diagnosticsError.Diagnostics = diagnostics
+	}
+	return doc, diagnostics, err
 }
 
 // LoadFromDir loads examples/<name>/business.ir.yaml.
 func LoadFromDir(dir string) (*Document, error) {
+	doc, _, err := LoadFromDirWithDiagnostics(dir)
+	return doc, err
+}
+
+// LoadFromDirWithDiagnostics loads business.ir.yaml and preserves warnings.
+func LoadFromDirWithDiagnostics(dir string) (*Document, []diagnostic.Diagnostic, error) {
 	path := filepath.Join(dir, "business.ir.yaml")
-	return LoadFile(path)
+	return LoadFileWithDiagnostics(path)
 }
 
 // Parse parses Business IR from YAML bytes.
 func Parse(data []byte) (*Document, error) {
+	doc, _, err := ParseWithDiagnostics(data)
+	return doc, err
+}
+
+// ParseWithDiagnostics strictly parses Business IR and returns all diagnostics.
+func ParseWithDiagnostics(data []byte) (*Document, []diagnostic.Diagnostic, error) {
 	var doc Document
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parse business ir: %w", err)
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&doc); err != nil {
+		diagnostics := []diagnostic.Diagnostic{{
+			Code:     "PROC-004",
+			Severity: diagnostic.SeverityError,
+			Message:  "invalid Business IR serialization: " + err.Error(),
+			Location: "$",
+		}}
+		return nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 	}
-	if err := Validate(&doc); err != nil {
-		return nil, err
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			err = fmt.Errorf("multiple YAML documents are not allowed")
+		}
+		diagnostics := []diagnostic.Diagnostic{{
+			Code:     "PROC-004",
+			Severity: diagnostic.SeverityError,
+			Message:  "invalid Business IR serialization: " + err.Error(),
+			Location: "$",
+		}}
+		return nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 	}
-	return &doc, nil
+
+	diagnostics := ValidateDiagnostics(&doc)
+	if diagnostics == nil {
+		diagnostics = []diagnostic.Diagnostic{}
+	}
+	if diagnostic.HasErrors(diagnostics) {
+		return nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+	}
+	return &doc, diagnostics, nil
 }

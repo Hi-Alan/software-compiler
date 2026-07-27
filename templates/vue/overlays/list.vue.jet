@@ -37,8 +37,10 @@ onMounted(load)
   <div>
     <div style="display:flex;gap:12px;margin-bottom:16px;align-items:center">
       <h2 style="margin:0;flex:1">{{ .Label }}列表</h2>
-      <t-input v-model="keyword" placeholder="搜索名称" style="width:220px" clearable @enter="load" />
+{{- if .Search }}
+      <t-input v-model="keyword" placeholder="搜索{{ .Search }}" style="width:220px" clearable @enter="load" />
       <t-button theme="default" @click="load">搜索</t-button>
+{{- end }}
       <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
     </div>
     <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>

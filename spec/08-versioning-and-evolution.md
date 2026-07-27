@@ -1,7 +1,7 @@
 # 08 — Versioning and Evolution
 
 > **Status:** Normative  
-> **Version:** 0.1.0-skeleton
+> **Version:** 0.1.0-draft
 
 ---
 
@@ -18,7 +18,7 @@
 BM Spec 采用语义化版本 `MAJOR.MINOR.PATCH`，后缀 `-skeleton` 表示骨架阶段：
 
 ```
-0.1.0-skeleton   # 当前
+0.1.0-draft      # 当前：Level 1 specified draft
 1.0.0            # 首个声称稳定的 Level 1 规范
 ```
 

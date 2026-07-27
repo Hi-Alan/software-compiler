@@ -120,6 +120,7 @@ pages:
           required: false
           target_api: customers
           target_label: 客户
+          target_display: name
     - kind: form
       entity: Contact
       label: 联系人
@@ -140,6 +141,7 @@ pages:
           required: false
           target_api: customers
           target_label: 客户
+          target_display: name
     - kind: list
       entity: Product
       label: 商品
@@ -210,7 +212,7 @@ pages:
         - name: state
           label: 状态
           type: enum
-      search: name
+      search: quote_number
     - kind: form
       entity: Quote
       label: 报价单
@@ -227,6 +229,7 @@ pages:
           required: true
           target_api: customers
           target_label: 客户
+          target_display: name
         - name: grand_total
           label: 合计
           type: string
@@ -256,6 +259,7 @@ pages:
           required: true
           target_api: customers
           target_label: 客户
+          target_display: name
         - name: grand_total
           label: 合计
           type: string
@@ -290,7 +294,7 @@ pages:
         - name: line_total
           label: 行金额
           type: string
-      search: name
+      search: qty
     - kind: form
       entity: QuoteLine
       label: 报价明细
@@ -303,12 +307,14 @@ pages:
           required: true
           target_api: quotes
           target_label: 报价单
+          target_display: quote_number
         - name: product
           label: 商品
           type: reference
           required: true
           target_api: products
           target_label: 商品
+          target_display: name
         - name: qty
           label: 数量
           type: string
@@ -333,12 +339,14 @@ pages:
           required: true
           target_api: quotes
           target_label: 报价单
+          target_display: quote_number
         - name: product
           label: 商品
           type: reference
           required: true
           target_api: products
           target_label: 商品
+          target_display: name
         - name: qty
           label: 数量
           type: string
@@ -372,7 +380,7 @@ pages:
         - name: source_quote
           label: 来源报价
           type: reference
-      search: name
+      search: order_number
     - kind: form
       entity: SalesOrder
       label: 销售订单
@@ -389,6 +397,7 @@ pages:
           required: true
           target_api: customers
           target_label: 客户
+          target_display: name
         - name: grand_total
           label: 合计
           type: string
@@ -407,6 +416,7 @@ pages:
           required: false
           target_api: quotes
           target_label: 报价单
+          target_display: quote_number
     - kind: form
       entity: SalesOrder
       label: 销售订单
@@ -423,6 +433,7 @@ pages:
           required: true
           target_api: customers
           target_label: 客户
+          target_display: name
         - name: grand_total
           label: 合计
           type: string
@@ -441,6 +452,7 @@ pages:
           required: false
           target_api: quotes
           target_label: 报价单
+          target_display: quote_number
     - kind: list
       entity: OrderLine
       label: 订单明细
@@ -462,7 +474,7 @@ pages:
         - name: line_total
           label: 行金额
           type: string
-      search: name
+      search: qty
     - kind: form
       entity: OrderLine
       label: 订单明细
@@ -475,12 +487,14 @@ pages:
           required: true
           target_api: sales_orders
           target_label: 销售订单
+          target_display: order_number
         - name: product
           label: 商品
           type: reference
           required: true
           target_api: products
           target_label: 商品
+          target_display: name
         - name: qty
           label: 数量
           type: string
@@ -505,12 +519,14 @@ pages:
           required: true
           target_api: sales_orders
           target_label: 销售订单
+          target_display: order_number
         - name: product
           label: 商品
           type: reference
           required: true
           target_api: products
           target_label: 商品
+          target_display: name
         - name: qty
           label: 数量
           type: string

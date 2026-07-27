@@ -1,0 +1,13 @@
+version: "0.1"
+app: { name: duplicate_entity, title: Duplicate entity }
+entities:
+  - name: Customer
+    label: Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }
+  - name: Customer
+    label: Duplicate Customer
+    patterns: [crud]
+    fields:
+      - { name: name, type: string }

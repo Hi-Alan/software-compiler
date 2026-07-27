@@ -2,11 +2,17 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/compile"
+	"github.com/Alan/SoftwareCompiler/internal/conformance"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/render"
+	"gopkg.in/yaml.v3"
 )
 
 func main() {
@@ -73,6 +79,66 @@ func main() {
 		fmt.Printf("  pages:     %d\n", len(res.Frontend.Pages))
 		fmt.Printf("  backend:   %s\n", res.Backend.Target)
 		fmt.Printf("  frontend:  %s\n", res.Frontend.Target)
+		printDiagnostics(os.Stdout, res.Diagnostics)
+	case "validate":
+		input := "examples/crm"
+		if len(os.Args) > 3 {
+			fatal("validate accepts at most one input directory")
+		}
+		if len(os.Args) == 3 {
+			input = os.Args[2]
+		}
+		result, err := compile.Check(input)
+		if result != nil {
+			printDiagnostics(os.Stdout, result.Diagnostics)
+		}
+		if err != nil {
+			fatal("invalid %s: %v", input, err)
+		}
+		fmt.Printf("valid %s\n", input)
+		fmt.Printf("  entities: %d\n", len(result.Business.Entities))
+		fmt.Printf("  expanded: %d\n", len(result.Capability.Entities))
+	case "normalize":
+		input, output := parseNormalizeArgs(os.Args[2:])
+		result, err := compile.Normalize(input)
+		if result != nil {
+			printDiagnostics(os.Stderr, result.Diagnostics)
+		}
+		if err != nil {
+			fatal("normalize failed for %s: %v", input, err)
+		}
+		body, err := yaml.Marshal(result.Business)
+		if err != nil {
+			fatal("marshal normalized Business IR: %v", err)
+		}
+		if output == "" || output == "-" {
+			if _, err := os.Stdout.Write(body); err != nil {
+				fatal("write normalized Business IR: %v", err)
+			}
+			break
+		}
+		if err := writeFileAtomic(output, body); err != nil {
+			fatal("write normalized Business IR: %v", err)
+		}
+		fmt.Printf("normalized %s → %s\n", input, output)
+	case "version":
+		fmt.Printf("scc %s\n", buildinfo.CompilerVersion)
+		fmt.Printf("BM Spec %s, Level %d, BIR %s\n",
+			buildinfo.SpecVersion, buildinfo.ConformanceLevel, buildinfo.BIRVersion)
+	case "conformance":
+		suiteDir, templatesDir := parseConformanceArgs(os.Args[2:])
+		report, err := conformance.Run(conformance.Options{
+			SuiteDir:     suiteDir,
+			TemplatesDir: templatesDir,
+		})
+		if err != nil {
+			fatal("conformance failed: %v", err)
+		}
+		fmt.Printf("conformant: BM Spec %s Level %d\n", report.SpecVersion, report.Level)
+		fmt.Printf("  checks: %d\n", len(report.Checks))
+		for _, check := range report.Checks {
+			fmt.Printf("  ✓ %s\n", check)
+		}
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -88,6 +154,10 @@ func usage() {
 Usage:
   scc compile [input-dir] [-o output-dir] [-templates templates-dir]
               [--backend name] [--frontend name]
+  scc validate [input-dir]
+  scc normalize [input-dir] [-o output-file]
+  scc conformance [--suite path] [--templates path]
+  scc version
 
 Flags:
   --backend   Backend target (default: laravel; available: %s)
@@ -96,7 +166,101 @@ Flags:
 Examples:
   scc compile examples/crm -o output
   scc compile examples/crm -o output --backend laravel --frontend vue-tdesign
+  scc validate examples/crm
+  scc normalize examples/crm -o business.ir.normalized.yaml
+  scc conformance
 `, backends, frontends)
+}
+
+func printDiagnostics(writer io.Writer, diagnostics []diagnostic.Diagnostic) {
+	for _, item := range diagnostics {
+		fmt.Fprintf(writer, "  %s %s at %s: %s\n", item.Severity, item.Code, item.Location, item.Message)
+	}
+}
+
+func parseNormalizeArgs(args []string) (input, output string) {
+	input = "examples/crm"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "-o", "--output":
+			if i+1 >= len(args) {
+				fatal("-o requires a path")
+			}
+			output = args[i+1]
+			i++
+		default:
+			if strings.HasPrefix(args[i], "-") {
+				fatal("unknown flag: %s", args[i])
+			}
+			input = args[i]
+		}
+	}
+	return input, output
+}
+
+func parseConformanceArgs(args []string) (suiteDir, templatesDir string) {
+	suiteDir = "conformance"
+	templatesDir = "templates"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--suite":
+			if i+1 >= len(args) {
+				fatal("--suite requires a path")
+			}
+			suiteDir = args[i+1]
+			i++
+		case "-templates", "--templates":
+			if i+1 >= len(args) {
+				fatal("--templates requires a path")
+			}
+			templatesDir = args[i+1]
+			i++
+		case "--level":
+			if i+1 >= len(args) {
+				fatal("--level requires a value")
+			}
+			if args[i+1] != "1" {
+				fatal("only conformance level 1 is implemented")
+			}
+			i++
+		default:
+			fatal("unknown conformance argument: %s", args[i])
+		}
+	}
+	return suiteDir, templatesDir
+}
+
+func writeFileAtomic(path string, body []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".tmp-")
+	if err != nil {
+		return err
+	}
+	tempName := temp.Name()
+	defer func() {
+		if tempName != "" {
+			_ = os.Remove(tempName)
+		}
+	}()
+	if err := temp.Chmod(0o644); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if _, err := temp.Write(body); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tempName, path); err != nil {
+		return err
+	}
+	tempName = ""
+	return nil
 }
 
 func fatal(format string, args ...any) {

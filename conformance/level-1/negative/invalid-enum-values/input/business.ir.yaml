@@ -1,0 +1,8 @@
+version: "0.1"
+app: { name: invalid_enum_values, title: Invalid enum values }
+entities:
+  - name: Record
+    label: Record
+    patterns: [crud]
+    fields:
+      - { name: status, type: enum, values: ["", active, active] }

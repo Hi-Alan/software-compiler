@@ -1,0 +1,59 @@
+version: "0.1"
+app:
+    name: crm
+    title: CRM
+entities:
+    - name: Customer
+      label: 客户
+      fields:
+        - name: name
+          type: string
+          required: true
+          label: 名称
+        - name: phone
+          type: string
+          label: 电话
+        - name: level
+          type: enum
+          label: 等级
+          values:
+            - normal
+            - vip
+      relations:
+        - name: contacts
+          type: collection
+          target: Contact
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - phone
+        - level
+      form_fields:
+        - name
+        - phone
+        - level
+    - name: Contact
+      label: 联系人
+      fields:
+        - name: name
+          type: string
+          required: true
+          label: 姓名
+        - name: email
+          type: string
+          label: 邮箱
+        - name: customer
+          type: reference
+          label: 所属客户
+          target: Customer
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - email
+        - customer
+      form_fields:
+        - name
+        - email
+        - customer

@@ -1,7 +1,7 @@
 # 05 — Actions and Capabilities
 
 > **Status:** Normative (skeleton)  
-> **Version:** 0.1.0-skeleton  
+> **Version:** 0.1.0-draft
 > **Layer:** Escape — 声明式副作用动作与能力注册表
 
 ---

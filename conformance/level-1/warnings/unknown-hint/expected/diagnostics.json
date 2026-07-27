@@ -1,0 +1,7 @@
+[
+  {
+    "code": "KERN-005",
+    "severity": "warning",
+    "location": "entities[0].list_columns[1]"
+  }
+]
