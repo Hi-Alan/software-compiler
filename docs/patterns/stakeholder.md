@@ -33,7 +33,7 @@
 | （可选）岗位 → 默认能力矩阵形状 | 矩阵在租户侧的具体成员（product overlay） |
 | 任命动作词汇（若自带） | 具体 appoint/remove 历史 |
 
-见 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。L2-E 与 L2-D 同属本 Pattern 的**子形态**，不另立 Pattern 名（对齐 [SRA](../../theory/SRA.md)「不新增平行境」；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）。
+见 [BM-SPEC §1.5](../../theory/BM-SPEC.md)。L2-E 与 L2-D 同属本 Pattern 的**子形态**，不另立 Pattern 名（对齐 [SRA](../../theory/SRA.md)「不新增平行境」；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））。
 
 ## 业务需求
 
@@ -250,7 +250,7 @@ stakeholder:
 | POEA | [`theory/POEA.md`](../../theory/POEA.md) |
 | 蓝本 | [SRA](../../theory/SRA.md) L2-E / L2-D；SF Teams / criteria sharing |
 | L3-P 消费方 | [`permission-propagation`](permission-propagation.md) |
-| 纪律 | [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| 纪律 | [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`） |
 | 退化特例 | [`ownership`](ownership.md) |
 | 同质对照 | [`assignment`](assignment.md) `multiplicity` |
 

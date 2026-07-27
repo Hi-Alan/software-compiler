@@ -15,7 +15,7 @@ intent: >-
   degenerate owner) on a source entity to the host. BIR declares from, via, and
   role→actions rules (SRA L3-P). Mutually exclusive with master-detail
   controlled_by_parent (L3-C). Composes via monotone OR (RFC-0001); discipline
-  in RFC-0002.
+  in RFC-0002 (accepted).
 
 params:
   from:

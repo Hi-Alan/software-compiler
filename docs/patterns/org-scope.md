@@ -253,7 +253,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | 多维 scope | EP-13 | `via: [company, site]` 或复合谓词 |
 | 管辖集如何算出 | WD-31 Role-based 组 | 身份/岗位绑定组织树位置——属 Target/身份模型，非本 Pattern Expansion |
 | 一任务多部门分责 | （交付常见；SRA R5） | **不**升格进 org-scope；BIR 用 [`stakeholder`](stakeholder.md)，见[非示例](#非示例一任务多部门职责设计--执行--检验) |
-| 写范围绑定（WSB） | SRA R2；RFC-0002 | create/update 拟写属性 ∈ 授权组织；横切收紧，非 OR grant；见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| 写范围绑定（WSB） | SRA R2；RFC-0002 `accepted` | create/update 拟写属性 ∈ 授权组织；横切收紧，非 OR grant；见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
 
 ## 尚未确定的语义
 
@@ -261,7 +261,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 - 多维 `via` 的 BIR 表示；
 - 空 `managed_orgs` 时：本源不授予，其它源仍可 OR（与 ownership 空属主对称）；
 - 与 `assignment` / 组织调岗导致管辖集变更的审计；
-- WSB `write_scope` 完整参数语法（纪律已见 RFC-0002）。
+- WSB `write_scope` 完整参数语法（纪律已见 RFC-0002 `accepted`）。
 
 ## Schema 前资料（核对）
 
@@ -271,7 +271,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 |--------|------|
 | BIR 包络 | 组织维度字段、角色→谓词形状；`managed_orgs` 成员 ∈ 运行时/身份 |
 | 核心 params | `roles[]`（role + predicate）；可选 `via` / `include_subtree` |
-| proposed / unspecified | 多维 via；WSB 完整语法（纪律见 RFC-0002） |
+| proposed / unspecified | 多维 via；WSB 完整语法（纪律见 RFC-0002 `accepted`） |
 | Requires | 宿主 Entity；谓词引用字段可解析；常依赖 tree(组织) |
 | Expansion | 记录级 org grant；查询改写意图 |
 | Invariants | 只放开不收紧；≠ 一任务多部门岗位（→ stakeholder） |

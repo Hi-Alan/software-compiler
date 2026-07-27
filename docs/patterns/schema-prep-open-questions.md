@@ -1,0 +1,260 @@
+# Pattern Schema 前未决决策与建议
+
+> **Status:** Working notes（非规范）  
+> **目的:** 在编写 Pattern Registry **meta-schema / JSON Schema** 之前，集中无法在单 Pattern 内拍板的跨切决策；给出选项、推荐、理由与可延后时机。  
+> **配套:** 各 Pattern 的预写资料以 [`docs/patterns/*.md`](.) 为准；物理草案见 [`patterns/registry/*.yaml`](../../patterns/registry/)。  
+> **明确不做:** 本文不定义 meta-schema 本身，不实现 Go loader。
+
+---
+
+## 1. 现状基线（尊重既有分析）
+
+| 项 | 状态 |
+|----|------|
+| Registry YAML | 20 条，与 `docs/patterns` 对齐；**proposal-grade 物理格式**，无正式 meta-schema |
+| 执行真相 | Expand 可执行集仍仅 [`crud`](crud.md)（`internal/pattern`） |
+| 设计真相 | 其余 19 条为语义/参数/组合草案，expansion ops **声明式、不可执行** |
+| 完整度 / 灵活度（上一轮） | ~6.5 / ~5.5；主缺口在 schema、封闭动词、组合代数机器化 |
+
+**分层纪律（推荐锁定为文档约定，schema 时写成 MUST）：**
+
+1. `docs/patterns/*.md` = 语义边界与参数契约（人读）；
+2. `patterns/registry/*.yaml` = 同契约的候选机器形状（尚无 loader）；
+3. `internal/pattern/*.go` = 唯一执行真相（今日仅 crud）。
+
+禁止用「YAML 写全了」假装已 Expand。
+
+---
+
+## 2. Top 建议（先读此表）
+
+| # | 议题 | 推荐 | 可延后到 |
+|---|------|------|----------|
+| T1 | `category` 词汇 | **封闭为 POEA 六族英文小写**：`structural` \| `behavioral` \| `access` \| `collaboration` \| `data` \| `analytical`；禁止裸 `flow` | meta-schema 初稿 |
+| T2 | `document-flow` 族别 | **`data`**（与 sequence / snapshot / import-export 同族；Editor 已标 Data） | **done** — registry / docs / spec 已是 `category: data` |
+| T3 | `touches` vs `render_touches` | **规范名 `render_touches`**；散文/历史文中的 `touches` 视为同义别名，schema 只认前者 | **done** — spec §4.1 表头与 registry 已统一；`extension-mechanism` 叙述跟进 |
+| T4 | 设计真相 vs 执行真相 | Registry `status` 保留 `specified-draft` / `proposal-draft`；**另加或沿用** `normative_status: specified \| unspecified`；loader 未实现前不得暗示全库可 Expand | meta-schema |
+| T5 | 动作 / 动词表 | **分层封闭**：L1 固定 crud 五动作；流程/协作动作为「宿主已登记动作 ⊆ 扩展词表」；禁止全局无限字符串 | 随 L2 Expand RFC |
+| T6 | 权限组合 | [RFC-0001](../rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）：记录级 **monotone OR**；`effective` = State ∧ WSB ∧ grants；field-security 正交；schema `GrantCompose = monotone_or` | done |
+| T7 | 参与方模型 | BIR 只声明**槽 / 岗位码 / 角色码**；具体用户/任命 ∈ 运行时（BM-SPEC §1.5）。`User` / `Org` / `Group` 作 reference **target 类型候选**，不把租户成员表写进 Pattern params | Kernel identity RFC |
+| T8 | inventory 未入库候选 | 维持「registry 有草案 ≠ 规范 Specified」；入库门槛见 §6；**勿**为凑数先写 meta-schema 再补语义 | 各候选 RFC / 语料门槛 |
+
+---
+
+## 3. 跨 Pattern 未决清单
+
+### 3.1 `category` 统一（含 document-flow）
+
+| 选项 | 说明 |
+|------|------|
+| A. POEA 六族封闭集 | `structural` / `behavioral` / `access` / `collaboration` / `data` / `analytical` |
+| B. 允许自由字符串 | Editor / 索引无法稳定分组 |
+| C. 另造 `flow` 族 | 与 POEA §3 不一致；document-flow 会孤立 |
+
+**推荐：A。** `document-flow` 选 **`data`**（单据派生 + 溯源是数据/身份链语义，不是状态机/审批）。spec/03 行内「流程/结构」改为「数据族（单据派生）」脚注即可。  
+**已完成：** registry `document-flow.yaml` 的 `category` 已为 `data`（非 `flow`）。
+
+### 3.2 `render_touches` 键空间
+
+| 选项 | 说明 |
+|------|------|
+| A. 开放字典 + 文档约定键 | 灵活，难静态校验 |
+| B. 封闭顶层键 + 开放值列表 | 如 `actions` / `page_kinds` / `fields` / `grants` / `semantic_paths` / … |
+| C. 完全自由 | 与「按语义键分区 overlays」目标冲突 |
+
+**推荐：B。** 顶层键候选（schema 初稿用 enum，值仍可为 string list）：
+
+`actions`, `page_kinds`, `fields`, `grants`, `grant_compose`, `predicates`, `freeze_behaviors`, `routing`, `relation_strengths`, `relation_kinds`, `catalog_roles`, `delete_behaviors`, `validation_kinds`, `state_machines`, `form_intents`, `query_intents`, `semantic_paths`
+
+`semantic_paths` 保持 **informative**（路径提示），不进 Target Preflight MUST，直到 CapIR 形状稳定。
+
+### 3.3 Expansion 操作名（`expansion.operations[].op`）
+
+| 选项 | 说明 |
+|------|------|
+| A. 每 Pattern 私有 op 名 | 现状；难写统一 schema |
+| B. 全局封闭 op 词表 | 过早，会阻碍草案迭代 |
+| C. **两阶段**：schema 只约束形状（`op: string` + 常用字段）；词表另附 `expansion-ops.md` 候选表 | 平衡 |
+
+**推荐：C。** meta-schema v0 不冻结全库 op；v1 在 L2 结构/流程族落地后再收紧。  
+**现在该做的：** 各 pattern 文档已写清「声明式、不可执行」；禁止把 Tengo/脚本当默认 Expand 面（见 extension-mechanism）。
+
+### 3.4 参数类型系统（`params.*.type`）
+
+Registry 已出现的类型名（候选封闭集，**尚未规范**）：
+
+`entity_name`, `field_name`, `action_name`, `action_list`, `role_list`, `enum`, `enum_list`, `boolean`, `string`, `list`, `map`, `integer`, `expression`, `predicate`（别名？）
+
+| 选项 | 说明 |
+|------|------|
+| A. 立即封闭上表 | 可能漏 `reference_target` 等 |
+| B. `string` 兜底 + `format` 提示 | 弱校验 |
+| C. 小型核心集 + `x-pattern-specific` 扩展 | 实用 |
+
+**推荐：C。** 核心：`boolean`, `integer`, `string`, `enum`, `list`, `map`, `field_name`, `entity_name`, `action_name`, `expression`。`role_list` / `action_list` 化为 `list` + `item` 约束。  
+Expression 方言本身是 **Kernel/EXPR RFC**，Pattern schema 只声明「此槽是 expression」。
+
+### 3.5 Requires 约束算子（`requires[].constraint.op`）
+
+已出现：`min_items`, `non_empty_list`, `field_exists_on_host`, `readable_by_or_writable_by_present`, 以及大量散文式 constraint。
+
+**推荐：** schema v0 允许 `constraint` 为开放对象 + 必填 `diagnostic`（`PAT-002`/`PAT-003`）；算子词表随 loader 实现增量冻结，不在 schema-prep 假装已完备。
+
+### 3.6 组合代数机器化
+
+POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2.1](../../spec/03-patterns.md) 已 Specified（RFC-0001 `accepted`）；L3-P/L3-C/WSB 纪律 [03 §3.2.2](../../spec/03-patterns.md) 已 Specified（RFC-0002 `accepted`）；各 Pattern Expand 仍 Unspecified。
+
+**RFC-0002 剩余 Unspecified 与处理优先级**（Validate → WSB 最小语法 → 单跳 L3-P Expand → L3-C 随 RFC-0005 schema → 多跳/拆 Pattern 等语料）：见 [RFC-0002 §11](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md#11-remaining-unspecified--recommended-handling)。
+
+| 选项 | 说明 |
+|------|------|
+| A. 等 RFC accept 再写 composition schema | 稳；纪律 RFC 已 accept，剩 Expand/schema |
+| B. 现在就把 `composition.rules[]` 做成必填机器字段 | 过早，Expand 语义未定 |
+| C. **保留 YAML `composition` 为 informative**；meta-schema 标 `additionalProperties` 友好；互斥先走 Validate（`PAT-CONFLICT-001`） | 推荐（对齐 RFC-0002 §11.2 P0） |
+
+**推荐：C。** 冲突诊断码 `PAT-CONFLICT-001` 保留；互斥对（如 L3-P ↔ `controlled_by_parent`）在文档/RFC 写死，schema 用可选 `conflicts_with: [pattern_name]` 列表即可起步。
+
+### 3.7 版本与兼容
+
+| 字段 | 现状 | 建议 |
+|------|------|------|
+| `spec_version` | Registry 条目格式 | 跟 meta-schema 走；破坏性改格式升 major |
+| `version` | Pattern 语义版本 | semver；expansion/params 破坏升 major |
+| `status` | `specified-draft` / `proposal-draft` | 保留给人读 |
+| `normative_status` | 部分 YAML 已有 `unspecified` | **推荐全库必填**：`specified` \| `unspecified` |
+
+**兼容策略建议：** 旧 BIR 只保证 crud；新 Pattern 参数加字段必须带 default 或显式 `required: false`，否则 major。
+
+### 3.8 参与方 / 身份
+
+跨 ownership、assignment、approval、stakeholder、sharing、rbac：
+
+- BIR：**槽位、岗位码、角色码、谓词形状**；
+- 运行时：具体 User/Group 任命、分享行、审批候选人解析结果。
+
+**推荐：** schema 用 `reference_target` 枚举候选 `User` \| `Org` \| `Group` \| `*`（建模者实体名）；禁止 `seed_users` / 具体 id 类 params（已在多篇非示例中否定）。
+
+### 3.9 POEA / inventory 理论滞后
+
+| 滞后点 | 建议 |
+|--------|------|
+| POEA §3.5 ledger / sequence / document-flow | **已完成：** 已列入数据族正文；`time-series-aggregate` 仍留观察候选 |
+| inventory 候选未进 registry | 见 §6 入库门槛；不必全部入库才写 meta-schema |
+| Q2C 示例与 lookup/tree/lifecycle 参数纪律不一致 | **已清理：** Q2C 实体不再挂 Pattern `lookup`；弱引用只留 Relation `strength: lookup` |
+
+---
+
+## 4. 20 Pattern 预写完整度（schema 前核对）
+
+图例：● 齐备　◐ 可写 schema 但有脚注　○ 仅有意图/缺口大
+
+| Pattern | Intent/边界 | Params 面 | Requires | Expansion 意图 | Invariants | Composition | render_touches | 备注 |
+|---------|-------------|-----------|----------|----------------|------------|-------------|----------------|------|
+| crud | ● | ●（空） | ● | ●（可执行） | ● | ◐ | ● | 唯一执行真相 |
+| master-detail | ● | ● | ● | ● | ● | ● | ● | 赖 Kernel 关系强度 |
+| lookup | ● | ● | ● | ● | ● | ● | ● | 双轴；Q2C 示例误用 |
+| tree | ● | ● | ● | ● | ● | ● | ● | |
+| lifecycle | ● | ● | ● | ● | ● | ● | ● | 守卫 expression 未决 |
+| approval | ● | ●+proposed | ● | ● | ● | ● | ● | L3 扩展候选多 |
+| ownership | ● | ● | ● | ● | ● | ● | ● | X3 Kernel 升格未决 |
+| org-scope | ● | ● | ● | ● | ● | ● | ● | WSB 语法未决 |
+| rbac | ● | ● | ● | ● | ● | ● | ● | 动作词表开放 |
+| field-security | ● | ●+proposed | ● | ● | ● | ● | ● | posture/X7 |
+| sharing | ● | ● | ● | ● | ● | ● | ● | G10 |
+| stakeholder | ● | ● | ● | ● | ● | ● | ● | L2-D 形状富 |
+| permission-propagation | ● | ● | ● | ● | ● | ● | ● | RFC-0002 |
+| assignment | ● | ● | ● | ● | ● | ● | ● | |
+| audit-log | ● | ● | ● | ● | ● | ● | ● | events 封闭集未决 |
+| sequence | ● | ● | ● | ● | ● | ● | ● | mask token 已封闭 |
+| snapshot | ● | ● | ● | ● | ● | ● | ● | |
+| document-flow | ● | ● | ● | ● | ● | ● | ● | 族别已改为 `data`（曾错位 `flow`） |
+| import-export | ● | ● | ● | ● | ● | ● | ● | |
+| ledger | ● | ● | ● | ● | ● | ● | ● | RFC-0003；POEA 曾滞后 |
+
+各篇文末「Schema 前资料」节含本 Pattern 的候选枚举；跨切项以本文为准。
+
+---
+
+## 5. 写 schema 时建议冻结的全局枚举（草案）
+
+```text
+PatternCategory = structural | behavioral | access | collaboration | data | analytical
+PatternStatus   = specified-draft | proposal-draft   # 人读
+NormativeStatus = specified | unspecified            # 合入/conformance
+ConfigPosture   = product | embedded                 # BM-SPEC §1.5
+CrudAction      = list | create | get | update | delete
+GrantCompose    = monotone_or                        # 记录级；RFC-0001 accepted
+DiagnosticPat   = PAT-001 | PAT-002 | PAT-003 | PAT-CONFLICT-001 | PAT-INV-001
+                 | PAT-PERM-001..003                   # RFC-0001
+```
+
+**不要在 v0 冻结：** 全库 `expansion.operations[].op`、全库业务 `action_name`、Expression 函数表、Target 私有 `semantic_paths`。
+
+---
+
+## 6. Inventory 候选「入库门槛」建议
+
+适用于尚无 `patterns/registry/*.yaml` 的候选（摘自 [corpus/inventory.md](../../corpus/inventory.md)）：
+
+| 候选 | 建议门槛 | 推荐时机 |
+|------|----------|----------|
+| `polymorphic` | ≥2 系统形态对齐 + 与 Kernel relation 划界 RFC | L3 |
+| `bpf` / 封闭步骤模板 | 与 approval / RFC-0004 边界成文；参数蓝本（WD-20） | L3 设计输入，非自由 workflow |
+| `comment` / `notification` / `activity` | 与 audit-log 划界；Journal 字段形态是否 Kernel | 协作族下一波 |
+| `soft-delete` / `versioning` | 与 crud.delete unspecified、G14 划界 | 可先 soft-delete |
+| `sla-escalation` | ITSM/制造第三证或明确行业库 | 观察→convergent 后再 registry |
+| `time-series-aggregate` | IoT/MES 语料复核；勿并入 ledger | 行业库优先 |
+| `dashboard` / `report` | 与 Interaction Pattern 分库；权限继承不变量 | 分析族专项 |
+| `multi-company` | 与 org-scope / sequence 维度键交互 RFC | 定论级但横切大，单独 RFC |
+| `workflow` 图 | **明确不入库**（RFC-0004） | — |
+
+**门槛清单（建议作为 registry PR 模板）：**
+
+1. Intent + BIR/运行时边界；  
+2. 核心 params vs proposed/unspecified；  
+3. Requires + 诊断码意图；  
+4. Expansion 意图（声明式）+ Invariants；  
+5. Composition / 互斥；  
+6. `render_touches` 草案；  
+7. 语料证据强度 ≥ convergent（或行业库声明）；  
+8. 证明不可由既有 Pattern 组合表达（POEA 正交性）。
+
+---
+
+## 7. 依赖 / 阻塞关系
+
+```mermaid
+flowchart TD
+  A[POEA 六族 category 封闭] --> B[meta-schema v0]
+  C[render_touches 顶层键] --> B
+  D[params 核心 type 集] --> B
+  E[RFC-0001 accept] --> F[composition 权限规则机器化]
+  G[Kernel 关系强度] --> H[master-detail / lookup Expand]
+  I[Expression 方言] --> J[lifecycle 守卫 / sharing predicate]
+  B --> K[Registry loader]
+  K --> L[非 crud Expand 实现]
+  H --> L
+  F --> L
+```
+
+**可并行、不阻塞 meta-schema v0：** 各 pattern 文档精炼、Q2C 示例纠错、POEA 正文滞后修正、候选入库门槛评审。
+
+---
+
+## 8. 刻意不做（本轮 / schema-prep 范围外）
+
+- JSON Schema / meta-schema 正文与 Go 校验器；  
+- 使 19 个 proposal Pattern 的 expansion 可执行；  
+- 改 conformance golden / 大规模改 Q2C model；  
+- 把 inventory 观察候选批量写成 registry YAML。
+
+---
+
+## 9. 相关链接
+
+- [pattern-field-authoring.md](pattern-field-authoring.md) — 入库核对表七列（Intent/边界、Params、Requires、Expansion、Invariants、Composition、render_touches）含义与写法  
+- [spec/03-patterns.md](../../spec/03-patterns.md)  
+- [theory/POEA.md](../../theory/POEA.md)  
+- [docs/bm-editor-authoring-guide.md](../bm-editor-authoring-guide.md)  
+- [RFC-0001](../rfcs/RFC-0001-permission-composition-algebra.md) · [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) · [RFC-0003](../rfcs/RFC-0003-ledger-multi-bucket-balance.md) · [RFC-0004](../rfcs/RFC-0004-workflow-bir-boundary.md)  
+- [corpus/inventory.md](../../corpus/inventory.md) · [spec/appendix-b-open-decisions.md](../../spec/appendix-b-open-decisions.md)

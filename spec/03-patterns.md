@@ -94,7 +94,7 @@ allowed_grants(op, r, u) ⇔ ∨_i P_i(op, r, u)   # 已声明的记录级 grant
 
 effective(op, r, u [, attrs]) ⇔
     State.allows(op, r)
-  ∧  WSB.allows(op, r, attrs?)                 # 若启用；细节 RFC-0002
+  ∧  WSB.allows(op, r, attrs?)                 # 若启用；细节 §3.2.2
   ∧  allowed_grants(op, r, u)
 
 可见字段值 ⇔ effective(read, r, u) ∧ field_readable(f, u)
@@ -108,9 +108,68 @@ effective(op, r, u [, attrs]) ⇔
 | 无任何记录级权限 Pattern → 访问语义 Unspecified；Validate SHOULD `PAT-PERM-002`；Target MUST 文档化默认 | SHOULD / Unspecified |
 | grant 参数/展开含 deny、except、revoke 形收紧 → `PAT-PERM-001`；field-security 耦合记录过滤 → `PAT-PERM-003` | MUST |
 
-Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing、rbac-wide、stakeholder、permission-propagation。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（可仍为 `draft`）。
+Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing、rbac-wide、stakeholder、permission-propagation。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002)（[RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`）。
 
 试金石：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)；golden：[conformance/level-2/quote-to-cash/permission-matrix.yaml](../conformance/level-2/quote-to-cash/permission-matrix.yaml)。完整规范性文本见 RFC-0001 §6。
+
+#### 3.2.2 Permission propagation & crosscuts（Specified — RFC-0002）
+
+> **Status:** Specified by [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) (`accepted`).  
+> **Conformance:** Level 2 MUST（纪律）；各 Pattern Expand 仍 Unspecified until implemented。
+
+**Record-axis grant sources（扩展 §3.2.1）：** 记录级 `allowed_grants` 的 OR 集合 MAY 包含（在已声明时）：
+
+```
+ownership ∨ org-scope ∨ sharing ∨ stakeholder(L2-E∨L2-D) ∨ permission-propagation ∨ rbac-wide
+```
+
+新增上述 grant 源 MUST 服从 §3.2.1 单调性。
+
+**L3-P vs L3-C（MUST 互斥）：**
+
+| 符号 | BIR 表达 | 语义 |
+|------|----------|------|
+| L3-P | 宿主声明 `permission-propagation` | 子实体**保留**授权面；grant 来自源岗位传导 |
+| L3-C | master-detail 交互 `controlled_by_parent` | 子实体**无**独立授权面；check/list/subjects 归约到父 |
+
+同一宿主 MUST NOT 同时启用两者；冲突 → `PAT-CONFLICT-001`。
+
+**L2-D（SHOULD）：** `stakeholder` MAY 声明 `derived` / `org_edge_matrix`。推导 MUST NOT 被 Expand 物化为海量用户级任命边。禁止用加宽 `org-scope` 或批写 `sharing` 冒充 L2-D。
+
+**WSB — Write-Scope Binding（横切）：** 对 `create` / `update`：
+
+```
+effective(op,r,u,attrs?) ⇔
+    State.allows(op, r)
+    ∧  WSB.allows(op, r, attrs?)
+    ∧  allowed_grants(op, r, u)
+```
+
+- WSB 约束拟写属性落在授权范围（与 org-scope **同源范围、不同挂点**）；
+- WSB MUST **只能收紧**；MUST NOT 作为记录级 deny 剥夺他人已有的 read（保持单调 OR）；
+- 声称「用 WSB 收紧别人的可见性」→ `PAT-PERM-001`。
+
+BIR 形状（informative 候选，挂 `org-scope`）：
+
+```yaml
+org-scope:
+  via: department_id
+  write_scope:
+    fields: [department_id]
+    # 拟写值须 ∈ current_user 授权组织集
+```
+
+完整参数语法 Unspecified；纪律优先于语法。
+
+**SRA 不作为 Pattern（MUST）：** BIR MUST NOT 使用 Pattern 名 `sra`。需求用本小节所列 Pattern / 交互表达；Target MAY 用 SRA 代数实现求值。
+
+| Code | Severity | Condition |
+|------|----------|-----------|
+| `PAT-CONFLICT-001` | error | `permission-propagation` 与 `controlled_by_parent` 同宿主 |
+| `PAT-PERM-001` | error | WSB 或其它构造违反单调性（§3.2.1） |
+| `PAT-003` | error | 传导 `role` / 推导 `role` 在源或本字典不可解析 |
+
+完整规范性文本见 RFC-0002 §6。
 
 ### 3.3 已登记 Pattern（inventory 摘要）
 
@@ -131,8 +190,8 @@ Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing�
 | `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
-| `stakeholder` | 权限 | convergent | Unspecified — 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；实现可 SRA L2；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
-| `permission-propagation` | 权限 | convergent | Unspecified — 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent`（L3-C）互斥；见 [`docs/patterns/permission-propagation.md`](../docs/patterns/permission-propagation.md)；纪律 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| `stakeholder` | 权限 | convergent | Unspecified（Expand）— 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
+| `permission-propagation` | 权限 | convergent | Unspecified（Expand）— 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent`（L3-C）互斥；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/permission-propagation.md`](../docs/patterns/permission-propagation.md) |
 | `sequence` | 候选（数据族） | strong | Unspecified — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action；见 [`docs/patterns/sequence.md`](../docs/patterns/sequence.md) |
 | `snapshot` | 候选（数据族） | convergent | Unspecified — 交易时点字段副本；与 Expression 主从聚合划界见 inventory；见 [`docs/patterns/snapshot.md`](../docs/patterns/snapshot.md) |
 | `document-flow` | 候选（数据族·单据派生） | convergent | Unspecified — G8；一对一派生 + 溯源；族别 `data`（非 `flow`）；见 [`docs/patterns/document-flow.md`](../docs/patterns/document-flow.md)；[schema-prep-open-questions.md](../docs/patterns/schema-prep-open-questions.md)；[appendix-b G8](appendix-b-open-decisions.md)；conformance L3 |
@@ -194,8 +253,9 @@ Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是*
 |------|----------|-----------|
 | `PAT-001` | error | 未知 Pattern 名 |
 | `PAT-002` | error | params 类型或必填项不满足 |
-| `PAT-003` | error | requires 前置条件不满足 |
-| `PAT-CONFLICT-001` | error | Pattern 组合冲突且无交互规则 |
+| `PAT-003` | error | requires 前置条件不满足（含传导/推导 role 不可解析，见 §3.2.2） |
+| `PAT-CONFLICT-001` | error | Pattern 组合冲突且无交互规则（含 L3-P ↔ L3-C 同宿主，见 §3.2.2） |
+| `PAT-PERM-001` | error | grant / WSB 违反单调性（§3.2.1 / §3.2.2） |
 | `PAT-INV-001` | error | 展开后不变量验证失败 |
 
 ---
@@ -262,7 +322,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | 结构族 Pattern | — | **Unspecified** | **Unspecified** |
 | 权限族 Pattern | — | **Unspecified** | **Unspecified** |
 | 流程族 Pattern | — | **Unspecified** | **Unspecified** |
-| Pattern 组合代数 | — | **权限细则 MUST**（[§3.2.1](#321-权限族组合代数-normative)；RFC-0001）；全族组合通则仍 informative | 同左 |
+| Pattern 组合代数 | — | **权限细则 MUST**（[§3.2.1](#321-permission-compositionspecified--rfc-0001)；RFC-0001）；L3-P/L3-C/WSB 纪律 MUST（[§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002)；RFC-0002）；全族组合通则仍 informative | 同左 |
 | `workflow` 自由编排（图进 BIR） | — | — | **不入库** — 边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)；引擎实现 `approval` 属 Target |
 
 ---
@@ -276,6 +336,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | master-detail | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（强度位）；Expand pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | lookup | DL-06, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（双轴）；Expand pending | — | — |
 | 组合代数 | POEA §4 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | — | conformance/level-2/quote-to-cash/permission-matrix.yaml |
+| L3-P / L3-C / WSB / L2-D 纪律 | SRA；SF-25 | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | packages/sra-schema/golden/（informative） |
 | sla-escalation | SN-33 | pending | — | — |
 
 详见 [appendix-a-traceability.md](appendix-a-traceability.md)。

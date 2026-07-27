@@ -2,11 +2,12 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted` |
 | **Created** | 2026-07-25 |
+| **Accepted** | 2026-07-26 |
 | **Related** | [RFC-0001](RFC-0001-permission-composition-algebra.md)（单调 OR）；[theory/SRA.md](../../theory/SRA.md) L3-P / L3-C / WSB |
-| **Spec impact** | [03-patterns.md](../../spec/03-patterns.md)；[`permission-propagation`](../patterns/permission-propagation.md)；[`stakeholder`](../patterns/stakeholder.md) L2-D；[`master-detail`](../patterns/master-detail.md) 交互；[`org-scope`](../patterns/org-scope.md) 写侧 |
-| **Conformance** | Level 2（候选；本 RFC `accepted` 前 Unspecified） |
+| **Spec impact** | [03-patterns.md](../../spec/03-patterns.md) §3.2.2；[`permission-propagation`](../patterns/permission-propagation.md)；[`stakeholder`](../patterns/stakeholder.md) L2-D；[`master-detail`](../patterns/master-detail.md) 交互；[`org-scope`](../patterns/org-scope.md) 写侧 |
+| **Conformance** | Level 2 MUST（L3-P/L3-C 互斥、WSB 只能收紧、禁止 `sra` Pattern）；Expand 可执行性仍待各 Pattern 落地 |
 | **Reference** | sra-laravel L3-P / L3-C / WSB golden；SF-25 |
 
 ---
@@ -102,9 +103,9 @@
 
 ---
 
-## 6. Proposed Normative Text
+## 6. Normative Text
 
-> 拟写入 [03-patterns.md](../../spec/03-patterns.md) 权限组合小节与各 Pattern Spec。**在本 RFC `accepted` 之前仍为 Unspecified / proposal-draft。**
+> 以下文本写入 [spec/03-patterns.md](../../spec/03-patterns.md) §3.2.2。本 RFC 状态为 `accepted`；下列条款对 Level 2 为规范性要求。各 Pattern 的 Expand / 完整参数语法仍可为 Unspecified / proposal-draft。
 
 ### 6.1 Record-axis grant sources（扩展 RFC-0001）
 
@@ -174,7 +175,7 @@ BIR MUST NOT 使用 Pattern 名 `sra`。需求用本 RFC 所列 Pattern / 交互
 
 | 文件 | 变更 |
 |------|------|
-| [spec/03-patterns.md](../../spec/03-patterns.md) | inventory 增加 `permission-propagation`；引用本 RFC |
+| [spec/03-patterns.md](../../spec/03-patterns.md) | §3.2.2 → Specified；inventory 引用本 RFC |
 | [docs/patterns/permission-propagation.md](../patterns/permission-propagation.md) | 新建 proposal-draft |
 | [docs/patterns/stakeholder.md](../patterns/stakeholder.md) | L2-D 参数 |
 | [docs/patterns/master-detail.md](../patterns/master-detail.md) | 交互指向本 RFC |
@@ -191,7 +192,7 @@ BIR MUST NOT 使用 Pattern 名 `sra`。需求用本 RFC 所列 Pattern / 交互
 | Level | 影响 |
 |-------|------|
 | Level 1 | 无 |
-| Level 2 | 本 RFC accept 后：互斥与 WSB 纪律 MUST；Expand 可执行性仍待各 Pattern 落地 |
+| Level 2 | 互斥与 WSB 纪律 MUST（§6）；Expand 可执行性仍待各 Pattern 落地（剩余 Unspecified 与处理顺序见 §11） |
 | Level 3 | 继承 |
 
 ---
@@ -224,22 +225,56 @@ Golden 对齐：`packages/sra-schema/golden/l3-propagation-parent.yaml`、`wsb-l
 
 ---
 
-## 11. Open Questions
+## 11. Remaining Unspecified & Recommended Handling
 
-| ID | 问题 | 归属 |
+本 RFC `accepted` 后 **Specified 的是落点纪律**（[03-patterns §3.2.2](../../spec/03-patterns.md)）：L3-P↔L3-C 互斥、WSB 只能收紧、禁止 Pattern 名 `sra`、L2-D 不得 Expand 物化海量任命边。下列项仍为 **Unspecified**（与 RFC-0001「代数 Specified、revoke 仍 Unspecified」同型）。工作笔记交叉引用：[schema-prep-open-questions.md §3.6](../patterns/schema-prep-open-questions.md)。
+
+### 11.1 Inventory
+
+| 项 | 现状 | 归属 |
 |----|------|------|
-| — | WSB 完整 BIR 参数语法 | org-scope / 后续短 RFC |
-| — | 多跳 L3-P 深度 | permission-propagation unspecified |
-| — | L2-D 是否拆独立 Pattern | 待语料；本 RFC 默认不拆 |
-| X2 | Lookup vs Master-Detail 强度 | [RFC-0005](RFC-0005-relation-ownership-strength.md) `accepted`；L3-C 依赖其落地 |
+| 各 Pattern Expand | `permission-propagation` / `stakeholder` / `master-detail` / `org-scope` 仍 `proposal-draft`；Validate/Expand 未机器化 | 各 Pattern + compiler |
+| WSB 完整 BIR 参数语法 | 仅 informative 候选（`org-scope.write_scope.fields`）；参数空间未锁 | org-scope / 后续短 RFC |
+| 多跳 L3-P | 是否允许祖→父→子、深度上限 | permission-propagation |
+| L2-D 是否拆独立 Pattern | 默认不拆；语料不足 | 待观察 |
+| L3-C 运行时 / Expand 投影 | 互斥与门控已定；check/list/subjects 归约的 Expand、schema 字段未落地 | master-detail Expand（依赖 [RFC-0005](RFC-0005-relation-ownership-strength.md) schema 波次） |
+| via 多态 / 岗→abilities DSL | Pattern 文档标 proposed | 各 Pattern |
+| Conformance 可执行套件 | golden 仅 informative（`packages/sra-schema/golden/`） | Expand 之后 |
+| X2 schema 落地 | 强度位规范已 `accepted`；BIR/CapIR schema 仍 pending | RFC-0005 implemented 波次 |
+
+**已关闭依赖：** X2（Lookup vs Master-Detail 强度）→ RFC-0005 `accepted`；L3-C 门控谓词可用，Expand/schema 仍随上表。
+
+### 11.2 Recommended handling
+
+**原则：** 先做可判定 Validate，再锁最小语法，再 Expand；多跳 / 拆 Pattern 等语料。升格各 Pattern `normative_status` 仍建议满足「≥2 独立完整实现」（见 §3）。
+
+| 优先级 | 动作 | 说明 |
+|--------|------|------|
+| P0 | Validate 波次 | 先机器化 `PAT-CONFLICT-001`（同宿主 L3-P↔L3-C）、`PAT-003`（传导/推导 role 不可解析）、`PAT-PERM-001`（WSB 伪装记录级 deny，与 RFC-0001 共用）。比完整 Expand 便宜，即可守住 §6 / §3.2.2 |
+| P1 | WSB 最小语法 | 挂 `org-scope` 短 RFC/PR，采纳候选最小集 `write_scope.fields: [...]`（拟写值 ∈ 当前用户授权组织集）为 Level 2 MUST；多维 via / 非 org 挂点延后。**纪律已够用，缺可解析参数** |
+| P2 | 单跳 L3-P Expand | Level 2 默认 **只允许一跳**（`from` + `via` 一层）；多跳标 Unspecified / Target Escape，有第二份产品语料再开短 RFC |
+| P3 | L3-C 随 RFC-0005 schema | `controlled_by_parent` Expand 与 `strength: master_detail` schema 同波次；单独提前会双轨 |
+| P4 | L2-D 保持子形态 | 无「Requires 冲突难合」语料前 **不拆** `derived-stakeholder`；继续 `derived` / `org_edge_matrix`；conformance 用 informative golden 盯「不物化任命边」 |
+| — | 勿硬升 Expand | 仅 sra-laravel 一份实现时保持 `proposal-draft`；不为「看起来 Specified」升 `normative_status` |
+
+**务实顺序：** Validate 互斥/角色解析 → WSB 最小语法锁进 org-scope → 单跳 L3-P Expand → L3-C 随 0005 schema → 多跳/拆 Pattern 继续等语料。
+
+### 11.3 Open Questions（跟踪）
+
+| ID | 问题 | 归属 /  disposition |
+|----|------|---------------------|
+| — | WSB 完整 BIR 参数语法 | org-scope / 短 RFC；见 §11.2 P1 |
+| — | 多跳 L3-P 深度 | permission-propagation；见 §11.2 P2（先锁单跳） |
+| — | L2-D 是否拆独立 Pattern | 待语料；本 RFC 默认不拆（§11.2 P4） |
 
 ---
 
-## 12. Decision Request
+## 12. Decision Record
 
-请审查方确认：
+**裁决（2026-07-26）：**
 
-1. **采纳 Alternative A**（分解升格 + L3-P/L3-C 互斥 + WSB 横切 + 禁止 `sra` Pattern）；
-2. 本 RFC `draft → review`；accept 后将 §6 提升为相关 Spec / inventory 的规范性引用。
+1. **Accept Alternative A**（分解升格 + L3-P/L3-C 互斥 + WSB 横切 + 禁止 `sra` Pattern）；
+2. **Reject B**（单一 `sra` Pattern）、**C**（L3-C 独立 Pattern 为默认）、**D**（WSB 独立权限 Pattern）；
+3. 本 RFC `draft → accepted`；§6 提升为 [03-patterns.md](../../spec/03-patterns.md) §3.2.2 规范性文本。
 
-**推荐意见：** Accept A。与既有 stakeholder / sharing / RFC-0001 叙事一致，且与 SRA 增强纪律同构。
+**理由：** 与既有 stakeholder / sharing / RFC-0001 叙事一致，且与 SRA 增强纪律同构；Expand / schema 升格另波次。

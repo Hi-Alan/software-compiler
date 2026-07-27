@@ -134,7 +134,7 @@ effective(op, r, u [, attrs]) ⇔
 | State / WSB | 流程态守卫、写范围绑定等 | **只能收紧** `effective`；MUST NOT 伪装成记录级 deny 剥夺他人已有 grant |
 | field-security | §6.3 | 与记录级正交 |
 
-本 RFC 的单调性作用于 **grant 层**。State / WSB / L3-P / L3-C 参数细节属 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（可仍为 `draft`）；分层合取在本 RFC 锁死。
+本 RFC 的单调性作用于 **grant 层**。State / WSB / L3-P / L3-C 参数细节属 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`；见 [03-patterns §3.2.2](../../spec/03-patterns.md)）；分层合取在本 RFC 锁死。
 
 ### 6.1 Record-level grant composition（MUST for Level 2）
 
@@ -267,7 +267,7 @@ BIR `version`：引入本语义的规范版本建议为 `0.2.0`（MINOR）；旧
 |----|------|------|
 | X3 | ownership 是否 Kernel 内建 | 后续 RFC |
 | G10 | sharing / RecordShare 完整语义 | 与本代数兼容的 grant Pattern；参数待 RFC |
-| — | State / WSB / Controlled by Parent / L3-P 细节 | **[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)**（分层合取已由本 RFC §6.0 锁死；L3-C 仍依赖 X2） |
+| — | State / WSB / Controlled by Parent / L3-P 细节 | **[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)** `accepted`（分层合取已由本 RFC §6.0 锁死；L3-C 依赖 RFC-0005 强度位） |
 | — | 权限谓词的字段可达性窄化（SF-22） | Expression RFC |
 | — | 干系人关系型授权（SRA）整体入库 | **不入库**为单一 Pattern；分解见 RFC-0002 + [theory/SRA.md](../../theory/SRA.md) |
 

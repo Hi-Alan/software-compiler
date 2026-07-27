@@ -15,7 +15,7 @@ intent: >-
   (entity, role_code, subject), and optional L2-D derived rules / org-edge
   matrix. BIR expresses the business need; SRA L2 is one optional Target
   realization. ownership is the single-slot degenerate case; assignment covers
-  homogeneous multi only. L2-D stays a sub-form of this Pattern (RFC-0002).
+  homogeneous multi only. L2-D stays a sub-form of this Pattern (RFC-0002 accepted).
 
 params:
   roles:
@@ -208,7 +208,7 @@ unspecified:
   - topic: split_derived_stakeholder_pattern
     reason: >-
       Only if corpus shows derived rules often independent with conflicting
-      Requires; this draft keeps L2-D as sub-form (RFC-0002).
+      Requires; this proposal keeps L2-D as sub-form (RFC-0002 accepted).
 
 diagnostics:
   - code: PAT-001

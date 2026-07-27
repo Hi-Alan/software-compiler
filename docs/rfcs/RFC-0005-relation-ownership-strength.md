@@ -219,8 +219,8 @@ delete_behavior ::= restrict | set_null | cascade
 | 能力 | 门控 | 备注 |
 |------|------|------|
 | Expression 沿 collection 的 sum/count/min/max（受限聚合） | 仅 `strength = master_detail` | 完整增量规则属 Expression RFC；本 RFC 只锁门控谓词 |
-| L3-C `controlled_by_parent` | 仅 master-detail 结构且强度为 `master_detail` | 纪律见 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md) |
-| L3-P `permission-propagation` | 与 L3-C 互斥；不要求改强度枚举 | RFC-0002 |
+| L3-C `controlled_by_parent` | 仅 master-detail 结构且强度为 `master_detail` | 纪律见 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`） |
+| L3-P `permission-propagation` | 与 L3-C 互斥；不要求改强度枚举 | RFC-0002 `accepted` |
 
 ### 6.6 Diagnostics（MUST）
 
@@ -312,7 +312,7 @@ Manifest：[conformance/level-2/quote-to-cash/manifest.yaml](../../conformance/l
 | — | BIR/CapIR JSON Schema 字段精确定义 | implemented 波次 |
 | — | Q2C 等示例误用 Pattern `lookup` 于业务主数据 | 示例清理 PR |
 | X3 | ownership 是否 Kernel 内建 | appendix-b |
-| — | L3-C 运行时语义细节 | [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（依赖本 RFC 强度位落地） |
+| — | L3-C 运行时语义细节 | [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`；依赖本 RFC 强度位落地） |
 
 ---
 

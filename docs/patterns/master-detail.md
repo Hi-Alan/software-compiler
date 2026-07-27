@@ -111,7 +111,7 @@ patterns:
 
 以下行为有明确语料证据，但还依赖其他层或专项 RFC，本草案不将其伪装为已规范：
 
-- `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master（**L3-C**；与 [`permission-propagation`](permission-propagation.md) **互斥**；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)）；
+- `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master（**L3-C**；与 [`permission-propagation`](permission-propagation.md) **互斥**；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））；
 - 沿 master-detail collection 的受限聚合**增量维护**（门控谓词「仅 `strength=master_detail`」已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) 锁定）；
 - detail 是内嵌表格、子页面还是独立页面；
 - 已存在 detail 是否允许从一个 master 改挂到另一个 master；

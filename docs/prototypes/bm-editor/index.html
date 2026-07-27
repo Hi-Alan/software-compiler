@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BM Editor — 可点原型</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --surface: #ffffff;
+        --border: #d5d9e0;
+        --text: #1b1f27;
+        --muted: #667085;
+        --accent: #0f6e56;
+        --accent-soft: #e4f2ec;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Geist, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .chrome {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 20;
+      }
+      .chrome h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .chrome p {
+        margin: 2px 0 0;
+        font-size: 11px;
+        color: var(--muted);
+        font-family: "IBM Plex Mono", monospace;
+      }
+      .nav {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .nav button,
+      .nav select {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .nav button[aria-current="page"] {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .nav select {
+        max-width: 200px;
+        display: none;
+      }
+      .nav.select-visible select {
+        display: inline-block;
+      }
+      .hint {
+        padding: 8px 16px;
+        font-size: 12px;
+        color: var(--muted);
+        border-bottom: 1px solid var(--border);
+        background: #eef0f3;
+      }
+      .hint code {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+      }
+      .stage-wrap {
+        width: min(1440px, 100%);
+        height: min(960px, calc(100vh - 96px));
+        margin: 16px auto;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgba(27, 31, 39, 0.06);
+      }
+      .stage-wrap.patterns {
+        width: min(720px, 100%);
+        height: min(1200px, calc(100vh - 96px));
+      }
+      iframe {
+        width: 4480px;
+        height: 960px;
+        border: 0;
+        transform-origin: 0 0;
+      }
+      iframe.patterns {
+        width: 16880px;
+        height: 2240px;
+      }
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        background: #1b1f27;
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 12px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+        z-index: 30;
+        max-width: 320px;
+      }
+      .toast.show {
+        opacity: 1;
+      }
+      .doc-link {
+        font-size: 12px;
+        color: var(--accent);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chrome">
+      <div>
+        <h1>BM Editor 可点原型</h1>
+        <p id="chrome-sub">Pencil 导出三屏 · 主路径可切换</p>
+      </div>
+      <nav class="nav" id="nav" aria-label="Screens">
+        <button type="button" data-screen="expert" aria-current="page">专家面</button>
+        <button type="button" data-screen="picker">挂 Pattern</button>
+        <button type="button" data-screen="topology">拓扑</button>
+        <button type="button" data-screen="patterns">Pattern Inspectors</button>
+        <select id="pattern-select" aria-label="Pattern Inspector" title="选择 Pattern Inspector">
+          <option value="approval">approval</option>
+          <option value="assignment">assignment</option>
+          <option value="audit-log">audit-log</option>
+          <option value="crud">crud</option>
+          <option value="document-flow">document-flow</option>
+          <option value="field-security">field-security</option>
+          <option value="import-export">import-export</option>
+          <option value="ledger">ledger</option>
+          <option value="lifecycle">lifecycle</option>
+          <option value="lookup">lookup</option>
+          <option value="master-detail">master-detail</option>
+          <option value="org-scope">org-scope</option>
+          <option value="ownership">ownership</option>
+          <option value="permission-propagation">permission-propagation</option>
+          <option value="rbac">rbac</option>
+          <option value="sequence">sequence</option>
+          <option value="sharing">sharing</option>
+          <option value="snapshot">snapshot</option>
+          <option value="stakeholder">stakeholder</option>
+          <option value="tree">tree</option>
+          <option value="skeleton">skeleton</option>
+        </select>
+      </nav>
+      <a class="doc-link" href="../bm-editor-authoring-guide.md">设计文档</a>
+    </div>
+    <div class="hint" id="hint">
+      热点：专家面点 <code>+ Attach Pattern</code> / <code>Topology</code> / <code>Validate</code>；
+      选择器点 <code>Esc</code>；拓扑点 <code>Back to editor</code>。静态导出见
+      <a href="screens.html">screens.html</a> ·
+      <a href="patterns.html">patterns.html</a>（20 Inspector + 骨架）。
+    </div>
+    <div class="stage-wrap" id="stage-wrap">
+      <iframe id="stage" src="screens.html" title="BM Editor screens"></iframe>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script>
+      const SCREEN_OFFSETS = { expert: 0, picker: 1520, topology: 3040 };
+      // patterns.html 导出坐标系（含骨架；画板约 720×1200）
+      const PATTERN_OFFSETS = {
+        skeleton: { x: 0, y: 0 },
+        approval: { x: 1568, y: 1040 },
+        assignment: { x: 2336, y: 1040 },
+        "audit-log": { x: 3104, y: 1040 },
+        crud: { x: 3872, y: 1040 },
+        "document-flow": { x: 4640, y: 1040 },
+        "field-security": { x: 5408, y: 1040 },
+        "import-export": { x: 6176, y: 1040 },
+        ledger: { x: 6944, y: 1040 },
+        lifecycle: { x: 7712, y: 1040 },
+        lookup: { x: 8480, y: 1040 },
+        "master-detail": { x: 9248, y: 1040 },
+        "org-scope": { x: 10016, y: 1040 },
+        ownership: { x: 10784, y: 1040 },
+        "permission-propagation": { x: 11552, y: 1040 },
+        rbac: { x: 12320, y: 1040 },
+        sequence: { x: 13088, y: 1040 },
+        sharing: { x: 13856, y: 1040 },
+        snapshot: { x: 14624, y: 1040 },
+        stakeholder: { x: 15392, y: 1040 },
+        tree: { x: 16160, y: 1040 },
+      };
+
+      const iframe = document.getElementById("stage");
+      const stageWrap = document.getElementById("stage-wrap");
+      const toast = document.getElementById("toast");
+      const nav = document.getElementById("nav");
+      const patternSelect = document.getElementById("pattern-select");
+      const chromeSub = document.getElementById("chrome-sub");
+      const hint = document.getElementById("hint");
+      let mode = "screens"; // screens | patterns
+      let current = "expert";
+      let currentPattern = "approval";
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
+      }
+
+      function applyTransform(x, y) {
+        const doc = iframe.contentDocument;
+        if (!doc) return;
+        const root = doc.body.firstElementChild;
+        if (!root) return;
+        root.style.transition = "transform 0.25s ease";
+        root.style.transform = "translate(" + -x + "px, " + -y + "px)";
+      }
+
+      function setScreen(name) {
+        if (mode !== "screens") {
+          enterScreens(name);
+          return;
+        }
+        current = name;
+        applyTransform(SCREEN_OFFSETS[name] || 0, 0);
+        document.querySelectorAll(".nav button").forEach((btn) => {
+          btn.setAttribute(
+            "aria-current",
+            btn.dataset.screen === name ? "page" : "false"
+          );
+        });
+      }
+
+      function setPattern(name) {
+        currentPattern = name;
+        patternSelect.value = name;
+        const off = PATTERN_OFFSETS[name] || PATTERN_OFFSETS.approval;
+        applyTransform(off.x, off.y);
+        document.querySelectorAll(".nav button").forEach((btn) => {
+          btn.setAttribute(
+            "aria-current",
+            btn.dataset.screen === "patterns" ? "page" : "false"
+          );
+        });
+      }
+
+      function enterScreens(screen) {
+        mode = "screens";
+        current = screen || "expert";
+        stageWrap.classList.remove("patterns");
+        iframe.classList.remove("patterns");
+        nav.classList.remove("select-visible");
+        chromeSub.textContent = "Pencil 导出三屏 · 主路径可切换";
+        hint.innerHTML =
+          "热点：专家面点 <code>+ Attach Pattern</code> / <code>Topology</code> / <code>Validate</code>；选择器点 <code>Esc</code>；拓扑点 <code>Back to editor</code>。静态导出见 <a href=\"screens.html\">screens.html</a> · <a href=\"patterns.html\">patterns.html</a>（20 Inspector + 骨架）。";
+        if (!iframe.src.endsWith("screens.html")) {
+          iframe.src = "screens.html";
+        } else {
+          setScreen(current);
+        }
+      }
+
+      function enterPatterns() {
+        mode = "patterns";
+        stageWrap.classList.add("patterns");
+        iframe.classList.add("patterns");
+        nav.classList.add("select-visible");
+        chromeSub.textContent = "Pattern Inspectors · patterns.html";
+        hint.innerHTML =
+          "Registry 20 屏 Pattern Inspector（Pencil 导出）。下拉切换；完整静态页见 <a href=\"patterns.html\">patterns.html</a>。索引：<a href=\"../bm-editor-authoring-guide.md\">authoring guide §10</a>。";
+        document.querySelectorAll(".nav button").forEach((btn) => {
+          btn.setAttribute(
+            "aria-current",
+            btn.dataset.screen === "patterns" ? "page" : "false"
+          );
+        });
+        if (!iframe.src.endsWith("patterns.html")) {
+          iframe.src = "patterns.html";
+        } else {
+          setPattern(currentPattern);
+        }
+      }
+
+      function textOf(el) {
+        return (el.textContent || "").replace(/\s+/g, " ").trim();
+      }
+
+      function wireHotspots() {
+        const doc = iframe.contentDocument;
+        if (!doc) return;
+        doc.body.style.cursor = "default";
+        if (mode === "patterns") {
+          setPattern(currentPattern);
+          return;
+        }
+        doc.addEventListener("click", (e) => {
+          if (mode !== "screens") return;
+          const t = textOf(e.target);
+          if (!t) return;
+          if (t.includes("Attach Pattern") || t === "+ Attach Pattern") {
+            e.preventDefault();
+            setScreen("picker");
+            showToast("打开 Attach Pattern（六族 + Requires）");
+            return;
+          }
+          if (t === "Topology") {
+            e.preventDefault();
+            setScreen("topology");
+            showToast("打开只读拓扑（当前模块 + 一跳跨模块）");
+            return;
+          }
+          if (t === "Validate") {
+            e.preventDefault();
+            showToast("Validate → Diagnostics（正确性）；Completeness 不阻断");
+            return;
+          }
+          if (t === "Esc" || t === "Back to editor") {
+            e.preventDefault();
+            setScreen("expert");
+            showToast("返回专家面");
+            return;
+          }
+          if (t === "Attach to Quote") {
+            e.preventDefault();
+            setScreen("expert");
+            showToast("已挂载 approval → applyIRDelta + Validate");
+            return;
+          }
+          if (t === "YAML") {
+            e.preventDefault();
+            showToast("YAML 镜像（默认只读；应用前再 Validate）");
+          }
+        });
+        setScreen(current);
+      }
+
+      document.querySelectorAll(".nav button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const s = btn.dataset.screen;
+          if (s === "patterns") enterPatterns();
+          else setScreen(s);
+        });
+      });
+
+      patternSelect.addEventListener("change", () => {
+        setPattern(patternSelect.value);
+        showToast("Pattern · " + patternSelect.value);
+      });
+
+      iframe.addEventListener("load", wireHotspots);
+    </script>
+  </body>
+</html>

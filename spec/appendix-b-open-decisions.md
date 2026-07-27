@@ -259,6 +259,6 @@ embedded → 默认 admin: off
 
 **已关闭（不再占用开放 P0）：** X1、X2 — 见 §6 / §6b。
 
-**观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关。**不**升格为单一 Pattern；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`stakeholder`、`permission-propagation`、master-detail `controlled_by_parent`、WSB 横切）。
+**观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关。**不**升格为单一 Pattern；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`；`stakeholder`、`permission-propagation`、master-detail `controlled_by_parent`、WSB 横切）。
 
 此优先级为 informative，最终由 RFC review 调整。

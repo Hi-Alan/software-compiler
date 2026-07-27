@@ -130,7 +130,7 @@ delete_behavior ::= restrict | set_null | cascade
 | Pattern `master-detail` Expand MUST 将 master `collection` 与 detail 回指 **两端** 标为 `master_detail`，并投影 `on_delete` | MUST |
 | 同边主张 `lookup` 与 `master_detail`，或两端强度不一致 → `PAT-CONFLICT-001` | MUST |
 | Pattern `lookup`（字典）与边强度 `lookup` 正交；业务主数据被弱引用 MUST NOT 因此获得 Pattern `lookup` | MUST |
-| Expression 受限聚合、L3-C `controlled_by_parent` 仅当边 `strength = master_detail` | MUST（门控谓词；细则见 04 / RFC-0002） |
+| Expression 受限聚合、L3-C `controlled_by_parent` 仅当边 `strength = master_detail` | MUST（门控谓词；细则见 04 / RFC-0002 `accepted`） |
 
 命名：BIR / CapIR 使用 snake_case 值 `master_detail`（与 Pattern 名 `master-detail` 区分）。完整规范性文本见 RFC-0005 §6。
 

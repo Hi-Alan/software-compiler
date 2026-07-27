@@ -69,6 +69,7 @@ go test ./internal/conformance ./internal/compile -v
 | RFC | Closes | Status | Conformance hook |
 |-----|--------|--------|------------------|
 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) | X1 权限组合代数 | accepted | [permission-matrix.yaml](level-2/quote-to-cash/permission-matrix.yaml) |
+| [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) | L3-P / L3-C / WSB / L2-D 落点 | accepted | `packages/sra-schema/golden/l3-propagation-parent.yaml`、`wsb-l2d-org-matrix.yaml`（informative） |
 
 ## 与 testdata/crm 的关系
 

@@ -3,7 +3,7 @@
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/permission-propagation.yaml`](../../patterns/registry/permission-propagation.yaml)  
 > Scope: Business Pattern / access / proposed Level 2（SRA L3-P）  
-> Discipline: [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)
+> Discipline: [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`）
 
 ## 应用场景
 
@@ -195,7 +195,7 @@ rules:
 | Requires | from/via 可解析；非 L3-C |
 | Expansion | 传导记录 grant（OR）；集合化 list 标注 |
 | Invariants | 只放开；与 `controlled_by_parent` **互斥** |
-| Composition | 纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| Composition | 纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`） |
 | render_touches | `fields: [record_level_propagation]`；`grants`；`grant_compose` |
 
 **写 schema 候选枚举：** `conflicts_with: [master-detail.controlled_by_parent]`（机器字段候选）。
@@ -205,7 +205,7 @@ rules:
 | 内容 | 当前来源 |
 |---|---|
 | Pattern inventory | [`spec/03-patterns.md`](../../spec/03-patterns.md) |
-| 纪律 RFC | [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md) |
+| 纪律 RFC | [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`） |
 | 组合代数 | [RFC-0001](../rfcs/RFC-0001-permission-composition-algebra.md) |
 | SRA 对照 | [`theory/SRA.md`](../../theory/SRA.md) §6、§8.3 |
 | 实现证明 | [`packages/sra-laravel`](../../packages/sra-laravel/) L3-P；golden `l3-propagation-parent` |

@@ -56,6 +56,7 @@ flowchart TD
 - Expression 层（含 master-detail 门控聚合）
 - 权限族：ownership / org-scope / rbac / field-security / **sharing**（G10）
 - **权限组合代数：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）— Level 2 MUST：monotone relaxation + OR of grants；见 [03-patterns §3.2.1](03-patterns.md)
+- **权限传导与横切纪律：** [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`）— Level 2 MUST：L3-P/L3-C 互斥、WSB 只能收紧、禁止 `sra` Pattern；见 [03-patterns §3.2.2](03-patterns.md)；Expand 仍 Unspecified
 - lifecycle + master-detail + lookup + tree
 
 来源：[corpus/inventory.md §6.1](../corpus/inventory.md)。

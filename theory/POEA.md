@@ -67,14 +67,14 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 ### 3.3 权限族（Access）
 谁能对什么做什么。
 - **ownership** — 数据归属：「销售只能看自己的客户」
-- **org-scope** — 组织范围：「经理能看本部门的」，通常与 tree(组织) 组合；写侧 WSB 见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)
+- **org-scope** — 组织范围：「经理能看本部门的」，通常与 tree(组织) 组合；写侧 WSB 见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`）
 - **rbac** — 角色-操作矩阵
 - **field-security** — 字段级可见/可编辑（如成本价仅财务可见）
 - **sharing** — 实例级扁平例外授权（G10）
 - **stakeholder** — 实例具名岗位（含可选 L2-D 推导）；SRA L2 为实现蓝本之一
 - **permission-propagation** — 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent` 互斥
 
-SRA（干系人关系型授权）是**问题结构 / Target 蓝本**，不是本族中的单独 Pattern 名。纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)。
+SRA（干系人关系型授权）是**问题结构 / Target 蓝本**，不是本族中的单独 Pattern 名。纪律见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`）。
 
 ### 3.4 协作族（Collaboration）
 - **assignment** — 分配与转移（客户转交、工单派发）
