@@ -14,6 +14,7 @@ var allowedFieldTypes = map[string]bool{
 	"enum":      true,
 	"reference": true,
 	"integer":   true,
+	"boolean":   true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -237,6 +238,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	}
 
 	validateRelationStrength(doc, names, add)
+	validateLookup(doc, add)
 
 	return diagnostics
 }
@@ -333,10 +335,92 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 					fmt.Sprintf("master collection %s.%s is master_detail but detail back-reference %s.%s has strength=%s (must be master_detail)",
 						e.Name, r.Name, detail.Name, back.Name, eff(back.Strength)))
 			}
-			if !back.Required {
-				add("PAT-003", diagnostic.SeverityError,
-					fmt.Sprintf("entities[%d].fields[%d]", di, backIdx),
-					fmt.Sprintf("master-detail parent reference %s.%s must be required", detail.Name, back.Name))
+		if !back.Required {
+			add("PAT-003", diagnostic.SeverityError,
+				fmt.Sprintf("entities[%d].fields[%d]", di, backIdx),
+				fmt.Sprintf("master-detail parent reference %s.%s must be required", detail.Name, back.Name))
+		}
+	}
+}
+
+}
+
+// validateLookup enforces lookup-pattern structural rules:
+//   - custom-named sentinel_field / sort_field must exist on the host;
+//   - a reference field's reveal_field must name an existing sibling string
+//     field and point at a catalog entity that declares the lookup pattern
+//     (so the sentinel / reveal semantics are meaningful).
+func validateLookup(doc *Document, add func(string, diagnostic.Severity, string, string)) {
+	byName := map[string]*Entity{}
+	for i := range doc.Entities {
+		byName[doc.Entities[i].Name] = &doc.Entities[i]
+	}
+	hasPattern := func(e *Entity, name string) bool {
+		for _, p := range e.Patterns {
+			if p.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	lookupParams := func(e *Entity) map[string]any {
+		for _, p := range e.Patterns {
+			if p.Name == "lookup" {
+				return p.Params
+			}
+		}
+		return nil
+	}
+	fieldByName := func(e *Entity, name string) *Field {
+		for j := range e.Fields {
+			if e.Fields[j].Name == name {
+				return &e.Fields[j]
+			}
+		}
+		return nil
+	}
+
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		path := fmt.Sprintf("entities[%d]", i)
+
+		if hasPattern(e, "lookup") {
+			if params := lookupParams(e); params != nil {
+				if v, ok := params["sentinel_field"]; ok {
+					if s, ok := v.(string); ok && fieldByName(e, s) == nil {
+						add("KERN-009", diagnostic.SeverityError, path,
+							fmt.Sprintf("lookup sentinel_field %q does not exist on entity %q", s, e.Name))
+					}
+				}
+				if v, ok := params["sort_field"]; ok {
+					if s, ok := v.(string); ok && fieldByName(e, s) == nil {
+						add("KERN-009", diagnostic.SeverityError, path,
+							fmt.Sprintf("lookup sort_field %q does not exist on entity %q", s, e.Name))
+					}
+				}
+			}
+		}
+
+		for j, f := range e.Fields {
+			if f.Type != "reference" || f.RevealField == "" {
+				continue
+			}
+			fp := fmt.Sprintf("%s.fields[%d]", path, j)
+			sib := fieldByName(e, f.RevealField)
+			if sib == nil {
+				add("KERN-009", diagnostic.SeverityError, fp+".reveal_field",
+					fmt.Sprintf("reveal_field %q does not name an existing field on entity %q", f.RevealField, e.Name))
+				continue
+			}
+			if sib.Type != "string" {
+				add("KERN-009", diagnostic.SeverityError, fp+".reveal_field",
+					fmt.Sprintf("reveal_field %q must reference a string field (got %q)", f.RevealField, sib.Type))
+			}
+			if t, ok := byName[f.Target]; ok {
+				if !hasPattern(t, "lookup") {
+					add("KERN-009", diagnostic.SeverityError, fp+".reveal_field",
+						fmt.Sprintf("reveal_field references target %q which does not declare the lookup pattern", f.Target))
+				}
 			}
 		}
 	}

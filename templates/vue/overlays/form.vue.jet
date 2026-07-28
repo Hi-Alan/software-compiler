@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }} } from '@/api/{{ .API }}'
 {{- if .HasReference }}
 import http from '@/api/http'
+import { watch } from 'vue'
 {{- end }}
 
 const route = useRoute()

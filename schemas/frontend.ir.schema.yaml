@@ -37,7 +37,7 @@ properties:
             properties:
               name: { type: string }
               label: { type: string }
-              type: { type: string, enum: [string, enum, reference] }
+              type: { type: string, enum: [string, enum, reference, integer, boolean] }
         fields:
           type: array
           items:
@@ -45,7 +45,7 @@ properties:
             properties:
               name: { type: string }
               label: { type: string }
-              type: { type: string, enum: [string, enum, reference] }
+              type: { type: string, enum: [string, enum, reference, integer, boolean] }
               required: { type: boolean }
               values:
                 type: array
@@ -55,6 +55,15 @@ properties:
               target_display:
                 type: string
                 description: Logical response field used as a reference option label
+              reveal_field:
+                type: string
+                description: Sibling string field revealed/required when a sentinel catalog row is selected.
+              sort_field:
+                type: string
+                description: Catalog column used to order selector options.
+              sentinel_field:
+                type: string
+                description: Catalog column marking a row as a sentinel (triggers reveal).
   apis:
     type: array
     items:

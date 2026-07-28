@@ -61,15 +61,22 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		}
 
 		for _, ep := range ec.Endpoints {
-			backend.Endpoints = append(backend.Endpoints, tir.Endpoint{
+			out := tir.Endpoint{
 				Resource:   ep.Resource,
 				Style:      ep.Style,
 				Path:       ep.Path,
 				Parameter:  ep.Parameter,
 				Actions:    append([]string{}, ep.Actions...),
 				Search:     searchField,
-				Validation: buildValidation(e, enr),
-			})
+				Validation: buildValidation(e, enr, entityByName),
+			}
+			// Lookup catalogs protect sentinel rows on their maintenance
+			// endpoints: no delete, no rename of the display field.
+			if sf, _, ok := lookupCatalogMeta(e); ok {
+				out.SentinelColumn = enr.ColumnFor(e.Name, sf)
+				out.ProtectedColumn = enr.ColumnFor(e.Name, targetDisplayField(e))
+			}
+			backend.Endpoints = append(backend.Endpoints, out)
 		}
 
 		for _, api := range ec.APIs {
@@ -137,6 +144,16 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			if t, ok := entityByName[f.Target]; ok {
 				pf.TargetLabel = t.Label
 				pf.TargetDisplay = targetDisplayField(t)
+				if sf, so, ok := lookupCatalogMeta(t); ok {
+					pf.SentinelField = sf
+					pf.SortField = so
+				}
+			}
+		}
+		if f.RevealField != "" {
+			pf.RevealField = f.RevealField
+			if rf := findField(e, f.RevealField); rf != nil {
+				pf.RevealLabel = fieldLabel(*rf)
 			}
 		}
 		out.Fields = append(out.Fields, pf)
@@ -176,6 +193,8 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 		case "enum":
 			col.Type = "enum"
 			col.EnumValues = f.Values
+		case "boolean":
+			col.Type = "boolean"
 		case "reference":
 			col.Type = "reference"
 			col.RefTable = enr.TableFor(f.Target)
@@ -259,14 +278,64 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 	return res
 }
 
-func buildValidation(e bir.Entity, enr *Enrichment) tir.EndpointValidation {
+func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity) tir.EndpointValidation {
 	var create, update []tir.FieldConstraints
+	// revealConstraints maps a reveal field to its conditional-required
+	// constraints, triggered when the sibling reference selects a sentinel row.
+	revealConstraints := map[string][]tir.Constraint{}
 	for _, f := range e.Fields {
 		c := fieldConstraints(f, enr)
 		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c})
 		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c})
+		if f.Type == "reference" && f.RevealField != "" {
+			cc := tir.Constraint{
+				Kind:      "conditional_required",
+				DependsOn: f.Name,
+				When:      "sentinel",
+			}
+			// Carry the catalog table + sentinel column so the backend can
+			// enforce the rule server-side (query the selected row).
+			if t, ok := entityByName[f.Target]; ok {
+				if sf, _, ok := lookupCatalogMeta(t); ok {
+					cc.Table = enr.TableFor(f.Target)
+					cc.Column = sf
+				}
+			}
+			revealConstraints[f.RevealField] = append(revealConstraints[f.RevealField], cc)
+		}
+	}
+	for i := range create {
+		if cs, ok := revealConstraints[create[i].Field]; ok {
+			create[i].Constraints = append(create[i].Constraints, cs...)
+			update[i].Constraints = append(update[i].Constraints, cs...)
+		}
 	}
 	return tir.EndpointValidation{Create: create, Update: update}
+}
+
+// lookupCatalogMeta returns the sentinel/sort field names for a lookup catalog
+// entity, applying the lookup pattern param defaults (is_sentinel/sort_order).
+func lookupCatalogMeta(e bir.Entity) (sentinel, sort string, ok bool) {
+	for _, p := range e.Patterns {
+		if p.Name != "lookup" {
+			continue
+		}
+		sentinel, sort = "is_sentinel", "sort_order"
+		if p.Params != nil {
+			if v, ok := p.Params["sentinel_field"]; ok {
+				if s, ok := v.(string); ok && s != "" {
+					sentinel = s
+				}
+			}
+			if v, ok := p.Params["sort_field"]; ok {
+				if s, ok := v.(string); ok && s != "" {
+					sort = s
+				}
+			}
+		}
+		return sentinel, sort, true
+	}
+	return "", "", false
 }
 
 func fieldConstraints(f bir.Field, enr *Enrichment) []tir.Constraint {
@@ -279,6 +348,10 @@ func fieldConstraints(f bir.Field, enr *Enrichment) []tir.Constraint {
 		out = append(out, tir.Constraint{Kind: "string", Max: 255})
 	case "enum":
 		out = append(out, tir.Constraint{Kind: "enum", Values: append([]string{}, f.Values...)})
+	case "integer":
+		out = append(out, tir.Constraint{Kind: "integer"})
+	case "boolean":
+		// boolean stored as integer 0/1; no extra constraint beyond required.
 	case "reference":
 		out = append(out,
 			tir.Constraint{Kind: "integer"},

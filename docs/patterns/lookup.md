@@ -1,8 +1,9 @@
 # Lookup Pattern Spec
 
-> Status: `proposal-draft`；Pattern Expand 仍为 `Unspecified`；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)）  
+> Status: `implemented`（编译器已接入：`internal/pattern/lookup.go`）；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)）  
 > Registry entry: [`patterns/registry/lookup.yaml`](../../patterns/registry/lookup.yaml)  
-> Scope: Business Pattern / structural / proposed Level 2
+> Scope: Business Pattern / structural / Level 2  
+> Demo: [`examples/lookup-demo/business.ir.yaml`](../../examples/lookup-demo/business.ir.yaml)
 
 ## BIR 包络 vs 运行时（§1.5）
 
@@ -86,7 +87,7 @@ Expand 产生实体级 / 关系级 Capability IR 候选：
 - 将目录删除策略投影为 `on_delete: restrict`（或参数指定值）；
 - 可选：为引用字段注入「存在性」校验（目标记录必须存在）。
 
-当前 Capability IR schema 尚无关系强度与目录角色字段，因此 registry 中的 `schema_extensions` 与 `expected_candidate_capability_ir` 是拟新增形状，不是当前编译器可执行输出。
+Capability IR 已落地目录元数据字段（`catalog_role` / `display_field` / `sentinel_field` / `sort_field` / `allow_inactive`，见 `internal/capir/types.go`）。
 
 ## 参数决议
 
@@ -95,8 +96,47 @@ Expand 产生实体级 / 关系级 Capability IR 候选：
 | `display_field` | Field name | 宿主 `display`，否则唯一 `name`/`title`/`label` 候选 | 选择器与引用投影使用的展示字段 |
 | `on_delete` | enum: `restrict` \| `set_null` | `restrict` | 目录行删除时对入站引用的行为；`cascade` 不在本 Pattern 默认空间内 |
 | `allow_inactive` | boolean | `false` | 是否允许引用已停用目录行（需宿主另有 active/archived 字段；否则忽略） |
+| `sentinel_field` | Field name | `is_sentinel` | 标记保留哨兵行的 boolean 字段（见下节） |
+| `sort_field` | Field name | `sort_order` | 完全决定选择器选项顺序的 integer 字段（升序） |
 
-`display_field` 歧义时必须报错。`set_null` 仅当引用字段可空时合法。
+`display_field` 歧义时必须报错。`set_null` 仅当引用字段可空时合法。自定义 `sentinel_field` / `sort_field` 必须存在于宿主字段中（KERN-009）。
+
+## 哨兵行与条件联动
+
+有些目录项带**预定语义**（如「其他」），需要三类保障，各归其层：
+
+### 排序：纯数据约定
+
+所有目录行按 `sort_field` **升序**排列，没有任何"哨兵置底"的渲染特例。多个语义项各自通过预定的 `sort_order` 值占据位置；「其他」之所以永远在最后，只是约定给它分配了最大的排序号。
+
+### 保护：维护接口拒绝破坏哨兵
+
+`sentinel_field=true` 的行在生成的维护端点受保护：
+
+- `destroy` 哨兵行 → HTTP 422（`Sentinel catalog rows cannot be deleted.`）；
+- `update` 修改哨兵行的 `display_field` → HTTP 422（禁改名）；其余字段（如排序号）可改。
+
+### 条件联动：消费方 `reveal_field`
+
+联动声明在**消费实体的 reference 字段**上，目录本身不感知：
+
+```yaml
+- name: Ticket
+  fields:
+    - name: category
+      type: reference
+      target: ComplaintCategory
+      required: true
+      reveal_field: category_other   # 选中哨兵行时揭示
+    - { name: category_other, type: string, label: 其他说明 }
+```
+
+编译产物两侧配合：
+
+- **前端**：选项按 `sort_field` 升序；选中 `is_sentinel=true` 的行时内联揭示 `category_other` 文本框（否则隐藏并清空）；
+- **后端**：`category_other` 获得 `conditional_required` 规则——服务端查询所选目录行的哨兵列，为真则必填（`Rule::requiredIf` + 单行 DB 查询）。
+
+校验规则（KERN-009）：`reveal_field` 必须指向同实体已存在的 string 兄弟字段，且 reference 目标必须声明 `lookup` 模式。
 
 ## 模式总结
 
@@ -191,4 +231,10 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 | 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
 | 层级目录组合 | [`docs/patterns/tree.md`](tree.md) |
 
-当前 `internal/pattern` Registry 只登记 `crud`。本 Pattern Spec 暂不接入编译器；Kernel 强度位已 Specified，仍需扩展 BIR/Capability IR schema 并实现 Expand（`implemented` 波次）。
+本 Pattern 已接入编译器：
+
+- `internal/pattern/lookup.go` — Expand（目录角色、display 决议、sentinel/sort 参数决议、on_delete）；
+- `internal/bir/validate.go` `validateLookup` — 参数字段存在性、`reveal_field` 指向合法性（KERN-009）；
+- `internal/pass/lower.go` — 向 PageField 投影 `reveal_field`/`sort_field`/`sentinel_field`，生成 `conditional_required` 约束与端点哨兵保护列；
+- `templates/laravel` — 哨兵行禁删/禁改名守卫、`conditional_required.rule.jet` 服务端规则；
+- `templates/vue` — 选项按 `sort_field` 升序、选中哨兵行内联揭示文本框。

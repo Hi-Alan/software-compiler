@@ -1,6 +1,13 @@
     public function update(Update{{ .Model.Name }}Request $request, {{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
     {
         $data = $request->validated();
+{{- if .Controller.SentinelCol }}
+        if (${{ .Controller.Parameter }}->{{ .Controller.SentinelCol }}
+            && array_key_exists('{{ .Controller.ProtectedCol }}', $data)
+            && $data['{{ .Controller.ProtectedCol }}'] !== ${{ .Controller.Parameter }}->{{ .Controller.ProtectedCol }}) {
+            abort(422, 'Sentinel catalog rows cannot be renamed.');
+        }
+{{- end }}
 {{- range .Controller.FieldMaps }}
         if (array_key_exists('{{ .From }}', $data)) {
             $data['{{ .To }}'] = $data['{{ .From }}'];

@@ -98,6 +98,145 @@ entities:
 	}
 }
 
+func TestValidateLookup(t *testing.T) {
+	cases := []struct {
+		name string
+		yaml string
+		want string // expected diagnostic code, "" means valid
+	}{
+		{
+			name: "valid lookup with reveal_field",
+			yaml: `
+version: "0.1"
+app: { name: x, title: X }
+entities:
+  - name: Category
+    label: 类别
+    patterns: [crud, lookup]
+    fields:
+      - { name: name, type: string, required: true }
+      - { name: sort_order, type: integer, required: true }
+      - { name: is_sentinel, type: boolean }
+    relations:
+      - { name: tickets, type: collection, target: Ticket }
+  - name: Ticket
+    label: 工单
+    patterns: [crud]
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: category, type: reference, target: Category, required: true, reveal_field: category_other }
+      - { name: category_other, type: string }
+`,
+			want: "",
+		},
+		{
+			name: "sentinel_field does not exist",
+			yaml: `
+version: "0.1"
+app: { name: x, title: X }
+entities:
+  - name: Category
+    label: 类别
+    patterns: [crud, { name: lookup, params: { sentinel_field: nope } }]
+    fields:
+      - { name: name, type: string, required: true }
+`,
+			want: "KERN-009",
+		},
+		{
+			name: "reveal_field names missing sibling",
+			yaml: `
+version: "0.1"
+app: { name: x, title: X }
+entities:
+  - name: Category
+    label: 类别
+    patterns: [crud, lookup]
+    fields:
+      - { name: name, type: string, required: true }
+    relations:
+      - { name: tickets, type: collection, target: Ticket }
+  - name: Ticket
+    label: 工单
+    patterns: [crud]
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: category, type: reference, target: Category, required: true, reveal_field: missing }
+`,
+			want: "KERN-009",
+		},
+		{
+			name: "reveal_field sibling is not string",
+			yaml: `
+version: "0.1"
+app: { name: x, title: X }
+entities:
+  - name: Category
+    label: 类别
+    patterns: [crud, lookup]
+    fields:
+      - { name: name, type: string, required: true }
+    relations:
+      - { name: tickets, type: collection, target: Ticket }
+  - name: Ticket
+    label: 工单
+    patterns: [crud]
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: category, type: reference, target: Category, required: true, reveal_field: amount }
+      - { name: amount, type: integer }
+`,
+			want: "KERN-009",
+		},
+		{
+			name: "reveal_field target lacks lookup pattern",
+			yaml: `
+version: "0.1"
+app: { name: x, title: X }
+entities:
+  - name: Category
+    label: 类别
+    patterns: [crud]
+    fields:
+      - { name: name, type: string, required: true }
+    relations:
+      - { name: tickets, type: collection, target: Ticket }
+  - name: Ticket
+    label: 工单
+    patterns: [crud]
+    fields:
+      - { name: title, type: string, required: true }
+      - { name: category, type: reference, target: Category, required: true, reveal_field: category_other }
+      - { name: category_other, type: string }
+`,
+			want: "KERN-009",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, diagnostics, err := bir.ParseWithDiagnostics([]byte(tc.yaml))
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("expected valid, got %v (diagnostics %#v)", err, diagnostics)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected diagnostic %s, got none", tc.want)
+			}
+			found := false
+			for _, d := range diagnostics {
+				if d.Code == tc.want {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("missing diagnostic %s in %#v", tc.want, diagnostics)
+			}
+		})
+	}
+}
+
 func TestParseReturnsNonFatalPresentationWarnings(t *testing.T) {
 	doc, diagnostics, err := bir.ParseWithDiagnostics([]byte(`
 version: "0.1"

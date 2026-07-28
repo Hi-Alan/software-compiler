@@ -23,6 +23,7 @@ columns:
   enum: columns/enum.php.jet
   foreignId: columns/foreignId.php.jet
   integer: columns/integer.php.jet
+  boolean: columns/boolean.php.jet
   timestamp: columns/timestamp.php.jet
 
 # Form Request constraint fragments (keys are TIR constraint kinds)
@@ -32,3 +33,4 @@ constraints:
   enum: constraints/enum.rule.jet
   integer: constraints/integer.rule.jet
   exists: constraints/exists.rule.jet
+  conditional_required: constraints/conditional_required.rule.jet

@@ -24,6 +24,15 @@ type EntityCapabilities struct {
 	Menus      []MenuCap       `yaml:"menus,omitempty"`
 	Pages      []PageCap       `yaml:"pages,omitempty"`
 	Relations  []EntityRelation `yaml:"relations,omitempty"`
+
+	// Lookup catalog metadata (Pattern lookup). Projected by Lower so the
+	// reference selector can order options by SortField, protect sentinel rows
+	// in the maintenance UI, and trigger a dependent reveal field.
+	CatalogRole   string `yaml:"catalog_role,omitempty"`   // lookup_catalog
+	DisplayField  string `yaml:"display_field,omitempty"` // field used as selector label
+	SentinelField string `yaml:"sentinel_field,omitempty"` // default is_sentinel
+	SortField     string `yaml:"sort_field,omitempty"`     // default sort_order
+	AllowInactive bool   `yaml:"allow_inactive,omitempty"` // may reference inactive rows
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.

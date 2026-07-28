@@ -145,11 +145,26 @@ func renderFrontendCRUD(
 }
 
 func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) (formPageData, error) {
+	// Reveal fields are rendered inline by their owning reference widget, so
+	// exclude them from the standalone widget list to avoid double rendering.
+	revealSet := map[string]bool{}
+	for _, f := range form.Fields {
+		if f.RevealField != "" {
+			revealSet[f.RevealField] = true
+		}
+	}
+	widgetFields := make([]tir.PageField, 0, len(form.Fields))
+	for _, f := range form.Fields {
+		if !revealSet[f.Name] {
+			widgetFields = append(widgetFields, f)
+		}
+	}
+
 	data := formPageData{
 		Entity: form.Entity,
 		Label:  form.Label,
 		API:    form.API,
-		Fields: form.Fields,
+		Fields: widgetFields,
 	}
 	for _, f := range form.Fields {
 		if f.Type == "reference" {
@@ -159,6 +174,8 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 	}
 
 	var err error
+	// Init/Setup/Mount operate on all fields (reveal fields need their v-model
+	// initialized and their owner's option loader set up).
 	data.InitBody, err = composeFieldKind(tmpls, reg, "field_init", form.Fields, "")
 	if err != nil {
 		return formPageData{}, err
@@ -171,7 +188,7 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 	if err != nil {
 		return formPageData{}, err
 	}
-	data.WidgetsBody, err = composeFieldKind(tmpls, reg, "widgets", form.Fields, "\n")
+	data.WidgetsBody, err = composeFieldKind(tmpls, reg, "widgets", widgetFields, "\n")
 	if err != nil {
 		return formPageData{}, err
 	}

@@ -91,6 +91,11 @@ type Endpoint struct {
 	Actions    []string           `yaml:"actions"` // list, create, get, update, delete
 	Search     string             `yaml:"search,omitempty"`
 	Validation EndpointValidation `yaml:"validation"`
+	// Sentinel row protection (lookup catalogs): rows whose SentinelColumn is
+	// truthy cannot be deleted, and their ProtectedColumn (display name)
+	// cannot be renamed via the maintenance endpoints.
+	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
+	ProtectedColumn string `yaml:"protected_column,omitempty"`
 }
 
 // EndpointValidation holds create/update field constraints.
@@ -105,13 +110,18 @@ type FieldConstraints struct {
 	Constraints []Constraint `yaml:"constraints"`
 }
 
-// Constraint kinds: required | string | enum | integer | exists
+// Constraint kinds: required | string | enum | integer | exists |
+// conditional_required
 type Constraint struct {
 	Kind   string   `yaml:"kind"`
 	Max    int      `yaml:"max,omitempty"`
 	Values []string `yaml:"values,omitempty"`
 	Table  string   `yaml:"table,omitempty"`
 	Column string   `yaml:"column,omitempty"`
+	// conditional_required: the field is required when DependsOn (a sibling
+	// reference to a lookup catalog) selects a sentinel row. When == "sentinel".
+	DependsOn string `yaml:"depends_on,omitempty"`
+	When      string `yaml:"when,omitempty"`
 }
 
 // Menu describes a sidebar menu entry. Icon is an abstract key (e.g. entity).
@@ -142,14 +152,23 @@ type PageCol struct {
 
 // PageField is a form field. Types: string | enum | reference
 type PageField struct {
-	Name          string   `yaml:"name"`
-	Label         string   `yaml:"label"`
-	Type          string   `yaml:"type"`
-	Required      bool     `yaml:"required"`
+	Name          string `yaml:"name"`
+	Label         string `yaml:"label"`
+	Type          string `yaml:"type"`
+	Required      bool   `yaml:"required"`
 	Values        []string `yaml:"values,omitempty"`
-	TargetAPI     string   `yaml:"target_api,omitempty"`
-	TargetLabel   string   `yaml:"target_label,omitempty"`
-	TargetDisplay string   `yaml:"target_display,omitempty"`
+	TargetAPI     string `yaml:"target_api,omitempty"`
+	TargetLabel   string `yaml:"target_label,omitempty"`
+	TargetDisplay string `yaml:"target_display,omitempty"`
+	// Lookup-dependent reveal (only meaningful for reference fields whose
+	// target is a lookup catalog). RevealField names a sibling string field
+	// shown/required when the chosen catalog row is a sentinel. SortField and
+	// SentinelField carry the catalog's ordering/sentinel column names so the
+	// selector can sort options and detect the sentinel client-side.
+	RevealField   string `yaml:"reveal_field,omitempty"`
+	RevealLabel   string `yaml:"reveal_label,omitempty"`
+	SortField     string `yaml:"sort_field,omitempty"`
+	SentinelField string `yaml:"sentinel_field,omitempty"`
 }
 
 // API describes a frontend API client.

@@ -33,12 +33,12 @@ properties:
           items:
             oneOf:
               - type: string
-                enum: [crud, master-detail]
+                enum: [crud, master-detail, lookup]
               - type: object
                 required: [name]
                 additionalProperties: false
                 properties:
-                  name: { type: string, enum: [crud, master-detail] }
+                  name: { type: string, enum: [crud, master-detail, lookup] }
                   params: { type: object }
         list_columns:
           type: array
@@ -61,7 +61,7 @@ properties:
             required: [name, type]
             properties:
               name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
-              type: { type: string, enum: [string, enum, reference, integer] }
+              type: { type: string, enum: [string, enum, reference, integer, boolean] }
               required: { type: boolean }
               label: { type: string }
               strength:
@@ -78,6 +78,10 @@ properties:
                 uniqueItems: true
                 items: { type: string, minLength: 1 }
               target: { type: string, pattern: "^[A-Z][A-Za-z0-9]*$" }
+              reveal_field: { type: string, pattern: "^[a-z][a-z0-9_]*$", description: >
+                Reference-only. Names a sibling string field on the same entity that is
+                conditionally revealed (and optionally required) when the chosen catalog
+                row is a sentinel (is_sentinel=true).
             allOf:
               - if:
                   properties: { type: { const: enum } }
@@ -93,6 +97,13 @@ properties:
                   required: [target]
                 else:
                   not: { required: [target] }
+              - if:
+                  properties: { type: { const: reference } }
+                  required: [type]
+                then:
+                  required: []
+                else:
+                  not: { required: [reveal_field] }
         relations:
           type: array
           uniqueItems: true

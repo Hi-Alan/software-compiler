@@ -1,0 +1,55 @@
+version: "0.1"
+app:
+  name: complaint
+  title: 投诉管理
+
+# 开放字典目录：用户可运行时维护（增删普通项）。
+# 其中若干项有特定语义（如"其他"），其顺序由 sort_order 决定；
+# "其他" 约定取最大 sort_order，因此始终排在最后。
+# is_sentinel 仅作语义标记：维护接口保护（禁删/禁改名）+ 选中时触发联动。
+entities:
+  - name: ComplaintCategory
+    label: 投诉类别
+    patterns:
+      - crud
+      - name: lookup
+        params:
+          display_field: name
+          sort_field: sort_order
+          sentinel_field: is_sentinel
+    fields:
+      - name: name
+        type: string
+        required: true
+        label: 名称
+      - name: sort_order
+        type: integer
+        required: true
+        label: 排序号
+      - name: is_sentinel
+        type: boolean
+        label: 是否哨兵项
+    relations:
+      - name: tickets
+        type: collection
+        target: Ticket
+
+  # 业务实体引用字典；选中哨兵项（如"其他"）时条件揭示 category_other 文本框。
+  - name: Ticket
+    label: 工单
+    patterns:
+      - crud
+    fields:
+      - name: title
+        type: string
+        required: true
+        label: 标题
+      - name: category
+        type: reference
+        target: ComplaintCategory
+        required: true
+        label: 类别
+        reveal_field: category_other
+      - name: category_other
+        type: string
+        label: 其他类别说明

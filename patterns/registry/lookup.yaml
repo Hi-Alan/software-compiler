@@ -1,10 +1,10 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+# Pattern Registry entry for lookup. Implemented by internal/pattern/lookup.go.
+# Pattern semantics remain to be normatively folded into spec/03-patterns.md.
 spec_version: "0.1"
 name: lookup
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
+version: "0.2.0"
+status: implemented
+normative_status: implemented-pending-spec
 layer: business
 category: structural
 conformance_level: 2
@@ -39,6 +39,25 @@ params:
     description: >-
       Whether inbound references may target inactive/archived catalog rows.
       Ignored unless the host exposes an active/archived discriminator.
+  sentinel_field:
+    type: field_name
+    required: false
+    default: is_sentinel
+    description: >-
+      Boolean column marking a catalog row as a reserved sentinel (e.g. 其他).
+      Sentinel rows cannot be deleted and their display field cannot be renamed
+      via maintenance endpoints; selecting a sentinel row on a consumer form
+      triggers the consumer field's reveal_field. Sentinels do NOT affect
+      ordering: all rows sort by sort_field ascending, and a bottom-anchored
+      row like 其他 simply carries the largest sort value by convention.
+  sort_field:
+    type: field_name
+    required: false
+    default: sort_order
+    description: >-
+      Integer column that fully determines selector option order (ascending).
+      Semantic rows keep their predetermined positions via their own sort
+      values; there is no renderer-side special-casing.
 
 requires:
   - subject: host
@@ -144,6 +163,21 @@ proposed_interactions:
     status: proposed_in_tree_pattern_spec
     evidence: [country_province_shaped_dictionaries]
     see: docs/patterns/tree.md
+
+sentinel_semantics:
+  # Sentinel rows are data-level conventions, not renderer special cases.
+  ordering: >-
+    Options sort strictly by sort_field ascending. A row that must stay last
+    (e.g. 其他) is assigned the largest sort value by convention; no
+    bottom-pinning rule exists in any layer.
+  protection:
+    - maintenance delete of a sentinel row is rejected (HTTP 422)
+    - maintenance rename of a sentinel row's display field is rejected (HTTP 422)
+  dependent_reveal: >-
+    A consumer reference field may declare reveal_field naming a sibling string
+    field. When the selected catalog row has sentinel_field=true, the sibling
+    is revealed on the form and becomes required (client-side interaction plus
+    a server-side conditional_required rule that queries the selected row).
 
 unspecified:
   - topic: candidate_set_filtering

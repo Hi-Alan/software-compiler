@@ -59,6 +59,11 @@ type controllerVM struct {
 	HasGet      bool
 	HasUpdate   bool
 	HasDelete   bool
+	// Sentinel row protection (lookup catalogs). When SentinelCol is set,
+	// destroy() rejects sentinel rows and update() rejects renaming
+	// ProtectedCol on sentinel rows.
+	SentinelCol  string // sentinel column name, empty when not a catalog
+	ProtectedCol string // protected display column name
 }
 
 type fieldMap struct {
@@ -170,10 +175,12 @@ func toModel(r tir.Resource) modelVM {
 
 func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 	c := controllerVM{
-		Name:      ep.Resource + "Controller",
-		Model:     ep.Resource,
-		Parameter: ep.Parameter,
-		Actions:   append([]string(nil), ep.Actions...),
+		Name:         ep.Resource + "Controller",
+		Model:        ep.Resource,
+		Parameter:    ep.Parameter,
+		Actions:      append([]string(nil), ep.Actions...),
+		SentinelCol:  ep.SentinelColumn,
+		ProtectedCol: ep.ProtectedColumn,
 	}
 	for _, a := range ep.Actions {
 		switch a {

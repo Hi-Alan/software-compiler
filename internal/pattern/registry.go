@@ -95,6 +95,7 @@ func DefaultRegistry() *Registry {
 	r := &Registry{byName: map[string]Pattern{}}
 	r.Register(CrudPattern{})
 	r.Register(MasterDetailPattern{})
+	r.Register(LookupPattern{})
 	return r
 }
 

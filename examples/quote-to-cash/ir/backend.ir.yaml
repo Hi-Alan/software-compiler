@@ -761,8 +761,7 @@ endpoints:
                   max: 255
             - field: seq
               constraints:
-                - kind: string
-                  max: 255
+                - kind: integer
         update:
             - field: quote
               constraints:
@@ -793,8 +792,7 @@ endpoints:
                   max: 255
             - field: seq
               constraints:
-                - kind: string
-                  max: 255
+                - kind: integer
     - resource: SalesOrder
       style: rest_resource
       path: sales_orders
@@ -907,8 +905,7 @@ endpoints:
                   max: 255
             - field: seq
               constraints:
-                - kind: string
-                  max: 255
+                - kind: integer
         update:
             - field: order
               constraints:
@@ -939,5 +936,4 @@ endpoints:
                   max: 255
             - field: seq
               constraints:
-                - kind: string
-                  max: 255
+                - kind: integer

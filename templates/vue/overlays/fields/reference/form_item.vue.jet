@@ -1,3 +1,8 @@
       <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
         <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ .TargetLabel }}" />
       </t-form-item>
+{{- if .RevealField }}
+      <t-form-item v-if="isSentinel_{{ .Name }}" label="{{ .RevealLabel }}" required>
+        <t-input v-model="form.{{ .RevealField }}" placeholder="请填写具体的{{ .TargetLabel }}" />
+      </t-form-item>
+{{- end }}

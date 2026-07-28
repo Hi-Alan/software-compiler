@@ -40,6 +40,11 @@ type Field struct {
 	Target   string `yaml:"target,omitempty"`   // for reference
 	Strength string `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005); default lookup
 	OnDelete string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
+	// RevealField is reference-only. It names a sibling string field on the
+	// same entity that is conditionally revealed/required when the chosen
+	// catalog row is a sentinel (is_sentinel=true). Consumed by the lookup
+	// pattern and projected into PageField.RevealField by Lower.
+	RevealField string `yaml:"reveal_field,omitempty"`
 }
 
 // Relation is an explicit relation on an entity.
