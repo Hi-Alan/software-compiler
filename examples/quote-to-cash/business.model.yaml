@@ -200,7 +200,7 @@ entities:
     constraints:
       - kind: validation
         target: Quote.grand_total
-        expression: "grand_total == sum(lines.line_total)"
+        expression: "grand_total == lines.map(l, l.line_total).sum()"
         message: 合计必须等于行合计之和
 
   - name: QuoteLine
@@ -279,7 +279,7 @@ entities:
     constraints:
       - kind: validation
         target: SalesOrder.grand_total
-        expression: "grand_total == sum(lines.line_total)"
+        expression: "grand_total == lines.map(l, l.line_total).sum()"
         message: 合计必须等于行合计之和
       - kind: validation
         target: SalesOrder.customer

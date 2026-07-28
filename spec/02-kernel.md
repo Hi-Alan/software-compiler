@@ -141,15 +141,19 @@ delete_behavior ::= restrict | set_null | cascade
 Constraint ::= {
   kind: constraint_kind,
   target: FieldPath | EntityName,
-  expression?: Expression,     -- 见 04-expressions.md
+  expression?: Expression,     -- 见 04-expressions.md；承载 CEL 表达式
   message?: String,
   ...
 }
 
-constraint_kind ::= required | unique | validation | ...
+constraint_kind ::= required | unique | validation | invariant | ...
 ```
 
-**Unspecified in this version.** MVP 仅通过 Field.required 表达必填；复合唯一、校验规则待 Level 2。
+- `expression` 字段承载 **CEL 表达式**（语法见 [04-expressions.md §2](../04-expressions.md)）。
+- `invariant` 对应 OCL 不变量（`context E inv: ...`），表达"始终成立"的性质；`precondition` / `postcondition` 待 Level 3。
+- `required` / `unique` 可由 `expression` 等价表达（`required` ⇔ `expression: "field != null"`），MVP 保留 `Field.required` 简写。
+
+**Unspecified in this version.** MVP 仅通过 Field.required 表达必填；复合唯一、校验规则、invariant 待 Level 2。
 
 ---
 

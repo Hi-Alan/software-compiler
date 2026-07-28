@@ -76,7 +76,7 @@ diff:
   - op: conflict
     kind: constraint
     path: SalesOrder.grand_total
-    left:  "grand_total == sum(lines.line_total)"
+    left:  "grand_total == lines.map(l, l.line_total).sum()"
     right: "grand_total >= 0"
     note: "两分支对同一字段有矛盾约束 → 需人工裁决"
 ```

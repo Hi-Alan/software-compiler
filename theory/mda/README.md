@@ -12,7 +12,7 @@
 
 | # | MDA 借鉴点 | 文档 | 优先级 | 当前状态 | 本文动作 |
 |---|-----------|------|--------|---------|---------|
-| 1 | OCL 约束表达范式 | [01-ocl-expression.md](01-ocl-expression.md) | **P0** | 已有 Expression 层骨架（`spec/04-expressions.md`），聚合/路径仍 Unspecified | 对齐 OCL 2.4 集合库 + 不变量契约 |
+| 1 | Expression 层（选定 CEL） | [01-ocl-expression.md](01-ocl-expression.md) | **P0** | 已有 Expression 层骨架（`spec/04-expressions.md`），聚合/路径仍 Unspecified | 以 CEL 为表达式语言，OCL 仅作语义参考；闭包用注入函数 |
 | 2 | 模型追溯性（trace links） | [02-traceability.md](02-traceability.md) | **P0** | 已有追溯矩阵 + `document-flow` 的 `trace_field`；IR 节点无 provenance | 给 IR 加 `source` 元数据 + 诊断溯源 |
 | 3 | MOF 四层元建模纪律 | [03-mof-layering.md](03-mof-layering.md) | **P1** | 已有四层（Kernel/Pattern/Expression/Escape）+ Kernel RFC 纪律 | 给出「M2 还是 M1」判定模板 |
 | 4 | QVT Relations 声明式转换 | [04-qvt-pattern-expansion.md](04-qvt-pattern-expansion.md) | **P1** | Pattern 展开是命令式 Go（`internal/pattern/crud.go`） | 给出 relation 式展开蓝图 |
@@ -26,7 +26,7 @@
 
 ## 2. 优先级与落地节奏
 
-- **P0（近期，Level 2 之前）**：OCL 表达式细化、IR 追溯性。两者都直接服务于"编译错误能溯源到业务字段"与"Expression 层可静态分析"——这是 Level 2 的门槛。
+- **P0（近期，Level 2 之前）**：CEL 表达式细化（含注入函数注册表）、IR 追溯性。两者都直接服务于"编译错误能溯源到业务字段"与"Expression 层可静态分析"——这是 Level 2 的门槛。
 - **P1（Pattern 增多时）**：MOF 纪律模板、QVT 声明式展开、组合代数系统化。服务于 Pattern 库从 1 个（`crud`）长到 20–30 个时的可维护性。
 - **P2（多人协作 / 未来阶段）**：语义 diff（协作场景）、fUML（Workflow 行为语义）、ODM（Domain DSL）。服务于团队协作规模与更高层抽象。
 

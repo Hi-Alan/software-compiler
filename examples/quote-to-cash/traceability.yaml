@@ -151,7 +151,7 @@ entries:
     spec_section: spec/04-expressions.md#2-abstract-syntax
     spec_status: unspecified
     corpus: [SF-13, OD-09a]
-    notes: grand_total == sum(lines.line_total)
+    notes: grand_total == lines.map(l, l.line_total).sum()
     test: conformance/level-2/quote-to-cash/manifest.yaml
 
   - concept_id: expr.approval.threshold
