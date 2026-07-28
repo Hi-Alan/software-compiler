@@ -26,35 +26,42 @@ Pattern 展开在本项目**已是确定性 IR→IR 变换**，结构对：
 - `internal/pattern/registry.go` 的 `ExpandEntity` 已对实体的多个 Pattern 逐一 `Expand` 并 `mergeCapabilities` 合并——这本质上是 QVT 的"多 Pattern 同驻、合并产出"。
 - `internal/pattern/crud.go` 的 `CrudPattern.Expand` 已产出 `Endpoints` / `APIs` / `Menus` / `Pages`——即"一个源实体 → 多个目标能力"。
 
-**但展开是命令式的**（见下节缺口）。
+**剩余缺口不在 Go 语法，而在显式收窄交互与统一校验语义**（见下节）。
 
 ---
 
 ## 3. 缺口
 
-1. **展开是"步骤式"Go，不是"关系式"声明**：`crud.go` 里是显式构造 `capir.EntityCapabilities{Endpoints: [...], Pages: [...]}`——作者手写"要生成哪些字段"。QVT 主张作者只声明"源满足 X 时目标应有 Y"，由引擎满足。当前写法在 Pattern 数量增长时难以保证多 Pattern 间的不变量合取。
+1. **Capability IR 组合语义尚未集中形式化**：`crud.go` 直接构造强类型
+   `capir.EntityCapabilities` 本身不是缺陷；真正缺口是多个 Pattern 对相同语义键主张时，
+   新增、去重、冲突、收窄和不变量的规则。字段级组合规则现由
+   [`spec/03-pattern-composition.md`](../../spec/03-pattern-composition.md) 规定。
 2. **`checkonly` 与 `enforce` 未区分**：当前 `Expand` 一律 `enforce`（产出能力）；QVT 的 `checkonly` 对应 Validate Pass 的"仅验证不展开"，目前 POEA 的不变量检查在 `Validate` 而非 Expansion 里，二者未统一成语义对应。
-3. **`when`/`where` 组合规则未形式化**：POEA §4 的"展开有序 / 交互显式化"是文字规则，`registry.mergeCapabilities` 只是机械追加，没有 `when`/`where` 的声明式约束来表达"approval 在审批中状态下收窄 crud 的 update 权限"。
+3. **条件收窄的交互规则尚未形式化**：中央合并器可以处理单调新增，并拒绝同键不同
+   shape 的隐式覆盖；但"approval 在审批中状态下收窄 crud 的 update 权限"仍需后续 RFC
+   定义强类型交互规则，不能由普通 merge 猜测。
 
 ---
 
 ## 4. 可落地建议（A：定位 + 验收）
 
-**定位**：为 **Level 2+ 的新 Pattern**，把 Expansion 定义为**声明式 relation**（而非命令式 Go 块）。保留 `crud` 等既有命令式实现作为参考实现，但新 Pattern 的 Expansion 用 relation 规约描述，`ExpandEntity` 负责满足它。
+**定位**：近期保持强类型 Go Expansion，由中央合并器执行身份键、stable union、冲突和
+不变量规则。relation authoring DSL 延后到 Pattern 库规模增长且出现非 Go 作者需求时再经
+RFC 裁决；不得用任意字符串 `Target` / `Satisfies` 绕过 Capability IR 类型系统。
 
 **具体动作**：
 
 | 动作 | 改哪里 | 验收标准 |
 |------|--------|---------|
-| 定义 Expansion relation 的形态（`checkonly`/`enforce`、`when`/`where`） | `theory/POEA.md §2` Expansion 段 + `spec/03-patterns.md` | 一个 relation 式 Expansion 例子能静态描述"源→目标" |
-| 区分 `checkonly`（Validate）与 `enforce`（Expand） | `internal/pattern/contract.go` 接口演进 | Validate Pass 复用同一 relation 的 checkonly 语义 |
-| `when`/`where` 表达 Pattern 交互 | `theory/POEA.md §4` + 组合代数 | approval×crud 的权限收窄能用 `when` 声明而非隐式覆盖 |
+| 集中字段级组合语义 | `spec/03-pattern-composition.md` + `internal/pattern/registry.go` | 同键新增、去重和冲突均有确定规则 |
+| 保留 relation-only / lookup-only 产出 | `internal/capir/types.go` + Expand Pass | 有语义内容的 CapIR entity 不被丢弃 |
+| 显式化收窄交互 | 后续 RFC | approval×crud 的权限收窄不得伪装成普通 merge |
 
 ---
 
 ## 5. 草拟片段（B：待 RFC 裁决）
 
-### B.1 声明式 Expansion relation（草案，对应 POEA 六元组的 `Expansion`）
+### B.1 声明式 Expansion relation（研究草案，当前不采用）
 
 ```yaml
 # 草案：Pattern Expansion 用 relation 而非步骤描述

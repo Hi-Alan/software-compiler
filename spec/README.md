@@ -40,6 +40,7 @@
 | [01-scope-and-model.md](01-scope-and-model.md) | 适用域、非目标、Business Model / DSL / IR 关系 |
 | [02-kernel.md](02-kernel.md) | Kernel 层章节槽位与扩展准入规则 |
 | [03-patterns.md](03-patterns.md) | Pattern 层章节槽位 |
+| [03-pattern-composition.md](03-pattern-composition.md) | Pattern Expand 的 Capability IR 组合代数 |
 | [04-expressions.md](04-expressions.md) | Expression 层章节槽位 |
 | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | Action / Capability 层章节槽位 |
 | [06-processing-and-diagnostics.md](06-processing-and-diagnostics.md) | 处理阶段、确定性、诊断分类 |
@@ -82,7 +83,8 @@ flowchart TD
     S --> E[04-expressions.md]
     S --> A[05-actions-and-capabilities.md]
     K --> PR[06-processing-and-diagnostics.md]
-    P --> PR
+    P --> PC[03-pattern-composition.md]
+    PC --> PR
     E --> PR
     A --> PR
     PR --> CF[07-conformance.md]
@@ -113,5 +115,6 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| 0.1.0-draft | 2026-07-28 | 指定 Pattern Expand 的 Capability IR 字段级组合、冲突与保留规则 |
 | 0.1.0-draft | 2026-07-27 | 冻结 Level 1 Profile：严格序列化、Kernel、crud Expand、诊断与一致性门槛 |
 | 0.1.0-skeleton | 2026-07-15 | 初始骨架：目录结构、写作约定、章节槽位、追溯与开放决策附录 |

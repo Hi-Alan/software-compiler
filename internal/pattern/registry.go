@@ -129,8 +129,14 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 		return nil, nil
 	}
 
-	var merged *capir.EntityCapabilities
+	merger := newCapabilityMerger(entity.Name)
+	seenPatterns := map[string]bool{}
 	for _, ref := range patterns {
+		if seenPatterns[ref.Name] {
+			return nil, fmt.Errorf("entity %s: pattern %q is duplicated (PAT-002)", entity.Name, ref.Name)
+		}
+		seenPatterns[ref.Name] = true
+
 		p, ok := r.byName[ref.Name]
 		if !ok {
 			return nil, fmt.Errorf("entity %s: unknown pattern %q (PAT-001)", entity.Name, ref.Name)
@@ -139,58 +145,14 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 		if err != nil {
 			return nil, err
 		}
-		merged = mergeCapabilities(merged, &frag)
-	}
-	return merged, nil
-}
-
-func mergeCapabilities(dst, src *capir.EntityCapabilities) *capir.EntityCapabilities {
-	if src == nil {
-		return dst
-	}
-	if dst == nil {
-		out := *src
-		return &out
-	}
-	dst.Patterns = appendUnique(dst.Patterns, src.Patterns...)
-	dst.EmitSchema = dst.EmitSchema || src.EmitSchema
-	dst.Endpoints = append(dst.Endpoints, src.Endpoints...)
-	dst.APIs = append(dst.APIs, src.APIs...)
-	dst.Menus = append(dst.Menus, src.Menus...)
-	dst.Pages = append(dst.Pages, src.Pages...)
-	dst.Relations = appendRelations(dst.Relations, src.Relations...)
-	return dst
-}
-
-func appendUnique(dst []string, items ...string) []string {
-	seen := map[string]bool{}
-	for _, s := range dst {
-		seen[s] = true
-	}
-	for _, s := range items {
-		if !seen[s] {
-			dst = append(dst, s)
-			seen[s] = true
+		if err := merger.merge(ref.Name, frag); err != nil {
+			return nil, err
 		}
 	}
-	return dst
-}
-
-// appendRelations merges relation fragments, deduplicating by name+kind.
-func appendRelations(dst []capir.EntityRelation, items ...capir.EntityRelation) []capir.EntityRelation {
-	seen := map[string]bool{}
-	for _, r := range dst {
-		seen[r.Name+"|"+r.Kind] = true
+	if err := validateMergedCapabilities(entity.Name, &merger.out); err != nil {
+		return nil, err
 	}
-	for _, r := range items {
-		key := r.Name + "|" + r.Kind
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		dst = append(dst, r)
-	}
-	return dst
+	return &merger.out, nil
 }
 
 // HostEntityFrom converts a host entity snapshot for Pattern expansion.
