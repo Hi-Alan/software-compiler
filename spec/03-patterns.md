@@ -139,9 +139,12 @@ Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing�
 | `import-export` | 候选（数据族） | strong | Unspecified — 批量导入导出、模板、错误报告；格式/版式建议不进 BIR；见 [`docs/patterns/import-export.md`](../docs/patterns/import-export.md)；conformance L3 |
 | `sla-escalation` | 候选 | convergent | Unspecified — SN-33 + IN-14 近似；待 ITSM/制造语料复核 |
 | `ledger` | 候选（数据族） | convergent | Unspecified — 流水→多桶余额；见 [`docs/patterns/ledger.md`](../docs/patterns/ledger.md)；[`patterns/registry/ledger.yaml`](../patterns/registry/ledger.yaml)；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md)（`draft`）；语料 [ledger-odoo-erpnext.md](../corpus/systems/ledger-odoo-erpnext.md)；[appendix-b G15](appendix-b-open-decisions.md)；conformance L3 |
+| `multi-company` | 候选（数据族·多租户） | strong | Unspecified（Expand）— 数据切分轴；与访问轴 `org-scope`/`sharing`/`rbac` 正交（[RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)）；双开关 `shared_definitions`/`data_crossing`（EP-13）；Promote 提案见 [RFC-0006](../docs/rfcs/RFC-0006-multi-company-tenancy.md)（`draft`）；registry [`patterns/registry/multi-company.yaml`](../patterns/registry/multi-company.yaml)；conformance L3 |
 | `time-series-aggregate` | 候选（数据族/行业库） | observation | Unspecified — 待 IoT/MES 语料复核（证据等级见 [00-conventions §7](00-conventions.md)） |
 
 完整频次表与候选说明：[corpus/inventory.md §2](../corpus/inventory.md)（含与 Expression 主从聚合、`snapshot`、`audit-log` 的划界）。
+
+**横切关注点（非 Pattern）：** `i18n` / localization **不是**业务 Pattern（无业务不变量、不展开动作/页面）。按 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md)（`draft`）拆分落点：内容 i18n（目录 display、code+name）进 Kernel（新增 `localized_string` 字段类型 + `lookup` 的 `display_i18n` / `code_field` 参数）；结构标签 i18n（entity/field/enum `label`）进 Presentation / Target 层消息目录，不进 BIR。与 `enum` / `lookup` / `reference` 的协调矩阵见该 RFC §6。
 
 ---
 

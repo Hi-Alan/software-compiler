@@ -43,6 +43,7 @@
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
 | **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | pending | P1 |
 | **X7** | 配置分层：BIR 包络 vs 租户配置面（双姿态 product/embedded） | BM-SPEC §1.5；SRA 岗位可配；sra-laravel admin off/overlay | 01-scope；field-security 样板 | informed（原则+双姿态已立；`config_posture` RFC 可后补） | P0 |
+| **X8** | i18n / localization 落点（横切，非 Pattern） | lookup.yaml `unspecified.localization`；EP-13 code+name | 内容 i18n → 02-kernel `localized_string` + `lookup.display_i18n`/`code_field`；结构标签 i18n → Presentation 层 | [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft` | P1 |
 
 ---
 
@@ -91,12 +92,29 @@ embedded → 默认 admin: off
 
 **权限样板：** [`docs/patterns/field-security.md`](../docs/patterns/field-security.md)。  
 **实现证明：** [`packages/sra-laravel/docs/USAGE.md`](../packages/sra-laravel/docs/USAGE.md) `admin: overlay|off`。  
-**相关：** X1（权限组合代数）、G1（结构扩展）、G6（模块 overlay）。
+**相关：** X1（权限组合代数）、G1（结构扩展）、G6（模块 overlay）、multi-company Pattern（[RFC-0006](../docs/rfcs/RFC-0006-multi-company-tenancy.md) 消费本双姿态：product 锁 partition、embedded 允许 overlay）。
 
 **状态：** `informed` — 原则、双姿态与样板已立；完整根字段 RFC 可后补。
 
 - **product：** 不得把「每租户 fork BIR 加角色」当作合规配置路径。
 - **embedded：** 「改 BIR 再编译」为显式契约，不是 product 反模式。
+
+---
+
+## 2c. X8 — i18n / Localization 落点（横切，非 Pattern）
+
+**问题：** 多语言（目录 display、code+name、实体/字段/枚举 label）应落在哪一层？是否该成为独立 Pattern？
+
+**语料：** `lookup.yaml` `unspecified.localization: [display_i18n, code_plus_name]`（原 "No cross-system normative shape yet"）；EP-13（code+name 拆分）；OD-07（enum 封闭值）。
+
+**裁决（草案，[RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft`）：** i18n **不是**业务 Pattern（无业务不变量、不展开动作/页面），按「拆分」落点：
+
+- **内容 i18n**（目录 display、code+name）进 **Kernel**：新增 `localized_string` 字段类型（[02-kernel.md §2.4](02-kernel.md)）；`lookup` 新增 proposed `display_i18n` / `code_field` 参数（[patterns/registry/lookup.yaml](../../patterns/registry/lookup.yaml)）。
+- **结构标签 i18n**（entity/field/enum `label`）进 **Presentation / Target 层**消息目录，不进 BIR——对齐 [02-kernel.md §3.3-3.4](02-kernel.md) 呈现提示 deprecated-toward-PS、Target 污染检查。
+
+**协调矩阵（enum / lookup / reference × i18n）：** 见 RFC-0007 §6——`enum` 仅翻译选项 label（PS 层，values 封闭）；`reference` 透明继承目标 `display`（目标为 `localized_string` 时自动多语）；`lookup` 为内容 i18n 主载体（code+name 拆分）；结构标签归 PS。
+
+**状态：** `draft` — RFC-0007 已立；规范落点待 `accepted`。
 
 ---
 

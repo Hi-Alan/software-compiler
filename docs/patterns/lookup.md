@@ -193,7 +193,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 
 - 引用候选集按上下文过滤（SN-06 Reference Qualifier；简单条件 / 动态过滤器 / 脚本三级谱）；
 - 目录行的停用 / 归档与 `soft-delete` 的组合；
-- 多语言 display、编码字段（code）与 name 的分工；
+- **多语言 display 与 code+name 分工（已升级为 proposed 参数）**：`display_i18n`（display 字段为 `localized_string`）+ `code_field`（稳定 Kernel key，与本地化 name 拆分），见 [`i18n.md`](i18n.md) 与 [RFC-0007](../rfcs/RFC-0007-i18n-localization.md)（横切关注点，非独立 Pattern）；
 - 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
 
 字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
@@ -208,7 +208,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 |--------|------|
 | BIR 包络 | 宿主为**目录实体**的角色 + `display_field` / 删除策略；引用方用 Kernel Relation 强度 `lookup`，不挂本 Pattern |
 | 核心 params | `display_field`；入站删除策略（restrict / set_null） |
-| proposed / unspecified | SN-06 候选集过滤；多语言 display |
+| proposed / unspecified | SN-06 候选集过滤；多语言 display（已升级为 `display_i18n` / `code_field` 参数，见 RFC-0007） |
 | Requires | 宿主 Entity；可解析 display 字段 |
 | Expansion | 标 catalog 角色、固定弱引用强度与删除策略 |
 | Invariants | 非强属主；同关系上不可与 master-detail 并存 |

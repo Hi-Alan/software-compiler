@@ -60,7 +60,7 @@
 |------|------|------|
 | 编号器（sequence） | OD-27、DL-21、EN-07、SN-08（四方收敛，**定论级**） | 编号掩码 + 按期重置 + lifecycle 交互；EN-07 给出参数空间完整枚举 |
 | document-flow（单据转换） | DL-03、Odoo SO→发票、EN-22、IN-04（扩展字段沿单据链流动） | A 单据派生 B 单据并保留溯源链；IN-04 新增「字段传播」交互 |
-| multi-company（多组织/租户） | OD-34、DL-34、SN-22（domain separation）、EP-13（Company×Site） | 升为**定论级**；EP-13 贡献两级形态与「定义共享/数据跨界」双开关 |
+| multi-company（多组织/租户） | OD-34、DL-34、SN-22（domain separation）、EP-13（Company×Site） | 升为**定论级**；EP-13 贡献两级形态与「定义共享/数据跨界」双开关。**已升级为正式 Pattern 候选（数据切分轴）**：registry [`patterns/registry/multi-company.yaml`](patterns/registry/multi-company.yaml)、spec [`03-patterns.md` §3.3](spec/03-patterns.md)，提案 [RFC-0006](docs/rfcs/RFC-0006-multi-company-tenancy.md)（`draft`）；与访问轴 `org-scope`/`sharing`/`rbac` 按 RFC-0001 正交 |
 | activity（跟进/下一步行动） | PD-23、OD-13、DL-24 | CRM 方法论核心，协作族候选 |
 | 可复用字段组（mixin） | DL-11、OD-13 | 「Pattern 向实体注入字段」机制需明确为一等用法 |
 | sla-escalation | SN-33 | 见频次表末行 |
@@ -132,6 +132,8 @@ BM 路线的定位（更新）：**取 Odoo/ERPNext 的元模型可分析性、S
 1. **Conformance Level 2 的内容可以定了**（语料支撑）：字段类型系统扩展（含 Money、复合类型、Journal 候选）+ 多对多 + 关系属主强度（**已 Specified**，RFC-0005）+ 唯一约束 + display 声明；Expression 层（含 master-detail 门控的聚合，照 SF-13 先例；静态可分析路径边界，照 SF-10 vs WD-12 对照）；权限族 ownership/org-scope/rbac/field-security（组合代数 **已 Specified**，RFC-0001）；lifecycle + master-detail + lookup + tree。
 2. **Level 3 增补候选**：approval（以 WD-20~25 为最完整参数蓝本：条件五型、组织相对路由、SoD、动作进权限词汇、自动留痕）、编号器（已定论级）、document-flow、multi-company（已定论级，含 Company×Site 两级）、polymorphic、sla-escalation（新）、G2 动作机制、Capability Registry（EN-24+EP-11 事务二分、SF-33 资源契约、IN-12 BOD 应答/重投语义为 §3 设计的三组现成参照）。
 3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、ownership 内建与否（SF-06 / X3）。**已关闭：** 关系属主强度（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`）、权限组合代数（[RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted`）。
+
+**新增裁决（草案）：** `i18n` / localization 落点——非独立 Pattern，按拆分落点：内容 i18n 进 Kernel（`localized_string` 字段类型 + `lookup.display_i18n` / `code_field`），结构标签 i18n 进 Presentation / Target 层消息目录；与 `enum` / `lookup` / `reference` 协调矩阵见 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft`。`multi-company`（多组织/租户）由定论级候选升级为正式 Pattern 候选，与访问轴 `org-scope`/`sharing`/`rbac` 正交（RFC-0001）；提案见 [RFC-0006](../docs/rfcs/RFC-0006-multi-company-tenancy.md) `draft`。
 4. **逃生舱占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（逃生舱 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
 5. **Expression 层设计可以启动**（输入再加固）：SF-10~15 + WD-10~13 双商业蓝本 + SN-11 第三证，边界、复用面、聚合门控、溢出治理、lint 判据、绑定与安全派生六项输入齐备。
 6. **流程族设计新输入**：自由 `workflow` **图不进 BIR**、不得与 `approval` 同级入库；人审用 `approval`，伴随副作用用 ActionRule（`actions:`），引擎实现属 Target——纪律见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)。WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）仍是安全中间层观察候选；SN-31/IN-13/SF-32 从反面圈出「图进模型」上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。

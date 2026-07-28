@@ -1,0 +1,175 @@
+# Pattern Registry entry for multi-company (data-partition axis).
+# Promoted from corpus candidate (convergent) per RFC-0006 (draft).
+# Specified status pending RFC acceptance; currently proposal.
+spec_version: "0.1"
+name: multi-company
+version: "0.1.0"
+status: proposed
+normative_status: proposed-pending-rfc
+layer: business
+category: data
+conformance_level: 3
+evidence_strength: strong
+
+intent: >-
+  Declare that the host entity's data is partitioned along one or more
+  organization/tenant dimensions, and expose two orthogonal switches:
+  shared_definitions (catalog/definition data visible across tenants) and
+  data_crossing (operational data visible across tenant boundaries). This is
+  the DATA-partition axis; it is orthogonal to the ACCESS axis
+  (org-scope / sharing / rbac per RFC-0001).
+
+params:
+  dimensions:
+    type: field_name_list
+    required: true
+    min_items: 1
+    default: [company]
+    description: >-
+      One or more reference fields naming the tenant/org dimensions. e.g.
+      [company] or [company, site] (EP-13 two-level form).
+  shared_definitions:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      Whether the host's definition/catalog data is shared across tenants
+      (EP-13 "定义共享" switch). When true, the catalog is visible to all
+      tenants; access to reference it is still governed by org-scope.
+  data_crossing:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      Whether operational data may be visible across tenant boundaries
+      (EP-13 "数据跨界" switch). Relaxes the partition predicate; does NOT
+      by itself grant access (org-scope/sharing/rbac still apply per RFC-0001).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.dimensions
+    constraint:
+      op: all_resolve_reference
+    diagnostic: PAT-003
+  - subject: params.dimensions
+    constraint:
+      op: none_claimed_master_detail
+    diagnostic: PAT-CONFLICT-001
+
+render_touches:
+  partition_dimensions: dimensions
+  shared_definition_roles: [shared_catalog]
+  data_crossing_flags: [cross_tenant_visible]
+  semantic_paths:
+    - capability_ir.entities[].partition
+    - backend_ir.schema.tables[].tenant_columns
+    - backend_ir.schema.tables[].shared_flags
+
+expansion:
+  input: business_ir.entity_graph
+  output: capability_ir.entity_graph
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  operations:
+    - op: mark_partition_dimensions
+      entity: host
+      fields: params.dimensions
+    - op: set_shared_definition
+      entity: host
+      when: params.shared_definitions == true
+      role: shared_catalog
+    - op: set_data_crossing
+      entity: host
+      when: params.data_crossing == true
+      flag: cross_tenant_visible
+
+invariants:
+  - op: dimensions_are_references
+  - op: dimensions_not_master_detail
+  - op: no_record_level_grant_emitted
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: structural
+  generates_crud_actions: false
+  rules:
+    - with: org-scope
+      effect: orthogonal_access_axis
+      note: >-
+        multi-company constrains DATA belonging; org-scope grants ACCESS.
+        They compose via RFC-0001 monotone OR on the access side.
+    - with: sharing
+      effect: orthogonal
+      note: Per-record exception授权 is independent of partition.
+    - with: rbac
+      effect: orthogonal
+      note: rbac decides who holds managed_orgs / tenant scope capability.
+    - with: lookup
+      effect: >-
+        A lookup catalog with shared_definitions=true is visible across
+        tenants; its rows still reference via strength lookup.
+
+unspecified:
+  - topic: embedded_posture_overlay
+    reason: >-
+      X7 dual posture: embedded tenants may overlay partition dimensions /
+      shared policies; boundary constraints per appendix-b X7.
+  - topic: cross_schema_isolation
+    reason: Pure SaaS per-schema / cross-cloud tenancy not in first scope.
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_dimensions_empty
+  - code: PAT-003
+    severity: error
+    condition: dimensions_field_not_reference_or_missing
+  - code: PAT-CONFLICT-001
+    severity: error
+    condition: dimension_field_claimed_master_detail
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - partition_dimensions   # FieldName+
+        - shared_definition      # boolean
+        - data_crossing          # boolean
+
+examples:
+  - name: two_level_company_site
+    host:
+      name: SalesOrder
+      fields:
+        - { name: company, type: reference, target: Company, required: true }
+        - { name: site, type: reference, target: Site, required: true }
+    instance:
+      name: multi-company
+      params:
+        dimensions: [company, site]
+        shared_definitions: false
+        data_crossing: false
+    expected_candidate_capability_ir:
+      entity: SalesOrder
+      partition_dimensions: [company, site]
+      shared_definition: false
+      data_crossing: false
+  - name: shared_catalog
+    host:
+      name: PaymentTerm
+      patterns: [crud, lookup]
+    instance:
+      name: multi-company
+      params:
+        dimensions: [company]
+        shared_definitions: true
+    note: >-
+      Catalog is shared across tenants (visible to all); referencing it from a
+      business record is still gated by org-scope on the consumer side.

@@ -63,7 +63,7 @@ Field ::= {
   ...                           -- type-specific & Unspecified extensions
 }
 
-FieldType ::= string | enum | reference | ...   -- see §2.4
+FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 ```
 
 **MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 仅允许 `string | enum | reference`。Level 2 `strength` / `on_delete` 见 §2.5.1（schema 属 implemented 波次）。
@@ -75,6 +75,7 @@ FieldType ::= string | enum | reference | ...   -- see §2.4
 | `string` | — | **Specified** (Level 1) |
 | `enum` | `values: String+` | **Specified** (Level 1) |
 | `reference` | `target: EntityName`；可选 `strength` / `on_delete`（Level 2，§2.5.1） | **Specified** (Level 1；强度位 Level 2) |
+| `localized_string` | `locales: Locale+`, `fallback: Locale` | **Specified** (Level 2 — [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md))；仅用于**内容 display**（如 lookup 目录 name），结构 label 不进 BIR |
 | `money` | currency, precision | **Unspecified** — Evidence: strong (≥6 systems) |
 | `address` | — | **Unspecified** |
 | `date` / `datetime` | — | **Unspecified** |
@@ -251,6 +252,7 @@ entities:
 |------|---------|---------|---------|
 | Entity / Field 基本声明 | MUST | MUST | MUST |
 | string / enum / reference | MUST | MUST | MUST |
+| localized_string（内容 i18n） | — | **Specified**（[RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md)） | **MUST** |
 | Field reference / collection 关系 | MUST | MUST | MUST |
 | presentation hints | MAY | MAY | MAY |
 | money / 复合类型 | — | **Unspecified** | **Unspecified** |

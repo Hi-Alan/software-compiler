@@ -58,6 +58,23 @@ params:
       Integer column that fully determines selector option order (ascending).
       Semantic rows keep their predetermined positions via their own sort
       values; there is no renderer-side special-casing.
+  display_i18n:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      When true, the resolved display_field MUST be of Kernel type
+      localized_string (RFC-0007). Enables multi-language catalog display
+      values. Orthogonal to reveal_field / sentinel_field / sort_field, which
+      operate on the stable code and structural fields, not the localized name.
+  code_field:
+    type: field_name
+    required: false
+    default: null
+    description: >-
+      Stable Kernel key field (e.g. code) split from the localized name
+      (RFC-0007, EP-13 code+name). Must exist in host fields (KERN-009). The
+      code is never localized and never changes; the name carries localization.
 
 requires:
   - subject: host
@@ -79,15 +96,26 @@ requires:
     constraint:
       op: all_inbound_references_nullable_or_none
     diagnostic: PAT-002
+  - subject: params.display_i18n
+    when: value_equals_true
+    constraint:
+      op: display_field_is_localized_string
+    diagnostic: PAT-002
+  - subject: params.code_field
+    constraint:
+      op: field_exists
+    diagnostic: KERN-009
 
 render_touches:
   relation_strengths: [lookup]
   catalog_roles: [lookup_catalog]
   delete_behaviors: [restrict, set_null]
   validation_kinds: [exists]
+  localization: [display_i18n, code_field]
   semantic_paths:
     - capability_ir.entities[]
     - capability_ir.entities[].relations[]
+    - capability_ir.entities[].display_field
     - backend_ir.schema.tables[].foreign_keys[]
     - backend_ir.endpoints[].validation
     - frontend intents for reference selectors
@@ -163,6 +191,11 @@ proposed_interactions:
     status: proposed_in_tree_pattern_spec
     evidence: [country_province_shaped_dictionaries]
     see: docs/patterns/tree.md
+  - with: i18n
+    semantic: display_i18n_plus_code_field
+    status: proposed
+    evidence: [EP-13, RFC-0007]
+    see: docs/patterns/i18n.md
 
 sentinel_semantics:
   # Sentinel rows are data-level conventions, not renderer special cases.
@@ -183,9 +216,6 @@ unspecified:
   - topic: candidate_set_filtering
     candidate: reference_qualifier_predicate
     reason: SN-06 three-tier filter spectrum belongs to Expression / Escape.
-  - topic: localization
-    candidates: [display_i18n, code_plus_name]
-    reason: No cross-system normative shape yet.
   - topic: selector_presentation
     candidates: [dropdown, searchable_dialog]
     reason: Belongs to Presentation Spec and Interaction Pattern.
