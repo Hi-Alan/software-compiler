@@ -5,4 +5,4 @@ entities:
     label: Record
     patterns: [crud]
     fields:
-      - { name: count, type: integer }
+      - { name: count, type: float }

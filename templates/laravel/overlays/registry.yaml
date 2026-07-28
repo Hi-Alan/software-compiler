@@ -22,6 +22,7 @@ columns:
   string: columns/string.php.jet
   enum: columns/enum.php.jet
   foreignId: columns/foreignId.php.jet
+  integer: columns/integer.php.jet
   timestamp: columns/timestamp.php.jet
 
 # Form Request constraint fragments (keys are TIR constraint kinds)

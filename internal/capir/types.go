@@ -16,13 +16,27 @@ type AppMeta struct {
 
 // EntityCapabilities describes expanded capabilities for one host entity.
 type EntityCapabilities struct {
-	Entity     string        `yaml:"entity"`
-	Patterns   []string      `yaml:"patterns"`
-	EmitSchema bool          `yaml:"emit_schema"`
-	Endpoints  []EndpointCap `yaml:"endpoints,omitempty"`
-	APIs       []APICap      `yaml:"apis,omitempty"`
-	Menus      []MenuCap     `yaml:"menus,omitempty"`
-	Pages      []PageCap     `yaml:"pages,omitempty"`
+	Entity     string          `yaml:"entity"`
+	Patterns   []string        `yaml:"patterns"`
+	EmitSchema bool            `yaml:"emit_schema"`
+	Endpoints  []EndpointCap   `yaml:"endpoints,omitempty"`
+	APIs       []APICap        `yaml:"apis,omitempty"`
+	Menus      []MenuCap       `yaml:"menus,omitempty"`
+	Pages      []PageCap       `yaml:"pages,omitempty"`
+	Relations  []EntityRelation `yaml:"relations,omitempty"`
+}
+
+// EntityRelation is a portable relation edge projected by a Pattern (e.g.
+// master-detail). It carries the RFC-0005 ownership strength so Expression
+// aggregation gating and L3-C permission gating can statically read it.
+type EntityRelation struct {
+	Name           string `yaml:"name"`
+	Kind           string `yaml:"kind"` // collection | reference
+	Target         string `yaml:"target"`
+	Strength       string `yaml:"strength,omitempty"` // lookup | master_detail
+	ParentField    string `yaml:"parent_field,omitempty"`
+	LineOrderField string `yaml:"line_order_field,omitempty"`
+	OnDelete       string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
 }
 
 // EndpointCap is a portable backend access surface (no physical table/column names).

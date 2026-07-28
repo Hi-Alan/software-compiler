@@ -30,7 +30,7 @@ entities:
     label: Foo
     patterns: [crud]
     fields:
-      - { name: a, type: integer }
+      - { name: a, type: float }
 `))
 	if err == nil {
 		t.Fatal("expected error for unsupported type")

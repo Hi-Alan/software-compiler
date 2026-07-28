@@ -91,7 +91,7 @@ func TestCrudExpandRequiresField(t *testing.T) {
 
 func TestRegistryKnownNames(t *testing.T) {
 	names := pattern.DefaultRegistry().KnownNames()
-	if len(names) != 1 || names[0] != "crud" {
+	if len(names) != 2 || names[0] != "crud" || names[1] != "master-detail" {
 		t.Fatalf("KnownNames() = %v", names)
 	}
 }
@@ -104,7 +104,7 @@ func TestRegistryExpandEntity(t *testing.T) {
 		[]string{"name"},
 		[]string{"name"},
 	)
-	got, err := pattern.DefaultRegistry().ExpandEntity(host, []string{"crud"})
+	got, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
 	if err != nil {
 		t.Fatal(err)
 	}

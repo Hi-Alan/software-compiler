@@ -24,7 +24,9 @@ tests:
 
   - id: kernel.relation.ownership_strength
     type: expansion
+    status: pass
     input: examples/quote-to-cash/business.ir.normalized.yaml
+    golden: conformance/level-2/quote-to-cash/expected
     expect:
       Quote.lines.strength: master_detail
       OrderLine.order.strength: master_detail
@@ -43,7 +45,9 @@ tests:
   # --- Patterns (结构 + 权限) ---
   - id: pattern.master_detail
     type: expansion
+    status: pass
     input: examples/quote-to-cash/business.ir.normalized.yaml
+    golden: conformance/level-2/quote-to-cash/expected
     entities: [Quote, SalesOrder, Invoice]
     expect_actions: [list, create, get, update, delete]
     expect_child_cascade: true

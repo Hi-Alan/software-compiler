@@ -47,6 +47,7 @@ type Column struct {
 	RefTable   string   `yaml:"ref_table,omitempty"`
 	RefColumn  string   `yaml:"ref_column,omitempty"`
 	Field      string   `yaml:"field,omitempty"` // logical field name (for reference columns)
+	OnDelete   string   `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
 }
 
 // Index describes a table index.
@@ -73,10 +74,12 @@ type ResourceField struct {
 
 // ResourceRelation kinds: reference | collection
 type ResourceRelation struct {
-	Name   string `yaml:"name"`
-	Kind   string `yaml:"kind"`
-	Target string `yaml:"target"`
-	FK     string `yaml:"fk"`
+	Name     string `yaml:"name"`
+	Kind     string `yaml:"kind"`
+	Target   string `yaml:"target"`
+	FK       string `yaml:"fk"`
+	Strength string `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005)
+	OnDelete string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
 }
 
 // Endpoint describes a REST resource endpoint with structured validation.

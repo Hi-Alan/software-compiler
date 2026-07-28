@@ -171,6 +171,8 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 		switch f.Type {
 		case "string":
 			col.Type = "string"
+		case "integer":
+			col.Type = "integer"
 		case "enum":
 			col.Type = "enum"
 			col.EnumValues = f.Values
@@ -178,6 +180,7 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 			col.Type = "reference"
 			col.RefTable = enr.TableFor(f.Target)
 			col.RefColumn = "id"
+			col.OnDelete = edgeOnDelete(f.Strength, f.OnDelete)
 		default:
 			col.Type = "string"
 		}
@@ -192,6 +195,19 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 		t.Indexes = append(t.Indexes, tir.Index{Columns: []string{enr.ColumnFor(e.Name, searchField)}})
 	}
 	return t
+}
+
+// edgeOnDelete resolves the physical on_delete clause for an edge.
+// An explicit on_delete wins; otherwise master_detail defaults to cascade and
+// lookup falls back to the DB's RESTRICT default (no clause emitted).
+func edgeOnDelete(strength, onDelete string) string {
+	if onDelete != "" {
+		return onDelete
+	}
+	if strength == "master_detail" {
+		return "cascade"
+	}
+	return ""
 }
 
 func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
@@ -219,20 +235,24 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 	for _, r := range e.Relations {
 		if r.Type == "collection" {
 			res.Relations = append(res.Relations, tir.ResourceRelation{
-				Name:   r.Name,
-				Kind:   "collection",
-				Target: r.Target,
-				FK:     enr.CollectionFK[e.Name][r.Name],
+				Name:     r.Name,
+				Kind:     "collection",
+				Target:   r.Target,
+				FK:       enr.CollectionFK[e.Name][r.Name],
+				Strength: r.Strength,
+				OnDelete: edgeOnDelete(r.Strength, r.OnDelete),
 			})
 		}
 	}
 	for _, f := range e.Fields {
 		if f.Type == "reference" {
 			res.Relations = append(res.Relations, tir.ResourceRelation{
-				Name:   f.Name,
-				Kind:   "reference",
-				Target: f.Target,
-				FK:     enr.ColumnFor(e.Name, f.Name),
+				Name:     f.Name,
+				Kind:     "reference",
+				Target:   f.Target,
+				FK:       enr.ColumnFor(e.Name, f.Name),
+				Strength: f.Strength,
+				OnDelete: edgeOnDelete(f.Strength, f.OnDelete),
 			})
 		}
 	}

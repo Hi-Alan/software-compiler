@@ -1,0 +1,428 @@
+version: "0.1"
+app:
+    name: quote_to_cash
+    title: 报价转订单
+entities:
+    - entity: Customer
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Customer
+          style: rest_resource
+          path: customers
+          parameter: customer
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: customers
+          entity: Customer
+          base: /api/customers
+      menus:
+        - title: 客户
+          path: /customers
+          icon: entity
+      pages:
+        - kind: list
+          entity: Customer
+          label: 客户
+          path: /customers
+          api: customers
+          search: name
+          list_columns:
+            - name
+            - phone
+            - level
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/create
+          api: customers
+          form_fields:
+            - name
+            - phone
+            - level
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/:id/edit
+          api: customers
+          form_fields:
+            - name
+            - phone
+            - level
+    - entity: Contact
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Contact
+          style: rest_resource
+          path: contacts
+          parameter: contact
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: contacts
+          entity: Contact
+          base: /api/contacts
+      menus:
+        - title: 联系人
+          path: /contacts
+          icon: entity
+      pages:
+        - kind: list
+          entity: Contact
+          label: 联系人
+          path: /contacts
+          api: contacts
+          search: name
+          list_columns:
+            - name
+            - email
+            - customer
+        - kind: form
+          entity: Contact
+          label: 联系人
+          path: /contacts/create
+          api: contacts
+          form_fields:
+            - name
+            - email
+            - customer
+        - kind: form
+          entity: Contact
+          label: 联系人
+          path: /contacts/:id/edit
+          api: contacts
+          form_fields:
+            - name
+            - email
+            - customer
+    - entity: Product
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Product
+          style: rest_resource
+          path: products
+          parameter: product
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: products
+          entity: Product
+          base: /api/products
+      menus:
+        - title: 商品
+          path: /products
+          icon: entity
+      pages:
+        - kind: list
+          entity: Product
+          label: 商品
+          path: /products
+          api: products
+          search: name
+          list_columns:
+            - name
+            - sku
+            - list_price
+        - kind: form
+          entity: Product
+          label: 商品
+          path: /products/create
+          api: products
+          form_fields:
+            - name
+            - sku
+            - list_price
+        - kind: form
+          entity: Product
+          label: 商品
+          path: /products/:id/edit
+          api: products
+          form_fields:
+            - name
+            - sku
+            - list_price
+    - entity: Quote
+      patterns:
+        - crud
+        - master-detail
+      emit_schema: true
+      endpoints:
+        - resource: Quote
+          style: rest_resource
+          path: quotes
+          parameter: quote
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: quotes
+          entity: Quote
+          base: /api/quotes
+      menus:
+        - title: 报价单
+          path: /quotes
+          icon: entity
+      pages:
+        - kind: list
+          entity: Quote
+          label: 报价单
+          path: /quotes
+          api: quotes
+          search: quote_number
+          list_columns:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - kind: form
+          entity: Quote
+          label: 报价单
+          path: /quotes/create
+          api: quotes
+          form_fields:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - kind: form
+          entity: Quote
+          label: 报价单
+          path: /quotes/:id/edit
+          api: quotes
+          form_fields:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+      relations:
+        - name: lines
+          kind: collection
+          target: QuoteLine
+          strength: master_detail
+          parent_field: quote
+          line_order_field: seq
+          on_delete: cascade
+    - entity: QuoteLine
+      patterns:
+        - crud
+        - master-detail
+      emit_schema: true
+      endpoints:
+        - resource: QuoteLine
+          style: rest_resource
+          path: quote_lines
+          parameter: quote_line
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: quote_lines
+          entity: QuoteLine
+          base: /api/quote_lines
+      menus:
+        - title: 报价明细
+          path: /quote_lines
+          icon: entity
+      pages:
+        - kind: list
+          entity: QuoteLine
+          label: 报价明细
+          path: /quote_lines
+          api: quote_lines
+          search: qty
+          list_columns:
+            - seq
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+        - kind: form
+          entity: QuoteLine
+          label: 报价明细
+          path: /quote_lines/create
+          api: quote_lines
+          form_fields:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - kind: form
+          entity: QuoteLine
+          label: 报价明细
+          path: /quote_lines/:id/edit
+          api: quote_lines
+          form_fields:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+      relations:
+        - name: quote
+          kind: reference
+          target: Quote
+          strength: master_detail
+          on_delete: cascade
+    - entity: SalesOrder
+      patterns:
+        - crud
+        - master-detail
+      emit_schema: true
+      endpoints:
+        - resource: SalesOrder
+          style: rest_resource
+          path: sales_orders
+          parameter: sales_order
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: sales_orders
+          entity: SalesOrder
+          base: /api/sales_orders
+      menus:
+        - title: 销售订单
+          path: /sales_orders
+          icon: entity
+      pages:
+        - kind: list
+          entity: SalesOrder
+          label: 销售订单
+          path: /sales_orders
+          api: sales_orders
+          search: order_number
+          list_columns:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - kind: form
+          entity: SalesOrder
+          label: 销售订单
+          path: /sales_orders/create
+          api: sales_orders
+          form_fields:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - kind: form
+          entity: SalesOrder
+          label: 销售订单
+          path: /sales_orders/:id/edit
+          api: sales_orders
+          form_fields:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+      relations:
+        - name: lines
+          kind: collection
+          target: OrderLine
+          strength: master_detail
+          parent_field: order
+          line_order_field: seq
+          on_delete: cascade
+    - entity: OrderLine
+      patterns:
+        - crud
+        - master-detail
+      emit_schema: true
+      endpoints:
+        - resource: OrderLine
+          style: rest_resource
+          path: order_lines
+          parameter: order_line
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: order_lines
+          entity: OrderLine
+          base: /api/order_lines
+      menus:
+        - title: 订单明细
+          path: /order_lines
+          icon: entity
+      pages:
+        - kind: list
+          entity: OrderLine
+          label: 订单明细
+          path: /order_lines
+          api: order_lines
+          search: qty
+          list_columns:
+            - seq
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+        - kind: form
+          entity: OrderLine
+          label: 订单明细
+          path: /order_lines/create
+          api: order_lines
+          form_fields:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - kind: form
+          entity: OrderLine
+          label: 订单明细
+          path: /order_lines/:id/edit
+          api: order_lines
+          form_fields:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+      relations:
+        - name: order
+          kind: reference
+          target: SalesOrder
+          strength: master_detail
+          on_delete: cascade

@@ -13,6 +13,7 @@ var allowedFieldTypes = map[string]bool{
 	"string":    true,
 	"enum":      true,
 	"reference": true,
+	"integer":   true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -87,7 +88,8 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 			add("KERN-007", diagnostic.SeverityError, path+".patterns", "patterns must not be empty")
 		}
 		seenPatterns := map[string]bool{}
-		for j, p := range e.Patterns {
+		for j, pref := range e.Patterns {
+			p := pref.Name
 			if seenPatterns[p] {
 				add("PAT-002", diagnostic.SeverityError,
 					fmt.Sprintf("%s.patterns[%d]", path, j),
@@ -234,5 +236,108 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		}
 	}
 
+	validateRelationStrength(doc, names, add)
+
 	return diagnostics
+}
+
+// validateRelationStrength enforces RFC-0005 relation ownership strength rules.
+//   - on_delete legality per strength (KERN-REL-001)
+//   - explicit strength=master_detail without a backing master-detail pattern (PAT-003)
+//   - master/detail endpoint strength pairing (PAT-CONFLICT-001)
+//   - master-detail parent reference must be required (PAT-003)
+func validateRelationStrength(doc *Document, names map[string]bool, add func(string, diagnostic.Severity, string, string)) {
+	byName := map[string]*Entity{}
+	indexByName := map[string]int{}
+	for i := range doc.Entities {
+		byName[doc.Entities[i].Name] = &doc.Entities[i]
+		indexByName[doc.Entities[i].Name] = i
+	}
+
+	eff := func(s string) string {
+		if s == "" {
+			return "lookup"
+		}
+		return s
+	}
+	hasPattern := func(e *Entity, name string) bool {
+		for _, p := range e.Patterns {
+			if p.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Per-edge legality + PAT-003 (master_detail strength without the pattern).
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		path := fmt.Sprintf("entities[%d]", i)
+		md := hasPattern(e, "master-detail")
+		checkEdge := func(loc, edgeName, strength, onDelete string) {
+			s := eff(strength)
+			switch {
+			case s == "lookup" && onDelete == "cascade":
+				add("KERN-REL-001", diagnostic.SeverityError, loc,
+					fmt.Sprintf("relation %q: on_delete=cascade is not allowed for lookup strength", edgeName))
+			case s == "master_detail" && onDelete == "set_null":
+				add("KERN-REL-001", diagnostic.SeverityError, loc,
+					fmt.Sprintf("relation %q: on_delete=set_null is not allowed for master_detail strength", edgeName))
+			case s == "master_detail" && !md:
+				add("PAT-003", diagnostic.SeverityError, loc,
+					fmt.Sprintf("relation %q declares strength=master_detail but entity %q does not declare the master-detail pattern", edgeName, e.Name))
+			}
+		}
+		for j, r := range e.Relations {
+			checkEdge(fmt.Sprintf("%s.relations[%d]", path, j), r.Name, r.Strength, r.OnDelete)
+		}
+		for j, f := range e.Fields {
+			if f.Type != "reference" {
+				continue
+			}
+			checkEdge(fmt.Sprintf("%s.fields[%d]", path, j), f.Name, f.Strength, f.OnDelete)
+		}
+	}
+
+	// Pairing consistency (PAT-CONFLICT-001) and required parent (PAT-003).
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		path := fmt.Sprintf("entities[%d]", i)
+		for j, r := range e.Relations {
+			if eff(r.Strength) != "master_detail" {
+				continue
+			}
+			detail, ok := byName[r.Target]
+			if !ok {
+				continue
+			}
+			di := indexByName[detail.Name]
+			var backIdx = -1
+			for k := range detail.Fields {
+				if detail.Fields[k].Type == "reference" && detail.Fields[k].Target == e.Name {
+					backIdx = k
+					break
+				}
+			}
+			if backIdx < 0 {
+				add("PAT-CONFLICT-001", diagnostic.SeverityError,
+					fmt.Sprintf("%s.relations[%d]", path, j),
+					fmt.Sprintf("master collection %s.%s is master_detail but detail %s has no back-reference to %s",
+						e.Name, r.Name, r.Target, e.Name))
+				continue
+			}
+			back := detail.Fields[backIdx]
+			if eff(back.Strength) != "master_detail" {
+				add("PAT-CONFLICT-001", diagnostic.SeverityError,
+					fmt.Sprintf("%s.relations[%d]", path, j),
+					fmt.Sprintf("master collection %s.%s is master_detail but detail back-reference %s.%s has strength=%s (must be master_detail)",
+						e.Name, r.Name, detail.Name, back.Name, eff(back.Strength)))
+			}
+			if !back.Required {
+				add("PAT-003", diagnostic.SeverityError,
+					fmt.Sprintf("entities[%d].fields[%d]", di, backIdx),
+					fmt.Sprintf("master-detail parent reference %s.%s must be required", detail.Name, back.Name))
+			}
+		}
+	}
 }

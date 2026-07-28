@@ -23,6 +23,19 @@ properties:
           type: array
           items: { type: string }
         emit_schema: { type: boolean }
+        relations:
+          type: array
+          items:
+            type: object
+            required: [name, kind, target]
+            properties:
+              name: { type: string }
+              kind: { type: string, enum: [collection, reference] }
+              target: { type: string }
+              strength: { type: string, enum: [lookup, master_detail] }
+              parent_field: { type: string }
+              line_order_field: { type: string }
+              on_delete: { type: string, enum: [restrict, set_null, cascade] }
         endpoints:
           type: array
           items:

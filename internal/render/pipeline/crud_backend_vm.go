@@ -27,6 +27,7 @@ type migColumn struct {
 	Nullable   bool
 	EnumValues []string
 	FKTable    string
+	OnDelete   string
 }
 
 type modelVM struct {
@@ -113,9 +114,12 @@ func toMigTable(t tir.Table) migTable {
 		switch c.Type {
 		case "id":
 			mc.Type = "id"
+		case "integer":
+			mc.Type = "integer"
 		case "reference":
 			mc.Type = "foreignId"
 			mc.FKTable = c.RefTable
+			mc.OnDelete = c.OnDelete
 		case "enum":
 			mc.Type = "enum"
 		case "timestamp":

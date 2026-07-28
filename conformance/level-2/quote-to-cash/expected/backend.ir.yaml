@@ -1,0 +1,943 @@
+version: "0.1"
+target: laravel
+app:
+    name: quote_to_cash
+    title: 报价转订单
+schema:
+    tables:
+        - name: customers
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: name
+              type: string
+              nullable: false
+              field: name
+            - name: phone
+              type: string
+              nullable: true
+              field: phone
+            - name: level
+              type: enum
+              nullable: true
+              enum_values:
+                - normal
+                - vip
+              field: level
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - name
+        - name: contacts
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: name
+              type: string
+              nullable: false
+              field: name
+            - name: email
+              type: string
+              nullable: true
+              field: email
+            - name: customer_id
+              type: reference
+              nullable: true
+              ref_table: customers
+              ref_column: id
+              field: customer
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - name
+        - name: products
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: name
+              type: string
+              nullable: false
+              field: name
+            - name: sku
+              type: string
+              nullable: false
+              field: sku
+            - name: list_price
+              type: string
+              nullable: true
+              field: list_price
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - name
+        - name: quotes
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: quote_number
+              type: string
+              nullable: true
+              field: quote_number
+            - name: customer_id
+              type: reference
+              nullable: false
+              ref_table: customers
+              ref_column: id
+              field: customer
+            - name: grand_total
+              type: string
+              nullable: true
+              field: grand_total
+            - name: state
+              type: enum
+              nullable: true
+              enum_values:
+                - draft
+                - sent
+                - won
+                - lost
+              field: state
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - quote_number
+        - name: quote_lines
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: quote_id
+              type: reference
+              nullable: false
+              ref_table: quotes
+              ref_column: id
+              field: quote
+              on_delete: cascade
+            - name: product_id
+              type: reference
+              nullable: false
+              ref_table: products
+              ref_column: id
+              field: product
+            - name: qty
+              type: string
+              nullable: false
+              field: qty
+            - name: unit_price
+              type: string
+              nullable: true
+              field: unit_price
+            - name: line_total
+              type: string
+              nullable: true
+              field: line_total
+            - name: seq
+              type: integer
+              nullable: true
+              field: seq
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - qty
+        - name: sales_orders
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: order_number
+              type: string
+              nullable: true
+              field: order_number
+            - name: customer_id
+              type: reference
+              nullable: false
+              ref_table: customers
+              ref_column: id
+              field: customer
+            - name: grand_total
+              type: string
+              nullable: true
+              field: grand_total
+            - name: state
+              type: enum
+              nullable: true
+              enum_values:
+                - draft
+                - confirmed
+                - cancelled
+              field: state
+            - name: quote_id
+              type: reference
+              nullable: true
+              ref_table: quotes
+              ref_column: id
+              field: source_quote
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - order_number
+        - name: order_lines
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+            - name: sales_order_id
+              type: reference
+              nullable: false
+              ref_table: sales_orders
+              ref_column: id
+              field: order
+              on_delete: cascade
+            - name: product_id
+              type: reference
+              nullable: false
+              ref_table: products
+              ref_column: id
+              field: product
+            - name: qty
+              type: string
+              nullable: false
+              field: qty
+            - name: unit_price
+              type: string
+              nullable: true
+              field: unit_price
+            - name: line_total
+              type: string
+              nullable: true
+              field: line_total
+            - name: seq
+              type: integer
+              nullable: true
+              field: seq
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+          indexes:
+            - columns:
+                - qty
+resources:
+    - name: Customer
+      table: customers
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: name
+          column: name
+          type: string
+        - name: phone
+          column: phone
+          type: string
+        - name: level
+          column: level
+          type: enum
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: contacts
+          kind: collection
+          target: Contact
+          fk: customer_id
+        - name: quotes
+          kind: collection
+          target: Quote
+          fk: customer_id
+        - name: orders
+          kind: collection
+          target: SalesOrder
+          fk: customer_id
+    - name: Contact
+      table: contacts
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: name
+          column: name
+          type: string
+        - name: email
+          column: email
+          type: string
+        - name: customer
+          column: customer_id
+          type: reference
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: customer
+          kind: reference
+          target: Customer
+          fk: customer_id
+    - name: Product
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: name
+          column: name
+          type: string
+        - name: sku
+          column: sku
+          type: string
+        - name: list_price
+          column: list_price
+          type: string
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: quote_lines
+          kind: collection
+          target: QuoteLine
+          fk: product_id
+        - name: order_lines
+          kind: collection
+          target: OrderLine
+          fk: product_id
+    - name: Quote
+      table: quotes
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: quote_number
+          column: quote_number
+          type: string
+        - name: customer
+          column: customer_id
+          type: reference
+        - name: grand_total
+          column: grand_total
+          type: string
+        - name: state
+          column: state
+          type: enum
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: lines
+          kind: collection
+          target: QuoteLine
+          fk: quote_id
+          strength: master_detail
+          on_delete: cascade
+        - name: sales_orders
+          kind: collection
+          target: SalesOrder
+          fk: quote_id
+        - name: customer
+          kind: reference
+          target: Customer
+          fk: customer_id
+    - name: QuoteLine
+      table: quote_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: quote
+          column: quote_id
+          type: reference
+        - name: product
+          column: product_id
+          type: reference
+        - name: qty
+          column: qty
+          type: string
+        - name: unit_price
+          column: unit_price
+          type: string
+        - name: line_total
+          column: line_total
+          type: string
+        - name: seq
+          column: seq
+          type: integer
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: quote
+          kind: reference
+          target: Quote
+          fk: quote_id
+          strength: master_detail
+          on_delete: cascade
+        - name: product
+          kind: reference
+          target: Product
+          fk: product_id
+    - name: SalesOrder
+      table: sales_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: order_number
+          column: order_number
+          type: string
+        - name: customer
+          column: customer_id
+          type: reference
+        - name: grand_total
+          column: grand_total
+          type: string
+        - name: state
+          column: state
+          type: enum
+        - name: source_quote
+          column: quote_id
+          type: reference
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: lines
+          kind: collection
+          target: OrderLine
+          fk: sales_order_id
+          strength: master_detail
+          on_delete: cascade
+        - name: customer
+          kind: reference
+          target: Customer
+          fk: customer_id
+        - name: source_quote
+          kind: reference
+          target: Quote
+          fk: quote_id
+    - name: OrderLine
+      table: order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+        - name: order
+          column: sales_order_id
+          type: reference
+        - name: product
+          column: product_id
+          type: reference
+        - name: qty
+          column: qty
+          type: string
+        - name: unit_price
+          column: unit_price
+          type: string
+        - name: line_total
+          column: line_total
+          type: string
+        - name: seq
+          column: seq
+          type: integer
+        - name: created_at
+          column: created_at
+          type: timestamp
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+      relations:
+        - name: order
+          kind: reference
+          target: SalesOrder
+          fk: sales_order_id
+          strength: master_detail
+          on_delete: cascade
+        - name: product
+          kind: reference
+          target: Product
+          fk: product_id
+endpoints:
+    - resource: Customer
+      style: rest_resource
+      path: customers
+      parameter: customer
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+    - resource: Contact
+      style: rest_resource
+      path: contacts
+      parameter: contact
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: list_price
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: list_price
+              constraints:
+                - kind: string
+                  max: 255
+    - resource: Quote
+      style: rest_resource
+      path: quotes
+      parameter: quote
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: quote_number
+      validation:
+        create:
+            - field: quote_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - sent
+                    - won
+                    - lost
+        update:
+            - field: quote_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - sent
+                    - won
+                    - lost
+    - resource: QuoteLine
+      style: rest_resource
+      path: quote_lines
+      parameter: quote_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: qty
+      validation:
+        create:
+            - field: quote
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: quote
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: string
+                  max: 255
+    - resource: SalesOrder
+      style: rest_resource
+      path: sales_orders
+      parameter: sales_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: order_number
+      validation:
+        create:
+            - field: order_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - cancelled
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+        update:
+            - field: order_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - cancelled
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+    - resource: OrderLine
+      style: rest_resource
+      path: order_lines
+      parameter: order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: qty
+      validation:
+        create:
+            - field: order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: string
+                  max: 255

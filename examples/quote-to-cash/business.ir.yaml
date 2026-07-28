@@ -1,7 +1,10 @@
-# Quote-to-Cash — Business IR（Level 1 可编译）
+# Quote-to-Cash — Business IR（Level 2：master-detail 头行强属主）
 # 角色：规范化机器表示；scc compile 读取本文件
-# 仅 MVP schema：string | enum | reference + crud
-# 语义参考见 business.model.yaml；L2 七元组见 business.ir.normalized.yaml
+# schema：string | enum | reference | integer + crud + master-detail
+# 关系属主强度遵循 RFC-0005（Kernel EdgeCarrier strength: lookup | master_detail）
+#   - header→line 集合关系标注 strength: master_detail
+#   - line 回指父的 reference 同步标注 strength: master_detail 且必填
+#   - 弱引用（Customer / Product）保持默认 lookup，不级联
 
 version: "0.1"
 app:
@@ -60,23 +63,42 @@ entities:
         values: [draft, sent, won, lost]
         label: 状态
     relations:
-      - { name: lines, type: collection, target: QuoteLine }
+      - name: lines
+        type: collection
+        target: QuoteLine
+        strength: master_detail
       - { name: sales_orders, type: collection, target: SalesOrder }
-    patterns: [crud]
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: quote
+          line_order_field: seq
+          cascade_delete: true
     list_columns: [quote_number, customer, grand_total, state]
     form_fields: [quote_number, customer, grand_total, state]
 
   - name: QuoteLine
     label: 报价明细
     fields:
-      - { name: quote, type: reference, target: Quote, required: true, label: 报价单 }
+      - name: quote
+        type: reference
+        target: Quote
+        required: true
+        label: 报价单
+        strength: master_detail
       - { name: product, type: reference, target: Product, required: true, label: 商品 }
       - { name: qty, type: string, required: true, label: 数量 }
       - { name: unit_price, type: string, label: 单价 }
       - { name: line_total, type: string, label: 行金额 }
-    patterns: [crud]
-    list_columns: [quote, product, qty, unit_price, line_total]
-    form_fields: [quote, product, qty, unit_price, line_total]
+      - { name: seq, type: integer, label: 行序 }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, quote, product, qty, unit_price, line_total]
+    form_fields: [quote, product, qty, unit_price, line_total, seq]
 
   - name: SalesOrder
     label: 销售订单
@@ -90,19 +112,38 @@ entities:
         label: 状态
       - { name: source_quote, type: reference, target: Quote, label: 来源报价 }
     relations:
-      - { name: lines, type: collection, target: OrderLine }
-    patterns: [crud]
+      - name: lines
+        type: collection
+        target: OrderLine
+        strength: master_detail
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: order
+          line_order_field: seq
+          cascade_delete: true
     list_columns: [order_number, customer, grand_total, state, source_quote]
     form_fields: [order_number, customer, grand_total, state, source_quote]
 
   - name: OrderLine
     label: 订单明细
     fields:
-      - { name: order, type: reference, target: SalesOrder, required: true, label: 订单 }
+      - name: order
+        type: reference
+        target: SalesOrder
+        required: true
+        label: 订单
+        strength: master_detail
       - { name: product, type: reference, target: Product, required: true, label: 商品 }
       - { name: qty, type: string, required: true, label: 数量 }
       - { name: unit_price, type: string, label: 单价 }
       - { name: line_total, type: string, label: 行金额 }
-    patterns: [crud]
-    list_columns: [order, product, qty, unit_price, line_total]
-    form_fields: [order, product, qty, unit_price, line_total]
+      - { name: seq, type: integer, label: 行序 }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, order, product, qty, unit_price, line_total]
+    form_fields: [order, product, qty, unit_price, line_total, seq]

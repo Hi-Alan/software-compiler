@@ -1,406 +1,284 @@
-# Quote-to-Cash — Business IR（Level 2 七元组规范化）
-# 角色：BIR = (App, E, F, R, P, C, W) 规范化布局；Pattern 未展开
-# 来源：由 business.model.yaml 重组；暂不可编译（待 Level 2 schema/implemented；Kernel 强度位 RFC-0005 已 accept）
-# 语义参考：business.model.yaml | L1 可编译：business.ir.yaml
-
-version: "0.2"
+version: "0.1"
 app:
-  name: quote_to_cash
-  title: 报价转订单
-
+    name: quote_to_cash
+    title: 报价转订单
 entities:
-  - name: User
-    label: 用户
-    fields:
-      - { name: name, type: string, required: true, label: 姓名 }
-      - { name: email, type: string, label: 邮箱 }
-      - name: role
-        type: enum
-        values: [sales, sales_assistant, sales_manager, general_manager, finance]
-        label: 角色
-    patterns:
-      - { name: crud }
-
-  - name: Customer
-    label: 客户
-    display: name
-    fields:
-      - { name: name, type: string, required: true, label: 名称 }
-      - { name: phone, type: string, label: 电话 }
-      - name: level
-        type: enum
-        values: [normal, vip]
-        label: 等级
-      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
-      - { name: primary_contact, type: reference, target: Contact, label: 主联系人 }
-      - { name: owner, type: reference, target: User, label: 负责人 }
-    relations:
-      - { name: contacts, type: collection, target: Contact, strength: lookup }
-      - { name: quotes, type: collection, target: Quote, strength: lookup }
-      - { name: orders, type: collection, target: SalesOrder, strength: lookup }
-      - { name: invoices, type: collection, target: Invoice, strength: lookup }
-    patterns:
-      - { name: crud }
-      - { name: ownership, params: { field: owner } }
-      - { name: org-scope, params: { via: sales_org } }
-      - { name: audit-log }
-
-  - name: Contact
-    label: 联系人
-    display: name
-    fields:
-      - { name: name, type: string, required: true, label: 姓名 }
-      - { name: email, type: string, label: 邮箱 }
-      - { name: phone, type: string, label: 电话 }
-      - { name: customer, type: reference, target: Customer, label: 所属客户 }
-    patterns:
-      - { name: crud }
-
-  - name: SalesOrg
-    label: 销售组织
-    display: name
-    fields:
-      - { name: name, type: string, required: true, label: 名称 }
-      - { name: parent, type: reference, target: SalesOrg, label: 上级组织 }
-    patterns:
-      - { name: crud }
-      - { name: tree, params: { parent_field: parent } }
-
-  - name: Product
-    label: 商品
-    display: name
-    fields:
-      - { name: name, type: string, required: true, label: 名称 }
-      - { name: sku, type: string, required: true, label: SKU }
-      - { name: list_price, type: money, label: 标准价 }
-      - name: cost_price
-        type: money
-        label: 成本价
-    relations:
-      - { name: quote_lines, type: collection, target: QuoteLine, strength: lookup }
-      - { name: order_lines, type: collection, target: OrderLine, strength: lookup }
-      - { name: invoice_lines, type: collection, target: InvoiceLine, strength: lookup }
-    patterns:
-      - { name: crud }
-      - name: field-security
-        params:
-          fields:
-            - field: cost_price
-              readable_by: [finance, general_manager]
-
-  - name: Quote
-    label: 报价单
-    display: quote_number
-    fields:
-      - { name: quote_number, type: string, label: 报价单号 }
-      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
-      - { name: grand_total, type: money, label: 合计 }
-      - name: state
-        type: enum
-        values: [draft, pending_approval, sent, won, lost]
-        label: 状态
-      - { name: owner, type: reference, target: User, label: 负责人 }
-      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
-    relations:
-      - { name: lines, type: collection, target: QuoteLine, strength: master_detail }
-      - { name: sales_orders, type: collection, target: SalesOrder, strength: lookup }
-    patterns:
-      - { name: crud }
-      - { name: master-detail, params: { child: QuoteLine, cascade_delete: true } }
-      - name: lifecycle
-        params:
-          field: state
-          states: [draft, pending_approval, sent, won, lost]
-          transitions:
-            - { from: draft, to: pending_approval, action: submit }
-            - { from: pending_approval, to: sent, action: approve }
-            - { from: pending_approval, to: draft, action: reject }
-            - { from: sent, to: won, action: mark_won }
-            - { from: sent, to: lost, action: mark_lost }
-          field_rules:
-            pending_approval: { editable: [] }
-            sent: { editable: [] }
-            won: { editable: [] }
-            lost: { editable: [] }
-      - name: approval
-        params:
-          when: "grand_total > 50000"
-          approver_role: sales_manager
-          freeze_on_submit: true
-      - { name: ownership, params: { field: owner } }
-      - name: org-scope
-        params:
-          roles:
-            - role: sales_manager
-              predicate: "sales_org in current_user.managed_orgs"
-      - name: sharing
-        params:
-          via: RecordShare
-          record_types: [Quote]
-          predicate: "shared_with contains current_user"
-      - name: rbac
-        params:
-          roles:
-            - role: general_manager
-              actions: { read: all_within_tenant }
-      - name: sequence
-        params: { field: quote_number, mask: "QT-{YYYY}-{SEQ:5}", reset: yearly }
-      - { name: audit-log }
-
-  - name: QuoteLine
-    label: 报价明细
-    fields:
-      - { name: quote, type: reference, target: Quote, required: true, label: 报价单 }
-      - { name: product, type: reference, target: Product, required: true, label: 商品 }
-      - { name: qty, type: decimal, required: true, label: 数量 }
-      - { name: unit_price, type: money, label: 单价 }
-      - name: line_total
-        type: money
-        label: 行金额
-        computed: "qty * unit_price"
-        editable: false
-      - { name: seq, type: integer, label: 行号 }
-    patterns:
-      - { name: crud }
-
-  - name: SalesOrder
-    label: 销售订单
-    display: order_number
-    fields:
-      - { name: order_number, type: string, label: 订单号 }
-      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
-      - { name: grand_total, type: money, label: 合计 }
-      - name: state
-        type: enum
-        values: [draft, pending_approval, confirmed, cancelled]
-        label: 状态
-      - { name: owner, type: reference, target: User, label: 负责人 }
-      - { name: sales_org, type: reference, target: SalesOrg, label: 销售部门 }
-      - { name: source_quote, type: reference, target: Quote, label: 来源报价 }
-    relations:
-      - { name: lines, type: collection, target: OrderLine, strength: master_detail }
-      - { name: invoices, type: collection, target: Invoice, strength: lookup }
-    patterns:
-      - { name: crud }
-      - { name: master-detail, params: { child: OrderLine, cascade_delete: true } }
-      - name: lifecycle
-        params:
-          field: state
-          states: [draft, pending_approval, confirmed, cancelled]
-          transitions:
-            - { from: draft, to: pending_approval, action: submit }
-            - { from: pending_approval, to: confirmed, action: approve }
-            - { from: pending_approval, to: draft, action: reject }
-            - { from: confirmed, to: cancelled, action: cancel }
-          field_rules:
-            pending_approval: { editable: [] }
-            confirmed: { editable: [] }
-            cancelled: { editable: [] }
-      - name: approval
-        params:
-          when: "grand_total > 50000"
-          approver_role: sales_manager
-          freeze_on_submit: true
-      - { name: ownership, params: { field: owner } }
-      - name: org-scope
-        params:
-          roles:
-            - role: sales_manager
-              predicate: "sales_org in current_user.managed_orgs"
-      - name: sharing
-        params:
-          via: RecordShare
-          record_types: [SalesOrder]
-          predicate: "shared_with contains current_user"
-      - name: rbac
-        params:
-          roles:
-            - role: general_manager
-              actions: { read: all_within_tenant }
-      - name: sequence
-        params: { field: order_number, mask: "SO-{YYYY}-{SEQ:5}", reset: yearly }
-      - name: snapshot
-        params: { fields: [unit_price], on_state: confirmed, scope: OrderLine }
-      - name: document-flow
-        params: { from: Quote, action: convert, preserve: [customer, lines] }
-      - { name: audit-log }
-
-  - name: OrderLine
-    label: 订单明细
-    fields:
-      - { name: order, type: reference, target: SalesOrder, required: true, label: 订单 }
-      - { name: product, type: reference, target: Product, required: true, label: 商品 }
-      - { name: qty, type: decimal, required: true, label: 数量 }
-      - { name: unit_price, type: money, label: 单价 }
-      - name: line_total
-        type: money
-        label: 行金额
-        computed: "qty * unit_price"
-        editable: false
-      - { name: seq, type: integer, label: 行号 }
-    patterns:
-      - { name: crud }
-
-  - name: Invoice
-    label: 发票
-    display: invoice_number
-    fields:
-      - { name: invoice_number, type: string, label: 发票号 }
-      - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
-      - { name: grand_total, type: money, label: 合计 }
-      - name: state
-        type: enum
-        values: [draft, posted, cancelled]
-        label: 状态
-      - { name: source_order, type: reference, target: SalesOrder, label: 来源订单 }
-    relations:
-      - { name: lines, type: collection, target: InvoiceLine, strength: master_detail }
-    patterns:
-      - { name: crud }
-      - { name: master-detail, params: { child: InvoiceLine, cascade_delete: true } }
-      - name: lifecycle
-        params:
-          field: state
-          states: [draft, posted, cancelled]
-          transitions:
-            - { from: draft, to: posted, action: post }
-            - { from: posted, to: cancelled, action: cancel }
-      - name: sequence
-        params: { field: invoice_number, mask: "INV-{YYYY}-{SEQ:5}", reset: yearly }
-      - name: document-flow
-        params: { from: SalesOrder, action: generate, preserve: [customer, lines] }
-      - { name: audit-log }
-
-  - name: InvoiceLine
-    label: 发票明细
-    fields:
-      - { name: invoice, type: reference, target: Invoice, required: true, label: 发票 }
-      - { name: product, type: reference, target: Product, required: true, label: 商品 }
-      - { name: qty, type: decimal, required: true, label: 数量 }
-      - { name: unit_price, type: money, label: 单价 }
-      - name: line_total
-        type: money
-        label: 行金额
-        computed: "qty * unit_price"
-        editable: false
-    patterns:
-      - { name: crud }
-
-  - name: RecordShare
-    label: 记录分享
-    fields:
-      - name: record_type
-        type: enum
-        values: [Quote, SalesOrder]
-        required: true
-        label: 记录类型
-      - { name: record_id, type: integer, required: true, label: 记录ID }
-      - { name: shared_with, type: reference, target: User, required: true, label: 分享给 }
-      - { name: shared_by, type: reference, target: User, label: 分享人 }
-    patterns:
-      - { name: crud }
-      - { name: audit-log }
-
-# C — 约束集合（从实体级提升到顶层）
-constraints:
-  - kind: validation
-    entity: QuoteLine
-    field: qty
-    expression: "qty > 0"
-    message: 数量必须大于零
-  - kind: validation
-    entity: OrderLine
-    field: qty
-    expression: "qty > 0"
-    message: 数量必须大于零
-  - kind: validation
-    entity: InvoiceLine
-    field: qty
-    expression: "qty > 0"
-    message: 数量必须大于零
-  - kind: validation
-    entity: Quote
-    field: grand_total
-    expression: "grand_total == sum(lines.line_total)"
-    message: 合计必须等于行合计之和
-  - kind: validation
-    entity: SalesOrder
-    field: grand_total
-    expression: "grand_total == sum(lines.line_total)"
-    message: 合计必须等于行合计之和
-  - kind: validation
-    entity: SalesOrder
-    field: customer
-    expression: "credit_score(customer) >= 60"
-    message: 客户信用分不足
-
-# Escape — Capability Registry
-capabilities:
-  - kind: function
-    name: credit_score
-    title: 信用评分
-    description: 调用外部征信服务，返回客户信用分（0-100）。
-    params:
-      - { name: customer, type: Customer }
-    returns: number
-    pure: true
-    deterministic: false
-    usable_in: [expression, validation]
-  - kind: service
-    name: send_contract_sms
-    title: 发送合同签署短信
-    description: 向联系人发送合同签署链接；5 分钟内幂等。
-    params:
-      - { name: order, type: SalesOrder }
-      - { name: contact, type: Contact }
-    returns:
-      type: object
+    - name: Customer
+      label: 客户
       fields:
-        - { name: message_id, type: string }
-        - { name: status, type: enum, values: [queued, sent, failed] }
-    pure: false
-    async: true
-    idempotent: true
-    effects: [external_io, notification]
-    usable_in: [workflow_step, entity_action]
-    errors:
-      - { code: GATEWAY_UNAVAILABLE, retryable: true }
-      - { code: INVALID_PHONE, retryable: false }
-  - kind: service
-    name: generate_invoice_pdf
-    title: 生成发票 PDF
-    description: 根据发票头行生成 PDF 并返回下载句柄。
-    params:
-      - { name: invoice, type: Invoice }
-    returns:
-      type: object
+        - name: name
+          type: string
+          required: true
+          label: 名称
+        - name: phone
+          type: string
+          label: 电话
+        - name: level
+          type: enum
+          label: 等级
+          values:
+            - normal
+            - vip
+      relations:
+        - name: contacts
+          type: collection
+          target: Contact
+        - name: quotes
+          type: collection
+          target: Quote
+        - name: orders
+          type: collection
+          target: SalesOrder
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - phone
+        - level
+      form_fields:
+        - name
+        - phone
+        - level
+    - name: Contact
+      label: 联系人
       fields:
-        - { name: document_id, type: string }
-        - { name: status, type: enum, values: [queued, ready, failed] }
-    pure: false
-    async: true
-    idempotent: true
-    effects: [external_io]
-    usable_in: [entity_action, workflow_step]
-    errors:
-      - { code: RENDER_FAILED, retryable: true }
-
-# W — 流程/工作流集合（ActionRule 规范化）
-workflows:
-  - id: order_confirmed_sms
-    on: entity.state_changed
-    when: "entity == SalesOrder && new_state == confirmed"
-    do:
-      - call: send_contract_sms
-        mode: async
-        args:
-          order: self
-          contact: self.customer.primary_contact
-  - id: invoice_posted_pdf
-    on: entity.state_changed
-    when: "entity == Invoice && new_state == posted"
-    do:
-      - call: generate_invoice_pdf
-        mode: async
-        args:
-          invoice: self
+        - name: name
+          type: string
+          required: true
+          label: 姓名
+        - name: email
+          type: string
+          label: 邮箱
+        - name: customer
+          type: reference
+          label: 所属客户
+          target: Customer
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - email
+        - customer
+      form_fields:
+        - name
+        - email
+        - customer
+    - name: Product
+      label: 商品
+      fields:
+        - name: name
+          type: string
+          required: true
+          label: 名称
+        - name: sku
+          type: string
+          required: true
+          label: SKU
+        - name: list_price
+          type: string
+          label: 标准价
+      relations:
+        - name: quote_lines
+          type: collection
+          target: QuoteLine
+        - name: order_lines
+          type: collection
+          target: OrderLine
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - sku
+        - list_price
+      form_fields:
+        - name
+        - sku
+        - list_price
+    - name: Quote
+      label: 报价单
+      fields:
+        - name: quote_number
+          type: string
+          label: 报价单号
+        - name: customer
+          type: reference
+          required: true
+          label: 客户
+          target: Customer
+        - name: grand_total
+          type: string
+          label: 合计
+        - name: state
+          type: enum
+          label: 状态
+          values:
+            - draft
+            - sent
+            - won
+            - lost
+      relations:
+        - name: lines
+          type: collection
+          target: QuoteLine
+          strength: master_detail
+        - name: sales_orders
+          type: collection
+          target: SalesOrder
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            cascade_delete: true
+            line_order_field: seq
+            parent_field: quote
+      list_columns:
+        - quote_number
+        - customer
+        - grand_total
+        - state
+      form_fields:
+        - quote_number
+        - customer
+        - grand_total
+        - state
+    - name: QuoteLine
+      label: 报价明细
+      fields:
+        - name: quote
+          type: reference
+          required: true
+          label: 报价单
+          target: Quote
+          strength: master_detail
+        - name: product
+          type: reference
+          required: true
+          label: 商品
+          target: Product
+        - name: qty
+          type: string
+          required: true
+          label: 数量
+        - name: unit_price
+          type: string
+          label: 单价
+        - name: line_total
+          type: string
+          label: 行金额
+        - name: seq
+          type: integer
+          label: 行序
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            line_order_field: seq
+      list_columns:
+        - seq
+        - quote
+        - product
+        - qty
+        - unit_price
+        - line_total
+      form_fields:
+        - quote
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq
+    - name: SalesOrder
+      label: 销售订单
+      fields:
+        - name: order_number
+          type: string
+          label: 订单号
+        - name: customer
+          type: reference
+          required: true
+          label: 客户
+          target: Customer
+        - name: grand_total
+          type: string
+          label: 合计
+        - name: state
+          type: enum
+          label: 状态
+          values:
+            - draft
+            - confirmed
+            - cancelled
+        - name: source_quote
+          type: reference
+          label: 来源报价
+          target: Quote
+      relations:
+        - name: lines
+          type: collection
+          target: OrderLine
+          strength: master_detail
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            cascade_delete: true
+            line_order_field: seq
+            parent_field: order
+      list_columns:
+        - order_number
+        - customer
+        - grand_total
+        - state
+        - source_quote
+      form_fields:
+        - order_number
+        - customer
+        - grand_total
+        - state
+        - source_quote
+    - name: OrderLine
+      label: 订单明细
+      fields:
+        - name: order
+          type: reference
+          required: true
+          label: 订单
+          target: SalesOrder
+          strength: master_detail
+        - name: product
+          type: reference
+          required: true
+          label: 商品
+          target: Product
+        - name: qty
+          type: string
+          required: true
+          label: 数量
+        - name: unit_price
+          type: string
+          label: 单价
+        - name: line_total
+          type: string
+          label: 行金额
+        - name: seq
+          type: integer
+          label: 行序
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            line_order_field: seq
+      list_columns:
+        - seq
+        - order
+        - product
+        - qty
+        - unit_price
+        - line_total
+      form_fields:
+        - order
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq

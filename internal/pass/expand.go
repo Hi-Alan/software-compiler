@@ -47,7 +47,26 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {
 	fields := make([]pattern.HostField, len(e.Fields))
 	for i, f := range e.Fields {
-		fields[i] = pattern.HostField{Name: f.Name, Type: f.Type}
+		fields[i] = pattern.HostField{
+			Name:     f.Name,
+			Type:     f.Type,
+			Required: f.Required,
+			Target:   f.Target,
+			Strength: f.Strength,
+			OnDelete: f.OnDelete,
+		}
 	}
-	return pattern.HostEntityFrom(e.Name, e.Label, fields, e.ListCols, e.FormFields)
+	relations := make([]pattern.HostRelation, len(e.Relations))
+	for i, r := range e.Relations {
+		relations[i] = pattern.HostRelation{
+			Name:     r.Name,
+			Type:     r.Type,
+			Target:   r.Target,
+			Strength: r.Strength,
+			OnDelete: r.OnDelete,
+		}
+	}
+	host := pattern.HostEntityFrom(e.Name, e.Label, fields, e.ListCols, e.FormFields)
+	host.Relations = relations
+	return host
 }

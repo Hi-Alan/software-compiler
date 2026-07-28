@@ -36,6 +36,7 @@ properties:
                   ref_table: { type: string }
                   ref_column: { type: string }
                   field: { type: string }
+                  on_delete: { type: string, enum: [restrict, set_null, cascade] }
             indexes:
               type: array
               items:
@@ -73,6 +74,8 @@ properties:
               kind: { type: string, enum: [reference, collection] }
               target: { type: string }
               fk: { type: string }
+              strength: { type: string, enum: [lookup, master_detail] }
+              on_delete: { type: string, enum: [restrict, set_null, cascade] }
   endpoints:
     type: array
     items:
