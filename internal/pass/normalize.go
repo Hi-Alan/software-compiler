@@ -48,7 +48,9 @@ func NormalizePass(doc *bir.Document) error {
 		var formFields []string
 		for _, f := range e.Fields {
 			listCols = append(listCols, f.Name)
-			formFields = append(formFields, f.Name)
+			if f.Computed == "" && f.Type != "principal" {
+				formFields = append(formFields, f.Name)
+			}
 		}
 		if len(e.ListCols) == 0 {
 			e.ListCols = listCols

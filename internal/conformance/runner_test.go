@@ -11,6 +11,7 @@ func TestLevel1Suite(t *testing.T) {
 	report, err := conformance.Run(conformance.Options{
 		SuiteDir:     "../../conformance",
 		TemplatesDir: "../../templates",
+		Level:        1,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -23,5 +24,20 @@ func TestLevel1Suite(t *testing.T) {
 	}
 	if len(report.Checks) != 25 {
 		t.Fatalf("expected 25 conformance checks, got %d", len(report.Checks))
+	}
+}
+
+func TestLevel2CumulativeSuite(t *testing.T) {
+	report, err := conformance.Run(conformance.Options{
+		SuiteDir: "../../conformance", TemplatesDir: "../../templates", Level: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Level != 2 {
+		t.Fatalf("level: want 2, got %d", report.Level)
+	}
+	if len(report.Checks) != 41 {
+		t.Fatalf("expected 41 cumulative checks, got %d", len(report.Checks))
 	}
 }

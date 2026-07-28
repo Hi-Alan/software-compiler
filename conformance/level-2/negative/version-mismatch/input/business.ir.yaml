@@ -1,0 +1,8 @@
+version: "0.1"
+app: { name: version_mismatch, title: Version Mismatch }
+entities:
+  - name: Quote
+    label: Quote
+    fields:
+      - { name: owner, type: principal }
+    patterns: [crud]

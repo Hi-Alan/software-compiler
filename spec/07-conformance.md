@@ -1,7 +1,7 @@
 # 07 — Conformance
 
 > **Status:** Normative  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-draft
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TD
 | Level | 设计意图（informative） | 本版本规范状态 |
 |-------|------------------------|---------------|
 | **Level 1** | Kernel 元模型 + `crud` Pattern；即当前 MVP 目标 | **Specified draft** — 见 [Level 1 Profile](level-1-profile.md)、02、03、06 |
-| **Level 2** | + Expression 层 + 权限族 + lifecycle + 结构族 Pattern | **Unspecified in this version** — 语料候选见 inventory §6 |
+| **Level 2** | + master-detail + 标量 CEL + lifecycle + ownership/RBAC | **Specified draft** — 见 [Level 2 Profile](level-2-profile.md) |
 | **Level 3** | + approval（自由 workflow 图不入库；见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)）+ 数据/分析族 + Capability Registry | **Unspecified in this version** |
 
 **Informative note（语料驱动的 Level 2 候选，非规范要求）：**
@@ -100,7 +100,7 @@ conformance/
       manifest.yaml
 ```
 
-参考实现通过 `scc conformance` 执行 Level 1 全部门槛；CRM 回归资产位于
+参考实现通过 `scc conformance --level all` 累计执行 Level 1/2 全部门槛；CRM 回归资产位于
 [testdata/crm/](../testdata/crm/)，规范套件位于
 [conformance/level-1/](../conformance/level-1/)。
 

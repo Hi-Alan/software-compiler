@@ -19,7 +19,7 @@ func TestMasterDetailExpandMarksCollection(t *testing.T) {
 	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "master-detail", Params: map[string]any{
-			"parent_field":    "quote",
+			"parent_field":     "quote",
 			"line_order_field": "seq",
 			"cascade_delete":   true,
 		}},

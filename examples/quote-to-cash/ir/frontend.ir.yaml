@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 target: vue-tdesign
 app:
     name: quote_to_cash
@@ -307,6 +307,30 @@ pages:
           source:
             element: Entity.Quote.Field.state
       search: quote_number
+      lifecycle:
+        field: state
+        initial: draft
+        states:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: sent
+              action: approve
+            - from: sent
+              to: won
+              action: mark_won
+            - from: sent
+              to: lost
+              action: mark_lost
+        source:
+            element: Entity.Quote
       source:
         element: Entity.Quote
     - kind: form
@@ -340,13 +364,39 @@ pages:
           label: 状态
           type: enum
           required: false
+          readonly: true
           values:
             - draft
+            - pending_approval
             - sent
             - won
             - lost
           source:
             element: Entity.Quote.Field.state
+      lifecycle:
+        field: state
+        initial: draft
+        states:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: sent
+              action: approve
+            - from: sent
+              to: won
+              action: mark_won
+            - from: sent
+              to: lost
+              action: mark_lost
+        source:
+            element: Entity.Quote
       source:
         element: Entity.Quote
     - kind: form
@@ -380,13 +430,39 @@ pages:
           label: 状态
           type: enum
           required: false
+          readonly: true
           values:
             - draft
+            - pending_approval
             - sent
             - won
             - lost
           source:
             element: Entity.Quote.Field.state
+      lifecycle:
+        field: state
+        initial: draft
+        states:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: sent
+              action: approve
+            - from: sent
+              to: won
+              action: mark_won
+            - from: sent
+              to: lost
+              action: mark_lost
+        source:
+            element: Entity.Quote
       source:
         element: Entity.Quote
     - kind: list
@@ -412,20 +488,19 @@ pages:
             element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
-          type: string
+          type: integer
           source:
             element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
-          type: string
+          type: integer
           source:
             element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
-          type: string
+          type: integer
           source:
             element: Entity.QuoteLine.Field.line_total
-      search: qty
       source:
         element: Entity.QuoteLine
     - kind: form
@@ -454,20 +529,21 @@ pages:
             element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
-          type: string
+          type: integer
           required: true
           source:
             element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
-          type: string
-          required: false
+          type: integer
+          required: true
           source:
             element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
-          type: string
+          type: integer
           required: false
+          readonly: true
           source:
             element: Entity.QuoteLine.Field.line_total
         - name: seq
@@ -504,20 +580,21 @@ pages:
             element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
-          type: string
+          type: integer
           required: true
           source:
             element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
-          type: string
-          required: false
+          type: integer
+          required: true
           source:
             element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
-          type: string
+          type: integer
           required: false
+          readonly: true
           source:
             element: Entity.QuoteLine.Field.line_total
         - name: seq

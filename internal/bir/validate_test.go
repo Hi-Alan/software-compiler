@@ -2,6 +2,7 @@ package bir_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
@@ -10,7 +11,7 @@ import (
 
 func TestValidateRejectsEmptyEntities(t *testing.T) {
 	_, err := bir.Parse([]byte(`
-version: "0.1"
+version: "0.2"
 app:
   name: x
   title: X
@@ -23,7 +24,7 @@ entities: []
 
 func TestValidateRejectsUnknownFieldType(t *testing.T) {
 	_, err := bir.Parse([]byte(`
-version: "0.1"
+version: "0.2"
 app: { name: x, title: X }
 entities:
   - name: Foo
@@ -49,7 +50,7 @@ func TestLoadCRMExample(t *testing.T) {
 
 func TestParseRejectsUnknownYAMLField(t *testing.T) {
 	_, err := bir.Parse([]byte(`
-version: "0.1"
+version: "0.2"
 app: { name: x, title: X }
 unexpected: true
 entities:
@@ -107,7 +108,7 @@ func TestValidateLookup(t *testing.T) {
 		{
 			name: "valid lookup with reveal_field",
 			yaml: `
-version: "0.1"
+version: "0.2"
 app: { name: x, title: X }
 entities:
   - name: Category
@@ -132,7 +133,7 @@ entities:
 		{
 			name: "sentinel_field does not exist",
 			yaml: `
-version: "0.1"
+version: "0.2"
 app: { name: x, title: X }
 entities:
   - name: Category
@@ -258,5 +259,39 @@ entities:
 	if len(diagnostics) != 1 || diagnostics[0].Code != "KERN-005" ||
 		diagnostics[0].Severity != diagnostic.SeverityWarning {
 		t.Fatalf("unexpected diagnostics: %#v", diagnostics)
+	}
+}
+
+func TestLevel2ExpressionsAndVersionBoundary(t *testing.T) {
+	valid := `
+version: "0.2"
+app: { name: line_app, title: Lines }
+entities:
+  - name: Line
+    label: Line
+    fields:
+      - { name: qty, type: integer }
+      - { name: price, type: integer }
+      - { name: total, type: integer, computed: "qty * price", editable: false }
+    patterns: [crud]
+    constraints:
+      - { kind: validation, target: qty, expression: "qty > 0", message: positive }
+`
+	if _, _, err := bir.ParseWithDiagnostics([]byte(valid)); err != nil {
+		t.Fatal(err)
+	}
+	invalidV1 := strings.Replace(valid, `version: "0.2"`, `version: "0.1"`, 1)
+	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(invalidV1))
+	if err == nil {
+		t.Fatal("Level 2 fields passed with BIR 0.1")
+	}
+	found := false
+	for _, item := range diagnostics {
+		if item.Code == "PROC-001" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing PROC-001: %#v", diagnostics)
 	}
 }

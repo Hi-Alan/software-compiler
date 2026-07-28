@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 app:
     name: quote_to_cash
     title: 报价转订单
@@ -108,11 +108,16 @@ entities:
         - name: grand_total
           type: string
           label: 合计
+        - name: owner
+          type: principal
+          required: true
+          label: 负责人
         - name: state
           type: enum
           label: 状态
           values:
             - draft
+            - pending_approval
             - sent
             - won
             - lost
@@ -131,6 +136,63 @@ entities:
             cascade_delete: true
             line_order_field: seq
             parent_field: quote
+        - name: lifecycle
+          params:
+            field: state
+            initial: draft
+            states:
+                - draft
+                - pending_approval
+                - sent
+                - won
+                - lost
+            transitions:
+                - action: submit
+                  from: draft
+                  to: pending_approval
+                - action: approve
+                  from: pending_approval
+                  to: sent
+                - action: mark_won
+                  from: sent
+                  to: won
+                - action: mark_lost
+                  from: sent
+                  to: lost
+        - name: ownership
+          params:
+            actions:
+                - read
+                - update
+                - delete
+                - submit
+                - approve
+                - mark_won
+                - mark_lost
+            field: owner
+        - name: rbac
+          params:
+            roles:
+                - actions:
+                    approve: standard
+                    create: standard
+                    delete: standard
+                    mark_lost: standard
+                    mark_won: standard
+                    read: standard
+                    submit: standard
+                    update: standard
+                  role: sales
+                - actions:
+                    approve: all_within_tenant
+                    create: standard
+                    delete: all_within_tenant
+                    mark_lost: all_within_tenant
+                    mark_won: all_within_tenant
+                    read: all_within_tenant
+                    submit: all_within_tenant
+                    update: all_within_tenant
+                  role: general_manager
       list_columns:
         - quote_number
         - customer
@@ -156,15 +218,18 @@ entities:
           label: 商品
           target: Product
         - name: qty
-          type: string
+          type: integer
           required: true
           label: 数量
         - name: unit_price
-          type: string
+          type: integer
+          required: true
           label: 单价
         - name: line_total
-          type: string
+          type: integer
           label: 行金额
+          computed: qty * unit_price
+          editable: false
         - name: seq
           type: integer
           label: 行序
@@ -173,6 +238,11 @@ entities:
         - name: master-detail
           params:
             line_order_field: seq
+      constraints:
+        - kind: validation
+          target: qty
+          expression: qty > 0
+          message: 数量必须大于零
       list_columns:
         - seq
         - quote

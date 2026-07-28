@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 app:
     name: quote_to_cash
     title: 报价转订单
@@ -163,6 +163,9 @@ entities:
       patterns:
         - crud
         - master-detail
+        - lifecycle
+        - ownership
+        - rbac
       emit_schema: true
       endpoints:
         - resource: Quote
@@ -223,6 +226,79 @@ entities:
           parent_field: quote
           line_order_field: seq
           on_delete: cascade
+      lifecycle:
+        field: state
+        states:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+        initial: draft
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: sent
+              action: approve
+            - from: sent
+              to: won
+              action: mark_won
+            - from: sent
+              to: lost
+              action: mark_lost
+        source:
+            element: Entity.Quote
+      permissions:
+        ownership_field: owner
+        ownership_actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - mark_won
+            - mark_lost
+        roles:
+            - role: sales
+              actions:
+                - action: approve
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: standard
+                - action: mark_lost
+                  scope: standard
+                - action: mark_won
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: submit
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: general_manager
+              actions:
+                - action: approve
+                  scope: all_within_tenant
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: all_within_tenant
+                - action: mark_lost
+                  scope: all_within_tenant
+                - action: mark_won
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+                - action: submit
+                  scope: all_within_tenant
+                - action: update
+                  scope: all_within_tenant
+        source:
+            element: Entity.Quote.Field.owner
     - entity: QuoteLine
       patterns:
         - crud
@@ -253,7 +329,6 @@ entities:
           label: 报价明细
           path: /quote_lines
           api: quote_lines
-          search: qty
           list_columns:
             - seq
             - quote
@@ -291,6 +366,21 @@ entities:
           target: Quote
           strength: master_detail
           on_delete: cascade
+      computed:
+        - kind: computed
+          field: line_total
+          expression: qty * unit_price
+          php: (($values["qty"]) * ($values["unit_price"]))
+          source:
+            element: Entity.QuoteLine.Field.line_total
+      constraints:
+        - kind: validation
+          field: qty
+          expression: qty > 0
+          php: (($values["qty"]) > (0))
+          message: 数量必须大于零
+          source:
+            element: Entity.QuoteLine.Field.qty
     - entity: SalesOrder
       patterns:
         - crud

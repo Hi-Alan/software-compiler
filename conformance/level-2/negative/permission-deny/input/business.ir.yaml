@@ -1,0 +1,16 @@
+version: "0.2"
+app: { name: permission_deny, title: Permission Deny }
+entities:
+  - name: Quote
+    label: Quote
+    fields:
+      - { name: owner, type: principal }
+    patterns:
+      - crud
+      - { name: ownership, params: { field: owner } }
+      - name: rbac
+        params:
+          deny_roles: [blocked]
+          roles:
+            - role: sales
+              actions: { read: standard }

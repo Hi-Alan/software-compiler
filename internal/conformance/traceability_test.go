@@ -95,6 +95,22 @@ func checkBackendTrace(ir *tir.BackendIR) []string {
 				errs = append(errs, missing("field-constraint(update)", fc.Field))
 			}
 		}
+		for _, rule := range ep.Computed {
+			if !hasSource(rule.Source, "computed", rule.Field) {
+				errs = append(errs, missing("computed", rule.Field))
+			}
+		}
+		for _, rule := range ep.Constraints {
+			if !hasSource(rule.Source, "constraint", rule.Field) {
+				errs = append(errs, missing("constraint", rule.Field))
+			}
+		}
+		if ep.Lifecycle != nil && !hasSource(ep.Lifecycle.Source, "lifecycle", ep.Resource) {
+			errs = append(errs, missing("lifecycle", ep.Resource))
+		}
+		if ep.Permissions != nil && !hasSource(ep.Permissions.Source, "permissions", ep.Resource) {
+			errs = append(errs, missing("permissions", ep.Resource))
+		}
 	}
 	return errs
 }
@@ -117,6 +133,9 @@ func checkFrontendTrace(ir *tir.FrontendIR) []string {
 			if !hasSource(f.Source, "page-field", f.Name) {
 				errs = append(errs, missing("page-field", f.Name))
 			}
+		}
+		if pg.Lifecycle != nil && !hasSource(pg.Lifecycle.Source, "page-lifecycle", pg.Entity) {
+			errs = append(errs, missing("page-lifecycle", pg.Entity))
 		}
 	}
 	for ai := range ir.Apis {

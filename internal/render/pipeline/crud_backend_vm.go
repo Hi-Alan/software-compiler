@@ -5,13 +5,14 @@ import (
 )
 
 type viewModel struct {
-	App          tir.AppMeta
-	Tables       []migTable
-	Models       []modelVM
-	Controllers  []controllerVM
-	Routes       []routeVM
-	Requests     []formRequestVM
-	APIResources []apiResourceVM
+	App            tir.AppMeta
+	Tables         []migTable
+	Models         []modelVM
+	Controllers    []controllerVM
+	Routes         []routeVM
+	Requests       []formRequestVM
+	APIResources   []apiResourceVM
+	HasPermissions bool
 }
 
 type migTable struct {
@@ -62,8 +63,33 @@ type controllerVM struct {
 	// Sentinel row protection (lookup catalogs). When SentinelCol is set,
 	// destroy() rejects sentinel rows and update() rejects renaming
 	// ProtectedCol on sentinel rows.
-	SentinelCol  string // sentinel column name, empty when not a catalog
-	ProtectedCol string // protected display column name
+	SentinelCol            string // sentinel column name, empty when not a catalog
+	ProtectedCol           string // protected display column name
+	Computed               []expressionRuleVM
+	Constraints            []expressionRuleVM
+	Lifecycle              *lifecycleVM
+	Permissions            *permissionVM
+	HasRules               bool
+	HasValidationException bool
+}
+
+type expressionRuleVM struct {
+	Field   string
+	PHP     string
+	Message string
+	Key     string
+}
+
+type lifecycleVM struct {
+	Field       string
+	Initial     string
+	Transitions []tir.Transition
+}
+
+type permissionVM struct {
+	OwnershipField   string
+	OwnershipActions []string
+	Roles            []tir.RoleGrant
 }
 
 type fieldMap struct {
@@ -72,10 +98,11 @@ type fieldMap struct {
 }
 
 type routeVM struct {
-	Path       string
-	Controller string
-	Parameter  string
-	Only       []string
+	Path          string
+	Controller    string
+	Parameter     string
+	Only          []string
+	HasTransition bool
 }
 
 type formRequestVM struct {
@@ -182,6 +209,35 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 		SentinelCol:  ep.SentinelColumn,
 		ProtectedCol: ep.ProtectedColumn,
 	}
+	for _, rule := range ep.Computed {
+		c.Computed = append(c.Computed, expressionRuleVM{
+			Field: rule.Field, PHP: rule.PHP, Key: rule.Field,
+		})
+	}
+	for _, rule := range ep.Constraints {
+		key := rule.Field
+		if key == "" {
+			key = "_invariant"
+		}
+		c.Constraints = append(c.Constraints, expressionRuleVM{
+			Field: rule.Field, PHP: rule.PHP, Message: rule.Message, Key: key,
+		})
+	}
+	if ep.Lifecycle != nil {
+		c.Lifecycle = &lifecycleVM{
+			Field: ep.Lifecycle.Field, Initial: ep.Lifecycle.Initial,
+			Transitions: append([]tir.Transition(nil), ep.Lifecycle.Transitions...),
+		}
+	}
+	if ep.Permissions != nil {
+		c.Permissions = &permissionVM{
+			OwnershipField:   ep.Permissions.OwnershipField,
+			OwnershipActions: append([]string(nil), ep.Permissions.OwnershipActions...),
+			Roles:            append([]tir.RoleGrant(nil), ep.Permissions.Roles...),
+		}
+	}
+	c.HasRules = len(c.Computed) != 0 || len(c.Constraints) != 0
+	c.HasValidationException = c.HasRules || c.Lifecycle != nil
 	for _, a := range ep.Actions {
 		switch a {
 		case "list":

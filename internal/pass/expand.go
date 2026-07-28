@@ -5,7 +5,9 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/expression"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // ExpandPass expands Pattern instances on Business IR into Capability IR.
@@ -32,7 +34,36 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			return nil, err
 		}
 		if capEntity == nil {
-			continue
+			capEntity = &capir.EntityCapabilities{Entity: e.Name}
+		}
+		fieldTypes := expressionFieldTypes(e)
+		for _, field := range e.Fields {
+			if field.Computed == "" {
+				continue
+			}
+			php, err := expression.Compile(field.Computed, fieldTypes, expressionType(field.Type))
+			if err != nil {
+				return nil, fmt.Errorf("entity %s field %s: %w", e.Name, field.Name, err)
+			}
+			capEntity.Computed = append(capEntity.Computed, capir.ExpressionRule{
+				Kind: "computed", Field: field.Name, Expression: field.Computed,
+				PHP: php, Source: trace.FieldElement(e.Name, field.Name),
+			})
+		}
+		for _, constraint := range e.Constraints {
+			php, err := expression.Compile(constraint.Expression, fieldTypes, expression.TypeBool)
+			if err != nil {
+				return nil, fmt.Errorf("entity %s constraint %s: %w", e.Name, constraint.Kind, err)
+			}
+			source := trace.EntityElement(e.Name)
+			if constraint.Target != "" {
+				source = trace.FieldElement(e.Name, constraint.Target)
+			}
+			capEntity.Constraints = append(capEntity.Constraints, capir.ExpressionRule{
+				Kind: constraint.Kind, Field: constraint.Target,
+				Expression: constraint.Expression, PHP: php,
+				Message: constraint.Message, Source: source,
+			})
 		}
 		if !capEntity.HasSemanticContent() {
 			continue
@@ -51,6 +82,7 @@ func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {
 			Type:     f.Type,
 			Required: f.Required,
 			Target:   f.Target,
+			Values:   append([]string(nil), f.Values...),
 			Strength: f.Strength,
 			OnDelete: f.OnDelete,
 		}
@@ -68,4 +100,23 @@ func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {
 	host := pattern.HostEntityFrom(e.Name, e.Label, fields, e.ListCols, e.FormFields)
 	host.Relations = relations
 	return host
+}
+
+func expressionFieldTypes(e bir.Entity) map[string]expression.Type {
+	out := make(map[string]expression.Type, len(e.Fields))
+	for _, field := range e.Fields {
+		out[field.Name] = expressionType(field.Type)
+	}
+	return out
+}
+
+func expressionType(fieldType string) expression.Type {
+	switch fieldType {
+	case "integer", "reference":
+		return expression.TypeInt
+	case "boolean":
+		return expression.TypeBool
+	default:
+		return expression.TypeString
+	}
 }

@@ -50,6 +50,7 @@ type HostField struct {
 	Type     string
 	Required bool
 	Target   string
+	Values   []string
 	Strength string
 	OnDelete string
 }
@@ -96,6 +97,9 @@ func DefaultRegistry() *Registry {
 	r.Register(CrudPattern{})
 	r.Register(MasterDetailPattern{})
 	r.Register(LookupPattern{})
+	r.Register(LifecyclePattern{})
+	r.Register(OwnershipPattern{})
+	r.Register(RBACPattern{})
 	return r
 }
 

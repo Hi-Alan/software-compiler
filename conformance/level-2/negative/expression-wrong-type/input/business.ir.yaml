@@ -1,0 +1,13 @@
+version: "0.2"
+app: { name: expression_wrong_type, title: Expression Wrong Type }
+entities:
+  - name: Line
+    label: Line
+    fields:
+      - { name: qty, type: integer }
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: qty
+        expression: 'qty > "0"'
+        message: invalid

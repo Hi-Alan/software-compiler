@@ -1,0 +1,13 @@
+version: "0.2"
+app: { name: invalid_expression, title: Invalid Expression }
+entities:
+  - name: Line
+    label: Line
+    fields:
+      - { name: qty, type: integer }
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: qty
+        expression: "missing > 0"
+        message: invalid

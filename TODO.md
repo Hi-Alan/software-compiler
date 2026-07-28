@@ -19,6 +19,15 @@
 
 ## MVP 之后
 
+## BM Spec Level 2 Core
+
+- [x] 冻结累计 Level 2 Profile 与 BIR 0.2
+- [x] master-detail 进入 Level 2 executable conformance
+- [x] 标量 CEL 静态检查、校验与只读计算字段投影
+- [x] lifecycle 状态机、迁移端点与 Vue 迁移操作
+- [x] ownership/RBAC 单调 OR 授权与 CurrentSubject 适配层
+- [x] Level 1/2 累计 conformance、MySQL 8 Laravel 验收与 Vue build
+
 - [ ] 通过 RFC + conformance 推进第二个端到端 Pattern
 - [ ] Presentation Spec / Interaction Pattern 接线（X6）
 - [ ] 评估 WASM Expand/Renderer 动态加载；不得阻塞 MVP 0.1

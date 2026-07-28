@@ -35,23 +35,23 @@ type Schema struct {
 
 // Table describes a DB table with semantic column types.
 type Table struct {
-	Name    string   `yaml:"name"`
-	Columns []Column `yaml:"columns"`
-	Indexes []Index  `yaml:"indexes,omitempty"`
+	Name    string           `yaml:"name"`
+	Columns []Column         `yaml:"columns"`
+	Indexes []Index          `yaml:"indexes,omitempty"`
 	Source  *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // Column types: id | string | enum | reference | timestamp
 type Column struct {
-	Name       string   `yaml:"name"`
-	Type       string   `yaml:"type"`
-	Nullable   bool     `yaml:"nullable"`
-	EnumValues []string `yaml:"enum_values,omitempty"`
-	RefTable   string   `yaml:"ref_table,omitempty"`
-	RefColumn  string   `yaml:"ref_column,omitempty"`
-	Field      string   `yaml:"field,omitempty"` // logical field name (for reference columns)
-	OnDelete   string   `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
-	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
+	Name       string           `yaml:"name"`
+	Type       string           `yaml:"type"`
+	Nullable   bool             `yaml:"nullable"`
+	EnumValues []string         `yaml:"enum_values,omitempty"`
+	RefTable   string           `yaml:"ref_table,omitempty"`
+	RefColumn  string           `yaml:"ref_column,omitempty"`
+	Field      string           `yaml:"field,omitempty"`     // logical field name (for reference columns)
+	OnDelete   string           `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
+	Source     *trace.SourceRef `yaml:"source,omitempty"`    // provenance: originating Entity.Field
 }
 
 // Index describes a table index.
@@ -72,38 +72,86 @@ type Resource struct {
 
 // ResourceField maps logical API names to physical columns.
 type ResourceField struct {
-	Name   string `yaml:"name"`
-	Column string `yaml:"column"`
-	Type   string `yaml:"type"` // string | enum | reference | id | timestamp
-	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
+	Name       string           `yaml:"name"`
+	Column     string           `yaml:"column"`
+	Type       string           `yaml:"type"` // string | enum | reference | id | timestamp
+	Computed   bool             `yaml:"computed,omitempty"`
+	Expression string           `yaml:"expression,omitempty"`
+	PHP        string           `yaml:"php,omitempty"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // ResourceRelation kinds: reference | collection
 type ResourceRelation struct {
-	Name     string `yaml:"name"`
-	Kind     string `yaml:"kind"`
-	Target   string `yaml:"target"`
-	FK       string `yaml:"fk"`
-	Strength string `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005)
-	OnDelete string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
-	Source   *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field/Relation
+	Name     string           `yaml:"name"`
+	Kind     string           `yaml:"kind"`
+	Target   string           `yaml:"target"`
+	FK       string           `yaml:"fk"`
+	Strength string           `yaml:"strength,omitempty"`  // lookup | master_detail (RFC-0005)
+	OnDelete string           `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
+	Source   *trace.SourceRef `yaml:"source,omitempty"`    // provenance: originating Entity.Field/Relation
 }
 
 // Endpoint describes a REST resource endpoint with structured validation.
 type Endpoint struct {
-	Resource   string             `yaml:"resource"`
-	Style      string             `yaml:"style"` // rest_resource
-	Path       string             `yaml:"path"`
-	Parameter  string             `yaml:"parameter"`
-	Actions    []string           `yaml:"actions"` // list, create, get, update, delete
-	Search     string             `yaml:"search,omitempty"`
-	Validation EndpointValidation `yaml:"validation"`
+	Resource    string             `yaml:"resource"`
+	Style       string             `yaml:"style"` // rest_resource
+	Path        string             `yaml:"path"`
+	Parameter   string             `yaml:"parameter"`
+	Actions     []string           `yaml:"actions"` // list, create, get, update, delete
+	Search      string             `yaml:"search,omitempty"`
+	Validation  EndpointValidation `yaml:"validation"`
+	Computed    []ExpressionRule   `yaml:"computed,omitempty"`
+	Constraints []ExpressionRule   `yaml:"constraints,omitempty"`
+	Lifecycle   *Lifecycle         `yaml:"lifecycle,omitempty"`
+	Permissions *PermissionPolicy  `yaml:"permissions,omitempty"`
 	// Sentinel row protection (lookup catalogs): rows whose SentinelColumn is
 	// truthy cannot be deleted, and their ProtectedColumn (display name)
 	// cannot be renamed via the maintenance endpoints.
-	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
-	ProtectedColumn string `yaml:"protected_column,omitempty"`
+	SentinelColumn  string           `yaml:"sentinel_column,omitempty"`
+	ProtectedColumn string           `yaml:"protected_column,omitempty"`
 	Source          *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
+}
+
+// ExpressionRule is a checked expression projected for the selected target.
+type ExpressionRule struct {
+	Kind       string           `yaml:"kind"`
+	Field      string           `yaml:"field,omitempty"`
+	Expression string           `yaml:"expression"`
+	PHP        string           `yaml:"php"`
+	Message    string           `yaml:"message,omitempty"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+type Lifecycle struct {
+	Field       string           `yaml:"field"`
+	Initial     string           `yaml:"initial"`
+	States      []string         `yaml:"states"`
+	Transitions []Transition     `yaml:"transitions"`
+	Source      *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+type Transition struct {
+	From   string `yaml:"from"`
+	To     string `yaml:"to"`
+	Action string `yaml:"action"`
+}
+
+type PermissionPolicy struct {
+	OwnershipField   string           `yaml:"ownership_field,omitempty"`
+	OwnershipActions []string         `yaml:"ownership_actions,omitempty"`
+	Roles            []RoleGrant      `yaml:"roles,omitempty"`
+	Source           *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+type RoleGrant struct {
+	Role    string        `yaml:"role"`
+	Actions []ActionGrant `yaml:"actions"`
+}
+
+type ActionGrant struct {
+	Action string `yaml:"action"`
+	Scope  string `yaml:"scope"`
 }
 
 // EndpointValidation holds create/update field constraints.
@@ -114,8 +162,8 @@ type EndpointValidation struct {
 
 // FieldConstraints is a field plus structured constraints.
 type FieldConstraints struct {
-	Field       string       `yaml:"field"`
-	Constraints []Constraint `yaml:"constraints"`
+	Field       string           `yaml:"field"`
+	Constraints []Constraint     `yaml:"constraints"`
 	Source      *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
@@ -135,59 +183,61 @@ type Constraint struct {
 
 // Menu describes a sidebar menu entry. Icon is an abstract key (e.g. entity).
 type Menu struct {
-	Title string `yaml:"title"`
-	Path  string `yaml:"path"`
-	Icon  string `yaml:"icon"`
+	Title  string           `yaml:"title"`
+	Path   string           `yaml:"path"`
+	Icon   string           `yaml:"icon"`
 	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // Page describes a frontend page.
 type Page struct {
-	Kind    string      `yaml:"kind"`
-	Entity  string      `yaml:"entity"`
-	Label   string      `yaml:"label"`
-	Path    string      `yaml:"path"`
-	API     string      `yaml:"api"`
-	Columns []PageCol   `yaml:"columns,omitempty"`
-	Fields  []PageField `yaml:"fields,omitempty"`
-	Search  string      `yaml:"search,omitempty"`
-	Source  *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
+	Kind      string           `yaml:"kind"`
+	Entity    string           `yaml:"entity"`
+	Label     string           `yaml:"label"`
+	Path      string           `yaml:"path"`
+	API       string           `yaml:"api"`
+	Columns   []PageCol        `yaml:"columns,omitempty"`
+	Fields    []PageField      `yaml:"fields,omitempty"`
+	Search    string           `yaml:"search,omitempty"`
+	Lifecycle *Lifecycle       `yaml:"lifecycle,omitempty"`
+	Source    *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // PageCol is a list column.
 type PageCol struct {
-	Name  string `yaml:"name"`
-	Label string `yaml:"label"`
-	Type  string `yaml:"type"`
+	Name   string           `yaml:"name"`
+	Label  string           `yaml:"label"`
+	Type   string           `yaml:"type"`
 	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // PageField is a form field. Types: string | enum | reference
 type PageField struct {
-	Name          string `yaml:"name"`
-	Label         string `yaml:"label"`
-	Type          string `yaml:"type"`
-	Required      bool   `yaml:"required"`
+	Name          string   `yaml:"name"`
+	Label         string   `yaml:"label"`
+	Type          string   `yaml:"type"`
+	Required      bool     `yaml:"required"`
+	Readonly      bool     `yaml:"readonly,omitempty"`
 	Values        []string `yaml:"values,omitempty"`
-	TargetAPI     string `yaml:"target_api,omitempty"`
-	TargetLabel   string `yaml:"target_label,omitempty"`
-	TargetDisplay string `yaml:"target_display,omitempty"`
+	TargetAPI     string   `yaml:"target_api,omitempty"`
+	TargetLabel   string   `yaml:"target_label,omitempty"`
+	TargetDisplay string   `yaml:"target_display,omitempty"`
 	// Lookup-dependent reveal (only meaningful for reference fields whose
 	// target is a lookup catalog). RevealField names a sibling string field
 	// shown/required when the chosen catalog row is a sentinel. SortField and
 	// SentinelField carry the catalog's ordering/sentinel column names so the
 	// selector can sort options and detect the sentinel client-side.
-	RevealField   string `yaml:"reveal_field,omitempty"`
-	RevealLabel   string `yaml:"reveal_label,omitempty"`
-	SortField     string `yaml:"sort_field,omitempty"`
-	SentinelField string `yaml:"sentinel_field,omitempty"`
+	RevealField   string           `yaml:"reveal_field,omitempty"`
+	RevealLabel   string           `yaml:"reveal_label,omitempty"`
+	SortField     string           `yaml:"sort_field,omitempty"`
+	SentinelField string           `yaml:"sentinel_field,omitempty"`
 	Source        *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // API describes a frontend API client.
 type API struct {
-	Name   string `yaml:"name"`
-	Entity string `yaml:"entity"`
-	Base   string `yaml:"base"`
+	Name   string           `yaml:"name"`
+	Entity string           `yaml:"entity"`
+	Base   string           `yaml:"base"`
 	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }

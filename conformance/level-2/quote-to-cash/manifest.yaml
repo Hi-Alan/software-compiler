@@ -1,190 +1,51 @@
-# Level 2 conformance manifest — quote-to-cash
-# Status: pending — RFC-0001/0005 已 accept；可执行 golden 仍待 Expand/schema
-# Source Model: examples/quote-to-cash/business.model.yaml
-# Source IR:   examples/quote-to-cash/business.ir.normalized.yaml
-# L1 baseline: examples/quote-to-cash/business.ir.yaml
-
-version: "0.1"
+version: "0.2"
 level: 2
 case: quote-to-cash
-spec_version: "0.1.0-draft"
-status: pending
-source_model: examples/quote-to-cash/business.model.yaml
-source_ir: examples/quote-to-cash/business.ir.normalized.yaml
+spec_version: "0.2.0-draft"
+status: executable
+profile: spec/level-2-profile.md
 
 tests:
-  # --- Kernel ---
-  - id: kernel.field.money
-    type: well-formedness
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    expect: pass
-    corpus: [OD-02, SF-02, EN-02]
-    spec: spec/02-kernel.md#24-字段类型-fieldtype
-    notes: Product.list_price, Quote.grand_total 等 money 字段
-
   - id: kernel.relation.ownership_strength
     type: expansion
     status: pass
-    input: examples/quote-to-cash/business.ir.normalized.yaml
     golden: conformance/level-2/quote-to-cash/expected
-    expect:
-      Quote.lines.strength: master_detail
-      OrderLine.order.strength: master_detail
-    corpus: [SF-03, EN-04]
-    spec: spec/02-kernel.md#25-关系-relation
-
-  - id: kernel.entity.display_field
-    type: well-formedness
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    expect:
-      Quote.display: quote_number
-      SalesOrder.display: order_number
-    corpus: [OD-43]
-    spec: spec/02-kernel.md#25-关系-relation
-
-  # --- Patterns (结构 + 权限) ---
   - id: pattern.master_detail
-    type: expansion
+    type: generated_target
     status: pass
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    golden: conformance/level-2/quote-to-cash/expected
-    entities: [Quote, SalesOrder, Invoice]
-    expect_actions: [list, create, get, update, delete]
     expect_child_cascade: true
-    corpus: [OD-06, DL-08, SF-03]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  - id: pattern.lifecycle
-    type: expansion
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [Quote, SalesOrder]
-    expect_states:
-      Quote: [draft, pending_approval, sent, won, lost]
-      SalesOrder: [draft, pending_approval, confirmed, cancelled]
-    corpus: [OD-20, DL-20]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  - id: pattern.ownership
-    type: expansion
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [Quote, SalesOrder, Customer]
-    expect_predicate: "owner == current_user"
-    corpus: [SF-06]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  - id: pattern.org_scope.manager_read
-    type: projection
-    rule: 12
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    role: sales_manager
-    expect_can_read: "sales_org in current_user.managed_orgs"
-    corpus: [OD-31, WD-31]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  - id: pattern.sharing.assistant_read
-    type: projection
-    rule: 13
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    role: sales_assistant
-    expect_can_read: "shared_with.exists(u, u == current_user)"
-    via: RecordShare
-    corpus: [PD-32, SF-23]
-    spec: spec/appendix-b-open-decisions.md
-
-  - id: pattern.org_scope.manager_subtree
-    type: projection
-    rule: 12
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    role: sales_manager
-    expect_can_read: "customer.owner in subtree(current_user)"
-    corpus: [OD-31, WD-31]
-    spec: theory/mda/01-ocl-expression.md#4-闭包缺口注入有界纯函数
-    notes: SRA L3-P 权限传导；用注入有界纯函数 subtree 替代 OCL closure
-
-  - id: pattern.rbac.general_manager_read
-    type: projection
-    rule: 14
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    role: general_manager
-    expect_can_read: all_within_tenant
-    corpus: [EP-13]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  - id: pattern.field_security.cost_price
-    type: projection
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entity: Product
-    field: cost_price
-    expect_readable_by: [finance, general_manager]
-    corpus: [SF-20, WD-32]
-    spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
-
-  # --- Expression ---
   - id: expr.validation.qty_positive
-    type: well-formedness
-    rule: 11
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [QuoteLine, OrderLine, InvoiceLine]
-    expect_expression: "qty > 0"
-    expect_diagnostic_on_violation: EXPR-TYPE-001
-    corpus: [OD-10, SF-12]
-    spec: spec/04-expressions.md#34-使用挂点use-sites
-
+    type: generated_target
+    status: pass
+    expect_diagnostic_on_invalid_model: EXPR-TYPE-001
   - id: expr.computed.line_total_readonly
-    type: projection
-    rule: 11
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [QuoteLine, OrderLine]
-    field: line_total
-    expect:
-      computed: "qty * unit_price"
-      editable: false
-      frontend_projection: readonly
-      backend_projection: derived_on_write
-    corpus: [SF-11, SN-10]
-    spec: spec/04-expressions.md#2-abstract-syntax
+    type: generated_target
+    status: pass
+    expression: "qty * unit_price"
+  - id: pattern.lifecycle.quote
+    type: generated_target
+    status: pass
+    states: [draft, pending_approval, sent, won, lost]
+  - id: permission.ownership
+    type: generated_target
+    status: pass
+    actions: [read, update, delete]
+  - id: permission.rbac_wide
+    type: generated_target
+    status: pass
+    role: general_manager
+    scope: all_within_tenant
+  - id: permission.composition_algebra
+    type: generated_target
+    status: pass
+    model: monotone_relaxation
+    record_grants: [ownership, rbac_wide]
 
-  - id: expr.aggregate.grand_total
-    type: well-formedness
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [Quote, SalesOrder]
-    expect_expression: "grand_total == lines.map(l, l.line_total).sum()"
-    corpus: [SF-13, OD-09a]
-    spec: spec/04-expressions.md#2-abstract-syntax
-
-  - id: expr.collection.all_positive_lines
-    type: well-formedness
-    rule: 11
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [QuoteLine, OrderLine, InvoiceLine]
-    expect_expression: "lines.all(l, l.qty > 0)"
-    expect_diagnostic_on_violation: EXPR-TYPE-001
-    corpus: [OD-10, SF-12]
-    spec: spec/04-expressions.md#2-abstract-syntax
-    notes: 不变量语义对齐 OCL inv（CEL all 宏）；门控谓词仅当 master_detail 边
-
-  - id: expr.invariant.lines_positive
-    type: well-formedness
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [SalesOrder]
-    expect_constraint:
-      kind: invariant
-      target: SalesOrder
-      expression: "lines.all(l, l.qty > 0)"
-    corpus: [OD-10, SF-12]
-    spec: spec/02-kernel.md#26-约束-constraint
-
-  - id: expr.permission.composition_algebra
-    type: expansion
-    input: examples/quote-to-cash/business.ir.normalized.yaml
-    entities: [Quote, SalesOrder]
-    expect_model: monotone_relaxation
-    predicates: [ownership, sharing, org_scope, rbac]
-    matrix: conformance/level-2/quote-to-cash/permission-matrix.yaml
-    rfc: docs/rfcs/RFC-0001-permission-composition-algebra.md
-    corpus: [SF-20, OD-32, SN-20]
-    spec: spec/03-patterns.md#321-permission-composition-specified--rfc-0001
-    status: pending_expand
-    notes: |
-      RFC-0001 accepted. Executable after Level 2 Expand Pass.
-      Matrix encodes quote-to-cash rules 7/12/13/14.
+excluded:
+  - org-scope
+  - sharing
+  - field-security
+  - permission-propagation
+  - aggregate-cel
+  - approval
+  - presentation-spec

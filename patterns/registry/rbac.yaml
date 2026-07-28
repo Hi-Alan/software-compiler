@@ -1,235 +1,64 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
+spec_version: "0.2"
 name: rbac
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
+version: "0.2.0-draft"
+status: specified-core
+normative_status: level-2-must
 layer: business
 category: access
 conformance_level: 2
-evidence_strength: strong
 
 intent: >-
-  Give the host entity an L1 role × action matrix (extensible action vocabulary)
-  with optional record-scope modifiers (e.g. all_within_tenant). Object/action
-  axis is orthogonal to ownership/org-scope/sharing record predicates; wide
-  rbac grants compose via monotone OR (RFC-0001). SRA L1 system context.
+  Declare a role-by-action allow matrix. Standard grants object permission;
+  all_within_tenant additionally contributes a wide record grant.
 
 params:
   roles:
-    type: list
+    type: array
     required: true
-    description: Non-empty list of { role, actions }.
+    min_items: 1
     item:
-      role:
-        type: string
-        required: true
-        description: L1 role name (Bouncer/group mapping is Target concern).
-      actions:
-        type: map
-        required: true
-        description: >-
-          Action name → scope modifier. Modifier may be standard (default),
-          true, or all_within_tenant. Action keys must be ⊆ host registered
-          action vocabulary (crud/lifecycle/approval injections allowed).
+      type: object
+      required: [role, actions]
+      fields:
+        role: { type: string, min_length: 1 }
+        actions:
+          type: map
+          key: host_action
+          value:
+            enum: [standard, all_within_tenant]
 
 requires:
-  - subject: host
-    kind: entity
-    diagnostic: PAT-003
-  - subject: params.roles
-    constraint:
-      op: non_empty_list
-    diagnostic: PAT-002
-  - subject: params.roles[].actions
-    constraint:
-      op: keys_subseteq_host_registered_actions
-    diagnostic: PAT-003
-
-render_touches:
-  grants: [object_level, record_level_optional]
-  grant_compose: [monotone_or]
-  semantic_paths:
-    - capability_ir.entities[].grants[]
-    - capability_ir.entities[].access_matrix[]
-    - backend_ir.policies / bouncer roles
+  - role names MUST be unique
+  - action keys MUST be members of the host action vocabulary
+  - scopes MUST be standard or all_within_tenant
 
 expansion:
-  input: business_ir.entity
-  output: capability_ir.entity
   deterministic: true
-  idempotence_scope: same_input_fragment
-  resolution:
-    action_vocabulary: host_registered_actions
-    default_scope: standard
-  operations:
-    - op: inject_object_access_matrix
-      entity: host
-      from: params.roles
-    - op: inject_record_grant
-      entity: host
-      when: "action_scope == all_within_tenant"
-      name: "rbac:{role}"
-      predicate: within_current_tenant
-      actions: [resolved_action]
-      compose: monotone_relaxation
-      evidence: [RFC-0001]
+  output:
+    - capability_ir.entities[].permissions.roles
+    - backend_ir.endpoints[].permissions.roles
+
+runtime:
+  object_permission: role contains action
+  standard_record_grant: false
+  all_within_tenant_record_grant: true
+  compose: monotone_or
 
 invariants:
-  - op: action_keys_subseteq_host_vocabulary
-  - op: standard_scope_does_not_bypass_record_predicates_by_default
-  - op: compose_is_monotone_or_for_wide_grants
-  - op: does_not_substitute_field_security
-  - op: does_not_expand_org_via
-  - op: repeated_expansion_equals
-    scope: same_input_fragment
-
-composition:
-  order: access
-  generates_crud_actions: false
-  rules:
-    - with: crud
-      effect: crud_actions_enter_rbac_vocabulary
-    - with: lifecycle
-      effect: transition_actions_may_enter_rbac_vocabulary
-      evidence: [EN-30, DL-31]
-    - with: approval
-      effect: routing_orthogonal_approve_action_requires_rbac
-      evidence: [WD-23]
-    - with: ownership
-      effect: object_axis_orthogonal_record_predicates_or_with_wide_grant
-      evidence: [RFC-0001, SF-24]
-    - with: org-scope
-      effect: object_axis_orthogonal_record_predicates_or_with_wide_grant
-      evidence: [RFC-0001, SF-24]
-    - with: sharing
-      effect: object_axis_orthogonal_record_predicates_or_with_wide_grant
-      evidence: [RFC-0001, G10]
-    - with: field-security
-      effect: field_axis_orthogonal_to_object_rbac
-      evidence: [SF-24]
-
-proposed_interactions:
-  - with: sra
-    semantic: >-
-      Rbac is SRA L1 (system role × action). Optional Target pipelines
-      (RoleGrantSource / BouncerGrantSource) implement the matrix; wide grants
-      OR with ownership/org-scope under RFC-0001. Full SRA L2/L3 not required.
-    status: informative
-    see: theory/SRA.md
-
-unspecified:
-  - topic: conjunction_point_standard_vs_record
-    reason: Target policy must define where object rbac meets record predicates.
-  - topic: additional_scope_modifiers
-    reason: e.g. all_within_company — not in Level 2 core.
-  - topic: menu_or_process_security
-    evidence: [EP-14]
-    reason: UI-face authorization extension.
-  - topic: security_domain_grouping
-    evidence: [WD-30, EN-31]
-    reason: Coordinate with field-security parameter space.
+  - unknown_actions_rejected
+  - deny_and_revoke_rejected
+  - grants_never_tighten_existing_access
+  - repeated_expansion_equals
 
 diagnostics:
-  - code: PAT-001
-    severity: error
-    condition: pattern_name_not_registered
-  - code: PAT-002
-    severity: error
-    condition: roles_missing_or_empty_or_actions_invalid
-  - code: PAT-003
-    severity: error
-    condition: action_not_in_host_vocabulary_or_host_invalid
-  - code: PAT-PERM-001
-    severity: error
-    condition: rbac_claims_to_tighten_existing_grants
-  - code: PAT-INV-001
-    severity: error
-    condition: post_expansion_invariant_failed
+  invalid_params: PAT-002
+  invalid_action: PAT-003
+  deny_or_revoke: PAT-PERM-001
 
-schema_extensions:
-  status: proposed
-  capability_ir:
-    entity:
-      optional:
-        - access_matrix:
-            item_required: [role, action, scope]
-        - grants:
-            item_required: [name, predicate, actions, compose]
-            rbac_wide_example:
-              name: "rbac:general_manager"
-              predicate: within_current_tenant
-              actions: [read]
-              compose: monotone_or
-
-examples:
-  - name: quote_general_manager_tenant_read
-    host:
-      name: Quote
-      registered_actions: [read, create, update, delete]
-    instance:
-      name: rbac
-      params:
-        roles:
-          - role: general_manager
-            actions: { read: all_within_tenant }
-    expected_candidate_capability_ir:
-      entity: Quote
-      patterns: [rbac]
-      access_matrix:
-        - { role: general_manager, action: read, scope: all_within_tenant }
-      grants:
-        - name: "rbac:general_manager"
-          predicate: within_current_tenant
-          actions: [read]
-          compose: monotone_or
-
-  - name: sales_object_create_standard
-    host:
-      name: Quote
-      registered_actions: [read, create, update, delete]
-    instance:
-      name: rbac
-      params:
-        roles:
-          - role: sales
-            actions: { create: standard, read: standard, update: standard }
-    expected_candidate_capability_ir:
-      entity: Quote
-      access_matrix:
-        - { role: sales, action: create, scope: standard }
-        - { role: sales, action: read, scope: standard }
-        - { role: sales, action: update, scope: standard }
-      note: >-
-        standard scope does not inject a tenant-wide record grant; record
-        visibility still depends on ownership/org-scope/sharing.
-
-  - name: not_org_scope_via_rbac
-    note: >-
-      Do not use rbac alone for "manager sees department quotes". That is
-      org-scope; rbac at most assigns the sales_manager role.
-    non_example:
-      incorrect:
-        rbac:
-          roles:
-            - role: sales_manager
-              actions: { read: true }
-      correct_direction: >-
-        org-scope with sales_org in managed_orgs; optional rbac role grant
-        separate from the record predicate.
-
-  - name: not_multi_dept_task_as_roles
-    note: >-
-      Designing/executing/inspecting departments on one task are SRA L2 org
-      edges, not rbac role names.
-    non_example:
-      incorrect:
-        rbac:
-          roles:
-            - { role: design_dept, actions: { update: true } }
-            - { role: exec_dept, actions: { update: true } }
-            - { role: inspect_dept, actions: { approve: true } }
-      correct_direction: >-
-        See docs/patterns/org-scope.md non-example (multi-dept task) and
-        theory/SRA.md L2 org edges.
+excluded:
+  - deny
+  - revoke
+  - org_scope
+  - sharing
+  - field_security
+  - permission_propagation

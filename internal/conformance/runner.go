@@ -20,6 +20,7 @@ import (
 type Options struct {
 	SuiteDir     string
 	TemplatesDir string
+	Level        int // 0 means the implementation's claimed level
 }
 
 // Report summarizes successful executable gates.
@@ -29,7 +30,7 @@ type Report struct {
 	Checks      []string
 }
 
-// Run executes all Level 1 positive, negative, warning, golden, and
+// Run executes cumulative Level 1..N positive, negative, golden, and
 // determinism gates.
 func Run(opts Options) (*Report, error) {
 	if opts.SuiteDir == "" {
@@ -38,9 +39,15 @@ func Run(opts Options) (*Report, error) {
 	if opts.TemplatesDir == "" {
 		opts.TemplatesDir = "templates"
 	}
+	if opts.Level == 0 {
+		opts.Level = buildinfo.ConformanceLevel
+	}
+	if opts.Level != 1 && opts.Level != 2 {
+		return nil, fmt.Errorf("conformance level must be 1 or 2")
+	}
 	report := &Report{
 		SpecVersion: buildinfo.SpecVersion,
-		Level:       buildinfo.ConformanceLevel,
+		Level:       opts.Level,
 	}
 	recordPass := func(name string) {
 		report.Checks = append(report.Checks, name)
@@ -130,7 +137,70 @@ func Run(opts Options) (*Report, error) {
 		return report, confError("positive.determinism", err)
 	}
 	recordPass("positive.determinism")
+	if opts.Level >= 2 {
+		if err := runLevel2(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
 	return report, nil
+}
+
+func runLevel2(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "quote-to-cash")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return confError("level2.normalize", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business); err != nil {
+		return confError("level2.normalize", err)
+	}
+	recordPass("level2.normalize")
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("level2.expand", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("level2.expand", err)
+	}
+	recordPass("level2.expand")
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("level2.projection", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return confError("level2.backend_projection", err)
+	}
+	recordPass("level2.backend_projection")
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return confError("level2.frontend_projection", err)
+	}
+	recordPass("level2.frontend_projection")
+	if err := compareDiagnosticsFile(filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics); err != nil {
+		return confError("level2.diagnostics", err)
+	}
+	recordPass("level2.diagnostics")
+
+	negativeRoot := filepath.Join(opts.SuiteDir, "level-2", "negative")
+	if err := runDiagnosticCases(negativeRoot, true, opts.TemplatesDir, recordPass); err != nil {
+		return err
+	}
+	if err := runInvalidInputNoPublish(
+		filepath.Join(negativeRoot, "invalid-expression", "input"),
+		opts.TemplatesDir,
+	); err != nil {
+		return confError("level2.negative.no_publish", err)
+	}
+	recordPass("level2.negative.no_publish")
+	if err := runDeterminism(inputDir, opts.TemplatesDir); err != nil {
+		return confError("level2.determinism", err)
+	}
+	recordPass("level2.determinism")
+	return nil
 }
 
 func runInvalidInputNoPublish(inputDir, templatesDir string) error {

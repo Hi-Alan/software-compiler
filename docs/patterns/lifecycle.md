@@ -1,6 +1,6 @@
 # Lifecycle Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: `specified-core`；Level 2 冻结 `field/states/initial/transitions`，`field_rules` 仍为后续提案
 > Registry entry: [`patterns/registry/lifecycle.yaml`](../../patterns/registry/lifecycle.yaml)  
 > Scope: Business Pattern / behavioral / proposed Level 2
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
@@ -36,7 +37,7 @@ type Result struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
-// CheckResult is the BM Spec Level 1 result before Target lowering.
+// CheckResult is the BM Spec result before Target lowering.
 type CheckResult struct {
 	Business    *bir.Document
 	Capability  *capir.Document
@@ -148,7 +149,7 @@ func ExpandOnly(inputDir string) (*capir.Document, error) {
 	return result.Capability, nil
 }
 
-// Check executes the BM Spec Level 1 Normalize, relation validation, and
+// Check executes BM Spec Normalize, relation validation, and
 // Pattern Expand stages without Target lowering or rendering.
 func Check(inputDir string) (*CheckResult, error) {
 	result := &CheckResult{}
@@ -166,13 +167,29 @@ func Check(inputDir string) (*CheckResult, error) {
 	result.enrichment = enrichment
 	capability, err := pass.ExpandPass(result.Business, pattern.DefaultRegistry())
 	if err != nil {
-		return result, fmt.Errorf("expand: %w", err)
+		item := passDiagnostic(err)
+		result.Diagnostics = append(result.Diagnostics, item)
+		return result, &diagnostic.Error{Diagnostics: result.Diagnostics}
 	}
 	result.Capability = capability
 	return result, nil
 }
 
-// Normalize strictly parses Business IR and applies all Level 1 defaults.
+var passDiagnosticCode = regexp.MustCompile(`\(([A-Z][A-Z0-9-]+)\)`)
+
+func passDiagnostic(err error) diagnostic.Diagnostic {
+	code := "PROC-002"
+	matches := passDiagnosticCode.FindAllStringSubmatch(err.Error(), -1)
+	if len(matches) != 0 {
+		code = matches[len(matches)-1][1]
+	}
+	return diagnostic.Diagnostic{
+		Code: code, Severity: diagnostic.SeverityError,
+		Message: err.Error(), Location: "$",
+	}
+}
+
+// Normalize strictly parses Business IR and applies versioned defaults.
 func Normalize(inputDir string) (*NormalizeResult, error) {
 	result := &NormalizeResult{}
 	doc, diagnostics, err := bir.LoadFromDirWithDiagnostics(inputDir)

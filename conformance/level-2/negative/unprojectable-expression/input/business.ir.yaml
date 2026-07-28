@@ -1,0 +1,9 @@
+version: "0.2"
+app: { name: unprojectable_expression, title: Unprojectable Expression }
+entities:
+  - name: Line
+    label: Line
+    fields:
+      - { name: qty, type: integer }
+      - { name: total, type: integer, computed: "qty > 0 ? qty : 0", editable: false }
+    patterns: [crud]

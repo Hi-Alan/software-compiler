@@ -6,7 +6,7 @@
 #   - line 回指父的 reference 同步标注 strength: master_detail 且必填
 #   - 弱引用（Customer / Product）保持默认 lookup，不级联
 
-version: "0.1"
+version: "0.2"
 app:
   name: quote_to_cash
   title: 报价转订单
@@ -58,9 +58,10 @@ entities:
       - { name: quote_number, type: string, label: 报价单号 }
       - { name: customer, type: reference, target: Customer, required: true, label: 客户 }
       - { name: grand_total, type: string, label: 合计 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
       - name: state
         type: enum
-        values: [draft, sent, won, lost]
+        values: [draft, pending_approval, sent, won, lost]
         label: 状态
     relations:
       - name: lines
@@ -75,6 +76,43 @@ entities:
           parent_field: quote
           line_order_field: seq
           cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, pending_approval, sent, won, lost]
+          initial: draft
+          transitions:
+            - { from: draft, to: pending_approval, action: submit }
+            - { from: pending_approval, to: sent, action: approve }
+            - { from: sent, to: won, action: mark_won }
+            - { from: sent, to: lost, action: mark_lost }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, submit, approve, mark_won, mark_lost]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                submit: standard
+                approve: standard
+                mark_won: standard
+                mark_lost: standard
+            - role: general_manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                submit: all_within_tenant
+                approve: all_within_tenant
+                mark_won: all_within_tenant
+                mark_lost: all_within_tenant
     list_columns: [quote_number, customer, grand_total, state]
     form_fields: [quote_number, customer, grand_total, state]
 
@@ -88,9 +126,13 @@ entities:
         label: 报价单
         strength: master_detail
       - { name: product, type: reference, target: Product, required: true, label: 商品 }
-      - { name: qty, type: string, required: true, label: 数量 }
-      - { name: unit_price, type: string, label: 单价 }
-      - { name: line_total, type: string, label: 行金额 }
+      - { name: qty, type: integer, required: true, label: 数量 }
+      - { name: unit_price, type: integer, required: true, label: 单价 }
+      - name: line_total
+        type: integer
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
       - { name: seq, type: integer, label: 行序 }
     patterns:
       - crud
@@ -98,6 +140,11 @@ entities:
         params:
           line_order_field: seq
     list_columns: [seq, quote, product, qty, unit_price, line_total]
+    constraints:
+      - kind: validation
+        target: qty
+        expression: "qty > 0"
+        message: 数量必须大于零
     form_fields: [quote, product, qty, unit_price, line_total, seq]
 
   - name: SalesOrder

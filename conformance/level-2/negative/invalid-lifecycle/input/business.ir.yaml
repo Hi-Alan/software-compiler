@@ -1,0 +1,14 @@
+version: "0.2"
+app: { name: invalid_lifecycle, title: Invalid Lifecycle }
+entities:
+  - name: Quote
+    label: Quote
+    fields:
+      - { name: state, type: enum, values: [draft, sent] }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, sent]
+          transitions: []

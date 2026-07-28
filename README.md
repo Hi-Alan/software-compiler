@@ -27,7 +27,7 @@ Backend / Frontend / …
 | [MANIFESTO.md](MANIFESTO.md) / [PHILOSOPHY.md](PHILOSOPHY.md) | 宣言与设计原则 |
 | [Intro.md](Intro.md) | 叙事导读 |
 | [theory/](theory/README.md) | 理论体系与术语表 |
-| [spec/](spec/README.md) | BM Spec（Level 1 specified draft） |
+| [spec/](spec/README.md) | BM Spec（Level 1/2 executable draft） |
 | [corpus/](corpus/README.md) | 语料库 |
 | [packages/](packages/README.md) | SRA 等旁路运行时（独立于编译器权限 MVP） |
 | [docs/mvp/ir-mvp.md](docs/mvp/ir-mvp.md) | Dual IR 与 Pass 细节 |
@@ -37,7 +37,9 @@ Backend / Frontend / …
 ## 快速开始（当前 MVP）
 
 **范围：** 手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL。  
-**不做：** Domain DSL / Parser、权限、工作流、AI Pass、Presentation Spec / Interaction Pattern 接线。
+**Level 2 核心：** BIR 0.2、master-detail、受限 CEL 校验/计算字段、
+lifecycle、ownership/RBAC；org-scope、sharing、field-security、approval、
+Presentation Spec / Interaction Pattern 接线仍不做。
 
 ```bash
 go run ./cmd/scc validate examples/crm
@@ -84,4 +86,6 @@ SoftwareCompiler/
 └── docs/mvp/
 ```
 
-当前 MVP 仅实现 Pattern：`crud`。更多 Pattern 与呈现接线见 theory / spec / corpus。
+当前 Level 2 MVP 实现 `crud`、`master-detail`、`lifecycle`、`ownership`
+与 `rbac`；`lookup` 作为显式 extension 保留。更多 Pattern 与呈现接线见
+theory / spec / corpus。

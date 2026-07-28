@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/expression"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
@@ -16,6 +17,7 @@ var allowedFieldTypes = map[string]bool{
 	"reference": true,
 	"integer":   true,
 	"boolean":   true,
+	"principal": true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -36,7 +38,7 @@ func Validate(doc *Document) error {
 	return nil
 }
 
-// ValidateDiagnostics checks all Level 1 well-formedness rules in source order.
+// ValidateDiagnostics checks versioned Business IR well-formedness in source order.
 func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	var diagnostics []diagnostic.Diagnostic
 	// cur is the Business IR element currently being validated. Diagnostics
@@ -63,9 +65,9 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	}
 	if doc.Version == "" {
 		add("KERN-007", diagnostic.SeverityError, "version", "version is required")
-	} else if doc.Version != "0.1" {
+	} else if doc.Version != "0.1" && doc.Version != "0.2" {
 		add("PROC-001", diagnostic.SeverityError, "version",
-			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1)", doc.Version))
+			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2)", doc.Version))
 	}
 	if doc.App.Name == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.name", "app.name is required")
@@ -116,6 +118,11 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				add("PAT-001", diagnostic.SeverityError, path+".patterns",
 					fmt.Sprintf("unsupported pattern %q (allowed: %s)", p, allowed))
 			}
+			if doc.Version == "0.1" && (p != "crud" || len(pref.Params) != 0) {
+				add("PROC-001", diagnostic.SeverityError,
+					fmt.Sprintf("%s.patterns[%d]", path, j),
+					fmt.Sprintf("pattern %q requires Business IR version 0.2", p))
+			}
 		}
 		if len(e.Fields) == 0 {
 			add("KERN-007", diagnostic.SeverityError, path+".fields", "fields must not be empty")
@@ -140,7 +147,12 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 			}
 			if !allowedFieldTypes[f.Type] {
 				add("KERN-009", diagnostic.SeverityError, fp+".type",
-					fmt.Sprintf("unsupported field type %q (allowed: string, enum, reference)", f.Type))
+					fmt.Sprintf("unsupported field type %q", f.Type))
+			}
+			if doc.Version == "0.1" && allowedFieldTypes[f.Type] &&
+				f.Type != "string" && f.Type != "enum" && f.Type != "reference" {
+				add("PROC-001", diagnostic.SeverityError, fp+".type",
+					fmt.Sprintf("field type %q requires Business IR version 0.2", f.Type))
 			}
 			if f.Type == "enum" && len(f.Values) == 0 {
 				add("KERN-004", diagnostic.SeverityError, fp+".values", "enum requires at least one value")
@@ -170,6 +182,29 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 			} else if f.Type != "reference" && f.Target != "" {
 				add("KERN-009", diagnostic.SeverityError, fp+".target",
 					"target is only valid for reference fields")
+			}
+			if f.Computed != "" {
+				if doc.Version != "0.2" {
+					add("PROC-001", diagnostic.SeverityError, fp+".computed",
+						"computed fields require Business IR version 0.2")
+				}
+				if f.Editable == nil || *f.Editable {
+					add("KERN-009", diagnostic.SeverityError, fp+".editable",
+						"computed field must explicitly declare editable: false")
+				}
+			} else if f.Editable != nil {
+				add("KERN-009", diagnostic.SeverityError, fp+".editable",
+					"editable is only valid for computed fields")
+			}
+			if f.Type == "principal" {
+				if f.Target != "" || len(f.Values) != 0 {
+					add("KERN-009", diagnostic.SeverityError, fp,
+						"principal fields cannot declare target or values")
+				}
+			}
+			if doc.Version == "0.1" && (f.Strength != "" || f.OnDelete != "") {
+				add("PROC-001", diagnostic.SeverityError, fp,
+					"relation strength and on_delete require Business IR version 0.2")
 			}
 			if f.Target != "" && !entityNamePattern.MatchString(f.Target) {
 				add("KERN-006", diagnostic.SeverityError, fp+".target",
@@ -216,7 +251,13 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 						fmt.Sprintf("relation target %q must be PascalCase", r.Target))
 				}
 			}
+			if doc.Version == "0.1" && (r.Strength != "" || r.OnDelete != "") {
+				add("PROC-001", diagnostic.SeverityError, rp,
+					"relation strength and on_delete require Business IR version 0.2")
+			}
 		}
+
+		validateExpressions(doc.Version, e, path, fieldNames, add, cur)
 
 		checkHints := func(key string, values []string) {
 			seen := map[string]bool{}
@@ -259,6 +300,84 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	validateLookup(doc, add, cur)
 
 	return diagnostics
+}
+
+func validateExpressions(
+	version string,
+	entity Entity,
+	path string,
+	fieldNames map[string]bool,
+	add func(string, diagnostic.Severity, string, string),
+	cur *trace.SourceRef,
+) {
+	if len(entity.Constraints) != 0 && version != "0.2" {
+		add("PROC-001", diagnostic.SeverityError, path+".constraints",
+			"constraints require Business IR version 0.2")
+	}
+	fieldTypes := map[string]expression.Type{}
+	for _, field := range entity.Fields {
+		switch field.Type {
+		case "integer", "reference":
+			fieldTypes[field.Name] = expression.TypeInt
+		case "boolean":
+			fieldTypes[field.Name] = expression.TypeBool
+		default:
+			fieldTypes[field.Name] = expression.TypeString
+		}
+	}
+	for i, field := range entity.Fields {
+		if field.Computed == "" || version != "0.2" {
+			continue
+		}
+		*cur = *trace.FieldElement(entity.Name, field.Name)
+		if field.Type != "integer" && field.Type != "string" && field.Type != "boolean" {
+			add("EXPR-TYPE-001", diagnostic.SeverityError,
+				fmt.Sprintf("%s.fields[%d].computed", path, i),
+				"computed fields must have scalar integer, string, or boolean type")
+			continue
+		}
+		if _, err := expression.Compile(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {
+			addExpressionError(err, fmt.Sprintf("%s.fields[%d].computed", path, i), add)
+		}
+	}
+	for i, constraint := range entity.Constraints {
+		location := fmt.Sprintf("%s.constraints[%d]", path, i)
+		*cur = *trace.EntityElement(entity.Name)
+		if constraint.Kind != "validation" && constraint.Kind != "invariant" {
+			add("KERN-009", diagnostic.SeverityError, location+".kind",
+				"constraint kind must be validation or invariant")
+		}
+		if constraint.Kind == "validation" {
+			if constraint.Target == "" || !fieldNames[constraint.Target] {
+				add("KERN-003", diagnostic.SeverityError, location+".target",
+					"validation target must name a field on the entity")
+			} else {
+				*cur = *trace.FieldElement(entity.Name, constraint.Target)
+			}
+		} else if constraint.Target != "" {
+			add("KERN-009", diagnostic.SeverityError, location+".target",
+				"invariant must not declare target")
+		}
+		if strings.TrimSpace(constraint.Message) == "" {
+			add("KERN-007", diagnostic.SeverityError, location+".message",
+				"constraint message is required")
+		}
+		if _, err := expression.Compile(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
+			addExpressionError(err, location+".expression", add)
+		}
+	}
+}
+
+func addExpressionError(
+	err error,
+	location string,
+	add func(string, diagnostic.Severity, string, string),
+) {
+	code := "EXPR-TYPE-001"
+	if exprErr, ok := err.(*expression.Error); ok {
+		code = exprErr.Code
+	}
+	add(code, diagnostic.SeverityError, location, err.Error())
 }
 
 // validateRelationStrength enforces RFC-0005 relation ownership strength rules.
@@ -359,14 +478,13 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 					fmt.Sprintf("master collection %s.%s is master_detail but detail back-reference %s.%s has strength=%s (must be master_detail)",
 						e.Name, r.Name, detail.Name, back.Name, eff(back.Strength)))
 			}
-		if !back.Required {
-			add("PAT-003", diagnostic.SeverityError,
-				fmt.Sprintf("entities[%d].fields[%d]", di, backIdx),
-				fmt.Sprintf("master-detail parent reference %s.%s must be required", detail.Name, back.Name))
+			if !back.Required {
+				add("PAT-003", diagnostic.SeverityError,
+					fmt.Sprintf("entities[%d].fields[%d]", di, backIdx),
+					fmt.Sprintf("master-detail parent reference %s.%s must be required", detail.Name, back.Name))
+			}
 		}
 	}
-}
-
 }
 
 // validateLookup enforces lookup-pattern structural rules:

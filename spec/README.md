@@ -1,6 +1,6 @@
 # Business Model Specification
 
-> **Status:** Draft — Level 1 specified (`v0.1.0-draft`)
+> **Status:** Draft — Level 1/2 executable profiles specified (`v0.2.0-draft`)
 > **Normative from:** This directory  
 > **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
 
@@ -14,14 +14,15 @@
 
 | 字段 | 值 |
 |------|-----|
-| 规范版本 | `0.1.0-draft` |
-| 状态 | **Draft** — Level 1 已形成可执行 Profile；Level 2/3 未裁决能力仍为 **Unspecified in this version** |
+| 规范版本 | `0.2.0-draft` |
+| 状态 | **Draft** — Level 1 与核心 Level 2 已形成可执行 Profile；Level 3 及延后能力仍为 Unspecified |
 | 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
 | 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
 
 **Draft** 的含义：
 
 - [Level 1 Profile](level-1-profile.md) 已冻结 Kernel + `crud` MVP 的最小语义与验收门槛；
+- [Level 2 Profile](level-2-profile.md) 冻结 master-detail、标量 CEL、lifecycle 与 ownership/RBAC 核心闭环；
 - 各章节的 **Purpose / Abstract Syntax / Static Semantics / …** 结构继续承载后续 RFC；
 - 未通过 RFC 裁决的能力一律标为 **Unspecified in this version**，不得被解读为 MUST 要求；
 - Level 2/3 manifest 是设计输入，不代表参考实现已符合。
@@ -47,6 +48,7 @@
 | [07-conformance.md](07-conformance.md) | 一致性级别声明方式 |
 | [08-versioning-and-evolution.md](08-versioning-and-evolution.md) | 版本、兼容、RFC、弃用 |
 | [level-1-profile.md](level-1-profile.md) | Level 1 可执行范围、语义与 conformance gates |
+| [level-2-profile.md](level-2-profile.md) | Level 2 累计 Profile、BIR 0.2 与生成目标验收 |
 
 ### 2.2 非规范性（Informative）
 
@@ -115,6 +117,7 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| 0.2.0-draft | 2026-07-28 | 冻结可执行 Level 2 核心闭环：master-detail、受限 CEL、lifecycle、ownership/RBAC |
 | 0.1.0-draft | 2026-07-28 | 指定 Pattern Expand 的 Capability IR 字段级组合、冲突与保留规则 |
 | 0.1.0-draft | 2026-07-27 | 冻结 Level 1 Profile：严格序列化、Kernel、crud Expand、诊断与一致性门槛 |
 | 0.1.0-skeleton | 2026-07-15 | 初始骨架：目录结构、写作约定、章节槽位、追溯与开放决策附录 |

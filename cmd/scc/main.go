@@ -126,10 +126,11 @@ func main() {
 		fmt.Printf("BM Spec %s, Level %d, BIR %s\n",
 			buildinfo.SpecVersion, buildinfo.ConformanceLevel, buildinfo.BIRVersion)
 	case "conformance":
-		suiteDir, templatesDir := parseConformanceArgs(os.Args[2:])
+		suiteDir, templatesDir, level := parseConformanceArgs(os.Args[2:])
 		report, err := conformance.Run(conformance.Options{
 			SuiteDir:     suiteDir,
 			TemplatesDir: templatesDir,
+			Level:        level,
 		})
 		if err != nil {
 			fatal("conformance failed: %v", err)
@@ -198,7 +199,7 @@ func parseNormalizeArgs(args []string) (input, output string) {
 	return input, output
 }
 
-func parseConformanceArgs(args []string) (suiteDir, templatesDir string) {
+func parseConformanceArgs(args []string) (suiteDir, templatesDir string, level int) {
 	suiteDir = "conformance"
 	templatesDir = "templates"
 	for i := 0; i < len(args); i++ {
@@ -219,15 +220,20 @@ func parseConformanceArgs(args []string) (suiteDir, templatesDir string) {
 			if i+1 >= len(args) {
 				fatal("--level requires a value")
 			}
-			if args[i+1] != "1" {
-				fatal("only conformance level 1 is implemented")
+			switch args[i+1] {
+			case "1":
+				level = 1
+			case "2", "all":
+				level = 2
+			default:
+				fatal("--level must be 1, 2, or all")
 			}
 			i++
 		default:
 			fatal("unknown conformance argument: %s", args[i])
 		}
 	}
-	return suiteDir, templatesDir
+	return suiteDir, templatesDir, level
 }
 
 func writeFileAtomic(path string, body []byte) error {

@@ -1,6 +1,6 @@
 # Rbac Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: `specified-core`；Level 2 冻结 role × action × `standard|all_within_tenant`
 > Registry entry: [`patterns/registry/rbac.yaml`](../../patterns/registry/rbac.yaml)  
 > Scope: Business Pattern / access / proposed Level 2
 
@@ -77,7 +77,7 @@ Expand 产生权限级 Capability IR 候选：
 
 | 修饰 | 含义 |
 |------|------|
-| `standard`（缺省 / 写作 `true` 或仅列出动作） | 对象级允许该动作；**记录**仍须 ownership / org-scope / [`sharing`](sharing.md) 等谓词（Target 策略须声明合取顺序） |
+| `standard` | 对象级允许该动作；**记录**仍须 ownership / org-scope / [`sharing`](sharing.md) 等谓词（Target 策略须声明合取顺序） |
 | `all_within_tenant` | 本 rbac 源对指定动作注入租户宽记录 grant，与其它记录源 **OR**（Q2C 总经理可读） |
 
 **易混句：** 有 `read` 能力 ≠ 能看每条记录；`all_within_tenant` 是显式宽 grant，不是默认。
@@ -88,7 +88,7 @@ Expand 产生权限级 Capability IR 候选：
 |---|---|---|---|---|
 | `roles` | list | **是** | — | 非空；每项 `{ role, actions }` |
 | `roles[].role` | string | **是** | — | L1 角色名；与 Bouncer/组的对齐由 Target 决定 |
-| `roles[].actions` | map | **是** | — | 动作名 → 范围修饰（或布尔/`standard`） |
+| `roles[].actions` | map | **是** | — | 动作名 → `standard \| all_within_tenant` |
 
 **动作词汇：** 至少覆盖 crud 四位；允许 lifecycle / approval 注入的 `submit` / `approve` / `cancel` / `rescind` 等。本 Pattern **不**冻结完整枚举；Expansion 要求「矩阵键 ⊆ 宿主已登记动作」。
 

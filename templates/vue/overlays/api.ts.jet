@@ -19,3 +19,9 @@ export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
 export function remove{{ .Entity }}(id: number) {
   return http.delete(`{{ .Base }}/${id}`)
 }
+{{- if .HasTransition }}
+
+export function transition{{ .Entity }}(id: number, action: string) {
+  return http.post(`{{ .Base }}/${id}/transitions/${action}`)
+}
+{{- end }}

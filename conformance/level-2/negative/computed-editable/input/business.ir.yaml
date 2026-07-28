@@ -1,0 +1,9 @@
+version: "0.2"
+app: { name: computed_editable, title: Computed Editable }
+entities:
+  - name: Line
+    label: Line
+    fields:
+      - { name: qty, type: integer }
+      - { name: total, type: integer, computed: "qty * 2", editable: true }
+    patterns: [crud]

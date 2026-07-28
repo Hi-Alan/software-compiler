@@ -1,5 +1,7 @@
 package capir
 
+import "github.com/Alan/SoftwareCompiler/internal/trace"
+
 // Document is the root Capability IR document produced by Pattern Expand.
 // It holds portable semantic capabilities before Lower projects them to Target IR.
 type Document struct {
@@ -16,14 +18,18 @@ type AppMeta struct {
 
 // EntityCapabilities describes expanded capabilities for one host entity.
 type EntityCapabilities struct {
-	Entity     string           `yaml:"entity"`
-	Patterns   []string         `yaml:"patterns"`
-	EmitSchema bool             `yaml:"emit_schema"`
-	Endpoints  []EndpointCap    `yaml:"endpoints,omitempty"`
-	APIs       []APICap         `yaml:"apis,omitempty"`
-	Menus      []MenuCap        `yaml:"menus,omitempty"`
-	Pages      []PageCap        `yaml:"pages,omitempty"`
-	Relations  []EntityRelation `yaml:"relations,omitempty"`
+	Entity      string            `yaml:"entity"`
+	Patterns    []string          `yaml:"patterns"`
+	EmitSchema  bool              `yaml:"emit_schema"`
+	Endpoints   []EndpointCap     `yaml:"endpoints,omitempty"`
+	APIs        []APICap          `yaml:"apis,omitempty"`
+	Menus       []MenuCap         `yaml:"menus,omitempty"`
+	Pages       []PageCap         `yaml:"pages,omitempty"`
+	Relations   []EntityRelation  `yaml:"relations,omitempty"`
+	Computed    []ExpressionRule  `yaml:"computed,omitempty"`
+	Constraints []ExpressionRule  `yaml:"constraints,omitempty"`
+	Lifecycle   *Lifecycle        `yaml:"lifecycle,omitempty"`
+	Permissions *PermissionPolicy `yaml:"permissions,omitempty"`
 
 	// Lookup catalog metadata (Pattern lookup). Projected by Lower so the
 	// reference selector can order options by SortField, protect sentinel rows
@@ -45,11 +51,61 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		len(e.Menus) != 0 ||
 		len(e.Pages) != 0 ||
 		len(e.Relations) != 0 ||
+		len(e.Computed) != 0 ||
+		len(e.Constraints) != 0 ||
+		e.Lifecycle != nil ||
+		e.Permissions != nil ||
 		e.CatalogRole != "" ||
 		e.DisplayField != "" ||
 		e.SentinelField != "" ||
 		e.SortField != "" ||
 		e.AllowInactive
+}
+
+// ExpressionRule is a checked, portable Level 2 scalar CEL rule.
+type ExpressionRule struct {
+	Kind       string           `yaml:"kind"` // computed | validation | invariant
+	Field      string           `yaml:"field,omitempty"`
+	Expression string           `yaml:"expression"`
+	PHP        string           `yaml:"php"`
+	Message    string           `yaml:"message,omitempty"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+// Lifecycle is a single-field state machine.
+type Lifecycle struct {
+	Field       string           `yaml:"field"`
+	States      []string         `yaml:"states"`
+	Initial     string           `yaml:"initial"`
+	Transitions []Transition     `yaml:"transitions"`
+	Source      *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+// Transition is a deterministic (from, action) state transition.
+type Transition struct {
+	From   string `yaml:"from"`
+	To     string `yaml:"to"`
+	Action string `yaml:"action"`
+}
+
+// PermissionPolicy contains the Level 2 object and record grant axes.
+type PermissionPolicy struct {
+	OwnershipField   string           `yaml:"ownership_field,omitempty"`
+	OwnershipActions []string         `yaml:"ownership_actions,omitempty"`
+	Roles            []RoleGrant      `yaml:"roles,omitempty"`
+	Source           *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+// RoleGrant maps one role to action scopes.
+type RoleGrant struct {
+	Role    string        `yaml:"role"`
+	Actions []ActionGrant `yaml:"actions"`
+}
+
+// ActionGrant scope is standard or all_within_tenant.
+type ActionGrant struct {
+	Action string `yaml:"action"`
+	Scope  string `yaml:"scope"`
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.

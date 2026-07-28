@@ -72,6 +72,10 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Validation: buildValidation(e, enr, entityByName),
 				Source:     trace.EntityElement(e.Name),
 			}
+			out.Computed = projectExpressionRules(ec.Computed)
+			out.Constraints = projectExpressionRules(ec.Constraints)
+			out.Lifecycle = projectLifecycle(ec.Lifecycle)
+			out.Permissions = projectPermissions(ec.Permissions)
 			// Lookup catalogs protect sentinel rows on their maintenance
 			// endpoints: no delete, no rename of the display field.
 			if sf, _, ok := lookupCatalogMeta(e); ok {
@@ -98,7 +102,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			})
 		}
 		for _, page := range ec.Pages {
-			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName))
+			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName, ec.Lifecycle))
 		}
 	}
 
@@ -111,7 +115,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 	return backend, frontend, nil
 }
 
-func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity) tir.Page {
+func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle) tir.Page {
 	out := tir.Page{
 		Kind:   page.Kind,
 		Entity: page.Entity,
@@ -121,6 +125,7 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 		Search: page.Search,
 		Source: trace.EntityElement(e.Name),
 	}
+	out.Lifecycle = projectLifecycle(lifecycle)
 	for _, colName := range page.ListColumns {
 		f := findField(e, colName)
 		if f == nil {
@@ -132,6 +137,9 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			Type:   f.Type,
 			Source: trace.FieldElement(e.Name, f.Name),
 		})
+		if f.Type == "principal" {
+			out.Columns[len(out.Columns)-1].Type = "string"
+		}
 	}
 	for _, fname := range page.FormFields {
 		f := findField(e, fname)
@@ -143,8 +151,15 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			Label:    fieldLabel(*f),
 			Type:     f.Type,
 			Required: f.Required,
+			Readonly: f.Computed != "",
 			Values:   f.Values,
 			Source:   trace.FieldElement(e.Name, f.Name),
+		}
+		if f.Type == "principal" {
+			pf.Type = "string"
+		}
+		if lifecycle != nil && lifecycle.Field == f.Name {
+			pf.Readonly = true
 		}
 		if f.Type == "reference" {
 			pf.TargetAPI = ResourcePath(f.Target)
@@ -202,6 +217,8 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 			col.EnumValues = f.Values
 		case "boolean":
 			col.Type = "boolean"
+		case "principal":
+			col.Type = "string"
 		case "reference":
 			col.Type = "reference"
 			col.RefTable = enr.TableFor(f.Target)
@@ -243,15 +260,29 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 		Source: trace.EntityElement(e.Name),
 	}
 	res.Fields = append(res.Fields, tir.ResourceField{Name: "id", Column: "id", Type: "id", Source: trace.EntityElement(e.Name)})
+	added := map[string]bool{}
 	for _, fname := range e.FormFields {
 		f := findField(e, fname)
 		if f == nil {
 			continue
 		}
+		added[f.Name] = true
 		res.Fields = append(res.Fields, tir.ResourceField{
-			Name:   f.Name,
-			Column: enr.ColumnFor(e.Name, f.Name),
-			Type:   f.Type,
+			Name:       f.Name,
+			Column:     enr.ColumnFor(e.Name, f.Name),
+			Type:       f.Type,
+			Computed:   f.Computed != "",
+			Expression: f.Computed,
+			Source:     trace.FieldElement(e.Name, f.Name),
+		})
+	}
+	for _, f := range e.Fields {
+		if added[f.Name] || (f.Computed == "" && f.Type != "principal") {
+			continue
+		}
+		res.Fields = append(res.Fields, tir.ResourceField{
+			Name: f.Name, Column: enr.ColumnFor(e.Name, f.Name), Type: f.Type,
+			Computed: f.Computed != "", Expression: f.Computed,
 			Source: trace.FieldElement(e.Name, f.Name),
 		})
 	}
@@ -295,6 +326,9 @@ func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.
 	// constraints, triggered when the sibling reference selects a sentinel row.
 	revealConstraints := map[string][]tir.Constraint{}
 	for _, f := range e.Fields {
+		if f.Computed != "" || f.Type == "principal" {
+			continue
+		}
 		c := fieldConstraints(f, enr)
 		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
 		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
@@ -368,8 +402,58 @@ func fieldConstraints(f bir.Field, enr *Enrichment) []tir.Constraint {
 			tir.Constraint{Kind: "integer"},
 			tir.Constraint{Kind: "exists", Table: enr.TableFor(f.Target), Column: "id"},
 		)
+	case "principal":
+		out = append(out, tir.Constraint{Kind: "string", Max: 191})
 	default:
 		out = append(out, tir.Constraint{Kind: "string", Max: 255})
+	}
+	return out
+}
+
+func projectExpressionRules(in []capir.ExpressionRule) []tir.ExpressionRule {
+	out := make([]tir.ExpressionRule, 0, len(in))
+	for _, rule := range in {
+		out = append(out, tir.ExpressionRule{
+			Kind: rule.Kind, Field: rule.Field, Expression: rule.Expression,
+			PHP: rule.PHP, Message: rule.Message, Source: rule.Source,
+		})
+	}
+	return out
+}
+
+func projectLifecycle(in *capir.Lifecycle) *tir.Lifecycle {
+	if in == nil {
+		return nil
+	}
+	out := &tir.Lifecycle{
+		Field: in.Field, States: append([]string(nil), in.States...),
+		Initial: in.Initial, Source: in.Source,
+	}
+	for _, tr := range in.Transitions {
+		out.Transitions = append(out.Transitions, tir.Transition{
+			From: tr.From, To: tr.To, Action: tr.Action,
+		})
+	}
+	return out
+}
+
+func projectPermissions(in *capir.PermissionPolicy) *tir.PermissionPolicy {
+	if in == nil {
+		return nil
+	}
+	out := &tir.PermissionPolicy{
+		OwnershipField:   in.OwnershipField,
+		OwnershipActions: append([]string(nil), in.OwnershipActions...),
+		Source:           in.Source,
+	}
+	for _, role := range in.Roles {
+		r := tir.RoleGrant{Role: role.Role}
+		for _, action := range role.Actions {
+			r.Actions = append(r.Actions, tir.ActionGrant{
+				Action: action.Action, Scope: action.Scope,
+			})
+		}
+		out.Roles = append(out.Roles, r)
 	}
 	return out
 }

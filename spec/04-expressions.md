@@ -1,7 +1,7 @@
 # 04 — Expressions
 
-> **Status:** Normative (skeleton)  
-> **Version:** 0.1.0-draft
+> **Status:** Normative（Level 2 scalar subset）
+> **Version:** 0.2.0-draft
 > **Layer:** Expression — 受限谓词/计算语言
 > **表达式语言：** **Google CEL**（Common Expression Language）。OCL 2.4 仅作语义参考（见 `theory/mda/01-ocl-expression.md` §3）。
 
@@ -198,14 +198,14 @@ constraints:
 
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|
-| Expression 语法（CEL） | — | **Unspecified** | **Unspecified** |
-| 单一语言全栈复用 | — | **Unspecified** | **Unspecified** |
-| 静态类型检查（CEL type-checker） | — | **Unspecified** | **Unspecified** |
+| Expression 语法（CEL） | — | **MUST（Level 2 Profile 标量子集）** | 同左并可扩展 |
+| 单一语言全栈复用 | — | **MUST** | MUST |
+| 静态类型检查（CEL type-checker） | — | **MUST** | MUST |
 | 禁止 Service 渗入 | — | MUST（一旦引入 Expression） | MUST |
-| 聚合（master-detail 门控谓词） | — | **MUST**（仅 `strength=master_detail`；RFC-0005） | **MUST** |
+| 聚合（master-detail 门控谓词） | — | **Unspecified（不属于 Level 2 Core）** | **MUST**（若实现） |
 | 聚合增量维护 / 函数表 | — | **Unspecified** | **Unspecified** |
-| Declared Function in Expression | — | MAY | MAY |
-| 注入函数（subtree/reachable 等，有界纯函数） | — | MAY（待 RFC 裁决） | MAY |
+| Declared Function in Expression | — | — | MAY |
+| 注入函数（subtree/reachable 等，有界纯函数） | — | — | MAY（待 RFC 裁决） |
 
 Level 1 不包含 Expression 层。
 

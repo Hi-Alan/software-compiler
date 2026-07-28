@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Auth\LaravelCurrentSubject;
+use App\Contracts\CurrentSubject;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\ServiceProvider;
 
@@ -12,7 +14,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        if (interface_exists(CurrentSubject::class)) {
+            $this->app->bind(CurrentSubject::class, LaravelCurrentSubject::class);
+        }
     }
 
     /**

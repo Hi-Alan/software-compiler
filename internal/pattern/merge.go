@@ -142,6 +142,46 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		}
 	}
 
+	if src.Lifecycle != nil {
+		if m.out.Lifecycle != nil && !reflect.DeepEqual(m.out.Lifecycle, src.Lifecycle) {
+			return m.conflict(origin, "lifecycle", m.out.Lifecycle, src.Lifecycle, "lifecycle")
+		}
+		if m.out.Lifecycle == nil {
+			m.out.Lifecycle = src.Lifecycle
+		}
+	}
+
+	if src.Permissions != nil {
+		if m.out.Permissions == nil {
+			m.out.Permissions = &capir.PermissionPolicy{}
+		}
+		dst := m.out.Permissions
+		if src.Permissions.OwnershipField != "" {
+			if dst.OwnershipField != "" && dst.OwnershipField != src.Permissions.OwnershipField {
+				return m.conflict(origin, "permissions.ownership", dst.OwnershipField,
+					src.Permissions.OwnershipField, "ownership")
+			}
+			dst.OwnershipField = src.Permissions.OwnershipField
+			dst.OwnershipActions = appendUnique(dst.OwnershipActions, src.Permissions.OwnershipActions...)
+		}
+		for _, incoming := range src.Permissions.Roles {
+			for _, current := range dst.Roles {
+				if current.Role == incoming.Role {
+					if !reflect.DeepEqual(current, incoming) {
+						return m.conflict(origin, "permissions.roles["+incoming.Role+"]",
+							current, incoming, "rbac")
+					}
+					goto nextRole
+				}
+			}
+			dst.Roles = append(dst.Roles, incoming)
+		nextRole:
+		}
+		if dst.Source == nil {
+			dst.Source = src.Permissions.Source
+		}
+	}
+
 	return nil
 }
 
@@ -189,12 +229,23 @@ func sameLookupMetadata(a, b capir.EntityCapabilities) bool {
 }
 
 func validateMergedCapabilities(entity string, merged *capir.EntityCapabilities) error {
+	actionVocabulary := map[string]bool{}
 	for _, endpoint := range merged.Endpoints {
 		if endpoint.Resource == "" || endpoint.Resource != entity {
 			return fmt.Errorf(
 				"entity %s: endpoint resource %q must equal its host entity (PAT-INV-001)",
 				entity, endpoint.Resource,
 			)
+		}
+		for _, action := range endpoint.Actions {
+			switch action {
+			case "list":
+				actionVocabulary["read"] = true
+			case "get":
+				actionVocabulary["read"] = true
+			default:
+				actionVocabulary[action] = true
+			}
 		}
 	}
 	for _, api := range merged.APIs {
@@ -224,6 +275,25 @@ func validateMergedCapabilities(entity string, merged *capir.EntityCapabilities)
 				"entity %s: relation name, kind, and target must not be empty (PAT-INV-001)",
 				entity,
 			)
+		}
+	}
+	if merged.Lifecycle != nil {
+		for _, tr := range merged.Lifecycle.Transitions {
+			actionVocabulary[tr.Action] = true
+		}
+	}
+	if merged.Permissions != nil {
+		for _, action := range merged.Permissions.OwnershipActions {
+			if !actionVocabulary[action] {
+				return fmt.Errorf("entity %s: ownership action %q is not declared (PAT-003)", entity, action)
+			}
+		}
+		for _, role := range merged.Permissions.Roles {
+			for _, grant := range role.Actions {
+				if !actionVocabulary[grant.Action] {
+					return fmt.Errorf("entity %s: rbac action %q is not declared (PAT-003)", entity, grant.Action)
+				}
+			}
 		}
 	}
 	return nil

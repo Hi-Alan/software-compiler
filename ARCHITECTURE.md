@@ -30,7 +30,7 @@ flowchart TD
 | 视角 | 阶段 | 说明 |
 |------|------|------|
 | **BM Spec 抽象**（[spec/06](spec/06-processing-and-diagnostics.md)） | Normalize → Expand → Validate | 规范目标形态；Level 1 参考实现见该章豁免说明 |
-| **当前 MVP** | Strict Parse → Normalize → Validate/Relation → Expand → LowerToTarget → Render | Level 1 结构化诊断；无权限/工作流 |
+| **当前 Level 2 Core** | Strict Parse → Normalize → Validate/CEL/Relation → Expand → LowerToTarget → Render | Level 1/2 结构化诊断；含 lifecycle 与 ownership/RBAC，完整工作流仍不做 |
 | **目标架构** | 上表 + Permission / Workflow / Menu 等 Pass；PS + Interaction 接线 | 见下文各节标注 |
 
 ---

@@ -2,10 +2,10 @@
 package buildinfo
 
 const (
-	CompilerVersion  = "0.1.0-dev"
-	SpecVersion      = "0.1.0-draft"
-	BIRVersion       = "0.1"
-	ConformanceLevel = 1
+	CompilerVersion  = "0.2.0-dev"
+	SpecVersion      = "0.2.0-draft"
+	BIRVersion       = "0.2"
+	ConformanceLevel = 2
 )
 
 // Declaration is the public BM Spec conformance claim for this implementation.
@@ -30,7 +30,7 @@ func CurrentDeclaration() Declaration {
 		Conformance: Conformance{
 			SpecVersion: SpecVersion,
 			Level:       ConformanceLevel,
-			Extensions:  []string{},
+			Extensions:  []string{"pattern.lookup"},
 		},
 	}
 }

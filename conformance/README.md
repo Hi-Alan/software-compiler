@@ -25,7 +25,7 @@ conformance/
 ```
 
 Level 1 已覆盖正例、负例、Capability/Target IR golden、诊断与确定性。
-Level 2/3 manifest 仍是设计输入，不代表参考实现已符合。
+Level 2 Quote-to-Cash manifest 已是可执行 Profile；Level 3 manifest 仍是设计输入。
 逐条规范映射见 [Level 1 Coverage](level-1/COVERAGE.md)。
 
 Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cash/README.md)：
@@ -36,11 +36,13 @@ Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cas
 | `business.ir.yaml` | L1 可编译 BIR |
 | `business.ir.normalized.yaml` | L2 七元组规范化 BIR |
 
-## 运行 Level 1
+## 运行 Level 1 / Level 2
 
 ```bash
 # 推荐：执行正例、负例、warning、全部 golden 与完整编译确定性
 go run ./cmd/scc conformance
+go run ./cmd/scc conformance --level 1
+go run ./cmd/scc conformance --level all
 
 # 开发者回归
 go test ./internal/conformance ./internal/compile -v

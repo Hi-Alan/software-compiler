@@ -1,0 +1,14 @@
+version: "0.2"
+app: { name: unknown_rbac_action, title: Unknown RBAC Action }
+entities:
+  - name: Quote
+    label: Quote
+    fields:
+      - { name: owner, type: principal }
+    patterns:
+      - crud
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions: { publish: standard }

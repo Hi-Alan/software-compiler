@@ -28,7 +28,7 @@ properties:
                 required: [name, type]
                 properties:
                   name: { type: string }
-                  type: { type: string, enum: [id, string, enum, reference, timestamp] }
+                  type: { type: string, enum: [id, string, enum, integer, boolean, reference, timestamp] }
                   nullable: { type: boolean }
                   enum_values:
                     type: array
@@ -64,6 +64,9 @@ properties:
               name: { type: string }
               column: { type: string }
               type: { type: string }
+              computed: { type: boolean }
+              expression: { type: string }
+              php: { type: string }
         relations:
           type: array
           items:
@@ -97,3 +100,21 @@ properties:
           properties:
             create: { type: array }
             update: { type: array }
+        computed:
+          type: array
+          items: { $ref: "#/$defs/expression_rule" }
+        constraints:
+          type: array
+          items: { $ref: "#/$defs/expression_rule" }
+        lifecycle: { type: object }
+        permissions: { type: object }
+$defs:
+  expression_rule:
+    type: object
+    required: [kind, expression, php]
+    properties:
+      kind: { type: string }
+      field: { type: string }
+      expression: { type: string }
+      php: { type: string }
+      message: { type: string }

@@ -86,10 +86,11 @@ func renderBackendCRUD(
 			return err
 		}
 		vm.Routes = append(vm.Routes, routeVM{
-			Path:       ep.Path,
-			Controller: ctrl.Name,
-			Parameter:  ep.Parameter,
-			Only:       only,
+			Path:          ep.Path,
+			Controller:    ctrl.Name,
+			Parameter:     ep.Parameter,
+			Only:          only,
+			HasTransition: ep.Lifecycle != nil,
 		})
 
 		methodsBody, err := render.ComposeFragments(tmpls, reg, "actions", ep.Actions, func(string) any {
@@ -99,6 +100,9 @@ func renderBackendCRUD(
 			return err
 		}
 		ctrl.MethodsBody = methodsBody
+		if ctrl.Permissions != nil {
+			vm.HasPermissions = true
+		}
 		vm.Controllers = append(vm.Controllers, ctrl)
 
 		if hasAction(ep.Actions, "create") {
@@ -217,6 +221,16 @@ func renderBackendCRUD(
 	}
 	if err := render.ExecuteTemplate(tmpls, "scc_api.php.jet", filepath.Join(outDir, routesRel), vm); err != nil {
 		return err
+	}
+	if vm.HasPermissions {
+		if err := render.ExecuteTemplate(tmpls, "current_subject.php.jet",
+			filepath.Join(outDir, "app/Contracts/CurrentSubject.php"), vm); err != nil {
+			return err
+		}
+		if err := render.ExecuteTemplate(tmpls, "laravel_current_subject.php.jet",
+			filepath.Join(outDir, "app/Auth/LaravelCurrentSubject.php"), vm); err != nil {
+			return err
+		}
 	}
 
 	return nil

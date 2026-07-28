@@ -36,6 +36,16 @@ properties:
               parent_field: { type: string }
               line_order_field: { type: string }
               on_delete: { type: string, enum: [restrict, set_null, cascade] }
+        computed:
+          type: array
+          items: { $ref: "#/$defs/expression_rule" }
+        constraints:
+          type: array
+          items: { $ref: "#/$defs/expression_rule" }
+        lifecycle:
+          $ref: "#/$defs/lifecycle"
+        permissions:
+          $ref: "#/$defs/permissions"
         endpoints:
           type: array
           items:
@@ -87,3 +97,35 @@ properties:
               form_fields:
                 type: array
                 items: { type: string }
+$defs:
+  expression_rule:
+    type: object
+    required: [kind, expression, php]
+    properties:
+      kind: { type: string, enum: [computed, validation, invariant] }
+      field: { type: string }
+      expression: { type: string }
+      php: { type: string }
+      message: { type: string }
+  lifecycle:
+    type: object
+    required: [field, states, initial, transitions]
+    properties:
+      field: { type: string }
+      states: { type: array, items: { type: string } }
+      initial: { type: string }
+      transitions:
+        type: array
+        items:
+          type: object
+          required: [from, to, action]
+          properties:
+            from: { type: string }
+            to: { type: string }
+            action: { type: string }
+  permissions:
+    type: object
+    properties:
+      ownership_field: { type: string }
+      ownership_actions: { type: array, items: { type: string } }
+      roles: { type: array }

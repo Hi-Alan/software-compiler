@@ -1,6 +1,6 @@
 # Ownership Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: `specified-core`；Level 2 使用外部 `principal` 字段，不生成 User 认证实体
 > Registry entry: [`patterns/registry/ownership.yaml`](../../patterns/registry/ownership.yaml)  
 > Scope: Business Pattern / access / proposed Level 2
 
@@ -30,8 +30,8 @@
 一个可移植的属主模式至少需要确定：
 
 - 哪个 Entity 声明 ownership；
-- 属主落在哪个 reference 字段（建模者命名）；
-- 属主指向谁（默认 `User`）；
+- 属主落在哪个 `principal` 字段（建模者命名）；
+- 主体 ID 与角色如何由 Target 的 `CurrentSubject` 适配器提供；
 - 属主匹配时授予哪些动作；
 - 字段是否必须非空（是否采用 SF「每条必有 Owner」公理）；
 - 与其它记录级 Pattern 如何 OR 组合。
@@ -43,7 +43,7 @@ Pattern 声明挂在业务 Entity 上。Quote-to-Cash 蓝本：
 ```yaml
 - name: Quote
   fields:
-    - { name: owner, type: reference, target: User, label: 负责人 }
+    - { name: owner, type: principal, label: 负责人 }
   patterns:
     - name: crud
     - name: ownership
@@ -55,7 +55,7 @@ Pattern 声明挂在业务 Entity 上。Quote-to-Cash 蓝本：
 
 Expand 产生权限级 Capability IR 候选：
 
-- 确保 `field` 为指向 `target`（默认 `User`）的 reference；若 `required_owner: true` 则必填；
+- 确保 `field` 为 `principal`；身份账号、登录与主体存储不由 BIR 生成；
 - 注入记录级 grant：`field == current_user`，默认动作 `[read, update, delete]`；
 - 组合代数标注为 **monotone relaxation**（RFC-0001）：本 grant 只放开、不收紧其它源。
 
@@ -66,11 +66,9 @@ Expand 产生权限级 Capability IR 候选：
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `field` | Field name | **是** | — | 属主 reference 字段；省略报 `PAT-002`（便捷默认名 `owner` 仅当字段已存在且唯一时可解析，见 registry） |
-| `target` | Entity ref | 否 | `User` | 属主实体 |
 | `actions` | action[] | 否 | `[read, update, delete]` | 属主匹配时授予的动作 |
-| `required_owner` | boolean | 否 | `false` | 为 true 时字段必填（SF-06 风格）；默认 false，不静默强加平台公理 |
 
-`field` 已存在但类型/目标不合法时报 `PAT-003`。
+`field` 已存在但不是 `principal` 类型时报 `PAT-003`。
 
 ## 与 SRA 的关系
 

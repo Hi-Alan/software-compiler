@@ -181,14 +181,14 @@ org-scope:
 | Pattern | 分类 | 证据强度 | 规范状态 |
 |---------|------|---------|---------|
 | `crud` | 结构 | strong | **Specified** (Level 1, MVP) |
-| `master-detail` | 结构 | strong | Unspecified（Expand）— 依赖 Kernel 强度位 [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`；与边强度 `lookup` 互斥 |
+| `master-detail` | 结构 | strong | **Specified**（Level 2 Core）— 依赖 Kernel 强度位 [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`；与边强度 `lookup` 互斥 |
 | `lookup` | 结构 | strong | Unspecified（Expand）— 字典轴；与 Relation 强度 `lookup` 正交（RFC-0005） |
 | `tree` | 结构 | strong | Unspecified |
-| `lifecycle` | 流程 | strong | Unspecified |
+| `lifecycle` | 流程 | strong | **Specified**（Level 2 Core：field/states/initial/transitions；field_rules 延后） |
 | `approval` | 流程 | strong | Unspecified |
-| `ownership` | 权限 | strong | Unspecified |
+| `ownership` | 权限 | strong | **Specified**（Level 2 Core：external principal grant） |
 | `org-scope` | 权限 | strong | Unspecified |
-| `rbac` | 权限 | strong | Unspecified |
+| `rbac` | 权限 | strong | **Specified**（Level 2 Core：role × action × standard/all_within_tenant） |
 | `field-security` | 权限 | convergent | Unspecified |
 | `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
@@ -279,9 +279,10 @@ entities:
           states: [潜在, 跟进中, 成交, 流失]
 ```
 
-`ownership` 与 `lifecycle` 在本版本为 **Unspecified**，仅展示语法形状。
+`master-detail`、`lifecycle`、`ownership` 与 `rbac` 是 Level 2 Core；
+下例中其它 Pattern 仍是延后项。
 
-**Example（Informative）— Quote-to-Cash 权限与流程组合（语义 Unspecified）：**
+**Example（Informative）— Quote-to-Cash 权限与流程组合：**
 
 完整 Model 参考见 [examples/quote-to-cash/business.model.yaml](../examples/quote-to-cash/business.model.yaml)；L2 IR 见 [business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)。SalesOrder 片段：
 
@@ -292,8 +293,11 @@ patterns:
   - lifecycle:
       field: state
       states: [draft, pending_approval, confirmed, cancelled]
-      field_rules:
-        pending_approval: { editable: [] }
+      initial: draft
+      transitions:
+        - { from: draft, to: pending_approval, action: submit }
+        - { from: pending_approval, to: confirmed, action: confirm }
+        - { from: draft, to: cancelled, action: cancel }
   - approval:
       when: "grand_total > 50000"
       approver_role: sales_manager

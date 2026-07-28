@@ -14,13 +14,13 @@ func TestParseNormalizeArgs(t *testing.T) {
 }
 
 func TestParseConformanceArgs(t *testing.T) {
-	suite, templates := parseConformanceArgs([]string{
-		"--level", "1",
+	suite, templates, level := parseConformanceArgs([]string{
+		"--level", "2",
 		"--suite", "suite",
 		"--templates", "target-templates",
 	})
-	if suite != "suite" || templates != "target-templates" {
-		t.Fatalf("unexpected args: suite=%q templates=%q", suite, templates)
+	if suite != "suite" || templates != "target-templates" || level != 2 {
+		t.Fatalf("unexpected args: suite=%q templates=%q level=%d", suite, templates, level)
 	}
 }
 

@@ -30,6 +30,7 @@ properties:
         path: { type: string }
         api: { type: string }
         search: { type: string }
+        lifecycle: { type: object }
         columns:
           type: array
           items:
@@ -47,6 +48,7 @@ properties:
               label: { type: string }
               type: { type: string, enum: [string, enum, reference, integer, boolean] }
               required: { type: boolean }
+              readonly: { type: boolean }
               values:
                 type: array
                 items: { type: string }

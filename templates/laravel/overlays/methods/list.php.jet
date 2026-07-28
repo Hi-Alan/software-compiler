@@ -1,6 +1,6 @@
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = {{ .Model.Name }}::query();
+        $query = {{ if .Controller.Permissions }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
 {{- if .Controller.HasSearch }}
         if ($search = $request->query('search')) {
             $query->where('{{ .Controller.SearchCol }}', 'like', '%'.$search.'%');

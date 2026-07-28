@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }} } from '@/api/{{ .API }}'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
 {{- if .HasReference }}
 import http from '@/api/http'
 import { watch } from 'vue'
@@ -29,16 +29,37 @@ async function load() {
 async function submit() {
   saving.value = true
   try {
+    const payload = { ...form }
+{{- range .ReadonlyFields }}
+    delete payload.{{ . }}
+{{- end }}
     if (id.value) {
-      await update{{ .Entity }}(Number(id.value), form)
+      await update{{ .Entity }}(Number(id.value), payload)
     } else {
-      await create{{ .Entity }}(form)
+      await create{{ .Entity }}(payload)
     }
     router.push('/{{ .API }}')
   } finally {
     saving.value = false
   }
 }
+{{- if .Lifecycle }}
+
+const availableTransitions = computed(() => {
+  const state = String(form.{{ .Lifecycle.Field }} ?? '')
+  return [
+{{- range .Lifecycle.Transitions }}
+    { from: '{{ .From }}', to: '{{ .To }}', action: '{{ .Action }}' },
+{{- end }}
+  ].filter((item) => item.from === state)
+})
+
+async function runTransition(action: string) {
+  if (!id.value) return
+  await transition{{ .Entity }}(Number(id.value), action)
+  await load()
+}
+{{- end }}
 
 onMounted(async () => {
 {{ .MountBody }}
@@ -54,6 +75,16 @@ onMounted(async () => {
       <t-form-item>
         <t-space>
           <t-button theme="primary" type="submit" :loading="saving">保存</t-button>
+{{- if .Lifecycle }}
+          <t-button
+            v-for="item in availableTransitions"
+            :key="item.action"
+            variant="outline"
+            @click="runTransition(item.action)"
+          >
+            {{ "{{" }} item.action {{ "}}" }}
+          </t-button>
+{{- end }}
           <t-button variant="outline" @click="router.back()">取消</t-button>
         </t-space>
       </t-form-item>

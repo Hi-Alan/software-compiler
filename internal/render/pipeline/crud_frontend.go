@@ -12,25 +12,32 @@ import (
 )
 
 type formPageData struct {
-	Entity       string
-	Label        string
-	API          string
-	Fields       []tir.PageField
-	HasReference bool
-	InitBody     string
-	SetupBody    string
-	MountBody    string
-	WidgetsBody  string
+	Entity         string
+	Label          string
+	API            string
+	Fields         []tir.PageField
+	HasReference   bool
+	InitBody       string
+	SetupBody      string
+	MountBody      string
+	WidgetsBody    string
+	Lifecycle      *tir.Lifecycle
+	ReadonlyFields []string
+}
+
+type apiData struct {
+	tir.API
+	HasTransition bool
 }
 
 // FrontendCRUDPaths configures emit paths for the generic frontend CRUD recipe.
 type FrontendCRUDPaths struct {
-	List  string            `yaml:"list"`
-	Form  string            `yaml:"form"`
-	API   string            `yaml:"api"`
-	Routes string           `yaml:"routes"`
-	Menu  string            `yaml:"menu"`
-	Icons map[string]string `yaml:"icons"`
+	List   string            `yaml:"list"`
+	Form   string            `yaml:"form"`
+	API    string            `yaml:"api"`
+	Routes string            `yaml:"routes"`
+	Menu   string            `yaml:"menu"`
+	Icons  map[string]string `yaml:"icons"`
 }
 
 func defaultFrontendCRUDPaths() FrontendCRUDPaths {
@@ -129,7 +136,16 @@ func renderFrontendCRUD(
 			return err
 		}
 		path := filepath.Join(outDir, rel)
-		if err := render.ExecuteTemplate(tmpls, "api.ts.jet", path, api); err != nil {
+		hasTransition := false
+		for _, page := range frontend.Pages {
+			if page.Entity == api.Entity && page.Lifecycle != nil {
+				hasTransition = true
+				break
+			}
+		}
+		if err := render.ExecuteTemplate(tmpls, "api.ts.jet", path, apiData{
+			API: api, HasTransition: hasTransition,
+		}); err != nil {
 			return err
 		}
 	}
@@ -161,10 +177,16 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 	}
 
 	data := formPageData{
-		Entity: form.Entity,
-		Label:  form.Label,
-		API:    form.API,
-		Fields: widgetFields,
+		Entity:    form.Entity,
+		Label:     form.Label,
+		API:       form.API,
+		Fields:    widgetFields,
+		Lifecycle: form.Lifecycle,
+	}
+	for _, field := range form.Fields {
+		if field.Readonly {
+			data.ReadonlyFields = append(data.ReadonlyFields, field.Name)
+		}
 	}
 	for _, f := range form.Fields {
 		if f.Type == "reference" {

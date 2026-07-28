@@ -1,0 +1,17 @@
+version: "0.2"
+app: { name: duplicate_transition, title: Duplicate Transition }
+entities:
+  - name: Quote
+    label: Quote
+    fields:
+      - { name: state, type: enum, values: [draft, sent, lost] }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, sent, lost]
+          initial: draft
+          transitions:
+            - { from: draft, to: sent, action: submit }
+            - { from: draft, to: lost, action: submit }

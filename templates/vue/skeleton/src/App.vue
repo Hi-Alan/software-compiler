@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { menus } from '@/config/menu'
 
 const route = useRoute()
 const router = useRouter()
 const active = computed(() => route.path)
+const requestError = ref('')
 
 function onChange(value: string) {
   router.push(value)
 }
+
+function onHttpError(event: Event) {
+  requestError.value = String((event as CustomEvent).detail?.message ?? '请求失败')
+}
+
+onMounted(() => window.addEventListener('scc:http-error', onHttpError))
+onUnmounted(() => window.removeEventListener('scc:http-error', onHttpError))
 </script>
 
 <template>
@@ -24,6 +32,14 @@ function onChange(value: string) {
     </t-aside>
     <t-layout>
       <t-content style="padding: 24px">
+        <t-alert
+          v-if="requestError"
+          theme="error"
+          :message="requestError"
+          close
+          style="margin-bottom: 16px"
+          @close="requestError = ''"
+        />
         <router-view />
       </t-content>
     </t-layout>
