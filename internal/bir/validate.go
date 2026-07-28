@@ -7,6 +7,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 var allowedFieldTypes = map[string]bool{
@@ -38,9 +39,21 @@ func Validate(doc *Document) error {
 // ValidateDiagnostics checks all Level 1 well-formedness rules in source order.
 func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	var diagnostics []diagnostic.Diagnostic
+	// cur is the Business IR element currently being validated. Diagnostics
+	// emitted while it is set are stamped with a SourceRef so each diagnostic
+	// can be traced back to the model element that triggered it (the
+	// "model -> diagnostic" leg of IR traceability). It is never reassigned;
+	// its fields are overwritten as iteration descends into entities, then
+	// fields, then relations.
+	cur := &trace.SourceRef{}
 	add := func(code string, severity diagnostic.Severity, location, message string) {
+		var src *trace.SourceRef
+		if cur.Element != "" {
+			c := *cur
+			src = &c
+		}
 		diagnostics = append(diagnostics, diagnostic.Diagnostic{
-			Code: code, Severity: severity, Location: location, Message: message,
+			Code: code, Severity: severity, Location: location, Message: message, Source: src,
 		})
 	}
 
@@ -69,6 +82,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	names := map[string]bool{}
 	for i, e := range doc.Entities {
 		path := fmt.Sprintf("entities[%d]", i)
+		*cur = *trace.EntityElement(e.Name)
 		if e.Name == "" {
 			add("KERN-007", diagnostic.SeverityError, path+".name", "entity name is required")
 		} else {
@@ -110,6 +124,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		referenceTargets := map[string]string{}
 		for j, f := range e.Fields {
 			fp := fmt.Sprintf("%s.fields[%d]", path, j)
+			*cur = *trace.FieldElement(e.Name, f.Name)
 			if f.Name == "" {
 				add("KERN-007", diagnostic.SeverityError, fp+".name", "field name is required")
 			} else {
@@ -164,10 +179,12 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				referenceTargets[f.Target] = f.Name
 			}
 		}
+		*cur = *trace.EntityElement(e.Name)
 		relationNames := map[string]bool{}
 		collectionTargets := map[string]string{}
 		for j, r := range e.Relations {
 			rp := fmt.Sprintf("%s.relations[%d]", path, j)
+			*cur = *trace.RelationElement(e.Name, r.Name)
 			if r.Name == "" {
 				add("KERN-007", diagnostic.SeverityError, rp+".name", "relation name is required")
 			} else {
@@ -221,6 +238,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	}
 
 	for i, e := range doc.Entities {
+		*cur = *trace.EntityElement(e.Name)
 		for j, f := range e.Fields {
 			if f.Type == "reference" && f.Target != "" && !names[f.Target] {
 				add("KERN-003", diagnostic.SeverityError,
@@ -237,8 +255,8 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		}
 	}
 
-	validateRelationStrength(doc, names, add)
-	validateLookup(doc, add)
+	validateRelationStrength(doc, names, add, cur)
+	validateLookup(doc, add, cur)
 
 	return diagnostics
 }
@@ -248,7 +266,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 //   - explicit strength=master_detail without a backing master-detail pattern (PAT-003)
 //   - master/detail endpoint strength pairing (PAT-CONFLICT-001)
 //   - master-detail parent reference must be required (PAT-003)
-func validateRelationStrength(doc *Document, names map[string]bool, add func(string, diagnostic.Severity, string, string)) {
+func validateRelationStrength(doc *Document, names map[string]bool, add func(string, diagnostic.Severity, string, string), cur *trace.SourceRef) {
 	byName := map[string]*Entity{}
 	indexByName := map[string]int{}
 	for i := range doc.Entities {
@@ -275,6 +293,7 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 	for i := range doc.Entities {
 		e := &doc.Entities[i]
 		path := fmt.Sprintf("entities[%d]", i)
+		*cur = *trace.EntityElement(e.Name)
 		md := hasPattern(e, "master-detail")
 		checkEdge := func(loc, edgeName, strength, onDelete string) {
 			s := eff(strength)
@@ -291,12 +310,14 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 			}
 		}
 		for j, r := range e.Relations {
+			*cur = *trace.RelationElement(e.Name, r.Name)
 			checkEdge(fmt.Sprintf("%s.relations[%d]", path, j), r.Name, r.Strength, r.OnDelete)
 		}
 		for j, f := range e.Fields {
 			if f.Type != "reference" {
 				continue
 			}
+			*cur = *trace.FieldElement(e.Name, f.Name)
 			checkEdge(fmt.Sprintf("%s.fields[%d]", path, j), f.Name, f.Strength, f.OnDelete)
 		}
 	}
@@ -305,7 +326,9 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 	for i := range doc.Entities {
 		e := &doc.Entities[i]
 		path := fmt.Sprintf("entities[%d]", i)
+		*cur = *trace.EntityElement(e.Name)
 		for j, r := range e.Relations {
+			*cur = *trace.RelationElement(e.Name, r.Name)
 			if eff(r.Strength) != "master_detail" {
 				continue
 			}
@@ -313,6 +336,7 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 			if !ok {
 				continue
 			}
+			*cur = *trace.EntityElement(detail.Name)
 			di := indexByName[detail.Name]
 			var backIdx = -1
 			for k := range detail.Fields {
@@ -350,7 +374,7 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 //   - a reference field's reveal_field must name an existing sibling string
 //     field and point at a catalog entity that declares the lookup pattern
 //     (so the sentinel / reveal semantics are meaningful).
-func validateLookup(doc *Document, add func(string, diagnostic.Severity, string, string)) {
+func validateLookup(doc *Document, add func(string, diagnostic.Severity, string, string), cur *trace.SourceRef) {
 	byName := map[string]*Entity{}
 	for i := range doc.Entities {
 		byName[doc.Entities[i].Name] = &doc.Entities[i]
@@ -383,6 +407,7 @@ func validateLookup(doc *Document, add func(string, diagnostic.Severity, string,
 	for i := range doc.Entities {
 		e := &doc.Entities[i]
 		path := fmt.Sprintf("entities[%d]", i)
+		*cur = *trace.EntityElement(e.Name)
 
 		if hasPattern(e, "lookup") {
 			if params := lookupParams(e); params != nil {
@@ -406,6 +431,7 @@ func validateLookup(doc *Document, add func(string, diagnostic.Severity, string,
 				continue
 			}
 			fp := fmt.Sprintf("%s.fields[%d]", path, j)
+			*cur = *trace.FieldElement(e.Name, f.Name)
 			sib := fieldByName(e, f.RevealField)
 			if sib == nil {
 				add("KERN-009", diagnostic.SeverityError, fp+".reveal_field",

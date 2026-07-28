@@ -1,0 +1,143 @@
+package conformance_test
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/compile"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
+)
+
+// TestTraceabilityMandatory enforces the MDA traceability requirement
+// (theory/mda/02-traceability.md): every artifact-level IR node derived from
+// the Business IR MUST carry a non-nil SourceRef pointing back to the
+// originating Entity/Field/Relation. This is the model -> IR leg of
+// end-to-end traceability and is mandatory, not advisory.
+//
+// The positive conformance fixtures (CRM, quote-to-cash at L1/L2, the
+// quote-to-cash example) are exercised here so that any regression which drops
+// a SourceRef fails loudly.
+func TestTraceabilityMandatory(t *testing.T) {
+	cases := []struct {
+		name string
+		dir  string
+	}{
+		{"crm", "../../examples/crm"},
+		{"quote-to-cash-l1", "../../conformance/level-1/quote-to-cash/input"},
+		{"quote-to-cash-l2", "../../conformance/level-2/quote-to-cash/input"},
+		{"quote-to-cash-example", "../../examples/quote-to-cash"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			backend, frontend, err := compile.LowerOnly(tc.dir)
+			if err != nil {
+				t.Fatalf("lower failed: %v", err)
+			}
+			if errs := checkBackendTrace(backend); len(errs) > 0 {
+				for _, e := range errs {
+					t.Errorf("backend: %s", e)
+				}
+			}
+			if errs := checkFrontendTrace(frontend); len(errs) > 0 {
+				for _, e := range errs {
+					t.Errorf("frontend: %s", e)
+				}
+			}
+		})
+	}
+}
+
+func checkBackendTrace(ir *tir.BackendIR) []string {
+	var errs []string
+	for ti := range ir.Schema.Tables {
+		tbl := &ir.Schema.Tables[ti]
+		if !hasSource(tbl.Source, "table", tbl.Name) {
+			errs = append(errs, missing("table", tbl.Name))
+		}
+		for ci := range tbl.Columns {
+			col := &tbl.Columns[ci]
+			if !hasSource(col.Source, "column", col.Name) {
+				errs = append(errs, missing("column", col.Name))
+			}
+		}
+	}
+	for ri := range ir.Resources {
+		res := &ir.Resources[ri]
+		if !hasSource(res.Source, "resource", res.Name) {
+			errs = append(errs, missing("resource", res.Name))
+		}
+		for fi := range res.Fields {
+			f := &res.Fields[fi]
+			if !hasSource(f.Source, "resource-field", f.Name) {
+				errs = append(errs, missing("resource-field", f.Name))
+			}
+		}
+		for ri2 := range res.Relations {
+			r := &res.Relations[ri2]
+			if !hasSource(r.Source, "resource-relation", r.Name) {
+				errs = append(errs, missing("resource-relation", r.Name))
+			}
+		}
+	}
+	for ei := range ir.Endpoints {
+		ep := &ir.Endpoints[ei]
+		if !hasSource(ep.Source, "endpoint", ep.Resource) {
+			errs = append(errs, missing("endpoint", ep.Resource))
+		}
+		for _, fc := range ep.Validation.Create {
+			if !hasSource(fc.Source, "field-constraint(create)", fc.Field) {
+				errs = append(errs, missing("field-constraint(create)", fc.Field))
+			}
+		}
+		for _, fc := range ep.Validation.Update {
+			if !hasSource(fc.Source, "field-constraint(update)", fc.Field) {
+				errs = append(errs, missing("field-constraint(update)", fc.Field))
+			}
+		}
+	}
+	return errs
+}
+
+func checkFrontendTrace(ir *tir.FrontendIR) []string {
+	var errs []string
+	for pi := range ir.Pages {
+		pg := &ir.Pages[pi]
+		if !hasSource(pg.Source, "page", pg.Entity) {
+			errs = append(errs, missing("page", pg.Entity))
+		}
+		for ci := range pg.Columns {
+			c := &pg.Columns[ci]
+			if !hasSource(c.Source, "page-column", c.Name) {
+				errs = append(errs, missing("page-column", c.Name))
+			}
+		}
+		for fi := range pg.Fields {
+			f := &pg.Fields[fi]
+			if !hasSource(f.Source, "page-field", f.Name) {
+				errs = append(errs, missing("page-field", f.Name))
+			}
+		}
+	}
+	for ai := range ir.Apis {
+		api := &ir.Apis[ai]
+		if !hasSource(api.Source, "api", api.Name) {
+			errs = append(errs, missing("api", api.Name))
+		}
+	}
+	for mi := range ir.Menus {
+		m := &ir.Menus[mi]
+		if !hasSource(m.Source, "menu", m.Title) {
+			errs = append(errs, missing("menu", m.Title))
+		}
+	}
+	return errs
+}
+
+func hasSource(s *trace.SourceRef, _ string, _ string) bool {
+	return s != nil && s.Element != ""
+}
+
+func missing(kind, name string) string {
+	return fmt.Sprintf("%s %q is missing a SourceRef", kind, name)
+}

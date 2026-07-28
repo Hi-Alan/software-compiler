@@ -7,24 +7,38 @@ menus:
     - title: 客户
       path: /customers
       icon: entity
+      source:
+        element: Entity.Customer
     - title: 联系人
       path: /contacts
       icon: entity
+      source:
+        element: Entity.Contact
     - title: 商品
       path: /products
       icon: entity
+      source:
+        element: Entity.Product
     - title: 报价单
       path: /quotes
       icon: entity
+      source:
+        element: Entity.Quote
     - title: 报价明细
       path: /quote_lines
       icon: entity
+      source:
+        element: Entity.QuoteLine
     - title: 销售订单
       path: /sales_orders
       icon: entity
+      source:
+        element: Entity.SalesOrder
     - title: 订单明细
       path: /order_lines
       icon: entity
+      source:
+        element: Entity.OrderLine
 pages:
     - kind: list
       entity: Customer
@@ -35,13 +49,21 @@ pages:
         - name: name
           label: 名称
           type: string
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
+          source:
+            element: Entity.Customer.Field.level
       search: name
+      source:
+        element: Entity.Customer
     - kind: form
       entity: Customer
       label: 客户
@@ -52,10 +74,14 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
           required: false
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
@@ -63,6 +89,10 @@ pages:
           values:
             - normal
             - vip
+          source:
+            element: Entity.Customer.Field.level
+      source:
+        element: Entity.Customer
     - kind: form
       entity: Customer
       label: 客户
@@ -73,10 +103,14 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
           required: false
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
@@ -84,6 +118,10 @@ pages:
           values:
             - normal
             - vip
+          source:
+            element: Entity.Customer.Field.level
+      source:
+        element: Entity.Customer
     - kind: list
       entity: Contact
       label: 联系人
@@ -93,13 +131,21 @@ pages:
         - name: name
           label: 姓名
           type: string
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
+          source:
+            element: Entity.Contact.Field.customer
       search: name
+      source:
+        element: Entity.Contact
     - kind: form
       entity: Contact
       label: 联系人
@@ -110,10 +156,14 @@ pages:
           label: 姓名
           type: string
           required: true
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
           required: false
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
@@ -121,6 +171,10 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
     - kind: form
       entity: Contact
       label: 联系人
@@ -131,10 +185,14 @@ pages:
           label: 姓名
           type: string
           required: true
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
           required: false
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
@@ -142,6 +200,10 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
     - kind: list
       entity: Product
       label: 商品
@@ -151,13 +213,21 @@ pages:
         - name: name
           label: 名称
           type: string
+          source:
+            element: Entity.Product.Field.name
         - name: sku
           label: SKU
           type: string
+          source:
+            element: Entity.Product.Field.sku
         - name: list_price
           label: 标准价
           type: string
+          source:
+            element: Entity.Product.Field.list_price
       search: name
+      source:
+        element: Entity.Product
     - kind: form
       entity: Product
       label: 商品
@@ -168,14 +238,22 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Product.Field.name
         - name: sku
           label: SKU
           type: string
           required: true
+          source:
+            element: Entity.Product.Field.sku
         - name: list_price
           label: 标准价
           type: string
           required: false
+          source:
+            element: Entity.Product.Field.list_price
+      source:
+        element: Entity.Product
     - kind: form
       entity: Product
       label: 商品
@@ -186,14 +264,22 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Product.Field.name
         - name: sku
           label: SKU
           type: string
           required: true
+          source:
+            element: Entity.Product.Field.sku
         - name: list_price
           label: 标准价
           type: string
           required: false
+          source:
+            element: Entity.Product.Field.list_price
+      source:
+        element: Entity.Product
     - kind: list
       entity: Quote
       label: 报价单
@@ -203,16 +289,26 @@ pages:
         - name: quote_number
           label: 报价单号
           type: string
+          source:
+            element: Entity.Quote.Field.quote_number
         - name: customer
           label: 客户
           type: reference
+          source:
+            element: Entity.Quote.Field.customer
         - name: grand_total
           label: 合计
           type: string
+          source:
+            element: Entity.Quote.Field.grand_total
         - name: state
           label: 状态
           type: enum
+          source:
+            element: Entity.Quote.Field.state
       search: quote_number
+      source:
+        element: Entity.Quote
     - kind: form
       entity: Quote
       label: 报价单
@@ -223,6 +319,8 @@ pages:
           label: 报价单号
           type: string
           required: false
+          source:
+            element: Entity.Quote.Field.quote_number
         - name: customer
           label: 客户
           type: reference
@@ -230,10 +328,14 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Quote.Field.customer
         - name: grand_total
           label: 合计
           type: string
           required: false
+          source:
+            element: Entity.Quote.Field.grand_total
         - name: state
           label: 状态
           type: enum
@@ -243,6 +345,10 @@ pages:
             - sent
             - won
             - lost
+          source:
+            element: Entity.Quote.Field.state
+      source:
+        element: Entity.Quote
     - kind: form
       entity: Quote
       label: 报价单
@@ -253,6 +359,8 @@ pages:
           label: 报价单号
           type: string
           required: false
+          source:
+            element: Entity.Quote.Field.quote_number
         - name: customer
           label: 客户
           type: reference
@@ -260,10 +368,14 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Quote.Field.customer
         - name: grand_total
           label: 合计
           type: string
           required: false
+          source:
+            element: Entity.Quote.Field.grand_total
         - name: state
           label: 状态
           type: enum
@@ -273,6 +385,10 @@ pages:
             - sent
             - won
             - lost
+          source:
+            element: Entity.Quote.Field.state
+      source:
+        element: Entity.Quote
     - kind: list
       entity: QuoteLine
       label: 报价明细
@@ -282,22 +398,36 @@ pages:
         - name: seq
           label: 行序
           type: integer
+          source:
+            element: Entity.QuoteLine.Field.seq
         - name: quote
           label: 报价单
           type: reference
+          source:
+            element: Entity.QuoteLine.Field.quote
         - name: product
           label: 商品
           type: reference
+          source:
+            element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
           type: string
+          source:
+            element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
+          source:
+            element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
+          source:
+            element: Entity.QuoteLine.Field.line_total
       search: qty
+      source:
+        element: Entity.QuoteLine
     - kind: form
       entity: QuoteLine
       label: 报价明细
@@ -311,6 +441,8 @@ pages:
           target_api: quotes
           target_label: 报价单
           target_display: quote_number
+          source:
+            element: Entity.QuoteLine.Field.quote
         - name: product
           label: 商品
           type: reference
@@ -318,22 +450,34 @@ pages:
           target_api: products
           target_label: 商品
           target_display: name
+          source:
+            element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
           type: string
           required: true
+          source:
+            element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
           required: false
+          source:
+            element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
           required: false
+          source:
+            element: Entity.QuoteLine.Field.line_total
         - name: seq
           label: 行序
           type: integer
           required: false
+          source:
+            element: Entity.QuoteLine.Field.seq
+      source:
+        element: Entity.QuoteLine
     - kind: form
       entity: QuoteLine
       label: 报价明细
@@ -347,6 +491,8 @@ pages:
           target_api: quotes
           target_label: 报价单
           target_display: quote_number
+          source:
+            element: Entity.QuoteLine.Field.quote
         - name: product
           label: 商品
           type: reference
@@ -354,22 +500,34 @@ pages:
           target_api: products
           target_label: 商品
           target_display: name
+          source:
+            element: Entity.QuoteLine.Field.product
         - name: qty
           label: 数量
           type: string
           required: true
+          source:
+            element: Entity.QuoteLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
           required: false
+          source:
+            element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
           required: false
+          source:
+            element: Entity.QuoteLine.Field.line_total
         - name: seq
           label: 行序
           type: integer
           required: false
+          source:
+            element: Entity.QuoteLine.Field.seq
+      source:
+        element: Entity.QuoteLine
     - kind: list
       entity: SalesOrder
       label: 销售订单
@@ -379,19 +537,31 @@ pages:
         - name: order_number
           label: 订单号
           type: string
+          source:
+            element: Entity.SalesOrder.Field.order_number
         - name: customer
           label: 客户
           type: reference
+          source:
+            element: Entity.SalesOrder.Field.customer
         - name: grand_total
           label: 合计
           type: string
+          source:
+            element: Entity.SalesOrder.Field.grand_total
         - name: state
           label: 状态
           type: enum
+          source:
+            element: Entity.SalesOrder.Field.state
         - name: source_quote
           label: 来源报价
           type: reference
+          source:
+            element: Entity.SalesOrder.Field.source_quote
       search: order_number
+      source:
+        element: Entity.SalesOrder
     - kind: form
       entity: SalesOrder
       label: 销售订单
@@ -402,6 +572,8 @@ pages:
           label: 订单号
           type: string
           required: false
+          source:
+            element: Entity.SalesOrder.Field.order_number
         - name: customer
           label: 客户
           type: reference
@@ -409,10 +581,14 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.SalesOrder.Field.customer
         - name: grand_total
           label: 合计
           type: string
           required: false
+          source:
+            element: Entity.SalesOrder.Field.grand_total
         - name: state
           label: 状态
           type: enum
@@ -421,6 +597,8 @@ pages:
             - draft
             - confirmed
             - cancelled
+          source:
+            element: Entity.SalesOrder.Field.state
         - name: source_quote
           label: 来源报价
           type: reference
@@ -428,6 +606,10 @@ pages:
           target_api: quotes
           target_label: 报价单
           target_display: quote_number
+          source:
+            element: Entity.SalesOrder.Field.source_quote
+      source:
+        element: Entity.SalesOrder
     - kind: form
       entity: SalesOrder
       label: 销售订单
@@ -438,6 +620,8 @@ pages:
           label: 订单号
           type: string
           required: false
+          source:
+            element: Entity.SalesOrder.Field.order_number
         - name: customer
           label: 客户
           type: reference
@@ -445,10 +629,14 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.SalesOrder.Field.customer
         - name: grand_total
           label: 合计
           type: string
           required: false
+          source:
+            element: Entity.SalesOrder.Field.grand_total
         - name: state
           label: 状态
           type: enum
@@ -457,6 +645,8 @@ pages:
             - draft
             - confirmed
             - cancelled
+          source:
+            element: Entity.SalesOrder.Field.state
         - name: source_quote
           label: 来源报价
           type: reference
@@ -464,6 +654,10 @@ pages:
           target_api: quotes
           target_label: 报价单
           target_display: quote_number
+          source:
+            element: Entity.SalesOrder.Field.source_quote
+      source:
+        element: Entity.SalesOrder
     - kind: list
       entity: OrderLine
       label: 订单明细
@@ -473,22 +667,36 @@ pages:
         - name: seq
           label: 行序
           type: integer
+          source:
+            element: Entity.OrderLine.Field.seq
         - name: order
           label: 订单
           type: reference
+          source:
+            element: Entity.OrderLine.Field.order
         - name: product
           label: 商品
           type: reference
+          source:
+            element: Entity.OrderLine.Field.product
         - name: qty
           label: 数量
           type: string
+          source:
+            element: Entity.OrderLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
+          source:
+            element: Entity.OrderLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
+          source:
+            element: Entity.OrderLine.Field.line_total
       search: qty
+      source:
+        element: Entity.OrderLine
     - kind: form
       entity: OrderLine
       label: 订单明细
@@ -502,6 +710,8 @@ pages:
           target_api: sales_orders
           target_label: 销售订单
           target_display: order_number
+          source:
+            element: Entity.OrderLine.Field.order
         - name: product
           label: 商品
           type: reference
@@ -509,22 +719,34 @@ pages:
           target_api: products
           target_label: 商品
           target_display: name
+          source:
+            element: Entity.OrderLine.Field.product
         - name: qty
           label: 数量
           type: string
           required: true
+          source:
+            element: Entity.OrderLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
           required: false
+          source:
+            element: Entity.OrderLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
           required: false
+          source:
+            element: Entity.OrderLine.Field.line_total
         - name: seq
           label: 行序
           type: integer
           required: false
+          source:
+            element: Entity.OrderLine.Field.seq
+      source:
+        element: Entity.OrderLine
     - kind: form
       entity: OrderLine
       label: 订单明细
@@ -538,6 +760,8 @@ pages:
           target_api: sales_orders
           target_label: 销售订单
           target_display: order_number
+          source:
+            element: Entity.OrderLine.Field.order
         - name: product
           label: 商品
           type: reference
@@ -545,41 +769,67 @@ pages:
           target_api: products
           target_label: 商品
           target_display: name
+          source:
+            element: Entity.OrderLine.Field.product
         - name: qty
           label: 数量
           type: string
           required: true
+          source:
+            element: Entity.OrderLine.Field.qty
         - name: unit_price
           label: 单价
           type: string
           required: false
+          source:
+            element: Entity.OrderLine.Field.unit_price
         - name: line_total
           label: 行金额
           type: string
           required: false
+          source:
+            element: Entity.OrderLine.Field.line_total
         - name: seq
           label: 行序
           type: integer
           required: false
+          source:
+            element: Entity.OrderLine.Field.seq
+      source:
+        element: Entity.OrderLine
 apis:
     - name: customers
       entity: Customer
       base: /api/customers
+      source:
+        element: Entity.Customer
     - name: contacts
       entity: Contact
       base: /api/contacts
+      source:
+        element: Entity.Contact
     - name: products
       entity: Product
       base: /api/products
+      source:
+        element: Entity.Product
     - name: quotes
       entity: Quote
       base: /api/quotes
+      source:
+        element: Entity.Quote
     - name: quote_lines
       entity: QuoteLine
       base: /api/quote_lines
+      source:
+        element: Entity.QuoteLine
     - name: sales_orders
       entity: SalesOrder
       base: /api/sales_orders
+      source:
+        element: Entity.SalesOrder
     - name: order_lines
       entity: OrderLine
       base: /api/order_lines
+      source:
+        element: Entity.OrderLine

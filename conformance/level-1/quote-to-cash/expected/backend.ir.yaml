@@ -11,14 +11,20 @@ schema:
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.Customer
             - name: name
               type: string
               nullable: false
               field: name
+              source:
+                element: Entity.Customer.Field.name
             - name: phone
               type: string
               nullable: true
               field: phone
+              source:
+                element: Entity.Customer.Field.phone
             - name: level
               type: enum
               nullable: true
@@ -26,97 +32,141 @@ schema:
                 - normal
                 - vip
               field: level
+              source:
+                element: Entity.Customer.Field.level
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.Customer
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.Customer
           indexes:
             - columns:
                 - name
+          source:
+            element: Entity.Customer
         - name: contacts
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.Contact
             - name: name
               type: string
               nullable: false
               field: name
+              source:
+                element: Entity.Contact.Field.name
             - name: email
               type: string
               nullable: true
               field: email
+              source:
+                element: Entity.Contact.Field.email
             - name: customer_id
               type: reference
               nullable: true
               ref_table: customers
               ref_column: id
               field: customer
+              source:
+                element: Entity.Contact.Field.customer
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.Contact
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.Contact
           indexes:
             - columns:
                 - name
+          source:
+            element: Entity.Contact
         - name: products
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.Product
             - name: name
               type: string
               nullable: false
               field: name
+              source:
+                element: Entity.Product.Field.name
             - name: sku
               type: string
               nullable: false
               field: sku
+              source:
+                element: Entity.Product.Field.sku
             - name: list_price
               type: string
               nullable: true
               field: list_price
+              source:
+                element: Entity.Product.Field.list_price
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.Product
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.Product
           indexes:
             - columns:
                 - name
+          source:
+            element: Entity.Product
         - name: quotes
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.Quote
             - name: quote_number
               type: string
               nullable: true
               field: quote_number
+              source:
+                element: Entity.Quote.Field.quote_number
             - name: customer_id
               type: reference
               nullable: false
               ref_table: customers
               ref_column: id
               field: customer
+              source:
+                element: Entity.Quote.Field.customer
             - name: grand_total
               type: string
               nullable: true
               field: grand_total
+              source:
+                element: Entity.Quote.Field.grand_total
             - name: state
               type: enum
               nullable: true
@@ -126,78 +176,112 @@ schema:
                 - won
                 - lost
               field: state
+              source:
+                element: Entity.Quote.Field.state
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.Quote
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.Quote
           indexes:
             - columns:
                 - quote_number
+          source:
+            element: Entity.Quote
         - name: quote_lines
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.QuoteLine
             - name: quote_id
               type: reference
               nullable: false
               ref_table: quotes
               ref_column: id
               field: quote
+              source:
+                element: Entity.QuoteLine.Field.quote
             - name: product_id
               type: reference
               nullable: false
               ref_table: products
               ref_column: id
               field: product
+              source:
+                element: Entity.QuoteLine.Field.product
             - name: qty
               type: string
               nullable: false
               field: qty
+              source:
+                element: Entity.QuoteLine.Field.qty
             - name: unit_price
               type: string
               nullable: true
               field: unit_price
+              source:
+                element: Entity.QuoteLine.Field.unit_price
             - name: line_total
               type: string
               nullable: true
               field: line_total
+              source:
+                element: Entity.QuoteLine.Field.line_total
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.QuoteLine
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.QuoteLine
           indexes:
             - columns:
                 - qty
+          source:
+            element: Entity.QuoteLine
         - name: sales_orders
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.SalesOrder
             - name: order_number
               type: string
               nullable: true
               field: order_number
+              source:
+                element: Entity.SalesOrder.Field.order_number
             - name: customer_id
               type: reference
               nullable: false
               ref_table: customers
               ref_column: id
               field: customer
+              source:
+                element: Entity.SalesOrder.Field.customer
             - name: grand_total
               type: string
               nullable: true
               field: grand_total
+              source:
+                element: Entity.SalesOrder.Field.grand_total
             - name: state
               type: enum
               nullable: true
@@ -206,64 +290,92 @@ schema:
                 - confirmed
                 - cancelled
               field: state
+              source:
+                element: Entity.SalesOrder.Field.state
             - name: quote_id
               type: reference
               nullable: true
               ref_table: quotes
               ref_column: id
               field: source_quote
+              source:
+                element: Entity.SalesOrder.Field.source_quote
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.SalesOrder
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.SalesOrder
           indexes:
             - columns:
                 - order_number
+          source:
+            element: Entity.SalesOrder
         - name: order_lines
           columns:
             - name: id
               type: id
               nullable: false
               field: id
+              source:
+                element: Entity.OrderLine
             - name: sales_order_id
               type: reference
               nullable: false
               ref_table: sales_orders
               ref_column: id
               field: order
+              source:
+                element: Entity.OrderLine.Field.order
             - name: product_id
               type: reference
               nullable: false
               ref_table: products
               ref_column: id
               field: product
+              source:
+                element: Entity.OrderLine.Field.product
             - name: qty
               type: string
               nullable: false
               field: qty
+              source:
+                element: Entity.OrderLine.Field.qty
             - name: unit_price
               type: string
               nullable: true
               field: unit_price
+              source:
+                element: Entity.OrderLine.Field.unit_price
             - name: line_total
               type: string
               nullable: true
               field: line_total
+              source:
+                element: Entity.OrderLine.Field.line_total
             - name: created_at
               type: timestamp
               nullable: true
               field: created_at
+              source:
+                element: Entity.OrderLine
             - name: updated_at
               type: timestamp
               nullable: true
               field: updated_at
+              source:
+                element: Entity.OrderLine
           indexes:
             - columns:
                 - qty
+          source:
+            element: Entity.OrderLine
 resources:
     - name: Customer
       table: customers
@@ -271,239 +383,383 @@ resources:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.Customer
         - name: name
           column: name
           type: string
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           column: phone
           type: string
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           column: level
           type: enum
+          source:
+            element: Entity.Customer.Field.level
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.Customer
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.Customer
       relations:
         - name: contacts
           kind: collection
           target: Contact
           fk: customer_id
+          source:
+            element: Entity.Customer.Relation.contacts
         - name: quotes
           kind: collection
           target: Quote
           fk: customer_id
+          source:
+            element: Entity.Customer.Relation.quotes
         - name: orders
           kind: collection
           target: SalesOrder
           fk: customer_id
+          source:
+            element: Entity.Customer.Relation.orders
+      source:
+        element: Entity.Customer
     - name: Contact
       table: contacts
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.Contact
         - name: name
           column: name
           type: string
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           column: email
           type: string
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           column: customer_id
           type: reference
+          source:
+            element: Entity.Contact.Field.customer
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.Contact
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.Contact
       relations:
         - name: customer
           kind: reference
           target: Customer
           fk: customer_id
+          source:
+            element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
     - name: Product
       table: products
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.Product
         - name: name
           column: name
           type: string
+          source:
+            element: Entity.Product.Field.name
         - name: sku
           column: sku
           type: string
+          source:
+            element: Entity.Product.Field.sku
         - name: list_price
           column: list_price
           type: string
+          source:
+            element: Entity.Product.Field.list_price
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.Product
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.Product
       relations:
         - name: quote_lines
           kind: collection
           target: QuoteLine
           fk: product_id
+          source:
+            element: Entity.Product.Relation.quote_lines
         - name: order_lines
           kind: collection
           target: OrderLine
           fk: product_id
+          source:
+            element: Entity.Product.Relation.order_lines
+      source:
+        element: Entity.Product
     - name: Quote
       table: quotes
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.Quote
         - name: quote_number
           column: quote_number
           type: string
+          source:
+            element: Entity.Quote.Field.quote_number
         - name: customer
           column: customer_id
           type: reference
+          source:
+            element: Entity.Quote.Field.customer
         - name: grand_total
           column: grand_total
           type: string
+          source:
+            element: Entity.Quote.Field.grand_total
         - name: state
           column: state
           type: enum
+          source:
+            element: Entity.Quote.Field.state
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.Quote
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.Quote
       relations:
         - name: lines
           kind: collection
           target: QuoteLine
           fk: quote_id
+          source:
+            element: Entity.Quote.Relation.lines
         - name: sales_orders
           kind: collection
           target: SalesOrder
           fk: quote_id
+          source:
+            element: Entity.Quote.Relation.sales_orders
         - name: customer
           kind: reference
           target: Customer
           fk: customer_id
+          source:
+            element: Entity.Quote.Field.customer
+      source:
+        element: Entity.Quote
     - name: QuoteLine
       table: quote_lines
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.QuoteLine
         - name: quote
           column: quote_id
           type: reference
+          source:
+            element: Entity.QuoteLine.Field.quote
         - name: product
           column: product_id
           type: reference
+          source:
+            element: Entity.QuoteLine.Field.product
         - name: qty
           column: qty
           type: string
+          source:
+            element: Entity.QuoteLine.Field.qty
         - name: unit_price
           column: unit_price
           type: string
+          source:
+            element: Entity.QuoteLine.Field.unit_price
         - name: line_total
           column: line_total
           type: string
+          source:
+            element: Entity.QuoteLine.Field.line_total
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.QuoteLine
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.QuoteLine
       relations:
         - name: quote
           kind: reference
           target: Quote
           fk: quote_id
+          source:
+            element: Entity.QuoteLine.Field.quote
         - name: product
           kind: reference
           target: Product
           fk: product_id
+          source:
+            element: Entity.QuoteLine.Field.product
+      source:
+        element: Entity.QuoteLine
     - name: SalesOrder
       table: sales_orders
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.SalesOrder
         - name: order_number
           column: order_number
           type: string
+          source:
+            element: Entity.SalesOrder.Field.order_number
         - name: customer
           column: customer_id
           type: reference
+          source:
+            element: Entity.SalesOrder.Field.customer
         - name: grand_total
           column: grand_total
           type: string
+          source:
+            element: Entity.SalesOrder.Field.grand_total
         - name: state
           column: state
           type: enum
+          source:
+            element: Entity.SalesOrder.Field.state
         - name: source_quote
           column: quote_id
           type: reference
+          source:
+            element: Entity.SalesOrder.Field.source_quote
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.SalesOrder
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.SalesOrder
       relations:
         - name: lines
           kind: collection
           target: OrderLine
           fk: sales_order_id
+          source:
+            element: Entity.SalesOrder.Relation.lines
         - name: customer
           kind: reference
           target: Customer
           fk: customer_id
+          source:
+            element: Entity.SalesOrder.Field.customer
         - name: source_quote
           kind: reference
           target: Quote
           fk: quote_id
+          source:
+            element: Entity.SalesOrder.Field.source_quote
+      source:
+        element: Entity.SalesOrder
     - name: OrderLine
       table: order_lines
       fields:
         - name: id
           column: id
           type: id
+          source:
+            element: Entity.OrderLine
         - name: order
           column: sales_order_id
           type: reference
+          source:
+            element: Entity.OrderLine.Field.order
         - name: product
           column: product_id
           type: reference
+          source:
+            element: Entity.OrderLine.Field.product
         - name: qty
           column: qty
           type: string
+          source:
+            element: Entity.OrderLine.Field.qty
         - name: unit_price
           column: unit_price
           type: string
+          source:
+            element: Entity.OrderLine.Field.unit_price
         - name: line_total
           column: line_total
           type: string
+          source:
+            element: Entity.OrderLine.Field.line_total
         - name: created_at
           column: created_at
           type: timestamp
+          source:
+            element: Entity.OrderLine
         - name: updated_at
           column: updated_at
           type: timestamp
+          source:
+            element: Entity.OrderLine
       relations:
         - name: order
           kind: reference
           target: SalesOrder
           fk: sales_order_id
+          source:
+            element: Entity.OrderLine.Field.order
         - name: product
           kind: reference
           target: Product
           fk: product_id
+          source:
+            element: Entity.OrderLine.Field.product
+      source:
+        element: Entity.OrderLine
 endpoints:
     - resource: Customer
       style: rest_resource
@@ -523,32 +779,46 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Customer.Field.name
             - field: phone
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Customer.Field.phone
             - field: level
               constraints:
                 - kind: enum
                   values:
                     - normal
                     - vip
+              source:
+                element: Entity.Customer.Field.level
         update:
             - field: name
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Customer.Field.name
             - field: phone
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Customer.Field.phone
             - field: level
               constraints:
                 - kind: enum
                   values:
                     - normal
                     - vip
+              source:
+                element: Entity.Customer.Field.level
+      source:
+        element: Entity.Customer
     - resource: Contact
       style: rest_resource
       path: contacts
@@ -567,32 +837,46 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Contact.Field.name
             - field: email
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Contact.Field.email
             - field: customer
               constraints:
                 - kind: integer
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.Contact.Field.customer
         update:
             - field: name
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Contact.Field.name
             - field: email
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Contact.Field.email
             - field: customer
               constraints:
                 - kind: integer
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
     - resource: Product
       style: rest_resource
       path: products
@@ -611,30 +895,44 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.name
             - field: sku
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.sku
             - field: list_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.list_price
         update:
             - field: name
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.name
             - field: sku
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.sku
             - field: list_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Product.Field.list_price
+      source:
+        element: Entity.Product
     - resource: Quote
       style: rest_resource
       path: quotes
@@ -652,6 +950,8 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Quote.Field.quote_number
             - field: customer
               constraints:
                 - kind: required
@@ -659,10 +959,14 @@ endpoints:
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.Quote.Field.customer
             - field: grand_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Quote.Field.grand_total
             - field: state
               constraints:
                 - kind: enum
@@ -671,11 +975,15 @@ endpoints:
                     - sent
                     - won
                     - lost
+              source:
+                element: Entity.Quote.Field.state
         update:
             - field: quote_number
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Quote.Field.quote_number
             - field: customer
               constraints:
                 - kind: required
@@ -683,10 +991,14 @@ endpoints:
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.Quote.Field.customer
             - field: grand_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.Quote.Field.grand_total
             - field: state
               constraints:
                 - kind: enum
@@ -695,6 +1007,10 @@ endpoints:
                     - sent
                     - won
                     - lost
+              source:
+                element: Entity.Quote.Field.state
+      source:
+        element: Entity.Quote
     - resource: QuoteLine
       style: rest_resource
       path: quote_lines
@@ -715,6 +1031,8 @@ endpoints:
                 - kind: exists
                   table: quotes
                   column: id
+              source:
+                element: Entity.QuoteLine.Field.quote
             - field: product
               constraints:
                 - kind: required
@@ -722,19 +1040,27 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+              source:
+                element: Entity.QuoteLine.Field.product
             - field: qty
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.qty
             - field: unit_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.unit_price
             - field: line_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.line_total
         update:
             - field: quote
               constraints:
@@ -743,6 +1069,8 @@ endpoints:
                 - kind: exists
                   table: quotes
                   column: id
+              source:
+                element: Entity.QuoteLine.Field.quote
             - field: product
               constraints:
                 - kind: required
@@ -750,19 +1078,29 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+              source:
+                element: Entity.QuoteLine.Field.product
             - field: qty
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.qty
             - field: unit_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.unit_price
             - field: line_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.QuoteLine.Field.line_total
+      source:
+        element: Entity.QuoteLine
     - resource: SalesOrder
       style: rest_resource
       path: sales_orders
@@ -780,6 +1118,8 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.SalesOrder.Field.order_number
             - field: customer
               constraints:
                 - kind: required
@@ -787,10 +1127,14 @@ endpoints:
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.SalesOrder.Field.customer
             - field: grand_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.SalesOrder.Field.grand_total
             - field: state
               constraints:
                 - kind: enum
@@ -798,17 +1142,23 @@ endpoints:
                     - draft
                     - confirmed
                     - cancelled
+              source:
+                element: Entity.SalesOrder.Field.state
             - field: source_quote
               constraints:
                 - kind: integer
                 - kind: exists
                   table: quotes
                   column: id
+              source:
+                element: Entity.SalesOrder.Field.source_quote
         update:
             - field: order_number
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.SalesOrder.Field.order_number
             - field: customer
               constraints:
                 - kind: required
@@ -816,10 +1166,14 @@ endpoints:
                 - kind: exists
                   table: customers
                   column: id
+              source:
+                element: Entity.SalesOrder.Field.customer
             - field: grand_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.SalesOrder.Field.grand_total
             - field: state
               constraints:
                 - kind: enum
@@ -827,12 +1181,18 @@ endpoints:
                     - draft
                     - confirmed
                     - cancelled
+              source:
+                element: Entity.SalesOrder.Field.state
             - field: source_quote
               constraints:
                 - kind: integer
                 - kind: exists
                   table: quotes
                   column: id
+              source:
+                element: Entity.SalesOrder.Field.source_quote
+      source:
+        element: Entity.SalesOrder
     - resource: OrderLine
       style: rest_resource
       path: order_lines
@@ -853,6 +1213,8 @@ endpoints:
                 - kind: exists
                   table: sales_orders
                   column: id
+              source:
+                element: Entity.OrderLine.Field.order
             - field: product
               constraints:
                 - kind: required
@@ -860,19 +1222,27 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+              source:
+                element: Entity.OrderLine.Field.product
             - field: qty
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.qty
             - field: unit_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.unit_price
             - field: line_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.line_total
         update:
             - field: order
               constraints:
@@ -881,6 +1251,8 @@ endpoints:
                 - kind: exists
                   table: sales_orders
                   column: id
+              source:
+                element: Entity.OrderLine.Field.order
             - field: product
               constraints:
                 - kind: required
@@ -888,16 +1260,26 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+              source:
+                element: Entity.OrderLine.Field.product
             - field: qty
               constraints:
                 - kind: required
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.qty
             - field: unit_price
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.unit_price
             - field: line_total
               constraints:
                 - kind: string
                   max: 255
+              source:
+                element: Entity.OrderLine.Field.line_total
+      source:
+        element: Entity.OrderLine

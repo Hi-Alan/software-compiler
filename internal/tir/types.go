@@ -1,5 +1,7 @@
 package tir
 
+import "github.com/Alan/SoftwareCompiler/internal/trace"
+
 // BackendIR is the portable backend target IR (framework-agnostic).
 type BackendIR struct {
 	Version   string     `yaml:"version"`
@@ -36,6 +38,7 @@ type Table struct {
 	Name    string   `yaml:"name"`
 	Columns []Column `yaml:"columns"`
 	Indexes []Index  `yaml:"indexes,omitempty"`
+	Source  *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // Column types: id | string | enum | reference | timestamp
@@ -48,6 +51,7 @@ type Column struct {
 	RefColumn  string   `yaml:"ref_column,omitempty"`
 	Field      string   `yaml:"field,omitempty"` // logical field name (for reference columns)
 	OnDelete   string   `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
+	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // Index describes a table index.
@@ -63,6 +67,7 @@ type Resource struct {
 	Table     string             `yaml:"table"`
 	Fields    []ResourceField    `yaml:"fields"`
 	Relations []ResourceRelation `yaml:"relations,omitempty"`
+	Source    *trace.SourceRef   `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // ResourceField maps logical API names to physical columns.
@@ -70,6 +75,7 @@ type ResourceField struct {
 	Name   string `yaml:"name"`
 	Column string `yaml:"column"`
 	Type   string `yaml:"type"` // string | enum | reference | id | timestamp
+	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // ResourceRelation kinds: reference | collection
@@ -80,6 +86,7 @@ type ResourceRelation struct {
 	FK       string `yaml:"fk"`
 	Strength string `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005)
 	OnDelete string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
+	Source   *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field/Relation
 }
 
 // Endpoint describes a REST resource endpoint with structured validation.
@@ -96,6 +103,7 @@ type Endpoint struct {
 	// cannot be renamed via the maintenance endpoints.
 	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
 	ProtectedColumn string `yaml:"protected_column,omitempty"`
+	Source          *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // EndpointValidation holds create/update field constraints.
@@ -108,6 +116,7 @@ type EndpointValidation struct {
 type FieldConstraints struct {
 	Field       string       `yaml:"field"`
 	Constraints []Constraint `yaml:"constraints"`
+	Source      *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // Constraint kinds: required | string | enum | integer | exists |
@@ -129,6 +138,7 @@ type Menu struct {
 	Title string `yaml:"title"`
 	Path  string `yaml:"path"`
 	Icon  string `yaml:"icon"`
+	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // Page describes a frontend page.
@@ -141,6 +151,7 @@ type Page struct {
 	Columns []PageCol   `yaml:"columns,omitempty"`
 	Fields  []PageField `yaml:"fields,omitempty"`
 	Search  string      `yaml:"search,omitempty"`
+	Source  *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // PageCol is a list column.
@@ -148,6 +159,7 @@ type PageCol struct {
 	Name  string `yaml:"name"`
 	Label string `yaml:"label"`
 	Type  string `yaml:"type"`
+	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // PageField is a form field. Types: string | enum | reference
@@ -169,6 +181,7 @@ type PageField struct {
 	RevealLabel   string `yaml:"reveal_label,omitempty"`
 	SortField     string `yaml:"sort_field,omitempty"`
 	SentinelField string `yaml:"sentinel_field,omitempty"`
+	Source        *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // API describes a frontend API client.
@@ -176,4 +189,5 @@ type API struct {
 	Name   string `yaml:"name"`
 	Entity string `yaml:"entity"`
 	Base   string `yaml:"base"`
+	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }

@@ -5,6 +5,8 @@ package diagnostic
 import (
 	"errors"
 	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // Severity determines whether compilation may continue.
@@ -18,10 +20,11 @@ const (
 
 // Diagnostic is the stable, machine-readable form required by BM Spec.
 type Diagnostic struct {
-	Code     string   `json:"code" yaml:"code"`
-	Severity Severity `json:"severity" yaml:"severity"`
-	Message  string   `json:"message" yaml:"message"`
-	Location string   `json:"location,omitempty" yaml:"location,omitempty"`
+	Code     string         `json:"code" yaml:"code"`
+	Severity Severity       `json:"severity" yaml:"severity"`
+	Message  string         `json:"message" yaml:"message"`
+	Location string         `json:"location,omitempty" yaml:"location,omitempty"`
+	Source   *trace.SourceRef `json:"source_ref,omitempty" yaml:"source_ref,omitempty"`
 }
 
 // Error groups all diagnostics that caused an operation to fail.

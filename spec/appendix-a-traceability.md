@@ -5,6 +5,8 @@
 
 本附录定义规范概念到语料、RFC、schema、conformance test 的追溯格式，并提供初始索引。矩阵随 RFC 实施逐步填充。
 
+**强制要求（MUST）**：除概念追溯外，本附录规定 **IR provenance** 为强制实现——每个 Target IR 节点 MUST 携带编译期溯源元数据，编译诊断 MUST 携带溯源引用。详见 [§9](#9-ir-provenance-requirement-must)。
+
 **重要：** 语料是**不完整参考**（九系统、四域采样），证据强度标注见 [00-conventions.md §7](00-conventions.md)。不得因某概念有语料证据即视为规范已定义——规范状态以 02–05 各章为准。
 
 ---
@@ -103,6 +105,7 @@
 | `perm.ownership_kernel_vs_pattern` | — | unspecified | SF-06 | pending | — |
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |
+| `meta.ir_traceability` | [02-traceability.md](../theory/mda/02-traceability.md) | specified（MUST，强制） | — | — | `internal/conformance/traceability_test.go`（`TestTraceabilityMandatory`） |
 
 ---
 
@@ -126,3 +129,20 @@
 ## 8. Maintenance
 
 新增规范概念时 MUST 在本附录添加一行。RFC `accepted` 后 MUST 更新 `spec_status` 与 `rfc` 列。实现 conformance test 后 MUST 填入 `test` 列。
+
+---
+
+## 9. IR Provenance Requirement (MUST)
+
+为实现端到端 MDA 溯源（生成产物 → 模型元素），下列规定 **MUST** 成立：
+
+1. **IR 节点溯源（artifact 级，编译期）**：`internal/tir` 的每个派生节点——`Table`、`Column`、`Resource`、`ResourceField`、`ResourceRelation`、`Endpoint`、`FieldConstraints`、`Menu`、`Page`、`PageCol`、`PageField`、`API`——**MUST** 携带非空 `source` 字段（`*trace.SourceRef`），其 `element` 指向起源 BIR 元素：
+   - 实体级节点：`Entity.<Name>`
+   - 字段级节点：`Entity.<Name>.Field.<field>`
+   - 关系级节点：`Entity.<Name>.Relation.<relation>`
+   - 实现：`internal/trace/sourceref.go`（`SourceRef` 结构）、`internal/tir/types.go`（字段）、`internal/pass/lower.go`（`buildTable`/`buildResource`/`projectPage`/`buildValidation` 及 Endpoints/APIs/Menus 投影填充）。
+2. **诊断溯源（artifact 级，编译期）**：`internal/diagnostic.Diagnostic` **MUST** 在可定位模型元素时携带 `source_ref`（`*trace.SourceRef`），记录触发该诊断的 `Entity` / `Entity.Field` / `Entity.Relation`。实现：`internal/bir/validate.go`。
+3. **不变量测试**：`internal/conformance/traceability_test.go` 的 `TestTraceabilityMandatory` MUST 通过——所有正向 fixture（CRM、quote-to-cash L1/L2、quote-to-cash example）的 TIR 节点 MUST 携带非空 `source`。任何 Lower/投影改动导致 `source` 缺失 MUST 视为回归并阻断合并。
+4. **与 `trace_field` 的关系**：`document-flow` 的 `trace_field` 是**实例级、运行时**溯源（一条数据 → 源单），与本条款的**编译期 artifact 溯源**互补，互不替代。通用 `trace` 能力的抽象（将 `trace_field` 泛化）**未在本条款范围**，见 `theory/mda/02-traceability.md` §7。
+
+> 理由：当 Target IR 中某产物报错，MUST 能回溯到产生它的 Business IR 元素——这是诊断、审计、变更影响分析的基础设施。缺失该层即判定为 MUST 不满足。

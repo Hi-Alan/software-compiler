@@ -7,9 +7,13 @@ menus:
     - title: 客户
       path: /customers
       icon: entity
+      source:
+        element: Entity.Customer
     - title: 联系人
       path: /contacts
       icon: entity
+      source:
+        element: Entity.Contact
 pages:
     - kind: list
       entity: Customer
@@ -20,13 +24,21 @@ pages:
         - name: name
           label: 名称
           type: string
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
+          source:
+            element: Entity.Customer.Field.level
       search: name
+      source:
+        element: Entity.Customer
     - kind: form
       entity: Customer
       label: 客户
@@ -37,10 +49,14 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
           required: false
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
@@ -48,6 +64,10 @@ pages:
           values:
             - normal
             - vip
+          source:
+            element: Entity.Customer.Field.level
+      source:
+        element: Entity.Customer
     - kind: form
       entity: Customer
       label: 客户
@@ -58,10 +78,14 @@ pages:
           label: 名称
           type: string
           required: true
+          source:
+            element: Entity.Customer.Field.name
         - name: phone
           label: 电话
           type: string
           required: false
+          source:
+            element: Entity.Customer.Field.phone
         - name: level
           label: 等级
           type: enum
@@ -69,6 +93,10 @@ pages:
           values:
             - normal
             - vip
+          source:
+            element: Entity.Customer.Field.level
+      source:
+        element: Entity.Customer
     - kind: list
       entity: Contact
       label: 联系人
@@ -78,13 +106,21 @@ pages:
         - name: name
           label: 姓名
           type: string
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
+          source:
+            element: Entity.Contact.Field.customer
       search: name
+      source:
+        element: Entity.Contact
     - kind: form
       entity: Contact
       label: 联系人
@@ -95,10 +131,14 @@ pages:
           label: 姓名
           type: string
           required: true
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
           required: false
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
@@ -106,6 +146,10 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
     - kind: form
       entity: Contact
       label: 联系人
@@ -116,10 +160,14 @@ pages:
           label: 姓名
           type: string
           required: true
+          source:
+            element: Entity.Contact.Field.name
         - name: email
           label: 邮箱
           type: string
           required: false
+          source:
+            element: Entity.Contact.Field.email
         - name: customer
           label: 所属客户
           type: reference
@@ -127,10 +175,18 @@ pages:
           target_api: customers
           target_label: 客户
           target_display: name
+          source:
+            element: Entity.Contact.Field.customer
+      source:
+        element: Entity.Contact
 apis:
     - name: customers
       entity: Customer
       base: /api/customers
+      source:
+        element: Entity.Customer
     - name: contacts
       entity: Contact
       base: /api/contacts
+      source:
+        element: Entity.Contact

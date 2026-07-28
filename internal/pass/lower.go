@@ -6,6 +6,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // LowerOptions selects renderer names stamped onto Target IR.
@@ -69,6 +70,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Actions:    append([]string{}, ep.Actions...),
 				Search:     searchField,
 				Validation: buildValidation(e, enr, entityByName),
+				Source:     trace.EntityElement(e.Name),
 			}
 			// Lookup catalogs protect sentinel rows on their maintenance
 			// endpoints: no delete, no rename of the display field.
@@ -84,13 +86,15 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Name:   api.Name,
 				Entity: api.Entity,
 				Base:   api.Base,
+				Source: trace.EntityElement(ec.Entity),
 			})
 		}
 		for _, menu := range ec.Menus {
 			frontend.Menus = append(frontend.Menus, tir.Menu{
-				Title: menu.Title,
-				Path:  menu.Path,
-				Icon:  menu.Icon,
+				Title:  menu.Title,
+				Path:   menu.Path,
+				Icon:   menu.Icon,
+				Source: trace.EntityElement(ec.Entity),
 			})
 		}
 		for _, page := range ec.Pages {
@@ -115,6 +119,7 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 		Path:   page.Path,
 		API:    page.API,
 		Search: page.Search,
+		Source: trace.EntityElement(e.Name),
 	}
 	for _, colName := range page.ListColumns {
 		f := findField(e, colName)
@@ -122,9 +127,10 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			continue
 		}
 		out.Columns = append(out.Columns, tir.PageCol{
-			Name:  f.Name,
-			Label: fieldLabel(*f),
-			Type:  f.Type,
+			Name:   f.Name,
+			Label:  fieldLabel(*f),
+			Type:   f.Type,
+			Source: trace.FieldElement(e.Name, f.Name),
 		})
 	}
 	for _, fname := range page.FormFields {
@@ -138,6 +144,7 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			Type:     f.Type,
 			Required: f.Required,
 			Values:   f.Values,
+			Source:   trace.FieldElement(e.Name, f.Name),
 		}
 		if f.Type == "reference" {
 			pf.TargetAPI = ResourcePath(f.Target)
@@ -180,11 +187,11 @@ func targetDisplayField(entity bir.Entity) string {
 }
 
 func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
-	t := tir.Table{Name: enr.TableFor(e.Name)}
-	t.Columns = append(t.Columns, tir.Column{Name: "id", Type: "id", Nullable: false, Field: "id"})
+	t := tir.Table{Name: enr.TableFor(e.Name), Source: trace.EntityElement(e.Name)}
+	t.Columns = append(t.Columns, tir.Column{Name: "id", Type: "id", Nullable: false, Field: "id", Source: trace.EntityElement(e.Name)})
 	for _, f := range e.Fields {
 		colName := enr.ColumnFor(e.Name, f.Name)
-		col := tir.Column{Name: colName, Nullable: !f.Required, Field: f.Name}
+		col := tir.Column{Name: colName, Nullable: !f.Required, Field: f.Name, Source: trace.FieldElement(e.Name, f.Name)}
 		switch f.Type {
 		case "string":
 			col.Type = "string"
@@ -206,8 +213,8 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 		t.Columns = append(t.Columns, col)
 	}
 	t.Columns = append(t.Columns,
-		tir.Column{Name: "created_at", Type: "timestamp", Nullable: true, Field: "created_at"},
-		tir.Column{Name: "updated_at", Type: "timestamp", Nullable: true, Field: "updated_at"},
+		tir.Column{Name: "created_at", Type: "timestamp", Nullable: true, Field: "created_at", Source: trace.EntityElement(e.Name)},
+		tir.Column{Name: "updated_at", Type: "timestamp", Nullable: true, Field: "updated_at", Source: trace.EntityElement(e.Name)},
 	)
 
 	if findField(e, searchField) != nil {
@@ -231,10 +238,11 @@ func edgeOnDelete(strength, onDelete string) string {
 
 func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 	res := tir.Resource{
-		Name:  e.Name,
-		Table: enr.TableFor(e.Name),
+		Name:   e.Name,
+		Table:  enr.TableFor(e.Name),
+		Source: trace.EntityElement(e.Name),
 	}
-	res.Fields = append(res.Fields, tir.ResourceField{Name: "id", Column: "id", Type: "id"})
+	res.Fields = append(res.Fields, tir.ResourceField{Name: "id", Column: "id", Type: "id", Source: trace.EntityElement(e.Name)})
 	for _, fname := range e.FormFields {
 		f := findField(e, fname)
 		if f == nil {
@@ -244,11 +252,12 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 			Name:   f.Name,
 			Column: enr.ColumnFor(e.Name, f.Name),
 			Type:   f.Type,
+			Source: trace.FieldElement(e.Name, f.Name),
 		})
 	}
 	res.Fields = append(res.Fields,
-		tir.ResourceField{Name: "created_at", Column: "created_at", Type: "timestamp"},
-		tir.ResourceField{Name: "updated_at", Column: "updated_at", Type: "timestamp"},
+		tir.ResourceField{Name: "created_at", Column: "created_at", Type: "timestamp", Source: trace.EntityElement(e.Name)},
+		tir.ResourceField{Name: "updated_at", Column: "updated_at", Type: "timestamp", Source: trace.EntityElement(e.Name)},
 	)
 
 	for _, r := range e.Relations {
@@ -260,6 +269,7 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 				FK:       enr.CollectionFK[e.Name][r.Name],
 				Strength: r.Strength,
 				OnDelete: edgeOnDelete(r.Strength, r.OnDelete),
+				Source:   trace.RelationElement(e.Name, r.Name),
 			})
 		}
 	}
@@ -272,6 +282,7 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 				FK:       enr.ColumnFor(e.Name, f.Name),
 				Strength: f.Strength,
 				OnDelete: edgeOnDelete(f.Strength, f.OnDelete),
+				Source:   trace.FieldElement(e.Name, f.Name),
 			})
 		}
 	}
@@ -285,8 +296,8 @@ func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.
 	revealConstraints := map[string][]tir.Constraint{}
 	for _, f := range e.Fields {
 		c := fieldConstraints(f, enr)
-		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c})
-		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c})
+		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
+		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
 		if f.Type == "reference" && f.RevealField != "" {
 			cc := tir.Constraint{
 				Kind:      "conditional_required",
