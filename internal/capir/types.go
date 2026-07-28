@@ -16,23 +16,40 @@ type AppMeta struct {
 
 // EntityCapabilities describes expanded capabilities for one host entity.
 type EntityCapabilities struct {
-	Entity     string          `yaml:"entity"`
-	Patterns   []string        `yaml:"patterns"`
-	EmitSchema bool            `yaml:"emit_schema"`
-	Endpoints  []EndpointCap   `yaml:"endpoints,omitempty"`
-	APIs       []APICap        `yaml:"apis,omitempty"`
-	Menus      []MenuCap       `yaml:"menus,omitempty"`
-	Pages      []PageCap       `yaml:"pages,omitempty"`
+	Entity     string           `yaml:"entity"`
+	Patterns   []string         `yaml:"patterns"`
+	EmitSchema bool             `yaml:"emit_schema"`
+	Endpoints  []EndpointCap    `yaml:"endpoints,omitempty"`
+	APIs       []APICap         `yaml:"apis,omitempty"`
+	Menus      []MenuCap        `yaml:"menus,omitempty"`
+	Pages      []PageCap        `yaml:"pages,omitempty"`
 	Relations  []EntityRelation `yaml:"relations,omitempty"`
 
 	// Lookup catalog metadata (Pattern lookup). Projected by Lower so the
 	// reference selector can order options by SortField, protect sentinel rows
 	// in the maintenance UI, and trigger a dependent reveal field.
 	CatalogRole   string `yaml:"catalog_role,omitempty"`   // lookup_catalog
-	DisplayField  string `yaml:"display_field,omitempty"` // field used as selector label
+	DisplayField  string `yaml:"display_field,omitempty"`  // field used as selector label
 	SentinelField string `yaml:"sentinel_field,omitempty"` // default is_sentinel
 	SortField     string `yaml:"sort_field,omitempty"`     // default sort_order
 	AllowInactive bool   `yaml:"allow_inactive,omitempty"` // may reference inactive rows
+}
+
+// HasSemanticContent reports whether expansion produced a capability beyond
+// entity/pattern provenance. Provenance alone does not create a CapIR entity,
+// while relation-only and lookup-only expansions are semantically meaningful.
+func (e EntityCapabilities) HasSemanticContent() bool {
+	return e.EmitSchema ||
+		len(e.Endpoints) != 0 ||
+		len(e.APIs) != 0 ||
+		len(e.Menus) != 0 ||
+		len(e.Pages) != 0 ||
+		len(e.Relations) != 0 ||
+		e.CatalogRole != "" ||
+		e.DisplayField != "" ||
+		e.SentinelField != "" ||
+		e.SortField != "" ||
+		e.AllowInactive
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.

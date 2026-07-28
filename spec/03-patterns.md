@@ -73,14 +73,17 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 
 ### 3.2 组合规则
 
-组合代数（informative 摘要；权限族细则见 §3.2.1）：
+组合代数（normative 摘要；字段级规则见
+[`03-pattern-composition.md`](03-pattern-composition.md)，权限族细则见 §3.2.1）：
 
 1. **展开有序：** 结构族 → 流程族 → 权限族 → 协作/数据/分析族；
 2. **交互显式化：** 两 Pattern 对同一 IR 构造有冲突主张时，MUST 存在交互规则（权限族见 §3.2.1）；
 3. **冲突即错误：** 无交互规则可解的冲突 MUST 报 `PAT-CONFLICT-001`；
 4. **不变量合取：** 组合后 MUST 满足所有成员 Pattern 的 Invariants。
 
-完整规则：[theory/POEA.md §4](../theory/POEA.md)。
+Capability IR 的身份键、stable union、原子配置、冲突诊断和输出保留规则见
+[`03-pattern-composition.md`](03-pattern-composition.md)。设计依据见
+[theory/POEA.md §4](../theory/POEA.md)。
 
 #### 3.2.1 Permission composition（Specified — RFC-0001）
 

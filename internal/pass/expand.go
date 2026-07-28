@@ -34,8 +34,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 		if capEntity == nil {
 			continue
 		}
-		if !capEntity.EmitSchema && len(capEntity.Endpoints) == 0 &&
-			len(capEntity.APIs) == 0 && len(capEntity.Menus) == 0 && len(capEntity.Pages) == 0 {
+		if !capEntity.HasSemanticContent() {
 			continue
 		}
 		out.Entities = append(out.Entities, *capEntity)
