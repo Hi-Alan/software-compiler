@@ -87,7 +87,7 @@ func Run(opts Options) (*Result, error) {
 		FrontendTarget: opts.FrontendTarget,
 	})
 	if err != nil {
-		return nil, err
+		return &Result{Diagnostics: diagnostics}, err
 	}
 
 	stagingDir, err := newStagingDir(outputDir)
@@ -225,7 +225,9 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 	}
 	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, opts)
 	if err != nil {
-		return nil, nil, nil, nil, check.Diagnostics, fmt.Errorf("lower: %w", err)
+		diagnostics := append([]diagnostic.Diagnostic(nil), check.Diagnostics...)
+		diagnostics = append(diagnostics, diagnostic.FromError(err)...)
+		return nil, nil, nil, nil, diagnostics, err
 	}
 	return check.Business, check.Capability, backend, frontend, check.Diagnostics, nil
 }

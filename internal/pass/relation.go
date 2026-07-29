@@ -68,44 +68,63 @@ func RelationPass(doc *bir.Document) (*Enrichment, error) {
 		}
 	}
 
+	// Bijective pairing: a reference A->B must correspond to exactly one
+	// collection B->A, and vice versa. Pair on (from,to) direction rather than
+	// the FK column, which is identical for reciprocal edges and therefore
+	// cannot detect duplicate or ambiguous pairings.
+	type pairKey struct{ from, to string }
+	refByPair := map[pairKey][]refEdge{}
 	for _, b := range refs {
-		found := false
-		for _, h := range colls {
-			if h.from == b.to && h.to == b.from && h.fk == b.fk {
-				found = true
-				break
-			}
-		}
-		if !found {
+		k := pairKey{b.from, b.to}
+		refByPair[k] = append(refByPair[k], b)
+	}
+	collByPair := map[pairKey][]collEdge{}
+	for _, h := range colls {
+		k := pairKey{h.from, h.to}
+		collByPair[k] = append(collByPair[k], h)
+	}
+
+	// FK column conflict: two references A->B would share FKName(B).
+	for _, b := range refs {
+		group := refByPair[pairKey{b.from, b.to}]
+		if len(group) > 1 {
 			return nil, relationDiagnostic(
 				fmt.Sprintf("entities[%d].fields[%d]", b.entityIndex, b.fieldIndex),
-				fmt.Sprintf("reference to %s requires a reciprocal collection on %s", b.to, b.to),
+				fmt.Sprintf("entity %s has %d references to %s; FK column %q can hold only one", b.from, len(group), b.to, b.fk),
 			)
 		}
 	}
 
+	// Each reference A->B must have exactly one reciprocal collection B->A.
+	for _, b := range refs {
+		reciprocal := collByPair[pairKey{b.to, b.from}]
+		if len(reciprocal) == 0 {
+			return nil, relationDiagnostic(
+				fmt.Sprintf("entities[%d].fields[%d]", b.entityIndex, b.fieldIndex),
+				fmt.Sprintf("reference %s.%s to %s requires a reciprocal collection on %s", b.from, b.field, b.to, b.to),
+			)
+		}
+		if len(reciprocal) > 1 {
+			h := reciprocal[0]
+			return nil, relationDiagnostic(
+				fmt.Sprintf("entities[%d].relations[%d]", h.entityIndex, h.relationIndex),
+				fmt.Sprintf("collection %s.%s of %s has multiple reciprocal references from %s", h.from, h.name, h.to, h.to),
+			)
+		}
+	}
+
+	// Each collection B->A must have exactly one reciprocal reference A->B.
 	for _, h := range colls {
-		found := false
-		target := byName[h.to]
-		if target == nil {
+		if byName[h.to] == nil {
 			return nil, relationDiagnostic(
 				fmt.Sprintf("entities[%d].relations[%d]", h.entityIndex, h.relationIndex),
 				fmt.Sprintf("collection target %q is missing", h.to),
 			)
 		}
-		for _, f := range target.Fields {
-			if f.Type == "reference" && f.Target == h.from {
-				fk := enr.FieldColumn[h.to][f.Name]
-				if fk == h.fk {
-					found = true
-					break
-				}
-			}
-		}
-		if !found {
+		if len(refByPair[pairKey{h.to, h.from}]) == 0 {
 			return nil, relationDiagnostic(
 				fmt.Sprintf("entities[%d].relations[%d]", h.entityIndex, h.relationIndex),
-				fmt.Sprintf("collection of %s requires a reciprocal reference field on %s", h.to, h.to),
+				fmt.Sprintf("collection %s.%s of %s requires a reciprocal reference field on %s", h.from, h.name, h.to, h.to),
 			)
 		}
 	}

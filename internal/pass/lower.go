@@ -5,6 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
@@ -24,10 +25,20 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		opts.FrontendTarget = "vue-tdesign"
 	}
 	if enr == nil {
-		return nil, nil, fmt.Errorf("enrichment is required")
+		return nil, nil, &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+			Code:     "KERN-012",
+			Severity: diagnostic.SeverityError,
+			Location: "$",
+			Message:  "enrichment is required",
+		}}}
 	}
 	if cap == nil {
-		return nil, nil, fmt.Errorf("capability IR is required")
+		return nil, nil, &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+			Code:     "KERN-012",
+			Severity: diagnostic.SeverityError,
+			Location: "$",
+			Message:  "capability IR is required",
+		}}}
 	}
 
 	backend := &tir.BackendIR{
@@ -48,10 +59,16 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 
 	var tables []tir.Table
 
-	for _, ec := range cap.Entities {
+	for i, ec := range cap.Entities {
 		e, ok := entityByName[ec.Entity]
 		if !ok {
-			return nil, nil, fmt.Errorf("capability IR references unknown entity %q", ec.Entity)
+			return nil, nil, &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+				Code:     "KERN-012",
+				Severity: diagnostic.SeverityError,
+				Location: fmt.Sprintf("capability.entities[%d]", i),
+				Message:  fmt.Sprintf("capability IR references unknown entity %q", ec.Entity),
+				Source:   trace.EntityElement(ec.Entity),
+			}}}
 		}
 
 		searchField := capabilitySearchField(ec)
