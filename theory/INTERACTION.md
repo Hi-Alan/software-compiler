@@ -46,7 +46,7 @@ Renderer            →  具体控件与皮肤
 |------|------|
 | 经验目录（候选，给人读） | 可写到约 15–20 条——目录成本低 |
 | 真正入库（可 Expand、有 Invariants） | 首批宜 **≤10**；稳态目标 **低两位数（约 12–18）** |
-| 危险信号 | 每年净增 >3 且无法证明正交；或 `drawer-edit` 这类组合名单独入库 |
+| 危险信号 | 每年净增 >3 且无法证明正交；或 ad-hoc 组合名（如 `drawer-edit`）单独入库（注：受控页面组合层（§8）的 Name 为审查过的例外，不计入此信号；原子层仍禁止组合名） |
 
 无 Pattern 时，Escape/手写壳随页面线性涨；有限词表把复杂度从「每页一套」收成「库 + 参数」。系统复杂度应看 **Expand 实现 + 组合规则**，不是 Markdown 行数。发散时修订库或合并参数，**禁止**放宽为开放页面编排 DSL。
 
@@ -99,6 +99,30 @@ InteractionPattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 | **Escape** | 未入库的特异交互 | 悄悄混入生成物而不登记 |
 
 MVP 的 `views.kind: list | form` 是结构壳的**极薄占位**。完整绑定（如 `interaction: wizard`）为未来语法；未入库继续走 Escape，并计入 [BOSE §6](BOSE.md) 红线。
+
+### 2.3 关系元组（Cross-Slot Relation）
+
+原子壳描述「一个槽位长什么样」；但页面内**组件之间存在交流**：分类树/状态切换共同作为表格筛选条件；选中「其他」后显隐补充输入框；改 detail 数量后自动重算合计。这类「组件→组件」的影响不是壳，故引入独立形式对象——**跨槽关系（Relation）**，与原子壳、页面组合（§8）并列：
+
+```
+Relation = (Kind, Source, Target, Condition, Effect)
+```
+
+| 成分 | 含义 | 例（`filter-linkage`） |
+|------|------|------------------------|
+| Kind | 关系种类（封闭枚举，见 §9） | `filter-linkage` |
+| Source | 触发侧槽位/控件（引用视图内已声明槽） | 分类树槽、状态切换控件 |
+| Target | 受影响的槽位/控件 | 表格组件 |
+| Condition | 触发约束（可选，如取值等于某枚举） | `source.value == "other"` |
+| Effect | 对 Target 的确定效应 | 追加筛选条件 / 显隐 / 派生 |
+
+**纪律（与壳同构）：**
+
+1. Relation **MUST NOT** 改写 BIR 业务语义；它只描述呈现/交互层的可观测效应。
+2. Source / Target 须引用视图内**已声明**的槽位或字段；引用失效 MUST 为编译错误（接线后兑现）。
+3. Condition / Effect 须**声明式**、可机械求值；**禁止**内嵌 JS / HTML / 任意脚本。
+4. 关系种类属**封闭枚举**；超出枚举的联动走 Escape 并登记，禁止放宽为开放规则引擎。
+5. 派生类（`derived`）的聚合/计算语义归 Expression / 受限聚合（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)），Relation 只声明「源→派生目标」的绑定，不重写计算逻辑。
 
 ---
 
@@ -345,9 +369,11 @@ views:
 2. **交互显式化**：两 Pattern 对同一槽有冲突主张时（如 `wizard` 与 `tabs` 同时主张主内容分区），MUST 有显式规则或编译错误，禁止静默覆盖。
 3. **冲突即错误**：无规则可解的冲突报错给建模者，而非运行时碰运气。
 4. **不变量合取**：组合后须同时满足各成员 Invariants（尤其字段消费集 ⊆ 授权可见集）。
-5. **禁止组合名入库**：`drawer` ⊕ `form-page` 保持两个 Name；审查的是组合声明，不是新词。
+5. **禁止组合名入库（原子层）**：原子壳层的 `drawer` ⊕ `form-page` 保持两个 Name；审查的是组合声明，不是新词。组合型 Name 只允许进入**受控的页面组合层**（§8），不得污染原子层。
+6. **组合层预置关系**：页面组合（§8）可携带预置的跨槽关系（§9）绑定；展开时等价于显式声明这些原子壳 + 关系，建模者只写组合 Name（半成品模板）。预置关系仍须满足 §9 的封闭枚举与纪律。
+7. **关系冲突即错误**：多个 Relation 对同一 Target 槽主张矛盾效应（如一个 `conditional-reveal` 显、另一个 `read-only` 锁），或 Relation 与壳默认行为冲突且无显式优先级时，MUST 报编译错误，禁止静默覆盖或运行时碰运气。
 
-设计意图（接线后）：视图声明 `interaction` / `interaction_params`（或等价语法）→ Expand Pass 写入 Frontend IR 页壳；字段消费集仍参与 [PRESENTATION §3](PRESENTATION.md) 的 Backend projection 推导。
+设计意图（接线后）：视图声明 `interaction` / `interaction_params`（或等价语法）→ Expand Pass 写入 Frontend IR 页壳与跨槽关系；字段消费集仍参与 [PRESENTATION §3](PRESENTATION.md) 的 Backend projection 推导。
 
 ---
 
@@ -376,21 +402,165 @@ flowchart LR
 4. **`modal.intent` 封闭枚举**：confirm / form / … 的最小集。
 5. **小屏与 Target-local**：`split-pane` / `drawer` 在窄屏上的降级是 Renderer 策略还是 Target-local profile。
 6. **域视图壳**：kanban 等是否未来以「结构壳变体」入库，抑或永久业务投影 + Escape。
+7. **组合层受控子集与关系枚举边界**：组合 Name 稳态数量上界、与原子层分仓的序列化；跨槽关系封闭枚举的扩展流程（Escape 登记 → 升格入枚举，见 §9.4）。
 
 ---
 
-## 8. 与既有理论的关系
+## 8. 页面级组合模式（Scenario / Composite Page Patterns）
+
+### 8.1 立论：从「壳」到「半成品页」
+
+原子壳（§3）解决「一个槽位/一种交互长什么样」，但建模者真正面对的是**整页**：一个列表页往往同时需要表格 + 顶部状态切换 + 左侧分类树 + 批量工具条；一个主从编辑页需要主表 + 明细内嵌表 + 自动合计。若每次都从单组件级别拼装，重复且易错。
+
+故引入**页面组合层**：把高频、正交的整页形态提炼为**受控的组合型 Name**——接近完工的「半成品模板」，建模者只需「喷漆+包装」（调标签、阈值、主题、默认参数）即可完工，不必从单组件级开始。
+
+### 8.2 纪律和解：受控二层 Registry
+
+这与 §1.1「组合名不立名」看似冲突——化解方式是**分仓**：
+
+- **第一层 · 原子壳 Registry**：list-page / form-page / … / inline-edit。保持正交、瘦、不承载组合语义（规则 5 不变）。
+- **第二层 · 页面组合 Registry（受控）**：组合型 Name 只在此层准入；有独立准入判据与**数量上界（稳态 ≤ 约 8–12）**。ad-hoc 组合（如 `drawer-edit`）仍**不**立名，继续走显式 `A ⊕ B` 声明或 Escape。
+
+即在原子层继续「组合名不立名」，在组合层以**审查过的受控子集**承载半成品页价值，防止组合名无限增殖。
+
+### 8.3 组合 Name 的形式（扩展六元组）
+
+```
+CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invariants)
+```
+
+| 成分 | 含义 |
+|------|------|
+| Shells | 引用的原子壳 Name 集合（须已在 §3 入库） |
+| Relations | 预置的跨槽关系（§9）实例集合 |
+| DefaultParams | 喷漆+包装需改的最小参数集（标签/阈值/主题） |
+| Invariants | 组合后须满足的不变量（含字段消费集 ⊆ 授权可见集） |
+
+### 8.4 准入判据（每个组合 Name MUST）
+
+1. 是**常见整页场景**（多项目重复出现，非一次性拼装）；
+2. 可由原子壳 + 跨槽关系（§9）**完全表达**，不引入新壳语义；
+3. **正交**：不能由其他组合 Name 再组合表达；
+4. 有稳定 `DefaultParams` 与预置关系绑定。
+
+### 8.5 候选组合 Name（受控，informative；候选≠已入库≠已接线；来源见 §8.8 调研目录）
+
+| 组合 Name | = 原子壳 ⊕ 关系 | 半成品形态 |
+|-----------|----------------|------------|
+| `filtered-list-page` | list-page ⊕ filter-bar + `filter-linkage` | 列表 + 分类树/状态切换/搜索 共同筛选 |
+| `master-detail-browse` | split-pane ⊕ (list ⊕ detail) + `master-selection` | 左列表选中 → 右详情 |
+| `master-detail-editor` | master-detail 页面壳 ⊕ inline-edit ⊕ `derived` | 主从编辑，明细数量改 → 自动合计 |
+| `wizard-form` | wizard ⊕ form-page 步骤 | 分步表单 |
+| `lookup-picker` | modal ⊕ filter-bar + `filter-linkage` | 弹窗选择并回写 |
+| `tabbed-form` | tabs ⊕ form-page | 多标签表单 |
+| `batch-list-page` | list-page ⊕ batch-bar + `selection-action` | 列表选中 → 启用批量动作 |
+
+升格为正式 Name 须证明高频且正交；数量触达上界时按贡献度淘汰最弱项。
+
+### 8.6 反模式
+
+- 把组合 Name 当「随便拼装」的逃生舱（应走显式 `A ⊕ B` 或 Escape）；
+- 组合层膨胀超过数量上界；
+- 在组合层塞业务语义（业务语义只住 BIR / POEA）。
+
+### 8.7 Expansion 意图（设计态）
+
+组合 Name → Expand 展开为「原子壳集合 + 预置关系绑定」写入 Frontend IR；语义等价于建模者显式声明这些壳与关系，但建模成本降至「选一个 Name + 调默认参数」。
+
+---
+
+### 8.8 经验目录：业界常见页面级模式调研
+
+为校准受控组合层（§8.5）的候选边界，本文调研了主流设计系统的「页面类型 / 屏幕模式」清单，归纳出企业应用中高频出现的整页形态。下表为**厚目录（informative）**：每条映射回本理论的原子壳（§3）与跨槽关系（§9），并标注建议落点——多数可归约到 §8.5 受控候选，少数属 ad-hoc `A ⊕ B`、业务/分析投影（§3.4 排除）或应用导航壳（不入页面交互库）。
+
+| # | 业界常见页面模式 | 页面级意图（用户要完成什么） | 本理论分解（原子壳 §3） | 涉及跨槽关系（§9） | 建议落点 |
+|---|------------------|------------------------------|--------------------------|----------------------|----------|
+| 1 | Master-Detail 主从页 | 左列表选中 → 右详情/编辑 | `split-pane` ⊕ `list-page` ⊕ `detail-page` | `master-selection` | → §8.5 `master-detail-browse` |
+| 2 | List Report 列表报表 | 多字段筛选 + 表格 + 下钻对象 | `list-page` ⊕ `filter-bar` | `filter-linkage`, `badge-count` | → §8.5 `filtered-list-page` |
+| 3 | Object Page 对象页 | 单实体头 + 分段 + 子表行项 | `detail-page` ⊕ `tabs` ⊕ `inline-edit` | `conditional-reveal`(分段显隐), `derived`(子表合计) | → §8.5 `tabbed-form` / `master-detail-editor` |
+| 4 | Form 创建/编辑页 | 集中收集字段并提交 | `form-page` | `conditional-required`, `cascading-select`, `range-gating` | 原子壳（§3.1） |
+| 5 | Wizard 分步向导 | 多步依赖收集、分步校验 | `wizard` ⊕ `form-page` | — | → §8.5 `wizard-form` |
+| 6 | Lookup / Picker 选择器 | 弹窗检索一项并回写宿主 | `modal` ⊕ `filter-bar` | `filter-linkage`, `selection-action` | → §8.5 `lookup-picker` |
+| 7 | Batch 批量操作页 | 多选行 → 集合级动作 | `list-page` ⊕ `batch-bar` | `selection-action` | → §8.5 `batch-list-page` |
+| 8 | Split View 分栏对照 | 双栏并列、互不跳转 | `split-pane` | `master-selection` | 原子壳（§3.2） |
+| 9 | Search Results 搜索结果页 | 关键词 + 结果列表 + 再筛选 | `list-page` ⊕ search | `filter-linkage` | = `filtered-list-page` |
+| 10 | Settings 单例配置页 | 全局单实例参数配置 | `form-page`(single) | — | 原子壳变体 |
+| 11 | Feed / Activity 动态流 | 时间序事件浏览 | `list-page`(时间序) | — | 原子壳变体 |
+| 12 | Card Grid 卡片墙 | 网格化预览/入口 | `list-page`(card) | — | 原子壳变体 |
+| 13 | Hierarchical Drill-down 层级下钻 | 树/层级 → 明细 | `split-pane`/`tree` ⊕ `detail` | `master-selection` | → `master-detail-browse` 或 ad-hoc |
+| 14 | Create Dialog 弹窗建单 | 叠加层内短表单 | `modal` ⊕ `form-page` | — | ad-hoc `A ⊕ B`（不立名，§3.3） |
+| 15 | Analytical List Page 分析列表 | 列表 + 视觉筛选 + 图表 | `filtered-list-page` ⊕ chart overlay | `filter-linkage` | 观察（图表内容归分析投影） |
+| 16 | Dashboard / Overview 概览工作台 | KPI 卡 + 快捷入口 + 近期 | overlay/analytic | `derived`(聚合), `filter-linkage` | 观察 / Escape（§3.4 排除分析投影） |
+| 17 | Personalized Dashboard 可配置仪表盘 | 用户重排/增删卡片 | overlay | — | 观察 / Escape |
+| 18 | Comparison 对比视图 | 多页并列比较 | parallel pages | — | ad-hoc / Escape |
+| 19 | Detail-on-demand 按需明细 | hover/点击展开细节 | — | `conditional-reveal` | 关系层（§9），非页面壳 |
+| 20 | Tab Bar / 底部导航 | 应用级一级切换 | （app nav shell） | — | 不进页面交互库（导航壳/渲染层） |
+
+**调研来源**（经验性，非规范）：以上模式来自主流设计系统的页面类型清单；逐条的**特点 / 交互方式 / 应用场景 / 出处**，以及每条与本理论原子壳（§3）、跨槽关系（§9）、受控候选（§8.5）的回指映射，详见语料文件 [page-patterns-corpus.md](page-patterns-corpus.md)。
+
+**结论**：
+
+1. 企业后台最高频的整页形态已被 §8.5 受控候选覆盖（主从、列表报表、对象页、向导、选择器、批量），印证受控层边界合理。
+2. `dashboard` / 分析类（#15–17）因属业务/分析投影（§3.4 刻意排除），不入受控组合层；其**页面壳**可复用，但分析内容归 BIR/业务投影或 Escape。
+3. Tab Bar 等（#20）属应用级导航壳，归 Renderer / 导航层，不进页面交互库。
+4. 当前 7 条 §8.5 候选已充分正交；本次调研**未发现**需新增的受控组合 Name。若未来出现高频正交整页形态，按 §8.4 准入判据评估升格。
+
+---
+
+## 9. 组件间联动 / 跨槽关系（Cross-Slot Relations）
+
+§2.3 给出 `Relation = (Kind, Source, Target, Condition, Effect)`。本节给出 Kind 的**封闭枚举**与分类法。所有 Kind 须满足 §2.3 纪律（声明式、无 JS/HTML、不进 BIR、可机械分析）。
+
+### 9.1 分类法（族）
+
+| 族 | Kind | 意图 | 用户示例映射 |
+|----|------|------|--------------|
+| 筛选类 | `filter-linkage` | 源控件 → 作为目标（表格）查询筛选条件 | 左分类树 + 顶部状态切换 共同筛选表格 |
+| 显隐/可编辑类 | `conditional-reveal` | 源满足条件 → 显示/隐藏目标控件 | 客户来源=="其他" → 显示补充输入框 |
+| 显隐/可编辑类 | `enable/disable` | 源状态 → 目标禁用/启用 | 未选主记录 → 禁用保存 |
+| 显隐/可编辑类 | `read-only` | 源状态 → 目标只读 | 已提交 → 明细只读 |
+| 取值类 | `derived` | 源字段变化 → 自动计算派生值（合计/拼接） | master-detail 改明细数量 → 自动合计 |
+| 取值类 | `default-value` | 源取值 → 设置目标默认值 | 选客户 → 默认币种 |
+| 取值类 | `cascading-select` | 父选择约束子选项 | 省 → 市 → 区 |
+| 校验类 | `conditional-required` | 源满足条件 → 目标必填 | 选"企业" → 统一社会信用代码必填 |
+| 校验类 | `range-gating` | 源约束范围（开始 ≤ 结束） | 起始日期 ≤ 结束日期 |
+| 选择/导航类 | `master-selection` | 列表选中行 → 详情/子表联动 | 左列表选中 → 右详情 |
+| 选择/导航类 | `selection-action` | 选中行 → 启用批量动作 | 选中 ≥1 行 → 启用批量删除 |
+| 选择/导航类 | `badge-count` | 筛选/选择 → 计数徽标更新 | 状态切换 → 各状态计数徽标 |
+
+### 9.2 三个典型示例的精确映射
+
+1. **分类树/状态切换 → 表格** = 两个 `filter-linkage` 关系（Source 分别指分类树槽、状态切换控件；Target 指表格；Effect 追加筛选条件）。可声明多 Source 共指同一 Target。
+2. **客户来源=="其他" → 补充输入框** = `conditional-reveal`（Condition `source.value == "other"`；Target 补充输入框；Effect 显隐）。
+3. **master-detail 改明细数量 → 自动合计** = `derived`（Source 指明细行的数量字段集合；Target 指表头/合计字段；Effect 调用受限聚合 sum；聚合语义归 Expression / RFC-0005，Relation 只声明绑定）。
+
+### 9.3 纪律与落点
+
+- **声明式、可分析、可 diff**：Condition/Effect 不得内嵌脚本；超界联动走 Escape 并登记，禁止放宽为开放规则引擎（§2.3 纪律 3–4）。
+- **不进 BIR**：Relation 只描述呈现/交互层可观测效应，绝不改写业务语义（§2.3 纪律 1）。
+- **冲突即错误**：见 §5 规则 7。
+- **落点（设计态，未接线）**：声明于 Presentation Spec 视图内的 `relations[]`；承载于 Frontend IR 的 `Page.Relations`；Renderer 映射为具体控件行为。当前 schema 尚未支持，标记为设计态，不引入现行不支持的字段。
+
+### 9.4 开放边界
+
+封闭枚举随 Escape 登记逐步收敛；新增 Kind 须先证明高频、正交、可声明式表达，再升格入枚举。
+
+---
+
+## 10. 与既有理论的关系
 
 | 理论 | 关系 |
 |------|------|
-| [PRESENTATION](PRESENTATION.md) | PS 管信息架构与消费集；本文管交互壳词表与组合；PS §2.3 为摘要指针 |
+| [PRESENTATION](PRESENTATION.md) | PS 管信息架构与消费集；本文管交互壳词表与组合；PS §2.3 为摘要指针；跨槽关系（§9）承载于 Frontend IR（见 PRESENTATION §5） |
 | [POEA](POEA.md) | 业务 Pattern 改 BIR；交互 Pattern **不在** POEA 六族；可组合不可替代 |
 | [BCT](BCT.md) | Expand 为确定性 Pass；词法边界同 BCT |
 | [BOSE](BOSE.md) | 未入库壳进 Escape 红线；呈现变更多与 PS/交互库 diff 相关 |
 | [AAC](AAC.md) | AI 可提案交互选型，须经与人手写相同的 Validate |
 
+> 页面组合层（§8）与跨槽关系（§9）为本文新增维度：前者是受控二层 Registry 的半成品页模板，后者是独立的组件间联动形式对象。二者使 Interaction Pattern 具备「原子壳 / 页面组合 / 跨槽关系」三层表达，且均不污染 BIR 业务语义。
+
 ---
 
-## 9. 一句话
+## 11. 一句话
 
-**用必要五条撑起结构化后台闭环，用可选七条按需降摩擦；目录可以写厚，Registry 必须保持正交且瘦——交互壳 Pattern 化，业务语义仍只住在 BIR。**
+**用必要五条撑起结构化后台闭环，用可选七条按需降摩擦；用受控页面组合层（§8）交付半成品页模板，用跨槽关系（§9）表达组件间联动；目录可以写厚，Registry（原子层 + 受控组合层）必须保持正交且瘦——交互壳与联动 Pattern 化，业务语义仍只住在 BIR。**

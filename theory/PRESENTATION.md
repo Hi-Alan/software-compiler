@@ -99,14 +99,14 @@ Interaction Pattern →  PS / Frontend IR 展开（页壳、步骤、槽位）
 Renderer            →  具体控件与皮肤
 ```
 
-**权威正文**（六元组、必要/可选词表、经验目录、组合代数）：[INTERACTION.md](INTERACTION.md)。
+**权威正文**（六元组、必要/可选词表、经验目录、组合代数、[页面组合层（§8）](INTERACTION.md)、[跨槽关系（§9）](INTERACTION.md)）：[INTERACTION.md](INTERACTION.md)。页面级模式的**特点 / 交互方式 / 应用场景**语料（含业界设计系统出处与本理论回指）：[page-patterns-corpus.md](page-patterns-corpus.md)。
 
 要点：
 
 - 形式：`InteractionPattern = (Name, Intent, Params, Requires, Expansion, Invariants)`；Expansion MUST NOT 改写 BIR。
 - **必要**（核心闭环）：`list-page`、`form-page`、`detail-page`、`empty-state`、`modal`。
 - **可选**（按需升格）：`drawer`、`tabs`、`wizard`、`batch-bar`、`filter-bar`、`split-pane`、`inline-edit`。
-- 候选目录可厚，Registry 须瘦；禁止开放页面编排 DSL；组合名（如 `drawer-edit`）不立名。
+- 三层表达：**原子壳**（单组件/壳）→ **页面组合**（受控半成品页模板，如 `filtered-list-page` / `master-detail-editor`）→ **跨槽关系**（组件间联动，如 `filter-linkage` / `conditional-reveal` / `derived`）。候选目录可厚，Registry（原子层 + 受控组合层）须瘦；禁止开放页面编排 DSL；ad-hoc 组合名（如 `drawer-edit`）不立名，受控组合层 Name 例外。
 - MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走 Escape（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导。
 
 ---
@@ -240,6 +240,8 @@ Emphasis ::= primary | secondary | muted | status
 | `kind: form` + `fields` | `pages[]` 中 `kind: form` 的 `fields` 顺序与子集 |
 | `emphasis` | 可移植枚举，由 Renderer 映射为主题样式 |
 | 未覆盖的实体/视图 | 保留 BIR default projection |
+| `interaction`（原子壳 / 组合 Name） | `pages[].interaction`（设计态，未接线） |
+| `relations`（跨槽关系） | `pages[].relations`（设计态，未接线） |
 
 视图字段消费集同时作为 Backend projection 推导输入（§3），不在此表重复框架映射。
 
@@ -263,7 +265,7 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 1. **多视图场景绑定**（按角色/权限选默认视图）——需与权限族代数对齐后再定。
 2. **`detail` / 双栏等布局意图**——可进入后续 PS 版本的封闭枚举，或由 Interaction Pattern（`detail-page` / `split-pane`）承载；不得变成画布坐标。
-3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 必要五条起选正交子集并升格可选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
+3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 原子壳必要五条起选正交子集并升格可选；**页面组合层（§8）受控子集**（如 `filtered-list-page` / `master-detail-editor`）与**跨槽关系种类（§9）**（filter-linkage / conditional-reveal / derived / …）一并纳入候选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
 4. **主题、品牌色、字号**——永久归属 Renderer / 主题包，不进 PS。
 5. **任意单元格渲染器**——逃生舱；计入 [BOSE §6](BOSE.md) 红线。
 6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已由 RFC-0010（X6）收口（scope-bounded）。**
@@ -281,11 +283,11 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 | [BM-SPEC](BM-SPEC.md) / [spec/](../spec/) | PS **不在** BM Spec 规范性范围内；BM Spec 仅澄清边界并标注 hints 过渡 |
 | [AAC](AAC.md) | AI 可提案 PS 增量与 Interaction Pattern 选型，须经与人手写相同的 Validate |
 | [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 [INTERACTION](INTERACTION.md) |
-| [INTERACTION](INTERACTION.md) | 交互壳 Pattern 权威正文；PS 只绑定与消费字段，不承载词表全文 |
+| [INTERACTION](INTERACTION.md) | 交互壳 Pattern 权威正文（含页面组合层 §8、跨槽关系 §9）；PS 只声明视图与 `relations[]`，不承载词表全文；关系承载于 Frontend IR `Page.Relations` |
 | [A2UI / AGenUI 对照](A2UI-vs-Presentation.md) | 与运行时 Agent→UI 协议的 Informative 对照；PS schema 折中演进建议（不改 v0 正文词法） |
 
 ---
 
 ## 9. 一句话
 
-**业务模型完成后，用 Presentation Spec 规划信息组织，用 Interaction Pattern 收敛交互壳；用 Frontend Target IR 承载可移植呈现语义；用 Backend 投影兑现 API 形状；权限真相留在 BIR；用 Renderer 兑现控件与皮肤——少 Escape、保一致性，且不把 UI 或安全假象写进业务源。**
+**业务模型完成后，用 Presentation Spec 规划信息组织，用 Interaction Pattern（原子壳 / 页面组合层 / 跨槽关系）收敛交互壳与组件间联动；用 Frontend Target IR 承载可移植呈现语义；用 Backend 投影兑现 API 形状；权限真相留在 BIR；用 Renderer 兑现控件与皮肤——少 Escape、保一致性，且不把 UI 或安全假象写进业务源。**
