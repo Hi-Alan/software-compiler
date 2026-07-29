@@ -415,7 +415,7 @@ func projectExpressionRules(in []capir.ExpressionRule) []tir.ExpressionRule {
 	for _, rule := range in {
 		out = append(out, tir.ExpressionRule{
 			Kind: rule.Kind, Field: rule.Field, Expression: rule.Expression,
-			PHP: rule.PHP, Message: rule.Message, Source: rule.Source,
+			Type: rule.Type, Params: rule.Params, Message: rule.Message, Source: rule.Source,
 		})
 	}
 	return out

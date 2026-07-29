@@ -113,14 +113,17 @@ type Endpoint struct {
 	Source          *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
-// ExpressionRule is a checked expression projected for the selected target.
+// ExpressionRule is a checked expression projected for the selected target. It
+// stays target-agnostic: the CEL source is preserved for the target's runtime to
+// evaluate, with Type and Params for input coercion.
 type ExpressionRule struct {
-	Kind       string           `yaml:"kind"`
-	Field      string           `yaml:"field,omitempty"`
-	Expression string           `yaml:"expression"`
-	PHP        string           `yaml:"php"`
-	Message    string           `yaml:"message,omitempty"`
-	Source     *trace.SourceRef `yaml:"source,omitempty"`
+	Kind       string            `yaml:"kind"`
+	Field      string            `yaml:"field,omitempty"`
+	Expression string            `yaml:"expression"`
+	Type       string            `yaml:"type,omitempty"`
+	Params     map[string]string `yaml:"params,omitempty"`
+	Message    string            `yaml:"message,omitempty"`
+	Source     *trace.SourceRef  `yaml:"source,omitempty"`
 }
 
 type Lifecycle struct {

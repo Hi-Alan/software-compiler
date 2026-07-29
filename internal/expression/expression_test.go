@@ -1,34 +1,48 @@
-package expression
+package expression_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
 
-func TestCompilePortableSubset(t *testing.T) {
-	fields := map[string]Type{"qty": TypeInt, "unit_price": TypeInt}
-	got, err := Compile("qty * unit_price", fields, TypeInt)
-	if err != nil {
-		t.Fatal(err)
+	"github.com/Alan/SoftwareCompiler/internal/expression"
+)
+
+func TestCheckPortableSubset(t *testing.T) {
+	fields := map[string]expression.Type{
+		"qty":        expression.TypeInt,
+		"unit_price": expression.TypeInt,
 	}
-	if got != "(($values[\"qty\"]) * ($values[\"unit_price\"]))" {
-		t.Fatalf("php = %q", got)
+	if err := expression.Check("qty * unit_price", fields, expression.TypeInt); err != nil {
+		t.Fatalf("expected portable expression to check, got %v", err)
 	}
 }
 
-func TestCompileRejectsUnknownAndCalls(t *testing.T) {
-	fields := map[string]Type{"qty": TypeInt}
-	if _, err := Compile("missing > 0", fields, TypeBool); err == nil {
-		t.Fatal("unknown field passed")
+func TestCheckRejectsUnknownReferences(t *testing.T) {
+	bad := []string{
+		"missing > 0",
+		"qty + unknown",
 	}
-	if _, err := Compile("size('x') > 0", fields, TypeBool); err == nil {
-		t.Fatal("function call passed")
+	for _, src := range bad {
+		if err := expression.Check(src, map[string]expression.Type{"qty": expression.TypeInt}, expression.TypeBool); err == nil {
+			t.Fatalf("expected %q to be rejected", src)
+		}
 	}
 }
 
-func TestCompileEscapesPHPStringLiteral(t *testing.T) {
-	got, err := Compile(`name == "a\\b's"`, map[string]Type{"name": TypeString}, TypeBool)
-	if err != nil {
-		t.Fatal(err)
+func TestCheckRejectsTypeMismatch(t *testing.T) {
+	fields := map[string]expression.Type{"qty": expression.TypeInt}
+	if err := expression.Check("qty", fields, expression.TypeBool); err == nil {
+		t.Fatalf("expected int expression to be rejected for bool target")
 	}
-	if got != `(($values["name"]) === ('a\\b\'s'))` {
-		t.Fatalf("php = %q", got)
+}
+
+func TestCheckReturnsTypedError(t *testing.T) {
+	fields := map[string]expression.Type{"qty": expression.TypeInt, "unit_price": expression.TypeInt}
+	err := expression.Check("qty * unit_price", fields, expression.TypeBool)
+	if err == nil {
+		t.Fatal("expected type mismatch error")
+	}
+	if !strings.Contains(err.Error(), "EXPR-TYPE-001") {
+		t.Fatalf("expected EXPR-TYPE-001 code, got %v", err)
 	}
 }

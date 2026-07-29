@@ -17,6 +17,9 @@ use App\Models\{{ .Model.Name }};
 {{- if .Controller.HasValidationException }}
 use Illuminate\Validation\ValidationException;
 {{- end }}
+{{- if .Controller.HasRules }}
+use App\Services\CelEvaluator;
+{{- end }}
 {{- if .Controller.HasList }}
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -102,15 +105,11 @@ class {{ .Controller.Name }} extends Controller
     {
         $values = array_merge($record?->toArray() ?? [], $data);
 {{- range .Controller.Computed }}
-        $data['{{ .Field }}'] = {{ .PHP }};
+        $data['{{ .Field }}'] = CelEvaluator::evaluateComputed('{{ phpStr(.Expression) }}', $values, '{{ .Type }}', [{{ .Params }}]);
         $values['{{ .Field }}'] = $data['{{ .Field }}'];
 {{- end }}
 {{- range .Controller.Constraints }}
-        if (!({{ .PHP }})) {
-            throw ValidationException::withMessages([
-                '{{ .Key }}' => '{{ .Message }}',
-            ]);
-        }
+        CelEvaluator::assertConstraint('{{ phpStr(.Expression) }}', $values, '{{ phpStr(.Message) }}', [{{ .Params }}]);
 {{- end }}
         return $data;
     }

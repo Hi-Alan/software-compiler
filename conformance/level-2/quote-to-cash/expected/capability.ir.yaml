@@ -370,14 +370,28 @@ entities:
         - kind: computed
           field: line_total
           expression: qty * unit_price
-          php: (($values["qty"]) * ($values["unit_price"]))
+          type: int
+          params:
+            line_total: int
+            product: int
+            qty: int
+            quote: int
+            seq: int
+            unit_price: int
           source:
             element: Entity.QuoteLine.Field.line_total
       constraints:
         - kind: validation
           field: qty
           expression: qty > 0
-          php: (($values["qty"]) > (0))
+          type: bool
+          params:
+            line_total: int
+            product: int
+            qty: int
+            quote: int
+            seq: int
+            unit_price: int
           message: 数量必须大于零
           source:
             element: Entity.QuoteLine.Field.qty

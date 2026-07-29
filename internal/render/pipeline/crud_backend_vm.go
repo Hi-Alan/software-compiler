@@ -1,6 +1,10 @@
 package pipeline
 
 import (
+	"fmt"
+	"sort"
+	"strings"
+
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -74,10 +78,27 @@ type controllerVM struct {
 }
 
 type expressionRuleVM struct {
-	Field   string
-	PHP     string
-	Message string
-	Key     string
+	Field      string
+	Expression string
+	Type       string
+	Params     string
+	Message    string
+	Key        string
+}
+
+// phpParamMap renders the field->scalar-type map as a PHP array literal
+// ('name' => 'int', ...) so the generated CelEvaluator call can coerce each
+// CEL variable to its declared type before evaluation.
+func phpParamMap(params map[string]string) string {
+	if len(params) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(params))
+	for name, typ := range params {
+		parts = append(parts, fmt.Sprintf("'%s' => '%s'", name, typ))
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ", ")
 }
 
 type lifecycleVM struct {
@@ -211,7 +232,8 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 	}
 	for _, rule := range ep.Computed {
 		c.Computed = append(c.Computed, expressionRuleVM{
-			Field: rule.Field, PHP: rule.PHP, Key: rule.Field,
+			Field: rule.Field, Expression: rule.Expression, Type: rule.Type,
+			Params: phpParamMap(rule.Params), Key: rule.Field,
 		})
 	}
 	for _, rule := range ep.Constraints {
@@ -220,7 +242,8 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 			key = "_invariant"
 		}
 		c.Constraints = append(c.Constraints, expressionRuleVM{
-			Field: rule.Field, PHP: rule.PHP, Message: rule.Message, Key: key,
+			Field: rule.Field, Expression: rule.Expression, Type: rule.Type,
+			Params: phpParamMap(rule.Params), Message: rule.Message, Key: key,
 		})
 	}
 	if ep.Lifecycle != nil {

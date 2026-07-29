@@ -15,6 +15,7 @@ func JetGlobals(keys []string) map[string]any {
 		case "php":
 			out["quoteList"] = quoteList
 			out["phpBool"] = phpBool
+			out["phpStr"] = phpStr
 		case "vue":
 			out["pascal"] = pascalCase
 			out["jsStringArray"] = jsStringArray
@@ -38,6 +39,13 @@ func phpBool(b bool) string {
 		return "true"
 	}
 	return "false"
+}
+
+// phpStr escapes a string for safe embedding inside a single-quoted PHP
+// string literal (used to emit CEL expressions and messages verbatim).
+func phpStr(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+	return r.Replace(s)
 }
 
 func pascalCase(s string) string {

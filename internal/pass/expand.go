@@ -41,18 +41,17 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			if field.Computed == "" {
 				continue
 			}
-			php, err := expression.Compile(field.Computed, fieldTypes, expressionType(field.Type))
-			if err != nil {
+			if err := expression.Check(field.Computed, fieldTypes, expressionType(field.Type)); err != nil {
 				return nil, fmt.Errorf("entity %s field %s: %w", e.Name, field.Name, err)
 			}
 			capEntity.Computed = append(capEntity.Computed, capir.ExpressionRule{
 				Kind: "computed", Field: field.Name, Expression: field.Computed,
-				PHP: php, Source: trace.FieldElement(e.Name, field.Name),
+				Type: string(expressionType(field.Type)), Params: expressionParams(fieldTypes),
+				Source: trace.FieldElement(e.Name, field.Name),
 			})
 		}
 		for _, constraint := range e.Constraints {
-			php, err := expression.Compile(constraint.Expression, fieldTypes, expression.TypeBool)
-			if err != nil {
+			if err := expression.Check(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
 				return nil, fmt.Errorf("entity %s constraint %s: %w", e.Name, constraint.Kind, err)
 			}
 			source := trace.EntityElement(e.Name)
@@ -61,7 +60,8 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			}
 			capEntity.Constraints = append(capEntity.Constraints, capir.ExpressionRule{
 				Kind: constraint.Kind, Field: constraint.Target,
-				Expression: constraint.Expression, PHP: php,
+				Expression: constraint.Expression,
+				Type:       string(expression.TypeBool), Params: expressionParams(fieldTypes),
 				Message: constraint.Message, Source: source,
 			})
 		}
@@ -119,4 +119,15 @@ func expressionType(fieldType string) expression.Type {
 	default:
 		return expression.TypeString
 	}
+}
+
+// expressionParams converts the portable field-type map into a string-keyed
+// map suitable for carrying into the target IR, so the runtime can coerce each
+// referenced variable to its declared scalar type before CEL evaluation.
+func expressionParams(types map[string]expression.Type) map[string]string {
+	params := make(map[string]string, len(types))
+	for name, t := range types {
+		params[name] = string(t)
+	}
+	return params
 }

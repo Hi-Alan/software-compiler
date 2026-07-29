@@ -62,14 +62,17 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		e.AllowInactive
 }
 
-// ExpressionRule is a checked, portable Level 2 scalar CEL rule.
+// ExpressionRule is a checked, portable Level 2 scalar CEL rule. The expression
+// is stored verbatim and evaluated at runtime by the target's CEL runtime; Type
+// is its result type and Params maps each referenced field to its scalar type.
 type ExpressionRule struct {
-	Kind       string           `yaml:"kind"` // computed | validation | invariant
-	Field      string           `yaml:"field,omitempty"`
-	Expression string           `yaml:"expression"`
-	PHP        string           `yaml:"php"`
-	Message    string           `yaml:"message,omitempty"`
-	Source     *trace.SourceRef `yaml:"source,omitempty"`
+	Kind       string            `yaml:"kind"` // computed | validation | invariant
+	Field      string            `yaml:"field,omitempty"`
+	Expression string            `yaml:"expression"`
+	Type       string            `yaml:"type,omitempty"`
+	Params     map[string]string `yaml:"params,omitempty"`
+	Message    string            `yaml:"message,omitempty"`
+	Source     *trace.SourceRef  `yaml:"source,omitempty"`
 }
 
 // Lifecycle is a single-field state machine.

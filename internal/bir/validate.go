@@ -336,7 +336,7 @@ func validateExpressions(
 				"computed fields must have scalar integer, string, or boolean type")
 			continue
 		}
-		if _, err := expression.Compile(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {
+		if err := expression.Check(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {
 			addExpressionError(err, fmt.Sprintf("%s.fields[%d].computed", path, i), add)
 		}
 	}
@@ -362,7 +362,7 @@ func validateExpressions(
 			add("KERN-007", diagnostic.SeverityError, location+".message",
 				"constraint message is required")
 		}
-		if _, err := expression.Compile(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
+		if err := expression.Check(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
 			addExpressionError(err, location+".expression", add)
 		}
 	}
