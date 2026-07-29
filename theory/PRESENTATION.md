@@ -174,7 +174,7 @@ flowchart TB
 
 **缺省策略：** 若输入目录无 Presentation Spec，行为与今日 MVP 一致——Normalize 补全 `list_columns` / `form_fields`（过渡 hint），再 Lower 到 Frontend IR；Backend 保持默认资源形状。
 
-**接线状态（诚实条款）：** 参考实现尚未读取 PS；`scc compile` 仍只消费 BIR hints。schema 与示例已就位；Frontend overlay、Backend projection 推导与诊断见 [spec/appendix-b X6](../spec/appendix-b-open-decisions.md)。
+**接线状态（诚实条款）：** 参考实现尚未读取 PS；`scc compile` 仍只消费 BIR hints。schema 与示例已就位；Frontend overlay、Backend projection 推导与诊断见 [spec/appendix-b X6](../spec/appendix-b-open-decisions.md)。本接线计划已由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) 收口（scope-bounded，PS 不进 Kernel MUST）。
 
 ---
 
@@ -266,9 +266,9 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 必要五条起选正交子集并升格可选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
 4. **主题、品牌色、字号**——永久归属 Renderer / 主题包，不进 PS。
 5. **任意单元格渲染器**——逃生舱；计入 [BOSE §6](BOSE.md) 红线。
-6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；实现随 X6。
+6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已由 RFC-0010（X6）收口（scope-bounded）。**
 7. **Target-local presentation profile**——是否允许并行文件（如 `presentation.mobile.yaml`）；v0 不做，仅登记。
-8. **接线与 Frontend IR 扩展**——见 appendix-b **X6**；`compose` / `emphasis` 及 Interaction Pattern Expand 随接线 RFC。
+8. **接线与 Frontend IR 扩展**——已由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（X6，scope-bounded）收口；`compose` / `emphasis` 及 Interaction Pattern Expand 见该 RFC §6.3。
 
 ---
 

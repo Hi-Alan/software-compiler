@@ -1,6 +1,6 @@
 # Sharing Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: **Specified (Level 2 MUST)** — 经 [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md)（原 `proposal-draft`） 
 > Registry entry: [`patterns/registry/sharing.yaml`](../../patterns/registry/sharing.yaml)  
 > Scope: Business Pattern / access / proposed Level 2（G10）
 
@@ -190,7 +190,7 @@ sharing:
 - `predicate` 表达式方言与静态检查范围；
 - 组分享、访问级别字段的规范形状；
 - 分享与 master-detail 子行是否自动继承（Target / L3 交界；按岗传导见 [`permission-propagation`](permission-propagation.md)；纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））；
-- G10 升格为规范 MUST 的 RFC 时机（appendix-b 仍 pending）。
+- G10 已由 [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) `accepted` 升格为规范 MUST（L2）；本 Pattern 语义展开见该 RFC §6。
 
 ## Schema 前资料（核对）
 

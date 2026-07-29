@@ -25,10 +25,10 @@
 | **G7** | per-state 字段约束 | strong | lifecycle Pattern 参数 | 03-patterns | pending | P1 |
 | **G8** | 实体转化 | convergent | document-flow Pattern | 03-patterns | pending | P2 |
 | **G9** | 实体合并 | weak | crud 扩展动作 | 03-patterns | pending | P3 |
-| **G10** | 实例级权限覆盖 | convergent | 共享表机制 | 03-patterns | pending | P1 |
+| **G10** | 实例级权限覆盖 | convergent | 共享表机制 | 03-patterns | [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) `accepted` | P1 |
 | **G11** | 元数据自省 API | convergent | Target 需求池 | — (out of scope) | pending | P2 |
 | **G12** | 实体存储形态变体 | single | 观察名单 | 02-kernel | pending | P3 |
-| **G13** | 实体继承 | single (SN, 大规模生态) | Kernel `extends` vs Pattern | 02-kernel | pending | P1 |
+| **G13** | 实体继承 | single (SN, 大规模生态) | Kernel `extends` vs Pattern | 02-kernel | [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft` | P1 |
 | **G14** | 时态数据模型 | single (WD, 域公理) | Kernel 标记 vs temporal Pattern vs 域限制 | 02-kernel / 01-scope | pending | P1 (域相关) |
 | **G15** | 过账序 / 倒签重算（Repost） | convergent（EN-ST-07；ledger 专项） | `posting_order` ∈ Pattern；Repost ∈ Target/Escape | 03-patterns（ledger） | [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` | P1 |
 
@@ -40,8 +40,8 @@
 | **X2** | 关系属主强度（Lookup vs Master-Detail） | SF-03, EN-04, DL-04 | 02-kernel | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted` | P0 |
 | **X3** | ownership 是否 Kernel 内建 | SF-06, SN-32 | 02-kernel vs 03 | pending | P1 |
 | **X4** | Business DSL 具体语法 | BCT §6 | 01-scope | pending | P1 |
-| **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | pending | P2 |
-| **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | pending | P1 |
+| **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) `draft` | P2 |
+| **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) `scope-bounded` | P1 |
 | **X7** | 配置分层：BIR 包络 vs 租户配置面（双姿态 product/embedded） | BM-SPEC §1.5；SRA 岗位可配；sra-laravel admin off/overlay | 01-scope；field-security 样板 | informed（原则+双姿态已立；`config_posture` RFC 可后补） | P0 |
 | **X8** | i18n / localization 落点（横切，非 Pattern） | lookup.yaml `unspecified.localization`；EP-13 code+name | 内容 i18n → 02-kernel `localized_string` + `lookup.display_i18n`/`code_field`；结构标签 i18n → Presentation 层 | [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft` | P1 |
 
@@ -140,7 +140,7 @@ embedded → 默认 admin: off
 
 **与 G3 划界：** G3 是同一实体多角色；G13 是子类型有独立结构。
 
-**不属于当前规范。**
+**裁决（草案，[RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`）：** 接受 Kernel 单继承 `extends`（字段级覆写 + 单表多态 + 查询「查父得全体子」）；语料 single（SN-03/04），建议评审后 `accepted`。规范落点见 02-kernel §2.2（提案性）。
 
 ---
 
@@ -225,12 +225,13 @@ embedded → 默认 admin: off
 
 **设计正文（已定）：** [theory/PRESENTATION.md](../theory/PRESENTATION.md)——PS 与 BIR 并列；只引用 BIR 符号；Lower overlay 进 Frontend Target IR；不进 BM Spec Kernel。
 
-**待 RFC / 实现：**
+**已由 RFC-0010 收口（scope-bounded，PS 不进 Kernel MUST）：**
 
 1. `scc compile` 加载 `presentation.yaml`（或约定路径）并 Validate；
 2. Frontend Target IR 扩展 `compose` / `emphasis`（或等价可移植构造）；
 3. Presentation Lower 与 BIR `list_columns` / `form_fields` 的优先规则（见 PRESENTATION §5）；
-4. golden / conformance 样例（同 BIR、两份 PS → 两套 Frontend IR）。
+4. golden / conformance 样例（同 BIR、两份 PS → 两套 Frontend IR）；
+5. 投影 = 消费集 ∩ 授权（诊断 `PRES-PROJ-001/002`）。
 
 **不属于 BM Spec 规范性范围。** 关闭本项不要求修改 Kernel MUST，除非迁移删除 hints。
 
@@ -253,7 +254,7 @@ embedded → 默认 admin: off
 | 优先级 | 含义 | 建议顺序 |
 |--------|------|---------|
 | P0 | 阻塞 Level 2/3 语义定义 | X7, G1, G2 |
-| P1 | Level 2 核心 / 管线扩展 | G7, G10, G13, G15, X3, X4, X6 |
+| P1 | Level 2 核心 / 管线扩展 | G7, G15, X3, X4（G10/G13/X6 已由 RFC-0009 / RFC-0008 / RFC-0010 收口） |
 | P2 | Level 3 或 Target | G4–G6, G11, X5 |
 | P3 | 观察/弱证据 | G9, G12 |
 

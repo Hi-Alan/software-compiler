@@ -48,7 +48,9 @@ Entity ::= {
   form_fields?: FieldName*,     -- presentation hint; not a UI target
   ...                          -- Unspecified in this version
 }
+
 ```
+> **继承（G13）：** `Entity` 支持 `extends?`（单继承）与 `abstract?`，由 [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) 定稿（提案，`draft`）。
 
 ### 2.3 字段 `Field`
 
@@ -205,7 +207,7 @@ Kernel 构造本身无运行时求值语义。Normalize Pass 对 Kernel 的变�
 | Level 1：补全缺省 `list_columns` / `form_fields` 为全部 fields | MUST |
 | 推导物理表名、FK 列名等 Enrichment | MAY — 存入 Enrichment 层，**不写入**规范定义的 BIR 源文本 |
 
-**Unspecified in this version：** Enrichment 在 BIR 中的标准表示位置（当前实现为 Pass 内存态）。
+Enrichment 标准表示（可序列化、可审计）由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（X5，`draft`）定稿：`Enrichment ::= { tables, fk_columns, display_fields, sentinels? }`；当前实现仍多为 Pass 内存态，待迁移到该标准表示。
 
 ---
 
@@ -263,7 +265,7 @@ entities:
 | many_many | — | **Unspecified** | **Unspecified** |
 | 关系属主强度 | — | **MUST**（§2.5.1 / RFC-0005） | **MUST** |
 | Constraint 构造 | — | **Unspecified** | **Unspecified** |
-| 实体继承 (G13) | — | — | **Unspecified** |
+| 实体继承 (G13) | — | **Specified**（[RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`，提案） | **Specified** |
 
 Level 定义见 [07-conformance.md](07-conformance.md)。
 
@@ -278,6 +280,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 | 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
 | display 字段 | OD-43 | pending | — | — |
-| 实体继承 G13 | SN-03/04 | pending | — | — |
+| 实体继承 G13 | SN-03/04 | [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) draft | business.ir.schema.yaml | conformance/level-2/servicenow-bridge/manifest.yaml（规划） |
+| Enrichment (X5) | MVP 实践 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) draft | — | — |
 
 详见 [appendix-a-traceability.md](appendix-a-traceability.md)。

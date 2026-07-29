@@ -195,6 +195,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 - 目录行的停用 / 归档与 `soft-delete` 的组合；
 - **多语言 display 与 code+name 分工（已升级为 proposed 参数）**：`display_i18n`（display 字段为 `localized_string`）+ `code_field`（稳定 Kernel key，与本地化 name 拆分），见 [`i18n.md`](i18n.md) 与 [RFC-0007](../rfcs/RFC-0007-i18n-localization.md)（横切关注点，非独立 Pattern）；
 - 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
+- Expand 正文（catalog 角色 / display 解析 / `on_delete` / FK 列命名）已由 [RFC-0010 §6.1](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) 收口；物理 FK 列名由 Enrichment 标准表示（X5，[RFC-0010 §6.2](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）标定；Presentation 接线见 X6（[RFC-0010 §6.3](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）。
 
 字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
 
@@ -229,6 +230,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 | 候选集过滤 | [`corpus/systems/servicenow.md`](../../corpus/systems/servicenow.md) SN-06 |
 | 领域双侧惯例 | [`corpus/erp-crm-patterns.md`](../../corpus/erp-crm-patterns.md) |
 | 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
+| Expand 收口 / Enrichment (X5) / Presentation (X6) | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) |
 | 层级目录组合 | [`docs/patterns/tree.md`](tree.md) |
 
 本 Pattern 已接入编译器：

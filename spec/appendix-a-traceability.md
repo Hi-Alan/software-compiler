@@ -43,7 +43,7 @@
 | `kernel.relation.ownership_strength` | [02-kernel §2.5.1](02-kernel.md) | specified | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | EdgeCarrier strength + on_delete；Field.reference ≡ Relation.reference | conformance/level-2/quote-to-cash/manifest.yaml |
 | `kernel.entity.display_field` | [02-kernel §2.5](02-kernel.md) | unspecified | OD-43 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `kernel.constraint.unique` | [02-kernel §2.6](02-kernel.md) | unspecified | OD-10, DL-09 | pending | — | — |
-| `kernel.inheritance` | [02-kernel §2.2](02-kernel.md) | unspecified | SN-03, SN-04 | pending (G13) | — | — |
+| `kernel.inheritance` | [02-kernel §2.2](02-kernel.md) | specified（提案性，RFC `draft`） | SN-03, SN-04 | [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) draft | business.ir.schema.yaml | conformance/level-2/servicenow-bridge/manifest.yaml（规划） |
 | `kernel.temporal.effective_dating` | — | unspecified | WD-02, WD-03, WD-04 | pending (G14) | — | — |
 
 ---
@@ -53,12 +53,13 @@
 | concept_id | spec_section | spec_status | corpus | rfc | schema | test |
 |------------|--------------|-------------|--------|-----|--------|------|
 | `pattern.crud` | [03-patterns §4.1](03-patterns.md) | specified | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
+| `pattern.lookup` | [03-patterns §3.3](03-patterns.md) | specified（Expand 收口见 RFC-0010） | DL-06, OD-07, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（强度）；[RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（Expand 收口） | business.ir.schema.yaml | conformance/level-2/lookup/manifest.yaml（规划） |
 | `pattern.master_detail` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；强度位见 RFC-0005 | strong | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（Kernel） | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.lifecycle` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.approval` | [03-patterns §3.3](03-patterns.md) | unspecified | strong, WD-20~25 | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
 | `pattern.ownership` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.org_scope` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
-| `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | unspecified | PD-32, SF-23 (G10) | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | specified（L2 MUST） | PD-32, SF-23, SF-22 | [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) accepted | business.ir.schema.yaml | conformance/level-2/sharing/manifest.yaml（规划） |
 | `pattern.rbac` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.stakeholder` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；L2-D 纪律 specified（§3.2.2） | convergent（SRA L2；SF Teams） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | — |
 | `pattern.permission_propagation` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；落点纪律 specified（§3.2.2） | convergent（SRA L3-P） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | packages/sra-schema/golden/l3-propagation-parent.yaml（informative） |
@@ -106,6 +107,8 @@
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |
 | `meta.ir_traceability` | [02-traceability.md](../theory/mda/02-traceability.md) | specified（MUST，强制） | — | — | `internal/conformance/traceability_test.go`（`TestTraceabilityMandatory`） |
+| `kernel.enrichment` | [02-kernel §4](02-kernel.md) | specified（草案，RFC `draft`） | MVP 实践 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) draft（X5） | — | conformance/level-2/lookup/manifest.yaml（规划，Enrichment 序列化比对） |
+| `cross.presentation_spec` | [theory/PRESENTATION.md](../theory/PRESENTATION.md) | scope-bounded（PS 不进 Kernel MUST） | PRESENTATION.md | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) scope-bounded（X6） | — | conformance（presentation.yaml 读取 + 投影诊断；规划） |
 
 ---
 

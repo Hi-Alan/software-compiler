@@ -182,7 +182,7 @@ org-scope:
 |---------|------|---------|---------|
 | `crud` | 结构 | strong | **Specified** (Level 1, MVP) |
 | `master-detail` | 结构 | strong | **Specified**（Level 2 Core）— 依赖 Kernel 强度位 [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`；与边强度 `lookup` 互斥 |
-| `lookup` | 结构 | strong | Unspecified（Expand）— 字典轴；与 Relation 强度 `lookup` 正交（RFC-0005） |
+| `lookup` | 结构 | strong | **Specified**（Expand 收口见 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）— 字典轴；与 Relation 强度 `lookup` 正交（RFC-0005） |
 | `tree` | 结构 | strong | Unspecified |
 | `lifecycle` | 流程 | strong | **Specified**（Level 2 Core：field/states/initial/transitions；field_rules 延后） |
 | `approval` | 流程 | strong | Unspecified |
@@ -190,7 +190,7 @@ org-scope:
 | `org-scope` | 权限 | strong | Unspecified |
 | `rbac` | 权限 | strong | **Specified**（Level 2 Core：role × action × standard/all_within_tenant） |
 | `field-security` | 权限 | convergent | Unspecified |
-| `sharing` | 权限 | convergent | Unspecified — 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；conformance L2 |
+| `sharing` | 权限 | convergent | **Specified**（Level 2 MUST）— 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；[RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) `accepted`；conformance L2 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
 | `stakeholder` | 权限 | convergent | Unspecified（Expand）— 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
@@ -341,7 +341,7 @@ Conformance 待 RFC 项见 [conformance/level-2/quote-to-cash/manifest.yaml](../
 | Pattern 六元组 | POEA §2 | — | — | — |
 | crud | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | master-detail | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（强度位）；Expand pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
-| lookup | DL-06, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（双轴）；Expand pending | — | — |
+| lookup | DL-06, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)（双轴）；Expand 收口 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) | — | — |
 | 组合代数 | POEA §4 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | — | conformance/level-2/quote-to-cash/permission-matrix.yaml |
 | L3-P / L3-C / WSB / L2-D 纪律 | SRA；SF-25 | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | packages/sra-schema/golden/（informative） |
 | sla-escalation | SN-33 | pending | — | — |
