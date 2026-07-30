@@ -1,7 +1,8 @@
 # Presentation Spec (v0) — CRM sample
 # Design: theory/PRESENTATION.md
 # Schema: schemas/presentation.spec.schema.yaml
-# Not read by `scc compile` yet (appendix-b X6). BIR list_columns/form_fields still drive MVP.
+# Wired by `scc compile` (appendix-b X6): projects onto the generated Vue list
+# views. Absent file → BIR list_columns/form_fields drive the UI as before.
 
 version: "0.1"
 app: crm

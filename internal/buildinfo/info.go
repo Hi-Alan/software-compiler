@@ -3,7 +3,7 @@ package buildinfo
 
 const (
 	CompilerVersion  = "0.2.0-dev"
-	SpecVersion      = "0.2.0-draft"
+	SpecVersion      = "0.2.0"
 	BIRVersion       = "0.2"
 	ConformanceLevel = 2
 )

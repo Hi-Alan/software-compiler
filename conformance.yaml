@@ -1,7 +1,7 @@
 implementation: scc
 version: 0.2.0-dev
 conformance:
-  spec_version: 0.2.0-draft
+  spec_version: 0.2.0
   level: 2
   extensions:
     - pattern.lookup

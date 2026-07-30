@@ -1,7 +1,7 @@
 # BM Spec Level 2 Profile
 
 > Status: Normative  
-> Spec version: `0.2.0-draft`  
+> Spec version: `0.2.0`  
 > BIR serialization: `0.2`
 
 ## 1. Scope

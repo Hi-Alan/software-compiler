@@ -54,6 +54,11 @@ func Parse(data []byte) (*Document, error) {
 }
 
 // ParseWithDiagnostics strictly parses Business IR and returns all diagnostics.
+//
+// NOTE: schemas/business.ir.schema.yaml is a DESIGN CONTRACT only. Runtime
+// validation is enforced entirely by ValidateDiagnostics in this package; this
+// parser does not (and should not) load the schema file. See the schema header
+// for the rationale.
 func ParseWithDiagnostics(data []byte) (*Document, []diagnostic.Diagnostic, error) {
 	var doc Document
 	decoder := yaml.NewDecoder(bytes.NewReader(data))

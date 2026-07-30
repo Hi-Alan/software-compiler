@@ -36,6 +36,17 @@ pages:
           type: enum
           source:
             element: Entity.Customer.Field.level
+        - name: identity
+          label: 客户
+          type: compose
+          source:
+            element: Presentation.customer.list.default.column.identity(name,level)
+          format: '{name} · {level}'
+          parts:
+            - name
+            - level
+          emphasis: primary
+          cell_expr: row.name + ' · ' + row.level
       search: name
       source:
         element: Entity.Customer

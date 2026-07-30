@@ -1,0 +1,54 @@
+version: "0.2"
+app:
+    name: x6demo
+    title: X6 Demo
+entities:
+    - entity: Customer
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Customer
+          style: rest_resource
+          path: customers
+          parameter: customer
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: customers
+          entity: Customer
+          base: /api/customers
+      menus:
+        - title: 客户
+          path: /customers
+          icon: entity
+      pages:
+        - kind: list
+          entity: Customer
+          label: 客户
+          path: /customers
+          api: customers
+          search: name
+          list_columns:
+            - name
+            - tier
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/create
+          api: customers
+          form_fields:
+            - name
+            - tier
+        - kind: form
+          entity: Customer
+          label: 客户
+          path: /customers/:id/edit
+          api: customers
+          form_fields:
+            - name
+            - tier

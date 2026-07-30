@@ -1,4 +1,11 @@
-# Business IR Schema — BM Spec Level 1/2
+# Business IR Schema — BM Spec Level 1/2 (DESIGN CONTRACT)
+#
+# This file is a human-readable DESIGN CONTRACT, not a runtime validator.
+# `scc compile` / `scc validate` never load it; they enforce every constraint
+# directly in Go (internal/bir/validate.go) so behavior cannot drift from a
+# second schema engine. Keep the two in sync — internal/bir/schema_consistency_test.go
+# guards against the most dangerous drift (this schema permitting something the
+# runtime rejects).
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 title: Business IR Level 1/2
@@ -85,10 +92,7 @@ properties:
                 uniqueItems: true
                 items: { type: string, minLength: 1 }
               target: { type: string, pattern: "^[A-Z][A-Za-z0-9]*$" }
-              reveal_field: { type: string, pattern: "^[a-z][a-z0-9_]*$", description: >
-                Reference-only. Names a sibling string field on the same entity that is
-                conditionally revealed (and optionally required) when the chosen catalog
-                row is a sentinel (is_sentinel=true).
+              reveal_field: { type: string, pattern: "^[a-z][a-z0-9_]*$", description: "Reference-only. Names a sibling string field on the same entity that is conditionally revealed (and optionally required) when the chosen catalog row is a sentinel (is_sentinel=true)." }
             allOf:
               - if:
                   properties: { type: { const: enum } }

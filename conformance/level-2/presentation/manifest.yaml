@@ -1,0 +1,25 @@
+version: "0.2"
+level: 2
+case: presentation
+spec_version: "0.2.0"
+status: executable
+profile: spec/level-2-profile.md
+manifest: manifest.yaml
+
+tests:
+  - id: presentation.compose_column
+    type: generated_target
+    status: pass
+    description: >
+      `scc compile` reads presentation.yaml and projects a compose column
+      ("identity", derived from the `name` + `tier` BIR fields) onto the
+      generated Vue list view (frontend.ir.yaml carries the composed column
+      with format/parts/emphasis/cell_expr + a Presentation-sourced trace).
+  - id: presentation.emphasis
+    type: generated_target
+    status: pass
+    description: >
+      Presentation label + emphasis overrides are applied to plain list
+      columns (e.g. `name` → emphasis secondary) and checked against goldens.
+
+excluded: []

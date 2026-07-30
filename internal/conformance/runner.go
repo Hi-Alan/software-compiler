@@ -200,6 +200,64 @@ func runLevel2(opts Options, recordPass func(string)) error {
 		return confError("level2.determinism", err)
 	}
 	recordPass("level2.determinism")
+
+	// X6 Presentation Spec coverage (appendix-b): proves `scc compile` reads
+	// presentation.yaml and projects compose columns / emphasis onto the IR.
+	if err := runPresentationX6(opts, recordPass); err != nil {
+		return err
+	}
+	return nil
+}
+
+// runPresentationX6 exercises the Presentation Spec (appendix-b X6) wiring with
+// a dedicated, minimal fixture (conformance/level-2/presentation). It augments
+// the Level 2 Core coverage: a compose column derived from BIR fields plus
+// label/emphasis overrides must appear in the projected frontend IR.
+func runPresentationX6(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "presentation")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return confError("x6.normalize", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business); err != nil {
+		return confError("x6.normalize", err)
+	}
+	recordPass("x6.normalize")
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("x6.expand", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("x6.expand", err)
+	}
+	recordPass("x6.expand")
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("x6.projection", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return confError("x6.backend_projection", err)
+	}
+	recordPass("x6.backend_projection")
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return confError("x6.frontend_projection", err)
+	}
+	recordPass("x6.frontend_projection")
+
+	if err := compareDiagnosticsFile(filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics); err != nil {
+		return confError("x6.diagnostics", err)
+	}
+	recordPass("x6.diagnostics")
+
+	if err := runDeterminism(inputDir, opts.TemplatesDir); err != nil {
+		return confError("x6.determinism", err)
+	}
+	recordPass("x6.determinism")
 	return nil
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
+	"github.com/Alan/SoftwareCompiler/internal/presentation"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -229,6 +230,22 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 		diagnostics = append(diagnostics, diagnostic.FromError(err)...)
 		return nil, nil, nil, nil, diagnostics, err
 	}
+
+	// X6: project the Presentation Spec (if present) onto the frontend IR
+	// before rendering. Absent presentation.yaml leaves BIR in full control.
+	// Done here so both Run and LowerOnly see the projection.
+	if spec, found, pdiags, perr := presentation.LoadFromDir(inputDir); perr != nil {
+		return nil, nil, nil, nil, check.Diagnostics, perr
+	} else if found {
+		diagnostics := check.Diagnostics
+		if diagnostics == nil {
+			diagnostics = []diagnostic.Diagnostic{}
+		}
+		diagnostics = append(diagnostics, pdiags...)
+		diagnostics = append(diagnostics, presentation.Project(frontend, spec)...)
+		return check.Business, check.Capability, backend, frontend, diagnostics, nil
+	}
+
 	return check.Business, check.Capability, backend, frontend, check.Diagnostics, nil
 }
 

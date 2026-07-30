@@ -1,0 +1,95 @@
+version: "0.2"
+target: vue-tdesign
+app:
+    name: x6demo
+    title: X6 Demo
+menus:
+    - title: 客户
+      path: /customers
+      icon: entity
+      source:
+        element: Entity.Customer
+pages:
+    - kind: list
+      entity: Customer
+      label: 客户
+      path: /customers
+      api: customers
+      columns:
+        - name: name
+          label: 客户名称
+          type: string
+          source:
+            element: Entity.Customer.Field.name
+          emphasis: secondary
+        - name: tier
+          label: 等级
+          type: enum
+          source:
+            element: Entity.Customer.Field.tier
+        - name: identity
+          label: 客户
+          type: compose
+          source:
+            element: Presentation.customer.list.default.column.identity(name,tier)
+          format: '{name} · {tier}'
+          parts:
+            - name
+            - tier
+          emphasis: primary
+          cell_expr: row.name + ' · ' + row.tier
+      search: name
+      source:
+        element: Entity.Customer
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/create
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Customer.Field.name
+        - name: tier
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - gold
+            - silver
+          source:
+            element: Entity.Customer.Field.tier
+      source:
+        element: Entity.Customer
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/:id/edit
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Customer.Field.name
+        - name: tier
+          label: 等级
+          type: enum
+          required: false
+          values:
+            - gold
+            - silver
+          source:
+            element: Entity.Customer.Field.tier
+      source:
+        element: Entity.Customer
+apis:
+    - name: customers
+      entity: Customer
+      base: /api/customers
+      source:
+        element: Entity.Customer

@@ -289,6 +289,15 @@ func assertYAMLFile(t *testing.T, path string, got any) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if os.Getenv("UPDATE_GOLDEN") == "1" {
+		if werr := os.WriteFile(path, gotBytes, 0o644); werr != nil {
+			t.Fatal(werr)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 	wantBytes, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

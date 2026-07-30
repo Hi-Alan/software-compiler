@@ -1,7 +1,7 @@
 # 07 — Conformance
 
 > **Status:** Normative  
-> **Version:** 0.2.0-draft
+> **Version:** 0.2.0
 
 ---
 

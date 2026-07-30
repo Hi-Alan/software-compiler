@@ -1,0 +1,12 @@
+version: "0.2"
+app:
+  name: x6demo
+  title: X6 Demo
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: tier, type: enum, values: [gold, silver], label: 等级 }
+    patterns: [crud]

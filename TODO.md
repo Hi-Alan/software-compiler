@@ -28,6 +28,6 @@
 - [x] ownership/RBAC 单调 OR 授权与 CurrentSubject 适配层
 - [x] Level 1/2 累计 conformance、MySQL 8 Laravel 验收与 Vue build
 
-- [ ] 通过 RFC + conformance 推进第二个端到端 Pattern
-- [ ] Presentation Spec / Interaction Pattern 接线（X6）
-- [ ] 评估 WASM Expand/Renderer 动态加载；不得阻塞 MVP 0.1
+- [x] 通过 RFC + conformance 推进第二个端到端 Pattern（quote-to-cash 已是 Level 2 第二个端到端 conformance fixture，含 CI Laravel acceptance）
+- [x] Presentation Spec / Interaction Pattern 接线（X6）：`scc compile` 现读取 `presentation.yaml` 并投影到前端列表（compose 列 + emphasis），见 `internal/presentation`
+- [ ] 评估 WASM Expand/Renderer 动态加载；不得阻塞 MVP 0.1（本轮明确排除，非 Level 2 收口范围）

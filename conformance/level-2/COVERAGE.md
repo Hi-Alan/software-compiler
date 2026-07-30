@@ -14,6 +14,7 @@ suite, then the checks below.
 | unknown RBAC action rejection | `negative/unknown-rbac-action` |
 | deterministic compilation | runner determinism check |
 | failed compile does not publish | runner no-publish check |
+| Presentation Spec projection (X6) | `level-2/presentation` goldens: `scc compile` reads `presentation.yaml` and projects a compose column (`identity`, derived from `name`+`tier`) plus label/emphasis overrides onto the frontend IR |
 
 The generated-target acceptance source is
 `examples/quote-to-cash/acceptance/GeneratedLevel2Test.php`. CI executes it

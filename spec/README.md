@@ -1,6 +1,6 @@
 # Business Model Specification
 
-> **Status:** Draft — Level 1/2 executable profiles specified (`v0.2.0-draft`)
+> **Status:** Final — Level 1/2 executable profiles specified (`v0.2.0`)
 > **Normative from:** This directory  
 > **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
 
@@ -14,8 +14,8 @@
 
 | 字段 | 值 |
 |------|-----|
-| 规范版本 | `0.2.0-draft` |
-| 状态 | **Draft** — Level 1 与核心 Level 2 已形成可执行 Profile；Level 3 及延后能力仍为 Unspecified |
+| 规范版本 | `0.2.0` |
+| 状态 | **Final** — Level 1 与核心 Level 2 已形成可执行 Profile；Level 3 及延后能力仍为 Unspecified |
 | 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
 | 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
 
@@ -117,6 +117,7 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
+| 0.2.0 | 2026-07-30 | 定稿 Level 2：冻结核心闭环（master-detail、受限 CEL、lifecycle、ownership/RBAC）+ X6 Presentation 投影接入编译并新增 conformance 门禁 |
 | 0.2.0-draft | 2026-07-28 | 冻结可执行 Level 2 核心闭环：master-detail、受限 CEL、lifecycle、ownership/RBAC |
 | 0.1.0-draft | 2026-07-28 | 指定 Pattern Expand 的 Capability IR 字段级组合、冲突与保留规则 |
 | 0.1.0-draft | 2026-07-27 | 冻结 Level 1 Profile：严格序列化、Kernel、crud Expand、诊断与一致性门槛 |

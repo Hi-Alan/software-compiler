@@ -1,6 +1,6 @@
 spec_version: "0.2"
 name: lifecycle
-version: "0.2.0-draft"
+version: "0.2.0"
 status: specified-core
 normative_status: level-2-must
 layer: business

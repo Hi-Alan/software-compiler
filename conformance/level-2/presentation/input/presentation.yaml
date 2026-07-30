@@ -1,0 +1,22 @@
+# Presentation Spec (v0.1) — X6 conformance fixture
+# Design: theory/PRESENTATION.md
+# Schema: schemas/presentation.spec.schema.yaml
+# Wired by `scc compile` (appendix-b X6): projects onto the generated Vue list
+# views. This fixture proves a compose column ("identity") is derived from the
+# `name` + `tier` fields and a plain column override (`name` label/emphasis).
+version: "0.1"
+app: x6demo
+views:
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - name: identity
+        label: 客户
+        kind: compose
+        parts: [name, tier]
+        format: "{name} · {tier}"
+        emphasis: primary
+      - name: name
+        label: 客户名称
+        emphasis: secondary

@@ -1,7 +1,7 @@
 version: "0.2"
 level: 2
 case: quote-to-cash
-spec_version: "0.2.0-draft"
+spec_version: "0.2.0"
 status: executable
 profile: spec/level-2-profile.md
 
@@ -48,4 +48,3 @@ excluded:
   - permission-propagation
   - aggregate-cel
   - approval
-  - presentation-spec

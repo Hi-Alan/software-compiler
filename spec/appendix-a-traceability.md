@@ -54,13 +54,13 @@
 |------------|--------------|-------------|--------|-----|--------|------|
 | `pattern.crud` | [03-patterns §4.1](03-patterns.md) | specified | universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | `pattern.lookup` | [03-patterns §3.3](03-patterns.md) | specified（Expand 收口见 RFC-0010） | DL-06, OD-07, SF-03 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（强度）；[RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（Expand 收口） | business.ir.schema.yaml | conformance/level-2/lookup/manifest.yaml（规划） |
-| `pattern.master_detail` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；强度位见 RFC-0005 | strong | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（Kernel） | — | conformance/level-2/quote-to-cash/manifest.yaml |
-| `pattern.lifecycle` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.master_detail` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted（Kernel） | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.lifecycle` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.approval` | [03-patterns §3.3](03-patterns.md) | unspecified | strong, WD-20~25 | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
-| `pattern.ownership` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.ownership` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.org_scope` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | specified（L2 MUST） | PD-32, SF-23, SF-22 | [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) accepted | business.ir.schema.yaml | conformance/level-2/sharing/manifest.yaml（规划） |
-| `pattern.rbac` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `pattern.rbac` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.stakeholder` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；L2-D 纪律 specified（§3.2.2） | convergent（SRA L2；SF Teams） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | — |
 | `pattern.permission_propagation` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；落点纪律 specified（§3.2.2） | convergent（SRA L3-P） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | packages/sra-schema/golden/l3-propagation-parent.yaml（informative） |
 | `pattern.sequence` | [03-patterns §3.3](03-patterns.md) | unspecified | convergent | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
@@ -77,8 +77,8 @@
 | `expr.unified_use_sites` | [04-expressions §3.4](04-expressions.md) | unspecified | SF-11, SN-11, WD-11 | pending | — | — |
 | `expr.path_traversal` | [04-expressions §2](04-expressions.md) | unspecified | SF-10, WD-12 | pending | — | — |
 | `expr.aggregate.master_detail` | [04-expressions §2](04-expressions.md) | specified（门控谓词）；增量细则 unspecified | SF-13 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | 仅 `strength=master_detail` | conformance/level-2/quote-to-cash/manifest.yaml |
-| `expr.validation_triple` | [04-expressions §2](04-expressions.md) | unspecified | SF-12 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
-| `expr.computed.readonly` | [04-expressions §2](04-expressions.md) | unspecified | SF-11, SN-10 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `expr.validation_triple` | [04-expressions §2](04-expressions.md) | specified（Level 2 Core, frozen） | SF-12 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
+| `expr.computed.readonly` | [04-expressions §2](04-expressions.md) | specified（Level 2 Core, frozen） | SF-11, SN-10 | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `expr.lint.depth` | [04-expressions §3.3](04-expressions.md) | unspecified | SF-15, WD-13 | pending | — | — |
 
 ---

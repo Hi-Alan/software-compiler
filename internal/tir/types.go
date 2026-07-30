@@ -212,6 +212,11 @@ type PageCol struct {
 	Label  string           `yaml:"label"`
 	Type   string           `yaml:"type"`
 	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
+	// Presentation-spec projections (X6):
+	Format   string   `yaml:"format,omitempty"`    // semantic template e.g. "{name} · {level}"
+	Parts    []string `yaml:"parts,omitempty"`     // BIR field names for a composed column
+	Emphasis string   `yaml:"emphasis,omitempty"`  // primary|secondary|muted|status
+	CellExpr string   `yaml:"cell_expr,omitempty"` // generated JS expression for composed columns
 }
 
 // PageField is a form field. Types: string | enum | reference
