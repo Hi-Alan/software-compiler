@@ -91,7 +91,7 @@ func TestCrudExpandRequiresField(t *testing.T) {
 
 func TestRegistryKnownNames(t *testing.T) {
 	names := pattern.DefaultRegistry().KnownNames()
-	want := []string{"crud", "lifecycle", "lookup", "master-detail", "ownership", "rbac"}
+	want := []string{"approval", "crud", "lifecycle", "lookup", "master-detail", "ownership", "rbac"}
 	if len(names) != len(want) {
 		t.Fatalf("KnownNames() = %v, want %v", names, want)
 	}

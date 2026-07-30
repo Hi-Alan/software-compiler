@@ -12,6 +12,8 @@ suite, then the checks below.
 | Ownership and RBAC monotone grants | permission IR goldens and generated Laravel acceptance |
 | deny/revoke rejection | `negative/permission-deny` |
 | unknown RBAC action rejection | `negative/unknown-rbac-action` |
+| Approval freezes update via non-monotonic interaction (`comp.approval_crud_adds_guard`) | `internal/pattern/registry_merge_test.go::TestApprovalFreezesUpdateViaInteraction`; `update` stays in vocabulary, guard credits `approval` as contributor |
+| replace_if gated until ≥2 real use cases (`comp.replace_if`, P2 roadmap) | `internal/pattern/registry_merge_test.go::TestReplaceIfIsGatedUntilRealUseCases`; reserved, not enabled; cross-entity validator and declarative DSL deferred |
 | deterministic compilation | runner determinism check |
 | failed compile does not publish | runner no-publish check |
 | Presentation Spec projection (X6) | `level-2/presentation` goldens: `scc compile` reads `presentation.yaml` and projects a compose column (`identity`, derived from `name`+`tier`) plus label/emphasis overrides onto the frontend IR |

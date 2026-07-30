@@ -5,6 +5,8 @@ import (
 	"reflect"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // capabilityMerger applies the field-level composition algebra from
@@ -43,13 +45,15 @@ func newCapabilityMerger(entity string) *capabilityMerger {
 
 func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) error {
 	if src.Entity == "" {
-		return fmt.Errorf("entity %s: pattern %q produced an empty capability entity (PAT-INV-001)", m.out.Entity, origin)
+		return mergeDiagnostic("PAT-INV-001",
+			fmt.Sprintf("entity %s: pattern %q produced an empty capability entity", m.out.Entity, origin),
+			&trace.SourceRef{Pattern: origin})
 	}
 	if src.Entity != m.out.Entity {
-		return fmt.Errorf(
-			"entity %s: capability entity conflicts between host %q and pattern %q (%q) (PAT-CONFLICT-001)",
-			m.out.Entity, m.out.Entity, origin, src.Entity,
-		)
+		return mergeDiagnostic("PAT-CONFLICT-001",
+			fmt.Sprintf("entity %s: capability entity conflicts between host %q and pattern %q (%q)",
+				m.out.Entity, m.out.Entity, origin, src.Entity),
+			&trace.SourceRef{Pattern: origin})
 	}
 
 	m.out.Patterns = appendUnique(m.out.Patterns, origin)
@@ -186,9 +190,10 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 }
 
 func (m *capabilityMerger) conflict(origin, key string, current, incoming any, currentOwner string) error {
-	return fmt.Errorf(
-		"entity %s: capability %s conflicts between pattern %q (%v) and pattern %q (%v) (PAT-CONFLICT-001)",
-		m.out.Entity, key, currentOwner, current, origin, incoming,
+	return mergeDiagnostic("PAT-CONFLICT-001",
+		fmt.Sprintf("entity %s: capability %s conflicts between pattern %q (%v) and pattern %q (%v)",
+			m.out.Entity, key, currentOwner, current, origin, incoming),
+		&trace.SourceRef{Pattern: origin},
 	)
 }
 
@@ -229,19 +234,17 @@ func sameLookupMetadata(a, b capir.EntityCapabilities) bool {
 }
 
 func validateMergedCapabilities(entity string, merged *capir.EntityCapabilities) error {
+	src := &trace.SourceRef{Element: "Entity." + entity}
 	actionVocabulary := map[string]bool{}
 	for _, endpoint := range merged.Endpoints {
 		if endpoint.Resource == "" || endpoint.Resource != entity {
-			return fmt.Errorf(
-				"entity %s: endpoint resource %q must equal its host entity (PAT-INV-001)",
-				entity, endpoint.Resource,
-			)
+			return mergeDiagnostic("PAT-INV-001",
+				fmt.Sprintf("entity %s: endpoint resource %q must equal its host entity", entity, endpoint.Resource),
+				src)
 		}
 		for _, action := range endpoint.Actions {
 			switch action {
-			case "list":
-				actionVocabulary["read"] = true
-			case "get":
+			case "list", "get":
 				actionVocabulary["read"] = true
 			default:
 				actionVocabulary[action] = true
@@ -250,31 +253,30 @@ func validateMergedCapabilities(entity string, merged *capir.EntityCapabilities)
 	}
 	for _, api := range merged.APIs {
 		if api.Name == "" || api.Entity != entity {
-			return fmt.Errorf(
-				"entity %s: API %q references entity %q (PAT-INV-001)",
-				entity, api.Name, api.Entity,
-			)
+			return mergeDiagnostic("PAT-INV-001",
+				fmt.Sprintf("entity %s: API %q references entity %q", entity, api.Name, api.Entity),
+				src)
 		}
 	}
 	for _, page := range merged.Pages {
 		if page.Path == "" || page.Entity != entity {
-			return fmt.Errorf(
-				"entity %s: page %q references entity %q (PAT-INV-001)",
-				entity, page.Path, page.Entity,
-			)
+			return mergeDiagnostic("PAT-INV-001",
+				fmt.Sprintf("entity %s: page %q references entity %q", entity, page.Path, page.Entity),
+				src)
 		}
 	}
 	for _, menu := range merged.Menus {
 		if menu.Path == "" {
-			return fmt.Errorf("entity %s: menu path must not be empty (PAT-INV-001)", entity)
+			return mergeDiagnostic("PAT-INV-001",
+				fmt.Sprintf("entity %s: menu path must not be empty", entity),
+				src)
 		}
 	}
 	for _, relation := range merged.Relations {
 		if relation.Name == "" || relation.Kind == "" || relation.Target == "" {
-			return fmt.Errorf(
-				"entity %s: relation name, kind, and target must not be empty (PAT-INV-001)",
-				entity,
-			)
+			return mergeDiagnostic("PAT-INV-001",
+				fmt.Sprintf("entity %s: relation name, kind, and target must not be empty", entity),
+				src)
 		}
 	}
 	if merged.Lifecycle != nil {
@@ -285,18 +287,33 @@ func validateMergedCapabilities(entity string, merged *capir.EntityCapabilities)
 	if merged.Permissions != nil {
 		for _, action := range merged.Permissions.OwnershipActions {
 			if !actionVocabulary[action] {
-				return fmt.Errorf("entity %s: ownership action %q is not declared (PAT-003)", entity, action)
+				return mergeDiagnostic("PAT-003",
+					fmt.Sprintf("entity %s: ownership action %q is not declared", entity, action),
+					src)
 			}
 		}
 		for _, role := range merged.Permissions.Roles {
 			for _, grant := range role.Actions {
 				if !actionVocabulary[grant.Action] {
-					return fmt.Errorf("entity %s: rbac action %q is not declared (PAT-003)", entity, grant.Action)
+					return mergeDiagnostic("PAT-003",
+						fmt.Sprintf("entity %s: rbac action %q is not declared", entity, grant.Action),
+						src)
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// mergeDiagnostic builds a structured compiler error carrying a BM Spec
+// Diagnostic with an optional trace.SourceRef (the producing pattern).
+func mergeDiagnostic(code, message string, source *trace.SourceRef) *diagnostic.Error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+		Code:     code,
+		Severity: diagnostic.SeverityError,
+		Message:  message,
+		Source:   source,
+	}}}
 }
 
 func appendUnique(dst []string, items ...string) []string {

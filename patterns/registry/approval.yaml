@@ -169,6 +169,10 @@ invariants:
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
+# INFORMATIVE ONLY — the `rules` below are declarative design proposals (proposal-draft).
+# The Go compiler does NOT read or execute these declared interactions. Making any rule
+# executable requires an RFC + conformance + an interaction phase (see spec/03 §7).
+# Do not treat this block as already-applied behavior.
 composition:
   order: behavioral
   after: [lifecycle]
@@ -225,6 +229,8 @@ proposed_params:
         requires: [tree on tree_entity]
         evidence: [WD-22]
 
+# INFORMATIVE ONLY — these proposed interactions are not executed by the compiler.
+# They become language capabilities only via RFC + interaction phase (spec/03 §7).
 proposed_interactions:
   - with: rbac
     semantic: >-
