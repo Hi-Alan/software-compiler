@@ -1,9 +1,9 @@
-version: "0.2"
-level: 2
-case: presentation
-spec_version: "0.2.0"
+extension: presentation.x6
+version: "0.1"
+requires_bir: "0.2"
+requires_spec: "0.2.0-rc.1"
 status: executable
-profile: spec/level-2-profile.md
+profile: schemas/presentation.spec.schema.yaml
 manifest: manifest.yaml
 
 tests:
@@ -21,5 +21,9 @@ tests:
     description: >
       Presentation label + emphasis overrides are applied to plain list
       columns (e.g. `name` → emphasis secondary) and checked against goldens.
+  - id: presentation.form_order
+    type: generated_target
+    status: pass
+    description: Form fields are projected in the exact declared order.
 
 excluded: []

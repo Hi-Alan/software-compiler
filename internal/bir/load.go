@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
@@ -69,6 +70,7 @@ func ParseWithDiagnostics(data []byte) (*Document, []diagnostic.Diagnostic, erro
 			Severity: diagnostic.SeverityError,
 			Message:  "invalid Business IR serialization: " + err.Error(),
 			Location: "$",
+			Source:   trace.DocumentElement("business.ir.yaml"),
 		}}
 		return nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 	}
@@ -82,6 +84,7 @@ func ParseWithDiagnostics(data []byte) (*Document, []diagnostic.Diagnostic, erro
 			Severity: diagnostic.SeverityError,
 			Message:  "invalid Business IR serialization: " + err.Error(),
 			Location: "$",
+			Source:   trace.DocumentElement("business.ir.yaml"),
 		}}
 		return nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 	}

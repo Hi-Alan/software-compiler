@@ -10,7 +10,7 @@ const rows = ref<any[]>([])
 
 const columns = [
 {{- range .Columns }}
-  { colKey: '{{ .Name }}', title: '{{ .Label }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .CellExpr }}, cell: (h, { row }) => h('span', {{ .CellExpr }}){{ end }} },
+  { colKey: '{{ .Name }}', title: '{{ .Label }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
 {{- end }}
   { colKey: 'ops', title: '操作', width: 160 },
 ]

@@ -254,8 +254,8 @@ CapabilityCatalog
 | 级别 | 范围 | 状态 |
 |------|------|------|
 | Level 1 | Kernel + crud | 即当前 MVP；[spec/07-conformance.md](../spec/07-conformance.md) |
-| Level 2 | + Expression 层 + 权限族 + lifecycle | 规划 — **Unspecified in spec v0.1.0-skeleton** |
-| Level 3 | + approval（+ ActionRule/Capability；自由 workflow **不**同级入库）+ 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | 规划 — **Unspecified in spec v0.1.0-skeleton**；边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md) |
+| Level 2 | Level 1 + master-detail + 标量 CEL + lifecycle + ownership + RBAC | `0.2.0-rc.1` 可执行候选；以 [Release Profile](../spec/README.md) 为准 |
+| Level 3 | + approval（+ ActionRule/Capability；自由 workflow **不**同级入库）+ 数据族 + 分析族 + Capability Registry（Function / Service + 发现接口） | Future；不计入 `0.2.0-rc.1` 符合性；边界见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md) |
 
 ### 4.4 演进机制
 

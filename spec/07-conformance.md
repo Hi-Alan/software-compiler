@@ -1,13 +1,13 @@
 # 07 — Conformance
 
 > **Status:** Normative  
-> **Version:** 0.2.0
+> **Version:** 0.2.0-rc.1
 
 ---
 
 ## 1. Purpose
 
-本章定义 **Conformance Level**（一致性级别）的声明方式、级别结构与符合性判定原则。首版 **只固定级别结构**，不承诺 Level 2/3 的具体语义内容——各层能力的 MUST/MAY 子集见 02–06 各章 Conformance 节。
+本章定义 **Conformance Level**（一致性级别）的声明方式、级别结构与符合性判定原则。本版本固定 Level 1/2 Core；每个 Level 的唯一能力边界以对应 Profile 为准。
 
 设计依据：[theory/BM-SPEC.md §4.3](../theory/BM-SPEC.md)。
 
@@ -19,7 +19,7 @@
 
 ```yaml
 conformance:
-  spec_version: "0.1.0-draft"       # 或后续正式版本号
+  spec_version: "0.2.0-rc.1"
   level: 1                         # 1 | 2 | 3
   extensions: []                   # 非标准扩展列表，见 §5
 ```
@@ -45,18 +45,18 @@ flowchart TD
 
 | Level | 设计意图（informative） | 本版本规范状态 |
 |-------|------------------------|---------------|
-| **Level 1** | Kernel 元模型 + `crud` Pattern；即当前 MVP 目标 | **Specified draft** — 见 [Level 1 Profile](level-1-profile.md)、02、03、06 |
-| **Level 2** | + master-detail + 标量 CEL + lifecycle + ownership/RBAC | **Specified draft** — 见 [Level 2 Profile](level-2-profile.md) |
+| **Level 1** | Kernel 元模型 + `crud` Pattern | **Normative RC** — 见 [Level 1 Profile](level-1-profile.md) |
+| **Level 2** | + master-detail + 标量 CEL + lifecycle + ownership/RBAC | **Normative RC** — 见 [Level 2 Profile](level-2-profile.md) |
 | **Level 3** | + approval（自由 workflow 图不入库；见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)）+ 数据/分析族 + Capability Registry | **Unspecified in this version** |
 
-**Informative note（语料驱动的 Level 2 候选，非规范要求）：**
+**Informative note（后续版本候选，非 Level 2 Core 要求）：**
 
 - 字段类型扩展（Money、复合类型）
 - 多对多、关系属主强度、唯一约束、display 声明
 - Expression 层（含 master-detail 门控聚合）
 - 权限族：ownership / org-scope / rbac / field-security / **sharing**（G10）
-- **权限组合代数：** [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md)（`accepted`）— Level 2 MUST：monotone relaxation + OR of grants；见 [03-patterns §3.2.1](03-patterns.md)
-- **权限传导与横切纪律：** [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`）— Level 2 MUST：L3-P/L3-C 互斥、WSB 只能收紧、禁止 `sra` Pattern；见 [03-patterns §3.2.2](03-patterns.md)；Expand 仍 Unspecified
+- 权限组合代数中 ownership/rbac-wide 的单调 OR 子集已纳入 Level 2 Core；其它 grant 源延后。
+- RFC-0002 的权限传导、L3-P/L3-C 与 WSB 未被当前 Profile 纳入。
 - lifecycle + master-detail + lookup + tree
 
 来源：[corpus/inventory.md §6.1](../corpus/inventory.md)。

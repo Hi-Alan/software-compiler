@@ -1,6 +1,6 @@
 # Business Model Specification
 
-> **Status:** Final — Level 1/2 executable profiles specified (`v0.2.0`)
+> **Status:** Release candidate — Level 1/2 executable profiles (`v0.2.0-rc.1`)
 > **Normative from:** This directory  
 > **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
 
@@ -14,18 +14,31 @@
 
 | 字段 | 值 |
 |------|-----|
-| 规范版本 | `0.2.0` |
-| 状态 | **Final** — Level 1 与核心 Level 2 已形成可执行 Profile；Level 3 及延后能力仍为 Unspecified |
+| 规范版本 | `0.2.0-rc.1` |
+| 状态 | **Release candidate** — Level 1 与核心 Level 2 已形成可执行候选；通过全部发布门禁后方可升为 Final |
 | 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
 | 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
 
-**Draft** 的含义：
+**Release candidate** 的含义：
 
 - [Level 1 Profile](level-1-profile.md) 已冻结 Kernel + `crud` MVP 的最小语义与验收门槛；
 - [Level 2 Profile](level-2-profile.md) 冻结 master-detail、标量 CEL、lifecycle 与 ownership/RBAC 核心闭环；
 - 各章节的 **Purpose / Abstract Syntax / Static Semantics / …** 结构继续承载后续 RFC；
 - 未通过 RFC 裁决的能力一律标为 **Unspecified in this version**，不得被解读为 MUST 要求；
 - Level 2/3 manifest 是设计输入，不代表参考实现已符合。
+
+### 1.1 权威顺序
+
+发生冲突时 MUST 按以下顺序裁决：
+
+1. 本次发布的 Level Profile；
+2. 本目录 Normative 正文章节；
+3. 被 Profile 显式纳入的 accepted RFC；
+4. schema 与 conformance 伴随物；
+5. theory、appendix、corpus 等 Informative 材料。
+
+RFC `accepted` 仅表示设计决策被接受；未被当前 Profile 纳入时，MUST NOT
+据此增加当前 Level 的符合性要求。
 
 ---
 
@@ -57,7 +70,7 @@
 | [theory/BM-SPEC.md](../theory/BM-SPEC.md) | 设计论述与方法论；**不是**符合性依据 |
 | [theory/PRESENTATION.md](../theory/PRESENTATION.md) | Presentation Spec 设计正文（BCT 并列输入）；**不在** BM Spec 符合性范围内 |
 | [corpus/](../corpus/) | 不完整语料证据；需求追溯来源，非完备性证明 |
-| [appendix-a-traceability.md](appendix-a-traceability.md) | 追溯矩阵格式与索引（informative until populated） |
+| [appendix-a-traceability.md](appendix-a-traceability.md) | 追溯矩阵格式与索引；不定义 MUST |
 | [appendix-b-open-decisions.md](appendix-b-open-decisions.md) | 待 RFC 裁决事项登记 |
 | [docs/mvp/](../docs/mvp/) | 参考实现 MVP 切片说明 |
 | 各章 **Examples** 小节 | 说明性示例；除非显式标注为 conformance test，否则无约束力 |
@@ -117,7 +130,8 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
-| 0.2.0 | 2026-07-30 | 定稿 Level 2：冻结核心闭环（master-detail、受限 CEL、lifecycle、ownership/RBAC）+ X6 Presentation 投影接入编译并新增 conformance 门禁 |
+| 0.2.0-rc.1 | 2026-08-03 | 收敛 Level 2 核心闭环；X6 拆为扩展；统一 provenance、条款覆盖、版本与生成目标门禁 |
+| 0.2.0 | — | 未发布；保留给通过全部 RC 门禁后的正式版本 |
 | 0.2.0-draft | 2026-07-28 | 冻结可执行 Level 2 核心闭环：master-detail、受限 CEL、lifecycle、ownership/RBAC |
 | 0.1.0-draft | 2026-07-28 | 指定 Pattern Expand 的 Capability IR 字段级组合、冲突与保留规则 |
 | 0.1.0-draft | 2026-07-27 | 冻结 Level 1 Profile：严格序列化、Kernel、crud Expand、诊断与一致性门槛 |

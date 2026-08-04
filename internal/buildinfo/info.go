@@ -2,8 +2,8 @@
 package buildinfo
 
 const (
-	CompilerVersion  = "0.2.0-dev"
-	SpecVersion      = "0.2.0"
+	CompilerVersion  = "0.2.0-rc.1"
+	SpecVersion      = "0.2.0-rc.1"
 	BIRVersion       = "0.2"
 	ConformanceLevel = 2
 )
@@ -30,7 +30,7 @@ func CurrentDeclaration() Declaration {
 		Conformance: Conformance{
 			SpecVersion: SpecVersion,
 			Level:       ConformanceLevel,
-			Extensions:  []string{"pattern.lookup"},
+			Extensions:  []string{"pattern.lookup", "presentation.x6"},
 		},
 	}
 }

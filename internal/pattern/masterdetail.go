@@ -1,8 +1,6 @@
 package pattern
 
-import (
-	"github.com/Alan/SoftwareCompiler/internal/capir"
-)
+import "github.com/Alan/SoftwareCompiler/internal/capir"
 
 // MasterDetailPattern declares a strong ownership relationship between a master
 // (header) entity and its detail (line) entity. Per RFC-0005, the ownership
@@ -14,14 +12,19 @@ type MasterDetailPattern struct{}
 
 func (MasterDetailPattern) Name() string { return "master-detail" }
 
-func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
-	params := ctx.Params
-	cascadeDelete := paramBool(params, "cascade_delete", true)
-	lineOrderField := paramStr(params, "line_order_field", "")
-	parentField := paramStr(params, "parent_field", "")
+type masterDetailConfig struct {
+	CascadeDelete  bool   `yaml:"cascade_delete" json:"cascade_delete"`
+	LineOrderField string `yaml:"line_order_field" json:"line_order_field"`
+	ParentField    string `yaml:"parent_field" json:"parent_field"`
+}
 
+func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
+	cfg := masterDetailConfig{CascadeDelete: true}
+	if err := decodeParams("master-detail", ctx.Params, &cfg); err != nil {
+		return capir.EntityCapabilities{}, err
+	}
 	onDelete := "restrict"
-	if cascadeDelete {
+	if cfg.CascadeDelete {
 		onDelete = "cascade"
 	}
 
@@ -39,8 +42,8 @@ func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 			Kind:           "collection",
 			Target:         rel.Target,
 			Strength:       "master_detail",
-			ParentField:    parentField,
-			LineOrderField: lineOrderField,
+			ParentField:    cfg.ParentField,
+			LineOrderField: cfg.LineOrderField,
 			OnDelete:       onDelete,
 		})
 	}
@@ -93,13 +96,4 @@ func paramBool(params map[string]any, key string, def bool) bool {
 		}
 	}
 	return def
-}
-
-func hasField(fields []HostField, name string) bool {
-	for _, f := range fields {
-		if f.Name == name {
-			return true
-		}
-	}
-	return false
 }

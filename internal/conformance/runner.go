@@ -21,6 +21,7 @@ type Options struct {
 	SuiteDir     string
 	TemplatesDir string
 	Level        int // 0 means the implementation's claimed level
+	Extensions   []string
 }
 
 // Report summarizes successful executable gates.
@@ -28,6 +29,7 @@ type Report struct {
 	SpecVersion string
 	Level       int
 	Checks      []string
+	Extensions  []string
 }
 
 // Run executes cumulative Level 1..N positive, negative, golden, and
@@ -48,6 +50,17 @@ func Run(opts Options) (*Report, error) {
 	report := &Report{
 		SpecVersion: buildinfo.SpecVersion,
 		Level:       opts.Level,
+	}
+	requestedExtensions := map[string]bool{}
+	for _, extension := range opts.Extensions {
+		if extension != "presentation.x6" {
+			return report, fmt.Errorf("unknown conformance extension %q", extension)
+		}
+		if requestedExtensions[extension] {
+			return report, fmt.Errorf("duplicate conformance extension %q", extension)
+		}
+		requestedExtensions[extension] = true
+		report.Extensions = append(report.Extensions, extension)
 	}
 	recordPass := func(name string) {
 		report.Checks = append(report.Checks, name)
@@ -142,6 +155,11 @@ func Run(opts Options) (*Report, error) {
 			return report, err
 		}
 	}
+	if requestedExtensions["presentation.x6"] {
+		if err := runPresentationX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
 	return report, nil
 }
 
@@ -201,20 +219,12 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	}
 	recordPass("level2.determinism")
 
-	// X6 Presentation Spec coverage (appendix-b): proves `scc compile` reads
-	// presentation.yaml and projects compose columns / emphasis onto the IR.
-	if err := runPresentationX6(opts, recordPass); err != nil {
-		return err
-	}
 	return nil
 }
 
-// runPresentationX6 exercises the Presentation Spec (appendix-b X6) wiring with
-// a dedicated, minimal fixture (conformance/level-2/presentation). It augments
-// the Level 2 Core coverage: a compose column derived from BIR fields plus
-// label/emphasis overrides must appear in the projected frontend IR.
+// runPresentationX6 exercises the independent presentation.x6 extension.
 func runPresentationX6(opts Options, recordPass func(string)) error {
-	root := filepath.Join(opts.SuiteDir, "level-2", "presentation")
+	root := filepath.Join(opts.SuiteDir, "extensions", "presentation.x6")
 	inputDir := filepath.Join(root, "input")
 	expectedDir := filepath.Join(root, "expected")
 
@@ -258,7 +268,66 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 		return confError("x6.determinism", err)
 	}
 	recordPass("x6.determinism")
+	if err := runPresentationNegativeCases(root, inputDir, opts.TemplatesDir, recordPass); err != nil {
+		return err
+	}
 	return nil
+}
+
+func runPresentationNegativeCases(root, validInputDir, templatesDir string, recordPass func(string)) error {
+	cases := []struct{ name, code string }{
+		{"unknown-field", "PRES-001"},
+		{"duplicate-view", "PRES-001"},
+		{"wrong-app", "PRES-003"},
+		{"wrong-entity", "PRES-002"},
+		{"wrong-bir-field", "PRES-002"},
+		{"invalid-emphasis", "PRES-001"},
+		{"format-parts-mismatch", "PRES-001"},
+	}
+	business, err := os.ReadFile(filepath.Join(validInputDir, "business.ir.yaml"))
+	if err != nil {
+		return confError("x6.negative", err)
+	}
+	for _, tc := range cases {
+		presentation, err := os.ReadFile(filepath.Join(root, "negative", tc.name+".yaml"))
+		if err != nil {
+			return confError("x6.negative."+tc.name, err)
+		}
+		caseDir, err := os.MkdirTemp("", "scc-x6-negative-")
+		if err != nil {
+			return confError("x6.negative."+tc.name, err)
+		}
+		if err := os.WriteFile(filepath.Join(caseDir, "business.ir.yaml"), business, 0o600); err != nil {
+			_ = os.RemoveAll(caseDir)
+			return confError("x6.negative."+tc.name, err)
+		}
+		if err := os.WriteFile(filepath.Join(caseDir, "presentation.yaml"), presentation, 0o600); err != nil {
+			_ = os.RemoveAll(caseDir)
+			return confError("x6.negative."+tc.name, err)
+		}
+		_, _, lowerErr := compile.LowerOnly(caseDir)
+		diagnostics := diagnostic.FromError(lowerErr)
+		if lowerErr == nil || !hasDiagnosticCode(diagnostics, tc.code) {
+			_ = os.RemoveAll(caseDir)
+			return confError("x6.negative."+tc.name, fmt.Errorf("expected %s compile error", tc.code))
+		}
+		if err := runInvalidInputNoPublish(caseDir, templatesDir); err != nil {
+			_ = os.RemoveAll(caseDir)
+			return confError("x6.negative."+tc.name+".no_publish", err)
+		}
+		_ = os.RemoveAll(caseDir)
+		recordPass("x6.negative." + tc.name)
+	}
+	return nil
+}
+
+func hasDiagnosticCode(diags []diagnostic.Diagnostic, code string) bool {
+	for _, diag := range diags {
+		if diag.Code == code && diag.Severity == diagnostic.SeverityError {
+			return true
+		}
+	}
+	return false
 }
 
 func runInvalidInputNoPublish(inputDir, templatesDir string) error {

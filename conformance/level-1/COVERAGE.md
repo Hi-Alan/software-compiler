@@ -7,9 +7,26 @@
 `negative/` 或 `warnings/` 下的 case 名；正例 golden 位于
 `quote-to-cash/expected/`。
 
+| Clause | Profile requirement | Executable evidence |
+|---|---|---|
+| `L1-SER-001` | Public declaration, BIR `0.1`, closed serialization | `declaration`, `invalid-kernel`, `unknown-field` |
+| `L1-PAT-001` | Level 1 PatternInstance is scalar `crud` only | `invalid-kernel`, `duplicate-pattern`, Pattern loader tests |
+| `L1-KERN-001` | Required members, identifiers and uniqueness | `missing-required`, `invalid-kernel`, `duplicate-entity`, `duplicate-members` |
+| `L1-KERN-002` | Field types and type-specific parameters | `unsupported-field-type`, `invalid-enum-values`, `invalid-field-parameters`, `missing-target` |
+| `L1-REL-001` | Relation kinds, uniqueness and reciprocal pairing | `duplicate-edges`, `unpaired-reference`, `unpaired-collection`, `unsupported-relation` |
+| `L1-HINT-001` | Hint warnings remain non-fatal | `warnings/unknown-hint`, `warnings/duplicate-hint` |
+| `L1-NORM-001` | Defaults and idempotence | normalized golden, `positive.normalize_idempotence` |
+| `L1-EXP-001` | CRUD expansion | `capability.ir.yaml` golden |
+| `L1-DIAG-001` | Structured diagnostics; errors stop publish | diagnostic goldens, `negative.no_publish` |
+| `L1-CONF-001` | Projection and complete-tree determinism | backend/frontend goldens, `positive.determinism` |
+| `PROC-TRACE-001` | Target IR and diagnostic provenance | `TestTraceabilityMandatory` |
+| `PAT-INV-001` | Pattern expansion preserves declared invariants | CRUD golden and Pattern contract tests |
+| `PAT-CONFLICT-001` | Incompatible same-slot contributions fail | `registry_merge_test.go` conflict cases |
+
+### Detailed case inventory
+
 | Profile requirement | Executable evidence |
 |---|---|
-| Public conformance declaration | `conformance.yaml` + `declaration` check |
 | BIR version `0.1` | `invalid-kernel` (`PROC-001`) |
 | Closed serialization / unknown fields | `unknown-field` (`PROC-004`) |
 | Required app/document members | `missing-required` (`KERN-007`) |

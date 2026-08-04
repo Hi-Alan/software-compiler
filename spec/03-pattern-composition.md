@@ -1,7 +1,7 @@
 # 03A — Pattern Composition
 
-> **Status:** Normative draft  
-> **Version:** 0.1.0-draft  
+> **Status:** Normative
+> **Version:** 0.2.0-rc.1
 > **Layer:** Pattern Expand — Capability IR 组合
 
 ---

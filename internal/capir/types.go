@@ -86,9 +86,9 @@ type Lifecycle struct {
 
 // Transition is a deterministic (from, action) state transition.
 type Transition struct {
-	From   string `yaml:"from"`
-	To     string `yaml:"to"`
-	Action string `yaml:"action"`
+	From   string `yaml:"from" json:"from"`
+	To     string `yaml:"to" json:"to"`
+	Action string `yaml:"action" json:"action"`
 }
 
 // PermissionPolicy contains the Level 2 object and record grant axes.

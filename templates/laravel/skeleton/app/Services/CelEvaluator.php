@@ -35,12 +35,12 @@ final class CelEvaluator
      * @param  array<string, mixed>  $variables  field name => value
      * @param  array<string, string>  $types     field name => scalar type
      */
-    public static function assertConstraint(string $expression, array $variables, string $message, array $types): void
+    public static function assertConstraint(string $key, string $expression, array $variables, string $message, array $types): void
     {
         $result = Cel\evaluate($expression, self::coerceVars($variables, $types));
 
         if ($result->getRawValue() !== true) {
-            throw ValidationException::withMessages([$message]);
+            throw ValidationException::withMessages([$key => $message]);
         }
     }
 

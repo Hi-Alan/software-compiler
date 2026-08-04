@@ -1,7 +1,7 @@
 # BM Spec Level 1 Profile
 
-> **Status:** Normative draft  
-> **Spec version:** `0.1.0-draft`  
+> **Status:** Normative
+> **Spec version:** `0.2.0-rc.1`
 > **BIR serialization version:** `0.1`
 
 本 Profile 冻结当前 MVP 必须实现的最小、可执行语义。若本文件与
@@ -29,7 +29,7 @@ Presentation Spec、Interaction Pattern、Pattern 参数、运行时扩展以及
 
 ## 2. Closed serialization
 
-Level 1 的 YAML 表示 MUST 符合
+**L1-SER-001 — Closed serialization.** Level 1 的 YAML 表示 MUST 符合
 [`schemas/business.ir.schema.yaml`](../schemas/business.ir.schema.yaml)。
 
 - 根版本 MUST 为 `"0.1"`；其他版本报 `PROC-001`。
@@ -86,7 +86,7 @@ hints，不是业务语义；Presentation Spec 接线后将进入弃用流程。
 
 ## 4. Static semantics
 
-### 4.1 Names and members
+### 4.1 Names and members (`L1-KERN-001`)
 
 - Entity name MUST 在 document 内唯一。
 - Field name MUST 在 Entity 内唯一。
@@ -94,14 +94,14 @@ hints，不是业务语义；Presentation Spec 接线后将进入弃用流程。
   name 冲突。
 - `patterns` MUST 非空，Level 1 唯一合法值是 `crud`。
 
-### 4.2 Field types
+### 4.2 Field types (`L1-KERN-002`)
 
 - `enum` MUST 有至少一个非空 value，且 values MUST 唯一。
 - `values` MUST NOT 出现在非 `enum` Field。
 - `reference` MUST 有 target；非 `reference` Field MUST NOT 有 target。
 - 所有 target MUST 指向同一 document 内已声明的 Entity。
 
-### 4.3 Relations
+### 4.3 Relations (`L1-REL-001`)
 
 Level 1 使用 Field `reference` 表达多对一边，使用 Relation `collection`
 表达反向一对多边。
@@ -112,7 +112,7 @@ Level 1 使用 Field `reference` 表达多对一边，使用 Relation `collectio
   Field；多角色关联属于后续 Level。
 - 不满足配对规则时报 `KERN-011`。
 
-### 4.4 Presentation hints
+### 4.4 Presentation hints (`L1-HINT-001`)
 
 - hint 中的每个名称 SHOULD 指向同 Entity 的 Field。
 - 未知或重复名称报 `KERN-005` warning；编译 MAY 继续，但 MUST 输出该诊断。
@@ -122,7 +122,7 @@ Level 1 使用 Field `reference` 表达多对一边，使用 Relation `collectio
 
 ## 5. Normalize semantics
 
-Normalize MUST 保留所有显式业务语义。
+**L1-NORM-001 — Normalize.** Normalize MUST 保留所有显式业务语义。
 
 - `required` 缺省为 `false`。
 - `list_columns` 缺失或为空时，缺省为源顺序中的全部 Fields。
@@ -135,7 +135,7 @@ Normalize MUST 保留所有显式业务语义。
 
 ## 6. CRUD expansion
 
-对每个声明 `crud` 的 Entity，Expand MUST 产生一个
+**L1-EXP-001 — CRUD expansion.** 对每个声明 `crud` 的 Entity，Expand MUST 产生一个
 `EntityCapabilities`，并保持 Entity 源顺序。该能力至少包含：
 
 - schema emission intent；
@@ -155,7 +155,7 @@ MUST 不含物理表名、物理列名和 Target 方言。
 
 ## 7. Diagnostics
 
-Level 1 实现 MUST 返回结构化诊断：
+**L1-DIAG-001 — Structured diagnostics.** Level 1 实现 MUST 返回结构化诊断：
 
 ```yaml
 code: KERN-003
@@ -193,7 +193,7 @@ Level 1 定义或保留的诊断码：
 
 ## 8. Conformance gates
 
-声称 Level 1 conformant 的实现 MUST 通过：
+**L1-CONF-001 — Executable gates.** 声称 Level 1 conformant 的实现 MUST 通过：
 
 1. 正例 well-formedness；
 2. 反例及 diagnostics code/severity/location；

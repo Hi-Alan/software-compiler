@@ -2,6 +2,8 @@ package conformance_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
@@ -45,6 +47,32 @@ func TestTraceabilityMandatory(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLocatableDiagnosticsHaveSourceRef(t *testing.T) {
+	for _, root := range []string{"../../conformance/level-1/negative", "../../conformance/level-2/negative"} {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			name := filepath.Base(root) + "/" + entry.Name()
+			t.Run(name, func(t *testing.T) {
+				result, _ := compile.Check(filepath.Join(root, entry.Name(), "input"))
+				if result == nil {
+					t.Fatal("check returned no result")
+				}
+				for _, diag := range result.Diagnostics {
+					if diag.Location != "" && (diag.Source == nil || (diag.Source.Element == "" && diag.Source.Document == "")) {
+						t.Errorf("%s at %s has no SourceRef", diag.Code, diag.Location)
+					}
+				}
+			})
+		}
 	}
 }
 

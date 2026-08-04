@@ -38,10 +38,10 @@ Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR
 |-----------|-------------------|-----------|
 | Source Code | Business Model（DSL 文本） | `examples/crm/business.ir.yaml`（MVP 直写 IR） |
 | AST → IR | Business IR | `internal/bir/` |
-| （无直接对应；近似于独立的 UI 规格输入） | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（**文档就绪；compile 未接线**） |
+| （无直接对应；近似于独立的 UI 规格输入） | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（`presentation.x6` 已接线） |
 | （无直接对应；UI 交互壳模式库） | Interaction Pattern | [INTERACTION.md](INTERACTION.md)（**词表就绪；schema / Expand 未接线**） |
 | 优化与分析 Pass | Enrichment / Validation / AI Pass | `internal/pass/` |
-| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay + Interaction Expand → Frontend IR | `internal/pass/`（Lower；PS / Interaction 待接线） |
+| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay → Frontend IR | `internal/pass/`（核心 Lower）+ `internal/presentation/`（`presentation.x6`）；Interaction 待接线 |
 | Backend / CodeGen | Renderer | `internal/render/` + `templates/` |
 | 目标平台（x86/ARM） | Laravel / Vue / Spring / Flutter… | `--backend` / `--frontend` |
 
@@ -89,11 +89,11 @@ Pass 分为四类：
 
 Pass 的组织遵循两条纪律：**每个 Pass 单一职责**；**Pass 之间只通过 IR 通信**，不允许旁路状态。这使得管线可插拔——AI Pass（见 [AAC](AAC.md)）能以完全相同的接口接入。
 
-### 2.3 双 IR 定理
+### 2.3 双 IR 架构命题
 
-**命题：单 IR 架构在 Target 数量增长时必然导致业务语义与技术语义互相污染。**
+**命题（设计论证，不是形式定理）：** 在业务语义需要跨 Target 保持、各 Target 又具有独立技术词法、且生成器不允许隐藏业务规则这三个前提下，单 IR 架构会把技术概念上推到业务表示，或把业务语义下沉到生成器；双 IR 能降低这两类耦合。
 
-论证：设只有一层 IR。每接入一个新 Target，其特有概念（Laravel 的 Policy、Spring 的 Bean、Flutter 的 Widget）要么进入该 IR（污染：业务层出现技术词汇，且不同 Target 的词汇互相冲突），要么硬编码进生成器（耦合：生成器与业务结构绑死，这正是传统 Generator 模板失控的机理）。两条路都随 Target 数量线性恶化。
+论证：设只有一层 IR。每接入一个新 Target，其特有概念（Laravel 的 Policy、Spring 的 Bean、Flutter 的 Widget）要么进入该 IR（污染：业务层出现技术词汇，且不同 Target 的词汇互相冲突），要么硬编码进生成器（耦合：生成器与业务结构绑死）。这里的“增长”是待实验验证的架构风险，不宣称已经证明其必然性或增长阶数；反例可以通过严格受限的单 Target 系统或其他中间表示分层构造。
 
 双 IR 通过引入中间层切断这个增长：Business IR 只随**业务表达力**增长，Target IR 只随**平台类别**（backend/frontend/mobile…）增长，具体框架差异被压到 Renderer 的模板里。三层各自的变化频率与变化原因不同——这是关注点分离在编译器架构上的直接应用。
 

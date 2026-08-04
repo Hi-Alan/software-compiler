@@ -29,7 +29,7 @@
 |------|---------------|---------------------------|
 | **本质** | Agent–客户端 UI 协议 +（可选）原生渲染器 | 编译输入：产品信息架构规格 |
 | **Source of Truth** | 会话中的协议消息流 + Catalog Schema | 版本化 `presentation.yaml`（接线后）+ BIR 符号表 |
-| **时机** | 运行时、可按 chunk 渐进渲染 | 编译期 Lower 前 overlay；今日 schema 就绪、`scc` 未接线（X6） |
+| **时机** | 运行时、可按 chunk 渐进渲染 | 编译期 Lower 前 overlay；`presentation.x6` 已接线 |
 | **能力边界** | Catalog 内组件树、data model、Action / Function Call | `views` 消费集、组织与强调；禁止组件库专名与布局树 |
 | **AI 的位置** | 主链路：LLM 直接产出协议 JSON | 辅助：AI Pass 提案 PS 增量，须经与人手写相同的 Validate（[AAC](AAC.md)） |
 | **确定性** | 同意图多次生成的 UI 可不同；客户端按 Catalog 校验 | 同一 BIR+PS 编译结果应对齐 |
@@ -224,7 +224,7 @@ AI 可提案 PS 增量与 Interaction Pattern 选型（[PRESENTATION §8](PRESEN
    与 Vue(TDesign) 主 Renderer 并存还是仅 Playground；不影响 PS v0 接线（X6）的优先级判断。
 
 3. **与 appendix-b X6 的顺序**  
-   先接线 PS→Frontend IR（compose/emphasis），再考虑 `catalog_ref`；避免未接线前膨胀词法。
+   PS→Frontend IR 的 compose/emphasis 已接线；在现有严格形状稳定后再考虑 `catalog_ref`。
 
 4. **Target-local / 多端 profile**  
    [PRESENTATION §7.7](PRESENTATION.md) 已登记；AGenUI 三端原生不自动推导出 `presentation.mobile.yaml`，需单独决策。

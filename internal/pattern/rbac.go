@@ -15,9 +15,9 @@ func (RBACPattern) Name() string { return "rbac" }
 
 type rbacConfig struct {
 	Roles []struct {
-		Role    string            `yaml:"role"`
-		Actions map[string]string `yaml:"actions"`
-	} `yaml:"roles"`
+		Role    string            `yaml:"role" json:"role"`
+		Actions map[string]string `yaml:"actions" json:"actions"`
+	} `yaml:"roles" json:"roles"`
 }
 
 func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {

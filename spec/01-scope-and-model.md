@@ -1,7 +1,7 @@
 # 01 — Scope and Model
 
 > **Status:** Normative  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-rc.1
 
 ---
 
@@ -116,7 +116,9 @@ W     流程/工作流集合 Workflows
 
 ### 4.1 当前 MVP 子集
 
-参考实现当前仅实现 `(App, E, F, R, P_partial)`，其中 `P_partial` 仅含 `crud`。`C`、`W` 及 Expression / Capability 引用 **Unspecified in this version**。
+参考实现的 Level 2 Core 已实现 `(App, E, F, R, P_partial, C, W_lifecycle)`；
+`P_partial` 包含 `crud`、`master-detail`、`lifecycle`、`ownership` 与 `rbac`。
+完整 Workflow、Action/Capability Registry 与 Level 3 能力仍为 **Unspecified in this version**。
 
 ### 4.2 良构性（Well-formedness）原则
 
@@ -146,7 +148,7 @@ flowchart TD
 | 层 | 规范章节 | 本版本状态 |
 |----|---------|-----------|
 | Kernel | [02-kernel.md](02-kernel.md) | 骨架 + MVP 子集映射 |
-| Pattern | [03-patterns.md](03-patterns.md) | 骨架；仅 `crud` 有 MVP 实现 |
+| Pattern | [03-patterns.md](03-patterns.md) | Level 1 `crud`；Level 2 Core 另含 master-detail、lifecycle、ownership、RBAC |
 | Expression | [04-expressions.md](04-expressions.md) | 骨架；语义 Unspecified |
 | Actions & Capabilities | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 骨架；语义 Unspecified |
 
@@ -198,8 +200,8 @@ BM Spec 采用 [theory/BCT.md §3](../theory/BCT.md) 的正确性分级。规范
 | Level | 本规范章节要求 |
 |-------|---------------|
 | Level 1 | 读本节 + [02-kernel.md](02-kernel.md) Kernel MVP 子集 + [03-patterns.md](03-patterns.md) `crud` |
-| Level 2 | **Unspecified in this version** — 级别结构见 [07-conformance.md](07-conformance.md) |
-| Level 3 | **Unspecified in this version** |
+| Level 2 | Level 1 + master-detail + 标量 CEL + lifecycle + ownership + RBAC；见 [Level 2 Profile](level-2-profile.md) |
+| Level 3 | Future；不计入 `0.2.0-rc.1` 符合性 |
 
 ---
 

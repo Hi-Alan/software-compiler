@@ -20,3 +20,7 @@ views:
       - name: name
         label: 客户名称
         emphasis: secondary
+  - id: customer.form.default
+    entity: Customer
+    kind: form
+    fields: [tier, name]

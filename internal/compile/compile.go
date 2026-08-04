@@ -17,6 +17,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
@@ -186,7 +187,7 @@ func passDiagnostic(err error) diagnostic.Diagnostic {
 	}
 	return diagnostic.Diagnostic{
 		Code: code, Severity: diagnostic.SeverityError,
-		Message: err.Error(), Location: "$",
+		Message: err.Error(), Location: "$", Source: trace.DocumentElement("business.ir.yaml"),
 	}
 }
 
@@ -242,7 +243,13 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 			diagnostics = []diagnostic.Diagnostic{}
 		}
 		diagnostics = append(diagnostics, pdiags...)
+		if diagnostic.HasErrors(diagnostics) {
+			return nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+		}
 		diagnostics = append(diagnostics, presentation.Project(frontend, spec)...)
+		if diagnostic.HasErrors(diagnostics) {
+			return nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+		}
 		return check.Business, check.Capability, backend, frontend, diagnostics, nil
 	}
 

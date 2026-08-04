@@ -1,12 +1,12 @@
 # BM Spec Level 2 Profile
 
 > Status: Normative  
-> Spec version: `0.2.0`  
+> Spec version: `0.2.0-rc.1`
 > BIR serialization: `0.2`
 
 ## 1. Scope
 
-Level 2 is cumulative: every Level 2 implementation MUST conform to Level 1.
+**L2-SCOPE-001 — Cumulative closed profile.** Level 2 is cumulative: every Level 2 implementation MUST conform to Level 1.
 It adds the following closed, executable set:
 
 - `master-detail` relation ownership;
@@ -21,6 +21,8 @@ Presentation Spec, Interaction Pattern, and authentication UI are out of scope.
 
 ## 2. Serialization and compatibility
 
+**L2-SER-001 — Versioned closed serialization.**
+
 - A Level 2 document MUST declare `version: "0.2"`.
 - A `0.1` document is validated strictly against the Level 1 Profile and MUST
   reject Level 2 fields, relation strength, Pattern parameters, and Patterns.
@@ -30,7 +32,7 @@ Presentation Spec, Interaction Pattern, and authentication UI are out of scope.
 
 ## 3. Kernel additions
 
-`principal` is an opaque external-authentication subject identifier. It is
+**L2-KERN-001 — Kernel additions.** `principal` is an opaque external-authentication subject identifier. It is
 stored as a portable string and is not a relation to a generated User entity.
 
 A Field MAY declare `computed: <CEL>` only together with `editable: false`.
@@ -51,7 +53,7 @@ omitted for invariant.
 
 ## 4. CEL subset
 
-The environment contains the current entity's scalar fields. Level 2 permits
+**L2-EXPR-001 — Portable scalar CEL.** The environment contains the current entity's scalar fields. Level 2 permits
 literals, identifiers, `!`, `&&`, `||`, comparisons, and integer `+ - * / %`.
 The result of a constraint MUST be bool; the result of a computed expression
 MUST match the field type.
@@ -63,7 +65,7 @@ the portable projection subset are `EXPR-PROJ-001`.
 
 ## 5. Lifecycle
 
-`lifecycle` requires `field`, non-empty `states`, `initial`, and explicit
+**L2-LIFE-001 — Single-field lifecycle.** `lifecycle` requires `field`, non-empty `states`, `initial`, and explicit
 `transitions`. The field MUST be an enum whose values equal the state set.
 Every transition has `from`, `to`, and `action`; `(from, action)` MUST be
 unique. The state field cannot be changed by CRUD update. Create assigns the
@@ -71,7 +73,7 @@ initial state and transitions execute atomically through a dedicated endpoint.
 
 ## 6. Authorization
 
-`ownership` requires a `principal` field and grants, by default,
+**L2-AUTH-001 — Ownership and RBAC.** `ownership` requires a `principal` field and grants, by default,
 `read`, `update`, and `delete` when it equals the current subject id. Create
 assigns the current subject.
 
@@ -96,6 +98,6 @@ adapter. Authentication account management and login UI are outside BM Spec.
 
 ## 7. Conformance
 
-A Level 2 implementation MUST pass Level 1 and Level 2 normalization,
+**L2-CONF-001 — Executable gates.** A Level 2 implementation MUST pass Level 1 and Level 2 normalization,
 idempotence, diagnostics, Capability/Backend/Frontend golden, determinism,
 no-publish, and generated-target acceptance gates.

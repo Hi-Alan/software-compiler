@@ -1,7 +1,7 @@
 # Appendix B — Open Decisions
 
 > **Status:** Informative (registry)  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-rc.1
 
 本附录是跨切裁决的 **登记册**：含仍开放的 Gap / 跨切项，以及已关闭项的 Decision Record。
 
@@ -109,7 +109,7 @@ embedded → 默认 admin: off
 
 **裁决（草案，[RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft`）：** i18n **不是**业务 Pattern（无业务不变量、不展开动作/页面），按「拆分」落点：
 
-- **内容 i18n**（目录 display、code+name）进 **Kernel**：新增 `localized_string` 字段类型（[02-kernel.md §2.4](02-kernel.md)）；`lookup` 新增 proposed `display_i18n` / `code_field` 参数（[patterns/registry/lookup.yaml](../../patterns/registry/lookup.yaml)）。
+- **内容 i18n**（目录 display、code+name）进 **Kernel**：新增 `localized_string` 字段类型（[02-kernel.md §2.4](02-kernel.md)）；`lookup` 新增 proposed `display_i18n` / `code_field` 参数（[patterns/registry/lookup.yaml](../patterns/registry/lookup.yaml)）。
 - **结构标签 i18n**（entity/field/enum `label`）进 **Presentation / Target 层**消息目录，不进 BIR——对齐 [02-kernel.md §3.3-3.4](02-kernel.md) 呈现提示 deprecated-toward-PS、Target 污染检查。
 
 **协调矩阵（enum / lookup / reference × i18n）：** 见 RFC-0007 §6——`enum` 仅翻译选项 label（PS 层，values 封闭）；`reference` 透明继承目标 `display`（目标为 `localized_string` 时自动多语）；`lookup` 为内容 i18n 主载体（code+name 拆分）；结构标签归 PS。

@@ -22,6 +22,12 @@ func sampleFrontend() *tir.FrontendIR {
 					{Name: "phone", Label: "电话", Type: "string"},
 				},
 			},
+			{
+				Kind:   "form",
+				Entity: "Customer",
+				Label:  "客户",
+				Fields: []tir.PageField{{Name: "name"}, {Name: "level"}, {Name: "phone"}},
+			},
 		},
 	}
 }
@@ -89,7 +95,7 @@ func TestProjectComposeColumn(t *testing.T) {
 	}
 }
 
-func TestProjectUnknownFieldWarning(t *testing.T) {
+func TestProjectUnknownFieldErrorDoesNotMutate(t *testing.T) {
 	frontend := sampleFrontend()
 	spec := &Spec{
 		App: "crm",
@@ -109,6 +115,21 @@ func TestProjectUnknownFieldWarning(t *testing.T) {
 	if diags[0].Code != "PRES-002" {
 		t.Fatalf("expected PRES-002, got %s", diags[0].Code)
 	}
+	if len(frontend.Pages[0].Columns) != 3 {
+		t.Fatalf("invalid compose column was projected")
+	}
+}
+
+func TestProjectFormFieldOrder(t *testing.T) {
+	frontend := sampleFrontend()
+	spec := &Spec{App: "crm", Views: []View{{ID: "customer.form.default", Entity: "Customer", Kind: "form", Fields: []string{"phone", "name"}}}}
+	if diags := Project(frontend, spec); len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	fields := frontend.Pages[1].Fields
+	if len(fields) != 2 || fields[0].Name != "phone" || fields[1].Name != "name" {
+		t.Fatalf("unexpected form field order: %+v", fields)
+	}
 }
 
 func TestLoadFromDirFound(t *testing.T) {
@@ -123,5 +144,68 @@ func TestLoadFromDirFound(t *testing.T) {
 	}
 	if len(spec.Views) != 1 || spec.Views[0].Columns[0].Kind != "compose" {
 		t.Fatalf("unexpected parsed spec: %+v", spec)
+	}
+}
+
+func TestLoadFromDirRejectsUnknownFieldAndInvalidShape(t *testing.T) {
+	dir := t.TempDir()
+	body := "version: \"0.1\"\napp: crm\nunknown: true\nviews: []\n"
+	if err := os.WriteFile(filepath.Join(dir, "presentation.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, found, diags, err := LoadFromDir(dir)
+	if err != nil || !found || len(diags) == 0 || diags[0].Severity != "error" {
+		t.Fatalf("expected strict parse error, found=%v err=%v diags=%v", found, err, diags)
+	}
+}
+
+func TestValidateStructureRejectsDuplicateViewAndFormatMismatch(t *testing.T) {
+	spec := &Spec{Version: "0.1", App: "crm", Views: []View{
+		{ID: "customer.list", Entity: "Customer", Kind: "list", Columns: []ColSpec{{Name: "identity", Kind: "compose", Parts: []string{"name"}, Format: "{phone}"}}},
+		{ID: "customer.list", Entity: "Customer", Kind: "list"},
+	}}
+	if diags := validateStructure(spec, "presentation.yaml"); len(diags) < 2 {
+		t.Fatalf("expected duplicate and format diagnostics, got %v", diags)
+	}
+}
+
+func TestValidateStructureRejectsInvalidEmphasis(t *testing.T) {
+	spec := &Spec{Version: "0.1", App: "crm", Views: []View{{
+		ID: "customer.list", Entity: "Customer", Kind: "list",
+		Columns: []ColSpec{{Name: "name", Emphasis: "loud"}},
+	}}}
+	if diags := validateStructure(spec, "presentation.yaml"); len(diags) != 1 || diags[0].Code != "PRES-001" {
+		t.Fatalf("expected invalid emphasis diagnostic, got %v", diags)
+	}
+}
+
+func TestProjectRejectsWrongAppEntityAndField(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		spec *Spec
+		code string
+	}{
+		{name: "app", spec: &Spec{App: "other"}, code: "PRES-003"},
+		{
+			name: "entity",
+			spec: &Spec{App: "crm", Views: []View{
+				{ID: "missing.list", Entity: "Missing", Kind: "list"},
+			}},
+			code: "PRES-002",
+		},
+		{
+			name: "field",
+			spec: &Spec{App: "crm", Views: []View{
+				{ID: "customer.form", Entity: "Customer", Kind: "form", Fields: []string{"missing"}},
+			}},
+			code: "PRES-002",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			diags := Project(sampleFrontend(), tc.spec)
+			if len(diags) == 0 || diags[0].Code != tc.code || diags[0].Severity != "error" {
+				t.Fatalf("expected %s error, got %v", tc.code, diags)
+			}
+		})
 	}
 }

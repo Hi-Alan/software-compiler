@@ -1,0 +1,4 @@
+version: "0.1"
+app: x6demo
+views:
+  - { id: missing.list, entity: Missing, kind: list, columns: [{ name: name }] }

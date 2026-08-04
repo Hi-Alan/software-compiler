@@ -1,6 +1,6 @@
 # Conformance Test Suite
 
-> **Status:** Informative (growing)  
+> **Status:** Executable companion suite for `0.2.0-rc.1`
 > **Spec:** [spec/07-conformance.md](../spec/07-conformance.md)
 
 本目录是 BM Spec 一致性测试套件的载体。规范文档说人话，**golden 测试才是仲裁者**（[theory/BM-SPEC.md §4.2](../theory/BM-SPEC.md)）。
@@ -17,16 +17,17 @@ conformance/
 │   ├── negative/               # L1 反例与结构化 diagnostics
 │   └── warnings/               # L1 可继续编译的 warning 案例
 ├── level-2/
-│   └── quote-to-cash/
-│       └── manifest.yaml         # source_model + source_ir
+│   ├── quote-to-cash/           # L2 positive + IR goldens
+│   ├── negative/                # L2 diagnostic/no-publish cases
+│   └── COVERAGE.md
+├── extensions/
+│   └── presentation.x6/         # independent Presentation v0.1 suite
 └── level-3/
     └── quote-to-cash/
         └── manifest.yaml
 ```
 
-Level 1 已覆盖正例、负例、Capability/Target IR golden、诊断与确定性。
-Level 2 Quote-to-Cash manifest 已是可执行 Profile；Level 3 manifest 仍是设计输入。
-逐条规范映射见 [Level 1 Coverage](level-1/COVERAGE.md)。
+Level 1/2 核心覆盖正反例、Capability/Target IR golden、诊断、provenance、no-publish 与确定性。Presentation 不计入核心检查数，只通过扩展 ID `presentation.x6` 显式执行。逐条规范映射见 [Level 1 Coverage](level-1/COVERAGE.md) 与 [Level 2 Coverage](level-2/COVERAGE.md)。
 
 Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cash/README.md)：
 
@@ -43,6 +44,7 @@ Quote-to-Cash 三层制品见 [examples/quote-to-cash/](../examples/quote-to-cas
 go run ./cmd/scc conformance
 go run ./cmd/scc conformance --level 1
 go run ./cmd/scc conformance --level all
+go run ./cmd/scc conformance --level all --extension presentation.x6
 
 # 开发者回归
 go test ./internal/conformance ./internal/compile -v

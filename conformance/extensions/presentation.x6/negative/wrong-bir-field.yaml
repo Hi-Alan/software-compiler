@@ -1,0 +1,4 @@
+version: "0.1"
+app: x6demo
+views:
+  - { id: customer.form, entity: Customer, kind: form, fields: [missing] }

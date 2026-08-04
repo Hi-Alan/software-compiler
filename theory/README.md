@@ -110,7 +110,7 @@ MDA 的四个致命伤，以及本学派的对应回答：
 4. **协作命题**（AAC）：AI 参与的每一个 Pass，其输出经确定性验证后的缺陷率显著低于 AI 直接生成等价代码的缺陷率。
 5. **资产命题**（BOSE）：以 Business Model 为资产的系统，其技术栈迁移成本相比传统系统下降一个数量级。
 
-MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验。
+五项命题的样本单位、对照组、公式、阈值与当前证据状态统一定义在 [实验协议](VALIDATION.md)。现有 MVP 与 corpus 只提供可执行性和机制存在性的初步证据；在没有按协议取得基线数据前，表达力、收敛、协作与资产结论均属于**未验证假说**。
 
 ---
 
@@ -157,11 +157,11 @@ MVP（`examples/crm` → Laravel + Vue）就是命题 1、2 的第一个实验�
 |---------|---------|
 | Business IR | `schemas/business.ir.schema.yaml`、`internal/bir/` |
 | Capability IR | `schemas/capability.ir.schema.yaml`、`internal/capir/` |
-| Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（文档与形状就绪；`scc` 未接线） |
+| Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（`presentation.x6` 已接线） |
 | Target IR | `schemas/backend.ir.schema.yaml`、`schemas/frontend.ir.schema.yaml`、`internal/tir/` |
 | Compiler Pass | `internal/pass/` |
 | Renderer 与词法边界 | `internal/render/`、`templates/*/overlays/` |
-| Pattern（当前仅 crud） | Business IR 中的 `patterns` 字段与对应展开 |
+| Pattern（Level 2 Core） | crud、master-detail、lifecycle、ownership、RBAC 的声明与展开；lookup 为扩展 |
 | AI Pass | 尚未实现（MVP 明确不做，见 `MVP.md`） |
 
 实现落后于理论是正常状态；理论声称而实现长期无法兑现的部分，应回到 §3 的证伪流程。

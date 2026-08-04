@@ -20,9 +20,15 @@ package trace
 // For synthetic columns (id / created_at / updated_at) that belong to an
 // entity rather than a single field, use the entity-level element.
 type SourceRef struct {
-	Document string `yaml:"document,omitempty"` // app/document id (optional)
-	Element  string `yaml:"element,omitempty"`  // e.g. "Entity.SalesOrder.Field.grand_total"
-	Pattern  string `yaml:"pattern,omitempty"`  // pattern instance that produced it (optional)
+	Document string `yaml:"document,omitempty" json:"document,omitempty"` // app/document id (optional)
+	Element  string `yaml:"element,omitempty" json:"element,omitempty"`   // e.g. "Entity.SalesOrder.Field.grand_total"
+	Pattern  string `yaml:"pattern,omitempty" json:"pattern,omitempty"`   // pattern instance that produced it (optional)
+}
+
+// DocumentElement returns provenance for diagnostics that can be located in an
+// input document but cannot yet be attributed to a valid model element.
+func DocumentElement(name string) *SourceRef {
+	return &SourceRef{Document: name}
 }
 
 // EntityElement returns a SourceRef for an entity-level element.

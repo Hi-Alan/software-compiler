@@ -53,6 +53,8 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		if cur.Element != "" {
 			c := *cur
 			src = &c
+		} else {
+			src = trace.DocumentElement("business.ir.yaml")
 		}
 		diagnostics = append(diagnostics, diagnostic.Diagnostic{
 			Code: code, Severity: severity, Location: location, Message: message, Source: src,

@@ -126,11 +126,12 @@ func main() {
 		fmt.Printf("BM Spec %s, Level %d, BIR %s\n",
 			buildinfo.SpecVersion, buildinfo.ConformanceLevel, buildinfo.BIRVersion)
 	case "conformance":
-		suiteDir, templatesDir, level := parseConformanceArgs(os.Args[2:])
+		suiteDir, templatesDir, level, extensions := parseConformanceArgs(os.Args[2:])
 		report, err := conformance.Run(conformance.Options{
 			SuiteDir:     suiteDir,
 			TemplatesDir: templatesDir,
 			Level:        level,
+			Extensions:   extensions,
 		})
 		if err != nil {
 			fatal("conformance failed: %v", err)
@@ -139,6 +140,9 @@ func main() {
 		fmt.Printf("  checks: %d\n", len(report.Checks))
 		for _, check := range report.Checks {
 			fmt.Printf("  ✓ %s\n", check)
+		}
+		for _, extension := range report.Extensions {
+			fmt.Printf("  extension: %s\n", extension)
 		}
 	case "help", "-h", "--help":
 		usage()
@@ -157,7 +161,8 @@ Usage:
               [--backend name] [--frontend name]
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
-  scc conformance [--suite path] [--templates path]
+  scc conformance [--suite path] [--templates path] [--level 1|2|all]
+                  [--extension id]...
   scc version
 
 Flags:
@@ -199,7 +204,7 @@ func parseNormalizeArgs(args []string) (input, output string) {
 	return input, output
 }
 
-func parseConformanceArgs(args []string) (suiteDir, templatesDir string, level int) {
+func parseConformanceArgs(args []string) (suiteDir, templatesDir string, level int, extensions []string) {
 	suiteDir = "conformance"
 	templatesDir = "templates"
 	for i := 0; i < len(args); i++ {
@@ -229,11 +234,17 @@ func parseConformanceArgs(args []string) (suiteDir, templatesDir string, level i
 				fatal("--level must be 1, 2, or all")
 			}
 			i++
+		case "--extension":
+			if i+1 >= len(args) {
+				fatal("--extension requires an id")
+			}
+			extensions = append(extensions, args[i+1])
+			i++
 		default:
 			fatal("unknown conformance argument: %s", args[i])
 		}
 	}
-	return suiteDir, templatesDir, level
+	return suiteDir, templatesDir, level, extensions
 }
 
 func writeFileAtomic(path string, body []byte) error {

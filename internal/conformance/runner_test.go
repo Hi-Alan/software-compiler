@@ -37,7 +37,30 @@ func TestLevel2CumulativeSuite(t *testing.T) {
 	if report.Level != 2 {
 		t.Fatalf("level: want 2, got %d", report.Level)
 	}
-	if len(report.Checks) != 47 {
-		t.Fatalf("expected 47 cumulative checks, got %d", len(report.Checks))
+	if len(report.Checks) != 41 {
+		t.Fatalf("expected 41 core cumulative checks, got %d", len(report.Checks))
+	}
+}
+
+func TestPresentationExtensionSuite(t *testing.T) {
+	report, err := conformance.Run(conformance.Options{
+		SuiteDir: "../../conformance", TemplatesDir: "../../templates", Level: 2,
+		Extensions: []string{"presentation.x6"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
+		t.Fatalf("unexpected extensions: %v", report.Extensions)
+	}
+	if len(report.Checks) != 54 {
+		t.Fatalf("expected 41 core + 13 extension checks, got %d", len(report.Checks))
+	}
+}
+
+func TestUnknownExtensionFails(t *testing.T) {
+	_, err := conformance.Run(conformance.Options{SuiteDir: "../../conformance", Extensions: []string{"unknown"}})
+	if err == nil {
+		t.Fatal("expected unknown extension error")
 	}
 }

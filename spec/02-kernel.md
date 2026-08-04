@@ -1,7 +1,7 @@
 # 02 — Kernel
 
-> **Status:** Normative draft (Level 1 specified)
-> **Version:** 0.1.0-draft
+> **Status:** Normative (Level 1/2 Core)
+> **Version:** 0.2.0-rc.1
 > **Layer:** Kernel — 实体 / 字段 / 关系 / 约束的元模型
 
 ---
@@ -151,7 +151,7 @@ Constraint ::= {
 constraint_kind ::= required | unique | validation | invariant | ...
 ```
 
-- `expression` 字段承载 **CEL 表达式**（语法见 [04-expressions.md §2](../04-expressions.md)）。
+- `expression` 字段承载 **CEL 表达式**（语法见 [04-expressions.md §2](04-expressions.md)）。
 - `invariant` 对应 OCL 不变量（`context E inv: ...`），表达"始终成立"的性质；`precondition` / `postcondition` 待 Level 3。
 - `required` / `unique` 可由 `expression` 等价表达（`required` ⇔ `expression: "field != null"`），MVP 保留 `Field.required` 简写。
 

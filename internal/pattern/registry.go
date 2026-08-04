@@ -29,8 +29,20 @@ func (p PatternRef) MarshalYAML() (interface{}, error) {
 // UnmarshalYAML accepts either a scalar string or a {name, params} mapping.
 func (p *PatternRef) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.ScalarNode {
+		if value.Tag != "!!str" || value.Value == "" {
+			return fmt.Errorf("pattern must be a non-empty string or a {name, params} mapping")
+		}
 		p.Name = value.Value
 		return nil
+	}
+	if value.Kind != yaml.MappingNode {
+		return fmt.Errorf("pattern must be a string or a {name, params} mapping")
+	}
+	for i := 0; i < len(value.Content); i += 2 {
+		key := value.Content[i].Value
+		if key != "name" && key != "params" {
+			return fmt.Errorf("unknown pattern property %q", key)
+		}
 	}
 	var m struct {
 		Name   string         `yaml:"name"`
@@ -38,6 +50,9 @@ func (p *PatternRef) UnmarshalYAML(value *yaml.Node) error {
 	}
 	if err := value.Decode(&m); err != nil {
 		return err
+	}
+	if m.Name == "" {
+		return fmt.Errorf("pattern name is required")
 	}
 	p.Name = m.Name
 	p.Params = m.Params

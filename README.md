@@ -14,7 +14,7 @@ Compiler Pass → Target IR → Renderer
 Backend / Frontend / …
 ```
 
-业务语义写在 Business IR；信息架构与可移植呈现写在 [Presentation Spec](theory/PRESENTATION.md)（与 BIR 并列）；交互壳收敛靠 [Interaction Pattern](theory/INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）。二者均**尚未接入** `scc compile`（见 [spec appendix-b X6](spec/appendix-b-open-decisions.md)）。
+业务语义写在 Business IR；信息架构与可移植呈现写在 [Presentation Spec](theory/PRESENTATION.md)（与 BIR 并列）；交互壳收敛靠 [Interaction Pattern](theory/INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）。Presentation v0.1 已由 `presentation.x6` 扩展接入 `scc compile`；Interaction Pattern 仍未接线、也不属于本轮核心范围。
 
 ---
 
@@ -67,7 +67,7 @@ entities:
 ```
 
 样例目录：[`examples/crm/business.ir.yaml`](examples/crm/business.ir.yaml)。  
-Presentation Spec 样例（未被 compile 消费）：[`examples/crm/presentation.yaml`](examples/crm/presentation.yaml)。
+Presentation Spec 样例（由 `presentation.x6` 扩展消费）：[`examples/crm/presentation.yaml`](examples/crm/presentation.yaml)。
 
 ---
 

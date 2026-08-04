@@ -109,7 +109,7 @@ class {{ .Controller.Name }} extends Controller
         $values['{{ .Field }}'] = $data['{{ .Field }}'];
 {{- end }}
 {{- range .Controller.Constraints }}
-        CelEvaluator::assertConstraint('{{ phpStr(.Expression) }}', $values, '{{ phpStr(.Message) }}', [{{ .Params }}]);
+        CelEvaluator::assertConstraint('{{ .Key }}', '{{ phpStr(.Expression) }}', $values, '{{ phpStr(.Message) }}', [{{ .Params }}]);
 {{- end }}
         return $data;
     }

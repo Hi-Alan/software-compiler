@@ -1,7 +1,7 @@
 # 00 — Conventions
 
 > **Status:** Normative  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-rc.1
 
 本文档定义 BM Spec 全文的写作约定、规范语言、术语引用规则与标识符格式。除非某章显式声明例外，本文档的所有 MUST 语句对规范正文具有约束力。
 

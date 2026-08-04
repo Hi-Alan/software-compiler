@@ -40,13 +40,89 @@ properties:
           items:
             oneOf:
               - type: string
-                enum: [crud, master-detail, lookup, lifecycle, ownership, rbac]
+                enum: [crud, master-detail, lookup]
               - type: object
-                required: [name]
-                additionalProperties: false
-                properties:
-                  name: { type: string, enum: [crud, master-detail, lookup, lifecycle, ownership, rbac] }
-                  params: { type: object }
+                oneOf:
+                  - required: [name, params]
+                    additionalProperties: false
+                    properties:
+                      name: { const: master-detail }
+                      params:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          parent_field: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+                          line_order_field: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+                          cascade_delete: { type: boolean, default: true }
+                  - required: [name, params]
+                    additionalProperties: false
+                    properties:
+                      name: { const: lifecycle }
+                      params:
+                        type: object
+                        additionalProperties: false
+                        required: [field, states, initial, transitions]
+                        properties:
+                          field: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+                          states: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 1 } }
+                          initial: { type: string, minLength: 1 }
+                          transitions:
+                            type: array
+                            minItems: 1
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [from, to, action]
+                              properties:
+                                from: { type: string, minLength: 1 }
+                                to: { type: string, minLength: 1 }
+                                action: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+                  - required: [name, params]
+                    additionalProperties: false
+                    properties:
+                      name: { const: ownership }
+                      params:
+                        type: object
+                        additionalProperties: false
+                        required: [field]
+                        properties:
+                          field: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+                          actions: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[a-z][a-z0-9_]*$" } }
+                  - required: [name, params]
+                    additionalProperties: false
+                    properties:
+                      name: { const: rbac }
+                      params:
+                        type: object
+                        additionalProperties: false
+                        required: [roles]
+                        properties:
+                          roles:
+                            type: array
+                            minItems: 1
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [role, actions]
+                              properties:
+                                role: { type: string, minLength: 1 }
+                                actions:
+                                  type: object
+                                  minProperties: 1
+                                  additionalProperties: { type: string, enum: [standard, all_within_tenant] }
+                  - required: [name, params]
+                    additionalProperties: false
+                    properties:
+                      name: { const: lookup }
+                      params:
+                        type: object
+                        additionalProperties: false
+                        properties:
+                          display_field: { type: string }
+                          sentinel_field: { type: string }
+                          sort_field: { type: string }
+                          on_delete: { type: string, enum: [restrict, set_null] }
+                          allow_inactive: { type: boolean }
         list_columns:
           type: array
           items: { type: string }

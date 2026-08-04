@@ -9,6 +9,7 @@ package presentation
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -59,44 +60,144 @@ func LoadFromDir(dir string) (*Spec, bool, []diagnostic.Diagnostic, error) {
 		return nil, false, nil, err
 	}
 	var spec Spec
-	if err := yaml.Unmarshal(data, &spec); err != nil {
+	decoder := yaml.NewDecoder(strings.NewReader(string(data)))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&spec); err != nil {
 		return nil, true, []diagnostic.Diagnostic{{
 			Code:     "PRES-001",
 			Severity: diagnostic.SeverityError,
 			Message:  "invalid presentation spec: " + err.Error(),
 			Location: path,
+			Source:   trace.DocumentElement(path),
 		}}, nil
 	}
-	return &spec, true, nil, nil
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return nil, true, []diagnostic.Diagnostic{{
+			Code: "PRES-001", Severity: diagnostic.SeverityError,
+			Message: "presentation spec must contain exactly one YAML document", Location: path, Source: trace.DocumentElement(path),
+		}}, nil
+	}
+	diags := validateStructure(&spec, path)
+	return &spec, true, diags, nil
 }
 
-// Project applies the presentation spec onto the frontend IR. It never fails:
-// unmatched views/columns are ignored so BIR stays the safe fallback, and only
-// advisory warnings are returned for genuine mismatches.
+func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
+	var diags []diagnostic.Diagnostic
+	add := func(message, location string) {
+		diags = append(diags, diagnostic.Diagnostic{Code: "PRES-001", Severity: diagnostic.SeverityError, Message: message, Location: location, Source: trace.DocumentElement(path)})
+	}
+	if spec.Version != "0.1" {
+		add(fmt.Sprintf("unsupported presentation spec version %q (supported: 0.1)", spec.Version), path+".version")
+	}
+	if spec.App == "" {
+		add("presentation spec app is required", path+".app")
+	}
+	if len(spec.Views) == 0 {
+		add("presentation spec requires at least one view", path+".views")
+	}
+	seen := map[string]bool{}
+	validEmphasis := map[string]bool{"": true, "primary": true, "secondary": true, "muted": true, "status": true}
+	for i, view := range spec.Views {
+		loc := fmt.Sprintf("%s.views[%d]", path, i)
+		if view.ID == "" || view.Entity == "" || (view.Kind != "list" && view.Kind != "form") {
+			add("view requires id, entity, and kind list|form", loc)
+		}
+		if seen[view.ID] {
+			add(fmt.Sprintf("duplicate presentation view id %q", view.ID), loc+".id")
+		}
+		seen[view.ID] = true
+		if view.Kind == "list" && len(view.Fields) != 0 {
+			add("list view must not declare fields", loc+".fields")
+		}
+		if view.Kind == "form" && len(view.Columns) != 0 {
+			add("form view must not declare columns", loc+".columns")
+		}
+		columnNames := map[string]bool{}
+		for j, col := range view.Columns {
+			colLoc := fmt.Sprintf("%s.columns[%d]", loc, j)
+			if col.Name == "" {
+				add("presentation column name is required", colLoc+".name")
+			}
+			if columnNames[col.Name] {
+				add(fmt.Sprintf("duplicate presentation column %q", col.Name), colLoc+".name")
+			}
+			columnNames[col.Name] = true
+			if col.Kind != "" && col.Kind != "compose" {
+				add(fmt.Sprintf("unsupported presentation column kind %q", col.Kind), colLoc+".kind")
+			}
+			if !validEmphasis[col.Emphasis] {
+				add(fmt.Sprintf("unsupported emphasis %q", col.Emphasis), colLoc+".emphasis")
+			}
+			if col.Kind == "compose" {
+				placeholders := formatParts(col.Format)
+				if len(col.Parts) == 0 || col.Format == "" || !sameStrings(placeholders, col.Parts) {
+					add("compose column requires non-empty parts and format placeholders exactly matching parts", colLoc)
+				}
+			} else if len(col.Parts) != 0 || col.Format != "" {
+				add("parts and format are only valid for compose columns", colLoc)
+			}
+		}
+	}
+	return diags
+}
+
+// Project validates BIR symbol references and applies the presentation overlay.
+// Invalid references are errors and are never projected into Target IR.
 func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
 	var diags []diagnostic.Diagnostic
 
 	if spec.App != "" && frontend.App.Name != "" && spec.App != frontend.App.Name {
 		diags = append(diags, diagnostic.Diagnostic{
 			Code:     "PRES-003",
-			Severity: diagnostic.SeverityWarning,
+			Severity: diagnostic.SeverityError,
 			Message:  fmt.Sprintf("presentation spec app %q does not match BIR app %q", spec.App, frontend.App.Name),
 			Location: spec.App,
+			Source:   trace.DocumentElement("presentation.yaml"),
 		})
 	}
 
 	known := map[string]map[string]bool{}
+	pageKinds := map[string]map[string]bool{}
 	for i := range frontend.Pages {
 		p := &frontend.Pages[i]
 		if known[p.Entity] == nil {
 			known[p.Entity] = map[string]bool{}
+			pageKinds[p.Entity] = map[string]bool{}
 		}
+		pageKinds[p.Entity][p.Kind] = true
 		for _, f := range p.Fields {
 			known[p.Entity][f.Name] = true
 		}
 		for _, c := range p.Columns {
 			known[p.Entity][c.Name] = true
 		}
+	}
+	for _, view := range spec.Views {
+		fields, ok := known[view.Entity]
+		if !ok || !pageKinds[view.Entity][view.Kind] {
+			diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation view %q references unknown %s view for entity %q", view.ID, view.Kind, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})
+			continue
+		}
+		for _, field := range view.Fields {
+			if !fields[field] {
+				diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("form view %q references unknown field %q", view.ID, field), Location: view.ID, Source: presentationViewSource(view.ID)})
+			}
+		}
+		for _, col := range view.Columns {
+			if col.Kind == "compose" {
+				for _, part := range col.Parts {
+					if !fields[part] {
+						diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("compose column %q references unknown field %q", col.Name, part), Location: view.ID, Source: presentationViewSource(view.ID)})
+					}
+				}
+			} else if !fields[col.Name] {
+				diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation column %q not found on entity %q", col.Name, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})
+			}
+		}
+	}
+	if diagnostic.HasErrors(diags) {
+		return diags
 	}
 
 	for i := range frontend.Pages {
@@ -106,29 +207,25 @@ func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
 			continue
 		}
 		if page.Kind == "list" {
-			projectListColumns(page, view, known[page.Entity], &diags)
+			projectListColumns(page, view)
+		} else if page.Kind == "form" && len(view.Fields) != 0 {
+			projectFormFields(page, view)
 		}
 	}
 	return diags
 }
 
-func projectListColumns(page *tir.Page, view *View, known map[string]bool, diags *[]diagnostic.Diagnostic) {
+func presentationViewSource(viewID string) *trace.SourceRef {
+	return &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + viewID}
+}
+
+func projectListColumns(page *tir.Page, view *View) {
 	byName := map[string]int{}
 	for idx, c := range page.Columns {
 		byName[c.Name] = idx
 	}
 	for _, cs := range view.Columns {
 		if cs.Kind == "compose" {
-			for _, part := range cs.Parts {
-				if !known[part] {
-					*diags = append(*diags, diagnostic.Diagnostic{
-						Code:     "PRES-002",
-						Severity: diagnostic.SeverityWarning,
-						Message:  fmt.Sprintf("compose column %q references unknown field %q", cs.Name, part),
-						Location: view.ID,
-					})
-				}
-			}
 			page.Columns = append(page.Columns, tir.PageCol{
 				Name:     cs.Name,
 				Label:    cs.Label,
@@ -151,15 +248,20 @@ func projectListColumns(page *tir.Page, view *View, known map[string]bool, diags
 			if cs.Emphasis != "" {
 				page.Columns[idx].Emphasis = cs.Emphasis
 			}
-		} else {
-			*diags = append(*diags, diagnostic.Diagnostic{
-				Code:     "PRES-002",
-				Severity: diagnostic.SeverityWarning,
-				Message:  fmt.Sprintf("presentation column %q not found on entity %q", cs.Name, view.Entity),
-				Location: view.ID,
-			})
 		}
 	}
+}
+
+func projectFormFields(page *tir.Page, view *View) {
+	byName := make(map[string]tir.PageField, len(page.Fields))
+	for _, field := range page.Fields {
+		byName[field.Name] = field
+	}
+	ordered := make([]tir.PageField, 0, len(view.Fields))
+	for _, name := range view.Fields {
+		ordered = append(ordered, byName[name])
+	}
+	page.Fields = ordered
 }
 
 func findView(spec *Spec, entity, kind string) *View {
@@ -172,6 +274,26 @@ func findView(spec *Spec, entity, kind string) *View {
 }
 
 var formatRe = regexp.MustCompile(`\{(\w+)\}`)
+
+func formatParts(format string) []string {
+	var out []string
+	for _, match := range formatRe.FindAllStringSubmatch(format, -1) {
+		out = append(out, match[1])
+	}
+	return out
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
 
 // cellExpr turns a format template ("{name} · {level}") into a JS expression
 // ("row.name + ' · ' + row.level") referencing the row's fields.

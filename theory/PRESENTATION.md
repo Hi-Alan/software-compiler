@@ -253,8 +253,8 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 | 阶段 | BIR hints | Presentation Spec |
 |------|-----------|-------------------|
-| **今日（未接线）** | `scc` 仍读取；有效 | 文档与示例就绪；不被 compile 消费 |
-| **接线后** | Deprecated-toward-PS：若存在同实体 PS 视图则 PS 优先；否则回退 hints | 新模型的推荐写法 |
+| **今日（`presentation.x6`）** | `scc` 仍读取；无对应 PS 视图时有效 | list compose/emphasis 与 form 顺序已接线；严格校验失败即停止发布 |
+| **后续迁移** | Deprecated-toward-PS：若存在同实体 PS 视图则 PS 优先；否则回退 hints | 新模型的推荐写法 |
 | **稳定态** | 新模型 SHOULD NOT 再写 hints；旧模型可经确定性迁移 Pass 抽出到 PS | 呈现变更的唯一事实源 |
 
 **迁移不改变业务语义：** 只是把「露出哪些字段」从实体旁注挪到独立规格。授权与 API 投影仍分别归属 BIR 与 Backend IR（§3）。

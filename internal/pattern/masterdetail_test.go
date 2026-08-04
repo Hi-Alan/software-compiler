@@ -63,6 +63,19 @@ func TestMasterDetailExpandCascadeOff(t *testing.T) {
 	}
 }
 
+func TestMasterDetailRejectsUnknownAndWrongTypeParams(t *testing.T) {
+	host := HostEntity{Name: "Quote"}
+	for _, params := range []map[string]any{
+		{"unknown": true},
+		{"cascade_delete": "yes"},
+		{"parent_field": true},
+	} {
+		if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "master-detail", Params: params}}); err == nil {
+			t.Fatalf("expected invalid params to fail: %#v", params)
+		}
+	}
+}
+
 func TestMasterDetailExpandMarksReference(t *testing.T) {
 	host := HostEntity{
 		Name: "QuoteLine",

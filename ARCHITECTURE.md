@@ -85,7 +85,8 @@ flowchart TD
 | Expand / Validate（独立） | 目标 | BM Spec 要求；MVP 诊断内嵌于现有 Pass |
 | Permission / Workflow / Menu | 目标 | MVP **不做** |
 | LowerToTarget | **MVP** | BIR → portable Target IR |
-| Presentation Lower + Interaction Expand | 目标 | 见下节；`scc` **未接线**（[appendix-b X6](spec/appendix-b-open-decisions.md)） |
+| Presentation Lower | 扩展实现 | `presentation.x6` 已接线；不计入 Level 1/2 核心符合性 |
+| Interaction Expand | 设计态 | 未接线；不属于本轮范围 |
 
 ---
 
@@ -95,7 +96,7 @@ flowchart TD
 
 | 构件 | 职责 | 权威文档 | 接线 |
 |------|------|----------|------|
-| **Presentation Spec** | 信息架构：视图、列序、组合列、强调档位；只引用 BIR 符号 | [theory/PRESENTATION.md](theory/PRESENTATION.md) | 未接线；样例 `examples/crm/presentation.yaml` |
+| **Presentation Spec** | 信息架构：视图、列序、组合列、强调档位；只引用 BIR 符号 | [theory/PRESENTATION.md](theory/PRESENTATION.md) | `presentation.x6` 扩展已接线；样例 `examples/crm/presentation.yaml` |
 | **Interaction Pattern** | 呈现侧交互壳（list-page / wizard / drawer…）；与 POEA **业务** Pattern **分库** | [theory/INTERACTION.md](theory/INTERACTION.md) | 未接线；不改当前 schema |
 
 Presentation Lower overlay 进 Frontend Target IR；Interaction Expand 展开页壳。控件皮肤仍归 Renderer；权限真相留在 BIR。

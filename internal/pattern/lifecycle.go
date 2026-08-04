@@ -12,10 +12,10 @@ type LifecyclePattern struct{}
 func (LifecyclePattern) Name() string { return "lifecycle" }
 
 type lifecycleConfig struct {
-	Field       string             `yaml:"field"`
-	States      []string           `yaml:"states"`
-	Initial     string             `yaml:"initial"`
-	Transitions []capir.Transition `yaml:"transitions"`
+	Field       string             `yaml:"field" json:"field"`
+	States      []string           `yaml:"states" json:"states"`
+	Initial     string             `yaml:"initial" json:"initial"`
+	Transitions []capir.Transition `yaml:"transitions" json:"transitions"`
 }
 
 func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {

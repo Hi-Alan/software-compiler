@@ -30,6 +30,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			Severity: diagnostic.SeverityError,
 			Location: "$",
 			Message:  "enrichment is required",
+			Source:   trace.DocumentElement("business.ir.yaml"),
 		}}}
 	}
 	if cap == nil {
@@ -38,6 +39,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			Severity: diagnostic.SeverityError,
 			Location: "$",
 			Message:  "capability IR is required",
+			Source:   trace.DocumentElement("business.ir.yaml"),
 		}}}
 	}
 

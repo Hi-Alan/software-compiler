@@ -1,0 +1,4 @@
+version: "0.1"
+app: other
+views:
+  - { id: customer.list, entity: Customer, kind: list, columns: [{ name: name }] }

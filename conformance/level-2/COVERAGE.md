@@ -3,18 +3,20 @@
 Level 2 is cumulative: every Level 2 run first executes the frozen Level 1
 suite, then the checks below.
 
-| Gate | Executable evidence |
-|---|---|
-| BIR 0.2 and strict 0.1 boundary | `negative/version-mismatch` |
-| CEL type checking and projection | QuoteLine goldens; `negative/invalid-expression`, `expression-wrong-type`, `unprojectable-expression` |
-| Computed field write protection | frontend/backend goldens; `negative/computed-editable` |
-| Lifecycle validation and projection | Quote lifecycle goldens; `negative/invalid-lifecycle`, `duplicate-transition` |
-| Ownership and RBAC monotone grants | permission IR goldens and generated Laravel acceptance |
-| deny/revoke rejection | `negative/permission-deny` |
-| unknown RBAC action rejection | `negative/unknown-rbac-action` |
-| deterministic compilation | runner determinism check |
-| failed compile does not publish | runner no-publish check |
-| Presentation Spec projection (X6) | `level-2/presentation` goldens: `scc compile` reads `presentation.yaml` and projects a compose column (`identity`, derived from `name`+`tier`) plus label/emphasis overrides onto the frontend IR |
+| Clause | Gate | Executable evidence |
+|---|---|---|
+| `L2-SCOPE-001` | Cumulative closed Level 2 Core | Level 1 suite runs first; extension capabilities excluded |
+| `L2-SER-001` | BIR 0.2 and strict 0.1 boundary | `negative/version-mismatch`, strict loader cases |
+| `L2-PAT-001` | Closed Pattern object/params | Pattern unit tests; invalid/unknown params report `PAT-002` |
+| `L2-KERN-001` | Principal, constraints and computed fields | target goldens; `negative/computed-editable` |
+| `L2-EXPR-001` | CEL type checking and portable projection | QuoteLine goldens; expression negative cases |
+| `L2-LIFE-001` | Lifecycle validation and projection | lifecycle goldens; invalid/duplicate transition cases |
+| `L2-AUTH-001` | Ownership/RBAC monotone grants | permission IR golden, deny and unknown-action cases, Laravel acceptance |
+| `L2-CONF-001` | Idempotence, diagnostics, projection, determinism, no-publish and generated targets | runner gates + CI generated-target jobs |
+| `PROC-TRACE-001` | Target IR and diagnostic provenance | `TestTraceabilityMandatory` |
+
+Presentation is not part of this matrix. Its independent evidence lives under
+`conformance/extensions/presentation.x6` and runs only when explicitly requested.
 
 The generated-target acceptance source is
 `examples/quote-to-cash/acceptance/GeneratedLevel2Test.php`. CI executes it

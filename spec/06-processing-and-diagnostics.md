@@ -1,7 +1,7 @@
 # 06 — Processing and Diagnostics
 
 > **Status:** Normative  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-rc.1
 
 ---
 
@@ -132,6 +132,18 @@ Business IR (YAML)
 ---
 
 ## 7. Conformance
+
+### 7.1 Target IR provenance (`PROC-TRACE-001`)
+
+Any Level 1 or Level 2 implementation that emits Target IR MUST attach a
+non-empty source reference to every derived table, column, resource, relation,
+endpoint, constraint, menu, page, page field/column, and API node. A diagnostic
+MUST carry a source reference whenever the originating Business IR element is
+known. Missing provenance is a conformance failure. Concrete field names are an
+implementation serialization choice; the observable mapping MUST identify the
+originating Entity, Field, Relation, Pattern, or Presentation element.
+
+This requirement is normative. Appendix A only indexes its evidence.
 
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|

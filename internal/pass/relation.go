@@ -5,6 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // RelationPass validates bidirectional relations and builds Enrichment
@@ -138,6 +139,7 @@ func relationDiagnostic(location, message string) error {
 		Severity: diagnostic.SeverityError,
 		Location: location,
 		Message:  message,
+		Source:   trace.DocumentElement("business.ir.yaml"),
 	}}
 	return &diagnostic.Error{Diagnostics: diagnostics}
 }

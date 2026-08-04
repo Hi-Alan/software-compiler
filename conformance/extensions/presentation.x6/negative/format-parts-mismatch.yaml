@@ -1,0 +1,8 @@
+version: "0.1"
+app: x6demo
+views:
+  - id: customer.list
+    entity: Customer
+    kind: list
+    columns:
+      - { name: identity, kind: compose, parts: [name, tier], format: "{name}" }

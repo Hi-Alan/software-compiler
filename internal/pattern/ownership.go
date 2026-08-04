@@ -12,8 +12,8 @@ type OwnershipPattern struct{}
 func (OwnershipPattern) Name() string { return "ownership" }
 
 type ownershipConfig struct {
-	Field   string   `yaml:"field"`
-	Actions []string `yaml:"actions"`
+	Field   string   `yaml:"field" json:"field"`
+	Actions []string `yaml:"actions" json:"actions"`
 }
 
 func (OwnershipPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {

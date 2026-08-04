@@ -1,7 +1,7 @@
 # 03 — Patterns
 
-> **Status:** Normative draft (Level 1 specified)
-> **Version:** 0.1.0-draft
+> **Status:** Normative (Level 1/2 Core)
+> **Version:** 0.2.0-rc.1
 > **Layer:** Pattern — 可参数化、可展开、带不变量的业务模式
 
 ---
@@ -41,12 +41,28 @@ PatternInstance ::=
     PatternName                  -- Level 1 scalar form
   | {
       name: PatternName,
-      params?: ParamValueMap     -- Level 2+ candidate
+      params?: ParamValueMap     -- Level 2 Core closed object form
     }
 ```
 
-Level 1 serialization MUST 使用 `patterns: [crud]`。对象形式和 Pattern 参数在
-Level 1 中不合法；其标准化序列化形状 **Unspecified in this version**。
+**L1-PAT-001：** Level 1 serialization MUST 使用 `patterns: [crud]`；对象形式
+在 BIR `0.1` 中不合法。
+
+**L2-PAT-001：** BIR `0.2` MAY 使用对象形式。对象 MUST 只包含 `name` 与
+可选 `params`；未知对象字段、未知参数、参数类型错误和同名重复实例 MUST 报
+`PAT-002`。无参数 Pattern 序列化为标量；有参数 Pattern 序列化为对象。
+
+Level 2 Core 参数签名：
+
+| Pattern | 参数 |
+|---------|------|
+| `crud` | 无参数 |
+| `master-detail` | `parent_field?: field_name`；`line_order_field?: field_name`；`cascade_delete?: boolean = true` |
+| `lifecycle` | `field: enum_field`；`states: non_empty_unique_string+`；`initial: string`；`transitions: {from,to,action}+` |
+| `ownership` | `field: principal_field`；`actions?: action_name+ = [read,update,delete]` |
+| `rbac` | `roles: {role: string, actions: map<action_name, standard|all_within_tenant>}+` |
+
+`lookup` 参数属于 `pattern.lookup` 扩展，不增加 Level 2 Core MUST。
 
 ### 2.3 Pattern Registry
 
@@ -68,7 +84,7 @@ Registry 分层（informative）：核心库 → 行业库 → 企业私有库�
 |------|------|
 | `PatternInstance.name` MUST 存在于 PatternRegistry | MUST |
 | Level 1 Pattern name MUST 唯一；重复实例报 `PAT-002` | MUST |
-| 实例 params MUST 满足 PatternDef.params 的类型与必填约束 | Level 2+（本版本 Unspecified） |
+| 实例 params MUST 满足 §2.2 的类型、必填、默认值和封闭字段约束 | Level 2 Core MUST |
 | 宿主 Entity MUST 满足 PatternDef.requires | MUST |
 
 ### 3.2 组合规则
@@ -88,7 +104,7 @@ Capability IR 的身份键、stable union、原子配置、冲突诊断和输出
 #### 3.2.1 Permission composition（Specified — RFC-0001）
 
 > **Status:** Specified by [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) (`accepted`).  
-> **Conformance:** Level 2 MUST.
+> **Conformance:** Level 2 Core 仅纳入 `ownership`、`rbac` 与 lifecycle guard 的闭合子集。
 
 **模型：单调放开（monotone relaxation）。**
 
@@ -111,14 +127,16 @@ effective(op, r, u [, attrs]) ⇔
 | 无任何记录级权限 Pattern → 访问语义 Unspecified；Validate SHOULD `PAT-PERM-002`；Target MUST 文档化默认 | SHOULD / Unspecified |
 | grant 参数/展开含 deny、except、revoke 形收紧 → `PAT-PERM-001`；field-security 耦合记录过滤 → `PAT-PERM-003` | MUST |
 
-Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing、rbac-wide、stakeholder、permission-propagation。L3-P / L3-C / WSB / L2-D 落点与互斥纪律见 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002)（[RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`）。
+Level 2 Core 的 grant 源封闭为 `ownership` 与 `rbac-wide`。org-scope、sharing、
+stakeholder、permission-propagation、field-security 与 WSB 不属于本 Profile。
 
 试金石：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)；golden：[conformance/level-2/quote-to-cash/permission-matrix.yaml](../conformance/level-2/quote-to-cash/permission-matrix.yaml)。完整规范性文本见 RFC-0001 §6。
 
 #### 3.2.2 Permission propagation & crosscuts（Specified — RFC-0002）
 
 > **Status:** Specified by [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) (`accepted`).  
-> **Conformance:** Level 2 MUST（纪律）；各 Pattern Expand 仍 Unspecified until implemented。
+> **Conformance:** **Not included in BM Spec 0.2.0-rc.1 Level 2 Core.** 本节记录
+> accepted RFC 的后续版本设计，不能据此声明当前 Level 2 能力。
 
 **Record-axis grant sources（扩展 §3.2.1）：** 记录级 `allowed_grants` 的 OR 集合 MAY 包含（在已声明时）：
 
@@ -190,7 +208,7 @@ org-scope:
 | `org-scope` | 权限 | strong | Unspecified |
 | `rbac` | 权限 | strong | **Specified**（Level 2 Core：role × action × standard/all_within_tenant） |
 | `field-security` | 权限 | convergent | Unspecified |
-| `sharing` | 权限 | convergent | **Specified**（Level 2 MUST）— 实例级扁平授权（G10）；见 [appendix-b G10](appendix-b-open-decisions.md)；[RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) `accepted`；conformance L2 |
+| `sharing` | 权限 | convergent | Unspecified in this version — RFC-0009 已 accepted，但未被 0.2.0-rc.1 Profile 纳入 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
 | `stakeholder` | 权限 | convergent | Unspecified（Expand）— 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |

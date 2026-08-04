@@ -47,12 +47,6 @@ pages:
       path: /customers/create
       api: customers
       fields:
-        - name: name
-          label: 名称
-          type: string
-          required: true
-          source:
-            element: Entity.Customer.Field.name
         - name: tier
           label: 等级
           type: enum
@@ -62,6 +56,12 @@ pages:
             - silver
           source:
             element: Entity.Customer.Field.tier
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Customer.Field.name
       source:
         element: Entity.Customer
     - kind: form
@@ -70,12 +70,6 @@ pages:
       path: /customers/:id/edit
       api: customers
       fields:
-        - name: name
-          label: 名称
-          type: string
-          required: true
-          source:
-            element: Entity.Customer.Field.name
         - name: tier
           label: 等级
           type: enum
@@ -85,6 +79,12 @@ pages:
             - silver
           source:
             element: Entity.Customer.Field.tier
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Customer.Field.name
       source:
         element: Entity.Customer
 apis:

@@ -1,0 +1,5 @@
+version: "0.1"
+app: x6demo
+views:
+  - { id: customer.list, entity: Customer, kind: list, columns: [{ name: name }] }
+  - { id: customer.list, entity: Customer, kind: list, columns: [{ name: tier }] }

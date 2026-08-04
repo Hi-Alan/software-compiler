@@ -1,7 +1,7 @@
 # 08 — Versioning and Evolution
 
 > **Status:** Normative  
-> **Version:** 0.1.0-draft
+> **Version:** 0.2.0-rc.1
 
 ---
 
@@ -15,10 +15,10 @@
 
 ### 2.1 BM Spec 版本
 
-BM Spec 采用语义化版本 `MAJOR.MINOR.PATCH`，后缀 `-skeleton` 表示骨架阶段：
+BM Spec 采用语义化版本 `MAJOR.MINOR.PATCH`；候选发布使用 SemVer 预发布后缀 `-rc.N`：
 
 ```
-0.1.0-draft      # 当前：Level 1 specified draft
+0.2.0-rc.1       # 当前：Level 1/2 release candidate
 1.0.0            # 首个声称稳定的 Level 1 规范
 ```
 
