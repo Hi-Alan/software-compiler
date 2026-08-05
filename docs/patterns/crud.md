@@ -102,6 +102,7 @@ patterns: [crud]
 - `status: specified-draft` 表示语义以现有 Level 1 规范和实现为基线，但物理格式仍待正式采纳；
 - `requires`、`expansion`、`invariants` 对应 POEA 六元组的可机械检查部分；
 - `render_touches` 是 Pattern 到 Target 的语义键契约，不是 Pattern 到模板目录的映射；
+- `presentation_defaults` 是 Pattern 级默认呈现声明（proposal-grade，见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)），与 `render_touches` **并列**：前者声明"这些 IR 上的默认呈现值"，后者声明"会碰哪些 IR 语义键"。由 **presentation 维护人**编辑，**BM 维护员不碰**（BIR 只声明 `patterns: [crud]`）。MUST NOT 改业务语义（仅 `default_list_columns` / `default_form_fields` / `default_emphasis` / `default_groups`，引用 BIR 用 `host.` 前缀 + `compose`）。默认 PS 生成层级：`presentation_defaults` → Expand 进 normalized BIR → 投影 `presentation.default.yaml` → 与 `presentation.user.yaml` 三路合并 → 最终 PS；优先级链 `user PS > pattern presentation_defaults > BIR hints`；
 - `unspecified` 显式记录本版本未作决定的语义，防止实现自行补全；
 - `examples[].expected` 是单个 Entity 的 Capability IR 片段，可作为后续 Registry loader 的 golden fixture。
 
@@ -121,6 +122,7 @@ patterns: [crud]
 | Invariants | 动作可追溯、动作集封闭、同宿主、幂等片段 |
 | Composition | 被 lifecycle/approval/权限族收窄或叠加；无互斥对 |
 | render_touches | `actions`: list/create/get/update/delete；`page_kinds`: list/form |
+| presentation_defaults | pattern 级默认呈现（proposal-grade）；`default_list_columns`/`default_form_fields`/`default_emphasis`/`default_groups`；引用 BIR 用 `host.` 前缀；由 presentation 维护人编辑，BM 维护员不碰（见 RFC-0011） |
 
 **写 schema 候选枚举：** `CrudAction`；`page_kinds ∈ {list, form}`。规范字段名 **`render_touches`**（非 `touches`）。
 

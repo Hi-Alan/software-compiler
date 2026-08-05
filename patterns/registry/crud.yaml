@@ -26,6 +26,30 @@ render_touches:
   actions: [list, create, get, update, delete]
   page_kinds: [list, form]
 
+# --- presentation_defaults (proposal-grade: loader 未实现) ---
+# 与 render_touches 并列：render_touches = 会碰哪些 IR 语义键；
+# presentation_defaults = 这些 IR 上的默认呈现值（由 presentation 维护人编辑，
+# BM 维护员不碰）。MUST NOT 改业务语义（见 RFC-0011 §3.5）。
+# 生成层级：本段 → Expand 进 normalized BIR → 投影 presentation.default.yaml
+# → 与 presentation.user.yaml 三路合并 → 最终 PS。
+presentation_defaults:
+  default_list_columns:
+    - host.name
+    - host.phone
+    - name: summary          # compose 组合列，引用多字段
+      kind: compose
+      parts: [host.name, host.phone]
+      format: "{name} · {phone}"
+  default_form_fields: [host.name, host.phone, host.email]
+  default_emphasis:
+    host.name: primary
+  default_groups:            # 默认分组 + Interaction 引用（组件间影响）
+    - id: vip_section
+      fields: [host.vip_level, host.vip_note]
+      interaction: conditional-reveal
+      interaction_params:
+        condition: "host.type == 'vip'"   # 引用 BIR 字段，Expand 后解析
+
 expansion:
   input: business_ir.entity
   output: capability_ir.entity

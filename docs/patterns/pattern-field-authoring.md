@@ -315,6 +315,48 @@ render_touches:
 
 ---
 
+## 7.1 presentation_defaults（与 render_touches 并列，proposal-grade）
+
+> 规范见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)。以下为写作纪律。
+
+### 是什么
+
+Pattern 级**默认呈现**声明。与 `render_touches` 同处 registry 顶层、互为并列：
+
+- `render_touches` = "会碰哪些 IR 语义键"（`actions` / `page_kinds`，封闭集）；
+- `presentation_defaults` = "这些 IR 上的默认呈现值"。
+
+### 分层纪律（谁编辑）
+
+- **presentation 维护人**负责 `presentation_defaults`；
+- **BM 维护员不碰**：BIR 只声明 `patterns: [crud]`，不写默认呈现；
+- 编译器从 `presentation_defaults` → Expand 进 normalized BIR → 投影 `presentation.default.yaml` → 与 `presentation.user.yaml` 三路合并 → 最终 PS。默认 PS **必须**经 normalized BIR 一致点，不得绕开 Expand 直接读 registry。
+
+### 怎么写（只能碰呈现维度）
+
+键集合（仅呈现，MUST NOT 改业务语义）：
+
+- `default_list_columns` / `default_form_fields`：用 `host.` 通配前缀引用实体字段（展开解析为具体字段名）；
+- `default_emphasis`：`primary|secondary|muted|status` 封闭枚举；
+- `default_groups`：默认分组，可引用 Interaction Pattern（`interaction:` + `interaction_params.condition` 引用 BIR 字段）。
+
+引用 BIR 数据：列表列可用 `compose`（`parts` / `format`）组合多字段；`host.` 前缀须等 Expand 后 normalized BIR 已有该字段才能解析。
+
+### 反例（禁止）
+
+- 在 `presentation_defaults` 里写 `required` / 类型 / 权限 → 违反 PRESENTATION.md §2.2，改了业务语义；
+- BM 维护员在 BIR 里直接写默认列序 → 越权，应由 presentation 维护人在 registry 表达。
+
+### 优先级链
+
+`user PS > pattern presentation_defaults > BIR hints`（与 RFC-0010 §6.3 接力；default 物化了"系统级 hint"）。
+
+### Interaction Pattern 写作边界附注
+
+Interaction Pattern **独立目录** `patterns/interaction/*.yaml`，**不在 POEA 六族**（INTERACTION.md §10）。它是**组件间影响**（conditional-reveal / cascading-select / derived …），挂在字段/分组组件上，**不是页面壳**。每个必对应 ≥1 个 template overlay。⚠️ 与 `internal/pattern/interaction.go`（权限 guard）**无关**，勿混淆。页面级 layout（master-detail-edit 等）属 **presentation 的 layout 维度**、归 PS 管辖，与 Interaction Pattern **正交**。
+
+---
+
 ## 完整对照：同一 Pattern 七列一眼看完
 
 以 **document-flow**（草案最完整）+ **crud**（唯一执行真相）对照：

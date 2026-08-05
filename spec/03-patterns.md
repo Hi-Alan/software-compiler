@@ -27,6 +27,7 @@ PatternDef ::= {
   expansion: ExpansionSpec,     -- deterministic IR → IR
   invariants: Invariant*         -- post-expansion checks
   render_touches?: RenderTouches -- CapIR/TIR 语义键契约；见 §4.1（informative / MVP 已落地）
+  presentation_defaults?: PresDefaults -- pattern 级默认呈现（proposal-grade；见 RFC-0011）
 }
 ```
 
@@ -238,6 +239,25 @@ Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是*
 **禁止：** 以 `templates/<target>/crud/` 或「每个 Pattern 一个 overlay 包」作为规范组织方式。overlays 按语义键分区（`actions/`、`columns/`、`widgets/`…）。
 
 实现：[`internal/pattern/contract.go`](../internal/pattern/contract.go)（`RenderTouches` / `UnionRenderTouches`）；官方 Target 对照测试见 `internal/render/pipeline/pattern_contract_test.go`。
+
+**`presentation_defaults`（Pattern → 默认呈现契约，proposal-grade）：**
+
+> 规范见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)。以下为摘要。
+
+`presentation_defaults` 与 `render_touches` **并列**于 registry 顶层，但职责不同：
+
+- `render_touches` = "会碰哪些 IR 语义键"（`actions` / `page_kinds`，封闭集）；
+- `presentation_defaults` = "这些 IR 上的默认呈现值"，由 **presentation 维护人**编辑，**BM 维护员不碰**（BIR 只声明 `patterns: [crud]`）。
+
+键集合（仅呈现维度，MUST NOT 改业务语义）：`default_list_columns` / `default_form_fields` / `default_emphasis` / `default_groups`。引用 BIR 数据用 `host.` 通配前缀（展开解析为具体实体字段）+ `compose` 机制。
+
+**生成层级（单向投影）：** `presentation_defaults` → Expand 进 normalized BIR → 编译器投影 `presentation.default.yaml` → 与 `presentation.user.yaml` 结构化三路合并 → 最终 PS。默认 PS **必须**经 normalized BIR 一致点，不得绕开 Expand 直接读 registry。
+
+**优先级链：** `user PS > pattern presentation_defaults > BIR hints`（与 RFC-0010 §6.3 接力）。
+
+**Interaction 正交边界：** `presentation_defaults` 可引用 Interaction Pattern（`patterns/interaction/*.yaml`，组件间影响），但页面级 layout（master-detail-edit 等）属 **presentation 的 layout 维度**，归 PS 管辖，与 Interaction Pattern 正交（详见 RFC-0011 §5）。
+
+示例见 [`patterns/registry/crud.yaml`](../patterns/registry/crud.yaml) 的 `presentation_defaults` 段。
 
 **Invariants：**
 
