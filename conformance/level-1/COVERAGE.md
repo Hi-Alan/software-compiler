@@ -52,6 +52,7 @@
 | CRUD expansion | `capability.ir.yaml` golden |
 | Backend/Frontend projection | `backend.ir.yaml`, `frontend.ir.yaml` golden |
 | Full output determinism | `positive.determinism` complete tree comparison |
+| Pattern merge permutation equivalence (`comp.permutation.semantic_equivalence`) | `internal/pattern/registry_merge_test.go::TestRegistryMergesCrudAndLookupInEitherOrder`（`crud × lookup` 两种 BIR 声明顺序 → 语义等价 CapIR）；运行期顺序不得决定合并胜负 |
 
 `scc conformance` 必须全部通过才可维持 Level 1 声明。新增 Level 1 MUST
 条款时，必须先在本矩阵登记并提供失败前的 conformance case。

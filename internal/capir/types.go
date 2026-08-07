@@ -126,11 +126,23 @@ type EntityRelation struct {
 
 // EndpointCap is a portable backend access surface (no physical table/column names).
 type EndpointCap struct {
-	Resource  string   `yaml:"resource"`
-	Style     string   `yaml:"style"`
-	Path      string   `yaml:"path"`
-	Parameter string   `yaml:"parameter"`
-	Actions   []string `yaml:"actions"`
+	Resource  string        `yaml:"resource"`
+	Style     string        `yaml:"style"`
+	Path      string        `yaml:"path"`
+	Parameter string        `yaml:"parameter"`
+	Actions   []string      `yaml:"actions"`
+	Guards    []ActionGuard `yaml:"guards,omitempty"`
+}
+
+// ActionGuard is a runtime predicate conjoined with an action: the action stays in
+// the vocabulary (monotonic), but is only permitted when the CEL expression holds.
+// Guards are attached by non-monotonic interaction rules (e.g. approval freezing
+// update while a record is pending approval), never by plain merge.
+type ActionGuard struct {
+	Action     string           `yaml:"action"`
+	Expression string           `yaml:"expression"`
+	When       string           `yaml:"when,omitempty"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"`
 }
 
 // APICap is a frontend API client intent.

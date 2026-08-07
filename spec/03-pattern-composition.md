@@ -19,6 +19,13 @@
 
 本章定义的是强类型 Capability IR 的组合语义，不定义 relation DSL、通用约束求解或双向转换。
 
+> **Note — 声明式 `composition:` 块为 informative：** 部分 Pattern registry YAML
+> （如 `patterns/registry/approval.yaml`）含有 `composition.rules` / `proposed_interactions`
+> 等声明。这些块是供人阅读的**设计提案（proposal-draft）**，**当前 Go 编译器不读取、不执行**
+> 其中声明的交互效果。使某条交互成为可执行语言能力的唯一途径是：经 RFC 裁决 +
+> conformance 落地 + interaction phase 实现（见 §7 路线图）。任何把 `composition.rules`
+> 当作已生效行为的理解都是错误的。
+
 ---
 
 ## 2. Terms
@@ -85,7 +92,30 @@ Endpoint 的 action 并集是单调增加。例如一个流程 Pattern MAY 在�
 5. `allow_inactive: false` 的“已声明”状态由同组 `catalog_role` 等字段携带，
    不得把布尔零值解释成“无主张”。
 
-### 3.4 Output retention
+### 3.4 Lifecycle / Ownership / RBAC
+
+下列槽位由编译器实现处理，其合并语义在本规范中闭合（实现见
+`internal/pattern/merge.go`）。它们不属于 §2 的“普通合并只支持”列表，因为语义更严格：
+
+| Capability | Identity | Allowed merge | Conflict |
+|---|---|---|---|
+| `lifecycle` | 宿主 Entity（单一状态机） | 至多一个 Pattern 设置完整 lifecycle；多 Pattern 设置且定义 `DeepEqual` 不同 → `PAT-CONFLICT-001`；仅一个设置则采用该定义 | 两个不同 lifecycle 定义 |
+| `permissions.ownership.ownership_field` | 宿主 Entity | **单值独占**：两个 Pattern 设置不同值 → `PAT-CONFLICT-001`（注意：**非 OR**） | 不同 `ownership_field` |
+| `permissions.ownership.ownership_actions` | 宿主 Entity | stable union（授权 OR 的一部分） | — |
+| `permissions.roles` | `role` | 不同 `role` 的 `Roles` 按 stable union（授权 OR）；同 `role` 不同 `actions` → `PAT-CONFLICT-001` | 同 `role` 异 `actions` |
+| `permissions.source` | 宿主 Entity | 单值，第一个 writer；不同值 → `PAT-CONFLICT-001` | 不同 `source` |
+
+要点：
+
+- **`ownership_field` 是单值独占，不是授权 OR**。这与通用“grant 槽位 → or”表述相悖；
+  此处以本规范为准：只有 `roles` 与 `ownership_actions` 取并集（OR），
+  `ownership_field` 与 `source` 为单值冲突槽位。
+- 状态机守卫 `field_rules` 与“写作用域边界（WSB）”的**合取（AND）**属于非单调交互，
+  不在普通合并中实现；须经 RFC 裁决并在 interaction phase 中执行（见 §7）。
+- `RBAC` 的动作词汇注入遵循 RFC-0001 的 `grant-OR` 与 RFC-0002 的 `boundary-AND`；
+  单一 Pattern 不得越过 RFC 安全边界。
+
+### 3.5 Output retention
 
 只有 `entity` / `patterns` 溯源而没有实际能力的结果 MAY 被省略。
 
@@ -128,6 +158,23 @@ Entity 值，不要求虚构第二个 Pattern Origin。
 - stable union 的集合中没有重复项。
 
 失败 MUST 报 `PAT-INV-001`。
+
+### 4.3 禁止的覆盖与合并纪律
+
+普通合并 MUST NOT 采用下列任何覆盖手段；需要时 MUST 由显式、强类型的交互规则定义
+（见 §7 路线图），不得借普通合并绕过：
+
+1. 依赖 BIR Pattern 声明顺序“最后写入获胜”；
+2. 引入全局整数 `priority` 让某 Pattern 覆盖其他；
+3. 用“省略某 action”表示删除或冻结该能力（能力只能单调增加）；
+4. 在普通合并中实现 deny / revoke / freeze；
+5. 改写 identity key 以假装两个构造是同一对象从而蒙混覆盖；
+6. 覆盖 Kernel 不变量、前置条件或 RFC 安全边界；
+7. 业务 Pattern 直接修改展示细节 / 模板（属 Renderer 与 Presentation Spec 职责）；
+8. 声明 `requires` 前置 Pattern 但同 BIR 未声明 → `PAT-004`（由 `registry.Requirer` 校验）。
+
+违反任一项的合并 MUST 报 `PAT-CONFLICT-001` 或相应不变量错误；`PAT-004` 在合并前由
+前置依赖校验报告。
 
 ---
 
@@ -264,4 +311,24 @@ origins=(PatternA, PatternB)
 4. 上述每类同键不同 shape 的冲突诊断；
 5. Registry 被直接调用时的重复 Pattern 检查；
 6. relation-only、lookup-only 结果保留；
-7. 合并后宿主引用不一致的 `PAT-INV-001`。
+7. 合并后宿主引用不一致的 `PAT-INV-001`；
+8. 正交 Pattern 重组（如 `crud × lookup` 两种 BIR 声明顺序） yielding 语义等价
+   CapIR（`comp.permutation.semantic_equivalence`）。
+
+---
+
+## 7. 交互阶段路线图（非当前能力）
+
+§2–§3 的普通合并只处理单调、强类型槽位。下列能力**当前不在编译器中**，仅在经 RFC 裁决 +
+conformance 落地 + interaction phase 实现后才成为语言能力；在此之前相关 YAML 声明一律为
+informative（见 §1 Note）：
+
+- **P1 — 首个非单调交互**：以 `approval × crud` 为纵切，定义独立的 `ActionGuard` CapIR facet，
+  在 Merge 之后、Validate 之前插入稀疏 interaction phase，实现 `add_guard` / `conjoin`
+  （状态机守卫与写作用域边界的 AND 合取）。`update` 仍保留于动作词汇表，运行时由守卫表达式
+  合取放行。记录多 contributor 与命中的 interaction rule。
+- **P2 — 条件替换**：在出现**至少两个经验证真实用例**前不开放通用 override；届时先做受信内部
+  `replace_if`（compare-and-set，带 `expect` 与 `origin`）；跨实体组合（如
+  `master-detail × permission-propagation` 互斥）由 document-level validator 检查。
+  声明式 override DSL 延后至第三方 Pattern authoring 成为明确需求。
+- 与 accepted RFC（RFC-0001 / RFC-0002）冲突时，以 RFC 为准。

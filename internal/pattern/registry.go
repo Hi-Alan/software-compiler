@@ -7,6 +7,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // PatternRef is a pattern declaration with optional params.
@@ -101,6 +102,14 @@ type Pattern interface {
 	Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 }
 
+// Requirer is an optional interface a Pattern MAY implement to declare other
+// patterns that must be present in the same BIR expansion. ExpandEntity enforces
+// this prerequisite (PAT-004). Implementing it is opt-in and does not change the
+// behavior of patterns that do not.
+type Requirer interface {
+	Requires() []string
+}
+
 // Registry holds registered Pattern implementations.
 type Registry struct {
 	byName map[string]Pattern
@@ -115,6 +124,7 @@ func DefaultRegistry() *Registry {
 	r.Register(LifecyclePattern{})
 	r.Register(OwnershipPattern{})
 	r.Register(RBACPattern{})
+	r.Register(ApprovalPattern{})
 	return r
 }
 
@@ -150,15 +160,38 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 
 	merger := newCapabilityMerger(entity.Name)
 	seenPatterns := map[string]bool{}
+
+	// requires pre-check: a pattern's declared Requires() must be present among
+	// the patterns declared in this entity's BIR. Missing prerequisite -> PAT-004.
+	declared := make(map[string]bool, len(patterns))
+	for _, ref := range patterns {
+		declared[ref.Name] = true
+	}
+	for _, ref := range patterns {
+		if reqr, ok := r.byName[ref.Name].(Requirer); ok {
+			for _, req := range reqr.Requires() {
+				if !declared[req] {
+					return nil, mergeDiagnostic("PAT-004",
+						fmt.Sprintf("entity %s: pattern %q requires missing pattern %q", entity.Name, ref.Name, req),
+						&trace.SourceRef{Pattern: ref.Name})
+				}
+			}
+		}
+	}
+
 	for _, ref := range patterns {
 		if seenPatterns[ref.Name] {
-			return nil, fmt.Errorf("entity %s: pattern %q is duplicated (PAT-002)", entity.Name, ref.Name)
+			return nil, mergeDiagnostic("PAT-002",
+				fmt.Sprintf("entity %s: pattern %q is duplicated", entity.Name, ref.Name),
+				&trace.SourceRef{Pattern: ref.Name})
 		}
 		seenPatterns[ref.Name] = true
 
 		p, ok := r.byName[ref.Name]
 		if !ok {
-			return nil, fmt.Errorf("entity %s: unknown pattern %q (PAT-001)", entity.Name, ref.Name)
+			return nil, mergeDiagnostic("PAT-001",
+				fmt.Sprintf("entity %s: unknown pattern %q", entity.Name, ref.Name),
+				&trace.SourceRef{Pattern: ref.Name})
 		}
 		frag, err := p.Expand(ExpandContext{Entity: entity, Params: ref.Params})
 		if err != nil {
@@ -168,6 +201,22 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 			return nil, err
 		}
 	}
+
+	// Non-monotonic interaction phase: sparse, strong-typed rules declared by
+	// InteractionProvider patterns, applied after the monotonic merge and before
+	// validation. No last-writer-wins; guards are ANDed (see interaction.go).
+	var interactionRules []InteractionRule
+	for _, ref := range patterns {
+		if provider, ok := r.byName[ref.Name].(InteractionProvider); ok {
+			interactionRules = append(interactionRules, provider.Interactions()...)
+		}
+	}
+	if len(interactionRules) > 0 {
+		if err := applyInteractions(&merger.out, interactionRules); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := validateMergedCapabilities(entity.Name, &merger.out); err != nil {
 		return nil, err
 	}

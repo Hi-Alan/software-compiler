@@ -1,0 +1,42 @@
+# Interaction Pattern (proposal-grade: loader 未实现)
+# 组件间影响（非页面壳）。每个 Interaction Pattern 必对应 ≥1 个 template overlay。
+# 与 internal/pattern/interaction.go（权限 guard）无关 —— 后者是 capability 非单调交互。
+# 详见 RFC-0011 §5。
+
+spec_version: "0.1"
+name: conditional-reveal
+version: "0.1.0-draft"
+status: specified-draft
+category: interaction          # 不在 POEA 六族（INTERACTION.md §10）
+level: group                   # field | group | page —— 适用级别
+
+intent: >-
+  当 source 组件满足条件时，显示/隐藏 target 组件（显隐/可编辑类，INTERACTION.md §9.1）。
+
+params:
+  condition:                   # 引用 BIR 字段的表达式，展开后解析
+    type: string
+    example: "host.type == 'vip'"
+
+effect:
+  kind: reveal                 # 复用 INTERACTION.md §9.1 封闭枚举之一
+  source: <component>          # 触发组件（字段/分组）
+  target: <component>          # 受影响组件
+  # condition 见 params；Effect 描述"source 满足条件 → 对 target 施加 reveal/hide"
+
+# 每个 interaction 必对应 ≥1 overlay（实现具体组件行为）：
+#   templates/<target>/overlays/interaction/conditional-reveal/
+# 与现有 templates/laravel/{skeleton,overlays} overlay 机制对齐。
+overlay: templates/<target>/overlays/interaction/conditional-reveal/
+
+# 在 Presentation 中的使用（PS 视图字段/分组组件上）：
+#
+# views:
+#   - id: customer.form.default
+#     kind: form
+#     groups:
+#       - id: vip_section
+#         fields: [vip_level, vip_note]
+#         interaction: conditional-reveal
+#         interaction_params:
+#           condition: "customer.type == 'vip'"

@@ -287,3 +287,123 @@ func equalStrings(a, b []string) bool {
 	}
 	return true
 }
+
+type requiringPattern struct {
+	staticPattern
+	requires []string
+}
+
+func (p requiringPattern) Requires() []string { return p.requires }
+
+func TestExpandEntityRejectsMissingRequires(t *testing.T) {
+	dep := requiringPattern{
+		staticPattern: staticPattern{name: "needsLifecycle", caps: capir.EntityCapabilities{Entity: "Thing"}},
+		requires:      []string{"lifecycle"},
+	}
+	registry := &Registry{}
+	registry.Register(dep)
+	registry.Register(staticPattern{name: "lifecycle", caps: capir.EntityCapabilities{Entity: "Thing"}})
+
+	host := HostEntityFrom("Thing", "Thing", nil, nil, nil)
+
+	// Missing prerequisite pattern -> PAT-004 before any merge.
+	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}}); err == nil ||
+		!strings.Contains(err.Error(), "PAT-004") || !strings.Contains(err.Error(), "lifecycle") {
+		t.Fatalf("expected PAT-004 naming lifecycle, got %v", err)
+	}
+
+	// Satisfied when declared together -> no error.
+	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}, {Name: "lifecycle"}}); err != nil {
+		t.Fatalf("expected no error when requires satisfied, got %v", err)
+	}
+}
+
+func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
+	host := HostEntity{
+		Name: "Quote",
+		Fields: []HostField{
+			{Name: "state", Type: "enum", Values: []string{"draft", "pending_approval", "approved"}},
+			{Name: "name", Type: "string"},
+		},
+	}
+	lifecycleParams := map[string]any{
+		"field":   "state",
+		"states":  []any{"draft", "pending_approval", "approved"},
+		"initial": "draft",
+		"transitions": []any{
+			map[string]any{"from": "draft", "to": "pending_approval", "action": "submit"},
+			map[string]any{"from": "pending_approval", "to": "approved", "action": "approve"},
+			map[string]any{"from": "approved", "to": "draft", "action": "reopen"},
+		},
+	}
+	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "crud"},
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval"},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var guard *capir.ActionGuard
+	for i := range caps.Endpoints {
+		for j := range caps.Endpoints[i].Guards {
+			g := caps.Endpoints[i].Guards[j]
+			if g.Action == "update" {
+				guard = &g
+			}
+		}
+	}
+	if guard == nil {
+		t.Fatalf("expected approval to attach a guard on update")
+	}
+	if guard.Expression == "" {
+		t.Fatalf("guard expression must not be empty")
+	}
+	if guard.Source == nil || guard.Source.Pattern != "approval" {
+		t.Fatalf("guard must credit approval as contributor, got %v", guard.Source)
+	}
+	hasUpdate := false
+	for _, a := range caps.Endpoints[0].Actions {
+		if a == "update" {
+			hasUpdate = true
+			break
+		}
+	}
+	if !hasUpdate {
+		t.Fatalf("update must remain in the vocabulary (monotonic); got %v", caps.Endpoints[0].Actions)
+	}
+
+	// approval interaction targeting a missing action must error (PAT-INV-002).
+	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval"},
+	}); err == nil {
+		t.Fatalf("expected error when approval interaction targets missing action")
+	}
+}
+
+type replaceIfPattern struct {
+	staticPattern
+	rule InteractionRule
+}
+
+func (p replaceIfPattern) Interactions() []InteractionRule { return []InteractionRule{p.rule} }
+
+func TestReplaceIfIsGatedUntilRealUseCases(t *testing.T) {
+	dep := replaceIfPattern{
+		staticPattern: staticPattern{name: "freezer", caps: capir.EntityCapabilities{Entity: "Thing"}},
+		rule: InteractionRule{
+			ID:    "freezer.replace",
+			On:    InteractionTarget{Capability: "endpoint", Action: "update"},
+			Kind:  "replace_if",
+			Guard: capir.ActionGuard{Action: "update", Expression: "false"},
+		},
+	}
+	registry := &Registry{}
+	registry.Register(dep)
+	host := HostEntityFrom("Thing", "Thing", nil, nil, nil)
+	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "freezer"}}); err == nil ||
+		!strings.Contains(err.Error(), "replace_if") {
+		t.Fatalf("expected replace_if to be reserved, got %v", err)
+	}
+}

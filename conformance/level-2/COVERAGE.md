@@ -18,6 +18,17 @@ suite, then the checks below.
 Presentation is not part of this matrix. Its independent evidence lives under
 `conformance/extensions/presentation.x6` and runs only when explicitly requested.
 
+## Reference-implementation regressions outside Level 2 Core
+
+The following checks preserve implementation and extension behavior, but do
+not add Level 2 Core requirements or contribute to its core check count.
+
+| Capability | Executable evidence |
+|---|---|
+| Approval freezes update via non-monotonic interaction (`comp.approval_crud_adds_guard`) | `internal/pattern/registry_merge_test.go::TestApprovalFreezesUpdateViaInteraction`; `update` stays in the vocabulary and the guard credits `approval` as contributor |
+| `replace_if` remains gated until at least two validated real use cases (`comp.replace_if`, P2 roadmap) | `internal/pattern/registry_merge_test.go::TestReplaceIfIsGatedUntilRealUseCases`; reserved, not enabled; cross-entity validation and a declarative override DSL remain deferred |
+| Presentation Spec projection (`presentation.x6`) | `conformance/extensions/presentation.x6` goldens; run explicitly with `scc conformance --level all --extension presentation.x6` |
+
 The generated-target acceptance source is
 `examples/quote-to-cash/acceptance/GeneratedLevel2Test.php`. CI executes it
 against MySQL 8 and also runs Composer audit, Vue audit, typecheck, and

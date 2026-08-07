@@ -169,8 +169,11 @@ func Check(inputDir string) (*CheckResult, error) {
 	result.enrichment = enrichment
 	capability, err := pass.ExpandPass(result.Business, pattern.DefaultRegistry())
 	if err != nil {
-		item := passDiagnostic(err)
-		result.Diagnostics = append(result.Diagnostics, item)
+		diags := diagnostic.FromError(err)
+		if len(diags) == 0 {
+			diags = []diagnostic.Diagnostic{passDiagnostic(err)}
+		}
+		result.Diagnostics = append(result.Diagnostics, diags...)
 		return result, &diagnostic.Error{Diagnostics: result.Diagnostics}
 	}
 	result.Capability = capability

@@ -1,0 +1,118 @@
+package pattern
+
+import (
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
+)
+
+// InteractionTarget locates the capability an interaction rule applies to.
+// Pattern names the producing pattern (for attribution); Capability is the slot
+// kind; Action is the specific action the rule guards or replaces.
+type InteractionTarget struct {
+	Pattern    string
+	Capability string
+	Action     string
+}
+
+// InteractionRule is a sparse, strong-typed non-monotonic interaction. Patterns
+// declare them via the InteractionProvider interface; they are applied after the
+// monotonic merge, before validation. There is no last-writer-wins: guards are
+// ANDed (conjoined).
+type InteractionRule struct {
+	ID     string
+	On     InteractionTarget
+	Kind   string // "add_guard"
+	Guard  capir.ActionGuard
+	Source *trace.SourceRef
+}
+
+// InteractionProvider is an optional interface a Pattern MAY implement to declare
+// non-monotonic interaction rules applied after merge.
+type InteractionProvider interface {
+	Interactions() []InteractionRule
+}
+
+// applyInteractions runs the sparse interaction registry against the merged
+// capabilities. Each add_guard rule attaches (or conjoins) a guard to the named
+// action of the targeted endpoint.
+func applyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) error {
+	for _, rule := range rules {
+		switch rule.Kind {
+		case "add_guard":
+			if err := addGuard(caps, rule); err != nil {
+				return err
+			}
+		case "replace_if":
+			// P2 roadmap: a trusted, internal compare-and-set replace is reserved
+			// until >=2 validated real use cases exist. It is intentionally NOT
+			// enabled yet, and there is no declarative/public override surface.
+			return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+				Code:     "PAT-INV-002",
+				Severity: diagnostic.SeverityError,
+				Message:  "replace_if is reserved until >=2 validated real use cases exist (P2 roadmap); not enabled",
+				Source:   rule.Source,
+			}}}
+		default:
+			return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+				Code:     "PAT-INV-002",
+				Severity: diagnostic.SeverityError,
+				Message:  "unknown interaction kind " + rule.Kind,
+				Source:   rule.Source,
+			}}}
+		}
+	}
+	return nil
+}
+
+func addGuard(caps *capir.EntityCapabilities, rule InteractionRule) error {
+	found := false
+	for i := range caps.Endpoints {
+		ep := &caps.Endpoints[i]
+		for _, action := range ep.Actions {
+			if action == rule.On.Action {
+				found = true
+				ep.Guards = conjoinGuard(ep.Guards, rule.Guard)
+			}
+		}
+	}
+	if !found {
+		return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+			Code:     "PAT-INV-002",
+			Severity: diagnostic.SeverityError,
+			Message:  "interaction " + rule.ID + " targets undefined action " + rule.On.Action,
+			Source:   rule.Source,
+		}}}
+	}
+	return nil
+}
+
+// conjoinGuard ANDs expressions of guards for the same action, preserving the
+// first contributor as Source and folding later contributors into the expression.
+func conjoinGuard(guards []capir.ActionGuard, g capir.ActionGuard) []capir.ActionGuard {
+	for i := range guards {
+		if guards[i].Action == g.Action {
+			if guards[i].Expression != "" && g.Expression != "" {
+				guards[i].Expression = guards[i].Expression + " && (" + g.Expression + ")"
+			} else if g.Expression != "" {
+				guards[i].Expression = g.Expression
+			}
+			if g.Source != nil {
+				if guards[i].Source == nil {
+					guards[i].Source = g.Source
+				} else {
+					guards[i].When = appendContributor(guards[i].When, g.Source.Pattern)
+				}
+			}
+			return guards
+		}
+	}
+	return append(guards, g)
+}
+
+func appendContributor(when, contributor string) string {
+	if when == "" {
+		return "+" + contributor
+	}
+	return when + ";+" + contributor
+}
