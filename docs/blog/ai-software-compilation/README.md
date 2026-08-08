@@ -9,7 +9,7 @@
 1. [AI 把代码写快了，为什么软件交付并没有同样变快？](01-ai-writes-code-faster.md)
 2. [企业真正购买的不是代码，而是一套业务秩序](02-business-order-is-the-asset.md)
 3. [为什么 DDD、MDA 和低代码都没有完成这件事？](03-what-ddd-mda-low-code-left-open.md)
-4. [如果业务是源代码，软件应该怎样被“编译”出来？](04-how-to-compile-business.md)
+4. [如果业务知识是长期资产，软件工程应该怎样重新组织？](04-how-to-compile-business.md)
 5. [可行性不靠口号：一个业务规则怎样穿过整个系统？](05-one-rule-through-the-stack.md)
 6. [企业软件真正可复用的不是组件，而是业务模式](06-reuse-business-patterns.md)
 7. [AI 应该放在软件生产链的什么位置？](07-where-ai-belongs.md)
