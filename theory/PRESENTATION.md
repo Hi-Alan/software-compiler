@@ -157,6 +157,7 @@ flowchart LR
 3. 「独立 list API」若只是同一资源的只读投影变体，应表现为 Backend IR 中的 projection（或等价构造），由视图绑定推导；若引入新的业务能力，则属于业务/ Pattern 变更，不是呈现变更。
 4. **错误目标**是「Presentation 永远不影响后端」；**正确目标**是依赖感知的增量编译——仅重编译 DP 变化所触及的前后端切片（见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
 5. 关联模型以**受约束 Include**进入 DP，禁止无界图展开；聚合/新指标若 BIR 未声明，不得 silently 当成布局变更。
+6. **对外/中间件对接 API** 不属于 PS/DP；与 DP 是契约投影兄弟，归属 Declared Service / Integration（见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
 
 实现与 conformance 属 [appendix-b X6](../spec/appendix-b-open-decisions.md) 及后续开放问题；本节先定责，避免把 Policy 写进 PS 语法。
 
@@ -306,7 +307,7 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 |------|------|
 | [BOSE](BOSE.md) | 呈现变更是第四类变更；原则「语义稳定、呈现独立」；PS 是可版本化的产品资产 |
 | [BCT](BCT.md) | PS 是 Lower 前的并列输入；经 DP 驱动 Backend projection 而不污染 BIR |
-| [DATA-PROJECTION](DATA-PROJECTION.md) | 信息需求的派生中间态；关联 Include、变更分类、增量编译 |
+| [DATA-PROJECTION](DATA-PROJECTION.md) | 信息需求的派生中间态；关联 Include、变更分类、增量编译；**§5** 划清与 Integration Contract 的兄弟关系 |
 | [BM-SPEC](BM-SPEC.md) / [spec/](../spec/) | PS **不在** BM Spec 规范性范围内；BM Spec 仅澄清边界并标注 hints 过渡 |
 | [AAC](AAC.md) | AI 可提案 PS 增量与 Interaction Pattern 选型，须经与人手写相同的 Validate |
 | [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 [INTERACTION](INTERACTION.md) |

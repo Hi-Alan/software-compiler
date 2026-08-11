@@ -43,7 +43,7 @@ BCT 管线的扩展输入（非第四理论，而是机制层并列规格）：
 |------|------|-----------|
 | [Presentation Spec](PRESENTATION.md) | 产品呈现规格 | 信息如何组织？视图如何声明消费？ |
 | [Interaction Pattern](INTERACTION.md) | 呈现侧交互模式库 | 交互壳如何 Pattern 化且与业务 Pattern 分库？ |
-| [Data Projection](DATA-PROJECTION.md) | 信息需求派生中间态 | 页面需要什么数据？如何同步前后端契约？ |
+| [Data Projection](DATA-PROJECTION.md) | 信息需求派生中间态 | 页面需要什么数据？如何同步前后端？与集成对接如何分仓？ |
 
 理论层之下有两份互补文档：
 
@@ -130,7 +130,8 @@ MDA 的四个致命伤，以及本学派的对应回答：
 | Target IR | 面向一类平台的可移植技术表示，不含具体框架词法 | BCT |
 | Presentation Spec | 与 BIR 并列的呈现规格：视图、列序、组合列、强调档位；只引用 BIR 符号；可绑定 Interaction Pattern；可声明信息需求 | BCT / [PRESENTATION](PRESENTATION.md) |
 | Interaction Pattern | 呈现侧可执行交互模式（页壳/向导/抽屉等）；与 POEA 业务 Pattern 分库 | [INTERACTION](INTERACTION.md) |
-| Data Projection | 由 PS 消费声明派生的信息需求图；经授权裁剪后 Lower 到前后端数据契约；非第三业务源 | BCT / [DATA-PROJECTION](DATA-PROJECTION.md) |
+| Data Projection | 由 PS 消费声明派生的信息需求图；经授权裁剪后 Lower 到前后端数据契约；非第三业务源；**不是**对外集成口 | BCT / [DATA-PROJECTION](DATA-PROJECTION.md) |
+| Integration Contract | 对外/中间件对接契约（常经 Declared Service）；与 Data Projection 同族兄弟、分仓，禁止写入 Presentation | [BM-SPEC](BM-SPEC.md) §3 / [DATA-PROJECTION §5](DATA-PROJECTION.md) |
 | Compiler Pass | IR → IR 的变换，编译管线的组成单元 | BCT |
 | Renderer | Target IR → 代码的最后一步，唯一允许出现框架词法的层 | BCT |
 | Pattern | 可参数化、可组合、可执行的**业务**模式，语言级一等公民（不含 UI 交互壳） | POEA |

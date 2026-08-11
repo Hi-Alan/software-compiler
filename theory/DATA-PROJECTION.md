@@ -50,10 +50,15 @@ Business IR          ←── 业务语义真相（含关系与权限）
       │
       ├── Business Semantics（规则 / 动作 / 授权）
       │
+      ├── Domain API（默认资源，跟实体/关系走）
+      │
+      ├── Integration Contract / Declared Service
+      │         ↑ 对外/中间件对接（§5）；非 Presentation 子类
+      │
 Presentation Spec    ←── 人写：信息架构 + 交互绑定 +（未来）受约束 include
       │
       ↓  Derive Data Projection（确定性 Pass）
-Data Projection      ←── 派生：信息需求图（非第三业务源）
+Data Projection      ←── 派生：人机界面信息需求图（非第三业务源）
       │
       ├──────────────┬──────────────┐
       ↓              ↓              ↓
@@ -117,12 +122,48 @@ v0 实现范围仍以「单实体字段消费集」为主（见 PRESENTATION §3
 |------|--------|------|-----|
 | **Domain API** | 高；跟实体/关系走 | BIR → Backend TIR 默认资源 | `GET /customers/{id}`、`GET /customers/{id}/contacts` |
 | **Query / View 组合** | 随 DP 变；可缓存/可内联 | DP → Backend TIR projection / BFF / 多请求编排 | `customer.detail.default` 对应的组合读取 |
+| **Integration API** | 高；跟对接契约走 | Integration Spec / Declared Service → Backend TIR | Partner webhook、ERP 同步、中间件适配口 |
 
-Compiler 选择实现（eager load、多查询、BFF、GraphQL 等）属 Target / Renderer 策略；**DP 只描述需求，不描述 HTTP 词法**。
+Compiler 选择实现（eager load、多查询、BFF、GraphQL 等）属 Target / Renderer 策略；**DP 只描述人机界面需求，不描述 HTTP 词法**。对外对接见 §5，不得用「又一个 Presentation」冒充。
 
 ---
 
-## 5. 呈现变更的细分（Change Classifier）
+## 5. 契约投影家族：DP 与系统/中间件对接
+
+与外部系统、中间件对接所需的 API，**结构上**与 Data Projection 同属「从 BIR 派生的契约投影」——都是受约束切片、都 Lower 成可调用合同、都不是业务真相本身。  
+但 **MUST NOT** 理解成「Presentation 里的一种特殊 Data Projection」。
+
+```text
+BIR（业务真相）
+ ├── Domain API                 ← 默认资源（对内稳定）
+ ├── Data Projection            ← 由 PS 派生，服务人机界面
+ └── Integration Contract       ← 对外/中间件；与 DP 是兄弟，不是子类
+       （Declared Service 等）
+```
+
+| | Data Projection（本文） | Integration Contract |
+|--|-------------------------|----------------------|
+| 驱动者 | 产品页要看什么 | 集成方要交换什么 |
+| 半衰期 | 常随 UI 改版抖动 | 常需稳定、版本化、契约冻结 |
+| 消费者 | 本系统 Frontend | 外部系统、MQ、BFF、Partner |
+| 授权模型 | 终端用户权限裁剪 | 服务账号、签名、幂等、重试 |
+| 变更审计 | 呈现 diff（可连带 Backend 投影） | 集成 / 业务能力变更 |
+| 主要载体 | PS → DP（派生） | Declared Service / 未来 Integration Spec；实现在 Target |
+
+**读模型、查询组合**可与 DP **同构**（都是投影图），但作者应是 Integration / Query 能力规格，**不是** Presentation。  
+**写操作、事件、回调、批同步**更接近 [BM-SPEC §3](BM-SPEC.md) 的 **Declared Service**（副作用、幂等、`effects`），不是「页面需要哪些字段」。
+
+**禁止把对接 API 写进 PS/DP 的理由：**
+
+1. 呈现迭代会牵动对外 SLA 与契约版本；
+2. 集成工程师被迫编辑 Presentation，角色边界崩塌；
+3. 违反 [BOSE](BOSE.md)「语义稳定、呈现独立」——短半衰期呈现与长半衰期集成锁死。
+
+一句话：对接 API 与 DP 是**同一家族的契约投影**，但是 **Presentation 的兄弟**，不是 Presentation 的子类。
+
+---
+
+## 6. 呈现变更的细分（Change Classifier）
 
 「改了 Presentation」不等于「只改前端」。Compiler Pass（设计意图）应对 PS diff 分类：
 
@@ -134,37 +175,40 @@ Compiler 选择实现（eager load、多查询、BFF、GraphQL 等）属 Target 
 | **Data Projection** | 同实体多露字段；加 `includes` | Backend + Frontend |
 | **Query / Aggregation** | 月趋势、未入库指标 | 常需业务能力或 Escape；不可假装纯呈现 |
 | **Business Rule** | 改审批阈值、权限 | BIR（非 PS） |
+| **Integration** | Partner 字段映射、webhook | Integration Spec / Service（**非** PS） |
 
 **错误目标：**「Presentation 改动永远不影响后端。」  
 **正确目标：**「Presentation 可自然提出信息需求；Compiler 做依赖分析，只重编译受影响的 Backend / Frontend 切片。」——即 **Dependency-aware Incremental Compilation**（见 [BCT](BCT.md) §2.3 增补）。
 
-这与 [BOSE 推论 3](BOSE.md) 的「呈现变更」不矛盾：呈现变更仍由产品改 PS 发起；其中触发 DP 变化的子集，审计上仍标为呈现发起，但管线影响面包含 Backend 投影。
+这与 [BOSE 推论 3](BOSE.md) 的「呈现变更」不矛盾：呈现变更仍由产品改 PS 发起；其中触发 DP 变化的子集，审计上仍标为呈现发起，但管线影响面包含 Backend 投影。集成变更另案审计，不得混进呈现 diff。
 
 ---
 
-## 6. 与既有理论的关系
+## 7. 与既有理论的关系
 
 | 理论 | 关系 |
 |------|------|
 | [BOSE](BOSE.md) | 支撑「语义稳定、呈现独立」；呈现 diff 可分离，但允许合法的后端投影连带 |
 | [BCT](BCT.md) | DP 为 Lower 前派生态；确定性、词法边界同 BCT |
-| [PRESENTATION](PRESENTATION.md) | PS 声明消费 /（未来）include；DP 物化需求；PS 文件不写框架 Resource |
+| [PRESENTATION](PRESENTATION.md) | PS 声明消费 /（未来）include；DP 物化需求；PS 文件不写框架 Resource，也不写对外集成口 |
 | [INTERACTION](INTERACTION.md) | 跨槽关系改的是交互语义；若效应引入新数据需求，仍经 DP |
 | [POEA](POEA.md) | 业务 Pattern 构造 BIR；不负责页面信息图 |
+| [BM-SPEC](BM-SPEC.md) | 外部集成属 Declared Service / Capability Registry；与 DP 分仓（§5） |
 | Capability IR | 同为派生中间态；CapIR←Pattern，DP←Presentation |
 
 ---
 
-## 7. 开放问题
+## 8. 开放问题
 
 1. **PS 词法**：`includes` / `projection` 是进 PS v1，还是仅编译器内部从组合组件参数推导？
 2. **DP 是否落盘**：仅内存、还是 `*.projection.json` 供增量与诊断？
 3. **与 list/form 多视图**：同一实体多 view → 多 DP；共享 Domain API 如何去重。
 4. **聚合查询**：分析仪表是否永久 Escape / 业务投影，还是未来「Query Pattern」分仓。
 5. **增量编译粒度**：按 app / entity / view / endpoint 的失效图（需要 provenance，已有 SourceRef 基础）。
+6. **Integration Spec**：是否需要与 PS 并列的人写规格（只声明对外契约形状），抑或仅靠 Declared Service + Target 绑定即可；与 DP 的共享「投影图」代数如何复用而不合并命名空间。
 
 ---
 
-## 8. 一句话
+## 9. 一句话
 
-**Presentation 提出信息需求；Data Projection 把需求变成可分析的数据图；授权裁剪后 Lower 到前后端契约——产品可独立迭代体验，Compiler 负责同步真正受影响的运行结构，而不是假装 UI 与 API 永不耦合。**
+**Presentation 提出人机信息需求；Data Projection 把需求变成可分析的数据图并同步前后端；对外/中间件对接走 Integration Contract（Declared Service 等）——与 DP 同族兄弟、分仓演进，禁止塞进 Presentation。**

@@ -112,6 +112,8 @@ UML 死于"再往元模型加一个概念"的循环。防守规则：**任何新
 
 **立场**：表达力不足是常态而非失败。缺口不只出现在表达式里，也出现在系统内部非常规的 **Service** 能力上（发短信、调支付、生成 PDF、同步外部 ERP、领域特有的对账服务……）。解决形态不是把 Kernel 做大，而是提供统一的**能力注册与发现机制**——**系统不关心实现，但必须关心契约、清单与用法**，以便编译器提前识别，并让用户在模型的其他环节引用。
 
+与人机界面的 [Data Projection](DATA-PROJECTION.md) 对照：对外/中间件对接所需的 API 与 DP **同属契约投影家族**，但是 **Presentation 的兄弟，不是子类**——读模型可复用「投影图」代数，写/事件/回调走 Declared Service；**禁止**把 Partner 契约写进 Presentation Spec（详见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
+
 成熟先例：SQL UDF / Stored Procedure、OSGi / SPI 服务发现、Salesforce Apex + Platform Events、Kubernetes CRD + API discovery。本体系把同类思想收进 Business Model 的 Escape 层。
 
 ### 3.1 两类能力：Function 与 Service
