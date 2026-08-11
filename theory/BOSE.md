@@ -38,12 +38,21 @@ BOSE 建立在三条公理之上。公理不被证明，但可以被经验反驳
 |---------|--------|---------|
 | 业务变更 | Business Model / BIR | Business Engineer |
 | 模式变更 | Pattern 库 | Compiler Engineer |
-| **呈现变更** | **[Presentation Spec](PRESENTATION.md)** | 产品 / UX |
+| **呈现变更** | **[Presentation Spec](PRESENTATION.md)**（可绑定 [Interaction Pattern](INTERACTION.md)） | 产品 / UX |
 | 技术变更 | Target / Renderer / 主题 | 前端 / 平台 |
 
-呈现变更回答「信息如何组织与强调」，不改业务规则；其 diff 应可与业务 diff 分离审查。传统开发把四类混在同一个 PR 里，这是 code review 难以回答「业务是否还是原来那套」的原因。
+呈现变更回答「信息如何组织、如何交互与强调」，不改业务规则；其 diff 应可与业务 diff 分离审查。传统开发把四类混在同一个 PR 里，这是 code review 难以回答「业务是否还是原来那套」的原因。
 
-**推论 4（角色演化）：** 程序员的工作重心从实现业务转向两个方向——设计业务（Business Engineer：建模、审计、演进 Business Model）与建设编译器（Compiler Engineer：Pattern、Target、Pass）。产品侧则通过 Presentation Spec 演进信息架构，而不必改业务源。这不是「取代程序员」，而是把重复实现与呈现拧绳拆开，如同编译器出现后汇编程序员的演化。
+呈现变更的**管线影响面**仍可细分（Layout / Component / Interaction / Data Projection / Query）——详见 [DATA-PROJECTION §5](DATA-PROJECTION.md)。其中仅 Layout/皮肤类应只触 Frontend；引入新字段消费或关联 Include 时，Compiler MUST 经 Data Projection 同步 Backend 投影。**「呈现永远不影响后端」不是正确目标**；正确目标是依赖感知的增量重编译。
+
+**推论 3′（语义稳定、呈现独立）：**
+
+> **Semantic Stability, Presentation Independence**  
+> 业务语义保持稳定，表现层可以独立演进。
+
+同一 Business Model 可对应多套 Presentation（桌面管理端、移动端、嵌入控件、Agent UI），而不复制业务源。该原则与推论 3 配套：独立演进的是 PS / Interaction / 主题；业务真相仍只有一份 BIR。
+
+**推论 4（角色演化）：** 程序员的工作重心从实现业务转向两个方向——设计业务（Business Engineer：建模、审计、演进 Business Model）与建设编译器（Compiler Engineer：Pattern、Target、Pass）。产品侧则通过 Presentation Spec（及 Interaction Pattern 选型）演进信息架构与操作流，而不必改业务源。字段→语义组件→技术控件的映射属呈现/Target 侧，不进入 Business Model。这不是「取代程序员」，而是把重复实现与呈现拧绳拆开，如同编译器出现后汇编程序员的演化。
 
 ---
 
@@ -67,6 +76,7 @@ BOSE 对具体工程实践的约束，按优先级排列：
 3. **Determinism at the Core**：从 Business Model 到软件的路径必须确定、可重放（这条原则在 [BCT](BCT.md) 中形式化，在 [AAC](AAC.md) 中界定 AI 的位置）。
 4. **Open Artifacts**：Business Model、IR、Pattern 一律为开放文本格式，可版本化、可 diff、可审计。
 5. **Escape with Honesty**：模型覆盖不了的部分明确标注为手写扩展，纳入统计（见 §6 的 20% 红线），而不是悄悄混入生成物。
+6. **Semantic Stability, Presentation Independence**：业务语义稳定沉淀；Presentation / Interaction / 主题可独立演进（推论 3′）。呈现提出的信息需求由 [Data Projection](DATA-PROJECTION.md) 同步运行结构，禁止把业务规则搬进 PS。
 
 ---
 

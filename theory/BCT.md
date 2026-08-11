@@ -17,20 +17,24 @@ flowchart TD
     BIR["Business IR<br/>（规范化机器表示，技术无关）"]
     PS["Presentation Spec<br/>（信息架构与可移植呈现语义）"]
     IP["Interaction Pattern Expand<br/>（页壳 / 步骤 / 槽位）"]
+    DP["Data Projection<br/>（派生：信息需求图）"]
     TIR["Target IR<br/>（Backend + Frontend，按 Target 类别）"]
     CODE["Code / Schema / Config<br/>（编译产物）"]
 
     BM -->|Parse + Normalize| BIR
     BIR -->|"Pattern Expansion / Enrichment / Validation<br/>（Compiler Passes）"| BIR
     BIR -->|symbol table| PS
-    BIR -->|Lowering| TIR
-    PS -->|"Presentation Lower<br/>（overlay Frontend IR）"| TIR
+    BIR -->|auth crop| DP
+    PS -->|Derive| DP
     PS -->|bind| IP
     IP -->|page shell overlay| TIR
+    PS -->|"Presentation Lower<br/>（overlay Frontend IR）"| TIR
+    BIR -->|Lowering| TIR
+    DP -->|Backend / Frontend data contracts| TIR
     TIR -->|Renderer| CODE
 ```
 
-Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR **并列**的编译输入，只影响 Frontend Target IR 的呈现投影，不进入 Backend IR，也不属于 BM Spec Kernel。视图可绑定 [Interaction Pattern](INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）；Expand 写入 Frontend IR 页壳。完整定义见 [PRESENTATION.md](PRESENTATION.md)、[INTERACTION.md](INTERACTION.md)。
+Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR **并列**的编译输入，不属于 BM Spec Kernel。PS 的 Frontend overlay 写入 Frontend Target IR；PS 声明的信息需求经 **[Data Projection](DATA-PROJECTION.md)** 派生后，可驱动 Backend 投影 / Query 形状（**不把 PS 词法写入 Backend IR，也不把 DP 写入 BIR**）。视图可绑定 [Interaction Pattern](INTERACTION.md)（呈现侧分库，不进 POEA 业务六族）；Expand 写入 Frontend IR 页壳。完整定义见 [PRESENTATION.md](PRESENTATION.md)、[INTERACTION.md](INTERACTION.md)、[DATA-PROJECTION.md](DATA-PROJECTION.md)。
 
 与程序语言编译器的严格对应：
 
@@ -40,8 +44,9 @@ Dual IR 不变：Business IR 与 Target IR 分离。Presentation Spec 是与 BIR
 | AST → IR | Business IR | `internal/bir/` |
 | （无直接对应；近似于独立的 UI 规格输入） | Presentation Spec | `schemas/presentation.spec.schema.yaml`、`examples/crm/presentation.yaml`（`presentation.x6` 已接线） |
 | （无直接对应；UI 交互壳模式库） | Interaction Pattern | [INTERACTION.md](INTERACTION.md)（**词表就绪；schema / Expand 未接线**） |
+| （无直接对应；近似于需求驱动的数据形状分析） | Data Projection | [DATA-PROJECTION.md](DATA-PROJECTION.md)（**理论就位；Pass 未接线**；今日近似为视图字段消费集） |
 | 优化与分析 Pass | Enrichment / Validation / AI Pass | `internal/pass/` |
-| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay → Frontend IR | `internal/pass/`（核心 Lower）+ `internal/presentation/`（`presentation.x6`）；Interaction 待接线 |
+| Lowering（如 LLVM IR → MIR） | Business IR → Target IR；PS overlay → Frontend IR；DP → 投影形状 | `internal/pass/`（核心 Lower）+ `internal/presentation/`（`presentation.x6`）；Interaction / 完整 DP 待接线 |
 | Backend / CodeGen | Renderer | `internal/render/` + `templates/` |
 | 目标平台（x86/ARM） | Laravel / Vue / Spring / Flutter… | `--backend` / `--frontend` |
 
@@ -97,7 +102,9 @@ Pass 的组织遵循两条纪律：**每个 Pass 单一职责**；**Pass 之间�
 
 双 IR 通过引入中间层切断这个增长：Business IR 只随**业务表达力**增长，Target IR 只随**平台类别**（backend/frontend/mobile…）增长，具体框架差异被压到 Renderer 的模板里。三层各自的变化频率与变化原因不同——这是关注点分离在编译器架构上的直接应用。
 
-Presentation Spec 不破坏双 IR：它不引入第三套「业务 IR」，只为 Frontend Lower 提供**呈现 overlay**。产品改版改 PS；业务规则改 BIR；换控件库改 Renderer——三者解耦（见 [PRESENTATION.md](PRESENTATION.md) §3）。
+Presentation Spec 不破坏双 IR：它不引入第三套「业务 IR」，只为 Frontend Lower 提供**呈现 overlay**，并经 **Data Projection** 向 Backend 提供**可分析的信息需求**（派生中间态，类比 Capability IR）。产品改版改 PS；业务规则改 BIR；换控件库改 Renderer——三者解耦（见 [PRESENTATION.md](PRESENTATION.md) §3、[DATA-PROJECTION.md](DATA-PROJECTION.md)）。
+
+**Dependency-aware Incremental Compilation（设计目标）：** 对 PS / Interaction / DP 的 diff 做变化分类（Layout vs Data Projection vs Query vs Business），只失效真正受影响的 Target 切片。确定性重编译是正确性前提；增量是工程优化，不得牺牲 L2 投影一致性。
 
 **Target IR 的可移植性判据**：同类别的两个框架（如 Laravel 与 Spring）应共享同一份 Target IR，只更换 Renderer。若接入新框架需要修改 Target IR schema，说明该 schema 中混入了框架词法，应当上收或下推。PS 中的 `emphasis` / `compose` 必须保持可移植语义，由各 Frontend Renderer 映射，不得写成框架专名。
 

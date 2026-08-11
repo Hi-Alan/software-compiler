@@ -7,11 +7,23 @@
 >
 > Neither should impersonate the other.
 
-Presentation Spec（以下简称 **PS**）是学派在 [BCT](BCT.md) 管线上的**扩展编译输入**：在 Business IR 已确立业务语义之后，用一份独立的、可 diff 的规格描述**信息架构与可移植呈现语义**，再经 Lower 合并进 Frontend Target IR。
+**定义句（规范意图）：** Presentation is a **projection** of Business Model, not an extension of Business Model.
+
+Presentation Spec（以下简称 **PS**）是学派在 [BCT](BCT.md) 管线上的**扩展编译输入**：在 Business IR 已确立业务语义之后，用一份独立的、可 diff 的规格描述**信息架构与可移植呈现语义**，再经 Lower 合并进 Frontend Target IR；其声明的字段/关联消费经 [Data Projection](DATA-PROJECTION.md) 派生后，可驱动 Backend 投影形状。
 
 PS **不是** BM Spec Kernel 的一部分，也**不是** BIR 的子树。它与 BIR 并列；只引用 BIR 已声明的符号。
 
 PS **也不是**完整 UI 设计系统，更不是安全边界：藏列不等于授权；交互壳与皮肤另有归属（见 §2–§3）。
+
+在完整产品页上，PS 宜理解为：
+
+```text
+Presentation ≈ Information Requirements（声明）
+             + Layout / 信息架构
+             + Interaction 绑定
+```
+
+「需要什么数据」的**物化与前后端同步**交给 Data Projection（派生中间态），不在 PS 里手写 API。
 
 面向页面作者的操作流程、参数责任与完成标准见
 [呈现层完成指南](../docs/presentation-authoring-guide.md)。
@@ -107,36 +119,44 @@ Renderer            →  具体控件与皮肤
 - **必要**（核心闭环）：`list-page`、`form-page`、`detail-page`、`empty-state`、`modal`。
 - **可选**（按需升格）：`drawer`、`tabs`、`wizard`、`batch-bar`、`filter-bar`、`split-pane`、`inline-edit`。
 - 三层表达：**原子壳**（单组件/壳）→ **页面组合**（受控半成品页模板，如 `filtered-list-page` / `master-detail-editor`）→ **跨槽关系**（组件间联动，如 `filter-linkage` / `conditional-reveal` / `derived`）。候选目录可厚，Registry（原子层 + 受控组合层）须瘦；禁止开放页面编排 DSL；ad-hoc 组合名（如 `drawer-edit`）不立名，受控组合层 Name 例外。
-- MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走 Escape（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导。
+- MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走 Escape（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导；关联 Include 与完整 Data Projection 见 [DATA-PROJECTION](DATA-PROJECTION.md)。
+- **字段 → 组件**：`enum` → 语义控件（Select）→ Target 控件（TDesign Select）属呈现/Target 映射，不进入 Business Model。
 
 ---
 
-## 3. View 与 API 投影
+## 3. View、Data Projection 与 API 投影
 
-产品视图常常「看起来像只改 UI」，却要求后端响应形状变化：列表只要公开字段、详情要完整字段、无权限者不得在 JSON 里看到成本价。这类需求**部分**由 PS 触发，但**责任必须拆开**。
+产品视图常常「看起来像只改 UI」，却要求后端响应形状变化：列表只要公开字段、详情要完整字段、无权限者不得在 JSON 里看到成本价；详情页还可能需要关联联系人/最近订单。这类需求**部分**由 PS 触发，但**责任必须拆开**。
+
+权威展开：[Data Projection](DATA-PROJECTION.md)。
 
 ```mermaid
 flowchart LR
-    PS["PS: field consumption"]
+    PS["PS: consumption / includes"]
+    DP["Data Projection<br/>派生信息需求"]
     BIR["BIR: field-security"]
     BE["Backend IR: projection"]
     FE["Frontend IR: pages"]
     PS --> FE
-    PS -->|"consumption set"| BE
+    PS --> DP
+    DP -->|"shape ∩ auth"| BE
     BIR -->|"auth truth"| BE
 ```
 
 | 问题 | 真相所在 | 说明 |
 |------|----------|------|
-| 本视图**打算展示**哪些字段？ | **PS**（字段消费集） | list `columns` / form `fields` / compose `parts` 的并集 |
-| 主体**是否被授权**看见某字段？ | **BIR**（权限族，如未来 `field-security`） | 见 [POEA](POEA.md) 权限族；PS MUST NOT 定义「谁能看」 |
-| API **实际返回**什么形状？ | **Backend Target IR**（projection / resource shape） | Lower 时由「视图消费集 ∩ 授权可见集」**推导**；不是 PS 里手写 DTO |
+| 本视图**打算展示**哪些字段/关联切片？ | **PS**（消费声明） | list `columns` / form `fields` / compose `parts`；未来受约束 `includes` |
+| 编译单元**实际需要**什么数据图？ | **Data Projection**（派生） | 由 PS 物化；可诊断、可增量失效 |
+| 主体**是否被授权**看见某字段？ | **BIR**（权限族，如未来 `field-security`） | 见 [POEA](POEA.md) 权限族；PS/DP MUST NOT 定义「谁能看」 |
+| API **实际返回**什么形状？ | **Backend Target IR**（projection / resource shape） | Lower 时由「DP ∩ 授权可见集」**推导**；不是 PS 里手写 DTO |
 
 **推论：**
 
 1. **前端藏列、API 仍回全文** = 架构缺陷（安全假象）。接线后编译器 SHOULD 自动投影，或至少诊断「页面消费集与 endpoint 投影不一致」。
-2. PS **可以驱动** Backend 投影需求（虚线：consumption set → Backend IR），但 PS **文件本身**不包含 Backend IR、不写 `JsonResource` / Policy 类名。
+2. PS **可以驱动** Backend 投影需求（经 DP），但 PS **文件本身**不包含 Backend IR、不写 `JsonResource` / Policy 类名。
 3. 「独立 list API」若只是同一资源的只读投影变体，应表现为 Backend IR 中的 projection（或等价构造），由视图绑定推导；若引入新的业务能力，则属于业务/ Pattern 变更，不是呈现变更。
+4. **错误目标**是「Presentation 永远不影响后端」；**正确目标**是依赖感知的增量编译——仅重编译 DP 变化所触及的前后端切片（见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
+5. 关联模型以**受约束 Include**进入 DP，禁止无界图展开；聚合/新指标若 BIR 未声明，不得 silently 当成布局变更。
 
 实现与 conformance 属 [appendix-b X6](../spec/appendix-b-open-decisions.md) 及后续开放问题；本节先定责，避免把 Policy 写进 PS 语法。
 
@@ -144,12 +164,13 @@ flowchart LR
 
 ## 4. 管线位置与 Lower 合并
 
-Dual IR（Business IR → Target IR）不变。Frontend 一侧增加 PS overlay；Backend 一侧可在 Lower 时消费「视图消费集」以推导投影（不把 PS 词法写入 Backend IR）。
+Dual IR（Business IR → Target IR）不变。Frontend 一侧增加 PS overlay；Backend 一侧经 **Data Projection** 消费信息需求以推导投影（不把 PS 词法写入 Backend IR；DP 亦不写入 BIR）。
 
 ```mermaid
 flowchart TB
     BIR["Business IR"]
     PS["Presentation Spec"]
+    DP["Data Projection"]
     BE["Backend Target IR"]
     FE["Frontend Target IR"]
     RND["Renderer"]
@@ -158,7 +179,9 @@ flowchart TB
     BIR -->|symbol table| PS
     BIR -->|Lower default projection| FE
     PS -->|Lower presentation overlay| FE
-    PS -->|"consumption set for projection"| BE
+    PS -->|Derive| DP
+    BIR -->|auth crop| DP
+    DP -->|projection shape| BE
     BE --> RND
     FE --> RND
 ```
@@ -167,7 +190,8 @@ flowchart TB
 |------|------|------|
 | Validate BIR | Business IR | 良构 BIR |
 | Validate PS | PS + BIR 符号表 | 良构 PS（或 Diagnostics） |
-| Lower Backend | BIR (+ Enrichment) +（可选）视图消费集 | Backend Target IR（含推导的 projection） |
+| Derive DP | PS 消费声明 + BIR 符号/授权 | Data Projection（可诊断） |
+| Lower Backend | BIR (+ Enrichment) +（可选）DP | Backend Target IR（含推导的 projection） |
 | Lower Frontend (default) | BIR | Frontend Target IR 初稿 |
 | Presentation Lower | PS + 初稿 | 覆盖/增强 pages（列序、compose、emphasis） |
 | Render | Target IR | 代码 |
@@ -271,6 +295,8 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已由 RFC-0010（X6）收口（scope-bounded）。**
 7. **Target-local presentation profile**——是否允许并行文件（如 `presentation.mobile.yaml`）；v0 不做，仅登记。
 8. **接线与 Frontend IR 扩展**——已由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（X6，scope-bounded）收口；`compose` / `emphasis` 及 Interaction Pattern Expand 见该 RFC §6.3。
+9. **关联 Include → Data Projection**——受约束 `includes` 词法、depth 上限、Domain vs Query API 策略；见 [DATA-PROJECTION §7](DATA-PROJECTION.md)。
+10. **呈现 diff 分类器**——Layout / Interaction / DP / Query 的自动分类与增量失效图；见 [DATA-PROJECTION §5](DATA-PROJECTION.md)。
 
 ---
 
@@ -278,8 +304,9 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 | 理论 | 关系 |
 |------|------|
-| [BOSE](BOSE.md) | 呈现变更是第四类变更；PS 是可版本化的产品资产，半衰期通常短于业务、长于框架皮肤 |
-| [BCT](BCT.md) | PS 是 Lower 前的并列输入；确定性与词法边界纪律同 BCT；可驱动 Backend projection 推导而不污染 BIR |
+| [BOSE](BOSE.md) | 呈现变更是第四类变更；原则「语义稳定、呈现独立」；PS 是可版本化的产品资产 |
+| [BCT](BCT.md) | PS 是 Lower 前的并列输入；经 DP 驱动 Backend projection 而不污染 BIR |
+| [DATA-PROJECTION](DATA-PROJECTION.md) | 信息需求的派生中间态；关联 Include、变更分类、增量编译 |
 | [BM-SPEC](BM-SPEC.md) / [spec/](../spec/) | PS **不在** BM Spec 规范性范围内；BM Spec 仅澄清边界并标注 hints 过渡 |
 | [AAC](AAC.md) | AI 可提案 PS 增量与 Interaction Pattern 选型，须经与人手写相同的 Validate |
 | [POEA](POEA.md) | **业务** Pattern 展开 BIR 构造；**字段级可见性是权限族，不是 PS**；**Interaction Pattern 不在 POEA 六族**，见 [INTERACTION](INTERACTION.md) |
@@ -290,4 +317,4 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 ## 9. 一句话
 
-**业务模型完成后，用 Presentation Spec 规划信息组织，用 Interaction Pattern（原子壳 / 页面组合层 / 跨槽关系）收敛交互壳与组件间联动；用 Frontend Target IR 承载可移植呈现语义；用 Backend 投影兑现 API 形状；权限真相留在 BIR；用 Renderer 兑现控件与皮肤——少 Escape、保一致性，且不把 UI 或安全假象写进业务源。**
+**业务模型完成后，用 Presentation Spec 规划信息组织与信息需求声明，用 Interaction Pattern 收敛交互壳与组件联动，用 Data Projection 物化数据图并同步前后端契约；权限真相留在 BIR；用 Renderer 兑现控件与皮肤——模型可稳、产品可独迭代，且不把 UI 或安全假象写进业务源。**
