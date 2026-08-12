@@ -117,7 +117,7 @@ Salesforce 公式语言（SF-10~15）+ Workday Calculated Field（WD-10~13）双
 
 ## 5. 知识承载形态的横向结论
 
-| | Odoo（元模型驱动） | ERPNext（模型即数据） | Dolibarr（代码驱动） | Pipedrive（配置驱动） | Salesforce（平台声明分层） | ServiceNow（配置即数据 + 脚本） | Workday（纯配置、逃生舱外置） | Infor/Epicor（元模型平台 vs 代码+扩展层） |
+| | Odoo（元模型驱动） | ERPNext（模型即数据） | Dolibarr（代码驱动） | Pipedrive（配置驱动） | Salesforce（平台声明分层） | ServiceNow（配置即数据 + 脚本） | Workday（纯配置、扩展实现外置） | Infor/Epicor（元模型平台 vs 代码+扩展层） |
 |---|---|---|---|---|---|---|---|---|
 | 业务知识存放 | ORM 元数据 | DocType 文档（运行时可改） | PHP 类 + SQL | 厂商代码 + 租户配置 | SObject 元数据 + 声明规则 + Apex | sys_dictionary + BR/ACL 脚本 | 租户配置（BP/计算字段），零租户代码 | Infor：Mongoose 元数据；Epicor：C# BO + BPM/UD 扩展层 |
 | 表达力上限 | 高（任意 Python） | 高（Server Script） | 高（直接写代码） | 低（实体拓扑锁死） | 高（Apex + limits） | 高（JavaScript 全栈可挂） | 租户内低（表达力刻意封顶），出租户高 | 高（C#），但扩展链路能力不均（EP-01/12） |
@@ -134,6 +134,6 @@ BM 路线的定位（更新）：**取 Odoo/ERPNext 的元模型可分析性、S
 3. **需要专项 RFC 的裁决**（每个附本语料证据）：G1（九系统定论级，含「原生 vs 后补」核心对照）、G2（八系统定论级，含挂点轴与事务语义）、G13（实体继承，新）、G14（时态数据模型，新，域扩张的前置裁决）、G15（过账序/倒签，ledger；[RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` 已划界）、G3（多角色，与 G13 划界）、G10（实例级授权）、ownership 内建与否（SF-06 / X3）。**已关闭：** 关系属主强度（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) `accepted`）、权限组合代数（[RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) `accepted`）。
 
 **新增裁决（草案）：** `i18n` / localization 落点——非独立 Pattern，按拆分落点：内容 i18n 进 Kernel（`localized_string` 字段类型 + `lookup.display_i18n` / `code_field`），结构标签 i18n 进 Presentation / Target 层消息目录；与 `enum` / `lookup` / `reference` 协调矩阵见 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft`。`multi-company`（多组织/租户）由定论级候选升级为正式 Pattern 候选，与访问轴 `org-scope`/`sharing`/`rbac` 正交（RFC-0001）；提案见 [RFC-0006](../docs/rfcs/RFC-0006-multi-company-tenancy.md) `draft`。
-4. **逃生舱占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（逃生舱 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
+4. **模型外扩展占比观察更新**：九系统 + ledger 专项合计约 **198** 条证据行；各系统小结 Escape 合计约 **17–19** 条（~9–10%；复合「Escape + Gap」行按口径不重复计入）。Gap 主题现含 G15；定论级的 G1/G2 都有明确声明式去向。命题 1（模型外扩展占比 < 20%）继续乐观；Workday 样本额外提供「租户内零代码商业可行」的存在性证明——BM 的封顶策略有大规模先例。
 5. **Expression 层设计可以启动**（输入再加固）：SF-10~15 + WD-10~13 双商业蓝本 + SN-11 第三证，边界、复用面、聚合门控、溢出治理、lint 判据、绑定与安全派生六项输入齐备。
 6. **流程族设计新输入**：自由 `workflow` **图不进 BIR**、不得与 `approval` 同级入库；人审用 `approval`，伴随副作用用 ActionRule（`actions:`），引擎实现属 Target——纪律见 [RFC-0004](../docs/rfcs/RFC-0004-workflow-bir-boundary.md)。WD-20 的 BPF（封闭步骤词汇 + 线性结构 + 条件路由）仍是安全中间层观察候选；SN-31/IN-13/SF-32 从反面圈出「图进模型」上界。已回写 [theory/POEA.md §3.2](../theory/POEA.md)。

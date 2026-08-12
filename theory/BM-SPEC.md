@@ -4,7 +4,7 @@
 > 正确的目标不是"表达一切"，而是最小威力原则（Rule of Least Power）：
 > 每类知识用刚好够用的、尽可能弱的语言表达。
 
-本文档是 [BCT](BCT.md) 的**设计层**展开，回答两个问题：**Business Model 是否有足够的表达能力与可控的复杂性**，以及**规范应当如何构建**。它直接回应 BCT §6 的开放问题 1（DSL 设计）与开放问题 3（逃生舱的形式化）。
+本文档是 [BCT](BCT.md) 的**设计层**展开，回答两个问题：**Business Model 是否有足够的表达能力与可控的复杂性**，以及**规范应当如何构建**。它直接回应 BCT §6 的开放问题 1（DSL 设计）与开放问题 3（受控扩展的形式化）。
 
 **与正式规范的关系：** 本文档回答「为什么这样设计」。实现符合性以 [spec/](../spec/README.md) 目录下的 **Business Model Specification** 正文为准。设计决策通过 RFC 写入 spec/ 后，以 spec 为权威来源。
 
@@ -80,7 +80,7 @@ flowchart TD
     K["Kernel 内核层<br/>实体/字段/关系/约束的元模型<br/>纯声明式，封闭，全可分析"]
     P["Pattern 层<br/>crud / approval / ownership / tree ...<br/>封闭词汇 + 开放注册表（POEA）"]
     E["Expression 层<br/>受限表达式语言（条件/计算/守卫）<br/>非图灵完备：无循环、无副作用、保证终止"]
-    X["Escape 层<br/>能力注册表（Function / Service）+ 命名扩展点<br/>显式隔离，纳入 20% 红线统计"]
+    X["受控扩展层（Controlled Extension，原 Escape Layer）<br/>能力注册表（Function / Service）+ 命名扩展点<br/>显式隔离，纳入模型外扩展占比统计"]
     K --> P --> E --> X
 ```
 
@@ -102,9 +102,9 @@ UML 死于"再往元模型加一个概念"的循环。防守规则：**任何新
 
 一旦允许循环和副作用，整个体系退化为 Low-Code。表达不了的逻辑不是放宽表达式语言的理由，而是下沉到 §3 的信号。
 
-### 2.4 Escape：诚实的边界
+### 2.4 受控扩展：显式划界
 
-模型覆盖不了的部分显式声明，而非悄悄混入。Escape 层的主要形态是 §3 的**能力注册表（Capability Registry）**——统一覆盖表达式级函数与系统级服务；剩余部分为命名扩展点上的手写代码。两者都计入逃生舱占比统计（[BOSE §6](BOSE.md) 的 20% 红线）。
+模型覆盖不了的部分必须显式转入受控扩展层，而非悄悄混入生成代码。受控扩展层的主要形态是 §3 的**能力注册表（Capability Registry）**——统一覆盖表达式级函数与系统级服务；剩余部分为命名扩展点上的手写代码。两者都计入模型外扩展占比（[BOSE §6](BOSE.md) 的 20% 警戒线）。
 
 ---
 
@@ -114,7 +114,7 @@ UML 死于"再往元模型加一个概念"的循环。防守规则：**任何新
 
 与人机界面的 [Data Projection](DATA-PROJECTION.md) 对照：对外/中间件对接所需的 API 与 DP **同属契约投影家族**，但是 **Presentation 的兄弟，不是子类**——读模型可复用「投影图」代数，写/事件/回调走 Declared Service；**禁止**把 Partner 契约写进 Presentation Spec（详见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
 
-成熟先例：SQL UDF / Stored Procedure、OSGi / SPI 服务发现、Salesforce Apex + Platform Events、Kubernetes CRD + API discovery。本体系把同类思想收进 Business Model 的 Escape 层。
+成熟先例：SQL UDF / Stored Procedure、OSGi / SPI 服务发现、Salesforce Apex + Platform Events、Kubernetes CRD + API discovery。本体系把同类思想收进 Business Model 的受控扩展层。
 
 ### 3.1 两类能力：Function 与 Service
 
@@ -228,7 +228,7 @@ CapabilityCatalog
 
 最大风险：把本该建模的规则与流程塞进少数上帝 Service（`do_business_stuff`），模型退化为服务调用胶水——[BOSE](BOSE.md) 公理一被架空。防守：
 
-1. Function 与 Service 均计入逃生舱占比，受 20% 红线约束；
+1. Function 与 Service 均计入模型外扩展占比，受 20% 警戒线约束；
 2. 监控复用形态：跨实体、跨流程高频引用的能力 = Pattern 或标准库晋升候选（[AAC](AAC.md) Discovery）；
 3. 禁止无 `usable_in`、无 `description`、无类型签名的「匿名能力」进入目录——发现接口拒绝不完整契约。
 
@@ -243,7 +243,7 @@ CapabilityCatalog
 选 3–5 个真实系统（CRM、进销存、OA），把需求逐条清点，强制分类到四层之一，无法归类的记为缺口。产出两个东西：
 
 - Kernel 概念清单的经验依据——规范的每个概念都应能指着语料说"因为这 N 条需求需要它"；
-- 覆盖率基线数据（对应 [README §3](README.md) 命题 1 的"逃生舱 < 20%"）。
+- 覆盖率基线数据（对应 [README §3](README.md) 命题 1 的“模型外扩展占比 < 20%”）。
 
 ### 4.2 规范 = 文档 + 一致性测试套件
 
@@ -269,13 +269,13 @@ CapabilityCatalog
 
 以下信号比任何论证都诚实，应持续监测：
 
-1. **逃生舱占比**（含 Declared Function 与 Declared Service）：> 20% 说明表达力不足或系统不在适用域；
+1. **模型外扩展占比**（含 Declared Function 与 Declared Service）：> 20% 说明表达力不足或系统不在适用域；
 2. **Kernel 概念数增速**：每接新项目 Kernel 就要加概念 = 分层失守，复杂度在往语言里漏。健康状态是 Pattern 库在长、Kernel 不动；
 3. **Expression 使用形态**：用户在表达式里写"程序"（深度嵌套、模拟循环）= 有该沉淀的 Pattern 未被识别；
 4. **能力复用形态**：跨实体、跨流程高频引用的 Function/Service = Pattern 或标准库晋升候选；
 5. **目录完整度**：被引用但未注册、或已注册但缺少 `usable_in`/用法样例的能力占比——发现接口形同虚设的领先指标。
 
-信号 3、4、5 汇入同一反馈回路：Escape 层的异常使用与目录缺口，是 Pattern 层与标准能力库的最佳发现源。
+信号 3、4、5 汇入同一反馈回路：受控扩展层的异常使用与目录缺口，是 Pattern 层与标准能力库的最佳发现源。
 
 ---
 

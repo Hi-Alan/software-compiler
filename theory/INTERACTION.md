@@ -22,7 +22,7 @@ Interaction Pattern 是学派在呈现侧的**可执行模式库**：与 [POEA](
 - 多步建单、多选批量改状态；
 - 无数据时给一句引导而不是空白表。
 
-若每个项目对手写 wizard / 抽屉 / 批量栏，呈现层会变成第二个「手写前端仓库」：Escape 膨胀，生成系统也无法保持 UI 家族一致性。解决办法与 POEA 同构——**有限、可执行、可组合的模式库**——但库必须与业务 Pattern 分仓：
+若每个项目都手写 wizard / 抽屉 / 批量栏，呈现层会变成第二个「手写前端仓库」：模型外扩展膨胀，生成系统也无法保持 UI 家族一致性。解决办法与 POEA 同构——**有限、可执行、可组合的模式库**——但库必须与业务 Pattern 分仓：
 
 ```text
 POEA 业务 Pattern  →  BIR 构造（动作、状态、权限）
@@ -32,7 +32,7 @@ Renderer            →  具体控件与皮肤
 
 | 无 Interaction Pattern | 有 Interaction Pattern |
 |------------------------|------------------------|
-| 特异交互大量 Escape | 常见壳入库，Escape 留给真正特异 |
+| 特异交互大量进入受控扩展 | 常见壳入库，受控扩展留给真正特异的部分 |
 | 各页交互习惯漂移 | 同一词表展开 → UI 家族一致 |
 | AI/产品各自发明流程壳 | 推荐与审查落在封闭词表上 |
 
@@ -48,7 +48,7 @@ Renderer            →  具体控件与皮肤
 | 真正入库（可 Expand、有 Invariants） | 首批宜 **≤10**；稳态目标 **低两位数（约 12–18）** |
 | 危险信号 | 每年净增 >3 且无法证明正交；或 ad-hoc 组合名（如 `drawer-edit`）单独入库（注：受控页面组合层（§8）的 Name 为审查过的例外，不计入此信号；原子层仍禁止组合名） |
 
-无 Pattern 时，Escape/手写壳随页面线性涨；有限词表把复杂度从「每页一套」收成「库 + 参数」。系统复杂度应看 **Expand 实现 + 组合规则**，不是 Markdown 行数。发散时修订库或合并参数，**禁止**放宽为开放页面编排 DSL。
+无 Pattern 时，受控扩展中的手写壳随页面线性增长；有限词表把复杂度从「每页一套」收成「库 + 参数」。系统复杂度应看 **Expand 实现 + 组合规则**，不是 Markdown 行数。发散时修订库或合并参数，**禁止**放宽为开放页面编排 DSL。
 
 收敛假设（informative，同 POEA 命题精神）：企业后台交互重复度高，低两位数交互 Pattern 即可覆盖结构化 UI 的绝大部分。
 
@@ -96,9 +96,9 @@ InteractionPattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 | **Presentation Spec** | 露出哪些字段、列序、强调；可**绑定** Interaction Pattern | CSS、任意 JS、权限规则 |
 | **Interaction Pattern** | 操作流的壳与槽位如何展开 | 改业务语义、充当安全边界 |
 | **Renderer** | 控件映射、主题、动效 | 重定义业务或交互词表 |
-| **Escape** | 未入库的特异交互 | 悄悄混入生成物而不登记 |
+| **受控扩展** | 未入库的特异交互 | 悄悄混入生成物而不登记 |
 
-MVP 的 `views.kind: list | form` 是结构壳的**极薄占位**。完整绑定（如 `interaction: wizard`）为未来语法；未入库继续走 Escape，并计入 [BOSE §6](BOSE.md) 红线。
+MVP 的 `views.kind: list | form` 是结构壳的**极薄占位**。完整绑定（如 `interaction: wizard`）为未来语法；未入库继续走受控扩展，并计入 [BOSE §6](BOSE.md) 的模型外扩展占比。
 
 ### 2.3 关系元组（Cross-Slot Relation）
 
@@ -121,7 +121,7 @@ Relation = (Kind, Source, Target, Condition, Effect)
 1. Relation **MUST NOT** 改写 BIR 业务语义；它只描述呈现/交互层的可观测效应。
 2. Source / Target 须引用视图内**已声明**的槽位或字段；引用失效 MUST 为编译错误（接线后兑现）。
 3. Condition / Effect 须**声明式**、可机械求值；**禁止**内嵌 JS / HTML / 任意脚本。
-4. 关系种类属**封闭枚举**；超出枚举的联动走 Escape 并登记，禁止放宽为开放规则引擎。
+4. 关系种类属**封闭枚举**；超出枚举的联动走受控扩展并登记，禁止放宽为开放规则引擎。
 5. 派生类（`derived`）的聚合/计算语义归 Expression / 受限聚合（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)），Relation 只声明「源→派生目标」的绑定，不重写计算逻辑。
 
 ---
@@ -171,7 +171,7 @@ Relation = (Kind, Source, Target, Condition, Effect)
 | 内容 | 归属 |
 |------|------|
 | 皮肤、动效、toast 动画 | Renderer / 主题包 |
-| kanban / calendar / pivot 等域视图类型 | 业务/分析投影或 Escape；页面壳另绑结构壳 |
+| kanban / calendar / pivot 等域视图类型 | 业务/分析投影或受控扩展；页面壳另绑结构壳 |
 | 任意页面编排 DSL、画布坐标 | **禁止** |
 | 字段可见性 / 谁能看 | BIR / POEA 权限族 |
 
@@ -377,7 +377,7 @@ views:
 
 ---
 
-## 6. 生命周期与 Escape
+## 6. 生命周期与受控扩展
 
 ```mermaid
 flowchart LR
@@ -388,9 +388,9 @@ flowchart LR
     E -->|"版本化，旧 PS 可重编译"| D
 ```
 
-- **分层生态**：核心库（必要五条 + 已升格可选）→ 产品/行业扩展 → 企业私有壳（计入 Escape 预算）。
+- **分层生态**：核心库（必要五条 + 已升格可选）→ 产品/行业扩展 → 企业私有壳（计入扩展预算）。
 - **AI 角色**：可推荐 Name 与 params（见 [AAC](AAC.md)）；入库须人工审计与不变量验证。
-- **未入库**：走 Escape，登记并计入 [BOSE §6](BOSE.md) 红线；禁止假装「已经 Pattern 化」。
+- **未入库**：走受控扩展，登记并计入 [BOSE §6](BOSE.md) 的模型外扩展占比；禁止假装「已经 Pattern 化」。
 
 ---
 
@@ -401,8 +401,8 @@ flowchart LR
 3. **`empty-state` 与宿主**：独立绑定 vs 结构壳默认槽的序列化选择。
 4. **`modal.intent` 封闭枚举**：confirm / form / … 的最小集。
 5. **小屏与 Target-local**：`split-pane` / `drawer` 在窄屏上的降级是 Renderer 策略还是 Target-local profile。
-6. **域视图壳**：kanban 等是否未来以「结构壳变体」入库，抑或永久业务投影 + Escape。
-7. **组合层受控子集与关系枚举边界**：组合 Name 稳态数量上界、与原子层分仓的序列化；跨槽关系封闭枚举的扩展流程（Escape 登记 → 升格入枚举，见 §9.4）。
+6. **域视图壳**：kanban 等是否未来以「结构壳变体」入库，抑或永久业务投影 + 受控扩展。
+7. **组合层受控子集与关系枚举边界**：组合 Name 稳态数量上界、与原子层分仓的序列化；跨槽关系封闭枚举的扩展流程（受控扩展登记 → 升格入枚举，见 §9.4）。
 
 ---
 
@@ -419,7 +419,7 @@ flowchart LR
 这与 §1.1「组合名不立名」看似冲突——化解方式是**分仓**：
 
 - **第一层 · 原子壳 Registry**：list-page / form-page / … / inline-edit。保持正交、瘦、不承载组合语义（规则 5 不变）。
-- **第二层 · 页面组合 Registry（受控）**：组合型 Name 只在此层准入；有独立准入判据与**数量上界（稳态 ≤ 约 8–12）**。ad-hoc 组合（如 `drawer-edit`）仍**不**立名，继续走显式 `A ⊕ B` 声明或 Escape。
+- **第二层 · 页面组合 Registry（受控）**：组合型 Name 只在此层准入；有独立准入判据与**数量上界（稳态 ≤ 约 8–12）**。ad-hoc 组合（如 `drawer-edit`）仍**不**立名，继续走显式 `A ⊕ B` 声明或受控扩展。
 
 即在原子层继续「组合名不立名」，在组合层以**审查过的受控子集**承载半成品页价值，防止组合名无限增殖。
 
@@ -459,7 +459,7 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 
 ### 8.6 反模式
 
-- 把组合 Name 当「随便拼装」的逃生舱（应走显式 `A ⊕ B` 或 Escape）；
+- 把组合 Name 当成可以随便拼装的兜底入口（应走显式 `A ⊕ B` 或受控扩展）；
 - 组合层膨胀超过数量上界；
 - 在组合层塞业务语义（业务语义只住 BIR / POEA）。
 
@@ -490,9 +490,9 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 | 13 | Hierarchical Drill-down 层级下钻 | 树/层级 → 明细 | `split-pane`/`tree` ⊕ `detail` | `master-selection` | → `master-detail-browse` 或 ad-hoc |
 | 14 | Create Dialog 弹窗建单 | 叠加层内短表单 | `modal` ⊕ `form-page` | — | ad-hoc `A ⊕ B`（不立名，§3.3） |
 | 15 | Analytical List Page 分析列表 | 列表 + 视觉筛选 + 图表 | `filtered-list-page` ⊕ chart overlay | `filter-linkage` | 观察（图表内容归分析投影） |
-| 16 | Dashboard / Overview 概览工作台 | KPI 卡 + 快捷入口 + 近期 | overlay/analytic | `derived`(聚合), `filter-linkage` | 观察 / Escape（§3.4 排除分析投影） |
-| 17 | Personalized Dashboard 可配置仪表盘 | 用户重排/增删卡片 | overlay | — | 观察 / Escape |
-| 18 | Comparison 对比视图 | 多页并列比较 | parallel pages | — | ad-hoc / Escape |
+| 16 | Dashboard / Overview 概览工作台 | KPI 卡 + 快捷入口 + 近期 | overlay/analytic | `derived`(聚合), `filter-linkage` | 观察 / 受控扩展（§3.4 排除分析投影） |
+| 17 | Personalized Dashboard 可配置仪表盘 | 用户重排/增删卡片 | overlay | — | 观察 / 受控扩展 |
+| 18 | Comparison 对比视图 | 多页并列比较 | parallel pages | — | ad-hoc / 受控扩展 |
 | 19 | Detail-on-demand 按需明细 | hover/点击展开细节 | — | `conditional-reveal` | 关系层（§9），非页面壳 |
 | 20 | Tab Bar / 底部导航 | 应用级一级切换 | （app nav shell） | — | 不进页面交互库（导航壳/渲染层） |
 
@@ -501,7 +501,7 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 **结论**：
 
 1. 企业后台最高频的整页形态已被 §8.5 受控候选覆盖（主从、列表报表、对象页、向导、选择器、批量），印证受控层边界合理。
-2. `dashboard` / 分析类（#15–17）因属业务/分析投影（§3.4 刻意排除），不入受控组合层；其**页面壳**可复用，但分析内容归 BIR/业务投影或 Escape。
+2. `dashboard` / 分析类（#15–17）因属业务/分析投影（§3.4 刻意排除），不入受控组合层；其**页面壳**可复用，但分析内容归 BIR/业务投影或受控扩展。
 3. Tab Bar 等（#20）属应用级导航壳，归 Renderer / 导航层，不进页面交互库。
 4. 当前 7 条 §8.5 候选已充分正交；本次调研**未发现**需新增的受控组合 Name。若未来出现高频正交整页形态，按 §8.4 准入判据评估升格。
 
@@ -536,14 +536,14 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 
 ### 9.3 纪律与落点
 
-- **声明式、可分析、可 diff**：Condition/Effect 不得内嵌脚本；超界联动走 Escape 并登记，禁止放宽为开放规则引擎（§2.3 纪律 3–4）。
+- **声明式、可分析、可 diff**：Condition/Effect 不得内嵌脚本；超界联动走受控扩展并登记，禁止放宽为开放规则引擎（§2.3 纪律 3–4）。
 - **不进 BIR**：Relation 只描述呈现/交互层可观测效应，绝不改写业务语义（§2.3 纪律 1）。
 - **冲突即错误**：见 §5 规则 7。
 - **落点（设计态，未接线）**：声明于 Presentation Spec 视图内的 `relations[]`；承载于 Frontend IR 的 `Page.Relations`；Renderer 映射为具体控件行为。当前 schema 尚未支持，标记为设计态，不引入现行不支持的字段。
 
 ### 9.4 开放边界
 
-封闭枚举随 Escape 登记逐步收敛；新增 Kind 须先证明高频、正交、可声明式表达，再升格入枚举。
+封闭枚举随受控扩展登记逐步收敛；新增 Kind 须先证明高频、正交、可声明式表达，再升格入枚举。
 
 ---
 
@@ -554,7 +554,7 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 | [PRESENTATION](PRESENTATION.md) | PS 管信息架构与消费集；本文管交互壳词表与组合；PS §2.3 为摘要指针；跨槽关系（§9）承载于 Frontend IR（见 PRESENTATION §5） |
 | [POEA](POEA.md) | 业务 Pattern 改 BIR；交互 Pattern **不在** POEA 六族；可组合不可替代 |
 | [BCT](BCT.md) | Expand 为确定性 Pass；词法边界同 BCT |
-| [BOSE](BOSE.md) | 未入库壳进 Escape 红线；呈现变更多与 PS/交互库 diff 相关 |
+| [BOSE](BOSE.md) | 未入库壳计入模型外扩展占比；呈现变更多与 PS/交互库 diff 相关 |
 | [AAC](AAC.md) | AI 可提案交互选型，须经与人手写相同的 Validate |
 
 > 页面组合层（§8）与跨槽关系（§9）为本文新增维度：前者是受控二层 Registry 的半成品页模板，后者是独立的组件间联动形式对象。二者使 Interaction Pattern 具备「原子壳 / 页面组合 / 跨槽关系」三层表达，且均不污染 BIR 业务语义。

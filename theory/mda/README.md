@@ -14,7 +14,7 @@
 |---|-----------|------|--------|---------|---------|
 | 1 | Expression 层（选定 CEL） | [01-ocl-expression.md](01-ocl-expression.md) | **P0** | 已有 Expression 层骨架（`spec/04-expressions.md`），聚合/路径仍 Unspecified | 以 CEL 为表达式语言，OCL 仅作语义参考；闭包用注入函数 |
 | 2 | 模型追溯性（trace links） | [02-traceability.md](02-traceability.md) | **P0** | 已有追溯矩阵 + `document-flow` 的 `trace_field`；IR 节点 provenance **（已闭合，MUST 已实现）** | 给 IR 加 `source` 元数据 + 诊断溯源（已实现：`internal/trace`、`internal/tir`、`internal/pass/lower.go`、`internal/bir/validate.go`；不变量测试 `internal/conformance/traceability_test.go`） |
-| 3 | MOF 四层元建模纪律 | [03-mof-layering.md](03-mof-layering.md) | **P1** | 已有四层（Kernel/Pattern/Expression/Escape）+ Kernel RFC 纪律 | 给出「M2 还是 M1」判定模板 |
+| 3 | MOF 四层元建模纪律 | [03-mof-layering.md](03-mof-layering.md) | **P1** | 已有四层（Kernel/Pattern/Expression/Controlled Extension）+ Kernel RFC 纪律 | 给出「M2 还是 M1」判定模板 |
 | 4 | QVT Relations 声明式转换 | [04-qvt-pattern-expansion.md](04-qvt-pattern-expansion.md) | **P1** | Pattern 展开是命令式 Go（`internal/pattern/crud.go`） | 给出 relation 式展开蓝图 |
 | 5 | 语义模型差异化（Semantic Diff） | [05-semantic-diff.md](05-semantic-diff.md) | **P2** | `spec/08 §7` 标注 diff/merge 格式 Unspecified | 起草语义 diff 格式 |
 | 6 | 可执行 UML（fUML）精确语义 | [06-fuml-workflow.md](06-fuml-workflow.md) | **P2** | 行为边界已定（`docs/rfcs/RFC-0004-workflow-bir-boundary.md`） | 补 token-flow 受限执行语义 |

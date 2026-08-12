@@ -185,14 +185,14 @@ flowchart LR
 
 ---
 
-## 7. 逃生舱占比
+## 7. 模型外扩展占比
 
 | 类别 | 条目数 | 说明 |
 |------|--------|------|
 | Kernel + Pattern + Expression 规则 | ~58 | 实体、关系、状态、校验、权限、共享、派生字段 |
 | Declared Function | 1 | `credit_score` |
 | Declared Service | 2 | `send_contract_sms`, `generate_invoice_pdf` |
-| **逃生舱占比** | **~4.9%** (3/61) | 远低于 BOSE 20% 红线 |
+| **模型外扩展占比** | **~4.9%** (3/61) | 远低于 BOSE 20% 警戒线 |
 
 ---
 

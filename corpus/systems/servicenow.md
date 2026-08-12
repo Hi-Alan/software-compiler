@@ -1,6 +1,6 @@
 # ServiceNow 语料清点
 
-- **样本定位**：商业 SaaS ITSM/工作流平台，**语料库第一个 CRM/ERP 域外样本**（工单/事件/变更管理域），直接检验 [README §3 命题 3](../../theory/README.md)（Pattern 收敛）的域外推广。平台形态与 Salesforce 同属「元数据驱动 + 声明式分层 + 脚本逃生舱」，但贡献了两个现有语料没有的机制：**表继承**（task 层级）与**字典覆盖**。
+- **样本定位**：商业 SaaS ITSM/工作流平台，**语料库第一个 CRM/ERP 域外样本**（工单/事件/变更管理域），直接检验 [README §3 命题 3](../../theory/README.md)（Pattern 收敛）的域外推广。平台形态与 Salesforce 同属「元数据驱动 + 声明式分层 + 受控脚本扩展」，但贡献了两个现有语料没有的机制：**表继承**（task 层级）与**字典覆盖**。
 - **考察范围**：sys_db_object/sys_dictionary 元模型、task 表继承层级、字典覆盖、ACL 求值模型、Business Rule 执行序、Flow Designer、SLA 引擎、reference qualifier、UI/Data Policy、update set。
 - **主要证据**：[Data Dictionary Tables](https://github.com/ServiceNow/ServiceNowDocs/blob/australia/markdown/platform-administration/table-administration-and-data-management/c_DataDictionaryTables.md)、[Task Table](https://github.com/ServiceNow/ServiceNowDocs/blob/australia/markdown/platform-administration/table-administration-and-data-management/c_TaskTable.md)、[Access Analyzer（ACL 求值序）](https://github.com/ServiceNow/ServiceNowDocs/blob/australia/markdown/platform-security/access-control/access-analyzer-logs.md)、[执行序（BR/引擎/Flow）](https://www.servicenow.com/community/workflow-automation-articles/servicenow-101-business-rule-workflow-and-flow-designer/ta-p/3111476)、[Reference Qualifiers](https://www.servicenow.com/docs/r/platform-administration/ai-platform-administration/c_ReferenceQualifiers.html)、[Update Sets](https://www.servicenow.com/docs/r/application-development/system-update-sets/customizations-tracked-update-sets.html)。
 
@@ -32,7 +32,7 @@
 | SN-20 | ACL 模型：按「表.字段 × 操作」定义；单条 ACL 内 Role → 安全属性 → 条件 → 脚本顺序求值；多条 ACL 间**任一通过即通过**（OR）；字段级先于表级；继承 ACL 先于通配 ACL | Kernel（组合语义）+ Pattern | 权限组合代数 + rbac + field-security | 第三种组合语义样本：SF「底线+单调放开」、OD「全局 AND 组 OR」、SN「ACL 间 OR」。三大厂三种代数——**不定死组合语义则 Target 口径必然漂移**的最终确认 |
 | SN-21 | Before-query Business Rule：查询前改写 query 实现行级过滤（如只看本组工单） | Pattern + Escape | org-scope（查询重写实现形态） | 行级权限的「查询改写」实现与 OD ir.rule 同构；但 SN 用脚本表达，声明性弱于 Odoo 的 domain |
 | SN-22 | Domain Separation：数据库级租户分区，policy/BR 可 per-domain 差异化 | Pattern | multi-company | 与 OD-34、DL-34 收敛，multi-company 升为定论级；「配置也随域分层」是新参数维度 |
-| SN-23 | ACL 内嵌脚本：声明式判据不够时直接写 JavaScript | Escape | 权限逃生舱 | 权限层自己的逃生舱形态；Access Analyzer 对含脚本 ACL 标警——「脚本不可分析」被产品自己承认 |
+| SN-23 | ACL 内嵌脚本：声明式判据不够时直接写 JavaScript | Escape | 权限受控扩展 | 权限层自己的模型外扩展形态；Access Analyzer 对含脚本 ACL 标警——「脚本不可分析」被产品自己承认 |
 
 ## 4. 流程与自动化
 

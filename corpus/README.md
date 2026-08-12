@@ -2,7 +2,7 @@
 
 > 规范建设从语料清点开始，而不是从写 schema 开始。 —— [BM-SPEC §4.1](../theory/BM-SPEC.md)
 
-本目录是 [BM-SPEC §4.1 语料驱动设计（Corpus-driven）](../theory/BM-SPEC.md) 的落地：选取若干真实企业系统，把其业务机制**逐条清点**，强制归类到四层语言架构（Kernel / Pattern / Expression / Escape）之一，无法归类的记为**缺口（Gap）**。
+本目录是 [BM-SPEC §4.1 语料驱动设计（Corpus-driven）](../theory/BM-SPEC.md) 的落地：选取若干真实企业系统，把其业务机制**逐条清点**，强制归类到四层语言架构（Kernel / Pattern / Expression / Controlled Extension）之一，无法归类的记为**缺口（Gap）**。为兼容既有语料表，受控扩展的分类标识暂时保留为 `Escape`。
 
 产出两个东西：
 
@@ -28,7 +28,7 @@
 | Saleor | 开源 GraphQL commerce（Python） | **电商域**样本：Channel 一等上下文、Checkout=Cart、allocation strategy、一单多 Fulfillment | [systems/saleor.md](systems/saleor.md) |
 | ShopeX OMS（ONEX） | 开源全渠道 OMS（PHP） | **自营履约中台**样本：五桶库存、售后四型、基础/销售物料、OMS↔WMS 边界 | [systems/shopex-oms.md](systems/shopex-oms.md) |
 
-十二个产品样本（十一份系统清点）+ 一份 ledger 专项，覆盖五种知识承载形态与五个业务域（CRM/ERP、ITSM、HCM、制造、**电商/OMS**）：**元模型驱动（Odoo、ERPNext、Infor）→ 代码驱动（Dolibarr、Epicor、ShopeX）→ 模块化/headless（Medusa、Saleor）→ 运行时配置驱动（Pipedrive、ServiceNow）→ 平台化声明分层（Salesforce）→ 纯配置封顶、逃生舱外置（Workday）**。这个光谱本身就是语料结论的一部分（见 [inventory.md §5](inventory.md)）。
+十二个产品样本（十一份系统清点）+ 一份 ledger 专项，覆盖五种知识承载形态与五个业务域（CRM/ERP、ITSM、HCM、制造、**电商/OMS**）：**元模型驱动（Odoo、ERPNext、Infor）→ 代码驱动（Dolibarr、Epicor、ShopeX）→ 模块化/headless（Medusa、Saleor）→ 运行时配置驱动（Pipedrive、ServiceNow）→ 平台化声明分层（Salesforce）→ 纯配置封顶、扩展实现外置（Workday）**。这个光谱本身就是语料结论的一部分（见 [inventory.md §5](inventory.md)）。
 
 后续扩样候选：钉钉宜搭/简道云（国内表单驱动样本）、OA 或 MES 执行层样本（继续检验 Pattern 收敛命题的域外推广）。
 
@@ -40,7 +40,7 @@
 |----|------|
 | 编号 | `<系统前缀>-<序号>`，如 `OD-01`、`DL-07`、`PD-12`、`EN-04`、`SF-10`、`SN-03`、`WD-02`、`IN-01`、`EP-11`、`MD-01`、`SA-01`、`SX-01`，供 inventory.md 与后续 RFC 引用 |
 | 机制/需求 | 该系统中真实存在的业务机制，尽量还原为业务语言 |
-| 归类 | Kernel / Pattern / Expression / Escape / **Gap** 五选一（归类依据见下） |
+| 归类 | Kernel / Pattern / Expression / Escape（受控扩展）/ **Gap** 五选一（归类依据见下） |
 | BM 映射 | 对应的 Kernel 概念、POEA Pattern 候选或 Declared Function 形态 |
 | 备注 | 证据出处、归类争议、跨系统对照线索 |
 
@@ -49,7 +49,7 @@
 - **Kernel**：实体/字段/关系/约束的元模型级概念。入选门槛最高——必须论证「无法作为 Pattern 表达」；
 - **Pattern**：可参数化、可展开、带不变量的业务模式（对照 [POEA §3 六族分类](../theory/POEA.md)）;
 - **Expression**：受限表达式可表达的条件/计算/守卫（无循环、无副作用、可静态分析）；
-- **Escape**：需要 Declared Function（契约声明 + 黑盒实现）或命名扩展点的部分；
+- **Escape（受控扩展）**：需要 Declared Function（契约声明 + 黑盒实现）或命名扩展点的部分；
 - **Gap**：现有四层都放不下、或归属存疑的机制——这是最有价值的记录，直接驱动规范 RFC。
 
 ### 纪律
@@ -106,5 +106,5 @@ corpus/
 | ERP/CRM Pattern 景观 | [erp-crm-patterns.md](erp-crm-patterns.md) → POEA 入库优先级与行业库边界 |
 | 电商/OMS Pattern 景观 | [ecommerce-patterns.md](ecommerce-patterns.md) → ledger/拆单/促销栈优先级与交易引擎↔OMS 划界 |
 | Expression 需求样本 | BM-SPEC §2.3 表达式语言边界设计 |
-| Escape 占比估算 | BM-SPEC §5 健康度指标、BOSE §6 的 20% 红线 |
+| 模型外扩展占比估算 | BM-SPEC §5 健康度指标、BOSE §6 的 20% 警戒线 |
 | Gap 清单 | 规范 RFC 的待办来源 |

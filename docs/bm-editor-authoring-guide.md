@@ -45,7 +45,7 @@
 
 ```text
 BM Editor（专家面 v1）
-├── 顶栏：模型名 / config_posture / 编译态(可编译|草案) / Escape 占比 / Validate
+├── 顶栏：模型名 / config_posture / 编译态(可编译|草案) / 模型外扩展占比 / Validate
 ├── 左栏：模块树
 │     Module
 │       ├── Entities
@@ -53,7 +53,7 @@ BM Editor（专家面 v1）
 │       └── Module-level 声明（可选）
 │     unsorted（未归组暂存）
 ├── 中栏：当前对象 · 四层 Tabs
-│     Kernel | Patterns | Constraints | Escape
+│     Kernel | Patterns | Constraints | 受控扩展
 ├── 右栏：属性 / Pattern Params（Registry 动态表单）
 ├── 底栏：Diagnostics（正确性）| Completeness（完整性）
 └── 旁路：YAML 镜像 · 拓扑只读图
@@ -120,14 +120,14 @@ BM Editor（专家面 v1）
 | `COMP-APPR-001` | 宿主有 `lifecycle` 且存在金额阈值类字段，未挂 `approval` | info |
 | `COMP-LC-001` | `lifecycle` 存在不可达或无出口状态（若可静态判断） | warning |
 | `COMP-XMOD-001` | 存在跨模块边但未填写说明/依赖声明 | info |
-| `COMP-ESC-001` | Escape / Capability 引用占比超过红线提示阈值（对齐 BM-SPEC ~20% 信号） | warning |
+| `COMP-ESC-001` | 模型外扩展 / Capability 引用占比超过警戒阈值（对齐 BM-SPEC ~20% 信号） | warning |
 | `COMP-REL-001` | 模块内实体无任何关系且未被他处引用（孤岛） | info |
 
 行业配方（如 Quote-to-Cash）可叠加配方级清单；配方检查仍属 Completeness，不升格为 Validate。
 
-### 3.5 Escape 占比
+### 3.5 模型外扩展占比
 
-顶栏展示 Escape 占比；超过提示阈值时点亮 `COMP-ESC-001`。占比定义与 BM-SPEC / BOSE 红线叙述对齐；精确公式实现时单独立项，UI 只消费同一计算。
+顶栏展示模型外扩展占比；超过提示阈值时点亮 `COMP-ESC-001`。占比定义与 BM-SPEC / BOSE 的警戒线叙述对齐；精确公式实现时单独立项，UI 只消费同一计算。
 
 ---
 
@@ -148,12 +148,12 @@ BM Editor（专家面 v1）
 4. 组合冲突 → `PAT-CONFLICT-001` + 「打开交互规则 / 移除其一」。
 5. **禁止** BPMN / 自由流程图；流程族仅 `lifecycle` / `approval`（及日后入库的封闭步骤模板）参数表单。
 
-### 4.3 约束与 Escape
+### 4.3 约束与受控扩展
 
 | 层 | 编辑方式 | 诊断 |
 |----|----------|------|
 | Constraints / Expression | 函数与路径从 Catalog 选择 | `EXPR-*` |
-| Escape / Capability | 仅 Capability Catalog；尊重 `usable_in` | `CAP-*` |
+| 受控扩展 / Capability | 仅 Capability Catalog；尊重 `usable_in` | `CAP-*` |
 
 ### 4.4 YAML 与拓扑
 

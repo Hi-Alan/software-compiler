@@ -15,7 +15,7 @@
 | POEA 业务 Pattern | [spec/03-patterns.md](../spec/03-patterns.md)、[theory/POEA.md](../theory/POEA.md) |
 | Interaction Pattern | [theory/INTERACTION.md](../theory/INTERACTION.md) |
 | Presentation Spec | [theory/PRESENTATION.md](../theory/PRESENTATION.md) |
-| Escape / 能力注册 | [theory/BM-SPEC.md](../theory/BM-SPEC.md)、[spec/05-actions-and-capabilities.md](../spec/05-actions-and-capabilities.md) |
+| 受控扩展 / 能力注册 | [theory/BM-SPEC.md](../theory/BM-SPEC.md)、[spec/05-actions-and-capabilities.md](../spec/05-actions-and-capabilities.md) |
 
 ---
 
@@ -29,7 +29,7 @@
 | **业务 Pattern（POEA）** | 实体上的 `patterns: [...]` | **L2 内置 Go Expand**（`crud`；[`internal/pattern/`](../internal/pattern/)） | 分层 Registry + L1 声明式 YAML |
 | **Interaction Pattern** | PS 上的 `interaction: ...` | **未接线**（文档与样例已有） | 独立 Interaction Registry + Expand |
 
-设计意图：**业务语义进 Pattern 库，呈现壳进 Interaction 库，框架词法只在 Render**。客户扩展应遵循同一分层；在生成代码里「偷偷改 Vue/PHP」会在重编译时丢失，且计入 [BOSE §6](../theory/BOSE.md) 的 Escape 红线。
+设计意图：**业务语义进 Pattern 库，呈现壳进 Interaction 库，框架词法只在 Render**。客户扩展应遵循同一分层；在生成代码里「偷偷改 Vue/PHP」会在重编译时丢失，且计入 [BOSE §6](../theory/BOSE.md) 的模型外扩展占比。
 
 ```mermaid
 flowchart TB
@@ -48,7 +48,7 @@ flowchart TB
 
   subgraph outputs [产物]
     SW[Deployable Code]
-    Escape[Escape 手写区]
+    Escape[受控扩展手写区]
   end
 
   BIR --> ExpandBiz --> Lower
@@ -142,7 +142,7 @@ patterns:
 - L1 声明式 Pattern Registry YAML（§7）
 - [spec/03-patterns.md](../spec/03-patterns.md) §2.3：Registry 物理格式 **Unspecified**
 
-### 3.3 Pattern 覆盖不了时：Escape
+### 3.3 Pattern 覆盖不了时：受控扩展
 
 | 机制 | 用途 |
 |------|------|
@@ -150,7 +150,7 @@ patterns:
 | **Declared Service** | 外部集成、异步副作用 |
 | **命名扩展点** | 事件钩子（对标 Dolibarr triggers） |
 
-计入 Escape 占比；[BOSE §6](../theory/BOSE.md) 建议 >20% 则表达力或适用域有问题。
+计入模型外扩展占比；[BOSE §6](../theory/BOSE.md) 以 20% 为警戒线，超过时说明表达力或适用域可能有问题。
 
 ---
 
@@ -202,7 +202,7 @@ views:
 │     → Presentation Spec（接线后）；今日临时用 BIR list_columns hints
 │
 ├─ 页面是向导还是抽屉 / 批量栏
-│     → Interaction Pattern（接线后）；未入库 → Escape
+│     → Interaction Pattern（接线后）；未入库 → 受控扩展
 │
 ├─ 新业务规则：审批、归属、主从、状态机
 │     → 官方/行业 Pattern；若无 → Declared Function/Service
@@ -214,7 +214,7 @@ views:
 │     → 新 Renderer + templates
 │
 └─ 支付、短信、复杂算法
-      → Declared Service / Function + 命名扩展点（Escape）
+      → Declared Service / Function + 命名扩展点（受控扩展）
 ```
 
 ---
@@ -632,7 +632,7 @@ preserve 映射、溯源链、子实体批量创建宜 **L2 官方 Go** 或 **L3
 1. **独立 Expand Pass** + Pattern Registry 物理格式（分层路径、版本、组合规则）
 2. **Presentation Spec 接线** + Interaction Registry + Interaction Expand
 3. **L1 声明式 DSL RFC** + L2 Go SPI + L3 WASM ABI
-4. **Conformance 与诊断**：`PAT-001`、`scc overlay:`、Escape 占比报表
+4. **Conformance 与诊断**：`PAT-001`、`scc overlay:`、模型外扩展占比报表
 5. **（可选）WASM 动态 Renderer/Expand 加载** — [TODO.md](../TODO.md)
 6. **命名扩展点生成策略** — 重编译中手写代码如何保留（[BCT §6](../theory/BCT.md) 开放项）
 
@@ -646,7 +646,7 @@ Interaction（12 条候选）     → 几乎全 L1 声明式
 中等业务 Pattern（~8 条）    → L1 + Expression + interactions 规则表
 复杂业务 Pattern（~8 条）    → L2 内置 Go；企业变体 L3 WASM
 Render                       → 今日 overlays + registry；未来可选 WASM Renderer
-填不上的语义                 → Escape（Declared Function/Service + 命名扩展点）
+填不上的语义                 → 受控扩展（Declared Function/Service + 命名扩展点）
 ```
 
 **一句话：** 客户在模型里**引用**模式；**定义**新模式走分层 Registry（L1/L2/L3），不要改生成代码当源代码；Render 层**今天就能**通过 overlays 深度定制。

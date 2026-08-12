@@ -86,7 +86,7 @@ Quote-to-Cash 已将「订单确认后发短信」写在 `actions:`，而非 `ap
 
 1. **已有同构物**：[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 的 `actions:` 已表达「状态变更 → 调 Service」；[spec/05](../../spec/05-actions-and-capabilities.md) 已定义 ActionRule。再造「流程参与」= 重复词汇。
 2. **YAGNI / 正交性（POEA）**：新工件须证明不可由既有组合表达。当前缺口是**纪律与校验**（引擎 ⊆ 包络），不是缺一种声明语法。
-3. **防空心化（BM-SPEC §3.6）**：独立「workflow attachment」易把编排语义偷渡回 BM；ActionRule 强制事件-条件-能力调用，且计入 Escape 红线，更难上帝化。
+3. **防空心化（BM-SPEC §3.6）**：独立「workflow attachment」易把编排语义偷渡回 BM；ActionRule 强制事件-条件-能力调用，且计入模型外扩展占比，更难上帝化。
 4. **升格条件**：仅当 ActionRule 无法表达「流程中段人工 To-Do / 封闭步骤词汇且仍要可分析」时，再评估 **bpf** 或 process participation——与 POEA §3.2 bpf 观察候选衔接；**不在本 RFC 入库**。
 
 ---

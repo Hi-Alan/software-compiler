@@ -48,7 +48,7 @@
 | OD-34 | 多公司 company_id + 公司规则：记录归属公司，用户跨公司切换 | Pattern | 多租户/多组织（候选新 Pattern，暂名 multi-company） | Dolibarr entity（**DL-34**）同构；POEA 未收录，Pattern 候选 |
 | OD-44 | Studio / 运行时自定义字段与视图：租户可在元模型上叠加字段与简单 UI，与 ORM 模型共存 | Gap | 运行时自定义字段（G1） | 考察范围含 Studio；补 G1 九样本中的 Odoo 侧证据（字段级扩展；实体级仍弱于 SF-05） |
 | OD-35 | 门户用户（portal）：客户本人只能看自己的订单/工单，内外身份同一套权限机制 | Pattern | ownership 的变体参数（identity=external） | 提示 ownership 的「所有者」不一定是内部员工 |
-| OD-36 | sudo() 提权逃逸：代码内绕过全部权限 | Escape | 命名扩展点内允许，模型层禁止 | 权限体系的「后门」必须被计入逃生舱统计，否则权限可审计性失效 |
+| OD-36 | sudo() 提权逃逸：代码内绕过全部权限 | Escape | 命名扩展点内允许，模型层禁止 | 权限体系的「后门」必须计入模型外扩展统计，否则权限可审计性失效 |
 
 ## 4. 界面意图与派生
 

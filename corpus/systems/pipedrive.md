@@ -49,5 +49,5 @@
 ## 5. 小结（供 inventory 汇总）
 
 - **归类计数**：Kernel 3 / Pattern 12 / Expression 1 / Escape 0 / Gap 7。
-- **Escape 为 0 的原因**：SaaS 无代码扩展通道（API/webhook 在系统边界外），侧面说明 Escape 层是「自建软件」形态特有的需求。
+- **Escape 为 0 的原因**：SaaS 无代码扩展通道（API/webhook 在系统边界外），侧面说明受控扩展层是「自建软件」形态特有的需求。
 - **独有贡献**：双轨状态（PD-21）、多 pipeline（PD-22）、实例级权限覆盖（PD-32）、实体合并（PD-09）、元数据自省（PD-07）、activity 跟进模式（PD-23）。

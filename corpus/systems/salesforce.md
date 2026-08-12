@@ -19,7 +19,7 @@
 
 | 编号 | 机制/需求 | 归类 | BM 映射 | 备注 |
 |------|----------|------|---------|------|
-| SF-10 | 公式语言：无循环、无 callout（I/O）、同步求值、5000 编译字符上限、仅可沿 Lookup 向父层遍历 | Expression | Expression 层设计的直接蓝本 | 硬边界与 BM-SPEC §2.3 三条约束逐条吻合，且在最大规模商业环境验证：**受限表达式覆盖「90% 的公式工作」**（从业者共识），剩余下沉 Apex——即 BM 的 Escape 下沉论 |
+| SF-10 | 公式语言：无循环、无 callout（I/O）、同步求值、5000 编译字符上限、仅可沿 Lookup 向父层遍历 | Expression | Expression 层设计的直接蓝本 | 硬边界与 BM-SPEC §2.3 三条约束逐条吻合，且在最大规模商业环境验证：**受限表达式覆盖「90% 的公式工作」**（从业者共识），剩余转入 Apex——即 BM 的受控扩展划界 |
 | SF-11 | 同一公式语言复用于：公式字段、校验规则、默认值、审批准入条件、Flow 公式、报表公式列 | Expression | 统一谓词/表达式语言 | OD-41「单一语言全栈复用」的第二个重量级样本，两大厂收敛 → 设计定论 |
 | SF-12 | Validation Rule：布尔公式为真则拒绝保存并报错，错误信息可定位到字段 | Expression | 校验规则 + 诊断投影 | 校验规则 = 谓词 + 错误消息 + 定位字段三元组；BM 的 constraint 结构可照此定义 |
 | SF-13 | Roll-up Summary：仅限 Master-Detail、COUNT/SUM/MIN/MAX、每对象 25 个、被聚合字段有类型限制 | Expression | 聚合计算字段 | 与 OD-09a、DL-08 收敛，并给出**边界的教训**：SF 把聚合限制在强关系上保证增量维护可行——BM 的聚合表达式限定在 master-detail collection 上是有先例的稳妥设计 |
@@ -44,7 +44,7 @@
 | SF-30 | Approval Process：准入条件（公式）→ 多步审批（每步指定审批人策略）→ 通过/拒绝动作（改字段/发邮件/锁记录） | Pattern | approval | 第四个样本全收敛；「审批中锁记录」再次出现（OD-23、EN-21）——approval 与 crud 的交互规则是定论级需求 |
 | SF-31 | Flow（record-triggered）：触发 + 条件 + 动作编排，替代旧 Workflow Rule/Process Builder | Gap→Pattern 边界 | G2 声明式副作用动作 | 第四个「触发-条件-动作」样本（OD-25、DL-23、PD-24），且 SF 二十年间三代产品（Workflow Rule → Process Builder → Flow）都在做同一件事——G2 是行业级刚需的最终确认 |
 | SF-32 | Flow 可含循环与子流程，复杂 Flow 难测试难 diff 的抱怨在社区大量存在 | 反面教训 | BM-SPEC §2.3 的佐证 | 声明式编排一旦引入循环即滑向图形化编程语言，可分析性损失立现——「自由 workflow 是第一个危险区」的商业级验证 |
-| SF-33 | Apex Trigger：全能逃生舱，平台以 governor limits（SOQL 次数、CPU 时间）强制约束 | Escape | 命名扩展点 + 资源契约 | 独特启示：逃生舱可以带**资源契约**（限额）而非全权放行；BM 的 Declared Service 契约（timeout/retry）已有此意，可加资源维度 |
+| SF-33 | Apex Trigger：全能代码扩展，平台以 governor limits（SOQL 次数、CPU 时间）强制约束 | Escape | 命名扩展点 + 资源契约 | 独特启示：受控扩展可以带**资源契约**（限额）而非全权放行；BM 的 Declared Service 契约（timeout/retry）已有此意，可加资源维度 |
 | SF-34 | Platform Events / Change Data Capture：领域事件发布订阅 | Escape | Declared Service（async, effects） | BM-SPEC §3 已引为先例；事件形态与 EN-24 异步任务互证 |
 
 ## 5. 小结（供 inventory 汇总）

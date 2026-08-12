@@ -2,7 +2,7 @@
 
 > **Status:** Normative (Future Level 3; no current Profile capability MUST)
 > **Version:** 0.2.0-rc.1
-> **Layer:** Escape — 声明式副作用动作与能力注册表
+> **Layer:** 受控扩展（Controlled Extension；分类标识仍为 `Escape`）— 声明式副作用动作与能力注册表
 
 ---
 
@@ -116,9 +116,9 @@ Catalog 接口语义：[theory/BM-SPEC.md §3.3](../theory/BM-SPEC.md)。
 | `kind: service` MUST NOT 用于 Expression | MUST |
 | 将 Service 伪装为 Function MUST 报 `CAP-KIND-001` | MUST |
 
-### 3.3 逃生舱统计
+### 3.3 模型外扩展统计
 
-Declared Function 与 Declared Service 均计入逃生舱占比（[theory/BOSE.md §6](../theory/BOSE.md) 20% 红线）。统计方法 **Unspecified in this version**。
+Declared Function 与 Declared Service 均计入模型外扩展占比（[theory/BOSE.md §6](../theory/BOSE.md) 20% 警戒线）。统计方法 **Unspecified in this version**。
 
 ---
 

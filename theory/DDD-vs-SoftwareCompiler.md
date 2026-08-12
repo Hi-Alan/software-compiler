@@ -26,7 +26,7 @@
 | 复用单元 | Repository、Factory 等实现层模式 | POEA Pattern（可执行 Expand） |
 | 技术栈变更 | 常与框架绑定，迁移≈重写 | 同一 BIR 换 Target（稳定性命题） |
 | 变更分类 | 业务/技术混在同一 PR | 业务 / Pattern / **呈现**（Presentation Spec）/ 技术（Target）四类变更分离（见 [BOSE](BOSE.md)） |
-| 适用域 | 复杂核心域到 CRUD 均可谈 | 结构化企业信息系统 80% + 逃生舱 20% |
+| 适用域 | 复杂核心域到 CRUD 均可谈 | 结构化企业信息系统 80% + 模型外扩展 20% |
 
 ---
 
@@ -57,7 +57,7 @@
 | 多层规则口径不一致 | L2 投影；降级诊断 | 设计已有；全层未齐 |
 | 统一语言无法强制 | BIR + 禁 Target 词 | 规范骨架有；DSL 待 Level 2 |
 | 重复发明 CRUD/审批/权限 | POEA Pattern 库 | `crud` 已实现；其余多 Unspecified |
-| 逃生舱失控 | Capability Registry + 20% 红线 | 设计完整；统计方法待定 |
+| 模型外扩展失控 | Capability Registry + 20% 警戒线 | 设计完整；统计方法待定 |
 | Domain Service 任意方法 / 纯浊混写 | Expression 硬边界 + Function/Service 分流（§12） | 规范骨架有；语法 Unspecified |
 | Port/ACL 与模型脱节、实现不可发现 | Capability 契约 + Catalog；不等价完整 ACL（§13） | 设计完整；语义映射未做 |
 | 换栈等于重写领域实现 | 双 IR + Renderer 边界 | 命题可证伪；多 Target 未齐 |
@@ -191,7 +191,7 @@ Evans 的 Domain Service 本意是放不下 Entity/VO 的无状态领域操作�
 2. 无循环、无副作用、无 I/O，保证终止；
 3. 引用可静态分析——能回答「改字段影响哪些规则」。
 
-商业蓝本：Salesforce 公式（SF-10~15）、Workday Calculated Field（WD-10~13）。从业分工线可作 lint：嵌套过深、要迭代 related list、要单测重逻辑 → 离开 Expression（SF-15 / WD-13）。表达不了不是放宽 Expression 的理由，而是下沉 Escape 的信号。
+商业蓝本：Salesforce 公式（SF-10~15）、Workday Calculated Field（WD-10~13）。从业分工线可作 lint：嵌套过深、要迭代 related list、要单测重逻辑 → 离开 Expression（SF-15 / WD-13）。表达不了不是放宽 Expression 的理由，而是转入受控扩展层的信号。
 
 ### 12.3 同一业务的两种切法
 
@@ -237,7 +237,7 @@ DDD 靠命名约定与 Code Review 维持「领域服务要纯一点」；本项
 |------|------|---------|
 | Anti-corruption Layer (ACL) | DDD Strategic | 外部模型污染本 Context 的语言与模型 |
 | Port & Adapter (Hexagonal) | Cockburn / 架构 | 领域不依赖基础设施；入站/出站可替换 |
-| Capability Registry | 本项目 Escape | 实现黑盒，但契约/清单/用法/环节必须白盒且可编译检查 |
+| Capability Registry | 本项目受控扩展层 | 实现黑盒，但契约/清单/用法/环节必须白盒且可编译检查 |
 
 ### 13.2 精确对照
 
@@ -273,7 +273,7 @@ DDD 靠命名约定与 Code Review 维持「领域服务要纯一点」；本项
 
 1. **`usable_in`（环节类型系统）** — 校验表达式里不许出现发短信的能力  
 2. **Projection Degradation** — 含 Function 的规则不能假装三层都能跑  
-3. **防空心化 + 20% 红线** — Hexagonal 不阻止上帝 ApplicationService；Registry 计量并推动升 Pattern  
+3. **防空心化 + 20% 警戒线** — Hexagonal 不阻止上帝 ApplicationService；Registry 计量并推动升 Pattern
 
 ### 13.5 比 ACL 少（或未做）的
 
@@ -332,7 +332,7 @@ flowchart TB
 
 ## 15. 本节结论与未决
 
-**Expression 对 DDD 的真正约束**不是「公式代替服务」，而是：**否定「领域层任意方法」作为业务知识的合法载体。** 能进 CEL/公式谱系的必须进；不能的必须显式登记，并接受投影降级与逃生舱统计。
+**Expression 对 DDD 的真正约束**不是「公式代替服务」，而是：**否定「领域层任意方法」作为业务知识的合法载体。** 能进 CEL/公式谱系的必须进；不能的必须显式登记，并接受投影降级与模型外扩展统计。
 
 **Capability Registry 对 Hexagonal 的增量**是：`kind` / `pure` / `usable_in` / Catalog / 诊断——把 Port 从 OO 接口升级为编译期能力宇宙。它**不能**单独取代 ACL 的战略防腐。
 

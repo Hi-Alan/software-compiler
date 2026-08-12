@@ -39,7 +39,7 @@
 | EN-32 | User Permissions：把用户限定到某 DocType 的特定记录（如只看某 Territory），且**通过 Link 字段传递**——凡引用该 Territory 的单据一并被过滤 | Pattern | org-scope（按维度值 scoping 变体） | 重要变体：不是「本部门谓词」而是「按引用值切片，沿关系传播」。org-scope Pattern 的参数空间需要这个形态（维度字段 + 传递性） |
 | EN-33 | If Owner 权限：仅当自己是 owner 时规则生效 | Pattern | ownership | 与 OD-31、DL-32 收敛 |
 
-## 4. Escape 层观察
+## 4. 受控扩展层观察
 
 | 编号 | 机制/需求 | 归类 | BM 映射 | 备注 |
 |------|----------|------|---------|------|

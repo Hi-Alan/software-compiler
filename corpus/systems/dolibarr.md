@@ -26,7 +26,7 @@
 |------|----------|------|---------|------|
 | DL-20 | 单据状态：draft(0) → validated(1) → closed/processed(2)，整型编码，变迁逻辑写在类方法（`valid()`、`cloture()`） | Pattern | lifecycle | 与 OD-20 同构；但状态语义全靠注释与惯例（statut 字段 tinyint），是「状态机未形式化」的反面标本 |
 | DL-21 | 验证动作产生编号：draft 阶段 ref 为 (PROV...)，validate 时按编号掩码（如 FA{yy}{mm}-{0000}）分配正式号 | Pattern | 编号器 ×lifecycle 交互 | 与 OD-27 同构，且揭示编号器与状态机的交互规则：编号在特定变迁上触发 |
-| DL-22 | triggers 机制：业务事件（ORDER_VALIDATE、BILL_PAYED…）广播，模块注册 run_trigger 挂钩 | Escape | 命名扩展点 | Dolibarr 的扩展主通道。BM 的 Escape 层「命名扩展点」可直接对标：事件名清单是编译器生成的，钩子实现是用户的 |
+| DL-22 | triggers 机制：业务事件（ORDER_VALIDATE、BILL_PAYED…）广播，模块注册 run_trigger 挂钩 | Escape | 命名扩展点 | Dolibarr 的扩展主通道。BM 受控扩展层的「命名扩展点」可直接对标：事件名清单是编译器生成的，钩子实现是用户的 |
 | DL-23 | 自动化跨单据联动：发票验证时自动建供应商发票（多实体互操作模块）、订单验证改变源报价单状态 | Gap | 声明式副作用动作 | 与 OD-25 动作部分同构 |
 | DL-24 | agenda 自动动作记录：单据事件自动写入事件日志（llx_actioncomm） | Pattern | audit-log | POEA 协作族已收录 |
 | DL-25 | 审批：vendor order 两级审批（金额阈值 + 二级批准人）；客户订单验证权与创建权可分离（advanced perms） | Pattern | approval | 与 OD-24 同构；Dolibarr 只对采购单内建审批，客户单需靠权限拆分模拟——说明 approval 作为通用 Pattern 的价值 |

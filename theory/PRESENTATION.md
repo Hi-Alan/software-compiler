@@ -55,7 +55,7 @@ flowchart LR
     PS["Presentation Spec<br/>视图·列序·组合·强调"]
     FE["Frontend Target IR<br/>可移植 page/column 语义"]
     RND["Renderer<br/>控件库·主题·CSS"]
-    ESC["Escape<br/>手写特异交互"]
+    ESC["受控扩展<br/>手写特异交互"]
 
     BIR -->|symbol table| PS
     BIR -->|default projection| FE
@@ -71,14 +71,14 @@ flowchart LR
 | **Frontend Target IR** | 可移植的 page / column / field 结构（含 compose/emphasis 语义） | 框架词法 |
 | **Backend Target IR** | Resource / Endpoint / **API 投影形状**（由消费集 ∩ 授权推导） | 由 PS 直接书写框架 Resource |
 | **Renderer** | 控件映射、主题、皮肤 | 重定义业务规则 |
-| **Escape** | 罕见定制交互与可视化 | 悄悄混入生成物而不登记 |
+| **受控扩展** | 罕见定制交互与可视化 | 悄悄混入生成物而不登记 |
 
 ### 2.1 Target-portable vs Target-local
 
 | 档 | 内容 | 落点 |
 |----|------|------|
 | **Target-portable（默认）** | `views` / `columns` / `compose` / `emphasis` | PS → Frontend Target IR |
-| **Target-local** | 某前端独有交互壳（仅 App 手势流、仅某库的特殊控件编排等） | Frontend Target IR 扩展，或 Escape；**不得**进入 PS 正文词汇 |
+| **Target-local** | 某前端独有交互壳（仅 App 手势流、仅某库的特殊控件编排等） | Frontend Target IR 扩展，或受控扩展；**不得**进入 PS 正文词汇 |
 
 PS MUST NOT 出现 Target 禁止词（与 [spec/00-conventions.md §3.3](../spec/00-conventions.md) 同纪律）。换 Vue → React 时，portable PS 应可重用；local 部分随 Target 替换或重写。
 
@@ -89,7 +89,7 @@ v0 的 `kind: list | form` 表达的是**信息架构槽位**，**不是**交互
 | 类别 | v0 | 后续 |
 |------|----|------|
 | 信息架构 | 列序、字段子集、组合列、强调档位 | 可扩展封闭枚举（如 `detail`、密度） |
-| 交互模式 | 仅有 `list`/`form` 槽位；**无** Interaction Pattern 接线 | 以 Interaction Pattern 库入库并展开；未入库前走 Escape |
+| 交互模式 | 仅有 `list`/`form` 槽位；**无** Interaction Pattern 接线 | 以 Interaction Pattern 库入库并展开；未入库前走受控扩展 |
 | 皮肤与动效 | 不进 PS | Renderer / 主题包 |
 
 禁止把任意交互 DSL 做成图灵完备的页面编排——那会重蹈 Low-Code 画布，丧失可分析性与可 diff 审计。
@@ -103,7 +103,7 @@ v0 的 `kind: list | form` 表达的是**信息架构槽位**，**不是**交互
 
 ### 2.3 Interaction Pattern（摘要）
 
-交互壳（list-page / wizard / drawer 等）须 Pattern 化，以防 Escape 膨胀并保证 UI 家族一致；但**不得**并入 POEA 业务六族——业务 Pattern 改 BIR，交互 Pattern 展开 PS / Frontend IR。
+交互壳（list-page / wizard / drawer 等）须 Pattern 化，以防模型外扩展膨胀并保证 UI 家族一致；但**不得**并入 POEA 业务六族——业务 Pattern 改 BIR，交互 Pattern 展开 PS / Frontend IR。
 
 ```text
 POEA 业务 Pattern  →  BIR 构造（动作、状态、权限）
@@ -119,7 +119,7 @@ Renderer            →  具体控件与皮肤
 - **必要**（核心闭环）：`list-page`、`form-page`、`detail-page`、`empty-state`、`modal`。
 - **可选**（按需升格）：`drawer`、`tabs`、`wizard`、`batch-bar`、`filter-bar`、`split-pane`、`inline-edit`。
 - 三层表达：**原子壳**（单组件/壳）→ **页面组合**（受控半成品页模板，如 `filtered-list-page` / `master-detail-editor`）→ **跨槽关系**（组件间联动，如 `filter-linkage` / `conditional-reveal` / `derived`）。候选目录可厚，Registry（原子层 + 受控组合层）须瘦；禁止开放页面编排 DSL；ad-hoc 组合名（如 `drawer-edit`）不立名，受控组合层 Name 例外。
-- MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走 Escape（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导；关联 Include 与完整 Data Projection 见 [DATA-PROJECTION](DATA-PROJECTION.md)。
+- MVP 的 `views.kind: list | form` 是结构壳极薄占位；`interaction` 语法与 Expand 未接线，未入库走受控扩展（[BOSE §6](BOSE.md)）。字段消费集仍参与 §3 的 Backend projection 推导；关联 Include 与完整 Data Projection 见 [DATA-PROJECTION](DATA-PROJECTION.md)。
 - **字段 → 组件**：`enum` → 语义控件（Select）→ Target 控件（TDesign Select）属呈现/Target 映射，不进入 Business Model。
 
 ---
@@ -290,9 +290,9 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 
 1. **多视图场景绑定**（按角色/权限选默认视图）——需与权限族代数对齐后再定。
 2. **`detail` / 双栏等布局意图**——可进入后续 PS 版本的封闭枚举，或由 Interaction Pattern（`detail-page` / `split-pane`）承载；不得变成画布坐标。
-3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 原子壳必要五条起选正交子集并升格可选；**页面组合层（§8）受控子集**（如 `filtered-list-page` / `master-detail-editor`）与**跨槽关系种类（§9）**（filter-linkage / conditional-reveal / derived / …）一并纳入候选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续 Escape。
+3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 原子壳必要五条起选正交子集并升格可选；**页面组合层（§8）受控子集**（如 `filtered-list-page` / `master-detail-editor`）与**跨槽关系种类（§9）**（filter-linkage / conditional-reveal / derived / …）一并纳入候选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续走受控扩展。
 4. **主题、品牌色、字号**——永久归属 Renderer / 主题包，不进 PS。
-5. **任意单元格渲染器**——逃生舱；计入 [BOSE §6](BOSE.md) 红线。
+5. **任意单元格渲染器**——受控扩展；计入 [BOSE §6](BOSE.md) 的模型外扩展占比。
 6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已由 RFC-0010（X6）收口（scope-bounded）。**
 7. **Target-local presentation profile**——是否允许并行文件（如 `presentation.mobile.yaml`）；v0 不做，仅登记。
 8. **接线与 Frontend IR 扩展**——已由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（X6，scope-bounded）收口；`compose` / `emphasis` 及 Interaction Pattern Expand 见该 RFC §6.3。

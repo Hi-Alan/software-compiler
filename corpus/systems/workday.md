@@ -47,7 +47,7 @@
 
 | 编号 | 机制/需求 | 归类 | BM 映射 | 备注 |
 |------|----------|------|---------|------|
-| WD-40 | 无租户级代码逃生舱：租户内只有配置（BP/计算字段/自定义对象），重逻辑一律出租户（Studio 集成、Extend 平台、外部系统经 API） | Escape（形态对照） | Declared Service | 与 SF（租户内 Apex）相反的极端：**把逃生舱整体外置**。代价是 WD-41；收益是租户内配置 100% 声明式可分析——BM「BIR 内零自由代码 + Capability Registry 外置实现」与 Workday 形态最接近 |
+| WD-40 | 无租户级代码扩展：租户内只有配置（BP/计算字段/自定义对象），重逻辑一律出租户（Studio 集成、Extend 平台、外部系统经 API） | Escape（形态对照） | Declared Service | 与 SF（租户内 Apex）相反的极端：**把扩展实现整体外置**。代价是 WD-41；收益是租户内配置 100% 声明式可分析——BM「BIR 内零自由代码 + Capability Registry 外置实现」与 Workday 形态最接近 |
 | WD-41 | 租户配置不可迁移：Custom Object/计算字段/BP 定制锁在租户里，跨租户/跨平台迁移困难，无版本化 diff 工具 | 反面教训 | BM「可 diff 文本模型」押注的证据 | 与 SN-40（update set）、EN-08 同一教训第三证：运行时配置驱动 = 放弃可迁移可 diff |
 
 ## 6. 小结（供 inventory 汇总）
@@ -55,4 +55,4 @@
 - **归类计数**：Kernel 2 / Pattern 11 / Expression 4 / Escape 1 / Gap 4（+1 条反面教训）。
 - **最大贡献是两个新 Gap 主题**：G14 时态数据模型（WD-02/03/04，effective dating + 双时态 + correction/rescind 操作语义）——HR/财务域公理，BM 若进军该域无法回避；以及 BPF 对「approval 与自由 workflow 之间的安全中间层」的存在性证明（WD-20）。
 - **收敛加固**：统一表达式语言第四证（定论）；「流程动作进权限词汇」「流程自动留痕」「表达式安全性派生」三条交互规则入 POEA §4 候选。
-- **形态光谱补全**：Workday 是「逃生舱整体外置」的极端样本，与 Salesforce（租户内受限逃生舱）、Dolibarr（无边界代码）构成完整光谱，BM 的 Capability Registry 定位最接近 Workday 端。
+- **形态光谱补全**：Workday 是「扩展实现整体外置」的极端样本，与 Salesforce（租户内受控扩展）、Dolibarr（无边界代码）构成完整光谱，BM 的 Capability Registry 定位最接近 Workday 端。

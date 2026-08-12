@@ -161,5 +161,5 @@ Business Model 是长半衰期资产（[BOSE](BOSE.md) 公理二），必然经�
 
 1. **Business DSL 的具体语法**：MVP 直写 YAML IR，供人书写的 DSL（表达力、可读性、可 diff 性的平衡）尚未设计。规范层的设计框架已在 [BM-Spec](BM-SPEC.md) 给出（四层语言架构 + 语料驱动方法论），具体语法待 Level 2 设计。
 2. **表达力与复杂度的临界点**：Workflow、复杂权限（行级、字段级）、跨实体事务规则进入 BIR 后，schema 复杂度是否仍可控？[BM-Spec §2](BM-SPEC.md) 的答案是分层吸收（复杂度增长发生在 Pattern 层而非 Kernel），是否成立由健康度指标（[BM-Spec §5](BM-SPEC.md)）持续检验。这是命题 1（[README §3](README.md)）的深水区。
-3. **逃生舱的形式化**：设计答案见 [BM-Spec §3](BM-SPEC.md) 的能力注册表——Declared Function 与 Declared Service 统一契约、`usable_in` 环节边界、Capability Catalog 发现接口（清单与详细用法）、投影降级与防空心化纪律。命名扩展点上手写代码如何在重编译中幸存，仍待机制设计。
+3. **受控扩展的形式化**：设计答案见 [BM-Spec §3](BM-SPEC.md) 的能力注册表——Declared Function 与 Declared Service 统一契约、`usable_in` 环节边界、Capability Catalog 发现接口（清单与详细用法）、投影降级与防空心化纪律。命名扩展点上手写代码如何在重编译中幸存，仍待机制设计。
 4. **L3 行为等价的验证方法**：共享测试套件之外，是否存在更强的验证手段。

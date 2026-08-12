@@ -23,7 +23,7 @@ DP **不是** Business Model 的一部分，**不是**第三份人写业务源�
 
 > **为完成该页工作，需要哪些业务信息、以何种受约束形状出现？**
 
-若把关联展开直接写成「Presentation 生成 API」，会得到不可控的 endpoint 动物园；若禁止 Presentation 触及关联，又逼产品去改 BIR 或 Escape——二者都错。
+若把关联展开直接写成「Presentation 生成 API」，会得到不可控的 endpoint 动物园；若禁止 Presentation 触及关联，又逼产品去改 BIR 或转入受控扩展——二者都错。
 
 正确拆分：
 
@@ -99,7 +99,7 @@ Include ::= {
 2. **受约束投影，不是嵌入子模型**：Include 拥有的是目标实体的**投影切片**，不拥有完整实体生命周期。
 3. **禁止无界图走访**：默认 `depth = 1`；更深 MUST 显式且有上限；环路 MUST 诊断。
 4. **授权后置裁剪**：形状 = 声明消费 ∩ BIR 可见集；PS/DP MUST NOT 充当安全边界。
-5. **聚合 / 趋势 / 新指标**：若需 BIR 未声明的派生事实，属于**业务或查询能力变更**（或 Declared Function / Escape），不是纯 Presentation 变更——Compiler MUST 分类，不得 silently 当布局 diff。
+5. **聚合 / 趋势 / 新指标**：若需 BIR 未声明的派生事实，属于**业务或查询能力变更**（或 Declared Function / 受控扩展），不是纯 Presentation 变更——Compiler MUST 分类，不得 silently 当布局 diff。
 
 v0 实现范围仍以「单实体字段消费集」为主（见 PRESENTATION §3、RFC-0010）；`includes` 为下一档开放问题，本文先定责。
 
@@ -173,7 +173,7 @@ BIR（业务真相）
 | **Component mapping** | enum → Select 皮肤 | Frontend / Renderer |
 | **Interaction** | 换 drawer / 加 filter-linkage | Frontend（+ 偶发 API 编排） |
 | **Data Projection** | 同实体多露字段；加 `includes` | Backend + Frontend |
-| **Query / Aggregation** | 月趋势、未入库指标 | 常需业务能力或 Escape；不可假装纯呈现 |
+| **Query / Aggregation** | 月趋势、未入库指标 | 常需业务能力或受控扩展；不可假装纯呈现 |
 | **Business Rule** | 改审批阈值、权限 | BIR（非 PS） |
 | **Integration** | Partner 字段映射、webhook | Integration Spec / Service（**非** PS） |
 
@@ -203,7 +203,7 @@ BIR（业务真相）
 1. **PS 词法**：`includes` / `projection` 是进 PS v1，还是仅编译器内部从组合组件参数推导？
 2. **DP 是否落盘**：仅内存、还是 `*.projection.json` 供增量与诊断？
 3. **与 list/form 多视图**：同一实体多 view → 多 DP；共享 Domain API 如何去重。
-4. **聚合查询**：分析仪表是否永久 Escape / 业务投影，还是未来「Query Pattern」分仓。
+4. **聚合查询**：分析仪表是否永久归入受控扩展 / 业务投影，还是未来「Query Pattern」分仓。
 5. **增量编译粒度**：按 app / entity / view / endpoint 的失效图（需要 provenance，已有 SourceRef 基础）。
 6. **Integration Spec**：是否需要与 PS 并列的人写规格（只声明对外契约形状），抑或仅靠 Declared Service + Target 绑定即可；与 DP 的共享「投影图」代数如何复用而不合并命名空间。
 
