@@ -55,6 +55,7 @@ BCT 管线的扩展输入（非第四理论，而是机制层并列规格）：
 | [SDD 对照](SDD-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 Spec-Driven Development 有何不同？哪些流程成果可借鉴？ |
 | [MDA 遗产](MDA-Legacy.md) / [可落地建议集](mda/README.md) | 思想谱系展开 | MDA 虽败，其 OCL / 追溯性 / QVT / MOF 等成果哪些仍可借鉴？单篇论述见 `MDA-Legacy.md`；逐条锚定项目真实文件并给出草拟片段的可执行系列见 `mda/`（P0 表达式与溯源、P1 纪律与组合、P2 语义 diff / fUML / ODM） |
 | [A2UI / AGenUI 对照](A2UI-vs-Presentation.md) | 思想谱系展开 | 与 Agent→UI 协议及 AGenUI 何处同构、何处分歧？PS 可吸收什么？ |
+| [当代本体论对照](Ontology-vs-SoftwareCompiler.md) | 思想谱系展开 | 与 Palantir / OWL / Agent 语境本体何处同构、何处分歧？Domain DSL 该接哪一层？ |
 
 [BM-Spec 设计](BM-SPEC.md) 是 BCT 开放问题 1、3 的设计答案；[spec/](../spec/README.md) 是将设计落地为可检验 normative 文本的载体。语料驱动的证据见 [corpus/](../corpus/README.md)；ERP/CRM 域 Pattern 纳入判断见 [corpus/erp-crm-patterns.md](../corpus/erp-crm-patterns.md)。
 
@@ -97,6 +98,7 @@ MDA 的四个致命伤，以及本学派的对应回答：
 - **Low-Code/No-Code**：面向 UI 与流程拖拽，业务语义锁死在私有运行时里，无法迁移、无法 diff、无法被 AI 理解。学派要求业务定义是开放文本。
 - **AI Coding（Copilot/Cursor 范式）**：以代码为最终产物，无稳定中间表示，同一意图多次生成结果漂移，无回归锚点（详见 [AAC](AAC.md) §2）。学派把 AI 放进编译管线而非输出端。
 - **Spec-Driven Development（GitHub Spec Kit 等）**：以结构化规格（PRD / Plan / Tasks）为可执行源，经 AI Agent 生成实现；与学派共享「意图高于代码」的前提，但规格仍是自然语言 Markdown，确定性编译与 Dual IR 不在其主路径上。对照与借鉴见 [SDD-vs-SoftwareCompiler.md](SDD-vs-SoftwareCompiler.md)。
+- **当代本体论（Palantir Ontology、Agent 语境本体、OWL 回潮）**：共享「业务必须机器可读、AI 不能当事实源」的诊断，但把结构做成已有软件之上的运行时孪生 / Agent 上下文，而不是可编译的源代码。对照见 [Ontology-vs-SoftwareCompiler.md](Ontology-vs-SoftwareCompiler.md)。
 - **Scaffold/Generator**：一次性生成后靠人维护，业务变更无法重编译。学派要求生成是可重复的编译，不是一次性的脚手架。
 
 ---
