@@ -21,12 +21,15 @@
 
 边界纪律：
 
-1. Lifecycle Transition 继续是状态机的首选作者语法。
-2. Action Contract 是 Normalize 后的规范动作形状，不要求作者重复书写 Transition 已表达的状态条件。
-3. Presentation Spec 继续负责信息组织与呈现；控件、布局、图标和颜色不进入 BIR。
-4. Laravel 类、HTTP 实现地址、队列产品、数据库表名等 Target 词汇不得进入 BIR。
-5. Level 1/2 的语义范围保持不变，但仓库模型与 Conformance 序列化统一升级为 BIR `0.3`。
-6. 后续 Value Type、Relation、Interface 等能力必须分别通过“两个独立真实案例 + RFC”门禁，不因本计划存在而自动进入 Kernel。
+1. **Pattern-first：** 书写与审查以 Pattern（尤其 Lifecycle）为主视图；同一 `field` 下集中书写多条 Transition case（含 `action` 与可选 `when`）。
+2. **Action 为派生视图：** Action Contract / Action 目录由 Normalize 提供，供契约审查与 API/Agent/前端消费；不得作为覆盖 Lifecycle 拓扑的第二编辑面。
+3. Lifecycle Transition 继续是状态机的首选作者语法；边局部守卫（可选 `when`）写在 Transition 上。
+4. Action Contract 是 Normalize 后的规范动作形状；作者不得重复书写 Transition 已表达的状态条件与边守卫。
+5. 跨 case、带稳定错误码的业务契约写在显式 Action；Transition 不承载角色、effects、事务或幂等。
+6. Presentation Spec 继续负责信息组织与呈现；控件、布局、图标和颜色不进入 BIR。
+7. Laravel 类、HTTP 实现地址、队列产品、数据库表名等 Target 词汇不得进入 BIR。
+8. Level 1/2 的语义范围保持不变，但仓库模型与 Conformance 序列化统一升级为 BIR `0.3`。
+9. 后续 Value Type、Relation、Interface 等能力必须分别通过“两个独立真实案例 + RFC”门禁，不因本计划存在而自动进入 Kernel。
 
 ---
 
@@ -39,9 +42,11 @@
 | 旧模型升级 | 独立迁移入口读取 `0.1/0.2` 并确定性输出 `0.3`；旧解析器不进入主编译 Pass |
 | `0.x` 演化 | 破坏性变更递增 MINOR，并提供迁移说明或迁移工具；`1.0` 后破坏性变更递增 MAJOR |
 | Action 模型 | Declared Action 是命令；成功后可产生 Domain Event；ActionRule 订阅事件并调用 Capability |
-| Lifecycle | 保留 Transition；Normalize 为带 transition cases 的隐式 Action |
-| 显式 Action | 仅补充参数、业务前置条件、授权、事务、副作用、返回值和错误契约 |
-| 合并 | 按稳定 Action ID 单调合并；禁止覆盖 Lifecycle 拓扑、最后写入者胜出和重复状态条件 |
+| 书写与审查 | Pattern-first：按 Pattern 书写/审查；系统额外提供统一 Action 派生视图；改 Pattern → 刷新 Action 视图，禁止双边对写 |
+| Lifecycle | 保留 Transition；同一 `field` 下多条 case（`action` + 可选 `when`）；Normalize 为带 `transition.cases` 的隐式 Action |
+| Transition 守卫 | 边局部谓词只写在 Transition；禁止同一 `(from, action)` 靠不同 `when` 指向多个 `to`（条件路由仍属 approval / Escape） |
+| 显式 Action | 可选 enrichment：参数、跨 case 前置条件（含稳定错误码）、授权、事务、副作用、返回值和错误契约；纯拓扑不必写 |
+| 合并 | 按稳定 Action ID 单调合并；禁止覆盖 Lifecycle 拓扑/`when`、最后写入者胜出和重复状态条件或边守卫 |
 | 事务 | sync 失败回滚本地主体事务；async 使用 Transactional Outbox，至少一次投递 |
 | 幂等 | 异步 Service 必须声明幂等；投递键由 action execution、rule 与 step 身份组成 |
 | 首批消费面 | Laravel 后端、OpenAPI、TypeScript 客户端、Agent Tool JSON Schema |
@@ -56,25 +61,39 @@
 ### 3.1 作者模型与规范模型
 
 ```text
-Lifecycle Transition ──→ 隐式 Declared Action ──┐
-                                                ├─→ Normalize / Merge
-Explicit Declared Action ───────────────────────┘
+Pattern 视图（书写/审查主视图）
+  Lifecycle Transition (+ when) ──→ 隐式 Declared Action ──┐
+  其他 Pattern / 显式 enrichment ──────────────────────────┤
+                                                           ├─→ Normalize / Merge
+Explicit Declared Action（可选 enrichment）────────────────┘
                                                          ↓
                                               Canonical Action Contract
+                                              ＝ Action 派生视图（契约审查 + 消费面）
                                                          ↓
                                               Capability IR → Target IR
 ```
 
-仅有状态迁移时，作者只写 Lifecycle：
+**双视图原则：**
+
+| 视图 | 用途 | 可写？ |
+|------|------|--------|
+| Pattern 视图 | 书写与审查状态机、边守卫、与 approval/crud 等组合 | 是（作者事实源） |
+| Action 视图 | 扁平命令目录：参数、错误码、授权、effects、可调用面 | 派生；只读或仅作冲突诊断入口，不得覆盖 Pattern 拓扑 |
+
+审查节奏：先 Pattern（图对不对）→ 再 Action 视图（每个命令契约齐不齐、有无冲突）。编辑器若存在，必须是「改 Pattern → 刷新 Action 视图」，禁止双边对写。
+
+同一 Lifecycle `field` 下集中书写多条 Transition case；规范面按 `action` 名拆成多个 Action Contract 是调用契约需要（API/按钮/Agent Tool），不是强迫作者把状态机拆散写。
+
+仅有状态迁移（可含边守卫）时，作者只写 Lifecycle：
 
 ```yaml
 transitions:
   - { from: draft, to: pending, action: submit }
-  - { from: pending, to: approved, action: approve }
+  - { from: pending, to: approved, action: approve, when: "total_amount <= approval_limit" }
   - { from: pending, to: rejected, action: reject }
 ```
 
-Normalize 为：
+Normalize 为 Action 派生视图（示意其一）：
 
 ```yaml
 actions:
@@ -84,10 +103,10 @@ actions:
     transition:
       field: status
       cases:
-        - { from: pending, to: approved }
+        - { from: pending, to: approved, when: "total_amount <= approval_limit" }
 ```
 
-需要额外契约时，作者才补显式 Action：
+需要跨 case / 带错误码的契约、参数或副作用时，作者才补显式 Action（仍可在 Action 视图上审查，书写不必 Action-first）：
 
 ```yaml
 actions:
@@ -97,21 +116,31 @@ actions:
     parameters:
       - { name: comment, type: string, required: false }
     preconditions:
-      - expression: "total_amount <= approval_limit"
-        error: APPROVAL_LIMIT_EXCEEDED
+      - expression: "lines.count() > 0"
+        error: ORDER_EMPTY
     authorization: { action: approve }
     effects:
       - capability: send_approval_notification
         mode: async
 ```
 
+作者模型分工：
+
+| 写在哪里 | 写什么 | 不写什么 |
+|----------|--------|----------|
+| Transition（Pattern 主视图） | 同一 `field` 下多条 `{from, to, action, when?}` | 角色、错误码、参数、effects、事务、幂等 |
+| 显式 Action（可选 enrichment） | 参数、跨 case `preconditions`（含稳定错误码）、授权、事务、effects、返回与错误契约 | `status == ...`；重复或覆盖已有 `cases[].when`；直接改状态字段 |
+| Action 派生视图 | 系统生成；供审查与消费 | 不得作为第二套可覆盖拓扑的编辑面 |
+
 ### 3.2 合并不变量
 
 有效执行条件固定为：
 
 ```text
-allowed = transition_exists_for_current_state
-       AND lifecycle_allows
+matched_case = unique transition case where status == from
+case_allowed = matched_case exists
+            AND (matched_case.when is empty OR matched_case.when holds)
+allowed = case_allowed
        AND explicit_preconditions_pass
        AND action_guards_pass
        AND authorization_allows
@@ -120,10 +149,11 @@ allowed = transition_exists_for_current_state
 
 编译器必须保证：
 
-- 同一 Lifecycle 内 `(from, action)` 唯一；同一对键不得指向两个目标状态。
-- 同一 Action 可以有多个 transition case，由当前状态确定唯一 case。
-- Transition 是状态合法性的唯一事实源；显式 Action 不得重复声明 `status == ...`。
-- 显式 Action 不得直接赋值 Lifecycle 状态字段，也不得删除或替换 Transition。
+- 同一 Lifecycle 内 `(from, action)` 唯一；同一对键不得指向两个目标状态，也不得用不同 `when` 分裂为多条边。
+- 同一 Action 可以有多个 transition case，由当前状态确定唯一 case；`when` 属于该 case，Normalize 进 `transition.cases[]`。
+- Transition 是状态拓扑与边守卫的唯一事实源；显式 Action 不得重复声明 `status == ...`，也不得重复或覆盖 `cases[].when`。
+- 显式 Action 的 `preconditions` 作用于整个 Action（所有 case）；边局部谓词只来自 Transition。
+- 显式 Action 不得直接赋值 Lifecycle 状态字段，也不得删除或替换 Transition / `when`。
 - subject、参数类型、返回类型或 transition target 不兼容时报告结构化冲突。
 - 普通 Action 可以没有 Lifecycle transition，例如 `send_reminder`、`export_pdf`、`sync_to_erp`。
 - CRUD、Lifecycle、RBAC、前端按钮和 Agent Tool 使用同一动作词汇，不再分别定义。
@@ -135,9 +165,9 @@ allowed = transition_exists_for_current_state
 | `id`, `name`, `status` | 稳定身份、程序符号与演化状态 |
 | `subject` | 动作宿主 Entity |
 | `parameters`, `returns` | 类型化调用契约 |
-| `preconditions` | Lifecycle 之外的业务前置条件及稳定错误码 |
+| `preconditions` | 跨 case 业务前置条件及稳定错误码（非边守卫） |
 | `authorization` | 动作级授权引用，不复制授权矩阵 |
-| `transition.cases` | 由 Lifecycle 派生的状态迁移集合 |
+| `transition.cases` | 由 Lifecycle 派生的 `{from, to, when?}` 集合 |
 | `transaction` | 本地原子性、同步/异步边界 |
 | `effects` | Capability 调用或 Domain Event |
 | `idempotency` | 调用与异步投递的去重契约 |
@@ -165,34 +195,35 @@ allowed = transition_exists_for_current_state
 
 **目标：** 关闭 Action/Capability 的核心未决语义，先规范后实现。
 
-- [ ] 编写 G2 RFC，覆盖 Declared Action、Domain Event、ActionRule、Capability 与 Lifecycle 的边界。
-- [ ] 固定 Action Contract 字段、合并规则、错误码、事务语义和投影规则。
-- [ ] 更新 Actions and Capabilities、Processing、Conformance、Versioning 与追溯表。
+- [ ] 编写 G2 RFC，覆盖 Declared Action、Domain Event、ActionRule、Capability 与 Lifecycle 的边界（含 Transition 边守卫 `when` vs Action `preconditions`）。
+- [ ] 固定 Action Contract 字段、合并规则、边守卫归一化、错误码、事务语义和投影规则。
+- [ ] 更新 Actions and Capabilities、Processing、Conformance、Versioning、Lifecycle Pattern 与追溯表。
 - [ ] 将 `level3.actions` Profile 明确为实验规范，不宣称完整正式 Level 3。
-- [ ] 定义 BIR `0.3`、Capability IR Action Contract 及 Domain Event/ActionRule 的伴随 Schema。
-- [ ] 选定两个独立案例：订单审批后通知，以及不同业务域中包含失败与重试的动作。
+- [ ] 定义 BIR `0.3`、Capability IR Action Contract 及 Domain Event/ActionRule 的伴随 Schema；`transitions[]` 允许可选 `when`，`transition.cases[]` 携带归一化后的 `when`。
+- [ ] 选定两个独立案例：订单审批后通知（含边守卫与跨 case 错误码前置），以及不同业务域中包含失败与重试的动作。
 
-**完成门禁：** RFC accepted；规范中不再将本阶段已裁决内容标为 `Unspecified`；两个案例覆盖命令、迁移、副作用和失败路径。
+**完成门禁：** RFC accepted；规范中不再将本阶段已裁决内容标为 `Unspecified`；两个案例覆盖命令、迁移、边守卫、副作用和失败路径。
 
 ### Phase 2 — Normalize、合并与静态诊断
 
 **目标：** 将多种作者入口归一化为唯一 Action 事实源。
 
-- [ ] 为 Lifecycle Transition 生成确定性的隐式 Action ID 与 transition cases。
-- [ ] 解析显式 Action，并按稳定 ID 与隐式 Action 单调合并。
+- [ ] 为 Lifecycle Transition 生成确定性的隐式 Action ID 与 `transition.cases`（保留可选 `when`）；输出可作为 Action 派生视图。
+- [ ] 解析显式 Action，并按稳定 ID 与隐式 Action 单调合并；拒绝覆盖拓扑或 `cases[].when`。
 - [ ] 将 CRUD 动作归一化为同一 Contract；`Endpoint.actions` 降为派生兼容字段。
 - [ ] 将现有 ActionGuard 合取到对应 Action，不从动作词汇中删除被限制的动作。
 - [ ] 校验 Capability 存在性、类型签名、`usable_in`、pure/service 隔离和幂等要求。
-- [ ] 增加重复 ID、未知 Action、冲突 transition、状态条件重复、非法状态写入和参数冲突诊断。
-- [ ] 为每个 Action Contract 保留可追溯 SourceRef。
+- [ ] 增加重复 ID、未知 Action、冲突 transition、`(from, action)` 条件路由分裂、状态条件/边守卫重复、非法状态写入和参数冲突诊断。
+- [ ] 为每个 Action Contract 保留可追溯 SourceRef（指向 Pattern / Transition / 显式 enrichment）。
+- [ ] 文档与 CLI/报告明确：Pattern 为书写主视图；Action Contract 为派生审查与消费视图，非第二编辑面。
 
-**完成门禁：** Normalize 结果确定；同一语义不同声明顺序输出一致；全部冲突在 Lower 前被拒绝且失败不发布旧/半成品输出。
+**完成门禁：** Normalize 结果确定；同一语义不同声明顺序输出一致；全部冲突在 Lower 前被拒绝且失败不发布旧/半成品输出；Action 视图可从 Pattern 确定性再现。
 
 ### Phase 3 — Laravel/MySQL 执行语义
 
 **目标：** 证明 Action Contract 不只停在 IR，而能生成受治理的真实运行行为。
 
-- [ ] 生成统一 Action Endpoint、参数校验、授权、前置条件和 Lifecycle transition。
+- [ ] 生成统一 Action Endpoint、参数校验、授权、跨 case 前置条件、边守卫与 Lifecycle transition。
 - [ ] sync Capability 失败时回滚本地数据库事务；文档明确不承诺跨外部系统分布式原子性。
 - [ ] async effect 与主体变更同事务写入 Outbox，提交后至少一次投递。
 - [ ] 拒绝未声明幂等的异步 Service；实现稳定幂等键。
@@ -200,7 +231,7 @@ allowed = transition_exists_for_current_state
 - [ ] 默认使用封顶指数退避，最多十次；耗尽后进入可查询终态，不静默丢失。
 - [ ] 保持普通 CRUD update 无法直接修改 Lifecycle 状态字段。
 
-**完成门禁：** MySQL 验证成功迁移、非法迁移、权限拒绝、同步回滚、Outbox 原子写入、重复投递去重、重试耗尽和审计可追溯。
+**完成门禁：** MySQL 验证成功迁移、非法迁移、边守卫失败、权限拒绝、同步回滚、Outbox 原子写入、重复投递去重、重试耗尽和审计可追溯。
 
 ### Phase 4 — 多消费面契约生成
 
@@ -209,7 +240,7 @@ allowed = transition_exists_for_current_state
 - [ ] 从 Canonical Action Contract 生成 OpenAPI operation、参数、结果和稳定错误码。
 - [ ] 生成 TypeScript 类型安全客户端，不允许手写第二套 Action 参数类型。
 - [ ] 生成 Agent Tool JSON Schema，仅包含已声明、当前 Target 已绑定且对主体可用的 Action。
-- [ ] 前端动作入口消费统一 Contract；Lifecycle 按当前状态筛选候选动作。
+- [ ] 前端动作入口消费统一 Contract；Lifecycle 按当前状态筛选候选动作；边守卫进入同一 Contract，不另造前端规则。
 - [ ] Presentation 只决定动作入口的组织与显示，不改变 Action 业务语义。
 - [ ] 增加四个消费面的契约一致性测试与确定性 golden。
 
@@ -266,12 +297,13 @@ allowed = transition_exists_for_current_state
 ### Phase 9 — Contract Slice、Catalog 与 SDK
 
 - [ ] 从完整 BIR/Capability IR 派生按应用与权限裁剪的 Contract Slice。
-- [ ] Catalog 首版输出确定性 JSON，并提供编译期 `list/get/resolve/search` 语义。
+- [ ] Catalog 首版输出确定性 JSON，并提供编译期 `list/get/resolve/search` 语义；Catalog/Action 列表即统一 Action 派生视图的消费形态。
 - [ ] 运行时发现只暴露当前主体获授权且 Target 已实现的 Action。
 - [ ] 为 OpenAPI、TypeScript 和 Agent Manifest 增加兼容性检查。
 - [ ] Python SDK 不进入本阶段门禁。
+- [ ] 若提供编辑器或交互审查面：只允许改 Pattern（及显式 enrichment），Action 视图只读刷新；禁止对写。
 
-**完成门禁：** 消费者只获得所需且获授权的模型子集，所有制品可追溯到 BIR/Action Contract。
+**完成门禁：** 消费者只获得所需且获授权的模型子集，所有制品可追溯到 BIR/Action Contract；Action 视图与 Pattern 源一致且不可反向覆盖拓扑。
 
 ### Phase 10 — Interface 与共享语义词汇
 
@@ -323,6 +355,8 @@ allowed = transition_exists_for_current_state
 | Date | Phase | Result | Commit / Evidence | Remaining / Next |
 |------|-------|--------|-------------------|------------------|
 | 2026-08-13 | Planning | 计划建立；确认 BIR 0.3、Lifecycle 与 Action 兼容策略 | 本文 | 从 Phase 0 开始 |
+| 2026-08-13 | Planning | 锁定边局部守卫写在 Transition；跨 case / 带错误码契约写在 Action；禁止 `(from, action)` 条件路由分裂 | 本文 §1–§3、§7 | 从 Phase 0 开始 |
+| 2026-08-13 | Planning | 锁定 Pattern-first 书写/审查；Action Contract 为系统派生的统一 Action 视图；禁止双边对写 | 本文 §1–§3、Phase 2/9、§7 | 从 Phase 0 开始 |
 
 ---
 
@@ -332,6 +366,9 @@ allowed = transition_exists_for_current_state
 - 不引入随机 RID、Space/Organization Marking 或专有数据源绑定。
 - 不把 Presentation Render Hint、控件和页面布局放回 BIR。
 - 不用任意 Function、循环或 I/O 扩张 Expression Core。
-- 不以自由 Workflow 图替代 Lifecycle/Approval 的受控业务包络。
+- 不以自由 Workflow 图替代 Lifecycle/Approval 的受控业务包络；Transition `when` 不是条件多目标路由。
+- 不在 Transition 上挂角色、effects、事务、幂等或稳定错误码（那些属于 rbac / 显式 Action / Capability）。
+- 不以 Action 视图作为第二套可写事实源；禁止 Pattern 与 Action 双边对写或「最后写入者胜出」。
+- 不强迫作者为纯拓扑状态机拆成多个 Action 块书写；多 Action 仅是 Normalize/消费面形态。
 - 不在缺少双案例和 RFC 时提前实现 Interface、Shared Property 或通用多态查询。
 - 不保留 `0.1/0.2` 主编译兼容分支；兼容职责只属于一次性迁移路径。
