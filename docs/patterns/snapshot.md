@@ -33,7 +33,7 @@
 
 | 进 BIR（不变包络） | 永远是运行时 |
 |--------------------|--------------|
-| `on_state`；可选 `scope`；`fields`（inline）与/或 `artifacts`（proposal） | 冻结后的标量值；制品正文 / blob；`content_hash`；「是否已达成冻结」 |
+| `on_state`（lifecycle_pin）；可选 `scope`；`fields`（inline）与/或 `artifacts`（proposal） | 冻结后的标量值；制品正文 / blob；`content_hash`；「是否已达成冻结」 |
 | 「该宿主启用 snapshot」能力 | 制品表/对象存储、hash 算法、压缩、GC |
 
 本版**不做**租户 overlay 改冻结字段集（与 sequence 的 mask overlay 不同）：改「确认时锁哪些字段」= 改 BIR 再编译（或另开产品版本）。`config_posture` 双姿态对 snapshot 无额外 recommend/overlay 语义。
@@ -86,7 +86,7 @@ Pattern 声明挂在业务 Entity 上。`SalesOrder` 是参数蓝本（挂在头
     - name: snapshot
       params:
         fields: [unit_price]
-        on_state: confirmed
+        on_state: { kind: state, name: confirmed }
         scope: OrderLine
 ```
 
@@ -97,7 +97,7 @@ Pattern 声明挂在业务 Entity 上。`SalesOrder` 是参数蓝本（挂在头
 ```yaml
 - name: snapshot
   params:
-    on_state: confirmed
+    on_state: { kind: state, name: confirmed }
     scope: OrderLine
     fields: [unit_price]                    # inline
     artifacts:                              # proposal：大块载荷
@@ -107,15 +107,15 @@ Pattern 声明挂在业务 Entity 上。`SalesOrder` 是参数蓝本（挂在头
         capture: Product.service_terms
 ```
 
-`capture` 在 `on_state` 达成时读取源内容，写入不可变制品，再把引用写入 `target_field`。之后主数据再改 → 新成交得新 hash；旧行仍指旧制品。
+`capture` 在 `on_state.name` 达成时读取源内容，写入不可变制品，再把引用写入 `target_field`。之后主数据再改 → 新成交得新 hash；旧行仍指旧制品。
 
 Expand 产生数据族 Capability IR 候选：
 
 - 校验 `fields` / `artifacts` 至少其一非空；`fields` 相对 `scope` 存在；`artifacts[].target_field` 在作用域实体上存在；
-- 校验宿主有 [`lifecycle`](lifecycle.md) 且 `on_state` ∈ `states`；
+- 校验宿主有 [`lifecycle`](lifecycle.md) 且 `on_state.name` ∈ `states`；
 - 若有 `scope`：校验与宿主存在 `master_detail` 关系到该子实体；
 - 投影 snapshot 定义（inline 字段集、artifacts、触发状态、作用域）；
-- 在进入 `on_state` 的变迁成功后挂「固化当前值 / 捕获制品 + 之后禁止普通 update」意图；
+- 在进入 `on_state.name` 的变迁成功后挂「固化当前值 / 捕获制品 + 之后禁止普通 update」意图；
 - **不**把冻结数值或条款正文写入 BIR；**不**生成账本桶、审计行或头表 Σ。
 
 ## 大块载荷与去重
@@ -150,7 +150,7 @@ Product.terms（可变）
 
 | 层 | 规定 |
 |----|------|
-| BIR / Pattern | 哪些 `fields` inline；哪些 `artifacts`；`on_state` / `scope`；冻结后禁改引用与 inline 值 |
+| BIR / Pattern | 哪些 `fields` inline；哪些 `artifacts`；`on_state`（lifecycle_pin）/ `scope`；冻结后禁改引用与 inline 值 |
 | Target | 制品表/对象存储、hash 算法、压缩、GC（无引用可删）、是否物理 COW |
 | 禁止 | 用可变 `Product` 行当「共享快照」；把整份条款正文写进 BIR；为去重而省略 snapshot |
 
@@ -160,7 +160,7 @@ Product.terms（可变）
 
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
-| `on_state` | state name | **是** | — | 宿主 lifecycle 进入该状态时固化（Q2C：`confirmed`） |
+| `on_state` | lifecycle_pin `{ kind: state, name: <symbol> }` | **是** | — | 宿主 lifecycle 进入该状态时固化（Q2C：`{ kind: state, name: confirmed }`） |
 | `fields` | Field name[] | 条件 | — | **inline** 冻结字段（相对 `scope`）；与 `artifacts` **至少其一**非空 |
 | `artifacts` | object[] | 条件 | — | **proposal**：大块载荷捕获列表；与 `fields` **至少其一**非空 |
 | `scope` | Entity name | 否 | 宿主自身 | 主从子实体名；须与宿主有 `master_detail` 关系 |
@@ -172,17 +172,17 @@ Product.terms（可变）
 | `target_field` | Field name | **是** | 作用域实体上存放制品引用的字段 |
 | `capture` | path / field ref | **是** | 成交瞬间捕获源（如 `Product.tech_parameters`）；写入不可变制品后再绑引用 |
 
-`fields` 与 `artifacts` 皆空 → `PAT-002`。`on_state` 省略 → `PAT-002`。inline 字段或 `target_field` 在作用域实体上不存在 → `PAT-002`。宿主无 lifecycle，或 `on_state` ∉ `states` → `PAT-003`。`scope` 非宿主的 master-detail 子实体 → `PAT-003`。
+`fields` 与 `artifacts` 皆空 → `PAT-002`。`on_state` 省略 → `PAT-002`。inline 字段或 `target_field` 在作用域实体上不存在 → `PAT-002`。宿主无 lifecycle，或 `on_state.name` ∉ `states` → `PAT-003`。`scope` 非宿主的 master-detail 子实体 → `PAT-003`。
 
 ### `on_state` 校验
 
 | 条件 | 结果 |
 |------|------|
-| 宿主声明 lifecycle，且 `on_state` ∈ `states` | 合法 |
+| 宿主声明 lifecycle，且 `on_state.name` ∈ `states` | 合法 |
 | 无 lifecycle | `PAT-003` |
 | 状态名不在 `states` | `PAT-003` |
 
-本版要求显式 `on_state`（无「创建即冻」默认）；创建时锁定另议，见尚未确定。
+本版要求显式 `on_state`（lifecycle_pin，无「创建即冻」默认）；创建时锁定另议，见尚未确定。
 
 ## 与 lifecycle / master-detail 的结合
 
@@ -193,9 +193,9 @@ Product.terms（可变）
 
 **本版决议：**
 
-1. 冻结挂点由 **snapshot 的 `on_state`** 声明；lifecycle 只提供状态词汇与变迁成功语义。
+1. 冻结挂点由 **snapshot 的 `on_state.name`** 声明；lifecycle 只提供状态词汇与变迁成功语义。
 2. 行级字段通过 **`scope: ChildEntity`** 声明；子实体本身不必再挂一份 snapshot（Q2C：声明在 `SalesOrder`）。
-3. 一旦进入 `on_state` 并完成固化，所列 inline 字段与制品引用字段不得经普通 `crud.update` 改写；更正路径（作废重开、管理员纠错）属 Target / Escape。
+3. 一旦进入 `on_state.name` 并完成固化，所列 inline 字段与制品引用字段不得经普通 `crud.update` 改写；更正路径（作废重开、管理员纠错）属 Target / Escape。
 
 ## 划界
 
@@ -228,8 +228,8 @@ Product.terms（可变）
 |---|---|
 | Name | `snapshot` |
 | Intent | 在 lifecycle 指定状态达成时，固化作用域上指定业务字段的交易时点副本（inline 与/或不可变制品引用） |
-| Params | `on_state` 必填；`fields` 与 `artifacts` 至少其一；`scope` 可选 |
-| Requires | 宿主 Entity；lifecycle 含 `on_state`；字段 / `target_field` 在作用域存在；有 `scope` 时须 master-detail 子实体 |
+| Params | `on_state`（lifecycle_pin）必填；`fields` 与 `artifacts` 至少其一；`scope` 可选 |
+| Requires | 宿主 Entity；lifecycle 含 `on_state.name`；字段 / `target_field` 在作用域存在；有 `scope` 时须 master-detail 子实体 |
 | Expansion | 投影 snapshot 定义；状态达成后固化当前值或捕获制品并禁止普通 update |
 | Invariants | 不把冻结值/正文写入 BIR；制品按 hash 不可变共享；不实现 Σ/账本/审计；冻结后禁普通 update |
 
@@ -245,7 +245,7 @@ Product.terms（可变）
 
 ```yaml
 # 错误：用 snapshot 表达 grand_total == sum(lines.line_total)
-- snapshot: { fields: [grand_total], on_state: confirmed }
+- snapshot: { fields: [grand_total], on_state: { kind: state, name: confirmed } }
 ```
 
 **正确方向：** Constraint / Expression × master-detail（SF-13、OD-09a）。
@@ -260,14 +260,14 @@ Product.terms（可变）
 patterns:
   - snapshot:
       fields: [unit_price]
-      on_state: confirmed   # 宿主无 lifecycle → PAT-003
+      on_state: { kind: state, name: confirmed }   # 宿主无 lifecycle → PAT-003
 ```
 
 ### 4. `scope` 不是 master-detail 子实体
 
 ```yaml
 # 错误：scope 指向 lookup 目标或无关实体
-- snapshot: { fields: [list_price], on_state: confirmed, scope: Product }
+- snapshot: { fields: [list_price], on_state: { kind: state, name: confirmed }, scope: Product }
 ```
 
 **正确方向：** 在行实体上保留单价字段，`scope: OrderLine`；目录价变更不回写已确认行。
@@ -313,16 +313,16 @@ OrderLine.terms_live → Product.service_terms
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `fields` / `scope` / `on_state` / artifacts 形状；冻结值 ∈ 运行时 |
+| BIR 包络 | `fields` / `scope` / `on_state`（lifecycle_pin）/ artifacts 形状；冻结值 ∈ 运行时 |
 | 核心 params | 触发态与冻结字段集；两档 inline / artifact |
 | proposed / unspecified | on_create；与 document-flow 顺序 |
-| Requires | `on_state` ∈ 宿主 lifecycle.states；scope 若有须 master-detail |
+| Requires | `on_state.name` ∈ 宿主 lifecycle.states；scope 若有须 master-detail |
 | Expansion | 进入状态时冻结副作用意图 |
 | Invariants | ≠ Σ 聚合、≠ audit-log、≠ 活链 |
 | Composition | 钉 lifecycle；行 scope ↔ master-detail |
 | render_touches | `fields: [snapshot_frozen, snapshot_artifact_ref]` |
 
-**写 schema 候选枚举：** `on_state: string`（∈ states）；artifact 捕获模式枚举以 YAML 为准。
+**写 schema 候选枚举：** `on_state: lifecycle_pin`（`name` ∈ states）；artifact 捕获模式枚举以 YAML 为准。
 
 ## 追溯与实现状态
 

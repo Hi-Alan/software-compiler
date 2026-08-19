@@ -56,7 +56,7 @@ Pattern 声明挂在业务 Entity 上。Quote-to-Cash 蓝本：
 Expand 产生权限级 Capability IR 候选：
 
 - 确保 `field` 为 `principal`；身份账号、登录与主体存储不由 BIR 生成；
-- 注入记录级 grant：`field == current_user`，默认动作 `[read, update, delete]`；
+- 注入记录级 grant：`field == current_user.id`，默认动作 `[read, update, delete]`；
 - 组合代数标注为 **monotone relaxation**（RFC-0001）：本 grant 只放开、不收紧其它源。
 
 不生成 CRUD 页面；不定义转交向导；不替代 `rbac` 对象级动作检查。
@@ -76,7 +76,7 @@ Expand 产生权限级 Capability IR 候选：
 
 > `ownership` = SRA **L2 的退化特例**（唯一角色 = owner）
 
-完整形态由 [`stakeholder`](stakeholder.md) 在 BIR 声明（岗位字典 + 任命边）；[SRA](../../theory/SRA.md) L2 是**候选实现**。本 Pattern 把它压成**单槽位** reference，grant 谓词为 `field == current_user`。
+完整形态由 [`stakeholder`](stakeholder.md) 在 BIR 声明（岗位字典 + 任命边）；[SRA](../../theory/SRA.md) L2 是**候选实现**。本 Pattern 把它压成**单槽位** reference，grant 谓词为 `field == current_user.id`。
 
 | | `ownership`（本 Pattern） | [`stakeholder`](stakeholder.md) / SRA L2 |
 |---|---|---|

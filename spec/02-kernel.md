@@ -102,7 +102,7 @@ relation_kind ::= collection | ...  -- multi-to-one is Field.type=reference in L
 
 ownership_strength ::= lookup | master_detail
 
-delete_behavior ::= restrict | set_null | cascade
+delete_behavior ::= restrict | set_null | cascade | reparent
 ```
 
 | 概念 | 本版本状态 |
@@ -126,8 +126,8 @@ delete_behavior ::= restrict | set_null | cascade
 | 规则 | 级别 |
 |------|------|
 | `strength` 省略时 MUST 视为 `lookup`；Level 1 可不出现 `strength` | MUST |
-| `lookup` 合法 `on_delete`：`restrict` \| `set_null`；`master_detail`：`cascade` \| `restrict` | MUST |
-| `lookup` + `on_delete: cascade`，或 `master_detail` + `on_delete: set_null` → `KERN-REL-001` | MUST |
+| `lookup` 合法 `on_delete`：`restrict` \| `set_null`；`master_detail`：`cascade` \| `restrict`；自引用边（tree 父边）：`restrict` \| `cascade` \| `reparent` | MUST |
+| `lookup` + `on_delete: cascade`，或 `master_detail` + `on_delete: set_null`，或非自引用边 + `on_delete: reparent` → `KERN-REL-001` | MUST |
 | 显式 `master_detail` 而无配套强属主图像（可解析 `master-detail` Pattern 或等价完整约束）→ `PAT-003` | MUST |
 | Pattern `master-detail` Expand MUST 将 master `collection` 与 detail 回指 **两端** 标为 `master_detail`，并投影 `on_delete` | MUST |
 | 同边主张 `lookup` 与 `master_detail`，或两端强度不一致 → `PAT-CONFLICT-001` | MUST |

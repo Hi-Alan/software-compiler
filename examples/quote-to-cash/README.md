@@ -102,7 +102,7 @@ flowchart LR
 flowchart TD
     subgraph readAccess [读访问判定]
         O[ownership: owner == me]
-        S[sharing: shared_with contains me]
+        S[sharing: current_user.id in shared_with]
         D[org-scope: sales_org in managed_orgs]
         T[rbac: general_manager read all]
     end

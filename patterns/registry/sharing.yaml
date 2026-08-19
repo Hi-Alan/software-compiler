@@ -29,7 +29,7 @@ params:
     required: true
     description: >-
       Matches current subject as share target (Q2C:
-      shared_with contains current_user). Omit → PAT-002.
+      current_user.id in shared_with). Omit → PAT-002.
   record_types:
     type: entity_name_list
     required: false
@@ -184,7 +184,7 @@ schema_extensions:
             sharing_example:
               kind: sharing
               via: RecordShare
-              predicate: "shared_with contains current_user"
+              predicate: "current_user.id in shared_with"
               record_types: [Quote]
               actions: [read]
 
@@ -200,14 +200,14 @@ examples:
       params:
         via: RecordShare
         record_types: [Quote]
-        predicate: "shared_with contains current_user"
+        predicate: "current_user.id in shared_with"
     expected_candidate_capability_ir:
       entity: Quote
       patterns: [sharing]
       record_grants:
         - kind: sharing
           via: RecordShare
-          predicate: "shared_with contains current_user"
+          predicate: "current_user.id in shared_with"
           actions: [read]
           composition: monotone_or
 
@@ -217,7 +217,7 @@ examples:
       incorrect:
         sharing:
           via: RecordShare
-          predicate: "shared_with contains current_user"
+          predicate: "current_user.id in shared_with"
         # plus runtime flood of share rows for whole department
       correct_direction: org-scope via ∈ managed_orgs
 

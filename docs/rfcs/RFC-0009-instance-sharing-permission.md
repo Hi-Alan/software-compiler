@@ -200,7 +200,7 @@ BIR `version`：Level 2 结构族扩展，MINOR bump；不破坏无 `sharing` BI
 | 断言 | expect |
 |------|--------|
 | `via` | `RecordShare`（独立分享实体） |
-| `predicate` | `shared_with contains current_user` |
+| `predicate` | `current_user.id in shared_with` |
 | `actions` | `[read]`（默认） |
 | `composition` | `OR(ownership, org_scope, rbac, sharing)` |
 | `kinds` | `owner_based`（owner 维度） / `criteria_based`（字段值，SF-22）由 `predicate` 形状表达 |

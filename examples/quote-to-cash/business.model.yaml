@@ -190,7 +190,7 @@ entities:
       - sharing:
           via: RecordShare
           record_types: [Quote]
-          predicate: "shared_with contains current_user"
+          predicate: "current_user.id in shared_with"
       - rbac:
           roles:
             - role: general_manager
@@ -267,7 +267,7 @@ entities:
       - sharing:
           via: RecordShare
           record_types: [SalesOrder]
-          predicate: "shared_with contains current_user"
+          predicate: "current_user.id in shared_with"
       - rbac:
           roles:
             - role: general_manager

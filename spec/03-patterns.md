@@ -348,7 +348,7 @@ patterns:
           predicate: "sales_org in current_user.managed_orgs"
   - sharing:
       via: RecordShare
-      predicate: "shared_with contains current_user"
+      predicate: "current_user.id in shared_with"
   - rbac:
       roles:
         - role: general_manager

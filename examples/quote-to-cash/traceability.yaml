@@ -172,7 +172,7 @@ entries:
     spec_section: spec/04-expressions.md#34-使用挂点use-sites
     spec_status: unspecified
     corpus: [PD-32, SF-23]
-    notes: 规则 13 — shared_with contains current_user
+    notes: 规则 13 — current_user.id in shared_with
     test: conformance/level-2/quote-to-cash/manifest.yaml
 
   - concept_id: expr.permission.tenant_read_all

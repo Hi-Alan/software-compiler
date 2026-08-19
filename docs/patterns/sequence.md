@@ -151,7 +151,7 @@ effective_mask / reset ≈ clamp(floor ∪ tenant_overlay ∪ recommend?, ceilin
         field: ref
         mask: "FA{YY}{MM}-{SEQ:4}"
         reset: monthly
-        allocate_on: { action: validate }
+        allocate_on: { kind: action, name: validate }
 ```
 
 Expand 产生数据族 Capability IR 候选：
@@ -171,7 +171,7 @@ Expand 产生数据族 Capability IR 候选：
 | `field` | Field name | **是** | — | 承载正式编号的字符串字段（BIR 包络） |
 | `mask` | string | **是** | — | 编号掩码；**product = recommend**，**embedded = 封闭终态** |
 | `reset` | enum | 否 | `never` | `never` \| `yearly` \| `monthly` \| `daily`；姿态语义同 `mask` |
-| `allocate_on` | `create` \| `{ action: string }` | 否 | `create` | 取号时机；**两种姿态均进 BIR 包络**，见专节 |
+| `allocate_on` | `lifecycle_pin` | 否 | `{ kind: action, name: create }` | 取号时机；**两种姿态均进 BIR 包络**，见专节 |
 | `floor` | object | 否 | — | 产品硬下限（proposal；如必须含 `{SEQ:n}`） |
 | `ceiling` | object | 否 | — | 产品上界（proposal；如允许的 `reset` 集、SEQ 宽度上限） |
 | `admin` | `overlay` \| `off` | 否 | 随姿态 | 省略时 product→`overlay`，embedded→`off` |
@@ -195,7 +195,7 @@ Expand 产生数据族 Capability IR 候选：
 | 值 | 要求 |
 |----|------|
 | 省略或 `create` | 创建宿主记录时分配；**不**要求宿主有 lifecycle |
-| `{ action: X }` | 宿主 **MUST** 有 [`lifecycle`](lifecycle.md)；`X` **MUST** ∈ 某条 `transitions[].action`；否则 `PAT-003` |
+| `{ kind: action, name: X }` | 宿主 **MUST** 有 [`lifecycle`](lifecycle.md)；`X` **MUST** ∈ 某条 `transitions[].action`；否则 `PAT-003` |
 
 同一宿主可挂多个 `sequence`（不同 `field`，如未来扩展）；同一 `field` 重复声明 → `PAT-CONFLICT-001`。
 
@@ -266,7 +266,7 @@ patterns:
   - sequence:
       field: ref
       mask: "X-{SEQ:4}"
-      allocate_on: { action: validate }  # 宿主无 lifecycle → PAT-003
+      allocate_on: { kind: action, name: validate }  # 宿主无 lifecycle → PAT-003
 ```
 
 ### 3. 用 sequence 表达 Amend 修订链
@@ -321,7 +321,7 @@ mask: "ACME-{YYYY}-{SEQ:5}"
 | Composition | 与 lifecycle 挂 `allocate_on`；≠ document-flow |
 | render_touches | `fields: [sequence_number]` |
 
-**写 schema 候选枚举：** mask token **本版已封闭**（见参数决议）；`allocate_on ∈ {create} ∪ {action: name}`；`admin ∈ {overlay, off}`。
+**写 schema 候选枚举：** mask token **本版已封闭**（见参数决议）；`allocate_on` ∈ `lifecycle_pin`（`{ kind: action, name: create }` | `{ kind: action, name: <action> }`）；`admin ∈ {overlay, off}`。
 
 ## 追溯与实现状态
 

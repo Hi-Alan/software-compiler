@@ -286,7 +286,7 @@ schema_extensions:
     # Runtime instance entities injected by Expand (names Target-local).
     runtime_entities:
       - name: ApprovalRun
-        relates_to_host: { cardinality: many, strength: lookup, on_delete: cascade_or_restrict }
+        relates_to_host: { cardinality: many, strength: lookup, on_delete: restrict }
         fields: [host_type, host_id, status, initiator_id, started_at, current_step_seq]
       - name: ApprovalStepRun
         relates_to: ApprovalRun

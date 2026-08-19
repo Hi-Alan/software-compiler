@@ -135,6 +135,8 @@ Expand 产生字段级 Capability IR 候选：
 
 未列入 `fields` 的字段：不受本 Pattern 约束（仅受对象级 rbac 等约束）。字段名不存在 → `PAT-003`。空 `fields` → `PAT-002`。
 
+**候选 `when` 参数约束（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md) §6.1）：** 若未来引入 `fields[].when` 条件参数，其值 MUST ⊆ `permission_predicate` 子集（正合取、禁否定），且只能收紧本字段可见性（AND 进字段谓词），MUST NOT 当记录过滤器（`PAT-PERM-003`）。
+
 **不可读者不可写**（不变量）：有效可写集 ⊆ 有效可读集。
 
 ## 与 SRA 的关系

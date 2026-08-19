@@ -44,14 +44,15 @@ params:
       Period after which the SEQ counter resets. Same posture semantics as
       mask (product recommend / embedded closed final).
   allocate_on:
-    type: allocate_on
+    type: lifecycle_pin
     required: false
-    default: create
+    default: { kind: action, name: create }
     description: >-
-      BIR envelope under both postures (not tenant overlay). create — allocate
-      when the host record is created (default; omit OK). { action: <name> } —
-      allocate when that lifecycle transition action succeeds; host MUST
-      declare lifecycle and action MUST appear in transitions[].action.
+      BIR envelope under both postures (not tenant overlay). lifecycle_pin
+      shape: { kind: action, name: create } — allocate when the host record is
+      created (default; omit OK). { kind: action, name: <X> } — allocate when
+      that lifecycle transition action succeeds; host MUST declare lifecycle
+      and name MUST appear in transitions[].action.
   floor:
     type: object
     required: false
@@ -96,13 +97,13 @@ requires:
       op: enum_if_present
       values: [never, yearly, monthly, daily]
     diagnostic: PAT-002
-  - subject: params.allocate_on
+  - subject: params.allocate_on.name
     when: is_action_form
     constraint:
       op: host_has_pattern
       name: lifecycle
     diagnostic: PAT-003
-  - subject: params.allocate_on.action
+  - subject: params.allocate_on.name
     when: is_action_form
     constraint:
       op: member_of_lifecycle_transition_actions
@@ -124,7 +125,7 @@ expansion:
     field: params.field
     mask: params.mask
     reset: params.reset ?? never
-    allocate_on: params.allocate_on ?? create
+    allocate_on: "params.allocate_on ?? { kind: action, name: create }"
     floor: params.floor ?? null
     ceiling: params.ceiling ?? null
     config_posture:
@@ -153,12 +154,12 @@ expansion:
         Under product, mask/reset are recommend seeds; under embedded, closed
         finals. field and allocate_on are always envelope.
     - op: attach_allocate_side_effect
-      when: resolved.allocate_on == create
+      when: resolved.allocate_on.kind == action && resolved.allocate_on.name == create
       hook: create
     - op: attach_allocate_side_effect
-      when: resolved.allocate_on.action
+      when: resolved.allocate_on.name
       hook: lifecycle_action
-      action: resolved.allocate_on.action
+      action: resolved.allocate_on.name
     - op: forbid_plain_update_of_number_field
       field: resolved.field
       after: allocated
@@ -273,7 +274,7 @@ schema_extensions:
               field: quote_number
               mask: "QT-{YYYY}-{SEQ:5}"  # recommend
               reset: yearly
-              allocate_on: create
+              allocate_on: { kind: action, name: create }
               admin: overlay
 
 examples:
@@ -297,7 +298,7 @@ examples:
         field: quote_number
         mask: "QT-{YYYY}-{SEQ:5}"
         reset: yearly
-        allocate_on: create
+        allocate_on: { kind: action, name: create }
         semantic: recommend
         admin: overlay
       allocate_hook: create
@@ -323,7 +324,7 @@ examples:
         field: quote_number
         mask: "QT-{YYYY}-{SEQ:5}"
         reset: yearly
-        allocate_on: create
+        allocate_on: { kind: action, name: create }
         semantic: closed_final
         admin: off
       overlay_surface: false
@@ -354,14 +355,14 @@ examples:
         field: ref
         mask: "FA{YY}{MM}-{SEQ:4}"
         reset: monthly
-        allocate_on: { action: validate }
+        allocate_on: { kind: action, name: validate }
     expected_candidate_capability_ir:
       entity: Invoice
       sequence:
         field: ref
         mask: "FA{YY}{MM}-{SEQ:4}"
         reset: monthly
-        allocate_on: { action: validate }
+        allocate_on: { kind: action, name: validate }
       allocate_hook: { lifecycle_action: validate }
 
   - name: not_surrogate_pk
@@ -380,7 +381,7 @@ examples:
           - sequence:
               field: ref
               mask: "X-{SEQ:4}"
-              allocate_on: { action: validate }
+              allocate_on: { kind: action, name: validate }
       correct_direction: >-
         Declare lifecycle with transitions that include action validate, or
         use allocate_on create

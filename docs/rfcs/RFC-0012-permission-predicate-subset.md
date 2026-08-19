@@ -205,7 +205,7 @@ current_user.roles                  # 持有角色集合
 | 来源 | 策略 |
 |------|------|
 | Q2C org-scope 长形 `"sales_org in current_user.managed_orgs"` | 符合子集（field in user_attr_set）→ **零修改** |
-| sharing `"shared_with contains current_user"` | `contains` 归一为子集形状 `current_user in shared_with` → 示例改写，语义不变 |
+| sharing `"shared_with contains current_user"` | `contains` 归一为子集形状 `current_user.id in shared_with` → 示例改写，语义不变 |
 | stakeholder derived 现例 `current_user.org AND type in [...]` | 拆解：`current_user.org` 侧需改写为 field × user_attr 形状或改用 scope 枚举；属 proposal 文档修订，非破坏性 |
 | 无谓词的 L1/L2 BIR | 零影响 |
 
@@ -230,7 +230,7 @@ BIR `version`：MINOR bump（收紧校验 + 归一化别名，无破坏性 Pass�
 | 断言 | expect |
 |------|--------|
 | org-scope 长形谓词归一化形状 | `sales_org in current_user.managed_orgs` 原样 |
-| sharing 谓词归一化 | `current_user in shared_with` |
+| sharing 谓词归一化 | `current_user.id in shared_with` |
 | grant 源 compile_scope 标注 | `query` |
 
 ---

@@ -541,7 +541,7 @@ expansion:
       target: User
   grants:
     - op: inject_record_grant
-      predicate: "{{ params.field }} == current_user"
+      predicate: "{{ params.field }} == current_user.id"
       actions: [read, update, delete]
       compose: monotone_relaxation
 invariants:

@@ -35,7 +35,7 @@ properties:
               strength: { type: string, enum: [lookup, master_detail] }
               parent_field: { type: string }
               line_order_field: { type: string }
-              on_delete: { type: string, enum: [restrict, set_null, cascade] }
+              on_delete: { type: string, enum: [restrict, set_null, cascade, reparent] }
         computed:
           type: array
           items: { $ref: "#/$defs/expression_rule" }

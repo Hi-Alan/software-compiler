@@ -160,7 +160,7 @@ properties:
                 description: RFC-0005 relation ownership strength (default lookup).
               on_delete:
                 type: string
-                enum: [restrict, set_null, cascade]
+                enum: [restrict, set_null, cascade, reparent]
                 description: RFC-0005 delete behavior; legal space depends on strength.
               values:
                 type: array
@@ -208,7 +208,7 @@ properties:
                 description: RFC-0005 relation ownership strength (default lookup).
               on_delete:
                 type: string
-                enum: [restrict, set_null, cascade]
+                enum: [restrict, set_null, cascade, reparent]
                 description: RFC-0005 delete behavior; legal space depends on strength.
         constraints:
           type: array

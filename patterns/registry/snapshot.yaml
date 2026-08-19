@@ -23,10 +23,11 @@ intent: >-
 
 params:
   on_state:
-    type: state_name
+    type: lifecycle_pin
     required: true
     description: >-
-      Host lifecycle state that triggers freeze when entered (Q2C: confirmed).
+      Lifecycle pin (kind: state) identifying the host lifecycle state that
+      triggers freeze when entered (Q2C: { kind: state, name: confirmed }).
       BIR envelope. Host MUST declare lifecycle containing this state.
   fields:
     type: field_name_list
@@ -82,7 +83,7 @@ requires:
       op: fields_exist
       entity: scope_or_host
     diagnostic: PAT-002
-  - subject: params.on_state
+  - subject: params.on_state.name
     constraint:
       op: required_non_empty_string
     diagnostic: PAT-002
@@ -91,7 +92,7 @@ requires:
       op: host_has_pattern
       name: lifecycle
     diagnostic: PAT-003
-  - subject: params.on_state
+  - subject: params.on_state.name
     constraint:
       op: member_of_lifecycle_states
     diagnostic: PAT-003
@@ -142,7 +143,7 @@ expansion:
         runtime.
     - op: attach_freeze_side_effect
       when: lifecycle_enters
-      state: resolved.on_state
+      state: resolved.on_state.name
       effect: capture_inline_and_or_artifacts_then_forbid_plain_update
     - op: project_artifact_capture
       when: "len(resolved.artifacts) > 0"
@@ -290,11 +291,11 @@ schema_extensions:
               artifacts. Values and artifact bodies after freeze are runtime.
             q2c_example:
               fields: [unit_price]
-              on_state: confirmed
+              on_state: { kind: state, name: confirmed }
               scope: OrderLine
             artifact_example:
               fields: [unit_price]
-              on_state: confirmed
+              on_state: { kind: state, name: confirmed }
               scope: OrderLine
               artifacts:
                 - { target_field: tech_spec_ref, capture: Product.tech_parameters }
@@ -332,13 +333,13 @@ examples:
       name: snapshot
       params:
         fields: [unit_price]
-        on_state: confirmed
+        on_state: { kind: state, name: confirmed }
         scope: OrderLine
     expected_candidate_capability_ir:
       entity: SalesOrder
       snapshot:
         fields: [unit_price]
-        on_state: confirmed
+        on_state: { kind: state, name: confirmed }
         scope: OrderLine
         value_source: current_field_value
       freeze_hook: { lifecycle_enter: confirmed }
@@ -366,7 +367,7 @@ examples:
     instance:
       name: snapshot
       params:
-        on_state: confirmed
+        on_state: { kind: state, name: confirmed }
         scope: OrderLine
         fields: [unit_price]
         artifacts:
@@ -375,7 +376,7 @@ examples:
     expected_candidate_capability_ir:
       snapshot:
         fields: [unit_price]
-        on_state: confirmed
+        on_state: { kind: state, name: confirmed }
         scope: OrderLine
         artifacts:
           - { target_field: tech_spec_ref, capture: Product.tech_parameters }
@@ -390,7 +391,7 @@ examples:
     note: Snapshot is not amount_total = Σ line.*.
     non_example:
       incorrect:
-        snapshot: { fields: [grand_total], on_state: confirmed }
+        snapshot: { fields: [grand_total], on_state: { kind: state, name: confirmed } }
       correct_direction: >-
         Expression × master-detail constraint (SF-13, OD-09a)
 
@@ -407,7 +408,7 @@ examples:
         patterns:
           - snapshot:
               fields: [unit_price]
-              on_state: confirmed
+              on_state: { kind: state, name: confirmed }
       correct_direction: >-
         Declare lifecycle with confirmed in states, or do not use on_state form
 
@@ -417,7 +418,7 @@ examples:
       incorrect:
         snapshot:
           fields: [list_price]
-          on_state: confirmed
+          on_state: { kind: state, name: confirmed }
           scope: Product
       correct_direction: >-
         Keep unit_price on OrderLine; scope OrderLine; catalog changes must
@@ -429,7 +430,7 @@ examples:
       incorrect:
         snapshot:
           fields: [unit_price]
-          on_state: confirmed
+          on_state: { kind: state, name: confirmed }
           seed_values: [{ unit_price: 99.00 }]
       correct_direction: capture at runtime when entering on_state
 

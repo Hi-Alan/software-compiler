@@ -63,7 +63,7 @@ Pattern 声明挂在业务 Entity 上；分享表为独立实体。Quote-to-Cash
       params:
         via: RecordShare
         record_types: [Quote]
-        predicate: "shared_with contains current_user"
+        predicate: "current_user.id in shared_with"
         # actions 默认 [read]
 
 - name: RecordShare
@@ -92,7 +92,7 @@ Expand 产生权限级 Capability IR 候选：
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `via` | Entity name | **是** | — | 分享实体；须存在于模型 |
-| `predicate` | expression | **是** | — | 匹配「当前主体是被分享方」；省略 → `PAT-002` |
+| `predicate` | expression | **是** | — | 匹配「当前主体是被分享方」；MUST ⊆ `permission_predicate` 子集（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md)：正合取、禁否定、禁跨实体；`current_user` 属性限于封闭集）；省略 → `PAT-002`；形状违反 → `PAT-002`；引用不可解析 → `PAT-003` |
 | `record_types` | entity name[] | 否 | `[host]` | 多态分享表时限定本宿主类型 |
 | `actions` | action[] | 否 | `[read]` | 匹配时授予的动作 |
 | `record_id_field` | Field name | 否 | `record_id` | 分享表上指向宿主实例的字段 |
@@ -101,6 +101,8 @@ Expand 产生权限级 Capability IR 候选：
 `via` 不存在 → `PAT-003`。`record_id_field`（及使用多态时的 type 字段）在 `via` 上不存在 → `PAT-003`。
 
 本版以 Quote-to-Cash（[Q2C](../abbreviations.md#q2c)）显式 `predicate` 为准；短形便捷默认（若有）属扩展，不在本草案锁定。
+
+**compileScope 契约（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md) §6.3）：** 本 Pattern 作为记录级 grant 源，CapIR 上 MUST 携带 `compile_scope: query` 能力声明；Target MUST NOT 以「逐行 check 后内存过滤」实现授权 list。
 
 ## 与 SRA 的关系
 
@@ -160,7 +162,7 @@ Expand 产生权限级 Capability IR 候选：
 # 错误：为本部门每人写一条分享，代替 org-scope
 sharing:
   via: RecordShare
-  predicate: "shared_with contains current_user"
+  predicate: "current_user.id in shared_with"
 # 运行时批量插入「部门全员 × 全部单据」
 ```
 

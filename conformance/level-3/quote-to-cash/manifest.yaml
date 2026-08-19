@@ -58,7 +58,7 @@ tests:
     expect:
       fields: [unit_price]
       scope: OrderLine
-      on_state: confirmed
+      on_state: { kind: state, name: confirmed }
     corpus: [DL-05, MD-12, SA-12]
     spec: spec/03-patterns.md#33-已登记-patterninventory-摘要
 

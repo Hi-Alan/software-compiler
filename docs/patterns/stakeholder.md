@@ -136,7 +136,9 @@ Expand 产生权限/协作级 Capability IR 候选：
 |------|------|------|
 | `role` | **是** | 推导出的虚拟岗位码；须 ∈ `roles[].code` |
 | `l1_roles` | **是** | 触发推导的 L1 角色码列表（非空） |
-| `predicate` | **是** | 实体谓词（相对宿主实例 + `current_user`）；省略 → `PAT-002` |
+| `predicate` | **是** | 实体谓词（相对宿主实例 + `current_user`）；MUST ⊆ `permission_predicate` 子集（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md)）；省略 → `PAT-002` |
+
+**compileScope 契约（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md) §6.3）：** `derived[]` 作为记录级 grant 源（L2-D 推导），CapIR 上 MUST 携带 `compile_scope: query` 能力声明；Target MUST NOT 以「逐行 check 后内存过滤」实现授权 list。
 
 ### `org_edge_matrix[]`（L2-D org 边）
 

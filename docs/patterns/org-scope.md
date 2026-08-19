@@ -100,6 +100,10 @@ Expand 产生权限级 Capability IR 候选：
 
 省略 `via` 且无合法 `roles` → `PAT-002`。`via` 已存在但非 reference → `PAT-003`。
 
+**谓词子集约束（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md)）：** `roles[].predicate` 必须是 `permission_predicate` 封闭形状子集（正合取；禁否定、函数、跨实体路径）；`current_user` 属性限于封闭集（`id`/`org`/`orgs`/`managed_orgs`/`roles`）。违反形状 → `PAT-002`；引用不可解析 → `PAT-003`。
+
+**compileScope 契约（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md) §6.3）：** 本 Pattern 作为记录级 grant 源，CapIR 上 MUST 携带 `compile_scope: query` 能力声明——意为该 grant 可编译为集合化查询的 WHERE 析取项；Target MUST NOT 以「逐行 check 后内存过滤」实现授权 list。
+
 ## 与 SRA 的关系
 
 [`theory/SRA.md`](../../theory/SRA.md) §6 已定性：
