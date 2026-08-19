@@ -11,12 +11,15 @@ conformance_level: 2
 evidence_strength: strong
 
 intent: >-
-  Declare field sensitivity and read/write role constraints (FLS) on the host
-  entity. Same syntax for two postures (BM-SPEC §1.5 / X7): product treats
-  readable_by/writable_by as recommend seeds with admin overlay; embedded
-  treats them as compile-time closed finals with admin off. Field axis is
-  orthogonal to rbac and to ownership/org-scope/sharing (SF-24). Unauthorized
-  fields are omitted, masked, or read-only (OD-33).
+  Declare multi-dimensional field-level security on the host entity:
+  visibility (readable_by/writable_by), degraded presentation (mask),
+  export control (exportable), search control (searchable), physical
+  storage (storage), state-driven visibility (when), and reusable
+  security templates (profiles). Same syntax for two postures
+  (BM-SPEC §1.5 / X7): product treats role lists as recommend seeds
+  with admin overlay; embedded treats them as compile-time closed
+  finals with admin off. Field axis is orthogonal to rbac and to
+  ownership/org-scope/sharing (SF-24).
 
 params:
   fields:
@@ -27,6 +30,16 @@ params:
       field:
         type: field_name
         required: true
+      profile:
+        type: string
+        required: false
+        description: >-
+          Reference to a named security profile defined in
+          params.profiles[]. The profile provides default values for
+          all security dimensions (readable_by, mask, exportable, etc.).
+          Field-level declarations override profile values (near-wins).
+          A field item MUST have either `profile` or at least one of
+          `readable_by`/`writable_by` (or both).
       readable_by:
         type: role_list
         required: false
@@ -57,6 +70,195 @@ params:
           Inherits config_posture when omitted (product→overlay,
           embedded→off). overlay = union runtime FLS matrix; off = BIR
           list/floor only, no overlay codegen.
+      mask:
+        type: object
+        required: false
+        description: >-
+          Degraded presentation strategy for unauthorized readers. Controls
+          HOW a field value is shown when the reader lacks full read access.
+          Orthogonal to readable_by (which controls WHETHER they can see it).
+        properties:
+          default:
+            type: enum
+            values: [omit, null_mask, error]
+            default: omit
+            description: >-
+              Default behavior when a role has no readable_by grant.
+              omit = field absent from response; null_mask = field present
+              with null/placeholder; error = explicit rejection.
+          rules:
+            type: list
+            required: false
+            description: >-
+              Per-role degradation rules. Each rule maps a role set to a
+              masking strategy. Evaluated after readable_by: if a role IS in
+              readable_by, mask rules do not apply (they see the full value).
+              If a role is NOT in readable_by but IS in a mask rule, they see
+              the degraded form instead of the default treatment.
+            item:
+              roles:
+                type: role_list
+                required: true
+              strategy:
+                type: enum
+                values: [partial, full_placeholder]
+                required: true
+                description: >-
+                  partial = show portion of value (controlled by reveal);
+                  full_placeholder = show fixed placeholder (e.g. "***").
+              reveal:
+                type: object
+                required: false
+                description: "Only valid when strategy=partial."
+                properties:
+                  mode:
+                    type: enum
+                    values: [last_n, first_n, fixed_length]
+                    required: true
+                  count:
+                    type: integer
+                    required: false
+                    description: "Number of characters to reveal."
+      exportable:
+        type: enum_or_role_list
+        required: false
+        default: "inherit_readable"
+        description: >-
+          Controls whether the field value may appear in bulk exports
+          (CSV, Excel, report downloads). Values: false = never exportable;
+          inherit_readable = follows readable_by (default); or an explicit
+          role[] narrower than readable_by. A field may be readable in UI
+          but not exportable — common for PII in compliance scenarios.
+      searchable:
+        type: object
+        required: false
+        default: "inherit_readable"
+        description: >-
+          Controls whether and how the field can be used in search/filter
+          conditions. Orthogonal to readable_by: a field may be visible
+          (possibly masked) but not searchable.
+        properties:
+          exact:
+            type: enum_or_role_list
+            required: false
+            description: >-
+              Who can use exact-match search. false = no exact search;
+              inherit_readable = follows readable_by; or explicit role[].
+          fuzzy:
+            type: enum_or_role_list
+            required: false
+            description: >-
+              Who can use fuzzy/partial search (LIKE, contains). Typically
+              more restricted than exact. false = no fuzzy search.
+      storage:
+        type: object
+        required: false
+        description: >-
+          Physical storage declarations. Does NOT affect runtime authorization
+          computation — only influences DDL generation and deployment config.
+          Included here so that all security concerns for a field are
+          co-located in a single declaration point.
+        properties:
+          encrypt_at_rest:
+            type: boolean
+            required: false
+            description: >-
+              When true, the column MUST be encrypted at rest (e.g. AES-256
+              column-level encryption, TDE, or external vault).
+          key_ref:
+            type: string
+            required: false
+            description: >-
+              Reference to the encryption key (e.g. vault://pii-key).
+              Required when encrypt_at_rest is true.
+          classification:
+            type: string
+            required: false
+            description: >-
+              Data classification label (e.g. PII, PCI, PHI) for compliance
+              tagging and DDL annotation.
+      when:
+        type: list
+        required: false
+        description: >-
+          State-driven visibility overrides. Each entry maps a set of
+          lifecycle states to a narrowed readable_by (and optionally
+          writable_by). The outer readable_by/writable_by acts as the
+          ceiling (maximum visibility across all states). When the host
+          entity is in a state listed in when[].state, the when entry's
+          role lists replace the outer lists. States not covered by any
+          when entry fall back to the outer lists.
+          MUST conform to permission_predicate subset (RFC-0012 §6.1):
+          positive conjunction only, no negation, must not act as record
+          filter. Can only TIGHTEN visibility relative to outer lists.
+        item:
+          state:
+            type: state_list
+            required: true
+            description: >-
+              Lifecycle state(s) this entry applies to. Must reference
+              valid states from the host entity's lifecycle (if any).
+          readable_by:
+            type: role_list
+            required: false
+            description: >-
+              Overrides outer readable_by when in listed state(s).
+              MUST be a subset of outer readable_by (can only tighten).
+          writable_by:
+            type: role_list
+            required: false
+            description: >-
+              Overrides outer writable_by when in listed state(s).
+              MUST be a subset of outer writable_by (can only tighten).
+          mask:
+            type: object
+            required: false
+            description: >-
+              Overrides outer mask when in listed state(s). Same schema
+              as fields[].mask.
+  profiles:
+    type: list
+    required: false
+    description: >-
+      Reusable security templates. Each profile defines a named set of
+      security dimensions that can be referenced by fields[].profile.
+      Field-level declarations override profile values (near-wins).
+      Profiles reduce duplication when multiple fields share identical
+      security configurations (e.g. a PII profile applied to ssn,
+      passport, bank_account).
+    item:
+      name:
+        type: string
+        required: true
+        description: Unique profile name within this pattern instance.
+      readable_by:
+        type: role_list
+        required: false
+      writable_by:
+        type: role_list
+        required: false
+      mask:
+        type: object
+        required: false
+      exportable:
+        type: enum_or_role_list
+        required: false
+      searchable:
+        type: object
+        required: false
+      storage:
+        type: object
+        required: false
+      floor:
+        type: role_list
+        required: false
+      ceiling:
+        type: role_list
+        required: false
+      admin:
+        type: enum
+        values: [overlay, off]
+        required: false
   read_implies_write:
     type: boolean
     required: false
@@ -75,7 +277,7 @@ requires:
     diagnostic: PAT-002
   - subject: params.fields[]
     constraint:
-      op: readable_by_or_writable_by_present
+      op: readable_by_or_writable_by_or_profile_present
     diagnostic: PAT-002
   - subject: params.fields[].field
     constraint:
@@ -124,6 +326,52 @@ expansion:
       note: >-
         Inject role lists / floor / ceiling / admin. Under product, lists are
         recommend; under embedded, closed finals.
+    - op: inject_field_mask_rules
+      entity: host
+      from: "params.fields[].mask"
+      note: >-
+        Write per-field mask default + per-role degradation rules into
+        Capability IR. mask.default governs treatment when role has no
+        readable_by grant; mask.rules override for named roles.
+    - op: inject_field_export_control
+      entity: host
+      from: "params.fields[].exportable"
+      note: >-
+        Write export eligibility into Capability IR. Default inherit_readable
+        means export follows readable_by. Explicit false or role[] narrows.
+    - op: inject_field_search_control
+      entity: host
+      from: "params.fields[].searchable"
+      note: >-
+        Write search/filter constraints into Capability IR. Controls exact
+        and fuzzy search independently. Default inherit_readable.
+    - op: inject_field_storage_declaration
+      entity: host
+      from: "params.fields[].storage"
+      note: >-
+        Write physical storage intent into Capability IR. Does NOT affect
+        authorization computation; consumed by DDL/deployment codegen only.
+    - op: resolve_field_security_profiles
+      entity: host
+      from: "params.profiles"
+      note: >-
+        Resolve named security profiles. For each fields[] item with a
+        `profile` reference, expand the profile as defaults then apply
+        field-level overrides (near-wins: field declarations take
+        precedence over profile values). After resolution, the item
+        behaves as if all dimensions were declared inline.
+        Unresolved profile name → PAT-002.
+    - op: inject_field_when_state_overrides
+      entity: host
+      from: "params.fields[].when"
+      note: >-
+        Write state-driven visibility overrides into Capability IR.
+        Each when entry narrows readable_by/writable_by for specific
+        lifecycle states. Outer lists act as ceiling; when entries
+        MUST be subsets. At runtime, effective grants are computed as:
+        if current_state in when[].state → use when entry's roles;
+        else → use outer roles. Conjunction with lifecycle field_rules:
+        stricter wins (PAT-COMP-lifecycle).
     - op: project_unauthorized_field_handling
       intent: [omit_or_mask_or_readonly]
       target_defined: true
@@ -142,6 +390,52 @@ invariants:
     when: "config_posture == product"
   - op: repeated_expansion_equals
     scope: same_input_fragment
+  - op: exportable_subset_of_readable
+    description: >-
+      Explicit exportable role[] MUST be a subset of readable_by.
+      exportable:false is always valid (tighter than readable).
+  - op: searchable_subset_of_readable
+    description: >-
+      Explicit searchable.exact or searchable.fuzzy role[] MUST be a subset
+      of readable_by. false is always valid (tighter than readable).
+  - op: storage_key_ref_required_when_encrypted
+    description: >-
+      When storage.encrypt_at_rest is true, storage.key_ref MUST be present.
+  - op: storage_does_not_affect_authorization
+    description: >-
+      storage declarations are consumed only by DDL/deployment codegen;
+      they MUST NOT influence runtime read/write grant computation.
+  - op: when_subset_of_outer_readable
+    description: >-
+      Each when[].readable_by MUST be a subset of the outer readable_by.
+      When entries can only TIGHTEN visibility, never widen it.
+  - op: when_subset_of_outer_writable
+    description: >-
+      Each when[].writable_by MUST be a subset of the outer writable_by.
+  - op: when_states_are_valid_lifecycle_states
+    description: >-
+      Each when[].state MUST reference a valid state from the host
+      entity's lifecycle (if lifecycle pattern is present). If no
+      lifecycle is declared, when is invalid → PAT-002.
+  - op: when_conforms_to_permission_predicate_subset
+    description: >-
+      when entries MUST conform to permission_predicate subset
+      (RFC-0012 §6.1): positive conjunction only, no negation,
+      must not act as record filter.
+  - op: profile_names_unique
+    description: >-
+      All profile names within params.profiles[] MUST be unique.
+  - op: profile_references_resolved
+    description: >-
+      Every fields[].profile reference MUST resolve to a named profile
+      in params.profiles[]. Unresolved reference → PAT-002.
+  - op: profile_override_does_not_widen
+    description: >-
+      When a field item has both `profile` and explicit dimension
+      declarations, the field-level values override (replace) the
+      profile values. This is by design (near-wins), but the resolved
+      effective values must still satisfy all invariants (e.g.
+      exportable ⊆ readable_by).
 
 composition:
   order: access
@@ -162,6 +456,11 @@ composition:
     - with: lifecycle
       effect: field_rules_and_fls_conjunction_stricter_wins
       evidence: [SF-30]
+      note: >-
+        when state-driven visibility also interacts with lifecycle:
+        when entries reference lifecycle states; if lifecycle field_rules
+        restrict write in a state, and when also restricts read/write in
+        that state, the conjunction (intersection) applies. Stricter wins.
     - with: expression
       effect: derived_field_security_from_referenced_fields
       status: pending_interaction_rfc
@@ -191,16 +490,33 @@ unspecified:
       Domain alias table (product) vs runtime domain→role membership (tenant).
   - topic: floor_ceiling_admin_formal_schema
     reason: Proposal params; Q2C still uses flat readable_by as recommend.
-  - topic: api_unauthorized_representation
-    reason: omit vs null_mask vs error — Target policy.
   - topic: field_groups
     evidence: [EN-31, WD-30]
     reason: Extension — group id then authorize the group.
   - topic: expression_security_derivation
     evidence: [WD-32]
     reason: Extension — result field inherits constraints from inputs.
-  - topic: export_and_report_channels
-    reason: Same FLS must apply; conformance detail TBD.
+  - topic: mask_rules_admin_overlay
+    reason: >-
+      Whether mask rules follow the same product/overlay model as
+      readable_by (tenant-admin configurable) or are BIR-fixed.
+  - topic: searchable_fuzzy_semantics
+    reason: >-
+      Precise definition of fuzzy search (LIKE, contains, prefix, regex)
+      is Target-dependent; pattern only declares the role constraint.
+  - topic: storage_key_management_protocol
+    reason: >-
+      How key_ref maps to actual KMS/vault operations is Target-defined;
+      pattern only declares intent, not mechanism.
+  - topic: profile_admin_overlay
+    reason: >-
+      Whether profiles are BIR-fixed or can be tenant-admin extended
+      (like readable_by under product posture). Current: profiles are
+      BIR-fixed; field-level overrides inherit posture.
+  - topic: when_mask_override_admin_overlay
+    reason: >-
+      Whether when[].mask overrides follow the same overlay model as
+      top-level mask rules. Current: when mask overrides are BIR-fixed.
 
 diagnostics:
   - code: PAT-001
@@ -223,13 +539,44 @@ schema_extensions:
       optional:
         - field_grants:
             item_required: [field]
-            optional_item: [readable_by, writable_by, floor, ceiling, admin]
-            note: readable_by/writable_by stored as recommend seeds
+            optional_item:
+              - readable_by
+              - writable_by
+              - floor
+              - ceiling
+              - admin
+              - mask
+              - exportable
+              - searchable
+              - storage
+              - when
+              - profile
+            note: >-
+              readable_by/writable_by stored as recommend seeds.
+              `profile` is resolved at expansion time (not stored in IR).
+              `when` entries are stored for runtime state evaluation.
             cost_price_example:
               field: cost_price
               readable_by: [finance, general_manager]  # recommend
               writable_by: []
               admin: overlay
+            ssn_example:
+              field: ssn
+              readable_by: [finance]
+              mask:
+                default: omit
+                rules:
+                  - roles: [support]
+                    strategy: partial
+                    reveal: { mode: last_n, count: 4 }
+              exportable: false
+              searchable:
+                exact: [finance]
+                fuzzy: false
+              storage:
+                encrypt_at_rest: true
+                key_ref: "vault://pii-ssn-key"
+                classification: PII
 
 examples:
   - name: product_cost_price_q2c
@@ -302,6 +649,181 @@ examples:
         - field: cost_price
           domain: finance_only
           readable_by: [finance]
+
+  - name: multi_dimensional_ssn
+    note: >-
+      Demonstrates all five dimensions: readable_by, mask, exportable,
+      searchable, storage. SSN is a PII field — finance sees full value,
+      support sees masked last-4, no one can export, only finance can
+      exact-search, no fuzzy search, encrypted at rest.
+    host:
+      name: Customer
+      fields:
+        - { name: name, type: string }
+        - { name: ssn, type: string }
+    instance:
+      name: field-security
+      params:
+        fields:
+          - field: ssn
+            readable_by: [finance, support]
+            mask:
+              default: omit
+              rules:
+                - roles: [support]
+                  strategy: partial
+                  reveal:
+                    mode: last_n
+                    count: 4
+            exportable: false
+            searchable:
+              exact: [finance]
+              fuzzy: false
+            storage:
+              encrypt_at_rest: true
+              key_ref: "vault://pii-ssn-key"
+              classification: PII
+    expected_candidate_capability_ir:
+      field_grants:
+        - field: ssn
+          readable_by: [finance, support]
+          mask:
+            default: omit
+            rules:
+              - roles: [support]
+                strategy: partial
+                reveal: { mode: last_n, count: 4 }
+          exportable: false
+          searchable:
+            exact: [finance]
+            fuzzy: false
+          storage:
+            encrypt_at_rest: true
+            key_ref: "vault://pii-ssn-key"
+            classification: PII
+
+  - name: state_driven_visibility_when
+    note: >-
+      Demonstrates `when` for state-driven visibility. A budget_detail
+      field is visible to project_team during draft/revision states,
+      but only to approver during review state. Outer readable_by is
+      the ceiling (maximum visibility across all states).
+    host:
+      name: Proposal
+      fields:
+        - { name: title, type: string }
+        - { name: budget_detail, type: money }
+      lifecycle:
+        states: [draft, revision, review, approved]
+    instance:
+      name: field-security
+      params:
+        fields:
+          - field: budget_detail
+            readable_by: [project_team, approver]  # ceiling
+            when:
+              - state: [draft, revision]
+                readable_by: [project_team]
+              - state: [review]
+                readable_by: [approver]
+              # approved: falls back to outer [project_team, approver]
+    expected_candidate_capability_ir:
+      field_grants:
+        - field: budget_detail
+          readable_by: [project_team, approver]
+          when:
+            - state: [draft, revision]
+              readable_by: [project_team]
+            - state: [review]
+              readable_by: [approver]
+
+  - name: profiles_reusable_templates
+    note: >-
+      Demonstrates `profiles` for reusable security templates. Three PII
+      fields (ssn, passport, bank_account) share the same security
+      configuration via the `pii_full` profile. bank_account overrides
+      searchable.exact to add auditor role.
+    host:
+      name: Customer
+      fields:
+        - { name: name, type: string }
+        - { name: ssn, type: string }
+        - { name: passport, type: string }
+        - { name: bank_account, type: string }
+    instance:
+      name: field-security
+      params:
+        profiles:
+          - name: pii_full
+            readable_by: [finance]
+            mask:
+              default: omit
+              rules:
+                - roles: [support]
+                  strategy: partial
+                  reveal: { mode: last_n, count: 4 }
+            exportable: false
+            searchable:
+              exact: [finance]
+              fuzzy: false
+            storage:
+              encrypt_at_rest: true
+              key_ref: "vault://pii-key"
+              classification: PII
+        fields:
+          - field: ssn
+            profile: pii_full
+          - field: passport
+            profile: pii_full
+          - field: bank_account
+            profile: pii_full
+            searchable:
+              exact: [finance, auditor]  # override profile
+              fuzzy: false
+    expected_candidate_capability_ir:
+      field_grants:
+        - field: ssn
+          readable_by: [finance]
+          mask:
+            default: omit
+            rules:
+              - roles: [support]
+                strategy: partial
+                reveal: { mode: last_n, count: 4 }
+          exportable: false
+          searchable: { exact: [finance], fuzzy: false }
+          storage:
+            encrypt_at_rest: true
+            key_ref: "vault://pii-key"
+            classification: PII
+        - field: passport
+          readable_by: [finance]
+          mask:
+            default: omit
+            rules:
+              - roles: [support]
+                strategy: partial
+                reveal: { mode: last_n, count: 4 }
+          exportable: false
+          searchable: { exact: [finance], fuzzy: false }
+          storage:
+            encrypt_at_rest: true
+            key_ref: "vault://pii-key"
+            classification: PII
+        - field: bank_account
+          readable_by: [finance]
+          mask:
+            default: omit
+            rules:
+              - roles: [support]
+                strategy: partial
+                reveal: { mode: last_n, count: 4 }
+          exportable: false
+          searchable: { exact: [finance, auditor], fuzzy: false }
+          storage:
+            encrypt_at_rest: true
+            key_ref: "vault://pii-key"
+            classification: PII
 
   - name: not_row_org_scope
     note: >-
