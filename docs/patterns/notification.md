@@ -239,6 +239,32 @@ notification:
 
 宿主未挂 ownership 却写 `recipients: [owner]` → `PAT-003`；未挂 lifecycle 却声明 `state_change` → `PAT-003`。
 
+### 7. 照单全收 RACI，另立「四角色责任」Pattern
+
+```yaml
+# 错误：把管理方法论词汇当平台机制
+- name: Task
+  patterns:
+    - raci:
+        responsible: { field: assignee }
+        accountable: { field: owner }
+        consulted: [...]
+        informed: [...]
+```
+
+RACI 是**方法论词汇**，不是任何真实平台的机制蓝本（SF / SN / Odoo / D365 均无「RACI 对象」一等公民特性），没有 Expand 可投影的语义；且它跨能力轴（R/A）与通信轴（C/I）两族，立 Pattern 会把已拆开的 ownership / assignment / stakeholder / notification 重新糊在一起。逐字母拆解后各有归宿：
+
+| RACI | 归宿 |
+|------|------|
+| R 执行者 | [`assignment`](assignment.md)（同质派单）或 [`stakeholder`](stakeholder.md)（异质岗位） |
+| A 问责者 | [`ownership`](ownership.md)（单槽恰好对应「A 必须单点」的纪律）或 [`approval`](approval.md) 的某级 step |
+| C 咨询者 | 本 Pattern（`stakeholder:{code}` 收件人来源；comment 候选补齐后归 comment） |
+| I 知情者 | 本 Pattern（`watchers` / 规则收件人） |
+
+四眼原则 → `approval` 多级 `steps` + `exclude_initiator`（执行者 ≠ 批准者的完整表达）；DARE 同理是其换皮。
+
+**正确方向：** 用户「按 RACI 配职责」的需求由 Pattern 组合承接（上表映射）；要保留 RACI 惯例时，用 [`stakeholder`](stakeholder.md) 岗位码命名预设（如 `roles: [{code: accountable, cardinality: one}]`），**不得**另立 Pattern，也**不得**引入第二套角色词表（词汇分裂，同审查 S4 病）。
+
 ## 尚未确定的语义
 
 - `role:{l1_role}` 全员广播的收件人解析与投递时权限过滤的正式语义（隐私面风险，单独裁决）；

@@ -153,6 +153,7 @@ Expand 产生权限/协作级 Capability IR 候选：
 - **[`org-scope`](org-scope.md) / [`sharing`](sharing.md)：** 粗可见或扁平例外；不能替代具名岗位，也不能用加宽 org-scope 冒充 L2-D。
 - **[`permission-propagation`](permission-propagation.md)：** L3-P；消费本 Pattern（含 L2-D）在源实体上的岗位码。
 - **[`rbac`](rbac.md)：** 谁可执行 appoint；对象级动作与岗位 grant 正交合取；`derived.l1_roles` 引用的是 L1 词汇。
+- **[`notification`](notification.md)：** `stakeholder:{code}` 收件人来源消费本 Pattern 岗位字典。RACI 一类方法论角色词汇**不另立 Pattern**：R/A 仅可作本 Pattern 岗位码命名预设（如 `code: accountable, cardinality: one`，单槽对应「A 必须单点」）；C/I 归 notification 收件人来源。见 [notification 非示例 7](notification.md#7-照单全收-raci另立四角色责任-pattern)。
 - **[SRA](../../theory/SRA.md)：** L2-E / L2-D 为实现蓝本；非唯一 Target。
 
 ## 实现方案对照

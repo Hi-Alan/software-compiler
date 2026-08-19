@@ -345,3 +345,23 @@ examples:
     non_example:
       incorrect: rely on delivery records as compliance trail
       correct_direction: audit-log owns the transaction trail; notification delivers
+
+  - name: not_raci_pattern
+    note: >-
+      RACI is methodology vocabulary, not a platform mechanism; no major
+      platform ships a first-class RACI object. It straddles the capability
+      axis (R/A) and the communication axis (C/I) and would re-fuse already
+      separated patterns.
+    non_example:
+      incorrect:
+        raci:
+          responsible: { field: assignee }
+          accountable: { field: owner }
+          consulted: [...]
+          informed: [...]
+      correct_direction: >-
+        Compose existing patterns: R -> assignment / stakeholder; A ->
+        ownership (single slot mirrors "exactly one A") or approval step;
+        C / I -> notification recipients / watchers; four-eyes -> approval
+        steps + exclude_initiator. RACI naming may survive only as
+        stakeholder role_code conventions, never a second role vocabulary.
