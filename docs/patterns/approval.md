@@ -354,7 +354,7 @@ approver:
 
 **写 schema 候选枚举：** 核心动作 `{submit, approve, reject}`；扩展会签模式枚举待 L3。`when` type = `expression`。
 
-## 追溯与实现状态
+## 追溯
 
 | 内容 | 当前来源 |
 |---|---|
@@ -367,4 +367,4 @@ approver:
 | lifecycle 划界 | [`docs/patterns/lifecycle.md`](lifecycle.md) |
 | Workflow–BIR 边界 | [`RFC-0004`](../rfcs/RFC-0004-workflow-bir-boundary.md) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

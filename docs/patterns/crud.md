@@ -42,13 +42,13 @@ patterns:
     params: {}
 ```
 
-当前 MVP 的 `Business IR` 类型仍只接受字符串列表，因此可执行输入使用简写：
+`0.1` 版本的 `Business IR` 只接受标量简写（对象形式会报 `PROC-001`）：
 
 ```yaml
 patterns: [crud]
 ```
 
-两种写法在 Pattern 抽象语义上等价。对象形式属于目标规范形态，尚未接入当前 BIR loader。
+两种写法在 Pattern 抽象语义上等价；对象形式已接入当前 BIR loader（`version: "0.2"`，见 `internal/pattern/registry.go` 的 `PatternRef`）。
 
 展开产生以下能力：
 
@@ -92,7 +92,7 @@ patterns: [crud]
 
 没有字段的 Entity 不满足 `requires`，Expand 必须以 `PAT-003` 失败。未知 Pattern、参数错误和展开后不变量失败分别使用 `PAT-001`、`PAT-002` 和 `PAT-INV-001`。
 
-当前 `crud` 没有参数，因此任何非空参数都不属于本版本规范。对象形式 PatternInstance 接入后，应由静态检查负责拒绝未知参数。
+当前 `crud` 没有参数，因此任何非空参数都不属于本版本规范。对象形式已接入 BIR loader；拒绝未知参数的静态检查仍是未竟事项（当前 `crud` 的 Expand 不校验参数，spec L2-PAT-001 对其尚不可执行）。
 
 ## YAML 字段说明
 
@@ -102,7 +102,7 @@ patterns: [crud]
 - `status: specified-draft` 表示语义以现有 Level 1 规范和实现为基线，但物理格式仍待正式采纳；
 - `requires`、`expansion`、`invariants` 对应 POEA 六元组的可机械检查部分；
 - `render_touches` 是 Pattern 到 Target 的语义键契约，不是 Pattern 到模板目录的映射；
-- `presentation_defaults` 是 Pattern 级默认呈现声明（proposal-grade，见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)），与 `render_touches` **并列**：前者声明"这些 IR 上的默认呈现值"，后者声明"会碰哪些 IR 语义键"。由 **presentation 维护人**编辑，**BM 维护员不碰**（BIR 只声明 `patterns: [crud]`）。MUST NOT 改业务语义（仅 `default_list_columns` / `default_form_fields` / `default_emphasis` / `default_groups`，引用 BIR 用 `host.` 前缀 + `compose`）。默认 PS 生成层级：`presentation_defaults` → Expand 进 normalized BIR → 投影 `presentation.default.yaml` → 与 `presentation.user.yaml` 三路合并 → 最终 PS；优先级链 `user PS > pattern presentation_defaults > BIR hints`；
+- `presentation_defaults` 是 Pattern 级默认呈现声明（proposal-grade，见 [RFC-0011](../rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)），与 `render_touches` **并列**：前者声明"这些 IR 上的默认呈现值"，后者声明"会碰哪些 IR 语义键"。由 **presentation 维护人**编辑，**BM 维护员不碰**（BIR 只声明 `patterns: [crud]`）。MUST NOT 改业务语义（仅 `default_list_columns` / `default_form_fields` / `default_emphasis` / `default_groups`，引用 BIR 用 `host.` 前缀 + `compose`）。默认 PS 生成层级：`presentation_defaults` → Expand 进 normalized BIR → 投影 `presentation.default.yaml` → 与 `presentation.user.yaml` 三路合并 → 最终 PS；优先级链 `user PS > pattern presentation_defaults > BIR hints`；
 - `unspecified` 显式记录本版本未作决定的语义，防止实现自行补全；
 - `examples[].expected` 是单个 Entity 的 Capability IR 片段，可作为后续 Registry loader 的 golden fixture。
 

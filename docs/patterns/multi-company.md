@@ -160,4 +160,4 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | 访问轴组合 | [`docs/rfcs/RFC-0001-permission-composition-algebra.md`](../rfcs/RFC-0001-permission-composition-algebra.md) |
 | 配置分层双姿态 | [`spec/appendix-b-open-decisions.md`](../../spec/appendix-b-open-decisions.md) X7 |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

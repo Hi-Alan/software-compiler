@@ -170,4 +170,4 @@ patterns:
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) `SalesOrg` |
 | Level 2 清单 | [`corpus/inventory.md`](../../corpus/inventory.md) §6；[`spec/07-conformance.md`](../../spec/07-conformance.md) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器，待与关系强度 / 结构族 Expand 一并实现。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。待与关系强度 / 结构族 Expand 一并实现。

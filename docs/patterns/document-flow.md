@@ -312,4 +312,4 @@ lifecycle:
 | Conformance 挂点 | [`conformance/level-3/quote-to-cash/manifest.yaml`](../../conformance/level-3/quote-to-cash/manifest.yaml) `pattern.document_flow.*` |
 | 频次与候选 | [`corpus/inventory.md`](../../corpus/inventory.md) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器；Q2C model **不**改形状。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。Q2C model **不**改形状。

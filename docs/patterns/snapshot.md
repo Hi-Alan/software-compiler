@@ -338,4 +338,4 @@ OrderLine.terms_live → Product.service_terms
 | Conformance 挂点 | [`conformance/level-3/quote-to-cash/manifest.yaml`](../../conformance/level-3/quote-to-cash/manifest.yaml) `pattern.snapshot.unit_price` |
 | 与 lifecycle 交互 | [`docs/patterns/lifecycle.md`](lifecycle.md) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器；Q2C model **不**扩 `artifacts`。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。Q2C model **不**扩 `artifacts`。

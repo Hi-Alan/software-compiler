@@ -195,4 +195,4 @@ Quote-to-Cash 中 `pending_approval` + `freeze_on_submit` 是二者组合的样�
 | 与 approval 绑定 | [`docs/patterns/approval.md`](approval.md) |
 | 与 sequence 取号时机 | [`docs/patterns/sequence.md`](sequence.md) |
 
-[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 lifecycle 实例常缺 `initial`；按本草案须显式补齐（与 `tree` 要求写齐策略参数同理）。当前 Registry 可执行集仍仅 `crud`；本草案不接入编译器。
+[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 lifecycle 实例常缺 `initial`；按本草案须显式补齐（与 `tree` 要求写齐策略参数同理）。实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

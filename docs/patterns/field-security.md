@@ -280,4 +280,4 @@ readable_by: [finance, general_manager]
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml)（**product**；列表 = recommend） |
 | Conformance | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) `pattern.field_security.cost_price` |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。`packages/sra-laravel` 首版无字段 ACL 实现。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。`packages/sra-laravel` 首版无字段 ACL 实现。

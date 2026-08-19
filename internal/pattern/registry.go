@@ -91,9 +91,13 @@ type HostEntity struct {
 }
 
 // ExpandContext supplies host entity context for Pattern expansion.
+// Patterns is the full set of pattern instances declared on the host entity,
+// so a pattern may resolve sibling params (e.g. approval reading lifecycle's
+// field/states) instead of hardcoding them.
 type ExpandContext struct {
-	Entity HostEntity
-	Params map[string]any
+	Entity   HostEntity
+	Params   map[string]any
+	Patterns []PatternRef
 }
 
 // Pattern expands one PatternInstance into portable capability fragments.
@@ -193,7 +197,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 				fmt.Sprintf("entity %s: unknown pattern %q", entity.Name, ref.Name),
 				&trace.SourceRef{Pattern: ref.Name})
 		}
-		frag, err := p.Expand(ExpandContext{Entity: entity, Params: ref.Params})
+		frag, err := p.Expand(ExpandContext{Entity: entity, Params: ref.Params, Patterns: patterns})
 		if err != nil {
 			return nil, err
 		}
@@ -208,7 +212,11 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 	var interactionRules []InteractionRule
 	for _, ref := range patterns {
 		if provider, ok := r.byName[ref.Name].(InteractionProvider); ok {
-			interactionRules = append(interactionRules, provider.Interactions()...)
+			rules, err := provider.Interactions(ExpandContext{Entity: entity, Params: ref.Params, Patterns: patterns})
+			if err != nil {
+				return nil, err
+			}
+			interactionRules = append(interactionRules, rules...)
 		}
 	}
 	if len(interactionRules) > 0 {

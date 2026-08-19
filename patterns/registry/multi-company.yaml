@@ -1,11 +1,11 @@
 # Pattern Registry entry for multi-company (data-partition axis).
 # Promoted from corpus candidate (convergent) per RFC-0006 (draft).
-# Specified status pending RFC acceptance; currently proposal.
+# Unspecified in spec/03-patterns.md 0.2.0-rc.1; RFC-0006 remains draft.
 spec_version: "0.1"
 name: multi-company
-version: "0.1.0"
-status: proposed
-normative_status: proposed-pending-rfc
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
 layer: business
 category: data
 conformance_level: 3

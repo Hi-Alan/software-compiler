@@ -285,4 +285,4 @@ PR / done   → receive(+q on_hand)
 | 频次与划界 | [`corpus/inventory.md`](../../corpus/inventory.md) |
 | Registry | [`patterns/registry/ledger.yaml`](../../patterns/registry/ledger.yaml) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器；Q2C model **不**改形状。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。Q2C model **不**改形状。

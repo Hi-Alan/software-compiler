@@ -195,7 +195,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 - 目录行的停用 / 归档与 `soft-delete` 的组合；
 - **多语言 display 与 code+name 分工（已升级为 proposed 参数）**：`display_i18n`（display 字段为 `localized_string`）+ `code_field`（稳定 Kernel key，与本地化 name 拆分），见 [`i18n.md`](i18n.md) 与 [RFC-0007](../rfcs/RFC-0007-i18n-localization.md)（横切关注点，非独立 Pattern）；
 - 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
-- Expand 正文（catalog 角色 / display 解析 / `on_delete` / FK 列命名）已由 [RFC-0010 §6.1](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) 收口；物理 FK 列名由 Enrichment 标准表示（X5，[RFC-0010 §6.2](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）标定；Presentation 接线见 X6（[RFC-0010 §6.3](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）。
+- Expand 正文（catalog 角色 / display 解析 / `on_delete` / FK 列命名）已由 [RFC-0010 §6.1](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) 收口；物理 FK 列名由 Enrichment 标准表示（X5，[RFC-0010 §6.2](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）标定；Presentation 接线见 X6（[RFC-0010 §6.3](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）。
 
 字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
 
@@ -218,7 +218,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 
 **写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注；强度位见 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
 
-## 追溯与实现状态
+## 追溯
 
 | 内容 | 当前来源 |
 |---|---|
@@ -230,13 +230,7 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 | 候选集过滤 | [`corpus/systems/servicenow.md`](../../corpus/systems/servicenow.md) SN-06 |
 | 领域双侧惯例 | [`corpus/erp-crm-patterns.md`](../../corpus/erp-crm-patterns.md) |
 | 与 master-detail 冲突规则 | [`docs/patterns/master-detail.md`](master-detail.md) |
-| Expand 收口 / Enrichment (X5) / Presentation (X6) | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) |
+| Expand 收口 / Enrichment (X5) / Presentation (X6) | [RFC-0010](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) |
 | 层级目录组合 | [`docs/patterns/tree.md`](tree.md) |
 
-本 Pattern 已接入编译器：
-
-- `internal/pattern/lookup.go` — Expand（目录角色、display 决议、sentinel/sort 参数决议、on_delete）；
-- `internal/bir/validate.go` `validateLookup` — 参数字段存在性、`reveal_field` 指向合法性（KERN-009）；
-- `internal/pass/lower.go` — 向 PageField 投影 `reveal_field`/`sort_field`/`sentinel_field`，生成 `conditional_required` 约束与端点哨兵保护列；
-- `templates/laravel` — 哨兵行禁删/禁改名守卫、`conditional_required.rule.jet` 服务端规则；
-- `templates/vue` — 选项按 `sort_field` 升序、选中哨兵行内联揭示文本框。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

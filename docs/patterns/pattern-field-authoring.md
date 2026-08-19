@@ -3,7 +3,7 @@
 > **Status:** Working notes（非规范）  
 > **目的:** 说明入库核对表七列的含义、写法纪律与完整示例，供撰写/审阅 [`docs/patterns/*.md`](.) 与 [`patterns/registry/*.yaml`](../../patterns/registry/) 时对照。  
 > **配套:** 跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)；形式化定义见 [theory/POEA.md](../../theory/POEA.md) §2–§4、[spec/03-patterns.md](../../spec/03-patterns.md) §2–§4。  
-> **范本:** [`crud`](crud.md) / [`patterns/registry/crud.yaml`](../../patterns/registry/crud.yaml)（唯一可执行）；[`document-flow`](document-flow.md) / [`document-flow.yaml`](../../patterns/registry/document-flow.yaml)（草案完整度高）；[`approval`](approval.md)（人读边界范本）。
+> **范本:** [`crud`](crud.md) / [`patterns/registry/crud.yaml`](../../patterns/registry/crud.yaml)（实现进度见 [`README.md`](README.md) 索引）；[`document-flow`](document-flow.md) / [`document-flow.yaml`](../../patterns/registry/document-flow.yaml)（草案完整度高）；[`approval`](approval.md)（人读边界范本）。
 
 ---
 
@@ -31,7 +31,7 @@ Pattern = (Name, Intent, Params, Requires, Expansion, Invariants)
 
 1. `docs/patterns/*.md` = 人读语义与契约  
 2. `patterns/registry/*.yaml` = 同契约的机器形状草案  
-3. `internal/pattern/*.go` = **唯一执行真相**（今日仅 `crud`）
+3. `internal/pattern/*.go` = **唯一执行真相**（可执行集与已知缺口见 [`README.md`](README.md) 索引，机器断言）
 
 禁止用「YAML 写全了」假装已 Expand。
 
@@ -169,7 +169,7 @@ requires:
 ### 是什么
 
 确定性的 **Business IR → Capability IR** 变换：往 IR 里注入哪些能力片段（动作、页面、边、冻结面、附属实体意图……）。  
-POEA 要求可执行；**今日事实**：仅 `crud` 在 Go 里可跑，其余 19 条是**声明式 ops 意图**，禁止把 Tengo/框架代码当 Expand 面。
+POEA 要求可执行；**当前事实**：可执行集与声明式草案的划分以 [`README.md`](README.md) 索引为准（机器断言）；registry YAML 共 21 份，未列入可执行集者是**声明式 ops 意图**，禁止把 Tengo/框架代码当 Expand 面。
 
 ### 怎么写
 
@@ -317,7 +317,7 @@ render_touches:
 
 ## 7.1 presentation_defaults（与 render_touches 并列，proposal-grade）
 
-> 规范见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)。以下为写作纪律。
+> 规范见 [RFC-0011](../docs/rfcs/RFC-0011-pattern-presentation-defaults-and-interaction.md)（draft）。以下为写作纪律。
 
 ### 是什么
 
@@ -359,7 +359,7 @@ Interaction Pattern **独立目录** `patterns/interaction/*.yaml`，**不在 PO
 
 ## 完整对照：同一 Pattern 七列一眼看完
 
-以 **document-flow**（草案最完整）+ **crud**（唯一执行真相）对照：
+以 **document-flow**（草案最完整）+ **crud**（已接入编译器，实现进度见 [`README.md`](README.md) 索引）对照：
 
 | 列 | crud | document-flow |
 |----|------|----------------|

@@ -292,4 +292,4 @@ assignment:
 | 异质岗位 | [`stakeholder`](stakeholder.md)；实现可 [SRA](../../theory/SRA.md) L2 |
 | 与 ownership | [`ownership.md`](ownership.md) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。Quote-to-Cash 无本 Pattern 实例。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。Quote-to-Cash 无本 Pattern 实例。

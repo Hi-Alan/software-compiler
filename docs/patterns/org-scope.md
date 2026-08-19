@@ -1,6 +1,6 @@
 # Org-scope Pattern Spec
 
-> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
+> Status: `proposal-draft`；当前规范状态仍为 `Unspecified`；**不在当前 0.2.0-rc.1 Level 2 Core Profile**（[`spec/03-patterns.md` §3.2.1](../../spec/03-patterns.md)、level-2-profile L2-SCOPE-001）  
 > Registry entry: [`patterns/registry/org-scope.yaml`](../../patterns/registry/org-scope.yaml)  
 > Scope: Business Pattern / access / proposed Level 2
 
@@ -134,7 +134,7 @@ Target 实现（可选）:  sra-laravel OrgScopeGrantSource | Odoo ir.rule | …
 
 ## 实现方案对照
 
-语料与平台可参考形态如下；**Level 2 核心只采纳 A（扁平管辖集）**，其余见「扩展候选」。
+语料与平台可参考形态如下；**候选核心形态只列 A（扁平管辖集）**——org-scope 整体未纳入 0.2.0-rc.1 Level 2 Core Profile（spec §3.2.1），其余见「扩展候选」。
 
 ### 语料与平台
 
@@ -158,7 +158,7 @@ Target 实现（可选）:  sra-laravel OrgScopeGrantSource | Odoo ir.rule | …
 
 | 档 | 形态 | 本版 |
 |---|---|---|
-| **A. 扁平管辖集** | `via ∈ managed_orgs`（Q2C / sra-laravel） | **Level 2 核心** |
+| **A. 扁平管辖集** | `via ∈ managed_orgs`（Q2C / sra-laravel） | **候选核心（未入 Profile）** |
 | B. 子树扩闭包 | 管辖 ∪ descendants | 扩展：`include_subtree`（依赖 tree） |
 | C. 向上继承 | 上级看下级记录（SF） | 扩展 / 交互 RFC |
 | D. 维度 + Link 传递 | EN-32 | 扩展候选 |
@@ -167,7 +167,7 @@ Target 实现（可选）:  sra-laravel OrgScopeGrantSource | Odoo ir.rule | …
 
 ```mermaid
 flowchart TB
-  subgraph core [Level2_core]
+  subgraph core [Candidate_core]
     Flat["A_Flat: via_in_managed_orgs"]
   end
   subgraph ext [Extensions]
@@ -291,7 +291,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 | 查询改写形态 | SN-21 |
 | 维度传递变体 | EN-32 |
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) |
-| Conformance | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) `pattern.org_scope.manager_read` |
+| Conformance | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml)（org-scope 在 excluded 列表；golden 待 Profile 纳入后补） |
 | Target 窄实现 | [`packages/sra-laravel` `OrgScopeGrantSource`](../../packages/sra-laravel/src/GrantSources/OrgScopeGrantSource.php) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

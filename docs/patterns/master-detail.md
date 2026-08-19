@@ -1,8 +1,8 @@
 # Master-Detail Pattern Spec
 
-> Status: `proposal-draft`；Pattern Expand 仍为 `Unspecified`；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)）
+> Status: `specified-core` —— Specified（Level 2 Core），见 [`spec/03-patterns.md` §3.3](../../spec/03-patterns.md)；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) `accepted`）  
 > Registry entry: [`patterns/registry/master-detail.yaml`](../../patterns/registry/master-detail.yaml)  
-> Scope: Business Pattern / structural / proposed Level 2
+> Scope: Business Pattern / structural / Level 2 Core
 
 ## BIR 包络 vs 运行时（§1.5）
 
@@ -42,6 +42,7 @@ Kernel 关系强度 `lookup`（弱引用）不构成强属主；字典目录 Pat
 Pattern 声明挂在 master Entity 上，`child` 始终表示子实体名。`relation` 和 `parent_field` 可显式指定；省略时仅在候选唯一时自动解析，从而避免按命名猜测错误关系。
 
 ```yaml
+# 草案形状：child/relation 为候选参数，当前编译器尚不接受（见「参数决议」实现口径提示）
 patterns:
   - name: master-detail
     params:
@@ -61,7 +62,7 @@ Expand 产生关系级 Capability IR：
 - 将 `cascade_delete: true` 投影为两端 `on_delete: cascade`，否则为 `restrict`；
 - 将父引用和行序字段约束加入 detail endpoint validation。
 
-当前 Capability IR schema 尚无关系强度和删除策略字段，因此 YAML 中的 `schema_extensions` 与 `expected_candidate_capability_ir` 是拟新增形状，不是当前编译器可执行输出。Kernel 强度位已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）写入 [02-kernel §2.5.1](../../spec/02-kernel.md)。
+关系强度与删除策略在 Capability IR 中已有载体（`EntityRelation.Strength` / `OnDelete`，见 [`schemas/capability.ir.schema.yaml`](../../schemas/capability.ir.schema.yaml)）。Kernel 强度位已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）写入 [02-kernel §2.5.1](../../spec/02-kernel.md)。当前实现只做**投影**：BIR 必须已把边显式标为 `strength: master_detail`，Expand 将其复制进 Capability IR；上文列出的消歧、双端标记与补全操作（ops）仍是声明式草案，尚未实现。
 
 ## 参数决议
 
@@ -74,6 +75,8 @@ Expand 产生关系级 Capability IR：
 | `line_order_field` | Field name | `idx` | detail 同级稳定排序字段 |
 
 自动解析发生歧义时必须报错，不能任意选择第一条关系或字段。若同一 detail Entity 可通过多种业务角色从属于同一 master，必须显式填写 `relation` 和 `parent_field`。
+
+**实现口径提示：** 当前编译器（`internal/pattern/masterdetail.go`）与 [`spec/03-patterns.md` §2.2](../../spec/03-patterns.md) 的 Level 2 Core 参数签名只接受 `parent_field?` / `line_order_field?` / `cascade_delete? = true`；表中 `child` 与 `relation` 是草案候选参数，尚未进入 spec 与实现——含这两个参数的实例当前会报 `PAT-002`。是移除还是经 RFC 纳入规范，待裁决。
 
 ## 模式总结
 
@@ -135,14 +138,14 @@ patterns:
 | 核心 params | `child`（必填）；`relation`、`cascade_delete`、`line_order_field`、`controlled_by_parent`（后者 L3-C / proposed） |
 | proposed / unspecified | 聚合、改挂 master、与 soft-delete 组合序 |
 | Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003` |
-| Expansion | 声明式：标 **双端** 强度、补父引用/行序、投影删除语义（不可执行） |
+| Expansion | 已实现子集：投影 BIR 预标的 `strength: master_detail` 边（`masterdetail.go`）；标 **双端** 强度、补父引用/行序、消歧仍是声明式草案 |
 | Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master、两端 `strength` 一致 |
 | Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥** |
-| render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds` |
+| render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds`（候选键族，未入 spec §4.1 封闭集，待 schema 决议） |
 
 **写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
 
-## 追溯与实现状态
+## 追溯
 
 | 内容 | 当前来源 |
 |---|---|
@@ -153,4 +156,4 @@ patterns:
 | Quote-to-Cash 参数蓝本 | [`examples/quote-to-cash/business.ir.normalized.yaml`](../../examples/quote-to-cash/business.ir.normalized.yaml) |
 | Pending Level 2 断言 | [`conformance/level-2/quote-to-cash/manifest.yaml`](../../conformance/level-2/quote-to-cash/manifest.yaml) |
 
-当前 `internal/pattern` Registry 只登记 `crud`，BIR loader 也只接受字符串形式的 `crud`。因此本 Pattern Spec 暂不接入编译器；Kernel 强度位已 Specified，仍需扩展 BIR/Capability IR schema，并实现 Expand 与 conformance golden（`implemented` 波次）。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

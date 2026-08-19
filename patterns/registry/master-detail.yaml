@@ -1,10 +1,12 @@
 # Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+# Specified (Level 2 Core) in spec/03-patterns.md §2.2 / §3.3; param signature
+# parent_field?/line_order_field?/cascade_delete? is implemented in
+# internal/pattern/masterdetail.go (projection of BIR-declared strength edges).
 spec_version: "0.1"
 name: master-detail
 version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
+status: specified-core
+normative_status: level-2-must
 layer: business
 category: structural
 conformance_level: 2

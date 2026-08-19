@@ -28,9 +28,12 @@ type InteractionRule struct {
 }
 
 // InteractionProvider is an optional interface a Pattern MAY implement to declare
-// non-monotonic interaction rules applied after merge.
+// non-monotonic interaction rules applied after merge. The context carries the
+// instance's own params and the host's full pattern set, so rules can be
+// conditional on declared params instead of hardcoded; resolution failures are
+// reported as diagnostics.
 type InteractionProvider interface {
-	Interactions() []InteractionRule
+	Interactions(ctx ExpandContext) ([]InteractionRule, error)
 }
 
 // applyInteractions runs the sparse interaction registry against the merged

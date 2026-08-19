@@ -11,16 +11,16 @@
 
 | 项 | 状态 |
 |----|------|
-| Registry YAML | 20 条，与 `docs/patterns` 对齐；**proposal-grade 物理格式**，无正式 meta-schema |
-| 执行真相 | Expand 可执行集仍仅 [`crud`](crud.md)（`internal/pattern`） |
-| 设计真相 | 其余 19 条为语义/参数/组合草案，expansion ops **声明式、不可执行** |
+| Registry YAML | 21 条，与 `docs/patterns` 对齐；**proposal-grade 物理格式**，无正式 meta-schema |
+| 执行真相 | 见 Pattern 库索引 [`docs/patterns/README.md`](README.md)（可执行集由 `internal/pattern/status_index_test.go` 机器断言） |
+| 设计真相 | 同上：未列入索引可执行集的 Pattern 均为语义/参数/组合草案，expansion ops **声明式、不可执行** |
 | 完整度 / 灵活度（上一轮） | ~6.5 / ~5.5；主缺口在 schema、封闭动词、组合代数机器化 |
 
 **分层纪律（推荐锁定为文档约定，schema 时写成 MUST）：**
 
 1. `docs/patterns/*.md` = 语义边界与参数契约（人读）；
 2. `patterns/registry/*.yaml` = 同契约的候选机器形状（尚无 loader）；
-3. `internal/pattern/*.go` = 唯一执行真相（今日仅 crud）。
+3. `internal/pattern/*.go` = 唯一执行真相（可执行集见 [`docs/patterns/README.md`](README.md) 索引，机器断言）。
 
 禁止用「YAML 写全了」假装已 Expand。
 
@@ -144,13 +144,13 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 
 ---
 
-## 4. 20 Pattern 预写完整度（schema 前核对）
+## 4. 21 Pattern 预写完整度（schema 前核对）
 
 图例：● 齐备　◐ 可写 schema 但有脚注　○ 仅有意图/缺口大
 
 | Pattern | Intent/边界 | Params 面 | Requires | Expansion 意图 | Invariants | Composition | render_touches | 备注 |
 |---------|-------------|-----------|----------|----------------|------------|-------------|----------------|------|
-| crud | ● | ●（空） | ● | ●（可执行） | ● | ◐ | ● | 唯一执行真相 |
+| crud | ● | ●（空） | ● | ● | ● | ◐ | ● | 实现进度见索引 |
 | master-detail | ● | ● | ● | ● | ● | ● | ● | 赖 Kernel 关系强度 |
 | lookup | ● | ● | ● | ● | ● | ● | ● | 双轴；Q2C 示例误用 |
 | tree | ● | ● | ● | ● | ● | ● | ● | |
@@ -170,8 +170,9 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 | document-flow | ● | ● | ● | ● | ● | ● | ● | 族别已改为 `data`（曾错位 `flow`） |
 | import-export | ● | ● | ● | ● | ● | ● | ● | |
 | ledger | ● | ● | ● | ● | ● | ● | ● | RFC-0003；POEA 曾滞后 |
+| multi-company | ● | ● | ● | ● | ● | ● | ● | RFC-0006；缺非示例节 |
 
-各篇文末「Schema 前资料」节含本 Pattern 的候选枚举；跨切项以本文为准。
+各篇文末「Schema 前资料」节含本 Pattern 的候选枚举；跨切项以本文为准。实现进度（是否可执行）不在此表，见 [`docs/patterns/README.md`](README.md) 索引。
 
 ---
 

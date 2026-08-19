@@ -1,5 +1,6 @@
 # Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+# Semantics specified by RFC-0009 (accepted) §6; still Unspecified in
+# spec/03-patterns.md 0.2.0-rc.1 (not included in the Level 2 Core Profile).
 spec_version: "0.1"
 name: sharing
 version: "0.1.0-draft"
@@ -154,8 +155,10 @@ unspecified:
     reason: via-only convenience → shared_with == current_user.
   - topic: child_inheritance
     reason: Whether MD children inherit parent shares (L3 boundary).
-  - topic: g10_normative_promotion
-    reason: appendix-b G10 still pending RFC.
+  - topic: g10_profile_inclusion
+    reason: >-
+      Semantics settled by RFC-0009 (accepted); inclusion into the Level 2
+      Core Profile awaits a later wave (spec §3.3 / L2-SCOPE-001).
 
 diagnostics:
   - code: PAT-001

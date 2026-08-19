@@ -225,4 +225,4 @@ rbac:
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) |
 | Target | [`RoleGrantSource`](../../packages/sra-laravel/src/GrantSources/RoleGrantSource.php) / [`BouncerGrantSource`](../../packages/sra-laravel/src/GrantSources/BouncerGrantSource.php) |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

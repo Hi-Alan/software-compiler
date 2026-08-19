@@ -367,4 +367,4 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 | 权限与导出 | [`docs/patterns/field-security.md`](field-security.md)；[`docs/patterns/rbac.md`](rbac.md) |
 | 交互壳划界 | [`theory/INTERACTION.md`](../../theory/INTERACTION.md) `batch-bar` |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器；Q2C model **不**挂 import-export。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。Q2C model **不**挂 import-export。

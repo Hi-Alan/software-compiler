@@ -336,10 +336,15 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 			map[string]any{"from": "approved", "to": "draft", "action": "reopen"},
 		},
 	}
+	approvalParams := map[string]any{
+		"when":             "grand_total > 50000",
+		"approver_role":    "sales_manager",
+		"freeze_on_submit": true,
+	}
 	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
-		{Name: "approval"},
+		{Name: "approval", Params: approvalParams},
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -356,8 +361,9 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 	if guard == nil {
 		t.Fatalf("expected approval to attach a guard on update")
 	}
-	if guard.Expression == "" {
-		t.Fatalf("guard expression must not be empty")
+	// The expression must be derived from lifecycle params, not hardcoded.
+	if guard.Expression != "state != 'pending_approval'" {
+		t.Fatalf("guard expression = %q, want %q", guard.Expression, "state != 'pending_approval'")
 	}
 	if guard.Source == nil || guard.Source.Pattern != "approval" {
 		t.Fatalf("guard must credit approval as contributor, got %v", guard.Source)
@@ -376,9 +382,112 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 	// approval interaction targeting a missing action must error (PAT-INV-002).
 	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "lifecycle", Params: lifecycleParams},
-		{Name: "approval"},
+		{Name: "approval", Params: approvalParams},
 	}); err == nil {
 		t.Fatalf("expected error when approval interaction targets missing action")
+	}
+}
+
+func TestApprovalRequiresCoreParams(t *testing.T) {
+	host := HostEntity{
+		Name: "Quote",
+		Fields: []HostField{
+			{Name: "state", Type: "enum", Values: []string{"draft", "pending_approval", "approved"}},
+		},
+	}
+	lifecycleParams := map[string]any{
+		"field":   "state",
+		"states":  []any{"draft", "pending_approval", "approved"},
+		"initial": "draft",
+		"transitions": []any{
+			map[string]any{"from": "draft", "to": "pending_approval", "action": "submit"},
+		},
+	}
+
+	// Bare approval (no params) must be rejected with PAT-002.
+	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "crud"},
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval"},
+	}); err == nil || !strings.Contains(err.Error(), "PAT-002") {
+		t.Fatalf("expected PAT-002 for missing approval params, got %v", err)
+	}
+
+	// on_approve must correspond to an existing lifecycle transition action.
+	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "crud"},
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval", Params: map[string]any{
+			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": true,
+			"on_approve": "confirm",
+		}},
+	}); err == nil || !strings.Contains(err.Error(), "PAT-002") {
+		t.Fatalf("expected PAT-002 for unresolvable on_approve, got %v", err)
+	}
+}
+
+func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
+	host := HostEntity{
+		Name: "Quote",
+		Fields: []HostField{
+			{Name: "status", Type: "enum", Values: []string{"open", "in_review", "closed"}},
+		},
+	}
+	lifecycleParams := map[string]any{
+		"field":   "status",
+		"states":  []any{"open", "in_review", "closed"},
+		"initial": "open",
+		"transitions": []any{
+			map[string]any{"from": "open", "to": "in_review", "action": "submit"},
+			map[string]any{"from": "in_review", "to": "closed", "action": "approve"},
+		},
+	}
+	countGuards := func(refs []PatternRef) int {
+		caps, err := DefaultRegistry().ExpandEntity(host, refs)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		n := 0
+		for i := range caps.Endpoints {
+			n += len(caps.Endpoints[i].Guards)
+		}
+		return n
+	}
+
+	// freeze_on_submit: false -> approval claims no freeze at all.
+	if n := countGuards([]PatternRef{
+		{Name: "crud"},
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval", Params: map[string]any{
+			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": false,
+		}},
+	}); n != 0 {
+		t.Fatalf("freeze_on_submit=false must not attach guards, got %d", n)
+	}
+
+	// freeze_on_submit: true with a non-default field name and an explicit
+	// pending_state -> guard must be derived from lifecycle params.
+	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "crud"},
+		{Name: "lifecycle", Params: lifecycleParams},
+		{Name: "approval", Params: map[string]any{
+			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": true,
+			"pending_state": "in_review",
+		}},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var expr string
+	for i := range caps.Endpoints {
+		for _, g := range caps.Endpoints[i].Guards {
+			if g.Action == "update" {
+				expr = g.Expression
+			}
+		}
+	}
+	if expr != "status != 'in_review'" {
+		t.Fatalf("guard expression = %q, want %q", expr, "status != 'in_review'")
 	}
 }
 
@@ -387,7 +496,9 @@ type replaceIfPattern struct {
 	rule InteractionRule
 }
 
-func (p replaceIfPattern) Interactions() []InteractionRule { return []InteractionRule{p.rule} }
+func (p replaceIfPattern) Interactions(ExpandContext) ([]InteractionRule, error) {
+	return []InteractionRule{p.rule}, nil
+}
 
 func TestReplaceIfIsGatedUntilRealUseCases(t *testing.T) {
 	dep := replaceIfPattern{

@@ -337,4 +337,4 @@ mask: "ACME-{YYYY}-{SEQ:5}"
 | Conformance 挂点 | [`examples/quote-to-cash/traceability.yaml`](../../examples/quote-to-cash/traceability.yaml) `pattern.sequence` |
 | 与 lifecycle 交互 | [`docs/patterns/lifecycle.md`](lifecycle.md) |
 
-[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 sequence 实例省略 `allocate_on`，按本草案等价于 `create`；在 **product** 姿态下其 `mask`/`reset` 读作 recommend 种子。当前 Registry 可执行集仍仅 `crud`；本草案不接入编译器。
+[`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) 中 sequence 实例省略 `allocate_on`，按本草案等价于 `create`；在 **product** 姿态下其 `mask`/`reset` 读作 recommend 种子。实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

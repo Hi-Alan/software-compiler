@@ -1,6 +1,6 @@
 # Sharing Pattern Spec
 
-> Status: **Specified (Level 2 MUST)** — 经 [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md)（原 `proposal-draft`） 
+> Status: 语义由 [RFC-0009](../rfcs/RFC-0009-instance-sharing-permission.md)（`accepted`）规定；**未纳入 0.2.0-rc.1 Level 2 Core Profile**（[`spec/03-patterns.md` §3.3](../../spec/03-patterns.md)、level-2-profile L2-SCOPE-001）；registry 草案仍 `proposal-draft` 
 > Registry entry: [`patterns/registry/sharing.yaml`](../../patterns/registry/sharing.yaml)  
 > Scope: Business Pattern / access / proposed Level 2（G10）
 
@@ -190,7 +190,7 @@ sharing:
 - `predicate` 表达式方言与静态检查范围；
 - 组分享、访问级别字段的规范形状；
 - 分享与 master-detail 子行是否自动继承（Target / L3 交界；按岗传导见 [`permission-propagation`](permission-propagation.md)；纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））；
-- G10 已由 [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) `accepted` 升格为规范 MUST（L2）；本 Pattern 语义展开见该 RFC §6。
+- G10 已由 [RFC-0009](../rfcs/RFC-0009-instance-sharing-permission.md)（`accepted`）裁决：本 Pattern 语义由该 RFC §6 规定；纳入 Level 2 Core Profile 留待后续波次。
 
 ## Schema 前资料（核对）
 
@@ -220,4 +220,4 @@ sharing:
 | 参数蓝本 | [`examples/quote-to-cash/business.model.yaml`](../../examples/quote-to-cash/business.model.yaml) |
 | Conformance | Q2C 规则 13 / `pattern.sharing`（traceability） |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。

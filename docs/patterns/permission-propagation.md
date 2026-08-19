@@ -211,4 +211,4 @@ rules:
 | 实现证明 | [`packages/sra-laravel`](../../packages/sra-laravel/) L3-P；golden `l3-propagation-parent` |
 | L3-C 对照 | [`master-detail.md`](master-detail.md)；SF-25 |
 
-当前 Registry 可执行集仍仅 `crud`。本草案不接入编译器。
+实现进度（是否接入、已执行子集、已知缺口）统一维护在 Pattern 库索引 [`docs/patterns/README.md`](README.md)，可执行集由 `internal/pattern/status_index_test.go` 机器断言。
