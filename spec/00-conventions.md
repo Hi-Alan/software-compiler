@@ -93,8 +93,11 @@
 | Pattern 名 | kebab-case，全局唯一 | `master-detail`, `audit-log` |
 | Capability 名 | snake_case，全局唯一 | `credit_score`, `send_contract_sms` |
 | 诊断码 | 大写 + 下划线，前缀表章节 | `KERN-001`, `PAT-003`, `EXPR-012` |
+| 角色码 | 限定名 `[group.]model.name`，`.` 分隔；各段 snake_case；全局唯一 | `customer.owner`，`sales.order.admin` |
 
-标识符字符集：字母、数字、下划线；**MUST NOT** 以数字开头。
+标识符字符集：字母、数字、下划线；**MUST NOT** 以数字开头。角色码额外允许 `.` 作为段分隔符。
+
+**角色标签**：每个角色 MUST 附带人类可读标签（自然语言，支持 i18n），用于 UI 展示与国际化。标签与角色码一一绑定，随角色声明一同登记。
 
 ---
 

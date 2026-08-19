@@ -22,7 +22,8 @@ params:
     type: role_list
     required: true
     description: >-
-      Named roles. Each item: code (required), cardinality one|many (default one).
+      Named roles. Each item: code (required), cardinality one|many (default one),
+      label (optional, human-readable display name for UI/i18n).
   subject_types:
     type: enum_list
     required: false

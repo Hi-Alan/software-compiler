@@ -134,7 +134,36 @@ BIR 顶层（可选）:
 
 - org-scope 长形 `roles[].role`、stakeholder `role_code` 与 `derived[].l1_roles`、field-security `readable_by` / `writable_by` 的值 MUST 在有效词表可解析，否则 `PAT-003`；
 - 词表解析在**全部 Expand 完成后**的 Validate 波次执行（rbac 属权限族、后展开——族序依赖为显式契约）；
-- 角色码书写规范：snake_case；大小写不敏感归一化由 loader 定（implemented 波次）。
+- 角色码书写规范：snake_case；大小写不敏感归一化由 loader 定（implemented 波次）；
+
+**限定名结构**：角色码采用限定名，由 `.` 分隔的段组成：
+
+```
+role_code       ::= model_segment "." name_segment
+                  | group_segment "." model_segment "." name_segment
+segment         ::= snake_case
+```
+
+- 两段形式 `model.name` 为主（如 `customer.owner`、`sales_order.admin`）；
+- 三段形式 `group.model.name` 仅在跨功能域消歧时使用（如 `sales.order.admin` vs `finance.order.approver`）；
+- `group` 为功能域分组名（如 `sales`、`finance`、`hr`），非组织结构；
+- 完整限定名 MUST 全局唯一；
+
+**标签（label）**：每个角色 MUST 附带人类可读标签，用于 UI 展示与 i18n。标签随角色声明一同登记：
+
+```yaml
+# BIR 顶层登记
+roles:
+  - code: customer.owner
+    label: 客户所有者
+
+# rbac 实例声明
+- rbac:
+    roles:
+      - role: sales_order.admin
+        label: 订单管理员
+        actions: { ... }
+```
 
 ### 6.2 lifecycle 钉子（MUST）
 
@@ -263,8 +292,9 @@ BIR `version`：MINOR bump。
 
 1. **OnDelete**：统一 Kernel 封闭集 `restrict | cascade | set_null | reparent`；`orphan` ≡ `set_null` 别名收编；tree `on_delete_children` 值域并入；合法空间按载体门控（lookup / master_detail / 自引用三行表）；
 2. **角色词表**：有效词表 = 顶层可选登记 ∪ rbac 声明；org-scope / stakeholder / field-security 引用 MUST 可解析（PAT-003，Validate 波次）；
-3. **lifecycle 钉子**：统一 `on: {kind: state|transition|action, name, entity?}` 纯引用形状，五个消费点复用，禁私造参数语法；
-4. **主体与退化码**：`principal_kind ::= user | org | group`（group = 运行时成员表）；约定退化码 `{owner, assignee}`；
-5. RFC-0005（§6.0/6.2）与 RFC-0010（§6.1）按 §7 加修订注记。
+3. **角色码限定名**：角色码采用 `[group.]model.name` 限定名（两段为主，三段消歧），全局唯一；每个角色 MUST 附带人类可读标签（label）；
+4. **lifecycle 钉子**：统一 `on: {kind: state|transition|action, name, entity?}` 纯引用形状，五个消费点复用，禁私造参数语法；
+5. **主体与退化码**：`principal_kind ::= user | org | group`（group = 运行时成员表）；约定退化码 `{owner, assignee}`；
+6. RFC-0005（§6.0/6.2）与 RFC-0010（§6.1）按 §7 加修订注记。
 
 **理由：** 词汇分裂是审查确认的系统性缺陷（S6/S7）——不统一则 Kernel schema 与 L3 conformance 双双无法落地；主体/退化码有 SF-06/SN-32 语料内 strong 证据与 Dynamics 外部互证。全部决议为收编既有语义，无新增行为面，迁移零破坏。

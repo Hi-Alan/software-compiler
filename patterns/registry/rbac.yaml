@@ -21,6 +21,7 @@ params:
       required: [role, actions]
       fields:
         role: { type: string, min_length: 1 }
+        label: { type: string, required: false }
         actions:
           type: map
           key: host_action
