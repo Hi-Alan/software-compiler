@@ -2,9 +2,11 @@
 
 **本篇结论：** 学派不是凭空发明的。它诚实地列出承继与批判的对象：承继编译原理的分层与 Pass 思想、DDD 的统一语言、Analysis Patterns 的业务复用观察、Language Workbenches 的 DSL 工程化；批判 MDA——它与其高度同构却失败于建模成本与表达力，而大模型恰好消解了这两个成本；并明确区别于 Low-Code、AI Coding、Spec-Driven Development 与当代本体论。
 
+> 「软件编译学派」系列第 6 篇，共 7 篇 · 可独立阅读
+
 ---
 
-前面四篇讲了学派自己主张什么。这篇换个角度：一套理论如果不说清自己从哪来、和谁不同，就只是自说自话。
+一套理论如果不说清自己从哪来、和谁不同，就只是自说自话。「软件编译学派」不是凭空出现的——它站在编译原理、DDD 与分析模式的肩膀上，也必须直面一个绕不开的反问：高度同构的 MDA 已经失败过一次，凭什么这次不同？这篇把来路与分界一次讲清。
 
 学派承认承继，也大方批判。这是理论成立的前提。
 
@@ -13,18 +15,18 @@
 ### 编译原理
 Source → AST → IR → Target 的分层思想、Pass 架构、语义保持（semantic preservation）的正确性标准。这是 BCT 最直接的血缘——把程序语言的编译架构整体搬到企业业务上。
 
-### DDD（Eric Evans, 2003）
+### [DDD](https://www.domainlanguage.com/ddd/)（Eric Evans, 2003）
 统一语言（Ubiquitous Language）、领域模型是核心资产。BOSE 接受其问题定义，拒绝其解决方案——DDD 把领域模型仍然写在代码里，模型与实现没有机器可验证的对应关系。学派要的是形式化载体 + 编译器强制。
 
-### Analysis Patterns（Martin Fowler, 1996）
+### [Analysis Patterns](https://martinfowler.com/books/ap.html)（Martin Fowler, 1996）
 企业业务存在可复用的分析模式。POEA 接受其观察，批判其形态——Fowler 的模式是给人读的文档，POEA 要求模式是可执行、可参数化的编译单元。
 
-### Language Workbenches（JetBrains MPS、Xtext）
+### Language Workbenches（[JetBrains MPS](https://www.jetbrains.com/mps/)、[Xtext](https://eclipse.dev/Xtext/)）
 DSL 工程化是可行的。但它们服务于「造语言的人」，没有回答「企业软件该用什么语言描述」。学派接过工程化能力，但把问题域换成了业务。
 
 ## 批判：为什么 MDA 失败了
 
-这是最该认真回答的问题。OMG 的 MDA（Model-Driven Architecture, 2001）与学派高度同构：PIM（平台无关模型）对应 Business IR，PSM（平台相关模型）对应 Target IR，模型变换对应 Compiler Pass。**MDA 失败了，学派必须回答为什么这次不同。**
+这是最该认真回答的问题。OMG 的 [MDA](https://www.omg.org/mda/)（Model-Driven Architecture, 2001）与学派高度同构：PIM（平台无关模型）对应 Business IR，PSM（平台相关模型）对应 Target IR，模型变换对应 Compiler Pass。**MDA 失败了，学派必须回答为什么这次不同。**
 
 MDA 的四个致命伤，以及学派的对应回答：
 
@@ -47,10 +49,10 @@ MDA 的四个致命伤，以及学派的对应回答：
 ### AI Coding（Copilot / Cursor 范式）
 以代码为最终产物，无稳定中间表示，同一意图多次生成结果漂移，无回归锚点（详见 AAC 立论）。学派把 AI 放进编译管线而非输出端。
 
-### Spec-Driven Development（GitHub Spec Kit 等）
+### Spec-Driven Development（[GitHub Spec Kit](https://github.com/github/spec-kit) 等）
 以结构化规格（PRD / Plan / Tasks）为可执行源，经 AI Agent 生成实现；与学派共享「意图高于代码」的前提，但规格仍是自然语言 Markdown，确定性编译与双 IR 不在其主路径上。学派借鉴其「意图先行」的姿态，但要求规格形式化为可编译的 IR。
 
-### 当代本体论（Palantir Ontology、Agent 语境本体、OWL 回潮）
+### 当代本体论（[Palantir Ontology](https://www.palantir.com/docs/foundry/ontology/overview/)、Agent 语境本体、[OWL](https://www.w3.org/TR/owl2-overview/) 本体技术）
 共享「业务必须机器可读、AI 不能当事实源」的诊断，但把结构做成已有软件之上的运行时孪生 / Agent 上下文，而不是可编译的源代码。学派认为：如果只是给现有软件套一层可读的结构，业务变更仍无法确定性地重编译到各层投影；编译才是让结构真正驱动软件的机制。
 
 ### Scaffold / Generator

@@ -28,7 +28,7 @@
 1. [软件编译学派：我们到底在主张什么](01-the-school-overview.md)
 2. [BOSE：企业的源代码是业务，不是代码](02-bose-business-is-source.md)
 3. [BCT：业务怎样像程序一样被编译](03-bct-compile-business.md)
-4. [POEA：企业软件真正可复用的是业务模式](04-poae-business-patterns.md)
+4. [POEA：企业软件真正可复用的是业务模式](04-poea-business-patterns.md)
 5. [AAC：AI 应该站在编译管线内部，而不是输出端](05-aac-ai-in-pipeline.md)
 6. [思想谱系：我们承继了谁，又批判了谁](06-lineage.md)
 7. [可证伪性：这套理论怎样被推翻](07-falsifiability.md)
