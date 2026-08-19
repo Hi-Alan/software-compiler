@@ -21,13 +21,13 @@
 - [ ] lifecycle×approval 分叉缝：显式 `bypass_to` + 提交动作绑定判据 + 唯一性措辞消歧（主报告 S1）
 - [ ] 「Expand 可提议」MAY 措辞改确定性规则（audit-log / assignment，主报告 S3）
 - [ ] lookup 正文剔除 Laravel/HTTP 实现泄漏（分报告 01 §3.2-1）
-- [ ] 权限谓词子集横切 RFC 立项（org-scope / sharing / stakeholder / field-security，主报告 S2）
+- [x] 权限谓词子集横切 RFC 立项 → [RFC-0012](../../rfcs/RFC-0012-permission-predicate-subset.md)（`draft`，待 review → accepted）
 
 ### P1（补位即可用）
 
-- [ ] 统一 Kernel OnDelete 封闭集（主报告 S6）
-- [ ] 统一角色词表跨 pattern 校验（主报告 S6）
-- [ ] 统一 lifecycle「钉子」参数形状（主报告 S6）
+- [x] 统一 Kernel OnDelete 封闭集 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.0（`draft`）
+- [x] 统一角色词表跨 pattern 校验 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.1（`draft`）
+- [x] 统一 lifecycle「钉子」参数形状 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.2（`draft`）
 - [ ] 静态诊断批量补位：reset×mask 一致性、传导图无环、L3-P↔L3-C 全局断言、FLS 引用禁令、match_on 唯一性、events×lifecycle、allocate_on 幂等、多 snapshot 实例交集（主报告 S4，共七条以上）
 - [ ] approval L2 增补：`user_field` 路由、`recall`、`when` 缺省恒真、`empty_candidates`、`reject_to`（分报告 02）
 - [ ] org-scope 核心改 scope 封闭枚举 + `include_subtree` 闭包钉死（分报告 03）
@@ -36,7 +36,7 @@
 
 ### P2（表达面扩展）
 
-- [ ] 主体集 `{user, org, group}` + 退化码 `{owner, assignee}` 四处同步（主报告 S7）
+- [x] 主体集 `{user, org, group}` + 退化码 `{owner, assignee}` → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.3（`draft`；四处 pattern 文档同步待 RFC accepted 后执行）
 - [ ] permission-propagation 多源列表化、子→父只读；stakeholder `edge_override`；crud 系统字段/查询面挂点；master-detail `reparentable`；tree move_node；snapshot `line_set`/`captures`；document-flow `allow_rederive`/`source_gate`；audit-log `fields`/`retention`/`view` 事件
 - [ ] Target 义务键族（render_touches 扩展）+ conformance 求值口径声明（主报告 S5）
 - [ ] 「策略参数必须显式、编译器不填默认业务策略」升格为结构族写作通则（分报告 01）
@@ -45,3 +45,4 @@
 
 - 横切决议（谓词子集、钉子形状、OnDelete 统一）须以 RFC 形式落规范文本，单改 pattern 文档会造成第三套口径。
 - 报告中「证据来源」小节保留了对标平台出处，采纳建议前可对目标版本二次核验。
+- 横切决议已落规范文本：[RFC-0012](../../rfcs/RFC-0012-permission-predicate-subset.md)（权限谓词子集）、[RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)（统一横切词汇）——均为 `draft`，勾选条目以 RFC **accepted** 为完成口径；RFC 内 §7 Spec Impact 列出了 accepted 后需同步的 pattern 文档清单。

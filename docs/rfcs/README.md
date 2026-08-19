@@ -22,6 +22,9 @@ draft → review → accepted → implemented → superseded
 | [RFC-0008](RFC-0008-entity-inheritance.md) | Entity Inheritance (Kernel `extends`) | G13 | draft |
 | [RFC-0009](RFC-0009-instance-sharing-permission.md) | Instance-Level Sharing Permission | G10 | accepted |
 | [RFC-0010](RFC-0010-lookup-expansion-enrichment-presentation.md) | Lookup Expansion · Enrichment (X5) · Presentation Spec Wiring (X6) | X5, X6 | draft（X5）/ scope-bounded（X6） |
+| [RFC-0011](RFC-0011-pattern-presentation-defaults-and-interaction.md) | Pattern-Level Presentation Defaults & Interaction Patterns | 呈现层规范空白（非 appendix-b 单号） | draft（proposal-grade） |
+| [RFC-0012](RFC-0012-permission-predicate-subset.md) | Permission Predicate Subset（权限谓词子集） | 横切（审查 2026-08-19 S2；修订 RFC-0001/0002 相关条目） | draft |
+| [RFC-0013](RFC-0013-unified-cross-pattern-vocabulary.md) | Unified Cross-Pattern Vocabulary（删除行为 · 角色词表 · 生命周期钉子 · 主体与退化码） | 横切（审查 2026-08-19 S6/S7；修订 RFC-0005 §6.0/6.2、RFC-0010 §6.1） | draft |
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
 
