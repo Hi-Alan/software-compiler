@@ -212,6 +212,7 @@ org-scope:
 | `sharing` | 权限 | convergent | Unspecified in this version — RFC-0009 已 accepted，但未被 0.2.0-rc.1 Profile 纳入 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
+| `notification` | 协作 | strong | Unspecified — 订阅槽 + 事件→收件人规则；权限是前置不是结果（飞书/SF/GitHub 三证）；事件词汇与 audit-log 同源；见 [`docs/patterns/notification.md`](../docs/patterns/notification.md)；[`patterns/registry/notification.yaml`](../patterns/registry/notification.yaml)；conformance L2 |
 | `stakeholder` | 权限 | convergent | Unspecified（Expand）— 实例具名岗位（BIR）；含 L2-D `derived` / `org_edge_matrix` 子形态；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/stakeholder.md`](../docs/patterns/stakeholder.md) |
 | `permission-propagation` | 权限 | convergent | Unspecified（Expand）— 沿关联岗位传导（SRA L3-P）；与 master-detail `controlled_by_parent`（L3-C）互斥；纪律 [§3.2.2](#322-permission-propagation--crosscutsspecified--rfc-0002) / [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) `accepted`；见 [`docs/patterns/permission-propagation.md`](../docs/patterns/permission-propagation.md) |
 | `sequence` | 候选（数据族） | strong | Unspecified — 编号掩码 + 按期重置；默认 create，可选绑 lifecycle action；见 [`docs/patterns/sequence.md`](../docs/patterns/sequence.md) |

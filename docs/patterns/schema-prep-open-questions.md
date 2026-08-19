@@ -201,7 +201,7 @@ DiagnosticPat   = PAT-001 | PAT-002 | PAT-003 | PAT-CONFLICT-001 | PAT-INV-001
 |------|----------|----------|
 | `polymorphic` | ≥2 系统形态对齐 + 与 Kernel relation 划界 RFC | L3 |
 | `bpf` / 封闭步骤模板 | 与 approval / RFC-0004 边界成文；参数蓝本（WD-20） | L3 设计输入，非自由 workflow |
-| `comment` / `notification` / `activity` | 与 audit-log 划界；Journal 字段形态是否 Kernel | 协作族下一波 |
+| `comment` / `activity` | 与 audit-log 划界；Journal 字段形态是否 Kernel | 协作族下一波（`notification` 已入库：registry + [`notification.md`](notification.md)；其事件词汇与 audit-log 同源的纪律已定） |
 | `soft-delete` / `versioning` | 与 crud.delete unspecified、G14 划界 | 可先 soft-delete |
 | `sla-escalation` | ITSM/制造第三证或明确行业库 | 观察→convergent 后再 registry |
 | `time-series-aggregate` | IoT/MES 语料复核；勿并入 ledger | 行业库优先 |

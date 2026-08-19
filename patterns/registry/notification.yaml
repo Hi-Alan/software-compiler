@@ -1,0 +1,347 @@
+# Candidate physical format for a Pattern Registry entry.
+# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+spec_version: "0.1"
+name: notification
+version: "0.1.0-draft"
+status: proposal-draft
+normative_status: unspecified
+layer: business
+category: collaboration
+conformance_level: 2
+evidence_strength: strong
+
+intent: >-
+  Declare subscription (watch) and event-notification rules on the host entity:
+  who may watch, which closed event vocabulary applies, optional auto-subscribe
+  shapes, and rule shapes (event + optional restricted predicate + recipient
+  sources). Subscription edges, delivery records, channels and templates are
+  runtime / Target concerns. notification delivers; audit-log records — the
+  event vocabulary is shared, not forked. Watching grants no visibility.
+
+params:
+  watch:
+    type: boolean
+    required: false
+    default: true
+    description: >-
+      Provide the subscription slot and inject watch / unwatch action
+      vocabulary. false = rule-driven notification only.
+  events:
+    type: enum_list
+    required: false
+    default: [create, update, delete, state_change]
+    description: >-
+      Closed event set for the host. Same vocabulary source as audit-log
+      events; do not fork a parallel taxonomy. Collaboration action events
+      (assign, approve, ...) are proposed extensions, statically checked
+      against the pattern that injects them.
+  auto_subscribe:
+    type: enum_list
+    required: false
+    default: []
+    description: >-
+      Auto-subscription source shapes. Values: creator | owner | assignee.
+      owner requires ownership on host; assignee requires assignment
+      (PAT-003).
+  rules:
+    type: rule_list
+    required: false
+    description: >-
+      Notification rules. Each item: event (required, in events), when
+      (optional restricted predicate, same dialect as approval.when),
+      recipients (non-empty list of recipient sources).
+  recipient_sources:
+    type: enum
+    required: false
+    default: core_set
+    description: >-
+      Closed candidate forms (informative until schema freeze):
+      watchers | creator | owner | assignee | stakeholder:{code} |
+      field:{field_name} (reference to User/Group). role:{l1_role}
+      broadcast is proposed (privacy-filter semantics pending).
+
+requires:
+  - subject: host
+    kind: entity
+    diagnostic: PAT-003
+  - subject: params.events
+    constraint:
+      op: subset_of_closed_event_vocabulary
+    diagnostic: PAT-002
+  - subject: params.events
+    when: contains_state_change
+    constraint:
+      op: host_has_pattern
+      pattern: lifecycle
+    diagnostic: PAT-003
+  - subject: params.auto_subscribe
+    constraint:
+      op: subset_of
+      values: [creator, owner, assignee]
+    diagnostic: PAT-002
+  - subject: params.auto_subscribe
+    when: contains_owner
+    constraint:
+      op: host_has_pattern
+      pattern: ownership
+    diagnostic: PAT-003
+  - subject: params.auto_subscribe
+    when: contains_assignee
+    constraint:
+      op: host_has_pattern
+      pattern: assignment
+    diagnostic: PAT-003
+  - subject: params.rules[].event
+    constraint:
+      op: in_events
+    diagnostic: PAT-003
+  - subject: params.rules[].recipients
+    constraint:
+      op: non_empty_recipient_sources
+    diagnostic: PAT-002
+  - subject: params.rules[].recipients
+    when: contains_owner
+    constraint:
+      op: host_has_pattern
+      pattern: ownership
+    diagnostic: PAT-003
+  - subject: params.rules[].recipients
+    when: contains_assignee
+    constraint:
+      op: host_has_pattern
+      pattern: assignment
+    diagnostic: PAT-003
+  - subject: params.rules[].recipients
+    when: contains_stakeholder_code
+    constraint:
+      op: host_has_stakeholder_role
+    diagnostic: PAT-003
+  - subject: params.rules[].recipients
+    when: contains_field_ref
+    constraint:
+      op: field_is_user_or_group_reference
+    diagnostic: PAT-003
+  - subject: params.rules[].when
+    constraint:
+      op: restricted_predicate_dialect
+    diagnostic: PAT-002
+
+render_touches:
+  actions: [watch, unwatch]
+  fields: [notification_rules, subscription_slot]
+  semantic_paths:
+    - capability_ir.entities[].notification
+    - capability_ir.entities[].actions[]
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  resolution:
+    watch: params.watch ?? true
+    events: params.events ?? [create, update, delete, state_change]
+    auto_subscribe: params.auto_subscribe ?? []
+    rules: params.rules ?? []
+  operations:
+    - op: project_subscription_slot
+      when: resolved.watch
+      edge: "(entity, subject)"
+      note: Shape only; concrete subscription rows are runtime.
+    - op: inject_watch_actions
+      when: resolved.watch
+      entity: host
+      actions: [watch, unwatch]
+      note: Vocabulary for rbac; does not grant by itself.
+    - op: project_auto_subscribe_shapes
+      when: resolved.auto_subscribe != []
+      sources: resolved.auto_subscribe
+    - op: project_notification_rules
+      when: resolved.rules != []
+      rules: resolved.rules
+      note: Event, predicate shape, recipient sources; no template, no channel.
+    - op: does_not_inject_grants
+      note: Watching and being notified grant no visibility.
+    - op: does_not_generate_channel_or_template
+      note: Delivery channels and templates belong to Target / Declared artifacts.
+
+invariants:
+  - op: does_not_grant_visibility
+  - op: delivery_filtered_by_current_grants
+  - op: events_vocabulary_shared_with_audit_log
+  - op: recipients_statically_resolvable
+  - op: channels_templates_not_in_bir
+  - op: subscription_and_delivery_are_runtime
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+
+composition:
+  order: collaboration
+  generates_crud_actions: false
+  rules:
+    - with: audit-log
+      effect: shared_event_vocabulary_record_vs_deliver
+      evidence: [SN-35, SN-41, EN-25]
+    - with: lifecycle
+      effect: state_change_event_source_requires_lifecycle
+    - with: approval
+      effect: submit_approve_reject_events_proposed_static_check
+      status: proposed_interaction
+    - with: assignment
+      effect: assign_events_proposed_auto_subscribe_assignee_requires_assignment
+      status: proposed_interaction
+    - with: ownership
+      effect: owner_source_requires_ownership_grant_unaffected
+    - with: stakeholder
+      effect: recipient_stakeholder_code_requires_role_in_dictionary
+    - with: rbac
+      effect: who_may_watch_unwatch_is_rbac_action_grid
+    - with: permission-propagation
+      effect: orthogonal_notification_does_not_extend_grants
+
+proposed_interactions:
+  - with: approval
+    semantic: >-
+      submit / approve / reject as notification events, statically checked
+      against host approval presence.
+    status: proposed
+    see: docs/patterns/approval.md
+  - with: assignment
+    semantic: >-
+      assign / reassign / claim as notification events; auto_subscribe
+      assignee.
+    status: proposed
+    see: docs/patterns/assignment.md
+  - with: comment
+    semantic: >-
+      New comment as an event source once a comment Pattern exists.
+    status: proposed
+    see: docs/patterns/schema-prep-open-questions.md
+
+unspecified:
+  - topic: role_broadcast_recipient
+    reason: >-
+      role:{l1_role} broadcast semantics and delivery-time visibility
+      filtering; privacy risk needs a dedicated decision.
+  - topic: collaboration_event_vocabulary
+    reason: >-
+      Formal closure of assign/approve/... events and binding to the
+      injecting patterns' action vocabularies.
+  - topic: tenant_configurable_rules
+    reason: >-
+      Whether product posture allows tenant-admin rule overlay (SN/EN
+      notification rules are runtime-configurable on those platforms).
+  - topic: digest_mute_preferences
+    reason: >-
+      Per-user channel preference, digest, mute — runtime or Target surface,
+      not BIR.
+  - topic: time_triggered_rules
+    reason: >-
+      Threshold / scheduled alerts (IN-14, SX-13, OD-26) wait on G4
+      time-trigger; adjacent but out of this version.
+  - topic: template_escape_contract
+    reason: Delivery templates as Declared artifacts (EN-25, MD-31 channel plugins).
+
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-002
+    severity: error
+    condition: params_invalid_or_recipients_empty_or_predicate_dialect
+  - code: PAT-003
+    severity: error
+    condition: host_or_dependency_pattern_missing_or_unresolvable_reference
+  - code: PAT-INV-001
+    severity: error
+    condition: post_expansion_invariant_failed
+
+schema_extensions:
+  status: proposed
+  capability_ir:
+    entity:
+      optional:
+        - notification:
+            optional:
+              - watch
+              - events
+              - auto_subscribe
+              - rules
+        - actions:
+            may_include: [watch, unwatch]
+
+examples:
+  - name: watchable_incident
+    host:
+      name: Incident
+    instance:
+      name: notification
+      params:
+        watch: true
+        events: [create, update, delete, state_change]
+    expected_candidate_capability_ir:
+      notification:
+        watch: true
+        events: [create, update, delete, state_change]
+      actions: [watch, unwatch]
+      note: Subscription rows and deliveries are runtime; no grants injected.
+
+  - name: state_change_rule_to_owner
+    instance:
+      name: notification
+      params:
+        watch: false
+        rules:
+          - event: state_change
+            when: "priority == 'high'"
+            recipients: [owner, "field:sales_rep"]
+    expected_candidate_capability_ir:
+      notification:
+        rules:
+          - event: state_change
+            recipients: [owner, "field:sales_rep"]
+      note: Requires lifecycle (state_change) and ownership (owner) on host.
+
+  - name: auto_subscribe_creator_assignee
+    instance:
+      name: notification
+      params:
+        auto_subscribe: [creator, assignee]
+    note: assignee requires assignment on host (PAT-003).
+
+  - name: stakeholder_recipient
+    instance:
+      name: notification
+      params:
+        rules:
+          - event: state_change
+            recipients: ["stakeholder:acceptor"]
+    note: Requires stakeholder with role code acceptor on host (PAT-003).
+
+  - name: not_watch_grants_read
+    non_example:
+      incorrect: expect watching a record to make it readable
+      correct_direction: declare ownership / org-scope / sharing for grants; notification never grants
+
+  - name: not_channel_in_bir
+    non_example:
+      incorrect:
+        notification:
+          rules:
+            - event: create
+              recipients: [owner]
+              channel: email
+              template_id: tpl_42
+      correct_direction: channels and templates belong to Target / Declared artifacts (MD-31)
+
+  - name: not_subscribers_in_bir
+    non_example:
+      incorrect:
+        notification:
+          watchers: [user_42]
+      correct_direction: subscription edges are runtime; BIR declares the slot and rules only
+
+  - name: not_audit_substitute
+    non_example:
+      incorrect: rely on delivery records as compliance trail
+      correct_direction: audit-log owns the transaction trail; notification delivers

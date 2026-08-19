@@ -78,7 +78,7 @@ SRA（干系人关系型授权）是**问题结构 / Target 蓝本**，不是本
 
 ### 3.4 协作族（Collaboration）
 - **assignment** — 分配与转移（客户转交、工单派发）
-- **comment** / **notification** / **audit-log** — 跟进、提醒、操作留痕
+- **comment** / **notification** / **audit-log** — 跟进、提醒、操作留痕；notification（订阅槽 + 事件→收件人规则；权限前置）已有 registry + [`docs/patterns/notification.md`](../docs/patterns/notification.md) `proposal-draft`
 
 ### 3.5 数据族（Data）
 - **import-export** — 批量导入导出、模板、错误报告

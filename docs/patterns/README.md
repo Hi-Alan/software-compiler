@@ -43,6 +43,7 @@ executable:
 | `field-security` | 权限 | Unspecified（convergent） | 未纳入 | — | — | — |
 | `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
 | `assignment` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
+| `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
 | `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | — | — | 绑 action 重复触发与重置桶键语义未定（见提案） |
 | `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | — | — | — |
 | `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | — | — | — |

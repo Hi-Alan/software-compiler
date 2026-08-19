@@ -169,7 +169,7 @@ requires:
 ### 是什么
 
 确定性的 **Business IR → Capability IR** 变换：往 IR 里注入哪些能力片段（动作、页面、边、冻结面、附属实体意图……）。  
-POEA 要求可执行；**当前事实**：可执行集与声明式草案的划分以 [`README.md`](README.md) 索引为准（机器断言）；registry YAML 共 21 份，未列入可执行集者是**声明式 ops 意图**，禁止把 Tengo/框架代码当 Expand 面。
+POEA 要求可执行；**当前事实**：可执行集与声明式草案的划分以 [`README.md`](README.md) 索引为准（机器断言）；registry YAML 共 22 份，未列入可执行集者是**声明式 ops 意图**，禁止把 Tengo/框架代码当 Expand 面。
 
 ### 怎么写
 
