@@ -25,11 +25,12 @@ params:
     required: true
     description: Share entity (e.g. RecordShare). Must exist in the model.
   predicate:
-    type: expression
+    type: permission_predicate
     required: true
     description: >-
       Matches current subject as share target (Q2C:
-      current_user.id in shared_with). Omit → PAT-002.
+      current_user.id in shared_with). MUST be subset of
+      permission_predicate (RFC-0012). Omit → PAT-002.
   record_types:
     type: entity_name_list
     required: false
@@ -39,17 +40,36 @@ params:
     type: action_list
     required: false
     default: [read]
-    description: Actions granted when a matching share row exists.
+    description: >-
+      Actions granted when a matching share row exists.
+      Overridden by access_level_field when present.
   record_id_field:
     type: field_name
     required: false
     default: record_id
-    description: Field on via pointing at host instance id.
+    description: >-
+      Field on via pointing at host instance id. Type MUST follow
+      host primary key type (not hardcoded integer).
   record_type_field:
     type: field_name
     required: false
     default: record_type
     description: Polymorphic type field on via (when used).
+  subject:
+    type: reference_target
+    required: false
+    default: User
+    description: >-
+      Share target reference type. Supports User | Group.
+      When Group, predicate includes group membership check
+      (current_user in group_members(shared_with)).
+  access_level_field:
+    type: field_name
+    required: false
+    description: >-
+      Enum field on via entity (e.g. access_level: read|edit).
+      When present, per-row grant actions determined by this field
+      value, overriding the pattern-level actions constant.
 
 requires:
   - subject: host
@@ -146,15 +166,31 @@ proposed_interactions:
     see: theory/BM-SPEC.md §1.5
 
 unspecified:
-  - topic: predicate_expression_dialect
-    reason: Static checking scope for share predicates.
-  - topic: group_and_access_level
-    evidence: [SF-23]
-    reason: Share-to-group; per-row read|edit level.
-  - topic: short_form_default_predicate
-    reason: via-only convenience → shared_with == current_user.
+  - topic: cross_entity_share_creation_check
+    reason: >-
+      "Who can create sharing rows" is a record-level constraint
+      (e.g. only owner or Modify All can share). Requires cross-entity
+      predicate not expressible in current four patterns. Candidate:
+      ownership may_share linkage param.
+  - topic: handover_and_deletion_disposal
+    reason: >-
+      What happens to sharing rows on owner handover or host deletion.
+      SF cleans some shares on handover. Host deletion MUST cascade/forbid
+      (invariant). record_id type follows host PK type.
+  - topic: criteria_based_sharing_rules
+    reason: >-
+      Rule materialization engine (SF-22): batch-produce share rows by
+      field value / owner role. Extension sub-form or independent
+      sharing-rule pattern. Heavy cost: async recalc, 100-rule limit,
+      no lookup/formula fields in criteria.
   - topic: child_inheritance
     reason: Whether MD children inherit parent shares (L3 boundary).
+  - topic: evaluation_strategy
+    reason: >-
+      Live EXISTS vs materialized. Target policy, but conformance golden
+      MUST declare evaluation mode. Different modes MUST NOT share golden.
+  - topic: short_form_default_predicate
+    reason: via-only convenience → shared_with == current_user.
   - topic: g10_profile_inclusion
     reason: >-
       Semantics settled by RFC-0009 (accepted); inclusion into the Level 2

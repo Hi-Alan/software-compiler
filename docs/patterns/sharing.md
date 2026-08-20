@@ -85,6 +85,12 @@ Expand 产生权限级 Capability IR 候选：
 - 注入记录级 grant：存在 `via` 行满足「指向本宿主实例」∧ `predicate`；
 - 默认动作 `[read]`；标注 **monotone relaxation**（RFC-0001）。
 
+**分享行产生方式（owner-based vs criteria-based）：** [RFC-0009](../rfcs/RFC-0009-instance-sharing-permission.md) §6.1 说「两型由 predicate 形状表达」——此处须澄清：SF-22 的 owner-based / criteria-based 区分的是**分享行如何被产生**（规则引擎按记录字段值 / 属主角色批量物化 share 行），而非如何匹配已有行。当前参数面只有 `via` + `predicate`，覆盖的是「manual / Apex-managed sharing」半边（逐行写入）；「凡 region=EMEA 的报价自动共享给 EMEA 组」这类 criteria-based 规则需展开一个**规则物化引擎**（SF 为此付出异步重算、上限 100 条 sharing rule、criteria 不能用 lookup/公式字段等沉重代价——SF-22）。**criteria-based 规则明确为扩展子形态**（或并入未来的 sharing-rule pattern），不在本 Pattern 核心参数面表达。
+
+**`subject` 多态（被分享方）：** 当前 `shared_with → User` 只覆盖个人行。SF manual share 的主目标是 public group / queue；Dynamics 365 是 Team。`subject` 多态（`User | Group`）升为 proposed 核心参数——谓词含组成员归属检查 `current_user ∈ group_members(shared_with)`，与 ownership 的 `target` 多态对称。
+
+**行级 access level：** 同一张分享表里有的行只读、有的行可编辑（SF manual share 的 Read/Edit 两档；team member access level 同型）。当前 `actions` 是 pattern 实例级常量，只能靠挂两个实例硬凑。`access_level_field` 升为 proposed 核心参数——指定 `via` 实体上一个 enum 字段（如 `access_level: read|edit`），Expand 按该字段值决定 grant 动作集。
+
 **不**注入对象级 rbac；**不**替代 ownership 槽；**不**生成分享 UI（Target）；**不**把具体被分享用户写进 BIR。
 
 ## 参数决议
@@ -92,11 +98,13 @@ Expand 产生权限级 Capability IR 候选：
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `via` | Entity name | **是** | — | 分享实体；须存在于模型 |
-| `predicate` | expression | **是** | — | 匹配「当前主体是被分享方」；MUST ⊆ `permission_predicate` 子集（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md)：正合取、禁否定、禁跨实体；`current_user` 属性限于封闭集）；省略 → `PAT-002`；形状违反 → `PAT-002`；引用不可解析 → `PAT-003` |
+| `predicate` | permission_predicate | **是** | — | 匹配「当前主体是被分享方」；MUST ⊆ `permission_predicate` 子集（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md)：正合取、禁否定、禁跨实体；`current_user` 属性限于封闭集）；省略 → `PAT-002`；形状违反 → `PAT-002`；引用不可解析 → `PAT-003` |
 | `record_types` | entity name[] | 否 | `[host]` | 多态分享表时限定本宿主类型 |
-| `actions` | action[] | 否 | `[read]` | 匹配时授予的动作 |
+| `actions` | action[] | 否 | `[read]` | 匹配时授予的动作（当 `access_level_field` 缺省时为常量） |
 | `record_id_field` | Field name | 否 | `record_id` | 分享表上指向宿主实例的字段 |
 | `record_type_field` | Field name | 否 | `record_type` | 多态类型字段 |
+| `subject` | reference_target | 否（proposed） | `User` | 被分享方 reference 目标类型；支持 `User \| Group`。Group 时谓词含组成员归属检查 |
+| `access_level_field` | Field name | 否（proposed） | — | `via` 实体上的 enum 字段（如 `access_level: read\|edit`）；存在时 grant 动作集按该字段值逐行决定，覆盖 `actions` 常量 |
 
 `via` 不存在 → `PAT-003`。`record_id_field`（及使用多态时的 type 字段）在 `via` 上不存在 → `PAT-003`。
 
@@ -134,10 +142,10 @@ Expand 产生权限级 Capability IR 候选：
 |---|---|
 | Name | `sharing` |
 | Intent | 经分享表为宿主提供实例级扁平例外 grant |
-| Params | **必选** `via`、`predicate`；可选 `record_types` / `actions` / 字段名 |
-| Requires | 宿主 Entity；`via` 实体及关联字段可解析 |
-| Expansion | 注入「存在匹配分享行」记录 grant；monotone OR |
-| Invariants | 只放开不收紧；无岗位码；不把分享成员写进 BIR；不替代 ownership/org-scope |
+| Params | **必选** `via`、`predicate`；可选 `record_types` / `actions` / `subject`（proposed）/ `access_level_field`（proposed）/ 字段名 |
+| Requires | 宿主 Entity；`via` 实体及关联字段可解析；`predicate` ⊆ permission_predicate |
+| Expansion | 注入「存在匹配分享行」记录 grant；monotone OR；行级 access_level 按字段值决定 |
+| Invariants | 只放开不收紧；无岗位码；不把分享成员写进 BIR；不替代 ownership/org-scope；宿主删除 MUST 级联/禁止择一 |
 
 ### 与其它 Pattern
 
@@ -149,10 +157,9 @@ Expand 产生权限级 Capability IR 候选：
 
 | 题 | 证据 | 候选 |
 |---|---|---|
-| 分享给组 / 角色 | SF-23 | `shared_with` 多态 User\|Group |
-| 分享级动作细度 | SF | 行上 `access_level: read\|edit` |
 | 短形默认谓词 | — | `via` only → 约定 `shared_with == current_user` |
 | 失效 / 时效 | — | `expires_at` 进入谓词 |
+| criteria-based 共享规则 | SF-22 | 规则物化引擎（独立扩展子形态或 sharing-rule pattern）；异步重算、上限 100 条、criteria 禁用 lookup/公式字段 |
 
 ## 非示例
 
@@ -189,9 +196,11 @@ sharing:
 
 ## 尚未确定的语义
 
-- `predicate` 表达式方言与静态检查范围；
-- 组分享、访问级别字段的规范形状；
+- 「谁能创建分享行」的跨实体检查缺口：SF 中「只有 owner 或 Modify All 者能分享」是**记录级**约束（检查 `RecordShare.record_id → 宿主.owner == current_user`），这是跨实体谓词，当前四个 pattern 都表达不了。RecordShare 宿主本身若不挂记录级 pattern 还会触发 PAT-PERM-002。建议在 Composition 里显式写「sharing 行创建的授权形状 Unspecified（需跨实体谓词）」或给 ownership 加一个 `may_share` 联动参数；
+- 属主转交 / 记录删除时分享行处置：SF 转交会清理部分共享行；宿主删除时分享行成孤儿。至少须 invariant「宿主删除 MUST 级联 / 禁止」择一；`record_id` 类型应跟宿主主键类型走而非写死 integer；
+- criteria-based 共享规则的完整形态（规则物化引擎）——属扩展子形态或独立 sharing-rule pattern（SF-22 沉重代价：异步重算、上限 100 条、criteria 不能用 lookup/公式字段）；
 - 分享与 master-detail 子行是否自动继承（Target / L3 交界；按岗传导见 [`permission-propagation`](permission-propagation.md)；纪律 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））；
+- 求值策略（live EXISTS vs 物化）：属 Target 策略，但 conformance golden MUST 声明求值口径（live / 物化），不同口径的 Target 不可混跑同一 golden；
 - G10 已由 [RFC-0009](../rfcs/RFC-0009-instance-sharing-permission.md)（`accepted`）裁决：本 Pattern 语义由该 RFC §6 规定；纳入 Level 2 Core Profile 留待后续波次。
 
 ## Schema 前资料（核对）
@@ -200,16 +209,16 @@ sharing:
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `via` 实体 + `predicate` 形状；分享行 ∈ 运行时 |
-| 核心 params | `via`；`predicate` |
-| proposed / unspecified | 组分享/访问级别；子行继承 |
-| Requires | via 可解析；predicate 形状合法 |
-| Expansion | 记录级例外 grant（OR） |
-| Invariants | 不冒充 org-scope / stakeholder |
+| BIR 包络 | `via` 实体 + `predicate` 形状（⊆ permission_predicate）；分享行 ∈ 运行时 |
+| 核心 params | `via`；`predicate`；可选 `subject`（proposed，User\|Group）/ `access_level_field`（proposed） |
+| proposed / unspecified | 跨实体「谁能分享」检查；转交/删除时分享行处置；criteria-based 规则物化引擎；子行继承；求值口径声明 |
+| Requires | via 可解析；predicate ⊆ permission_predicate 形状合法 |
+| Expansion | 记录级例外 grant（OR）；行级 access_level 按字段值决定 |
+| Invariants | 不冒充 org-scope / stakeholder；宿主删除 MUST 级联/禁止择一 |
 | Composition | G10；与 ownership/org-scope **OR**（RFC-0001） |
 | render_touches | `fields: [record_level_sharing]` |
 
-**写 schema 候选枚举：** `predicate` type = `expression`。禁止 params 内 `seed_users`。
+**写 schema 候选枚举：** `predicate` type = `permission_predicate`（RFC-0012）。`subject` 默认 `User`。禁止 params 内 `seed_users`。`record_id` 类型跟宿主主键走。
 
 ## 追溯与实现状态
 

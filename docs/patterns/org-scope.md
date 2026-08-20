@@ -94,9 +94,25 @@ Expand 产生权限级 Capability IR 候选：
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `via` | Field name | 短形 **是**；长形可由 `roles[].predicate` 引用 | — | 维度 reference 字段；常指向带 [`tree`](tree.md) 的 Org 实体 |
-| `roles` | list | 否 | — | 每项 `{ role, predicate, actions? }`；谓词须引用 `via` 或等价维度 |
+| `scope` | scope_enum | 否 | `department_and_below` | **封闭枚举**数据范围（对齐国内通行五档：用友/金蝶/主流低代码/RBAC 框架）；见下表。谓词由 Expand 按枚举值生成，建模者**不**写自由表达式 |
+| `roles` | list | 否 | — | 每项 `{ role, predicate, actions? }`；谓词须引用 `via` 或等价维度；MUST ⊆ `permission_predicate` 子集 |
 | `actions` | action[] | 否 | `[read]` | 短形或缺省 roles 项时的授予动作（经理可见为主；不同于 ownership 默认写删） |
-| `managed_orgs_attr` | path | 否 | `current_user.managed_orgs` | 用户管辖组织集的上下文路径；Target 提供求值，Pattern 不定义如何算出 |
+| `include_subtree` | boolean | 否 | `true` | 管辖集是否含子节点后代（「本部门及以下」）。升核心——子树闭包是真实需求第一名（PD-31、WD-06、SF-21 角色层级）；依赖 [`tree`](tree.md) pattern 提供闭包表 |
+| `managed_orgs_attr` | path | 否 | `current_user.managed_orgs` | 用户管辖组织集的上下文路径；**Target MUST 声明提供该属性**（render_touches / Target preflight 契约），否则编译报 `PAT-003`（非运行时缺属性） |
+
+### `scope` 封闭枚举
+
+| 值 | 含义 | 展开谓词 |
+|----|------|----------|
+| `self` | 仅本人记录 | 等价于 ownership（不产生 org-scope grant） |
+| `own_department` | 本部门（不含下级） | `via ∈ current_user.orgs`，`include_subtree: false` |
+| `department_and_below` | 本部门及以下（**默认**） | `via ∈ current_user.managed_orgs`，`include_subtree: true`；managed_orgs 由 Target 按 tree 闭包计算 |
+| `specified` | 指定部门 | `via ∈ <显式列表>`；列表由 `managed_orgs_attr` 或 roles 谓词提供 |
+| `all` | 全部 | 注入 `predicate: true`（租户内全可见） |
+
+**闭包计算归属：** `include_subtree` 的闭包语义归属**谓词侧**（BIR 可见语义），非身份侧。身份侧 `managed_orgs` 只供裸集合（由 Target 按 tree pattern 闭包表物化）。此设计消除当前文档「`managed_orgs` 闭包（身份侧）」与「`include_subtree`（谓词侧）」的语义分裂——二者等价但规范口径必须统一。
+
+**`include_subtree` 编译契约：** `include_subtree: true` MUST 展开为闭包表 join（物化路径 / 嵌套集），MUST NOT 展开为运行时递归查询（否则列表页性能塌方且 conformance 无法对表）。这是 org-scope × tree 的 Composition 规则；若 Target 无法提供闭包表，拒绝编译。
 
 省略 `via` 且无合法 `roles` → `PAT-002`。`via` 已存在但非 reference → `PAT-003`。
 
@@ -162,25 +178,24 @@ Target 实现（可选）:  sra-laravel OrgScopeGrantSource | Odoo ir.rule | …
 
 | 档 | 形态 | 本版 |
 |---|---|---|
-| **A. 扁平管辖集** | `via ∈ managed_orgs`（Q2C / sra-laravel） | **候选核心（未入 Profile）** |
-| B. 子树扩闭包 | 管辖 ∪ descendants | 扩展：`include_subtree`（依赖 tree） |
-| C. 向上继承 | 上级看下级记录（SF） | 扩展 / 交互 RFC |
-| D. 维度 + Link 传递 | EN-32 | 扩展候选 |
-| E. 多维 scope | Company×Site | 扩展候选 |
+| **A. 扁平管辖集 + scope 枚举** | `scope` 五档枚举 + `via ∈ managed_orgs` + `include_subtree` | **候选核心（未入 Profile）** |
+| B. 向上继承 | 上级看下级记录（SF-21 hierarchy） | **proposed**——与 A 的关系是「推导管辖集」而非新 grant 形状；从组织树 + 汇报线自动推导 managed_orgs |
+| C. 维度 + Link 传递 | EN-32 | 扩展候选 |
+| D. 多维 scope | Company×Site | 扩展候选 |
 | 引擎 | Domain / GrantSource OR / Before-query | Target 选择；Pattern 只定谓词与组合 |
 
 ```mermaid
 flowchart TB
   subgraph core [Candidate_core]
-    Flat["A_Flat: via_in_managed_orgs"]
+    Flat["A_Flat: scope_enum + via_in_managed_orgs + include_subtree"]
+  end
+  subgraph proposed_ext [Proposed]
+    Up["B_Hierarchy_up: derive managed_orgs from org tree"]
   end
   subgraph ext [Extensions]
-    Down["B_Subtree"]
-    Up["C_Hierarchy_up"]
-    Link["D_Link_propagate"]
-    Multi["E_Multi_dim"]
+    Link["C_Link_propagate"]
+    Multi["D_Multi_dim"]
   end
-  Flat -.-> Down
   Flat -.-> Up
   Flat -.-> Link
   Flat -.-> Multi
@@ -194,10 +209,10 @@ flowchart TB
 |---|---|
 | Name | `org-scope` |
 | Intent | 为宿主提供维度字段及「维度 ∈ 用户管辖组织」的记录级 grant |
-| Params | 短形必选 `via`；可选 `roles` / `actions` / `managed_orgs_attr` |
-| Requires | 宿主 Entity；`via`（或谓词引用字段）可解析为合法 reference |
-| Expansion | 确保维度字段；注入记录级 grant（单调 OR） |
-| Invariants | 谓词形状稳定；不否认 crud 动作存在；不收紧其它 grant 源 |
+| Params | 短形必选 `via`；可选 `scope`（封闭枚举）/ `include_subtree` / `roles` / `actions` / `managed_orgs_attr` |
+| Requires | 宿主 Entity；`via`（或谓词引用字段）可解析为合法 reference；Target MUST 声明提供 `managed_orgs_attr` |
+| Expansion | 确保维度字段；按 `scope` 枚举生成谓词（或消费长形 `roles[].predicate`）；注入记录级 grant（单调 OR）；`include_subtree` MUST 展开为闭包表 join |
+| Invariants | 谓词形状稳定（⊆ permission_predicate）；闭包计算归属谓词侧；不否认 crud 动作存在；不收紧其它 grant 源 |
 
 ### 与 `ownership` / [`sharing`](sharing.md) / `rbac`
 
@@ -251,8 +266,6 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 
 | 题 | 证据 | 候选 |
 |---|---|---|
-| 子树扩闭包 | WD-06、PD-31 | `include_subtree: true`；管辖节点 ∪ descendants；依赖 [`tree`](tree.md) |
-| 向上继承 | SF-21 | 上级自动获下级记录访问；与 B 方向相反，交互 RFC |
 | 维度 + Link 传递 | EN-32 | 切片值沿 reference 传到引用单据 |
 | 多维 scope | EP-13 | `via: [company, site]` 或复合谓词 |
 | 管辖集如何算出 | WD-31 Role-based 组 | 身份/岗位绑定组织树位置——属 Target/身份模型，非本 Pattern Expansion |
@@ -261,11 +274,11 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 
 ## 尚未确定的语义
 
-- `include_subtree` 的规范谓词形状与列表编译要求；
 - 多维 `via` 的 BIR 表示；
 - 空 `managed_orgs` 时：本源不授予，其它源仍可 OR（与 ownership 空属主对称）；
 - 与 `assignment` / 组织调岗导致管辖集变更的审计；
-- WSB `write_scope` 完整参数语法（纪律已见 RFC-0002 `accepted`）。
+- WSB `write_scope` 完整参数语法（纪律已见 RFC-0002 `accepted`）；
+- EN-32 Link 传递归属：org-scope 谱系 vs permission-propagation 谱系（当前两者均可认领，有重叠风险）。
 
 ## Schema 前资料（核对）
 
@@ -273,16 +286,16 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | 组织维度字段、角色→谓词形状；`managed_orgs` 成员 ∈ 运行时/身份 |
-| 核心 params | `roles[]`（role + predicate）；可选 `via` / `include_subtree` |
-| proposed / unspecified | 多维 via；WSB 完整语法（纪律见 RFC-0002 `accepted`） |
-| Requires | 宿主 Entity；谓词引用字段可解析；常依赖 tree(组织) |
-| Expansion | 记录级 org grant；查询改写意图 |
-| Invariants | 只放开不收紧；≠ 一任务多部门岗位（→ stakeholder） |
-| Composition | 与 ownership/sharing **OR**；写侧 WSB 横切（非 OR） |
-| render_touches | `fields: [org_dimension_reference]`；`grants`；`grant_compose` |
+| BIR 包络 | 组织维度字段、`scope` 枚举 → 谓词形状；`managed_orgs` 成员 ∈ 运行时/身份 |
+| 核心 params | `via`；`scope`（封闭枚举五档）；`include_subtree`（默认 true）；可选 `roles` / `actions` / `managed_orgs_attr` |
+| proposed / unspecified | 向上继承（hierarchy_up）；多维 via；WSB 完整语法（纪律见 RFC-0002 `accepted`）；EN-32 谱系归属 |
+| Requires | 宿主 Entity；谓词引用字段可解析；常依赖 tree(组织)；Target MUST 声明提供 `managed_orgs_attr` |
+| Expansion | 按 `scope` 枚举生成谓词；`include_subtree` MUST 展开为闭包表 join；记录级 org grant |
+| Invariants | 只放开不收紧；闭包归属谓词侧；≠ 一任务多部门岗位（→ stakeholder） |
+| Composition | 与 ownership/sharing **OR**；写侧 WSB 横切（非 OR）；include_subtree × tree 须闭包表 join |
+| render_touches | `fields: [org_dimension_reference]`；`grants`；`grant_compose`；`target_preflight: [managed_orgs_attr]` |
 
-**写 schema 候选枚举：** `predicate`/`expression`；角色码为 string（产品词表）。
+**写 schema 候选枚举：** `scope` 封闭五档；`include_subtree` boolean；角色码为 string（产品词表）；`predicate` ⊆ `permission_predicate` 子集。
 
 ## 追溯与实现状态
 

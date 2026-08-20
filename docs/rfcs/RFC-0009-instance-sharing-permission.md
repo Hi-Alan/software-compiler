@@ -15,9 +15,9 @@
 
 将已 vet 的 [`sharing` Pattern](../../docs/patterns/sharing.md) 升格为 **Level 2 MUST**：实例级（行级）权限覆盖，在「记录级例外授权」这一层补充 RFC-0001 的权限组合代数。语义：
 
-- 为实体生成**共享表** `${entity}_${label}`，列含 `owner_id`、`subject_category`、`subject`、`granted_by`、`granted_at` 及全部宿主字段；
+- 为实体生成**共享指针表** `${entity}_${label}`，列含 `record_id` / `record_type`（指向宿主实例）、`shared_with`、`shared_by`、`granted_at` 等——**指针表形态**（§6.0），不把宿主字段反规范化进共享表（反规范化属 RFC-0010 X5 Target/Enrichment 优化）；
 - 解析谓词沿 RFC-0001 单调 **OR** 与其他权限源（ownership / org-scope / rbac）合并，**仅 grant**（对称 revoke 延后，见 §4 备选）；
-- 支持 owner-based（主人级）与 criteria-based（按字段值）两型（SF-22）；
+- 支持 owner-based（手动/Apex 逐行写入）与 criteria-based（规则引擎批量物化）**两型**（SF-22）——注意两型区分的是**分享行如何被产生**，而非如何匹配已有行；criteria-based 规则需规则物化引擎，明确为**扩展子形态**（SF-22 沉重代价：异步重算、上限 100 条、criteria 禁用 lookup/公式字段）；
 - 组合代数沿用 RFC-0001，不引入新算子。
 
 状态 `accepted`：证据 **convergent**（PD-32 / SF-23 / SF-22 独立收敛于「关系驱动 + 记录级例外」），且 Pattern 文档已 vet。
@@ -43,10 +43,10 @@ Level 2 权限族（ownership / org-scope / rbac，RFC-0001）提供的是「**�
 # conformance/level-2/sharing/manifest.yaml（规划）
 - id: pattern.sharing
   expect:
-    resolved_table: account_share
-    columns: [owner_id, subject_category, subject, granted_by, granted_at, territory_id, region]
+    resolved_table: account_share  # pointer table form (not denormalized)
+    columns: [record_id, record_type, shared_with, shared_by, granted_at]
     composition: OR(ownership, org_scope, rbac, sharing)
-    kinds: [owner_based, criteria_based]
+    kinds: [owner_based, criteria_based]  # criteria_based = extension
   corpus: [PD-32, SF-23, SF-22]
 ```
 
@@ -130,7 +130,8 @@ shared(entity, {
 | Expand MUST 校验 `via` 实体存在；解析 `record_id_field` / `record_type_field` | MUST |
 | Expand MUST 注入记录级 grant：存在 `via` 行满足「指向本宿主实例」∧ `predicate` | MUST |
 | 默认动作 `[read]`；标注 **monotone relaxation**（RFC-0001） | MUST |
-| 两型由 `predicate` 形状表达：**owner-based**（基于 owner 维度）、**criteria-based**（基于任意字段值，SF-22） | MUST |
+| 两型区分的是**分享行如何被产生**：owner-based（手动/Apex 逐行写入，核心）vs criteria-based（规则引擎批量物化，**扩展子形态**——SF-22 沉重代价证明须主动收窄）。核心参数面只覆盖 owner-based（manual/Apex-managed）半边 | MUST（owner-based）/ 扩展（criteria-based） |
+| 共享表为**指针表形态**：`record_id` / `record_type` / `shared_with` / `shared_by` 等；**不**把宿主字段反规范化进共享表（反规范化属 RFC-0010 X5 Target/Enrichment 优化，须额外生成「宿主字段更新时同步共享表」的维护语义） | MUST |
 | **不**注入对象级 rbac；**不**替代 ownership / org-scope；**不**生成分享 UI；**不**把具体被分享用户写进 BIR | MUST |
 
 ### 6.2 Composition（Specified, L2）
@@ -242,5 +243,11 @@ Manifest（规划）：`conformance/level-2/sharing/manifest.yaml` 条目 `patte
 3. 组合沿用 RFC-0001 单调 OR；**仅 grant**；
 4. `sharing` 为 Pattern，不进 Kernel；
 5. 解析表物理形态交 RFC-0010（X5 Enrichment）。
+
+**补充裁决（2026-08-19，审查改进）：**
+
+6. 共享表锁定**指针表形态**（§6.0）：`record_id` / `record_type` / `shared_with` / `shared_by` 等——不把宿主字段反规范化进共享表。反规范化形态降为 RFC-0010 X5 Target/Enrichment 优化；修掉 §1 原「含全部宿主字段」的矛盾文本；
+7. criteria-based 共享规则明确为**扩展子形态**（规则物化引擎），核心参数面只覆盖 manual/Apex-managed sharing 半边；
+8. `record_id` 类型 MUST 跟宿主主键类型走（非写死 integer）；宿主删除 MUST 级联/禁止择一（invariant）。
 
 **理由：** 证据 convergent（PD-32 / SF-23 / SF-22 独立收敛于「共享表 + subject 维度」），Pattern 已 vet，且 sra-laravel-authz 提供可编译共享表蓝本；与 RFC-0001 权限代数自然衔接。

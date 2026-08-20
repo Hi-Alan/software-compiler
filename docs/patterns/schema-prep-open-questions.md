@@ -134,6 +134,20 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 
 **推荐：** schema 用 `reference_target` 枚举候选 `User` \| `Org` \| `Group` \| `*`（建模者实体名）；禁止 `seed_users` / 具体 id 类 params（已在多篇非示例中否定）。
 
+### 3.10 生命周期交界真空（权限族 A 组审查 2026-08-19 登记）
+
+以下事项是四个权限 pattern（ownership / rbac / org-scope / sharing）两两之间都推给对方或推给 Target 的真空带，逐条登记于此：
+
+| # | 事项 | 涉及 Pattern | 当前状态 | 建议归属 |
+|---|------|-------------|----------|----------|
+| L1 | **Create 默认属主注入**：create 时 owner 从哪来 | ownership × crud | ownership 声明归属，crud 注入默认值（已落 ownership.md） | 已解决 |
+| L2 | **转交时旧属主残留 grant** | ownership × sharing | 旧属主即时不保有任何来自 ownership 源的 grant（已落 ownership.md）；sharing 行清理属 Target 策略 | 已部分解决 |
+| L3 | **转交时 sharing 行处置** | ownership × sharing | SF 按规则保留/清除；属 Target 策略，conformance golden 须声明口径 | Unspecified |
+| L4 | **「谁能创建分享行」跨实体检查 | sharing × ownership | 记录级约束（只有 owner 或 Modify All 能分享），当前四 pattern 都表达不了 | Unspecified；候选 ownership `may_share` 联动 |
+| L5 | **宿主删除时分享行处置** | sharing × master-detail / soft-delete | 分享行成孤儿；须 invariant 级联/禁止择一 | Unspecified |
+| L6 | **代建语义**（create 时 owner ≠ creator） | rbac × ownership | 任何持 create 的角色可指定任意属主；SF 用 Created By ≠ Owner 区分 | Unspecified |
+| L7 | **角色码词表共享校验** | rbac × org-scope × stakeholder | 三者各自独立 string，无跨 pattern 校验（PAT-003 只查动作名） | 建议实体级/模型级角色词表登记 + 跨 pattern 引用校验 |
+
 ### 3.9 POEA / inventory 理论滞后
 
 | 滞后点 | 建议 |

@@ -71,6 +71,10 @@ Expand 产生权限级 Capability IR 候选：
 - 若范围修饰为 `all_within_tenant`（等），再注入记录级 grant（如 `rbac:general_manager`），`compose: monotone_relaxation`；
 - 默认（隐式 `standard`）**不**因「有 read 能力」自动放行每条记录。
 
+**多角色并集单调（Invariant）：** 当一主体持有多个角色时，各角色授予的 actions 取**并集**——加角色只可能放开、MUST NOT 因新增角色而收紧已有授权（SF Profile + 多 Permission Set 只加不减）。此不变量是 RFC-0001 单调 OR 在角色轴的投射；Target 实现 MUST NOT 采用「最后匹配角色覆盖」语义。
+
+**动作登记表：** 宿主已登记动作词汇是 IR 一等构造——crud / lifecycle / approval 等 Pattern 的 Expand 向「动作登记表」注入动作名；rbac 的 Requires 校验从该登记表读取。Expand Pass 须保证族序正确执行（结构→流程→权限），使 rbac 校验时动作表已完整。
+
 不生成 CRUD 页面；不展开组织 `via`；不替代 field-security。
 
 ### 范围修饰
@@ -79,6 +83,10 @@ Expand 产生权限级 Capability IR 候选：
 |------|------|
 | `standard` | 对象级允许该动作；**记录**仍须 ownership / org-scope / [`sharing`](sharing.md) 等谓词（Target 策略须声明合取顺序） |
 | `all_within_tenant` | 本 rbac 源对指定动作注入租户宽记录 grant，与其它记录源 **OR**（Q2C 总经理可读） |
+
+**范围修饰为开放枚举：** 修饰词汇由数据切分 pattern（如 [`multi-company`](multi-company.md)）注册——例如 `all_within_company`（EP-13）由 multi-company 定义而非 rbac 自举。rbac 本身只封闭 `{standard, all_within_tenant}` 为 Level 2 Core Profile 核心集；额外修饰词须由切分轴 pattern 声明其记录 grant 谓词形状后，rbac 展开方可引用。此设计避免 rbac 与 multi-company 两处词汇漂移。
+
+**`all_within_tenant` 编译契约：** 作为记录 grant，它展开为 `predicate: true` ∩ 租户边界过滤。租户边界由 multi-company / Kernel 注入——rbac 展开只声明依赖租户列存在性，**不**自行重写租户过滤逻辑，避免与 multi-company Pattern 双写。
 
 **易混句：** 有 `read` 能力 ≠ 能看每条记录；`all_within_tenant` 是显式宽 grant，不是默认。
 
@@ -136,9 +144,9 @@ Target 实现（可选）:  RoleGrantSource | Bouncer | ir.model.access | …
 | Name | `rbac` |
 | Intent | 为宿主提供 L1 角色×动作矩阵及可选宽记录 grant |
 | Params | **必选** `roles`（每项 role + actions） |
-| Requires | 宿主 Entity；动作键已登记 |
-| Expansion | 对象级矩阵；条件注入记录 grant（单调 OR） |
-| Invariants | 不代替记录谓词默认行为；不收紧其它 grant；不充当 field-security |
+| Requires | 宿主 Entity；动作键已登记（IR 动作登记表） |
+| Expansion | 对象级矩阵；条件注入记录 grant（单调 OR）；多角色 actions 取并集 |
+| Invariants | 不代替记录谓词默认行为；不收紧其它 grant；不充当 field-security；多角色并集单调 |
 
 ### 与 `ownership` / `org-scope` / [`sharing`](sharing.md) / `field-security`
 
@@ -192,7 +200,8 @@ rbac:
 ## 尚未确定的语义
 
 - `standard` 与记录谓词的规范合取点（Gate 前 / Authorizer 内）——属 Target 策略，须在 conformance 中可测；
-- 除 `all_within_tenant` 外的范围修饰枚举（如 `all_within_company`）；
+- 角色互斥 / 职责分离（SoD）：`conflicts_with` 参数候选（WD-24 Exclude Initiator 型合规刚需；SAP GRC / Dynamics 365 互斥角色校验）。注意 SoD 是**任命时校验**而非运行时 deny，不违反 PAT-PERM-001 单调性；建议作编译期可检参数（任命数据在运行时则至少给 Target 静态约束形状）；
+- 「代建」语义：助理替销售建单时 create 时 owner ≠ creator——rbac 有 create 意味着任何持 create 的角色可指定任意属主；SF 用「Created By ≠ Owner」+ 记录级检查区分。当前无表达，标 Unspecified；
 - 无界角色与 R6 `subjects` 类型级枚举的纪律（sra-laravel 已有 unbounded 先例）。
 
 ## Schema 前资料（核对）

@@ -49,7 +49,19 @@ invariants:
   - unknown_actions_rejected
   - deny_and_revoke_rejected
   - grants_never_tighten_existing_access
+  - multi_role_actions_take_union  # adding a role MUST NOT tighten access
   - repeated_expansion_equals
+
+proposed:
+  conflicts_with:
+    type: role_pair_list
+    required: false
+    description: >-
+      Mutually exclusive role pairs (SoD / separation of duties).
+      Validated at appointment time (compile-time check when appointment
+      data is static). Does NOT introduce runtime deny — consistent with
+      PAT-PERM-001 monotonicity. Evidence: WD-24 (Exclude Initiator),
+      SAP GRC, Dynamics 365 mutual exclusion.
 
 diagnostics:
   invalid_params: PAT-002

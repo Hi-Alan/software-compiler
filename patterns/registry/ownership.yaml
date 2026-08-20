@@ -19,6 +19,22 @@ params:
     type: action_list
     required: false
     default: [read, update, delete]
+  required_owner:
+    type: boolean
+    required: false
+    default: true
+    description: >-
+      Owner field MUST be non-null when true (SF-06 axiom). When false,
+      empty owner grants nothing from this source; other OR sources may
+      still allow.
+  target:
+    type: reference_target
+    required: false
+    default: User
+    description: >-
+      Reference target type for the owner field. Supports User | Group.
+      User: predicate is field == current_user.id.
+      Group: predicate is current_user in group_members(field).
 
 requires:
   - params.field MUST resolve to a principal field
@@ -31,10 +47,15 @@ expansion:
     - backend_ir.endpoints[].permissions.ownership
 
 runtime:
-  create: bind owner from CurrentSubject
-  predicate: owner_field == CurrentSubject.id
+  create: bind owner from CurrentSubject (default owner = current_subject)
+  predicate_user: owner_field == CurrentSubject.id
+  predicate_group: CurrentSubject in group_members(owner_field)
   compose: monotone_or
   identity_management: external
+  handover: >-
+    On owner field change: old owner immediately loses grants from this
+    source (unless another source grants). Sharing row cleanup is Target
+    policy. Audit event consumed by audit-log pattern.
 
 invariants:
   - owner_field_is_principal
@@ -48,7 +69,5 @@ diagnostics:
   deny_or_revoke: PAT-PERM-001
 
 excluded:
-  - target
-  - required_owner
   - group_or_queue_owner
   - account_registration
