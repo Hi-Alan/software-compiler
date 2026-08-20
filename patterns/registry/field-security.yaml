@@ -283,6 +283,14 @@ requires:
     constraint:
       op: field_exists_on_host
     diagnostic: PAT-003
+  - subject: host_computed_fields
+    constraint:
+      op: computed_must_not_reference_constrained_fields_unless_inheriting
+    diagnostic: PAT-003
+  - subject: domain_member_table_plus_embedded
+    constraint:
+      op: mutually_exclusive
+    diagnostic: PAT-002
 
 render_touches:
   fields: [field_level_security]
@@ -383,6 +391,43 @@ expansion:
 invariants:
   - op: listed_fields_exist_on_host
   - op: writer_implies_reader_or_rejected
+    description: >-
+      Dual-layer pricing. Compile-time layer (PAT-INV-001): after profile
+      expansion, BIR writable_by ⊆ readable_by, and writable-side floor ⊆
+      read-side ceiling. Configuration-surface Target contract (MUST):
+      under product/overlay the final state lives tenant-side and is NOT
+      statically verifiable post-Expand — any Target projecting the FLS
+      config surface MUST reject overlay saves that make effective_writable
+      ⊄ effective_readable. The Pattern hands the final-state check to the
+      config surface as an explicit contract instead of claiming the
+      compiler can fulfill it.
+  - op: ceiling_single_axis
+    description: >-
+      ceiling is ONE role set capping both read and write:
+      writable ⊆ readable ⊆ ceiling (write ceiling ≜ read ceiling). No
+      independent per-axis ceilings — that would add a free degree of
+      violation to the dual-layer invariant.
+  - op: computed_reference_ban
+    description: >-
+      computed/expression/formula fields MUST NOT reference fields
+      constrained by this Pattern unless the result field explicitly
+      inherits all referenced constraints (result readable_by ⊆
+      intersection of referenced readable_bys). Reference graph is static;
+      machine-checkable (PAT-003). Without this, a user could concatenate
+      cost_price into an everyone-readable formula field and bypass FLS
+      (WD-32; SF FLS stack-wide enforcement).
+  - op: report_export_channels_same_source_fls
+    description: >-
+      All data-fetching channels (bulk export, reports, aggregate views)
+      MUST enforce this Pattern's constraints identically to the
+      interactive UI (SF FLS stack-wide + WD-32). Only the DETECTION
+      mechanism for uncovered channels remains unspecified — not the
+      semantics.
+  - op: annotation_and_explicit_item_merge
+    description: >-
+      When a field has both a security: annotation domain and an explicit
+      fields[] entry, the explicit entry overrides the domain default
+      (near-wins, same rule as profile override).
   - op: does_not_inject_record_level_grants
   - op: does_not_replace_object_rbac
   - op: orthogonal_to_ownership_org_scope_sharing
@@ -485,9 +530,16 @@ proposed_interactions:
 unspecified:
   - topic: config_posture_root_schema
     reason: Formal BIR root field vs Target default priority RFC.
+  - topic: bypass_channel_detection
+    reason: >-
+      How to DETECT data-fetching channels that skip FLS (bulk export,
+      reports, aggregates). Same-source semantics itself is a MUST
+      (report_export_channels_same_source_fls); only the detection
+      mechanism is open.
   - topic: security_domain_vs_alias_registry
     reason: >-
       Domain alias table (product) vs runtime domain→role membership (tenant).
+      Mutually exclusive with embedded posture (closed-final promise).
   - topic: floor_ceiling_admin_formal_schema
     reason: Proposal params; Q2C still uses flat readable_by as recommend.
   - topic: field_groups
@@ -524,10 +576,12 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: fields_empty_or_item_missing_read_and_write_or_alias_unresolved
+    condition: >-
+      fields_empty_or_item_missing_read_and_write_or_alias_unresolved_or_
+      domain_member_table_with_embedded
   - code: PAT-003
     severity: error
-    condition: field_not_on_host_or_host_invalid
+    condition: field_not_on_host_or_host_invalid_or_computed_reference_violation
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -879,3 +933,39 @@ examples:
         # expects hot FLS UI without overlay surface
       correct_direction: >-
         Edit BIR and recompile, or set admin: overlay and accept config weight.
+
+  - name: not_role_code_in_readable_by
+    note: >-
+      Stakeholder role codes are record-relative (the same executor code
+      resolves to different people on different tasks); FLS role vocabulary
+      is global L1 only (effective role vocabulary, RFC-0013 §6.1).
+      Stuffing role codes into readable_by breaks field-axis/record-axis
+      orthogonality.
+    non_example:
+      incorrect:
+        field-security:
+          fields:
+            - field: internal_note
+              readable_by: [executor]  # stakeholder role code, not a global role
+      correct_direction: >-
+        stakeholder role grant (record axis) + FLS by global L1 roles for
+        the field.
+
+  - name: not_formula_bypass_of_fls
+    note: >-
+      computed_reference_ban: concatenating a constrained field into an
+      everyone-readable formula field is a static, machine-checkable FLS
+      bypass (WD-32).
+    non_example:
+      incorrect:
+        fields:
+          - name: cost_price
+            type: money
+            security: finance_only
+          - name: cost_display
+            type: string
+            expression: "'价格: ' + cost_price"
+        # cost_display readable by everyone
+      correct_direction: >-
+        Either drop the computed reference, or make the result field inherit
+        the referenced field's constraints (readable_by ⊆ intersection).

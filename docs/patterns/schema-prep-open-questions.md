@@ -148,6 +148,19 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 | L6 | **代建语义**（create 时 owner ≠ creator） | rbac × ownership | 任何持 create 的角色可指定任意属主；SF 用 Created By ≠ Owner 区分 | Unspecified |
 | L7 | **角色码词表共享校验** | rbac × org-scope × stakeholder | 三者各自独立 string，无跨 pattern 校验（PAT-003 只查动作名） | 建议实体级/模型级角色词表登记 + 跨 pattern 引用校验 |
 
+### 3.11 权限族 B 划界决议（审查 2026-08-19 · 已按分报告 04 落地 pattern 文档）
+
+| # | 事项 | 涉及 Pattern | 决议 |
+|---|------|-------------|------|
+| B1 | **委派/代理（delegation）归属** | stakeholder × assignment × approval | 不属 stakeholder（临时 appoint 破坏审计与基数）；划给 assignment（运行时委托）/ approval（审批代理），本版均未规范化——显式划界非真空 |
+| B2 | **watcher/订阅型干系人** | stakeholder × notification | 属通知族正交；不塞只读岗位冒充（stakeholder.md「与其它 Pattern」已写） |
+| B3 | **L2-D 作 propagation 传导源** | stakeholder × permission-propagation | V1 仅解析 L2-E 岗位码与约定码 owner/assignee；L2-D 源标 Unspecified / Target escape（源侧谓词联编集合化口径未定） |
+| B4 | **sharing「子行是否继承父分享」归属** | sharing × permission-propagation | open question 单处维护于 sharing.md；propagation 侧只留链接不另立口径（防漂移成两种答案） |
+| B5 | **岗位级字段安全** | field-security × stakeholder | 刻意不支持（岗位记录相关，塞 readable_by 破坏正交性）；正解 = stakeholder 记录轴 grant + FLS 全局 L1；非示例 5 已写 |
+| B6 | **ownership 与 stakeholder 并存** | ownership × stakeholder | 属主不自动占岗，须显式 appoint（无 seed_from_owner 隐式注入） |
+| B7 | **FLS 不可读者不可写终态校验** | field-security × Target | 双层定价：编译期验 BIR 内子集关系；overlay 保存时拒绝破坏不变量的修改为 Target MUST 契约 |
+| B8 | **computed 字段绕过 FLS** | field-security × Expression | 最小禁令已进 Invariants（不得引用受约束字段除非显式继承约束，PAT-003）；完整 WD-32 派生形式化待 RFC |
+
 ### 3.9 POEA / inventory 理论滞后
 
 | 滞后点 | 建议 |

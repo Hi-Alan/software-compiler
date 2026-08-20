@@ -77,6 +77,15 @@ effective_readable = clamp(floor ∪ admin_overlay ∪ recommend?, ceiling?)
 
 `when[].readable_by` MUST ⊆ 外层 `readable_by`。逻辑：状态分段只能收紧可见性，不能放宽。`when[].writable_by` 同理。
 
+**「不可读者不可写」不变量（双层定价）：** 有效可写集 ⊆ 有效可读集，拆为两层写死——
+
+1. **编译期可验（MUST，`PAT-INV-001`）：** BIR 内 `writable_by ⊆ readable_by`（经 profile 展开后），且包络满足 `floor` 的可写侧 ⊆ `ceiling` 的可读侧；
+2. **配置面 Target 契约（MUST）：** product/overlay 姿态下编译期终态在租户侧，Expand 后编译器**不可静态验证**终态——凡投影 FLS 配置面的 Target，overlay 保存时 MUST 拒绝使 `effective_writable ⊄ effective_readable` 的修改（终态校验义务作为显式契约移交配置面，而非声称编译器能兑现）。
+
+**ceiling 单轴：** `ceiling` 是**单一角色集同时封顶可读与可写**——`writable ⊆ readable ⊆ ceiling` 传递封顶（可写 ceiling ≜ 可读 ceiling），不设两轴各自独立的 ceiling（否则双层不变量多一个可违反的自由度）。
+
+**computed/expression 字段引用禁令（MUST，`PAT-003`）：** computed / expression / formula 字段 MUST NOT 引用受本 Pattern 约束的字段，**除非**该结果字段显式继承被引用字段的全部约束（结果字段 `readable_by` ⊆ 各被引用字段 `readable_by` 的交集）。引用图是静态的，编译期可机械检查。理由（WD-32，与 SF「FLS 全栈生效」互证）：不加此禁令，用户可把 `cost_price` 拼进一个所有人可读的 formula 字段绕过 FLS。完整的「安全性沿引用派生」仍列扩展候选；本禁令是先堵真实绕过路径的最小不变量。
+
 ### mask 的语义
 
 `mask` 不是 `readable_by` 的子状态，而是**降级呈现策略**：
@@ -354,8 +363,8 @@ Expand 产生字段级 Capability IR 候选：
 | `fields[].profile` | string | 否* | — | 引用 `profiles[]` 中的命名模板；字段级声明覆盖 profile 值 |
 | `fields[].readable_by` | role[] | 否* | — | product = recommend；embedded = 封闭终态 |
 | `fields[].writable_by` | role[] | 否* | — | 同上，可写侧 |
-| `fields[].floor` | role[] | 否 | — | 产品硬要求；overlay 时管理员不可取消（proposal） |
-| `fields[].ceiling` | role[] | 否 | — | 上界；overlay 时管理员不可越权（proposal） |
+| `fields[].floor` | role[] | 否 | — | 产品硬要求；overlay 时管理员不可取消（proposal）。**单轴**：可写 floor ⊆ 可读 ceiling |
+| `fields[].ceiling` | role[] | 否 | — | 上界；overlay 时管理员不可越权（proposal）。**单轴封顶**：`writable ⊆ readable ⊆ ceiling`，可写 ceiling ≜ 可读 ceiling |
 | `fields[].admin` | `overlay` \| `off` | 否 | **继承 `config_posture`** | `off` = 仅用 BIR 列表/floor，不读运行时矩阵 |
 | `fields[].mask` | object | 否 | `{default: omit}` | 降级呈现策略：default（无权限时行为）+ per-role rules |
 | `fields[].mask.default` | `omit` \| `null_mask` \| `error` | 否 | `omit` | 无权限角色的默认处理 |
@@ -386,7 +395,11 @@ Expand 产生字段级 Capability IR 候选：
 
 **`when` 参数约束（[RFC-0012](../rfcs/RFC-0012-permission-predicate-subset.md) §6.1）：** `fields[].when` 条件参数 MUST ⊆ `permission_predicate` 子集（正合取、禁否定），且只能收紧本字段可见性（替换外层角色列表为子集），MUST NOT 当记录过滤器（`PAT-PERM-003`）。`when[].state` MUST 引用宿主 lifecycle 中定义的有效状态。
 
-**不可读者不可写**（不变量）：有效可写集 ⊆ 有效可读集。
+**不可读者不可写**（不变量，双层定价）：编译期可验层——BIR 内（经 profile 展开后）`writable_by ⊆ readable_by`，且可写 floor ⊆ 可读 ceiling（`PAT-INV-001`）；配置面契约层——overlay 保存时 Target MUST 拒绝使有效可写集超出有效可读集的修改（见「维度间的子集不变量」）。
+
+**敏感域旁注与显式项双入口合并：** 同一字段既有 `security:` 旁注域又在 `fields[]` 显式列出时，**显式项覆盖域默认**（近处优先，与 profile 覆盖同律）；域成员表（product 下运行时可扩展）与 **embedded 姿态互斥**——embedded 下域成员表 MUST 不可变，否则「封闭终态」承诺破产（同挂 → `PAT-002`）。
+
+**报表/导出通道同源 FLS（MUST）：** 批量导出、报表、聚合视图等所有取数通道 MUST 与交互式 UI 同源执行本 Pattern 约束（SF FLS 全栈生效与 WD-32 互证）；Unspecified 收窄为「未覆盖通道的**检测机制**」（如何发现旁路通道），而非语义本身。`exportable` 参数控制「能否出现在导出中」这一更细粒度。
 
 ## 与 SRA 的关系
 
@@ -426,16 +439,17 @@ Expand 产生字段级 Capability IR 候选：
 | Name | `field-security` |
 | Intent | 为宿主字段声明多维安全约束：可见性（read/write）、降级呈现（mask）、导出控制、搜索控制、物理存储、状态驱动可见性（when）、可复用模板（profiles） |
 | Params | **必选** `fields`；可选 `profiles`（模板定义）、`read_implies_write`；项内角色列表 / floor / ceiling / admin / mask / exportable / searchable / storage / when / profile（模板引用）；继承 `config_posture` |
-| Requires | 宿主 Entity；所列 field 存在；每项至少 profile/readable_by/writable_by 之一；exportable/searchable ⊆ readable_by；when[].roles ⊆ 外层 roles；when[].state 须为有效 lifecycle 状态；encrypt_at_rest→key_ref；profile 引用须可解析 |
-| Expansion | 解析 profiles → 展开 profile 引用 → 注入字段级 grants + mask rules + export/search 约束 + when 覆盖；storage 走独立 DDL codegen；product/overlay 另投影配置面；embedded/off 仅静态 |
-| Invariants | 正交于记录 grant；不可读者不可写；exportable/searchable ⊆ readable；when ⊆ 外层；storage 不影响授权求值；profile 覆盖后仍满足所有不变量；不收紧/替代对象 rbac |
+| Requires | 宿主 Entity；所列 field 存在；每项至少 profile/readable_by/writable_by 之一；exportable/searchable ⊆ readable_by；when[].roles ⊆ 外层 roles；when[].state 须为有效 lifecycle 状态；encrypt_at_rest→key_ref；profile 引用须可解析；writable_by ⊆ readable_by（编译期层）；computed 字段不得引用受约束字段除非显式继承约束 |
+| Expansion | 解析 profiles → 展开 profile 引用 → 注入字段级 grants + mask rules + export/search 约束 + when 覆盖；storage 走独立 DDL codegen；product/overlay 另投影配置面（含 overlay 保存时拒绝 writable⊄readable 的 Target 契约）；embedded/off 仅静态 |
+| Invariants | 正交于记录 grant；不可读者不可写（编译期层 + 配置面契约层）；exportable/searchable ⊆ readable；when ⊆ 外层；ceiling 单轴（writable ⊆ readable ⊆ ceiling）；storage 不影响授权求值；computed 引用禁令；报表/导出通道同源 FLS；profile 覆盖后仍满足所有不变量；不收紧/替代对象 rbac |
 
 ### 与其它 Pattern
 
 - **rbac**：对象动作；FLS 叠加上去（SF-24）。同姿态继承 `config_posture`。
 - **ownership / org-scope / [`sharing`](sharing.md)**：能否碰到该行；碰到后仍受 FLS。
+- **[`stakeholder`](stakeholder.md)**：**岗位级字段安全刻意不支持**——岗位是记录相关的（同一岗位码在不同记录上），把 `role_code` 塞进 `readable_by` 会破坏字段轴 × 记录轴正交性（PAT-PERM-003 同源风险）。「executor 岗可读任务内部备注」的正解 = stakeholder 岗位 grant（记录轴）+ FLS 按全局 L1 角色控字段；本 Pattern 词汇只认 L1（有效角色词表，RFC-0013 §6.1）。见非示例 5。
 - **lifecycle `field_rules`**：状态机下的可写性与 FLS **合取**，更严者生效。
-- **Expression / computed**（WD-32）：结果字段安全性派生——扩展，本版不规范。
+- **Expression / computed**（WD-32）：引用受限字段 → 结果字段继承或抬升约束——**最小禁令已进 Invariants**（computed 不得引用受约束字段除非显式继承）；完整派生规则形式化见扩展候选。
 
 ## 扩展候选（语料方案）
 
@@ -443,12 +457,14 @@ Expand 产生字段级 Capability IR 候选：
 |---|---|---|---|
 | 字段组 / Permission Level | EN-31 | `groups: [{ id, fields[], readable_by }]` | 待 RFC |
 | 安全域批量授权 | WD-30 | 域 → 字段集；product 下域成员运行时配置 | 待 RFC |
-| 表达式安全性派生 | WD-32 | 引用受限字段 → 结果字段继承或抬升约束 | 待 RFC |
-| 敏感域成员表 | Q2C `finance_only` | 域 → role[] 由管理员维护；BIR 只绑字段↔域 | 待 RFC |
+| 表达式安全性派生 | WD-32 | 引用受限字段 → 结果字段继承或抬升约束 | **最小禁令已进 Invariants**（computed 引用禁令）；完整派生规则形式化待 RFC |
+| 敏感域成员表 | Q2C `finance_only` | 域 → role[] 由管理员维护；BIR 只绑字段↔域 | 待 RFC（embedded × 域成员表互斥已定，见参数决议） |
 | ~~API 未授权表现~~ | ~~OD-33~~ | ~~`omit` \| `null_mask` \| `error`~~ | **已纳入** `mask.default` |
-| ~~导出/报表通道 FLS~~ | — | ~~导出是否强制同源 FLS~~ | **已纳入** `exportable` 参数 |
+| ~~导出/报表通道 FLS~~ | — | ~~导出是否强制同源 FLS~~ | **已纳入**：报表/导出通道同源 FLS 升 MUST（见参数决议）+ `exportable` 参数 |
 | ~~状态驱动可见性~~ | — | ~~字段可见性随生命周期状态变化~~ | **已纳入** `when` 参数 |
 | ~~多字段重复配置~~ | — | ~~可复用安全模板~~ | **已纳入** `profiles` + `profile` 引用 |
+| ~~readable_by 分级枚举~~ | — | ~~`full \| masked \| none`~~ | **不采纳**：分级可见已由 `mask.rules[]`（per-role 降级呈现）表达，再开 readable_by 枚举会双轨 |
+| 条件 FLS（记录谓词） | SN-20 | `when: <permission_predicate>` 按记录条件收紧 | `when` 已按**状态**分段；**记录谓词**条件（仅 assignee 可读 work_notes）依赖记录轴 grant（stakeholder），刻意不进 FLS——正交性优先 |
 | mask rules 管理 overlay | — | mask rules 是否同 readable_by 一样可运行时配置 | 待 RFC（见 unspecified） |
 | searchable fuzzy 语义 | — | fuzzy 的精确含义（LIKE/contains/prefix/regex）由 Target 定 | 见 unspecified |
 
@@ -498,12 +514,27 @@ readable_by: [finance, general_manager]
 
 **正确方向：** 要么改 BIR 再编译（embedded 契约）；要么显式 `admin: overlay` 并接受配置面重量。
 
+### 5. 把岗位码塞进 readable_by 冒充岗位级字段安全
+
+```yaml
+# 错误：期望「executor 岗可读内部备注」
+field-security:
+  fields:
+    - field: internal_note
+      readable_by: [executor]   # executor 是 stakeholder 岗位码，不是全局角色
+```
+
+岗位是记录相关的（同一 `executor` 码在不同任务上指向不同人）；FLS 的角色词汇只认全局 L1（有效角色词表）。塞岗位码会破坏字段轴 × 记录轴正交性。
+
+**正确方向：** [`stakeholder`](stakeholder.md) 岗位 grant（记录轴，让 executor 碰到这条记录）+ FLS 按全局 L1 角色控制 `internal_note` 对非项目角色隐藏。
+
 ## 尚未确定的语义
 
 - `config_posture` 根字段的正式 schema 与 Target 默认优先级细节；
-- 敏感域别名注册表 vs 运行时域成员表的规范分界与版本化；
+- 敏感域别名注册表 vs 运行时域成员表的规范分界与版本化（embedded × 域成员表互斥已定）；
+- 旁路通道的**检测机制**（如何发现未覆盖 FLS 的取数通道；同源语义本身已 MUST，见参数决议）；
 - `floor` / `ceiling` / `admin` 的正式 schema（本版为 proposal，Q2C 仍用扁平 `readable_by`）；
-- WD-32 派生规则的形式化；
+- WD-32 派生规则的**完整**形式化（最小 computed 引用禁令已进 Invariants）；
 - `mask.rules[]` 是否跟随 `readable_by` 的 product/overlay 模型（租户管理员可配），还是 BIR 固定——当前版本 mask rules 进 BIR，不投影 overlay；
 - `searchable.fuzzy` 的精确语义（LIKE / contains / prefix / regex）由 Target 定义，Pattern 仅声明角色约束；
 - `storage.key_ref` 到实际 KMS/Vault 操作的映射由 Target 定义，Pattern 仅声明意图；
@@ -518,12 +549,12 @@ readable_by: [finance, general_manager]
 |--------|------|
 | BIR 包络 | 字段→角色可读/可写（及 floor/ceiling/admin）+ mask rules + export/search 约束 + storage 声明 + when 状态覆盖 + profiles 模板；租户矩阵终态视 `config_posture` |
 | 核心 params | `fields[]`（含 mask/exportable/searchable/storage/when/profile）+ `profiles[]`（模板定义）；可选 `read_implies_write` |
-| proposed / unspecified | security domain；floor/ceiling 正式 schema；mask rules overlay 模型；fuzzy 语义；storage key 映射；profiles overlay 模型；when mask overlay 模型 |
-| Requires | fields 非空；每项至少 profile/readable_by/writable_by 之一；字段存在；exportable/searchable ⊆ readable_by；when[].roles ⊆ 外层；when[].state 有效；encrypt_at_rest→key_ref；profile 引用可解析 |
-| Expansion | 解析 profiles → 展开 profile 引用 → 注入 field_grants + mask rules + export/search 约束 + when 覆盖；storage 走 DDL codegen；overlay 面意图 |
-| Invariants | 正交记录 grant；不可读者不可写；exportable/searchable ⊆ readable；when ⊆ 外层；storage 不影响授权；profile 覆盖后仍满足不变量 |
-| Composition | 与 lifecycle `field_rules` 合取取严 + when 引用 lifecycle 状态；WD-32 派生待 RFC |
-| render_touches | `fields: [field_level_security]` |
+| proposed / unspecified | security domain；floor/ceiling 正式 schema；mask rules overlay 模型；fuzzy 语义；storage key 映射；profiles overlay 模型；when mask overlay 模型；旁路通道检测机制 |
+| Requires | fields 非空；每项至少 profile/readable_by/writable_by 之一；字段存在；exportable/searchable ⊆ readable_by；when[].roles ⊆ 外层；when[].state 有效；encrypt_at_rest→key_ref；profile 引用可解析；writable_by ⊆ readable_by（编译期层）；computed 引用禁令 |
+| Expansion | 解析 profiles → 展开 profile 引用 → 注入 field_grants + mask rules + export/search 约束 + when 覆盖；storage 走 DDL codegen；overlay 面意图 + overlay 保存时拒绝 writable⊄readable 的 Target 契约 |
+| Invariants | 正交记录 grant；不可读者不可写（双层：编译期 + 配置面契约）；exportable/searchable ⊆ readable；when ⊆ 外层；ceiling 单轴；storage 不影响授权；computed 引用禁令；报表/导出通道同源 FLS；profile 覆盖后仍满足不变量 |
+| Composition | 与 lifecycle `field_rules` 合取取严 + when 引用 lifecycle 状态；岗位级字段安全划界给 stakeholder（记录轴）；WD-32 派生形式化待 RFC |
+| render_touches | `fields: [field_level_security]`（投影配置面的 Target 同时承接 overlay 保存校验契约） |
 
 **写 schema 候选枚举：** `admin ∈ {overlay, off}`；`config_posture ∈ {product, embedded}`（根字段，非本 Pattern 独有）。
 

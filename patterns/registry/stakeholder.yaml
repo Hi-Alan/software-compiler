@@ -13,9 +13,15 @@ evidence_strength: convergent
 intent: >-
   Declare a named role dictionary on the host instance, L2-E appointment edges
   (entity, role_code, subject), and optional L2-D derived rules / org-edge
-  matrix. BIR expresses the business need; SRA L2 is one optional Target
-  realization. ownership is the single-slot degenerate case; assignment covers
-  homogeneous multi only. L2-D stays a sub-form of this Pattern (RFC-0002 accepted).
+  matrix. Subjects may be user, org, or group (runtime user-group membership;
+  shares the same runtime group table with assignment — RFC-0013 §6.3).
+  grant_actions are ROLE-DEFAULT grants; per-subject differentiation goes
+  through edge_override (tighten-only envelope, SF Teams per-member access
+  level). Dual grant channels (grant_actions × org_edge_matrix.actions)
+  union monotonically. BIR expresses the business need; SRA L2 is one
+  optional Target realization. ownership is the single-slot degenerate case;
+  assignment covers homogeneous multi only. L2-D stays a sub-form of this
+  Pattern (RFC-0002 accepted).
 
 params:
   roles:
@@ -27,9 +33,12 @@ params:
   subject_types:
     type: enum_list
     required: false
-    values: [user, org]
+    values: [user, org, group]
     default: [user]
-    description: Allowed subject kinds on appointment edges.
+    description: >-
+      Allowed subject kinds on appointment edges. group = runtime user-group
+      membership (BIR declares shape only, never materializes members; single
+      group vocabulary shared with assignment per RFC-0013 §6.3).
   actions:
     type: action_list
     required: false
@@ -39,20 +48,39 @@ params:
     type: action_list_or_role_map
     required: false
     description: >-
-      Optional record-level grants when subject matches (L2-E or L2-D). Omit =
-      no forced grant this draft. May be uniform action list or per-role map.
+      ROLE-DEFAULT record-level grants when subject matches (L2-E or L2-D).
+      Omit = no forced grant this draft. May be uniform action list or
+      per-role map. Per-subject differentiation is expressed via
+      edge_override, not here (SF Account/Opportunity Team: each member
+      carries their own access level; the role provides the default).
+  edge_override:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      When true, a runtime appointment edge may carry a per-subject action
+      set that MUST be a subset of the role's unioned grant actions
+      (tighten-only; widening is rejected at runtime). When false, grants
+      are uniform per role.
   derived:
     type: derived_rule_list
     required: false
     description: >-
-      L2-D general rules. Each item: role (in roles[].code), l1_roles (non-empty),
-      predicate (host + current_user). Does not materialize per-user L2-E edges.
+      L2-D general rules. Each item: role (in roles[].code), l1_roles
+      (non-empty; MUST resolve in the model-level effective role vocabulary,
+      RFC-0013 §6.1, validated in the Validate wave → PAT-003), predicate
+      (host + current_user; MUST ⊆ permission_predicate subset, RFC-0012;
+      carries compile_scope: query). Does not materialize per-user L2-E
+      edges.
   org_edge_matrix:
     type: org_edge_matrix_list
     required: false
     description: >-
-      L2-D org-edge matrix. Each item: rel (role code with org subject), l1_role,
-      actions (default [read]). Requires subject_types includes org.
+      L2-D org-edge matrix. Each item: rel (role code with org subject),
+      l1_role (single value — duplicate the row for manager-or-deputy; same
+      rel across rows merges by OR, no precedence; MUST resolve in the
+      effective role vocabulary → PAT-003), actions (default [read]; unions
+      with grant_actions, monotone OR). Requires subject_types includes org.
 
 requires:
   - subject: host
@@ -72,16 +100,24 @@ requires:
     diagnostic: PAT-003
   - subject: params.derived[].l1_roles
     constraint:
-      op: non_empty_if_derived_present
-    diagnostic: PAT-002
+      op: non_empty_if_derived_present_and_resolves_in_effective_role_vocabulary
+    diagnostic: PAT-003
   - subject: params.derived[].predicate
     constraint:
-      op: required_expression_if_derived_present
+      op: required_expression_if_derived_present_and_subset_of_permission_predicate
     diagnostic: PAT-002
   - subject: params.org_edge_matrix[].rel
     constraint:
       op: role_in_roles_and_org_subject_allowed
     diagnostic: PAT-003
+  - subject: params.org_edge_matrix[].l1_role
+    constraint:
+      op: resolves_in_effective_role_vocabulary
+    diagnostic: PAT-003
+  - subject: params.edge_override
+    constraint:
+      op: tighten_only_envelope
+    diagnostic: PAT-INV-001
 
 render_touches:
   fields: [stakeholder_roles]
@@ -102,6 +138,7 @@ expansion:
     subject_types: params.subject_types ?? [user]
     actions: params.actions ?? [appoint, remove]
     grant_actions: params.grant_actions ?? null
+    edge_override: params.edge_override ?? false
     derived: params.derived ?? []
     org_edge_matrix: params.org_edge_matrix ?? []
   operations:
@@ -110,22 +147,47 @@ expansion:
     - op: project_appointment_edge_shape
       edge: "(entity, role_code, subject)"
       subject_types: resolved.subject_types
+      note: >-
+        group subjects share the same runtime group table as assignment
+        (single group vocabulary, RFC-0013 §6.3); members are never in BIR.
     - op: project_derived_rules
       when: resolved.derived != []
       rules: resolved.derived
-      note: Virtual L2 roles; do not expand to per-user edges.
+      note: >-
+        Virtual L2 roles; do not expand to per-user edges. Predicate MUST ⊆
+        permission_predicate (RFC-0012); grant source carries
+        compile_scope: query.
     - op: project_org_edge_matrix
       when: resolved.org_edge_matrix != []
       matrix: resolved.org_edge_matrix
+      note: >-
+        l1_role is single-valued; duplicate rows merge by OR (no
+        precedence). l1_roles/l1_role resolve against the model-level
+        effective role vocabulary (RFC-0013 §6.1) in the Validate wave.
     - op: inject_appointment_actions
       entity: host
       actions: resolved.actions
-      note: Vocabulary for rbac; L2-E only; does not grant by itself.
+      note: >-
+        Vocabulary for rbac; L2-E only; does not grant by itself. Runtime
+        semantics: cardinality-one re-appoint is an idempotent ATOMIC
+        REPLACE (no remove-then-appoint gap window); concurrent appoints
+        resolve first-writer-wins (Target MUST contract).
     - op: inject_record_grants_optional
       when: resolved.grant_actions != null
       compose: monotone_relaxation
       sources: [l2e_explicit, l2d_derived, l2d_org_edge]
-      note: Target may realize via SRA L2 or other; Pattern does not bind Target.
+      note: >-
+        Role-DEFAULT grants. Dual channels union: when the same role_code
+        appears in grant_actions AND org_edge_matrix[].actions, the action
+        set is the UNION (monotone OR, no precedence), still ⊆ host action
+        vocabulary. Target may realize via SRA L2 or other; Pattern does not
+        bind Target.
+    - op: project_edge_override_envelope
+      when: resolved.edge_override == true
+      note: >-
+        Runtime appointment edges may carry a per-subject action set,
+        MUST ⊆ the role's unioned grant actions (tighten-only); widening
+        rejected at runtime (PAT-INV-001).
     - op: does_not_bind_unique_target
       note: SRA L2 is one blueprint among others.
     - op: does_not_materialize_l2d_as_l2e_edges
@@ -134,6 +196,11 @@ invariants:
   - op: roles_non_empty_codes_unique
   - op: derived_roles_in_dictionary
   - op: org_edge_rel_in_dictionary_and_org_allowed
+  - op: l1_roles_resolve_in_effective_role_vocabulary
+  - op: derived_predicate_subset_of_permission_predicate
+  - op: dual_channel_grant_union_monotone
+  - op: edge_override_tighten_only
+  - op: cardinality_one_reappoint_is_idempotent_replace
   - op: does_not_encode_appointment_subjects_in_bir
   - op: does_not_expand_l2d_to_bulk_l2e
   - op: does_not_replace_ownership_single_slot
@@ -148,20 +215,26 @@ composition:
   generates_crud_actions: false
   rules:
     - with: ownership
-      effect: ownership_is_degenerate_single_role_may_coexist
+      effect: >-
+        ownership_is_degenerate_single_role_may_coexist;
+        owner_does_NOT_auto_seed_any_role_appoint_required
       evidence: [SRA]
     - with: assignment
       effect: >-
           orthogonal_named_roles_vs_homogeneous_slot;
-          may_compose_assign_into_role_subject
-      evidence: [SRA, DL-33]
+          may_compose_assign_into_role_subject;
+          shared_runtime_group_table
+      evidence: [SRA, DL-33, SN-32]
     - with: org-scope
       effect: coarse_visibility_orthogonal_named_roles_not_a_l2d_substitute
     - with: sharing
       effect: flat_exception_not_named_roles
       evidence: [G10]
     - with: permission-propagation
-      effect: source_roles_including_l2d_consumed_by_l3p
+      effect: source_l2e_roles_consumed_by_l3p_v1
+      note: >-
+        V1 propagation resolves L2-E codes and conventional owner/assignee
+        only; L2-D as propagation source is unspecified there.
       evidence: [SRA, RFC-0002]
     - with: rbac
       effect: appoint_enters_action_vocabulary_l1_roles_feed_derived
@@ -173,21 +246,35 @@ proposed_interactions:
   - with: ownership
     semantic: >-
       ownership = sole implicit role owner. Full multi-role uses stakeholder;
-      both may coexist on one host.
+      both may coexist on one host. The owner does NOT automatically occupy
+      any role — explicit appoint required (no seed_from_owner implicit
+      injection; avoids silent dual-channel grant stacking).
     status: informative
     see: docs/patterns/ownership.md
   - with: assignment
     semantic: >-
       Homogeneous multi = assignment.multiplicity; heterogeneous codes = this
-      Pattern. Assignment actions may write a role_code subject.
+      Pattern. Assignment actions may write a role_code subject. allow_group
+      assignments and subject_types: group share ONE runtime group table
+      (RFC-0013 §6.3). Delegation/proxy (acting-for during absence) is NOT
+      this Pattern — boundary is assignment (runtime delegation) / approval
+      (approval delegation), both unnormalized this version.
     status: informative
     see: docs/patterns/assignment.md
   - with: permission-propagation
     semantic: >-
-      L3-P on child entities consumes role_codes from this Pattern on from
-      (L2-E and/or L2-D).
+      L3-P on child entities consumes L2-E role_codes from this Pattern on
+      from (V1); L2-D as source is unspecified in propagation this version.
     status: proposed
     see: docs/patterns/permission-propagation.md
+  - with: notification
+    semantic: >-
+      stakeholder:{code} recipient source consumes this role dictionary.
+      Watcher/subscriber stakeholders (no grant or read-only + notification)
+      are notification-family and orthogonal — do not fake them as read-only
+      roles here.
+    status: informative
+    see: docs/patterns/notification.md
   - with: sra_l2
     semantic: >-
       SRA L2-E / L2-D are preferred Target blueprints, not the BIR vocabulary.
@@ -201,9 +288,19 @@ unspecified:
   - topic: grant_actions_per_role_map_syntax
     reason: Formal map syntax when grant_actions is per-role.
   - topic: derived_predicate_dialect
-    reason: Expression dialect and static checks for derived.predicate.
-  - topic: l1_roles_binding_to_rbac
-    reason: Formal binding of derived.l1_roles to rbac role vocabulary.
+    reason: >-
+      Subset discipline IS specified (predicate ⊆ permission_predicate,
+      RFC-0012); only the exact grammar/machine checking (and the
+      field==literal host-side constant shape for the current example)
+      remains for the implemented wave.
+  - topic: appointment_time_window
+    reason: >-
+      valid_from/valid_to and overlap/handover windows are runtime edge
+      attributes (extension candidate), not BIR.
+  - topic: delegation_parameterization
+    reason: >-
+      Delegation/proxy is boundary-mapped to assignment (runtime delegation)
+      and approval (approval delegation); parameterization unwritten.
   - topic: assign_vs_appoint_normalization
     reason: When composing with assignment, unified action names.
   - topic: split_derived_stakeholder_pattern
@@ -236,6 +333,7 @@ schema_extensions:
               - subject_types
               - actions
               - grant_actions
+              - edge_override
               - derived
               - org_edge_matrix
         - actions:
@@ -273,6 +371,29 @@ examples:
     expected_candidate_capability_ir:
       stakeholder:
         subject_types: [org]
+
+  - name: group_subject_oncall_l2
+    note: >-
+      Cross-cutting functional group as appointment subject (SF queue /
+      SN assignment_group / Dynamics access team; RFC-0013 §6.3). Members
+      live in the runtime group table shared with assignment — never in
+      BIR. edge_override allows per-subject tightening of the role-default
+      grant (SF Teams per-member access level).
+    instance:
+      name: stakeholder
+      params:
+        roles:
+          - { code: oncall_l2, cardinality: one }
+        subject_types: [user, group]
+        grant_actions:
+          oncall_l2: [read, update_progress]
+        edge_override: true
+    expected_candidate_capability_ir:
+      stakeholder:
+        subject_types: [user, group]
+        grant_actions:
+          oncall_l2: [read, update_progress]
+        edge_override: true
 
   - name: derived_dept_assistant_doc_admin
     note: SRA R4 — L2-D general rule; no per-project user edges.
@@ -334,3 +455,26 @@ examples:
           field: planner
           multiplicity: multi
       correct_direction: docs/patterns/stakeholder.md
+
+  - name: not_temporary_appoint_as_delegation
+    note: >-
+      Temporarily appointing a deputy to a cardinality-one role during
+      absence is indistinguishable from a real tenure in audit and occupies
+      the single slot.
+    non_example:
+      incorrect: appoint the deputy to manager "for a few days" while the manager is on leave
+      correct_direction: >-
+        delegation/proxy belongs to assignment (runtime delegation) /
+        approval (approval delegation); this Pattern carries formal
+        appointments only.
+
+  - name: not_group_members_in_bir
+    non_example:
+      incorrect:
+        subject_types: [group]
+        roles:
+          - code: oncall_l2
+            members: [user_7, user_42]
+      correct_direction: >-
+        BIR declares that subjects may be groups; membership is runtime
+        (same group table as assignment, RFC-0013 §6.3).

@@ -29,6 +29,7 @@
 - [x] 统一角色词表跨 pattern 校验 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.1（`draft`）
 - [x] 统一 lifecycle「钉子」参数形状 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.2（`draft`）
 - [ ] 静态诊断批量补位：reset×mask 一致性、传导图无环、L3-P↔L3-C 全局断言、FLS 引用禁令、match_on 唯一性、events×lifecycle、allocate_on 幂等、多 snapshot 实例交集（主报告 S4，共七条以上）
+  - 进展（2026-08-20，权限族B）：传导图无环 / L3-P↔L3-C 全局断言 / FLS computed 引用禁令三条已落 pattern 文档 + registry（permission-propagation.md、field-security.md；机器 Validate 实现待统一波次）
 - [ ] approval L2 增补：`user_field` 路由、`recall`、`when` 缺省恒真、`empty_candidates`、`reject_to`（分报告 02）
 - [ ] org-scope 核心改 scope 封闭枚举 + `include_subtree` 闭包钉死（分报告 03）
 - [ ] sequence `gap_tolerance` 合规位；multi-company 共享粒度决议；import-export dry-run/引用解析 MUST 面（分报告 05/06）
@@ -37,7 +38,9 @@
 ### P2（表达面扩展）
 
 - [x] 主体集 `{user, org, group}` + 退化码 `{owner, assignee}` → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.3（`draft`；四处 pattern 文档同步待 RFC accepted 后执行）
+  - 进展（2026-08-20，权限族B）：stakeholder / permission-propagation 两处已按 RFC-0013 draft 口径同步（group 主体、assignee 约定码）；ownership 亦已先行同步
 - [ ] permission-propagation 多源列表化、子→父只读；stakeholder `edge_override`；crud 系统字段/查询面挂点；master-detail `reparentable`；tree move_node；snapshot `line_set`/`captures`；document-flow `allow_rederive`/`source_gate`；audit-log `fields`/`retention`/`view` 事件
+  - 进展（2026-08-20，权限族B）：propagation 多源列表化 + 子→父只读 + via 可空语义、stakeholder `edge_override`（岗位默认 grant + 边级收紧）已落两份 pattern 文档 + registry
 - [ ] Target 义务键族（render_touches 扩展）+ conformance 求值口径声明（主报告 S5）
 - [ ] 「策略参数必须显式、编译器不填默认业务策略」升格为结构族写作通则（分报告 01）
 

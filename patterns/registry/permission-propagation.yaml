@@ -11,51 +11,99 @@ conformance_level: 2
 evidence_strength: convergent
 
 intent: >-
-  Propagate record-level grants along a relation from named roles (or ownership
-  degenerate owner) on a source entity to the host. BIR declares from, via, and
-  role→actions rules (SRA L3-P). Mutually exclusive with master-detail
-  controlled_by_parent (L3-C). Composes via monotone OR (RFC-0001); discipline
-  in RFC-0002 (accepted).
+  Propagate record-level grants along relations from named roles or
+  conventional degenerate codes (owner/assignee) on source entities to the
+  host. BIR declares sources[] (each: from, via, rules, optional direction
+  from_parent|to_parent_readonly) — multi-source within a single instance,
+  composed via monotone OR (SRA L3-P; SF implicit sharing is multi-source OR).
+  Mutually exclusive with master-detail controlled_by_parent (L3-C), asserted
+  globally in the Validate wave. Discipline in RFC-0002 (accepted);
+  conventional codes per RFC-0013 §6.3.
 
 params:
-  from:
-    type: entity_name
-    required: true
-    description: Source (parent) entity whose roles propagate.
-  via:
-    type: field_name
-    required: true
-    description: Reference field on host pointing at from.
-  rules:
-    type: propagation_rule_list
+  sources:
+    type: propagation_source_list
     required: true
     description: >-
-      Each item: role (required; stakeholder code on from, or owner when
-      ownership present), actions (default [read]).
+      Non-empty list of propagation sources. Multi-source lives inside one
+      pattern instance (does not violate spec/03 §3.1 same-name uniqueness);
+      each source is evaluated independently and OR-composed. Legacy
+      top-level from/via/rules is loader-normalized to a single-element
+      sources with deprecation warning; new BIR writing the legacy form →
+      PAT-002.
+    item:
+      from:
+        type: entity_name
+        required: true
+        description: >-
+          Source entity. Under from_parent: the parent. Under
+          to_parent_readonly: the child whose grants flow up.
+      via:
+        type: field_name
+        required: true
+        description: >-
+          Reference field. from_parent: host field pointing at from.
+          to_parent_readonly: field on from pointing at host. A null via
+          value (nullable weak edge, RFC-0005) means the source does not
+          fire — lookup weak edge + propagation is a legal combination.
+      rules:
+        type: propagation_rule_list
+        required: true
+        description: >-
+          Each item: role (required; L2-E stakeholder code on from, or
+          conventional code owner when ownership declared / assignee when
+          assignment declared on from), actions (default [read]).
+      direction:
+        type: enum
+        values: [from_parent, to_parent_readonly]
+        required: false
+        default: from_parent
+        description: >-
+          from_parent (default): parent roles grant on host, any declared
+          actions. to_parent_readonly: child-side roles grant READ on the
+          host (parent) only — actions MUST be subset of [read], else
+          PAT-002 (child grants must not escalate into parent write; SF
+          implicit parent sharing is platform-builtin read-only).
 
 requires:
   - subject: host
     kind: entity
     diagnostic: PAT-003
-  - subject: params.from
+  - subject: params.sources
+    constraint:
+      op: non_empty_sources
+    diagnostic: PAT-002
+  - subject: params.sources[].from
     constraint:
       op: entity_exists
     diagnostic: PAT-003
-  - subject: params.via
+  - subject: params.sources[].via
     constraint:
-      op: reference_field_to_from
+      op: reference_field_between_host_and_from
     diagnostic: PAT-003
-  - subject: params.rules
+  - subject: params.sources[].rules
     constraint:
       op: non_empty_rules
     diagnostic: PAT-002
-  - subject: params.rules[].role
+  - subject: params.sources[].rules[].role
     constraint:
-      op: role_resolvable_on_from
+      op: role_resolvable_on_source
     diagnostic: PAT-003
+  - subject: params.sources[].rules[].role
+    constraint:
+      op: assignee_requires_assignment_on_source
+    diagnostic: PAT-003
+  - subject: "params.sources[].direction == to_parent_readonly"
+    constraint:
+      op: actions_subset_read
+    diagnostic: PAT-002
+  - subject: propagation_reference_graph
+    constraint:
+      op: acyclic
+    diagnostic: PAT-INV-001
   - subject: controlled_by_parent
     constraint:
-      op: must_not_coexist
+      op: must_not_coexist_global_validate_wave
     diagnostic: PAT-CONFLICT-001
 
 render_touches:
@@ -73,33 +121,64 @@ expansion:
   deterministic: true
   idempotence_scope: same_input_fragment
   resolution:
-    from: params.from
-    via: params.via
-    rules: params.rules
+    sources: params.sources
+    legacy_normalization: >-
+      Top-level from/via/rules (legacy single-source) is loader-normalized to
+      a single-element sources with deprecation warning; new BIR using the
+      legacy form → PAT-002.
   operations:
-    - op: validate_from_via_and_roles
-      from: resolved.from
-      via: resolved.via
-      rules: resolved.rules
-    - op: inject_record_grant
+    - op: validate_sources_roles_and_graph
+      sources: resolved.sources
+      note: >-
+        Per source: from exists, via is the right reference per direction,
+        roles resolvable (L2-E codes or conventional owner/assignee);
+        conventional assignee requires assignment declared on from
+        (RFC-0013 §6.3). V1 resolves L2-E codes only; L2-D derived roles as
+        propagation source stay Unspecified / Target escape.
+    - op: validate_propagation_graph_acyclic
+      scope: whole_model
+      note: >-
+        Validate wave after all Expand passes: child.via → parent edges
+        across every propagation source MUST form no cycle (A.via→B and
+        B.via→A → PAT-INV-001; would otherwise dead-loop at runtime).
+    - op: validate_l3c_exclusion_global
+      scope: whole_model
+      diagnostic: PAT-CONFLICT-001
+      note: >-
+        L3-P ↔ L3-C mutual exclusion is a graph-level assertion: propagation
+        declared alone while another entity declares controlled_by_parent
+        over the same host MUST still report PAT-CONFLICT-001.
+    - op: inject_record_grant_per_source
       entity: host
       kind: permission_propagation
-      predicate: >-
+      from_parent_predicate: >-
         exists source s = host.via where subject holds role on s
         and rule grants action
-      actions: per_rule
+      to_parent_readonly_predicate: >-
+        exists child s where s.via == host and subject holds role on s
+      actions: per_rule_with_direction_gate
       composition: monotone_or
       list_strategy: set_based
-      evidence: [RFC-0001, RFC-0002, SRA-L3-P]
+      note: >-
+        Each source contributes independently; union is monotone OR. Null
+        via value (nullable weak edge, RFC-0005) → source does not fire.
+      evidence: [RFC-0001, RFC-0002, SRA-L3-P, SF implicit sharing, SN-32]
     - op: does_not_forge_host_stakeholder_edges
-    - op: conflict_if_controlled_by_parent
-      diagnostic: PAT-CONFLICT-001
+    - op: does_not_cascade
+      note: >-
+        Propagation does not cascade: each hop must be declared explicitly;
+        intermediate entities resolve roles only from their own L2-E /
+        owner / assignee.
 
 invariants:
-  - op: from_via_resolvable
-  - op: rules_non_empty_roles_resolvable
+  - op: sources_non_empty_roles_resolvable
   - op: monotone_relaxation_only
   - op: mutually_exclusive_with_controlled_by_parent
+    scope: global_validate_wave
+  - op: propagation_reference_graph_acyclic
+  - op: to_parent_readonly_actions_subset_read
+  - op: via_null_does_not_fire
+  - op: propagation_does_not_cascade
   - op: does_not_encode_appointment_subjects_in_bir
   - op: does_not_inject_object_rbac
   - op: list_must_be_set_based
@@ -154,13 +233,23 @@ proposed_interactions:
 
 unspecified:
   - topic: multi_hop_propagation
-    reason: Grandparent→parent→child depth limits.
+    reason: >-
+      Locked to single hop this version (RFC-0002 §11.2 P2); each hop must be
+      declared explicitly (propagation does not cascade). Depth limits /
+      transitive closure stay out of scope.
+  - topic: l2d_source_roles
+    reason: >-
+      V1 resolves L2-E codes and conventional owner/assignee only; L2-D
+      derived roles as propagation source require predicate co-compilation
+      with list set-based queries — unspecified / Target escape.
   - topic: polymorphic_via
     reason: Multi-field or polymorphic parent links.
   - topic: explain_path_codes_for_l2d_source
     reason: Target reason codes when source role is derived.
   - topic: sharing_child_inheritance_boundary
-    reason: Whether MD children inherit parent shares vs L3-P.
+    reason: >-
+      Whether MD children inherit parent shares vs L3-P — single home is
+      docs/patterns/sharing.md; this file does not fork a second answer.
 
 diagnostics:
   - code: PAT-001
@@ -168,16 +257,16 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: from_via_or_rules_missing
+    condition: sources_missing_or_item_invalid_or_legacy_form_or_readonly_write
   - code: PAT-003
     severity: error
-    condition: from_via_or_role_unresolvable
+    condition: from_via_or_role_unresolvable_or_assignee_without_assignment
   - code: PAT-CONFLICT-001
     severity: error
     condition: coexist_with_controlled_by_parent
   - code: PAT-INV-001
     severity: error
-    condition: post_expansion_invariant_failed
+    condition: post_expansion_invariant_failed_including_cycle
 
 schema_extensions:
   status: proposed
@@ -185,22 +274,27 @@ schema_extensions:
     entity:
       optional:
         - permission_propagation:
-            required: [from, via, rules]
+            required: [sources]
         - record_grants:
             item_required: [kind, predicate, actions]
             propagation_example:
               kind: permission_propagation
-              from: Project
-              via: project
-              rules:
-                - { role: doc_admin, actions: [read] }
+              sources:
+                - from: Project
+                  via: project
+                  rules:
+                    - { role: doc_admin, actions: [read] }
 
 examples:
-  - name: project_doc_admin_reads_contract
+  - name: multi_source_project_and_customer
+    note: >-
+      Multi-source within one instance: contract belongs to a project AND
+      references a customer; each source evaluated independently, monotone OR.
     host:
       name: Contract
       fields:
         - { name: project, type: reference, target: Project }
+        - { name: customer, type: reference, target: Customer }
     source:
       name: Project
       patterns:
@@ -211,11 +305,16 @@ examples:
     instance:
       name: permission-propagation
       params:
-        from: Project
-        via: project
-        rules:
-          - { role: doc_admin, actions: [read] }
-          - { role: manager, actions: [read, update] }
+        sources:
+          - from: Project
+            via: project
+            rules:
+              - { role: doc_admin, actions: [read] }
+              - { role: manager, actions: [read, update] }
+          - from: Customer
+            via: customer
+            rules:
+              - { role: owner, actions: [read] }
     expected_candidate_capability_ir:
       entity: Contract
       patterns: [permission-propagation]
@@ -225,6 +324,58 @@ examples:
           via: project
           composition: monotone_or
           list_strategy: set_based
+        - kind: permission_propagation
+          from: Customer
+          via: customer
+          composition: monotone_or
+          list_strategy: set_based
+
+  - name: to_parent_readonly_customer
+    note: >-
+      Child→parent read-only direction: contract editor may read the parent
+      customer master record. actions MUST be subset of [read].
+    host:
+      name: Customer
+    source:
+      name: Contract
+      fields:
+        - { name: customer, type: reference, target: Customer }
+      patterns:
+        - stakeholder:
+            roles:
+              - { code: editor, cardinality: many }
+    instance:
+      name: permission-propagation
+      params:
+        sources:
+          - direction: to_parent_readonly
+            from: Contract
+            via: customer
+            rules:
+              - { role: editor, actions: [read] }
+
+  - name: assignee_reads_ticket_tasks
+    note: >-
+      Conventional code assignee (RFC-0013 §6.3): ticket assignee reads child
+      tasks; Ticket must declare assignment.
+    host:
+      name: TicketTask
+      fields:
+        - { name: ticket, type: reference, target: Ticket }
+    source:
+      name: Ticket
+      patterns:
+        - assignment:
+            mode: assignee_field
+            field: assignee
+    instance:
+      name: permission-propagation
+      params:
+        sources:
+          - from: Ticket
+            via: ticket
+            rules:
+              - { role: assignee, actions: [read] }
 
   - name: not_bulk_sharing_as_propagation
     note: Do not insert share rows per child to fake parent-role visibility.
@@ -239,6 +390,26 @@ examples:
         OrderLine:
           patterns: [master-detail controlled_by_parent, permission-propagation]
       correct_direction: RFC-0002 mutual exclusion
+
+  - name: not_role_hierarchy_as_propagation
+    note: >-
+      Department jurisdiction (org-scope role hierarchy) is not record-role
+      propagation; SF keeps role hierarchy and teams as two mechanisms.
+    non_example:
+      incorrect: widen org-scope so the manager's department sees all contracts
+      correct_direction: source stakeholder roles + explicit rules
+
+  - name: not_write_upward
+    note: Child grants must not escalate into parent write.
+    non_example:
+      incorrect:
+        sources:
+          - direction: to_parent_readonly
+            from: Contract
+            via: customer
+            rules:
+              - { role: editor, actions: [read, update] }
+      correct_direction: to_parent_readonly actions ⊆ [read] (PAT-002 otherwise)
 
   - name: not_seed_user_in_rules
     non_example:
