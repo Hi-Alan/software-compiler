@@ -24,6 +24,8 @@ type capabilityMerger struct {
 	pageOwner     map[string]string
 	relationIndex map[string]int
 	relationOwner map[string]string
+	fieldGrantIdx map[string]int
+	fieldGrantOwn map[string]string
 	lookupOwner   string
 }
 
@@ -40,6 +42,8 @@ func newCapabilityMerger(entity string) *capabilityMerger {
 		pageOwner:     map[string]string{},
 		relationIndex: map[string]int{},
 		relationOwner: map[string]string{},
+		fieldGrantIdx: map[string]int{},
+		fieldGrantOwn: map[string]string{},
 	}
 }
 
@@ -184,6 +188,20 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		if dst.Source == nil {
 			dst.Source = src.Permissions.Source
 		}
+	}
+
+	for _, incoming := range src.FieldGrants {
+		key := incoming.Field
+		if idx, ok := m.fieldGrantIdx[key]; ok {
+			current := m.out.FieldGrants[idx]
+			if !reflect.DeepEqual(current, incoming) {
+				return m.conflict(origin, "field_grants["+key+"]", current, incoming, m.fieldGrantOwn[key])
+			}
+			continue
+		}
+		m.fieldGrantIdx[key] = len(m.out.FieldGrants)
+		m.fieldGrantOwn[key] = origin
+		m.out.FieldGrants = append(m.out.FieldGrants, incoming)
 	}
 
 	return nil

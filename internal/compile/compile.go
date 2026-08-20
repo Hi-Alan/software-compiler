@@ -14,6 +14,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/presentation"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -36,6 +37,7 @@ type Result struct {
 	Capability  *capir.Document
 	Backend     *tir.BackendIR
 	Frontend    *tir.FrontendIR
+	Projection  *projection.Projection
 	Diagnostics []diagnostic.Diagnostic
 }
 
@@ -84,7 +86,7 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	doc, cap, backend, frontend, diagnostics, err := runPasses(opts.InputDir, pass.LowerOptions{
+	doc, cap, backend, frontend, proj, diagnostics, err := runPasses(opts.InputDir, pass.LowerOptions{
 		BackendTarget:  opts.BackendTarget,
 		FrontendTarget: opts.FrontendTarget,
 	})
@@ -120,6 +122,11 @@ func Run(opts Options) (*Result, error) {
 	if err := writeYAML(filepath.Join(irDir, "frontend.ir.yaml"), frontend); err != nil {
 		return nil, err
 	}
+	if proj != nil {
+		if err := writeYAML(filepath.Join(irDir, "data.projection.yaml"), proj); err != nil {
+			return nil, err
+		}
+	}
 
 	backendOut := filepath.Join(stagingDir, "backend")
 	frontendOut := filepath.Join(stagingDir, "frontend")
@@ -138,7 +145,7 @@ func Run(opts Options) (*Result, error) {
 
 	return &Result{
 		Business: doc, Capability: cap, Backend: backend, Frontend: frontend,
-		Diagnostics: diagnostics,
+		Projection: proj, Diagnostics: diagnostics,
 	}, nil
 }
 
@@ -216,30 +223,37 @@ func LowerOnly(inputDir string) (*tir.BackendIR, *tir.FrontendIR, error) {
 
 // LowerOnlyWithTargets runs passes with explicit target names.
 func LowerOnlyWithTargets(inputDir, backendTarget, frontendTarget string) (*tir.BackendIR, *tir.FrontendIR, error) {
-	_, _, backend, frontend, _, err := runPasses(inputDir, pass.LowerOptions{
+	_, _, backend, frontend, _, _, err := runPasses(inputDir, pass.LowerOptions{
 		BackendTarget:  backendTarget,
 		FrontendTarget: frontendTarget,
 	})
 	return backend, frontend, err
 }
 
-func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, []diagnostic.Diagnostic, error) {
+// ProjectionOnly derives the Data Projection without rendering (for tests).
+// Returns nil when no presentation.yaml is present (DP is PS-driven).
+func ProjectionOnly(inputDir string) (*projection.Projection, error) {
+	_, _, _, _, proj, _, err := runPasses(inputDir, pass.LowerOptions{})
+	return proj, err
+}
+
+func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, *projection.Projection, []diagnostic.Diagnostic, error) {
 	check, err := Check(inputDir)
 	if err != nil {
-		return nil, nil, nil, nil, check.Diagnostics, err
+		return nil, nil, nil, nil, nil, check.Diagnostics, err
 	}
 	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, opts)
 	if err != nil {
 		diagnostics := append([]diagnostic.Diagnostic(nil), check.Diagnostics...)
 		diagnostics = append(diagnostics, diagnostic.FromError(err)...)
-		return nil, nil, nil, nil, diagnostics, err
+		return nil, nil, nil, nil, nil, diagnostics, err
 	}
 
 	// X6: project the Presentation Spec (if present) onto the frontend IR
 	// before rendering. Absent presentation.yaml leaves BIR in full control.
 	// Done here so both Run and LowerOnly see the projection.
 	if spec, found, pdiags, perr := presentation.LoadFromDir(inputDir); perr != nil {
-		return nil, nil, nil, nil, check.Diagnostics, perr
+		return nil, nil, nil, nil, nil, check.Diagnostics, perr
 	} else if found {
 		diagnostics := check.Diagnostics
 		if diagnostics == nil {
@@ -247,16 +261,48 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 		}
 		diagnostics = append(diagnostics, pdiags...)
 		if diagnostic.HasErrors(diagnostics) {
-			return nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 		}
 		diagnostics = append(diagnostics, presentation.Project(frontend, spec)...)
 		if diagnostic.HasErrors(diagnostics) {
-			return nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 		}
-		return check.Business, check.Capability, backend, frontend, diagnostics, nil
+		// Derive the Data Projection from the PS consumption set intersected
+		// with the field-security authorization set (consumption ∩ auth).
+		proj, ddiags := deriveProjection(spec, check.Business, check.Capability)
+		diagnostics = append(diagnostics, ddiags...)
+		if diagnostic.HasErrors(diagnostics) {
+			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+		}
+		return check.Business, check.Capability, backend, frontend, proj, diagnostics, nil
 	}
 
-	return check.Business, check.Capability, backend, frontend, check.Diagnostics, nil
+	return check.Business, check.Capability, backend, frontend, nil, check.Diagnostics, nil
+}
+
+// deriveProjection materializes the Data Projection from the Presentation Spec
+// consumption set intersected with field-security grants.
+func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Document) (*projection.Projection, []diagnostic.Diagnostic) {
+	grants := projection.Grants{}
+	for _, ec := range cap.Entities {
+		if len(ec.FieldGrants) == 0 {
+			continue
+		}
+		fields := make([]string, 0, len(ec.FieldGrants))
+		for _, g := range ec.FieldGrants {
+			fields = append(fields, g.Field)
+		}
+		grants[ec.Entity] = fields
+	}
+	known := projection.KnownFields{}
+	for _, e := range doc.Entities {
+		set := make(map[string]bool, len(e.Fields))
+		for _, f := range e.Fields {
+			set[f.Name] = true
+		}
+		known[e.Name] = set
+	}
+	return projection.Derive(spec, grants, known)
 }
 
 func writeYAML(path string, v any) error {

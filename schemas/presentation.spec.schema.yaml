@@ -1,5 +1,11 @@
 # Presentation Spec Schema (v0.1, extension presentation.x6)
 # Design: theory/PRESENTATION.md
+#
+# Data Projection (wired): each view's consumption set (list columns + compose
+# parts, or form fields) is derived by the Derive Data Projection Pass into
+# data.projection.yaml, intersected with the field-security authorization set
+# (readable_by). The intersection crops the Backend IR Resource.Fields default
+# projection. See theory/DATA-PROJECTION.md and internal/projection.
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "https://software-compiler.dev/schemas/presentation.spec.schema.yaml"

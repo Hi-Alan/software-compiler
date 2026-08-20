@@ -17,6 +17,7 @@
 executable:
   - approval
   - crud
+  - field-security
   - lifecycle
   - lookup
   - master-detail
@@ -40,7 +41,7 @@ executable:
 | `sharing` | 权限 | 语义由 RFC-0009（accepted）规定；0.2.0-rc.1 Unspecified | 未纳入 | — | — | — |
 | `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | — | — | — |
 | `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | — | — | — |
-| `field-security` | 权限 | Unspecified（convergent） | 未纳入 | — | — | — |
+| `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`） | `writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 未投影 |
 | `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
 | `assignment` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
 | `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |

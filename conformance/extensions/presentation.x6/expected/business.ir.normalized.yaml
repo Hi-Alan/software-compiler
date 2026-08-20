@@ -16,11 +16,22 @@ entities:
           values:
             - gold
             - silver
+        - name: ssn
+          type: string
+          label: 身份证号
       patterns:
         - crud
+        - name: field-security
+          params:
+            fields:
+                - field: ssn
+                  readable_by:
+                    - finance
       list_columns:
         - name
         - tier
+        - ssn
       form_fields:
         - name
         - tier
+        - ssn

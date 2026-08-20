@@ -30,6 +30,7 @@ type EntityCapabilities struct {
 	Constraints []ExpressionRule  `yaml:"constraints,omitempty"`
 	Lifecycle   *Lifecycle        `yaml:"lifecycle,omitempty"`
 	Permissions *PermissionPolicy `yaml:"permissions,omitempty"`
+	FieldGrants []FieldGrant      `yaml:"field_grants,omitempty"`
 
 	// Lookup catalog metadata (Pattern lookup). Projected by Lower so the
 	// reference selector can order options by SortField, protect sentinel rows
@@ -55,6 +56,7 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		len(e.Constraints) != 0 ||
 		e.Lifecycle != nil ||
 		e.Permissions != nil ||
+		len(e.FieldGrants) != 0 ||
 		e.CatalogRole != "" ||
 		e.DisplayField != "" ||
 		e.SentinelField != "" ||
@@ -109,6 +111,16 @@ type RoleGrant struct {
 type ActionGrant struct {
 	Action string `yaml:"action"`
 	Scope  string `yaml:"scope"`
+}
+
+// FieldGrant is a single field-level security grant projected by the
+// field-security Pattern. It is the field axis, orthogonal to RoleGrant's
+// object/action axis (SF-24). Only the readable_by subset is implemented in
+// the current compiler; mask/exportable/searchable/storage/when/profiles are
+// declared in the pattern spec but not yet projected.
+type FieldGrant struct {
+	Field      string   `yaml:"field"`
+	ReadableBy []string `yaml:"readable_by,omitempty"`
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.

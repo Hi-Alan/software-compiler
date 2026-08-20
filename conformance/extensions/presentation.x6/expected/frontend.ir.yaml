@@ -27,6 +27,11 @@ pages:
           type: enum
           source:
             element: Entity.Customer.Field.tier
+        - name: ssn
+          label: 身份证号
+          type: string
+          source:
+            element: Entity.Customer.Field.ssn
         - name: identity
           label: 客户
           type: compose

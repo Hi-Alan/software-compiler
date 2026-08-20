@@ -1,0 +1,20 @@
+version: "0.1"
+views:
+    - id: customer.list.default
+      entity: Customer
+      kind: list
+      fields:
+        - name
+        - tier
+      granted:
+        - name
+        - tier
+    - id: customer.form.default
+      entity: Customer
+      kind: form
+      fields:
+        - name
+        - tier
+      granted:
+        - name
+        - tier

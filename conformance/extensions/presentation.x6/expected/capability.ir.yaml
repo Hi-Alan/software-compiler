@@ -6,6 +6,7 @@ entities:
     - entity: Customer
       patterns:
         - crud
+        - field-security
       emit_schema: true
       endpoints:
         - resource: Customer
@@ -36,6 +37,7 @@ entities:
           list_columns:
             - name
             - tier
+            - ssn
         - kind: form
           entity: Customer
           label: 客户
@@ -44,6 +46,7 @@ entities:
           form_fields:
             - name
             - tier
+            - ssn
         - kind: form
           entity: Customer
           label: 客户
@@ -52,3 +55,8 @@ entities:
           form_fields:
             - name
             - tier
+            - ssn
+      field_grants:
+        - field: ssn
+          readable_by:
+            - finance

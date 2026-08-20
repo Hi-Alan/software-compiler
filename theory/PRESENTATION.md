@@ -147,19 +147,19 @@ flowchart LR
 |------|----------|------|
 | 本视图**打算展示**哪些字段/关联切片？ | **PS**（消费声明） | list `columns` / form `fields` / compose `parts`；未来受约束 `includes` |
 | 编译单元**实际需要**什么数据图？ | **Data Projection**（派生） | 由 PS 物化；可诊断、可增量失效 |
-| 主体**是否被授权**看见某字段？ | **BIR**（权限族，如未来 `field-security`） | 见 [POEA](POEA.md) 权限族；PS/DP MUST NOT 定义「谁能看」 |
+| 主体**是否被授权**看见某字段？ | **BIR**（权限族，`field-security` 的 `readable_by` 子集已接线） | 见 [POEA](POEA.md) 权限族；PS/DP MUST NOT 定义「谁能看」 |
 | API **实际返回**什么形状？ | **Backend Target IR**（projection / resource shape） | Lower 时由「DP ∩ 授权可见集」**推导**；不是 PS 里手写 DTO |
 
 **推论：**
 
-1. **前端藏列、API 仍回全文** = 架构缺陷（安全假象）。接线后编译器 SHOULD 自动投影，或至少诊断「页面消费集与 endpoint 投影不一致」。
+1. **前端藏列、API 仍回全文** = 架构缺陷（安全假象）。编译器已自动投影：受限字段（field-security `readable_by`）从 Backend `Resource.Fields` 默认投影中裁剪，并对「PS 请求受限字段」报 `PRES-PROJ-001`。
 2. PS **可以驱动** Backend 投影需求（经 DP），但 PS **文件本身**不包含 Backend IR、不写 `JsonResource` / Policy 类名。
 3. 「独立 list API」若只是同一资源的只读投影变体，应表现为 Backend IR 中的 projection（或等价构造），由视图绑定推导；若引入新的业务能力，则属于业务/ Pattern 变更，不是呈现变更。
 4. **错误目标**是「Presentation 永远不影响后端」；**正确目标**是依赖感知的增量编译——仅重编译 DP 变化所触及的前后端切片（见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
 5. 关联模型以**受约束 Include**进入 DP，禁止无界图展开；聚合/新指标若 BIR 未声明，不得 silently 当成布局变更。
 6. **对外/中间件对接 API** 不属于 PS/DP；与 DP 是契约投影兄弟，归属 Declared Service / Integration（见 [DATA-PROJECTION §5](DATA-PROJECTION.md)）。
 
-实现与 conformance 属 [appendix-b X6](../spec/appendix-b-open-decisions.md) 及后续开放问题；本节先定责，避免把 Policy 写进 PS 语法。
+实现与 conformance 属 [appendix-b X6](../spec/appendix-b-open-decisions.md)；Backend 投影（消费集 ∩ 授权）已由 Derive Data Projection Pass 接线，本节定责（避免把 Policy 写进 PS 语法）。
 
 ---
 
@@ -293,9 +293,9 @@ MVP 将字段子集作为 **presentation hint** 寄居在 BIR（[schemas/busines
 3. **Interaction Pattern 库首批入库与 Frontend IR 展开形状**——从 [INTERACTION](INTERACTION.md) 原子壳必要五条起选正交子集并升格可选；**页面组合层（§8）受控子集**（如 `filtered-list-page` / `master-detail-editor`）与**跨槽关系种类（§9）**（filter-linkage / conditional-reveal / derived / …）一并纳入候选；定义 `interaction` / `interaction_params` 语法；禁止开放式页面编排 DSL；未入库继续走受控扩展。
 4. **主题、品牌色、字号**——永久归属 Renderer / 主题包，不进 PS。
 5. **任意单元格渲染器**——受控扩展；计入 [BOSE §6](BOSE.md) 的模型外扩展占比。
-6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已由 RFC-0010（X6）收口（scope-bounded）。**
+6. **View → Backend projection 推导与 conformance**——消费集 ∩ 授权可见集；诊断「前端藏、API 全量」；**已接线**（Derive Data Projection Pass，`PRES-PROJ-001/002`，conformance `presentation.x6`）。
 7. **Target-local presentation profile**——是否允许并行文件（如 `presentation.mobile.yaml`）；v0 不做，仅登记。
-8. **接线与 Frontend IR 扩展**——已由 [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)（X6，scope-bounded）收口；`compose` / `emphasis` 及 Interaction Pattern Expand 见该 RFC §6.3。
+8. **接线与 Frontend IR 扩展**——已接线：`compose` / `emphasis` 见 RFC-0010 §6.3；Interaction Pattern Expand 仍待 RFC。
 9. **关联 Include → Data Projection**——受约束 `includes` 词法、depth 上限、Domain vs Query API 策略；见 [DATA-PROJECTION §7](DATA-PROJECTION.md)。
 10. **呈现 diff 分类器**——Layout / Interaction / DP / Query 的自动分类与增量失效图；见 [DATA-PROJECTION §5](DATA-PROJECTION.md)。
 

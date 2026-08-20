@@ -3,6 +3,8 @@
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/field-security.yaml`](../../patterns/registry/field-security.yaml)  
 > Scope: Business Pattern / access / proposed Level 2
+>
+> **实现状态**：`readable_by` 子集已接入编译器（`internal/pattern/field_security.go`），投影 `capir.EntityCapabilities.field_grants`，作为 Data Projection 的授权输入。`writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 维度仍未投影。
 
 ## 应用场景
 

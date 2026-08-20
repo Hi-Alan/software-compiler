@@ -28,6 +28,12 @@ schema:
               field: tier
               source:
                 element: Entity.Customer.Field.tier
+            - name: ssn
+              type: string
+              nullable: true
+              field: ssn
+              source:
+                element: Entity.Customer.Field.ssn
             - name: created_at
               type: timestamp
               nullable: true
@@ -105,6 +111,12 @@ endpoints:
                     - silver
               source:
                 element: Entity.Customer.Field.tier
+            - field: ssn
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Customer.Field.ssn
         update:
             - field: name
               constraints:
@@ -121,5 +133,11 @@ endpoints:
                     - silver
               source:
                 element: Entity.Customer.Field.tier
+            - field: ssn
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Customer.Field.ssn
       source:
         element: Entity.Customer

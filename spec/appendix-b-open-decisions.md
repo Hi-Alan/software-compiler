@@ -233,6 +233,8 @@ embedded → 默认 admin: off
 4. golden / conformance 样例（同 BIR、两份 PS → 两套 Frontend IR）；
 5. 投影 = 消费集 ∩ 授权（诊断 `PRES-PROJ-001/002`）。
 
+**接线状态：** 已接线完成——Derive Data Projection Pass（`internal/projection`）物化 `data.projection.yaml`，field-security `readable_by` 子集（`internal/pattern/field_security.go`）作为授权输入，裁剪 Backend `Resource.Fields`；conformance `presentation.x6` 含正例（compose/emphasis/form_order/后端裁剪）与 `PRES-PROJ-001` 负例。
+
 **不属于 BM Spec 规范性范围。** 关闭本项不要求修改 Kernel MUST，除非迁移删除 hints。
 
 ---

@@ -129,6 +129,7 @@ func DefaultRegistry() *Registry {
 	r.Register(OwnershipPattern{})
 	r.Register(RBACPattern{})
 	r.Register(ApprovalPattern{})
+	r.Register(FieldSecurityPattern{})
 	return r
 }
 

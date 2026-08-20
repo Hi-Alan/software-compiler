@@ -9,4 +9,10 @@ entities:
     fields:
       - { name: name, type: string, required: true, label: 名称 }
       - { name: tier, type: enum, values: [gold, silver], label: 等级 }
-    patterns: [crud]
+      - { name: ssn, type: string, label: 身份证号 }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: ssn, readable_by: [finance] }

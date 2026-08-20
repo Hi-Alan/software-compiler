@@ -74,7 +74,7 @@ DP **不应**写入 BIR 正文。BIR 保持业务半衰期资产；DP 随 PS / �
 
 ---
 
-## 3. 形式（设计意图，v0 未接线）
+## 3. 形式（v0 已接线：单实体字段消费集）
 
 ```
 DataProjection ::= {
@@ -102,6 +102,27 @@ Include ::= {
 5. **聚合 / 趋势 / 新指标**：若需 BIR 未声明的派生事实，属于**业务或查询能力变更**（或 Declared Function / 受控扩展），不是纯 Presentation 变更——Compiler MUST 分类，不得 silently 当布局 diff。
 
 v0 实现范围仍以「单实体字段消费集」为主（见 PRESENTATION §3、RFC-0010）；`includes` 为下一档开放问题，本文先定责。
+
+### 已接线形状（internal/projection）
+
+编译器物化的 DP 中间态（`data.projection.yaml`）已实现单实体字段消费集的投影：
+
+```yaml
+version: "0.1"
+views:
+  - id: customer.list.default
+    entity: Customer
+    kind: list            # list | form
+    fields: [name, tier]  # 消费集（PS 声明，已排序）
+    granted: [name, tier] # 授权后保留（消费集 ∩ 授权）
+    cropped: []           # 被授权排除（field-security readable_by）
+```
+
+- **消费集来源**：list 视图 = `columns[].name`（含 compose 列展开为其 `parts`）；form 视图 = `fields`。
+- **授权输入**：field-security Pattern 的 `readable_by` 子集投影为 `capir.field_grants`。声明了 `readable_by` 的字段 = 受限字段；未列入 field-security 的字段 = 全角色可见。
+- **裁剪语义**：受限字段从 Backend IR `Resource.Fields` 默认投影中移除（物理表 DDL 仍保留全字段），避免「前端藏列、API 仍回全文」的安全假象。
+- **诊断**：`PRES-PROJ-001`（受限字段被 PS 消费集请求，无法安全默认投影）；`PRES-PROJ-002`（消费集引用未声明字段 / 强调未声明列）。
+- **缺省零影响**：无 `presentation.yaml` 时 DP 不物化、不落盘；但 field-security 的授权裁剪独立于 PS 成立（见 PRESENTATION §3）。
 
 ---
 
@@ -201,7 +222,7 @@ BIR（业务真相）
 ## 8. 开放问题
 
 1. **PS 词法**：`includes` / `projection` 是进 PS v1，还是仅编译器内部从组合组件参数推导？
-2. **DP 是否落盘**：仅内存、还是 `*.projection.json` 供增量与诊断？
+2. **DP 是否落盘**：已落盘为 `data.projection.yaml`（v0，YAML 而非 JSON，与其余 IR 一致），供诊断与增量复用。
 3. **与 list/form 多视图**：同一实体多 view → 多 DP；共享 Domain API 如何去重。
 4. **聚合查询**：分析仪表是否永久归入受控扩展 / 业务投影，还是未来「Query Pattern」分仓。
 5. **增量编译粒度**：按 app / entity / view / endpoint 的失效图（需要 provenance，已有 SourceRef 基础）。

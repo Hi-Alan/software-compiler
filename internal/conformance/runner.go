@@ -259,6 +259,15 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	}
 	recordPass("x6.frontend_projection")
 
+	proj, err := compile.ProjectionOnly(inputDir)
+	if err != nil {
+		return confError("x6.projection", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "data.projection.yaml"), proj); err != nil {
+		return confError("x6.data_projection", err)
+	}
+	recordPass("x6.data_projection")
+
 	if err := compareDiagnosticsFile(filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics); err != nil {
 		return confError("x6.diagnostics", err)
 	}
@@ -283,6 +292,7 @@ func runPresentationNegativeCases(root, validInputDir, templatesDir string, reco
 		{"wrong-bir-field", "PRES-002"},
 		{"invalid-emphasis", "PRES-001"},
 		{"format-parts-mismatch", "PRES-001"},
+		{"restricted-field", "PRES-PROJ-001"},
 	}
 	business, err := os.ReadFile(filepath.Join(validInputDir, "business.ir.yaml"))
 	if err != nil {

@@ -150,7 +150,7 @@ Enrichment ::= {
 1. **读取**：`scc compile` 若存在 `presentation.yaml`，加载为 Frontend IR 插件（不阻断无 PS 的编译）；
 2. **IR 扩展**：Frontend IR 扩展 `compose`（组合列 / 区块）与 `emphasis`（强调样式）节点；
 3. **优先级**：BIR `list_columns` / `form_fields`（hint）与 PS 冲突时，PS 优先；编译器发出一致投影诊断（见 4）；
-4. **投影 = 消费集 ∩ 授权**（收敛 appendix-b §7）：UI 渲染列集 = `consumption set`（BIR/PS 声明的可见列）∩ `authorization set`（RFC-0001/0009 权限谓词）。当某列被授权排除但被 PS 请求 → diagnostic `PRES-PROJ-001`；列被 PS 强调但不在消费集 → `PRES-PROJ-002`；
+4. **投影 = 消费集 ∩ 授权**（收敛 appendix-b §7）：UI 渲染列集 = `consumption set`（BIR/PS 声明的可见列）∩ `authorization set`（field-security `readable_by` 受限字段）。当某列被授权排除但被 PS 请求 → diagnostic `PRES-PROJ-001`；列被 PS 强调但不在消费集 → `PRES-PROJ-002`；**已接线**（`internal/projection`，`data.projection.yaml` 落盘）；
 5. **范围**：PS 形态、优先级细则、golden 由 `theory/PRESENTATION.md` 维护，不在 Kernel 规范正文。
 
 ---
@@ -174,7 +174,7 @@ Enrichment ::= {
 |----|------|
 | `pattern.lookup` | 已实现（implemented）；golden 见 §10 |
 | `kernel.enrichment`（X5） | conformance plan：序列化 `Enrichment` 比对 |
-| `cross.presentation_spec`（X6） | conformance plan：读取 `presentation.yaml` + 投影诊断 |
+| `cross.presentation_spec`（X6） | 已实现：读取 `presentation.yaml` + 投影诊断（`PRES-PROJ-001/002`）+ `data.projection.yaml` 落盘 |
 
 | Level | 影响 |
 |-------|------|
@@ -212,7 +212,7 @@ BIR `version`：Enrichment 表示为 Kernel 关注，draft 期间不强制；acc
 | 项 | expect |
 |----|--------|
 | `kernel.enrichment` | `{ tables: {PaymentTerm:{physical:"payment_term"}}, fk_columns: {payment_term:{column: payment_term_id}} }` 可序列化比对 |
-| `cross.presentation_spec` | 读取 `presentation.yaml`；Frontend IR 扩展 `compose` / `emphasis`；触发 `PRES-PROJ-001/002` |
+| `cross.presentation_spec` | 读取 `presentation.yaml`；Frontend IR 扩展 `compose` / `emphasis`；触发 `PRES-PROJ-001/002`；落盘 `data.projection.yaml`；受限字段裁剪 `Resource.Fields` |
 
 ### 10.3 Artifacts
 

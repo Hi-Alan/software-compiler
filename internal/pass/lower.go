@@ -74,10 +74,11 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		}
 
 		searchField := capabilitySearchField(ec)
+		restricted := restrictedFieldSet(ec.FieldGrants)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField)
 			tables = append(tables, table)
-			backend.Resources = append(backend.Resources, buildResource(e, enr))
+			backend.Resources = append(backend.Resources, buildResource(e, enr, restricted))
 		}
 
 		for _, ep := range ec.Endpoints {
@@ -272,7 +273,7 @@ func edgeOnDelete(strength, onDelete string) string {
 	return ""
 }
 
-func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
+func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) tir.Resource {
 	res := tir.Resource{
 		Name:   e.Name,
 		Table:  enr.TableFor(e.Name),
@@ -286,6 +287,12 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 			continue
 		}
 		added[f.Name] = true
+		// Authorization-restricted fields are not projected into the default
+		// resource shape; returning them unconditionally would be a "hide the
+		// column, still return full data" security illusion (field-security).
+		if restricted[f.Name] {
+			continue
+		}
 		res.Fields = append(res.Fields, tir.ResourceField{
 			Name:       f.Name,
 			Column:     enr.ColumnFor(e.Name, f.Name),
@@ -296,7 +303,7 @@ func buildResource(e bir.Entity, enr *Enrichment) tir.Resource {
 		})
 	}
 	for _, f := range e.Fields {
-		if added[f.Name] || (f.Computed == "" && f.Type != "principal") {
+		if added[f.Name] || restricted[f.Name] || (f.Computed == "" && f.Type != "principal") {
 			continue
 		}
 		res.Fields = append(res.Fields, tir.ResourceField{
@@ -524,6 +531,22 @@ func orderTablesByFK(tables []tir.Table) ([]tir.Table, error) {
 		}
 	}
 	return ordered, nil
+}
+
+// restrictedFieldSet returns the set of authorization-restricted field names
+// for an entity, derived from the field-security pattern's field_grants. A
+// field with a declared readable_by is restricted: it is not projected into
+// the default resource shape because its visibility depends on the runtime
+// reader's role (SF-24).
+func restrictedFieldSet(grants []capir.FieldGrant) map[string]bool {
+	if len(grants) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(grants))
+	for _, g := range grants {
+		set[g.Field] = true
+	}
+	return set
 }
 
 func findField(e bir.Entity, name string) *bir.Field {
