@@ -47,6 +47,34 @@ params:
     default: idx
     description: Integer field that defines stable sibling order.
 
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  reparentable:
+    type: boolean
+    required: false
+    default: false
+    description: >-
+      Whether an existing detail may be re-assigned to a different master.
+      false = forbid reparent (default, aligns with SF Enforce Reparenting
+      Restrictions); true = allow but require lifecycle audit trail.
+  delete_guard:
+    type: expression
+    required: false
+    default: null
+    description: >-
+      State-guard deletion predicate: when detail matches the predicate,
+      forbid deleting master (e.g. "cannot delete order with non-draft lines").
+      Conjunction with lifecycle; null = no additional guard beyond
+      cascade_delete control.
+  line_order_scope:
+    type: enum
+    values: [per_parent, global]
+    required: false
+    default: per_parent
+    description: >-
+      Uniqueness scope for line order field. per_parent = unique within same
+      master (common); global = globally unique (rare).
+
 requires:
   - subject: host
     kind: entity
@@ -166,10 +194,32 @@ composition:
   rules:
     - with: crud
       effect: preserve_crud_actions_for_master_and_child
+    - with: crud
+      when: detail_entity_also_declares_crud
+      effect: may_narrow_detail_crud
+      description: >-
+        master-detail MAY suppress independent menu/list on detail's crud
+        (aligns with crud suppress_menu proposed param), keeping nested
+        access via master's inline table or subpage.
     - with: lookup
       when: same_relation
       effect: conflict
       diagnostic: PAT-CONFLICT-001
+    - with: master-detail
+      when: multi_level_chain_A_B_C
+      effect: allow_with_cascade_propagation
+      description: >-
+        Multi-level chains (A→B→C) are allowed. Cascade propagation: A
+        cascade→B and B cascade→C means deleting A cascades through B to C.
+        Mixed strategies (A cascade→B, C restrict→B) cause runtime failure;
+        lint-level warning proposed for compile-time detection.
+    - with: junction_object
+      when: dual_parent_ownership
+      effect: not_supported
+      description: >-
+        Dual-parent junction objects (SF-style two master-detail refs for M:N)
+        are out of scope. Use two independent references with strength lookup
+        plus business rules instead.
 
 proposed_interactions:
   - with: permission_patterns
@@ -199,9 +249,11 @@ unspecified:
   - topic: detail_presentation
     candidates: [inline_table, subpage, independent_page]
     reason: Belongs to Presentation Spec and Interaction Pattern.
-  - topic: reparenting
-    candidates: [forbid, allow]
-    reason: Moving a detail between masters has lifecycle and authorization effects.
+  - topic: soft_delete_composition
+    reason: >-
+      Soft-delete is a cross-cutting concern across all four structural
+      patterns. A structural-family composition discipline should precede
+      per-pattern refinement.
 
 diagnostics:
   - code: PAT-001

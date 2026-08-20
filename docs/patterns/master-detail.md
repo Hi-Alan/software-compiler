@@ -78,6 +78,29 @@ Expand 产生关系级 Capability IR：
 
 **实现口径提示：** 当前编译器（`internal/pattern/masterdetail.go`）与 [`spec/03-patterns.md` §2.2](../../spec/03-patterns.md) 的 Level 2 Core 参数签名只接受 `parent_field?` / `line_order_field?` / `cascade_delete? = true`；表中 `child` 与 `relation` 是草案候选参数，尚未进入 spec 与实现——含这两个参数的实例当前会报 `PAT-002`。是移除还是经 RFC 纳入规范，待裁决。
 
+### 草案参数（proposed）
+
+以下参数有语料证据，升为 proposed 候选：
+
+| 参数 | 类型 | 默认值 | 语义 | 证据 |
+|---|---|---|---|---|
+| `reparentable` | boolean | `false` | 已存在 detail 是否允许改挂到另一个 master。`false` = 禁止 reparent（对标 SF master-detail 默认禁止 Enforce Reparenting Restrictions）；`true` = 允许，但需 lifecycle 审计 | SF Enforce Reparenting Restrictions |
+| `delete_guard` | expression \| null | `null` | 状态守卫删除：当 detail 满足谓词时禁止删 master（如「有非 draft 明细时禁止删主」）。与 lifecycle 合取；`null` = 无额外守卫，仅受 `cascade_delete` 控制 | Odoo 销售/采购单 unlink 受 state 限制是全平台惯例 |
+| `line_order_scope` | enum: `per_parent` \| `global` | `per_parent` | 行序唯一性范围。`per_parent` = 同一 master 内行序唯一（常见）；`global` = 全局唯一（罕见） | Odoo sequence 默认 per-parent |
+
+`reparentable: false` 是 SF 默认行为，也是多数 ERP 的安全选择。`reparentable: true` 时，改挂操作应触发 audit-log 记录（与 `assignment` pattern 组合）。
+
+**词汇区分（informative）：** `reparentable`（存续期改挂 master）与 `on_delete: reparent`（删除时子改挂祖父，见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）共享词汇但语义正交——前者是 Pattern 参数，后者是 Kernel 删除策略。
+
+### Expansion 操作分层
+
+上文列出的 Expand 操作中，「确保 detail 存在必填 reference / 必填整型行序字段」两条需要分层澄清：
+
+- **当前实现**（`masterdetail.go`）只做**投影**：BIR 必须已声明边和字段，Expand 复制进 Capability IR；
+- **草案 ops 中的 `ensure_child_reference` / `ensure_line_order_field`** 意味着 Expand 静默注入字段——这会影响 CRUD 表单、presentation、Enrichment 命名，且注入产物对建模者不可见，违背「封闭声明式词汇」精神。
+
+**裁决方向：** 削减 auto-inject。将 `ensure_*` 改为 `project_*`（只投影 BIR 已声明的内容），缺失时报 `PAT-003`（让建模者显式声明字段）。这与 tree pattern 的「策略参数由建模者显式选择，编译器不替业务填默认」纪律一致。
+
 ## 模式总结
 
 ### POEA 六元组
@@ -110,6 +133,43 @@ patterns:
 
 同一关系不能同时具有强度 `lookup` 与 `master_detail`；这种强度冲突必须报 `PAT-CONFLICT-001`。字典实体上的 Pattern `lookup` 与业务主数据上的弱引用 Relation 不是同一轴，见 [`lookup.md`](lookup.md) 双轴划界。
 
+### detail 独立 CRUD 面收窄（Composition 规则）
+
+`master-detail` 本身不生成 CRUD 动作，但如果 detail 同时声明了 `crud`，就会获得独立端点 + 菜单 + 列表页——这与「明细脱离主记录没有独立业务意义」的语义矛盾（SF 的 detail 对象无独立 tab、Odoo 订单行无独立菜单）。
+
+**Composition 规则：** `master-detail` MAY 收窄同挂 detail 的 `crud`：抑制独立 menu / list（对标 crud 的 `suppress_menu` proposed 参数），保留嵌套访问（通过 master 的 inline table 或 subpage）。这是结构族内部就能写的规则，不需要建模者手动不挂 `crud`。
+
+```yaml
+# 推荐写法：detail 不独立挂 crud，由 master 的 master-detail 提供嵌套访问
+- name: Quote
+  patterns:
+    - name: crud
+    - name: master-detail
+      params:
+        child: QuoteLine
+        relation: lines
+        parent_field: quote
+        line_order_field: seq
+
+# QuoteLine 不挂 crud —— 通过 Quote 嵌套访问
+- name: QuoteLine
+  patterns: []  # 或由 master-detail Expand 投影必要的 validation
+```
+
+### 多级主从链（A→B→C）
+
+Salesforce 明确规定「master-detail 的子对象不能同时是另一个 master-detail 的父对象」。本项目对 A→B→C 级联链的规则：
+
+- **允许**，但删除传播语义必须明确：A cascade→B 且 B cascade→C 时，删 A 会级联删 B 再级联删 C；
+- **混合策略**（A cascade→B、C restrict→B）时，删 A 会因 B 上有 C 的 restrict 而运行时失败——这属运行时数据约束，编译期可静态分析但成本高；
+- **编译期诊断（proposed）：** 对 cascade×restrict 冲突链发 warning（lint 级），不进 MUST。
+
+### junction（双父从属）划界
+
+「父引用唯一且必填」的 invariant 事实上排除了 SF 用两个 master-detail 实现多对多的 junction object（如 Account-Contact Relationship 同时 master-detail 到 Account 和 Contact）。
+
+**显式划界：** 双父从属不在本 pattern。需要 junction 语义时，使用两个独立 `reference`（均为 `strength: lookup`）+ 业务规则，而不是两个 `master-detail`。本 pattern 的 invariant 要求 detail 有且仅有一个必填父引用。
+
 ## 尚未确定的语义
 
 以下行为有明确语料证据，但还依赖其他层或专项 RFC，本草案不将其伪装为已规范：
@@ -117,8 +177,7 @@ patterns:
 - `controlled_by_parent`：detail 的 check、list 和主体审查是否全部归约到 master（**L3-C**；与 [`permission-propagation`](permission-propagation.md) **互斥**；纪律见 [RFC-0002](../rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`））；
 - 沿 master-detail collection 的受限聚合**增量维护**（门控谓词「仅 `strength=master_detail`」已由 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) 锁定）；
 - detail 是内嵌表格、子页面还是独立页面；
-- 已存在 detail 是否允许从一个 master 改挂到另一个 master；
-- 级联删除与 soft-delete、audit-log、document-flow 的组合顺序。
+- 级联删除与 soft-delete、audit-log、document-flow 的组合顺序（soft-delete 是结构族共同横切，需在族层面先出组合纪律）。
 
 权限随父应由 `master-detail × permission` 交互规则确定（**不是**独立 Pattern）；聚合属于 Expression；页面形态属于 Presentation Spec 和 Interaction Pattern。按岗从父传到子（子仍有授权面）用 [`permission-propagation`](permission-propagation.md)（L3-P），不要与 `controlled_by_parent` 同挂。
 
@@ -134,16 +193,16 @@ patterns:
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `child` / `relation` / 级联与行序策略；实例行数据 ∈ 运行时 |
+| BIR 包络 | `child` / `relation` / 级联与行序策略、`controlled_by_parent`（L3-C）；实例行数据 ∈ 运行时 |
 | 核心 params | `child`（必填）；`relation`、`cascade_delete`、`line_order_field`、`controlled_by_parent`（后者 L3-C / proposed） |
-| proposed / unspecified | 聚合、改挂 master、与 soft-delete 组合序 |
+| proposed / unspecified | proposed: `reparentable`、`delete_guard`、`line_order_scope`；unspecified: 聚合增量维护、`controlled_by_parent`、与 soft-delete 组合序 |
 | Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003` |
-| Expansion | 已实现子集：投影 BIR 预标的 `strength: master_detail` 边（`masterdetail.go`）；标 **双端** 强度、补父引用/行序、消歧仍是声明式草案 |
+| Expansion | 已实现子集：投影 BIR 预标的 `strength: master_detail` 边（`masterdetail.go`）；标 **双端** 强度、补父引用/行序、消歧仍是声明式草案；裁决方向：削减 auto-inject（`ensure_*` → `project_*`） |
 | Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master、两端 `strength` 一致 |
-| Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥** |
-| render_touches | `relation_strengths: [master_detail]`；`delete_behaviors`；`validation_kinds`（候选键族，未入 spec §4.1 封闭集，待 schema 决议） |
+| Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥**；MAY 收窄 detail 的 `crud`（抑制独立 menu/list）；允许多级链（A→B→C）但 cascade×restrict 冲突链发 warning；junction（双父从属）不在本 pattern |
+| render_touches | `relation_strengths: [master_detail]`；`delete_behaviors` ⊆ `{cascade, restrict}`（Kernel `on_delete` 统一枚举见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）；`validation_kinds`（候选键族，未入 spec §4.1 封闭集，待 schema 决议） |
 
-**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
+**写 schema 候选枚举：** `cascade_delete: boolean`；`controlled_by_parent: boolean`；`reparentable: boolean`；`delete_guard: expression | null`；`line_order_scope ∈ {per_parent, global}`；delete_behaviors ⊆ `{cascade, restrict}`。依赖 Kernel **关系强度** [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）与 **OnDelete 统一枚举** [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)（`draft`）。
 
 ## 追溯
 

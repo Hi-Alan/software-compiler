@@ -63,6 +63,29 @@ patterns: [crud]
 
 资源路径由 `pluralize(snake_case(host.name))` 产生。例如 `Customer` 展开为 `customers`，API base 为 `/api/customers`，路由参数为 `customer`。
 
+### 草案参数（proposed）
+
+当前 `crud` 核心 params 为空（`{}`）。以下参数有语料证据，升为 proposed 候选：
+
+| 参数 | 类型 | 默认值 | 语义 | 证据 |
+|---|---|---|---|---|
+| `resource_name` | string | `pluralize(snake_case(host.name))` | 显式覆盖资源路径段；非英语实体名、不可数名词（Series、Criteria）或拼音命名时消除 `pluralize` 不确定性 | Django `verbose_name_plural`、SF Custom Object `apiName` |
+| `suppress_menu` | boolean | `false` | 抑制 Expand 自动生成的菜单 intent。用于 detail 实体（由 `master-detail` 嵌套访问）、权限收窄场景或纯 API 实体 | Odoo `menu="False"`、SF 无独立 tab 的 detail 对象 |
+
+菜单注入默认为 `true`（生成菜单 intent），但权限族只能**收紧**（隐藏菜单项），不能删除已由 crud 注入的 IR 节点——这是组合代数的单向约束。
+
+### 列表查询面（proposed `query_intents`）
+
+真实平台的 list 动作从不裸奔。`crud` 当前对分页、排序、过滤只写「不负责」，没有预留挂点，后续各 Target 自行实现必然漂移。proposed 在 `render_touches` 增加 `query_intents` 键：
+
+| 键 | 类型 | 语义 |
+|---|---|---|
+| `sortable` | boolean | 列表是否声明可排序列（排序字段集由 BIR field 元数据提供） |
+| `searchable` | boolean | 列表是否声明全文/模糊搜索入口 |
+| `page_size` | integer \| null | 默认分页大小；`null` 表示不限制（由 Target 定缺省） |
+
+这些键只声明「有这个能力面」，具体查询语法（OData `$orderby`、Django `ordering`、Odoo `order`）属 Target。
+
 ## 模式总结
 
 ### POEA 六元组
@@ -71,7 +94,7 @@ patterns: [crud]
 |---|---|
 | Name | `crud` |
 | Intent | 为宿主实体提供标准 CRUD 能力面和基础页面意图 |
-| Params | 当前为空 |
+| Params | 核心 `{}`；proposed `resource_name`、`suppress_menu` |
 | Requires | 宿主为 Entity，且至少有一个 Field |
 | Expansion | 生成 schema、endpoint、API、菜单和三类页面实例 |
 | Invariants | 动作可追溯、动作集合受限、引用宿主一致、相同输入的能力片段稳定 |
@@ -80,13 +103,21 @@ patterns: [crud]
 
 `crud` 只提供基础结构和访问动作。它不定义：
 
-- 分页、排序、批量操作和高级搜索；
 - 记录级权限、字段级权限和组织范围；
 - 生命周期状态、动作状态约束和审批；
 - 主从级联、审计日志和跨单据转换；
 - 删除采用 hard delete 还是 soft delete。
 
 这些能力应由其他正交 Pattern、Presentation Spec、Interaction Pattern 或后续 RFC 表达。尤其是 `delete` 目前只表示动作存在，持久化删除和恢复策略仍为 `unspecified`。
+
+以下语义当前为 **unspecified**（故意未决，防止 Target 自行补全）：
+
+| 主题 | 候选方向 | 理由 |
+|------|----------|------|
+| `deletion_semantics` | hard_delete / soft_delete | 当前只暴露 delete 动作，不选持久化或恢复策略。soft-delete 是四个结构族 pattern 的共同横切（master-detail / lookup / tree 均按物理删除讨论），需在结构族层面先出组合纪律再细化 |
+| 批量 / 幂等动作 | `bulk_create` / `upsert`（按 external ID 幂等创建或更新） | `import-export` 覆盖文件级导入导出，不是 API 级 `bulk_create`；幂等键属 Kernel unique field，upsert 动作属 crud 扩展 |
+| 并发 / 乐观锁 | `version` 字段或 `If-Match` 语义 | SF（SystemModstamp）、Django（version 字段）、ERPNext（modified timestamp）均把 update 冲突检测当 CRUD 面一部分 |
+| 系统字段归属 | `created_at` / `updated_at` / `created_by` / `updated_by` | 每个平台自动注入（Odoo `create_uid`/`write_uid`、SF CreatedBy/LastModifiedBy），crud 是声明「启用标准访问面」的 pattern，应明确系统字段由 Kernel 提供、由 crud 展开还是留给 Target |
 
 ### 前置条件与失败
 
@@ -115,13 +146,13 @@ patterns: [crud]
 | 检查项 | 本版 |
 |--------|------|
 | BIR 包络 | 无业务运行时数据槽；实例即「启用标准访问面」 |
-| 核心 params | `{}`；非空 params → 未来 `PAT-002` |
-| proposed / unspecified | `deletion_semantics`（hard vs soft） |
+| 核心 params | `{}`；proposed `resource_name` / `suppress_menu`；非空 params → 未来 `PAT-002` |
+| proposed / unspecified | proposed: `resource_name`、`suppress_menu`、`query_intents`（sortable/searchable/page_size）；unspecified: `deletion_semantics`（hard vs soft）、批量/幂等动作、并发/乐观锁、系统字段归属 |
 | Requires | 宿主 Entity 且 `fields` ≥ 1 → `PAT-003` |
 | Expansion | **可执行**（Go）；声明式 ops 与实现对齐 |
 | Invariants | 动作可追溯、动作集封闭、同宿主、幂等片段 |
-| Composition | 被 lifecycle/approval/权限族收窄或叠加；无互斥对 |
-| render_touches | `actions`: list/create/get/update/delete；`page_kinds`: list/form |
+| Composition | 被 lifecycle/approval/权限族收窄或叠加；无互斥对；权限族只能收紧菜单（不可删除已注入 IR）；`master-detail` MAY 收窄同挂 detail 的 crud（抑制独立 menu/list，保留嵌套访问） |
+| render_touches | `actions`: list/create/get/update/delete；`page_kinds`: list/form；proposed `query_intents`: sortable/searchable/page_size |
 | presentation_defaults | pattern 级默认呈现（proposal-grade）；`default_list_columns`/`default_form_fields`/`default_emphasis`/`default_groups`；引用 BIR 用 `host.` 前缀；由 presentation 维护人编辑，BM 维护员不碰（见 RFC-0011） |
 
 **写 schema 候选枚举：** `CrudAction`；`page_kinds ∈ {list, form}`。规范字段名 **`render_touches`**（非 `touches`）。

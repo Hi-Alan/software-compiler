@@ -95,11 +95,40 @@ Capability IR 已落地目录元数据字段（`catalog_role` / `display_field` 
 |---|---|---|---|
 | `display_field` | Field name | 宿主 `display`，否则唯一 `name`/`title`/`label` 候选 | 选择器与引用投影使用的展示字段 |
 | `on_delete` | enum: `restrict` \| `set_null` | `restrict` | 目录行删除时对入站引用的行为；`cascade` 不在本 Pattern 默认空间内 |
-| `allow_inactive` | boolean | `false` | 是否允许引用已停用目录行（需宿主另有 active/archived 字段；否则忽略） |
+| `allow_inactive` | boolean | `false` | 是否允许引用已停用目录行（需宿主另有 active/archived 字段；否则报 `PAT-002`，不得静默忽略） |
 | `sentinel_field` | Field name | `is_sentinel` | 标记保留哨兵行的 boolean 字段（见下节） |
 | `sort_field` | Field name | `sort_order` | 完全决定选择器选项顺序的 integer 字段（升序） |
 
-`display_field` 歧义时必须报错。`set_null` 仅当引用字段可空时合法。自定义 `sentinel_field` / `sort_field` 必须存在于宿主字段中（KERN-009）。
+`display_field` 歧义时必须报错。`set_null` 仅当引用字段可空时合法。自定义 `sentinel_field` / `sort_field` 必须存在于宿主字段中（KERN-009）。`allow_inactive` 在宿主无 active 字段时报 `PAT-002`（不得静默忽略，违反封闭词汇纪律）。
+
+### 草案参数（proposed）
+
+以下参数有强语料证据，升为 proposed 候选：
+
+| 参数 | 类型 | 默认值 | 语义 | 证据 |
+|---|---|---|---|---|
+| `filter` | expression \| null | `null` | 候选集过滤谓词：引用方选择器只展示满足条件的目录行。`null` = 不过滤。属 Expression（声明式），不进 Expansion 必选部分 | Odoo many2one `domain`（纯声明式语法）、ERPNext link field `filters`/`get_query`、SF lookup filters |
+| `archive` | struct \| null | `null` | 停用语义三规则（见下）。`null` = 不声明停用语义 | Odoo `active=False`、SF inactive picklist value |
+
+**`filter` 参数的三级谱**（SN-06）：
+
+1. **简单条件**（声明式，可进 Expression 词表）：`{ field: status, op: eq, value: active }`——第一级没有理由推迟进 proposed；
+2. **动态过滤器**（依赖上下文，如当前用户/租户）：属 Expression 高级形态；
+3. **脚本级**（自定义查询）：属 Escape。
+
+本 Pattern 最多预留第一级谓词挂点，二三级留给后续 RFC。
+
+**停用语义三规则**（`archive` 参数显式声明）：
+
+| 规则 | 语义 | 证据 |
+|------|------|------|
+| 不可新选 | 停用行不出现在引用方选择器的候选集中 | Odoo `active=False` 默认从搜索排除 |
+| 存量保留 | 已引用停用行的记录仍显示引用目标名称（历史值不丢失） | SF inactive picklist value 保留历史值；Odoo 引用侧仍显示名称 |
+| 统计排除 | 报表/聚合中是否计入停用行（由 Target 定缺省，Pattern 只声明意图） | 各平台行为不一，Pattern 只投影意图 |
+
+### `code_field` 唯一约束（proposed）
+
+`code_field` 已 proposed（RFC-0007），但当前未声明唯一约束。行业标准是目录表的 code 字段全局唯一（Dolibarr 字典表 code 唯一、Odoo 模型 code 唯一）。`code_field` 升级时应连带 unique 约束投影：Expand 将 `code_field` 投影为 `unique: true`（Kernel schema 层）。
 
 ## 哨兵行与条件联动
 
@@ -111,10 +140,10 @@ Capability IR 已落地目录元数据字段（`catalog_role` / `display_field` 
 
 ### 保护：维护接口拒绝破坏哨兵
 
-`sentinel_field=true` 的行在生成的维护端点受保护：
+`sentinel_field=true` 的行在生成的维护端点受保护（BIR 投影校验意图，具体状态码属 Target）：
 
-- `destroy` 哨兵行 → HTTP 422（`Sentinel catalog rows cannot be deleted.`）；
-- `update` 修改哨兵行的 `display_field` → HTTP 422（禁改名）；其余字段（如排序号）可改。
+- 删除哨兵行 → **拒绝**（意图：`Sentinel catalog rows cannot be deleted.`）；
+- 修改哨兵行的 `display_field` → **拒绝**（意图：禁改名）；其余字段（如排序号）可改。
 
 ### 条件联动：消费方 `reveal_field`
 
@@ -134,7 +163,9 @@ Capability IR 已落地目录元数据字段（`catalog_role` / `display_field` 
 编译产物两侧配合：
 
 - **前端**：选项按 `sort_field` 升序；选中 `is_sentinel=true` 的行时内联揭示 `category_other` 文本框（否则隐藏并清空）；
-- **后端**：`category_other` 获得 `conditional_required` 规则——服务端查询所选目录行的哨兵列，为真则必填（`Rule::requiredIf` + 单行 DB 查询）。
+- **后端**：`category_other` 获得 `conditional_required` 校验意图——服务端根据所选目录行的哨兵列决定是否必填（具体实现属 Target）。
+
+**泛化说明：** `reveal_field` 当前设计是「单哨兵、单 reveal 字段」的特化形态。SF 的 dependent fields 是更泛化的形式（一对多依赖、多级级联揭示）。建议未来将 `reveal_field` 泛化为「消费方 reference 字段的依赖声明」，支持多级 reveal（选「其他」后再揭示第二个字段）。当前保持单 reveal 设计，但 BIR 投影时应为泛化预留扩展位。
 
 校验规则（KERN-009）：`reveal_field` 必须指向同实体已存在的 string 兄弟字段，且 reference 目标必须声明 `lookup` 模式。
 
@@ -191,15 +222,17 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 
 以下行为有语料证据，但依赖其他层或专项 RFC：
 
-- 引用候选集按上下文过滤（SN-06 Reference Qualifier；简单条件 / 动态过滤器 / 脚本三级谱）；
-- 目录行的停用 / 归档与 `soft-delete` 的组合；
-- **多语言 display 与 code+name 分工（已升级为 proposed 参数）**：`display_i18n`（display 字段为 `localized_string`）+ `code_field`（稳定 Kernel key，与本地化 name 拆分），见 [`i18n.md`](i18n.md) 与 [RFC-0007](../rfcs/RFC-0007-i18n-localization.md)（横切关注点，非独立 Pattern）；
+- 引用候选集按上下文过滤的**第二级（动态过滤器）和第三级（脚本级）**——第一级「简单条件」已升级为 proposed `filter` 参数（见上节）；
+- 目录行的停用 / 归档与 `soft-delete` 的组合——停用语义三规则已升级为 proposed `archive` 参数（见上节），但与 soft-delete 的交叉仍属结构族横切未决；
+- **多语言 display 与 code+name 分工（已升级为 proposed 参数）**：`display_i18n`（display 字段为 `localized_string`）+ `code_field`（稳定 Kernel key，与本地化 name 拆分），见 [`i18n.md`](i18n.md) 与 [RFC-0007](../rfcs/RFC-0007-i18n-localization.md)（横切关注点，非独立 Pattern）；`code_field` 唯一约束已升级为 proposed（见上节）；
 - 选择器页面形态（下拉、可搜索 lookup dialog）——属 Presentation / Interaction Pattern。
 - Expand 正文（catalog 角色 / display 解析 / `on_delete` / FK 列命名）已由 [RFC-0010 §6.1](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) 收口；物理 FK 列名由 Enrichment 标准表示（X5，[RFC-0010 §6.2](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）标定；Presentation 接线见 X6（[RFC-0010 §6.3](../rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md)）。
 
 字典树化（国家→省）允许与 [`tree`](tree.md) 组合，展开顺序仍属结构族内未细化规则。
 
-候选集过滤属于 Expression（声明式）或 Escape（脚本级）；本 Pattern 最多预留谓词参数挂点，不把过滤语义做进 Expansion 必选部分。
+候选集过滤的第二、三级属于 Expression（声明式高级形态）或 Escape（脚本级）；本 Pattern 已预留第一级谓词挂点（proposed `filter`），更高级别留给后续 RFC。
+
+**`on_delete` 语义归属澄清：** lookup 文档不再声称「将所有 reference 默认投影为 lookup」——这是 Kernel 缺省行为（RFC-0005 已定 omit→lookup 缺省），不是 lookup Pattern 的 Expand 职责。lookup Pattern 只负责 catalog 元数据（display / sentinel / sort / archive / filter）；`on_delete` 语义收口到消费边，由 Kernel 统一处理（见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）。
 
 ## Schema 前资料（核对）
 
@@ -208,15 +241,15 @@ Q2C 示例已按双轴清理：业务主数据实体只挂 `crud`（及权限等
 | 检查项 | 本版 |
 |--------|------|
 | BIR 包络 | 宿主为**目录实体**的角色 + `display_field` / 删除策略；引用方用 Kernel Relation 强度 `lookup`，不挂本 Pattern |
-| 核心 params | `display_field`；入站删除策略（restrict / set_null） |
-| proposed / unspecified | SN-06 候选集过滤；多语言 display（已升级为 `display_i18n` / `code_field` 参数，见 RFC-0007） |
+| 核心 params | `display_field`；入站删除策略（restrict / set_null）；`allow_inactive`（无 active 字段 → `PAT-002`） |
+| proposed / unspecified | proposed: `filter`（候选集过滤第一级）、`archive`（停用语义三规则）、`code_field` unique 约束、`display_i18n`（RFC-0007）；unspecified: SN-06 二三级过滤、soft-delete 组合 |
 | Requires | 宿主 Entity；可解析 display 字段 |
-| Expansion | 标 catalog 角色、固定弱引用强度与删除策略 |
+| Expansion | 标 catalog 角色、固定弱引用强度与删除策略（`on_delete` 投影属 Kernel 缺省，非 Pattern Expand 职责） |
 | Invariants | 非强属主；同关系上不可与 master-detail 并存 |
 | Composition | 可与 [`tree`](tree.md) 组合；≠ 业务主数据上的 lookup Relation |
 | render_touches | `relation_strengths: [lookup]`；`catalog_roles`；`delete_behaviors` |
 
-**写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注；强度位见 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
+**写 schema 候选枚举：** `on_delete ∈ {restrict, set_null}`（Kernel `on_delete` 统一枚举见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）。双轴（Pattern vs Relation 强度）须在 Kernel schema 脚注；强度位见 [RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)（`accepted`）。
 
 ## 追溯
 

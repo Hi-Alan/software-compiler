@@ -106,7 +106,10 @@ render_touches:
   relation_kinds: [self_reference_tree]
   root_modes: [forest, single_root]
   delete_behaviors: [restrict, cascade, reparent]
+  # query_intents are Target MUST (not proposed):
   query_intents: [list_roots, list_children, subtree]
+  # Proposed action_intents:
+  proposed_action_intents: [move_node, reorder_siblings]
   validation_kinds: [acyclic, not_self_parent, not_descendant_parent, root_mode]
   semantic_paths:
     - capability_ir.entities[]
@@ -160,12 +163,22 @@ expansion:
       field: params.sibling_order_field
       type: integer
 
-    - op: inject_structure_validation
+    - op: project_validation_intent
       checks: [acyclic, not_self_parent, not_descendant_parent, root_mode]
       max_depth: params.max_depth
+      note: >-
+        These are runtime data constraints. Compile-time only projects
+        validation intent; actual checks belong to Target.
 
-    - op: inject_query_intents
+    - op: project_query_intents
       intents: [list_roots, list_children, subtree]
+
+    - op: project_action_intents
+      intents: [move_node, reorder_siblings]
+      note: >-
+        move_node includes "migrate target must not be descendant" validation
+        intent (cycle prevention). reorder_siblings requires
+        sibling_order_field to be present.
 
 invariants:
   - op: parent_field_targets_host
@@ -188,8 +201,26 @@ composition:
       when: same_relation_or_pretending_hetero_as_tree
       effect: conflict_or_guide_to_separate_patterns
       diagnostic: PAT-CONFLICT-001
+    - with: master-detail
+      when: tree_node_hosts_master_detail_detail
+      effect: bom_composition_order
+      description: >-
+        BOM = tree (structure) × master-detail (line attributes). Informative
+        composition order: (1) expand tree first (self-ref parent-child, mark
+        tree edge, project validation intent); (2) then expand master-detail
+        (detail collection on tree node); (3) finally expand crud (node
+        maintenance entry). This order ensures tree edges are marked before
+        master-detail Expand processes collection relations.
     - with: lookup
       effect: allow_hierarchical_catalog_on_same_host
+    - with: lookup
+      when: tree_shaped_dictionary
+      effect: cascade_selector_semantics
+      description: >-
+        Tree-shaped dictionary (country→province) expands to cascade selectors
+        on consumer side. Candidate set filtering depends on tree ancestors —
+        requires lookup SN-06 filter to work with tree `parent` predicate.
+        This interaction rule belongs to structural family, not "unspecified".
     - with: org-scope
       effect: tree_provides_traversal_backbone_only
       status: pending_interaction_rfc
@@ -221,6 +252,12 @@ unspecified:
     reason: Compile-time vs runtime check split not decided.
   - topic: dag_or_multi_parent
     reason: Out of scope; would be a different pattern if ever needed.
+  - topic: sibling_constraints
+    candidates: [sibling_unique_name, sibling_order_unique_per_parent]
+    reason: >-
+      Low priority. Sibling same-name prohibition and sibling order uniqueness
+      within same parent. May upgrade to proposed if strong corpus evidence
+      emerges.
   # root_mode / on_delete_children / max_depth / sibling_order_field are
   # closed param choices for the modeler — not open normative questions.
 

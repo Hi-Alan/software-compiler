@@ -38,7 +38,9 @@ params:
     default: false
     description: >-
       Whether inbound references may target inactive/archived catalog rows.
-      Ignored unless the host exposes an active/archived discriminator.
+      Requires the host to expose an active/archived discriminator; otherwise
+      report PAT-002 (do NOT silently ignore — violates closed vocabulary
+      discipline).
   sentinel_field:
     type: field_name
     required: false
@@ -75,6 +77,31 @@ params:
       Stable Kernel key field (e.g. code) split from the localized name
       (RFC-0007, EP-13 code+name). Must exist in host fields (KERN-009). The
       code is never localized and never changes; the name carries localization.
+      Proposed: project unique constraint on code_field (Kernel schema layer).
+
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  filter:
+    type: expression
+    required: false
+    default: null
+    description: >-
+      Candidate set filter predicate: reference selectors only show catalog
+      rows matching the condition. null = no filter. Belongs to Expression
+      (declarative), not Expansion mandatory part. Three-tier spectrum (SN-06):
+      tier 1 (simple condition) is proposed here; tiers 2-3 belong to future
+      Expression/Escape RFCs.
+  archive:
+    type: struct
+    required: false
+    default: null
+    description: >-
+      Archive/deactivation semantics with three rules: (1) inactive rows
+      excluded from new selection in reference selectors; (2) existing
+      references to inactive rows retain display name (historical values
+      preserved); (3) report/aggregation inclusion of inactive rows is
+      Target-default, Pattern only projects intent. null = no archive
+      semantics declared.
 
 requires:
   - subject: host
@@ -204,18 +231,33 @@ sentinel_semantics:
     (e.g. 其他) is assigned the largest sort value by convention; no
     bottom-pinning rule exists in any layer.
   protection:
-    - maintenance delete of a sentinel row is rejected (HTTP 422)
-    - maintenance rename of a sentinel row's display field is rejected (HTTP 422)
+    - maintenance delete of a sentinel row is rejected (BIR projects validation
+      intent; specific HTTP status code belongs to Target)
+    - maintenance rename of a sentinel row's display field is rejected (BIR
+      projects validation intent; specific HTTP status code belongs to Target)
   dependent_reveal: >-
     A consumer reference field may declare reveal_field naming a sibling string
     field. When the selected catalog row has sentinel_field=true, the sibling
     is revealed on the form and becomes required (client-side interaction plus
-    a server-side conditional_required rule that queries the selected row).
+    a server-side conditional_required validation intent — specific
+    implementation belongs to Target). Current design is single-sentinel,
+    single-reveal; SF dependent fields is the generalized form (one-to-many
+    dependencies, multi-level cascade reveal). Future generalization should
+    preserve backward compatibility.
 
 unspecified:
-  - topic: candidate_set_filtering
+  - topic: candidate_set_filtering_tier2_3
     candidate: reference_qualifier_predicate
-    reason: SN-06 three-tier filter spectrum belongs to Expression / Escape.
+    reason: >-
+      SN-06 three-tier filter spectrum: tier 1 (simple condition) has been
+      upgraded to proposed `filter` param. Tiers 2-3 (dynamic context-dependent
+      filters / script-level) belong to Expression / Escape future RFCs.
+  - topic: soft_delete_composition
+    reason: >-
+      Archive/deactivation semantics (proposed `archive` param) intersect with
+      soft-delete, which is a cross-cutting concern across all four structural
+      patterns. A structural-family composition discipline should precede
+      per-pattern refinement.
   - topic: selector_presentation
     candidates: [dropdown, searchable_dialog]
     reason: Belongs to Presentation Spec and Interaction Pattern.

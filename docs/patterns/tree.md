@@ -65,8 +65,9 @@ Expand 产生结构级 Capability IR 候选：
 - 确保 `parent_field` 为指向宿主自身的可空 `reference`；
 - 确保（或注入）反向 `collection`（默认名可解析）；
 - 将自引用关系标记为树边（非 `master_detail`）；
-- 注入结构不变量：无环、不得以自身为父、迁入不得指向子孙；并按 `root_mode` 投影单根或森林约束；
+- **投影校验意图**（非编译期保证）：无环、不得以自身为父、迁入不得指向子孙；并按 `root_mode` 投影单根或森林约束。这些全部是**运行时数据约束**，编译期只投影校验意图（具体检查属 Target）；
 - 投影可移植查询意图：`list_roots`、`list_children`、`subtree`（具体 SQL/CTE 属 Target）；
+- 投影动作意图：`move_node`（换父操作，含「迁入不得指向子孙」校验意图）；
 - 按实例参数投影删子策略。
 
 存储形态（邻接表 / 路径枚举 / nested set）是 Target 优化，BIR 侧以邻接表（`parent_field`）为规范形状；与语料和 Quote-to-Cash 一致。
@@ -132,6 +133,33 @@ patterns:
 
 `tree` 只提供可遍历的层级骨架。沿树向上继承可见性（SF-21）、按「组织相对角色」解析审批人（WD-22）属于交互规则，不在本 Expansion 内伪造权限或路由结果。
 
+### `move_node` 动作意图
+
+应用场景里写了「上移/下移、防止环路」，但 Expansion 的查询意图只有 `list_roots`/`list_children`/`subtree`，没有 `move_node`（换父）和兄弟重排的动作意图归属。`move_node` 是树节点维护的标准操作（Odoo 类目/合作伙伴层级、SF account hierarchy 的日常操作就是移动节点），它和「迁入不得指向子孙」的校验意图是一对，应一起投影。
+
+| 动作意图 | 语义 | 校验意图 |
+|----------|------|----------|
+| `move_node` | 将节点从一个父节点移到另一个父节点 | 迁入目标不得是该节点的子孙（防环） |
+| `reorder_siblings` | 兄弟节点重排（当 `sibling_order_field` 存在时） | 重排后兄弟序唯一且连续 |
+
+### `subtree` 查询意图升 Target MUST
+
+Odoo 用 `parent_store`（materialized path）解决深树子树查询，说明这是 Target 必然要做的物化。建议 `render_touches` 里把 `query_intents: subtree` 升为 Target MUST 键（而非 proposed），否则深树性能各 Target 漂移。`list_roots` / `list_children` 同理。
+
+### BOM 组合缝隙规则
+
+BOM = tree（结构）× master-detail（行属性）的说法合理，但「tree 节点上挂 master-detail 明细」的组合展开顺序没有写。建议 informative 组合顺序：
+
+1. **先展开 tree**：补全自反父子关系、标记树边、投影校验意图；
+2. **再展开 master-detail**：在 tree 节点上补全明细集合关系；
+3. **最后展开 crud**：为节点实体生成维护入口。
+
+这个顺序保证树边先于明细边被标记，避免 master-detail Expand 误将树边当作普通 collection。
+
+### 同级约束（unspecified）
+
+同级重名禁止、同级序唯一——低优先级，当前 unspecified。如未来有强语料证据，可升级为 proposed `sibling_unique_name: boolean` 参数。
+
 ## 尚未确定的语义
 
 - `max_depth` / 环检的编译期 vs 运行时检查分工；
@@ -148,14 +176,14 @@ patterns:
 |--------|------|
 | BIR 包络 | 父字段、`root_mode`、`on_delete_children`、可选深度/兄弟序；节点实例 ∈ 运行时 |
 | 核心 params | 父字段；`root_mode`；`on_delete_children`（均须显式） |
-| proposed / unspecified | max_depth 编译期 vs 运行时；闭包表属 Target |
+| proposed / unspecified | max_depth 编译期 vs 运行时；闭包表属 Target；同级约束（sibling unique name/order） |
 | Requires | 自反可空 reference；策略参数齐全 |
-| Expansion | 补自反边、无环校验意图、子树查询意图 |
-| Invariants | 无环、单父、根约束、迁入不环 |
-| Composition | ≠ master-detail；为 org-scope / approval 提供骨架，不伪造权限 |
-| render_touches | `relation_kinds: [self_reference_tree]`；`root_modes`；`delete_behaviors`；`query_intents` |
+| Expansion | 补自反边、**投影校验意图**（非注入不变量）、子树查询意图、`move_node` 动作意图 |
+| Invariants | 无环、单父、根约束、迁入不环（全部为运行时数据约束，编译期投影校验意图） |
+| Composition | ≠ master-detail；为 org-scope / approval 提供骨架，不伪造权限；BOM 组合 informative 顺序：tree → master-detail → crud |
+| render_touches | `relation_kinds: [self_reference_tree]`；`root_modes`；`delete_behaviors`（Kernel `on_delete` 统一枚举见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）；`query_intents`: list_roots / list_children / subtree（Target MUST）；`action_intents`: move_node / reorder_siblings |
 
-**写 schema 候选枚举：** `root_mode ∈ {forest, single_root}`；`on_delete_children ∈ {restrict, cascade, reparent}`。
+**写 schema 候选枚举：** `root_mode ∈ {forest, single_root}`；`on_delete_children ∈ {restrict, cascade, reparent}`（值域 ⊆ Kernel `delete_behavior`，见 [RFC-0013](../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)）。
 
 ## 追溯与实现状态
 
