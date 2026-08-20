@@ -18,14 +18,45 @@ intent: >-
 params:
   when:
     type: expression
+    required: false
+    description: >-
+      Predicate that must be true to enter the approval path.
+      Omitted ≡ always true (all records enter approval).
+  approver:
+    type: discriminated_union
     required: true
     description: >-
-      Predicate that must be true to enter the approval path. Omit → PAT-002.
-  approver_role:
-    type: role_id
-    required: true
+      Approval routing target. kind=role: global role (flat L2 routing).
+      kind=user_field: record field pointing to a user (e.g. owner.manager_id),
+      zero new dependencies, fully deterministic. Omit → PAT-002.
+    kinds:
+      - kind: role
+        fields:
+          role: { type: role_id }
+        evidence: [EN-23]
+      - kind: user_field
+        fields:
+          field: { type: field_name }
+        evidence: ["钉钉/飞书主管审批", SF manager, WD-22]
+  entry_action:
+    type: action_name
+    required: false
+    default: null
     description: >-
-      Global role used for Level-2 flat routing (candidate set). Omit → PAT-002.
+      Lifecycle transition action that triggers entry into approval.
+      When omitted, auto-identified as the unique edge where to==pending_state
+      and from!=pending_state; if not unique → PAT-002.
+  bypass_to:
+    type: object
+    required: false
+    default: null
+    description: >-
+      Where the host record goes when 'when' is false. Specifies the target
+      state and lifecycle action. Fixes the critical semantic hole where
+      threshold-based approval had no legal path when condition was false.
+    fields:
+      state: { type: state_name }
+      action: { type: action_name }
   freeze_on_submit:
     type: boolean
     required: true
@@ -53,6 +84,14 @@ params:
     description: >-
       Lifecycle transition action fired on reject. When omitted, resolve the
       unique lifecycle transition with action "reject".
+  on_recall:
+    type: action_name
+    required: false
+    default: null
+    description: >-
+      Lifecycle transition action fired after initiator recalls.
+      When omitted, resolve the unique lifecycle transition with action "recall"
+      (if it exists); host returns to draft or modeler-specified state.
   pending_state:
     type: state_name
     required: false
@@ -70,17 +109,24 @@ requires:
       op: pattern_present
       name: lifecycle
     diagnostic: PAT-003
-  - subject: params.when
+  - subject: params.approver
     constraint:
-      op: required_expression
-    diagnostic: PAT-002
-  - subject: params.approver_role
-    constraint:
-      op: required_non_empty_string
+      op: required
     diagnostic: PAT-002
   - subject: params.freeze_on_submit
     constraint:
       op: required_boolean
+    diagnostic: PAT-002
+  - subject: params.bypass_to
+    when: present
+    constraint:
+      op: bypass_to_resolves
+    diagnostic: PAT-002
+  - subject: params.on_recall
+    when: present
+    constraint:
+      op: lifecycle_action_exists
+      entity: host
     diagnostic: PAT-002
   - subject: params.on_approve
     when: present
@@ -101,10 +147,11 @@ requires:
     diagnostic: PAT-003
 
 render_touches:
-  actions: [approve, reject, submit]
+  actions: [submit, approve, reject, recall]
   predicates: [approval_when]
   freeze_behaviors: [update_denied_while_pending]
-  routing: [approver_role]
+  routing: [approver]
+  bypass: [bypass_to]
   semantic_paths:
     - capability_ir.entities[].approval
     - capability_ir.entities[].actions
@@ -119,13 +166,18 @@ expansion:
   idempotence_scope: same_input_fragment
   resolution:
     when: params.when
-    approver_role: params.approver_role
+    approver: params.approver
+    entry_action: >-
+      params.entry_action ??
+      unique_edge(host.lifecycle.transitions, to==pending_state, from!=pending_state)
+    bypass_to: params.bypass_to
     freeze_on_submit: params.freeze_on_submit
     pending_state: >-
       params.pending_state ??
       ( "pending_approval" if in host.lifecycle.states else error )
     on_approve: params.on_approve ?? unique_lifecycle_action(host, "approve")
     on_reject: params.on_reject ?? unique_lifecycle_action(host, "reject")
+    on_recall: params.on_recall ?? unique_lifecycle_action(host, "recall")
   operations:
     - op: assert_lifecycle_present
       entity: host
@@ -137,16 +189,30 @@ expansion:
 
     - op: project_approver_routing
       entity: host
-      kind: role
-      role: resolved.approver_role
+      approver: resolved.approver
+
+    - op: resolve_entry_action
+      entity: host
+      entry_action: resolved.entry_action
+
+    - op: project_bypass_to
+      when: resolved.bypass_to != null
+      entity: host
+      state: resolved.bypass_to.state
+      action: resolved.bypass_to.action
 
     - op: bind_lifecycle_actions
       approve: resolved.on_approve
       reject: resolved.on_reject
 
+    - op: resolve_recall
+      when: resolved.on_recall != null
+      entity: host
+      action: resolved.on_recall
+
     - op: inject_approval_actions
       entity: host
-      actions: [approve, reject]
+      actions: [approve, reject, recall]
 
     - op: project_freeze_on_submit
       when: params.freeze_on_submit == true
@@ -192,6 +258,10 @@ composition:
       effect: propose_auto_trail_on_approve_reject
       status: proposed_interaction
       evidence: [WD-25]
+    - with: notification
+      effect: propose_auto_notification_on_task_creation
+      status: proposed_interaction
+      evidence: [SN-35]
 
 proposed_params:
   steps:
@@ -199,7 +269,7 @@ proposed_params:
     required: false
     description: >-
       Linear approval chain (WD-20). Each step has id, optional when, and
-      approver. No cycles. Absent steps ≡ flat Level-2 approver_role.
+      approver. No cycles. Absent steps ≡ flat Level-2 approver.
     item:
       required: [id, approver]
       fields:
@@ -209,17 +279,13 @@ proposed_params:
         quorum:
           type: object
           fields:
-            mode: { type: enum, values: [any, all, count] }
+            mode: { type: enum, values: [any, all, count, ordered] }
             count: { type: integer }
         reject_policy: { type: enum, values: [any_reject, all_reject] }
   approver_ref:
-    description: Discriminated routing target (Level-3 candidate).
+    description: >-
+      L3 extension candidate (role and user_field promoted to L2 core).
     kinds:
-      - kind: role
-        fields: { role: role_id }
-        evidence: [EN-23]
-      - kind: user_field
-        fields: { field: field_name }
       - kind: org_relative
         fields:
           role: role_id
@@ -250,14 +316,16 @@ proposed_interactions:
     semantic: org_role_builtin_function_candidate
     status: proposed
     evidence: [WD-22, inventory-§3]
+  - with: notification
+    semantic: auto_propose_notification_on_task_creation
+    status: proposed
+    evidence: [SN-35]
 
 unspecified:
   - topic: multi_pending_state_mapping_during_chain
     reason: Default is single pending_approval for the whole chain.
   - topic: quorum_timeout_and_delegation
     reason: May relate to sla-escalation / assignment; not convergent enough.
-  - topic: auto_synthesize_bypass_transition_when_when_false
-    reason: Modeler must declare non-approval paths explicitly in lifecycle.
   - topic: full_bpf_step_vocabulary
     reason: WD-20 To-Do/Integration/etc. are observation candidates, not peers.
 
@@ -282,7 +350,7 @@ schema_extensions:
       optional:
         - approval:
             required: [when, pending_state, freeze_on_submit]
-            optional: [approver_role, steps, exclude_initiator]
+            optional: [approver, bypass_to, entry_action, on_recall, steps, exclude_initiator]
     # Runtime instance entities injected by Expand (names Target-local).
     runtime_entities:
       - name: ApprovalRun
@@ -316,14 +384,16 @@ examples:
       name: approval
       params:
         when: "grand_total > 50000"
-        approver_role: sales_manager
+        approver: { kind: role, role: sales_manager }
+        bypass_to: { state: sent, action: fast_track }
         freeze_on_submit: true
     expected_candidate_capability_ir:
       entity: Quote
       patterns: [lifecycle, approval]
       approval:
         when: "grand_total > 50000"
-        approver_role: sales_manager
+        approver: { kind: role, role: sales_manager }
+        bypass_to: { state: sent, action: fast_track }
         freeze_on_submit: true
         pending_state: pending_approval
         on_approve: approve
@@ -341,4 +411,4 @@ examples:
           states: [draft, pending, done]
       correct:
         lifecycle: { field: state, states: [...], initial: draft, transitions: [...] }
-        approval: { when: "...", approver_role: sales_manager, freeze_on_submit: true }
+        approval: { when: "...", approver: { kind: role, role: sales_manager }, freeze_on_submit: true }
