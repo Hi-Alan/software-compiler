@@ -48,8 +48,8 @@
 - 相对哪个实体（宿主自身或主从子实体）冻结哪些内容；
 - 标量走 inline，还是大块走不可变制品引用；
 - 在哪个 lifecycle 状态达成时固化；
-- 固化后普通 `update` 是否禁止改写（含引用字段）；
-- inline 取值是「固化字段当前值」还是「从目录价拉取」（标量本版只钉前者；制品 `capture` 为 proposal）；
+- 固化后普通 `update` 是否禁止改写（含引用字段）；行集是否封闭（`line_set`）；
+- inline 取值是「固化字段当前值」还是「从目录价/汇率拉取」（`captures` proposal；省略 captures 冻当时值）；制品 `capture` 为 proposal；
 - 重复大块如何去重而不破坏「旧单不漂移」；
 - 与 audit-log / ledger / Expression / document-flow 如何划界。
 
@@ -61,6 +61,8 @@
 |------|------|----------|
 | **inline** | 标量 / 小结构（单价、税率、短地址字段） | 值落在 `scope` 实体字段上，冻结后禁普通 update |
 | **artifact**（proposal） | 大块 / 可共享载荷（技术参数 JSON、服务条款 Markdown/PDF） | 行上只存**不可变制品引用**（hash 或 artifact id），正文在制品库按 hash 共享 |
+
+第三形态 **`captures`（proposal）**是 inline 的「拉取」变体：成交瞬间从主数据拉取标量写入行字段再冻（汇率/税率用例），见参数决议。
 
 ### Quote-to-Cash 蓝本（inline）
 
@@ -111,11 +113,13 @@ Pattern 声明挂在业务 Entity 上。`SalesOrder` 是参数蓝本（挂在头
 
 Expand 产生数据族 Capability IR 候选：
 
-- 校验 `fields` / `artifacts` 至少其一非空；`fields` 相对 `scope` 存在；`artifacts[].target_field` 在作用域实体上存在；
+- 校验 `fields` / `captures` / `artifacts` 至少其一非空；`fields` 相对 `scope` 存在；`captures[].target_field` / `artifacts[].target_field` 在作用域实体上存在；
+- 校验 `captures[].from` / `artifacts[].capture` 路径沿 relation 边静态可解析（不可解析 → `PAT-003`）；
 - 校验宿主有 [`lifecycle`](lifecycle.md) 且 `on_state.name` ∈ `states`；
-- 若有 `scope`：校验与宿主存在 `master_detail` 关系到该子实体；
-- 投影 snapshot 定义（inline 字段集、artifacts、触发状态、作用域）；
-- 在进入 `on_state.name` 的变迁成功后挂「固化当前值 / 捕获制品 + 之后禁止普通 update」意图；
+- 若有 `scope`：校验与宿主存在 `master_detail` 关系到该子实体；`line_set` 投影行集封闭意图；
+- 多实例字段交集诊断（见参数决议，`PAT-CONFLICT-001`）；
+- 投影 snapshot 定义（inline 字段集、captures、artifacts、触发状态、作用域、line_set）；
+- 在进入 `on_state.name` 的变迁成功后挂「固化当前值 / 拉取标量 / 捕获制品 + 之后禁止普通 update」意图；**固化与状态变迁 MUST 原子执行**（含 scope 全部行）——BIR 不表达事务（正确），该义务作为 Target MUST 契约投影（`freeze_behaviors: [snapshot_atomic]`），否则出现「状态已 confirmed 但行未冻」中间态；
 - **不**把冻结数值或条款正文写入 BIR；**不**生成账本桶、审计行或头表 Σ。
 
 ## 大块载荷与去重
@@ -161,18 +165,29 @@ Product.terms（可变）
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `on_state` | lifecycle_pin `{ kind: state, name: <symbol> }` | **是** | — | 宿主 lifecycle 进入该状态时固化（Q2C：`{ kind: state, name: confirmed }`） |
-| `fields` | Field name[] | 条件 | — | **inline** 冻结字段（相对 `scope`）；与 `artifacts` **至少其一**非空 |
-| `artifacts` | object[] | 条件 | — | **proposal**：大块载荷捕获列表；与 `fields` **至少其一**非空 |
+| `fields` | Field name[] | 条件 | — | **inline** 冻结字段（相对 `scope`）；与 `artifacts` / `captures` **至少其一**非空 |
+| `captures` | object[] | 条件 | — | **proposal，标量拉取形态**：`[{ target_field, from }]`——在 `on_state` 达成时从 `from`（如 `Product.list_price` / 汇率表）**拉取**写入 `target_field` 再冻结（汇率/税率「按哪天」用例；与 `artifacts.capture` 同构的标量版）。省略时 inline 默认冻结**当时已有值** |
+| `artifacts` | object[] | 条件 | — | **proposal**：大块载荷捕获列表；与 `fields` / `captures` **至少其一**非空 |
 | `scope` | Entity name | 否 | 宿主自身 | 主从子实体名；须与宿主有 `master_detail` 关系 |
+| `line_set` | enum | 否 | `frozen` | **proposal，行集封闭**：`frozen`（进入 `on_state` 后 scope 内**禁止新增/删除行**——Odoo 销售单确认即锁行集，是「锁价」之外的另一半冻结语义）\| `open`（只冻字段值，行集仍可增删）。仅当声明了 `scope` 时有意义 |
 
 #### `artifacts[]` 项（proposal）
 
 | 子字段 | 类型 | 必填 | 语义 |
 |--------|------|------|------|
 | `target_field` | Field name | **是** | 作用域实体上存放制品引用的字段 |
-| `capture` | path / field ref | **是** | 成交瞬间捕获源（如 `Product.tech_parameters`）；写入不可变制品后再绑引用 |
+| `capture` | path / field ref | **是** | 成交瞬间捕获源（如 `Product.tech_parameters`）；写入不可变制品后再绑引用。路径 MUST 沿 relation 边静态可解析（scope→…→源实体），不可解析 → `PAT-003` |
 
-`fields` 与 `artifacts` 皆空 → `PAT-002`。`on_state` 省略 → `PAT-002`。inline 字段或 `target_field` 在作用域实体上不存在 → `PAT-002`。宿主无 lifecycle，或 `on_state.name` ∉ `states` → `PAT-003`。`scope` 非宿主的 master-detail 子实体 → `PAT-003`。
+#### `captures[]` 项（proposal）
+
+| 子字段 | 类型 | 必填 | 语义 |
+|--------|------|------|------|
+| `target_field` | Field name | **是** | 作用域实体上承接拉取值的字段 |
+| `from` | path / field ref | **是** | 拉取源（如 `Product.list_price`、`ExchangeRate.rate`）；路径静态可解析要求同 artifacts（`PAT-003`） |
+
+`fields` / `captures` / `artifacts` 皆空 → `PAT-002`。`on_state` 省略 → `PAT-002`。inline 字段、`target_field` 在作用域实体上不存在 → `PAT-002`。宿主无 lifecycle，或 `on_state.name` ∉ `states` → `PAT-003`。`scope` 非宿主的 master-detail 子实体 → `PAT-003`。
+
+**多实例字段交集诊断（静态可判）：** 同一宿主多个 snapshot 实例的 `fields` ∪ `captures[].target_field` ∪ `artifacts[].target_field` 交集非空 → `PAT-CONFLICT-001`（拒绝；「后冻覆盖谁」无定义语义——同一字段确需多触发点时拆字段或合并实例）。
 
 ### `on_state` 校验
 
@@ -204,9 +219,10 @@ Product.terms（可变）
 | Expression × master-detail | 行字段交易时点副本 | 头表 `Σ line.*` 派生合计 |
 | [`audit-log`](audit-log.md) | 业务值 / 制品绑定冻结 | 谁何时改了什么；可记「绑了哪个 hash」，正文不在审计行 |
 | [`ledger`](ledger.md) | 拷贝字段或制品引用，非持续余额 | 流水 → 多桶余额真相源 |
-| `document-flow` | 单内字段/引用在状态点锁定 | A→B 派生 + 溯源；`preserve` 可拷贝同一 `*_ref`（同 hash），仍不是活链 |
+| `document-flow` | 单内字段/引用在状态点锁定 | A→B 派生 + 溯源。**顺序钉死（编译期 Composition 规则）：** `preserve` 拷贝的是**当时值**——A 已冻结则拷贝源即冻结值（含同一 `*_ref` hash，仍非活链）；B 自身的 snapshot 按 B 的 `on_state` **独立执行**，两者可并存。不存在「先 preserve 再按 B 重取」的第二语义 |
 | [`sequence`](sequence.md) | 锁业务字段 | 按掩码发业务号 |
-| [`approval`](approval.md) `freeze_on_submit` | 字段值 / 制品引用副本语义 | 提交后冻可编辑面，不是「成交副本」机制 |
+| [`approval`](approval.md) `freeze_on_submit` | 字段值 / 制品引用副本语义 | 提交后冻可编辑面，不是「成交副本」机制。**先后约束：** submit 在前、`on_state`（confirmed）在后时，中间态的字段改动只留 audit，不进快照（快照只认 `on_state` 达成瞬间的值） |
+| [`field-security`](field-security.md) | 交易时点副本 | 正交：冻结后的敏感价格字段读权仍受 FLS 约束（冻结不改变字段轴授权） |
 | versioning / G14 | 成交单绑定**当时制品** | 目录侧条款有效版本 / effective dating；不是「永远跟最新版」 |
 
 ## 实现方案对照
@@ -227,11 +243,11 @@ Product.terms（可变）
 | 要素 | `snapshot` 候选定义 |
 |---|---|
 | Name | `snapshot` |
-| Intent | 在 lifecycle 指定状态达成时，固化作用域上指定业务字段的交易时点副本（inline 与/或不可变制品引用） |
-| Params | `on_state`（lifecycle_pin）必填；`fields` 与 `artifacts` 至少其一；`scope` 可选 |
-| Requires | 宿主 Entity；lifecycle 含 `on_state.name`；字段 / `target_field` 在作用域存在；有 `scope` 时须 master-detail 子实体 |
-| Expansion | 投影 snapshot 定义；状态达成后固化当前值或捕获制品并禁止普通 update |
-| Invariants | 不把冻结值/正文写入 BIR；制品按 hash 不可变共享；不实现 Σ/账本/审计；冻结后禁普通 update |
+| Intent | 在 lifecycle 指定状态达成时，固化作用域上指定业务字段的交易时点副本（inline / 标量拉取 / 不可变制品引用），可选行集封闭 |
+| Params | `on_state`（lifecycle_pin）必填；`fields` / `captures` / `artifacts` 至少其一；`scope`、`line_set` 可选 |
+| Requires | 宿主 Entity；lifecycle 含 `on_state.name`；字段 / `target_field` 在作用域存在；capture 路径可解析；有 `scope` 时须 master-detail 子实体；多实例字段交集 → 拒绝 |
+| Expansion | 投影 snapshot 定义；状态达成后固化当前值 / 拉取标量 / 捕获制品并禁止普通 update；固化与变迁原子执行（Target MUST 契约） |
+| Invariants | 不把冻结值/正文写入 BIR；制品按 hash 不可变共享；不实现 Σ/账本/审计；冻结后禁普通 update；`line_set: frozen` 时禁增删行 |
 
 ### 与其它 Pattern
 
@@ -272,13 +288,13 @@ patterns:
 
 **正确方向：** 在行实体上保留单价字段，`scope: OrderLine`；目录价变更不回写已确认行。
 
-### 5. 标量目录价「自动拉取」当作 inline 必填语义
+### 5. 把「自动拉取目录价」当 inline 默认语义
 
 ```text
-# 本版不规定：进入 confirmed 时 Expand 必须从 Product.list_price 写入 unit_price
+# inline 默认：固化 OrderLine.unit_price 当时已有值，不自动从 Product 拉取
 ```
 
-**本版 inline：** 固化 `OrderLine.unit_price` **当时已有值**。大块 `artifacts.capture` 是 proposal 捕获源，与标量价目表拉取分开。
+**正确方向：** 需要「成交瞬间从主数据拉取」（汇率/税率/目录价）时用 **`captures`（proposal）** 显式声明 `{ target_field, from }`；未声明 captures 的 inline 字段冻当时值。拉取与「当时值」是两种显式形态，不得隐式混用。
 
 ### 6. 把冻结值或条款正文写进 BIR
 
@@ -300,12 +316,14 @@ OrderLine.terms_live → Product.service_terms
 ## 尚未确定的语义
 
 - 创建时即冻（无 lifecycle / `on_create`）是否作为第二触发形态；
-- 标量从 Product / 价目表 / 税率表**拉取**再写入行字段的正式参数（与 `artifacts.capture` 并列的 inline 形态）；
-- 与 `document-flow` 转单时 `preserve` 行价 / `*_ref` 的交互顺序（先拷贝还是先冻）；
+- `captures` 的正式 schema 细节（多源优先级、拉取失败行为——拉取源缺失时报错还是留空）；
+- **frozen 与 live 双列并存形态**（SF CPQ quoted line 双列：冻结成交价 + 保留 live 目录价对照；电商「改价监控」需求）——本版 inline 是原位冻结、无 live 字段，双列形态点名为设计决议待 RFC；
 - 小结构地址/税组：继续扁平 `fields` 列表，或另引入字段组打包语法；
 - 冻结后管理员纠错与作废重开的 Target 契约；
-- 同一宿主多个 snapshot 实例（不同 `scope` / 状态）的组合测试矩阵；
+- 同一宿主多个 snapshot 实例（不同 `scope` / 状态）的组合测试矩阵（字段交集已定拒绝诊断）；
 - 制品 hash 算法、压缩、无引用 GC、物理 COW——**纯 Target**，本 Pattern 只要求不可变 + 可按内容共享。
+
+（已收编：标量拉取升 `captures` proposal；与 document-flow 的 preserve 顺序已在划界表钉死。）
 
 ## Schema 前资料（核对）
 
@@ -313,16 +331,16 @@ OrderLine.terms_live → Product.service_terms
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `fields` / `scope` / `on_state`（lifecycle_pin）/ artifacts 形状；冻结值 ∈ 运行时 |
-| 核心 params | 触发态与冻结字段集；两档 inline / artifact |
-| proposed / unspecified | on_create；与 document-flow 顺序 |
-| Requires | `on_state.name` ∈ 宿主 lifecycle.states；scope 若有须 master-detail |
-| Expansion | 进入状态时冻结副作用意图 |
-| Invariants | ≠ Σ 聚合、≠ audit-log、≠ 活链 |
-| Composition | 钉 lifecycle；行 scope ↔ master-detail |
-| render_touches | `fields: [snapshot_frozen, snapshot_artifact_ref]` |
+| BIR 包络 | `fields` / `captures` / `scope` / `on_state`（lifecycle_pin）/ `line_set` / artifacts 形状；冻结值 ∈ 运行时 |
+| 核心 params | 触发态与冻结字段集；inline / captures / artifact 三形态 |
+| proposed / unspecified | captures schema 细节；on_create；frozen/live 双列；line_set 默认值复核 |
+| Requires | `on_state.name` ∈ 宿主 lifecycle.states；scope 若有须 master-detail；capture 路径可解析；多实例交集拒绝 |
+| Expansion | 进入状态时冻结副作用意图；固化原子性 Target MUST 契约 |
+| Invariants | ≠ Σ 聚合、≠ audit-log、≠ 活链；line_set frozen 禁增删行 |
+| Composition | 钉 lifecycle；行 scope ↔ master-detail；document-flow preserve 顺序钉死；approval 先后约束 |
+| render_touches | `fields: [snapshot_frozen, snapshot_artifact_ref]`；`freeze_behaviors: [snapshot_atomic]` |
 
-**写 schema 候选枚举：** `on_state: lifecycle_pin`（`name` ∈ states）；artifact 捕获模式枚举以 YAML 为准。
+**写 schema 候选枚举：** `on_state: lifecycle_pin`（`name` ∈ states）；`line_set ∈ {frozen, open}`（默认 frozen）；artifact 捕获模式枚举以 YAML 为准。
 
 ## 追溯与实现状态
 

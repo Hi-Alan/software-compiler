@@ -161,6 +161,21 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 | B7 | **FLS 不可读者不可写终态校验** | field-security × Target | 双层定价：编译期验 BIR 内子集关系；overlay 保存时拒绝破坏不变量的修改为 Target MUST 契约 |
 | B8 | **computed 字段绕过 FLS** | field-security × Expression | 最小禁令已进 Invariants（不得引用受约束字段除非显式继承约束，PAT-003）；完整 WD-32 派生形式化待 RFC |
 
+### 3.12 协作+数据族划界决议（审查 2026-08-19 · 已按分报告 05 落地 pattern 文档）
+
+| # | 事项 | 涉及 Pattern | 决议 |
+|---|------|-------------|------|
+| C1 | **「Expand 可提议」MAY 措辞** | audit-log × approval × assignment | 全部改确定性规则：approval/assignment 同挂 audit-log → MUST 合并动作事件（audit-log `merge_approval_events` 默认 true 可显式关）；同一 BIR 两次编译产出同一事件集 |
+| C2 | **append-only / 固化原子性义务** | audit-log / snapshot × Target | 「沉默排除」升显式义务键：render_touches 增 `freeze_behaviors: [audit_append_only]` 与 `[snapshot_atomic]`（后者=固化与状态变迁原子执行，含 scope 全部行） |
+| C3 | **运行时策略的显式排除** | assignment | 负载均衡 / 排班 / 组内再分派策略写进「不适合」非目标清单；BIR 只钉 `auto_assign` 触发面，策略枚举语义全部运行时执行（sequence posture 同款处理） |
+| C4 | **「创建人」解析** | assignment | 顺序冻结：created_by → owner-at-create → audit 首条 create；各 Target MUST 同序解析 |
+| C5 | **snapshot×document-flow 顺序** | snapshot × document-flow | 钉死：preserve 拷贝当时值（源已冻则拷贝源即冻结值）；目标单 snapshot 按其 on_state 独立执行，两者并存（两侧文档对称落地） |
+| C6 | **sequence×document-flow 取号时机** | sequence × document-flow | 取号遵循被派生方自己的 allocate_on（derive ≙ 目标 create）；计数器按目标宿主维度独立 |
+| C7 | **sequence×lifecycle 重入取号** | sequence × lifecycle | 正式号至多分配一次：field 空时才分配；同 action 多 transitions 重入不二次取号（幂等守卫） |
+| C8 | **reset×mask 日期粒度** | sequence | 静态诊断：reset≠never ⇒ mask 日期 token 覆盖该粒度（PAT-002）；overlay 保存时 Target 管理面 MUST 重验 |
+| C9 | **多 snapshot 实例字段交集** | snapshot | 交集非空 → PAT-CONFLICT-001 拒绝（后冻覆盖无定义语义） |
+| C10 | **state_change×lifecycle** | audit-log | Requires：events 含 state_change ⇒ 宿主有 lifecycle（PAT-003，静态可查） |
+
 ### 3.9 POEA / inventory 理论滞后
 
 | 滞后点 | 建议 |

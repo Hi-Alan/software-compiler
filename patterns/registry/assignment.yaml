@@ -66,6 +66,40 @@ params:
       tighten); tenant = admin overlay selects effective deny/allow (product
       only; embedded must use deny or allow). Omitted with claim enabled → deny.
       Without claim in actions, this param is N/A (must not silently enable claim).
+      Creator resolution order is FROZEN: created_by → owner-at-create →
+      audit-log first create (Targets MUST resolve in the same order; embedded
+      hard-lock semantics forbid three-way divergence across Targets).
+  auto_assign:
+    type: object
+    required: false
+    description: >-
+      Proposal: auto-assignment declaration. { trigger: create | update |
+      manual_only }. BIR pins only presence + trigger surface of automatic
+      assignment; optional strategy (manual | round_robin | least_loaded | ...)
+      is a closed enum whose SEMANTICS ARE ALL DECLARED RUNTIME-EXECUTED
+      (same posture treatment as sequence: BIR pins shape, runtime executes).
+      SN Assignment Rule running on insert = trigger create. Load balancing,
+      shift/availability calendars and intra-group re-dispatch strategies are
+      runtime policy, never BIR.
+    properties:
+      trigger:
+        type: enum
+        values: [create, update, manual_only]
+        required: true
+      strategy:
+        type: enum
+        values: [manual, round_robin, least_loaded]
+        required: false
+        description: Closed enum; execution semantics all runtime.
+  requires_assigned_before:
+    type: action_list
+    required: false
+    description: >-
+      Proposal: mandatory-assignment guard. Listed lifecycle actions MUST NOT
+      execute while the assignee slot is empty (conjunction with lifecycle
+      guards). "Must be assigned before Resolve" is ITSM convention (SN
+      Incident; SF case requires owner before close). Actions must appear in
+      host lifecycle transitions → PAT-003.
 
 requires:
   - subject: host
@@ -95,6 +129,10 @@ requires:
     constraint:
       op: forbid_tenant_when_config_posture_embedded
     diagnostic: PAT-002
+  - subject: params.requires_assigned_before
+    constraint:
+      op: actions_in_host_lifecycle_transitions_if_present
+    diagnostic: PAT-003
 
 render_touches:
   fields: [assignment_actions]
@@ -128,6 +166,14 @@ expansion:
       entity: host
       actions: resolved.actions
       note: Vocabulary for rbac; does not grant by itself.
+    - op: project_auto_assign_trigger
+      when: "params.auto_assign != null"
+      trigger: "params.auto_assign.trigger"
+      note: BIR pins trigger surface only; strategy execution is runtime.
+    - op: project_mandatory_assignment_guard
+      when: "params.requires_assigned_before != null"
+      actions: params.requires_assigned_before
+      note: Conjunction with lifecycle guards; slot MUST be non-empty before action.
     - op: project_assignment_ui_optional
       intent: [assign_reassign_workbench]
       target_defined: true
@@ -140,6 +186,21 @@ invariants:
   - op: does_not_declare_heterogeneous_role_dictionary
   - op: claim_own_created_is_bir_policy_when_claim_enabled
   - op: claim_own_created_does_not_enable_claim_alone
+  - op: claim_single_slot_first_writer_wins
+    description: >-
+      Concurrent claims on a multiplicity-single slot resolve first-come
+      first-served — first write succeeds, the rest conflict (SN group claim
+      convention). Runtime concurrency, but the behavior contract is declared
+      here so Targets do not diverge.
+  - op: creator_resolution_order_frozen
+    description: >-
+      Creator resolves created_by → owner-at-create → audit-log first create.
+      Order frozen (not open); Targets MUST resolve identically.
+  - op: runtime_policy_exclusions
+    description: >-
+      Load balancing, shift/availability calendars and intra-group re-dispatch
+      strategies (round-robin/least-active/skill routing) are runtime policy,
+      explicitly out of BIR — declared non-goal, not silent exclusion.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -153,8 +214,9 @@ composition:
     - with: stakeholder
       effect: >-
           orthogonal_homogeneous_slot_vs_named_roles;
-          may_compose_assign_into_role_subject
-      evidence: [SRA, DL-33]
+          may_compose_assign_into_role_subject;
+          shared_runtime_group_table
+      evidence: [SRA, DL-33, SN-32]
     - with: approval
       effect: >-
           orthogonal_routing_is_not_assignment;
@@ -163,8 +225,14 @@ composition:
     - with: rbac
       effect: assign_reassign_claim_enter_action_vocabulary
     - with: audit-log
-      effect: propose_merge_assign_claim_actions_into_trail
+      effect: must_merge_assign_reassign_claim_into_trail_events
+      status: specified_deterministic
+    - with: lifecycle
+      effect: requires_assigned_before_conjoins_lifecycle_guards
       status: proposed_interaction
+    - with: notification
+      effect: assign_claim_events_feed_recipient_notifications
+      note: Assignment produces events; notification body belongs to notification family (EN-25).
 
 proposed_interactions:
   - with: ownership
@@ -193,13 +261,19 @@ proposed_interactions:
 unspecified:
   - topic: assignment_rule_dsl
     evidence: [SN-32]
-    reason: Full conditional rule table and admin overlay.
-  - topic: creator_field_resolution
-    evidence: [SA-26, WD-24]
     reason: >-
-      Formal creator field name / order (created_by vs owner-at-create vs
-      audit first create). Tri-state claim_own_created is locked; only
-      resolution of "creator" remains open.
+      Full conditional rule table and admin overlay. The when clause MUST wait
+      for the global predicate language (OD-41 single restricted language;
+      RFC-0012 family) — a private DSL would break closed declarative
+      vocabulary discipline (SN-21 negative lesson). Stays extension candidate.
+  - topic: auto_assign_strategy_set
+    reason: >-
+      Complete closed strategy enum (round_robin / least_loaded /
+      skill_based...) and per-strategy Target contracts. Trigger surface is
+      pinned by auto_assign; execution is runtime.
+  - topic: reassignment_justification
+    reason: >-
+      Compliance scenarios recording transfer reason; consumed with audit-log.
   - topic: multi_storage_shape
     evidence: [DL-33]
     reason: >-
@@ -218,7 +292,9 @@ diagnostics:
     condition: mode_or_field_missing_or_tenant_under_embedded
   - code: PAT-003
     severity: error
-    condition: field_invalid_or_ownership_misaligned
+    condition: >-
+      field_invalid_or_ownership_misaligned_or_requires_assigned_before_
+      action_not_in_lifecycle
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -230,7 +306,9 @@ schema_extensions:
       optional:
         - assignment:
             required: [mode, field]
-            optional: [group_field, allow_group, multiplicity, actions, claim_own_created]
+            optional: >-
+              [group_field, allow_group, multiplicity, actions,
+              claim_own_created, auto_assign, requires_assigned_before]
         - actions:
             may_include: [assign, reassign, claim]
 
@@ -328,6 +406,24 @@ examples:
       assignment:
         claim_own_created: tenant
       note: Admin overlay selects effective deny or allow at runtime.
+
+  - name: auto_assign_on_create_sn32
+    note: >-
+      SN Assignment Rule runs on insert: BIR pins presence + trigger surface;
+      strategy execution (round_robin etc.) stays runtime. Mandatory
+      assignment before Resolve conjoins lifecycle guards.
+    instance:
+      name: assignment
+      params:
+        mode: assignee_field
+        field: assignee
+        auto_assign: { trigger: create, strategy: round_robin }
+        requires_assigned_before: [resolve]
+    expected_candidate_capability_ir:
+      assignment:
+        auto_assign: { trigger: create, strategy: round_robin }
+        requires_assigned_before: [resolve]
+      note: Guard projects as lifecycle conjunction intent; strategy is runtime.
 
   - name: not_grant_via_assignment_alone
     note: Assignment without ownership does not grant read.

@@ -53,6 +53,19 @@ params:
       created (default; omit OK). { kind: action, name: <X> } — allocate when
       that lifecycle transition action succeeds; host MUST declare lifecycle
       and name MUST appear in transitions[].action.
+  gap_tolerance:
+    type: enum
+    required: false
+    values: [gaps_allowed, strict_no_gap]
+    default: gaps_allowed
+    description: >-
+      Proposal, compliance declaration slot. gaps_allowed = buffered,
+      high-throughput, holes permitted. strict_no_gap = serialized gapless
+      numbering (Italian/Spanish jurisdictions legally require contiguous
+      invoice numbers; SAP number ranges split buffered vs no-gap). BIR pins
+      WHETHER gapless is required; the MECHANISM (buffering/locking strategy)
+      stays Target — otherwise the compiler cannot constrain Target selection
+      for compliance products.
   floor:
     type: object
     required: false
@@ -97,6 +110,17 @@ requires:
       op: enum_if_present
       values: [never, yearly, monthly, daily]
     diagnostic: PAT-002
+  - subject: params.mask
+    when: "params.reset != never"
+    constraint:
+      op: mask_date_tokens_cover_reset_granularity
+    diagnostic: PAT-002
+    note: >-
+      Static consistency check: yearly ⇒ mask contains {YYYY} or {YY};
+      monthly ⇒ year token + {MM}; daily ⇒ year + month + {DD}. Missing
+      coverage → cross-period number collision (Odoo date-segmented prefixes
+      and ERPNext .YYYY./.MM. conventions as evidence). Also re-validated by
+      the Target admin surface when overlay changes mask/reset.
   - subject: params.allocate_on.name
     when: is_action_form
     constraint:
@@ -138,6 +162,12 @@ expansion:
       product: "clamp(floor ∪ tenant_overlay ∪ recommend?, ceiling?)"
       embedded: "BIR mask/reset (and floor if present); no overlay pipeline"
       see: theory/BM-SPEC.md §1.5
+      note: >-
+        Boundary (trimmed): compile-time validates ONLY the BIR recommend
+        seeds against floor/ceiling; the clamp happens when a tenant admin
+        saves overlay config, so overlay validation is a render_touches /
+        Target admin-surface MUST obligation, NOT a compile-time action (the
+        compiler does not promise to catch runtime misconfiguration).
   operations:
     - op: resolve_config_posture_and_admin
       entity: host
@@ -160,6 +190,13 @@ expansion:
       when: resolved.allocate_on.name
       hook: lifecycle_action
       action: resolved.allocate_on.name
+      guard: field_is_empty
+      note: >-
+        Allocate-at-most-once: allocation fires only when the number field is
+        empty. When the same action name appears on several transitions
+        (draft→validated, reopened→validated both named validate), re-entry
+        MUST NOT re-allocate. Static projection of the guard; atomicity at
+        runtime is Target-guaranteed.
     - op: forbid_plain_update_of_number_field
       field: resolved.field
       after: allocated
@@ -170,12 +207,14 @@ expansion:
 
 invariants:
   - op: allocated_number_not_writable_via_crud_update
+  - op: formal_number_allocated_at_most_once
   - op: does_not_encode_counter_state_in_bir
   - op: does_not_encode_tenant_final_mask_table
     when: "config_posture == product"
   - op: unique_sequence_field_per_host
   - op: allocate_on_action_requires_lifecycle
   - op: allocate_on_not_tenant_overridable
+  - op: reset_granularity_covered_by_mask_date_tokens
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -190,10 +229,17 @@ composition:
       see: docs/patterns/sequence.md
     - with: audit-log
       effect: orthogonal_may_trail_allocation_event
+      note: Symmetric with audit-log include_actions mention.
     - with: snapshot
       effect: orthogonal_snapshot_is_business_freeze_not_numbering
     - with: document-flow
       effect: orthogonal_each_doc_may_own_sequence
+      note: >-
+        Allocation timing follows the DERIVED doc's own allocate_on: with
+        allocate_on create, the derive action creates B and allocates at that
+        moment (derive ≙ B's create); with allocate_on action, B waits for
+        its own transition. Counters are keyed per B host — no "follow source
+        number range" semantics.
     - with: versioning
       effect: orthogonal_amend_suffix_not_sequence
       evidence: [EN-22]
@@ -226,15 +272,35 @@ unspecified:
   - topic: multi_company_independent_sequences
     reason: >-
       Dimension key shape (tenant, company, sequence_key) → counter. Principle
-      fixed: runtime bucketing, not BIR fork per company.
+      fixed: runtime bucketing, not BIR fork per company. Sequence SELECTION
+      KEY (choosing a series per company/business line, ERPNext naming-series
+      multi-row selection) is named here together.
+  - topic: fiscal_year_reset
+    reason: >-
+      reset is calendar-period based; fiscal-year variants (SAP fiscal year
+      variant, Odoo date-range sequences) need at least a reserved {FY} token
+      or reset: fiscal_yearly candidate.
+  - topic: timezone_attribution
+    reason: >-
+      Which timezone {YYYY}/{MM}/{DD} and reset boundaries follow (tenant tz
+      vs UTC; Odoo per-company timezone convention) — static envelope or
+      Target contract, unpinned this version.
+  - topic: cancelled_number_disposition
+    reason: >-
+      Whether cancelled documents leave holes or reuse numbers; some tax
+      jurisdictions legally require no-reuse with explainable holes (SAP
+      invoice-gap community threads).
   - topic: floor_ceiling_admin_formal_schema
     reason: >-
       Proposal params; Q2C still uses flat mask/reset as recommend under
-      product.
+      product. Compile-time validates seeds only; overlay validation is a
+      Target admin-surface obligation.
   - topic: config_posture_root_schema
     reason: Formal BIR root field vs Target default priority (same slot as FLS / X7).
   - topic: concurrency_and_gaps
-    reason: Locking / skip-allowed guarantees are Target-level.
+    reason: >-
+      Locking / skip-allowed guarantees are Target-level (gap_tolerance
+      provides the declaration slot; mechanism stays Target).
   - topic: en07_non_naming_series_modes
     evidence: [EN-07]
     reason: Field-value naming, Prompt, and format modes not in this draft.
@@ -247,7 +313,9 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: params_invalid_or_mask_token_unknown
+    condition: >-
+      params_invalid_or_mask_token_unknown_or_reset_granularity_uncovered_
+      by_mask_date_tokens
   - code: PAT-003
     severity: error
     condition: host_field_or_allocate_on_lifecycle_requirements_not_satisfied
@@ -266,10 +334,11 @@ schema_extensions:
         - sequence:
             # One entry per sequence instance; keyed or listed by field.
             required: [field, mask, reset, allocate_on]
-            optional: [floor, ceiling, admin]
+            optional: [gap_tolerance, floor, ceiling, admin]
             note: >-
               Under product, mask/reset stored as recommend seeds; field and
-              allocate_on are envelope.
+              allocate_on are envelope. gap_tolerance is the compliance
+              declaration slot (mechanism stays Target).
             q2c_example:
               field: quote_number
               mask: "QT-{YYYY}-{SEQ:5}"  # recommend
@@ -397,6 +466,33 @@ examples:
       incorrect:
         mask: "QT-{UUID}"
       diagnostic: PAT-002
+
+  - name: not_reset_granularity_uncovered
+    note: >-
+      Monthly reset without a month token in the mask collides across months
+      (static, machine-checkable).
+    non_example:
+      incorrect:
+        mask: "QT-{YYYY}-{SEQ:5}"
+        reset: monthly
+      diagnostic: PAT-002
+      correct_direction: "mask QT-{YYYY}{MM}-{SEQ:5}, or change reset granularity"
+
+  - name: gapless_invoice_compliance
+    note: >-
+      Jurisdictions requiring contiguous invoice numbers declare strict_no_gap;
+      mechanism (serialization vs buffering) stays Target.
+    instance:
+      name: sequence
+      params:
+        field: ref
+        mask: "FA{YYYY}-{SEQ:6}"
+        reset: yearly
+        gap_tolerance: strict_no_gap
+    expected_candidate_capability_ir:
+      sequence:
+        field: ref
+        gap_tolerance: strict_no_gap
 
   - name: not_fork_bir_for_tenant_mask
     note: >-

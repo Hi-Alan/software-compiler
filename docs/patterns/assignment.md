@@ -23,7 +23,8 @@
 - 审批批给谁——那是 [`approval`](approval.md) 路由；
 - 本部门可见——那是 [`org-scope`](org-scope.md)；
 - 单条例外分享——那是 [`sharing`](sharing.md)；
-- 派单 UI / 工作台本身——属 Target。
+- 派单 UI / 工作台本身——属 Target；
+- **负载均衡 / 排班 / 组内再分派策略**（round-robin、least-active、技能路由、可用性日历）——全部属**运行时策略**，BIR 只钉「有无自动分派与触发面」（`auto_assign`，见参数决议），不钉策略执行（SN skill-based routing / Omni-Channel 均为平台运行时配置）。
 
 **易混句：** ownership = **谁有属主权（grant）**；assignment = **如何把人派到同质槽上（动作 / 规则）**；stakeholder = **实例上具名岗位**。assignment 可写 `owner` / `assignee`，但不替代 ownership grant，也不承载岗位字典。
 
@@ -45,7 +46,8 @@
 - 是否支持组 / 队列；
 - 注入哪些动作名（assign / reassign；claim 为扩展）；
 - **创建人能否认领自己的单**（BIR 三态，见下）；
-- 与 ownership、stakeholder、approval、rbac、audit-log 如何划界与组合。
+- 有无自动分派及触发面（`auto_assign`），必派校验（`requires_assigned_before`）；
+- 与 ownership、stakeholder、approval、rbac、audit-log、lifecycle、notification 如何划界与组合。
 
 ## 解决方案
 
@@ -104,7 +106,8 @@ Expand 产生协作级 Capability IR 候选：
 - 解析 `multiplicity`（默认 `single`）；
 - 注入动作 `assign` / `reassign`（及显式列出的 `claim`）；
 - 解析 `claim_own_created`（启用 claim 时；默认 `deny`）；
-- **不**注入记录级 grant；**不**定义审批候选人；**不**生成派单 UI；**不**声明异质岗位字典。
+- 解析 `auto_assign`（有则投影触发面；策略执行归运行时）与 `requires_assigned_before`（投影为 lifecycle guard 合取意图）；
+- **不**注入记录级 grant；**不**定义审批候选人；**不**生成派单 UI；**不**声明异质岗位字典；**不**执行负载均衡/排班策略。
 
 ## 参数决议
 
@@ -117,6 +120,8 @@ Expand 产生协作级 Capability IR 候选：
 | `multiplicity` | enum | 否 | **`single`** | 同质受派基数：`single` \| `multi`（BIR 规定；≠ 多属主 grant） |
 | `actions` | action[] | 否 | `[assign, reassign]` | 注入动作词汇；含 `claim` 时启用认领 |
 | `claim_own_created` | enum | 否* | **`deny`** | 创建人能否 claim 本单：`deny` \| `allow` \| `tenant`（见下节） |
+| `auto_assign` | object | 否 | — | **proposal**：自动分派声明——`{ trigger: create \| update \| manual_only }`；BIR 只钉「有无自动分派与触发面」，具体策略（可选 `strategy: manual \| round_robin \| least_loaded \| …` 封闭枚举）**语义全部声明为运行时执行**（sequence posture 同款处理：BIR 钉形状、运行时执行）；SN Assignment Rule 在 insert 时运行即 `trigger: create` |
+| `requires_assigned_before` | action[] | 否 | — | **proposal**：必派校验——所列 lifecycle 动作执行前受派槽 MUST 非空（与 [`lifecycle`](lifecycle.md) guard 合取）；「Resolve 前必须已分派」是 ITSM 通例；action 不在宿主 lifecycle transitions → `PAT-003` |
 
 \* 仅当 `actions` 含 `claim` 时适用；未启用 claim 时忽略本参数（不得靠它暗开 claim）。省略且已启用 claim → **`deny`**。
 
@@ -138,6 +143,7 @@ Expand 产生协作级 Capability IR 候选：
 
 - 执行者**把自己**写入受派槽；与 assign/reassign（指定别人）相对。
 - 须显式列入 `actions`（默认不含）；证据候选 SA-26。
+- **并发语义（Target MUST 契约）：** `multiplicity: single` 槽上多人同时 claim，**先到先得**——首个成功写入，其余冲突失败（SN group claim 惯例）。属运行时并发，但行为口径由本 Pattern 声明为 Target 契约，不得各自解释。
 
 ### `claim_own_created` 三态（已锁定）
 
@@ -159,15 +165,17 @@ claim_own_created: tenant
 # config_posture: product
 ```
 
-「创建人」解析候选（informative，字段名未冻结）：`created_by` / 创建时的 `owner` / audit-log 首条 create 执行者。
+**「创建人」解析顺序（已冻结）：** `created_by`（优先；Kernel 系统字段归属定案后即唯一来源）→ 创建时的 `owner` → audit-log 首条 create 执行者。解析顺序冻结、**不再开放**——embedded 硬锁语义下若三义并存，不同 Target 会出现可观察差异；各 Target MUST 按同一顺序解析，conformance 方可复现。
 
 ## 与其它 Pattern
 
 - **[`ownership`](ownership.md)：** 槽可共用；assignment 改槽值，ownership 解释 grant。
-- **[`stakeholder`](stakeholder.md)：** 异质岗位字典与任命边；assignment 只管同质槽 + 动作，可组合写入某 `role_code` 的 subject。
+- **[`stakeholder`](stakeholder.md)：** 异质岗位字典与任命边；assignment 只管同质槽 + 动作，可组合写入某 `role_code` 的 subject。受派组（`allow_group`）与 stakeholder `subject_types: group` 共用同一运行时组表（单一 group 词汇，RFC-0013 §6.3）。
 - **[`approval`](approval.md)：** 路由候选人 ≠ 受派人；SoD 对称物为 `exclude_initiator` ↔ `claim_own_created`。
 - **[`rbac`](rbac.md)：** 谁可执行 assign / reassign / claim。
-- **[`audit-log`](audit-log.md)：** Expand 可提议将派单/认领动作并入 trail 事件。
+- **[`audit-log`](audit-log.md)：** 同挂时 **MUST** 合并派单/认领动作（assign/reassign/claim）进 trail 事件——确定性规则，与 audit-log 侧对称（消除旧版「可提议」MAY 措辞）。
+- **[`lifecycle`](lifecycle.md)：** `requires_assigned_before` 与 lifecycle guard 合取（必派校验）。
+- **[`notification`](notification.md)：** 派单/认领/转交事件是被派人通知的来源面（EN-25 同条证据含 Email Alert）；通知本体属通知族，本 Pattern 只产事件。
 - **[`org-scope`](org-scope.md) / [`sharing`](sharing.md)：** 记录可见轴；不是派单。
 - **[SRA](../../theory/SRA.md)：** 同质 `multiplicity` 由本 Pattern；异质岗位 BIR 用 stakeholder，实现**可**选 SRA L2。
 
@@ -189,16 +197,17 @@ claim_own_created: tenant
 |---|---|
 | Name | `assignment` |
 | Intent | 为宿主提供派单 / 转交 /（可选）认领动作与**同质**受派槽 |
-| Params | **必选** `mode`、`field`；可选 `group_field` / `allow_group` / `multiplicity` / `actions` / `claim_own_created` |
-| Requires | 宿主 Entity；字段可解析；`reassign_owner` 时与 ownership 可对齐 |
-| Expansion | 校验槽；解析 multiplicity；注入动作；解析 claim_own_created；不注入 grant |
-| Invariants | 不替代 ownership grant；不充当审批路由；不声明异质岗位；不把当前受派人写进 BIR；claim 自领策略由 BIR 三态规定 |
+| Params | **必选** `mode`、`field`；可选 `group_field` / `allow_group` / `multiplicity` / `actions` / `claim_own_created` / `auto_assign` / `requires_assigned_before` |
+| Requires | 宿主 Entity；字段可解析；`reassign_owner` 时与 ownership 可对齐；`requires_assigned_before` 动作 ∈ lifecycle |
+| Expansion | 校验槽；解析 multiplicity；注入动作；解析 claim_own_created / auto_assign / 必派校验；不注入 grant |
+| Invariants | 不替代 ownership grant；不充当审批路由；不声明异质岗位；不把当前受派人写进 BIR；claim 自领策略由 BIR 三态规定；claim 并发先到先得（Target 契约）；不执行负载均衡/排班/组内再分派策略 |
 
 ## 扩展候选
 
 | 题 | 证据 | 候选 |
 |---|---|---|
-| 条件派单规则 | SN-32 | `rules: [{ when, assign_to }]`；product 下成员可 overlay |
+| 条件派单规则 | SN-32 | `rules: [{ when, assign_to }]`；product 下成员可 overlay。**`when` MUST 等全局谓词语言定案后再入库**（OD-41 单一受限语言结论第三次复现；私造 DSL 会破坏封闭声明式词汇纪律，SN-21 反面教训），本版保持扩展候选 |
+| 转交原因（reassignment justification） | SN/SF 转交表单惯例 | 合规场景记录转交理由；与 audit-log 组合消费 |
 | `multi` 存储形状 | DL-33 | 集合字段 vs 中间表——Expand/Target 未冻；**是否 multi** 已由 `multiplicity` 锁定 |
 | 组 / 队列属主 | SF-06 | `allow_group: true` + ownership target 扩展 |
 
@@ -258,10 +267,12 @@ assignment:
 
 ## 尚未确定的语义
 
-- 条件规则 DSL 与 admin overlay（SN-32 完整形态）；
-- **创建人**正式字段名 / 解析顺序（`created_by` vs owner-at-create vs audit）；
+- 条件规则 DSL 与 admin overlay（SN-32 完整形态；`when` 待全局谓词语言定案）；
+- `auto_assign` 的策略枚举完整集与各策略的 Target 契约（round_robin / least_loaded / skill_based…）；
 - `multiplicity: multi` 的具体存储 DSL（集合字段 vs 中间表）；
 - 与组织调岗导致受派失效的审计。
+
+（「创建人」解析顺序已冻结，见上文认领小节。）
 
 ## Schema 前资料（核对）
 
@@ -269,16 +280,16 @@ assignment:
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `mode` / 字段 / multiplicity / claim_own_created；当前受派人 ∈ 运行时 |
-| 核心 params | `mode`、`field`；`allow_group`；`multiplicity`；`claim_own_created` |
-| proposed / unspecified | 条件派单 DSL；multi 存储形态 |
-| Requires | 字段合法；与 ownership 单槽冲突时 `PAT-003` |
-| Expansion | 注入 assign/reassign（claim 扩展）动作意图 |
-| Invariants | ≠ stakeholder 异质岗；不替代 ownership grant |
-| Composition | 可写 owner 槽；SoD 与 claim_own_created |
+| BIR 包络 | `mode` / 字段 / multiplicity / claim_own_created / auto_assign / requires_assigned_before；当前受派人 ∈ 运行时 |
+| 核心 params | `mode`、`field`；`allow_group`；`multiplicity`；`claim_own_created`；`auto_assign`（proposal） |
+| proposed / unspecified | 条件派单 DSL（待谓词语言）；multi 存储形态；auto_assign 策略集 |
+| Requires | 字段合法；与 ownership 单槽冲突时 `PAT-003`；requires_assigned_before 动作 ∈ lifecycle |
+| Expansion | 注入 assign/reassign（claim 扩展）动作意图；投影 auto_assign 触发面与必派校验 |
+| Invariants | ≠ stakeholder 异质岗；不替代 ownership grant；claim 先到先得；不做负载均衡 |
+| Composition | 可写 owner 槽；SoD 与 claim_own_created；与 audit-log MUST 合并事件；与 notification 事件供给 |
 | render_touches | `fields: [assignment_actions]` |
 
-**写 schema 候选枚举：** `mode ∈ {reassign_owner, assignee_field}`；`multiplicity ∈ {single, multi}`；`claim_own_created ∈ {deny, allow, tenant}`。
+**写 schema 候选枚举：** `mode ∈ {reassign_owner, assignee_field}`；`multiplicity ∈ {single, multi}`；`claim_own_created ∈ {deny, allow, tenant}`；`auto_assign.trigger ∈ {create, update, manual_only}`。
 
 ## 追溯与实现状态
 

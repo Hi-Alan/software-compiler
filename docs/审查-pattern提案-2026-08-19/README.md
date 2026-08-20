@@ -19,7 +19,8 @@
 ### P0（结构性/纪律级，修改代价小）
 
 - [ ] lifecycle×approval 分叉缝：显式 `bypass_to` + 提交动作绑定判据 + 唯一性措辞消歧（主报告 S1）
-- [ ] 「Expand 可提议」MAY 措辞改确定性规则（audit-log / assignment，主报告 S3）
+- [x] 「Expand 可提议」MAY 措辞改确定性规则（audit-log / assignment，主报告 S3）
+  - 落地（2026-08-20，协作+数据族）：approval/assignment 同挂 audit-log → MUST 合并动作事件；audit-log 新增 `merge_approval_events`（默认 true，显式 false 关闭）；两侧 registry composition 改 `specified_deterministic`
 - [ ] lookup 正文剔除 Laravel/HTTP 实现泄漏（分报告 01 §3.2-1）
 - [x] 权限谓词子集横切 RFC 立项 → [RFC-0012](../../rfcs/RFC-0012-permission-predicate-subset.md)（`draft`，待 review → accepted）
 
@@ -30,9 +31,11 @@
 - [x] 统一 lifecycle「钉子」参数形状 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.2（`draft`）
 - [ ] 静态诊断批量补位：reset×mask 一致性、传导图无环、L3-P↔L3-C 全局断言、FLS 引用禁令、match_on 唯一性、events×lifecycle、allocate_on 幂等、多 snapshot 实例交集（主报告 S4，共七条以上）
   - 进展（2026-08-20，权限族B）：传导图无环 / L3-P↔L3-C 全局断言 / FLS computed 引用禁令三条已落 pattern 文档 + registry（permission-propagation.md、field-security.md；机器 Validate 实现待统一波次）
+  - 进展（2026-08-20，协作+数据族）：reset×mask 日期粒度（PAT-002）/ events 含 state_change×无 lifecycle（PAT-003）/ allocate_on 至多分配一次幂等守卫 / 多 snapshot 实例字段交集（PAT-CONFLICT-001）四条已落 sequence.md、audit-log.md、snapshot.md + registry
 - [ ] approval L2 增补：`user_field` 路由、`recall`、`when` 缺省恒真、`empty_candidates`、`reject_to`（分报告 02）
 - [ ] org-scope 核心改 scope 封闭枚举 + `include_subtree` 闭包钉死（分报告 03）
 - [ ] sequence `gap_tolerance` 合规位；multi-company 共享粒度决议；import-export dry-run/引用解析 MUST 面（分报告 05/06）
+  - 进展（2026-08-20，协作+数据族）：`gap_tolerance ∈ {gaps_allowed, strict_no_gap}` 已落 sequence.md + registry（机制留 Target）；财年/时区/取消号/序列选择键入 Unspecified。multi-company / import-export 待后续
 - [ ] 裁决 RFC-0009 共享表形状矛盾并修 §6.1「两型 MUST」表述（分报告 03）
 
 ### P2（表达面扩展）
@@ -41,7 +44,9 @@
   - 进展（2026-08-20，权限族B）：stakeholder / permission-propagation 两处已按 RFC-0013 draft 口径同步（group 主体、assignee 约定码）；ownership 亦已先行同步
 - [ ] permission-propagation 多源列表化、子→父只读；stakeholder `edge_override`；crud 系统字段/查询面挂点；master-detail `reparentable`；tree move_node；snapshot `line_set`/`captures`；document-flow `allow_rederive`/`source_gate`；audit-log `fields`/`retention`/`view` 事件
   - 进展（2026-08-20，权限族B）：propagation 多源列表化 + 子→父只读 + via 可空语义、stakeholder `edge_override`（岗位默认 grant + 边级收紧）已落两份 pattern 文档 + registry
+  - 进展（2026-08-20，协作+数据族）：snapshot `line_set`（行集封闭，默认 frozen）+ `captures`（标量拉取升 proposal，汇率用例）、audit-log `fields`（字段过滤）/ `retention`（保留期包络）/ `view`、`restore` 预留事件、assignment `auto_assign` 触发面 + `requires_assigned_before` 必派校验已落四份 pattern 文档 + registry
 - [ ] Target 义务键族（render_touches 扩展）+ conformance 求值口径声明（主报告 S5）
+  - 进展（2026-08-20，协作+数据族）：先行落地两个义务键——`freeze_behaviors: [audit_append_only]`（audit-log）与 `freeze_behaviors: [snapshot_atomic]`（snapshot）；field-security overlay 保存校验契约同型。键族整体规范化待后续
 - [ ] 「策略参数必须显式、编译器不填默认业务策略」升格为结构族写作通则（分报告 01）
 
 ## 备注

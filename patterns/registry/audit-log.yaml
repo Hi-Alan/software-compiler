@@ -14,38 +14,75 @@ intent: >-
   Enable a transaction-axis audit trail on the host entity (who changed what,
   when; optional field old/new values). Does not grant access. Does not
   implement G14 effective dating (WD-03). Audit rows are runtime data;
-  enabling trail is BIR (BM-SPEC §1.5). May merge approve/reject events when
-  composed with approval (WD-25).
+  enabling trail is BIR (BM-SPEC §1.5). Deterministically merges
+  approve/reject events when composed with approval (WD-25) and
+  assign/reassign/claim events when composed with assignment. Actor
+  attribution uses a closed vocabulary (user/integration/system/batch).
 
 params:
   events:
     type: enum_list
     required: false
     default: [create, update, delete, state_change]
-    values: [create, update, delete, state_change]
-    description: Which host events to capture (proposal; may extend).
+    values: [create, update, delete, state_change, view, restore]
+    description: >-
+      Which host events to capture (proposal; closed set). view (read/access
+      audit, HIPAA access-log class) and restore (paired with soft delete) are
+      reserved proposal values — declared means contracted, Targets may choose
+      not to implement but conformance asserts per declaration.
+  fields:
+    type: field_name_list
+    required: false
+    default: []
+    description: >-
+      Field-level selection: only trail changes of listed fields. Empty or
+      omitted = all fields (audit is a scarce resource; SF Field History caps
+      20 tracked fields per object — such caps belong to Target overlay, see
+      unspecified).
   field_level:
     type: boolean
     required: false
     default: true
     description: Record per-field old/new values (SN-41 style).
+  retention:
+    type: object
+    required: false
+    description: >-
+      Proposal: retention envelope (e.g. { period: 6y, archive: external }).
+      Compliance requirement (HIPAA 6 years vs SF default 18 months); drives
+      Target storage choice. Overridable under product posture.
+  merge_approval_events:
+    type: boolean
+    required: false
+    default: true
+    description: >-
+      When approval co-exists, Expand MUST union submit/approve/reject into
+      audit events (deterministic rule; replaces legacy "may propose" MAY
+      wording). Explicit false opts out.
   include_actions:
     type: action_list
     required: false
-    description: >-
-      Extra business actions to trail. When approval is present, Expand may
-      union submit/approve/reject without requiring this list.
+    description: Extra business actions to trail.
 
 requires:
   - subject: host
     kind: entity
     diagnostic: PAT-003
+  - subject: params.events
+    constraint:
+      op: state_change_implies_host_has_lifecycle
+    diagnostic: PAT-003
 
 render_touches:
   fields: [audit_trail]
+  freeze_behaviors: [audit_append_only]
   semantic_paths:
     - capability_ir.entities[].audit_trail
     - backend_ir.audit_store / event_log
+  note: >-
+    freeze_behaviors.audit_append_only is a Target MUST obligation key:
+    tamper-resistance / append-only is storage semantics; the Pattern only
+    projects the obligation so Target differences stay visible and testable.
 
 expansion:
   input: business_ir.entity
@@ -54,7 +91,11 @@ expansion:
   idempotence_scope: same_input_fragment
   resolution:
     events: params.events ?? [create, update, delete, state_change]
+    fields: params.fields ?? []
     field_level: params.field_level ?? true
+    retention: params.retention ?? null
+    merge_approval_events: params.merge_approval_events ?? true
+    actor_kinds_vocabulary: [user, integration, system, batch]
     g14_boundary: >-
       Transaction axis only. Effective dating / bi-temporal replay is G14,
       not this pattern (WD-03).
@@ -62,13 +103,27 @@ expansion:
     - op: inject_audit_trail_intent
       entity: host
       events: resolved.events
+      fields: resolved.fields
       field_level: resolved.field_level
+      note: >-
+        Empty fields = all fields. Actor attribution vocabulary is closed
+        (user/integration/system/batch); concrete actor identity is runtime.
     - op: merge_approval_process_actions
-      when: host_has_pattern_approval
+      when: "host_has_pattern_approval && resolved.merge_approval_events"
       actions: [submit, approve, reject]
       effect: union_into_audit_events
       evidence: [WD-25]
-      note: Merge intents; do not emit a second exclusive trail pipeline.
+      note: >-
+        MUST merge — deterministic rule (same BIR compiles to the same event
+        set). Merge intents; do not emit a second exclusive trail pipeline.
+    - op: merge_assignment_actions
+      when: host_has_pattern_assignment
+      actions: [assign, reassign, claim]
+      effect: union_into_audit_events
+      note: Symmetric with assignment.md (replaces legacy "may propose").
+    - op: project_retention_envelope
+      when: "resolved.retention != null"
+      retention: resolved.retention
     - op: project_audit_store
       intent: [append_only_trail]
       target_defined: true
@@ -78,6 +133,13 @@ invariants:
   - op: does_not_implement_effective_dating
   - op: does_not_encode_audit_rows_in_bir
   - op: audit_trail_not_approval_runtime_tables
+  - op: append_only_is_target_obligation_key
+  - op: sensitive_field_diffs_respect_field_security
+    description: >-
+      For fields under field-security mask/encryption, audit rows MUST record
+      masked values or a changed-marker rather than plaintext (SF encrypted
+      fields are not Field-History trackable). Masking strategy is a Target
+      contract.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -86,12 +148,19 @@ composition:
   generates_crud_actions: false
   rules:
     - with: approval
-      effect: merge_submit_approve_reject_into_trail_events
-      status: proposed_interaction
+      effect: must_merge_submit_approve_reject_into_trail_events
+      status: specified_deterministic
       evidence: [WD-25]
+    - with: assignment
+      effect: must_merge_assign_reassign_claim_into_trail_events
+      status: specified_deterministic
     - with: lifecycle
-      effect: state_change_is_default_event_source
+      effect: state_change_is_default_event_source_and_requires_lifecycle
       evidence: [SN-41, Q2C]
+    - with: field-security
+      effect: sensitive_field_old_new_diffs_masked_per_fls
+    - with: sequence
+      effect: orthogonal_allocation_event_may_trail_via_include_actions
     - with: snapshot
       effect: orthogonal_snapshot_is_business_freeze_not_who_changed
     - with: ledger
@@ -123,7 +192,26 @@ unspecified:
   - topic: who_may_read_audit_rows
     reason: Often separate rbac / sensitivity.
   - topic: events_closed_enum
-    reason: Formal closed set beyond proposal defaults.
+    reason: >-
+      Formal closed set beyond proposal defaults; view/restore are reserved
+      proposal values already.
+  - topic: fields_count_cap
+    reason: >-
+      SF-style per-object tracked-field cap (20) — floor/ceiling or Target
+      overlay, undecided.
+  - topic: child_entity_scope
+    reason: >-
+      Whether master-detail child changes trail with the host (SN-41
+      per-table granularity implies per-entity); this version is
+      host-granular — children hang their own audit-log.
+  - topic: sensitive_field_masking_strategy
+    reason: >-
+      Masked-value vs changed-marker recording for FLS-constrained fields —
+      Target contract details (invariant direction fixed).
+  - topic: soft_delete_restore_landing
+    reason: >-
+      Soft/hard delete and restore storage forms plus restore event landing
+      (paired with soft-delete extension; main report S8).
 
 diagnostics:
   - code: PAT-001
@@ -134,7 +222,7 @@ diagnostics:
     condition: events_contains_unknown_value
   - code: PAT-003
     severity: error
-    condition: host_invalid
+    condition: host_invalid_or_state_change_without_lifecycle
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -146,7 +234,7 @@ schema_extensions:
       optional:
         - audit_trail:
             required: [enabled]
-            optional: [events, field_level, include_actions]
+            optional: [events, fields, field_level, retention, include_actions, actor_kinds]
             q2c_example:
               enabled: true
               events: [create, update, delete, state_change]

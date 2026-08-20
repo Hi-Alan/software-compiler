@@ -148,7 +148,7 @@ Expand 产生流程族 Capability IR 候选：
 
 - 标量/引用字段：从源头拷到目标头（同名或约定映射；本版 Q2C 用同名 `customer`）。
 - 关系名如 `lines`：拷贝源 master-detail 子行到目标子实体（结构 + **当时值**）；不是 snapshot 的 `on_state` 冻结。
-- 若行上已有 snapshot 制品引用，`preserve` 可拷贝同一 `*_ref`（同 hash）——仍不是活链；与 snapshot 的先后顺序见尚未确定。
+- 若行上已有 snapshot 制品引用，`preserve` 可拷贝同一 `*_ref`（同 hash）——仍不是活链。与 snapshot 的先后顺序**已钉死**（编译期 Composition 规则，见下节决议）。
 
 ## 与 lifecycle / master-detail / snapshot 的结合
 
@@ -161,7 +161,8 @@ Expand 产生流程族 Capability IR 候选：
 
 1. Pattern 挂在**目标**；lifecycle 不嵌入转单逻辑。
 2. `preserve: [lines, …]` 要求源与目标均能经 master-detail 承接子行；子实体不必再挂一份 document-flow。
-3. snapshot 管「成交后不漂移」；document-flow 管「从哪张单来、拷了什么」。可组合，交互顺序另议。
+3. snapshot 管「成交后不漂移」；document-flow 管「从哪张单来、拷了什么」。可组合，**顺序钉死（编译期 Composition 规则）：** `preserve` 拷贝的是**当时值**——源已冻结则拷贝源即冻结值（含同一 `*_ref` hash）；目标单自身的 snapshot 按其 `on_state` **独立执行**，两者可并存。不存在「先 preserve 再按目标重取」的第二语义（见 [snapshot.md 划界表](snapshot.md)对称条目）。
+4. **与 [`sequence`](sequence.md) 的取号时机：** 目标单挂 sequence 时，取号遵循目标自己的 `allocate_on`——`allocate_on: create` 则在 derive 创建目标单的瞬间取号（derive ≙ 目标的 create）；`allocate_on: {action}` 则等目标自己的该变迁。号段计数器按目标宿主维度独立，不跟随源单（见 [sequence.md](sequence.md) 交叉说明）。
 
 ## 划界
 
@@ -275,7 +276,6 @@ lifecycle:
 - **售后类型词汇**与换入/换出双流（MD-22、SX-24）；
 - **IN-04** 扩展字段沿单据链自动传播；
 - **G8** lead→deal 是否并入本 Pattern 或近亲；
-- 与 [`snapshot`](snapshot.md) 转单时 `preserve` 行价 / `*_ref` 的交互顺序（先拷贝还是先冻）；
 - **源单状态门控**（如仅 `won` 可 `convert`）是否成为参数；
 - `preserve` 跨实体字段**重命名映射**语法（本版 Q2C 同名）；
 - 同一宿主多条 document-flow 边（多源）的组合测试矩阵；

@@ -34,8 +34,28 @@ params:
     required: false
     description: >-
       Inline fields to freeze, relative to scope entity (or host when scope
-      omitted). At least one of fields or artifacts MUST be non-empty
-      (else PAT-002). BIR envelope.
+      omitted). At least one of fields, captures or artifacts MUST be
+      non-empty (else PAT-002). BIR envelope.
+  captures:
+    type: scalar_capture_list
+    required: false
+    description: >-
+      Proposal, scalar pull form. Each item pulls from `from` (e.g.
+      Product.list_price, exchange-rate table) into target_field at on_state,
+      then freezes (exchange-rate / tax "as of which day" use case; scalar
+      twin of artifacts.capture). When omitted, inline fields freeze their
+      CURRENT value — no implicit catalog pull.
+    item:
+      target_field:
+        type: field_name
+        required: true
+        description: Scope field receiving the pulled value.
+      from:
+        type: capture_path
+        required: true
+        description: >-
+          Pull source (e.g. Product.list_price, ExchangeRate.rate). Path MUST
+          resolve statically along relation edges → PAT-003 otherwise.
   artifacts:
     type: artifact_capture_list
     required: false
@@ -43,7 +63,7 @@ params:
       Proposal: bulky/shareable payloads. Each item captures source content
       at on_state into an immutable SnapshotArtifact, then writes a ref into
       target_field on scope. Same content_hash → shared artifact (dedup).
-      At least one of fields or artifacts MUST be non-empty.
+      At least one of fields, captures or artifacts MUST be non-empty.
     item:
       target_field:
         type: field_name
@@ -54,22 +74,34 @@ params:
         required: true
         description: >-
           Source at freeze time (e.g. Product.tech_parameters,
-          Product.service_terms). Not a live link after freeze.
+          Product.service_terms). Not a live link after freeze. Path MUST
+          resolve statically along relation edges → PAT-003 otherwise.
   scope:
     type: entity_name
     required: false
     description: >-
       Optional master-detail child entity whose fields/refs are frozen. Omit =
       host. When set, host MUST have master_detail relation to scope.
+  line_set:
+    type: enum
+    required: false
+    values: [frozen, open]
+    default: frozen
+    description: >-
+      Proposal, line-set closure. frozen = after entering on_state, adding or
+      removing rows in scope is forbidden (Odoo sale order locks its line set
+      on confirmation — the other half of freeze semantics beyond locking
+      values). open = only field values freeze; rows may still churn.
+      Meaningful only when scope is declared.
 
 requires:
   - subject: host
     kind: entity
     diagnostic: PAT-003
-  - subject: params.fields_or_artifacts
+  - subject: params.fields_or_captures_or_artifacts
     constraint:
       op: at_least_one_non_empty
-      of: [params.fields, params.artifacts]
+      of: [params.fields, params.captures, params.artifacts]
     diagnostic: PAT-002
   - subject: params.fields
     when: fields_present
@@ -77,12 +109,28 @@ requires:
       op: fields_exist
       entity: scope_or_host
     diagnostic: PAT-002
+  - subject: params.captures[].target_field
+    when: captures_present
+    constraint:
+      op: fields_exist
+      entity: scope_or_host
+    diagnostic: PAT-002
+  - subject: params.captures[].from
+    when: captures_present
+    constraint:
+      op: capture_path_resolvable_along_relation_edges
+    diagnostic: PAT-003
   - subject: params.artifacts[].target_field
     when: artifacts_present
     constraint:
       op: fields_exist
       entity: scope_or_host
     diagnostic: PAT-002
+  - subject: params.artifacts[].capture
+    when: artifacts_present
+    constraint:
+      op: capture_path_resolvable_along_relation_edges
+    diagnostic: PAT-003
   - subject: params.on_state.name
     constraint:
       op: required_non_empty_string
@@ -102,13 +150,29 @@ requires:
       op: host_has_master_detail_child
       child: params.scope
     diagnostic: PAT-003
+  - subject: multi_instance_field_sets
+    constraint:
+      op: pairwise_disjoint_fields_captures_artifacts_targets
+    diagnostic: PAT-CONFLICT-001
+    note: >-
+      Static, compile-time decidable: multiple snapshot instances on one host
+      whose fields ∪ captures[].target_field ∪ artifacts[].target_field
+      overlap → reject (later-overrides semantics undefined; split fields or
+      merge instances).
 
 render_touches:
   fields: [snapshot_frozen, snapshot_artifact_ref]
+  freeze_behaviors: [snapshot_atomic, snapshot_artifact_immutable]
   semantic_paths:
     - capability_ir.entities[].snapshot
     - capability_ir.entities[].actions[]   # freeze side-effect on lifecycle enter state
     - target_runtime.snapshot_artifact_store
+  note: >-
+    freeze_behaviors.snapshot_atomic is a Target MUST contract: freezing
+    executes ATOMICALLY with the state transition that reaches on_state
+    (across all scope rows). BIR rightly does not express transactions; the
+    obligation is projected so no Target may realize a "state confirmed but
+    rows unfrozen" intermediate state.
 
 expansion:
   input: business_ir.entity
@@ -117,10 +181,12 @@ expansion:
   idempotence_scope: same_input_fragment
   resolution:
     fields: params.fields ?? []
+    captures: params.captures ?? []
     artifacts: params.artifacts ?? []
     on_state: params.on_state
     scope: params.scope ?? host
-    inline_value_source: current_field_value   # scalar catalog pull still unspecified
+    line_set: params.line_set ?? frozen
+    inline_value_source: current_field_value   # captures is the explicit pull form
     artifact_storage: content_addressed        # Target: hash → immutable body
   operations:
     - op: resolve_scope_entity
@@ -129,22 +195,44 @@ expansion:
       entity: resolved.scope
       fields: resolved.fields
       when: "len(resolved.fields) > 0"
+    - op: ensure_capture_target_fields_exist
+      entity: resolved.scope
+      fields: "resolved.captures[].target_field"
+      when: "len(resolved.captures) > 0"
     - op: ensure_artifact_target_fields_exist
       entity: resolved.scope
       fields: "resolved.artifacts[].target_field"
       when: "len(resolved.artifacts) > 0"
+    - op: validate_capture_paths
+      when: "len(resolved.captures) > 0 || len(resolved.artifacts) > 0"
+      note: Paths resolve statically along relation edges; PAT-003 otherwise.
     - op: project_snapshot_definition
       fields: resolved.fields
+      captures: resolved.captures
       artifacts: resolved.artifacts
       on_state: resolved.on_state
       scope: resolved.scope
+      line_set: resolved.line_set
       note: >-
         BIR envelope only; concrete frozen values and artifact bodies are
         runtime.
     - op: attach_freeze_side_effect
       when: lifecycle_enters
       state: resolved.on_state.name
-      effect: capture_inline_and_or_artifacts_then_forbid_plain_update
+      effect: capture_inline_and_or_scalars_and_or_artifacts_then_forbid_plain_update
+      atomicity: with_state_transition
+      note: >-
+        Freeze MUST execute atomically with the transition entering on_state
+        (all scope rows) — Target MUST contract
+        (freeze_behaviors.snapshot_atomic).
+    - op: project_scalar_captures
+      when: "len(resolved.captures) > 0"
+      for_each: resolved.captures
+      steps:
+        - pull_from: item.from
+        - write_to: item.target_field
+        - freeze
+      note: Pull-then-freeze at on_state (exchange rate / tax as-of use case).
     - op: project_artifact_capture
       when: "len(resolved.artifacts) > 0"
       for_each: resolved.artifacts
@@ -165,11 +253,19 @@ expansion:
       entity: resolved.scope
       after: frozen
       when: "len(resolved.artifacts) > 0"
+    - op: forbid_row_churn_when_line_set_frozen
+      when: "resolved.line_set == frozen && params.scope != null"
+      entity: resolved.scope
+      after: frozen
+      note: No row add/delete in scope after freeze (line-set closure).
 
 invariants:
   - op: frozen_fields_not_writable_via_crud_update
   - op: artifact_refs_not_writable_via_crud_update
   - op: artifact_immutable_shared_by_hash
+  - op: line_set_frozen_forbids_row_churn
+  - op: freeze_atomic_with_state_transition
+  - op: multi_instance_target_fields_disjoint
   - op: does_not_encode_frozen_values_or_bodies_in_bir
   - op: does_not_use_live_catalog_link_as_snapshot
   - op: does_not_implement_header_sum_expression
@@ -200,11 +296,24 @@ composition:
     - with: sequence
       effect: orthogonal_numbering_not_field_freeze
     - with: document-flow
-      effect: orthogonal_preserve_may_copy_same_artifact_ref_not_live_link
-      status: proposed_interaction
+      effect: preserve_ordering_pinned_compile_time
+      status: specified
+      note: >-
+        preserve copies VALUES-AT-TIME — if the source is already frozen, the
+        copy source is the frozen value (same *_ref hash included; still not a
+        live link). The derived doc's own snapshot executes INDEPENDENTLY per
+        its on_state; both may coexist. No second "preserve then re-pull"
+        semantics exists.
     - with: approval
-      effect: orthogonal_freeze_on_submit_is_edit_surface_not_value_copy
+      effect: freeze_on_submit_then_on_state_ordering
       evidence: [Q2C]
+      note: >-
+        When submit precedes on_state (confirmed), field changes in the
+        interim only land in audit, never in the snapshot — the snapshot only
+        honors the value at the moment on_state is reached.
+    - with: field-security
+      effect: orthogonal_freeze_does_not_change_field_axis_grants
+      note: Frozen sensitive price fields remain under FLS read constraints.
     - with: versioning_or_g14
       effect: orthogonal_catalog_effective_version_not_deal_artifact_binding
       status: informative
@@ -241,13 +350,16 @@ unspecified:
     reason: >-
       Second trigger form without lifecycle / on_create — not in this draft
       (on_state required).
-  - topic: catalog_scalar_price_pull
+  - topic: captures_schema_details
     reason: >-
-      Formal params to pull Product / pricelist / tax into inline line fields
-      before freeze. Distinct from artifacts.capture (proposal for bulky
-      payloads). Inline still freezes current field values by default.
-  - topic: document_flow_preserve_ordering
-    reason: Whether convert preserve copies then freezes, or opposite (incl. refs).
+      Multi-source priority and pull-failure behavior for captures (error vs
+      leave empty when the source is missing).
+  - topic: frozen_live_dual_column
+    reason: >-
+      Coexisting frozen + live columns (SF CPQ quoted line: frozen deal price
+      alongside live list price for delta reports; e-commerce price-change
+      monitoring). This version's inline is in-place freeze without a live
+      twin — dual-column form named as a design decision pending RFC.
   - topic: small_struct_field_group_syntax
     reason: >-
       Address/tax small structs may stay flat fields lists; field-group pack
@@ -255,7 +367,9 @@ unspecified:
   - topic: admin_correction_after_freeze
     reason: Target/Escape paths for void-reopen vs privileged edit.
   - topic: multi_snapshot_instances_matrix
-    reason: Combinatorial tests for multiple snapshot instances per host.
+    reason: >-
+      Combinatorial tests for multiple snapshot instances per host (field-set
+      overlap rejection diagnostic is fixed).
   - topic: artifact_hash_gc_cow
     reason: >-
       Hash algorithm, compression, unreferenced GC, physical COW — Target
@@ -267,13 +381,16 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: params_invalid_fields_and_artifacts_both_empty_or_missing_on_scope
+    condition: >-
+      params_invalid_fields_captures_artifacts_all_empty_or_missing_on_scope
   - code: PAT-003
     severity: error
-    condition: lifecycle_on_state_or_scope_master_detail_requirements_not_satisfied
+    condition: >-
+      lifecycle_on_state_or_scope_master_detail_or_capture_path_requirements_
+      not_satisfied
   - code: PAT-CONFLICT-001
     severity: error
-    condition: conflicting_snapshot_claims_on_same_fields_unresolved
+    condition: multi_instance_frozen_field_sets_overlap
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -285,12 +402,20 @@ schema_extensions:
       optional:
         - snapshot:
             required: [on_state]
-            optional: [fields, artifacts, scope]
+            optional: [fields, captures, artifacts, scope, line_set]
             note: >-
-              One entry per snapshot instance. At least one of fields or
-              artifacts. Values and artifact bodies after freeze are runtime.
+              One entry per snapshot instance. At least one of fields,
+              captures or artifacts. Values and artifact bodies after freeze
+              are runtime.
             q2c_example:
               fields: [unit_price]
+              on_state: { kind: state, name: confirmed }
+              scope: OrderLine
+              line_set: frozen
+            captures_example:
+              captures:
+                - { target_field: unit_price, from: Product.list_price }
+                - { target_field: tax_rate, from: TaxTable.rate }
               on_state: { kind: state, name: confirmed }
               scope: OrderLine
             artifact_example:
@@ -436,15 +561,84 @@ examples:
 
   - name: not_catalog_scalar_pull_required_for_inline
     note: >-
-      Auto-pull from Product.list_price into unit_price is unspecified for
-      inline; freeze current field value. Distinct from artifacts.capture.
+      Inline still freezes the current field value by default; implicit
+      auto-pull is not a semantic. Use captures (proposal) for explicit
+      pull-then-freeze.
     non_example:
       incorrect: >-
         Require Expand to copy Product.list_price → OrderLine.unit_price on
-        confirmed as mandatory inline snapshot semantics
+        confirmed as implicit inline snapshot semantics
       correct_direction: >-
-        Model line unit_price separately; scalar catalog pull unspecified /
-        document-flow / later param
+        Declare captures: [{ target_field: unit_price, from:
+        Product.list_price }] explicitly; unspecified pulls stay unspecified
+
+  - name: captures_exchange_rate_as_of
+    note: >-
+      Scalar pull form (proposal): pull exchange rate / catalog price at
+      on_state, then freeze. Scalar twin of artifacts.capture.
+    host:
+      name: SalesOrder
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, confirmed]
+        - name: master-detail
+          params: { child: OrderLine }
+    scope_entity:
+      name: OrderLine
+      fields:
+        - { name: unit_price, type: money }
+        - { name: tax_rate, type: decimal }
+    instance:
+      name: snapshot
+      params:
+        on_state: { kind: state, name: confirmed }
+        scope: OrderLine
+        captures:
+          - { target_field: unit_price, from: Product.list_price }
+          - { target_field: tax_rate, from: TaxTable.rate }
+    expected_candidate_capability_ir:
+      snapshot:
+        captures:
+          - { target_field: unit_price, from: Product.list_price }
+          - { target_field: tax_rate, from: TaxTable.rate }
+        on_state: { kind: state, name: confirmed }
+        scope: OrderLine
+
+  - name: line_set_frozen_locks_rows
+    note: >-
+      Line-set closure (proposal): after confirmed, scope rows cannot be
+      added or removed — Odoo locks the line set on confirmation.
+    instance:
+      name: snapshot
+      params:
+        fields: [unit_price]
+        on_state: { kind: state, name: confirmed }
+        scope: OrderLine
+        line_set: frozen
+    expected_candidate_capability_ir:
+      snapshot:
+        line_set: frozen
+      forbid_row_churn_after_freeze: OrderLine
+
+  - name: not_overlapping_multi_instance_fields
+    note: >-
+      Two snapshot instances on one host whose frozen field sets overlap are
+      rejected (later-overrides semantics undefined).
+    non_example:
+      incorrect:
+        patterns:
+          - snapshot:
+              fields: [unit_price]
+              on_state: { kind: state, name: confirmed }
+              scope: OrderLine
+          - snapshot:
+              fields: [unit_price]
+              on_state: { kind: state, name: shipped }
+              scope: OrderLine
+      diagnostic: PAT-CONFLICT-001
+      correct_direction: split fields between instances or merge into one
 
   - name: not_live_product_link_as_shared_snapshot
     note: >-
