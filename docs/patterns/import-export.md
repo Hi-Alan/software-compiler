@@ -93,18 +93,38 @@ Expand 产生数据族 Capability IR 候选：
 | 参数 | 类型 | 必填 | 默认值 | 语义 |
 |---|---|---|---|---|
 | `directions` | `import` \| `export` 的非空列表 | 否 | `[import, export]` | 启用的方向 |
-| `match_on` | Field name[] | **含 import 时必填** | — | 匹配键（相对宿主）；create/update/upsert/sync 均需要 |
+| `match_on` | Field name[] | **含 import 时必填** | — | 匹配键（相对宿主）；create/update/upsert/sync 均需要；**字段集须满足唯一性**（见下） |
 | `fields` | Field name[] | 否 | 省略 = 可交换非系统字段 | 显式交换集 |
 | `formats_ceiling` | format family[] | 否 | 建议视为 `[interchange]` | 可选格式族天花板 |
 | `write_modes_ceiling` | write mode[] | 否 | 建议 `[create, update, upsert]` | 允许的写入模式；**默认不含 `sync`** |
 
-隐式：含 `import` → MUST 能按当前模板生成空模板；失败行 MUST 可产出错误报告（行号 + 字段 + 原因）。作业 `write_mode` MUST ∈ ceiling。
+隐式 MUST 面（含 `import` 即具备）：
+
+- 按当前模板生成**空模板**下载；
+- 失败行 MUST 可产出**行级错误报告**（行号 + 字段 + 原因）；
+- **dry-run 预检**：作业可按「仅校验不写入」执行并产出与正式运行同形的错误报告（ERPNext Data Import preview、Data Loader 模拟运行的同形）；
+- **错误/成功报告可导出为 interchange 文件**（大批量时同步响应装不下；success/error 双文件为业界事实标准）。
+
+作业 `write_mode` MUST ∈ ceiling。
+
+### `match_on` 唯一性（本版 MUST）
+
+upsert/sync 语义成立的前提是 `match_on` 可**唯一定位**记录。`match_on` 字段集 MUST 满足唯一性：单字段具唯一约束，或多字段构成联合唯一（DL-11 `import_key`、SF external ID 同形）；否则 `PAT-002`。此断言编译期可判（对照实体唯一约束声明）。
+
+### 引用字段的导入解析（本版 MUST）
+
+CSV 等互换文件里的 `reference` 字段按**目标实体**解析，内部 id 对用户不可知：
+
+- 解析键 = 目标实体的 `match_on` 业务键；目标实体挂 [`lookup`](lookup.md) 时也可用其 `code_field`（RFC-0007）；
+- 解析失败（0 命中或多命中）= **行级错误**，进错误报告；
+- 本版**不**引入第二套「按 name 模糊匹配」通道（Odoo name_search 属 Target 便利，非 conformance 口径）。
 
 | 条件 | 诊断 |
 |------|------|
 | 空 `directions` 或非法方向名 | `PAT-002` |
 | 含 `import` 但缺 / 空 `match_on` | `PAT-002` |
 | `match_on` / `fields` 项在宿主上不存在 | `PAT-002` |
+| `match_on` 字段集不满足唯一性（无单字段唯一或联合唯一约束） | `PAT-002` |
 | `formats_ceiling` / `write_modes_ceiling` 含未知名 | `PAT-002` |
 | 宿主不是 Entity | `PAT-003` |
 
@@ -126,11 +146,13 @@ Expand 产生数据族 Capability IR 候选：
 2. 在 sync_scope 内：宿主记录的 match_on 键 ∉ 本次文件键集 → 移除
 ```
 
-| 项 | 建议 |
+| 项 | 决议（本版） |
 |----|------|
-| **`sync_scope`** | 默认 = 当前用户导出可见集（ownership ∪ org-scope）；Target 可再缩（如 `company = X`）。**禁止**无范围「整表物理清空」作为默认真相 |
+| **`sync_scope`** | **MUST 为静态谓词**：BIR 可表达的 filter 形状（如 `company = X`），conformance 可复现。「当前用户导出可见集」降为 **Target 便利默认**，显式标注**非 conformance 口径**（运行时权限求值结果当删除依据会使确定性测试不可复现）。**禁止**无范围「整表物理清空」作为默认真相 |
 | **移除** | 优先 soft-delete / archive（若宿主有）；否则 hard delete，且须具备 `delete` 权限 + 高危确认。本版**不**另造 `import_sync` 动作名 |
-| **失败策略** | 建议：文件行校验未全过则 **不** 执行移除阶段（避免半同步掏空） |
+| **失败策略** | **MUST：文件行校验未全过 → 不执行移除阶段**（避免半同步掏空；原「建议」升确定性规则） |
+
+**幂等重放声明：** 同一文件以 `create` 模式导入两次，第二次全部行命中 `match_on` → **全部行失败是预期行为**（`import_key` 防重导入同形）；`upsert` 重放则收敛到同一终态。
 
 产品若允许 sync，须在 BIR 显式写入 ceiling，例如 `write_modes_ceiling: [create, update, upsert, sync]`。
 
@@ -186,9 +208,9 @@ parse(format, template) → coerce(formatters) → validate(model) → apply(wri
 | Expression 校验 | 宿主 constraint（若有） | 行级，可定位字段 |
 | 写入模式 | `create` 撞键 / `update` 未命中 | 行级 |
 | 权限 / FLS | 不可写字段不得经导入写入；导出裁剪不可见列 | 作业拒绝或列省略 |
-| sync 移除（若启用） | 校验全过后按 scope 差集 | 作业级；建议校验失败则跳过移除 |
+| sync 移除（若启用） | 校验全过后按 scope 差集 | 作业级；**校验失败 MUST 跳过移除**（本版确定性规则） |
 
-**不变量建议：** 与表单 / API 写入同源；Pattern **不**发明第二套校验语言。部分成功 vs 全有全无 = Target 策略（见尚未确定）；与 sync 移除的组合见上表建议默认。
+**不变量建议：** 与表单 / API 写入同源；Pattern **不**发明第二套校验语言。部分成功 vs 全有全无 = Target 策略（见尚未确定）；sync 移除与校验失败的组合**已钉死为 MUST**（校验未全过 → 不移除）。
 
 ### 格式化（导入 coerce / 导出 render）
 
@@ -207,9 +229,11 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 |---------|------|
 | [`rbac`](rbac.md) | Expand 注入 `import` / `export`（EN-30）；`sync` 移除复用 `delete` + 确认，不另造动作 |
 | [`field-security`](field-security.md) | 导出 MUST 裁剪不可见字段；导入 MUST NOT 写入不可写字段 |
-| [`ownership`](ownership.md) / [`org-scope`](org-scope.md) | 导出与 **sync_scope 默认** 继承可见性；导入新建归属由 Target / 权限族决定 |
+| [`ownership`](ownership.md) / [`org-scope`](org-scope.md) | 导出继承可见性；sync_scope **MUST 为静态谓词**，「当前用户可见集」仅为 Target 便利默认（非 conformance 口径）；导入新建归属由 Target / 权限族决定 |
 | [`audit-log`](audit-log.md) | 可记录作业事件与 sync 移除；**不**替代行级错误报告 |
-| [`lifecycle`](lifecycle.md) | 本版**不**默认「仅某状态可导入」；状态门控见尚未确定 |
+| [`lifecycle`](lifecycle.md) | 本版**不**默认「仅某状态可导入」；状态门控另议（须用 RFC-0013 §6.2 state 钉子形状） |
+| [`multi-company`](multi-company.md) | 宿主挂分区维度时，导入文件 MUST 含组织维度列（Odoo/ERPNext 多公司导入同形）；导出按分区谓词过滤 |
+| [`lookup`](lookup.md) / RFC-0007 | 引用字段解析可用目标实体 `match_on` 业务键或 lookup `code_field` 作为键（见引用解析 MUST） |
 | soft-delete / archive | `sync` 移除优先走归档语义（若有） |
 
 ## 划界
@@ -240,11 +264,11 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 | 要素 | `import-export` 候选定义 |
 |---|---|
 | Name | `import-export` |
-| Intent | 宿主支持按方向批量导入/导出：模板、行级错误报告、按 `match_on` 与作业 `write_mode` 应用，并尊重权限边界 |
-| Params | `directions` 可选；含 import 时 `match_on` 必填；`fields` / `formats_ceiling` / `write_modes_ceiling` 可选 |
-| Requires | 宿主 Entity；`match_on`/`fields` 可解析；方向与 ceiling 枚举合法 |
-| Expansion | 注入 `import`/`export`；投影交换字段集、模式天花板与作业意图；不写作业/版式/本次 mode 进 BIR |
-| Invariants | 不发明第二套校验 DSL；不实现 ETL 总线；导出继承可见性与 FLS；模板版式与作业 mode 不进 BIR；默认 ceiling 不含 sync |
+| Intent | 宿主支持按方向批量导入/导出：模板、dry-run、行级错误报告（可导出文件）、按 `match_on` 与作业 `write_mode` 应用，并尊重权限边界 |
+| Params | `directions` 可选；含 import 时 `match_on` 必填且唯一；`fields` / `formats_ceiling` / `write_modes_ceiling` 可选 |
+| Requires | 宿主 Entity；`match_on`/`fields` 可解析且 `match_on` 唯一；方向与 ceiling 枚举合法 |
+| Expansion | 注入 `import`/`export`；投影交换字段集、模式天花板与作业意图（含 dry-run、引用解析、报告落盘）；不写作业/版式/本次 mode 进 BIR |
+| Invariants | 不发明第二套校验 DSL；不实现 ETL 总线；导出继承可见性与 FLS；模板版式与作业 mode 不进 BIR；默认 ceiling 不含 sync；sync_scope 为静态谓词、校验失败不移除 |
 
 ### 与其它 Pattern
 
@@ -329,11 +353,11 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 
 ## 尚未确定的语义
 
-- 部分成功 vs 全有全无的正式默认与作业级开关；与 **sync 移除阶段** 的组合是否升格为 MUST；
+- 部分成功 vs 全有全无的正式默认与作业级开关（sync 移除前置校验已 MUST 化，此处仅余 apply 阶段粒度）；
 - 是否单独 `import_sync` 动作（本版建议复用 `delete`）；
 - 跨实体 master-detail **单文件联表**导入的参数语法；
 - `document` 族导入（OCR / 人工映射）是否另开近亲能力；
-- 与 lifecycle 的「仅某状态可导入」门控；
+- 与 lifecycle 的「仅某状态可导入」门控（若立，须用 RFC-0013 §6.2 state 钉子）；
 - xlsx 公式宏安全、异步队列、超大文件分片——纯 Target；
 - 与 soft-delete 归档导出的组合矩阵；
 - Q2C / conformance 挂点（本版无样例实体挂载）。
@@ -347,9 +371,9 @@ BIR **不锁**具体 mask 字符串。product 姿态下 formatters 可由管理�
 | BIR 包络 | directions / match_on / fields / ceiling；作业与文件 ∈ 运行时 |
 | 核心 params | `directions`；`match_on`；可选 ceiling |
 | proposed / unspecified | 部分成功默认；联表导入语法 |
-| Requires | 宿主 Entity；match_on 字段存在 |
-| Expansion | import/export 动作 + job/模板意图 |
-| Invariants | 校验同源；sync 须显式 ceiling；禁止无作用域硬删 |
+| Requires | 宿主 Entity；match_on 字段存在且唯一；ceiling 枚举合法 |
+| Expansion | import/export 动作 + job/模板意图（dry-run、引用解析、报告落盘） |
+| Invariants | 校验同源；sync 须显式 ceiling；sync_scope 静态谓词；校验失败不移除 |
 | Composition | 权限走 rbac/FLS；UI 壳属 Interaction |
 | render_touches | `fields: [import_export_exchange, import_export_job]` |
 

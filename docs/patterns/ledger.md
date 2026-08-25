@@ -105,6 +105,8 @@ Pattern 挂在余额宿主上（informative；**不**改 Q2C）：
 
 **软事件：** `reserve`, `unreserve`, `commit_inbound`, `release_inbound`；可选 `indent`, `plan`, `reserve_mfg`。
 
+**词汇封闭：** 不新增 `return` 事件词——退货 = `receive`/`issue`（带方向）+ origin 回链原单（见「冲销与退货」划界）；`reverse_hard` 分录 MUST 带 `reversal_link` 回链。
+
 **销售出库：**
 
 ```text
@@ -143,9 +145,38 @@ PR / done   → receive(+q on_hand)
 | `soft_events_in_journal` | bool | 否 | **`false`** | 软事件是否进硬流水 |
 | `allow_negative_on_hand` | bool | 否 | **`false`** | `false` 禁止负在库；`true` → Unspecified |
 | `posting_order` | enum | 否 | `by_posting_datetime` | 硬流水序（G15 BIR 侧） |
-| `event_matrix` | map | 否 | Pattern 默认矩阵 | 覆盖/扩展事件→桶向量 |
+| `adjust_semantics` | `delta` \| `absolute` | 否 | `delta` | `adjust` 事件语义：增量（`+delta`）或盘后绝对值（系统算差；ERPNext Stock Reconciliation 同形） |
+| `event_matrix` | map | 否 | Pattern 默认矩阵 | 覆盖/扩展事件→桶向量；**形状受三条静态校验约束**（见下） |
+| `on_transition` | lifecycle_pin + events | 否 | — | 过账钉子：`{kind: transition, name, entity?, events: [事件名]}`（RFC-0013 §6.2 形状；见下） |
 
 缺 `balance_key`、桶集漏最小项、矩阵缺向量 → `PAT-002`。宿主不满足 requires → `PAT-003`。I1–I5 失败 → `PAT-INV-001`。
+
+### `event_matrix` 形状静态校验（Expand 期，全部编译期可判）
+
+自定义矩阵是声明数据，但 I1–I5 的可验性依赖矩阵**形状**。以下三条从「测试用例」升格为**编译期静态断言**，违反 → `PAT-002`：
+
+1. **软事件向量 `on_hand` 分量 ≡ 0**（I3 的静态形态）；
+2. **`transfer` 向量双边对称**（源 `−q` / 目标 `+q`，I4 的静态形态）；
+3. **`buckets` 中声明的每个桶在矩阵中至少有一个非零向量**（死桶声明无意义）。
+
+由此 **I1 诚实标注为「运行时可重放校验能力」**（余额 = Σ 流水增量，按 `posting_order` 重放），而非编译期断言——conformance 不得把 I1 当编译期检查消费。
+
+### `on_transition`（过账钉子）
+
+```yaml
+on_transition:
+  kind: transition          # RFC-0013 §6.2
+  name: done                # 宿主 lifecycle 变迁名（可静态校验存在性 → PAT-003）
+  events: [issue, unreserve]  # 该变迁触发的 ledger 事件（硬/软词汇表内）
+```
+
+钉子部分是**纯引用**（RFC-0013 §6.2，kind: transition）；`events` 是 ledger 侧载荷，事件名 MUST ∈ 已注册事件词汇表（否则 `PAT-002`）。「单据提交→过账」由此获得可 conformance 的语法。
+
+### 冲销与退货（词汇划界）
+
+- **`reverse_hard` MUST 回链原分录**：冲销流水行携带指向被冲分录的 `reversal_link`（Expand 投影该字段意图）；是否允许**部分冲销**（冲销量 < 原分录量）→ Unspecified。
+- **不新增 `return` 事件词**：客户退回/供应商退货 = `receive`/`issue`（带方向）+ **origin 回链原单**（运行时/Target 呈现，Odoo return move 回链、ERPNext 退货单 + 反向 SLE 同形）。理由：事件词汇封闭纪律——`receive ±` 已可表达退货增量，另立 `return` 会 fork 第二套数量语义（审查报告 S4 病）。
+- 取消策略二分（冲销 vs `is_cancelled` 标志、cancel→amend 版本机制）属单据侧 lifecycle / Target，非本 Pattern。
 
 ## 与 lifecycle / document-flow / master-detail 的结合
 
@@ -156,9 +187,10 @@ PR / done   → receive(+q on_hand)
 
 **本版决议：**
 
-1. 过账 / 预占 **MAY** 钉在 lifecycle 进入某状态（语法仍 open，见尚未确定）。
-2. 收发货单可用 document-flow 派生；数量真相仍是 ledger 过账，不是 `preserve`。
+1. 过账 / 预占 MAY 钉在 lifecycle 变迁上，语法**已锁形状**：`on_transition`（RFC-0013 §6.2 transition 钉子 + `events` 载荷，见参数决议）。
+2. 收发货单可用 document-flow 派生；数量真相仍是 ledger 过账，不是 `preserve`。**部分派生量跟踪（SO 行已开票量、qty_to_invoice、源行剩余量）归本 Pattern 数量账**——发票行引用 SO 行 + 过账 `issue`/`receive` 增量即「从源行扣减」的表达；document-flow 的 `preserve` 不做 deduct（双侧划界，见 [document-flow.md](document-flow.md) 对称条目）。
 3. 单据行持数量**意图**；余额行按 `balance_key` 切片——行结构 ≠ 账本。
+4. **× multi-company：** 宿主挂 multi-company 且 `balance_key` 含分区维度时（Odoo quant 带 `company_id` 同形）：`transfer` 双侧的分区维度值 MUST 相同；**跨 partition 的 transfer 本版禁止**——公司间调拨是 inter-company 派生语义（transit location、两公司各记各账），归 multi-company Unspecified / Declared Service，不是 ledger `transfer`。
 
 ## 划界
 
@@ -167,7 +199,7 @@ PR / done   → receive(+q on_hand)
 | Expression × master-detail | 无限流水 → 多桶 | 封闭主从 `Σ` |
 | [`snapshot`](snapshot.md) | 持续余额 | 交易时点字段/制品副本 |
 | [`audit-log`](audit-log.md) | 业务余额真相源 | 审计轨迹 |
-| [`document-flow`](document-flow.md) | 数量账 | 单据派生链 |
+| [`document-flow`](document-flow.md) | 数量账（含**部分派生量跟踪**：源行 derived/剩余量） | 单据派生链 |
 | [`sequence`](sequence.md) | 桶与过账 | 业务号掩码 |
 | time-series-aggregate | 事务分桶 | 统计窗口 / 乱序迟到 |
 
@@ -190,10 +222,10 @@ PR / done   → receive(+q on_hand)
 |------|-------------------|
 | Name | `ledger` |
 | Intent | 硬流水真相源 → 多桶余额；硬改 on_hand，软改承诺桶；派生代数维护 |
-| Params | `balance_key` 必填；`buckets` / `soft_events_in_journal` / `allow_negative_on_hand` / `posting_order` / 可选 `event_matrix` |
-| Requires | 宿主 Entity；非空 balance_key；桶集覆盖最小集；事件有增量向量 |
-| Expansion | 投影 HardJournal + balance 桶；登记事件矩阵；过账/软承诺动作；禁未知事件 |
-| Invariants | I1–I5；不实现 Σ/snapshot/audit/document-flow；in_transit 非 canonical |
+| Params | `balance_key` 必填；`buckets` / `soft_events_in_journal` / `allow_negative_on_hand` / `posting_order` / `adjust_semantics` / 可选 `event_matrix`（形状受三条静态校验）/ 可选 `on_transition` 钉子 |
+| Requires | 宿主 Entity；非空 balance_key；桶集覆盖最小集；事件有增量向量且矩阵形状合法；on_transition 可解析 |
+| Expansion | 投影 HardJournal + balance 桶；登记事件矩阵（含形状校验）；过账/软承诺动作；禁未知事件；reversal_link 回链意图 |
+| Invariants | I1（运行时可重放口径）–I5；不实现 Σ/snapshot/audit/document-flow；in_transit 非 canonical；不新增 return 事件词 |
 
 ### 与其它 Pattern
 
@@ -248,11 +280,13 @@ PR / done   → receive(+q on_hand)
 - **估值 / 批次估价**（`ledger-valuation`）；
 - **预算同构**行业特化（待第三证）；
 - **TTL 预占**与 lifecycle / G4 超时协作；
+- **软事件部分满足**：`reserve` 遇 `on_hand` 不足时部分预占还是失败（Odoo assign `partially_available` 同形）——未定，本版未规范；
+- **UoM 多单位**：move 层带 uom、余额按基础单位折算——`balance_key` 无 uom 语义，折算规则 Unspecified；
+- **部分冲销**（冲销量 < 原分录量是否允许）；
 - `allow_negative_on_hand: true` 的完整 Target 契约；
 - **projected** 派生公式是否升 MUST；
 - lot/serial 工作流细节（lot 可进 `balance_key` 切片）；
 - 会计复式行业库；
-- lifecycle `on_state` 钉过账的正式参数语法；
 - Repost 算法——**纯 Target**（G15）。
 
 ## Schema 前资料（核对）
@@ -261,11 +295,11 @@ PR / done   → receive(+q on_hand)
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | balance_key、桶集、事件→增量矩阵、posting_order；余额数值 ∈ 运行时 |
+| BIR 包络 | balance_key、桶集、事件→增量矩阵（形状校验）、posting_order、adjust_semantics；余额数值 ∈ 运行时 |
 | 核心 params | 见参数决议 / RFC-0003 |
-| proposed / unspecified | 预算特化；TTL 预占；projected MUST |
-| Requires | 非空 balance_key；桶覆盖最小集；事件有向量 |
-| Expansion | HardJournal + 桶字段 + 过账/软承诺动作 |
+| proposed / unspecified | 预算特化；TTL 预占；projected MUST；UoM；软事件部分满足；部分冲销 |
+| Requires | 非空 balance_key；桶覆盖最小集；事件有向量且矩阵形状合法 |
+| Expansion | HardJournal + 桶字段 + 过账/软承诺动作；on_transition 钉子；reversal_link |
 | Invariants | I1–I5；≠ Σ / snapshot / audit / document-flow |
 | Composition | 可钉 lifecycle；Repost ∈ Target（G15） |
 | render_touches | `fields: [ledger_journal, ledger_balance, ledger_post]` |

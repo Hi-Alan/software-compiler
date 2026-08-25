@@ -58,13 +58,39 @@ params:
     description: >-
       Hard-journal ordering key (G15 BIR side). Repost algorithm is
       Target/Escape (RFC-0003 §6.6). BIR envelope.
+  adjust_semantics:
+    type: enum
+    required: false
+    values: [delta, absolute]
+    default: delta
+    description: >-
+      Semantics of the adjust event. delta: journal carries +delta (default).
+      absolute: stock-take absolute value, system computes the difference
+      (ERPNext Stock Reconciliation shape). BIR envelope.
   event_matrix:
     type: event_bucket_delta_map
     required: false
     description: >-
       Optional override/extension of the default hard/soft event → bucket
-      delta vectors. Unknown event_type MUST NOT mutate buckets (I5).
-      Omit = use Pattern Spec default vocabulary. BIR envelope.
+      delta vectors. Unknown event_type MUST NOT mutate buckets (I5). Shape
+      is constrained by three compile-time static checks — soft vectors'
+      on_hand component ≡ 0 (static I3); transfer vectors double-sided
+      symmetric (static I4); every declared bucket has at least one non-zero
+      vector in the matrix — violations → PAT-002. I1 is a RUNTIME
+      replay-check capability, not a compile-time assertion. BIR envelope.
+  on_transition:
+    type: lifecycle_pin_with_events
+    required: false
+    pin:
+      kind: transition
+      entity: host
+    description: >-
+      Optional posting pin per RFC-0013 §6.2 shape: {kind: transition,
+      name: <lifecycle transition>, entity? (default host), events: [event
+      names]}. The pin is a pure reference (name resolves in the host
+      lifecycle's transitions, else PAT-003); events is the ledger payload
+      and each name MUST be in the registered event vocabulary (else
+      PAT-002). Omitted = no pinning. BIR envelope.
 
 requires:
   - subject: host
@@ -83,6 +109,35 @@ requires:
     when: event_matrix_present
     constraint:
       op: every_event_has_bucket_delta_vector
+    diagnostic: PAT-002
+  - subject: params.event_matrix
+    when: event_matrix_present
+    constraint:
+      op: soft_vector_on_hand_component_is_zero
+    diagnostic: PAT-002
+    note: Static form of I3 — compile-time checkable.
+  - subject: params.event_matrix
+    when: event_matrix_present
+    constraint:
+      op: transfer_vector_double_sided_symmetric
+    diagnostic: PAT-002
+    note: Static form of I4 — compile-time checkable.
+  - subject: params.event_matrix
+    when: event_matrix_present
+    constraint:
+      op: every_declared_bucket_has_nonzero_vector
+    diagnostic: PAT-002
+  - subject: params.on_transition
+    when: on_transition_present
+    constraint:
+      op: lifecycle_pin_resolves
+      kind: transition
+      entity: host
+    diagnostic: PAT-003
+  - subject: params.on_transition.events[]
+    when: on_transition_present
+    constraint:
+      op: member_of_registered_event_vocabulary
     diagnostic: PAT-002
 
 render_touches:
@@ -103,10 +158,18 @@ expansion:
     soft_events_in_journal: params.soft_events_in_journal ?? false
     allow_negative_on_hand: params.allow_negative_on_hand ?? false
     posting_order: params.posting_order ?? by_posting_datetime
+    adjust_semantics: params.adjust_semantics ?? delta
     event_matrix: params.event_matrix ?? default_ledger_event_matrix
+    on_transition: params.on_transition ?? null
   operations:
     - op: ensure_balance_key_fields
       fields: resolved.balance_key
+    - op: ensure_event_matrix_shape
+      checks:
+        - soft_vectors_on_hand_zero
+        - transfer_double_sided_symmetric
+        - every_declared_bucket_has_nonzero_vector
+      diagnostic: PAT-002
     - op: project_hard_journal
       append_only: true
       ordered_by: resolved.posting_order
@@ -119,10 +182,23 @@ expansion:
       derived: [available]
     - op: register_event_bucket_vectors
       matrix: resolved.event_matrix
+    - op: project_reversal_link
+      on_event: reverse_hard
+      note: >-
+        Reversal journal lines MUST carry a reversal_link reference to the
+        original entry (Expand projects the field intent). Partial reversal
+        is unspecified.
     - op: attach_posting_actions
       hard: [receive, issue, transfer, adjust, produce, consume, reverse_hard]
       soft: [reserve, unreserve, commit_inbound, release_inbound]
       optional_soft: [indent, plan, reserve_mfg]
+      note: >-
+        Closed vocabulary — no return event word. Customer/supplier returns
+        are receive/issue with direction + runtime origin back-link (Odoo
+        return move / ERPNext Sales Return shape).
+    - op: bind_on_transition_pin
+      when: "resolved.on_transition != null"
+      pin: resolved.on_transition
     - op: forbid_unknown_event_type_bucket_write
     - op: enforce_no_negative_on_hand
       when: "resolved.allow_negative_on_hand == false"
@@ -201,16 +277,36 @@ invariants:
   - id: I1
     op: on_hand_equals_sum_hard_journal_deltas
     scope: balance_key
+    note: >-
+      RUNTIME replay-check capability (replay by posting_order), NOT a
+      compile-time assertion — conformance must not consume I1 as a
+      compile-time check.
   - id: I2
     op: available_equals_on_hand_minus_reserved
     note: Minus other declared hard-commitment buckets when present
   - id: I3
     op: soft_events_must_not_alone_change_on_hand
+    note: >-
+      Static form enforced at Expand time on the event matrix shape
+      (soft vectors' on_hand component ≡ 0, PAT-002).
   - id: I4
     op: transfer_double_entry_conserves_global_on_hand
-    note: Virtual-location net policy parameterized
+    note: >-
+      Static form enforced at Expand time (transfer vectors double-sided
+      symmetric, PAT-002). Virtual-location net policy parameterized.
   - id: I5
     op: forbid_unregistered_event_type_bucket_write
+  - op: reverse_hard_entries_must_carry_reversal_link
+  - op: does_not_add_return_event_word
+    note: >-
+      Returns are receive/issue with direction + runtime origin back-link;
+      a second quantity vocabulary would fork semantics.
+  - op: cross_partition_transfer_forbidden_this_draft
+    note: >-
+      When the host carries multi-company partition dimensions in
+      balance_key, transfer sides MUST hold the same partition values;
+      cross-partition moves are inter-company semantics (multi-company
+      Unspecified / Declared Service), not ledger transfer.
   - op: does_not_implement_header_sum_expression
   - op: does_not_implement_snapshot_freeze
   - op: does_not_implement_audit_trail_as_balance_source
@@ -224,12 +320,17 @@ composition:
   generates_crud_actions: false
   rules:
     - with: lifecycle
-      effect: optional_post_on_enter_named_state
+      effect: >-
+        optional_post_pin_locked_shape_on_transition (RFC-0013 §6.2
+        transition pin + events payload)
       status: proposed_interaction
       evidence: [OD-ST-01, OD-ST-03, EN-ST-04]
       see: docs/patterns/ledger.md
     - with: document-flow
-      effect: orthogonal_derive_not_balance_may_trigger_post
+      effect: >-
+        orthogonal_derive_not_balance_may_trigger_post; partial-derive
+        quantity tracking (source-line derived/remaining qty) belongs to
+        ledger quantity accounts, not preserve
       status: proposed_interaction
       evidence: [corpus/ledger-odoo-erpnext]
       see: docs/patterns/document-flow.md
@@ -243,6 +344,13 @@ composition:
     - with: audit-log
       effect: orthogonal_trail_may_note_post_not_balance_source
       see: docs/patterns/audit-log.md
+    - with: multi-company
+      effect: >-
+        balance_key_may_include_partition_dimension; transfer sides MUST
+        hold same partition values; cross-partition transfer forbidden this
+        draft (inter-company semantics)
+      status: proposed_interaction
+      see: docs/patterns/multi-company.md
     - with: expression_rollup
       effect: demarcation_header_sum_not_ledger
       status: informative
@@ -251,15 +359,19 @@ composition:
 proposed_interactions:
   - with: lifecycle
     semantic: >-
-      Posting or soft reserve MAY be pinned to entering a named lifecycle
-      state (e.g. move done / DN submit). Lifecycle supplies vocabulary;
-      ledger supplies bucket deltas. Exact on_state param syntax still open.
+      Posting or soft reserve MAY be pinned to a named lifecycle transition
+      via on_transition {kind: transition, name, entity?, events[]} per
+      RFC-0013 §6.2. Lifecycle supplies vocabulary; ledger supplies bucket
+      deltas. events names MUST be in the registered event vocabulary.
     status: proposed_interaction
     see: docs/patterns/ledger.md; docs/patterns/lifecycle.md
   - with: document-flow
     semantic: >-
       Receipt/delivery documents may derive via document-flow; quantity
-      truth remains ledger postings, not preserve copies.
+      truth remains ledger postings, not preserve copies. Partial-derive
+      quantity tracking (SO line qty_to_invoice / remaining qty) is carried
+      by ledger quantity accounts (invoice line references SO line + posting
+      deltas), NOT by document-flow preserve.
     status: proposed_interaction
     see: docs/patterns/document-flow.md
   - with: master-detail
@@ -267,6 +379,15 @@ proposed_interactions:
       Document lines hold quantity intent; balance rows keyed by balance_key.
       Line structure is not the ledger itself.
     status: proposed_interaction
+  - with: multi-company
+    semantic: >-
+      Hosts may include a partition dimension in balance_key (Odoo quant
+      company_id shape). transfer sides MUST hold the same partition values;
+      cross-partition transfer is inter-company semantics (transit location,
+      each company books its own entries) — Unspecified under multi-company /
+      Declared Service, not ledger transfer.
+    status: proposed_interaction
+    see: docs/patterns/multi-company.md
 
 unspecified:
   - topic: ledger_valuation
@@ -281,6 +402,18 @@ unspecified:
     reason: >-
       Soft reserve + timeout release (MD-11/SA-11). Collaboration with
       lifecycle schedule / G4 — not a required param in this draft.
+  - topic: soft_event_partial_satisfaction
+    reason: >-
+      Whether reserve with insufficient on_hand partially reserves or fails
+      (Odoo assign partially_available shape) — not specified this draft.
+  - topic: uom_multi_unit
+    reason: >-
+      Moves carrying a uom with balances in the base unit; balance_key has
+      no uom semantics and conversion rules are unspecified.
+  - topic: partial_reversal
+    reason: >-
+      Whether reverse_hard may reverse less than the original entry quantity
+      — unspecified; reversal_link back-reference is already MUST.
   - topic: allow_negative_true_semantics
     reason: Full Target contract when allow_negative_on_hand is true.
   - topic: projected_formula_lock
@@ -294,8 +427,6 @@ unspecified:
   - topic: repost_algorithm
     reason: >-
       EN-ST-07 reverse-date drift — Target/Escape only (G15 / RFC-0003 §6.6).
-  - topic: lifecycle_on_state_post_syntax
-    reason: Formal params to bind post/reserve to lifecycle enter state.
 
 diagnostics:
   - code: PAT-001
@@ -304,7 +435,7 @@ diagnostics:
   - code: PAT-002
     severity: error
     condition: >-
-      missing_balance_key_or_buckets_omit_canonical_or_invalid_event_matrix
+      missing_balance_key_or_buckets_omit_canonical_or_invalid_event_matrix_or_matrix_shape_violation_or_unknown_on_transition_event
   - code: PAT-003
     severity: error
     condition: host_or_requires_not_satisfied
@@ -330,7 +461,9 @@ schema_extensions:
               - soft_events_in_journal
               - allow_negative_on_hand
               - posting_order
+              - adjust_semantics
               - event_matrix
+              - on_transition
             note: >-
               BIR envelope only. Journal lines and live balances are runtime.
             inventory_example:

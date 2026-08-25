@@ -14,10 +14,11 @@ evidence_strength: strong
 intent: >-
   Declare that the host entity's data is partitioned along one or more
   organization/tenant dimensions, and expose two orthogonal switches:
-  shared_definitions (catalog/definition data visible across tenants) and
-  data_crossing (operational data visible across tenant boundaries). This is
-  the DATA-partition axis; it is orthogonal to the ACCESS axis
-  (org-scope / sharing / rbac per RFC-0001).
+  shared_definitions (catalog/definition data visible across tenants,
+  entity-level this draft) and cross_partition (enumerated visibility form
+  of operational data across tenant boundaries: none | read_all |
+  declared_pairs). This is the DATA-partition axis; it is orthogonal to the
+  ACCESS axis (org-scope / sharing / rbac per RFC-0001).
 
 params:
   dimensions:
@@ -27,23 +28,34 @@ params:
     default: [company]
     description: >-
       One or more reference fields naming the tenant/org dimensions. e.g.
-      [company] or [company, site] (EP-13 two-level form).
+      [company] or [company, site] (EP-13 two-level form). Each field MUST
+      be required (non-null) — null-value record-level mixing is
+      Unspecified. Multi-dim matching is pinned: partition(r, T) ⇔ AND over
+      all dimensions; no per-dimension independent rollup.
   shared_definitions:
     type: boolean
     required: false
     default: false
     description: >-
       Whether the host's definition/catalog data is shared across tenants
-      (EP-13 "定义共享" switch). When true, the catalog is visible to all
+      (EP-13 "定义共享" switch). Granularity pinned this draft: ENTITY-level
+      — true means the whole entity is shared. Record-level mixing (null
+      company_id coexisting with company-specific rows, Odoo record-rule
+      shape) is Unspecified. When true, the catalog is visible to all
       tenants; access to reference it is still governed by org-scope.
-  data_crossing:
-    type: boolean
+  cross_partition:
+    type: enum
     required: false
-    default: false
+    values: [none, read_all, declared_pairs]
+    default: none
     description: >-
-      Whether operational data may be visible across tenant boundaries
-      (EP-13 "数据跨界" switch). Relaxes the partition predicate; does NOT
-      by itself grant access (org-scope/sharing/rbac still apply per RFC-0001).
+      Visibility form of operational data across tenant boundaries
+      (narrowed from the former boolean data_crossing). none (default,
+      normative this draft): no relaxation. read_all: cross-partition data
+      read-only visible to all tenants (group overview) — Unspecified.
+      declared_pairs: explicit company-pair whitelist (declarative,
+      statically expandable) — Unspecified, incl. pair-list syntax. Unknown
+      values → PAT-002. Full interplay with org-scope needs a follow-up RFC.
 
 requires:
   - subject: host
@@ -57,11 +69,22 @@ requires:
     constraint:
       op: none_claimed_master_detail
     diagnostic: PAT-CONFLICT-001
+  - subject: params.dimensions[]
+    constraint:
+      op: field_is_required
+    diagnostic: PAT-002
+    note: Null partition values are not representable this draft (no rollup, no null-shared semantics).
+  - subject: params.cross_partition
+    when: cross_partition_present
+    constraint:
+      op: member_of_known_enum
+      of: [none, read_all, declared_pairs]
+    diagnostic: PAT-002
 
 render_touches:
   partition_dimensions: dimensions
   shared_definition_roles: [shared_catalog]
-  data_crossing_flags: [cross_tenant_visible]
+  cross_partition_flags: [cross_tenant_visible]
   semantic_paths:
     - capability_ir.entities[].partition
     - backend_ir.schema.tables[].tenant_columns
@@ -76,17 +99,31 @@ expansion:
     - op: mark_partition_dimensions
       entity: host
       fields: params.dimensions
+      note: Each dimension field MUST be required (null partition values not representable).
     - op: set_shared_definition
       entity: host
       when: params.shared_definitions == true
       role: shared_catalog
-    - op: set_data_crossing
+      note: ENTITY-level sharing this draft; record-level mixing Unspecified.
+    - op: set_cross_partition
       entity: host
-      when: params.data_crossing == true
+      when: "params.cross_partition != none"
       flag: cross_tenant_visible
+      note: >-
+        Enumerated visibility form (read_all / declared_pairs semantics
+        Unspecified this draft); never emits record-level grants.
 
 invariants:
-  - op: dimensions_are_references
+  - op: dimensions_are_required_references
+  - op: multi_dim_matching_is_full_and
+    note: partition(r, T) ⇔ AND over all dimensions; no per-dim rollup.
+  - op: check_company_reference_consistency
+    note: >-
+      Host fields referencing a partition-dimension entity MUST hold
+      partition values consistent with the host's own dimensions
+      (compile-time shape check: both sides' dimension fields point at the
+      same partition entity → else PAT-CONFLICT-001; runtime value mismatch
+      rejects writes; Odoo check_company shape).
   - op: dimensions_not_master_detail
   - op: no_record_level_grant_emitted
   - op: repeated_expansion_equals
@@ -111,8 +148,59 @@ composition:
       effect: >-
         A lookup catalog with shared_definitions=true is visible across
         tenants; its rows still reference via strength lookup.
+    - with: ledger
+      effect: >-
+        balance_key MAY include a partition dimension (Odoo quant
+        company_id shape); when present, transfer sides MUST hold the same
+        partition values — cross-partition transfer forbidden this draft
+        (inter-company semantics, Unspecified).
+      see: docs/patterns/ledger.md
+    - with: import-export
+      effect: >-
+        host with partition dimensions requires org dimension column on
+        import files; export filtered by partition predicate.
+      see: docs/patterns/import-export.md
+    - with: document-flow
+      effect: >-
+        from/to both partitioned MUST hold same partition values;
+        cross-partition derive = inter-company counterpart documents,
+        Unspecified (not expressible via cross_partition).
+      see: docs/patterns/document-flow.md
+    - with: sequence
+      effect: >-
+        counters MAY slice per partition dimension (Odoo
+        ir.sequence.company_id shape); slicing decided by sequence's own
+        params, no default cross-company merging.
+      see: docs/patterns/sequence.md
 
 unspecified:
+  - topic: company_dependent_fields
+    reason: >-
+      Per-company parameter values of shared definition data (cost, sale
+      price, account mapping; Odoo company_dependent / SAP layered master
+      data) — no carrier this draft.
+  - topic: record_level_mixing
+    reason: >-
+      Null company_id coexisting with company-specific rows (Odoo
+      record-rule shape) — entity-level sharing pinned this draft; null
+      semantics and Target filter predicate shape need full specification.
+  - topic: active_company_default_on_create
+    reason: >-
+      New-record company defaulting to the active company (Odoo company
+      selector / SAP session company code) — declarable product structure,
+      no param this draft.
+  - topic: inter_company_transactions
+    reason: >-
+      Auto-derived counterpart PO/Bill across companies, revalued in the
+      counterparty currency, transit-location postings — Unspecified.
+  - topic: cross_partition_read_all_and_declared_pairs
+    reason: >-
+      Semantics and pair-list syntax for the two non-none enum values;
+      full interplay with org-scope needs a follow-up RFC.
+  - topic: consolidation
+    reason: >-
+      Consolidated reporting belongs to the report family (Odoo
+      consolidation / SAP EC-CS) — demarcation registered here.
   - topic: embedded_posture_overlay
     reason: >-
       X7 dual posture: embedded tenants may overlay partition dimensions /
@@ -126,22 +214,23 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-002
     severity: error
-    condition: params_invalid_or_dimensions_empty
+    condition: params_invalid_or_dimensions_empty_or_dimension_nullable_or_cross_partition_unknown
   - code: PAT-003
     severity: error
     condition: dimensions_field_not_reference_or_missing
   - code: PAT-CONFLICT-001
     severity: error
-    condition: dimension_field_claimed_master_detail
+    condition: >-
+      dimension_field_claimed_master_detail_or_check_company_shape_conflict
 
 schema_extensions:
   status: proposed
   capability_ir:
     entity:
       optional:
-        - partition_dimensions   # FieldName+
-        - shared_definition      # boolean
-        - data_crossing          # boolean
+        - partition_dimensions   # FieldName+ (required references)
+        - shared_definition      # boolean (entity-level)
+        - cross_partition        # none | read_all | declared_pairs
 
 examples:
   - name: two_level_company_site
@@ -155,12 +244,12 @@ examples:
       params:
         dimensions: [company, site]
         shared_definitions: false
-        data_crossing: false
+        cross_partition: none
     expected_candidate_capability_ir:
       entity: SalesOrder
       partition_dimensions: [company, site]
       shared_definition: false
-      data_crossing: false
+      cross_partition: none
   - name: shared_catalog
     host:
       name: PaymentTerm
@@ -171,5 +260,16 @@ examples:
         dimensions: [company]
         shared_definitions: true
     note: >-
-      Catalog is shared across tenants (visible to all); referencing it from a
-      business record is still gated by org-scope on the consumer side.
+      Catalog is shared across tenants (entity-level, visible to all);
+      referencing it from a business record is still gated by org-scope on
+      the consumer side.
+  - name: not_nullable_dimension
+    note: >-
+      Dimension fields must be required — null partition values have no
+      semantics this draft (no rollup, no null-shared record mixing).
+    non_example:
+      incorrect:
+        fields:
+          - { name: company, type: reference, target: Company }  # not required
+        multi-company: { dimensions: [company] }
+      correct_direction: "mark the dimension field required: true"

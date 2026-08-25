@@ -176,6 +176,29 @@ POEA §4 / spec/03 §3.2 组合通则仍为 informative；权限细则 [03 §3.2
 | C9 | **多 snapshot 实例字段交集** | snapshot | 交集非空 → PAT-CONFLICT-001 拒绝（后冻覆盖无定义语义） |
 | C10 | **state_change×lifecycle** | audit-log | Requires：events 含 state_change ⇒ 宿主有 lifecycle（PAT-003，静态可查） |
 
+### 3.13 数据族划界决议（审查 2026-08-19 · 已按分报告 06 落地 pattern 文档）
+
+| # | 事项 | 涉及 Pattern | 决议 |
+|---|------|-------------|------|
+| D1 | **重复派生防护** | document-flow | 增参 `allow_rederive: once（默认）\| many`：产品结构非运行时策略；once = 同一源实例沿边至多一个目标（Expand 投影唯一性意图，运行时拒绝重复）；many = 多次派生的结构前提（部分开票场景） |
+| D2 | **源单状态门控定形** | document-flow × lifecycle | 增参 `source_gate`（RFC-0013 §6.2 state 钉子，`entity` 缺省 = `from`，纯引用）；name 无法在 `from` lifecycle states 解析 → PAT-003。原 Unspecified 项关闭 |
+| D3 | **映射词汇收死** | document-flow | 「同名或约定映射」废弃，三档显式化：same_name（本版唯一 MUST，宿主无同名字段 → PAT-002）→ rename_1to1（提案，Unspecified）→ expression mapping（禁止，Escape）。开放的「约定映射」= 隐藏映射引擎入口，破坏 Expand 确定性 |
+| D4 | **派生实例目标侧校验** | document-flow | 派生实例进入宿主 lifecycle initial state；完整校验属运行时（Expand 不静态保证目标约束满足性，如 date_due 缺省） |
+| D5 | **部分派生量跟踪归属** | document-flow × ledger | 划归 ledger 数量账（发票行引用源行 + 过账增量即「从源行扣减」）；document-flow `preserve` 不做 deduct、不发明 `derived_qty`。两份文档划界表对称落地 |
+| D6 | **document-flow 补全** | document-flow | 多对一合并派生入「不适合」（显式排除）；行级过滤、目标上下文值重算、源单转换后自动推进、跨 partition 派生（inter-company）入 Unspecified；snapshot×document-flow 顺序、source_gate 两项原 Unspecified 关闭并同步 registry |
+| D7 | **`match_on` 唯一性** | import-export | Requires 增静态断言：match_on 字段集满足唯一性（单字段唯一或联合唯一，DL-11/SF external ID 同形）→ 否则 PAT-002。upsert/sync 语义成立的前提 |
+| D8 | **dry-run 与报告落盘** | import-export | 隐式 MUST 面增补：dry-run 预检（仅校验不写入、产出同形错误报告）；成功/错误报告可导出为 interchange 文件（大批量时响应装不下；SF success/error 双文件事实标准） |
+| D9 | **引用字段解析** | import-export × lookup | 升 MUST（报告二选一取进 MUST，沉默最糟）：reference 字段按目标实体 `match_on` 业务键或 lookup `code_field`（RFC-0007）解析；0/多命中 = 行级错误；不引入第二套 name 模糊匹配通道（Odoo name_search 属 Target 便利） |
+| D10 | **sync 收窄与幂等** | import-export | sync_scope MUST 为静态谓词（BIR 可表达 filter）；「当前用户可见集」降为 Target 便利默认、显式非 conformance 口径；「校验失败 → 跳过移除」从建议升 MUST；幂等重放声明（create 重放第二次全行失败 = 预期） |
+| D11 | **event_matrix 形状静态校验** | ledger | 三条从测试用例升编译期断言（违反 → PAT-002）：软事件向量 on_hand ≡ 0（I3 静态形态）、transfer 双边对称（I4 静态形态）、声明桶至少一个非零向量；I1 诚实标注为运行时可重放校验能力 |
+| D12 | **过账钉子锁形状** | ledger × lifecycle | 增参 `on_transition: {kind: transition, name, entity?, events[]}`（RFC-0013 §6.2 钉子 + ledger 侧 events 载荷；events ∈ 已注册词汇表否则 PAT-002）。原 lifecycle_on_state_post_syntax Unspecified 关闭 |
+| D13 | **盘点语义** | ledger | 增参 `adjust_semantics: delta（默认）\| absolute`（absolute = 盘后绝对值系统算差，ERPNext Stock Reconciliation 同形） |
+| D14 | **冲销与退货词汇** | ledger | `reverse_hard` 分录 MUST 带 `reversal_link` 回链原分录（部分冲销 Unspecified）；**不采纳新增 `return` 事件词**——退货 = receive/issue（带方向）+ origin 回链（运行时/Target 呈现），理由：事件词汇封闭纪律，另立词会 fork 第二套数量语义（S4 病）；取消策略二分（冲销 vs is_cancelled/cancel-amend）属单据侧 lifecycle/Target |
+| D15 | **跨 partition transfer 禁止** | ledger × multi-company | balance_key 含分区维度时 transfer 双侧分区值 MUST 相同；跨 partition transfer 本版**禁止**（非 Unspecified——公司间调拨是 inter-company 派生语义，归 multi-company Unspecified/Declared Service）。UoM、软事件部分满足入 Unspecified |
+| D16 | **multi-company 四决议** | multi-company | ① 共享粒度：本版**实体级**，记录级混合（空值并存，Odoo record rule 形状）显式 Unspecified；② `data_crossing` 布尔收窄为 `cross_partition: none\|read_all\|declared_pairs` 枚举（本版仅 none 规范化，其余 Unspecified；布尔无法确定 Expand 谓词形状）；③ 多维匹配定死**全维 AND** + 维度字段 MUST required 禁空（上卷继承/空值共享不是本版语义）；④ check_company 同构不变量（reference→分区宿主的字段分区一致性，静态形状冲突 → PAT-CONFLICT-001，Odoo check_company 同形）。组合规则补 ledger/import-export/document-flow/sequence 四条；company-dependent 字段、active-company 新建默认、inter-company 对开单、consolidation（划归 report 族）入 Unspecified/划界 |
+
+不采纳项登记：分报告 06 建议「ledger 加 `return` 事件词」→ 不采纳（D14 理由）；「跨 partition transfer 禁止或 Unspecified」→ 取禁止（D15，确定性优先）；「import 引用解析进 MUST 或标 Unspecified」→ 取 MUST（D9，可确定性展开且为导入第一痛点）；「multi-company 记录级混合」→ 不承载仅显式 Unspecified（D16①，需空值语义完整规范）。
+
 ### 3.9 POEA / inventory 理论滞后
 
 | 滞后点 | 建议 |

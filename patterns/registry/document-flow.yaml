@@ -47,6 +47,30 @@ params:
       Host field that is reference → from. If omitted, Expand requires exactly
       one such field on the host (Q2C: source_quote, source_order). Zero or
       many without explicit trace_field → PAT-002.
+  allow_rederive:
+    type: enum
+    required: false
+    values: [once, many]
+    default: once
+    description: >-
+      Structural cap on how many target instances one source instance may
+      derive along this edge. once (default): at most one; re-running action
+      on an already-derived source is rejected at runtime; Expand projects a
+      uniqueness intent (at most one non-null trace_field per source). many:
+      repeated derivation structurally allowed (e.g. SO→Invoice partial
+      invoicing PRECONDITION; quantity tracking itself belongs to ledger).
+      BIR envelope.
+  source_gate:
+    type: lifecycle_pin
+    required: false
+    pin:
+      kind: state
+      entity: params.from
+    description: >-
+      Optional source-state gate per RFC-0013 §6.2 pin shape (kind: state;
+      entity defaults to params.from). name MUST resolve in from's lifecycle
+      states, else PAT-003. Pure reference — no conditions; complex gates go
+      to host Expressions / lifecycle guards. Omitted = no gate. BIR envelope.
 
 # Implicit: to = host entity (pattern instance hangs on the target).
 
@@ -80,7 +104,18 @@ requires:
     constraint:
       op: host_can_accept
       entity: host
+      note: >-
+        This draft: strictly same-name acceptance. Open "conventional
+        mapping" wording is RETIRED — rename_1to1 is a proposal (unspecified),
+        expression mapping is forbidden (Escape).
     diagnostic: PAT-002
+  - subject: params.source_gate
+    when: source_gate_present
+    constraint:
+      op: lifecycle_pin_resolves
+      kind: state
+      entity: params.from
+    diagnostic: PAT-003
   - subject: params.preserve
     when: item_is_master_detail_collection
     constraint:
@@ -121,6 +156,8 @@ expansion:
     preserve: params.preserve
     trace_field: >-
       params.trace_field ?? unique_host_reference_to(params.from)
+    allow_rederive: params.allow_rederive ?? once
+    source_gate: params.source_gate ?? null
   operations:
     - op: resolve_trace_field
       host: host
@@ -130,18 +167,29 @@ expansion:
       source: resolved.from
       host: host
       names: resolved.preserve
+      note: Acceptance is strictly same-name this draft (no conventional map).
+    - op: ensure_source_gate_resolves
+      when: "resolved.source_gate != null"
+      kind: state
+      entity: resolved.from
     - op: project_document_flow_edge
       from: resolved.from
       to: resolved.to
       action: resolved.action
       preserve: resolved.preserve
       trace_field: resolved.trace_field
+      allow_rederive: resolved.allow_rederive
+      source_gate: resolved.source_gate
       note: >-
         BIR envelope only; concrete instance ids and copied values are
         runtime.
     - op: attach_derive_action
       action: resolved.action
       effect: create_host_copy_preserve_write_trace
+      note: >-
+        Derived instance enters the host lifecycle initial state (if any);
+        full target-side validation is runtime. allow_rederive once → at most
+        one target per source instance (runtime rejects re-derive).
     - op: bind_trace_field
       field: resolved.trace_field
       target_entity: resolved.from
@@ -150,10 +198,22 @@ invariants:
   - op: does_not_encode_instance_ids_or_copied_values_in_bir
   - op: to_equals_host
   - op: trace_field_references_from
+  - op: preserve_mapping_same_name_only_this_draft
+    note: >-
+      rename_1to1 is a proposal (unspecified); expression mapping is
+      forbidden (Escape / Declared Service).
+  - op: allow_rederive_once_means_single_target_per_source
+    when: allow_rederive == once
+  - op: derived_instance_enters_host_lifecycle_initial_state
+    note: Full target-side validation is runtime, not a compile guarantee.
   - op: does_not_implement_free_workflow_graph
   - op: does_not_implement_open_domain_event_bus
   - op: does_not_implement_snapshot_freeze
   - op: does_not_implement_sequence_numbering
+  - op: does_not_track_derived_quantities
+    note: >-
+      Partial-derive / derived-qty tracking belongs to ledger quantity
+      accounts (issue/receive deltas); preserve does no deducting.
   - op: this_draft_one_to_one_only
   - op: repeated_expansion_equals
     scope: same_input_fragment
@@ -168,13 +228,13 @@ composition:
       evidence: [DL-03, Q2C]
       see: docs/patterns/document-flow.md
     - with: lifecycle
-      effect: orthogonal_action_not_source_transition
+      effect: orthogonal_action_not_source_transition_source_gate_pure_reference
       status: proposed_interaction
       evidence: [Q2C]
       see: docs/patterns/document-flow.md
     - with: snapshot
-      effect: orthogonal_preserve_may_copy_same_artifact_ref_not_live_link
-      status: proposed_interaction
+      effect: preserve_copies_values_at_derive_time_ordering_pinned
+      status: specified_deterministic
       see: docs/patterns/snapshot.md
     - with: sequence
       effect: orthogonal_each_doc_may_own_sequence
@@ -184,8 +244,16 @@ composition:
     - with: approval
       effect: orthogonal_approval_not_derive
     - with: ledger
-      effect: orthogonal_derive_not_balance
+      effect: >-
+        orthogonal_derive_not_balance; partial-derive quantity tracking
+        (source-line derived/remaining qty) belongs to ledger, not preserve
       evidence: [corpus/ledger-odoo-erpnext]
+    - with: multi-company
+      effect: >-
+        from_to_same_partition_must; cross-partition derive = inter-company
+        semantics (multi-company Unspecified), not this pattern
+      status: proposed_interaction
+      see: docs/patterns/multi-company.md
     - with: workflow
       effect: demarcation_closed_edge_not_free_graph
       status: informative
@@ -202,18 +270,31 @@ proposed_interactions:
   - with: lifecycle
     semantic: >-
       document-flow action is a derive capability on the target, not a source
-      lifecycle transition. Source-state gates (e.g. only won may convert)
-      remain unspecified.
+      lifecycle transition. Source-state gating uses source_gate (RFC-0013
+      §6.2 pin, kind: state, pure reference; name resolves in from's states
+      else PAT-003). Whether derive auto-advances source state (convert
+      implies mark_won) is unspecified.
     status: proposed_interaction
     see: docs/patterns/document-flow.md; docs/patterns/lifecycle.md
   - with: snapshot
     semantic: >-
       preserve copies values/refs into the new document; snapshot freezes
-      fields on a lifecycle state. Ordering (copy-then-freeze vs opposite)
-      unspecified. Same artifact ref hash may be preserved without becoming a
-      live catalog link.
-    status: proposed_interaction
+      fields on a lifecycle state. Ordering pinned (compile-time Composition
+      rule): preserve copies values at derive time — if source already frozen
+      the copied values are the frozen ones (same artifact ref hash); the
+      target's own snapshot runs independently per its on_state. No second
+      "re-pull after preserve" semantics.
+    status: specified_deterministic
     see: docs/patterns/document-flow.md; docs/patterns/snapshot.md
+  - with: multi-company
+    semantic: >-
+      When from and host both carry multi-company partition dimensions, both
+      sides MUST hold the same partition values (PAT-CONFLICT-001 statically
+      checkable when dimension fields reference the same partition entity).
+      Cross-partition derive is inter-company semantics — Unspecified,
+      tracked under multi-company, not a this-pattern capability.
+    status: proposed_interaction
+    see: docs/patterns/multi-company.md
   - with: sequence
     semantic: >-
       Each document may own its own sequence; the trace chain is not a
@@ -227,6 +308,22 @@ unspecified:
     reason: >-
       Order→multiple Fulfillments / warehouse split — not in this draft
       (one-to-one only).
+  - topic: many_to_one_merge
+    reason: >-
+      Multiple SOs merged into one Invoice — explicitly excluded by the
+      one-to-one edge this draft; belongs to the multi-source edge matrix.
+  - topic: line_level_filtering
+    reason: >-
+      Section/note lines, zero-qty lines, or per-line selection excluded
+      from the target (Odoo invoicing may tick lines) — no param this draft.
+  - topic: target_context_recompute
+    reason: >-
+      Taxes / currency / discount allocation recomputed in the target
+      context instead of pure copy — no param this draft.
+  - topic: source_state_auto_advance
+    reason: >-
+      Whether derive auto-advances source lifecycle state (convert implies
+      mark_won on the quote).
   - topic: aftersales_exchange_vocab
     evidence: [MD-22, SX-24]
     reason: Return/exchange/claim type vocabulary and dual in/out flows.
@@ -238,18 +335,16 @@ unspecified:
     reason: >-
       CRM entity conversion near-relative (appendix-b G8); whether to merge
       into document-flow or keep adjacent.
-  - topic: snapshot_preserve_ordering
-    reason: Whether convert preserve copies then freezes, or opposite (incl. refs).
-  - topic: source_state_gate
+  - topic: preserve_rename_map_1to1
     reason: >-
-      Optional gate that source must be in a named lifecycle state before
-      action (e.g. only won → convert).
-  - topic: preserve_rename_map
-    reason: >-
-      Cross-entity field rename mapping; this draft uses same names (Q2C
-      customer, lines).
+      Proposal: explicit 1:1 field-name pairs (no expressions). This draft is
+      same_name only; expression mapping is forbidden (Escape).
   - topic: multi_edge_matrix
     reason: Combinatorial tests for multiple document-flow instances per host.
+  - topic: cross_partition_derive_inter_company
+    reason: >-
+      Cross-partition derive = inter-company transactions (auto-generated
+      counterpart PO/Bill etc.) — tracked under multi-company Unspecified.
   - topic: derive_failure_rollback
     reason: Partial copy / transaction semantics — Target / G2.
 
@@ -279,9 +374,12 @@ schema_extensions:
       optional:
         - document_flow:
             required: [from, to, action, preserve, trace_field]
+            optional: [allow_rederive, source_gate]
             note: >-
               One entry per flow instance. to MUST equal host. Instance ids
-              and copied values after derive are runtime.
+              and copied values after derive are runtime. allow_rederive
+              defaults to once; source_gate is an RFC-0013 §6.2 state pin on
+              params.from (omitted = no gate).
             q2c_quote_to_order:
               from: Quote
               to: SalesOrder

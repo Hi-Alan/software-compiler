@@ -63,21 +63,23 @@
 ```
 MultiCompanyDef ::= {
   name: multi-company,
-  dimensions: FieldName+,          # 如 [company, site]；≥1
-  shared_definitions: Boolean,     # 跨租户共享定义/字典开关（EP-13）
-  data_crossing: Boolean,          # 运营数据是否可跨租户可见开关（EP-13）
+  dimensions: FieldName+,          # 如 [company, site]；≥1；各字段 MUST required（禁空）
+  shared_definitions: Boolean,     # 跨租户共享定义/字典开关（EP-13）；粒度 = 实体级（2026-08-25 增补）
+  cross_partition: Enum,           # none | read_all | declared_pairs（EP-13；原 data_crossing 布尔收窄，2026-08-25 增补）
   ...
 }
 ```
 
+> **2026-08-25 增补（数据族审查分报告 06 · schema-prep D16）：** `data_crossing: Boolean` 收窄为 `cross_partition` 封闭枚举——布尔无法确定 Expand 谓词形状（放宽到全集？白名单对？只读？），破坏确定性；本版仅 `none` 规范化。同时钉死：多维匹配全维 AND、维度字段 required 禁空、`check_company` 同构不变量；共享粒度本版实体级（记录级混合 Unspecified）。详见 [schema-prep-open-questions.md §3.13 D16](../patterns/schema-prep-open-questions.md)。
+
 - **Kernel**：不引入任何新概念；维度字段是既有 `reference`（常指向带 `tree` 的组织实体）。
-- **Pattern `multi-company`** Expand：标记宿主的租户维度字段，注入数据分区元数据；按 `shared_definitions` 标记跨租户共享的目录/定义实体，按 `data_crossing` 放宽分区谓词。
+- **Pattern `multi-company`** Expand：标记宿主的租户维度字段，注入数据分区元数据；按 `shared_definitions` 标记跨租户共享的目录/定义实体，按 `cross_partition` 枚举投影跨界形态（本版仅 `none`）。
 - **访问轴正交**：`multi-company` 不产出记录级 grant；访问由 `org-scope`/`sharing`/`rbac` 按 RFC-0001 单调 OR 决定。
 
 | 优点 | 缺点 |
 |------|------|
 | 与 EP-13 / SN-22 同构；数据轴与访问轴清晰解耦 | 需扩展 BIR / CapIR schema（partition 元数据） |
-| 双开关精确覆盖「共享定义 vs 跨界数据」 | `data_crossing` 的跨租户可见性与 `org-scope` 谓词需显式交互规则 |
+| 双开关精确覆盖「共享定义 vs 跨界数据」 | `cross_partition` 的跨租户可见性与 `org-scope` 谓词需显式交互规则 |
 | 复用 X7 双姿态，不污染 BIR 包络 | embedded 姿态下 partition 可被租户 overlay，需约束边界 |
 
 ### B. 进 Kernel（否决）
@@ -99,7 +101,7 @@ MultiCompanyDef ::= {
 | 优点 | 缺点 |
 |------|------|
 | 不新增 Pattern | 混淆数据归属与访问授权；org-scope 是单调 OR grant，无法表达「数据物理归属 + 共享定义」 |
-| — | 失去 `shared_definitions`/`data_crossing` 双开关的独立语义 |
+| — | 失去 `shared_definitions`/`cross_partition` 双开关的独立语义 |
 
 **否决 C。**
 
@@ -130,21 +132,21 @@ MultiCompanyDef ::= {
 | 要素 | `multi-company` 提案定义 |
 |------|------------------------|
 | Name | `multi-company` |
-| Intent | 声明宿主数据按组织/租户维度切分，并暴露定义共享与数据跨界双开关 |
-| Params | `dimensions: FieldName+`（默认 `[company]`）；`shared_definitions: Boolean`（默认 `false`）；`data_crossing: Boolean`（默认 `false`） |
-| Requires | 宿主 Entity；`dimensions[]` 每个字段可解析为合法 `reference`（常指向带 `tree` 的组织实体） |
-| Expansion | 标记租户维度字段；注入数据分区元数据；按双开关标记共享目录/跨界可见性 |
-| Invariants | 维度字段存在且为 reference；不产出记录级 grant；与访问轴按 RFC-0001 正交 |
+| Intent | 声明宿主数据按组织/租户维度切分（全维 AND、值禁空），并暴露定义共享与跨界形态枚举 |
+| Params | `dimensions: FieldName+`（默认 `[company]`，各字段 required）；`shared_definitions: Boolean`（默认 `false`，实体级）；`cross_partition: Enum`（默认 `none`） |
+| Requires | 宿主 Entity；`dimensions[]` 每个字段可解析为 required `reference`（常指向带 `tree` 的组织实体） |
+| Expansion | 标记租户维度字段；注入数据分区元数据；按开关标记共享目录/跨界形态（本版仅 none 规范化） |
+| Invariants | 维度字段存在且为 required reference；全维 AND；check_company 一致性；不产出记录级 grant；与访问轴按 RFC-0001 正交 |
 
 ### 6.1 Params 决议
 
 | 参数 | 类型 | 必填 | 默认 | 语义 |
 |------|------|------|------|------|
-| `dimensions` | `FieldName+` | 是（≥1） | `[company]` | 数据归属维度字段；如 `[company]` 或 `[company, site]`（EP-13） |
-| `shared_definitions` | Boolean | 否 | `false` | 宿主的定义/字典数据是否跨租户共享（EP-13「定义共享」开关） |
-| `data_crossing` | Boolean | 否 | `false` | 运营数据是否可跨租户可见（EP-13「数据跨界」开关） |
+| `dimensions` | `FieldName+` | 是（≥1） | `[company]` | 数据归属维度字段；如 `[company]` 或 `[company, site]`（EP-13）；各字段 MUST required（禁空），匹配全维 AND |
+| `shared_definitions` | Boolean | 否 | `false` | 宿主的定义/字典数据是否跨租户共享（EP-13「定义共享」开关）；粒度实体级，记录级混合 Unspecified |
+| `cross_partition` | `none`\|`read_all`\|`declared_pairs` | 否 | `none` | 运营数据跨租户可见形态（EP-13「数据跨界」收窄为枚举）；本版仅 `none` 规范化 |
 
-`dimensions` 任一字段不存在或非 `reference` → `PAT-003`。维度字段不可同时被 `master-detail` 强属主占用（避免分区键随父漂移）→ `PAT-CONFLICT-001`。
+`dimensions` 任一字段不存在或非 `reference` → `PAT-003`；维度字段非 `required`（可空）→ `PAT-002`。维度字段不可同时被 `master-detail` 强属主占用（避免分区键随父漂移）→ `PAT-CONFLICT-001`；reference→分区宿主字段分区形状冲突（check_company）→ `PAT-CONFLICT-001`。
 
 ### 6.2 与访问轴协调（RFC-0001）
 
@@ -154,12 +156,12 @@ partition(T) ⇔ ∧_d (record.dimension[d] = T.d)
 
 # 访问侧（org-scope/sharing/rbac，RFC-0001 单调 OR）：
 allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
-# 最终可见 ⇔ partition(record) 可落在 u 的可见租户集 ∪ shared_definitions ∪ data_crossing
+# 最终可见 ⇔ partition(record) 可落在 u 的可见租户集 ∪ shared_definitions ∪ cross_partition 放宽集
 ```
 
 - `multi-company` 约束**数据归属**；`org-scope` 等约束**访问授权**；二者经组合代数正交叠加，不得互相伪装。
 - `shared_definitions=true` 的目录实体对所有租户可见（如国家/币种表），但仍由 `org-scope` 决定谁能在业务单据上引用。
-- `data_crossing=true` 放宽分区谓词，使运营数据可跨租户可见——须与 `org-scope` 显式交互规则并存，不构成访问 grant。
+- `cross_partition ≠ none` 按枚举形态放宽分区谓词，使运营数据可跨租户可见——须与 `org-scope` 显式交互规则并存，不构成访问 grant（`read_all`/`declared_pairs` 语义 Unspecified）。
 
 ---
 
@@ -180,7 +182,7 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 |------|---------|---------|---------|
 | `multi-company` 声明 | — | — | **Specified（本 RFC）** |
 | `dimensions` 参数 | — | — | MUST |
-| `shared_definitions` / `data_crossing` | — | — | MAY |
+| `shared_definitions` / `cross_partition` | — | — | MAY |
 | 与访问轴组合代数 | — | MUST（RFC-0001） | MUST |
 
 ---

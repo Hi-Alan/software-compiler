@@ -34,7 +34,11 @@ params:
     description: >-
       Match keys relative to host. REQUIRED and non-empty when directions
       includes import (else PAT-002). Used by create (dup detect), update,
-      upsert, and sync (key-set diff). BIR envelope.
+      upsert, and sync (key-set diff). MUST satisfy uniqueness: single field
+      with a unique constraint, or a composite unique constraint covering the
+      set (DL-11 import_key / SF external ID shape) — else PAT-002.
+      Compile-time checkable against entity unique-constraint declarations.
+      BIR envelope.
   fields:
     type: field_name_list
     required: false
@@ -76,6 +80,12 @@ requires:
     constraint:
       op: fields_exist
       entity: host
+    diagnostic: PAT-002
+  - subject: params.match_on
+    when: match_on_present
+    constraint:
+      op: satisfies_uniqueness
+      via: single_field_unique_or_composite_unique_constraint
     diagnostic: PAT-002
   - subject: params.fields[]
     when: fields_present
@@ -139,7 +149,11 @@ expansion:
       when: "import in resolved.directions"
       effect: >-
         template_download; parse_coerce_validate_apply_write_mode;
-        row_level_error_report; job_write_mode_in_ceiling
+        dry_run_preflight_report (validate-only run producing the same-shaped
+        error report); row_level_error_report; success/error reports
+        exportable as interchange files; reference_field_resolution via
+        target entity match_on or lookup code_field (RFC-0007), resolve
+        failure = row error; job_write_mode_in_ceiling
     - op: attach_export_intent
       when: "export in resolved.directions"
       effect: >-
@@ -149,6 +163,22 @@ invariants:
   - op: does_not_encode_jobs_files_or_template_layouts_in_bir
   - op: does_not_encode_per_job_write_mode_in_bir
   - op: job_write_mode_must_be_in_ceiling
+  - op: match_on_must_satisfy_uniqueness
+  - op: dry_run_preflight_available_when_import_enabled
+  - op: reports_exportable_as_interchange_files
+  - op: reference_fields_resolved_via_target_match_on_or_lookup_code
+    note: >-
+      Zero or multiple hits = row-level error. No second fuzzy name-match
+      channel this draft (Odoo name_search is Target convenience, not the
+      conformance baseline).
+  - op: sync_scope_must_be_static_predicate
+    note: >-
+      "Current user's export-visible set" is a Target convenience default
+      only, explicitly NOT the conformance baseline (runtime permission
+      evaluation as deletion basis breaks reproducibility).
+  - op: sync_removal_skipped_when_file_rows_not_fully_valid
+  - op: create_mode_replay_all_rows_fail_is_expected
+    note: Idempotent replay semantics declared (DL-11 import_key shape).
   - op: does_not_invent_second_validation_dsl
   - op: validation_reuses_model_constraints
   - op: export_respects_record_visibility_and_fls
@@ -175,19 +205,33 @@ composition:
       status: proposed_interaction
       see: docs/patterns/field-security.md
     - with: ownership
-      effect: export_and_default_sync_scope_inherit_visibility
+      effect: export_inherits_visibility_sync_scope_static_predicate
       status: proposed_interaction
     - with: org-scope
-      effect: export_and_default_sync_scope_inherit_visibility
+      effect: export_inherits_visibility_sync_scope_static_predicate
       status: proposed_interaction
     - with: audit-log
       effect: orthogonal_may_trail_job_events_and_sync_removals
     - with: lifecycle
       effect: no_default_state_gate_this_draft
       status: proposed_interaction
+      note: >-
+        If a state gate is introduced, it MUST use the RFC-0013 §6.2 state
+        pin shape.
     - with: soft-delete
       effect: sync_removal_prefers_archive_when_present
       status: proposed_interaction
+    - with: multi-company
+      effect: >-
+        host with partition dimensions requires org dimension column on
+        import files (export filtered by partition predicate)
+      status: proposed_interaction
+      see: docs/patterns/multi-company.md
+    - with: lookup
+      effect: >-
+        reference resolution may key on lookup code_field (RFC-0007)
+      status: proposed_interaction
+      see: docs/patterns/lookup.md
     - with: document-flow
       effect: demarcation_bulk_file_not_derive
     - with: report
@@ -294,7 +338,14 @@ recommendations:
         out_of_file: remove_in_sync_scope
     sync_scope:
       in_bir: false
-      default: export_visible_set_ownership_union_org_scope
+      must_be: static_predicate
+      static_predicate_note: >-
+        BIR-expressible filter shape (e.g. company = X) so conformance is
+        reproducible; selected per job at runtime.
+      target_convenience_default: export_visible_set_ownership_union_org_scope
+      target_convenience_default_note: >-
+        NOT the conformance baseline — runtime permission evaluation must
+        not be the deterministic deletion basis.
       forbid_default_unscoped_table_truncate: true
       target_may_narrow: true
     sync_removal:
@@ -302,7 +353,8 @@ recommendations:
       else: hard_delete_requiring_delete_permission_and_confirm
       separate_import_sync_action: false
     sync_failure_policy:
-      recommend: skip_removal_if_file_rows_not_fully_valid
+      must: skip_removal_if_file_rows_not_fully_valid
+      note: Promoted from recommendation to MUST this draft (deterministic).
   validation_pipeline:
     steps: [parse, coerce, validate, apply_write_mode]
     reuse: entity_field_constraints_and_expressions
@@ -316,9 +368,9 @@ recommendations:
 
 unspecified:
   - topic: partial_success_vs_all_or_nothing
-    reason: Target job policy; interaction with sync removal stage may become MUST.
-  - topic: sync_removal_requires_full_row_validity
-    reason: Recommended default; whether normative is open.
+    reason: >-
+      Target job policy for the apply stage; the sync-removal precondition
+      (skip removal when file rows not fully valid) is already MUST.
   - topic: import_sync_action
     reason: This draft reuses delete; separate action undecided.
   - topic: master_detail_single_file_join_import
@@ -326,7 +378,9 @@ unspecified:
   - topic: document_family_import
     reason: OCR / manual mapping near-relative capability undecided.
   - topic: lifecycle_state_gate
-    reason: Optional gate that host must be in a named state before import.
+    reason: >-
+      Optional gate that host must be in a named state before import; if
+      introduced, MUST use the RFC-0013 §6.2 state pin shape.
   - topic: xlsx_macro_safety_and_async_chunking
     reason: Pure Target operational concerns.
   - topic: soft_delete_archive_export_matrix
@@ -341,7 +395,7 @@ diagnostics:
   - code: PAT-002
     severity: error
     condition: >-
-      directions_invalid_or_match_on_missing_for_import_or_fields_unknown_or_formats_ceiling_unknown_or_write_modes_ceiling_unknown
+      directions_invalid_or_match_on_missing_for_import_or_fields_unknown_or_match_on_not_unique_or_formats_ceiling_unknown_or_write_modes_ceiling_unknown
   - code: PAT-003
     severity: error
     condition: host_not_entity_or_requires_unsatisfied

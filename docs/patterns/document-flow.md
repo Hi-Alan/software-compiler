@@ -22,7 +22,9 @@
 - 单内字段在状态点锁定——那是 [`snapshot`](snapshot.md)（`preserve` 是拷贝进新单，不是冻结语义）；
 - 业务单号分配——那是 [`sequence`](sequence.md)；
 - 审批提交后冻编辑面——那是 [`approval`](approval.md)；
-- 本版：**一对多**拆履约（Order→多 Fulfillment）、售后换货双流、扩展字段沿链传播（IN-04）、CRM lead→deal（G8 近亲）——见尚未确定。
+- 本版：**一对多**拆履约（Order→多 Fulfillment）、售后换货双流、扩展字段沿链传播（IN-04）、CRM lead→deal（G8 近亲）——见尚未确定；
+- 本版：**多对一合并派生**（多张 SO 合并成一张 Invoice）——被「一对一」边显式排除（Odoo/Dolibarr 有此需求，属多源边矩阵，见尚未确定）；
+- **部分派生 / 已派生量跟踪**（按量开票 qty_to_invoice、从源行扣除已派生数量）——数量账归 [`ledger`](ledger.md)（`issue`/`receive` 增量即「从源行扣减」的表达），`preserve` 不做 deduct，也不发明 `derived_qty`。
 
 **易混句：** document-flow = **A→B 派生 + 溯源**；不是 snapshot，不是 workflow，不是 Domain Event。
 
@@ -109,7 +111,8 @@ SalesOrder ──generate + preserve──► Invoice
 Expand 产生流程族 Capability IR 候选：
 
 - 校验 `from` 存在；`preserve` 非空；各项在源上可解析（字段或关系）；
-- 校验宿主能承接 `preserve`（同名字段，或约定映射；`lines` 要求双方 master-detail 子集合）；
+- 校验宿主能承接 `preserve`（本版**仅同名字段**；`lines` 要求双方 master-detail 子集合）；
+- 校验 `source_gate`（若声明）可在 `from` 的 lifecycle `states` 解析；投影 `allow_rederive` 唯一性意图（`once` 时）；
 - 解析 `trace_field`：显式指定，或宿主上恰好一个 `reference → from`；
 - 投影 `document_flow` 边：`from`、`to`（宿主）、`action`、`preserve`、`trace_field`；
 - 挂派生动作意图：执行 `action` 时创建宿主实例、按 `preserve` 拷贝、写入溯源字段；
@@ -123,6 +126,8 @@ Expand 产生流程族 Capability IR 候选：
 | `action` | action name | **是** | — | 派生动作名（document-flow 能力词汇，**不是**源 lifecycle transition） |
 | `preserve` | name[] | **是** | — | 从源拷贝进新单的字段或关系名；至少一项 |
 | `trace_field` | Field name | 否 | 推断 | 宿主上指向 `from` 的 reference 字段；省略则要求恰好一个 |
+| `allow_rederive` | `once` \| `many` | 否 | `once` | 同一源实例可派生目标实例的次数上限（见下） |
+| `source_gate` | lifecycle_pin | 否 | — | 源单状态门控：`from` 的 lifecycle state 名（RFC-0013 §6.2 形状，`entity` 缺省 = `from`） |
 
 隐式：`to` = 宿主 Entity。
 
@@ -134,6 +139,18 @@ Expand 产生流程族 Capability IR 候选：
 | 省略 `trace_field` 且宿主上 0 个或多个 `reference → from` | `PAT-002` |
 | 显式 `trace_field` 不是指向 `from` 的 reference | `PAT-002` |
 | `preserve` 含行集合名但任一方无对应 master-detail | `PAT-003` |
+| `source_gate.name` 无法在 `from` 的 lifecycle `states` 解析（RFC-0013 §6.2，kind: state） | `PAT-003` |
+
+### `allow_rederive`（重复派生防护）
+
+「同一 Quote 能否 convert 两次」是**产品结构**，不是运行时策略：
+
+- `once`（默认）：同一源实例沿本边至多派生**一个**目标实例；重复执行 `action` → 运行时拒绝（Odoo 报价一对一锁定、ERPNext 转单后源单状态变更防重复的同形）。Expand 投影唯一性约束意图（`trace_field` 在目标侧至多一个非空引用指向同一源实例）。
+- `many`：允许多次派生（如 SO→Invoice 多次部分开票的**结构前提**；数量拆分本身见划界——归 ledger，不在 `preserve`）。
+
+### `source_gate`（源单状态门控）
+
+仅当源单处于 `source_gate.name` 指定的 lifecycle state 时 `action` 可执行（ERPNext 仅 submitted 可转、Odoo 仅 won quote 可转的同形）。门控是**纯引用**（RFC-0013 §6.2）：不携带条件——复杂条件走宿主 Expression / lifecycle guard。省略 = 无状态门控。
 
 ### `action` 与 lifecycle
 
@@ -142,11 +159,25 @@ Expand 产生流程族 Capability IR 候选：
 | document-flow `action` | 在目标侧触发的**派生能力**名（Q2C：`convert`、`generate`） |
 | lifecycle `transitions[].action` | 源/目标单**状态机**上的变迁名（Quote 的 `mark_won` 等） |
 
-二者词汇可碰巧同名，但本版**不要求** `action` ∈ 源 lifecycle transitions。源单「仅某状态可转」门控见尚未确定。
+二者词汇可碰巧同名，但本版**不要求** `action` ∈ 源 lifecycle transitions。源单「仅某状态可转」门控由 `source_gate` 表达（见上）。
+
+### `preserve` 的映射词汇（三档，本版收死第一档）
+
+| 档 | 状态 | 语义 |
+|---|------|------|
+| `same_name` | **本版唯一 MUST** | `preserve` 项须在源上可解析，且宿主有**同名字段**承接；否则 `PAT-002` |
+| `rename_1to1` | Unspecified（提案） | 显式 1:1 字段名对（无表达式）；语法另议 |
+| expression mapping | **禁止** | 任何带表达式/变换的字段映射 = Escape / Declared Service |
+
+「同名或约定映射」的旧措辞已废弃：开放的「约定映射」是隐藏的映射引擎入口，会破坏 Expand 确定性与「宿主可承接」的可机械化校验。
+
+### 派生实例的目标侧校验
+
+派生实例进入宿主 lifecycle 的 **initial state**（宿主无 lifecycle 则无状态入口）；目标侧必填字段的完整校验属**运行时**（Expand 不静态保证派生实例满足宿主全部约束——如 `date_due` 缺省策略由 Target / 运行时补全）。
 
 ### `preserve` 与 `lines`
 
-- 标量/引用字段：从源头拷到目标头（同名或约定映射；本版 Q2C 用同名 `customer`）。
+- 标量/引用字段：从源头拷到目标头（本版**仅**同名字段，见映射词汇三档；Q2C 同名 `customer`）。
 - 关系名如 `lines`：拷贝源 master-detail 子行到目标子实体（结构 + **当时值**）；不是 snapshot 的 `on_state` 冻结。
 - 若行上已有 snapshot 制品引用，`preserve` 可拷贝同一 `*_ref`（同 hash）——仍不是活链。与 snapshot 的先后顺序**已钉死**（编译期 Composition 规则，见下节决议）。
 
@@ -175,7 +206,8 @@ Expand 产生流程族 Capability IR 候选：
 | [`approval`](approval.md) | 单据派生 | 人审路由 / `freeze_on_submit` |
 | G8 lead→deal | 商业单据同构派生（本版） | CRM 实体转化近亲（另议） |
 | order-split / 一对多履约 | 本版一对一 | 一父多子拆单（未纳入） |
-| [`ledger`](ledger.md) | 单据与行拷贝 | 数量/金额多桶余额 |
+| 多对一合并开票 | 本版一对一（显式排除） | 多源→单目标合并（多源边矩阵，另议） |
+| [`ledger`](ledger.md) | 单据与行拷贝 | 数量/金额多桶余额；**部分派生量跟踪（源行 derived/剩余量）归 ledger 数量账**，不在 `preserve`（双侧划界，见 ledger.md 对称条目） |
 
 ## 实现方案对照
 
@@ -196,10 +228,10 @@ Expand 产生流程族 Capability IR 候选：
 |---|---|
 | Name | `document-flow` |
 | Intent | 从源实体派生宿主实体实例，按 `preserve` 拷贝字段/行，并写入溯源引用 |
-| Params | `from`、`action`、`preserve` 必填；`trace_field` 可选（可推断）；`to` = 宿主 |
-| Requires | 宿主 Entity；`from` 存在；`preserve` 可解析且宿主可承接；溯源 reference 可唯一确定 |
-| Expansion | 投影 `from→to` 边与派生动作；执行时创建目标、拷贝、写溯源 |
-| Invariants | 不把实例值写入 BIR；不实现自由 workflow / 开放事件；一对一本版；溯源字段指向 `from` |
+| Params | `from`、`action`、`preserve` 必填；`trace_field` 可选（可推断）；`allow_rederive`（默认 once）；`source_gate`（可选，RFC-0013 §6.2 state 钉子）；`to` = 宿主 |
+| Requires | 宿主 Entity；`from` 存在；`preserve` 可解析且宿主**同名**承接；溯源 reference 可唯一确定；`source_gate` 可在 `from` lifecycle 解析 |
+| Expansion | 投影 `from→to` 边与派生动作；执行时创建目标、拷贝、写溯源；派生实例进入宿主 lifecycle initial state，完整校验运行时 |
+| Invariants | 不把实例值写入 BIR；不实现自由 workflow / 开放事件；一对一本版；溯源字段指向 `from`；映射仅 same_name（expression 禁止）；`allow_rederive: once` 时同源至多一个目标 |
 
 ### 与其它 Pattern
 
@@ -233,7 +265,7 @@ lifecycle:
     - { from: sent, to: won, action: mark_won }  # 只改状态，不创建 SalesOrder
 ```
 
-**正确方向：** 目标上 `document-flow` + `action: convert`；源状态门控另议。
+**正确方向：** 目标上 `document-flow` + `action: convert`；源状态门控用 `source_gate`（若需要）。
 
 ### 3. 无溯源字段且无法推断
 
@@ -273,11 +305,14 @@ lifecycle:
 ## 尚未确定的语义
 
 - **一对多扇出**（Order→多 Fulfillment / 拆仓发运）；
+- **多对一合并派生**（多张 SO 合并一张 Invoice；依赖多源边矩阵）；
 - **售后类型词汇**与换入/换出双流（MD-22、SX-24）；
 - **IN-04** 扩展字段沿单据链自动传播；
 - **G8** lead→deal 是否并入本 Pattern 或近亲；
-- **源单状态门控**（如仅 `won` 可 `convert`）是否成为参数；
-- `preserve` 跨实体字段**重命名映射**语法（本版 Q2C 同名）；
+- **行级丢弃/过滤**（section/note 行、0 量行不进目标单；Odoo 开票可按行勾选）；
+- **目标上下文值重算**（税、币种、折扣分摊按目标重算而非纯拷贝）；
+- **源单转换后状态自动推进**（convert 隐含源单 `mark_won` 的联动语义）；
+- `preserve` 跨实体字段映射：本版收死 `same_name`；`rename_1to1`（1:1 字段名对，无表达式）为提案、语法另议；expression mapping **禁止**（Escape）；
 - 同一宿主多条 document-flow 边（多源）的组合测试矩阵；
 - 派生失败回滚与部分行拷贝——**纯 Target / G2 事务语义**。
 
@@ -287,10 +322,10 @@ lifecycle:
 
 | 检查项 | 本版 |
 |--------|------|
-| BIR 包络 | `from` / `action` / `preserve` / `trace_field`；实例 id 与拷贝值 ∈ 运行时 |
-| 核心 params | `from`、`action`、`preserve` 必填面；`trace_field` 可推断 |
-| proposed / unspecified | 1:N 扇出；源状态门控；preserve 重命名映射 |
-| Requires | from 可解析；preserve 行集合时双方 master-detail 可承接 |
+| BIR 包络 | `from` / `action` / `preserve` / `trace_field` / `allow_rederive` / `source_gate`；实例 id 与拷贝值 ∈ 运行时 |
+| 核心 params | `from`、`action`、`preserve` 必填面；`trace_field` 可推断；`allow_rederive` 默认 once；`source_gate` 可选 |
+| proposed / unspecified | 1:N 扇出；多对一合并；行级过滤；目标上下文重算；rename_1to1 映射 |
+| Requires | from 可解析；preserve 行集合时双方 master-detail 可承接；宿主同名承接；source_gate 可解析 |
 | Expansion | 投影 derive 动作 + 溯源字段 + 边 |
 | Invariants | 挂**目标**宿主；≠ workflow / snapshot / sequence |
 | Composition | 与 snapshot/lifecycle/sequence 划界；无租户 overlay 改边 |
