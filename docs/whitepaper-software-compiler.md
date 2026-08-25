@@ -198,80 +198,24 @@ AI 以 Pass 形式接入管线各阶段（Elicitation 提取、Elaboration 补�
 
 ---
 
-## 5. 最新进展与证据（截至 2026 年 8 月）
+## 5. 最新成果与证据（截至 2026 年 8 月）
 
-理论不依赖任何具体实现存在；但本仓库已把它从「主张」推进到「可检验的实现」。以下为截至 2026 年 8 月的关键进展。
+理论不依赖具体实现存在；但本仓库已把它从「主张」推进到「可检验的实现」。
 
 ### 5.1 真实可运行的编译器（MVP）
-
-- **范围**：手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL。Go 编译器 → 后端/前端代码、Schema、迁移、菜单、页面。
-- **已兑现**：BIR 0.2、master-detail、受限 CEL 校验/计算字段、lifecycle、ownership / RBAC；Normalize / Validate / Expand / Lower / Render 全链路。
-- **确定性门禁**：`scc conformance` 一致性套件、`testdata/crm` 的 Target IR golden、CI 在 MySQL 8 上注入 `GeneratedCRMTest.php` 验证 CRUD、关系映射、搜索与输入校验——把「同一 IR 重复编译输出一致」落成可执行测试。
-- **快速开始**：`go run ./cmd/scc compile examples/crm -o output` → `docker compose up -d` → 后端 `php artisan migrate && serve`、前端 `npm run dev`，即得到一个可运行的 CRM。
+手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL 的全链路已贯通（Normalize / Validate / Expand / Lower / Render）。`scc conformance` 一致性套件、`testdata/crm` 的 Target IR golden，以及 CI 在 MySQL 8 上注入 `GeneratedCRMTest.php` 验证 CRUD/关系/搜索/校验，把「同一 IR 重复编译输出一致」落成可执行测试。`go run ./cmd/scc compile examples/crm -o output` 即可产出一个可运行项目。
 
 ### 5.2 六族模式库与机器断言
-
-`docs/patterns/` 是全库**实现进度的唯一权威索引**，由 `internal/pattern/status_index_test.go` **机器断言**：新增/移除 expander 必须同步更新 Go 实现、索引表与机器校验块，否则 CI 红灯。
-
-- **已可执行（8 个）**：`approval`、`crud`、`field-security`、`lifecycle`、`lookup`、`master-detail`、`ownership`、`rbac`。
-- **六族提案共 21 个**：结构 / 流程 / 权限 / 协作 / 数据 / 分析族齐备，其余多为 Specified（draft）或 proposed 状态。
-- **三层 + 一索引纪律**：人读语义契约（`docs/patterns/*.md`）、机器形状草案（`patterns/registry/*.yaml`）、唯一执行真相（`internal/pattern/*.go`）、差值报告（索引文件）严格分离，杜绝「文档说有、代码没有」。
+已可执行 8 个（`approval`/`crud`/`field-security`/`lifecycle`/`lookup`/`master-detail`/`ownership`/`rbac`），六族提案共 21 个；人读契约、机器草案、执行真相、差值报告四层纪律分离，杜绝「文档说有、代码没有」。
 
 ### 5.3 规范治理：13 份 RFC
+13 份 RFC 覆盖最难的「可组合业务构件」：权限组合代数与传导（0001/0002）、ledger 多桶余额（0003）、workflow BIR 边界（0004）、关系归属强度（0005）、多公司租户（0006）、i18n（0007）、实体继承（0008）、实例共享（0009）、lookup 展开（0010）、呈现缺省与交互（0011）。**RFC-0012/0013（2026-08-19）** 回应审查发现的词汇分裂：统一 Kernel OnDelete 封闭集、模型级角色词表跨 pattern 校验、lifecycle「钉子」参数形状、主体集 `{user, org, group}` 与退化码 `{owner, assignee}`。
 
-规范建设采用 **Spec–Conformance–Implementation** 路线，已沉淀 13 份 RFC，覆盖最难的「可组合业务构件」问题：
+### 5.4 语料驱动设计
+规范从语料清点开始：`corpus/` 已选样 **12 个真实系统 + 1 份 ledger 专项**，每条业务机制归入 Kernel/Pattern/Expression/Controlled Extension 之一，无法归类的记为 Gap。
 
-- RFC-0001 权限组合代数、RFC-0002 权限传导与横切、RFC-0003 ledger 多桶余额、RFC-0004 workflow BIR 边界、RFC-0005 关系归属强度、RFC-0006 多公司租户、RFC-0007 i18n 本地化、RFC-0008 实体继承、RFC-0009 实例共享权限、RFC-0010 lookup 展开/富集/呈现、RFC-0011 模式呈现缺省与交互、RFC-0012 权限谓词子集、RFC-0013 统一横切词汇。
 
-其中 **RFC-0012 / RFC-0013（2026-08-19 立项）** 直接回应审查发现的「词汇分裂」问题：统一 Kernel OnDelete 封闭集、模型级角色词表跨 pattern 校验、lifecycle「钉子」参数形状、主体集 `{user, org, group}` 与退化码 `{owner, assignee}`——把散落三处的同义词汇收编为单一 Kernel 枚举。
-
-### 5.4 与 Palantir Ontology 的正面对照（2026-08-18）
-
-`blog/ai-software-compilation/09-ontology-vs-compilation.md` 与 `theory/Ontology-vs-SoftwareCompiler.md` 正面回答了「Palantir 已经有 Ontology，为什么还要编译软件」：
-
-| | 流行本体论（Palantir 等） | 软件编译 |
-|---|---|---|
-| 前提 | 软件已经在跑，往往替换不掉 | 结构化部分本就可以、也应该被编译出来 |
-| 本体是什么 | 已有软件之上的**操作层** | 软件之前的**源** |
-| 沉淀什么 | 这一家企业的对象与动作 | 跨企业可复用的**业务模式** |
-| 任意逻辑 | 动作背后可以是规则、模型或大模型 | 内核保持小；复杂算法留在声明过的扩展里 |
-| AI 的位置 | 在已发布的对象和动作上操作（运行时沙箱） | 提出模型增量，编译器负责投影（编译管线） |
-
-两者的**汇合点**同样清晰：确认后的业务模型一旦编译成接口、页面动作和权限，这组编译产物本身就是一份「已定义、已授权」的合法动作清单——Agent 若要操作本系统，应当对准这份清单，而不是另写一套工具描述。路径不同，但 Agent 最终操作的那层契约可以是一样的。
-
-> **什么不该吸收**：不要把业务模型做成封闭平台上的数字孪生（职责相反，合一则既不可重编译也不能当操作层）；不要用图灵完备函数当业务层默认能力；不要用完整形式本体语言当模型内核（表达力过大则可分析性下降）；不要把跨企业模式降成某一家的对象类型（资产命题依赖模式收敛）。
-
-### 5.5 语料驱动的设计方法
-
-规范建设从语料清点开始，而不是从写 schema 开始。`corpus/` 已选样 **12 个真实企业系统 + 1 份 ledger 专项**，覆盖五种知识承载形态与五个业务域（CRM/ERP、ITSM、HCM、制造、电商/OMS）：Odoo、Dolibarr、Pipedrive、ERPNext、Salesforce、ServiceNow、Workday、Infor/Epicor、Medusa、Saleor、ShopeX OMS、ledger 对照。每条业务机制强制归类到 Kernel / Pattern / Expression / Controlled Extension 之一，无法归类的记为 Gap——规范的每个概念都应能指着语料说「因为这 N 条需求需要它」。
-
-### 5.6 2026-08-19 模式语义完整性审查
-
-这是把「诚实性」落到工程上的典范。一份 33KB 主报告 + 6 份分报告，对全部 21 个 pattern 提案做了「太弱 / 太难」双轴审查，并以 Salesforce、Odoo、SAP、Dynamics、ServiceNow、Workday 等真实平台对标。
-
-核心结论：
-
-- **无需推翻任何 pattern 的骨架**，问题集中在四类系统性缺陷——1 个结构性 bug（lifecycle × approval 提交分叉缝，使「金额阈值审批」编不出合法模型）、2 处纪律违规（权限谓词打穿封闭词汇、MAY 措辞破坏确定性）、一批「该声明而未声明」的合规位、以及词汇分裂。
-- **评级分布**：足够 3 个、偏弱 12 个、偏弱且局部过重 5 个、过重 0 个——「过重」整体不是主要矛盾，「偏弱」才是，且局部过重点全部集中在可静态修复的具体位置。
-- **8 条系统性发现（S1–S8）** 已转化为执行清单，截至 2026-08-20 已部分落地（如 `merge_approval_events` 确定性规则、RFC-0012/0013 横切词汇、权限族 B 静态诊断补位、协作+数据族参数增补）。
-
-### 5.7 诚实自评（2026-08-03 进展评估，约 6.5/10）
-
-项目对自身做过一次综合评价：理论思想质量高于规范治理质量。
-
-| 部分 | 评分 | 说明 |
-|---|---:|---|
-| BOSE 价值与边界 | 7.5 | 理论纲领较完整 |
-| BCT 编译机制 | 7 | 架构清楚，形式化仍有限 |
-| POEA Pattern 理论 | 8 | 组合代数最成熟 |
-| AAC 人机协作理论 | 5.5 | 主要仍是待验证假说 |
-| BM Spec Level 1 | 8 | 已接近可靠的可执行规范 |
-| BM Spec Level 2 | 6 | 核心闭环清楚，正文存在冲突 |
-| Presentation/Interaction | 5.5 | 设计丰富，尚未形成独立封闭规范 |
-| 语料与 RFC 方法 | 7 | 方法先进，证据严谨性需加强 |
-| 规范一致性治理 | 4.5 | 当前最大短板 |
-
-评估明确结论：当前更准确的定位是「**高质量的理论框架 + 可执行的 Level 1/2 规范候选，而不是已经定稿的成熟理论或正式标准**」，因此不宜使用 `Final 0.2.0`。
+目前项目的理论思想质量高于规范治理质量；BM Spec Level 1 已接近可靠可执行规范（8/10），规范一致性治理是最大短板（4.5/10）。
 
 ---
 
