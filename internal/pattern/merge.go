@@ -159,6 +159,48 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		}
 	}
 
+	// Merge crud-behaviors fields (delete_semantics, optimistic_lock, system_fields)
+	if origin == "crud-behaviors" {
+		if m.out.DeleteSemantics == "" && src.DeleteSemantics != "" {
+			m.out.DeleteSemantics = src.DeleteSemantics
+		} else if m.out.DeleteSemantics != "" && src.DeleteSemantics != "" && m.out.DeleteSemantics != src.DeleteSemantics {
+			return m.conflict(origin, "crud_behaviors.delete_semantics", m.out.DeleteSemantics, src.DeleteSemantics, "crud-behaviors")
+		}
+		if !m.out.OptimisticLock && src.OptimisticLock {
+			m.out.OptimisticLock = src.OptimisticLock
+			m.out.OptimisticLockField = src.OptimisticLockField
+		} else if m.out.OptimisticLock != src.OptimisticLock {
+			return m.conflict(origin, "crud_behaviors.optimistic_lock",
+				fmt.Sprintf("enabled=%v lock_field=%q", m.out.OptimisticLock, m.out.OptimisticLockField),
+				fmt.Sprintf("enabled=%v lock_field=%q", src.OptimisticLock, src.OptimisticLockField),
+				"crud-behaviors")
+		}
+	}
+	if len(src.SystemFields) > 0 {
+		// System fields accumulate across multiple passes (shouldn't happen in practice due to single-instance check)
+		m.out.SystemFields = appendUnique(m.out.SystemFields, src.SystemFields...)
+	}
+
+	// Merge notification capabilities
+	if origin == "notification" && src.Notification != nil {
+		if m.out.Notification == nil {
+			m.out.Notification = &capir.NotificationCapabilities{}
+		}
+		dst := m.out.Notification
+		if dst.Watch == false && src.Notification.Watch {
+			dst.Watch = src.Notification.Watch
+		}
+		if len(dst.Events) == 0 && len(src.Notification.Events) > 0 {
+			dst.Events = appendUnique(dst.Events, src.Notification.Events...)
+		}
+		if len(dst.AutoSubscribe) == 0 && len(src.Notification.AutoSubscribe) > 0 {
+			dst.AutoSubscribe = appendUnique(dst.AutoSubscribe, src.Notification.AutoSubscribe...)
+		}
+		if len(src.Notification.Rules) > 0 {
+			dst.Rules = append(dst.Rules, src.Notification.Rules...)
+		}
+	}
+
 	if src.Permissions != nil {
 		if m.out.Permissions == nil {
 			m.out.Permissions = &capir.PermissionPolicy{}
@@ -191,10 +233,12 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 	}
 
 	for _, incoming := range src.FieldGrants {
-		key := incoming.Field
+		key := incoming.Name // Use Name for org-scope grants instead of Field
 		if idx, ok := m.fieldGrantIdx[key]; ok {
 			current := m.out.FieldGrants[idx]
-			if !reflect.DeepEqual(current, incoming) {
+			// org-scope grants are monotone OR — they don't conflict
+			// Only error if incoming claims to tighten (not monotone)
+			if incoming.Compose != "monotone_or" && current.Compose != "monotone_or" {
 				return m.conflict(origin, "field_grants["+key+"]", current, incoming, m.fieldGrantOwn[key])
 			}
 			continue
@@ -207,7 +251,7 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 	return nil
 }
 
-func (m *capabilityMerger) conflict(origin, key string, current, incoming any, currentOwner string) error {
+func (m *capabilityMerger) conflict(origin string, key string, current interface{}, incoming interface{}, currentOwner string) error {
 	return mergeDiagnostic("PAT-CONFLICT-001",
 		fmt.Sprintf("entity %s: capability %s conflicts between pattern %q (%v) and pattern %q (%v)",
 			m.out.Entity, key, currentOwner, current, origin, incoming),

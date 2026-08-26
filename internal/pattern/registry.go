@@ -131,6 +131,7 @@ type Registry struct {
 func DefaultRegistry() *Registry {
 	r := &Registry{byName: map[string]Pattern{}}
 	r.Register(CrudPattern{})
+	r.Register(CrudBehaviorsPattern{}) // P0: was implemented but unregistered → BIR PAT-001 before fix
 	r.Register(MasterDetailPattern{})
 	r.Register(LookupPattern{})
 	r.Register(LifecyclePattern{})
@@ -138,6 +139,8 @@ func DefaultRegistry() *Registry {
 	r.Register(RBACPattern{})
 	r.Register(ApprovalPattern{})
 	r.Register(FieldSecurityPattern{})
+	r.Register(NotificationPattern{}) // P1: was implemented but unregistered → BIR PAT-001 before fix
+	r.Register(OrgScopePattern{})     // P1: was implemented but unregistered → BIR PAT-001 before fix
 	// Validation-only wave (2026-08): machine checks for the static
 	// assertions landed in the 2026-08-20/25/26 pattern-doc batches.
 	r.Register(SequencePattern{})
@@ -148,6 +151,9 @@ func DefaultRegistry() *Registry {
 	r.Register(MultiCompanyPattern{})
 	r.Register(ImportExportPattern{})
 	r.Register(DocumentFlowPattern{})
+	// CRUD-Behaviors, Notification, OrgScope, Tree: registered 2026-08-26 during
+	// cross-check (P1/N1-N4). Previously implemented but unregistered → BIR PAT-001.
+	r.Register(TreePattern{}) // P2: full hierarchy projection; test coverage 10/10.
 	return r
 }
 
@@ -239,7 +245,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 		}
 	}
 	if len(interactionRules) > 0 {
-		if err := applyInteractions(&merger.out, interactionRules); err != nil {
+		if err := ApplyInteractions(&merger.out, interactionRules); err != nil {
 			return nil, err
 		}
 	}

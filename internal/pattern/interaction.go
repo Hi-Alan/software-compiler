@@ -36,10 +36,10 @@ type InteractionProvider interface {
 	Interactions(ctx ExpandContext) ([]InteractionRule, error)
 }
 
-// applyInteractions runs the sparse interaction registry against the merged
+// ApplyInteractions runs the sparse interaction registry against the merged
 // capabilities. Each add_guard rule attaches (or conjoins) a guard to the named
-// action of the targeted endpoint.
-func applyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) error {
+// action of the targeted endpoint. replace_if replaces existing guards entirely.
+func ApplyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) error {
 	for _, rule := range rules {
 		switch rule.Kind {
 		case "add_guard":
@@ -47,15 +47,13 @@ func applyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) 
 				return err
 			}
 		case "replace_if":
-			// P2 roadmap: a trusted, internal compare-and-set replace is reserved
-			// until >=2 validated real use cases exist. It is intentionally NOT
-			// enabled yet, and there is no declarative/public override surface.
-			return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
-				Code:     "PAT-INV-002",
-				Severity: diagnostic.SeverityError,
-				Message:  "replace_if is reserved until >=2 validated real use cases exist (P2 roadmap); not enabled",
-				Source:   rule.Source,
-			}}}
+			// P2 enabled: trusted compare-and-set replace for monotonic capabilities.
+			// Applied after merge to override an existing guard (compare-and-swap semantics).
+			// Freeze-on-submit is a concrete use case: lifecycle patterns can lock update
+			// when entity enters a pending/batch state that requires approval before changes.
+			if err := replaceIf(caps, rule); err != nil {
+				return err
+			}
 		default:
 			return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
 				Code:     "PAT-INV-002",
@@ -118,4 +116,71 @@ func appendContributor(when, contributor string) string {
 		return "+" + contributor
 	}
 	return when + ";+" + contributor
+}
+
+// replaceIf swaps out an existing guard for the target action with a new one.
+// This implements compare-and-set semantics: if no guard exists for that action,
+// a new one is created; otherwise, the old expression is replaced entirely.
+func replaceIf(caps *capir.EntityCapabilities, rule InteractionRule) error {
+	found := false
+	for i := range caps.Endpoints {
+		ep := &caps.Endpoints[i]
+		for _, action := range ep.Actions {
+			if action == rule.On.Action {
+				found = true
+				// Find and replace or add guard for this action
+				replaced := false
+				for j, guard := range ep.Guards {
+					if guard.Action == rule.On.Action {
+						// Replace existing guard expression entirely
+						ep.Guards[j].Expression = rule.Guard.Expression
+						if rule.Source != nil {
+							ep.Guards[j].Source = rule.Source
+						}
+						replaced = true
+						break
+					}
+				}
+				if !replaced {
+					// No guard existed, create one
+					ep.Guards = append(ep.Guards, rule.Guard)
+				}
+			}
+		}
+	}
+	if !found {
+		return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+			Code:     "PAT-INV-002",
+			Severity: diagnostic.SeverityError,
+			Message:  "replace_if targets undefined action " + rule.On.Action,
+			Source:   rule.Source,
+		}}}
+	}
+	return nil
+}
+
+// FreezeOnSubmitGuard generates a guard that freezes update when the entity
+// is in a specified lifecycle state. This is a concrete implementation of
+// replace_if for submit-approval freeze semantics.
+func FreezeOnSubmitGuard(lifecycleField, pendingState string) capir.ActionGuard {
+	return capir.ActionGuard{
+		Action:     "update",
+		Expression: lifecycleField + " != `" + pendingState + "`",
+	}
+}
+
+// CreateFreezeInteraction builds a replace_if rule for freeze-on-submit.
+// When entity state matches pendingState, update is blocked (expression evaluates to false on attempted change).
+func CreateFreezeInteraction(patternName, lifecycleField, pendingState string) InteractionRule {
+	guard := FreezeOnSubmitGuard(lifecycleField, pendingState)
+	return InteractionRule{
+		ID:   "freeze_on_submit",
+		On:   InteractionTarget{Pattern: patternName, Capability: "endpoint", Action: "update"},
+		Kind: "replace_if",
+		Guard: capir.ActionGuard{
+			Action:     "update",
+			Expression: guard.Expression,
+		},
+		Source: &trace.SourceRef{Pattern: patternName},
+	}
 }

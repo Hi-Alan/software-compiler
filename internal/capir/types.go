@@ -40,7 +40,44 @@ type EntityCapabilities struct {
 	SentinelField string `yaml:"sentinel_field,omitempty"` // default is_sentinel
 	SortField     string `yaml:"sort_field,omitempty"`     // default sort_order
 	AllowInactive bool   `yaml:"allow_inactive,omitempty"` // may reference inactive rows
-}
+
+	// Tree pattern (SelfRefHost) metadata. A host that carries the self-tree
+	// hierarchy declares RootMode (forest|single_root), a self-referential set
+	// of self_tree child collections (children), an on_delete_children policy
+	// for intermediate nodes (restrict|cascade|reparent), and the modeler's
+	// max_depth choice (nil = run-time enforced / unbounded). Order is free.
+	HasTree          bool   `yaml:"hierarchy_role,omitempty"`              // "tree"
+	RootMode         string `yaml:"root_mode,omitempty"`                   // forest|single_root
+	ChildrenRelation string `yaml:"children_relation,omitempty"`           // single self-tree child collection name
+	OnDeleteChildren string `yaml:"on_delete_children,omitempty"`          // restrict|cascade|reparent
+	MaxDepth         *int64 `yaml:"max_depth,omitempty"`                   // nil = unbounded / run-time enforced
+	SiblingOrderField string `yaml:"sibling_order_field,omitempty"`        // required to reorder siblings
+	// QueryIntents are the per-host tree traversal intents the Target MUST
+	// implement (list_roots / list_children / subtree). ValidationKinds are the
+	// runtime data checks this host's edges must reject (acyclic / not_self_parent
+	// / not_descendant_parent / root_mode); compile-time only projects intent.
+	QueryIntents      []string `yaml:"query_intents,omitempty"`
+	ValidationKinds   []string `yaml:"validations,omitempty"`
+
+	// Structural-family behavior surface (Pattern crud-behaviors). These settle
+	// cross-cutting concerns that every structural pattern (crud/lookup/tree)
+	// shares, so no Target may drift:
+	//   - DeleteSemantics picks hard vs soft delete for the host ("" = unset,
+	//     which the family discipline treats as compile-time unresolved).
+	//   - OptimisticLock gates update; when set it names the version field the
+	//     backend MUST compare on update (enforced by adding a guard in the
+	//     interaction phase).
+	//   - SystemFields records where created_at/updated_at/created_by/updated_by
+	//     come from so source attribution is single-sourced.
+		DeleteSemantics    string `yaml:"delete_semantics,omitempty"`         // hard_delete | soft_delete
+		OptimisticLock     bool   `yaml:"optimistic_lock,omitempty"`          // gate update with version compare
+		OptimisticLockField string `yaml:"optimistic_lock_field,omitempty"`  // version field name backend compares on update
+		SystemFields       []string `yaml:"system_fields,omitempty"`          // created_at|updated_at|created_by|updated_by
+
+		// Notification capabilities: subscription slots, event vocabulary, auto-subscribe, and rules.
+		// Watching/receiving does NOT grant visibility (collaboration/audit axis).
+		Notification *NotificationCapabilities `yaml:"notification,omitempty"`
+	}
 
 // HasSemanticContent reports whether expansion produced a capability beyond
 // entity/pattern provenance. Provenance alone does not create a CapIR entity,
@@ -61,7 +98,12 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		e.DisplayField != "" ||
 		e.SentinelField != "" ||
 		e.SortField != "" ||
-		e.AllowInactive
+		e.AllowInactive ||
+		e.HasTree ||
+		e.DeleteSemantics != "" ||
+		e.OptimisticLock ||
+		e.OptimisticLockField != "" ||
+		len(e.SystemFields) != 0
 }
 
 // ExpressionRule is a checked, portable Level 2 scalar CEL rule. The expression
@@ -118,9 +160,32 @@ type ActionGrant struct {
 // object/action axis (SF-24). Only the readable_by subset is implemented in
 // the current compiler; mask/exportable/searchable/storage/when/profiles are
 // declared in the pattern spec but not yet projected.
+//
+// For org-scope grants, Name is used instead of Field, and Predicate/Actions/Compose
+// define record-level access control with monotone OR composition (RFC-0001).
 type FieldGrant struct {
-	Field      string   `yaml:"field"`
-	ReadableBy []string `yaml:"readable_by,omitempty"`
+	Name       string   `yaml:"name,omitempty"`        // org-scope grant name; ignored for field-security
+	Field      string   `yaml:"field,omitempty"`       // field-security grant field
+	Predicate  string   `yaml:"predicate,omitempty"`   // org-scope CEL-like predicate
+	Actions    []string `yaml:"actions,omitempty"`     // allowed actions (default: read)
+	Compose    string   `yaml:"compose,omitempty"`     // "monotone_or" for org-scope
+	ReadableBy []string `yaml:"readable_by,omitempty"` // field-security grant fields
+}
+
+// NotificationCapabilities declares subscription slots and event-notification rules.
+// Watching or receiving grants no visibility — orthogonal to access control.
+type NotificationCapabilities struct {
+	Watch         bool              `yaml:"watch,omitempty"`
+	Events        []string          `yaml:"events,omitempty"`
+	AutoSubscribe []string          `yaml:"auto_subscribe,omitempty"`
+	Rules         []NotificationRule `yaml:"rules,omitempty"`
+}
+
+// NotificationRule declares an event + optional predicate + recipient sources.
+type NotificationRule struct {
+	Event      string   `yaml:"event"`
+	When       string   `yaml:"when,omitempty"`
+	Recipients []string `yaml:"recipients"`
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.
@@ -134,6 +199,11 @@ type EntityRelation struct {
 	ParentField    string `yaml:"parent_field,omitempty"`
 	LineOrderField string `yaml:"line_order_field,omitempty"`
 	OnDelete       string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
+	// DeleteBehavior carries the pattern's on_delete_children policy (restrict |
+	// cascade | reparent) on the child collection edge; SelfTree marks a
+	// self-referential host→host collection edge projecting a tree hierarchy.
+	DeleteBehavior string `yaml:"delete_behavior,omitempty"`
+	SelfTree       bool   `yaml:"self_tree,omitempty"`
 }
 
 // EndpointCap is a portable backend access surface (no physical table/column names).

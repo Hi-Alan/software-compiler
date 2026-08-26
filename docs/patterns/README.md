@@ -22,6 +22,7 @@ executable:
   - approval
   - audit-log
   - crud
+  - crud-behaviors
   - document-flow
   - field-security
   - import-export
@@ -30,11 +31,14 @@ executable:
   - lookup
   - master-detail
   - multi-company
+  - notification
+  - org-scope
   - ownership
   - permission-propagation
   - rbac
   - sequence
   - snapshot
+  - tree
 ```
 
 ## 实现进度
@@ -42,21 +46,22 @@ executable:
 | Pattern | 族 | 规范状态（spec §3.3） | Profile | Go 实现 | 已执行子集 | 已知缺口 |
 |---|---|---|---|---|---|---|
 | `crud` | 结构 | Specified（Level 1, MVP） | Level 1 MUST | `crud.go` | 完整展开：schema/endpoint/actions/API/menu/pages | 未知参数检查未接线（spec L2-PAT-001 对其不可执行）；delete 语义 Unspecified |
+| `crud-behaviors` | 结构 | Specified（Level 2, requires crud） | 已纳入 | `crud_behaviors.go` | delete_semantics (hard/soft); optimistic_lock + interaction guard; system_fields (created_at/updated_at/created_by/updated_by), sorted | — |
 | `master-detail` | 结构 | Specified（Level 2 Core） | 已纳入 L2（L2-SCOPE-001） | `masterdetail.go` | 投影 BIR 预标的 `strength: master_detail` 边 | RFC-0005 §6.3 双端标记、`parent_field` 缺省解析、行序补全；`child`/`relation` 参数与 spec §2.2 分歧待裁决；同关系 `lookup` 强度 + Pattern 的冲突检测未接线 |
 | `lookup` | 结构 | Specified（Expand 收口 RFC-0010，draft） | 参考实现扩展（非 L2 MUST） | `lookup.go` | 目录元数据五参数展开（catalog_role/display/sentinel/sort/allow_inactive） | `display_i18n`/`code_field` 未实现（未知参数被静默忽略）；display 解析缺「宿主 display」一环；KERN-009/PAT-002 双轨诊断待统一 |
-| `tree` | 结构 | Unspecified | 未纳入 | — | — | Expand 未实现 |
+| `tree` | 结构 | proposal-draft | 已纳入 | `tree.go` | 必须参数 `parent_field`（默认 parent 自引用 nullable reference）、`root_mode`/`on_delete_children`（PAT-002）、可选 `max_depth`/`sibling_order_field`；投影 `SelfTree` 自反父子边 + `hierarchy_role` 投影校验/子树查询意图 | `parent_field` 非自引用 nullable reference 校验、`children_relation`（无默认）默认解析、`max_depth` 与 `sibling_order_field` 参数、参数未知性检查 |
 | `lifecycle` | 流程 | Specified（Level 2 Core；`field_rules` 延后） | 已纳入 L2（L2-SCOPE-001） | `lifecycle.go` | field/states/initial/transitions 四参数校验与投影 | `field_rules`、守卫表达式、动作端点投影 |
 | `approval` | 流程 | Unspecified | 未纳入（L2 明示 out of scope） | `approval.go` | 必选参数校验、与 lifecycle 交叉校验、`freeze_on_submit` 条件化冻结守卫（字段/待批态派生自 lifecycle 参数） | `when` 投影、`approver_role` 路由挂点、approve/reject 动作面注入、`exclude_initiator`；缺前置报 `PAT-004`（该码入 spec §5 待办） |
 | `ownership` | 权限 | Specified（Level 2 Core） | 已纳入 L2（L2-SCOPE-001） | `ownership.go` | 外部 principal grant 展开（`field` × `actions`） | — |
 | `rbac` | 权限 | Specified（Level 2 Core） | 已纳入 L2（L2-SCOPE-001） | `rbac.go` | role × action × `standard`/`all_within_tenant` 展开 + PAT-PERM-001 单调性守卫 | PAT-PERM-001 为形状检查（扫参数键不扫值） |
-| `org-scope` | 权限 | Unspecified | 未纳入（L2-SCOPE-001） | — | — | — |
-| `sharing` | 权限 | 语义由 RFC-0009（accepted）规定；0.2.0-rc.1 Unspecified | 未纳入 | — | — | — |
+| `org-scope` | 权限 | Unspecified（strong；L1 scope dimension） | 未纳入（proposed L2） | `org_scope.go` | short-form (via + enum scope predicate); long-form (roles × predicates); monotone_or compose; closure-table subtree join | `link_propagate` / multi-dimension (`Company × Site`); empty_managed_orgs semantics; EN-32 lineage family membership vs permission-propagation |
+| `sharing` | 权限 | Unspecified（convergent；RFC-0009 accepted） | 未纳入 | — | — | — |
 | `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | — | — | — |
 | `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | `propagation.go`（validation-only） | sources 非空、via 解析为 reference→from、direction 枚举与 to_parent_readonly ⊆ [read]、legacy 顶 Level from/via/rules 拒绝（PAT-002/003） | 能力投影未实现；L3-P↔L3-C 全局互斥断言未接线；rules 键 ⊆ 动作词汇未校验 |
 | `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`）；computed 字段引用禁令（引用受限字段须显式继承约束，PAT-003，标识符近似提取） | `writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 未投影 |
 | `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `auditlog.go`（validation-only） | events 封闭词汇、state_change ⇒ 宿主有 lifecycle（PAT-003）、fields 过滤字段存在、include_actions 非空 | 能力投影未实现；merge_approval_events 合并意图未投影 |
 | `assignment` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
-| `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
+| `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `notification.go` | watch slot; events vocabulary (closed set: create/update/delete/state_change); auto_subscribe shapes; rules with event/predicate/recipients; role:{l1_role} broadcast; subscription + delivery are runtime | delivery channels/templates → Target artifacts; collaboration events vocab closure (assign/approve/...); tenant rule overlay; digest/mute preferences; time-triggered rules; template escape contract |
 | `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `sequence.go`（validation-only） | field/mask 必填与字段存在、reset 枚举、reset×mask 日期粒度（PAT-002）、gap_tolerance/admin 枚举、allocate_on action 钉子解析（PAT-003） | 能力投影未实现；floor/ceiling 种子校验未做 |
 | `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | `snapshot.go`（validation-only） | on_state 钉子必填且 ∈ lifecycle states（PAT-003）、fields/captures/artifacts 至少其一、scope 须 master-detail 子实体、line_set 枚举 | 能力投影未实现；scope 子实体字段存在性（跨实体）与 capture 路径解析未做；多实例交集在同名唯一约束下不可触发（记录为非检查项） |
 | `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | `documentflow.go`（validation-only）+ bir 文档级 | from/action/preserve 必填、allow_rederive/source_gate 形状、trace_field 显式校验或唯一推断（PAT-002）；文档级：from 存在（PAT-003）、preserve 源可解析 + 宿主同名承接、source_gate ∈ from lifecycle states | 能力投影未实现；preserve×master-detail 双侧强度校验仅到同名关系层 |

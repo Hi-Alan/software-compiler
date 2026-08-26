@@ -6,7 +6,7 @@
 
 ## BIR 包络 vs 运行时（§1.5）
 
-`crud` 无业务数据槽：BIR 仅声明「启用标准访问面」。记录内容与删除物理策略（hard/soft）属运行时 / 其他 Pattern；见文末 Schema 前资料。
+`crud` 声明「启用标准访问面」。记录内容、删除策略（hard/soft）、系统字段归属和乐观锁等运行时细节交由 `crud-behaviors` discipline pattern 管理；见上文。
 
 ## 应用场景
 
@@ -108,16 +108,81 @@ patterns: [crud]
 - 主从级联、审计日志和跨单据转换；
 - 删除采用 hard delete 还是 soft delete。
 
-这些能力应由其他正交 Pattern、Presentation Spec、Interaction Pattern 或后续 RFC 表达。尤其是 `delete` 目前只表示动作存在，持久化删除和恢复策略仍为 `unspecified`。
+这些能力应由其他正交 Pattern、Presentation Spec、Interaction Pattern 或后续 RFC 表达。`delete` 的持久化策略（hard vs soft）已由 `crud-behaviors` discipline pattern 闭合（见下文）。
+
+### Structural-Family Discipline (`crud-behaviors`)
+
+为消除以下三个跨切关注点的 Target 漂移，`CrudBehaviorsPattern` 将删除语义、系统字段归属和乐观并发锁统一为 **一个** structural-family composition discipline。每个 CRUD entity 必须声明恰好一个 `crud-behaviors` 实例。
+
+> **设计原则**：不选默认值 → 强制模型作者决策；不自动注入列 → 只做归属声明 + 编译期验证；对 crud / lookup / tree 统一生效，避免各 Pattern 各自定义删语义导致不一致。
+
+#### 1. 删除语义（必需）
+
+```yaml
+patterns:
+  - name: crud-behaviors
+    params:
+      delete_semantics: "soft_delete"   # or "hard_delete"
+```
+
+| 选项 | 含义 | 适用场景 |
+|------|------|---------|
+| `hard_delete` | 物理删除，数据不保留 | 系统日志、临时数据、审计独立于业务数据 |
+| `soft_delete` | 标记删除（`deleted_at IS NULL`），可恢复 | 业务关键数据、合规要求保留记录 |
+
+- **必填参数**：省略 → `PAT-002` 编译期错误
+- **对树/主从的影响**：tree / master-detail 的 `on_delete_children` 与宿主 crud 的删语义正交——tree 处理子节点，crud-behaviors 处理记录本身。lookup 始终物理删除（字典数据无恢复需求）。
+- **决策建议**：默认思考 `soft_delete`。硬删除需要显式声明，符合"防误删"原则。
+
+#### 2. 系统字段归属（可选）
+
+```yaml
+patterns:
+  - name: crud-behaviors
+    params:
+      system_fields:
+        created_at: "created_at"       # → timestamp
+        updated_at: "updated_at"       # → timestamp
+        created_by: "created_by"       # → FK to Principal or null
+        updated_by: "updated_by"       # → FK to Principal or null
+```
+
+- `system_fields` 的 key 是**语义名称**，value 必须引用宿主 entity 上已声明的字段名
+- Target MUST NOT 自行创建同名字段（除非与 system_fields 集合交集非空）
+- 编译期验证：引用的字段必须存在；类型需符合约定
+- **这解决了"三源漂移"**——系统字段来自 Kernel / crud 展开 / Target 注入的三个来源统一为"模型作者显式声明 + Target 自动填充值"
+
+#### 3. 乐观锁（可选）
+
+```yaml
+patterns:
+  - name: crud-behaviors
+    params:
+      optimistic_lock: true
+      optimistic_lock_field: "version"   # must be integer field on host
+```
+
+- `optimistic_lock_field` 引用的字段必须在宿主 entity 上预先声明（类型为 integer）
+- **编译期检查**：存在性、非空、类型校验、不与 delete_semantics 名冲突
+- **运行时行为**：update action 在 WHERE 条件中注入 `version = {latest}` 守卫（通过 interaction phase `add_guard` 规则）
+- 替代方案评估：未采用 ETag / If-Match header 方案，version field 是 SF SystemModstamp、Django 等平台共识模式
+
+#### 设计决策总结
+
+| 决策 | 选择 | 理由 |
+|------|------|------|
+| 删语义是否设默认？ | **不设** | 防止隐式选择；每个业务场景不同，强制显式声明 |
+| SystemFields 是否自动注入列？ | **不注入** | 模式只做归属声明 + 字段存在性验证；列的物理创建是 Target 责任 |
+| OptimisticLock 是否引入 ETag？ | **仅 version field** | 简化实现、兼容平台共识 |
+| CrudBehaviorsPattern 是否可以重复？ | **不允许** | 同一 entity 上多个 `crud-behaviors` → `PAT-002`（registry 重名校验） |
+
+### Unspecified / 仍待扩展（proposed & unspecified）
 
 以下语义当前为 **unspecified**（故意未决，防止 Target 自行补全）：
 
 | 主题 | 候选方向 | 理由 |
 |------|----------|------|
-| `deletion_semantics` | hard_delete / soft_delete | 当前只暴露 delete 动作，不选持久化或恢复策略。soft-delete 是四个结构族 pattern 的共同横切（master-detail / lookup / tree 均按物理删除讨论），需在结构族层面先出组合纪律再细化 |
 | 批量 / 幂等动作 | `bulk_create` / `upsert`（按 external ID 幂等创建或更新） | `import-export` 覆盖文件级导入导出，不是 API 级 `bulk_create`；幂等键属 Kernel unique field，upsert 动作属 crud 扩展 |
-| 并发 / 乐观锁 | `version` 字段或 `If-Match` 语义 | SF（SystemModstamp）、Django（version 字段）、ERPNext（modified timestamp）均把 update 冲突检测当 CRUD 面一部分 |
-| 系统字段归属 | `created_at` / `updated_at` / `created_by` / `updated_by` | 每个平台自动注入（Odoo `create_uid`/`write_uid`、SF CreatedBy/LastModifiedBy），crud 是声明「启用标准访问面」的 pattern，应明确系统字段由 Kernel 提供、由 crud 展开还是留给 Target |
 
 ### 前置条件与失败
 
@@ -147,7 +212,7 @@ patterns: [crud]
 |--------|------|
 | BIR 包络 | 无业务运行时数据槽；实例即「启用标准访问面」 |
 | 核心 params | `{}`；proposed `resource_name` / `suppress_menu`；非空 params → 未来 `PAT-002` |
-| proposed / unspecified | proposed: `resource_name`、`suppress_menu`、`query_intents`（sortable/searchable/page_size）；unspecified: `deletion_semantics`（hard vs soft）、批量/幂等动作、并发/乐观锁、系统字段归属 |
+| proposed / unspecified | proposed: `resource_name`、`suppress_menu`、`query_intents`（sortable/searchable/page_size）；unspecified: 批量/幂等动作 (`bulk_create`/`upsert`)；three-way gap（`deletion_semantics`、乐观锁、系统字段归属）已由 `crud-behaviors` discipline pattern 闭合，见上文 |
 | Requires | 宿主 Entity 且 `fields` ≥ 1 → `PAT-003` |
 | Expansion | **可执行**（Go）；声明式 ops 与实现对齐 |
 | Invariants | 动作可追溯、动作集封闭、同宿主、幂等片段 |

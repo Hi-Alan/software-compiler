@@ -3,8 +3,8 @@
 spec_version: "0.1"
 name: org-scope
 version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
+status: specified-core
+normative_status: specified
 layer: business
 category: access
 conformance_level: 2

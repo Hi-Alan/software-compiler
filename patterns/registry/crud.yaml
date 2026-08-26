@@ -3,7 +3,7 @@
 spec_version: "0.1"
 name: crud
 version: "1.0.0-draft"
-status: specified-draft
+status: implemented
 layer: business
 category: structural
 
@@ -144,34 +144,30 @@ invariants:
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
+# Structural-family discipline: the three cross-cutting concerns that previously
+# lived in unspecified are now unified under "crud-behaviors". See section below.
+crosscut_discipline:
+  - name: crud-behaviors
+    description: >-
+      Structural-family composition discipline that unifies delete semantics,
+      optimistic locking, and system-field attribution across all structural
+      patterns (crud / lookup / tree). Each CRUD entity MUST declare exactly
+      one `crud-behaviors` instance; omitting it leaves these concerns as
+      Target-dependent decisions.
+
+    # --- Deleted: three previous "unspecified" entries are now resolved: ---
+    #   • deletion_semantics  → CrudBehaviorsPattern.DeleteSemantics (required enum)
+    #   • optimistic_locking  → CrudBehaviorsPattern.OptimisticLock + field
+    #   • system_fields       → CrudBehaviorsPattern.SystemFields (optional subset)
+    # See docs/patterns/crud.md "Structural-Family Discipline" for full details.
+
 unspecified:
-  deletion_semantics:
-    allowed_directions: [hard_delete, soft_delete]
-    reason: >-
-      The current specification exposes the delete action but does not select
-      a persistence or recovery policy. Soft-delete is a cross-cutting concern
-      across all four structural patterns; a structural-family composition
-      discipline should precede per-pattern refinement.
   bulk_actions:
     candidates: [bulk_create, upsert]
     reason: >-
       import-export covers file-level import/export, not API-level bulk_create
       or upsert (idempotent create-or-update by external ID). Idempotent key
       belongs to Kernel unique field; upsert action belongs to crud extension.
-  optimistic_locking:
-    candidates: [version_field, if_match_header]
-    reason: >-
-      SF (SystemModstamp), Django (version field), ERPNext (modified timestamp)
-      all treat update conflict detection as part of the CRUD surface.
-  system_fields:
-    candidates: [kernel_provided, crud_expanded, target_injected]
-    fields: [created_at, updated_at, created_by, updated_by]
-    reason: >-
-      Every platform auto-injects these fields (Odoo create_uid/write_uid,
-      SF CreatedBy/LastModifiedBy). crud declares "enable standard access
-      surface" but doesn't say whether system fields come from Kernel, are
-      expanded by crud, or are left to Target — a three-way gap that causes
-      drift when each Target injects independently.
 
 diagnostics:
   - code: PAT-001

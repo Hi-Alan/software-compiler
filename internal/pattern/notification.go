@@ -1,0 +1,183 @@
+package pattern
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+)
+
+// NotificationPattern declares subscription slots and event-notification rules on the host entity.
+// It does NOT grant visibility — watching or receiving notifications is orthogonal to access control.
+type NotificationPattern struct{}
+
+func (NotificationPattern) Name() string { return "notification" }
+
+type notificationConfig struct {
+	Watch          bool                `yaml:"watch" json:"watch"`
+	Events         []string            `yaml:"events" json:"events"`
+	AutoSubscribe  []string            `yaml:"auto_subscribe" json:"auto_subscribe"`
+	Rules          []notificationRule   `yaml:"rules" json:"rules"`
+	RecipientSourc string             `yaml:"recipient_sources" json:"recipient_sources"`
+}
+
+type notificationRule struct {
+	Event      string   `yaml:"event" json:"event"`
+	When       string   `yaml:"when,omitempty" json:"when,omitempty"`
+	Recipients []string `yaml:"recipients" json:"recipients"`
+}
+
+// Valid event vocabulary shared with audit-log
+var validEvents = map[string]bool{
+	"create":        true,
+	"update":        true,
+	"delete":        true,
+	"state_change":  true,
+}
+
+func (NotificationPattern) Requires() []string {
+	return nil // notification has no strict prerequisite patterns
+}
+
+func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
+	cfg := notificationConfig{}
+	if err := decodeParams("notification", ctx.Params, &cfg); err != nil {
+		return capir.EntityCapabilities{}, err
+	}
+
+	// Defaults — only apply if no events were specified in params.
+	if len(cfg.Events) == 0 {
+		cfg.Events = []string{"create", "update"}
+	}
+
+	// Validate events and check state_change requires lifecycle
+	hasStateChange := false
+	for _, e := range cfg.Events {
+		if !validEvents[e] {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: event %q not in closed vocabulary %v (PAT-002)",
+				e, []string{"create", "update", "delete", "state_change"})
+		}
+		if e == "state_change" {
+			hasStateChange = true
+		}
+	}
+
+	if hasStateChange {
+		hasLifecycle := false
+		for _, ref := range ctx.Patterns {
+			if ref.Name == "lifecycle" {
+				hasLifecycle = true
+				break
+			}
+		}
+		if !hasLifecycle {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: state_change event requires lifecycle pattern on host (PAT-003)")
+		}
+	}
+
+	// Validate auto_subscribe sources
+	for _, src := range cfg.AutoSubscribe {
+		switch src {
+		case "creator", "owner", "assignee":
+			// valid
+		default:
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: auto_subscribe source %q invalid (allowed: creator, owner, assignee) (PAT-002)",
+				src)
+		}
+	}
+
+	// If owner in auto_subscribe, require ownership pattern
+	if hasSource(cfg.AutoSubscribe, "owner") {
+		if !hasPattern(ctx, "ownership") {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: auto_subscribe owner requires ownership on host (PAT-003)")
+		}
+	}
+
+	// If assignee in auto_subscribe, require assignment pattern
+	if hasSource(cfg.AutoSubscribe, "assignee") {
+		if !hasPattern(ctx, "assignment") {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: auto_subscribe assignee requires assignment on host (PAT-003)")
+		}
+	}
+
+	// Validate rules
+	for i, rule := range cfg.Rules {
+		if rule.Event == "" {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: rules[%d] requires event (PAT-002)", i)
+		}
+		if len(rule.Recipients) == 0 {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: rules[%d] requires non-empty recipients (PAT-002)", i)
+		}
+		if !validEvents[rule.Event] {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"notification: rules[%d] event %q not in events list (PAT-003)", i, rule.Event)
+		}
+
+		for _, recipient := range rule.Recipients {
+			if strings.HasPrefix(recipient, "role:") ||
+				strings.HasPrefix(recipient, "stakeholder:") ||
+				strings.HasPrefix(recipient, "field:") {
+				// These are advanced sources — validated at runtime or by other patterns
+			} else if recipient != "watchers" &&
+				recipient != "creator" &&
+				recipient != "owner" &&
+				recipient != "assignee" {
+				return capir.EntityCapabilities{}, fmt.Errorf(
+					"notification: rules[%d] recipients source %q not recognized (PAT-002)", i, recipient)
+			}
+		}
+	}
+
+	caps := capir.EntityCapabilities{
+		Entity:     ctx.Entity.Name,
+		Patterns:   []string{"notification"},
+		Notification: &capir.NotificationCapabilities{},
+	}
+
+	if cfg.Watch {
+		caps.Notification.Watch = true
+		caps.Notification.Events = cfg.Events
+	}
+
+	if len(cfg.AutoSubscribe) > 0 {
+		caps.Notification.AutoSubscribe = cfg.AutoSubscribe
+	}
+
+	if len(cfg.Rules) > 0 {
+		caps.Notification.Rules = make([]capir.NotificationRule, len(cfg.Rules))
+		for i, rule := range cfg.Rules {
+			caps.Notification.Rules[i] = capir.NotificationRule{
+				Event:      rule.Event,
+				When:       rule.When,
+				Recipients: rule.Recipients,
+			}
+		}
+	}
+
+	return caps, nil
+}
+
+func hasSource(sources []string, source string) bool {
+	for _, s := range sources {
+		if s == source {
+			return true
+		}
+	}
+	return false
+}
+
+func hasPattern(ctx ExpandContext, patternName string) bool {
+	for _, ref := range ctx.Patterns {
+		if ref.Name == patternName {
+			return true
+		}
+	}
+	return false
+}
