@@ -99,6 +99,7 @@ Intent 要可证伪、可选型：读者能判断「该不该挂这个 Pattern�
 - 只放 **BIR 包络**（角色码、谓词形状、掩码、边声明）；禁止 `seed_users`、具体 instance id、票面进度。  
 - 类型跟核心集走：`boolean` / `integer` / `string` / `enum` / `list` / `map` / `field_name` / `entity_name` / `action_name` / `expression`（见 [schema-prep §3.4](schema-prep-open-questions.md)）。  
 - 违反类型/必填 → `PAT-002`。
+- **策略参数必须显式（写作通则，2026-08-25 结构族审查升格）：** 凡属**业务策略**的自由度（默认归属、auto-inject、删除策略、路由策略等），建模者 MUST 显式选择，编译器**不**替业务填默认值。缺参 → `PAT-002/PAT-003`（让建模者补），而非静默套内置默认。技术默认（如 `deterministic: true`）不受此约束。理由：编译器填业务默认 = 把产品决策埋进工具，租户间不可移植、conformance golden 无法独立于编译器版本复现。先例：tree `root_mode`/`on_delete_children` 须显式（tree.md）、master-detail `ensure_*` 削为 `project_*`（master-detail.md）、sequence 机制参数显式化（sequence.md）。
 
 ### 完整形状示例（document-flow 核心面）
 
@@ -300,10 +301,11 @@ render_touches:
 
 # approval —— 流程面
 render_touches:
-  actions: [approve, reject, submit]
-  predicates: [when]
-  freeze_behaviors: [freeze_on_submit]
-  routing: [approver_role]
+  actions: [submit, approve, reject, recall]
+  predicates: [approval_when]
+  freeze_behaviors: [update_denied_while_pending]
+  routing: [approver]
+  bypass: [bypass_to]
 
 # document-flow —— 数据边
 render_touches:
@@ -354,6 +356,34 @@ Pattern 级**默认呈现**声明。与 `render_touches` 同处 registry 顶层�
 ### Interaction Pattern 写作边界附注
 
 Interaction Pattern **独立目录** `patterns/interaction/*.yaml`，**不在 POEA 六族**（INTERACTION.md §10）。它是**组件间影响**（conditional-reveal / cascading-select / derived …），挂在字段/分组组件上，**不是页面壳**。每个必对应 ≥1 个 template overlay。⚠️ 与 `internal/pattern/interaction.go`（权限 guard）**无关**，勿混淆。页面级 layout（master-detail-edit 等）属 **presentation 的 layout 维度**、归 PS 管辖，与 Interaction Pattern **正交**。
+
+---
+
+## 7.2 义务键族 `freeze_behaviors`（规范化，2026-08-25 横切收口）
+
+> 主报告 S5「Target 义务键族 + conformance 求值口径」的落地。此前义务键逐 pattern 散落自造，本节收口为统一键族。
+
+### 为什么需要义务键
+
+BIR **正确地不表达**事务、原子性与并发（§1.5 / BM-SPEC 边界）——但 Target 实现若分步执行，会呈现「状态已变、数据未冻」等**非法中间态**。义务键把「Target MUST 原子执行 / MUST append-only」等**实现契约**投影进 CapIR：Expand 不执行事务，但**不允许任何合规 Target 实现出中间态**。义务键 ≠ 业务参数：无默认值语义、建模者不填，由 Pattern Expand **无条件投影**。
+
+### 命名与登记纪律
+
+- 命名：`<语义域>_<义务形态>`（snake_case）；`_atomic` = 与某状态变迁原子执行，`_append_only` = 只增不改，`_immutable` = 制品不可变，`_denied_*` = 状态窗内动作拒绝。
+- **封闭键族**：新增键 MUST 登记进下表 + 对应 pattern registry `render_touches.freeze_behaviors` 双处，禁止 pattern 私造未登记键（防词汇分裂，同 RFC-0013 纪律）。
+
+### 当前键族登记表
+
+| 键 | 语义 | 归属 pattern | 来源 |
+|----|------|-------------|------|
+| `audit_append_only` | 审计行只增不改不删；与业务写事务提交 | audit-log | schema-prep C2 |
+| `snapshot_atomic` | 固化与 on_state 变迁原子执行（含 scope 全部行） | snapshot | schema-prep C2 |
+| `snapshot_artifact_immutable` | 固化制品（`*_ref`）内容不可变 | snapshot | snapshot.md |
+| `update_denied_while_pending` | 待批窗内裸 `crud.update` denied（与 lifecycle `field_rules` 合取） | approval | approval.md |
+
+### conformance 求值口径声明（通则）
+
+conformance golden 涉及 **Target 策略自由度**（义务键的实现方式、live EXISTS vs 物化、soft vs hard delete 等）时，golden **MUST 声明求值口径**；不同口径的 Target **不可混跑同一 golden**。先例：sharing 求值策略声明（sharing.md）；import-export「可见集」显式非 conformance 口径（import-export.md）。义务键族的 conformance 断言对象是**终态等价**（任意合规实现不出中间态、终态一致），不是实现路径本身。
 
 ---
 
