@@ -32,9 +32,9 @@
 - [x] 统一角色词表跨 pattern 校验 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.1（`draft`）
 - [x] 统一 lifecycle「钉子」参数形状 → [RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md) §6.2（`draft`）
 - [x] 静态诊断批量补位：reset×mask 一致性、传导图无环、L3-P↔L3-C 全局断言、FLS 引用禁令、match_on 唯一性、events×lifecycle、allocate_on 幂等、多 snapshot 实例交集（主报告 S4，共七条以上）
-  - 进展（2026-08-20，权限族B）：传导图无环 / L3-P↔L3-C 全局断言 / FLS computed 引用禁令三条已落 pattern 文档 + registry（permission-propagation.md、field-security.md；机器 Validate 实现待统一波次）
+  - 进展（2026-08-20，权限族B）：传导图无环 / L3-P↔L3-C 全局断言 / FLS computed 引用禁令三条已落 pattern 文档 + registry（permission-propagation.md、field-security.md）；机器 Validate 已落第一波（见备注）
   - 进展（2026-08-20，协作+数据族）：reset×mask 日期粒度（PAT-002）/ events 含 state_change×无 lifecycle（PAT-003）/ allocate_on 至多分配一次幂等守卫 / 多 snapshot 实例字段交集（PAT-CONFLICT-001）四条已落 sequence.md、audit-log.md、snapshot.md + registry
-  - 进展（2026-08-25，数据族）：match_on 唯一性（PAT-002）/ ledger event_matrix 三条形状校验（软事件 on_hand≡0、transfer 双边对称、声明桶非零向量，I1 改运行时口径）/ multi-company check_company 一致性（PAT-CONFLICT-001）已落 import-export.md、ledger.md、multi-company.md + registry（D7/D11/D16；机器 Validate 实现待统一波次）
+  - 进展（2026-08-25，数据族）：match_on 唯一性（PAT-002）/ ledger event_matrix 三条形状校验（软事件 on_hand≡0、transfer 双边对称、声明桶非零向量，I1 改运行时口径）/ multi-company check_company 一致性（PAT-CONFLICT-001）已落 import-export.md、ledger.md、multi-company.md + registry（D7/D11/D16）；机器 Validate 已落第一波（见备注）
 - [x] approval L2 增补：`user_field` 路由、`recall`、`when` 缺省恒真、`empty_candidates`、`reject_to`（分报告 02）
   - 落地（2026-08-20，流程族 commit 1c8a90d，2026-08-26 核验补记）：`approver` 判别联合 `{kind: role|user_field}`（org_relative 留 L3）、`recall` 动作族（仅 running Run 可撤回）、`when` 省略≡恒真、`reject_to: initiator|previous_step`、`auto_pass`/`empty_candidates` 封闭枚举、`invalidate_on_edit`、quorum 第四模式 `ordered`、notification 自动提议（与 audit-log 对等）、×assignment 待办划界均已落 approval.md + registry
 - [x] org-scope 核心改 scope 封闭枚举 + `include_subtree` 闭包钉死（分报告 03）
@@ -62,7 +62,7 @@
 
 ## 备注
 
-- **清单状态（2026-08-26）：执行清单全部勾选完毕。** 六族 pattern 改进 + P0/P1/P2 全部落地；其中 2026-08-26 批次为收口——逐项核验 2026-08-20 各族 commit 已实际落地的条目补记勾选（S1 分叉缝、lookup 泄漏、approval L2、org-scope、RFC-0009、crud/master-detail/tree 表达面），并新落两项横切（义务键族规范化 §7.2、策略参数显式写作通则）。剩余开放面只有两类：RFC-0012/0013/0006 等 draft 待用户 review → accepted（accepted 后按各自 §7 Spec Impact 同步）；机器 Validate 实现统一波次（静态断言已落文档/registry）。
+- **清单状态（2026-08-26）：执行清单全部勾选完毕。** 六族 pattern 改进 + P0/P1/P2 全部落地；其中 2026-08-26 批次为收口——逐项核验 2026-08-20 各族 commit 已实际落地的条目补记勾选（S1 分叉缝、lookup 泄漏、approval L2、org-scope、RFC-0009、crud/master-detail/tree 表达面），并新落两项横切（义务键族规范化 §7.2、策略参数显式写作通则）。剩余开放面只有两类：RFC-0012/0013/0006 等 draft 待用户 review → accepted（accepted 后按各自 §7 Spec Impact 同步）；机器 Validate 第一波已落（2026-08，validation-only expander 机制）：8 个 pattern（sequence/audit-log/snapshot/permission-propagation/ledger/multi-company/import-export/document-flow）注册进 DefaultRegistry 只跑静态断言、不投影能力面；field-security 补 computed 引用禁令；bir/validate.go 新增文档级跨实体校验（document-flow from/preserve 同名承接/source_gate、传导图无环、check_company 分区一致性）。审查静态断言至此全部机器化，余项：能力投影（validation-only → 展开）、import-export match_on 唯一性（BIR 约束为 CEL 无结构化唯一性声明，需 schema 先行）、propagation L3-P↔L3-C 全局互斥断言、snapshot 多实例交集（同名唯一约束下不可触发，记录为非检查项）。
 - 横切决议（谓词子集、钉子形状、OnDelete 统一）须以 RFC 形式落规范文本，单改 pattern 文档会造成第三套口径。
 - 报告中「证据来源」小节保留了对标平台出处，采纳建议前可对目标版本二次核验。
 - 横切决议已落规范文本：[RFC-0012](../../rfcs/RFC-0012-permission-predicate-subset.md)（权限谓词子集）、[RFC-0013](../../rfcs/RFC-0013-unified-cross-pattern-vocabulary.md)（统一横切词汇）——均为 `draft`，勾选条目以 RFC **accepted** 为完成口径；RFC 内 §7 Spec Impact 列出了 accepted 后需同步的 pattern 文档清单。

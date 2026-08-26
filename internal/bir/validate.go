@@ -3,6 +3,7 @@ package bir
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
@@ -300,8 +301,239 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 
 	validateRelationStrength(doc, names, add, cur)
 	validateLookup(doc, add, cur)
+	validateCrossEntityPatterns(doc, add, cur)
 
 	return diagnostics
+}
+
+// validateCrossEntityPatterns runs the document-level static assertions that
+// span entities (validation wave 2026-08): document-flow source-side checks
+// (from exists; preserve resolves on the source and is accepted same-name on
+// the host, lines requires master-detail on both sides; source_gate resolves
+// in the source lifecycle states), the permission-propagation graph
+// acyclicity check, and the multi-company check_company reference
+// consistency invariant. Per-entity param checks live in the validation-only
+// expanders under internal/pattern.
+func validateCrossEntityPatterns(doc *Document, add func(string, diagnostic.Severity, string, string), cur *trace.SourceRef) {
+	byName := make(map[string]*Entity, len(doc.Entities))
+	for i := range doc.Entities {
+		byName[doc.Entities[i].Name] = &doc.Entities[i]
+	}
+
+	// --- document-flow: source-side checks ---
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		for _, ref := range e.Patterns {
+			if ref.Name != "document-flow" {
+				continue
+			}
+			*cur = *trace.EntityElement(e.Name)
+			from, _ := ref.Params["from"].(string)
+			src, fromExists := byName[from]
+			if from == "" || !fromExists {
+				add("PAT-003", diagnostic.SeverityError, fmt.Sprintf("entities[%d].patterns", i),
+					fmt.Sprintf("document-flow from entity %q not found", from))
+				continue
+			}
+			preserve, _ := ref.Params["preserve"].([]any)
+			for _, pItem := range preserve {
+				name, _ := pItem.(string)
+				if !entityHasFieldOrRelation(src, name) {
+					add("PAT-002", diagnostic.SeverityError, fmt.Sprintf("entities[%d].patterns", i),
+						fmt.Sprintf("document-flow preserve %q does not resolve on source entity %q", name, from))
+					continue
+				}
+				// Same-name acceptance on the host (mapping is same_name
+				// only this draft): scalar names need a same-name field;
+				// collection names need a same-name master-detail relation
+				// on both sides.
+				srcIsCollection := entityHasRelation(src, name)
+				if srcIsCollection {
+					if !entityHasRelation(e, name) {
+						add("PAT-002", diagnostic.SeverityError, fmt.Sprintf("entities[%d].patterns", i),
+							fmt.Sprintf("document-flow preserve %q: host has no same-name relation to accept the collection", name))
+					}
+					continue
+				}
+				if !entityHasField(e, name) {
+					add("PAT-002", diagnostic.SeverityError, fmt.Sprintf("entities[%d].patterns", i),
+						fmt.Sprintf("document-flow preserve %q: host has no same-name field (mapping is same_name only this draft)", name))
+				}
+			}
+			// source_gate resolves in the from entity's lifecycle states.
+			if gate, ok := ref.Params["source_gate"].(map[string]any); ok {
+				stateName, _ := gate["name"].(string)
+				if stateName != "" {
+					if !entityLifecycleStates(src)[stateName] {
+						add("PAT-003", diagnostic.SeverityError, fmt.Sprintf("entities[%d].patterns", i),
+							fmt.Sprintf("document-flow source_gate state %q does not resolve in %q's lifecycle", stateName, from))
+					}
+				}
+			}
+		}
+	}
+
+	// --- permission-propagation: graph acyclicity (schema-prep S4) ---
+	// Edge child -> source(from). A propagation cycle would deadlock source
+	// resolution at runtime; the check is fully compile-time decidable.
+	adj := map[string][]string{}
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		for _, ref := range e.Patterns {
+			if ref.Name != "permission-propagation" {
+				continue
+			}
+			sources, _ := ref.Params["sources"].([]any)
+			for _, sItem := range sources {
+				s, ok := sItem.(map[string]any)
+				if !ok {
+					continue
+				}
+				from, _ := s["from"].(string)
+				if from != "" {
+					adj[e.Name] = append(adj[e.Name], from)
+				}
+			}
+		}
+	}
+	const (
+		white = 0
+		gray  = 1
+		black = 2
+	)
+	color := map[string]int{}
+	var cycleAt string
+	var visit func(n string) bool
+	visit = func(n string) bool {
+		color[n] = gray
+		for _, m := range adj[n] {
+			switch color[m] {
+			case gray:
+				cycleAt = m
+				return true
+			case white:
+				if visit(m) {
+					return true
+				}
+			}
+		}
+		color[n] = black
+		return false
+	}
+	for n := range adj {
+		if color[n] == white && visit(n) {
+			add("PAT-002", diagnostic.SeverityError, "entities",
+				fmt.Sprintf("permission-propagation graph contains a cycle through entity %q (propagation sources must form a DAG)", cycleAt))
+			break
+		}
+	}
+
+	// --- multi-company: check_company reference consistency (D16④) ---
+	// partitionTargets[E] = set of dimension-field targets of E's
+	// multi-company declaration. A host referencing a partitioned entity Y
+	// must itself carry every partition entity Y carries.
+	partitionTargets := map[string]map[string]bool{}
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		for _, ref := range e.Patterns {
+			if ref.Name != "multi-company" {
+				continue
+			}
+			dims, _ := ref.Params["dimensions"].([]any)
+			if len(dims) == 0 {
+				dims = []any{"company"}
+			}
+			set := map[string]bool{}
+			for _, dItem := range dims {
+				d, _ := dItem.(string)
+				if f := entityField(e, d); f != nil && f.Target != "" {
+					set[f.Target] = true
+				}
+			}
+			partitionTargets[e.Name] = set
+		}
+	}
+	for i := range doc.Entities {
+		e := &doc.Entities[i]
+		selfTargets := partitionTargets[e.Name]
+		for j, f := range e.Fields {
+			if f.Type != "reference" {
+				continue
+			}
+			other, partitioned := partitionTargets[f.Target]
+			if !partitioned || f.Target == e.Name {
+				continue
+			}
+			missing := []string{}
+			for t := range other {
+				if !selfTargets[t] {
+					missing = append(missing, t)
+				}
+			}
+			if len(missing) > 0 {
+				sort.Strings(missing)
+				*cur = *trace.EntityElement(e.Name)
+				add("PAT-CONFLICT-001", diagnostic.SeverityError,
+					fmt.Sprintf("entities[%d].fields[%d]", i, j),
+					fmt.Sprintf("check_company: field %q references partitioned entity %q (dimensions %v) but %q does not carry partition dimension(s) %v",
+						f.Name, f.Target, keysOf(other), e.Name, missing))
+			}
+		}
+	}
+}
+
+func entityHasField(e *Entity, name string) bool {
+	return entityField(e, name) != nil
+}
+
+func entityField(e *Entity, name string) *Field {
+	for i := range e.Fields {
+		if e.Fields[i].Name == name {
+			return &e.Fields[i]
+		}
+	}
+	return nil
+}
+
+func entityHasRelation(e *Entity, name string) bool {
+	for i := range e.Relations {
+		if e.Relations[i].Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func entityHasFieldOrRelation(e *Entity, name string) bool {
+	return entityHasField(e, name) || entityHasRelation(e, name)
+}
+
+// entityLifecycleStates resolves the entity's lifecycle pattern states
+// (empty map when absent or unresolvable).
+func entityLifecycleStates(e *Entity) map[string]bool {
+	out := map[string]bool{}
+	for _, ref := range e.Patterns {
+		if ref.Name != "lifecycle" {
+			continue
+		}
+		states, _ := ref.Params["states"].([]any)
+		for _, s := range states {
+			if name, ok := s.(string); ok {
+				out[name] = true
+			}
+		}
+		return out
+	}
+	return out
+}
+
+func keysOf(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func validateExpressions(

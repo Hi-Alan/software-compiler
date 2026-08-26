@@ -2,6 +2,7 @@ package pattern
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
@@ -62,9 +63,76 @@ func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 		grants = append(grants, capir.FieldGrant{Field: item.Field, ReadableBy: roles})
 	}
 
+	// Computed-field reference ban (schema-prep B8, WD-32): a computed /
+	// expression / formula field MUST NOT reference an FLS-constrained field
+	// unless the result field is itself declared with readable_by ⊆ every
+	// referenced constrained field's readable_by (explicit constraint
+	// inheritance). Referenced identifiers are extracted from the CEL
+	// expression and matched against host field names — an approximation
+	// that may over-match non-field symbols but never misses field names.
+	if err := validateFieldSecurityComputedBan(ctx, grants); err != nil {
+		return capir.EntityCapabilities{}, err
+	}
+
 	return capir.EntityCapabilities{
 		Entity:      ctx.Entity.Name,
 		Patterns:    []string{"field-security"},
 		FieldGrants: grants,
 	}, nil
+}
+
+var fieldSecurityIdentPattern = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+
+func validateFieldSecurityComputedBan(ctx ExpandContext, grants []capir.FieldGrant) error {
+	constrainedReadable := make(map[string]map[string]bool, len(grants))
+	for _, g := range grants {
+		m := map[string]bool{}
+		for _, r := range g.ReadableBy {
+			m[r] = true
+		}
+		constrainedReadable[g.Field] = m
+	}
+
+	for _, hf := range ctx.Entity.Fields {
+		if hf.Computed == "" {
+			continue
+		}
+		var refs []string
+		seenRef := map[string]bool{}
+		for _, ident := range fieldSecurityIdentPattern.FindAllString(hf.Computed, -1) {
+			if ident == hf.Name || seenRef[ident] {
+				continue
+			}
+			if _, isConstrained := constrainedReadable[ident]; !isConstrained {
+				continue
+			}
+			if !hasHostField(ctx.Entity.Fields, ident) {
+				continue
+			}
+			seenRef[ident] = true
+			refs = append(refs, ident)
+		}
+		if len(refs) == 0 {
+			continue
+		}
+		resultRoles, declared := constrainedReadable[hf.Name]
+		violated := !declared
+		if declared {
+			// Inheritance: result readable_by MUST be a subset of every
+			// referenced constrained field's readable_by.
+			for r := range resultRoles {
+				for _, ref := range refs {
+					if !constrainedReadable[ref][r] {
+						violated = true
+					}
+				}
+			}
+		}
+		if violated {
+			return fmt.Errorf(
+				"entity %s: field-security computed field %q references constrained field(s) %v without inheriting their constraints (PAT-003)",
+				ctx.Entity.Name, hf.Name, refs)
+		}
+	}
+	return nil
 }

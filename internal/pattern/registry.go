@@ -69,6 +69,9 @@ type HostField struct {
 	Values   []string
 	Strength string
 	OnDelete string
+	// Computed carries the Level 2 scalar CEL expression for computed
+	// fields; consumed by the field-security computed reference ban (B8).
+	Computed string
 }
 
 // HostRelation is the minimal relation view needed for Pattern expansion.
@@ -120,6 +123,11 @@ type Registry struct {
 }
 
 // DefaultRegistry returns the MVP registry with built-in patterns.
+// Validation-only expanders (sequence / audit-log / snapshot /
+// permission-propagation / ledger / multi-company / import-export /
+// document-flow) statically check their documented param contracts and
+// project no capability in this wave — the README implementation-progress
+// index records the projection gap per pattern.
 func DefaultRegistry() *Registry {
 	r := &Registry{byName: map[string]Pattern{}}
 	r.Register(CrudPattern{})
@@ -130,6 +138,16 @@ func DefaultRegistry() *Registry {
 	r.Register(RBACPattern{})
 	r.Register(ApprovalPattern{})
 	r.Register(FieldSecurityPattern{})
+	// Validation-only wave (2026-08): machine checks for the static
+	// assertions landed in the 2026-08-20/25/26 pattern-doc batches.
+	r.Register(SequencePattern{})
+	r.Register(AuditLogPattern{})
+	r.Register(SnapshotPattern{})
+	r.Register(PermissionPropagationPattern{})
+	r.Register(LedgerPattern{})
+	r.Register(MultiCompanyPattern{})
+	r.Register(ImportExportPattern{})
+	r.Register(DocumentFlowPattern{})
 	return r
 }
 

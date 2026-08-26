@@ -85,6 +85,7 @@ func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {
 			Values:   append([]string(nil), f.Values...),
 			Strength: f.Strength,
 			OnDelete: f.OnDelete,
+			Computed: f.Computed,
 		}
 	}
 	relations := make([]pattern.HostRelation, len(e.Relations))

@@ -14,15 +14,27 @@
 
 ```yaml
 # checked by internal/pattern/status_index_test.go — MUST stay in sync with DefaultRegistry
+# 其中 audit-log / document-flow / import-export / ledger / multi-company /
+# permission-propagation / sequence / snapshot 为 validation-only expander
+# （2026-08 机器 Validate 波次）：只执行文档级静态断言（参数校验 +
+# 组合静态检查），不投影能力面——见下表「已执行子集」列。
 executable:
   - approval
+  - audit-log
   - crud
+  - document-flow
   - field-security
+  - import-export
+  - ledger
   - lifecycle
   - lookup
   - master-detail
+  - multi-company
   - ownership
+  - permission-propagation
   - rbac
+  - sequence
+  - snapshot
 ```
 
 ## 实现进度
@@ -40,17 +52,17 @@ executable:
 | `org-scope` | 权限 | Unspecified | 未纳入（L2-SCOPE-001） | — | — | — |
 | `sharing` | 权限 | 语义由 RFC-0009（accepted）规定；0.2.0-rc.1 Unspecified | 未纳入 | — | — | — |
 | `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | — | — | — |
-| `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | — | — | — |
-| `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`） | `writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 未投影 |
-| `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
+| `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | `propagation.go`（validation-only） | sources 非空、via 解析为 reference→from、direction 枚举与 to_parent_readonly ⊆ [read]、legacy 顶 Level from/via/rules 拒绝（PAT-002/003） | 能力投影未实现；L3-P↔L3-C 全局互斥断言未接线；rules 键 ⊆ 动作词汇未校验 |
+| `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`）；computed 字段引用禁令（引用受限字段须显式继承约束，PAT-003，标识符近似提取） | `writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 未投影 |
+| `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `auditlog.go`（validation-only） | events 封闭词汇、state_change ⇒ 宿主有 lifecycle（PAT-003）、fields 过滤字段存在、include_actions 非空 | 能力投影未实现；merge_approval_events 合并意图未投影 |
 | `assignment` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
 | `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | — | — | — |
-| `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | — | — | 绑 action 重复触发与重置桶键语义未定（见提案） |
-| `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | — | — | — |
-| `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | — | — | — |
-| `import-export` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | — | — | — |
-| `ledger` | 数据 | Unspecified（候选；RFC-0003 draft） | 未纳入（proposed L3） | — | — | — |
-| `multi-company` | 数据（多租户） | Unspecified（候选；RFC-0006 draft） | 未纳入（proposed L3） | — | — | — |
+| `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `sequence.go`（validation-only） | field/mask 必填与字段存在、reset 枚举、reset×mask 日期粒度（PAT-002）、gap_tolerance/admin 枚举、allocate_on action 钉子解析（PAT-003） | 能力投影未实现；floor/ceiling 种子校验未做 |
+| `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | `snapshot.go`（validation-only） | on_state 钉子必填且 ∈ lifecycle states（PAT-003）、fields/captures/artifacts 至少其一、scope 须 master-detail 子实体、line_set 枚举 | 能力投影未实现；scope 子实体字段存在性（跨实体）与 capture 路径解析未做；多实例交集在同名唯一约束下不可触发（记录为非检查项） |
+| `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | `documentflow.go`（validation-only）+ bir 文档级 | from/action/preserve 必填、allow_rederive/source_gate 形状、trace_field 显式校验或唯一推断（PAT-002）；文档级：from 存在（PAT-003）、preserve 源可解析 + 宿主同名承接、source_gate ∈ from lifecycle states | 能力投影未实现；preserve×master-detail 双侧强度校验仅到同名关系层 |
+| `import-export` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `importexport.go`（validation-only） | directions/match_on/fields/ceiling 枚举与存在性（PAT-002） | 能力投影未实现；match_on 唯一性不可校验（BIR 约束为 CEL 表达式，无结构化唯一性声明）——记录为已知缺口 |
+| `ledger` | 数据 | Unspecified（候选；RFC-0003 draft） | 未纳入（proposed L3） | `ledger.go`（validation-only） | balance_key 非空且存在、桶覆盖最小集、adjust_semantics/posting_order 枚举、event_matrix 三条形状静态校验（软事件 on_hand≡0 / transfer 双边 / 声明桶非零，PAT-002）、on_transition 钉子 + events 词汇（PAT-002/003） | 能力投影未实现；I1 按设计留运行时口径 |
+| `multi-company` | 数据（多租户） | Unspecified（候选；RFC-0006 draft） | 未纳入（proposed L3） | `multicompany.go`（validation-only）+ bir 文档级 | dimensions 非空/reference/required（PAT-002/003）、cross_partition 枚举；文档级：check_company 引用分区一致性（PAT-CONFLICT-001） | 能力投影未实现；partition 元数据未进 CapIR |
 
 ## 横切与元文档
 

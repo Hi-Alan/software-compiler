@@ -1,0 +1,62 @@
+package pattern
+
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
+)
+
+// patternDiagnostic builds a single-error diagnostic for pattern validation
+// failures (same shape as approvalDiagnostic, pattern name parameterized).
+func patternDiagnostic(patternName, entity, code, message string) error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+		Code:     code,
+		Severity: diagnostic.SeverityError,
+		Message:  fmt.Sprintf("entity %s: %s", entity, message),
+		Source:   &trace.SourceRef{Pattern: patternName},
+	}}}
+}
+
+// lifecyclePin is the RFC-0013 §6.2 pin shape {kind, name} as written in
+// pattern params (allocate_on / on_state / source_gate / on_transition).
+type lifecyclePin struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+}
+
+// siblingLifecycleView resolves the lifecycle pattern instance declared on
+// the same host, if any. The bool reports presence and basic validity
+// (non-empty field and states).
+func siblingLifecycleView(ctx ExpandContext) (lifecycleView, bool) {
+	for _, ref := range ctx.Patterns {
+		if ref.Name != "lifecycle" {
+			continue
+		}
+		var cfg lifecycleConfig
+		if err := decodeParams("lifecycle", ref.Params, &cfg); err != nil {
+			return lifecycleView{}, false
+		}
+		view := lifecycleView{field: cfg.Field, states: map[string]bool{}, actions: map[string]bool{}}
+		for _, s := range cfg.States {
+			view.states[s] = true
+		}
+		for _, tr := range cfg.Transitions {
+			view.actions[tr.Action] = true
+		}
+		if view.field == "" || len(view.states) == 0 {
+			return lifecycleView{}, false
+		}
+		return view, true
+	}
+	return lifecycleView{}, false
+}
+
+// validationOnlyCaps is the empty-but-valid capability fragment returned by
+// validation-only expanders: params are statically checked per the pattern
+// docs, no capability is projected in this wave (README 已知缺口 column
+// records the projection gap per pattern).
+func validationOnlyCaps(entity string) capir.EntityCapabilities {
+	return capir.EntityCapabilities{Entity: entity}
+}
