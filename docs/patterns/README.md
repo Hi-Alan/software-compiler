@@ -83,4 +83,5 @@ executable:
 |---|---|---|
 | [`i18n.md`](i18n.md) | 横切关注点设计文档（**非 Pattern**） | spec §3.3 已判定 i18n 不是业务 Pattern；内容属 Kernel（`localized_string`）与 Presentation 消息目录变更（RFC-0007 draft）；安置位置待裁决 |
 | [`pattern-field-authoring.md`](pattern-field-authoring.md) | 写作纪律指南（非规范） | 入库核对表与三层纪律的权威出处 |
+| [`pattern-implementation.md`](pattern-implementation.md) | Go 实现规范（非规范） | `internal/pattern/*.go` 实现步骤、诊断码速查、词汇一致性机器断言（`registry_yaml_params_test.go`）与 Definition of Done |
 | [`schema-prep-open-questions.md`](schema-prep-open-questions.md) | Schema 前跨切未决（非规范） | spec §2.3「Registry 物理格式 Unspecified」的规范性外链 |
