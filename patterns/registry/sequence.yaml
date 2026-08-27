@@ -1,9 +1,28 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
+# Pattern Registry entry — sequence: business number generation from named masks
+# with optional period resets. Slots: field, mask, reset, allocate_on, gap_tolerance;
+# proposed: floor, ceiling, admin. This is a Data pattern (not workflow-level).
 spec_version: "0.1"
-name: sequence
-version: "0.1.0-draft"
-status: proposal-draft
+metadata:
+  name: sequence
+  status: proposal-draft
+  version: "0.2.0"
+  standardised_name: sequence
+  created: "2026-08-26"
+  author: pattern-engineer
+  contact: pattern-maintainers@project.dev
+  cross_references:
+    - pattern: lifecycle
+      relevance: allocate_on references lifecycle transition actions (DL-21)
+    - pattern: document-flow
+      relevance: each document body may own its own sequence instance
+    - pattern: versioning
+      relevance: amend suffixes (-1/-2) handled by versioning, not sequence (EN-22)
+    - pattern: audit-log
+      relevance: orthogonal; allocation events may be logged
+    - pattern: field-security
+      relevance: config posture / admin overlay boundary (X7 / BM-SPEC §1.5)
+    - pattern: config-stratification
+      relevance: BIR envelope vs tenant overlay separation
 normative_status: unspecified
 layer: business
 category: data
@@ -18,74 +37,174 @@ intent: >-
   embedded treats them as compile-time closed finals. field and allocate_on
   stay in the BIR envelope either way. Naming Series only this draft; EN-07
   Prompt / field-value / format modes are unspecified. Not a surrogate PK;
-  not amend versioning suffixes (EN-22).
+  not amend versioning suffixes (EN-22). This is purely a Data pattern for
+  business number generation — no workflow-level orchestration.
 
 params:
   field:
+    kind: slot
     type: field_name
     required: true
     description: >-
-      String field that stores the allocated business number. BIR envelope
-      (not tenant-overridable). Omit → PAT-002.
+      Name of the host entity field that stores the allocated business number.
+      This parameter is in the BIR envelope (not tenant-overridable). Omit →
+      diagnostic PAT-002. Must reference an existing string-type field on the
+      host entity.
   mask:
+    kind: slot
     type: string
     required: true
     description: >-
-      Naming mask with closed tokens: {YYYY}, {YY}, {MM}, {DD}, {SEQ:n}.
-      Unknown token → PAT-002. Example: QT-{YYYY}-{SEQ:5}. Meaning depends on
-      config_posture: product = recommend seed; embedded = compile-time closed
-      final. Q2C-compatible flat form.
+      Naming mask string with closed token set (see mask_tokens section below).
+      Unknown tokens → diagnostic PAT-002. Example: QT-{YYYY}-{SEQ:5}.
+      Semantic meaning depends on config_posture: product = recommend seed;
+      embedded = compile-time closed final. Q2C-compatible flat form.
+    constraints:
+      - rule: no_unknown_tokens
+        message: "Token is not in the supported set {YYYY}, {YY}, {MM}, {DD}, {SEQ:n}. See PAT-002."
+        when: "any token not matching pattern"
+      - rule: non_empty_string
+        message: "Mask must be a non-empty string. See PAT-002."
+        when: "empty or missing"
+      - rule: reset_date_token_coverage
+        message: >-
+          Reset granularity must be fully covered by date tokens in mask.
+          yearly ⇒ {YYYY} or {YY}; monthly ⇒ year + {MM}; daily ⇒ year +
+          month + {DD}. Missing coverage causes cross-period collision. See PAT-002.
   reset:
+    kind: slot
     type: enum
     required: false
     default: never
     values: [never, yearly, monthly, daily]
     description: >-
-      Period after which the SEQ counter resets. Same posture semantics as
-      mask (product recommend / embedded closed final).
+      Period after which the SEQ counter resets to 1. Same posture semantics as
+      mask (product recommend / embedded closed final). reset: never means the
+      counter never resets (monotonic across all periods).
   allocate_on:
-    type: lifecycle_pin
+    kind: slot
+    type: object
     required: false
     default: { kind: action, name: create }
     description: >-
-      BIR envelope under both postures (not tenant overlay). lifecycle_pin
-      shape: { kind: action, name: create } — allocate when the host record is
-      created (default; omit OK). { kind: action, name: <X> } — allocate when
-      that lifecycle transition action succeeds; host MUST declare lifecycle
-      and name MUST appear in transitions[].action.
+      Determines when the business number is allocated. Always in the BIR
+      envelope (not tenant-overridable). Shape: { kind: action, name: <value> }.
+      name=create allocates at host record creation (default; omit OK).
+      name=<X> allocates when lifecycle transition action X succeeds; host then
+      MUST declare a lifecycle pattern and the name MUST appear in its
+      transitions[].action list.
+    constraints:
+      - rule: lifecycle_required_for_named_action
+        message: "allocate_on with named action requires host to have a lifecycle pattern exposing that action."
+        when: "kind == action && name != create"
+        diagnostic: PAT-003
   gap_tolerance:
+    kind: slot
     type: enum
     required: false
     values: [gaps_allowed, strict_no_gap]
     default: gaps_allowed
     description: >-
-      Proposal, compliance declaration slot. gaps_allowed = buffered,
-      high-throughput, holes permitted. strict_no_gap = serialized gapless
-      numbering (Italian/Spanish jurisdictions legally require contiguous
-      invoice numbers; SAP number ranges split buffered vs no-gap). BIR pins
-      WHETHER gapless is required; the MECHANISM (buffering/locking strategy)
-      stays Target — otherwise the compiler cannot constrain Target selection
-      for compliance products.
+      Compliance declaration. gaps_allowed = buffered allocation, high-throughput,
+      holes are permitted. strict_no_gap = serialized gapless numbering; required
+      by Italian/Spanish tax law for invoices (SAP number ranges make the same
+      distinction). The BIR declares WHETHER gapless is needed; the MECHANISM
+      (locking / buffering strategy) stays at Target — the compiler does not
+      implement the concurrency mechanism.
+    constraints:
+      - rule: target_mechanism_not_bir
+        message: >-
+          gap_tolerance only declares intent; implementation via locking/buffering
+          is a Target-level concern, not enforced here.
   floor:
+    kind: slot
     type: object
     required: false
     description: >-
-      Product hard minimum on mask/reset shape (proposal). Admin overlay
-      cannot weaken (e.g. must include SEQ token).
+      [PROPOSED] Hard minimum constraints on mask/reset that the admin overlay
+      cannot weaken. Intended fields: min_seq_width (integer), required_tokens
+      (array of token names, e.g. ["SEQ", "YYYY"]), allowed_resets (subset of
+      [never, yearly, monthly, daily]). Must be a superset of what any tenant
+      overlay may configure. Promote to core once schema is formalized.
+    status: proposed
   ceiling:
+    kind: slot
     type: object
     required: false
     description: >-
-      Upper bound for overlay (proposal): allowed reset values, max SEQ
-      width, required date tokens, etc. Admin cannot exceed.
+      [PROPOSED] Upper bound for admin overlay. Intended fields: max_seq_width
+      (integer), max_resets (array of allowed reset values subsetted from the
+      parent floor, or the global enum), required_date_tokens (subset of
+      [YYYY, YY, MM, DD]). Admin may not exceed ceiling; ensures tenant configs
+      stay within business-defined bounds. Promote to core once schema is
+      formalized.
+    status: proposed
   admin:
+    kind: slot
     type: enum
-    values: [overlay, off]
     required: false
+    values: [overlay, off]
     description: >-
-      Inherits config_posture when omitted (product→overlay, embedded→off).
-      overlay = tenant may customize mask/reset within floor/ceiling; off =
-      BIR mask/reset only, no overlay codegen.
+      Controls whether tenant admin may override mask/reset at runtime within
+      floor/ceiling bounds. Inherits config_posture when omitted (product→
+      overlay by default; embedded→off). overlay = tenant UI surface for mask/
+      reset customization bounded by floor/ceiling constraints; off = only BIR-
+      declared mask/reset, no overlay codegen. This slot sits at the boundary
+      of BM-SPEC §1.5 (dual posture) and X7 (BIR envelope vs tenant config).
+    constraints:
+      - rule: inherits_posture_on_omit
+        message: "When omitted, defaults to overlay (product) or off (embedded)."
+        when: "value is null/absent"
+
+# Mask Token Language Definition
+# Every supported token in the mask string. Tokens are case-sensitive and
+# enclosed in curly braces: {TOKEN_NAME} or {TOKEN_NAME:n}.
+mask_tokens:
+  YYYY:
+    type: date
+    description: Four-digit calendar year, e.g. 2026. Reset granularities yearly/monthly/daily require at least this token (or YY) to be present in the mask.
+    example: "2026"
+  YY:
+    type: date
+    description: Two-digit abbreviated year, e.g. 26. For yearly or monthly reset, presence of {YYYY} or {YY} is required.
+    example: "26"
+  MM:
+    type: date
+    description: Two-digit calendar month (01–12). Monthly and daily resets require this token alongside a year token.
+    example: "08"
+  DD:
+    type: date
+    description: Two-digit day of month (01–31). Daily reset requires {YYYY} (or {YY}) + {MM} + {DD}.
+    example: "26"
+  SEQ:
+    type: counter
+    syntax: "{SEQ:n}" where n is a positive integer representing padding width.
+    description: >-
+      Zero-padded sequential counter. Reset behavior depends on the `reset` param.
+      Minimum width is 1 (equivalent to {SEQ:1}). Recommended range: 3–12 digits.
+      Values are right-justified, zero-padded on the left. Width n means the minimum
+      string length of the SEQ output; e.g. {SEQ:5} produces 00001, 00002, …, 10000.
+    constraints:
+      - rule: positive_integer_width
+        message: "n in {SEQ:n} must be a positive integer (≥ 1)."
+        default: "SEQ width defaults to 1 if omitted (deprecated; prefer explicit form)."
+      - rule: reasonable_upper_bound
+        message: "Width > 20 is discouraged."
+    examples:
+      "{SEQ:1}": "1, 2, …, 9, 10"
+      "{SEQ:3}": "001, 002, …, 010, 100"
+      "{SEQ:5}": "00001, 00002, …, 10000"
+
+token_resolution_order: >-
+  Date tokens are evaluated first (YYYY, YY, MM, DD) against the allocation
+  timestamp. Then SEQ is evaluated within the matching period bucket defined by
+  reset + date-token coverage. Token order in the mask string does not affect
+  semantics; any position is valid for any token.
+
+named_placeholders: >-
+  Additional named placeholders (e.g. {COMPANY_CODE}, {DOCTYPE}) are reserved
+  for future use. They MUST be declared externally (not in this file) and
+  resolved at Target runtime. Unknown undeclared tokens → PAT-002 error.
 
 requires:
   - subject: host
@@ -104,6 +223,7 @@ requires:
     constraint:
       op: mask_tokens_in
       allowed: [YYYY, YY, MM, DD, "SEQ:n"]
+      source: mask_tokens.definition
     diagnostic: PAT-002
   - subject: params.reset
     constraint:
@@ -122,13 +242,13 @@ requires:
       and ERPNext .YYYY./.MM. conventions as evidence). Also re-validated by
       the Target admin surface when overlay changes mask/reset.
   - subject: params.allocate_on.name
-    when: is_action_form
+    when: "params.allocate_on.kind == action && params.allocate_on.name != create"
     constraint:
       op: host_has_pattern
       name: lifecycle
     diagnostic: PAT-003
   - subject: params.allocate_on.name
-    when: is_action_form
+    when: "params.allocate_on.kind == action && params.allocate_on.name != create"
     constraint:
       op: member_of_lifecycle_transition_actions
     diagnostic: PAT-003
@@ -262,6 +382,14 @@ proposed_interactions:
       key, not per-company BIR fork.
     status: informed
     see: theory/BM-SPEC.md §1.5; docs/patterns/field-security.md
+  - with: floor_ceiling_admin
+    semantic: >-
+      Proposal slots (floor / ceiling / admin) define an overlay bounded
+      constraint system: floor is the hard minimum, ceiling is the max allowed,
+      tenant overlay must satisfy floor ⊆ overlay ⊆ ceiling. Both floor and
+      ceiling are object types with fields TBD (min/max seq width, required
+      tokens, allowed resets). Status: proposed — promote after formal schema.
+    status: proposed_interaction
 
 unspecified:
   - topic: provisional_number_shape
@@ -294,13 +422,18 @@ unspecified:
     reason: >-
       Proposal params; Q2C still uses flat mask/reset as recommend under
       product. Compile-time validates seeds only; overlay validation is a
-      Target admin-surface obligation.
+      Target admin-surface obligation. Floor/ceiling object schema and admin
+      enforcement mechanism are not finalized.
   - topic: config_posture_root_schema
     reason: Formal BIR root field vs Target default priority (same slot as FLS / X7).
   - topic: concurrency_and_gaps
     reason: >-
       Locking / skip-allowed guarantees are Target-level (gap_tolerance
-      provides the declaration slot; mechanism stays Target).
+      provides the declaration slot; mechanism stays Target). Under strict_no_gap,
+      Target MUST use serialized allocation (no buffering) to guarantee contiguity.
+      Concurrent requests under gaps_allowed may safely buffer and recycle
+      ranges — holes are expected but documented. Performance implications of
+      gapless mode are NOT specified here.
   - topic: en07_non_naming_series_modes
     evidence: [EN-07]
     reason: Field-value naming, Prompt, and format modes not in this draft.

@@ -1,14 +1,17 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
-name: tree
-version: "0.1.0-draft"
-status: specified-draft
-normative_status: specified
-layer: business
-category: structural
-conformance_level: 2
-evidence_strength: strong
+# Pattern Registry: tree
+# Single-parent, acyclic self-referential hierarchy on one entity.
+__metadata:
+  name: tree
+  version: "0.2.0"
+  status: specified-core
+  normative_status: specified
+  layer: business
+  category: structural
+  conformance_level: 2
+  evidence_strength: strong
+  semantic_versioning: true
+  created_date: "2026-08-26"
+  last_reviewed: "2026-08-26"
 
 intent: >-
   Declare a single-parent, acyclic self-referential hierarchy on one entity —
@@ -17,52 +20,61 @@ intent: >-
 
 params:
   parent_field:
+    kind: slot_param
     type: field_name
     required: false
-    default: parent
+    default: "parent"
     description: >-
-      Nullable reference to the same host entity. Roots have a null parent.
+      Nullable reference to the same host entity. Roots have a null parent value.
   children_relation:
+    kind: slot_param
     type: relation_name
     required: false
     default: null
     description: >-
-      Host collection of child nodes. When omitted, use a unique existing
-      self-collection targeting the host; otherwise inject "children".
+      Host collection of child nodes. When omitted, resolve to a unique existing
+      self-collection targeting the host; otherwise inject a relation named
+      "children".
   root_mode:
+    kind: slot_param
     type: enum
-    values: [forest, single_root]
     required: true
+    values: [forest, single_root]
     description: >-
       Modeler-selected root policy: allow multiple roots (forest) or require
-      exactly one root. No compiler default — omit → PAT-002.
+      exactly one root (single_root). No compiler default — omit → PAT-002.
   on_delete_children:
+    kind: slot_param
     type: enum
-    values: [restrict, cascade, reparent]
     required: true
+    values: [restrict, cascade, reparent]
     description: >-
-      Modeler-selected delete policy when a node still has children: reject,
-      cascade-delete the subtree, or reattach children to the grandparent
-      (null if deleting a root). No compiler default — omit → PAT-002.
+      Modeler-selected delete policy when a node still has children: reject
+      (restrict), cascade-delete the subtree, or reattach children to the
+      grandparent (null parent if deleting a root). No compiler default —
+      omit → PAT-002.
   max_depth:
+    kind: slot_param
     type: integer
     required: false
     default: null
     description: >-
       Optional maximum depth chosen by the modeler; null/omitted means
-      unrestricted at Pattern layer.
+      unrestricted at Pattern layer. Enforced at Target/runtime when set.
   sibling_order_field:
+    kind: slot_param
     type: field_name
     required: false
     default: null
     description: >-
-      Optional integer field for stable sibling order. Null/omitted means
-      unordered siblings.
+      Optional integer field name for stable sibling ordering within the same
+      parent. Null/omitted means unordered siblings.
 
 requires:
   - subject: host
     kind: entity
     diagnostic: PAT-003
+
   - subject: params.parent_field
     constraint:
       op: resolve_or_inject_self_reference
@@ -72,29 +84,34 @@ requires:
       omitted_field_policy: default_name_parent
       wrong_target_policy: error
     diagnostic: PAT-002
+
   - subject: params.children_relation
     constraint:
       op: resolve_or_inject_self_collection
       target: host.name
-      omitted_name_policy: unique_existing_or_children
+      omitted_name_policy: unique_existing_children
       ambiguous_existing_policy: error
     diagnostic: PAT-002
+
   - subject: params.root_mode
     constraint:
       op: required_enum
       values: [forest, single_root]
     diagnostic: PAT-002
+
   - subject: params.on_delete_children
     constraint:
       op: required_enum
       values: [restrict, cascade, reparent]
     diagnostic: PAT-002
+
   - subject: params.max_depth
     when: not_null
     constraint:
       op: integer_gte
       value: 1
     diagnostic: PAT-002
+
   - subject: params.sibling_order_field
     when: not_null
     constraint:
@@ -106,11 +123,18 @@ render_touches:
   relation_kinds: [self_reference_tree]
   root_modes: [forest, single_root]
   delete_behaviors: [restrict, cascade, reparent]
-  # query_intents are Target MUST (not proposed):
-  query_intents: [list_roots, list_children, subtree]
-  # Proposed action_intents:
-  proposed_action_intents: [move_node, reorder_siblings]
-  validation_kinds: [acyclic, not_self_parent, not_descendant_parent, root_mode]
+  query_intents:
+    - list_roots
+    - list_children
+    - subtree
+  proposed_action_intents:
+    - move_node
+    - reorder_siblings
+  validation_kinds:
+    - acyclic
+    - not_self_parent
+    - not_descendant_parent
+    - root_mode
   semantic_paths:
     - capability_ir.entities[]
     - capability_ir.entities[].fields[]
@@ -150,7 +174,6 @@ expansion:
       parent_field: resolved.parent_field
       children_relation: resolved.children_relation
       kind: self_reference_tree
-      # Not master_detail; strength remains weak/self-hierarchy.
 
     - op: set_tree_root_mode
       root_mode: resolved.root_mode
@@ -161,14 +184,18 @@ expansion:
     - op: ensure_sibling_order_field
       when: params.sibling_order_field != null
       field: params.sibling_order_field
-      type: integer
+      target_type: integer
 
-    - op: project_validation_intent
-      checks: [acyclic, not_self_parent, not_descendant_parent, root_mode]
+    - op: project_validation_intents
+      checks:
+        - acyclic
+        - not_self_parent
+        - not_descendant_parent
+        - root_mode
       max_depth: params.max_depth
       note: >-
-        These are runtime data constraints. Compile-time only projects
-        validation intent; actual checks belong to Target.
+        Runtime data constraints. Compile-time only projects validation intent;
+        actual enforcement belongs to Target/Middleware.
 
     - op: project_query_intents
       intents: [list_roots, list_children, subtree]
@@ -176,20 +203,62 @@ expansion:
     - op: project_action_intents
       intents: [move_node, reorder_siblings]
       note: >-
-        move_node includes "migrate target must not be descendant" validation
-        intent (cycle prevention). reorder_siblings requires
-        sibling_order_field to be present.
+        move_node includes "target must not be descendant" cycle-prevention
+        validation intent. reorder_siblings requires sibling_order_field to
+        be present on the host entity.
 
 invariants:
-  - op: parent_field_targets_host
-  - op: parent_field_nullable
-  - op: children_collection_targets_host
-  - op: single_parent
-  - op: root_count_matches_root_mode   # forest: ≥0 roots; single_root: exactly 1
-  - op: no_cycles
-  - op: delete_behavior_matches_param
-  - op: repeated_expansion_equals
-    scope: same_input_fragment
+  - name: parent_field_targets_host
+    condition: >-
+      resolved.parent_field exists as a field on host.entity and its target
+      type resolves to host.name (self-reference).
+  - name: parent_field_nullable
+    condition: >-
+      The self-reference backing resolved.parent_field allows null values,
+      enabling root nodes.
+  - name: children_collection_targets_host
+    condition: >-
+      resolved.children_relation targets host.name as its target collection.
+  - name: single_parent
+    condition: >-
+      Each node has at most one non-null parent reference — no DAG or multi-parent.
+  - name: root_count_matches_root_mode
+    condition: >-
+      forest → zero or more nodes with null parent;
+      single_root → exactly one node with null parent (enforced at Target).
+  - name: no_cycles
+    condition: >-
+      The transitive closure of the parent reference contains no self-loop.
+      This is a runtime check; compile-time projects the intent only.
+  - name: delete_behavior_matches_param
+    condition: >-
+      Generated delete handlers or action intents honour resolved.on_delete_children.
+  - name: idempotent_expansion
+    condition: >-
+      Repeated expansion on the same input fragment yields identical output.
+
+cross_references:
+  - pattern: master-detail
+    relation: distinguishes_from
+    reason: >-
+      Tree is self-referential single-parent; master-detail is hetero-entity
+      parent-child with line-item semantics. Quote/QuoteLine is master-detail,
+      not tree. Diagnostic PAT-CONFLICT-001 fires on misuse.
+  - pattern: crud
+    relation: composes_with
+    reason: >-
+      CRUD actions on the host entity are preserved for node maintenance;
+      tree does not generate CRUD itself (generates_crud_actions: false).
+  - pattern: org-scope
+    relation: interaction_pending
+    reason: >-
+      Tree provides a traversal backbone; visibility scoping via org-scope
+      requires ancestor/subtree walking. Interaction status: pending_interaction_rfc.
+  - pattern: lookup
+    relation: composes_with
+    reason: >-
+      Hierarchical catalog on same host uses tree for parent-child + lookup
+      for display values; tree-shaped dictionaries expand to cascade selectors.
 
 composition:
   order: structural
@@ -197,10 +266,12 @@ composition:
   rules:
     - with: crud
       effect: preserve_crud_actions_for_node_maintenance
+
     - with: master-detail
       when: same_relation_or_pretending_hetero_as_tree
       effect: conflict_or_guide_to_separate_patterns
       diagnostic: PAT-CONFLICT-001
+
     - with: master-detail
       when: tree_node_hosts_master_detail_detail
       effect: bom_composition_order
@@ -208,23 +279,26 @@ composition:
         BOM = tree (structure) × master-detail (line attributes). Informative
         composition order: (1) expand tree first (self-ref parent-child, mark
         tree edge, project validation intent); (2) then expand master-detail
-        (detail collection on tree node); (3) finally expand crud (node
-        maintenance entry). This order ensures tree edges are marked before
-        master-detail Expand processes collection relations.
+        (detail collection on tree node); (3) finally expand CRUD (node
+        maintenance entry). This ensures tree edges are marked before
+        master-detail expansion processes collection relations.
+
     - with: lookup
       effect: allow_hierarchical_catalog_on_same_host
+
     - with: lookup
       when: tree_shaped_dictionary
       effect: cascade_selector_semantics
       description: >-
         Tree-shaped dictionary (country→province) expands to cascade selectors
         on consumer side. Candidate set filtering depends on tree ancestors —
-        requires lookup SN-06 filter to work with tree `parent` predicate.
-        This interaction rule belongs to structural family, not "unspecified".
+        requires lookup filter SN-06 to work with tree `parent` predicate.
+
     - with: org-scope
       effect: tree_provides_traversal_backbone_only
       status: pending_interaction_rfc
       evidence: [WD-06, SF-21, PD-31]
+
     - with: approval
       effect: tree_provides_org_relative_addressing_backbone_only
       status: pending_interaction_rfc
@@ -247,7 +321,7 @@ proposed_interactions:
 unspecified:
   - topic: storage_projection
     candidates: [adjacency_only, closure_table_target_optimization]
-    reason: BIR keeps adjacency; Target may materialize closure tables.
+    reason: BIR keeps adjacency; Target may materialize closure tables for path queries.
   - topic: max_depth_enforcement_phase
     reason: Compile-time vs runtime check split not decided.
   - topic: dag_or_multi_parent
@@ -258,13 +332,11 @@ unspecified:
       Low priority. Sibling same-name prohibition and sibling order uniqueness
       within same parent. May upgrade to proposed if strong corpus evidence
       emerges.
-  # root_mode / on_delete_children / max_depth / sibling_order_field are
-  # closed param choices for the modeler — not open normative questions.
 
 diagnostics:
   - code: PAT-001
     severity: error
-    condition: pattern_name_not_registered
+    condition: pattern_name_not_registered_in_registry
   - code: PAT-002
     severity: error
     condition: params_invalid_or_self_relation_resolution_ambiguous
@@ -277,13 +349,17 @@ diagnostics:
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
+  - code: PAT-DEPTH-001
+    severity: error
+    condition: max_depth_exceeded_at_runtime
+    when_applies: params.max_depth is set
 
 schema_extensions:
-  status: proposed
+  status: specified-core
   capability_ir:
     entity:
       optional:
-        - hierarchy_role   # tree | null
+        - hierarchy_role
         - parent_field
         - children_relation
         - root_mode
@@ -292,7 +368,7 @@ schema_extensions:
         - sibling_order_field
     entity_relations:
       item_optional:
-        - kind             # self_reference_tree | …
+        - kind
         - on_delete_children
     query_intents:
       item_enum: [list_roots, list_children, subtree]

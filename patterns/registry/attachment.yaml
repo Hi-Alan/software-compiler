@@ -1,0 +1,497 @@
+# Candidate physical format for a Pattern Registry entry.
+# The registry loader and distribution mechanism are not implemented yet.
+__metadata:
+  category: data
+  conformance_level: optional
+  created_at: "2026-08-27"
+  description: >-
+    Data pattern providing file attachment management on a host entity — upload,
+    download, preview, thumbnail generation, storage backend abstraction (local/
+    OSS/S3/local/minio), virus scanning, and lifecycle management. Composes with
+    document-flow for inbound evidence but is orthogonal to it (attachments can
+    attach to any entity, not just document-derived records).
+  evidence_strength: weak
+  layer: business
+  name: attachment
+  normative_status: level-2-proposed
+  rfc: docs/rfcs/RFC-0015-attachment-pattern.md
+  status: proposal-draft
+  version: "0.1.0-draft"
+
+spec_version: "0.2"
+layer: business
+category: data
+
+intent: >-
+  Provide a structured host entity (AttachmentRecord or file-like blob) that can
+  be associated with any other host entity via a many-to-one relationship. The
+  pattern defines upload/download/preview endpoints, storage backend abstraction,
+  safety constraints (file size, type, scan), thumbnail generation, and optional
+  access control inheritance from the parent entity. It is orthogonal to CRUD on
+  the attachment entity itself — the key differentiator is "storage abstraction +
+  safety checks + binary content delivery".
+
+params:
+  host:
+    kind: entity
+    required: true
+    type: entity_name
+    description: >-
+      The attachment record entity that stores file metadata (filename, mime_type,
+      size_bytes, storage_path, checksum). This entity must exist on the schema
+      and have at minimum an id field plus a name-like display field.
+  parent_entity_relation:
+    kind: entity_name
+    required: false
+    type: relationship_def
+    description: >-
+      Name of the many-to-one relation pointing from attachment records to the
+      parent entity this pattern composes with on. When present, the upload
+      endpoint returns an attachment_id that can be attached to the specified
+      parent_entity via its attachment_ids collection field. When absent (the
+      general case), attachments are managed as a standalone entity (user uploads
+      a file and later attaches it to records manually).
+  allowed_content_types:
+    kind: mime_type_list
+    required: false
+    type: mime_enum_list
+    default: [all]
+    description: >-
+      MIME type whitelist. "all" allows everything; otherwise restricts to an
+      explicit list (e.g., [image/jpeg, image/png, application/pdf, text/plain]).
+      Type checking happens at upload time before any storage write. Target MUST
+      validate the Content-Type header or uploaded file magic bytes against this
+      list and reject non-matching files.
+
+  max_file_size_bytes:
+    kind: integer
+    required: false
+    type: positive_integer
+    default: "10485760"
+    description: >-
+      Maximum allowed file size in bytes (default 10 MB). Uploaded files exceeding
+      this ceiling are rejected before reaching storage. This is a hard constraint;
+      no override at runtime.
+
+  upload_methods:
+    kind: method_list
+    required: false
+    type: upload_method_enum_list
+    default: [single_part]
+    description: >-
+      Allowed upload methods: "single_part" (standard PUT with full file in one
+      request), "multipart_chunked" (split large files into 5MB chunks with a
+      manifest JSON describing chunk order and total size). Target MUST support at
+      least single_part; multipart is recommended for files >50 MB.
+
+  storage_backend:
+    kind: enum
+    required: false
+    type: storage_enum
+    default: local
+    description: >-
+      Storage backend abstraction choice: "local" (filesystem on the same host),
+      "s3" (AWS S3 or compatible object store like minio), "oss" (Alibaba Cloud
+      OSS). The pattern does NOT prescribe the exact implementation details — it
+      only defines the interface contract. Target implements a storage.Adapter
+      interface that maps the pattern's abstract operations to concrete provider APIs.
+
+  virus_scan:
+    kind: boolean
+    required: false
+    type: boolean
+    default: false
+    description: >-
+      Whether uploaded files are scanned with an antivirus engine before being
+      marked as "available" (ready-to-download). When disabled, all uploads become
+      immediately available regardless of content. When enabled, files enter a
+      quarantine status until the scan completes — downloads return 403 if
+      quarantine is active.
+
+slots:
+  - name: metadata_fields
+    kind: object
+    required: false
+    type: attachment_field_def
+    description: >-
+      Structured definition of additional metadata fields that Target MUST store
+      alongside the core attachment record fields. These fields are indexed for
+      search and used as filter criteria in the list endpoint. All field values
+      are stored on the host entity schema; the pattern only declares which fields
+      to auto-inject by default.
+
+    fields:
+      - name: tag
+        kind: string
+        required: false
+        type: string
+        status: core
+        description: >-
+          User-defined free-text tag for grouping/searching attachments (e.g.,
+          "invoice", "contract", "report"). Stored as a delimited string or
+          stored as an array in a dedicated _tags column; target's schema design.
+
+      - name: description_text
+        kind: text
+        required: false
+        type: nullable_string
+        status: core
+        description: >-
+          User-supplied free-text description that may appear on attachment detail
+          views (download page file info).
+
+  - name: thumbnail_generation
+    kind: object
+    required: false
+    type: thumbnail_def
+    description: >-
+      Configuration for automatic thumbnail generation. Thumbnails are generated
+      lazily on first access after upload completes and cached for subsequent
+      downloads. Target MUST store thumbnails separately (in the same or different
+      storage backend, depending on scale).
+
+    fields:
+      - name: enabled
+        kind: boolean
+        required: false
+        type: boolean
+        default: false
+        description: >-
+          Whether thumbnail generation is active at all. When disabled, only the
+          original file is available — no preview endpoint serves anything smaller.
+
+      - name: image_content_types_subset
+        kind: mime_type_list
+        required: false
+        type: string_enum_list
+        default: [image/jpeg, image/png, image/webp]
+        description: >-
+          Subset of allowed_content_types for which thumbnails are generated. PDFs,
+          DOCX, and other non-image MIME types skip thumbnail generation entirely
+          (unless a future "document first-page preview" scope is added).
+
+      - name: max_dimensions
+        kind: integer_pair
+        required: false
+        type: width_height_tuple
+        default: [400, 400]
+        description: >-
+          Maximum thumbnail dimension in pixels (square crop or contain-fit). Target
+          implements the resize algorithm; result is a single JPEG file at ~90%
+          quality with the smaller dimension capped.
+
+  - name: access_inheritance
+    kind: enum
+    required: false
+    type: access_inherit_enum
+    default: same_as_parent
+    description: >-
+      Default access inheritance mode for attachments. Controls whether an
+      attachment inherits the read/write/delete permissions of its parent entity
+      record, or operates independently (parent_entity_relation optional).
+
+proposed_params:
+  - name: dedup_by_checksum
+    kind: boolean
+    required: false
+    type: boolean
+    default: false
+    status: proposed
+    description: >-
+      Whether to perform upload-time deduplication by computing the file's SHA-256
+      checksum and comparing against existing records. When a match is found, skip
+      the storage write, return the existing attachment_id instead of creating a new
+      record. Prevents multi-copy storage waste for identical files uploaded by
+      different users or from the same user across sessions.
+
+  - name: virus_scan_notify_on_quarantine
+    kind: boolean
+    required: false
+    type: boolean
+    default: true
+    status: proposed
+    description: >-
+      When a scanned file enters quarantine due to detected malware, whether to
+      send a notification (via notification pattern's state_change or custom event).
+      Notification recipients = parent_entity creator/owner at upload time + any
+      admin role designated by this config.
+
+  - name: storage_backend_failover_target
+    kind: string
+    required: false
+    type: storage_provider_name
+    status: proposed
+    description: >-
+      Secondary storage backend provider name for failover. When the primary back-end
+      returns sustained errors (5xx), automatic write/read redirection to the backup
+      is permitted but only when this field is set. Target MUST emit diagnostic
+      PAT-ATTC-DANGER-001 when failover activates and log all redirected operations.
+
+  - name: soft_delete_enabled
+    kind: boolean
+    required: false
+    type: boolean
+    default: true
+    status: proposed
+    description: >-
+      Whether attachments on this entity follow soft-delete semantics (mark as deleted
+      instead of hard-remove). When enabled, the attachment record's lifecycle is
+      controlled by crud-behaviors; when disabled, DELETE permanently removes both
+      metadata record AND physical file blob.
+
+constraints:
+  - code: ATTC-MIME-SAFE
+    severity: error
+    description: >-
+      Uploaded MIME type MUST be a subset of params.allowed_content_types (or match
+      "all"). MIME detection priority order: Content-Type header for HTTP uploads;
+      magic byte scan for file system uploads. Reject with 415 Unsupported Media Type
+      if validation fails. For allowed_content_type=["all"], the only other check is
+      max_file_size_bytes enforcement.
+
+  - code: ATTC-EXPIRY-MAX-SIZE
+    severity: error
+    description: >-
+      Uploaded file size MUST be <= params.max_file_size_bytes. This is checked BEFORE
+      any storage write, antivirus scan, or thumbnail generation. The constraint acts
+      as the first gate in a multi-stage upload pipeline: validate_mime → validate_size
+      → write_to_storage → run_virus_scan → generate_thumbnail_if_applicable → mark_as_available.
+
+  - code: ATTC-STORAGE-AWARENESS-VIA-SLOT
+    severity: warning
+    description: >-
+      When virus_scan=true and the chosen storage_backend is "local", the quarantine
+      mechanism must use a server-side file-state flag (e.g., attachment.quarantine_status)
+      rather than network-based access controls. This is an implementation concern for
+      Target; the pattern only mandates that quarantine be enforced before download is
+      allowed.
+
+  - code: ATTC-ACCESS-INHERITANCE-COMPATIBILITY
+    severity: error
+    description: >-
+      When access_inheritance=same_as_parent AND parent_entity_relation is absent,
+      emit warning PAT-ATTC-WARN-001 noting that inherited permissions default to
+      the attachment record's own CRUD access rules (no cross-entity inheritance).
+
+requires:
+  - subject: host
+    kind: entity
+    constraint:
+      path: fields
+      op: min_items
+      value: 1
+    diagnostic: PAT-ATTC-001
+
+  - subject: host.parent_entity_relation
+    kind: pattern_composition
+    constraint:
+      path: parent_entity.crud
+      op: is_present
+      value: true
+    description: >-
+      When a specific parent entity relation is configured, the parent entity MUST
+      itself have a crud pattern instance. Attachments must be associated with a CRUD-backed
+      entity to resolve read/write access context for inheritance purposes.
+
+render_touches:
+  actions: [create_attachment, get_attachment, delete_attachment]
+  page_kinds: [list, form]
+  query_intents:
+    downloadable: boolean
+    previewable: boolean
+    thumbnail_available: boolean
+    has_tags: boolean
+  validation_kinds:
+    - mime_type_allowed (PAT-ATTC-002)
+    - file_size_within_limit (PAT-ATTC-003)
+    - storage_provider_valid (PAT-ATTC-004)
+
+invariants:
+  - id: I1
+    name: allowed_content_types_must_include_at_least_one_or_all_glob
+    condition: >-
+      params.allowed_content_types MUST have at least one non-"all" entry, or equal
+      ["all"]. Two-or-more entries form a whitelist that Target enforces against the
+      MIME Type of every file uploaded. A single "all" entry means no mime filtering.
+
+  - id: I2
+    name: max_file_size_positive_integer
+    condition: >-
+      params.max_file_size_bytes MUST be > 0 and representable as a 32-bit unsigned
+      integer (2 GB upper limit per RFC 7230 on Content-Length). Overflow is invalid.
+
+  - id: I3
+    name: thumbnail_content_type_subset_of_allowed
+    condition: >-
+      params.thumbnail_generation.image_content_types_subset MUST be a subset of
+      the global allowed_content_types list (or equal "all"). Thumbnails are generated
+      for the image source files and stored as JPEG; they inherit the same CRUD access
+      context as the original file.
+
+  - id: I4
+    name: storage_provider_implements_adapter_interface
+    condition: >-
+      For every configured storage_backend, Target MUST provide a compliant Adapter
+      implementation that exposes the required abstract operations: Put, Get, Delete,
+      Exists, List (per-directory prefix scan). Missing adapter → error PAT-ATTC-004.
+
+  - id: I5
+    name: parent_entity_inherits_crud_access_on_same_record
+    condition: >-
+      When access_inheritance=same_as_parent AND a concrete parent entity relation is
+      present, the attachment's effective CRUD actions MUST be computed by querying
+      the parent record's authorization (ownership/rbac/field-security). If the parent
+      record has been revoked for any reason, child attachments are automatically
+      denied as well.
+
+  - id: I6
+    name: no_access_grant_expansion_from_attachment_pattern
+    condition: >-
+      Attachment pattern MUST NOT inject record-level grants (monotone_or expansion).
+      Access control is fully determined by the parent entity's access patterns or by
+      the attachment's own crud/ownership/rbac instances. The pattern only defines data
+      delivery mechanics, not permission algebra.
+
+# Cross-references to dependent / co-dependent patterns.
+depends_on: []  # No strict composition requirement — attachment can compose with any entity
+related_patterns:
+  - pattern: document-flow
+    relation: composes_with
+    description: >-
+      Document-flow pattern (source→derived-documents) typically needs attachments
+      for inbound evidence files, external contracts, or signature pages. The derived
+      document instances are natural parents of attachment records in this relationship.
+
+  - pattern: approval
+    relation: attaches_evidence_files
+    description: >-
+      Approval workflows often require attaching PDF evidence documents (contracts,
+      invoices) to an approval run or step. Attachment provides the upload/download
+      service; Target wires the attachment API into the approval form view.
+
+  - pattern: import-export
+    relation: export_attachments_as_bulk_download
+    description: |-
+      When import-export is present on the same parent entity, its export action may
+      optionally include related attachments as bulk ZIP downloads (each file retains
+      original filename; metadata exported as a separate CSV sidecar). The pattern does
+      NOT define bulk packing logic itself — only documents that export MAY reference
+      attachment records for this capability.
+
+  - pattern: audit-log
+    relation: download_is_audit_event
+    description: >-
+      File downloads MUST be logged via the host entity's audit-log (if present).
+      Download events carry: user_id, file_name, mime_type, content_length_bytes, and
+      download_timestamp. Retention follows audit_log.retention policy of the parent
+      entity.
+
+  - pattern: lifecycle
+    relation: quarantine_state_mechanism
+    description: >-
+      When virus_scan=true, Target MUST implement a quarantine state mechanism on
+      the attachment record itself to track scan progress (pending → in_progress →
+      clean | infected). This is a lightweight local lifecycle; it should NOT share
+      the parent entity's main lifecycle field.
+
+
+requires:
+  - subject: host
+    kind: entity
+    constraint:
+      path: fields
+      op: min_items
+      value: 1
+    diagnostic: PAT-ATTC-001
+
+diagnostics:
+  - code: PAT-ATTC-001
+    severity: error
+    condition: >-
+      required_fields_not_present_on_host_entity_schema
+    description: >-
+      Host entity must have at least one field (mandatory id and a string field
+      for file_name) in host.fields. Expansion is blocked until fields are valid.
+
+  - code: PAT-ATTC-002
+    severity: error
+    condition: >-
+      upload_mime_type_not_in_allowed_content_types
+    description: >-
+      Uploaded file MIME type is not in the whitelist defined by params.allowed_content_types.
+      Target rejects with HTTP 415 Unsupported Media Type. The only exemption is
+      allowed_content_type=[all] which bypasses MIME filtering.
+
+  - code: PAT-ATTC-003
+    severity: error
+    condition: >-
+      uploaded_file_exceeds_max_file_size_bytes
+    description: >-
+      Uploaded file size exceeds params.max_file_size_bytes. Checked BEFORE any
+      storage write, virus scan, or thumbnail generation.
+
+  - code: PAT-ATTC-004
+    severity: error
+    condition: >-
+      storage_provider_no_adapter_implemented
+    description: >-
+      The configured storage_backend has no compliant Target adapter implementation.
+      Every provider MUST expose Put, Get, Delete, Exists, and List (prefix scan)
+      abstract operations. Missing adapter blocks pattern expansion.
+
+  - code: PAT-ATTC-WARN-001
+    severity: warning
+    condition: >-
+      access_inheritance_is_same_as_parent_but_no_parent_entity_relation_defined
+    description: >-
+      Attachment inherits same_access mode but no parent entity relation is configured.
+      In this case inherited permissions fallback to attachment record own CRUD access
+      rules (no cross-entity inheritance). This is valid but may not be the user's
+      intended configuration.
+
+examples:
+  - name: general_file_attachment
+    description: >-
+      Minimal configuration: any file type allowed, local storage, no virus scan.
+      Typical use case: internal knowledge management where files are trusted.
+    host:
+      name: FileAttachment
+      label: Attachments
+      fields:
+        - { name: id, type: integer, required: true }
+        - { name: file_name, type: string, required: true }
+        - { name: mime_type, type: string }
+        - { name: size_bytes, type: integer }
+    params:
+      allowed_content_types: [all]
+      max_file_size_bytes: 10485760
+      storage_backend: local
+      virus_scan: false
+      access_inheritance: same_as_parent
+
+  - name: procurement_contract_attachments
+    description: >-
+      Production-grade example restricted to PDF/DOCX with virus scanning enabled.
+      Uploads come from the contract (document-flow derived) entity context.
+    host:
+      name: ContractAttachment
+      label: Contract Files
+      fields:
+        - { name: id, type: integer }
+        - { name: file_name, type: string }
+        - { name: mime_type, type: string }
+        - { name: size_bytes, type: integer }
+    params:
+      allowed_content_types: [application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document]
+      max_file_size_bytes: 52428800
+      storage_backend: oss
+      virus_scan: true
+      access_inheritance: same_as_parent
+    metadata_fields:
+      - name: tag
+        status: core
+      - name: description_text
+        status: core
+    thumbnail_generation:
+      enabled: false  # contract files are text, images don't benefit
+    upload_methods: [single_part, multipart_chunked]

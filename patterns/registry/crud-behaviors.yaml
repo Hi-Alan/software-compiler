@@ -1,10 +1,19 @@
-spec_version: "0.1"
-name: crud-behaviors
-version: "1.0.0-draft"
-status: specified-core
-normative_status: specified
-layer: business
-category: structural
+__metadata:
+  pattern_id: crud-behaviors
+  spec_version: "0.1"
+  version: "1.0.0-draft"
+  status: specified-core
+  normative_status: specified
+  layer: business
+  category: structural
+  created: "2026-01-01T00:00:00Z"
+  last_modified: "2026-08-26T00:00:00Z"
+  author: pattern-engineering-core
+  cross_ref_patterns:
+    - crud
+    - lifecycle
+    - lookup
+    - tree
 
 intent: >-
   Cross-cutting discipline for structural-family patterns (crud / lookup / tree):
@@ -13,29 +22,42 @@ intent: >-
 params:
   delete_semantics:
     type: string
+    kind: slot
     required: true
-    enum: [hard_delete, soft_delete]
+    enum: [hard-delete, soft-delete]
     description: >-
-      Whether DELETE removes the row permanently or marks it as inactive.
+      Whether DELETE removes the row permanently or marks it as logically inactive.
+      On resolution this value is pinned to the entity's lifecycle_field so that downstream
+      expanders cannot override the deletion strategy.
   optimistic_lock:
     type: boolean
+    kind: slot
     required: false
     default: false
     description: >-
-      Enable version-based optimistic concurrency control. Requires a version_field.
+      Enable version-based optimistic concurrency control on UPDATE/DELETE operations.
+      When true, a version_field must be present and every mutating command MUST include
+      the current version value for server-side comparison.
   version_field:
     type: string
+    kind: slot
     required: false
     description: >-
-      Name of the integer/varchar field used for optimistic lock comparison.
+      Name of the integer/bigint/varchar field used for optimistic lock comparison.
+      Mutually implied with optimistic_lock: when optimistic_lock is true this slot
+      becomes implicitly required and MUST resolve to an existing field on the host entity.
   system_fields:
     type: array
+    kind: slot
     required: false
     default: []
     items:
-      enum: [created_at, updated_at, created_by, updated_by]
+      type: string
+      enum: [created_at, created_by, updated_at, updated_by, deleted_at]
     description: >-
-      Subset of standard audit trail fields to inject on the host entity.
+      Subset of standard audit-trail fields to inject on the host entity.
+      When soft-delete is active, the registry SHOULD auto-inject deleted_at if not
+      explicitly listed.
 
 requires:
   - subject: host
@@ -45,6 +67,13 @@ requires:
       op: min_items
       value: 1
     diagnostic: PAT-003
+  - subject: crud-base
+    kind: pattern
+    optional: true
+    constraint:
+      description: >-
+        If the host also applies the `crud` structural pattern, delete_semantics takes
+        precedence over any CRUD-level DELETE semantics to avoid contradictions.
 
 expansion:
   input: business_ir.entity
@@ -57,8 +86,35 @@ expansion:
 # pin for delete_semantics.
 interaction: add_guard
 
+constraints:
+  - id: OPT-LOCK-RETRY
+    level: error
+    description: >-
+      When optimistic_lock is true, the runtime MUST retry a failed UPDATE or DELETE on
+      version mismatch (OptimisticLockConflict). Retry policy: up to 3 attempts with
+      exponential back-off starting at 50 ms (i.e. 50 ms / 100 ms / 200 ms). If the
+      fourth attempt also fails, surface an error to the caller with code LOCK-CONFLICT
+      and include both the expected and actual version values. The retry envelope MUST
+      be transactionally consistent — no partial writes must leak.
+  - id: SOFT-DELTAUTO-INJECT
+    level: warn
+    description: >-
+      When delete_semantics is soft-delete and system_fields does not explicitly include
+      deleted_at, the registry auto-injects deleted_at at resolution time and logs a
+      single WARN-level diagnostic (code PAT-020).
+  - id: DELETE-SEM-LOCK-TIEBREAK
+    level: error
+    description: >-
+      When both optimistic_lock and soft-delete are active, the version check MUST be
+      performed before the tombstone (deleted_at) check. A row whose deleted_at is already
+      set MUST be rejected with LOCK-CONFLICT rather than a soft-update success, to
+      prevent re-animation of soft-deleted rows.
+
 invariants:
   - op: delete_semantics_must_resolve
+  - op: optimistic_lock_requires_version_field
+  - op: system_fields_subset_of_enum
+  - op: lifecycle_field_pinned_on_resolve
 
 diagnostics:
   - code: PAT-002
@@ -67,3 +123,6 @@ diagnostics:
   - code: PAT-003
     severity: error
     condition: host_requirements_not_satisfied
+  - code: PAT-020
+    severity: warn
+    condition: soft_delete_missing_deleted_at

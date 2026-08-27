@@ -9,6 +9,7 @@ layer: business
 category: data
 conformance_level: 3
 evidence_strength: convergent
+rfc: docs/rfcs/RFC-0013-snapshot-field-freeze.md
 
 intent: >-
   On a named lifecycle state, freeze selected business content on the host
@@ -254,7 +255,7 @@ expansion:
       after: frozen
       when: "len(resolved.artifacts) > 0"
     - op: forbid_row_churn_when_line_set_frozen
-      when: "resolved.line_set == frozen && params.scope != null"
+      when: "resolved.line_set == 'frozen' && resolved.scope != host"
       entity: resolved.scope
       after: frozen
       note: No row add/delete in scope after freeze (line-set closure).
@@ -386,8 +387,7 @@ diagnostics:
   - code: PAT-003
     severity: error
     condition: >-
-      lifecycle_on_state_or_scope_master_detail_or_capture_path_requirements_
-      not_satisfied
+      host_lifecycle_missing_or_on_state_not_in_states_or_scope_not_master_detail_child_or_capture_path_unresolvable
   - code: PAT-CONFLICT-001
     severity: error
     condition: multi_instance_frozen_field_sets_overlap

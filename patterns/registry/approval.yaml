@@ -1,14 +1,14 @@
 # Candidate physical format for a Pattern Registry entry.
 # Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
-name: approval
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
-layer: business
-category: behavioral
-conformance_level: 2
-evidence_strength: strong
+__metadata:
+  name: approval
+  status: proposal-draft
+  version: "0.1.0-draft"
+  normative_status: unspecified
+  layer: business
+  category: behavioral
+  conformance_level: 2
+  evidence_strength: strong
 
 intent: >-
   Layer human approval on top of an existing lifecycle: conditional entry
@@ -17,12 +17,14 @@ intent: >-
 
 params:
   when:
+    kind: expression
     type: expression
     required: false
     description: >-
       Predicate that must be true to enter the approval path.
       Omitted ≡ always true (all records enter approval).
   approver:
+    kind: discriminated_union
     type: discriminated_union
     required: true
     description: >-
@@ -32,13 +34,14 @@ params:
     kinds:
       - kind: role
         fields:
-          role: { type: role_id }
+          role: { kind: role_id }
         evidence: [EN-23]
       - kind: user_field
         fields:
-          field: { type: field_name }
+          field: { kind: field_name }
         evidence: ["钉钉/飞书主管审批", SF manager, WD-22]
   entry_action:
+    kind: action_name
     type: action_name
     required: false
     default: null
@@ -47,6 +50,7 @@ params:
       When omitted, auto-identified as the unique edge where to==pending_state
       and from!=pending_state; if not unique → PAT-002.
   bypass_to:
+    kind: object
     type: object
     required: false
     default: null
@@ -55,15 +59,17 @@ params:
       state and lifecycle action. Fixes the critical semantic hole where
       threshold-based approval had no legal path when condition was false.
     fields:
-      state: { type: state_name }
-      action: { type: action_name }
+      state: { kind: state_name }
+      action: { kind: action_name }
   freeze_on_submit:
+    kind: boolean
     type: boolean
     required: true
     description: >-
       When true, deny crud.update in the pending state while allowing
       approve/reject. No compiler default — omit → PAT-002.
   exclude_initiator:
+    kind: boolean
     type: boolean
     required: false
     default: null
@@ -71,20 +77,27 @@ params:
       When true, initiator must not be in the approver candidate set (SoD, WD-24).
       Omitted means SoD not enabled.
   on_approve:
+    kind: action_name
     type: action_name
     required: false
     default: null
     description: >-
       Lifecycle transition action fired on approve. When omitted, resolve the
       unique lifecycle transition with action "approve".
+      Semantically binds to host.lifecycle.transitions where to is a non-pending
+      target state and action matches "approve" or user-supplied name.
   on_reject:
+    kind: action_name
     type: action_name
     required: false
     default: null
     description: >-
       Lifecycle transition action fired on reject. When omitted, resolve the
       unique lifecycle transition with action "reject".
+      Semantically binds to host.lifecycle.transitions where to is a non-pending
+      target state and action matches "reject" or user-supplied name.
   on_recall:
+    kind: action_name
     type: action_name
     required: false
     default: null
@@ -92,7 +105,9 @@ params:
       Lifecycle transition action fired after initiator recalls.
       When omitted, resolve the unique lifecycle transition with action "recall"
       (if it exists); host returns to draft or modeler-specified state.
+      Semantically binds to host.lifecycle.transitions where from==pending_state.
   pending_state:
+    kind: state_name
     type: state_name
     required: false
     default: null
@@ -110,6 +125,7 @@ requires:
       name: lifecycle
     diagnostic: PAT-003
   - subject: params.approver
+    when: steps is absent
     constraint:
       op: required
     diagnostic: PAT-002
@@ -145,6 +161,16 @@ requires:
       op: member_of
       set: host.lifecycle.states
     diagnostic: PAT-003
+  - subject: params.steps[*].step_number
+    when: steps is present
+    constraint:
+      op: strictly_increasing_positive_integer
+    diagnostic: PAT-004
+  - subject: params.steps[*].approver
+    when: steps is present
+    constraint:
+      op: approver_kind_valid
+    diagnostic: PAT-004
 
 render_touches:
   actions: [submit, approve, reject, recall]
@@ -166,7 +192,9 @@ expansion:
   idempotence_scope: same_input_fragment
   resolution:
     when: params.when
-    approver: params.approver
+    approver: >-
+      params.approver if steps absent else
+      error("top-level approver is mutually exclusive with steps; use one or the other")
     entry_action: >-
       params.entry_action ??
       unique_edge(host.lifecycle.transitions, to==pending_state, from!=pending_state)
@@ -178,6 +206,10 @@ expansion:
     on_approve: params.on_approve ?? unique_lifecycle_action(host, "approve")
     on_reject: params.on_reject ?? unique_lifecycle_action(host, "reject")
     on_recall: params.on_recall ?? unique_lifecycle_action(host, "recall")
+    steps: >-
+      params.steps if present else null
+      # When present: validated ordering (PAT-004), each step resolved to a
+      # single approver reference; sorted ascending by step_number.
   operations:
     - op: assert_lifecycle_present
       entity: host
@@ -226,6 +258,23 @@ expansion:
       when: params.exclude_initiator == true
       entity: host
 
+    # --- Steps-related operations (conditional: only if `steps` param is present) ---
+    - op: validate_steps_ordering
+      when: params.steps is present
+      description: >-
+        Assert that step_numbers are strictly increasing positive integers.
+        Emit PAT-004 on duplicate or non-increasing order.
+
+    - op: project_sequential_step_chain
+      when: params.steps is present
+      entity: host
+      description: >-
+        For each step in steps array (sorted by step_number ascending):
+        1. Create ApprovalStepRun entry with approver_snapshot from step's approver.
+        2. Link to parent ApprovalRun via host reference.
+        3. Register step activation dependency: step N+1 activates only after
+           step N renders a decision (approve). Reject/recall terminates the chain.
+
 invariants:
   - op: host_has_lifecycle
   - op: pending_state_in_lifecycle_states
@@ -234,6 +283,15 @@ invariants:
   - op: does_not_define_own_state_set
   - op: repeated_expansion_equals
     scope: same_input_fragment
+  - op: steps_if_present_is_strictly_ordered
+    description: >-
+      When steps slot is present, step_numbers must be strictly increasing.
+      For all i < j in steps array: steps[i].step_number < steps[j].step_number.
+      No duplicate step_numbers allowed.
+  - op: steps_no_parallel_approver_per_step
+    description: >-
+      When steps slot is present, each step defines exactly ONE approver;
+      no list or quorum mode that would imply concurrent sign-off (会签).
 
 # INFORMATIVE ONLY — the `rules` below are declarative design proposals (proposal-draft).
 # The Go compiler does NOT read or execute these declared interactions. Making any rule
@@ -263,37 +321,87 @@ composition:
       status: proposed_interaction
       evidence: [SN-35]
 
+# Cross-references to related patterns.
+related_patterns:
+  lifecycle:
+    relationship: host
+    description: Approval overlays an existing lifecycle pattern; does not define its own state topology.
+  rbac:
+    relationship: dependency
+    description: Approver evaluation requires rbac to grant may_approve capability on process actions.
+  assignment:
+    relationship: dependency
+    description: Task assignment to approvers uses the assignment pattern's resolution logic.
+  audit-log:
+    relationship: companion
+    description: Approval decisions (approve/reject/recall) should produce audit log entries; see WD-25.
+  notification:
+    relationship: companion
+    description: Task creation and decision events may trigger notifications via this pattern; see SN-35.
+
+# === Proposed: steps slot for sequential multi-step approval chains ===
+# DESIGN PRINCIPLE: Simple sequential chain ONLY. No parallel approvals,
+# no concurrent sign-off (会签), no AND/OR routing, no fork/join.
+# Each step executes in order; next step activates only when current step completes.
+# Complex orchestration belongs to a future "workflow" pattern layer.
+
 proposed_params:
   steps:
+    kind: array_of_step_definition
     type: array
     required: false
     description: >-
-      Linear approval chain (WD-20). Each step has id, optional when, and
-      approver. No cycles. Absent steps ≡ flat Level-2 approver.
+      Ordered, sequential multi-step approval chain (WD-20). Each step is
+      assigned to exactly one approver; steps execute in ascending
+      step_number order. Next step activates only after the current step's
+      decision (approve) is rendered. Absent ≡ flat single-step approval via
+      top-level `approver` param.
+
+      CONSTRAINTS:
+      - Strictly increasing positive integers for step_number (1, 2, 3, ...).
+      - Each step has exactly ONE approver (role | user_field). No parallel
+        sign-off (会签), no quorum/count modes, no OR routing.
+      - No conditional branching between steps — all configured steps execute
+        sequentially. Conditional entry uses the top-level `when` param only.
+      - Step-level `when` expressions are per-step pre-conditions only; they
+        do NOT create branch topology. If a step's `when` is false, that step
+        is skipped and the next step activates (unless excluded).
+
     item:
-      required: [id, approver]
+      kind: step_definition
+      required_fields: [step_number, approver]
       fields:
-        id: { type: string }
-        when: { type: expression }
-        approver: { type: approver_ref }
-        quorum:
-          type: object
-          fields:
-            mode: { type: enum, values: [any, all, count, ordered] }
-            count: { type: integer }
-        reject_policy: { type: enum, values: [any_reject, all_reject] }
+        step_number:
+          kind: positive_integer
+          type: integer
+          description: >-
+            1-based ordering key. Must be strictly increasing across steps
+            (e.g., 1, 2, 3). Determines execution order.
+        approver:
+          kind: discriminated_union
+          type: discriminated_union
+          description: >-
+            Single approver for this step. Supports role or user_field kinds
+            — same as top-level `approver` param. No multiple approvers per step.
+        skip_when:
+          kind: expression
+          type: expression
+          required: false
+          default: null
+          description: >-
+            Optional pre-condition for this specific step. If true, the step is
+            skipped and the chain proceeds to the next step. Does NOT create
+            branching — the overall flow remains a linear sequence.
+
+# L3 extension candidate for approver reference kinds (role + user_field are
+# currently defined in top-level params; org_relative hierarchy would be added
+# at L3 upon tree pattern maturity).
   approver_ref:
+    kind: discriminated_union
+    type: discriminated_union
     description: >-
-      L3 extension candidate (role and user_field promoted to L2 core).
-    kinds:
-      - kind: org_relative
-        fields:
-          role: role_id
-          via: field_name
-          walk: { type: enum, values: [self, ancestors, subtree] }
-          tree_entity: entity_ref
-        requires: [tree on tree_entity]
-        evidence: [WD-22]
+      Role and user_field promote to L2 core. Extended org-relative routing
+      is an L3 extension candidate requiring tree pattern readiness.
 
 # INFORMATIVE ONLY — these proposed interactions are not executed by the compiler.
 # They become language capabilities only via RFC + interaction phase (spec/03 §7).
@@ -322,12 +430,16 @@ proposed_interactions:
     evidence: [SN-35]
 
 unspecified:
-  - topic: multi_pending_state_mapping_during_chain
-    reason: Default is single pending_approval for the whole chain.
-  - topic: quorum_timeout_and_delegation
-    reason: May relate to sla-escalation / assignment; not convergent enough.
+  - topic: per-step_pending_state_mapping
+    reason: Chain uses a single pending_state across all steps; per-step states belong to workflow pattern.
+  - topic: step_timeout_and_escalation
+    reason: May relate to sla-timing / assignment escalation; reserved for future integration with timing pattern.
+  - topic: delegation_and_substitution
+    reason: Task delegation requires additional authorization logic; deferred to assignment pattern extension.
   - topic: full_bpf_step_vocabulary
     reason: WD-20 To-Do/Integration/etc. are observation candidates, not peers.
+  - topic: parallel_sign_off_concurrent_approval
+    reason: Explicitly excluded from this pattern; belongs to future workflow orchestration layer.
 
 diagnostics:
   - code: PAT-001
@@ -339,6 +451,13 @@ diagnostics:
   - code: PAT-003
     severity: error
     condition: lifecycle_missing_or_pending_state_unresolved
+  - code: PAT-004
+    severity: error
+    condition: steps_constraint_violated
+    description: >-
+      Violates a constraint on the steps array (e.g., duplicate step_number,
+      non-increasing order, approver with invalid kind). Applies only when
+      steps slot is present.
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
@@ -349,8 +468,16 @@ schema_extensions:
     entity:
       optional:
         - approval:
-            required: [when, pending_state, freeze_on_submit]
-            optional: [approver, bypass_to, entry_action, on_recall, steps, exclude_initiator]
+            required: [freeze_on_submit]
+            optional:
+              - when
+              - approver
+              - bypass_to
+              - entry_action
+              - on_recall
+              - pending_state
+              - exclude_initiator
+              - steps
     # Runtime instance entities injected by Expand (names Target-local).
     runtime_entities:
       - name: ApprovalRun
@@ -358,7 +485,7 @@ schema_extensions:
         fields: [host_type, host_id, status, initiator_id, started_at, current_step_seq]
       - name: ApprovalStepRun
         relates_to: ApprovalRun
-        fields: [step_def_id, seq, status, quorum_mode_snapshot]
+        fields: [step_number, approver_snapshot, status]
       - name: ApprovalTask
         relates_to: ApprovalStepRun
         fields: [assignee_user_id, decision, decided_at, comment]
@@ -402,6 +529,40 @@ examples:
         crud.update: denied
         approval.approve: allowed
         approval.reject: allowed
+
+  - name: multi_step_sequential_approval
+    host:
+      name: PurchaseOrder
+      patterns:
+        - name: lifecycle
+          params:
+            field: state
+            states: [draft, pending_approval, approved, rejected]
+            initial: draft
+            transitions:
+              - { from: draft, to: pending_approval, action: submit }
+              - { from: pending_approval, to: approved, action: approve }
+              - { from: pending_approval, to: draft, action: reject }
+              - { from: pending_approval, to: draft, action: recall }
+            field_rules:
+              pending_approval: { editable: [] }
+    instance:
+      name: approval
+      params:
+        when: "total_amount > 100000"
+        steps:
+          - step_number: 1
+            approver: { kind: role, role: department_head }
+          - step_number: 2
+            approver: { kind: role, role: finance_director }
+            skip_when: "total_amount < 500000"
+        freeze_on_submit: true
+        exclude_initiator: true
+    notes: >-
+      Step 1: department_head approves. Step 2: if total >= 500k,
+      finance_director must also approve; else step 2 is skipped.
+      Sequential — steps execute in ascending step_number order.
+      No parallel sign-off or fork/join.
 
   - name: not_own_state_machine
     note: Approval must not redefine states; bind to lifecycle actions instead.

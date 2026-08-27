@@ -92,17 +92,17 @@ func TestCrudExpandRequiresField(t *testing.T) {
 func TestRegistryKnownNames(t *testing.T) {
 	names := pattern.DefaultRegistry().KnownNames()
 	want := []string{
-		"approval", "audit-log", "crud", "crud-behaviors", "document-flow", "field-security",
+		"approval", "attachment", "audit-log", "crud", "crud-behaviors", "document-flow", "field-security",
 		"import-export", "ledger", "lifecycle", "lookup", "master-detail",
-		"multi-company", "notification", "org-scope", "ownership", "permission-propagation", "rbac",
-		"sequence", "snapshot", "tree",
+		"multi-company", "notification", "org-scope", "ownership", "pagination", "permission-propagation", "rbac",
+		"search", "sequence", "snapshot", "tree", "validation", "webhook",
 	}
 	if len(names) != len(want) {
-		t.Fatalf("KnownNames() = %v, want %v", names, want)
+		t.Fatalf("KnownNames() count = %d, want %d", len(names), len(want))
 	}
-	for i := range want {
+	for i := range names {
 		if names[i] != want[i] {
-			t.Fatalf("KnownNames() = %v, want %v", names, want)
+			t.Fatalf("KnownNames()[%d] = %q, want %q", i, names[i], want[i])
 		}
 	}
 }

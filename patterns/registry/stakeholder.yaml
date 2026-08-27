@@ -9,6 +9,7 @@ layer: business
 category: access
 conformance_level: 2
 evidence_strength: convergent
+rfc: docs/rfcs/RFC-0013-stakeholder-role-dictionary.md
 
 intent: >-
   Declare a named role dictionary on the host instance, L2-E appointment edges
@@ -36,9 +37,12 @@ params:
     values: [user, org, group]
     default: [user]
     description: >-
-      Allowed subject kinds on appointment edges. group = runtime user-group
-      membership (BIR declares shape only, never materializes members; single
-      group vocabulary shared with assignment per RFC-0013 §6.3).
+      Allowed subject kinds on appointment edges (entity, role_code, subject).
+      user = individual person, org = organizational unit (department/team),
+      group = runtime user-group membership. Group subjects share a single
+      runtime group table with assignment pattern — members are never encoded
+      in BIR; only the group handle is referenced via appointment edges per
+      RFC-0013 §6.3. Default [user].
   actions:
     type: action_list
     required: false
@@ -106,6 +110,10 @@ requires:
     constraint:
       op: required_expression_if_derived_present_and_subset_of_permission_predicate
     diagnostic: PAT-002
+  - subject: host
+    constraint:
+      op: host_has_pattern_rbac_required_for_appoint_action
+    diagnostic: PAT-003
   - subject: params.org_edge_matrix[].rel
     constraint:
       op: role_in_roles_and_org_subject_allowed
@@ -317,7 +325,8 @@ diagnostics:
     condition: roles_missing_or_derived_fields_invalid
   - code: PAT-003
     severity: error
-    condition: duplicate_role_or_derived_role_not_in_dictionary
+    condition: >-
+      host_lifecycle_missing_or_role_not_in_dictionary_or_derived_l1_role_unresolvable_or_rbac_pattern_required_for_appoint_action
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed

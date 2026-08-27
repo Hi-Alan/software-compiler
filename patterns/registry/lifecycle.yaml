@@ -25,21 +25,35 @@ params:
   transitions:
     type: array
     required: true
+    min_items: 1
     item:
       type: object
       required: [from, to, action]
       fields:
-        from: { type: string }
-        to: { type: string }
-        action: { type: string, min_length: 1 }
+        from:
+          type: string
+          description: >-
+            Source state. Must be a member of params.states and MUST NOT
+            appear in params.terminal (terminal states have no outgoing transitions).
+        to:
+          type: string
+          description: Target state. Must be a member of params.states.
+        action:
+          type: string
+          min_length: 1
+          description: >-
+            Named transition action. When multiple edges share the same 'from'
+            state, the same action name is permitted only if guards are
+            complementary (guard spec: RFC: PAT-CONFLICT).
   terminal:
     type: string_list
     required: false
     default: []
     description: >-
       Terminal (final) states. Each must be a member of params.states.
-      Terminal states must not appear as 'from' in any transition.
+      Terminal states MUST NOT appear as 'from' in any transition.
       crud.update/delete are denied by default on terminal states.
+    unique_items: true
 
 requires:
   - params.field MUST resolve to an enum field

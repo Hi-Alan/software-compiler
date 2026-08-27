@@ -1,8 +1,25 @@
 # Candidate physical format for a Pattern Registry entry.
 # Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
 spec_version: "0.1"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: approved
+  cross_references:
+    - pattern: ownership
+      relation: orthogonal — ownership grants creator/owner visibility; org-scope grants org-based visibility via monotone OR composition
+    - pattern: sharing
+      relation: mon tone composition target — both are GrantSource; OR-composed together under RFC-0001
+    - pattern: rbac
+      relation: object-level auth (rbac) vs record-level auth (org-scope); roles.org-scope items use L1 role predicate
+    - pattern: tree
+      relation: required when include_subtree=true — provides closure table for sub-tree expansion; org-scope consumes dimension field only
+    - pattern: stakeholder
+      relation: non-example — org-scope MUST NOT expand into stakeholder table (see non_example not_stakeholder_table)
+
 name: org-scope
-version: "0.1.0-draft"
+version: "0.1.1"
 status: specified-core
 normative_status: specified
 layer: business
@@ -19,11 +36,13 @@ params:
   via:
     type: field_name
     required: false
+    default: null
     description: >-
-      Dimension reference field (e.g. sales_org). Required for short form.
-      Omit only when roles[].predicate already names the dimension field.
+      Dimension reference field on host (e.g. sales_org, department_id).
+      Required for short form. Omit only when roles is non-empty and each
+      roles[].predicate already names the dimension field.
   scope:
-    type: enum
+    type: string_enum
     required: false
     default: department_and_below
     values: [self, own_department, department_and_below, specified, all]
@@ -36,41 +55,50 @@ params:
     required: false
     default: true
     description: >-
-      Whether managed set includes descendant nodes. Promoted to core —
-      subtree closure is the #1 real requirement (PD-31, WD-06, SF-21).
-      MUST expand to closure table join (materialized path / nested set),
-      MUST NOT use runtime recursive query. Depends on tree pattern.
+      Whether managed set includes descendant org nodes. Promoted to core —
+      subtree closure is the primary real requirement (PD-31, WD-06, SF-21).
+      MUST expand to closure table join; MUST NOT use runtime recursive query.
+      Depends on tree pattern being present on host or parent hierarchy.
   roles:
-    type: list
+    type: array
     required: false
+    default: []
     description: >-
-      Optional long form. Each item: { role, predicate, actions? }.
-      When present, grant participates in OR only if the user holds role.
-      Predicate MUST be subset of permission_predicate (RFC-0012).
-    item:
+      Optional long-form grant definitions. Each item: { role, predicate, actions }.
+      When present, the grant participates in monotone OR only if the user holds
+      the named role. Predicate MUST be a subset of permission_predicate (RFC-0012).
+    item_kind:
       role:
         type: string
         required: true
+        description: Long-form role identifier (e.g. "sales_manager").
       predicate:
         type: permission_predicate
         required: true
+        description: >-
+          Record-level predicate referencing the dimension field and optional
+          user context. Must be subset of permission_predicate per RFC-0012.
       actions:
-        type: action_list
+        type: action_enum[]
         required: false
         default: [read]
+        description: Action list for this role item; falls back to top-level actions if omitted.
   actions:
-    type: action_list
+    type: action_enum[]
     required: false
     default: [read]
-    description: Actions for short form (or roles item default).
+    description: >-
+      Actions for short form, or default for each roles item when actions is
+      omitted on that item.
   managed_orgs_attr:
-    type: path
+    type: path_string
     required: false
     default: current_user.managed_orgs
     description: >-
-      Context path for the user's managed org set. Target MUST declare
-      provision of this attribute (render_touches / Target preflight
-      contract). Failure → PAT-003 at compile time (not runtime).
+      Context path resolving to the user's managed org set at runtime.
+      Target MUST declare provision of this attribute (render_touches /
+      Target preflight contract). Resolution failure → PAT-003 at compile time.
+
 
 requires:
   - subject: host
@@ -85,6 +113,19 @@ requires:
     constraint:
       op: resolve_reference_field
     diagnostic: PAT-003
+  - subject: params.roles[*].actions
+    when: params.roles != [] && params.roles[*].actions != null
+    constraint:
+      op: actions_subset_of_host_crud_actions
+    diagnostic: PAT-002
+  - subject: host.trees
+    when: params.include_subtree && params.scope != self
+    constraint:
+      op: closure_table_available
+    diagnostic: PAT-004
+    description: >-
+      When include_subtree=true (default) and scope is not 'self', the host or
+      a parent hierarchy MUST have a tree pattern providing a closure table.
 
 render_touches:
   fields: [org_dimension_reference]
@@ -133,7 +174,7 @@ expansion:
       when: short_form
       predicate: resolved.short_form.predicate
       actions: resolved.short_form.actions
-      compose: monotone_relaxation
+      compose: monotone_or
       evidence: [RFC-0001]
     - op: inject_record_grant
       entity: host
@@ -142,7 +183,7 @@ expansion:
       foreach: params.roles
       predicate: "user_has_role(item.role) && (item.predicate)"
       actions: item.actions ?? resolved.long_form.actions_default
-      compose: monotone_relaxation
+      compose: monotone_or
       evidence: [RFC-0001]
 
 invariants:
@@ -151,6 +192,14 @@ invariants:
   - op: does_not_deny_crud_actions
   - op: does_not_tighten_other_grant_sources
   - op: does_not_materialize_managed_orgs_on_host
+  - op: closure_table_used_for_subtree_expansion
+    when: params.include_subtree && params.scope != self
+    description: >-
+      Sub-tree expansion MUST use closure table join; runtime recursion forbidden.
+  - op: self_scope_requires_no_closure_table
+    when: params.scope == self
+    description: >-
+      When scope=self, no org dimension expansion is needed; monotone OR with ownership/sharing suffices.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -229,6 +278,10 @@ diagnostics:
   - code: PAT-PERM-001
     severity: error
     condition: org_scope_claims_to_tighten_existing_grants
+  - code: PAT-004
+    severity: error
+    condition: >-
+      include_subtree=true but no closure table available on host hierarchy
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed

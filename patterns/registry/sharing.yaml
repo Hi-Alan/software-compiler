@@ -1,9 +1,28 @@
 # Candidate physical format for a Pattern Registry entry.
 # Semantics specified by RFC-0009 (accepted) §6; still Unspecified in
 # spec/03-patterns.md 0.2.0-rc.1 (not included in the Level 2 Core Profile).
-spec_version: "0.1"
+spec_version: "0.2"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: draft
+  cross_references:
+    - pattern: ownership
+      relation: compose record-grants via monotone OR; sharing adds flat exception rows on top of ownership grants
+    - pattern: org-scope
+      relation: compose record-grants via monotone OR; org-scope handles group-level access by org jurisdiction, sharing handles individual ad-hoc exceptions
+    - pattern: rbac
+      relation: object-axis separate; who can create sharing rows is governed by rbac (Modify All or owner), not this pattern
+    - pattern: field-security
+      relation: share opens row then field filters apply — flat record grant does NOT bypass FLS on any constrained field
+    - pattern: permission-propagation
+      relation: both compose via monotone OR; propagation is role→predicate-based, sharing is row-table-based
+    - pattern: stakeholder
+      relation: sharing deliberately avoids named stakeholder role codes per-row (G10 discipline)
+
 name: sharing
-version: "0.1.0-draft"
+version: "0.1.0"
 status: proposal-draft
 normative_status: unspecified
 layer: business
@@ -67,9 +86,25 @@ params:
     type: field_name
     required: false
     description: >-
-      Enum field on via entity (e.g. access_level: read|edit).
-      When present, per-row grant actions determined by this field
-      value, overriding the pattern-level actions constant.
+      Enum field on via entity (e.g. access_level: read|edit). When present,
+      per-row grant actions are determined by this field value at runtime,
+      overriding the pattern-level actions constant. The enum values must map
+      to valid host actions. If access_level_field is set, the pattern-level
+      actions param is ignored.
+
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  allow_share_creation_by_role:
+    type: action_list
+    required: false
+    default: []
+    description: >-
+      Role-based check for who may create sharing rows on this entity.
+      Default empty = no one can share (only system / platform-level grant
+      controls like Modify All). Candidate pattern extension: connect to
+      ownership may_share linkage param or a separate cross-entity sharing
+      control pattern. Resolved at expansion time per the access creation
+      check (unspecified topic).
 
 requires:
   - subject: host
@@ -124,17 +159,60 @@ expansion:
 
 invariants:
   - op: via_entity_exists
+    description: >-
+      params.via MUST resolve to an entity that exists in the model. Unresolved
+      share entity → PAT-003. This is validated during expansion as a prerequisite
+      for predicate synthesis.
   - op: does_not_inject_object_rbac
+    description: >-
+      Sharing operates exclusively on the record axis. It MUST NOT inject or
+      modify object-level RBAC permissions; those are the sole domain of the
+      rbac pattern. Object-level permission gates still apply before sharing
+      grants take effect.
   - op: does_not_replace_ownership_or_org_scope
+    description: >-
+      Sharing adds flat exception rows on top of ownership and org-scope grants
+      — it does NOT replace them. Ownership remains the default grant mechanism
+      (owner gets actions), org-scope handles group-level access by org
+      jurisdiction, and sharing provides ad-hoc individual exceptions. All three
+      compose via monotone OR.
   - op: no_named_stakeholder_role_code
+    description: >-
+      Sharing MUST NOT use named stakeholder role codes (e.g. doc_admin, executor,
+      editor) as per-row grant roles (G10 discipline). Each share row is a flat
+      exception that says "this subject may do these actions" — it does not mean
+      the subject holds a named role. Multiple shares for different duties must
+      NOT be used to fake multiple stakeholder posts. Use SRA L2 named stakeholder
+      edges instead.
   - op: does_not_encode_share_members_in_bir
+    description: >-
+      Concrete share targets (user IDs, group memberships) are runtime data in
+      the via table rows — they MUST NOT be encoded as BIR parameters. The BIR
+      only declares the share TABLE STRUCTURE AND PREDICATE; actual shared_with
+      values are written at runtime by admin or sharing UI. This is an extension
+      of the monotone relaxation principle: concrete subjects cannot be baked into
+      declarative pattern definitions.
   - op: monotone_relaxation_only
+    description: >-
+      Sharing grants follow the monotone relaxation discipline. No share row MAY
+      remove or tighten access previously granted by another source (ownership,
+      org-scope, permission-propagation). Each matching share row is additive — it
+      only expands the effective grant surface. Composition across all record-axis
+      sources is strictly union-based.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
 composition:
   order: access
   generates_crud_actions: false
+  composition_principle: monotone_or
+  description: >-
+    Sharing grants are composed via monotone OR with all other record-axis
+    sources (ownership, org-scope, permission-propagation). Each matching
+    share row is additive — the effective grant at runtime is the union of
+    ALL matching predicates across ALL sources. No source can tighten access
+    granted by another; sharing only expands the effective role set, never
+    removes from it.
   rules:
     - with: ownership
       effect: record_grants_monotone_or

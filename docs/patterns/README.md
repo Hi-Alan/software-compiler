@@ -19,7 +19,9 @@
 # （2026-08 机器 Validate 波次）：只执行文档级静态断言（参数校验 +
 # 组合静态检查），不投影能力面——见下表「已执行子集」列。
 executable:
+executable:
   - approval
+  - attachment
   - audit-log
   - crud
   - crud-behaviors
@@ -34,11 +36,17 @@ executable:
   - notification
   - org-scope
   - ownership
+  - pagination
   - permission-propagation
   - rbac
+  - search
   - sequence
   - snapshot
   - tree
+  - validation
+  - webhook
+```
+
 ```
 
 ## 实现进度

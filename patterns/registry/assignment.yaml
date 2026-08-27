@@ -1,14 +1,14 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
-name: assignment
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
-layer: business
-category: collaboration
-conformance_level: 2
-evidence_strength: strong
+# Pattern Registry entry for assignment (assign/reassign work to users or groups).
+# Unspecified in spec/03-patterns.md.
+__metadata:
+  name: assignment
+  version: "0.1.0-draft"
+  status: proposal-draft
+  normative_status: unspecified
+  layer: business
+  category: collaboration
+  conformance_level: 2
+  evidence_strength: strong
 
 intent: >-
   Declare that the host supports assigning or reassigning work to a user
@@ -61,14 +61,11 @@ params:
     default: deny
     applies_when: claim in params.actions
     description: >-
-      BIR-required policy: whether the record creator may claim this record.
-      deny = SoD lock (admin cannot open); allow = hard allow (admin cannot
-      tighten); tenant = admin overlay selects effective deny/allow (product
-      only; embedded must use deny or allow). Omitted with claim enabled → deny.
-      Without claim in actions, this param is N/A (must not silently enable claim).
-      Creator resolution order is FROZEN: created_by → owner-at-create →
-      audit-log first create (Targets MUST resolve in the same order; embedded
-      hard-lock semantics forbid three-way divergence across Targets).
+      Policy for whether the record creator may self-claim this record.
+      deny = Segregation-of-Duties lock (admin cannot open);
+      allow = hard-wired permission (product; admin cannot tighten without BIR change);
+      tenant = admin overlay selects effective deny/allow (product-only — embedded must use deny or allow).
+      Omitted with claim enabled → deny. Without claim in actions, this param is N/A and must not silently enable claim.
   auto_assign:
     type: object
     required: false
@@ -204,6 +201,22 @@ invariants:
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
+cross_references:
+  - pattern: ownership
+    relation: composes — reassign_owner mode mutates the ownership slot; grants still come from ownership.
+  - pattern: stakeholder
+    relation: orthogonal — heterogeneous named roles belong to stakeholder, not assignment. May compose assign into role subject.
+  - pattern: rbac
+    relation: required — injects assign/reassign/claim action vocabulary for RBAC enforcement.
+  - pattern: approval
+    relation: orthogonal — routing is not assignment; SoD between exclude_initiator (approval) and claim_own_created (assignment).
+  - pattern: audit-log
+    relation: composes — MUST merge assign/reassign/claim into trail events (specified_deterministic).
+  - pattern: lifecycle
+    relation: required — requires_assigned_before conjoins with lifecycle guards.
+  - pattern: notification
+    relation: complementary — assignment and claim events feed recipient notifications.
+
 composition:
   order: collaboration
   generates_crud_actions: false
@@ -260,7 +273,6 @@ proposed_interactions:
 
 unspecified:
   - topic: assignment_rule_dsl
-    evidence: [SN-32]
     reason: >-
       Full conditional rule table and admin overlay. The when clause MUST wait
       for the global predicate language (OD-41 single restricted language;
@@ -275,12 +287,10 @@ unspecified:
     reason: >-
       Compliance scenarios recording transfer reason; consumed with audit-log.
   - topic: multi_storage_shape
-    evidence: [DL-33]
     reason: >-
       multiplicity single|multi is locked; collection field vs junction table
       storage remains Expand/Target open. Multi ≠ multi-owner; ≠ stakeholder roles.
   - topic: group_as_ownership_target
-    evidence: [SF-06]
     reason: Queue/group owner kinds on ownership Pattern.
 
 diagnostics:

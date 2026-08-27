@@ -1,14 +1,16 @@
 # Pattern Registry entry for lookup. Implemented by internal/pattern/lookup.go.
 # Pattern semantics remain to be normatively folded into spec/03-patterns.md.
+__metadata:
+  name: lookup
+  status: implemented
+  version: "0.2.0"
+  normative_status: implemented-pending-spec
+  layer: business
+  category: structural
+  conformance_level: 2
+  evidence_strength: strong
+
 spec_version: "0.1"
-name: lookup
-version: "0.2.0"
-status: implemented
-normative_status: implemented-pending-spec
-layer: business
-category: structural
-conformance_level: 2
-evidence_strength: strong
 
 intent: >-
   Declare the host entity as a maintainable catalog of reference data that other
@@ -79,18 +81,18 @@ params:
       code is never localized and never changes; the name carries localization.
       Proposed: project unique constraint on code_field (Kernel schema layer).
 
-# Proposed params (not yet in core; have corpus evidence):
-proposed_params:
   filter:
     type: expression
     required: false
     default: null
     description: >-
-      Candidate set filter predicate: reference selectors only show catalog
-      rows matching the condition. null = no filter. Belongs to Expression
-      (declarative), not Expansion mandatory part. Three-tier spectrum (SN-06):
-      tier 1 (simple condition) is proposed here; tiers 2-3 belong to future
-      Expression/Escape RFCs.
+      Candidate set filter predicate at tier 1 (simple condition). Reference
+      selectors only show catalog rows matching the condition. null = no
+      filter. Tiers 2-3 (dynamic context-dependent filters / script-level)
+      are out of scope and belong to future Expression/Escape RFCs.
+
+# Proposed params (not yet in core; need additional design or RFC):
+proposed_params:
   archive:
     type: struct
     required: false
@@ -132,12 +134,19 @@ requires:
     constraint:
       op: field_exists
     diagnostic: KERN-009
+  - subject: params.filter
+    when: value_not_null
+    constraint:
+      op: valid_exp_expression
+      max_tier: 1
+    diagnostic: PAT-002
 
 render_touches:
   relation_strengths: [lookup]
   catalog_roles: [lookup_catalog]
   delete_behaviors: [restrict, set_null]
-  validation_kinds: [exists]
+  validation_kinds: [exists, candidate_filter_tier_1]
+  filtering: [filter]
   localization: [display_i18n, code_field]
   semantic_paths:
     - capability_ir.entities[]
@@ -157,6 +166,8 @@ expansion:
       params.display_field ?? host.display ??
       unique(host.fields[name in [name, title, label]])
     on_delete: params.on_delete ?? restrict
+    filter: >-
+      params.filter ?? null
   operations:
     - op: mark_catalog_role
       entity: host
@@ -180,12 +191,19 @@ expansion:
       target: host.name
       constraints: [exists]
 
+    - op: apply_candidate_filter
+      target: host.name
+      filter_field: resolved.filter
+      when_applied: not_null
+
 invariants:
   - op: host_is_lookup_catalog
   - op: display_field_resolvable
   - op: inbound_relations_not_master_detail
   - op: on_delete_in_allowed_set
   - op: set_null_requires_nullable_inbound_references
+  - op: filter_expression_is_tier_1_simple_condition
+    when: resolved.filter != null
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -207,9 +225,8 @@ composition:
 
 proposed_interactions:
   - with: expression
-    semantic: optional_candidate_filter_predicate
-    status: pending_rfc
-    evidence: [SN-06, OD-07]
+    semantic: optional_candidate_filter_predicate (now core via filter param, tier-1)
+    status: core
   - with: soft-delete
     semantic: inactive_catalog_rows_and_allow_inactive
     status: pending_rfc
@@ -250,8 +267,8 @@ unspecified:
     candidate: reference_qualifier_predicate
     reason: >-
       SN-06 three-tier filter spectrum: tier 1 (simple condition) has been
-      upgraded to proposed `filter` param. Tiers 2-3 (dynamic context-dependent
-      filters / script-level) belong to Expression / Escape future RFCs.
+      promoted to core `filter` param. Tiers 2-3 (dynamic context-dependent
+      filters / script-level) remain reserved for future Expression/Escape RFCs.
   - topic: soft_delete_composition
     reason: >-
       Archive/deactivation semantics (proposed `archive` param) intersect with
@@ -280,6 +297,9 @@ diagnostics:
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
+  - code: PAT-INV-002
+    severity: error
+    condition: filter_tier_exceeds_1
 
 schema_extensions:
   status: proposed
@@ -288,6 +308,7 @@ schema_extensions:
       optional:
         - catalog_role   # lookup_catalog | null
         - display_field
+        - filter         # tier-1 candidate set expression | null
     entity_relations:
       item_optional:
         - strength       # lookup | master_detail | …

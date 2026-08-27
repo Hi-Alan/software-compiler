@@ -1,0 +1,304 @@
+# Candidate physical format for a Pattern Registry entry.
+__metadata:
+  category: data
+  conformance_level: optional
+  created_at: "2026-08-27"
+  description: >-
+    Data pattern providing schema-driven validation rules on a host entity — unique constraints,
+    range checks (min/max/exclusive), format patterns (regex-style), cross-field dependency rules,
+    and enum membership. This pattern complements CRUD by adding domain-specific correctness
+    guarantees that go beyond the basic CRUD structure definition. It is orthogonal to field-security,
+    lifecycle guards, and crud-behaviors.
+  evidence_strength: weak
+  layer: business
+  name: validation
+  normative_status: level-2-proposed
+  rfc: docs/rfcs/RFC-0017-validation-pattern.md
+  status: proposal-draft
+  version: "0.1.0-draft"
+
+spec_version: "0.2"
+layer: business
+category: data
+
+intent: >-
+  Provide a structured list of validation rules that Target enforces on CREATE and UPDATE
+  requests for the host entity. Rules are categorized into five types: unique_constraint,
+  range_check, format_pattern, cross_field_dependency, and enum_check. All rules fire
+  BEFORE CRUD insert/update proceeds — if any rule fails with severity=error, the entire
+  operation is rolled back and a structured error response is returned containing which rule
+  fired and what value caused it to fail. This pattern does NOT define CRUD page UI fields;
+  it only defines backend correctness constraints.
+
+params:
+  host:
+    kind: entity
+    required: true
+    type: entity_name
+    description: >-
+      The host entity to which validation rules apply. All rule field references MUST exist
+      on this entity's schema. Target enforces existence checks during pattern expansion.
+
+rules:
+  kind: rule_list
+  required: false
+  type: validation_rule_array
+  description: >-
+    Array of named validation rule definitions. Each rule has a unique name (within the
+    host scope), a type discriminator, and type-specific parameters. Rules fire in array
+    order; ordering matters when cross-field dependencies exist between rules.
+
+  item_kind:
+    name:
+      kind: string
+      required: true
+      type: slug
+      description: >-
+        Unique rule identifier on the host entity scope. Must be lowercase_snake_case,
+        max length 64 characters, composed of [a-z0-9_]. Used in error messages and
+        Target telemetry.
+
+    severity:
+      kind: enum
+      required: false
+      type: severity_enum
+      default: error
+      description: >-
+        "error" (blocks the operation entirely), "warn" (lets operation proceed but logs
+        a warning to audit-log pattern if available, and populates warnings array in
+        response body). Rules with severity=warn are ideal for deprecation notices or
+        best-practice hints.
+
+    field:
+      kind: string
+      required: false
+      type: field_name
+      description: >-
+        Host entity field name this rule applies to. For unique_constraint, may reference
+        a single field (simple uniqueness) or multiple fields via composite_fields
+        (see below). For cross_field_dependency, references both the subject field and
+        the related field(s).
+
+    type:
+      kind: enum
+      required: true
+      type: rule_type_enum
+      description: >-
+        Discriminator determining the rule's shape. One of: unique_constraint, range_check,
+        format_pattern, cross_field_dependency, or enum_check.
+
+slots:
+  - name: field_security_compatibility
+    kind: string
+    required: false
+    type: visibility_enforcement_mode
+    description: >-
+      How validation interacts with field-security's searchable/readable_by/writable_by.
+      When set to "skip_invisible", Target skips validation on fields that the current user
+      cannot see or write per field-security configuration. When set to "enforce_before_mask",
+      Target runs validation BEFORE applying visibility masks (so validation errors can reveal
+      forbidden field names — useful for audit but may leak schema structure).
+
+constraints:
+  - code: VAL-UNIQUE-NONE-DUPLICATE
+    severity: error
+    description: >-
+      Each rule.name MUST be unique across the entire rules array on the host entity. No two
+      rules may share the same name slug, even if they have different severities or types.
+
+  - code: VAL-FIELD-RESOLUTION
+    severity: error
+    description: >-
+      Every field reference in every rule must resolve to an actual field on the host entity schema.
+      Missing references cause PAT-VAL-001 error and block pattern expansion.
+
+  - code: VAL-CROSS-FIELD-NO-CIRCULAR
+    severity: error
+    description: >-
+      The graph of cross_field_dependency rules must not contain cycles. If rule A depends on
+      field X, and rule B also depends on field X with a conflict against field Y, and another
+      rule C depends on field Y conflicting back to field X, this is a circular dependency that
+      creates indeterminate firing order. Target MUST detect cycles via DFS during expansion and
+      block pattern application.
+
+invariants:
+  - id: I1
+    name: rules_sorted_deterministically_before_firing
+    condition: >-
+      After expansion the target sorts all validation rules in a canonical order: rules that depend
+      on fewer fields fire first, then cross-field dependency rules in topological sort order of their
+      dependencies. If two rules have no dependency relationship they preserve array index order.
+
+  - id: I2
+    name: unique_constraint_may_not_reference_write_only_fields
+    condition: >-
+      Unique constraints MUST NOT be applied to fields that field-security marks as writable_by=admin_only,
+      because system-generated values could collide and block normal CRUD operations. The pattern logs
+      a warning (PAT-VAL-WARN-002) in this case but does NOT block expansion — the consumer may intentionally
+      need uniqueness on admin-only fields (e.g., auto-assigned technical IDs where collisions are handled).
+
+  - id: I3
+    name: range_check_bounds_are_compatible_with_field_type
+    condition: >-
+      range_check.minimum and maximum values MUST be compatible with the host field's type. Target MUST
+      coerce or reject incompatible values (e.g., min=10 on a string field is invalid).
+
+  - id: I4
+    name: format_pattern_compiles_as_regex
+    condition: >-
+      The pattern parameter in a format_pattern rule MUST compile successfully as a regular expression
+      (using target's regex engine, default PCRE or RE2). Compile failure → error PAT-VAL-003.
+
+  - id: I5
+    name: enum_values_subset_of_field_enum_definition
+    condition: >-
+      The values list in an enum_check rule MUST be a subset of the field's own enum_values (from schema).
+      If it is not, emit PAT-VAL-WARN-004 indicating that the enum check might have been written by mistake.
+
+  - id: I6
+    name: validation_does_not_grant_access
+    condition: >-
+      Validation pattern MUST NOT inject any record-level or field-level access grants (monotone_or expansion).
+      Like pagination, it is purely a content-correctness concern layered on top of whatever access pattern
+      (ownership, rbac, org-scope, sharing) controls the underlying data selection.
+
+# Cross-references to dependent / co-dependent patterns.
+depends_on: []  # Orthogonal — validation can be added to any entity that has fields
+related_patterns:
+  - pattern: crud
+    relation: validates_before_insert_and_update
+    description: >-
+      CRUD create/update operations delegate field-level correctness checking to this
+      pattern's rules before committing. If any rule with severity=error fires, the entire
+      HTTP request returns a structured validation error response (422 Unprocessable Content)
+      containing a list of failed rules and their values.
+
+  - pattern: lifecycle
+    relation: guard_against_transition_into_invalid_state_value
+    description: >-
+      When host entity has both this pattern and a lifecycle state field, Target MAY use
+      validation to prevent transitions into invalid states (e.g., transition to "draft" when
+      the status enum does not list "draft" as a valid target — caught by enum_check rule).
+
+  - pattern: audit-log
+    relation: warns_and_errors_logged_with_context
+    description: >-
+      Validation errors with severity=error are logged to audit-log via an "operation_failures"
+      event type. The log entry includes: rule_name, rule_type, field_name, submitted_value,
+      expected_pattern_or_range, and user_id. This allows downstream monitoring and alerting.
+
+  - pattern: field-security
+    relation: optionally_respects_visibility_before_execution
+    description: >-
+      When both patterns are present on the same host entity, Target may skip validation rules
+      on fields that the current user cannot write (field-security writable_by constraint). This
+      prevents users from receiving validation errors on fields they have no permission to modify.
+
+  - pattern: schema_extensions
+    relation: shared_type_definitions_for_rules
+    description: >-
+      Validation rules reference types defined in schema_extensions (like field_name, enum_values).
+      This pattern does NOT define base types itself; it consumes them from the broader BIR envelope.
+
+diagnostics:
+  - code: PAT-VAL-001
+    severity: error
+    condition: >-
+      rule_field_reference_not_on_host_entity_schema
+    description: >-
+      A field referenced in a validation rule does not exist on the host entity's schema.
+      Expansion is blocked until all field references are resolved to valid fields.
+
+  - code: PAT-VAL-002
+    severity: error
+    condition: >-
+      cross_field_dependency_circular_graph_detected
+    description: >-
+      The graph of cross_field_dependency rules contains a cycle (A→B→C→A path). Target
+      cannot determine deterministic firing order and refuses to apply the validation pattern.
+
+  - code: PAT-VAL-003
+    severity: error
+    condition: >-
+      format_pattern_regex_compile_failure
+    description: >-
+      The regex string in a format_pattern rule failed to compile. Target's regex engine returns
+      a parse error. Pattern expansion is blocked until a valid regular expression is provided.
+
+  - code: PAT-VAL-004
+    severity: error
+    condition: >-
+      unique_constraint_name_collision
+    description: >-
+      Two rules in the same host entity share the same name slug, violating rule_id uniqueness.
+
+  - code: PAT-VAL-WARN-001
+    severity: warning
+    condition: >-
+      range_check_bounds_might_be_overly_restrictive_for_field_type_range
+    description: >-
+      A range_check's min/max bounds are valid but narrower than the field's intrinsic type range
+      (e.g., int32 allows [-2147483648, 2147483647] but the rule restricts to [0, 99]). This is likely
+      intentional and should not be blocked, but it's worth noting for future schema audits.
+
+  - code: PAT-VAL-WARN-002
+    severity: warning
+    condition: >-
+      unique_constraint_on_admin_writable_only_field
+    description: >-
+      A unique constraint is applied to a field that only admin users can write per field-security
+      rules. Collisions on such fields may block normal operations if the system auto-generates values.
+
+examples:
+  - name: customer_registration_validation
+    description: >-
+      Standard customer registration form validation: email uniqueness, phone format (E.164),
+      age range, and postal code regex. Demonstrates all five rule types.
+    host:
+      name: Customer
+      label: Customers
+      fields:
+        - { name: id, type: integer }
+        - { name: email, type: string }
+        - { name: phone_number, type: string }
+        - { name: age, type: integer }
+        - { name: postal_code, type: string }
+        - { name: country_iso3, type: string }
+    rules:
+      - name: email_unique_on_creation
+        severity: error
+        field: email
+        type: unique_constraint
+        parameters:
+          scope: global  # Unique across entire tenant, not just within a team
+
+      - name: phone_e164_format
+        severity: error
+        field: phone_number
+        type: format_pattern
+        parameters:
+          pattern: "^\\\\+[1-9][0-9]{5,14}$"  # E.164 international format
+
+      - name: age_reasonable_range
+        severity: error
+        field: age
+        type: range_check
+        parameters:
+          minimum: 0
+          maximum: 120
+
+      - name: postal_code_5_digit_us_ca
+        severity: warn
+        field: postal_code
+        type: format_pattern
+        condition_field_value:
+          country_iso3: [USA, CAN]
+        parameters:
+          pattern: "^[A-Z0-9][A-Z0-9][ -]?[0-9][A-Z0-9][0-9]$|^[0-9]{5}$"
+
+      - name: no_duplicate_email_phone_combo
+        severity: error
+        field: [email, phone_number]  # composite uniqueness
+        type: unique_constraint
+        parameters:
+          scope: global

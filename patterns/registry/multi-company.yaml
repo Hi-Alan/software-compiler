@@ -1,15 +1,14 @@
 # Pattern Registry entry for multi-company (data-partition axis).
-# Promoted from corpus candidate (convergent) per RFC-0006 (draft).
-# Unspecified in spec/03-patterns.md 0.2.0-rc.1; RFC-0006 remains draft.
-spec_version: "0.1"
-name: multi-company
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
-layer: business
-category: data
-conformance_level: 3
-evidence_strength: strong
+# Unspecified in spec/03-patterns.md. RFC-0006 remains draft.
+__metadata:
+  name: multi-company
+  version: "0.1.0-draft"
+  status: proposal-draft
+  normative_status: unspecified
+  layer: business
+  category: data
+  conformance_level: 3
+  evidence_strength: strong
 
 intent: >-
   Declare that the host entity's data is partitioned along one or more
@@ -23,13 +22,13 @@ intent: >-
 params:
   dimensions:
     type: field_name_list
-    required: true
+    required: false
     min_items: 1
     default: [company]
     description: >-
       One or more reference fields naming the tenant/org dimensions. e.g.
-      [company] or [company, site] (EP-13 two-level form). Each field MUST
-      be required (non-null) — null-value record-level mixing is
+      [company] or [company, site] (EP-13 two-level form). Each dimension field
+      on the host entity MUST be non-null — null-value record-level mixing is
       Unspecified. Multi-dim matching is pinned: partition(r, T) ⇔ AND over
       all dimensions; no per-dimension independent rollup.
   shared_definitions:
@@ -49,13 +48,13 @@ params:
     values: [none, read_all, declared_pairs]
     default: none
     description: >-
-      Visibility form of operational data across tenant boundaries
-      (narrowed from the former boolean data_crossing). none (default,
-      normative this draft): no relaxation. read_all: cross-partition data
-      read-only visible to all tenants (group overview) — Unspecified.
-      declared_pairs: explicit company-pair whitelist (declarative,
-      statically expandable) — Unspecified, incl. pair-list syntax. Unknown
-      values → PAT-002. Full interplay with org-scope needs a follow-up RFC.
+      Visibility form of operational data across tenant boundaries.
+      none (default): no relaxation — partitions are isolated.
+      read_all: cross-partition data is read-visible to all tenants (group overview).
+        Semantics, write policy, and Target contracts are Unspecified.
+      declared_pairs: explicit company-pair whitelist (declarative, statically expandable).
+        Pair-list syntax is Unspecified. Target decides storage for the pair set.
+      Unknown values → PAT-002 diagnosis. Full interplay with org-scope needs a follow-up RFC.
 
 requires:
   - subject: host
@@ -128,6 +127,24 @@ invariants:
   - op: no_record_level_grant_emitted
   - op: repeated_expansion_equals
     scope: same_input_fragment
+
+cross_references:
+  - pattern: org-scope
+    relation: orthogonal — multi-company constrains DATA belonging; org-scope grants ACCESS. They compose via monotone OR on the access side.
+  - pattern: sharing
+    relation: orthogonal — per-record exception access is independent of partition identity.
+  - pattern: rbac
+    relation: orthogonal — RBAC decides who holds managed_orgs / tenant scope capability.
+  - pattern: lookup
+    relation: composes — shared_definitions=true catalog is visible across tenants; referencing gated by org-scope on consumer.
+  - pattern: ledger
+    relation: composes — balance_key MAY include partition dimension; cross-partition transfer forbidden this draft.
+  - pattern: import-export
+    relation: composes — partitioned entities require org dimension column on import; export filtered by partition predicate.
+  - pattern: document-flow
+    relation: composes — from/to both partitioned must hold same partition values; cross-partition derive = inter-company counterpart (Unspecified).
+  - pattern: sequence
+    relation: orthogonal — counters MAY slice per partition dimension; no default cross-company merging.
 
 composition:
   order: structural

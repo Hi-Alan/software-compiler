@@ -3,8 +3,23 @@
 # parent_field?/line_order_field?/cascade_delete? is implemented in
 # internal/pattern/masterdetail.go (projection of BIR-declared strength edges).
 spec_version: "0.1"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: approved
+  cross_references:
+    - pattern: ownership
+      relation: orthogonal — ownership establishes owner field; master-detail establishes parent-child lifecycle
+    - pattern: permission-propagation
+      relation: mutually exclusive on same host (see proposed_interactions)
+    - pattern: sharing
+      relation: orthogonal — sharing grants read access across owners; master-detail constrains lifecycle
+    - pattern: soft-delete
+      relation: composes with cascade_delete; soft-delete state may act as delete_guard predicate
+
 name: master-detail
-version: "0.1.0-draft"
+version: "0.1.1"
 status: specified-core
 normative_status: level-2-must
 layer: business
@@ -37,18 +52,18 @@ params:
       Required child reference back to the host. When omitted, a unique existing
       required reference to the host is used; if none exists, snake_case(host.name)
       is injected. Multiple candidates are ambiguous.
-  cascade_delete:
-    type: boolean
-    required: false
-    default: true
   line_order_field:
     type: field_name
     required: false
     default: idx
     description: Integer field that defines stable sibling order.
-
-# Proposed params (not yet in core; have corpus evidence):
-proposed_params:
+  cascade_delete:
+    type: boolean
+    required: false
+    default: true
+    description: >-
+      Whether deleting a master cascades to all owned details. false = restrict
+      (deletion of master with live children is forbidden).
   reparentable:
     type: boolean
     required: false
@@ -57,15 +72,6 @@ proposed_params:
       Whether an existing detail may be re-assigned to a different master.
       false = forbid reparent (default, aligns with SF Enforce Reparenting
       Restrictions); true = allow but require lifecycle audit trail.
-  delete_guard:
-    type: expression
-    required: false
-    default: null
-    description: >-
-      State-guard deletion predicate: when detail matches the predicate,
-      forbid deleting master (e.g. "cannot delete order with non-draft lines").
-      Conjunction with lifecycle; null = no additional guard beyond
-      cascade_delete control.
   line_order_scope:
     type: enum
     values: [per_parent, global]
@@ -74,6 +80,18 @@ proposed_params:
     description: >-
       Uniqueness scope for line order field. per_parent = unique within same
       master (common); global = globally unique (rare).
+
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  delete_guard:
+    type: expression
+    required: false
+    default: null
+    description: >-
+      State-guard deletion predicate: when detail matches the predicate,
+      forbid deleting master (e.g. "cannot delete order with non-draft lines").
+      Conjunction with lifecycle; null = no additional guard beyond
+      cascade_delete control. Requires lifecycle pattern on host.
 
 requires:
   - subject: host
@@ -134,6 +152,8 @@ expansion:
       unique(entity(params.child).required_references[target == host.name]) ??
       snake_case(host.name)
     delete_behavior: "params.cascade_delete ? cascade : restrict"
+    line_order_scope: params.line_order_scope ?? per_parent
+    reparentable: params.reparentable ?? false
   operations:
     - op: mark_relation_strength
       relation: resolved.relation
@@ -164,6 +184,16 @@ expansion:
       child_reference: resolved.parent_field
       on_delete: resolved.delete_behavior
 
+    - op: set_line_order_uniqueness_scope
+      entity: params.child
+      field: params.line_order_field
+      scope: resolved.line_order_scope
+      when: resolved.line_order_scope == per_parent
+
+    - op: check_reparent_guard
+      when: resolved.reparentable && resolved.cascade_delete
+      note: Re-parent disabled by default; when allowed, audit trail required.
+
     - op: extend_endpoint_validation
       entity: params.child
       fields:
@@ -185,6 +215,14 @@ invariants:
   - op: line_order_field_is_integer
   - op: delete_behavior_matches_param
   - op: detail_cannot_outlive_master
+  - op: line_order_uniqueness_scoped_to_parent
+    when: resolved.line_order_scope == per_parent
+  - op: child_reference_unique_per_parent
+    description: >-
+      Each detail must have exactly one parent reference; dual-parent is
+      not supported (dual-parent requires junction_object workaround).
+  - op: no_reparent_when_flag_false
+    when: "{!resolved.reparentable}"
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -273,6 +311,10 @@ diagnostics:
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
+  - code: PAT-DG-001
+    severity: error
+    condition: >-
+      delete_guard referenced but lifecycle pattern not present on host
 
 schema_extensions:
   status: proposed

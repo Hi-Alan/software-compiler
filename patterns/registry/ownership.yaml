@@ -13,12 +13,18 @@ intent: >-
 
 params:
   field:
-    type: field_name
+    type: principal_field
     required: true
+    description: >-
+      The field holding the owner reference. MUST resolve to a principal type
+      (User or Group external identity).
   actions:
     type: action_list
     required: false
     default: [read, update, delete]
+    unique_items: true
+    description: >-
+      Subset of host action vocabulary granted when ownership predicate matches.
   required_owner:
     type: boolean
     required: false
@@ -32,9 +38,10 @@ params:
     required: false
     default: User
     description: >-
-      Reference target type for the owner field. Supports User | Group.
-      User: predicate is field == current_user.id.
-      Group: predicate is current_user in group_members(field).
+      Reference target type for the owner field. Supports `User` | `Group`.
+      - `User`: predicate is `owner_field == CurrentSubject.id`.
+      - `Group`: predicate is `CurrentSubject in group_members(owner_field)`.
+    unique_items: true
 
 requires:
   - params.field MUST resolve to a principal field

@@ -1,0 +1,396 @@
+# Candidate physical format for a Pattern Registry entry.
+__metadata:
+  category: data
+  conformance_level: optional
+  created_at: "2026-08-27"
+  description: >-
+    Data pattern providing outbound webhook delivery — event dispatch to external HTTP
+    endpoints with HMAC signature verification, exponential-backoff retry strategy, dead
+    letter queue (DLQ), event versioning, and delivery status tracking. Composes with the
+    notification pattern by extending its in-bound push capability to outbound third-party
+    receivers, adding reliability guarantees for integrations.
+  evidence_strength: weak
+  layer: business
+  name: webhook
+  normative_status: level-2-proposed
+  rfc: docs/rfcs/RFC-0018-webhook-pattern.md
+  status: proposal-draft
+  version: "0.1.0-draft"
+
+spec_version: "0.2"
+layer: business
+category: data
+
+intent: >-
+  Allow a host entity to register webhook endpoints (URLs) and dispatch events to them
+  when the entity experiences state changes or creates new records. The pattern defines
+  the delivery contract: HMAC-SHA256 signatures, retry policy with configurable max attempts
+  and backoff interval, dead letter queue for permanently failed deliveries, event schema
+  versioning (so receivers can upgrade independently), and delivery status tracking per
+  webhook call with audit logging.
+
+params:
+  host:
+    kind: entity
+    required: true
+    type: entity_name
+    description: >-
+      The host entity that emits webhook events. Events fire when the entity creates,
+      updates, deletes, or undergoes a lifecycle state change (if lifecycle pattern is also
+      present).
+
+  endpoint_url_max_length:
+    kind: integer
+    required: false
+    type: positive_integer
+    default: "2048"
+    description: >-
+      Maximum allowed length in characters for an endpoint URL. Prevents overly long URLs
+      (which may indicate a configuration error or potential security bypass attempt).
+
+  event_version:
+    kind: string
+    required: false
+    type: semver_string
+    default: "1.0.0"
+    description: >-
+      Schema version for webhook payloads. When this pattern is updated with new JSON fields
+      in the webhook body, the event_version increments via semantic versioning (MAJOR.MINOR.PATCH).
+      Receivers MAY ignore unknown fields when PATCH changes; MAJOR changes require receivers
+      to register a new endpoint URL with an explicit event_version query parameter.
+
+  hmac_algorithm:
+    kind: enum
+    required: false
+    type: hmac_enum
+    default: HMAC-SHA256
+    description: >-
+      Signing algorithm used for the webhook signature. Currently only HMAC-SHA256 is supported.
+      Future RFC may add HMAC-SHA384 or HMAC-SHA512 for higher-security integrations.
+
+  secret_rotation_interval_days:
+    kind: integer
+    required: false
+    type: positive_integer
+    default: "90"
+    description: >-
+      After this many days, the webhook signing secret must be rotated if a rotation policy
+      is enforced by Target's security layer. When active, old secrets remain valid for 7 days
+      after rotation (grace period) to allow receivers time to update their configs.
+
+slots:
+  - name: allowed_events
+    kind: entity
+    required: false
+    type: event_enum_list_slot
+    description: >-
+      Defines which host-entity lifecycle events or CRUD actions trigger webhook dispatch.
+      Each entry in the list is an event keyword from a global vocabulary. Only events listed
+      here will generate outbound delivery attempts. Omitting this slot means all default
+      CRUD events fire (same taxonomy as audit-log/events).
+
+    fields:
+      - name: event_name
+        kind: string
+        required: true
+        type: event_vocabulary
+        description: >-
+          One of the allowed webhook event keywords. Vocabulary includes: resource_created,
+          resource_updated, resource_deleted, lifecycle_transition, and custom_event:{name}.
+          The custom_event prefix allows entities to register their own domain-specific events;
+          the custom event definition must exist in a companion pattern or on the host entity
+          itself.
+
+  - name: delivery_strategy
+    kind: object
+    required: false
+    type: webhook_delivery_config
+    description: >-
+      Configured retry behavior per webhook delivery attempt. Controls how aggressively (or
+      conservatively) this pattern retries failed deliveries before giving up and sending to DLQ.
+
+    fields:
+      - name: max_retries
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "3"
+        description: >-
+          Maximum number of delivery retry attempts after the initial send fails. Values 0-100;
+          value=0 means never retry (fire-and-forget). Value>=11 is rejected via PAT-WB-003.
+
+      - name: backoff_strategy
+        kind: enum
+        required: false
+        type: backoff_enum
+        default: exponential
+        description: >-
+          Retry interval strategy: "exponential" (base * 2^n, capped by max_interval),
+          "fixed" (constant interval between retries), or "none" (only initial delivery, no retry).
+
+      - name: base_interval_seconds
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "60"
+        description: >-
+          Base time unit in seconds for the backoff calculation. With exponential strategy and
+          max_retries=3 this yields: 60s, 120s, 240s (capped by max_interval_seconds).
+
+      - name: max_interval_seconds
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "3600"
+        description: >-
+          Maximum retry interval cap in seconds. Exponential backoff will never exceed this value
+          regardless of the n exponent. Prevents delays from becoming so long that the event loses
+          significance to receivers (e.g., a payment failed 24 hours ago may no longer matter).
+
+      - name: timeout_seconds
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "10"
+        description: >-
+          HTTP request timeout in seconds before the outbound request is considered timed out and
+          triggers a retry cycle (same as transient network error). Values <5 are rejected.
+
+  - name: dead_letter_queue
+    kind: object
+    required: false
+    type: dlq_config
+    description: >-
+      Configuration for storing permanently failed delivery attempts so operators can investigate
+      and replay them manually later. Required when max_retries >= 3 to comply with audit/trace
+      requirements (the DLQ becomes an irreversible record of failures).
+
+    fields:
+      - name: enabled
+        kind: boolean
+        required: false
+        type: boolean
+        default: true
+        description: >-
+          Whether the dead letter queue is active. When enabled, deliveries that exceed their
+          max_retries are moved to a DLQ table/entity with the full original request payload,
+          headers, and error reason preserved for replay.
+
+      - name: retention_days
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "30"
+        description: >-
+          How long failed deliveries are retained in the DLQ before automatic deletion.
+          Set to 365 for compliance-sensitive applications that must preserve failure records
+          indefinitely (requires manual override; value=9999 means indefinite retention).
+
+      - name: max_entries_per_host
+        kind: integer
+        required: false
+        type: positive_integer
+        default: "1000"
+        description: >-
+          Maximum number of entries in the DLQ per host entity scope. When this limit is reached
+          the oldest entry (by delivery timestamp) is evicted to make room for new ones. This
+          prevents unbounded memory growth.
+
+constraints:
+  - code: WB-HMAC-SHA256-ONLY
+    severity: error
+    description: >-
+      When hmac_algorithm != "HMAC-SHA256" (the only currently supported value), emit pattern
+      error PAT-WB-001 preventing webhook registration. Future RFCs may add HMAC-SHA384/512
+      and this constraint should be updated to a whitelist at that time.
+
+  - code: WB-MAX-RETRY-CAP
+    severity: error
+    description: >-
+      delivery_strategy.max_retries MUST be <= 100. Values above this threshold are potentially
+      problematic for production systems consuming large event volumes and may indicate a
+      misconfiguration (the real problem is usually the endpoint, not retry count).
+
+  - code: WB-DLQ-MANDATORY-RETRIES-GT-2
+    severity: error
+    description: >-
+      delivery_strategy.max_retries >= 3 AND dead_letter_queue.enabled == false → emit PAT-WB-002.
+      Retry thresholds above 2 require DLQ to be enabled; operators need a place to investigate
+      why deliveries fail after multiple attempts.
+
+invariants:
+  - id: I1
+    name: max_retries_non_negative_integer
+    condition: >-
+      delivery_strategy.max_retries MUST be >= 0 and <= 100 (PAT-WB-003 violation when false).
+      The lower bound of 0 means fire-and-forget mode is allowed; the pattern supports both
+      reliable-delivery and best-effort modes via this single parameter.
+
+  - id: I2
+    name: backoff_base_minimum_ten_seconds
+    condition: >-
+      base_interval_seconds MUST be >= 5 (PAT-WB-WARN-004 for values between 1-4 inclusive).
+      Sending retry attempts faster than once every 5 seconds may overwhelm either the sender's
+      connection pool or cause the receiver to flag repeated requests as an attack.
+
+  - id: I3
+    name: no_access_grant_expansion
+    condition: >-
+      Webhook pattern MUST NOT inject record-level or field-level access grants (monotone_or).
+      It is purely a data-delivery/outbound-mechanics concern layered on top of whatever access
+      control pattern governs which records the current user can view to construct event payloads.
+
+  - id: I4
+    name: webhook_endpoint_is_https_only_in_production_mode
+    condition: >-
+      When delivery endpoint_url uses http:// instead of https:// and the Target runs in production
+      mode (debug=false), emit PAT-WB-WARN-005 noting that plaintext HTTP requests for webhook
+      payloads may be intercepted on transit. In development/debug modes, HTTP is allowed.
+
+  - id: I5
+    name: event_payload_compatible_with_event_version
+    condition: >-
+      Webhook payload JSON structure MUST conform to the schema defined by event_version param.
+      Adding new fields in a PATCH release of the event schema does NOT change delivery contract;
+      receivers must ignore unknown fields for forward-compatibility. MAJOR and MINOR bump changes
+      MUST document breaking changes in the release notes (Target dependency).
+
+  - id: I6
+    name: no_duplicate_endpoint_url_per_host_scope
+    condition: >-
+      Each combination of host + endpoint_url MUST be unique. If a second webhook registration
+      attempts to reuse the same URL on the same entity, Target must reject or merge with the existing
+      entry (behavior depends on Target's webhook management policy). This constraint documents that
+      deduplication is the default and recommended behavior.
+
+# Cross-references to dependent / co-dependent patterns.
+depends_on: []  # Orthogonal — can dispatch from any entity
+related_patterns:
+  - pattern: notification
+    relation: extension_to_outbound_push
+    description: >-
+      This pattern extends notification's internal push (watchers, subscribers) by replacing
+      or augmenting the delivery layer with external HTTP endpoints that may reside outside
+      the organization. Notification = internal push; Webhook = external pull-invocation via
+      POST. They share identical event taxonomies (create/update/delete/state_change) and may
+      route through a common event bus before diverging to internal vs external targets.
+
+  - pattern: audit-log
+    relation: all_delivery_attempts_logged
+    description: >-
+      Every webhook delivery attempt — success, failure, retry, DLQ transition — is logged as an
+      audit event on the host entity with fields: endpoint_url, http_status_code, body_size_bytes,
+      signing_secret_used (key_ref), error_reason (if failed), and retry_attempt_number. Retention
+      follows audit_log.retention_policy; webhook delivery logs may be pruned earlier (7 days for
+      success events, DLQ entries follow DLQ retention).
+
+  - pattern: lifecycle
+    relation: emits_lifecycle_transition_webhook_events
+    description: >-
+      When host entity has a lifecycle pattern, the state_change event triggers an additional
+      webhook delivery event in this pattern. The webhook payload carries the from_state, to_state,
+      and transition_action fields defined by the lifecycle's transitions slots so receivers can
+      reconstruct the full approval or workflow chain locally.
+
+  - pattern: field-security
+    relation: excludes_invisible_fields_from_webhook_payload
+    description: >-
+      When host entity has field-security configured, Target MUST filter out non-readable and
+      non-visible fields from webhook payloads BEFORE signing with HMAC. If a receiver decodes the
+      signature and finds that invisible fields are present in the payload body, it should reject
+      the delivery as a potential security breach.
+
+
+requires:
+  - subject: host
+    kind: entity
+    constraint:
+      path: fields
+      op: min_items
+      value: 1
+    diagnostic: PAT-WB-REQ-001
+
+diagnostics:
+  - code: PAT-WB-001
+    severity: error
+    condition: >-
+      hmac_algorithm_not_supported_by_target
+    description: >-
+      The configured hmac_algorithm is not one of the supported algorithms (only HMAC-SHA256 is currently available).
+
+  - code: PAT-WB-002
+    severity: error
+    condition: >-
+      dlq_mandatory_when_retries_above_2_but_disabled
+    description: >-
+      delivery_strategy.max_retries >= 3 but dead_letter_queue.enabled == false. Retries without DLQ data loss risk.
+
+  - code: PAT-WB-003
+    severity: error
+    condition: >-
+      max_retries_exceeds_safety_cap_of_100
+    description: >-
+      delivery_strategy.max_retries > 100. This exceeds the system safety cap and blocks expansion.
+
+  - code: PAT-WB-004
+    severity: warn
+    condition: >-
+      base_interval_seconds_below_safe_threshold
+    description: >-
+      base_interval_seconds between 1-4; below 5 is risky for network stability but allowed with warning.
+
+  - code: PAT-WB-005
+    severity: warn
+    condition: >-
+      http_endpoint_used_in_production_mode
+    description: >-
+      Endpoint URL uses http:// scheme (not https) in production mode. Plaintext HTTP requests risk interception on transit.
+
+examples:
+  - name: payment_failed_webhook_integration
+    description: >-
+      Payment entity sends webhook on lifecycle_transition (e.g., "unpaid" → "overdue")
+      to external accounting service. Uses configurable max_retries=5 with exponential backoff.
+    host:
+      name: PaymentRecord
+      label: Payments
+      fields:
+        - { name: id, type: integer }
+        - { name: amount, type: decimal }
+        - { name: status, type: string }
+        - { name: customer_id, type: integer }
+    allowed_events:
+      event_name: lifecycle_transition
+
+    delivery_strategy:
+      max_retries: 5
+      backoff_strategy: exponential
+      base_interval_seconds: "30"   # Fast retries for payment system (money moves fast)
+      max_interval_seconds: "600"   # Cap at 10 minutes between retries
+      timeout_seconds: "15"         # Longer timeout due to external accounting network latency
+
+    dead_letter_queue:
+      enabled: true
+      retention_days: "90"          # 90 days for finance compliance
+
+  - name: low-stakes_notification_webhook
+    description: >-
+      Notification entity fires webhooks on new notification created, but only once (no retries)
+      since messages become stale and receivers can catch up later.
+    host:
+      name: OutboundNotification
+      label: Alert Events
+      fields:
+        - { name: id, type: integer }
+        - { name: message_body, type: string }
+
+    allowed_events:
+      event_name: resource_created
+
+    delivery_strategy:
+      max_retries: 0   # Fire and forget — no retry on notifications
+      backoff_strategy: none
+      timeout_seconds: "5"   # Very short timeout — notification is best-effort
+
+    dead_letter_queue:
+      enabled: false

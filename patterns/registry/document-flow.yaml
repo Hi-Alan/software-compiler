@@ -12,65 +12,73 @@ conformance_level: 3
 evidence_strength: convergent
 
 intent: >-
-  Derive a host (target) document instance from a named source entity, copy
-  selected fields/relations via preserve, and keep a trace reference on the
-  host pointing at the source. Closed one-to-one edges, mostly sync, statically
+  Derive a host (target) document instance from a named source entity (e.g.
+  Quote→SalesOrder, PO→GoodsReceipt, Lead→Opportunity), copy selected
+  fields/relations via copy_refs, and keep a trace reference on the host
+  pointing at the source. Closed one-to-one edges, mostly sync, statically
   analyzable on BIR. Not snapshot freeze, not free workflow graphs, not open
   domain-event buses, not sequence numbering, not approval freeze_on_submit.
-  This draft: Q2C one-to-one only (Quote→SalesOrder, SalesOrder→Invoice).
+  Q2C (Quote→SalesOrder→Invoice) is a common specialization; the pattern
+  itself is generic and works for any two entities that share field/relation
+  names. See examples for non-Q2C usage patterns.
 
 params:
-  from:
-    type: entity_name
+  source_entity:
+    type: EntityType
     required: true
     description: >-
-      Source document entity (Q2C: Quote or SalesOrder). BIR envelope.
-  action:
-    type: action_name
+      Source document entity the derived host originates from (Q2C: Quote, SalesOrder; other domains: Lead, PurchaseOrder, WorkOrder). BIR envelope.
+  derive_action:
+    type: ActionName
     required: true
     description: >-
-      Derive capability name on the flow edge (Q2C: convert, generate).
-      Document-flow vocabulary — NOT a source lifecycle transition action.
+      Derive capability name on the flow edge (Q2C: convert, generate; 
+      alternatives: convert_lead, create_gr, schedule). Document-flow
+      vocabulary — NOT a source lifecycle transition action.
       BIR envelope.
-  preserve:
-    type: name_list
+  copy_refs:
+    type: NameList
     required: true
     description: >-
       Field or relation names copied from source into the new host instance.
       Must be non-empty. Relation names like lines mean copy master-detail
-      child rows (structure + values at convert time) — not snapshot freeze.
+      child rows (structure + values at derive time) — not snapshot freeze.
+      Same-name acceptance only (no rename mapping).
       BIR envelope.
-  trace_field:
-    type: field_name
+  trace_ref_field:
+    type: FieldName
     required: false
     description: >-
-      Host field that is reference → from. If omitted, Expand requires exactly
-      one such field on the host (Q2C: source_quote, source_order). Zero or
-      many without explicit trace_field → PAT-002.
+      Host field of reference-type pointing to source_entity. If omitted,
+      Expand requires exactly one such field on the host (Q2C: 
+      source_quote, source_order). Zero or many without explicit
+      trace_ref_field → PAT-002.
   allow_rederive:
     type: enum
     required: false
     values: [once, many]
     default: once
     description: >-
-      Structural cap on how many target instances one source instance may
-      derive along this edge. once (default): at most one; re-running action
-      on an already-derived source is rejected at runtime; Expand projects a
-      uniqueness intent (at most one non-null trace_field per source). many:
-      repeated derivation structurally allowed (e.g. SO→Invoice partial
-      invoicing PRECONDITION; quantity tracking itself belongs to ledger).
+      Structural cap on how many host instances one source instance may
+      derive along this edge. once (default): at most one; re-running the
+      derive_action on an already-derived source is rejected at runtime;
+      Expand projects a uniqueness intent (at most one non-null
+      trace_ref_field per source). many: repeated derivation structurally
+      allowed (e.g. SalesOrder→Invoice partial invoicing is a pre-condition;
+      quantity tracking itself belongs to ledger).
       BIR envelope.
-  source_gate:
+  source_state_gate:
     type: lifecycle_pin
     required: false
     pin:
       kind: state
-      entity: params.from
+      entity: params.source_entity
     description: >-
       Optional source-state gate per RFC-0013 §6.2 pin shape (kind: state;
-      entity defaults to params.from). name MUST resolve in from's lifecycle
-      states, else PAT-003. Pure reference — no conditions; complex gates go
-      to host Expressions / lifecycle guards. Omitted = no gate. BIR envelope.
+      entity defaults to params.source_entity). Gate name MUST resolve in
+      source_entity's lifecycle states, else PAT-003. Pure reference — no
+      compound conditions; complex gates belong on host Expressions /
+      lifecycle guards. Omitted = no gate required before derive. BIR envelope.
 
 # Implicit: to = host entity (pattern instance hangs on the target).
 
@@ -78,63 +86,63 @@ requires:
   - subject: host
     kind: entity
     diagnostic: PAT-003
-  - subject: params.from
+  - subject: params.source_entity
     constraint:
       op: required_non_empty_string
     diagnostic: PAT-002
-  - subject: params.from
+  - subject: params.source_entity
     constraint:
-      op: entity_exists
-      name: params.from
+      op: entity_exists_on_schema
+      name: params.source_entity
     diagnostic: PAT-003
-  - subject: params.action
+  - subject: params.derive_action
     constraint:
       op: required_non_empty_string
     diagnostic: PAT-002
-  - subject: params.preserve
+  - subject: params.copy_refs
     constraint:
-      op: non_empty_list
+      op: required_non_empty_list
     diagnostic: PAT-002
-  - subject: params.preserve[]
+  - subject: params.copy_refs[]
     constraint:
-      op: resolvable_on_source
-      entity: params.from
+      op: exists_on_entity
+      entity: params.source_entity
     diagnostic: PAT-002
-  - subject: params.preserve[]
+  - subject: params.copy_refs[]
     constraint:
-      op: host_can_accept
+      op: accepts_same_name_on_entity
       entity: host
       note: >-
         This draft: strictly same-name acceptance. Open "conventional
         mapping" wording is RETIRED — rename_1to1 is a proposal (unspecified),
         expression mapping is forbidden (Escape).
     diagnostic: PAT-002
-  - subject: params.source_gate
-    when: source_gate_present
+  - subject: params.source_state_gate
+    when: source_state_gate_defined
     constraint:
-      op: lifecycle_pin_resolves
+      op: lifecycle_state_exists_on_entity
       kind: state
-      entity: params.from
+      entity: params.source_entity
     diagnostic: PAT-003
-  - subject: params.preserve
-    when: item_is_master_detail_collection
+  - subject: params.copy_refs
+    when: copy_refs_contains_relation_type_collection
     constraint:
-      op: both_sides_have_master_detail_child
-      source: params.from
+      op: master_detail_on_both_sides
+      source: params.source_entity
       host: host
     diagnostic: PAT-003
-  - subject: params.trace_field
-    when: trace_field_present
+  - subject: params.trace_ref_field
+    when: trace_ref_field_defined
     constraint:
-      op: field_is_reference_to
+      op: reference_field_on_entity_to_target
       entity: host
-      target: params.from
+      target: params.source_entity
     diagnostic: PAT-002
   - subject: host
-    when: trace_field_omitted
+    when: trace_ref_field_not_defined
     constraint:
-      op: exactly_one_reference_to
-      target: params.from
+      op: unique_reference_to_target
+      target: params.source_entity
     diagnostic: PAT-002
 
 render_touches:
@@ -142,7 +150,7 @@ render_touches:
   semantic_paths:
     - capability_ir.entities[].document_flow
     - capability_ir.entities[].actions[]   # derive side-effect
-    - capability_ir.entities[].fields[]    # trace_field binding
+    - capability_ir.entities[].fields[]    # trace_ref_field binding
 
 expansion:
   input: business_ir.entity
@@ -150,55 +158,55 @@ expansion:
   deterministic: true
   idempotence_scope: same_input_fragment
   resolution:
-    from: params.from
+    from: params.source_entity
     to: host
-    action: params.action
-    preserve: params.preserve
-    trace_field: >-
-      params.trace_field ?? unique_host_reference_to(params.from)
+    derive_action: params.derive_action
+    copy_refs: params.copy_refs
+    trace_ref_field: >-
+      params.trace_ref_field ?? unique_host_reference_to(params.source_entity)
     allow_rederive: params.allow_rederive ?? once
-    source_gate: params.source_gate ?? null
+    source_state_gate: params.source_state_gate ?? null
   operations:
-    - op: resolve_trace_field
+    - op: resolve_trace_ref_field
       host: host
       from: resolved.from
-      explicit: params.trace_field
-    - op: ensure_preserve_resolvable
-      source: resolved.from
+      explicit: params.trace_ref_field
+    - op: ensure_copy_refs_resolvable
+      source: resolved.source_entity
       host: host
-      names: resolved.preserve
+      names: resolved.copy_refs
       note: Acceptance is strictly same-name this draft (no conventional map).
-    - op: ensure_source_gate_resolves
-      when: "resolved.source_gate != null"
+    - op: ensure_source_state_gate_resolves
+      when: "resolved.source_state_gate != null"
       kind: state
-      entity: resolved.from
+      entity: resolved.source_entity
     - op: project_document_flow_edge
-      from: resolved.from
+      from: resolved.source_entity
       to: resolved.to
-      action: resolved.action
-      preserve: resolved.preserve
-      trace_field: resolved.trace_field
+      derive_action: resolved.derive_action
+      copy_refs: resolved.copy_refs
+      trace_ref_field: resolved.trace_ref_field
       allow_rederive: resolved.allow_rederive
-      source_gate: resolved.source_gate
+      source_state_gate: resolved.source_gate
       note: >-
         BIR envelope only; concrete instance ids and copied values are
         runtime.
     - op: attach_derive_action
-      action: resolved.action
-      effect: create_host_copy_preserve_write_trace
+      action: resolved.derive_action
+      effect: create_host_copy_refs_write_trace
       note: >-
         Derived instance enters the host lifecycle initial state (if any);
         full target-side validation is runtime. allow_rederive once → at most
         one target per source instance (runtime rejects re-derive).
-    - op: bind_trace_field
-      field: resolved.trace_field
-      target_entity: resolved.from
+    - op: bind_trace_ref_field
+      field: resolved.trace_ref_field
+      target_entity: resolved.source_entity
 
 invariants:
   - op: does_not_encode_instance_ids_or_copied_values_in_bir
   - op: to_equals_host
-  - op: trace_field_references_from
-  - op: preserve_mapping_same_name_only_this_draft
+  - op: trace_ref_field_references_source_entity
+  - op: copy_refs_mapping_same_name_only_this_draft
     note: >-
       rename_1to1 is a proposal (unspecified); expression mapping is
       forbidden (Escape / Declared Service).
@@ -213,7 +221,7 @@ invariants:
   - op: does_not_track_derived_quantities
     note: >-
       Partial-derive / derived-qty tracking belongs to ledger quantity
-      accounts (issue/receive deltas); preserve does no deducting.
+      accounts (issue/receive deltas); copy_refs does no deducting.
   - op: this_draft_one_to_one_only
   - op: repeated_expansion_equals
     scope: same_input_fragment
@@ -223,17 +231,17 @@ composition:
   generates_crud_actions: false
   rules:
     - with: master-detail
-      effect: preserve_lines_requires_md_on_both_sides
+      effect: copy_refs_lines_requires_md_on_both_sides
       status: proposed_interaction
       evidence: [DL-03, Q2C]
       see: docs/patterns/document-flow.md
     - with: lifecycle
-      effect: orthogonal_action_not_source_transition_source_gate_pure_reference
+      effect: orthogonal_derive_action_not_source_lifecycle_transition_source_state_gate_pure_reference
       status: proposed_interaction
       evidence: [Q2C]
       see: docs/patterns/document-flow.md
     - with: snapshot
-      effect: preserve_copies_values_at_derive_time_ordering_pinned
+      effect: copy_refs_copies_values_at_derive_time_ordering_pinned
       status: specified_deterministic
       see: docs/patterns/snapshot.md
     - with: sequence
@@ -246,7 +254,7 @@ composition:
     - with: ledger
       effect: >-
         orthogonal_derive_not_balance; partial-derive quantity tracking
-        (source-line derived/remaining qty) belongs to ledger, not preserve
+        (source-line derived/remaining qty) belongs to ledger, not copy_refs
       evidence: [corpus/ledger-odoo-erpnext]
     - with: multi-company
       effect: >-
@@ -262,7 +270,7 @@ composition:
 proposed_interactions:
   - with: master-detail
     semantic: >-
-      preserve including a collection relation (e.g. lines) requires
+      copy_refs including a collection relation (e.g. lines) requires
       master-detail children on both source and host. Child entities need not
       redeclare document-flow.
     status: proposed_interaction
@@ -270,7 +278,7 @@ proposed_interactions:
   - with: lifecycle
     semantic: >-
       document-flow action is a derive capability on the target, not a source
-      lifecycle transition. Source-state gating uses source_gate (RFC-0013
+      lifecycle transition. Source-state gating uses source_state_gate (RFC-0013
       §6.2 pin, kind: state, pure reference; name resolves in from's states
       else PAT-003). Whether derive auto-advances source state (convert
       implies mark_won) is unspecified.
@@ -278,9 +286,9 @@ proposed_interactions:
     see: docs/patterns/document-flow.md; docs/patterns/lifecycle.md
   - with: snapshot
     semantic: >-
-      preserve copies values/refs into the new document; snapshot freezes
+      copy_refs copies values/refs into the new document; snapshot freezes
       fields on a lifecycle state. Ordering pinned (compile-time Composition
-      rule): preserve copies values at derive time — if source already frozen
+      rule): copy_refs copies values at derive time — if source already frozen
       the copied values are the frozen ones (same artifact ref hash); the
       target's own snapshot runs independently per its on_state. No second
       "re-pull after preserve" semantics.
@@ -335,7 +343,7 @@ unspecified:
     reason: >-
       CRM entity conversion near-relative (appendix-b G8); whether to merge
       into document-flow or keep adjacent.
-  - topic: preserve_rename_map_1to1
+  - topic: copy_refs_rename_map_1to1
     reason: >-
       Proposal: explicit 1:1 field-name pairs (no expressions). This draft is
       same_name only; expression mapping is forbidden (Escape).
@@ -355,11 +363,11 @@ diagnostics:
   - code: PAT-002
     severity: error
     condition: >-
-      params_invalid_or_preserve_unresolvable_or_trace_field_ambiguous
+      params_invalid_or_copy_refs_unresolvable_or_trace_ref_field_ambiguous
   - code: PAT-003
     severity: error
     condition: >-
-      from_missing_or_master_detail_preserve_requirements_not_satisfied
+      source_entity_missing_or_master_detail_copy_refs_requirements_not_satisfied
   - code: PAT-CONFLICT-001
     severity: error
     condition: conflicting_document_flow_claims_unresolved
@@ -373,31 +381,33 @@ schema_extensions:
     entity:
       optional:
         - document_flow:
-            required: [from, to, action, preserve, trace_field]
+            required: [source_entity, to, derive_action, copy_refs, trace_ref_field]
             optional: [allow_rederive, source_gate]
             note: >-
               One entry per flow instance. to MUST equal host. Instance ids
               and copied values after derive are runtime. allow_rederive
               defaults to once; source_gate is an RFC-0013 §6.2 state pin on
-              params.from (omitted = no gate).
+              params.source_entity (omitted = no gate).
             q2c_quote_to_order:
-              from: Quote
+              note: Q2C example only — generic usage replaces these values.
+              source_entity: Quote
               to: SalesOrder
-              action: convert
-              preserve: [customer, lines]
-              trace_field: source_quote
+              derive_action: convert
+              copy_refs: [customer, lines]
+              trace_ref_field: source_quote
             q2c_order_to_invoice:
-              from: SalesOrder
+              note: Q2C example only — generic usage replaces these values.
+              source_entity: SalesOrder
               to: Invoice
-              action: generate
-              preserve: [customer, lines]
-              trace_field: source_order
+              derive_action: generate
+              copy_refs: [customer, lines]
+              trace_ref_field: source_order
 
 examples:
   - name: quote_to_sales_order_q2c
     note: >-
-      Q2C bluebook: pattern on SalesOrder, from Quote, convert, preserve
-      customer and lines; trace_field inferred as source_quote.
+      Q2C blue-book example — pattern declared on host (SalesOrder), from Quotesource Entity.
+      Same pattern works for any entity pair with matching field/relation names.
     host:
       name: SalesOrder
       fields:
@@ -420,17 +430,17 @@ examples:
     instance:
       name: document-flow
       params:
-        from: Quote
-        action: convert
-        preserve: [customer, lines]
+        source_entity: Quote
+        derive_action: convert
+        copy_refs: [customer, lines]
     expected_candidate_capability_ir:
       entity: SalesOrder
       document_flow:
         from: Quote
         to: SalesOrder
-        action: convert
-        preserve: [customer, lines]
-        trace_field: source_quote
+        derive_action: convert
+        copy_refs: [customer, lines]
+        trace_ref_field: source_quote
       derive_action: convert
 
   - name: sales_order_to_invoice_q2c
@@ -455,17 +465,17 @@ examples:
     instance:
       name: document-flow
       params:
-        from: SalesOrder
-        action: generate
-        preserve: [customer, lines]
+        source_entity: SalesOrder
+        derive_action: generate
+        copy_refs: [customer, lines]
     expected_candidate_capability_ir:
       entity: Invoice
       document_flow:
         from: SalesOrder
         to: Invoice
-        action: generate
-        preserve: [customer, lines]
-        trace_field: source_order
+        derive_action: generate
+        copy_refs: [customer, lines]
+        trace_ref_field: source_order
       derive_action: generate
 
   - name: not_hang_on_source_with_target_param
@@ -476,10 +486,10 @@ examples:
           patterns:
             - document-flow:
                 target: SalesOrder
-                action: convert
-                preserve: [customer, lines]
+                derive_action: convert
+                copy_refs: [customer, lines]
       correct_direction: >-
-        Declare on SalesOrder with from: Quote (to = host)
+        Declare on host with source_entity: Quote (to = host)
 
   - name: not_lifecycle_transition_as_derive
     note: Source lifecycle mark_won does not create SalesOrder.
@@ -489,25 +499,25 @@ examples:
           transitions:
             - { from: sent, to: won, action: mark_won }
       correct_direction: >-
-        document-flow on SalesOrder with action convert; source-state gate
+        document-flow on SalesOrder with derive_action=convert; source_state_gate
         unspecified
 
   - name: not_missing_trace_field
     note: Host must expose exactly one reference→from or set trace_field.
     non_example:
       incorrect:
-        document-flow: { from: Quote, action: convert, preserve: [customer] }
-        # SalesOrder has no reference→Quote
-      correct_direction: declare source_quote or explicit trace_field
+        document-flow: { source_entity: Quote, derive_action: convert, copy_refs: [customer] }
+        # SalesOrder has no reference → Quote
+      correct_direction: declare source_quote or explicit trace_ref_field
 
   - name: not_preserve_unknown_name
-    note: preserve names must resolve on the source.
+    note: copy_refs names must resolve on the source_entity.
     non_example:
       incorrect:
         document-flow:
-          from: Quote
-          action: convert
-          preserve: [customer, warehouse]
+          source_entity: Quote
+          derive_action: convert
+          copy_refs: [customer, warehouse]
       correct_direction: only names present on Quote / acceptable on host
 
   - name: not_one_to_many_required_this_draft
@@ -515,8 +525,8 @@ examples:
     non_example:
       incorrect:
         document-flow:
-          from: SalesOrder
-          action: split_fulfill
+          source_entity: SalesOrder
+          derive_action: split_fulfill
           cardinality: one_to_many
       correct_direction: >-
         One-to-one bluebook only; 1:N see unspecified / SA-22 SX-22
@@ -526,14 +536,14 @@ examples:
     non_example:
       incorrect:
         document-flow:
-          from: Quote
-          action: convert
-          preserve: [customer]
+          source_entity: Quote
+          derive_action: convert
+          copy_refs: [customer]
           seed_pair: { quote_id: Q-100, order_id: SO-200 }
       correct_direction: capture at runtime when action runs
 
   - name: not_document_flow_as_snapshot
-    note: preserve copy is not on_state field freeze.
+    note: copy_refs copies values, but it is NOT an on_state field freeze.
     non_example:
       incorrect: >-
         Rely on document-flow alone so catalog price changes never rewrite

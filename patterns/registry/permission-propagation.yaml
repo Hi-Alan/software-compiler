@@ -1,8 +1,29 @@
 # Candidate physical format for a Pattern Registry entry.
 # Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
+spec_version: "0.2"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: draft
+  cross_references:
+    - pattern: rbac
+      relation: orthogonal — rbac handles object-axis; propagation adds record-level predicates
+    - pattern: ownership
+      relation: source ownership may supply 'owner' role in rules; host ownership ORs on record axis
+    - pattern: org-scope
+      relation: record-grants composed via monotone OR with org-scope grants
+    - pattern: sharing
+      relation: record-grants composed via monotone OR with sharing grants
+    - pattern: stakeholder
+      relation: source roles are typically L2-E stakeholder codes consumed by rules
+    - pattern: assignment
+      relation: conventional role 'assignee' requires assignment declared on source entity
+    - pattern: master-detail
+      relation: mutually exclusive on same host (controlled_by_parent vs permission-propagation)
+
 name: permission-propagation
-version: "0.1.0-draft"
+version: "0.1.0"
 status: proposal-draft
 normative_status: unspecified
 layer: business
@@ -50,9 +71,28 @@ params:
         type: propagation_rule_list
         required: true
         description: >-
-          Each item: role (required; L2-E stakeholder code on from, or
-          conventional code owner when ownership declared / assignee when
-          assignment declared on from), actions (default [read]).
+          Non-empty list of per-role action grants. Each item has:
+          role (required): L2-E stakeholder code on the source entity, or
+          a conventional degenerate code 'owner' (when ownership declared on
+          from) or 'assignee' (when assignment declared on from). Actions
+          (default [read]): subset of host action vocabulary granted when
+          the propagation predicate matches. Must be consistent with direction:
+          to_parent_readonly actions MUST ⊆ [read].
+        item:
+          role:
+            type: string
+            required: true
+            description: >-
+              Role code on source entity. L2-E explicit or conventional
+              (owner/assignee). Resolved against stakeholder/assignment
+              declarations on the from entity.
+          actions:
+            type: action_list
+            required: false
+            default: [read]
+            description: >-
+              Actions granted when propagation predicate matches. Must obey
+              direction gate: to_parent_readonly requires actions ⊆ [read].
       direction:
         type: enum
         values: [from_parent, to_parent_readonly]
@@ -64,6 +104,17 @@ params:
           host (parent) only — actions MUST be subset of [read], else
           PAT-002 (child grants must not escalate into parent write; SF
           implicit parent sharing is platform-builtin read-only).
+
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  default_actions:
+    type: action_list
+    required: false
+    default: [read]
+    description: >-
+      Default actions applied to all rules when not overridden at the rule
+      level. Reduces verbosity when all propagation rules share the same
+      action set. Per-rule actions override this setting.
 
 requires:
   - subject: host
@@ -172,22 +223,77 @@ expansion:
 
 invariants:
   - op: sources_non_empty_roles_resolvable
+    description: >-
+      All source entities must exist; all referenced via fields must be valid
+      reference fields between host and from; all roles must be resolvable on
+      the source entity (L2-E stakeholder codes or conventional owner/assignee).
+      Conventional 'assignee' requires assignment declared on source.
   - op: monotone_relaxation_only
+    description: >-
+      Propagation grants follow the monotone relaxation discipline. No
+      propagation source MAY remove or tighten access previously granted by
+      another source (ownership, sharing, org-scope). The composition is
+      strictly additive — union of all sources plus other record-axis sources.
   - op: mutually_exclusive_with_controlled_by_parent
     scope: global_validate_wave
+    description: >-
+      L3-P ↔ L3-C mutual exclusion on same host. If any entity declares
+      permission-propagation as a grant source for host, no other pattern
+      on the same host may declare controlled_by_parent (master-detail).
+      Checked globally during the Validate wave.
   - op: propagation_reference_graph_acyclic
+    description: >-
+      The full propagation reference graph (all sources across all entities)
+      MUST be acyclic. A cycle (A.via→B and B.via→A) would cause infinite
+      recursion at runtime. Checked globally after all Expand passes complete.
   - op: to_parent_readonly_actions_subset_read
+    description: >-
+      When direction is to_parent_readonly, actions MUST be a subset of [read].
+      Child-side roles may never escalate into parent write operations (SF
+      implicit parent sharing is platform-builtin read-only). Violation → PAT-002.
   - op: via_null_does_not_fire
+    description: >-
+      A null/empty via value on a source entry means the reference edge is a
+      nullable weak link. The propagation predicate evaluates to false for that
+      source — it does not contribute grants. Other sources are unaffected.
   - op: propagation_does_not_cascade
+    description: >-
+      Propagation does not transitively cascade: each hop must be declared
+      explicitly in a separate pattern instance or source entry. Intermediate
+      entities resolve roles only from their own L2-E stakeholder codes, owner,
+      or assignee declarations — never by forwarding propagation from another
+      entity. Multi-hop requires explicit declaration at each step.
   - op: does_not_encode_appointment_subjects_in_bir
+    description: >-
+      This pattern declares role→actions mappings in BIR. It MUST NOT encode
+      concrete subject identities (user IDs, group members) — those are
+      runtime appointment data handled by stakeholder/assignment/sharing
+      patterns and recorded in the share table or subject assignments.
   - op: does_not_inject_object_rbac
+    description: >-
+      Permission propagation operates exclusively on the record axis. It MUST
+      NOT inject object-level RBAC permissions; those are the sole domain of
+      the rbac pattern.
   - op: list_must_be_set_based
+    description: >-
+      Propagation grants are computed as set-based queries (NOT list/array
+      iteration). The composed grant surface is the union of all matching
+      sources — no duplicates, no ordering guarantee. Runtime evaluation uses
+      EXISTS-style predicates on materialized or live subject-role tables.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
 composition:
   order: access
   generates_crud_actions: false
+  composition_principle: monotone_or
+  description: >-
+    All record-level grants from this pattern are composed via monotone OR.
+    Each propagation source contributes independently; the final grant surface
+    is the union of all sources (multi-source) plus grants from ownership,
+    sharing, org-scope. No source can tighten or remove access granted by
+    another — only add to it. This is the foundational discipline inherited
+    from SRA L3-P and SF implicit sharing multi-source OR.
   rules:
     - with: stakeholder
       effect: >-

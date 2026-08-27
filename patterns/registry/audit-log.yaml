@@ -1,14 +1,14 @@
-# Candidate physical format for a Pattern Registry entry.
-# Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
-name: audit-log
-version: "0.1.0-draft"
-status: proposal-draft
-normative_status: unspecified
-layer: business
-category: collaboration
-conformance_level: 2
-evidence_strength: strong
+# Pattern Registry entry for audit-log (transaction-axis audit trail).
+# Unspecified in spec/03-patterns.md.
+__metadata:
+  name: audit-log
+  version: "0.1.0-draft"
+  status: proposal-draft
+  normative_status: unspecified
+  layer: business
+  category: collaboration
+  conformance_level: 2
+  evidence_strength: strong
 
 intent: >-
   Enable a transaction-axis audit trail on the host entity (who changed what,
@@ -24,12 +24,13 @@ params:
     type: enum_list
     required: false
     default: [create, update, delete, state_change]
-    values: [create, update, delete, state_change, view, restore]
+    values: [create, update, delete, state_change, restore]
     description: >-
-      Which host events to capture (proposal; closed set). view (read/access
-      audit, HIPAA access-log class) and restore (paired with soft delete) are
-      reserved proposal values — declared means contracted, Targets may choose
-      not to implement but conformance asserts per declaration.
+      Which host events to capture (closed set). `restore` is paired with soft
+      delete. `view` was considered but excluded — tracking every read access
+      causes unacceptable audit-log bloat; HIPAA-style access logging belongs to
+      a separate subject-level concern, not per-entity field trail. Targets that
+      need view auditing should use the separate access-log domain.
   fields:
     type: field_name_list
     required: false
@@ -62,7 +63,11 @@ params:
   include_actions:
     type: action_list
     required: false
-    description: Extra business actions to trail.
+    default: []
+    description: >-
+      Additional business actions beyond lifecycle states to trail (e.g.
+      approve, submit, export). Mutually exclusive with auto_assign strategy
+      enumeration — action names are vocabulary labels, not execution strategies.
 
 requires:
   - subject: host
@@ -142,6 +147,20 @@ invariants:
       contract.
   - op: repeated_expansion_equals
     scope: same_input_fragment
+
+cross_references:
+  - pattern: approval
+    relation: composes — audit-log MUST merge approve/reject events from approval (specified_deterministic).
+  - pattern: assignment
+    relation: composes — audit-log MUST merge assign/reassign/claim events (specified_deterministic).
+  - pattern: lifecycle
+    relation: required — state_change event requires host to have a lifecycle pattern.
+  - pattern: notification
+    relation: complementary — audit trail events may feed notification recipients; notification body is owned by notification family.
+  - pattern: field-security
+    relation: constrains — sensitive field diffs in audit rows MUST respect FLS (masked or changed-marker only).
+  - pattern: g14-temporal
+    relation: orthogonal — audit-log covers transaction time only; effective dating belongs to G14.
 
 composition:
   order: collaboration

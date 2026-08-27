@@ -16,22 +16,44 @@ params:
     type: array
     required: true
     min_items: 1
+    unique_items: true
     item:
       type: object
       required: [role, actions]
       fields:
-        role: { type: string, min_length: 1 }
-        label: { type: string, required: false }
+        role:
+          type: string
+          min_length: 1
+          description: Unique role identifier (snake_case recommended).
+        label:
+          type: string
+          required: false
+          description: Human-readable display name for the role.
         actions:
           type: map
-          key: host_action
+          key: string
           value:
             enum: [standard, all_within_tenant]
+          description: >-
+            Mapping of host_action → scope. 'standard' grants object-level
+            permission; 'all_within_tenant' additionally contributes a wide
+            record-level grant across the tenant.
+  conflicts_with:
+    type: role_pair_list
+    required: false
+    default: []
+    description: >-
+      Mutually exclusive role pairs (SoD / separation of duties). Each entry
+      is a pair of role names that MUST NOT be granted to the same subject.
+      Validated at appointment time (compile-time when appointment data is
+      static). Does NOT introduce runtime deny — consistent with PAT-PERM-001
+      monotonicity. Evidence: SAP GRC mutual exclusion, WD-24 "Exclude Initiator".
 
 requires:
-  - role names MUST be unique
-  - action keys MUST be members of the host action vocabulary
-  - scopes MUST be standard or all_within_tenant
+  - role names (params.roles[*].role) MUST be unique across the roles array
+  - action keys (params.roles[*].actions.* keys) MUST be members of the host action vocabulary
+  - scope values (params.roles[*].actions.* values) MUST be one of [standard, all_within_tenant]
+  - each entry in conflicts_with MUST reference two role names both present in params.roles
 
 expansion:
   deterministic: true
@@ -51,17 +73,6 @@ invariants:
   - grants_never_tighten_existing_access
   - multi_role_actions_take_union  # adding a role MUST NOT tighten access
   - repeated_expansion_equals
-
-proposed:
-  conflicts_with:
-    type: role_pair_list
-    required: false
-    description: >-
-      Mutually exclusive role pairs (SoD / separation of duties).
-      Validated at appointment time (compile-time check when appointment
-      data is static). Does NOT introduce runtime deny — consistent with
-      PAT-PERM-001 monotonicity. Evidence: WD-24 (Exclude Initiator),
-      SAP GRC, Dynamics 365 mutual exclusion.
 
 diagnostics:
   invalid_params: PAT-002

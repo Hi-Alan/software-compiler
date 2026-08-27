@@ -1,8 +1,31 @@
 # Candidate physical format for a Pattern Registry entry.
 # Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
-spec_version: "0.1"
+spec_version: "0.2"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: draft
+  cross_references:
+    - pattern: rbac
+      relation: orthogonal — rbac grants object-level actions; field-security narrows to field axis
+    - pattern: ownership
+      relation: compose record-first then filter fields — owner gains access, still bounded by FLS
+    - pattern: org-scope
+      relation: compose record-first then filter fields — org visibility is gate, FLS applies on top
+    - pattern: sharing
+      relation: share opens row then field filters apply — flat grant does not bypass FLS
+    - pattern: lifecycle
+      relation: when state-driven entries reference lifecycle states; conjunction with field_rules stricter wins
+    - pattern: expression
+      relation: derived fields referencing constrained fields must inherit their constraints (computed_reference_ban)
+    - pattern: permission-propagation
+      relation: orthogonal — propagation is record-axis; FLS is field-axis
+    - pattern: master-detail
+      relation: orthogonal — structural composition does not affect field security
+
 name: field-security
-version: "0.1.0-draft"
+version: "0.1.0"
 status: proposal-draft
 normative_status: unspecified
 layer: business
@@ -56,12 +79,23 @@ params:
         type: role_list
         required: false
         description: >-
-          Product hard minimum; admin overlay cannot remove (proposal).
+          Product hard minimum set. Under product posture + admin overlay,
+          the runtime FLS matrix MUST include at least these roles regardless
+          of admin adjustments. Floor is unioned with recommend and overlay;
+          it can never be narrowed below by admin. No effect under embedded
+          (BIR lists are closed-final). Proposal subject to Q2C review.
       ceiling:
         type: role_list
         required: false
+        default: same_as_readable_by
         description: >-
-          Upper bound; admin cannot grant beyond (proposal).
+          Upper bound on effective grant surface. Under product posture,
+          the union of floor + admin_overlay + recommend MUST NOT exceed this
+          set (admin is clamped against it). Under embedded, ceiling acts as
+          a compile-time check — exceeding → PAT-002. Ceiling covers BOTH read
+          and write axes: writable ⊆ readable ⊆ ceiling (see invariant
+          ceiling_single_axis). No independent per-axis ceilings to avoid
+          adding free degrees of violation to the dual-layer invariant.
       admin:
         type: enum
         values: [overlay, off]
@@ -237,28 +271,53 @@ params:
       writable_by:
         type: role_list
         required: false
+        description: >-
+          Profile-level default writable_by. Inherited by fields using this
+          profile; can be overridden at field level.
       mask:
         type: object
         required: false
+        description: >-
+          Profile-level mask config (same schema as fields[].mask).
+          Inherited by fields using this profile.
       exportable:
         type: enum_or_role_list
         required: false
+        description: >-
+          Profile-level default for exportable control. Same semantics
+          as field-level exportable (inherit_readable, false, or role[]).
       searchable:
         type: object
         required: false
+        description: >-
+          Profile-level search control (same schema as fields[].searchable).
+          Field-level override replaces profile values entirely.
       storage:
         type: object
         required: false
+        description: >-
+          Profile-level storage declaration (same schema as fields[].storage).
       floor:
         type: role_list
         required: false
+        description: >-
+          Profile-level floor (same semantics as field-level floor).
+          When a field references this profile, the inherited floor can be
+          overridden by explicit field-level declarations.
       ceiling:
         type: role_list
         required: false
+        description: >-
+          Profile-level ceiling (same semantics as field-level ceiling).
+          Field-level override replaces profile ceiling entirely.
       admin:
         type: enum
         values: [overlay, off]
         required: false
+        description: >-
+          Profile-level admin setting. Inherited by fields using this profile;
+          can be overridden at field level. Default follows config_posture when
+          not explicitly set on the field or profile.
   read_implies_write:
     type: boolean
     required: false
@@ -266,6 +325,27 @@ params:
     description: >-
       When true, recommend readable_by is unioned into the write seed.
       Default false (e.g. cost_price).
+
+# Proposed params (not yet in core; have corpus evidence):
+proposed_params:
+  field_groups:
+    type: list
+    required: false
+    description: >-
+      Group fields into named sets with a single access control configuration.
+      Each group has a name, readable_by, writable_by, and optional other
+      dimensions (mask, exportable, etc.). Fields are assigned to groups via
+      group_id reference. Reduces duplication when large numbers of fields
+      share the same security profile (EN-31, WD-30). Group-level grants
+      compose as the union of member field constraints.
+  admin_override_requires_audit_log:
+    type: boolean
+    required: false
+    default: true
+    description: >-
+      When true, every admin overlay mutation on this pattern records an
+      audit event consumed by the audit-log pattern. Default true for
+      compliance reasons; can be disabled in non-regulated environments.
 
 requires:
   - subject: host
@@ -390,6 +470,9 @@ expansion:
 
 invariants:
   - op: listed_fields_exist_on_host
+    description: >-
+      Every field name in params.fields[] MUST reference a field declared on
+      the host entity. Unresolved field → PAT-003.
   - op: writer_implies_reader_or_rejected
     description: >-
       Dual-layer pricing. Compile-time layer (PAT-INV-001): after profile
@@ -429,10 +512,40 @@ invariants:
       fields[] entry, the explicit entry overrides the domain default
       (near-wins, same rule as profile override).
   - op: does_not_inject_record_level_grants
+    description: >-
+      This pattern operates exclusively on the field axis. It MUST NOT
+      inject or modify record-level grants; those belong to ownership,
+      sharing, org-scope, permission-propagation.
   - op: does_not_replace_object_rbac
+    description: >-
+      This pattern complements (does not replace) object-level RBAC. Object
+      permission gates are still required from rbac; field-security narrows
+      which fields within the granted object permission are visible.
   - op: orthogonal_to_ownership_org_scope_sharing
+    description: >-
+      Field axis is semantically orthogonal to record axis. This pattern
+      MUST NOT encode named stakeholder role codes (e.g. executor, doc_admin,
+      editor) in readable_by or writable_by — those are record-relative
+      grant mechanisms on the host entity resolved by stakeholder/assignment
+      patterns. Mixing them into FLS role lists breaks field-axis / record-axis
+      separation and causes confusion between compile-time role vocabulary
+      and runtime subject resolution. Named stakeholder codes belong in
+      stakeholder/assignment definitions, not in readable_by/writable_by.
   - op: does_not_encode_tenant_final_role_table
     when: "config_posture == product"
+    description: >-
+      The readable_by / writable_by lists encode RECOMMEND seeds and floor/ceiling
+      boundaries. Under product posture, the final tenant role table is merged
+      at runtime by admin overlay — this pattern MUST NOT attempt to predict or
+      emit the final joined role set.
+  - op: repeated_expansion_equals
+    scope: same_input_fragment
+  - op: monotone_relaxation_field_axis
+    description: >-
+      Field-axis grants follow the monotone relaxation discipline. No operation
+      within this pattern may remove or tighten access that was previously
+      granted by a different source (ownership, sharing, org-scope). This is an
+      invariant across all composition combinations, not just field-level merges.
   - op: repeated_expansion_equals
     scope: same_input_fragment
   - op: exportable_subset_of_readable
@@ -485,6 +598,13 @@ invariants:
 composition:
   order: access
   generates_crud_actions: false
+  composition_principle: monotone_or
+  description: >-
+    All fields are combined via monotone OR across record-access sources.
+    FLS narrows field-level visibility within the effective role set granted
+    at record and object axes. No source can tighten access beyond what this
+    pattern explicitly declares as subset constraints (when, exportable ⊆
+    readable_by, searchable ⊆ readable_by).
   rules:
     - with: rbac
       effect: field_axis_stacks_on_object_actions

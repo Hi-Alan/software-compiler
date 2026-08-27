@@ -74,10 +74,54 @@ type EntityCapabilities struct {
 		OptimisticLockField string `yaml:"optimistic_lock_field,omitempty"`  // version field name backend compares on update
 		SystemFields       []string `yaml:"system_fields,omitempty"`          // created_at|updated_at|created_by|updated_by
 
-		// Notification capabilities: subscription slots, event vocabulary, auto-subscribe, and rules.
-		// Watching/receiving does NOT grant visibility (collaboration/audit axis).
-		Notification *NotificationCapabilities `yaml:"notification,omitempty"`
+	// Notification capabilities: subscription slots, event vocabulary, auto-subscribe, and rules.
+	// Watching/receiving does NOT grant visibility (collaboration/audit axis).
+	Notification *NotificationCapabilities `yaml:"notification,omitempty"`
+
+	// Pagination capabilities for list endpoints. Emits Paginated=true on the host.
+	Paginated            bool              `yaml:"paginated,omitempty"`
+	CursorSupport        bool              `yaml:"cursor_support,omitempty"`       // true when mode=cursor
+	StableSortColumn     string            `yaml:"stable_sort_column,omitempty"`  // required for cursor mode
+	DefaultPageSize      int64             `yaml:"default_page_size,omitempty"`   // defaults to 100
+	MaxPageSize          int64             `yaml:"max_page_size,omitempty"`       // upper bound on pageSize
+	PerContextPageSizeOverrides map[string]string `yaml:"per_context_page_size_overrides,omitempty"`
+
+	// Validatable gate: host declares data-validation rules via the validation pattern.
+	Validatable bool `yaml:"validatable,omitempty"`
+
+	// Webhook capabilities. Each entry describes one webhook endpoint on the host.
+	WebhookEndpoints []WebhookCap `yaml:"webhook_endpoints,omitempty"`
+	// AllowedWebhookEvents lists the permitted event types for this entity's webhooks.
+	AllowedWebhookEvents []string `yaml:"allowed_webhook_events,omitempty"`
 	}
+
+// WebhookCap describes a single webhook endpoint configuration on an entity.
+type WebhookCap struct {
+	Path              string               `yaml:"path"`                    // e.g. /entities/webhooks
+	DeliveryMethod    string               `yaml:"delivery_method"`         // POST
+	EventVersion      string               `yaml:"event_version"`           // e.g. v1.0.0
+	HMACAlgorithm     string               `yaml:"hmac_algorithm"`          // e.g. HMAC-SHA256
+	URLMaxLength      int64                `yaml:"url_max_length"`          // max endpoint URL length
+	DeliveryStrategy  DeliveryStrategyCap   `yaml:"delivery_strategy"`       // retry/backoff config
+	DeadLetterQueue   *WebhookDeadLetterQueue `yaml:"dead_letter_queue,omitempty"` // nil = disabled
+}
+
+// DeliveryStrategyCap holds retry and backoff parameters for webhook deliveries.
+type DeliveryStrategyCap struct {
+	MaxRetries        int32  `yaml:"max_retries"`              // max delivery attempts (0..100)
+	BackoffStrategy   string `yaml:"backoff_strategy"`         // exponential|fixed|none
+	BaseIntervalSeconds int32 `yaml:"base_interval_seconds"`   // seconds, defaults to 1
+	MaxIntervalSeconds  int32 `yaml:"max_interval_seconds"`    // seconds, defaults to 60
+	TimeoutSeconds    int32  `yaml:"timeout_seconds"`          // request timeout, defaults to 5
+}
+
+// WebhookDeadLetterQueue describes the DLQ for failed webhook deliveries.
+type WebhookDeadLetterQueue struct {
+	Enabled         bool  `yaml:"enabled"`
+	RetentionDays   int64 `yaml:"retention_days"`            // days to retain dead-letter entries
+	MaxEntriesPerHost int64 `yaml:"max_entries_per_host"`     // per-host cap
+}
+
 
 // HasSemanticContent reports whether expansion produced a capability beyond
 // entity/pattern provenance. Provenance alone does not create a CapIR entity,

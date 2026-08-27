@@ -1,0 +1,140 @@
+package pattern
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+)
+
+// AttachmentPattern projects file/attachment management capabilities onto a host entity.
+// It requires crud and provides upload, download, preview, and storage backend abstraction.
+type AttachmentPattern struct{}
+
+func (AttachmentPattern) Name() string { return "attachment" }
+
+func (AttachmentPattern) Requires() []string { return []string{"crud"} }
+
+type attachmentConfig struct {
+	StorageBackend         string           `json:"storage_backend"`
+	MaxFileSizeBytes       *int64           `json:"max_file_size_bytes"`
+	FileTypes              []string         `json:"file_types"`
+	ThumbnailGeneration    thumbnailConfig  `json:"thumbnail_generation"`
+	VirusScan              virusScanConfig  `json:"virus_scan"`
+	AccessInheritance      bool             `json:"access_inheritance"`
+}
+
+type thumbnailConfig struct {
+	Enabled bool `json:"enabled"`
+}
+
+type virusScanConfig struct {
+	Enabled bool `json:"enabled"`
+}
+
+const (
+	defaultMaxFileSize = 10 * 1024 * 1024 // 10MB
+)
+
+var defaultFileTypes = []string{"image/jpeg", "image/png", "application/pdf"}
+
+var allowedStorageBackends = map[string]bool{
+	"local": true,
+	"s3":    true,
+	"oss":   true,
+}
+
+func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
+	var cfg attachmentConfig
+	if err := decodeParams("attachment", ctx.Params, &cfg); err != nil {
+		return capir.EntityCapabilities{}, err
+	}
+
+	e := ctx.Entity.Name
+	path := resourcePath(e)
+
+	// --- Validate: host entity has fields (PAT-ATT-001) ---
+	if len(ctx.Entity.Fields) == 0 {
+		return capir.EntityCapabilities{}, patternDiagnostic("attachment", e, "PAT-ATT-001",
+			"attachment requires host entity to have at least one field")
+	}
+
+	// --- Validate: storage_backend (PAT-ATT-002) ---
+	storageBackend := cfg.StorageBackend
+	if storageBackend == "" {
+		storageBackend = "local"
+	}
+	if !allowedStorageBackends[storageBackend] {
+		return capir.EntityCapabilities{}, patternDiagnostic("attachment", e, "PAT-ATT-002",
+			fmt.Sprintf("attachment storage_backend %q is not one of local|s3|oss", cfg.StorageBackend))
+	}
+
+	// --- Validate: max_file_size_bytes >= 1KB (PAT-ATT-003) ---
+	maxFileSize := int64(defaultMaxFileSize)
+	if cfg.MaxFileSizeBytes != nil {
+		maxFileSize = *cfg.MaxFileSizeBytes
+		if maxFileSize < 1024 {
+			return capir.EntityCapabilities{}, patternDiagnostic("attachment", e, "PAT-ATT-003",
+				fmt.Sprintf("attachment max_file_size_bytes %d must be >= 1KB (1024 bytes)", maxFileSize))
+		}
+	}
+
+	// --- Default file_types ---
+	fileTypes := cfg.FileTypes
+	if len(fileTypes) == 0 {
+		fileTypes = defaultFileTypes
+	}
+
+	// --- Endpoint construction ---
+	attachmentsPath := "/" + path + "/attachments"
+
+	endpoints := []capir.EndpointCap{
+		{
+			Resource:  "attachments",
+			Style:     "rest_resource",
+			Path:      attachmentsPath,
+			Parameter: "id",
+			Actions:   []string{"POST"}, // upload
+		},
+		{
+			Resource:  "attachment",
+			Style:     "rest_resource",
+			Path:      attachmentsPath + "/:id",
+			Parameter: "id",
+			Actions:   []string{"GET"}, // download
+		},
+		{
+			Resource:  "attachment_preview",
+			Style:     "rest_resource",
+			Path:      attachmentsPath + "/:id/preview",
+			Parameter: "id",
+			Actions:   []string{"GET"}, // preview
+		},
+	}
+
+	// --- Query intents ---
+	queryIntents := []string{"file_supported"}
+	if cfg.ThumbnailGeneration.Enabled {
+		queryIntents = append(queryIntents, "thumbnail_generation_enabled")
+	}
+	if cfg.VirusScan.Enabled {
+		queryIntents = append(queryIntents, "virus_scan_enabled")
+	}
+
+	return capir.EntityCapabilities{
+		Entity:         e,
+		Patterns:       []string{"attachment"},
+		Endpoints:      endpoints,
+		QueryIntents:   queryIntents,
+	}, nil
+}
+
+// validateFileTypes validates that MIME type allowlist entries contain '/'.
+func validateFileTypes(fileTypes []string) error {
+	for _, ft := range fileTypes {
+		if !strings.Contains(ft, "/") {
+			return fmt.Errorf("invalid MIME type %q: must contain '/'", ft)
+		}
+	}
+	return nil
+}

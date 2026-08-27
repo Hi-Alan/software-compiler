@@ -1,42 +1,160 @@
-# Interaction Pattern (proposal-grade: loader 未实现)
-# 组件间影响（非页面壳）。每个 Interaction Pattern 必对应 ≥1 个 template overlay。
-# 与 internal/pattern/interaction.go（权限 guard）无关 —— 后者是 capability 非单调交互。
-# 详见 RFC-0011 §5。
+# Interaction Pattern — conditionally reveal/hide a target component when a
+# source component satisfies an expression.
+# Each Interaction Pattern MUST have ≥1 overlay implementation:
+#   templates/<target>/overlays/interaction/conditional-reveal/
+# See docs/patterns/INTERACTION.md §9.1 for the complete taxonomy of interaction
+# kinds (reveal/hide/editable).
+
+__metadata:
+  name: conditional-reveal
+  status: specified-draft
+  version: "0.1.0-draft"
+  created_at: "2026-08-26"
+  author: pattern-engine
+  description: >-
+    A minimal interaction pattern that reveals (or hides) a target component
+    when an expression referencing BIR fields on the source component evaluates
+    to true. The single `condition` slot defines the governing expression.
+    Each instance must be backed by ≥1 overlay template implementation.
 
 spec_version: "0.1"
 name: conditional-reveal
 version: "0.1.0-draft"
 status: specified-draft
-category: interaction          # 不在 POEA 六族（INTERACTION.md §10）
-level: group                   # field | group | page —— 适用级别
+category: interaction
+level: group           # field | group | page
+normative_status: level-2-proposed
+evidence_strength: weak   # proposal-grade; loader not yet implemented
 
 intent: >-
-  当 source 组件满足条件时，显示/隐藏 target 组件（显隐/可编辑类，INTERACTION.md §9.1）。
+  When the source component satisfies a condition expression, reveal or hide
+  the target component. This is an interaction-kind "reveal" per INTERACTION.md §9.1.
 
-params:
-  condition:                   # 引用 BIR 字段的表达式，展开后解析
+# ---------------------------------------------------------------------------
+# Slots
+# ---------------------------------------------------------------------------
+# Flat key → slot definition (params-style). Each slot has:
+#   name, kind, type, required, description.
+slots:
+  - name: condition
+    kind: expression
     type: string
+    required: true
+    description: >-
+      A boolean expression referencing fields in the Business IR (BIR).
+      Only BIR field paths are supported (e.g. `host.type`, `customer.vip_level`).
+      Template variables, runtime functions, or external API calls are NOT allowed.
+      If the expression references a field that does not exist in the source entity
+      at expansion time, the loader emits diagnostic PAT-004 (severity: error).
     example: "host.type == 'vip'"
 
-effect:
-  kind: reveal                 # 复用 INTERACTION.md §9.1 封闭枚举之一
-  source: <component>          # 触发组件（字段/分组）
-  target: <component>          # 受影响组件
-  # condition 见 params；Effect 描述"source 满足条件 → 对 target 施加 reveal/hide"
+# Legacy alias — deprecated, kept for back-compat during transition.
+params:
+  condition:
+    type: string
+    required: true
+    description: >-
+      Alias for `slots[0].condition`. Deprecated; use `slots` format directly.
+    example: "host.type == 'vip'"
 
-# 每个 interaction 必对应 ≥1 overlay（实现具体组件行为）：
-#   templates/<target>/overlays/interaction/conditional-reveal/
-# 与现有 templates/laravel/{skeleton,overlays} overlay 机制对齐。
+# ---------------------------------------------------------------------------
+# Effect
+# ---------------------------------------------------------------------------
+effect:
+  kind: reveal                       # one of INTERACTION.md §9.1 enum
+  source_pattern_slot: condition     # which slot drives the effect
+  behavior: >-
+    When the `condition` expression evaluates to true on the source component,
+    apply the reveal action (show target) to the target component.
+    False evaluation leaves target in its default visibility state.
+  source_placeholder: "<component>"   # resolved at expand from BIR entity context
+  target_placeholder: "<component>"  # resolved at expand from BIR entity context
+
+# Overlay template path — contains a <target> placeholder resolved at expansion
+# from the target component's type. Each interaction MUST have ≥1 overlay.
 overlay: templates/<target>/overlays/interaction/conditional-reveal/
 
-# 在 Presentation 中的使用（PS 视图字段/分组组件上）：
-#
-# views:
-#   - id: customer.form.default
-#     kind: form
-#     groups:
-#       - id: vip_section
-#         fields: [vip_level, vip_note]
-#         interaction: conditional-reveal
-#         interaction_params:
-#           condition: "customer.type == 'vip'"
+# ---------------------------------------------------------------------------
+# Constraints
+# ---------------------------------------------------------------------------
+constraints:
+  - code: PAT-004
+    severity: error
+    description: >-
+      The `condition` expression MUST only reference fields that exist in the
+      source entity's BIR definition. If a referenced field is missing at
+      expansion, emit an error and halt expansion for this pattern instance.
+  - code: PAT-005
+    severity: error
+    description: >-
+      At least one overlay template MUST exist under the resolved `overlay` path.
+      If no overlay files are found, emit an error — a reveal interaction without
+      an overlay has no runtime implementation.
+  - code: PAT-006
+    severity: warning
+    description: >-
+      The `condition` expression should be stateless (no side effects). Side-effect
+      expressions may cause unpredictable UI behavior and are discouraged.
+
+requires: []           # conditional-reveal has no cross-pattern dependencies
+
+# ---------------------------------------------------------------------------
+# Diagnostics
+# ---------------------------------------------------------------------------
+diagnostics:
+  - code: PAT-001
+    severity: error
+    condition: pattern_name_not_registered
+  - code: PAT-004
+    severity: error
+    condition: condition_references_nonexistent_bir_field
+
+# ---------------------------------------------------------------------------
+# Cross-references
+# ---------------------------------------------------------------------------
+depends_on: []           # no hard dependencies
+
+uses:
+  - pattern: INTERACTION
+    section: "§9.1"
+    description: >-
+      The reveal/hide/editable interaction taxonomy that defines the `effect.kind`
+      enum and overlay conventions. This pattern is one instance of that taxonomy.
+
+unspecified:
+  expression_language:
+    reason: >-
+      Full expression language spec (operators, functions, types) deferred to
+      a future RFC. Currently only supports simple equality / inequality checks
+      on BIR fields.
+  runtime_binding:
+    reason: >-
+      Runtime overlay binding mechanism (how overlays are wired into the final
+      presentation) is Target-dependent and not yet standardized.
+
+# ---------------------------------------------------------------------------
+# Examples
+# ---------------------------------------------------------------------------
+examples:
+  - name: vip_section_reveal
+    description: >-
+      Reveal a VIP-only section in a customer form when customer.type equals 'vip'.
+    instance:
+      slots:
+        condition: "customer.type == 'vip'"
+      effect:
+        kind: reveal
+        source_placeholder: fields.vip_trigger_field
+        target_placeholder: groups.vip_section
+    overlay_resolved: >-
+      templates/<target>/overlays/interaction/conditional-reveal/
+    usage_in_presentation: |
+      views:
+        - id: customer.form.default
+          kind: form
+          groups:
+            - id: vip_section
+              fields: [vip_level, vip_note]
+              interaction: conditional-reveal
+              interaction_params:
+                condition: "customer.type == 'vip'"

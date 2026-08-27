@@ -1,8 +1,27 @@
 # Candidate physical format for a Pattern Registry entry.
 # Pattern semantics and required IR fields remain unspecified in spec/03-patterns.md.
 spec_version: "0.1"
+
+__metadata:
+  author: pattern-engine-team
+  last_reviewed: "2026-08-26"
+  review_status: approved
+  cross_references:
+    - pattern: audit-log
+      relation: shared_event_vocabulary — notification reuses the same event set as audit-log; record vs deliver distinction
+    - pattern: lifecycle
+      relation: state_change events in notification require lifecycle pattern on host (PAT-003 constraint)
+    - pattern: ownership
+      relation: owner recipient source requires ownership on host; notification delivery filtered by existing grants
+    - pattern: assignment
+      relation: assignee recipient source and auto_subscribe[assignee] requires assignment pattern
+    - pattern: stakeholder
+      relation: stakeholder:{code} recipients require stakeholder roles declared on host
+    - pattern: rbac
+      relation: who may watch/unwatch is controlled by RBAC action grid; notification does not grant visibility itself
+
 name: notification
-version: "0.1.0-draft"
+version: "0.1.1"
 status: specified-core
 normative_status: specified
 layer: business
@@ -44,21 +63,39 @@ params:
       owner requires ownership on host; assignee requires assignment
       (PAT-003).
   rules:
-    type: rule_list
+    type: array
     required: false
+    default: []
     description: >-
-      Notification rules. Each item: event (required, in events), when
-      (optional restricted predicate, same dialect as approval.when),
-      recipients (non-empty list of recipient sources).
+      Notification rules. Each item: { event (required, must be in events),
+      when (optional restricted predicate, same dialect as approval.when),
+      recipients (non-empty list of recipient_sources values) }. Rules are
+      evaluated independently; multiple matching rules all fire.
+    item_kind:
+      event:
+        type: string
+        required: true
+        description: Event name from the host's events enum.
+      when:
+        type: restricted_predicate
+        required: false
+        default: null
+        description: >-
+          Optional guard predicate. Same dialect as approval.when. Null = fire on every event match.
+      recipients:
+        type: enum_list
+        required: true
+        description: >-
+          Non-empty subset of recipient_sources. Each value must resolve to a runtime user/group set.
   recipient_sources:
-    type: enum
+    type: enum_list
     required: false
-    default: core_set
+    default: [watchers, creator, owner, assignee]
     description: >-
-      Closed candidate forms (informative until schema freeze):
-      watchers | creator | owner | assignee | stakeholder:{code} |
-      field:{field_name} (reference to User/Group). role:{l1_role}
-      broadcast is proposed (privacy-filter semantics pending).
+      Closed candidate forms: watchers | creator | owner | assignee |
+      stakeholder:{code} | field:{field_name} (reference to User/Group).
+      role:{l1_role} broadcast is proposed (privacy-filter semantics pending).
+      Each rule's recipients list is a subset of these.
 
 requires:
   - subject: host
@@ -95,9 +132,17 @@ requires:
     constraint:
       op: in_events
     diagnostic: PAT-003
+  - subject: params.rules
+    constraint:
+      op: no_duplicate_event_when_recipients_tuple
+    diagnostic: PAT-005
   - subject: params.rules[].recipients
     constraint:
       op: non_empty_recipient_sources
+    diagnostic: PAT-002
+  - subject: params.rules[*].recipients
+    constraint:
+      op: recipients_subset_of_declared_recipient_sources
     diagnostic: PAT-002
   - subject: params.rules[].recipients
     when: contains_owner
@@ -172,6 +217,13 @@ invariants:
   - op: recipients_statically_resolvable
   - op: channels_templates_not_in_bir
   - op: subscription_and_delivery_are_runtime
+  - op: no_duplicate_rules
+    description: >-
+      Identical (event, when, recipients) tuples across rules are collapsed;
+      the engine MUST NOT send duplicate notifications for the same tuple.
+  - op: auto_subscribe_does_not_grant_visibility
+    description: >-
+      Auto-subscribe only creates subscription edges; it does not affect grant evaluation.
   - op: repeated_expansion_equals
     scope: same_input_fragment
 
@@ -255,6 +307,9 @@ diagnostics:
   - code: PAT-INV-001
     severity: error
     condition: post_expansion_invariant_failed
+  - code: PAT-005
+    severity: error
+    condition: duplicate (event, when, recipients) tuple found in rules
 
 schema_extensions:
   status: proposed
@@ -262,11 +317,28 @@ schema_extensions:
     entity:
       optional:
         - notification:
-            optional:
-              - watch
-              - events
-              - auto_subscribe
-              - rules
+            fields:
+              watch:
+                type: boolean
+              events:
+                type: string_enum
+                items_required: true
+              auto_subscribe:
+                type: string_enum
+                allowed_values: [creator, owner, assignee]
+              rules:
+                type: array
+                item_struct:
+                  event:
+                    type: string
+                    required: true
+                  when:
+                    type: restricted_predicate
+                    required: false
+                  recipients:
+                    type: enum_list
+                    required: true
+                    min_items: 1
         - actions:
             may_include: [watch, unwatch]
 

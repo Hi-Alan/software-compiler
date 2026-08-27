@@ -233,7 +233,7 @@ default_event_matrix:
       journal: required
     consume:
       on_hand_src: "-q"
-      reserved_mfg: "-q_if_present"
+      reserved: "-q_on_consume_mfg_if_reserved"
       available: "="
       journal: required
     reverse_hard:
@@ -296,7 +296,8 @@ invariants:
       symmetric, PAT-002). Virtual-location net policy parameterized.
   - id: I5
     op: forbid_unregistered_event_type_bucket_write
-  - op: reverse_hard_entries_must_carry_reversal_link
+  - id: I6
+    op: reverse_hard_entries_must_carry_reversal_link
   - op: does_not_add_return_event_word
     note: >-
       Returns are receive/issue with direction + runtime origin back-link;

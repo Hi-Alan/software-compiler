@@ -1,0 +1,526 @@
+# Candidate physical format for a Pattern Registry entry.
+# The registry loader and distribution mechanism are not implemented yet.
+__metadata:
+  category: data
+  conformance_level: optional
+  created_at: "2026-08-27"
+  description: >-
+    Data pattern providing filtered list, advanced search, saved queries (views),
+    sorting, and pagination capabilities on a host entity. Replaces the basic
+    crud.list capability with structured filter/sort/pagination semantics.
+  evidence_strength: weak
+  layer: business
+  name: search
+  normative_status: level-2-proposed
+  rfc: docs/rfcs/RFC-0014-search-pattern.md
+  status: proposal-draft
+  version: "0.1.0-draft"
+
+spec_version: "0.2"
+layer: business
+category: data
+
+intent: >-
+  Give a host entity full search capability surface including tiered filtering
+  (simple conditions → advanced expression), explicit sort ordering, pagination
+  (cursor or offset mode), and saved queries (named filter+sort bundles with
+  visibility control). This pattern composes crud but goes beyond its basic
+  list intent — it is the canonical source for search semantics on entities
+  that need more filtering than an exact-id lookup.
+
+params:
+  host:
+    kind: entity
+    required: true
+    type: entity_name
+    description: >-
+      The host entity to which search capability is attached. Must already be
+      subject of a crud-pattern for the list action to resolve. All filter and
+      sort fields MUST exist on this entity's schema.
+
+  mode:
+    default: tiered
+    kind: enum
+    required: false
+    type: string_enum
+    description: >-
+      Search capability granularity. "tiered" enables both simple (key-value)
+      and advanced (expression) modes; "simple-only" limits filter to single
+      key-value equality checks (simpler UI/UX but no compound conditions).
+
+  fields:
+    kind: field_name_list
+    required: false
+    type: field_list
+    default: []
+    description: >-
+      Explicit enumeration of fields participating in search. When empty,
+      defaults to host.list_columns if defined, or all string fields otherwise.
+      Excludes internal/auto-injected fields (_version, _deleted_at).
+
+  filter_operators:
+    kind: operator_list
+    required: false
+    type: operator_enum_list
+    default: [eq, neq, gt, lt, gte, lte, contains, starts_with, ends_with]
+    description: >-
+      Allowed comparison operators for simple-mode conditions. Each entry is a
+      single keyword from the operator vocabulary; advanced expressions may use
+      additional operators not listed here (and are validated separately).
+
+  pagination_mode:
+    default: offset
+    kind: enum
+    required: false
+    type: string_enum
+    description: >-
+      Pagination strategy. "offset" uses page/limit with total_count response;
+      "cursor" uses opaque cursor tokens with no total count guarantee (better
+      for large datasets and real-time data). Mutually exclusive with saved_views:
+      offset → supports saved view bookmarks; cursor → not bookmarkable.
+
+  max_page_size:
+    kind: integer
+    required: false
+    type: positive_integer
+    default: 100
+    description: >-
+      Hard ceiling on items returned per page. Prevents runaway results from
+      large filter scope + small sort granularity. Target must enforce at runtime.
+
+# Saved Views (named queries):
+saved_views:
+  enabled: true
+  kinds:
+    - name: saved_view
+      kind: object
+      required: false
+      type: saved_view_def
+      description: >-
+        Named filter+sort bundle that can be shared across users. Each saved view
+        has a visibility scope controlling who can see/run it.
+
+  fields:
+    - name: name
+      kind: string
+      required: true
+      type: string
+      description: >-
+        Human-readable display name for the saved view. Unique per host entity,
+        scoped to the current access context (user/tenant).
+    - name: visibility
+      kind: enum
+      required: false
+      type: visibility_enum
+      default: private
+      description: >-
+        Visibility scope: "private" (only creator), "shared" (collaborators only,
+        defined by relationship), "public" (anyone with read access to host entity).
+    - name: filter
+      kind: expression
+      required: true
+      type: tier_1_expression
+      description: >-
+        The saved view's filter definition, stored as a resolved tier-1 expression.
+        Must reference only fields in params.fields of the parent search pattern.
+    - name: sort_by
+      kind: sort_order_array
+      required: false
+      type: sort_definition_list
+      description: >-
+        Default sort ordering for this saved view. Overrides entity-level defaults.
+
+  proposed_fields:
+    - name: icon
+      kind: string
+      required: false
+      type: string
+      status: proposed
+      description: >-
+        Optional custom icon/emoji for the saved view in UI toolbars. Target-dependent.
+    - name: share_link
+      kind: boolean
+      required: false
+      type: boolean
+      default: false
+      status: proposed
+      description: >-
+        Whether this shared saved view can be accessed via a public link (beyond
+        authenticated user context). Requires token-based access control when enabled.
+
+  proposed_constraints:
+    - name: saved_view_unique_name
+      status: proposed
+      description: >-
+        Name must be unique within the host-entity + visibility-scope boundary.
+        Duplicate detection is Target responsibility; this constraint documents
+        the invariant for loader validation.
+
+slots:
+  - name: filter_slots
+    kind: object
+    required: false
+    type: filter_slot_def
+    description: >-
+      Structured definition of individual field-level filter slots. Each slot
+      defines which operators are permitted on a particular host entity field,
+      overriding the global filter_operators list for that specific field.
+    fields:
+      - name: field_name
+        kind: string
+        required: true
+        type: field_name
+        description: Name of the host entity field this slot applies to.
+      - name: allowed_operators
+        kind: operator_list
+        required: false
+        type: operator_enum_list
+        default: params.filter_operators
+        description: >-
+          Sub-list of filter_operators permitted on this specific field. When
+          omitted, defaults to the global filter_operators list. Used for fields
+          that need restricted operators (e.g., boolean fields only allow eq/neq).
+
+  - name: sort_slots
+    kind: object
+    required: false
+    type: sort_slot_def
+    description: >-
+      Structured definition of sort constraints per field. Defines which fields
+      can be sorted, in which directions, and whether multi-column sort is allowed.
+    fields:
+      - name: field_name
+        kind: string
+        required: true
+        type: field_name
+        description: Name of the host entity field this slot applies to.
+      - name: allowed_directions
+        kind: direction_list
+        required: false
+        type: direction_enum_list
+        default: [asc, desc]
+        description: >-
+          Allowed sort directions for this field. Single-direction fields are used
+          for immutable timestamps (default asc) or numeric ID sequences (default desc).
+
+constraints:
+  - code: SRCH-MODE-PAGINATION
+    severity: error
+    description: >-
+      pagination_mode is orthogonal to mode. Either mode can compose with cursor
+      or offset pagination, but only one value of each slot may be active per
+      pattern instance on a given host entity. Cross-pattern composition (e.g.,
+      search composes with import-export's match_on) must not introduce parallel
+      pagination modes that could conflict at runtime.
+
+  - code: SRCH-FIELD-EXISTENCE
+    severity: error
+    description: >-
+      All fields in params.fields, filter_slots[*].field_name, and save view
+      filter expressions MUST be declared on the host entity's schema. A loader
+      validation MUST emit PAT-SRCH-001 for any unresolvable field reference.
+
+  - code: SRCH-SAVED-VIEWS-COMPOSE
+    severity: warning
+    description: >-
+      saved_views require pagination_mode=offset (cursor mode does not support
+      bookmarkable page positions). If pagination_mode is cursor and saved_views
+      is enabled, emit PAT-SRCH-WARN-001 to indicate the feature interaction gap.
+
+  - code: SRCH-COMPATIBILITY-CRUD
+    severity: error
+    description: >-
+      search pattern MUST compose with crud pattern on the same host. When both
+      patterns are present, CRUD's list action is REMAPPED to use search pattern's
+      filter/sort/pagination semantics instead of its bare list endpoint definition.
+
+requires:
+  - subject: host
+    kind: entity
+    constraint:
+      path: fields
+      op: min_items
+      value: 1
+    diagnostic: PAT-SRCH-001
+  - subject: host
+    kind: pattern_composition
+    constraint:
+      path: patterns.crud
+      op: is_present
+      value: true
+    description: >-
+      Host entity MUST have a crud-pattern instance; search extends the list action
+      inherited from CRUD. Without a crud base, there is no list endpoint to extend.
+    diagnostic: PAT-SRCH-002
+
+render_touches:
+  actions: [list]
+  page_kinds: [list]
+  query_intents:
+    filterable: boolean
+    sortable: boolean
+    searchable: boolean
+    paginated: boolean
+    has_saved_views: boolean
+  validation_kinds:
+    - field_exists_on_host_schema (PAT-SRCH-001)
+    - crud_composition_required (PAT-SRCH-002)
+    - filter_operator_valid (PAT-SRCH-003)
+    - pagination_mode_consistent (PAT-SRCH-WARN-001)
+
+expansion:
+  input: business_ir.entity
+  output: capability_ir.entity
+  deterministic: true
+  idempotence_scope: same_input_fragment
+  naming:
+    resource_path: pluralize(snance_case(host.name))
+    api_id: "search.{resource_path}"
+    saved_view_api_id: "saved_view_{resource_path}_v1"
+    list_route: /{resource_path}
+    list_api_id: api_id
+    search_route: /{resource_path}/search
+    saved_views_route: /{resource_path}/saved-views
+  operations:
+    - op: validate_host_entity_filter_fields_exist
+      condition: params.fields.length > 0 || saved_views.enabled
+      diagnostic: PAT-SRCH-001
+
+    - op: map_crud_list_to_search
+      from: crud.list.action
+      to: capability_ir.search.list_remap
+      description: >-
+        When search composes with crud, REMAP the CRUD list endpoint to delegate
+        to search pattern's filter/sort/pagination expansion output.
+
+    - op: inject_search_endpoint
+      resource: host.name
+      style: rest_resource (or graph_ql_endpoint if graphql_layer is present)
+      path: search_route
+      method: POST
+      actions: [search_list]
+      query_params:
+        filter: tier_1_expression_or_advanced_ast
+        sort_by: sort_definition_list
+        pagination_mode: offset | cursor
+        page_size: positive_integer <= max_page_size
+
+    - op: inject_saved_views_endpoints
+      condition: saved_views.enabled == true
+      resource: host.name
+      actions: [list_saved_views, create_saved_view, update_saved_view, delete_saved_view, run_saved_view]
+      route_prefix: saved_views_route
+
+invariants:
+  - id: I1
+    name: filter_fields_exist_on_host_schema
+    condition: >-
+      Every field_name in params.fields AND in each saved_view.filter expression
+      MUST resolve to a declared field on the host entity schema. Any unresolved
+      reference triggers PAT-SRCH-001 error and blocks expansion.
+
+  - id: I2
+    name: operator_subset_of_filter_operators_list
+    condition: >-
+      For each filter slot, its allowed_operators MUST be a subset of the global
+      params.filter_operators list. No individual field may introduce operators
+      that are not already declared globally.
+
+  - id: I3
+    name: sort_directions_valid_per_field
+    condition: >-
+      For each sort slot, its allowed_directions MUST be a non-empty subset of
+      [asc, desc]. At least one direction is required per sortable field.
+
+  - id: I4
+    name: saved_view_filter_is_tier_1_or_advanced_ast
+    condition: >-
+      Each saved_view.filter expression MUST conform to tier_1 syntax (simple
+      condition) OR the reserved tier_2/3 syntax that will be defined in a future
+      RFC. Current loader only validates tier_1 expressions.
+
+  - id: I5
+    name: pagination_mode_consistent_with_saved_views_bookmarkability
+    condition: >-
+      If saved_views is enabled AND pagination_mode=cursor, emit warning
+      PAT-SRCH-WARN-001 noting that cursor pagination does not support bookmarkable
+      page positions. Saved views may still function as filter+sort bundles but
+      will lose the page offset preservation behavior.
+
+  - id: I6
+    name: expanded_list_endpoint_delegated_from_crud
+    condition: >-
+      When search composes with crud on the same host entity, the resulting
+      capability_ir must contain a single list endpoint whose body delegates to
+      search pattern's expansion output (filter + sort + pagination), not to
+      crud's bare list definition.
+
+# Cross-references to dependent / co-dependent patterns.
+depends_on:
+  - pattern: crud
+    kind: composition
+    required: true
+    description: >-
+      Search MUST have a parent CRUD pattern on the same host entity. The search
+      pattern remaps CRUD's list action to use its own filter/sort/pagination
+      expansion output. This is a strong compositional dependency.
+
+related_patterns:
+  - pattern: field-security
+    relation: constrains
+    description: >-
+      Search pattern MUST respect field-level security (field-security) masks and
+      exclusions. Fields with storage=somewhere or searchable=false may not appear
+      in search results regardless of filter definitions.
+
+  - pattern: lifecycle
+    relation: constrained_by
+    description: >-
+      When the host entity has a lifecycle, soft-delete records are excluded from
+      search results by default (implicit filter on _deleted_at is null). This is
+      managed by crud-behaviors but documented here for completeness.
+
+  - pattern: lookup
+    relation: references_field_types
+    description: >-
+      If params.fields includes fields that reference lookup entities, the search
+      endpoint may optionally support dereferenced display values (via the lookup
+      pattern's display_field slot). Target decides whether to eagerly resolve or
+      return foreign keys.
+
+  - pattern: import-export
+    relation: uses_search_endpoint_as_source
+    description: >-
+      When import-export pattern is composed on the same host, its export action
+      may optionally use the search endpoint as a data source (exporting only the
+      subset matching a given filter + sort). The match_on parameter of import-export
+      is orthogonal to search but operates on the same filtered result set.
+
+  - pattern: notification
+    relation: shares_saved_views_visibility_model
+    description: >-
+      Saved views' visibility model (private/shared/public) may optionally sync
+      with notification's auto_subscribe mechanism. When a user creates a saved
+      view, they may optionally subscribe to state_change notifications matching
+      that view's filter.
+
+diagnostics:
+  - code: PAT-SRCH-001
+    severity: error
+    condition: >-
+      field_in_params_or_filter_not_found_on_host_schema
+    description: >-
+      A field referenced in params.fields, a saved_view filter expression, or a
+      filter_slot.field_name does not exist on the host entity schema. Expansion
+      is blocked until all field references are valid.
+
+  - code: PAT-SRCH-002
+    severity: error
+    condition: crud_pattern_missing_on_host
+    description: >-
+      Host entity does not have a crud-pattern instance. Search requires a CRUD
+      base to provide the list action that it extends. Register a crud pattern
+      first.
+
+  - code: PAT-SRCH-003
+    severity: error
+    condition: filter_operator_not_in_allowed_list
+    description: >-
+      A filter operation referenced in an expression or a saved_view uses an
+      operator keyword not present in params.filter_operators or the field-specific
+      allowed_operators list.
+
+  - code: PAT-SRCH-WARN-001
+    severity: warning
+    condition: saved_views_enabled_with_cursor_pagination
+    description: >-
+      Saved views coexist with cursor pagination mode, which does not support
+      bookmarkable page positions. Saved views will still function but lose the
+      page offset preservation behavior inherent to offset pagination.
+
+  - code: PAT-SRCH-WARN-002
+    severity: warning
+    condition: >-
+      params.fields_empty_and_no_default_columns_defined_on_host_entity
+    description: >-
+      No filter fields specified and host entity has no list_columns defined. The
+      search endpoint will expose a filterable surface with zero fields — likely a
+      misconfiguration unless the user intends to use saved views exclusively as
+      their sole interaction mechanism.
+
+examples:
+  - name: product_search_basic
+    description: >-
+      Basic tiered search on Product entity with simple filter operators and
+      offset pagination. No saved views enabled in this minimal example.
+    host:
+      name: Product
+      label: Product Catalog
+      fields:
+        - { name: sku, type: string, required: true }
+        - { name: name, type: string, required: true }
+        - { name: price, type: decimal }
+        - { name: status, type: enum, enum_values: [active, inactive] }
+        - { name: created_at, type: timestamp }
+        - { name: category_id, type: foreign_key, ref_entity: Category }
+      list_columns: [sku, name, price, status, category_id]
+    params:
+      mode: tiered
+      fields: [sku, name, price, status, category_id]
+      filter_operators: [eq, neq, contains, starts_with]
+      pagination_mode: offset
+      max_page_size: 50
+    instance:
+      name: search
+      params:
+        mode: tiered
+        fields: [sku, name, price]
+        pagination_mode: offset
+        max_page_size: 50
+    expected:
+      expanded_list_endpoint: POST /products/search
+      query_params_schema:
+        filter: { sku: { op: "contains", value: "ABC" } }
+        sort_by: [name, desc]
+        pagination: { page: 1, page_size: 20 }
+      action_remapped_from_crud: list → uses this search endpoint body
+
+  - name: order_search_with_saved_views
+    description: >-
+      Advanced example on Order entity with saved views enabled. Demonstrates
+      field-specific operator restrictions (status only allows eq/neq) and
+      sort constraints (created_at defaults to desc-only).
+    host:
+      name: Order
+      label: Orders
+      fields:
+        - { name: order_no, type: string }
+        - { name: customer_name, type: string }
+        - { name: amount, type: decimal }
+        - { name: status, type: enum, enum_values: [draft, confirmed, shipped, delivered] }
+        - { name: created_at, type: timestamp }
+        - { name: shipped_at, type: timestamp }
+      list_columns: [order_no, customer_name, amount, status, created_at]
+    saved_views:
+      enabled: true
+      view_definitions:
+        - name: Pending Orders
+          visibility: public
+          filter: { status: { op: "eq", value: "draft" } }
+          sort_by: [created_at, desc]
+        - name: High Value Orders
+          visibility: shared
+          filter: { amount: { op: "gte", value: 10000 } }
+          sort_by: [amount, desc]
+    params:
+      mode: tiered
+      fields: [order_no, customer_name, amount, status, created_at]
+      pagination_mode: |
+        offset
+        (Note: cursor mode incompatible with saved_view bookmarks.)
+      max_page_size: 100
+    filter_slots:
+      - field_name: status
+        allowed_operators: [eq, neq]  # restricted subset of global
+      - field_name: created_at
+        allowed_operators: [gte, lte]   # date ranges only
