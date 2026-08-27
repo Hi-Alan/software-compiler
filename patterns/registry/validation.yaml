@@ -8,7 +8,10 @@ __metadata:
     range checks (min/max/exclusive), format patterns (regex-style), cross-field dependency rules,
     and enum membership. This pattern complements CRUD by adding domain-specific correctness
     guarantees that go beyond the basic CRUD structure definition. It is orthogonal to field-security,
-    lifecycle guards, and crud-behaviors.
+    lifecycle guards, and crud-behaviors. 2026-08-27 review 确认: 规则最终投影为 kernel
+    Constraint（kind: validation/unique + CEL expression, 见 spec/02-kernel.md §2.6, conformance
+    quote-to-cash 已用 `kind: validation` + expression 承载 `qty > 0`）; 本 pattern 提供 kernel
+    裸约束之上的结构化价值, 保留。详见 intent。
   evidence_strength: weak
   layer: business
   name: validation
@@ -29,6 +32,24 @@ intent: >-
   operation is rolled back and a structured error response is returned containing which rule
   fired and what value caused it to fail. This pattern does NOT define CRUD page UI fields;
   it only defines backend correctness constraints.
+
+  ## 与 kernel Constraint 的关系（2026-08-27 确认）
+
+  本 pattern 的五类规则在表达力上均可由 kernel Constraint 等价表达：
+  `unique_constraint` ⇔ `constraint_kind: unique`；`range_check` / `format_pattern` /
+  `cross_field_dependency` / `enum_check` ⇔ `constraint_kind: validation` + CEL expression
+  （conformance quote-to-cash 已以 `kind: validation, target: qty, expression: "qty > 0"`
+  形式实际使用 kernel 载体）。**因此本 pattern 不重复定义 kernel 约束原语，而是 kernel
+  Constraint 的"结构化声明层"**，提供裸表达式没有的工程价值：
+
+  1. 规则命名与 severity（error/warn），支撑结构化错误响应与审计日志；
+  2. 确定性触发顺序（拓扑排序，I1），避免交叉字段规则的竞态；
+  3. 与 field-security 的显式交互（skip_invisible / enforce_before_mask），kernel 裸约束无此语义；
+  4. 诊断码（PAT-VAL-001..004 / WARN-001..002）与 regex/范围/枚举的编译期静态校验。
+
+  迁移约定：kernel 约束原语细则若在后续规范版本落地（02-kernel.md §2.6 当前标注
+  "复合唯一、校验规则、invariant 待 Level 2"），本 pattern 的规则定义仍保持为权威的
+  结构化入口，投影层负责将其下沉为 kernel Constraint；本 pattern 不因 kernel 落地而删除。
 
 params:
   host:
@@ -159,7 +180,8 @@ invariants:
     name: validation_does_not_grant_access
     condition: >-
       Validation pattern MUST NOT inject any record-level or field-level access grants (monotone_or expansion).
-      Like pagination, it is purely a content-correctness concern layered on top of whatever access pattern
+      Like list pagination (see crud proposed_params.pagination), it is purely a content-correctness
+      concern layered on top of whatever access pattern
       (ownership, rbac, org-scope, sharing) controls the underlying data selection.
 
 # Cross-references to dependent / co-dependent patterns.

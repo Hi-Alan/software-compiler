@@ -155,7 +155,6 @@ func DefaultRegistry() *Registry {
 	// cross-check (P1/N1-N4). Previously implemented but unregistered → BIR PAT-001.
 	r.Register(TreePattern{})          // P2: full hierarchy projection; test coverage 10/10.
 	r.Register(AttachmentPattern{})    // file/attachment management — upload, download, preview.
-	r.Register(PaginationPattern{})    // list-pagination capabilities (cursor/offset modes).
 	r.Register(ValidationPattern{})    // data-validation on CRUD entities.
 	r.Register(WebhookPattern{})       // webhook dispatch for any entity.
 	r.Register(ReportingPattern{})     // reporting/analytics: metrics/dimensions/filters.

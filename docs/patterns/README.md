@@ -36,7 +36,6 @@ executable:
   - notification
   - org-scope
   - ownership
-  - pagination
   - permission-propagation
   - rbac
   - reporting

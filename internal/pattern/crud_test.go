@@ -94,7 +94,7 @@ func TestRegistryKnownNames(t *testing.T) {
 	want := []string{
 		"approval", "attachment", "audit-log", "crud", "crud-behaviors", "document-flow", "field-security",
 		"import-export", "ledger", "lifecycle", "lookup", "master-detail",
-		"multi-company", "notification", "org-scope", "ownership", "pagination", "permission-propagation", "rbac",
+		"multi-company", "notification", "org-scope", "ownership", "permission-propagation", "rbac",
 		"reporting", "search", "sequence", "snapshot", "tree", "validation", "webhook",
 	}
 	if len(names) != len(want) {

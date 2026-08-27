@@ -78,6 +78,11 @@ params:
       "cursor" uses opaque cursor tokens with no total count guarantee (better
       for large datasets and real-time data). Mutually exclusive with saved_views:
       offset → supports saved view bookmarks; cursor → not bookmarkable.
+      Cursor 细化契约（原独立 pagination pattern 并入，2026-08-27）：mode=cursor
+      时必须保证最终排序键稳定（显式 sort 或回退主键）以防分页循环；cursor token
+      过期时间建议区间 [60, 86400] 秒，过期返回 HTTP 410 Gone 并附当前偏移以便
+      续读。max_page_size 为硬上限，超限 MUST 返回 HTTP 400。纯 CRUD list 的
+      默认分页基线见 crud pattern 的 proposed_params.pagination（offset/20/500）。
 
   max_page_size:
     kind: integer
