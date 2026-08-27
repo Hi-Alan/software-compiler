@@ -2,7 +2,7 @@
 
 > **Status:** Working notes（非规范）  
 > **目的:** 说明入库核对表七列的含义、写法纪律与完整示例，供撰写/审阅 [`docs/patterns/*.md`](.) 与 [`patterns/registry/*.yaml`](../../patterns/registry/) 时对照。  
-> **配套:** 跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)；形式化定义见 [theory/POEA.md](../../theory/POEA.md) §2–§4、[spec/03-patterns.md](../../spec/03-patterns.md) §2–§4。  
+> **配套:** 跨切未决见 [`schema-prep-open-questions.md`](schema-prep-open-questions.md)；形式化定义见 [theory/POEA.md](../../theory/POEA.md) §2–§4、[spec/03-patterns.md](../../spec/03-patterns.md) §2–§4；**Go 实现侧规范见 [`pattern-implementation.md`](pattern-implementation.md)**（实现步骤 + 验收清单 + 词汇一致性机器断言）。  
 > **范本:** [`crud`](crud.md) / [`patterns/registry/crud.yaml`](../../patterns/registry/crud.yaml)（实现进度见 [`README.md`](README.md) 索引）；[`document-flow`](document-flow.md) / [`document-flow.yaml`](../../patterns/registry/document-flow.yaml)（草案完整度高）；[`approval`](approval.md)（人读边界范本）。
 
 ---

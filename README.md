@@ -82,6 +82,8 @@ SoftwareCompiler/
 ├── examples/                # crm、quote-to-cash 等
 ├── packages/                # sra-laravel、sra-schema（旁路包）
 ├── conformance/             # BM Spec 一致性套件
+├── AGENTS.md                # AI 编码助手工作指南（LLM 自动读取；Pattern 路由见 §8.1）
+├── docs/patterns/           # Pattern 语义契约 + 写作/实现规范 + 进度索引
 ├── theory/ · spec/ · corpus/
 └── docs/mvp/
 ```
@@ -89,3 +91,31 @@ SoftwareCompiler/
 当前 Level 2 MVP 实现 `crud`、`master-detail`、`lifecycle`、`ownership`
 与 `rbac`；`lookup` 作为显式 extension 保留。更多 Pattern 与呈现接线见
 theory / spec / corpus。
+
+---
+
+## Pattern 规范体系（三层 + 一索引）
+
+Pattern（业务模式）是本项目的核心资产：可参数化、可展开、带不变量的
+**可执行编译单元**（POEA 六元组）。相关规范按「三层 + 一索引」组织，
+**语义契约与执行真相分离**——写全 YAML 不等于已实现，`internal/pattern/*.go`
+才是当前实况的唯一权威：
+
+| 层 | 位置 | 作用 | 维护者 |
+|----|------|------|--------|
+| ① 语义契约 | `docs/patterns/<name>.md` | 人读的目标语义（Intent/边界/参数/组合），只写「应当成立什么」 | Pattern 维护人 |
+| ② 机器形状草案 | `patterns/registry/<name>.yaml` | 同一契约的机器可读形状（params/requires/expansion/invariants/render_touches） | Pattern 维护人 |
+| ③ 唯一执行真相 | `internal/pattern/<name>.go` | Go expander：参数校验 + 能力投影，**实况的唯一权威** | 编译器维护人 |
+| ④ 差值报告 | `docs/patterns/README.md` | 目标 vs 实况：已执行子集、已知缺口；由 `status_index_test.go` 机器断言 | 全库一份 |
+
+**配套规范文档：**
+
+| 文档 | 定位 |
+|------|------|
+| [`docs/patterns/pattern-field-authoring.md`](docs/patterns/pattern-field-authoring.md) | 七列写作纪律：怎么写语义契约与 registry 草案 |
+| [`docs/patterns/pattern-implementation.md`](docs/patterns/pattern-implementation.md) | Go 实现规范：10 步实现清单、诊断码速查、Definition of Done（**LLM 实现代码时必读**） |
+| [`spec/03-patterns.md`](spec/03-patterns.md) | Pattern 规范本体：六元组抽象语法、静态语义、诊断码、组合代数 |
+| [`theory/POEA.md`](theory/POEA.md) | Pattern 形式化定义与组合代数（理论层） |
+| [`internal/pattern/registry_yaml_params_test.go`](internal/pattern/registry_yaml_params_test.go) | 机器断言：registry YAML ↔ Go 参数面一致性（CI 强制执行） |
+
+> **给 AI 编码助手的入口：** [`AGENTS.md`](AGENTS.md) §8.1 提供「任务 → 文档」路由表与三条红线；改 Pattern 前先读 `pattern-implementation.md`，改完同步 README 索引与两个机器断言测试。
