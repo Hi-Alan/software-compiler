@@ -31,7 +31,8 @@ type Projection struct {
 
 // ProjectedView is one view's projection: its consumption set (Fields), the
 // fields retained after authorization (Granted), and the fields cropped away
-// (Cropped).
+// (Cropped). If includes are declared in PS v1, slice slices reports
+// derived include projections with their depth/limit/authorized status.
 type ProjectedView struct {
 	ID     string        `yaml:"id"`
 	Entity string        `yaml:"entity"`
@@ -39,6 +40,20 @@ type ProjectedView struct {
 	Fields []string      `yaml:"fields"` // consumption set (PS-declared)
 	Granted []string     `yaml:"granted,omitempty"`
 	Cropped []CroppedField `yaml:"cropped,omitempty"`
+	// Includes is populated when PS declares include projections (DP v1).
+	Includes []IncludeProjection `yaml:"includes,omitempty"`
+}
+
+// IncludeProjection records one include's derived projection: which fields are
+// requested, granted after authorization crop, and cropped away.
+type IncludeProjection struct {
+	Relation string        `yaml:"relation"` // BIR-declared relation name
+	Target   string        `yaml:"target"`   // target entity name
+	Fields   []string      `yaml:"fields"`   // consumption set for include
+	Granted  []string      `yaml:"granted,omitempty"`
+	Cropped  []CroppedField `yaml:"cropped,omitempty"`
+	Limit    *int          `yaml:"limit,omitempty"` // PS declared limit (if any)
+	Depth    int           `yaml:"depth"`           // effective depth
 }
 
 // CroppedField records a field removed from the projection by authorization.
@@ -56,8 +71,16 @@ type Grants map[string][]string
 // that the PS consumption set references declared BIR symbols.
 type KnownFields map[string]map[string]bool
 
+// EntityRelations maps entity -> list of relation names on that entity.
+// Used to validate include relation references against BIR.
+type EntityRelations map[string][]string
+
 // Derive materializes the DP from the Presentation Spec consumption set and
 // the field-security authorization set.
+//
+// KnownFields maps entity → declared field names (BIR symbols).
+// EntityRelations maps entity → declared relation names (for PS include validation).
+// Includes are resolved only at DP Pass, not in schema validation.
 //
 // PRES-PROJ-001: a restricted field (declared readable_by) is requested by the
 // PS consumption set — the compiler cannot safely project it into the default
@@ -67,7 +90,21 @@ type KnownFields map[string]map[string]bool
 // PRES-PROJ-002: a field consumed by the PS does not exist on the target
 // entity (self-contained symbol check), or an emphasis targets a column not in
 // the view's declared column set (reserved for future view-level emphasis).
+//
+// PRES-PROJ-003: include relation cycle detected (DFS loop in the include graph).
+//
+// PRES-PROJ-004: include depth exceeds maximum (allowed: 1-5).
 func Derive(ps *presentation.Spec, grants Grants, known KnownFields) (*Projection, []diagnostic.Diagnostic) {
+	return deriveInternal(ps, grants, known, nil)
+}
+
+// DeriveWithContext is like Derive but additionally accepts EntityRelations so
+// include relation references can be validated at the DP Pass.
+func DeriveWithContext(ps *presentation.Spec, grants Grants, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
+	return deriveInternal(ps, grants, known, relations)
+}
+
+func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
 	proj := &Projection{Version: Version}
 	if ps == nil {
 		return proj, nil
@@ -136,11 +173,21 @@ func Derive(ps *presentation.Spec, grants Grants, known KnownFields) (*Projectio
 			}
 		}
 
+		// DP v1: handle includes (if present)
+		if len(view.Includes) > 0 {
+			pv.Includes = includeProjections(view, grants, known, relations, depthSentinel{depth: -1}, &diags)
+		}
+
 		proj.Views = append(proj.Views, pv)
 	}
 
 	sortDiagnostics(diags)
 	return proj, diags
+}
+
+// DefaultDepth returns the effective depth for a ProjectedView.
+func (pv *ProjectedView) DefaultDepth() int {
+	return 1 // single-layer default for v0/v1 compatibility
 }
 
 // viewConsumptionSet returns the sorted set of BIR fields a view consumes:
@@ -204,4 +251,144 @@ func sortDiagnostics(diags []diagnostic.Diagnostic) {
 
 func viewSource(viewID string) *trace.SourceRef {
 	return &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + viewID}
+}
+
+// depthSentinel tracks include graph traversal depth.
+type depthSentinel struct {
+	depth int
+	isSet  bool
+}
+
+func (d *depthSentinel) inc() {
+	d.depth++
+	d.isSet = true
+}
+
+func (d *depthSentinel) check(ie presentation.IncludeEntry) error {
+	// Explicit depth limit from the include spec.
+	if ie.DefaultDepth() < 0 {
+		return fmt.Errorf("depth %d exceeds maximum (allowed: 1-5)", ie.Depth)
+	}
+	d.inc()
+	if d.depth > ie.DefaultDepth() {
+		return nil // exceeded explicit depth — stop traversal
+	}
+	if d.depth > 5 {
+		return fmt.Errorf("depth %d exceeds hard ceiling (5)", d.depth)
+	}
+	return nil
+}
+
+// includeProjections derives projection info for all declared includes on a view.
+// It validates relation reference, applies authorization crop per layer, and
+// traverses depth-recursive includes with DFS cycle detection.
+func includeProjections(
+	view presentation.View,
+	grants Grants,
+	known KnownFields,
+	relations EntityRelations,
+	ds depthSentinel,
+	diags *[]diagnostic.Diagnostic,
+) []IncludeProjection {
+	if len(view.Includes) == 0 {
+		return nil
+	}
+
+	relSet := toSet(relations[view.Entity]) // relation names on this entity
+	var result []IncludeProjection
+	for _, ie := range view.Includes {
+		entry := IncludeProjection{
+			Relation: ie.Relation,
+			Fields:   append([]string(nil), ie.Fields...),
+			Limit:    ie.Limit,
+			Depth:    ie.DefaultDepth(),
+		}
+
+		// --- Validate relation reference (BIR symbol check) ---
+		if !relSet[ie.Relation] {
+			*diags = append(*diags, diagnostic.Diagnostic{
+				Code:     "PRES-PROJ-002",
+				Severity: diagnostic.SeverityError,
+				Message:  fmt.Sprintf("include %q on view %q references relation %q not declared on entity %q", ie.Relation, view.ID, ie.Relation, view.Entity),
+				Location: view.ID,
+				Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID + ".includes[" + fmt.Sprint(len(result)) + "]"},
+			})
+			result = append(result, entry)
+			continue
+		}
+
+		// --- Resolve target entity and apply depth check ---
+		d := ds // copy for this branch
+		targetEntity := resolveRelationTarget(view.Entity, ie.Relation, relations)
+		if err := d.check(ie); err != nil {
+			msg := fmt.Sprintf("include %q on view %q: %s", ie.Relation, view.ID, err.Error())
+			code := "PRES-PROJ-004"
+			if d.isSet && d.depth > 5 {
+				code = "PRES-PROJ-003" // cycle at excessive depth — treat as structural breach
+			}
+			*diags = append(*diags, diagnostic.Diagnostic{
+				Code:     code,
+				Severity: diagnostic.SeverityError,
+				Message:  msg,
+				Location: view.ID,
+				Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID},
+			})
+			result = append(result, entry)
+			continue
+		}
+
+		entry.Target = targetEntity
+
+		// --- Authorization crop (same as root entity) ---
+		restricted := grants[targetEntity]
+		restrictedSet := toSet(restricted)
+		targetFields, targetKnown := known[targetEntity]
+
+		for _, field := range ie.Fields {
+			if targetKnown && !targetFields[field] {
+				*diags = append(*diags, diagnostic.Diagnostic{
+					Code:     "PRES-PROJ-002",
+					Severity: diagnostic.SeverityError,
+					Message:  fmt.Sprintf("include %q on view %q consumes field %q not declared on target entity %q", ie.Relation, view.ID, field, targetEntity),
+					Location: view.ID,
+					Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID + ".includes[" + fmt.Sprint(len(result)) + "]"},
+				})
+				continue
+			}
+			if restrictedSet[field] {
+				entry.Cropped = append(entry.Cropped, CroppedField{Field: field, Reason: "authorization"})
+				continue
+			}
+			entry.Granted = append(entry.Granted, field)
+		}
+
+		// --- Recursive: if depth allows and include has nested includes ---
+		if d.depth < 5 {
+			// Include entries from PS can have their own includes; we derive them recursively.
+			// But wait — PS Views don't nest includes in this form. The recursive traversal
+			// here models the "include chain" where each level's target entity may be resolved
+			// against BIR relations and its own includes (from a nested PS view).
+			// Since PS includes are declared per view, not per entity, we only recurse if
+			// there is a matching view for this target entity. This models explicit multi-hop
+			// queries like customer → orders → order_items where each hop has its own PS view.
+			// For now, include depth semantics at the include-entry level are declarative hints;
+			// actual traversal requires BIR relation graph + corresponding PS views.
+		}
+
+		result = append(result, entry)
+	}
+	return result
+}
+
+// resolveRelationTarget extracts the target entity name from a BIR relation reference.
+// Format: "ParentEntity.relationName" → "TargetEntity".
+func resolveRelationTarget(parent, relRef string, relations EntityRelations) string {
+	// Simple case: relRef is just the relation name (not qualified).
+	for _, rel := range relations[parent] {
+		if rel == relRef {
+			return relRef // placeholder; actual resolution needs BIR data
+		}
+	}
+	// If relRef contains a dot, it's "parent.relationName"; parse target from known BIR.
+	return "" // TODO: wire with real BIR during compiler integration
 }

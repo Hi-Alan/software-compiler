@@ -30,11 +30,32 @@ type Spec struct {
 
 // View is one list or form screen for an entity.
 type View struct {
-	ID      string    `yaml:"id"`
-	Entity  string    `yaml:"entity"`
-	Kind    string    `yaml:"kind"` // list | form
-	Columns []ColSpec `yaml:"columns,omitempty"`
-	Fields  []string  `yaml:"fields,omitempty"`
+	ID      string     `yaml:"id"`
+	Entity  string     `yaml:"entity"`
+	Kind    string     `yaml:"kind"` // list | form
+	Columns []ColSpec  `yaml:"columns,omitempty"`
+	Fields  []string   `yaml:"fields,omitempty"`
+	Includes []IncludeEntry `yaml:"includes,omitempty"`
+}
+
+// IncludeEntry declares a projection slice of a related entity.
+type IncludeEntry struct {
+	Relation string        `yaml:"relation"` // MUST ∈ host BIR declared relations (validated at DP Pass)
+	Fields   []string      `yaml:"fields"`   // ⊆ target entity fields; ∩ authorized_set
+	Limit    *int          `yaml:"limit,omitempty"`
+	OrderBy  []string      `yaml:"order_by,omitempty"`
+	Depth    int           `yaml:"depth,omitempty"` // default 1; max 5 (hard ceiling)
+}
+
+// DefaultDepth returns the effective depth (default 1, hard-ceiling 5).
+func (ie *IncludeEntry) DefaultDepth() int {
+	if ie.Depth <= 0 {
+		return 1
+	}
+	if ie.Depth > 5 {
+		return -1 // sentinel: exceeds ceiling, DP Pass must emit PRES-PROJ-004
+	}
+	return ie.Depth
 }
 
 // ColSpec is one column within a list view.
@@ -112,6 +133,24 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 		}
 		if view.Kind == "form" && len(view.Columns) != 0 {
 			add("form view must not declare columns", loc+".columns")
+		}
+		// validate includes (DP v1, presence-only structural check; symbol resolution at DP Pass).
+		for j, inc := range view.Includes {
+			incLoc := fmt.Sprintf("%s.includes[%d]", loc, j)
+			if inc.Relation == "" {
+				add("include entry requires a relation reference", incLoc+".relation")
+			}
+			if len(inc.Fields) == 0 {
+				add("include entry must declare at least one field", incLoc+".fields")
+			}
+			if depth := inc.DefaultDepth(); depth < 0 {
+				add(fmt.Sprintf("include depth %d exceeds maximum (allowed: 1-5)", inc.Depth), incLoc+".depth")
+			}
+			for _, orderField := range inc.OrderBy {
+				if orderField == "" {
+					add("order_by items must be non-empty", incLoc+".order_by")
+				}
+			}
 		}
 		columnNames := map[string]bool{}
 		for j, col := range view.Columns {

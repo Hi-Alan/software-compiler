@@ -71,14 +71,51 @@ properties:
           uniqueItems: true
           description: form views — ordered BIR field names
           items: { type: string }
-      allOf:
-        - if:
-            properties: { kind: { const: list } }
-          then:
-            required: [columns]
-            not: { required: [fields] }
-        - if:
-            properties: { kind: { const: form } }
-          then:
-            required: [fields]
-            not: { required: [columns] }
+      includes:
+        type: array
+        description: "Declaration of related-entity projection slices (DP v1). MUST reference BIR-declared relations."
+        items:
+          $ref: "#/$defs/include_entry"
+
+    allOf:
+      - if:
+          properties: { kind: { const: list } }
+        then:
+          required: [columns]
+          not: { required: [fields] }
+      - if:
+          properties: { kind: { const: form } }
+        then:
+          required: [fields]
+          not: { required: [columns] }
+
+$defs:
+  include_entry:
+    type: object
+    required: [relation, fields]
+    additionalProperties: false
+    properties:
+      relation:
+        type: string
+        description: "MUST reference a BIR-declared relation on the host entity (e.g. Customer.orders). Validated at DP Pass, not schema."
+      fields:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { type: string }
+        description: "Sub-set of target entity fields; projected ⊆ BIR_declared_fields ∩ authorized_set"
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 9999
+        description: "Declarative ceiling for include results; Target enforces actual query limit. PS hint only."
+      order_by:
+        type: array
+        items: { type: string }
+        description: "Optional sort hints e.g. [created_at desc]"
+      depth:
+        type: integer
+        minimum: 1
+        maximum: 5
+        default: 1
+        description: "Max nesting depth for this include. Depth >5 is a BLOCKS EXPANSION diagnostic (PRES-PROJ-004)."

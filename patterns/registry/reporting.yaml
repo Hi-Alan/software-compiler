@@ -1,0 +1,242 @@
+# Candidate physical format for a Pattern Registry entry.
+__metadata:
+  category: data
+  conformance_level: optional
+  created_at: "2026-08-27"
+  description: >-
+    Data pattern defining declarative query capabilities on a host entity:
+    metrics (aggregations), dimensions (grouping axes), filters (WHERE/HAVING), and
+    sorting/pagination. Provides the business capability to declare "what data is
+    queryable" — Presentation Spec and Data Projection consume this capability via
+    CapIR but do not define it. Separates read-model reporting from write operations
+    (excluded per BOSE; they belong to Declared Service / Integration Contract).
+  evidence_strength: weak
+  layer: business
+  name: reporting
+  normative_status: level-2-proposed
+  rfc: docs/RFC-0XXX-data-projection-interface.md
+  status: proposal-draft
+  version: "0.1.0-draft"
+
+spec_version: "0.2"
+layer: business
+category: data
+
+intent: >-
+  Allow a host entity to declare structured query capabilities — metrics, dimensions,
+  filters, and sort directives — that can be consumed by Presentation Spec views via
+  Data Projection. This is the read-model reporting axis; it declares "what the business
+  can aggregate and group" without prescribing UI rendering charts (trend/bar/pie belong
+  to PS/Rendering, not this pattern). Write operations and side-effect-heavy integrations
+  are excluded per BOSE: they must use Declared Service mechanism.
+
+params:
+  host:
+    kind: entity
+    required: true
+    type: entity_name
+    description: >-
+      The host entity on which query capabilities are declared. Must already be subject
+      of crud pattern (for read access to base entity fields). Query capability extends
+      crud.list by adding metric aggregation and dimension grouping.
+
+  # --- Core slots for reporting/analytics capability ---
+
+  metrics:
+    kind: object_list
+    required: false
+    type: metric_def[]
+    default: []
+    description: >-
+      List of queryable metrics (aggregations). Each metric declares a name, a DSL
+      expression (BIR field reference + aggregation function), and optionally a BIR
+      entity field shortcut. When the PS/DP consumes this metric, it MUST exist in this
+      list; otherwise PRES-PROJ-005 diagnostic fires.
+
+  dimensions:
+    kind: object_list
+    required: false
+    type: dimension_def[]
+    default: []
+    description: >-
+      List of queryable grouping axes. Each dimension declares a name, the BIR field
+      it's based on, and its data type (date|enum|text|numeric). Dimensions are used by
+      search/filter/sort; they may also be consumed as DP includes fields.
+
+  filters:
+    kind: object_list
+    required: false
+    type: filter_def[]
+    default: []
+    description: >-
+      List of declared predicates that can be applied to the host or its queried
+      dimensions. Each filter declares a field/operator pair (eq/neq/gt/lt/gte/lte/in)
+      and an optional DSL expression for HAVING-style aggregated filters.
+
+  max_page_size:
+    kind: integer
+    required: false
+    type: positive_integer
+    default: "1000"
+    description: >-
+      Safety ceiling on result rows for any query against this entity's reporting
+      capability. Target enforces; PS cannot override above this value.
+
+  sort_fields:
+    kind: field_name_list
+    required: false
+    type: field_list
+    default: []
+    description: >-
+      Explicit enumeration of BIR fields that can appear in the ORDER BY clause of a
+      query against this entity. When empty, defaults to entity.list_columns if defined,
+      or dimensions[].entity_field if declared.
+
+# --- Metrics definition sub-schema ---
+metric_def:
+  type: object
+  required: [name, expression]
+  properties:
+    name:
+      type: string
+      description: >-
+        Canonical metric identifier (e.g. "sum_revenue", "avg_order_value"). Must be
+        a valid YAML key and BIR-compatible symbol. DP views can reference this by name.
+    entity_field:
+      type: string
+      description: >-
+        Shortcut for metrics that read a single numeric field without aggregation
+        (e.g. "total" = "sum(stock_unit_value * quantity)"). If provided, expression is
+        implicit and defaults to "SUM(entity_field)".
+    expression:
+      type: string
+      description: >-
+        DSL expression for the metric. Can be simple ("SUM(quantity)") or composed
+        ("SUM(line_item.quantity * line_item.unit_price)"). When entity_field is given,
+        this defaults to "SUM(entity_field)".
+
+# --- Dimensions definition sub-schema ---
+dimension_def:
+  type: object
+  required: [name, entity_field]
+  properties:
+    name:
+      type: string
+      description: >-
+        Dimension identifier (e.g. "region", "order_month"). Used by DP views to express
+        grouping intent and by the renderer as TIR query hint.
+    entity_field:
+      type: string
+      description: >-
+        BIR-declared field on which this dimension is based. Must exist in host BIR.
+    data_type:
+      type: string
+      enum: [date, enum, text, numeric]
+      default: text
+      description: >-
+        Type hint for the dimension — affects render-time widget selection but does not
+        alter compilation behavior beyond validation.
+
+# --- Filters definition sub-schema ---
+filter_def:
+  type: object
+  required: [field, operator]
+  properties:
+    field:
+      type: string
+      description: >-
+        BIR-declared or dimension entity_field on which to apply the filter.
+    operator:
+      type: string
+      enum: [eq, neq, gt, lt, gte, lte, in]
+      description: >-
+        Comparison operator for the filter predicate.
+    expression:
+      type: string
+      description: >-
+        Optional DSL expression for HAVING-style aggregated filters (e.g. "HAVING
+        COUNT(*) > 10"). When provided, field becomes the aggregated entity rather than
+        a direct WHERE clause target.
+
+# --- Invariants ---
+invariants:
+
+  - i1:
+      name: metric_exists_for_consumer
+      description: >-
+        If a PS view declares it consumes a named metric (not just a BIR field), that
+        metric MUST exist in metrics[] of the host's reporting pattern. Otherwise DP DERIVE
+        must emit PRES-PROJ-005 diagnostic blocking projection.
+      op: "If report_pattern.metrics contains name X AND PS/DP declares consumption of X → X ∈ report_pattern.metrics"
+
+  - i2:
+      name: dimension_field_must_be_bir_declared
+      description: >-
+        Every dimension_def.entity_field MUST reference a BIR-declared field on the
+        host entity. Undefined symbol = compilation error (PAT-RPT-002).
+      op: "dimension_def.entity_field ∈ BIR.entity.fields"
+
+  - i3:
+      name: no_visibility_grant
+      description: >-
+        reporting/analytics pattern MUST NOT grant or expand field visibility. Only
+        permission patterns (ownership/rbac/field-security) control readable_by. Query
+        capability + DP projection only makes already-declared data queryable; it does not
+        break the security boundary.
+      op: "reporting_pattern does NOT inject into capir.field_grants"
+
+  - i4:
+      name: metric_expression_must_be_readonly
+      description: >-
+        Metric expressions must reference only existing BIR fields (possibly via dimension
+        shortcuts). No custom functions that require runtime evaluation — all aggregation
+        DSL maps to compile-time Target IR (SQL-like semantics). If an expression needs a
+        Function/Service, it is classified as Declared Service per BM-SPEC §3 (projection
+        degradation path), not reporting pattern.
+      op: "metric.expression ⊆ BIR.fields + AGG_FUNCS(SUM/COUNT/AVG/MIN/MAX)"
+
+# --- Diagnostics ---
+diagnostics:
+  - code: PAT-RPT-001
+    severity: error
+    message: >-
+      Metric '{name}' declares expression referencing undefined field '{field}';
+      all BIR symbol references must be resolvable.
+    op: PAT-RPT-001 metric_expression_undefined_field
+
+  - code: PAT-RPT-002
+    severity: error
+    message: >-
+      Dimension '{name}' references entity_field '{field}' not declared on host entity
+      '{entity}'. All dimensions must be based on BIR-declared fields.
+    op: PAT-RPT-002 dimension_field_undefined
+
+  - code: PAT-RPT-003
+    severity: error
+    message: >-
+      Metric or filter expression uses unsupported aggregation function or custom DSL.
+      Reporting pattern only permits standard SQL-like aggregates (SUM/COUNT/AVG/MIN/MAX)
+      applied to BIR fields. For custom functions, use Declared Service mechanism per BM-SPEC §3.
+    op: PAT-RPT-003 unsupported_aggregation
+
+  - code: PAT-RPT-WARN-001
+    severity: warning
+    message: >-
+      Reporting capability declared on host 'X' which has no crud pattern — query results
+      will lack basic list/read access. Ensure CRUD is present before enabling reporting.
+    op: PAT-RPT-WARN-001 missingcrud_dependency
+
+# --- Cross-references ---
+cross_references:
+  depends_on:
+    - name: crud
+      reason: "Report capability extends CRUD's list read access; a host without CRUD has no data to query."
+  related_patterns:
+    - name: search
+      note: "Both declare filterable surfaces; search handles exact-match+filter, reporting handles aggregation+. Composable together on the same entity."
+    - name: field-security
+      note: "Reporting must NOT grant visibility; only readable_by controls what is visible. Query capability works within existing authorization envelope."
+    - name: data-projection
+      note: "RFC-0XXX defines DP consumption of reporting metrics via PRES-PROJ-005 diagnostic: metric not in reporting.metrics → error; DP Pass reads CapIR.QueryCapabilities to validate PS intent."
+    - name: notification
+      note: "Notification's watch list may include reporting view triggers (e.g., notify on query result threshold breach). Orthogonal concerns."

@@ -39,6 +39,7 @@ executable:
   - pagination
   - permission-propagation
   - rbac
+  - reporting
   - search
   - sequence
   - snapshot

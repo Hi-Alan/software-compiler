@@ -158,6 +158,7 @@ func DefaultRegistry() *Registry {
 	r.Register(PaginationPattern{})    // list-pagination capabilities (cursor/offset modes).
 	r.Register(ValidationPattern{})    // data-validation on CRUD entities.
 	r.Register(WebhookPattern{})       // webhook dispatch for any entity.
+	r.Register(ReportingPattern{})     // reporting/analytics: metrics/dimensions/filters.
 	r.Register(SearchPattern{})        // search: tiered filter, saved_views, cursor/offset pagination (2026-08-27).
 	return r
 }

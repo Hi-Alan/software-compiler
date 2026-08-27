@@ -95,7 +95,7 @@ func TestRegistryKnownNames(t *testing.T) {
 		"approval", "attachment", "audit-log", "crud", "crud-behaviors", "document-flow", "field-security",
 		"import-export", "ledger", "lifecycle", "lookup", "master-detail",
 		"multi-company", "notification", "org-scope", "ownership", "pagination", "permission-propagation", "rbac",
-		"search", "sequence", "snapshot", "tree", "validation", "webhook",
+		"reporting", "search", "sequence", "snapshot", "tree", "validation", "webhook",
 	}
 	if len(names) != len(want) {
 		t.Fatalf("KnownNames() count = %d, want %d", len(names), len(want))

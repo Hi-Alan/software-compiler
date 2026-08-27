@@ -93,7 +93,39 @@ type EntityCapabilities struct {
 	WebhookEndpoints []WebhookCap `yaml:"webhook_endpoints,omitempty"`
 	// AllowedWebhookEvents lists the permitted event types for this entity's webhooks.
 	AllowedWebhookEvents []string `yaml:"allowed_webhook_events,omitempty"`
-	}
+
+	// Reporting capabilities for read-model aggregation (reporting/analytics pattern).
+	Reporting *ReportCapabilities `yaml:"reporting_capabilities,omitempty"`
+}
+type ReportCapabilities struct {
+	HasReportingQueries bool             `yaml:"reporting_queries,omitempty"` // true when metrics[] is non-empty
+	Metrics             []MetricCap      `yaml:"metrics,omitempty"`           // queryable aggregation metrics
+	Dimensions          []DimensionCap   `yaml:"dimensions,omitempty"`        // grouping axes
+	Filters             []FilterCap      `yaml:"filters,omitempty"`           // WHERE/HAVING predicates
+	MaxPageSize         int64            `yaml:"max_page_size,omitempty"`     // safety ceiling for results
+	SortFields          []string         `yaml:"sort_fields,omitempty"`       // fields allowed in ORDER BY
+}
+
+// MetricCap declares one queryable aggregation metric on a host entity.
+type MetricCap struct {
+	Name        string `yaml:"name"`               // unique metric identifier (e.g. "sum_revenue")
+	EntityField string `yaml:"entity_field,omitempty"` // shortcut field name if using single-field SUM
+	Expression  string `yaml:"expression"`         // DSL expression (e.g. "SUM(line_item.quantity * line_unit_price)")
+}
+
+// DimensionCap declares one queryable grouping axis on a host entity.
+type DimensionCap struct {
+	Name        string `yaml:"name"`               // dimension identifier (e.g. "region", "order_month")
+	EntityField string `yaml:"entity_field"`       // BIR-declared field on which this dimension is based
+	DataType    string `yaml:"data_type"`          // date|enum|text|numeric (render-time hint)
+}
+
+// FilterCap declares one queryable filter predicate on a host entity.
+type FilterCap struct {
+	Field      string `yaml:"field"`            // BIR-declared or dimension entity_field to filter on
+	Operator   string `yaml:"operator"`         // eq|neq|gt|lt|gte|lte|in
+	Expression string `yaml:"expression,omitempty"` // DSL expression for HAVING-style filters
+}
 
 // WebhookCap describes a single webhook endpoint configuration on an entity.
 type WebhookCap struct {
