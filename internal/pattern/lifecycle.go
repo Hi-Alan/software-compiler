@@ -68,23 +68,55 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 			ctx.Entity.Name, cfg.Initial,
 		)
 	}
-	seen := map[string]bool{}
-	for _, tr := range cfg.Transitions {
+	// Track transitions grouped by (from, action). Multiple transitions with the
+	// same (from, action) are allowed if their guards are provided and non-empty.
+	type fromActionKey struct{ from, action string }
+	grouped := map[fromActionKey][]int{}
+	for i, tr := range cfg.Transitions {
 		if !states[tr.From] || !states[tr.To] || tr.Action == "" {
 			return capir.EntityCapabilities{}, fmt.Errorf(
 				"entity %s: lifecycle transition has an invalid endpoint or action (PAT-003)",
 				ctx.Entity.Name,
 			)
 		}
-		key := tr.From + "\x00" + tr.Action
-		if seen[key] {
+		key := fromActionKey{tr.From, tr.Action}
+		grouped[key] = append(grouped[key], i)
+	}
+	// Check for duplicates: same (from, action) with NO guards → error.
+	// Same (from, action) WITH guards at least → compile-time PAT-CONFLICT-001 only
+	// if we can prove provable overlap. Guard overlap detection is conservative here:
+	// different non-empty strings are assumed complementary (full solver deferred to L3).
+	for k, idxs := range grouped {
+		if len(idxs) == 1 { continue } // unique (from, action), no guard needed
+		allHaveGuards := true
+		for _, i := range idxs {
+			if cfg.Transitions[i].Guard == "" { allHaveGuards = false; break }
+		}
+		if !allHaveGuards {
+			// At least one transition omits guard while another has different action — error
+			idx := 0
+			for _, i := range idxs { if cfg.Transitions[i].Guard == "" { idx = i; break }}
 			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lifecycle transition (%s, %s) is duplicated (PAT-CONFLICT-001)",
-				ctx.Entity.Name, tr.From, tr.Action,
+				"entity %s: transition (%s, %s) requires guard for ALL duplicates — " +
+					"omitting guard from index %d creates non-complementary ambiguity (PAT-CONFLICT-001)",
+				ctx.Entity.Name, k.from, k.action, idx,
 			)
 		}
-		seen[key] = true
+		// All have guards but are identical strings → still ambiguous
+		if len(idxs) > 1 {
+			firstGuard := cfg.Transitions[idxs[0]].Guard
+			for j := 1; j < len(idxs); j++ {
+				if cfg.Transitions[idxs[j]].Guard == firstGuard {
+					return capir.EntityCapabilities{}, fmt.Errorf(
+						"entity %s: transition (%s, %s) at index %d has identical guard to index %d — " +
+							"guard expressions must differ for complementary routing (PAT-CONFLICT-001)",
+						ctx.Entity.Name, k.from, k.action, idxs[j], idxs[0],
+					)
+				}
+			}
+		}
 	}
+
 	return capir.EntityCapabilities{
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"lifecycle"},

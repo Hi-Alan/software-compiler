@@ -138,7 +138,21 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 	caps := capir.EntityCapabilities{
 		Entity:     ctx.Entity.Name,
 		Patterns:   []string{"notification"},
-		Notification: &capir.NotificationCapabilities{},
+		Notification: &capir.NotificationCapabilities{
+			BroadcastMode: "scoped", // safe default: only visible records trigger
+			DedupMode:     "event+user",
+		},
+	}
+
+	hasRoleBroadcast := false
+	for _, rule := range cfg.Rules {
+		for _, r := range rule.Recipients {
+			if strings.HasPrefix(r, "role:") {
+				hasRoleBroadcast = true
+				break
+			}
+		}
+		if hasRoleBroadcast { break }
 	}
 
 	if cfg.Watch {
@@ -158,6 +172,12 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 				When:       rule.When,
 				Recipients: rule.Recipients,
 			}
+		}
+
+		if hasRoleBroadcast {
+			// When role: recipients detected, broadcast_mode stays "scoped" (safe)
+			// rather than the default. The Target enforces data visibility on delivery.
+			caps.Notification.BroadcastMode = "scoped"
 		}
 	}
 

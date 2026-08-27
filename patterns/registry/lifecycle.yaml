@@ -45,6 +45,16 @@ params:
             Named transition action. When multiple edges share the same 'from'
             state, the same action name is permitted only if guards are
             complementary (guard spec: RFC: PAT-CONFLICT).
+        guard:
+          type: string
+          required: false
+          default: null
+          description: >-
+            Optional CEL guard expression evaluated at runtime before allowing the transition.
+            When multiple transitions share the same (from, action), ALL must have non-empty
+            guards and they must differ (compile-time PAT-CONFLICT-001). MVP assumes two
+            differing guard strings are complementary; full CEL solver for provable overlap
+            is deferred to L3.
   terminal:
     type: string_list
     required: false

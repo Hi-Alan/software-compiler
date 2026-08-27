@@ -1,6 +1,11 @@
 package pattern
 
-import "github.com/Alan/SoftwareCompiler/internal/capir"
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
+)
 
 // MasterDetailPattern declares a strong ownership relationship between a master
 // (header) entity and its detail (line) entity. Per RFC-0005, the ownership
@@ -14,6 +19,7 @@ func (MasterDetailPattern) Name() string { return "master-detail" }
 
 type masterDetailConfig struct {
 	CascadeDelete  bool   `yaml:"cascade_delete" json:"cascade_delete"`
+	DeleteGuard    string `yaml:"delete_guard" json:"delete_guard"`
 	LineOrderField string `yaml:"line_order_field" json:"line_order_field"`
 	ParentField    string `yaml:"parent_field" json:"parent_field"`
 }
@@ -31,6 +37,23 @@ func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 	caps := capir.EntityCapabilities{
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"master-detail"},
+	}
+
+	// NEW: If delete_guard is set, host MUST have lifecycle (otherwise Guard can't evaluate).
+	if cfg.DeleteGuard != "" {
+		hasLifecycle := false
+		for _, ref := range ctx.Patterns {
+			if ref.Name == "lifecycle" {
+				hasLifecycle = true
+				break
+			}
+		}
+		if !hasLifecycle {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"entity %s: delete_guard requires lifecycle pattern on host (PAT-003)",
+				ctx.Entity.Name,
+			)
+		}
 	}
 
 	for _, rel := range ctx.Entity.Relations {
@@ -58,6 +81,15 @@ func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 			Target:   f.Target,
 			Strength: "master_detail",
 			OnDelete: onDelete,
+		})
+	}
+
+	if cfg.DeleteGuard != "" {
+		caps.Constraints = append(caps.Constraints, capir.ExpressionRule{
+			Kind:       "invariant",
+			Expression: cfg.DeleteGuard,
+			Message:    "delete_guard violation: cannot delete master while condition holds",
+			Source:     trace.EntityElement(ctx.Entity.Name),
 		})
 	}
 

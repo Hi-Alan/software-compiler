@@ -394,16 +394,6 @@ related_patterns:
       clean | infected). This is a lightweight local lifecycle; it should NOT share
       the parent entity's main lifecycle field.
 
-
-requires:
-  - subject: host
-    kind: entity
-    constraint:
-      path: fields
-      op: min_items
-      value: 1
-    diagnostic: PAT-ATTC-001
-
 diagnostics:
   - code: PAT-ATTC-001
     severity: error

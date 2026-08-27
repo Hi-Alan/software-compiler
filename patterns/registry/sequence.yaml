@@ -178,7 +178,7 @@ mask_tokens:
     example: "26"
   SEQ:
     type: counter
-    syntax: "{SEQ:n}" where n is a positive integer representing padding width.
+    syntax: '"{SEQ:n}" where n is a positive integer representing padding width.'
     description: >-
       Zero-padded sequential counter. Reset behavior depends on the `reset` param.
       Minimum width is 1 (equivalent to {SEQ:1}). Recommended range: 3–12 digits.

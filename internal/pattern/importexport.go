@@ -6,18 +6,13 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
-// ImportExportPattern is a validation-only expander for the import-export
-// pattern. Static contract (docs/patterns/import-export.md; schema-prep
-// D7/D8/D10):
+// ImportExportPattern projects import/export capabilities onto the host entity.
+// Static contract (docs/patterns/import-export.md; schema-prep D7/D8/D10):
 //   - directions ⊆ {import, export}, non-empty (default both) (PAT-002)
 //   - import ⇒ match_on non-empty and resolving on the host (PAT-002)
 //   - fields (exchange set) resolve on the host (PAT-002)
 //   - formats_ceiling ⊆ {interchange, document};
 //     write_modes_ceiling ⊆ {create, update, upsert, sync} (PAT-002)
-//
-// match_on uniqueness against entity unique constraints is not checkable in
-// this wave: BIR constraints are CEL expressions and do not declare
-// uniqueness structurally — recorded as a documented gap.
 type ImportExportPattern struct{}
 
 func (ImportExportPattern) Name() string { return "import-export" }
@@ -85,5 +80,16 @@ func (ImportExportPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 		}
 	}
 
-	return validationOnlyCaps(e), nil
+	return capir.EntityCapabilities{
+		Entity:     e,
+		Patterns:   []string{"import-export"},
+		ImportExport: &capir.ImportExportCapabilities{
+			Directions:        directions,
+			MatchOn:           cfg.MatchOn,
+			Fields:            cfg.Fields,
+			FormatsCeiling:    cfg.FormatsCeiling,
+			WriteModesCeiling: cfg.WriteModesCeiling,
+			StreamExport:      true, // server-side streaming by default for modern I/O
+		},
+	}, nil
 }

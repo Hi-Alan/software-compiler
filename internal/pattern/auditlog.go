@@ -6,14 +6,12 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
-// AuditLogPattern is a validation-only expander for the audit-log pattern.
+// AuditLogPattern projects audit-log capabilities onto the host entity.
 // Static contract (docs/patterns/audit-log.md; schema-prep C1/C10):
 //   - events ⊆ {create, update, delete, state_change, view, restore}
 //     (view/restore are the reserved proposal values); illegal → PAT-002
 //   - state_change ∈ events ⇒ host declares lifecycle (PAT-003)
 //   - fields (field filter) resolve on the host (PAT-003)
-//
-// No capability projection in this wave.
 type AuditLogPattern struct{}
 
 func (AuditLogPattern) Name() string { return "audit-log" }
@@ -68,5 +66,32 @@ func (AuditLogPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 		}
 	}
 
-	return validationOnlyCaps(e), nil
+	return capir.EntityCapabilities{
+		Entity:     e,
+		Patterns:   []string{"audit-log"},
+		AuditLog: &capir.AuditLogCapabilities{
+			Events:              cfg.Events,
+			FieldLevel:          boolOrPointer(cfg.FieldLevel),
+			RetentionDays:       retentionDays(cfg.Retention),
+			MergeApprovalEvents: boolOrPointer(cfg.MergeApprovalEvents),
+			IncludeActions:      cfg.IncludeActions,
+		},
+	}, nil
+}
+
+func boolOrPointer(p *bool) bool {
+	if p == nil { return false }
+	return *p
+}
+
+func retentionDays(ret map[string]any) int64 {
+	if ret == nil || len(ret) == 0 { return 0 }
+	if d, ok := ret["days"]; ok {
+		switch v := d.(type) {
+		case int:    return int64(v)
+		case int64:  return v
+		case float64: return int64(v)
+		}
+	}
+	return 0
 }

@@ -77,6 +77,8 @@ type EntityCapabilities struct {
 	// Notification capabilities: subscription slots, event vocabulary, auto-subscribe, and rules.
 	// Watching/receiving does NOT grant visibility (collaboration/audit axis).
 	Notification *NotificationCapabilities `yaml:"notification,omitempty"`
+	AuditLog     *AuditLogCapabilities   `yaml:"audit_log,omitempty"`
+	ImportExport *ImportExportCapabilities `yaml:"import_export,omitempty"`
 
 	// Pagination capabilities for list endpoints. Emits Paginated=true on the host.
 	Paginated            bool              `yaml:"paginated,omitempty"`
@@ -209,6 +211,7 @@ type Transition struct {
 	From   string `yaml:"from" json:"from"`
 	To     string `yaml:"to" json:"to"`
 	Action string `yaml:"action" json:"action"`
+	Guard  string `yaml:"guard,omitempty" json:"guard,omitempty"` // optional CEL guard expression (PAT-CONFLICT)
 }
 
 // PermissionPolicy contains the Level 2 object and record grant axes.
@@ -255,6 +258,16 @@ type NotificationCapabilities struct {
 	Events        []string          `yaml:"events,omitempty"`
 	AutoSubscribe []string          `yaml:"auto_subscribe,omitempty"`
 	Rules         []NotificationRule `yaml:"rules,omitempty"`
+
+	// BroadcastMode controls visibility semantics when role: recipients are used.
+	// "scoped" (default): only records the recipient can see trigger notifications.
+	// "full": all matching roles receive regardless of data visibility (warning).
+	BroadcastMode string `yaml:"broadcast_mode,omitempty"`
+
+	// DedupMode controls how duplicate notifications are resolved when a user matches
+	// multiple recipient sources (role:, auto_subscribe, watchers).
+	// Values: "none" | "user_id" | "event+user". Default: "event+user".
+	DedupMode string `yaml:"dedup,omitempty"`
 }
 
 // NotificationRule declares an event + optional predicate + recipient sources.
@@ -262,6 +275,51 @@ type NotificationRule struct {
 	Event      string   `yaml:"event"`
 	When       string   `yaml:"when,omitempty"`
 	Recipients []string `yaml:"recipients"`
+}
+
+// AuditLogCapabilities declares that this entity produces audit log entries.
+// No capability projection was done in earlier waves; this is the first real
+// projection replacing validationOnlyCaps().
+type AuditLogCapabilities struct {
+	// Events is the subset of {create, update, delete, state_change, view,
+	// restore} that will be logged.
+	Events []string `yaml:"events"`
+
+	// FieldLevel=true means individual field changes are tracked as diffs.
+	FieldLevel bool `yaml:"field_level,omitempty"`
+
+	// RetentionDays is the minimum retention period (0 = backend default).
+	RetentionDays int64 `yaml:"retention_days,omitempty"`
+
+	// MergeApprovalEvents merges approval decision events into this log
+	// (vs maintaining a separate ApprovalRun table trail).
+	MergeApprovalEvents bool `yaml:"merge_approval_events,omitempty"`
+
+	// IncludeActions are additional action names beyond standard CRUD to log.
+	IncludeActions []string `yaml:"include_actions,omitempty"`
+}
+
+// ImportExportCapabilities declares import/export operations for the host entity.
+type ImportExportCapabilities struct {
+	// Directions: subset of {import, export}. If missing defaults to both.
+	Directions []string `yaml:"directions"`
+
+	// MatchOn: field names used as upsert keys for import mode.
+	MatchOn []string `yaml:"match_on,omitempty"`
+
+	// Fields: the exchange field set (subset of host fields).
+	Fields []string `yaml:"fields"`
+
+	// FormatsCeiling: allowed export formats (interchange = structured like XML/JSON,
+	// document = human-readable like Excel/CSV/PDF).
+	FormatsCeiling []string `yaml:"formats_ceiling,omitempty"`
+
+	// WriteModesCeiling: allowed import strategies (create/update/upsert/sync).
+	WriteModesCeiling []string `yaml:"write_modes_ceiling,omitempty"`
+
+	// StreamExport=true means the backend MUST support server-side streaming
+	// for exports (not load-all-into-memory). Recommended as default.
+	StreamExport bool `yaml:"stream_export,omitempty"`
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.
