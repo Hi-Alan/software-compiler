@@ -136,11 +136,13 @@ func DefaultRegistry() *Registry {
 	r.Register(LookupPattern{})
 	r.Register(LifecyclePattern{})
 	r.Register(OwnershipPattern{})
+	r.Register(StakeholderPattern{})
 	r.Register(RBACPattern{})
 	r.Register(ApprovalPattern{})
 	r.Register(FieldSecurityPattern{})
 	r.Register(NotificationPattern{}) // P1: was implemented but unregistered → BIR PAT-001 before fix
 	r.Register(OrgScopePattern{})     // P1: was implemented but unregistered → BIR PAT-001 before fix
+	r.Register(SharingPattern{})      // G10 SRA flat-grant: record-level sharing via monotone OR
 	// Validation-only wave (2026-08): machine checks for the static
 	// assertions landed in the 2026-08-20/25/26 pattern-doc batches.
 	r.Register(SequencePattern{})
@@ -159,6 +161,7 @@ func DefaultRegistry() *Registry {
 	r.Register(WebhookPattern{})       // webhook dispatch for any entity.
 	r.Register(ReportingPattern{})     // reporting/analytics: metrics/dimensions/filters.
 	r.Register(SearchPattern{})        // search: tiered filter, saved_views, cursor/offset pagination (2026-08-27).
+	r.Register(AssignmentPattern{})    // P0: assign/reassign work to users/groups (2026-08-31 fix)
 	return r
 }
 

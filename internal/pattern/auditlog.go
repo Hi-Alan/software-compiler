@@ -66,6 +66,16 @@ func (AuditLogPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 		}
 	}
 
+	// Merge cross-pattern actions into MergedEvents per composition rules.
+	mergeApproval := boolOrPointer(cfg.MergeApprovalEvents)
+	var mergedEvents []string
+	if hasPattern(ctx, "approval") && mergeApproval {
+		mergedEvents = append(mergedEvents, "submit", "approve", "reject")
+	}
+	if hasPattern(ctx, "assignment") {
+		mergedEvents = append(mergedEvents, "assign", "reassign", "claim")
+	}
+
 	return capir.EntityCapabilities{
 		Entity:     e,
 		Patterns:   []string{"audit-log"},
@@ -73,8 +83,9 @@ func (AuditLogPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 			Events:              cfg.Events,
 			FieldLevel:          boolOrPointer(cfg.FieldLevel),
 			RetentionDays:       retentionDays(cfg.Retention),
-			MergeApprovalEvents: boolOrPointer(cfg.MergeApprovalEvents),
+			MergeApprovalEvents: mergeApproval,
 			IncludeActions:      cfg.IncludeActions,
+			MergedEvents:        mergedEvents,
 		},
 	}, nil
 }

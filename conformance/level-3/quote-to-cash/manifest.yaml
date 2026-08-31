@@ -20,7 +20,7 @@ tests:
     entities: [Quote, SalesOrder]
     expect:
       when: "grand_total > 50000"
-      approver_role: sales_manager
+      approver: {kind: role, role: sales_manager}
       freeze_on_submit: true
     corpus: [DL-25, WD-21]
     spec: spec/03-patterns.md#33-已登记-patterninventory-摘要

@@ -12,10 +12,12 @@ type LifecyclePattern struct{}
 func (LifecyclePattern) Name() string { return "lifecycle" }
 
 type lifecycleConfig struct {
-	Field       string             `yaml:"field" json:"field"`
-	States      []string           `yaml:"states" json:"states"`
-	Initial     string             `yaml:"initial" json:"initial"`
-	Transitions []capir.Transition `yaml:"transitions" json:"transitions"`
+	Field       string                                     `yaml:"field" json:"field"`
+	States      []string                                   `yaml:"states" json:"states"`
+	Initial     string                                     `yaml:"initial" json:"initial"`
+	Transitions []capir.Transition                         `yaml:"transitions" json:"transitions"`
+	Terminal    []string                                   `yaml:"terminal" json:"terminal,omitempty"`
+	FieldRules  map[string]capir.LifecycleStateFieldRules  `yaml:"field_rules" json:"field_rules,omitempty"`
 }
 
 func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -121,8 +123,17 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"lifecycle"},
 		Lifecycle: &capir.Lifecycle{
-			Field: cfg.Field, States: cfg.States, Initial: cfg.Initial,
-			Transitions: cfg.Transitions, Source: trace.EntityElement(ctx.Entity.Name),
+			Field:         cfg.Field,
+			States:        cfg.States,
+			Initial:       cfg.Initial,
+			Transitions:   cfg.Transitions,
+			TerminalState: len(cfg.Terminal) > 0,
+			TerminalStates: cfg.Terminal,
+			FieldRules:    cfg.FieldRules,
+			Source:        trace.EntityElement(ctx.Entity.Name),
 		},
+		// Per registry (terminal_states_deny_update_delete_by_default): when terminal states are declared,
+		// project a constraint that update/delete on the host are denied in terminal states.
+		// This is an interaction rule — rendered by the Target as guards on lifecycle transitions.
 	}, nil
 }

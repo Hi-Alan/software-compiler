@@ -16,8 +16,13 @@ func (RBACPattern) Name() string { return "rbac" }
 type rbacConfig struct {
 	Roles []struct {
 		Role    string            `yaml:"role" json:"role"`
+		Label   string            `yaml:"label" json:"label"`
 		Actions map[string]string `yaml:"actions" json:"actions"`
 	} `yaml:"roles" json:"roles"`
+	ConflictsWith []struct {
+		RoleA string `json:"role_a,omitempty" yaml:"role_a,omitempty"`
+		RoleB string `json:"role_b,omitempty" yaml:"role_b,omitempty"`
+	} `yaml:"conflicts_with" json:"conflicts_with"`
 }
 
 func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -66,7 +71,28 @@ func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		}
 		policy.Roles = append(policy.Roles, grant)
 	}
+
+	// Validate conflicts_with and build SoD constraints.
+	var sodConstraints *capir.SoDConstraints
+	conflictPairs := make([]capir.RoleSoDPair, 0, len(cfg.ConflictsWith))
+	for _, pair := range cfg.ConflictsWith {
+		if pair.RoleA == "" || pair.RoleB == "" {
+			return capir.EntityCapabilities{}, patternDiagnostic(
+				"rbac", ctx.Entity.Name, "PAT-004",
+				"conflicts_with entries require non-empty role_a and role_b",
+			)
+		}
+		conflictPairs = append(conflictPairs, capir.RoleSoDPair{
+			RoleA: pair.RoleA,
+			RoleB: pair.RoleB,
+		})
+	}
+	if len(conflictPairs) > 0 {
+		sodConstraints = &capir.SoDConstraints{ConflictsWith: conflictPairs}
+	}
+
 	return capir.EntityCapabilities{
-		Entity: ctx.Entity.Name, Patterns: []string{"rbac"}, Permissions: policy,
+		Entity: ctx.Entity.Name, Patterns: []string{"rbac"},
+		Permissions: policy, SoDConstraints: sodConstraints,
 	}, nil
 }

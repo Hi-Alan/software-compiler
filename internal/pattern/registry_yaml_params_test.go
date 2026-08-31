@@ -113,9 +113,6 @@ var goConfigTypes = map[string]goParamSource{
 // 每一项都是确认的词汇分歧 / legacy 形式；理由必须写清，新增豁免 = 新增词汇债务，
 // 应在 pattern-review 时推动收口（RFC-0013 统一词汇纪律）。
 var goParamExemptions = map[string]map[string]string{
-	"approval": {
-		"approver_role": "Go 用扁平 approver_role（L2 路由挂点）；YAML 为判别联合 approver{kind,role}（proposal-draft），词汇待收口",
-	},
 	"attachment": {
 		"file_types":           "YAML 未登记（proposal-draft，词汇待收口）",
 		"thumbnail_generation": "YAML 未登记（proposal-draft，词汇待收口）",

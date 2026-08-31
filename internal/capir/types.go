@@ -40,7 +40,10 @@ type EntityCapabilities struct {
 	SentinelField string `yaml:"sentinel_field,omitempty"` // default is_sentinel
 	SortField     string `yaml:"sort_field,omitempty"`     // default sort_order
 	AllowInactive bool   `yaml:"allow_inactive,omitempty"` // may reference inactive rows
-
+	// NEW: lookup param extras (registry L65-92).
+	Filter      string `yaml:"filter,omitempty"`         // tier-1 candidate set expression | null
+	DisplayI18n bool   `yaml:"display_i18n,omitempty"`   // display_field is localized_string type
+	CodeField   string `yaml:"code_field,omitempty"`     // stable Kernel key field | null
 	// Tree pattern (SelfRefHost) metadata. A host that carries the self-tree
 	// hierarchy declares RootMode (forest|single_root), a self-referential set
 	// of self_tree child collections (children), an on_delete_children policy
@@ -78,7 +81,11 @@ type EntityCapabilities struct {
 	// Watching/receiving does NOT grant visibility (collaboration/audit axis).
 	Notification *NotificationCapabilities `yaml:"notification,omitempty"`
 	AuditLog     *AuditLogCapabilities   `yaml:"audit_log,omitempty"`
+	Approval     *ApprovalCapabilities   `yaml:"approval,omitempty"`    // approval pattern extended params (bypass_to, steps, exclude_initiator)
 	ImportExport *ImportExportCapabilities `yaml:"import_export,omitempty"`
+
+	// Sequence capabilities for numbering configuration on the host entity.
+	Sequence *SequenceCapabilities `yaml:"sequence,omitempty"`
 
 	// Pagination capabilities for list endpoints. Emits Paginated=true on the host.
 	Paginated            bool              `yaml:"paginated,omitempty"`
@@ -98,7 +105,61 @@ type EntityCapabilities struct {
 
 	// Reporting capabilities for read-model aggregation (reporting/analytics pattern).
 	Reporting *ReportCapabilities `yaml:"reporting_capabilities,omitempty"`
+
+	// SoDConstraints encodes Separation of Duties mutually exclusive role pairs
+	// produced by the rbac pattern's conflicts_with param.
+	SoDConstraints *SoDConstraints `yaml:"sod_constraints,omitempty"`
+
+	// Stakeholder is the stakeholder pattern projection (role dictionary + grants).
+	Stakeholder *StakeholderCapabilities `yaml:"stakeholder,omitempty"`
+
+	// Assignment is the assignment pattern projection (assign/reassign work slots).
+	Assignment *AssignmentCapabilities `yaml:"assignment,omitempty"`
 }
+// BypassCap describes the bypass target: where the host record goes when
+// the approval's `when` predicate is false (audit-report §二 "bypass_to").
+type BypassCap struct {
+	State  string `yaml:"state" json:"state"`
+	Action string `yaml:"action" json:"action"`
+}
+
+// ApproverRefCap encodes a single approver reference from registry YAML:
+// kind="role" → role name, or kind="user_field" → record field path.
+type ApproverRefCap struct {
+	Kind  string `yaml:"kind" json:"kind"`     // "role" | "user_field"
+	Role  string `yaml:"role,omitempty" json:"role,omitempty"`
+	Field string `yaml:"field,omitempty" json:"field,omitempty"`
+}
+
+// StepCap mirrors an approval.steps[] entry from the registry: a numbered step
+// with exactly one approver and an optional per-step skip pre-condition.
+type StepCap struct {
+	StepNumber int              `yaml:"step_number" json:"step_number"`
+	Approver   *ApproverRefCap  `yaml:"approver" json:"approver"`
+	SkipWhen   string           `yaml:"skip_when,omitempty" json:"skip_when,omitempty"`
+}
+
+// ApprovalCapabilities is the CapIR projection for the approval pattern's
+// extended params: bypass_to, steps[], exclude_initiator, and when expression.
+// FreezeRules (Phase 4-P3) records state → frozen-field sets from the cross-
+// pattern conjoin of freeze_on_submit=true with lifecycle.field_rules.
+type ApprovalCapabilities struct {
+	BypassTo             *BypassCap            `yaml:"bypass_to,omitempty" json:"bypass_to,omitempty"`
+	Steps                []StepCap             `yaml:"steps,omitempty" json:"steps,omitempty"`
+	ExcludeInitiator     bool                  `yaml:"exclude_initiator,omitempty" json:"exclude_initiator,omitempty"`
+	When                 string                `yaml:"when,omitempty" json:"when,omitempty"`           // CEL expression
+	FreezeRules          map[string][]string   `yaml:"freeze_rules,omitempty" json:"freeze_rules,omitempty"` // state → frozen field names (P4-3: freeze_on_submit & lifecycle.field_rules conjoin)
+	CandidateRoleNames   []string              `yaml:"candidate_roles,omitempty" json:"candidate_roles,omitempty"` // NEW — resolved approver→candidates from approval.Expand (may_approve first operand)
+
+	// NEW — lifecycle binding actions (registry L470-479 schema_extensions)
+	EntryAction  string `yaml:"entry_action,omitempty" json:"entry_action,omitempty"`
+	OnApprove    string `yaml:"on_approve,omitempty" json:"on_approve,omitempty"`
+	OnReject     string `yaml:"on_reject,omitempty" json:"on_reject,omitempty"`
+	OnRecall     string `yaml:"on_recall,omitempty" json:"on_recall,omitempty"`
+	PendingState string `yaml:"pending_state,omitempty" json:"pending_state,omitempty"`
+}
+
+// ReportCapabilities holds reporting/analytics query definitions for a host entity.
 type ReportCapabilities struct {
 	HasReportingQueries bool             `yaml:"reporting_queries,omitempty"` // true when metrics[] is non-empty
 	Metrics             []MetricCap      `yaml:"metrics,omitempty"`           // queryable aggregation metrics
@@ -181,7 +242,10 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		e.DeleteSemantics != "" ||
 		e.OptimisticLock ||
 		e.OptimisticLockField != "" ||
-		len(e.SystemFields) != 0
+		len(e.SystemFields) != 0 ||
+		e.Stakeholder != nil ||
+		e.SoDConstraints != nil ||
+		e.Assignment != nil
 }
 
 // ExpressionRule is a checked, portable Level 2 scalar CEL rule. The expression
@@ -197,15 +261,6 @@ type ExpressionRule struct {
 	Source     *trace.SourceRef  `yaml:"source,omitempty"`
 }
 
-// Lifecycle is a single-field state machine.
-type Lifecycle struct {
-	Field       string           `yaml:"field"`
-	States      []string         `yaml:"states"`
-	Initial     string           `yaml:"initial"`
-	Transitions []Transition     `yaml:"transitions"`
-	Source      *trace.SourceRef `yaml:"source,omitempty"`
-}
-
 // Transition is a deterministic (from, action) state transition.
 type Transition struct {
 	From   string `yaml:"from" json:"from"`
@@ -214,12 +269,34 @@ type Transition struct {
 	Guard  string `yaml:"guard,omitempty" json:"guard,omitempty"` // optional CEL guard expression (PAT-CONFLICT)
 }
 
+// LifecycleStateFieldRules holds field-level constraints for a single lifecycle state.
+type LifecycleStateFieldRules struct {
+	Editable []string `yaml:"editable,omitempty"`
+	Required []string `yaml:"required,omitempty"`
+}
+
+// Lifecycle is a single-field state machine.
+type Lifecycle struct {
+	Field         string                                 `yaml:"field"`
+	States        []string                               `yaml:"states"`
+	Initial       string                                 `yaml:"initial"`
+	Transitions   []Transition                           `yaml:"transitions"`
+	TerminalState bool                                   `yaml:"terminal_state,omitempty"` // true when any terminal states declared (G2-9 terminal CRUD deny)
+	TerminalStates []string                              `yaml:"terminal_states,omitempty"` // terminal state names from params.terminal
+	FieldRules    map[string]LifecycleStateFieldRules    `yaml:"field_rules,omitempty"`     // state → {editable, required}
+	Source        *trace.SourceRef                       `yaml:"source,omitempty"`
+}
+
 // PermissionPolicy contains the Level 2 object and record grant axes.
 type PermissionPolicy struct {
-	OwnershipField   string           `yaml:"ownership_field,omitempty"`
-	OwnershipActions []string         `yaml:"ownership_actions,omitempty"`
-	Roles            []RoleGrant      `yaml:"roles,omitempty"`
-	Source           *trace.SourceRef `yaml:"source,omitempty"`
+	OwnershipField   string           `yaml:"ownership_field,omitempty" json:"ownership_field,omitempty"`
+	OwnershipActions []string         `yaml:"ownership_actions,omitempty" json:"ownership_actions,omitempty"`
+	Roles            []RoleGrant      `yaml:"roles,omitempty" json:"roles,omitempty"`
+	Source           *trace.SourceRef `yaml:"source,omitempty" json:"source,omitempty"`
+
+	// NEW: ownership param extras (registry L28-44).
+	RequiredOwner   bool   `yaml:"required_owner,omitempty" json:"required_owner,omitempty"`    // default true (SF-06 axiom)
+	OwnershipTarget string `yaml:"ownership_target,omitempty" json:"ownership_target,omitempty"` // "User" | "Group", default "User"
 }
 
 // RoleGrant maps one role to action scopes.
@@ -234,11 +311,49 @@ type ActionGrant struct {
 	Scope  string `yaml:"scope"`
 }
 
+// MaskConfig defines degraded presentation for unauthorized readers.
+type MaskConfig struct {
+	Default string       `yaml:"default" json:"default"` // omit | null_mask | error
+	Rules   []MaskRule   `yaml:"rules,omitempty" json:"rules,omitempty"`
+}
+
+// MaskRule maps a role set to a masking strategy.
+type MaskRule struct {
+	Roles    []string        `yaml:"roles" json:"roles"`
+	Strategy string          `yaml:"strategy" json:"strategy"` // partial | full_placeholder
+	Reveal   *RevealConfig   `yaml:"reveal,omitempty" json:"reveal,omitempty"`
+}
+
+// RevealConfig controls partial reveal behavior for partial strategy.
+type RevealConfig struct {
+	Mode  string `yaml:"mode" json:"mode"`   // last_n | first_n | fixed_length
+	Count int    `yaml:"count" json:"count"`
+}
+
+// SearchableConfig controls search/filter permissions on a field.
+type SearchableConfig struct {
+	Exact string `yaml:"exact,omitempty" json:"exact,omitempty"`     // "false" | "inherit_readable" | role[] serialized
+	Fuzzy string `yaml:"fuzzy,omitempty" json:"fuzzy,omitempty"`     // same as exact
+}
+
+// StorageConfig declares physical storage intent (DDL codegen only).
+type StorageConfig struct {
+	EncryptAtRest  bool   `yaml:"encrypt_at_rest" json:"encrypt_at_rest"`
+	KeyRef         string `yaml:"key_ref,omitempty" json:"key_ref,omitempty"`
+	Classification string `yaml:"classification,omitempty" json:"classification,omitempty"`
+}
+
+// WhenOverride is a state-driven visibility override for field-level permissions.
+type WhenOverride struct {
+	States     []string `yaml:"states" json:"states"`       // lifecycle state names
+	ReadableBy []string `yaml:"readable_by,omitempty" json:"readable_by,omitempty"`
+	WritableBy []string `yaml:"writable_by,omitempty" json:"writable_by,omitempty"`
+}
+
 // FieldGrant is a single field-level security grant projected by the
 // field-security Pattern. It is the field axis, orthogonal to RoleGrant's
-// object/action axis (SF-24). Only the readable_by subset is implemented in
-// the current compiler; mask/exportable/searchable/storage/when/profiles are
-// declared in the pattern spec but not yet projected.
+// object/action axis (SF-24). Both readable_by and writable_by dimensions are
+// implemented; additional multi-dimensional fields (mask/exportable/searchable/ storage/when/profiles) project per registry YAML params.
 //
 // For org-scope grants, Name is used instead of Field, and Predicate/Actions/Compose
 // define record-level access control with monotone OR composition (RFC-0001).
@@ -248,7 +363,27 @@ type FieldGrant struct {
 	Predicate  string   `yaml:"predicate,omitempty"`   // org-scope CEL-like predicate
 	Actions    []string `yaml:"actions,omitempty"`     // allowed actions (default: read)
 	Compose    string   `yaml:"compose,omitempty"`     // "monotone_or" for org-scope
-	ReadableBy []string `yaml:"readable_by,omitempty"` // field-security grant fields
+	ReadableBy []string `yaml:"readable_by,omitempty"`  // field-security grant fields
+	WritableBy []string `yaml:"writable_by,omitempty"` // field-security writable permissions (P0: G1-4a)
+
+	// NEW: multi-dimensional security dimensions (field-security.yaml L107+)
+	Mask            *MaskConfig       `yaml:"mask,omitempty"`           // P0: degraded presentation for unauthorized readers
+	Exportable      string            `yaml:"exportable,omitempty"`     // P0: "inherit_readable" | "false" | role[] serialized
+	Searchable      *SearchableConfig `yaml:"searchable,omitempty"`     // P1: search/filter permission controls
+	Storage         *StorageConfig    `yaml:"storage,omitempty"`        // P1: encrypt_at_rest, key_ref, classification
+	WhenOverrides   []WhenOverride    `yaml:"when,omitempty"`           // P3: state-driven visibility overrides
+	ProfileName     string            `yaml:"profile,omitempty"`        // P2: resolved profile name reference
+}
+
+// AssignmentCapabilities declares work assignment slots on the host entity.
+type AssignmentCapabilities struct {
+	Mode             string   `yaml:"mode" json:"mode"`                   // reassign_owner | assignee_field
+	Field            string   `yaml:"field" json:"field"`                 // assignee/owner field name
+	GroupField       string   `yaml:"group_field,omitempty" json:"group_field,omitempty"`
+	AllowGroup       bool     `yaml:"allow_group,omitempty" json:"allow_group,omitempty"`
+	Multiplicity     string   `yaml:"multiplicity" json:"multiplicity"`   // single | multi
+	Actions          []string `yaml:"actions,omitempty" json:"actions,omitempty"` // [assign, reassign, claim]
+	ClaimOwnCreated  string   `yaml:"claim_own_created,omitempty" json:"claim_own_created,omitempty"` // deny|allow|tenant
 }
 
 // NotificationCapabilities declares subscription slots and event-notification rules.
@@ -295,8 +430,14 @@ type AuditLogCapabilities struct {
 	// (vs maintaining a separate ApprovalRun table trail).
 	MergeApprovalEvents bool `yaml:"merge_approval_events,omitempty"`
 
-	// IncludeActions are additional action names beyond standard CRUD to log.
+ // IncludeActions are additional action names beyond standard CRUD to log.
 	IncludeActions []string `yaml:"include_actions,omitempty"`
+
+	// MergedEvents is the union of canonical audit events plus cross-pattern
+	// actions pulled in by composition rules (e.g. approval submit/approve/reject,
+	// assignment assign/reassign/claim). Populated by AuditLogPattern.Expand when
+	// MergeApprovalEvents=true and the corresponding sibling pattern is present.
+	MergedEvents []string `yaml:"merged_events,omitempty"`
 }
 
 // ImportExportCapabilities declares import/export operations for the host entity.
@@ -320,6 +461,72 @@ type ImportExportCapabilities struct {
 	// StreamExport=true means the backend MUST support server-side streaming
 	// for exports (not load-all-into-memory). Recommended as default.
 	StreamExport bool `yaml:"stream_export,omitempty"`
+}
+
+// SoDConstraints encodes Separation of Duties (SoD) mutually exclusive role pairs.
+// Compliant with SAP GRC mutual exclusion and WD-24 "Exclude Initiator" requirements.
+type SoDConstraints struct {
+	// ConflictsWith lists mutually exclusive role pairs: a subject MUST NOT be
+	// granted both roles in a pair simultaneously (PAT-PERM monotonicity preserved).
+	ConflictsWith []RoleSoDPair `yaml:"conflicts_with,omitempty"`
+}
+
+// RoleSoDPair declares one SoD conflict pair. Both roles must exist in the
+// host's role declarations; validity is checked at compile-time by the rbac expander.
+type RoleSoDPair struct {
+	RoleA string `yaml:"role_a"`
+	RoleB string `yaml:"role_b"`
+}
+
+// StakeholderRoles defines one entry in the stakeholder role dictionary.
+type StakeholderRoles struct {
+	Code         string   `yaml:"code" json:"code"`
+	Cardinality  string   `yaml:"cardinality,omitempty" json:"cardinality,omitempty"`
+	Label        string   `yaml:"label,omitempty" json:"label,omitempty"`
+}
+
+// StakeholderCapabilities is the CapIR projection for the stakeholder pattern.
+type StakeholderCapabilities struct {
+	Roles            []StakeholderRoles `yaml:"roles"`
+	SubjectTypes     []string           `yaml:"subject_types,omitempty"`
+	ActionVocabulary []string           `yaml:"actions,omitempty"` // [appoint, remove]
+	GrantActions     []string           `yaml:"grant_actions,omitempty"`
+}
+
+// SequenceCapabilities declares sequence-numbering configuration for a host entity.
+// Projects all parsed sequence parameters (field, mask, reset, allocate_on, gap
+// tolerance, admin/floor/ceiling overlays) so downstream consumers (schema generator,
+// render pipeline) can consume the full sequence definition metadata.
+type SequenceCapabilities struct {
+	// Field is the original sequence field name declared on the host.
+	Field string `yaml:"field"`
+
+	// Mask is the mask template containing date tokens (e.g. "{YYYY}-{MM}-{DD}-SEQ").
+	Mask string `yaml:"mask"`
+
+	// Reset defines the period after which the sequence resets: never|yearly|monthly|daily.
+	Reset string `yaml:"reset"`
+
+	// AllocateOn captures the lifecycle action pin that triggers sequence allocation.
+	AllocateOn *AllocateOnCap `yaml:"allocate_on,omitempty"`
+
+	// GapTolerance controls gap behaviour: gaps_allowed or strict_no_gap.
+	GapTolerance string `yaml:"gap_tolerance,omitempty"`
+
+	// Admin is the overlay mode: overlay|off|inherited (empty string = defaults).
+	Admin string `yaml:"admin,omitempty"`
+
+	// FloorPresent is true when a floor overlay was specified in config.
+	FloorPresent bool `yaml:"floor_present,omitempty"`
+
+	// CeilingPresent is true when a ceiling overlay was specified in config.
+	CeilingPresent bool `yaml:"ceiling_present,omitempty"`
+}
+
+// AllocateOnCap describes the lifecycle action pin that triggers sequence allocation.
+type AllocateOnCap struct {
+	Kind string `yaml:"kind"`
+	Name string `yaml:"name"`
 }
 
 // EntityRelation is a portable relation edge projected by a Pattern (e.g.

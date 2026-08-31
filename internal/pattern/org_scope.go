@@ -118,12 +118,15 @@ func (p OrgScopePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	} else {
 		// Short form (or all scope without via): generate predicate from scope enum
 		predicate := generateOrgScopePredicate(cfg.Via, scope, includeSubtree)
-		caps.FieldGrants = append(caps.FieldGrants, capir.FieldGrant{
-			Name:      "org-scope",
-			Predicate: predicate,
-			Actions:   actions,
-			Compose:   "monotone_or",
-		})
+		// Empty predicate means defer to other patterns (e.g. ownership); skip FieldGrant injection.
+		if predicate != "" {
+			caps.FieldGrants = append(caps.FieldGrants, capir.FieldGrant{
+				Name:      "org-scope",
+				Predicate: predicate,
+				Actions:   actions,
+				Compose:   "monotone_or",
+			})
+		}
 	}
 
 	return caps, nil

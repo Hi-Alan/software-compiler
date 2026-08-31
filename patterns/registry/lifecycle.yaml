@@ -64,6 +64,15 @@ params:
       Terminal states MUST NOT appear as 'from' in any transition.
       crud.update/delete are denied by default on terminal states.
     unique_items: true
+  field_rules:
+    type: map
+    required: false
+    default: {}
+    description: >-
+      Per-state field-level constraints. Keys are state names; values are objects with
+      optional lists: editable (fields writable in this state), required (fields that
+      must be non-empty in this state). Keys MUST be members of params.states.
+      This capability is implemented despite being listed in excluded.
 
 requires:
   - params.field MUST resolve to an enum field
@@ -95,7 +104,6 @@ diagnostics:
   conflicting_transition: PAT-INV-001
 
 excluded:
-  - field_rules
   - approval
   - guards
   - free_form_workflow

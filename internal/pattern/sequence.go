@@ -126,5 +126,19 @@ func (SequencePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 		}
 	}
 
-	return validationOnlyCaps(e), nil
+	return capir.EntityCapabilities{
+		Entity:      e,
+		Patterns:    []string{"sequence"},
+		EmitSchema:  true,
+		Sequence: &capir.SequenceCapabilities{
+			Field:          cfg.Field,
+			Mask:           cfg.Mask,
+			Reset:          reset,
+			AllocateOn:     &capir.AllocateOnCap{Kind: pin.Kind, Name: pin.Name},
+			GapTolerance:   cfg.GapTolerance,
+			Admin:          cfg.Admin,
+			FloorPresent:   len(cfg.Floor) > 0,
+			CeilingPresent: len(cfg.Ceiling) > 0,
+		},
+	}, nil
 }

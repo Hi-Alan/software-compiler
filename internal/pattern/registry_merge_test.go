@@ -26,6 +26,7 @@ func TestRegistryMergesCrudAndLookupInEitherOrder(t *testing.T) {
 			{Name: "name", Type: "string"},
 			{Name: "sort_order", Type: "integer"},
 			{Name: "is_sentinel", Type: "boolean"},
+			{Name: "is_active", Type: "boolean"},
 		},
 		[]string{"name"},
 		[]string{"name"},
@@ -338,7 +339,7 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 	}
 	approvalParams := map[string]any{
 		"when":             "grand_total > 50000",
-		"approver_role":    "sales_manager",
+		"approver":         map[string]any{"kind": "role", "role": "sales_manager"},
 		"freeze_on_submit": true,
 	}
 	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
@@ -418,7 +419,7 @@ func TestApprovalRequiresCoreParams(t *testing.T) {
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
-			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": true,
+			"when": "true", "approver": map[string]any{"kind": "role", "role": "sales_manager"}, "freeze_on_submit": true,
 			"on_approve": "confirm",
 		}},
 	}); err == nil || !strings.Contains(err.Error(), "PAT-002") {
@@ -459,7 +460,7 @@ func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
-			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": false,
+			"when": "true", "approver": map[string]any{"kind": "role", "role": "sales_manager"}, "freeze_on_submit": false,
 		}},
 	}); n != 0 {
 		t.Fatalf("freeze_on_submit=false must not attach guards, got %d", n)
@@ -471,7 +472,7 @@ func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
-			"when": "true", "approver_role": "sales_manager", "freeze_on_submit": true,
+			"when": "true", "approver": map[string]any{"kind": "role", "role": "sales_manager"}, "freeze_on_submit": true,
 			"pending_state": "in_review",
 		}},
 	})

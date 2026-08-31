@@ -48,6 +48,50 @@ func TestFieldSecurityExpandReadableBy(t *testing.T) {
 	}
 }
 
+// TestWritableByProjection (P0 fix G1-4a) verifies that the writable_by param
+// is decoded from the registry and projected to CapIR alongside readable_by.
+func TestWritableByProjection(t *testing.T) {
+	got, err := pattern.FieldSecurityPattern{}.Expand(pattern.ExpandContext{
+		Entity: fieldSecurityHost(),
+		Params: map[string]any{
+			"fields": []any{
+				map[string]any{
+					"field":      "cost_price",
+					"readable_by": []any{"finance", "general_manager"},
+					"writable_by": []any{"admin", "finance"},
+				},
+				map[string]any{"field": "ssn", "readable_by": []any{"finance"}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Expect 2 grants: (1) cost_price with readable_by+writable_by, (2) ssn with readable_by only.
+	if len(got.FieldGrants) != 2 {
+		t.Fatalf("expected 2 FieldGrants, got %d: %+v", len(got.FieldGrants), got.FieldGrants)
+	}
+
+	costPriceGR := got.FieldGrants[0] // cost_price with both R+W
+	if len(costPriceGR.ReadableBy) != 2 {
+		t.Errorf("cost_price readable_by length = %d, want 2", len(costPriceGR.ReadableBy))
+	}
+	wantReadable := []string{"finance", "general_manager"} // sorted
+	if !reflect.DeepEqual(costPriceGR.ReadableBy, wantReadable) {
+		t.Errorf("cost_price readable_by = %v, want %v", costPriceGR.ReadableBy, wantReadable)
+	}
+	wantWritable := []string{"admin", "finance"}
+	if !reflect.DeepEqual(costPriceGR.WritableBy, wantWritable) {
+		t.Errorf("cost_price writable_by = %v, want %v", costPriceGR.WritableBy, wantWritable)
+	}
+
+	ssnGR := got.FieldGrants[1] // ssn readable only
+	if len(ssnGR.ReadableBy) != 1 || ssnGR.ReadableBy[0] != "finance" {
+		t.Errorf("ssn readable_by = %v, want [finance]", ssnGR.ReadableBy)
+	}
+}
+
 func TestFieldSecurityExpandErrors(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -64,7 +108,7 @@ func TestFieldSecurityExpandErrors(t *testing.T) {
 			params: map[string]any{
 				"fields": []any{map[string]any{"field": "ssn"}},
 			},
-			want: "readable_by",
+			want: "at least one dimension or a profile",
 		},
 		{
 			name: "unknown field",

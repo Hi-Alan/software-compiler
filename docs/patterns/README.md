@@ -19,7 +19,6 @@
 # （2026-08 机器 Validate 波次）：只执行文档级静态断言（参数校验 +
 # 组合静态检查），不投影能力面——见下表「已执行子集」列。
 executable:
-executable:
   - approval
   - attachment
   - audit-log
@@ -41,7 +40,9 @@ executable:
   - reporting
   - search
   - sequence
+  - sharing
   - snapshot
+  - stakeholder
   - tree
   - validation
   - webhook
@@ -64,7 +65,7 @@ executable:
 | `rbac` | 权限 | Specified（Level 2 Core） | 已纳入 L2（L2-SCOPE-001） | `rbac.go` | role × action × `standard`/`all_within_tenant` 展开 + PAT-PERM-001 单调性守卫 | PAT-PERM-001 为形状检查（扫参数键不扫值） |
 | `org-scope` | 权限 | Unspecified（strong；L1 scope dimension） | 未纳入（proposed L2） | `org_scope.go` | short-form (via + enum scope predicate); long-form (roles × predicates); monotone_or compose; closure-table subtree join | `link_propagate` / multi-dimension (`Company × Site`); empty_managed_orgs semantics; EN-32 lineage family membership vs permission-propagation |
 | `sharing` | 权限 | Unspecified（convergent；RFC-0009 accepted） | 未纳入 | — | — | — |
-| `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | — | — | — |
+| `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | `stakeholder.go` | PAT-002: roles[] / cardinality / subject_types 校验；CapIR StakeholderCapabilities 投影 | derived rules (PAT-003)、org_edge_matrix、edge_override tightness invariant — L3 scope |
 | `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | `propagation.go`（validation-only） | sources 非空、via 解析为 reference→from、direction 枚举与 to_parent_readonly ⊆ [read]、legacy 顶 Level from/via/rules 拒绝（PAT-002/003） | 能力投影未实现；L3-P↔L3-C 全局互斥断言未接线；rules 键 ⊆ 动作词汇未校验 |
 | `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`）；computed 字段引用禁令（引用受限字段须显式继承约束，PAT-003，标识符近似提取） | `writable_by`/`mask`/`exportable`/`searchable`/`storage`/`when`/`profiles` 未投影 |
 | `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `auditlog.go`（validation-only） | events 封闭词汇、state_change ⇒ 宿主有 lifecycle（PAT-003）、fields 过滤字段存在、include_actions 非空 | 能力投影未实现；merge_approval_events 合并意图未投影 |

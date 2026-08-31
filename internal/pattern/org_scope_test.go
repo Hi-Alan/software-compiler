@@ -116,15 +116,35 @@ func TestOrgScopeSelfScope(t *testing.T) {
 	}
 
 	// self scope should produce no org-scope grant (defer to ownership)
-	hasOrgScopeGrant := false
 	for _, g := range caps.FieldGrants {
-		if g.Name == "org-scope" && g.Predicate == "" {
-			hasOrgScopeGrant = true
+		if g.Name == "org-scope" {
+			t.Fatalf("expected no FieldGrant for self scope, got grant %q with predicate %q", g.Name, g.Predicate)
 		}
 	}
+}
 
-	if !hasOrgScopeGrant {
-		t.Log("self scope produces no org-scope grant — defer to ownership")
+func TestOrgScopeSelfScopeEmptyPredicateReturnsNoGrant(t *testing.T) {
+	host := pattern.HostEntityFrom(
+		"PersonalMemo",
+		"个人备忘",
+		[]pattern.HostField{{Name: "owner", Type: "reference"}},
+		[]string{"content"},
+		[]string{"content"},
+	)
+
+	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+		{Name: "org-scope", Params: map[string]any{
+			"via":     "owner",
+			"scope":   "self",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify no FieldGrants are injected at all for self-scope
+	if len(caps.FieldGrants) != 0 {
+		t.Fatalf("expected zero FieldGrants for self scope (defer to ownership), got %d: %+v", len(caps.FieldGrants), caps.FieldGrants)
 	}
 }
 

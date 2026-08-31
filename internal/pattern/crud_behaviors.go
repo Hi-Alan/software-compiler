@@ -78,11 +78,11 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 	}
 	sort.Strings(systemFields)
 
-	// Optimistic lock requires an existing integer version field on the host.
+	// Optimistic lock requires an existing integer/bigint/varchar version field.
 	if cfg.OptimisticLock {
 		if cfg.OptimisticLockField == "" {
 			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: crud-behaviors optimistic_lock requires optimistic_lock_field",
+				"entity %s: crud-behaviors optimistic_lock requires optimistic_lock_field (PAT-002)",
 				ctx.Entity.Name)
 		}
 		if cfg.OptimisticLockField == cfg.DeleteSemantics { // no-op tie-break guard
@@ -92,8 +92,29 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 		}
 		if !hasHostField(ctx.Entity.Fields, cfg.OptimisticLockField) {
 			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: crud-behaviors optimistic_lock_field %q is not a host field",
+				"entity %s: crud-behaviors optimistic_lock_field %q is not a host field (PAT-003)",
 				ctx.Entity.Name, cfg.OptimisticLockField)
+		}
+		// NEW: Check version_field type — must be integer|bigint|varchar.
+		versionType := ""
+		for _, f := range ctx.Entity.Fields {
+			if f.Name == cfg.OptimisticLockField {
+				versionType = f.Type
+			}
+		}
+		if versionType != "" {
+			validVersionTypes := map[string]bool{
+				"integer": true, "big_int": true, "bigInteger": true,
+				"integer_bigint": true, "bigint": true,
+				"varchar": true, "string": true,
+				// Go native types that may compile to integer/bigint.
+				"int": true, "int64": true, "uint32": true, "unsigned_int_32": true,
+			}
+			if !validVersionTypes[versionType] {
+				return capir.EntityCapabilities{}, fmt.Errorf(
+					"entity %s: crud-behaviors optimistic_lock_field %q type %q is not integer/bigint/varchar (PAT-002)",
+					ctx.Entity.Name, cfg.OptimisticLockField, versionType)
+			}
 		}
 	}
 

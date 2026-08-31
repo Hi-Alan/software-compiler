@@ -32,6 +32,9 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	sentinelField := paramStr(params, "sentinel_field", "is_sentinel")
 	sortField := paramStr(params, "sort_field", "sort_order")
 	allowInactive := paramBool(params, "allow_inactive", false)
+	filter := paramStr(params, "filter", "")
+	displayI18n := paramBool(params, "display_i18n", false)
+	codeField := paramStr(params, "code_field", "")
 
 	// Resolve the display field when not explicitly provided.
 	if displayField == "" {
@@ -46,6 +49,7 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		return capir.EntityCapabilities{}, fmt.Errorf(
 			"entity %s: lookup display_field %q does not exist (PAT-002)", ctx.Entity.Name, displayField)
 	}
+
 	// Custom-named sentinel/sort fields must exist on the host.
 	if _, ok := params["sentinel_field"]; ok && !hasHostField(ctx.Entity.Fields, sentinelField) {
 		return capir.EntityCapabilities{}, fmt.Errorf(
@@ -55,10 +59,48 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		return capir.EntityCapabilities{}, fmt.Errorf(
 			"entity %s: lookup sort_field %q does not exist (PAT-002)", ctx.Entity.Name, sortField)
 	}
-	// on_delete must stay within the lookup legal space (RFC-0005).
+
+	// on_delete must stay within the lookup legal space.
 	if onDelete != "restrict" && onDelete != "set_null" {
 		return capir.EntityCapabilities{}, fmt.Errorf(
 			"entity %s: lookup on_delete %q is invalid (allowed: restrict, set_null) (PAT-002)", ctx.Entity.Name, onDelete)
+	}
+
+	// code_field validation: if present and non-empty must be an existing host field.
+	if codeField != "" && !hasHostField(ctx.Entity.Fields, codeField) {
+		return capir.EntityCapabilities{}, fmt.Errorf(
+			"entity %s: lookup code_field %q does not exist on the host (KERN-009)", ctx.Entity.Name, codeField)
+	}
+
+	// display_i18n validation: when true, display_field MUST be localized_string type.
+	if displayI18n {
+		displayFieldType := ""
+		for _, f := range ctx.Entity.Fields {
+			if f.Name == displayField {
+				displayFieldType = f.Type
+			}
+		}
+		if displayFieldType != "localized_string" && displayFieldType != "" {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"entity %s: lookup display_i18n=true but display_field %q type is %q, expected localized_string (PAT-002)",
+				ctx.Entity.Name, displayField, displayFieldType)
+		}
+	}
+
+	// allow_inactive: if true but host has no active/archived discriminator, error.
+	if allowInactive {
+		hasDiscriminator := false
+		for _, fieldName := range []string{"is_active", "active", "status", "record_status"} {
+			if hasHostField(ctx.Entity.Fields, fieldName) {
+				hasDiscriminator = true
+				break
+			}
+		}
+		if !hasDiscriminator {
+			return capir.EntityCapabilities{}, fmt.Errorf(
+				"entity %s: lookup allow_inactive requires an active/archived discriminator field (e.g. is_active or record_status), found none (PAT-002)",
+				ctx.Entity.Name)
+		}
 	}
 
 	caps := capir.EntityCapabilities{
@@ -69,9 +111,10 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		SentinelField: sentinelField,
 		SortField:     sortField,
 		AllowInactive: allowInactive,
+		Filter:        filter,
+		DisplayI18n:   displayI18n,
+		CodeField:     codeField,
 	}
-	// on_delete is recorded for documentation; enforcement lives on consumer
-	// edges whose default strength is lookup (RFC-0005).
 	_ = onDelete
 	return caps, nil
 }

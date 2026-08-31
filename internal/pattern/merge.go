@@ -232,6 +232,90 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		}
 	}
 
+	if src.AuditLog != nil {
+		if m.out.AuditLog == nil {
+			m.out.AuditLog = &capir.AuditLogCapabilities{}
+		}
+		dst := m.out.AuditLog
+		dst.Events = appendUnique(dst.Events, src.AuditLog.Events...)
+		if !dst.FieldLevel && src.AuditLog.FieldLevel {
+			dst.FieldLevel = true
+		}
+		if dst.RetentionDays == 0 && src.AuditLog.RetentionDays > 0 {
+			dst.RetentionDays = src.AuditLog.RetentionDays
+		}
+		if !dst.MergeApprovalEvents && src.AuditLog.MergeApprovalEvents {
+			dst.MergeApprovalEvents = true
+		}
+		dst.IncludeActions = appendUnique(dst.IncludeActions, src.AuditLog.IncludeActions...)
+	}
+
+	if src.Approval != nil {
+		if m.out.Approval == nil {
+			m.out.Approval = &capir.ApprovalCapabilities{}
+		}
+		dst := m.out.Approval
+		if !hasFreezeRules(dst) && hasFreezeRules(src.Approval) {
+			dst.FreezeRules = src.Approval.FreezeRules
+		}
+		if src.Approval.BypassTo != nil && dst.BypassTo == nil {
+			dst.BypassTo = src.Approval.BypassTo
+		}
+		if len(src.Approval.Steps) > 0 {
+			dst.Steps = append(dst.Steps, src.Approval.Steps...)
+		}
+		if !dst.ExcludeInitiator && src.Approval.ExcludeInitiator {
+			dst.ExcludeInitiator = true
+		}
+		if dst.When == "" && src.Approval.When != "" {
+			dst.When = src.Approval.When
+		}
+		if len(dst.CandidateRoleNames) == 0 && len(src.Approval.CandidateRoleNames) > 0 {
+			dst.CandidateRoleNames = src.Approval.CandidateRoleNames
+		}
+	}
+
+	if src.Stakeholder != nil {
+		if m.out.Stakeholder == nil {
+			m.out.Stakeholder = &capir.StakeholderCapabilities{}
+		}
+		dst := m.out.Stakeholder
+		// Roles accumulate (deduplicated by code at downstream consumer).
+		dst.Roles = append(dst.Roles, src.Stakeholder.Roles...)
+		// GrantActions union (monotone OR per registry L183-192).
+		dst.GrantActions = appendUnique(dst.GrantActions, src.Stakeholder.GrantActions...)
+		// ActionVocabulary union.
+		dst.ActionVocabulary = appendUnique(dst.ActionVocabulary, src.Stakeholder.ActionVocabulary...)
+		// SubjectTypes union.
+		dst.SubjectTypes = appendUnique(dst.SubjectTypes, src.Stakeholder.SubjectTypes...)
+	}
+
+	if src.Assignment != nil {
+		if m.out.Assignment == nil {
+			m.out.Assignment = &capir.AssignmentCapabilities{}
+		}
+		dst := m.out.Assignment
+		if dst.Mode == "" && src.Assignment.Mode != "" {
+			dst.Mode = src.Assignment.Mode
+		}
+		if dst.Field == "" && src.Assignment.Field != "" {
+			dst.Field = src.Assignment.Field
+		}
+		if dst.GroupField == "" && src.Assignment.GroupField != "" {
+			dst.GroupField = src.Assignment.GroupField
+		}
+		if !dst.AllowGroup && src.Assignment.AllowGroup {
+			dst.AllowGroup = true
+		}
+		if dst.Multiplicity == "" && src.Assignment.Multiplicity != "" {
+			dst.Multiplicity = src.Assignment.Multiplicity
+		}
+		dst.Actions = appendUnique(dst.Actions, src.Assignment.Actions...)
+		if dst.ClaimOwnCreated == "" && src.Assignment.ClaimOwnCreated != "" {
+			dst.ClaimOwnCreated = src.Assignment.ClaimOwnCreated
+		}
+	}
+
 	for _, incoming := range src.FieldGrants {
 		key := incoming.Name // Use Name for org-scope grants instead of Field
 		if idx, ok := m.fieldGrantIdx[key]; ok {
@@ -390,4 +474,12 @@ func appendUnique(dst []string, items ...string) []string {
 		}
 	}
 	return dst
+}
+
+// hasFreezeRules reports whether src.FreezeRules records any frozen states.
+func hasFreezeRules(src *capir.ApprovalCapabilities) bool {
+	if src == nil || src.FreezeRules == nil {
+		return false
+	}
+	return len(src.FreezeRules) > 0
 }

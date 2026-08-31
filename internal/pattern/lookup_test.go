@@ -58,6 +58,7 @@ func TestLookupExpandCustomParams(t *testing.T) {
 			{Name: "title", Type: "string", Required: true},
 			{Name: "special", Type: "boolean"},
 			{Name: "rank", Type: "integer"},
+			{Name: "is_active", Type: "boolean"},
 		},
 		[]string{"title"},
 		[]string{"title"},

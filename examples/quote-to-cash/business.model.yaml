@@ -180,7 +180,7 @@ entities:
             lost: { editable: [] }
       - approval:
           when: "grand_total > 50000"
-          approver_role: sales_manager
+          approver: {kind: role, role: sales_manager}
           freeze_on_submit: true
       - ownership: { field: owner }
       - org-scope:
@@ -257,7 +257,7 @@ entities:
             cancelled: { editable: [] }
       - approval:
           when: "grand_total > 50000"
-          approver_role: sales_manager
+          approver: {kind: role, role: sales_manager}
           freeze_on_submit: true
       - ownership: { field: owner }
       - org-scope:
