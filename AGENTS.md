@@ -23,8 +23,8 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
                                                                   →  Renderer  →  可运行软件
 ```
 
-- 模块路径：`github.com/Alan/SoftwareCompiler`（Go 1.26.3）。
-- 当前产出：**Laravel 12 (PHP) 后端 + Vue 3 / Vite / TDesign 前端 + MySQL**。
+- 模块路径：`github.com/Alan/SoftwareCompiler`（Go 1.26.x）。
+- 当前产出：**Laravel 12 (PHP `^8.4`) 后端 + Vue 3 / Vite / TDesign (`vue-tdesign`) 前端 + MySQL**。
 - 理论体系见 `theory/`（`BOSE` / `BCT` / `POEA` / `AAC`），本仓库是其参考实现。
 
 更完整的叙事见 `README.md`、`MVP.md`、`ARCHITECTURE.md`、`PHILOSOPHY.md`。
@@ -33,7 +33,7 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
 
 ## 2. 当前实现状态（MVP / Level 2 Core 已达成）
 
-以 `conformance.yaml`（`version: 0.2.0-dev`, `level: 2`, 扩展 `pattern.lookup`）为准：
+以 `conformance.yaml`（`version: 0.2.0-rc.1`, `level: 2`, 扩展 `pattern.lookup` + `presentation.x6`）为准：
 
 **已实现**
 - 严格的 Business IR 解析（拒绝未知字段 / 不支持版本）。
@@ -78,24 +78,25 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
 cmd/scc/             CLI 入口（compile/validate/normalize/conformance/version）
 internal/
   bir/  tir/  capir/  三层 IR 的数据模型
+  compile/            Pipeline 调度（compile.go / output staging）
   pass/               Normalize / Relation / Expand / LowerToTarget
-  pattern/            Pattern Registry（crud / master-detail / lifecycle / ownership / lookup…）
-  render/             engine + registry + laravel / vue 渲染管线
+  pattern/            Pattern Registry（30+ patterns：crud/master-detail/lifecycle/ownership/lookup/tree/approval/rbac/field-security/notification/org-scope/sharing/stakeholder/audit-log/sequence/snapshot/document-flow/import-export/ledger/multi-company/crud-behaviors/attachment/validation/webhook/reporting/search）
+  render/             engine + registry + laravel/vue 渲染管线
   conformance/        BM Spec 一致性执行
-  expression/         CEL 求值
+  expression/         CEL 求值 / 标量校验
   sra/  diagnostic/  trace/  buildinfo/
 templates/
-  laravel/{skeleton,overlays}   overlays 用 Jet(*.jet)，registry.yaml 映射 IR 键→碎片
-  vue/{skeleton,overlays}
-schemas/              IR / Presentation Spec 的 schema（business/capability/backend/frontend）
+  laravel/{skeleton,overlays}   overlays 用 Jet(*.jet)，registry.yaml 映射 IR 键→碎片；target.yaml driver: generic + backend_crud
+  vue/{skeleton,overlays}      target.yaml driver: generic + frontend_crud
+schemas/              IR / Presentation Spec schema（business/capability/backend/frontend/target）
 examples/
-  crm/                手写 Business IR（MVP 主样例）+ acceptance/ 验收测试
-  quote-to-cash/      多 Pattern 规划样例（L1 仅 crud 子集）+ L2 acceptance
-  lookup-demo/
-conformance/          BM Spec 一致性套件（level-1 / level-2）
+  crm/                手写 Business IR（MVP 主样例）+ acceptance/ 验证测试
+  quote-to-cash/      多 Pattern 规划样例（L1 仅 crud 子集；L2 master-detail/lifecycle/ownership/rbac）+ acceptance
+  lookup-demo/        lookup 扩展 Pattern 样例
+conformance/          BM Spec 一致性套件（level-1 / level-2）；permission-matrix.yaml 等 golden
 testdata/             Target IR golden 文件
 packages/sra-laravel/ 旁路授权运行时（非编译器权限 MVP）
-docker-compose.yml    MySQL 8 服务
+docker-compose.yml    MySQL 8.0 服务
 theory/ spec/ corpus/ docs/   理论、规范、语料、文档
 ```
 
@@ -172,7 +173,7 @@ docker run --rm -it -v "$PWD/output/backend":/app -w /app php:8.4-cli bash
 
 ## 8. 如何扩展（改动前先确认属于哪一类）
 
-- **新增业务 Pattern**：在 `internal/pattern/` 注册，定义其 Expand → Capability IR 的产出；必要时扩展 Capability/Target IR schema 与 `schemas/`。**实现前必读 [`docs/patterns/pattern-implementation.md`](docs/patterns/pattern-implementation.md)（实现步骤清单 + 验收标准）与 `docs/patterns/README.md` 索引（确定完整展开还是 validation-only）**；新增/改动后同步 `internal/pattern/registry_yaml_params_test.go` 的登记表与豁免清单。
+- **新增业务 Pattern**：在 `internal/pattern/` 注册，定义其 Expand → Capability IR 的产出；必要时扩展 Capability/Target IR schema 与 `schemas/`。**实现前必读 [`docs/patterns/pattern-implementation.md`](docs/patterns/pattern-implementation.md)（实现步骤清单 + 验收标准）与 `docs/patterns/README.md` 索引（确定完整展开还是 validation-only）**；新增/改动后同步 `internal/pattern/registry_yaml_params_test.go` 的登记表与豁免清单。2026-08 批次（search / reporting / crud-behaviors / notification / org-scope）曾实现但未注册，修复为 PAT-001 —— 新增时注意避免此遗漏。
 - **新增 Target（如 React / Spring / Flutter）**：实现 Renderer + 注册到 `internal/render/registry`，新增 `templates/<target>/{skeleton,overlays}`；不要为某 Target 写一份互不兼容的 codegen 配置去当 IR。
 - **新增字段类型 / action / 约束**：优先只改 `templates/` 下 Jet overlay + `registry.yaml`，避免改动 Go 渲染逻辑。
 - **呈现（Presentation Spec / Interaction Pattern）**：当前未接线，改动请在 `theory/PRESENTATION.md`、`theory/INTERACTION.md` 与 `spec/appendix-b-open-decisions.md`(X6) 框架内讨论，不要擅自让 `scc` 消费。
@@ -184,7 +185,7 @@ Pattern 资产遵循「三层 + 一索引」纪律，改动前**先定位你动�
 | 层 | 位置 | 角色 | 写什么 |
 |----|------|------|--------|
 | ① 语义契约 | `docs/patterns/<name>.md` | 应当成立什么（目标语义） | 只写语义，不写实现进度 |
-| ② 机器形状草案 | `patterns/registry/<name>.yaml` | 同契约的机器形状（params/requires/expansion/invariants） | 与 ① 同一契约 |
+| ② 机器形状草案 | `patterns/registry/<name>.yaml` | 同契约的机器形状（params/requires/expansion/invariants/render_touches） | 与 ① 同一契约 |
 | ③ 唯一执行真相 | `internal/pattern/<name>.go` | 当前实况（可执行展开器） | 真实现、真校验 |
 | ④ 差值报告 | `docs/patterns/README.md` | 目标 vs 实况（已执行子集/已知缺口） | 全库只维护一份，机器断言 |
 

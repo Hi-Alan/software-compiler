@@ -37,9 +37,11 @@ Backend / Frontend / …
 ## 快速开始（当前 MVP）
 
 **范围：** 手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL。  
-**Level 2 核心：** BIR 0.2、master-detail、受限 CEL 校验/计算字段、
-lifecycle、ownership/RBAC；org-scope、sharing、field-security、approval、
-Presentation Spec / Interaction Pattern 接线仍不做。
+**Level 2 核心：** BIR `0.2`、master-detail、受限 CEL 校验/计算字段、
+lifecycle、ownership/RBAC、org-scope。
+**扩展：** `lookup`（显式 extension，非 L2 MUST）、`presentation.x6`（Presentation Spec 已接线）。
+**不在本轮核心范围：** Domain DSL / Parser、完整 Workflow Pass、AI Pass、
+Interaction Pattern 接线、第二个真实 Target 实现。
 
 ```bash
 go run ./cmd/scc validate examples/crm
@@ -57,7 +59,7 @@ cd output/frontend && npm ci && npm run dev
 ### 输入示例（Business IR，非 DSL）
 
 ```yaml
-version: "0.1"
+version: "0.2"
 app: { name: crm, title: CRM }
 entities:
   - name: Customer
@@ -88,9 +90,12 @@ SoftwareCompiler/
 └── docs/mvp/
 ```
 
-当前 Level 2 MVP 实现 `crud`、`master-detail`、`lifecycle`、`ownership`
-与 `rbac`；`lookup` 作为显式 extension 保留。更多 Pattern 与呈现接线见
-theory / spec / corpus。
+当前 Level 2 MVP 已实现 **30+ Pattern**（可执行 27 + validation-only 7）；
+核心 L2 Core 为 `crud`、`master-detail`、`lifecycle`、`ownership`、`rbac`。
+`lookup` / `tree` / `approval` / `field-security` 等为扩展 Pattern。
+更多 Pattern 与呈现接线见 theory / spec / corpus。
+
+可执行集以 `docs/patterns/README.md` 机器校验块为准（`status_index_test.go` 自动断言）。
 
 ---
 

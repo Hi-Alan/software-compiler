@@ -44,9 +44,14 @@ Software Compiler 希望解决：
 
 **技术目标：** Go 编译器 → Laravel + Vue(TDesign) + MySQL。
 
-**规范目标：** 符合 [BM Spec Level 1 Profile](spec/level-1-profile.md)：
-封闭 BIR `0.1`、结构化诊断、Normalize/Validate/Expand、Capability IR golden
-与确定性测试。
+**规范目标：** 符合 [BM Spec 0.2.0-rc.1](spec/README.md) Level 2：
+BIR `0.2`、结构化诊断、Normalize/Relation/Expand/LowerToTarget 完整 Pass 链、
+Capability IR golden 与确定性测试；30+ Pattern（可执行 27 + validation-only 7）。
+
+**不在本轮核心范围：** Domain DSL / Parser、完整 Workflow Pass、AI Pass、
+Interaction Pattern 接线、第二个真实 Target 实现。
+Presentation Spec `presentation.x6` 已接线（样例见 `examples/crm/presentation.yaml`），
+Interaction Pattern 仍未接线；MVP 仍用 BIR `list_columns` / `form_fields` hints（Deprecated-toward-PS）。
 
 **不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现；**Presentation Spec / Interaction Pattern 接线**（设计与样例见 [theory/PRESENTATION.md](theory/PRESENTATION.md)、[theory/INTERACTION.md](theory/INTERACTION.md)；MVP 仅 BIR 上的 `list_columns` / `form_fields` hints）。
 
@@ -105,9 +110,9 @@ go run ./cmd/scc compile examples/crm -o output --backend laravel --frontend vue
 # 启动 MySQL
 docker compose up -d
 
-# 后端
+# 后端（需 PHP 8.4+ 环境；详见 AGENTS.md §7）
 cd output/backend && cp .env.example .env
-composer install && php artisan key:generate && php artisan migrate && php artisan serve
+composer install --prefer-dist && php artisan key:generate && php artisan migrate && php artisan serve
 
 # 前端（另开终端）
 cd output/frontend && npm ci && npm run dev
@@ -165,7 +170,8 @@ SoftwareCompiler/
 
 - **Business First** — 业务优先于技术栈
 - **Dual IR** — Business IR → portable Target IR → Target-specific Renderer → Code
-- **Pattern 一等公民** — MVP 仅实现 `crud`
+- **Pattern 一等公民** — `internal/pattern/*.go` + `patterns/registry/*.yaml` + README.md 索引三层纪律；当前 30+ Pattern（结构族 / 流程族 / 权限族 / 协作数据族）
 - **Convention over Configuration** — 缺省由 Pass / enrichment 补全
+- **Validation-only wave** — validation/audit-log/snapshot 等不投影 CapIR，执行文档级静态断言（2026-08）
 
-MVP 成功后再完善完整规范与更多 Pattern。
+当前 Level 2 Core 已收敛；更多 Pattern 与 Presentation Spec 接线见 theory / spec。

@@ -30,7 +30,7 @@ flowchart TD
 | 视角 | 阶段 | 说明 |
 |------|------|------|
 | **BM Spec 抽象**（[spec/06](spec/06-processing-and-diagnostics.md)） | Normalize → Expand → Validate | 规范目标形态；Level 1 参考实现见该章豁免说明 |
-| **当前 Level 2 Core** | Strict Parse → Normalize → Validate/CEL/Relation → Expand → LowerToTarget → Render | Level 1/2 结构化诊断；含 lifecycle 与 ownership/RBAC，完整工作流仍不做 |
+| **当前 Level 2 Core** | Strict Parse → Normalize → Validate/CEL/Relation → Expand(L2 30+ Pattern) → LowerToTarget → Render | Level 1/2 结构化诊断 + conformance 一致性套件 + golden 测试；30+ Pattern（结构族/流程族/权限族/协作数据族）；完整工作流/AI Pass 仍不做 |
 | **目标架构** | 上表 + Permission / Workflow / Menu 等 Pass；PS + Interaction 接线 | 见下文各节标注 |
 
 ---
@@ -82,8 +82,8 @@ flowchart TD
 |------|------|------|
 | Normalize | **MVP** | 缺省补全 |
 | Relation | **MVP** | 关系 enrichment |
-| Expand / Validate（独立） | 目标 | BM Spec 要求；MVP 诊断内嵌于现有 Pass |
-| Permission / Workflow / Menu | 目标 | MVP **不做** |
+| Expand / Validate（独立） | MVP（已实现） | Pattern Registry 驱动 Expander；诊断内嵌于 Pass（Structured Diagnostic / `diagnostics.json`） |
+| Permission / Workflow / Menu | 目标 | MVP **不做**——权限由旁路运行时 `packages/sra-laravel` 承担 |
 | LowerToTarget | **MVP** | BIR → portable Target IR |
 | Presentation Lower | 扩展实现 | `presentation.x6` 已接线；不计入 Level 1/2 核心符合性 |
 | Interaction Expand | 设计态 | 未接线；不属于本轮范围 |

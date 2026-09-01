@@ -20,6 +20,7 @@
 # 组合静态检查），不投影能力面——见下表「已执行子集」列。
 executable:
   - approval
+  - assignment
   - attachment
   - audit-log
   - crud
