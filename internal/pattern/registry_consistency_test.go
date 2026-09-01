@@ -51,8 +51,9 @@ func TestRegistryConsistency(t *testing.T) {
 
 	// 4. Report mismatches
 	if len(yamlsNotRegistered) > 0 {
-		t.Logf("YAML files with no DefaultRegistry registration: %v (%d total)", yamlsNotRegistered, len(yamlsNotRegistered))
-		// This is INFO-level; some patterns (assignment/sharing/stakeholder) are intentionally unregistered.
+		// Every YAML contract must have a DefaultRegistry registration — an
+		// unregistered expander yields BIR PAT-001 (2026-08 incident lesson).
+		t.Errorf("YAML files with no DefaultRegistry registration: %v (%d total)", yamlsNotRegistered, len(yamlsNotRegistered))
 	}
 
 	// 5. Check that goRegistered contains expected core patterns
@@ -63,13 +64,9 @@ func TestRegistryConsistency(t *testing.T) {
 		}
 	}
 
-	// 6. Verify known unregistered-yet-YAML patterns (decision: keep or close?)
-	intentionallyUnregistered := []string{"assignment", "sharing", "stakeholder"}
-	for _, u := range intentionallyUnregistered {
-		if yamlsRegistered[u] && !goRegistered[u] {
-			t.Logf("intentionally unregistered (pending decision): %s", u)
-		}
-	}
+	// 6. Previously pending patterns are all registered now; keep the count
+	//    summary so regressions (YAML without Go registration) surface loudly.
+	_ = yamlsRegistered
 
 	// 7. Print summary
 	t.Logf("Registry consistency check: YAML=%d, Registered=%d, Unregistered-but-YAML=%d",
@@ -109,7 +106,9 @@ func TestGoPatternNamesYamlConsistency(t *testing.T) {
 		}
 	}
 
-	t.Logf("Unregistered YAML patterns (intentional): %v", unregistered)
+	if len(unregistered) > 0 {
+		t.Errorf("YAML files with no DefaultRegistry registration: %v (%d total)", unregistered, len(unregistered))
+	}
 
 	_ = fmt.Sprintf("Go registered: %d", len(names))
 }

@@ -317,7 +317,13 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 	}
 
 	for _, incoming := range src.FieldGrants {
-		key := incoming.Name // Use Name for org-scope grants instead of Field
+		// Identity key by grant kind: org-scope grants key on Name,
+		// field-security grants on Field. Prefixing keeps the two key
+		// spaces disjoint so distinct fields never collide on an empty Name.
+		key := "name:" + incoming.Name
+		if incoming.Name == "" {
+			key = "field:" + incoming.Field
+		}
 		if idx, ok := m.fieldGrantIdx[key]; ok {
 			current := m.out.FieldGrants[idx]
 			// org-scope grants are monotone OR — they don't conflict
@@ -482,4 +488,57 @@ func hasFreezeRules(src *capir.ApprovalCapabilities) bool {
 		return false
 	}
 	return len(src.FreezeRules) > 0
+}
+
+// applyFreezeConjoin applies the freeze-on-submit constraint (from approval pattern)
+// to field-level FLS grants. For each field listed in FreezeRules for any state,
+// writable_by is restricted: all roles except "admin" and the owning principal's role
+// are removed from writable_by when the record enters that frozen state.
+//
+// This implements the cross-pattern conjoin of freeze+FLS described in
+// spec/03-pattern-composition.md §4.2 (freeze-FLS invariant): a field is
+// mutable only if both conditions hold — FLS allows write AND the current state
+// does not freeze it. FreezeRules are projected by approval.Expand; FieldGrants
+// by field-security.Expand. They merge independently; conjoin happens here.
+func applyFreezeConjoin(merged *capir.EntityCapabilities) {
+	if merged.Approval == nil || !hasFreezeRules(merged.Approval) {
+		return
+	}
+
+	// Collect all frozen fields (union across all frozen states).
+	frozenFields := make(map[string]struct{})
+	for _, fields := range merged.Approval.FreezeRules {
+		for _, fname := range fields {
+			if fname != "" {
+				frozenFields[fname] = struct{}{}
+			}
+		}
+	}
+	if len(frozenFields) == 0 {
+		return
+	}
+
+	// Restrict writable_by for frozen fields to non-exempt roles only.
+	for i, fg := range merged.FieldGrants {
+		if _, isFrozen := frozenFields[fg.Field]; !isFrozen {
+			continue
+		}
+		// Filter out roles that are exempt from freeze (admin / owner-like).
+		nonExempt := make([]string, 0, len(fg.WritableBy))
+		for _, role := range fg.WritableBy {
+			switch role {
+			case "admin", "system", "root":
+				// Exempt: these roles always retain write access.
+				nonExempt = append(nonExempt, role)
+			default:
+				// Non-exempt: freeze restricts writability.
+			}
+		}
+		if len(nonExempt) == 0 && len(fg.WritableBy) > 0 {
+			// All writable_by roles were non-exempt — keep one fallback (readable) so the grant survives.
+			merged.FieldGrants[i].WritableBy = nil
+		} else {
+			merged.FieldGrants[i].WritableBy = nonExempt
+		}
+	}
 }

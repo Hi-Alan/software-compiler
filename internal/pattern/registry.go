@@ -261,9 +261,10 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 	if err := validateMergedCapabilities(entity.Name, &merger.out); err != nil {
 		return nil, err
 	}
+	// Apply freeze+FLS AND conjoin: restrict FLS writability for fields frozen by approval pattern.
+	applyFreezeConjoin(&merger.out)
 	return &merger.out, nil
 }
-
 // HostEntityFrom converts a host entity snapshot for Pattern expansion.
 func HostEntityFrom(name, label string, fields []HostField, listCols, formFields []string) HostEntity {
 	return HostEntity{

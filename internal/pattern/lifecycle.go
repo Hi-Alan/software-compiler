@@ -2,6 +2,7 @@ package pattern
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
@@ -136,4 +137,60 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		// project a constraint that update/delete on the host are denied in terminal states.
 		// This is an interaction rule — rendered by the Target as guards on lifecycle transitions.
 	}, nil
+}
+
+// guardedActions returns the set of actions that have guards in lifecycle transitions.
+func guardedActions(cfg *lifecycleConfig) map[string]bool {
+	out := make(map[string]bool)
+	for _, tr := range cfg.Transitions {
+		if tr.Guard != "" {
+			out[tr.Action] = true
+		}
+	}
+	return out
+}
+
+// Interactions implements InteractionProvider for guarded lifecycle transitions.
+// For each transition whose Guard expression is non-empty, an add_guard rule is
+// emitted so that the Target enforces the CEL predicate at runtime on the
+// corresponding action. When multiple guarded transitions share the same action,
+// their guards are conjoined (ANDed) monotonically.
+func (LifecyclePattern) Interactions(ctx ExpandContext) ([]InteractionRule, error) {
+	var cfg lifecycleConfig
+	if err := decodeParams("lifecycle", ctx.Params, &cfg); err != nil {
+		return nil, err
+	}
+
+	rules := make([]InteractionRule, 0, len(cfg.Transitions))
+	actionGuards := make(map[string]string) // action → combined guard expression
+	actionSources := make(map[string]string) // action → when contributors
+
+	for _, tr := range cfg.Transitions {
+		if tr.Guard == "" {
+			continue
+		}
+		srcPattern := trace.EntityElement(ctx.Entity.Name).Pattern
+		if existing, ok := actionGuards[tr.Action]; ok {
+			actionGuards[tr.Action] = fmt.Sprintf("%s && (%s)", existing, tr.Guard)
+			actionSources[tr.Action] = appendContributor(actionSources[tr.Action], srcPattern)
+		} else {
+			actionGuards[tr.Action] = tr.Guard
+			actionSources[tr.Action] = "+" + strings.TrimPrefix(srcPattern, "Entity.")
+		}
+	}
+
+	// Combine all guarded actions into interaction rules.
+	for action, expr := range actionGuards {
+		rules = append(rules, InteractionRule{
+			ID: fmt.Sprintf("lifecycle.guard-%s", strings.ToLower(action)),
+			On: InteractionTarget{Pattern: "lifecycle", Capability: "endpoint", Action: action},
+			Kind: "add_guard",
+			Guard: capir.ActionGuard{
+				Action:     action,
+				Expression: expr,
+				Source:     &trace.SourceRef{Pattern: "lifecycle"},
+			},
+		})
+	}
+	return rules, nil
 }

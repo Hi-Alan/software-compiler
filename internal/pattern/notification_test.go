@@ -203,3 +203,33 @@ func TestNotificationRoleBroadcast(t *testing.T) {
 
 	_ = capir.EntityCapabilities{} // ensure capir types link
 }
+
+func TestNotificationAutoSubscribeAssigneeRequiresAssignment(t *testing.T) {
+	host := pattern.HostEntityFrom(
+		"Ticket",
+		"工单",
+		[]pattern.HostField{{Name: "title"}, {Name: "assignee"}},
+		[]string{"title"},
+		[]string{"title"},
+	)
+
+	// assignee without the assignment pattern must be rejected (PAT-003).
+	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+		{Name: "notification", Params: map[string]any{"auto_subscribe": []string{"assignee"}}},
+	})
+	if err == nil {
+		t.Fatal("expected error for auto_subscribe assignee without assignment")
+	}
+
+	// With assignment present the cascade resolves and expansion succeeds.
+	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+		{Name: "notification", Params: map[string]any{"auto_subscribe": []string{"assignee"}}},
+		{Name: "assignment", Params: map[string]any{"mode": "assignee_field", "field": "assignee"}},
+	})
+	if err != nil {
+		t.Fatalf("expected cascade resolution with assignment present, got %v", err)
+	}
+	if caps.Notification == nil {
+		t.Fatal("expected notification capabilities")
+	}
+}
