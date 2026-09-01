@@ -29,11 +29,8 @@ func registryYAMLDir() string {
 
 // noGoRegistryPatterns 是只有语义契约、尚无 Go expander 的 registry 条目。
 // 豁免理由：proposal-draft，未纳入当前执行波次（docs/patterns/README.md 索引为权威）。
-var noGoRegistryPatterns = map[string]string{
-	"assignment":  "无 Go 实现（proposed L2）",
-	"sharing":     "无 Go 实现（RFC-0009 accepted，未纳入 Profile）",
-	"stakeholder": "无 Go 实现（Expand，含 L2-D 子形态）",
-}
+// 注意：assignment / sharing / stakeholder 已于 2026-08-31 注册并实现，不得再列入豁免。
+var noGoRegistryPatterns = map[string]string{}
 
 // TestRegistryYAMLNamesMatchRegisteredPatterns — 注册完整性（双向）。
 // 1) 每个 registry YAML 必须对应 DefaultRegistry 已注册 pattern 或进入 noGo 豁免；
