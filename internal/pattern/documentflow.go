@@ -63,6 +63,7 @@ func (DocumentFlowPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 		}
 	}
 
+	traceField := cfg.TraceField
 	if cfg.TraceField != "" {
 		f, ok := hostFieldByName(ctx.Entity.Fields, cfg.TraceField)
 		if !ok || f.Type != "reference" || f.Target != cfg.From {
@@ -83,7 +84,22 @@ func (DocumentFlowPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 				fmt.Sprintf("document-flow omitted trace_field but the host has %d reference fields to %q (need exactly one, or set trace_field)",
 					len(refs), cfg.From))
 		}
+		traceField = refs[0]
 	}
 
-	return validationOnlyCaps(e), nil
+	// Project the resolved flow instance. To must equal the host; the source
+	// side (SourceEntity) and gate pin are the registry-contract shape.
+	flow := &capir.DocumentFlowCapabilities{
+		SourceEntity:  cfg.From,
+		To:            e,
+		DeriveAction:  cfg.Action,
+		CopyRefs:      cfg.Preserve,
+		TraceRefField: traceField,
+		AllowRederive: cfg.AllowRederive,
+	}
+	if cfg.SourceGate != nil {
+		flow.SourceGate = &capir.LifecyclePinCap{Kind: cfg.SourceGate.Kind, Name: cfg.SourceGate.Name}
+	}
+
+	return capir.EntityCapabilities{Entity: e, DocumentFlow: flow}, nil
 }

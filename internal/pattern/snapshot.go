@@ -116,5 +116,20 @@ func (SnapshotPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 		}
 	}
 
-	return validationOnlyCaps(e), nil
+	// Project the resolved snapshot instance. OnState is the mandatory
+	// RFC-0013 §6.2 state pin; captures and artifacts map one-to-one.
+	caps := &capir.SnapshotCapabilities{
+		OnState: capir.LifecyclePinCap{Kind: cfg.OnState.Kind, Name: cfg.OnState.Name},
+		Fields:  cfg.Fields,
+		Scope:   cfg.Scope,
+		LineSet: cfg.LineSet,
+	}
+	for _, c := range cfg.Captures {
+		caps.Captures = append(caps.Captures, capir.SnapshotCaptureCap{TargetField: c.TargetField, From: c.From})
+	}
+	for _, a := range cfg.Artifacts {
+		caps.Artifacts = append(caps.Artifacts, capir.SnapshotArtifactCap{TargetField: a.TargetField, Capture: a.Capture})
+	}
+
+	return capir.EntityCapabilities{Entity: e, Snapshot: caps}, nil
 }

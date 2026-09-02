@@ -115,6 +115,104 @@ type EntityCapabilities struct {
 
 	// Assignment is the assignment pattern projection (assign/reassign work slots).
 	Assignment *AssignmentCapabilities `yaml:"assignment,omitempty"`
+
+	// Ledger is the ledger pattern projection (balance key, bucket vocabulary,
+	// posting semantics, event matrix). Journal lines and live balances are
+	// runtime; the CapIR carries the static configuration only.
+	Ledger *LedgerCapabilities `yaml:"ledger,omitempty"`
+
+	// DocumentFlow is the document-flow pattern projection: the host is derived
+	// from SourceEntity via DeriveAction, copying CopyRefs and tracing back
+	// through TraceRefField. To must equal the host entity.
+	DocumentFlow *DocumentFlowCapabilities `yaml:"document_flow,omitempty"`
+
+	// Snapshot is the snapshot pattern projection (freeze-on-state field
+	// captures and artifacts). Values and artifact bodies after freeze are runtime.
+	Snapshot *SnapshotCapabilities `yaml:"snapshot,omitempty"`
+
+	// MultiCompany is the multi-company pattern projection (partition
+	// dimensions, shared definitions, cross-partition read semantics).
+	MultiCompany *MultiCompanyCapabilities `yaml:"multi_company,omitempty"`
+}
+
+// LifecyclePinCap is an RFC-0013 §6.2 lifecycle pin projected by patterns that
+// anchor on a lifecycle state or transition (snapshot on_state, document-flow
+// source_gate). Kind is the pin kind ("state" | "transition"), Name the
+// lifecycle state or transition name.
+type LifecyclePinCap struct {
+	Kind string `yaml:"kind,omitempty"`
+	Name string `yaml:"name"`
+}
+
+// LedgerCapabilities projects the ledger pattern's static configuration onto
+// the host. BalanceKey and the resolved bucket vocabulary are always present;
+// the remaining fields appear only when declared.
+type LedgerCapabilities struct {
+	BalanceKey          []string                  `yaml:"balance_key"`
+	Buckets             []string                  `yaml:"buckets,omitempty"`
+	SoftEventsInJournal bool                      `yaml:"soft_events_in_journal,omitempty"`
+	AllowNegativeOnHand bool                      `yaml:"allow_negative_on_hand,omitempty"`
+	PostingOrder        string                    `yaml:"posting_order,omitempty"`
+	AdjustSemantics     string                    `yaml:"adjust_semantics,omitempty"`
+	EventMatrix         map[string]map[string]any `yaml:"event_matrix,omitempty"`
+	OnTransition        *LedgerTransitionCap      `yaml:"on_transition,omitempty"`
+}
+
+// LedgerTransitionCap is the ledger on_transition pin: an RFC-0013 §6.2
+// transition pin plus the events payload journaled when the host reaches it.
+type LedgerTransitionCap struct {
+	Kind   string   `yaml:"kind,omitempty"`
+	Name   string   `yaml:"name"`
+	Events []string `yaml:"events"`
+}
+
+// DocumentFlowCapabilities projects one document-flow instance onto the host
+// (the derived document). CopyRefs lists the references preserved from the
+// source document; TraceRefField is the host field tracing back to it.
+type DocumentFlowCapabilities struct {
+	SourceEntity  string           `yaml:"source_entity"`
+	To            string           `yaml:"to"`
+	DeriveAction  string           `yaml:"derive_action"`
+	CopyRefs      []string         `yaml:"copy_refs"`
+	TraceRefField string           `yaml:"trace_ref_field"`
+	AllowRederive string           `yaml:"allow_rederive,omitempty"` // once (default) | many
+	SourceGate    *LifecyclePinCap `yaml:"source_gate,omitempty"`    // state pin on SourceEntity
+}
+
+// SnapshotCapabilities projects one snapshot instance onto the host. At least
+// one of Fields / Captures / Artifacts is present; Scope, when set, is a
+// master-detail child whose lines are frozen on OnState.
+type SnapshotCapabilities struct {
+	OnState   LifecyclePinCap       `yaml:"on_state"`
+	Fields    []string              `yaml:"fields,omitempty"`
+	Captures  []SnapshotCaptureCap  `yaml:"captures,omitempty"`
+	Artifacts []SnapshotArtifactCap `yaml:"artifacts,omitempty"`
+	Scope     string                `yaml:"scope,omitempty"`
+	LineSet   string                `yaml:"line_set,omitempty"` // frozen (default) | open
+}
+
+// SnapshotCaptureCap copies a value from a source expression into a host field
+// when the snapshot freezes.
+type SnapshotCaptureCap struct {
+	TargetField string `yaml:"target_field"`
+	From        string `yaml:"from"`
+}
+
+// SnapshotArtifactCap captures an artifact body reference into a host field
+// when the snapshot freezes.
+type SnapshotArtifactCap struct {
+	TargetField string `yaml:"target_field"`
+	Capture     string `yaml:"capture"`
+}
+
+// MultiCompanyCapabilities projects the multi-company partition configuration
+// onto the host. PartitionDimensions names the required reference fields that
+// partition records; SharedDefinition marks the entity as a shared definition;
+// CrossPartition is none (default) | read_all | declared_pairs.
+type MultiCompanyCapabilities struct {
+	PartitionDimensions []string `yaml:"partition_dimensions"`
+	SharedDefinition    bool     `yaml:"shared_definition,omitempty"`
+	CrossPartition      string   `yaml:"cross_partition,omitempty"`
 }
 // BypassCap describes the bypass target: where the host record goes when
 // the approval's `when` predicate is false (audit-report §二 "bypass_to").
@@ -245,7 +343,11 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		len(e.SystemFields) != 0 ||
 		e.Stakeholder != nil ||
 		e.SoDConstraints != nil ||
-		e.Assignment != nil
+		e.Assignment != nil ||
+		e.Ledger != nil ||
+		e.DocumentFlow != nil ||
+		e.Snapshot != nil ||
+		e.MultiCompany != nil
 }
 
 // ExpressionRule is a checked, portable Level 2 scalar CEL rule. The expression

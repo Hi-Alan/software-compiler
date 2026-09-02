@@ -316,6 +316,44 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		}
 	}
 
+	// Single-valued capability fields (L3 wave): first claimant wins, a
+	// conflicting second claim is a PAT-CONFLICT-001. Same algebra as
+	// Lifecycle/Approval above. (Sequence/tree/pagination/webhook/reporting
+	// single-valued fields predate this wave and are tracked as a separate
+	// merge whitelist debt.)
+	if src.Ledger != nil {
+		if m.out.Ledger != nil && !reflect.DeepEqual(m.out.Ledger, src.Ledger) {
+			return m.conflict(origin, "ledger", m.out.Ledger, src.Ledger, "ledger")
+		}
+		if m.out.Ledger == nil {
+			m.out.Ledger = src.Ledger
+		}
+	}
+	if src.DocumentFlow != nil {
+		if m.out.DocumentFlow != nil && !reflect.DeepEqual(m.out.DocumentFlow, src.DocumentFlow) {
+			return m.conflict(origin, "document_flow", m.out.DocumentFlow, src.DocumentFlow, "document_flow")
+		}
+		if m.out.DocumentFlow == nil {
+			m.out.DocumentFlow = src.DocumentFlow
+		}
+	}
+	if src.Snapshot != nil {
+		if m.out.Snapshot != nil && !reflect.DeepEqual(m.out.Snapshot, src.Snapshot) {
+			return m.conflict(origin, "snapshot", m.out.Snapshot, src.Snapshot, "snapshot")
+		}
+		if m.out.Snapshot == nil {
+			m.out.Snapshot = src.Snapshot
+		}
+	}
+	if src.MultiCompany != nil {
+		if m.out.MultiCompany != nil && !reflect.DeepEqual(m.out.MultiCompany, src.MultiCompany) {
+			return m.conflict(origin, "multi_company", m.out.MultiCompany, src.MultiCompany, "multi_company")
+		}
+		if m.out.MultiCompany == nil {
+			m.out.MultiCompany = src.MultiCompany
+		}
+	}
+
 	for _, incoming := range src.FieldGrants {
 		// Identity key by grant kind: org-scope grants key on Name,
 		// field-security grants on Field. Prefixing keeps the two key

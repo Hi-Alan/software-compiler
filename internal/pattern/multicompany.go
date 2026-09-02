@@ -63,5 +63,12 @@ func (MultiCompanyPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 			fmt.Sprintf("multi-company cross_partition %q is not one of none|read_all|declared_pairs", cfg.CrossPartition))
 	}
 
-	return validationOnlyCaps(e), nil
+	return capir.EntityCapabilities{
+		Entity: e,
+		MultiCompany: &capir.MultiCompanyCapabilities{
+			PartitionDimensions: dims,
+			SharedDefinition:    boolOrFalse(cfg.SharedDefinitions),
+			CrossPartition:      cfg.CrossPartition,
+		},
+	}, nil
 }

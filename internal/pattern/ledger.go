@@ -131,7 +131,32 @@ func (LedgerPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		}
 	}
 
-	return validationOnlyCaps(e), nil
+	return capir.EntityCapabilities{
+		Entity: e,
+		Ledger: &capir.LedgerCapabilities{
+			BalanceKey:          cfg.BalanceKey,
+			Buckets:             buckets,
+			SoftEventsInJournal: boolOrFalse(cfg.SoftEventsInJournal),
+			AllowNegativeOnHand: boolOrFalse(cfg.AllowNegativeOnHand),
+			PostingOrder:        cfg.PostingOrder,
+			AdjustSemantics:     cfg.AdjustSemantics,
+			EventMatrix:         cfg.EventMatrix,
+			OnTransition:        projectLedgerTransition(cfg.OnTransition),
+		},
+	}, nil
+}
+
+// projectLedgerTransition projects a validated on_transition pin onto the
+// CapIR. The pin is an RFC-0013 §6.2 transition pin plus its events payload.
+func projectLedgerTransition(pin *ledgerTransitionPin) *capir.LedgerTransitionCap {
+	if pin == nil {
+		return nil
+	}
+	return &capir.LedgerTransitionCap{
+		Kind:   pin.Kind,
+		Name:   pin.Name,
+		Events: pin.Events,
+	}
 }
 
 // validateLedgerMatrixShape enforces the three compile-time shape assertions

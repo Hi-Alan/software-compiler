@@ -14,10 +14,13 @@
 
 ```yaml
 # checked by internal/pattern/status_index_test.go — MUST stay in sync with DefaultRegistry
-# 其中 audit-log / document-flow / import-export / ledger / multi-company /
-# permission-propagation / sequence / snapshot 为 validation-only expander
-# （2026-08 机器 Validate 波次）：只执行文档级静态断言（参数校验 +
-# 组合静态检查），不投影能力面——见下表「已执行子集」列。
+# permission-propagation 为 validation-only expander：只执行文档级静态断言
+# （参数校验 + 组合静态检查），不投影能力面——见下表「已执行子集」列。
+# （audit-log / import-export / sequence 于 2026-08 Validate 波次已完整投影；
+# document-flow / ledger / multi-company / snapshot 于 L3 波次由 validation-only 转为完整投影。）
+# 已知债务（merge 白名单）：sequence / tree / pagination / webhook / reporting /
+# SoDConstraints 等单值能力字段经 capabilityMerger.merge() 后仍会丢失（其投影
+# 在 CapIR 合并层不存活），已单列修复计划，未随 L3 波次处理。
 executable:
   - approval
   - assignment
@@ -69,15 +72,15 @@ executable:
 | `stakeholder` | 权限 | Unspecified（Expand；含 L2-D 子形态） | 未纳入 | `stakeholder.go` | PAT-002: roles[] / cardinality / subject_types 校验；Dual-channel monotone_OR grant 注入（grant_actions 统一通道 + org_edge_matrix[*].actions）；CapIR StakeholderCapabilities 投影（Roles/SubjectTypes/ActionVocabulary/GrantActions） | derived rules 运行时派生（PAT-003）、edge_override tightness invariant — L3 scope |
 | `permission-propagation` | 权限 | Unspecified（Expand；RFC-0002 纪律 accepted） | 未纳入 | `propagation.go`（validation-only） | sources 非空、via 解析为 reference→from、direction 枚举与 to_parent_readonly ⊆ [read]、legacy 顶 Level from/via/rules 拒绝（PAT-002/003） | 能力投影未实现；L3-P↔L3-C 全局互斥断言未接线；rules 键 ⊆ 动作词汇未校验 |
 | `field-security` | 权限 | Unspecified（convergent） | 未纳入 | `field_security.go` | `readable_by`/`writable_by` 子集展开（字段存在性/角色非空校验，投影 `field_grants`）；mask/exportable/searchable/storage/when/profiles 六维解析与投影；computed 字段引用禁令（引用受限字段须显式继承约束，PAT-003） | 掩码/加密运行时执行（Phase 2 SRA） |
-| `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `auditlog.go`（validation-only） | events 封闭词汇、state_change ⇒ 宿主有 lifecycle（PAT-003）、fields 过滤字段存在、include_actions 非空 | 能力投影未实现；merge_approval_events 合并意图未投影 |
+| `audit-log` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `auditlog.go` | events 封闭词汇、state_change ⇒ 宿主有 lifecycle（PAT-003）、fields 过滤字段存在、include_actions 非空；CapIR AuditLogCapabilities 投影（events/field_level/retention/merge_approval_events/include_actions） | merge 事件合并为运行时执行（Phase 2 SRA） |
 | `assignment` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `assignment.go` | mode/field/actions/multiplicity/claim_own_created 校验（PAT-002/003）；CapIR AssignmentCapabilities 投影（assign/reassign/claim 动作词汇注入）；notification auto_subscribe 级联检测可触发 | `auto_assign`/`requires_assigned_before` 运行时执行（Phase 2 SRA） |
 | `notification` | 协作 | Unspecified（strong） | 未纳入（proposed L2） | `notification.go` | watch slot; events vocabulary (closed set: create/update/delete/state_change); auto_subscribe shapes; rules with event/predicate/recipients; role:{l1_role} broadcast; subscription + delivery are runtime | delivery channels/templates → Target artifacts; collaboration events vocab closure (assign/approve/...); tenant rule overlay; digest/mute preferences; time-triggered rules; template escape contract |
-| `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `sequence.go`（validation-only） | field/mask 必填与字段存在、reset 枚举、reset×mask 日期粒度（PAT-002）、gap_tolerance/admin 枚举、allocate_on action 钉子解析（PAT-003） | 能力投影未实现；floor/ceiling 种子校验未做 |
-| `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | `snapshot.go`（validation-only） | on_state 钉子必填且 ∈ lifecycle states（PAT-003）、fields/captures/artifacts 至少其一、scope 须 master-detail 子实体、line_set 枚举 | 能力投影未实现；scope 子实体字段存在性（跨实体）与 capture 路径解析未做；多实例交集在同名唯一约束下不可触发（记录为非检查项） |
-| `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | `documentflow.go`（validation-only）+ bir 文档级 | from/action/preserve 必填、allow_rederive/source_gate 形状、trace_field 显式校验或唯一推断（PAT-002）；文档级：from 存在（PAT-003）、preserve 源可解析 + 宿主同名承接、source_gate ∈ from lifecycle states | 能力投影未实现；preserve×master-detail 双侧强度校验仅到同名关系层 |
-| `import-export` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `importexport.go`（validation-only） | directions/match_on/fields/ceiling 枚举与存在性（PAT-002） | 能力投影未实现；match_on 唯一性不可校验（BIR 约束为 CEL 表达式，无结构化唯一性声明）——记录为已知缺口 |
-| `ledger` | 数据 | Unspecified（候选；RFC-0003 draft） | 未纳入（proposed L3） | `ledger.go`（validation-only） | balance_key 非空且存在、桶覆盖最小集、adjust_semantics/posting_order 枚举、event_matrix 三条形状静态校验（软事件 on_hand≡0 / transfer 双边 / 声明桶非零，PAT-002）、on_transition 钉子 + events 词汇（PAT-002/003） | 能力投影未实现；I1 按设计留运行时口径 |
-| `multi-company` | 数据（多租户） | Unspecified（候选；RFC-0006 draft） | 未纳入（proposed L3） | `multicompany.go`（validation-only）+ bir 文档级 | dimensions 非空/reference/required（PAT-002/003）、cross_partition 枚举；文档级：check_company 引用分区一致性（PAT-CONFLICT-001） | 能力投影未实现；partition 元数据未进 CapIR |
+| `sequence` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `sequence.go` | field/mask 必填与字段存在、reset 枚举、reset×mask 日期粒度（PAT-002）、gap_tolerance/admin 枚举、allocate_on action 钉子解析（PAT-003）；CapIR SequenceCapabilities 投影（field/mask/reset/allocate_on/gap_tolerance/admin/floor/ceiling） | floor/ceiling 种子校验未做；单值字段 merge 白名单缺口（投影经 merge 后丢失，见机器校验块注释） |
+| `snapshot` | 数据 | Unspecified（候选，convergent） | 未纳入（proposed L3） | `snapshot.go` | on_state 钉子必填且 ∈ lifecycle states（PAT-003）、fields/captures/artifacts 至少其一、scope 须 master-detail 子实体、line_set 枚举；CapIR SnapshotCapabilities 投影（on_state/fields/captures/artifacts/scope/line_set） | scope 子实体字段存在性（跨实体）与 capture 路径解析未做；多实例交集在同名唯一约束下不可触发（记录为非检查项） |
+| `document-flow` | 数据（单据派生） | Unspecified（候选，G8） | 未纳入（proposed L3） | `documentflow.go` + bir 文档级 | from/action/preserve 必填、allow_rederive/source_gate 形状、trace_field 显式校验或唯一推断（PAT-002）；CapIR DocumentFlowCapabilities 投影（source_entity/to/derive_action/copy_refs/trace_ref_field 必填 + allow_rederive/source_gate）；文档级：from 存在（PAT-003）、preserve 源可解析 + 宿主同名承接、source_gate ∈ from lifecycle states | preserve×master-detail 双侧强度校验仅到同名关系层 |
+| `import-export` | 数据 | Unspecified（候选） | 未纳入（proposed L3） | `importexport.go` | directions/match_on/fields/ceiling 枚举与存在性（PAT-002）；CapIR ImportExportCapabilities 投影（directions/match_on/fields/ceiling） | match_on 唯一性不可校验（BIR 约束为 CEL 表达式，无结构化唯一性声明）——记录为已知缺口 |
+| `ledger` | 数据 | Unspecified（候选；RFC-0003 draft） | 未纳入（proposed L3） | `ledger.go` | balance_key 非空且存在、桶覆盖最小集、adjust_semantics/posting_order 枚举、event_matrix 三条形状静态校验（软事件 on_hand≡0 / transfer 双边 / 声明桶非零，PAT-002）、on_transition 钉子 + events 词汇（PAT-002/003）；CapIR LedgerCapabilities 投影（balance_key/buckets/soft_events_in_journal/allow_negative_on_hand/posting_order/adjust_semantics/event_matrix/on_transition） | I1 按设计留运行时口径 |
+| `multi-company` | 数据（多租户） | Unspecified（候选；RFC-0006 draft） | 未纳入（proposed L3） | `multicompany.go` + bir 文档级 | dimensions 非空/reference/required（PAT-002/003）、cross_partition 枚举；CapIR MultiCompanyCapabilities 投影（partition_dimensions 解析后含默认 company/shared_definition/cross_partition）；文档级：check_company 引用分区一致性（PAT-CONFLICT-001） | 文档级 check_company 跨实体校验在 bir 层，Partition 运行时分区执行（Phase 2 SRA） |
 
 ## 横切与元文档
 

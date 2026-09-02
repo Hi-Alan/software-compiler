@@ -60,3 +60,9 @@ func siblingLifecycleView(ctx ExpandContext) (lifecycleView, bool) {
 func validationOnlyCaps(entity string) capir.EntityCapabilities {
 	return capir.EntityCapabilities{Entity: entity}
 }
+
+// boolOrFalse dereferences an optional boolean param for CapIR projection.
+// A nil (undeclared) param projects as false with omitempty suppressing it.
+func boolOrFalse(b *bool) bool {
+	return b != nil && *b
+}
