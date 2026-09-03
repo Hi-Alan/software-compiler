@@ -19,6 +19,11 @@ var allowedFieldTypes = map[string]bool{
 	"integer":   true,
 	"boolean":   true,
 	"principal": true,
+	// BIR 0.3 field type system (RFC-0015):
+	"decimal":  true,
+	"money":    true,
+	"quantity": true,
+	"address":  true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -68,9 +73,9 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	}
 	if doc.Version == "" {
 		add("KERN-007", diagnostic.SeverityError, "version", "version is required")
-	} else if doc.Version != "0.1" && doc.Version != "0.2" {
+	} else if doc.Version != "0.1" && doc.Version != "0.2" && doc.Version != "0.3" {
 		add("PROC-001", diagnostic.SeverityError, "version",
-			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2)", doc.Version))
+			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3)", doc.Version))
 	}
 	if doc.App.Name == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.name", "app.name is required")
@@ -157,6 +162,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				add("PROC-001", diagnostic.SeverityError, fp+".type",
 					fmt.Sprintf("field type %q requires Business IR version 0.2", f.Type))
 			}
+			validateFieldTypeParams(doc.Version, f, fp, add)
 			if f.Type == "enum" && len(f.Values) == 0 {
 				add("KERN-004", diagnostic.SeverityError, fp+".values", "enum requires at least one value")
 			}
@@ -187,7 +193,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 					"target is only valid for reference fields")
 			}
 			if f.Computed != "" {
-				if doc.Version != "0.2" {
+				if doc.Version == "0.1" {
 					add("PROC-001", diagnostic.SeverityError, fp+".computed",
 						"computed fields require Business IR version 0.2")
 				}
@@ -261,6 +267,9 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		}
 
 		validateExpressions(doc.Version, e, path, fieldNames, add, cur)
+		validateCompositeNameCollisions(e, func(code string, severity diagnostic.Severity, location, message string) {
+			add(code, severity, path+location, message)
+		})
 
 		checkHints := func(key string, values []string) {
 			seen := map[string]bool{}
@@ -544,7 +553,7 @@ func validateExpressions(
 	add func(string, diagnostic.Severity, string, string),
 	cur *trace.SourceRef,
 ) {
-	if len(entity.Constraints) != 0 && version != "0.2" {
+	if len(entity.Constraints) != 0 && version == "0.1" {
 		add("PROC-001", diagnostic.SeverityError, path+".constraints",
 			"constraints require Business IR version 0.2")
 	}
@@ -560,14 +569,15 @@ func validateExpressions(
 		}
 	}
 	for i, field := range entity.Fields {
-		if field.Computed == "" || version != "0.2" {
+		if field.Computed == "" || version == "0.1" {
 			continue
 		}
 		*cur = *trace.FieldElement(entity.Name, field.Name)
 		if field.Type != "integer" && field.Type != "string" && field.Type != "boolean" {
 			add("EXPR-TYPE-001", diagnostic.SeverityError,
 				fmt.Sprintf("%s.fields[%d].computed", path, i),
-				"computed fields must have scalar integer, string, or boolean type")
+				"computed fields must have scalar integer, string, or boolean type; "+
+					"decimal, money, quantity, and address are not supported by the Level 2 scalar CEL subset")
 			continue
 		}
 		if err := expression.Check(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {

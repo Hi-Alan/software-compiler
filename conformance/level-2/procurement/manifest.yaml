@@ -1,0 +1,36 @@
+version: "0.3"
+level: 2
+case: procurement
+spec_version: "0.3.0-rc.1"
+status: executable
+profile: spec/level-2-profile.md
+
+tests:
+  - id: kernel.field_types.decimal
+    type: expansion
+    status: pass
+    golden: conformance/level-2/procurement/expected
+  - id: kernel.field_types.money
+    type: expansion
+    status: pass
+    golden: conformance/level-2/procurement/expected
+  - id: kernel.field_types.quantity
+    type: expansion
+    status: pass
+    golden: conformance/level-2/procurement/expected
+  - id: kernel.field_types.address
+    type: expansion
+    status: pass
+    golden: conformance/level-2/procurement/expected
+  - id: kernel.field_types.procurement_golden
+    type: generated_target
+    status: pass
+    golden: conformance/level-2/procurement/expected
+
+excluded:
+  - org-scope
+  - sharing
+  - field-security
+  - permission-propagation
+  - aggregate-cel
+  - approval

@@ -31,7 +31,8 @@ type Entity struct {
 }
 
 // Field is an entity field.
-// Types: string | enum | reference (technology-agnostic).
+// Types: string | enum | reference | integer | boolean | principal
+// (BIR 0.1/0.2) plus decimal | money | quantity | address (BIR 0.3, RFC-0015).
 type Field struct {
 	Name     string   `yaml:"name"`
 	Type     string   `yaml:"type"`
@@ -43,6 +44,14 @@ type Field struct {
 	OnDelete string   `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
 	Computed string   `yaml:"computed,omitempty"`  // Level 2 scalar CEL
 	Editable *bool    `yaml:"editable,omitempty"`  // computed fields MUST explicitly be false
+	// Type-specific parameters (BIR 0.3, RFC-0015):
+	// Currency is money-only: ISO 4217 code (e.g. CNY).
+	Currency string `yaml:"currency,omitempty"`
+	// Unit is quantity-only: unit-of-measure code (e.g. kg, m2, ea).
+	Unit string `yaml:"unit,omitempty"`
+	// Scale is decimal/money/quantity-only: fractional digits, 0-8,
+	// default 2 (materialized at Lower, never written back into BIR).
+	Scale *int `yaml:"scale,omitempty"`
 	// RevealField is reference-only. It names a sibling string field on the
 	// same entity that is conditionally revealed/required when the chosen
 	// catalog row is a sentinel (is_sentinel=true). Consumed by the lookup

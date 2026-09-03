@@ -1,0 +1,1189 @@
+version: "0.3"
+target: laravel
+app:
+    name: procurement
+    title: 采购管理
+schema:
+    tables:
+        - name: suppliers
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.Supplier
+            - name: name
+              type: string
+              nullable: false
+              field: name
+              source:
+                element: Entity.Supplier.Field.name
+            - name: contact
+              type: string
+              nullable: true
+              field: contact
+              source:
+                element: Entity.Supplier.Field.contact
+            - name: phone
+              type: string
+              nullable: true
+              field: phone
+              source:
+                element: Entity.Supplier.Field.phone
+            - name: address_line1
+              type: string
+              nullable: false
+              max: 255
+              field: address_line1
+              source:
+                element: Entity.Supplier.Field.address
+            - name: address_line2
+              type: string
+              nullable: true
+              max: 255
+              field: address_line2
+              source:
+                element: Entity.Supplier.Field.address
+            - name: address_city
+              type: string
+              nullable: true
+              max: 255
+              field: address_city
+              source:
+                element: Entity.Supplier.Field.address
+            - name: address_region
+              type: string
+              nullable: true
+              max: 255
+              field: address_region
+              source:
+                element: Entity.Supplier.Field.address
+            - name: address_country
+              type: string
+              nullable: true
+              max: 255
+              field: address_country
+              source:
+                element: Entity.Supplier.Field.address
+            - name: address_postal_code
+              type: string
+              nullable: true
+              max: 255
+              field: address_postal_code
+              source:
+                element: Entity.Supplier.Field.address
+            - name: credit_limit
+              type: decimal
+              nullable: true
+              scale: 2
+              field: credit_limit
+              source:
+                element: Entity.Supplier.Field.credit_limit
+            - name: credit_limit_currency
+              type: string
+              nullable: false
+              max: 3
+              field: credit_limit_currency
+              source:
+                element: Entity.Supplier.Field.credit_limit
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.Supplier
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.Supplier
+          indexes:
+            - columns:
+                - name
+          source:
+            element: Entity.Supplier
+        - name: products
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.Product
+            - name: name
+              type: string
+              nullable: false
+              field: name
+              source:
+                element: Entity.Product.Field.name
+            - name: sku
+              type: string
+              nullable: false
+              field: sku
+              source:
+                element: Entity.Product.Field.sku
+            - name: list_price
+              type: decimal
+              nullable: true
+              scale: 2
+              field: list_price
+              source:
+                element: Entity.Product.Field.list_price
+            - name: list_price_currency
+              type: string
+              nullable: false
+              max: 3
+              field: list_price_currency
+              source:
+                element: Entity.Product.Field.list_price
+            - name: stock_level
+              type: decimal
+              nullable: true
+              scale: 2
+              field: stock_level
+              source:
+                element: Entity.Product.Field.stock_level
+            - name: stock_level_unit
+              type: string
+              nullable: false
+              max: 16
+              field: stock_level_unit
+              source:
+                element: Entity.Product.Field.stock_level
+            - name: safety_stock
+              type: decimal
+              nullable: true
+              scale: 2
+              field: safety_stock
+              source:
+                element: Entity.Product.Field.safety_stock
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.Product
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.Product
+          indexes:
+            - columns:
+                - name
+          source:
+            element: Entity.Product
+        - name: purchase_orders
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.PurchaseOrder
+            - name: order_number
+              type: string
+              nullable: false
+              field: order_number
+              source:
+                element: Entity.PurchaseOrder.Field.order_number
+            - name: supplier_id
+              type: reference
+              nullable: false
+              ref_table: suppliers
+              ref_column: id
+              field: supplier
+              source:
+                element: Entity.PurchaseOrder.Field.supplier
+            - name: order_total
+              type: decimal
+              nullable: true
+              scale: 2
+              field: order_total
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - name: order_total_currency
+              type: string
+              nullable: false
+              max: 3
+              field: order_total_currency
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - name: delivery_address_line1
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_line1
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: delivery_address_line2
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_line2
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: delivery_address_city
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_city
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: delivery_address_region
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_region
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: delivery_address_country
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_country
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: delivery_address_postal_code
+              type: string
+              nullable: true
+              max: 255
+              field: delivery_address_postal_code
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - name: state
+              type: enum
+              nullable: true
+              enum_values:
+                - draft
+                - confirmed
+                - received
+              field: state
+              source:
+                element: Entity.PurchaseOrder.Field.state
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.PurchaseOrder
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.PurchaseOrder
+          indexes:
+            - columns:
+                - order_number
+          source:
+            element: Entity.PurchaseOrder
+        - name: purchase_order_lines
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.PurchaseOrderLine
+            - name: purchase_order_id
+              type: reference
+              nullable: false
+              ref_table: purchase_orders
+              ref_column: id
+              field: purchase_order
+              on_delete: cascade
+              source:
+                element: Entity.PurchaseOrderLine.Field.purchase_order
+            - name: product_id
+              type: reference
+              nullable: false
+              ref_table: products
+              ref_column: id
+              field: product
+              source:
+                element: Entity.PurchaseOrderLine.Field.product
+            - name: qty
+              type: decimal
+              nullable: false
+              scale: 2
+              field: qty
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - name: qty_unit
+              type: string
+              nullable: false
+              max: 16
+              field: qty_unit
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - name: unit_price
+              type: decimal
+              nullable: false
+              scale: 2
+              field: unit_price
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - name: unit_price_currency
+              type: string
+              nullable: false
+              max: 3
+              field: unit_price_currency
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - name: seq
+              type: integer
+              nullable: true
+              field: seq
+              source:
+                element: Entity.PurchaseOrderLine.Field.seq
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.PurchaseOrderLine
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.PurchaseOrderLine
+          source:
+            element: Entity.PurchaseOrderLine
+resources:
+    - name: Supplier
+      table: suppliers
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.Supplier
+        - name: name
+          column: name
+          type: string
+          source:
+            element: Entity.Supplier.Field.name
+        - name: contact
+          column: contact
+          type: string
+          source:
+            element: Entity.Supplier.Field.contact
+        - name: phone
+          column: phone
+          type: string
+          source:
+            element: Entity.Supplier.Field.phone
+        - name: address_line1
+          column: address_line1
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: address_line2
+          column: address_line2
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: address_city
+          column: address_city
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: address_region
+          column: address_region
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: address_country
+          column: address_country
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: address_postal_code
+          column: address_postal_code
+          type: string
+          source:
+            element: Entity.Supplier.Field.address
+        - name: credit_limit
+          column: credit_limit
+          type: decimal
+          source:
+            element: Entity.Supplier.Field.credit_limit
+        - name: credit_limit_currency
+          column: credit_limit_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.Supplier.Field.credit_limit
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.Supplier
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.Supplier
+      relations:
+        - name: orders
+          kind: collection
+          target: PurchaseOrder
+          fk: supplier_id
+          source:
+            element: Entity.Supplier.Relation.orders
+      source:
+        element: Entity.Supplier
+    - name: Product
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.Product
+        - name: name
+          column: name
+          type: string
+          source:
+            element: Entity.Product.Field.name
+        - name: sku
+          column: sku
+          type: string
+          source:
+            element: Entity.Product.Field.sku
+        - name: list_price
+          column: list_price
+          type: decimal
+          source:
+            element: Entity.Product.Field.list_price
+        - name: list_price_currency
+          column: list_price_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.Product.Field.list_price
+        - name: stock_level
+          column: stock_level
+          type: decimal
+          source:
+            element: Entity.Product.Field.stock_level
+        - name: stock_level_unit
+          column: stock_level_unit
+          type: string
+          const_value: ea
+          source:
+            element: Entity.Product.Field.stock_level
+        - name: safety_stock
+          column: safety_stock
+          type: decimal
+          source:
+            element: Entity.Product.Field.safety_stock
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.Product
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.Product
+      relations:
+        - name: purchase_order_lines
+          kind: collection
+          target: PurchaseOrderLine
+          fk: product_id
+          source:
+            element: Entity.Product.Relation.purchase_order_lines
+      source:
+        element: Entity.Product
+    - name: PurchaseOrder
+      table: purchase_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.PurchaseOrder
+        - name: order_number
+          column: order_number
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.order_number
+        - name: supplier
+          column: supplier_id
+          type: reference
+          source:
+            element: Entity.PurchaseOrder.Field.supplier
+        - name: order_total
+          column: order_total
+          type: decimal
+          source:
+            element: Entity.PurchaseOrder.Field.order_total
+        - name: order_total_currency
+          column: order_total_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.PurchaseOrder.Field.order_total
+        - name: delivery_address_line1
+          column: delivery_address_line1
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: delivery_address_line2
+          column: delivery_address_line2
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: delivery_address_city
+          column: delivery_address_city
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: delivery_address_region
+          column: delivery_address_region
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: delivery_address_country
+          column: delivery_address_country
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: delivery_address_postal_code
+          column: delivery_address_postal_code
+          type: string
+          source:
+            element: Entity.PurchaseOrder.Field.delivery_address
+        - name: state
+          column: state
+          type: enum
+          source:
+            element: Entity.PurchaseOrder.Field.state
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.PurchaseOrder
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.PurchaseOrder
+      relations:
+        - name: lines
+          kind: collection
+          target: PurchaseOrderLine
+          fk: purchase_order_id
+          strength: master_detail
+          on_delete: cascade
+          source:
+            element: Entity.PurchaseOrder.Relation.lines
+        - name: supplier
+          kind: reference
+          target: Supplier
+          fk: supplier_id
+          source:
+            element: Entity.PurchaseOrder.Field.supplier
+      source:
+        element: Entity.PurchaseOrder
+    - name: PurchaseOrderLine
+      table: purchase_order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.PurchaseOrderLine
+        - name: purchase_order
+          column: purchase_order_id
+          type: reference
+          source:
+            element: Entity.PurchaseOrderLine.Field.purchase_order
+        - name: product
+          column: product_id
+          type: reference
+          source:
+            element: Entity.PurchaseOrderLine.Field.product
+        - name: qty
+          column: qty
+          type: decimal
+          source:
+            element: Entity.PurchaseOrderLine.Field.qty
+        - name: qty_unit
+          column: qty_unit
+          type: string
+          const_value: ea
+          source:
+            element: Entity.PurchaseOrderLine.Field.qty
+        - name: unit_price
+          column: unit_price
+          type: decimal
+          source:
+            element: Entity.PurchaseOrderLine.Field.unit_price
+        - name: unit_price_currency
+          column: unit_price_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.PurchaseOrderLine.Field.unit_price
+        - name: seq
+          column: seq
+          type: integer
+          source:
+            element: Entity.PurchaseOrderLine.Field.seq
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.PurchaseOrderLine
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.PurchaseOrderLine
+      relations:
+        - name: purchase_order
+          kind: reference
+          target: PurchaseOrder
+          fk: purchase_order_id
+          strength: master_detail
+          on_delete: cascade
+          source:
+            element: Entity.PurchaseOrderLine.Field.purchase_order
+        - name: product
+          kind: reference
+          target: Product
+          fk: product_id
+          source:
+            element: Entity.PurchaseOrderLine.Field.product
+      source:
+        element: Entity.PurchaseOrderLine
+endpoints:
+    - resource: Supplier
+      style: rest_resource
+      path: suppliers
+      parameter: supplier
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.name
+            - field: contact
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.contact
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.phone
+            - field: address_line1
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_line2
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_city
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_region
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_country
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: credit_limit
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Supplier.Field.credit_limit
+            - field: credit_limit_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Supplier.Field.credit_limit
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.name
+            - field: contact
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.contact
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.phone
+            - field: address_line1
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_line2
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_city
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_region
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_country
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Supplier.Field.address
+            - field: credit_limit
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Supplier.Field.credit_limit
+            - field: credit_limit_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Supplier.Field.credit_limit
+      source:
+        element: Entity.Supplier
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Product.Field.name
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Product.Field.sku
+            - field: list_price
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.list_price
+            - field: list_price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Product.Field.list_price
+            - field: stock_level
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.stock_level
+            - field: stock_level_unit
+              constraints: []
+              const_value: ea
+              source:
+                element: Entity.Product.Field.stock_level
+            - field: safety_stock
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.safety_stock
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Product.Field.name
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.Product.Field.sku
+            - field: list_price
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.list_price
+            - field: list_price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Product.Field.list_price
+            - field: stock_level
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.stock_level
+            - field: stock_level_unit
+              constraints: []
+              const_value: ea
+              source:
+                element: Entity.Product.Field.stock_level
+            - field: safety_stock
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.safety_stock
+      source:
+        element: Entity.Product
+    - resource: PurchaseOrder
+      style: rest_resource
+      path: purchase_orders
+      parameter: purchase_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: order_number
+      validation:
+        create:
+            - field: order_number
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.order_number
+            - field: supplier
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: suppliers
+                  column: id
+              source:
+                element: Entity.PurchaseOrder.Field.supplier
+            - field: order_total
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - field: order_total_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - field: delivery_address_line1
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_line2
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_city
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_region
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_country
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - received
+              source:
+                element: Entity.PurchaseOrder.Field.state
+        update:
+            - field: order_number
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.order_number
+            - field: supplier
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: suppliers
+                  column: id
+              source:
+                element: Entity.PurchaseOrder.Field.supplier
+            - field: order_total
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - field: order_total_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.PurchaseOrder.Field.order_total
+            - field: delivery_address_line1
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_line2
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_city
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_region
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_country
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: delivery_address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.PurchaseOrder.Field.delivery_address
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - received
+              source:
+                element: Entity.PurchaseOrder.Field.state
+      lifecycle:
+        field: state
+        initial: draft
+        states:
+            - draft
+            - confirmed
+            - received
+        transitions:
+            - from: draft
+              to: confirmed
+              action: confirm
+            - from: confirmed
+              to: received
+              action: receive
+        source:
+            element: Entity.PurchaseOrder
+      source:
+        element: Entity.PurchaseOrder
+    - resource: PurchaseOrderLine
+      style: rest_resource
+      path: purchase_order_lines
+      parameter: purchase_order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: purchase_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: purchase_orders
+                  column: id
+              source:
+                element: Entity.PurchaseOrderLine.Field.purchase_order
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+              source:
+                element: Entity.PurchaseOrderLine.Field.product
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - field: qty_unit
+              constraints: []
+              const_value: ea
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - field: unit_price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - field: seq
+              constraints:
+                - kind: integer
+              source:
+                element: Entity.PurchaseOrderLine.Field.seq
+        update:
+            - field: purchase_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: purchase_orders
+                  column: id
+              source:
+                element: Entity.PurchaseOrderLine.Field.purchase_order
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+              source:
+                element: Entity.PurchaseOrderLine.Field.product
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - field: qty_unit
+              constraints: []
+              const_value: ea
+              source:
+                element: Entity.PurchaseOrderLine.Field.qty
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: numeric
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - field: unit_price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.PurchaseOrderLine.Field.unit_price
+            - field: seq
+              constraints:
+                - kind: integer
+              source:
+                element: Entity.PurchaseOrderLine.Field.seq
+      source:
+        element: Entity.PurchaseOrderLine

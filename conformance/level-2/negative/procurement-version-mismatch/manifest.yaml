@@ -1,0 +1,13 @@
+version: "0.2"
+level: 2
+case: procurement-negative-version-gate
+spec_version: "0.2.0-rc.1"
+status: executable
+profile: spec/level-2-profile.md
+
+tests:
+  - id: negative.procurement_version_gate
+    type: well-formedness
+    status: pass
+    expect_error: PROC-001
+    expect_message: "field type \"money\" requires Business IR version 0.3"

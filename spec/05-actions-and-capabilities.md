@@ -1,7 +1,7 @@
 # 05 — Actions and Capabilities
 
 > **Status:** Normative (Future Level 3; no current Profile capability MUST)
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 > **Layer:** 受控扩展（Controlled Extension；分类标识仍为 `Escape`）— 声明式副作用动作与能力注册表
 
 ---

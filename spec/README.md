@@ -1,6 +1,6 @@
 # Business Model Specification
 
-> **Status:** Release candidate — Level 1/2 executable profiles (`v0.2.0-rc.1`)
+> **Status:** Release candidate — Level 1/2 executable profiles (`v0.3.0-rc.1`)
 > **Normative from:** This directory  
 > **Design rationale:** [theory/BM-SPEC.md](../theory/BM-SPEC.md)
 
@@ -14,7 +14,7 @@
 
 | 字段 | 值 |
 |------|-----|
-| 规范版本 | `0.2.0-rc.1` |
+| 规范版本 | `0.3.0-rc.1` |
 | 状态 | **Release candidate** — Level 1 与核心 Level 2 已形成可执行候选；通过全部发布门禁后方可升为 Final |
 | 对应 BIR schema | [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml)（MVP 伴随物，非规范正文） |
 | 参考实现 | [Software Compiler](../README.md)（实现落后于规范是正常状态） |
@@ -130,7 +130,7 @@ flowchart TD
 
 | 版本 | 日期 | 变更 |
 |------|------|------|
-| 0.2.0-rc.1 | 2026-08-03 | 收敛 Level 2 核心闭环；X6 拆为扩展；统一 provenance、条款覆盖、版本与生成目标门禁 |
+| 0.3.0-rc.1 | 2026-08-03 | 收敛 Level 2 核心闭环；X6 拆为扩展；统一 provenance、条款覆盖、版本与生成目标门禁 |
 | 0.2.0 | — | 未发布；保留给通过全部 RC 门禁后的正式版本 |
 | 0.2.0-draft | 2026-07-28 | 冻结可执行 Level 2 核心闭环：master-detail、受限 CEL、lifecycle、ownership/RBAC |
 | 0.1.0-draft | 2026-07-28 | 指定 Pattern Expand 的 Capability IR 字段级组合、冲突与保留规则 |

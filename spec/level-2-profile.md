@@ -1,8 +1,8 @@
 # BM Spec Level 2 Profile
 
 > Status: Normative  
-> Spec version: `0.2.0-rc.1`
-> BIR serialization: `0.2`
+> Spec version: `0.3.0-rc.1`
+> BIR serialization: `0.3`
 
 ## 1. Scope
 
@@ -16,8 +16,12 @@ It adds the following closed, executable set:
 
 `lookup` is a reference-implementation extension and is not a Level 2 MUST.
 org-scope, sharing, field-security, permission propagation, aggregate or
-multi-hop CEL, injected functions, approval, free workflow, money/decimal,
+multi-hop CEL, injected functions, approval, free workflow,
+`date`/`datetime`/`percent`/`journal`/`integer`（0.4 候选）,
 Presentation Spec, Interaction Pattern, and authentication UI are out of scope.
+`lookup` is a reference-implementation extension and is not a Level 2 MUST.
+money/decimal/quantity/address were previously in scope and have been specified
+since 0.3.0 — they are no longer listed here.
 
 ## 2. Serialization and compatibility
 
@@ -101,3 +105,38 @@ adapter. Authentication account management and login UI are outside BM Spec.
 **L2-CONF-001 — Executable gates.** A Level 2 implementation MUST pass Level 1 and Level 2 normalization,
 idempotence, diagnostics, Capability/Backend/Frontend golden, determinism,
 no-publish, and generated-target acceptance gates.
+
+## 8. Field Type System (0.3.0+)
+
+**L2-FTS-001 — BIR 0.3 field type system (RFC-0015).** The following types are
+added to the Level 2 kernel starting with BIR 0.3. They are version-gated:
+documents declaring `version: "0.2"` or lower MUST reject `decimal`, `money`,
+`quantity`, `address` as unsupported.
+
+| 类型 | 物理展开 | 约束 |
+|------|----------|------|
+| `decimal` | `<name> decimal(19, scale)` | `scale` 缺省 2 |
+| `money` | `<name> decimal(19, scale)` + `<name>_currency char(3)` | 卫星列 `Nullable: false`，`ConstValue` = currency |
+| `quantity` | `<name> decimal(19, scale)` + `<name>_unit varchar(16)` | 同左 |
+| `address` | 6 个子字段 `<name>_{line1,line2,city,region,country,postal_code}` | `Nullable: false` 仅 `line1` 继承 `required` |
+
+**L2-FTS-002 — Lowering semantics.** Composite fields lower to flat Target IR:
+main part uses the business field name, satellites use the physical column name
+with `_currency`/`_unit`/`_{subfield}` suffix. The REST payload is flat.
+Frontend `PageField.Type` preserves the logical type; `Currency`/`Unit`/`Scale`
+are passed through from the BIR.
+
+**L2-FTS-003 — `required` propagation.** A composite field's `required: true`
+propagates only to `line1` for `address`; main decimal parts and satellites
+inherit from the field's `required` flag (money/quantity satellites are
+`Nullable: false`).
+
+**L2-FTS-004 — Satellite constants.** Money/quantity satellites carry `ConstValue`
+so the target must default them on create and keep them out of client write
+rules. Satellite columns are `Nullable: false`.
+
+**L2-FTS-005 — `computed` prohibition.** v1 forbids `computed` on the 4 new types;
+structured diagnostic `EXPR-TYPE-001` must be emitted.
+
+**L2-FTS-006 — L2-SCOPE-001 exclusion.** `money`/`decimal`/`quantity`/`address`
+have been specified since 0.3.0 and are no longer in the exclusion list.

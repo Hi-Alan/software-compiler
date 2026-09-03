@@ -6,6 +6,10 @@ widgets:
   reference: fields/reference/form_item.vue.jet
   integer: fields/string/form_item.vue.jet
   boolean: fields/boolean/form_item.vue.jet
+  decimal: fields/decimal/form_item.vue.jet
+  money: fields/money/form_item.vue.jet
+  quantity: fields/quantity/form_item.vue.jet
+  address: fields/address/form_item.vue.jet
 
 field_init:
   string: fields/string/init.vue.jet
@@ -13,6 +17,10 @@ field_init:
   reference: fields/reference/init.vue.jet
   integer: fields/string/init.vue.jet
   boolean: fields/boolean/init.vue.jet
+  decimal: fields/decimal/init.vue.jet
+  money: fields/money/init.vue.jet
+  quantity: fields/quantity/init.vue.jet
+  address: fields/address/init.vue.jet
 
 field_setup:
   string: fields/string/setup.vue.jet
@@ -20,6 +28,10 @@ field_setup:
   reference: fields/reference/setup.vue.jet
   integer: fields/string/setup.vue.jet
   boolean: fields/boolean/setup.vue.jet
+  decimal: fields/decimal/setup.vue.jet
+  money: fields/money/setup.vue.jet
+  quantity: fields/quantity/setup.vue.jet
+  address: fields/address/setup.vue.jet
 
 field_mount:
   string: fields/string/mount.vue.jet
@@ -27,3 +39,7 @@ field_mount:
   reference: fields/reference/mount.vue.jet
   integer: fields/string/mount.vue.jet
   boolean: fields/boolean/mount.vue.jet
+  decimal: fields/decimal/mount.vue.jet
+  money: fields/money/mount.vue.jet
+  quantity: fields/quantity/mount.vue.jet
+  address: fields/address/mount.vue.jet

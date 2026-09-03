@@ -1,7 +1,7 @@
 # BM Spec Level 1 Profile
 
 > **Status:** Normative
-> **Spec version:** `0.2.0-rc.1`
+> **Spec version:** `0.3.0-rc.1`
 > **BIR serialization version:** `0.1`
 
 本 Profile 冻结当前 MVP 必须实现的最小、可执行语义。若本文件与

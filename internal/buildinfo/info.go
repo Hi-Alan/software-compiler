@@ -2,9 +2,9 @@
 package buildinfo
 
 const (
-	CompilerVersion  = "0.2.0-rc.1"
-	SpecVersion      = "0.2.0-rc.1"
-	BIRVersion       = "0.2"
+	CompilerVersion  = "0.3.0-rc.1"
+	SpecVersion      = "0.3.0-rc.1"
+	BIRVersion       = "0.3"
 	ConformanceLevel = 2
 )
 

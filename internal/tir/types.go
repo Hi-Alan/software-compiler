@@ -42,16 +42,22 @@ type Table struct {
 }
 
 // Column types: id | string | enum | reference | timestamp
+// plus decimal (BIR 0.3 field type system, RFC-0015).
 type Column struct {
-	Name       string           `yaml:"name"`
-	Type       string           `yaml:"type"`
-	Nullable   bool             `yaml:"nullable"`
-	EnumValues []string         `yaml:"enum_values,omitempty"`
-	RefTable   string           `yaml:"ref_table,omitempty"`
-	RefColumn  string           `yaml:"ref_column,omitempty"`
-	Field      string           `yaml:"field,omitempty"`     // logical field name (for reference columns)
-	OnDelete   string           `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
-	Source     *trace.SourceRef `yaml:"source,omitempty"`    // provenance: originating Entity.Field
+	Name       string   `yaml:"name"`
+	Type       string   `yaml:"type"`
+	Nullable   bool     `yaml:"nullable"`
+	EnumValues []string `yaml:"enum_values,omitempty"`
+	// Scale is the fractional-digit count for decimal columns (default 2).
+	Scale int `yaml:"scale,omitempty"`
+	// Max bounds varchar-style string columns (satellite columns of the
+	// BIR 0.3 field type system); zero means the target default width.
+	Max       int              `yaml:"max,omitempty"`
+	RefTable  string           `yaml:"ref_table,omitempty"`
+	RefColumn string           `yaml:"ref_column,omitempty"`
+	Field     string           `yaml:"field,omitempty"`     // logical field name (for reference columns)
+	OnDelete  string           `yaml:"on_delete,omitempty"` // restrict | set_null | cascade (RFC-0005)
+	Source    *trace.SourceRef `yaml:"source,omitempty"`    // provenance: originating Entity.Field
 }
 
 // Index describes a table index.
@@ -72,11 +78,15 @@ type Resource struct {
 
 // ResourceField maps logical API names to physical columns.
 type ResourceField struct {
-	Name       string           `yaml:"name"`
-	Column     string           `yaml:"column"`
-	Type       string           `yaml:"type"` // string | enum | reference | id | timestamp
-	Computed   bool             `yaml:"computed,omitempty"`
-	Expression string           `yaml:"expression,omitempty"`
+	Name       string `yaml:"name"`
+	Column     string `yaml:"column"`
+	Type       string `yaml:"type"` // string | enum | reference | id | timestamp
+	Computed   bool   `yaml:"computed,omitempty"`
+	Expression string `yaml:"expression,omitempty"`
+	// ConstValue marks a system-managed satellite column (money currency /
+	// quantity unit, RFC-0015): the target must default it on create and
+	// keep it out of client write rules.
+	ConstValue string           `yaml:"const_value,omitempty"`
 	PHP        string           `yaml:"php,omitempty"`
 	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
@@ -165,9 +175,12 @@ type EndpointValidation struct {
 
 // FieldConstraints is a field plus structured constraints.
 type FieldConstraints struct {
-	Field       string           `yaml:"field"`
-	Constraints []Constraint     `yaml:"constraints"`
-	Source      *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
+	Field       string       `yaml:"field"`
+	Constraints []Constraint `yaml:"constraints"`
+	// ConstValue mirrors ResourceField.ConstValue: constant satellite
+	// entries are projected but never become client validation rules.
+	ConstValue string           `yaml:"const_value,omitempty"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
 }
 
 // Constraint kinds: required | string | enum | integer | exists |
@@ -230,6 +243,15 @@ type PageField struct {
 	TargetAPI     string   `yaml:"target_api,omitempty"`
 	TargetLabel   string   `yaml:"target_label,omitempty"`
 	TargetDisplay string   `yaml:"target_display,omitempty"`
+	// Type-specific projections of the BIR 0.3 field type system
+	// (RFC-0015). Currency/Unit are the fixed constants for money and
+	// quantity; Scale is the materialized fractional-digit count for
+	// decimal/money/quantity (default 2). Keys lists the flat form keys a
+	// composite field occupies in the payload (main part + satellites).
+	Currency string   `yaml:"currency,omitempty"`
+	Unit     string   `yaml:"unit,omitempty"`
+	Scale    *int     `yaml:"scale,omitempty"`
+	Keys     []string `yaml:"keys,omitempty"`
 	// Lookup-dependent reveal (only meaningful for reference fields whose
 	// target is a lookup catalog). RevealField names a sibling string field
 	// shown/required when the chosen catalog row is a sentinel. SortField and

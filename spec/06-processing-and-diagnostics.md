@@ -1,7 +1,7 @@
 # 06 — Processing and Diagnostics
 
 > **Status:** Normative  
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 
 ---
 

@@ -1,1 +1,1 @@
-            $table->string('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};
+            $table->string('{{ .Name }}'{{ if .Max > 0 }}, {{ .Max }}{{ end }}){{ if .Nullable }}->nullable(){{ end }};

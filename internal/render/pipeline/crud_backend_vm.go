@@ -30,9 +30,19 @@ type migColumn struct {
 	Name       string
 	Type       string
 	Nullable   bool
+	Scale      int
+	Max        int
 	EnumValues []string
 	FKTable    string
 	OnDelete   string
+}
+
+// constDefaultVM is a system-managed satellite column (money currency /
+// quantity unit, RFC-0015): the model fills it on create and it stays out
+// of the fillable list.
+type constDefaultVM struct {
+	Column string
+	Value  string
 }
 
 type modelVM struct {
@@ -40,6 +50,7 @@ type modelVM struct {
 	Table     string
 	Fillable  []string
 	Casts     map[string]string
+	Defaults  []constDefaultVM
 	Relations []modelRelationVM
 }
 
@@ -163,12 +174,14 @@ func buildViewModel(backend *tir.BackendIR) *viewModel {
 func toMigTable(t tir.Table) migTable {
 	out := migTable{Name: t.Name, Indexes: t.Indexes}
 	for _, c := range t.Columns {
-		mc := migColumn{Name: c.Name, Nullable: c.Nullable, EnumValues: c.EnumValues}
+		mc := migColumn{Name: c.Name, Nullable: c.Nullable, EnumValues: c.EnumValues, Scale: c.Scale, Max: c.Max}
 		switch c.Type {
 		case "id":
 			mc.Type = "id"
 		case "integer":
 			mc.Type = "integer"
+		case "decimal":
+			mc.Type = "decimal"
 		case "reference":
 			mc.Type = "foreignId"
 			mc.FKTable = c.RefTable
@@ -193,6 +206,10 @@ func toModel(r tir.Resource) modelVM {
 	}
 	for _, f := range r.Fields {
 		if f.Type == "id" || f.Type == "timestamp" {
+			continue
+		}
+		if f.ConstValue != "" {
+			m.Defaults = append(m.Defaults, constDefaultVM{Column: f.Column, Value: f.ConstValue})
 			continue
 		}
 		m.Fillable = append(m.Fillable, f.Column)

@@ -1,7 +1,7 @@
 # Appendix B — Open Decisions
 
 > **Status:** Informative (registry)  
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 
 本附录是跨切裁决的 **登记册**：含仍开放的 Gap / 跨切项，以及已关闭项的 Decision Record。
 
@@ -44,6 +44,7 @@
 | **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) `scope-bounded` | P1 |
 | **X7** | 配置分层：BIR 包络 vs 租户配置面（双姿态 product/embedded） | BM-SPEC §1.5；SRA 岗位可配；sra-laravel admin off/overlay | 01-scope；field-security 样板 | informed（原则+双姿态已立；`config_posture` RFC 可后补） | P0 |
 | **X8** | i18n / localization 落点（横切，非 Pattern） | lookup.yaml `unspecified.localization`；EP-13 code+name | 内容 i18n → 02-kernel `localized_string` + `lookup.display_i18n`/`code_field`；结构标签 i18n → Presentation 层 | [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `draft` | P1 |
+| **X9** | 字段类型扩展：money/decimal/quantity/address | OD-02, DL-07, PD-06, EN-02, SF-02, SN-02 | 02-kernel `FieldType` | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) `accepted` | P1 |
 
 ---
 

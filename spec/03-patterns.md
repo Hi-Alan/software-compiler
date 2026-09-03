@@ -1,7 +1,7 @@
 # 03 — Patterns
 
 > **Status:** Normative (Level 1/2 Core)
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 > **Layer:** Pattern — 可参数化、可展开、带不变量的业务模式
 
 ---
@@ -136,7 +136,7 @@ stakeholder、permission-propagation、field-security 与 WSB 不属于本 Profi
 #### 3.2.2 Permission propagation & crosscuts（Specified — RFC-0002）
 
 > **Status:** Specified by [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) (`accepted`).  
-> **Conformance:** **Not included in BM Spec 0.2.0-rc.1 Level 2 Core.** 本节记录
+> **Conformance:** **Not included in BM Spec 0.3.0-rc.1 Level 2 Core.** 本节记录
 > accepted RFC 的后续版本设计，不能据此声明当前 Level 2 能力。
 
 **Record-axis grant sources（扩展 §3.2.1）：** 记录级 `allowed_grants` 的 OR 集合 MAY 包含（在已声明时）：
@@ -209,7 +209,7 @@ org-scope:
 | `org-scope` | 权限 | strong | Unspecified |
 | `rbac` | 权限 | strong | **Specified**（Level 2 Core：role × action × standard/all_within_tenant） |
 | `field-security` | 权限 | convergent | Unspecified |
-| `sharing` | 权限 | convergent | Unspecified in this version — RFC-0009 已 accepted，但未被 0.2.0-rc.1 Profile 纳入 |
+| `sharing` | 权限 | convergent | Unspecified in this version — RFC-0009 已 accepted，但未被 0.3.0-rc.1 Profile 纳入 |
 | `audit-log` | 协作 | strong | Unspecified |
 | `assignment` | 协作 | strong | Unspecified |
 | `notification` | 协作 | strong | Unspecified — 订阅槽 + 事件→收件人规则；权限是前置不是结果（飞书/SF/GitHub 三证）；事件词汇与 audit-log 同源；见 [`docs/patterns/notification.md`](../docs/patterns/notification.md)；[`patterns/registry/notification.yaml`](../patterns/registry/notification.yaml)；conformance L2 |

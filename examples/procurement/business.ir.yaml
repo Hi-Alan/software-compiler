@@ -1,0 +1,108 @@
+# Procurement — Business IR（BIR 0.3 字段类型系统示范，RFC-0015 / spec 0.3.0）
+# 新类型：decimal / money / quantity / address
+#   - money：固定币种（ISO 4217），物理展开 <name> + <name>_currency
+#   - quantity：固定计量单位码，物理展开 <name> + <name>_unit
+#   - address：六个标准子字段，物理展开 <name>_{line1,line2,city,region,country,postal_code}
+#   - decimal：带精度数值（scale 缺省 2）
+# 模式：crud + master-detail（头行）+ lifecycle
+
+version: "0.3"
+app:
+  name: procurement
+  title: 采购管理
+
+entities:
+  - name: Supplier
+    label: 供应商
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: contact, type: string, label: 联系人 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: address, type: address, required: true, label: 地址 }
+      - { name: credit_limit, type: money, currency: CNY, scale: 2, label: 信用额度 }
+    relations:
+      - name: orders
+        type: collection
+        target: PurchaseOrder
+    patterns: [crud]
+    list_columns: [name, contact, credit_limit]
+    form_fields: [name, contact, phone, address, credit_limit]
+
+  - name: Product
+    label: 物料
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: sku, type: string, required: true, label: SKU }
+      - { name: list_price, type: money, currency: CNY, scale: 2, label: 标准价 }
+      - { name: stock_level, type: quantity, unit: ea, scale: 2, label: 库存 }
+      - { name: safety_stock, type: decimal, scale: 2, label: 安全库存 }
+    relations:
+      - name: purchase_order_lines
+        type: collection
+        target: PurchaseOrderLine
+    patterns: [crud]
+    list_columns: [name, sku, list_price, stock_level]
+    form_fields: [name, sku, list_price, stock_level, safety_stock]
+
+  - name: PurchaseOrder
+    label: 采购订单
+    fields:
+      - { name: order_number, type: string, required: true, label: 订单号 }
+      - name: supplier
+        type: reference
+        target: Supplier
+        required: true
+        label: 供应商
+      - { name: order_total, type: money, currency: CNY, scale: 2, label: 订单总额 }
+      - { name: delivery_address, type: address, label: 收货地址 }
+      - name: state
+        type: enum
+        values: [draft, confirmed, received]
+        label: 状态
+    relations:
+      - name: lines
+        type: collection
+        target: PurchaseOrderLine
+        strength: master_detail
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: purchase_order
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, confirmed, received]
+          initial: draft
+          transitions:
+            - { from: draft, to: confirmed, action: confirm }
+            - { from: confirmed, to: received, action: receive }
+    list_columns: [order_number, supplier, order_total, state]
+    form_fields: [order_number, supplier, order_total, delivery_address, state]
+
+  - name: PurchaseOrderLine
+    label: 采购明细
+    fields:
+      - name: purchase_order
+        type: reference
+        target: PurchaseOrder
+        required: true
+        strength: master_detail
+        label: 采购订单
+      - name: product
+        type: reference
+        target: Product
+        required: true
+        label: 物料
+      - { name: qty, type: quantity, unit: ea, scale: 2, required: true, label: 数量 }
+      - { name: unit_price, type: money, currency: CNY, scale: 2, required: true, label: 单价 }
+      - { name: seq, type: integer, label: 行序 }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, purchase_order, product, qty, unit_price]
+    form_fields: [purchase_order, product, qty, unit_price, seq]

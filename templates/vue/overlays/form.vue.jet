@@ -22,7 +22,13 @@ async function load() {
   if (!id.value) return
   const { data } = await get{{ .Entity }}(Number(id.value))
 {{- range .Fields }}
+  {{- if .Keys }}
+  {{- range .Keys }}
+  form.{{ . }} = data.{{ . }}
+  {{- end }}
+  {{- else }}
   form.{{ .Name }} = data.{{ .Name }}
+  {{- end }}
 {{- end }}
 }
 

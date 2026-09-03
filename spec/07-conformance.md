@@ -1,7 +1,7 @@
 # 07 — Conformance
 
 > **Status:** Normative  
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 
 ---
 
@@ -19,7 +19,7 @@
 
 ```yaml
 conformance:
-  spec_version: "0.2.0-rc.1"
+  spec_version: "0.3.0-rc.1"
   level: 1                         # 1 | 2 | 3
   extensions: []                   # 非标准扩展列表，见 §5
 ```
@@ -51,7 +51,7 @@ flowchart TD
 
 **Informative note（后续版本候选，非 Level 2 Core 要求）：**
 
-- 字段类型扩展（Money、复合类型）
+- 字段类型扩展 — **已于 0.3.0 规范**（[RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）
 - 多对多、关系属主强度、唯一约束、display 声明
 - Expression 层（含 master-detail 门控聚合）
 - 权限族：ownership / org-scope / rbac / field-security / **sharing**（G10）

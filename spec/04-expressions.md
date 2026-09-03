@@ -1,7 +1,7 @@
 # 04 — Expressions
 
 > **Status:** Normative（Level 2 scalar subset）
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 > **Layer:** Expression — 受限谓词/计算语言
 > **表达式语言：** **Google CEL**（Common Expression Language）。OCL 2.4 仅作语义参考（见 `theory/mda/01-ocl-expression.md` §3）。
 

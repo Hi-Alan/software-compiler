@@ -37,8 +37,8 @@ func TestLevel2CumulativeSuite(t *testing.T) {
 	if report.Level != 2 {
 		t.Fatalf("level: want 2, got %d", report.Level)
 	}
-	if len(report.Checks) != 41 {
-		t.Fatalf("expected 41 core cumulative checks, got %d", len(report.Checks))
+	if len(report.Checks) != 42 {
+		t.Fatalf("expected 42 core cumulative checks, got %d", len(report.Checks))
 	}
 }
 
@@ -53,8 +53,8 @@ func TestPresentationExtensionSuite(t *testing.T) {
 	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
 		t.Fatalf("unexpected extensions: %v", report.Extensions)
 	}
-	if len(report.Checks) != 56 {
-		t.Fatalf("expected 41 core + 15 extension checks, got %d", len(report.Checks))
+	if len(report.Checks) != 57 {
+		t.Fatalf("expected 41 core + 16 extension checks, got %d", len(report.Checks))
 	}
 }
 

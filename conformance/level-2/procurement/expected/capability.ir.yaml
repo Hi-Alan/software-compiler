@@ -1,0 +1,265 @@
+version: "0.3"
+app:
+    name: procurement
+    title: 采购管理
+entities:
+    - entity: Supplier
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Supplier
+          style: rest_resource
+          path: suppliers
+          parameter: supplier
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: suppliers
+          entity: Supplier
+          base: /api/suppliers
+      menus:
+        - title: 供应商
+          path: /suppliers
+          icon: entity
+      pages:
+        - kind: list
+          entity: Supplier
+          label: 供应商
+          path: /suppliers
+          api: suppliers
+          search: name
+          list_columns:
+            - name
+            - contact
+            - credit_limit
+        - kind: form
+          entity: Supplier
+          label: 供应商
+          path: /suppliers/create
+          api: suppliers
+          form_fields:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
+        - kind: form
+          entity: Supplier
+          label: 供应商
+          path: /suppliers/:id/edit
+          api: suppliers
+          form_fields:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
+    - entity: Product
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Product
+          style: rest_resource
+          path: products
+          parameter: product
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: products
+          entity: Product
+          base: /api/products
+      menus:
+        - title: 物料
+          path: /products
+          icon: entity
+      pages:
+        - kind: list
+          entity: Product
+          label: 物料
+          path: /products
+          api: products
+          search: name
+          list_columns:
+            - name
+            - sku
+            - list_price
+            - stock_level
+        - kind: form
+          entity: Product
+          label: 物料
+          path: /products/create
+          api: products
+          form_fields:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+        - kind: form
+          entity: Product
+          label: 物料
+          path: /products/:id/edit
+          api: products
+          form_fields:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+    - entity: PurchaseOrder
+      patterns:
+        - crud
+        - master-detail
+        - lifecycle
+      emit_schema: true
+      endpoints:
+        - resource: PurchaseOrder
+          style: rest_resource
+          path: purchase_orders
+          parameter: purchase_order
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: purchase_orders
+          entity: PurchaseOrder
+          base: /api/purchase_orders
+      menus:
+        - title: 采购订单
+          path: /purchase_orders
+          icon: entity
+      pages:
+        - kind: list
+          entity: PurchaseOrder
+          label: 采购订单
+          path: /purchase_orders
+          api: purchase_orders
+          search: order_number
+          list_columns:
+            - order_number
+            - supplier
+            - order_total
+            - state
+        - kind: form
+          entity: PurchaseOrder
+          label: 采购订单
+          path: /purchase_orders/create
+          api: purchase_orders
+          form_fields:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
+        - kind: form
+          entity: PurchaseOrder
+          label: 采购订单
+          path: /purchase_orders/:id/edit
+          api: purchase_orders
+          form_fields:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
+      relations:
+        - name: lines
+          kind: collection
+          target: PurchaseOrderLine
+          strength: master_detail
+          parent_field: purchase_order
+          line_order_field: seq
+          on_delete: cascade
+      lifecycle:
+        field: state
+        states:
+            - draft
+            - confirmed
+            - received
+        initial: draft
+        transitions:
+            - from: draft
+              to: confirmed
+              action: confirm
+            - from: confirmed
+              to: received
+              action: receive
+        source:
+            element: Entity.PurchaseOrder
+    - entity: PurchaseOrderLine
+      patterns:
+        - crud
+        - master-detail
+      emit_schema: true
+      endpoints:
+        - resource: PurchaseOrderLine
+          style: rest_resource
+          path: purchase_order_lines
+          parameter: purchase_order_line
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: purchase_order_lines
+          entity: PurchaseOrderLine
+          base: /api/purchase_order_lines
+      menus:
+        - title: 采购明细
+          path: /purchase_order_lines
+          icon: entity
+      pages:
+        - kind: list
+          entity: PurchaseOrderLine
+          label: 采购明细
+          path: /purchase_order_lines
+          api: purchase_order_lines
+          list_columns:
+            - seq
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+        - kind: form
+          entity: PurchaseOrderLine
+          label: 采购明细
+          path: /purchase_order_lines/create
+          api: purchase_order_lines
+          form_fields:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - kind: form
+          entity: PurchaseOrderLine
+          label: 采购明细
+          path: /purchase_order_lines/:id/edit
+          api: purchase_order_lines
+          form_fields:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+      relations:
+        - name: purchase_order
+          kind: reference
+          target: PurchaseOrder
+          strength: master_detail
+          on_delete: cascade

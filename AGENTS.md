@@ -33,7 +33,7 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
 
 ## 2. 当前实现状态（MVP / Level 2 Core 已达成）
 
-以 `conformance.yaml`（`version: 0.2.0-rc.1`, `level: 2`, 扩展 `pattern.lookup` + `presentation.x6`）为准：
+以 `conformance.yaml`（`version: 0.3.0-rc.1`, `level: 2`, 扩展 `pattern.lookup` + `presentation.x6`）为准：
 
 **已实现**
 - 严格的 Business IR 解析（拒绝未知字段 / 不支持版本）。
@@ -44,6 +44,7 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
 - 结构化 diagnostics、`scc validate/normalize/conformance/version`。
 - 确定性 golden 测试 + Level 1/2 一致性套件。
 - 编译产物安全输出目录 + staging 发布（危险或与 input/templates 重叠的输出目录会被拒绝）。
+- BIR 0.3 字段类型系统（RFC-0015）：`decimal`/`money`/`quantity`/`address` 四种 Kernel 新类型，版本门控 `0.3`，Lower 展开为物理列 + 卫星常量列（货币/单位固定），address 六字段收敛；编译器全链路实现 + Laravel/Vue 模板 + 采购样例验收。
 
 **明确不做（目标态 / 待接线）**
 - Domain DSL / Parser（MVP 从手写 BIR 起步）。

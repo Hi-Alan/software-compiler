@@ -46,9 +46,16 @@ properties:
             properties:
               name: { type: string }
               label: { type: string }
-              type: { type: string, enum: [string, enum, reference, integer, boolean] }
+              type: { type: string, enum: [string, enum, reference, integer, boolean, decimal, money, quantity, address] }
               required: { type: boolean }
               readonly: { type: boolean }
+              currency: { type: string, description: "Money-only (RFC-0015). Fixed ISO 4217 code for the suffix and payload default." }
+              unit: { type: string, description: "Quantity-only (RFC-0015). Fixed unit-of-measure code for the suffix and payload default." }
+              scale: { type: integer, minimum: 0, maximum: 8, description: "Decimal/money/quantity (RFC-0015). Materialized fractional digits, default 2." }
+              keys:
+                type: array
+                items: { type: string }
+                description: "Composite (RFC-0015). Flat form keys the field occupies: main key plus satellites (money/quantity) or the six address subkeys."
               values:
                 type: array
                 items: { type: string }

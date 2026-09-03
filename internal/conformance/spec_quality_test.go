@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const releaseSpecVersion = "0.2.0-rc.1"
+const releaseSpecVersion = "0.3.0-rc.1"
 
 func TestReleaseDocumentsHaveConsistentVersionAndStatus(t *testing.T) {
 	files := []string{

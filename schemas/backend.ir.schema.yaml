@@ -28,8 +28,10 @@ properties:
                 required: [name, type]
                 properties:
                   name: { type: string }
-                  type: { type: string, enum: [id, string, enum, integer, boolean, reference, timestamp] }
+                  type: { type: string, enum: [id, string, enum, integer, boolean, reference, timestamp, decimal] }
                   nullable: { type: boolean }
+                  scale: { type: integer, description: "Decimal columns (BIR 0.3 field type system, RFC-0015). Fractional digits, default 2." }
+                  max: { type: integer, description: "Bounded varchar width for satellite columns (RFC-0015)." }
                   enum_values:
                     type: array
                     items: { type: string }
@@ -66,6 +68,7 @@ properties:
               type: { type: string }
               computed: { type: boolean }
               expression: { type: string }
+              const_value: { type: string, description: "System-managed satellite column (money currency / quantity unit, RFC-0015): the target defaults it on create and keeps it out of client write rules." }
               php: { type: string }
         relations:
           type: array

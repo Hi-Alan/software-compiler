@@ -245,6 +245,11 @@ func buildFormRequest(
 ) (formRequestVM, error) {
 	req := toFormRequest(ep, action, fields)
 	for _, fc := range fields {
+		// System-managed satellite columns (RFC-0015) are not part of the
+		// client write surface: the model defaults them on create.
+		if fc.ConstValue != "" {
+			continue
+		}
 		body, err := composeFieldRules(tmpls, reg, fc.Constraints)
 		if err != nil {
 			return formRequestVM{}, err

@@ -1,7 +1,7 @@
 # Appendix A — Traceability Matrix
 
 > **Status:** Informative  
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 
 本附录定义规范概念到语料、RFC、schema、conformance test 的追溯格式，并提供初始索引。矩阵随 RFC 实施逐步填充。
 
@@ -59,7 +59,7 @@ IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing
 | `pattern.approval` | [03-patterns §3.3](03-patterns.md) | unspecified | strong, WD-20~25 | pending | — | conformance/level-3/quote-to-cash/manifest.yaml |
 | `pattern.ownership` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.org_scope` | [03-patterns §3.3](03-patterns.md) | unspecified | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
-| `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | unspecified in 0.2.0-rc.1 | PD-32, SF-23, SF-22 | [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) accepted | — | future（不计入 conformance） |
+| `pattern.sharing` | [03-patterns §3.3](03-patterns.md) | unspecified in 0.3.0-rc.1 | PD-32, SF-23, SF-22 | [RFC-0009](../docs/rfcs/RFC-0009-instance-sharing-permission.md) accepted | — | future（不计入 conformance） |
 | `pattern.rbac` | [03-patterns §3.3](03-patterns.md) | specified（Level 2 Core, frozen） | strong | pending | — | conformance/level-2/quote-to-cash/manifest.yaml |
 | `pattern.stakeholder` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；L2-D 纪律 specified（§3.2.2） | convergent（SRA L2；SF Teams） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | — |
 | `pattern.permission_propagation` | [03-patterns §3.3](03-patterns.md) | unspecified（Expand）；落点纪律 specified（§3.2.2） | convergent（SRA L3-P） | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | — | packages/sra-schema/golden/l3-propagation-parent.yaml（informative） |
@@ -102,7 +102,7 @@ IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing
 | concept_id | spec_section | spec_status | corpus | rfc | notes |
 |------------|--------------|-------------|--------|-----|-------|
 | `perm.composition_algebra` | [03 §3.2.1](03-patterns.md) | specified | OD-32, SF-20, SN-20 | [RFC-0001](../docs/rfcs/RFC-0001-permission-composition-algebra.md) accepted | monotone relaxation + OR of grants；effective = State ∧ WSB ∧ allowed_grants |
-| `perm.propagation_crosscuts` | [03 §3.2.2](03-patterns.md) | accepted design; not in 0.2.0-rc.1 | SRA L3-P/L3-C/WSB；SF-25 | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | future profile |
+| `perm.propagation_crosscuts` | [03 §3.2.2](03-patterns.md) | accepted design; not in 0.3.0-rc.1 | SRA L3-P/L3-C/WSB；SF-25 | [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) accepted | future profile |
 | `perm.ownership_kernel_vs_pattern` | — | unspecified | SF-06 | pending | — |
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |

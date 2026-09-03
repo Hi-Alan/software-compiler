@@ -1,0 +1,196 @@
+version: "0.3"
+app:
+    name: procurement
+    title: 采购管理
+entities:
+    - name: Supplier
+      label: 供应商
+      fields:
+        - name: name
+          type: string
+          required: true
+          label: 名称
+        - name: contact
+          type: string
+          label: 联系人
+        - name: phone
+          type: string
+          label: 电话
+        - name: address
+          type: address
+          required: true
+          label: 地址
+        - name: credit_limit
+          type: money
+          label: 信用额度
+          currency: CNY
+          scale: 2
+      relations:
+        - name: orders
+          type: collection
+          target: PurchaseOrder
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - contact
+        - credit_limit
+      form_fields:
+        - name
+        - contact
+        - phone
+        - address
+        - credit_limit
+    - name: Product
+      label: 物料
+      fields:
+        - name: name
+          type: string
+          required: true
+          label: 名称
+        - name: sku
+          type: string
+          required: true
+          label: SKU
+        - name: list_price
+          type: money
+          label: 标准价
+          currency: CNY
+          scale: 2
+        - name: stock_level
+          type: quantity
+          label: 库存
+          unit: ea
+          scale: 2
+        - name: safety_stock
+          type: decimal
+          label: 安全库存
+          scale: 2
+      relations:
+        - name: purchase_order_lines
+          type: collection
+          target: PurchaseOrderLine
+      patterns:
+        - crud
+      list_columns:
+        - name
+        - sku
+        - list_price
+        - stock_level
+      form_fields:
+        - name
+        - sku
+        - list_price
+        - stock_level
+        - safety_stock
+    - name: PurchaseOrder
+      label: 采购订单
+      fields:
+        - name: order_number
+          type: string
+          required: true
+          label: 订单号
+        - name: supplier
+          type: reference
+          required: true
+          label: 供应商
+          target: Supplier
+        - name: order_total
+          type: money
+          label: 订单总额
+          currency: CNY
+          scale: 2
+        - name: delivery_address
+          type: address
+          label: 收货地址
+        - name: state
+          type: enum
+          label: 状态
+          values:
+            - draft
+            - confirmed
+            - received
+      relations:
+        - name: lines
+          type: collection
+          target: PurchaseOrderLine
+          strength: master_detail
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            cascade_delete: true
+            line_order_field: seq
+            parent_field: purchase_order
+        - name: lifecycle
+          params:
+            field: state
+            initial: draft
+            states:
+                - draft
+                - confirmed
+                - received
+            transitions:
+                - action: confirm
+                  from: draft
+                  to: confirmed
+                - action: receive
+                  from: confirmed
+                  to: received
+      list_columns:
+        - order_number
+        - supplier
+        - order_total
+        - state
+      form_fields:
+        - order_number
+        - supplier
+        - order_total
+        - delivery_address
+        - state
+    - name: PurchaseOrderLine
+      label: 采购明细
+      fields:
+        - name: purchase_order
+          type: reference
+          required: true
+          label: 采购订单
+          target: PurchaseOrder
+          strength: master_detail
+        - name: product
+          type: reference
+          required: true
+          label: 物料
+          target: Product
+        - name: qty
+          type: quantity
+          required: true
+          label: 数量
+          unit: ea
+          scale: 2
+        - name: unit_price
+          type: money
+          required: true
+          label: 单价
+          currency: CNY
+          scale: 2
+        - name: seq
+          type: integer
+          label: 行序
+      patterns:
+        - crud
+        - name: master-detail
+          params:
+            line_order_field: seq
+      list_columns:
+        - seq
+        - purchase_order
+        - product
+        - qty
+        - unit_price
+      form_fields:
+        - purchase_order
+        - product
+        - qty
+        - unit_price
+        - seq

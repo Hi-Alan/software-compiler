@@ -30,10 +30,10 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 		t.Fatalf("parse schema: %v", err)
 	}
 
-	runtimeVersions := map[string]bool{"0.1": true, "0.2": true}
+	runtimeVersions := map[string]bool{"0.1": true, "0.2": true, "0.3": true}
 	for _, v := range enumStrings(t, nav(t, schema, "properties", "version"), "version") {
 		if !runtimeVersions[v] {
-			t.Errorf("schema version enum contains %q unsupported by validate.go (0.1, 0.2)", v)
+			t.Errorf("schema version enum contains %q unsupported by validate.go (0.1, 0.2, 0.3)", v)
 		}
 	}
 

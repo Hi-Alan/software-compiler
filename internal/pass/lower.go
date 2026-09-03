@@ -178,6 +178,7 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 		if f.Type == "principal" {
 			pf.Type = "string"
 		}
+		projectCompositePageField(&pf, *f)
 		if lifecycle != nil && lifecycle.Field == f.Name {
 			pf.Readonly = true
 		}
@@ -226,6 +227,10 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
 	t.Columns = append(t.Columns, tir.Column{Name: "id", Type: "id", Nullable: false, Field: "id", Source: trace.EntityElement(e.Name)})
 	for _, f := range e.Fields {
 		colName := enr.ColumnFor(e.Name, f.Name)
+		if isComposite(f.Type) {
+			t.Columns = append(t.Columns, compositeColumns(f, colName, trace.FieldElement(e.Name, f.Name))...)
+			continue
+		}
 		col := tir.Column{Name: colName, Nullable: !f.Required, Field: f.Name, Source: trace.FieldElement(e.Name, f.Name)}
 		switch f.Type {
 		case "string":
@@ -293,6 +298,10 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 		if restricted[f.Name] {
 			continue
 		}
+		if isComposite(f.Type) {
+			res.Fields = append(res.Fields, compositeResourceFields(*f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))...)
+			continue
+		}
 		res.Fields = append(res.Fields, tir.ResourceField{
 			Name:       f.Name,
 			Column:     enr.ColumnFor(e.Name, f.Name),
@@ -304,6 +313,10 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 	}
 	for _, f := range e.Fields {
 		if added[f.Name] || restricted[f.Name] || (f.Computed == "" && f.Type != "principal") {
+			continue
+		}
+		if isComposite(f.Type) {
+			res.Fields = append(res.Fields, compositeResourceFields(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))...)
 			continue
 		}
 		res.Fields = append(res.Fields, tir.ResourceField{
@@ -353,6 +366,12 @@ func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.
 	revealConstraints := map[string][]tir.Constraint{}
 	for _, f := range e.Fields {
 		if f.Computed != "" || f.Type == "principal" {
+			continue
+		}
+		if isComposite(f.Type) {
+			entries := compositeFieldConstraints(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))
+			create = append(create, entries...)
+			update = append(update, entries...)
 			continue
 		}
 		c := fieldConstraints(f, enr)

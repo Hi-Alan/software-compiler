@@ -1,7 +1,7 @@
 # 02 — Kernel
 
 > **Status:** Normative (Level 1/2 Core)
-> **Version:** 0.2.0-rc.1
+> **Version:** 0.3.0-rc.1
 > **Layer:** Kernel — 实体 / 字段 / 关系 / 约束的元模型
 
 ---
@@ -68,7 +68,7 @@ Field ::= {
 FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 ```
 
-**MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 仅允许 `string | enum | reference`。Level 2 `strength` / `on_delete` 见 §2.5.1（schema 属 implemented 波次）。
+**MVP 映射（informative）：** 当前 [schemas/business.ir.schema.yaml](../schemas/business.ir.schema.yaml) 允许 `string | enum | reference | integer | boolean | principal | decimal | money | quantity | address`（BIR 0.3）。Level 2 `strength` / `on_delete` 见 §2.5.1（schema 属 implemented 波次）。
 
 ### 2.4 字段类型 `FieldType`
 
@@ -78,13 +78,15 @@ FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 | `enum` | `values: String+` | **Specified** (Level 1) |
 | `reference` | `target: EntityName`；可选 `strength` / `on_delete`（Level 2，§2.5.1） | **Specified** (Level 1；强度位 Level 2) |
 | `localized_string` | `locales: Locale+`, `fallback: Locale` | **Specified** (Level 2 — [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md))；仅用于**内容 display**（如 lookup 目录 name），结构 label 不进 BIR |
-| `money` | currency, precision | **Unspecified** — Evidence: strong (≥6 systems) |
-| `address` | — | **Unspecified** |
-| `date` / `datetime` | — | **Unspecified** |
-| `percent` | — | **Unspecified** |
-| `journal` | — | **Unspecified** — Evidence: SN-02 |
+| `decimal` | `scale: Int`（缺省 2，0–8） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 数值基座，物理展开 `<name> decimal(19, scale)` |
+| `money` | `currency: String`（ISO 4217 3 位大写，必填），`scale`（缺省 2） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 `<name>` + `<name>_currency`（常量） |
+| `quantity` | `unit: String`（`^[A-Za-z0-9]{1,16}$`，必填），`scale`（缺省 2） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 `<name>` + `<name>_unit`（常量） |
+| `address` | 无参数 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 6 个标准子字段 |
+| `date` / `datetime` | — | **Unspecified**（0.4 候选） |
+| `percent` | — | **Unspecified**（0.4 候选） |
+| `journal` | — | **Unspecified** — Evidence: SN-02（0.4 候选） |
 | `boolean` | — | **Unspecified** |
-| `integer` / `decimal` | precision, scale | **Unspecified** |
+| `integer` | — | **Unspecified** |
 
 ### 2.5 关系 `Relation`
 
@@ -261,8 +263,9 @@ entities:
 | localized_string（内容 i18n） | — | **Specified**（[RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md)） | **MUST** |
 | Field reference / collection 关系 | MUST | MUST | MUST |
 | presentation hints | MAY | MAY | MAY |
-| money / 复合类型 | — | **Unspecified** | **Unspecified** |
+| money / 复合类型 | — | **Specified**（[RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)） | **Specified** |
 | many_many | — | **Unspecified** | **Unspecified** |
+| decimal | — | **Specified**（[RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)） | **Specified** |
 | 关系属主强度 | — | **MUST**（§2.5.1 / RFC-0005） | **MUST** |
 | Constraint 构造 | — | **Unspecified** | **Unspecified** |
 | 实体继承 (G13) | — | **Specified**（[RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`，提案） | **Specified** |
@@ -276,7 +279,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 | 概念 | 语料 | RFC | Schema | Test |
 |------|------|-----|--------|------|
 | Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
-| 字段类型扩展 | inventory §1 | pending | — | — |
+| 字段类型扩展 | inventory §1 | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) accepted | business.ir.schema.yaml | conformance/level-2/procurement/ |
 | 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
 | display 字段 | OD-43 | pending | — | — |

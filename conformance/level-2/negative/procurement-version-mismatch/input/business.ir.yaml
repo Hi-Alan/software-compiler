@@ -1,0 +1,11 @@
+# Procurement Negative: Version Gate (BIR 0.2 using 4 types)
+version: "0.2"
+app:
+  name: neg_proc
+  title: 采购负面测试
+entities:
+  - name: NegEntity
+    label: 测试
+    patterns: [crud]
+    fields:
+      - { name: amount, type: money, currency: CNY }

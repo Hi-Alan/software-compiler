@@ -10,7 +10,7 @@ import (
 
 // backendRenderer renders via a loaded target manifest.
 type backendRenderer struct {
-	name         string
+	name          string
 	templatesRoot string
 }
 
