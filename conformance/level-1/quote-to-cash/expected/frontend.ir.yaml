@@ -62,6 +62,10 @@ pages:
           source:
             element: Entity.Customer.Field.level
       search: name
+      search_fields:
+        - name
+        - phone
+        - level
       source:
         element: Entity.Customer
     - kind: form
@@ -144,6 +148,9 @@ pages:
           source:
             element: Entity.Contact.Field.customer
       search: name
+      search_fields:
+        - name
+        - email
       source:
         element: Entity.Contact
     - kind: form
@@ -226,6 +233,10 @@ pages:
           source:
             element: Entity.Product.Field.list_price
       search: name
+      search_fields:
+        - name
+        - sku
+        - list_price
       source:
         element: Entity.Product
     - kind: form
@@ -307,6 +318,10 @@ pages:
           source:
             element: Entity.Quote.Field.state
       search: quote_number
+      search_fields:
+        - quote_number
+        - grand_total
+        - state
       source:
         element: Entity.Quote
     - kind: form
@@ -421,6 +436,10 @@ pages:
           source:
             element: Entity.QuoteLine.Field.line_total
       search: qty
+      search_fields:
+        - qty
+        - unit_price
+        - line_total
       source:
         element: Entity.QuoteLine
     - kind: form
@@ -543,6 +562,10 @@ pages:
           source:
             element: Entity.SalesOrder.Field.source_quote
       search: order_number
+      search_fields:
+        - order_number
+        - grand_total
+        - state
       source:
         element: Entity.SalesOrder
     - kind: form
@@ -673,6 +696,10 @@ pages:
           source:
             element: Entity.OrderLine.Field.line_total
       search: qty
+      search_fields:
+        - qty
+        - unit_price
+        - line_total
       source:
         element: Entity.OrderLine
     - kind: form

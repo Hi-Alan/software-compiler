@@ -1,0 +1,20 @@
+name: laravel-cap
+kind: backend
+skeleton: skeleton
+overlays: overlays
+driver: generic
+globals:
+  - php
+steps:
+  - op: copy_skeleton
+    id: skeleton
+  - op: backend_crud
+    id: crud
+    paths:
+      migration: "database/migrations/{{timestamp}}_{{index}}_create_{{table}}_table.php"
+      model: "app/Models/{{model}}.php"
+      form_request: "app/Http/Requests/{{entity}}/{{name}}.php"
+      api_resource: "app/Http/Resources/{{name}}.php"
+      controller: "app/Http/Controllers/Api/{{controller}}.php"
+      routes: "routes/scc_api.php"
+      policy: "app/Policies/{{model}}Policy.php"

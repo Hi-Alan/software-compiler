@@ -48,6 +48,10 @@ pages:
           emphasis: primary
           cell_expr: row.name + ' · ' + row.level
       search: name
+      search_fields:
+        - name
+        - phone
+        - level
       source:
         element: Entity.Customer
     - kind: form
@@ -130,6 +134,9 @@ pages:
           source:
             element: Entity.Contact.Field.customer
       search: name
+      search_fields:
+        - name
+        - email
       source:
         element: Entity.Contact
     - kind: form

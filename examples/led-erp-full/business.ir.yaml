@@ -1,0 +1,932 @@
+# LED-ERP-FULL — Business IR（M2：20 实体全链路闭环）
+# 角色：双轨对照 Track B 的输入；业务域参照 realsee（LED 灯饰 B2B 分销），
+#   覆盖 线索→报价→订单→发货→收货→收款→采购→库存 全链路。
+# Pattern（M1 冻结集 = tier-A）：crud / search / master-detail / lifecycle /
+#   ownership / rbac / lookup / validation(required) / computed。
+# 金额一律 integer（单位：分），规避 BIR 0.3 money 与 computed 互斥问题（D11）。
+# 语法范本：examples/quote-to-cash/business.ir.yaml（v0.2）、examples/led-erp/business.ir.yaml。
+
+version: "0.2"
+app:
+  name: led_erp_full
+  title: LED 订货履约演示（M2 全链路）
+
+entities:
+  # ============================================================
+  # 第一部分：M1 原有 8 实体（不变，仅补充引用关系）
+  # ============================================================
+
+  # ---------- 1. 经销商主档（realsese: m_partner）----------
+  - name: Partner
+    label: 经销商
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: code, type: string, label: 编码 }
+      - name: level
+        type: enum
+        values: [regular, silver, gold]
+        label: 等级
+      - { name: phone, type: string, label: 电话 }
+      - { name: region, type: string, label: 区域 }
+    relations:
+      - { name: linkmen, type: collection, target: Linkman }
+      - { name: quotations, type: collection, target: Quotation }
+      - { name: sales_orders, type: collection, target: SalesOrder }
+      - { name: statements, type: collection, target: Statement }
+      - { name: balances, type: collection, target: PartnerBalance }
+    patterns: [crud]
+    list_columns: [name, code, level, phone, region]
+    form_fields: [name, code, level, phone, region]
+
+  # ---------- 2. 联系人（realsee: m_partner_linkman）----------
+  - name: Linkman
+    label: 联系人
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: email, type: string, unique: true, label: 邮箱 }
+      - { name: is_primary, type: boolean, label: 主要联系人 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 所属经销商 }
+      - { name: Partners, type: collection, target: Partner }
+
+    relations:
+      - { name: Partners, type: collection, target: Partner }
+    patterns: [crud]
+    list_columns: [name, phone, email, is_primary, partner]
+    form_fields: [name, phone, email, is_primary, partner]
+
+  # ---------- 3. 产品分类（扁平字典；多级树 M2 + tree pattern）----------
+  - name: ProductCategory
+    label: 产品分类
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: sort_order, type: integer, required: true, label: 排序号 }
+      - { name: is_sentinel, type: boolean, label: 哨兵项 }
+    patterns:
+      - crud
+      - name: lookup
+        params:
+          display_field: name
+          sort_field: sort_order
+          sentinel_field: is_sentinel
+    relations:
+      - { name: products, type: collection, target: Product }
+    list_columns: [name, sort_order]
+    form_fields: [name, sort_order]
+
+  # ---------- 4. 产品（realsee: m_product）----------
+  - name: Product
+    label: 产品
+    fields:
+      - { name: sku, type: string, required: true, label: SKU }
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: unit_price_cents, type: integer, required: true, label: 基准单价(分) }
+      - { name: category, type: reference, target: ProductCategory, label: 分类 }
+      - name: status
+        type: enum
+        values: [active, discontinued]
+        label: 状态
+      - { name: ProductCategories, type: collection, target: ProductCategory }
+    relations:
+      - { name: quote_lines, type: collection, target: QuotationLine }
+      - { name: order_lines, type: collection, target: OrderLine }
+      - { name: product_specs, type: collection, target: ProductSpec }
+      - { name: product_variants, type: collection, target: ProductVariant }
+      - { name: ProductCategories, type: collection, target: ProductCategory }
+    patterns: [crud]
+    list_columns: [sku, name, category, unit_price_cents, status]
+    form_fields: [sku, name, category, unit_price_cents, status]
+
+  # ---------- 5. 报价单（头；realsee: quotation）----------
+  - name: Quotation
+    label: 报价单
+    fields:
+      - { name: quote_no, type: string, label: 报价单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [draft, pending_approval, approved, cancelled]
+        label: 状态
+      - { name: Partners, type: collection, target: Partner }
+    relations:
+      - name: lines
+        type: collection
+        target: QuotationLine
+        strength: master_detail
+      - { name: sales_orders, type: collection, target: SalesOrder }
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: quotation
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, pending_approval, approved, cancelled]
+          initial: draft
+          transitions:
+            - { from: draft, to: pending_approval, action: submit }
+            - { from: pending_approval, to: approved, action: approve }
+            - { from: draft, to: cancelled, action: cancel }
+            - { from: pending_approval, to: cancelled, action: cancel }
+            - { from: approved, to: cancelled, action: cancel }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, submit, approve, cancel]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                submit: standard
+                cancel: standard
+            - role: manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                submit: all_within_tenant
+                approve: all_within_tenant
+                cancel: all_within_tenant
+    list_columns: [quote_no, partner, owner, state]
+    form_fields: [quote_no, partner]
+
+  # ---------- 6. 报价行（detail）----------
+  - name: QuotationLine
+    label: 报价行
+    fields:
+      - { name: quotation, type: reference, target: Quotation, required: true, strength: master_detail, label: 报价单 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 数量 }
+      - { name: unit_price_cents, type: integer, required: true, label: 单价(分) }
+      - name: line_total_cents
+        type: integer
+        label: 行金额(分)
+        computed: "qty * unit_price_cents"
+        editable: false
+      - { name: seq, type: integer, label: 行序 }
+      - { name: Quotations, type: collection, target: Quotation }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: Quotations, type: collection, target: Quotation }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, product, qty, unit_price_cents, line_total_cents]
+    form_fields: [product, qty, unit_price_cents]
+    constraints:
+      - { kind: validation, target: qty, expression: "qty > 0", message: 数量必须大于零 }
+      - { kind: validation, target: unit_price_cents, expression: "unit_price_cents >= 0", message: 单价不能为负 }
+
+  # ---------- 7. 销售订单（头；realsee: m_sales_order）----------
+  - name: SalesOrder
+    label: 销售订单
+    fields:
+      - { name: order_no, type: string, label: 订单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: source_quote, type: reference, target: Quotation, label: 来源报价 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [draft, approved, cancelled]
+        label: 状态
+      - { name: Quotations, type: collection, target: Quotation }
+      - { name: Partners, type: collection, target: Partner }
+    relations:
+      - name: lines
+        type: collection
+        target: OrderLine
+        strength: master_detail
+      - { name: delivery_orders, type: collection, target: DeliveryOrder }
+      - { name: Partners, type: collection, target: Partner }
+      - { name: Quotations, type: collection, target: Quotation }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: sales_order
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, approved, cancelled]
+          initial: draft
+          transitions:
+            - { from: draft, to: approved, action: approve }
+            - { from: draft, to: cancelled, action: cancel }
+            - { from: approved, to: cancelled, action: cancel }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, approve, cancel]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                cancel: standard
+            - role: manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                approve: all_within_tenant
+                cancel: all_within_tenant
+    list_columns: [order_no, partner, owner, state]
+    form_fields: [order_no, partner, source_quote]
+
+  # ---------- 8. 订单行（detail）----------
+  - name: OrderLine
+    label: 订单行
+    fields:
+      - { name: sales_order, type: reference, target: SalesOrder, required: true, strength: master_detail, label: 订单 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 数量 }
+      - { name: unit_price_cents, type: integer, required: true, label: 单价(分) }
+      - name: line_total_cents
+        type: integer
+        label: 行金额(分)
+        computed: "qty * unit_price_cents"
+        editable: false
+      - { name: seq, type: integer, label: 行序 }
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, product, qty, unit_price_cents, line_total_cents]
+    form_fields: [product, qty, unit_price_cents]
+    constraints:
+      - { kind: validation, target: qty, expression: "qty > 0", message: 数量必须大于零 }
+      - { kind: validation, target: unit_price_cents, expression: "unit_price_cents >= 0", message: 单价不能为负 }
+
+  # ============================================================
+  # 第二部分：M2 新增 12 实体（线索→履约→供应链→财务→库存）
+  # ============================================================
+
+  # ---------- 9. 线索（CRM 入口）----------
+  - name: Lead
+    label: 销售线索
+    fields:
+      - { name: lead_no, type: string, label: 线索编号 }
+      - { name: contact_name, type: string, required: true, label: 联系人姓名 }
+      - { name: contact_phone, type: string, required: true, label: 联系电话 }
+      - { name: source, type: string, label: 来源渠道 }
+      - name: status
+        type: enum
+        values: [new, contacted, qualified, disqualified, converted]
+        label: 线索状态
+      - { name: assignee, type: principal, required: true, label: 负责人 }
+    relations:
+      - { name: quotations, type: collection, target: Quotation }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [new, contacted, qualified, disqualified, converted]
+          initial: new
+          transitions:
+            - { from: new, to: contacted, action: contact }
+            - { from: contacted, to: qualified, action: qualify }
+            - { from: contacted, to: disqualified, action: disqualify }
+            - { from: new, to: converted, action: convert }
+            - { from: qualified, to: converted, action: convert }
+      - name: ownership
+        params:
+          field: assignee
+          actions: [read, update, convert]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                convert: standard
+            - role: manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                convert: all_within_tenant
+    list_columns: [lead_no, contact_name, contact_phone, status, assignee]
+    form_fields: [contact_name, contact_phone, source, assignee]
+
+  # ---------- 10. 发货单（履约核心）----------
+  - name: DeliveryOrder
+    label: 发货单
+    fields:
+      - { name: delivery_no, type: string, label: 发货单号 }
+      - { name: sales_order, type: reference, target: SalesOrder, required: true, label: 来源订单 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 收货经销商 }
+      - { name: carrier, type: string, label: 承运商 }
+      - { name: tracking_no, type: string, label: 物流单号 }
+      - name: state
+        type: enum
+        values: [pending, shipped, delivered, failed]
+        label: 发货状态
+      - { name: Partners, type: collection, target: Partner }
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+    relations:
+      - name: delivery_lines
+        type: collection
+        target: DeliveryOrderLine
+        strength: master_detail
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: delivery_order
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [pending, shipped, delivered, failed]
+          initial: pending
+          transitions:
+            - { from: pending, to: shipped, action: ship }
+            - { from: shipped, to: delivered, action: confirm_delivered }
+            - { from: pending, to: failed, action: fail }
+            - { from: shipped, to: failed, action: fail }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, ship, confirm_delivered]
+      - name: rbac
+        params:
+          roles:
+            - role: warehouse
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                ship: standard
+                confirm_delivered: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                ship: all_within_tenant
+                confirm_delivered: all_within_tenant
+    list_columns: [delivery_no, sales_order, partner, state]
+    form_fields: [delivery_no, sales_order, partner, carrier]
+
+  # ---------- 10a. 发货行（detail）----------
+  - name: DeliveryOrderLine
+    label: 发货行
+    fields:
+      - { name: delivery_order, type: reference, target: DeliveryOrder, required: true, strength: master_detail, label: 发货单 }
+      - { name: order_line, type: reference, target: OrderLine, required: true, label: 订单行 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: shipped_qty, type: integer, required: true, label: 发货数量 }
+      - { name: seq, type: integer, label: 行序 }
+      - { name: DeliveryOrders, type: collection, target: DeliveryOrder }
+      - { name: OrderLines, type: collection, target: OrderLine }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: DeliveryOrders, type: collection, target: DeliveryOrder }
+      - { name: OrderLines, type: collection, target: OrderLine }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, product, shipped_qty]
+    form_fields: [product, shipped_qty]
+    constraints:
+      - { kind: validation, target: shipped_qty, expression: "shipped_qty > 0", message: 发货数量必须大于零 }
+
+  # ---------- 11. 收货单（客户收货确认）----------
+  - name: Receipt
+    label: 收货单
+    fields:
+      - { name: receipt_no, type: string, label: 收货单号 }
+      - { name: delivery_order, type: reference, target: DeliveryOrder, required: true, label: 来源发货单 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 收货经销商 }
+      - { name: received_by, type: string, required: true, label: 收货人 }
+      - name: state
+        type: enum
+        values: [created, confirmed, disputed]
+        label: 收货状态
+      - { name: Partners, type: collection, target: Partner }
+      - { name: DeliveryOrders, type: collection, target: DeliveryOrder }
+    relations:
+      - name: receipt_lines
+        type: collection
+        target: ReceiptLine
+        strength: master_detail
+      - { name: DeliveryOrders, type: collection, target: DeliveryOrder }
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: receipt
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [created, confirmed, disputed]
+          initial: created
+          transitions:
+            - { from: created, to: confirmed, action: confirm }
+            - { from: created, to: disputed, action: dispute }
+            - { from: disputed, to: confirmed, action: resolve_dispute }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, confirm, dispute]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                confirm: standard
+                dispute: standard
+    list_columns: [receipt_no, delivery_order, partner, state]
+    form_fields: [delivery_order, partner, received_by]
+
+  # ---------- 11a. 收货行（detail）----------
+  - name: ReceiptLine
+    label: 收货行
+    fields:
+      - { name: receipt, type: reference, target: Receipt, required: true, strength: master_detail, label: 收货单 }
+      - { name: delivery_line, type: reference, target: DeliveryOrderLine, required: true, label: 发货行 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: received_qty, type: integer, required: true, label: 收货数量 }
+      - { name: seq, type: integer, label: 行序 }
+      - { name: Receipts, type: collection, target: Receipt }
+      - { name: DeliveryOrderLines, type: collection, target: DeliveryOrderLine }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: Receipts, type: collection, target: Receipt }
+      - { name: DeliveryOrderLines, type: collection, target: DeliveryOrderLine }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, product, received_qty]
+    form_fields: [product, received_qty]
+    constraints:
+      - { kind: validation, target: received_qty, expression: "received_qty > 0", message: 收货数量必须大于零 }
+
+  # ---------- 12. 收款单（财务）----------
+  - name: PaymentOrder
+    label: 收款单
+    fields:
+      - { name: payment_no, type: string, label: 收款单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 付款经销商 }
+      - { name: sales_order, type: reference, target: SalesOrder, label: 关联订单 }
+      - { name: amount_cents, type: integer, required: true, label: 收款金额(分) }
+      - { name: payment_method, type: string, required: true, label: 支付方式 }
+      - name: state
+        type: enum
+        values: [pending, completed, failed, refunded]
+        label: 收款状态
+      - { name: operator, type: principal, required: true, label: 操作员 }
+      - { name: Partners, type: collection, target: Partner }
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+
+    relations:
+      - { name: Partners, type: collection, target: Partner }
+      - { name: SalesOrders, type: collection, target: SalesOrder }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [pending, completed, failed, refunded]
+          initial: pending
+          transitions:
+            - { from: pending, to: completed, action: complete }
+            - { from: pending, to: failed, action: fail }
+            - { from: completed, to: refunded, action: refund }
+      - name: ownership
+        params:
+          field: operator
+          actions: [read, update, complete, fail, refund]
+      - name: rbac
+        params:
+          roles:
+            - role: finance
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                complete: standard
+                fail: standard
+                refund: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                complete: all_within_tenant
+                fail: all_within_tenant
+                refund: all_within_tenant
+    list_columns: [payment_no, partner, amount_cents, state]
+    form_fields: [partner, sales_order, amount_cents, payment_method]
+    constraints:
+      - { kind: validation, target: amount_cents, expression: "amount_cents > 0", message: 收款金额必须大于零 }
+
+  # ---------- 13. 采购单（供应链）----------
+  - name: PurchaseOrder
+    label: 采购单
+    fields:
+      - { name: po_no, type: string, label: 采购单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 供应商 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [draft, confirmed, shipped, received, cancelled]
+        label: 采购状态
+      - { name: Partners, type: collection, target: Partner }
+    relations:
+      - name: po_lines
+        type: collection
+        target: PurchaseOrderLine
+        strength: master_detail
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: purchase_order
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, confirmed, shipped, received, cancelled]
+          initial: draft
+          transitions:
+            - { from: draft, to: confirmed, action: confirm }
+            - { from: confirmed, to: shipped, action: ship }
+            - { from: shipped, to: received, action: receive }
+            - { from: draft, to: cancelled, action: cancel }
+            - { from: confirmed, to: cancelled, action: cancel }
+            - { from: shipped, to: cancelled, action: cancel }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, confirm, cancel]
+      - name: rbac
+        params:
+          roles:
+            - role: purchaser
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                confirm: standard
+                cancel: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                confirm: all_within_tenant
+                cancel: all_within_tenant
+    list_columns: [po_no, partner, owner, state]
+    form_fields: [po_no, partner, owner]
+
+  # ---------- 14. 采购行（detail）----------
+  - name: PurchaseOrderLine
+    label: 采购行
+    fields:
+      - { name: purchase_order, type: reference, target: PurchaseOrder, required: true, strength: master_detail, label: 采购单 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 采购数量 }
+      - { name: unit_price_cents, type: integer, required: true, label: 单价(分) }
+      - name: line_total_cents
+        type: integer
+        label: 行金额(分)
+        computed: "qty * unit_price_cents"
+        editable: false
+      - { name: seq, type: integer, label: 行序 }
+      - { name: PurchaseOrders, type: collection, target: PurchaseOrder }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: PurchaseOrders, type: collection, target: PurchaseOrder }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    list_columns: [seq, product, qty, unit_price_cents, line_total_cents]
+    form_fields: [product, qty, unit_price_cents]
+    constraints:
+      - { kind: validation, target: qty, expression: "qty > 0", message: 采购数量必须大于零 }
+      - { kind: validation, target: unit_price_cents, expression: "unit_price_cents >= 0", message: 单价不能为负 }
+
+  # ---------- 15. 库存（当前快照）----------
+  - name: Inventory
+    label: 库存
+    fields:
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: total_qty, type: integer, required: true, label: 总库存数量 }
+      - { name: available_qty, type: integer, required: true, label: 可用库存数量 }
+      - { name: reserved_qty, type: integer, required: true, label: 预留库存数量 }
+      - { name: Products, type: collection, target: Product }
+    relations:
+      - { name: stock_lots, type: collection, target: StockLot }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [active, inactive]
+          initial: active
+          transitions:
+            - { from: active, to: inactive, action: deactivate }
+            - { from: inactive, to: active, action: activate }
+      - name: rbac
+        params:
+          roles:
+            - role: warehouse
+              actions:
+                create: standard
+                read: standard
+                update: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+    list_columns: [product, total_qty, available_qty, reserved_qty]
+    form_fields: [product, total_qty, available_qty, reserved_qty]
+    constraints:
+      - { kind: validation, target: total_qty, expression: "total_qty >= 0", message: 总库存不能为负 }
+      - { kind: validation, target: available_qty, expression: "available_qty >= 0", message: 可用库存不能为负 }
+      - { kind: validation, target: reserved_qty, expression: "reserved_qty >= 0", message: 预留库存不能为负 }
+      - { kind: invariant, expression: "available_qty + reserved_qty == total_qty", message: 可用+预留必须等于总库存 }
+
+  # ---------- 16. 批次（库存批次）----------
+  - name: StockLot
+    label: 库存批次
+    fields:
+      - { name: lot_no, type: string, label: 批次号 }
+      - { name: inventory, type: reference, target: Inventory, required: true, label: 所属库存 }
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 批次数量 }
+      - { name: production_date, type: string, label: 生产日期 }
+      - { name: expiry_date, type: string, label: 过期日期 }
+      - { name: Inventories, type: collection, target: Inventory }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: Inventories, type: collection, target: Inventory }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [active, expired, quarantined]
+          initial: active
+          transitions:
+            - { from: active, to: expired, action: expire }
+            - { from: active, to: quarantined, action: quarantine }
+            - { from: quarantined, to: active, action: release }
+      - name: rbac
+        params:
+          roles:
+            - role: warehouse
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                expire: standard
+                quarantine: standard
+                release: standard
+    list_columns: [lot_no, product, qty, production_date]
+    form_fields: [lot_no, product, qty, production_date, expiry_date]
+    constraints:
+      - { kind: validation, target: qty, expression: "qty > 0", message: 批次数量必须大于零 }
+
+  # ---------- 17. 对账单（财务对账）----------
+  - name: Statement
+    label: 对账单
+    fields:
+      - { name: statement_no, type: string, label: 对账单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: period_start, type: string, required: true, label: 期间开始 }
+      - { name: period_end, type: string, required: true, label: 期间结束 }
+      - { name: total_debit_cents, type: integer, required: true, label: 总借方(分) }
+      - { name: total_credit_cents, type: integer, required: true, label: 总贷方(分) }
+      - { name: balance_cents, type: integer, label: 余额(分) }
+      - name: state
+        type: enum
+        values: [draft, sent, confirmed, disputed]
+        label: 对账状态
+      - { name: Partners, type: collection, target: Partner }
+
+    relations:
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, sent, confirmed, disputed]
+          initial: draft
+          transitions:
+            - { from: draft, to: sent, action: send }
+            - { from: sent, to: confirmed, action: confirm }
+            - { from: sent, to: disputed, action: dispute }
+            - { from: disputed, to: confirmed, action: resolve_dispute }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, send, confirm, dispute]
+      - name: rbac
+        params:
+          roles:
+            - role: finance
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                send: standard
+                confirm: standard
+                dispute: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                send: all_within_tenant
+                confirm: all_within_tenant
+                dispute: all_within_tenant
+    list_columns: [statement_no, partner, balance_cents, state]
+    form_fields: [statement_no, partner, period_start, period_end]
+    constraints:
+      - { kind: validation, target: total_debit_cents, expression: "total_debit_cents >= 0", message: 借方金额不能为负 }
+      - { kind: validation, target: total_credit_cents, expression: "total_credit_cents >= 0", message: 贷方金额不能为负 }
+
+  # ---------- 18. 经销商余额（财务）----------
+  - name: PartnerBalance
+    label: 经销商余额
+    fields:
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: balance_cents, type: integer, required: true, label: 余额(分) }
+      - { name: credit_limit_cents, type: integer, label: 信用额度(分) }
+      - name: state
+        type: enum
+        values: [normal, warning, frozen]
+        label: 余额状态
+      - { name: Partners, type: collection, target: Partner }
+
+    relations:
+      - { name: Partners, type: collection, target: Partner }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [normal, warning, frozen]
+          initial: normal
+          transitions:
+            - { from: normal, to: warning, action: warn }
+            - { from: warning, to: frozen, action: freeze }
+            - { from: warning, to: normal, action: unfreeze }
+            - { from: frozen, to: normal, action: restore }
+      - name: rbac
+        params:
+          roles:
+            - role: finance
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                warn: standard
+                freeze: standard
+                restore: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+                warn: all_within_tenant
+                freeze: all_within_tenant
+                restore: all_within_tenant
+    list_columns: [partner, balance_cents, credit_limit_cents, state]
+    form_fields: [partner, balance_cents, credit_limit_cents]
+    constraints:
+      - { kind: validation, target: balance_cents, expression: "balance_cents >= 0", message: 余额不能为负 }
+
+  # ---------- 19. 产品规格（产品属性）----------
+  - name: ProductSpec
+    label: 产品规格
+    fields:
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: spec_key, type: string, required: true, label: 规格键 }
+      - { name: spec_value, type: string, required: true, label: 规格值 }
+      - { name: Products, type: collection, target: Product }
+
+    relations:
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [active, inactive]
+          initial: active
+          transitions:
+            - { from: active, to: inactive, action: deactivate }
+      - name: rbac
+        params:
+          roles:
+            - role: product_manager
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                deactivate: standard
+    list_columns: [product, spec_key, spec_value]
+    form_fields: [product, spec_key, spec_value]
+
+  # ---------- 20. 产品变体（SKU 变体）----------
+  - name: ProductVariant
+    label: 产品变体
+    fields:
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: variant_name, type: string, required: true, label: 变体名称 }
+      - { name: variant_code, type: string, unique: true, label: 变体编码 }
+      - { name: unit_price_cents, type: integer, required: true, label: 变体单价(分) }
+      - name: state
+        type: enum
+        values: [active, discontinued]
+        label: 状态
+      - { name: Products, type: collection, target: Product }
+    relations:
+      - { name: spec_sets, type: collection, target: ProductSpec }
+      - { name: Products, type: collection, target: Product }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [active, discontinued]
+          initial: active
+          transitions:
+            - { from: active, to: discontinued, action: discontinue }
+      - name: rbac
+        params:
+          roles:
+            - role: product_manager
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                discontinue: standard
+            - role: manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                discontinue: all_within_tenant
+    list_columns: [variant_name, variant_code, unit_price_cents, state]
+    form_fields: [variant_name, variant_code, unit_price_cents]
+    constraints:
+      - { kind: validation, target: unit_price_cents, expression: "unit_price_cents >= 0", message: 单价不能为负 }

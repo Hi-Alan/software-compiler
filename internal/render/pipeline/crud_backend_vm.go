@@ -17,6 +17,18 @@ type viewModel struct {
 	Requests       []formRequestVM
 	APIResources   []apiResourceVM
 	HasPermissions bool
+	// SoftDeletes is the list of entities whose endpoints carry delete_semantics
+	// = "soft_delete". Each entry names the DB table and the deleted_at column
+	// the renderer must emit as $table->softDeletes() in a dedicated migration.
+	SoftDeletes []softDeleteVM
+}
+
+type softDeleteVM struct {
+	Table      string
+	Model      string
+	DeletedAt  string
+	Timestamps bool
+	Index      bool
 }
 
 type migTable struct {
@@ -62,19 +74,26 @@ type modelRelationVM struct {
 }
 
 type controllerVM struct {
-	Name        string
-	Model       string
-	Parameter   string
-	FieldMaps   []fieldMap
-	SearchCol   string
-	HasSearch   bool
-	Actions     []string
-	MethodsBody string
-	HasList     bool
-	HasCreate   bool
-	HasGet      bool
-	HasUpdate   bool
-	HasDelete   bool
+	Name         string
+	Model        string
+	Parameter    string
+	FieldMaps    []fieldMap
+	SearchCol    string
+	HasSearch    bool
+	SearchFields []string
+	Columns      []fieldColVM
+	// FilterableMap / SortableMap are pre-rendered PHP assoc literals
+	// ('logical' => 'physical column') consumed by capability-aligned list
+	// templates as whitelists for request filter/sort keys.
+	FilterableMap string
+	SortableMap   string
+	Actions       []string
+	MethodsBody   string
+	HasList       bool
+	HasCreate     bool
+	HasGet        bool
+	HasUpdate     bool
+	HasDelete     bool
 	// Sentinel row protection (lookup catalogs). When SentinelCol is set,
 	// destroy() rejects sentinel rows and update() rejects renaming
 	// ProtectedCol on sentinel rows.
@@ -86,6 +105,15 @@ type controllerVM struct {
 	Permissions            *permissionVM
 	HasRules               bool
 	HasValidationException bool
+}
+
+// fieldColVM is a typed column for list-time filter/sort handling. Name is the
+// logical (BIR) field name used as the client-facing query key; Column is the
+// physical column name used in where/orderBy clauses.
+type fieldColVM struct {
+	Name   string
+	Column string
+	Type   string // string | enum | reference | integer | boolean | timestamp
 }
 
 type expressionRuleVM struct {
@@ -168,7 +196,38 @@ func buildViewModel(backend *tir.BackendIR) *viewModel {
 		vm.Models = append(vm.Models, toModel(r))
 		vm.APIResources = append(vm.APIResources, toAPIResource(r))
 	}
+	// Collect soft-delete entities from endpoints.
+	softByName := map[string]softDeleteVM{}
+	for _, ep := range backend.Endpoints {
+		if ep.DeleteSemantics == "soft_delete" {
+			res := resourceByName(backend.Resources, ep.Resource)
+			if res != "" {
+				if _, ok := softByName[res]; !ok {
+					sd := softDeleteVM{
+						Table:      res,
+						Model:      ep.Resource,
+						DeletedAt:  ep.DeletedAtColumn,
+						Timestamps: true,
+						Index:      true,
+					}
+					softByName[res] = sd
+				}
+			}
+		}
+	}
+	for _, sd := range softByName {
+		vm.SoftDeletes = append(vm.SoftDeletes, sd)
+	}
 	return vm
+}
+
+func resourceByName(resources []tir.Resource, name string) string {
+	for _, r := range resources {
+		if r.Name == name {
+			return r.Table
+		}
+	}
+	return ""
 }
 
 func toMigTable(t tir.Table) migTable {
@@ -292,16 +351,109 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 			c.HasDelete = true
 		}
 	}
+	// FieldMaps translate logical (BIR) field names to physical columns on
+	// create/update input. Base set comes from the resource fields projected
+	// from the form surface (res.Fields); a second pass then covers reference
+	// relations that the validation write set (ep.Validation.Create) accepts
+	// but FormFields omits — e.g. the master parent of a master-detail line,
+	// which the caller supplies rather than picks in a form. Without it,
+	// validated input for such fields can never reach its column and the
+	// insert dies on a NOT NULL violation (write-surface self-consistency).
+	writable := map[string]bool{}
+	for _, fc := range ep.Validation.Create {
+		writable[fc.Field] = true
+	}
+	mapped := map[string]bool{}
 	for _, f := range res.Fields {
 		if f.Name != f.Column {
 			c.FieldMaps = append(c.FieldMaps, fieldMap{From: f.Name, To: f.Column})
+			mapped[f.Name] = true
 		}
-		if !c.HasSearch && f.Name == ep.Search {
+		if f.Name == ep.Search {
 			c.SearchCol = f.Column
 			c.HasSearch = true
 		}
+		if !f.Computed {
+			if colType := fieldColType(f); colType != "" {
+				c.Columns = append(c.Columns, fieldColVM{Name: f.Name, Column: f.Column, Type: colType})
+			}
+		}
 	}
+	for _, rel := range res.Relations {
+		if rel.Kind != "reference" || rel.Name == rel.FK || !writable[rel.Name] || mapped[rel.Name] {
+			continue
+		}
+		c.FieldMaps = append(c.FieldMaps, fieldMap{From: rel.Name, To: rel.FK})
+		mapped[rel.Name] = true
+	}
+	if len(ep.SearchFields) > 0 {
+		for _, sf := range ep.SearchFields {
+			if f, ok := findResField(res, sf); ok {
+				c.SearchFields = append(c.SearchFields, f.Column)
+			}
+		}
+	}
+	if len(c.SearchFields) == 0 && c.SearchCol != "" {
+		c.SearchFields = []string{c.SearchCol}
+	}
+	c.HasSearch = len(c.SearchFields) > 0
+	c.FilterableMap = phpAssocMap(pairsOf(c.Columns))
+	c.SortableMap = phpAssocMap(pairsOf(c.Columns))
 	return c
+}
+
+// pairsOf flattens typed columns to logical=>physical pairs.
+func pairsOf(cols []fieldColVM) [][2]string {
+	pairs := make([][2]string, 0, len(cols))
+	for _, col := range cols {
+		pairs = append(pairs, [2]string{col.Name, col.Column})
+	}
+	return pairs
+}
+
+// phpAssocMap renders an ordered literal "'a' => 'b', 'c' => 'd'" with stable
+// ordering for deterministic output.
+func phpAssocMap(pairs [][2]string) string {
+	if len(pairs) == 0 {
+		return ""
+	}
+	sorted := make([][2]string, len(pairs))
+	copy(sorted, pairs)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i][0] < sorted[j][0] })
+	var sb strings.Builder
+	for i, p := range sorted {
+		if i > 0 {
+			sb.WriteString(", ")
+		}
+		sb.WriteString("'")
+		sb.WriteString(p[0])
+		sb.WriteString("' => '")
+		sb.WriteString(p[1])
+		sb.WriteString("'")
+	}
+	return sb.String()
+}
+
+// fieldColType maps a TIR resource field type to its list query semantics.
+// Non-filterable/sortable field types return "".
+func fieldColType(f tir.ResourceField) string {
+	switch f.Type {
+	case "string", "enum", "reference", "integer", "boolean":
+		return f.Type
+	case "id":
+		return ""
+	default:
+		return f.Type
+	}
+}
+
+func findResField(r tir.Resource, name string) (tir.ResourceField, bool) {
+	for _, f := range r.Fields {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return tir.ResourceField{}, false
 }
 
 func toFormRequest(ep tir.Endpoint, action string, fields []tir.FieldConstraints) formRequestVM {

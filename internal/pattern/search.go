@@ -169,13 +169,14 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			Icon:  "entity",
 		}},
 		Pages: []capir.PageCap{{
-			Kind:        "list",
-			Entity:      ctx.Entity.Name,
-			Label:       ctx.Entity.Label,
-			Path:        "/" + path,
-			API:         path,
-			Search:      firstSearchableField(ctx.Entity),
-			ListColumns: append([]string{}, ctx.Entity.ListCols...),
+			Kind:         "list",
+			Entity:       ctx.Entity.Name,
+			Label:        ctx.Entity.Label,
+			Path:         "/" + path,
+			API:          path,
+			Search:       firstSearchableField(ctx.Entity),
+			SearchFields: searchFieldNames(fields),
+			ListColumns:  append([]string{}, ctx.Entity.ListCols...),
 		}},
 		QueryIntents: []string{
 			"filterable",
@@ -256,6 +257,18 @@ func hostNamedField(fields []HostField, name string) HostField {
 		}
 	}
 	return HostField{}
+}
+
+// searchFieldNames extracts logical field names from resolved search fields.
+func searchFieldNames(fields []HostField) []string {
+	if len(fields) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(fields))
+	for _, f := range fields {
+		names = append(names, f.Name)
+	}
+	return names
 }
 
 // setOf converts a string slice to a map for O(1) membership lookup.

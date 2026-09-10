@@ -1,0 +1,58 @@
+# 模型外扩展注册表（out-of-model-registry.yaml）
+
+> 归属：`docs/examples/led-erp-full/` ｜ 阶段：M1-9 ｜ 依据：方案 v2 §1 命题③（表达力·模型外扩展占比）+ VALIDATION.md §3
+> 纪律（v2 §0 重申）：**纯格式差异零计入**——只有「业务能力缺失 / BIR+Pattern 无法表达而须手写」才计入分子。
+> 分母口径：`business-rules-registry.yaml`（逐条合计 41）。分子含 BR 权重项与 A-only 隔离扩展点两类，分别说明。
+> 复核声明：全部条目均以「Track B 产物缺该语义 / Track A 需手写」为据；任何一条若实际可由 BIR 表达，即应移除（review 硬检查项）。
+
+registry:
+  version: 1
+  numerator_br_weighted: 2
+  numerator_a_only_points: 4
+  denominator: 41
+
+items:
+  # ---------- A. BR 权重口径（与业务规则注册表 1:1） ----------
+  - id: BR-09
+    weight: 2
+    rule: Partner 编码唯一
+    reason: >
+      BIR 字段与 constraints 词汇均无 unique 语义（唯一性仅存在于 backend.ir 列级 unique:boolean），
+      编译产物无法渲染唯一约束；Track A 在 StorePartnerRequest 手写 rules unique:m_partner,code。
+      属「规则存在但模型缺表达能力」的能力缺口样本，计入分子。
+    track_b_gap: 生成 StorePartnerRequest 无 unique
+    track_a_manual: app/Http/Requests/StorePartnerRequest.php（unique:m_partner,code）
+
+  # ---------- B. A-only 隔离扩展点（freeze.md §4，不进 BIR；计数与 BR 权重隔离） ----------
+  - id: A-1-tenant
+    point: 1
+    rule: 多租户 Tenant 主档（m_tenant）
+    reason: 多租户/org-scope 在 M1 明确不做（freeze §4），仅 Track A 手写实体；不进 BIR。
+    location: app/Models/Tenant.php
+  - id: A-2-tenant-credit
+    point: 1
+    rule: 授信额度账本 TenantCredit（m_tenant_credit + 双向关系）
+    reason: 授信属 realsee 特有业务扩展，M1 BIR 无对应 pattern；Track A 手写模型层。
+    location: app/Models/TenantCredit.php
+  - id: A-3-role-scope
+    point: 1
+    rule: ModelList::applyRoleScope 数据范围（owner/关联路径 whereHas）
+    reason: ownership 的列表数据范围在 Track A 落在 ModelList trait（realsee 架构），BIR 无「数据范围」语义；Track B 以模板内联 scopeRead 覆盖同能力（实现路径差异，非能力缺口，仅 Track A 侧计入扩展点）。
+    location: app/Traits/ModelList.php（applyRoleScope）
+  - id: A-4-autocode
+    point: 1
+    rule: AutoCode 规则驱动单号（规则表 + 表达式 + genCode 服务）
+    reason: 自动单号 = sequence pattern（M3）；M1 以 AutoCodeRule/AutoCodeExpr 两表 + Seeder 落地于 Track A（报价 QT-/订单 SO- 两规则），不进 BIR。
+    location: app/Models/{AutoCodeRule,AutoCodeExpr}.php + database/seeders/AutoCodeRuleSeeder.php
+
+  # ---------- C. 登记但 M1 不计入分子的观察项（避免双计/虚计） ----------
+  - id: OBS-BR-02-header-total
+    in_numerator: false
+    note: >
+      头合计（跨行聚合 computed）与 BR-07/BR-08 同批 M1 未实现，属 deferred 而非「模型外实现」——
+      未动手写即不计分子；M2 评估 R7（解禁 decimal/money 上 computed）后若仍须手写再转入分子。
+  - id: OBS-C13-state-gate
+    in_numerator: false
+    note: >
+      C13 字段级业务条件（abilityLogic 状态门）经 M1-4 决策下沉到 transition 端点的 allowedFrom 表，
+      双轨一致，未产生任何一方需越模型手写的能力；计 0，避免与 BR-08 双计。

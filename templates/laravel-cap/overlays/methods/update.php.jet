@@ -1,0 +1,41 @@
+    public function update(Update{{ .Model.Name }}Request $request, {{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
+    {
+{{- if .Controller.Permissions }}
+        $this->authorizeRecord(${{ .Controller.Parameter }}, 'update');
+{{- end }}
+{{- range .Controller.Computed }}
+        if ($request->exists('{{ .Field }}')) {
+            throw ValidationException::withMessages([
+                '{{ .Field }}' => 'Computed fields are read-only.',
+            ]);
+        }
+{{- end }}
+        $data = $request->validated();
+{{- if .Controller.Lifecycle }}
+        if ($request->exists('{{ .Controller.Lifecycle.Field }}')) {
+            throw ValidationException::withMessages([
+                '{{ .Controller.Lifecycle.Field }}' => 'Lifecycle state must be changed through a transition.',
+            ]);
+        }
+        unset($data['{{ .Controller.Lifecycle.Field }}']);
+{{- end }}
+{{- if .Controller.SentinelCol }}
+        if (${{ .Controller.Parameter }}->{{ .Controller.SentinelCol }}
+            && array_key_exists('{{ .Controller.ProtectedCol }}', $data)
+            && $data['{{ .Controller.ProtectedCol }}'] !== ${{ .Controller.Parameter }}->{{ .Controller.ProtectedCol }}) {
+            abort(422, 'Sentinel catalog rows cannot be renamed.');
+        }
+{{- end }}
+{{- range .Controller.FieldMaps }}
+        if (array_key_exists('{{ .From }}', $data)) {
+            $data['{{ .To }}'] = $data['{{ .From }}'];
+            unset($data['{{ .From }}']);
+        }
+{{- end }}
+{{- if .Controller.HasRules }}
+        $data = $this->applyRules($data, ${{ .Controller.Parameter }});
+{{- end }}
+        ${{ .Controller.Parameter }}->update($data);
+
+        return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
+    }

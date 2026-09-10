@@ -22,16 +22,25 @@ type BackendCRUDPaths struct {
 	APIResource string `yaml:"api_resource"`
 	Controller  string `yaml:"controller"`
 	Routes      string `yaml:"routes"`
+	// Policy is the per-entity authorization policy emit path
+	// (e.g. "app/Policies/{{model}}Policy.php"). Empty disables policy
+	// emission, keeping legacy targets byte-identical.
+	Policy string `yaml:"policy,omitempty"`
+	// SoftDeletesMigration is the per-entity soft-delete migration path
+	// (e.g. "database/migrations/{{timestamp}}_{{index}}_add_soft_deletes_to_{{table}}.php").
+	// Empty disables soft-delete migration emission.
+	SoftDeletesMigration string `yaml:"soft_deletes_migration,omitempty"`
 }
 
 func defaultBackendCRUDPaths() BackendCRUDPaths {
 	return BackendCRUDPaths{
-		Migration:   "database/migrations/{{timestamp}}_{{index}}_create_{{table}}_table.php",
-		Model:       "app/Models/{{model}}.php",
-		FormRequest: "app/Http/Requests/{{entity}}/{{name}}.php",
-		APIResource: "app/Http/Resources/{{name}}.php",
-		Controller:  "app/Http/Controllers/Api/{{controller}}.php",
-		Routes:      "routes/scc_api.php",
+		Migration:            "database/migrations/{{timestamp}}_{{index}}_create_{{table}}_table.php",
+		Model:                "app/Models/{{model}}.php",
+		FormRequest:          "app/Http/Requests/{{entity}}/{{name}}.php",
+		APIResource:          "app/Http/Resources/{{name}}.php",
+		Controller:           "app/Http/Controllers/Api/{{controller}}.php",
+		Routes:               "routes/scc_api.php",
+		SoftDeletesMigration: "database/migrations/{{timestamp}}_{{index}}_add_soft_deletes_to_{{table}}.php",
 	}
 }
 
@@ -212,6 +221,36 @@ func renderBackendCRUD(
 		path := filepath.Join(outDir, rel)
 		if err := render.ExecuteTemplate(tmpls, "controller.php.jet", path, data); err != nil {
 			return err
+		}
+		if paths.Policy != "" && ctrl.Permissions != nil {
+			pol, err := expandPath(paths.Policy, map[string]string{"model": ctrl.Model})
+			if err != nil {
+				return err
+			}
+			polPath := filepath.Join(outDir, pol)
+			if err := render.ExecuteTemplate(tmpls, "policy.php.jet", polPath, data); err != nil {
+				return err
+			}
+		}
+	}
+
+	// Emit soft-delete migrations for entities with DeleteSemantics == "soft_delete".
+	if paths.SoftDeletesMigration != "" {
+		for i, sd := range vm.SoftDeletes {
+			rel, err := expandPath(paths.SoftDeletesMigration, map[string]string{
+				"timestamp":  deterministicMigrationTimestamp,
+				"index":      fmt.Sprintf("%02d", i+1),
+				"table":      sd.Table,
+				"model":      sd.Model,
+				"deleted_at": sd.DeletedAt,
+			})
+			if err != nil {
+				return err
+			}
+			path := filepath.Join(outDir, rel)
+			if err := render.ExecuteTemplate(tmpls, "soft_delete_migration.php.jet", path, sd); err != nil {
+				return err
+			}
 		}
 	}
 

@@ -33,6 +33,10 @@ entities:
           path: /customers
           api: customers
           search: name
+          search_fields:
+            - name
+            - phone
+            - level
           list_columns:
             - name
             - phone
@@ -85,6 +89,9 @@ entities:
           path: /contacts
           api: contacts
           search: name
+          search_fields:
+            - name
+            - email
           list_columns:
             - name
             - email
@@ -137,6 +144,10 @@ entities:
           path: /products
           api: products
           search: name
+          search_fields:
+            - name
+            - sku
+            - list_price
           list_columns:
             - name
             - sku
@@ -193,6 +204,10 @@ entities:
           path: /quotes
           api: quotes
           search: quote_number
+          search_fields:
+            - quote_number
+            - grand_total
+            - state
           list_columns:
             - quote_number
             - customer
@@ -426,6 +441,10 @@ entities:
           path: /sales_orders
           api: sales_orders
           search: order_number
+          search_fields:
+            - order_number
+            - grand_total
+            - state
           list_columns:
             - order_number
             - customer
@@ -493,6 +512,10 @@ entities:
           path: /order_lines
           api: order_lines
           search: qty
+          search_fields:
+            - qty
+            - unit_price
+            - line_total
           list_columns:
             - seq
             - order

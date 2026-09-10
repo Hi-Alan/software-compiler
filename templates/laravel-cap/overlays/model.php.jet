@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class {{ .Name }} extends Model
+{
+    protected $table = '{{ .Table }}';
+
+    protected $fillable = [{{ quoteList(.Fillable) }}];
+
+{{- if len(.Defaults) > 0 }}
+
+    // System-managed satellite columns (field type system, RFC-0015):
+    // constants are filled on create and excluded from the fillable list.
+    protected static function booted()
+    {
+        static::creating(function (self $model) {
+{{- range .Defaults }}
+            if (empty($model->{{ .Column }})) {
+                $model->{{ .Column }} = '{{ .Value }}';
+            }
+{{- end }}
+        });
+    }
+{{- end }}
+{{- if len(.Casts) > 0 }}
+
+    protected function casts(): array
+    {
+        return [
+{{- range k, v := .Casts }}
+            '{{ k }}' => '{{ v }}',
+{{- end }}
+        ];
+    }
+{{- end }}
+{{- range .Relations }}
+{{- if .Type == "hasMany" }}
+
+    public function {{ .Name }}(): HasMany
+    {
+        return $this->hasMany({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- else if .Type == "belongsTo" }}
+
+    public function {{ .Name }}(): BelongsTo
+    {
+        return $this->belongsTo({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- end }}
+{{- end }}
+}

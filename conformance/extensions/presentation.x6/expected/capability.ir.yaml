@@ -34,6 +34,10 @@ entities:
           path: /customers
           api: customers
           search: name
+          search_fields:
+            - name
+            - tier
+            - ssn
           list_columns:
             - name
             - tier

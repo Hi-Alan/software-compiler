@@ -772,6 +772,10 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - phone
+        - level
       validation:
         create:
             - field: name
@@ -830,6 +834,9 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - email
       validation:
         create:
             - field: name
@@ -888,6 +895,10 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - sku
+        - list_price
       validation:
         create:
             - field: name
@@ -944,6 +955,10 @@ endpoints:
         - update
         - delete
       search: quote_number
+      search_fields:
+        - quote_number
+        - grand_total
+        - state
       validation:
         create:
             - field: quote_number
@@ -1022,6 +1037,10 @@ endpoints:
         - update
         - delete
       search: qty
+      search_fields:
+        - qty
+        - unit_price
+        - line_total
       validation:
         create:
             - field: quote
@@ -1112,6 +1131,10 @@ endpoints:
         - update
         - delete
       search: order_number
+      search_fields:
+        - order_number
+        - grand_total
+        - state
       validation:
         create:
             - field: order_number
@@ -1204,6 +1227,10 @@ endpoints:
         - update
         - delete
       search: qty
+      search_fields:
+        - qty
+        - unit_price
+        - line_total
       validation:
         create:
             - field: order

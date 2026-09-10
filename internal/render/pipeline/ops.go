@@ -88,6 +88,9 @@ func backendPathsFromStep(s Step) BackendCRUDPaths {
 	if v, ok := s.Paths["routes"].(string); ok && v != "" {
 		p.Routes = v
 	}
+	if v, ok := s.Paths["policy"].(string); ok && v != "" {
+		p.Policy = v
+	}
 	return p
 }
 

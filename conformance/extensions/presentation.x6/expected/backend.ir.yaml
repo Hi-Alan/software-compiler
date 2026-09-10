@@ -94,6 +94,10 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - tier
+        - ssn
       validation:
         create:
             - field: name

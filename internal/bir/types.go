@@ -57,6 +57,11 @@ type Field struct {
 	// catalog row is a sentinel (is_sentinel=true). Consumed by the lookup
 	// pattern and projected into PageField.RevealField by Lower.
 	RevealField string `yaml:"reveal_field,omitempty"`
+	// Unique declares that this field's value must be unique across all
+	// rows of the entity at the database level. At Level 2 only one unique
+	// per entity is permitted (entity-level invariant). Projected by Lower
+	// into Target IR validation rules.
+	Unique bool `yaml:"unique,omitempty"`
 }
 
 // Constraint is a Level 2 scalar CEL validation or entity invariant.

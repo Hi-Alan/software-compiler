@@ -692,6 +692,7 @@ type PageCap struct {
 	Path        string   `yaml:"path"`
 	API         string   `yaml:"api"`
 	Search      string   `yaml:"search,omitempty"`
+	SearchFields []string `yaml:"search_fields,omitempty"`
 	ListColumns []string `yaml:"list_columns,omitempty"`
 	FormFields  []string `yaml:"form_fields,omitempty"`
 }

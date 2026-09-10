@@ -1,0 +1,20 @@
+name: vue-cap
+kind: frontend
+skeleton: skeleton
+overlays: overlays
+driver: generic
+globals:
+  - vue
+steps:
+  - op: copy_skeleton
+    id: skeleton
+  - op: frontend_crud
+    id: crud
+    paths:
+      list: "src/views/{{entity}}List.vue"
+      form: "src/views/{{entity}}Form.vue"
+      api: "src/api/{{name}}.ts"
+      routes: "src/router/scc_routes.ts"
+      menu: "src/config/scc_menu.ts"
+    icons:
+      entity: user

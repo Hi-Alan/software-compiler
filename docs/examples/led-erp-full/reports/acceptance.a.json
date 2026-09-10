@@ -1,0 +1,86 @@
+{
+    "version": 1,
+    "generated_at": "2026-09-04T08:16:18+00:00",
+    "scenarios": [
+        {
+            "case_id": "SO-01",
+            "title": "订单草稿→审核，行金额 computed 自洽",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 79,
+            "detail": ""
+        },
+        {
+            "case_id": "QA-01",
+            "title": "主子表级联删除（删报价单连带报价行）",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 8,
+            "detail": ""
+        },
+        {
+            "case_id": "RB-01",
+            "title": "仅 manager 可审核订单；sales 越权被拒 403",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 8,
+            "detail": ""
+        },
+        {
+            "case_id": "RB-02",
+            "title": "ownership——销售只能改自己的报价，他人修改被拒 403",
+            "weight": 2,
+            "status": "pass",
+            "duration_ms": 5,
+            "detail": ""
+        },
+        {
+            "case_id": "RB-03",
+            "title": "ownership 数据范围——sales 只见本人订单，manager 见全部",
+            "weight": 2,
+            "status": "pass",
+            "duration_ms": 12,
+            "detail": ""
+        },
+        {
+            "case_id": "SR-01",
+            "title": "多字段关键词搜索（name/code）",
+            "weight": 2,
+            "status": "pass",
+            "duration_ms": 7,
+            "detail": ""
+        },
+        {
+            "case_id": "SR-02",
+            "title": "字段过滤与白名单排序",
+            "weight": 1,
+            "status": "pass",
+            "duration_ms": 5,
+            "detail": ""
+        },
+        {
+            "case_id": "VL-01",
+            "title": "必填校验（partner 与 name 为 null → 422）",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 2,
+            "detail": ""
+        },
+        {
+            "case_id": "VL-02",
+            "title": "订单行数量必须为正",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 3,
+            "detail": ""
+        },
+        {
+            "case_id": "CM-01",
+            "title": "computed 字段只读（提交 line_total_cents → 422）",
+            "weight": 3,
+            "status": "pass",
+            "duration_ms": 3,
+            "detail": ""
+        }
+    ]
+}

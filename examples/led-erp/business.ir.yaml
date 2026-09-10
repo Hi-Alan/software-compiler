@@ -1,0 +1,491 @@
+# LED 灯饰 B2B 分销管理 — Business IR（参照 realsee 实际项目实践建模）
+# 角色：演示样例；scc compile 读取本文件；镜像 realsee 的领域闭环：
+#   经销商档案(Partner/Linkman) → 销售线索(Lead) → 产品目录(ProductCategory/Product)
+#   → 报价单(Quotation, 头行强属主) → 销售订单(SalesOrder, 头行强属主)
+#   → 发货单(DeliveryOrder) → 收款单(Receipt)
+# 会渲染进生成代码的 pattern：crud / master-detail / lifecycle /
+#   ownership / rbac / lookup / validation(constraints) / computed。
+# tier-B pattern（crud-behaviors / field-security / tree / approval / audit-log /
+#   document-flow）已试挂并通过编译零诊断，仅投影到 Capability IR（不渲染进生成端），
+#   各附注见实体内注释；语义映射详见 docs/examples/led-erp/realsee-mapping.md。
+# 语法范本：examples/quote-to-cash/business.ir.yaml（version "0.2"）；
+#           examples/lookup-demo/business.ir.yaml（lookup）。
+# BIR 表达局限（realsee 无法 1:1 表达点，已在映射文档列明）：
+#   多规格×价格矩阵(无 money/json) → 产品单基准价 integer；自动单号(sequence 未接线) → 用户输入 string；
+#   多租户/媒体/审批流运行时 等不在本样例范围。
+
+version: "0.2"
+app:
+  name: led_erp
+  title: LED 灯饰分销管理
+
+entities:
+  # ---- 1. 经销商主档（realsee: m_partner / distributor_level）----
+  - name: Partner
+    label: 经销商
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: code, type: string, label: 编码 }
+      - name: level
+        type: enum
+        values: [regular, silver, gold]
+        label: 等级
+      - { name: phone, type: string, label: 电话 }
+      - { name: region, type: string, label: 区域 }
+    relations:
+      - { name: linkmen, type: collection, target: Linkman }
+      - { name: leads, type: collection, target: Lead }
+      - { name: quotations, type: collection, target: Quotation }
+      - { name: sales_orders, type: collection, target: SalesOrder }
+      - { name: delivery_orders, type: collection, target: DeliveryOrder }
+      - { name: receipts, type: collection, target: Receipt }
+    patterns:
+      - crud
+      # tier-B：soft-delete（tier-B 仅在 CapIR 投影，生成端运行时语义留待 Target 层）
+      - name: crud-behaviors
+        params:
+          delete_semantics: soft_delete
+    list_columns: [name, code, level, phone, region]
+    form_fields: [name, code, level, phone, region]
+
+  # ---- 2. 联系人（realsee: m_partner_linkman）----
+  - name: Linkman
+    label: 联系人
+    fields:
+      - { name: name, type: string, required: true, label: 姓名 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: email, type: string, label: 邮箱 }
+      - { name: is_primary, type: boolean, label: 主要联系人 }
+      - { name: partner, type: reference, target: Partner, label: 所属经销商 }
+    patterns:
+      - crud
+      # tier-B：联系人敏感字段按角色限定读取（与 rbac 正交的字段轴；sales/manager 可见）
+      - name: field-security
+        params:
+          fields:
+            - field: phone
+              readable_by: [sales, general_manager]
+            - field: email
+              readable_by: [sales, general_manager]
+    list_columns: [name, phone, email, is_primary, partner]
+    form_fields: [name, phone, email, is_primary, partner]
+
+  # ---- 3. 产品分类（realsee: m_product_category，字典目录 + 层级意图）----
+  - name: ProductCategory
+    label: 产品分类
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: sort_order, type: integer, required: true, label: 排序号 }
+      - { name: is_sentinel, type: boolean, label: 哨兵项 }
+      # tree 自引用：可空 reference → 根分类无 parent（FK 列 = product_category_id 自引用）
+      - { name: parent, type: reference, target: ProductCategory, label: 父分类 }
+    patterns:
+      - crud
+      - name: lookup
+        params:
+          display_field: name
+          sort_field: sort_order
+          sentinel_field: is_sentinel
+      # tier-B：分类树形（parent 自引用 + children 成对；forest 多根、restrict 防孤儿子树；
+      #          注：sibling_order_field 参数 Go 侧未接线，行序交由 lookup.sort_field 表达）
+      - name: tree
+        params:
+          parent_field: parent
+          root_mode: forest
+          on_delete_children: restrict
+    relations:
+      # 反向 collection（KERN-011）：products → Product.category，FK 列 = product_category_id
+      - { name: products, type: collection, target: Product }
+      # children 自 collection ↔ parent 自引用（KERN-011 自环成对）
+      - { name: children, type: collection, target: ProductCategory }
+    list_columns: [name, sort_order, is_sentinel]
+    form_fields: [name, sort_order, is_sentinel]
+
+  # ---- 4. 产品（realsee: m_product / variant 简化：单基准价）----
+  - name: Product
+    label: 产品
+    fields:
+      - { name: category, type: reference, target: ProductCategory, label: 分类 }
+      - { name: sku, type: string, required: true, label: SKU }
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: price, type: integer, required: true, label: 基准价 }
+      - name: status
+        type: enum
+        values: [active, archived]
+        label: 状态
+    relations:
+      - { name: quotation_lines, type: collection, target: QuotationLine }
+      - { name: order_lines, type: collection, target: OrderLine }
+    patterns: [crud]
+    constraints:
+      - kind: validation
+        target: price
+        expression: "price > 0"
+        message: 价格必须大于零
+    list_columns: [sku, name, category, price, status]
+    form_fields: [category, sku, name, price, status]
+
+  # ---- 5. 销售线索（realsee: lead，owner + 状态机样板）----
+  - name: Lead
+    label: 销售线索
+    fields:
+      - { name: company, type: string, required: true, label: 公司 }
+      - { name: contact, type: string, label: 联系人 }
+      - { name: phone, type: string, label: 电话 }
+      - name: source
+        type: enum
+        values: [referral, web, exhibition]
+        label: 来源
+      - { name: partner, type: reference, target: Partner, label: 关联经销商 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [new, contacting, qualified, won, lost]
+        label: 状态
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [new, contacting, qualified, won, lost]
+          initial: new
+          transitions:
+            - { from: new, to: contacting, action: contact }
+            - { from: contacting, to: qualified, action: qualify }
+            - { from: qualified, to: won, action: mark_won }
+            - { from: qualified, to: lost, action: mark_lost }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, contact, qualify, mark_won, mark_lost]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                contact: standard
+                qualify: standard
+                mark_won: standard
+                mark_lost: standard
+            - role: general_manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                contact: all_within_tenant
+                qualify: all_within_tenant
+                mark_won: all_within_tenant
+                mark_lost: all_within_tenant
+    list_columns: [company, contact, phone, source, state]
+    form_fields: [company, contact, phone, source, partner, state]
+
+  # ---- 6. 报价单（realsee: quotation；头行强属主 + 审批状态机）----
+  - name: Quotation
+    label: 报价单
+    fields:
+      - { name: quote_no, type: string, label: 报价单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: grand_total, type: integer, label: 合计 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [draft, pending_approval, sent, won, lost]
+        label: 状态
+    relations:
+      - name: lines
+        type: collection
+        target: QuotationLine
+        strength: master_detail
+      # SalesOrder.source_quote 的反向 collection：FK 列与 source_quote 合并为 quotation_id
+      - { name: sales_orders, type: collection, target: SalesOrder }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: quotation
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, pending_approval, sent, won, lost]
+          initial: draft
+          transitions:
+            - { from: draft, to: pending_approval, action: submit }
+            - { from: pending_approval, to: sent, action: approve }
+            - { from: sent, to: won, action: mark_won }
+            - { from: sent, to: lost, action: mark_lost }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, submit, approve, mark_won, mark_lost]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                submit: standard
+                approve: standard
+                mark_won: standard
+                mark_lost: standard
+            - role: general_manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                submit: all_within_tenant
+                approve: all_within_tenant
+                mark_won: all_within_tenant
+                mark_lost: all_within_tenant
+      # tier-B：审批叠加（approver=总经理；pending 期间冻结普通 update，仅 approve/reject 可动）
+      - name: approval
+        params:
+          approver: { kind: role, role: general_manager }
+          freeze_on_submit: true
+      # tier-B：审计日志（closed 事件集；submit/approve 业务动作并入轨迹）
+      - name: audit-log
+        params:
+          events: [create, update, delete, state_change]
+          include_actions: [submit, approve]
+    list_columns: [quote_no, partner, grand_total, state]
+    form_fields: [quote_no, partner, state]
+
+  # ---- 7. 报价明细（realsee: quotation detail）----
+  - name: QuotationLine
+    label: 报价明细
+    fields:
+      - name: quotation
+        type: reference
+        target: Quotation
+        required: true
+        label: 报价单
+        strength: master_detail
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 数量 }
+      - { name: unit_price, type: integer, required: true, label: 单价 }
+      - name: line_total
+        type: integer
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
+      - { name: seq, type: integer, label: 行序 }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    constraints:
+      - kind: validation
+        target: qty
+        expression: "qty > 0"
+        message: 数量必须大于零
+    list_columns: [seq, quotation, product, qty, unit_price, line_total]
+    form_fields: [quotation, product, qty, unit_price, seq]
+
+  # ---- 8. 销售订单（realsee: c_sales_order；来自报价单 source_quote）----
+  # 说明：按 approved 计划矩阵 SalesOrder 原只有 master-detail+lifecycle；
+  #   为使单据链权限闭环一致（报价/订单同属销售域、下游单据按角色隔离），
+  #   此处追加 ownership+rbac（与 Quotation 同构，Q2C 已验证形状）。
+  - name: SalesOrder
+    label: 销售订单
+    fields:
+      - { name: order_no, type: string, label: 订单号 }
+      - { name: partner, type: reference, target: Partner, required: true, label: 经销商 }
+      - { name: grand_total, type: integer, label: 合计 }
+      - { name: source_quote, type: reference, target: Quotation, label: 来源报价 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: state
+        type: enum
+        values: [draft, confirmed, cancelled]
+        label: 状态
+    relations:
+      - name: lines
+        type: collection
+        target: OrderLine
+        strength: master_detail
+      # DeliveryOrder.order / Receipt.order 的反向 collection：FK 列 = sales_order_id
+      - { name: delivery_orders, type: collection, target: DeliveryOrder }
+      - { name: receipts, type: collection, target: Receipt }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          parent_field: order
+          line_order_field: seq
+          cascade_delete: true
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, confirmed, cancelled]
+          initial: draft
+          transitions:
+            - { from: draft, to: confirmed, action: confirm }
+            - { from: confirmed, to: cancelled, action: cancel }
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, confirm, cancel]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                confirm: standard
+                cancel: standard
+            - role: general_manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                confirm: all_within_tenant
+                cancel: all_within_tenant
+      # tier-B：审计日志（confirm/cancel 动作并入轨迹）
+      - name: audit-log
+        params:
+          events: [create, update, delete, state_change]
+          include_actions: [confirm, cancel]
+      # tier-B：单据派生（Quotation→SalesOrder convert；won 态门禁，once 防重复转单；
+      #          trace_field 显式钉死 source_quote；preserve 同名字段承接 partner）
+      - name: document-flow
+        params:
+          from: Quotation
+          action: convert
+          preserve: [partner]
+          trace_field: source_quote
+          allow_rederive: once
+          source_gate: { kind: state, name: won }
+    list_columns: [order_no, partner, grand_total, state, source_quote]
+    form_fields: [order_no, partner, source_quote, state]
+
+  # ---- 9. 订单明细（realsee: c_order_detail）----
+  - name: OrderLine
+    label: 订单明细
+    fields:
+      - name: order
+        type: reference
+        target: SalesOrder
+        required: true
+        label: 订单
+        strength: master_detail
+      - { name: product, type: reference, target: Product, required: true, label: 产品 }
+      - { name: qty, type: integer, required: true, label: 数量 }
+      - { name: unit_price, type: integer, required: true, label: 单价 }
+      - name: line_total
+        type: integer
+        label: 行金额
+        computed: "qty * unit_price"
+        editable: false
+      - { name: seq, type: integer, label: 行序 }
+    patterns:
+      - crud
+      - name: master-detail
+        params:
+          line_order_field: seq
+    constraints:
+      - kind: validation
+        target: qty
+        expression: "qty > 0"
+        message: 数量必须大于零
+    list_columns: [seq, order, product, qty, unit_price, line_total]
+    form_fields: [order, product, qty, unit_price, seq]
+
+  # ---- 10. 发货单（realsee: delivery_order；仓储角色单据）----
+  - name: DeliveryOrder
+    label: 发货单
+    fields:
+      - { name: order, type: reference, target: SalesOrder, required: true, label: 销售订单 }
+      - { name: partner, type: reference, target: Partner, label: 经销商 }
+      - name: state
+        type: enum
+        values: [draft, delivering, delivered]
+        label: 状态
+      - { name: remark, type: string, label: 备注 }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, delivering, delivered]
+          initial: draft
+          transitions:
+            - { from: draft, to: delivering, action: start_delivery }
+            - { from: delivering, to: delivered, action: complete_delivery }
+      - name: rbac
+        params:
+          roles:
+            - role: warehouse
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                start_delivery: standard
+                complete_delivery: standard
+            - role: general_manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                start_delivery: all_within_tenant
+                complete_delivery: all_within_tenant
+    list_columns: [order, partner, state, remark]
+    form_fields: [order, partner, state, remark]
+
+  # ---- 11. 收款单（realsee: receipt；财务角色单据）----
+  - name: Receipt
+    label: 收款单
+    fields:
+      - { name: order, type: reference, target: SalesOrder, required: true, label: 销售订单 }
+      - { name: partner, type: reference, target: Partner, label: 经销商 }
+      - { name: amount, type: integer, required: true, label: 收款金额 }
+      - name: method
+        type: enum
+        values: [transfer, cash, card]
+        label: 收款方式
+      - name: state
+        type: enum
+        values: [draft, confirmed]
+        label: 状态
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [draft, confirmed]
+          initial: draft
+          transitions:
+            - { from: draft, to: confirmed, action: confirm }
+      - name: rbac
+        params:
+          roles:
+            - role: finance
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                confirm: standard
+            - role: general_manager
+              actions:
+                create: standard
+                read: all_within_tenant
+                update: all_within_tenant
+                delete: all_within_tenant
+                confirm: all_within_tenant
+    list_columns: [order, partner, amount, method, state]
+    form_fields: [order, partner, amount, method, state]

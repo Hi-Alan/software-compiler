@@ -1,0 +1,14 @@
+    public function destroy({{ .Model.Name }} ${{ .Controller.Parameter }}): Response
+    {
+{{- if .Controller.Permissions }}
+        $this->authorizeRecord(${{ .Controller.Parameter }}, 'delete');
+{{- end }}
+{{- if .Controller.SentinelCol }}
+        if (${{ .Controller.Parameter }}->{{ .Controller.SentinelCol }}) {
+            abort(422, 'Sentinel catalog rows cannot be deleted.');
+        }
+{{- end }}
+        ${{ .Controller.Parameter }}->delete();
+
+        return response()->noContent();
+    }

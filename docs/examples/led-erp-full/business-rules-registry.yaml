@@ -1,0 +1,192 @@
+# 业务规则注册表（business-rules-registry.yaml）
+
+> 归属：`docs/examples/led-erp-full/` ｜ 阶段：M1-9（M1-0 权重预标，M1-9 回填实现证据）
+> 口径：与 `capability-matrix.md` §4 同源；**分母不可是代码行数**（VALIDATION.md §3）。
+> 说明：矩阵注记「合计 39」为笔误——按表中 18 行逐条重算合计 **41**（w3×8=24 + w2×7=14 + w1×3=3）。本注册表以 **41** 为分母基准，作为对 M1-0 预标记录的勘误（相对占比语义不变）。
+> 状态词：`realized`（双轨有实现 + 至少一轨有断言/代码证据）；`out-of-model`（需 BIR/Pattern 之外的手写扩展，计分子）；`deferred`（M1 未实现/未入断言，M2+ 处理，不计分子分母）；`partial`（有实现但跨轨证据不齐或为前端 UX）。
+
+registry:
+  version: 1
+  denominator_base: 41
+
+rules:
+  - id: BR-01
+    entity: QuotationLine/OrderLine
+    weight: 3
+    rule: 订单行小计 = 数量 × 单价
+    expected_expression: computed
+    capability: C9
+    m1_status: realized
+    track_a: 模型 booted 计算 line_total_cents（Store*LineRequest 对提交作 prohibited → 422）
+    track_b: CelEvaluator::evaluateComputed('qty * unit_price_cents')（BIR computed 渲染）
+    evidence: "SO-01 eq line_total_cents=128000（双轨）；CM-01 只读 422（双轨）；Track A test_line_total_is_computed"
+  - id: BR-02
+    entity: Quotation/SalesOrder
+    weight: 3
+    rule: 订单头合计 = Σ 行小计
+    expected_expression: computed（跨行聚合）
+    capability: C9
+    m1_status: deferred
+    track_a: 未实现（无头合计字段）
+    track_b: 未实现
+    evidence: "无；R7：BIR 0.3 禁 money/decimal 上 computed 且缺聚合语义 → M2 解禁评估点"
+  - id: BR-03
+    entity: QuotationLine/OrderLine
+    weight: 3
+    rule: 行数量必须 > 0
+    expected_expression: validation（qty > 0）
+    capability: C10
+    m1_status: realized
+    track_a: Store*LineRequest rules min:1
+    track_b: constraints 渲染 CelEvaluator::assertConstraint('qty > 0') → 422
+    evidence: "VL-02 http_error 422（双轨）；Track A test_line_qty_must_be_positive"
+  - id: BR-04
+    entity: QuotationLine/OrderLine
+    weight: 3
+    rule: 行单价 ≥ 0
+    expected_expression: validation（unit_price_cents >= 0）
+    capability: C10
+    m1_status: realized
+    track_a: Store*LineRequest rules min:0
+    track_b: assertConstraint('unit_price_cents >= 0') → 422
+    evidence: "BIR constraints 块 → 编译产物代码形态（applyRules）；Track A Request 规则"
+  - id: BR-05
+    entity: Quotation
+    weight: 3
+    rule: 报价状态机（草稿→待审核→已审核；可取消）
+    expected_expression: lifecycle
+    capability: C7
+    m1_status: realized
+    track_a: transitions/{submit|approve|cancel} + allowedFrom 表（QuotationFlowTest）
+    track_b: transition 端点 match draft:submit→pending_approval 等全表渲染
+    evidence: "Track A QuotationFlowTest RB-01/状态门；Track B 代码形态 + 共享规约 RB-01（sales-order 同机）"
+  - id: BR-06
+    entity: SalesOrder
+    weight: 3
+    rule: 订单状态机（草稿→已审核，仅审核者；可取消）
+    expected_expression: lifecycle + rbac
+    capability: C7+C12
+    m1_status: realized
+    track_a: approve 仅 manager grant；cancel manager；非法 from 态 422
+    track_b: authorizeRecord + transition allowedFrom（RB-01 语义一致）
+    evidence: "SO-01、RB-01（双轨）"
+  - id: BR-07
+    entity: SalesOrder
+    weight: 3
+    rule: 订单至少含 1 行
+    expected_expression: validation（头行一致）
+    capability: C10/C8
+    m1_status: deferred
+    track_a: 未实施（空行订单可保存）
+    track_b: 未实施
+    evidence: "无；M2 与 document-flow 头行一致性同批"
+  - id: BR-08
+    entity: Quotation
+    weight: 3
+    rule: 仅草稿态报价可改/可删
+    expected_expression: rbac 业务条件（abilityLogic 状态门）
+    capability: C13
+    m1_status: deferred
+    track_a: 未按状态限改（owner 在任意态可改；状态合法性仅由 transition 承担——M1-4 决策记录）
+    track_b: 未按状态限改
+    evidence: "决策记录：C13 字段级条件无 BIR 源 → M1 状态门下沉 transition；abilityLogic 解禁归 M2"
+  - id: BR-09
+    entity: Partner
+    weight: 2
+    rule: Partner 编码唯一
+    expected_expression: validation（unique）
+    capability: C10
+    m1_status: out-of-model
+    track_a: StorePartnerRequest rules unique:m_partner,code（手写）
+    track_b: 无法渲染——BIR 字段/constraints 均无 unique 语义（唯一性仅存在于 backend.ir 列级）
+    evidence: "Track A Request 代码形态；Track B 请求无 unique → 业务能力缺口样本，计分子（见 out-of-model-registry.yaml）"
+  - id: BR-10
+    entity: Linkman
+    weight: 2
+    rule: 联系人必挂经销商
+    expected_expression: reference + validation
+    capability: C8/C10
+    m1_status: partial
+    track_a: StoreLinkmanRequest required + partner 过滤列表（MasterDataFlowTest）
+    track_b: StoreLinkmanRequest partner required（生成）
+    evidence: "Track A MasterDataFlowTest；Track B 代码形态（无共享断言）"
+  - id: BR-11
+    entity: SalesOrder
+    weight: 2
+    rule: 订单必挂经销商
+    expected_expression: validation（required）
+    capability: C10
+    m1_status: realized
+    track_a: StoreSalesOrderRequest required
+    track_b: 生成 StoreSalesOrderRequest required（partner）
+    evidence: "VL-01 order_err http_error 422（双轨）"
+  - id: BR-12
+    entity: Quotation/SalesOrder
+    weight: 2
+    rule: 创建者归属：单据记录创建人为负责人
+    expected_expression: ownership（principal）
+    capability: C14
+    m1_status: realized
+    track_a: Controller store 置 owner = 当前用户
+    track_b: principal 渲染 owner = 当前用户
+    evidence: "RB-03 owner 列表范围成立（双轨）"
+  - id: BR-13
+    entity: Quotation/SalesOrder
+    weight: 2
+    rule: 销售仅可维护本人单据；经理可审全部
+    expected_expression: ownership + rbac
+    capability: C12+C14
+    m1_status: realized
+    track_a: owner data-role + applyRoleScope whereHas；manager AccessAll
+    track_b: authorizeRecord + scopeRead
+    evidence: "RB-01/02/03（双轨）"
+  - id: BR-14
+    entity: Partner
+    weight: 2
+    rule: 经销商多字段关键词搜索（名称/编码…）
+    expected_expression: search（多字段）
+    capability: C1
+    m1_status: realized
+    track_a: $searchFields = [name, code, phone, region]
+    track_b: list.php.jet 多字段 OR where（重写后）
+    evidence: "SR-01 keywords 光明 / G-002（双轨）"
+  - id: BR-15
+    entity: Partner/Quotation/SalesOrder
+    weight: 1
+    rule: 列表可按状态等字段过滤
+    expected_expression: filter（eq/in）
+    capability: C2
+    m1_status: realized
+    track_a: allowFilter 白名单（level/state/…）+ @filter 三元组
+    track_b: filterable 白名单映射 filter[逻辑字段]
+    evidence: "SR-02 filter level=gold（双轨）"
+  - id: BR-16
+    entity: 主实体
+    weight: 1
+    rule: 列表白名单排序
+    expected_expression: sort 白名单
+    capability: C3
+    m1_status: realized
+    track_a: allowSortBy + @sort 'code asc'
+    track_b: sortable 白名单 + sort_dir
+    evidence: "SR-02 sort code asc（双轨）"
+  - id: BR-17
+    entity: Partner
+    weight: 1
+    rule: 客户编号可手填亦可自动生成
+    expected_expression: 手填 + unique（自动生成=sequence/M3）
+    capability: C10
+    m1_status: deferred
+    track_a: 手填 + unique 已实现；自动生成（AutoCode A-only 覆盖报价/订单号，Partner 未启用规则）
+    track_b: 手填已实现；unique 与 sequence 均缺 BIR 语义
+    evidence: "AutoCode 归 A-only（见 out-of-model-registry.yaml）；sequence 归 M3"
+  - id: BR-18
+    entity: QuotationLine
+    weight: 2
+    rule: 报价行单价默认取产品单价（可改）
+    expected_expression: 前端默认值 + Server 校验
+    capability: C10
+    m1_status: partial
+    track_a: DocumentLines 产品选择自动带入 unit_price_yuan（可改）
+    track_b: 前端骨架含产品选择（M1 前端行编辑为骨架级，未到默认值联动）
+    evidence: "Track A 前端 DocumentLines.vue；Track B 前端 M1 范围内未做行编辑页联动"

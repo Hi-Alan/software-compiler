@@ -33,6 +33,10 @@ entities:
           path: /customers
           api: customers
           search: name
+          search_fields:
+            - name
+            - phone
+            - level
           list_columns:
             - name
             - phone
@@ -85,6 +89,9 @@ entities:
           path: /contacts
           api: contacts
           search: name
+          search_fields:
+            - name
+            - email
           list_columns:
             - name
             - email

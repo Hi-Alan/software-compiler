@@ -1,0 +1,139 @@
+version: 1
+# LED-ERP M1 共享业务验收规约（双轨唯一真相）
+# 三段式：seed（建 fixture，按 ref 记录 id）→ actions（业务动作，可带 ref/as/expect_error）
+#       → asserts（最终断言，Runner 先取最新态再比对）。
+# 规则：只描述业务状态，不描述 HTTP 形状；动作经各轨 Transport 翻译。
+# 角色：sales（owner 维度）/ manager（宽授权）/ sales_b（另一 sales）。
+# 资源词汇：partner / linkman / product-category / product / quotation /
+#           quotation-line / sales-order / order-line。
+
+scenarios:
+  - id: SO-01
+    title: 订单草稿→审核，行金额 computed 自洽
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 华东照明, code: P-001, level: gold } }
+      - { ref: product, resource: product, data: { sku: L-100, name: 洗墙灯, unit_price_cents: 12800 } }
+      - { ref: order, resource: sales-order, as: sales, data: { order_no: SO-0001, partner: $partner } }
+      - { ref: order_line, resource: order-line, data: { sales_order: $order, product: $product, qty: 10, unit_price_cents: 12800 } }
+    actions:
+      - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
+    asserts:
+      - { on: order_line, path: line_total_cents, eq: 128000 }
+      - { on: order, path: state, eq: approved }
+
+  - id: QA-01
+    title: 主子表级联删除（删报价单连带报价行）
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 华南照明, code: P-002 } }
+      - { ref: product, resource: product, data: { sku: L-200, name: 筒灯, unit_price_cents: 5000 } }
+      - { ref: quotation, resource: quotation, as: sales, data: { quote_no: QT-0001, partner: $partner } }
+      - { ref: line1, resource: quotation-line, data: { quotation: $quotation, product: $product, qty: 2, unit_price_cents: 5000 } }
+    actions:
+      - { ref: del, call: delete, resource: quotation, id: $quotation, as: sales }
+    asserts:
+      - { on: line1, expect_missing: true }
+
+  - id: RB-01
+    title: 仅 manager 可审核订单；sales 越权被拒 403
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 华西照明, code: P-003 } }
+      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
+    actions:
+      - { ref: bad_approve, call: transition, resource: sales-order, id: $order, action: approve, as: sales, expect_error: true }
+      - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
+    asserts:
+      - { on: bad_approve, http_error: 403 }
+      - { on: order, path: state, eq: approved }
+
+  - id: RB-02
+    title: ownership——销售只能改自己的报价，他人修改被拒 403
+    weight: 2
+    seed:
+      - { ref: partner, resource: partner, data: { name: 华西照明, code: P-004 } }
+      - { ref: quotation, resource: quotation, as: sales, data: { partner: $partner } }
+    actions:
+      - { ref: hack, call: update, resource: quotation, id: $quotation, as: sales_b, data: { quote_no: HACK-01, partner: $partner }, expect_error: true }
+    asserts:
+      - { on: hack, http_error: 403 }
+
+  - id: RB-03
+    title: ownership 数据范围——sales 只见本人订单，manager 见全部
+    weight: 2
+    seed:
+      - { ref: pa, resource: partner, data: { name: 甲照明, code: P-A } }
+      - { ref: pb, resource: partner, data: { name: 乙照明, code: P-B } }
+      - { ref: oa, resource: sales-order, as: sales, data: { partner: $pa } }
+      - { ref: ob, resource: sales-order, as: sales_b, data: { partner: $pb } }
+    actions:
+      - { ref: list_me, call: list, resource: sales-order, as: sales }
+      - { ref: list_all, call: list, resource: sales-order, as: manager }
+    asserts:
+      - { on: list_me, contains_id: $oa }
+      - { on: list_me, not_contains_id: $ob }
+      - { on: list_all, contains_id: $oa }
+      - { on: list_all, contains_id: $ob }
+
+  - id: SR-01
+    title: 多字段关键词搜索（name/code）
+    weight: 2
+    seed:
+      - { ref: p1, resource: partner, data: { name: 光明灯具, code: G-001 } }
+      - { ref: p2, resource: partner, data: { name: 暗室照明, code: G-002 } }
+    actions:
+      - { ref: k1, call: list, resource: partner, query: { keywords: 光明 } }
+      - { ref: k2, call: list, resource: partner, query: { keywords: G-002 } }
+    asserts:
+      - { on: k1, contains_id: $p1 }
+      - { on: k1, not_contains_id: $p2 }
+      - { on: k2, contains_id: $p2 }
+
+  - id: SR-02
+    title: 字段过滤与白名单排序
+    weight: 1
+    seed:
+      - { ref: p1, resource: partner, data: { name: 金冠照明, code: J-001, level: gold } }
+      - { ref: p2, resource: partner, data: { name: 银星照明, code: J-002, level: silver } }
+    actions:
+      - { ref: f1, call: list, resource: partner, query: { filter: { level: gold }, sort: code, sort_dir: asc } }
+    asserts:
+      - { on: f1, contains_id: $p1 }
+      - { on: f1, not_contains_id: $p2 }
+
+  - id: VL-01
+    title: 必填校验（partner 与 name 为 null → 422）
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 北域照明, code: B-001 } }
+    actions:
+      - { ref: order_err, call: create, resource: sales-order, as: sales, data: { partner: null }, expect_error: true }
+      - { ref: partner_err, call: create, resource: partner, data: { name: null }, expect_error: true }
+    asserts:
+      - { on: order_err, http_error: 422 }
+      - { on: partner_err, http_error: 422 }
+
+  - id: VL-02
+    title: 订单行数量必须为正
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 南湾照明, code: N-001 } }
+      - { ref: product, resource: product, data: { sku: L-300, name: 灯带, unit_price_cents: 800 } }
+      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
+    actions:
+      - { ref: line_err, call: create, resource: order-line, data: { sales_order: $order, product: $product, qty: 0, unit_price_cents: 800 }, expect_error: true }
+    asserts:
+      - { on: line_err, http_error: 422 }
+
+  - id: CM-01
+    title: computed 字段只读（提交 line_total_cents → 422）
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, data: { name: 东海照明, code: E-001 } }
+      - { ref: product, resource: product, data: { sku: L-400, name: 轨道灯, unit_price_cents: 2000 } }
+      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
+    actions:
+      - { ref: line_err, call: create, resource: order-line, data: { sales_order: $order, product: $product, qty: 1, unit_price_cents: 2000, line_total_cents: 1 }, expect_error: true }
+    asserts:
+      - { on: line_err, http_error: 422 }

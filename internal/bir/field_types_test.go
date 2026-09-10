@@ -173,3 +173,51 @@ entities:
 		t.Fatal("expected satellite collision error")
 	}
 }
+
+func TestUniqueFieldValidation(t *testing.T) {
+	// Unique allowed on scalar types.
+	doc := strings.Replace(fieldTypesDoc, "%s", `
+      - { name: email, type: string, unique: true }
+`, 1)
+	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+	if err != nil {
+		t.Fatalf("expected valid for unique string, got %v: %v", err, diagnostics)
+	}
+
+	// Unique forbidden on reference types.
+	doc = strings.Replace(fieldTypesDoc, "%s", `
+      - { name: owner, type: reference, target: User, unique: true }
+`, 1)
+	_, diagnostics, err = bir.ParseWithDiagnostics([]byte(doc))
+	if err == nil {
+		t.Fatalf("expected error for unique on reference, got diagnostics=%v", diagnostics)
+	}
+	found := false
+	for _, d := range diagnostics {
+		if d.Code == "KERN-009" && strings.Contains(d.Message, "unique is only valid") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing unique-on-reference error: %v", diagnostics)
+	}
+
+	// Multiple unique fields in one entity rejected.
+	doc = strings.Replace(fieldTypesDoc, "%s", `
+      - { name: email, type: string, unique: true }
+      - { name: phone, type: string, unique: true }
+`, 1)
+	_, diagnostics, err = bir.ParseWithDiagnostics([]byte(doc))
+	if err == nil {
+		t.Fatalf("expected error for multiple unique fields, got diagnostics=%v", diagnostics)
+	}
+	found = false
+	for _, d := range diagnostics {
+		if d.Code == "KERN-009" && strings.Contains(d.Message, "at most one unique") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing multiple-unique error: %v", diagnostics)
+	}
+}

@@ -104,22 +104,28 @@ type ResourceRelation struct {
 
 // Endpoint describes a REST resource endpoint with structured validation.
 type Endpoint struct {
-	Resource    string             `yaml:"resource"`
-	Style       string             `yaml:"style"` // rest_resource
-	Path        string             `yaml:"path"`
-	Parameter   string             `yaml:"parameter"`
-	Actions     []string           `yaml:"actions"` // list, create, get, update, delete
-	Search      string             `yaml:"search,omitempty"`
-	Validation  EndpointValidation `yaml:"validation"`
-	Computed    []ExpressionRule   `yaml:"computed,omitempty"`
-	Constraints []ExpressionRule   `yaml:"constraints,omitempty"`
-	Lifecycle   *Lifecycle         `yaml:"lifecycle,omitempty"`
-	Permissions *PermissionPolicy  `yaml:"permissions,omitempty"`
+	Resource     string             `yaml:"resource"`
+	Style        string             `yaml:"style"` // rest_resource
+	Path         string             `yaml:"path"`
+	Parameter    string             `yaml:"parameter"`
+	Actions      []string           `yaml:"actions"` // list, create, get, update, delete
+	Search       string             `yaml:"search,omitempty"`
+	SearchFields []string           `yaml:"search_fields,omitempty"`
+	Validation   EndpointValidation `yaml:"validation"`
+	Computed     []ExpressionRule   `yaml:"computed,omitempty"`
+	Constraints  []ExpressionRule   `yaml:"constraints,omitempty"`
+	Lifecycle    *Lifecycle         `yaml:"lifecycle,omitempty"`
+	Permissions  *PermissionPolicy  `yaml:"permissions,omitempty"`
 	// Sentinel row protection (lookup catalogs): rows whose SentinelColumn is
 	// truthy cannot be deleted, and their ProtectedColumn (display name)
 	// cannot be renamed via the maintenance endpoints.
-	SentinelColumn  string           `yaml:"sentinel_column,omitempty"`
-	ProtectedColumn string           `yaml:"protected_column,omitempty"`
+	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
+	ProtectedColumn string `yaml:"protected_column,omitempty"`
+	// DeleteSemantics carries the crud-behaviors soft/hard delete policy
+	// ("" = unset (hard by default), "soft_delete"). DeletedAtColumn names the
+	// migration column the renderer must emit when soft_delete.
+	DeleteSemantics string           `yaml:"delete_semantics,omitempty"`
+	DeletedAtColumn string           `yaml:"deleted_at_column,omitempty"`
 	Source          *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
@@ -207,16 +213,17 @@ type Menu struct {
 
 // Page describes a frontend page.
 type Page struct {
-	Kind      string           `yaml:"kind"`
-	Entity    string           `yaml:"entity"`
-	Label     string           `yaml:"label"`
-	Path      string           `yaml:"path"`
-	API       string           `yaml:"api"`
-	Columns   []PageCol        `yaml:"columns,omitempty"`
-	Fields    []PageField      `yaml:"fields,omitempty"`
-	Search    string           `yaml:"search,omitempty"`
-	Lifecycle *Lifecycle       `yaml:"lifecycle,omitempty"`
-	Source    *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
+	Kind         string           `yaml:"kind"`
+	Entity       string           `yaml:"entity"`
+	Label        string           `yaml:"label"`
+	Path         string           `yaml:"path"`
+	API          string           `yaml:"api"`
+	Columns      []PageCol        `yaml:"columns,omitempty"`
+	Fields       []PageField      `yaml:"fields,omitempty"`
+	Search       string           `yaml:"search,omitempty"`
+	SearchFields []string         `yaml:"search_fields,omitempty"`
+	Lifecycle    *Lifecycle       `yaml:"lifecycle,omitempty"`
+	Source       *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
 // PageCol is a list column.

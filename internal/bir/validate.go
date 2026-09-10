@@ -211,6 +211,13 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 						"principal fields cannot declare target or values")
 				}
 			}
+			// unique is only valid on scalar types (string, integer, enum).
+			if f.Unique {
+				allowedUnique := f.Type == "string" || f.Type == "integer" || f.Type == "enum"
+				if !allowedUnique {
+					add("KERN-009", diagnostic.SeverityError, fp, "unique is only valid for scalar fields (string, integer, enum)")
+				}
+			}
 			if doc.Version == "0.1" && (f.Strength != "" || f.OnDelete != "") {
 				add("PROC-001", diagnostic.SeverityError, fp,
 					"relation strength and on_delete require Business IR version 0.2")
@@ -288,6 +295,23 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		}
 		checkHints("list_columns", e.ListCols)
 		checkHints("form_fields", e.FormFields)
+
+		// Entity-level invariant: at most one unique field per entity at L2.
+		uniqueCount := 0
+		var uniqueField string
+		for j, f := range e.Fields {
+			if f.Unique {
+				uniqueCount++
+				uniqueField = f.Name
+				if uniqueCount > 1 {
+					*cur = *trace.FieldElement(e.Name, f.Name)
+					add("KERN-009", diagnostic.SeverityError,
+						fmt.Sprintf("entities[%d].fields[%d].unique", i, j),
+						"at most one unique field per entity at Level 2 (first: "+uniqueField+")")
+					break
+				}
+			}
+		}
 	}
 
 	for i, e := range doc.Entities {
@@ -560,10 +584,17 @@ func validateExpressions(
 	fieldTypes := map[string]expression.Type{}
 	for _, field := range entity.Fields {
 		switch field.Type {
-		case "integer", "reference":
+		case "integer", "reference", "decimal":
+			// decimal maps to int for CEL type-checking (amounts stored
+			// as integer/cents; runtime casting is a renderer concern).
 			fieldTypes[field.Name] = expression.TypeInt
 		case "boolean":
 			fieldTypes[field.Name] = expression.TypeBool
+		case "money", "quantity", "address":
+			// These new BIR 0.3 types remain forbidden for computed at
+			// L2 because CEL's scalar subset lacks operator overloads
+			// for currency乘积 / quantity units / address structs.
+			fieldTypes[field.Name] = expression.TypeString
 		default:
 			fieldTypes[field.Name] = expression.TypeString
 		}
@@ -573,15 +604,24 @@ func validateExpressions(
 			continue
 		}
 		*cur = *trace.FieldElement(entity.Name, field.Name)
-		if field.Type != "integer" && field.Type != "string" && field.Type != "boolean" {
+		if field.Type != "integer" && field.Type != "decimal" && field.Type != "string" && field.Type != "boolean" {
 			add("EXPR-TYPE-001", diagnostic.SeverityError,
 				fmt.Sprintf("%s.fields[%d].computed", path, i),
-				"computed fields must have scalar integer, string, or boolean type; "+
-					"decimal, money, quantity, and address are not supported by the Level 2 scalar CEL subset")
+				"computed fields must have scalar integer, string, boolean, or decimal type; "+
+					"money, quantity, and address are not supported by the Level 2 scalar CEL subset")
 			continue
 		}
-		if err := expression.Check(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {
-			addExpressionError(err, fmt.Sprintf("%s.fields[%d].computed", path, i), add)
+		// Only type-check CEL when the output type is known (not string-dummy
+		// for money/quantity/address). Decimal uses TypeInt because the CEL
+		// environment models amounts as integer/cents.
+		if field.Type != "money" && field.Type != "quantity" && field.Type != "address" {
+			wantType := fieldTypes[field.Name]
+			if field.Type == "decimal" {
+				wantType = expression.TypeInt
+			}
+			if err := expression.Check(field.Computed, fieldTypes, wantType); err != nil {
+				addExpressionError(err, fmt.Sprintf("%s.fields[%d].computed", path, i), add)
+			}
 		}
 	}
 	for i, constraint := range entity.Constraints {

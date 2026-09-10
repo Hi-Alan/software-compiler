@@ -193,6 +193,10 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - phone
+        - level
       validation:
         create:
             - field: name
@@ -251,6 +255,9 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - email
       validation:
         create:
             - field: name

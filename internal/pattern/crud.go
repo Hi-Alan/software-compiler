@@ -50,13 +50,14 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		}},
 		Pages: []capir.PageCap{
 			{
-				Kind:        "list",
-				Entity:      e.Name,
-				Label:       e.Label,
-				Path:        "/" + path,
-				API:         apiName,
-				Search:      searchField,
-				ListColumns: append([]string{}, e.ListCols...),
+				Kind:         "list",
+				Entity:       e.Name,
+				Label:        e.Label,
+				Path:         "/" + path,
+				API:          apiName,
+				Search:       searchField,
+				SearchFields: crudSearchFields(e),
+				ListColumns:  append([]string{}, e.ListCols...),
 			},
 			{
 				Kind:       "form",
@@ -86,4 +87,35 @@ func firstSearchableField(entity HostEntity) string {
 		}
 	}
 	return ""
+}
+
+// crudSearchFields derives the default multi-field search surface for a plain
+// crud entity: searchable fields from list_columns, falling back to all
+// string/enum fields. Kept nil when there is nothing searchable so legacy
+// targets keep emitting the single-column search behaviour.
+func crudSearchFields(entity HostEntity) []string {
+	collect := func(fields []HostField) []string {
+		var names []string
+		for _, f := range fields {
+			if f.Type == "string" || f.Type == "enum" {
+				names = append(names, f.Name)
+			}
+		}
+		return names
+	}
+	if len(entity.ListCols) > 0 {
+		var fromList []string
+		for _, name := range entity.ListCols {
+			if isInternalField(name) {
+				continue
+			}
+			if f := hostNamedField(entity.Fields, name); f.Name != "" && (f.Type == "string" || f.Type == "enum") {
+				fromList = append(fromList, name)
+			}
+		}
+		if len(fromList) > 0 {
+			return fromList
+		}
+	}
+	return collect(entity.Fields)
 }

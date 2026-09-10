@@ -49,6 +49,10 @@ async function submit() {
     saving.value = false
   }
 }
+
+// TDesign Form emits `submit` as a component event whose payload is
+// { validateResult, firstError, ... } — not a DOM Event.
+// Simply call submit() directly; the router.push() call inside is handled.
 {{- if .Lifecycle }}
 
 const availableTransitions = computed(() => {
@@ -76,7 +80,7 @@ onMounted(async () => {
 <template>
   <div style="max-width:640px">
     <h2>{{ .Label }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
-    <t-form @submit.prevent="submit">
+    <t-form @submit="submit">
 {{ .WidgetsBody }}
       <t-form-item>
         <t-space>

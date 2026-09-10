@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Auth;
+
+use App\Contracts\CurrentSubject;
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
+
+final class LaravelCurrentSubject implements CurrentSubject
+{
+    public function __construct(private readonly AuthFactory $auth)
+    {
+    }
+
+    public function authenticated(): bool
+    {
+        return $this->auth->guard()->check();
+    }
+
+    public function id(): string
+    {
+        return (string) $this->auth->guard()->id();
+    }
+
+    public function roles(): array
+    {
+        $user = $this->auth->guard()->user();
+        if ($user === null) {
+            return [];
+        }
+        $roles = $user->getAttribute('roles');
+        if (is_array($roles)) {
+            return array_values(array_map('strval', $roles));
+        }
+        $role = $user->getAttribute('role');
+        return $role === null || $role === '' ? [] : [(string) $role];
+    }
+}

@@ -318,9 +318,10 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 
 	// Single-valued capability fields (L3 wave): first claimant wins, a
 	// conflicting second claim is a PAT-CONFLICT-001. Same algebra as
-	// Lifecycle/Approval above. (Sequence/tree/pagination/webhook/reporting
-	// single-valued fields predate this wave and are tracked as a separate
-	// merge whitelist debt.)
+	// Lifecycle/Approval above. This block also resolves the legacy
+	// "merge whitelist debt" (R6): sequence, tree, pagination, webhook,
+	// reporting, import-export, and validation fields are now handled with
+	// the same first-claimant-wins + conflict-on-duplicate policy.
 	if src.Ledger != nil {
 		if m.out.Ledger != nil && !reflect.DeepEqual(m.out.Ledger, src.Ledger) {
 			return m.conflict(origin, "ledger", m.out.Ledger, src.Ledger, "ledger")
@@ -374,6 +375,128 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		m.fieldGrantIdx[key] = len(m.out.FieldGrants)
 		m.fieldGrantOwn[key] = origin
 		m.out.FieldGrants = append(m.out.FieldGrants, incoming)
+	}
+
+	// Sequence capabilities — single-valued, first claimant wins.
+	if src.Sequence != nil {
+		if m.out.Sequence != nil && !reflect.DeepEqual(m.out.Sequence, src.Sequence) {
+			return m.conflict(origin, "sequence", m.out.Sequence, src.Sequence, "sequence")
+		}
+		if m.out.Sequence == nil {
+			m.out.Sequence = src.Sequence
+		}
+	}
+
+	// Tree capabilities — single-valued per entity, first claimant wins.
+	// All tree fields accumulate/merge from the same claimant; a conflicting
+	// second claimant is a PAT-CONFLICT-001.
+	if src.HasTree || src.RootMode != "" || src.ChildrenRelation != "" ||
+		src.OnDeleteChildren != "" || src.MaxDepth != nil || src.SiblingOrderField != "" ||
+		len(src.QueryIntents) > 0 || len(src.ValidationKinds) > 0 {
+		if m.out.HasTree && (m.out.RootMode != src.RootMode ||
+			m.out.ChildrenRelation != src.ChildrenRelation ||
+			m.out.OnDeleteChildren != src.OnDeleteChildren ||
+			m.out.SiblingOrderField != src.SiblingOrderField ||
+			(src.MaxDepth != nil && m.out.MaxDepth != nil && *m.out.MaxDepth != *src.MaxDepth)) {
+			return m.conflict(origin, "tree", "root_mode="+m.out.RootMode+
+				" children="+m.out.ChildrenRelation, "root_mode="+src.RootMode+
+				" children="+src.ChildrenRelation, "tree")
+		}
+		if !m.out.HasTree {
+			m.out.HasTree = src.HasTree
+		}
+		if m.out.RootMode == "" && src.RootMode != "" {
+			m.out.RootMode = src.RootMode
+		}
+		if m.out.ChildrenRelation == "" && src.ChildrenRelation != "" {
+			m.out.ChildrenRelation = src.ChildrenRelation
+		}
+		if m.out.OnDeleteChildren == "" && src.OnDeleteChildren != "" {
+			m.out.OnDeleteChildren = src.OnDeleteChildren
+		}
+		if m.out.MaxDepth == nil {
+			m.out.MaxDepth = src.MaxDepth
+		}
+		if m.out.SiblingOrderField == "" && src.SiblingOrderField != "" {
+			m.out.SiblingOrderField = src.SiblingOrderField
+		}
+		m.out.QueryIntents = appendUnique(m.out.QueryIntents, src.QueryIntents...)
+		m.out.ValidationKinds = appendUnique(m.out.ValidationKinds, src.ValidationKinds...)
+	}
+
+	// Pagination capabilities — single-valued (first claimant wins).
+	if src.Paginated || src.CursorSupport || src.StableSortColumn != "" ||
+		src.DefaultPageSize > 0 || src.MaxPageSize > 0 {
+		if m.out.Paginated && (m.out.CursorSupport != src.CursorSupport ||
+			m.out.StableSortColumn != src.StableSortColumn ||
+			m.out.DefaultPageSize != src.DefaultPageSize ||
+			m.out.MaxPageSize != src.MaxPageSize) {
+			return m.conflict(origin, "pagination",
+				fmt.Sprintf("cursor=%v sort=%q default=%d max=%d",
+					m.out.CursorSupport, m.out.StableSortColumn,
+					m.out.DefaultPageSize, m.out.MaxPageSize),
+				fmt.Sprintf("cursor=%v sort=%q default=%d max=%d",
+					src.CursorSupport, src.StableSortColumn,
+					src.DefaultPageSize, src.MaxPageSize), "pagination")
+		}
+		if !m.out.Paginated {
+			m.out.Paginated = src.Paginated
+		}
+		if !m.out.CursorSupport && src.CursorSupport {
+			m.out.CursorSupport = src.CursorSupport
+		}
+		if m.out.StableSortColumn == "" && src.StableSortColumn != "" {
+			m.out.StableSortColumn = src.StableSortColumn
+		}
+		if m.out.DefaultPageSize == 0 && src.DefaultPageSize > 0 {
+			m.out.DefaultPageSize = src.DefaultPageSize
+		}
+		if m.out.MaxPageSize == 0 && src.MaxPageSize > 0 {
+			m.out.MaxPageSize = src.MaxPageSize
+		}
+	}
+
+	// Validation gate — single-valued, first claimant wins.
+	if src.Validatable && !m.out.Validatable {
+		m.out.Validatable = true
+	} else if m.out.Validatable && src.Validatable && m.out.Validatable != src.Validatable {
+		return m.conflict(origin, "validatable", m.out.Validatable, src.Validatable, "validation")
+	}
+
+	// Webhook capabilities — endpoints accumulate, events list accumulates.
+	if len(src.WebhookEndpoints) > 0 {
+		m.out.WebhookEndpoints = append(m.out.WebhookEndpoints, src.WebhookEndpoints...)
+	}
+	if len(src.AllowedWebhookEvents) > 0 {
+		m.out.AllowedWebhookEvents = appendUnique(m.out.AllowedWebhookEvents, src.AllowedWebhookEvents...)
+	}
+
+	// Import/Export capabilities — single-valued, first claimant wins.
+	if src.ImportExport != nil {
+		if m.out.ImportExport != nil && !reflect.DeepEqual(m.out.ImportExport, src.ImportExport) {
+			return m.conflict(origin, "import_export", m.out.ImportExport, src.ImportExport, "import-export")
+		}
+		if m.out.ImportExport == nil {
+			m.out.ImportExport = src.ImportExport
+		}
+	}
+
+	// Reporting capabilities — single-valued, first claimant wins.
+	if src.Reporting != nil {
+		if m.out.Reporting != nil && !reflect.DeepEqual(m.out.Reporting, src.Reporting) {
+			return m.conflict(origin, "reporting", m.out.Reporting, src.Reporting, "reporting")
+		}
+		if m.out.Reporting == nil {
+			m.out.Reporting = src.Reporting
+		}
+	}
+
+	// SoD constraints — single-valued, first claimant wins (monotone union on conflicts_with).
+	if src.SoDConstraints != nil {
+		if m.out.SoDConstraints == nil {
+			m.out.SoDConstraints = &capir.SoDConstraints{}
+		}
+		m.out.SoDConstraints.ConflictsWith = append(m.out.SoDConstraints.ConflictsWith, src.SoDConstraints.ConflictsWith...)
 	}
 
 	return nil

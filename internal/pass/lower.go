@@ -74,6 +74,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		}
 
 		searchField := capabilitySearchField(ec)
+		searchFields := capabilitySearchFields(ec)
 		restricted := restrictedFieldSet(ec.FieldGrants)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField)
@@ -83,19 +84,24 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 
 		for _, ep := range ec.Endpoints {
 			out := tir.Endpoint{
-				Resource:   ep.Resource,
-				Style:      ep.Style,
-				Path:       ep.Path,
-				Parameter:  ep.Parameter,
-				Actions:    append([]string{}, ep.Actions...),
-				Search:     searchField,
-				Validation: buildValidation(e, enr, entityByName),
-				Source:     trace.EntityElement(e.Name),
+				Resource:     ep.Resource,
+				Style:        ep.Style,
+				Path:         ep.Path,
+				Parameter:    ep.Parameter,
+				Actions:      append([]string{}, ep.Actions...),
+				Search:       searchField,
+				SearchFields: searchFields,
+				Validation:   buildValidation(e, enr, entityByName),
+				Source:       trace.EntityElement(e.Name),
 			}
 			out.Computed = projectExpressionRules(ec.Computed)
 			out.Constraints = projectExpressionRules(ec.Constraints)
 			out.Lifecycle = projectLifecycle(ec.Lifecycle)
 			out.Permissions = projectPermissions(ec.Permissions)
+			out.DeleteSemantics = ec.DeleteSemantics
+			if ec.DeleteSemantics == "soft_delete" {
+				out.DeletedAtColumn = enr.ColumnFor(e.Name, "deleted_at")
+			}
 			// Lookup catalogs protect sentinel rows on their maintenance
 			// endpoints: no delete, no rename of the display field.
 			if sf, _, ok := lookupCatalogMeta(e); ok {
@@ -137,13 +143,14 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 
 func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle) tir.Page {
 	out := tir.Page{
-		Kind:   page.Kind,
-		Entity: page.Entity,
-		Label:  page.Label,
-		Path:   page.Path,
-		API:    page.API,
-		Search: page.Search,
-		Source: trace.EntityElement(e.Name),
+		Kind:         page.Kind,
+		Entity:       page.Entity,
+		Label:        page.Label,
+		Path:         page.Path,
+		API:          page.API,
+		Search:       page.Search,
+		SearchFields: page.SearchFields,
+		Source:       trace.EntityElement(e.Name),
 	}
 	out.Lifecycle = projectLifecycle(lifecycle)
 	for _, colName := range page.ListColumns {
@@ -211,6 +218,15 @@ func capabilitySearchField(entity capir.EntityCapabilities) string {
 		}
 	}
 	return ""
+}
+
+func capabilitySearchFields(entity capir.EntityCapabilities) []string {
+	for _, page := range entity.Pages {
+		if page.Kind == "list" && len(page.SearchFields) > 0 {
+			return append([]string(nil), page.SearchFields...)
+		}
+	}
+	return nil
 }
 
 func targetDisplayField(entity bir.Entity) string {
@@ -312,7 +328,18 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 		})
 	}
 	for _, f := range e.Fields {
-		if added[f.Name] || restricted[f.Name] || (f.Computed == "" && f.Type != "principal") {
+		if added[f.Name] || restricted[f.Name] {
+			continue
+		}
+		// Fields outside the form surface are projected when they are managed
+		// (computed, principal), carry declared state (enum), or are writable
+		// references the form omits (e.g. the master parent of a master-detail
+		// line, supplied by the caller instead of picked in a form). Omitting
+		// such fields from the resource shape would drop them from the model
+		// $fillable and from the controller's input mapping, so validation
+		// accepts them but the insert silently loses them (NOT NULL
+		// violations) and the state never persists.
+		if f.Computed == "" && f.Type != "principal" && f.Type != "enum" && f.Type != "reference" {
 			continue
 		}
 		if isComposite(f.Type) {
@@ -374,7 +401,7 @@ func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.
 			update = append(update, entries...)
 			continue
 		}
-		c := fieldConstraints(f, enr)
+		c := fieldConstraints(f, enr, e.Name)
 		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
 		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
 		if f.Type == "reference" && f.RevealField != "" {
@@ -428,10 +455,17 @@ func lookupCatalogMeta(e bir.Entity) (sentinel, sort string, ok bool) {
 	return "", "", false
 }
 
-func fieldConstraints(f bir.Field, enr *Enrichment) []tir.Constraint {
+func fieldConstraints(f bir.Field, enr *Enrichment, entityName string) []tir.Constraint {
 	var out []tir.Constraint
 	if f.Required {
 		out = append(out, tir.Constraint{Kind: "required"})
+	}
+	if f.Unique {
+		out = append(out, tir.Constraint{
+			Kind:   "unique",
+			Table:  enr.TableFor(entityName),
+			Column: enr.ColumnFor(entityName, f.Name),
+		})
 	}
 	switch f.Type {
 	case "string":

@@ -44,6 +44,10 @@ pages:
           emphasis: primary
           cell_expr: row.name + ' · ' + row.tier
       search: name
+      search_fields:
+        - name
+        - tier
+        - ssn
       source:
         element: Entity.Customer
     - kind: form

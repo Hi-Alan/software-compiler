@@ -36,3 +36,4 @@ constraints:
   exists: constraints/exists.rule.jet
   conditional_required: constraints/conditional_required.rule.jet
   numeric: constraints/numeric.rule.jet
+  unique: constraints/unique.rule.jet
