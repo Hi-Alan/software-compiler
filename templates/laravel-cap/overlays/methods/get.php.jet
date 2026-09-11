@@ -2,6 +2,11 @@
     {
 {{- if .Controller.Permissions }}
         $this->authorizeRecord(${{ .Controller.Parameter }}, 'read');
+{{- else if .Controller.HasPartitionScope }}
+        $tenantId = $this->subject->tenantId();
+        if ($tenantId === null || (string) ${{ .Controller.Parameter }}->{{ .Controller.MultiCompany.PrimaryPartitionColumn }} !== (string) $tenantId) {
+            abort(403, 'Record is outside the current tenant partition.');
+        }
 {{- end }}
         return new {{ .Model.Name }}Resource(${{ .Controller.Parameter }});
     }

@@ -57,6 +57,7 @@ trait CompilerDialect
             'transition' => $this->specDoTransition($resource, $id, $action, $actor),
             'list' => $this->specDoList($resource, $query, $actor),
             'get' => $this->specDoGet($resource, $id, $actor),
+            'derive' => $this->specDoDerive($resource, $id, $action, $actor),
             default => throw new \RuntimeException("unknown call {$call}"),
         };
     }
@@ -93,6 +94,14 @@ trait CompilerDialect
     private function specDoTransition(string $resource, ?int $id, ?string $action, ?string $actor): array
     {
         $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/transitions/'.$action;
+        $response = $this->specHttp('POST', $path, [], $this->specToken($actor));
+
+        return [$response->status(), $this->specDecodeJson($response)];
+    }
+
+    private function specDoDerive(string $resource, ?int $id, ?string $action, ?string $actor): array
+    {
+        $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/derive/'.$action;
         $response = $this->specHttp('POST', $path, [], $this->specToken($actor));
 
         return [$response->status(), $this->specDecodeJson($response)];
@@ -145,6 +154,10 @@ trait CompilerDialect
             'quotation-line' => 'quotation_lines',
             'sales-order' => 'sales_orders',
             'order-line' => 'order_lines',
+            'delivery-order' => 'delivery_orders',
+            'delivery-order-line' => 'delivery_order_lines',
+            'receipt' => 'receipts',
+            'partner-balance' => 'partner_balances',
         ];
 
         return $map[$resource] ?? $resource;

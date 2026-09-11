@@ -34,6 +34,8 @@ class RolesAndAbilitiesSeeder extends Seeder
     {
         Role::firstOrCreate(['name' => 'sales'], ['title' => '销售']);
         Role::firstOrCreate(['name' => 'manager'], ['title' => '经理']);
+        Role::firstOrCreate(['name' => 'warehouse'], ['title' => '仓储']);
+        Role::firstOrCreate(['name' => 'finance'], ['title' => '财务']);
 
         // ---- 公共主档：Partner —— 两角色均持全动作 ----
         $partnerPolicy = new PartnerPolicy();
@@ -159,5 +161,76 @@ class RolesAndAbilitiesSeeder extends Seeder
         // manager 对订单行同样持数据范围宽授权（行列表随父单全量可见）
         \Silber\Bouncer\BouncerFacade::allow($manager)
             ->to(\App\Models\Role::AccessAll, \App\Policies\OrderLinePolicy::ModelClass);
+
+        // ---- 发货单：DeliveryOrder（warehouse owner-scoped）----
+        $warehouse = Role::where('name', 'warehouse')->first();
+        $deliveryPolicy = new \App\Policies\DeliveryOrderPolicy();
+        $deliveryAbilities = array_keys($deliveryPolicy->abilityNames());
+        $deliveryPolicy->setAbilitiesOfRole($warehouse, $deliveryAbilities, \App\Policies\DeliveryOrderPolicy::ModelClass);
+        $deliveryPolicy->setAbilitiesOfRole($manager, $deliveryAbilities, \App\Policies\DeliveryOrderPolicy::ModelClass);
+        \Silber\Bouncer\BouncerFacade::allow($manager)
+            ->to(\App\Models\Role::AccessAll, \App\Policies\DeliveryOrderPolicy::ModelClass);
+
+        $deliveryOwnerRole = Role::firstOrCreate(
+            ['name' => $deliveryPolicy->getRoleNamePrefix().'owner'],
+            ['title' => '发货单负责人']
+        );
+        $deliveryPolicy->setAbilitiesOfRole(
+            $deliveryOwnerRole,
+            [
+                \App\Policies\DeliveryOrderPolicy::VIEW,
+                \App\Policies\DeliveryOrderPolicy::UPDATE,
+                \App\Policies\DeliveryOrderPolicy::DELETE,
+                \App\Policies\DeliveryOrderPolicy::SHIP,
+                \App\Policies\DeliveryOrderPolicy::CONFIRM_DELIVERED,
+            ],
+            \App\Policies\DeliveryOrderPolicy::ModelClass
+        );
+
+        $deliveryLinePolicy = new \App\Policies\DeliveryOrderLinePolicy();
+        foreach (['warehouse', 'manager'] as $roleName) {
+            $role = Role::where('name', $roleName)->first();
+            $deliveryLinePolicy->setAbilitiesOfRole(
+                $role,
+                [\App\Policies\DeliveryOrderLinePolicy::LIST, \App\Policies\DeliveryOrderLinePolicy::VIEW],
+                \App\Policies\DeliveryOrderLinePolicy::ModelClass
+            );
+        }
+        \Silber\Bouncer\BouncerFacade::allow($manager)
+            ->to(\App\Models\Role::AccessAll, \App\Policies\DeliveryOrderLinePolicy::ModelClass);
+
+        // ---- 收款单：Receipt（finance operator-scoped）----
+        $finance = Role::where('name', 'finance')->first();
+        $receiptPolicy = new \App\Policies\ReceiptPolicy();
+        $receiptAbilities = array_keys($receiptPolicy->abilityNames());
+        $receiptPolicy->setAbilitiesOfRole($finance, $receiptAbilities, \App\Policies\ReceiptPolicy::ModelClass);
+        $receiptPolicy->setAbilitiesOfRole($manager, $receiptAbilities, \App\Policies\ReceiptPolicy::ModelClass);
+        \Silber\Bouncer\BouncerFacade::allow($manager)
+            ->to(\App\Models\Role::AccessAll, \App\Policies\ReceiptPolicy::ModelClass);
+
+        $receiptOwnerRole = Role::firstOrCreate(
+            ['name' => $receiptPolicy->getRoleNamePrefix().'owner'],
+            ['title' => '收款操作员']
+        );
+        $receiptPolicy->setAbilitiesOfRole(
+            $receiptOwnerRole,
+            [
+                \App\Policies\ReceiptPolicy::VIEW,
+                \App\Policies\ReceiptPolicy::UPDATE,
+                \App\Policies\ReceiptPolicy::COMPLETE,
+            ],
+            \App\Policies\ReceiptPolicy::ModelClass
+        );
+
+        // ---- 经销商余额：PartnerBalance（finance 主档）----
+        $balancePolicy = new \App\Policies\PartnerBalancePolicy();
+        foreach (['finance', 'manager'] as $roleName) {
+            $role = Role::where('name', $roleName)->first();
+            $balancePolicy->setAbilitiesOfRole(
+                $role,
+                array_keys($balancePolicy->abilityNames()),
+                \App\Policies\PartnerBalancePolicy::ModelClass
+            );
+        }
     }
 }

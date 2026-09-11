@@ -34,4 +34,18 @@ final class LaravelCurrentSubject implements CurrentSubject
         $role = $user->getAttribute('role');
         return $role === null || $role === '' ? [] : [(string) $role];
     }
+
+    public function tenantId(): ?string
+    {
+        $user = $this->auth->guard()->user();
+        if ($user === null) {
+            return null;
+        }
+        $tenantId = $user->getAttribute('tenant_id');
+        if ($tenantId === null || $tenantId === '') {
+            return null;
+        }
+
+        return (string) $tenantId;
+    }
 }

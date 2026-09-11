@@ -132,6 +132,11 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		}
 	}
 
+	attachDocumentFlowDerives(backend, cap, enr, entityByName)
+	attachMultiCompanyPartitions(backend, cap, enr)
+	attachReceiptTransitionHooks(backend, entityByName, enr)
+	attachFrontendDerives(frontend, backend)
+
 	ordered, err := orderTablesByFK(tables)
 	if err != nil {
 		return nil, nil, err

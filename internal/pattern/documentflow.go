@@ -103,3 +103,8 @@ func (DocumentFlowPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 
 	return capir.EntityCapabilities{Entity: e, DocumentFlow: flow}, nil
 }
+
+// RenderTouches declares derive route generation on the source entity endpoint.
+func (DocumentFlowPattern) RenderTouches() RenderTouches {
+	return RenderTouches{Actions: []string{"derive"}}
+}

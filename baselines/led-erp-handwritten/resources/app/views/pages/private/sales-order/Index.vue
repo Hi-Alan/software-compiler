@@ -1,6 +1,6 @@
 <template>
     <EntityIndex
-        title="销售订单"
+        title="订货单"
         :service="service"
         :columns="columns"
         :filters="filters"

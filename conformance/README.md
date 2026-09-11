@@ -1,6 +1,6 @@
 # Conformance Test Suite
 
-> **Status:** Executable companion suite for `0.2.0-rc.1`
+> **Status:** Executable companion suite for `0.3.0-rc.1`（与根目录 `conformance.yaml` 一致）
 > **Spec:** [spec/07-conformance.md](../spec/07-conformance.md)
 
 本目录是 BM Spec 一致性测试套件的载体。规范文档说人话，**golden 测试才是仲裁者**（[theory/BM-SPEC.md §4.2](../theory/BM-SPEC.md)）。

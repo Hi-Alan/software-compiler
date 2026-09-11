@@ -2,6 +2,8 @@
 
 namespace Tests\Acceptance;
 
+use Database\Seeders\AcceptanceTenantSeeder;
+
 /**
  * Acceptance runner — TRACK A composition (handwritten baseline, realsee
  * POST + `@`-body protocol).
@@ -15,6 +17,35 @@ namespace Tests\Acceptance;
  */
 trait RealseeAcceptanceRunner
 {
-    use RunnerEngine;
+    use RunnerEngine {
+        specResolveRefs as protected specResolveRefsEngine;
+        specRefValue as protected specRefValueEngine;
+    }
     use RealseeDialect;
+
+    protected function specResolveRefs(array $data): array
+    {
+        foreach ($data as $k => $v) {
+            if ($v === '$tenant_a') {
+                $data[$k] = AcceptanceTenantSeeder::tenantAId();
+            } elseif ($v === '$tenant_b') {
+                $data[$k] = AcceptanceTenantSeeder::tenantBId();
+            }
+        }
+
+        return $this->specResolveRefsEngine($data);
+    }
+
+    protected function specRefValue(string $ref): int
+    {
+        $name = substr($ref, 1);
+        if ($name === 'tenant_a') {
+            return AcceptanceTenantSeeder::tenantAId();
+        }
+        if ($name === 'tenant_b') {
+            return AcceptanceTenantSeeder::tenantBId();
+        }
+
+        return $this->specRefValueEngine($ref);
+    }
 }

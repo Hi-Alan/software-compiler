@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-{{- if .Controller.Permissions }}
+{{- if .Controller.HasAuthSubject }}
 use App\Contracts\CurrentSubject;
+{{- end }}
+{{- if .Controller.Permissions }}
 use App\Policies\{{ .Model.Name }}Policy;
 {{- end }}
 {{- if .Controller.HasCreate }}
@@ -30,14 +32,27 @@ use Illuminate\Http\Response;
 {{- end }}
 {{- if .Controller.Lifecycle }}
 use Illuminate\Support\Facades\DB;
+{{- else if .Controller.HasDerive }}
+use Illuminate\Support\Facades\DB;
+{{- else if len(.Controller.TransitionHooks) > 0 }}
+use Illuminate\Support\Facades\DB;
+{{- end }}
+{{- range .Controller.DeriveImports }}
+use App\Http\Resources\{{ . }}Resource;
+use App\Models\{{ . }};
+use App\Policies\{{ . }}Policy;
+{{- end }}
+{{- range .Controller.TransitionHooks }}
+use App\Models\{{ .TargetEntity }};
 {{- end }}
 
 class {{ .Controller.Name }} extends Controller
 {
-{{- if .Controller.Permissions }}
+{{- if .Controller.HasAuthSubject }}
     public function __construct(private readonly CurrentSubject $subject)
     {
     }
+{{- if .Controller.Permissions }}
 
     private function authorizeObject(string $action): void
     {
@@ -49,16 +64,33 @@ class {{ .Controller.Name }} extends Controller
         return {{ .Model.Name }}Policy::hasWideGrant($this->subject, $action);
     }
 
-    private function scopeRead($query)
-    {
-        {{ .Model.Name }}Policy::assertAbility($this->subject, 'read');
-
-        return {{ .Model.Name }}Policy::applyReadScope($query, $this->subject);
-    }
-
     private function authorizeRecord({{ .Model.Name }} $record, string $action): void
     {
         {{ .Model.Name }}Policy::assert($this->subject, $action, $record);
+    }
+{{- end }}
+{{- if .Controller.HasPartitionScope }}
+
+    private function scopePartition($query)
+    {
+        $tenantId = $this->subject->tenantId();
+        if ($tenantId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('{{ .Controller.MultiCompany.PrimaryPartitionColumn }}', $tenantId);
+    }
+{{- end }}
+
+    private function scopeRead($query)
+    {
+{{- if .Controller.Permissions }}
+        {{ .Model.Name }}Policy::assertAbility($this->subject, 'read');
+
+        return {{ .Model.Name }}Policy::applyReadScope($query, $this->subject);
+{{- else }}
+        return $this->scopePartition($query);
+{{- end }}
     }
 {{- end }}
 
@@ -97,8 +129,86 @@ class {{ .Controller.Name }} extends Controller
                 ]),
             };
             $locked->update(['{{ .Controller.Lifecycle.Field }}' => $next]);
+{{- range .Controller.TransitionHooks }}
+            if ($action === '{{ .Action }}' && $locked->{{ .RefColumn }}) {
+                {{ .TargetEntity }}::query()
+                    ->whereKey($locked->{{ .RefColumn }})
+                    ->increment('{{ .TargetField }}', (int) $locked->{{ .AmountColumn }});
+            }
+{{- end }}
 
             return new {{ .Model.Name }}Resource($locked);
+        });
+    }
+{{- end }}
+
+{{- if .Controller.HasDerive }}
+    public function derive({{ .Model.Name }} ${{ .Controller.Parameter }}, string $action)
+    {
+        return DB::transaction(function () use (${{ .Controller.Parameter }}, $action) {
+            $source = {{ if .Controller.HasAuthSubject }}$this->scopeRead(
+                {{ .Model.Name }}::query()
+                    ->whereKey(${{ .Controller.Parameter }}->getKey())
+                    ->lockForUpdate()
+            ){{ else }}{{ .Model.Name }}::query()
+                ->whereKey(${{ .Controller.Parameter }}->getKey())
+                ->lockForUpdate(){{ end }}->firstOrFail();
+            return match ($action) {
+{{- range .Controller.Derives }}
+                '{{ .Action }}' => (function () use ($source) {
+{{- if .RequireTargetCreate }}
+                    {{ .TargetModel }}Policy::assertAbility($this->subject, 'create');
+{{- end }}
+{{- if .SourceGateField }}
+                    if ($source->{{ .SourceGateField }} !== '{{ .SourceGateState }}') {
+                        throw ValidationException::withMessages([
+                            '{{ .SourceGateField }}' => 'Source document is not in the required state for derive.',
+                        ]);
+                    }
+{{- end }}
+{{- if .RederiveOnce }}
+                    if ({{ .TargetModel }}::query()->where('{{ .TraceColumn }}', $source->getKey())->exists()) {
+                        throw ValidationException::withMessages([
+                            'action' => 'Document already derived from this source.',
+                        ]);
+                    }
+{{- end }}
+                    $header = [
+                        '{{ .TraceColumn }}' => $source->getKey(),
+{{- range .CopyScalars }}
+                        '{{ .Column }}' => $source->{{ .SourceColumn }},
+{{- end }}
+{{- if .TargetInitialState }}
+                        'state' => '{{ .TargetInitialState }}',
+{{- end }}
+{{- if .TargetOwnerField }}
+                        '{{ .TargetOwnerField }}' => $this->subject->id(),
+{{- end }}
+{{- if .CopyPartitionColumn }}
+                        '{{ .CopyPartitionColumn }}' => $source->{{ .CopyPartitionColumn }},
+{{- end }}
+                    ];
+                    ${{ .TargetParameter }} = {{ .TargetModel }}::create($header);
+{{- if .SourceLineEntity }}
+                    $lines = {{ .SourceLineEntity }}::query()
+                        ->where('{{ .SourceLineFK }}', $source->getKey())
+                        ->orderBy('id')
+                        ->get();
+                    foreach ($lines as $line) {
+                        $row = ['{{ .LineParentFK }}' => ${{ .TargetParameter }}->getKey()];
+{{- range .LineFieldMap }}
+                        $row['{{ .TargetColumn }}'] = $line->{{ .SourceColumn }};
+{{- end }}
+                        {{ .TargetLineEntity }}::create($row);
+                    }
+{{- end }}
+                    return new {{ .TargetModel }}Resource(${{ .TargetParameter }}->fresh());
+                })(),
+{{- end }}
+                default => throw ValidationException::withMessages([
+                    'action' => 'Unknown derive action.',
+                ]),
+            };
         });
     }
 {{- end }}

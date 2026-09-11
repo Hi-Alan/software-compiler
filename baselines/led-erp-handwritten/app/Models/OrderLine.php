@@ -16,6 +16,7 @@ class OrderLine extends Model
     protected $table = 'm_sales_order_line';
 
     protected $fillable = [
+        'tenant_id',
         'sales_order_id',
         'product_id',
         'qty',
@@ -23,6 +24,11 @@ class OrderLine extends Model
         'line_total_cents',
         'seq',
     ];
+
+    public function getTenantIdField()
+    {
+        return 'tenant_id';
+    }
 
     protected function casts(): array
     {

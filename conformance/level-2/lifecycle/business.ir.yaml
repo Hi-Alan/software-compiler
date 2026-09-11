@@ -1,0 +1,84 @@
+version: "^0.2.0-skeleton"
+
+resources:
+
+  ProcurementOrder:
+    metadata:
+      brief: Lifecycle FSM conformance test entity
+
+    fields:
+      id:
+        type: bigInteger
+        key: true
+        autoIncrement: true
+      title:
+        type: string
+        length: 128
+      total_amount:
+        type: currency
+      status:
+        type: enum
+        values:
+          - draft
+          - submitted
+          - under_review
+          - approved
+          - ordered
+          - received
+          - rejected
+          - cancelled
+
+    behaviors:
+      lifecycle:
+        states:
+          draft:
+            label: Draft
+            initial: true
+          submitted:
+            label: Submitted for review
+          under_review:
+            label: Under review
+          approved:
+            label: Approved
+          ordered:
+            label: Ordered
+          received:
+            label: Received
+          rejected:
+            label: Rejected
+          cancelled:
+            label: Cancelled
+
+        transitions:
+          submit:
+            type: lifecycle
+            from: [draft]
+            to: submitted
+          review:
+            type: lifecycle
+            from: [submitted]
+            to: under_review
+          approve:
+            type: lifecycle
+            from: [under_review]
+            to: approved
+          escalate:
+            type: lifecycle
+            from: [under_review]
+            to: approved
+          order:
+            type: lifecycle
+            from: [approved]
+            to: ordered
+          reject:
+            type: lifecycle
+            from: [submitted, under_review]
+            to: rejected
+          receive:
+            type: lifecycle
+            from: [ordered]
+            to: received
+          cancel:
+            type: lifecycle
+            from: [draft, submitted, under_review]
+            to: cancelled

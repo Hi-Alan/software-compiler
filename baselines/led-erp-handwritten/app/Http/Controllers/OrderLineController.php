@@ -97,6 +97,7 @@ class OrderLineController extends Controller
             $data['seq'] = is_null($maxSeq) ? 1 : $maxSeq + 1;
         }
 
+        $data['tenant_id'] = $salesOrder->tenant_id;
         // computed line_total_cents 由模型 booted 计算
         $record = OrderLine::create($data);
 

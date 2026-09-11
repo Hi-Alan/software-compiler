@@ -190,6 +190,18 @@ trait RunnerEngine
             if ($call === 'list') {
                 $this->specListResults[$action['ref']] = $this->specExtractIds($payload);
             }
+            if (! $expectError && in_array($call, ['create', 'derive'], true)) {
+                $createdId = $this->specCreatedId($payload);
+                $this->assertNotNull($createdId, "action {$action['ref']} ({$call}): no id in response");
+                $targetResource = $action['target'] ?? $resource;
+                if ($call === 'derive') {
+                    $targetResource = $action['target'] ?? 'delivery-order';
+                }
+                $this->specRefs[$action['ref']] = [
+                    'resource' => $targetResource,
+                    'id' => (int) $createdId,
+                ];
+            }
         }
         $this->specRecordOutcome($action['ref'] ?? null, $status, $expectError, $payload);
     }
@@ -227,8 +239,12 @@ trait RunnerEngine
             $this->assertSame(404, $status, "expected {$on} to be missing, got {$status}");
             return;
         }
+        $expected = $assert['eq'];
+        if (is_string($expected) && str_starts_with($expected, '$')) {
+            $expected = $this->specRefValue($expected);
+        }
         $value = $this->specValueAt($payload, $assert['path']);
-        $this->assertSame($assert['eq'], $value, "{$on}.{$assert['path']} expected ".var_export($assert['eq'], true).' got '.var_export($value, true));
+        $this->assertSame($expected, $value, "{$on}.{$assert['path']} expected ".var_export($expected, true).' got '.var_export($value, true));
     }
 
     // ---- engine helpers (protocol-free) ----
@@ -281,7 +297,7 @@ trait RunnerEngine
         $id = (int) $this->specRefs[$ref]['id'];
 
         $actor = null;
-        foreach (['manager', 'sales', 'sales_b'] as $role) {
+        foreach (['manager', 'manager_ta', 'manager_tb', 'warehouse', 'finance', 'sales', 'sales_ta', 'sales_tb', 'sales_b'] as $role) {
             if (isset($this->specActors[$role])) {
                 $actor = $this->specActors[$role];
                 break;

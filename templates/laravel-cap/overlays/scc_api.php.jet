@@ -21,4 +21,8 @@ Route::apiResource('{{ .Path }}', {{ .Controller }}::class)
 Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/transitions/{{ "{" }}action{{ "}" }}',
     [{{ .Controller }}::class, 'transition']);
 {{- end }}
+{{- if .HasDerive }}
+Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/derive/{{ "{" }}action{{ "}" }}',
+    [{{ .Controller }}::class, 'derive']);
+{{- end }}
 {{- end }}

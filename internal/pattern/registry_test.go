@@ -396,12 +396,12 @@ func TestExpandEntity_MergesCapabilitiesFromMultiplePatterns(t *testing.T) {
 		t.Fatal("expected CRUD actions in endpoints")
 	}
 	// Verify reports are present (from reporting pattern).
-	if len(got.Reports) == 0 {
+	if got.Reporting == nil {
 		t.Log("reporting pattern produced no reports (may require specific params)")
 	}
 	// Verify search features (from search pattern).
-	if len(got.Searches) == 0 {
-		t.Log("search pattern produced no searches (may require specific params)")
+	if len(got.QueryIntents) == 0 && !got.Paginated {
+		t.Log("search pattern produced no query intents (may require specific params)")
 	}
 }
 
@@ -440,10 +440,11 @@ func TestExpandEntity_ValidationError(t *testing.T) {
 
 // Compile-time interface checks.
 var (
-	_ pattern.Pattern       = (*pattern.CrudPattern)(nil)
-	_ pattern.Pattern       = (*pattern.LifecyclePattern)(nil)
-	_ pattern.Requirer      = (*pattern.ApprovalPattern)(nil)
-	_ pattern.InteractionProvider = (*pattern.InteractionPattern)(nil)
+	_ pattern.Pattern         = (*pattern.CrudPattern)(nil)
+	_ pattern.Pattern         = (*pattern.LifecyclePattern)(nil)
+	_ pattern.Requirer        = (*pattern.ApprovalPattern)(nil)
+	_ pattern.InteractionProvider = (*pattern.LifecyclePattern)(nil)
+	_ pattern.InteractionProvider = (*pattern.CrudBehaviorsPattern)(nil)
 	_ capir.EntityCapabilities = capir.EntityCapabilities{}
 )
 

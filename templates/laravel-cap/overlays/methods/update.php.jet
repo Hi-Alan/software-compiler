@@ -11,6 +11,11 @@
         }
 {{- end }}
         $data = $request->validated();
+{{- if .Controller.MultiCompany }}
+{{- if .Controller.MultiCompany.InjectOnCreate }}
+        unset($data['{{ .Controller.MultiCompany.PrimaryPartitionColumn }}']);
+{{- end }}
+{{- end }}
 {{- if .Controller.Lifecycle }}
         if ($request->exists('{{ .Controller.Lifecycle.Field }}')) {
             throw ValidationException::withMessages([

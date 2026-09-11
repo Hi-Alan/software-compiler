@@ -33,6 +33,7 @@ trait RealseeDialect
         'product' => 'product_id',
         'quotation' => 'quotation_id',
         'sales_order' => 'sales_order_id',
+        'delivery_order' => 'delivery_order_id',
         'linkman' => 'linkman_id',
         'category' => 'category_id',
     ];
@@ -73,6 +74,7 @@ trait RealseeDialect
             'transition' => $this->specDoTransition($resource, $id, $action, $actor),
             'list' => $this->specDoList($resource, $query, $actor),
             'get' => $this->specDoGet($resource, $id, $actor),
+            'derive' => $this->specDoDerive($resource, $id, $action, $actor),
             default => throw new \RuntimeException("unknown call {$call}"),
         };
     }
@@ -110,6 +112,14 @@ trait RealseeDialect
     private function specDoTransition(string $resource, ?int $id, ?string $action, ?string $actor): array
     {
         $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/transitions/'.$action;
+        $response = $this->specRealseeHttp('POST', $path, [], $this->specUser($actor));
+
+        return [$response->status(), $this->specDecodeJson($response)];
+    }
+
+    private function specDoDerive(string $resource, ?int $id, ?string $action, ?string $actor): array
+    {
+        $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/derive/'.$action;
         $response = $this->specRealseeHttp('POST', $path, [], $this->specUser($actor));
 
         return [$response->status(), $this->specDecodeJson($response)];
@@ -161,6 +171,10 @@ trait RealseeDialect
             'quotation-line' => 'quotation-lines',
             'sales-order' => 'sales-orders',
             'order-line' => 'order-lines',
+            'delivery-order' => 'delivery-orders',
+            'delivery-order-line' => 'delivery-order-lines',
+            'receipt' => 'receipts',
+            'partner-balance' => 'partner-balances',
         ];
 
         return $map[$resource] ?? $resource;

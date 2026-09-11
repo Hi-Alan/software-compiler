@@ -103,8 +103,57 @@ type controllerVM struct {
 	Constraints            []expressionRuleVM
 	Lifecycle              *lifecycleVM
 	Permissions            *permissionVM
+	MultiCompany           *multiCompanyVM
+	Derives                []deriveVM
+	TransitionHooks        []transitionHookVM
+	HasDerive              bool
+	DeriveImports          []string
 	HasRules               bool
 	HasValidationException bool
+	// HasAuthSubject enables CurrentSubject injection (rbac/ownership or partition).
+	HasAuthSubject bool
+	// HasPartitionScope enables tenant_id list/create/get partition enforcement.
+	HasPartitionScope bool
+}
+
+type deriveVM struct {
+	Action             string
+	TargetModel        string
+	TargetParameter    string
+	TraceColumn        string
+	AllowRederive      string
+	RederiveOnce       bool
+	SourceGateField    string
+	SourceGateState    string
+	SourceLineEntity   string
+	TargetLineEntity   string
+	LineParentFK       string
+	LineFieldMap       []lineFieldMapVM
+	CopyScalars        []copyScalarVM
+	SourceLineFK       string
+	TargetInitialState  string
+	TargetOwnerField    string
+	RequireTargetCreate bool
+	CopyPartitionColumn string
+}
+
+type copyScalarVM struct {
+	Column       string
+	SourceColumn string
+}
+
+type lineFieldMapVM struct {
+	SourceColumn string
+	TargetColumn string
+}
+
+type transitionHookVM struct {
+	Action       string
+	Kind         string
+	RefColumn    string
+	TargetEntity string
+	TargetField  string
+	AmountColumn string
 }
 
 // fieldColVM is a typed column for list-time filter/sort handling. Name is the
@@ -152,6 +201,13 @@ type permissionVM struct {
 	Roles            []tir.RoleGrant
 }
 
+type multiCompanyVM struct {
+	Partitioned            bool
+	SharedDefinition       bool
+	PrimaryPartitionColumn string
+	InjectOnCreate         bool
+}
+
 type fieldMap struct {
 	From string
 	To   string
@@ -163,6 +219,7 @@ type routeVM struct {
 	Parameter     string
 	Only          []string
 	HasTransition bool
+	HasDerive     bool
 }
 
 type formRequestVM struct {
@@ -335,8 +392,64 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 			Roles:            append([]tir.RoleGrant(nil), ep.Permissions.Roles...),
 		}
 	}
+	if ep.MultiCompany != nil {
+		c.MultiCompany = &multiCompanyVM{
+			Partitioned:            ep.MultiCompany.Partitioned,
+			SharedDefinition:       ep.MultiCompany.SharedDefinition,
+			PrimaryPartitionColumn: ep.MultiCompany.PrimaryPartitionColumn,
+			InjectOnCreate:         ep.MultiCompany.InjectOnCreate,
+		}
+	}
+	c.HasAuthSubject = c.Permissions != nil || (c.MultiCompany != nil && c.MultiCompany.Partitioned)
+	c.HasPartitionScope = c.MultiCompany != nil && c.MultiCompany.Partitioned
+	for _, d := range ep.Derives {
+		dv := deriveVM{
+			Action: d.Action, TargetModel: d.TargetModel, TargetParameter: d.TargetParameter,
+			TraceColumn: d.TraceColumn, AllowRederive: d.AllowRederive,
+			SourceGateField: d.SourceGateField, SourceGateState: d.SourceGateState,
+			SourceLineEntity: d.SourceLineEntity, TargetLineEntity: d.TargetLineEntity,
+			LineParentFK: d.LineParentFK, SourceLineFK: d.SourceLineFKColumn,
+			TargetInitialState: d.TargetInitialState, TargetOwnerField: d.TargetOwnerField,
+			RederiveOnce:       d.AllowRederive == "once" || d.AllowRederive == "",
+		}
+		for _, sc := range d.CopyScalarColumns {
+			dv.CopyScalars = append(dv.CopyScalars, copyScalarVM{
+				Column: sc.TargetColumn, SourceColumn: sc.SourceColumn,
+			})
+		}
+		for _, lf := range d.LineFieldColumns {
+			dv.LineFieldMap = append(dv.LineFieldMap, lineFieldMapVM{
+				SourceColumn: lf.SourceColumn, TargetColumn: lf.TargetColumn,
+			})
+		}
+		if c.Permissions != nil {
+			dv.RequireTargetCreate = true
+		}
+		if c.MultiCompany != nil && c.MultiCompany.InjectOnCreate {
+			dv.CopyPartitionColumn = c.MultiCompany.PrimaryPartitionColumn
+		}
+		c.Derives = append(c.Derives, dv)
+	}
+	c.HasDerive = len(c.Derives) > 0
+	if c.HasDerive {
+		seen := map[string]bool{c.Model: true}
+		for _, d := range c.Derives {
+			for _, name := range []string{d.TargetModel, d.SourceLineEntity, d.TargetLineEntity} {
+				if name != "" && !seen[name] {
+					seen[name] = true
+					c.DeriveImports = append(c.DeriveImports, name)
+				}
+			}
+		}
+	}
+	for _, h := range ep.TransitionHooks {
+		c.TransitionHooks = append(c.TransitionHooks, transitionHookVM{
+			Action: h.Action, Kind: h.Kind, RefColumn: h.RefColumn,
+			TargetEntity: h.TargetEntity, TargetField: h.TargetField, AmountColumn: h.AmountColumn,
+		})
+	}
 	c.HasRules = len(c.Computed) != 0 || len(c.Constraints) != 0
-	c.HasValidationException = c.HasRules || c.Lifecycle != nil
+	c.HasValidationException = c.HasRules || c.Lifecycle != nil || c.HasDerive
 	for _, a := range ep.Actions {
 		switch a {
 		case "list":

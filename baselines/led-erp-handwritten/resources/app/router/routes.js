@@ -26,6 +26,18 @@ import SalesOrderIndex from '../views/pages/private/sales-order/Index.vue';
 import SalesOrderCreate from '../views/pages/private/sales-order/Create.vue';
 import SalesOrderEdit from '../views/pages/private/sales-order/Edit.vue';
 
+import DeliveryOrderIndex from '../views/pages/private/delivery-order/Index.vue';
+import DeliveryOrderCreate from '../views/pages/private/delivery-order/Create.vue';
+import DeliveryOrderEdit from '../views/pages/private/delivery-order/Edit.vue';
+
+import ReceiptIndex from '../views/pages/private/receipt/Index.vue';
+import ReceiptCreate from '../views/pages/private/receipt/Create.vue';
+import ReceiptEdit from '../views/pages/private/receipt/Edit.vue';
+
+import PartnerBalanceIndex from '../views/pages/private/partner-balance/Index.vue';
+import PartnerBalanceCreate from '../views/pages/private/partner-balance/Create.vue';
+import PartnerBalanceEdit from '../views/pages/private/partner-balance/Edit.vue';
+
 /**
  * Track A route table (realsee private/{module}/{Index,Create,Edit} layout).
  *
@@ -148,6 +160,51 @@ export default [
                 path: 'sales-order/:id',
                 name: 'sales-order.edit',
                 component: SalesOrderEdit,
+            },
+            {
+                path: 'delivery-order',
+                name: 'delivery-order.index',
+                component: DeliveryOrderIndex,
+            },
+            {
+                path: 'delivery-order/create',
+                name: 'delivery-order.create',
+                component: DeliveryOrderCreate,
+            },
+            {
+                path: 'delivery-order/:id',
+                name: 'delivery-order.edit',
+                component: DeliveryOrderEdit,
+            },
+            {
+                path: 'receipt',
+                name: 'receipt.index',
+                component: ReceiptIndex,
+            },
+            {
+                path: 'receipt/create',
+                name: 'receipt.create',
+                component: ReceiptCreate,
+            },
+            {
+                path: 'receipt/:id',
+                name: 'receipt.edit',
+                component: ReceiptEdit,
+            },
+            {
+                path: 'partner-balance',
+                name: 'partner-balance.index',
+                component: PartnerBalanceIndex,
+            },
+            {
+                path: 'partner-balance/create',
+                name: 'partner-balance.create',
+                component: PartnerBalanceCreate,
+            },
+            {
+                path: 'partner-balance/:id',
+                name: 'partner-balance.edit',
+                component: PartnerBalanceEdit,
             },
         ],
     },

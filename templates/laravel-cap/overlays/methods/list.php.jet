@@ -1,6 +1,6 @@
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = {{ if .Controller.Permissions }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
+        $query = {{ if .Controller.HasAuthSubject }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
 
 {{- if .Controller.HasSearch }}
         // C1 multi-field keyword search (whitelisted physical columns).

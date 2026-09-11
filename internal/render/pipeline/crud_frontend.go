@@ -7,27 +7,38 @@ import (
 
 	"github.com/CloudyKit/jet/v6"
 
+	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
+type derivePageVM struct {
+	Action     string
+	TargetPath string
+	GateField  string
+	GateState  string
+}
+
 type formPageData struct {
-	Entity         string
-	Label          string
-	API            string
-	Fields         []tir.PageField
-	HasReference   bool
-	InitBody       string
-	SetupBody      string
-	MountBody      string
-	WidgetsBody    string
-	Lifecycle      *tir.Lifecycle
-	ReadonlyFields []string
+	Entity           string
+	Label            string
+	API              string
+	Fields           []tir.PageField
+	HasReference     bool
+	InitBody         string
+	SetupBody        string
+	MountBody        string
+	WidgetsBody      string
+	Lifecycle        *tir.Lifecycle
+	Derives          []derivePageVM
+	DeriveTargetPath string
+	ReadonlyFields   []string
 }
 
 type apiData struct {
 	tir.API
 	HasTransition bool
+	HasDerive     bool
 }
 
 // FrontendCRUDPaths configures emit paths for the generic frontend CRUD recipe.
@@ -143,8 +154,9 @@ func renderFrontendCRUD(
 				break
 			}
 		}
+		hasDerive := api.HasDerive
 		if err := render.ExecuteTemplate(tmpls, "api.ts.jet", path, apiData{
-			API: api, HasTransition: hasTransition,
+			API: api, HasTransition: hasTransition, HasDerive: hasDerive,
 		}); err != nil {
 			return err
 		}
@@ -182,6 +194,16 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 		API:       form.API,
 		Fields:    widgetFields,
 		Lifecycle: form.Lifecycle,
+	}
+	for _, d := range form.Derives {
+		path := pass.ResourcePath(d.TargetEntity)
+		data.Derives = append(data.Derives, derivePageVM{
+			Action: d.Action, TargetPath: path,
+			GateField: d.SourceGateField, GateState: d.SourceGateState,
+		})
+		if data.DeriveTargetPath == "" {
+			data.DeriveTargetPath = path
+		}
 	}
 	for _, field := range form.Fields {
 		if field.Readonly {

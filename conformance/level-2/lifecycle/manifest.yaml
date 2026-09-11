@@ -1,0 +1,27 @@
+version: "0.2.0-skeleton"
+
+description: >-
+  Lifecycle conformance test: validates the FSM (finite state machine)
+  lifecycle pattern for ProcurementOrder.
+  Checks state enumeration, transition guards, and terminal-state immutability.
+
+tags:
+  - lifecycle
+
+categories:
+  - state-machine
+  - mutation-validation
+
+build:
+  step: compile
+  chain:
+    - normalize
+    - validate
+    - expand
+    - lower
+    - render
+  manifest: business.ir.yaml
+  expected: expected/
+
+gate:
+  - L2-STATE-G1

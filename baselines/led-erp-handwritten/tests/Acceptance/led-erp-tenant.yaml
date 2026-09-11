@@ -1,0 +1,57 @@
+version: 1
+# LED-ERP 租户隔离验收（multi-company / M3）
+
+scenarios:
+  - id: TN-01
+    title: 创建订货单自动写入当前用户 tenant_id
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, as: sales_ta, data: { name: 租户A经销商, code: TN-P-A } }
+      - { ref: product, resource: product, data: { sku: TN-SKU, name: 租户灯, unit_price_cents: 1000 } }
+    actions:
+      - { ref: order, call: create, resource: sales-order, as: sales_ta, data: { partner: $partner } }
+      - { ref: line, call: create, resource: order-line, data: { sales_order: $order, product: $product, qty: 1, unit_price_cents: 1000 } }
+    asserts:
+      - { on: order, path: tenant_id, eq: $tenant_a }
+
+  - id: TN-02
+    title: 租户 B 用户列表看不到租户 A 的订货单
+    weight: 3
+    seed:
+      - { ref: partner, resource: partner, as: sales_ta, data: { name: 隔离经销商A, code: TN-P-B1 } }
+      - { ref: product, resource: product, data: { sku: TN-SKU2, name: 隔离灯, unit_price_cents: 500 } }
+      - { ref: order, call: create, resource: sales-order, as: sales_ta, data: { partner: $partner } }
+      - { ref: line, call: create, resource: order-line, data: { sales_order: $order, product: $product, qty: 1, unit_price_cents: 500 } }
+    actions:
+      - { ref: list_b, call: list, resource: sales-order, as: sales_tb }
+    asserts:
+      - { on: list_b, not_contains_id: $order }
+
+  - id: TN-03
+    title: 租户 A 经理 all_within_tenant 可见本租户全量仍不见租户 B
+    weight: 2
+    seed:
+      - { ref: partner_a, resource: partner, as: sales_ta, data: { name: 经理可见A, code: TN-P-M1 } }
+      - { ref: product, resource: product, data: { sku: TN-SKU3, name: 经理灯, unit_price_cents: 800 } }
+      - { ref: order_a, resource: sales-order, as: sales_ta, data: { partner: $partner_a } }
+      - { ref: partner_b, resource: partner, as: sales_tb, data: { name: 经理不可见B, code: TN-P-M2 } }
+      - { ref: order_b, resource: sales-order, as: sales_tb, data: { partner: $partner_b } }
+    actions:
+      - { ref: list_mgr, call: list, resource: sales-order, as: manager_ta }
+    asserts:
+      - { on: list_mgr, contains_id: $order_a }
+      - { on: list_mgr, not_contains_id: $order_b }
+
+  - id: TN-04
+    title: 更新时篡改 tenant_id 被忽略
+    weight: 2
+    seed:
+      - { ref: partner, resource: partner, as: sales_ta, data: { name: 篡改测试, code: TN-P-T4 } }
+      - { ref: product, resource: product, data: { sku: TN-SKU4, name: 篡改灯, unit_price_cents: 600 } }
+      - { ref: order, call: create, resource: sales-order, as: sales_ta, data: { partner: $partner } }
+      - { ref: line, call: create, resource: order-line, data: { sales_order: $order, product: $product, qty: 1, unit_price_cents: 600 } }
+    actions:
+      - { ref: tamper, call: update, resource: sales-order, id: $order, as: sales_ta, data: { tenant_id: $tenant_b, order_no: TN-T4 } }
+    asserts:
+      - { on: order, path: tenant_id, eq: $tenant_a }
+      - { on: order, path: order_no, eq: TN-T4 }

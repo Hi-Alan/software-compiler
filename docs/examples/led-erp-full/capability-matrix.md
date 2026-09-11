@@ -37,12 +37,13 @@
 | 树形（产品分类多级） | tree / nestedset | M2（M1 的 ProductCategory 为**扁平字典**，无 parent_id） |
 | 审计日志 | audit-log | M2 |
 | 审批流 | approval | M2 |
-| 单据流（报价→订单→发货） | document-flow | M2（M1 报价与订单各自独立 CRUD，不做转换动作） |
+| 单据流（订货→发货 derive） | document-flow | **M2 已渲染**（SalesOrder→DeliveryOrder ship_from_order；OTC DF-02） |
+| 收款累加订货已收 | transition_hooks（窄槽） | **M2 Track A/B**（Receipt complete → received_cents；OTC RC-02） |
 | 导入导出 | import-export | M3 |
 | 附件 | attachment | M3 |
 | 报表 | reporting | M3 |
 | 自动单号 | sequence | M3（Track A 的 AutoCode 属 A-only，登记模型外扩展分子） |
-| 数据范围/多租户 | org-scope / multi-company | A-only 隔离（Track A 手写，不进 BIR，计分子） |
+| 数据范围/多租户 | multi-company（M3 已渲染）+ org-scope（未渲染） | **M3 Track B**：`multi-company` Lower + laravel-cap 分区 scope/inject（TN-01~04）；Track A 等价于 ModelList tenant 分支 + store 注入；**供货方 cross_partition / PO→SO 双视角仍 M3+** |
 | 授信额度 | TenantCredit | A-only 隔离（Track A 手写，计分子） |
 
 ## 3. 决策记录（本矩阵的派生决策）

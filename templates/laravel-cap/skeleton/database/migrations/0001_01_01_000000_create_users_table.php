@@ -18,6 +18,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('role')->default('staff');
+            $table->unsignedBigInteger('tenant_id')->nullable()->index();
             $table->rememberToken();
             $table->timestamps();
         });

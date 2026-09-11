@@ -26,8 +26,11 @@ items:
   # ---------- B. A-only 隔离扩展点（freeze.md §4，不进 BIR；计数与 BR 权重隔离） ----------
   - id: A-1-tenant
     point: 1
+    in_numerator: false
     rule: 多租户 Tenant 主档（m_tenant）
-    reason: 多租户/org-scope 在 M1 明确不做（freeze §4），仅 Track A 手写实体；不进 BIR。
+    reason: >
+      M3 起 BIR 含 Tenant 实体；Track B multi-company 渲染分区列/scope。Track A 仍保留 m_tenant
+      种子与 AcceptanceTenantSeeder（实现路径差异，不计分子）。
     location: app/Models/Tenant.php
   - id: A-2-tenant-credit
     point: 1
@@ -44,6 +47,32 @@ items:
     rule: AutoCode 规则驱动单号（规则表 + 表达式 + genCode 服务）
     reason: 自动单号 = sequence pattern（M3）；M1 以 AutoCodeRule/AutoCodeExpr 两表 + Seeder 落地于 Track A（报价 QT-/订单 SO- 两规则），不进 BIR。
     location: app/Models/{AutoCodeRule,AutoCodeExpr}.php + database/seeders/AutoCodeRuleSeeder.php
+
+  - id: OTC-manual-ship
+    in_numerator: false
+    note: >
+      Plan B 前「人手填 sales_order FK 建发货单」已关闭：Track A SalesOrderController::derive(ship_from_order)
+      与 Track B 编译 derive 端点等价；OTC DF-02 覆盖。
+
+  - id: OTC-receipt-ledger
+    in_numerator: false
+    note: >
+      ledger pattern 本轮不渲染；Track B 收款 complete 通过 TIR transition_hooks 窄槽累加 SalesOrder.received_cents
+      （ReceiptController 生成代码）；Track A 同语义在 ReceiptController 手写。
+
+  - id: M3-cross-partition-supplier
+    in_numerator: false
+    note: >
+      折叠 SalesOrder 仅挂采购方 tenant（realsee PurchaseOrder.tenant_id 语义）。供货方按 tenant 查单需
+      cross_partition: declared_pairs 或恢复 PO→SO 双单；本轮刻意不做，避免半套双 tenant。
+    track_b_gap: multi-company cross_partition 未渲染
+    acceptance: shared/acceptance/led-erp-tenant.yaml（TN-01~04 采购方视角）
+
+  - id: M3-org-scope-deferred
+    in_numerator: false
+    note: >
+      org-scope（managed_orgs 管辖集）未渲染。led-erp-full 用 rbac all_within_tenant + ownership 在单 tenant 内
+      已覆盖 TN-03；跨 tenant 集团管理员场景留待 org-scope 与 multi-company 单调 OR 合成。
 
   # ---------- C. 登记但 M1 不计入分子的观察项（避免双计/虚计） ----------
   - id: OBS-BR-02-header-total

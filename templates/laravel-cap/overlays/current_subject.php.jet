@@ -10,4 +10,7 @@ interface CurrentSubject
 
     /** @return list<string> */
     public function roles(): array;
+
+    /** Tenant partition id for multi-company data scope; null when unset. */
+    public function tenantId(): ?string;
 }

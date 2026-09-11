@@ -22,12 +22,19 @@ class SalesOrder extends Model
     protected $table = 'm_sales_order';
 
     protected $fillable = [
+        'tenant_id',
         'order_no',
         'partner_id',
         'source_quote_id',
         'owner',
         'state',
+        'received_cents',
     ];
+
+    public function getTenantIdField()
+    {
+        return 'tenant_id';
+    }
 
     protected function casts(): array
     {
@@ -36,7 +43,18 @@ class SalesOrder extends Model
             'source_quote_id' => 'integer',
             'owner' => 'integer',
             'state' => 'string',
+            'received_cents' => 'integer',
         ];
+    }
+
+    public function deliveryOrders(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DeliveryOrder::class, 'sales_order_id');
+    }
+
+    public function receipts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Receipt::class, 'sales_order_id');
     }
 
     public function partner(): BelongsTo

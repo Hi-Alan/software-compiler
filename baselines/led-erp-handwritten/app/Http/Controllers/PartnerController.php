@@ -88,7 +88,9 @@ class PartnerController extends Controller
     {
         $this->authorize(PartnerPolicy::CREATE, Partner::class);
 
-        $record = Partner::create($request->validated());
+        $data = $request->validated();
+        $data['tenant_id'] = $request->user()->tenant_id;
+        $record = Partner::create($data);
 
         if (! is_null($record)) {
             return $this->responseStoreSuccess(['record' => $record]);

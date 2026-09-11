@@ -91,7 +91,10 @@ export default defineComponent({
             { label: '产品分类', route: 'product-category.index' },
             { label: '产品', route: 'product.index' },
             { label: '报价单', route: 'quotation.index' },
-            { label: '销售订单', route: 'sales-order.index' },
+            { label: '订货单', route: 'sales-order.index' },
+            { label: '发货单', route: 'delivery-order.index' },
+            { label: '收款单', route: 'receipt.index' },
+            { label: '经销商余额', route: 'partner-balance.index' },
         ]);
 
         async function logout() {

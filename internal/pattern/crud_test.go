@@ -90,20 +90,21 @@ func TestCrudExpandRequiresField(t *testing.T) {
 }
 
 func TestCrudPageKinds(t *testing.T) {
-	// crudPageKinds are the CapIR/TIR page.kind values emitted by crud Expand.
+	// PageKinds are the CapIR/TIR page.kind values emitted by crud RenderTouches.
 	expectedKinds := []string{"list", "form"}
-	if len(crudPageKinds) != len(expectedKinds) {
-		t.Fatalf("crudPageKinds count = %d, want %d", len(crudPageKinds), len(expectedKinds))
+	rt := pattern.CrudPattern{}.RenderTouches()
+	if len(rt.PageKinds) != len(expectedKinds) {
+		t.Fatalf("PageKinds count = %d, want %d", len(rt.PageKinds), len(expectedKinds))
 	}
 	for i, k := range expectedKinds {
-		if crudPageKinds[i] != k {
-			t.Fatalf("crudPageKinds[%d] = %q, want %q", i, crudPageKinds[i], k)
+		if rt.PageKinds[i] != k {
+			t.Fatalf("PageKinds[%d] = %q, want %q", i, rt.PageKinds[i], k)
 		}
 	}
 }
 
 func TestCrudName(t *testing.T) {
-	name := CrudPattern{}.Name()
+	name := pattern.CrudPattern{}.Name()
 	if name != "crud" {
 		t.Fatalf("CrudPattern.Name() = %q, want %q", name, "crud")
 	}

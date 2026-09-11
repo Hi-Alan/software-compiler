@@ -22,6 +22,17 @@
         $data['{{ .Controller.Permissions.OwnershipField }}'] = $this->subject->id();
 {{- end }}
 {{- end }}
+{{- if .Controller.MultiCompany }}
+{{- if .Controller.MultiCompany.InjectOnCreate }}
+        $tenantId = $this->subject->tenantId();
+        if ($tenantId === null) {
+            throw ValidationException::withMessages([
+                'tenant' => 'Tenant context is required to create this record.',
+            ]);
+        }
+        $data['{{ .Controller.MultiCompany.PrimaryPartitionColumn }}'] = $tenantId;
+{{- end }}
+{{- end }}
 {{- if .Controller.Lifecycle }}
         $data['{{ .Controller.Lifecycle.Field }}'] = '{{ .Controller.Lifecycle.Initial }}';
 {{- end }}

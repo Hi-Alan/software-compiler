@@ -116,6 +116,8 @@ type Endpoint struct {
 	Constraints  []ExpressionRule   `yaml:"constraints,omitempty"`
 	Lifecycle    *Lifecycle         `yaml:"lifecycle,omitempty"`
 	Permissions  *PermissionPolicy  `yaml:"permissions,omitempty"`
+	// MultiCompany projects data-partition scope (multi-company pattern).
+	MultiCompany *MultiCompanyPolicy `yaml:"multi_company,omitempty"`
 	// Sentinel row protection (lookup catalogs): rows whose SentinelColumn is
 	// truthy cannot be deleted, and their ProtectedColumn (display name)
 	// cannot be renamed via the maintenance endpoints.
@@ -126,7 +128,58 @@ type Endpoint struct {
 	// migration column the renderer must emit when soft_delete.
 	DeleteSemantics string           `yaml:"delete_semantics,omitempty"`
 	DeletedAtColumn string           `yaml:"deleted_at_column,omitempty"`
+	Derives         []DeriveAction   `yaml:"derives,omitempty"`
+	TransitionHooks []TransitionHook `yaml:"transition_hooks,omitempty"`
 	Source          *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
+}
+
+type ScalarCopy struct {
+	Field        string `yaml:"field"`
+	SourceColumn string `yaml:"source_column"`
+	TargetColumn string `yaml:"target_column"`
+}
+
+type LineFieldCopy struct {
+	SourceColumn string `yaml:"source_column"`
+	TargetColumn string `yaml:"target_column"`
+}
+
+// DeriveAction projects document-flow onto the source entity endpoint.
+type DeriveAction struct {
+	Action            string            `yaml:"action"`
+	TargetEntity      string            `yaml:"target_entity"`
+	TargetModel       string            `yaml:"target_model"`
+	TargetParameter   string            `yaml:"target_parameter"`
+	TraceField        string            `yaml:"trace_field"`
+	TraceColumn       string            `yaml:"trace_column"`
+	CopyRefs          []string          `yaml:"copy_refs"`
+	AllowRederive     string            `yaml:"allow_rederive,omitempty"`
+	SourceGateField   string            `yaml:"source_gate_field,omitempty"`
+	SourceGateState   string            `yaml:"source_gate_state,omitempty"`
+	SourceLineEntity  string            `yaml:"source_line_entity,omitempty"`
+	TargetLineEntity  string            `yaml:"target_line_entity,omitempty"`
+	LineParentFK      string            `yaml:"line_parent_fk,omitempty"`
+	SourceLineFKColumn string           `yaml:"source_line_fk_column,omitempty"`
+	LineFieldMap      map[string]string `yaml:"line_field_map,omitempty"`
+	LineFieldColumns  []LineFieldCopy   `yaml:"line_field_columns,omitempty"`
+	CopyScalarColumns []ScalarCopy      `yaml:"copy_scalar_columns,omitempty"`
+	TargetInitialState string           `yaml:"target_initial_state,omitempty"`
+	TargetOwnerField  string            `yaml:"target_owner_field,omitempty"`
+	Source            *trace.SourceRef  `yaml:"source,omitempty"`
+}
+
+// TransitionHook is a narrow lifecycle side-effect (example: receipt complete
+// increments sales_order.received_cents).
+type TransitionHook struct {
+	Action       string           `yaml:"action"`
+	Kind         string           `yaml:"kind"`
+	RefField     string           `yaml:"ref_field"`
+	RefColumn    string           `yaml:"ref_column"`
+	TargetEntity string           `yaml:"target_entity"`
+	TargetField  string           `yaml:"target_field"`
+	AmountField  string           `yaml:"amount_field"`
+	AmountColumn string           `yaml:"amount_column"`
+	Source       *trace.SourceRef `yaml:"source,omitempty"`
 }
 
 // ExpressionRule is a checked expression projected for the selected target. It
@@ -161,6 +214,16 @@ type PermissionPolicy struct {
 	OwnershipActions []string         `yaml:"ownership_actions,omitempty"`
 	Roles            []RoleGrant      `yaml:"roles,omitempty"`
 	Source           *trace.SourceRef `yaml:"source,omitempty"`
+}
+
+// MultiCompanyPolicy carries partition metadata for list/create scope enforcement.
+type MultiCompanyPolicy struct {
+	Partitioned            bool     `yaml:"partitioned,omitempty"`
+	SharedDefinition       bool     `yaml:"shared_definition,omitempty"`
+	PartitionFields        []string `yaml:"partition_fields,omitempty"`
+	PartitionColumns       []string `yaml:"partition_columns,omitempty"`
+	PrimaryPartitionColumn string   `yaml:"primary_partition_column,omitempty"`
+	InjectOnCreate         bool     `yaml:"inject_on_create,omitempty"`
 }
 
 type RoleGrant struct {
@@ -223,6 +286,7 @@ type Page struct {
 	Search       string           `yaml:"search,omitempty"`
 	SearchFields []string         `yaml:"search_fields,omitempty"`
 	Lifecycle    *Lifecycle       `yaml:"lifecycle,omitempty"`
+	Derives      []DeriveAction   `yaml:"derives,omitempty"`
 	Source       *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }
 
@@ -273,8 +337,10 @@ type PageField struct {
 
 // API describes a frontend API client.
 type API struct {
-	Name   string           `yaml:"name"`
-	Entity string           `yaml:"entity"`
-	Base   string           `yaml:"base"`
-	Source *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
+	Name        string           `yaml:"name"`
+	Entity      string           `yaml:"entity"`
+	Base        string           `yaml:"base"`
+	HasDerive   bool             `yaml:"has_derive,omitempty"`
+	DeriveActions []string       `yaml:"derive_actions,omitempty"`
+	Source      *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity
 }

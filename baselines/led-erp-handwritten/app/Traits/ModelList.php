@@ -162,6 +162,12 @@ trait ModelList
                 return 'access-all';
             }
 
+            // manager 宽授权：在本 tenant 内可见全量（对齐 Track B all_within_tenant）
+            $wide = Bouncer::is($user)->a(Role::AccessAll) || Bouncer::can(Role::AccessAll, $model::class);
+            if ($wide) {
+                return 'access-tenant';
+            }
+
             $actorFields = $policy->getActorUserIdFields();
             $ownerFields = $policy->getOwnerUserIdField();
             $actorFields = array_merge($ownerFields, $actorFields); // 拥有者视为参与者

@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreSalesOrderRequest;
 use App\Http\Requests\UpdateSalesOrderRequest;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderLine;
 use App\Models\SalesOrder;
+use App\Policies\DeliveryOrderPolicy;
 use App\Policies\SalesOrderPolicy;
 use App\Traits\ModelList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -83,6 +87,7 @@ class SalesOrderController extends Controller
         $this->authorize(SalesOrderPolicy::CREATE, SalesOrder::class);
 
         $data = $request->validated();
+        $data['tenant_id'] = $request->user()->tenant_id;
         $data['owner'] = $request->user()->id;      // 负责人 = 创建者（BIR principal）
         $data['state'] = 'draft';                    // BIR lifecycle initial
 
@@ -122,7 +127,9 @@ class SalesOrderController extends Controller
     {
         $this->authorize(SalesOrderPolicy::UPDATE, $salesOrder);
 
-        $updated = $salesOrder->update($request->validated());
+        $data = $request->validated();
+        unset($data['tenant_id']);
+        $updated = $salesOrder->update($data);
 
         if ($updated) {
             return $this->responseUpdateSuccess(['record' => $salesOrder->refresh()]);
@@ -182,5 +189,57 @@ class SalesOrderController extends Controller
         $salesOrder->update(['state' => $transitionMap[$action]['to']]);
 
         return $this->responseUpdateSuccess(['record' => $salesOrder->refresh()]);
+    }
+
+    /**
+     * Document-flow derive: approved 订货 → 发货单（整单拷贝行）.
+     * POST /api/sales-orders/{salesOrder}/derive/ship_from_order
+     */
+    public function derive(Request $request, SalesOrder $salesOrder, string $action): JsonResponse
+    {
+        if ($action !== 'ship_from_order') {
+            throw ValidationException::withMessages([
+                'action' => "Unknown derive action: {$action}.",
+            ]);
+        }
+
+        $this->authorize(DeliveryOrderPolicy::CREATE, DeliveryOrder::class);
+
+        return DB::transaction(function () use ($request, $salesOrder) {
+            $source = SalesOrder::query()
+                ->whereKey($salesOrder->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($source->state !== 'approved') {
+                throw ValidationException::withMessages([
+                    'state' => 'Source document is not in the required state for derive.',
+                ]);
+            }
+
+            if (DeliveryOrder::query()->where('sales_order_id', $source->getKey())->exists()) {
+                throw ValidationException::withMessages([
+                    'action' => 'Document already derived from this source.',
+                ]);
+            }
+
+            $delivery = DeliveryOrder::create([
+                'sales_order_id' => $source->getKey(),
+                'partner_id' => $source->partner_id,
+                'owner' => $request->user()->id,
+                'state' => 'pending',
+            ]);
+
+            foreach ($source->lines()->orderBy('id')->get() as $line) {
+                DeliveryOrderLine::create([
+                    'delivery_order_id' => $delivery->getKey(),
+                    'product_id' => $line->product_id,
+                    'shipped_qty' => $line->qty,
+                    'seq' => $line->seq,
+                ]);
+            }
+
+            return $this->responseStoreSuccess(['record' => $delivery->fresh(['partner'])]);
+        });
     }
 }

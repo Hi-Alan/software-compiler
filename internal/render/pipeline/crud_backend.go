@@ -100,6 +100,7 @@ func renderBackendCRUD(
 			Parameter:     ep.Parameter,
 			Only:          only,
 			HasTransition: ep.Lifecycle != nil,
+			HasDerive:     len(ep.Derives) > 0,
 		})
 
 		methodsBody, err := render.ComposeFragments(tmpls, reg, "actions", ep.Actions, func(string) any {
@@ -110,6 +111,9 @@ func renderBackendCRUD(
 		}
 		ctrl.MethodsBody = methodsBody
 		if ctrl.Permissions != nil {
+			vm.HasPermissions = true
+		}
+		if ctrl.HasAuthSubject {
 			vm.HasPermissions = true
 		}
 		vm.Controllers = append(vm.Controllers, ctrl)
@@ -289,6 +293,9 @@ func buildFormRequest(
 		if fc.ConstValue != "" {
 			continue
 		}
+		if ep.MultiCompany != nil && ep.MultiCompany.InjectOnCreate && isPartitionField(ep.MultiCompany.PartitionFields, fc.Field) {
+			continue
+		}
 		body, err := composeFieldRules(tmpls, reg, fc.Constraints)
 		if err != nil {
 			return formRequestVM{}, err
@@ -337,4 +344,13 @@ func composeFieldRules(
 		parts = append(parts, frag)
 	}
 	return strings.Join(parts, ", "), nil
+}
+
+func isPartitionField(fields []string, name string) bool {
+	for _, f := range fields {
+		if f == name {
+			return true
+		}
+	}
+	return false
 }

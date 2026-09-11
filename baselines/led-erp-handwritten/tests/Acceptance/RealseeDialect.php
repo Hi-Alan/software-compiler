@@ -3,6 +3,7 @@
 namespace Tests\Acceptance;
 
 use App\Models\User;
+use Database\Seeders\AcceptanceTenantSeeder;
 use Database\Seeders\RolesAndAbilitiesSeeder;
 use Laravel\Sanctum\Sanctum;
 
@@ -33,13 +34,16 @@ trait RealseeDialect
         'product' => 'product_id',
         'quotation' => 'quotation_id',
         'sales_order' => 'sales_order_id',
+        'delivery_order' => 'delivery_order_id',
         'linkman' => 'linkman_id',
         'category' => 'category_id',
+        'tenant' => 'tenant_id',
     ];
 
     protected function specDialectSetup(): void
     {
         $this->seed(RolesAndAbilitiesSeeder::class);
+        $this->seed(AcceptanceTenantSeeder::class);
     }
 
     protected function specAuthMaterialize(?string $role): ?string
@@ -47,15 +51,25 @@ trait RealseeDialect
         // null (no `as:` in the spec) → fixtures are created by the widest
         // reader: manager holds every class-level grant + AccessAll.
         if ($role === null) {
-            $role = 'manager';
+            $role = 'manager_ta';
         }
-        $grantedRole = $role === 'sales_b' ? 'sales' : $role;
-        $email = ($role === 'sales_b' ? 'sales_b' : $role).'@acceptance.local';
+        [$grantedRole, $emailKey, $tenantId] = match ($role) {
+            'sales_ta' => ['sales', 'sales_ta', AcceptanceTenantSeeder::tenantAId()],
+            'sales_tb' => ['sales', 'sales_tb', AcceptanceTenantSeeder::tenantBId()],
+            'manager_ta' => ['manager', 'manager_ta', AcceptanceTenantSeeder::tenantAId()],
+            'manager_tb' => ['manager', 'manager_tb', AcceptanceTenantSeeder::tenantBId()],
+            'sales_b' => ['sales', 'sales_b', AcceptanceTenantSeeder::tenantBId()],
+            'manager' => ['manager', 'manager_ta', AcceptanceTenantSeeder::tenantAId()],
+            default => [$role, $role, AcceptanceTenantSeeder::tenantAId()],
+        };
+        $email = $emailKey.'@acceptance.local';
 
         $user = User::query()->firstOrCreate(
             ['email' => $email],
-            ['name' => ucfirst($role === 'sales_b' ? 'sales' : $role), 'password' => 'password'],
+            ['name' => ucfirst($emailKey), 'password' => 'password'],
         );
+        $user->tenant_id = $tenantId;
+        $user->save();
         $user->assign($grantedRole);
 
         return (string) $user->getKey();
@@ -73,6 +87,7 @@ trait RealseeDialect
             'transition' => $this->specDoTransition($resource, $id, $action, $actor),
             'list' => $this->specDoList($resource, $query, $actor),
             'get' => $this->specDoGet($resource, $id, $actor),
+            'derive' => $this->specDoDerive($resource, $id, $action, $actor),
             default => throw new \RuntimeException("unknown call {$call}"),
         };
     }
@@ -110,6 +125,14 @@ trait RealseeDialect
     private function specDoTransition(string $resource, ?int $id, ?string $action, ?string $actor): array
     {
         $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/transitions/'.$action;
+        $response = $this->specRealseeHttp('POST', $path, [], $this->specUser($actor));
+
+        return [$response->status(), $this->specDecodeJson($response)];
+    }
+
+    private function specDoDerive(string $resource, ?int $id, ?string $action, ?string $actor): array
+    {
+        $path = '/api/'.$this->specResourcePath($resource).'/'.$id.'/derive/'.$action;
         $response = $this->specRealseeHttp('POST', $path, [], $this->specUser($actor));
 
         return [$response->status(), $this->specDecodeJson($response)];
@@ -161,6 +184,10 @@ trait RealseeDialect
             'quotation-line' => 'quotation-lines',
             'sales-order' => 'sales-orders',
             'order-line' => 'order-lines',
+            'delivery-order' => 'delivery-orders',
+            'delivery-order-line' => 'delivery-order-lines',
+            'receipt' => 'receipts',
+            'partner-balance' => 'partner-balances',
         ];
 
         return $map[$resource] ?? $resource;

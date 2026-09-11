@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }}{{ if .Derives }}, derive{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
 {{- if .HasReference }}
 import http from '@/services/http'
 import { watch } from 'vue'
@@ -53,6 +53,16 @@ async function submit() {
 // TDesign Form emits `submit` as a component event whose payload is
 // { validateResult, firstError, ... } — not a DOM Event.
 // Simply call submit() directly; the router.push() call inside is handled.
+{{- if .Derives }}
+
+async function runDerive(action: string) {
+  if (!id.value) return
+  const { data } = await derive{{ .Entity }}(Number(id.value), action)
+  if (data?.id) {
+    router.push('/{{ .DeriveTargetPath }}/' + data.id + '/edit')
+  }
+}
+{{- end }}
 {{- if .Lifecycle }}
 
 const availableTransitions = computed(() => {
@@ -93,6 +103,15 @@ onMounted(async () => {
             @click="runTransition(item.action)"
           >
             {{ "{{" }} item.action {{ "}}" }}
+          </t-button>
+{{- end }}
+{{- range .Derives }}
+          <t-button
+            v-if="isEdit && form.{{ .GateField }} === '{{ .GateState }}'"
+            variant="outline"
+            @click="runDerive('{{ .Action }}')"
+          >
+            {{ .Action }}
           </t-button>
 {{- end }}
           <t-button variant="outline" @click="router.back()">取消</t-button>
