@@ -283,6 +283,7 @@ type Page struct {
 	API          string           `yaml:"api"`
 	Columns      []PageCol        `yaml:"columns,omitempty"`
 	Fields       []PageField      `yaml:"fields,omitempty"`
+	Blocks       []PageBlock      `yaml:"blocks,omitempty"`
 	Search       string           `yaml:"search,omitempty"`
 	SearchFields []string         `yaml:"search_fields,omitempty"`
 	Lifecycle    *Lifecycle       `yaml:"lifecycle,omitempty"`
@@ -301,6 +302,14 @@ type PageCol struct {
 	Parts    []string `yaml:"parts,omitempty"`     // BIR field names for a composed column
 	Emphasis string   `yaml:"emphasis,omitempty"`  // primary|secondary|muted|status
 	CellExpr string   `yaml:"cell_expr,omitempty"` // generated JS expression for composed columns
+}
+
+// PageBlock is a portable page section (presentation.x6 v0: field-group only).
+type PageBlock struct {
+	ID     string   `yaml:"id"`
+	Type   string   `yaml:"type"` // field-group
+	Title  string   `yaml:"title,omitempty"`
+	Fields []string `yaml:"fields"`
 }
 
 // PageField is a form field. Types: string | enum | reference

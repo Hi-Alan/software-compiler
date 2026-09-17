@@ -196,7 +196,7 @@ func (pv *ProjectedView) DefaultDepth() int {
 func viewConsumptionSet(view presentation.View) []string {
 	set := map[string]bool{}
 	if view.Kind == "form" {
-		for _, f := range view.Fields {
+		for _, f := range presentation.EffectiveFormFields(view) {
 			set[f] = true
 		}
 	} else {

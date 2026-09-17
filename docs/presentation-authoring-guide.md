@@ -9,7 +9,7 @@
 - [架构说明](../ARCHITECTURE.md)
 - BIR 侧同构创作面：[Business Model Editor 创作指南](bm-editor-authoring-guide.md)
 
-> 当前状态：`presentation.yaml`、Schema 和示例已经存在，但 `scc compile` 尚未接入 Presentation Lower 和 Interaction Expand。现阶段编译仍读取 BIR 中的 `list_columns` / `form_fields` hints。本文描述的是呈现层完整接线后的用户工作方式。
+> **当前状态（2026-09-10）：** `presentation.x6` 扩展已接入 `scc compile`（Frontend overlay + Data Projection v0）。**仍未做：** Interaction Expand、RFC-0011 呈现默认、DP includes 深度参数化。无 `presentation.yaml` 时编译仍读取 BIR 的 `list_columns` / `form_fields` hints。
 
 ---
 
@@ -88,6 +88,8 @@
 ```
 
 用户不配置 `div`、组件类名、像素坐标、CSS 或框架状态管理。
+
+**v0 已接线（`presentation.x6`）：** 表单页可声明 `groups`（字段组）或等价的 `blocks`（`type: field-group`）。编译器将分组 Lower 到 Frontend IR 的 `pages[].blocks[]`，Renderer 按组分段渲染。作者指南中的摘要、指标、关联列表、时间线等其它区块类型**尚未**进入 schema——请勿在 PS 中手写未登记区块名。
 
 ### 2.4 配置操作
 

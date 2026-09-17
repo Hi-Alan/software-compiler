@@ -222,7 +222,22 @@ View ::= {
   entity: EntityName,           -- MUST ∈ BIR.Entities
   kind: list | form,            -- v0；detail / 交互枚举见 §7
   columns?: Column*,            -- kind=list
-  fields?: FieldRef*,           -- kind=form：BIR 字段名有序列表
+  fields?: FieldRef*,           -- kind=form：BIR 字段名有序列表（可与 groups/blocks 二选一）
+  groups?: FieldGroup*,         -- kind=form：字段分组（语法糖，Lower 为 blocks）
+  blocks?: Block*,              -- kind=form：页面区块（v0 仅 field-group）
+}
+
+FieldGroup ::= {
+  id: GroupId,                  -- 视图内唯一
+  title?: String,
+  fields: FieldRef+             -- 组内有序；各组字段并集 = 视图消费集
+}
+
+Block ::= {
+  id: BlockId,
+  type: field-group,             -- v0 封闭枚举；其余区块类型见 §7
+  title?: String,
+  fields: FieldRef+
 }
 
 Column ::= FieldColumn | ComposeColumn
@@ -263,6 +278,8 @@ Emphasis ::= primary | secondary | muted | status
 |---------|----------------------|
 | `kind: list` + `columns` | `pages[]` 中 `kind: list` 的 `columns`（可含 compose 语义扩展） |
 | `kind: form` + `fields` | `pages[]` 中 `kind: form` 的 `fields` 顺序与子集 |
+| `kind: form` + `groups` | Lower 为 `pages[].blocks[]`（`type: field-group`）并保留扁平 `fields` 顺序 |
+| `kind: form` + `blocks` | `pages[].blocks[]`（v0 仅 `field-group`） |
 | `emphasis` | 可移植枚举，由 Renderer 映射为主题样式 |
 | 未覆盖的实体/视图 | 保留 BIR default projection |
 | `interaction`（原子壳 / 组合 Name） | `pages[].interaction`（设计态，未接线） |

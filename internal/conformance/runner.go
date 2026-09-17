@@ -293,6 +293,8 @@ func runPresentationNegativeCases(root, validInputDir, templatesDir string, reco
 		{"invalid-emphasis", "PRES-001"},
 		{"format-parts-mismatch", "PRES-001"},
 		{"restricted-field", "PRES-PROJ-001"},
+		{"duplicate-group-field", "PRES-001"},
+		{"groups-fields-mismatch", "PRES-001"},
 	}
 	business, err := os.ReadFile(filepath.Join(validInputDir, "business.ir.yaml"))
 	if err != nil {

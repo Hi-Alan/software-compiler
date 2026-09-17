@@ -73,6 +73,19 @@ properties:
               sentinel_field:
                 type: string
                 description: Catalog column marking a row as a sentinel (triggers reveal).
+        blocks:
+          type: array
+          description: Portable page sections (presentation.x6; v0 field-group only)
+          items:
+            type: object
+            required: [id, type, fields]
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [field-group] }
+              title: { type: string }
+              fields:
+                type: array
+                items: { type: string }
   apis:
     type: array
     items:

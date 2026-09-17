@@ -19,6 +19,12 @@ type derivePageVM struct {
 	GateState  string
 }
 
+type formBlockData struct {
+	ID    string
+	Title string
+	Body  string
+}
+
 type formPageData struct {
 	Entity           string
 	Label            string
@@ -29,6 +35,8 @@ type formPageData struct {
 	SetupBody        string
 	MountBody        string
 	WidgetsBody      string
+	HasBlocks        bool
+	Blocks           []formBlockData
 	Lifecycle        *tir.Lifecycle
 	Derives          []derivePageVM
 	DeriveTargetPath string
@@ -232,9 +240,36 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 	if err != nil {
 		return formPageData{}, err
 	}
-	data.WidgetsBody, err = composeFieldKind(tmpls, reg, "widgets", widgetFields, "\n")
-	if err != nil {
-		return formPageData{}, err
+	if len(form.Blocks) > 0 {
+		byName := make(map[string]tir.PageField, len(form.Fields))
+		for _, f := range form.Fields {
+			byName[f.Name] = f
+		}
+		for _, block := range form.Blocks {
+			blockFields := make([]tir.PageField, 0, len(block.Fields))
+			for _, name := range block.Fields {
+				f, ok := byName[name]
+				if !ok || revealSet[f.Name] {
+					continue
+				}
+				blockFields = append(blockFields, f)
+			}
+			body, err := composeFieldKind(tmpls, reg, "widgets", blockFields, "\n")
+			if err != nil {
+				return formPageData{}, err
+			}
+			title := block.Title
+			if title == "" {
+				title = block.ID
+			}
+			data.Blocks = append(data.Blocks, formBlockData{ID: block.ID, Title: title, Body: body})
+		}
+		data.HasBlocks = len(data.Blocks) > 0
+	} else {
+		data.WidgetsBody, err = composeFieldKind(tmpls, reg, "widgets", widgetFields, "\n")
+		if err != nil {
+			return formPageData{}, err
+		}
 	}
 	return data, nil
 }

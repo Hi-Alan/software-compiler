@@ -91,7 +91,17 @@ onMounted(async () => {
   <div style="max-width:640px">
     <h2>{{ .Label }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
     <t-form @submit="submit">
+{{- if .HasBlocks }}
+      <t-collapse default-expand-all>
+{{- range .Blocks }}
+        <t-collapse-panel header="{{ .Title }}">
+{{ .Body }}
+        </t-collapse-panel>
+{{- end }}
+      </t-collapse>
+{{- else }}
 {{ .WidgetsBody }}
+{{- end }}
       <t-form-item>
         <t-space>
           <t-button theme="primary" type="submit" :loading="saving">保存</t-button>

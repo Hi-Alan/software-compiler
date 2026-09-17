@@ -1,0 +1,10 @@
+version: "0.1"
+app: x6demo
+views:
+  - id: customer.form.default
+    entity: Customer
+    kind: form
+    fields: [name]
+    groups:
+      - id: main
+        fields: [name, tier]

@@ -25,6 +25,12 @@ tests:
     type: generated_target
     status: pass
     description: Form fields are projected in the exact declared order.
+  - id: presentation.form_groups
+    type: generated_target
+    status: pass
+    description: >
+      Form groups are lowered to portable field-group blocks on Frontend IR
+      and preserve field order within each group.
   - id: data_projection.derived
     type: generated_target
     status: pass

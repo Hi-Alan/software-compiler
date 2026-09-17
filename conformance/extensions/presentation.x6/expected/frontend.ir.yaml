@@ -71,6 +71,13 @@ pages:
           required: true
           source:
             element: Entity.Customer.Field.name
+      blocks:
+        - id: main
+          type: field-group
+          title: 基本信息
+          fields:
+            - tier
+            - name
       source:
         element: Entity.Customer
     - kind: form
@@ -94,6 +101,13 @@ pages:
           required: true
           source:
             element: Entity.Customer.Field.name
+      blocks:
+        - id: main
+          type: field-group
+          title: 基本信息
+          fields:
+            - tier
+            - name
       source:
         element: Entity.Customer
 apis:

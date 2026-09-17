@@ -14,6 +14,8 @@
 ## 0. Proposal-Grade 声明
 
 > **本文档所有新增载体（`patterns/registry/*.yaml` 的 `presentation_defaults` 段、`patterns/interaction/*.yaml`）均为 proposal-grade 草案。当前 loader 未实现、不参与 `scc compile` 真实管线。执行真相仍仅 `internal/pattern/crud.go`（business pattern）与 `internal/presentation/spec.go`（PS 解析）。本 RFC 目标是先把"默认呈现从哪来、谁编辑、如何合并"以及"Interaction Pattern 如何定义"钉死，为后续接线 RFC 与 loader 预留接口。**
+>
+> **接线状态（2026-09-17）：** PS 正文中的 form `groups`（及等价 `blocks` / `type: field-group`）已由 `presentation.x6` 接线（Validate → Frontend IR `pages[].blocks[]` → vue-tdesign 分段渲染）。`presentation_defaults` loader 与三路合并**仍未**实现；`groups[].interaction` **仍未**接线。
 
 ---
 
@@ -225,7 +227,7 @@ presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
 
 - 仅以 `conditional-reveal` 做形态 + 一个示范（yaml + overlay 落点注释，不写实际 overlay 文件）；
 - 其余 11 个 Kind 待各自扩充；
-- 不实现 loader、不改 `internal/pattern/crud.go`、不改 `internal/presentation/spec.go`（仅登记 `PRES-MERGE-001` 为 TODO）。
+- 不实现 loader、不改 `internal/pattern/crud.go`（PS `groups`/`blocks` 已由 `internal/presentation/spec.go` 接线；`PRES-MERGE-001` 仍为 TODO）。
 
 ---
 

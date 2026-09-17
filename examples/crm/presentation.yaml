@@ -24,7 +24,13 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
-    fields: [name, phone, level]
+    groups:
+      - id: basic
+        title: 基本信息
+        fields: [name, phone]
+      - id: extra
+        title: 其它
+        fields: [level]
 
   - id: contact.list.default
     entity: Contact

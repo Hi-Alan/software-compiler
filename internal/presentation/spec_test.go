@@ -120,6 +120,50 @@ func TestProjectUnknownFieldErrorDoesNotMutate(t *testing.T) {
 	}
 }
 
+func TestProjectFormGroups(t *testing.T) {
+	frontend := sampleFrontend()
+	spec := &Spec{App: "crm", Views: []View{{
+		ID: "customer.form.default", Entity: "Customer", Kind: "form",
+		Groups: []FieldGroup{
+			{ID: "basic", Title: "基本信息", Fields: []string{"name", "phone"}},
+			{ID: "extra", Title: "其它", Fields: []string{"level"}},
+		},
+	}}}
+	if diags := Project(frontend, spec); len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	page := frontend.Pages[1]
+	if len(page.Fields) != 3 || page.Fields[0].Name != "name" || page.Fields[2].Name != "level" {
+		t.Fatalf("unexpected field order: %+v", page.Fields)
+	}
+	if len(page.Blocks) != 2 || page.Blocks[0].Type != "field-group" || page.Blocks[1].Title != "其它" {
+		t.Fatalf("unexpected blocks: %+v", page.Blocks)
+	}
+}
+
+func TestValidateStructureRejectsDuplicateGroupField(t *testing.T) {
+	spec := &Spec{Version: "0.1", App: "crm", Views: []View{{
+		ID: "customer.form", Entity: "Customer", Kind: "form",
+		Groups: []FieldGroup{{ID: "a", Fields: []string{"name", "phone"}}, {ID: "b", Fields: []string{"phone"}}},
+	}}}
+	diags := validateStructure(spec, "presentation.yaml")
+	if len(diags) == 0 {
+		t.Fatal("expected duplicate group field diagnostic")
+	}
+}
+
+func TestValidateStructureRejectsFieldsGroupsMismatch(t *testing.T) {
+	spec := &Spec{Version: "0.1", App: "crm", Views: []View{{
+		ID: "customer.form", Entity: "Customer", Kind: "form",
+		Fields: []string{"name"},
+		Groups: []FieldGroup{{ID: "a", Fields: []string{"name", "phone"}}},
+	}}}
+	diags := validateStructure(spec, "presentation.yaml")
+	if len(diags) == 0 {
+		t.Fatal("expected fields/groups mismatch diagnostic")
+	}
+}
+
 func TestProjectFormFieldOrder(t *testing.T) {
 	frontend := sampleFrontend()
 	spec := &Spec{App: "crm", Views: []View{{ID: "customer.form.default", Entity: "Customer", Kind: "form", Fields: []string{"phone", "name"}}}}

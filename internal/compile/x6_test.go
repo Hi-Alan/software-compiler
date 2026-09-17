@@ -43,4 +43,21 @@ func TestX6PresentationProjection(t *testing.T) {
 	if identity.CellExpr != "row.name + ' · ' + row.level" {
 		t.Fatalf("unexpected CellExpr: %q", identity.CellExpr)
 	}
+
+	var customerForm *tir.Page
+	for i := range frontend.Pages {
+		if frontend.Pages[i].Entity == "Customer" && frontend.Pages[i].Kind == "form" {
+			customerForm = &frontend.Pages[i]
+			break
+		}
+	}
+	if customerForm == nil {
+		t.Fatalf("Customer form page not found")
+	}
+	if len(customerForm.Blocks) != 2 {
+		t.Fatalf("expected 2 form blocks from groups, got %d: %+v", len(customerForm.Blocks), customerForm.Blocks)
+	}
+	if customerForm.Blocks[0].ID != "basic" || customerForm.Blocks[0].Type != "field-group" {
+		t.Fatalf("unexpected first block: %+v", customerForm.Blocks[0])
+	}
 }

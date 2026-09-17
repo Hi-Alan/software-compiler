@@ -81,6 +81,18 @@ pages:
             - vip
           source:
             element: Entity.Customer.Field.level
+      blocks:
+        - id: basic
+          type: field-group
+          title: 基本信息
+          fields:
+            - name
+            - phone
+        - id: extra
+          type: field-group
+          title: 其它
+          fields:
+            - level
       source:
         element: Entity.Customer
     - kind: form
@@ -110,6 +122,18 @@ pages:
             - vip
           source:
             element: Entity.Customer.Field.level
+      blocks:
+        - id: basic
+          type: field-group
+          title: 基本信息
+          fields:
+            - name
+            - phone
+        - id: extra
+          type: field-group
+          title: 其它
+          fields:
+            - level
       source:
         element: Entity.Customer
     - kind: list

@@ -1,6 +1,6 @@
 # IR ⇒ Code MVP 切片说明
 
-> 本文只描述 **MVP 已实现** 的 IR 与流水线，不是完整规范。完整 Business IR / Domain DSL / Permission / Workflow 等后续再补。
+> 本文只描述 **MVP 已实现** 的 IR 与流水线，不是完整规范。当前实现覆盖 **Level 2 Core**（见 [BM Spec 0.3.0-rc.1](../../spec/README.md)）；Domain DSL / 完整 Workflow / Interaction Expand 等仍待补。
 
 ## 目标
 
@@ -25,7 +25,8 @@ Business IR (YAML)
   → output/backend + output/frontend
 ```
 
-**未来（文档已定、compile 未接线）：** 与 BIR 并列的 [Presentation Spec](../../theory/PRESENTATION.md)（样例 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)）经 Presentation Lower overlay 进 Frontend IR；视图可绑定 [Interaction Pattern](../../theory/INTERACTION.md)（页壳 Expand，呈现侧分库）。今日 `scc` 仍只读 BIR 的 `list_columns` / `form_fields` hints；**不消费** PS / Interaction。扩展机制规划见 [extension-mechanism.md](../extension-mechanism.md)。
+**Presentation v0 已接线：** `presentation.x6` 扩展消费 [`examples/crm/presentation.yaml`](../../examples/crm/presentation.yaml)（compose/emphasis 等）；Data Projection 产出 `data.projection.yaml`。无 PS 时仍退化 BIR `list_columns` / `form_fields` hints。  
+**仍未做：** [Interaction Pattern](../../theory/INTERACTION.md) Expand、DP includes 深度参数化。扩展机制见 [extension-mechanism.md](../extension-mechanism.md)。
 
 入口命令：
 
@@ -129,7 +130,7 @@ Renderer 从 portable IR **本地派生** view-model（框架词法仅出现于�
 ```bash
 docker compose up -d
 cd output/backend && cp .env.example .env && composer install && php artisan key:generate && php artisan migrate && php artisan serve
-cd output/frontend && npm install && npm run dev
+cd output/frontend && npm ci && npm run dev
 ```
 
 无 Docker 时可用 SQLite。前端将 `/api` 代理到 `http://127.0.0.1:8000`。

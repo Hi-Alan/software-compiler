@@ -30,12 +30,29 @@ type Spec struct {
 
 // View is one list or form screen for an entity.
 type View struct {
-	ID      string     `yaml:"id"`
-	Entity  string     `yaml:"entity"`
-	Kind    string     `yaml:"kind"` // list | form
-	Columns []ColSpec  `yaml:"columns,omitempty"`
-	Fields  []string   `yaml:"fields,omitempty"`
+	ID       string         `yaml:"id"`
+	Entity   string         `yaml:"entity"`
+	Kind     string         `yaml:"kind"` // list | form
+	Columns  []ColSpec      `yaml:"columns,omitempty"`
+	Fields   []string       `yaml:"fields,omitempty"`
+	Groups   []FieldGroup   `yaml:"groups,omitempty"`
+	Blocks   []BlockSpec    `yaml:"blocks,omitempty"`
 	Includes []IncludeEntry `yaml:"includes,omitempty"`
+}
+
+// FieldGroup is a form field section (syntax sugar for a field-group block).
+type FieldGroup struct {
+	ID     string   `yaml:"id"`
+	Title  string   `yaml:"title,omitempty"`
+	Fields []string `yaml:"fields"`
+}
+
+// BlockSpec is a portable page block (v0: field-group only).
+type BlockSpec struct {
+	ID     string   `yaml:"id"`
+	Type   string   `yaml:"type"`
+	Title  string   `yaml:"title,omitempty"`
+	Fields []string `yaml:"fields"`
 }
 
 // IncludeEntry declares a projection slice of a related entity.
@@ -128,11 +145,22 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 			add(fmt.Sprintf("duplicate presentation view id %q", view.ID), loc+".id")
 		}
 		seen[view.ID] = true
-		if view.Kind == "list" && len(view.Fields) != 0 {
-			add("list view must not declare fields", loc+".fields")
+		if view.Kind == "list" {
+			if len(view.Fields) != 0 {
+				add("list view must not declare fields", loc+".fields")
+			}
+			if len(view.Groups) != 0 {
+				add("list view must not declare groups", loc+".groups")
+			}
+			if len(view.Blocks) != 0 {
+				add("list view must not declare blocks", loc+".blocks")
+			}
 		}
-		if view.Kind == "form" && len(view.Columns) != 0 {
-			add("form view must not declare columns", loc+".columns")
+		if view.Kind == "form" {
+			if len(view.Columns) != 0 {
+				add("form view must not declare columns", loc+".columns")
+			}
+			validateFormLayout(view, loc, add)
 		}
 		// validate includes (DP v1, presence-only structural check; symbol resolution at DP Pass).
 		for j, inc := range view.Includes {
@@ -181,6 +209,176 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 	return diags
 }
 
+func validateFormLayout(view View, loc string, add func(string, string)) {
+	hasFields := len(view.Fields) != 0
+	hasGroups := len(view.Groups) != 0
+	hasBlocks := len(view.Blocks) != 0
+	if !hasFields && !hasGroups && !hasBlocks {
+		add("form view requires fields, groups, or blocks", loc)
+		return
+	}
+
+	groupIDs := map[string]bool{}
+	for j, g := range view.Groups {
+		gLoc := fmt.Sprintf("%s.groups[%d]", loc, j)
+		if g.ID == "" {
+			add("form group id is required", gLoc+".id")
+		}
+		if groupIDs[g.ID] {
+			add(fmt.Sprintf("duplicate form group id %q", g.ID), gLoc+".id")
+		}
+		groupIDs[g.ID] = true
+		if len(g.Fields) == 0 {
+			add("form group must declare at least one field", gLoc+".fields")
+		}
+		for k, field := range g.Fields {
+			if field == "" {
+				add("form group field names must be non-empty", fmt.Sprintf("%s.fields[%d]", gLoc, k))
+			}
+		}
+	}
+
+	blockIDs := map[string]bool{}
+	for j, b := range view.Blocks {
+		bLoc := fmt.Sprintf("%s.blocks[%d]", loc, j)
+		if b.ID == "" {
+			add("form block id is required", bLoc+".id")
+		}
+		if blockIDs[b.ID] {
+			add(fmt.Sprintf("duplicate form block id %q", b.ID), bLoc+".id")
+		}
+		blockIDs[b.ID] = true
+		if b.Type != "field-group" {
+			add(fmt.Sprintf("unsupported form block type %q (supported: field-group)", b.Type), bLoc+".type")
+		}
+		if len(b.Fields) == 0 {
+			add("form block must declare at least one field", bLoc+".fields")
+		}
+		for k, field := range b.Fields {
+			if field == "" {
+				add("form block field names must be non-empty", fmt.Sprintf("%s.fields[%d]", bLoc, k))
+			}
+		}
+	}
+
+	groupFields, groupDup := orderedFieldsFromGroups(view.Groups)
+	if groupDup {
+		add("form group fields must not repeat across groups", loc+".groups")
+	}
+	blockFields, blockDup := orderedFieldsFromBlocks(view.Blocks)
+	if blockDup {
+		add("form block fields must not repeat across blocks", loc+".blocks")
+	}
+
+	if hasFields && hasGroups && !sameStringSet(view.Fields, groupFields) {
+		add("form fields and groups must declare the same field set", loc)
+	}
+	if hasFields && hasBlocks && !sameStringSet(view.Fields, blockFields) {
+		add("form fields and blocks must declare the same field set", loc)
+	}
+	if hasGroups && hasBlocks && !blocksEquivalent(view.Groups, view.Blocks) {
+		add("form groups and blocks must be semantically equivalent", loc)
+	}
+}
+
+func orderedFieldsFromGroups(groups []FieldGroup) ([]string, bool) {
+	var out []string
+	seen := map[string]bool{}
+	dup := false
+	for _, g := range groups {
+		for _, f := range g.Fields {
+			if seen[f] {
+				dup = true
+			}
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	return out, dup
+}
+
+func orderedFieldsFromBlocks(blocks []BlockSpec) ([]string, bool) {
+	var out []string
+	seen := map[string]bool{}
+	dup := false
+	for _, b := range blocks {
+		for _, f := range b.Fields {
+			if seen[f] {
+				dup = true
+			}
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	return out, dup
+}
+
+func sameStringSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	ma := map[string]int{}
+	mb := map[string]int{}
+	for _, s := range a {
+		ma[s]++
+	}
+	for _, s := range b {
+		mb[s]++
+	}
+	if len(ma) != len(mb) {
+		return false
+	}
+	for k, va := range ma {
+		if mb[k] != va {
+			return false
+		}
+	}
+	return true
+}
+
+func blocksEquivalent(groups []FieldGroup, blocks []BlockSpec) bool {
+	if len(groups) != len(blocks) {
+		return false
+	}
+	for i, g := range groups {
+		b := blocks[i]
+		if g.ID != b.ID || b.Type != "field-group" || g.Title != b.Title || !sameStrings(g.Fields, b.Fields) {
+			return false
+		}
+	}
+	return true
+}
+
+// EffectiveFormFields returns the ordered consumption set for a form view.
+func EffectiveFormFields(view View) []string {
+	if len(view.Groups) > 0 {
+		fields, _ := orderedFieldsFromGroups(view.Groups)
+		return fields
+	}
+	if len(view.Blocks) > 0 {
+		fields, _ := orderedFieldsFromBlocks(view.Blocks)
+		return fields
+	}
+	return append([]string(nil), view.Fields...)
+}
+
+// MaterializeBlocks normalizes groups into portable blocks for Target IR.
+func MaterializeBlocks(view View) []BlockSpec {
+	if len(view.Blocks) > 0 {
+		return append([]BlockSpec(nil), view.Blocks...)
+	}
+	out := make([]BlockSpec, 0, len(view.Groups))
+	for _, g := range view.Groups {
+		out = append(out, BlockSpec{
+			ID:     g.ID,
+			Type:   "field-group",
+			Title:  g.Title,
+			Fields: append([]string(nil), g.Fields...),
+		})
+	}
+	return out
+}
+
 // Project validates BIR symbol references and applies the presentation overlay.
 // Invalid references are errors and are never projected into Target IR.
 func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
@@ -218,7 +416,7 @@ func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
 			diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation view %q references unknown %s view for entity %q", view.ID, view.Kind, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})
 			continue
 		}
-		for _, field := range view.Fields {
+		for _, field := range EffectiveFormFields(view) {
 			if !fields[field] {
 				diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("form view %q references unknown field %q", view.ID, field), Location: view.ID, Source: presentationViewSource(view.ID)})
 			}
@@ -247,8 +445,8 @@ func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
 		}
 		if page.Kind == "list" {
 			projectListColumns(page, view)
-		} else if page.Kind == "form" && len(view.Fields) != 0 {
-			projectFormFields(page, view)
+		} else if page.Kind == "form" && len(EffectiveFormFields(*view)) != 0 {
+			projectForm(page, view)
 		}
 	}
 	return diags
@@ -291,16 +489,32 @@ func projectListColumns(page *tir.Page, view *View) {
 	}
 }
 
-func projectFormFields(page *tir.Page, view *View) {
+func projectForm(page *tir.Page, view *View) {
 	byName := make(map[string]tir.PageField, len(page.Fields))
 	for _, field := range page.Fields {
 		byName[field.Name] = field
 	}
-	ordered := make([]tir.PageField, 0, len(view.Fields))
-	for _, name := range view.Fields {
+	names := EffectiveFormFields(*view)
+	ordered := make([]tir.PageField, 0, len(names))
+	for _, name := range names {
 		ordered = append(ordered, byName[name])
 	}
 	page.Fields = ordered
+
+	blocks := MaterializeBlocks(*view)
+	if len(blocks) == 0 {
+		page.Blocks = nil
+		return
+	}
+	page.Blocks = make([]tir.PageBlock, len(blocks))
+	for i, b := range blocks {
+		page.Blocks[i] = tir.PageBlock{
+			ID:     b.ID,
+			Type:   b.Type,
+			Title:  b.Title,
+			Fields: append([]string(nil), b.Fields...),
+		}
+	}
 }
 
 func findView(spec *Spec, entity, kind string) *View {

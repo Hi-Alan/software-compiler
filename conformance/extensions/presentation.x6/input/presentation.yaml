@@ -23,4 +23,7 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
-    fields: [tier, name]
+    groups:
+      - id: main
+        title: 基本信息
+        fields: [tier, name]
