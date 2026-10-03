@@ -267,4 +267,22 @@ S3-0 报告 §7.3 与 F4 记载「未找到『独立 transition 路由』的生�
 
 ## 8. 提交
 
-见下方「提交记录」小节（由本次执行的 git 步骤填写）。
+**提交 SHA：`9bc9f88c7213a7b437593151328277646835d93c`**（短 SHA `9bc9f88`）
+
+```
+ docs/planning/integrate-sc-mini/reports/S0-adr.md  |  270 ++++
+ docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md | 1329 ++++++++++++++++++++
+ docs/rfcs/README.md                                |    1 +
+ 3 files changed, 1600 insertions(+)
+```
+
+**恰好 3 个文件**，与交付物清单一致。
+
+**未卷入他人在途改动**——提交后工作区仍有：
+```
+ M docs/patterns/i18n.md
+ M docs/rfcs/RFC-0007-i18n-localization.md
+```
+（这两项属其他 agent 的在途工作，**未暂存、未提交、未改动**。）
+
+**未使用 `git commit --amend`**（本仓库已因此踩坑：amend 会把已暂存的他人在途改动一并卷入）。
