@@ -1,6 +1,8 @@
 package pass
 
 import (
+	"sort"
+
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -54,15 +56,15 @@ func buildDeriveAction(
 	entityByName map[string]bir.Entity,
 ) (tir.DeriveAction, error) {
 	out := tir.DeriveAction{
-		Action:           df.DeriveAction,
-		TargetEntity:     target.Name,
-		TargetModel:      target.Name,
-		TargetParameter:  routeParam(target.Name),
-		TraceField:       df.TraceRefField,
-		TraceColumn:      enr.ColumnFor(target.Name, df.TraceRefField),
-		CopyRefs:         append([]string(nil), df.CopyRefs...),
-		AllowRederive:    df.AllowRederive,
-		Source:           trace.EntityElement(target.Name),
+		Action:             df.DeriveAction,
+		TargetEntity:       target.Name,
+		TargetModel:        target.Name,
+		TargetParameter:    routeParam(target.Name),
+		TraceField:         df.TraceRefField,
+		TraceColumn:        enr.ColumnFor(target.Name, df.TraceRefField),
+		CopyRefs:           append([]string(nil), df.CopyRefs...),
+		AllowRederive:      df.AllowRederive,
+		Source:             trace.EntityElement(target.Name),
 		TargetInitialState: lifecycleInitial(target),
 		TargetOwnerField:   principalField(target),
 	}
@@ -91,10 +93,21 @@ func buildDeriveAction(
 		out.SourceLineFKColumn = enr.ColumnFor(srcLine, parentFieldForLine(entityByName[srcLine], source.Name))
 		fieldMap := lineFieldMap(entityByName[srcLine], entityByName[tgtLine])
 		out.LineFieldMap = fieldMap
-		for src, dst := range fieldMap {
+		// Iterate the map's source-field names in sorted order: ranging over
+		// fieldMap directly would leak Go's randomized map iteration order into
+		// LineFieldColumns, and that slice reaches both the emitted IR and the
+		// laravel-cap controller template, so the artifact would differ between
+		// otherwise identical compiles. Map keys are unique by construction, so
+		// sorting them yields a total order with no tie-break needed.
+		srcFields := make([]string, 0, len(fieldMap))
+		for src := range fieldMap {
+			srcFields = append(srcFields, src)
+		}
+		sort.Strings(srcFields)
+		for _, src := range srcFields {
 			out.LineFieldColumns = append(out.LineFieldColumns, tir.LineFieldCopy{
 				SourceColumn: enr.ColumnFor(srcLine, src),
-				TargetColumn: enr.ColumnFor(tgtLine, dst),
+				TargetColumn: enr.ColumnFor(tgtLine, fieldMap[src]),
 			})
 		}
 	}

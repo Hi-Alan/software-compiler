@@ -283,6 +283,98 @@ func TestCompileIsDeterministic(t *testing.T) {
 	}
 }
 
+// examples/led-erp-full is the only shipped sample with a document-flow
+// derive that copies line fields, and the laravel-cap controller template is
+// the only template that renders them. TestCompileIsDeterministic compiles
+// examples/crm, which has neither, so the line-copy path had no end-to-end
+// determinism guard: LineFieldColumns was built by ranging over a Go map, so
+// the rendered $row['...'] = $line->...; lines came out in a different order
+// on most compiles.
+//
+// Comparing two output trees is not enough on its own — with only four copied
+// fields the two compiles coincide by chance roughly a third of the time, so
+// a tree-equality-only assertion is a flaky red. This therefore also asserts
+// the rendered order directly, which fails whenever the order is wrong, and
+// then checks that the whole tree is byte-identical across runs.
+func TestDocumentFlowCompileIsDeterministic(t *testing.T) {
+	root := t.TempDir()
+	first := filepath.Join(root, "first")
+	second := filepath.Join(root, "second")
+	options := compile.Options{
+		InputDir:       "../../examples/led-erp-full",
+		TemplatesDir:   "../../templates",
+		BackendTarget:  "laravel-cap",
+		FrontendTarget: "vue-cap",
+	}
+	options.OutputDir = first
+	if _, err := compile.Run(options); err != nil {
+		t.Fatal(err)
+	}
+	options.OutputDir = second
+	if _, err := compile.Run(options); err != nil {
+		t.Fatal(err)
+	}
+
+	// The line copy renders as consecutive `$row['<target_column>'] =
+	// $line-><source_column>;` statements, in LineFieldColumns order — sorted
+	// by source field name, so product/qty/seq/tenant map to
+	// product_id/shipped_qty/seq/tenant_id.
+	const controller = "backend/app/Http/Controllers/Api/SalesOrderController.php"
+	want := []string{"product_id", "shipped_qty", "seq", "tenant_id"}
+	for _, dir := range []string{first, second} {
+		got := lineCopyColumns(t, filepath.Join(dir, controller))
+		if len(got) != len(want) {
+			t.Fatalf("%s: rendered %d line copies (%v), want %d", dir, len(got), got, len(want))
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s: line copy %d = %q, want %q (full: %v)", dir, i, got[i], want[i], got)
+			}
+		}
+	}
+
+	firstFiles := readTree(t, first)
+	secondFiles := readTree(t, second)
+	for rel, want := range firstFiles {
+		got, ok := secondFiles[rel]
+		if !ok {
+			t.Errorf("%s missing from second compile", rel)
+			continue
+		}
+		if !bytes.Equal(want, got) {
+			t.Errorf("%s differs between two compiles of the same input", rel)
+		}
+	}
+	for rel := range secondFiles {
+		if _, ok := firstFiles[rel]; !ok {
+			t.Errorf("%s only in second compile", rel)
+		}
+	}
+}
+
+// lineCopyColumns returns the target column of every `$row['x'] = $line->y;`
+// statement in a rendered controller, in file order.
+func lineCopyColumns(t *testing.T, path string) []string {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var columns []string
+	for _, line := range strings.Split(string(body), "\n") {
+		_, rest, ok := strings.Cut(strings.TrimSpace(line), "$row['")
+		if !ok {
+			continue
+		}
+		column, _, ok := strings.Cut(rest, "'] = $line->")
+		if !ok {
+			continue
+		}
+		columns = append(columns, column)
+	}
+	return columns
+}
+
 func assertYAMLFile(t *testing.T, path string, got any) {
 	t.Helper()
 	gotBytes, err := yaml.Marshal(got)
