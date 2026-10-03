@@ -1,0 +1,296 @@
+# gap.md — 已知缺口登记
+
+本文件登记**已确认存在、但当前不修**的缺口。每条写明：事实、影响、何时必须关闭、不修的后果。
+
+与 `docs/planning/integrate-sc-mini/reports/S3-0-estimate.md` 的区别：那是盘点报告（一次性快照），
+本文件是**活登记**——缺口关闭后在此划掉并记录关闭方式。
+
+新增条目的纪律：必须有**代码或产物证据**，不接受「可能」「应该」。
+
+---
+
+## GAP-001：生成应用的 acceptance 测试无自动执行入口
+
+- **状态**：open
+- **登记日期**：2026-10-03
+- **来源**：S3-0 盘点 D7，经 lead 独立复核确认
+- **裁决**：见 `reports/S3-0-decisions.md` §3.5（裁决为「后续实现」）
+
+### 事实
+
+| 项 | 实测 |
+|---|---|
+| `.github/` 目录 | **不存在** |
+| `examples.sh` | 单行无换行：`go run ./cmd/scc compile examples/crm -o output` |
+| 注入式 acceptance 引用 | `grep -rn acceptance` 在 CI 配置中**零命中** |
+| acceptance 测试文件 | 存在，如 `examples/crm/acceptance/GeneratedCRMTest.php`、`examples/quote-to-cash/acceptance/GeneratedLevel2Test.php` |
+| 文档声称 | `conformance/level-2/COVERAGE.md:32-35` 称「CI executes it against MySQL 8 and also runs Composer audit, Vue audit, typecheck, and production build」 |
+
+**即：测试文件在，声称的 CI 不存在。**
+
+### 影响
+
+`docs/planning/integrate-sc-mini/README.md` §3 的切换规则要求：S3d 之前，
+T12a 的四套 target 必需 T1/T2 **全部实际执行且 skipped 为零**。
+
+**无执行入口 ⇒ skipped 必然为「全部跳过」或「无法判定」⇒ S3d 闸门不可判定。**
+这不是「闸门会失败」，是「闸门无法执行」——更糟，因为失败可见，不可判定不可见。
+
+`AGENTS.md` §6 同样把注入式验收列为硬性要求（「改动生成模板后必须保证这些验收测试仍通过」），
+当前无自动执行，该要求只能靠人工记忆维持。
+
+### 何时必须关闭
+
+**S3d 之前。** 不可顺延到 S3d 之后——S3d 删除 v1 管线后若才发现无法验证，
+已删代码无法回退（`reports/S0-worktree.md` §7 已论证代码可通过 Git 快照恢复，
+但产物等价性无法在删除后重建）。
+
+具体节点：**T12a 落地时**建立，T12a 自身的验收依赖它。
+
+### 建议实现（不强制）
+
+先落本地脚本，CI 化另议：
+
+```bash
+# 后端
+scc compile examples/<sample> -o output
+cd output/backend
+composer install --no-interaction --prefer-dist
+php artisan key:generate
+php artisan migrate --force
+cp <repo>/examples/<sample>/acceptance/Generated*.php tests/Feature/
+php artisan test
+
+# 前端
+cd output/frontend
+npm ci && npm run typecheck && npm run build
+```
+
+环境要求：PHP 8.4+（`AGENTS.md` §7 警告 `php56-mysql` 内置 PHP 5.6 **无法运行 Laravel 12**）、
+MySQL 8、Node 22。
+
+注意输出目录**必须在输入目录之外**，否则 `compile.Run` 的 `validateOutputDir`
+会先以 `unsafe output directory` 失败。
+
+### 不修的后果
+
+- S3d 的「skipped 为零」闸门形同虚设，切割 v1 管线时无回归防线；
+- 生成的 Laravel/Vue 代码质量无自动化保障，模板改动可能静默破坏运行；
+- `AGENTS.md` §6 的验收要求退化为口头约定。
+
+### 相关
+
+- `reports/S3-0-decisions.md` §3.5 — 裁决记录
+- `reports/S3-0-estimate.md` D7 / R5 — 原始盘点
+- 任务 `T12a` — 承接方
+
+---
+
+## GAP-002：软删除「列就位、trait 缺失」
+
+- **状态**：open
+- **登记日期**：2026-10-03
+- **来源**：R2 修复时顺带发现
+
+### 事实
+
+R2 补齐了 `templates/laravel/overlays/soft_delete_migration.php.jet`（提交 `5a74c46`），
+生成的迁移**含 `$table->softDeletes()`**。但 `templates/laravel/overlays/model.php.jet`
+**不输出 `use SoftDeletes`**。
+
+即：**数据库层有 `deleted_at` 列，Eloquent 层仍执行硬删。**
+
+`patterns/registry/crud-behaviors.yaml` 声明的 `delete_semantics: soft_delete`
+在 `examples/led-erp/business.ir.yaml:47` 有实际使用。
+
+### 影响
+
+声明 `soft_delete` 的实体在 Laravel 运行时会**永久删除**记录，而非软删除。
+用户以为数据可恢复，实际不可逆。
+
+### 为何现在不修
+
+补全需改 `modelVM`（`crud_backend_vm.go`）让模型输出 trait，
+属**语义变更**——它改变生成代码的运行时行为，不是补一个缺失文件。
+S3-0 报告已把「是否真有软删除能力」列为待审（D5 关联项），裁决前不宜自行决定。
+
+**更深一层**：本仓的 `soft_delete` 究竟是「完整能力」还是「半成品」尚未查清。
+R2 修复时确认的是「模板遗漏」（`laravel-cap` 有、`laravel` 无，且同批引入 `775b4db`），
+属遗漏；但 trait 缺失**可能是有意的**——若 Model 层另有机制，本次修复反而超出了 R2 范围。
+
+### 何时必须关闭
+
+S3a 裁决「v1 是否承诺软删除」时。若承诺 → S3a 必须补全并加 acceptance 覆盖；
+若不承诺 → 应把 `soft_delete` 从 BIR 显式降级为「未支持」并发诊断，不静默硬删。
+
+### 不修的后果
+
+声明软删除的实体丢数据且用户无感知。这比编译失败更危险——编译失败会被发现。
+
+### 相关
+
+- `reports/S2b-r2-soft-delete-fix.md` §「发现」F1 — 原始发现
+- `patterns/registry/crud-behaviors.yaml` — 能力声明
+- `docs/patterns/lifecycle.md` — 软删除的 spec 承诺（待核）
+
+---
+
+## GAP-003：determinism 闸门未覆盖 document-flow 线复制
+
+- **状态**：open
+- **登记日期**：2026-10-03
+- **来源**：F3 修复时查实（提交 `65a360e`）
+
+### 事实
+
+F3（Go map 迭代顺序直达产物）已修复，根因在
+`internal/pass/documentflow_lower.go:94` 的 `for src, dst := range fieldMap`。
+修复后 pass 层加了排序。
+
+但**闸门覆盖有盲区**：
+
+| 闸门 | 编译的样例 | 含 document-flow？ |
+|---|---|---|
+| `runDeterminism`（`runner.go:543`，调用点 :149/:217/:276） | `conformance/level-{1,2}/quote-to-cash/input` | ❌ `grep -c document-flow` = 0 |
+| `TestCompileIsDeterministic`（`internal/compile`） | `examples/crm` | ❌ 无 |
+| 扩展 conformance（`presentation.x6`） | `conformance/extensions/presentation.x6/input` | ❌ 无 |
+
+**三个 determinism 检查无一编译含 document-flow 线复制的输入** ⇒
+F3 这类缺陷从未被现有闸门捕获。闸门是**绿的，但盲了**。
+
+### 影响
+
+同类缺陷将来仍会静默通过 `scc conformance`。F3 已修，但闸门未补——修的是这一次，
+不是这一类。
+
+### 为何现在不补
+
+改 `quote-to-cash` 样例会一次性冲击 6+ 条断言与全部 golden：
+
+- `runDeterminism` 3 处调用点
+- `level2.normalize` / `level2.expand` / `level2.backend_projection` /
+  `level2.frontend_projection` / `level2.diagnostics` 的 golden 比对
+- 产物逐字节比对（README §4.6 要求逐行 diff 归因，加 pattern 会产生大量无法归因的差异）
+
+按 README §4.6「golden 不直接全量刷新」，这需要一次独立的批次。
+
+**F3 修复时已加针对性测试兜底**：`internal/compile/compile_test.go`（e2e 整树比对）
+与 `internal/pass/documentflow_lower_test.go`（pass 层顺序断言）。
+该路径**不再裸奔**——只是闸门本身仍有盲区。
+
+### 何时必须关闭
+
+T12a（验证分层机制）。届时应评估：
+
+- 方案 1：新增一个**最小 conformance 样例**，只含 document-flow 线复制
+  （**推荐**）。不动既有样例，无 golden 冲击。
+- 方案 2：给 `runDeterminism` 增加第二个输入目录，指向新样例。改动小。
+
+### 不修的后果
+
+document-flow 相关的产物不确定性无闸门防线。F3 这类缺陷会再次静默通过。
+
+### 相关
+
+- `reports/S3-0-f3-determinism-fix.md` §6 — 原始分析
+- `internal/conformance/runner.go:543` — `runDeterminism`
+- 任务 `T12a` — 承接方
+
+---
+
+## GAP-004：`laravel-cap/overlays/columns/soft_deletes.php.jet` 是死文件
+
+- **状态**：open
+- **登记日期**：2026-10-03
+- **来源**：R2 修复时发现
+
+### 事实
+
+`templates/laravel-cap/overlays/columns/soft_deletes.php.jet` 存在，
+但 `templates/laravel-cap/overlays/registry.yaml` 的 `columns:` 下**无对应键**
+（已用脚本二次验证，避免 BSD grep 的 `\|` 静默错误）。
+
+即：模板存在但永远不会被 `Resolve("columns", ...)` 命中。
+
+### 影响
+
+纯冗余。风险有二：
+
+1. 未来有人看到 `laravel` 补了 soft_delete 模板，把这个也补进 `registry.yaml`，
+   误以为它该被消费——而实际上 `columns` 闭集里没有 `soft_deletes` 这个列类型；
+2. R2 修复时若有人以「laravel-cap 有 soft_deletes 列模板」为依据
+   推断 soft_delete 已被完整支持，会被误导。
+
+### 为何现在不删
+
+纯删除，无行为影响。但 R2 修复时**刻意未删**——删除依据不足：
+需先确认 `soft_deletes` 是否计划成为合法列类型（若是，则该文件是待接线的资产）。
+这属 S3b 的 target 词汇表范围。
+
+### 何时可以关闭
+
+S3b 决定 `columns` 闭集是否包含 soft_delete 列类型时：
+
+- 若包含 → 把该文件接进 registry（或确认不需要独立片段）
+- 若不包含 → 删文件
+
+### 不修的后果
+
+低。仅是仓库冗余与后续误解风险。
+
+### 相关
+
+- `reports/S2b-r2-soft-delete-fix.md` §「发现」F2 — 原始发现
+- 任务 `S3b` — 承接方
+
+---
+
+## GAP-005：`LineFieldMap` 与 `LineFieldColumns` 表达冗余
+
+- **状态**：open
+- **登记日期**：2026-10-03
+- **来源**：F3 修复时发现
+
+### 事实
+
+`internal/pass/documentflow_lower.go` 对同一语义维护两份表示：
+
+| 字段 | 类型 | 位置 |
+|---|---|---|
+| `LineFieldMap` | `map[string]string` | 原始 map（源字段名 → 目标字段名） |
+| `LineFieldColumns` | `[]LineFieldCopy` | 解析后的列名序列 |
+
+F3 修复只需给 `LineFieldColumns` 排序即可（`LineFieldMap` 本身是无序 map，
+不直接进产物）。但两份表示意味着**同一事实有两个可能失同步的来源**。
+
+### 影响
+
+当前无实际缺陷（已修）。潜在风险：未来改动若只更新其中之一，会产生不一致
+——`LineFieldMap` 看起来对、`LineFieldColumns` 错。
+
+### 为何现在不重构
+
+F3 修复要求「改动紧贴根因，别外扩」。合并两份表示是重构，
+且属 S3a「CapIR 输入契约」范围——v2 TIR 形状要一并考虑。
+
+### 何时可以关闭
+
+S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如只留结构化序列
+并把 map 作为推导中间态），则自然消解。
+
+### 不修的后果
+
+低。维护时的双份同步负担。
+
+### 相关
+
+- `reports/S3-0-f3-determinism-fix.md` §「发现」— 原始发现
+- `internal/pass/documentflow_lower.go` — 代码位置
+
+---
+
+## 关闭记录
+
+| GAP | 关闭日期 | 关闭方式 | 提交 |
+|---|---|---|---|
+| （暂无） | | | |
