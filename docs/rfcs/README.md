@@ -27,6 +27,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0013](RFC-0013-unified-cross-pattern-vocabulary.md) | Unified Cross-Pattern Vocabulary（删除行为 · 角色词表 · 生命周期钉子 · 主体与退化码） | 横切（审查 2026-08-19 S6/S7；修订 RFC-0005 §6.0/6.2、RFC-0010 §6.1） | draft |
 | [RFC-0014](RFC-0014-user-finder-registry.md) | UserFinder Registry（审批人解析策略词表：契约式注册 · 词表解析 · 运行时执行） | 审批人路由词表空白（approval 判别联合之外的域解析策略无表达通道） | draft |
 | [RFC-0015](RFC-0015-field-type-system.md) | Field Type System (decimal / money / quantity / address) | appendix-b §8.1 | accepted |
+| [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | review |
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
 
