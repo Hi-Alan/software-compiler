@@ -378,7 +378,7 @@ L4 WireContract（五键分页 + `ReadShape.ListKeys/GetKeys/AuthTrimmed`）、L
 | **V3** | 读侧键集闭集化 | `Resource.Fields` 全投影 | `ReadShape.GetKeys` 闭集 | **兼容性变化** —— 多余键消失 | **必须** |
 | **V4** | 字段授权语义反转 | `restrictedFieldSet`：**剔除**受限字段（全员不可见） | 按 `ReadableBy` **授权**（有角色者可见） | **语义修正**，但会**新增**可见字段 | **必须** |
 | **V5** | 目标无关的 decimal 存储 | `decimal(19,2)` | 同（保持） | ✅ **无变化**（D-decision §12 要求） | — |
-| **V6** | transition 路由形态 | **未确证**（F4） | 独立 transition 路由 | ⚠️ **需先确证 v1 现状** | **必须（阻塞）** |
+| **V6** | transition 路由形态 | **已确证（§10.4 复核更正）**：模板 `scc_api.php.jet:21-23` 生成独立 `POST {path}/{param}/transitions/{action}`，实测 `quote-to-cash` / `level-2 procurement` 均产出 | 复现同一形态 | ✅ **无变化**（原判「需先确证 v1 现状」已解除） | — |
 | **V7** | `Currency`/`Unit` 卫星列的 API 暴露 | `ConstValue` → 模型 `booted()` 填 + **进 `apiResource`**（`toAPIResource` 遍历全部 `Resource.Fields`，`crud_backend_vm.go:586`） | ⚠️ 卫星键在**响应里出现**（`currency`/`unit`）；`crud_frontend.go` 已用 `pf.Keys` 声明双键 | **需确认现状**：`currency` 键**当前就在响应里**。这是不是期望行为？ | **必须** |
 
 ### 7.4 依赖与批次
@@ -567,8 +567,59 @@ internal/pass 依赖（sc-mini 内部包）：
 | **D6** | **SRA Policy 的边界：编译产物还是运行时装配？** | 建议：**Policy 保持编译产物**（v1 已是，`policy.php.jet`），SRA 提供 `AuthzCompiler` 供 Policy 内部调用；`packages/sra-laravel/README.md` 的「`scc` 不生成 Policy」应更新为过时描述 | `crud_backend.go:229-238` 的保留与否；`packages/sra-laravel` 的安装与装配文档；S1 的「真实 HTTP 跨角色验证」的落点 | **S3a-3** |
 | **D7** | **PHP acceptance / Vue build 的执行入口由谁建？**（R5：仓库**无 CI 目录**，`examples.sh` 只有一行，acceptance 无任何自动执行入口） | 建议：**在 S3a-1 同期建立**最小可执行入口（本地脚本即可，不强制 CI）：`compile → composer install → php artisan migrate → php artisan test` + `npm ci && npm run typecheck && npm run build`。**先落本地脚本，CI 化另议** | README「切换规则」要求 T12a 四套 target 的 acceptance **skipped 必须为零**；无入口则 S3d 闸门不可判定 | **S3a-1（阻塞）** |
 | **D8** | **V1–V7 七项语义变化的逐条批准** | 见 §7.3 末尾表格。**每条都写明「v1 现状 → v2 目标 → 影响的既有断言」**，请逐条裁决 | CRM acceptance 的 4 处断言（`data.0.id`、`customer`、`level`、`NoContent`）必然需要改写 | **S3a-1** |
-| **D9** | **F4：v1 是否真有「生命周期独立 transition 路由」？** | ⚠️ **本报告未确证，不做推断**（证据见 F4：`crudActions` 只有 5 个动词，`registry.yaml: actions` 也只有 5 个键，而 `lifecycle.Transitions` 的 action 名如 `submit`/`approve`/`ship` 不在其中）。请确认：是复用 `update` + 请求体 `action` 字段？还是我漏了生成路径？ | 若 v1 无独立 transition 路由，则 D-decision §12 的「v1 等价包括生命周期独立 transition 路由」需要修正为「v2 新增」；若 v1 有，则 S3a-2 必须复现它 | **S3a-2（阻塞）**，并影响 §7.3 的 V6 |
+| **D9** | ~~F4：v1 是否真有「生命周期独立 transition 路由」？~~ **✅ 已查实：有（人审复核推翻本报告原推断，详见 §10.4）** | **v1 确实生成独立 transition 路由**：`templates/laravel/overlays/scc_api.php.jet:21-23` 在 `HasTransition` 为真时额外发一条 `Route::post('{path}/{param}/transitions/{action}')`。实测 `examples/quote-to-cash` → `POST quotes/{quote}/transitions/{action}`，`conformance/level-2/procurement` → `POST purchase_orders/{purchase_order}/transitions/{action}`。原推断错在只看了 `crudActions` 与 registry 的 `actions` 闭集（那是 **CRUD 动词**，transition 是**独立第三条路由**，不经该闭集） | **无需修正 §12**，「v1 等价包括生命周期独立 transition 路由」成立 → **S3a-2 必须复现它**（不是新增）。V6 由「未确证」转为「已确证，行为不变」 | ~~S3a-2（阻塞）~~ → **解除阻塞**，转为 S3a-2 的实现约束 |
 | **D10** | **S3a 是否必须等 S2b？**（README 依赖图里两者并列，但 `publishStagingDir` 的清理语义依赖 S2b） | 建议：**S3a-0 的准入条件加一条「S2b 的 manifest + once 语义已落地」**。否则 v1/v2 并存时 v2 产物会被误清 | v1/v2 并存的正确性 | **S3a-0** |
+
+### 10.4 人审复核更正（2026-10-03，lead agent 实测）
+
+本报告 §10.1 的 D9 与 §7.3 的 V6 原为「未确证」，复核后**结论被推翻**。记录于此以免后续任务沿用错误前提。
+
+#### D9：v1 **确有**独立 transition 路由 — 原推断错误
+
+**原推断**：`crudActions`（`internal/pattern/crud.go:9`）只有 5 个 CRUD 动词，`laravel-cap/overlays/registry.yaml` 的 `actions` 也只有 5 键，而 lifecycle 的 `submit`/`approve`/`ship` 不在其中，故推断「无独立 transition 路由」。
+
+**错在哪**：`actions` 闭集是 **CRUD 动词表**（决定 controller 方法与 `Route::apiResource(...)->only([...])`），而 transition 走的是**模板里额外的第三条路由**，不经过该闭集。原证据只能证明「CRUD 动词表里没有 submit」，不能证明「没有 transition 路由」——**这是从缺失证据推断不存在**。
+
+**实测证据**（`templates/laravel/overlays/scc_api.php.jet:20-24`）：
+
+```
+{{- if .HasTransition }}
+Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
+    [{{ .Controller }}::class, 'transition']);
+{{- end }}
+```
+
+端到端复现：
+
+| 样例 | 产物中的 transition 路由 |
+|---|---|
+| `examples/quote-to-cash` | `Route::post('quotes/{quote}/transitions/{action}', …)` |
+| `conformance/level-2/procurement` | `Route::post('purchase_orders/{purchase_order}/transitions/{action}', …)` |
+| `examples/crm` | 无（该样例未用 lifecycle，`HasTransition=false`，符合预期） |
+
+**对决策的影响**：
+- `00-decisions.md` §12「v1 等价包括生命周期独立 transition 路由」**成立**，无需修正为「v2 新增」。
+- S3a-2 的约束由「复现或新建」改为「**必须复现既有形态**」，且落点明确为 `scc_api.php.jet` 的 `HasTransition` 分支。
+- **D9 阻塞解除。**
+
+#### V7：`currency` / `unit` 卫星键**确实在响应里** — 原描述属实
+
+复核确认 S3-0 的描述正确，未推翻。`conformance/level-2/procurement` 实测产物中，`toArray` 含 6 个卫星键：
+
+```
+ProductResource:          'list_price_currency', 'stock_level_unit'
+PurchaseOrderLineResource:'qty_unit', 'unit_price_currency'
+PurchaseOrderResource:    'order_total_currency'
+SupplierResource:         'credit_limit_currency'
+```
+
+即 money/quantity 的卫星常量列**当前就在 API 响应中**。D8 仍需裁决「这是不是期望行为」——若期望维持，V7 无需改动；若期望剔除，则属**响应键集收窄**，须单列。
+
+> 复核过程中的一次自身失误：首轮用 `grep -c "currency\|'unit'"` 统计得 0 处，差点误判为「不在响应里」。实际键名带后缀（`list_price_currency`），模式漏配。改用 `grep -oE "'[a-z_]+_(currency|unit)'"` 后得 6 处。**若当时未复核，就会把 V7 判反。**
+
+#### 未受影响的项
+
+D1–D8、D10 与 §10.2 的 X1/X2 维持原状。D7（无 CI 入口）另经独立复核成立：仓库确无 `.github/` 目录，`examples.sh` 为单行无换行，而 `conformance/level-2/COVERAGE.md:33` 确实声称「CI executes it against MySQL 8」。
 
 ### 10.2 范围删除（需显式批准）
 

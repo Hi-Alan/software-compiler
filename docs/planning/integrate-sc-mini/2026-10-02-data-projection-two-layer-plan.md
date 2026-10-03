@@ -1,5 +1,7 @@
 # Data Projection 两层投影改造：设计与执行计划
 
+> **历史存档，不再作为执行规格。** 2026-10-03 的修订已合并到本目录 README、00-decisions 和任务正文；原意见的采纳、改写或否决见 [修订报告](reports/plan-revision-2026-10-03.md)。以下保留原文及其历史事实/判断，执行者不需叠加勘误。
+
 **As-of:** 2026-10-02
 **落点仓库：** `/Users/edo/Projects/software-compiler`（父项目）
 **状态：** 设计定稿，待评审后执行

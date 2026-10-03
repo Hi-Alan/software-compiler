@@ -19,8 +19,12 @@
 ## 目标
 
 1. 渲染时记录 manifest：每个产物的路径、sha256，以及模式 `generated | written_once | preserved`。manifest 随产物一起发布，文件名 `.scc-manifest.json`；若父项目已有 manifest 惯例，沿用它。
-2. 在 overlay 定义里支持 `once: true`。当 staging 中要写一个 once 文件、而旧输出目录里已经有同名文件时，就把旧文件拷进 staging，标记为 `preserved`，不用渲染结果覆盖。
+2. 在 overlay 定义里支持 `once: true`。`abi` 的声明校验、TIR 子集提取和比较由 T12a 负责；本任务仅交付写入/保留机制，S3b 加载层兼容后续 ABI 扩展。当 staging 中要写一个 once 文件、而旧输出目录里已经有同名文件时，就把旧文件拷进 staging，标记为 `preserved`，不用渲染结果覆盖。
 3. 契约：旧输出中既不在新 manifest 里、也不是 once 的文件，发布时被清除。在 `ARCHITECTURE.md` 的输出一节写明这一点，或在该处补一段说明。
+
+## 所有输出及输入副作用
+
+manifest 必须覆盖 IR、diagnostics、conformance、i18n、analytics SQL/catalog/内嵌资产和生成 skill，而非只统计 overlay writer。S3b/S6b/S7 各输出生产者接入本任务 writer 或统一登记接口；漏登记不得发布。source-locale lock 等源输入写入移至显式 scaffold/初始化操作，validate/normalize/compile 不隐式写输入。复制 sc-mini 的 pass 前须排查该副作用；在只读输入与渲染中途失败场景验收，旧输出和源输入均保持不变。
 
 ## 不做
 

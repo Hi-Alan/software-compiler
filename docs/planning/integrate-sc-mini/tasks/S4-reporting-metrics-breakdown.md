@@ -1,6 +1,6 @@
 # S4：升级 reporting Pattern，承载 Metrics、Ranges、Dimensions、Breakdowns
 
-- **依赖**：RFC 部分只依赖 S0-adr，可以提前写；代码部分依赖 S3c
+- **依赖**：RFC 部分只依赖 S0-adr，可以提前写；代码部分依赖 S3c、T12a（SQL golden 与 T2 机制）
 - **性质**：先写 RFC（**写完停下等人审**），获批后再写代码
 - **规模**：L
 
@@ -12,7 +12,7 @@
 - `MetricCap.Expression` 是一段自由 DSL；
 - `Reporting` 在 CapIR 下游零消费。
 
-sc-mini 已经有完整的度量口径、窗口偏移、补零、守恒语义，以及 stat-bar 和 breakdown-table 的端到端实现，可以作为参考。
+sc-mini 有度量口径、窗口偏移、补零、守恒及 stat-bar/breakdown 的参考实现，但不能视为闭集全部正确：2026-10-03 实测合法 median metric 编译为 COUNT(*)。迁移须按语义独立验收。
 
 ## 必读
 
@@ -24,7 +24,7 @@ sc-mini 已经有完整的度量口径、窗口偏移、补零、守恒语义，
 - `SC/internal/pass/lower_kinetics.go`、`SC/internal/render/pipeline/context_metrics.go`、`stats_query_utc_test.go`、`window_bounds_test.go`
 - `SC/templates/gin/overlays/metrics.go.tmpl`、`SC/templates/vue3/overlays/stats.ts.tmpl`
 - `SC/examples/mini-crm/run.sh` 的 step 6、6.5、7.5：业务语义断言，T2 的迁移来源
-- `reports/S2a` 映射表中 `MET-*` 的新编号
+- 阶段 B 必读 `reports/S2a.md` 及 `../code-mapping.md`；阶段 A 若 S2a 尚未完成，仅写映射确认议题，批准代码阶段前必须引用最终表
 
 ## 阶段 A：RFC（`WT/docs/rfcs/RFC-0016-reporting-metrics-breakdown.md`，编号以 README 中的下一个可用号为准）
 
@@ -42,6 +42,8 @@ sc-mini 已经有完整的度量口径、窗口偏移、补零、守恒语义，
    - 聚合字段被字段授权裁掉时报诊断（L1）；
    - `filters / sort_fields / max_page_size` 归 L3；
    - stats 和 breakdown 的数据源路由归 L4，补全 S3c 留下的 `StatsShape`。
+
+8. 诊断码命名空间：引用并确认 S2a 的 `MET-* → PAT-RPT-*` 映射；有调整时同步唯一映射表，禁止另建编号体系。
 
 RFC 写完后**停下等人审**。
 
@@ -67,10 +69,10 @@ RFC 写完后**停下等人审**。
 
 ## 验收
 
-- 阶段 A：RFC 覆盖上面 7 个问题，每个问题都给出"决定 + 理由 + 拒绝的方案"。
+- 阶段 A：RFC 覆盖上面 8 个问题，每个问题都给出"决定 + 理由 + 拒绝的方案"。
 - 阶段 B：
   - `rg -n "Expression" WT/internal/capir/types.go` 中不再出现 MetricCap 的 Expression。
-  - 每个 agg 闭集值都改变产物，有闭集覆盖测试为证。
+  - 每个 agg 在内嵌 metrics、breakdown 和后续分析轨分别有支持矩阵及结果用例；未支持明确报错，不得 fallback。median 在 [1, 2, 100]、[1, 2, 3, 100] 上分别为 2、2.5，并覆盖 NULL/空集/重复值及 count_distinct。不能只以产物变化证明语义正确。
   - SQL 方言 golden（T1）至少覆盖 SQLite 和 MySQL。
   - T2 中度量与补零守恒场景在 laravel v2 产物上通过；故意改错一个期望值，对应场景必须失败。
   - conformance 全绿。

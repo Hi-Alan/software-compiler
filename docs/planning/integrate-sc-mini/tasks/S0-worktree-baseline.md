@@ -6,7 +6,7 @@
 
 ## 背景
 
-父项目主工作区 `PARENT` 有 37 项未提交改动，已冻结，所有迁移在一个新的 git worktree 里进行。父项目里有两份尚未纳入版本控制的规划文档，后续 S1 要用到，需要复制进 worktree。
+父项目主工作区 `PARENT` 在 S0 报告快照有 40 项未提交改动，已冻结，所有迁移在一个新的 git worktree 里进行。父项目里有两份尚未纳入版本控制的规划文档，后续 S1 要用到，需要复制进 worktree。
 
 ## 必读
 
@@ -45,10 +45,10 @@
 ## 验收
 
 - `git -C WT branch --show-current` 输出 `integrate/sc-mini`。
-- `git -C PARENT status --short | wc -l` 与开始前相同（应为 37）。
+- `git -C PARENT status --short | wc -l` 与开始前相同（S0 快照为 40；重新操作时以前后清单及内容为准，不凭固定数量判断）。
 - 报告中列出了 `go test` 的失败清单。预期是 5 处：
   - `internal/bir` 的 `TestPositiveSamplesValidate/lifecycle`；
-  - `internal/pattern/registry_test.go` 中 4 处：KnownNames 期望 30、实得 28；PAT-002→003 两处；PAT-SRCH-003 一处。
+  - `internal/pattern/registry_test.go` 中 4 处：KnownNames 期望 30、实得 28；PAT-002→003 两处；搜索合并 fixture 缺少必需 filter_operators 导致 PAT-SRCH-003 提前失败一处（不是码号漂移）。
 
   如果实际失败与这份清单不一致，在报告中如实记录，**以实测为准**作为后续基线。
 - `scc conformance` 全绿。如果不是全绿，停下来报告，不要继续后续任务。

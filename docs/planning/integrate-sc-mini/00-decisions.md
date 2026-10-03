@@ -1,6 +1,6 @@
 # 已定决策（执行时不得推翻）
 
-**As-of：** 2026-10-02
+**As-of：** 2026-10-03（执行计划修订）
 **来源：** 与用户的设计讨论（逐条确认）。S0-adr 任务会把本文整理成父项目的正式 ADR。
 
 本文是**为什么这样做**，各任务文件是**怎么做**。执行中如果发现本文与代码事实冲突，停下来报告，不要自行改决策。
@@ -9,10 +9,10 @@
 
 ## §0 被否决的路线
 
-旧计划（`../archive/plans/merge-sc-into-parent.md`）主张"复制包 + 改写 import + 以 sc-mini 的 BIR 为准补进父项目"。它的三条前提经核实都不成立：
+旧计划（`SC/docs/archive/plans/merge-sc-into-parent.md`，历史来源）主张"复制包 + 改写 import + 以 sc-mini 的 BIR 为准补进父项目"。它的三条前提经核实都不成立：
 
 1. **"WireContract = 父项目的 Projection"不成立。** 父项目 `internal/projection` 是数据投影（PS 消费集 ∩ field-security 授权）。父项目根本没有 WireContract 和 CrossCheck。
-2. **"诊断码冲突风险低"不成立。** 同一个码两边含义不同：父项目 `PAT-002` 指"重复 pattern"，sc-mini `PAT-002` 指"参数格式错"；sc-mini 的 `ACT-001..010` 与父项目 spec 的 `ACT-001/002` 也撞号。
+2. **"诊断码冲突风险低"不成立。** 父项目内部定义与旧测试已经漂移：父项目旧测试把 `PAT-002` 用于重复 pattern；registry 定义的 `PAT-002` 实为参数格式错，宿主前置不满足是 `PAT-003`。应校准测试与规范，而不能沿用旧测试的命名；sc-mini 的 `ACT-001..010` 与父项目 spec 的 `ACT-001/002` 也撞号。
 3. **"把 BIR 对齐到 sc-mini"违背父项目设计。** 父项目 BIR 只有 83 行，语义在 28 个 Go Pattern 里；sc-mini BIR 有 541 行，把 Actions/Services/Metrics/Scopes 都放在 BIR。
 
 "新建第三个项目"也被否决：那会是第 5 份副本（本机已有 `software-compiler-pattern-composition`、`software-compiler-spec-rc1` 两个半途停下的分叉），两边各要迁一次，golden 和 conformance 基线也会断档。
@@ -21,8 +21,8 @@
 
 | # | 决策 | 内容 |
 |---|---|---|
-| D-base | 底座 | 仓库用父项目。前半段（BIR、Pattern 与合并代数、CEL、spec/theory、conformance、SRA）保留父项目的；后半段（TIR、lowering、DP 含 WireContract、CrossCheck、render 与 target 机制、码表、分析轨）移植 sc-mini 的。依据：sc-mini 的 `pass.Wire(be, fe)` 只接收 TIR；`render/pipeline/context.go` 对 bir/capir 的引用为 0；可以在 TIR 边界干净切开 |
-| D-bir | 语义落点 | 薄 BIR，语义由 Go Pattern 展开。sc-mini 放在 BIR 里的概念，改由 Pattern 参数、`capabilities` 注册表或 CEL/闭集谓词表达 |
+| D-base | 底座 | 仓库用父项目。前半段（BIR、Pattern 与合并代数、CEL、spec/theory、conformance、SRA）保留父项目的；后半段吸收 sc-mini 的 TIR、DP/Wire、CrossCheck、target 及分析机制，按父项目契约重新落地。Renderer 只读 TIR 是可保留的边界；现有两仓 lowering 仍读 BIR，父项目 CapIR 不含完整字段信息，跨后端共享 helper 也尚未证明可移植。先由 S3-0 批准输入契约、行为矩阵和目标差异，再经 ADR 确认实现路线 |
+| D-bir | 语义落点 | 薄 BIR；Kernel 字段和关系语义由编译前半段规范化进入 CapIR，业务能力由 Go Pattern 展开。sc-mini 放在 BIR 里的概念，改由 Pattern 参数、`capabilities` 注册表或 CEL/闭集谓词表达 |
 | D-expr | 表达式 | CEL 与闭集谓词并存。判据：表达式只在一个运行时求值 → CEL；必须同时编译进多种语言（前端、SQL、后端 guard）→ 闭集谓词。CEL 用在需要前端可见的位置时，必须发投影降级诊断（spec §4.2 的 `EXPR-PROJ-001` / `CAP-PROJ-001`） |
 | D-target | 目标 | 多目标，编译器不绑定任何目标。父项目 `render/pipeline/crud_backend.go` 把 Laravel 文件种类写死在 Go 里，`crud_backend_vm.go` 在 Go 里拼 PHP 字面量；这类写法要换成 sc-mini 的方式：`target.yaml` 写词汇表（`language.types`、`storage.*`、`paths`），`overlays/registry.yaml` 写 `scope/slot/once/optional` |
 | D-engine | 模板引擎 | Jet（父项目现有）。sc-mini 的 `text/template` 模板改写成 Jet 语法 |
@@ -41,22 +41,22 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 - **L4 线缆形状（WireContract）**：method、path、response、stats cells、block 结构。来源：sc-mini `tir/frontend.go` 中的 `WireContract / ViewShape / Source / StatsShape / Cell`。
 - **编译期分两段**：
   - Lower 之前：`projection.Derive` 产出 L1–L3，驱动 Lower。
-  - Lower 之后：`projection.Wire(dp, backendTIR, frontendTIR)` 产出 L4。
+  - Lower 之后：`wire.Wire(dp, backendTIR, frontendTIR)`（由 `internal/projection/wire` 提供） 产出 L4。
   - L4 只读，**绝不回流到 Lower**。
 - **产物**：`data.projection.yaml` 分三段：`views`（L1）、`entities`（L2，含 L3）、`wire`（L4）。
 - **两条硬约束**：
   1. DP 语义只写在 `internal/projection`，lowering 只消费；
   2. L2 是 Wire 读侧的唯一来源，**不移植** sc-mini 的 `internal/pass/wire_readshape.go`。
 - **角色语义以父项目为准**：DP 计划的 D2（角色条件可读 → 编译期不裁，由运行时 SRA 按主体过滤）比 sc-mini 的静态 `write_only/sensitive` 裁剪更完整。
-- **分析轨**是 DP 的分析切片，和 L4 共用 L1 的授权裁剪结果。
+- **分析轨**独立声明消费集合，共用授权分拣规则，不复用 PS 的消费结果作为查询上限。catalog 和查询字段由业务可查询契约与当前主体授权相交；未显示在页面上的合法字段仍可查询，sensitive/write_only 和越权字段拒绝。运行时行级授权同时作用于聚合输入。
 
 ## §3 Service
 
 依据：`PARENT/theory/BM-SPEC.md` §3，"读模型复用投影代数，写/事件/回调走 Declared Service"。
 
 - **command（写，有副作用）**：
-  - 声明放在 BM-Spec §3 的 `capabilities:` 注册表：`kind: service`，`usable_in: [entity_action]`。
-  - 通过 Action 挂到实体上。参数 `from: selection|input`，其中 `selection` 固定为 `[]id`。
+  - 声明放在 BM-Spec §3 的 `capabilities:` 注册表：`kind: service`，`usable_in: [action_effect]`。
+  - 本轮只允许 Action effect 引用；computed / validation 留待后续 RFC，不进入本轮可解析闭集。通过 Action 挂到实体上。参数 `from: selection|input`，其中 `selection` 固定为 `[]id`。
   - CapIR 新增 `ServiceCap`（放在 `EntityCapabilities.Services`）；TIR 沿用 sc-mini 的 `tir.Service`（含 `ContractFile/ImplFile`）。
   - contract 每次编译都重写；impl 是 `once`，路径由 target 的 slot 决定（实现绑定属于 Target，不进 BIR）。
   - Laravel 产物：`app/Services/Generated/XxxContract.php` 和 `app/Services/Xxx.php`（once）。
@@ -64,11 +64,11 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 - **export（只读）**：
   - 归 DP 的导出投影。列取 L1 读投影（声明的列 ∩ 字段授权），过滤归 L3。
   - 能力声明扩展 `import-export` Pattern 的 `ImportExportCapabilities`，增加 `columns / filters / format / scope.range`。这个字段目前在 pass/render/templates 里零消费。
-  - sc-mini 的手写 selection 钩子默认不迁移：改用 CEL 或闭集 scope 表达；确实需要定制时，引用一个 Declared Service。
+  - sc-mini 的手写 selection 钩子默认不迁移：改用 CEL 或闭集 scope 表达；本轮不为 export 引入独立 Service 引用位置；定制 Service 只能作为 S5b 的 Action effect 使用，其他接入留待后续 RFC。
 
 ## §4 Metrics
 
-- 升级父项目的 `reporting` Pattern，**不在 BIR 里加 metrics 块**。现状：`patterns/registry/reporting.yaml` 是 `proposal-draft`，`MetricCap.Expression` 是一段自由 DSL 字符串，`Reporting` 在 CapIR 下游零消费，所以改动成本低。
+- 升级父项目的 `reporting` Pattern，**不在 BIR 里加 metrics 块**。现状：`patterns/registry/reporting.yaml` 是 `proposal-draft`，`MetricCap.Expression` 是一段自由 DSL 字符串，`Reporting` 在 CapIR 下游零消费，不能据此推断实现成本低；跨方言语义与结果验收由 S4 负责。
 - `reporting.metrics` 采用 sc-mini 的结构 `{name, agg, field, date_field, unit, filter}`：
   - `agg` 是闭集：`count / count_distinct / sum / avg / median / min / max`；
   - `filter` 用闭集谓词；
@@ -89,9 +89,9 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 
 见 §2 的 L4。补充：
 
-- 包：`internal/projection/wire.go`。
+- 包：`internal/projection/wire`，与 L1–L3 分包并导出编译调度入口；lower 不依赖 Wire。
 - CrossCheck：
-  - sc-mini 的 WIRE-002/003、WRN-006、WIRE-004（两条）、PRES-WIRE-001/002 这些形状一致性检查，DP 在构造时已经保证；按审查纪律，要么删除，要么降为回归护栏。
+  - sc-mini 的 WIRE-002/003、WRN-006、WIRE-004（两条）、PRES-WIRE-001/002 这些形状一致性检查逐项验证能否由 DP 构造保证；已证明的删除或降为回归护栏，未证明的保留独立 CrossCheck，尤其不能要求 writable-only 读回预填。
   - 其余 WIRE 码（HTTP 词法、query 面、页面结构、pass 锁步、analytics）保留为 DP 码族的子段，前缀由 S0-adr 决定。
 - 模板只读 L4：
   - vue / vue-cap 的 API 客户端直接从 `Sources` 取 path 和 keys；
@@ -178,6 +178,27 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 ## §10 已知的编号冲突（S2a 统一处理）
 
 - `PRES-PROJ-005`：已被 `reporting.yaml` 和 RFC-0XXX 预留为"聚合了未声明的 metric"。DP 计划 D2 打算把它用作 warning，必须改用别的编号。
-- `PAT-002/003`：父项目的测试与实现之间已有漂移（`internal/pattern/registry_test.go` 第 122、243 行）。
+- `PAT-002/003`：父项目的 `TestExpandEntity_DuplicatePattern`、`TestExpandEntity_MultiPatternMerge` 与 registry 的语义定义不一致；另核对 `TestExpandEntity_MergesCapabilitiesFromMultiplePatterns` 的 fixture 失败原因。
 - `ACT-001/002`：sc-mini 与父项目 spec §5 撞号。
 - sc-mini 的码共 233 个，前缀包括 PRES、BIR、MET、WIRE、REG、REL、ACT、SVC、SCP、WRN、PAT、I18N、REN、SCM、PRES-WIRE、IR，全部按父项目命名空间（`spec/06-processing-and-diagnostics.md`）重新编号。
+
+## §11 修订后的执行与验收边界
+
+- S1 先建立授权元数据传递、Resource 运行时过滤和真实 HTTP 跨角色验证，再保留角色条件字段；DP 本身不是运行时安全边界。S1 的 L2 保留完整结构，阶段性 `GetKeys ≡ ListKeys`，S3a 引入 detail 后再拆分。
+- S2b 负责 once 写入/保留，T12a 负责 `abi` 声明、TIR 子集提取和比较；S3b 的注册表加载兼容二者。
+- S3a 在编码前给出 PS、L1–L3、TIR、Wire 的无环包依赖图；包可达性和直接 import 都须验证，不能以未导出函数代替依赖隔离。
+- v1 回归持续阻断；v2 已交付批次同样阻断，未迁移能力显式 pending。测试按名称及失败原因比对 S0 基线，减少旧失败不能抵消新增失败。
+- T12a 验证机制与 v1 既有能力等价；T12b 随 S4/S5b 迁移新增场景。S3d 只依赖 T12a，不等待新增能力；切换必需验证 skipped 必须为零。
+- 主体条件字段的 HTTP 键集断言使用独立场景授权预期，静态 ReadShape 只是候选上界。无授权字段必须缺席；缺参场景先满足授权条件。
+- S3d 前记录提交 SHA、v1/v2 产物快照与恢复方法，改名删除后的 v2 产物逐字节一致。代码删除可通过 Git 快照恢复，不宣称不可回退。
+- 诊断码唯一映射由 S2a 维护，S4 RFC 引用并确认；变更同步映射表，不得并行另定命名空间。
+
+## §12 跨项目实证后的迁移约束
+
+- S3-0 提前于 ADR/S1，盘点 Kernel、Pattern、Lower 和模板的真实行为；本轮审查只提供发现，不代替完整报告审批。
+- CapIR 必须承载 lowering 所需的可移植语义快照。普通字段、复合类型参数和关系语义由前半段规范化提供，不能强行归入 Pattern；不复制 sc-mini 含物理表名的 CapIR。
+- v1 等价包括生命周期独立 transition 路由、直接更新状态的拒绝规则、分页 envelope、CEL、关系、权限以及 decimal/money/quantity/address 的存储与响应契约；不得等 S5b 或 Gin 新增任务才处理。
+- target 机制拆分语言表达式和 SQL 方言能力，unsupported 必须报错；共享 Go helper 不能作为 Laravel 实现。父项目金额不退化为 float64/REAL。
+- Receipt → SalesOrder 硬编码 hook 等现有专用行为必须有声明来源或经用户明确批准移除；当前缺陷与迁移回归分别登记。
+- 聚合闭集接受不代表所有执行路径支持。metrics 的 median→COUNT(*) 实证必须作为迁移负向参照，S4/S7 按结果逐操作验收。
+- 分析运行时成本按完整请求时编译依赖闭包估算，部署不依赖开发机绝对路径或本地源码 replace。

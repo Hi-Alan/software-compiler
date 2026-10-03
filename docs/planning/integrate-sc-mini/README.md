@@ -128,17 +128,17 @@ flowchart TD
 
 ### 当前卡点：等待 S3-0 人审
 
-S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。审阅时优先处理三项阻塞：
+S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。**决策项共 10 条（D1–D10），D7 / D10 仍阻塞**；D9 已由 lead 复核解除。
 
-| ID | 问题 | 影响 | 主 agent 独立复核结论 |
+| ID | 问题 | 影响 | 复核结论 |
 |---|---|---|---|
-| **D7** | 仓库**无 `.github/` 目录**，`examples.sh` 只有一行 `go run ./cmd/scc compile examples/crm -o output`，无处引用 acceptance；但 `conformance/level-2/COVERAGE.md:33` 声称「CI executes it against MySQL 8」 | README 切换规则要求 T12a「skipped 必须为零」，**无执行入口则 S3d 闸门不可判定** | ✅ 已复核：无 `.github/`；`examples.sh` 确为单行无换行；`COVERAGE.md:33` 原文确实如此声称 |
-| **D9** | v1 是否真有「生命周期独立 transition 路由」？证据指向**没有**：`crud.go:9 crudActions` 仅 5 个动词，`laravel-cap/registry.yaml` 的 `actions` 也仅 5 键，lifecycle 的 `submit`/`approve`/`ship` 不在其中 | 直接决定 `00-decisions.md` §12 的 v1 等价范围 | ✅ 已复核：`crudActions` 确为 `list/create/get/update/delete`；`laravel-cap` 的 `actions` 确为 5 键 |
-| **D10** | S3a 是否必须等 S2b（清理语义依赖 `publishStagingDir`；README 依赖图里两者并列） | 决定 S3a-0 的准入条件 | ✅ 已复核反向依赖：`internal/bir` 依赖 `internal/pattern`；`internal/render/pipeline` 依赖 `internal/pattern` 与 `internal/pass` |
+| **D7** | 仓库**无 `.github/` 目录**，`examples.sh` 只有一行 `go run ./cmd/scc compile examples/crm -o output`，无处引用 acceptance；但 `conformance/level-2/COVERAGE.md:33` 声称「CI executes it against MySQL 8」 | README 切换规则要求 T12a「skipped 必须为零」，**无执行入口则 S3d 闸门不可判定** | ✅ 成立：无 `.github/`；`examples.sh` 单行无换行；`COVERAGE.md:33` 原文确实如此声称 |
+| **D9** | ~~v1 是否真有独立 transition 路由~~ | — | ✅ **已查实：有**。`scc_api.php.jet:21-23` 生成 `POST {path}/{param}/transitions/{action}`，实测 `quote-to-cash` 与 `level-2/procurement` 均产出。**S3-0 原推断错在「从缺失证据推断不存在」**——`actions` 闭集是 CRUD 动词表，transition 走独立的第三条路由。**§12「v1 等价含 transition 路由」成立，S3a-2 需复现而非新建。阻塞解除。** |
+| **D10** | S3a 是否必须等 S2b | 决定 S3a-0 准入条件 | ✅ 成立：`bir → pattern`、`render/pipeline → pass, pattern` 反向依赖确实存在，且清理语义依赖 S2b |
 
-另有 R2 需更正路径：编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
+**复核记录**：报告 §10.4。另有 R2 需更正路径——编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
 
-**决策项共 10 条（D1–D10），其中 D7 / D9 / D10 阻塞**；另有 7 条语义变化（V1–V7）由 D8 打包审批。审阅入口：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §10.1（决策表）与 §7.3 末尾（V1–V7 明细）。
+**审阅入口**：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §10.1（决策表 D1–D10）、§7.3 末尾（V1–V7 明细）、§10.4（复核更正）。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 

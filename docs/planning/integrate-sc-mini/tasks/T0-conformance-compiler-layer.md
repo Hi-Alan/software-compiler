@@ -13,7 +13,7 @@ sc-mini 的 `examples/*/run.sh`（三份共 2231 行 bash）里，与 target 无
 - 确定性；
 - 闭集覆盖测试：`SC/internal/render/pipeline/closedset_template_coverage_test.go`、`predicate_coverage_test.go`。
 
-父项目已有 Go 写的、由 manifest 驱动的 runner `WT/internal/conformance/runner.go`（579 行）。它支持 `generated_target`、`negative`、确定性等检查，但负例只能放在独立的 fixture 目录里。本任务为父项目补上"基础样例 + 补丁"的负例机制，以及一个闭集覆盖框架。T1/T2 两层放在任务 T12。
+父项目已有 Go 写的、由 manifest 驱动的 runner `WT/internal/conformance/runner.go`（579 行）。它支持 `generated_target`、`negative`、确定性等检查，但负例只能放在独立的 fixture 目录里。本任务为父项目补上"基础样例 + 补丁"的负例机制，以及一个闭集覆盖框架。T1/T2 两层放在任务 T12a。
 
 ## 必读
 
@@ -55,7 +55,7 @@ sc-mini 的 `examples/*/run.sh`（三份共 2231 行 bash）里，与 target 无
   - 补丁路径不存在时报清晰错误的反例；
   - 闭集覆盖辅助函数的反例。
 - `/tmp/scc-wt conformance` 全绿，报告里能看到新的 `negative_patch` 示范用例。
-- `go test ./...` 的失败数不多于 S0 基线。
+- `go test ./...` 无新增失败或失败原因变化（按 S0 测试名称清单核对）。
 
 ## 交付物
 

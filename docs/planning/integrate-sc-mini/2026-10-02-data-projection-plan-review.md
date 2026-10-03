@@ -1,5 +1,7 @@
 # 审查报告：Data Projection 两层投影改造计划
 
+> **历史存档，不再作为执行规格。** 2026-10-03 的修订已合并到本目录 README、00-decisions 和任务正文；原意见的采纳、改写或否决见 [修订报告](reports/plan-revision-2026-10-03.md)。以下保留原文及其历史事实/判断，执行者不需叠加勘误。
+
 **As-of:** 2026-10-02
 **审查对象：** `docs/planning/2026-10-02-data-projection-two-layer-plan.md`（原计划存档）
 **审查方式：** 全部声明逐条实测核验（代码阅读 + `go build`/`go vet`/`go test`/`scc conformance` 复跑 + fixture 解剖），非转述、非推断。

@@ -57,7 +57,7 @@
 ### 批次 2：layout
 
 1. 迁移 layout 的 registry 和 Expand：5 种 mode，arrange 支持 stack/row/grid，最大深度 3。
-2. 迁移 layout-showcase 样例。它的 run.sh 段落按 T12 的映射表迁入 T0/T1/T2。
+2. 迁移 layout-showcase 样例。它的 run.sh 段落按 T12a 的映射表迁入 T0/T1/T2。
 3. v2 vue 模板实现 PageFrame 和各模式。
 
 ### 批次 3：blocks
