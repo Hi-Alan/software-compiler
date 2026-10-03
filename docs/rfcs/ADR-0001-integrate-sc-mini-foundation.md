@@ -1187,7 +1187,7 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 **后果**：
 - **这不是「闸门会失败」，是「闸门无法执行」——更糟，因为失败可见，不可判定不可见**（`gap.md` 原话）。
 - T12a 要求「四套 target 的必需 T1/T2 **全部实际执行且 skipped 为零**」——无执行入口则**该闸门不可判定**。
-- ⚠️ **时序纠正**：裁决记录写「GAP-001 必须在 S3d 之前关闭」；`gap.md` 写「**S3d 之前**。具体节点：**T12a 落地时**建立」。**本 ADR 以 `gap.md` 的节点为准（T12a 落地时），且必须早于 S3d。** 二者不冲突——T12a 是 S3d 的前置依赖（依赖图：T12a → S3d），因此「T12a 落地时建立」蕴含「S3d 之前关闭」。**这是 §14 的 Q1**（要求人审确认节点表述）。
+- ⚠️ **时序说明（lead 已复核，非冲突）**：裁决记录写「GAP-001 必须在 S3d 之前关闭」；`gap.md` 写「**S3d 之前**。具体节点：**T12a 落地时**建立」。**本 ADR 以 `gap.md` 的节点为准（T12a 落地时），且必须早于 S3d。** 二者不冲突——依赖图有 `T12a → S3d` 边（`README.md` mermaid 第 78 行），因此「T12a 落地时建立」蕴含「S3d 之前关闭」。**留 Q1 是为请人审确认节点表述统一，非发现矛盾。**
 - 建议形态：先落本地脚本（`compile → composer install → php artisan migrate → php artisan test` + `npm ci && npm run typecheck && npm run build`），**CI 化另议**。
 
 #### D-mig-10 聚合闭集接受 ≠ 所有执行路径支持
@@ -1252,7 +1252,7 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 
 | # | 问题 | 优先级 | 建议 | 归属 | 来源 |
 |---|---|---|---|---|---|
-| **Q1** | GAP-001 的关闭节点表述：裁决记录写「S3d 之前」，`gap.md` 写「T12a 落地时建立」。本 ADR §13 D-mig-9 **以 `gap.md` 为准**（T12a 落地时，且早于 S3d，因 T12a 是 S3d 的前置依赖）。请确认该表述 | 高 | 确认 `gap.md` 表述，并同步修订 `S3-0-decisions.md` §3.5 的措辞 | 人审（文档同步） | `gap.md` GAP-001 vs `S3-0-decisions.md` §3.5 |
+| **Q1** | GAP-001 关闭节点的**措辞统一**（非矛盾）：裁决记录写「S3d 之前关闭」，`gap.md` 写「S3d 之前，具体节点 T12a 落地时建立」。lead 已复核二者一致——依赖图有 `T12a → S3d` 边，后者蕴含前者。请确认以 `gap.md` 的节点表述为准 | 低 | 确认表述；如需统一，修订 `S3-0-decisions.md` §3.5 | 人审（文档同步） | `gap.md` GAP-001 vs `S3-0-decisions.md` §3.5 |
 | **Q2** | D2 的 **int 位宽**；**`quantity` 是否也用 int**；**JPY 等无小币种货币如何表达**（若放弃 scale，`money` 与 `int` 的差别只剩币种列） | 高 | int 位宽建议 **`bigint`**（约 9223 万亿元；`int` 只到 2147 万元不够）。quantity/scale 需人审 | S3a-4（不影响 S3a-0 骨架） | `S3-0-decisions.md` §3.2、§5 |
 | **Q3** | D1 实施约束 4 的落实：「走前端可见」的**具体清单**（`validation` / `field-security.when` 的每条约束） | 高 | 原则已定，名单需 S3a-0 盘点后确定 | S3a-0 | `S3-0-decisions.md` §2.1 待办框 |
 | **Q4** | D8：V1 / V2 / V3 是否接受 §4 建议（分页 envelope 键名、reference 多 label 键、读侧键集闭集化） | 中 | V1 接受但**保留 `data` 为默认**（target 声明 `ItemsKey`，默认值不变则现有断言不必改写）；V2 接受（属响应**增**字段，不破坏既有读取）；V3 接受但**分两步**（先让闭集可声明、默认仍全投影，再逐步收窄） | S3a-1 | `S3-0-decisions.md` §4 |
