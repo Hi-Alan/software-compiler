@@ -119,12 +119,26 @@ flowchart TD
 | 计划审查修订 | 已完成，见 [首轮报告](reports/plan-revision-2026-10-03.md)及[跨项目修订报告](reports/cross-project-plan-refinement-2026-10-03.md) | 先执行 S3-0；实证审查不代替其完整盘点与审批 |
 | T0 | 已完成，见 [报告](reports/T0.md) | 后续任务用 `negative_patch` 声明负例；闭集覆盖待各任务注册 |
 | S2b | 已完成，见 [报告](reports/S2b.md) | 首个真实 once 文件由 S5 声明；`abi` 归 T12a |
-| S3-0 | 执行中（只调研，产出报告后需人审） | 输入契约、行为矩阵、目标差异和批次获批后 S0-adr；S3a 另须 S1/S2a |
-| S0-adr | 待执行、待审 | S3-0 获批后编写；ADR 获批后 S1/S2a |
+| S3-0 | 已完成，见 [报告](reports/S3-0-estimate.md)（671 行 / 12 节）。**10 项待人审决策，其中 D7 / D9 / D10 阻塞** | 待人审。获批后 S0-adr；S3a 另须 S1/S2a |
+| S0-adr | 待执行、待审（**被 S3-0 审批阻塞**） | S3-0 获批后编写；ADR 获批后 S1/S2a |
 | S3d | 待执行、待审 | 全部切换闸门通过，删除前人审 |
 | S4-A / S5-A / S5b-A / S6a-A / S6b-A / S7b-A | 待执行、待审 | 各自获批后阶段 B |
 | S6c | 待执行、待审 | RFC 审阅，不实施代码 |
 | 其余任务 | 待执行 | 满足任务表依赖后派发 |
+
+### 当前卡点：等待 S3-0 人审
+
+S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。审阅时优先处理三项阻塞：
+
+| ID | 问题 | 影响 | 主 agent 独立复核结论 |
+|---|---|---|---|
+| **D7** | 仓库**无 `.github/` 目录**，`examples.sh` 只有一行 `go run ./cmd/scc compile examples/crm -o output`，无处引用 acceptance；但 `conformance/level-2/COVERAGE.md:33` 声称「CI executes it against MySQL 8」 | README 切换规则要求 T12a「skipped 必须为零」，**无执行入口则 S3d 闸门不可判定** | ✅ 已复核：无 `.github/`；`examples.sh` 确为单行无换行；`COVERAGE.md:33` 原文确实如此声称 |
+| **D9** | v1 是否真有「生命周期独立 transition 路由」？证据指向**没有**：`crud.go:9 crudActions` 仅 5 个动词，`laravel-cap/registry.yaml` 的 `actions` 也仅 5 键，lifecycle 的 `submit`/`approve`/`ship` 不在其中 | 直接决定 `00-decisions.md` §12 的 v1 等价范围 | ✅ 已复核：`crudActions` 确为 `list/create/get/update/delete`；`laravel-cap` 的 `actions` 确为 5 键 |
+| **D10** | S3a 是否必须等 S2b（清理语义依赖 `publishStagingDir`；README 依赖图里两者并列） | 决定 S3a-0 的准入条件 | ✅ 已复核反向依赖：`internal/bir` 依赖 `internal/pattern`；`internal/render/pipeline` 依赖 `internal/pattern` 与 `internal/pass` |
+
+另有 R2 需更正路径：编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
+
+**审阅入口**：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §「需人审决策清单」与 §「实测发现」。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
@@ -138,6 +152,18 @@ flowchart TD
 | 闭集覆盖 | `internal/conformance.CheckClosedSetCoverage` | 断言闭集每个取值都改变产物；引入新闭集时注册到自己的检查 |
 | 产物归属 manifest | `.scc-manifest.json`（`internal/compile/manifest.go`） | 遍历 staging 全树生成，`mode` 为 `generated` / `written_once` / `preserved` |
 | once 声明 | overlay `registry.yaml` 的 `once:` | 声明归开发者所有的产物路径；S5 声明 Laravel service impl |
+
+### 本机 shell 陷阱（实测，跨 agent 协作须知）
+
+本机**无 `rg` 二进制**。BSD grep 有两处会**静默返回错误结果**（不是报错）：
+
+| 写法 | 期望 | 实测 | 结论 |
+|---|---|---|---|
+| `grep -c 'alpha\|beta'` | 3 | **0** | BRE 不支持 `\|` 交替，须用 `grep -E` |
+| `grep -c '\bbeta'` | 1 | **0** | **BSD grep 也不支持 `\b` 词边界**（原纪律只警告了 `\|`） |
+
+后果：凡需要「应为空」或「应命中」的校验，用 shell `grep` 会得到**假阴性**——明明存在的行被判定为不存在，进而误导后续判断。**跨 agent 派发时不得假设 `rg` 可用**；优先用 Grep 工具，否则用 `grep -E` 并对关键结论改用其他手段二次验证。
+
 
 
 ## 4. 每个任务通用的执行纪律（任务文件不再重复）
