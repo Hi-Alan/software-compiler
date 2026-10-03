@@ -121,39 +121,34 @@ flowchart TD
 | S2b | 已完成，见 [报告](reports/S2b.md) | 首个真实 once 文件由 S5 声明 |
 | S3-0 | 已完成，见 [报告](reports/S3-0-estimate.md) + [裁决记录](reports/S3-0-decisions.md) | — |
 | R2 / F3 缺陷 | 已修复，见 [R2 报告](reports/S2b-r2-soft-delete-fix.md) / [F3 报告](reports/S3-0-f3-determinism-fix.md) | 遗留见 [gap.md](../../../gap.md) |
-| S0-adr | 待执行（**S3-0 已裁决，可编写**） | 裁决记录 §5 剩余项不阻塞 ADR；ADR 获批后 S1/S2a |
+| S0-adr | 已交付，见 [ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md) + [报告](reports/S0-adr.md)。**待人审** | 批准后解锁 S1 / S2a |
 | S3d | 待执行、待审 | 全部切换闸门通过，删除前人审 |
 | 其余任务 | 待执行 | 满足任务表依赖后派发 |
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
-### 当前卡点：S3-0 已裁决，S0-adr 可编写
+### 当前卡点：ADR 已交付，等人审后解锁 S1 / S2a
 
-S3-0 已交付并经人审裁决，见 [裁决记录](reports/S3-0-decisions.md) 与 [gap 登记](../../../gap.md)。
+S3-0 已裁决（S3-0 已交付并经人审裁决），S0-adr 已交付：
+[ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md)（84 条决策，四段式 84/84/84/84 完整）+ [报告](reports/S0-adr.md)。
+**ADR 状态 `review`，等 owner 批准后 S1 / S2a 才能开始。**
 
-| ID | 裁决 |
-|---|---|
-| **D1** | CEL 与结构化谓词**分层并存** |
-| **D2** | **`money` 用 int 存储**（以分为单位），前端用专门组件，无需 SQL 换算，消除浮点问题 |
-| **D3** | `Validatable` **暂不删除**，登记为无消费点的扩展点 |
-| **D4** | CapIR 保留完整 provenance，v2 TIR 层可选旁挂 trace |
-| **D5** | 收款额累计进订单已收额。**退款/负数/多币种属业务决策，不在本计划** |
-| **D7** | 后续实现，登记为 GAP-001 |
-| **V1** | 令牌/密码类业务内置不可输出（与权限无关）。**采纳 sc-mini 的 `write_only` / `sensitive` 两层模型** |
-| **V7** | 卫星常量键**需要输出** |
+**两项待人审的提议值**：
 
-**剩余待确认**（不阻塞 S0-adr）：
+| 项 | 提议 | 理由 |
+|---|---|---|
+| WIRE 码族前缀 | **保留 `WIRE-*`** | WIRE 码是 HTTP 词法/线缆形状，语义独立于 DP 授权投影；`PROJ-` 会与「CrossCheck 是形状检查不是授权检查」冲突 |
+| `InteractionRule` 改名 | **`PatternInteraction`** | `internal/pattern/interaction.go:18-21` 注释实证它指 Pattern 间非单调交互，与呈现侧「Interaction Pattern」同名不同义。实施归 S6a |
+
+**ADR 登记的 14 项待决问题**（Q1–Q14，均不阻塞 S1/S2a）：
 
 | 优先级 | 项 |
 |---|---|
-| 高 | D2 的 int 位宽（建议 `bigint`）· `quantity` 是否也用 int · JPY 等无小币种货币的表达 |
-| 中 | D6 Policy 边界 · D8 的 V1/V2/V3 是否接受建议 · D3 三档中另 14 个零消费能力 |
-| — | D5 退款/负数、多币种 → **已移出本计划**（业务决策，需专门专题） |
+| 高 | Q2 D2 的 int 位宽（建议 `bigint`）+ quantity/scale · Q3 D1 的「走前端可见」清单（归 S3a-0） |
+| 中 | Q4 V1/V2/V3 是否接受建议 · Q8 manifest 覆盖面 · Q11 另 14 个零消费能力 · Q12 D6 Policy 边界 · Q13 GAP-002 软删除是否承诺 |
+| 低 | Q1 GAP-001 措辞统一（lead 已复核**不构成矛盾**，仅统一表述）· Q5/Q6/Q7/Q9/Q10/Q14 |
 
-**D9 / V6 已由 lead 复核解除**：v1 确实生成独立 transition 路由（`scc_api.php.jet:21-23`），
-`00-decisions.md` §12 成立，S3a-2 需**复现**而非新建。见 `reports/S3-0-estimate.md` §10.4。
-
-**可先行派发**：S2a（需为 `write_only`/`sensitive` 分配诊断码）· GAP-001（acceptance 本地入口）· GAP-002（软删除 trait，需先裁决 v1 是否承诺软删除）。
+**可并行派发（不依赖 ADR）**：S2a（诊断码注册表，含 `write_only`/`sensitive` 新码分配）· GAP-001（acceptance 本地入口）· GAP-002（软删除 trait，需先裁决 Q13）。
 
 
 ### 已交付机制速查
