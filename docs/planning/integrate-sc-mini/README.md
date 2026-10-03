@@ -138,7 +138,7 @@ S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。审阅�
 
 另有 R2 需更正路径：编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
 
-**审阅入口**：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §「需人审决策清单」与 §「实测发现」。
+**决策项共 10 条（D1–D10），其中 D7 / D9 / D10 阻塞**；另有 7 条语义变化（V1–V7）由 D8 打包审批。审阅入口：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §10.1（决策表）与 §7.3 末尾（V1–V7 明细）。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
