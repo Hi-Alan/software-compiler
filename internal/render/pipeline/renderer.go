@@ -2,7 +2,9 @@ package pipeline
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
+	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -69,6 +71,35 @@ func RegisterManifest(m *Manifest, templatesRoot string) {
 	case KindFrontend:
 		render.RegisterFrontend(frontendRenderer{name: m.Name, templatesRoot: templatesRoot})
 	}
+}
+
+// OnceOutputsForTarget returns the developer-owned output paths a target
+// declares in its overlay registry, prefixed with the subdirectory the target
+// renders into ("backend" or "frontend").
+//
+// The prefix is what lets the output manifest speak one language: the records
+// are keyed by paths under the output root, while a target's registry declares
+// them relative to that target's own output directory.
+//
+// A target whose registry declares nothing yields an empty set, which is the
+// case for every target today — the declarations arrive with the features that
+// need them (S5's Laravel service implementation being the first).
+func OnceOutputsForTarget(templatesRoot, name string, kind Kind) ([]string, error) {
+	m, err := loadManifestByName(templatesRoot, kind, name)
+	if err != nil {
+		return nil, err
+	}
+	reg, err := render.LoadOverlayRegistry(m.overlaysPath())
+	if err != nil {
+		return nil, err
+	}
+	prefix := string(kind)
+	out := make([]string, 0, len(reg.Once))
+	for _, relative := range reg.Once {
+		out = append(out, path.Join(prefix, relative))
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // ManifestDirForTarget finds templates/<dir> for a registered target name.

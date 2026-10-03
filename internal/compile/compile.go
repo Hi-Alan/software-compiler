@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
@@ -136,6 +137,39 @@ func Run(opts Options) (*Result, error) {
 	}
 	if err := frontendRenderer.Render(frontend, frontendOut, opts.TemplatesDir); err != nil {
 		return nil, fmt.Errorf("%s render: %w", opts.FrontendTarget, err)
+	}
+
+	// Developer-owned files survive the build. A path counts as developer-owned
+	// if the target's overlay registry declares it, or if a previous build
+	// recorded it as once — a declaration that disappears must not turn a
+	// developer's file back into a generated one. They are carried into staging
+	// before the new log is written, so a preserved file and a freshly rendered
+	// one are told apart by the log rather than by their contents.
+	oncePaths, err := declaredOnceOutputs(opts, backendRenderer.Name(), frontendRenderer.Name())
+	if err != nil {
+		return nil, err
+	}
+	previous, err := readOutputManifest(outputDir)
+	if err != nil {
+		return nil, err
+	}
+	for path := range oncePathsFromManifest(previous) {
+		oncePaths[path] = true
+	}
+	preserved, err := preserveOnceFiles(stagingDir, outputDir, oncePaths)
+	if err != nil {
+		return nil, err
+	}
+
+	manifest, err := buildOutputManifest(stagingDir, oncePaths, preserved)
+	if err != nil {
+		return nil, err
+	}
+	if err := writeOutputManifest(stagingDir, manifest); err != nil {
+		return nil, err
+	}
+	if note := describeMissingOnceOutputs(manifest, oncePaths); note != "" {
+		fmt.Fprintf(os.Stderr, "scc: %s\n", note)
 	}
 
 	if err := publishStagingDir(stagingDir, outputDir); err != nil {
@@ -303,6 +337,48 @@ func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Doc
 		known[e.Name] = set
 	}
 	return projection.Derive(spec, grants, known)
+}
+
+// DeclaredOnceOutputs returns the developer-owned paths both targets declare in
+// their overlay registries, as paths under the output root.
+//
+// It is exported so a caller can inspect ownership without running a build: the
+// declarations are the contract S3b's registry loader and S5's service emission
+// have to satisfy, and being able to read them directly is what makes that
+// contract checkable.
+func DeclaredOnceOutputs(templatesDir, backendName, frontendName string) ([]string, error) {
+	paths, err := declaredOnceOutputs(Options{TemplatesDir: templatesDir}, backendName, frontendName)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(paths))
+	for path := range paths {
+		out = append(out, path)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// declaredOnceOutputs collects the developer-owned paths both targets declare in
+// their overlay registries, keyed by path under the output root.
+func declaredOnceOutputs(opts Options, backendName, frontendName string) (map[string]bool, error) {
+	paths := map[string]bool{}
+	for _, target := range []struct {
+		name string
+		kind pipeline.Kind
+	}{
+		{backendName, pipeline.KindBackend},
+		{frontendName, pipeline.KindFrontend},
+	} {
+		declared, err := pipeline.OnceOutputsForTarget(opts.TemplatesDir, target.name, target.kind)
+		if err != nil {
+			return nil, err
+		}
+		for _, relative := range declared {
+			paths[relative] = true
+		}
+	}
+	return paths, nil
 }
 
 func writeYAML(path string, v any) error {

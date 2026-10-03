@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -21,6 +22,12 @@ type OverlayRegistry struct {
 
 	// ActionMethods maps IR actions to target-dialect method names (e.g. create→store).
 	ActionMethods map[string]string
+
+	// Once lists the output paths this target seeds and then never rewrites,
+	// relative to the target's output directory. They are declared here so the
+	// output manifest can mark ownership without the Go render path having to
+	// know which files a developer is allowed to edit.
+	Once []string
 }
 
 type overlayRegistryFile struct {
@@ -33,6 +40,7 @@ type overlayRegistryFile struct {
 	FieldInit     map[string]string `yaml:"field_init"`
 	FieldSetup    map[string]string `yaml:"field_setup"`
 	FieldMount    map[string]string `yaml:"field_mount"`
+	Once          []string          `yaml:"once"`
 }
 
 // LoadOverlayRegistry reads overlaysDir/registry.yaml.
@@ -66,11 +74,51 @@ func LoadOverlayRegistry(overlaysDir string) (*OverlayRegistry, error) {
 	add("field_setup", file.FieldSetup)
 	add("field_mount", file.FieldMount)
 
+	once, err := normalizeOncePaths(file.Once, path)
+	if err != nil {
+		return nil, err
+	}
+
 	return &OverlayRegistry{
 		Dir:           overlaysDir,
 		kinds:         kinds,
 		ActionMethods: file.ActionMethods,
+		Once:          once,
 	}, nil
+}
+
+// normalizeOncePaths validates the `once` declarations. A path that escapes the
+// output directory, or that is absolute, would let a target's registry reach
+// outside the tree the manifest describes — and the manifest is what the publish
+// step trusts, so an out-of-tree path would be carried over and never cleared.
+func normalizeOncePaths(paths []string, registryPath string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(paths))
+	for _, raw := range paths {
+		p := strings.TrimSpace(filepath.ToSlash(raw))
+		if p == "" {
+			return nil, fmt.Errorf("scc overlay: %s: once entry is empty", registryPath)
+		}
+		if strings.HasPrefix(p, "/") {
+			return nil, fmt.Errorf("scc overlay: %s: once entry %q must be relative to the output directory",
+				registryPath, raw)
+		}
+		clean := path.Clean(p)
+		if clean == ".." || strings.HasPrefix(clean, "../") {
+			return nil, fmt.Errorf("scc overlay: %s: once entry %q escapes the output directory",
+				registryPath, raw)
+		}
+		if seen[clean] {
+			continue
+		}
+		seen[clean] = true
+		out = append(out, clean)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // KnownKeys returns sorted keys registered under kind.

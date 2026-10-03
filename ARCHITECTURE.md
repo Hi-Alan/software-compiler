@@ -126,6 +126,40 @@ Renderer 只负责将 Target IR 输出为代码，**绝不能修改业务**。
 
 客户扩展 Render（overlays / 新 Target）与 Pattern / Interaction 扩展的分工见 [docs/extension-mechanism.md](docs/extension-mechanism.md)。Target 实操见 [docs/mvp/extending-targets.md](docs/mvp/extending-targets.md)。
 
+### 输出契约：staging + manifest + once
+
+编译先渲染到 staging 目录，再整体原子发布。发布出去的产物里带一份
+`.scc-manifest.json`，逐文件记录 `path` / `mode` / `bytes` / `sha256`：
+
+| `mode` | 含义 |
+|---|---|
+| `generated` | 编译器所有，每次编译重写 |
+| `written_once` | 编译器首次写出，此后归开发者 |
+| `preserved` | 上次输出已存在，本次原样保留 |
+
+**归属由 target 声明。** overlay 的 `registry.yaml` 可写 `once:` 列出归开发者所有的
+产物路径（相对该 target 的输出目录）：
+
+```yaml
+once:
+  - app/Services/OrderService.php
+```
+
+**三条契约**：
+
+1. **once 文件跨编译存活。** 只要旧输出里存在，每次编译都原样拷回，不被渲染结果覆盖。
+   声明 `once` 但当前没有任何模板产出该路径时，编译输出 `scc: declared once but not
+   produced by any template: …` 提示——声明本身不会凭空造出文件。
+2. **一次归属，终身归属。** 路径一旦被记为 once，后续编译即使 target 撤掉声明也仍是
+   once。编译器不会把开发者已经接手的文件收回来。
+3. **不在 manifest 里的文件，发布时被清除。** 因为发布是整目录替换，旧输出中既未被本次
+   编译产出、也不是 once 的文件会消失。手写文件若要存活，必须由 target 声明为 once。
+
+manifest 记录的是**输出根下的相对路径**，不含时间戳、不含绝对路径：确定性检查会把同一
+输入编译两次到不同目录并逐字节比对产物树，出现绝对路径或 mtime 会直接让构建失败。
+
+原子性不变：**staging 失败时不发布**，旧输出保持完整。
+
 ---
 
 ## Dual IR
