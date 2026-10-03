@@ -53,8 +53,8 @@ func TestPresentationExtensionSuite(t *testing.T) {
 	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
 		t.Fatalf("unexpected extensions: %v", report.Extensions)
 	}
-	if len(report.Checks) != 59 {
-		t.Fatalf("expected 41 core + 18 extension checks, got %d", len(report.Checks))
+	if len(report.Checks) != 60 {
+		t.Fatalf("expected 41 core + 19 extension checks, got %d", len(report.Checks))
 	}
 }
 

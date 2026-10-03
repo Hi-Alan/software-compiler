@@ -59,6 +59,60 @@ go test ./internal/conformance ./internal/compile -v
 | Projection | `backend.ir.yaml`, `frontend.ir.yaml` | Lower 后 Target IR 快照 |
 | Expansion | `capability.ir.yaml` | `crud` Expand 快照 |
 | Determinism | executable | 同一输入两次完整编译产物等价 |
+| `generated_target` | manifest 声明 | 产物对 golden，声明式描述，检查由 runner 直接断言 |
+| `negative` | `negative/*/input/` 目录 | 独立 fixture 目录，保留不删 |
+| `negative_patch` | manifest 声明 | 基础样例 + 结构化补丁，见下节 |
+
+## `negative_patch`：基础样例 + 补丁
+
+`negative` 类型需要为每个反例复制一份完整的样例目录。样例一旦变大（十几个字段、
+多层关系），复制出来的副本就会与正例脱节——正例改了字段，副本没跟着改，反例仍在
+测一份没人再维护的输入。`negative_patch` 只声明**差异**：基础样例仍是正例用的那份，
+补丁在内存里施加到副本上。
+
+```yaml
+- id: data_projection.pres_proj_001
+  type: negative_patch
+  base: input                 # 相对 manifest 所在目录
+  patches:
+    - file: presentation.yaml # business.ir.yaml 或 presentation.yaml
+      op: add                 # add | replace | remove
+      path: /views/-          # JSON Pointer（RFC 6901）
+      value:
+        id: customer.form.restricted
+        entity: Customer
+        kind: form
+        fields: [name, ssn]
+  expect_codes: [PRES-PROJ-001]
+  expect_no_publish: true
+```
+
+要点：
+
+- **`op` 是闭集**：`add` / `replace` / `remove`。写别的值直接报 manifest 错误，不会被静默忽略。
+- **`path` 用 JSON Pointer**，不用 `sed` 正则。样例里插一行字段不会让补丁失去锚点。
+- **按文件分组、组内按声明顺序施加**；补丁只改动目标节点，注释和未触及的键原样保留。
+- **`expect_codes` 是包含关系**，不是全等：额外诊断不算失败。
+- **`expect_no_publish: true`** 断言编译失败时没有写出产物目录。
+- 编译产物写到临时目录，与样例副本不重叠——否则 `compile.Run` 的输出目录安全检查会
+  抢先失败，把要测的诊断码掩盖成一条安全错误。
+
+## 闭集覆盖
+
+`internal/conformance.CheckClosedSetCoverage` 断言一个闭集的每个取值都会改变产物：
+与基础样例不同，且与同集其他取值不同。它要抓的是**声明了但不起作用的取值**——编译器
+接受它，下游却无法区分它和邻居：
+
+```go
+conformance.CheckClosedSetCoverage(baseDir, templatesDir, conformance.ClosedSet{
+    Name:   "column-label",
+    Values: []any{"客户名称", "客户", "名称"},
+    Inject: func(value any) ([]conformance.Patch, error) { /* 注入该取值 */ },
+})
+```
+
+后续任务引入新闭集时注册到自己的检查里。与 `negative_patch` 的区别：这里的基础样例
+**必须仍能编译**，比的是产物差异而不是诊断码。
 
 ## 参考案例
 

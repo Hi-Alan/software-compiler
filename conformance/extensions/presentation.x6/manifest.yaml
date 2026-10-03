@@ -46,11 +46,25 @@ tests:
       the backend Resource.Fields default projection while remaining in the
       physical table DDL; the generated API shape is narrowed accordingly.
   - id: data_projection.pres_proj_001
-    type: negative
+    type: negative_patch
     status: pass
     description: >
       A PS view requesting a field-security-restricted field (ssn) fails with
       PRES-PROJ-001 (cannot project a restricted field into the default
-      resource shape).
+      resource shape). Expressed as a patch on the base sample rather than a
+      separate fixture directory, so the case stays pinned to the same input
+      the positive checks use: only the added view differs.
+    base: input
+    patches:
+      - file: presentation.yaml
+        op: add
+        path: /views/-
+        value:
+          id: customer.form.restricted
+          entity: Customer
+          kind: form
+          fields: [name, ssn]
+    expect_codes: [PRES-PROJ-001]
+    expect_no_publish: true
 
 excluded: []

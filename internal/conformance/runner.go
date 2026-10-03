@@ -280,6 +280,16 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	if err := runPresentationNegativeCases(root, inputDir, opts.TemplatesDir, recordPass); err != nil {
 		return err
 	}
+	// Manifest-declared negative cases: base sample plus structural patches.
+	// These replace nothing; the fixture-directory cases above stay.
+	if err := RunNegativePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"x6.negative_patch",
+		recordPass,
+	); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -363,6 +373,21 @@ func runInvalidInputNoPublish(inputDir, templatesDir string) error {
 		return fmt.Errorf("invalid input published an output directory")
 	}
 	return nil
+}
+
+// compileForCoverage runs a full compile into outputDir. Every check in this
+// package goes through it so the target pair stays in one place: the default
+// frontend name in cmd/scc has no matching template directory, so a check that
+// names targets explicitly must keep naming the same ones.
+func compileForCoverage(inputDir, outputDir, templatesDir string) error {
+	_, err := compile.Run(compile.Options{
+		InputDir:       inputDir,
+		OutputDir:      outputDir,
+		TemplatesDir:   templatesDir,
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	})
+	return err
 }
 
 func compareDeclaration(path string) error {
