@@ -568,7 +568,9 @@ internal/pass 依赖（sc-mini 内部包）：
 | **D7** | **PHP acceptance / Vue build 的执行入口由谁建？**（R5：仓库**无 CI 目录**，`examples.sh` 只有一行，acceptance 无任何自动执行入口） | 建议：**在 S3a-1 同期建立**最小可执行入口（本地脚本即可，不强制 CI）：`compile → composer install → php artisan migrate → php artisan test` + `npm ci && npm run typecheck && npm run build`。**先落本地脚本，CI 化另议** | README「切换规则」要求 T12a 四套 target 的 acceptance **skipped 必须为零**；无入口则 S3d 闸门不可判定 | **S3a-1（阻塞）** |
 | **D8** | **V1–V7 七项语义变化的逐条批准** | 见 §7.3 末尾表格。**每条都写明「v1 现状 → v2 目标 → 影响的既有断言」**，请逐条裁决 | CRM acceptance 的 4 处断言（`data.0.id`、`customer`、`level`、`NoContent`）必然需要改写 | **S3a-1** |
 | **D9** | ~~F4：v1 是否真有「生命周期独立 transition 路由」？~~ **✅ 已查实：有（人审复核推翻本报告原推断，详见 §10.4）** | **v1 确实生成独立 transition 路由**：`templates/laravel/overlays/scc_api.php.jet:21-23` 在 `HasTransition` 为真时额外发一条 `Route::post('{path}/{param}/transitions/{action}')`。实测 `examples/quote-to-cash` → `POST quotes/{quote}/transitions/{action}`，`conformance/level-2/procurement` → `POST purchase_orders/{purchase_order}/transitions/{action}`。原推断错在只看了 `crudActions` 与 registry 的 `actions` 闭集（那是 **CRUD 动词**，transition 是**独立第三条路由**，不经该闭集） | **无需修正 §12**，「v1 等价包括生命周期独立 transition 路由」成立 → **S3a-2 必须复现它**（不是新增）。V6 由「未确证」转为「已确证，行为不变」 | ~~S3a-2（阻塞）~~ → **解除阻塞**，转为 S3a-2 的实现约束 |
-| **D10** | **S3a 是否必须等 S2b？**（README 依赖图里两者并列，但 `publishStagingDir` 的清理语义依赖 S2b） | 建议：**S3a-0 的准入条件加一条「S2b 的 manifest + once 语义已落地」**。否则 v1/v2 并存时 v2 产物会被误清 | v1/v2 并存的正确性 | **S3a-0** |
+| **D10** | **S3a 是否必须等 S2b？**（README 依赖图里两者并列，但 `publishStagingDir` 的清理语义依赖 S2b） | ✅ **事实前提已由 S2b 满足**（2026-10-03 lead 复核）：`internal/compile/manifest.go:18` 定义 `.scc-manifest.json`，`compile.go:159/164` 已接入 `preserveOnceFiles` + `buildOutputManifest`，`publishStagingDir` 的原子语义未变。**S3a-0 的准入条件「S2b 的 manifest + once 语义已落地」自动成立** | v1/v2 并存的正确性 | ~~S3a-0~~ **解除**：S2b 已交付，S3a-0 无需额外等待 |
+
+> **D10 补充说明**：本项原为「建议加一条准入条件」。S2b 已于同日交付（commit `5e30659`），该条件现已由事实满足，无需再作为阻塞项。**但 S3a 仍须等 S0-adr 获批**（依赖图未变）。另需注意：v1/v2 并存时 v2 产物目录与 v1 同名（均为 `backend/` + `frontend/`），S3a 需保证 v2 写自己的输出目录，不与 v1 互相 `publishStagingDir`——这是 S3a-0 `--pipeline` 开关的实现约束，不是 S2b 的范围。
 
 ### 10.4 人审复核更正（2026-10-03，lead agent 实测）
 
@@ -619,7 +621,20 @@ SupplierResource:         'credit_limit_currency'
 
 #### 未受影响的项
 
-D1–D8、D10 与 §10.2 的 X1/X2 维持原状。D7（无 CI 入口）另经独立复核成立：仓库确无 `.github/` 目录，`examples.sh` 为单行无换行，而 `conformance/level-2/COVERAGE.md:33` 确实声称「CI executes it against MySQL 8」。
+D1–D8 与 §10.2 的 X1/X2 维持原状。**D7** 另经独立复核成立：仓库确无 `.github/` 目录，`examples.sh` 为单行无换行，而 `conformance/level-2/COVERAGE.md:33` 确实声称「CI executes it against MySQL 8」。
+
+**D10 已解除**：其事实前提（S2b 的 manifest + once 语义）由同日交付的 S2b 满足——`internal/compile/manifest.go:18` 的 `.scc-manifest.json`、`compile.go:159/164` 的 `preserveOnceFiles` + `buildOutputManifest` 接入点均在位，`publishStagingDir` 原子语义未变。**剩余阻塞仅 D7 一项。**
+
+#### 复核后需你裁决的清单（已收敛）
+
+| 类别 | 项 | 说明 |
+|---|---|---|
+| **事实已定，无需裁决** | D9、V6 | v1 有独立 transition 路由，§12 成立 |
+| **事实已定，条件已满足** | D10 | S2b 已交付，S3a-0 无需额外等待 |
+| **仍需你裁决（技术选型）** | **D1、D2、D4** | 表达式承载、decimal JSON 类型、provenance 存废——三者共同决定 S3a-0 的 TIR 类型骨架 |
+| **仍需你裁决（业务语义）** | **D5、V4、V7** | `received_cents` 累加语义、字段授权反转、卫星键是否该在响应里——**这三项编译器无法替你决定** |
+| **仍需你裁决（范围）** | **D3、D6、D8** | 15 个零消费能力的三档处置、Policy 边界、V1–V7 逐条批准 |
+| **仍需你裁决（缺入口）** | **D7** | acceptance 执行入口由谁建；这是唯一剩余阻塞项 |
 
 ### 10.2 范围删除（需显式批准）
 

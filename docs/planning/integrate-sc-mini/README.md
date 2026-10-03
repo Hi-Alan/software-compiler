@@ -126,19 +126,27 @@ flowchart TD
 | S6c | 待执行、待审 | RFC 审阅，不实施代码 |
 | 其余任务 | 待执行 | 满足任务表依赖后派发 |
 
-### 当前卡点：等待 S3-0 人审
+### 当前卡点：等待 S3-0 人审（阻塞项已从 3 收敛为 1）
 
-S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。**决策项共 10 条（D1–D10），D7 / D10 仍阻塞**；D9 已由 lead 复核解除。
+S3-0 已交付，其**基础契约**是 S0-adr 与 S3a 的准入条件。lead 已独立复核全部阻塞项，**D9 / D10 解除**，仅 **D7** 仍阻塞。
 
-| ID | 问题 | 影响 | 复核结论 |
-|---|---|---|---|
-| **D7** | 仓库**无 `.github/` 目录**，`examples.sh` 只有一行 `go run ./cmd/scc compile examples/crm -o output`，无处引用 acceptance；但 `conformance/level-2/COVERAGE.md:33` 声称「CI executes it against MySQL 8」 | README 切换规则要求 T12a「skipped 必须为零」，**无执行入口则 S3d 闸门不可判定** | ✅ 成立：无 `.github/`；`examples.sh` 单行无换行；`COVERAGE.md:33` 原文确实如此声称 |
-| **D9** | ~~v1 是否真有独立 transition 路由~~ | — | ✅ **已查实：有**。`scc_api.php.jet:21-23` 生成 `POST {path}/{param}/transitions/{action}`，实测 `quote-to-cash` 与 `level-2/procurement` 均产出。**S3-0 原推断错在「从缺失证据推断不存在」**——`actions` 闭集是 CRUD 动词表，transition 走独立的第三条路由。**§12「v1 等价含 transition 路由」成立，S3a-2 需复现而非新建。阻塞解除。** |
-| **D10** | S3a 是否必须等 S2b | 决定 S3a-0 准入条件 | ✅ 成立：`bir → pattern`、`render/pipeline → pass, pattern` 反向依赖确实存在，且清理语义依赖 S2b |
+| ID | 复核结论 |
+|---|---|
+| **D9** | ✅ **已查实：v1 有独立 transition 路由**（原报告推断错误）。`scc_api.php.jet:21-23` 在 `HasTransition` 为真时发出 `POST {path}/{param}/transitions/{action}`；实测 `quote-to-cash` → `POST quotes/{quote}/transitions/{action}`，`level-2/procurement` 同形态，`crm` 无 lifecycle 故不产出。**原推断错在「从缺失证据推断不存在」**——`actions` 闭集是 CRUD 动词表，transition 走独立的第三条路由。`00-decisions.md` §12 成立，S3a-2 需**复现**而非新建。**阻塞解除。** |
+| **D10** | ✅ **解除**。事实前提（S2b 的 manifest + once 语义）已由同日交付的 S2b 满足：`internal/compile/manifest.go:18` 定义 `.scc-manifest.json`，`compile.go:159/164` 接入 `preserveOnceFiles` + `buildOutputManifest`，`publishStagingDir` 原子语义未变。S3a-0 无需额外等待 |
+| **D7** | ⚠️ **仍阻塞**。仓库确无 `.github/` 目录，`examples.sh` 为单行无换行，无处执行 acceptance；而 `conformance/level-2/COVERAGE.md:33` 声称「CI executes it against MySQL 8」。T12a 要求「skipped 为零」，**无执行入口则 S3d 闸门不可判定** |
 
-**复核记录**：报告 §10.4。另有 R2 需更正路径——编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
+**其余待裁决项**（按性质分组，技术选型与业务语义已分开）：
 
-**审阅入口**：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §10.1（决策表 D1–D10）、§7.3 末尾（V1–V7 明细）、§10.4（复核更正）。
+| 类别 | 项 |
+|---|---|
+| 技术选型（决定 S3a-0 类型骨架） | **D1** 表达式承载 · **D2** decimal JSON 类型 · **D4** provenance 存废 |
+| **业务语义（编译器无法代决）** | **D5** `received_cents` 累加规则 · **V4** 字段授权反转 · **V7** 卫星键是否该在响应里 |
+| 范围与批准 | **D3** 15 个零消费能力处置 · **D6** Policy 边界 · **D8** V1–V7 逐条 |
+
+另有 R2 需更正路径——编译失败的是 **`examples/led-erp`**，不是 `led-erp-full`（后者编译成功，13 实体）。根因是 `soft_delete_migration.php.jet` 缺失 + `backendPathsFromStep` 漏覆盖分支，属 v1 既有缺陷，建议 S3b 修。
+
+**审阅入口**：[`reports/S3-0-estimate.md`](reports/S3-0-estimate.md) §10.1（决策表 D1–D10）、§7.3 末尾（V1–V7）、§10.4（复核更正与收敛后的裁决清单）。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
