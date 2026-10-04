@@ -101,7 +101,11 @@ cleanup() {
     if [ "$KEEP" = "1" ]; then
       note "临时产物保留在: $WORK"
     else
-      rm -rf "$WORK"
+      # 刻意不 chmod -R:产物里有 vendor/node_modules(数十万文件),
+      # 递归 chmod 比删除本身还慢(实测单次清理多花数分钟)。
+      # backend_cmd 已用 --user 保证容器产物归当前用户,rm -rf 足够。
+      rm -rf "$WORK" 2>/dev/null
+      [ -d "$WORK" ] && note "警告:临时目录未能完全清理,请手动删除: $WORK"
     fi
   fi
 }
@@ -186,15 +190,18 @@ fi
 #  2) 必须能被 docker 挂载——macOS 的 $TMPDIR 落在 /var/folders/...,OrbStack /
 #     Docker Desktop 默认不共享该路径,mount 报 "Brokered host copy requires an
 #     available runtime file rule"(实测踩过)。
-# 默认依次尝试 $SCC_ACCEPTANCE_TMP → /tmp(Linux CI 与常规 macOS 均可挂载)
-# → <repo>/output/acceptance-run(已在 .gitignore,不会污染 git status)。
-# 逐个探测可写性,取第一个可用的。
+# 故默认 /tmp(Linux CI 与常规 macOS 均可挂载),不可用时退到 <repo>/output/
+# acceptance-run(已在 .gitignore)。可用 SCC_ACCEPTANCE_TMP 覆盖。
+#
+# 逐个候选**直接试 mktemp -d** 而不先 mkdir:部分受限环境会拦 mkdir 却放行
+# mktemp(实测),先 mkdir 反而误判为不可用。
 WORK=""
 for cand in "${SCC_ACCEPTANCE_TMP:-}" /tmp "$ROOT/output/acceptance-run"; do
   [ -n "$cand" ] || continue
-  mkdir -p "$cand" 2>/dev/null || continue
-  WORK=$(mktemp -d "$cand/scc-acceptance.XXXXXX" 2>/dev/null) || WORK=""
-  [ -n "$WORK" ] && [ -d "$WORK" ] && break
+  mkdir -p "$cand" 2>/dev/null
+  if WORK=$(mktemp -d "$cand/scc-acceptance.XXXXXX" 2>/dev/null) && [ -d "$WORK" ]; then
+    break
+  fi
   WORK=""
 done
 [ -n "$WORK" ] || die "无法创建临时目录(试过 \$SCC_ACCEPTANCE_TMP、/tmp、$ROOT/output/acceptance-run)"
