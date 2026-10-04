@@ -1,11 +1,24 @@
 # GAP-001 · 生成应用 acceptance 自动执行入口
 
 - **缺口**：`examples/*/acceptance/*.php` 是 checked-in 的验收源，但仓库无任何自动执行入口
-- **交付**：`scripts/acceptance.sh` + `scripts/Dockerfile.acceptance` + 文档（`conformance/README.md`、`gap.md`）
+- **交付**：`scripts/acceptance.sh` + `scripts/lib/acceptance-env.sh` + `scripts/Dockerfile.acceptance`
+  + 文档（`conformance/README.md`、`gap.md`）
 - **分支 / worktree**：`integrate/sc-mini` @ `integrate-sc-mini` worktree
 - **触碰 SC / PARENT**：无
 - **结论**：**部分关闭**。执行入口已建立并实测通过 `crm` 全链路；
   `quote-to-cash` 后端因**既存模板缺陷**（生成模型无工厂）失败，前端 `build` 失败。详见 §4。
+
+> **证据强度声明（勿越读）**：本文各格结论的证据强度不一，勿把「已实测」当通例：
+>
+> | 结论 | 证据强度 |
+> |---|---|
+> | `crm` 后端全链路通过（4 passed / 29 assertions） | **完整实测**（逐步留输出） |
+> | `crm` / `led-erp-full` 前端三步通过 | **完整实测**（有 vite chunk 体积与 `✓ built in 7.96s`） |
+> | `scc conformance` 42/42 exit 0 | **完整实测** |
+> | `go test ./...` 恰好 2 处基线失败 | **完整实测**（逐名核对） |
+> | 退出码 0 / 1 / 2 语义 | **完整实测**（三项分别验证） |
+> | `quote-to-cash` / `led-erp` / `procurement` 后端失败 | **完整实测**（有具体错误信息） |
+> | **`quote-to-cash` 与 `procurement` 前端** | ⚠️ **未逐条留证**——全量跑时中途取了汇总输出，未留下该两样例前端三步的完整输出。故本文 §3.2 对 `quote-to-cash` 前端 build 失败的记述**待复验**，不应据此下结论 |
 
 ---
 
@@ -85,8 +98,34 @@ bcmath 不是「声明了但用不到」——`carthage-software/cel-php` 是 CE
 - `templates/laravel/skeleton/phpunit.xml:26-27` 已固定 `DB_CONNECTION=sqlite` + `DB_DATABASE=:memory:`；
 - 注入的 acceptance 测试用 `RefreshDatabase`，在内存 SQLite 上跑。
 
+静态复核佐证：对 `examples/**/*.php` 检索 `DB::raw|whereRaw|->raw\(|FULLTEXT|json_extract|
+SQLSTATE|pdo_mysql` → **零命中**，即生成的测试不含 MySQL 专有 SQL。
+
 `migrate --force` 仍需一个连接，脚本显式用 SQLite 文件库（`AGENTS.md` §7 记的
 「无 Docker 时用 SQLite」路径），避免为一个 migrate 引入 MySQL 容器依赖。
+
+### 2.3 本机 docker 初始为「CLI 在、守护进程未跑」（发现 F6）
+
+派单时给定的环境事实是「`docker` 有」。实测需要修正为更精确的描述：
+
+```
+$ docker version --format '{{.Server.Version}}'
+failed to connect to the docker API at unix:///Users/edo/.orbstack/run/docker.sock … no such file
+$ orb status
+Stopped
+```
+
+即 **OrbStack 处于 Stopped**，docker CLI 存在但 socket 缺失。
+任务开始时我执行了 `orb start` 才使后端链路可执行。
+
+这条恰好**实证 skipped 语义不是摆设**：若守护进程没起，脚本报
+`skipped` + 退出码 2（而非假通过）；起起来之后才转为真实执行 + 真实断言。
+若脚本写成「环境缺失就 exit 0」，这道闸门就会在无人察觉时长期是绿的。
+
+> 补充实测（收尾阶段）：OrbStack 在长时间高强度跑容器后文件共享会退化，
+> `/tmp` 与工作区都出现 `Brokered host mkdir requires an available runtime file rule`，
+> 容器挂载与 `npm ci` 相继挂起。此环境下脚本按设计报 skipped/失败而非静默通过。
+> 该退化属宿主运行时问题，非脚本缺陷；规避手段见 6.2（换临时根）与重启 OrbStack。
 
 ---
 
@@ -148,7 +187,8 @@ Could not resolve "./components/creditcard-off.js" from "node_modules/tdesign-ic
 ```
 
 （`crm` 前端用同一份 `package-lock.json` 却能 build 成功，故这是 `quote-to-cash`
-产物触发的问题，不是 lock 文件损坏；未深挖，见 §5。）
+产物触发的问题，不是 lock 文件损坏。**本条的复验状态见文首证据强度表——
+未逐条留证，待复验。**）
 
 ---
 
@@ -189,8 +229,14 @@ GAP-001 的价值正在于此——闸门是绿的，但一直是瞎的。
 | 用例 | 命令 | 期望 | 实测 |
 |---|---|---|---|
 | 环境齐备 | `--check-env` | 0 | **0** ✅ |
+| 全链路通过 | `--backend-only crm` | 0 | **0** ✅（`5 通过,0 失败,0 skipped`） |
 | 环境缺失 | `--no-docker --backend-only crm`（本机无 php） | 2 | **2** ✅ |
 | 有失败 | `no-such-sample` | 1 | **1** ✅ |
+| **真实断言失败** | `--backend-only quote-to-cash` | 1 | **1** ✅（`5 通过,1 失败,0 skipped`） |
+
+最后一行是关键：`有失败` 不只是「样例名写错」这种 trivially 的 1，
+而是**环境齐备、链路完整跑完、PHPUnit 断言真的不通过**时同样报 1。
+这排除了「脚本把真实失败误判成 skipped」的可能——那会让 S3d 闸门假绿。
 
 环境缺失时的报告（实测节选）：
 
@@ -224,6 +270,38 @@ Brokered host copy requires an available runtime file rule for the source
 且该报错会**污染 stdout**，让紧邻的 `cp` 失败被误判成「没有 acceptance 文件」。
 改用 `/tmp` 后消失。可用 `SCC_ACCEPTANCE_TMP` 覆盖。
 
+临时根按 `$SCC_ACCEPTANCE_TMP` → `/tmp` → `<repo>/output/acceptance-run`
+（已在 `.gitignore`）依次探测，取第一个可用的。
+
+> **探测必须直接试 `mktemp -d`，不能先 `mkdir -p`**（实测踩过）。
+> 受限宿主环境会拦掉 `mkdir` 却放行 `mktemp`，先 mkdir 会把可用的目录
+> 误判为不可用，导致三个候选全「失败」后 die：
+>
+> ```
+> Brokered host mkdir requires an available runtime file rule
+> error: 无法创建临时目录(试过 $SCC_ACCEPTANCE_TMP、/tmp、…/output/acceptance-run)
+> ```
+>
+> 同一环境下 `mkdir -p /tmp/x` 失败而 `mktemp -d /tmp/x.XXXX` 成功——
+> 两者对「目录创建」的判定路径不同，不能互相代替。
+
+### 6.2b 注入必须排在 `composer install` 之前（实测踩过）
+
+首版把注入放在 `composer install` **之后**，结果第一次跑 `crm` 就挂在注入步骤：
+
+```
+Brokered host copy requires an available runtime file rule for the source
+```
+
+根因是容器以 root 跑（见 6.4），在宿主临时目录留下 root 属主文件，
+宿主侧 `cp` 往该目录拷文件被拒。两个修法叠加使用：
+
+1. 容器加 `--user "$(id -u):$(id -g)"`；
+2. **把注入提到 `composer install` 之前**——此刻产物树全是宿主属主。
+
+改后 `crm` 注入一次通过。附带收益：`examples/*/acceptance/*.php` 在注入阶段
+尚未被任何进程触碰，误写回仓库的风险窗口更小。
+
 ### 6.3 注入在容器内做（发现 F4）
 
 宿主 `cp` 往挂载目录里拷小文件，在 macOS 容器运行时下会间歇失败（同 F3 的文件代理）。
@@ -256,10 +334,51 @@ Brokered host copy requires an available runtime file rule for the source
 ### 7.1 `go test ./...` 基线核对
 
 本任务**未改任何 Go 代码**（交付物是 shell + Dockerfile + 文档），
-故基线应仍为 lead 给定的 2 处既存失败：`TestPositiveSamplesValidate`（`internal/bir`）、
-`TestExpandEntity_MergesCapabilitiesFromMultiplePatterns`（`internal/pattern`）。
+故基线应仍为 lead 给定的 2 处既存失败。实测（`go test ./...` → `exit 1`）：
 
-实测结果见提交时的最终核对；**不得新增失败**。
+```
+--- FAIL: TestPositiveSamplesValidate (0.01s)
+FAIL	github.com/Alan/SoftwareCompiler/internal/bir	0.586s
+--- FAIL: TestExpandEntity_MergesCapabilitiesFromMultiplePatterns (0.00s)
+FAIL	github.com/Alan/SoftwareCompiler/internal/pattern	0.715s
+```
+
+**恰好 2 处，且与基线逐名一致**：
+`TestPositiveSamplesValidate`（`internal/bir`）、
+`TestExpandEntity_MergesCapabilitiesFromMultiplePatterns`（`internal/pattern`，RFC-0016 范畴）。
+
+**未新增失败，未改变既有失败原因。**
+
+### 7.2 提交完整性的一处事故（已修）
+
+首版提交 `b40292f` 把 `acceptance.sh` 拆成主脚本 + `scripts/lib/acceptance-env.sh`，
+但**共享库漏提交**——主脚本第 50 行 `. "$ROOT/scripts/lib/acceptance-env.sh"`，
+缺文件则脚本在任何环境下都直接不可执行。已由 `4480255` 补交。
+
+复验方式（不靠工作区状态，直接查提交树）：
+
+```bash
+git show HEAD:scripts/acceptance.sh        # 存在
+git show HEAD:scripts/lib/acceptance-env.sh # 存在
+```
+
+教训：拆文件时 `git add <dir>` 比逐个 `git add <file>` 可靠——
+`scripts/lib/` 作为新目录极易在只 add 主脚本时漏掉。
+
+### 7.3 临时目录的三方约束
+
+首版写死 `${TMPDIR:-/tmp}`，在 macOS 下落到 `/var/folders/...` 而该路径不被
+OrbStack 共享 → mount 报 `Brokered host copy requires an available runtime
+file rule`。但也不能简单 fallback 到仓库根：那会同时违反两条既有纪律
+（输出必须在输入目录之外、不污染 `git status`）。
+
+最终改为**三候选逐一探测**（`$SCC_ACCEPTANCE_TMP` → `/tmp` →
+`<repo>/output/acceptance-run`，后者已在 `.gitignore`），三者皆不可用时
+明确 `die` 并列出试过的路径，**不降级到坏位置假装能跑**。
+
+> 本机在受限沙箱下 `/tmp` 与 `output/` 都会被拒绝创建目录，此时需要放开沙箱
+> 或用 `SCC_ACCEPTANCE_TMP` 指定一个既可写又可挂载的目录。这是环境限制，
+> 不是脚本缺陷——脚本的行为是「明确失败并说清原因」。
 
 ---
 
@@ -267,11 +386,17 @@ Brokered host copy requires an available runtime file rule for the source
 
 | 文件 | 性质 | 说明 |
 |---|---|---|
-| `scripts/acceptance.sh` | 新增 | 执行入口，~600 行，`--check-env` / 按样例 / 双链路 / 退出码 0·1·2 |
+| `scripts/acceptance.sh` | 新增 | 执行入口：参数、链路编排、汇总、退出码 0·1·2（400 行） |
+| `scripts/lib/acceptance-env.sh` | 新增 | 共享库：环境预检、镜像就绪、后端执行抽象、acceptance 注入（263 行） |
 | `scripts/Dockerfile.acceptance` | 新增 | PHP 8.4 + composer + bcmath/intl/zip 运行时（§2.1） |
 | `conformance/README.md` | 修改 | 新增「生成应用验收（注入式 acceptance）」节：用法、退出码语义、环境补齐 |
-| `gap.md` | 修改 | GAP-001 状态改为「部分关闭」+ 关闭记录表 |
+| `gap.md` | 修改 | GAP-001 状态改为「部分关闭」+ 关闭记录表 + 残余缺口 R1–R4 |
 | 本报告 | 新增 | — |
 
+**为何拆成两个脚本**：初版单文件 643 行，超 `AGENTS.md` 的 500 行阈值。
+按「与样例无关的环境能力」（`lib/acceptance-env.sh`）与「链路编排」
+（`acceptance.sh`）切开，两个文件均低于阈值。
+
 未改：`examples/*/acceptance/*.php`、`templates/**`、`spec/**`、`theory/**`、
-`docs/planning/integrate-sc-mini/` 下的计划文档。
+`docs/planning/integrate-sc-mini/` 下的计划文档（README / 任务文件等）。
+本任务**零 `.go` 改动**，故 `gofmt` 不适用，也未触发 Go 侧回归。
