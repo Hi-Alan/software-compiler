@@ -294,3 +294,33 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 | GAP | 关闭日期 | 关闭方式 | 提交 |
 |---|---|---|---|
 | （暂无） | | | |
+
+---
+
+## 追加：2026-10-04 owner 裁决的落地状态
+
+owner 于 2026-10-04 对 S2a 遗留的 5 项作出裁决。当前落地状态：
+
+| # | 裁决 | 状态 |
+|---|---|---|
+| ① | `PAT-ATT-*` 统一（短形式） | ⏳ **未落地**。需改 `patterns/registry/attachment.yaml` 的 `diagnostics:` 契约（`PAT-ATTC-001~004` → `PAT-ATT-*`）+ Go 侧 `attachment.go`。**且 Go 侧还缺 `004`（storage adapter 缺失）与 `WARN-001` 的实现**——不只是改名。归 S3b |
+| ② | crud+search 合并 | ✅ **已提 RFC-0016**（`docs/rfcs/RFC-0016-endpoint-identity-key.md`）。Endpoint identity key 从 `resource` 改为 `(resource, path)`。待人审批准后实施 |
+| ③ | `freeze-fieldlock` / `merge` **不作为 pattern** | ✅ **已落地**（`6fa589dd`）。`registry_test.go` 的 `want` 删去这两项，测试转绿 |
+| ④ | `ACT-*` / `CAP-*` 预留号按 S2a 建议 | ✅ **已落地**。`code-mapping.md` 为唯一权威，S5 引用它而非另选 |
+| ⑤ | spec 条款号统一为 `SPEC-AUTH*` 风格 | ⏳ **未落地，且需先评估**。见下 |
+
+### ⑤ 的评估要点（未派发，待 owner 决定）
+
+`PROC-TRACE-001` 现行是 `spec/06-processing-and-diagnostics.md` §7.1 的**规范条款号**，
+被 `spec/level-1-profile.md`、`spec/level-2-profile.md`、`spec/appendix-a-traceability.md` 引用，
+并由 `internal/conformance/spec_quality_test.go` 断言其出现在 COVERAGE.md 中。
+
+改前缀会**波及这四处**，且 `internal/conformance/spec_quality_test.go` 会失败——该测试
+断言「release clause 出现在规范来源 + COVERAGE.md」。这不是一次纯文本替换。
+
+⚠️ 与诊断码的格式混淆**已经**由 S2a 的锁步测试 `TestNoSpecClauseIsRegistered` 兜住
+（它把 `L1-*`/`L2-*`/`PROC-TRACE-001` 与真诊断码区分开）。所以改前缀属于**整洁性诉求**，
+不是正确性缺陷。
+
+**建议**：若仅为消除视觉混淆，可在码表文档加一句「spec 条款号不在 `SPEC-*` 命名空间内，
+勿与诊断码混淆」，零改动达成目的。若确要改前缀，应作为独立 RFC（连带 spec 修订）。
