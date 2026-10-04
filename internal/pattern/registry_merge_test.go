@@ -494,17 +494,17 @@ func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
 
 type replaceIfPattern struct {
 	staticPattern
-	rule InteractionRule
+	rule PatternInteraction
 }
 
-func (p replaceIfPattern) Interactions(ExpandContext) ([]InteractionRule, error) {
-	return []InteractionRule{p.rule}, nil
+func (p replaceIfPattern) Interactions(ExpandContext) ([]PatternInteraction, error) {
+	return []PatternInteraction{p.rule}, nil
 }
 
 func TestReplaceIfIsGatedUntilRealUseCases(t *testing.T) {
 	dep := replaceIfPattern{
 		staticPattern: staticPattern{name: "freezer", caps: capir.EntityCapabilities{Entity: "Thing"}},
-		rule: InteractionRule{
+		rule: PatternInteraction{
 			ID:    "freezer.replace",
 			On:    InteractionTarget{Capability: "endpoint", Action: "update"},
 			Kind:  "replace_if",

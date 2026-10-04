@@ -15,11 +15,16 @@ type InteractionTarget struct {
 	Action     string
 }
 
-// InteractionRule is a sparse, strong-typed non-monotonic interaction. Patterns
+// PatternInteraction is a sparse, strong-typed non-monotonic interaction. Patterns
 // declare them via the InteractionProvider interface; they are applied after the
 // monotonic merge, before validation. There is no last-writer-wins: guards are
 // ANDed (conjoined).
-type InteractionRule struct {
+//
+// Renamed from InteractionRule on 2026-10-03 per ADR-0001 §9 D-pres-8. This is
+// pattern-to-pattern interaction in the merge algebra; S6a introduces
+// "Interaction Pattern" for cross-slot relations on the presentation side, and
+// the two must not share a name.
+type PatternInteraction struct {
 	ID     string
 	On     InteractionTarget
 	Kind   string // "add_guard"
@@ -33,13 +38,13 @@ type InteractionRule struct {
 // conditional on declared params instead of hardcoded; resolution failures are
 // reported as diagnostics.
 type InteractionProvider interface {
-	Interactions(ctx ExpandContext) ([]InteractionRule, error)
+	Interactions(ctx ExpandContext) ([]PatternInteraction, error)
 }
 
 // ApplyInteractions runs the sparse interaction registry against the merged
 // capabilities. Each add_guard rule attaches (or conjoins) a guard to the named
 // action of the targeted endpoint. replace_if replaces existing guards entirely.
-func ApplyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) error {
+func ApplyInteractions(caps *capir.EntityCapabilities, rules []PatternInteraction) error {
 	for _, rule := range rules {
 		switch rule.Kind {
 		case "add_guard":
@@ -66,7 +71,7 @@ func ApplyInteractions(caps *capir.EntityCapabilities, rules []InteractionRule) 
 	return nil
 }
 
-func addGuard(caps *capir.EntityCapabilities, rule InteractionRule) error {
+func addGuard(caps *capir.EntityCapabilities, rule PatternInteraction) error {
 	found := false
 	for i := range caps.Endpoints {
 		ep := &caps.Endpoints[i]
@@ -121,7 +126,7 @@ func appendContributor(when, contributor string) string {
 // replaceIf swaps out an existing guard for the target action with a new one.
 // This implements compare-and-set semantics: if no guard exists for that action,
 // a new one is created; otherwise, the old expression is replaced entirely.
-func replaceIf(caps *capir.EntityCapabilities, rule InteractionRule) error {
+func replaceIf(caps *capir.EntityCapabilities, rule PatternInteraction) error {
 	found := false
 	for i := range caps.Endpoints {
 		ep := &caps.Endpoints[i]
@@ -171,9 +176,9 @@ func FreezeOnSubmitGuard(lifecycleField, pendingState string) capir.ActionGuard 
 
 // CreateFreezeInteraction builds a replace_if rule for freeze-on-submit.
 // When entity state matches pendingState, update is blocked (expression evaluates to false on attempted change).
-func CreateFreezeInteraction(patternName, lifecycleField, pendingState string) InteractionRule {
+func CreateFreezeInteraction(patternName, lifecycleField, pendingState string) PatternInteraction {
 	guard := FreezeOnSubmitGuard(lifecycleField, pendingState)
-	return InteractionRule{
+	return PatternInteraction{
 		ID:   "freeze_on_submit",
 		On:   InteractionTarget{Pattern: patternName, Capability: "endpoint", Action: "update"},
 		Kind: "replace_if",

@@ -242,7 +242,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 	// Non-monotonic interaction phase: sparse, strong-typed rules declared by
 	// InteractionProvider patterns, applied after the monotonic merge and before
 	// validation. No last-writer-wins; guards are ANDed (see interaction.go).
-	var interactionRules []InteractionRule
+	var interactionRules []PatternInteraction
 	for _, ref := range patterns {
 		if provider, ok := r.byName[ref.Name].(InteractionProvider); ok {
 			rules, err := provider.Interactions(ExpandContext{Entity: entity, Params: ref.Params, Patterns: patterns})

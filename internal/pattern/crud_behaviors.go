@@ -130,7 +130,7 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 
 // Interactions wires the optimistic-lock gate onto update. Conjoined with any
 // other guards so update stays monotonic while the version compare is ANDed.
-func (CrudBehaviorsPattern) Interactions(ctx ExpandContext) ([]InteractionRule, error) {
+func (CrudBehaviorsPattern) Interactions(ctx ExpandContext) ([]PatternInteraction, error) {
 	var cfg crudBehaviorsConfig
 	if err := decodeParams("crud-behaviors", ctx.Params, &cfg); err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func (CrudBehaviorsPattern) Interactions(ctx ExpandContext) ([]InteractionRule, 
 	if !cfg.OptimisticLock {
 		return nil, nil
 	}
-	return []InteractionRule{{
+	return []PatternInteraction{{
 		ID:     "optimistic_lock",
 		On: InteractionTarget{Pattern: "crud-behaviors", Capability: "endpoint", Action: "update"},
 		Kind:   "add_guard",

@@ -373,7 +373,7 @@ func (ApprovalPattern) Requires() []string { return []string{"lifecycle"} }
 // approve/reject remain unguarded. Field name and pending state are derived
 // from the host lifecycle (pending_state defaults to pending_approval when it
 // is a declared state).
-func (ApprovalPattern) Interactions(ctx ExpandContext) ([]InteractionRule, error) {
+func (ApprovalPattern) Interactions(ctx ExpandContext) ([]PatternInteraction, error) {
 	cfg, err := decodeApprovalParams(ctx.Entity.Name, ctx.Params)
 	if err != nil {
 		return nil, err
@@ -393,7 +393,7 @@ func (ApprovalPattern) Interactions(ctx ExpandContext) ([]InteractionRule, error
 		return nil, approvalDiagnostic(ctx.Entity.Name, "PAT-002",
 			"approval freeze requires a resolvable pending state (default pending_approval, or explicit pending_state)")
 	}
-	return []InteractionRule{
+	return []PatternInteraction{
 		{
 			ID:     "approval.freeze-update",
 			On:     InteractionTarget{Capability: "endpoint", Action: "update"},

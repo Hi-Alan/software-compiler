@@ -155,13 +155,13 @@ func guardedActions(cfg *lifecycleConfig) map[string]bool {
 // emitted so that the Target enforces the CEL predicate at runtime on the
 // corresponding action. When multiple guarded transitions share the same action,
 // their guards are conjoined (ANDed) monotonically.
-func (LifecyclePattern) Interactions(ctx ExpandContext) ([]InteractionRule, error) {
+func (LifecyclePattern) Interactions(ctx ExpandContext) ([]PatternInteraction, error) {
 	var cfg lifecycleConfig
 	if err := decodeParams("lifecycle", ctx.Params, &cfg); err != nil {
 		return nil, err
 	}
 
-	rules := make([]InteractionRule, 0, len(cfg.Transitions))
+	rules := make([]PatternInteraction, 0, len(cfg.Transitions))
 	actionGuards := make(map[string]string) // action → combined guard expression
 	actionSources := make(map[string]string) // action → when contributors
 
@@ -181,7 +181,7 @@ func (LifecyclePattern) Interactions(ctx ExpandContext) ([]InteractionRule, erro
 
 	// Combine all guarded actions into interaction rules.
 	for action, expr := range actionGuards {
-		rules = append(rules, InteractionRule{
+		rules = append(rules, PatternInteraction{
 			ID: fmt.Sprintf("lifecycle.guard-%s", strings.ToLower(action)),
 			On: InteractionTarget{Pattern: "lifecycle", Capability: "endpoint", Action: action},
 			Kind: "add_guard",

@@ -731,17 +731,27 @@ UI 可见 = PS 场景 ∧ allowed 中可投影到前端的部分
 
 **后果**：无。这是本 ADR 中唯一一条纯删除的呈现能力。
 
-#### D-pres-8 提议值：`InteractionRule` 改名 `PatternInteraction`
+#### D-pres-8 `InteractionRule` 改名 `PatternInteraction`（✅ 已批准并实施）
 
 **背景**：`InteractionRule` 这个名字在两侧指两个不同概念——Pattern 侧是**能力合并代数**（合并后施加的 guard 合取），呈现侧是**槽位间关系**（`conditional-reveal` / `filter-linkage` 等）。同名会让读 `INTERACTION.md` 的人与读代码的人误以为它们是同一机制。
 
-**决策**：**提议值（待人审）**——父项目 `internal/pattern/interaction.go` 的 `InteractionRule` **改名为 `PatternInteraction`**；「**Interaction Pattern**」这个名字**留给呈现侧**。
+**决策**：**已批准并于 2026-10-03 实施**——父项目 `internal/pattern/interaction.go` 的 `InteractionRule` **改名为 `PatternInteraction`**；「**Interaction Pattern**」这个名字**留给呈现侧**。
 
 **依据**：`00-decisions.md` §8 第 7 条把该改名列为 S0-adr 的决定项。**同名不同义的实证**：`internal/pattern/interaction.go:18-21` 的注释写「InteractionRule is a sparse, strong-typed **non-monotonic interaction**. Patterns declare them via the InteractionProvider interface; they are applied after the monotonic merge, before validation. There is no last-writer-wins: guards are ANDed (conjoined).」——它指 **Pattern 之间的非单调交互**（如 `approval.freeze_on_submit` × `field-security.writable_by` 的 `applyFreezeConjoin`），与呈现侧的「Interaction Pattern」（`conditional-reveal` / `filter-linkage` 等）**是两个不同概念**。
 
+**实施记录**（owner 批准「此刻改名」，早于 S6a）：
+
+| 项 | 内容 |
+|---|---|
+| 提交 | 见 `git log` 中 `refactor(pattern):` 前缀的提交 |
+| 改动文件 | `internal/pattern/` 下 7 个：`interaction.go`、`interaction_test.go`、`registry_merge_test.go`、`crud_behaviors.go`、`registry.go`、`approval.go`、`lifecycle.go` |
+| 改动性质 | **纯符号替换，零行为变化**。未动 `InteractionProvider` / `InteractionTarget` / `ApplyInteractions` / `addGuard` / `replaceIf` / `CreateFreezeInteraction` 的名字 |
+| 命名空间效果 | 呈现侧可安全使用「Interaction Pattern」而不与既有代码冲突 |
+| 溯源 | 类型定义处已加注释说明改名缘由与日期，防止后人误改回 |
+
 **后果**：
-- 改名涉及 `internal/pattern/interaction.go` 的类型、`InteractionProvider` 接口签名（`:36`）、`ApplyInteractions`（`:42`）、`addGuard`（`:69`）、`replaceIf`（`:124`）、`CreateFreezeInteraction`（`:174`）等引用点，以及所有实现该接口的 Pattern。**这是代码改动，本 ADR 不执行**——实施归 **S6a**（呈现侧与 Pattern 侧同时定名）。
-- 若人审否决该改名，同名不同义的歧义将持续存在。**但注意**：`00-decisions.md` §8 第 7 条已经写明「改名为 `PatternInteraction`」，因此本项的实质是**确认而非新决策**。
+- 呈现侧（S6a）可自由采用「Interaction Pattern」命名，无需担心与 Pattern 侧同名。
+- 若后续发现改名反而增加阅读负担，回退成本极低（纯符号替换，反向亦然）。
 
 #### D-pres-9 呈现层 Pattern 用父项目方式
 
@@ -1269,11 +1279,16 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 
 ---
 
-## 15. 两项提议值（待人审）
+## 15. 两项提议值（✅ 均已批准）
 
-以下两项由本 ADR **提出建议值**，但**未最终决定**。人审批准后需回填本节并把 Status 从 `review` 推到 `accepted`。
+以下两项由本 ADR 提出建议值，**owner 已于 2026-10-03 全部批准**。两项均已落地或已排期。
 
-### 15.1 WIRE 码族前缀
+| 项 | 提议值 | 批准状态 | 实施 |
+|---|---|---|---|
+| **15.1 WIRE 码族前缀** | 保留 `WIRE-*` | ✅ **已批准** | 归 S2a 登记命名空间 |
+| **15.2 `InteractionRule` 改名** | `PatternInteraction` | ✅ **已批准** | ✅ **已实施**（见 §9 D-pres-8） |
+
+### 15.1 WIRE 码族前缀（✅ 批准保留 `WIRE-*`）
 
 | 项 | 内容 |
 |---|---|
@@ -1284,17 +1299,19 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 | **决策来源** | `00-decisions.md` §6 第 2 条：「其余 WIRE 码……保留为 DP 码族的子段，**前缀由 S0-adr 决定**」 |
 | **详见** | §7 D-wire-3 |
 
-### 15.2 `InteractionRule` 改名
+### 15.2 `InteractionRule` 改名（✅ 批准 `PatternInteraction`，已实施）
 
 | 项 | 内容 |
 |---|---|
-| **提议值** | **`PatternInteraction`**（采纳推荐） |
-| **现状** | 父项目 `internal/pattern/interaction.go:22` 的 `InteractionRule` 指 **Pattern 之间的非单调交互**（注释：`a sparse, strong-typed non-monotonic interaction… applied after the monotonic merge… guards are ANDed`） |
+| **批准值** | **`PatternInteraction`** |
+| **实施状态** | ✅ **2026-10-03 已完成**（owner 指示「此刻改名」，早于 S6a）。7 个文件、纯符号替换、零行为变化 |
+| **原现状** | 父项目 `internal/pattern/interaction.go:22` 的 `InteractionRule` 指 **Pattern 之间的非单调交互**（注释：`a sparse, strong-typed non-monotonic interaction… applied after the monotonic merge… guards are ANDed`） |
 | **冲突** | 与呈现侧的「**Interaction Pattern**」（`conditional-reveal` / `enable-disable` / `filter-linkage` / `master-selection` 等，`00-decisions.md` §8）**同名不同义** |
 | **理由** | 两者是不同层的概念：Pattern 侧是**能力合并代数**（合并后施加的 guard 合取），呈现侧是**槽位间关系**。同名会让 `INTERACTION.md` 的读者与代码的读者以为它们是同一机制 |
-| **影响面** | 涉及 `interaction.go` 的类型定义、`InteractionProvider` 接口（`:36`）、`ApplyInteractions`（`:42`）、`addGuard`（`:69`）、`replaceIf`（`:124`）、`CreateFreezeInteraction`（`:174`），以及所有实现该接口的 Pattern。**这是代码改动，本 ADR 不执行**——实施归 **S6a** |
+| **实施影响面** | `internal/pattern/` 下 7 个文件：`interaction.go`、`interaction_test.go`、`registry_merge_test.go`、`crud_behaviors.go`、`registry.go`、`approval.go`、`lifecycle.go`。**未动** `InteractionProvider` / `InteractionTarget` / `ApplyInteractions` / `addGuard` / `replaceIf` / `CreateFreezeInteraction` 的标识符 |
+| **一个前提已核实** | 改动时呈现侧**尚无**「Interaction Pattern」实现（`internal/presentation/` 仅 `spec.go` + `spec_test.go`，全仓 grep 零命中）。故本次改名是**为 S6a 预留命名空间**，而非修现存的命名冲突 |
 | **决策来源** | `00-decisions.md` §8 第 7 条已写明「改名为 `PatternInteraction`」——本项的实质是**确认而非新决策** |
-| **详见** | §9 D-pres-8 |
+| **详见** | §9 D-pres-8（含完整实施记录） |
 
 ---
 

@@ -24,7 +24,7 @@ func TestApplyInteractionsReplaceIf(t *testing.T) {
 	}
 
 	// Apply replace_if rule that overrides the update guard
- rules := []pattern.InteractionRule{
+ rules := []pattern.PatternInteraction{
 		{
 			ID:   "test_replace",
 			On:   pattern.InteractionTarget{Pattern: "test", Capability: "endpoint", Action: "update"},
@@ -67,7 +67,7 @@ func TestApplyInteractionsReplaceIfNoExistingGuard(t *testing.T) {
 		},
 	}
 
-	rules := []pattern.InteractionRule{
+	rules := []pattern.PatternInteraction{
 		{
 			ID:   "add_guard_no_existing",
 			On:   pattern.InteractionTarget{Pattern: "test", Capability: "endpoint", Action: "list"},
@@ -114,7 +114,7 @@ func TestApplyInteractionsReplaceIfTargetNotFound(t *testing.T) {
 	}
 
 	// Try to replace_if on non-existent action (update)
-	rules := []pattern.InteractionRule{
+	rules := []pattern.PatternInteraction{
 		{
 			ID:   "invalid_replace",
 			On:   pattern.InteractionTarget{Pattern: "test", Capability: "endpoint", Action: "update"},
@@ -211,7 +211,7 @@ func TestFreezeOnSubmitEndToEnd(t *testing.T) {
 
 	// Step 3: Apply freeze-on-submit interaction (replace_if)
 	freezeRule := pattern.CreateFreezeInteraction("lifecycle", "status", "submitted")
-	rules := []pattern.InteractionRule{freezeRule}
+	rules := []pattern.PatternInteraction{freezeRule}
 
 	err = pattern.ApplyInteractions(capabilities, rules)
 	if err != nil {
@@ -284,7 +284,7 @@ func TestMultiPatternInteractions(t *testing.T) {
 
 	// Now apply a replace_if that would override the optimistic lock
 	pendingGuard := pattern.FreezeOnSubmitGuard("status", "pending_review")
-	replacementRule := pattern.InteractionRule{
+	replacementRule := pattern.PatternInteraction{
 		ID:   "freeze_pending",
 		On:   pattern.InteractionTarget{Pattern: "doc-lifecycle", Capability: "endpoint", Action: "update"},
 		Kind: "replace_if",
@@ -295,7 +295,7 @@ func TestMultiPatternInteractions(t *testing.T) {
 		Source: &trace.SourceRef{Pattern: "doc-lifecycle"},
 	}
 
-	err = pattern.ApplyInteractions(capabilities, []pattern.InteractionRule{replacementRule})
+	err = pattern.ApplyInteractions(capabilities, []pattern.PatternInteraction{replacementRule})
 	if err != nil {
 		t.Fatal(err)
 	}
