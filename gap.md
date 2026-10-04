@@ -89,7 +89,8 @@ MySQL 8、Node 22。
 
 ### 已实现：执行入口
 
-上表的建议实现已落地为 `scripts/acceptance.sh`（镜像定义 `scripts/Dockerfile.acceptance`）。
+上表的建议实现已落地为 `scripts/acceptance.sh`（+ `scripts/lib/acceptance-env.sh`，
+镜像定义 `scripts/Dockerfile.acceptance`）。
 实测与用法见 [`reports/GAP-001-acceptance-runner.md`](docs/planning/integrate-sc-mini/reports/GAP-001-acceptance-runner.md)。
 
 ```bash
@@ -113,17 +114,24 @@ scripts/acceptance.sh --backend-only quote-to-cash
 
 ### 残余缺口（入口建成后被暴露的产物缺陷，非入口问题）
 
-入口一能跑，立刻暴露 3 个此前不可见的缺陷。**它们不属于 GAP-001**，
+入口一能跑，立刻暴露 5 个此前不可见的缺陷。**它们不属于 GAP-001**，
 GAP-001 只负责「让它们可见」，修复各自另立：
 
 | # | 缺陷 | 证据 | 性质 |
 |---|---|---|---|
 | R1 | 生成 Model **无工厂**（`templates/laravel/overlays/model.php.jet:9-13` 无 `HasFactory`，`database/factories/` 只有 `UserFactory`），而 `examples/quote-to-cash/acceptance/GeneratedMasterDetailTest.php:30,42,55` 调 `Quote::factory()` 等 | 实测 `Call to undefined method App\Models\Customer::factory()` | 模板能力缺失 |
 | R2 | `led-erp-full` 的 acceptance `use Tests\Acceptance\AcceptanceRunner`，该 trait 与引擎/方言 checked-in 在 `shared/acceptance/` 但**从未被拷进产物** | 实测 `Trait "Tests\Acceptance\AcceptanceRunner" not found` | 注入缺失（脚本已代为注入，此处记录原始断裂） |
-| R3 | `led-erp` 迁移顺序致 `migrate` 失败：`alter table "partners" add column "deleted_at"` 在建表前执行 | 实测 `SQLSTATE[HY000]: no such table: partners` | 迁移排序缺陷 |
+| R3 | `led-erp` 迁移顺序致 `migrate` 失败：`alter table "partners" add column "deleted_at"` 在建表前执行 | 实测 `SQLSTATE[HY000]: no such table: partners` | 迁移排序缺陷（可能与 GAP-002 同源） |
+| R4 | `led-erp-full` 场景跑不下去：骨架未含 Sanctum（`Call to undefined method App\Models\User::createToken()`），且 `partners.tenant_id` 非空约束无 seeding 满足 | 实测 `RunnerEngine.php:157` 失败清单 | 认证能力 + 多租户 seeding |
+| R5 | `procurement` 数值/金额断言类型不符 | 实测 `Failed asserting that 500 is identical to 50000.0` | 类型投影 |
 
-R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Acceptance\` 才注入）；
-R1、R3 属模板/生成逻辑缺陷，**本任务不改 `templates/`**，故留作残余。
+R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Acceptance\` 才注入），
+注入后 `led-erp-full` 从「3 个用例全致命错误」变为 2 passed / 2 failed——
+即引擎跑起来了，剩下的是 R4 这类真实能力缺口。
+**R1、R3、R4、R5 属模板/生成逻辑缺陷，本任务不改 `templates/` 与 `examples/`，故留作残余。**
+
+按优先级：**R1 最高**——它让 `quote-to-cash` 这条 L2 全套样例永远无法变绿，
+直接卡住 S3d 的闸门；其次 R3（建议与 GAP-002 软删除一并查）。
 
 ### 不修的后果
 
@@ -348,17 +356,22 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 
 | GAP | 关闭日期 | 关闭方式 | 提交 |
 |---|---|---|---|
-| GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` 4 passed / 29 assertions）与前端链路实测通过，退出码 0/1/2 语义逐项验证。**未完全关闭**——`quote-to-cash` 因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）与 R2（前端 `npm run build` 失败）报失败。R1/R2 属**产物缺陷**而非执行入口缺失，另立修复 | 见提交记录 |
+| GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/lib/acceptance-env.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` **4 passed / 29 assertions**，exit 0）与 `crm`/`quote-to-cash` 前端三步实测通过，退出码 0/1/2 语义逐项验证，**skipped 为零**。**未完全关闭**——`quote-to-cash` 后端因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）报失败。R1 属**产物缺陷**而非执行入口缺失，另立修复 | `b40292f`（+ `4480255` 补交 lib） |
 
 ### GAP-001 残余缺口（2026-10-04，部分关闭的原因）
 
 | # | 残余缺口 | 实测证据 | 归口建议 |
 |---|---|---|---|
 | R1 | `GeneratedMasterDetailTest` 调 `Model::factory()`，但 `templates/laravel/overlays/model.php.jet:9-13` 不输出 `use HasFactory`，编译器也不生成实体工厂（`database/factories/` 只有 `UserFactory.php`） | `Call to undefined method App\Models\SalesOrder::factory()`，该文件 3 用例全失败 | S3b 或独立任务。属**语义变更**：要么模板生成工厂，要么改测试不依赖工厂 |
-| R2 | `quote-to-cash` 前端 `npm run build` 失败（`npm ci` 与 `typecheck` 均通过） | `Could not resolve "./components/creditcard-off.js" from node_modules/tdesign-icons-vue-next/esm/index.js` | 未深挖根因，建议独立排查 |
 
 **这正是 GAP-001 的价值**：闸门此前一直是绿的但 blind——R1 那份 master-detail 验收
 从写下来那天起就无法通过，只因没有执行入口而从未暴露。
+
+⚠️ **已撤销的一条误报**：`quote-to-cash` 前端 `npm run build` 曾记为失败
+（`Could not resolve "./components/creditcard-off.js"`），**复验后不成立**——
+环境恢复后 `npm ci` / `typecheck` / `build` 三步全通过。真因是容器运行时
+文件代理退化时 `node_modules` 缺文件，非产物缺陷，故不列入残余缺口。
+教训：**运行时降级期观察到的失败不可直接归因于产物**，须在环境恢复后复验再入档。
 
 ⚠️ 另一处**已修正的事实**：GAP-001 原「建议实现」与 `conformance/level-2/COVERAGE.md`
 都称需要 MySQL 8，实测**不需要**——骨架 `templates/laravel/skeleton/phpunit.xml:26-27`

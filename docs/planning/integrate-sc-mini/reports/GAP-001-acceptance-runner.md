@@ -5,8 +5,9 @@
   + 文档（`conformance/README.md`、`gap.md`）
 - **分支 / worktree**：`integrate/sc-mini` @ `integrate-sc-mini` worktree
 - **触碰 SC / PARENT**：无
-- **结论**：**部分关闭**。执行入口已建立并实测通过 `crm` 全链路；
-  `quote-to-cash` 后端因**既存模板缺陷**（生成模型无工厂）失败，前端 `build` 失败。详见 §4。
+- **结论**：**部分关闭**。执行入口已建立并实测通过；`crm` 双链路 exit 0，
+  `quote-to-cash` 前端三步亦全通过。`quote-to-cash` **后端**因**既存模板缺陷**
+  （生成模型无工厂）失败。详见 §4。
 
 > **证据强度声明（勿越读）**：本文各格结论的证据强度不一，勿把「已实测」当通例：
 >
@@ -18,7 +19,13 @@
 > | `go test ./...` 恰好 2 处基线失败 | **完整实测**（逐名核对） |
 > | 退出码 0 / 1 / 2 语义 | **完整实测**（三项分别验证） |
 > | `quote-to-cash` / `led-erp` / `procurement` 后端失败 | **完整实测**（有具体错误信息） |
-> | **`quote-to-cash` 与 `procurement` 前端** | ⚠️ **未逐条留证**——全量跑时中途取了汇总输出，未留下该两样例前端三步的完整输出。故本文 §3.2 对 `quote-to-cash` 前端 build 失败的记述**待复验**，不应据此下结论 |
+> | `quote-to-cash` 前端三步通过 | **完整实测**（复验后定案，见 §3.2 的 flake 说明） |
+> | `procurement` 前端 | ⚠️ **未逐条留证**——全量跑时中途取了汇总输出。若需引用请先复验 |
+>
+> **一条方法论教训**：容器运行时降级期观察到的失败，**不可直接归因于产物**。
+> `quote-to-cash` 前端曾在 OrbStack 退化时记为 build 失败，环境恢复后复验三步全通过——
+> 真因是宿主↔VM 文件代理异常导致 `node_modules` 缺文件。凡降级期得到的失败结论，
+> 必须在环境恢复后复验再入档。
 
 ---
 
@@ -179,16 +186,28 @@ Stopped
 `GeneratedLevel2Test`（CRUD + lifecycle + ownership/rbac）**通过**；
 失败的是 `GeneratedMasterDetailTest` 的 3 个用例。
 
-**前端链路**：`npm ci` ✅、`npm run typecheck` ✅、`npm run build` ❌
+**前端链路**：✅ **全通过**（`--frontend-only quote-to-cash` 复验实测）
 
 ```
-error during build:
-Could not resolve "./components/creditcard-off.js" from "node_modules/tdesign-icons-vue-next/esm/index.js"
+── 前端链路 — quote-to-cash
+   ✓ npm ci
+   ✓ npm run typecheck
+   ✓ npm run build
+   3 通过,0 失败,0 skipped
 ```
 
-（`crm` 前端用同一份 `package-lock.json` 却能 build 成功，故这是 `quote-to-cash`
-产物触发的问题，不是 lock 文件损坏。**本条的复验状态见文首证据强度表——
-未逐条留证，待复验。**）
+⚠️ 早前一轮曾记为失败（`Could not resolve "./components/creditcard-off.js"` from
+`tdesign-icons-vue-next`）。**复验证明那是 OrbStack 文件共享退化导致的 flake，非产物缺陷**：
+宿主↔VM 代理异常时 `node_modules` 里的文件会缺失/损坏，vite 解析不到图标子模块。
+环境恢复后同一命令三步全通过。**教训**：容器运行时降级期产生的失败不可直接归因于产物，
+须在环境恢复后复验——本条曾被我误标为「待复验」，现已定案。
+
+### 3.3 样例小结
+
+| 样例 | 后端 | 前端 |
+|---|---|---|
+| `crm` | ✅ 4 passed / 29 assertions | ✅ 全通过 |
+| `quote-to-cash` | ❌ 3 failed / 3 passed（缺 Model 工厂，R1） | ✅ 全通过 |
 
 ---
 
@@ -212,15 +231,19 @@ GAP-001 的价值正在于此——闸门是绿的，但一直是瞎的。
 「建立执行入口」的范围，**本任务不改**（`templates/` 与 `examples/*/acceptance/` 均在禁改清单内）。
 建议归 S3b 或独立任务。
 
-### 4.2 `quote-to-cash` 前端 build 失败
+### 4.2 `quote-to-cash` 前端 build 失败 —— **已撤销，非真实缺陷**
 
-`Could not resolve "./components/creditcard-off.js"`。未深挖根因（时间预算），
-如实记录为**失败**而非跳过。
+早前记为失败（`Could not resolve "./components/creditcard-off.js"`），
+**复验后不成立**：环境恢复后同一命令 `npm ci` / `typecheck` / `build` 三步全通过。
+真因是 OrbStack 宿主↔VM 文件代理退化时 `node_modules` 缺文件（见 §3.2）。
+故本条**不计入残余缺口**。
 
-### 4.3 因此 GAP-001 只能记「部分关闭」
+### 4.3 因此 GAP-001 记「部分关闭」
 
-执行入口本身已交付可用（`crm` 双链路 exit 0 实测通过，退出码语义三项全部验证）。
-但 `quote-to-cash` 这条 L2 全套样例**未通过**，故不声称完全关闭。
+执行入口已交付可用：`crm` 与 `quote-to-cash` 的**前端链路全部通过**、
+`crm` 后端链路 exit 0、退出码语义三项全部验证。
+但 `quote-to-cash` **后端**因 R1（模板缺 Model 工厂）未通过——
+即 L2 全套样例的 `GeneratedMasterDetailTest` 仍红，故不声称完全关闭。
 
 ---
 
