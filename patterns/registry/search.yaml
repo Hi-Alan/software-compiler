@@ -256,6 +256,10 @@ requires:
     description: >-
       Host entity MUST have a crud-pattern instance; search extends the list action
       inherited from CRUD. Without a crud base, there is no list endpoint to extend.
+    note: >-
+      Reserved in the code table. Unreachable today, because search.Requires()
+      declares crud and the registry's requires pre-check reports PAT-004 before
+      any Expand runs. This entry documents the intent, not an emitted code.
     diagnostic: PAT-SRCH-002
 
 render_touches:
@@ -426,6 +430,10 @@ diagnostics:
       Host entity does not have a crud-pattern instance. Search requires a CRUD
       base to provide the list action that it extends. Register a crud pattern
       first.
+    note: >-
+      Status reserved in the code table; currently unreachable. search.Requires()
+      declares crud, so the registry's requires pre-check emits PAT-004 before
+      Expand runs. No call site raises this code today.
 
   - code: PAT-SRCH-003
     severity: error

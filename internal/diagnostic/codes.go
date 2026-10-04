@@ -110,7 +110,12 @@ var codeTable = []CodeDef{
 
 	// search Pattern.
 	{Code: "PAT-SRCH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "no searchable fields are available on the host", Status: StatusActive},
-	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host", Status: StatusActive},
+	// PAT-SRCH-002 is unreachable today: search.Requires() returns ["crud"], and
+	// ExpandEntity checks Requires() before calling any Expand (registry.go,
+	// requires pre-check), so a host without crud fails with PAT-004 first. The
+	// hasCrudPattern branch in search.go is therefore dead. This code is reserved
+	// rather than deleted; it activates if the crud precondition is ever relaxed.
+	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host (unreachable: PAT-004 fires first because search.Requires()[\"crud\"])", Status: StatusReserved},
 	{Code: "PAT-SRCH-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter operator set or pagination mode is invalid", Status: StatusActive},
 	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusActive},
 	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search configuration degrades at runtime (see search.yaml)", Status: StatusActive},

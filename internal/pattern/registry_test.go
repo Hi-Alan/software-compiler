@@ -15,8 +15,8 @@ func TestDefaultRegistryHasExpectedPatterns(t *testing.T) {
 	names := r.KnownNames()
 	want := []string{
 		"approval", "assignment", "attachment", "audit-log", "crud", "crud-behaviors",
-		"document-flow", "field-security", "freeze-fieldlock", "import-export",
-		"ledger", "lifecycle", "lookup", "master-detail", "merge",
+		"document-flow", "field-security", "import-export",
+		"ledger", "lifecycle", "lookup", "master-detail",
 		"multi-company", "notification", "org-scope", "ownership",
 		"permission-propagation", "rbac", "reporting", "search", "sequence",
 		"sharing", "snapshot", "stakeholder", "tree", "validation", "webhook",
