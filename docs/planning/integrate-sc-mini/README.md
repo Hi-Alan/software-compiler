@@ -118,6 +118,7 @@ flowchart TD
 | S0-worktree | 已完成，见 [报告](reports/S0-worktree.md) | 不重建环境 |
 | 计划审查修订 | 已完成，见 [首轮报告](reports/plan-revision-2026-10-03.md)及[跨项目修订报告](reports/cross-project-plan-refinement-2026-10-03.md) | 已执行 |
 | T0 | 已完成，见 [报告](reports/T0.md) | 后续任务用 `negative_patch` 声明负例 |
+| S2a | 已完成，见 [报告](reports/S2a.md) + [码映射表](code-mapping.md) | 72 码表 + `scc codes` + 233 码映射。**基线 5→3** |
 | S2b | 已完成，见 [报告](reports/S2b.md) | 首个真实 once 文件由 S5 声明 |
 | S3-0 | 已完成，见 [报告](reports/S3-0-estimate.md) + [裁决记录](reports/S3-0-decisions.md) | — |
 | R2 / F3 缺陷 | 已修复，见 [R2 报告](reports/S2b-r2-soft-delete-fix.md) / [F3 报告](reports/S3-0-f3-determinism-fix.md) | 遗留见 [gap.md](../../../gap.md) |
@@ -148,7 +149,21 @@ S3-0 已裁决（S3-0 已交付并经人审裁决），S0-adr 已交付：
 | 中 | Q4 V1/V2/V3 是否接受建议 · Q8 manifest 覆盖面 · Q11 另 14 个零消费能力 · Q12 D6 Policy 边界 · Q13 GAP-002 软删除是否承诺 |
 | 低 | Q1 GAP-001 措辞统一（lead 已复核**不构成矛盾**，仅统一表述）· Q5/Q6/Q7/Q9/Q10/Q14 |
 
-**可并行派发（不依赖 ADR）**：S2a（诊断码注册表，含 `write_only`/`sensitive` 新码分配）· GAP-001（acceptance 本地入口）· GAP-002（软删除 trait，需先裁决 Q13）。
+**可并行派发（不依赖 ADR）**：GAP-001（acceptance 本地入口）· GAP-002（软删除 trait，需先裁决 Q13）。
+
+### S2a 遗留：5 项待裁决
+
+S2a 已交付，但有 5 项它无法独立完成的事：
+
+| # | 项 | 归属建议 |
+|---|---|---|
+| 1 | **`PAT-ATT-*` vs `PAT-ATTC-*` 第 4 处漂移**：`attachment.yaml:283-423` 声明 `PAT-ATTC-001~004`，`attachment.go` 发 `PAT-ATT-001~003`。锁步测试首次运行即抓到 | S3b（改任一侧都变动可观察输出） |
+| 2 | **crud+search 无法合并**：`merge.go:66` 的 `endpointIndex` 只按 `Resource` 索引，加剧因素是 `crud.go:48` 用 `"/"+path` 而 `:37` 用裸 `path`。⚠️ **目前无生产样例触发**（实测所有 BIR 源无一引用 `search`），但 `search` 是 28 个已注册 Pattern 之一 | S3b（动 CapIR 形状与 goldens） |
+| 3 | **`TestDefaultRegistryHasExpectedPatterns` 归属错配**：ADR §11 D-code-2 写「归 S2a」，但修正需 registry 语义裁决（28 个名字的精确集合），S2a 无法独立完成，故未动 | 改挂 S3b 或明确授权 |
+| 4 | **`ACT-*` / `CAP-*` 边界尚不存在**：父项目 41 个 Pattern 码中 `CAP`/`ACT` 均为 0，映射表已给它们排 20 个号 | S5 启动时确认未被抢占 |
+| 5 | **spec 条款号判据**：`L1-*`/`L2-*`/`PROC-TRACE-001` 是条款号；**`PAT-INV-001`/`PAT-CONFLICT-001` 是真诊断码**（任务书原把它列为需排除，是错的） | 已在码表报告 §5 记录判据与双向守卫测试 |
+
+**基线变化**：5 → 3 处失败（消除 `TestExpandEntity_DuplicatePattern`、`TestExpandEntity_MultiPatternMerge`）。剩余 3 处按名称核对均属既存。`TestExpandEntity_MergesCapabilitiesFromMultiplePatterns` **仍失败，但失败原因已从「fixture 缺 filter_operators」变为准确的「crud+search 无法合并」**——S2a 没有为了变绿而改断言或删 Pattern。
 
 
 ### 已交付机制速查
