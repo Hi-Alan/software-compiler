@@ -117,13 +117,16 @@ scripts/acceptance.sh --backend-only quote-to-cash
 入口一能跑，立刻暴露 5 个此前不可见的缺陷。**它们不属于 GAP-001**，
 GAP-001 只负责「让它们可见」，修复各自另立：
 
+下表五项**全部经本人逐条实跑核对**（`--backend-only <sample>`，报错信息逐字比对），
+非转述他人结论：
+
 | # | 缺陷 | 证据 | 性质 |
 |---|---|---|---|
 | R1 | 生成 Model **无工厂**（`templates/laravel/overlays/model.php.jet:9-13` 无 `HasFactory`，`database/factories/` 只有 `UserFactory`），而 `examples/quote-to-cash/acceptance/GeneratedMasterDetailTest.php:30,42,55` 调 `Quote::factory()` 等 | 实测 `Call to undefined method App\Models\Customer::factory()` | 模板能力缺失 |
 | R2 | `led-erp-full` 的 acceptance `use Tests\Acceptance\AcceptanceRunner`，该 trait 与引擎/方言 checked-in 在 `shared/acceptance/` 但**从未被拷进产物** | 实测 `Trait "Tests\Acceptance\AcceptanceRunner" not found` | 注入缺失（脚本已代为注入，此处记录原始断裂） |
 | R3 | `led-erp` 迁移顺序致 `migrate` 失败：`alter table "partners" add column "deleted_at"` 在建表前执行 | 实测 `SQLSTATE[HY000]: no such table: partners` | 迁移排序缺陷（可能与 GAP-002 同源） |
-| R4 | `led-erp-full` 场景跑不下去：骨架未含 Sanctum（`Call to undefined method App\Models\User::createToken()`），且 `partners.tenant_id` 非空约束无 seeding 满足 | 实测 `RunnerEngine.php:157` 失败清单 | 认证能力 + 多租户 seeding |
-| R5 | `procurement` 数值/金额断言类型不符 | 实测 `Failed asserting that 500 is identical to 50000.0` | 类型投影 |
+| R4 | `led-erp-full` 场景跑不下去：骨架未含 Sanctum（`Call to undefined method App\Models\User::createToken()`），且 `partners.tenant_id` 非空约束无 seeding 满足 | 实测 `2 failed, 2 passed (12 assertions)`，失败清单含 `NOT NULL constraint failed: partners.tenant_id` 与 `createToken()` | 认证能力 + 多租户 seeding |
+| R5 | `procurement` 数值/金额断言类型不符 | 实测 `5 failed, 7 passed (52 assertions)`，含 `Failed asserting that 500 is identical to 500.0` | 类型投影 |
 
 R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Acceptance\` 才注入），
 注入后 `led-erp-full` 从「3 个用例全致命错误」变为 2 passed / 2 failed——
@@ -358,11 +361,11 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 |---|---|---|---|
 | GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/lib/acceptance-env.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` **4 passed / 29 assertions**，exit 0）与 `crm`/`quote-to-cash` 前端三步实测通过，退出码 0/1/2 语义逐项验证，**skipped 为零**。**未完全关闭**——`quote-to-cash` 后端因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）报失败。R1 属**产物缺陷**而非执行入口缺失，另立修复 | `b40292f`（+ `4480255` 补交 lib） |
 
-### GAP-001 残余缺口（2026-10-04，部分关闭的原因）
+### GAP-001 残余缺口
 
-| # | 残余缺口 | 实测证据 | 归口建议 |
-|---|---|---|---|
-| R1 | `GeneratedMasterDetailTest` 调 `Model::factory()`，但 `templates/laravel/overlays/model.php.jet:9-13` 不输出 `use HasFactory`，编译器也不生成实体工厂（`database/factories/` 只有 `UserFactory.php`） | `Call to undefined method App\Models\SalesOrder::factory()`，该文件 3 用例全失败 | S3b 或独立任务。属**语义变更**：要么模板生成工厂，要么改测试不依赖工厂 |
+**唯一表在 GAP-001 正文「残余缺口（入口建成后被暴露的产物缺陷，非入口问题）」**——
+那里的 R1–R5 是逐条实测的，且已由我本人复跑核对（`led-erp` / `led-erp-full` / `procurement`
+三例的报错信息与该表逐字一致）。本节不重复列，避免两处 R 编号打架。
 
 **这正是 GAP-001 的价值**：闸门此前一直是绿的但 blind——R1 那份 master-detail 验收
 从写下来那天起就无法通过，只因没有执行入口而从未暴露。

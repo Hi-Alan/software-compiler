@@ -202,12 +202,27 @@ Stopped
 环境恢复后同一命令三步全通过。**教训**：容器运行时降级期产生的失败不可直接归因于产物，
 须在环境恢复后复验——本条曾被我误标为「待复验」，现已定案。
 
-### 3.3 样例小结
+### 3.3 全部样例小结（后端，均为本人实跑）
 
-| 样例 | 后端 | 前端 |
-|---|---|---|
-| `crm` | ✅ 4 passed / 29 assertions | ✅ 全通过 |
-| `quote-to-cash` | ❌ 3 failed / 3 passed（缺 Model 工厂，R1） | ✅ 全通过 |
+| 样例 | migrate | `artisan test` | 判定 |
+|---|---|---|---|
+| `crm` | ✅ | ✅ **4 passed / 29 assertions** | **通过** |
+| `quote-to-cash` | ✅ | ❌ 3 failed / 3 passed（27 assertions，缺 Model 工厂） | 失败 |
+| `led-erp` | ❌ `no such table: partners` | 未到达 | 失败 |
+| `led-erp-full` | ✅ | ❌ 2 failed / 2 passed（12 assertions） | 失败 |
+| `procurement` | ✅ | ❌ 5 failed / 7 passed（52 assertions） | 失败 |
+
+### 3.4 前端小结
+
+| 样例 | `npm ci` | `typecheck` | `build` |
+|---|---|---|---|
+| `crm` | ✅ | ✅ | ✅ |
+| `quote-to-cash` | ✅ | ✅ | ✅ |
+
+（前端只逐条留证了这两例；其余三例未单独留证，引用前请先复验。）
+
+**skipped 数为 0** —— 环境已补齐，五例后端与两例前端都是真跑的，
+不存在「因为没环境所以跳过」的情况。
 
 ---
 
