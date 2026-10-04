@@ -1,0 +1,39 @@
+# GAP-001 生成应用 acceptance 执行用的 PHP 运行时。
+#
+# 为什么需要自建镜像:生成骨架的 composer.lock 锁定了三个官方 php:8.4-cli
+# 里没有、但运行时真正需要的扩展——
+#   ext-bcmath (carthage-software/cel-php 声明且实际调用)
+#   ext-intl   (php-standard-library/{date-time,locale})
+#   ext-zip    (composer 解包 dist)
+# 外加 composer 本身。官方镜像各缺一半:
+#   php:8.4-cli        有 PHP 8.4,但无 composer/zip/bcmath/intl
+#   composer:2有 composer 与 zip,但 PHP 是 8.5 且无 bcmath/intl
+#   laravelsail/php84-composer  有 PHP 8.4 + composer + bcmath + zip,但无 intl
+# 故由此 Dockerfile 统一,避免脚本里到处 --ignore-platform-req(那会掩盖真实缺扩展)。
+#
+# 刻意不装 MySQL 扩展/pdo_mysql:生成骨架的 phpunit.xml 已固定
+# DB_CONNECTION=sqlite + :memory:,acceptance 测试用 RefreshDatabase,
+# 整条 artisan test 链路不需要 MySQL。
+#
+# 构建:docker build -t scc-acceptance-php:8.4 -f scripts/Dockerfile.acceptance .
+# 脚本会自动构建(若镜像不存在)。
+
+FROM php:8.4-cli
+
+# intl 需要 libicu-dev;zip 需要 libzip-dev;bcmath 无额外系统依赖。
+# 一律用 docker-php-ext-* 官方路径,不手写 phpize。
+# 不要删 conf.d/docker-php-ext-*.ini —— 那些 .ini 正是启用扩展的开关,
+# 删掉等于编了扩展却不加载(`php -m` 里看不到,运行时才炸)。
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libicu-dev libzip-dev; \
+    rm -rf /var/lib/apt/lists/*; \
+    docker-php-ext-install -j"$(nproc)" bcmath intl zip
+
+# composer 二进制从官方 composer 镜像取(不重复实现安装逻辑)。
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_MEMORY_LIMIT=-1
+
+WORKDIR /app

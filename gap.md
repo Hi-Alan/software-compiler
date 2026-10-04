@@ -11,7 +11,9 @@
 
 ## GAP-001：生成应用的 acceptance 测试无自动执行入口
 
-- **状态**：open
+- **状态**：**部分关闭**（2026-10-04）。执行入口已建立并实测通过 `crm`；
+  `quote-to-cash` 的 `GeneratedMasterDetailTest` 因**模板缺 Model 工厂**而失败（见下「残余缺口」）。
+  关闭方式与实测数据见 [`reports/GAP-001-acceptance-runner.md`](docs/planning/integrate-sc-mini/reports/GAP-001-acceptance-runner.md)。
 - **登记日期**：2026-10-03
 - **来源**：S3-0 盘点 D7，经 lead 独立复核确认
 - **裁决**：见 `reports/S3-0-decisions.md` §3.5（裁决为「后续实现」）
@@ -72,6 +74,57 @@ MySQL 8、Node 22。
 注意输出目录**必须在输入目录之外**，否则 `compile.Run` 的 `validateOutputDir`
 会先以 `unsafe output directory` 失败。
 
+> ⚠️ **上表两处环境要求经实测已修正**（2026-10-04，落地时发现）：
+>
+> 1. **不需要 MySQL 8**。骨架 `templates/laravel/skeleton/phpunit.xml:26-27` 已固定
+>    `DB_CONNECTION=sqlite` + `DB_DATABASE=:memory:`，注入测试用 `RefreshDatabase`，
+>    整条 `artisan test` 走内存 SQLite。`migrate --force` 用一个 SQLite 文件库即可
+>    （`AGENTS.md` §7 记的「无 Docker 时用 SQLite」路径）。
+> 2. **「PHP 8.4+」不够**。`composer.lock` 锁定的 `carthage-software/cel-php` 需要
+>    `ext-bcmath`、`php-standard-library/*` 需要 `ext-intl`，而**没有任何官方 PHP 镜像
+>    恰好齐备**（`php:8.4-cli` 无 composer/bcmath/intl/zip；`composer:2` 是 PHP 8.5；
+>    `laravelsail/php84-composer` 缺 intl）。故新增 `scripts/Dockerfile.acceptance`。
+>
+> 另：注入应在 `composer install` **之前**（或直接在容器内做），理由见报告 §6.3。
+
+### 已实现：执行入口
+
+上表的建议实现已落地为 `scripts/acceptance.sh`（镜像定义 `scripts/Dockerfile.acceptance`）。
+实测与用法见 [`reports/GAP-001-acceptance-runner.md`](docs/planning/integrate-sc-mini/reports/GAP-001-acceptance-runner.md)。
+
+```bash
+scripts/acceptance.sh --check-env    # 只做工具预检,打印报告(缺环境时退出码 2)
+scripts/acceptance.sh                # 跑全部带 acceptance 的样例
+scripts/acceptance.sh crm            # 只跑 crm
+scripts/acceptance.sh --backend-only quote-to-cash
+```
+
+退出码：`0` 全通过 · `1` 有失败 · `2` 有 skipped（环境缺失，**未实际执行**）。
+
+三条纪律（勿在后续修改中退化）：
+
+1. **跳过 ≠ 通过。** 环境缺失一律 `skipped` + 退出码 2，绝不静默通过。
+   这是硬要求：`README.md` §3 的 S3d 闸门要求 skipped 为零，
+   一个「永远 skipped 因为没装 php」的脚本满足不了闸门，只会藏问题。
+2. **输出目录与输入目录分离。** 编译产物落在 `mktemp -d` 下，
+   否则 `validateOutputDir` 先以 `unsafe output directory` 失败。
+3. **注入目标是产物内的 `tests/Feature/`**，绝不 `cp` 回 `examples/`——
+   后者是 checked-in 的验收源，被污染就分不清「源」与「产物」。
+
+### 残余缺口（入口建成后被暴露的产物缺陷，非入口问题）
+
+入口一能跑，立刻暴露 3 个此前不可见的缺陷。**它们不属于 GAP-001**，
+GAP-001 只负责「让它们可见」，修复各自另立：
+
+| # | 缺陷 | 证据 | 性质 |
+|---|---|---|---|
+| R1 | 生成 Model **无工厂**（`templates/laravel/overlays/model.php.jet:9-13` 无 `HasFactory`，`database/factories/` 只有 `UserFactory`），而 `examples/quote-to-cash/acceptance/GeneratedMasterDetailTest.php:30,42,55` 调 `Quote::factory()` 等 | 实测 `Call to undefined method App\Models\Customer::factory()` | 模板能力缺失 |
+| R2 | `led-erp-full` 的 acceptance `use Tests\Acceptance\AcceptanceRunner`，该 trait 与引擎/方言 checked-in 在 `shared/acceptance/` 但**从未被拷进产物** | 实测 `Trait "Tests\Acceptance\AcceptanceRunner" not found` | 注入缺失（脚本已代为注入，此处记录原始断裂） |
+| R3 | `led-erp` 迁移顺序致 `migrate` 失败：`alter table "partners" add column "deleted_at"` 在建表前执行 | 实测 `SQLSTATE[HY000]: no such table: partners` | 迁移排序缺陷 |
+
+R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Acceptance\` 才注入）；
+R1、R3 属模板/生成逻辑缺陷，**本任务不改 `templates/`**，故留作残余。
+
 ### 不修的后果
 
 - S3d 的「skipped 为零」闸门形同虚设，切割 v1 管线时无回归防线；
@@ -80,6 +133,8 @@ MySQL 8、Node 22。
 
 ### 相关
 
+- `docs/planning/integrate-sc-mini/reports/GAP-001-acceptance-runner.md` — 交付报告（实测数据）
+- `scripts/acceptance.sh` / `scripts/Dockerfile.acceptance` — 执行入口
 - `reports/S3-0-decisions.md` §3.5 — 裁决记录
 - `reports/S3-0-estimate.md` D7 / R5 — 原始盘点
 - 任务 `T12a` — 承接方
@@ -293,7 +348,26 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 
 | GAP | 关闭日期 | 关闭方式 | 提交 |
 |---|---|---|---|
-| （暂无） | | | |
+| GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` 4 passed / 29 assertions）与前端链路实测通过，退出码 0/1/2 语义逐项验证。**未完全关闭**——`quote-to-cash` 因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）与 R2（前端 `npm run build` 失败）报失败。R1/R2 属**产物缺陷**而非执行入口缺失，另立修复 | 见提交记录 |
+
+### GAP-001 残余缺口（2026-10-04，部分关闭的原因）
+
+| # | 残余缺口 | 实测证据 | 归口建议 |
+|---|---|---|---|
+| R1 | `GeneratedMasterDetailTest` 调 `Model::factory()`，但 `templates/laravel/overlays/model.php.jet:9-13` 不输出 `use HasFactory`，编译器也不生成实体工厂（`database/factories/` 只有 `UserFactory.php`） | `Call to undefined method App\Models\SalesOrder::factory()`，该文件 3 用例全失败 | S3b 或独立任务。属**语义变更**：要么模板生成工厂，要么改测试不依赖工厂 |
+| R2 | `quote-to-cash` 前端 `npm run build` 失败（`npm ci` 与 `typecheck` 均通过） | `Could not resolve "./components/creditcard-off.js" from node_modules/tdesign-icons-vue-next/esm/index.js` | 未深挖根因，建议独立排查 |
+
+**这正是 GAP-001 的价值**：闸门此前一直是绿的但 blind——R1 那份 master-detail 验收
+从写下来那天起就无法通过，只因没有执行入口而从未暴露。
+
+⚠️ 另一处**已修正的事实**：GAP-001 原「建议实现」与 `conformance/level-2/COVERAGE.md`
+都称需要 MySQL 8，实测**不需要**——骨架 `templates/laravel/skeleton/phpunit.xml:26-27`
+已固定 `DB_CONNECTION=sqlite` + `DB_DATABASE=:memory:`，注入测试用 `RefreshDatabase`，
+整条 `artisan test` 走内存 SQLite。见报告 §2.2。
+
+⚠️ 另一处**已修正的事实**：原「建议实现」未提扩展，而实测**没有任何官方 PHP 镜像能直接跑通**
+（`php:8.4-cli` 缺 composer/bcmath/intl/zip；`composer:2` 是 PHP 8.5；`laravelsail/php84-composer` 缺 intl）。
+故新增 `scripts/Dockerfile.acceptance`，见报告 §2.1。
 
 ---
 

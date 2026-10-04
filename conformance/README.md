@@ -114,9 +114,82 @@ conformance.CheckClosedSetCoverage(baseDir, templatesDir, conformance.ClosedSet{
 后续任务引入新闭集时注册到自己的检查里。与 `negative_patch` 的区别：这里的基础样例
 **必须仍能编译**，比的是产物差异而不是诊断码。
 
-## 参考案例
+## 生成应用验收（注入式 acceptance）
 
-完整 Business Model 见 [examples/quote-to-cash/](../examples/quote-to-cash/README.md)。
+本目录的一致性套件只验证**编译器产物**，不验证**产物能否真的跑起来**。
+后者由注入式 acceptance 覆盖：把 `examples/<sample>/acceptance/*.php`
+（checked-in 的验收源）注入到**生成产物的** `tests/Feature/`，再 `php artisan test`。
+
+执行入口是 [`scripts/acceptance.sh`](../scripts/acceptance.sh)（GAP-001 的关闭方式）：
+
+```bash
+scripts/acceptance.sh --check-env          # 只做工具预检并打印报告
+scripts/acceptance.sh                      # 跑全部带 acceptance 的样例
+scripts/acceptance.sh crm                  # 只跑 crm（最小样例）
+scripts/acceptance.sh crm quote-to-cash    # 跑指定样例
+scripts/acceptance.sh --backend-only crm   # 只跑后端链路
+scripts/acceptance.sh --frontend-only crm  # 只跑前端链路
+scripts/acceptance.sh --keep crm           # 保留临时产物（调试）
+```
+
+### 退出码语义（重要）
+
+| 码 | 含义 |
+|---|---|
+| `0` | 全部实际执行且通过 |
+| `1` | 有失败（环境齐备但断言不通过，或链路执行出错） |
+| `2` | 有 **skipped**（环境缺失，链路**未实际执行**） |
+
+**skipped 不是通过。** 脚本在依赖缺失时一律报 `skipped` 并以 `2` 退出，
+绝不静默通过、也不把跳过记作通过。理由：`docs/planning/integrate-sc-mini/README.md` §3
+的切换规则要求 S3d 之前相关 target 必需链路**全部实际执行且 skipped 为零**；
+一个「永远 skipped 因为没装 php」的脚本满足不了那道闸门——它只是把问题藏起来。
+
+### 两条链路
+
+| 链路 | 步骤 |
+|---|---|
+| 后端 | `scc compile` → 注入 acceptance 到 `tests/Feature/`（+ 按需注入 `shared/acceptance/`）→ `composer install` → `php artisan key:generate` → `php artisan migrate --force` → `php artisan test` |
+| 前端 | `npm ci` → `npm run typecheck` → `npm run build` |
+
+注入刻意排在 `composer install` **之前**：此刻产物树全是宿主用户属主，
+`cp` 不会被容器留下的 root 属主文件挡住（容器以 `--user $(id -u):$(id -g)` 运行）。
+
+注入目标是**产物内**的 `tests/Feature/`，绝不 `cp` 回 `examples/`——
+后者是 checked-in 的验收源，被污染就分不清「源」与「产物」。
+部分样例（`led-erp-full`）的测试 `use Tests\Acceptance\AcceptanceRunner`，
+该 trait 与引擎/方言 checked-in 在 `shared/acceptance/` 但从未被拷进产物，
+脚本按需注入（样例用到 `Tests\Acceptance\` 才注入）。
+
+后端走 Docker（默认）或原生 php（`--no-docker`）。容器镜像 `scc-acceptance-php:8.4`
+由 `scripts/Dockerfile.acceptance` 构建，脚本在镜像缺失时自动构建。
+该镜像自带 PHP 8.4 + composer + `bcmath`/`intl`/`zip`——三个扩展都是
+`composer.lock` 锁定依赖的真实要求（`carthage-software/cel-php` 等），
+官方镜像各缺一半，故自建而非在脚本里堆 `--ignore-platform-req`。
+
+**数据库不需要 MySQL。** 生成骨架的 `phpunit.xml` 已固定
+`DB_CONNECTION=sqlite` + `DB_DATABASE=:memory:`，注入的测试用 `RefreshDatabase`，
+所以 `php artisan test` 全程走内存 SQLite。`migrate --force` 显式用一个 SQLite 文件库，
+避免为一个 migrate 引入 MySQL 容器依赖。
+
+### 环境不齐时怎么补
+
+`--check-env` 会打印工具/镜像可用性报告并给出指引。摘要：
+
+- **后端**：`--check-env` 显示「后端链路执行后端: 无」时，任选其一：
+  - 装 Docker 并启动守护进程（`docker info` 能出结果即可，macOS 用 OrbStack / Docker Desktop）；
+    脚本会用 `scc-acceptance-php:8.4` 跑，无需本机装 php。
+  - 装原生 PHP >= 8.4 + Composer，然后加 `--no-docker`
+    （macOS：`brew install php@8.4 composer`，php@8.4 是 keg-only，需 `export PATH="$(brew --prefix php@8.4)/bin:$PATH"`）。
+- **前端**：Node >= 22 + npm（骨架的 `vue-tsc` / `vite` 需要）。
+
+### 当前实测状态
+
+`crm` 后端链路与**全部样例的前端链路**实测通过。四个样例的后端 `php artisan test`
+仍报失败，原因是它们暴露出的**产物缺陷**（模板缺 Model 工厂、迁移排序等），
+不是入口问题——详见 [`gap.md` GAP-001 §残余缺口](../gap.md) 与交付报告。
+
+
 
 - **Business Model：** `examples/quote-to-cash/business.model.yaml`
 - **L1 BIR（可编译）：** `examples/quote-to-cash/business.ir.yaml`（与 level-1 input 同步）
