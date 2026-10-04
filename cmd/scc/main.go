@@ -121,6 +121,8 @@ func main() {
 			fatal("write normalized Business IR: %v", err)
 		}
 		fmt.Printf("normalized %s → %s\n", input, output)
+	case "codes":
+		fmt.Print(diagnostic.CodeTable())
 	case "version":
 		fmt.Printf("scc %s\n", buildinfo.CompilerVersion)
 		fmt.Printf("BM Spec %s, Level %d, BIR %s\n",
@@ -163,6 +165,7 @@ Usage:
   scc normalize [input-dir] [-o output-file]
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...
+  scc codes
   scc version
 
 Flags:
@@ -175,6 +178,7 @@ Examples:
   scc validate examples/crm
   scc normalize examples/crm -o business.ir.normalized.yaml
   scc conformance
+  scc codes
 `, backends, frontends)
 }
 

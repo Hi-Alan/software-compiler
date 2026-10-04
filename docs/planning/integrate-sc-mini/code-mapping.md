@@ -1,0 +1,379 @@
+# S2a 诊断码映射表
+
+- **范围**：[`/Users/edo/Projects/sc-mini`](../sc-mini) `internal/diagnostics/diagnostics.go` 的全部 **233** 个诊断码
+- **所有者**：本表由 S2a 维护，是 sc-mini 233 个码到父项目命名空间的**唯一映射**（`00-decisions.md` §11 第 8 条）
+- **状态**：只写不实现。每一行在引入对应语义的任务里才落地；落地前码号已锁定，不得另选命名空间
+- **核对命令**（必须用这一条，`[A-Z]+-[0-9]{3}` 会把 `PRES-WIRE-*` 截断而漏码）：
+
+  ```bash
+  grep -oE 'Code = "[^"]+"' internal/diagnostics/diagnostics.go | sort -u | wc -l   # => 233
+  ```
+
+## 1. 判定规则
+
+每个码取以下三者之一，不允许留空：
+
+| 处置 | 含义 |
+|---|---|
+| **映射** | 父项目侧有对应码号。可能是父项目**已有**的码（多个 sc-mini 码语义并入一个父项目码），也可能是本表**新分配**的码（新分配之间无碰撞，已校验） |
+| **由构造保证，删除** | 父项目的闭集/类型系统使该条件**不可表达**，检查代码没有存在意义 |
+| **暂不迁移** | 本轮不迁移，标注归属任务；该任务落地时按此表编号 |
+
+**命名空间原则**（`ADR-0001` §11 D-code-4、`00-decisions.md` §10）：
+
+1. 父项目命名空间固定为 `KERN / PAT / EXPR / CAP / ACT / PROC / PRES`（`spec/06` §5.3），加 `WIRE`（`ADR-0001` §15.1 已批准）。本表不引入 `SCM`/`BIR`/`MET`/`REG`/`REL`/`SVC`/`SCP`/`WRN`/`REN`/`CST`/`IR` 前缀。
+2. **`ACT-*` 不接收 sc-mini 的结构类码**（D-code-3）。sc-mini 的 `ACT-001..010` 全部落到 `CAP-*`；`ACT-*` 留给 Action Contract 的合并冲突。
+3. **`WIRE-*` 保留 sc-mini 原编号**（§15.1），不改成 `PROJ-WIRE-*`。
+4. **`MET-*` 全部落到 `PAT-RPT-*`**（父项目已有 `PAT-RPT-001/002/003`）。这是唯一映射，S4 RFC 引用并确认本表；变更须同步本表。
+5. sc-mini `BIR-028`/`BIR-030`（V1 裁决的两层可见性）按父项目 `KERN-*` 字段属性段重新编号为 `KERN-013`/`KERN-014`。
+
+## 2. 统计
+
+| 处置 | 数量 |
+|---|---|
+| 映射 | 214 |
+| 暂不迁移 | 17 |
+| 由构造保证，删除 | 2 |
+| **合计** | **233** |
+
+其中 31 个落到父项目**已有**码（语义并入），183 个为**新分配**码（新分配之间零碰撞）。
+
+## 3. V1 裁决新增的两个码
+
+`reports/S3-0-decisions.md` §3.3 裁决采用 sc-mini 的两层可见性模型（`write_only` / `sensitive`），沿用其三条配套规则。ADR §11 与 `00-decisions.md` §10 只登记了 `PRES-PROJ-005/006` 的预留，**未给这两个码分配号**，本表补齐：
+
+| sc-mini 码 | 语义 | 父项目码 | 状态 |
+|---|---|---|---|
+| `BIR-028` | `write_only` 与 `sensitive` 互斥 | `KERN-013` | reserved |
+| `BIR-030` | `sensitive` 字段却 `required`，写入路径永不满足 | `KERN-014` | reserved |
+
+选 `KERN-013/014` 而非新建前缀的理由：BIR 字段属性校验在父项目由 kernel 承担（现有 `KERN-001..012` 全部是字段/实体属性），这两个条件与 `BIR-016`（类型越出闭集）同类。已在 `internal/diagnostic/codes.go` 以 `reserved` 登记。
+
+## 4. 逐码映射
+
+列含义：**处置**取上表三者之一；**父项目码**为 `—` 表示不产生父项目码；**说明**给出理由或归属任务。
+
+### 4.1 `SCM-*` — 输入装载（4 个）→ `PROC-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `SCM-001` | error | YAML or JSON decode failed | 映射 | `PROC-004` | YAML/JSON 解码失败 |
+| `SCM-002` | error | input declares a key the schema does not know (strict decoding) | 映射 | `PROC-004` | strict decoding 遇到未知键 |
+| `SCM-003` | error | required input file is missing | 映射 | `PROC-005` | 缺少必需的输入文件 |
+| `SCM-004` | error | spec version is not supported by this compiler | 映射 | `PROC-001` | spec 版本不受支持 |
+
+### 4.2 `BIR-*` — Business IR 结构（29 个）→ `KERN-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `BIR-001` | error | app.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | app.name 标识符合法性 |
+| `BIR-002` | error | app.title is empty | 映射 | `KERN-007` | app.title 缺失/为空 |
+| `BIR-003` | error | app.module is empty (generated Go module path is required) | 暂不迁移 | `—` | S3a：app.module 是 sc-mini 生成 Go module 的要求；父项目不产出 Go module，无对应字段 |
+| `BIR-010` | error | entity name does not match ^[A-Z][A-Za-z0-9]*$ | 映射 | `KERN-006` | entity name 标识符合法性 |
+| `BIR-011` | error | duplicate entity name | 映射 | `KERN-001` | 重复 entity 名 |
+| `BIR-012` | error | entity declares no fields | 映射 | `KERN-007` | entity 无字段 |
+| `BIR-013` | error | entity role is not one of business|catalog | 映射 | `KERN-015` | entity role 不在闭集 |
+| `BIR-014` | error | duplicate field name within an entity | 映射 | `KERN-002` | 实体内重复字段名 |
+| `BIR-015` | error | field name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | field name 标识符合法性 |
+| `BIR-016` | error | field type is outside the closed type set | 映射 | `KERN-009` | 字段类型越出闭集 |
+| `BIR-017` | error | enum field declares no values | 映射 | `KERN-004` | enum 无取值 |
+| `BIR-018` | error | non-enum field declares values | 映射 | `KERN-004` | 非 enum 却声明取值 |
+| `BIR-019` | error | reference field declares no target | 映射 | `KERN-003` | reference 缺 target |
+| `BIR-020` | error | non-reference field declares a target | 映射 | `KERN-009` | 非 reference 却声明 target |
+| `BIR-021` | error | reference target is not a declared entity | 映射 | `KERN-016` | reference target 非已声明实体 |
+| `BIR-022` | error | reveal_field is not a sibling string field on the same entity | 映射 | `KERN-017` | reveal_field 非同实体兄弟 string 字段 |
+| `BIR-023` | error | max_length set on a non-text field | 映射 | `KERN-018` | max_length 落在非文本字段 |
+| `BIR-024` | error | default value does not belong to the field's enum values | 映射 | `KERN-019` | default 不属 enum 取值 |
+| `BIR-025` | error | field name shadows a system field (id/created_at/updated_at) | 映射 | `KERN-020` | 字段名遮蔽系统字段 |
+| `BIR-026` | error | entity declares no patterns | 映射 | `KERN-007` | entity 未声明 pattern |
+| `BIR-027` | error | document declares no entities | 映射 | `KERN-007` | 文档未声明 entity |
+| `BIR-028` | error | field declares both write_only and sensitive (mutually exclusive) | 映射 | `KERN-013` | write_only 与 sensitive 互斥（V1 裁决新增） |
+| `BIR-029` | error | field declares readable_by, which is reserved for R3 and not implemented | 暂不迁移 | `—` | S1：readable_by 保留给 R3；父项目以运行时授权过滤替代，见 00-decisions §11 |
+| `BIR-030` | error | sensitive field is required, but the write path can never supply it | 映射 | `KERN-014` | sensitive 字段却 required（V1 裁决新增） |
+| `BIR-031` | error | a service export column names a write_only/sensitive field | 映射 | `KERN-021` | service 导出列引用 write_only/sensitive 字段 |
+| `BIR-032` | error | a service filter targets a sensitive field | 映射 | `KERN-022` | service 过滤命中 sensitive 字段 |
+| `BIR-033` | error | field name i18n is reserved for the entity JSON payload column | 映射 | `KERN-023` | 字段名 i18n 为系统保留 |
+| `BIR-034` | error | i18n: true is only allowed on string or text fields | 映射 | `KERN-024` | i18n:true 落在非 string/text 字段 |
+| `BIR-035` | error | default_i18n must not include the source locale | 映射 | `KERN-025` | default_i18n 含源 locale |
+
+### 4.3 `REL-*` — 关系声明（11 个）→ `KERN-REL-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `REL-001` | error | relation.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | relation name 标识符合法性 |
+| `REL-002` | error | duplicate relation name | 映射 | `KERN-REL-002` | 重复 relation 名 |
+| `REL-003` | error | relation.via does not resolve to <Entity>.<field> | 映射 | `KERN-REL-003` | relation.via 不解析为 <Entity>.<field> |
+| `REL-004` | error | relation.via points at a field that is not of type reference | 映射 | `KERN-REL-004` | relation.via 指向非 reference 字段 |
+| `REL-005` | error | relation strength is not one of lookup|master_detail | 映射 | `KERN-REL-005` | relation strength 不在闭集 |
+| `REL-006` | error | relation on_delete is not one of restrict|set_null|cascade | 映射 | `KERN-REL-006` | relation on_delete 不在闭集 |
+| `REL-007` | error | relation on_delete is not legal for the declared strength | 映射 | `KERN-REL-001` | on_delete 与 strength 不合法组合（父项目已有） |
+| `REL-008` | error | two relations anchor the same field | 映射 | `KERN-REL-007` | 两个 relation 锚定同一字段 |
+| `REL-009` | error | relation inverse name collides with another relation | 映射 | `KERN-REL-008` | inverse 名与另一 relation 冲突 |
+| `REL-010` | error | relation.inverse.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | inverse name 标识符合法性 |
+| `REL-011` | error | on_delete: set_null requires an optional (non-required) field | 映射 | `KERN-REL-009` | set_null 要求 optional 字段 |
+
+### 4.4 `CST-*` — 约束规则（15 个）→ `PAT-VAL-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `CST-001` | error | constraint.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `PAT-VAL-005` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-002` | error | duplicate constraint name within an entity | 映射 | `PAT-VAL-006` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-003` | error | constraint.kind is not one of validation|invariant|precondition | 映射 | `PAT-VAL-007` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-004` | error | constraint.when.field does not resolve on the entity | 映射 | `PAT-VAL-008` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-005` | error | constraint.then.field does not resolve on the entity | 映射 | `PAT-VAL-009` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-006` | error | constraint.when.op is outside the closed predicate set | 映射 | `PAT-VAL-010` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-007` | error | constraint.then.op is outside the closed consequence set | 映射 | `PAT-VAL-011` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-008` | error | constraint.when/then refer to the same field (self-referential rule) | 映射 | `PAT-VAL-012` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-009` | error | constraint.message is empty | 映射 | `PAT-VAL-013` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-010` | error | equals/one_of predicate declares no values | 映射 | `PAT-VAL-014` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-011` | error | precondition.on references unknown action | 映射 | `PAT-VAL-015` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-012` | error | precondition.require is invalid | 映射 | `PAT-VAL-016` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-013` | error | an ordering then.op needs other_field, but it is missing or names then.field itself | 映射 | `PAT-VAL-017` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-014` | error | constraint.then.other_field does not resolve on the entity | 映射 | `PAT-VAL-018` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+| `CST-015` | error | a field-vs-field ordering's two operands differ in declared type, or that type is not orderable | 映射 | `PAT-VAL-019` | 约束声明校验，前置/后置谓词按 00-decisions §8 归 validation Pattern |
+
+### 4.5 `PAT-*` — Pattern 装载（7 个）→ `PAT-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `PAT-001` | error | pattern name is not present in the pattern registry | 映射 | `PAT-001` | pattern 未注册（父项目同义） |
+| `PAT-002` | error | pattern params are not well formed for that pattern | 映射 | `PAT-002` | params 格式错（父项目同义） |
+| `PAT-003` | error | pattern host requirements are not satisfied | 映射 | `PAT-003` | 宿主前置不满足（父项目同义） |
+| `PAT-004` | error | the same pattern is instantiated twice on one host | 映射 | `PAT-005` | 同一 host 重复实例化 → 父项目 PAT-005=duplicate |
+| `PAT-005` | error | a required companion pattern is missing on the host | 映射 | `PAT-004` | 缺少必需的配套 pattern → 父项目 PAT-004 |
+| `PAT-006` | error | a presentation-layer pattern cannot be applied to a business entity | 映射 | `PAT-021` | 业务层 pattern 不得作用于呈现视图 |
+| `PAT-007` | warning | lookup display_field is missing; the display column is being guessed | 映射 | `PAT-022` | lookup display_field 缺失（warning） |
+
+### 4.6 `REG-*` — registry 自校验（12 个）→ `PAT-REG-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `REG-001` | error | registry file name does not match the pattern name it declares | 映射 | `PAT-REG-001` | pattern registry 声明自校验 |
+| `REG-002` | error | pattern layer is not one of business|presentation | 映射 | `PAT-REG-002` | pattern registry 声明自校验 |
+| `REG-003` | error | pattern anchor is not one of entity|view | 映射 | `PAT-REG-003` | pattern registry 声明自校验 |
+| `REG-004` | error | param spec type is outside the closed set | 映射 | `PAT-REG-004` | pattern registry 声明自校验 |
+| `REG-005` | error | param default does not match its declared type or enum | 映射 | `PAT-REG-005` | pattern registry 声明自校验 |
+| `REG-006` | error | render_touches.actions names an action outside the closed set | 映射 | `PAT-REG-006` | pattern registry 声明自校验 |
+| `REG-007` | error | render_touches.endpoint_style is not one of rest_resource|aggregate|service | 映射 | `PAT-REG-007` | pattern registry 声明自校验 |
+| `REG-008` | error | duplicate pattern name | 映射 | `PAT-REG-008` | pattern registry 声明自校验 |
+| `REG-009` | error | pattern layer and anchor disagree | 映射 | `PAT-REG-009` | pattern registry 声明自校验 |
+| `REG-010` | error | requirement op is outside the closed set | 映射 | `PAT-REG-010` | pattern registry 声明自校验 |
+| `REG-011` | error | requirement op needs context (document/entity/view) the invocation does not carry | 映射 | `PAT-REG-011` | pattern registry 声明自校验 |
+| `REG-012` | error | render_touches.frontend_blocks names a block kind that has no block spec | 映射 | `PAT-REG-012` | pattern registry 声明自校验 |
+
+### 4.7 `ACT-*` — action 声明（10 个）→ `CAP-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `ACT-001` | error | action.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `CAP-001` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-002` | error | duplicate action name | 映射 | `CAP-002` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-003` | error | action.kind is outside the closed set list|get|create|update|delete|export|command | 映射 | `CAP-003` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-004` | error | action.entity is not a declared entity | 映射 | `CAP-004` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-005` | error | export or command action declares no service | 映射 | `CAP-005` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-006` | error | non-export/command action declares a service | 映射 | `CAP-006` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-007` | error | action is not covered by any pattern or service on its entity | 映射 | `CAP-007` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-008` | error | a list action's filter/sort field does not resolve, or its type is outside the filter whitelist | 映射 | `CAP-008` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-009` | error | an entity declares a second list action | 映射 | `CAP-009` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-010` | error | action service kind mismatch | 映射 | `CAP-010` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+
+### 4.8 `SVC-*` — declared service（10 个）→ `CAP-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `SVC-001` | error | service.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `CAP-011` | declared service 声明校验 |
+| `SVC-002` | error | duplicate service name | 映射 | `CAP-012` | declared service 声明校验 |
+| `SVC-003` | error | service.kind is not supported | 映射 | `CAP-013` | declared service 声明校验 |
+| `SVC-004` | error | service.entity is not a declared entity | 映射 | `CAP-014` | declared service 声明校验 |
+| `SVC-005` | error | service column does not resolve to a field on its entity | 映射 | `CAP-015` | declared service 声明校验 |
+| `SVC-006` | error | service filter does not resolve to a field on its entity | 映射 | `CAP-016` | declared service 声明校验 |
+| `SVC-007` | error | service.implementation must be handwritten | 映射 | `CAP-017` | declared service 声明校验 |
+| `SVC-008` | error | action references an undeclared service | 映射 | `CAP-018` | declared service 声明校验 |
+| `SVC-009` | error | command service param or export-only field is invalid | 映射 | `CAP-019` | declared service 声明校验 |
+| `SVC-010` | error | duplicate command param name | 映射 | `CAP-020` | declared service 声明校验 |
+
+### 4.9 `MET-*` — 指标与维度（26 个）→ `PAT-RPT-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `MET-001` | error | metrics.ranges is empty while metrics.items is declared | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-002` | error | metrics.items is empty while metrics.ranges is declared | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-003` | error | range.name does not match ^[a-z][a-z0-9_]*$ | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-004` | error | duplicate range name | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-005` | error | range.period is outside the closed set day|week|month|year|all | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-006` | error | range.kind is not one of calendar|rolling | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-007` | error | rolling range declares a non-positive window_days | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-008` | error | metric.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `PAT-RPT-004` | metric name 标识符合法性 |
+| `MET-009` | error | duplicate metric name | 映射 | `PAT-RPT-005` | 重复 metric 名 |
+| `MET-010` | error | metric.entity is not a declared entity | 映射 | `PAT-RPT-006` | metric.entity 非已声明实体 |
+| `MET-011` | error | metric.agg is outside the closed set count|count_distinct|sum|avg|min|max | 映射 | `PAT-RPT-003` | agg 越出闭集（父项目已有 unsupported_aggregation） |
+| `MET-012` | error | aggregating metric declares no field | 映射 | `PAT-RPT-007` | 聚合型 metric 未声明 field |
+| `MET-013` | error | metric.field does not resolve to a field on its entity | 映射 | `PAT-RPT-001` | metric.field 不解析（父项目已有 undefined field） |
+| `MET-014` | error | metric.date_field does not resolve to a date/datetime field | 映射 | `PAT-RPT-008` | date_field 不解析到日期字段 |
+| `MET-015` | error | count_distinct is only meaningful on reference or enum fields | 映射 | `PAT-RPT-009` | count_distinct 仅对 reference/enum 有意义 |
+| `MET-016` | error | sum/avg require a numeric field | 映射 | `PAT-RPT-010` | sum/avg 要求数值字段 |
+| `MET-017` | error | range.offset is declared on period all, which has no edge to shift | 由构造保证，删除 | `—` | 父项目 reporting Pattern 的闭集里没有 period/offset 组合，`offset` on `period: all` 不可表达（S4 闭集即构造保证） |
+| `MET-018` | error | kind rolling is combined with range.offset | 由构造保证，删除 | `—` | 同上：`kind: rolling` 与 `offset` 的互斥不可表达 |
+| `MET-019` | error | metric.filter declaration is invalid (op outside the allowed subset, field not resolvable, or values missing) | 映射 | `PAT-RPT-011` | metric.filter 声明非法 |
+| `MET-020` | error | dimension or breakdown name does not match ^[a-z][a-z0-9_]*$ or duplicates another | 映射 | `PAT-RPT-012` | dimension/breakdown 名非法或重复 |
+| `MET-021` | error | dimension.entity is not a declared entity, or dimension.field/via does not resolve | 映射 | `PAT-RPT-002` | dimension 字段不在宿主实体上（父项目已有） |
+| `MET-022` | error | dimension.bucket is invalid or used on a non-temporal field | 映射 | `PAT-RPT-013` | dimension.bucket 非法或用于非时间字段 |
+| `MET-023` | error | breakdown.metric is not declared in metrics.items | 映射 | `PAT-RPT-014` | breakdown.metric 未声明 |
+| `MET-024` | error | breakdown.group_by is not declared in metrics.dimensions | 映射 | `PAT-RPT-015` | breakdown.group_by 未声明 |
+| `MET-025` | error | a breakdown's dimension and metric are declared on different entities | 映射 | `PAT-RPT-016` | breakdown 的 dimension 与 metric 跨实体 |
+| `MET-026` | error | dimension field type is not supported for grouping without via or bucket | 映射 | `PAT-RPT-017` | dimension 字段类型不支持无 via/bucket 的分组 |
+
+### 4.10 `SCP-*` — 命名切片（8 个）→ 暂不迁移
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `SCP-001` | error | scope.name does not match ^[a-z][a-z0-9_]*$ | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-002` | error | duplicate scope name within an entity | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-003` | error | scope declares neither all nor range | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-004` | error | service scope references unknown scope | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-005` | error | scope range field is invalid | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-006` | error | scope range.from must reference metrics.ranges | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-007` | error | scope predicate is invalid | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+| `SCP-008` | error | entity scope declares only a time range; put windows on services[].scope.range and row filters in scope.all | 暂不迁移 | `—` | S3d：命名切片（scope）放 search saved_views 还是 lifecycle state 由 RFC 决定，见 00-decisions §7 |
+
+### 4.11 `WIRE-*` — 线缆形状（13 个）→ `WIRE-*`（保留前缀）
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `WIRE-001` | error | wire contract source has no matching backend route | 映射 | `WIRE-001` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-002` | error | list view row_fields missing required carry or column wire key | 映射 | `WIRE-002` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-003` | error | a read-shape key is not on the backend entity JSON shape (key-set closure) | 映射 | `WIRE-003` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-004` | error | form view input_fields disagree with the page or GET response shape | 映射 | `WIRE-004` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-005` | error | one view's stat-bar blocks disagree on endpoint, ranges or metrics | 映射 | `WIRE-005` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-006` | error | wire contract source response type is not a generated shape | 映射 | `WIRE-006` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-007` | error | a wire contract list source's query keys fall outside the declared BIR whitelist | 映射 | `WIRE-007` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-008` | error | one view declares more than one stat-bar | 映射 | `WIRE-008` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-009` | error | a projected breakdown has no generated route/response, or disagrees with the backend | 映射 | `WIRE-009` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-010` | error | a block's breakdown is missing from the wire contract, or it carries an orphaned one | 映射 | `WIRE-010` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-011` | error | a block kind declared in render_touches has no frontend lowering case (compiler bug) | 映射 | `WIRE-011` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-012` | error | rendered SQL shape disagrees with QueryPlan / analytics.json (compiler bug) | 映射 | `WIRE-012` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-013` | error | rendered SQL JOIN / GROUP BY disagrees with QueryPlan (compiler bug) | 映射 | `WIRE-013` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+
+### 4.12 `PRES-*` — 呈现层（66 个）→ `PRES-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `PRES-001` | error | presentation spec declares an unknown key (strict decoding) | 映射 | `PRES-001` | 呈现 spec 未知键（父项目同义） |
+| `PRES-002` | error | view.id is duplicated | 映射 | `PRES-001` | view.id 重复 → 父项目 PRES-001 已覆盖 duplicate-view |
+| `PRES-003` | error | view.entity is not a declared entity | 映射 | `PRES-002` | view.entity 非已声明实体 → 父项目 PRES-002 已覆盖 wrong-entity |
+| `PRES-004` | error | view.kind is not one of list|form | 映射 | `PRES-004` | 呈现层检查，S6a 落地 |
+| `PRES-005` | error | an entity declares two list views | 映射 | `PRES-005` | 呈现层检查，S6a 落地 |
+| `PRES-006` | error | a form view is missing its mode (create|edit) | 映射 | `PRES-006` | 呈现层检查，S6a 落地 |
+| `PRES-007` | error | view column/field does not resolve on the entity | 映射 | `PRES-007` | 呈现层检查，S6a 落地 |
+| `PRES-008` | error | compose column quotes a field that does not resolve | 映射 | `PRES-008` | 呈现层检查，S6a 落地 |
+| `PRES-009` | error | layout block kind is not registered | 映射 | `PRES-009` | 呈现层检查，S4 落地 |
+| `PRES-010` | error | layout block references an undeclared metric range | 映射 | `PRES-010` | 呈现层检查，S4 落地 |
+| `PRES-011` | error | layout block references an undeclared metric | 映射 | `PRES-011` | 呈现层检查，S4 落地 |
+| `PRES-012` | error | layout block source is not a declared metric source | 映射 | `PRES-012` | 呈现层检查，S4 落地 |
+| `PRES-013` | error | interaction binding references an undeclared constraint | 映射 | `PRES-013` | 呈现层检查，S6a 落地 |
+| `PRES-015` | error | interaction binding is not hosted by a form view | 映射 | `PRES-015` | 呈现层检查，S6a 落地 |
+| `PRES-016` | error | view action is not declared for that entity in the BIR actions block | 映射 | `PRES-016` | 呈现层检查，S6a 落地 |
+| `PRES-017` | error | view path is empty or not absolute | 映射 | `PRES-017` | 呈现层检查，S6a 落地 |
+| `PRES-018` | error | layout block position is not one of top|bottom|sidebar | 映射 | `PRES-018` | 呈现层检查，S6a 落地 |
+| `PRES-019` | error | layout may only be applied to a list view | 映射 | `PRES-019` | 呈现层检查，S6a 落地 |
+| `PRES-020` | error | entity hosts no pattern contributing the view page kind | 映射 | `PRES-020` | 呈现层检查，S6a 落地 |
+| `PRES-022` | error | column emphasis is outside the closed set | 映射 | `PRES-022` | 呈现层检查，S6a 落地 |
+| `PRES-023` | error | a business-layer pattern cannot be applied to a presentation view | 映射 | `PRES-023` | 呈现层检查，S6a 落地 |
+| `PRES-024` | error | an interaction shell cannot project a non-validation rule | 映射 | `PRES-024` | 呈现层检查，S6a 落地 |
+| `PRES-025` | error | view action mapping missing action name | 映射 | `PRES-025` | 呈现层检查，S6a 落地 |
+| `PRES-026` | error | duplicate action appearance or missing label | 映射 | `PRES-026` | 呈现层检查，S6a 落地 |
+| `PRES-027` | error | bind.set references unknown scope | 映射 | `PRES-027` | 呈现层检查，S6a 落地 |
+| `PRES-028` | error | bind.range references unknown metrics range | 映射 | `PRES-028` | 呈现层检查，S6a 落地 |
+| `PRES-029` | error | a detail view declares an action that is not the list action | 映射 | `PRES-029` | 呈现层检查，S3a 落地 |
+| `PRES-030` | error | a block does not match its registered kind spec (unknown key, missing required parameter, or wrongly typed value) | 映射 | `PRES-030` | 呈现层检查，S4 落地 |
+| `PRES-031` | error | show_share is set on a block whose breakdown aggregates a non-additive metric | 映射 | `PRES-031` | 呈现层检查，S4 落地 |
+| `PRES-032` | error | a filter-bar names a field the entity's list action does not declare as a filter | 映射 | `PRES-032` | 呈现层检查，S4 落地 |
+| `PRES-033` | error | analysis query id / measure name / dimension name is illegal or duplicated | 映射 | `PRES-033` | 呈现层检查，S7a 落地 |
+| `PRES-034` | error | analysis query.entity is not a declared entity | 映射 | `PRES-034` | 呈现层检查，S7a 落地 |
+| `PRES-035` | error | analysis dimension or measure field does not resolve on the query entity | 映射 | `PRES-035` | 呈现层检查，S7a 落地 |
+| `PRES-036` | error | analysis agg is outside the closed set or illegal for the field type | 映射 | `PRES-036` | 呈现层检查，S7a 落地 |
+| `PRES-037` | error | analysis measure filter op/predicate is invalid | 映射 | `PRES-037` | 呈现层检查，S7a 落地 |
+| `PRES-038` | error | analysis window combination is illegal (period all×offset or rolling×offset) | 映射 | `PRES-038` | 呈现层检查，S7a 落地 |
+| `PRES-039` | error | analysis date_field does not resolve to a date/datetime field | 映射 | `PRES-039` | 呈现层检查，S7a 落地 |
+| `PRES-040` | error | analysis order key is not in the result columns, or limit < 1 | 映射 | `PRES-040` | 呈现层检查，S7a 落地 |
+| `PRES-041` | error | analysis spec declares no queries | 映射 | `PRES-041` | 呈现层检查，S7a 落地 |
+| `PRES-042` | error | analysis via is not a resolvable reference field on the query entity | 映射 | `PRES-042` | 呈现层检查，S7a 落地 |
+| `PRES-043` | error | analysis via target field does not resolve or is not groupable | 映射 | `PRES-043` | 呈现层检查，S7a 落地 |
+| `PRES-044` | error | analysis bucket is invalid or used on a non-temporal field | 映射 | `PRES-044` | 呈现层检查，S7a 落地 |
+| `PRES-045` | error | analysis bucket requires a bounded window | 映射 | `PRES-045` | 呈现层检查，S7a 落地 |
+| `PRES-046` | error | analysis compare or dimension combination is illegal | 映射 | `PRES-046` | 呈现层检查，S7a 落地 |
+| `PRES-047` | error | analysis via chain declares more hops than the depth cap allows | 映射 | `PRES-047` | 呈现层检查，S7a 落地 |
+| `PRES-048` | error | an interaction shell binds a field-vs-field ordering rule, which no control state can present | 映射 | `PRES-048` | 呈现层检查，S7a 落地 |
+| `PRES-049` | error | command position is incompatible with param from | 映射 | `PRES-049` | 呈现层检查，S7a 落地 |
+| `PRES-050` | error | command position is outside row|toolbar|page | 映射 | `PRES-050` | 呈现层检查，S6a 落地 |
+| `PRES-051` | error | layout mode or arrange is outside the closed set | 映射 | `PRES-051` | 呈现层检查，S6a 落地 |
+| `PRES-052` | error | layout slot name is invalid for the chosen mode | 映射 | `PRES-052` | 呈现层检查，S6a 落地 |
+| `PRES-053` | error | layout must declare exactly one $main marker | 映射 | `PRES-053` | 呈现层检查，S6a 落地 |
+| `PRES-054` | error | layout tree exceeds max depth or uses a non-nestable mode | 映射 | `PRES-054` | 呈现层检查，S6a 落地 |
+| `PRES-055` | error | layout mixes mode+slots with legacy blocks | 映射 | `PRES-055` | 呈现层检查，S6a 落地 |
+| `PRES-056` | error | command overlay.kind is outside modal|drawer | 映射 | `PRES-056` | 呈现层检查，S6a 落地 |
+| `PRES-057` | error | command overlay.side is invalid or used on modal | 映射 | `PRES-057` | 呈现层检查，S6a 落地 |
+| `PRES-058` | error | related-list relation is not an inverse on this entity or lacks inverse declaration | 映射 | `PRES-058` | 呈现层检查，S6a 落地 |
+| `PRES-059` | error | a dashboard view declares columns, fields, search, or mode | 映射 | `PRES-059` | 呈现层检查，S3a 落地 |
+| `PRES-060` | error | presentation pattern validates but has no frontend lowering path | 映射 | `PRES-060` | 呈现层检查，S6a 落地 |
+| `PRES-061` | error | analysis requires correlate fields do not match | 映射 | `PRES-061` | 呈现层检查，S7a 落地 |
+| `PRES-062` | error | analysis requires date_field is not temporal | 映射 | `PRES-062` | 呈现层检查，S7a 落地 |
+| `PRES-063` | error | analysis requires window is illegal or needs a bounded query window | 映射 | `PRES-063` | 呈现层检查，S7a 落地 |
+| `PRES-064` | error | analysis measure per is illegal for this query shape | 映射 | `PRES-064` | 呈现层检查，S7a 落地 |
+| `PRES-065` | error | analysis requires link is illegal or conflicts with window inherit | 映射 | `PRES-065` | 呈现层检查，S7a 落地 |
+| `PRES-066` | error | analysis measure duration is illegal | 映射 | `PRES-066` | 呈现层检查，S7a 落地 |
+| `PRES-068` | error | analysis measure duration conflicts with per or filter | 映射 | `PRES-068` | 呈现层检查，S7a 落地 |
+| `PRES-069` | error | analytics publish query is missing, duplicate, generated, or not in contract | 映射 | `PRES-069` | 呈现层检查，S7a 落地 |
+
+### 4.13 `PRES-WIRE-*` — 呈现消费隐藏字段（2 个）→ `WIRE-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `PRES-WIRE-001` | error | presentation consumes a write_only/sensitive field | 映射 | `WIRE-014` | 呈现消费 write_only/sensitive 字段；归 WIRE 段并在 S2b 落地 |
+| `PRES-WIRE-002` | error | an interaction shell's rule reads or writes a hidden field | 映射 | `WIRE-015` | 交互壳读写隐藏字段 |
+
+### 4.14 `WRN-*` — 警告（7 个）→ `PAT-WARN-*` / `PAT-RPT-WARN-*` / `KERN-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `WRN-001` | warning | catalog entity exposes a list view but is unreferenced by any relation | 映射 | `PAT-WARN-001` | catalog 实体暴露 list 视图但无 relation 引用（warning） |
+| `WRN-002` | warning | constraint is declared but no presentation interaction binds it | 映射 | `PAT-WARN-002` | 约束已声明但无呈现交互绑定（warning） |
+| `WRN-003` | warning | metric is declared but referenced by no layout block | 映射 | `PAT-RPT-WARN-002` | metric 已声明但无 layout block 引用（warning） |
+| `WRN-004` | warning | export declares filters but no presentation surface binds them | 映射 | `PAT-WARN-003` | export 声明 filters 但无呈现面绑定（warning） |
+| `WRN-005` | warning | a list action declares filters but no filter-bar binds them | 映射 | `PAT-WARN-004` | list action 声明 filters 但无 filter-bar 绑定（warning） |
+| `WRN-006` | warning | a read response carries a key no view consumes | 映射 | `PAT-WARN-005` | 读响应携带无人消费的键（warning） |
+| `WRN-007` | warning | a service filter targets a write_only field | 映射 | `KERN-026` | service 过滤命中 write_only 字段（warning） |
+
+### 4.15 `I18N-*` — 国际化（7 个）→ `I18N-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `I18N-001` | error | locales declared in both Business IR and i18n/locales.yaml | 映射 | `I18N-001` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-002` | warning | declared locale has no corpus file | 映射 | `I18N-002` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-003` | error | corpus inline locale disagrees with the filename | 映射 | `I18N-003` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-004` | error | corpus locale equals the source locale | 映射 | `I18N-004` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-005` | error | corpus key is unknown but its parent coordinate exists in the IR | 映射 | `I18N-005` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-006` | warning | corpus key's top-level coordinate is not in the IR | 映射 | `I18N-006` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+| `I18N-007` | warning | BIR source locale differs from i18n/.source lock file | 映射 | `I18N-007` | i18n 语料/锁文件校验，随 S6b 引入 I18N 命名空间 |
+
+### 4.16 `REN-*` — render target（5 个）→ `PROC-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `REN-001` | error | render target directory or target.yaml is missing | 映射 | `PROC-006` | render target / overlay 机制，随 S3b target 词汇表落地 |
+| `REN-002` | error | target declares a template that does not exist in overlays/ | 映射 | `PROC-007` | render target / overlay 机制，随 S3b target 词汇表落地 |
+| `REN-003` | error | template execution failed | 映射 | `PROC-008` | render target / overlay 机制，随 S3b target 词汇表落地 |
+| `REN-004` | error | overlay registry references an unregistered overlay group | 映射 | `PROC-009` | render target / overlay 机制，随 S3b target 词汇表落地 |
+| `REN-005` | error | target kind is not one of backend|frontend|analytics | 映射 | `PROC-010` | render target / overlay 机制，随 S3b target 词汇表落地 |
+
+### 4.17 `IR-*` — 中间表示（1 个）→ `PAT-VAL-*`
+
+| sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
+|---|---|---|---|---|---|
+| `IR-002` | error | predicate op has no server or client compilation | 映射 | `PAT-VAL-020` | 闭集谓词必须有服务端或客户端编译路径 |
+
+## 5. 使用规则
+
+1. **本表是唯一映射。** S4 RFC 引用并确认本表；任何变更必须先改本表，再改代码（`00-decisions.md` §11 第 8 条）。
+2. **不得并行另定命名空间。** 引入某个码的那次改动，只能落地本表给它分配的号。
+3. **未落地不等于不存在。** 标 `映射` 的码在对应任务完成前不会被任何 Go 代码发出；父项目码表已按 `active` / `reserved` 登记，二者不得混淆。
+4. **spec 条款号不是诊断码。** `L1-*` / `L2-*` / `PROC-TRACE-001` 是 BM Spec 的规范条款号，格式相似但不是诊断码，锁步测试已显式排除，判据见 `reports/S2a.md`。

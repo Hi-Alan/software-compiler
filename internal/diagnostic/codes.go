@@ -1,0 +1,168 @@
+package diagnostic
+
+// Namespace is the diagnostic-code namespace a code belongs to. The set is
+// fixed by spec/06 §5.3 (KERN / PAT / EXPR / CAP / ACT / PROC) plus the WIRE
+// segment approved by ADR-0001 §15.1 and the PRES segment used by the
+// presentation and projection passes.
+type Namespace string
+
+const (
+	NamespaceKernel       Namespace = "KERN"
+	NamespacePattern      Namespace = "PAT"
+	NamespaceExpression   Namespace = "EXPR"
+	NamespaceCapability   Namespace = "CAP"
+	NamespaceAction       Namespace = "ACT"
+	NamespaceProcessing   Namespace = "PROC"
+	NamespacePresentation Namespace = "PRES"
+	NamespaceWire         Namespace = "WIRE"
+)
+
+// Status distinguishes codes the compiler can raise today from codes that are
+// registered ahead of the implementation that will raise them.
+type Status string
+
+const (
+	// StatusActive marks a code that call sites may raise today.
+	StatusActive Status = "active"
+	// StatusReserved marks a code whose number is claimed and whose meaning is
+	// fixed, but which no call site raises yet. Reserved codes exist so that a
+	// later task can land the check without renumbering.
+	StatusReserved Status = "reserved"
+)
+
+// CodeDef is the single source of truth for one diagnostic code.
+type CodeDef struct {
+	Code      string    `json:"code"`
+	Severity  Severity  `json:"severity"`
+	Namespace Namespace `json:"namespace"`
+	Meaning   string    `json:"meaning"`
+	Status    Status    `json:"status"`
+}
+
+// codeTable is the registry. Every code literal used anywhere in the repository
+// must appear here; TestCodeLiteralsAreRegistered enforces that in both
+// directions. Severity and meaning are transcribed from the authoritative
+// source noted in each entry's group comment.
+var codeTable = []CodeDef{
+	// ---- Kernel: Business IR document, entities, fields, relations -------
+	// Source: internal/bir/validate.go, internal/bir/field_types.go,
+	// internal/pass/relation.go, internal/pass/lower.go.
+	{Code: "KERN-001", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "entity name is duplicated", Status: StatusActive},
+	{Code: "KERN-002", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field name is duplicated within an entity", Status: StatusActive},
+	{Code: "KERN-003", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "reference target is missing or relation target is required", Status: StatusActive},
+	{Code: "KERN-004", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field attribute combination is invalid (e.g. enum with no values)", Status: StatusActive},
+	{Code: "KERN-005", Severity: SeverityWarning, Namespace: NamespaceKernel, Meaning: "presentation hint references an unknown field", Status: StatusActive},
+	{Code: "KERN-006", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "name does not match the required identifier form", Status: StatusActive},
+	{Code: "KERN-007", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "required document, entity, or field member is missing or empty", Status: StatusActive},
+	{Code: "KERN-008", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation is malformed (bad name, unsupported type, or conflicting member)", Status: StatusActive},
+	{Code: "KERN-009", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field type is outside the closed type set, or target is set on a non-reference", Status: StatusActive},
+	{Code: "KERN-010", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "Level 1 cardinality: only one reference/collection per target", Status: StatusActive},
+	{Code: "KERN-011", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation pass rejected the relation set", Status: StatusActive},
+	{Code: "KERN-012", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "lowering input is missing or inconsistent (enrichment, capability IR, entity lookup)", Status: StatusActive},
+	{Code: "KERN-REL-001", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation strength and on_delete are incompatible", Status: StatusActive},
+
+	// ---- Expressions -----------------------------------------------------
+	// Source: internal/expression/expression.go, internal/bir/validate.go.
+	{Code: "EXPR-TYPE-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "CEL environment or result type does not match the declared type", Status: StatusActive},
+	{Code: "EXPR-REF-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "expression references an undeclared symbol", Status: StatusActive},
+
+	// ---- Patterns --------------------------------------------------------
+	// Source: patterns/registry/*.yaml `diagnostics:` blocks, which are the
+	// authority for these meanings and severities.
+	{Code: "PAT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "pattern name is not registered", Status: StatusActive},
+	{Code: "PAT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "pattern params are not well formed", Status: StatusActive},
+	{Code: "PAT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "host requirements are not satisfied (field, enum, or prerequisite missing)", Status: StatusActive},
+	{Code: "PAT-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a pattern's declared Requires() prerequisite is absent from the host", Status: StatusActive},
+	{Code: "PAT-005", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "duplicate declaration within the pattern (e.g. repeated notification rule tuple)", Status: StatusActive},
+	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusActive},
+
+	// attachment Pattern.
+	//
+	// Drift: the Go call sites in internal/pattern/attachment.go emit the
+	// `PAT-ATT-*` segment, while patterns/registry/attachment.yaml declares
+	// `PAT-ATTC-*` for the same four conditions. The Go spelling is registered
+	// as active because that is what the compiler actually emits today; the
+	// registry spelling is registered alongside it so neither is unregistered.
+	// Reconciling the two is S3b's call, not S2a's: renaming either side changes
+	// observable diagnostics. See reports/S2a.md.
+	{Code: "PAT-ATT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment requires the host entity to have at least one field", Status: StatusActive},
+	{Code: "PAT-ATT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment storage_backend is not one of the allowed providers", Status: StatusActive},
+	{Code: "PAT-ATT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment max_file_size_bytes is below the 1KB floor", Status: StatusActive},
+	{Code: "PAT-ATTC-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-001 (attachment requires host fields)", Status: StatusActive},
+	{Code: "PAT-ATTC-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-002 (upload MIME type not allowed)", Status: StatusActive},
+	{Code: "PAT-ATTC-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-003 (upload exceeds max_file_size_bytes)", Status: StatusActive},
+	{Code: "PAT-ATTC-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "storage provider has no compliant target adapter", Status: StatusActive},
+	{Code: "PAT-ATTC-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "access inheritance has no parent entity relation defined", Status: StatusActive},
+
+	{Code: "PAT-CONFLICT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "conflicting pattern claims are unresolved", Status: StatusActive},
+	{Code: "PAT-DEPTH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "maximum tree depth exceeded at runtime", Status: StatusActive},
+	{Code: "PAT-DG-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "master-detail constraint violated (see master-detail.yaml)", Status: StatusActive},
+	{Code: "PAT-INV-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "post-expansion capability invariant failed", Status: StatusActive},
+	{Code: "PAT-INV-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter tier exceeds level 1", Status: StatusActive},
+	{Code: "PAT-PERM-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "permission claim is not expressible (deny/revoke/except, or org-scope tightening)", Status: StatusActive},
+
+	// reporting Pattern. This is the landing segment for sc-mini's MET-*
+	// family; see docs/planning/integrate-sc-mini/code-mapping.md.
+	{Code: "PAT-RPT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric name is empty or its expression references undefined BIR symbols", Status: StatusActive},
+	{Code: "PAT-RPT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension is empty or its entity_field is absent from the host entity", Status: StatusActive},
+	{Code: "PAT-RPT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric or filter uses an unsupported aggregation or operator", Status: StatusActive},
+	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusActive},
+
+	// search Pattern.
+	{Code: "PAT-SRCH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "no searchable fields are available on the host", Status: StatusActive},
+	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host", Status: StatusActive},
+	{Code: "PAT-SRCH-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter operator set or pagination mode is invalid", Status: StatusActive},
+	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusActive},
+	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search configuration degrades at runtime (see search.yaml)", Status: StatusActive},
+
+	// validation Pattern.
+	{Code: "PAT-VAL-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed", Status: StatusActive},
+	{Code: "PAT-VAL-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
+	{Code: "PAT-VAL-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
+	{Code: "PAT-VAL-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
+	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
+	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
+
+	// webhook Pattern.
+	{Code: "PAT-WB-000", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "webhook configuration is incomplete", Status: StatusActive},
+	{Code: "PAT-WB-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "hmac_algorithm must be HMAC-SHA256", Status: StatusActive},
+	{Code: "PAT-WB-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "endpoint_url exceeds the maximum length", Status: StatusActive},
+	{Code: "PAT-WB-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "webhook retry or delivery configuration is invalid", Status: StatusActive},
+	{Code: "PAT-WB-004", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "webhook degrades at runtime (see webhook.yaml)", Status: StatusActive},
+	{Code: "PAT-WB-005", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "webhook degrades at runtime (see webhook.yaml)", Status: StatusActive},
+
+	// ---- Field visibility (V1 decision: write_only / sensitive) ----------
+	// Source: reports/S3-0-decisions.md §3.3, which adopts sc-mini's two-tier
+	// visibility model. Numbers continue the KERN-* field-attribute segment.
+	{Code: "KERN-013", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field declares both write_only and sensitive, which are mutually exclusive", Status: StatusReserved},
+	{Code: "KERN-014", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "sensitive field is required, but the write path can never supply it", Status: StatusReserved},
+
+	// ---- Processing ------------------------------------------------------
+	// Source: spec/06 §5.3 plus internal/bir/load.go, internal/compile.
+	{Code: "PROC-001", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input IR version is not supported", Status: StatusActive},
+	{Code: "PROC-002", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "pass pipeline configuration is invalid", Status: StatusActive},
+	{Code: "PROC-003", Severity: SeverityWarning, Namespace: NamespaceProcessing, Meaning: "Normalize filled in a default value (informative)", Status: StatusActive},
+	{Code: "PROC-004", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input serialization is invalid, has unknown fields, or has multiple YAML documents", Status: StatusActive},
+
+	// ---- Presentation and projection -------------------------------------
+	// Source: internal/presentation/spec.go, internal/projection/projection.go,
+	// internal/conformance/runner.go.
+	{Code: "PRES-001", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation spec is malformed (unknown field, duplicate view/group, bad emphasis)", Status: StatusActive},
+	{Code: "PRES-002", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation references a wrong entity or a non-existent BIR field", Status: StatusActive},
+	{Code: "PRES-003", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation is bound to the wrong app or a slot ceiling is exceeded", Status: StatusActive},
+	{Code: "PRES-PROJ-001", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a restricted field is requested by the presentation", Status: StatusActive},
+	{Code: "PRES-PROJ-002", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a field consumed by the presentation does not exist on the target", Status: StatusActive},
+	{Code: "PRES-PROJ-003", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "include relation cycle detected in the include graph", Status: StatusActive},
+	{Code: "PRES-PROJ-004", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "include depth exceeds the permitted maximum", Status: StatusActive},
+
+	// PRES-PROJ-005 and PRES-PROJ-006 are both already spoken for:
+	// reporting claims 005 for "aggregate on an undeclared metric" and the
+	// data-projection RFC claims 006 for a trend/time-series metric in a view
+	// (ADR-0001 §11 D-code-1, docs/RFC-0XXX §"classification"). Both meanings
+	// route the request to the reporting Pattern, so both are registered here
+	// with their reserved meaning. The data-projection D2 warning may use
+	// neither, and takes PRES-PROJ-007 instead.
+	{Code: "PRES-PROJ-005", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "aggregation over an undeclared metric; route the request to the reporting Pattern", Status: StatusReserved},
+	{Code: "PRES-PROJ-006", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "trend or time-series metric declared in a view; route the request to the reporting Pattern", Status: StatusReserved},
+	{Code: "PRES-PROJ-007", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a restricted field is readable by some but not all of the roles that request it", Status: StatusReserved},
+}

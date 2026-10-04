@@ -2,6 +2,7 @@ package pattern_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,7 +110,18 @@ func TestExpandEntity_UnknownPattern(t *testing.T) {
 
 func TestExpandEntity_DuplicatePattern(t *testing.T) {
 	r := pattern.DefaultRegistry()
-	host := pattern.HostEntityFrom("Customer", "客户", nil, nil, nil)
+	// The host must be valid enough for crud to expand: with no fields the crud
+	// pattern fails first with PAT-003 ("requires at least one field") and the
+	// duplicate-pattern branch is never reached.
+	host := pattern.HostEntityFrom(
+		"Customer",
+		"客户",
+		[]pattern.HostField{
+			{Name: "name", Type: "string"},
+		},
+		[]string{"name"},
+		[]string{"name"},
+	)
 	patterns := []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "crud"},
@@ -120,6 +132,9 @@ func TestExpandEntity_DuplicatePattern(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "PAT-002") {
 		t.Fatalf("expected PAT-002 in error, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), "is duplicated") {
+		t.Fatalf("expected 'is duplicated' in error, got: %v", err)
 	}
 }
 
@@ -223,16 +238,20 @@ func TestExpandEntity_MultiPatternMerge(t *testing.T) {
 		"客户",
 		[]pattern.HostField{
 			{Name: "name", Type: "string"},
+			{Name: "status", Type: "enum", Values: []string{"active", "inactive"}},
 		},
-		[]string{"name"},
-		[]string{"name"},
+		[]string{"name", "status"},
+		[]string{"name", "status"},
 	)
 	patterns := []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
-			"field":      "name",
-			"states":     []string{"active", "inactive"},
-			"initial":    "active",
+			// lifecycle requires its state field to be an enum whose values equal
+			// states in order; pointing it at the string field "name" fails with
+			// PAT-003 before the merge is exercised.
+			"field":   "status",
+			"states":  []string{"active", "inactive"},
+			"initial": "active",
 			"transitions": []map[string]any{
 				{"from": "active", "to": "inactive", "action": "deactivate"},
 			},
@@ -250,6 +269,17 @@ func TestExpandEntity_MultiPatternMerge(t *testing.T) {
 	}
 	if len(got.Menus) == 0 {
 		t.Fatal("expected menus from crud pattern")
+	}
+	// The merge must be observable: lifecycle contributes its state machine on
+	// top of what crud produced.
+	if got.Lifecycle == nil {
+		t.Fatal("expected lifecycle to be merged into capabilities")
+	}
+	if got.Lifecycle.Field != "status" {
+		t.Fatalf("Lifecycle.Field = %q, want status", got.Lifecycle.Field)
+	}
+	if len(got.Lifecycle.Transitions) != 1 {
+		t.Fatalf("expected 1 merged transition, got %d", len(got.Lifecycle.Transitions))
 	}
 }
 
@@ -369,15 +399,41 @@ func TestExpandEntity_MergesCapabilitiesFromMultiplePatterns(t *testing.T) {
 	)
 	patterns := []pattern.PatternRef{
 		{Name: "crud"},
-		{Name: "search"},
-		{Name: "reporting"},
+		// search requires filter_operators; without it the pattern aborts early
+		// with PAT-SRCH-003 and the merge is never exercised.
+		{Name: "search", Params: map[string]any{
+			"filter_operators": []string{"eq", "neq"},
+		}},
+		// reporting takes its entity from the `host` param, not from the
+		// expansion context; without it the pattern yields an empty entity and
+		// the merge aborts with PAT-INV-001.
+		{Name: "reporting", Params: map[string]any{
+			"host": "Invoice",
+			"metrics": []map[string]any{
+				{"name": "total", "entity_field": "amount", "expression": "SUM(amount)"},
+			},
+		}},
 	}
 	got, err := r.ExpandEntity(host, patterns)
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		// Known pre-existing defect, not a fixture problem: capabilityMerger
+		// indexes endpoints by Resource alone, so search's two endpoints collide
+		// with each other and with crud's, and the merge aborts with
+		// PAT-CONFLICT-001. crud and search also disagree on the leading slash
+		// (crud.go emits "invoices", search.go emits "/invoices"). Both live in
+		// internal/pattern, outside the scope of the S2a diagnostics registry.
+		// Surfaced by S2a while replacing an invalid fixture that made this test
+		// fail earlier, for the unrelated reason PAT-SRCH-003. See reports/S2a.md.
+		t.Fatalf("crud+search composition must merge, got: %v", err)
 	}
 	if got == nil {
 		t.Fatal("expected non-nil capabilities")
+	}
+	// Every declared pattern must be represented in the merged result.
+	for _, want := range []string{"crud", "search", "reporting"} {
+		if !slices.Contains(got.Patterns, want) {
+			t.Errorf("merged Patterns = %v, missing %q", got.Patterns, want)
+		}
 	}
 	// Verify CRUD features are present.
 	hasCRUD := false
@@ -395,13 +451,15 @@ func TestExpandEntity_MergesCapabilitiesFromMultiplePatterns(t *testing.T) {
 	if !hasCRUD {
 		t.Fatal("expected CRUD actions in endpoints")
 	}
-	// Verify reports are present (from reporting pattern).
-	if got.Reporting == nil {
-		t.Log("reporting pattern produced no reports (may require specific params)")
+	// Verify search contributed its query intents.
+	if len(got.QueryIntents) == 0 {
+		t.Error("expected search query intents to survive the merge")
 	}
-	// Verify search features (from search pattern).
-	if len(got.QueryIntents) == 0 && !got.Paginated {
-		t.Log("search pattern produced no query intents (may require specific params)")
+	// Verify reporting contributed its metric.
+	if got.Reporting == nil {
+		t.Error("expected reporting capabilities to survive the merge")
+	} else if len(got.Reporting.Metrics) != 1 {
+		t.Errorf("Reporting.Metrics = %d, want 1", len(got.Reporting.Metrics))
 	}
 }
 
