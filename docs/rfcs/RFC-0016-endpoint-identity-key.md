@@ -5,7 +5,7 @@
 | **Status** | `accepted`（owner 批准 2026-10-04）· 批次 1+2 已实施 |
 | **Created** | 2026-10-04 |
 | **Closes** | 非 appendix-b 单号（Endpoint 身份键定义空白；见 §9 说明） |
-| **Spec impact** | [03-pattern-composition.md](../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；间接影响 [appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 跨切表（新增 X10 建议，**未实施**） |
+| **Spec impact** | [03-pattern-composition.md](../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；[appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 跨切表 **X10**（已登记） |
 | **Conformance** | Level 1 + Level 2；新增 `level2.endpoint_identity_key`（`conformance/level-2/crud-search/`） |
 | **Reference** | [S3-0-search-crud-merge-analysis.md](../planning/integrate-sc-mini/reports/S3-0-search-crud-merge-analysis.md)；[S2a.md](../planning/integrate-sc-mini/reports/S2a.md) §PAT-CONFLICT-001；[实施报告](RFC-0016-batch12-implementation.md) |
 | **Implemented** | 批次 1 = `537dccc`（规范）；批次 2 = `9604c6f`（实现 + 测试 + 新 golden） |
@@ -14,7 +14,7 @@
 > `go test ./...` 仅剩 1 处既存失败（`TestPositiveSamplesValidate`，与本变更无关）。
 > `TestExpandEntity_MergesCapabilitiesFromMultiplePatterns` **由红转绿**。
 > 批次 3（路径映射规则归 target 词汇表）仍属 S3b，见 §8.6。
-> `appendix-b` 的 X10 登记**未实施**——批次 1 的范围界定不含该文件（见 §13）。
+> `appendix-b` 的 X10 登记已在 RFC 转 accepted 的裁决批次中补上（owner 批准 2026-10-04）。
 
 ---
 
@@ -694,7 +694,7 @@ conformance 断言零影响（已实测 42/42），回退成本极低，修复�
 | 项 | 原因 | 归属 |
 |---|---|---|
 | **批次 3**（路径映射规则归 target 词汇表） | 依赖 `target.yaml` 词汇表设计 | **S3b**（见 §8.6） |
-| **`appendix-b` 新增 X10 登记** | 批次 1 的范围界定只含 `spec/03-pattern-composition.md`；实施者**未擅自扩大范围** | 人审裁决批次（见下） |
+| **`appendix-b` 新增 X10 登记** | ✅ **已实施**（owner 批准 2026-10-04）。X10 已占用前 9 条（X1–X9），登记为 P0 跨切裁决 | 已处理 |
 | **§9 F1**（`search` 的 6 个 action 未在 overlay registry 注册 → render 硬失败） | 与本 RFC 无关的渲染层词汇表缺口 | **S3b**。**在 F1 修好前不得声称「search 已可用」** |
 | **§9 F2**（`invoices` 与 `/invoices` 两条 list 端点 → 重复 Laravel 路由） | 根因是 Pattern 制造形态差异，随批次 3 一并消解 | **S3b** |
 | **§9 F3**（`PAT-SRCH-002` 死代码） | 已由提交 `6fa589dd` 转 `reserved` | 已处理 |
