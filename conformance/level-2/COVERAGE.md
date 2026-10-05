@@ -14,7 +14,6 @@ suite, then the checks below.
 | `L2-AUTH-001` | Ownership/RBAC monotone grants | permission IR golden, deny and unknown-action cases, Laravel acceptance |
 | `L2-CONF-001` | Idempotence, diagnostics, projection, determinism, no-publish and generated targets | runner gates + CI generated-target jobs |
 | `PROC-TRACE-001` | Target IR and diagnostic provenance | `TestTraceabilityMandatory` |
-
 Presentation is not part of this matrix. Its independent evidence lives under
 `conformance/extensions/presentation.x6` and runs only when explicitly requested.
 
@@ -29,6 +28,7 @@ not add Level 2 Core requirements or contribute to its core check count.
 | `replace_if` remains gated until at least two validated real use cases (`comp.replace_if`, P2 roadmap) | `internal/pattern/registry_merge_test.go::TestReplaceIfIsGatedUntilRealUseCases`; reserved, not enabled; cross-entity validation and a declarative override DSL remain deferred |
 | Presentation Spec projection (`presentation.x6`) | `conformance/extensions/presentation.x6` goldens; run explicitly with `scc conformance --level all --extension presentation.x6` |
 | Endpoint identity key is `(resource, path)`, so `crud + search` composes instead of colliding (`PAT-CONFLICT-001`) | `conformance/level-2/crud-search` golden via the `level2.endpoint_identity_key` check; `internal/pattern/registry_merge_test.go::TestCapabilityMergeRejectsConflictingClaims` keeps same-key shape divergence rejected. CapIR-only: `search`'s actions are unregistered in the Laravel overlay registry (RFC-0016 §9 F1, S3b) |
+| Application-level unit / currency tables make `unit` and `currency` table references rather than opaque labels, and `money` / `quantity` lower to `bigint` with the scale read from the table (RFC-0017, BIR 0.4) | `conformance/level-2/unit-conversion` goldens via the `level2.unit_conversion` check; the four `negative/unknown-unit`, `negative/scale-exceeds-unit`, `negative/unknown-currency` and `negative/cross-dimension` cases pin the `KERN-009` diagnostics; `internal/bir/units_test.go` covers the table-consistency rules and `internal/render/pipeline/numeric_rounding_test.go` the `numeric.rounding` consumption point. The input carries 0-, 2- and 3-digit currencies so a compiler that ignored the table would render different bytes. Conversion itself is **not** asserted: the compiler emits no conversion expression, so `to_base` has no execution point (RFC-0017 batch 2 report, B8) |
 
 The generated-target acceptance source is
 `examples/quote-to-cash/acceptance/GeneratedLevel2Test.php`. CI executes it

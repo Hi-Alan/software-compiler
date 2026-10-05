@@ -1,0 +1,23 @@
+# Negative: unknown-currency
+# 断言 spec/02-kernel.md §2.4.1 的 MUST「field.currency MUST 引用 currencies
+# 中某项；引用未定义的币种 MUST 报 KERN-009」。
+# 表里只有 CNY，字段引用 XYZ。owner 裁决「汇率不进编译器」，故币种只能查表
+# 存在性，无法也不得由编译器换算。
+version: "0.4"
+app:
+  name: neg_unknown_currency
+  title: 未定义币种
+units:
+  count:
+    standard: ea
+    members:
+      - { unit: ea, to_base: 1, scale: 0 }
+currencies:
+  - { code: CNY, scale: 2 }
+  - { code: JPY, scale: 0 }
+entities:
+  - name: Item
+    label: 物料
+    patterns: [crud]
+    fields:
+      - { name: price, type: money, currency: XYZ }

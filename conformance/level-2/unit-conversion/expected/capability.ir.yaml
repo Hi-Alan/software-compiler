@@ -1,0 +1,65 @@
+version: "0.4"
+app:
+    name: unit_conversion
+    title: 单位换算
+entities:
+    - entity: Product
+      patterns:
+        - crud
+      emit_schema: true
+      endpoints:
+        - resource: Product
+          style: rest_resource
+          path: products
+          parameter: product
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: products
+          entity: Product
+          base: /api/products
+      menus:
+        - title: 产品
+          path: /products
+          icon: entity
+      pages:
+        - kind: list
+          entity: Product
+          label: 产品
+          path: /products
+          api: products
+          list_columns:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+        - kind: form
+          entity: Product
+          label: 产品
+          path: /products/create
+          api: products
+          form_fields:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+        - kind: form
+          entity: Product
+          label: 产品
+          path: /products/:id/edit
+          api: products
+          form_fields:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio

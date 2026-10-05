@@ -225,7 +225,74 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	if err := runLifecycleGolden(opts, recordPass); err != nil {
 		return err
 	}
+	if err := runUnitConversionGolden(opts, recordPass); err != nil {
+		return err
+	}
 
+	return nil
+}
+
+// runUnitConversionGolden pins the RFC-0017 BIR 0.4 lowering: once `units` /
+// `currencies` resolve, money and quantity lower to `bigint` and their scale
+// comes from the table rather than the BIR 0.3 constant default of 2.
+//
+// The scale column is what makes this input worth its own case. A single
+// 2-digit currency would render identically whether the compiler read
+// `currencies[CNY].scale` or kept the hardcoded default, so the input carries
+// 0-, 2- and 3-digit currencies plus two integer units: any implementation that
+// ignores the table produces different bytes and fails. `decimal` is present as
+// the negative counterpart — RFC-0017 §4.4.4 leaves it untouched, so a golden
+// that pinned it as bigint would encode a regression as expected behavior.
+//
+// The table itself reaches the artifact only as validated input echoed back in
+// business.ir.normalized.yaml. What it cannot do is prove a conversion: the
+// compiler emits no conversion expression, so `to_base` has no execution point
+// (RFC-0017 batch 2 report, B8). Asserting a converted value here would encode
+// a capability the compiler does not have.
+func runUnitConversionGolden(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "unit-conversion")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+	if err := compareYAMLFile(
+		filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business,
+	); err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+	if len(checked.Diagnostics) != 0 {
+		return confError("level2.unit_conversion",
+			fmt.Errorf("expected no diagnostics, got %d", len(checked.Diagnostics)))
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+	if err := compareDiagnosticsFile(
+		filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics,
+	); err != nil {
+		return confError("level2.unit_conversion", err)
+	}
+
+	recordPass("level2.unit_conversion")
 	return nil
 }
 

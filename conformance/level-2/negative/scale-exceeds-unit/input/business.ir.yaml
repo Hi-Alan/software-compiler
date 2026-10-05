@@ -1,0 +1,24 @@
+# Negative: scale-exceeds-unit
+# 断言 spec/02-kernel.md §2.4.1 的 MUST「money / quantity 的 scale override
+# MUST NOT 大于表值，超过 MUST 报 KERN-009」。
+# `ea` 在表里是 scale 0（整数单位：半台设备不是合法数量），字段写 scale: 2。
+# RFC-0017 §4.2 把 scale 从「整数性的来源」降级为「表值的 override」，
+# 放宽方向（scale > 表值）会破坏整数化，故必须报错而非静默。
+version: "0.4"
+app:
+  name: neg_scale_exceeds_unit
+  title: scale 超出单位表值
+units:
+  count:
+    standard: ea
+    members:
+      - { unit: ea, to_base: 1,  scale: 0 }
+      - { unit: cs, to_base: 12, scale: 0 }
+currencies:
+  - { code: CNY, scale: 2 }
+entities:
+  - name: Item
+    label: 物料
+    patterns: [crud]
+    fields:
+      - { name: pieces, type: quantity, unit: ea, scale: 2 }

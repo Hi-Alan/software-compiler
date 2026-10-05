@@ -351,7 +351,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 |------|------|-----|--------|------|
 | Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | 字段类型扩展 | inventory §1 | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) accepted | business.ir.schema.yaml | conformance/level-2/procurement/ |
-| 计量单位表 / 币种表 / 数值舍入 | SN-02, OD-02, `corpus/erp-crm-patterns.md` §4 | [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) accepted | business.ir.schema.yaml · target.manifest.schema.yaml | pending（批次 2/3） |
+| 计量单位表 / 币种表 / 数值舍入 | SN-02, OD-02, `corpus/erp-crm-patterns.md` §4 | [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) accepted | business.ir.schema.yaml · target.manifest.schema.yaml | `conformance/level-2/unit-conversion` · `conformance/level-2/negative/unknown-unit` · `conformance/level-2/negative/scale-exceeds-unit` · `conformance/level-2/negative/unknown-currency` · `conformance/level-2/negative/cross-dimension` |
 | 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
 | display 字段 | OD-43 | pending | — | — |

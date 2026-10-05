@@ -1,0 +1,67 @@
+version: "0.4"
+app:
+    name: unit_conversion
+    title: 单位换算
+units:
+    count:
+        standard: ea
+        members:
+            - unit: ea
+              to_base: 1
+              scale: 0
+            - unit: cs
+              to_base: 12
+              scale: 0
+    mass:
+        standard: g
+        members:
+            - unit: g
+              to_base: 1
+              scale: 0
+            - unit: kg
+              to_base: 1000
+              scale: 0
+currencies:
+    - code: CNY
+      scale: 2
+    - code: JPY
+      scale: 0
+    - code: KWD
+      scale: 3
+entities:
+    - name: Product
+      label: 产品
+      fields:
+        - name: price
+          type: money
+          currency: CNY
+        - name: yen_price
+          type: money
+          currency: JPY
+        - name: kwd_price
+          type: money
+          currency: KWD
+        - name: weight
+          type: quantity
+          unit: kg
+        - name: pieces
+          type: quantity
+          unit: cs
+        - name: ratio
+          type: decimal
+      patterns:
+        - crud
+      list_columns:
+        - price
+        - yen_price
+        - kwd_price
+        - weight
+        - pieces
+        - ratio
+      form_fields:
+        - price
+        - yen_price
+        - kwd_price
+        - weight
+        - pieces
+        - ratio

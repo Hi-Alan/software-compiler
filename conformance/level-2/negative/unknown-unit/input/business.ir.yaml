@@ -1,0 +1,22 @@
+# Negative: unknown-unit
+# 断言 spec/02-kernel.md §2.4.1 的 MUST「field.unit MUST 引用 units 中某成员；
+# 引用未定义的单位 MUST 报 KERN-009」。
+# 表里只有 g / kg，字段引用 lb —— BIR 0.4 起 `unit` 从不透明标签变为表引用。
+version: "0.4"
+app:
+  name: neg_unknown_unit
+  title: 未知单位
+units:
+  mass:
+    standard: g
+    members:
+      - { unit: g,  to_base: 1, scale: 0 }
+      - { unit: kg, to_base: 1000, scale: 0 }
+currencies:
+  - { code: CNY, scale: 2 }
+entities:
+  - name: Item
+    label: 物料
+    patterns: [crud]
+    fields:
+      - { name: weight, type: quantity, unit: lb }

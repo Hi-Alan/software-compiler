@@ -1,0 +1,196 @@
+version: "0.4"
+target: vue-tdesign
+app:
+    name: unit_conversion
+    title: 单位换算
+menus:
+    - title: 产品
+      path: /products
+      icon: entity
+      source:
+        element: Entity.Product
+pages:
+    - kind: list
+      entity: Product
+      label: 产品
+      path: /products
+      api: products
+      columns:
+        - name: price
+          label: price
+          type: money
+          source:
+            element: Entity.Product.Field.price
+        - name: yen_price
+          label: yen_price
+          type: money
+          source:
+            element: Entity.Product.Field.yen_price
+        - name: kwd_price
+          label: kwd_price
+          type: money
+          source:
+            element: Entity.Product.Field.kwd_price
+        - name: weight
+          label: weight
+          type: quantity
+          source:
+            element: Entity.Product.Field.weight
+        - name: pieces
+          label: pieces
+          type: quantity
+          source:
+            element: Entity.Product.Field.pieces
+        - name: ratio
+          label: ratio
+          type: decimal
+          source:
+            element: Entity.Product.Field.ratio
+      source:
+        element: Entity.Product
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/create
+      api: products
+      fields:
+        - name: price
+          label: price
+          type: money
+          required: false
+          currency: CNY
+          scale: 2
+          keys:
+            - price
+            - price_currency
+          source:
+            element: Entity.Product.Field.price
+        - name: yen_price
+          label: yen_price
+          type: money
+          required: false
+          currency: JPY
+          scale: 0
+          keys:
+            - yen_price
+            - yen_price_currency
+          source:
+            element: Entity.Product.Field.yen_price
+        - name: kwd_price
+          label: kwd_price
+          type: money
+          required: false
+          currency: KWD
+          scale: 3
+          keys:
+            - kwd_price
+            - kwd_price_currency
+          source:
+            element: Entity.Product.Field.kwd_price
+        - name: weight
+          label: weight
+          type: quantity
+          required: false
+          unit: kg
+          scale: 0
+          keys:
+            - weight
+            - weight_unit
+          source:
+            element: Entity.Product.Field.weight
+        - name: pieces
+          label: pieces
+          type: quantity
+          required: false
+          unit: cs
+          scale: 0
+          keys:
+            - pieces
+            - pieces_unit
+          source:
+            element: Entity.Product.Field.pieces
+        - name: ratio
+          label: ratio
+          type: decimal
+          required: false
+          scale: 2
+          source:
+            element: Entity.Product.Field.ratio
+      source:
+        element: Entity.Product
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/:id/edit
+      api: products
+      fields:
+        - name: price
+          label: price
+          type: money
+          required: false
+          currency: CNY
+          scale: 2
+          keys:
+            - price
+            - price_currency
+          source:
+            element: Entity.Product.Field.price
+        - name: yen_price
+          label: yen_price
+          type: money
+          required: false
+          currency: JPY
+          scale: 0
+          keys:
+            - yen_price
+            - yen_price_currency
+          source:
+            element: Entity.Product.Field.yen_price
+        - name: kwd_price
+          label: kwd_price
+          type: money
+          required: false
+          currency: KWD
+          scale: 3
+          keys:
+            - kwd_price
+            - kwd_price_currency
+          source:
+            element: Entity.Product.Field.kwd_price
+        - name: weight
+          label: weight
+          type: quantity
+          required: false
+          unit: kg
+          scale: 0
+          keys:
+            - weight
+            - weight_unit
+          source:
+            element: Entity.Product.Field.weight
+        - name: pieces
+          label: pieces
+          type: quantity
+          required: false
+          unit: cs
+          scale: 0
+          keys:
+            - pieces
+            - pieces_unit
+          source:
+            element: Entity.Product.Field.pieces
+        - name: ratio
+          label: ratio
+          type: decimal
+          required: false
+          scale: 2
+          source:
+            element: Entity.Product.Field.ratio
+      source:
+        element: Entity.Product
+apis:
+    - name: products
+      entity: Product
+      base: /api/products
+      source:
+        element: Entity.Product

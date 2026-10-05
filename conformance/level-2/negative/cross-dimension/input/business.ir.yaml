@@ -1,0 +1,38 @@
+# Negative: cross-dimension
+# 断言 spec/02-kernel.md §2.4.1 的 MUST「成员 unit MUST 在所属量纲内唯一；
+# 跨量纲同名 MUST 报 KERN-009」。
+#
+# ��这个名字是「跨量纲」而非「跨量纲换算」，因为后者**无法在本编译器中断言**：
+# 本编译器当前不生成任何换算表达式（`to_base` 无产物级消费点，见 RFC-0017
+# 批次 2 报告 B8），故「kg 加 ea」这类跨量纲算式在 IR 里根本没有表达载体，
+# 也就没有可拒绝的语法。本 case 断言的是**换算的前置条件**：
+# 同一单位码若同时出现在两个量纲中，`field.unit: kg` 将无法判定它属于哪个
+# 量纲、该用哪个 `to_base`，换算语义因此不确定 —— 编译器必须在表层拒绝，
+# 而不是让其中一个量纲静默覆盖另一个（`t.dimensions` 是按维度名排序后
+# 先到先得，重名会让结果依赖 map 遍历顺序）。
+#
+# 断言的诊断落在 units.mass.members[1].unit：量纲名按字典序（count < mass）
+# 处理，count 先注册 kg，mass 的 kg 成为重名。
+version: "0.4"
+app:
+  name: neg_cross_dimension
+  title: 跨量纲单位重名
+units:
+  mass:
+    standard: g
+    members:
+      - { unit: g,  to_base: 1, scale: 0 }
+      - { unit: kg, to_base: 1000, scale: 0 }
+  count:
+    standard: ea
+    members:
+      - { unit: ea, to_base: 1, scale: 0 }
+      - { unit: kg, to_base: 5,  scale: 0 }
+currencies:
+  - { code: CNY, scale: 2 }
+entities:
+  - name: Item
+    label: 物料
+    patterns: [crud]
+    fields:
+      - { name: stock, type: quantity, unit: kg }

@@ -1,0 +1,338 @@
+version: "0.4"
+target: laravel
+app:
+    name: unit_conversion
+    title: 单位换算
+schema:
+    tables:
+        - name: products
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.Product
+            - name: price
+              type: bigint
+              nullable: true
+              field: price
+              source:
+                element: Entity.Product.Field.price
+            - name: price_currency
+              type: string
+              nullable: false
+              max: 3
+              field: price_currency
+              source:
+                element: Entity.Product.Field.price
+            - name: yen_price
+              type: bigint
+              nullable: true
+              field: yen_price
+              source:
+                element: Entity.Product.Field.yen_price
+            - name: yen_price_currency
+              type: string
+              nullable: false
+              max: 3
+              field: yen_price_currency
+              source:
+                element: Entity.Product.Field.yen_price
+            - name: kwd_price
+              type: bigint
+              nullable: true
+              field: kwd_price
+              source:
+                element: Entity.Product.Field.kwd_price
+            - name: kwd_price_currency
+              type: string
+              nullable: false
+              max: 3
+              field: kwd_price_currency
+              source:
+                element: Entity.Product.Field.kwd_price
+            - name: weight
+              type: bigint
+              nullable: true
+              field: weight
+              source:
+                element: Entity.Product.Field.weight
+            - name: weight_unit
+              type: string
+              nullable: false
+              max: 16
+              field: weight_unit
+              source:
+                element: Entity.Product.Field.weight
+            - name: pieces
+              type: bigint
+              nullable: true
+              field: pieces
+              source:
+                element: Entity.Product.Field.pieces
+            - name: pieces_unit
+              type: string
+              nullable: false
+              max: 16
+              field: pieces_unit
+              source:
+                element: Entity.Product.Field.pieces
+            - name: ratio
+              type: decimal
+              nullable: true
+              scale: 2
+              field: ratio
+              source:
+                element: Entity.Product.Field.ratio
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.Product
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.Product
+          source:
+            element: Entity.Product
+resources:
+    - name: Product
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.Product
+        - name: price
+          column: price
+          type: bigint
+          source:
+            element: Entity.Product.Field.price
+        - name: price_currency
+          column: price_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.Product.Field.price
+        - name: yen_price
+          column: yen_price
+          type: bigint
+          source:
+            element: Entity.Product.Field.yen_price
+        - name: yen_price_currency
+          column: yen_price_currency
+          type: string
+          const_value: JPY
+          source:
+            element: Entity.Product.Field.yen_price
+        - name: kwd_price
+          column: kwd_price
+          type: bigint
+          source:
+            element: Entity.Product.Field.kwd_price
+        - name: kwd_price_currency
+          column: kwd_price_currency
+          type: string
+          const_value: KWD
+          source:
+            element: Entity.Product.Field.kwd_price
+        - name: weight
+          column: weight
+          type: bigint
+          source:
+            element: Entity.Product.Field.weight
+        - name: weight_unit
+          column: weight_unit
+          type: string
+          const_value: kg
+          source:
+            element: Entity.Product.Field.weight
+        - name: pieces
+          column: pieces
+          type: bigint
+          source:
+            element: Entity.Product.Field.pieces
+        - name: pieces_unit
+          column: pieces_unit
+          type: string
+          const_value: cs
+          source:
+            element: Entity.Product.Field.pieces
+        - name: ratio
+          column: ratio
+          type: decimal
+          source:
+            element: Entity.Product.Field.ratio
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.Product
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.Product
+      source:
+        element: Entity.Product
+endpoints:
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 2
+                currency: CNY
+              source:
+                element: Entity.Product.Field.price
+            - field: price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Product.Field.price
+            - field: yen_price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                currency: JPY
+              source:
+                element: Entity.Product.Field.yen_price
+            - field: yen_price_currency
+              constraints: []
+              const_value: JPY
+              source:
+                element: Entity.Product.Field.yen_price
+            - field: kwd_price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 3
+                currency: KWD
+              source:
+                element: Entity.Product.Field.kwd_price
+            - field: kwd_price_currency
+              constraints: []
+              const_value: KWD
+              source:
+                element: Entity.Product.Field.kwd_price
+            - field: weight
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                unit: kg
+              source:
+                element: Entity.Product.Field.weight
+            - field: weight_unit
+              constraints: []
+              const_value: kg
+              source:
+                element: Entity.Product.Field.weight
+            - field: pieces
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                unit: cs
+              source:
+                element: Entity.Product.Field.pieces
+            - field: pieces_unit
+              constraints: []
+              const_value: cs
+              source:
+                element: Entity.Product.Field.pieces
+            - field: ratio
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.ratio
+        update:
+            - field: price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 2
+                currency: CNY
+              source:
+                element: Entity.Product.Field.price
+            - field: price_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.Product.Field.price
+            - field: yen_price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                currency: JPY
+              source:
+                element: Entity.Product.Field.yen_price
+            - field: yen_price_currency
+              constraints: []
+              const_value: JPY
+              source:
+                element: Entity.Product.Field.yen_price
+            - field: kwd_price
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 3
+                currency: KWD
+              source:
+                element: Entity.Product.Field.kwd_price
+            - field: kwd_price_currency
+              constraints: []
+              const_value: KWD
+              source:
+                element: Entity.Product.Field.kwd_price
+            - field: weight
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                unit: kg
+              source:
+                element: Entity.Product.Field.weight
+            - field: weight_unit
+              constraints: []
+              const_value: kg
+              source:
+                element: Entity.Product.Field.weight
+            - field: pieces
+              constraints:
+                - kind: numeric
+              numeric:
+                scale: 0
+                unit: cs
+              source:
+                element: Entity.Product.Field.pieces
+            - field: pieces_unit
+              constraints: []
+              const_value: cs
+              source:
+                element: Entity.Product.Field.pieces
+            - field: ratio
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.Product.Field.ratio
+      source:
+        element: Entity.Product

@@ -1,0 +1,54 @@
+# Unit Conversion — Business IR（BIR 0.4，RFC-0017 单位表 / 币种表 / 数值舍入）
+# 角色：`level2.unit_conversion` 检查的 golden 输入。
+#
+# 为什么单独一个套件而不并入 `level-2/procurement`：
+# `procurement/` 是 BIR 0.3 样例，且 runner 从不加载该路径（`runLevel2` 只硬编码
+# quote-to-cash / negative / lifecycle / crud-search），往里加断言不会执行。
+# 详见 docs/planning/integrate-sc-mini/reports/RFC-0017-batch3-conformance.md。
+#
+# 本输入断言的**可观测**事实（每条都对应 spec/02-kernel.md §2.4.1 的一行 MUST）：
+#  1. money / quantity 展开为 `bigint`（表可解析 ⇒ 整数化门控生效）
+#  2. 卫星列保留：`_currency` char(3)、`_unit` varchar(16)，const_value 不变
+#  3. scale 缺省取表值：CNY→2、JPY→0、KWD→3、kg→0、cs→0（三档 scale 各出现一次，
+#     使「表值驱动」与「恒为 2」不可区分）
+#  4. `decimal` 不受整数化与表值影响：ratio 仍是 decimal(19,2)，且无 numeric 描述符
+#
+# 本输入**不**断言换算结果：`to_base` 当前无产物级消费点（本编译器不生成换算表达式，
+# 见批次 2 报告 B8），故「1 kg = 1000 g」这一层在产物里没有承载物。
+# 表本身出现在 business.ir.normalized.yaml golden 中，那是被校验的输入回显，
+# 不是换算的执行。
+version: "0.4"
+app:
+  name: unit_conversion
+  title: 单位换算
+
+units:
+  mass:
+    standard: g
+    members:
+      - { unit: g,  to_base: 1, scale: 0 }
+      - { unit: kg, to_base: 1000, scale: 0 }
+  count:
+    standard: ea
+    members:
+      - { unit: ea, to_base: 1,  scale: 0 }
+      - { unit: cs, to_base: 12, scale: 0 }
+
+currencies:
+  - { code: CNY, scale: 2 }
+  - { code: JPY, scale: 0 }
+  - { code: KWD, scale: 3 }
+
+entities:
+  - name: Product
+    label: 产品
+    patterns: [crud]
+    fields:
+      - { name: price,    type: money,    currency: CNY }
+      - { name: yen_price, type: money,   currency: JPY }
+      - { name: kwd_price, type: money,   currency: KWD }
+      - { name: weight,   type: quantity, unit: kg }
+      - { name: pieces,   type: quantity, unit: cs }
+      - { name: ratio,    type: decimal }
+    list_columns: [price, yen_price, kwd_price, weight, pieces, ratio]
+    form_fields: [price, yen_price, kwd_price, weight, pieces, ratio]
