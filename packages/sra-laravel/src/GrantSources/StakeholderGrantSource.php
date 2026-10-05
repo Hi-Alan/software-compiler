@@ -153,7 +153,7 @@ final class StakeholderGrantSource implements GrantSource
             return null;
         }
 
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
         $table = $this->stakeholderTable;
 
         return function (Builder $query) use ($userId, $roles, $table) {
@@ -235,15 +235,6 @@ final class StakeholderGrantSource implements GrantSource
         }
 
         return [SubjectType::User];
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 
     private function isTypeLevel(mixed $target): bool

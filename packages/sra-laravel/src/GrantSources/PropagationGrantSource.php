@@ -169,7 +169,7 @@ final class PropagationGrantSource implements GrantSource, ProvidesExplainPaths
             return null;
         }
 
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
         $table = $this->stakeholderTable;
 
         return function (Builder $query) use ($userId, $rules, $table) {
@@ -258,7 +258,7 @@ final class PropagationGrantSource implements GrantSource, ProvidesExplainPaths
             ->where('entity_id', $entityId)
             ->where('role_code', $role)
             ->where('subject_type', SubjectType::User->value)
-            ->where('subject_id', $this->userId($user))
+            ->where('subject_id', SubjectAttribute::userId($user))
             ->exists();
     }
 
@@ -314,15 +314,6 @@ final class PropagationGrantSource implements GrantSource, ProvidesExplainPaths
         $value = $resource->{$field} ?? null;
 
         return $value === null ? null : (string) $value;
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 
     private function isTypeLevel(mixed $target): bool

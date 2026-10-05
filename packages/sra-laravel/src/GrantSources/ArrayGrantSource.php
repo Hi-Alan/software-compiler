@@ -101,7 +101,7 @@ final class ArrayGrantSource implements GrantSource
     private function lookup(string $ability, mixed $resource, mixed $user): ?bool
     {
         $key = $this->resourceKey($resource);
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
 
         return $this->matrix[$key][$ability][$userId] ?? null;
     }
@@ -113,24 +113,11 @@ final class ArrayGrantSource implements GrantSource
         }
 
         if (is_object($resource)) {
-            $id = SubjectAttribute::value($resource, 'id');
+            $id = SubjectAttribute::entityId($resource);
 
             return $id === null ? '' : $resource::class.':'.$id;
         }
 
         return (string) $resource;
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_string($user)) {
-            return $user;
-        }
-
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 }

@@ -7,6 +7,7 @@ namespace SoftwareCompiler\SraLaravel\Parent;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 
 /**
  * L3-C: child entities have no independent auth surface; reduce to parent.
@@ -67,11 +68,8 @@ final class ControlledByParent
         }
 
         $short = class_basename($parent::class);
-        $id = property_exists($parent, 'id')
-            ? (string) $parent->id
-            : (method_exists($parent, 'getKey') ? (string) $parent->getKey() : '');
 
-        return $short.'/'.$id;
+        return $short.'/'.(SubjectAttribute::entityId($parent) ?? '');
     }
 
     /**

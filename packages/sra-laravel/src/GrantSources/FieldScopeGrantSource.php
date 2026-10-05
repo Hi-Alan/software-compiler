@@ -117,10 +117,6 @@ final class FieldScopeGrantSource implements GrantSource
             return (string) ($this->userValue)($user);
         }
 
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
+        return SubjectAttribute::userId($user);
     }
 }

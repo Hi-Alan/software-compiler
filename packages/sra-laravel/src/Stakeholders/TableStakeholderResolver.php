@@ -38,7 +38,7 @@ final class TableStakeholderResolver implements StakeholderResolver
     public function rolesOn(mixed $user, mixed $resource): array
     {
         [$entityType, $entityId] = $this->entityKey($resource);
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
 
         return Stakeholder::query()
             ->from($this->table)
@@ -82,23 +82,9 @@ final class TableStakeholderResolver implements StakeholderResolver
         }
 
         if (is_object($resource)) {
-            $type = $resource::class;
-            $id = property_exists($resource, 'id')
-                ? (string) $resource->id
-                : (method_exists($resource, 'getKey') ? (string) $resource->getKey() : '');
-
-            return [$type, $id];
+            return [$resource::class, SubjectAttribute::entityId($resource) ?? ''];
         }
 
         return [(string) $resource, ''];
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 }

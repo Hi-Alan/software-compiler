@@ -120,7 +120,7 @@ final class DataRoleGrantSource implements GrantSource
 
     public function compileScope(mixed $user, string $ability): ?Closure
     {
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
         $modelClass = $this->modelClass ?? '';
         $clauses = [];
 
@@ -212,15 +212,6 @@ final class DataRoleGrantSource implements GrantSource
         }
 
         return '';
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 
     private function isTypeLevel(mixed $target): bool

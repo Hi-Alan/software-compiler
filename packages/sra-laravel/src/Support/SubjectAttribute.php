@@ -111,6 +111,97 @@ final class SubjectAttribute
     }
 
     /**
+     * The identifier a subject's authorization is keyed by, as a string.
+     *
+     * THE reason this returns `string` and never `?string` is the SQL boundary,
+     * and it is not a style choice. A `?string` handed straight to a query
+     * builder is not a stricter filter, it is a different one:
+     *
+     *   where('subject_id', null)  =>  "subject_id is null"   // MATCHES rows
+     *   where('subject_id', '')    =>  "subject_id = ?"       // matches nothing
+     *
+     * So the null that value() returns as its fail-closed "cannot tell" answer
+     * would, at these call sites, turn into `IS NULL` and authorize every row
+     * whose subject_id happens to be null — a fail-OPEN. Collapsing null to ''
+     * here keeps the deny direction: '' is a value no subject legitimately
+     * holds, so the equality test matches zero rows.
+     *
+     * @see value() for why an unreadable id is null at all
+     */
+    public static function userId(mixed $user): string
+    {
+        if (! is_object($user)) {
+            // Scalars are already their own id. (string) null is '' and
+            // (string) false is '', so the fail-closed answer is reached
+            // without a separate branch per scalar type.
+            return (string) $user;
+        }
+
+        return self::entityId($user) ?? '';
+    }
+
+    /**
+     * The identifier of a resource-shaped thing: the `id` of a plain object, or
+     * the primary key of an Eloquent model.
+     *
+     * WHY THIS DOES NOT CALL getKey()
+     * ---------------------------
+     * `getKey()` runs the value through the model's declared `$keyType`, and
+     * the default is `'int'`. A model that stores a string primary key but never
+     * set `keyType = 'string'` therefore hands back `int(0)` for EVERY row:
+     *
+     *   raw attribute          'u_zhang'
+     *   getKey()               0        // (int) 'u_zhang'
+     *   getAttribute('id')     0        // same cast, so value() is no escape
+     *
+     * Every such resource then keys the authorization matrix by the same "0",
+     * so two different resources are indistinguishable to the grant — a
+     * cross-subject authorization, not a denial. Note that `value()` cannot
+     * serve here either: it reads through getAttribute(), which applies the very
+     * same cast. The only correct read is the raw, uncast attribute, which is
+     * what the column actually holds.
+     *
+     * Null means this thing has no readable key, which stays a ?string because
+     * every caller here can only answer "cannot tell" with it (see userId() for
+     * why that must not become a null at a query boundary).
+     */
+    public static function entityId(mixed $entity): ?string
+    {
+        if (! is_object($entity)) {
+            return null;
+        }
+
+        if ($entity instanceof Model) {
+            $raw = $entity->getAttributes()[$entity->getKeyName()] ?? null;
+
+            if ($raw === null) {
+                return null;
+            }
+
+            return is_scalar($raw) || $raw instanceof Stringable
+                ? (string) $raw
+                : null;
+        }
+
+        // A non-model object may still name its key through getKey() rather
+        // than an `id` attribute, so that stays a fallback — but only after
+        // `id`, which is what the old property_exists branch preferred.
+        $id = self::value($entity, 'id');
+
+        if ($id !== null) {
+            return $id;
+        }
+
+        if (! method_exists($entity, 'getKey')) {
+            return null;
+        }
+
+        $key = $entity->getKey();
+
+        return is_scalar($key) || $key instanceof Stringable ? (string) $key : null;
+    }
+
+    /**
      * The one place that knows how to read an attribute off a subject.
      *
      * Both strings() and value() go through here so the Eloquent case cannot

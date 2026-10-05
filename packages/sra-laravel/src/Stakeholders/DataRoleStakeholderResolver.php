@@ -49,7 +49,7 @@ final class DataRoleStakeholderResolver implements StakeholderResolver
 
     public function rolesOn(mixed $user, mixed $resource): array
     {
-        $userId = $this->userId($user);
+        $userId = SubjectAttribute::userId($user);
         $roles = [];
 
         foreach (array_keys($this->slots) as $roleCode) {
@@ -112,18 +112,5 @@ final class DataRoleStakeholderResolver implements StakeholderResolver
         }
 
         return null;
-    }
-
-    private function userId(mixed $user): string
-    {
-        if (is_string($user) || is_int($user)) {
-            return (string) $user;
-        }
-
-        if (is_object($user)) {
-            return SubjectAttribute::value($user, 'id') ?? '';
-        }
-
-        return (string) $user;
     }
 }

@@ -9,6 +9,7 @@ use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Models\Stakeholder;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 use SoftwareCompiler\SraLaravel\Support\SubjectType;
 
@@ -194,15 +195,7 @@ final class OrgEdgeMatrixGrantSource implements GrantSource
 
     private function entityId(mixed $resource): ?string
     {
-        if (! is_object($resource)) {
-            return null;
-        }
-
-        if (property_exists($resource, 'id')) {
-            return (string) $resource->id;
-        }
-
-        return method_exists($resource, 'getKey') ? (string) $resource->getKey() : null;
+        return SubjectAttribute::entityId($resource);
     }
 
     private function isTypeLevel(mixed $target): bool
