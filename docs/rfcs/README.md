@@ -28,6 +28,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0014](RFC-0014-user-finder-registry.md) | UserFinder Registry（审批人解析策略词表：契约式注册 · 词表解析 · 运行时执行） | 审批人路由词表空白（approval 判别联合之外的域解析策略无表达通道） | draft |
 | [RFC-0015](RFC-0015-field-type-system.md) | Field Type System (decimal / money / quantity / address) | appendix-b §8.1 | accepted |
 | [RFC-0016](RFC-0016-endpoint-identity-key.md) | Endpoint Identity Key in Pattern Composition (`resource` → `(resource, path)`) | 非 appendix-b 单号（Endpoint 身份键定义空白） | draft |
+| [RFC-0017](RFC-0017-unit-conversion.md) | Unit Table and Numeric Rounding (计量单位表 · 数值舍入) | ADR-0001 §14ter Q15 补充裁决；appendix-b X9 的 quantity 分支（修订 RFC-0015） | draft |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | review |
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
