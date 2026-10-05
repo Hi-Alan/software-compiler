@@ -677,6 +677,9 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - contact
       validation:
         create:
             - field: name
@@ -825,6 +828,9 @@ endpoints:
         - update
         - delete
       search: name
+      search_fields:
+        - name
+        - sku
       validation:
         create:
             - field: name
@@ -919,6 +925,9 @@ endpoints:
         - update
         - delete
       search: order_number
+      search_fields:
+        - order_number
+        - state
       validation:
         create:
             - field: order_number

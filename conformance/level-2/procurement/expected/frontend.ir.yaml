@@ -47,6 +47,9 @@ pages:
           source:
             element: Entity.Supplier.Field.credit_limit
       search: name
+      search_fields:
+        - name
+        - contact
       source:
         element: Entity.Supplier
     - kind: form
@@ -176,6 +179,9 @@ pages:
           source:
             element: Entity.Product.Field.stock_level
       search: name
+      search_fields:
+        - name
+        - sku
       source:
         element: Entity.Product
     - kind: form
@@ -303,6 +309,9 @@ pages:
           source:
             element: Entity.PurchaseOrder.Field.state
       search: order_number
+      search_fields:
+        - order_number
+        - state
       lifecycle:
         field: state
         initial: draft

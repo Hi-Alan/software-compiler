@@ -33,6 +33,9 @@ entities:
           path: /suppliers
           api: suppliers
           search: name
+          search_fields:
+            - name
+            - contact
           list_columns:
             - name
             - contact
@@ -89,6 +92,9 @@ entities:
           path: /products
           api: products
           search: name
+          search_fields:
+            - name
+            - sku
           list_columns:
             - name
             - sku
@@ -148,6 +154,9 @@ entities:
           path: /purchase_orders
           api: purchase_orders
           search: order_number
+          search_fields:
+            - order_number
+            - state
           list_columns:
             - order_number
             - supplier

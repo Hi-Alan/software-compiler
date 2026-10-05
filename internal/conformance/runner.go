@@ -228,7 +228,81 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	if err := runUnitConversionGolden(opts, recordPass); err != nil {
 		return err
 	}
+	if err := runProcurementGolden(opts, recordPass); err != nil {
+		return err
+	}
 
+	return nil
+}
+
+// runProcurementGolden pins the RFC-0015 field type system to a golden, and it
+// is the only runner that does so for `address`.
+//
+// `address` expands into six physical satellites (`address_line1`, `address_line2`,
+// `address_city`, `address_region`, `address_country`, `address_postal_code`, with
+// `required` inherited by `line1` alone). Every other checked-in golden comes from
+// an input whose entities declare no `address` field, so before this case was wired
+// `conformance/level-2/procurement/expected/` was the only artifact in the repository
+// pinning that expansion, and nothing executed it. `decimal`, `money` and `quantity`
+// are covered elsewhere (`unit-conversion`, `lifecycle`, three negative cases);
+// `address` had no other home.
+//
+// It asserts backend and frontend goldens because all four entities' patterns are
+// registered in the Laravel overlay registry, so Lower/Render succeed and those
+// goldens encode real lowering rather than a known gap.
+//
+// History, kept because it explains the file's shape: this directory existed from
+// the start but was never referenced by any runner path, so its golden froze at
+// 2026-09-02 while `search_fields` entered the compiler on 2026-09-10 (775b4db).
+// Never being compared is why it never went red and never got refreshed. Wiring it
+// required adding only the 27 `search_fields` lines the three goldens were missing —
+// zero deletions, zero modifications — after verifying against `internal/pattern/crud.go`
+// that the compiler's output was the correct side of the diff. See
+// docs/planning/integrate-sc-mini/reports/dead-fixture-wiring.md.
+func runProcurementGolden(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "procurement")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return confError("level2.procurement", err)
+	}
+	if err := compareYAMLFile(
+		filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business,
+	); err != nil {
+		return confError("level2.procurement", err)
+	}
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("level2.procurement", err)
+	}
+	if len(checked.Diagnostics) != 0 {
+		return confError("level2.procurement",
+			fmt.Errorf("expected no diagnostics, got %d", len(checked.Diagnostics)))
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("level2.procurement", err)
+	}
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("level2.procurement", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return confError("level2.procurement", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return confError("level2.procurement", err)
+	}
+	if err := compareDiagnosticsFile(
+		filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics,
+	); err != nil {
+		return confError("level2.procurement", err)
+	}
+
+	recordPass("level2.procurement")
 	return nil
 }
 
