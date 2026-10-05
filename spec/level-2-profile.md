@@ -115,10 +115,21 @@ documents declaring `version: "0.2"` or lower MUST reject `decimal`, `money`,
 
 | 类型 | 物理展开 | 约束 |
 |------|----------|------|
-| `decimal` | `<name> decimal(19, scale)` | `scale` 缺省 2 |
-| `money` | `<name> decimal(19, scale)` + `<name>_currency char(3)` | 卫星列 `Nullable: false`，`ConstValue` = currency |
-| `quantity` | `<name> decimal(19, scale)` + `<name>_unit varchar(16)` | 同左 |
+| `decimal` | `<name> decimal(19, scale)` | `scale` 缺省 2；无单位表，MUST NOT 受 `numeric.rounding` 影响 |
+| `money` | **BIR 0.4 起** `<name> bigint` + `<name>_currency char(3)`；BIR 0.3 为 `<name> decimal(19, scale)` + 同卫星列 | 卫星列 `Nullable: false`，`ConstValue` = currency |
+| `quantity` | **BIR 0.4 起** `<name> bigint` + `<name>_unit varchar(16)`；BIR 0.3 为 `<name> decimal(19, scale)` + 同卫星列 | 同左 |
 | `address` | 6 个子字段 `<name>_{line1,line2,city,region,country,postal_code}` | `Nullable: false` 仅 `line1` 继承 `required` |
+
+**L2-FTS-001a — BIR 0.4 integer storage (RFC-0017).** `money` 与 `quantity` 自
+BIR 0.4 起以整数存储：`<name>` 是 `bigint`，计该币种的最小货币单位或该量纲的
+标准刻度。生效前提是 `units` / `currencies` 表能解析该字段的 `unit` /
+`currency`；表未声明或引用未定义项时 `MUST` 报 `KERN-009`，且 `MUST NOT`
+猜测存储类型。BIR 0.3 文档不含这两个段，其 `money` / `quantity` 保持
+`decimal(19, scale)` 不变。
+
+整数化后 DB 侧不产生舍入，入参的十进制收窄发生在 target 侧，
+按该 target 声明的 `numeric.rounding` 处理（见 [02-kernel.md](02-kernel.md) §2.4.2）。
+`decimal` 的精度仍由列定义固定，MUST NOT 受 `numeric.rounding` 影响。
 
 **L2-FTS-002 — Lowering semantics.** Composite fields lower to flat Target IR:
 main part uses the business field name, satellites use the physical column name
