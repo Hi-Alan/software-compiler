@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SoftwareCompiler\SraLaravel\Facade;
 
 use Closure;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 
 /**
  * Host-specific callbacks for AuthzCompiler (orgs, roles, parent lookup, Bouncer matrix, @fn).
@@ -50,11 +51,7 @@ final class AuthzHooks
     public function userRoles(mixed $user, mixed $resource = null): array
     {
         if ($this->userRoles === null) {
-            if (is_object($user) && property_exists($user, 'roles') && is_array($user->roles)) {
-                return array_map('strval', $user->roles);
-            }
-
-            return [];
+            return SubjectAttribute::strings($user, 'roles');
         }
 
         return array_map('strval', ($this->userRoles)($user, $resource));

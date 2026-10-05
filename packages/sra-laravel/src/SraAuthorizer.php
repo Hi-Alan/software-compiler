@@ -20,6 +20,7 @@ use SoftwareCompiler\SraLaravel\Support\Decision;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 
 /**
  * SRA authorization pipeline: L3-C reduce → State → WSB → OR(Grants) → Decision.
@@ -249,9 +250,9 @@ final class SraAuthorizer implements Authorizer
     /**
      * The subject's roles, from the host-supplied source when there is one.
      *
-     * Falling back to a `roles` property matches what the L1 role grant source
-     * does with no hook configured, so a host that configures neither path gets
-     * one answer about the subject rather than two.
+     * With no hook configured the answer comes from the subject object, which is
+     * the same question the L1 role grant source asks, so a host that
+     * configures neither path gets one answer about the subject rather than two.
      *
      * @return list<string>
      */
@@ -261,11 +262,7 @@ final class SraAuthorizer implements Authorizer
             return array_values(array_map('strval', ($this->userRoles)($user, null)));
         }
 
-        if (is_object($user) && property_exists($user, 'roles') && is_array($user->roles)) {
-            return array_values(array_map('strval', $user->roles));
-        }
-
-        return [];
+        return SubjectAttribute::strings($user, 'roles');
     }
 
     private function explainViaParent(

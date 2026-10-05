@@ -8,6 +8,7 @@ use Closure;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
@@ -144,9 +145,7 @@ final class RoleGrantSource implements GrantSource
     private function resolveRoles(mixed $user, mixed $resource): array
     {
         if ($this->userRoles === null) {
-            return is_object($user) && property_exists($user, 'roles')
-                ? (array) $user->roles
-                : [];
+            return SubjectAttribute::strings($user, 'roles');
         }
 
         return ($this->userRoles)($user, $resource);
