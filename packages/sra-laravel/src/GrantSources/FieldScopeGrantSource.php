@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
@@ -116,8 +117,8 @@ final class FieldScopeGrantSource implements GrantSource
             return (string) ($this->userValue)($user);
         }
 
-        if (is_object($user) && property_exists($user, 'id')) {
-            return (string) $user->id;
+        if (is_object($user)) {
+            return SubjectAttribute::value($user, 'id') ?? '';
         }
 
         return (string) $user;

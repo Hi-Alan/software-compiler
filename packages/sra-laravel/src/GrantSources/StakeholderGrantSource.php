@@ -10,6 +10,7 @@ use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Contracts\StakeholderResolver;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 use SoftwareCompiler\SraLaravel\Support\SubjectType;
 
@@ -238,8 +239,8 @@ final class StakeholderGrantSource implements GrantSource
 
     private function userId(mixed $user): string
     {
-        if (is_object($user) && property_exists($user, 'id')) {
-            return (string) $user->id;
+        if (is_object($user)) {
+            return SubjectAttribute::value($user, 'id') ?? '';
         }
 
         return (string) $user;

@@ -8,6 +8,7 @@ use Closure;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
@@ -111,8 +112,10 @@ final class ArrayGrantSource implements GrantSource
             return $resource;
         }
 
-        if (is_object($resource) && property_exists($resource, 'id')) {
-            return $resource::class.':'.$resource->id;
+        if (is_object($resource)) {
+            $id = SubjectAttribute::value($resource, 'id');
+
+            return $id === null ? '' : $resource::class.':'.$id;
         }
 
         return (string) $resource;
@@ -124,8 +127,8 @@ final class ArrayGrantSource implements GrantSource
             return $user;
         }
 
-        if (is_object($user) && property_exists($user, 'id')) {
-            return (string) $user->id;
+        if (is_object($user)) {
+            return SubjectAttribute::value($user, 'id') ?? '';
         }
 
         return (string) $user;

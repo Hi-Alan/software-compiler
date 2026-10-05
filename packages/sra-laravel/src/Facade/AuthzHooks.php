@@ -35,11 +35,7 @@ final class AuthzHooks
     public function managedOrgs(mixed $user): array
     {
         if ($this->managedOrgs === null) {
-            if (is_object($user) && property_exists($user, 'managed_orgs') && is_array($user->managed_orgs)) {
-                return array_map('strval', $user->managed_orgs);
-            }
-
-            return [];
+            return SubjectAttribute::strings($user, 'managed_orgs');
         }
 
         return array_map('strval', ($this->managedOrgs)($user));

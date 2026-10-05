@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
 use SoftwareCompiler\SraLaravel\Support\ExplainPath;
 use SoftwareCompiler\SraLaravel\Support\ReasonCode;
+use SoftwareCompiler\SraLaravel\Support\SubjectAttribute;
 use SoftwareCompiler\SraLaravel\Support\SubjectCategory;
 
 /**
@@ -143,11 +144,7 @@ final class OrgScopeGrantSource implements GrantSource
             return array_map('strval', ($this->managedOrgs)($user));
         }
 
-        if (is_object($user) && property_exists($user, 'managed_orgs')) {
-            return array_map('strval', (array) $user->managed_orgs);
-        }
-
-        return [];
+        return SubjectAttribute::strings($user, 'managed_orgs');
     }
 
     private function readField(mixed $resource, string $field): mixed
