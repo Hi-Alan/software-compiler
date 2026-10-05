@@ -128,7 +128,8 @@ flowchart TD
 | RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
 | S3a | ⏳ **待执行** | 依赖 S3-0 获批 ✅ + S1 ✅ + S2a ✅ ⇒ **前置已就绪，可派发** |
 | S5 | 🔄 **阶段 A 已交付，待人审**：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md) + [报告](reports/S5-A.md)（5 项裁决：capabilities 注册表 · usable_in 闭集 · once 写法 · export 声明 · CAP-011..020） | 获批后进 S5-B；S5-B 依赖 A 获批 + S3c + S2b + T12a |
-| S3c / S4 / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
+| S4 | 🔄 **阶段 A 已交付，待人审**：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md) + [报告](reports/S4-A.md)（8 项裁决：metrics 闭集与 median 拼写归 target · ranges 跨宿主一致性 · via≤4 · breakdowns 同宿主引用与补零 · expression 删除 · PRES-PROJ-005 预留语义 · DP L1/L3/L4 分工 · 确认 MET-*→PAT-RPT-* 唯一映射） | 获批后进 S4-B；S4-B 依赖 A 获批 + S3c + T12a |
+| S3c / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
 | T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
 | S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
 
