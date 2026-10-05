@@ -181,9 +181,9 @@ func TestCapabilityMergeRejectsConflictingClaims(t *testing.T) {
 				Resource: "Quote", Style: "rest_resource", Path: "quotes", Parameter: "quote",
 			}}},
 			b: capir.EntityCapabilities{Entity: "Quote", Endpoints: []capir.EndpointCap{{
-				Resource: "Quote", Style: "rpc", Path: "quote", Parameter: "id",
+				Resource: "Quote", Style: "rpc", Path: "quotes", Parameter: "id",
 			}}},
-			key: "endpoints[Quote]",
+			key: "endpoints[Quote|quotes]",
 		},
 		{
 			name: "API",

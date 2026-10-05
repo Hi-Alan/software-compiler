@@ -1,0 +1,81 @@
+version: "0.2"
+app:
+    name: crud_search
+    title: 发票检索
+entities:
+    - entity: Invoice
+      patterns:
+        - crud
+        - search
+      emit_schema: true
+      endpoints:
+        - resource: Invoice
+          style: rest_resource
+          path: invoices
+          parameter: invoice
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+        - resource: Invoice
+          style: rest_resource
+          path: /invoices
+          parameter: invoice
+          actions:
+            - list
+        - resource: Invoice
+          style: rest_resource
+          path: /invoices/search
+          parameter: invoice
+          actions:
+            - search_list
+            - list_saved_views
+            - create_saved_view
+            - update_saved_view
+            - delete_saved_view
+            - run_saved_view
+      apis:
+        - name: invoices
+          entity: Invoice
+          base: /api/invoices
+      menus:
+        - title: 发票
+          path: /invoices
+          icon: entity
+      pages:
+        - kind: list
+          entity: Invoice
+          label: 发票
+          path: /invoices
+          api: invoices
+          search: number
+          search_fields:
+            - number
+            - amount
+          list_columns:
+            - number
+            - amount
+        - kind: form
+          entity: Invoice
+          label: 发票
+          path: /invoices/create
+          api: invoices
+          form_fields:
+            - number
+            - amount
+        - kind: form
+          entity: Invoice
+          label: 发票
+          path: /invoices/:id/edit
+          api: invoices
+          form_fields:
+            - number
+            - amount
+      query_intents:
+        - filterable
+        - sortable
+        - searchable
+        - paginated
+        - has_saved_views

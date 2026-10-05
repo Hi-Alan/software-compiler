@@ -28,6 +28,7 @@ not add Level 2 Core requirements or contribute to its core check count.
 | Approval freezes update via non-monotonic interaction (`comp.approval_crud_adds_guard`) | `internal/pattern/registry_merge_test.go::TestApprovalFreezesUpdateViaInteraction`; `update` stays in the vocabulary and the guard credits `approval` as contributor |
 | `replace_if` remains gated until at least two validated real use cases (`comp.replace_if`, P2 roadmap) | `internal/pattern/registry_merge_test.go::TestReplaceIfIsGatedUntilRealUseCases`; reserved, not enabled; cross-entity validation and a declarative override DSL remain deferred |
 | Presentation Spec projection (`presentation.x6`) | `conformance/extensions/presentation.x6` goldens; run explicitly with `scc conformance --level all --extension presentation.x6` |
+| Endpoint identity key is `(resource, path)`, so `crud + search` composes instead of colliding (`PAT-CONFLICT-001`) | `conformance/level-2/crud-search` golden via the `level2.endpoint_identity_key` check; `internal/pattern/registry_merge_test.go::TestCapabilityMergeRejectsConflictingClaims` keeps same-key shape divergence rejected. CapIR-only: `search`'s actions are unregistered in the Laravel overlay registry (RFC-0016 §9 F1, S3b) |
 
 The generated-target acceptance source is
 `examples/quote-to-cash/acceptance/GeneratedLevel2Test.php`. CI executes it

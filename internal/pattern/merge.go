@@ -64,10 +64,10 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 	m.out.EmitSchema = m.out.EmitSchema || src.EmitSchema
 
 	for _, incoming := range src.Endpoints {
-		key := incoming.Resource
+		key := incoming.Resource + "|" + incoming.Path
 		if idx, ok := m.endpointIndex[key]; ok {
 			current := &m.out.Endpoints[idx]
-			if current.Style != incoming.Style || current.Path != incoming.Path || current.Parameter != incoming.Parameter {
+			if current.Style != incoming.Style || current.Parameter != incoming.Parameter {
 				return m.conflict(origin, "endpoints["+key+"]", *current, incoming, m.endpointOwner[key])
 			}
 			current.Actions = appendUnique(current.Actions, incoming.Actions...)

@@ -219,6 +219,41 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	}
 	recordPass("level2.determinism")
 
+	if err := runEndpointIdentityKeyGolden(opts, recordPass); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// runEndpointIdentityKeyGolden pins the Endpoint identity key to
+// (resource, path) per RFC-0016 §3.2. Every checked-in golden to date comes
+// from a single `crud` pattern, so the key change is the identity transform
+// on them and they cannot detect a regression. This case declares `crud +
+// search`, whose three endpoints share one `resource` and differ only in
+// `path`, so it fails loudly if the key ever reverts to `resource` alone.
+//
+// It asserts CapIR only: `search`'s six actions are not yet registered in
+// templates/laravel/overlays/registry.yaml (RFC-0016 §9 F1, owned by S3b), so
+// Lower/Render hard-fails on this input. Adding backend/frontend goldens here
+// would encode that gap as expected behavior.
+func runEndpointIdentityKeyGolden(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "crud-search")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("level2.endpoint_identity_key", err)
+	}
+	if len(checked.Diagnostics) != 0 {
+		return confError("level2.endpoint_identity_key",
+			fmt.Errorf("expected no diagnostics, got %d", len(checked.Diagnostics)))
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("level2.endpoint_identity_key", err)
+	}
+	recordPass("level2.endpoint_identity_key")
 	return nil
 }
 

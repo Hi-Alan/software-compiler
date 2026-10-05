@@ -1,0 +1,28 @@
+# Crud + Search — Business IR（Level 2：Endpoint identity key = (resource, path)）
+# 角色：CapIR golden 输入。crud 与 search 对同一实体声明 path 不同的 endpoint，
+#   合并后必须按 (resource, path) 分格各自成格，而不是报 PAT-CONFLICT-001。
+# schema：string + crud + search（search 需要 BIR 0.2）
+# 本 case 只做 CapIR 展开断言：search 的 6 个 action 尚未在
+#   templates/laravel/overlays/registry.yaml 注册，render 阶段会硬失败
+#   （RFC-0016 §9 F1，属 S3b），故本 case 不产出 backend/frontend golden。
+
+version: "0.2"
+app:
+  name: crud_search
+  title: 发票检索
+
+entities:
+  - name: Invoice
+    label: 发票
+    fields:
+      - { name: number, type: string, required: true, label: 发票号 }
+      - { name: amount, type: string, label: 金额 }
+    patterns:
+      - crud
+      # search 需要 filter_operators，否则以 PAT-SRCH-003 提前中止，
+      # 永远走不到 merge，本 case 就不会保护 identity key。
+      - name: search
+        params:
+          filter_operators: [eq, neq]
+    list_columns: [number, amount]
+    form_fields: [number, amount]
