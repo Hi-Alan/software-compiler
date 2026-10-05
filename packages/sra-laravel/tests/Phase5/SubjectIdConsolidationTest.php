@@ -49,7 +49,7 @@ use SoftwareCompiler\SraLaravel\Tests\TestCase;
  * The three variants ARE provably equivalent (pinned below across eight subject
  * shapes), so consolidation is behaviour-preserving. What was NOT equivalent
  * hid behind all three: every one of them read the id through
- * `SubjectAttribute::value()`, which goes through Eloquent's getAttribute(),
+ * `SubjectAttribute::castedValue()`, which goes through Eloquent's getAttribute(),
  * which applies the model's declared $keyType. See entityId_reads_the_raw_key...
  * below for what that costs.
  *
@@ -302,7 +302,7 @@ final class SubjectIdConsolidationTest extends TestCase
      * to one is reachable through the other — a cross-resource grant, and the
      * opposite of a denial.
      *
-     * Note that routing this through SubjectAttribute::value() does NOT fix it:
+     * Note that routing this through SubjectAttribute::castedValue() does NOT fix it:
      * value() reads through getAttribute(), which applies the same cast. Only
      * the raw attribute is uncast. Both facts are asserted here so a future
      * "simplification" back to getAttribute() cannot pass unnoticed.
@@ -331,7 +331,7 @@ final class SubjectIdConsolidationTest extends TestCase
         );
         $this->assertSame(
             '0',
-            SubjectAttribute::value($zhang, 'id'),
+            SubjectAttribute::castedValue($zhang, 'id'),
             'value() goes through getAttribute() and casts too — it is not an alternative reader'
         );
     }
@@ -622,7 +622,7 @@ final class SubjectIdConsolidationTest extends TestCase
             'the inlined reader must delegate to the one implementation'
         );
         $this->assertStringNotContainsString(
-            "SubjectAttribute::value(\$user, 'id')",
+            "SubjectAttribute::castedValue(\$user, 'id')",
             $source,
             'a leftover inline read is the second copy this change removes'
         );

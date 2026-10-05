@@ -35,7 +35,8 @@ use Traversable;
  * now, and both go through one reader.
  *
  * @see strings() for a list-valued fact
- * @see value() for a scalar one
+ * @see castedValue() for a scalar one
+ * @see entityId() for an identifier — NEVER castedValue($model, 'id')
  */
 final class SubjectAttribute
 {
@@ -80,19 +81,58 @@ final class SubjectAttribute
     /**
      * The subject's value for one attribute, as a single string.
      *
-     * The scalar counterpart of strings(). Null means this subject cannot
-     * answer for that attribute, and null is deliberately distinct from '':
-     * '' is a value a subject can legitimately hold, while null is the
-     * fail-closed "cannot tell" answer. Collapsing the two is what let the
-     * id probes stay wrong for so long — see the class docblock.
+     * THE SCALAR COUNTERPART OF strings(), AND THE ONE THAT READS THROUGH A CAST
+     * ---------------------------------------------------------------------
+     * The name says `casted` because that is the whole hazard: on an Eloquent
+     * model this goes through `getAttribute()`, which applies the model's
+     * declared `$casts` and `$keyType`. For the PRIMARY KEY that means the read
+     * is wrong whenever the host stored a string key without declaring
+     * `keyType = 'string'` — see entityId() for the full account.
+     *
+     *   raw attribute 'u_zhang'
+     *   castedValue($m, 'id')  '0'    // (int) 'u_zhang' under the default keyType
+     *   entityId($m)           'u_zhang'
+     *
+     * So: this is for FACTS (`roles`, `managed_orgs`, a department code), and
+     * entityId() is for IDENTIFIERS. A call of the shape
+     * `castedValue($model, 'id')` is the mistake this name exists to make
+     * visible — it says out loud that a cast sits between you and the column.
+     *
+     * WHY THE NAME IS THE FIX AND NOT A THROW
+     * ---------------------------------------
+     * Rejecting the key name at runtime (throw when `$attribute ===
+     * getKeyName()`) looks stronger, and it was rejected on purpose:
+     *
+     *   - It cannot distinguish the harmful read from a legitimate one. A host
+     *     that DID declare `keyType = 'string'` gets the correct value here, so
+     *     the guard would break correct code to catch incorrect code.
+     *   - It contradicts this class's own doctrine, stated just above: an
+     *     unreadable subject answers null precisely so that nothing throws "a
+     *     500 in the middle of an authorization check rather than a denial". A
+     *     throw on a plausible-looking call replaces a wrong-but-denied answer
+     *     with a wrong-and-fatal one.
+     *   - And it does not actually stop the mistake, it only moves it: the next
+     *     author reaches for entityId() or getKey() instead.
+     *
+     * The name makes the cast visible at every call site, which is where the
+     * decision is made. `CastedValueKeyGuardTest` then makes the rule
+     * checkable, because a name nobody reads is not a guard.
+     *
+     * Null means this subject cannot answer for that attribute, and null is
+     * deliberately distinct from '': '' is a value a subject can legitimately
+     * hold, while null is the fail-closed "cannot tell" answer. Collapsing the
+     * two is what let the id probes stay wrong for so long — see the class
+     * docblock.
      *
      * Null is returned instead of a thrown error or a string cast, because
      * Auth::user() may hand back an Illuminate\Auth\GenericUser, which has no
      * __toString. Casting it raised `Error: Object of class ... could not be
      * converted to string` — a 500 in the middle of an authorization check
      * rather than a denial.
+     *
+     * @see entityId() for an identifier — the only correct way to read a key
      */
-    public static function value(mixed $subject, string $attribute): ?string
+    public static function castedValue(mixed $subject, string $attribute): ?string
     {
         $value = self::read($subject, $attribute);
 
@@ -120,13 +160,13 @@ final class SubjectAttribute
      *   where('subject_id', null)  =>  "subject_id is null"   // MATCHES rows
      *   where('subject_id', '')    =>  "subject_id = ?"       // matches nothing
      *
-     * So the null that value() returns as its fail-closed "cannot tell" answer
+     * So the null that castedValue() returns as its fail-closed "cannot tell" answer
      * would, at these call sites, turn into `IS NULL` and authorize every row
      * whose subject_id happens to be null — a fail-OPEN. Collapsing null to ''
      * here keeps the deny direction: '' is a value no subject legitimately
      * holds, so the equality test matches zero rows.
      *
-     * @see value() for why an unreadable id is null at all
+     * @see castedValue() for why an unreadable id is null at all
      */
     public static function userId(mixed $user): string
     {
@@ -152,14 +192,14 @@ final class SubjectAttribute
      *
      *   raw attribute          'u_zhang'
      *   getKey()               0        // (int) 'u_zhang'
-     *   getAttribute('id')     0        // same cast, so value() is no escape
+     *   getAttribute('id')     0        // same cast, so castedValue() is no escape
      *
      * Every such resource then keys the authorization matrix by the same "0",
      * so two different resources are indistinguishable to the grant — a
-     * cross-subject authorization, not a denial. Note that `value()` cannot
-     * serve here either: it reads through getAttribute(), which applies the very
-     * same cast. The only correct read is the raw, uncast attribute, which is
-     * what the column actually holds.
+     * cross-subject authorization, not a denial. Note that `castedValue()`
+     * cannot serve here either: it reads through getAttribute(), which applies
+     * the very same cast. The only correct read is the raw, uncast attribute,
+     * which is what the column actually holds.
      *
      * Null means this thing has no readable key, which stays a ?string because
      * every caller here can only answer "cannot tell" with it (see userId() for
@@ -186,7 +226,13 @@ final class SubjectAttribute
         // A non-model object may still name its key through getKey() rather
         // than an `id` attribute, so that stays a fallback — but only after
         // `id`, which is what the old property_exists branch preferred.
-        $id = self::value($entity, 'id');
+        //
+        // castedValue() rather than a raw read is correct HERE and only here:
+        // the Model branch above has already returned, so neither $casts nor
+        // $keyType applies to what is left, and the scalar contract is
+        // inherited instead of re-derived. Reaching for the raw attribute on
+        // this path would duplicate what entityId() exists to centralise.
+        $id = self::castedValue($entity, 'id');
 
         if ($id !== null) {
             return $id;
@@ -204,7 +250,7 @@ final class SubjectAttribute
     /**
      * The one place that knows how to read an attribute off a subject.
      *
-     * Both strings() and value() go through here so the Eloquent case cannot
+     * Both strings() and castedValue() go through here so the Eloquent case cannot
      * be fixed in one and forgotten in the other.
      */
     private static function read(mixed $subject, string $attribute): mixed

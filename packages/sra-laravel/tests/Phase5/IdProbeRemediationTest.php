@@ -90,24 +90,24 @@ final class IdProbeRemediationTest extends TestCase
 
         // Both masked shapes still answer correctly through the fixed reader,
         // so their presence in the rest of the suite stays valid.
-        $this->assertSame('1', SubjectAttribute::value(new TestUser('1'), 'id'));
-        $this->assertSame('1', SubjectAttribute::value((object) ['id' => 1], 'id'));
+        $this->assertSame('1', SubjectAttribute::castedValue(new TestUser('1'), 'id'));
+        $this->assertSame('1', SubjectAttribute::castedValue((object) ['id' => 1], 'id'));
     }
 
     // -----------------------------------------------------------------------
-    // SubjectAttribute::value() — the shared reader
+    // SubjectAttribute::castedValue() — the shared reader
     // -----------------------------------------------------------------------
 
     #[Test]
     public function value_reads_an_eloquent_column(): void
     {
-        $this->assertSame('1', SubjectAttribute::value(new ProbeSubject(['id' => 1]), 'id'));
+        $this->assertSame('1', SubjectAttribute::castedValue(new ProbeSubject(['id' => 1]), 'id'));
 
         // A string-keyed host declares keyType='string'; the reader must then
         // hand back the string the column actually holds.
         $this->assertSame(
             'u_zhang',
-            SubjectAttribute::value(ProbeSubject::withStringKey(['id' => 'u_zhang']), 'id')
+            SubjectAttribute::castedValue(ProbeSubject::withStringKey(['id' => 'u_zhang']), 'id')
         );
     }
 
@@ -122,7 +122,7 @@ final class IdProbeRemediationTest extends TestCase
     {
         $user = new GenericUser(['id' => 1]);
 
-        $this->assertSame('1', SubjectAttribute::value($user, 'id'));
+        $this->assertSame('1', SubjectAttribute::castedValue($user, 'id'));
     }
 
     /**
@@ -133,11 +133,11 @@ final class IdProbeRemediationTest extends TestCase
     #[Test]
     public function value_returns_null_for_subjects_it_cannot_read(): void
     {
-        $this->assertNull(SubjectAttribute::value(new ProbeSubject(['x' => 1]), 'id'));
-        $this->assertNull(SubjectAttribute::value((object) ['name' => 'x'], 'id'));
-        $this->assertNull(SubjectAttribute::value(new GenericUser(['x' => 1]), 'id'));
-        $this->assertNull(SubjectAttribute::value('a-plain-string', 'id'));
-        $this->assertNull(SubjectAttribute::value(null, 'id'));
+        $this->assertNull(SubjectAttribute::castedValue(new ProbeSubject(['x' => 1]), 'id'));
+        $this->assertNull(SubjectAttribute::castedValue((object) ['name' => 'x'], 'id'));
+        $this->assertNull(SubjectAttribute::castedValue(new GenericUser(['x' => 1]), 'id'));
+        $this->assertNull(SubjectAttribute::castedValue('a-plain-string', 'id'));
+        $this->assertNull(SubjectAttribute::castedValue(null, 'id'));
     }
 
     /**
@@ -149,9 +149,9 @@ final class IdProbeRemediationTest extends TestCase
     {
         $this->assertSame(
             '',
-            SubjectAttribute::value(ProbeSubject::withStringKey(['id' => '']), 'id')
+            SubjectAttribute::castedValue(ProbeSubject::withStringKey(['id' => '']), 'id')
         );
-        $this->assertNull(SubjectAttribute::value(new ProbeSubject(['other' => 1]), 'id'));
+        $this->assertNull(SubjectAttribute::castedValue(new ProbeSubject(['other' => 1]), 'id'));
     }
 
     /**
@@ -163,7 +163,7 @@ final class IdProbeRemediationTest extends TestCase
     {
         $model = new ProbeSubject(['id' => 1, 'managed_orgs' => ['o1', 'o2']]);
 
-        $this->assertNull(SubjectAttribute::value($model, 'managed_orgs'));
+        $this->assertNull(SubjectAttribute::castedValue($model, 'managed_orgs'));
         $this->assertSame(['o1', 'o2'], SubjectAttribute::strings($model, 'managed_orgs'));
     }
 
