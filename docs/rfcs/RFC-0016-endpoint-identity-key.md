@@ -425,12 +425,19 @@ identity 键分组对它们是恒等变换。
 | 验收 | ①`go build ./...` 绿；②`scc conformance` 42/42、exit 0；③`go test ./...` **恰好 2 处失败**（`TestPositiveSamplesValidate`、`TestDefaultRegistryHasExpectedPatterns`），比基线少 1 处且**失败原因不变**；④`TestCapabilityMergeRejectsConflictingClaims` 全部 7 个子用例通过；⑤**新增**一条 `crud + search` CapIR golden 快照（§6.4 的建议） |
 | 回退 | revert；因无 BIR 引用 search/attachment，revert 后 conformance仍42/42 |
 
-### 批次 3 — 由 S3b 承接的端点形态归一（**不属于本 RFC**）
+### 批次 3 — 路径映射规则归 target 词汇表（**不属于本 RFC**，由 S3b 承接）
 
 方案丁落地后，同一实体会有 `invoices` 与 `/invoices` **两条并存的 list 端点**
 （实测输出，见 §8.1）。这在 CapIR 层合法，但会产生重复的 Laravel `index` 路由。
-**这属于 target 词汇表（路径形态拼写）的职责，应在 S3b 的 `target.yaml` /
-overlay 注册表批次中处理**，不在本 RFC 范围。
+
+**这属于 target 的实现约定，不属于编译器。** 正确修法**不是**在 Pattern 里把裸 path
+改成带斜杠（那会把 Laravel 的约定固化进业务层），而是：
+
+- **CapIR 存规范化的逻辑路径**（无前导斜杠，作为 identity key 的稳定基准）；
+- **target 在 `target.yaml` 声明如何映射到自己的 HTTP 形态**（前缀、成员路径拼写）。
+
+详见 §8.6。归属 **S3b**（target 词汇表），与 D-target 已裁决的「target 机制替换硬编码」
+同批。若按此实施，F2 的根因（Pattern 制造形态差异）消失，无需额外归一。
 
 ---
 
@@ -466,6 +473,10 @@ overlay 注册表批次中处理**，不在本 RFC 范围。
 
 ### 8.3 已否证方案记录（避免后人重复试错）
 
+> **判据补充（2026-10-04 owner 裁决）**：本节列出的「统一斜杠」之所以**不是正确的修法**，
+> 根因不是「会破坏 golden」这种偶然后果，而是**它在错误的地方修**。
+> 路径拼写属于 **target 的实现约定**，不属于编译器。见 §8.6。
+
 以下均已实测，**不要再试**：
 
 | 方案 | 实测结论 |
@@ -485,8 +496,101 @@ overlay 注册表批次中处理**，不在本 RFC 范围。
 | 3（S3b） | 由 S3b 自行决定 | 与本 RFC 无耦合 |
 
 **批次 2 可安全回退的关键**：当前无任何 BIR 引用 `search` 或 `attachment`，
-故identity 键变更对全部 checked-in golden 与 conformance 断言**零影响**（已实测）。
+故 identity 键变更对全部 checked-in golden 与 conformance 断言**零影响**（已实测）。
 修复窗口充裕，无生产样例依赖新行为。
+
+### 8.5 关键决策点
+
+| 决策 | 状态 |
+|---|---|
+| 采纳方案丁（identity key = `(resource, path)`，形状面收窄为 `{style, parameter}`） | 待人审（§12） |
+| §4.2 的 `resource` 不变量**保留不变**（区分「取值约束」与「分组规则」） | 待人审（§12） |
+| 批次 3 归 S3b，并由 §8.6 重述为「路径映射规则归 target 词汇表」 | 待人审（§12） |
+
+### 8.6 路径形态归 target：编译器不固化 target 的实现约定
+
+> **本节为 2026-10-04 owner 裁决补充**，它把 §7 批次 3 与 F2 从「修一个缺陷」重新表述为
+> 「**把一个放错层的决定移交回它该在的地方**」。
+
+#### 问题的真实性质
+
+§7 批次 3 写「路径形态归一」，读起来像是要把 `crud.go:37` 的裸 `invoices`
+改成 `"/" + invoices`。**那是错的修法**——它把一个 target 实现约定固化进编译器。
+
+实测事实链：
+
+| 事实 | 位置 | 含义 |
+|---|---|---|
+| `ExpandPass(doc, reg)` **不接收 target** | `internal/pass/expand.go:14` | 业务层**不可能**知道 target 形态——硬编码是必然结果，不是疏忽 |
+| `EndpointCap` 自称 "**portable** backend access surface" | `internal/capir/types.go:653` | `Path` 语义是目标无关的**逻辑路径**，不是某目标的 HTTP 字面量 |
+| `crud.go` 内部形态不一致 | `:37` 裸 / `:48` `:56` 带斜杠 / `:44` `/api/` 前缀 | 同一 Pattern 内四处各自拼装，前缀与斜杠都是 Laravel 约定 |
+| 渲染期逐字搬运 | `internal/render/pipeline/crud_backend.go:98`（`Path: ep.Path`） | 形态决策的位置**正好在 target 边界上** |
+
+`resourcePath()`（`internal/pattern/naming.go:44`）只返回
+`pluralize(toSnake(name))` = `invoices`（无斜杠）。斜杠与 `/api/` 全部是 Pattern 叠加上去的。
+
+#### 建议：CapIR 存规范化逻辑路径，target 声明映射规则
+
+```yaml
+# templates/laravel/target.yaml（示意，具体词汇表设计属 S3b）
+route:
+  prefix: /api                  # Laravel 的 API 前缀
+  resource_path: "{resource}"    # apiResource 要求不带前导斜杠
+  member_path: "{resource}/{id}"
+```
+
+配套：模板侧 `Route::apiResource('{{ .ResourcePath }}', …)`，去掉 Go 里的 `"/"+path`
+与 `"/api/"+path`。
+
+**这不是把决策推给 target，而是把「映射规则」从 Pattern 挪到 target**——
+Pattern 本就不该知道 HTTP 长什么样。
+
+#### 收益：F2 自动消失
+
+§9 的 F2 记录「方案丁落地后同一实体会有 `invoices` 与 `/invoices` 两条 list 端点，
+产生重复路由」。若形态差异改由 target 词汇表消解，**F2 的根因（Pattern 制造形态差异）
+不再存在**，无需单独归一。
+
+#### 但 CapIR 内的规范化形态必须固定
+
+identity key 依赖 `Path` 在 CapIR 里是**同一套拼写**。因此：
+
+- **CapIR 存规范化逻辑路径**（如 `invoices`、`invoices/search`，一律无前导斜杠）——
+  这是 identity key 的稳定基准；
+- **target 声明如何把它映射到自己的 HTTP 形态**。
+
+若允许 Pattern 自由产出形态，identity key 就没有稳定基准，RFC 的整个论证失效。
+
+#### 归属
+
+属 **S3b**（target 词汇表），与 D-target 已裁决的「target 机制替换硬编码」同批。
+本 RFC 的 identity key 变更**不依赖它**——批次 1、2 可独立完成，批次 3 由 S3b 承接。
+
+### 8.7 设计原则（owner 裁决，适用于后续所有任务）
+
+> **编译器不认识业务，也不认识 target。**
+> 任何涉及「具体业务语义」或「某个 target 的具体实现」的决定，
+> 都不应在编译器里决定或固化。编译器以**多种 target 与多种业务类型**为目标。
+
+**判据**（决策前必问）：
+
+| 问题 | 若答案… |
+|---|---|
+| 这个决定**换个 target 会变**吗？ | 会 → 归 target 词汇表（`target.yaml` / overlay 注册表） |
+| 这个决定**换个业务类型会变**吗？ | 会 → 归 BIR 声明或 Pattern 参数 |
+| 它是**机制**还是**约定**？ | 约定（路径怎么拼、键叫什么）→ 归 target；机制（如何合并、如何校验）→ 归编译器 |
+
+**为什么**：一旦编译器固化了某个 target 的做法，这个决定就同时成为其他 target 的错误
+默认值，并把业务语义泄漏进技术层——换业务就得改编译器，改编译器就得回归所有业务。
+
+**与既有决策的关系**：`00-decisions.md` §1 的 **D-target**（target 机制替换硬编码）与
+**D-bir**（薄 BIR，语义由 Pattern 展开）已裁定此方向。本节是这两条在日常决策中的
+**判据化**，不新增决策，是它们的执行标准。
+
+**已登记的违反点**（见项目记忆 `.workbuddy/memory/MEMORY.md` 的违反点表）：
+Laravel `/api/` 前缀与斜杠形态写死在 Pattern（`crud.go:37/44/48/56`、`search.go:135-149`）、
+Laravel 文件种类与路径写死在 `crud_backend.go`、PHP 字面量在 Go 里拼装
+（`crud_backend_vm.go:176-191`）、i18n 实际存储方式（待 S6b 查实）。
 
 ---
 
@@ -555,9 +659,19 @@ patterns=[crud search] queryIntents=5
 1. **是否采纳方案丁**（identity key = `(resource, path)` + 形状面收窄为
    `{style, parameter}`）——§4.1 给出三情形互斥且穷尽的论证；
 2. **§4.2 的 `resource` 不变量保留不变**——§5.3 区分了「取值约束」与「分组规则」
-   两个概念，这是本RFC 最容易被误读之处；
-3. **批次 3 的路径形态归一是否留在 S3b**——本 RFC 只解决 CapIR 层的 identity key，
-   不解决 target 层的路径拼写（§8.3 已实测统一斜杠会破坏 conformance）。
+   两个概念，这是本 RFC 最容易被误读之处；
+3. **批次 3 的路径映射规则归 target 词汇表**（§8.6）——本 RFC 只解决 CapIR 层的
+   identity key，不解决 target 层的路径拼写。
+
+**已由 owner 裁决、不再待议的部分**（2026-10-04）：
+
+- **§8.7 的设计原则**——「编译器不认识业务，也不认识 target；任何涉及具体业务语义或
+  target 具体实现的决定都不应在编译器里固化」。这不是本 RFC 的新增决策，而是
+  `00-decisions.md` §1 的 **D-target**（target 机制替换硬编码）与 **D-bir**（薄 BIR）
+  在日常决策中的判据化，RFC 只是它的一个应用实例。
+- **由此，§8.3 的「统一斜杠」被重新归类**：它被否证不只是因为会破坏 golden（偶然后果），
+  更因为它**在错误的层修**——把 Laravel 的路由约定固化进业务层 Pattern。
+  正确方向见 §8.6：**CapIR 存规范化逻辑路径，target 声明映射规则**。
 
 **理由摘要：** 缺陷根因是规范把「身份键」与「宿主归属」压进同一个字段，
 使「一个实体最多一个endpoint」成为**结构性**约束；方案丁通过把`path` 从形状面移入

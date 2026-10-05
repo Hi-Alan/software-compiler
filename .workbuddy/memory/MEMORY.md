@@ -1,0 +1,87 @@
+# 项目长期记忆 — software-compiler（sc-mini 整合分支）
+
+> 记录跨任务有效的项目约定。一次性发现写入 `YYYY-MM-DD.md`。
+
+---
+
+## 核心架构原则：编译器不认识业务，也不认识 target
+
+**这是本项目最高优先级的设计约束。** 任何涉及「具体业务语义」或「某个 target 的具体实现」
+的决定，都**不应在编译器里决定或固化**。
+
+### 为什么
+
+编译器必须以**多种 target 与多种业务类型**为目标。一旦编译器里固化了某个 target 的
+做法，这个决定就同时成为：
+
+1. 其他 target 的错误默认值；
+2. 业务语义泄漏进技术层——换业务就得改编译器，改编译器就得回归所有业务。
+
+### 判据（决策前必问）
+
+| 问题 | 若答案… |
+|---|---|
+| 这个决定**换个 target 会变**吗？ | 会 → 归 target 词汇表（`target.yaml` / overlay 注册表） |
+| 这个决定**换个业务类型会变**吗？ | 会 → 归 BIR 声明或 Pattern 参数 |
+| 它是**机制**还是**约定**？ | 约定（如路径怎么拼、键叫什么）→ 归 target；机制（如何合并、如何校验）→ 归编译器 |
+
+### 已在代码中确认的机制支撑
+
+三条事实使「target 自决」在当前结构下天然可行：
+
+| 事实 | 位置 | 含义 |
+|---|---|---|
+| `ExpandPass(doc, reg)` **不接收 target** | `internal/pass/expand.go:14` | 合并阶段与 target 解耦，业务层**不可能**知道 target 形态 |
+| `EndpointCap` 自称 "**portable** backend access surface" | `internal/capir/types.go:653` | CapIR 字段语义是目标无关的**逻辑结构**，不是某目标的 HTTP 字面量 |
+| 渲染期逐字搬运 CapIR | `internal/render/pipeline/crud_backend.go:98`（`Path: ep.Path`） | 形态决策的位置**正好在 target 边界上**，target 有条件自己决定 |
+
+### 当前已知的违反点
+
+| # | 违反 | 位置 | 归属 |
+|---|---|---|---|
+| 1 | Laravel 的 `/api/` 前缀写死在业务层 Pattern Expand | `internal/pattern/crud.go:44` | S3b（target 词汇表） |
+| 2 | 斜杠形态在 Pattern 内四处各自硬编码 | `crud.go:37/48/56`、`search.go:135-149` | S3b（同上） |
+| 3 | Laravel 文件种类与路径写死在 Go | `internal/render/pipeline/crud_backend.go` | S3b（D-target 已裁决） |
+| 4 | PHP 字面量在 Go 里拼装 | `internal/render/pipeline/crud_backend_vm.go:176-191` | S3b（D-target 已裁决） |
+| 5 | i18n 数据实际存储方式 | 待 S6b 查实 | S6b，须先判定是否属 target 词汇表 |
+
+违反点 1/2 的根因值得记住：`resourcePath()`（`internal/pattern/naming.go:44`）只返回
+`pluralize(toSnake(name))` = `invoices`（无斜杠），斜杠与 `/api/` 是 Pattern 各自拼上去的。
+**这不是疏忽，是业务层拿不到 target 信息时的必然结果**——所以修法必须是「把决定移交」，
+不是在 Pattern 里换个拼法。
+
+### 与既有决策的关系
+
+`00-decisions.md` §1 的 **D-target** 已裁定「target 机制替换硬编码」，
+§1 的 **D-bir** 已裁定「薄 BIR，语义由 Pattern 展开」。
+本原则是这两条在日常决策中的**判据化**，不新增决策，是它们的执行标准。
+
+---
+
+## 验证纪律（跨 agent 协作）
+
+本机（macOS / OrbStack）有若干**会静默给出错误结果**的工具行为。任何用它们得出的结论
+必须用第二手段复验：
+
+| 陷阱 | 表现 | 规避 |
+|---|---|---|
+| **本机无 `rg` 二进制** | 命令不存在 | 用 Grep 工具；跨 agent 派发时**不得假设 `rg` 可用** |
+| BSD grep 的 `\|` 交替 | `grep -c 'a\|b'` 错误返回 0 | 用 `grep -E` |
+| BSD grep 的 `\b` 词边界 | `grep -c '\bbeta'` 错误返回 0 | 改用其他手段；**假阴性会直接颠倒结论** |
+| `grep -rlc` | 输出 `file:count` 而非文件名（`-l` 与 `-c` 语义冲突） | 要文件名用 `-rl`，要计数用 `-rc` |
+| `sed -i` | macOS 需空扩展参数 | `sed -i '' …` |
+| `git commit --amend` | **会把已暂存的他人在途改动一并卷入** | 修正 commit message 用新 commit，绝不 amend |
+| Docker 长命令 | 沙箱下可能 SIGTERM（exit 137） | 改用短命令；不可用时如实报告环境限制，**不据此宣称任务完成** |
+
+**根本判据**：**「没采到」不等于「不存在」**。用样本下「不存在」的结论前，
+先确认采样覆盖了正确的主体（如只测 `laravel` 采样 20 次不能否证 `laravel-cap` 的问题）。
+
+---
+
+## 提交纪律
+
+- **不要 `git add -A`**：工作区常驻其他 agent 的在途改动。
+- 提交前 `git show --stat HEAD` 确认文件清单。
+- `internal/pattern/` 整个目录**本就 gofmt 不干净**——只对自己改过的文件跑 `gofmt`，
+  且**先确认该文件改前是否已不干净**（用 `git show HEAD:file | gofmt -l` 对比），
+  不要把无关的既存格式问题卷入提交。
