@@ -1,8 +1,12 @@
 version: "0.1"
 entities:
     - entity: Customer
-      list_keys: []
-      get_keys: []
+      list_keys:
+        - name
+        - tier
+      get_keys:
+        - name
+        - tier
       auth_trimmed:
         - ssn
       field_authorizations:
@@ -13,6 +17,7 @@ views:
     - id: customer.list.default
       entity: Customer
       kind: list
+      mode: list
       fields:
         - name
         - tier
@@ -22,6 +27,7 @@ views:
     - id: customer.form.default
       entity: Customer
       kind: form
+      mode: get
       fields:
         - name
         - tier

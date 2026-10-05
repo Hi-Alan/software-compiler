@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
@@ -66,6 +68,30 @@ type manifestTest struct {
 	// field is readable by everyone, so attaching a role list to it would make
 	// the runtime hide it from everyone but that role.
 	AbsentFieldAuthorizations map[string][]string `yaml:"absent_field_authorizations"`
+	// ExpectPageColumns maps an entity to field names that must remain in its
+	// Frontend IR page columns and search fields. Without this mirror,
+	// absent_page_columns is satisfied by an implementation that empties every
+	// page — the "crop everything" defect wearing a green gate.
+	ExpectPageColumns map[string][]string `yaml:"expect_page_columns"`
+	// AbsentPageColumns maps an entity to field names that must NOT appear in
+	// its page columns or search fields. A statically cropped field is in no
+	// response, so a column bound to it renders empty forever and a search
+	// control over it probes a column the subject may not read.
+	AbsentPageColumns map[string][]string `yaml:"absent_page_columns"`
+	// AbsentFrontendMentions lists field names that must not appear anywhere in
+	// the generated frontend output. This is the assertion that looks at the
+	// product rather than the IR: a golden can be satisfied while the rendered
+	// Vue view still binds a column the API never returns, and only reading the
+	// emitted file rules that out.
+	AbsentFrontendMentions []string `yaml:"absent_frontend_mentions"`
+	// ExpectEntityReadKeys maps an entity to the closed read key set its L2
+	// aggregate must carry on BOTH ListKeys and GetKeys. Asserting the value
+	// rather than the equality is what keeps the GetKeys ≡ ListKeys invariant
+	// from being satisfied by two empty slices.
+	ExpectEntityReadKeys map[string][]string `yaml:"expect_entity_read_keys"`
+	// ExpectProjectionViewModes maps a view id to the mode its ProjectedView
+	// must record. An empty mode would drop the view out of both S3a key sets.
+	ExpectProjectionViewModes map[string]string `yaml:"expect_projection_view_modes"`
 }
 
 type extensionManifest struct {
@@ -112,6 +138,11 @@ type positivePatchCase struct {
 	absentResourceFields      map[string][]string
 	expectFieldAuthorizations map[string][]string
 	absentFieldAuthorizations map[string][]string
+	expectPageColumns         map[string][]string
+	absentPageColumns         map[string][]string
+	absentFrontendMentions    []string
+	expectEntityReadKeys      map[string][]string
+	expectViewModes           map[string]string
 }
 
 // RunPositivePatchCases executes every `positive_patch` entry in the manifest at
@@ -162,7 +193,10 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 		// on any compile that does not error, which is not a test.
 		if len(entry.ExpectCodes) == 0 && len(entry.AbsentCodes) == 0 &&
 			len(entry.ExpectResourceFields) == 0 && len(entry.AbsentResourceFields) == 0 &&
-			len(entry.ExpectFieldAuthorizations) == 0 && len(entry.AbsentFieldAuthorizations) == 0 {
+			len(entry.ExpectFieldAuthorizations) == 0 && len(entry.AbsentFieldAuthorizations) == 0 &&
+			len(entry.ExpectPageColumns) == 0 && len(entry.AbsentPageColumns) == 0 &&
+			len(entry.AbsentFrontendMentions) == 0 && len(entry.ExpectEntityReadKeys) == 0 &&
+			len(entry.ExpectProjectionViewModes) == 0 {
 			return nil, fmt.Errorf("positive_patch %q declares no assertion", entry.ID)
 		}
 		cases = append(cases, positivePatchCase{
@@ -175,6 +209,11 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			absentResourceFields:      entry.AbsentResourceFields,
 			expectFieldAuthorizations: entry.ExpectFieldAuthorizations,
 			absentFieldAuthorizations: entry.AbsentFieldAuthorizations,
+			expectPageColumns:         entry.ExpectPageColumns,
+			absentPageColumns:         entry.AbsentPageColumns,
+			absentFrontendMentions:    entry.AbsentFrontendMentions,
+			expectEntityReadKeys:      entry.ExpectEntityReadKeys,
+			expectViewModes:           entry.ExpectProjectionViewModes,
 		})
 	}
 	return cases, nil
@@ -221,7 +260,228 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 	if result == nil || result.Backend == nil {
 		return fmt.Errorf("positive case produced no Backend IR")
 	}
-	return assertResourceShape(tc, result.Backend)
+	if result.Frontend == nil {
+		return fmt.Errorf("positive case produced no Frontend IR")
+	}
+	if result.Projection == nil {
+		return fmt.Errorf("positive case produced no Data Projection")
+	}
+	if err := assertResourceShape(tc, result.Backend); err != nil {
+		return err
+	}
+	if err := assertPageSurface(tc, result.Frontend); err != nil {
+		return err
+	}
+	if err := assertEntityReadKeys(tc, result.Projection); err != nil {
+		return err
+	}
+	if err := assertViewModes(tc, result.Projection); err != nil {
+		return err
+	}
+	return assertFrontendOutputOmits(tc, filepath.Join(outputDir, "frontend"))
+}
+
+// assertPageSurface checks that the Frontend IR's page columns and search
+// fields carry the fields the case declares, and omit the cropped ones.
+//
+// Columns and search fields are asserted together because they are the same
+// claim about the same field: each names a value in a response. A page column
+// over a field the API never returns renders an empty cell forever; a search
+// field over one probes a column the subject is not entitled to read.
+func assertPageSurface(tc positivePatchCase, frontend *tir.FrontendIR) error {
+	columns := map[string]map[string]bool{}
+	search := map[string]map[string]bool{}
+	for _, page := range frontend.Pages {
+		if columns[page.Entity] == nil {
+			columns[page.Entity] = map[string]bool{}
+			search[page.Entity] = map[string]bool{}
+		}
+		for _, c := range page.Columns {
+			columns[page.Entity][c.Name] = true
+		}
+		for _, f := range page.Fields {
+			columns[page.Entity][f.Name] = true
+		}
+		search[page.Entity][page.Search] = true
+		for _, sf := range page.SearchFields {
+			search[page.Entity][sf] = true
+		}
+	}
+	resolve := func(entity string) error {
+		if columns[entity] == nil {
+			return fmt.Errorf("entity %q has no page in the Frontend IR at all", entity)
+		}
+		return nil
+	}
+	for _, entity := range sortedNames(tc.expectPageColumns) {
+		if err := resolve(entity); err != nil {
+			return fmt.Errorf("expect_page_columns: %w", err)
+		}
+		for _, field := range tc.expectPageColumns[entity] {
+			if !columns[entity][field] {
+				return fmt.Errorf("expect_page_columns: entity %q page surface is missing field %q (columns %v, search %v)",
+					entity, field, sortedNames(columns[entity]), sortedNames(search[entity]))
+			}
+		}
+	}
+	for _, entity := range sortedNames(tc.absentPageColumns) {
+		if err := resolve(entity); err != nil {
+			return fmt.Errorf("absent_page_columns: %w", err)
+		}
+		for _, field := range tc.absentPageColumns[entity] {
+			if columns[entity][field] {
+				return fmt.Errorf("absent_page_columns: entity %q page still shows cropped field %q as a column",
+					entity, field)
+			}
+			if search[entity][field] {
+				return fmt.Errorf("absent_page_columns: entity %q search surface still offers cropped field %q",
+					entity, field)
+			}
+		}
+	}
+	return nil
+}
+
+// assertEntityReadKeys pins the L2 aggregate's value on both key sets. The
+// S1 invariant is GetKeys ≡ ListKeys; asserting the shared value is what makes
+// that invariant mean something — an equality between two empty slices is
+// satisfied by an implementation that populates neither, and would let a
+// compiler that forgot the aggregate entirely pass.
+func assertEntityReadKeys(tc positivePatchCase, proj *projection.Projection) error {
+	byEntity := map[string]projection.EntityProjection{}
+	for _, ep := range proj.Entities {
+		byEntity[ep.Entity] = ep
+	}
+	for _, entity := range sortedNames(tc.expectEntityReadKeys) {
+		ep, ok := byEntity[entity]
+		if !ok {
+			return fmt.Errorf("expect_entity_read_keys: entity %q is not in the projection's entities section (has %v)",
+				entity, entityNames(proj))
+		}
+		want := tc.expectEntityReadKeys[entity]
+		if len(want) == 0 {
+			return fmt.Errorf("expect_entity_read_keys: entity %q declares an empty key set, which asserts nothing", entity)
+		}
+		for _, side := range []struct {
+			name string
+			got  []string
+		}{{"list_keys", ep.ListKeys}, {"get_keys", ep.GetKeys}} {
+			if len(side.got) != len(want) {
+				return fmt.Errorf("expect_entity_read_keys: entity %q %s = %v, want %v",
+					entity, side.name, side.got, want)
+			}
+			for i := range want {
+				if side.got[i] != want[i] {
+					return fmt.Errorf("expect_entity_read_keys: entity %q %s = %v, want %v",
+						entity, side.name, side.got, want)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// assertViewModes pins the read contract each view records. An empty mode is
+// not a cosmetic gap: S3a partitions the key sets by it, so a view with no mode
+// falls out of both.
+func assertViewModes(tc positivePatchCase, proj *projection.Projection) error {
+	if len(tc.expectViewModes) == 0 {
+		return nil
+	}
+	byID := map[string]projection.ProjectedView{}
+	for _, v := range proj.Views {
+		byID[v.ID] = v
+	}
+	ids := make([]string, 0, len(tc.expectViewModes))
+	for id := range tc.expectViewModes {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		v, ok := byID[id]
+		if !ok {
+			return fmt.Errorf("expect_projection_view_modes: view %q is not in the projection (has %v)",
+				id, viewIDs(proj))
+		}
+		if v.Mode != tc.expectViewModes[id] {
+			return fmt.Errorf("expect_projection_view_modes: view %q mode = %q, want %q",
+				id, v.Mode, tc.expectViewModes[id])
+		}
+	}
+	return nil
+}
+
+func viewIDs(proj *projection.Projection) []string {
+	out := make([]string, 0, len(proj.Views))
+	for _, v := range proj.Views {
+		out = append(out, v.ID)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func entityNames(proj *projection.Projection) []string {
+	out := make([]string, 0, len(proj.Entities))
+	for _, ep := range proj.Entities {
+		out = append(out, ep.Entity)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// assertFrontendOutputOmits reads the rendered frontend files and fails if a
+// name the case forbids appears anywhere in them.
+//
+// This is the assertion that looks at the product rather than the IR. A golden
+// comparison can be satisfied while the emitted Vue view still binds a column
+// the API never returns, because the golden is the IR the renderer read — if
+// the renderer has its own idea of which fields exist, only the emitted file
+// shows it. Searching the text rather than parsing the Vue is deliberate: the
+// claim is "this name reaches the reader's screen", and any occurrence at all
+// — column, label, search placeholder, type — is a mention.
+func assertFrontendOutputOmits(tc positivePatchCase, frontendDir string) error {
+	if len(tc.absentFrontendMentions) == 0 {
+		return nil
+	}
+	// Extension filter, not a substring test over the whole tree: node_modules
+	// and lockfiles are not compiler output and a dependency's variable name
+	// is not a column this compiler emitted.
+	var offenders []string
+	err := filepath.WalkDir(frontendDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if name := d.Name(); name == "node_modules" || name == ".git" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		switch filepath.Ext(path) {
+		case ".vue", ".ts", ".js", ".tsx", ".jsx":
+		default:
+			return nil
+		}
+		body, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		for _, name := range tc.absentFrontendMentions {
+			if strings.Contains(string(body), name) {
+				rel, _ := filepath.Rel(frontendDir, path)
+				offenders = append(offenders, fmt.Sprintf("%s mentions %q", rel, name))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("absent_frontend_mentions: reading generated frontend: %w", err)
+	}
+	if len(offenders) > 0 {
+		sort.Strings(offenders)
+		return fmt.Errorf("absent_frontend_mentions: generated frontend still names a statically cropped field: %v", offenders)
+	}
+	return nil
 }
 
 // assertResourceShape checks the declared resource shape against the emitted
@@ -245,14 +505,6 @@ func assertResourceShape(tc positivePatchCase, backend *tir.BackendIR) error {
 			return res, fmt.Errorf("%s: resource %q is not in the Backend IR at all", label, name)
 		}
 		return res, nil
-	}
-	sortedNames := func(want map[string][]string) []string {
-		names := make([]string, 0, len(want))
-		for name := range want {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		return names
 	}
 
 	for _, name := range sortedNames(tc.expectResourceFields) {
@@ -315,6 +567,18 @@ func assertResourceShape(tc positivePatchCase, backend *tir.BackendIR) error {
 		}
 	}
 	return nil
+}
+
+// sortedNames returns a map's keys in sorted order, so an assertion failure
+// names the entities in a fixed sequence rather than whatever order the
+// runtime happened to iterate them in.
+func sortedNames[V any](m map[string]V) []string {
+	names := make([]string, 0, len(m))
+	for name := range m {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func hasResourceField(res tir.Resource, field string) bool {

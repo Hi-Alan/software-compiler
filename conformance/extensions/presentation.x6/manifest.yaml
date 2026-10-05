@@ -216,4 +216,111 @@ tests:
     expect_field_authorizations:
       Customer: [ssn]
 
+  # --- S1-P3 acceptance (docs/planning/integrate-sc-mini/tasks/S1-dp-two-layer.md)
+  #
+  # The three cases below pin what the L2 aggregate and the page surface must
+  # say. Each pairs a positive with a negative inside one case, because either
+  # half alone is satisfied by a broken implementation: "the cropped field is
+  # gone" is also true of a compiler that removed every column, and "the
+  # surviving columns are there" is also true of one that never cropped.
+  - id: data_projection.p3_cropped_field_absent_from_page_surface
+    type: positive_patch
+    status: pass
+    description: >
+      S1-P3, the front-end half. A statically cropped field is in no response,
+      so it must not appear as a page column or in the search surface. Before
+      this stage the x6 golden carried ssn in both while backend.ir.yaml had
+      already cropped it, and the generated Vue view bound a column that
+      rendered empty forever. The assertion that matters is
+      absent_frontend_mentions: it reads the emitted .vue file, because a
+      golden comparison only proves what the renderer read, not what it wrote.
+      The rbac patch declares only sales while readable_by names finance, so
+      the role intersection is empty and ssn is statically cropped. The
+      absent_codes assertion keeps the case from being satisfied by a compiler
+      that merely warns and keeps the field — PRES-PROJ-008 is the S1-P2
+      outcome, and this case is about the other branch.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: sales
+                actions: {read: standard, create: standard}
+    absent_codes: [PRES-PROJ-008, PRES-PROJ-001]
+    absent_resource_fields:
+      Customer: [ssn]
+    absent_page_columns:
+      Customer: [ssn]
+    expect_page_columns:
+      Customer: [name, tier]
+    absent_frontend_mentions: [ssn]
+
+  - id: data_projection.p3_runtime_filtered_field_stays_on_page
+    type: positive_patch
+    status: pass
+    description: >
+      S1-P3, the counterpart that stops the fix from over-reaching. A field some
+      declared role may read is kept in the resource shape and filtered per
+      subject at runtime — it does reach an authorized reader, so the page that
+      shows it must keep it. A compiler that removed every restricted field from
+      the front end would satisfy the case above perfectly and fail this one,
+      which is the whole point of stating both.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: finance
+                actions: {read: standard, create: standard}
+    expect_codes: [PRES-PROJ-008]
+    expect_resource_fields:
+      Customer: [ssn]
+    expect_field_authorizations:
+      Customer: [ssn]
+    expect_page_columns:
+      Customer: [ssn]
+
+  - id: data_projection.p3_l2_read_keys_and_view_modes
+    type: positive_patch
+    status: pass
+    description: >
+      S1-P3, the L2 aggregate. list_keys and get_keys must both carry the
+      union of what the entity's views were granted, and every view must record
+      the read contract it belongs to. Asserting the value rather than the
+      equality is deliberate: GetKeys ≡ ListKeys holds trivially when both are
+      empty, so a compiler that never aggregated anything would pass an
+      equality-only check. The second view exists to make the answer a union
+      rather than a copy — an implementation that took the first view's set and
+      stopped would emit [level, name] and fail. The modes are pinned because
+      S3a partitions the key sets by them: a view with no mode falls out of
+      both.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/fields/-
+        value: {name: level, type: enum, values: [bronze, silver], label: 级别}
+      - file: presentation.yaml
+        op: add
+        path: /views/-
+        value:
+          id: customer.form.level
+          entity: Customer
+          kind: form
+          fields: [level, name]
+    expect_entity_read_keys:
+      Customer: [level, name, tier]
+    expect_projection_view_modes:
+      customer.list.default: list
+      customer.form.default: get
+      customer.form.level: get
+
 excluded: []

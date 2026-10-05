@@ -105,14 +105,24 @@ v0 实现范围仍以「单实体字段消费集」为主（见 PRESENTATION §3
 
 ### 已接线形状（internal/projection）
 
-编译器物化的 DP 中间态（`data.projection.yaml`）已实现单实体字段消费集的投影：
+编译器物化的 DP 中间态（`data.projection.yaml`）分两段：`views`（L1，逐视图）与
+`entities`（L2，逐实体聚合）：
 
 ```yaml
 version: "0.1"
+entities:
+  - entity: Customer
+    list_keys: [name, tier] # L2 读闭集，= 该实体各视图 granted 的并集
+    get_keys: [name, tier]  # S1 阶段 ≡ list_keys（无 detail 视图种类）
+    auth_trimmed: [ssn]     # 受限集全集（被裁与被运行时过滤的都在内）
+    field_authorizations:
+      - field: ssn
+        readable_by: [finance]
 views:
   - id: customer.list.default
     entity: Customer
     kind: list            # list | form
+    mode: list            # 读契约：list（读集合行） | get（读/预填单实体）
     fields: [name, tier]  # 消费集（PS 声明，已排序）
     granted: [name, tier] # 授权后保留（消费集 ∩ 授权）
     cropped: []           # 被授权排除（field-security readable_by）
@@ -120,9 +130,45 @@ views:
 
 - **消费集来源**：list 视图 = `columns[].name`（含 compose 列展开为其 `parts`）；form 视图 = `fields`。
 - **授权输入**：field-security Pattern 的 `readable_by` 子集投影为 `capir.field_grants`。声明了 `readable_by` 的字段 = 受限字段；未列入 field-security 的字段 = 全角色可见。
-- **裁剪语义**：受限字段从 Backend IR `Resource.Fields` 默认投影中移除（物理表 DDL 仍保留全字段），避免「前端藏列、API 仍回全文」的安全假象。
-- **诊断**：`PRES-PROJ-001`（受限字段被 PS 消费集请求，无法安全默认投影）；`PRES-PROJ-002`（消费集引用未声明字段 / 强调未声明列）。
+- **裁剪语义**按 D2 的二分判定（见 [ADR-0001 §3](../rfcs/ADR-0001-integrate-sc-mini-foundation.md) D-dp-8）：
+  - `readable_by` 与**所有已知角色无交集**（含「无 rbac 角色表、判定为未知」）⇒
+    **静态裁剪**：字段从 Backend IR `Resource.Fields`、Frontend IR 的页面列与搜索面
+    一并移除（物理表 DDL 仍保留全字段），避免「前端藏列、API 仍回全文」与
+    「前端绑一列永远为空」两种假象。
+  - `readable_by` 与**某个已知角色有交集** ⇒ **保留**在形状中，由运行时 SRA 的
+    `visibleFields` 按主体过滤；授权元数据进 Target IR，编译期发 `PRES-PROJ-008`。
+- **L2 聚合**：`list_keys` / `get_keys` 由该实体各视图的 `granted` **并集**派生
+  （不是消费集——消费集含被拒字段，而被拒字段不在任何响应里）。S1 阶段二者恒等，
+  因为还没有 `detail` 视图种类可区分两个读端点；`mode` 先行记录每个视图所属的读
+  契约，使 S3a 的拆分是改聚合方式而非重新推导每个视图是什么。
+- **诊断**：`PRES-PROJ-001`（被静态裁剪的字段被 PS 消费集请求）；`PRES-PROJ-002`
+  （消费集引用未声明字段 / 强调未声明列）；`PRES-PROJ-008`（字段保留在形状中、
+  由运行时按主体过滤，warning）。
 - **缺省零影响**：无 `presentation.yaml` 时 DP 不物化、不落盘；但 field-security 的授权裁剪独立于 PS 成立（见 PRESENTATION §3）。
+
+> **`floor` / `ceiling` / `admin` 三个参数当前完全未实现。**
+> `patterns/registry/field-security.yaml` 声明了它们（`floor` 是产品姿态硬下限、
+> `ceiling` 是授权面上界、`admin` 决定是否叠加运行时 overlay）。
+> `internal/pattern/field_security.go:29-31` 把三者**解进** `fieldSecurityItem`，
+> 但 `Expand` 从不读它们：`grep -rn "Floor\|Ceiling\|Admin" --include='*.go' internal/ cmd/`
+> 在 `Expand` 及其下游**零命中**，三者既不进 `capir.FieldGrant`，也不进任何 IR，
+> 更不透传到 target。**声明了它们对产物没有任何影响。**
+>
+> 当前形态是 **fail-closed 而非静默忽略**（实测）：只声明 `floor`/`ceiling`/`admin`
+> 而无 `readable_by`/`writable_by`/其他维度时，`PAT-002` 拒绝该字段
+> （`field_security.go:63-68` 的 `hasDimension` 不计这三个参数）——
+> 编译器不会假装这三个参数已被满足。
+>
+> ⚠️ **但 fail-closed 只覆盖「单独声明」。与 `readable_by` 并存时是静默丢弃**（实测）：
+> `{field: ssn, readable_by: [finance], floor: [finance], ceiling: [finance], admin: overlay}`
+> 编译通过、无任何提示，产物中 `floor`/`ceiling`/`admin` 零命中。
+> 这才是真正的缺口所在：**声明一个看起来生效、实际不生效的授权参数**。
+>
+> 按 [ADR-0001](../rfcs/ADR-0001-integrate-sc-mini-foundation.md) D-dp-10 与 DP 计划 D3 裁决，
+> 它们**登记为已知缺口、禁止顺手透传**——透传会让「声明了」与「实现了」无法区分。
+> 它们的语义要求运行时主体（product 姿态下的硬下限/上限/管理员 overlay），
+> 与运行时过滤是两条路径，须一并解决。**S1 的任何能力都不得被描述为「已接线」
+> 到这三个参数。**
 
 ---
 

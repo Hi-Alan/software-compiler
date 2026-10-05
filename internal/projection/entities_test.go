@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/presentation"
 )
 
 // D1 的三类分拣只在 RestrictedFields 一处实现。这组测试是它的决定性验收：
@@ -111,17 +112,50 @@ func TestRestrictedFieldsDoesNotAliasInput(t *testing.T) {
 
 // EntityProjection 的 S1 阶段不变量：GetKeys ≡ ListKeys。这不是「碰巧相等」
 // 的观察，而是一条被固定的契约——S3a 引入 detail 视图种类后才允许分开。
-// 测试对多个实体断言两条切片逐元素相等，使任何一侧被单独填充都立刻变红。
+//
+// 断言在**有内容的**视图上做，这是它唯一有意义的形式。两侧都空时任何实现
+// 都满足等式，包括「两侧都不填」这种把契约变成同义反复的实现；所以这里先
+// 断言内容非空且等于视图授予集的并集，再断言两条切片逐元素相等。任何一侧被
+// 单独填充、或两侧被填成不同的并集，都立刻变红。
 func TestEntityProjectionGetKeysEquivListKeys(t *testing.T) {
 	grants := Grants{
 		"Customer": {"ssn": {ReadableBy: []string{"finance"}}},
 		"Order":    {},
 	}
+	views := []ProjectedView{
+		{ID: "customer.list.default", Entity: "Customer", Kind: "list", Mode: "list",
+			Granted: []string{"name", "tier"}},
+		{ID: "customer.form.default", Entity: "Customer", Kind: "form", Mode: "get",
+			Granted: []string{"name", "tier", "phone"}},
+		{ID: "order.list.default", Entity: "Order", Kind: "list", Mode: "list",
+			Granted: []string{"id", "total"}},
+	}
 	proj := NewProjection(Authorization{Grants: grants})
+	AggregateViews(proj, views)
+
 	if len(proj.Entities) != 2 {
 		t.Fatalf("entities = %d, want 2 (Customer + Order)", len(proj.Entities))
 	}
+	// Non-empty is the precondition, asserted before the equality so a failure
+	// says "nothing was aggregated" rather than "two empty slices are equal".
+	want := map[string][]string{
+		"Customer": {"name", "phone", "tier"},
+		"Order":    {"id", "total"},
+	}
 	for _, ep := range proj.Entities {
+		expected, ok := want[ep.Entity]
+		if !ok {
+			t.Fatalf("unexpected entity %q", ep.Entity)
+		}
+		if len(ep.ListKeys) != len(expected) {
+			t.Fatalf("entity %s: ListKeys = %v, want %v (an empty key set satisfies the invariant trivially)",
+				ep.Entity, ep.ListKeys, expected)
+		}
+		for i := range expected {
+			if ep.ListKeys[i] != expected[i] {
+				t.Fatalf("entity %s: ListKeys = %v, want %v", ep.Entity, ep.ListKeys, expected)
+			}
+		}
 		if len(ep.ListKeys) != len(ep.GetKeys) {
 			t.Fatalf("entity %s: GetKeys ≡ ListKeys violated: %d vs %d",
 				ep.Entity, len(ep.ListKeys), len(ep.GetKeys))
@@ -132,6 +166,169 @@ func TestEntityProjectionGetKeysEquivListKeys(t *testing.T) {
 					ep.Entity, i, ep.GetKeys[i], ep.ListKeys[i])
 			}
 		}
+	}
+}
+
+// GetKeys ≡ ListKeys 必须是**结构上**相等，而不是两次独立推导碰巧一致。
+// 变异：让 GetKeys 走一条自己的推导（只取 form 视图），等式立刻破。
+// 这条测试与上面那条互为对照——上面固定值，这条固定「为什么相等」。
+func TestGetKeysIsNotIndependentlyDerived(t *testing.T) {
+	views := []ProjectedView{
+		{Entity: "Customer", Granted: []string{"name"}},
+	}
+	proj := NewProjection(Authorization{})
+	AggregateViews(proj, views)
+	if len(proj.Entities) != 1 {
+		t.Fatalf("entities = %d, want 1", len(proj.Entities))
+	}
+	// GetKeys 必须是 ListKeys 的副本而非同一底层数组：AggregateViews 交出的
+	// 是新切片，调用方改一侧不会改另一侧，也不改视图的 Granted。
+	ep := &proj.Entities[0]
+	ep.GetKeys[0] = "MUTATED"
+	if ep.ListKeys[0] != "name" {
+		t.Fatalf("GetKeys aliases ListKeys: mutating one changed the other (%q)", ep.ListKeys[0])
+	}
+	if views[0].Granted[0] != "name" {
+		t.Fatalf("GetKeys aliases the view's Granted: %q", views[0].Granted[0])
+	}
+}
+
+// L2 只能从 L1 的授权后授予集派生。用 Fields（消费集）会得到一个包含被拒字段
+// 的键集——那正是「声明了但不交付」的错觉，只是上移了一层。
+func TestAggregateViewsUsesGrantedNotConsumption(t *testing.T) {
+	views := []ProjectedView{
+		{ID: "v", Entity: "Customer", Kind: "list", Mode: "list",
+			Fields:  []string{"name", "ssn"},
+			Granted: []string{"name"},
+			Cropped: []CroppedField{{Field: "ssn", Reason: "authorization"}}},
+	}
+	proj := NewProjection(Authorization{
+		Grants: Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}},
+	})
+	AggregateViews(proj, views)
+	ep := proj.Entities[0]
+	if len(ep.ListKeys) != 1 || ep.ListKeys[0] != "name" {
+		t.Fatalf("ListKeys = %v, want [name]: a refused field must not appear in a key set that describes a response",
+			ep.ListKeys)
+	}
+}
+
+// 仅有视图、没有任何授权 grant 的实体也必须出现：它的读闭集是真实的，
+// 只是其中没有受限字段。若被略去，「没有页面读它」与「这个实体不存在」
+// 在产物上就成了一件事。
+func TestAggregateViewsAddsViewOnlyEntity(t *testing.T) {
+	views := []ProjectedView{
+		{ID: "contact.list.default", Entity: "Contact", Kind: "list", Mode: "list",
+			Granted: []string{"name", "email"}},
+	}
+	proj := NewProjection(Authorization{})
+	AggregateViews(proj, views)
+	if len(proj.Entities) != 1 {
+		t.Fatalf("entities = %d, want 1 (Contact has views but no grants)", len(proj.Entities))
+	}
+	ep := proj.Entities[0]
+	if ep.Entity != "Contact" {
+		t.Fatalf("entity = %q, want Contact", ep.Entity)
+	}
+	if len(ep.ListKeys) != 2 || ep.ListKeys[0] != "email" || ep.ListKeys[1] != "name" {
+		t.Fatalf("Contact ListKeys = %v, want [email name]", ep.ListKeys)
+	}
+	if len(ep.AuthTrimmed) != 0 || len(ep.FieldAuthorizations) != 0 {
+		t.Fatalf("Contact carries authorization metadata without a grant: %+v", ep)
+	}
+}
+
+// 全部视图都被授权拒绝的实体仍出现，但键集为空：这是「有页面但它读不到东西」
+// 这一事实，与「实体不存在」不同。
+func TestAggregateViewsKeepsFullyRefusedEntity(t *testing.T) {
+	views := []ProjectedView{
+		{ID: "v", Entity: "Customer", Kind: "list", Mode: "list",
+			Fields:  []string{"ssn"},
+			Cropped: []CroppedField{{Field: "ssn", Reason: "authorization"}}},
+	}
+	proj := NewProjection(Authorization{
+		Grants: Grants{"Customer": {"ssn": {ReadableBy: []string{"ghost"}}}},
+	})
+	AggregateViews(proj, views)
+	if len(proj.Entities) != 1 {
+		t.Fatalf("entities = %d, want 1", len(proj.Entities))
+	}
+	if len(proj.Entities[0].ListKeys) != 0 {
+		t.Fatalf("ListKeys = %v, want empty", proj.Entities[0].ListKeys)
+	}
+	// 空集必须是空切片而非 nil，否则 YAML 上 `list_keys: []` 会变成 `list_keys: null`。
+	if proj.Entities[0].ListKeys == nil {
+		t.Fatal("ListKeys is nil, want an empty slice so the artifact reads [] rather than null")
+	}
+}
+
+// 视图引入的实体不在授权 map 里，因此不在 NewProjection 定的序里。聚合后
+// 必须重排，否则 data.projection.yaml 的 golden 会被追加顺序撕碎。
+func TestAggregateViewsKeepsEntitiesSorted(t *testing.T) {
+	views := []ProjectedView{
+		{Entity: "Zebra", Granted: []string{"a"}},
+		{Entity: "Apple", Granted: []string{"b"}},
+		{Entity: "Mango", Granted: []string{"c"}},
+	}
+	proj := NewProjection(Authorization{
+		Grants: Grants{"Mango": {"x": {ReadableBy: []string{"r"}}}, "Zebra": {"y": {ReadableBy: []string{"r"}}}},
+	})
+	AggregateViews(proj, views)
+	want := []string{"Apple", "Mango", "Zebra"}
+	got := entityNames(proj)
+	if len(got) != len(want) {
+		t.Fatalf("entities = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("entities = %v, want %v", got, want)
+		}
+	}
+}
+
+// ProjectedView.Mode 必须与 Kind 一致，且**不得为空**：一个空 mode 的视图在
+// S3a 拆分时会静默不进任何一侧的键集。
+func TestDeriveRecordsViewMode(t *testing.T) {
+	ps := &presentation.Spec{
+		Views: []presentation.View{
+			{ID: "l", Entity: "E", Kind: "list", Columns: []presentation.ColSpec{{Name: "a"}}},
+			{ID: "f", Entity: "E", Kind: "form", Fields: []string{"a"}},
+		},
+	}
+	proj, diags := Derive(ps, Authorization{}, KnownFields{"E": {"a": true}})
+	if len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diags)
+	}
+	if len(proj.Views) != 2 {
+		t.Fatalf("views = %d, want 2", len(proj.Views))
+	}
+	for _, v := range proj.Views {
+		if v.Mode == "" {
+			t.Errorf("view %q has no mode", v.ID)
+		}
+		if v.Mode != ReadMode(v.Kind) {
+			t.Errorf("view %q mode = %q, want %q for kind %q", v.ID, v.Mode, ReadMode(v.Kind), v.Kind)
+		}
+	}
+	if proj.Views[0].Mode != "list" {
+		t.Errorf("list view mode = %q, want list", proj.Views[0].Mode)
+	}
+	if proj.Views[1].Mode != "get" {
+		t.Errorf("form view mode = %q, want get", proj.Views[1].Mode)
+	}
+}
+
+// 未知 kind 不得被排除出键集：映射到实体读侧。schema 是拒绝未知 kind 的闸门，
+// 这里保证即使它漏过，视图仍进得了聚合。
+func TestReadModeFallsBackToEntityRead(t *testing.T) {
+	if got := ReadMode("list"); got != "list" {
+		t.Errorf("ReadMode(list) = %q, want list", got)
+	}
+	if got := ReadMode("form"); got != "get" {
+		t.Errorf("ReadMode(form) = %q, want get", got)
+	}
+	if got := ReadMode("something-new"); got != "get" {
+		t.Errorf("ReadMode(something-new) = %q, want get (fallback, not exclusion)", got)
 	}
 }
 

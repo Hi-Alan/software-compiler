@@ -4,8 +4,16 @@
 # Data Projection (wired): each view's consumption set (list columns + compose
 # parts, or form fields) is derived by the Derive Data Projection Pass into
 # data.projection.yaml, intersected with the field-security authorization set
-# (readable_by). The intersection crops the Backend IR Resource.Fields default
-# projection. See theory/DATA-PROJECTION.md and internal/projection.
+# (readable_by). The intersection is a two-way split, not a single cut: a field
+# whose readable_by intersects no declared role is cropped from the Backend IR
+# Resource.Fields AND from this spec's page surface in the generated Frontend
+# IR (page columns and search fields), while a field some declared role may read
+# is kept in the shape and filtered per subject at runtime by SRA. Physical DDL
+# is unaffected either way. See theory/DATA-PROJECTION.md and
+# internal/projection.
+#
+# A view that requests a statically cropped field is PRES-PROJ-001; a view that
+# requests a runtime-filtered field is legal and warns PRES-PROJ-008.
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "https://software-compiler.dev/schemas/presentation.spec.schema.yaml"

@@ -97,7 +97,6 @@ endpoints:
       search_fields:
         - name
         - tier
-        - ssn
       validation:
         create:
             - field: name

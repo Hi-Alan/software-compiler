@@ -53,7 +53,10 @@ type Authorization struct {
 // (that arrives in S3a), so there is nothing to aggregate them separately
 // from. The invariant is fixed by TestEntityProjectionGetKeysEquivListKeys —
 // if a future change populates one side without the other, that test goes red
-// rather than the divergence reaching a golden.
+// rather than the divergence reaching a golden. It is asserted over views with
+// real consumption, not over the empty sets this structure used to carry: an
+// equality between two empty slices is satisfied by an implementation that
+// populates neither.
 type EntityProjection struct {
 	Entity              string               `yaml:"entity"`
 	ListKeys            []string             `yaml:"list_keys"`
@@ -151,6 +154,12 @@ func AuthorizationFromCapIR(entities []capir.EntityCapabilities) Authorization {
 // and a product that listed only the cropped fields could not tell a reader
 // which fields the runtime has to filter.
 //
+// The read key sets are left empty here and filled by AggregateViews once the
+// views exist: they are a property of what the pages consume, not of what the
+// authorization declares. An entity with no grant and no view must not appear
+// in the entities section at all — a section entry asserts "this entity has a
+// closed read shape", and an entity nothing reads has none.
+//
 // Entities are sorted by name so the emitted YAML is byte-stable across runs —
 // map iteration order would otherwise churn the golden.
 func NewProjection(auth Authorization) *Projection {
@@ -177,14 +186,74 @@ func NewProjection(auth Authorization) *Projection {
 		sort.Slice(ep.FieldAuthorizations, func(i, j int) bool {
 			return ep.FieldAuthorizations[i].Field < ep.FieldAuthorizations[j].Field
 		})
-		// S1 invariant: GetKeys ≡ ListKeys. Both are empty until S3a gives
-		// the two read endpoints distinct consumption sets; see
-		// EntityProjection's doc comment.
+		// S1 invariant: GetKeys ≡ ListKeys. AggregateViews fills both from one
+		// set; see EntityProjection's doc comment.
 		ep.ListKeys = []string{}
 		ep.GetKeys = []string{}
 		proj.Entities = append(proj.Entities, ep)
 	}
 	return proj
+}
+
+// AggregateViews fills each entity's L2 read key sets from the views that
+// consume it, and adds an entity that has views but no authorization grant.
+//
+// L2 is derived from L1, never the reverse: the closed read key set of an
+// entity is exactly the union of what its views were granted. Using anything
+// else — the entity's full field list, the resource shape — would make the
+// answer "what does the API return" when the question is "what did a page ask
+// for", and the two differ whenever a field is declared but unread.
+//
+// Granted, not the raw consumption set: a view's consumption set records what
+// it asked for including fields authorization refused. Those are reported by
+// PRES-PROJ-001 and must not appear in a key set claiming to describe a
+// response — a key set naming a field no response carries is the same
+// "declared but not delivered" illusion DP exists to prevent, one layer up.
+//
+// An entity whose every view was refused still appears, with empty key sets.
+// Dropping it would make "no page reads this entity" and "this entity does not
+// exist" the same document, and the first is a fact worth being able to read.
+//
+// Entities are re-sorted because a view-only entity was not in the
+// authorization map and so not in the order NewProjection established.
+func AggregateViews(proj *Projection, views []ProjectedView) {
+	if proj == nil || len(views) == 0 {
+		return
+	}
+	byEntity := make(map[string]*EntityProjection, len(proj.Entities))
+	for i := range proj.Entities {
+		byEntity[proj.Entities[i].Entity] = &proj.Entities[i]
+	}
+	granted := map[string]map[string]bool{}
+	for _, v := range views {
+		ep, ok := byEntity[v.Entity]
+		if !ok {
+			proj.Entities = append(proj.Entities, EntityProjection{Entity: v.Entity})
+			ep = &proj.Entities[len(proj.Entities)-1]
+			byEntity[v.Entity] = ep
+		}
+		if granted[v.Entity] == nil {
+			granted[v.Entity] = map[string]bool{}
+		}
+		for _, field := range v.Granted {
+			granted[v.Entity][field] = true
+		}
+	}
+	for i := range proj.Entities {
+		ep := &proj.Entities[i]
+		keys := sortedKeys(granted[ep.Entity])
+		if keys == nil {
+			keys = []string{}
+		}
+		// S1 invariant: one set, two names. Computing them from one slice is
+		// what makes the equality structural rather than a coincidence two
+		// derivations happen to agree on this month.
+		ep.ListKeys = keys
+		ep.GetKeys = append([]string(nil), keys...)
+	}
+	sort.Slice(proj.Entities, func(i, j int) bool {
+		return proj.Entities[i].Entity < proj.Entities[j].Entity
+	})
 }
 
 // CroppedSet returns the field names Lower must keep out of the resource shape

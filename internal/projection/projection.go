@@ -41,15 +41,45 @@ type Projection struct {
 // fields retained after authorization (Granted), and the fields cropped away
 // (Cropped). If includes are declared in PS v1, slice slices reports
 // derived include projections with their depth/limit/authorized status.
+//
+// Mode is the read contract this view's consumption set belongs to — `list` for
+// a view that reads collection rows, `get` for a view that reads or prefills a
+// single entity. It is recorded rather than left to be re-derived because
+// sc-mini needed a `modeByID` side table for exactly this and had to look it
+// back up by view id at aggregation time; a projection that does not say which
+// contract a view belongs to forces every consumer to infer it from Kind and
+// keep a reverse index to do so.
+//
+// S1 does not yet split on it: GetKeys ≡ ListKeys, so both take the union over
+// every view (see AggregateViews). What S1 fixes is that the answer is recorded
+// and consistent, so S3a's split is a change of how the aggregate is built
+// rather than a re-derivation of what each view was.
 type ProjectedView struct {
-	ID     string        `yaml:"id"`
-	Entity string        `yaml:"entity"`
-	Kind   string        `yaml:"kind"` // list | form
+	ID     string `yaml:"id"`
+	Entity string `yaml:"entity"`
+	Kind   string `yaml:"kind"` // list | form
+	// Mode is the read contract: list | get. Derived from Kind by ReadMode.
+	Mode   string        `yaml:"mode"`
 	Fields []string      `yaml:"fields"` // consumption set (PS-declared)
 	Granted []string     `yaml:"granted,omitempty"`
 	Cropped []CroppedField `yaml:"cropped,omitempty"`
 	// Includes is populated when PS declares include projections (DP v1).
 	Includes []IncludeProjection `yaml:"includes,omitempty"`
+}
+
+// ReadMode names the read contract a view kind consumes. A list view reads
+// collection rows; a form view reads and prefills one entity, which is why an
+// edit form is a consumer of the entity read at all.
+//
+// The mapping is total over the two kinds PS v0 declares. An unrecognized kind
+// maps to the entity read rather than to nothing: a view whose contract cannot
+// be named must not be silently excluded from a key set, and the schema is the
+// gate that rejects unknown kinds.
+func ReadMode(kind string) string {
+	if kind == "list" {
+		return "list"
+	}
+	return "get"
 }
 
 // IncludeProjection records one include's derived projection: which fields are
@@ -134,6 +164,7 @@ func deriveInternal(ps *presentation.Spec, auth Authorization, known KnownFields
 			ID:     view.ID,
 			Entity: view.Entity,
 			Kind:   view.Kind,
+			Mode:   ReadMode(view.Kind),
 			Fields: append([]string(nil), consumption...),
 		}
 
@@ -199,6 +230,11 @@ func deriveInternal(ps *presentation.Spec, auth Authorization, known KnownFields
 
 		proj.Views = append(proj.Views, pv)
 	}
+
+	// L2 is derived from L1: the per-entity closed read key set is the union of
+	// what the entity's views were granted. Done after the view loop because it
+	// reads Granted, which only exists once every view has been judged.
+	AggregateViews(proj, proj.Views)
 
 	sortDiagnostics(diags)
 	return proj, diags

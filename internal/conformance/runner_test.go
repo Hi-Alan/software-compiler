@@ -54,11 +54,11 @@ func TestPresentationExtensionSuite(t *testing.T) {
 	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
 		t.Fatalf("unexpected extensions: %v", report.Extensions)
 	}
-	// 49 core + 22 extension. The count alone would accept a suite that grew by
+	// 49 core + 25 extension. The count alone would accept a suite that grew by
 	// four checks in place of the four the D2 acceptance matrix requires, so the
 	// case IDs are pinned by name below.
-	if len(report.Checks) != 71 {
-		t.Fatalf("expected 49 core + 22 extension checks, got %d", len(report.Checks))
+	if len(report.Checks) != 74 {
+		t.Fatalf("expected 49 core + 25 extension checks, got %d", len(report.Checks))
 	}
 	// The four rows of the S1-P2 acceptance matrix (docs/planning/integrate-sc-mini/
 	// tasks/S1-dp-two-layer.md). Two are negative cases and two are positive: the
@@ -70,9 +70,17 @@ func TestPresentationExtensionSuite(t *testing.T) {
 		"x6.positive_patch.data_projection.d2_role_intersection_keeps_field",
 		"x6.positive_patch.data_projection.d2_writable_only_not_restricted",
 		"x6.positive_patch.data_projection.d2_org_scope_leaves_field_cropping_alone",
+		// The three S1-P3 cases. The first and second are a matched pair: a
+		// compiler that removed every restricted field from the page surface
+		// would pass the first and fail the second, and one that removed none
+		// would fail the first. Pinning only the first would accept half the
+		// defect it exists to catch.
+		"x6.positive_patch.data_projection.p3_cropped_field_absent_from_page_surface",
+		"x6.positive_patch.data_projection.p3_runtime_filtered_field_stays_on_page",
+		"x6.positive_patch.data_projection.p3_l2_read_keys_and_view_modes",
 	} {
 		if !slices.Contains(report.Checks, id) {
-			t.Errorf("D2 acceptance matrix case %q did not run", id)
+			t.Errorf("acceptance matrix case %q did not run", id)
 		}
 	}
 }

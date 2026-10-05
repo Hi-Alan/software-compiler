@@ -87,9 +87,15 @@ type Resource struct {
 // ResourceFieldAuthorization records one field's read grant: the roles that may
 // see it. It is the role dimension of field-security, carried to the target so
 // the generated serializer can drop the field for subjects without one of them.
+//
+// Source points at the declaration the grant was derived from — the
+// Entity.Field whose readable_by produced it — not at the resource. The
+// resource is the shape the grant filters; the field is what was declared, and
+// only the latter answers "who wrote this rule".
 type ResourceFieldAuthorization struct {
-	Field      string   `yaml:"field"`
-	ReadableBy []string `yaml:"readable_by"`
+	Field      string           `yaml:"field"`
+	ReadableBy []string         `yaml:"readable_by"`
+	Source     *trace.SourceRef `yaml:"source,omitempty"`
 }
 
 // ResourceField maps logical API names to physical columns.

@@ -20,6 +20,15 @@ import (
 // The positive conformance fixtures (CRM, quote-to-cash at L1/L2, the
 // quote-to-cash example) are exercised here so that any regression which drops
 // a SourceRef fails loudly.
+//
+// field-authz is in the list for a reason that is easy to get wrong: it is the
+// only fixture in the repository whose entities declare both an rbac role table
+// and a readable_by field, so it is the only one that puts entries in
+// Resource.FieldAuthorizations. Without it the authorization branch of
+// checkBackendTrace is never reached, and "every node carries a SourceRef"
+// holds vacuously over an empty set — the assertion would be satisfied by an
+// implementation that emits no authorization metadata at all, or by one that
+// emits it with no provenance.
 func TestTraceabilityMandatory(t *testing.T) {
 	cases := []struct {
 		name string
@@ -29,6 +38,7 @@ func TestTraceabilityMandatory(t *testing.T) {
 		{"quote-to-cash-l1", "../../conformance/level-1/quote-to-cash/input"},
 		{"quote-to-cash-l2", "../../conformance/level-2/quote-to-cash/input"},
 		{"quote-to-cash-example", "../../examples/quote-to-cash"},
+		{"field-authz", "../../scripts/fixtures/field-authz"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -47,6 +57,36 @@ func TestTraceabilityMandatory(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestFieldAuthorizationSourceRefIsNotVacuous guards the guard. The five
+// fixtures above do not all produce authorization entries, so a reader cannot
+// tell from TestTraceabilityMandatory passing alone whether the authorization
+// branch ran at all. This asserts it ran, and that the SourceRef it carries
+// names the field whose declaration produced the grant.
+func TestFieldAuthorizationSourceRefIsNotVacuous(t *testing.T) {
+	backend, _, err := compile.LowerOnly("../../scripts/fixtures/field-authz")
+	if err != nil {
+		t.Fatalf("lower failed: %v", err)
+	}
+	found := 0
+	for _, res := range backend.Resources {
+		for _, fa := range res.FieldAuthorizations {
+			found++
+			want := "Entity." + res.Name + ".Field." + fa.Field
+			if fa.Source == nil {
+				t.Errorf("resource %q field %q carries no SourceRef", res.Name, fa.Field)
+				continue
+			}
+			if fa.Source.Element != want {
+				t.Errorf("resource %q field %q SourceRef element = %q, want %q",
+					res.Name, fa.Field, fa.Source.Element, want)
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("no field authorization entries were produced, so the SourceRef check proved nothing")
 	}
 }
 
@@ -105,6 +145,12 @@ func checkBackendTrace(ir *tir.BackendIR) []string {
 			r := &res.Relations[ri2]
 			if !hasSource(r.Source, "resource-relation", r.Name) {
 				errs = append(errs, missing("resource-relation", r.Name))
+			}
+		}
+		for ai := range res.FieldAuthorizations {
+			a := &res.FieldAuthorizations[ai]
+			if !hasSource(a.Source, "resource-field-authorization", a.Field) {
+				errs = append(errs, missing("resource-field-authorization", a.Field))
 			}
 		}
 	}

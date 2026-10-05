@@ -98,6 +98,16 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		// runtimeAuth below. Lower applies the set; it does not decide it.
 		cropped := dp.CroppedSet(ec.Entity)
 		runtimeAuth := dp.RuntimeAuthorizations(ec.Entity)
+		// The search surface names fields, and a name is a claim the response
+		// can honor. Endpoint.SearchFields is filtered by the same set as the
+		// page's, because the two come from the same declaration and a search
+		// column over a field the resource does not carry is a column the
+		// renderer drops in silence — the artifact would promise a searchable
+		// field the generated controller never had.
+		if cropped[searchField] {
+			searchField = ""
+		}
+		searchFields = withoutCropped(searchFields, cropped)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField, unitTables)
 			tables = append(tables, table)
@@ -150,7 +160,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			})
 		}
 		for _, page := range ec.Pages {
-			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName, ec.Lifecycle, unitTables))
+			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName, ec.Lifecycle, unitTables, cropped))
 		}
 	}
 
@@ -168,21 +178,45 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 	return backend, frontend, nil
 }
 
-func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle, unitTables bir.UnitTable) tir.Page {
+// projectPage projects one page shell onto Frontend IR.
+//
+// cropped is D2's per-entity crop set, the same set that shapes the resource.
+// It is applied here because a page column and a search field are promises to
+// the reader that the response carries the value: a column bound to a field the
+// API never returns renders an empty cell forever, and a search control over
+// one probes a column the subject is not entitled to read. Leaving them in
+// makes the Frontend IR claim a surface the Backend IR has already denied.
+//
+// Only statically cropped fields are removed. A field kept subject to runtime
+// filtering stays, because the value does reach an authorized subject and the
+// page is how that subject sees it.
+//
+// A page's search surface is a fallback chain, not two independent settings:
+// Search names one field, SearchFields names several, and the renderer uses the
+// first non-empty one. So a cropped Search is cleared and SearchFields is
+// filtered — never rewritten to a substitute field, because which field ought
+// to stand in is a product decision this pass has no basis to make.
+func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle, unitTables bir.UnitTable, cropped map[string]bool) tir.Page {
 	out := tir.Page{
-		Kind:         page.Kind,
-		Entity:       page.Entity,
-		Label:        page.Label,
-		Path:         page.Path,
-		API:          page.API,
-		Search:       page.Search,
-		SearchFields: page.SearchFields,
+		Kind:   page.Kind,
+		Entity: page.Entity,
+		Label:  page.Label,
+		Path:   page.Path,
+		API:    page.API,
+		Search: page.Search,
+		// Copied, not aliased: the filter below may shorten the slice, and a
+		// shared array would let that reach back into CapIR.
+		SearchFields: append([]string(nil), page.SearchFields...),
 		Source:       trace.EntityElement(e.Name),
 	}
+	if cropped[out.Search] {
+		out.Search = ""
+	}
+	out.SearchFields = withoutCropped(out.SearchFields, cropped)
 	out.Lifecycle = projectLifecycle(lifecycle)
 	for _, colName := range page.ListColumns {
 		f := findField(e, colName)
-		if f == nil {
+		if f == nil || cropped[f.Name] {
 			continue
 		}
 		out.Columns = append(out.Columns, tir.PageCol{
@@ -234,6 +268,27 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 			}
 		}
 		out.Fields = append(out.Fields, pf)
+	}
+	return out
+}
+
+// withoutCropped returns names with the cropped entries removed, or nil if
+// nothing is left. A nil result and an empty slice are the same answer here —
+// both mean "this surface has no fields left" — but nil is what the renderers
+// already test for, so returning it keeps them from growing a second spelling
+// of "unset".
+func withoutCropped(names []string, cropped map[string]bool) []string {
+	if len(names) == 0 || len(cropped) == 0 {
+		return names
+	}
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		if !cropped[n] {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }
@@ -419,7 +474,7 @@ func buildResource(e bir.Entity, enr *Enrichment, cropped map[string]bool, runti
 			})
 		}
 	}
-	res.FieldAuthorizations = runtimeFieldAuthorizations(runtimeAuth, res.Fields)
+	res.FieldAuthorizations = runtimeFieldAuthorizations(e.Name, runtimeAuth, res.Fields)
 	return res
 }
 
@@ -433,7 +488,7 @@ func buildResource(e bir.Entity, enr *Enrichment, cropped map[string]bool, runti
 // is told about and the response never carries — a silent disagreement between
 // the two halves of the same contract. Dropping it here would hide that, so the
 // caller gets only what it can honor.
-func runtimeFieldAuthorizations(runtimeAuth map[string][]string, fields []tir.ResourceField) []tir.ResourceFieldAuthorization {
+func runtimeFieldAuthorizations(entity string, runtimeAuth map[string][]string, fields []tir.ResourceField) []tir.ResourceFieldAuthorization {
 	if len(runtimeAuth) == 0 {
 		return nil
 	}
@@ -456,6 +511,7 @@ func runtimeFieldAuthorizations(runtimeAuth map[string][]string, fields []tir.Re
 		out = append(out, tir.ResourceFieldAuthorization{
 			Field:      field,
 			ReadableBy: append([]string(nil), runtimeAuth[field]...),
+			Source:     trace.FieldElement(entity, field),
 		})
 	}
 	return out
