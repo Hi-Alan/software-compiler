@@ -122,9 +122,29 @@ flowchart TD
 | S2b | 已完成，见 [报告](reports/S2b.md) | 首个真实 once 文件由 S5 声明 |
 | S3-0 | 已完成，见 [报告](reports/S3-0-estimate.md) + [裁决记录](reports/S3-0-decisions.md) | — |
 | R2 / F3 缺陷 | 已修复，见 [R2 报告](reports/S2b-r2-soft-delete-fix.md) / [F3 报告](reports/S3-0-f3-determinism-fix.md) | 遗留见 [gap.md](../../../gap.md) |
-| S0-adr | 已交付，见 [ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md) + [报告](reports/S0-adr.md)。**待人审** | 批准后解锁 S1 / S2a |
-| S3d | 待执行、待审 | 全部切换闸门通过，删除前人审 |
-| 其余任务 | 待执行 | 满足任务表依赖后派发 |
+| S0-adr | ✅ **已获批**（owner 2026-10-04），见 [ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md)（`accepted`）+ [报告](reports/S0-adr.md) | 17 项待决已闭合 5 项；剩余 12 项均为「方向已定、执行期细化」，**不阻塞实施** |
+| S1 | 🔄 **P1/P2/P3 + F5 全部交付**，见 [P1](reports/S1-P1.md) / [P2](reports/S1-P2.md) / [P3](reports/S1-P3.md) / [写路径修复](reports/write-path-validation-fix.md) | 唯一缺口 F7 关联响应 HTTP 验收（兼容性变化，须人审） |
+| S3b | 🔄 **部分交付**：三项词汇表修复中两项因「做出来比不做更坏」停止并登记，见 [报告](reports/S3b-vocabulary-fixes.md) | 主体（新渲染管线）未启动；控制器同名覆盖是修 F1 的前置 |
+| RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
+| S3a | ⏳ **待执行** | 依赖 S3-0 获批 ✅ + S1 ✅ + S2a ✅ ⇒ **前置已就绪，可派发** |
+| S3c / S4 / S5 / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
+| T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
+| S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
+
+### 进度快照（2026-10-05）
+
+| 指标 | 数值 |
+|---|---|
+| 任务总数 | **23** |
+| **已交付（含部分）** | **8** — S0-worktree · 计划审查修订 · T0 · S2a · S2b · S3-0 · S0-adr · **S1** |
+| **进行中** | **2** — S1（95%，仅 F7 待人审）· S3b（词汇表三项，主体未启动） |
+| **未开始** | **13** — S3a · S3c · S3d · S4 · S5 · S5b · S6a · S6b · S6c · S7a · S7b · S7c · T12/T12a/T12b |
+| 闸门 | `go test ./...` **0 失败** · conformance **50/50** · x6 **77/77** · phpunit **208/446** |
+| 今日产出 | **135 提交**（其中 82 docs / 27 代码类）· **129 非文档文件** · **+11602/-381 行** |
+
+⚠️ **「已交付 8」不等于「整合完成」**——S3a（TIR 与 lowering）与 S3b 主体（新渲染管线）
+是剩余最大两块，均未启动；T12a 的四套 target 验收依赖 S3b。
+
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
