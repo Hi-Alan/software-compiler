@@ -749,11 +749,42 @@ func readDiagnostics(path string) ([]diagnostic.Diagnostic, error) {
 	return diagnostics, nil
 }
 
+// expectedDiagnostic is one entry of a `expected/diagnostics.json` golden.
+//
+// Message and Location are *string so that "key absent" and "key present but
+// empty" stay distinguishable. With a plain string both decode to "", and a
+// comparison guarded by `!= ""` cannot tell an intentional omission from an
+// assertion that the field is empty — the guard then silently skips the field
+// for *every* entry, which is how a suite ends up green while asserting
+// nothing about 45 of its own diagnostic entries.
+//
+// Semantics of each field:
+//
+//   - absent (nil): the golden does not pin this field. Nothing is asserted.
+//     Deliberate opt-out, still available, but now a visible authorial choice.
+//   - present: the value must match exactly, including "" — an explicit
+//     `"message": ""` asserts the compiler emits an empty message.
+//
+// Code and Severity are always compared.
 type expectedDiagnostic struct {
 	Code     string              `json:"code"`
 	Severity diagnostic.Severity `json:"severity"`
-	Message  string              `json:"message,omitempty"`
-	Location string              `json:"location,omitempty"`
+	Message  *string             `json:"message,omitempty"`
+	Location *string             `json:"location,omitempty"`
+}
+
+// compareOptional reports whether got satisfies want for a golden field that
+// may be absent. Returns true when the field is satisfied.
+//
+// An absent want (nil) asserts nothing and is satisfied by any got — that is
+// the documented opt-out, not an oversight. A present want is compared
+// exactly, so an empty string in the golden is an assertion that the compiler
+// produced an empty value, and a wrong-but-legal value fails.
+func compareOptional(want *string, got string) bool {
+	if want == nil {
+		return true
+	}
+	return *want == got
 }
 
 func compareDiagnosticsFile(path string, got []diagnostic.Diagnostic) error {
@@ -773,13 +804,13 @@ func compareDiagnosticsFile(path string, got []diagnostic.Diagnostic) error {
 			return fmt.Errorf("diagnostic[%d]: want %s/%s, got %s/%s",
 				i, expected[i].Code, expected[i].Severity, got[i].Code, got[i].Severity)
 		}
-		if expected[i].Location != "" && expected[i].Location != got[i].Location {
+		if !compareOptional(expected[i].Location, got[i].Location) {
 			return fmt.Errorf("diagnostic[%d] location: want %q, got %q",
-				i, expected[i].Location, got[i].Location)
+				i, *expected[i].Location, got[i].Location)
 		}
-		if expected[i].Message != "" && expected[i].Message != got[i].Message {
+		if !compareOptional(expected[i].Message, got[i].Message) {
 			return fmt.Errorf("diagnostic[%d] message: want %q, got %q",
-				i, expected[i].Message, got[i].Message)
+				i, *expected[i].Message, got[i].Message)
 		}
 	}
 	return nil
