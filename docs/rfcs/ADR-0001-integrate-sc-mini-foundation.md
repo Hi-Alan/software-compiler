@@ -323,6 +323,14 @@
    - **互斥**（`validate.go:197-201`）：`write_only` 与 `sensitive` 不能同时声明——「both」没有第三种含义可回退；
    - **`sensitive` 不可 `required`**（`validate.go:207-210`）：写路径永不接受 sensitive 字段，故 `required` 永远无法满足；
    - **被裁键记入 `AuthTrimmed`**（`frontend.go:330-335`）：这是「授权裁剪的规范化可见痕迹，是未消费键告警永不误报的原因」；
+     > **澄清（2026-10-05，lead）**：本条指 **sc-mini 的 `write_only` / `sensitive` 编译期不可见键**
+     > ——它们**根本不进入授权分拣**（见第 4 点），故 `AuthTrimmed` 记的就是被裁集。
+     > **它与 S1-P2 引入的运行时授权受限集是两回事**：`readable_by` 的字段**进入分拣**，
+     > 若有角色可读则**保留在产物中**、仅在运行时按 `visibleFields` 过滤。
+     > **S1-P2 的 `AuthTrimmed` 记该受限集的**全集**（含被保留的）**，
+     > 理由是只记被裁集时，读者无从知道运行时还需过滤哪些字段。
+     > ⇒ **两者语义不同、不冲突**：`AuthTrimmed` 承载「可见性痕迹」，
+     > 对编译期不可见者=被裁集，对运行时受限者=受限全集。**
 3. 与 `readable_by` 是**不同层**，不可互相替代（见 D-dp-8）；
 4. 与父项目既有裁剪逻辑**并存**：类型层不可见者**根本不进入授权分拣**；
 5. **必须改变产物**：`write_only` 字段不得出现在 `GetKeys` / `ListKeys`；`sensitive` 字段不得出现在任何 `ReadShape` **且不得出现在 `FormFields`**；两者均记入 `AuthTrimmed`；**声明后仍输出 = 缺陷**，必须发诊断（码归 **S2a**）。
