@@ -1,0 +1,69 @@
+entities:
+    - entity: Customer
+      list_columns:
+        - name
+        - phone
+        - level
+      form_fields:
+        - name
+        - phone
+        - level
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Customer.Field.name
+        - name: phone
+          label: 电话
+          type: string
+          source:
+            element: Entity.Customer.Field.phone
+        - name: level
+          label: 等级
+          type: enum
+          values:
+            - normal
+            - vip
+          source:
+            element: Entity.Customer.Field.level
+      relations:
+        - name: contacts
+          kind: collection
+          target: Contact
+          strength: lookup
+    - entity: Contact
+      list_columns:
+        - name
+        - email
+        - customer
+      form_fields:
+        - name
+        - email
+        - customer
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+          source:
+            element: Entity.Contact.Field.name
+        - name: email
+          label: 邮箱
+          type: string
+          source:
+            element: Entity.Contact.Field.email
+        - name: customer
+          label: 所属客户
+          type: reference
+          source:
+            element: Entity.Contact.Field.customer
+          reference:
+            target: Customer
+            strength: lookup
+      relations:
+        - name: customer
+          kind: reference
+          target: Customer
+          strength: lookup

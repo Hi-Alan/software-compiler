@@ -1,0 +1,680 @@
+entities:
+    - entity: Partner
+      list_columns:
+        - name
+        - code
+        - level
+        - phone
+        - region
+      form_fields:
+        - name
+        - code
+        - level
+        - phone
+        - region
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Partner.Field.name
+        - name: code
+          label: 编码
+          type: string
+          source:
+            element: Entity.Partner.Field.code
+        - name: level
+          label: 等级
+          type: enum
+          values:
+            - regular
+            - silver
+            - gold
+          source:
+            element: Entity.Partner.Field.level
+        - name: phone
+          label: 电话
+          type: string
+          source:
+            element: Entity.Partner.Field.phone
+        - name: region
+          label: 区域
+          type: string
+          source:
+            element: Entity.Partner.Field.region
+      relations:
+        - name: linkmen
+          kind: collection
+          target: Linkman
+          strength: lookup
+        - name: leads
+          kind: collection
+          target: Lead
+          strength: lookup
+        - name: quotations
+          kind: collection
+          target: Quotation
+          strength: lookup
+        - name: sales_orders
+          kind: collection
+          target: SalesOrder
+          strength: lookup
+        - name: delivery_orders
+          kind: collection
+          target: DeliveryOrder
+          strength: lookup
+        - name: receipts
+          kind: collection
+          target: Receipt
+          strength: lookup
+    - entity: Linkman
+      list_columns:
+        - name
+        - phone
+        - email
+        - is_primary
+        - partner
+      form_fields:
+        - name
+        - phone
+        - email
+        - is_primary
+        - partner
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+          source:
+            element: Entity.Linkman.Field.name
+        - name: phone
+          label: 电话
+          type: string
+          source:
+            element: Entity.Linkman.Field.phone
+        - name: email
+          label: 邮箱
+          type: string
+          source:
+            element: Entity.Linkman.Field.email
+        - name: is_primary
+          label: 主要联系人
+          type: boolean
+          source:
+            element: Entity.Linkman.Field.is_primary
+        - name: partner
+          label: 所属经销商
+          type: reference
+          source:
+            element: Entity.Linkman.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+      relations:
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup
+    - entity: ProductCategory
+      list_columns:
+        - name
+        - sort_order
+        - is_sentinel
+      form_fields:
+        - name
+        - sort_order
+        - is_sentinel
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.ProductCategory.Field.name
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+          source:
+            element: Entity.ProductCategory.Field.sort_order
+        - name: is_sentinel
+          label: 哨兵项
+          type: boolean
+          source:
+            element: Entity.ProductCategory.Field.is_sentinel
+        - name: parent
+          label: 父分类
+          type: reference
+          source:
+            element: Entity.ProductCategory.Field.parent
+          reference:
+            target: ProductCategory
+            strength: lookup
+      relations:
+        - name: products
+          kind: collection
+          target: Product
+          strength: lookup
+        - name: children
+          kind: collection
+          target: ProductCategory
+          strength: lookup
+        - name: parent
+          kind: reference
+          target: ProductCategory
+          strength: lookup
+    - entity: Product
+      list_columns:
+        - sku
+        - name
+        - category
+        - price
+        - status
+      form_fields:
+        - category
+        - sku
+        - name
+        - price
+        - status
+      fields:
+        - name: category
+          label: 分类
+          type: reference
+          source:
+            element: Entity.Product.Field.category
+          reference:
+            target: ProductCategory
+            strength: lookup
+        - name: sku
+          label: SKU
+          type: string
+          required: true
+          source:
+            element: Entity.Product.Field.sku
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.Product.Field.name
+        - name: price
+          label: 基准价
+          type: integer
+          required: true
+          source:
+            element: Entity.Product.Field.price
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - active
+            - archived
+          source:
+            element: Entity.Product.Field.status
+      relations:
+        - name: quotation_lines
+          kind: collection
+          target: QuotationLine
+          strength: lookup
+        - name: order_lines
+          kind: collection
+          target: OrderLine
+          strength: lookup
+        - name: category
+          kind: reference
+          target: ProductCategory
+          strength: lookup
+    - entity: Lead
+      list_columns:
+        - company
+        - contact
+        - phone
+        - source
+        - state
+      form_fields:
+        - company
+        - contact
+        - phone
+        - source
+        - partner
+        - state
+      fields:
+        - name: company
+          label: 公司
+          type: string
+          required: true
+          source:
+            element: Entity.Lead.Field.company
+        - name: contact
+          label: 联系人
+          type: string
+          source:
+            element: Entity.Lead.Field.contact
+        - name: phone
+          label: 电话
+          type: string
+          source:
+            element: Entity.Lead.Field.phone
+        - name: source
+          label: 来源
+          type: enum
+          values:
+            - referral
+            - web
+            - exhibition
+          source:
+            element: Entity.Lead.Field.source
+        - name: partner
+          label: 关联经销商
+          type: reference
+          source:
+            element: Entity.Lead.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+        - name: owner
+          label: 负责人
+          type: principal
+          required: true
+          source:
+            element: Entity.Lead.Field.owner
+        - name: state
+          label: 状态
+          type: enum
+          values:
+            - new
+            - contacting
+            - qualified
+            - won
+            - lost
+          source:
+            element: Entity.Lead.Field.state
+      relations:
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup
+    - entity: Quotation
+      list_columns:
+        - quote_no
+        - partner
+        - grand_total
+        - state
+      form_fields:
+        - quote_no
+        - partner
+        - state
+      fields:
+        - name: quote_no
+          label: 报价单号
+          type: string
+          source:
+            element: Entity.Quotation.Field.quote_no
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          source:
+            element: Entity.Quotation.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+        - name: grand_total
+          label: 合计
+          type: integer
+          source:
+            element: Entity.Quotation.Field.grand_total
+        - name: owner
+          label: 负责人
+          type: principal
+          required: true
+          source:
+            element: Entity.Quotation.Field.owner
+        - name: state
+          label: 状态
+          type: enum
+          values:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+          source:
+            element: Entity.Quotation.Field.state
+      relations:
+        - name: lines
+          kind: collection
+          target: QuotationLine
+          strength: master_detail
+        - name: sales_orders
+          kind: collection
+          target: SalesOrder
+          strength: lookup
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup
+    - entity: QuotationLine
+      list_columns:
+        - seq
+        - quotation
+        - product
+        - qty
+        - unit_price
+        - line_total
+      form_fields:
+        - quotation
+        - product
+        - qty
+        - unit_price
+        - seq
+      fields:
+        - name: quotation
+          label: 报价单
+          type: reference
+          required: true
+          source:
+            element: Entity.QuotationLine.Field.quotation
+          reference:
+            target: Quotation
+            strength: master_detail
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          source:
+            element: Entity.QuotationLine.Field.product
+          reference:
+            target: Product
+            strength: lookup
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+          source:
+            element: Entity.QuotationLine.Field.qty
+        - name: unit_price
+          label: 单价
+          type: integer
+          required: true
+          source:
+            element: Entity.QuotationLine.Field.unit_price
+        - name: line_total
+          label: 行金额
+          type: integer
+          computed: qty * unit_price
+          editable: false
+          source:
+            element: Entity.QuotationLine.Field.line_total
+        - name: seq
+          label: 行序
+          type: integer
+          source:
+            element: Entity.QuotationLine.Field.seq
+      relations:
+        - name: quotation
+          kind: reference
+          target: Quotation
+          strength: master_detail
+        - name: product
+          kind: reference
+          target: Product
+          strength: lookup
+    - entity: SalesOrder
+      list_columns:
+        - order_no
+        - partner
+        - grand_total
+        - state
+        - source_quote
+      form_fields:
+        - order_no
+        - partner
+        - source_quote
+        - state
+      fields:
+        - name: order_no
+          label: 订单号
+          type: string
+          source:
+            element: Entity.SalesOrder.Field.order_no
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          source:
+            element: Entity.SalesOrder.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+        - name: grand_total
+          label: 合计
+          type: integer
+          source:
+            element: Entity.SalesOrder.Field.grand_total
+        - name: source_quote
+          label: 来源报价
+          type: reference
+          source:
+            element: Entity.SalesOrder.Field.source_quote
+          reference:
+            target: Quotation
+            strength: lookup
+        - name: owner
+          label: 负责人
+          type: principal
+          required: true
+          source:
+            element: Entity.SalesOrder.Field.owner
+        - name: state
+          label: 状态
+          type: enum
+          values:
+            - draft
+            - confirmed
+            - cancelled
+          source:
+            element: Entity.SalesOrder.Field.state
+      relations:
+        - name: lines
+          kind: collection
+          target: OrderLine
+          strength: master_detail
+        - name: delivery_orders
+          kind: collection
+          target: DeliveryOrder
+          strength: lookup
+        - name: receipts
+          kind: collection
+          target: Receipt
+          strength: lookup
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup
+        - name: source_quote
+          kind: reference
+          target: Quotation
+          strength: lookup
+    - entity: OrderLine
+      list_columns:
+        - seq
+        - order
+        - product
+        - qty
+        - unit_price
+        - line_total
+      form_fields:
+        - order
+        - product
+        - qty
+        - unit_price
+        - seq
+      fields:
+        - name: order
+          label: 订单
+          type: reference
+          required: true
+          source:
+            element: Entity.OrderLine.Field.order
+          reference:
+            target: SalesOrder
+            strength: master_detail
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          source:
+            element: Entity.OrderLine.Field.product
+          reference:
+            target: Product
+            strength: lookup
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+          source:
+            element: Entity.OrderLine.Field.qty
+        - name: unit_price
+          label: 单价
+          type: integer
+          required: true
+          source:
+            element: Entity.OrderLine.Field.unit_price
+        - name: line_total
+          label: 行金额
+          type: integer
+          computed: qty * unit_price
+          editable: false
+          source:
+            element: Entity.OrderLine.Field.line_total
+        - name: seq
+          label: 行序
+          type: integer
+          source:
+            element: Entity.OrderLine.Field.seq
+      relations:
+        - name: order
+          kind: reference
+          target: SalesOrder
+          strength: master_detail
+        - name: product
+          kind: reference
+          target: Product
+          strength: lookup
+    - entity: DeliveryOrder
+      list_columns:
+        - order
+        - partner
+        - state
+        - remark
+      form_fields:
+        - order
+        - partner
+        - state
+        - remark
+      fields:
+        - name: order
+          label: 销售订单
+          type: reference
+          required: true
+          source:
+            element: Entity.DeliveryOrder.Field.order
+          reference:
+            target: SalesOrder
+            strength: lookup
+        - name: partner
+          label: 经销商
+          type: reference
+          source:
+            element: Entity.DeliveryOrder.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+        - name: state
+          label: 状态
+          type: enum
+          values:
+            - draft
+            - delivering
+            - delivered
+          source:
+            element: Entity.DeliveryOrder.Field.state
+        - name: remark
+          label: 备注
+          type: string
+          source:
+            element: Entity.DeliveryOrder.Field.remark
+      relations:
+        - name: order
+          kind: reference
+          target: SalesOrder
+          strength: lookup
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup
+    - entity: Receipt
+      list_columns:
+        - order
+        - partner
+        - amount
+        - method
+        - state
+      form_fields:
+        - order
+        - partner
+        - amount
+        - method
+        - state
+      fields:
+        - name: order
+          label: 销售订单
+          type: reference
+          required: true
+          source:
+            element: Entity.Receipt.Field.order
+          reference:
+            target: SalesOrder
+            strength: lookup
+        - name: partner
+          label: 经销商
+          type: reference
+          source:
+            element: Entity.Receipt.Field.partner
+          reference:
+            target: Partner
+            strength: lookup
+        - name: amount
+          label: 收款金额
+          type: integer
+          required: true
+          source:
+            element: Entity.Receipt.Field.amount
+        - name: method
+          label: 收款方式
+          type: enum
+          values:
+            - transfer
+            - cash
+            - card
+          source:
+            element: Entity.Receipt.Field.method
+        - name: state
+          label: 状态
+          type: enum
+          values:
+            - draft
+            - confirmed
+          source:
+            element: Entity.Receipt.Field.state
+      relations:
+        - name: order
+          kind: reference
+          target: SalesOrder
+          strength: lookup
+        - name: partner
+          kind: reference
+          target: Partner
+          strength: lookup

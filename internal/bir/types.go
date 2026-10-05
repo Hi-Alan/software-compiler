@@ -1,7 +1,7 @@
 package bir
 
 import (
-	"github.com/Alan/SoftwareCompiler/internal/pattern"
+	"github.com/Alan/SoftwareCompiler/internal/patternref"
 )
 
 // Document is the root Business IR document.
@@ -58,14 +58,14 @@ type App struct {
 // Entity is a business entity definition.
 // ListCols / FormFields are presentation hints (convention), not a UI target.
 type Entity struct {
-	Name        string               `yaml:"name"`
-	Label       string               `yaml:"label"`
-	Fields      []Field              `yaml:"fields"`
-	Relations   []Relation           `yaml:"relations,omitempty"`
-	Patterns    []pattern.PatternRef `yaml:"patterns"`
-	Constraints []Constraint         `yaml:"constraints,omitempty"`
-	ListCols    []string             `yaml:"list_columns,omitempty"`
-	FormFields  []string             `yaml:"form_fields,omitempty"`
+	Name        string                  `yaml:"name"`
+	Label       string                  `yaml:"label"`
+	Fields      []Field                 `yaml:"fields"`
+	Relations   []Relation              `yaml:"relations,omitempty"`
+	Patterns    []patternref.PatternRef `yaml:"patterns"`
+	Constraints []Constraint            `yaml:"constraints,omitempty"`
+	ListCols    []string                `yaml:"list_columns,omitempty"`
+	FormFields  []string                `yaml:"form_fields,omitempty"`
 }
 
 // Field is an entity field.
@@ -100,6 +100,16 @@ type Field struct {
 	// per entity is permitted (entity-level invariant). Projected by Lower
 	// into Target IR validation rules.
 	Unique bool `yaml:"unique,omitempty"`
+	// WriteOnly / Sensitive are the two field-visibility tiers (S3-0
+	// decisions §3.3, adopting sc-mini's 2b-2 model). A write_only field is
+	// writable but never read back (passwords, tokens); a sensitive field is
+	// invisible to the whole API surface — forms, responses, client types —
+	// and is maintained by the server or by hand. Both trim the field out of
+	// read closures; neither touches the storage schema. They are a type-level
+	// fact, orthogonal to role-based authorization (readable_by): a
+	// type-invisible field never enters the authorization computation.
+	WriteOnly bool `yaml:"write_only,omitempty"`
+	Sensitive bool `yaml:"sensitive,omitempty"`
 }
 
 // Constraint is a Level 2 scalar CEL validation or entity invariant.

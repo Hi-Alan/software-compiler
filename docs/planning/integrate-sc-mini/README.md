@@ -123,10 +123,10 @@ flowchart TD
 | S3-0 | 已完成，见 [报告](reports/S3-0-estimate.md) + [裁决记录](reports/S3-0-decisions.md) | — |
 | R2 / F3 缺陷 | 已修复，见 [R2 报告](reports/S2b-r2-soft-delete-fix.md) / [F3 报告](reports/S3-0-f3-determinism-fix.md) | 遗留见 [gap.md](../../../gap.md) |
 | S0-adr | ✅ **已获批**（owner 2026-10-04），见 [ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md)（`accepted`）+ [报告](reports/S0-adr.md) | 17 项待决已闭合 5 项；剩余 12 项均为「方向已定、执行期细化」，**不阻塞实施** |
-| S1 | 🔄 **P1/P2/P3 + F5 全部交付**，见 [P1](reports/S1-P1.md) / [P2](reports/S1-P2.md) / [P3](reports/S1-P3.md) / [写路径修复](reports/write-path-validation-fix.md) | 唯一缺口 F7 关联响应 HTTP 验收（兼容性变化，须人审） |
+| S1 | ✅ **已交付**（P1/P2/P3 + F5；F7 已裁决），见 [P1](reports/S1-P1.md) / [P2](reports/S1-P2.md) / [P3](reports/S1-P3.md) / [写路径修复](reports/write-path-validation-fix.md) | F7 已裁决：**嵌套关联资源默认不序列化**，验收改判 N/A，见 [裁决](00-decision-f7-nested-relation-2026-10-05.md)（owner 2026-10-05） |
 | S3b | 🔄 **部分交付**：三项词汇表修复中两项因「做出来比不做更坏」停止并登记，见 [报告](reports/S3b-vocabulary-fixes.md) | 主体（新渲染管线）未启动；控制器同名覆盖是修 F1 的前置 |
 | RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
-| S3a | ⏳ **待执行** | 依赖 S3-0 获批 ✅ + S1 ✅ + S2a ✅ ⇒ **前置已就绪，可派发** |
+| S3a | 🔄 **前置批 S3a-0 已交付**：①bir→pattern、②render/pipeline→pass 已解；④`--pipeline v1\|v2`（v2 显式 pending）；⑤`internal/tir2` 骨架；⑥⑦CapIR 完备输入契约（BIR 新增 write_only/sensitive + KERN-013/014 负例先行）+ 契约 golden 快照 6 份。**③pass→bir 按停止条件停下待裁（方案 A/B 见报告 §2）**，见 [报告](reports/S3a-0.md) | owner 裁决 pass→bir 方案后进 S3a-1（v1 产物 893 文件逐字节不变实证） |
 | S5 | 🔄 **阶段 A 已交付，待人审**：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md) + [报告](reports/S5-A.md)（5 项裁决：capabilities 注册表 · usable_in 闭集 · once 写法 · export 声明 · CAP-011..020） | 获批后进 S5-B；S5-B 依赖 A 获批 + S3c + S2b + T12a |
 | S4 | 🔄 **阶段 A 已交付，待人审**：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md) + [报告](reports/S4-A.md)（8 项裁决：metrics 闭集与 median 拼写归 target · ranges 跨宿主一致性 · via≤4 · breakdowns 同宿主引用与补零 · expression 删除 · PRES-PROJ-005 预留语义 · DP L1/L3/L4 分工 · 确认 MET-*→PAT-RPT-* 唯一映射） | 获批后进 S4-B；S4-B 依赖 A 获批 + S3c + T12a |
 | S3c / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
@@ -138,14 +138,14 @@ flowchart TD
 | 指标 | 数值 |
 |---|---|
 | 任务总数 | **23** |
-| **已交付（含部分）** | **8** — S0-worktree · 计划审查修订 · T0 · S2a · S2b · S3-0 · S0-adr · **S1** |
-| **进行中** | **2** — S1（95%，仅 F7 待人审）· S3b（词汇表三项，主体未启动） |
-| **未开始** | **13** — S3a · S3c · S3d · S4 · S5 · S5b · S6a · S6b · S6c · S7a · S7b · S7c · T12/T12a/T12b |
+| **已交付（含部分）** | **9** — S0-worktree · 计划审查修订 · T0 · S2a · S2b · S3-0 · S0-adr · **S1**（F7 已裁决，见 [裁决记录](00-decision-f7-nested-relation-2026-10-05.md)） |
+| **进行中** | **2** — S3b（词汇表三项，主体未启动）· S3a（前置批已交付，pass→bir 方案待人裁后进 S3a-1） |
+| **未开始** | **12** — S3c · S3d · S4 · S5 · S5b · S6a · S6b · S6c · S7a · S7b · S7c · T12/T12a/T12b |
 | 闸门 | `go test ./...` **0 失败** · conformance **50/50** · x6 **77/77** · phpunit **208/446** |
 | 今日产出 | **135 提交**（其中 82 docs / 27 代码类）· **129 非文档文件** · **+11602/-381 行** |
 
-⚠️ **「已交付 8」不等于「整合完成」**——S3a（TIR 与 lowering）与 S3b 主体（新渲染管线）
-是剩余最大两块，均未启动；T12a 的四套 target 验收依赖 S3b。
+⚠️ **「已交付 8」不等于「整合完成」**——S3a（TIR 与 lowering，前置批已交付、主体待 pass→bir 裁决）与 S3b 主体（新渲染管线）
+是剩余最大两块；T12a 的四套 target 验收依赖 S3b。
 
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。

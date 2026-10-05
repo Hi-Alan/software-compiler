@@ -67,6 +67,39 @@ func TestCompileRejectsUnknownBackend(t *testing.T) {
 	}
 }
 
+// TestCompilePipelineFlag pins the S3a-0 --pipeline contract: empty and "v1"
+// run the shipped pipeline, "v2" fails explicitly (pending, not a silent v1
+// fallback), and any other value is rejected.
+func TestCompilePipelineFlag(t *testing.T) {
+	base := compile.Options{
+		InputDir:     "../../examples/crm",
+		OutputDir:    t.TempDir(),
+		TemplatesDir: "../../templates",
+	}
+
+	// Default (empty) runs v1.
+	if _, err := compile.Run(base); err != nil {
+		t.Fatalf("default pipeline must run v1, got %v", err)
+	}
+	// Explicit v1 runs v1.
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV1, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err != nil {
+		t.Fatalf("explicit v1 must run, got %v", err)
+	}
+	// v2 is an explicit pending: no output written, error names the pipeline.
+	out := t.TempDir()
+	_, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: out, TemplatesDir: base.TemplatesDir})
+	if err == nil || !strings.Contains(err.Error(), "not implemented") {
+		t.Fatalf("v2 must fail explicitly with not-implemented, got %v", err)
+	}
+	if entries, _ := os.ReadDir(out); len(entries) != 0 {
+		t.Fatalf("v2 must not write any output, found %d entries", len(entries))
+	}
+	// Unknown values are rejected.
+	if _, err := compile.Run(compile.Options{Pipeline: "v3", InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err == nil || !strings.Contains(err.Error(), "unknown pipeline") {
+		t.Fatalf("unknown pipeline must be rejected, got %v", err)
+	}
+}
+
 func TestCompileRendersFiles(t *testing.T) {
 	out := t.TempDir()
 	_, err := compile.Run(compile.Options{

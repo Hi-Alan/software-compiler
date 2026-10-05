@@ -1,0 +1,69 @@
+entities:
+    - entity: ComplaintCategory
+      list_columns:
+        - name
+        - sort_order
+        - is_sentinel
+      form_fields:
+        - name
+        - sort_order
+        - is_sentinel
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+          source:
+            element: Entity.ComplaintCategory.Field.name
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+          source:
+            element: Entity.ComplaintCategory.Field.sort_order
+        - name: is_sentinel
+          label: 是否哨兵项
+          type: boolean
+          source:
+            element: Entity.ComplaintCategory.Field.is_sentinel
+      relations:
+        - name: tickets
+          kind: collection
+          target: Ticket
+          strength: lookup
+    - entity: Ticket
+      list_columns:
+        - title
+        - category
+        - category_other
+      form_fields:
+        - title
+        - category
+        - category_other
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+          source:
+            element: Entity.Ticket.Field.title
+        - name: category
+          label: 类别
+          type: reference
+          required: true
+          source:
+            element: Entity.Ticket.Field.category
+          reference:
+            target: ComplaintCategory
+            strength: lookup
+            reveal_field: category_other
+        - name: category_other
+          label: 其他类别说明
+          type: string
+          source:
+            element: Entity.Ticket.Field.category_other
+      relations:
+        - name: category
+          kind: reference
+          target: ComplaintCategory
+          strength: lookup

@@ -222,6 +222,8 @@ properties:
                 items: { type: string, minLength: 1 }
               target: { type: string, pattern: "^[A-Z][A-Za-z0-9]*$" }
               reveal_field: { type: string, pattern: "^[a-z][a-z0-9_]*$", description: "Reference-only. Names a sibling string field on the same entity that is conditionally revealed (and optionally required) when the chosen catalog row is a sentinel (is_sentinel=true)." }
+              write_only: { type: boolean, description: "Field-visibility tier 1 (S3-0 decisions §3.3, sc-mini 2b-2). Writable but never read back (passwords, tokens). Trims the field from read closures; never touches the storage schema. Mutually exclusive with `sensitive` (KERN-013)." }
+              sensitive: { type: boolean, description: "Field-visibility tier 2 (S3-0 decisions §3.3, sc-mini 2b-2). Invisible to the whole API surface — forms, responses, client types — and maintained by the server or by hand. Trims the field from read closures; never touches the storage schema. Mutually exclusive with `write_only` (KERN-013); a sensitive field must not be `required` (KERN-014)." }
             allOf:
               - if:
                   properties: { type: { const: enum } }

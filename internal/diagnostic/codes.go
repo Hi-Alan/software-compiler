@@ -139,8 +139,8 @@ var codeTable = []CodeDef{
 	// ---- Field visibility (V1 decision: write_only / sensitive) ----------
 	// Source: reports/S3-0-decisions.md §3.3, which adopts sc-mini's two-tier
 	// visibility model. Numbers continue the KERN-* field-attribute segment.
-	{Code: "KERN-013", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field declares both write_only and sensitive, which are mutually exclusive", Status: StatusReserved},
-	{Code: "KERN-014", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "sensitive field is required, but the write path can never supply it", Status: StatusReserved},
+	{Code: "KERN-013", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field declares both write_only and sensitive, which are mutually exclusive", Status: StatusActive},
+	{Code: "KERN-014", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "sensitive field is required, but the write path can never supply it", Status: StatusActive},
 
 	// ---- Processing ------------------------------------------------------
 	// Source: spec/06 §5.3 plus internal/bir/load.go, internal/compile.

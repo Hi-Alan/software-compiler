@@ -7,7 +7,7 @@ import (
 
 	"github.com/CloudyKit/jet/v6"
 
-	"github.com/Alan/SoftwareCompiler/internal/pass"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
@@ -204,7 +204,7 @@ func buildFormData(tmpls *jet.Set, reg *render.OverlayRegistry, form *tir.Page) 
 		Lifecycle: form.Lifecycle,
 	}
 	for _, d := range form.Derives {
-		path := pass.ResourcePath(d.TargetEntity)
+		path := naming.ResourcePath(d.TargetEntity)
 		data.Derives = append(data.Derives, derivePageVM{
 			Action: d.Action, TargetPath: path,
 			GateField: d.SourceGateField, GateState: d.SourceGateState,

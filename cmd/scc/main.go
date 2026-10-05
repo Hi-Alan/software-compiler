@@ -28,6 +28,7 @@ func main() {
 		templates := "templates"
 		backend := "laravel"
 		frontend := "vue-tdesign"
+		pipeline := compile.PipelineV1
 		args := os.Args[2:]
 		for i := 0; i < len(args); i++ {
 			switch args[i] {
@@ -55,6 +56,12 @@ func main() {
 				}
 				frontend = args[i+1]
 				i++
+			case "--pipeline":
+				if i+1 >= len(args) {
+					fatal("--pipeline requires a value")
+				}
+				pipeline = args[i+1]
+				i++
 			default:
 				if strings.HasPrefix(args[i], "-") {
 					fatal("unknown flag: %s", args[i])
@@ -68,6 +75,7 @@ func main() {
 			TemplatesDir:   templates,
 			BackendTarget:  backend,
 			FrontendTarget: frontend,
+			Pipeline:       pipeline,
 		})
 		if err != nil {
 			fatal("compile failed: %v", err)
@@ -160,7 +168,7 @@ func usage() {
 
 Usage:
   scc compile [input-dir] [-o output-dir] [-templates templates-dir]
-              [--backend name] [--frontend name]
+              [--backend name] [--frontend name] [--pipeline v1|v2]
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
@@ -171,6 +179,8 @@ Usage:
 Flags:
   --backend   Backend target (default: laravel; available: %s)
   --frontend  Frontend target (default: vue-tdesign; available: %s)
+  --pipeline  Compiler pipeline: v1 (default) or v2 (not implemented yet;
+              selecting v2 fails the run explicitly)
 
 Examples:
   scc compile examples/crm -o output

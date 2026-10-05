@@ -8,7 +8,6 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/expression"
-	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -137,8 +136,8 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 					fmt.Sprintf("pattern %q is duplicated", p))
 			}
 			seenPatterns[p] = true
-			if !pattern.DefaultRegistry().IsKnown(p) {
-				allowed := strings.Join(pattern.DefaultRegistry().KnownNames(), ", ")
+			if !isKnownPattern(p) {
+				allowed := strings.Join(KnownPatternNames(), ", ")
 				add("PAT-001", diagnostic.SeverityError, path+".patterns",
 					fmt.Sprintf("unsupported pattern %q (allowed: %s)", p, allowed))
 			}
@@ -233,6 +232,16 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				if !allowedUnique {
 					add("KERN-009", diagnostic.SeverityError, fp, "unique is only valid for scalar fields (string, integer, enum)")
 				}
+			}
+			// Field-visibility tiers (S3-0 decisions §3.3): the two flags are
+			// mutually exclusive, and a sensitive field can never be required.
+			if f.WriteOnly && f.Sensitive {
+				add("KERN-013", diagnostic.SeverityError, fp,
+					fmt.Sprintf("field %q declares both write_only and sensitive, which are mutually exclusive", f.Name))
+			}
+			if f.Sensitive && f.Required {
+				add("KERN-014", diagnostic.SeverityError, fp,
+					fmt.Sprintf("field %q is sensitive and required, but the write path can never supply it", f.Name))
 			}
 			if doc.Version == "0.1" && (f.Strength != "" || f.OnDelete != "") {
 				add("PROC-001", diagnostic.SeverityError, fp,

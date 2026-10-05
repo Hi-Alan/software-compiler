@@ -23,6 +23,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Pipeline selects the compiler pipeline. PipelineV1 is the shipped v1
+// pipeline (pass → tir → render); PipelineV2 is the sc-mini-style pipeline
+// (CapIR/DP/PS → internal/lower → internal/tir2) that lands across the S3a
+// batches and switches at S3d.
+const (
+	PipelineV1 = "v1"
+	PipelineV2 = "v2"
+)
+
 // Options controls a compile run.
 type Options struct {
 	InputDir       string
@@ -30,6 +39,10 @@ type Options struct {
 	TemplatesDir   string // defaults to "templates"
 	BackendTarget  string // defaults to "laravel"
 	FrontendTarget string // defaults to "vue-tdesign"
+	// Pipeline selects v1 (default, empty string counts as v1) or v2. v2 is
+	// not wired yet: selecting it fails the run explicitly rather than
+	// silently falling back to v1 (S3a-0 contract).
+	Pipeline string
 }
 
 // Result holds compile artifacts.
@@ -59,6 +72,19 @@ type NormalizeResult struct {
 
 // Run loads Business IR, runs passes, writes Target IR, and renders code.
 func Run(opts Options) (*Result, error) {
+	if opts.Pipeline == "" {
+		opts.Pipeline = PipelineV1
+	}
+	switch opts.Pipeline {
+	case PipelineV1:
+		// shipped pipeline, runs below
+	case PipelineV2:
+		// Explicit pending, not a silent v1 fallback (S3a-0): the v2 pipeline
+		// lands batch by batch in S3a and switches at S3d.
+		return nil, fmt.Errorf("pipeline %q is not implemented yet: the v2 TIR/lower lands across the S3a batches (see docs/planning/integrate-sc-mini/reports/S3-0-estimate.md §7.4.3); no output was written", opts.Pipeline)
+	default:
+		return nil, fmt.Errorf("unknown pipeline %q (allowed: v1, v2)", opts.Pipeline)
+	}
 	if opts.TemplatesDir == "" {
 		opts.TemplatesDir = "templates"
 	}
