@@ -86,29 +86,42 @@ func TestCompilePipelineFlag(t *testing.T) {
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV1, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err != nil {
 		t.Fatalf("explicit v1 must run, got %v", err)
 	}
-	// v2 lowers the CapIR into the .v2 IR artifacts and renders the backend
-	// target; no v1-named IR and no frontend/ tree may appear (the v2
-	// frontend is pending the vue batch).
+	// v2 without an explicit backend target is target-independent (lead
+	// ruling 2026-10-05 on S3b-1 contract alignment): it lowers to the .v2 IR
+	// artifacts and touches no templates directory — a bogus TemplatesDir
+	// must not matter.
 	v2out := t.TempDir()
-	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2out, TemplatesDir: base.TemplatesDir}); err != nil {
-		t.Fatalf("v2 pipeline must run, got %v", err)
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2out, TemplatesDir: "../../no-such-templates-dir"}); err != nil {
+		t.Fatalf("v2 IR-only pipeline must run without templates, got %v", err)
 	}
-	for _, name := range []string{"ir/backend.ir.v2.yaml", "ir/frontend.ir.v2.yaml", "ir/capability.ir.yaml"} {
+	for _, name := range []string{"ir/backend.ir.v2.yaml", "ir/frontend.ir.v2.yaml", "ir/capability.ir.yaml", ".scc-manifest.json"} {
 		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(name))); err != nil {
 			t.Fatalf("v2 output missing %s: %v", name, err)
 		}
+	}
+	for _, forbidden := range []string{"backend", "frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
+		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
+			t.Fatalf("v2 IR-only output must not contain %s", forbidden)
+		}
+	}
+	// v2 with an explicit backend target renders through the v2 pipeline; no
+	// v1-named IR and no frontend/ tree may appear (the v2 frontend is
+	// pending the vue batch).
+	v2rendered := t.TempDir()
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2rendered, TemplatesDir: base.TemplatesDir, BackendTarget: "laravel"}); err != nil {
+		t.Fatalf("v2 pipeline must run, got %v", err)
 	}
 	for _, required := range []string{
 		"backend/app/Models/Customer.php",
 		"backend/app/Http/Controllers/Api/CustomerController.php",
 		".scc-manifest.json",
 	} {
-		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(required))); err != nil {
+		if _, err := os.Stat(filepath.Join(v2rendered, filepath.FromSlash(required))); err != nil {
 			t.Fatalf("v2 output missing %s: %v", required, err)
 		}
 	}
 	for _, forbidden := range []string{"frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
-		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
+		if _, err := os.Stat(filepath.Join(v2rendered, filepath.FromSlash(forbidden))); err == nil {
 			t.Fatalf("v2 output must not contain %s (the v2 frontend is pending)", forbidden)
 		}
 	}

@@ -234,11 +234,16 @@ func Run(opts Options) (*Result, error) {
 // manifest, atomic publish). Frontend rendering is pending (S3b vue batch):
 // it is reported, never silently absent.
 func runV2(opts Options) (*Result, error) {
-	if opts.TemplatesDir == "" {
+	// Pipeline contract (S3a-0 report §2.1 decision B; lead ruling 2026-10-05):
+	// without an explicit backend target the v2 pipeline is target-independent —
+	// it lowers to the .v2 IR and stops, touching no templates directory at all.
+	// Rendering is the product of an explicit target request, never a default:
+	// the previous silent "laravel" default broke the T0-layer IR golden tests
+	// (TestV2IRGolden and the conformance v2 closed-set tests compile without a
+	// target and must not pay for template discovery).
+	renderBackend := opts.BackendTarget != ""
+	if renderBackend && opts.TemplatesDir == "" {
 		opts.TemplatesDir = "templates"
-	}
-	if opts.BackendTarget == "" {
-		opts.BackendTarget = "laravel"
 	}
 	outputDir, err := validateOutputDir(opts.OutputDir, opts.InputDir, "")
 	if err != nil {
@@ -290,45 +295,54 @@ func runV2(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	// v2 backend rendering (S3b batch 1). The v2 target namespace is
-	// separate from v1's: only templates/*.v2 directories are visible here,
-	// keyed by the manifest's name. A requested target with no v2 directory
-	// is a hard error — the build must not fall back to the v1 renderer.
-	targets, err := render2.DiscoverBackends(opts.TemplatesDir)
-	if err != nil {
-		return nil, err
-	}
-	target, ok := targets[opts.BackendTarget]
-	if !ok {
-		return nil, fmt.Errorf("v2 pipeline: no v2 backend target %q under %s (discovered: %s)",
-			opts.BackendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
-	}
-	renderer, err := render2.New(target)
-	if err != nil {
-		return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
+	// v2 backend rendering (S3b batch 1), only on an explicit target request.
+	// The v2 target namespace is separate from v1's: only templates/*.v2
+	// directories are visible here, keyed by the manifest's name. A requested
+	// target with no v2 directory is a hard error — the build must not fall
+	// back to the v1 renderer. The IR-only path above never reaches this code.
+	var onceSet, preserved map[string]bool
+	if renderBackend {
+		targets, err := render2.DiscoverBackends(opts.TemplatesDir)
+		if err != nil {
+			return nil, err
+		}
+		target, ok := targets[opts.BackendTarget]
+		if !ok {
+			return nil, fmt.Errorf("v2 pipeline: no v2 backend target %q under %s (discovered: %s)",
+				opts.BackendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
+		}
+		renderer, err := render2.New(target)
+		if err != nil {
+			return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
+		}
+
+		// The S2b writer path: once-declared outputs are expanded against the
+		// IR first, the previous build's developer-owned files are carried into
+		// staging, and only then does the render run — its once writes seed
+		// nothing that a developer already owns.
+		oncePaths, err := renderer.OnceOutputs(backend)
+		if err != nil {
+			return nil, err
+		}
+		onceSet = make(map[string]bool, len(oncePaths))
+		for _, p := range oncePaths {
+			onceSet[p] = true
+		}
+		preserved, err = preserveOnceFiles(stagingDir, outputDir, onceSet)
+		if err != nil {
+			return nil, err
+		}
+		writer := render2.NewWriter(stagingDir)
+		if _, err := renderer.RenderBackend(backend, writer); err != nil {
+			return nil, fmt.Errorf("v2 %s render: %w", opts.BackendTarget, err)
+		}
+		// Frontend rendering is explicit pending (S3b vue batch): the IR is on
+		// disk, the target simply does not render yet. Reported, never silent.
+		fmt.Fprintf(os.Stderr, "scc: v2 pipeline: frontend rendering is pending (S3b vue batch); only the backend target was rendered\n")
 	}
 
-	// The S2b writer path: once-declared outputs are expanded against the IR
-	// first, the previous build's developer-owned files are carried into
-	// staging, and only then does the render run — its once writes seed
-	// nothing that a developer already owns.
-	oncePaths, err := renderer.OnceOutputs(backend)
-	if err != nil {
-		return nil, err
-	}
-	onceSet := make(map[string]bool, len(oncePaths))
-	for _, p := range oncePaths {
-		onceSet[p] = true
-	}
-	preserved, err := preserveOnceFiles(stagingDir, outputDir, onceSet)
-	if err != nil {
-		return nil, err
-	}
-	writer := render2.NewWriter(stagingDir)
-	if _, err := renderer.RenderBackend(backend, writer); err != nil {
-		return nil, fmt.Errorf("v2 %s render: %w", opts.BackendTarget, err)
-	}
-
+	// Both branches publish through the same S2b staging path; the IR-only
+	// branch carries an empty once set, so every record is ModeGenerated.
 	manifest, err := buildOutputManifest(stagingDir, onceSet, preserved)
 	if err != nil {
 		return nil, err
@@ -339,9 +353,6 @@ func runV2(opts Options) (*Result, error) {
 	if note := describeMissingOnceOutputs(manifest, onceSet); note != "" {
 		fmt.Fprintf(os.Stderr, "scc: %s\n", note)
 	}
-	// Frontend rendering is explicit pending (S3b vue batch): the IR is on
-	// disk, the target simply does not render yet. Reported, never silent.
-	fmt.Fprintf(os.Stderr, "scc: v2 pipeline: frontend rendering is pending (S3b vue batch); only the backend target was rendered\n")
 	if err := publishStagingDir(stagingDir, outputDir); err != nil {
 		return nil, err
 	}
