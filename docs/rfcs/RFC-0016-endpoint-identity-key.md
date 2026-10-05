@@ -2,12 +2,19 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted`（owner 批准 2026-10-04）· 批次 1+2 已实施 |
 | **Created** | 2026-10-04 |
 | **Closes** | 非 appendix-b 单号（Endpoint 身份键定义空白；见 §9 说明） |
-| **Spec impact** | [03-pattern-composition.md](../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；间接影响 [appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 跨切表（新增 X10 建议） |
-| **Conformance** | Level 1 + Level 2（`comp.*` 与 `positive.expand` golden） |
-| **Reference** | [S3-0-search-crud-merge-analysis.md](../planning/integrate-sc-mini/reports/S3-0-search-crud-merge-analysis.md)；[S2a.md](../planning/integrate-sc-mini/reports/S2a.md) §PAT-CONFLICT-001 |
+| **Spec impact** | [03-pattern-composition.md](../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；间接影响 [appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 跨切表（新增 X10 建议，**未实施**） |
+| **Conformance** | Level 1 + Level 2；新增 `level2.endpoint_identity_key`（`conformance/level-2/crud-search/`） |
+| **Reference** | [S3-0-search-crud-merge-analysis.md](../planning/integrate-sc-mini/reports/S3-0-search-crud-merge-analysis.md)；[S2a.md](../planning/integrate-sc-mini/reports/S2a.md) §PAT-CONFLICT-001；[实施报告](RFC-0016-batch12-implementation.md) |
+| **Implemented** | 批次 1 = `537dccc`（规范）；批次 2 = `9604c6f`（实现 + 测试 + 新 golden） |
+
+> **实施状态（2026-10-04）**：批次 1、2 已完成并通过硬闸门——`scc conformance` 43/43、
+> `go test ./...` 仅剩 1 处既存失败（`TestPositiveSamplesValidate`，与本变更无关）。
+> `TestExpandEntity_MergesCapabilitiesFromMultiplePatterns` **由红转绿**。
+> 批次 3（路径映射规则归 target 词汇表）仍属 S3b，见 §8.6。
+> `appendix-b` 的 X10 登记**未实施**——批次 1 的范围界定不含该文件（见 §13）。
 
 ---
 
@@ -678,3 +685,42 @@ patterns=[crud search] queryIntents=5
 身份键，使「不等价」与「等价但冲突」两个判定恰好互补，同时保住形状冲突检测。
 当前无任何 BIR 引用 `search` / `attachment`，故变更对全部 checked-in golden 与
 conformance 断言零影响（已实测 42/42），回退成本极低，修复窗口充裕。
+---
+
+## 13. 实施后遗留
+
+### 13.1 未实施项
+
+| 项 | 原因 | 归属 |
+|---|---|---|
+| **批次 3**（路径映射规则归 target 词汇表） | 依赖 `target.yaml` 词汇表设计 | **S3b**（见 §8.6） |
+| **`appendix-b` 新增 X10 登记** | 批次 1 的范围界定只含 `spec/03-pattern-composition.md`；实施者**未擅自扩大范围** | 人审裁决批次（见下） |
+| **§9 F1**（`search` 的 6 个 action 未在 overlay registry 注册 → render 硬失败） | 与本 RFC 无关的渲染层词汇表缺口 | **S3b**。**在 F1 修好前不得声称「search 已可用」** |
+| **§9 F2**（`invoices` 与 `/invoices` 两条 list 端点 → 重复 Laravel 路由） | 根因是 Pattern 制造形态差异，随批次 3 一并消解 | **S3b** |
+| **§9 F3**（`PAT-SRCH-002` 死代码） | 已由提交 `6fa589dd` 转 `reserved` | 已处理 |
+| **§9 F4**（Page `SearchFields` 可能分叉） | 属 Page 身份键，非 Endpoint | 独立短任务 |
+| **§9 F5**（`attachment` 伪资源名） | 当前无 BIR 引用 | 随其被引用时另议 |
+
+### 13.2 新增 golden 的保护力（已实测）
+
+批次 2 新增 `conformance/level-2/crud-search/`，登记检查名 `level2.endpoint_identity_key`。
+
+**为什么必须有它**：§6.4 指出修复前后所有 checked-in golden 逐字节相同，
+**同类回归会再次静默通过**。lead 已独立验证保护力：
+
+```
+临时回退 merge.go 索引键 → CONF-001 level2.endpoint_identity_key: golden mismatch
+还原                       → 43/43 全绿
+```
+
+该 golden **只断言 CapIR**（含 `len(Diagnostics)==0`），不补 backend/frontend golden——
+因为 `scc compile` 该输入在 render 阶段因 F1 硬失败，补产物快照会把缺口固化为期望行为、
+反而阻碍 F1 修复。
+
+### 13.3 检查数变化
+
+| 套件 | 变更 | 现值 |
+|---|---|---|
+| Level 1 | 不变 | 25 |
+| Level 2 | 42 → **43**（新增 `level2.endpoint_identity_key`） | 43 |
+| presentation.x6 | 60 → **61**（含新增的核心检查） | 61 |
