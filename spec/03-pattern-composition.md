@@ -66,7 +66,7 @@
 
 | Capability | Identity key | Allowed merge | Conflict |
 |---|---|---|---|
-| Endpoint | `resource` | shape 相同时，`actions` stable union | `style`、`path` 或 `parameter` 不同 |
+| Endpoint | `(resource, path)` | shape 相同时，`actions` stable union | `style` 或 `parameter` 不同 |
 | API | `name` | 完全相同则去重 | `entity` 或 `base` 不同 |
 | Menu | `path` | 完全相同则去重 | `title` 或 `icon` 不同 |
 | Page | `path` | shape 相同时，`list_columns`、`form_fields` 分别 stable union | `kind`、`entity`、`label`、`api` 或 `search` 不同 |
@@ -74,6 +74,15 @@
 
 Endpoint 的 action 并集是单调增加。例如一个流程 Pattern MAY 在已有 CRUD endpoint
 上增加 `approve`，但不得通过省略 `update` 表示删除或冻结它。
+
+Endpoint 的 identity key 是 `(resource, path)` 二元组。两个 endpoint 只有在
+`resource` 与 `path` **同时**相等时才主张同一逻辑端点。`path` 从 shape 面移入
+identity key：`path` 不同即为不同端点（各自成格），不再作为形状分歧面。
+
+`resource` 的取值不受本条影响：它仍是宿主 Entity 名（见 §4.2 不变量），
+在 identity key 中承担「对谁」的维度，与 `path` 承担的「在哪」维度正交。
+形态为 `<resource>|<path>` 的诊断键按下例拼写：
+`endpoints[Invoice|invoices]`。
 
 ### 3.3 Lookup atomic configuration
 
@@ -298,6 +307,21 @@ origins=(PatternA, PatternB)
 
 如果 approval 要求“审批中禁止 update”，必须使用未来经 RFC 裁决的显式交互规则。
 在该规则存在前，任何试图覆盖或删除 `update` 的实现 MUST 报 `PAT-CONFLICT-001`。
+
+### 5.6 Endpoint 冲突诊断格式
+
+Endpoint 的 identity key 是复合键，故其冲突诊断键按 §5.4 Relation 的同一拼写惯例
+以 `|` 分隔两个分量。同一 `(Invoice, invoices)` 上两个 Pattern 主张不同 `style` 时：
+
+```text
+PAT-CONFLICT-001
+entity=Invoice
+key=endpoints[Invoice|invoices]
+origins=(crud, approval)
+diff=style: "rest_resource" != "rpc"
+```
+
+`path` 不同不产生该诊断——此时两者是不同端点，各自成格（§3.2）。
 
 ---
 
