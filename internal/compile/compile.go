@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
@@ -19,6 +20,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
+	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
@@ -29,7 +31,9 @@ import (
 // pipeline (pass → tir → render); PipelineV2 is the sc-mini-style pipeline
 // (CapIR → internal/lower → internal/tir2) that lands across the S3a batches
 // and switches at S3d. Since S3a-1 the v2 pipeline emits the v2 Target IRs
-// (backend.ir.v2.yaml / frontend.ir.v2.yaml); it does not render yet (S3b).
+// (backend.ir.v2.yaml / frontend.ir.v2.yaml); since S3b batch 1 it also
+// renders the backend target through internal/render/v2 (the v2 frontend is
+// pending the vue batch).
 const (
 	PipelineV1 = "v1"
 	PipelineV2 = "v2"
@@ -43,8 +47,8 @@ type Options struct {
 	BackendTarget  string // defaults to "laravel"
 	FrontendTarget string // defaults to "vue-tdesign"
 	// Pipeline selects v1 (default, empty string counts as v1) or v2. v2
-	// lowers the CapIR to the v2 TIR and writes the .v2 IR artifacts; it
-	// renders nothing (S3b owns rendering).
+	// lowers the CapIR to the v2 TIR, writes the .v2 IR artifacts and
+	// renders the backend target through the v2 renderer (S3b).
 	Pipeline string
 }
 
@@ -222,12 +226,20 @@ func Run(opts Options) (*Result, error) {
 // runs — produces the Capability IR, the Kernel builds its input contract,
 // and internal/lower turns the document into the v2 Target IRs.
 //
-// What v2 deliberately does not do yet: render (S3b), consume the
-// Presentation Spec or the Data Projection (their stages are explicit
-// Pending entries on the produced IRs, never silent absence). It therefore
-// also skips the target/template discovery — the .v2 IR artifacts are
-// target-independent this batch.
+// Since S3b batch 1 the v2 pipeline also renders the backend target: v2
+// targets are discovered separately from v1 (templates/*.v2 directories,
+// keyed by the manifest's name — never the directory name), the backend IR is
+// rendered through internal/render/v2 into the same staging tree, and the
+// output is published through the S2b writer path (preserve once files,
+// manifest, atomic publish). Frontend rendering is pending (S3b vue batch):
+// it is reported, never silently absent.
 func runV2(opts Options) (*Result, error) {
+	if opts.TemplatesDir == "" {
+		opts.TemplatesDir = "templates"
+	}
+	if opts.BackendTarget == "" {
+		opts.BackendTarget = "laravel"
+	}
 	outputDir, err := validateOutputDir(opts.OutputDir, opts.InputDir, "")
 	if err != nil {
 		return nil, err
@@ -278,15 +290,58 @@ func runV2(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	// No renderers run, so there are no once-declared outputs to preserve;
-	// the manifest records the IR tree the same way the v1 publish path does.
-	manifest, err := buildOutputManifest(stagingDir, nil, nil)
+	// v2 backend rendering (S3b batch 1). The v2 target namespace is
+	// separate from v1's: only templates/*.v2 directories are visible here,
+	// keyed by the manifest's name. A requested target with no v2 directory
+	// is a hard error — the build must not fall back to the v1 renderer.
+	targets, err := render2.DiscoverBackends(opts.TemplatesDir)
+	if err != nil {
+		return nil, err
+	}
+	target, ok := targets[opts.BackendTarget]
+	if !ok {
+		return nil, fmt.Errorf("v2 pipeline: no v2 backend target %q under %s (discovered: %s)",
+			opts.BackendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
+	}
+	renderer, err := render2.New(target)
+	if err != nil {
+		return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
+	}
+
+	// The S2b writer path: once-declared outputs are expanded against the IR
+	// first, the previous build's developer-owned files are carried into
+	// staging, and only then does the render run — its once writes seed
+	// nothing that a developer already owns.
+	oncePaths, err := renderer.OnceOutputs(backend)
+	if err != nil {
+		return nil, err
+	}
+	onceSet := make(map[string]bool, len(oncePaths))
+	for _, p := range oncePaths {
+		onceSet[p] = true
+	}
+	preserved, err := preserveOnceFiles(stagingDir, outputDir, onceSet)
+	if err != nil {
+		return nil, err
+	}
+	writer := render2.NewWriter(stagingDir)
+	if _, err := renderer.RenderBackend(backend, writer); err != nil {
+		return nil, fmt.Errorf("v2 %s render: %w", opts.BackendTarget, err)
+	}
+
+	manifest, err := buildOutputManifest(stagingDir, onceSet, preserved)
 	if err != nil {
 		return nil, err
 	}
 	if err := writeOutputManifest(stagingDir, manifest); err != nil {
 		return nil, err
 	}
+	if note := describeMissingOnceOutputs(manifest, onceSet); note != "" {
+		fmt.Fprintf(os.Stderr, "scc: %s\n", note)
+	}
+	// Frontend rendering is explicit pending (S3b vue batch): the IR is on
+	// disk, the target simply does not render yet. Reported, never silent.
+	fmt.Fprintf(os.Stderr, "scc: v2 pipeline: frontend rendering is pending (S3b vue batch); only the backend target was rendered\n")
 	if err := publishStagingDir(stagingDir, outputDir); err != nil {
 		return nil, err
 	}

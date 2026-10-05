@@ -192,8 +192,9 @@ Flags:
   --backend   Backend target (default: laravel; available: %s)
   --frontend  Frontend target (default: vue-tdesign; available: %s)
   --pipeline  Compiler pipeline: v1 (default, full compile + render) or v2
-              (S3a batches: CapIR → internal/lower → internal/tir2, writes
-              the .v2 IR artifacts, renders nothing yet — S3b)
+              (S3a/S3b batches: CapIR → internal/lower → internal/tir2,
+              writes the .v2 IR artifacts and renders the backend target via
+              templates/*.v2; the v2 frontend is pending the vue batch)
 
 Examples:
   scc compile examples/crm -o output

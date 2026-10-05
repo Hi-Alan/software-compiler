@@ -1,0 +1,394 @@
+package v2
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// writeFixtureTarget materializes a minimal v2 target directory (manifest,
+// overlay registry, one template per slot, an empty skeleton) and returns its
+// path. Individual tests override entries through patches to provoke the
+// load-time failures.
+func writeFixtureTarget(t *testing.T, manifest, registry string, templates map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "overlays"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "skeleton"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, manifestName), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "overlays", "registry.yaml"), []byte(registry), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range templates {
+		path := filepath.Join(dir, "overlays", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+const fixtureManifest = `name: fixture
+kind: backend
+driver: generic
+root: backend
+skeleton: skeleton
+overlays: overlays
+language:
+  types:
+    id: int
+    string: string
+    enum: string
+    reference: int
+    integer: int
+    boolean: bool
+    principal: string
+    timestamp: datetime
+storage:
+  column_types:
+    id: bigint
+    string: varchar
+    enum: varchar
+    reference: bigint
+    integer: int
+    boolean: tinyint
+    principal: varchar
+    timestamp: timestamp
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+paths:
+  model: "app/Models/{{ .Model.Name }}.php"
+  routes: "routes/api.php"
+`
+
+const fixtureRegistry = `overlays:
+  - {name: model, template: model.php.jet, scope: entity, slot: model}
+  - {name: routes, template: routes.php.jet, scope: app, slot: routes}
+columns:
+  id: columns.php.jet
+  string: columns.php.jet
+  enum: columns.php.jet
+  reference: columns.php.jet
+  integer: columns.php.jet
+  boolean: columns.php.jet
+  principal: columns.php.jet
+  timestamp: columns.php.jet
+constraints:
+  required: rule.php.jet
+  string: rule.php.jet
+actions:
+  list: method.php.jet
+  create: method.php.jet
+  get: method.php.jet
+  update: method.php.jet
+  delete: method.php.jet
+action_methods:
+  list: index
+  create: store
+  get: show
+  update: update
+  delete: destroy
+`
+
+var fixtureTemplates = map[string]string{
+	"model.php.jet":   "model {{ .Model.Name }} {{ .ColumnsBody }}",
+	"routes.php.jet":  "routes {{ .App.Name }}",
+	"columns.php.jet": "column {{ .Name }}",
+	"rule.php.jet":    "'rule'",
+	"method.php.jet":  "method",
+}
+
+// fixtureBackend is a minimal backend IR with one entity/endpoint pair.
+func fixtureBackend() *tir2.Backend {
+	return &tir2.Backend{
+		App: tir2.App{Name: "fixture", Title: "Fixture"},
+		Entities: []tir2.Entity{{
+			Name:  "Customer",
+			Table: "customers",
+			Fields: []tir2.Field{
+				{Name: "id", Column: "id", Type: "id", System: true},
+				{Name: "name", Column: "name", Type: "string", Required: true},
+				{Name: "level", Column: "level", Type: "enum", Enum: []string{"a", "b"}},
+			},
+		}},
+		Endpoints: []tir2.Endpoint{{
+			Resource:  "Customer",
+			Style:     "rest_resource",
+			Path:      "customers",
+			Parameter: "customer",
+			Actions:   []string{"list", "create", "get", "update", "delete"},
+			Pagination: &tir2.Pagination{
+				Mode: "page",
+			},
+		}},
+	}
+}
+
+func loadFixture(t *testing.T, dir string) *Renderer {
+	t.Helper()
+	target, err := LoadTarget(dir)
+	if err != nil {
+		t.Fatalf("load target: %v", err)
+	}
+	r, err := New(target)
+	if err != nil {
+		t.Fatalf("new renderer: %v", err)
+	}
+	return r
+}
+
+// TestRenderFixtureSmoke walks the whole fixture once, asserting the two
+// overlays render to their declared slots.
+func TestRenderFixtureSmoke(t *testing.T) {
+	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
+	r := loadFixture(t, dir)
+	out := NewWriter(t.TempDir())
+	res, err := r.RenderBackend(fixtureBackend(), out)
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if res.Rendered != 2 {
+		t.Fatalf("expected 2 rendered files, got %d", res.Rendered)
+	}
+	body, err := os.ReadFile(filepath.Join(out.root, "backend/app/Models/Customer.php"))
+	if err != nil {
+		t.Fatalf("model output missing: %v", err)
+	}
+	// The enum cast is spelled from language.types.
+	if !strings.Contains(string(body), "column name") || !strings.Contains(string(body), "model Customer") {
+		t.Fatalf("unexpected model output: %q", string(body))
+	}
+}
+
+// --- load-time validation: the three negatives ------------------------------
+
+// Validation 1: an overlay naming a template that does not exist fails the
+// load, before any output exists.
+func TestLoadRegistryRejectsMissingTemplate(t *testing.T) {
+	registry := strings.Replace(fixtureRegistry, "{name: model, template: model.php.jet,",
+		"{name: model, template: nope.php.jet,", 1)
+	dir := writeFixtureTarget(t, fixtureManifest, registry, fixtureTemplates)
+	_, err := loadTargetAndRegistry(dir)
+	if err == nil || !strings.Contains(err.Error(), "does not exist") {
+		t.Fatalf("missing template must fail the load, got %v", err)
+	}
+}
+
+// Validation 2: an overlay naming a slot the target does not declare fails
+// the load.
+func TestLoadRegistryRejectsUndeclaredSlot(t *testing.T) {
+	registry := strings.Replace(fixtureRegistry, "slot: model}", "slot: unknown_slot}", 1)
+	dir := writeFixtureTarget(t, fixtureManifest, registry, fixtureTemplates)
+	_, err := loadTargetAndRegistry(dir)
+	if err == nil || !strings.Contains(err.Error(), "does not declare") {
+		t.Fatalf("undeclared slot must fail the load, got %v", err)
+	}
+}
+
+// Validation 3: a field type missing from language.types (or
+// storage.column_types) fails the render — the vocabulary is the coverage
+// contract, and an entry spelled as empty string is no better than a missing
+// one.
+func TestRenderRejectsTypeMissingFromVocabulary(t *testing.T) {
+	for _, tc := range []struct{ drop, table string }{
+		{"    enum: string\n", "language.types"},
+		{"    enum: varchar\n", "storage.column_types"},
+	} {
+		manifest := strings.Replace(fixtureManifest, tc.drop, "", 1)
+		if manifest == fixtureManifest {
+			t.Fatalf("fixture patch for %s did not apply", tc.table)
+		}
+		dir := writeFixtureTarget(t, manifest, fixtureRegistry, fixtureTemplates)
+		r := loadFixture(t, dir)
+		_, err := r.RenderBackend(fixtureBackend(), NewWriter(t.TempDir()))
+		if err == nil || !strings.Contains(err.Error(), `"enum"`) || !strings.Contains(err.Error(), "declares no") {
+			t.Fatalf("type missing from %s must fail the render, got %v", tc.table, err)
+		}
+	}
+}
+
+func loadTargetAndRegistry(dir string) (*OverlayRegistry, error) {
+	target, err := LoadTarget(dir)
+	if err != nil {
+		return nil, err
+	}
+	return LoadRegistry(target)
+}
+
+// --- closed-set spellers: a new value without handling fails the build ------
+
+// A declared column type the target's registry does not handle fails the
+// build, so adding an IR type cannot silently render a schema without the
+// column. (The type is present in both vocabulary tables — vocabulary
+// coverage is a separate failure with its own test above.)
+func TestRenderRejectsUnhandledColumnType(t *testing.T) {
+	manifest := strings.Replace(fixtureManifest, "    enum: string\n",
+		"    enum: string\n    money: string\n", 1)
+	manifest = strings.Replace(manifest, "    enum: varchar\n",
+		"    enum: varchar\n    money: decimal\n", 1)
+	dir := writeFixtureTarget(t, manifest, fixtureRegistry, fixtureTemplates)
+	r := loadFixture(t, dir)
+	be := fixtureBackend()
+	be.Entities[0].Fields = append(be.Entities[0].Fields, tir2.Field{Name: "score", Column: "score", Type: "money"})
+	_, err := r.RenderBackend(be, NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "columns.money") {
+		t.Fatalf("unhandled column type must fail the render, got %v", err)
+	}
+}
+
+// A constraint kind the target's registry does not handle fails the build.
+func TestBuildFieldRulesRejectsUnhandledConstraintKind(t *testing.T) {
+	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
+	r := loadFixture(t, dir)
+	_, err := buildFieldRules(r, []tir2.FieldConstraints{{
+		Field:       "name",
+		Constraints: []tir2.Constraint{{Kind: "prohibited"}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "constraints.prohibited") {
+		t.Fatalf("unhandled constraint kind must fail, got %v", err)
+	}
+}
+
+// An action the target's registry does not handle fails the build — the
+// controller would otherwise ship without its method.
+func TestBuildMethodsBodyRejectsUnhandledAction(t *testing.T) {
+	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
+	r := loadFixture(t, dir)
+	ctx := &EntityContext{
+		Endpoint: &tir2.Endpoint{Actions: []string{"derive"}},
+	}
+	if _, err := buildMethodsBody(r, ctx); err == nil || !strings.Contains(err.Error(), "actions.derive") {
+		t.Fatalf("unhandled action must fail, got %v", err)
+	}
+}
+
+// An on_delete value outside the closed set fails the build instead of
+// silently losing the constraint.
+func TestCheckOnDeleteRejectsUnknownValue(t *testing.T) {
+	if err := checkOnDelete("cascade"); err != nil {
+		t.Fatalf("cascade is a known value: %v", err)
+	}
+	if err := checkOnDelete(""); err != nil {
+		t.Fatalf("empty (database default) is known: %v", err)
+	}
+	err := checkOnDelete("reparent")
+	if err == nil || !strings.Contains(err.Error(), "reparent") {
+		t.Fatalf("unknown on_delete must fail, got %v", err)
+	}
+}
+
+// The PHP string escaper is the package's language module; its contract is
+// that a quote or backslash in an author-written expression cannot break out
+// of the single-quoted literal it is placed in.
+func TestPhpStrEscapesSpecials(t *testing.T) {
+	cases := map[string]string{
+		`qty > 0`:    `qty > 0`,
+		`it's`:       `it\'s`,
+		`back\slash`: `back\\slash`,
+		`'quoted'`:   `\'quoted\'`,
+		`a'b\c`:      `a\'b\\c`,
+		``:           ``,
+	}
+	for in, want := range cases {
+		if got := phpStr(in); got != want {
+			t.Errorf("phpStr(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// --- once -------------------------------------------------------------------
+
+// The once contract (S2b): the first render seeds the file; after a
+// developer edit, every later render leaves the developer's bytes in place
+// and reports the file as preserved.
+func TestOnceOverlaySeedsAndPreserves(t *testing.T) {
+	registry := strings.Replace(fixtureRegistry, "{name: routes, template: routes.php.jet, scope: app, slot: routes}",
+		"{name: routes, template: routes.php.jet, scope: app, slot: routes, once: true}", 1)
+	dir := writeFixtureTarget(t, fixtureManifest, registry, fixtureTemplates)
+	r := loadFixture(t, dir)
+	be := fixtureBackend()
+
+	// Once outputs are enumerable before the render runs, so the compile
+	// pipeline can preserve the developer's bytes first.
+	once, err := r.OnceOutputs(be)
+	if err != nil {
+		t.Fatalf("once outputs: %v", err)
+	}
+	if len(once) != 1 || once[0] != "backend/routes/api.php" {
+		t.Fatalf("unexpected once outputs: %v", once)
+	}
+
+	outDir := t.TempDir()
+	out := NewWriter(outDir)
+	res, err := r.RenderBackend(be, out)
+	if err != nil {
+		t.Fatalf("first render: %v", err)
+	}
+	if len(res.Seeded) != 1 || res.Seeded[0] != "backend/routes/api.php" {
+		t.Fatalf("first render must seed, got %v", res.Seeded)
+	}
+
+	// The developer edits the seeded file.
+	seededPath := filepath.Join(outDir, "backend/routes/api.php")
+	if err := os.WriteFile(seededPath, []byte("developer bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out2 := NewWriter(outDir)
+	res2, err := r.RenderBackend(be, out2)
+	if err != nil {
+		t.Fatalf("second render: %v", err)
+	}
+	if len(res2.Preserved) != 1 || res2.Preserved[0] != "backend/routes/api.php" {
+		t.Fatalf("second render must preserve, got %v", res2.Preserved)
+	}
+	body, err := os.ReadFile(seededPath)
+	if err != nil || string(body) != "developer bytes" {
+		t.Fatalf("developer bytes must survive, got %q (%v)", string(body), err)
+	}
+}
+
+// An optional overlay that renders nothing is skipped; a required one is a
+// build error.
+func TestOptionalEmptyOverlaySkipsAndRequiredFails(t *testing.T) {
+	emptyTemplates := map[string]string{
+		"model.php.jet":   "model",
+		"routes.php.jet":  "",
+		"columns.php.jet": "column",
+		"rule.php.jet":    "'rule'",
+		"method.php.jet":  "method",
+	}
+	registry := strings.Replace(fixtureRegistry, "slot: routes}", "slot: routes, optional: true}", 1)
+	dir := writeFixtureTarget(t, fixtureManifest, registry, emptyTemplates)
+	r := loadFixture(t, dir)
+	out := NewWriter(t.TempDir())
+	res, err := r.RenderBackend(fixtureBackend(), out)
+	if err != nil {
+		t.Fatalf("optional empty overlay must be skipped: %v", err)
+	}
+	if res.Rendered != 1 {
+		t.Fatalf("expected only the entity overlay, got %d", res.Rendered)
+	}
+
+	registry = fixtureRegistry
+	dir = writeFixtureTarget(t, fixtureManifest, registry, emptyTemplates)
+	r = loadFixture(t, dir)
+	_, err = r.RenderBackend(fixtureBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "rendered empty") {
+		t.Fatalf("required empty overlay must fail, got %v", err)
+	}
+}

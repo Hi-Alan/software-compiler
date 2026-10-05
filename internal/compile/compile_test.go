@@ -68,8 +68,9 @@ func TestCompileRejectsUnknownBackend(t *testing.T) {
 }
 
 // TestCompilePipelineFlag pins the --pipeline contract: empty and "v1" run
-// the shipped pipeline, "v2" (S3a-1) writes the .v2 IR artifacts and renders
-// nothing, and any other value is rejected.
+// the shipped pipeline; "v2" writes the .v2 IR artifacts and renders the
+// backend target through the v2 pipeline (S3b batch 1 — the v2 frontend is
+// explicit pending); any other value is rejected.
 func TestCompilePipelineFlag(t *testing.T) {
 	base := compile.Options{
 		InputDir:     "../../examples/crm",
@@ -85,8 +86,9 @@ func TestCompilePipelineFlag(t *testing.T) {
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV1, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err != nil {
 		t.Fatalf("explicit v1 must run, got %v", err)
 	}
-	// v2 (S3a-1) lowers the CapIR into the .v2 IR artifacts; it renders
-	// nothing (S3b), so no backend/ or frontend/ tree may appear.
+	// v2 lowers the CapIR into the .v2 IR artifacts and renders the backend
+	// target; no v1-named IR and no frontend/ tree may appear (the v2
+	// frontend is pending the vue batch).
 	v2out := t.TempDir()
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2out, TemplatesDir: base.TemplatesDir}); err != nil {
 		t.Fatalf("v2 pipeline must run, got %v", err)
@@ -96,10 +98,23 @@ func TestCompilePipelineFlag(t *testing.T) {
 			t.Fatalf("v2 output missing %s: %v", name, err)
 		}
 	}
-	for _, forbidden := range []string{"backend", "frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
-		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
-			t.Fatalf("v2 output must not contain %s (rendering is S3b)", forbidden)
+	for _, required := range []string{
+		"backend/app/Models/Customer.php",
+		"backend/app/Http/Controllers/Api/CustomerController.php",
+		".scc-manifest.json",
+	} {
+		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(required))); err != nil {
+			t.Fatalf("v2 output missing %s: %v", required, err)
 		}
+	}
+	for _, forbidden := range []string{"frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
+		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
+			t.Fatalf("v2 output must not contain %s (the v2 frontend is pending)", forbidden)
+		}
+	}
+	// A backend target with no v2 directory is a hard error — no v1 fallback.
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir, BackendTarget: "no-such-v2-target"}); err == nil || !strings.Contains(err.Error(), "no v2 backend target") {
+		t.Fatalf("v2 with unknown backend must fail, got %v", err)
 	}
 	// Unknown values are rejected.
 	if _, err := compile.Run(compile.Options{Pipeline: "v3", InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err == nil || !strings.Contains(err.Error(), "unknown pipeline") {

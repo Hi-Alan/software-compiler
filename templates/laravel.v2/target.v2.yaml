@@ -1,0 +1,79 @@
+# Target: laravel (v2) — Laravel + MySQL, rendered by the v2 pipeline
+# (internal/render/v2) over the v2 Target IR (internal/tir2).
+#
+# A target is data plus templates. It decides where files go and which
+# templates render them; it does not decide what the IR means. Everything this
+# file names is validated at load time: an overlay whose template is missing,
+# or a slot that is not declared here, fails the build rather than silently
+# emitting nothing.
+#
+# The manifest file is named target.v2.yaml (not target.yaml) because the v1
+# target discovery scans every templates/<dir>/target.yaml and parses it
+# strictly; the .v2 suffix on the directory plus this name keep the two
+# discoveries separate. The S3d cutover renames both.
+#
+# The target ID is `name` below, never the directory name: v2 keeps the v1
+# registration name `laravel` in its own discovery namespace.
+
+name: laravel
+kind: backend
+driver: generic
+
+# The subtree of the output this target owns.
+root: backend
+
+skeleton: skeleton
+overlays: overlays
+
+# --- vocabulary --------------------------------------------------------------
+#
+# How *this* target's language and storage engine spell a declared type. The
+# Target IR carries the declared type and never the spelling, so these tables
+# are the only place a language or engine name appears for types — which is
+# what keeps the IR the same document for every backend target.
+#
+# Both tables are coverage contracts: a type missing from either is a build
+# failure, not a silent empty string. The consumed spelling is the model cast
+# (language.types); the column shapes — enum values, foreign keys — carry
+# structural decisions and live in the overlay registry's column fragments.
+
+language:
+  types:
+    id: int
+    string: string
+    enum: string
+    reference: int
+    integer: int
+    boolean: bool
+    principal: string
+    timestamp: datetime
+
+storage:
+  column_types:
+    id: bigint unsigned
+    string: varchar(255)
+    enum: varchar(255)
+    reference: bigint unsigned
+    integer: int
+    boolean: tinyint(1)
+    principal: varchar(255)
+    timestamp: timestamp
+
+# The list request's envelope vocabulary: the query key the handler reads and
+# the caps it applies when the IR declares none. The IR's own declared caps
+# (tir2.Endpoint.Pagination) win when present.
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+
+paths:
+  migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
+  model: "app/Models/{{ .Model.Name }}.php"
+  form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"
+  form_request_update: "app/Http/Requests/{{ .Entity.Name }}/Update{{ .Entity.Name }}Request.php"
+  api_resource: "app/Http/Resources/{{ .Model.Name }}Resource.php"
+  controller: "app/Http/Controllers/Api/{{ .Controller.Name }}.php"
+  routes: "routes/scc_api.php"
+  current_subject: "app/Contracts/CurrentSubject.php"
+  laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"

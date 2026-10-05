@@ -1,0 +1,13 @@
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $query = {{ if .Controller.HasPermissions }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
+{{- if .Controller.HasSearch }}
+        if ($search = $request->query('search')) {
+            $query->where('{{ .Controller.Search }}', 'like', '%'.$search.'%');
+        }
+{{- end }}
+
+        return {{ .Model.Name }}Resource::collection(
+            $query->orderByDesc('id')->paginate(min(max((int) $request->query('{{ .Pager.SizeKey }}', {{ .Pager.DefaultSize }}), 1), {{ .Pager.MaxSize }}))
+        );
+    }

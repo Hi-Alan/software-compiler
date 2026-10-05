@@ -1,0 +1,15 @@
+{{- if .HasPermissions }}
+<?php
+
+namespace App\Contracts;
+
+interface CurrentSubject
+{
+    public function authenticated(): bool;
+
+    public function id(): string;
+
+    /** @return list<string> */
+    public function roles(): array;
+}
+{{- end }}

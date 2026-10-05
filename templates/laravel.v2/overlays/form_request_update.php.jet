@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Http\Requests\{{ .Entity.Name }};
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class Update{{ .Entity.Name }}Request extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, list<string>|string>
+     */
+    public function rules(): array
+    {
+        return [
+{{- range .UpdateRules }}
+            '{{ .Field }}' => [{{ if not .Required }}'nullable', {{ end }}{{ .RulesBody }}],
+{{- end }}
+        ];
+    }
+}

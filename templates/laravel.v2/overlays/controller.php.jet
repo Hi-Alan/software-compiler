@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+{{- if .Controller.HasPermissions }}
+use App\Contracts\CurrentSubject;
+{{- end }}
+{{- if .Controller.HasCreate }}
+use App\Http\Requests\{{ .Model.Name }}\Store{{ .Model.Name }}Request;
+{{- end }}
+{{- if .Controller.HasUpdate }}
+use App\Http\Requests\{{ .Model.Name }}\Update{{ .Model.Name }}Request;
+{{- end }}
+use App\Http\Resources\{{ .Model.Name }}Resource;
+use App\Models\{{ .Model.Name }};
+{{- if .Controller.HasValidationException }}
+use Illuminate\Validation\ValidationException;
+{{- end }}
+{{- if .Controller.HasRules }}
+use App\Services\CelEvaluator;
+{{- end }}
+{{- if .Controller.HasList }}
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+{{- end }}
+{{- if .Controller.HasDelete }}
+use Illuminate\Http\Response;
+{{- end }}
+{{- if .Controller.Lifecycle }}
+use Illuminate\Support\Facades\DB;
+{{- end }}
+
+class {{ .Controller.Name }} extends Controller
+{
+{{- if .Controller.HasPermissions }}
+    private const ROLE_GRANTS = [
+{{- range .Controller.Permissions.Roles }}
+        '{{ .Role }}' => [
+{{- range .Actions }}
+            '{{ .Action }}' => '{{ .Scope }}',
+{{- end }}
+        ],
+{{- end }}
+    ];
+
+    private const OWNER_ACTIONS = [{{ range i, a := .Controller.Permissions.OwnershipActions }}{{ if i > 0 }}, {{ end }}'{{ a }}'{{ end }}];
+
+    public function __construct(private readonly CurrentSubject $subject)
+    {
+    }
+
+    private function authorizeObject(string $action): void
+    {
+        if (!$this->subject->authenticated()) {
+            abort(401);
+        }
+        if (self::ROLE_GRANTS === []) {
+            return;
+        }
+        foreach ($this->subject->roles() as $role) {
+            if (isset(self::ROLE_GRANTS[$role][$action])) {
+                return;
+            }
+        }
+        abort(403);
+    }
+
+    private function hasWideGrant(string $action): bool
+    {
+        foreach ($this->subject->roles() as $role) {
+            if ((self::ROLE_GRANTS[$role][$action] ?? null) === 'all_within_tenant') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function scopeRead($query)
+    {
+        $this->authorizeObject('read');
+{{- if .Controller.Permissions.OwnershipField }}
+        if (!$this->hasWideGrant('read')) {
+            $query->where('{{ .Controller.Permissions.OwnershipField }}', $this->subject->id());
+        }
+{{- end }}
+        return $query;
+    }
+
+    private function authorizeRecord({{ .Model.Name }} $record, string $action): void
+    {
+        $this->authorizeObject($action);
+{{- if .Controller.Permissions.OwnershipField }}
+        $owned = in_array($action, self::OWNER_ACTIONS, true)
+            && (string) $record->{{ .Controller.Permissions.OwnershipField }} === $this->subject->id();
+        if (!$owned && !$this->hasWideGrant($action)) {
+            abort(403);
+        }
+{{- end }}
+    }
+{{- end }}
+
+{{- if .Controller.HasRules }}
+    private function applyRules(array $data, ?{{ .Model.Name }} $record = null): array
+    {
+        $values = array_merge($record?->toArray() ?? [], $data);
+{{- range .Controller.Computed }}
+        $data['{{ .Field }}'] = CelEvaluator::evaluateComputed('{{ phpStr(.Expression) }}', $values, '{{ .Type }}', [{{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}]);
+        $values['{{ .Field }}'] = $data['{{ .Field }}'];
+{{- end }}
+{{- range .Controller.Constraints }}
+        CelEvaluator::assertConstraint('{{ .Key }}', '{{ phpStr(.Expression) }}', $values, '{{ phpStr(.Message) }}', [{{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}]);
+{{- end }}
+        return $data;
+    }
+{{- end }}
+
+{{- if .Controller.Lifecycle }}
+    public function transition({{ .Model.Name }} ${{ .Controller.Parameter }}, string $action): {{ .Model.Name }}Resource
+    {
+        return DB::transaction(function () use (${{ .Controller.Parameter }}, $action): {{ .Model.Name }}Resource {
+            $locked = {{ .Model.Name }}::query()
+                ->whereKey(${{ .Controller.Parameter }}->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+{{- if .Controller.HasPermissions }}
+            $this->authorizeRecord($locked, $action);
+{{- end }}
+            $next = match ($locked->{{ .Controller.Lifecycle.Field }} . ':' . $action) {
+{{- range .Controller.Lifecycle.Rules }}
+                '{{ .From }}:{{ .Action }}' => '{{ .To }}',
+{{- end }}
+                default => throw ValidationException::withMessages([
+                    '{{ .Controller.Lifecycle.Field }}' => 'Illegal lifecycle transition.',
+                ]),
+            };
+            $locked->update(['{{ .Controller.Lifecycle.Field }}' => $next]);
+
+            return new {{ .Model.Name }}Resource($locked);
+        });
+    }
+{{- end }}
+
+{{ .MethodsBody -}}
+}

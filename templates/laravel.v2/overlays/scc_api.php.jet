@@ -1,0 +1,24 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+{{- range .Routes }}
+use App\Http\Controllers\Api\{{ .Controller }};
+{{- end }}
+
+Route::get('/', function () {
+    return response()->json([
+        'app' => '{{ .App.Name }}',
+        'status' => 'ok',
+    ]);
+});
+
+{{- range .Routes }}
+
+Route::apiResource('{{ .Path }}', {{ .Controller }}::class)
+    ->parameters(['{{ .Path }}' => '{{ .Parameter }}'])
+    ->only([{{ range i, a := .Only }}{{ if i > 0 }}, {{ end }}'{{ a }}'{{ end }}]);
+{{- if .HasTransition }}
+Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/transitions/{{ "{" }}action{{ "}" }}',
+    [{{ .Controller }}::class, 'transition']);
+{{- end }}
+{{- end }}
