@@ -308,6 +308,13 @@ func toMigTable(t tir.Table) migTable {
 			mc.Type = "enum"
 		case "timestamp":
 			mc.Type = "timestamp"
+		case "boolean":
+			// columns/boolean.php.jet exists and is registered in both backend
+			// targets; without this arm boolean columns fell through to the
+			// default and rendered as text, so an equality predicate on a flag
+			// depended on the engine's implicit conversion. Guarded by
+			// TestBackendSchemaColumnTypesHaveMigrationArm.
+			mc.Type = "boolean"
 		default:
 			mc.Type = "string"
 		}
