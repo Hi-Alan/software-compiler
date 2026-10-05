@@ -296,6 +296,8 @@ func toMigTable(t tir.Table) migTable {
 			mc.Type = "id"
 		case "integer":
 			mc.Type = "integer"
+		case "bigint":
+			mc.Type = "bigint"
 		case "decimal":
 			mc.Type = "decimal"
 		case "reference":

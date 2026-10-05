@@ -23,6 +23,7 @@ columns:
   enum: columns/enum.php.jet
   foreignId: columns/foreignId.php.jet
   integer: columns/integer.php.jet
+  bigint: columns/bigint.php.jet
   boolean: columns/boolean.php.jet
   timestamp: columns/timestamp.php.jet
   decimal: columns/decimal.php.jet

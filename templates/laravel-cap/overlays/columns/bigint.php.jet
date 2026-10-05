@@ -1,0 +1,1 @@
+            $table->bigInteger('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};

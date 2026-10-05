@@ -28,7 +28,7 @@ properties:
                 required: [name, type]
                 properties:
                   name: { type: string }
-                  type: { type: string, enum: [id, string, enum, integer, boolean, reference, timestamp, decimal] }
+                  type: { type: string, enum: [id, string, enum, integer, bigint, boolean, reference, timestamp, decimal] }
                   nullable: { type: boolean }
                   scale: { type: integer, description: "Decimal columns (BIR 0.3 field type system, RFC-0015). Fractional digits, default 2." }
                   max: { type: integer, description: "Bounded varchar width for satellite columns (RFC-0015)." }
