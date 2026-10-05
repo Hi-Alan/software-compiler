@@ -12,6 +12,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/lower"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/presentation"
@@ -19,14 +20,16 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
 // Pipeline selects the compiler pipeline. PipelineV1 is the shipped v1
 // pipeline (pass → tir → render); PipelineV2 is the sc-mini-style pipeline
-// (CapIR/DP/PS → internal/lower → internal/tir2) that lands across the S3a
-// batches and switches at S3d.
+// (CapIR → internal/lower → internal/tir2) that lands across the S3a batches
+// and switches at S3d. Since S3a-1 the v2 pipeline emits the v2 Target IRs
+// (backend.ir.v2.yaml / frontend.ir.v2.yaml); it does not render yet (S3b).
 const (
 	PipelineV1 = "v1"
 	PipelineV2 = "v2"
@@ -39,19 +42,23 @@ type Options struct {
 	TemplatesDir   string // defaults to "templates"
 	BackendTarget  string // defaults to "laravel"
 	FrontendTarget string // defaults to "vue-tdesign"
-	// Pipeline selects v1 (default, empty string counts as v1) or v2. v2 is
-	// not wired yet: selecting it fails the run explicitly rather than
-	// silently falling back to v1 (S3a-0 contract).
+	// Pipeline selects v1 (default, empty string counts as v1) or v2. v2
+	// lowers the CapIR to the v2 TIR and writes the .v2 IR artifacts; it
+	// renders nothing (S3b owns rendering).
 	Pipeline string
 }
 
 // Result holds compile artifacts.
 type Result struct {
-	Business    *bir.Document
-	Capability  *capir.Document
-	Backend     *tir.BackendIR
-	Frontend    *tir.FrontendIR
-	Projection  *projection.Projection
+	Business   *bir.Document
+	Capability *capir.Document
+	Backend    *tir.BackendIR
+	Frontend   *tir.FrontendIR
+	Projection *projection.Projection
+	// BackendV2 / FrontendV2 are the v2 Target IRs; non-nil when Pipeline is
+	// v2.
+	BackendV2   *tir2.Backend  `yaml:"-"`
+	FrontendV2  *tir2.Frontend `yaml:"-"`
 	Diagnostics []diagnostic.Diagnostic
 }
 
@@ -79,9 +86,10 @@ func Run(opts Options) (*Result, error) {
 	case PipelineV1:
 		// shipped pipeline, runs below
 	case PipelineV2:
-		// Explicit pending, not a silent v1 fallback (S3a-0): the v2 pipeline
-		// lands batch by batch in S3a and switches at S3d.
-		return nil, fmt.Errorf("pipeline %q is not implemented yet: the v2 TIR/lower lands across the S3a batches (see docs/planning/integrate-sc-mini/reports/S3-0-estimate.md §7.4.3); no output was written", opts.Pipeline)
+		// The v2 pipeline shares the front half (Normalize → relation
+		// validation → Pattern expansion) and lowers the CapIR into the v2
+		// Target IRs. It renders nothing yet (S3b).
+		return runV2(opts)
 	default:
 		return nil, fmt.Errorf("unknown pipeline %q (allowed: v1, v2)", opts.Pipeline)
 	}
@@ -206,6 +214,88 @@ func Run(opts Options) (*Result, error) {
 	return &Result{
 		Business: doc, Capability: cap, Backend: backend, Frontend: frontend,
 		Projection: proj, Diagnostics: diagnostics,
+	}, nil
+}
+
+// runV2 executes the v2 pipeline (S3a): the shared front half — Normalize,
+// relation validation, Pattern expansion, the same Check the v1 pipeline
+// runs — produces the Capability IR, the Kernel builds its input contract,
+// and internal/lower turns the document into the v2 Target IRs.
+//
+// What v2 deliberately does not do yet: render (S3b), consume the
+// Presentation Spec or the Data Projection (their stages are explicit
+// Pending entries on the produced IRs, never silent absence). It therefore
+// also skips the target/template discovery — the .v2 IR artifacts are
+// target-independent this batch.
+func runV2(opts Options) (*Result, error) {
+	outputDir, err := validateOutputDir(opts.OutputDir, opts.InputDir, "")
+	if err != nil {
+		return nil, err
+	}
+
+	check, err := Check(opts.InputDir)
+	if err != nil {
+		return &Result{Diagnostics: check.Diagnostics}, err
+	}
+	// The input contract is the only sanctioned field/relation source for the
+	// v2 lowering (S3-0 §7.1.2): it is built Kernel-side from the BIR so the
+	// lower never reads the Business IR. The unit tables were already
+	// validated during load (bir validate); the no-op callback matches the
+	// established re-derivation pattern (pass/lower.go's own table build).
+	tables := bir.ValidateUnitTables(check.Business, func(string, diagnostic.Severity, string, string) {})
+	check.Capability.InputContract = pass.BuildInputContract(check.Business, tables)
+	backend, frontend, err := lower.Lower(check.Capability)
+	if err != nil {
+		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
+		return &Result{Diagnostics: diags}, err
+	}
+
+	stagingDir, err := newStagingDir(outputDir)
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(stagingDir)
+
+	irDir := filepath.Join(stagingDir, "ir")
+	if err := os.MkdirAll(irDir, 0o755); err != nil {
+		return nil, err
+	}
+	if err := writeJSON(filepath.Join(irDir, "diagnostics.json"), check.Diagnostics); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "business.ir.normalized.yaml"), check.Business); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "capability.ir.yaml"), check.Capability); err != nil {
+		return nil, err
+	}
+	// The .v2 suffix keeps the two pipelines' IR artifacts from colliding: a
+	// v1 golden and a v2 golden never name the same file.
+	if err := writeYAML(filepath.Join(irDir, "backend.ir.v2.yaml"), backend); err != nil {
+		return nil, err
+	}
+	if err := writeYAML(filepath.Join(irDir, "frontend.ir.v2.yaml"), frontend); err != nil {
+		return nil, err
+	}
+
+	// No renderers run, so there are no once-declared outputs to preserve;
+	// the manifest records the IR tree the same way the v1 publish path does.
+	manifest, err := buildOutputManifest(stagingDir, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := writeOutputManifest(stagingDir, manifest); err != nil {
+		return nil, err
+	}
+	if err := publishStagingDir(stagingDir, outputDir); err != nil {
+		return nil, err
+	}
+	stagingDir = ""
+
+	return &Result{
+		Business: check.Business, Capability: check.Capability,
+		BackendV2: backend, FrontendV2: frontend,
+		Diagnostics: check.Diagnostics,
 	}, nil
 }
 

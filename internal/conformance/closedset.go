@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/Alan/SoftwareCompiler/internal/compile"
 )
 
 // artifactTree is a compiled output tree keyed by path relative to the output
@@ -32,7 +34,26 @@ type ClosedSet struct {
 //
 // The failure it exists to catch is a value that parses and validates but
 // renders to the same bytes as its neighbours: declared, reachable, and inert.
+//
+// The compile runs the v1 pipeline; closed sets that live in the v2 lowering
+// register through CheckV2ClosedSetCoverage instead.
 func CheckClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
+	return checkClosedSetCoverage(baseDir, templatesDir, compile.PipelineV1, set)
+}
+
+// CheckV2ClosedSetCoverage is the v2-pipeline counterpart of
+// CheckClosedSetCoverage: the same inject-and-compare protocol, but the
+// artifact tree comes from a Pipeline v2 compile — the .v2 IR artifacts the
+// v2 lowering writes (no rendering yet, S3b) — so a closed set that lives in
+// internal/tir2 is covered where it actually takes effect.
+//
+// templatesDir is accepted for signature symmetry with the v1 entry point; the
+// v2 pipeline is target-independent and reads no templates.
+func CheckV2ClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
+	return checkClosedSetCoverage(baseDir, templatesDir, compile.PipelineV2, set)
+}
+
+func checkClosedSetCoverage(baseDir, templatesDir, pipeline string, set ClosedSet) error {
 	if set.Name == "" {
 		return fmt.Errorf("closed set is missing a name")
 	}
@@ -43,7 +64,7 @@ func CheckClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
 		return fmt.Errorf("closed set %q has no inject function", set.Name)
 	}
 
-	base, err := compileTree(baseDir, templatesDir, nil)
+	base, err := compileTree(baseDir, templatesDir, pipeline, nil)
 	if err != nil {
 		return fmt.Errorf("closed set %q: base sample: %w", set.Name, err)
 	}
@@ -58,7 +79,7 @@ func CheckClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
 		if err != nil {
 			return fmt.Errorf("closed set %q: inject %s: %w", set.Name, label, err)
 		}
-		tree, err := compileTree(baseDir, templatesDir, patches)
+		tree, err := compileTree(baseDir, templatesDir, pipeline, patches)
 		if err != nil {
 			return fmt.Errorf("closed set %q: value %s: %w", set.Name, label, err)
 		}
@@ -81,7 +102,7 @@ func CheckClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
 // compileTree renders the base sample, optionally with patches applied, and
 // returns the artifact tree. The sample is copied before patching, so a
 // checked-in fixture is never mutated and repeated calls stay independent.
-func compileTree(baseDir, templatesDir string, patches []Patch) (artifactTree, error) {
+func compileTree(baseDir, templatesDir, pipeline string, patches []Patch) (artifactTree, error) {
 	inputDir := baseDir
 	cleanup := func() {}
 	if len(patches) > 0 {
@@ -106,7 +127,7 @@ func compileTree(baseDir, templatesDir string, patches []Patch) (artifactTree, e
 	defer os.RemoveAll(root)
 	outputDir := filepath.Join(root, "output")
 
-	if err := compileForCoverage(inputDir, outputDir, templatesDir); err != nil {
+	if err := compileForCoverage(inputDir, outputDir, templatesDir, pipeline); err != nil {
 		return nil, err
 	}
 	return readTree(outputDir)

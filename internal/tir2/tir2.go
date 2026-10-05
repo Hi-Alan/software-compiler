@@ -27,35 +27,54 @@
 // sc-mini's, not language spellings. CapIR never carries them (hard input
 // contract constraint); tir2 is the first layer where they exist.
 //
-// STATUS (S3a-0): type skeleton only. Nothing populates or consumes these
-// types yet; the first lowering batch (S3a-1: crud / lookup / lifecycle)
-// fills and locks the v2 IR goldens, and per-batch capability carriers land
-// with their batches (see the per-type batch annotations).
+// STATUS (S3a-1): the crud / lookup / lifecycle / crud-behaviors(soft_delete)
+// batch populates the storage, endpoint, transition, page and menu carriers and
+// locks the first v2 IR goldens (backend.ir.v2.yaml / frontend.ir.v2.yaml).
+// Still unpopulated by design: Guard (D1's structured-predicate carrier lands
+// with the first batch that lowers a rule needing more than one runtime —
+// S3-0-decisions §2.1), detail/dashboard page kinds and form mode (constraint
+// 4: their producer — DP L1 detail views — does not exist yet), and the
+// capability carriers of later batches (each lands with its batch, README §4
+// discipline 5).
 package tir2
 
 // Backend is the server-shaped v2 target IR.
 //
 // Field sources: App/Entities/Endpoints/Relations from CapIR (the input
-// contract plus the capability sections); authorization shapes from DP L1–L3
-// (S3a-3); nothing here reads the BIR (S3-0 §7.4.2: lower ↛ bir).
+// contract plus the capability sections); DP L1–L3 shapes (write projections,
+// authorization key sets) land with their batches and never read the BIR
+// (S3-0 §7.4.2: lower ↛ bir).
 type Backend struct {
 	App      App      `yaml:"app"`
 	Entities []Entity `yaml:"entities"`
 	// Endpoints are the resource access points with their structured
-	// validation, carried from CapIR EndpointCap plus DP L1 write projections.
+	// validation, carried from CapIR EndpointCap plus the input contract's
+	// field table (DP L1 write projections land with their batch).
 	Endpoints []Endpoint `yaml:"endpoints"`
 	// Relations are the resolved edges: both the BIR-declared edges (input
 	// contract) and the pattern-projected ones (CapIR EntityRelations).
 	Relations []Relation `yaml:"relations"`
-	// Transitions are the state machines the server enforces (S3a-2:
-	// independent transition routes — the v1 shape confirmed by S3-0 §10.4 /
-	// V6 must be reproduced, not reinvented).
+	// Transitions are the state machines the server enforces. The S3a-1 batch
+	// fills them for plain chains (v1-equivalent: independent transition
+	// routes + the direct-state-update rejection — S3-0 §10.4 / V6). Terminal
+	// rejection and field-rule enforcement are S3a-2 (GAP-006); the facts are
+	// carried from CapIR already, the enforcement semantics land with their
+	// batch.
 	Transitions []Transition `yaml:"transitions,omitempty"`
 	// Guards will carry structured closed-set predicates for rules that must
-	// compile to more than one runtime (S3-0-decisions D1). Landed with the
-	// batch that first lowers them; deliberately absent now so the closed-set
-	// values arrive together with the products they change.
+	// compile to more than one runtime (S3-0-decisions D1). S3a-1's D1
+	// inventory (S3a-1 report §D1) found no such rule in this batch's product
+	// surface — every frontend-visible constraint already travels as the
+	// structured validation constraint set — so the carrier stays empty and
+	// lands with the first batch that lowers one.
 	Guards []Guard `yaml:"guards,omitempty"`
+	// Pending lists, deterministically sorted and deduplicated, the
+	// capabilities an input declared that this batch's lowering did not lower
+	// (e.g. "pattern:tree"), plus the pipeline stages not wired into v2 yet
+	// (e.g. "dp:l2", "ps:overlay"). Explicit pending, never silent absence:
+	// the v2 goldens lock this list so an unimplemented capability cannot
+	// masquerade as a lowered one.
+	Pending []string `yaml:"pending,omitempty"`
 }
 
 // App carries the shell metadata shared by both v2 IRs. Source: CapIR AppMeta.
@@ -66,7 +85,7 @@ type App struct {
 
 // Entity is one storage entity. Sources: input contract (field table,
 // resolved ListColumns/FormFields), CapIR capability sections (catalog
-// metadata, tree, pagination).
+// metadata, search, delete semantics, pagination caps).
 type Entity struct {
 	// Name is the entity's own name; each target spells identifiers by its
 	// own convention, so the IR records the name, not the spelling.
@@ -76,14 +95,76 @@ type Entity struct {
 	// cross-target naming convention (naming.TableName). It is a structural
 	// fact, not a storage-engine spelling.
 	Table string `yaml:"table"`
-	// Catalog marks a lookup catalog entity; the lookup metadata (display,
-	// sentinel, sort fields) comes from CapIR CatalogRole/DisplayField/
-	// SentinelField/SortField and lands with S3a-1.
-	Catalog bool    `yaml:"catalog,omitempty"`
-	Fields  []Field `yaml:"fields"`
-	// Searchable names the field a keyword search filters on (CapIR
-	// PageCap.Search/SearchFields). Empty when the entity has no search.
-	Searchable string `yaml:"searchable,omitempty"`
+	// Catalog marks a lookup catalog entity (CapIR CatalogRole); the resolved
+	// display/sentinel/sort facts ride along.
+	Catalog *CatalogMeta `yaml:"catalog,omitempty"`
+	Fields  []Field      `yaml:"fields"`
+	// ReadShape is the response shape the api resource serializes. S3a-1
+	// derives it from the input contract's resolved FormFields plus the
+	// managed/system fields (the v1 buildResource shape); the DP L2 ReadShape
+	// becomes its source when DP lands (S1 keeps GetKeys ≡ ListKeys until
+	// detail views exist, S3-0 §11).
+	ReadShape ReadShape `yaml:"read_shape"`
+	// Indexes are the secondary indexes the lowering derives (currently the
+	// keyword-search column, mirroring the v1 table builder).
+	Indexes []Index `yaml:"indexes,omitempty"`
+	// SoftDelete / DeletedAtColumn carry the crud-behaviors soft-delete
+	// policy (CapIR DeleteSemantics == "soft_delete"): the target emits the
+	// deleted_at column and the model trait when set. Hard delete is the
+	// default and needs no marker.
+	SoftDelete      bool   `yaml:"soft_delete,omitempty"`
+	DeletedAtColumn string `yaml:"deleted_at_column,omitempty"`
+}
+
+// CatalogMeta is the resolved lookup-catalog metadata of an entity. Sources:
+// CapIR CatalogRole/DisplayField/SentinelField/SortField/AllowInactive (the
+// lookup pattern normalizes the defaults) + naming (the display column).
+type CatalogMeta struct {
+	// Role is the catalog role closed set; "lookup_catalog" is its only live
+	// value in this batch.
+	Role string `yaml:"role"`
+	// DisplayField is the selector-label field (logical name); DisplayColumn
+	// is its physical column on this table.
+	DisplayField  string `yaml:"display_field"`
+	DisplayColumn string `yaml:"display_column"`
+	// SentinelField is the boolean flag marking protected sentinel rows;
+	// SortField orders selector options.
+	SentinelField string `yaml:"sentinel_field,omitempty"`
+	SortField     string `yaml:"sort_field,omitempty"`
+	// AllowInactive permits referencing rows an inactive discriminator marks
+	// inactive (CapIR lookup param; needs the discriminator to expand).
+	AllowInactive bool `yaml:"allow_inactive,omitempty"`
+}
+
+// ReadShape is one entity's response key set (the api_resource carrier).
+type ReadShape struct {
+	// ListKeys are the keys a collection response carries; GetKeys the keys
+	// an item response carries. S1 keeps the two identical (S3-0 §11); the
+	// split arrives with detail views (constraint 4).
+	ListKeys []ReadKey `yaml:"list_keys"`
+	GetKeys  []ReadKey `yaml:"get_keys"`
+	// AuthTrimmed names the fields trimmed from both key sets because their
+	// visibility tier (write_only/sensitive) excludes them from every read
+	// closure (S3-0-decisions §3.3). It is the normalized trace of the trim,
+	// so "this key is missing on purpose" is checkable.
+	AuthTrimmed []string `yaml:"auth_trimmed,omitempty"`
+}
+
+// ReadKey is one response key. Sources: input contract InputField + naming
+// (column); Computed/Expression from the declared CEL computed (server
+// evaluates, response carries the result).
+type ReadKey struct {
+	Name   string `yaml:"name"`
+	Column string `yaml:"column"`
+	// Type is the declared BIR type name (spelling-free).
+	Type       string `yaml:"type"`
+	Computed   bool   `yaml:"computed,omitempty"`
+	Expression string `yaml:"expression,omitempty"`
+}
+
+// Index is a secondary index over physical columns.
+type Index struct {
+	Columns []string `yaml:"columns"`
 }
 
 // Field is one storage field with every structural fact a target template
@@ -121,6 +202,10 @@ type Field struct {
 	// S3-0 §3.3). Sources: PS/DP surface decisions.
 	NoList bool `yaml:"no_list,omitempty"`
 	NoForm bool `yaml:"no_form,omitempty"`
+	// System marks a recipe-injected column that no BIR field declares:
+	// the surrogate id and the timestamps (v1 lower.go injects them into
+	// every table and resource shape).
+	System bool `yaml:"system,omitempty"`
 	// Ref is set on reference fields.
 	Ref *Ref `yaml:"ref,omitempty"`
 	// Display is set on reference fields whose target is a catalog: the label
@@ -177,9 +262,128 @@ type Endpoint struct {
 	// Actions is the exposed action vocabulary (the CRUD closed set plus
 	// lifecycle verbs with their batch).
 	Actions []string `yaml:"actions"`
+	// Search / SearchFields are the keyword-search surface of the list action
+	// (CapIR PageCap.Search/SearchFields of the list page): Search names one
+	// field, SearchFields names the whitelist; the target uses the first
+	// non-empty one (v1 fallback chain, unchanged).
+	Search       string   `yaml:"search,omitempty"`
+	SearchFields []string `yaml:"search_fields,omitempty"`
+	// Validation is the structured create/update constraint set (the
+	// form_request carrier). This is D1's structured-predicate side for
+	// everything frontend-visible: the same closed-set kinds feed the server
+	// 422 rules and (in targets that project them) the client's required /
+	// disabled state. CEL is not used here.
+	Validation EndpointValidation `yaml:"validation"`
+	// Computed carries the declared CEL computed rules (server evaluates
+	// them, the response carries the result; the write path rejects client
+	// input for computed fields). Source: CapIR Computed.
+	Computed []ExpressionRule `yaml:"computed,omitempty"`
+	// Constraints carries the declared CEL validation rules (backend 422
+	// only, single runtime — D1: CEL stays where nothing else evaluates).
+	// Source: CapIR Constraints.
+	Constraints []ExpressionRule `yaml:"constraints,omitempty"`
+	// Permissions is the object/action × role policy the target renders as
+	// its authorization artifact (policy product) and the marker from which
+	// the current-subject contract derives (presence of Permissions).
+	Permissions *PermissionPolicy `yaml:"permissions,omitempty"`
+	// SentinelColumn / ProtectedColumn are the lookup-catalog protections:
+	// rows whose sentinel column is truthy cannot be deleted, and their
+	// display column cannot be renamed. Physical names derived by the
+	// lowering from CapIR SentinelField/DisplayField.
+	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
+	ProtectedColumn string `yaml:"protected_column,omitempty"`
+	// Pagination is the list-request envelope shape the server produces.
+	// Mode is a closed set whose only live value this batch is "page" (v1
+	// equivalence: the list handler always paginates); "cursor" lands with
+	// the batch that wires CapIR CursorSupport (no producer exists yet, so
+	// declaring it now would be a dead enum value). DefaultSize/MaxSize come
+	// from CapIR's declared caps when present; the wire key names (page /
+	// per_page / data in the v1 target) are HTTP lexicon and stay
+	// target-declared (S3b), never carried here.
+	Pagination *Pagination `yaml:"pagination,omitempty"`
 	// Transitions marks the lifecycle transition routes this endpoint carries
-	// (S3a-2; the v1 shape is an independent POST …/transitions/{action}).
+	// (v1 shape: an independent POST …/transitions/{action}); the machine
+	// itself is the Backend.Transitions entry of the endpoint's resource.
 	Transitions bool `yaml:"transitions,omitempty"`
+}
+
+// EndpointValidation holds the create/update constraint sets.
+type EndpointValidation struct {
+	Create []FieldConstraints `yaml:"create"`
+	Update []FieldConstraints `yaml:"update"`
+}
+
+// FieldConstraints is one field's structured constraint list.
+type FieldConstraints struct {
+	Field       string       `yaml:"field"`
+	Constraints []Constraint `yaml:"constraints"`
+}
+
+// Constraint is one structured validation constraint. Kind is a closed set
+// (the v1 form-request rule families): required | string | enum | integer |
+// exists | unique | conditional_required. These are the rules D1 routes to
+// the structured side: they must be able to reach more than one runtime
+// (server 422 now; client required/disabled state via the page field's
+// Required/Values/Readonly facts). The set is registered as the v2 closed
+// set "v2.validation_constraint_kind" (internal/conformance closed-set
+// coverage), so a kind that stops reaching the artifacts fails there. Note
+// the boolean field type emits no kind of its own, so it is not a member.
+type Constraint struct {
+	Kind   string   `yaml:"kind"`
+	Max    int      `yaml:"max,omitempty"`
+	Values []string `yaml:"values,omitempty"`
+	// Table / Column are the physical derivations for exists / unique /
+	// conditional_required (structural facts, naming conventions).
+	Table  string `yaml:"table,omitempty"`
+	Column string `yaml:"column,omitempty"`
+	// conditional_required: the field is required when DependsOn (a sibling
+	// reference to a lookup catalog) selects a sentinel row. When == "sentinel".
+	DependsOn string `yaml:"depends_on,omitempty"`
+	When      string `yaml:"when,omitempty"`
+}
+
+// ExpressionRule carries a CEL rule verbatim: single-runtime evaluation only
+// (D1/D-expr). No Source: tir2 nodes do not embed provenance (D4 side-car).
+type ExpressionRule struct {
+	Kind       string            `yaml:"kind"` // computed | validation | invariant
+	Field      string            `yaml:"field,omitempty"`
+	Expression string            `yaml:"expression"`
+	Type       string            `yaml:"type,omitempty"`
+	Params     map[string]string `yaml:"params,omitempty"`
+	Message    string            `yaml:"message,omitempty"`
+}
+
+// PermissionPolicy is the object/action × role policy. Sources: CapIR
+// PermissionPolicy (OwnershipField/OwnershipActions/Roles), minus provenance
+// (D4). CapIR's RequiredOwner/OwnershipTarget params are not carried yet —
+// no v1 consumer, registered as pending with their batch.
+type PermissionPolicy struct {
+	OwnershipField   string      `yaml:"ownership_field,omitempty"`
+	OwnershipActions []string    `yaml:"ownership_actions,omitempty"`
+	Roles            []RoleGrant `yaml:"roles,omitempty"`
+}
+
+// RoleGrant maps one role to its action grants.
+type RoleGrant struct {
+	Role    string        `yaml:"role"`
+	Actions []ActionGrant `yaml:"actions"`
+}
+
+// ActionGrant is one action with its scope (standard | all_within_tenant).
+type ActionGrant struct {
+	Action string `yaml:"action"`
+	Scope  string `yaml:"scope"`
+}
+
+// Pagination is the list envelope shape (S3-0 §7.3 分页 envelope row). The
+// mode closed set's live values, producers and registration state are covered
+// in the type comment on Endpoint.Pagination.
+type Pagination struct {
+	Mode string `yaml:"mode"`
+	// DefaultSize / MaxSize are the CapIR-declared caps, when declared.
+	// Undeclared caps are the target vocabulary's defaults (v1 target: 20/100).
+	DefaultSize int64 `yaml:"default_size,omitempty"`
+	MaxSize     int64 `yaml:"max_size,omitempty"`
 }
 
 // Relation is one resolved edge between two entities. Sources: input
@@ -255,27 +459,47 @@ type Frontend struct {
 	Pages []Page `yaml:"pages"`
 	Menus []Menu `yaml:"menus,omitempty"`
 	APIs  []API  `yaml:"apis,omitempty"`
+	// Pending mirrors Backend.Pending (plus the PS overlay stages, which the
+	// v2 pipeline does not consume yet).
+	Pending []string `yaml:"pending,omitempty"`
 }
 
 // Page is one frontend page. The Kind closed set expands per §8 to
-// list | form | detail | dashboard with Mode create|edit (detail and mode
-// land with their batches; the key-set split GetKeys ≠ ListKeys comes with
-// them).
+// list | form | detail | dashboard with Mode create|edit; this batch's live
+// set is list | form — the crud pattern's only emissions. detail/dashboard
+// and mode have no producer until DP L1 detail views exist (constraint 4),
+// so they are neither declared nor registered yet; the registration comes
+// with the batch that makes them live.
 type Page struct {
-	// Kind is the view kind: list | form | detail | dashboard (§8 closed
-	// set; conformance closed-set coverage registers it with its batch).
+	// Kind is the view kind; this batch's live set is list | form.
 	Kind string `yaml:"kind"`
-	// Mode is create | edit, only on form pages.
+	// Mode is create | edit, only on form pages. Not emitted yet (see Kind).
 	Mode   string `yaml:"mode,omitempty"`
 	Entity string `yaml:"entity"`
 	Label  string `yaml:"label"`
 	Path   string `yaml:"path"`
 	// API names the API client entry the page consumes.
 	API string `yaml:"api"`
+	// Search / SearchFields are the list page's keyword-search surface
+	// (CapIR PageCap, v1 fallback chain unchanged).
+	Search       string   `yaml:"search,omitempty"`
+	SearchFields []string `yaml:"search_fields,omitempty"`
 	// Columns are the list-page columns; Fields the form fields. Both are
-	// logical names resolved against DP key sets.
+	// logical names resolved against the entity's read shape / input
+	// contract.
 	Columns []PageCol   `yaml:"columns,omitempty"`
 	Fields  []PageField `yaml:"fields,omitempty"`
+	// Lifecycle carries the state-machine facts the client needs: the state
+	// field and the legal edges, from which transition buttons narrow
+	// (v1 form.vue behavior, unchanged).
+	Lifecycle *PageLifecycle `yaml:"lifecycle,omitempty"`
+}
+
+// PageLifecycle is the client-side slice of an entity's state machine.
+// Sources: CapIR Lifecycle (field, transitions).
+type PageLifecycle struct {
+	Field       string           `yaml:"field"`
+	Transitions []TransitionRule `yaml:"transitions"`
 }
 
 // PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys.
@@ -286,7 +510,9 @@ type PageCol struct {
 	Type string `yaml:"type,omitempty"`
 }
 
-// PageField is one form field. Source: CapIR FormFields + DP L1 write keys.
+// PageField is one form field. Source: CapIR FormFields + input contract
+// InputField + DP L1 write keys. The type/enum/ref facts are what the target's
+// widget registry (the nine type-keyed controls) selects and fills from.
 type PageField struct {
 	Name  string `yaml:"name"`
 	Label string `yaml:"label,omitempty"`
@@ -295,8 +521,38 @@ type PageField struct {
 	// Required mirrors the field contract; RequiredInMode can narrow it per
 	// form mode (batch that lands form pages decides).
 	Required bool `yaml:"required,omitempty"`
-	// Ref is set on reference fields for the selector widget.
-	Ref *Ref `yaml:"ref,omitempty"`
+	// Readonly marks a control the user must not edit directly: computed
+	// fields and the lifecycle state field (v1 behavior).
+	Readonly bool     `yaml:"readonly,omitempty"`
+	Values   []string `yaml:"values,omitempty"`
+	// Selector is the catalog binding a reference select populates itself
+	// from (target entity, option source path, display column, sentinel /
+	// sort fields, and the reveal sibling when the catalog declares one).
+	Selector *Selector `yaml:"selector,omitempty"`
+}
+
+// Selector is the lookup-catalog binding of a reference form control.
+// Sources: CapIR target entity (CatalogMeta facts) + input contract (reveal)
+// + naming (option source path, display column).
+type Selector struct {
+	// Entity is the referenced catalog entity; Label its human label.
+	Entity string `yaml:"entity"`
+	Label  string `yaml:"label,omitempty"`
+	// Path is the catalog's resource path segment (naming.ResourcePath) the
+	// option loader fetches.
+	Path string `yaml:"path"`
+	// Display is the display field (logical); DisplayColumn its physical
+	// column on the catalog table.
+	Display       string `yaml:"display"`
+	DisplayColumn string `yaml:"display_column"`
+	// SentinelField / SortField are the catalog's sentinel flag and option
+	// order fields (logical names).
+	SentinelField string `yaml:"sentinel_field,omitempty"`
+	SortField     string `yaml:"sort_field,omitempty"`
+	// RevealField / RevealLabel name the sibling field revealed when the
+	// chosen option is a sentinel row, and its label.
+	RevealField string `yaml:"reveal_field,omitempty"`
+	RevealLabel string `yaml:"reveal_label,omitempty"`
 }
 
 // Menu is one sidebar navigation entry. Source: CapIR MenuCap.
@@ -307,9 +563,12 @@ type Menu struct {
 	Icon string `yaml:"icon,omitempty"`
 }
 
-// API is one frontend API client entry. Source: CapIR APICap.
+// API is one frontend API client entry. Source: CapIR APICap. Transitions
+// marks that the entity carries transition routes, so the client gains the
+// transition call (v1 api.ts behavior).
 type API struct {
-	Name   string `yaml:"name"`
-	Entity string `yaml:"entity"`
-	Base   string `yaml:"base"`
+	Name        string `yaml:"name"`
+	Entity      string `yaml:"entity"`
+	Base        string `yaml:"base"`
+	Transitions bool   `yaml:"transitions,omitempty"`
 }

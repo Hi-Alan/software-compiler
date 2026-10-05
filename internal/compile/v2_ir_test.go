@@ -1,0 +1,100 @@
+package compile_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/compile"
+)
+
+// TestV2IRGolden locks the S3a-1 v2 Target IR (internal/tir2, produced by
+// internal/lower) for the batch's acceptance samples: crm, lookup-demo and
+// led-erp (S3-0 report §7.4.3, S3a-1 row). The goldens are NEW artifacts —
+// they never replace a v1 golden, and nothing in the v1 pipeline reads them.
+//
+// What each golden pins:
+//   - the storage / endpoint / transition / page / menu carriers this batch
+//     lowers (migration, model, form_request, api_resource, controller,
+//     routes, policy, current_subject markers, soft_delete, the frontend
+//     field-control facts, the pagination envelope);
+//   - the Pending list, so an unimplemented capability cannot masquerade as
+//     a lowered one (explicit pending, never silent absence);
+//   - determinism: two lowers of the same input must serialize identically.
+//
+// The check IDs reported for these goldens carry the `v2.` prefix (S3a task
+// file, 每批的目标模板), keeping them independent of the v1 conformance IDs;
+// see reports/S3a-1.md §3 for the ID table.
+//
+// Set S3A1_REGEN_V2IR=1 to regenerate after an attributed lowering change
+// (never blind-refresh: diff and attribute every line first).
+func TestV2IRGolden(t *testing.T) {
+	regen := os.Getenv("S3A1_REGEN_V2IR") == "1"
+	examples := []string{"crm", "led-erp", "lookup-demo"}
+	for _, name := range examples {
+		name := name
+		t.Run(name, func(t *testing.T) {
+			inputDir := filepath.Join("..", "..", "examples", name)
+			first := runV2ForGolden(t, inputDir)
+			// Determinism: a second full v2 run must serialize identically.
+			second := runV2ForGolden(t, inputDir)
+
+			for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml"} {
+				if first[artifact] != second[artifact] {
+					t.Fatalf("v2 lowering is not deterministic for %s: %s differs between runs", name, artifact)
+				}
+				goldenPath := filepath.Join("testdata", "v2ir", name, artifact)
+				if regen {
+					if err := os.MkdirAll(filepath.Dir(goldenPath), 0o755); err != nil {
+						t.Fatalf("mkdir: %v", err)
+					}
+					if err := os.WriteFile(goldenPath, []byte(first[artifact]), 0o644); err != nil {
+						t.Fatalf("write golden: %v", err)
+					}
+					continue
+				}
+				want, err := os.ReadFile(goldenPath)
+				if err != nil {
+					t.Fatalf("read golden (run with S3A1_REGEN_V2IR=1 to create): %v", err)
+				}
+				if string(want) != first[artifact] {
+					t.Fatalf("v2 IR golden drifted for %s/%s\n--- want ---\n%s\n--- got ---\n%s",
+						name, artifact, want, first[artifact])
+				}
+			}
+
+			// Explicit pending, locked outside the YAML so the contract is
+			// visible in the test itself: the DP stages and the PS overlays
+			// are not wired into v2 yet.
+			for _, pending := range []string{"dp:l1", "dp:l2", "dp:l3", "dp:l4", "ps:overlay", "ps:interaction"} {
+				if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
+					t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
+				}
+			}
+		})
+	}
+}
+
+// runV2ForGolden compiles one input with the v2 pipeline and returns the two
+// .v2 IR artifacts by name.
+func runV2ForGolden(t *testing.T, inputDir string) map[string]string {
+	t.Helper()
+	outputDir := t.TempDir()
+	if _, err := compile.Run(compile.Options{
+		InputDir:  inputDir,
+		OutputDir: outputDir,
+		Pipeline:  compile.PipelineV2,
+	}); err != nil {
+		t.Fatalf("v2 compile %s: %v", inputDir, err)
+	}
+	out := make(map[string]string, 2)
+	for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml"} {
+		body, err := os.ReadFile(filepath.Join(outputDir, "ir", artifact))
+		if err != nil {
+			t.Fatalf("read %s: %v", artifact, err)
+		}
+		out[artifact] = string(body)
+	}
+	return out
+}

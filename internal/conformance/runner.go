@@ -644,16 +644,19 @@ func runInvalidInputNoPublish(inputDir, templatesDir string) error {
 }
 
 // compileForCoverage runs a full compile into outputDir. Every check in this
-// package goes through it so the target pair stays in one place: the default
-// frontend name in cmd/scc has no matching template directory, so a check that
-// names targets explicitly must keep naming the same ones.
-func compileForCoverage(inputDir, outputDir, templatesDir string) error {
+// package goes through it so the target pair and the pipeline stay in one
+// place: the default frontend name in cmd/scc has no matching template
+// directory, so a check that names targets explicitly must keep naming the
+// same ones. The v2 pipeline (pipeline == compile.PipelineV2) renders nothing
+// and reads no templates; the compared tree is its IR tree.
+func compileForCoverage(inputDir, outputDir, templatesDir, pipeline string) error {
 	_, err := compile.Run(compile.Options{
 		InputDir:       inputDir,
 		OutputDir:      outputDir,
 		TemplatesDir:   templatesDir,
 		BackendTarget:  "laravel",
 		FrontendTarget: "vue-tdesign",
+		Pipeline:       pipeline,
 	})
 	return err
 }

@@ -1,0 +1,150 @@
+app:
+    name: complaint
+    title: 投诉管理
+pages:
+    - kind: list
+      entity: ComplaintCategory
+      label: 投诉类别
+      path: /complaint_categories
+      api: complaint_categories
+      search: name
+      search_fields:
+        - name
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: sort_order
+          label: 排序号
+          type: integer
+        - name: is_sentinel
+          label: 是否哨兵项
+          type: boolean
+    - kind: form
+      entity: ComplaintCategory
+      label: 投诉类别
+      path: /complaint_categories/create
+      api: complaint_categories
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+        - name: is_sentinel
+          label: 是否哨兵项
+          type: boolean
+    - kind: form
+      entity: ComplaintCategory
+      label: 投诉类别
+      path: /complaint_categories/:id/edit
+      api: complaint_categories
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+        - name: is_sentinel
+          label: 是否哨兵项
+          type: boolean
+    - kind: list
+      entity: Ticket
+      label: 工单
+      path: /tickets
+      api: tickets
+      search: title
+      search_fields:
+        - title
+        - category_other
+      columns:
+        - name: title
+          label: 标题
+          type: string
+        - name: category
+          label: 类别
+          type: reference
+        - name: category_other
+          label: 其他类别说明
+          type: string
+    - kind: form
+      entity: Ticket
+      label: 工单
+      path: /tickets/create
+      api: tickets
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: category
+          label: 类别
+          type: reference
+          required: true
+          selector:
+            entity: ComplaintCategory
+            label: 投诉类别
+            path: complaint_categories
+            display: name
+            display_column: name
+            sentinel_field: is_sentinel
+            sort_field: sort_order
+            reveal_field: category_other
+            reveal_label: 其他类别说明
+        - name: category_other
+          label: 其他类别说明
+          type: string
+    - kind: form
+      entity: Ticket
+      label: 工单
+      path: /tickets/:id/edit
+      api: tickets
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: category
+          label: 类别
+          type: reference
+          required: true
+          selector:
+            entity: ComplaintCategory
+            label: 投诉类别
+            path: complaint_categories
+            display: name
+            display_column: name
+            sentinel_field: is_sentinel
+            sort_field: sort_order
+            reveal_field: category_other
+            reveal_label: 其他类别说明
+        - name: category_other
+          label: 其他类别说明
+          type: string
+menus:
+    - title: 投诉类别
+      path: /complaint_categories
+      icon: entity
+    - title: 工单
+      path: /tickets
+      icon: entity
+apis:
+    - name: complaint_categories
+      entity: ComplaintCategory
+      base: /api/complaint_categories
+    - name: tickets
+      entity: Ticket
+      base: /api/tickets
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4
+    - ps:interaction
+    - ps:overlay

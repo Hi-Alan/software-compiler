@@ -1,0 +1,280 @@
+app:
+    name: complaint
+    title: 投诉管理
+entities:
+    - name: ComplaintCategory
+      label: 投诉类别
+      table: complaint_categories
+      catalog:
+        role: lookup_catalog
+        display_field: name
+        display_column: name
+        sentinel_field: is_sentinel
+        sort_field: sort_order
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: sort_order
+          column: sort_order
+          type: integer
+          label: 排序号
+          required: true
+        - name: is_sentinel
+          column: is_sentinel
+          type: boolean
+          label: 是否哨兵项
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sort_order
+              column: sort_order
+              type: integer
+            - name: is_sentinel
+              column: is_sentinel
+              type: boolean
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sort_order
+              column: sort_order
+              type: integer
+            - name: is_sentinel
+              column: is_sentinel
+              type: boolean
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Ticket
+      label: 工单
+      table: tickets
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: category
+          column: complaint_category_id
+          type: reference
+          label: 类别
+          required: true
+          ref:
+            entity: ComplaintCategory
+            table: complaint_categories
+            column: complaint_category_id
+            strength: lookup
+            reveal_field: category_other
+          display:
+            column: name
+            source: name
+            sentinel_column: is_sentinel
+        - name: category_other
+          column: category_other
+          type: string
+          label: 其他类别说明
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: category
+              column: complaint_category_id
+              type: reference
+            - name: category_other
+              column: category_other
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: category
+              column: complaint_category_id
+              type: reference
+            - name: category_other
+              column: category_other
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: ComplaintCategory
+      style: rest_resource
+      path: complaint_categories
+      parameter: complaint_category
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sort_order
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: is_sentinel
+              constraints: []
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sort_order
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: is_sentinel
+              constraints: []
+      sentinel_column: is_sentinel
+      protected_column: name
+      pagination:
+        mode: page
+    - resource: Ticket
+      style: rest_resource
+      path: tickets
+      parameter: ticket
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - category_other
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: category
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: complaint_categories
+                  column: id
+            - field: category_other
+              constraints:
+                - kind: string
+                  max: 255
+                - kind: conditional_required
+                  table: complaint_categories
+                  column: is_sentinel
+                  depends_on: category
+                  when: sentinel
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: category
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: complaint_categories
+                  column: id
+            - field: category_other
+              constraints:
+                - kind: string
+                  max: 255
+                - kind: conditional_required
+                  table: complaint_categories
+                  column: is_sentinel
+                  depends_on: category
+                  when: sentinel
+      pagination:
+        mode: page
+relations:
+    - name: tickets
+      from: ComplaintCategory
+      to: Ticket
+      column: complaint_category_id
+      kind: collection
+      strength: lookup
+    - name: category
+      from: Ticket
+      to: ComplaintCategory
+      column: complaint_category_id
+      kind: reference
+      strength: lookup
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4

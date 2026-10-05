@@ -1,0 +1,152 @@
+package lower
+
+import (
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// lowerFrontend lowers one entity's API clients, menus and pages. The page
+// facts are the frontend-controls carrier: each form field's type / enum /
+// selector facts are what the target's widget registry (the nine type-keyed
+// controls) selects and fills from.
+func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabilities, in *capir.EntityInput) {
+	for _, api := range ec.APIs {
+		frontend.APIs = append(frontend.APIs, tir2.API{
+			Name:        api.Name,
+			Entity:      api.Entity,
+			Base:        api.Base,
+			Transitions: ec.Lifecycle != nil,
+		})
+	}
+	for _, menu := range ec.Menus {
+		frontend.Menus = append(frontend.Menus, tir2.Menu{
+			Title: menu.Title,
+			Path:  menu.Path,
+			Icon:  menu.Icon,
+		})
+	}
+	for _, page := range ec.Pages {
+		frontend.Pages = append(frontend.Pages, l.lowerPage(ec, in, page))
+	}
+}
+
+// lowerPage lowers one page shell. List pages carry columns; form pages carry
+// the form fields, and — when the entity has a state machine — the lifecycle
+// slice the transition buttons narrow from. The lifecycle state field is
+// readonly on forms: the state changes only through transition routes.
+func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap) tir2.Page {
+	out := tir2.Page{
+		Kind:         page.Kind,
+		Entity:       page.Entity,
+		Label:        page.Label,
+		Path:         page.Path,
+		API:          page.API,
+		Search:       page.Search,
+		SearchFields: append([]string(nil), page.SearchFields...),
+	}
+	if page.Kind == "list" {
+		for _, colName := range page.ListColumns {
+			f := l.field(in, colName)
+			if f == nil || f.WriteOnly || f.Sensitive {
+				continue
+			}
+			out.Columns = append(out.Columns, tir2.PageCol{
+				Name:  f.Name,
+				Label: fieldLabel(f),
+				Type:  f.Type,
+			})
+		}
+	}
+	if page.Kind == "form" {
+		for _, fname := range page.FormFields {
+			f := l.field(in, fname)
+			if f == nil {
+				continue
+			}
+			pf := tir2.PageField{
+				Name:     f.Name,
+				Label:    fieldLabel(f),
+				Type:     f.Type,
+				Required: f.Required,
+				Readonly: f.Computed != "",
+				Values:   append([]string(nil), f.Values...),
+			}
+			// The lifecycle state field is never edited directly; it changes
+			// through the transition routes only.
+			if ec.Lifecycle != nil && ec.Lifecycle.Field == f.Name {
+				pf.Readonly = true
+			}
+			if f.Type == "reference" && f.Reference != nil {
+				pf.Selector = l.selector(in, f.Reference)
+			}
+			out.Fields = append(out.Fields, pf)
+		}
+		if lc := ec.Lifecycle; lc != nil {
+			pl := &tir2.PageLifecycle{Field: lc.Field}
+			for _, tr := range lc.Transitions {
+				pl.Transitions = append(pl.Transitions, tir2.TransitionRule{
+					From: tr.From, To: tr.To, Action: tr.Action,
+				})
+			}
+			out.Lifecycle = pl
+		}
+	}
+	return out
+}
+
+// selector builds the catalog binding of a reference form control. The
+// display field is the target's declared DisplayField when it is a catalog,
+// else the target's first string/enum field (the v1 targetDisplayField rule).
+// Sentinel/sort facts ride along only for catalogs.
+func (l *lowering) selector(in *capir.EntityInput, ref *capir.InputRef) *tir2.Selector {
+	out := &tir2.Selector{
+		Entity: ref.Target,
+		Path:   naming.ResourcePath(ref.Target),
+	}
+	target := l.byName[ref.Target]
+	if target == nil {
+		return out
+	}
+	out.Label = entityLabel(l.cap, ref.Target)
+	var display *capir.InputField
+	sentinelField, sortField := "", ""
+	if tec := l.capEntity(ref.Target); tec != nil && tec.CatalogRole != "" {
+		display = l.field(target, tec.DisplayField)
+		sentinelField = tec.SentinelField
+		sortField = tec.SortField
+	}
+	if display == nil {
+		// Not a catalog: fall back to the target's first string/enum field.
+		for i := range target.Fields {
+			if target.Fields[i].Type == "string" || target.Fields[i].Type == "enum" {
+				display = &target.Fields[i]
+				break
+			}
+		}
+	}
+	if display == nil {
+		return out
+	}
+	out.Display = display.Name
+	out.DisplayColumn = columnFor(display)
+	out.SentinelField = sentinelField
+	out.SortField = sortField
+	out.RevealField = ref.RevealField
+	// The reveal field is a sibling on the referencing entity, not on the
+	// catalog.
+	if ref.RevealField != "" {
+		if rf := l.field(in, ref.RevealField); rf != nil {
+			out.RevealLabel = fieldLabel(rf)
+		}
+	}
+	return out
+}
+
+// fieldLabel prefers the declared label, else the field name (v1 rule).
+func fieldLabel(f *capir.InputField) string {
+	if f.Label != "" {
+		return f.Label
+	}
+	return f.Name
+}

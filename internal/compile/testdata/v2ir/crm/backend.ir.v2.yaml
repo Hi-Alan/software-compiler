@@ -1,0 +1,266 @@
+app:
+    name: crm
+    title: CRM
+entities:
+    - name: Customer
+      label: 客户
+      table: customers
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: level
+          column: level
+          type: enum
+          label: 等级
+          enum:
+            - normal
+            - vip
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Contact
+      label: 联系人
+      table: contacts
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 姓名
+          required: true
+        - name: email
+          column: email
+          type: string
+          label: 邮箱
+        - name: customer
+          column: customer_id
+          type: reference
+          label: 所属客户
+          ref:
+            entity: Customer
+            table: customers
+            column: customer_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Customer
+      style: rest_resource
+      path: customers
+      parameter: customer
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - phone
+        - level
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+      pagination:
+        mode: page
+    - resource: Contact
+      style: rest_resource
+      path: contacts
+      parameter: contact
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - email
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+      pagination:
+        mode: page
+relations:
+    - name: contacts
+      from: Customer
+      to: Contact
+      column: customer_id
+      kind: collection
+      strength: lookup
+    - name: customer
+      from: Contact
+      to: Customer
+      column: customer_id
+      kind: reference
+      strength: lookup
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4

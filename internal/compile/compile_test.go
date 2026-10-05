@@ -67,9 +67,9 @@ func TestCompileRejectsUnknownBackend(t *testing.T) {
 	}
 }
 
-// TestCompilePipelineFlag pins the S3a-0 --pipeline contract: empty and "v1"
-// run the shipped pipeline, "v2" fails explicitly (pending, not a silent v1
-// fallback), and any other value is rejected.
+// TestCompilePipelineFlag pins the --pipeline contract: empty and "v1" run
+// the shipped pipeline, "v2" (S3a-1) writes the .v2 IR artifacts and renders
+// nothing, and any other value is rejected.
 func TestCompilePipelineFlag(t *testing.T) {
 	base := compile.Options{
 		InputDir:     "../../examples/crm",
@@ -85,14 +85,21 @@ func TestCompilePipelineFlag(t *testing.T) {
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV1, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err != nil {
 		t.Fatalf("explicit v1 must run, got %v", err)
 	}
-	// v2 is an explicit pending: no output written, error names the pipeline.
-	out := t.TempDir()
-	_, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: out, TemplatesDir: base.TemplatesDir})
-	if err == nil || !strings.Contains(err.Error(), "not implemented") {
-		t.Fatalf("v2 must fail explicitly with not-implemented, got %v", err)
+	// v2 (S3a-1) lowers the CapIR into the .v2 IR artifacts; it renders
+	// nothing (S3b), so no backend/ or frontend/ tree may appear.
+	v2out := t.TempDir()
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2out, TemplatesDir: base.TemplatesDir}); err != nil {
+		t.Fatalf("v2 pipeline must run, got %v", err)
 	}
-	if entries, _ := os.ReadDir(out); len(entries) != 0 {
-		t.Fatalf("v2 must not write any output, found %d entries", len(entries))
+	for _, name := range []string{"ir/backend.ir.v2.yaml", "ir/frontend.ir.v2.yaml", "ir/capability.ir.yaml"} {
+		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(name))); err != nil {
+			t.Fatalf("v2 output missing %s: %v", name, err)
+		}
+	}
+	for _, forbidden := range []string{"backend", "frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
+		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
+			t.Fatalf("v2 output must not contain %s (rendering is S3b)", forbidden)
+		}
 	}
 	// Unknown values are rejected.
 	if _, err := compile.Run(compile.Options{Pipeline: "v3", InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir}); err == nil || !strings.Contains(err.Error(), "unknown pipeline") {

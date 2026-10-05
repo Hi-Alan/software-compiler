@@ -83,10 +83,22 @@ func main() {
 		fmt.Printf("compiled %s → %s\n", input, output)
 		fmt.Printf("  entities:  %d\n", len(res.Business.Entities))
 		fmt.Printf("  expanded:  %d\n", len(res.Capability.Entities))
-		fmt.Printf("  tables:    %d\n", len(res.Backend.Schema.Tables))
-		fmt.Printf("  pages:     %d\n", len(res.Frontend.Pages))
-		fmt.Printf("  backend:   %s\n", res.Backend.Target)
-		fmt.Printf("  frontend:  %s\n", res.Frontend.Target)
+		// The v2 pipeline (S3a-1) produces the .v2 Target IRs and renders
+		// nothing, so the v1 IR fields are nil there and the summary reports
+		// the lowered carriers instead.
+		if res.BackendV2 != nil {
+			fmt.Printf("  entities:  %d (v2 lowered)\n", len(res.BackendV2.Entities))
+			fmt.Printf("  endpoints: %d (v2)\n", len(res.BackendV2.Endpoints))
+			fmt.Printf("  pages:     %d (v2)\n", len(res.FrontendV2.Pages))
+			if len(res.BackendV2.Pending) != 0 {
+				fmt.Printf("  pending:   %d (v2)\n", len(res.BackendV2.Pending))
+			}
+		} else {
+			fmt.Printf("  tables:    %d\n", len(res.Backend.Schema.Tables))
+			fmt.Printf("  pages:     %d\n", len(res.Frontend.Pages))
+			fmt.Printf("  backend:   %s\n", res.Backend.Target)
+			fmt.Printf("  frontend:  %s\n", res.Frontend.Target)
+		}
 		printDiagnostics(os.Stdout, res.Diagnostics)
 	case "validate":
 		input := "examples/crm"
@@ -179,8 +191,9 @@ Usage:
 Flags:
   --backend   Backend target (default: laravel; available: %s)
   --frontend  Frontend target (default: vue-tdesign; available: %s)
-  --pipeline  Compiler pipeline: v1 (default) or v2 (not implemented yet;
-              selecting v2 fails the run explicitly)
+  --pipeline  Compiler pipeline: v1 (default, full compile + render) or v2
+              (S3a batches: CapIR → internal/lower → internal/tir2, writes
+              the .v2 IR artifacts, renders nothing yet — S3b)
 
 Examples:
   scc compile examples/crm -o output
