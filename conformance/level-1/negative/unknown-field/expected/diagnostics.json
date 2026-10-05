@@ -1,6 +1,8 @@
 [
   {
     "code": "PROC-004",
-    "severity": "error"
+    "severity": "error",
+    "message": "unknown field \"unknown_root\"",
+    "location": "$"
   }
 ]

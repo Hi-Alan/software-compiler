@@ -1,6 +1,8 @@
 [
   {
     "code": "EXPR-TYPE-001",
-    "severity": "error"
+    "severity": "error",
+    "message": "EXPR-TYPE-001: expression has no valid operation for operand types (int, string)",
+    "location": "entities[0].constraints[0].expression"
   }
 ]

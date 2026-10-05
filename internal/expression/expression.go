@@ -10,6 +10,7 @@ package expression
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/google/cel-go/cel"
@@ -65,12 +66,14 @@ func Check(source string, fields map[string]Type, want Type) error {
 	}
 	ast, issues := env.Compile(source)
 	if issues != nil && issues.Err() != nil {
-		msg := issues.Err().Error()
+		// Classify on cel-go's own wording, but do not ship it: see
+		// describeCompileIssue.
+		raw := issues.Errors()[0].Message
 		code := "EXPR-TYPE-001"
-		if strings.Contains(msg, "undeclared reference") {
+		if strings.Contains(raw, "undeclared reference") {
 			code = "EXPR-REF-001"
 		}
-		return &Error{Code: code, Message: msg}
+		return &Error{Code: code, Message: describeCompileIssue(raw)}
 	}
 	if ast.OutputType().String() != string(want) {
 		return &Error{
@@ -79,4 +82,54 @@ func Check(source string, fields map[string]Type, want Type) error {
 		}
 	}
 	return nil
+}
+
+// The patterns below match cel-go's issue wording and capture only what the
+// author wrote or declared: a name they referenced, or types they applied. Each
+// one deliberately drops cel-go's internal vocabulary.
+var (
+	// `undeclared reference to 'missing' (in container '')`
+	celUndeclaredRef = regexp.MustCompile(`^undeclared reference to '([^']+)'`)
+	// `found no matching overload for '_>_' applied to '(int, string)'`
+	celNoOverload = regexp.MustCompile(`^found no matching overload for '[^']*' applied to '\((.*)\)'`)
+	// `expected type 'bool' but found 'int'`
+	celExpectedType = regexp.MustCompile(`^expected type '([^']+)' but found '([^']+)'`)
+	// `type 'string' does not support field selection`
+	celNoFieldSelection = regexp.MustCompile(`^type '([^']+)' does not support field selection`)
+)
+
+// describeCompileIssue restates a cel-go compile issue in the compiler's own
+// words.
+//
+// Dropped: the synthetic source name `<input>` and its `line:column`, cel-go's
+// operator overload spelling (`'>_>'`, an internal encoding of `>`), the empty
+// container note it appends to reference errors, and ANTLR token names. The
+// line:column is dropped rather than rewritten because it counts positions
+// inside the expression string, not inside the author's YAML file — reporting
+// it would point at a line the author cannot find. The diagnostic's Location
+// already names the offending expression, so nothing actionable is lost.
+//
+// Kept: the identifier the author referenced, and the operand types they
+// applied. Both are things the author typed or declared, and without them the
+// message would not say what to fix.
+//
+// An unrecognised wording yields a sentence that names no cel-go vocabulary, so
+// a future cel-go release cannot leak by default.
+func describeCompileIssue(raw string) string {
+	if m := celUndeclaredRef.FindStringSubmatch(raw); m != nil {
+		return fmt.Sprintf("expression references undeclared name %q", m[1])
+	}
+	if m := celNoOverload.FindStringSubmatch(raw); m != nil {
+		return fmt.Sprintf("expression has no valid operation for operand types (%s)", m[1])
+	}
+	if m := celExpectedType.FindStringSubmatch(raw); m != nil {
+		return fmt.Sprintf("expression expected type %q but found %q", m[1], m[2])
+	}
+	if m := celNoFieldSelection.FindStringSubmatch(raw); m != nil {
+		return fmt.Sprintf("expression cannot select a field of a %q value", m[1])
+	}
+	if strings.HasPrefix(raw, "Syntax error:") {
+		return "expression is not valid syntax"
+	}
+	return "expression could not be type-checked"
 }

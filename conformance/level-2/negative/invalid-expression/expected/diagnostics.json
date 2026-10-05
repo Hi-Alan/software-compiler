@@ -1,6 +1,8 @@
 [
   {
     "code": "EXPR-REF-001",
-    "severity": "error"
+    "severity": "error",
+    "message": "EXPR-REF-001: expression references undeclared name \"missing\"",
+    "location": "entities[0].constraints[0].expression"
   }
 ]

@@ -10,36 +10,37 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
-// These goldens ship a `message` on all but three of their 45 entries. The three
-// omissions are deliberate and are about *dynamic content or defects in the
-// implementation*, not about the comparison layer being unable to see the field:
+// These goldens ship a `message` and a `location` on all 45 of their entries.
 //
-//   - PROC-004 in `unknown-field`: the text is `"invalid Business IR
-//     serialization: yaml: unmarshal errors:\n  line 5: field unknown_root not
-//     found in type bir.Document"`. It embeds a line number (shifts whenever the
-//     input file gains a line) and leaks a Go type name, `bir.Document`, plus the
-//     YAML library's own error format. Pinning it would freeze both the dynamic
-//     part and the defect.
+// Three entries were once unpinnable and are the reason this test exists in this
+// shape. Their compiler-side text used to be library output:
+//
+//   - PROC-004 in `unknown-field` embedded a line number, the Go type name
+//     `bir.Document`, and the YAML library's own error envelope.
 //   - EXPR-TYPE-001 in `expression-wrong-type` and EXPR-REF-001 in
-//     `invalid-expression`: both texts are verbatim cel-go output, containing the
-//     pseudo-filename `<input>`, a `line:column` position, and the internal
-//     overload spelling `'>_>'`. Same reasoning: the position is dynamic and the
-//     internal vocabulary should not be enshrined.
+//     `invalid-expression` were verbatim cel-go output, containing the
+//     pseudo-filename `<input>`, a `line:column`, the internal overload
+//     spelling `'>_>'`, and an empty-container note.
 //
-// Every other entry is pinned, so a regression that empties or drops these
-// messages is caught here rather than by a reviewer noticing a green run.
+// internal/bir and internal/expression now restate each of these in the
+// compiler's own words, keeping the identifier the author typed and dropping
+// the libraries' private vocabulary, so all three are pinned like any other.
+//
+// `location` is pinned for the three entries above because PROC-004's used to
+// be overwritten with the caller's filesystem path, leaking whatever directory
+// layout the caller happened to use. The other 42 entries come from validation
+// and pattern passes, which already emit structural paths, and are outside the
+// scope of the diagnostic-rewriting work; they keep pinning only `message`.
+var locationPinned = map[string]bool{
+	"level-1/negative/unknown-field/expected/diagnostics.json":         true,
+	"level-2/negative/expression-wrong-type/expected/diagnostics.json": true,
+	"level-2/negative/invalid-expression/expected/diagnostics.json":    true,
+}
+
 func TestDiagnosticsGoldensPinEveryStableMessage(t *testing.T) {
 	suite, err := filepath.Abs("../../conformance")
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	// The three entries whose compiler-side text is not pinnable, keyed by
-	// golden path relative to the conformance root plus entry index.
-	unpinnable := map[string]int{
-		"level-1/negative/unknown-field/expected/diagnostics.json":         0,
-		"level-2/negative/expression-wrong-type/expected/diagnostics.json": 0,
-		"level-2/negative/invalid-expression/expected/diagnostics.json":    0,
 	}
 
 	type entry struct {
@@ -92,25 +93,14 @@ func TestDiagnosticsGoldensPinEveryStableMessage(t *testing.T) {
 
 	if len(entries) != 45 {
 		t.Fatalf("golden entry count = %d, want 45; "+
-			"a count change means goldens were added or removed and the "+
-			"pinned/unpinnable split below must be revisited", len(entries))
+			"a count change means goldens were added or removed", len(entries))
 	}
 
 	pinned := 0
 	for _, e := range entries {
-		_, isUnpinnable := unpinnable[e.rel]
-		if isUnpinnable && e.index == unpinnable[e.rel] {
-			if e.message != nil {
-				t.Errorf("%s[%d] (%s) pins a message, but this entry's compiler "+
-					"text is unpinnable (dynamic position and/or internal "+
-					"vocabulary); pinning it would freeze a defect",
-					e.rel, e.index, e.code)
-			}
-			continue
-		}
 		if e.message == nil {
-			t.Errorf("%s[%d] (%s) has no message; every entry whose compiler "+
-				"text is stable must pin it, or a wrong message ships undetected",
+			t.Errorf("%s[%d] (%s) has no message; every entry's compiler "+
+				"text is stable, so an absent message is an unpinned regression",
 				e.rel, e.index, e.code)
 			continue
 		}
@@ -118,11 +108,24 @@ func TestDiagnosticsGoldensPinEveryStableMessage(t *testing.T) {
 			t.Errorf("%s[%d] (%s) pins an empty message; the compiler emits "+
 				"prose for every diagnostic, so \"\" is a wrong expectation",
 				e.rel, e.index, e.code)
+			continue
+		}
+		if e.loc != nil && filepath.IsAbs(*e.loc) {
+			t.Errorf("%s[%d] (%s) pins an absolute location %q, which makes the "+
+				"golden machine-dependent", e.rel, e.index, e.code, *e.loc)
+			continue
+		}
+		if locationPinned[e.rel] && e.loc == nil {
+			t.Errorf("%s[%d] (%s) has no pinned location; this entry's location "+
+				"was once a caller-supplied filesystem path, so leaving it "+
+				"unpinned lets that leak back in unnoticed",
+				e.rel, e.index, e.code)
+			continue
 		}
 		pinned++
 	}
-	if pinned != 42 {
-		t.Errorf("pinned message count = %d, want 42", pinned)
+	if pinned != 45 {
+		t.Errorf("pinned message count = %d, want 45", pinned)
 	}
 }
 
