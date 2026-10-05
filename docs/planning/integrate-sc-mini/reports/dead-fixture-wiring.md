@@ -385,6 +385,7 @@ $ gofmt -l internal/conformance/runner.go internal/conformance/runner_test.go  #
   —— 5 文件（3 golden + `runner.go` + `runner_test.go`）
 - `24c0c52` `docs(spec): mark procurement coverage live, annotate the two dead RFC-0015 rows`
   —— 3 文件（`spec/02-kernel.md` · `docs/rfcs/RFC-0015-field-type-system.md` · `docs/field-type-system.md`）
+- `e61f61d` 本报告
 
 ⚠️ 两次提交均**逐个列出 pathspec**，未用目录或 `-A`，未 `--amend`。
 其他 agent 的在途改动（`AGENTS.md` · `docs/patterns/i18n.md` · `AGENTS-01.md` ·
