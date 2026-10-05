@@ -79,14 +79,83 @@ FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 | `reference` | `target: EntityName`；可选 `strength` / `on_delete`（Level 2，§2.5.1） | **Specified** (Level 1；强度位 Level 2) |
 | `localized_string` | `locales: Locale+`, `fallback: Locale` | **Specified** (Level 2 — [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md))；仅用于**内容 display**（如 lookup 目录 name），结构 label 不进 BIR |
 | `decimal` | `scale: Int`（缺省 2，0–8） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 数值基座，物理展开 `<name> decimal(19, scale)` |
-| `money` | `currency: String`（ISO 4217 3 位大写，必填），`scale`（缺省 2） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 `<name>` + `<name>_currency`（常量） |
-| `quantity` | `unit: String`（`^[A-Za-z0-9]{1,16}$`，必填），`scale`（缺省 2） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 `<name>` + `<name>_unit`（常量） |
+| `money` | `currency: String`（ISO 4217 3 位大写，必填），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取 `currencies` 表中该币种的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_currency`（常量） |
+| `quantity` | `unit: String`（`^[A-Za-z0-9]{1,16}$`，必填；**BIR 0.4 起 MUST 为 §2.4.1 `units` 表中某成员**），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取该单位成员的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_unit`（常量） |
 | `address` | 无参数 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 6 个标准子字段 |
 | `date` / `datetime` | — | **Unspecified**（0.4 候选） |
 | `percent` | — | **Unspecified**（0.4 候选） |
 | `journal` | — | **Unspecified** — Evidence: SN-02（0.4 候选） |
 | `boolean` | — | **Unspecified** |
 | `integer` | — | **Unspecified** |
+
+#### 2.4.1 计量单位表与币种表（`units` / `currencies`）
+
+> **Status:** Specified by [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) (`accepted`)；**BIR 0.4 起生效**。BIR 0.3 文档不含这两个段，`unit` / `currency` 是不透明常量。
+
+`units` 与 `currencies` 是**应用级顶层声明**（与 `entities` 同级），**可选**——无 `quantity` 字段的文档 MUST 省略 `units`，MUST NOT 声明空表。
+
+```
+UnitsTable ::= {
+  dimension_name: {
+    standard: UnitCode,                -- 该量纲唯一的标准单位
+    members: UnitMember+,
+    ...
+  },
+  ...
+}
+
+UnitMember ::= {
+  unit: UnitCode,                      -- ^[A-Za-z0-9]{1,16}$
+  to_base: Int,                        -- ≥ 1，换算到标准刻度的整数因子
+  scale: Int,                          -- 0–8
+  ...
+}
+
+CurrenciesTable ::= [ { code: CurrencyCode, scale: Int }, ... ]   -- CurrencyCode = ^[A-Z]{3}$，scale 0–3
+```
+
+「标准刻度」= 标准单位的最小刻度；`to_base` MUST 是整数（否则整数化后无法落地）。
+
+| 规则 | 级别 |
+|------|------|
+| 每个量纲 MUST 有且仅有一个 `standard`；`standard` MUST 是该量纲某成员的 `unit` | MUST |
+| 成员 `unit` MUST 在所属量纲内唯一；跨量纲同名 MUST 报 `KERN-009` | MUST |
+| 换算 MUST 经标准刻度中转：`u → v` 等价于 `u → base → v`。MUST NOT 由两个独立比例直接相乘 | MUST |
+| `to_base` 为 1 的成员 MUST 恰好是 `standard`（否则该量纲的基准自相矛盾） | MUST |
+| `field.unit` MUST 引用 `units` 中某成员；引用未定义的单位 MUST 报 `KERN-009` | MUST |
+| `field.currency` MUST 引用 `currencies` 中某项；引用未定义的币种 MUST 报 `KERN-009` | MUST |
+| `money` / `quantity` 的 `scale` override MUST NOT 大于表值，超过 MUST 报 `KERN-009`（`decimal` 无表，不受此约束） | MUST |
+| `standard` 的选择是**业务决策**；编译器 MUST 只校验一致性，MUST NOT 代选 | MUST |
+| 换算产生不可整除结果时，编译器 MUST NOT 静默丢弃余数，MUST 按 §2.4.2 的 `rounding` 处理 | MUST |
+
+**`currencies` 表不含任何换算字段，这是刻意设计。** 汇率不是固定值，MUST NOT 由编译器表达；业务模型 SHOULD 同时记录本币金额并按当时汇率计算（快照 / ledger 机制）。故 `currencies` 的成员 MUST NOT 声明任何换算或汇率键。
+
+#### 2.4.2 数值舍入（`numeric.rounding`）
+
+> **Status:** Specified by [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) (`accepted`)；**BIR 0.4 起生效**。
+
+**舍入规则是 target 的约定，不是编译器机制。编译器 MUST NOT 内建默认舍入模式。**
+
+每个 target MUST 在其 target 声明中给出 `numeric.rounding`（见 [target manifest schema](../schemas/target.manifest.schema.yaml)），合法取值空间：
+
+| 取值 | 含义 |
+|------|------|
+| `half_up` | 四舍五入（0.5 → 1，含负数） |
+| `half_even` | 银行家舍入（0.5 → 0，2.5 → 2） |
+| `half_down` | 五成向零 |
+| `toward_zero` | 截断 |
+| `away_from_zero` | 进位 |
+| `floor` / `ceiling` | 向下 / 向上取整 |
+
+| 规则 | 级别 |
+|------|------|
+| target 缺省 `numeric.rounding` 时 MUST 报 target 配置错误；MUST NOT 静默选取任一模式 | MUST |
+| 取值 MUST 限于上表；`rounding` 无缺省值 | MUST |
+| 单位换算产生不可整除结果时 MUST 按 `numeric.rounding` 处理；MUST NOT 静默截断或取整到上表以外的语义 | MUST |
+| 舍入的**执行侧由 target 的 cast 策略决定**：DB 与语言是两套独立实现，一致性未核实，故 MUST 由 target 显式声明 | MUST |
+| `decimal` 的精度由字段 `scale` 与列定义固定，**MUST NOT** 受 `numeric.rounding` 影响 | MUST |
+
+> ⚠️ **本节是 GAP-006 教训的直接应用**（`gap.md` GAP-006：`lifecycle.terminal` 声明了但对产物零影响）。若本节与 target manifest 的 `numeric` 段不同步，`rounding` 将成为无消费点的声明。批次 2 的验收因此包含**突变验证**：删除 `numeric.rounding` 后产物 MUST 逐字节变化。
 
 ### 2.5 关系 `Relation`
 
@@ -269,6 +338,8 @@ entities:
 | 关系属主强度 | — | **MUST**（§2.5.1 / RFC-0005） | **MUST** |
 | Constraint 构造 | — | **Unspecified** | **Unspecified** |
 | 实体继承 (G13) | — | **Specified**（[RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`，提案） | **Specified** |
+| 计量单位表 / 币种表（`units` / `currencies`） | — | **Specified**（[RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md)，BIR 0.4 起） | **Specified** |
+| 数值舍入声明位（`numeric.rounding`） | — | **Specified**（[RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) §2.4.2） | **Specified** |
 
 Level 定义见 [07-conformance.md](07-conformance.md)。
 
@@ -280,6 +351,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 |------|------|-----|--------|------|
 | Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
 | 字段类型扩展 | inventory §1 | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) accepted | business.ir.schema.yaml | conformance/level-2/procurement/ |
+| 计量单位表 / 币种表 / 数值舍入 | SN-02, OD-02, `corpus/erp-crm-patterns.md` §4 | [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) accepted | business.ir.schema.yaml · target.manifest.schema.yaml | pending（批次 2/3） |
 | 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
 | display 字段 | OD-43 | pending | — | — |

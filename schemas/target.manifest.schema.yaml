@@ -2,7 +2,7 @@
 # Declares how a templates/<target>/ bundle is rendered by the generic pipeline.
 
 type: object
-required: [name, kind, skeleton, overlays]
+required: [name, kind, skeleton, overlays, numeric]
 properties:
   name:
     type: string
@@ -43,3 +43,26 @@ properties:
         icons:
           type: object
           additionalProperties: { type: string }
+  numeric:
+    type: object
+    description: >
+      Numeric conversion conventions (RFC-0017). Rounding is a target
+      convention, never a compiler built-in: the compiler MUST NOT pick a mode
+      on its own. Required so that "target omits numeric.rounding" is a schema
+      error rather than a silent default.
+    additionalProperties: false
+    required: [rounding]
+    properties:
+      rounding:
+        type: string
+        description: >
+          Rounding mode used wherever a narrowing cast or a lossy unit
+          conversion produces a fraction. Semantics only; each target maps it to
+          its own language / DB facilities.
+        enum: [half_up, half_even, half_down, toward_zero, away_from_zero, floor, ceiling]
+      scale_mode:
+        type: string
+        description: >
+          Whether the target honours the unit table's scale for money/quantity
+          or takes the field-level override.
+        enum: [from_unit_table, from_field]

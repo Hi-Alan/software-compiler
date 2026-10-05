@@ -16,6 +16,11 @@ properties:
   version:
     type: string
     enum: ["0.1", "0.2", "0.3"]
+    # RFC-0017 introduces `units` / `currencies` (BIR 0.4). "0.4" is
+    # deliberately NOT listed yet: schema_consistency_test.go asserts
+    # schema ⊆ runtime, and validate.go admits only 0.1/0.2/0.3. The "0.4"
+    # entry lands in the RFC-0017 implementation batch together with the
+    # Go-side version gate. See docs/rfcs/RFC-0017-unit-conversion.md §7.
   app:
     type: object
     additionalProperties: false
@@ -23,6 +28,50 @@ properties:
     properties:
       name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
       title: { type: string, minLength: 1 }
+  units:
+    type: object
+    description: >
+      Application-level unit table (BIR 0.4, RFC-0017). Optional: omit when no
+      field uses `quantity`. Each key is a dimension name. Every dimension has
+      exactly one `standard` unit; each member declares `to_base`, the integer
+      factor converting it to the standard unit's smallest scale. Conversion
+      MUST go through the standard scale (`u -> v` is `u -> base -> v`).
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      required: [standard, members]
+      properties:
+        standard: { type: string, pattern: "^[A-Za-z0-9]{1,16}$" }
+        members:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [unit, to_base, scale]
+            properties:
+              unit: { type: string, pattern: "^[A-Za-z0-9]{1,16}$" }
+              to_base:
+                type: integer
+                minimum: 1
+                description: Integer factor to the dimension's standard scale.
+              scale:
+                type: integer
+                minimum: 0
+                maximum: 8
+  currencies:
+    type: array
+    description: >
+      Application-level currency table (BIR 0.4, RFC-0017). Carries each
+      currency's minor-unit scale only. It has NO conversion field by design:
+      exchange rates are point-in-time data, not a compiler concept.
+    items:
+      type: object
+      additionalProperties: false
+      required: [code, scale]
+      properties:
+        code: { type: string, pattern: "^[A-Z]{3}$" }
+        scale: { type: integer, minimum: 0, maximum: 3 }
   entities:
     type: array
     minItems: 1
@@ -147,9 +196,9 @@ properties:
               type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address] }
               required: { type: boolean }
               label: { type: string }
-              currency: { type: string, pattern: "^[A-Z]{3}$", description: "Money-only (BIR 0.3, RFC-0015). ISO 4217 currency code, fixed per field." }
-              unit: { type: string, pattern: "^[A-Za-z0-9]{1,16}$", description: "Quantity-only (BIR 0.3, RFC-0015). Unit-of-measure code, fixed per field." }
-              scale: { type: integer, minimum: 0, maximum: 8, description: "Decimal/money/quantity-only (BIR 0.3, RFC-0015). Fractional digits, default 2." }
+              currency: { type: string, pattern: "^[A-Z]{3}$", description: "Money-only (BIR 0.3, RFC-0015). ISO 4217 currency code, fixed per field. From BIR 0.4 (RFC-0017) it MUST be an entry of the top-level `currencies` table." }
+              unit: { type: string, pattern: "^[A-Za-z0-9]{1,16}$", description: "Quantity-only (BIR 0.3, RFC-0015; BIR 0.4, RFC-0017). Unit-of-measure code; from BIR 0.4 it MUST be a member of some dimension in the top-level `units` table." }
+              scale: { type: integer, minimum: 0, maximum: 8, description: "Decimal/money/quantity-only (BIR 0.3, RFC-0015; BIR 0.4, RFC-0017). Fractional digits. `decimal`: always this field's own scale, default 2. `money`/`quantity`: an override of the table value (default = the `currencies`/`units` entry's scale) and MUST NOT exceed it. Rounding on conversion is declared per target, not here." }
               computed:
                 type: string
                 minLength: 1
