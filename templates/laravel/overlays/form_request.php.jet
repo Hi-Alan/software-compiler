@@ -10,6 +10,25 @@ class {{ .Name }} extends FormRequest
     {
         return true;
     }
+{{- if len(.Narrowing) > 0 }}
+
+    /**
+     * Narrow integer-stored money/quantity input to a whole number of base
+     * units, applying this target's numeric.rounding ({{ .Rounding }}).
+     *
+     * money/quantity columns are integers counted in the currency's minor unit
+     * or the dimension's standard scale, so the decimal the client submits must
+     * be scaled and rounded here rather than truncated by the database.
+     */
+    protected function prepareForValidation(): void
+    {
+{{- range .Narrowing }}
+        if ($this->has('{{ .Field }}') && is_numeric($this->input('{{ .Field }}'))) {
+            $this->merge(['{{ .Field }}' => {{ .Expr }}]);
+        }
+{{- end }}
+    }
+{{- end }}
 
     /**
      * @return array<string, list<string>|string>

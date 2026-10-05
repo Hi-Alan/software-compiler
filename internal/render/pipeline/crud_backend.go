@@ -52,6 +52,7 @@ func renderBackendCRUD(
 	tmpls *jet.Set,
 	reg *render.OverlayRegistry,
 	paths BackendCRUDPaths,
+	numeric NumericSpec,
 ) error {
 	if paths.Migration == "" {
 		paths = defaultBackendCRUDPaths()
@@ -119,14 +120,14 @@ func renderBackendCRUD(
 		vm.Controllers = append(vm.Controllers, ctrl)
 
 		if hasAction(ep.Actions, "create") {
-			req, err := buildFormRequest(tmpls, reg, ep, "store", ep.Validation.Create)
+			req, err := buildFormRequest(tmpls, reg, ep, "store", ep.Validation.Create, numeric.Rounding)
 			if err != nil {
 				return err
 			}
 			vm.Requests = append(vm.Requests, req)
 		}
 		if hasAction(ep.Actions, "update") {
-			req, err := buildFormRequest(tmpls, reg, ep, "update", ep.Validation.Update)
+			req, err := buildFormRequest(tmpls, reg, ep, "update", ep.Validation.Update, numeric.Rounding)
 			if err != nil {
 				return err
 			}
@@ -285,8 +286,10 @@ func buildFormRequest(
 	ep tir.Endpoint,
 	action string,
 	fields []tir.FieldConstraints,
+	rounding string,
 ) (formRequestVM, error) {
 	req := toFormRequest(ep, action, fields)
+	req.Rounding = rounding
 	for _, fc := range fields {
 		// System-managed satellite columns (RFC-0015) are not part of the
 		// client write surface: the model defaults them on create.
@@ -305,6 +308,7 @@ func buildFormRequest(
 			RulesBody: body,
 		})
 	}
+	req.Narrowing = narrowingCasts(fields, rounding)
 	return req, nil
 }
 

@@ -53,7 +53,7 @@ func runOneStep(ctx *ExecContext, s Step) error {
 			return fmt.Errorf("backend_crud requires Backend IR")
 		}
 		paths := backendPathsFromStep(s)
-		return renderBackendCRUD(ctx.Backend, ctx.OutDir, ctx.Tmpls, ctx.Registry, paths)
+		return renderBackendCRUD(ctx.Backend, ctx.OutDir, ctx.Tmpls, ctx.Registry, paths, ctx.Manifest.Numeric)
 	case "frontend_crud":
 		if ctx.Frontend == nil {
 			return fmt.Errorf("frontend_crud requires Frontend IR")

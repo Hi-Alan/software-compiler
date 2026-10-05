@@ -26,10 +26,35 @@ func isComposite(typ string) bool {
 	return false
 }
 
+// integerStored reports whether a money/quantity field lowers to a bigint
+// column counted in its base scale. RFC-0017's integerization is gated on the
+// unit table being in force: a field whose unit/currency resolves against a
+// BIR 0.4 table is integer-stored, while BIR 0.3 (no table) keeps decimal.
+// An unresolvable reference is not integer-stored — validation has already
+// reported it as KERN-009, and guessing a storage type there would only
+// obscure the diagnostic.
+func integerStored(f bir.Field, tables bir.UnitTable) bool {
+	switch f.Type {
+	case "money":
+		_, ok := tables.CurrencyScale(f.Currency)
+		return ok
+	case "quantity":
+		_, ok := tables.Member(f.Unit)
+		return ok
+	}
+	return false
+}
+
 // compositeColumns returns the physical columns a BIR 0.3 field lowers into,
 // in stable order: the main column plus satellites. baseCol is the physical
 // name of the main column; src is the originating BIR field for provenance.
-func compositeColumns(f bir.Field, baseCol string, src *trace.SourceRef) []tir.Column {
+//
+// money and quantity lower to bigint under BIR 0.4 (RFC-0017): the stored
+// integer counts the currency's minor unit or the dimension's standard scale,
+// so the decimal scale moves out of the column definition and into the
+// runtime narrowing cast. BIR 0.3 keeps the decimal(19, scale) column, since
+// RFC-0017's revision is gated on 0.4 (spec/02-kernel.md §2.4).
+func compositeColumns(f bir.Field, baseCol string, src *trace.SourceRef, tables bir.UnitTable) []tir.Column {
 	nullable := !f.Required
 	switch f.Type {
 	case "decimal":
@@ -38,6 +63,18 @@ func compositeColumns(f bir.Field, baseCol string, src *trace.SourceRef) []tir.C
 			Scale: bir.FieldScale(f), Field: f.Name, Source: src,
 		}}
 	case "money":
+		if integerStored(f, tables) {
+			return []tir.Column{
+				{
+					Name: baseCol, Type: "bigint", Nullable: nullable,
+					Field: f.Name, Source: src,
+				},
+				{
+					Name: baseCol + currencySuffix, Type: "string", Max: currencyWidth,
+					Field: f.Name + currencySuffix, Source: src,
+				},
+			}
+		}
 		return []tir.Column{
 			{
 				Name: baseCol, Type: "decimal", Nullable: nullable,
@@ -49,6 +86,18 @@ func compositeColumns(f bir.Field, baseCol string, src *trace.SourceRef) []tir.C
 			},
 		}
 	case "quantity":
+		if integerStored(f, tables) {
+			return []tir.Column{
+				{
+					Name: baseCol, Type: "bigint", Nullable: nullable,
+					Field: f.Name, Source: src,
+				},
+				{
+					Name: baseCol + unitSuffix, Type: "string", Max: unitWidth,
+					Field: f.Name + unitSuffix, Source: src,
+				},
+			}
+		}
 		return []tir.Column{
 			{
 				Name: baseCol, Type: "decimal", Nullable: nullable,
@@ -79,13 +128,17 @@ func compositeColumns(f bir.Field, baseCol string, src *trace.SourceRef) []tir.C
 // projects into. Money/quantity expose the main part under the business
 // field name plus a system-managed satellite (const_value); address exposes
 // its six standard subfields. The REST payload is flat.
-func compositeResourceFields(f bir.Field, baseCol string, src *trace.SourceRef) []tir.ResourceField {
+func compositeResourceFields(f bir.Field, baseCol string, src *trace.SourceRef, tables bir.UnitTable) []tir.ResourceField {
+	mainType := "decimal"
+	if integerStored(f, tables) {
+		mainType = "bigint"
+	}
 	switch f.Type {
 	case "decimal":
 		return []tir.ResourceField{{Name: f.Name, Column: baseCol, Type: "decimal", Source: src}}
 	case "money":
 		return []tir.ResourceField{
-			{Name: f.Name, Column: baseCol, Type: "decimal", Source: src},
+			{Name: f.Name, Column: baseCol, Type: mainType, Source: src},
 			{
 				Name: f.Name + currencySuffix, Column: baseCol + currencySuffix,
 				Type: "string", ConstValue: f.Currency, Source: src,
@@ -93,7 +146,7 @@ func compositeResourceFields(f bir.Field, baseCol string, src *trace.SourceRef) 
 		}
 	case "quantity":
 		return []tir.ResourceField{
-			{Name: f.Name, Column: baseCol, Type: "decimal", Source: src},
+			{Name: f.Name, Column: baseCol, Type: mainType, Source: src},
 			{
 				Name: f.Name + unitSuffix, Column: baseCol + unitSuffix,
 				Type: "string", ConstValue: f.Unit, Source: src,
@@ -136,7 +189,11 @@ func compositeKeys(f bir.Field) []string {
 // required); satellite entries carry const_value so the target keeps them
 // out of client write rules; address subfields get string rules with the
 // required flag on line1 only.
-func compositeFieldConstraints(f bir.Field, baseCol string, src *trace.SourceRef) []tir.FieldConstraints {
+//
+// For integer-stored money/quantity the main part also carries a Numeric
+// narrowing descriptor: the renderer needs the base scale to emit the cast
+// that applies the target's declared rounding mode.
+func compositeFieldConstraints(f bir.Field, baseCol string, src *trace.SourceRef, tables bir.UnitTable) []tir.FieldConstraints {
 	switch f.Type {
 	case "decimal":
 		var cs []tir.Constraint
@@ -151,7 +208,17 @@ func compositeFieldConstraints(f bir.Field, baseCol string, src *trace.SourceRef
 			cs = append(cs, tir.Constraint{Kind: "required"})
 		}
 		cs = append(cs, tir.Constraint{Kind: "numeric"})
-		out := []tir.FieldConstraints{{Field: f.Name, Constraints: cs, Source: src}}
+		entry := tir.FieldConstraints{Field: f.Name, Constraints: cs, Source: src}
+		if integerStored(f, tables) {
+			n := &tir.NumericNarrowing{Scale: bir.FieldScaleTables(tables, f)}
+			if f.Type == "money" {
+				n.Currency = f.Currency
+			} else {
+				n.Unit = f.Unit
+			}
+			entry.Numeric = n
+		}
+		out := []tir.FieldConstraints{entry}
 		if f.Type == "money" {
 			out = append(out, tir.FieldConstraints{
 				Field: f.Name + currencySuffix, ConstValue: f.Currency, Source: src,
@@ -183,10 +250,16 @@ func compositeFieldConstraints(f bir.Field, baseCol string, src *trace.SourceRef
 // frontend PageField: the logical type is preserved, money/quantity carry
 // their fixed constants plus the materialized scale, and all composite types
 // carry their flat payload keys (RFC-0015).
-func projectCompositePageField(pf *tir.PageField, f bir.Field) {
+func projectCompositePageField(pf *tir.PageField, f bir.Field, tables bir.UnitTable) {
 	switch f.Type {
-	case "decimal", "money", "quantity":
+	case "decimal":
 		scale := bir.FieldScale(f)
+		pf.Scale = &scale
+	case "money", "quantity":
+		// Under BIR 0.4 the stored value is an integer count of the base scale,
+		// so the frontend must be told that scale (0 for integer units like ea)
+		// rather than the field-level default of 2.
+		scale := bir.FieldScaleTables(tables, f)
 		pf.Scale = &scale
 	}
 	switch f.Type {

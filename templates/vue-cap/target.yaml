@@ -5,6 +5,15 @@ overlays: overlays
 driver: generic
 globals:
   - vue
+
+# Numeric conversion conventions (RFC-0017, spec/02-kernel.md §2.4.2).
+# Required with no default: a target states its mode rather than inheriting a
+# built-in. The frontend renders base-scale integers, so it shares the backend
+# target's half_up convention; see the batch 2 report for which of the seven
+# modes are exercised on the TypeScript side and which are not.
+numeric:
+  rounding: half_up
+  scale_mode: from_unit_table
 steps:
   - op: copy_skeleton
     id: skeleton

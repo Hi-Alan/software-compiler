@@ -59,6 +59,12 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		entityByName[e.Name] = e
 	}
 
+	// RFC-0017: the unit / currency lookup index. Validation already ran and
+	// rejected inconsistent tables, so rebuilding the index here cannot fail;
+	// using the same index Lower's callers see keeps the validated view and the
+	// lowered view identical.
+	unitTables := bir.ValidateUnitTables(doc, func(string, diagnostic.Severity, string, string) {})
+
 	var tables []tir.Table
 
 	for i, ec := range cap.Entities {
@@ -77,9 +83,9 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 		searchFields := capabilitySearchFields(ec)
 		restricted := restrictedFieldSet(ec.FieldGrants)
 		if ec.EmitSchema {
-			table := buildTable(e, enr, searchField)
+			table := buildTable(e, enr, searchField, unitTables)
 			tables = append(tables, table)
-			backend.Resources = append(backend.Resources, buildResource(e, enr, restricted))
+			backend.Resources = append(backend.Resources, buildResource(e, enr, restricted, unitTables))
 		}
 
 		for _, ep := range ec.Endpoints {
@@ -91,7 +97,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Actions:      append([]string{}, ep.Actions...),
 				Search:       searchField,
 				SearchFields: searchFields,
-				Validation:   buildValidation(e, enr, entityByName),
+				Validation:   buildValidation(e, enr, entityByName, unitTables),
 				Source:       trace.EntityElement(e.Name),
 			}
 			out.Computed = projectExpressionRules(ec.Computed)
@@ -128,7 +134,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 			})
 		}
 		for _, page := range ec.Pages {
-			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName, ec.Lifecycle))
+			frontend.Pages = append(frontend.Pages, projectPage(page, e, entityByName, ec.Lifecycle, unitTables))
 		}
 	}
 
@@ -146,7 +152,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 	return backend, frontend, nil
 }
 
-func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle) tir.Page {
+func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.Entity, lifecycle *capir.Lifecycle, unitTables bir.UnitTable) tir.Page {
 	out := tir.Page{
 		Kind:         page.Kind,
 		Entity:       page.Entity,
@@ -190,7 +196,7 @@ func projectPage(page capir.PageCap, e bir.Entity, entityByName map[string]bir.E
 		if f.Type == "principal" {
 			pf.Type = "string"
 		}
-		projectCompositePageField(&pf, *f)
+		projectCompositePageField(&pf, *f, unitTables)
 		if lifecycle != nil && lifecycle.Field == f.Name {
 			pf.Readonly = true
 		}
@@ -243,13 +249,13 @@ func targetDisplayField(entity bir.Entity) string {
 	return "id"
 }
 
-func buildTable(e bir.Entity, enr *Enrichment, searchField string) tir.Table {
+func buildTable(e bir.Entity, enr *Enrichment, searchField string, unitTables bir.UnitTable) tir.Table {
 	t := tir.Table{Name: enr.TableFor(e.Name), Source: trace.EntityElement(e.Name)}
 	t.Columns = append(t.Columns, tir.Column{Name: "id", Type: "id", Nullable: false, Field: "id", Source: trace.EntityElement(e.Name)})
 	for _, f := range e.Fields {
 		colName := enr.ColumnFor(e.Name, f.Name)
 		if isComposite(f.Type) {
-			t.Columns = append(t.Columns, compositeColumns(f, colName, trace.FieldElement(e.Name, f.Name))...)
+			t.Columns = append(t.Columns, compositeColumns(f, colName, trace.FieldElement(e.Name, f.Name), unitTables)...)
 			continue
 		}
 		col := tir.Column{Name: colName, Nullable: !f.Required, Field: f.Name, Source: trace.FieldElement(e.Name, f.Name)}
@@ -299,7 +305,7 @@ func edgeOnDelete(strength, onDelete string) string {
 	return ""
 }
 
-func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) tir.Resource {
+func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool, unitTables bir.UnitTable) tir.Resource {
 	res := tir.Resource{
 		Name:   e.Name,
 		Table:  enr.TableFor(e.Name),
@@ -320,7 +326,7 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 			continue
 		}
 		if isComposite(f.Type) {
-			res.Fields = append(res.Fields, compositeResourceFields(*f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))...)
+			res.Fields = append(res.Fields, compositeResourceFields(*f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name), unitTables)...)
 			continue
 		}
 		res.Fields = append(res.Fields, tir.ResourceField{
@@ -348,7 +354,7 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 			continue
 		}
 		if isComposite(f.Type) {
-			res.Fields = append(res.Fields, compositeResourceFields(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))...)
+			res.Fields = append(res.Fields, compositeResourceFields(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name), unitTables)...)
 			continue
 		}
 		res.Fields = append(res.Fields, tir.ResourceField{
@@ -391,7 +397,7 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool) ti
 	return res
 }
 
-func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity) tir.EndpointValidation {
+func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity, unitTables bir.UnitTable) tir.EndpointValidation {
 	var create, update []tir.FieldConstraints
 	// revealConstraints maps a reveal field to its conditional-required
 	// constraints, triggered when the sibling reference selects a sentinel row.
@@ -401,7 +407,7 @@ func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.
 			continue
 		}
 		if isComposite(f.Type) {
-			entries := compositeFieldConstraints(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name))
+			entries := compositeFieldConstraints(f, enr.ColumnFor(e.Name, f.Name), trace.FieldElement(e.Name, f.Name), unitTables)
 			create = append(create, entries...)
 			update = append(update, entries...)
 			continue

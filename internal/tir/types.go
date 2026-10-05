@@ -248,8 +248,28 @@ type FieldConstraints struct {
 	Constraints []Constraint `yaml:"constraints"`
 	// ConstValue mirrors ResourceField.ConstValue: constant satellite
 	// entries are projected but never become client validation rules.
-	ConstValue string           `yaml:"const_value,omitempty"`
-	Source     *trace.SourceRef `yaml:"source,omitempty"` // provenance: originating Entity.Field
+	ConstValue string `yaml:"const_value,omitempty"`
+	// Numeric marks a money/quantity field whose value is narrowed from the
+	// request's decimal form to an integer count of the unit/currency's base
+	// scale (BIR 0.4, RFC-0017). Nil for every other field, decimal included:
+	// decimal's precision is fixed by its column definition and MUST NOT be
+	// affected by numeric.rounding (spec/02-kernel.md §2.4.2).
+	Numeric *NumericNarrowing `yaml:"numeric,omitempty"`
+	Source  *trace.SourceRef  `yaml:"source,omitempty"` // provenance: originating Entity.Field
+}
+
+// NumericNarrowing describes the runtime narrowing cast for one integer-stored
+// money/quantity field: the scale of the base unit the stored integer counts,
+// plus the satellite code identifying which table row it came from.
+type NumericNarrowing struct {
+	// Scale is the effective scale — the currency table's minor-unit scale for
+	// money, the unit member's scale for quantity — after any field-level
+	// override (RFC-0017 §4.2).
+	Scale int `yaml:"scale"`
+	// Currency is the ISO 4217 code for money fields, empty for quantity.
+	Currency string `yaml:"currency,omitempty"`
+	// Unit is the unit code for quantity fields, empty for money.
+	Unit string `yaml:"unit,omitempty"`
 }
 
 // Constraint kinds: required | string | enum | integer | exists |

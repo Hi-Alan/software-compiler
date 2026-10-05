@@ -227,6 +227,24 @@ type formRequestVM struct {
 	Entity string
 	Action string
 	Rules  []validationRuleVM
+	// Narrowing holds the money/quantity fields whose incoming decimal value
+	// must be narrowed to an integer count of the base scale, and the PHP
+	// expression implementing the target's declared rounding mode
+	// (numeric.rounding, RFC-0017). Non-empty only for integer-stored fields,
+	// which is what makes the declaration observable in the artifact.
+	Narrowing []narrowingVM
+	// Rounding is the target's declared numeric.rounding, carried into the
+	// generated file so the cast is traceable to the manifest that chose it.
+	Rounding string
+}
+
+// narrowingVM is one field's narrowing cast: the logical field name, the base
+// scale its integer counts, and the pre-rendered PHP expression that applies
+// value * 10^scale followed by the target's rounding mode.
+type narrowingVM struct {
+	Field string
+	Scale int
+	Expr  string
 }
 
 type validationRuleVM struct {
@@ -588,6 +606,71 @@ func toFormRequest(ep tir.Endpoint, action string, fields []tir.FieldConstraints
 		Entity: ep.Resource,
 		Action: action,
 	}
+}
+
+// phpRoundingExpr renders the PHP expression narrowing a scaled decimal to an
+// integer under one rounding mode, given the already-multiplied value.
+//
+// The seven modes name semantics only; this is where a PHP target binds them to
+// its own facilities. All of these were measured on PHP 8.4 (see the batch 2
+// report); the three round() modes are the native ones, and the remaining four
+// are expressed with floor/ceil because PHP has no single primitive for them.
+//
+//	toward_zero  (int) cast — verified to truncate toward zero on both signs.
+//	floor/ceil   direct primitives.
+//	away_from_zero has no primitive; sign-selecting floor/ceil reproduces it
+//	              (floor for negatives, ceil for positives).
+func phpRoundingExpr(mode, scaled string) string {
+	switch mode {
+	case "half_up":
+		return fmt.Sprintf("(int) round(%s, 0, PHP_ROUND_HALF_UP)", scaled)
+	case "half_even":
+		return fmt.Sprintf("(int) round(%s, 0, PHP_ROUND_HALF_EVEN)", scaled)
+	case "half_down":
+		return fmt.Sprintf("(int) round(%s, 0, PHP_ROUND_HALF_DOWN)", scaled)
+	case "toward_zero":
+		return fmt.Sprintf("(int) %s", scaled)
+	case "away_from_zero":
+		return fmt.Sprintf("(int) (%s < 0 ? floor(%s) : ceil(%s))", scaled, scaled, scaled)
+	case "floor":
+		return fmt.Sprintf("(int) floor(%s)", scaled)
+	case "ceiling":
+		return fmt.Sprintf("(int) ceil(%s)", scaled)
+	default:
+		// Unreachable: LoadManifest rejects any other value before rendering.
+		// Failing loudly beats silently emitting a truncating cast.
+		return fmt.Sprintf("(int) round(%s, 0, PHP_ROUND_HALF_UP) /* unknown rounding %q */", scaled, mode)
+	}
+}
+
+// narrowingCasts builds the per-field narrowing casts for one FormRequest.
+// A scale of 0 needs no multiplication, so the expression reads as a plain cast
+// rather than a multiply by 1.
+func narrowingCasts(fields []tir.FieldConstraints, rounding string) []narrowingVM {
+	var out []narrowingVM
+	for _, fc := range fields {
+		if fc.Numeric == nil {
+			continue
+		}
+		scaled := fmt.Sprintf("((float) $this->input('%s'))", fc.Field)
+		if fc.Numeric.Scale != 0 {
+			scaled = fmt.Sprintf("(%s * %d)", scaled, pow10(fc.Numeric.Scale))
+		}
+		out = append(out, narrowingVM{
+			Field: fc.Field,
+			Scale: fc.Numeric.Scale,
+			Expr:  phpRoundingExpr(rounding, scaled),
+		})
+	}
+	return out
+}
+
+func pow10(n int) int {
+	out := 1
+	for i := 0; i < n; i++ {
+		out *= 10
+	}
+	return out
 }
 
 func toAPIResource(r tir.Resource) apiResourceVM {
