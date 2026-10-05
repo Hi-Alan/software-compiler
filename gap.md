@@ -499,3 +499,47 @@ owner 于 2026-10-04 对 S2a 遗留的 5 项作出裁决。当前落地状态：
 
 **建议**：若仅为消除视觉混淆，可在码表文档加一句「spec 条款号不在 `SPEC-*` 命名空间内，
 勿与诊断码混淆」，零改动达成目的。若确要改前缀，应作为独立 RFC（连带 spec 修订）。
+
+## GAP-007：`vue` / `vue-cap` 的 `numeric.rounding` 是「已声明但当前无需消费」
+
+- **状态**：**已裁决为「按需启用」**（owner 2026-10-04）。**当前不修，且不是缺陷**——
+  但**触发条件已定义**，满足时必须实现消费点。
+- **来源**：RFC-0017 批次 2 发现项 B7（`reports/RFC-0017-batch2-impl.md:428`）
+
+### 事实
+
+`templates/vue{,-cap}/target.yaml` 均声明 `numeric.rounding: half_up`
+（`Numeric.Rounding` 字段在 `internal/render/pipeline/manifest.go:29,40`），
+schema 的 `required` 亦含 `numeric`（`schemas/target.manifest.schema.yaml`）。
+但前端**无任何数值计算与格式化消费点**（lead 实测：`templates/vue/overlays/`
+无 `*` `/` `sum` `reduce` 等运算，无 `format` 模板）⇒ **对产物零影响**。
+
+**与 GAP-006 的区别**：GAP-006 是「承诺了但实现缺失」；
+**本条是「机制齐备、当前无适用场景」**——形态同构（声明在、消费方缺），性质不同。
+
+### Owner 裁决（2026-10-04）
+
+> **前端不做舍入，除非做了计算。**
+
+⇒ **判据是「是否发生计算」，不是「是否有金额字段」**——
+金额字段本身不触发舍入，**运算才触发**。
+
+### 触发条件（满足任一即须实现消费点）
+
+| # | 触发 | 说明 |
+|---|---|---|
+| 1 | 前端引入**行内计算**（如数量 × 单价 = 金额的即时预览） | 运算结果需按 `rounding` 收窄 |
+| 2 | 前端引入**聚合**（合计、平均、差值） | 同上 |
+| 3 | 决定**前端输入的金额是「分」还是「元」** | 若前端接收「元」，输入端需 `÷ 10^scale` 的收窄 |
+
+⚠️ **触发时必须避免双重舍入**：后端 `FormRequest::prepareForValidation()`
+已按 `rounding` 收窄（批次 2 实测：`StoreProductRequest` / `UpdateProductRequest`）
+⇒ **前端只应对「展示用中间量」收窄，不得对将提交的值再舍一次**。
+
+### 关闭条件
+
+前端引入上述任一计算/聚合/输入契约时，**同批次**实现消费点，
+并加突变验证（改 `rounding` → 前端产物**必须**逐字节变化，仿照
+`internal/render/pipeline/numeric_rounding_test.go` 的红/绿双向做法）。
+
+**不因「看起来该有」而提前实现**——那会造出第五例「声明了无消费方」。
