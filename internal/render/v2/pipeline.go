@@ -35,6 +35,7 @@ func New(t *Target) (*Renderer, error) {
 	globals := map[string]any{
 		"join":   strings.Join,
 		"phpStr": phpStr,
+		"jsStr":  jsStr,
 	}
 	set, err := render.ParseOverlays(t.OverlaysDir(), globals)
 	if err != nil {
@@ -161,6 +162,117 @@ func (r *Renderer) OnceOutputs(be *tir2.Backend) ([]string, error) {
 			out = append(out, rel)
 		case ScopeEntity:
 			for _, ctx := range entityCtxs {
+				rel, err := r.Target.Slot(ov.Slot, ctx)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, rel)
+			}
+		default:
+			return nil, fmt.Errorf("overlay %s has unhandled scope %q", ov.Name, ov.Scope)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// RenderFrontend emits a frontend target over the v2 frontend IR. The
+// backend IR rides along because the frontend form contexts join the
+// composite-type facts (scale/currency/unit) from it — both halves of one v2
+// TIR from one Lower call; the render still reads nothing but the v2 TIR.
+func (r *Renderer) RenderFrontend(fe *tir2.Frontend, be *tir2.Backend, w *Writer) (*Result, error) {
+	if r.Target.Kind != KindFrontend {
+		return nil, fmt.Errorf("target %s is a %s target, not a frontend", r.Target.Name, r.Target.Kind)
+	}
+	if err := render.CopyDir(r.Target.SkeletonDir(), filepath.Join(w.root, r.Target.Root)); err != nil {
+		return nil, fmt.Errorf("copy skeleton: %w", err)
+	}
+
+	appCtx, err := buildFrontendAppContext(r, fe)
+	if err != nil {
+		return nil, err
+	}
+	apiCtxs := buildFrontendAPIContexts(fe)
+	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &Result{}
+	for _, ov := range r.Registry.Overlays {
+		switch ov.Scope {
+		case ScopeApp:
+			if err := r.emitOverlay(&ov, appCtx, w, res); err != nil {
+				return nil, err
+			}
+		case ScopeAPI:
+			for _, ctx := range apiCtxs {
+				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
+					return nil, err
+				}
+			}
+		case ScopePage:
+			for _, ctx := range pageCtxs {
+				if ov.PageKind != "" && ov.PageKind != ctx.Kind {
+					continue
+				}
+				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
+					return nil, err
+				}
+			}
+		default:
+			return nil, fmt.Errorf("overlay %s has unhandled scope %q", ov.Name, ov.Scope)
+		}
+	}
+	res.Seeded = w.Seeded
+	res.Preserved = w.Preserved
+	return res, nil
+}
+
+// OnceOutputsFrontend expands the frontend once-declared overlays' output
+// paths against the contexts they would render for (the frontend twin of
+// OnceOutputs).
+func (r *Renderer) OnceOutputsFrontend(fe *tir2.Frontend, be *tir2.Backend) ([]string, error) {
+	var once []Overlay
+	for _, ov := range r.Registry.Overlays {
+		if ov.Once {
+			once = append(once, ov)
+		}
+	}
+	if len(once) == 0 {
+		return nil, nil
+	}
+	appCtx, err := buildFrontendAppContext(r, fe)
+	if err != nil {
+		return nil, err
+	}
+	apiCtxs := buildFrontendAPIContexts(fe)
+	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, ov := range once {
+		switch ov.Scope {
+		case ScopeApp:
+			rel, err := r.Target.Slot(ov.Slot, appCtx)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, rel)
+		case ScopeAPI:
+			for _, ctx := range apiCtxs {
+				rel, err := r.Target.Slot(ov.Slot, ctx)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, rel)
+			}
+		case ScopePage:
+			for _, ctx := range pageCtxs {
+				if ov.PageKind != "" && ov.PageKind != ctx.Kind {
+					continue
+				}
 				rel, err := r.Target.Slot(ov.Slot, ctx)
 				if err != nil {
 					return nil, err

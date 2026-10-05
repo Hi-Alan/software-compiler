@@ -105,8 +105,8 @@ func TestCompilePipelineFlag(t *testing.T) {
 		}
 	}
 	// v2 with an explicit backend target renders through the v2 pipeline; no
-	// v1-named IR and no frontend/ tree may appear (the v2 frontend is
-	// pending the vue batch).
+	// v1-named IR may appear. Without an explicit frontend target the
+	// frontend tree stays absent (backend-only; the pipeline reports it).
 	v2rendered := t.TempDir()
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2rendered, TemplatesDir: base.TemplatesDir, BackendTarget: "laravel"}); err != nil {
 		t.Fatalf("v2 pipeline must run, got %v", err)
@@ -122,8 +122,30 @@ func TestCompilePipelineFlag(t *testing.T) {
 	}
 	for _, forbidden := range []string{"frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
 		if _, err := os.Stat(filepath.Join(v2rendered, filepath.FromSlash(forbidden))); err == nil {
-			t.Fatalf("v2 output must not contain %s (the v2 frontend is pending)", forbidden)
+			t.Fatalf("v2 output must not contain %s (no frontend target was requested)", forbidden)
 		}
+	}
+	// v2 with an explicit frontend target renders the frontend tree next to
+	// the backend one (S3b vue batch), through the same staging/publish path.
+	v2both := t.TempDir()
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2both, TemplatesDir: base.TemplatesDir, BackendTarget: "laravel", FrontendTarget: "vue-tdesign"}); err != nil {
+		t.Fatalf("v2 pipeline with frontend must run, got %v", err)
+	}
+	for _, required := range []string{
+		"frontend/src/views/CustomerList.vue",
+		"frontend/src/views/CustomerForm.vue",
+		"frontend/src/api/customers.ts",
+		"frontend/src/router/scc_routes.ts",
+		"frontend/src/config/scc_menu.ts",
+		"backend/app/Models/Customer.php",
+	} {
+		if _, err := os.Stat(filepath.Join(v2both, filepath.FromSlash(required))); err != nil {
+			t.Fatalf("v2 dual-target output missing %s: %v", required, err)
+		}
+	}
+	// A frontend target with no v2 directory is a hard error — no v1 fallback.
+	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir, BackendTarget: "laravel", FrontendTarget: "no-such-v2-frontend"}); err == nil || !strings.Contains(err.Error(), "no v2 frontend target") {
+		t.Fatalf("v2 with unknown frontend must fail, got %v", err)
 	}
 	// A backend target with no v2 directory is a hard error — no v1 fallback.
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: t.TempDir(), TemplatesDir: base.TemplatesDir, BackendTarget: "no-such-v2-target"}); err == nil || !strings.Contains(err.Error(), "no v2 backend target") {

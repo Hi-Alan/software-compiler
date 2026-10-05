@@ -31,9 +31,10 @@ import (
 // pipeline (pass → tir → render); PipelineV2 is the sc-mini-style pipeline
 // (CapIR → internal/lower → internal/tir2) that lands across the S3a batches
 // and switches at S3d. Since S3a-1 the v2 pipeline emits the v2 Target IRs
-// (backend.ir.v2.yaml / frontend.ir.v2.yaml); since S3b batch 1 it also
-// renders the backend target through internal/render/v2 (the v2 frontend is
-// pending the vue batch).
+// (backend.ir.v2.yaml / frontend.ir.v2.yaml); since S3b batch 1 it renders
+// the backend target, and since the vue batch the frontend target, through
+// internal/render/v2 — always on an explicit target request, never by
+// default.
 const (
 	PipelineV1 = "v1"
 	PipelineV2 = "v2"
@@ -226,13 +227,14 @@ func Run(opts Options) (*Result, error) {
 // runs — produces the Capability IR, the Kernel builds its input contract,
 // and internal/lower turns the document into the v2 Target IRs.
 //
-// Since S3b batch 1 the v2 pipeline also renders the backend target: v2
-// targets are discovered separately from v1 (templates/*.v2 directories,
-// keyed by the manifest's name — never the directory name), the backend IR is
-// rendered through internal/render/v2 into the same staging tree, and the
-// output is published through the S2b writer path (preserve once files,
-// manifest, atomic publish). Frontend rendering is pending (S3b vue batch):
-// it is reported, never silently absent.
+// Since S3b batch 1 the v2 pipeline also renders through internal/render/v2:
+// v2 targets are discovered separately from v1 (templates/*.v2 directories,
+// keyed by the manifest's name — never the directory name), the rendered
+// trees land in the same staging tree, and the output is published through
+// the S2b writer path (preserve once files, manifest, atomic publish). The
+// backend renders on an explicit backend target request, the frontend on an
+// explicit frontend target request; without one, the absence of the tree is
+// reported, never silent.
 func runV2(opts Options) (*Result, error) {
 	// Pipeline contract (S3a-0 report §2.1 decision B; lead ruling 2026-10-05):
 	// without an explicit backend target the v2 pipeline is target-independent —
@@ -295,34 +297,62 @@ func runV2(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	// v2 backend rendering (S3b batch 1), only on an explicit target request.
-	// The v2 target namespace is separate from v1's: only templates/*.v2
-	// directories are visible here, keyed by the manifest's name. A requested
-	// target with no v2 directory is a hard error — the build must not fall
-	// back to the v1 renderer. The IR-only path above never reaches this code.
+	// v2 rendering (S3b), only on explicit target requests. The v2 target
+	// namespace is separate from v1's: only templates/*.v2 directories are
+	// visible here, keyed by the manifest's name. A requested target with no
+	// v2 directory is a hard error — the build must not fall back to the v1
+	// renderer. The IR-only path above never reaches this code.
 	var onceSet, preserved map[string]bool
-	if renderBackend {
-		targets, err := render2.DiscoverBackends(opts.TemplatesDir)
+	if renderBackend || opts.FrontendTarget != "" {
+		if opts.FrontendTarget != "" && opts.TemplatesDir == "" {
+			opts.TemplatesDir = "templates"
+		}
+		targets, err := render2.Discover(opts.TemplatesDir)
 		if err != nil {
 			return nil, err
 		}
-		target, ok := targets[opts.BackendTarget]
-		if !ok {
-			return nil, fmt.Errorf("v2 pipeline: no v2 backend target %q under %s (discovered: %s)",
-				opts.BackendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
+		var backendRenderer, frontendRenderer *render2.Renderer
+		if renderBackend {
+			target, ok := targets[opts.BackendTarget]
+			if !ok || target.Kind != render2.KindBackend {
+				return nil, fmt.Errorf("v2 pipeline: no v2 backend target %q under %s (discovered: %s)",
+					opts.BackendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
+			}
+			backendRenderer, err = render2.New(target)
+			if err != nil {
+				return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
+			}
 		}
-		renderer, err := render2.New(target)
-		if err != nil {
-			return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
+		if opts.FrontendTarget != "" {
+			target, ok := targets[opts.FrontendTarget]
+			if !ok || target.Kind != render2.KindFrontend {
+				return nil, fmt.Errorf("v2 pipeline: no v2 frontend target %q under %s (discovered: %s)",
+					opts.FrontendTarget, opts.TemplatesDir, strings.Join(render2.Names(targets), ", "))
+			}
+			frontendRenderer, err = render2.New(target)
+			if err != nil {
+				return nil, fmt.Errorf("v2 target %s: %w", opts.FrontendTarget, err)
+			}
 		}
 
 		// The S2b writer path: once-declared outputs are expanded against the
 		// IR first, the previous build's developer-owned files are carried into
 		// staging, and only then does the render run — its once writes seed
 		// nothing that a developer already owns.
-		oncePaths, err := renderer.OnceOutputs(backend)
-		if err != nil {
-			return nil, err
+		var oncePaths []string
+		if backendRenderer != nil {
+			paths, err := backendRenderer.OnceOutputs(backend)
+			if err != nil {
+				return nil, err
+			}
+			oncePaths = append(oncePaths, paths...)
+		}
+		if frontendRenderer != nil {
+			paths, err := frontendRenderer.OnceOutputsFrontend(frontend, backend)
+			if err != nil {
+				return nil, err
+			}
+			oncePaths = append(oncePaths, paths...)
 		}
 		onceSet = make(map[string]bool, len(oncePaths))
 		for _, p := range oncePaths {
@@ -333,12 +363,20 @@ func runV2(opts Options) (*Result, error) {
 			return nil, err
 		}
 		writer := render2.NewWriter(stagingDir)
-		if _, err := renderer.RenderBackend(backend, writer); err != nil {
-			return nil, fmt.Errorf("v2 %s render: %w", opts.BackendTarget, err)
+		if backendRenderer != nil {
+			if _, err := backendRenderer.RenderBackend(backend, writer); err != nil {
+				return nil, fmt.Errorf("v2 %s render: %w", opts.BackendTarget, err)
+			}
 		}
-		// Frontend rendering is explicit pending (S3b vue batch): the IR is on
-		// disk, the target simply does not render yet. Reported, never silent.
-		fmt.Fprintf(os.Stderr, "scc: v2 pipeline: frontend rendering is pending (S3b vue batch); only the backend target was rendered\n")
+		if frontendRenderer != nil {
+			if _, err := frontendRenderer.RenderFrontend(frontend, backend, writer); err != nil {
+				return nil, fmt.Errorf("v2 %s render: %w", opts.FrontendTarget, err)
+			}
+		} else {
+			// No frontend request: backend-only or IR-only. Reported, never
+			// silent — the missing tree is a pipeline state, not an accident.
+			fmt.Fprintf(os.Stderr, "scc: v2 pipeline: no frontend target requested; the frontend tree was not rendered\n")
+		}
 	}
 
 	// Both branches publish through the same S2b staging path; the IR-only

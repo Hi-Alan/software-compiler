@@ -1,0 +1,404 @@
+package v2
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// This file builds the frontend render contexts from the v2 Target IR
+// (S3b vue batch). Like context.go it is generic: it reads the IR and the
+// target's declared data, and it names no target and no language.
+//
+// One fact needs a note: the composite-type satellites (a money field's
+// currency, an address field's six subkeys) are payload-shape semantics of
+// the declared type system, not target lexicon. The v1 pipeline derived them
+// in its lowering; the v2 frontend IR (tir2.PageField) does not carry them
+// yet (they land with the composite-type batch, S3a-4). Until then the form
+// context joins them from the same lowering's backend IR — both halves of one
+// v2 TIR produced by one Lower call, so there is no second source to drift.
+// A composite field whose facts are missing fails the build (closed-set
+// discipline), never renders a degraded control.
+
+// FrontendAppContext is the context for app-scoped frontend overlays.
+type FrontendAppContext struct {
+	App tir2.App
+	// Menus are the navigation entries, icon-resolved against the target's
+	// icon vocabulary.
+	Menus []MenuView
+	// Routes are the resource routes, one per list page, in IR page order.
+	Routes []FrontRouteView
+	// LandingPath is where '/' redirects: the first list page's path.
+	LandingPath string
+}
+
+// MenuView is one sidebar entry with its target-spelled icon.
+type MenuView struct {
+	Title string
+	Path  string
+	Icon  string
+}
+
+// FrontRouteView is one resource route pair (list + form) for the routes
+// overlay.
+type FrontRouteView struct {
+	Entity string
+	Path   string
+}
+
+// FrontendAPIContext is the context for api-scoped overlays: one API client
+// entry.
+type FrontendAPIContext struct {
+	tir2.API
+}
+
+// FrontendPageContext is the context for page-scoped overlays: one rendered
+// page. The v2 frontend IR has a create and an edit form page per entity with
+// identical field sets; the form context is built once per entity from the
+// create page (the v1 recipe), so one component file serves both routes.
+type FrontendPageContext struct {
+	// Kind is the page kind (list | form) — the overlay page_kind filter
+	// matches against it.
+	Kind string
+
+	Entity string
+	Label  string
+	Path   string
+	API    string
+
+	// List facts.
+	Search    string
+	HasSearch bool
+	Columns   []ListColumnView
+	// Pager carries the declared request-envelope vocabulary for the list
+	// request; nil when the page has no search/list envelope — every crud
+	// list page has one.
+	Pager *PagerView
+
+	// Form facts.
+	Fields         []FormFieldView
+	HasReference   bool
+	InitBody       string
+	SetupBody      string
+	MountBody      string
+	WidgetsBody    string
+	ReadonlyFields []string
+	Lifecycle      *FormLifecycleView
+}
+
+// ListColumnView is one list-page column.
+type ListColumnView struct {
+	Name  string
+	Label string
+	Type  string
+}
+
+// FormFieldView is one form field prepared for the widget fragments. The
+// Selector is the IR's catalog binding; Scale/Currency/Unit are the composite
+// facts joined from the backend half of the same v2 TIR (see the file note).
+type FormFieldView struct {
+	Name     string
+	Label    string
+	Type     string
+	Required bool
+	Readonly bool
+	Values   []string
+	Scale    *int
+	Currency string
+	Unit     string
+	Selector *tir2.Selector
+	// Keys are the flat payload keys the field occupies (the main key plus
+	// satellites for composite types), used by the load assignment.
+	Keys []string
+	// OptionPageSize is the option-loader request cap for reference controls
+	// (the target's pagination.max_size), so the loader and the backend's
+	// declared envelope agree. Set on reference fields only.
+	OptionPageSize int64
+}
+
+// FormLifecycleView is the state-machine slice a form page renders.
+type FormLifecycleView struct {
+	Field       string
+	Transitions []tir2.TransitionRule
+}
+
+// buildFrontendAppContext builds the app-scoped context from the frontend IR.
+func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContext, error) {
+	ctx := &FrontendAppContext{App: fe.App}
+	for _, m := range fe.Menus {
+		key := m.Icon
+		if key == "" {
+			// An unspecified icon is the entity icon (the v1 mapping).
+			key = "entity"
+		}
+		icon, err := r.Registry.resolveFragment("icons", key, "overlays/registry.yaml")
+		if err != nil {
+			return nil, fmt.Errorf("menu %s: %w", m.Title, err)
+		}
+		ctx.Menus = append(ctx.Menus, MenuView{Title: m.Title, Path: m.Path, Icon: icon})
+	}
+	for _, p := range fe.Pages {
+		if p.Kind != "list" {
+			continue
+		}
+		ctx.Routes = append(ctx.Routes, FrontRouteView{Entity: p.Entity, Path: p.Path})
+	}
+	if len(ctx.Routes) > 0 {
+		ctx.LandingPath = ctx.Routes[0].Path
+	}
+	return ctx, nil
+}
+
+// buildFrontendAPIContexts builds one context per API client entry.
+func buildFrontendAPIContexts(fe *tir2.Frontend) []*FrontendAPIContext {
+	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
+	for i := range fe.APIs {
+		out = append(out, &FrontendAPIContext{API: fe.APIs[i]})
+	}
+	return out
+}
+
+// buildFrontendPageContexts builds one list context per list page and one
+// form context per form-page entity, in IR order.
+func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend) ([]*FrontendPageContext, error) {
+	// The composite-fact join index: entity name -> field name -> field.
+	entityFields := map[string]map[string]*tir2.Field{}
+	for i := range be.Entities {
+		ent := &be.Entities[i]
+		fields := make(map[string]*tir2.Field, len(ent.Fields))
+		for j := range ent.Fields {
+			fields[ent.Fields[j].Name] = &ent.Fields[j]
+		}
+		entityFields[ent.Name] = fields
+	}
+
+	var out []*FrontendPageContext
+	formSeen := map[string]bool{}
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		switch p.Kind {
+		case "list":
+			ctx, err := buildListPageContext(r, p)
+			if err != nil {
+				return nil, fmt.Errorf("page %s: %w", p.Path, err)
+			}
+			out = append(out, ctx)
+		case "form":
+			// One form component per entity, built from the create page (the
+			// v1 recipe); the edit page's field set is identical and its
+			// route is registered by the routes overlay.
+			if p.Path != "" && !strings.Contains(p.Path, "/create") {
+				continue
+			}
+			if formSeen[p.Entity] {
+				continue
+			}
+			formSeen[p.Entity] = true
+			ctx, err := buildFormPageContext(r, p, entityFields[p.Entity])
+			if err != nil {
+				return nil, fmt.Errorf("page %s: %w", p.Path, err)
+			}
+			out = append(out, ctx)
+		default:
+			return nil, fmt.Errorf("page %s: kind %q is outside the known page kinds (list|form)", p.Path, p.Kind)
+		}
+	}
+	return out, nil
+}
+
+func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, error) {
+	ctx := &FrontendPageContext{
+		Kind:   "list",
+		Entity: p.Entity,
+		Label:  p.Label,
+		Path:   p.Path,
+		API:    p.API,
+		Search: p.Search,
+	}
+	ctx.HasSearch = p.Search != ""
+	// Type coverage: every column's declared type must be in the target's
+	// language vocabulary (the frontend's coverage contract, mirroring the
+	// backend's column check).
+	for _, c := range p.Columns {
+		if _, err := r.Target.TypeOf(c.Type); err != nil {
+			return nil, fmt.Errorf("column %s: %w", c.Name, err)
+		}
+		ctx.Columns = append(ctx.Columns, ListColumnView{Name: c.Name, Label: c.Label, Type: c.Type})
+	}
+	// The list request's envelope is the target's declared pagination
+	// vocabulary (the frontend IR carries no caps of its own; the declared
+	// caps live on the endpoint, whose defaults agree because both targets
+	// declare them). A list page without declared keys is a build failure —
+	// the request would silently fall back to framework defaults nobody
+	// chose.
+	if r.Target.Pagination.SizeKey == "" {
+		return nil, fmt.Errorf("target %s declares no pagination.size_key, but the list page renders", r.Target.Name)
+	}
+	if r.Target.Pagination.DefaultSize == 0 || r.Target.Pagination.MaxSize == 0 {
+		return nil, fmt.Errorf("target %s declares incomplete pagination caps, but the list page renders", r.Target.Name)
+	}
+	ctx.Pager = &PagerView{
+		SizeKey:     r.Target.Pagination.SizeKey,
+		DefaultSize: r.Target.Pagination.DefaultSize,
+		MaxSize:     r.Target.Pagination.MaxSize,
+	}
+	return ctx, nil
+}
+
+func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field) (*FrontendPageContext, error) {
+	ctx := &FrontendPageContext{
+		Kind:   "form",
+		Entity: p.Entity,
+		Label:  p.Label,
+		Path:   p.Path,
+		API:    p.API,
+	}
+
+	// Reveal fields are rendered inline by their owning reference widget, so
+	// they are excluded from the standalone widget list (the v1 recipe).
+	revealSet := map[string]bool{}
+	for _, f := range p.Fields {
+		if f.Selector != nil && f.Selector.RevealField != "" {
+			revealSet[f.Selector.RevealField] = true
+		}
+	}
+
+	for _, f := range p.Fields {
+		// Type coverage: the form field's declared type must be in the
+		// target's language vocabulary and in every widget fragment table —
+		// a type the target cannot spell or control fails the build here.
+		if _, err := r.Target.TypeOf(f.Type); err != nil {
+			return nil, fmt.Errorf("field %s: %w", f.Name, err)
+		}
+		for _, kind := range []string{"widgets", "field_init", "field_setup", "field_mount"} {
+			if _, err := r.Registry.resolveFragment(kind, f.Type, "overlays/registry.yaml"); err != nil {
+				return nil, fmt.Errorf("field %s: %w", f.Name, err)
+			}
+		}
+		fv := FormFieldView{
+			Name:     f.Name,
+			Label:    f.Label,
+			Type:     f.Type,
+			Required: f.Required,
+			Readonly: f.Readonly,
+			Values:   f.Values,
+			Selector: f.Selector,
+			Keys:     formPayloadKeys(f.Type, f.Name),
+		}
+		// The composite-fact join: money/decimal/quantity spell precision and
+		// suffix from the declared facts, which the frontend IR does not
+		// carry yet — joined from the backend half of the same TIR. A
+		// composite type without its facts is a build failure: a silently
+		// unprecisioned amount is wrong in a way nothing downstream checks.
+		switch f.Type {
+		case "decimal", "money", "quantity":
+			bf, ok := fields[f.Name]
+			if !ok || bf.Type != f.Type {
+				return nil, fmt.Errorf("field %s: composite type %s has no backend field facts to join", f.Name, f.Type)
+			}
+			if bf.Scale == nil {
+				return nil, fmt.Errorf("field %s: composite type %s has no declared scale", f.Name, f.Type)
+			}
+			fv.Scale = bf.Scale
+			if f.Type == "money" {
+				if bf.Currency == "" {
+					return nil, fmt.Errorf("field %s: money field has no declared currency", f.Name)
+				}
+				fv.Currency = bf.Currency
+			}
+			if f.Type == "quantity" {
+				if bf.Unit == "" {
+					return nil, fmt.Errorf("field %s: quantity field has no declared unit", f.Name)
+				}
+				fv.Unit = bf.Unit
+			}
+		}
+		if f.Type == "reference" {
+			ctx.HasReference = true
+			if r.Target.Pagination.MaxSize == 0 {
+				return nil, fmt.Errorf("target %s declares no pagination.max_size, but the reference field %s loads options", r.Target.Name, f.Name)
+			}
+			fv.OptionPageSize = r.Target.Pagination.MaxSize
+		}
+		if f.Readonly {
+			ctx.ReadonlyFields = append(ctx.ReadonlyFields, f.Name)
+		}
+		ctx.Fields = append(ctx.Fields, fv)
+	}
+
+	var err error
+	// Init/Setup/Mount operate on all fields (reveal fields need their
+	// v-model initialized and their owner's option loader set up — v1 rule).
+	widgetFields := make([]FormFieldView, 0, len(ctx.Fields))
+	for _, f := range ctx.Fields {
+		if !revealSet[f.Name] {
+			widgetFields = append(widgetFields, f)
+		}
+	}
+	if ctx.InitBody, err = composeFrontendFieldKind(r, "field_init", ctx.Fields, ""); err != nil {
+		return nil, err
+	}
+	if ctx.SetupBody, err = composeFrontendFieldKind(r, "field_setup", ctx.Fields, ""); err != nil {
+		return nil, err
+	}
+	if ctx.MountBody, err = composeFrontendFieldKind(r, "field_mount", ctx.Fields, "\n"); err != nil {
+		return nil, err
+	}
+	if ctx.WidgetsBody, err = composeFrontendFieldKind(r, "widgets", widgetFields, "\n"); err != nil {
+		return nil, err
+	}
+
+	if p.Lifecycle != nil {
+		ctx.Lifecycle = &FormLifecycleView{
+			Field:       p.Lifecycle.Field,
+			Transitions: append([]tir2.TransitionRule(nil), p.Lifecycle.Transitions...),
+		}
+	}
+	return ctx, nil
+}
+
+// composeFrontendFieldKind renders one fragment kind per field and joins the
+// pieces. An unregistered type fails the build (checked again here so the
+// composition path cannot bypass the preflight).
+func composeFrontendFieldKind(r *Renderer, kind string, fields []FormFieldView, sep string) (string, error) {
+	var parts []string
+	for _, f := range fields {
+		rel, err := r.Registry.resolveFragment(kind, f.Type, "overlays/registry.yaml")
+		if err != nil {
+			return "", fmt.Errorf("field %s: %w", f.Name, err)
+		}
+		frag, err := r.execFragment(rel, f)
+		if err != nil {
+			return "", fmt.Errorf("%s.%s: %w", kind, f.Type, err)
+		}
+		if frag == "" {
+			continue
+		}
+		parts = append(parts, frag)
+	}
+	return strings.Join(parts, sep), nil
+}
+
+// formPayloadKeys returns the flat form keys a declared type occupies in the
+// frontend payload: the main key plus satellites (money/quantity) or the six
+// address subkeys. Simple types occupy their own key.
+//
+// This mirrors the v1 lowering's compositeKeys (the RFC-0015 payload shape):
+// the v2 frontend IR does not carry the keys yet, so the render context
+// derives them until the composite batch lifts the facts into tir2 (S3a-4).
+func formPayloadKeys(declaredType, name string) []string {
+	switch declaredType {
+	case "money":
+		return []string{name, name + "_currency"}
+	case "quantity":
+		return []string{name, name + "_unit"}
+	case "address":
+		return []string{
+			name + "_line1", name + "_line2", name + "_city",
+			name + "_region", name + "_country", name + "_postal_code",
+		}
+	default:
+		return []string{name}
+	}
+}

@@ -48,13 +48,26 @@ func DiscoverBackends(templatesRoot string) (map[string]*Target, error) {
 	if err != nil {
 		return nil, err
 	}
+	return filterKind(all, KindBackend), nil
+}
+
+// DiscoverFrontends is Discover filtered to frontend targets.
+func DiscoverFrontends(templatesRoot string) (map[string]*Target, error) {
+	all, err := Discover(templatesRoot)
+	if err != nil {
+		return nil, err
+	}
+	return filterKind(all, KindFrontend), nil
+}
+
+func filterKind(all map[string]*Target, kind string) map[string]*Target {
 	out := map[string]*Target{}
 	for name, t := range all {
-		if t.Kind == KindBackend {
+		if t.Kind == kind {
 			out[name] = t
 		}
 	}
-	return out, nil
+	return out
 }
 
 // Names lists the discovered target names, sorted (for error messages).

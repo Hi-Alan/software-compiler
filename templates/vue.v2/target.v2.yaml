@@ -1,0 +1,66 @@
+# Target: vue (v2) — Vite + Vue 3 + vue-router + TDesign, rendered by the
+# v2 pipeline (internal/render/v2) over the v2 Target IR (internal/tir2).
+#
+# A target is data plus templates. It decides where files go and which
+# templates render them; it does not decide what the IR means. Everything this
+# file names is validated at load time: an overlay whose template is missing,
+# or a slot that is not declared here, fails the build rather than silently
+# emitting nothing.
+#
+# The manifest file is named target.v2.yaml (not target.yaml) because the v1
+# target discovery scans every templates/<dir>/target.yaml and parses it
+# strictly; the .v2 suffix on the directory plus this name keep the two
+# discoveries separate. The S3d cutover renames both.
+#
+# The target ID is `name` below, never the directory name: v2 keeps the v1
+# registration name `vue-tdesign` in its own discovery namespace.
+
+name: vue-tdesign
+kind: frontend
+driver: generic
+
+# The subtree of the output this target owns.
+root: frontend
+
+skeleton: skeleton
+overlays: overlays
+
+# --- vocabulary --------------------------------------------------------------
+#
+# How *this* target's language spells a declared type. The Target IR carries
+# the declared type and never the spelling, so this table is the only place
+# the language name appears for types. The consumed use this batch is the
+# coverage contract: every list column and form field's declared type must
+# resolve here, exactly as the backend target's types must (a missing entry
+# fails the build, never a silent empty string). The per-field TS spellings
+# are emitted by later batches (typed API clients), which is the same shape
+# as the backend target, where only the enum cast consumes the spelling.
+
+language:
+  types:
+    string: string
+    enum: string
+    reference: number
+    integer: number
+    boolean: boolean
+    decimal: number
+    money: number
+    quantity: number
+    address: Record<string, string>
+    principal: string
+
+# The list request's envelope vocabulary: the query key the client sends, the
+# default page size it requests, and the option-loader cap. The backend half
+# of the same compile declares its own envelope; the two agree because both
+# are declared per target and checked in the T2 layer.
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+
+paths:
+  api: "src/api/{{ .API.Name }}.ts"
+  routes: "src/router/scc_routes.ts"
+  menu: "src/config/scc_menu.ts"
+  list: "src/views/{{ .Entity }}List.vue"
+  form: "src/views/{{ .Entity }}Form.vue"

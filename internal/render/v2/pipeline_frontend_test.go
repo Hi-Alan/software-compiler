@@ -1,0 +1,338 @@
+package v2
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// The frontend fixture (S3b vue batch): a minimal frontend target, its
+// registry with the widget fragment tables, and a small frontend IR with one
+// list page, two form pages (create + edit, identical field sets), one menu
+// and one API entry. The backend IR carries the composite field facts the
+// form context joins.
+
+const frontendFixtureManifest = `name: fixturefe
+kind: frontend
+driver: generic
+root: frontend
+skeleton: skeleton
+overlays: overlays
+language:
+  types:
+    string: string
+    enum: string
+    reference: number
+    boolean: boolean
+    money: number
+    decimal: number
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+paths:
+  api: "src/api/{{ .API.Name }}.ts"
+  routes: "src/router.ts"
+  menu: "src/menu.ts"
+  list: "src/views/{{ .Entity }}List.vue"
+  form: "src/views/{{ .Entity }}Form.vue"
+`
+
+const frontendFixtureRegistry = `overlays:
+  - {name: routes,    template: routes.ts.jet, scope: app,  slot: routes}
+  - {name: menu,      template: menu.ts.jet,   scope: app,  slot: menu}
+  - {name: api,       template: api.ts.jet,    scope: api,  slot: api}
+  - {name: list_page, template: list.vue.jet,  scope: page, slot: list, page_kind: list}
+  - {name: form_page, template: form.vue.jet,  scope: page, slot: form, page_kind: form}
+widgets:
+  string: w.jet
+  enum: w.jet
+  reference: w.jet
+  boolean: w.jet
+  money: w.jet
+field_init:
+  string: i.jet
+  enum: i.jet
+  reference: i.jet
+  boolean: i.jet
+  money: i.jet
+field_setup:
+  string: s.jet
+  enum: s.jet
+  reference: s.jet
+  boolean: s.jet
+  money: s.jet
+field_mount:
+  string: m.jet
+  enum: m.jet
+  reference: m.jet
+  boolean: m.jet
+  money: m.jet
+icons:
+  entity: user
+`
+
+var frontendFixtureTemplates = map[string]string{
+	"routes.ts.jet": "routes {{ range .Routes }}{{ .Entity }}@{{ .Path }} {{ end }}landing {{ .LandingPath }}",
+	"menu.ts.jet":   "menu {{ range .Menus }}{{ .Title }}/{{ .Icon }} {{ end }}",
+	"api.ts.jet":    "api {{ .Entity }} {{ .Base }} transitions={{ .Transitions }}",
+	"list.vue.jet":  "list {{ .Entity }} cols {{ range .Columns }}{{ .Name }}:{{ .Label }} {{ end }}pager {{ .Pager.SizeKey }}/{{ .Pager.DefaultSize }}/{{ .Pager.MaxSize }}",
+	"form.vue.jet":  "form {{ .Entity }} init[{{ .InitBody }}] setup[{{ .SetupBody }}] mount[{{ .MountBody }}] widgets[{{ .WidgetsBody }}] ro {{ range .ReadonlyFields }}{{ . }},{{ end }} ref={{ .HasReference }} keys {{ range .Fields }}{{ range .Keys }}{{ . }};{{ end }}{{ end }} moneyfacts {{ range .Fields }}{{ if .Type == \"money\" }}{{ .Scale }}/{{ .Currency }}{{ end }}{{ end }}",
+	"w.jet":         "W{{ .Type }}:{{ .Name }}",
+	"i.jet":         "I{{ .Name }};",
+	"s.jet":         "S{{ .Name }};",
+	"m.jet":         "M{{ .Name }};",
+}
+
+func fixtureFrontend() *tir2.Frontend {
+	fields := []tir2.PageField{
+		{Name: "name", Label: "名称", Type: "string", Required: true},
+		{Name: "budget", Label: "预算", Type: "money"},
+		{Name: "owner", Label: "归属", Type: "reference", Selector: &tir2.Selector{
+			Entity: "User", Path: "users", Display: "name", DisplayColumn: "name",
+			SentinelField: "is_sentinel", SortField: "sort_order",
+			RevealField: "owner_other", RevealLabel: "其他说明",
+		}},
+		{Name: "owner_other", Label: "其他说明", Type: "string"},
+	}
+	return &tir2.Frontend{
+		App: tir2.App{Name: "fixture", Title: "Fixture"},
+		Pages: []tir2.Page{
+			{Kind: "list", Entity: "Customer", Label: "客户", Path: "/customers", API: "customers",
+				Search: "name",
+				Columns: []tir2.PageCol{
+					{Name: "name", Label: "名称", Type: "string"},
+					{Name: "level", Label: "等级", Type: "enum"},
+				}},
+			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields},
+			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields},
+		},
+		Menus: []tir2.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
+		APIs:  []tir2.API{{Name: "customers", Entity: "Customer", Base: "/api/customers", Transitions: true}},
+	}
+}
+
+// fixtureFrontendBackend is the backend half whose composite facts the form
+// context joins (one Customer with a money field).
+func fixtureFrontendBackend() *tir2.Backend {
+	be := fixtureBackend()
+	be.Entities[0].Fields = append(be.Entities[0].Fields,
+		tir2.Field{Name: "budget", Column: "budget", Type: "money", Scale: intPtr(2), Currency: "CNY"})
+	return be
+}
+
+func intPtr(i int) *int { return &i }
+
+func loadFrontendFixture(t *testing.T, dir string) *Renderer {
+	t.Helper()
+	return loadFixture(t, dir)
+}
+
+// TestRenderFrontendFixture walks the whole frontend fixture once: one output
+// per app/api/page overlay, the edit form page deduplicated into the create
+// page's component, the widget composition and composite-fact join spelled.
+func TestRenderFrontendFixture(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	out := NewWriter(t.TempDir())
+	res, err := r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), out)
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if res.Rendered != 5 {
+		t.Fatalf("expected 5 rendered files (routes/menu/api/list/form), got %d", res.Rendered)
+	}
+
+	mustContain := map[string][]string{
+		"frontend/src/router.ts":        {"Customer@/customers", "landing /customers"},
+		"frontend/src/menu.ts":          {"客户/user"},
+		"frontend/src/api/customers.ts": {"api Customer /api/customers", "transitions=true"},
+		"frontend/src/views/CustomerList.vue": {
+			"name:名称", "level:等级", "pager per_page/20/100",
+		},
+		"frontend/src/views/CustomerForm.vue": {
+			// init covers every field, including the reveal field...
+			"Iname;Ibudget;Iowner;Iowner_other;",
+			// ...widgets exclude the reveal field (rendered by its owner)...
+			"Wstring:name", "Wmoney:budget", "Wreference:owner",
+			// ...the money facts are joined from the backend half...
+			"2/CNY",
+			// ...and the payload keys cover the composite satellites.
+			"budget;budget_currency;",
+		},
+	}
+	for rel, wants := range mustContain {
+		body, err := os.ReadFile(filepath.Join(out.root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatalf("output missing %s: %v", rel, err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(body), want) {
+				t.Fatalf("%s does not contain %q:\n%s", rel, want, string(body))
+			}
+		}
+	}
+	// The reveal field must not be a standalone widget...
+	body, _ := os.ReadFile(filepath.Join(out.root, "frontend/src/views/CustomerForm.vue"))
+	if strings.Contains(string(body), "Wstring:owner_other") {
+		t.Fatalf("reveal field must be rendered by its owner, not standalone:\n%s", string(body))
+	}
+	// ...and the edit page must not duplicate the create page's component:
+	// the routes overlay registers both routes against one file.
+	if _, err := os.Stat(filepath.Join(out.root, "src/views")); err == nil {
+		t.Fatalf("unexpected unrooted views directory")
+	}
+}
+
+// The frontend once outputs are enumerable before the render runs.
+func TestFrontendOnceOutputsExpand(t *testing.T) {
+	registry := strings.Replace(frontendFixtureRegistry,
+		"{name: routes,    template: routes.ts.jet, scope: app,  slot: routes}",
+		"{name: routes,    template: routes.ts.jet, scope: app,  slot: routes, once: true}", 1)
+	dir := writeFixtureTarget(t, frontendFixtureManifest, registry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	once, err := r.OnceOutputsFrontend(fixtureFrontend(), fixtureFrontendBackend())
+	if err != nil {
+		t.Fatalf("once outputs: %v", err)
+	}
+	if len(once) != 1 || once[0] != "frontend/src/router.ts" {
+		t.Fatalf("unexpected once outputs: %v", once)
+	}
+}
+
+// --- frontend closed-set negatives ------------------------------------------
+
+// A form field type present in language.types but absent from a widget
+// fragment table fails the build — a control the target cannot spell must
+// never render as an empty string.
+func TestRenderFrontendRejectsUnhandledWidgetType(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	fe := fixtureFrontend()
+	fe.Pages[1].Fields = append(fe.Pages[1].Fields, tir2.PageField{Name: "score", Label: "评分", Type: "decimal"})
+	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "field score") || !strings.Contains(err.Error(), "widgets.decimal") {
+		t.Fatalf("unhandled widget type must fail the render, got %v", err)
+	}
+}
+
+// A money form field whose backend half carries no facts fails the build —
+// the precision/currency join is mandatory, a silently unprecisioned amount
+// is wrong in a way nothing downstream checks.
+func TestRenderFrontendRejectsCompositeFactsMissing(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	_, err := r.RenderFrontend(fixtureFrontend(), fixtureBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "budget") || !strings.Contains(err.Error(), "no backend field facts") {
+		t.Fatalf("composite facts join must fail loudly, got %v", err)
+	}
+}
+
+// A menu icon key outside the target's icon table fails the build.
+func TestRenderFrontendRejectsUnknownIcon(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	fe := fixtureFrontend()
+	fe.Menus[0].Icon = "dashboard"
+	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "icons.dashboard") {
+		t.Fatalf("unknown icon key must fail the render, got %v", err)
+	}
+}
+
+// A page kind outside the live closed set fails the render (the IR can only
+// carry list|form today; a new kind must be handled, not skipped).
+func TestRenderFrontendRejectsUnknownPageKind(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	fe := fixtureFrontend()
+	fe.Pages[0].Kind = "dashboard"
+	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "outside the known page kinds") {
+		t.Fatalf("unknown page kind must fail the render, got %v", err)
+	}
+}
+
+// A list page without declared pagination vocabulary fails the build.
+func TestRenderFrontendRejectsMissingPaginationVocabulary(t *testing.T) {
+	manifest := strings.Replace(frontendFixtureManifest, "  size_key: per_page\n", "", 1)
+	if manifest == frontendFixtureManifest {
+		t.Fatalf("fixture patch did not apply")
+	}
+	dir := writeFixtureTarget(t, manifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	_, err := r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "pagination.size_key") {
+		t.Fatalf("missing pagination vocabulary must fail the render, got %v", err)
+	}
+}
+
+// --- registry load-time validation for the new fields -----------------------
+
+// page_kind outside the closed set (list|form) fails the load.
+func TestLoadRegistryRejectsPageKindOutsideClosedSet(t *testing.T) {
+	registry := strings.Replace(frontendFixtureRegistry,
+		"page_kind: list}", "page_kind: detail}", 1)
+	dir := writeFixtureTarget(t, frontendFixtureManifest, registry, frontendFixtureTemplates)
+	_, err := loadTargetAndRegistry(dir)
+	if err == nil || !strings.Contains(err.Error(), "outside the known page kinds") {
+		t.Fatalf("page_kind outside the closed set must fail the load, got %v", err)
+	}
+}
+
+// page_kind on a non-page-scope overlay fails the load.
+func TestLoadRegistryRejectsPageKindOnNonPageScope(t *testing.T) {
+	registry := strings.Replace(frontendFixtureRegistry,
+		"{name: menu,      template: menu.ts.jet,   scope: app,  slot: menu}",
+		"{name: menu,      template: menu.ts.jet,   scope: app,  slot: menu, page_kind: list}", 1)
+	dir := writeFixtureTarget(t, frontendFixtureManifest, registry, frontendFixtureTemplates)
+	_, err := loadTargetAndRegistry(dir)
+	if err == nil || !strings.Contains(err.Error(), "not a page-scope overlay") {
+		t.Fatalf("page_kind on a non-page overlay must fail the load, got %v", err)
+	}
+}
+
+// --- closed-set helpers and the JS language module --------------------------
+
+// formPayloadKeys is the composite payload-shape helper: money and quantity
+// occupy their main key plus the fixed satellite, address the six subkeys,
+// and every other declared type exactly its own key. A new satellite-carrying
+// type that skips handling here would silently lose its satellites on the
+// load path — the money/quantity/address branches are asserted individually
+// so the shape stays pinned.
+func TestFormPayloadKeys(t *testing.T) {
+	if got := formPayloadKeys("money", "total"); len(got) != 2 || got[0] != "total" || got[1] != "total_currency" {
+		t.Fatalf("money keys = %v", got)
+	}
+	if got := formPayloadKeys("quantity", "qty"); len(got) != 2 || got[1] != "qty_unit" {
+		t.Fatalf("quantity keys = %v", got)
+	}
+	if got := formPayloadKeys("address", "addr"); len(got) != 6 || got[0] != "addr_line1" || got[5] != "addr_postal_code" {
+		t.Fatalf("address keys = %v", got)
+	}
+	if got := formPayloadKeys("string", "name"); len(got) != 1 || got[0] != "name" {
+		t.Fatalf("simple keys = %v", got)
+	}
+}
+
+// The JS string escaper is the package's frontend language module; its
+// contract is that a quote, backslash or line terminator in an author-written
+// label cannot break out of the single-quoted literal it is placed in.
+func TestJsStrEscapesSpecials(t *testing.T) {
+	cases := map[string]string{
+		`客户`:          `客户`,
+		`it's`:        `it\'s`,
+		`back\slash`:  `back\\slash`,
+		"line\nbreak": `line\nbreak`,
+		"cr\r":        `cr\r`,
+		``:            ``,
+	}
+	for in, want := range cases {
+		if got := jsStr(in); got != want {
+			t.Errorf("jsStr(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

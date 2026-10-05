@@ -14,9 +14,14 @@ import (
 // Overlay scopes decide how often a template renders and against what.
 // The live set is the set the generic driver implements; a scope lands here
 // with the batch that walks it (README §4 discipline 5: no dead values).
+// page and api are the frontend scopes (S3b vue batch): page renders once
+// per v2 page (tir2.Page), api once per frontend API client entry
+// (tir2.API).
 const (
 	ScopeApp    = "app"    // once, against the whole application
 	ScopeEntity = "entity" // once per schema-emitting entity
+	ScopePage   = "page"   // once per frontend page
+	ScopeAPI    = "api"    // once per frontend API client entry
 )
 
 // Overlay is one entry of a v2 overlay registry.
@@ -34,6 +39,11 @@ type Overlay struct {
 	// current context (e.g. a subject contract with no permission-bearing
 	// endpoint). A non-optional overlay that renders empty is a build error.
 	Optional bool `yaml:"optional"`
+	// PageKind narrows a page-scope overlay to one page kind (tir2.Page.Kind:
+	// list | form — the crud recipe's live set). A page-scope overlay without
+	// it renders against every page; a page_kind on any other scope is a
+	// load-time error.
+	PageKind string `yaml:"page_kind,omitempty"`
 	// Abi is the reserved extension point for T12a's once-ABI declarations:
 	// an arbitrary mapping the loader accepts and preserves today, and whose
 	// extraction/comparison semantics land with T12a. Nothing in this package
@@ -64,6 +74,19 @@ type OverlayRegistry struct {
 	// route registration (e.g. create -> store).
 	ActionMethods map[string]string `yaml:"action_methods"`
 
+	// The frontend fragment tables (S3b vue batch). Each is a closed set:
+	// a declared type or icon key absent from its table fails the build.
+	// Widgets maps a form field's declared type to the control fragment;
+	// FieldInit / FieldSetup / FieldMount map it to the reactive-state
+	// initializer, the per-field setup block, and the onMounted block
+	// respectively (the v1 four-table widget split, unchanged in shape).
+	Widgets    map[string]string `yaml:"widgets"`
+	FieldInit  map[string]string `yaml:"field_init"`
+	FieldSetup map[string]string `yaml:"field_setup"`
+	FieldMount map[string]string `yaml:"field_mount"`
+	// Icons maps the IR's abstract menu icon key to the target's icon name.
+	Icons map[string]string `yaml:"icons"`
+
 	byName map[string]Overlay
 }
 
@@ -90,10 +113,20 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 	r.byName = make(map[string]Overlay, len(r.Overlays))
 	for _, o := range r.Overlays {
 		switch o.Scope {
-		case ScopeApp, ScopeEntity:
+		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI:
 		default:
-			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s)",
-				path, o.Name, o.Scope, ScopeApp, ScopeEntity)
+			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s, %s, %s)",
+				path, o.Name, o.Scope, ScopeApp, ScopeEntity, ScopePage, ScopeAPI)
+		}
+		if o.PageKind != "" {
+			if o.Scope != ScopePage {
+				return nil, fmt.Errorf("%s: overlay %q declares page_kind %q but is not a page-scope overlay",
+					path, o.Name, o.PageKind)
+			}
+			if o.PageKind != "list" && o.PageKind != "form" {
+				return nil, fmt.Errorf("%s: overlay %q has page_kind %q outside the known page kinds (list|form)",
+					path, o.Name, o.PageKind)
+			}
 		}
 		if _, dup := r.byName[o.Name]; dup {
 			return nil, fmt.Errorf("%s: duplicate overlay %q", path, o.Name)
@@ -136,6 +169,16 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 		table = r.Constraints
 	case "actions":
 		table = r.Actions
+	case "widgets":
+		table = r.Widgets
+	case "field_init":
+		table = r.FieldInit
+	case "field_setup":
+		table = r.FieldSetup
+	case "field_mount":
+		table = r.FieldMount
+	case "icons":
+		table = r.Icons
 	default:
 		return "", fmt.Errorf("unknown fragment kind %q", kind)
 	}

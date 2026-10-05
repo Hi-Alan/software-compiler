@@ -1,0 +1,7 @@
+      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+        <t-select v-model="form.{{ .Name }}" clearable{{ if .Readonly }} disabled{{ end }}>
+{{- range i, v := .Values }}
+          <t-option value="{{ v }}" label="{{ jsStr(v) }}" />
+{{- end }}
+        </t-select>
+      </t-form-item>

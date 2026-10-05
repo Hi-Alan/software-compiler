@@ -1,0 +1,84 @@
+version: 1
+
+# Overlay registry for the vue v2 target.
+#
+# `scope` decides how often a template renders and against what:
+#   app      once, against the whole application
+#   page     once per rendered page (a page_kind narrows the overlay to one
+#            page kind: list | form)
+#   api      once per frontend API client entry
+#
+# Nothing here is `once`. The frontend has no developer-owned file: a
+# handwritten file in a client is a file the compiler cannot keep in step
+# with the IR. A future once declaration uses the same mechanism as the
+# backend target (S2b).
+#
+# The fragment tables below are this target's closed sets: a declared field
+# type or icon key absent from its table fails the build.
+
+overlays:
+  # --- app scope ---
+  - {name: routes, template: scc_routes.ts.jet, scope: app, slot: routes}
+  - {name: menu,   template: scc_menu.ts.jet,   scope: app, slot: menu}
+
+  # --- api scope ---
+  - {name: api,    template: api.ts.jet,       scope: api, slot: api}
+
+  # --- page scope ---
+  - {name: list_page, template: list.vue.jet, scope: page, slot: list, page_kind: list}
+  - {name: form_page, template: form.vue.jet, scope: page, slot: form, page_kind: form}
+
+# Form-control fragments, keyed by declared field type: the control, the
+# reactive-state initializer, the per-field setup block, and the onMounted
+# block (the v1 four-table widget split, unchanged in shape).
+widgets:
+  string: fields/string/form_item.vue.jet
+  enum: fields/enum/form_item.vue.jet
+  reference: fields/reference/form_item.vue.jet
+  integer: fields/string/form_item.vue.jet
+  boolean: fields/boolean/form_item.vue.jet
+  decimal: fields/decimal/form_item.vue.jet
+  money: fields/money/form_item.vue.jet
+  quantity: fields/quantity/form_item.vue.jet
+  address: fields/address/form_item.vue.jet
+  principal: fields/string/form_item.vue.jet
+
+field_init:
+  string: fields/string/init.vue.jet
+  enum: fields/enum/init.vue.jet
+  reference: fields/reference/init.vue.jet
+  integer: fields/string/init.vue.jet
+  boolean: fields/boolean/init.vue.jet
+  decimal: fields/decimal/init.vue.jet
+  money: fields/money/init.vue.jet
+  quantity: fields/quantity/init.vue.jet
+  address: fields/address/init.vue.jet
+  principal: fields/string/init.vue.jet
+
+field_setup:
+  string: fields/string/setup.vue.jet
+  enum: fields/enum/setup.vue.jet
+  reference: fields/reference/setup.vue.jet
+  integer: fields/string/setup.vue.jet
+  boolean: fields/boolean/setup.vue.jet
+  decimal: fields/decimal/setup.vue.jet
+  money: fields/money/setup.vue.jet
+  quantity: fields/quantity/setup.vue.jet
+  address: fields/address/setup.vue.jet
+  principal: fields/string/setup.vue.jet
+
+field_mount:
+  string: fields/string/mount.vue.jet
+  enum: fields/enum/mount.vue.jet
+  reference: fields/reference/mount.vue.jet
+  integer: fields/string/mount.vue.jet
+  boolean: fields/boolean/mount.vue.jet
+  decimal: fields/decimal/mount.vue.jet
+  money: fields/money/mount.vue.jet
+  quantity: fields/quantity/mount.vue.jet
+  address: fields/address/mount.vue.jet
+  principal: fields/string/mount.vue.jet
+
+# The IR's abstract menu icon keys, spelled by this target.
+icons:
+  entity: user

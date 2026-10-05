@@ -124,7 +124,7 @@ flowchart TD
 | R2 / F3 缺陷 | 已修复，见 [R2 报告](reports/S2b-r2-soft-delete-fix.md) / [F3 报告](reports/S3-0-f3-determinism-fix.md) | 遗留见 [gap.md](../../../gap.md) |
 | S0-adr | ✅ **已获批**（owner 2026-10-04），见 [ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md)（`accepted`）+ [报告](reports/S0-adr.md) | 17 项待决已闭合 5 项；剩余 12 项均为「方向已定、执行期细化」，**不阻塞实施** |
 | S1 | ✅ **已交付**（P1/P2/P3 + F5；F7 已裁决），见 [P1](reports/S1-P1.md) / [P2](reports/S1-P2.md) / [P3](reports/S1-P3.md) / [写路径修复](reports/write-path-validation-fix.md) | F7 已裁决：**嵌套关联资源默认不序列化**，验收改判 N/A，见 [裁决](00-decision-f7-nested-relation-2026-10-05.md)（owner 2026-10-05） |
-| S3b | 🔄 **批次 1 已交付**（v2 渲染管线核心 `internal/render/v2` + laravel v2 target `templates/laravel.v2` + runV2 渲染接线 + 加载期三反例校验 + once 接通，见 [报告](reports/S3b-laravel.md)）；词汇表三项前史见 [报告](reports/S3b-vocabulary-fixes.md) | vue / laravel-cap / vue-cap 归后续批次；S3d 改名时 `target.v2.yaml` 一并落回 `target.yaml`（报告发现 1）；`Entity.Indexes` lower 填充归 S3a-2（已协调） |
+| S3b | 🔄 **批次 1 / 批次 2 已交付**（批次 1：v2 渲染管线核心 `internal/render/v2` + laravel v2 target `templates/laravel.v2` + runV2 渲染接线 + 加载期三反例校验 + once 接通，见 [报告](reports/S3b-laravel.md)；批次 2：vue v2 target `templates/vue.v2` + runV2 前端渲染接线（显式 `--frontend` 才渲染、双端同一 staging/publish 路径）+ 前端闭集负例与加载期校验测试 + npm typecheck/build Docker 实测 + v1/v2 前端 diff 三分类回归 0，见 [报告](reports/S3b-vue.md)）；词汇表三项前史见 [报告](reports/S3b-vocabulary-fixes.md) | laravel-cap / vue-cap 归后续批次；S3d 改名时 `target.v2.yaml` 一并落回 `target.yaml`（报告发现 1）；复合类型前端事实 join 与 payload keys 派生归 S3a-4 收编（S3b-vue 报告发现 1/2） |
 | RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
 | S3a | 🔄 **S3a-0 / S3a-1 / S3a-2 已交付**：S3a-0（①②反向依赖已解 · `--pipeline v1\|v2` · tir2 骨架 · CapIR 完备输入契约+契约 golden；pass→bir 方案 B 已裁决）+ S3a-1（v2 管线接线 `runV2` · `internal/lower` 首批 lowering：crud/lookup/lifecycle/soft-delete → backend.ir.v2.yaml / frontend.ir.v2.yaml · 3 样例 v2 golden · D1 走前端可见清单闭合 · v2 闭集注册入口 + Constraint.Kind 注册 · CLI v2 适配）+ S3a-2（关系与 lifecycle 完整化：master-detail/tree lowering 与删除策略叠加 · terminal 状态拒绝 = 端点结构化 guard，**GAP-006 v2 侧闭合** · FieldRules 执行语义（StateRules + 页面 lifecycle 切片）· `v2.relation_strength` 闭集注册 · v2 golden 扩到 5 样例 · v2 lowering 侧 strength/on_delete 闭集校验），见 [S3a-0 报告](reports/S3a-0.md) / [S3a-1 报告](reports/S3a-1.md) / [S3a-2 报告](reports/S3a-2.md) | S3a-3（权限与分区）待派发；v2 渲染归 S3b；v1 产物 12 组逐字节不变、conformance 50/50、`go list -deps ./internal/lower` 无 bir/wire 实证见 S3a-1/S3a-2 报告 §5 |
 | S5 | 🔄 **阶段 A 已交付，待人审**：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md) + [报告](reports/S5-A.md)（5 项裁决：capabilities 注册表 · usable_in 闭集 · once 写法 · export 声明 · CAP-011..020） | 获批后进 S5-B；S5-B 依赖 A 获批 + S3c + S2b + T12a |
@@ -139,7 +139,7 @@ flowchart TD
 |---|---|
 | 任务总数 | **23** |
 | **已交付（含部分）** | **9** — S0-worktree · 计划审查修订 · T0 · S2a · S2b · S3-0 · S0-adr · **S1**（F7 已裁决，见 [裁决记录](00-decision-f7-nested-relation-2026-10-05.md)） |
-| **进行中** | **4** — S3b（词汇表三项，主体未启动）· S3a（S3a-0/1/2 已交付，见 [S3a-2 报告](reports/S3a-2.md)；S3a-3 起待派发）· S4（A 交付待人审）· S5（A 交付待人审） |
+| **进行中** | **2** — S3b（批次 1+2 已交付：laravel/vue v2 渲染管线；laravel-cap/vue-cap 待批次，见 [S3b-vue 报告](reports/S3b-vue.md)）· S3a（S3a-0/1/2 已交付，见 [S3a-2 报告](reports/S3a-2.md)；S3a-3 起待派发） |
 | **未开始** | **12** — S3c · S3d · S4 · S5 · S5b · S6a · S6b · S6c · S7a · S7b · S7c · T12/T12a/T12b |
 | 闸门 | `go test ./...` **0 失败** · conformance **50/50** · x6 **77/77** · phpunit **208/446** |
 | 今日产出 | **135 提交**（其中 82 docs / 27 代码类）· **129 非文档文件** · **+11602/-381 行** |

@@ -15,8 +15,10 @@
 //   - the vocabulary lookups in this file, which resolve a declared type
 //     against a target's table — the table is data, the lookup is the same
 //     for every target;
-//   - the PHP literal escaper in php.go, the one language module, registered
-//     in the report as the package's lexical boundary.
+//   - the literal escapers php.go and js.go, the language modules, registered
+//     in the report as the package's lexical boundary: a lexical helper that
+//     escapes an IR-carried string for safe embedding inside a string
+//     literal of the language it names.
 //
 // Everything this package loads is validated at load time: an overlay whose
 // template is missing, a slot that is not declared, or a declared type that is
