@@ -357,7 +357,7 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 
 ## GAP-006：`lifecycle` 的 `terminal` 是「只声明不生效」的
 
-- **状态**：open
+- **状态**：**v2 侧已闭合**（2026-10-05，S3a-2）。v2 lowering 将 TerminalStates 投影为端点结构化 guard（`tir2.Endpoint.Guards`，kind `terminal_state_deny`，拒 update/delete），突变验证通过（删 `params.terminal` 后 v2 产物必变，guard 消失）；FieldRules 执行语义同批落地（端点 StateRules + 页面 lifecycle 切片）。关闭方式与证据见 [`reports/S3a-2.md`](docs/planning/integrate-sc-mini/reports/S3a-2.md) §1.2–1.3、§5。**v1 侧缺口保留原样**（v1 管线冻结，随 S3d 删除，见报告 §8.3）。
 - **登记日期**：2026-10-04
 - **来源**：lifecycle fixture 重建时做突变验证时暴露（`reports/lifecycle-fixture-rebuild.md` §8 发现 1）
 
@@ -445,6 +445,7 @@ grep -rn "terminal_states_deny_update_delete_by_default" --include=*.go   → �
 | GAP | 关闭日期 | 关闭方式 | 提交 |
 |---|---|---|---|
 | GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/lib/acceptance-env.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` **4 passed / 29 assertions**，exit 0）与 `crm`/`quote-to-cash` 前端三步实测通过，退出码 0/1/2 语义逐项验证，**skipped 为零**。**未完全关闭**——`quote-to-cash` 后端因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）报失败。R1 属**产物缺陷**而非执行入口缺失，另立修复 | `b40292f`（+ `4480255` 补交 lib） |
+| GAP-006 | 2026-10-05 | **v2 侧闭合**：S3a-2 将 CapIR TerminalStates 投影为 `tir2.Endpoint.Guards` 的 `terminal_state_deny` 结构化 guard（拒 update/delete），lifecycle FieldRules 执行语义同批落地（端点 `StateRules` + `PageLifecycle.FieldRules`）。突变验证双通道通过：测试 fixture 与 checked-in 样例 `conformance/level-2/lifecycle` 删 `params.terminal` 后 v2 产物必变、guard 消失——v1 时代「删 terminal 后 backend/frontend IR 逐字节不变」的不变量在 v2 反转。v1 侧缺口随 S3d 删除 v1 管线。证据：`reports/S3a-2.md` §1.2–1.3、§5 | （本批提交） |
 
 ### GAP-001 残余缺口
 

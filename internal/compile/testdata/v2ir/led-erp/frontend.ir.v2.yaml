@@ -1192,9 +1192,7 @@ pending:
     - pattern:audit-log
     - pattern:document-flow
     - pattern:field-security
-    - pattern:master-detail
     - pattern:ownership
     - pattern:rbac
-    - pattern:tree
     - ps:interaction
     - ps:overlay

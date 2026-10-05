@@ -1,0 +1,27 @@
+version: "0.2"
+app:
+  name: life
+  title: Lifecycle
+entities:
+  - name: Ticket
+    label: 工单
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - name: state
+        type: enum
+        values: [open, closed]
+        label: 状态
+      - { name: note, type: string, label: 备注 }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          states: [open, closed]
+          initial: open
+          terminal: [closed]
+          transitions:
+            - { from: open, to: closed, action: close }
+          field_rules:
+            open:
+              required: [title]

@@ -1,0 +1,19 @@
+version: "0.2"
+app:
+  name: tree
+  title: Tree
+entities:
+  - name: Category
+    label: 分类
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: parent, type: reference, target: Category, label: 父分类 }
+    relations:
+      - { name: children, type: collection, target: Category }
+    patterns:
+      - crud
+      - name: tree
+        params:
+          parent_field: parent
+          root_mode: forest
+          on_delete_children: restrict

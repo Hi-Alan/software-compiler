@@ -1,6 +1,8 @@
 package lower
 
 import (
+	"sort"
+
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
@@ -67,9 +69,52 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 		}
 	}
 	// Independent transition routes (v1 shape: POST {path}/{param}/transitions/
-	// {action}); the machine is the entity's Backend.Transitions entry.
-	if ec.Lifecycle != nil {
+	// {action}); the machine is the entity's Backend.Transitions entry. The
+	// lifecycle's enforcement side rides the same marker (S3a-2): terminal
+	// states deny update/delete through the endpoint's structured guard, and
+	// the field rules narrow the update contract per state (GAP-006 closed on
+	// the v2 side).
+	if lc := ec.Lifecycle; lc != nil {
 		out.Transitions = true
+		if lc.TerminalState {
+			out.Guards = append(out.Guards, tir2.Guard{
+				Kind:       "terminal_state_deny",
+				Actions:    []string{"update", "delete"},
+				StateField: lc.Field,
+				States:     append([]string(nil), lc.TerminalStates...),
+			})
+		}
+		out.StateRules = stateRules(lc.FieldRules)
+	}
+	return out
+}
+
+// stateRules converts the lifecycle field-rule map into the endpoint's
+// per-state write contract, sorted by state for determinism. A state whose
+// rule lists are both empty carries no semantics and is skipped.
+func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
+	if len(in) == 0 {
+		return nil
+	}
+	states := make([]string, 0, len(in))
+	for state := range in {
+		states = append(states, state)
+	}
+	sort.Strings(states)
+	out := make([]tir2.StateRule, 0, len(states))
+	for _, state := range states {
+		rules := in[state]
+		if len(rules.Editable) == 0 && len(rules.Required) == 0 {
+			continue
+		}
+		out = append(out, tir2.StateRule{
+			State:    state,
+			Editable: append([]string(nil), rules.Editable...),
+			Required: append([]string(nil), rules.Required...),
+		})
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

@@ -1,0 +1,1291 @@
+app:
+    name: quote_to_cash
+    title: 报价转订单
+entities:
+    - name: Customer
+      label: 客户
+      table: customers
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: level
+          column: level
+          type: enum
+          label: 等级
+          enum:
+            - normal
+            - vip
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Contact
+      label: 联系人
+      table: contacts
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 姓名
+          required: true
+        - name: email
+          column: email
+          type: string
+          label: 邮箱
+        - name: customer
+          column: customer_id
+          type: reference
+          label: 所属客户
+          ref:
+            entity: Customer
+            table: customers
+            column: customer_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Product
+      label: 商品
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: sku
+          column: sku
+          type: string
+          label: SKU
+          required: true
+        - name: list_price
+          column: list_price
+          type: string
+          label: 标准价
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sku
+              column: sku
+              type: string
+            - name: list_price
+              column: list_price
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sku
+              column: sku
+              type: string
+            - name: list_price
+              column: list_price
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Quote
+      label: 报价单
+      table: quotes
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: quote_number
+          column: quote_number
+          type: string
+          label: 报价单号
+        - name: customer
+          column: customer_id
+          type: reference
+          label: 客户
+          required: true
+          ref:
+            entity: Customer
+            table: customers
+            column: customer_id
+            strength: lookup
+        - name: grand_total
+          column: grand_total
+          type: string
+          label: 合计
+        - name: owner
+          column: owner
+          type: principal
+          label: 负责人
+          required: true
+        - name: state
+          column: state
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - pending_approval
+            - sent
+            - won
+            - lost
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote_number
+              column: quote_number
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: grand_total
+              column: grand_total
+              type: string
+            - name: state
+              column: state
+              type: enum
+            - name: owner
+              column: owner
+              type: principal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote_number
+              column: quote_number
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: grand_total
+              column: grand_total
+              type: string
+            - name: state
+              column: state
+              type: enum
+            - name: owner
+              column: owner
+              type: principal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: QuoteLine
+      label: 报价明细
+      table: quote_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: quote
+          column: quote_id
+          type: reference
+          label: 报价单
+          required: true
+          ref:
+            entity: Quote
+            table: quotes
+            column: quote_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 商品
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: qty
+          column: qty
+          type: integer
+          label: 数量
+          required: true
+        - name: unit_price
+          column: unit_price
+          type: integer
+          label: 单价
+          required: true
+        - name: line_total
+          column: line_total
+          type: integer
+          label: 行金额
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote
+              column: quote_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price
+              column: unit_price
+              type: integer
+            - name: line_total
+              column: line_total
+              type: integer
+              computed: true
+              expression: qty * unit_price
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote
+              column: quote_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price
+              column: unit_price
+              type: integer
+            - name: line_total
+              column: line_total
+              type: integer
+              computed: true
+              expression: qty * unit_price
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: SalesOrder
+      label: 销售订单
+      table: sales_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: order_number
+          column: order_number
+          type: string
+          label: 订单号
+        - name: customer
+          column: customer_id
+          type: reference
+          label: 客户
+          required: true
+          ref:
+            entity: Customer
+            table: customers
+            column: customer_id
+            strength: lookup
+        - name: grand_total
+          column: grand_total
+          type: string
+          label: 合计
+        - name: state
+          column: state
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - confirmed
+            - cancelled
+        - name: source_quote
+          column: quote_id
+          type: reference
+          label: 来源报价
+          ref:
+            entity: Quote
+            table: quotes
+            column: quote_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_number
+              column: order_number
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: grand_total
+              column: grand_total
+              type: string
+            - name: state
+              column: state
+              type: enum
+            - name: source_quote
+              column: quote_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_number
+              column: order_number
+              type: string
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: grand_total
+              column: grand_total
+              type: string
+            - name: state
+              column: state
+              type: enum
+            - name: source_quote
+              column: quote_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: OrderLine
+      label: 订单明细
+      table: order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: order
+          column: sales_order_id
+          type: reference
+          label: 订单
+          required: true
+          ref:
+            entity: SalesOrder
+            table: sales_orders
+            column: sales_order_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 商品
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: qty
+          column: qty
+          type: string
+          label: 数量
+          required: true
+        - name: unit_price
+          column: unit_price
+          type: string
+          label: 单价
+        - name: line_total
+          column: line_total
+          type: string
+          label: 行金额
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order
+              column: sales_order_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: string
+            - name: unit_price
+              column: unit_price
+              type: string
+            - name: line_total
+              column: line_total
+              type: string
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order
+              column: sales_order_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: string
+            - name: unit_price
+              column: unit_price
+              type: string
+            - name: line_total
+              column: line_total
+              type: string
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Customer
+      style: rest_resource
+      path: customers
+      parameter: customer
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - phone
+        - level
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - normal
+                    - vip
+      pagination:
+        mode: page
+    - resource: Contact
+      style: rest_resource
+      path: contacts
+      parameter: contact
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - email
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+      pagination:
+        mode: page
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - sku
+        - list_price
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: list_price
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: list_price
+              constraints:
+                - kind: string
+                  max: 255
+      pagination:
+        mode: page
+    - resource: Quote
+      style: rest_resource
+      path: quotes
+      parameter: quote
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: quote_number
+      search_fields:
+        - quote_number
+        - grand_total
+        - state
+      validation:
+        create:
+            - field: quote_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - pending_approval
+                    - sent
+                    - won
+                    - lost
+        update:
+            - field: quote_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - pending_approval
+                    - sent
+                    - won
+                    - lost
+      permissions:
+        ownership_field: owner
+        ownership_actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - mark_won
+            - mark_lost
+        roles:
+            - role: sales
+              actions:
+                - action: approve
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: standard
+                - action: mark_lost
+                  scope: standard
+                - action: mark_won
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: submit
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: general_manager
+              actions:
+                - action: approve
+                  scope: all_within_tenant
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: all_within_tenant
+                - action: mark_lost
+                  scope: all_within_tenant
+                - action: mark_won
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+                - action: submit
+                  scope: all_within_tenant
+                - action: update
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      transitions: true
+    - resource: QuoteLine
+      style: rest_resource
+      path: quote_lines
+      parameter: quote_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: quote
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: quote
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+      computed:
+        - kind: computed
+          field: line_total
+          expression: qty * unit_price
+          type: int
+          params:
+            line_total: int
+            product: int
+            qty: int
+            quote: int
+            seq: int
+            unit_price: int
+      constraints:
+        - kind: validation
+          field: qty
+          expression: qty > 0
+          type: bool
+          params:
+            line_total: int
+            product: int
+            qty: int
+            quote: int
+            seq: int
+            unit_price: int
+          message: 数量必须大于零
+      pagination:
+        mode: page
+    - resource: SalesOrder
+      style: rest_resource
+      path: sales_orders
+      parameter: sales_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: order_number
+      search_fields:
+        - order_number
+        - grand_total
+        - state
+      validation:
+        create:
+            - field: order_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - cancelled
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+        update:
+            - field: order_number
+              constraints:
+                - kind: string
+                  max: 255
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: grand_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - cancelled
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotes
+                  column: id
+      pagination:
+        mode: page
+    - resource: OrderLine
+      style: rest_resource
+      path: order_lines
+      parameter: order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: qty
+      search_fields:
+        - qty
+        - unit_price
+        - line_total
+      validation:
+        create:
+            - field: order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price
+              constraints:
+                - kind: string
+                  max: 255
+            - field: line_total
+              constraints:
+                - kind: string
+                  max: 255
+            - field: seq
+              constraints:
+                - kind: integer
+      pagination:
+        mode: page
+relations:
+    - name: contacts
+      from: Customer
+      to: Contact
+      column: customer_id
+      kind: collection
+      strength: lookup
+    - name: quotes
+      from: Customer
+      to: Quote
+      column: customer_id
+      kind: collection
+      strength: lookup
+    - name: orders
+      from: Customer
+      to: SalesOrder
+      column: customer_id
+      kind: collection
+      strength: lookup
+    - name: customer
+      from: Contact
+      to: Customer
+      column: customer_id
+      kind: reference
+      strength: lookup
+    - name: quote_lines
+      from: Product
+      to: QuoteLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: order_lines
+      from: Product
+      to: OrderLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: lines
+      from: Quote
+      to: QuoteLine
+      column: quote_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: quote
+      line_order_field: seq
+    - name: sales_orders
+      from: Quote
+      to: SalesOrder
+      column: quote_id
+      kind: collection
+      strength: lookup
+    - name: customer
+      from: Quote
+      to: Customer
+      column: customer_id
+      kind: reference
+      strength: lookup
+    - name: quote
+      from: QuoteLine
+      to: Quote
+      column: quote_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: QuoteLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+    - name: lines
+      from: SalesOrder
+      to: OrderLine
+      column: sales_order_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: order
+      line_order_field: seq
+    - name: customer
+      from: SalesOrder
+      to: Customer
+      column: customer_id
+      kind: reference
+      strength: lookup
+    - name: source_quote
+      from: SalesOrder
+      to: Quote
+      column: quote_id
+      kind: reference
+      strength: lookup
+    - name: order
+      from: OrderLine
+      to: SalesOrder
+      column: sales_order_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: OrderLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+transitions:
+    - entity: Quote
+      field: state
+      initial: draft
+      states:
+        - draft
+        - pending_approval
+        - sent
+        - won
+        - lost
+      rules:
+        - from: draft
+          to: pending_approval
+          action: submit
+        - from: pending_approval
+          to: sent
+          action: approve
+        - from: sent
+          to: won
+          action: mark_won
+        - from: sent
+          to: lost
+          action: mark_lost
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4
+    - pattern:ownership
+    - pattern:rbac

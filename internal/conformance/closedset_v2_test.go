@@ -32,10 +32,17 @@ import (
 //     collection and its reciprocal reference to travel together (KERN-011),
 //     so the two values always co-occur and cannot be injected one at a
 //     time; an inject carrying both is indistinguishable between values.
-//   - tir2 Ref/Relation.Strength (lookup|master_detail): an explicit
-//     master_detail declaration without the master-detail pattern trips
-//     PAT-003, so the probe belongs to the S3a-2 batch that lowers that
-//     pattern.
+//   - tir2 Ref/Relation.Strength (lookup|master_detail): registered by S3a-2
+//     as "v2.relation_strength" (below) — the master-detail pattern's
+//     lowering gives both values an injectable declaration surface.
+//   - tir2 Guard.Kind (live value: terminal_state_deny): a single live value
+//     this batch, and the mechanism needs at least two (Pagination.Mode
+//     precedent); registration comes with the second guard family.
+//   - tir2 Tree.RootMode / OnDeleteChildren / QueryIntents: pattern-
+//     projected values (computed by the tree pattern from its params, not
+//     declared verbatim on any input surface), so no Patch can inject one —
+//     the Page.Kind blind-spot family (S3a-1 report §6.2). Their structure
+//     is locked by the v2 IR goldens and the v2rel fixture tests.
 
 // v2ConstraintKindSample is a minimal two-entity Business IR. Category is a
 // lookup catalog with a sentinel field (the target the conditional_required
@@ -174,6 +181,88 @@ func TestV2ValidationConstraintKindClosedSet(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("v2 validation constraint-kind closed set rejected: %v", err)
+	}
+}
+
+// TestV2RelationStrengthClosedSet registers the RFC-0005 ownership strength
+// closed set (S3a-2). The base probe is a plain boolean, so each value
+// constructs the reference edge that carries it — lookup is the normalized
+// default and cannot be injected against a reference base (declaring it
+// explicitly lowers to the same artifacts as omitting it), and master_detail
+// requires the master-detail pattern on both hosts plus the required parent
+// reference (bir validateRelationStrength: PAT-003 / PAT-CONFLICT-001). The
+// two injections lower to distinct artifacts: master_detail flips the
+// strength, defaults the FK clause to cascade, and projects the pattern's
+// relation image; lookup leaves the FK clause at the database default.
+func TestV2RelationStrengthClosedSet(t *testing.T) {
+	base := writeV2Sample(t, v2ConstraintKindSample)
+
+	// masterDetailPatches declares the master-detail pattern on both hosts
+	// (the PAT-003 precondition) plus the required parent reference.
+	masterDetailPatches := func(extra map[string]any) []conformance.Patch {
+		patches := referenceEdgePatches(extra)
+		patches = append(patches,
+			conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/0/patterns/-",
+				Value: map[string]any{"name": "master-detail"}},
+			conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/1/patterns/-",
+				Value: map[string]any{"name": "master-detail"}},
+			conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/1/fields/1/required",
+				Value: true},
+		)
+		return patches
+	}
+
+	err := conformance.CheckV2ClosedSetCoverage(base, "../../templates", conformance.ClosedSet{
+		Name:   "v2.relation_strength",
+		Values: []any{"lookup", "master_detail"},
+		Inject: func(value any) ([]conformance.Patch, error) {
+			switch value {
+			case "lookup":
+				return referenceEdgePatches(nil), nil
+			case "master_detail":
+				patches := masterDetailPatches(nil)
+				patches = append(patches,
+					conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/1/fields/1/strength",
+						Value: "master_detail"},
+					conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/0/relations/0/strength",
+						Value: "master_detail"},
+				)
+				return patches, nil
+			}
+			return nil, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("v2 relation-strength closed set rejected: %v", err)
+	}
+}
+
+// TestV2RelationStrengthRejectsOutOfSetValue is the negative half: a
+// strength outside the closed set must be rejected by the BIR validator
+// before lowering, never accepted into the v2 artifacts.
+func TestV2RelationStrengthRejectsOutOfSetValue(t *testing.T) {
+	base := writeV2Sample(t, v2ConstraintKindSample)
+
+	err := conformance.CheckV2ClosedSetCoverage(base, "../../templates", conformance.ClosedSet{
+		Name:   "v2.relation_strength",
+		Values: []any{"lookup", "strong_ownership"},
+		Inject: func(value any) ([]conformance.Patch, error) {
+			if value == "lookup" {
+				return referenceEdgePatches(nil), nil
+			}
+			patches := referenceEdgePatches(nil)
+			patches = append(patches,
+				conformance.Patch{File: "business.ir.yaml", Op: "add", Path: "/entities/1/fields/1/strength",
+					Value: "strong_ownership"},
+			)
+			return patches, nil
+		},
+	})
+	if err == nil {
+		t.Fatal("an out-of-set relation strength was accepted into the v2 artifacts")
+	}
+	if !strings.Contains(err.Error(), "value strong_ownership") {
+		t.Errorf("error %q does not identify the failing value", err.Error())
 	}
 }
 

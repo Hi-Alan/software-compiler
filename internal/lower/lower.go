@@ -16,12 +16,16 @@
 // Enrichment applies. They are structural facts once derived, which is why
 // tir2 carries them while CapIR must not (S3-0 §7.1.2 hard constraint).
 //
-// Batch scope (S3-0 §7.4.3, S3a-1 row): crud, lookup, lifecycle (plain chains
-// — terminal/field-rule enforcement is S3a-2), and the soft-delete part of
-// crud-behaviors. Products the tir2 output carries: migration / model /
-// form_request / api_resource / controller / routes / policy / current_subject
-// (marker) / soft_delete / the nine frontend field controls' facts / the
-// pagination envelope. Anything else an input declares is listed in Pending.
+// Batch scope (S3-0 §7.4.3, S3a-2 row): crud, lookup, lifecycle — completed
+// with the terminal-state deny guard and the field-rule write narrowing
+// (GAP-006's v2 closure) — the soft-delete part of crud-behaviors, and the
+// relation batch: master-detail (parent/line-order projections, the
+// cascade/restrict delete policy) and tree (the self hierarchy and its
+// delete policy). Products the tir2 output carries: migration / model /
+// form_request / api_resource / controller / routes / policy /
+// current_subject (marker) / soft_delete / the nine frontend field controls'
+// facts / the pagination envelope. Anything else an input declares is listed
+// in Pending.
 package lower
 
 import (
@@ -41,6 +45,8 @@ var batchPatterns = map[string]bool{
 	"lookup":         true,
 	"lifecycle":      true,
 	"crud-behaviors": true,
+	"master-detail":  true,
+	"tree":           true,
 }
 
 // Lower turns one CapIR document into the v2 backend and frontend Target IRs.
@@ -76,12 +82,15 @@ func Lower(cap *capir.Document) (*tir2.Backend, *tir2.Frontend, error) {
 		if in == nil {
 			return nil, nil, fmt.Errorf("lower: capability IR entity %q has no input-contract entry", ec.Entity)
 		}
+		if err := validateRelationFacts(ec.Entity, in); err != nil {
+			return nil, nil, err
+		}
 		l.collectPending(ec)
 		if ec.EmitSchema {
 			backend.Entities = append(backend.Entities, l.lowerEntity(ec, in))
 		}
 		backend.Endpoints = append(backend.Endpoints, l.lowerEndpoint(ec, in)...)
-		l.lowerRelations(in)
+		l.lowerRelations(ec, in)
 		if lc := ec.Lifecycle; lc != nil {
 			backend.Transitions = append(backend.Transitions, lowerTransition(ec.Entity, lc))
 		}
@@ -115,10 +124,50 @@ func contractByName(in *capir.InputContract) map[string]*capir.EntityInput {
 	return out
 }
 
+// The relation-fact closed sets (RFC-0005 strength, the on_delete clause set).
+// The declaration surface (bir validate) checks strength/on_delete pair
+// legality but not closed-set membership — an unknown strength reaches the
+// contract verbatim — so the lowering enforces membership itself: the v2
+// artifacts must never carry a strength or delete clause outside these sets
+// (README §4 discipline 5, negative half; reported as a front-half gap).
+var (
+	strengthClosedSet = map[string]bool{"lookup": true, "master_detail": true}
+	onDeleteClosedSet = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true}
+)
+
+// validateRelationFacts rejects relation facts outside their closed sets
+// (KERN-008: the relation member is unsupported). Runs before any lowering,
+// so a bad declaration fails the v2 pipeline instead of flowing into the
+// artifacts.
+func validateRelationFacts(entity string, in *capir.EntityInput) error {
+	for _, r := range in.Relations {
+		if !strengthClosedSet[r.Strength] {
+			return fmt.Errorf("lower: entity %q relation %q declares strength %q outside the closed set (lookup|master_detail) (KERN-008)",
+				entity, r.Name, r.Strength)
+		}
+		if !onDeleteClosedSet[r.OnDelete] {
+			return fmt.Errorf("lower: entity %q relation %q declares on_delete %q outside the closed set (restrict|set_null|cascade) (KERN-008)",
+				entity, r.Name, r.OnDelete)
+		}
+	}
+	for _, f := range in.Fields {
+		if f.Type != "reference" || f.Reference == nil {
+			continue
+		}
+		if !strengthClosedSet[f.Reference.Strength] {
+			return fmt.Errorf("lower: entity %q field %q declares strength %q outside the closed set (lookup|master_detail) (KERN-008)",
+				entity, f.Name, f.Reference.Strength)
+		}
+		if !onDeleteClosedSet[f.Reference.OnDelete] {
+			return fmt.Errorf("lower: entity %q field %q declares on_delete %q outside the closed set (restrict|set_null|cascade) (KERN-008)",
+				entity, f.Name, f.Reference.OnDelete)
+		}
+	}
+	return nil
+}
+
 // collectPending registers the capabilities this entity declares that the
-// batch does not lower. The lifecycle sub-facts are tracked separately from
-// the pattern-level pending so a plain chain is not marked pending while a
-// terminal chain is.
+// batch does not lower.
 func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 	for _, p := range ec.Patterns {
 		if !batchPatterns[p] {
@@ -134,12 +183,9 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 		}
 	}
 	if lc := ec.Lifecycle; lc != nil {
-		if lc.TerminalState {
-			l.pend["lifecycle:terminal-rejection"] = true
-		}
-		if len(lc.FieldRules) != 0 {
-			l.pend["lifecycle:field_rules"] = true
-		}
+		// Terminal rejection and field rules are S3a-2 semantics: the guard
+		// and the state rules are projected, so they no longer pend. The CEL
+		// transition guards remain pending (single-runtime rules, D1).
 		for _, tr := range lc.Transitions {
 			if tr.Guard != "" {
 				l.pend["lifecycle:transition-guards"] = true
@@ -216,6 +262,10 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 	if ec.DeleteSemantics == "soft_delete" {
 		out.SoftDelete = true
 		out.DeletedAtColumn = "deleted_at"
+	}
+
+	if ec.HasTree {
+		out.Tree = l.tree(ec)
 	}
 
 	out.ReadShape = l.readShape(ec, in, trimmed)
@@ -379,15 +429,33 @@ func entityLabel(cap *capir.Document, name string) string {
 }
 
 // lowerRelations flattens the declared relation table (collection edges plus
-// reference fields) into the backend's resolved edge list. Pattern-projected
-// master-detail projections (parent_field / line_order_field) stay S3a-2.
-func (l *lowering) lowerRelations(in *capir.EntityInput) {
+// reference fields) into the backend's resolved edge list, then overlays the
+// pattern projections (S3a-2): master-detail's parent_field / line_order_field
+// and delete policy, tree's self hierarchy. An explicit BIR on_delete still
+// wins over a pattern projection (the v1 edgeOnDelete precedence); the pattern
+// policy applies where the author declared none.
+func (l *lowering) lowerRelations(ec *capir.EntityCapabilities, in *capir.EntityInput) {
+	projected := make(map[string]*capir.EntityRelation, len(ec.Relations))
+	for i := range ec.Relations {
+		pr := &ec.Relations[i]
+		projected[pr.Kind+"/"+pr.Name] = pr
+	}
+	// The tree host's hierarchy facts: the parent field the self collection
+	// hangs from and the intermediate-node delete policy.
+	treeParentField, treeDelete := "", ""
+	for i := range ec.Relations {
+		if ec.Relations[i].SelfTree {
+			treeParentField = ec.Relations[i].ParentField
+			treeDelete = ec.Relations[i].DeleteBehavior
+		}
+	}
+
 	for _, r := range in.Relations {
 		col := naming.FKName(in.Entity)
 		if r.Kind == "reference" {
 			col = naming.FKName(r.Target)
 		}
-		l.relations = append(l.relations, tir2.Relation{
+		out := tir2.Relation{
 			Name:     r.Name,
 			From:     in.Entity,
 			To:       r.Target,
@@ -395,13 +463,49 @@ func (l *lowering) lowerRelations(in *capir.EntityInput) {
 			Kind:     r.Kind,
 			Strength: r.Strength,
 			OnDelete: r.EffectiveOnDelete(),
-		})
+		}
+		if pr := projected[r.Kind+"/"+r.Name]; pr != nil {
+			out.ParentField = pr.ParentField
+			out.LineOrderField = pr.LineOrderField
+			out.SelfTree = pr.SelfTree
+			out.DeleteBehavior = pr.DeleteBehavior
+			if r.OnDelete == "" && pr.OnDelete != "" {
+				out.OnDelete = pr.OnDelete
+			}
+		}
+		// The tree parent self-reference carries the mapped FK clause of the
+		// hierarchy's delete policy: restrict and cascade are database
+		// expressible; reparent is runtime-only and leaves the FK clause at
+		// the database default (DeleteBehavior carries the declared policy).
+		if r.Kind == "reference" && r.Name == treeParentField && r.OnDelete == "" &&
+			(treeDelete == "restrict" || treeDelete == "cascade") {
+			out.OnDelete = treeDelete
+		}
+		l.relations = append(l.relations, out)
 	}
 }
 
-// lowerTransition lowers one entity's state machine (plain chains this batch;
-// terminal / field-rule enforcement is S3a-2 — the facts ride along because
-// CapIR already carries them).
+// tree derives the entity's hierarchy carrier from the tree pattern's
+// projection (S3a-2).
+func (l *lowering) tree(ec *capir.EntityCapabilities) *tir2.Tree {
+	out := &tir2.Tree{
+		RootMode:         ec.RootMode,
+		OnDeleteChildren: ec.OnDeleteChildren,
+		MaxDepth:         ec.MaxDepth,
+		QueryIntents:     append([]string(nil), ec.QueryIntents...),
+	}
+	for i := range ec.Relations {
+		if ec.Relations[i].SelfTree {
+			out.ParentField = ec.Relations[i].ParentField
+			break
+		}
+	}
+	return out
+}
+
+// lowerTransition lowers one entity's state machine. The machine facts ride
+// from CapIR; the enforcement side lands on the serving endpoint — the
+// terminal-state deny guard and the per-state write rules (lowerEndpoint).
 func lowerTransition(entity string, lc *capir.Lifecycle) tir2.Transition {
 	out := tir2.Transition{
 		Entity:     entity,

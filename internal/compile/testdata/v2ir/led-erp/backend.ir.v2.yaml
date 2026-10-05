@@ -283,6 +283,14 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      tree:
+        root_mode: forest
+        parent_field: parent
+        on_delete_children: restrict
+        query_intents:
+            - list_roots
+            - list_children
+            - subtree
     - name: Product
       label: 产品
       table: products
@@ -2212,12 +2220,16 @@ relations:
       column: product_category_id
       kind: collection
       strength: lookup
+      parent_field: parent
+      self_tree: true
+      delete_behavior: restrict
     - name: parent
       from: ProductCategory
       to: ProductCategory
       column: product_category_id
       kind: reference
       strength: lookup
+      on_delete: restrict
     - name: quotation_lines
       from: Product
       to: QuotationLine
@@ -2249,6 +2261,8 @@ relations:
       kind: collection
       strength: master_detail
       on_delete: cascade
+      parent_field: quotation
+      line_order_field: seq
     - name: sales_orders
       from: Quotation
       to: SalesOrder
@@ -2281,6 +2295,8 @@ relations:
       kind: collection
       strength: master_detail
       on_delete: cascade
+      parent_field: order
+      line_order_field: seq
     - name: delivery_orders
       from: SalesOrder
       to: DeliveryOrder
@@ -2434,7 +2450,5 @@ pending:
     - pattern:audit-log
     - pattern:document-flow
     - pattern:field-security
-    - pattern:master-detail
     - pattern:ownership
     - pattern:rbac
-    - pattern:tree

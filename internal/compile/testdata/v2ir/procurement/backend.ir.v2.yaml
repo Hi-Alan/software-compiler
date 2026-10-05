@@ -1,0 +1,649 @@
+app:
+    name: procurement
+    title: 采购管理
+entities:
+    - name: Supplier
+      label: 供应商
+      table: suppliers
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: contact
+          column: contact
+          type: string
+          label: 联系人
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: address
+          column: address
+          type: address
+          label: 地址
+          required: true
+        - name: credit_limit
+          column: credit_limit
+          type: money
+          label: 信用额度
+          scale: 2
+          currency: CNY
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: contact
+              column: contact
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: address
+              column: address
+              type: address
+            - name: credit_limit
+              column: credit_limit
+              type: money
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: contact
+              column: contact
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: address
+              column: address
+              type: address
+            - name: credit_limit
+              column: credit_limit
+              type: money
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Product
+      label: 物料
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: sku
+          column: sku
+          type: string
+          label: SKU
+          required: true
+        - name: list_price
+          column: list_price
+          type: money
+          label: 标准价
+          scale: 2
+          currency: CNY
+        - name: stock_level
+          column: stock_level
+          type: quantity
+          label: 库存
+          scale: 2
+          unit: ea
+        - name: safety_stock
+          column: safety_stock
+          type: decimal
+          label: 安全库存
+          scale: 2
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sku
+              column: sku
+              type: string
+            - name: list_price
+              column: list_price
+              type: money
+            - name: stock_level
+              column: stock_level
+              type: quantity
+            - name: safety_stock
+              column: safety_stock
+              type: decimal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sku
+              column: sku
+              type: string
+            - name: list_price
+              column: list_price
+              type: money
+            - name: stock_level
+              column: stock_level
+              type: quantity
+            - name: safety_stock
+              column: safety_stock
+              type: decimal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: PurchaseOrder
+      label: 采购订单
+      table: purchase_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: order_number
+          column: order_number
+          type: string
+          label: 订单号
+          required: true
+        - name: supplier
+          column: supplier_id
+          type: reference
+          label: 供应商
+          required: true
+          ref:
+            entity: Supplier
+            table: suppliers
+            column: supplier_id
+            strength: lookup
+        - name: order_total
+          column: order_total
+          type: money
+          label: 订单总额
+          scale: 2
+          currency: CNY
+        - name: delivery_address
+          column: delivery_address
+          type: address
+          label: 收货地址
+        - name: state
+          column: state
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - confirmed
+            - received
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_number
+              column: order_number
+              type: string
+            - name: supplier
+              column: supplier_id
+              type: reference
+            - name: order_total
+              column: order_total
+              type: money
+            - name: delivery_address
+              column: delivery_address
+              type: address
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_number
+              column: order_number
+              type: string
+            - name: supplier
+              column: supplier_id
+              type: reference
+            - name: order_total
+              column: order_total
+              type: money
+            - name: delivery_address
+              column: delivery_address
+              type: address
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: PurchaseOrderLine
+      label: 采购明细
+      table: purchase_order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: purchase_order
+          column: purchase_order_id
+          type: reference
+          label: 采购订单
+          required: true
+          ref:
+            entity: PurchaseOrder
+            table: purchase_orders
+            column: purchase_order_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 物料
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: qty
+          column: qty
+          type: quantity
+          label: 数量
+          required: true
+          scale: 2
+          unit: ea
+        - name: unit_price
+          column: unit_price
+          type: money
+          label: 单价
+          required: true
+          scale: 2
+          currency: CNY
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: purchase_order
+              column: purchase_order_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: quantity
+            - name: unit_price
+              column: unit_price
+              type: money
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: purchase_order
+              column: purchase_order_id
+              type: reference
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: quantity
+            - name: unit_price
+              column: unit_price
+              type: money
+            - name: seq
+              column: seq
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Supplier
+      style: rest_resource
+      path: suppliers
+      parameter: supplier
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - contact
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: contact
+              constraints:
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: contact
+              constraints:
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+      pagination:
+        mode: page
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - sku
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+      pagination:
+        mode: page
+    - resource: PurchaseOrder
+      style: rest_resource
+      path: purchase_orders
+      parameter: purchase_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: order_number
+      search_fields:
+        - order_number
+        - state
+      validation:
+        create:
+            - field: order_number
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: supplier
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: suppliers
+                  column: id
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - received
+        update:
+            - field: order_number
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: supplier
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: suppliers
+                  column: id
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - confirmed
+                    - received
+      pagination:
+        mode: page
+      transitions: true
+    - resource: PurchaseOrderLine
+      style: rest_resource
+      path: purchase_order_lines
+      parameter: purchase_order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: purchase_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: purchase_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: purchase_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: purchase_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: seq
+              constraints:
+                - kind: integer
+      pagination:
+        mode: page
+relations:
+    - name: orders
+      from: Supplier
+      to: PurchaseOrder
+      column: supplier_id
+      kind: collection
+      strength: lookup
+    - name: purchase_order_lines
+      from: Product
+      to: PurchaseOrderLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: lines
+      from: PurchaseOrder
+      to: PurchaseOrderLine
+      column: purchase_order_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: purchase_order
+      line_order_field: seq
+    - name: supplier
+      from: PurchaseOrder
+      to: Supplier
+      column: supplier_id
+      kind: reference
+      strength: lookup
+    - name: purchase_order
+      from: PurchaseOrderLine
+      to: PurchaseOrder
+      column: purchase_order_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: PurchaseOrderLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+transitions:
+    - entity: PurchaseOrder
+      field: state
+      initial: draft
+      states:
+        - draft
+        - confirmed
+        - received
+      rules:
+        - from: draft
+          to: confirmed
+          action: confirm
+        - from: confirmed
+          to: received
+          action: receive
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4
+    - field-types:composite

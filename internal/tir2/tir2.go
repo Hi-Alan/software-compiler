@@ -27,15 +27,18 @@
 // sc-mini's, not language spellings. CapIR never carries them (hard input
 // contract constraint); tir2 is the first layer where they exist.
 //
-// STATUS (S3a-1): the crud / lookup / lifecycle / crud-behaviors(soft_delete)
+// STATUS (S3a-2): the crud / lookup / lifecycle / crud-behaviors(soft_delete)
 // batch populates the storage, endpoint, transition, page and menu carriers and
-// locks the first v2 IR goldens (backend.ir.v2.yaml / frontend.ir.v2.yaml).
-// Still unpopulated by design: Guard (D1's structured-predicate carrier lands
-// with the first batch that lowers a rule needing more than one runtime —
-// S3-0-decisions §2.1), detail/dashboard page kinds and form mode (constraint
-// 4: their producer — DP L1 detail views — does not exist yet), and the
-// capability carriers of later batches (each lands with its batch, README §4
-// discipline 5).
+// locks the first v2 IR goldens (backend.ir.v2.yaml / frontend.ir.v2.yaml);
+// S3a-2 adds the relation completions (master-detail projections, tree
+// hierarchy), the terminal-state deny guard (Endpoint.Guards) and the
+// lifecycle field-rule enforcement (Endpoint.StateRules,
+// PageLifecycle.FieldRules — GAP-006 closed on the v2 side).
+// Still unpopulated by design: CEL transition guards (single-runtime rules
+// stay in their CEL carriers per D1), detail/dashboard page kinds and form
+// mode (constraint 4: their producer — DP L1 detail views — does not exist
+// yet), and the capability carriers of later batches (each lands with its
+// batch, README §4 discipline 5).
 package tir2
 
 // Backend is the server-shaped v2 target IR.
@@ -54,20 +57,14 @@ type Backend struct {
 	// Relations are the resolved edges: both the BIR-declared edges (input
 	// contract) and the pattern-projected ones (CapIR EntityRelations).
 	Relations []Relation `yaml:"relations"`
-	// Transitions are the state machines the server enforces. The S3a-1 batch
-	// fills them for plain chains (v1-equivalent: independent transition
-	// routes + the direct-state-update rejection — S3-0 §10.4 / V6). Terminal
-	// rejection and field-rule enforcement are S3a-2 (GAP-006); the facts are
-	// carried from CapIR already, the enforcement semantics land with their
-	// batch.
+	// Transitions are the state machines the server enforces. S3a-1 filled
+	// them for plain chains (v1-equivalent: independent transition routes +
+	// the direct-state-update rejection — S3-0 §10.4 / V6); S3a-2 completes
+	// the enforcement side: terminal states deny update/delete through the
+	// serving endpoint's Guards, and the field rules narrow the update
+	// contract through the endpoint's StateRules (GAP-006 closed on the v2
+	// side).
 	Transitions []Transition `yaml:"transitions,omitempty"`
-	// Guards will carry structured closed-set predicates for rules that must
-	// compile to more than one runtime (S3-0-decisions D1). S3a-1's D1
-	// inventory (S3a-1 report §D1) found no such rule in this batch's product
-	// surface — every frontend-visible constraint already travels as the
-	// structured validation constraint set — so the carrier stays empty and
-	// lands with the first batch that lowers one.
-	Guards []Guard `yaml:"guards,omitempty"`
 	// Pending lists, deterministically sorted and deduplicated, the
 	// capabilities an input declared that this batch's lowering did not lower
 	// (e.g. "pattern:tree"), plus the pipeline stages not wired into v2 yet
@@ -114,6 +111,34 @@ type Entity struct {
 	// default and needs no marker.
 	SoftDelete      bool   `yaml:"soft_delete,omitempty"`
 	DeletedAtColumn string `yaml:"deleted_at_column,omitempty"`
+	// Tree is the self-referential hierarchy (CapIR tree pattern, S3a-2).
+	// Nil when the entity is not a tree host.
+	Tree *Tree `yaml:"tree,omitempty"`
+}
+
+// Tree is one entity's self-referential hierarchy (S3a-2). Sources: CapIR
+// HasTree/RootMode/OnDeleteChildren/MaxDepth/QueryIntents plus the self
+// collection edge's ParentField. The parent self-reference FK and the
+// children collection edge on Backend.Relations carry the physical side
+// (self_tree marker, mapped on_delete).
+type Tree struct {
+	// RootMode is forest | single_root (the closed set is owned by the tree
+	// pattern's param validation; both values are pattern-projected, not
+	// input-injected, so they are golden-locked rather than registered —
+	// same blind-spot family as Page.Kind, S3a-1 report §6.2).
+	RootMode string `yaml:"root_mode"`
+	// ParentField names the self reference the hierarchy hangs from.
+	ParentField string `yaml:"parent_field"`
+	// OnDeleteChildren is the declared intermediate-node delete policy:
+	// restrict | cascade | reparent (verbatim; the FK-mapped clause lives on
+	// the relation edges).
+	OnDeleteChildren string `yaml:"on_delete_children"`
+	// MaxDepth is the declared depth bound; nil = unbounded.
+	MaxDepth *int64 `yaml:"max_depth,omitempty"`
+	// QueryIntents are the traversal intents the target must implement
+	// (list_roots / list_children / subtree / path_to_root / ancestors),
+	// derived by the tree pattern from the root mode.
+	QueryIntents []string `yaml:"query_intents"`
 }
 
 // CatalogMeta is the resolved lookup-catalog metadata of an entity. Sources:
@@ -305,6 +330,49 @@ type Endpoint struct {
 	// (v1 shape: an independent POST …/transitions/{action}); the machine
 	// itself is the Backend.Transitions entry of the endpoint's resource.
 	Transitions bool `yaml:"transitions,omitempty"`
+	// Guards are the structured closed-set predicates gating this endpoint's
+	// actions (S3a-2). They are D1's multi-runtime side: one declaration the
+	// target compiles into every runtime that must enforce it (server guard;
+	// client disabled state). CEL rules stay in Constraints — a Guard is
+	// exactly the rule that must never degrade to a string.
+	Guards []Guard `yaml:"guards,omitempty"`
+	// StateRules narrow the update contract per lifecycle state (S3a-2, CapIR
+	// Lifecycle.FieldRules): in State, the write set is Editable when the
+	// state declares one, and Required must be non-empty. Sorted by state for
+	// determinism. The machine-side declaration remains on
+	// Backend.Transitions.FieldRules; this is the enforcement slice the
+	// form-request carrier renders, derived from the same CapIR map in the
+	// same pass (single source, no drift).
+	StateRules []StateRule `yaml:"state_rules,omitempty"`
+}
+
+// Guard is one structured closed-set predicate over endpoint actions
+// (S3a-2). Kind is a closed set whose first live value is
+// terminal_state_deny: the lifecycle's terminal states deny the guarded
+// actions by default (patterns/registry/lifecycle.yaml
+// terminal_states_deny_update_delete_by_default — GAP-006's v2 closure).
+// The set is not registered with the closed-set coverage mechanism yet: it
+// has a single live value, and the mechanism needs at least two
+// (Pagination.Mode precedent, S3a-1 report §6.2).
+type Guard struct {
+	// Kind selects the structural guard family.
+	Kind string `yaml:"kind"`
+	// Actions are the endpoint actions the guard gates (e.g. update, delete).
+	Actions []string `yaml:"actions"`
+	// StateField / States name the lifecycle state field and the state set
+	// the guard tests membership in.
+	StateField string   `yaml:"state_field,omitempty"`
+	States     []string `yaml:"states,omitempty"`
+}
+
+// StateRule is one lifecycle state's write-path narrowing of the update
+// contract (S3a-2). Editable lists the fields accepted in the state when it
+// declares an editable set (absent = no narrowing); Required must be
+// non-empty in the state.
+type StateRule struct {
+	State    string   `yaml:"state"`
+	Editable []string `yaml:"editable,omitempty"`
+	Required []string `yaml:"required,omitempty"`
 }
 
 // EndpointValidation holds the create/update constraint sets.
@@ -404,6 +472,14 @@ type Relation struct {
 	// ParentField / LineOrderField are the master-detail pattern projections.
 	ParentField    string `yaml:"parent_field,omitempty"`
 	LineOrderField string `yaml:"line_order_field,omitempty"`
+	// SelfTree marks the self-referential collection edge a tree host hangs
+	// its hierarchy from (S3a-2; CapIR EntityRelation.SelfTree).
+	SelfTree bool `yaml:"self_tree,omitempty"`
+	// DeleteBehavior is the tree pattern's on_delete_children policy
+	// (restrict | cascade | reparent) on the self collection edge, verbatim.
+	// restrict and cascade also map onto the paired parent reference's
+	// OnDelete; reparent is runtime-only and leaves the FK clause empty.
+	DeleteBehavior string `yaml:"delete_behavior,omitempty"`
 }
 
 // Transition is one state machine the target enforces. Sources: CapIR
@@ -435,20 +511,6 @@ type TransitionRule struct {
 type LifecycleStateFieldRules struct {
 	Editable []string `yaml:"editable,omitempty"`
 	Required []string `yaml:"required,omitempty"`
-}
-
-// Guard is a placeholder for the structured closed-set predicate carrier
-// (S3-0-decisions D1): one declaration, compiled into every runtime that must
-// evaluate it (frontend disabled state, SQL, backend guard). Its concrete
-// shape lands with the first lowering batch that projects it — defined now
-// only as the mount point so the Backend/Guards field is not a dead end.
-type Guard struct {
-	// Name / Entity locate the rule; Kind selects the closed-set predicate
-	// family; Message is the author-facing text.
-	Name    string `yaml:"name"`
-	Entity  string `yaml:"entity"`
-	Kind    string `yaml:"kind"`
-	Message string `yaml:"message,omitempty"`
 }
 
 // Frontend is the client-shaped v2 target IR. Sources: CapIR pages/menus/APIs
@@ -496,10 +558,13 @@ type Page struct {
 }
 
 // PageLifecycle is the client-side slice of an entity's state machine.
-// Sources: CapIR Lifecycle (field, transitions).
+// Sources: CapIR Lifecycle (field, transitions, field rules). FieldRules is
+// the per-state form-narrowing slice (S3a-2): the target disables fields
+// outside the state's editable set and marks its required fields.
 type PageLifecycle struct {
-	Field       string           `yaml:"field"`
-	Transitions []TransitionRule `yaml:"transitions"`
+	Field       string                              `yaml:"field"`
+	Transitions []TransitionRule                    `yaml:"transitions"`
+	FieldRules  map[string]LifecycleStateFieldRules `yaml:"field_rules,omitempty"`
 }
 
 // PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys.

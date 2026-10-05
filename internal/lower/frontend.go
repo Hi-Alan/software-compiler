@@ -89,6 +89,19 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 					From: tr.From, To: tr.To, Action: tr.Action,
 				})
 			}
+			// The per-state form-narrowing slice (S3a-2): the target disables
+			// fields outside the state's editable set and marks its required
+			// fields. yaml.v3 sorts map keys on encode, so the map stays
+			// deterministic in the artifacts.
+			if len(lc.FieldRules) != 0 {
+				pl.FieldRules = make(map[string]tir2.LifecycleStateFieldRules, len(lc.FieldRules))
+				for state, rules := range lc.FieldRules {
+					pl.FieldRules[state] = tir2.LifecycleStateFieldRules{
+						Editable: append([]string(nil), rules.Editable...),
+						Required: append([]string(nil), rules.Required...),
+					}
+				}
+			}
 			out.Lifecycle = pl
 		}
 	}
