@@ -274,6 +274,31 @@ func (p *Projection) CroppedSet(entity string) map[string]bool {
 	return cropped
 }
 
+// WriteRejectedFields returns, for one entity, the fields a write request must
+// not carry: submitting one is refused rather than silently discarded.
+//
+// It is the crop set, and it is asked as a separate question rather than read
+// off CroppedSet at the call site because the two answer different halves of
+// one contract. CroppedSet answers "may this field appear in a response";
+// this answers "may a client set it". Today the answers coincide — a field
+// outside the resource shape is outside the model's fillable list, so a
+// validated value can never reach a column — but only because the resource
+// shape is what the write surface is derived from. Keeping the write rule here
+// means the day a field becomes writable without being readable (field-security
+// `write_only`, ADR-0001 §D-dp-10 V1), this is the one place that has to learn
+// the difference, rather than every consumer re-deriving "cropped implies
+// unwritable" for itself.
+//
+// The rule is field-security's own 「不可reader不可write」 invariant (writable ⊆
+// readable, PAT-INV-001) applied to a field the declaration does not admit at
+// all: a field no declared role may read cannot have a permitted writer, and a
+// value that no response could ever carry is not stored under a promise it will
+// never be kept under. It reads the same authorization input as CroppedSet
+// rather than re-judging it, so the read side and the write side cannot drift.
+func (p *Projection) WriteRejectedFields(entity string) map[string]bool {
+	return p.CroppedSet(entity)
+}
+
 // RuntimeAuthorizations returns, for one entity, the fields that stay in the
 // resource shape subject to per-subject runtime filtering, mapped to the roles
 // that may read them. Lower copies this onto the target Resource so the

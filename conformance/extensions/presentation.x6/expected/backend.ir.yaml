@@ -116,8 +116,7 @@ endpoints:
                 element: Entity.Customer.Field.tier
             - field: ssn
               constraints:
-                - kind: string
-                  max: 255
+                - kind: prohibited
               source:
                 element: Entity.Customer.Field.ssn
         update:
@@ -138,8 +137,7 @@ endpoints:
                 element: Entity.Customer.Field.tier
             - field: ssn
               constraints:
-                - kind: string
-                  max: 255
+                - kind: prohibited
               source:
                 element: Entity.Customer.Field.ssn
       source:

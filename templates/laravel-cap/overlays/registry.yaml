@@ -38,3 +38,4 @@ constraints:
   conditional_required: constraints/conditional_required.rule.jet
   numeric: constraints/numeric.rule.jet
   unique: constraints/unique.rule.jet
+  prohibited: constraints/prohibited.rule.jet

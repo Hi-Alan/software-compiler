@@ -1,6 +1,7 @@
 package projection
 
 import (
+	"sort"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
@@ -446,5 +447,128 @@ func entityNames(p *Projection) []string {
 	for _, ep := range p.Entities {
 		out = append(out, ep.Entity)
 	}
+	return out
+}
+
+// 写路径的拒绝集必须与裁剪集同源，但作为独立的问题回答：前者答「客户端可否
+// 设置」，后者答「该字段可否出现在响应里」。今天两者重合，是因为资源形状
+// 派生自写入面；`write_only` 落地后才会分叉。
+func TestWriteRejectedFieldsMatchesCroppedSet(t *testing.T) {
+	tests := []struct {
+		name      string
+		grants    Grants
+		roleTable RoleTables
+		entity    string
+		want      []string
+	}{
+		{
+			// 「不可读者不可写」：无角色可读 ⇒ 无角色可写。
+			name:      "无任何已知角色可读 ⇒ 拒绝写入",
+			grants:    Grants{"Customer": {"ssn": {ReadableBy: []string{"ghost"}}}},
+			roleTable: RoleTables{"Customer": {"sales"}},
+			entity:    "Customer",
+			want:      []string{"ssn"},
+		},
+		{
+			// 反向：受限不等于不可写。授权角色可读 ⇒ 仍可写，否则修复就把
+			// 授权层变成了全面拒绝。
+			name:      "有声明角色可读 ⇒ 不拒绝写入",
+			grants:    Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}},
+			roleTable: RoleTables{"Customer": {"finance"}},
+			entity:    "Customer",
+			want:      nil,
+		},
+		{
+			// 无角色表 =编译器看不见运行时角色词汇（D2 Unknown）。读侧照样裁，
+			// 写侧必须同步：裁掉意味着该值无处可读，存下来只会消失。
+			name:   "无角色表（Unknown）⇒ 与读侧一致仍拒绝写入",
+			grants: Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}},
+			entity: "Customer",
+			want:   []string{"ssn"},
+		},
+		{
+			name:      "未列入 field-security 的字段不受影响",
+			grants:    Grants{"Customer": {"ssn": {ReadableBy: []string{"ghost"}}}},
+			roleTable: RoleTables{"Customer": {"sales"}},
+			entity:    "Vendor",
+			want:      nil,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := NewProjection(Authorization{Grants: tt.grants, RoleTables: tt.roleTable})
+			got := p.WriteRejectedFields(tt.entity)
+			if len(got) != len(tt.want) {
+				t.Fatalf("WriteRejectedFields(%q) = %v, want %v", tt.entity, keysOf(got), tt.want)
+			}
+			for _, f := range tt.want {
+				if !got[f] {
+					t.Fatalf("WriteRejectedFields(%q) missing %q, got %v", tt.entity, f, keysOf(got))
+				}
+			}
+		})
+	}
+}
+
+// DRY 约束的可执行形式：读侧与写侧的判断读同一份授权输入，两条路径不可能
+// 各自漂移成不同答案。若有人把 WriteRejectedFields 改写成自己遍历 grants，
+// 这个测试仍然绿—— 所以它守的是「今天必须一致」，不是「必须共用同一函数」。
+func TestWriteRejectedFieldsEqualsCroppedSetAcrossVerdicts(t *testing.T) {
+	cases := []Authorization{
+		{Grants: Grants{"E": {"a": {ReadableBy: []string{"ghost"}}}}, RoleTables: RoleTables{"E": {"sales"}}},
+		{Grants: Grants{"E": {"b": {ReadableBy: []string{"r1"}}}}, RoleTables: RoleTables{"E": {"r1"}}},
+		{Grants: Grants{"E": {"c": {ReadableBy: []string{"r1"}}}}, RoleTables: nil},
+		{Grants: Grants{"E": {"d": {ReadableBy: []string{"ghost1", "ghost2"}}}}, RoleTables: RoleTables{"E": {"ghost2"}}},
+		{Grants: Grants{"E": {"e": {ReadableBy: nil}}}, RoleTables: RoleTables{"E": {"r1"}}},
+		{Grants: nil, RoleTables: RoleTables{"E": {"r1"}}},
+	}
+	for _, auth := range cases {
+		p := NewProjection(auth)
+		cropped := p.CroppedSet("E")
+		rejected := p.WriteRejectedFields("E")
+		if len(cropped) != len(rejected) {
+			t.Fatalf("cropped %v but write-rejected %v for %+v", keysOf(cropped), keysOf(rejected), auth.Grants)
+		}
+		for f := range cropped {
+			if !rejected[f] {
+				t.Fatalf("field %q cropped but writable for %+v", f, auth.Grants)
+			}
+		}
+	}
+}
+
+func TestWriteRejectedFieldsNilProjection(t *testing.T) {
+	var p *Projection
+	if got := p.WriteRejectedFields("E"); got != nil {
+		t.Fatalf("nil projection = %v, want nil", keysOf(got))
+	}
+}
+
+// writable_by-only 必须既不被裁也不被拒绝写入。这条走AuthorizationFromCapIR
+// 而不是手搓Grants：D1 的过滤（仅 WritableBy 的 grant 不算受限）发生在那个
+// 桥接函数里，手搓的 Grants 跳过了它，测到的就不是编译器的真实路径。
+func TestWriteRejectedFieldsWritableOnlyIsWritable(t *testing.T) {
+	auth := AuthorizationFromCapIR([]capir.EntityCapabilities{{
+		Entity: "Customer",
+		FieldGrants: []capir.FieldGrant{
+			{Field: "cost_price", WritableBy: []string{"finance"}},
+		},
+		Permissions: &capir.PermissionPolicy{Roles: []capir.RoleGrant{{Role: "finance"}}},
+	}})
+	p := NewProjection(auth)
+	if got := p.WriteRejectedFields("Customer"); len(got) != 0 {
+		t.Fatalf("writable_by-only field must stay writable, got rejected %v", keysOf(got))
+	}
+	if got := p.CroppedSet("Customer"); len(got) != 0 {
+		t.Fatalf("writable_by-only field must not be cropped, got %v", keysOf(got))
+	}
+}
+
+func keysOf(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
 	return out
 }

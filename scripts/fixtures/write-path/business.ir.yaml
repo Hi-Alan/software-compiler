@@ -1,0 +1,47 @@
+version: "0.2"
+app:
+  name: wpacc
+  title: Write Path Acceptance
+
+entities:
+  # ssn 的 readable_by 是 [finance]，而本实体声明的角色只有 sales ——
+  # 交集为空，D2 判定 Unreachable ⇒ ssn 被静态裁出资源形状。
+  #
+  # 这是本验收与 P2 夹具的关键差别：P2 的 Customer 声明了 finance，于是 ssn
+  # 留在形状里、由运行时 SRA 过滤，写入面完好因而从未暴露过写路径缺陷。
+  # 一个「已知但被裁」的字段才是缺陷的触发条件。
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: ssn, type: string, label: 身份证号 }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: ssn, readable_by: [finance] }
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions: {read: standard, create: standard, update: standard}
+
+  # counterpart 实体：readable_by 命中已声明角色 ⇒ ssn 留在形状里，
+  # 由运行时过滤。它必须仍然可写，否则修复就成了全面拒绝。
+  - name: Vendor
+    label: 供应商
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: tax_id, type: string, label: 税号 }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: tax_id, readable_by: [sales] }
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions: {read: standard, create: standard, update: standard}

@@ -54,11 +54,11 @@ func TestPresentationExtensionSuite(t *testing.T) {
 	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
 		t.Fatalf("unexpected extensions: %v", report.Extensions)
 	}
-	// 49 core + 25 extension. The count alone would accept a suite that grew by
+	// 49 core + 27 extension. The count alone would accept a suite that grew by
 	// four checks in place of the four the D2 acceptance matrix requires, so the
 	// case IDs are pinned by name below.
-	if len(report.Checks) != 74 {
-		t.Fatalf("expected 49 core + 25 extension checks, got %d", len(report.Checks))
+	if len(report.Checks) != 76 {
+		t.Fatalf("expected 49 core + 27 extension checks, got %d", len(report.Checks))
 	}
 	// The four rows of the S1-P2 acceptance matrix (docs/planning/integrate-sc-mini/
 	// tasks/S1-dp-two-layer.md). Two are negative cases and two are positive: the
@@ -78,6 +78,14 @@ func TestPresentationExtensionSuite(t *testing.T) {
 		"x6.positive_patch.data_projection.p3_cropped_field_absent_from_page_surface",
 		"x6.positive_patch.data_projection.p3_runtime_filtered_field_stays_on_page",
 		"x6.positive_patch.data_projection.p3_l2_read_keys_and_view_modes",
+		// The two write-path cases, a matched pair for the same reason. The
+		// first says a field cropped from the resource shape must be refused on
+		// write; the second says a field kept with runtime filtering must stay
+		// writable. Pinning only the first would accept a compiler that
+		// prohibited every restricted field — fail-closed turned into blanket
+		// denial, which satisfies the first case and makes the API unusable.
+		"x6.positive_patch.data_projection.write_path_rejects_cropped_field",
+		"x6.positive_patch.data_projection.write_path_keeps_authorized_field_writable",
 	} {
 		if !slices.Contains(report.Checks, id) {
 			t.Errorf("acceptance matrix case %q did not run", id)

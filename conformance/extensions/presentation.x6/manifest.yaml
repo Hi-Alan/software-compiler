@@ -323,4 +323,73 @@ tests:
       customer.form.default: get
       customer.form.level: get
 
+  - id: data_projection.write_path_rejects_cropped_field
+    type: positive_patch
+    status: pass
+    description: >
+      The write half of authorization. The base entity declares field-security on
+      ssn and no rbac role table, so D2 cannot find a declared role that may
+      read it and the field is statically cropped. A cropped field is absent from
+      the resource shape, and the model's fillable list is derived from that
+      shape — so before this case, validation still accepted ssn, the POST
+      returned success, and the value was dropped at insert with nothing to tell
+      the client. expect_write_rejected_fields requires `prohibited` on both
+      create and update, which turns the silent loss into a 422 the client can
+      see.
+
+      This is the case the defect needed and did not have: every assertion that
+      existed until now described the read shape or the page surface, so a
+      compiler could crop the field correctly and still accept the write.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: sales
+                actions: {read: standard, create: standard}
+    absent_codes: [PRES-PROJ-008, PRES-PROJ-001]
+    absent_resource_fields:
+      Customer: [ssn]
+    expect_write_rejected_fields:
+      Customer: [ssn]
+
+  - id: data_projection.write_path_keeps_authorized_field_writable
+    type: positive_patch
+    status: pass
+    description: >
+      The counterpart that stops the fix from over-reaching. Here readable_by
+      names a role the rbac table declares, so D2 keeps ssn in the resource
+      shape and delegates the per-subject decision to the runtime filter. Being
+      restricted is not the same as being unwritable: a field an authorized role
+      may read must stay writable, or the fix has turned an authorization layer
+      into a blanket denial and the API no longer does CRUD on the field it
+      exists to protect.
+
+      absent_write_rejected_fields is the assertion that would catch it. A
+      presence-only check would be satisfied by a compiler that prohibited every
+      restricted field, which passes the case above perfectly and makes the
+      resource read-only.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: finance
+                actions: {read: standard, create: standard}
+    expect_codes: [PRES-PROJ-008]
+    expect_resource_fields:
+      Customer: [ssn]
+    expect_field_authorizations:
+      Customer: [ssn]
+    absent_write_rejected_fields:
+      Customer: [ssn, name, tier]
+
 excluded: []

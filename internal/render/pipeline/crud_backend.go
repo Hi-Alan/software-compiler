@@ -319,18 +319,28 @@ func composeFieldRules(
 ) (string, error) {
 	keys := make([]string, 0, len(cs))
 	hasRequired := false
+	hasProhibited := false
 	for _, c := range cs {
 		keys = append(keys, c.Kind)
 		if c.Kind == "required" {
 			hasRequired = true
+		}
+		if c.Kind == "prohibited" {
+			hasProhibited = true
 		}
 	}
 	if err := reg.Preflight("constraints", keys); err != nil {
 		return "", err
 	}
 
+	// `nullable` is prepended to every optional field so an absent key passes.
+	// On a prohibited field it is not merely redundant but contradictory: the
+	// rule set would read "this key may be null" next to "this key must not be
+	// present", and the second half is the one that decides the outcome. The
+	// absence of the key is what `prohibited` wants, so nothing has to be
+	// prepended for it.
 	var parts []string
-	if !hasRequired {
+	if !hasRequired && !hasProhibited {
 		parts = append(parts, "'nullable'")
 	}
 	for _, c := range cs {

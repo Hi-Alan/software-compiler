@@ -123,7 +123,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 				Actions:      append([]string{}, ep.Actions...),
 				Search:       searchField,
 				SearchFields: searchFields,
-				Validation:   buildValidation(e, enr, entityByName, unitTables),
+				Validation:   buildValidation(e, enr, entityByName, unitTables, dp.WriteRejectedFields(ec.Entity)),
 				Source:       trace.EntityElement(e.Name),
 			}
 			out.Computed = projectExpressionRules(ec.Computed)
@@ -517,13 +517,31 @@ func runtimeFieldAuthorizations(entity string, runtimeAuth map[string][]string, 
 	return out
 }
 
-func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity, unitTables bir.UnitTable) tir.EndpointValidation {
+func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity, unitTables bir.UnitTable, writeRejected map[string]bool) tir.EndpointValidation {
 	var create, update []tir.FieldConstraints
 	// revealConstraints maps a reveal field to its conditional-required
 	// constraints, triggered when the sibling reference selects a sentinel row.
 	revealConstraints := map[string][]tir.Constraint{}
 	for _, f := range e.Fields {
 		if f.Computed != "" || f.Type == "principal" {
+			continue
+		}
+		// A field the authorization does not admit is cropped out of the
+		// resource shape, and the model's fillable list is derived from that
+		// shape — so a value submitted for it passes validation and then
+		// vanishes at insert, with the request reporting success. Emitting the
+		// ordinary rules for such a field is what makes that possible: the rule
+		// says the value is acceptable while the model says it is not
+		// acceptable. `prohibited` closes the contradiction in the only
+		// direction that cannot lose data — the request is refused and the
+		// client is told, rather than the value being accepted and dropped.
+		//
+		// Which fields those are is DP's answer, not this pass's: see
+		// Projection.WriteRejectedFields.
+		if writeRejected[f.Name] {
+			c := []tir.Constraint{{Kind: "prohibited"}}
+			create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
+			update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: c, Source: trace.FieldElement(e.Name, f.Name)})
 			continue
 		}
 		if isComposite(f.Type) {

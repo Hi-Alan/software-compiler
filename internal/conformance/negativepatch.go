@@ -92,6 +92,24 @@ type manifestTest struct {
 	// ExpectProjectionViewModes maps a view id to the mode its ProjectedView
 	// must record. An empty mode would drop the view out of both S3a key sets.
 	ExpectProjectionViewModes map[string]string `yaml:"expect_projection_view_modes"`
+	// ExpectWriteRejectedFields maps an entity to the field names whose write
+	// validation must carry the `prohibited` rule.
+	//
+	// It exists because the read half of authorization has its own assertions
+	// and the write half had none: a field cropped out of the resource shape
+	// was still accepted by validation, so a POST carrying it returned success
+	// and the value never reached a column. Nothing asserted the write rule, so
+	// nothing noticed.
+	//
+	// It is stated per entity rather than per resource because that is the level
+	// authorization is judged at — the same level AbsentResourceFields uses, so
+	// a case can assert both halves of one field from one declaration.
+	ExpectWriteRejectedFields map[string][]string `yaml:"expect_write_rejected_fields"`
+	// AbsentWriteRejectedFields is its mirror: fields whose write validation must
+	// NOT be prohibited. Without it, a compiler that prohibited every field
+	// would satisfy the assertion above while making the API unusable — the
+	// over-reach that a fail-closed fix invites.
+	AbsentWriteRejectedFields map[string][]string `yaml:"absent_write_rejected_fields"`
 }
 
 type extensionManifest struct {
@@ -143,6 +161,8 @@ type positivePatchCase struct {
 	absentFrontendMentions    []string
 	expectEntityReadKeys      map[string][]string
 	expectViewModes           map[string]string
+	expectWriteRejectedFields map[string][]string
+	absentWriteRejectedFields map[string][]string
 }
 
 // RunPositivePatchCases executes every `positive_patch` entry in the manifest at
@@ -196,7 +216,9 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			len(entry.ExpectFieldAuthorizations) == 0 && len(entry.AbsentFieldAuthorizations) == 0 &&
 			len(entry.ExpectPageColumns) == 0 && len(entry.AbsentPageColumns) == 0 &&
 			len(entry.AbsentFrontendMentions) == 0 && len(entry.ExpectEntityReadKeys) == 0 &&
-			len(entry.ExpectProjectionViewModes) == 0 {
+			len(entry.ExpectProjectionViewModes) == 0 &&
+			len(entry.ExpectWriteRejectedFields) == 0 &&
+			len(entry.AbsentWriteRejectedFields) == 0 {
 			return nil, fmt.Errorf("positive_patch %q declares no assertion", entry.ID)
 		}
 		cases = append(cases, positivePatchCase{
@@ -214,6 +236,8 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			absentFrontendMentions:    entry.AbsentFrontendMentions,
 			expectEntityReadKeys:      entry.ExpectEntityReadKeys,
 			expectViewModes:           entry.ExpectProjectionViewModes,
+			expectWriteRejectedFields: entry.ExpectWriteRejectedFields,
+			absentWriteRejectedFields: entry.AbsentWriteRejectedFields,
 		})
 	}
 	return cases, nil
@@ -267,6 +291,9 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 		return fmt.Errorf("positive case produced no Data Projection")
 	}
 	if err := assertResourceShape(tc, result.Backend); err != nil {
+		return err
+	}
+	if err := assertWriteRejection(tc, result.Backend); err != nil {
 		return err
 	}
 	if err := assertPageSurface(tc, result.Frontend); err != nil {
@@ -579,6 +606,106 @@ func sortedNames[V any](m map[string]V) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// assertWriteRejection checks the write half of authorization: a field the
+// declaration does not admit must carry `prohibited` in every write rule set,
+// and a field it does admit must not.
+//
+// Both directions are required, and neither is implied by the read-side
+// assertions. "Cropped out of the resource shape" is asserted elsewhere and
+// says nothing about what validation accepts — which is exactly the gap: the
+// shape said no, the rule said yes, the request succeeded, and the value was
+// dropped at insert. Conversely, a compiler that prohibited every restricted
+// field would satisfy a presence-only check and leave the authorized role unable
+// to write a field it is entitled to, so the mirror stops the fix from
+// over-reaching into an unusable API.
+//
+// It reads the create and update rule sets of every endpoint of the entity. An
+// entity with no endpoint carrying a given action has no rule set to assert on,
+// which is reported rather than skipped: an assertion that silently passes
+// because there was nothing to look at is the vacuous pass this suite keeps
+// running into.
+func assertWriteRejection(tc positivePatchCase, backend *tir.BackendIR) error {
+	if len(tc.expectWriteRejectedFields) == 0 && len(tc.absentWriteRejectedFields) == 0 {
+		return nil
+	}
+	// prohibited per entity per action, so a field prohibited on create but not
+	// on update is distinguishable from one prohibited on neither.
+	prohibited := map[string]map[string]map[string]bool{}
+	endpoints := map[string]map[string]bool{}
+	for _, ep := range backend.Endpoints {
+		entity := endpointEntity(ep)
+		if entity == "" {
+			continue
+		}
+		if endpoints[entity] == nil {
+			endpoints[entity] = map[string]bool{}
+			prohibited[entity] = map[string]map[string]bool{}
+		}
+		// An endpoint carries every action's rules at once, so presence is per
+		// action rather than per endpoint.
+		for _, action := range ep.Actions {
+			endpoints[entity][action] = true
+		}
+		for action, rules := range map[string][]tir.FieldConstraints{
+			"create": ep.Validation.Create,
+			"update": ep.Validation.Update,
+		} {
+			if prohibited[entity][action] == nil {
+				prohibited[entity][action] = map[string]bool{}
+			}
+			for _, fc := range rules {
+				for _, c := range fc.Constraints {
+					if c.Kind == "prohibited" {
+						prohibited[entity][action][fc.Field] = true
+					}
+				}
+			}
+		}
+	}
+	for _, entity := range sortedNames(tc.expectWriteRejectedFields) {
+		if len(endpoints[entity]) == 0 {
+			return fmt.Errorf("expect_write_rejected_fields: entity %q has no endpoint to assert on", entity)
+		}
+		for _, action := range []string{"create", "update"} {
+			if !endpoints[entity][action] {
+				return fmt.Errorf("expect_write_rejected_fields: entity %q has no %s endpoint to assert on", entity, action)
+			}
+			for _, field := range tc.expectWriteRejectedFields[entity] {
+				if !prohibited[entity][action][field] {
+					return fmt.Errorf("expect_write_rejected_fields: %s.%s must be prohibited on %s (prohibited: %v)",
+						entity, field, action, sortedNames(prohibited[entity][action]))
+				}
+			}
+		}
+	}
+	for _, entity := range sortedNames(tc.absentWriteRejectedFields) {
+		if len(endpoints[entity]) == 0 {
+			return fmt.Errorf("absent_write_rejected_fields: entity %q has no endpoint to assert on", entity)
+		}
+		for _, field := range tc.absentWriteRejectedFields[entity] {
+			for action := range prohibited[entity] {
+				if prohibited[entity][action][field] {
+					return fmt.Errorf("absent_write_rejected_fields: %s.%s must stay writable but is prohibited on %s",
+						entity, field, action)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// endpointEntity recovers the entity an endpoint was lowered from. It reads the
+// provenance reference rather than guessing from Resource or Path, because
+// neither is guaranteed to be the entity name — a pattern may name its endpoints
+// differently — and a lookup that silently found nothing would turn every
+// assertion above into a no-op.
+func endpointEntity(ep tir.Endpoint) string {
+	if ep.Source == nil {
+		return ""
+	}
+	return strings.TrimPrefix(ep.Source.Element, "Entity.")
 }
 
 func hasResourceField(res tir.Resource, field string) bool {
