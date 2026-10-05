@@ -49,6 +49,16 @@
 
 - Go：`go vet ./...`、`go test -count=1 -race ./...`；新增单测——bir（0.3 正例含 4 类型；负例：0.2 文档用 money→PROC-001、非法 currency 码、computed 配 money→KERN-009、缺 unit）；lower（列展开/资源平铺/约束形状）；render（registry preflight 缺碎片即失败）。
 - Golden：现有 `testdata/` 与 `conformance/level-1|2` 既有 golden 不变（样例未用新类型）；新增 `conformance/level-2/procurement/`（input + 期望 IR golden + manifest 条目 `kernel.field_types.*`）与 `conformance/level-2/negative/` 反例（版本门控、参数非法）。`scc conformance --level all` 全绿。
+
+> ⚠️ **上句「全绿」曾长期掩盖一个事实（2026-10-05 补记，保留此段以免重蹈）**：
+> 这句话**本身为真**，但写下时 `conformance/level-2/procurement/` **从未被任何 runner 读取**——
+> 即上文刚承诺「新增」的那个目录，其 golden 一次都没被执行过。
+> 所以「conformance 全绿」**不构成「新增 golden 已生效」的证据**，二者在当时是脱节的。
+> 该目录的 golden 停在 2026-09-02（`fd31109`）而 `search_fields` 于 2026-09-10
+> （`775b4db`）进入编译器，因为不会变红所以从未刷新。
+> 已于 `84660b7` 接线为 `level2.procurement` 检查（conformance 50/50，x6 77/77）。
+> **教训**：验收里写「全绿」时，若同时声称新增了 golden，必须另行确认那个 golden 被读到；
+> 「全绿」只能证明**被执行过的检查**是绿的，不能证明**没被执行的检查**背后是绿的。
 - 文档同步：`agent.md` §2 已实现状态、`docs/mvp/ir-mvp.md` 字段类型表、`docs/extension-mechanism.md` 相关表述；`scc validate`/`scc version` 输出核对。
 
 ## Assumptions（v1 边界，RFC 中写明）

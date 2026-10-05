@@ -145,15 +145,31 @@
 
 ## 8. Test Plan
 
-| 阶段 | 测试 | 命令/文件 |
-|------|------|-----------|
-| **Bir 正例** | 0.3 文档使用 4 类型 → 通过 | `internal/bir/field_types_test.go:TestFieldTypeSystemPositive` |
-| **Bir 负例** | 0.2 用 money → PROC-001；缺 currency/unit → KERN-009；computed 配 money → EXPR-TYPE-001 | `TestFieldTypeSystemVersionGate` / `TestFieldTypeSystemInvalidParams` / `TestFieldTypeSystemComputedRejected` |
-| **Bir 负例** | `total` (money) + `total_currency` (string) 冲突 → KERN-009 | `TestCompositeSatelliteNameCollision` |
-| **Lower 展开** | procurement → backend `decimal(19,2)` + `_currency` 卫星；address → 6 子字段 | `internal/pass/field_expand_test.go`（新增） |
-| **渲染** | registry preflight 缺碎片 → 编译失败 | `internal/render/pipeline/crud_backend_vm_test.go`（新增） |
-| **Golden** | procurement 产出 IR golden + 期望 manifest | `conformance/level-2/procurement/expected/` |
-| **端到端** | 生成的后端 acceptance test → money 缺省回填 + 错误币种被拒绝 | `examples/procurement/acceptance/GeneratedProcurementTest.php` |
+>⚠️ **本表的存续状态（2026-10-05 核实）**：下表 7 行中**2 行的证据文件从不存在**
+> （标注为 ❌ 失效）。**保留失效行而非删除**——「曾声称存在、实际不存在」本身是
+> 需要留档的信息，删除会让人以为从未规划过。失效行的**行为**部分已被现存证据
+> 覆盖（见括注），故它们不构成覆盖缺口，只构成**文档与仓库不符**。
+> 核实方式：`grep -rl "func <TestName>" internal/` 与文件存在性检查。
+
+| 阶段 | 测试 | 命令/文件 | 状态 |
+|------|------|-----------|------|
+| **Bir 正例** | 0.3 文档使用 4 类型 → 通过 | `internal/bir/field_types_test.go:TestFieldTypeSystemPositive` | ✅ 存活 |
+| **Bir 负例** | 0.2 用 money → PROC-001；缺 currency/unit → KERN-009；computed 配 money → EXPR-TYPE-001 | `TestFieldTypeSystemVersionGate` / `TestFieldTypeSystemInvalidParams` / `TestFieldTypeSystemComputedRejected` | ✅ 存活 |
+| **Bir 负例** | `total` (money) + `total_currency` (string) 冲突 → KERN-009 | `TestCompositeSatelliteNameCollision` | ✅ 存活 |
+| **Lower 展开** | procurement → backend `decimal(19,2)` + `_currency` 卫星；address → 6 子字段 | ~~`internal/pass/field_expand_test.go`（新增）~~ | ❌ **失效**：该文件从未存在。`internal/pass/field_expand.go` 存在，但无同名测试。**行为现由 `level2.procurement` golden 覆盖**（address 六卫星自 `84660b7` 起被实际比对，见下方 Golden 行） |
+| **渲染** | registry preflight 缺碎片 → 编译失败 | ~~`internal/render/pipeline/crud_backend_vm_test.go`（新增）~~ | ❌ **失效**：该文件从未存在。`internal/render/pipeline/crud_backend_vm.go` 存在，但 `internal/render/pipeline/` 下无对应测试，且全仓库无测试引用 `crudBackendVM`。**该行为目前无自动化覆盖** |
+| **Golden** | procurement 产出 IR golden + 期望 manifest | `conformance/level-2/procurement/expected/` | ✅ 存活（**2026-10-05 `84660b7` 才真正接线**，此前目录存在但 runner 从未读取，见下） |
+| **端到端** | 生成的后端 acceptance test → money 缺省回填 + 错误币种被拒绝 | `examples/procurement/acceptance/GeneratedProcurementTest.php` | ⚠️ 文件存在，但**无 CI 引用**（仓库无 `.github/workflows/`），可执行性未验证 |
+
+**Golden 行的接线史（勿再误判为「已覆盖」）**：本行曾长期是**假声明**——
+`conformance/level-2/procurement/` 自字段类型系统落地即存在，但 `runLevel2`
+从未读取它，`scc conformance` 全绿与它无关。其 golden 停在 2026-09-02
+（`fd31109`），而 `search_fields` 于 2026-09-10（`775b4db`）才进入编译器：
+**未接线 ⇒ 不会变红 ⇒ golden 永远停在旧世界**。已在 `84660b7` 接线为
+`level2.procurement` 检查。这是 `address` 六卫星展开在全仓库**唯一**的回归保护
+（`address_*` 键仅存在于本目录的 backend/frontend golden 中）。
+详见 `spec/02-kernel.md` §8 同名注记与
+`docs/planning/integrate-sc-mini/reports/dead-fixture-wiring.md`。
 
 ---
 

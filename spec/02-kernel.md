@@ -350,7 +350,7 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 | 概念 | 语料 | RFC | Schema | Test |
 |------|------|-----|--------|------|
 | Entity/Field/Relation | OD-01, SF-01, universal | — | business.ir.schema.yaml | testdata/crm/, conformance/level-1/quote-to-cash/ |
-| 字段类型扩展 | inventory §1 | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) accepted | business.ir.schema.yaml | conformance/level-2/procurement/ |
+| 字段类型扩展 | inventory §1 | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) accepted | business.ir.schema.yaml | `conformance/level-2/procurement`（`level2.procurement` 检查）—— `address` 六卫星展开的唯一覆盖 |
 | 计量单位表 / 币种表 / 数值舍入 | SN-02, OD-02, `corpus/erp-crm-patterns.md` §4 | [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) accepted | business.ir.schema.yaml · target.manifest.schema.yaml | `conformance/level-2/unit-conversion` · `conformance/level-2/negative/unknown-unit` · `conformance/level-2/negative/scale-exceeds-unit` · `conformance/level-2/negative/unknown-currency` · `conformance/level-2/negative/cross-dimension` |
 | 关系属主强度 | SF-03, EN-04 | [RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md) accepted | pending（implemented 波次） | conformance/level-2/quote-to-cash/manifest.yaml |
 | many_many | OD-03, EN-05, SN-07 | pending | — | — |
@@ -359,3 +359,15 @@ Level 定义见 [07-conformance.md](07-conformance.md)。
 | Enrichment (X5) | MVP 实践 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) draft | — | — |
 
 详见 [appendix-a-traceability.md](appendix-a-traceability.md)。
+
+> **「字段类型扩展」行的接线史（勿再误判）**：该行曾长期指向一个**从未被比较**的目录。
+> `conformance/level-2/procurement/` 自字段类型系统落地即存在，但 `runLevel2` 从未读取它，
+> 因此 `scc conformance` 全绿也与它无关。其 golden 停在 2026-09-02（`fd31109`），
+> 而 `search_fields` 于 2026-09-10（`775b4db`）才进入编译器——**未接线 ⇒ 不会变红 ⇒
+> golden 永远停在旧世界**。
+>
+> 已在 `84660b7` 接线为 `level2.procurement` 检查（补齐 golden 缺失的 27 行 `search_fields`，
+> 0 删除 0 修改）。记录此节的原因：本文档此行曾经是**假声明**，
+> 而它现在是否成立**只能由 runner 代码证明**，不能由本表断言。
+> 若日后有人删除该检查或改动 golden，`address` 的六卫星展开会立即失去唯一的回归保护
+> （`address_*` 键在全仓库仅存在于本目录的两个 golden 中）。
