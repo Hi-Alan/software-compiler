@@ -127,7 +127,8 @@ flowchart TD
 | S3b | 🔄 **部分交付**：三项词汇表修复中两项因「做出来比不做更坏」停止并登记，见 [报告](reports/S3b-vocabulary-fixes.md) | 主体（新渲染管线）未启动；控制器同名覆盖是修 F1 的前置 |
 | RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
 | S3a | ⏳ **待执行** | 依赖 S3-0 获批 ✅ + S1 ✅ + S2a ✅ ⇒ **前置已就绪，可派发** |
-| S3c / S4 / S5 / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
+| S5 | 🔄 **阶段 A 已交付，待人审**：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md) + [报告](reports/S5-A.md)（5 项裁决：capabilities 注册表 · usable_in 闭集 · once 写法 · export 声明 · CAP-011..020） | 获批后进 S5-B；S5-B 依赖 A 获批 + S3c + S2b + T12a |
+| S3c / S4 / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
 | T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
 | S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
 
