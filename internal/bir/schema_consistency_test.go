@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -30,10 +31,12 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 		t.Fatalf("parse schema: %v", err)
 	}
 
-	runtimeVersions := map[string]bool{"0.1": true, "0.2": true, "0.3": true}
+	runtimeVersions := supportedVersions
+	supportedList := keys(runtimeVersions)
+	sort.Strings(supportedList)
 	for _, v := range enumStrings(t, nav(t, schema, "properties", "version"), "version") {
 		if !runtimeVersions[v] {
-			t.Errorf("schema version enum contains %q unsupported by validate.go (0.1, 0.2, 0.3)", v)
+			t.Errorf("schema version enum contains %q unsupported by validate.go (%s)", v, strings.Join(supportedList, ", "))
 		}
 	}
 
@@ -50,6 +53,39 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 			t.Errorf("schema field type enum contains %q unsupported by validate.go", v)
 		}
 	}
+
+	// The version / pattern / field-type checks above only cover enums, so a
+	// new top-level schema section with no Go counterpart would pass unnoticed
+	// (the GAP-006 shape: declared in the contract, absent from the runtime).
+	// load.go decodes with KnownFields(true), so such a section is not merely
+	// unimplemented — every document using it is rejected with PROC-004.
+	// Assert the two directions for RFC-0017's `units` / `currencies`.
+	runtimeDocFields := birTopLevelYAMLKeys(Document{})
+	for _, section := range []string{"units", "currencies"} {
+		if _, ok := runtimeDocFields[section]; !ok {
+			t.Errorf("schema declares top-level %q but Document has no such yaml field; "+
+				"documents using it are rejected by the strict decoder with PROC-004", section)
+		}
+		if _, ok := schema["properties"].(map[string]any)[section]; !ok {
+			t.Errorf("schema is missing the top-level %q section its version enum advertises", section)
+		}
+	}
+}
+
+// birTopLevelYAMLKeys returns the yaml keys of a struct via reflection.
+func birTopLevelYAMLKeys(v any) map[string]bool {
+	rv := reflect.Indirect(reflect.ValueOf(v))
+	rt := rv.Type()
+	out := map[string]bool{}
+	for i := 0; i < rt.NumField(); i++ {
+		tag := rt.Field(i).Tag.Get("yaml")
+		name := strings.Split(tag, ",")[0]
+		if name == "" || name == "-" {
+			continue
+		}
+		out[name] = true
+	}
+	return out
 }
 
 // TestPositiveSamplesValidate ensures every shipped Business IR sample — the

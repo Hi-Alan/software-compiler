@@ -15,12 +15,13 @@ required: [version, app, entities]
 properties:
   version:
     type: string
-    enum: ["0.1", "0.2", "0.3"]
-    # RFC-0017 introduces `units` / `currencies` (BIR 0.4). "0.4" is
-    # deliberately NOT listed yet: schema_consistency_test.go asserts
-    # schema ⊆ runtime, and validate.go admits only 0.1/0.2/0.3. The "0.4"
-    # entry lands in the RFC-0017 implementation batch together with the
-    # Go-side version gate. See docs/rfcs/RFC-0017-unit-conversion.md §7.
+    enum: ["0.1", "0.2", "0.3", "0.4"]
+    # RFC-0017 "0.4" (unit / currency tables + numeric.rounding) is now
+    # enforced at runtime: validate.go admits 0.1-0.4 and Document carries the
+    # Units / Currencies fields, so a `units:` document parses instead of being
+    # rejected by KnownFields(true) with PROC-004. The drift guard in
+    # schema_consistency_test.go tracks runtimeVersions in lockstep.
+    # See docs/rfcs/RFC-0017-unit-conversion.md §7.
   app:
     type: object
     additionalProperties: false

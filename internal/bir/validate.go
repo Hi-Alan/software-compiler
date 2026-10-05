@@ -35,6 +35,17 @@ var (
 	memberNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 )
 
+// supportedVersions is the authoritative set of Business IR versions the
+// runtime admits. schema_consistency_test.go asserts the schema's version enum
+// stays a subset of this set, so adding a version here requires adding it to
+// schemas/business.ir.schema.yaml in the same change.
+var supportedVersions = map[string]bool{
+	"0.1": true,
+	"0.2": true,
+	"0.3": true,
+	"0.4": true,
+}
+
 // Validate checks Business IR structural and whitelist constraints.
 func Validate(doc *Document) error {
 	diagnostics := ValidateDiagnostics(doc)
@@ -73,9 +84,9 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	}
 	if doc.Version == "" {
 		add("KERN-007", diagnostic.SeverityError, "version", "version is required")
-	} else if doc.Version != "0.1" && doc.Version != "0.2" && doc.Version != "0.3" {
+	} else if !supportedVersions[doc.Version] {
 		add("PROC-001", diagnostic.SeverityError, "version",
-			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3)", doc.Version))
+			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3, 0.4)", doc.Version))
 	}
 	if doc.App.Name == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.name", "app.name is required")
@@ -88,6 +99,11 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	if len(doc.Entities) == 0 {
 		add("KERN-007", diagnostic.SeverityError, "entities", "entities must not be empty")
 	}
+
+	// The unit / currency tables must be validated before the fields that
+	// reference them, so a field lookup never consults a table the compiler has
+	// already found inconsistent.
+	unitTables := ValidateUnitTables(doc, add)
 
 	names := map[string]bool{}
 	for i, e := range doc.Entities {
@@ -162,7 +178,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				add("PROC-001", diagnostic.SeverityError, fp+".type",
 					fmt.Sprintf("field type %q requires Business IR version 0.2", f.Type))
 			}
-			validateFieldTypeParams(doc.Version, f, fp, add)
+			validateFieldTypeParams(doc.Version, unitTables, f, fp, add)
 			if f.Type == "enum" && len(f.Values) == 0 {
 				add("KERN-004", diagnostic.SeverityError, fp+".values", "enum requires at least one value")
 			}

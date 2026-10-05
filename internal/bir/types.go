@@ -6,9 +6,47 @@ import (
 
 // Document is the root Business IR document.
 type Document struct {
-	Version  string   `yaml:"version"`
-	App      App      `yaml:"app"`
-	Entities []Entity `yaml:"entities"`
+	Version string `yaml:"version"`
+	App     App    `yaml:"app"`
+	// Units is the application-level unit table (BIR 0.4, RFC-0017). Optional:
+	// a document with no quantity field omits it. Keyed by dimension name.
+	// Without this field the strict decoder (load.go KnownFields(true)) would
+	// reject every document declaring `units:` with PROC-004.
+	Units UnitsTable `yaml:"units,omitempty"`
+	// Currencies is the application-level currency table (BIR 0.4, RFC-0017).
+	// Optional; carries each currency's minor-unit scale only. It has no
+	// conversion field by design — exchange rates are point-in-time data and
+	// must not be expressible in the compiler (RFC-0017 §4.1.6).
+	Currencies []Currency `yaml:"currencies,omitempty"`
+	Entities   []Entity   `yaml:"entities"`
+}
+
+// UnitsTable maps a dimension name to its unit dimension.
+type UnitsTable map[string]UnitDimension
+
+// UnitDimension is one measurement dimension: exactly one standard unit plus
+// its members. Conversion between members goes through the standard scale
+// (`u -> v` is `u -> base -> v`; the compiler never multiplies two independent
+// ratios, RFC-0017 §4.1.5).
+type UnitDimension struct {
+	Standard string       `yaml:"standard"`
+	Members  []UnitMember `yaml:"members"`
+}
+
+// UnitMember is one unit within a dimension. ToBase is the integer factor to
+// the dimension's standard scale (>= 1); Scale is the member's fractional-digit
+// count and is the default for quantity fields carrying this unit.
+type UnitMember struct {
+	Unit   string `yaml:"unit"`
+	ToBase int    `yaml:"to_base"`
+	Scale  int    `yaml:"scale"`
+}
+
+// Currency is one currency table entry: an ISO 4217 code and its minor-unit
+// scale. Deliberately no ToBase — see Document.Currencies.
+type Currency struct {
+	Code  string `yaml:"code"`
+	Scale int    `yaml:"scale"`
 }
 
 // App holds application metadata.
