@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `review`（等待人审。**17 项待决中 Q2 / Q13 / Q15 / Q16 / Q17 已关闭**，剩余 12 项见 §14。获批后 S1 / S2a / S3a / S3b 解锁） |
+| **Status** | **`accepted`**（owner 2026-10-04 批准。**17 项待决中 Q2 / Q13 / Q15 / Q16 / Q17 已关闭**，剩余 12 项见 §14，**均为「方向已定、执行期细化」，不阻塞实施**。Q17 的 `Mask.Default` 暂定 `***`，须在 S3a 实现前回填。获批后 S1 / S2a / S3a / S3b 解锁） |
 | **Created** | 2026-10-03 |
 | **编号约定** | 父项目 RFC/ADR 同放 `docs/rfcs/`，编号 `NNNN` 仓库内自增（[spec/08 §4.3](../../spec/08-versioning-and-evolution.md)）。RFC-0001..0015 已占用，ADR 自 0001 起，无冲突 |
 | **来源** | [`docs/planning/integrate-sc-mini/00-decisions.md`](../planning/integrate-sc-mini/00-decisions.md) §0–§12（决策来源，条目号 D-base / D-bir / D-expr / D-bir / D-target / D-engine / D-output / D-dp / D-freeze / D-verify）；[`S3-0-decisions.md`](../planning/integrate-sc-mini/reports/S3-0-decisions.md)（人审裁决 D1–D9 / V1–V7）；[`S3-0-estimate.md`](../planning/integrate-sc-mini/reports/S3-0-estimate.md)（实证盘点，§7.1–§7.5 / §10.4） |
@@ -1258,7 +1258,12 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 
 ## 14. 待决问题
 
-本节列出**本 ADR 无法自行决定**的事项。按纪律 5，**不擅自改动 `00-decisions.md` 的决策**；以下均需人审裁决。
+本节列出**本 ADR 无法自行决定**的事项。按纪律 5，**不擅自改动 `00-decisions.md` 的决策**。
+
+> **本 ADR 已于 2026-10-04 由 owner 批准为 `accepted`。** 下表中 **Q2 / Q13 / Q15 / Q16 / Q17
+> 已关闭**（见 §14bis / §14ter），**剩余 12 项均为「方向已定、执行期细化」**——
+> 建议已完整，批准即执行，**不阻塞 S1 / S2a / S3a / S3b 的启动**。
+> 唯一的实现期回填项：Q17 的 `Mask.Default` 暂定 `***`，须在 S3a 落地前定其取值。
 
 | # | 问题 | 优先级 | 建议 | 归属 | 来源 |
 |---|---|---|---|---|---|
