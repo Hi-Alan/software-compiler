@@ -61,9 +61,22 @@ type modelVM struct {
 	Name      string
 	Table     string
 	Fillable  []string
-	Casts     map[string]string
+	Casts     []castVM
 	Defaults  []constDefaultVM
 	Relations []modelRelationVM
+}
+
+// castVM is one entry of the model's casts() array: the physical column name
+// and the PHP cast type.
+//
+// It is a slice element rather than a map entry because the render templates
+// range over it. jet v6 does not sort map keys the way text/template does —
+// its map ranger walks reflect.MapIter, i.e. Go's deliberately randomized map
+// iteration order — so a map here made the rendered casts() key order differ
+// between otherwise identical compiles. toModel emits these in column order.
+type castVM struct {
+	Column string
+	Type   string
 }
 
 type modelRelationVM struct {
@@ -345,8 +358,13 @@ func toModel(r tir.Resource) modelVM {
 	m := modelVM{
 		Name:  r.Name,
 		Table: r.Table,
-		Casts: map[string]string{},
 	}
+	// Casts is collected in a map before being flattened, because two fields of
+	// one resource can resolve to the same physical column (ColumnFor falls
+	// back to the field name when a field has no declared column) and the map
+	// is what keeps that from emitting the same casts() key twice. Sorting
+	// happens after, on the deduplicated keys, for the reasons on castVM.
+	castTypes := map[string]string{}
 	for _, f := range r.Fields {
 		if f.Type == "id" || f.Type == "timestamp" {
 			continue
@@ -357,8 +375,16 @@ func toModel(r tir.Resource) modelVM {
 		}
 		m.Fillable = append(m.Fillable, f.Column)
 		if f.Type == "enum" {
-			m.Casts[f.Column] = "string"
+			castTypes[f.Column] = "string"
 		}
+	}
+	castColumns := make([]string, 0, len(castTypes))
+	for column := range castTypes {
+		castColumns = append(castColumns, column)
+	}
+	sort.Strings(castColumns)
+	for _, column := range castColumns {
+		m.Casts = append(m.Casts, castVM{Column: column, Type: castTypes[column]})
 	}
 	for _, rel := range r.Relations {
 		switch rel.Kind {

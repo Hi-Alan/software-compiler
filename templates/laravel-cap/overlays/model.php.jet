@@ -32,8 +32,8 @@ class {{ .Name }} extends Model
     protected function casts(): array
     {
         return [
-{{- range k, v := .Casts }}
-            '{{ k }}' => '{{ v }}',
+{{- range .Casts }}
+            '{{ .Column }}' => '{{ .Type }}',
 {{- end }}
         ];
     }
