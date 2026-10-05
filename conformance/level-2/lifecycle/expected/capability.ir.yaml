@@ -1,0 +1,114 @@
+version: "0.3"
+app:
+    name: lifecycle
+    title: 采购订单状态机
+entities:
+    - entity: ProcurementOrder
+      patterns:
+        - crud
+        - lifecycle
+      emit_schema: true
+      endpoints:
+        - resource: ProcurementOrder
+          style: rest_resource
+          path: procurement_orders
+          parameter: procurement_order
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: procurement_orders
+          entity: ProcurementOrder
+          base: /api/procurement_orders
+      menus:
+        - title: 采购订单
+          path: /procurement_orders
+          icon: entity
+      pages:
+        - kind: list
+          entity: ProcurementOrder
+          label: 采购订单
+          path: /procurement_orders
+          api: procurement_orders
+          search: title
+          search_fields:
+            - title
+            - status
+          list_columns:
+            - title
+            - total_amount
+            - status
+        - kind: form
+          entity: ProcurementOrder
+          label: 采购订单
+          path: /procurement_orders/create
+          api: procurement_orders
+          form_fields:
+            - title
+            - total_amount
+            - status
+        - kind: form
+          entity: ProcurementOrder
+          label: 采购订单
+          path: /procurement_orders/:id/edit
+          api: procurement_orders
+          form_fields:
+            - title
+            - total_amount
+            - status
+      lifecycle:
+        field: status
+        states:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        initial: draft
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+        terminal_state: true
+        terminal_states:
+            - received
+            - rejected
+            - cancelled
+        source:
+            element: Entity.ProcurementOrder

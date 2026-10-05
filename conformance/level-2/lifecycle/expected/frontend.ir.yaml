@@ -1,0 +1,271 @@
+version: "0.3"
+target: vue-tdesign
+app:
+    name: lifecycle
+    title: 采购订单状态机
+menus:
+    - title: 采购订单
+      path: /procurement_orders
+      icon: entity
+      source:
+        element: Entity.ProcurementOrder
+pages:
+    - kind: list
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders
+      api: procurement_orders
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          source:
+            element: Entity.ProcurementOrder.Field.title
+        - name: total_amount
+          label: 订单金额
+          type: money
+          source:
+            element: Entity.ProcurementOrder.Field.total_amount
+        - name: status
+          label: 状态
+          type: enum
+          source:
+            element: Entity.ProcurementOrder.Field.status
+      search: title
+      search_fields:
+        - title
+        - status
+      lifecycle:
+        field: status
+        initial: draft
+        states:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+        source:
+            element: Entity.ProcurementOrder
+      source:
+        element: Entity.ProcurementOrder
+    - kind: form
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders/create
+      api: procurement_orders
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+          source:
+            element: Entity.ProcurementOrder.Field.title
+        - name: total_amount
+          label: 订单金额
+          type: money
+          required: false
+          currency: CNY
+          scale: 2
+          keys:
+            - total_amount
+            - total_amount_currency
+          source:
+            element: Entity.ProcurementOrder.Field.total_amount
+        - name: status
+          label: 状态
+          type: enum
+          required: false
+          readonly: true
+          values:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+          source:
+            element: Entity.ProcurementOrder.Field.status
+      lifecycle:
+        field: status
+        initial: draft
+        states:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+        source:
+            element: Entity.ProcurementOrder
+      source:
+        element: Entity.ProcurementOrder
+    - kind: form
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders/:id/edit
+      api: procurement_orders
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+          source:
+            element: Entity.ProcurementOrder.Field.title
+        - name: total_amount
+          label: 订单金额
+          type: money
+          required: false
+          currency: CNY
+          scale: 2
+          keys:
+            - total_amount
+            - total_amount_currency
+          source:
+            element: Entity.ProcurementOrder.Field.total_amount
+        - name: status
+          label: 状态
+          type: enum
+          required: false
+          readonly: true
+          values:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+          source:
+            element: Entity.ProcurementOrder.Field.status
+      lifecycle:
+        field: status
+        initial: draft
+        states:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+        source:
+            element: Entity.ProcurementOrder
+      source:
+        element: Entity.ProcurementOrder
+apis:
+    - name: procurement_orders
+      entity: ProcurementOrder
+      base: /api/procurement_orders
+      source:
+        element: Entity.ProcurementOrder

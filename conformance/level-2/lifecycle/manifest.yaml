@@ -1,9 +1,17 @@
-version: "0.2.0-skeleton"
+version: "0.3.0-rc.1"
+level: 2
+case: lifecycle
+spec_version: "0.3.0-rc.1"
+status: executable
+profile: spec/level-2-profile.md
 
 description: >-
-  Lifecycle conformance test: validates the FSM (finite state machine)
-  lifecycle pattern for ProcurementOrder.
-  Checks state enumeration, transition guards, and terminal-state immutability.
+  Lifecycle conformance case: isolates the FSM lifecycle pattern on
+  ProcurementOrder so a lifecycle regression is distinguishable from a
+  regression in the master-detail / ownership / rbac patterns that
+  quote-to-cash carries alongside it. Covers eight states, three terminal
+  states, two actions sharing one (from, to) pair, and one action reachable
+  from several source states.
 
 tags:
   - lifecycle
@@ -20,8 +28,40 @@ build:
     - expand
     - lower
     - render
-  manifest: business.ir.yaml
+  manifest: input/business.ir.yaml
   expected: expected/
+
+tests:
+  - id: kernel.lifecycle.state_enumeration
+    type: expansion
+    status: pass
+    golden: conformance/level-2/lifecycle/expected
+    states: [draft, submitted, under_review, approved, ordered, received, rejected, cancelled]
+    initial: draft
+  - id: kernel.lifecycle.terminal_states
+    type: expansion
+    status: pass
+    terminal: [received, rejected, cancelled]
+  - id: kernel.lifecycle.shared_target_distinct_action
+    type: expansion
+    status: pass
+    note: >-
+      under_review reaches approved through both approve and escalate;
+      (from, action) stays unique, so this is the positive counterpart of
+      negative/duplicate-transition.
+  - id: kernel.lifecycle.multi_source_action
+    type: expansion
+    status: pass
+    note: >-
+      reject and cancel each leave several source states and are declared
+      as one transition per source, per spec/level-2-profile.md.
+  - id: kernel.field_types.money
+    type: expansion
+    status: pass
+    note: >-
+      total_amount is money with a fixed CNY currency code, which is what
+      forces this case to BIR 0.3.
 
 gate:
   - L2-STATE-G1
+  - L2-LIFE-001

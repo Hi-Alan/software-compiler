@@ -10,7 +10,7 @@ suite, then the checks below.
 | `L2-PAT-001` | Closed Pattern object/params | Pattern unit tests; invalid/unknown params report `PAT-002` |
 | `L2-KERN-001` | Principal, constraints and computed fields | target goldens; `negative/computed-editable` |
 | `L2-EXPR-001` | CEL type checking and portable projection | QuoteLine goldens; expression negative cases |
-| `L2-LIFE-001` | Lifecycle validation and projection | lifecycle goldens; invalid/duplicate transition cases |
+| `L2-LIFE-001` | Lifecycle validation and projection | `conformance/level-2/lifecycle` goldens (normalized / CapIR / backend / frontend / diagnostics) via the `level2.lifecycle` check, plus `quote-to-cash` lifecycle goldens and the invalid/duplicate-transition negative cases |
 | `L2-AUTH-001` | Ownership/RBAC monotone grants | permission IR golden, deny and unknown-action cases, Laravel acceptance |
 | `L2-CONF-001` | Idempotence, diagnostics, projection, determinism, no-publish and generated targets | runner gates + CI generated-target jobs |
 | `PROC-TRACE-001` | Target IR and diagnostic provenance | `TestTraceabilityMandatory` |

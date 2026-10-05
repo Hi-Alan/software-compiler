@@ -1,0 +1,90 @@
+version: "0.3"
+app:
+    name: lifecycle
+    title: 采购订单状态机
+entities:
+    - name: ProcurementOrder
+      label: 采购订单
+      fields:
+        - name: title
+          type: string
+          required: true
+          label: 标题
+        - name: total_amount
+          type: money
+          label: 订单金额
+          currency: CNY
+          scale: 2
+        - name: status
+          type: enum
+          label: 状态
+          values:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+      patterns:
+        - crud
+        - name: lifecycle
+          params:
+            field: status
+            initial: draft
+            states:
+                - draft
+                - submitted
+                - under_review
+                - approved
+                - ordered
+                - received
+                - rejected
+                - cancelled
+            terminal:
+                - received
+                - rejected
+                - cancelled
+            transitions:
+                - action: submit
+                  from: draft
+                  to: submitted
+                - action: review
+                  from: submitted
+                  to: under_review
+                - action: approve
+                  from: under_review
+                  to: approved
+                - action: escalate
+                  from: under_review
+                  to: approved
+                - action: order
+                  from: approved
+                  to: ordered
+                - action: receive
+                  from: ordered
+                  to: received
+                - action: reject
+                  from: submitted
+                  to: rejected
+                - action: reject
+                  from: under_review
+                  to: rejected
+                - action: cancel
+                  from: draft
+                  to: cancelled
+                - action: cancel
+                  from: submitted
+                  to: cancelled
+                - action: cancel
+                  from: under_review
+                  to: cancelled
+      list_columns:
+        - title
+        - total_amount
+        - status
+      form_fields:
+        - title
+        - total_amount
+        - status

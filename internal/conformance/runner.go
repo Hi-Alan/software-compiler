@@ -222,7 +222,71 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	if err := runEndpointIdentityKeyGolden(opts, recordPass); err != nil {
 		return err
 	}
+	if err := runLifecycleGolden(opts, recordPass); err != nil {
+		return err
+	}
 
+	return nil
+}
+
+// runLifecycleGolden pins L2-LIFE-001 (lifecycle validation and projection)
+// to a golden. `level-2/quote-to-cash` carries a lifecycle inside a five-state
+// chain that also exercises master-detail, ownership and rbac, so a regression
+// in the lifecycle expander alone is indistinguishable from a regression in any
+// of them. This case isolates the pattern on its own and adds three shapes the
+// quote-to-cash chain does not contain: multiple terminal states, two distinct
+// actions sharing one (from, to) pair, and one action reachable from several
+// source states (each split into its own transition so `(from, action)` stays
+// unique per spec/level-2-profile.md).
+//
+// Unlike runEndpointIdentityKeyGolden this asserts the full chain, because this
+// input's patterns are all registered in the Laravel overlay registry, so
+// Lower/Render succeed and backend/frontend goldens encode real behavior
+// rather than a known gap.
+func runLifecycleGolden(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "level-2", "lifecycle")
+	inputDir := filepath.Join(root, "input")
+	expectedDir := filepath.Join(root, "expected")
+
+	normalized, err := compile.Normalize(inputDir)
+	if err != nil {
+		return confError("level2.lifecycle", err)
+	}
+	if err := compareYAMLFile(
+		filepath.Join(expectedDir, "business.ir.normalized.yaml"), normalized.Business,
+	); err != nil {
+		return confError("level2.lifecycle", err)
+	}
+
+	checked, err := compile.Check(inputDir)
+	if err != nil {
+		return confError("level2.lifecycle", err)
+	}
+	if len(checked.Diagnostics) != 0 {
+		return confError("level2.lifecycle",
+			fmt.Errorf("expected no diagnostics, got %d", len(checked.Diagnostics)))
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "capability.ir.yaml"), checked.Capability); err != nil {
+		return confError("level2.lifecycle", err)
+	}
+
+	backend, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("level2.lifecycle", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+		return confError("level2.lifecycle", err)
+	}
+	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+		return confError("level2.lifecycle", err)
+	}
+	if err := compareDiagnosticsFile(
+		filepath.Join(expectedDir, "diagnostics.json"), checked.Diagnostics,
+	); err != nil {
+		return confError("level2.lifecycle", err)
+	}
+
+	recordPass("level2.lifecycle")
 	return nil
 }
 

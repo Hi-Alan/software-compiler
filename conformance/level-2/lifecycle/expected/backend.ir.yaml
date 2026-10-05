@@ -1,0 +1,239 @@
+version: "0.3"
+target: laravel
+app:
+    name: lifecycle
+    title: 采购订单状态机
+schema:
+    tables:
+        - name: procurement_orders
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.ProcurementOrder
+            - name: title
+              type: string
+              nullable: false
+              field: title
+              source:
+                element: Entity.ProcurementOrder.Field.title
+            - name: total_amount
+              type: decimal
+              nullable: true
+              scale: 2
+              field: total_amount
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - name: total_amount_currency
+              type: string
+              nullable: false
+              max: 3
+              field: total_amount_currency
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - name: status
+              type: enum
+              nullable: true
+              enum_values:
+                - draft
+                - submitted
+                - under_review
+                - approved
+                - ordered
+                - received
+                - rejected
+                - cancelled
+              field: status
+              source:
+                element: Entity.ProcurementOrder.Field.status
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.ProcurementOrder
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.ProcurementOrder
+          indexes:
+            - columns:
+                - title
+          source:
+            element: Entity.ProcurementOrder
+resources:
+    - name: ProcurementOrder
+      table: procurement_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.ProcurementOrder
+        - name: title
+          column: title
+          type: string
+          source:
+            element: Entity.ProcurementOrder.Field.title
+        - name: total_amount
+          column: total_amount
+          type: decimal
+          source:
+            element: Entity.ProcurementOrder.Field.total_amount
+        - name: total_amount_currency
+          column: total_amount_currency
+          type: string
+          const_value: CNY
+          source:
+            element: Entity.ProcurementOrder.Field.total_amount
+        - name: status
+          column: status
+          type: enum
+          source:
+            element: Entity.ProcurementOrder.Field.status
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.ProcurementOrder
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.ProcurementOrder
+      source:
+        element: Entity.ProcurementOrder
+endpoints:
+    - resource: ProcurementOrder
+      style: rest_resource
+      path: procurement_orders
+      parameter: procurement_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - status
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.ProcurementOrder.Field.title
+            - field: total_amount
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - field: total_amount_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - submitted
+                    - under_review
+                    - approved
+                    - ordered
+                    - received
+                    - rejected
+                    - cancelled
+              source:
+                element: Entity.ProcurementOrder.Field.status
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+              source:
+                element: Entity.ProcurementOrder.Field.title
+            - field: total_amount
+              constraints:
+                - kind: numeric
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - field: total_amount_currency
+              constraints: []
+              const_value: CNY
+              source:
+                element: Entity.ProcurementOrder.Field.total_amount
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - submitted
+                    - under_review
+                    - approved
+                    - ordered
+                    - received
+                    - rejected
+                    - cancelled
+              source:
+                element: Entity.ProcurementOrder.Field.status
+      lifecycle:
+        field: status
+        initial: draft
+        states:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+        source:
+            element: Entity.ProcurementOrder
+      source:
+        element: Entity.ProcurementOrder

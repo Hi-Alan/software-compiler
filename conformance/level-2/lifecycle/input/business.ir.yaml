@@ -1,0 +1,66 @@
+# Lifecycle — Business IR（Level 2：L2-LIFE-001 状态机 / transition）
+# 角色：lifecycle 状态机的 CapIR / Backend IR / Frontend IR golden 输入。
+#   本 case 是仓库里唯一一份「非 quote-to-cash 家族」的 lifecycle 样例：
+#   quote-to-cash 用 5 态短链（draft→pending_approval→sent→won/lost），
+#   本 case 覆盖它缺的三件事：
+#   1. 8 态长链 + 4 个终态（received / rejected / cancelled），
+#      终态不可再迁出（terminal_states_deny_update_delete_by_default）；
+#   2. 同一目标态的多 action 分流——under_review 既可 approve 也可 escalate，
+#      (from, action) 各自唯一，是 (from, action) MUST unique 的正向样本；
+#   3. 同一 action 从多个源态出发——reject / cancel 各拆成多条 transition，
+#      对应 negative/duplicate-transition 覆盖的反面。
+# BIR 0.3：本样例用 money 承载金额（RFC-0015），money 要求 version 0.3。
+#
+# 关于主键：原 BIR 之前的方言在实体上声明 `id: bigInteger + key + autoIncrement`。
+# 现行 BIR 无此概念——Lower 为每个实体无条件注入 surrogate `id` 列
+# （internal/pass/lower.go:248，Type "id" → Laravel `$table->id()`，
+# 即 BIGINT UNSIGNED AUTO_INCREMENT）。显式再声明一个 id 字段会产出
+# 重复列，故此处不声明。原 `bigInteger` 的语义由该隐式列承载。
+
+version: "0.3"
+app:
+  name: lifecycle
+  title: 采购订单状态机
+
+entities:
+  - name: ProcurementOrder
+    label: 采购订单
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      # money = decimal + ISO 4217 币种码；Lower 展开为
+      # decimal(19,2) + total_amount_currency char(3) 卫星常量列。
+      - { name: total_amount, type: money, currency: CNY, scale: 2, label: 订单金额 }
+      # lifecycle 的宿主字段：必须是 enum，且 values 与 params.states
+      # 逐项同序相等（internal/pattern/lifecycle.go:48-57）。
+      - name: status
+        type: enum
+        values: [draft, submitted, under_review, approved, ordered, received, rejected, cancelled]
+        label: 状态
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [draft, submitted, under_review, approved, ordered, received, rejected, cancelled]
+          initial: draft
+          # 终态显式声明：这四态没有任何迁出 transition，
+          # 且本case 要保护「终态不可再变更」这条不变量。
+          terminal: [received, rejected, cancelled]
+          transitions:
+            - { from: draft, to: submitted, action: submit }
+            - { from: submitted, to: under_review, action: review }
+            # 同目标态的两个 action：(under_review, approve) 与
+            # (under_review, escalate) 各自唯一，不构成歧义。
+            - { from: under_review, to: approved, action: approve }
+            - { from: under_review, to: approved, action: escalate }
+            - { from: approved, to: ordered, action: order }
+            - { from: ordered, to: received, action: receive }
+            # reject 从两态出发 → 必须拆成两条，否则 (from, action) 重复。
+            - { from: submitted, to: rejected, action: reject }
+            - { from: under_review, to: rejected, action: reject }
+            # cancel 从三态出发 → 同样拆成三条。
+            - { from: draft, to: cancelled, action: cancel }
+            - { from: submitted, to: cancelled, action: cancel }
+            - { from: under_review, to: cancelled, action: cancel }
+    list_columns: [title, total_amount, status]
+    form_fields: [title, total_amount, status]
