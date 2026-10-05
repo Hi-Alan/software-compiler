@@ -34,6 +34,14 @@
 // hierarchy), the terminal-state deny guard (Endpoint.Guards) and the
 // lifecycle field-rule enforcement (Endpoint.StateRules,
 // PageLifecycle.FieldRules — GAP-006 closed on the v2 side).
+// S3a-3 adds the authorization face: the policy product's remaining axes
+// (RequiredOwner/OwnershipTarget, SoD), the second Guard family
+// (ownership_deny), the multi-company partition policy, the record-level row
+// grants (org-scope's closed-set scope predicates, sharing's structured
+// skeleton), and the field-level authorization dimensions (field-security:
+// readable/writable role sets, mask, exportable, searchable, when overrides)
+// with the D1/D2 classification applied to the read shapes, pages, search and
+// validation surfaces.
 // Still unpopulated by design: CEL transition guards (single-runtime rules
 // stay in their CEL carriers per D1), detail/dashboard page kinds and form
 // mode (constraint 4: their producer — DP L1 detail views — does not exist
@@ -170,9 +178,30 @@ type ReadShape struct {
 	GetKeys  []ReadKey `yaml:"get_keys"`
 	// AuthTrimmed names the fields trimmed from both key sets because their
 	// visibility tier (write_only/sensitive) excludes them from every read
-	// closure (S3-0-decisions §3.3). It is the normalized trace of the trim,
-	// so "this key is missing on purpose" is checkable.
+	// closure (S3-0-decisions §3.3), or because the field-level authorization
+	// classified them as cropped (S3a-3: restricted and no declared role may
+	// read them — D1/D2; the trim is reversible at runtime only through the
+	// FieldAuthorizations below). It is the normalized trace of the trim, so
+	// "this key is missing on purpose" is checkable.
 	AuthTrimmed []string `yaml:"auth_trimmed,omitempty"`
+	// FieldAuthorizations names the restricted fields that stay in both key
+	// sets because a declared role may read them (D2's reachable verdict),
+	// with the roles that may read each. The target's serializer filters per
+	// subject at runtime; without this record a kept restricted field would
+	// be returned to every subject. Sorted by field name. Source: CapIR
+	// FieldGrants (field-security) classified against the entity's rbac role
+	// table.
+	FieldAuthorizations []FieldAuthorization `yaml:"field_authorizations,omitempty"`
+}
+
+// FieldAuthorization is one restricted field kept in the read shape subject to
+// per-subject runtime filtering, with the roles that may read it. Mirrors the
+// DP-side projection.FieldAuthorization (S1); the lowering derives it from
+// CapIR FieldGrants until DP L1–L3 join the v2 pipeline (S3c), at which point
+// the classification reads the DP result and this derivation retires.
+type FieldAuthorization struct {
+	Field      string   `yaml:"field"`
+	ReadableBy []string `yaml:"readable_by"`
 }
 
 // ReadKey is one response key. Sources: input contract InputField + naming
@@ -237,6 +266,71 @@ type Field struct {
 	// column the backend exposes so no client resolves a foreign key itself
 	// (S3-0-decisions V2). Source: CapIR DisplayField.
 	Display *Display `yaml:"display,omitempty"`
+	// WritableBy is the field-level write authorization (field-security,
+	// S3a-3): the roles that may write the field. A write grant says nothing
+	// about who may read, so it never trims a read closure on its own.
+	// Source: CapIR FieldGrants[].WritableBy.
+	WritableBy []string `yaml:"writable_by,omitempty"`
+	// Mask is the degraded-presentation policy for unauthorized readers
+	// (field-security, S3a-3). Declared structural fact; no v1 counterpart
+	// exists — the masking runtime semantics are new capability and land with
+	// their render batch (S3b) and T12a coverage. Source: CapIR
+	// FieldGrants[].Mask.
+	Mask *MaskPolicy `yaml:"mask,omitempty"`
+	// Exportable is the export-axis grant (field-security, S3a-3):
+	// "inherit_readable" | "false" | a serialized role list (the CapIR
+	// declaration, verbatim). Source: CapIR FieldGrants[].Exportable.
+	Exportable string `yaml:"exportable,omitempty"`
+	// Searchable is the search/filter permission control (field-security,
+	// S3a-3). Source: CapIR FieldGrants[].Searchable.
+	Searchable *SearchablePolicy `yaml:"searchable,omitempty"`
+	// WhenOverrides are the state-driven visibility overrides (field-security,
+	// S3a-3): in one of States, the readable/writable role sets replace the
+	// field's own. Source: CapIR FieldGrants[].WhenOverrides (D1: when rides
+	// the structured side — the state membership is closed-set and the role
+	// sets are plain names).
+	WhenOverrides []WhenOverride `yaml:"when_overrides,omitempty"`
+}
+
+// MaskPolicy is the field's degraded-presentation configuration (field-security,
+// S3a-3). Default is a closed set: omit | null_mask | error. Rules map role
+// sets to masking strategies.
+type MaskPolicy struct {
+	Default string     `yaml:"default"`
+	Rules   []MaskRule `yaml:"rules,omitempty"`
+}
+
+// MaskRule maps one role set to a masking strategy (partial | full_placeholder),
+// with the partial-reveal configuration when the strategy is partial.
+type MaskRule struct {
+	Roles    []string `yaml:"roles"`
+	Strategy string   `yaml:"strategy"`
+	Reveal   *Reveal  `yaml:"reveal,omitempty"`
+}
+
+// Reveal is the partial-reveal configuration (last_n | first_n | fixed_length,
+// with the visible-character count).
+type Reveal struct {
+	Mode  string `yaml:"mode"`
+	Count int    `yaml:"count"`
+}
+
+// SearchablePolicy is the field's search/filter permission control
+// (field-security, S3a-3). Exact/Fuzzy carry the CapIR declaration verbatim
+// ("false" | "inherit_readable" | a serialized role list); the declaration
+// surface is the field-security pattern's, which validates the vocabulary.
+type SearchablePolicy struct {
+	Exact string `yaml:"exact,omitempty"`
+	Fuzzy string `yaml:"fuzzy,omitempty"`
+}
+
+// WhenOverride is one state-driven visibility override (field-security,
+// S3a-3): within one of States, the field's readable/writable role sets are
+// replaced by these.
+type WhenOverride struct {
+	States     []string `yaml:"states"`
+	ReadableBy []string `yaml:"readable_by,omitempty"`
+	WritableBy []string `yaml:"writable_by,omitempty"`
 }
 
 // Ref describes a reference field's target facts. Sources: input contract
@@ -334,7 +428,9 @@ type Endpoint struct {
 	// actions (S3a-2). They are D1's multi-runtime side: one declaration the
 	// target compiles into every runtime that must enforce it (server guard;
 	// client disabled state). CEL rules stay in Constraints — a Guard is
-	// exactly the rule that must never degrade to a string.
+	// exactly the rule that must never degrade to a string. S3a-3 adds the
+	// second family: ownership_deny (the record must belong to the subject
+	// for the guarded actions).
 	Guards []Guard `yaml:"guards,omitempty"`
 	// StateRules narrow the update contract per lifecycle state (S3a-2, CapIR
 	// Lifecycle.FieldRules): in State, the write set is Editable when the
@@ -344,25 +440,48 @@ type Endpoint struct {
 	// form-request carrier renders, derived from the same CapIR map in the
 	// same pass (single source, no drift).
 	StateRules []StateRule `yaml:"state_rules,omitempty"`
+	// SoD lists the separation-of-duties role pairs (rbac conflicts_with,
+	// S3a-3): a subject must not hold both roles of a pair. The pairs are a
+	// compile-time/administration fact the policy product renders; they gate
+	// role assignment, not endpoint actions. Source: CapIR SoDConstraints.
+	SoD []SoDPair `yaml:"sod,omitempty"`
+	// Partition is the multi-company partition policy (S3a-3): the reference
+	// dimensions every record belongs to. The target injects the partition
+	// values on create and scopes the list/set reads by them. Source: CapIR
+	// MultiCompany + naming (the partition columns).
+	Partition *PartitionPolicy `yaml:"partition,omitempty"`
+	// RowGrants are the record-level row filters (org-scope / sharing,
+	// S3a-3): one grant narrows the rows the endpoint serves. They are D-expr
+	// structural predicates — the same filter compiles into the SQL WHERE
+	// clause and the serving guard — so the scope kinds are a closed set, not
+	// a CEL string. Source: CapIR FieldGrants with an empty Field
+	// (record-level grants).
+	RowGrants []RowGrant `yaml:"row_grants,omitempty"`
 }
 
 // Guard is one structured closed-set predicate over endpoint actions
-// (S3a-2). Kind is a closed set whose first live value is
-// terminal_state_deny: the lifecycle's terminal states deny the guarded
-// actions by default (patterns/registry/lifecycle.yaml
-// terminal_states_deny_update_delete_by_default — GAP-006's v2 closure).
-// The set is not registered with the closed-set coverage mechanism yet: it
-// has a single live value, and the mechanism needs at least two
-// (Pagination.Mode precedent, S3a-1 report §6.2).
+// (S3a-2). Kind is a closed set with two live values:
+//
+//   - terminal_state_deny: the lifecycle's terminal states deny the guarded
+//     actions by default (patterns/registry/lifecycle.yaml
+//     terminal_states_deny_update_delete_by_default — GAP-006's v2 closure).
+//   - ownership_deny (S3a-3): the guarded actions require the record to
+//     belong to the current subject, through the declared ownership field.
+//
+// Registered as the v2 closed set "v2.guard_kind" (internal/conformance
+// closed-set coverage) since S3a-3 gave it its second member.
 type Guard struct {
 	// Kind selects the structural guard family.
 	Kind string `yaml:"kind"`
 	// Actions are the endpoint actions the guard gates (e.g. update, delete).
 	Actions []string `yaml:"actions"`
 	// StateField / States name the lifecycle state field and the state set
-	// the guard tests membership in.
+	// the guard tests membership in (terminal_state_deny).
 	StateField string   `yaml:"state_field,omitempty"`
 	States     []string `yaml:"states,omitempty"`
+	// Field is the ownership field the guard tests the subject against
+	// (ownership_deny).
+	Field string `yaml:"field,omitempty"`
 }
 
 // StateRule is one lifecycle state's write-path narrowing of the update
@@ -422,13 +541,103 @@ type ExpressionRule struct {
 }
 
 // PermissionPolicy is the object/action × role policy. Sources: CapIR
-// PermissionPolicy (OwnershipField/OwnershipActions/Roles), minus provenance
-// (D4). CapIR's RequiredOwner/OwnershipTarget params are not carried yet —
-// no v1 consumer, registered as pending with their batch.
+// PermissionPolicy (OwnershipField/OwnershipActions/Roles/
+// RequiredOwner/OwnershipTarget), minus provenance (D4). Presence of the
+// policy on an endpoint is the marker from which the current-subject contract
+// derives (S3a-1); the target renders it as the policy product and the
+// current-subject carrier.
 type PermissionPolicy struct {
 	OwnershipField   string      `yaml:"ownership_field,omitempty"`
 	OwnershipActions []string    `yaml:"ownership_actions,omitempty"`
 	Roles            []RoleGrant `yaml:"roles,omitempty"`
+	// RequiredOwner states whether a record must have an owner at all. A
+	// pointer because absence is meaningful: a policy from rbac alone
+	// declares no ownership decision (nil, omitted), while an ownership
+	// policy always carries one (the pattern's default is true). Source:
+	// CapIR PermissionPolicy.RequiredOwner.
+	RequiredOwner *bool `yaml:"required_owner,omitempty"`
+	// OwnershipTarget is the subject kind the ownership field references
+	// (User | Group, the pattern's closed set; empty when the policy carries
+	// no ownership declaration). Source: CapIR
+	// PermissionPolicy.OwnershipTarget.
+	OwnershipTarget string `yaml:"ownership_target,omitempty"`
+}
+
+// SoDPair is one separation-of-duties conflict (rbac conflicts_with, S3a-3):
+// a subject must not be granted both roles of the pair.
+type SoDPair struct {
+	RoleA string `yaml:"role_a"`
+	RoleB string `yaml:"role_b"`
+}
+
+// PartitionPolicy is the multi-company partition policy of an endpoint
+// (S3a-3). SharedDefinition marks an entity defined once and shared across
+// partitions (no per-record partition enforcement); otherwise PartitionFields
+// name the required reference dimensions every record belongs to, and the
+// target injects their values on create (InjectOnCreate) and scopes reads by
+// them. The cross_partition axis (none | read_all | declared_pairs) is a
+// CapIR declaration whose non-default values are pended until their semantics
+// are specified — this carrier only lowers the default (none).
+type PartitionPolicy struct {
+	SharedDefinition bool `yaml:"shared_definition,omitempty"`
+	// PartitionFields are the logical dimension field names;
+	// PartitionColumns their physical columns (naming derivations).
+	PartitionFields  []string `yaml:"partition_fields,omitempty"`
+	PartitionColumns []string `yaml:"partition_columns,omitempty"`
+	// PrimaryPartitionColumn is the first dimension's column, the scope
+	// anchor (v1 MultiCompanyPolicy.PrimaryPartitionColumn, unchanged).
+	PrimaryPartitionColumn string `yaml:"primary_partition_column,omitempty"`
+	// InjectOnCreate marks that create requests get the partition values
+	// injected from the current subject rather than accepted from the client.
+	InjectOnCreate bool `yaml:"inject_on_create,omitempty"`
+}
+
+// RowGrant is one record-level row filter on an endpoint (S3a-3): the grant
+// narrows which rows the endpoint serves. It is the D-expr structural side of
+// record-level authorization — the same filter compiles into the serving
+// endpoint's SQL scope and its server guard — so the scope kinds are a closed
+// set, never a CEL string. Source: CapIR FieldGrants with an empty Field.
+type RowGrant struct {
+	// Name is the grant name ("org-scope", "org-scope:<role>",
+	// "sharing:<via>").
+	Name string `yaml:"name"`
+	// Actions are the actions the grant applies to (default read).
+	Actions []string `yaml:"actions,omitempty"`
+	// Compose is the cross-grant composition rule; "monotone_or" is the only
+	// live value (RFC-0001: grants compose monotonically, no deny).
+	Compose string `yaml:"compose,omitempty"`
+	// Scope is the org-scope grant's closed-set scope predicate.
+	Scope *ScopeGrant `yaml:"scope,omitempty"`
+	// Share is the sharing grant's structured existence filter.
+	Share *ShareGrant `yaml:"share,omitempty"`
+}
+
+// ScopeGrant is the org-scope record filter in closed-set form (S3a-3). Kind
+// is the scope vocabulary the org-scope pattern owns (own_department |
+// department_and_below | specified | all); Column is the physical column of
+// the org dimension the scope compares against (ViaField is the logical
+// name). The kind set is registered as the v2 closed set "v2.org_scope_kind".
+type ScopeGrant struct {
+	Kind     string `yaml:"kind"`
+	ViaField string `yaml:"via_field"`
+	Column   string `yaml:"column"`
+}
+
+// ShareGrant is the sharing record filter's structured existence skeleton
+// (S3a-3): a row is visible when the share table ViaTable has a row whose
+// RecordColumn points at the record and whose TypeColumn is in Types. The
+// author's remaining predicate on the share row is a free-form CEL condition;
+// it is not carried here (it stays a pending entry) because it cannot compile
+// to more than one runtime.
+type ShareGrant struct {
+	// ViaTable is the physical share-table name (naming derivation from the
+	// declared via entity).
+	ViaTable string `yaml:"via_table"`
+	// RecordColumn / TypeColumn are the share row's record-id and
+	// record-type columns (the pattern's defaults or the declared ones).
+	RecordColumn string   `yaml:"record_column"`
+	TypeColumn   string   `yaml:"type_column"`
+	Types        []string `yaml:"types"`
 }
 
 // RoleGrant maps one role to its action grants.

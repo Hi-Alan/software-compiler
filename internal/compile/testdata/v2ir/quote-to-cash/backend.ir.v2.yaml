@@ -908,6 +908,17 @@ endpoints:
       pagination:
         mode: page
       transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - mark_won
+            - mark_lost
+          field: owner
     - resource: QuoteLine
       style: rest_resource
       path: quote_lines
@@ -1287,5 +1298,4 @@ pending:
     - dp:l2
     - dp:l3
     - dp:l4
-    - pattern:ownership
-    - pattern:rbac
+    - ownership:required-owner-decision

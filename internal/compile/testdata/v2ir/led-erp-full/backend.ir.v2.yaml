@@ -1,0 +1,3146 @@
+app:
+    name: led_erp_full
+    title: LED 订货履约演示
+entities:
+    - name: Tenant
+      label: 租户
+      table: tenants
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: code
+          column: code
+          type: string
+          label: 编码
+          required: true
+          unique: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: code
+              column: code
+              type: string
+            - name: name
+              column: name
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: code
+              column: code
+              type: string
+            - name: name
+              column: name
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Partner
+      label: 经销商
+      table: partners
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: code
+          column: code
+          type: string
+          label: 编码
+          unique: true
+        - name: level
+          column: level
+          type: enum
+          label: 等级
+          enum:
+            - regular
+            - silver
+            - gold
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: region
+          column: region
+          type: string
+          label: 区域
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: code
+              column: code
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: phone
+              column: phone
+              type: string
+            - name: region
+              column: region
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: code
+              column: code
+              type: string
+            - name: level
+              column: level
+              type: enum
+            - name: phone
+              column: phone
+              type: string
+            - name: region
+              column: region
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Linkman
+      label: 联系人
+      table: linkmans
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: name
+          column: name
+          type: string
+          label: 姓名
+          required: true
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: email
+          column: email
+          type: string
+          label: 邮箱
+        - name: is_primary
+          column: is_primary
+          type: boolean
+          label: 主要联系人
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 所属经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: is_primary
+              column: is_primary
+              type: boolean
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: email
+              column: email
+              type: string
+            - name: is_primary
+              column: is_primary
+              type: boolean
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: ProductCategory
+      label: 产品分类
+      table: product_categories
+      catalog:
+        role: lookup_catalog
+        display_field: name
+        display_column: name
+        sentinel_field: is_sentinel
+        sort_field: sort_order
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: sort_order
+          column: sort_order
+          type: integer
+          label: 排序号
+          required: true
+        - name: is_sentinel
+          column: is_sentinel
+          type: boolean
+          label: 哨兵项
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sort_order
+              column: sort_order
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: sort_order
+              column: sort_order
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Product
+      label: 产品
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: sku
+          column: sku
+          type: string
+          label: SKU
+          required: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: unit_price_cents
+          column: unit_price_cents
+          type: integer
+          label: 基准单价(分)
+          required: true
+        - name: category
+          column: product_category_id
+          type: reference
+          label: 分类
+          ref:
+            entity: ProductCategory
+            table: product_categories
+            column: product_category_id
+            strength: lookup
+          display:
+            column: name
+            source: name
+            sentinel_column: is_sentinel
+        - name: status
+          column: status
+          type: enum
+          label: 状态
+          enum:
+            - active
+            - discontinued
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: sku
+              column: sku
+              type: string
+            - name: name
+              column: name
+              type: string
+            - name: category
+              column: product_category_id
+              type: reference
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: status
+              column: status
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: sku
+              column: sku
+              type: string
+            - name: name
+              column: name
+              type: string
+            - name: category
+              column: product_category_id
+              type: reference
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: status
+              column: status
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Quotation
+      label: 报价单
+      table: quotations
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: quote_no
+          column: quote_no
+          type: string
+          label: 报价单号
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: owner
+          column: owner
+          type: principal
+          label: 负责人
+          required: true
+        - name: state
+          column: state
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - pending_approval
+            - approved
+            - cancelled
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote_no
+              column: quote_no
+              type: string
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: quote_no
+              column: quote_no
+              type: string
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: QuotationLine
+      label: 报价行
+      table: quotation_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: quotation
+          column: quotation_id
+          type: reference
+          label: 报价单
+          required: true
+          ref:
+            entity: Quotation
+            table: quotations
+            column: quotation_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 产品
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: qty
+          column: qty
+          type: integer
+          label: 数量
+          required: true
+        - name: unit_price_cents
+          column: unit_price_cents
+          type: integer
+          label: 单价(分)
+          required: true
+        - name: line_total_cents
+          column: line_total_cents
+          type: integer
+          label: 行金额(分)
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: quotation
+              column: quotation_id
+              type: reference
+            - name: line_total_cents
+              column: line_total_cents
+              type: integer
+              computed: true
+              expression: qty * unit_price_cents
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: quotation
+              column: quotation_id
+              type: reference
+            - name: line_total_cents
+              column: line_total_cents
+              type: integer
+              computed: true
+              expression: qty * unit_price_cents
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: SalesOrder
+      label: 订货单
+      table: sales_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: order_no
+          column: order_no
+          type: string
+          label: 订单号
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: source_quote
+          column: quotation_id
+          type: reference
+          label: 来源报价
+          ref:
+            entity: Quotation
+            table: quotations
+            column: quotation_id
+            strength: lookup
+        - name: owner
+          column: owner
+          type: principal
+          label: 负责人
+          required: true
+        - name: received_cents
+          column: received_cents
+          type: integer
+          label: 已收金额(分)
+        - name: state
+          column: state
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - approved
+            - cancelled
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_no
+              column: order_no
+              type: string
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: source_quote
+              column: quotation_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: order_no
+              column: order_no
+              type: string
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: source_quote
+              column: quotation_id
+              type: reference
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: OrderLine
+      label: 订货行
+      table: order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: sales_order
+          column: sales_order_id
+          type: reference
+          label: 订货单
+          required: true
+          ref:
+            entity: SalesOrder
+            table: sales_orders
+            column: sales_order_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 产品
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: qty
+          column: qty
+          type: integer
+          label: 数量
+          required: true
+        - name: unit_price_cents
+          column: unit_price_cents
+          type: integer
+          label: 单价(分)
+          required: true
+        - name: line_total_cents
+          column: line_total_cents
+          type: integer
+          label: 行金额(分)
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: line_total_cents
+              column: line_total_cents
+              type: integer
+              computed: true
+              expression: qty * unit_price_cents
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: qty
+              column: qty
+              type: integer
+            - name: unit_price_cents
+              column: unit_price_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: line_total_cents
+              column: line_total_cents
+              type: integer
+              computed: true
+              expression: qty * unit_price_cents
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: DeliveryOrder
+      label: 发货单
+      table: delivery_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: delivery_no
+          column: delivery_no
+          type: string
+          label: 发货单号
+        - name: sales_order
+          column: sales_order_id
+          type: reference
+          label: 来源订货单
+          required: true
+          ref:
+            entity: SalesOrder
+            table: sales_orders
+            column: sales_order_id
+            strength: lookup
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 收货经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: carrier
+          column: carrier
+          type: string
+          label: 承运商
+        - name: tracking_no
+          column: tracking_no
+          type: string
+          label: 物流单号
+        - name: owner
+          column: owner
+          type: principal
+          label: 负责人
+          required: true
+        - name: state
+          column: state
+          type: enum
+          label: 发货状态
+          enum:
+            - pending
+            - shipped
+            - delivered
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: delivery_no
+              column: delivery_no
+              type: string
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: carrier
+              column: carrier
+              type: string
+            - name: tracking_no
+              column: tracking_no
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: delivery_no
+              column: delivery_no
+              type: string
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: carrier
+              column: carrier
+              type: string
+            - name: tracking_no
+              column: tracking_no
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: owner
+              column: owner
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: DeliveryOrderLine
+      label: 发货行
+      table: delivery_order_lines
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: delivery_order
+          column: delivery_order_id
+          type: reference
+          label: 发货单
+          required: true
+          ref:
+            entity: DeliveryOrder
+            table: delivery_orders
+            column: delivery_order_id
+            strength: master_detail
+            on_delete: cascade
+        - name: product
+          column: product_id
+          type: reference
+          label: 产品
+          required: true
+          ref:
+            entity: Product
+            table: products
+            column: product_id
+            strength: lookup
+        - name: shipped_qty
+          column: shipped_qty
+          type: integer
+          label: 发货数量
+          required: true
+        - name: seq
+          column: seq
+          type: integer
+          label: 行序
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: shipped_qty
+              column: shipped_qty
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: delivery_order
+              column: delivery_order_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: product
+              column: product_id
+              type: reference
+            - name: shipped_qty
+              column: shipped_qty
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: delivery_order
+              column: delivery_order_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Receipt
+      label: 收款单
+      table: receipts
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: receipt_no
+          column: receipt_no
+          type: string
+          label: 收款单号
+        - name: sales_order
+          column: sales_order_id
+          type: reference
+          label: 关联订货单
+          required: true
+          ref:
+            entity: SalesOrder
+            table: sales_orders
+            column: sales_order_id
+            strength: lookup
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 付款经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: amount_cents
+          column: amount_cents
+          type: integer
+          label: 收款金额(分)
+          required: true
+        - name: payment_method
+          column: payment_method
+          type: string
+          label: 支付方式
+          required: true
+        - name: operator
+          column: operator
+          type: principal
+          label: 操作员
+          required: true
+        - name: state
+          column: state
+          type: enum
+          label: 收款状态
+          enum:
+            - pending
+            - completed
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: receipt_no
+              column: receipt_no
+              type: string
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: amount_cents
+              column: amount_cents
+              type: integer
+            - name: payment_method
+              column: payment_method
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: operator
+              column: operator
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: receipt_no
+              column: receipt_no
+              type: string
+            - name: sales_order
+              column: sales_order_id
+              type: reference
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: amount_cents
+              column: amount_cents
+              type: integer
+            - name: payment_method
+              column: payment_method
+              type: string
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: operator
+              column: operator
+              type: principal
+            - name: state
+              column: state
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: PartnerBalance
+      label: 经销商余额
+      table: partner_balances
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: tenant
+          column: tenant_id
+          type: reference
+          label: 所属租户
+          required: true
+          ref:
+            entity: Tenant
+            table: tenants
+            column: tenant_id
+            strength: lookup
+        - name: partner
+          column: partner_id
+          type: reference
+          label: 经销商
+          required: true
+          ref:
+            entity: Partner
+            table: partners
+            column: partner_id
+            strength: lookup
+        - name: balance_cents
+          column: balance_cents
+          type: integer
+          label: 余额(分)
+          required: true
+        - name: credit_limit_cents
+          column: credit_limit_cents
+          type: integer
+          label: 信用额度(分)
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: balance_cents
+              column: balance_cents
+              type: integer
+            - name: credit_limit_cents
+              column: credit_limit_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: partner
+              column: partner_id
+              type: reference
+            - name: balance_cents
+              column: balance_cents
+              type: integer
+            - name: credit_limit_cents
+              column: credit_limit_cents
+              type: integer
+            - name: tenant
+              column: tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Tenant
+      style: rest_resource
+      path: tenants
+      parameter: tenant
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: code
+      search_fields:
+        - code
+        - name
+      validation:
+        create:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: unique
+                  table: tenants
+                  column: code
+                - kind: string
+                  max: 255
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+        update:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: unique
+                  table: tenants
+                  column: code
+                - kind: string
+                  max: 255
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+      pagination:
+        mode: page
+    - resource: Partner
+      style: rest_resource
+      path: partners
+      parameter: partner
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - code
+        - level
+        - phone
+        - region
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: code
+              constraints:
+                - kind: unique
+                  table: partners
+                  column: code
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - regular
+                    - silver
+                    - gold
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: region
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: code
+              constraints:
+                - kind: unique
+                  table: partners
+                  column: code
+                - kind: string
+                  max: 255
+            - field: level
+              constraints:
+                - kind: enum
+                  values:
+                    - regular
+                    - silver
+                    - gold
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: region
+              constraints:
+                - kind: string
+                  max: 255
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: Linkman
+      style: rest_resource
+      path: linkmans
+      parameter: linkman
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - phone
+        - email
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: is_primary
+              constraints: []
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+            - field: email
+              constraints:
+                - kind: string
+                  max: 255
+            - field: is_primary
+              constraints: []
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: ProductCategory
+      style: rest_resource
+      path: product_categories
+      parameter: product_category
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sort_order
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: is_sentinel
+              constraints: []
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: sort_order
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: is_sentinel
+              constraints: []
+      sentinel_column: is_sentinel
+      protected_column: name
+      pagination:
+        mode: page
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: sku
+      search_fields:
+        - sku
+        - name
+        - status
+      validation:
+        create:
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: category
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: product_categories
+                  column: id
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - active
+                    - discontinued
+        update:
+            - field: sku
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: category
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: product_categories
+                  column: id
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - active
+                    - discontinued
+      pagination:
+        mode: page
+    - resource: Quotation
+      style: rest_resource
+      path: quotations
+      parameter: quotation
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: quote_no
+      search_fields:
+        - quote_no
+        - state
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: quote_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - pending_approval
+                    - approved
+                    - cancelled
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: quote_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - pending_approval
+                    - approved
+                    - cancelled
+      permissions:
+        ownership_field: owner
+        ownership_actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - cancel
+        roles:
+            - role: sales
+              actions:
+                - action: cancel
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: submit
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: manager
+              actions:
+                - action: approve
+                  scope: all_within_tenant
+                - action: cancel
+                  scope: all_within_tenant
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+                - action: submit
+                  scope: all_within_tenant
+                - action: update
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - cancel
+          field: owner
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: QuotationLine
+      style: rest_resource
+      path: quotation_lines
+      parameter: quotation_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: quotation
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotations
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: quotation
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: quotations
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+      computed:
+        - kind: computed
+          field: line_total_cents
+          expression: qty * unit_price_cents
+          type: int
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            quotation: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+      constraints:
+        - kind: validation
+          field: qty
+          expression: qty > 0
+          type: bool
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            quotation: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+          message: 数量必须大于零
+        - kind: validation
+          field: unit_price_cents
+          expression: unit_price_cents >= 0
+          type: bool
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            quotation: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+          message: 单价不能为负
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: SalesOrder
+      style: rest_resource
+      path: sales_orders
+      parameter: sales_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: order_no
+      search_fields:
+        - order_no
+        - state
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: order_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotations
+                  column: id
+            - field: received_cents
+              constraints:
+                - kind: integer
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - approved
+                    - cancelled
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: order_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: source_quote
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: quotations
+                  column: id
+            - field: received_cents
+              constraints:
+                - kind: integer
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - approved
+                    - cancelled
+      permissions:
+        ownership_field: owner
+        ownership_actions:
+            - read
+            - update
+            - delete
+            - approve
+            - cancel
+        roles:
+            - role: sales
+              actions:
+                - action: cancel
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: manager
+              actions:
+                - action: approve
+                  scope: all_within_tenant
+                - action: cancel
+                  scope: all_within_tenant
+                - action: create
+                  scope: standard
+                - action: delete
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+                - action: update
+                  scope: all_within_tenant
+            - role: warehouse
+              actions:
+                - action: read
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - approve
+            - cancel
+          field: owner
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: OrderLine
+      style: rest_resource
+      path: order_lines
+      parameter: order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: unit_price_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+      computed:
+        - kind: computed
+          field: line_total_cents
+          expression: qty * unit_price_cents
+          type: int
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            sales_order: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+      constraints:
+        - kind: validation
+          field: qty
+          expression: qty > 0
+          type: bool
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            sales_order: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+          message: 数量必须大于零
+        - kind: validation
+          field: unit_price_cents
+          expression: unit_price_cents >= 0
+          type: bool
+          params:
+            line_total_cents: int
+            product: int
+            qty: int
+            sales_order: int
+            seq: int
+            tenant: int
+            unit_price_cents: int
+          message: 单价不能为负
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: DeliveryOrder
+      style: rest_resource
+      path: delivery_orders
+      parameter: delivery_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: delivery_no
+      search_fields:
+        - delivery_no
+        - state
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: delivery_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: carrier
+              constraints:
+                - kind: string
+                  max: 255
+            - field: tracking_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - pending
+                    - shipped
+                    - delivered
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: delivery_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: carrier
+              constraints:
+                - kind: string
+                  max: 255
+            - field: tracking_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - pending
+                    - shipped
+                    - delivered
+      permissions:
+        ownership_field: owner
+        ownership_actions:
+            - read
+            - update
+            - ship
+            - confirm_delivered
+        roles:
+            - role: warehouse
+              actions:
+                - action: confirm_delivered
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: ship
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: manager
+              actions:
+                - action: confirm_delivered
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+                - action: ship
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - ship
+            - confirm_delivered
+          field: owner
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: DeliveryOrderLine
+      style: rest_resource
+      path: delivery_order_lines
+      parameter: delivery_order_line
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: delivery_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: delivery_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: shipped_qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: delivery_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: delivery_orders
+                  column: id
+            - field: product
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: products
+                  column: id
+            - field: shipped_qty
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: seq
+              constraints:
+                - kind: integer
+      constraints:
+        - kind: validation
+          field: shipped_qty
+          expression: shipped_qty > 0
+          type: bool
+          params:
+            delivery_order: int
+            product: int
+            seq: int
+            shipped_qty: int
+            tenant: int
+          message: 发货数量必须大于零
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: Receipt
+      style: rest_resource
+      path: receipts
+      parameter: receipt
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: receipt_no
+      search_fields:
+        - receipt_no
+        - state
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: receipt_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: amount_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: payment_method
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - pending
+                    - completed
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: receipt_no
+              constraints:
+                - kind: string
+                  max: 255
+            - field: sales_order
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: sales_orders
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: amount_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: payment_method
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: state
+              constraints:
+                - kind: enum
+                  values:
+                    - pending
+                    - completed
+      constraints:
+        - kind: validation
+          field: amount_cents
+          expression: amount_cents > 0
+          type: bool
+          params:
+            amount_cents: int
+            operator: string
+            partner: int
+            payment_method: string
+            receipt_no: string
+            sales_order: int
+            state: string
+            tenant: int
+          message: 收款金额必须大于零
+      permissions:
+        ownership_field: operator
+        ownership_actions:
+            - read
+            - update
+            - complete
+        roles:
+            - role: finance
+              actions:
+                - action: complete
+                  scope: standard
+                - action: create
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: manager
+              actions:
+                - action: complete
+                  scope: all_within_tenant
+                - action: read
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - complete
+          field: operator
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+    - resource: PartnerBalance
+      style: rest_resource
+      path: partner_balances
+      parameter: partner_balance
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: balance_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: credit_limit_cents
+              constraints:
+                - kind: integer
+        update:
+            - field: tenant
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: tenants
+                  column: id
+            - field: partner
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: partners
+                  column: id
+            - field: balance_cents
+              constraints:
+                - kind: required
+                - kind: integer
+            - field: credit_limit_cents
+              constraints:
+                - kind: integer
+      constraints:
+        - kind: validation
+          field: balance_cents
+          expression: balance_cents >= 0
+          type: bool
+          params:
+            balance_cents: int
+            credit_limit_cents: int
+            partner: int
+            tenant: int
+          message: 余额不能为负
+      permissions:
+        roles:
+            - role: finance
+              actions:
+                - action: create
+                  scope: standard
+                - action: read
+                  scope: standard
+                - action: update
+                  scope: standard
+            - role: manager
+              actions:
+                - action: read
+                  scope: all_within_tenant
+                - action: update
+                  scope: all_within_tenant
+      pagination:
+        mode: page
+      partition:
+        partition_fields:
+            - tenant
+        partition_columns:
+            - tenant_id
+        primary_partition_column: tenant_id
+        inject_on_create: true
+relations:
+    - name: partners
+      from: Tenant
+      to: Partner
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: linkmen
+      from: Tenant
+      to: Linkman
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: quotations
+      from: Tenant
+      to: Quotation
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: quotation_lines
+      from: Tenant
+      to: QuotationLine
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: sales_orders
+      from: Tenant
+      to: SalesOrder
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: order_lines
+      from: Tenant
+      to: OrderLine
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: delivery_orders
+      from: Tenant
+      to: DeliveryOrder
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: delivery_order_lines
+      from: Tenant
+      to: DeliveryOrderLine
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: receipts
+      from: Tenant
+      to: Receipt
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: partner_balances
+      from: Tenant
+      to: PartnerBalance
+      column: tenant_id
+      kind: collection
+      strength: lookup
+    - name: linkmen
+      from: Partner
+      to: Linkman
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: quotations
+      from: Partner
+      to: Quotation
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: sales_orders
+      from: Partner
+      to: SalesOrder
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: delivery_orders
+      from: Partner
+      to: DeliveryOrder
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: receipts
+      from: Partner
+      to: Receipt
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: balances
+      from: Partner
+      to: PartnerBalance
+      column: partner_id
+      kind: collection
+      strength: lookup
+    - name: tenant
+      from: Partner
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: Linkman
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: Linkman
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+    - name: products
+      from: ProductCategory
+      to: Product
+      column: product_category_id
+      kind: collection
+      strength: lookup
+    - name: quote_lines
+      from: Product
+      to: QuotationLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: order_lines
+      from: Product
+      to: OrderLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: delivery_lines
+      from: Product
+      to: DeliveryOrderLine
+      column: product_id
+      kind: collection
+      strength: lookup
+    - name: category
+      from: Product
+      to: ProductCategory
+      column: product_category_id
+      kind: reference
+      strength: lookup
+    - name: lines
+      from: Quotation
+      to: QuotationLine
+      column: quotation_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: quotation
+      line_order_field: seq
+    - name: sales_orders
+      from: Quotation
+      to: SalesOrder
+      column: quotation_id
+      kind: collection
+      strength: lookup
+    - name: tenant
+      from: Quotation
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: Quotation
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: QuotationLine
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: quotation
+      from: QuotationLine
+      to: Quotation
+      column: quotation_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: QuotationLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+    - name: lines
+      from: SalesOrder
+      to: OrderLine
+      column: sales_order_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: sales_order
+      line_order_field: seq
+    - name: delivery_orders
+      from: SalesOrder
+      to: DeliveryOrder
+      column: sales_order_id
+      kind: collection
+      strength: lookup
+    - name: receipts
+      from: SalesOrder
+      to: Receipt
+      column: sales_order_id
+      kind: collection
+      strength: lookup
+    - name: tenant
+      from: SalesOrder
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: SalesOrder
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+    - name: source_quote
+      from: SalesOrder
+      to: Quotation
+      column: quotation_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: OrderLine
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: sales_order
+      from: OrderLine
+      to: SalesOrder
+      column: sales_order_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: OrderLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+    - name: lines
+      from: DeliveryOrder
+      to: DeliveryOrderLine
+      column: delivery_order_id
+      kind: collection
+      strength: master_detail
+      on_delete: cascade
+      parent_field: delivery_order
+      line_order_field: seq
+    - name: tenant
+      from: DeliveryOrder
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: sales_order
+      from: DeliveryOrder
+      to: SalesOrder
+      column: sales_order_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: DeliveryOrder
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: DeliveryOrderLine
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: delivery_order
+      from: DeliveryOrderLine
+      to: DeliveryOrder
+      column: delivery_order_id
+      kind: reference
+      strength: master_detail
+      on_delete: cascade
+    - name: product
+      from: DeliveryOrderLine
+      to: Product
+      column: product_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: Receipt
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: sales_order
+      from: Receipt
+      to: SalesOrder
+      column: sales_order_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: Receipt
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+    - name: tenant
+      from: PartnerBalance
+      to: Tenant
+      column: tenant_id
+      kind: reference
+      strength: lookup
+    - name: partner
+      from: PartnerBalance
+      to: Partner
+      column: partner_id
+      kind: reference
+      strength: lookup
+transitions:
+    - entity: Quotation
+      field: state
+      initial: draft
+      states:
+        - draft
+        - pending_approval
+        - approved
+        - cancelled
+      rules:
+        - from: draft
+          to: pending_approval
+          action: submit
+        - from: pending_approval
+          to: approved
+          action: approve
+        - from: draft
+          to: cancelled
+          action: cancel
+        - from: pending_approval
+          to: cancelled
+          action: cancel
+        - from: approved
+          to: cancelled
+          action: cancel
+    - entity: SalesOrder
+      field: state
+      initial: draft
+      states:
+        - draft
+        - approved
+        - cancelled
+      rules:
+        - from: draft
+          to: approved
+          action: approve
+        - from: draft
+          to: cancelled
+          action: cancel
+        - from: approved
+          to: cancelled
+          action: cancel
+    - entity: DeliveryOrder
+      field: state
+      initial: pending
+      states:
+        - pending
+        - shipped
+        - delivered
+      rules:
+        - from: pending
+          to: shipped
+          action: ship
+        - from: shipped
+          to: delivered
+          action: confirm_delivered
+    - entity: Receipt
+      field: state
+      initial: pending
+      states:
+        - pending
+        - completed
+      rules:
+        - from: pending
+          to: completed
+          action: complete
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4
+    - ownership:required-owner-decision
+    - pattern:document-flow

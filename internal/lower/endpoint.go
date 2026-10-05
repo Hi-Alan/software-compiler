@@ -20,29 +20,66 @@ var compositeTypes = map[string]bool{
 // resource endpoint per entity; the shape is whatever CapIR carries). The
 // validation set is the form_request carrier; the rest are the controller /
 // routes / policy / current_subject / soft_delete carriers.
-func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput) []tir2.Endpoint {
+func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) []tir2.Endpoint {
 	out := make([]tir2.Endpoint, 0, len(ec.Endpoints))
 	for _, ep := range ec.Endpoints {
-		out = append(out, l.lowerOneEndpoint(ec, in, ep))
+		out = append(out, l.lowerOneEndpoint(ec, in, ep, authz))
 	}
 	return out
 }
 
-func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap) tir2.Endpoint {
+func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz) tir2.Endpoint {
 	out := tir2.Endpoint{
 		Resource:    ep.Resource,
 		Style:       ep.Style,
 		Path:        ep.Path,
 		Parameter:   ep.Parameter,
 		Actions:     append([]string(nil), ep.Actions...),
-		Validation:  l.validation(ec, in),
+		Validation:  l.validation(ec, in, authz),
 		Computed:    expressionRules(ec.Computed),
 		Constraints: expressionRules(ec.Constraints),
 	}
 	search, searchFields := listSearch(ec)
+	// A search column over a cropped field is a column the response never
+	// carries — the v1 rule filters the search surface by the same set as the
+	// shape (S3a-3 aligns the v2 lowering with it).
+	if authz.Cropped[search] {
+		search = ""
+	}
+	searchFields = withoutCropped(searchFields, authz.Cropped)
 	out.Search = search
 	out.SearchFields = searchFields
 	out.Permissions = permissionPolicy(ec.Permissions)
+	// The separation-of-duties pairs ride the entity's rbac projection onto
+	// its serving endpoints.
+	if ec.SoDConstraints != nil {
+		for _, pair := range ec.SoDConstraints.ConflictsWith {
+			out.SoD = append(out.SoD, tir2.SoDPair{RoleA: pair.RoleA, RoleB: pair.RoleB})
+		}
+	}
+	// The record-level row grants (org-scope / sharing, S3a-3).
+	out.RowGrants = append([]tir2.RowGrant(nil), authz.RowGrants...)
+	// The multi-company partition policy (S3a-3): mirror of the v1
+	// attachMultiCompanyPartitions shape. Shared definitions carry no
+	// per-record partition enforcement; otherwise the dimensions and their
+	// columns ride with create-injection marked.
+	if mc := ec.MultiCompany; mc != nil {
+		if mc.SharedDefinition {
+			out.Partition = &tir2.PartitionPolicy{SharedDefinition: true}
+		} else {
+			p := &tir2.PartitionPolicy{InjectOnCreate: true}
+			for _, dim := range mc.PartitionDimensions {
+				p.PartitionFields = append(p.PartitionFields, dim)
+				if f := l.field(in, dim); f != nil {
+					p.PartitionColumns = append(p.PartitionColumns, columnFor(f))
+				}
+			}
+			if len(p.PartitionColumns) > 0 {
+				p.PrimaryPartitionColumn = p.PartitionColumns[0]
+			}
+			out.Partition = p
+		}
+	}
 
 	// Lookup catalogs protect sentinel rows on their maintenance endpoints:
 	// no delete, no rename of the display column.
@@ -86,6 +123,32 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 		}
 		out.StateRules = stateRules(lc.FieldRules)
 	}
+	// The ownership enforcement side (S3a-3): the guarded actions require the
+	// record to belong to the current subject. This is the Guard closed set's
+	// second family (ownership_deny) — the structural half of the policy
+	// product; the role matrix itself rides Permissions.
+	if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" && len(perm.OwnershipActions) != 0 {
+		out.Guards = append(out.Guards, tir2.Guard{
+			Kind:    "ownership_deny",
+			Actions: append([]string(nil), perm.OwnershipActions...),
+			Field:   perm.OwnershipField,
+		})
+	}
+	return out
+}
+
+// withoutCropped drops the cropped field names from a search whitelist.
+func withoutCropped(fields []string, cropped map[string]bool) []string {
+	if len(cropped) == 0 || len(fields) == 0 {
+		return fields
+	}
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if cropped[f] {
+			continue
+		}
+		out = append(out, f)
+	}
 	return out
 }
 
@@ -124,8 +187,12 @@ func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
 // computed and principal fields take no client rules; composite types are
 // S3a-4 and pended; the lifecycle state field keeps its ordinary rules (the
 // direct-update rejection lives on the controller side, keyed by the
-// endpoint's Transitions marker).
-func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInput) tir2.EndpointValidation {
+// endpoint's Transitions marker). Authorization-cropped fields are excluded
+// (S3a-3): a field no response could ever carry is not stored under a promise
+// it will never be kept under — the write-rejection rule the DP side states
+// as WriteRejectedFields; until DP joins the v2 pipeline the crop set from
+// the entity's own classification plays that role.
+func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir2.EndpointValidation {
 	var create, update []tir2.FieldConstraints
 	// revealConstraints maps a reveal field to its conditional-required
 	// constraints, triggered when the sibling reference selects a sentinel row.
@@ -133,6 +200,9 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 	for i := range in.Fields {
 		f := &in.Fields[i]
 		if f.Computed != "" || f.Type == "principal" {
+			continue
+		}
+		if authz.Cropped[f.Name] {
 			continue
 		}
 		if compositeTypes[f.Type] {
@@ -233,8 +303,9 @@ func expressionRules(in []capir.ExpressionRule) []tir2.ExpressionRule {
 	return out
 }
 
-// permissionPolicy copies the object/action × role policy (provenance stays
-// in CapIR, D4).
+// permissionPolicy copies the object/action × role policy, the ownership
+// declaration (RequiredOwner / OwnershipTarget, S3a-3) and provenance stays
+// in CapIR (D4).
 func permissionPolicy(in *capir.PermissionPolicy) *tir2.PermissionPolicy {
 	if in == nil {
 		return nil
@@ -242,6 +313,16 @@ func permissionPolicy(in *capir.PermissionPolicy) *tir2.PermissionPolicy {
 	out := &tir2.PermissionPolicy{
 		OwnershipField:   in.OwnershipField,
 		OwnershipActions: append([]string(nil), in.OwnershipActions...),
+	}
+	// The ownership decision rides only policies that declare one: rbac-only
+	// policies omit it rather than emitting a borrowed default. The target
+	// check is the honest one: the pattern always fills OwnershipTarget (its
+	// default User), so a non-empty target is the fingerprint that the
+	// decision fields survived the pattern merge — a merged policy with an
+	// empty target cannot distinguish a lost decision from a zero value.
+	if in.OwnershipTarget != "" {
+		out.RequiredOwner = &in.RequiredOwner
+		out.OwnershipTarget = in.OwnershipTarget
 	}
 	for _, role := range in.Roles {
 		r := tir2.RoleGrant{Role: role.Role}

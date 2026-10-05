@@ -47,6 +47,13 @@ var batchPatterns = map[string]bool{
 	"crud-behaviors": true,
 	"master-detail":  true,
 	"tree":           true,
+	// S3a-3: the authorization and partition face.
+	"rbac":           true,
+	"ownership":      true,
+	"field-security": true,
+	"org-scope":      true,
+	"sharing":        true,
+	"multi-company":  true,
 }
 
 // Lower turns one CapIR document into the v2 backend and frontend Target IRs.
@@ -65,6 +72,7 @@ func Lower(cap *capir.Document) (*tir2.Backend, *tir2.Frontend, error) {
 	l := &lowering{
 		cap:    cap,
 		byName: contractByName(cap.InputContract),
+		authz:  map[string]*entityAuthz{},
 		pend:   map[string]bool{},
 	}
 
@@ -85,11 +93,21 @@ func Lower(cap *capir.Document) (*tir2.Backend, *tir2.Frontend, error) {
 		if err := validateRelationFacts(ec.Entity, in); err != nil {
 			return nil, nil, err
 		}
+		// The entity's authorization context (S3a-3): the D1/D2 classification
+		// of its field grants and its record-level row grants. One
+		// classification per entity, consumed by the entity lowering, the
+		// endpoint lowering (row grants, write-rejected validation fields)
+		// and the page lowering (cropped columns/fields).
+		authz, err := l.entityAuthz(ec, in)
+		if err != nil {
+			return nil, nil, err
+		}
+		l.authz[ec.Entity] = authz
 		l.collectPending(ec)
 		if ec.EmitSchema {
-			backend.Entities = append(backend.Entities, l.lowerEntity(ec, in))
+			backend.Entities = append(backend.Entities, l.lowerEntity(ec, in, authz))
 		}
-		backend.Endpoints = append(backend.Endpoints, l.lowerEndpoint(ec, in)...)
+		backend.Endpoints = append(backend.Endpoints, l.lowerEndpoint(ec, in, authz)...)
 		l.lowerRelations(ec, in)
 		if lc := ec.Lifecycle; lc != nil {
 			backend.Transitions = append(backend.Transitions, lowerTransition(ec.Entity, lc))
@@ -113,7 +131,33 @@ type lowering struct {
 	cap       *capir.Document
 	byName    map[string]*capir.EntityInput
 	relations []tir2.Relation
-	pend      map[string]bool
+	// authz holds one classification per entity (S3a-3), keyed by entity
+	// name; endpoint and page lowering read the same classification so the
+	// read shape, the pages and the write contract cannot disagree about
+	// which fields are cropped.
+	authz map[string]*entityAuthz
+	pend  map[string]bool
+}
+
+// entityAuthz is one entity's authorization classification (S3a-3):
+//   - Cropped fields are out of every read surface (no declared role may read
+//     them, or no role table exists to judge against) and, by the
+//     write-rejection rule, out of the write contract's field list.
+//   - RuntimeFields stay in the read shapes, filtered per subject by the
+//     roles listed.
+//   - WritableOnly are fields with a write-grant dimension but no read
+//     restriction; their role sets ride the storage field.
+//   - RowGrants are the record-level filters the endpoint serves under.
+type entityAuthz struct {
+	Cropped       map[string]bool
+	RuntimeFields []tir2.FieldAuthorization
+	RowGrants     []tir2.RowGrant
+	// grantsByName indexes the raw field-level grants by field name for the
+	// per-field dimension projection (mask/exportable/searchable/when).
+	grantsByName map[string]*capir.FieldGrant
+	// writableOnly are the fields carrying a write-grant dimension without a
+	// read restriction, mapped to the role sets.
+	writableOnly map[string][]string
 }
 
 func contractByName(in *capir.InputContract) map[string]*capir.EntityInput {
@@ -193,8 +237,35 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 			}
 		}
 	}
-	if len(ec.FieldGrants) != 0 {
-		l.pend["pattern:field-security"] = true
+	// field-security's read/write role sets, mask, exportable, searchable and
+	// when-overrides are lowered (S3a-3); the two dimensions outside that
+	// face stay explicit pending.
+	for _, g := range ec.FieldGrants {
+		if g.Storage != nil {
+			l.pend["field-security:storage"] = true
+		}
+		if g.ProfileName != "" {
+			l.pend["field-security:profile"] = true
+		}
+	}
+	// The ownership decision (required_owner / ownership_target) is declared
+	// by the ownership pattern and projected into its Expand result, but the
+	// pattern merge (internal/pattern/merge.go's Permissions merge) does not
+	// carry the two fields across — a front-half gap discovered in this batch
+	// (S3-0 §1.3 row 6 recorded only the v1 lower-side drop). The lowering's
+	// policy carrier is ready for them; until the merge carries them they
+	// would be silently absent, so their presence is explicit pending. The
+	// fix itself is outside this batch's write scope (it changes the shared
+	// CapIR product, hence the v1 goldens).
+	if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" {
+		l.pend["ownership:required-owner-decision"] = true
+	}
+	// multi-company's cross_partition axis: none is the only value with
+	// specified semantics (partition injection + read scoping); read_all /
+	// declared_pairs are declared-but-unspecified and must not silently lower
+	// as if they were none.
+	if mc := ec.MultiCompany; mc != nil && mc.CrossPartition != "" && mc.CrossPartition != "none" {
+		l.pend["multi-company:cross_partition"] = true
 	}
 	// DP stages this batch does not consume: L1 write projections / L2
 	// read shapes (read shape derives from the contract instead) / L3
@@ -224,10 +295,35 @@ func columnFor(f *capir.InputField) string {
 	return f.Name
 }
 
+// entityAuthzOf classifies one entity's field grants (S3a-3, authz.go).
+func (l *lowering) entityAuthz(ec *capir.EntityCapabilities, in *capir.EntityInput) (*entityAuthz, error) {
+	auths, writableOnly, rows, err := l.classifyFieldGrants(ec, in)
+	if err != nil {
+		return nil, err
+	}
+	reachable, cropped := verdicts(auths, ec.Permissions)
+	grantsByName := make(map[string]*capir.FieldGrant, len(ec.FieldGrants))
+	for i := range ec.FieldGrants {
+		g := &ec.FieldGrants[i]
+		if g.Field == "" {
+			continue
+		}
+		grantsByName[g.Field] = g
+	}
+	return &entityAuthz{
+		Cropped:       cropped,
+		RuntimeFields: reachable,
+		RowGrants:     rows,
+		grantsByName:  grantsByName,
+		// writableOnly rides along for the field dimension projection.
+		writableOnly: writableOnly,
+	}, nil
+}
+
 // lowerEntity lowers one schema-emitting entity: the storage columns (the
 // migration / model carrier), the response shape (the api_resource carrier),
 // the catalog metadata and the soft-delete policy.
-func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput) tir2.Entity {
+func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir2.Entity {
 	out := tir2.Entity{
 		Name:   ec.Entity,
 		Label:  entityLabel(l.cap, ec.Entity),
@@ -243,16 +339,20 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 	})
 
 	trimmed := map[string]bool{}
+	for k := range authz.Cropped {
+		trimmed[k] = true
+	}
 	for i := range in.Fields {
 		f := &in.Fields[i]
 		// The visibility tiers trim the read closures (S3-0-decisions §3.3):
 		// a write_only / sensitive field never reaches a response key, and
 		// the trim is recorded so absence is checkable. The storage column is
-		// untouched — neither tier changes the schema.
+		// untouched — neither tier changes the schema. Authorization-cropped
+		// fields join the same trim set (S3a-3).
 		if f.WriteOnly || f.Sensitive {
 			trimmed[f.Name] = true
 		}
-		out.Fields = append(out.Fields, l.lowerField(f))
+		out.Fields = append(out.Fields, l.lowerField(f, authz))
 	}
 	out.Fields = append(out.Fields,
 		tir2.Field{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
@@ -268,7 +368,7 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Tree = l.tree(ec)
 	}
 
-	out.ReadShape = l.readShape(ec, in, trimmed)
+	out.ReadShape = l.readShape(ec, in, trimmed, authz)
 
 	if ec.CatalogRole != "" {
 		meta := &tir2.CatalogMeta{
@@ -290,8 +390,10 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 // readShape derives the response key set: id, the resolved form fields, the
 // managed fields outside the form (computed / principal / enum / reference —
 // the v1 buildResource second pass), and the timestamps. write_only /
-// sensitive fields are trimmed and recorded in AuthTrimmed.
-func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool) tir2.ReadShape {
+// sensitive fields are trimmed and recorded in AuthTrimmed, and so are the
+// authorization-cropped fields (S3a-3); the restricted fields that stay carry
+// their runtime-filter role sets in FieldAuthorizations.
+func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz) tir2.ReadShape {
 	keys := make([]tir2.ReadKey, 0, len(in.Fields)+3)
 	add := func(f *capir.InputField) {
 		if f == nil || trimmed[f.Name] {
@@ -343,13 +445,14 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 	sort.Strings(authTrimmed)
 
 	return tir2.ReadShape{
-		ListKeys:    keys,
-		GetKeys:     append([]tir2.ReadKey(nil), keys...),
-		AuthTrimmed: authTrimmed,
+		ListKeys:            keys,
+		GetKeys:             append([]tir2.ReadKey(nil), keys...),
+		AuthTrimmed:         authTrimmed,
+		FieldAuthorizations: authz.RuntimeFields,
 	}
 }
 
-func (l *lowering) lowerField(f *capir.InputField) tir2.Field {
+func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Field {
 	out := tir2.Field{
 		Name:      f.Name,
 		Column:    columnFor(f),
@@ -363,6 +466,42 @@ func (l *lowering) lowerField(f *capir.InputField) tir2.Field {
 		Unit:      f.Unit,
 		WriteOnly: f.WriteOnly,
 		Sensitive: f.Sensitive,
+	}
+	// The field-level authorization dimensions (S3a-3): the write role set
+	// (for restricted and writable-only fields alike) and the declared
+	// mask/export/search/when facets ride the storage field.
+	if roles := authz.writableOnly[f.Name]; len(roles) != 0 {
+		out.WritableBy = roles
+	}
+	if g := authz.grantsByName[f.Name]; g != nil {
+		if len(g.WritableBy) != 0 {
+			out.WritableBy = append([]string(nil), g.WritableBy...)
+		}
+		if g.Mask != nil {
+			m := &tir2.MaskPolicy{Default: g.Mask.Default}
+			for _, r := range g.Mask.Rules {
+				mr := tir2.MaskRule{
+					Roles:    append([]string(nil), r.Roles...),
+					Strategy: r.Strategy,
+				}
+				if r.Reveal != nil {
+					mr.Reveal = &tir2.Reveal{Mode: r.Reveal.Mode, Count: r.Reveal.Count}
+				}
+				m.Rules = append(m.Rules, mr)
+			}
+			out.Mask = m
+		}
+		out.Exportable = g.Exportable
+		if g.Searchable != nil {
+			out.Searchable = &tir2.SearchablePolicy{Exact: g.Searchable.Exact, Fuzzy: g.Searchable.Fuzzy}
+		}
+		for _, w := range g.WhenOverrides {
+			out.WhenOverrides = append(out.WhenOverrides, tir2.WhenOverride{
+				States:     append([]string(nil), w.States...),
+				ReadableBy: append([]string(nil), w.ReadableBy...),
+				WritableBy: append([]string(nil), w.WritableBy...),
+			})
+		}
 	}
 	if f.Type == "reference" && f.Reference != nil {
 		ref := f.Reference

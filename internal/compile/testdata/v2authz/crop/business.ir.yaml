@@ -1,0 +1,28 @@
+# v2authz/crop — field-security with no rbac role table on the host: the
+# restricted field is classified Unknown (D2), so it is cropped out of the
+# read shape, the pages and the write contract, and recorded in AuthTrimmed.
+# A second field carries a write-only grant (writable_by without
+# readable_by), which is not a read restriction and stays unrestricted.
+version: "0.2"
+app:
+  name: authz_probe
+  title: Authz Probe
+
+entities:
+  - name: Doc
+    label: 单据
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: secret_note, type: string, label: 机密备注 }
+      - { name: internal_memo, type: string, label: 内部备忘 }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - field: secret_note
+              readable_by: [manager]
+            - field: internal_memo
+              writable_by: [editor]
+    list_columns: [title, secret_note]
+    form_fields: [title, secret_note, internal_memo]

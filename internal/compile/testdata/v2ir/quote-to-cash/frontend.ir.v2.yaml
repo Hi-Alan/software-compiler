@@ -659,7 +659,6 @@ pending:
     - dp:l2
     - dp:l3
     - dp:l4
-    - pattern:ownership
-    - pattern:rbac
+    - ownership:required-owner-decision
     - ps:interaction
     - ps:overlay

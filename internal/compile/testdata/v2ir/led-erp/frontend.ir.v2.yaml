@@ -90,17 +90,9 @@ pages:
       search: name
       search_fields:
         - name
-        - phone
-        - email
       columns:
         - name: name
           label: 姓名
-          type: string
-        - name: phone
-          label: 电话
-          type: string
-        - name: email
-          label: 邮箱
           type: string
         - name: is_primary
           label: 主要联系人
@@ -118,12 +110,6 @@ pages:
           label: 姓名
           type: string
           required: true
-        - name: phone
-          label: 电话
-          type: string
-        - name: email
-          label: 邮箱
-          type: string
         - name: is_primary
           label: 主要联系人
           type: boolean
@@ -146,12 +132,6 @@ pages:
           label: 姓名
           type: string
           required: true
-        - name: phone
-          label: 电话
-          type: string
-        - name: email
-          label: 邮箱
-          type: string
         - name: is_primary
           label: 主要联系人
           type: boolean
@@ -1188,11 +1168,9 @@ pending:
     - dp:l2
     - dp:l3
     - dp:l4
+    - ownership:required-owner-decision
     - pattern:approval
     - pattern:audit-log
     - pattern:document-flow
-    - pattern:field-security
-    - pattern:ownership
-    - pattern:rbac
     - ps:interaction
     - ps:overlay

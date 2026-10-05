@@ -1,0 +1,27 @@
+# v2authz/mc — the multi-company probe: the partition dimensions lower into
+# the endpoint's PartitionPolicy (logical fields, physical columns, primary
+# anchor, create injection).
+version: "0.2"
+app:
+  name: authz_probe
+  title: Authz Probe
+
+entities:
+  - name: Deal
+    label: 商机
+    fields:
+      - { name: tenant, type: reference, target: Tenant, required: true, label: 租户 }
+      - { name: title, type: string, required: true, label: 标题 }
+    patterns:
+      - crud
+      - name: multi-company
+        params:
+          dimensions: [tenant]
+
+  - name: Tenant
+    label: 租户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+    relations:
+      - { name: deals, type: collection, target: Deal }
+    patterns: [crud]

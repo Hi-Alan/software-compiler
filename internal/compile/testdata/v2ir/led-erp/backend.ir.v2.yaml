@@ -146,12 +146,6 @@ entities:
             - name: name
               column: name
               type: string
-            - name: phone
-              column: phone
-              type: string
-            - name: email
-              column: email
-              type: string
             - name: is_primary
               column: is_primary
               type: boolean
@@ -171,12 +165,6 @@ entities:
             - name: name
               column: name
               type: string
-            - name: phone
-              column: phone
-              type: string
-            - name: email
-              column: email
-              type: string
             - name: is_primary
               column: is_primary
               type: boolean
@@ -189,6 +177,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+        auth_trimmed:
+            - email
+            - phone
     - name: ProductCategory
       label: 产品分类
       table: product_categories
@@ -1232,21 +1223,11 @@ endpoints:
       search: name
       search_fields:
         - name
-        - phone
-        - email
       validation:
         create:
             - field: name
               constraints:
                 - kind: required
-                - kind: string
-                  max: 255
-            - field: phone
-              constraints:
-                - kind: string
-                  max: 255
-            - field: email
-              constraints:
                 - kind: string
                   max: 255
             - field: is_primary
@@ -1261,14 +1242,6 @@ endpoints:
             - field: name
               constraints:
                 - kind: required
-                - kind: string
-                  max: 255
-            - field: phone
-              constraints:
-                - kind: string
-                  max: 255
-            - field: email
-              constraints:
                 - kind: string
                   max: 255
             - field: is_primary
@@ -1559,6 +1532,17 @@ endpoints:
       pagination:
         mode: page
       transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - contact
+            - qualify
+            - mark_won
+            - mark_lost
+          field: owner
     - resource: Quotation
       style: rest_resource
       path: quotations
@@ -1672,6 +1656,17 @@ endpoints:
       pagination:
         mode: page
       transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - submit
+            - approve
+            - mark_won
+            - mark_lost
+          field: owner
     - resource: QuotationLine
       style: rest_resource
       path: quotation_lines
@@ -1873,6 +1868,15 @@ endpoints:
       pagination:
         mode: page
       transitions: true
+      guards:
+        - kind: ownership_deny
+          actions:
+            - read
+            - update
+            - delete
+            - confirm
+            - cancel
+          field: owner
     - resource: OrderLine
       style: rest_resource
       path: order_lines
@@ -2446,9 +2450,7 @@ pending:
     - dp:l2
     - dp:l3
     - dp:l4
+    - ownership:required-owner-decision
     - pattern:approval
     - pattern:audit-log
     - pattern:document-flow
-    - pattern:field-security
-    - pattern:ownership
-    - pattern:rbac

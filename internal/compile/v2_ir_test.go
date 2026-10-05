@@ -11,11 +11,11 @@ import (
 
 // TestV2IRGolden locks the v2 Target IR (internal/tir2, produced by
 // internal/lower) for the acceptance samples of the delivered batches:
-// crm, lookup-demo and led-erp (S3a-1, S3-0 report §7.4.3 S3a-1 row) plus
-// quote-to-cash and procurement (S3a-2, the relations/lifecycle row —
-// master-detail, tree and the terminal/field-rule enforcement). The goldens
-// are NEW artifacts — they never replace a v1 golden, and nothing in the v1
-// pipeline reads them.
+// crm, lookup-demo and led-erp (S3a-1, S3-0 report §7.4.3 S3a-1 row), plus
+// quote-to-cash and procurement (S3a-2, the relations/lifecycle row), plus
+// led-erp-full (S3a-3, the authorization/partition row — multi-company,
+// ownership, rbac across twelve entities). The goldens are NEW artifacts —
+// they never replace a v1 golden, and nothing in the v1 pipeline reads them.
 //
 // What each golden pins:
 //   - the storage / endpoint / transition / page / menu carriers these
@@ -23,7 +23,9 @@ import (
 //     controller, routes, policy, current_subject markers, soft_delete, the
 //     relation edges with their pattern projections, the terminal-state deny
 //     guards, the per-state write rules, the frontend field-control facts,
-//     the pagination envelope);
+//     the pagination envelope), plus the S3a-3 authorization face (the
+//     ownership deny guards, the partition policies, the field-level
+//     authorization classification);
 //   - the Pending list, so an unimplemented capability cannot masquerade as
 //     a lowered one (explicit pending, never silent absence);
 //   - determinism: two lowers of the same input must serialize identically.
@@ -32,11 +34,11 @@ import (
 // file, 每批的目标模板), keeping them independent of the v1 conformance IDs;
 // see reports/S3a-1.md §3 and reports/S3a-2.md for the ID tables.
 //
-// Set S3A2_REGEN_V2IR=1 to regenerate after an attributed lowering change
+// Set S3A3_REGEN_V2IR=1 to regenerate after an attributed lowering change
 // (never blind-refresh: diff and attribute every line first).
 func TestV2IRGolden(t *testing.T) {
-	regen := os.Getenv("S3A2_REGEN_V2IR") == "1"
-	examples := []string{"crm", "led-erp", "lookup-demo", "quote-to-cash", "procurement"}
+	regen := os.Getenv("S3A3_REGEN_V2IR") == "1"
+	examples := []string{"crm", "led-erp", "lookup-demo", "quote-to-cash", "procurement", "led-erp-full"}
 	for _, name := range examples {
 		name := name
 		t.Run(name, func(t *testing.T) {

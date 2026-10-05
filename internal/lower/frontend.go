@@ -27,7 +27,7 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 		})
 	}
 	for _, page := range ec.Pages {
-		frontend.Pages = append(frontend.Pages, l.lowerPage(ec, in, page))
+		frontend.Pages = append(frontend.Pages, l.lowerPage(ec, in, page, l.authz[ec.Entity]))
 	}
 }
 
@@ -35,7 +35,9 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 // the form fields, and — when the entity has a state machine — the lifecycle
 // slice the transition buttons narrow from. The lifecycle state field is
 // readonly on forms: the state changes only through transition routes.
-func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap) tir2.Page {
+// Authorization-cropped fields are out of both surfaces (S3a-3): a page
+// column over a field no response carries would promise what the API refuses.
+func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap, authz *entityAuthz) tir2.Page {
 	out := tir2.Page{
 		Kind:         page.Kind,
 		Entity:       page.Entity,
@@ -45,10 +47,16 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 		Search:       page.Search,
 		SearchFields: append([]string(nil), page.SearchFields...),
 	}
+	// The search surface is filtered by the same set as the shape (v1 rule,
+	// S3a-3 alignment).
+	if authz.Cropped[out.Search] {
+		out.Search = ""
+	}
+	out.SearchFields = withoutCropped(out.SearchFields, authz.Cropped)
 	if page.Kind == "list" {
 		for _, colName := range page.ListColumns {
 			f := l.field(in, colName)
-			if f == nil || f.WriteOnly || f.Sensitive {
+			if f == nil || f.WriteOnly || f.Sensitive || authz.Cropped[f.Name] {
 				continue
 			}
 			out.Columns = append(out.Columns, tir2.PageCol{
@@ -61,7 +69,7 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 	if page.Kind == "form" {
 		for _, fname := range page.FormFields {
 			f := l.field(in, fname)
-			if f == nil {
+			if f == nil || authz.Cropped[f.Name] {
 				continue
 			}
 			pf := tir2.PageField{

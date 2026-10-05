@@ -35,14 +35,17 @@ import (
 //   - tir2 Ref/Relation.Strength (lookup|master_detail): registered by S3a-2
 //     as "v2.relation_strength" (below) — the master-detail pattern's
 //     lowering gives both values an injectable declaration surface.
-//   - tir2 Guard.Kind (live value: terminal_state_deny): a single live value
-//     this batch, and the mechanism needs at least two (Pagination.Mode
-//     precedent); registration comes with the second guard family.
+//   - tir2 Guard.Kind: registered by S3a-3 as "v2.guard_kind" (in
+//     closedset_v2_authz_test.go) once the ownership family gave the set its
+//     second live member, both with injectable declaration surfaces.
 //   - tir2 Tree.RootMode / OnDeleteChildren / QueryIntents: pattern-
 //     projected values (computed by the tree pattern from its params, not
 //     declared verbatim on any input surface), so no Patch can inject one —
 //     the Page.Kind blind-spot family (S3a-1 report §6.2). Their structure
 //     is locked by the v2 IR goldens and the v2rel fixture tests.
+//   - tir2 ScopeGrant.Kind: registered by S3a-3 as "v2.org_scope_kind" (in
+//     closedset_v2_authz_test.go) — the org-scope pattern's params declare
+//     the kind verbatim.
 
 // v2ConstraintKindSample is a minimal two-entity Business IR. Category is a
 // lookup catalog with a sentinel field (the target the conditional_required

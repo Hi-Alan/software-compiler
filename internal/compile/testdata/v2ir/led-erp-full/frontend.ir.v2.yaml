@@ -1,0 +1,1123 @@
+app:
+    name: led_erp_full
+    title: LED 订货履约演示
+pages:
+    - kind: list
+      entity: Tenant
+      label: 租户
+      path: /tenants
+      api: tenants
+      search: code
+      search_fields:
+        - code
+        - name
+      columns:
+        - name: code
+          label: 编码
+          type: string
+        - name: name
+          label: 名称
+          type: string
+    - kind: form
+      entity: Tenant
+      label: 租户
+      path: /tenants/create
+      api: tenants
+      fields:
+        - name: code
+          label: 编码
+          type: string
+          required: true
+        - name: name
+          label: 名称
+          type: string
+          required: true
+    - kind: form
+      entity: Tenant
+      label: 租户
+      path: /tenants/:id/edit
+      api: tenants
+      fields:
+        - name: code
+          label: 编码
+          type: string
+          required: true
+        - name: name
+          label: 名称
+          type: string
+          required: true
+    - kind: list
+      entity: Partner
+      label: 经销商
+      path: /partners
+      api: partners
+      search: name
+      search_fields:
+        - name
+        - code
+        - level
+        - phone
+        - region
+      columns:
+        - name: tenant
+          label: 所属租户
+          type: reference
+        - name: name
+          label: 名称
+          type: string
+        - name: code
+          label: 编码
+          type: string
+        - name: level
+          label: 等级
+          type: enum
+        - name: phone
+          label: 电话
+          type: string
+        - name: region
+          label: 区域
+          type: string
+    - kind: form
+      entity: Partner
+      label: 经销商
+      path: /partners/create
+      api: partners
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: code
+          label: 编码
+          type: string
+        - name: level
+          label: 等级
+          type: enum
+          values:
+            - regular
+            - silver
+            - gold
+        - name: phone
+          label: 电话
+          type: string
+        - name: region
+          label: 区域
+          type: string
+    - kind: form
+      entity: Partner
+      label: 经销商
+      path: /partners/:id/edit
+      api: partners
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: code
+          label: 编码
+          type: string
+        - name: level
+          label: 等级
+          type: enum
+          values:
+            - regular
+            - silver
+            - gold
+        - name: phone
+          label: 电话
+          type: string
+        - name: region
+          label: 区域
+          type: string
+    - kind: list
+      entity: Linkman
+      label: 联系人
+      path: /linkmans
+      api: linkmans
+      search: name
+      search_fields:
+        - name
+        - phone
+        - email
+      columns:
+        - name: name
+          label: 姓名
+          type: string
+        - name: phone
+          label: 电话
+          type: string
+        - name: email
+          label: 邮箱
+          type: string
+        - name: is_primary
+          label: 主要联系人
+          type: boolean
+        - name: partner
+          label: 所属经销商
+          type: reference
+    - kind: form
+      entity: Linkman
+      label: 联系人
+      path: /linkmans/create
+      api: linkmans
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+        - name: email
+          label: 邮箱
+          type: string
+        - name: is_primary
+          label: 主要联系人
+          type: boolean
+        - name: partner
+          label: 所属经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+    - kind: form
+      entity: Linkman
+      label: 联系人
+      path: /linkmans/:id/edit
+      api: linkmans
+      fields:
+        - name: name
+          label: 姓名
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+        - name: email
+          label: 邮箱
+          type: string
+        - name: is_primary
+          label: 主要联系人
+          type: boolean
+        - name: partner
+          label: 所属经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+    - kind: list
+      entity: ProductCategory
+      label: 产品分类
+      path: /product_categories
+      api: product_categories
+      search: name
+      search_fields:
+        - name
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: sort_order
+          label: 排序号
+          type: integer
+    - kind: form
+      entity: ProductCategory
+      label: 产品分类
+      path: /product_categories/create
+      api: product_categories
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+    - kind: form
+      entity: ProductCategory
+      label: 产品分类
+      path: /product_categories/:id/edit
+      api: product_categories
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: sort_order
+          label: 排序号
+          type: integer
+          required: true
+    - kind: list
+      entity: Product
+      label: 产品
+      path: /products
+      api: products
+      search: sku
+      search_fields:
+        - sku
+        - name
+        - status
+      columns:
+        - name: sku
+          label: SKU
+          type: string
+        - name: name
+          label: 名称
+          type: string
+        - name: category
+          label: 分类
+          type: reference
+        - name: unit_price_cents
+          label: 基准单价(分)
+          type: integer
+        - name: status
+          label: 状态
+          type: enum
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/create
+      api: products
+      fields:
+        - name: sku
+          label: SKU
+          type: string
+          required: true
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: category
+          label: 分类
+          type: reference
+          selector:
+            entity: ProductCategory
+            label: 产品分类
+            path: product_categories
+            display: name
+            display_column: name
+            sentinel_field: is_sentinel
+            sort_field: sort_order
+        - name: unit_price_cents
+          label: 基准单价(分)
+          type: integer
+          required: true
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - active
+            - discontinued
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/:id/edit
+      api: products
+      fields:
+        - name: sku
+          label: SKU
+          type: string
+          required: true
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: category
+          label: 分类
+          type: reference
+          selector:
+            entity: ProductCategory
+            label: 产品分类
+            path: product_categories
+            display: name
+            display_column: name
+            sentinel_field: is_sentinel
+            sort_field: sort_order
+        - name: unit_price_cents
+          label: 基准单价(分)
+          type: integer
+          required: true
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - active
+            - discontinued
+    - kind: list
+      entity: Quotation
+      label: 报价单
+      path: /quotations
+      api: quotations
+      search: quote_no
+      search_fields:
+        - quote_no
+        - state
+      columns:
+        - name: quote_no
+          label: 报价单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+        - name: owner
+          label: 负责人
+          type: principal
+        - name: state
+          label: 状态
+          type: enum
+    - kind: form
+      entity: Quotation
+      label: 报价单
+      path: /quotations/create
+      api: quotations
+      fields:
+        - name: quote_no
+          label: 报价单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+      lifecycle:
+        field: state
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: approved
+              action: approve
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: pending_approval
+              to: cancelled
+              action: cancel
+            - from: approved
+              to: cancelled
+              action: cancel
+    - kind: form
+      entity: Quotation
+      label: 报价单
+      path: /quotations/:id/edit
+      api: quotations
+      fields:
+        - name: quote_no
+          label: 报价单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+      lifecycle:
+        field: state
+        transitions:
+            - from: draft
+              to: pending_approval
+              action: submit
+            - from: pending_approval
+              to: approved
+              action: approve
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: pending_approval
+              to: cancelled
+              action: cancel
+            - from: approved
+              to: cancelled
+              action: cancel
+    - kind: list
+      entity: QuotationLine
+      label: 报价行
+      path: /quotation_lines
+      api: quotation_lines
+      columns:
+        - name: seq
+          label: 行序
+          type: integer
+        - name: product
+          label: 产品
+          type: reference
+        - name: qty
+          label: 数量
+          type: integer
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+        - name: line_total_cents
+          label: 行金额(分)
+          type: integer
+    - kind: form
+      entity: QuotationLine
+      label: 报价行
+      path: /quotation_lines/create
+      api: quotation_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+          required: true
+    - kind: form
+      entity: QuotationLine
+      label: 报价行
+      path: /quotation_lines/:id/edit
+      api: quotation_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+          required: true
+    - kind: list
+      entity: SalesOrder
+      label: 订货单
+      path: /sales_orders
+      api: sales_orders
+      search: order_no
+      search_fields:
+        - order_no
+        - state
+      columns:
+        - name: order_no
+          label: 订单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+        - name: owner
+          label: 负责人
+          type: principal
+        - name: state
+          label: 状态
+          type: enum
+        - name: received_cents
+          label: 已收金额(分)
+          type: integer
+    - kind: form
+      entity: SalesOrder
+      label: 订货单
+      path: /sales_orders/create
+      api: sales_orders
+      fields:
+        - name: order_no
+          label: 订单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: source_quote
+          label: 来源报价
+          type: reference
+          selector:
+            entity: Quotation
+            label: 报价单
+            path: quotations
+            display: quote_no
+            display_column: quote_no
+      lifecycle:
+        field: state
+        transitions:
+            - from: draft
+              to: approved
+              action: approve
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: approved
+              to: cancelled
+              action: cancel
+    - kind: form
+      entity: SalesOrder
+      label: 订货单
+      path: /sales_orders/:id/edit
+      api: sales_orders
+      fields:
+        - name: order_no
+          label: 订单号
+          type: string
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: source_quote
+          label: 来源报价
+          type: reference
+          selector:
+            entity: Quotation
+            label: 报价单
+            path: quotations
+            display: quote_no
+            display_column: quote_no
+      lifecycle:
+        field: state
+        transitions:
+            - from: draft
+              to: approved
+              action: approve
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: approved
+              to: cancelled
+              action: cancel
+    - kind: list
+      entity: OrderLine
+      label: 订货行
+      path: /order_lines
+      api: order_lines
+      columns:
+        - name: seq
+          label: 行序
+          type: integer
+        - name: product
+          label: 产品
+          type: reference
+        - name: qty
+          label: 数量
+          type: integer
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+        - name: line_total_cents
+          label: 行金额(分)
+          type: integer
+    - kind: form
+      entity: OrderLine
+      label: 订货行
+      path: /order_lines/create
+      api: order_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+          required: true
+    - kind: form
+      entity: OrderLine
+      label: 订货行
+      path: /order_lines/:id/edit
+      api: order_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: qty
+          label: 数量
+          type: integer
+          required: true
+        - name: unit_price_cents
+          label: 单价(分)
+          type: integer
+          required: true
+    - kind: list
+      entity: DeliveryOrder
+      label: 发货单
+      path: /delivery_orders
+      api: delivery_orders
+      search: delivery_no
+      search_fields:
+        - delivery_no
+        - state
+      columns:
+        - name: delivery_no
+          label: 发货单号
+          type: string
+        - name: sales_order
+          label: 来源订货单
+          type: reference
+        - name: partner
+          label: 收货经销商
+          type: reference
+        - name: state
+          label: 发货状态
+          type: enum
+    - kind: form
+      entity: DeliveryOrder
+      label: 发货单
+      path: /delivery_orders/create
+      api: delivery_orders
+      fields:
+        - name: delivery_no
+          label: 发货单号
+          type: string
+        - name: sales_order
+          label: 来源订货单
+          type: reference
+          required: true
+          selector:
+            entity: SalesOrder
+            label: 订货单
+            path: sales_orders
+            display: order_no
+            display_column: order_no
+        - name: partner
+          label: 收货经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: carrier
+          label: 承运商
+          type: string
+        - name: tracking_no
+          label: 物流单号
+          type: string
+      lifecycle:
+        field: state
+        transitions:
+            - from: pending
+              to: shipped
+              action: ship
+            - from: shipped
+              to: delivered
+              action: confirm_delivered
+    - kind: form
+      entity: DeliveryOrder
+      label: 发货单
+      path: /delivery_orders/:id/edit
+      api: delivery_orders
+      fields:
+        - name: delivery_no
+          label: 发货单号
+          type: string
+        - name: sales_order
+          label: 来源订货单
+          type: reference
+          required: true
+          selector:
+            entity: SalesOrder
+            label: 订货单
+            path: sales_orders
+            display: order_no
+            display_column: order_no
+        - name: partner
+          label: 收货经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: carrier
+          label: 承运商
+          type: string
+        - name: tracking_no
+          label: 物流单号
+          type: string
+      lifecycle:
+        field: state
+        transitions:
+            - from: pending
+              to: shipped
+              action: ship
+            - from: shipped
+              to: delivered
+              action: confirm_delivered
+    - kind: list
+      entity: DeliveryOrderLine
+      label: 发货行
+      path: /delivery_order_lines
+      api: delivery_order_lines
+      columns:
+        - name: seq
+          label: 行序
+          type: integer
+        - name: product
+          label: 产品
+          type: reference
+        - name: shipped_qty
+          label: 发货数量
+          type: integer
+    - kind: form
+      entity: DeliveryOrderLine
+      label: 发货行
+      path: /delivery_order_lines/create
+      api: delivery_order_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: shipped_qty
+          label: 发货数量
+          type: integer
+          required: true
+    - kind: form
+      entity: DeliveryOrderLine
+      label: 发货行
+      path: /delivery_order_lines/:id/edit
+      api: delivery_order_lines
+      fields:
+        - name: product
+          label: 产品
+          type: reference
+          required: true
+          selector:
+            entity: Product
+            label: 产品
+            path: products
+            display: sku
+            display_column: sku
+        - name: shipped_qty
+          label: 发货数量
+          type: integer
+          required: true
+    - kind: list
+      entity: Receipt
+      label: 收款单
+      path: /receipts
+      api: receipts
+      search: receipt_no
+      search_fields:
+        - receipt_no
+        - state
+      columns:
+        - name: receipt_no
+          label: 收款单号
+          type: string
+        - name: sales_order
+          label: 关联订货单
+          type: reference
+        - name: partner
+          label: 付款经销商
+          type: reference
+        - name: amount_cents
+          label: 收款金额(分)
+          type: integer
+        - name: state
+          label: 收款状态
+          type: enum
+    - kind: form
+      entity: Receipt
+      label: 收款单
+      path: /receipts/create
+      api: receipts
+      fields:
+        - name: receipt_no
+          label: 收款单号
+          type: string
+        - name: sales_order
+          label: 关联订货单
+          type: reference
+          required: true
+          selector:
+            entity: SalesOrder
+            label: 订货单
+            path: sales_orders
+            display: order_no
+            display_column: order_no
+        - name: partner
+          label: 付款经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: amount_cents
+          label: 收款金额(分)
+          type: integer
+          required: true
+        - name: payment_method
+          label: 支付方式
+          type: string
+          required: true
+      lifecycle:
+        field: state
+        transitions:
+            - from: pending
+              to: completed
+              action: complete
+    - kind: form
+      entity: Receipt
+      label: 收款单
+      path: /receipts/:id/edit
+      api: receipts
+      fields:
+        - name: receipt_no
+          label: 收款单号
+          type: string
+        - name: sales_order
+          label: 关联订货单
+          type: reference
+          required: true
+          selector:
+            entity: SalesOrder
+            label: 订货单
+            path: sales_orders
+            display: order_no
+            display_column: order_no
+        - name: partner
+          label: 付款经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: amount_cents
+          label: 收款金额(分)
+          type: integer
+          required: true
+        - name: payment_method
+          label: 支付方式
+          type: string
+          required: true
+      lifecycle:
+        field: state
+        transitions:
+            - from: pending
+              to: completed
+              action: complete
+    - kind: list
+      entity: PartnerBalance
+      label: 经销商余额
+      path: /partner_balances
+      api: partner_balances
+      columns:
+        - name: partner
+          label: 经销商
+          type: reference
+        - name: balance_cents
+          label: 余额(分)
+          type: integer
+        - name: credit_limit_cents
+          label: 信用额度(分)
+          type: integer
+    - kind: form
+      entity: PartnerBalance
+      label: 经销商余额
+      path: /partner_balances/create
+      api: partner_balances
+      fields:
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: balance_cents
+          label: 余额(分)
+          type: integer
+          required: true
+        - name: credit_limit_cents
+          label: 信用额度(分)
+          type: integer
+    - kind: form
+      entity: PartnerBalance
+      label: 经销商余额
+      path: /partner_balances/:id/edit
+      api: partner_balances
+      fields:
+        - name: partner
+          label: 经销商
+          type: reference
+          required: true
+          selector:
+            entity: Partner
+            label: 经销商
+            path: partners
+            display: name
+            display_column: name
+        - name: balance_cents
+          label: 余额(分)
+          type: integer
+          required: true
+        - name: credit_limit_cents
+          label: 信用额度(分)
+          type: integer
+menus:
+    - title: 租户
+      path: /tenants
+      icon: entity
+    - title: 经销商
+      path: /partners
+      icon: entity
+    - title: 联系人
+      path: /linkmans
+      icon: entity
+    - title: 产品分类
+      path: /product_categories
+      icon: entity
+    - title: 产品
+      path: /products
+      icon: entity
+    - title: 报价单
+      path: /quotations
+      icon: entity
+    - title: 报价行
+      path: /quotation_lines
+      icon: entity
+    - title: 订货单
+      path: /sales_orders
+      icon: entity
+    - title: 订货行
+      path: /order_lines
+      icon: entity
+    - title: 发货单
+      path: /delivery_orders
+      icon: entity
+    - title: 发货行
+      path: /delivery_order_lines
+      icon: entity
+    - title: 收款单
+      path: /receipts
+      icon: entity
+    - title: 经销商余额
+      path: /partner_balances
+      icon: entity
+apis:
+    - name: tenants
+      entity: Tenant
+      base: /api/tenants
+    - name: partners
+      entity: Partner
+      base: /api/partners
+    - name: linkmans
+      entity: Linkman
+      base: /api/linkmans
+    - name: product_categories
+      entity: ProductCategory
+      base: /api/product_categories
+    - name: products
+      entity: Product
+      base: /api/products
+    - name: quotations
+      entity: Quotation
+      base: /api/quotations
+      transitions: true
+    - name: quotation_lines
+      entity: QuotationLine
+      base: /api/quotation_lines
+    - name: sales_orders
+      entity: SalesOrder
+      base: /api/sales_orders
+      transitions: true
+    - name: order_lines
+      entity: OrderLine
+      base: /api/order_lines
+    - name: delivery_orders
+      entity: DeliveryOrder
+      base: /api/delivery_orders
+      transitions: true
+    - name: delivery_order_lines
+      entity: DeliveryOrderLine
+      base: /api/delivery_order_lines
+    - name: receipts
+      entity: Receipt
+      base: /api/receipts
+      transitions: true
+    - name: partner_balances
+      entity: PartnerBalance
+      base: /api/partner_balances
+pending:
+    - dp:l1
+    - dp:l2
+    - dp:l3
+    - dp:l4
+    - ownership:required-owner-decision
+    - pattern:document-flow
+    - ps:interaction
+    - ps:overlay

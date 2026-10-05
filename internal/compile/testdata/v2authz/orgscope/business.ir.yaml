@@ -1,0 +1,32 @@
+# v2authz/orgscope — the org-scope probe: the record-level grant parses into
+# the closed-set ScopeGrant (kind per declared scope, the via column), and the
+# sharing probe: the existence skeleton parses into the structured ShareGrant
+# while the author's free predicate stays explicit pending.
+version: "0.2"
+app:
+  name: authz_probe
+  title: Authz Probe
+
+entities:
+  - name: Deal
+    label: 商机
+    fields:
+      - { name: org, type: string, required: true, label: 组织 }
+      - { name: title, type: string, required: true, label: 标题 }
+    patterns:
+      - crud
+      - name: org-scope
+        params:
+          via: org
+          scope: department_and_below
+
+  - name: Lead
+    label: 线索
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+    patterns:
+      - crud
+      - name: sharing
+        params:
+          via: LeadShare
+          predicate: sharee_id = current_user.id

@@ -1,0 +1,45 @@
+# v2authz/own — the authorization probe with an ownership + rbac + SoD +
+# field-security declaration whose restricted field is reachable (a declared
+# role may read it): kept in the shape, filtered per subject at runtime.
+version: "0.2"
+app:
+  name: authz_probe
+  title: Authz Probe
+
+entities:
+  - name: Doc
+    label: 单据
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - { name: secret_note, type: string, label: 机密备注 }
+    patterns:
+      - crud
+      - name: ownership
+        params:
+          field: owner
+          actions: [update, delete]
+          required_owner: false
+          target: Group
+      - name: rbac
+        params:
+          roles:
+            - role: manager
+              actions:
+                read: all_within_tenant
+                update: all_within_tenant
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+          conflicts_with:
+            - { role_a: sales, role_b: manager }
+      - name: field-security
+        params:
+          fields:
+            - field: secret_note
+              readable_by: [manager]
+              writable_by: [manager]
+    list_columns: [title, secret_note]
+    form_fields: [title, secret_note]
