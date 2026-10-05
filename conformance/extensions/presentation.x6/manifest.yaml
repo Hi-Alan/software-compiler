@@ -67,4 +67,153 @@ tests:
     expect_codes: [PRES-PROJ-001]
     expect_no_publish: true
 
+  # --- S1-P2 acceptance matrix (docs/planning/integrate-sc-mini/tasks/S1-dp-two-layer.md)
+  #
+  # The four rows below are the D2 role-intersection matrix. Rows 1, 3 and 4 are
+  # positive: the interesting outcomes are compiles that must SUCCEED with a
+  # particular response shape, which a negative-only suite cannot express — a
+  # compiler that cropped every readable_by field would satisfy every negative
+  # case above while losing authorized readers' access.
+  - id: data_projection.d2_role_intersection_keeps_field
+    type: positive_patch
+    status: pass
+    description: >
+      Matrix row 1. readable_by names a role the entity's rbac table declares, so
+      the field is kept in the resource shape and the compile warns
+      PRES-PROJ-008 that it is filtered per subject at runtime. The PS consumes
+      the field, which is legal precisely because the runtime filter makes it
+      safe — before S1-P2 this combination was an error, which is the behavior
+      this row exists to reverse.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: finance
+                actions: {read: standard, create: standard}
+              - role: sales
+                actions: {read: standard, create: standard}
+      - file: presentation.yaml
+        op: add
+        path: /views/-
+        value:
+          id: customer.form.ssn
+          entity: Customer
+          kind: form
+          fields: [name, ssn]
+    expect_codes: [PRES-PROJ-008]
+    absent_codes: [PRES-PROJ-001]
+    expect_resource_fields:
+      Customer: [ssn]
+    expect_field_authorizations:
+      Customer: [ssn]
+
+  - id: data_projection.d2_unknown_role_cropped
+    type: negative_patch
+    status: pass
+    description: >
+      Matrix row 2. readable_by names a role the rbac table does not declare, so
+      no known role can read the field: it is cropped, and a PS requesting it is
+      rejected with PRES-PROJ-001. This is the case that must NOT be softened
+      into a warning — "the role is spelled wrong" and "the role exists" lead to
+      opposite runtime behavior.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: sales
+                actions: {read: standard, create: standard}
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/1/params/fields/0/readable_by
+        value: [ghost_role]
+      - file: presentation.yaml
+        op: add
+        path: /views/-
+        value:
+          id: customer.form.restricted
+          entity: Customer
+          kind: form
+          fields: [name, ssn]
+    expect_codes: [PRES-PROJ-001]
+    expect_no_publish: true
+
+  - id: data_projection.d2_writable_only_not_restricted
+    type: positive_patch
+    status: pass
+    description: >
+      Matrix row 3. A field carrying only writable_by is not restricted, so it is
+      neither cropped nor warned about, even when the entity has an rbac role
+      table. Cropping a write-only grant is the D1 defect: the column disappears
+      from the model and writes are silently dropped.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: finance
+                actions: {read: standard, create: standard}
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/1/params/fields/0
+        value: {field: ssn, writable_by: [finance]}
+    absent_codes: [PRES-PROJ-001, PRES-PROJ-008]
+    expect_resource_fields:
+      Customer: [ssn]
+    absent_field_authorizations:
+      Customer: [ssn]
+
+  - id: data_projection.d2_org_scope_leaves_field_cropping_alone
+    type: positive_patch
+    status: pass
+    description: >
+      Matrix row 4. A record-level org-scope grant constrains rows, not columns,
+      so it must not enter the field restricted set. The readable_by field beside
+      it is still judged on its own and, its role being declared, is kept with its
+      role list. This is the case that catches a record grant leaking into the
+      column axis — which would either hide ssn from everyone or, with an empty
+      readable_by, mark it trimmed for everyone including the authorized role.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: rbac
+          params:
+            roles:
+              - role: finance
+                actions: {read: standard, create: standard}
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/-
+        value:
+          name: org-scope
+          params:
+            via: sales_org
+            scope: department_and_below
+            actions: [read]
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/fields/-
+        value: {name: sales_org, type: string, label: 销售组织}
+    expect_codes: [PRES-PROJ-008]
+    expect_resource_fields:
+      Customer: [ssn]
+    expect_field_authorizations:
+      Customer: [ssn]
+
 excluded: []

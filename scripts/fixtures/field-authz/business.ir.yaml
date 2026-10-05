@@ -1,0 +1,36 @@
+version: "0.2"
+app:
+  name: p2acc
+  title: P2 Acceptance
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: ssn, type: string, label: 身份证号 }
+      - { name: internal_note, type: string, label: 内部备注 }
+    relations:
+      - { name: contracts, type: collection, target: Contract }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: ssn, readable_by: [finance] }
+            - { field: internal_note, readable_by: [finance] }
+      - name: rbac
+        params:
+          roles:
+            - role: finance
+              actions: { read: standard, create: standard, update: standard, delete: standard }
+            - role: sales
+              actions: { read: standard, create: standard, update: standard, delete: standard }
+
+  - name: Contract
+    label: 合同
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: customer, type: reference, target: Customer, label: 客户 }
+    patterns:
+      - crud

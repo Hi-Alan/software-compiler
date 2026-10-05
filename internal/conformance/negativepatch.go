@@ -6,21 +6,24 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
-// Test type names declared by an extension manifest. Only negativePatch is
+// Test type names declared by an extension manifest. Only the patch types are
 // executed by this package; the remaining names document checks that the
 // runner asserts directly against goldens.
 const (
 	testTypeGeneratedTarget = "generated_target"
 	testTypeNegative        = "negative"
 	testTypeNegativePatch   = "negative_patch"
+	testTypePositivePatch   = "positive_patch"
 )
 
 // Patch op values. The set is closed: an unknown op is a manifest error, never
@@ -42,6 +45,27 @@ type manifestTest struct {
 	Patches         []Patch  `yaml:"patches"`
 	ExpectCodes     []string `yaml:"expect_codes"`
 	ExpectNoPublish bool     `yaml:"expect_no_publish"`
+	// AbsentCodes are diagnostics that must NOT appear. A positive case needs
+	// this: asserting only that a warning is present passes an implementation
+	// that warns about everything.
+	AbsentCodes []string `yaml:"absent_codes"`
+	// ExpectResourceFields maps a resource name to field names that must appear
+	// in its Backend IR shape. This is the assertion that distinguishes "the
+	// compile succeeded" from "the compile produced the right shape" — the
+	// failure this suite exists to catch is a gate that goes green while the
+	// artifact is wrong.
+	ExpectResourceFields map[string][]string `yaml:"expect_resource_fields"`
+	// AbsentResourceFields is its mirror: fields that must NOT reach the shape.
+	AbsentResourceFields map[string][]string `yaml:"absent_resource_fields"`
+	// ExpectFieldAuthorizations maps a resource name to the field names that
+	// must carry readable_by metadata, so the runtime filter has something to
+	// filter on.
+	ExpectFieldAuthorizations map[string][]string `yaml:"expect_field_authorizations"`
+	// AbsentFieldAuthorizations is its mirror: fields that must reach the shape
+	// with no readable_by metadata. A writable-only grant belongs here — the
+	// field is readable by everyone, so attaching a role list to it would make
+	// the runtime hide it from everyone but that role.
+	AbsentFieldAuthorizations map[string][]string `yaml:"absent_field_authorizations"`
 }
 
 type extensionManifest struct {
@@ -68,6 +92,254 @@ type negativePatchCase struct {
 	patches         []Patch
 	expectCodes     []string
 	expectNoPublish bool
+}
+
+// positivePatchCase is a manifest entry of type positive_patch: a base sample
+// plus the patches that make it legal, and the shape it must produce.
+//
+// It exists because the interesting authorization outcomes are not all failures.
+// "The compile passed" is not the property under test — "the compile passed and
+// the field is in the response shape, carrying the role list the runtime needs"
+// is. A negative-only suite would let a compiler that crops every restricted
+// field, or one that keeps them all, satisfy every case it declares.
+type positivePatchCase struct {
+	id                        string
+	baseDir                   string
+	patches                   []Patch
+	expectCodes               []string
+	absentCodes               []string
+	expectResourceFields      map[string][]string
+	absentResourceFields      map[string][]string
+	expectFieldAuthorizations map[string][]string
+	absentFieldAuthorizations map[string][]string
+}
+
+// RunPositivePatchCases executes every `positive_patch` entry in the manifest at
+// manifestPath. Each case copies the base sample into a temporary directory,
+// applies its patches in memory, and asserts the compile succeeds, the expected
+// diagnostics are present, the forbidden ones are absent, and the emitted Target
+// IR carries the shape the case declares.
+func RunPositivePatchCases(manifestPath, templatesDir, checkPrefix string, recordPass func(string)) error {
+	cases, err := loadPositivePatchCases(manifestPath)
+	if err != nil {
+		return confError(checkPrefix, err)
+	}
+	for _, tc := range cases {
+		check := checkPrefix + "." + tc.id
+		if err := runPositivePatchCase(tc, templatesDir); err != nil {
+			return confError(check, err)
+		}
+		recordPass(check)
+	}
+	return nil
+}
+
+func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
+	body, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return nil, err
+	}
+	var manifest extensionManifest
+	if err := yaml.Unmarshal(body, &manifest); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", filepath.Base(manifestPath), err)
+	}
+	baseRoot := filepath.Dir(manifestPath)
+	cases := make([]positivePatchCase, 0, len(manifest.Tests))
+	for _, entry := range manifest.Tests {
+		if entry.Type != testTypePositivePatch {
+			continue
+		}
+		if entry.ID == "" {
+			return nil, fmt.Errorf("positive_patch entry is missing an id")
+		}
+		if entry.Base == "" {
+			return nil, fmt.Errorf("positive_patch %q is missing base", entry.ID)
+		}
+		if len(entry.Patches) == 0 {
+			return nil, fmt.Errorf("positive_patch %q declares no patches", entry.ID)
+		}
+		// A case with neither an expected code nor a shape assertion would pass
+		// on any compile that does not error, which is not a test.
+		if len(entry.ExpectCodes) == 0 && len(entry.AbsentCodes) == 0 &&
+			len(entry.ExpectResourceFields) == 0 && len(entry.AbsentResourceFields) == 0 &&
+			len(entry.ExpectFieldAuthorizations) == 0 && len(entry.AbsentFieldAuthorizations) == 0 {
+			return nil, fmt.Errorf("positive_patch %q declares no assertion", entry.ID)
+		}
+		cases = append(cases, positivePatchCase{
+			id:                        entry.ID,
+			baseDir:                   filepath.Join(baseRoot, filepath.FromSlash(entry.Base)),
+			patches:                   entry.Patches,
+			expectCodes:               entry.ExpectCodes,
+			absentCodes:               entry.AbsentCodes,
+			expectResourceFields:      entry.ExpectResourceFields,
+			absentResourceFields:      entry.AbsentResourceFields,
+			expectFieldAuthorizations: entry.ExpectFieldAuthorizations,
+			absentFieldAuthorizations: entry.AbsentFieldAuthorizations,
+		})
+	}
+	return cases, nil
+}
+
+func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
+	inputDir, cleanup, err := materializePatchedSample(negativePatchCase{
+		baseDir: tc.baseDir,
+		patches: tc.patches,
+	})
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	root, err := os.MkdirTemp("", "scc-positive-patch-out-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(root)
+	outputDir := filepath.Join(root, "output")
+
+	result, compileErr := compile.Run(compile.Options{
+		InputDir:       inputDir,
+		OutputDir:      outputDir,
+		TemplatesDir:   templatesDir,
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	})
+	diagnostics := compileDiagnostics(result, compileErr)
+	if compileErr != nil {
+		return fmt.Errorf("positive case failed to compile: %s", summarizeCodes(diagnostics))
+	}
+	for _, code := range tc.expectCodes {
+		if !hasDiagnostic(diagnostics, code) {
+			return fmt.Errorf("expected %s, got %s", code, summarizeCodes(diagnostics))
+		}
+	}
+	for _, code := range tc.absentCodes {
+		if hasDiagnostic(diagnostics, code) {
+			return fmt.Errorf("expected no %s, got %s", code, summarizeCodes(diagnostics))
+		}
+	}
+	if result == nil || result.Backend == nil {
+		return fmt.Errorf("positive case produced no Backend IR")
+	}
+	return assertResourceShape(tc, result.Backend)
+}
+
+// assertResourceShape checks the declared resource shape against the emitted
+// Backend IR. A missing resource is an error rather than an empty comparison:
+// "the resource vanished" and "the resource is empty" would otherwise both
+// satisfy a field-absence assertion.
+//
+// expectResourceFields and expectFieldAuthorizations are separate assertions
+// because they are separate properties. A readable_by field is in the shape AND
+// carries its role list; a writable-only field is in the shape and carries
+// nothing. Asserting both through one key would force the second case to demand
+// authorization metadata for a field that must not have any.
+func assertResourceShape(tc positivePatchCase, backend *tir.BackendIR) error {
+	byName := map[string]tir.Resource{}
+	for _, res := range backend.Resources {
+		byName[res.Name] = res
+	}
+	resolve := func(label, name string) (tir.Resource, error) {
+		res, ok := byName[name]
+		if !ok {
+			return res, fmt.Errorf("%s: resource %q is not in the Backend IR at all", label, name)
+		}
+		return res, nil
+	}
+	sortedNames := func(want map[string][]string) []string {
+		names := make([]string, 0, len(want))
+		for name := range want {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		return names
+	}
+
+	for _, name := range sortedNames(tc.expectResourceFields) {
+		res, err := resolve("expect_resource_fields", name)
+		if err != nil {
+			return err
+		}
+		for _, field := range tc.expectResourceFields[name] {
+			if !hasResourceField(res, field) {
+				return fmt.Errorf("expect_resource_fields: resource %q is missing field %q (has %v)",
+					name, field, shapeFields(res))
+			}
+		}
+	}
+	for _, name := range sortedNames(tc.absentResourceFields) {
+		res, err := resolve("absent_resource_fields", name)
+		if err != nil {
+			return err
+		}
+		for _, field := range tc.absentResourceFields[name] {
+			if hasResourceField(res, field) {
+				return fmt.Errorf("absent_resource_fields: resource %q must not carry field %q", name, field)
+			}
+		}
+	}
+	for _, name := range sortedNames(tc.expectFieldAuthorizations) {
+		res, err := resolve("expect_field_authorizations", name)
+		if err != nil {
+			return err
+		}
+		granted := map[string]bool{}
+		for _, fa := range res.FieldAuthorizations {
+			granted[fa.Field] = true
+		}
+		for _, field := range tc.expectFieldAuthorizations[name] {
+			if !hasResourceField(res, field) {
+				return fmt.Errorf("expect_field_authorizations: resource %q is missing field %q (has %v)",
+					name, field, shapeFields(res))
+			}
+			if !granted[field] {
+				return fmt.Errorf("expect_field_authorizations: resource %q field %q carries no readable_by metadata (%v)",
+					name, field, authorizationFields(res))
+			}
+		}
+	}
+	for _, name := range sortedNames(tc.absentFieldAuthorizations) {
+		res, err := resolve("absent_field_authorizations", name)
+		if err != nil {
+			return err
+		}
+		granted := map[string]bool{}
+		for _, fa := range res.FieldAuthorizations {
+			granted[fa.Field] = true
+		}
+		for _, field := range tc.absentFieldAuthorizations[name] {
+			if granted[field] {
+				return fmt.Errorf("absent_field_authorizations: resource %q field %q must carry no readable_by metadata (%v)",
+					name, field, authorizationFields(res))
+			}
+		}
+	}
+	return nil
+}
+
+func hasResourceField(res tir.Resource, field string) bool {
+	for _, f := range res.Fields {
+		if f.Name == field {
+			return true
+		}
+	}
+	return false
+}
+
+func shapeFields(res tir.Resource) []string {
+	out := make([]string, 0, len(res.Fields))
+	for _, f := range res.Fields {
+		out = append(out, f.Name)
+	}
+	return out
+}
+
+func authorizationFields(res tir.Resource) []string {
+	out := make([]string, 0, len(res.FieldAuthorizations))
+	for _, fa := range res.FieldAuthorizations {
+		out = append(out, fa.Field)
+	}
+	return out
 }
 
 // RunNegativePatchCases executes every `negative_patch` entry in the manifest

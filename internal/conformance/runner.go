@@ -456,6 +456,18 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	); err != nil {
 		return err
 	}
+	// Manifest-declared positive cases: the compiles that must succeed with a
+	// declared response shape. Kept separate from the negative runner because
+	// their assertions are opposites — a case that must not compile versus a case
+	// that must, with the artifact compared rather than the exit status.
+	if err := RunPositivePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"x6.positive_patch",
+		recordPass,
+	); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -509,9 +521,25 @@ func runPresentationNegativeCases(root, validInputDir, templatesDir string, reco
 	return nil
 }
 
+// hasDiagnosticCode reports whether an error-severity diagnostic with this code
+// is present. Error-only on purpose: a negative case must fail because of the
+// error it names, not because a warning happened to share the code.
 func hasDiagnosticCode(diags []diagnostic.Diagnostic, code string) bool {
 	for _, diag := range diags {
 		if diag.Code == code && diag.Severity == diagnostic.SeverityError {
+			return true
+		}
+	}
+	return false
+}
+
+// hasDiagnostic reports whether a diagnostic with this code is present at any
+// severity. A positive case asserting a warning needs this: the warning IS the
+// expected outcome, so requiring SeverityError would make the assertion
+// unsatisfiable rather than strict.
+func hasDiagnostic(diags []diagnostic.Diagnostic, code string) bool {
+	for _, diag := range diags {
+		if diag.Code == code {
 			return true
 		}
 	}
