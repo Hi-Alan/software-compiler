@@ -303,8 +303,17 @@ func buildViewModel(backend *tir.BackendIR) *viewModel {
 			}
 		}
 	}
-	for _, sd := range softByName {
-		vm.SoftDeletes = append(vm.SoftDeletes, sd)
+	// Flatten the deduplicated keys in sorted table order. Go randomizes map
+	// iteration per range, so appending straight from softByName let the
+	// position of an entity inside SoftDeletes — and therefore the migration
+	// filename index derived from it — differ between identical compiles.
+	softTables := make([]string, 0, len(softByName))
+	for table := range softByName {
+		softTables = append(softTables, table)
+	}
+	sort.Strings(softTables)
+	for _, table := range softTables {
+		vm.SoftDeletes = append(vm.SoftDeletes, softByName[table])
 	}
 	return vm
 }
