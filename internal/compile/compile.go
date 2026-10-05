@@ -276,58 +276,71 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 	if err != nil {
 		return nil, nil, nil, nil, nil, check.Diagnostics, err
 	}
-	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, opts)
+
+	// DP is derived before Lower because Lower consumes it: the per-entity
+	// authorization-restricted set shapes the resource, so deriving afterwards
+	// would mean Lower classifies grants itself and the two could disagree.
+	//
+	// The entities section is built from CapIR alone, so it exists whether or
+	// not a PS is present — a readable_by-restricted field must be cropped
+	// from the resource shape on the no-PS path too.
+	spec, found, pdiags, perr := presentation.LoadFromDir(inputDir)
+	if perr != nil {
+		return nil, nil, nil, nil, nil, check.Diagnostics, perr
+	}
+	diagnostics := check.Diagnostics
+	if diagnostics == nil {
+		diagnostics = []diagnostic.Diagnostic{}
+	}
+	diagnostics = append(diagnostics, pdiags...)
+	if diagnostic.HasErrors(diagnostics) {
+		return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
+	}
+	proj, ddiags := deriveProjection(spec, check.Business, check.Capability)
+	diagnostics = append(diagnostics, ddiags...)
+	// DP's errors are held back until after Lower and presentation.Project.
+	// Deriving DP first is what lets Lower consume it, but DP and the
+	// presentation validator check overlapping conditions against different
+	// sources of truth (BIR entity fields vs. the generated page surface), and
+	// a field declared in neither trips both. Returning here would report only
+	// the DP code and silently drop PRES-002 for a case that has always
+	// reported it — a diagnostic-behavior change this stage must not make.
+	// Nothing publishes either way: runPasses still returns an error below.
+
+	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, proj, opts)
 	if err != nil {
-		diagnostics := append([]diagnostic.Diagnostic(nil), check.Diagnostics...)
 		diagnostics = append(diagnostics, diagnostic.FromError(err)...)
 		return nil, nil, nil, nil, nil, diagnostics, err
 	}
 
-	// X6: project the Presentation Spec (if present) onto the frontend IR
-	// before rendering. Absent presentation.yaml leaves BIR in full control.
+	// X6: project the Presentation Spec (if present) onto the frontend IR.
+	// Absent presentation.yaml leaves BIR in full control. This runs after
+	// Lower because it rewrites the frontend IR Lower just produced.
 	// Done here so both Run and LowerOnly see the projection.
-	if spec, found, pdiags, perr := presentation.LoadFromDir(inputDir); perr != nil {
-		return nil, nil, nil, nil, nil, check.Diagnostics, perr
-	} else if found {
-		diagnostics := check.Diagnostics
-		if diagnostics == nil {
-			diagnostics = []diagnostic.Diagnostic{}
-		}
-		diagnostics = append(diagnostics, pdiags...)
-		if diagnostic.HasErrors(diagnostics) {
-			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
-		}
+	if found {
 		diagnostics = append(diagnostics, presentation.Project(frontend, spec)...)
-		if diagnostic.HasErrors(diagnostics) {
-			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
-		}
-		// Derive the Data Projection from the PS consumption set intersected
-		// with the field-security authorization set (consumption ∩ auth).
-		proj, ddiags := deriveProjection(spec, check.Business, check.Capability)
-		diagnostics = append(diagnostics, ddiags...)
 		if diagnostic.HasErrors(diagnostics) {
 			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
 		}
 		return check.Business, check.Capability, backend, frontend, proj, diagnostics, nil
 	}
 
-	return check.Business, check.Capability, backend, frontend, nil, check.Diagnostics, nil
+	// No PS: the views section stays empty, so no data.projection.yaml is
+	// written (the artifact is PS-driven). The entities aggregate was still
+	// derived and still shaped the resource above.
+	return check.Business, check.Capability, backend, frontend, nil, diagnostics, nil
 }
 
-// deriveProjection materializes the Data Projection from the Presentation Spec
-// consumption set intersected with field-security grants.
+// deriveProjection materializes the Data Projection: the L2 per-entity
+// authorization aggregate plus the L1 per-view consumption set intersected
+// with it.
+//
+// The grants come from projection's single classification of CapIR
+// field_grants (see projection.GrantsFromCapIR) — this function builds no
+// authorization semantics of its own, so the view-level crop and the
+// resource-level crop can never disagree about what is restricted.
 func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Document) (*projection.Projection, []diagnostic.Diagnostic) {
-	grants := projection.Grants{}
-	for _, ec := range cap.Entities {
-		if len(ec.FieldGrants) == 0 {
-			continue
-		}
-		fields := make([]string, 0, len(ec.FieldGrants))
-		for _, g := range ec.FieldGrants {
-			fields = append(fields, g.Field)
-		}
-		grants[ec.Entity] = fields
-	}
+	grants := projection.GrantsFromCapIR(cap.Entities)
 	known := projection.KnownFields{}
 	for _, e := range doc.Entities {
 		set := make(map[string]bool, len(e.Fields))

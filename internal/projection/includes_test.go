@@ -106,7 +106,7 @@ func TestDeriveIncludeRestrictedFields(t *testing.T) {
 		},
 	)
 	relations := EntityRelations{"Item": {"tags"}}
-	grants := Grants{"tags": []string{"secret_code"}}
+	grants := Grants{"tags": {"secret_code": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{
 		"Item":  {"name": true},
 		"tags":  {"id": true, "secret_code": true},

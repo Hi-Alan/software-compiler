@@ -6,6 +6,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
@@ -17,7 +18,14 @@ type LowerOptions struct {
 }
 
 // LowerToTargetPass projects Business IR, Enrichment, and Capability IR into portable Target IR.
-func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
+//
+// dp carries the per-entity authorization-restricted set (L2). Lower consumes
+// it and does not classify grants itself: the D1 rules — readable_by
+// restricts, writable-only does not, a record-level grant has no field — live
+// in internal/projection, so the view-level crop and this resource-level crop
+// cannot disagree about what is restricted. A nil dp means no field carries a
+// readable_by grant, which is the same as an empty restricted set.
+func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, dp *projection.Projection, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
 	if opts.BackendTarget == "" {
 		opts.BackendTarget = "laravel"
 	}
@@ -81,7 +89,7 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 
 		searchField := capabilitySearchField(ec)
 		searchFields := capabilitySearchFields(ec)
-		restricted := restrictedFieldSet(ec.FieldGrants)
+		restricted := dp.RestrictedSet(ec.Entity)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField, unitTables)
 			tables = append(tables, table)
@@ -595,22 +603,6 @@ func orderTablesByFK(tables []tir.Table) ([]tir.Table, error) {
 		}
 	}
 	return ordered, nil
-}
-
-// restrictedFieldSet returns the set of authorization-restricted field names
-// for an entity, derived from the field-security pattern's field_grants. A
-// field with a declared readable_by is restricted: it is not projected into
-// the default resource shape because its visibility depends on the runtime
-// reader's role (SF-24).
-func restrictedFieldSet(grants []capir.FieldGrant) map[string]bool {
-	if len(grants) == 0 {
-		return nil
-	}
-	set := make(map[string]bool, len(grants))
-	for _, g := range grants {
-		set[g.Field] = true
-	}
-	return set
 }
 
 func findField(e bir.Entity, name string) *bir.Field {

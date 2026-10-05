@@ -22,11 +22,12 @@ import (
 // Version is the DP document version emitted by this compiler.
 const Version = "0.1"
 
-// Projection is the serializable DP intermediate state. It records, per view,
-// the declared consumption set and the authorization-cropped result.
+// Projection is the serializable DP intermediate state. It records the L2
+// per-entity aggregate (Entities) and the per-view L1 projection (Views).
 type Projection struct {
-	Version string          `yaml:"version"`
-	Views   []ProjectedView `yaml:"views"`
+	Version  string             `yaml:"version"`
+	Entities []EntityProjection `yaml:"entities,omitempty"`
+	Views    []ProjectedView    `yaml:"views"`
 }
 
 // ProjectedView is one view's projection: its consumption set (Fields), the
@@ -61,11 +62,6 @@ type CroppedField struct {
 	Field  string `yaml:"field"`
 	Reason string `yaml:"reason"` // authorization
 }
-
-// Grants maps an entity to the set of authorization-restricted field names
-// (field-security readable_by). A field present in this set is restricted;
-// any field absent is visible to all roles.
-type Grants map[string][]string
 
 // KnownFields maps entity -> set of existing field names. Used to validate
 // that the PS consumption set references declared BIR symbols.
@@ -105,7 +101,9 @@ func DeriveWithContext(ps *presentation.Spec, grants Grants, known KnownFields, 
 }
 
 func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
-	proj := &Projection{Version: Version}
+	// The L2 entities section is built from the authorization sets alone, so a
+	// restricted field is recorded as restricted even with no PS present.
+	proj := NewProjection(grants)
 	if ps == nil {
 		return proj, nil
 	}
@@ -114,8 +112,7 @@ func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, rel
 	for _, view := range ps.Views {
 		consumption := viewConsumptionSet(view)
 
-		restricted := grants[view.Entity]
-		restrictedSet := toSet(restricted)
+		restrictedSet := toFieldSet(grants[view.Entity])
 
 		pv := ProjectedView{
 			ID:     view.ID,
@@ -231,6 +228,20 @@ func toSet(list []string) map[string]bool {
 	return set
 }
 
+// toFieldSet projects one entity's authorization map to the membership set the
+// view-level crop test needs. The keys are already the restricted fields — the
+// classification happened in FieldAuthorizations.
+func toFieldSet(fields map[string]FieldAuthorization) map[string]bool {
+	if len(fields) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(fields))
+	for f := range fields {
+		set[f] = true
+	}
+	return set
+}
+
 func sortedKeys(set map[string]bool) []string {
 	out := make([]string, 0, len(set))
 	for k := range set {
@@ -340,8 +351,7 @@ func includeProjections(
 		entry.Target = targetEntity
 
 		// --- Authorization crop (same as root entity) ---
-		restricted := grants[targetEntity]
-		restrictedSet := toSet(restricted)
+		restrictedSet := toFieldSet(grants[targetEntity])
 		targetFields, targetKnown := known[targetEntity]
 
 		for _, field := range ie.Fields {

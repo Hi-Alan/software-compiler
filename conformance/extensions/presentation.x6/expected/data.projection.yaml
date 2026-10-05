@@ -1,4 +1,14 @@
 version: "0.1"
+entities:
+    - entity: Customer
+      list_keys: []
+      get_keys: []
+      auth_trimmed:
+        - ssn
+      field_authorizations:
+        - field: ssn
+          readable_by:
+            - finance
 views:
     - id: customer.list.default
       entity: Customer

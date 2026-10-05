@@ -18,7 +18,7 @@ func TestDeriveConsumptionAndGranted(t *testing.T) {
 		}},
 		presentation.View{ID: "cust-form", Entity: "Customer", Kind: "form", Fields: []string{"name", "email"}},
 	)
-	grants := Grants{"Customer": []string{"ssn"}}
+	grants := Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{"Customer": {"name": true, "email": true, "level": true, "ssn": true}}
 
 	proj, diags := Derive(ps, grants, known)
@@ -42,7 +42,7 @@ func TestDerivePresProj001RestrictedField(t *testing.T) {
 	ps := spec(
 		presentation.View{ID: "cust-form", Entity: "Customer", Kind: "form", Fields: []string{"name", "ssn"}},
 	)
-	grants := Grants{"Customer": []string{"ssn"}}
+	grants := Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{"Customer": {"name": true, "ssn": true}}
 
 	proj, diags := Derive(ps, grants, known)
