@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `review`（等待人审；获批后 S1 / S2a / S3a 解锁） |
+| **Status** | `review`（等待人审；获批后 S1 / S2a / S3a 解锁。**14 项待决中 Q1–Q14 见表，Q2 / Q13 已由 owner 于 2026-10-04 裁决关闭，新增 Q15–Q17 见 §14bis**） |
 | **Created** | 2026-10-03 |
 | **编号约定** | 父项目 RFC/ADR 同放 `docs/rfcs/`，编号 `NNNN` 仓库内自增（[spec/08 §4.3](../../spec/08-versioning-and-evolution.md)）。RFC-0001..0015 已占用，ADR 自 0001 起，无冲突 |
 | **来源** | [`docs/planning/integrate-sc-mini/00-decisions.md`](../planning/integrate-sc-mini/00-decisions.md) §0–§12（决策来源，条目号 D-base / D-bir / D-expr / D-bir / D-target / D-engine / D-output / D-dp / D-freeze / D-verify）；[`S3-0-decisions.md`](../planning/integrate-sc-mini/reports/S3-0-decisions.md)（人审裁决 D1–D9 / V1–V7）；[`S3-0-estimate.md`](../planning/integrate-sc-mini/reports/S3-0-estimate.md)（实证盘点，§7.1–§7.5 / §10.4） |
@@ -1263,7 +1263,7 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 | # | 问题 | 优先级 | 建议 | 归属 | 来源 |
 |---|---|---|---|---|---|
 | **Q1** | GAP-001 关闭节点的**措辞统一**（非矛盾）：裁决记录写「S3d 之前关闭」，`gap.md` 写「S3d 之前，具体节点 T12a 落地时建立」。lead 已复核二者一致——依赖图有 `T12a → S3d` 边，后者蕴含前者。请确认以 `gap.md` 的节点表述为准 | 低 | 确认表述；如需统一，修订 `S3-0-decisions.md` §3.5 | 人审（文档同步） | `gap.md` GAP-001 vs `S3-0-decisions.md` §3.5 |
-| **Q2** | D2 的 **int 位宽**；**`quantity` 是否也用 int**；**JPY 等无小币种货币如何表达**（若放弃 scale，`money` 与 `int` 的差别只剩币种列） | 高 | int 位宽建议 **`bigint`**（约 9223 万亿元；`int` 只到 2147 万元不够）。quantity/scale 需人审 | S3a-4（不影响 S3a-0 骨架） | `S3-0-decisions.md` §3.2、§5 |
+| ~~**Q2**~~ | ~~D2 的 int 位宽；`quantity` 是否也用 int；JPY 等无小币种货币如何表达~~ | — | ✅ **已裁决 2026-10-04**，见 [Q15](#q15--owner-裁决-2026-10-04已关闭) | — | — |
 | **Q3** | D1 实施约束 4 的落实：「走前端可见」的**具体清单**（`validation` / `field-security.when` 的每条约束） | 高 | 原则已定，名单需 S3a-0 盘点后确定 | S3a-0 | `S3-0-decisions.md` §2.1 待办框 |
 | **Q4** | D8：V1 / V2 / V3 是否接受 §4 建议（分页 envelope 键名、reference 多 label 键、读侧键集闭集化） | 中 | V1 接受但**保留 `data` 为默认**（target 声明 `ItemsKey`，默认值不变则现有断言不必改写）；V2 接受（属响应**增**字段，不破坏既有读取）；V3 接受但**分两步**（先让闭集可声明、默认仍全投影，再逐步收窄） | S3a-1 | `S3-0-decisions.md` §4 |
 | **Q5** | `reporting.ranges`：一个 stat-bar 跨多个实体时，各宿主上同名 range 定义不一致，**报诊断**还是改成应用级词汇 | 中 | **报诊断**（推荐）；应用级词汇会加厚 BIR，不推荐 | S4 RFC | `00-decisions.md` §4 |
@@ -1274,8 +1274,81 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 | **Q10** | `INTERACTION.md` §2.3 / §9 的修订（跨槽关系三类、layout 与 split-pane 的分工） | 中 | 已由用户采纳三类划分；**本 ADR 不改 `theory/` 正文** | S6a | `00-decisions.md` §8 第 2/4 条 |
 | **Q11** | D3 三档中**另 14 个零消费能力**的处置 | 中 | ① 接线（`field-security` 授权语义、`lifecycle` terminal/field_rules——v1 等价要求）；② 标 pending 并给出任务归属；③ 待人审移除。**不擅自移除任何一项** | S3a-5 | `S3-0-decisions.md` §5 |
 | **Q12** | D6 Policy 边界：Policy 是编译产物还是运行时装配？ | 中 | **Policy 保持编译产物**（v1 已是 `policy.php.jet`），SRA 提供 `AuthzCompiler` 供其调用；`packages/sra-laravel/README.md` 的「`scc` 不生成 Policy」应更新为过时描述 | S3a-3 | `S3-0-estimate.md` R4 / D6 |
-| **Q13** | GAP-002 软删除：v1 是否**承诺**软删除？ | 中 | 若承诺 → S3a 必须补全 `use SoftDeletes` + 加 acceptance 覆盖；若不承诺 → 应把 `soft_delete` 从 BIR **显式降级为「未支持」并发诊断，不静默硬删** | S3a | `gap.md` GAP-002 |
+| ~~**Q13**~~ | ~~GAP-002 软删除：v1 是否承诺软删除？~~ | — | ✅ **已裁决 2026-10-04：承诺**，见 [Q16](#q16--owner-裁决-2026-10-04已关闭) | — | — |
 | **Q14** | S6c 的 `INTERACTION.md` 修订与本 ADR §9 的登记是否需**并案** | 低 | 本 ADR 只登记不修订；若 S6c 只做 RFC，需确认 §9 的三分法与 layout 分工是否在 RFC 中一并定案 | S6a / S6c | `00-decisions.md` §8 |
+| **Q15** | **新**：`quantity` 的单位换算比例 | 高 | 见 §14.1 —— **需 RFC，owner 未指定范围** | RFC（新增） | 本次裁决 |
+| **Q16** | **新**：软删除的承诺范围 | 中 | 见 §14.2 —— owner 已裁决「承诺」 | S3a | 本次裁决 |
+| **Q17** | **新**：`field-security` 授权语义的方向 | 高 | 见 §14.3 —— **与 V4 联动，需 owner 确认** | S3a-5 | 本次裁决 |
+
+---
+
+## 14bis. owner 裁决（2026-10-04，已关闭）
+
+### Q15 — Owner 裁决-2026-10-04（已关闭）
+
+**裁决**：`quantity` **用整数**，且**同类计量单位之间必须可换算**（即声明换算比例）。
+
+**背景与已核实的事实**：
+
+- `quantity` 在 [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)（**`accepted`**）中定义为
+  `decimal` + 固定计量单位码，`unit` 匹配 `^[A-Za-z0-9]{1,16}$`，缺省 `scale: 2`；
+  Lowering 展开为 `<name> decimal(19, scale)` + `<name>_unit varchar(16)`（常量）。
+- [spec/02-kernel.md](../spec/02-kernel.md) §2.4 第 83 行把 `quantity` 列为
+  **Specified（0.3.0 + RFC-0015）**。
+- **换算比例在现行规范中不存在**——`unit` 是**单个标签常量**，不是可换算的量纲。
+  卫星列的注释也写明是「常量」（`internal/pass/field_expand.go` 的
+  `compositeKeys` / `compositeColumns`）。
+
+**后果**：本裁决引入**已 accepted 规范未定义的语义**。落地前必须先立 RFC 修订
+RFC-0015 与 `02-kernel.md` §2.4，不能在 S3a 里顺手实现。三点待定：
+
+| 待定 | 说明 |
+|---|---|
+| **换算比例的表达位置** | 候选：字段级 `conversions:` 声明 / 计量单位词典（应用级）/ target 词汇表。**这决定换算是业务语义还是 target 约定**——按本项目判据，若「换算比例换个 target 就变」则归 target，但计量单位换算本质是业务事实，**倾向业务侧声明** |
+| **整数化与 `scale` 的关系** | 现规范 `quantity` 缺省 `scale: 2`（可存小数）。改整数后 `scale` 是否对 `quantity` 失效、`money` 是否受影响，需一并定案 |
+| **换算的舍入规则** | 跨单位换算产生非整数时如何处理（进位 / 截断 / 报诊断）。**这是业务决策，编译器不应代决** |
+
+**状态**：⏳ **未关闭**。owner 已裁决方向（整数 + 可换算），但上述三点需在 RFC 中定案。
+归属：**新 RFC**（编号待定，建议 `RFC-0017-unit-conversion.md`），S3a-4 依赖之。
+
+### Q16 — Owner 裁决-2026-10-04（已关闭）
+
+**裁决**：**v1 承诺软删除**。
+
+**依据**：[docs/patterns/crud.md](../docs/patterns/crud.md) §131 明文写
+`delete_semantics: soft_delete` 语义为 `deleted_at IS NULL`；`00-decisions.md` §12 的
+v1 等价清单含「直接更新状态的拒绝规则」，软删除是其组成部分。**承诺既成，撤回等于改 spec。**
+
+**后果**：`soft_delete` 能力**不得降级为「未支持」**。S3a 必须补全缺失实现：
+
+| 缺口 | 现状 | 需补 |
+|---|---|---|
+| **迁移** | ✅ 已由 `5a74c46` 补齐 `soft_delete_migration.php.jet` | — |
+| **`use SoftDeletes` trait** | ❌ `model.php.jet` **不输出** → Eloquent 层仍**硬删** | 模板 + `modelVM` |
+| **acceptance 覆盖** | ❌ 零覆盖 | 注入式验收 |
+
+⚠️ **当前状态是「列已就位、trait 缺失」**——迁移建了 `deleted_at` 列，但模型不认它，
+删除仍走硬删。这比完全未实现更危险：业务侧会以为软删除已生效。
+登记为 `gap.md` **GAP-002**（open），**S3a 必做**。
+
+### Q17 — Owner 裁决-2026-10-04（**未关闭**，需确认）
+
+**背景**：`00-decisions.md` §2 的 v1 等价清单含「**权限**」。D3 盘点出
+`field-security` 的授权语义**声明了但零消费**——`restrictedFieldSet` 注释与行为矛盾，
+实际退化为「全员剔除」而非按角色授权。
+
+**这是 Q11 的具体化**，但 owner 尚未对「授权语义方向」表态，故单列为待确认项：
+
+| 选项 | 效果 |
+|---|---|
+| **A. 按 `ReadableBy` 授权** | 响应**新增**字段（有角色者可见），是**行为变更** |
+| **B. 维持「全员剔除」** | 响应不变，但与 v1 等价清单的「权限」表述有张力 |
+
+**关键区分**：这与 V1 裁决的 `write_only` / `sensitive` **是叠加关系，非替代**——
+后两者是「与权限无关的业务内置规则」（编译期直接裁剪读闭包），
+本项是「与运行时授权有关」（DP L1 授权 + SRA 运行时过滤）。
+
+**状态**：⏳ **未关闭**。需 owner 选 A 或 B。
 
 ---
 

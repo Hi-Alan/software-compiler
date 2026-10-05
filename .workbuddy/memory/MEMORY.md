@@ -58,6 +58,43 @@
 
 ---
 
+## 术语约定：「v1 等价要求」
+
+这是本项目整合计划的**专有术语**，不是通用说法。权威定义在
+`docs/planning/integrate-sc-mini/00-decisions.md:200`：
+
+> v1 等价包括：生命周期独立 transition 路由 · 直接更新状态的拒绝规则 · 分页 envelope ·
+> CEL · 关系 · 权限 · 以及 decimal/money/quantity/address 的**存储与响应契约**；
+> **不得等 S5b 或 Gin 新增任务才处理**。
+
+**含义**：v2 必须在**切换前**具备这些能力，不能推给未来任务。S3d 闸门只验 T12a（v1 等价），
+不验新增能力。
+
+**用它做什么**：判断某个「声明了但零消费」的能力该不该接线——**在清单里就该接线，
+不在就该标 `pending`**。当前清单点名的 4 项：`field-security` 授权语义、
+`lifecycle` terminal/field_rules、`write_only` / `sensitive`。
+
+⚠️ **不要把「等价要求」当成「已有实现」**。清单说的是「必须具备」，
+其中至少 4 项目前是**声明了但零消费**（`lifecycle` terminal 即 GAP-006）。
+
+## 已 accepted 规范中不存在的语义（owner 裁决引入）
+
+owner 于 2026-10-04 裁决「`quantity` 用整数，同类计量单位之间必须可换算（声明换算比例）」。
+**换算比例在现行规范中完全不存在**——`unit` 是单个标签常量（`^[A-Za-z0-9]{1,16}$`），
+不是可换算量纲。
+
+已 accepted 的相关规范：[RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)
+（`quantity` = `decimal` + 单位码，缺省 `scale: 2`）与
+`spec/02-kernel.md:83`（列为 Specified）。
+
+**教训**：owner 裁决可能引入已 accepted 规范未定义的语义。这类裁决**不能顺手在实现里补**，
+必须先立 RFC 修订规范，否则规范与实现分叉。已在 ADR-0001 §14bis 登记为 Q15。
+
+**未定的三点**（属业务决策，编译器不应代决）：换算比例的表达位置、
+整数化后 `scale` 是否对 `quantity` 失效、跨单位换算的舍入规则。
+
+---
+
 ## 验证纪律（跨 agent 协作）
 
 本机（macOS / OrbStack）有若干**会静默给出错误结果**的工具行为。任何用它们得出的结论
