@@ -74,6 +74,28 @@ entity.label / field.label / enum.value.label → 消息目录（locale → 文�
 | code+name 拆分清晰（code 稳定、name 本地化），对齐 EP-13 | `display_i18n` 与既有 `reveal_field`/`sentinel`/`sort_field` 需保证正交 |
 | 结构标签归 PS，不污染 BIR（对齐 Target 污染检查） | 结构标签的多语需 PS 工具链落地，非本 RFC 范围 |
 
+### A.1 语义声明与物理实现分离
+
+**字段统一声明为 `localized_string`，不采用 `i18n: true` 作者面。** 类型表达字段拥有多语言内容的业务语义；`locales` / `fallback` 是语义参数，不代表物理列布局。BIR 不声明 JSON 列名、翻译表、存储策略或数据库表达式。
+
+语义契约须定义语言集合、回退、缺失与空值的区别、删除译文、字段校验、查询与比较、引用显示以及读写更新行为。当前 `locales` / `fallback` 形状不代表这些规则已全部定案；未确定项由 S6b 阶段 A 补充并审阅，不得由某种存储方式反向决定。
+
+| 物理实现候选 | 适用需求与收益 | 需要评估的成本 |
+|---|---|---|
+| 默认语言普通列 + 每实体集中 JSON | 保留普通列路径，集中承载多个字段的译文 | JSON 键迁移、字段级授权裁剪、查询索引与并发更新 |
+| 每字段多语言 JSON | 每个逻辑字段独立承载多语值 | 标量查询、校验、索引与回退处理 |
+| 每实体翻译表 | 按语言查询、独立更新与翻译管理 | 关联查询、回退、约束与事务处理 |
+
+以上均为候选，**集中 JSON 不构成约束，也不作为默认实现方式**。存储方案按 target 能力和应用需求在实现层显式选择；配置归属及 Lower/Renderer 分工由实施设计明确，遵守现有分层边界。不同实现须满足同一语义契约；目标无法满足已声明能力时须显式诊断，不能静默退化为仅默认语言行为。
+
+### A.2 与 sc-mini 实现的整合
+
+sc-mini 静态轨的 key 发现、语料目录、bundle 和 scaffold 可作为实现参考；结构标签继续归 Presentation / Target 消息目录。语言清单位置与语料权威规则仍由 S6b 阶段 A 审阅。
+
+动态轨将 sc-mini 的 `string/text + i18n: true` 语义映射到 `localized_string`。每实体一列 JSON、默认语言留在普通列是一个实现候选；“locale 不进 SQL”、查询与引用标签仅默认语言、PUT 全量替换都是该参考实现的取舍，不提升为本项目规范或默认行为。是否需要按语言查询、如何更新译文，必须先由语义契约确定。
+
+DP 必须保留字段的多语言语义；SRA 的字段读写授权同时覆盖原值和全部译文。导入导出、引用投影与校验不得因物理存储不同而改变约定行为。一致性测试验证这些行为，特定存储布局只在对应实现测试中断言。
+
 ### B. 独立 i18n Pattern（否决）
 
 把 i18n 做成业务 Pattern（带 Expansion 产出动作/页面）。
@@ -128,7 +150,7 @@ entity.label / field.label / enum.value.label → 消息目录（locale → 文�
 - `enum.values` 永不被 i18n 改变——i18n 只动 label，不动值（OD-07 封闭集判据）。
 - `reference` 不感知 i18n——多语 display 由目标 `display` 字段的 `localized_string` 类型决定，引用投影透明继承。
 - `lookup.display_i18n` 与 `reveal_field` / `sentinel_field` / `sort_field` **正交**：哨兵/排序/条件联动基于 code 与结构字段，不受 name 本地化影响。
-- 结构标签 i18n 经 Presentation Spec 承载，BIR 源文本不含 locale 表（对齐 02-kernel §3.4 Target 污染检查）。
+- 结构标签 i18n 经 Presentation Spec 承载，BIR 不含结构标签消息表（对齐 02-kernel §3.4 Target 污染检查）；内容字段的 `locales` / `fallback` 仍属于语义参数。
 
 ---
 
@@ -169,6 +191,8 @@ localized_string ::= {
 
 ---
 
+目标能力不足时必须提供结构化诊断；具体诊断码与能力检查位置由 S6b 阶段 A 按码表登记流程确定，不借用既有码表达新的含义。
+
 ## 9. Conformance
 
 | 能力 | Level 1 | Level 2 | Level 3 |
@@ -178,6 +202,8 @@ localized_string ::= {
 | 结构标签 i18n（Presentation） | — | MAY | MAY |
 
 ---
+
+一致性判据为 `localized_string` 的语义行为，不要求跨 target 使用相同物理存储。回退、字段授权、查询/引用显示和更新行为按获批契约验证；未实现能力显式标记，不把 sc-mini 的限制当作统一合规行为。
 
 ## 10. Traceability
 

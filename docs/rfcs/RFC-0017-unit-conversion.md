@@ -2,17 +2,20 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted`（owner 2026-10-04 批准，§11 五点全部定案） |
 | **Created** | 2026-10-04 |
-| **Closes** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter Q15 补充裁决（计量单位表方向已定、载体未定）；[appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 **X9** 的 `quantity` 分支 |
+| **Closes** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter Q15 补充裁决（计量单位表方向已定、载体未定）。**注意：不关闭 appendix-b X9 整体**——X9「字段类型扩展」的主 RFC 是 [RFC-0015](RFC-0015-field-type-system.md)（`accepted`），本 RFC 仅**修订其 `quantity` 分支与 `scale` 语义**，X9 仍为 `accepted` 状态 |
 | **修订** | [RFC-0015](RFC-0015-field-type-system.md)（`accepted`）——修订其 `quantity` 行与 `scale` 语义 |
 | **Spec impact** | [02-kernel.md](../spec/02-kernel.md) §2.1/§2.4/§7/§8；[level-2-profile.md](../spec/level-2-profile.md) §8；[07-conformance.md](../spec/07-conformance.md) |
 | **Conformance** | Level 2；新增 `level2.unit_conversion`（`conformance/level-2/procurement/` 内扩或新套件，实施批次决定） |
 | **Reference** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter Q15 补充裁决 · §13 D-mig-5 · §8.6 判据；[S3-0-decisions.md](../planning/integrate-sc-mini/reports/S3-0-decisions.md) §3.2（D2） |
 | **前置裁决** | owner 2026-10-04（单位表三要素 / 汇率不进编译器 / 舍入归target / `quantity` 用整数）。**本文只定载体与消费点，不推翻该裁决。** |
 
-> **本 RFC 状态为 `draft`。** §5 全部为**提议**，尚未写入 `spec/`。
-> **实施任务 MUST 在本 RFC 转 `accepted` 之后另派**，不得在 S3a 里顺手实现
+> **本 RFC 已于 2026-10-04 由 owner 批准，转 `accepted`。** §5 的规范变更**仍是提议**——
+> 本 RFC 只**提议**改 `spec/`，**实施由另派的批次任务执行**（见 §7 批次划分）。
+> 已完成的前置：**F1（`bigint` 缺 schema + overlay）已由提交 `2dae854` 关闭**，
+> 故批次 2 的存储侧前置已就绪。
+> **实施任务 MUST 单独派发**，不得在 S3a 里顺手实现
 > （这是 [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter 的原话：
 > 「引入已 accepted 规范未定义的语义」）。
 
@@ -785,20 +788,22 @@ ADR-0001 §14「Q15/Q16 与「v1 等价清单」的关系」（`:1548-1553`）�
 
 ## 11. Decision Record
 
-**待人审裁决（5 点）**：
+### ✅ 已批准（owner，2026-10-04）
+
+**五点全部定案**：
 
 1. **单位表载体 = BIR 应用级顶层段 `units:`**（§4.1.3）——备选是独立文件
    `units.yaml`（§4.1.4，语义等价，改动极小）。
 2. **「标准单位」定义 = 量纲内唯一 `standard` + 成员 `to_base`（到标准刻度的整数因子）**，
    换算 MUST 经标准刻度中转（§4.1.5）。
 3. **`scale` 降级为 override，且 MUST NOT 大于表值**（§4.2）。
-   ⚠️ 「大于时报错」这一条是**新增约束**（`decimal` 不受约束），需确认。
+   ⚠️ 「大于时报错」这一条是**新增约束**（`decimal` 不受约束）——**已批准**。
 4. **`target.yaml` 的 `numeric.rounding` 必填、无缺省**，且**必须同步在
    `02-kernel.md` 新增 §2.6 声明位**（§4.3.2）——否则是 GAP-006 复制品。
 5. **不改 `expressionType`**，`money`/`quantity` 在 CEL 中保持 `TypeString` +
    `EXPR-TYPE-001`（§4.4.3）。**不新增诊断码**。
 
-**已由 owner 裁决、不再待议**（2026-10-04，本 RFC 的前提）：
+### 已由 owner 裁决、不再待议（2026-10-04，本 RFC 的前提）
 
 - **计量单位表含三部分**：量纲分类 / 换算比例 / 小数位数（默认 2，**有的单位只能是整数**）。
 - **汇率不进编译器**：业务同时记录本币金额，按当时汇率计算。
@@ -806,13 +811,26 @@ ADR-0001 §14「Q15/Q16 与「v1 等价清单」的关系」（`:1548-1553`）�
   **不是**「PHP 舍入语义特殊」——后者已被实测推翻）。
 - **`quantity` 用整数**。
 
-**建议一并确认的 3 处（范围外发现）**：
+### 范围外发现的处置（owner 2026-10-04）
 
-- **F1**（`bigint` 缺 schema + overlay 碎片）**必须在批次 2 一并补齐**，
-  否则 D-mig-5 无法落地。**建议 owner 确认这属于 S3a-4 而非新开任务。**
-- **F3**（`decimal` 也被 CEL 排除）建议**另立 RFC**，本 RFC 不扩大范围。
-- **F2**（`decimal` 的 DB 侧截断无声明无测试）与 F4（`_currency` 静默忽略输入）
-  建议登记为独立短任务。
+| # | 发现 | 处置 |
+|---|---|---|
+| **F1** | `bigint` 缺 schema + overlay 碎片，阻塞 D-mig-5 | ✅ **已关闭**——提交 `2dae854`（`toMigTable` +2 行、两 target registry 与碎片、变异验证测试）。**批次 2 的存储侧前置已就绪** |
+| **F3** | `decimal` 也被 CEL 排除（比 RFC-0015 登记的 money 乘积更根本） | 建议**另立 RFC**，本 RFC 不扩大范围 |
+| **F2** | `decimal` 的 DB 侧截断无声明无测试 | 建议独立短任务 |
+| **F4** | `_currency` 允许写入后静默忽略 | 建议独立短任务 |
+| **F-3**（bigint 任务发现） | `backend.ir.schema.yaml` **无守卫测试**——往枚举加渲染器不认的类型无测试变红 | 建议独立短任务；**根治需加「schema 枚举 ⊆ switch 分支」单向守卫** |
+| **F-4**（bigint 任务发现） | 全仓 44 个 Go 文件 gofmt 不干净 | 建议另开归一任务 |
+
+### 仍需实施批次解决的前置
+
+| 项 | 归属 |
+|---|---|
+| **MySQL `ROUND()` vs PHP `round()` 行为是否一致** | **未实测**（`mysql:8.0` 容器在本机起不来）。批次 2 或 3 须在能跑 MySQL 的环境补测；**本文既未声称一致也未声称不一致** |
+| `rounding` 取值 → 各 target 语言函数的映射表 | 批次 2（`CelEvaluator.php:58`） |
+| `half_even` 的 DB 侧实现 | 批次 2 |
+| **复合量纲**（速度 = 距离/时间、浓度 = 质量/体积） | **本 RFC 未讨论**——只处理单一量纲线性换算，建议后续 RFC |
+
 
 ---
 
