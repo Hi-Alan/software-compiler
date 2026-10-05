@@ -355,6 +355,91 @@ S3a 确定性 TIR 骨架设计时。若 v2 TIR 决定只保留一份表示（如
 
 ---
 
+## GAP-006：`lifecycle` 的 `terminal` 是「只声明不生效」的
+
+- **状态**：open
+- **登记日期**：2026-10-04
+- **来源**：lifecycle fixture 重建时做突变验证时暴露（`reports/lifecycle-fixture-rebuild.md` §8 发现 1）
+
+### 事实
+
+`patterns/registry/lifecycle.yaml` 三处声明了终态护栏：
+
+| 位置 | 内容 |
+|---|---|
+| `:65` | 「crud.update/delete **are denied by default** on terminal states」 |
+| `:99` | `terminal_states_deny_update_delete_by_default` 列为**强制规则**（rules 段） |
+| `internal/pattern/lifecycle.go:136-138` | 注释称「project a constraint that update/delete on the host are denied… This is an interaction rule — rendered by the Target as guards」 |
+
+**但实现不存在**（lead 独立复核）：
+
+```
+grep -rn "TerminalState" internal/pass/ internal/render/ templates/   → 0 命中
+grep -rn "terminal_states_deny_update_delete_by_default" --include=*.go   → 仅 lifecycle.go:136 的注释
+```
+
+`capir.Lifecycle.TerminalState` / `TerminalStates`（`internal/capir/types.go:386-387`）
+在 pass / render / templates **零读取点**。
+
+**额外发现**：`lifecycle.go:143` 的 `guardedActions` 函数**只有定义、无调用点**——
+即注释描述的「interaction rule → Target guards」机制**整体未实现**，
+不止终态一处。这是**两处缺口**（终态护栏 + transition guard 投影）。
+
+### 实测证据（突变验证）
+
+删除新样例 `params.terminal` 整行后：
+
+| 产物 | 是否变化 |
+|---|---|
+| `capability.ir.yaml` | **变化**（被 golden 抓到） |
+| `business.ir.normalized.yaml` | **变化** |
+| `backend.ir.yaml` | **逐字节不变** |
+| `frontend.ir.yaml` | **逐字节不变** |
+
+即 `terminal` 只进了 CapIR，**对最终产物零影响**——没有任何护栏被投影出来。
+
+### 影响
+
+**业务侧写了 `terminal` 会以为终态拒绝 update/delete，生成物里没有任何终态护栏。**
+
+更严重的是 `conformance/level-2/COVERAGE.md` 的 `L2-LIFE-001` 声称覆盖
+"Lifecycle validation and **projection**"，而 projection 侧对终态是空的
+⇒ **文档承诺 > 实现**。
+
+这类缺口比编译失败危险：编译失败会被发现，而「少了一层护栏」要到生产环境
+数据被错误修改时才会暴露。
+
+### 为何现在不修
+
+需改 `internal/pass/lower.go`（把 `TerminalStates` 投影为 update/delete 的 guard）
+或 `internal/bir/validate.go`。属**编译器语义变更**，且 lifecycle fixture 重建任务
+明令禁改编译器代码。
+
+### 何时必须关闭
+
+**S3a 之前**。理由：S3a 验收会新增 conformance 样例，届时若不先补齐，
+新样例也会继承这个「声明了但不生效」的性质——把已知缺口固化成新的 golden。
+
+**具体归入**：S3b（Pattern 能力落地的同一批，因为需要 `PatternInteraction`
+的 `add_guard` 机制——那正是 S3d 前的 P1 项）。
+
+### 不修的后果
+
+- lifecycle 的 `terminal` 语义形同虚设，且**无任何诊断提示**
+- `COVERAGE.md` 的 `L2-LIFE-001` 继续超额承诺
+- 与 GAP-002（软删除 trait 缺失）同类：**声明的能力未真正落地**，
+  两者叠加说明「Pattern 声明了 ≠ 产物有了」这一类缺口尚未系统清理
+
+### 相关
+
+- `patterns/registry/lifecycle.yaml:65,99` — 规则声明
+- `internal/pattern/lifecycle.go:136-138` — 描述实现意图的注释（其下无代码）
+- `internal/capir/types.go:386-387` — 零消费的字段
+- `reports/lifecycle-fixture-rebuild.md` §8 发现 1 — 原始发现与突变验证
+- `conformance/level-2/lifecycle/` — 暴露该缺口的样例
+
+---
+
 ## 关闭记录
 
 | GAP | 关闭日期 | 关闭方式 | 提交 |
