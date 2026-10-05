@@ -1,10 +1,10 @@
 [
-  {"code": "PROC-001", "severity": "error", "location": "version"},
-  {"code": "KERN-006", "severity": "error", "location": "app.name"},
-  {"code": "KERN-007", "severity": "error", "location": "app.title"},
-  {"code": "KERN-006", "severity": "error", "location": "entities[0].name"},
-  {"code": "PAT-001", "severity": "error", "location": "entities[0].patterns"},
-  {"code": "KERN-006", "severity": "error", "location": "entities[0].fields[0].name"},
-  {"code": "KERN-004", "severity": "error", "location": "entities[0].fields[0].values[1]"},
-  {"code": "KERN-005", "severity": "warning", "location": "entities[0].form_fields[0]"}
+  {"code": "PROC-001", "severity": "error", "message": "unsupported Business IR version \"9.9\" (supported: 0.1, 0.2, 0.3, 0.4)", "location": "version"},
+  {"code": "KERN-006", "severity": "error", "message": "app.name must be a snake_case identifier", "location": "app.name"},
+  {"code": "KERN-007", "severity": "error", "message": "app.title is required", "location": "app.title"},
+  {"code": "KERN-006", "severity": "error", "message": "entity name \"invalid_entity\" must be PascalCase", "location": "entities[0].name"},
+  {"code": "PAT-001", "severity": "error", "message": "unsupported pattern \"missing\" (allowed: approval, assignment, attachment, audit-log, crud, crud-behaviors, document-flow, field-security, import-export, ledger, lifecycle, lookup, master-detail, multi-company, notification, org-scope, ownership, permission-propagation, rbac, reporting, search, sequence, sharing, snapshot, stakeholder, tree, validation, webhook)", "location": "entities[0].patterns"},
+  {"code": "KERN-006", "severity": "error", "message": "field name \"BadField\" must be snake_case", "location": "entities[0].fields[0].name"},
+  {"code": "KERN-004", "severity": "error", "message": "enum value \"duplicate\" is duplicated", "location": "entities[0].fields[0].values[1]"},
+  {"code": "KERN-005", "severity": "warning", "message": "presentation hint references unknown field \"missing\"", "location": "entities[0].form_fields[0]"}
 ]

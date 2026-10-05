@@ -2,6 +2,7 @@
   {
     "code": "KERN-011",
     "severity": "error",
+    "message": "collection Customer.contacts of Contact requires a reciprocal reference field on Contact",
     "location": "entities[0].relations[0]"
   }
 ]

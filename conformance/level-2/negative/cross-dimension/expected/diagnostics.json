@@ -1,6 +1,7 @@
 [
   {
     "code": "KERN-009",
-    "severity": "error"
+    "severity": "error",
+    "message": "unit \"kg\" is already declared in dimension \"count\"; a unit must belong to exactly one dimension"
   }
 ]

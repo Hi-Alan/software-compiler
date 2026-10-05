@@ -1,6 +1,6 @@
 [
-  {"code": "KERN-004", "severity": "error", "location": "entities[0].fields[0].values"},
-  {"code": "KERN-009", "severity": "error", "location": "entities[0].fields[1].values"},
-  {"code": "KERN-009", "severity": "error", "location": "entities[0].fields[2].target"},
-  {"code": "KERN-003", "severity": "error", "location": "entities[0].fields[3].target"}
+  {"code": "KERN-004", "severity": "error", "message": "enum requires at least one value", "location": "entities[0].fields[0].values"},
+  {"code": "KERN-009", "severity": "error", "message": "values is only valid for enum fields", "location": "entities[0].fields[1].values"},
+  {"code": "KERN-009", "severity": "error", "message": "target is only valid for reference fields", "location": "entities[0].fields[2].target"},
+  {"code": "KERN-003", "severity": "error", "message": "reference requires target", "location": "entities[0].fields[3].target"}
 ]

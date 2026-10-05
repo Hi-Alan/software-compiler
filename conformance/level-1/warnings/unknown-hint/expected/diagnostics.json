@@ -2,6 +2,7 @@
   {
     "code": "KERN-005",
     "severity": "warning",
+    "message": "presentation hint references unknown field \"missing\"",
     "location": "entities[0].list_columns[1]"
   }
 ]

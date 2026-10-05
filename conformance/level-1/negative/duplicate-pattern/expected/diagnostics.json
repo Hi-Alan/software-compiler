@@ -2,6 +2,7 @@
   {
     "code": "PAT-002",
     "severity": "error",
+    "message": "pattern \"crud\" is duplicated",
     "location": "entities[0].patterns[1]"
   }
 ]

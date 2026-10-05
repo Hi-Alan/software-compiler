@@ -1,6 +1,7 @@
 [
   {
     "code": "KERN-009",
-    "severity": "error"
+    "severity": "error",
+    "message": "computed field must explicitly declare editable: false"
   }
 ]

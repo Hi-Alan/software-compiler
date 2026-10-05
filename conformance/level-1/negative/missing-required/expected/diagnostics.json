@@ -1,4 +1,4 @@
 [
-  {"code": "KERN-007", "severity": "error", "location": "app.title"},
-  {"code": "KERN-007", "severity": "error", "location": "entities"}
+  {"code": "KERN-007", "severity": "error", "message": "app.title is required", "location": "app.title"},
+  {"code": "KERN-007", "severity": "error", "message": "entities must not be empty", "location": "entities"}
 ]

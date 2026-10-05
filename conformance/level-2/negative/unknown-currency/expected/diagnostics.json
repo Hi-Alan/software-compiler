@@ -1,6 +1,7 @@
 [
   {
     "code": "KERN-009",
-    "severity": "error"
+    "severity": "error",
+    "message": "currency \"XYZ\" is not declared in the currencies table"
   }
 ]

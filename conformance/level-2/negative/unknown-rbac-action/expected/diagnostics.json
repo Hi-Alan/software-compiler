@@ -1,6 +1,7 @@
 [
   {
     "code": "PAT-003",
-    "severity": "error"
+    "severity": "error",
+    "message": "entity Quote: rbac action \"publish\" is not declared"
   }
 ]

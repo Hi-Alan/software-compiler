@@ -1,4 +1,4 @@
 [
-  {"code": "KERN-002", "severity": "error", "location": "entities[0].fields[1].name"},
-  {"code": "KERN-008", "severity": "error", "location": "entities[0].relations[0].name"}
+  {"code": "KERN-002", "severity": "error", "message": "field name \"name\" is duplicated", "location": "entities[0].fields[1].name"},
+  {"code": "KERN-008", "severity": "error", "message": "relation name \"name\" conflicts with another entity member", "location": "entities[0].relations[0].name"}
 ]

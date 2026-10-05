@@ -1,6 +1,7 @@
 [
   {
     "code": "KERN-009",
-    "severity": "error"
+    "severity": "error",
+    "message": "unit \"lb\" is not a member of any dimension in the units table"
   }
 ]

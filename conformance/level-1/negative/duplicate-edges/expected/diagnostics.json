@@ -1,4 +1,4 @@
 [
-  {"code": "KERN-010", "severity": "error", "location": "entities[0].relations[1].target"},
-  {"code": "KERN-010", "severity": "error", "location": "entities[1].fields[1].target"}
+  {"code": "KERN-010", "severity": "error", "message": "Level 1 permits only one collection from an entity to \"Source\"; first declared by relation \"sources\"", "location": "entities[0].relations[1].target"},
+  {"code": "KERN-010", "severity": "error", "message": "Level 1 permits only one reference from an entity to \"Target\"; first declared by field \"primary_target\"", "location": "entities[1].fields[1].target"}
 ]

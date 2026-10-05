@@ -1,6 +1,7 @@
 [
   {
     "code": "PAT-PERM-001",
-    "severity": "error"
+    "severity": "error",
+    "message": "entity Quote: rbac cannot contain deny, revoke, or except (PAT-PERM-001)"
   }
 ]

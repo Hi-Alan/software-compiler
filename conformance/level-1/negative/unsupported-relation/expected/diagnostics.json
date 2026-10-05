@@ -2,6 +2,7 @@
   {
     "code": "KERN-008",
     "severity": "error",
+    "message": "unsupported relation type \"reference\" (allowed: collection)",
     "location": "entities[0].relations[0].type"
   }
 ]

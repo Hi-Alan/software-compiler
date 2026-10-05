@@ -1,4 +1,4 @@
 [
-  {"code": "KERN-004", "severity": "error", "location": "entities[0].fields[0].values[0]"},
-  {"code": "KERN-004", "severity": "error", "location": "entities[0].fields[0].values[2]"}
+  {"code": "KERN-004", "severity": "error", "message": "enum value must not be empty", "location": "entities[0].fields[0].values[0]"},
+  {"code": "KERN-004", "severity": "error", "message": "enum value \"active\" is duplicated", "location": "entities[0].fields[0].values[2]"}
 ]

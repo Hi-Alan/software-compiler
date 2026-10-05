@@ -1,6 +1,7 @@
 [
   {
     "code": "PAT-CONFLICT-001",
-    "severity": "error"
+    "severity": "error",
+    "message": "entity Quote: transition (draft, submit) requires guard for ALL duplicates — omitting guard from index 0 creates non-complementary ambiguity (PAT-CONFLICT-001)"
   }
 ]
