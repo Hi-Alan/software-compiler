@@ -1278,7 +1278,7 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 | **Q14** | S6c 的 `INTERACTION.md` 修订与本 ADR §9 的登记是否需**并案** | 低 | 本 ADR 只登记不修订；若 S6c 只做 RFC，需确认 §9 的三分法与 layout 分工是否在 RFC 中一并定案 | S6a / S6c | `00-decisions.md` §8 |
 | **Q15** | **新**：`quantity` 的单位换算比例 | 高 | 见 §14.1 —— **需 RFC，owner 未指定范围** | RFC（新增） | 本次裁决 |
 | **Q16** | **新**：软删除的承诺范围 | 中 | 见 §14.2 —— owner 已裁决「承诺」 | S3a | 本次裁决 |
-| **Q17** | **新**：`field-security` 授权语义的方向 | 高 | 见 §14.3 —— **与 V4 联动，需 owner 确认** | S3a-5 | 本次裁决 |
+| **Q17** | **新**：`field-security` 授权语义 —— **两层**（L1 可见性 / L2 降级 `Mask`） | 高 | 见下方 **Q17** —— **lead 建议 A + C**；L1 需 owner 定 | S3a-5 | 本次裁决 |
 
 ---
 
@@ -1331,26 +1331,8 @@ v1 等价清单含「直接更新状态的拒绝规则」，软删除是其组�
 删除仍走硬删。这比完全未实现更危险：业务侧会以为软删除已生效。
 登记为 `gap.md` **GAP-002**（open），**S3a 必做**。
 
-### Q17 — Owner 裁决-2026-10-04（**未关闭**，需确认）
-
-**背景**：`00-decisions.md` §2 的 v1 等价清单含「**权限**」。D3 盘点出
-`field-security` 的授权语义**声明了但零消费**——`restrictedFieldSet` 注释与行为矛盾，
-实际退化为「全员剔除」而非按角色授权。
-
-**这是 Q11 的具体化**，但 owner 尚未对「授权语义方向」表态，故单列为待确认项：
-
-| 选项 | 效果 |
-|---|---|
-| **A. 按 `ReadableBy` 授权** | 响应**新增**字段（有角色者可见），是**行为变更** |
-| **B. 维持「全员剔除」** | 响应不变，但与 v1 等价清单的「权限」表述有张力 |
-
-**关键区分**：这与 V1 裁决的 `write_only` / `sensitive` **是叠加关系，非替代**——
-后两者是「与权限无关的业务内置规则」（编译期直接裁剪读闭包），
-本项是「与运行时授权有关」（DP L1 授权 + SRA 运行时过滤）。
-
-**状态**：⏳ **未关闭**。需 owner 选 A 或 B。
-
----
+> 📌 owner 于 2026-10-04 19:34 追加裁决了**「读取时默认排除软删除数据」**，
+> 该要求需新增 BIR 表达位——见 §14ter 的「Q16 补充裁决」。
 
 ## 14ter. owner 第二轮裁决（2026-10-04 19:34）
 
@@ -1447,6 +1429,81 @@ PHP 8.4 的 `round()` **就是四舍五入**（默认 `PHP_ROUND_HALF_UP`，负�
 
 **状态**：⏳ 方向已定；**#2 的语法设计待定**（`with_trashed: true` 在哪一层声明？
 entity 级 / endpoint 级 / 查询参数级？三选一，语义不同）。GAP-002 保持 open 且**范围扩大**。
+
+### Q17 — field-security 授权语义（**未关闭**，需 owner 定两层**）
+
+**背景**：`00-decisions.md` §2 的 v1 等价清单含「**权限**」。D3 盘点出
+`field-security` 的授权语义**声明了但零消费**。
+
+#### 已核实的现状（lead 亲验，非转述）
+
+`internal/pass/lower.go:594-608` 的实现与注释一致，**不是矛盾**：
+
+```go
+// restrictedFieldSet returns the set of authorization-restricted field names
+// ... A field with a declared readable_by is restricted: it is not projected into
+// the default resource shape because its visibility depends on the runtime
+// reader's role (SF-24).
+func restrictedFieldSet(grants []capir.FieldGrant) map[string]bool
+```
+
+⇒ 声明了 `readable_by` 的字段**一律不进 Resource 形状**，与角色无关。
+消费点仅一处（`lower.go:78` → `buildResource`），**只影响响应键集，不影响写路径**。
+
+#### 这不是一个二选一，而是两层
+
+初版 ADR 把此项写成 A/B 两选，**遗漏了 `capir/types.go:471-473` 已定义的第三个维度**：
+
+```go
+// NEW: multi-dimensional security dimensions (field-security.yaml L107+)
+Mask       *MaskConfig  `yaml:"mask,omitempty"`  // P0: degraded presentation for unauthorized readers
+```
+
+`MaskConfig`（`types.go:417-427`）的形态：
+
+| 字段 | 取值 |
+|---|---|
+| `Default` | `omit` \| `null_mask` \| `error` |
+| `Rules[].Strategy` | `partial` \| `full_placeholder` |
+| `Rules[].Reveal` | `RevealConfig` —— **部分揭示**（如只显示后四位） |
+
+⚠️ **`Mask` 在 `internal/pass/` 与 `internal/render/` 零消费**——与 `restrictedFieldSet`
+同为死字段。即 `field-security` 的三个维度全部是「已声明未实现」。
+
+#### 因此真正要定的是两层
+
+| 层 | 问题 | 选项 |
+|---|---|---|
+| **L1 可见性** | 字段是否进入响应？ | **A** 按 `ReadableBy` 授权（有角色者可见，响应**新增**字段）<br>**B** 维持全员剔除（响应不变） |
+| **L2 降级** | 若进入，未授权者看到什么？ | **C** `Mask` 降级展示：`omit` / `null_mask` / `error` / `partial` |
+
+**A 与 C 不是互斥**：`Mask` 本身是「角色 → 策略」映射，`Mask.Default: omit` 语义上
+接近 B，但 `Rules[].Reveal` 允许**同一字段对不同角色给不同可见度**。
+**C 可覆盖 A**：有角色给完整值、无角色给遮蔽值。
+
+#### 与 V1 裁决的关系（叠加，非替代）
+
+`write_only` / `sensitive` 是「**与权限无关的业务内置规则**」（编译期直接裁剪读闭包）；
+本项是「**与运行时授权有关**」（DP L1 授权 + SRA 运行时过滤）。
+**两者同时作用于不同字段时，先裁剪再授权。**
+
+#### 建议（lead）
+
+**选 A + C 组合**：可见性按 `ReadableBy`，未授权时 `Mask.Default: partial`。
+
+理由：剔除对无权限者最安全，但对**有权限者也信息全无**——而 `MaskConfig` 已把
+「部分揭示」设计为 P0 项，不用它是浪费。且 `Mask` **已在 spec 中定义**，
+不是新增概念。
+
+⚠️ 代价：需在 PHP 侧按当前用户角色做运行时判断，而 SRA 的 `AuthzCompiler` 接口
+尚未定案（Q12）。**若要最快上线则选 B**——响应不变、零回归风险，
+但 `ReadableBy` / `Mask` 继续是死字段，v1 等价清单的「权限」项只能算**名义满足**。
+
+**状态**：⏳ **未关闭**。需 owner 定 **L1（A/B）**；若选 A 则需再定 **L2（`Mask.Default` 取值，
+以及是否启用 `Rules[].Reveal`）**。
+
+
+---
 
 ### Q15/Q16 与「v1 等价清单」的关系
 
