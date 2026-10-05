@@ -170,4 +170,17 @@ var codeTable = []CodeDef{
 	{Code: "PRES-PROJ-005", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "aggregation over an undeclared metric; route the request to the reporting Pattern", Status: StatusReserved},
 	{Code: "PRES-PROJ-006", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "trend or time-series metric declared in a view; route the request to the reporting Pattern", Status: StatusReserved},
 	{Code: "PRES-PROJ-007", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a restricted field is readable by some but not all of the roles that request it", Status: StatusReserved},
+
+	// PRES-PROJ-008 is the D2 role-intersection warning as implemented in S1-P2:
+	// a readable_by field has at least one role in the document's rbac role
+	// table, so it stays in the resource shape and the runtime SRA filters it
+	// per subject. It is a warning because the compile is correct on its own —
+	// what the warning protects is the runtime half of the contract.
+	//
+	// NOTE: its meaning overlaps the reserved PRES-PROJ-007 ("readable by some
+	// but not all of the roles that request it"), which S2a reserved for its
+	// own D2 warning. 008 is what S1-P2 was allocated, so 007 is left untouched
+	// and the overlap is reported rather than resolved here — narrowing either
+	// code's meaning is a code-table change, which is a human decision.
+	{Code: "PRES-PROJ-008", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a readable_by field is kept in the resource shape and filtered per subject at runtime", Status: StatusActive},
 }

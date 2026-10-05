@@ -24,10 +24,17 @@ const Version = "0.1"
 
 // Projection is the serializable DP intermediate state. It records the L2
 // per-entity aggregate (Entities) and the per-view L1 projection (Views).
+//
+// authorization is deliberately unexported: it is the compiler's input, not part
+// of the product. CroppedSet and RuntimeAuthorizations answer from it so the
+// D2 judgment has one home, while the emitted YAML stays a statement about what
+// was derived rather than a copy of the inputs it was derived from.
 type Projection struct {
 	Version  string             `yaml:"version"`
 	Entities []EntityProjection `yaml:"entities,omitempty"`
 	Views    []ProjectedView    `yaml:"views"`
+
+	authorization Authorization
 }
 
 // ProjectedView is one view's projection: its consumption set (Fields), the
@@ -90,29 +97,38 @@ type EntityRelations map[string][]string
 // PRES-PROJ-003: include relation cycle detected (DFS loop in the include graph).
 //
 // PRES-PROJ-004: include depth exceeds maximum (allowed: 1-5).
-func Derive(ps *presentation.Spec, grants Grants, known KnownFields) (*Projection, []diagnostic.Diagnostic) {
-	return deriveInternal(ps, grants, known, nil)
+func Derive(ps *presentation.Spec, auth Authorization, known KnownFields) (*Projection, []diagnostic.Diagnostic) {
+	return deriveInternal(ps, auth, known, nil)
 }
 
 // DeriveWithContext is like Derive but additionally accepts EntityRelations so
 // include relation references can be validated at the DP Pass.
-func DeriveWithContext(ps *presentation.Spec, grants Grants, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
-	return deriveInternal(ps, grants, known, relations)
+func DeriveWithContext(ps *presentation.Spec, auth Authorization, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
+	return deriveInternal(ps, auth, known, relations)
 }
 
-func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
+func deriveInternal(ps *presentation.Spec, auth Authorization, known KnownFields, relations EntityRelations) (*Projection, []diagnostic.Diagnostic) {
 	// The L2 entities section is built from the authorization sets alone, so a
 	// restricted field is recorded as restricted even with no PS present.
-	proj := NewProjection(grants)
+	proj := NewProjection(auth)
+	// PRES-PROJ-008: a restricted field that some declared role may read is
+	// kept in the resource shape and filtered per subject at runtime. The
+	// warning is emitted before the PS branch because the condition belongs to
+	// the entity's authorization, not to any view: a field no page happens to
+	// show is still returned by the list and detail endpoints, so a view-driven
+	// warning would miss exactly the fields that leak.
+	diags := RuntimeFilteringDiagnostics(auth.Grants, auth.RoleTables)
 	if ps == nil {
-		return proj, nil
+		return proj, diags
 	}
 
-	var diags []diagnostic.Diagnostic
 	for _, view := range ps.Views {
 		consumption := viewConsumptionSet(view)
 
-		restrictedSet := toFieldSet(grants[view.Entity])
+		// The view-level crop set is D2's crop set, not the raw restricted set:
+		// a field some declared role may read is granted here and filtered at
+		// runtime, so cropping it would forbid a page the filter makes safe.
+		croppedSet := CroppedFields(auth.Grants, auth.RoleTables)[view.Entity]
 
 		pv := ProjectedView{
 			ID:     view.ID,
@@ -136,11 +152,17 @@ func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, rel
 				})
 				continue
 			}
-			if restrictedSet[field] {
+			// PRES-PROJ-001 fires only for fields D2 actually crops. A field
+			// some declared role may read is kept in the resource shape and
+			// filtered per subject at runtime (PRES-PROJ-008 already warns), so
+			// requesting it from a view is legitimate — erroring here would
+			// forbid the very pages the runtime filter makes safe.
+			if croppedSet[field] {
 				diags = append(diags, diagnostic.Diagnostic{
 					Code:     "PRES-PROJ-001",
 					Severity: diagnostic.SeverityError,
-					Message:  fmt.Sprintf("view %q requests restricted field %q (field-security readable_by); it cannot be projected into the default resource shape", view.ID, field),
+					Message: fmt.Sprintf("view %q requests field %q, which no declared role may read (field-security readable_by); it cannot be projected into the default resource shape",
+						view.ID, field),
 					Location: view.ID,
 					Source:   viewSource(view.ID),
 				})
@@ -172,7 +194,7 @@ func deriveInternal(ps *presentation.Spec, grants Grants, known KnownFields, rel
 
 		// DP v1: handle includes (if present)
 		if len(view.Includes) > 0 {
-			pv.Includes = includeProjections(view, grants, known, relations, depthSentinel{depth: -1}, &diags)
+			pv.Includes = includeProjections(view, auth, known, relations, depthSentinel{depth: -1}, &diags)
 		}
 
 		proj.Views = append(proj.Views, pv)
@@ -224,20 +246,6 @@ func toSet(list []string) map[string]bool {
 	set := make(map[string]bool, len(list))
 	for _, s := range list {
 		set[s] = true
-	}
-	return set
-}
-
-// toFieldSet projects one entity's authorization map to the membership set the
-// view-level crop test needs. The keys are already the restricted fields — the
-// classification happened in FieldAuthorizations.
-func toFieldSet(fields map[string]FieldAuthorization) map[string]bool {
-	if len(fields) == 0 {
-		return nil
-	}
-	set := make(map[string]bool, len(fields))
-	for f := range fields {
-		set[f] = true
 	}
 	return set
 }
@@ -295,7 +303,7 @@ func (d *depthSentinel) check(ie presentation.IncludeEntry) error {
 // traverses depth-recursive includes with DFS cycle detection.
 func includeProjections(
 	view presentation.View,
-	grants Grants,
+	auth Authorization,
 	known KnownFields,
 	relations EntityRelations,
 	ds depthSentinel,
@@ -350,8 +358,8 @@ func includeProjections(
 
 		entry.Target = targetEntity
 
-		// --- Authorization crop (same as root entity) ---
-		restrictedSet := toFieldSet(grants[targetEntity])
+		// --- Authorization crop (same D2 rule as the root entity) ---
+		croppedSet := CroppedFields(auth.Grants, auth.RoleTables)[targetEntity]
 		targetFields, targetKnown := known[targetEntity]
 
 		for _, field := range ie.Fields {
@@ -365,7 +373,7 @@ func includeProjections(
 				})
 				continue
 			}
-			if restrictedSet[field] {
+			if croppedSet[field] {
 				entry.Cropped = append(entry.Cropped, CroppedField{Field: field, Reason: "authorization"})
 				continue
 			}

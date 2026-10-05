@@ -21,7 +21,7 @@ func TestDeriveConsumptionAndGranted(t *testing.T) {
 	grants := Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{"Customer": {"name": true, "email": true, "level": true, "ssn": true}}
 
-	proj, diags := Derive(ps, grants, known)
+	proj, diags := Derive(ps, Authorization{Grants: grants}, known)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -45,7 +45,7 @@ func TestDerivePresProj001RestrictedField(t *testing.T) {
 	grants := Grants{"Customer": {"ssn": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{"Customer": {"name": true, "ssn": true}}
 
-	proj, diags := Derive(ps, grants, known)
+	proj, diags := Derive(ps, Authorization{Grants: grants}, known)
 	if !hasCode(diags, "PRES-PROJ-001") {
 		t.Fatalf("expected PRES-PROJ-001, got %v", diags)
 	}
@@ -64,7 +64,7 @@ func TestDerivePresProj002EmphasisOnDeclaredColumn(t *testing.T) {
 			{Name: "phone"},
 		}},
 	)
-	_, diags := Derive(ps, nil, KnownFields{"Customer": {"name": true, "level": true, "phone": true}})
+	_, diags := Derive(ps, Authorization{}, KnownFields{"Customer": {"name": true, "level": true, "phone": true}})
 	// Emphasis on a composed column is valid; its name is declared. No
 	// PRES-PROJ-002 should fire.
 	if hasCode(diags, "PRES-PROJ-002") {
@@ -77,14 +77,14 @@ func TestDerivePresProj002UnknownField(t *testing.T) {
 		presentation.View{ID: "cust-form", Entity: "Customer", Kind: "form", Fields: []string{"nope"}},
 	)
 	known := KnownFields{"Customer": {"name": true}}
-	_, diags := Derive(ps, nil, known)
+	_, diags := Derive(ps, Authorization{}, known)
 	if !hasCode(diags, "PRES-PROJ-002") {
 		t.Fatalf("expected PRES-PROJ-002 for unknown field, got %v", diags)
 	}
 }
 
 func TestDeriveNilSpec(t *testing.T) {
-	proj, diags := Derive(nil, nil, nil)
+	proj, diags := Derive(nil, Authorization{}, nil)
 	if proj == nil || proj.Version != Version {
 		t.Fatalf("nil spec should yield empty projection, got %#v", proj)
 	}
@@ -100,7 +100,7 @@ func TestDeriveComposePartsInConsumption(t *testing.T) {
 		}},
 	)
 	known := KnownFields{"Customer": {"first_name": true, "last_name": true}}
-	proj, diags := Derive(ps, nil, known)
+	proj, diags := Derive(ps, Authorization{}, known)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}

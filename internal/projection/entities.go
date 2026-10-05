@@ -28,6 +28,22 @@ type FieldAuthorization struct {
 // this, never a hand-built set, so the classification stays in one place.
 type Grants map[string]map[string]FieldAuthorization
 
+// RoleTables maps an entity to the rbac role names it declares. An entity
+// absent from the map has no role table, which means the compiler cannot judge
+// role existence for it (see JudgeRoleIntersection).
+type RoleTables map[string][]string
+
+// Authorization is DP's authorization input: the field-level restricted set
+// plus the role tables it is judged against. The two travel together because
+// they answer different halves of one question — "is this field restricted"
+// (Grants) and "is anyone declared who may read it" (RoleTables) — and a
+// caller that supplied one without the other would silently get a different
+// answer than it intended.
+type Authorization struct {
+	Grants     Grants
+	RoleTables RoleTables
+}
+
 // EntityProjection is the L2 aggregate: per entity, the read key sets and the
 // authorization metadata behind them. The field names mirror sc-mini's
 // ReadShape so the two halves speak one vocabulary.
@@ -92,12 +108,23 @@ func FieldAuthorizations(grants []capir.FieldGrant) []FieldAuthorization {
 	return out
 }
 
-// GrantsFromCapIR builds the per-entity restricted sets from CapIR. It is the
-// only bridge from CapIR field_grants to DP's authorization input, so the D1
+// AuthorizationFromCapIR builds DP's authorization input from CapIR. It is the
+// only bridge from CapIR field_grants and permissions to DP, so the D1 and D2
 // rules are applied once for the whole compiler rather than once per consumer.
-func GrantsFromCapIR(entities []capir.EntityCapabilities) Grants {
-	grants := Grants{}
+//
+// The two halves are read in one pass on purpose: field grants decide what is
+// restricted, and the same entity's role table decides who may read it. Reading
+// them together is what lets a restricted field be told apart from a restricted
+// field nobody can read.
+func AuthorizationFromCapIR(entities []capir.EntityCapabilities) Authorization {
+	auth := Authorization{
+		Grants:     Grants{},
+		RoleTables: RoleTables{},
+	}
 	for _, ec := range entities {
+		if roles := KnownRoles(ec.Permissions); len(roles) > 0 {
+			auth.RoleTables[ec.Entity] = roles
+		}
 		auths := FieldAuthorizations(ec.FieldGrants)
 		if len(auths) == 0 {
 			continue
@@ -106,28 +133,35 @@ func GrantsFromCapIR(entities []capir.EntityCapabilities) Grants {
 		for _, fa := range auths {
 			set[fa.Field] = fa
 		}
-		grants[ec.Entity] = set
+		auth.Grants[ec.Entity] = set
 	}
-	return grants
+	return auth
 }
 
-// NewProjection builds the L2 entities section from the authorization sets.
+// NewProjection builds the L2 entities section from the authorization input.
 // It is deliberately independent of the Presentation Spec: a field restricted
 // by readable_by must be cropped from the resource shape whether or not a PS
 // exists. Deriving the restricted set from PS-derived state would silently
 // un-restrict every field on the no-PS path.
 //
+// AuthTrimmed and FieldAuthorizations record the *whole* restricted set, not
+// the cropped part of it. D2's role-intersection split decides what Lower
+// actually crops (see CroppedSet), but the product must keep the full record:
+// a field that is kept and runtime-filtered is still authorization-trimmed,
+// and a product that listed only the cropped fields could not tell a reader
+// which fields the runtime has to filter.
+//
 // Entities are sorted by name so the emitted YAML is byte-stable across runs —
 // map iteration order would otherwise churn the golden.
-func NewProjection(grants Grants) *Projection {
-	proj := &Projection{Version: Version}
-	names := make([]string, 0, len(grants))
-	for entity := range grants {
+func NewProjection(auth Authorization) *Projection {
+	proj := &Projection{Version: Version, authorization: auth}
+	names := make([]string, 0, len(auth.Grants))
+	for entity := range auth.Grants {
 		names = append(names, entity)
 	}
 	sort.Strings(names)
 	for _, entity := range names {
-		fields := grants[entity]
+		fields := auth.Grants[entity]
 		ep := EntityProjection{Entity: entity}
 		ep.AuthTrimmed = make([]string, 0, len(fields))
 		ep.FieldAuthorizations = make([]FieldAuthorization, 0, len(fields))
@@ -153,25 +187,35 @@ func NewProjection(grants Grants) *Projection {
 	return proj
 }
 
-// RestrictedSet returns the restricted field names for one entity, as the
-// membership set Lower consumes when shaping a resource. It reads the DP
-// output rather than re-deriving anything: Lower must not classify grants.
-func (p *Projection) RestrictedSet(entity string) map[string]bool {
+// CroppedSet returns the field names Lower must keep out of the resource shape
+// for one entity. It is the D2-narrowed crop set: a restricted field is cropped
+// only when no declared role may read it, so a field some role can read stays
+// in the shape and is filtered per subject at runtime instead.
+//
+// It reads the authorization input rather than re-deriving anything: Lower must
+// not classify grants, and the role-intersection judgment has one home.
+func (p *Projection) CroppedSet(entity string) map[string]bool {
 	if p == nil {
 		return nil
 	}
-	for _, ep := range p.Entities {
-		if ep.Entity != entity {
-			continue
-		}
-		if len(ep.AuthTrimmed) == 0 {
-			return nil
-		}
-		set := make(map[string]bool, len(ep.AuthTrimmed))
-		for _, f := range ep.AuthTrimmed {
-			set[f] = true
-		}
-		return set
+	cropped := CroppedFields(p.authorization.Grants, p.authorization.RoleTables)[entity]
+	if len(cropped) == 0 {
+		return nil
 	}
-	return nil
+	return cropped
+}
+
+// RuntimeAuthorizations returns, for one entity, the fields that stay in the
+// resource shape subject to per-subject runtime filtering, mapped to the roles
+// that may read them. Lower copies this onto the target Resource so the
+// generated serializer can filter; without it a kept restricted field would be
+// returned to every subject.
+//
+// A cropped field never appears: it is in no response, so there is nothing for
+// a runtime filter to decide.
+func (p *Projection) RuntimeAuthorizations(entity string) map[string][]string {
+	if p == nil {
+		return nil
+	}
+	return RuntimeFilteredFields(p.authorization.Grants, p.authorization.RoleTables)[entity]
 }

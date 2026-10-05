@@ -335,12 +335,13 @@ func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.D
 // authorization aggregate plus the L1 per-view consumption set intersected
 // with it.
 //
-// The grants come from projection's single classification of CapIR
-// field_grants (see projection.GrantsFromCapIR) — this function builds no
-// authorization semantics of its own, so the view-level crop and the
-// resource-level crop can never disagree about what is restricted.
+// The authorization input comes from projection's single bridge from CapIR
+// (see projection.AuthorizationFromCapIR) — this function builds no
+// authorization semantics of its own, so the view-level crop, the
+// resource-level crop and the runtime filter can never disagree about what is
+// restricted.
 func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Document) (*projection.Projection, []diagnostic.Diagnostic) {
-	grants := projection.GrantsFromCapIR(cap.Entities)
+	auth := projection.AuthorizationFromCapIR(cap.Entities)
 	known := projection.KnownFields{}
 	for _, e := range doc.Entities {
 		set := make(map[string]bool, len(e.Fields))
@@ -349,7 +350,7 @@ func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Doc
 		}
 		known[e.Name] = set
 	}
-	return projection.Derive(spec, grants, known)
+	return projection.Derive(spec, auth, known)
 }
 
 // DeclaredOnceOutputs returns the developer-owned paths both targets declare in

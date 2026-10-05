@@ -68,12 +68,28 @@ type Index struct {
 }
 
 // Resource is an API-facing entity resource (not a framework JsonResource).
+//
+// FieldAuthorizations carries the fields that stay in Fields but must be
+// filtered per subject before a response is built, each with the roles
+// permitted to read it. It is data, not behavior: a target decides how to
+// enforce it, and nothing here names a framework, a serializer, or a runtime.
+// A field absent from Fields cannot appear in it — a cropped field is in no
+// response, so there is nothing to filter.
 type Resource struct {
-	Name      string             `yaml:"name"`
-	Table     string             `yaml:"table"`
-	Fields    []ResourceField    `yaml:"fields"`
-	Relations []ResourceRelation `yaml:"relations,omitempty"`
-	Source    *trace.SourceRef   `yaml:"source,omitempty"` // provenance: originating Entity
+	Name                string                       `yaml:"name"`
+	Table               string                       `yaml:"table"`
+	Fields              []ResourceField              `yaml:"fields"`
+	Relations           []ResourceRelation           `yaml:"relations,omitempty"`
+	FieldAuthorizations []ResourceFieldAuthorization `yaml:"field_authorizations,omitempty"`
+	Source              *trace.SourceRef             `yaml:"source,omitempty"` // provenance: originating Entity
+}
+
+// ResourceFieldAuthorization records one field's read grant: the roles that may
+// see it. It is the role dimension of field-security, carried to the target so
+// the generated serializer can drop the field for subjects without one of them.
+type ResourceFieldAuthorization struct {
+	Field      string   `yaml:"field"`
+	ReadableBy []string `yaml:"readable_by"`
 }
 
 // ResourceField maps logical API names to physical columns.

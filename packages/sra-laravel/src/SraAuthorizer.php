@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SoftwareCompiler\SraLaravel;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use SoftwareCompiler\SraLaravel\Contracts\Authorizer;
 use SoftwareCompiler\SraLaravel\Contracts\GrantSource;
@@ -34,6 +35,7 @@ final class SraAuthorizer implements Authorizer
      * @param  string[]  $registeredAbilities
      * @param  string[]  $subjectListableAbilities
      * @param  string[]  $listableAbilities
+     * @param  (Closure(mixed, mixed): string[])|null  $userRoles  subject → its roles; shared with the L1 grant path
      */
     public function __construct(
         private readonly array $stateConstraints = [],
@@ -44,6 +46,7 @@ final class SraAuthorizer implements Authorizer
         private readonly array $listableAbilities = [],
         private readonly ?ControlledByParent $controlledByParent = null,
         ?ScopeCompiler $scopeCompiler = null,
+        private readonly ?Closure $userRoles = null,
     ) {
         $this->scopeCompiler = $scopeCompiler ?? new ScopeCompiler;
     }
@@ -202,6 +205,67 @@ final class SraAuthorizer implements Authorizer
         }
 
         return $this->scopeCompiler->applyAbility($user, $ability, $query, $this->grantSources);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The field axis is orthogonal to the record axis: it takes no resource and
+     * makes no allow/deny decision, it only reports which field names this
+     * subject's roles admit. Keeping it a pure function of (user, fields, map)
+     * is what makes it safe to call from a serializer, where there is no record
+     * to reason about and no place to fail closed later.
+     */
+    public function visibleFields(mixed $user, array $fields, array $fieldAuthorizations = []): array
+    {
+        if ($fieldAuthorizations === []) {
+            return array_values($fields);
+        }
+
+        // Resolved once per call, not per field: a closure that hit the role
+        // store per field would make a wide resource N queries, on the one code
+        // path that runs for every response.
+        $roles = array_flip($this->resolveRoles($user));
+
+        return array_values(array_filter(
+            $fields,
+            function (string $field) use ($fieldAuthorizations, $roles): bool {
+                $permitted = $fieldAuthorizations[$field] ?? null;
+                if ($permitted === null) {
+                    // Not restricted: no declaration names this field.
+                    return true;
+                }
+                foreach ($permitted as $role) {
+                    if (isset($roles[$role])) {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        ));
+    }
+
+    /**
+     * The subject's roles, from the host-supplied source when there is one.
+     *
+     * Falling back to a `roles` property matches what the L1 role grant source
+     * does with no hook configured, so a host that configures neither path gets
+     * one answer about the subject rather than two.
+     *
+     * @return list<string>
+     */
+    private function resolveRoles(mixed $user): array
+    {
+        if ($this->userRoles !== null) {
+            return array_values(array_map('strval', ($this->userRoles)($user, null)));
+        }
+
+        if (is_object($user) && property_exists($user, 'roles') && is_array($user->roles)) {
+            return array_values(array_map('strval', $user->roles));
+        }
+
+        return [];
     }
 
     private function explainViaParent(

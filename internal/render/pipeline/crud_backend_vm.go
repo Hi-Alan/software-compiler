@@ -268,6 +268,17 @@ type validationRuleVM struct {
 type apiResourceVM struct {
 	Name   string
 	Fields []apiResourceFieldVM
+	// FieldAuthorizations mirrors the resource's authorization metadata: the
+	// fields that stay in the response shape but must be dropped for subjects
+	// whose roles do not include one of the field's readable_by roles. Empty
+	// for a resource with no restricted field, which is the common case and
+	// must render exactly as before.
+	FieldAuthorizations []apiResourceAuthzVM
+}
+
+type apiResourceAuthzVM struct {
+	Field      string
+	ReadableBy string // PHP array literal, e.g. "['finance']"
 }
 
 type apiResourceFieldVM struct {
@@ -713,7 +724,25 @@ func toAPIResource(r tir.Resource) apiResourceVM {
 	for _, f := range r.Fields {
 		out.Fields = append(out.Fields, apiResourceFieldVM{JSON: f.Name, Attr: f.Column})
 	}
+	for _, fa := range r.FieldAuthorizations {
+		out.FieldAuthorizations = append(out.FieldAuthorizations, apiResourceAuthzVM{
+			Field:      fa.Field,
+			ReadableBy: phpStrList(fa.ReadableBy),
+		})
+	}
 	return out
+}
+
+// phpStrList renders a role list as a PHP array literal. Values go through
+// phpStr because a role name reaches here from a document, and an unescaped
+// quote in it would close the literal and become code. quoteList is not reused
+// because it does not escape.
+func phpStrList(items []string) string {
+	quoted := make([]string, len(items))
+	for i, s := range items {
+		quoted[i] = "'" + phpStr(s) + "'"
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
 func hasAction(actions []string, want string) bool {

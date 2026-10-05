@@ -33,7 +33,7 @@ func TestDeriveIncludeBasic(t *testing.T) {
 		"contacts": {"name": true},
 	}
 
-	proj, diags := DeriveWithContext(ps, grants, known, relations)
+	proj, diags := DeriveWithContext(ps, Authorization{Grants: grants}, known, relations)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -65,7 +65,7 @@ func TestDeriveIncludeDepthExceeds(t *testing.T) {
 	relations := EntityRelations{"Item": {"tags"}}
 	known := KnownFields{"Item": {"name": true, "tags": true}}
 
-	_, diags := DeriveWithContext(ps, Grants{}, known, relations)
+	_, diags := DeriveWithContext(ps, Authorization{}, known, relations)
 	if !hasCode(diags, "PRES-PROJ-004") {
 		t.Fatalf("expected PRES-PROJ-004 for depth 6, got %v", diags)
 	}
@@ -83,7 +83,7 @@ func TestDeriveIncludeUnknownRelation(t *testing.T) {
 	relations := EntityRelations{"Item": {"other_rel"}}
 	known := KnownFields{"Item": {"name": true}}
 
-	_, diags := DeriveWithContext(ps, Grants{}, known, relations)
+	_, diags := DeriveWithContext(ps, Authorization{}, known, relations)
 	hasErr := false
 	for _, d := range diags {
 		if d.Code == "PRES-PROJ-002" && d.Severity == diagnostic.SeverityError {
@@ -112,7 +112,7 @@ func TestDeriveIncludeRestrictedFields(t *testing.T) {
 		"tags":  {"id": true, "secret_code": true},
 	}
 
-	proj, diags := DeriveWithContext(ps, grants, known, relations)
+	proj, diags := DeriveWithContext(ps, Authorization{Grants: grants}, known, relations)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -132,7 +132,7 @@ func TestDeriveIncludeNoRelationsNilSafe(t *testing.T) {
 	ps := spec(
 		presentation.View{ID: "simple", Entity: "A", Kind: "form", Fields: []string{"x"}},
 	)
-	_, diags := DeriveWithContext(ps, Grants{}, KnownFields{"A": {"x": true}}, nil)
+	_, diags := DeriveWithContext(ps, Authorization{}, KnownFields{"A": {"x": true}}, nil)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics with nil relations and no includes: %v", diags)
 	}
@@ -150,7 +150,7 @@ func TestDeriveIncludeWithLimit(t *testing.T) {
 	relations := EntityRelations{"Item": {"tags"}}
 	known := KnownFields{"Item": {"name": true}, "tags": {"id": true}}
 
-	proj, diags := DeriveWithContext(ps, Grants{}, known, relations)
+	proj, diags := DeriveWithContext(ps, Authorization{}, known, relations)
 	if diagnostic.HasErrors(diags) {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}

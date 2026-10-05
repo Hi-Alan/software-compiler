@@ -163,6 +163,8 @@ final class AuthzCompiler
             $grantSources[] = $this->compilePropagation($propagationRules, $dataRoleResolvers, $hasStakeholders);
         }
 
+        $hooks = $this->hooks;
+
         return new SraAuthorizer(
             stateConstraints: $stateConstraints,
             grantSources: $grantSources,
@@ -171,6 +173,10 @@ final class AuthzCompiler
             subjectListableAbilities: array_values(array_unique($subjectListable)),
             listableAbilities: array_values(array_unique($listable)),
             controlledByParent: $controlledMap === [] ? null : new ControlledByParent($controlledMap),
+            // The field axis reads roles from the same hook as the L1 role
+            // grant, so record authorization and field authorization cannot
+            // disagree about who the subject is.
+            userRoles: fn (mixed $user, mixed $resource = null) => $hooks->userRoles($user, $resource),
         );
     }
 

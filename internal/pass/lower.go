@@ -2,6 +2,7 @@ package pass
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
@@ -19,12 +20,14 @@ type LowerOptions struct {
 
 // LowerToTargetPass projects Business IR, Enrichment, and Capability IR into portable Target IR.
 //
-// dp carries the per-entity authorization-restricted set (L2). Lower consumes
-// it and does not classify grants itself: the D1 rules — readable_by
-// restricts, writable-only does not, a record-level grant has no field — live
-// in internal/projection, so the view-level crop and this resource-level crop
-// cannot disagree about what is restricted. A nil dp means no field carries a
-// readable_by grant, which is the same as an empty restricted set.
+// dp carries DP's authorization verdict: the per-entity crop set (L2) and the
+// per-entity runtime filter metadata. Lower applies both and classifies
+// nothing: the D1 rules (readable_by restricts, writable-only does not, a
+// record-level grant has no field) and the D2 rules (a role some reader holds
+// keeps the field, no such role crops it) both live in internal/projection, so
+// the view-level crop, the resource-level crop and the runtime filter cannot
+// disagree about what is restricted. A nil dp means no field carries a
+// readable_by grant, which is the same as an empty crop set.
 func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, dp *projection.Projection, opts LowerOptions) (*tir.BackendIR, *tir.FrontendIR, error) {
 	if opts.BackendTarget == "" {
 		opts.BackendTarget = "laravel"
@@ -89,11 +92,16 @@ func LowerToTargetPass(doc *bir.Document, enr *Enrichment, cap *capir.Document, 
 
 		searchField := capabilitySearchField(ec)
 		searchFields := capabilitySearchFields(ec)
-		restricted := dp.RestrictedSet(ec.Entity)
+		// cropped is D2's crop set: restricted fields that no declared role
+		// may read. A restricted field some role can read is absent from it and
+		// stays in the resource shape, filtered per subject at runtime via
+		// runtimeAuth below. Lower applies the set; it does not decide it.
+		cropped := dp.CroppedSet(ec.Entity)
+		runtimeAuth := dp.RuntimeAuthorizations(ec.Entity)
 		if ec.EmitSchema {
 			table := buildTable(e, enr, searchField, unitTables)
 			tables = append(tables, table)
-			backend.Resources = append(backend.Resources, buildResource(e, enr, restricted, unitTables))
+			backend.Resources = append(backend.Resources, buildResource(e, enr, cropped, runtimeAuth, unitTables))
 		}
 
 		for _, ep := range ec.Endpoints {
@@ -313,7 +321,16 @@ func edgeOnDelete(strength, onDelete string) string {
 	return ""
 }
 
-func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool, unitTables bir.UnitTable) tir.Resource {
+// buildResource shapes one entity's API resource.
+//
+// cropped holds the fields DP says no declared role may read; they are left out
+// of the response shape entirely. runtimeAuth holds the fields DP says some
+// declared role may read: they stay in the shape and carry the roles that may
+// see them, so the generated serializer can drop them per subject. Both sets
+// come from DP — this function applies them and never inspects a grant, which is
+// what keeps one judgment behind all three consumers (view crop, resource shape,
+// runtime filter).
+func buildResource(e bir.Entity, enr *Enrichment, cropped map[string]bool, runtimeAuth map[string][]string, unitTables bir.UnitTable) tir.Resource {
 	res := tir.Resource{
 		Name:   e.Name,
 		Table:  enr.TableFor(e.Name),
@@ -327,10 +344,10 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool, un
 			continue
 		}
 		added[f.Name] = true
-		// Authorization-restricted fields are not projected into the default
-		// resource shape; returning them unconditionally would be a "hide the
-		// column, still return full data" security illusion (field-security).
-		if restricted[f.Name] {
+		// A cropped field is not projected into the default resource shape;
+		// returning it unconditionally would be a "hide the column, still
+		// return full data" security illusion (field-security).
+		if cropped[f.Name] {
 			continue
 		}
 		if isComposite(f.Type) {
@@ -347,7 +364,7 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool, un
 		})
 	}
 	for _, f := range e.Fields {
-		if added[f.Name] || restricted[f.Name] {
+		if added[f.Name] || cropped[f.Name] {
 			continue
 		}
 		// Fields outside the form surface are projected when they are managed
@@ -402,7 +419,46 @@ func buildResource(e bir.Entity, enr *Enrichment, restricted map[string]bool, un
 			})
 		}
 	}
+	res.FieldAuthorizations = runtimeFieldAuthorizations(runtimeAuth, res.Fields)
 	return res
+}
+
+// runtimeFieldAuthorizations converts DP's runtime filter metadata into the
+// resource's authorization list, keeping only fields that actually reached the
+// response shape and emitting them in field-name order so the artifact is
+// byte-stable.
+//
+// The intersection with res.Fields is not defensive: a field DP says is
+// runtime-filtered but that Lower did not project would be a field the filter
+// is told about and the response never carries — a silent disagreement between
+// the two halves of the same contract. Dropping it here would hide that, so the
+// caller gets only what it can honor.
+func runtimeFieldAuthorizations(runtimeAuth map[string][]string, fields []tir.ResourceField) []tir.ResourceFieldAuthorization {
+	if len(runtimeAuth) == 0 {
+		return nil
+	}
+	inShape := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		inShape[f.Name] = true
+	}
+	names := make([]string, 0, len(runtimeAuth))
+	for field := range runtimeAuth {
+		if inShape[field] {
+			names = append(names, field)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	sort.Strings(names)
+	out := make([]tir.ResourceFieldAuthorization, 0, len(names))
+	for _, field := range names {
+		out = append(out, tir.ResourceFieldAuthorization{
+			Field:      field,
+			ReadableBy: append([]string(nil), runtimeAuth[field]...),
+		})
+	}
+	return out
 }
 
 func buildValidation(e bir.Entity, enr *Enrichment, entityByName map[string]bir.Entity, unitTables bir.UnitTable) tir.EndpointValidation {

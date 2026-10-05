@@ -117,7 +117,7 @@ func TestEntityProjectionGetKeysEquivListKeys(t *testing.T) {
 		"Customer": {"ssn": {ReadableBy: []string{"finance"}}},
 		"Order":    {},
 	}
-	proj := NewProjection(grants)
+	proj := NewProjection(Authorization{Grants: grants})
 	if len(proj.Entities) != 2 {
 		t.Fatalf("entities = %d, want 2 (Customer + Order)", len(proj.Entities))
 	}
@@ -145,7 +145,7 @@ func TestNewProjectionEntitiesCarryAuthTrimmed(t *testing.T) {
 		},
 		"Order": {},
 	}
-	proj := NewProjection(grants)
+	proj := NewProjection(Authorization{Grants: grants})
 
 	byEntity := map[string]EntityProjection{}
 	for _, ep := range proj.Entities {
@@ -197,7 +197,7 @@ func TestEntityProjectionAuthTrimmedMatchesFieldAuthorizations(t *testing.T) {
 			"supplier_cost": {ReadableBy: []string{"finance"}},
 		},
 	}
-	proj := NewProjection(grants)
+	proj := NewProjection(Authorization{Grants: grants})
 	for _, ep := range proj.Entities {
 		if len(ep.AuthTrimmed) != len(ep.FieldAuthorizations) {
 			t.Fatalf("entity %s: AuthTrimmed %d != FieldAuthorizations %d",
@@ -225,8 +225,8 @@ func TestNewProjectionIsDeterministic(t *testing.T) {
 		"Mango":  {"c": {ReadableBy: []string{"r1"}}},
 		"Banana": {"d": {ReadableBy: []string{"r1"}}},
 	}
-	first := NewProjection(grants)
-	second := NewProjection(grants)
+	first := NewProjection(Authorization{Grants: grants})
+	second := NewProjection(Authorization{Grants: grants})
 	if len(first.Entities) != 4 {
 		t.Fatalf("entities = %d, want 4", len(first.Entities))
 	}
