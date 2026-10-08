@@ -48,7 +48,7 @@ As-of: 2026-10-08 · 分支 `integrate/sc-mini` · 提交链 eafaa51 → e29410d
 - **laravel.v2 / laravel-cap.v2 `resource.php.jet`**：toArray 键序来自 `.WireListKeys`，键值 join 物理 ReadKey。
 - **vue.v2 / vue-cap.v2 `api.ts.jet`**：list/detail/submit path 常量逐字来自 wire sources；`detailPath.replace(':id', String(id))` 服务 get/update/remove/transition/derive。
 - **单向性证明**：`TestWireIsReadOnly`（wire_test.go）对 Wire 前后的 frontendTIR 深比较快照，证明 L4 不回写 frontendTIR.Types。
-- **实证**：crm v2 编译产物 api.ts 中 path 均为 wire sources 字面值；resource toArray 键集与 wire read shape 一致；两模板 overlay 均 0 处硬编码 `/api/` 路径（grep -c 为 0）。
+- **实证**：crm v2 编译产物 api.ts 中 path 均为 wire sources 字面值；resource toArray 键集与 wire read shape 一致；两模板 overlay 的 HTTP URL 无一处硬编码前缀——reference selector 的 fetch URL 逐字来自 wire lookup source 的 path（见 §8 修正）。
 
 ## 5. L2 基线扩展与 FA 语义收敛（golden 归因）
 
@@ -67,3 +67,16 @@ As-of: 2026-10-08 · 分支 `integrate/sc-mini` · 提交链 eafaa51 → e29410d
 ## 7. G4 修复（88d4c67）
 
 v1 渲染层 `toController`（internal/render/pipeline/crud_backend_vm.go:427）原对搜索列白名单做 declare-and-drop：`findResField` 找不到即静默丢弃。渲染层无诊断 bag，故采用**显式 error**：endpoint 声明的搜索列必须可对实体 response shape 解析，否则编译失败；`crud_backend.go:93` 调用点错误传播。golden 无变化（x6 fixture 未声明 search_fields）。
+
+## 8. 修正：reference selector URL 的 `/api/` 硬编码（post-S3c）
+
+§4 第 51 行原声明「两模板 overlay 均 0 处硬编码 `/api/` 路径」，实测为假：两套 vue v2 模板的 `overlays/fields/reference/setup.vue.jet` 第 4 行均为 `http.get('/api/{{ .Selector.Path }}'...)`——`{{ .Selector.Path }}` 是 TIR 资源段没有问题，但 URL 前缀 `/api/` 写死在 overlay，与前缀属 target/wire 词汇的最高优先级原则冲突（同 S3b 登记违反点 1/2 同类）。
+
+**修正（走根因，非报告改写）**：
+
+- **机制**：wire 对每个 form 页已组合 lookup source（`name: lookup_<field>`，`path: catalogBase`，来源同 api.ts.jet 的 path 体系 = `frontend.APIs[].Base`，且经 WIRE-001 对 backend routes 交叉验证）。`buildFormPageContext` 按 `ViewID == p.Path` 取本页 wire 视图，以 `Response == <Entity>ListResponse` 为 join 键建 `wireLookupPaths` 索引（按实体而非按字段名 join——wire 对同 catalog 多字段去重，按名 join 会漏第二字段）；`FormFieldView` 增 `WireLookupPath`，reference 字段缺失 lookup source（含 nil Selector）即报错（闭集纪律，同 EntityContext 的 WireListKeys join）。无 target 名分支，无新增词汇表键，两套 target 共用一套 generic 机制。
+- **模板**：两套 `setup.vue.jet` 第 4 行改 `http.get('{{ .WireLookupPath }}'...)`。
+- **测试**：frontend fixture 增 `fixtureWire()` 并 `SetWire`；`TestRenderFrontendFixture` 断言 `wirelookup owner=/api/users`；新增负例 `TestRenderFrontendRejectsUnwiredCatalog`（wire 未覆盖的 catalog 报错）与 `TestRenderFrontendRejectsSelectorlessReference`（nil Selector 报错）。
+- **grep 证据**：修正前 `grep -rn "/api/" templates/vue.v2 templates/vue-cap.v2` 中 `'/api/`（HTTP URL 前缀）两模板各命中 1（setup.vue.jet:4）；修正后 `'/api/` 命中 0（余下命中仅为 `@/api/...` 模块 import 与 target.v2.yaml 的 `src/api/...` 文件槽路径，非 HTTP URL）。v1 模板（templates/vue）不在本次范围。
+- **实证**：crm `--pipeline v2` 重编译，ContactForm.vue 的 selector fetch 为 `http.get('/api/customers', ...)`，逐字等于 data.projection.yaml wire 段 `lookup_customer` source 的 `path: /api/customers`，也与 api/customers.ts 的 `listPath` 同源。
+- **闸门**：conformance 50/50 + wire.x6 51/51；`go test -count=1 ./...` 18 包全 ok；无 golden 变化（前端产物无 golden，data.projection.yaml 未动）。

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -80,7 +81,7 @@ var frontendFixtureTemplates = map[string]string{
 	"menu.ts.jet":   "menu {{ range .Menus }}{{ .Title }}/{{ .Icon }} {{ end }}",
 	"api.ts.jet":    "api {{ .Entity }} {{ .Base }} transitions={{ .Transitions }}",
 	"list.vue.jet":  "list {{ .Entity }} cols {{ range .Columns }}{{ .Name }}:{{ .Label }} {{ end }}pager {{ .Pager.SizeKey }}/{{ .Pager.DefaultSize }}/{{ .Pager.MaxSize }}",
-	"form.vue.jet":  "form {{ .Entity }} init[{{ .InitBody }}] setup[{{ .SetupBody }}] mount[{{ .MountBody }}] widgets[{{ .WidgetsBody }}] ro {{ range .ReadonlyFields }}{{ . }},{{ end }} ref={{ .HasReference }} keys {{ range .Fields }}{{ range .Keys }}{{ . }};{{ end }}{{ end }} moneyfacts {{ range .Fields }}{{ if .Type == \"money\" }}{{ .Scale }}/{{ .Currency }}{{ end }}{{ end }}",
+	"form.vue.jet":  "form {{ .Entity }} init[{{ .InitBody }}] setup[{{ .SetupBody }}] mount[{{ .MountBody }}] widgets[{{ .WidgetsBody }}] ro {{ range .ReadonlyFields }}{{ . }},{{ end }} ref={{ .HasReference }} keys {{ range .Fields }}{{ range .Keys }}{{ . }};{{ end }}{{ end }} moneyfacts {{ range .Fields }}{{ if .Type == \"money\" }}{{ .Scale }}/{{ .Currency }}{{ end }}{{ end }} wirelookup {{ range .Fields }}{{ if .WireLookupPath }}{{ .Name }}={{ .WireLookupPath }} {{ end }}{{ end }}",
 	"w.jet":         "W{{ .Type }}:{{ .Name }}",
 	"i.jet":         "I{{ .Name }};",
 	"s.jet":         "S{{ .Name }};",
@@ -124,11 +125,33 @@ func fixtureFrontendBackend() *tir2.Backend {
 	return be
 }
 
+// fixtureWire is the L4 contract the form context joins the reference
+// selector's lookup path from: one form view for the create page carrying
+// the lookup source the wire composes for the owner field's catalog. The
+// selector URL is the wire's — never a re-derived base.
+func fixtureWire() *wire.Contract {
+	return &wire.Contract{
+		App: "fixture",
+		Views: []wire.ViewShape{
+			{
+				ViewID: "/customers/create",
+				Kind:   "form",
+				Entity: "Customer",
+				Sources: []wire.Source{
+					{Name: "lookup_owner", Method: "GET", Path: "/api/users", Response: "UserListResponse", QueryKeys: []string{"page_size"}},
+				},
+			},
+		},
+	}
+}
+
 func intPtr(i int) *int { return &i }
 
 func loadFrontendFixture(t *testing.T, dir string) *Renderer {
 	t.Helper()
-	return loadFixture(t, dir)
+	r := loadFixture(t, dir)
+	r.SetWire(fixtureWire())
+	return r
 }
 
 // TestRenderFrontendFixture walks the whole frontend fixture once: one output
@@ -162,6 +185,8 @@ func TestRenderFrontendFixture(t *testing.T) {
 			"2/CNY",
 			// ...and the payload keys cover the composite satellites.
 			"budget;budget_currency;",
+			// ...and the reference selector's URL is the wire's lookup path.
+			"wirelookup owner=/api/users",
 		},
 	}
 	for rel, wants := range mustContain {
@@ -267,6 +292,33 @@ func TestRenderFrontendRejectsMissingPaginationVocabulary(t *testing.T) {
 	_, err := r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), NewWriter(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "pagination.size_key") {
 		t.Fatalf("missing pagination vocabulary must fail the render, got %v", err)
+	}
+}
+
+// A reference field whose catalog the wire contract composes no lookup
+// source for fails the build — the selector's URL is the wire's, so an
+// unwired catalog must never fall back to a re-derived base.
+func TestRenderFrontendRejectsUnwiredCatalog(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	fe := fixtureFrontend()
+	fe.Pages[1].Fields[2].Selector.Entity = "Region"
+	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "field owner") || !strings.Contains(err.Error(), "no lookup source") {
+		t.Fatalf("unwired catalog must fail the render, got %v", err)
+	}
+}
+
+// A reference field without a selector binding fails the build — the option
+// loader would have no catalog to read and no wire path to read it from.
+func TestRenderFrontendRejectsSelectorlessReference(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+	fe := fixtureFrontend()
+	fe.Pages[1].Fields[2].Selector = nil
+	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
+	if err == nil || !strings.Contains(err.Error(), "field owner") || !strings.Contains(err.Error(), "no selector") {
+		t.Fatalf("selectorless reference must fail the render, got %v", err)
 	}
 }
 

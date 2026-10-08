@@ -1,7 +1,7 @@
 const {{ .Name }}Options = ref<{ label: string; value: number; sortOrder: number; isSentinel: boolean }[]>([])
 const isSentinel_{{ .Name }} = ref(false)
 async function load_{{ .Name }}() {
-  const { data } = await http.get('/api/{{ .Selector.Path }}', { params: { per_page: {{ .OptionPageSize }} } })
+  const { data } = await http.get('{{ .WireLookupPath }}', { params: { per_page: {{ .OptionPageSize }} } })
   const items = data.data ?? data
   const sortField = '{{ .Selector.SortField }}'
   const sentinelField = '{{ .Selector.SentinelField }}'

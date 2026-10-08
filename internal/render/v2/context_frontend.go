@@ -162,6 +162,13 @@ type FormFieldView struct {
 	// (the target's pagination.max_size), so the loader and the backend's
 	// declared envelope agree. Set on reference fields only.
 	OptionPageSize int64
+	// WireLookupPath is the lookup-catalog fetch path the wire contract
+	// composed for the field's catalog entity (S3c L4). The selector overlay
+	// takes its URL from here — the same path the api.ts client derives from
+	// — never a re-derived base. Set on reference fields only; a reference
+	// field whose catalog the wire composes no lookup source for fails the
+	// build.
+	WireLookupPath string
 }
 
 // FormLifecycleView is the state-machine slice a form page renders.
@@ -314,6 +321,28 @@ func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, erro
 	return ctx, nil
 }
 
+// wireLookupPaths indexes the wire view of one form page's lookup sources by
+// the catalog entity they read: the wire composes one lookup per catalog
+// entity (the first reference field that names it) and names its response
+// shape <Entity>ListResponse, so the response is the join key. The paths are
+// the wire's composition — the selector overlay reads them, never a
+// re-derived base.
+func wireLookupPaths(c *wire.Contract, viewID string) map[string]string {
+	out := map[string]string{}
+	for i := range c.Views {
+		v := &c.Views[i]
+		if v.ViewID != viewID {
+			continue
+		}
+		for _, s := range v.Sources {
+			if strings.HasPrefix(s.Name, "lookup_") {
+				out[strings.TrimSuffix(s.Response, "ListResponse")] = s.Path
+			}
+		}
+	}
+	return out
+}
+
 func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field) (*FrontendPageContext, error) {
 	ctx := &FrontendPageContext{
 		Derives: append([]tir2.DeriveAction(nil), p.Derives...),
@@ -331,6 +360,14 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 		if f.Selector != nil && f.Selector.RevealField != "" {
 			revealSet[f.Selector.RevealField] = true
 		}
+	}
+
+	// The lookup paths the wire composed for this page's reference fields.
+	// Nil wire contributes an empty index — every reference field then
+	// fails below, which is what keeps the render honest about its inputs.
+	var lookups map[string]string
+	if r.Wire != nil {
+		lookups = wireLookupPaths(r.Wire, p.Path)
 	}
 
 	for _, f := range p.Fields {
@@ -389,6 +426,20 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 				return nil, fmt.Errorf("target %s declares no pagination.max_size, but the reference field %s loads options", r.Target.Name, f.Name)
 			}
 			fv.OptionPageSize = r.Target.Pagination.MaxSize
+			if f.Selector == nil {
+				return nil, fmt.Errorf("field %s: reference field declares no selector; the option loader has no catalog to read", f.Name)
+			}
+			// The selector's URL is the wire's lookup path — the same path
+			// the api.ts client reads from the contract and the cross-check
+			// verified a backend route serves. A reference field whose
+			// catalog the wire composed no lookup source for fails the
+			// build: a silently mis-prefixed fetch is wrong in a way
+			// nothing downstream checks.
+			path, ok := lookups[f.Selector.Entity]
+			if !ok {
+				return nil, fmt.Errorf("field %s: reference selector reads catalog %q which the wire contract composes no lookup source for", f.Name, f.Selector.Entity)
+			}
+			fv.WireLookupPath = path
 		}
 		if f.Readonly {
 			ctx.ReadonlyFields = append(ctx.ReadonlyFields, f.Name)
