@@ -480,9 +480,9 @@ func hasAction(backend *tir2.Backend, entity, action string) bool {
 // route serves. The closed set the v2 crud lowering emits.
 var routeActions = map[string]map[string]string{
 	// method -> collection action
-	"GET":   {"": "list", "/:id": "get"},
-	"POST":  {"": "create"},
-	"PUT":   {"/:id": "update"},
+	"GET":    {"": "list", "/:id": "get"},
+	"POST":   {"": "create"},
+	"PUT":    {"/:id": "update"},
 	"DELETE": {"/:id": "delete"},
 }
 
