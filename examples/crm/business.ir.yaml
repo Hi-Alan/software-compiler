@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 app:
   name: crm
   title: CRM
@@ -12,6 +12,7 @@ entities:
       - { name: level, type: enum, values: [normal, vip], label: 等级 }
     relations:
       - { name: contacts, type: collection, target: Contact }
+      - { name: visits, type: collection, target: Visit }
     patterns: [crud]
 
   - name: Contact
@@ -21,3 +22,34 @@ entities:
       - { name: email, type: string, label: 邮箱 }
       - { name: customer, type: reference, target: Customer, label: 所属客户 }
     patterns: [crud]
+
+  - name: Visit
+    label: 拜访
+    fields:
+      - { name: customer, type: reference, target: Customer, required: true, label: 拜访客户 }
+      - { name: status, type: enum, values: [planned, done, lost], label: 状态 }
+      - { name: amount, type: integer, label: 商机金额 }
+    patterns:
+      - crud
+      - name: reporting
+        params:
+          metrics:
+            - { name: visit_count, label: 拜访数, agg: count }
+            - { name: customer_reach, label: 覆盖客户, agg: count_distinct, field: customer }
+            - { name: deal_total, label: 商机总额, agg: sum, field: amount, unit: cny, filter: [ { field: status, op: one_of, values: [done] } ] }
+            - { name: deal_avg, label: 平均商机, agg: avg, field: amount, unit: cny, filter: [ { field: status, op: one_of, values: [done] } ] }
+            - { name: deal_median, label: 商机中位, agg: median, field: amount, unit: cny }
+          ranges:
+            - { name: this_week, label: 本周, period: week }
+            - { name: last_week, label: 上周, period: week, offset: -1 }
+            - { name: this_month, label: 本月, period: month }
+            - { name: recent_7_days, label: 近7天, kind: rolling, period: day, window_days: 7 }
+            - { name: all_time, label: 全部, period: all }
+          dimensions:
+            - { name: by_status, label: 按状态, field: status }
+            - { name: by_customer_level, label: 按客户等级, via: customer, field: level }
+          breakdowns:
+            - { name: by_status, label: 状态分布, metric: visit_count, group_by: by_status }
+            - { name: by_customer_level, label: 客户等级分布, metric: deal_total, group_by: by_customer_level }
+    list_columns: [customer, status, amount]
+    form_fields: [customer, status, amount]

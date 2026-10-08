@@ -33,6 +33,10 @@ entities:
           kind: collection
           target: Contact
           strength: lookup
+        - name: visits
+          kind: collection
+          target: Visit
+          strength: lookup
     - entity: Contact
       list_columns:
         - name
@@ -62,6 +66,44 @@ entities:
           reference:
             target: Customer
             strength: lookup
+      relations:
+        - name: customer
+          kind: reference
+          target: Customer
+          strength: lookup
+    - entity: Visit
+      list_columns:
+        - customer
+        - status
+        - amount
+      form_fields:
+        - customer
+        - status
+        - amount
+      fields:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          required: true
+          source:
+            element: Entity.Visit.Field.customer
+          reference:
+            target: Customer
+            strength: lookup
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - planned
+            - done
+            - lost
+          source:
+            element: Entity.Visit.Field.status
+        - name: amount
+          label: 商机金额
+          type: integer
+          source:
+            element: Entity.Visit.Field.amount
       relations:
         - name: customer
           kind: reference

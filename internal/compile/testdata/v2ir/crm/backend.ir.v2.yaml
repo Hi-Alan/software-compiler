@@ -146,6 +146,83 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+    - name: Visit
+      label: 拜访
+      table: visits
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: customer
+          column: customer_id
+          type: reference
+          label: 拜访客户
+          required: true
+          ref:
+            entity: Customer
+            table: customers
+            column: customer_id
+            strength: lookup
+        - name: status
+          column: status
+          type: enum
+          label: 状态
+          enum:
+            - planned
+            - done
+            - lost
+        - name: amount
+          column: amount
+          type: integer
+          label: 商机金额
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: status
+              column: status
+              type: enum
+            - name: amount
+              column: amount
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: customer
+              column: customer_id
+              type: reference
+            - name: status
+              column: status
+              type: enum
+            - name: amount
+              column: amount
+              type: integer
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
 endpoints:
     - resource: Customer
       style: rest_resource
@@ -297,10 +374,92 @@ endpoints:
         mode: page
         default_size: 20
         max_size: 100
+    - resource: Visit
+      style: rest_resource
+      path: visits
+      parameter: visit
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: status
+      search_fields:
+        - status
+      validation:
+        create:
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - planned
+                    - done
+                    - lost
+            - field: amount
+              constraints:
+                - kind: integer
+        update:
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - planned
+                    - done
+                    - lost
+            - field: amount
+              constraints:
+                - kind: integer
+      requests:
+        filter_keys:
+            - amount
+            - created_at
+            - customer
+            - status
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - amount
+            - created_at
+            - customer
+            - status
+            - updated_at
+        search_keys:
+            - status
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
 relations:
     - name: contacts
       from: Customer
       to: Contact
+      column: customer_id
+      kind: collection
+      strength: lookup
+    - name: visits
+      from: Customer
+      to: Visit
       column: customer_id
       kind: collection
       strength: lookup
@@ -310,6 +469,147 @@ relations:
       column: customer_id
       kind: reference
       strength: lookup
+    - name: customer
+      from: Visit
+      to: Customer
+      column: customer_id
+      kind: reference
+      strength: lookup
+reporting:
+    - entity: Visit
+      table: visits
+      stats:
+        method: GET
+        path: visits/stats
+      ranges:
+        - name: this_week
+          label: 本周
+          kind: calendar
+          period: week
+          from:
+            anchor: week
+          to:
+            anchor: week
+            days: 7
+        - name: last_week
+          label: 上周
+          kind: calendar
+          period: week
+          from:
+            anchor: week
+            days: -7
+          to:
+            anchor: week
+        - name: this_month
+          label: 本月
+          kind: calendar
+          period: month
+          from:
+            anchor: month
+          to:
+            anchor: month
+            months: 1
+        - name: recent_7_days
+          label: 近7天
+          kind: rolling
+          period: day
+          window_days: 7
+          from:
+            anchor: day
+            days: -6
+          to:
+            anchor: day
+            days: 1
+        - name: all_time
+          label: 全部
+          kind: calendar
+          period: all
+          from: {}
+          to: {}
+      metrics:
+        - name: visit_count
+          label: 拜访数
+          agg: count
+          date_column: created_at
+        - name: customer_reach
+          label: 覆盖客户
+          agg: count_distinct
+          column: customer_id
+          date_column: created_at
+        - name: deal_total
+          label: 商机总额
+          agg: sum
+          column: amount
+          date_column: created_at
+          unit: cny
+          filter:
+            - column: status
+              type: enum
+              op: one_of
+              values:
+                - done
+        - name: deal_avg
+          label: 平均商机
+          agg: avg
+          column: amount
+          date_column: created_at
+          unit: cny
+          filter:
+            - column: status
+              type: enum
+              op: one_of
+              values:
+                - done
+        - name: deal_median
+          label: 商机中位
+          agg: median
+          column: amount
+          date_column: created_at
+          unit: cny
+      breakdowns:
+        - name: by_status
+          label: 状态分布
+          path: visits/breakdowns/by_status
+          metric:
+            name: visit_count
+            label: 拜访数
+            agg: count
+            date_column: created_at
+          group_by: by_status
+          group_label: 按状态
+          group_column: status
+          group_type: enum
+          keys:
+            - planned
+            - done
+            - lost
+        - name: by_customer_level
+          label: 客户等级分布
+          path: visits/breakdowns/by_customer_level
+          metric:
+            name: deal_total
+            label: 商机总额
+            agg: sum
+            column: amount
+            date_column: created_at
+            unit: cny
+            filter:
+                - column: status
+                  type: enum
+                  op: one_of
+                  values:
+                    - done
+          group_by: by_customer_level
+          group_label: 按客户等级
+          group_column: customer.level
+          group_type: enum
+          joins:
+            - table: customers
+              alias: customer
+              "on": visits.customer_id = customer.id
+          keys:
+            - normal
+            - vip
 pending:
     - dp:l1
     - dp:l4

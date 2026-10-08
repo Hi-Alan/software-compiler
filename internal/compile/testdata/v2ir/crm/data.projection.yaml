@@ -83,6 +83,46 @@ entities:
         mode: page
         default_size: 20
         max_size: 100
+    - entity: Visit
+      list_keys:
+        - id
+        - customer
+        - status
+        - amount
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - customer
+        - status
+        - amount
+        - created_at
+        - updated_at
+      filter_keys:
+        - amount
+        - created_at
+        - customer
+        - status
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - amount
+        - created_at
+        - customer
+        - status
+        - updated_at
+      search_keys:
+        - status
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
 views: []
 wire:
     app: crm
@@ -223,6 +263,351 @@ wire:
             - name
             - email
             - customer
+        - view_id: /visits
+          kind: list
+          entity: Visit
+          row_type: VisitRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/visits
+              response: VisitListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - amount
+                - created_at
+                - customer
+                - status
+                - updated_at
+            - name: stats
+              method: GET
+              path: /api/visits/stats
+              response: MetricsSummary
+            - name: breakdown_by_status
+              method: GET
+              path: /api/visits/breakdowns/by_status
+              response: BreakdownRows
+            - name: breakdown_by_customer_level
+              method: GET
+              path: /api/visits/breakdowns/by_customer_level
+              response: BreakdownRows
+          row_fields:
+            - id
+            - customer
+            - status
+            - amount
+          stats:
+            block_id: Visit-stats
+            kind: stat-bar
+            endpoint: /api/visits/stats
+            ranges:
+                - name: this_week
+                  label: 本周
+                - name: last_week
+                  label: 上周
+                - name: this_month
+                  label: 本月
+                - name: recent_7_days
+                  label: 近7天
+                - name: all_time
+                  label: 全部
+            metrics:
+                - name: visit_count
+                  label: 拜访数
+                - name: customer_reach
+                  label: 覆盖客户
+                - name: deal_total
+                  label: 商机总额
+                  unit: cny
+                - name: deal_avg
+                  label: 平均商机
+                  unit: cny
+                - name: deal_median
+                  label: 商机中位
+                  unit: cny
+            cells:
+                - range: this_week
+                  metric: visit_count
+                  json_path: .this_week.visit_count
+                  label: 拜访数
+                - range: this_week
+                  metric: customer_reach
+                  json_path: .this_week.customer_reach
+                  label: 覆盖客户
+                - range: this_week
+                  metric: deal_total
+                  json_path: .this_week.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: this_week
+                  metric: deal_avg
+                  json_path: .this_week.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: this_week
+                  metric: deal_median
+                  json_path: .this_week.deal_median
+                  label: 商机中位
+                  unit: cny
+                - range: last_week
+                  metric: visit_count
+                  json_path: .last_week.visit_count
+                  label: 拜访数
+                - range: last_week
+                  metric: customer_reach
+                  json_path: .last_week.customer_reach
+                  label: 覆盖客户
+                - range: last_week
+                  metric: deal_total
+                  json_path: .last_week.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: last_week
+                  metric: deal_avg
+                  json_path: .last_week.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: last_week
+                  metric: deal_median
+                  json_path: .last_week.deal_median
+                  label: 商机中位
+                  unit: cny
+                - range: this_month
+                  metric: visit_count
+                  json_path: .this_month.visit_count
+                  label: 拜访数
+                - range: this_month
+                  metric: customer_reach
+                  json_path: .this_month.customer_reach
+                  label: 覆盖客户
+                - range: this_month
+                  metric: deal_total
+                  json_path: .this_month.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: this_month
+                  metric: deal_avg
+                  json_path: .this_month.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: this_month
+                  metric: deal_median
+                  json_path: .this_month.deal_median
+                  label: 商机中位
+                  unit: cny
+                - range: recent_7_days
+                  metric: visit_count
+                  json_path: .recent_7_days.visit_count
+                  label: 拜访数
+                - range: recent_7_days
+                  metric: customer_reach
+                  json_path: .recent_7_days.customer_reach
+                  label: 覆盖客户
+                - range: recent_7_days
+                  metric: deal_total
+                  json_path: .recent_7_days.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: recent_7_days
+                  metric: deal_avg
+                  json_path: .recent_7_days.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: recent_7_days
+                  metric: deal_median
+                  json_path: .recent_7_days.deal_median
+                  label: 商机中位
+                  unit: cny
+                - range: all_time
+                  metric: visit_count
+                  json_path: .all_time.visit_count
+                  label: 拜访数
+                - range: all_time
+                  metric: customer_reach
+                  json_path: .all_time.customer_reach
+                  label: 覆盖客户
+                - range: all_time
+                  metric: deal_total
+                  json_path: .all_time.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: all_time
+                  metric: deal_avg
+                  json_path: .all_time.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: all_time
+                  metric: deal_median
+                  json_path: .all_time.deal_median
+                  label: 商机中位
+                  unit: cny
+            response_keys:
+                - this_week.visit_count
+                - this_week.customer_reach
+                - this_week.deal_total
+                - this_week.deal_avg
+                - this_week.deal_median
+                - last_week.visit_count
+                - last_week.customer_reach
+                - last_week.deal_total
+                - last_week.deal_avg
+                - last_week.deal_median
+                - this_month.visit_count
+                - this_month.customer_reach
+                - this_month.deal_total
+                - this_month.deal_avg
+                - this_month.deal_median
+                - recent_7_days.visit_count
+                - recent_7_days.customer_reach
+                - recent_7_days.deal_total
+                - recent_7_days.deal_avg
+                - recent_7_days.deal_median
+                - all_time.visit_count
+                - all_time.customer_reach
+                - all_time.deal_total
+                - all_time.deal_avg
+                - all_time.deal_median
+          breakdowns:
+            - block_id: Visit-breakdown-by_status
+              kind: breakdown-table
+              name: by_status
+              label: 状态分布
+              endpoint: /api/visits/breakdowns/by_status
+              metric:
+                name: visit_count
+                label: 拜访数
+              group_by: by_status
+              group_label: 按状态
+              ranges:
+                - name: this_week
+                  label: 本周
+                - name: last_week
+                  label: 上周
+                - name: this_month
+                  label: 本月
+                - name: recent_7_days
+                  label: 近7天
+                - name: all_time
+                  label: 全部
+              rows:
+                - key: planned
+                  label: planned
+                - key: done
+                  label: done
+                - key: lost
+                  label: lost
+              runtime_set: false
+              response_keys:
+                - planned.this_week
+                - done.this_week
+                - lost.this_week
+                - planned.last_week
+                - done.last_week
+                - lost.last_week
+                - planned.this_month
+                - done.this_month
+                - lost.this_month
+                - planned.recent_7_days
+                - done.recent_7_days
+                - lost.recent_7_days
+                - planned.all_time
+                - done.all_time
+                - lost.all_time
+            - block_id: Visit-breakdown-by_customer_level
+              kind: breakdown-table
+              name: by_customer_level
+              label: 客户等级分布
+              endpoint: /api/visits/breakdowns/by_customer_level
+              metric:
+                name: deal_total
+                label: 商机总额
+                unit: cny
+              group_by: by_customer_level
+              group_label: 按客户等级
+              ranges:
+                - name: this_week
+                  label: 本周
+                - name: last_week
+                  label: 上周
+                - name: this_month
+                  label: 本月
+                - name: recent_7_days
+                  label: 近7天
+                - name: all_time
+                  label: 全部
+              rows:
+                - key: normal
+                  label: normal
+                - key: vip
+                  label: vip
+              runtime_set: false
+              response_keys:
+                - normal.this_week
+                - vip.this_week
+                - normal.last_week
+                - vip.last_week
+                - normal.this_month
+                - vip.this_month
+                - normal.recent_7_days
+                - vip.recent_7_days
+                - normal.all_time
+                - vip.all_time
+        - view_id: /visits/create
+          kind: form
+          entity: Visit
+          input_type: VisitInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/visits
+              response: CreatedId
+          input_fields:
+            - customer
+            - status
+            - amount
+        - view_id: /visits/:id/edit
+          kind: form
+          entity: Visit
+          input_type: VisitInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/visits/:id
+              response: Visit
+            - name: submit
+              method: PUT
+              path: /api/visits/:id
+              response: Visit
+          input_fields:
+            - customer
+            - status
+            - amount
     read_shapes:
         - entity: Contact
           list_keys:
@@ -252,5 +637,20 @@ wire:
             - name
             - phone
             - level
+            - created_at
+            - updated_at
+        - entity: Visit
+          list_keys:
+            - id
+            - customer
+            - status
+            - amount
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - customer
+            - status
+            - amount
             - created_at
             - updated_at

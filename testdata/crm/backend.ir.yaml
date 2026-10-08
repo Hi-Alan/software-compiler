@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 target: laravel
 app:
     name: crm
@@ -96,6 +96,55 @@ schema:
                 - name
           source:
             element: Entity.Contact
+        - name: visits
+          columns:
+            - name: id
+              type: id
+              nullable: false
+              field: id
+              source:
+                element: Entity.Visit
+            - name: customer_id
+              type: reference
+              nullable: false
+              ref_table: customers
+              ref_column: id
+              field: customer
+              source:
+                element: Entity.Visit.Field.customer
+            - name: status
+              type: enum
+              nullable: true
+              enum_values:
+                - planned
+                - done
+                - lost
+              field: status
+              source:
+                element: Entity.Visit.Field.status
+            - name: amount
+              type: integer
+              nullable: true
+              field: amount
+              source:
+                element: Entity.Visit.Field.amount
+            - name: created_at
+              type: timestamp
+              nullable: true
+              field: created_at
+              source:
+                element: Entity.Visit
+            - name: updated_at
+              type: timestamp
+              nullable: true
+              field: updated_at
+              source:
+                element: Entity.Visit
+          indexes:
+            - columns:
+                - status
+          source:
+            element: Entity.Visit
 resources:
     - name: Customer
       table: customers
@@ -137,6 +186,12 @@ resources:
           fk: customer_id
           source:
             element: Entity.Customer.Relation.contacts
+        - name: visits
+          kind: collection
+          target: Visit
+          fk: customer_id
+          source:
+            element: Entity.Customer.Relation.visits
       source:
         element: Entity.Customer
     - name: Contact
@@ -181,6 +236,48 @@ resources:
             element: Entity.Contact.Field.customer
       source:
         element: Entity.Contact
+    - name: Visit
+      table: visits
+      fields:
+        - name: id
+          column: id
+          type: id
+          source:
+            element: Entity.Visit
+        - name: customer
+          column: customer_id
+          type: reference
+          source:
+            element: Entity.Visit.Field.customer
+        - name: status
+          column: status
+          type: enum
+          source:
+            element: Entity.Visit.Field.status
+        - name: amount
+          column: amount
+          type: integer
+          source:
+            element: Entity.Visit.Field.amount
+        - name: created_at
+          column: created_at
+          type: timestamp
+          source:
+            element: Entity.Visit
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          source:
+            element: Entity.Visit
+      relations:
+        - name: customer
+          kind: reference
+          target: Customer
+          fk: customer_id
+          source:
+            element: Entity.Visit.Field.customer
+      source:
+        element: Entity.Visit
 endpoints:
     - resource: Customer
       style: rest_resource
@@ -305,3 +402,67 @@ endpoints:
                 element: Entity.Contact.Field.customer
       source:
         element: Entity.Contact
+    - resource: Visit
+      style: rest_resource
+      path: visits
+      parameter: visit
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: status
+      search_fields:
+        - status
+      validation:
+        create:
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+              source:
+                element: Entity.Visit.Field.customer
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - planned
+                    - done
+                    - lost
+              source:
+                element: Entity.Visit.Field.status
+            - field: amount
+              constraints:
+                - kind: integer
+              source:
+                element: Entity.Visit.Field.amount
+        update:
+            - field: customer
+              constraints:
+                - kind: required
+                - kind: integer
+                - kind: exists
+                  table: customers
+                  column: id
+              source:
+                element: Entity.Visit.Field.customer
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - planned
+                    - done
+                    - lost
+              source:
+                element: Entity.Visit.Field.status
+            - field: amount
+              constraints:
+                - kind: integer
+              source:
+                element: Entity.Visit.Field.amount
+      source:
+        element: Entity.Visit

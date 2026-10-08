@@ -43,8 +43,8 @@ func TestLoadCRMExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Entities) != 2 {
-		t.Fatalf("want 2 entities, got %d", len(doc.Entities))
+	if len(doc.Entities) != 3 {
+		t.Fatalf("want 3 entities, got %d", len(doc.Entities))
 	}
 }
 

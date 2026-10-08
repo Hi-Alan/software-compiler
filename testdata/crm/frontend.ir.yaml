@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 target: vue-tdesign
 app:
     name: crm
@@ -14,6 +14,11 @@ menus:
       icon: entity
       source:
         element: Entity.Contact
+    - title: 拜访
+      path: /visits
+      icon: entity
+      source:
+        element: Entity.Visit
 pages:
     - kind: list
       entity: Customer
@@ -221,6 +226,98 @@ pages:
             element: Entity.Contact.Field.customer
       source:
         element: Entity.Contact
+    - kind: list
+      entity: Visit
+      label: 拜访
+      path: /visits
+      api: visits
+      columns:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          source:
+            element: Entity.Visit.Field.customer
+        - name: status
+          label: 状态
+          type: enum
+          source:
+            element: Entity.Visit.Field.status
+        - name: amount
+          label: 商机金额
+          type: integer
+          source:
+            element: Entity.Visit.Field.amount
+      search: status
+      search_fields:
+        - status
+      source:
+        element: Entity.Visit
+    - kind: form
+      entity: Visit
+      label: 拜访
+      path: /visits/create
+      api: visits
+      fields:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+          target_display: name
+          source:
+            element: Entity.Visit.Field.customer
+        - name: status
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - planned
+            - done
+            - lost
+          source:
+            element: Entity.Visit.Field.status
+        - name: amount
+          label: 商机金额
+          type: integer
+          required: false
+          source:
+            element: Entity.Visit.Field.amount
+      source:
+        element: Entity.Visit
+    - kind: form
+      entity: Visit
+      label: 拜访
+      path: /visits/:id/edit
+      api: visits
+      fields:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          required: true
+          target_api: customers
+          target_label: 客户
+          target_display: name
+          source:
+            element: Entity.Visit.Field.customer
+        - name: status
+          label: 状态
+          type: enum
+          required: false
+          values:
+            - planned
+            - done
+            - lost
+          source:
+            element: Entity.Visit.Field.status
+        - name: amount
+          label: 商机金额
+          type: integer
+          required: false
+          source:
+            element: Entity.Visit.Field.amount
+      source:
+        element: Entity.Visit
 apis:
     - name: customers
       entity: Customer
@@ -232,3 +329,8 @@ apis:
       base: /api/contacts
       source:
         element: Entity.Contact
+    - name: visits
+      entity: Visit
+      base: /api/visits
+      source:
+        element: Entity.Visit

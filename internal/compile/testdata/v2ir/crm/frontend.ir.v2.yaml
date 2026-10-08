@@ -123,12 +123,85 @@ pages:
             path: customers
             display: name
             display_column: name
+    - kind: list
+      entity: Visit
+      label: 拜访
+      path: /visits
+      api: visits
+      search: status
+      search_fields:
+        - status
+      columns:
+        - name: customer
+          label: 拜访客户
+          type: reference
+        - name: status
+          label: 状态
+          type: enum
+        - name: amount
+          label: 商机金额
+          type: integer
+    - kind: form
+      entity: Visit
+      label: 拜访
+      path: /visits/create
+      api: visits
+      fields:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          required: true
+          selector:
+            entity: Customer
+            label: 客户
+            path: customers
+            display: name
+            display_column: name
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - planned
+            - done
+            - lost
+        - name: amount
+          label: 商机金额
+          type: integer
+    - kind: form
+      entity: Visit
+      label: 拜访
+      path: /visits/:id/edit
+      api: visits
+      fields:
+        - name: customer
+          label: 拜访客户
+          type: reference
+          required: true
+          selector:
+            entity: Customer
+            label: 客户
+            path: customers
+            display: name
+            display_column: name
+        - name: status
+          label: 状态
+          type: enum
+          values:
+            - planned
+            - done
+            - lost
+        - name: amount
+          label: 商机金额
+          type: integer
 menus:
     - title: 客户
       path: /customers
       icon: entity
     - title: 联系人
       path: /contacts
+      icon: entity
+    - title: 拜访
+      path: /visits
       icon: entity
 apis:
     - name: customers
@@ -137,6 +210,9 @@ apis:
     - name: contacts
       entity: Contact
       base: /api/contacts
+    - name: visits
+      entity: Visit
+      base: /api/visits
 pending:
     - dp:l1
     - dp:l4

@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 app:
     name: crm
     title: CRM
@@ -114,3 +114,137 @@ entities:
             - name
             - email
             - customer
+    - entity: Visit
+      patterns:
+        - crud
+        - reporting
+      emit_schema: true
+      endpoints:
+        - resource: Visit
+          style: rest_resource
+          path: visits
+          parameter: visit
+          actions:
+            - list
+            - create
+            - get
+            - update
+            - delete
+      apis:
+        - name: visits
+          entity: Visit
+          base: /api/visits
+      menus:
+        - title: 拜访
+          path: /visits
+          icon: entity
+      pages:
+        - kind: list
+          entity: Visit
+          label: 拜访
+          path: /visits
+          api: visits
+          search: status
+          search_fields:
+            - status
+          list_columns:
+            - customer
+            - status
+            - amount
+        - kind: form
+          entity: Visit
+          label: 拜访
+          path: /visits/create
+          api: visits
+          form_fields:
+            - customer
+            - status
+            - amount
+        - kind: form
+          entity: Visit
+          label: 拜访
+          path: /visits/:id/edit
+          api: visits
+          form_fields:
+            - customer
+            - status
+            - amount
+      reporting_capabilities:
+        metrics:
+            - name: visit_count
+              label: 拜访数
+              agg: count
+              date_field: created_at
+            - name: customer_reach
+              label: 覆盖客户
+              agg: count_distinct
+              field: customer
+              date_field: created_at
+            - name: deal_total
+              label: 商机总额
+              agg: sum
+              field: amount
+              date_field: created_at
+              unit: cny
+              filter:
+                - field: status
+                  op: one_of
+                  values:
+                    - done
+            - name: deal_avg
+              label: 平均商机
+              agg: avg
+              field: amount
+              date_field: created_at
+              unit: cny
+              filter:
+                - field: status
+                  op: one_of
+                  values:
+                    - done
+            - name: deal_median
+              label: 商机中位
+              agg: median
+              field: amount
+              date_field: created_at
+              unit: cny
+        ranges:
+            - name: this_week
+              label: 本周
+              kind: calendar
+              period: week
+            - name: last_week
+              label: 上周
+              kind: calendar
+              period: week
+              offset: -1
+            - name: this_month
+              label: 本月
+              kind: calendar
+              period: month
+            - name: recent_7_days
+              label: 近7天
+              kind: rolling
+              period: day
+              window_days: 7
+            - name: all_time
+              label: 全部
+              kind: calendar
+              period: all
+        dimensions:
+            - name: by_status
+              label: 按状态
+              field: status
+            - name: by_customer_level
+              label: 按客户等级
+              field: level
+              via: customer
+        breakdowns:
+            - name: by_status
+              label: 状态分布
+              metric: visit_count
+              group_by: by_status
+            - name: by_customer_level
+              label: 客户等级分布
+              metric: deal_total
+              group_by: by_customer_level

@@ -1,4 +1,4 @@
-version: "0.1"
+version: "0.2"
 app:
     name: crm
     title: CRM
@@ -23,6 +23,9 @@ entities:
         - name: contacts
           type: collection
           target: Contact
+        - name: visits
+          type: collection
+          target: Visit
       patterns:
         - crud
       list_columns:
@@ -57,3 +60,102 @@ entities:
         - name
         - email
         - customer
+    - name: Visit
+      label: 拜访
+      fields:
+        - name: customer
+          type: reference
+          required: true
+          label: 拜访客户
+          target: Customer
+        - name: status
+          type: enum
+          label: 状态
+          values:
+            - planned
+            - done
+            - lost
+        - name: amount
+          type: integer
+          label: 商机金额
+      patterns:
+        - crud
+        - name: reporting
+          params:
+            breakdowns:
+                - group_by: by_status
+                  label: 状态分布
+                  metric: visit_count
+                  name: by_status
+                - group_by: by_customer_level
+                  label: 客户等级分布
+                  metric: deal_total
+                  name: by_customer_level
+            dimensions:
+                - field: status
+                  label: 按状态
+                  name: by_status
+                - field: level
+                  label: 按客户等级
+                  name: by_customer_level
+                  via: customer
+            metrics:
+                - agg: count
+                  label: 拜访数
+                  name: visit_count
+                - agg: count_distinct
+                  field: customer
+                  label: 覆盖客户
+                  name: customer_reach
+                - agg: sum
+                  field: amount
+                  filter:
+                    - field: status
+                      op: one_of
+                      values:
+                        - done
+                  label: 商机总额
+                  name: deal_total
+                  unit: cny
+                - agg: avg
+                  field: amount
+                  filter:
+                    - field: status
+                      op: one_of
+                      values:
+                        - done
+                  label: 平均商机
+                  name: deal_avg
+                  unit: cny
+                - agg: median
+                  field: amount
+                  label: 商机中位
+                  name: deal_median
+                  unit: cny
+            ranges:
+                - label: 本周
+                  name: this_week
+                  period: week
+                - label: 上周
+                  name: last_week
+                  offset: -1
+                  period: week
+                - label: 本月
+                  name: this_month
+                  period: month
+                - kind: rolling
+                  label: 近7天
+                  name: recent_7_days
+                  period: day
+                  window_days: 7
+                - label: 全部
+                  name: all_time
+                  period: all
+      list_columns:
+        - customer
+        - status
+        - amount
+      form_fields:
+        - customer
+        - status
+        - amount
