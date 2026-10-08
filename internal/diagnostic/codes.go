@@ -192,4 +192,13 @@ var codeTable = []CodeDef{
 	// it when the request projection cannot be derived from the capability
 	// input contract. Number slot follows the sc-mini mapping.
 	{Code: "WIRE-007", Severity: SeverityError, Namespace: NamespaceWire, Meaning: "request projection cannot be derived: entity has no capability input contract, or a declared search field, stable sort key, or pagination pair is invalid against it", Status: StatusActive},
+
+	// ---- Wire: composition cross-check (DP L4, S3c) ----------------------
+	// Source: internal/projection/wire. WIRE-001 is sc-mini's kept-independent
+	// cross-check (code-mapping.md §4.11): the wire contract's sources are
+	// composed from the frontend faces (API clients, pages, selectors) and
+	// must agree with the backend route face — two declarations that can
+	// diverge, verified at the composition, not assumed from a shared
+	// derivation.
+	{Code: "WIRE-001", Severity: SeverityError, Namespace: NamespaceWire, Meaning: "a wire contract source has no matching backend route: the composed frontend declaration and the backend endpoint face disagree", Status: StatusActive},
 }

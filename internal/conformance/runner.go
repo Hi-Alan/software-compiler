@@ -53,7 +53,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -157,6 +157,11 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["presentation.x6"] {
 		if err := runPresentationX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["wire.x6"] {
+		if err := runWireX6(opts, recordPass); err != nil {
 			return report, err
 		}
 	}
@@ -460,6 +465,20 @@ func runEndpointIdentityKeyGolden(opts Options, recordPass func(string)) error {
 	}
 	recordPass("level2.endpoint_identity_key")
 	return nil
+}
+
+// runWireX6 exercises the wire.x6 extension (S3c): the DP L4 wire contract's
+// negative cases. The v2 pipeline composes the wire contract and cross-checks
+// it against the backend route face; the manifest's negative_patch cases
+// diverge one declaration and expect WIRE-001.
+func runWireX6(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "extensions", "wire.x6")
+	return RunNegativePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"wire.x6.negative_patch",
+		recordPass,
+	)
 }
 
 // runPresentationX6 exercises the independent presentation.x6 extension.

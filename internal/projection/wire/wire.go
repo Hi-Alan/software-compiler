@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
@@ -148,15 +149,16 @@ type BreakdownShape struct {
 // the one-way rule the package comment states, and the test suite holds that
 // line by comparing deep snapshots across a call.
 //
-// A structural gap — a page whose entity the DP did not project, an entity
-// with no API client entry — is an error, never a silent skip: the contract
-// must not quietly shrink under an input the pipeline was handed.
-func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Frontend) (*Contract, error) {
+// Returns the contract plus the diagnostics the composition raised
+// (WIRE-001 — a composed source no backend route implements). Structural
+// gaps — a page whose entity the DP did not project — are errors, never
+// diagnostics: they are pipeline bugs, not declarable input states.
+func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Frontend) (*Contract, []diagnostic.Diagnostic, error) {
 	if dp == nil {
-		return nil, fmt.Errorf("wire: the data projection is required")
+		return nil, nil, fmt.Errorf("wire: the data projection is required")
 	}
 	if backend == nil || frontend == nil {
-		return nil, fmt.Errorf("wire: both target IRs are required")
+		return nil, nil, fmt.Errorf("wire: both target IRs are required")
 	}
 
 	dpByEntity := map[string]*projection.EntityProjection{}
@@ -178,16 +180,22 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 		fieldsByEntity[ent.Name] = fields
 	}
 
+	var diags []diagnostic.Diagnostic
 	out := &Contract{App: frontend.App.Name}
 	for i := range frontend.Pages {
 		page := &frontend.Pages[i]
 		dpEnt := dpByEntity[page.Entity]
 		if dpEnt == nil {
-			return nil, fmt.Errorf("wire: page %s consumes entity %q which the DP did not project", page.Path, page.Entity)
+			return nil, nil, fmt.Errorf("wire: page %s consumes entity %q which the DP did not project", page.Path, page.Entity)
 		}
 		base, ok := baseByAPI[page.API]
 		if !ok {
-			return nil, fmt.Errorf("wire: page %s names API %q which no frontend API entry declares", page.Path, page.API)
+			// The page names an API client no APICap declares: the two
+			// faces (page.API, frontend.APIs) diverged. That is a
+			// declarable input state — WIRE-001, not a crash.
+			diags = append(diags, wire001(page.Path,
+				fmt.Sprintf("page %s names API %q which no frontend API entry declares; its sources cannot be composed", page.Path, page.API)))
+			continue
 		}
 		shape := ViewShape{
 			ViewID: page.Path,
@@ -200,7 +208,7 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 			shape.RowType = page.Entity + "Row"
 			rowFields, err := listRowFields(page, dpEnt, fieldsByEntity[page.Entity])
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			shape.RowFields = rowFields
 			shape.Sources = append(shape.Sources, listSource(page, base, dpEnt))
@@ -211,13 +219,11 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 			for _, f := range page.Fields {
 				shape.InputFields = append(shape.InputFields, f.Name)
 			}
-			sources, err := formSources(page, base, dpEnt, dpByEntity, baseByEntity, backend)
-			if err != nil {
-				return nil, err
-			}
+			sources, srcDiags := formSources(page, base, dpEnt, dpByEntity, baseByEntity, backend)
+			diags = append(diags, srcDiags...)
 			shape.Sources = sources
 		default:
-			return nil, fmt.Errorf("wire: page %s has kind %q outside the lowered set (list|form)", page.Path, page.Kind)
+			return nil, nil, fmt.Errorf("wire: page %s has kind %q outside the lowered set (list|form)", page.Path, page.Kind)
 		}
 		out.Views = append(out.Views, shape)
 	}
@@ -234,7 +240,26 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 		})
 	}
 
-	return out, nil
+	// The independent cross-check (sc-mini's checkWireRoutes, kept alive):
+	// every source the composition declared must have a backend route
+	// implementing it. The sources were composed from the frontend faces
+	// (APIs, pages, selectors); the routes live on the backend face — two
+	// declarations that can diverge, and their agreement is checked here,
+	// not assumed from a shared derivation.
+	diags = append(diags, checkSourcesAgainstRoutes(out.Views, backend)...)
+
+	return out, diags, nil
+}
+
+// wire001 builds the WIRE-001 diagnostic: a wire source with no matching
+// backend route.
+func wire001(location, message string) diagnostic.Diagnostic {
+	return diagnostic.Diagnostic{
+		Code:     "WIRE-001",
+		Severity: diagnostic.SeverityError,
+		Message:  message,
+		Location: location,
+	}
 }
 
 // listSource records the list read's contract: the DP L3 mode plus the
@@ -347,9 +372,12 @@ func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[
 // its reference controls read, the entity read an edit form prefills from,
 // and the submit endpoint. The lookup and detail paths are the wire's
 // composition work — not copies of any single input (the live input of
-// sc-mini's WIRE-001 class, kept as the composition rule here).
-func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, dpByEntity map[string]*projection.EntityProjection, baseByEntity map[string]string, backend *tir2.Backend) ([]Source, error) {
+// sc-mini's WIRE-001 class, kept as the composition rule here). A catalog no
+// API entry declares raises WIRE-001 and contributes no source: the contract
+// reports the gap, it does not silently shrink or silently guess a path.
+func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, dpByEntity map[string]*projection.EntityProjection, baseByEntity map[string]string, backend *tir2.Backend) ([]Source, []diagnostic.Diagnostic) {
 	var out []Source
+	var diags []diagnostic.Diagnostic
 	seen := map[string]bool{}
 	for _, f := range page.Fields {
 		if f.Selector == nil || seen[f.Selector.Entity] {
@@ -358,7 +386,10 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 		seen[f.Selector.Entity] = true
 		catalogBase, ok := baseByEntity[f.Selector.Entity]
 		if !ok {
-			return nil, fmt.Errorf("wire: page %s field %q reads catalog %q which no frontend API entry declares", page.Path, f.Name, f.Selector.Entity)
+			diags = append(diags, wire001(page.Path,
+				fmt.Sprintf("page %s field %q reads catalog %q which no frontend API entry declares; no backend route serves the lookup",
+					page.Path, f.Name, f.Selector.Entity)))
+			continue
 		}
 		keys := []string{"id"}
 		if f.Selector.DisplayColumn != "" {
@@ -376,7 +407,9 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 			}
 			for _, k := range keys {
 				if !carried[k] {
-					return nil, fmt.Errorf("wire: page %s lookup %q reads key %q which the catalog %q list row does not carry", page.Path, f.Name, k, f.Selector.Entity)
+					diags = append(diags, wire001(page.Path,
+						fmt.Sprintf("page %s lookup %q reads key %q which the catalog %q list row does not carry",
+							page.Path, f.Name, k, f.Selector.Entity)))
 				}
 			}
 		}
@@ -418,7 +451,7 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 			Response: CreatedIDResponse,
 		})
 	}
-	return out, nil
+	return out, diags
 }
 
 // isEditForm tells the create form from the edit form by the structural fact
@@ -432,6 +465,72 @@ func isEditForm(page *tir2.Page) bool {
 func hasAction(backend *tir2.Backend, entity, action string) bool {
 	for _, ep := range backend.Endpoints {
 		if ep.Resource != entity {
+			continue
+		}
+		for _, a := range ep.Actions {
+			if a == action {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// routeActions maps the HTTP verb + path shape onto the backend action the
+// route serves. The closed set the v2 crud lowering emits.
+var routeActions = map[string]map[string]string{
+	// method -> collection action
+	"GET":   {"": "list", "/:id": "get"},
+	"POST":  {"": "create"},
+	"PUT":   {"/:id": "update"},
+	"DELETE": {"/:id": "delete"},
+}
+
+// checkSourcesAgainstRoutes is the kept-independent cross-check (WIRE-001,
+// sc-mini checkWireRoutes's v2 form): every source the composition declared
+// must map onto a backend endpoint's path and action vocabulary. The sources
+// were composed from the frontend faces; the endpoints are the backend
+// face — the check verifies the two declarations agree rather than trusting
+// a shared derivation, which is what makes it a cross-check and not a
+// self-reflection of one function's output.
+func checkSourcesAgainstRoutes(views []ViewShape, backend *tir2.Backend) []diagnostic.Diagnostic {
+	var diags []diagnostic.Diagnostic
+	for _, view := range views {
+		for _, src := range view.Sources {
+			if routeMatches(backend, src) {
+				continue
+			}
+			diags = append(diags, wire001("wire.views["+view.ViewID+"].sources["+src.Name+"]",
+				fmt.Sprintf("the wire contract declares %s %s but no backend route implements it", src.Method, src.Path)))
+		}
+	}
+	return diags
+}
+
+// routeMatches reports whether some backend endpoint serves the source's
+// method and path: the /api prefix is transport lexicon the frontend bases
+// carry, and the remainder must equal an endpoint's resource path (an item
+// source adds /:id), with the verb mapping to an action that endpoint
+// exposes.
+func routeMatches(backend *tir2.Backend, src Source) bool {
+	shapes, ok := routeActions[src.Method]
+	if !ok {
+		return false
+	}
+	rest := strings.TrimPrefix(src.Path, "/api")
+	var action string
+	if strings.HasSuffix(rest, "/:id") {
+		action = shapes["/:id"]
+		rest = strings.TrimSuffix(rest, "/:id")
+	} else {
+		action = shapes[""]
+	}
+	if action == "" {
+		return false
+	}
+	rest = strings.Trim(rest, "/")
+	for _, ep := range backend.Endpoints {
+		if ep.Path != rest {
 			continue
 		}
 		for _, a := range ep.Actions {

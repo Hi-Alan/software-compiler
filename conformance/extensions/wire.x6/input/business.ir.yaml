@@ -1,0 +1,39 @@
+version: "0.2"
+app:
+  name: wire_x6
+  title: Wire X6
+
+# Two entities, one referencing the other. The whole point of the fixture is
+# the reference: with both crud patterns in place the wire composes a lookup
+# source for the catalog and every route matches. Removing the catalog's crud
+# pattern leaves the reference (and its selector) in place while the catalog
+# loses its endpoint and API client — the two faces the wire cross-checks
+# diverge, and WIRE-001 must report the gap instead of the client silently
+# calling an endpoint nothing serves.
+entities:
+  - name: Category
+    label: Category
+    patterns:
+      - crud
+    fields:
+      - name: name
+        type: string
+        required: true
+      - name: is_sentinel
+        type: boolean
+    relations:
+      - name: items
+        type: collection
+        target: Item
+  - name: Item
+    label: Item
+    patterns:
+      - crud
+    fields:
+      - name: name
+        type: string
+        required: true
+      - name: category
+        type: reference
+        target: Category
+        required: true

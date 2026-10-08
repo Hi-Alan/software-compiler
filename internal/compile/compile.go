@@ -280,11 +280,18 @@ func runV2(opts Options) (*Result, error) {
 	}
 	// L4 (S3c): the wire contract derives after Lower, from the DP and the
 	// two lowered IRs, read-only. It lands in the projection document's
-	// `wire` section and never flows back into the IRs.
-	contract, err := wire.Wire(proj, backend, frontend)
+	// `wire` section and never flows back into the IRs. The composition's
+	// cross-check diagnostics (WIRE-001: a composed source no backend route
+	// implements) join the pipeline's diagnostics — the build fails on them
+	// like any other error.
+	contract, wdiags, err := wire.Wire(proj, backend, frontend)
 	if err != nil {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
+	}
+	check.Diagnostics = append(check.Diagnostics, wdiags...)
+	if diagnostic.HasErrors(check.Diagnostics) {
+		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 	}
 	proj.Wire = contract
 

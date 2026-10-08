@@ -51,6 +51,10 @@ type manifestTest struct {
 	// this: asserting only that a warning is present passes an implementation
 	// that warns about everything.
 	AbsentCodes []string `yaml:"absent_codes"`
+	// Pipeline selects the compile pipeline for the case (empty = v1;
+	// "v2" = the sc-mini-style pipeline). A diagnostic the v1 pipeline cannot
+	// raise — the DP L4 wire codes, for one — needs the v2 runner.
+	Pipeline string `yaml:"pipeline"`
 	// ExpectResourceFields maps a resource name to field names that must appear
 	// in its Backend IR shape. This is the assertion that distinguishes "the
 	// compile succeeded" from "the compile produced the right shape" — the
@@ -136,6 +140,10 @@ type negativePatchCase struct {
 	patches         []Patch
 	expectCodes     []string
 	expectNoPublish bool
+	// pipeline selects the compile pipeline (empty = v1). The v2 cases
+	// compile against internal/lower and the DP — a v2-only diagnostic such
+	// as WIRE-001 cannot be exercised through the v1 pipeline.
+	pipeline string
 }
 
 // positivePatchCase is a manifest entry of type positive_patch: a base sample
@@ -788,6 +796,7 @@ func loadNegativePatchCases(manifestPath string) ([]negativePatchCase, error) {
 			patches:         entry.Patches,
 			expectCodes:     entry.ExpectCodes,
 			expectNoPublish: entry.ExpectNoPublish,
+			pipeline:        entry.Pipeline,
 		})
 	}
 	return cases, nil
@@ -816,6 +825,7 @@ func runNegativePatchCase(tc negativePatchCase, templatesDir string) error {
 		TemplatesDir:   templatesDir,
 		BackendTarget:  "laravel",
 		FrontendTarget: "vue-tdesign",
+		Pipeline:       tc.pipeline,
 	})
 	if compileErr == nil {
 		return fmt.Errorf("negative case unexpectedly compiled")

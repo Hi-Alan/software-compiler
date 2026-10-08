@@ -1,0 +1,32 @@
+version: "0.2"
+extension: wire.x6
+
+# DP L4 wire cross-check cases (S3c). The v2 pipeline composes the wire
+# contract from the frontend faces and verifies it against the backend route
+# face (internal/projection/wire, WIRE-001). The base sample compiles clean;
+# each patch diverges one declaration and expects the cross-check to catch it.
+tests:
+  - id: wire.lookup_without_route
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      The referenced catalog loses its crud pattern (and with it the endpoint
+      and the API client), while the referencing entity's selector stays —
+      the wire cannot compose a lookup source any backend route serves. This
+      is the negative case for WIRE-001, the one shape-consistency check the
+      single-source derivation cannot absorb: frontend faces and the backend
+      face are separate declarations whose agreement is verified, not
+      assumed.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/0
+        value:
+          name: lookup
+          params:
+            display_field: name
+            sentinel_field: is_sentinel
+    expect_codes: [WIRE-001]
+    expect_no_publish: true

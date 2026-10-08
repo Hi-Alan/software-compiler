@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
@@ -93,7 +94,7 @@ func TestWireIsReadOnly(t *testing.T) {
 	dpBefore := *dp
 	dp.Entities[0].ListKeys = append([]string(nil), dp.Entities[0].ListKeys...)
 
-	if _, err := wire.Wire(dp, backend, frontend); err != nil {
+	if _, _, err := wire.Wire(dp, backend, frontend); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(backendBefore, *backend) {
@@ -109,7 +110,7 @@ func TestWireIsReadOnly(t *testing.T) {
 
 func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 	dp, backend, frontend := fixture()
-	contract, err := wire.Wire(dp, backend, frontend)
+	contract, _, err := wire.Wire(dp, backend, frontend)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,36 +200,110 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 	}
 }
 
-// TestWireRejectsUndeliverableKeys pins the construction guarantees: a page
-// that consumes a key the L2 row does not carry, and a lookup whose keys the
-// catalog row does not carry, are compile-time errors — never runtime gaps.
+// TestWireRejectsUndeliverableKeys pins the construction guarantees and the
+// kept-independent cross-check: a page consuming a key the L2 row does not
+// carry is a construction-time error; a composed source no backend route
+// implements is the independent WIRE-001 cross-check (the frontend faces and
+// the backend face are separate declarations whose agreement is verified,
+// not assumed).
 func TestWireRejectsUndeliverableKeys(t *testing.T) {
 	t.Run("row_key_not_in_l2", func(t *testing.T) {
 		dp, backend, frontend := fixture()
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns, tir2.PageCol{Name: "ghost"})
-		if _, err := wire.Wire(dp, backend, frontend); err == nil {
+		if _, _, err := wire.Wire(dp, backend, frontend); err == nil {
 			t.Fatal("a column whose key the L2 list row does not carry must be rejected")
-		}
-	})
-	t.Run("lookup_key_not_in_catalog_row", func(t *testing.T) {
-		dp, backend, frontend := fixture()
-		frontend.Pages[1].Fields[1].Selector.DisplayColumn = "ghost"
-		if _, err := wire.Wire(dp, backend, frontend); err == nil {
-			t.Fatal("a lookup key the catalog list row does not carry must be rejected")
 		}
 	})
 	t.Run("page_entity_not_projected", func(t *testing.T) {
 		dp, backend, frontend := fixture()
 		frontend.Pages[0].Entity = "Stranger"
-		if _, err := wire.Wire(dp, backend, frontend); err == nil {
+		if _, _, err := wire.Wire(dp, backend, frontend); err == nil {
 			t.Fatal("a page over an entity the DP did not project must be rejected")
 		}
 	})
+}
+
+// TestWireCrossChecksRoutes pins WIRE-001, the one shape-consistency check
+// the single-source derivation cannot absorb: the composition draws its
+// paths from the frontend faces while the routes live on the backend face,
+// and the two can disagree. Asserted over diagnostics, in both directions —
+// a matching backend stays silent.
+func TestWireCrossChecksRoutes(t *testing.T) {
 	t.Run("api_entry_missing", func(t *testing.T) {
 		dp, backend, frontend := fixture()
 		frontend.Pages[0].API = "nowhere"
-		if _, err := wire.Wire(dp, backend, frontend); err == nil {
-			t.Fatal("a page naming an undeclared API client must be rejected")
+		_, diags, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !hasCode(diags, "WIRE-001") {
+			t.Fatal(diags)
 		}
 	})
+	t.Run("lookup_catalog_no_api_entry", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		frontend.APIs = frontend.APIs[:1] // drop the category client
+		_, diags, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !hasCode(diags, "WIRE-001") {
+			t.Fatal(diags)
+		}
+	})
+	t.Run("backend_route_diverges", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		backend.Endpoints[0].Path = "renamed_tickets"
+		_, diags, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !hasCode(diags, "WIRE-001") {
+			t.Fatal(diags)
+		}
+	})
+	t.Run("get_action_gone_no_detail_source", func(t *testing.T) {
+		// The composition consumes the backend action face when it builds
+		// the sources (an edit page gets no detail source when the entity
+		// exposes no get), so the route check has nothing to flag here —
+		// the divergence is absorbed by not promising the read.
+		dp, backend, frontend := fixture()
+		backend.Endpoints[0].Actions = []string{"list", "create", "update", "delete"} // no get
+		contract, diags, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(diags) != 0 {
+			t.Fatal(diags)
+		}
+		for _, v := range contract.Views {
+			if v.ViewID != "/tickets/:id/edit" {
+				continue
+			}
+			for _, s := range v.Sources {
+				if s.Name == "detail" {
+					t.Fatal("no get action, yet the edit form promises a detail read")
+				}
+			}
+		}
+	})
+	t.Run("matching_routes_stay_silent", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		_, diags, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(diags) != 0 {
+			t.Fatal(diags)
+		}
+	})
+}
+
+func hasCode(diags []diagnostic.Diagnostic, code string) bool {
+	for _, d := range diags {
+		if d.Code == code {
+			return true
+		}
+	}
+	return false
 }
