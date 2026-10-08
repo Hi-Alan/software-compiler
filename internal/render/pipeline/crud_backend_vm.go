@@ -427,7 +427,7 @@ func toModel(r tir.Resource) modelVM {
 	return m
 }
 
-func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
+func toController(ep tir.Endpoint, res tir.Resource) (controllerVM, error) {
 	c := controllerVM{
 		Name:         ep.Resource + "Controller",
 		Model:        ep.Resource,
@@ -572,12 +572,16 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 		c.FieldMaps = append(c.FieldMaps, fieldMap{From: rel.Name, To: rel.FK})
 		mapped[rel.Name] = true
 	}
-	if len(ep.SearchFields) > 0 {
-		for _, sf := range ep.SearchFields {
-			if f, ok := findResField(res, sf); ok {
-				c.SearchFields = append(c.SearchFields, f.Column)
-			}
+	// A declared search column the response shape does not carry is a
+	// promise the generated controller never kept. It is reported, never
+	// dropped in silence (G4): the whitelist must either resolve or the
+	// build fails.
+	for _, sf := range ep.SearchFields {
+		f, ok := findResField(res, sf)
+		if !ok {
+			return c, fmt.Errorf("endpoint %s declares search field %q which the entity %q response shape does not carry", ep.Path, sf, ep.Resource)
 		}
+		c.SearchFields = append(c.SearchFields, f.Column)
 	}
 	if len(c.SearchFields) == 0 && c.SearchCol != "" {
 		c.SearchFields = []string{c.SearchCol}
@@ -585,7 +589,7 @@ func toController(ep tir.Endpoint, res tir.Resource) controllerVM {
 	c.HasSearch = len(c.SearchFields) > 0
 	c.FilterableMap = phpAssocMap(pairsOf(c.Columns))
 	c.SortableMap = phpAssocMap(pairsOf(c.Columns))
-	return c
+	return c, nil
 }
 
 // pairsOf flattens typed columns to logical=>physical pairs.

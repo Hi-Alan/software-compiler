@@ -90,7 +90,10 @@ func renderBackendCRUD(
 	vm.Controllers = nil
 	for _, ep := range backend.Endpoints {
 		res := resByName[ep.Resource]
-		ctrl := toController(ep, res)
+		ctrl, err := toController(ep, res)
+		if err != nil {
+			return err
+		}
 		only, err := reg.MapActionMethods(ep.Actions)
 		if err != nil {
 			return err
