@@ -1,10 +1,12 @@
 package lower
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -20,15 +22,19 @@ var compositeTypes = map[string]bool{
 // resource endpoint per entity; the shape is whatever CapIR carries). The
 // validation set is the form_request carrier; the rest are the controller /
 // routes / policy / current_subject / soft_delete carriers.
-func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) []tir2.Endpoint {
+func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) ([]tir2.Endpoint, error) {
 	out := make([]tir2.Endpoint, 0, len(ec.Endpoints))
 	for _, ep := range ec.Endpoints {
-		out = append(out, l.lowerOneEndpoint(ec, in, ep, authz))
+		one, err := l.lowerOneEndpoint(ec, in, ep, authz, l.dp[ec.Entity])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, one)
 	}
-	return out
+	return out, nil
 }
 
-func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz) tir2.Endpoint {
+func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz, dp *projection.EntityProjection) (tir2.Endpoint, error) {
 	out := tir2.Endpoint{
 		Resource:    ep.Resource,
 		Style:       ep.Style,
@@ -92,18 +98,31 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 		}
 	}
 
-	// v1 equivalence (S3-0 §7.3 分页 envelope row): every list action serves a
-	// paginated envelope. Declared caps ride along; undeclared ones are the
-	// target vocabulary's defaults.
+	// The request surface and the pagination envelope come from the DP's L3
+	// ruling (S3c): the whitelists and the caps are derived once by the
+	// projection pass and copied here — the lowering never re-derives them.
+	// A list action without a DP request surface is a pipeline ordering bug,
+	// reported, never silently filled from the schema.
 	for _, a := range ep.Actions {
-		if a == "list" {
-			out.Pagination = &tir2.Pagination{
-				Mode:        "page",
-				DefaultSize: ec.DefaultPageSize,
-				MaxSize:     ec.MaxPageSize,
-			}
-			break
+		if a != "list" {
+			continue
 		}
+		if dp == nil || dp.Pagination == nil {
+			return tir2.Endpoint{}, fmt.Errorf("lower: endpoint %s serves list but entity %q has no data-projection request surface", ep.Path, ec.Entity)
+		}
+		out.Requests = &tir2.RequestSurface{
+			FilterKeys: append([]string(nil), dp.FilterKeys...),
+			QueryKeys:  append([]string(nil), dp.QueryKeys...),
+			Sortable:   append([]string(nil), dp.Sortable...),
+			SearchKeys: append([]string(nil), dp.SearchKeys...),
+		}
+		out.Pagination = &tir2.Pagination{
+			Mode:          dp.Pagination.Mode,
+			DefaultSize:   dp.Pagination.DefaultSize,
+			MaxSize:       dp.Pagination.MaxSize,
+			StableSortKey: dp.Pagination.StableSortKey,
+		}
+		break
 	}
 	// Independent transition routes (v1 shape: POST {path}/{param}/transitions/
 	// {action}); the machine is the entity's Backend.Transitions entry. The
@@ -134,7 +153,7 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 			Field:   perm.OwnershipField,
 		})
 	}
-	return out
+	return out, nil
 }
 
 // withoutCropped drops the cropped field names from a search whitelist.

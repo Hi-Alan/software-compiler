@@ -30,10 +30,14 @@ const Version = "0.1"
 // D2 judgment has one home, while the emitted YAML stays a statement about what
 // was derived rather than a copy of the inputs it was derived from.
 type Projection struct {
-	Requests []RequestProjection `yaml:"requests,omitempty"`
-	Version  string              `yaml:"version"`
-	Entities []EntityProjection  `yaml:"entities,omitempty"`
-	Views    []ProjectedView     `yaml:"views"`
+	Version  string             `yaml:"version"`
+	Entities []EntityProjection `yaml:"entities,omitempty"`
+	Views    []ProjectedView    `yaml:"views"`
+	// Wire is the L4 wire contract (DP's last layer). It is filled after
+	// Lower by internal/projection/wire and serialized into this document's
+	// `wire` section; within the projection package it stays nil so L1–L3
+	// never depend on the wire layer (00-decisions §2).
+	Wire any `yaml:"wire,omitempty"`
 
 	authorization Authorization
 }

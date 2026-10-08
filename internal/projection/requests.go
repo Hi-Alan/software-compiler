@@ -8,27 +8,17 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
-// RequestProjection is L3: request capabilities, independent of response keys.
-// QueryKeys name portable intents; a target spells its transport vocabulary.
-type RequestProjection struct {
-	Entity     string             `yaml:"entity"`
-	FilterKeys []string           `yaml:"filter_keys,omitempty"`
-	QueryKeys  []string           `yaml:"query_keys,omitempty"`
-	Sortable   []string           `yaml:"sortable,omitempty"`
-	SearchKeys []string           `yaml:"search_keys,omitempty"`
-	Pagination *RequestPagination `yaml:"pagination,omitempty"`
-}
-
-type RequestPagination struct {
-	Mode          string `yaml:"mode"`
-	DefaultSize   int64  `yaml:"default_size"`
-	MaxSize       int64  `yaml:"max_size"`
-	StableSortKey string `yaml:"stable_sort_key,omitempty"`
-}
-
-// DeriveRequests derives query whitelists from explicit capabilities and the
-// input contract. Unknown declared fields are diagnostics, never dropped. It
+// DeriveRequests derives L3, the request surface, onto each entity's L2
+// projection: the filter / sort / search / pagination whitelists, from the
+// entity's declared query intents and its capability input contract.
+//
+// Unknown declared fields are diagnostics, never dropped (the G4 rule). It
 // neither builds nor expands response shapes, and requires no backend TIR.
+//
+// The pagination baseline (page mode, default 20, max 100) is the crud
+// pattern's declared baseline (patterns/registry/search.yaml pagination
+// note); no pattern projects capir.DefaultPageSize yet, so an undeclared cap
+// falls back to that baseline and a declared one wins.
 func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnostic {
 	if cap == nil || cap.InputContract == nil || proj == nil {
 		return []diagnostic.Diagnostic{{Code: "WIRE-007", Severity: diagnostic.SeverityError, Message: "request projection requires a capability input contract and DP"}}
@@ -38,7 +28,6 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 		e := &cap.InputContract.Entities[i]
 		inputs[e.Entity] = e
 	}
-	var result []RequestProjection
 	var diags []diagnostic.Diagnostic
 	for _, ec := range cap.Entities {
 		in := inputs[ec.Entity]
@@ -67,19 +56,20 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 			f := fields[name]
 			return f != nil && !crop[name] && !f.WriteOnly && !f.Sensitive && f.Computed == ""
 		}
-		rp := RequestProjection{Entity: ec.Entity, QueryKeys: []string{"filter", "page", "page_size", "search", "sort", "sort_dir"}, Pagination: &RequestPagination{Mode: "page", DefaultSize: 20, MaxSize: 100}}
+		rp := RequestPagination{Mode: "page", DefaultSize: 20, MaxSize: 100}
 		if ec.DefaultPageSize > 0 {
-			rp.Pagination.DefaultSize = ec.DefaultPageSize
+			rp.DefaultSize = ec.DefaultPageSize
 		}
 		if ec.MaxPageSize > 0 {
-			rp.Pagination.MaxSize = ec.MaxPageSize
+			rp.MaxSize = ec.MaxPageSize
 		}
+		queryKeys := []string{"filter", "page", "page_size", "search", "sort", "sort_dir"}
 		if ec.CursorSupport {
-			rp.Pagination.Mode = "cursor"
-			rp.Pagination.StableSortKey = ec.StableSortColumn
-			rp.QueryKeys = []string{"cursor", "filter", "page_size", "search", "sort", "sort_dir"}
+			rp.Mode = "cursor"
+			rp.StableSortKey = ec.StableSortColumn
+			queryKeys = []string{"cursor", "filter", "page_size", "search", "sort", "sort_dir"}
 		}
-		if rp.Pagination.DefaultSize > rp.Pagination.MaxSize {
+		if rp.DefaultSize > rp.MaxSize {
 			diags = append(diags, requestError(ec.Entity, "default page size exceeds maximum"))
 		}
 		if ec.CursorSupport && (ec.StableSortColumn == "" || (ec.StableSortColumn != "id" && !eligible(ec.StableSortColumn))) {
@@ -96,15 +86,17 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 				declaredSearch = append(declaredSearch, page.Search)
 			}
 		}
+		var searchKeys []string
 		for _, name := range declaredSearch {
 			if fields[name] == nil {
 				diags = append(diags, requestError(ec.Entity, fmt.Sprintf("declared search field %q does not exist", name)))
 				continue
 			}
 			if eligible(name) {
-				rp.SearchKeys = append(rp.SearchKeys, name)
+				searchKeys = append(searchKeys, name)
 			}
 		}
+		var filterKeys, sortable []string
 		explicit := false
 		for _, intent := range ec.QueryIntents {
 			if intent == "filterable" || intent == "sortable" || intent == "searchable" {
@@ -112,10 +104,12 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 			}
 		}
 		if explicit {
-			rp.FilterKeys = append([]string(nil), rp.SearchKeys...)
-			rp.Sortable = append([]string(nil), rp.SearchKeys...)
+			filterKeys = append([]string(nil), searchKeys...)
+			sortable = append([]string(nil), searchKeys...)
 		} else {
-			// v1 cap baseline: validated form/managed keys, not arbitrary schema keys.
+			// v1 cap baseline: validated form/managed keys, not arbitrary
+			// schema keys — the approved explicit baseline, never a
+			// full-model fallback.
 			baseline := map[string]bool{}
 			for _, name := range in.FormFields {
 				baseline[name] = true
@@ -127,20 +121,25 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 			}
 			for name := range baseline {
 				if eligible(name) {
-					rp.FilterKeys = append(rp.FilterKeys, name)
-					rp.Sortable = append(rp.Sortable, name)
+					filterKeys = append(filterKeys, name)
+					sortable = append(sortable, name)
 				}
 			}
-			rp.FilterKeys = append(rp.FilterKeys, "created_at", "updated_at")
-			rp.Sortable = append(rp.Sortable, "created_at", "updated_at")
+			filterKeys = append(filterKeys, "created_at", "updated_at")
+			sortable = append(sortable, "created_at", "updated_at")
 		}
-		rp.SearchKeys = uniqueSorted(rp.SearchKeys)
-		rp.FilterKeys = uniqueSorted(rp.FilterKeys)
-		rp.Sortable = uniqueSorted(rp.Sortable)
-		result = append(result, rp)
+		// Fill the entity's L3 fields. The request surface derives for every
+		// entity that serves a list action — schema-emitting or not (a
+		// read-only endpoint has a request surface even with no local
+		// schema), so an absent entry is created here with an empty key set
+		// rather than treated as an ordering bug.
+		ep := proj.ensureEntity(ec.Entity)
+		ep.FilterKeys = uniqueSorted(filterKeys)
+		ep.Sortable = uniqueSorted(sortable)
+		ep.SearchKeys = uniqueSorted(searchKeys)
+		ep.QueryKeys = queryKeys
+		ep.Pagination = &rp
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].Entity < result[j].Entity })
-	proj.Requests = result
 	return diags
 }
 
@@ -156,6 +155,7 @@ func uniqueSorted(in []string) []string {
 	sort.Strings(out)
 	return out
 }
+
 func requestError(entity, message string) diagnostic.Diagnostic {
 	return diagnostic.Diagnostic{Code: "WIRE-007", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("entity %s: %s", entity, message)}
 }

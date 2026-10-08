@@ -47,14 +47,20 @@ type Endpoint struct {
 	// lowering from CapIR SentinelField/DisplayField.
 	SentinelColumn  string `yaml:"sentinel_column,omitempty"`
 	ProtectedColumn string `yaml:"protected_column,omitempty"`
+	// Requests is the L3 request surface DP derived for this endpoint's list
+	// action (S3c): the filter / sort / search key whitelists and the portable
+	// query keys. The whitelists are DP's ruling — the target narrows its
+	// transport to them and must never widen them; the envelope spelling
+	// (which query parameter means what) stays Renderer-side. Source: DP L3
+	// via the lowering (the projection document's entities section carries
+	// the same facts).
+	Requests *RequestSurface `yaml:"requests,omitempty"`
 	// Pagination is the list-request envelope shape the server produces.
-	// Mode is a closed set whose only live value this batch is "page" (v1
-	// equivalence: the list handler always paginates); "cursor" lands with
-	// the batch that wires CapIR CursorSupport (no producer exists yet, so
-	// declaring it now would be a dead enum value). DefaultSize/MaxSize come
-	// from CapIR's declared caps when present; the wire key names (page /
-	// per_page / data in the v1 target) are HTTP lexicon and stay
-	// target-declared (S3b), never carried here.
+	// Mode is a closed set whose live values are "page" and "cursor"; the
+	// caps and the cursor's stable sort key ride from DP L3 (a declared
+	// CapIR cap wins, an undeclared one falls back to the crud baseline
+	// 20/100). The wire key names (page / per_page / data in the v1 target)
+	// are HTTP lexicon and stay target-declared (S3b), never carried here.
 	Pagination *Pagination `yaml:"pagination,omitempty"`
 	// Transitions marks the lifecycle transition routes this endpoint carries
 	// (v1 shape: an independent POST …/transitions/{action}); the machine
@@ -291,13 +297,29 @@ type ActionGrant struct {
 	Scope  string `yaml:"scope"`
 }
 
+// RequestSurface is the L3 request contract riding one endpoint's list
+// action (S3c): the closed key whitelists the DP derived from the entity's
+// query intents and its capability input contract. QueryKeys name the
+// portable query intents; the target's transport spelling stays
+// Renderer-side. The sets are DP's ruling — the target narrows to them.
+type RequestSurface struct {
+	FilterKeys []string `yaml:"filter_keys,omitempty"`
+	QueryKeys  []string `yaml:"query_keys,omitempty"`
+	Sortable   []string `yaml:"sortable,omitempty"`
+	SearchKeys []string `yaml:"search_keys,omitempty"`
+}
+
 // Pagination is the list envelope shape (S3-0 §7.3 分页 envelope row). The
 // mode closed set's live values, producers and registration state are covered
 // in the type comment on Endpoint.Pagination.
 type Pagination struct {
 	Mode string `yaml:"mode"`
-	// DefaultSize / MaxSize are the CapIR-declared caps, when declared.
-	// Undeclared caps are the target vocabulary's defaults (v1 target: 20/100).
+	// DefaultSize / MaxSize are the effective caps from DP L3: a declared
+	// CapIR cap wins, an undeclared one falls back to the crud baseline
+	// (20/100) the DP applies.
 	DefaultSize int64 `yaml:"default_size,omitempty"`
 	MaxSize     int64 `yaml:"max_size,omitempty"`
+	// StableSortKey names the stable sort key cursor mode requires (DP L3;
+	// empty in page mode).
+	StableSortKey string `yaml:"stable_sort_key,omitempty"`
 }

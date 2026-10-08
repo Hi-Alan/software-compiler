@@ -2,6 +2,7 @@ package lower
 
 import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 	"gopkg.in/yaml.v3"
 	"reflect"
@@ -64,7 +65,17 @@ func TestAddressExpansionAndAuthorization(t *testing.T) {
 	ec := &capir.EntityCapabilities{Entity: "Place"}
 	in := &capir.EntityInput{Fields: []capir.InputField{f}, FormFields: []string{"address"}}
 	l.cap = cap
-	shape := l.readShape(ec, in, map[string]bool{"address": true}, &entityAuthz{})
+	// The DP entry mirrors the trim the test applies: the address key set is
+	// cropped, so the DP's key list carries only the frame keys.
+	dp := &projection.EntityProjection{
+		ListKeys:    []string{"id", "created_at", "updated_at"},
+		GetKeys:     []string{"id", "created_at", "updated_at"},
+		AuthTrimmed: []string{"address"},
+	}
+	shape, err := l.readShape(ec, in, map[string]bool{"address": true}, &entityAuthz{}, dp)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, k := range shape.ListKeys {
 		if strings.HasPrefix(k.Name, "address_") {
 			t.Fatal("authorization-cropped address leaked")
@@ -129,8 +140,20 @@ func TestCompositeHiddenNeverLeaksExpandedKeys(t *testing.T) {
 			if tier == "cropped" {
 				auth.Cropped["price"] = true
 			}
-			l := &lowering{cap: &capir.Document{}}
-			entity := l.lowerEntity(&capir.EntityCapabilities{Entity: "Item"}, &capir.EntityInput{Fields: []capir.InputField{f}, FormFields: []string{"price"}}, auth)
+			l := &lowering{
+				cap: &capir.Document{},
+				dp: map[string]*projection.EntityProjection{
+					"Item": {
+						ListKeys:    []string{"id", "created_at", "updated_at"},
+						GetKeys:     []string{"id", "created_at", "updated_at"},
+						AuthTrimmed: []string{"price"},
+					},
+				},
+			}
+			entity, err := l.lowerEntity(&capir.EntityCapabilities{Entity: "Item"}, &capir.EntityInput{Fields: []capir.InputField{f}, FormFields: []string{"price"}}, auth)
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, set := range [][]tir2.ReadKey{entity.ReadShape.ListKeys, entity.ReadShape.GetKeys} {
 				for _, k := range set {
 					if strings.HasPrefix(k.Name, "price") {

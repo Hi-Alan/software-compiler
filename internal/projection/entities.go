@@ -63,6 +63,24 @@ type EntityProjection struct {
 	GetKeys             []string             `yaml:"get_keys"`
 	AuthTrimmed         []string             `yaml:"auth_trimmed,omitempty"`
 	FieldAuthorizations []FieldAuthorization `yaml:"field_authorizations,omitempty"`
+
+	// L3: the request surface (S3c). The entities section carries L2 and L3
+	// together — 00-decisions §2: "entities (L2, 含 L3)". QueryKeys name
+	// portable intents; a target spells its transport vocabulary.
+	FilterKeys []string           `yaml:"filter_keys,omitempty"`
+	QueryKeys  []string           `yaml:"query_keys,omitempty"`
+	Sortable   []string           `yaml:"sortable,omitempty"`
+	SearchKeys []string           `yaml:"search_keys,omitempty"`
+	Pagination *RequestPagination `yaml:"pagination,omitempty"`
+}
+
+// RequestPagination is the L3 pagination contract: the mode closed set
+// (page | cursor), the caps, and the stable sort key cursor mode requires.
+type RequestPagination struct {
+	Mode          string `yaml:"mode"`
+	DefaultSize   int64  `yaml:"default_size"`
+	MaxSize       int64  `yaml:"max_size"`
+	StableSortKey string `yaml:"stable_sort_key,omitempty"`
 }
 
 // RestrictedFields applies D1's three-way classification to one entity's

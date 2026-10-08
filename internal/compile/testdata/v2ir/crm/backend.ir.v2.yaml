@@ -195,8 +195,34 @@ endpoints:
                   values:
                     - normal
                     - vip
+      requests:
+        filter_keys:
+            - created_at
+            - level
+            - name
+            - phone
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - level
+            - name
+            - phone
+            - updated_at
+        search_keys:
+            - level
+            - name
+            - phone
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Contact
       style: rest_resource
       path: contacts
@@ -244,8 +270,33 @@ endpoints:
                 - kind: exists
                   table: customers
                   column: id
+      requests:
+        filter_keys:
+            - created_at
+            - customer
+            - email
+            - name
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - customer
+            - email
+            - name
+            - updated_at
+        search_keys:
+            - email
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
 relations:
     - name: contacts
       from: Customer
@@ -261,6 +312,4 @@ relations:
       strength: lookup
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4

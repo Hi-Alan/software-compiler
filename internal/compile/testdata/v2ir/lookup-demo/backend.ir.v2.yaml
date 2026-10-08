@@ -197,8 +197,32 @@ endpoints:
               constraints: []
       sentinel_column: is_sentinel
       protected_column: name
+      requests:
+        filter_keys:
+            - created_at
+            - is_sentinel
+            - name
+            - sort_order
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - is_sentinel
+            - name
+            - sort_order
+            - updated_at
+        search_keys:
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Ticket
       style: rest_resource
       path: tickets
@@ -258,8 +282,33 @@ endpoints:
                   column: is_sentinel
                   depends_on: category
                   when: sentinel
+      requests:
+        filter_keys:
+            - category
+            - category_other
+            - created_at
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - category
+            - category_other
+            - created_at
+            - title
+            - updated_at
+        search_keys:
+            - category_other
+            - title
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
 relations:
     - name: tickets
       from: ComplaintCategory
@@ -275,6 +324,4 @@ relations:
       strength: lookup
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4

@@ -1,24 +1,36 @@
 package projection
 
 import (
-	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"reflect"
 	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
 func requestFixture() *capir.Document {
-	return &capir.Document{InputContract: &capir.InputContract{Entities: []capir.EntityInput{{Entity: "Customer", FormFields: []string{"name", "secret"}, Fields: []capir.InputField{{Name: "name", Type: "string"}, {Name: "secret", Type: "string", WriteOnly: true}, {Name: "unused", Type: "string"}}}}}, Entities: []capir.EntityCapabilities{{Entity: "Customer", Endpoints: []capir.EndpointCap{{Actions: []string{"list"}}}, Pages: []capir.PageCap{{Kind: "list", Search: "name"}}}}}
+	return &capir.Document{InputContract: &capir.InputContract{Entities: []capir.EntityInput{{Entity: "Customer", FormFields: []string{"name", "secret"}, Fields: []capir.InputField{{Name: "name", Type: "string"}, {Name: "secret", Type: "string", WriteOnly: true}, {Name: "unused", Type: "string"}}}}}, Entities: []capir.EntityCapabilities{{Entity: "Customer", EmitSchema: true, Endpoints: []capir.EndpointCap{{Actions: []string{"list"}}}, Pages: []capir.PageCap{{Kind: "list", Search: "name"}}}}}
 }
 
 func TestRequestsDoNotFallBackToFullSchema(t *testing.T) {
 	cap := requestFixture()
-	dp := NewProjection(Authorization{})
-	if d := DeriveRequests(cap, dp); len(d) != 0 {
-		t.Fatal(d)
+	dp, diags := DeriveV2(cap)
+	if len(diags) != 0 {
+		t.Fatal(diags)
 	}
-	req := dp.Requests[0]
+	req := dp.entity("Customer")
+	if req == nil {
+		t.Fatal("entity missing from L2")
+	}
 	if !reflect.DeepEqual(req.FilterKeys, []string{"created_at", "name", "updated_at"}) {
 		t.Fatal(req.FilterKeys)
+	}
+	// The L2 baseline read contract: id, the resolvable form fields, the
+	// timestamps. secret is write_only — trimmed, never carried.
+	if !reflect.DeepEqual(req.ListKeys, []string{"id", "name", "created_at", "updated_at"}) {
+		t.Fatal(req.ListKeys)
+	}
+	if !reflect.DeepEqual(req.AuthTrimmed, []string{"secret"}) {
+		t.Fatal(req.AuthTrimmed)
 	}
 	if req.Pagination.DefaultSize != 20 || req.Pagination.MaxSize != 100 {
 		t.Fatal(req.Pagination)
@@ -27,8 +39,8 @@ func TestRequestsDoNotFallBackToFullSchema(t *testing.T) {
 	if d := DeriveRequests(cap, dp); len(d) != 0 {
 		t.Fatal(d)
 	}
-	if !reflect.DeepEqual(dp.Requests[0].Sortable, []string{"name"}) {
-		t.Fatal(dp.Requests[0].Sortable)
+	if !reflect.DeepEqual(dp.entity("Customer").Sortable, []string{"name"}) {
+		t.Fatal(dp.entity("Customer").Sortable)
 	}
 }
 
@@ -46,7 +58,8 @@ func TestRequestsNegativePatches(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := requestFixture()
 			tc.patch(c)
-			d := DeriveRequests(c, NewProjection(Authorization{}))
+			dp, _ := DeriveV2(c)
+			d := DeriveRequests(c, dp)
 			if len(d) == 0 || d[0].Code != "WIRE-007" {
 				t.Fatal(d)
 			}

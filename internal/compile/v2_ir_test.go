@@ -73,8 +73,10 @@ func TestV2IRGolden(t *testing.T) {
 
 			// Explicit pending, locked outside the YAML so the contract is
 			// visible in the test itself: the DP stages and the PS overlays
-			// are not wired into v2 yet.
-			for _, pending := range []string{"dp:l1", "dp:l2", "dp:l3", "dp:l4", "ps:overlay", "ps:interaction"} {
+			// that are not wired into v2 yet. dp:l2/dp:l3 are consumed since
+			// S3c (the DP derives before Lower and the lowering joins it);
+			// dp:l1 and dp:l4 remain pending.
+			for _, pending := range []string{"dp:l1", "dp:l4", "ps:overlay", "ps:interaction"} {
 				if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
 					t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
 				}

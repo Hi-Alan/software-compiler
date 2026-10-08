@@ -1448,8 +1448,31 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+      requests:
+        filter_keys:
+            - code
+            - created_at
+            - name
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - code
+            - created_at
+            - name
+            - updated_at
+        search_keys:
+            - code
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Partner
       style: rest_resource
       path: partners
@@ -1538,8 +1561,42 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+      requests:
+        filter_keys:
+            - code
+            - created_at
+            - level
+            - name
+            - phone
+            - region
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - code
+            - created_at
+            - level
+            - name
+            - phone
+            - region
+            - tenant
+            - updated_at
+        search_keys:
+            - code
+            - level
+            - name
+            - phone
+            - region
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -1623,8 +1680,40 @@ endpoints:
                 - kind: exists
                   table: partners
                   column: id
+      requests:
+        filter_keys:
+            - created_at
+            - email
+            - is_primary
+            - name
+            - partner
+            - phone
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - email
+            - is_primary
+            - name
+            - partner
+            - phone
+            - tenant
+            - updated_at
+        search_keys:
+            - email
+            - name
+            - phone
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -1672,8 +1761,30 @@ endpoints:
               constraints: []
       sentinel_column: is_sentinel
       protected_column: name
+      requests:
+        filter_keys:
+            - created_at
+            - name
+            - sort_order
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - name
+            - sort_order
+            - updated_at
+        search_keys:
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Product
       style: rest_resource
       path: products
@@ -1744,8 +1855,38 @@ endpoints:
                   values:
                     - active
                     - discontinued
+      requests:
+        filter_keys:
+            - category
+            - created_at
+            - name
+            - sku
+            - status
+            - unit_price_cents
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - category
+            - created_at
+            - name
+            - sku
+            - status
+            - unit_price_cents
+            - updated_at
+        search_keys:
+            - name
+            - sku
+            - status
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Quotation
       style: rest_resource
       path: quotations
@@ -1855,8 +1996,37 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - created_at
+            - owner
+            - partner
+            - quote_no
+            - state
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - owner
+            - partner
+            - quote_no
+            - state
+            - tenant
+            - updated_at
+        search_keys:
+            - quote_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -1992,8 +2162,34 @@ endpoints:
             tenant: int
             unit_price_cents: int
           message: 单价不能为负
+      requests:
+        filter_keys:
+            - created_at
+            - product
+            - qty
+            - quotation
+            - tenant
+            - unit_price_cents
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - product
+            - qty
+            - quotation
+            - tenant
+            - unit_price_cents
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -2202,8 +2398,39 @@ endpoints:
               actions:
                 - action: read
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - created_at
+            - order_no
+            - owner
+            - partner
+            - source_quote
+            - state
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - order_no
+            - owner
+            - partner
+            - source_quote
+            - state
+            - tenant
+            - updated_at
+        search_keys:
+            - order_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -2338,8 +2565,34 @@ endpoints:
             tenant: int
             unit_price_cents: int
           message: 单价不能为负
+      requests:
+        filter_keys:
+            - created_at
+            - product
+            - qty
+            - sales_order
+            - tenant
+            - unit_price_cents
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - product
+            - qty
+            - sales_order
+            - tenant
+            - unit_price_cents
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -2472,8 +2725,43 @@ endpoints:
                   scope: all_within_tenant
                 - action: ship
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - carrier
+            - created_at
+            - delivery_no
+            - owner
+            - partner
+            - sales_order
+            - state
+            - tenant
+            - tracking_no
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - carrier
+            - created_at
+            - delivery_no
+            - owner
+            - partner
+            - sales_order
+            - state
+            - tenant
+            - tracking_no
+            - updated_at
+        search_keys:
+            - delivery_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -2571,8 +2859,32 @@ endpoints:
             shipped_qty: int
             tenant: int
           message: 发货数量必须大于零
+      requests:
+        filter_keys:
+            - created_at
+            - delivery_order
+            - product
+            - shipped_qty
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - delivery_order
+            - product
+            - shipped_qty
+            - tenant
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -2715,8 +3027,43 @@ endpoints:
                   scope: all_within_tenant
                 - action: read
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - amount_cents
+            - created_at
+            - operator
+            - partner
+            - payment_method
+            - receipt_no
+            - sales_order
+            - state
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - amount_cents
+            - created_at
+            - operator
+            - partner
+            - payment_method
+            - receipt_no
+            - sales_order
+            - state
+            - tenant
+            - updated_at
+        search_keys:
+            - receipt_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -2814,8 +3161,32 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - balance_cents
+            - created_at
+            - credit_limit_cents
+            - partner
+            - tenant
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - balance_cents
+            - created_at
+            - credit_limit_cents
+            - partner
+            - tenant
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       partition:
         partition_fields:
             - tenant
@@ -3216,7 +3587,5 @@ transitions:
           action: complete
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4
     - ownership:required-owner-decision

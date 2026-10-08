@@ -3,13 +3,17 @@
 // (internal/tir2). It is the sc-mini lowering design re-grounded on the parent
 // project's input contract (S3-0 report §7.1.2): where v1's internal/pass
 // lower reads the Business IR directly, this package reads only the CapIR
-// document. The hard architectural gate (task S3a constraint 3, S3a-0 §2.1
-// decision B) is that this package must never depend on internal/bir or
-// internal/projection/wire; the v2 goldens and `go list -deps` verify it.
+// document and the Data Projection (S3c: the DP's L2 read contracts and L3
+// request surfaces are derived once, by internal/projection, and consumed
+// here — the lowering re-derives neither). The hard architectural gate (task
+// S3a constraint 3, S3a-0 §2.1 decision B) is that this package must never
+// depend on internal/bir or internal/projection/wire; the v2 goldens and
+// `go list -deps` verify it.
 //
-// Inputs (task S3a constraint 3): capir.Document only, for this batch. The DP
-// (L1–L3) and PS inputs join in later batches; their absence is registered as
-// explicit pending entries on the produced IR, never as silent omission.
+// Inputs (task S3a constraint 3, extended by S3c): the capir.Document plus
+// the derived Data Projection. The DP's L1 write projections and L4 wire
+// contract join in later batches; their absence is registered as explicit
+// pending entries on the produced IR, never as silent omission.
 //
 // Physical names: table / column / FK names are derived here from the
 // cross-target naming conventions (internal/naming) — the same conventions v1's
@@ -34,6 +38,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -57,22 +62,28 @@ var batchPatterns = map[string]bool{
 	"multi-company":  true,
 }
 
-// Lower turns one CapIR document into the v2 backend and frontend Target IRs.
-// The document must carry its input contract (capir.Document.InputContract);
-// the v2 pipeline builds it before lowering, and a missing contract is an
-// error rather than a silent re-derivation — the contract is the only
-// sanctioned field/relation source (S3-0 §7.1.2).
-func Lower(cap *capir.Document) (*tir2.Backend, *tir2.Frontend, error) {
+// Lower turns one CapIR document plus its Data Projection into the v2 backend
+// and frontend Target IRs. The document must carry its input contract
+// (capir.Document.InputContract) and the caller must have derived the DP
+// (projection.DeriveV2) — the DP is the single source of the read key sets
+// (L2) and the request surfaces (L3), and a missing projection is an error
+// rather than a silent re-derivation: two derivations of one contract are how
+// the shape and the request surface drift apart (S3c).
+func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *tir2.Frontend, error) {
 	if cap == nil {
 		return nil, nil, fmt.Errorf("lower: capability IR is required")
 	}
 	if cap.InputContract == nil {
 		return nil, nil, fmt.Errorf("lower: capability IR carries no input contract; the v2 pipeline must build it (pass.BuildInputContract) before lowering")
 	}
+	if proj == nil {
+		return nil, nil, fmt.Errorf("lower: the data projection is required; the v2 pipeline must derive it (projection.DeriveV2) before lowering")
+	}
 
 	l := &lowering{
 		cap:    cap,
 		byName: contractByName(cap.InputContract),
+		dp:     dpByName(proj),
 		authz:  map[string]*entityAuthz{},
 		pend:   map[string]bool{},
 	}
@@ -106,9 +117,17 @@ func Lower(cap *capir.Document) (*tir2.Backend, *tir2.Frontend, error) {
 		l.authz[ec.Entity] = authz
 		l.collectPending(ec)
 		if ec.EmitSchema {
-			backend.Entities = append(backend.Entities, l.lowerEntity(ec, in, authz))
+			entity, err := l.lowerEntity(ec, in, authz)
+			if err != nil {
+				return nil, nil, err
+			}
+			backend.Entities = append(backend.Entities, entity)
 		}
-		backend.Endpoints = append(backend.Endpoints, l.lowerEndpoint(ec, in, authz)...)
+		endpoints, err := l.lowerEndpoint(ec, in, authz)
+		if err != nil {
+			return nil, nil, err
+		}
+		backend.Endpoints = append(backend.Endpoints, endpoints...)
 		l.lowerRelations(ec, in)
 		if lc := ec.Lifecycle; lc != nil {
 			backend.Transitions = append(backend.Transitions, lowerTransition(ec.Entity, lc))
@@ -135,12 +154,25 @@ type lowering struct {
 	cap       *capir.Document
 	byName    map[string]*capir.EntityInput
 	relations []tir2.Relation
+	// dp indexes the Data Projection's per-entity entries (S3c): the L2 read
+	// key sets the read shape joins against and the L3 request surfaces the
+	// endpoints carry. Never nil — Lower rejects a missing projection.
+	dp map[string]*projection.EntityProjection
 	// authz holds one classification per entity (S3a-3), keyed by entity
 	// name; endpoint and page lowering read the same classification so the
 	// read shape, the pages and the write contract cannot disagree about
 	// which fields are cropped.
 	authz map[string]*entityAuthz
 	pend  map[string]bool
+}
+
+// dpByName indexes the DP's entity entries by entity name.
+func dpByName(proj *projection.Projection) map[string]*projection.EntityProjection {
+	out := make(map[string]*projection.EntityProjection, len(proj.Entities))
+	for i := range proj.Entities {
+		out[proj.Entities[i].Entity] = &proj.Entities[i]
+	}
+	return out
 }
 
 // entityAuthz is one entity's authorization classification (S3a-3):
@@ -271,12 +303,10 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 	if mc := ec.MultiCompany; mc != nil && mc.CrossPartition != "" && mc.CrossPartition != "none" {
 		l.pend["multi-company:cross_partition"] = true
 	}
-	// DP stages this batch does not consume: L1 write projections / L2
-	// read shapes (read shape derives from the contract instead) / L3
-	// request limiting / L4 wire.
+	// DP stages this batch does not consume: L1 write projections (the write
+	// contracts still lower from the input contract, S3a-1) and L4 wire
+	// (lands with the WireContract batch). L2 and L3 are consumed since S3c.
 	l.pend["dp:l1"] = true
-	l.pend["dp:l2"] = true
-	l.pend["dp:l3"] = true
 	l.pend["dp:l4"] = true
 }
 

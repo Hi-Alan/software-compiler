@@ -656,8 +656,6 @@ apis:
       base: /api/order_lines
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4
     - ownership:required-owner-decision
     - ps:interaction

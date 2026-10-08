@@ -1208,8 +1208,40 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+      requests:
+        filter_keys:
+            - code
+            - created_at
+            - level
+            - name
+            - phone
+            - region
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - code
+            - created_at
+            - level
+            - name
+            - phone
+            - region
+            - updated_at
+        search_keys:
+            - code
+            - level
+            - name
+            - phone
+            - region
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Linkman
       style: rest_resource
       path: linkmans
@@ -1252,8 +1284,32 @@ endpoints:
                 - kind: exists
                   table: partners
                   column: id
+      requests:
+        filter_keys:
+            - created_at
+            - is_primary
+            - name
+            - partner
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - is_primary
+            - name
+            - partner
+            - updated_at
+        search_keys:
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: ProductCategory
       style: rest_resource
       path: product_categories
@@ -1306,8 +1362,34 @@ endpoints:
                   column: id
       sentinel_column: is_sentinel
       protected_column: name
+      requests:
+        filter_keys:
+            - created_at
+            - is_sentinel
+            - name
+            - parent
+            - sort_order
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - is_sentinel
+            - name
+            - parent
+            - sort_order
+            - updated_at
+        search_keys:
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Product
       style: rest_resource
       path: products
@@ -1390,8 +1472,38 @@ endpoints:
             sku: string
             status: string
           message: 价格必须大于零
+      requests:
+        filter_keys:
+            - category
+            - created_at
+            - name
+            - price
+            - sku
+            - status
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - category
+            - created_at
+            - name
+            - price
+            - sku
+            - status
+            - updated_at
+        search_keys:
+            - name
+            - sku
+            - status
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Lead
       style: rest_resource
       path: leads
@@ -1529,8 +1641,44 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - company
+            - contact
+            - created_at
+            - owner
+            - partner
+            - phone
+            - source
+            - state
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - company
+            - contact
+            - created_at
+            - owner
+            - partner
+            - phone
+            - source
+            - state
+            - updated_at
+        search_keys:
+            - company
+            - contact
+            - phone
+            - source
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -1710,8 +1858,35 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - created_at
+            - owner
+            - partner
+            - quote_no
+            - state
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - owner
+            - partner
+            - quote_no
+            - state
+            - updated_at
+        search_keys:
+            - quote_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -1812,8 +1987,34 @@ endpoints:
             seq: int
             unit_price: int
           message: 数量必须大于零
+      requests:
+        filter_keys:
+            - created_at
+            - product
+            - qty
+            - quotation
+            - seq
+            - unit_price
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - product
+            - qty
+            - quotation
+            - seq
+            - unit_price
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: SalesOrder
       style: rest_resource
       path: sales_orders
@@ -1922,8 +2123,37 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - created_at
+            - order_no
+            - owner
+            - partner
+            - source_quote
+            - state
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - order_no
+            - owner
+            - partner
+            - source_quote
+            - state
+            - updated_at
+        search_keys:
+            - order_no
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
       guards:
         - kind: ownership_deny
@@ -2022,8 +2252,34 @@ endpoints:
             seq: int
             unit_price: int
           message: 数量必须大于零
+      requests:
+        filter_keys:
+            - created_at
+            - order
+            - product
+            - qty
+            - seq
+            - unit_price
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - order
+            - product
+            - qty
+            - seq
+            - unit_price
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: DeliveryOrder
       style: rest_resource
       path: delivery_orders
@@ -2117,8 +2373,35 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - created_at
+            - order
+            - partner
+            - remark
+            - state
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - order
+            - partner
+            - remark
+            - state
+            - updated_at
+        search_keys:
+            - remark
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
     - resource: Receipt
       style: rest_resource
@@ -2223,8 +2506,37 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+      requests:
+        filter_keys:
+            - amount
+            - created_at
+            - method
+            - order
+            - partner
+            - state
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - amount
+            - created_at
+            - method
+            - order
+            - partner
+            - state
+            - updated_at
+        search_keys:
+            - method
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
 relations:
     - name: linkmen
@@ -2504,8 +2816,6 @@ transitions:
           action: confirm
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4
     - ownership:required-owner-decision
     - pattern:approval

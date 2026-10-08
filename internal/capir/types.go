@@ -93,11 +93,18 @@ type EntityCapabilities struct {
 	Sequence *SequenceCapabilities `yaml:"sequence,omitempty"`
 
 	// Pagination capabilities for list endpoints. Emits Paginated=true on the host.
+	// No pattern projects these caps yet (S3-0 §8 F7: merge carries them, no
+	// Expand sets them), so they are zero on every capability IR today and the
+	// target vocabulary's declared defaults apply — the crud pattern's declared
+	// baseline is default 20 / max 100 (patterns/registry/search.yaml pagination
+	// note), which is what every target declares. A future pattern that projects
+	// a declared cap overrides the target default (S3c: DP L3 records the
+	// effective value).
 	Paginated            bool              `yaml:"paginated,omitempty"`
 	CursorSupport        bool              `yaml:"cursor_support,omitempty"`       // true when mode=cursor
 	StableSortColumn     string            `yaml:"stable_sort_column,omitempty"`  // required for cursor mode
-	DefaultPageSize      int64             `yaml:"default_page_size,omitempty"`   // defaults to 100
-	MaxPageSize          int64             `yaml:"max_page_size,omitempty"`       // upper bound on pageSize
+	DefaultPageSize      int64             `yaml:"default_page_size,omitempty"`   // zero = target default (crud baseline 20)
+	MaxPageSize          int64             `yaml:"max_page_size,omitempty"`       // zero = target default (crud baseline 100)
 	PerContextPageSizeOverrides map[string]string `yaml:"per_context_page_size_overrides,omitempty"`
 
 	// Validatable gate: host declares data-validation rules via the validation pattern.

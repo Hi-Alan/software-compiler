@@ -1,16 +1,19 @@
 package lower
 
 import (
+	"fmt"
+	"sort"
+
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
-	"sort"
 )
 
 // lowerEntity lowers one schema-emitting entity: the storage columns (the
 // migration / model carrier), the response shape (the api_resource carrier),
 // the catalog metadata and the soft-delete policy.
-func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir2.Entity {
+func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) (tir2.Entity, error) {
 	out := tir2.Entity{
 		Name:   ec.Entity,
 		Label:  entityLabel(l.cap, ec.Entity),
@@ -55,7 +58,11 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Tree = l.tree(ec)
 	}
 
-	out.ReadShape = l.readShape(ec, in, trimmed, authz)
+	shape, err := l.readShape(ec, in, trimmed, authz, l.dp[ec.Entity])
+	if err != nil {
+		return tir2.Entity{}, err
+	}
+	out.ReadShape = shape
 
 	if ec.CatalogRole != "" {
 		meta := &tir2.CatalogMeta{
@@ -71,16 +78,27 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Catalog = meta
 	}
 
-	return out
+	return out, nil
 }
 
-// readShape derives the response key set: id, the resolved form fields, the
-// managed fields outside the form (computed / principal / enum / reference —
-// the v1 buildResource second pass), and the timestamps. write_only /
-// sensitive fields are trimmed and recorded in AuthTrimmed, and so are the
-// authorization-cropped fields (S3a-3); the restricted fields that stay carry
-// their runtime-filter role sets in FieldAuthorizations.
-func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz) tir2.ReadShape {
+// readShape produces the response key set by joining the DP's L2 key list
+// (single source, S3c) against the physical key facts the input contract
+// resolves: id, the resolved form fields, the managed fields outside the form
+// (computed / principal / enum / reference — the v1 buildResource second
+// pass), and the timestamps. write_only / sensitive fields are trimmed and
+// recorded in AuthTrimmed, and so are the authorization-cropped fields
+// (S3a-3); the restricted fields that stay carry their runtime-filter role
+// sets in FieldAuthorizations.
+//
+// The DP owns which keys exist and in what order; the lowering owns what each
+// key physically is (column, type, computed expression). A DP key the
+// contract cannot resolve, a count mismatch, or a trim record the two halves
+// disagree about is an error — the drift such a mismatch hides is exactly
+// what the single-source rule exists to prevent.
+func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz, dp *projection.EntityProjection) (tir2.ReadShape, error) {
+	if dp == nil {
+		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q has no data-projection entry; the DP must derive every schema entity's read contract before lowering", ec.Entity)
+	}
 	keys := make([]tir2.ReadKey, 0, len(in.Fields)+3)
 	add := func(f *capir.InputField) {
 		if f == nil || trimmed[f.Name] {
@@ -119,18 +137,50 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 		tir2.ReadKey{Name: "updated_at", Column: "updated_at", Type: "timestamp"},
 	)
 
+	if len(dp.ListKeys) != len(keys) {
+		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: the DP read contract carries %d keys but the input contract resolves %d — the two sources disagree", ec.Entity, len(dp.ListKeys), len(keys))
+	}
+	byName := make(map[string]tir2.ReadKey, len(keys))
+	for _, k := range keys {
+		byName[k.Name] = k
+	}
+	joined := make([]tir2.ReadKey, 0, len(dp.ListKeys))
+	for _, name := range dp.ListKeys {
+		k, ok := byName[name]
+		if !ok {
+			return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: DP read key %q is not derivable from the input contract", ec.Entity, name)
+		}
+		joined = append(joined, k)
+	}
+
 	authTrimmed := make([]string, 0, len(trimmed))
 	for name := range trimmed {
 		authTrimmed = append(authTrimmed, name)
 	}
 	sort.Strings(authTrimmed)
+	if !equalStrings(authTrimmed, dp.AuthTrimmed) {
+		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: the DP auth trim record (%v) disagrees with the lowering classification (%v)", ec.Entity, dp.AuthTrimmed, authTrimmed)
+	}
 
 	return tir2.ReadShape{
-		ListKeys:            keys,
-		GetKeys:             append([]tir2.ReadKey(nil), keys...),
-		AuthTrimmed:         authTrimmed,
+		ListKeys:            joined,
+		GetKeys:             append([]tir2.ReadKey(nil), joined...),
+		AuthTrimmed:         dp.AuthTrimmed,
 		FieldAuthorizations: expandedAuthorizations(in, authz.RuntimeFields),
+	}, nil
+}
+
+// equalStrings compares two string slices as sets in order (both are sorted).
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
 	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Field {

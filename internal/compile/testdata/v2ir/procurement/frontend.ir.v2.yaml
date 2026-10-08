@@ -453,8 +453,6 @@ apis:
       base: /api/purchase_order_lines
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4
     - ps:interaction
     - ps:overlay

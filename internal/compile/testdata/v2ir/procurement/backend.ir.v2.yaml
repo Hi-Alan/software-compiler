@@ -708,8 +708,37 @@ endpoints:
             - const_value: CNY
               field: credit_limit_currency
               constraints: []
+      requests:
+        filter_keys:
+            - address
+            - contact
+            - created_at
+            - credit_limit
+            - name
+            - phone
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - address
+            - contact
+            - created_at
+            - credit_limit
+            - name
+            - phone
+            - updated_at
+        search_keys:
+            - contact
+            - name
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: Product
       style: rest_resource
       path: products
@@ -777,8 +806,37 @@ endpoints:
             - field: safety_stock
               constraints:
                 - kind: numeric
+      requests:
+        filter_keys:
+            - created_at
+            - list_price
+            - name
+            - safety_stock
+            - sku
+            - stock_level
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - list_price
+            - name
+            - safety_stock
+            - sku
+            - stock_level
+            - updated_at
+        search_keys:
+            - name
+            - sku
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
     - resource: PurchaseOrder
       style: rest_resource
       path: purchase_orders
@@ -894,8 +952,37 @@ endpoints:
                     - draft
                     - confirmed
                     - received
+      requests:
+        filter_keys:
+            - created_at
+            - delivery_address
+            - order_number
+            - order_total
+            - state
+            - supplier
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - delivery_address
+            - order_number
+            - order_total
+            - state
+            - supplier
+            - updated_at
+        search_keys:
+            - order_number
+            - state
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
       transitions: true
     - resource: PurchaseOrderLine
       style: rest_resource
@@ -972,8 +1059,34 @@ endpoints:
             - field: seq
               constraints:
                 - kind: integer
+      requests:
+        filter_keys:
+            - created_at
+            - product
+            - purchase_order
+            - qty
+            - seq
+            - unit_price
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - product
+            - purchase_order
+            - qty
+            - seq
+            - unit_price
+            - updated_at
       pagination:
         mode: page
+        default_size: 20
+        max_size: 100
 relations:
     - name: orders
       from: Supplier
@@ -1032,6 +1145,4 @@ transitions:
           action: receive
 pending:
     - dp:l1
-    - dp:l2
-    - dp:l3
     - dp:l4

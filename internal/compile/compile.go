@@ -263,7 +263,16 @@ func runV2(opts Options) (*Result, error) {
 	// established re-derivation pattern (pass/lower.go's own table build).
 	tables := bir.ValidateUnitTables(check.Business, func(string, diagnostic.Severity, string, string) {})
 	check.Capability.InputContract = pass.BuildInputContract(check.Business, tables)
-	backend, frontend, err := lower.Lower(check.Capability)
+	// The DP (L2 read contracts, L3 request surfaces) derives before Lower
+	// and Lower consumes it (S3c): the read shape joins the DP's key lists
+	// and the endpoints copy the request surfaces. Deriving here — once, in
+	// the projection package — is what keeps the two from disagreeing.
+	proj, pdiags := projection.DeriveV2(check.Capability)
+	check.Diagnostics = append(check.Diagnostics, pdiags...)
+	if diagnostic.HasErrors(check.Diagnostics) {
+		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+	}
+	backend, frontend, err := lower.Lower(check.Capability, proj)
 	if err != nil {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
@@ -286,6 +295,12 @@ func runV2(opts Options) (*Result, error) {
 		return nil, err
 	}
 	if err := writeYAML(filepath.Join(irDir, "capability.ir.yaml"), check.Capability); err != nil {
+		return nil, err
+	}
+	// The DP artifact (S3c): the entities section carries L2+L3. Written on
+	// the v2 pipeline because the DP is derived there unconditionally — the
+	// v1 artifact stays PS-driven and keeps the same name.
+	if err := writeYAML(filepath.Join(irDir, "data.projection.yaml"), proj); err != nil {
 		return nil, err
 	}
 	// The .v2 suffix keeps the two pipelines' IR artifacts from colliding: a
@@ -399,6 +414,7 @@ func runV2(opts Options) (*Result, error) {
 	return &Result{
 		Business: check.Business, Capability: check.Capability,
 		BackendV2: backend, FrontendV2: frontend,
+		Projection:  proj,
 		Diagnostics: check.Diagnostics,
 	}, nil
 }
