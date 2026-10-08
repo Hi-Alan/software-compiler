@@ -42,7 +42,7 @@
 - **保留「0.3 缺省 2」而非直接替换**：本仓库 `spec/02-kernel.md:4` 声明 `Version: 0.3.0-rc.1`，
   且 `schemas/business.ir.schema.yaml` 的 `version` 枚举**当前只有 0.1/0.2/0.3**（见 §3）。
   若把表格直接写成「缺省取表值」，则**规范正文会领先于 schema 与运行时**——
-  违反 [08-versioning-and-evolution.md:63](../spec/08-versioning-and-evolution.md)：
+  违反 [08-versioning-and-evolution.md:63](../../../../spec/08-versioning-and-evolution.md)：
   「Schema 变更 MUST 与 BM Spec 版本同步发布，且 MUST NOT 领先于规范正文定义新语义」的互推方向。
   分档表述让两段语义各自有明确的生效条件，**不产生任何一处「已生效但未实现」的假声明**。
 - **状态列不写「0.4.0 + RFC-0015」**（RFC §5.1 原文的措辞）：`0.4.0` 是**BM Spec 版本**，
@@ -172,7 +172,7 @@ target 配置错误，MUST NOT 静默选取任一模式」。若 `numeric` 只�
 ### 3.2 判断
 
 **RFC-0017 §4.1.3 的 `version: "0.4"` 样例在语义上是对的**（引入新顶层段 = MINOR 升级，
-符合 [08-versioning-and-evolution.md:28](../spec/08-versioning-and-evolution.md)
+符合 [08-versioning-and-evolution.md:28](../../../../spec/08-versioning-and-evolution.md)
 「MINOR | 向后兼容的功能增加」）。但**本批次不能把它写进 schema 枚举**：
 
 > **若在 `business.ir.schema.yaml:18` 加 `"0.4"`，漂移守卫 `TestSchemaContractMatchesRuntimeEnforcer`
@@ -211,7 +211,7 @@ target 配置错误，MUST NOT 静默选取任一模式」。若 `numeric` 只�
 
 **RFC §5.2 写「新增 §2.6 数值舍入」，但 `spec/02-kernel.md:211` 的 `§2.6` 已被
 「约束 `Constraint`」占用。** 若按 RFC 字面新增 §2.6，会出现两个 §2.6，
-且 `spec/appendix-a-traceability.md:45` 有 `[02-kernel §2.6](02-kernel.md)` 指向约束节——
+且 `spec/appendix-a-traceability.md:45` 有 `[02-kernel §2.6](../../../../spec/02-kernel.md)` 指向约束节——
 会造成编号冲突与既有链接语义漂移。
 
 **处理**：新增两节作为 **§2.4 的子节**（§2.4.1 单位表/币种表、§2.4.2 数值舍入）。

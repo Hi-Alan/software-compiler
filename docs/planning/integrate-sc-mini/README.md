@@ -1,7 +1,7 @@
 # 把 sc-mini 整合进父项目 software-compiler：执行总索引
 
-**As-of：** 2026-10-03（文档审查及跨项目实证修订）
-**状态：** S0-worktree 已完成；正文已吸收审查修订，其余任务尚未交付
+**As-of：** 2026-10-05（按报告核对；后续批次执行中）
+**状态：** 基础任务已交付，S3a/S3b 分批实施中；四套 target 的 T12a 验收及 S3d 切换尚未完成。
 **读者：** 执行这些任务的 subagent（例如 Composer 2.5）和审阅它们的人
 
 本目录取代 `SC/docs/archive/plans/merge-sc-into-parent.md`（历史来源）。旧文档提出的"复制包 + 改写 import"路线已被否决，原因见 [`00-decisions.md`](00-decisions.md) §0。
@@ -126,56 +126,40 @@ flowchart TD
 | S1 | ✅ **已交付**（P1/P2/P3 + F5；F7 已裁决），见 [P1](reports/S1-P1.md) / [P2](reports/S1-P2.md) / [P3](reports/S1-P3.md) / [写路径修复](reports/write-path-validation-fix.md) | F7 已裁决：**嵌套关联资源默认不序列化**，验收改判 N/A，见 [裁决](00-decision-f7-nested-relation-2026-10-05.md)（owner 2026-10-05） |
 | S3b | 🔄 **批次 1 / 批次 2 已交付**（批次 1：v2 渲染管线核心 `internal/render/v2` + laravel v2 target `templates/laravel.v2` + runV2 渲染接线 + 加载期三反例校验 + once 接通，见 [报告](reports/S3b-laravel.md)；批次 2：vue v2 target `templates/vue.v2` + runV2 前端渲染接线（显式 `--frontend` 才渲染、双端同一 staging/publish 路径）+ 前端闭集负例与加载期校验测试 + npm typecheck/build Docker 实测 + v1/v2 前端 diff 三分类回归 0，见 [报告](reports/S3b-vue.md)）；词汇表三项前史见 [报告](reports/S3b-vocabulary-fixes.md) | laravel-cap / vue-cap 归后续批次；S3d 改名时 `target.v2.yaml` 一并落回 `target.yaml`（报告发现 1）；复合类型前端事实 join 与 payload keys 派生归 S3a-4 收编（S3b-vue 报告发现 1/2） |
 | RFC-0017 | ✅ **三批次全交付**（单位表 + 整数化 + 负例 golden），见 [批次 1](reports/RFC-0017-batch1-spec.md) / [批次 2](reports/RFC-0017-batch2-impl.md) / [批次 3](reports/RFC-0017-batch3-conformance.md) | message 覆盖 **45/45** |
- S3a | 🔄 **S3a-0 / S3a-1 / S3a-2 / S3a-3 已交付**：S3a-0（①②反向依赖已解 · `--pipeline v1\|v2` · tir2 骨架 · CapIR 完备输入契约+契约 golden；pass→bir 方案 B 已裁决）+ S3a-1（v2 管线接线 `runV2` · `internal/lower` 首批 lowering：crud/lookup/lifecycle/soft-delete → backend.ir.v2.yaml / frontend.ir.v2.yaml · 3 样例 v2 golden · D1 走前端可见清单闭合 · v2 闭集注册入口 + Constraint.Kind 注册 · CLI v2 适配）+ S3a-2（关系与 lifecycle 完整化：master-detail/tree lowering 与删除策略叠加 · terminal 状态拒绝 = 端点结构化 guard，**GAP-006 v2 侧闭合** · FieldRules 执行语义（StateRules + 页面 lifecycle 切片）· `v2.relation_strength` 闭集注册 · v2 golden 扩到 5 样例 · v2 lowering 侧 strength/on_delete 闭集校验）+ S3a-3（权限与分区：rbac/ownership/field-security/org-scope/sharing/multi-company lowering · `ownership_deny` guard（Guard 第二族）· SoD/RequiredOwner/OwnershipTarget 载体 · 字段级授权 D1/D2 分类（裁剪 + 运行时过滤双路）· org-scope 闭集 ScopeGrant 与 sharing 结构化骨架 · 分区 PartitionPolicy · `v2.guard_kind`/`v2.org_scope_kind` 闭集注册 · v2 golden 扩到 6 样例），见 [S3a-0 报告](reports/S3a-0.md) / [S3a-1 报告](reports/S3a-1.md) / [S3a-2 报告](reports/S3a-2.md) / [S3a-3 报告](reports/S3a-3.md) | S3a-4/5 待派发；v2 渲染归 S3b；v1 产物 12 组逐字节不变、conformance 50/50、`go list -deps ./internal/lower` 无 bir/wire 实证见 S3a-1/S3a-2/S3a-3 报告 §验收 |
-| S5 | 🔄 **阶段 A 已交付，待人审**：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md) + [报告](reports/S5-A.md)（5 项裁决：capabilities 注册表 · usable_in 闭集 · once 写法 · export 声明 · CAP-011..020） | 获批后进 S5-B；S5-B 依赖 A 获批 + S3c + S2b + T12a |
-| S4 | 🔄 **阶段 A 已交付，待人审**：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md) + [报告](reports/S4-A.md)（8 项裁决：metrics 闭集与 median 拼写归 target · ranges 跨宿主一致性 · via≤4 · breakdowns 同宿主引用与补零 · expression 删除 · PRES-PROJ-005 预留语义 · DP L1/L3/L4 分工 · 确认 MET-*→PAT-RPT-* 唯一映射） | 获批后进 S4-B；S4-B 依赖 A 获批 + S3c + T12a |
+| S3a | 🔄 **S3a-0 / S3a-1 / S3a-2 / S3a-3 已交付**：S3a-0（①②反向依赖已解 · `--pipeline v1\|v2` · tir2 骨架 · CapIR 完备输入契约+契约 golden；pass→bir 方案 B 已裁决）+ S3a-1（v2 管线接线 `runV2` · `internal/lower` 首批 lowering：crud/lookup/lifecycle/soft-delete → backend.ir.v2.yaml / frontend.ir.v2.yaml · 3 样例 v2 golden · D1 走前端可见清单闭合 · v2 闭集注册入口 + Constraint.Kind 注册 · CLI v2 适配）+ S3a-2（关系与 lifecycle 完整化：master-detail/tree lowering 与删除策略叠加 · terminal 状态拒绝 = 端点结构化 guard，**GAP-006 v2 侧闭合** · FieldRules 执行语义（StateRules + 页面 lifecycle 切片）· `v2.relation_strength` 闭集注册 · v2 golden 扩到 5 样例 · v2 lowering 侧 strength/on_delete 闭集校验）+ S3a-3（权限与分区：rbac/ownership/field-security/org-scope/sharing/multi-company lowering · `ownership_deny` guard（Guard 第二族）· SoD/RequiredOwner/OwnershipTarget 载体 · 字段级授权 D1/D2 分类（裁剪 + 运行时过滤双路）· org-scope 闭集 ScopeGrant 与 sharing 结构化骨架 · 分区 PartitionPolicy · `v2.guard_kind`/`v2.org_scope_kind` 闭集注册 · v2 golden 扩到 6 样例），见 [S3a-0 报告](reports/S3a-0.md) / [S3a-1 报告](reports/S3a-1.md) / [S3a-2 报告](reports/S3a-2.md) / [S3a-3 报告](reports/S3a-3.md) | S3a-4/5 待派发；v2 渲染归 S3b；v1 产物 12 组逐字节不变、conformance 50/50、`go list -deps ./internal/lower` 无 bir/wire 实证见 S3a-1/S3a-2/S3a-3 报告 §验收 |
+| S5 | ✅ **阶段 A 已获批**（owner 2026-10-05，见[裁决记录](00-decision-rfc0018-0019-review-2026-10-05.md)）：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md)（`accepted`）+ [报告](reports/S5-A.md) | S5-B 待派发；依赖 S3c + S2b + T12a；**派发顺序 S4-B → S5-B**（样例 scope.range 依赖 S4 的 ranges）；CAP-021/022 号位 S5-B 前与 S2a 确认 |
+| S4 | ✅ **阶段 A 已获批**（owner 2026-10-05，见[裁决记录](00-decision-rfc0018-0019-review-2026-10-05.md)）：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md)（`accepted`）+ [报告](reports/S4-A.md) | S4-B 待派发；依赖 S3c + T12a；**裁决五经 owner 终裁修订：删自由 DSL 照旧，表达能力出口改用 CEL（CEL→SQL pending 归 S7a，pending 期声明即显式报错）** |
 | S3c / S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
 | T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
 | S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
 
 ### 进度快照（2026-10-05）
 
+按 §3 的 22 个正式任务计数；计划修订不另算任务，旧 T12 是兼容入口，不重复计数。RFC 获批只算部分完成，不算代码任务整体交付。
+
 | 指标 | 数值 |
 |---|---|
-| 任务总数 | **23** |
-| **已交付（含部分）** | **9** — S0-worktree · 计划审查修订 · T0 · S2a · S2b · S3-0 · S0-adr · **S1**（F7 已裁决，见 [裁决记录](00-decision-f7-nested-relation-2026-10-05.md)） |
-| **进行中** | **2** — S3b（批次 1+2 已交付：laravel/vue v2 渲染管线；laravel-cap/vue-cap 待批次，见 [S3b-vue 报告](reports/S3b-vue.md)）· S3a（S3a-0/1/2/3 已交付，见 [S3a-3 报告](reports/S3a-3.md)；S3a-4/5 待派发） |
-| **未开始** | **12** — S3c · S3d · S4 · S5 · S5b · S6a · S6b · S6c · S7a · S7b · S7c · T12/T12a/T12b |
-| 闸门 | `go test ./...` **0 失败** · conformance **50/50** · x6 **77/77** · phpunit **208/446** |
-| 今日产出 | **135 提交**（其中 82 docs / 27 代码类）· **129 非文档文件** · **+11602/-381 行** |
+| 正式任务总数 | 22 |
+| 全部交付 | 7：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0 |
+| 部分交付 | 4：S3a（0–3 批）、S3b（laravel/vue）、S4（A）、S5（A） |
+| 尚未交付 | 11：S3c、T12a、S3d、S5b、T12b、S6a/b/c、S7a/b/c |
+| 按任务数量完成率 | 7/22，约 32%；不代表工时或剩余规模比例 |
+| 当前批次 | S3a-4 与 S3b cap 模板并行实施；S3a-5 先核对承载及 pending 归属 |
+| 2026-10-05 最近现场复验 | `go test -count=1 ./...` 全部通过；conformance 50/50。PHP/四套 target 最终验收未在该次复验中运行 |
 
-⚠️ **「已交付 8」不等于「整合完成」**——S3a（TIR 与 lowering，前置批已交付、方案 B 已裁决，S3a-1 起逐批推进）与 S3b 主体（新渲染管线）
-是剩余最大两块；T12a 的四套 target 验收依赖 S3b。
-
+未提交的 cap 模板与 helper 已有在途改动，当前只计“实施中”，构建/验收报告完成后才能更新交付状态。核心剩余工作为 S3a 后两批、S3b 后两套 target、S3c 与 T12a；S3d 切换仍需全部闸门与人工确认。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
-### 当前卡点：ADR 已交付，等人审后解锁 S1 / S2a
+### 当前依赖检查点
 
-S3-0 已裁决（S3-0 已交付并经人审裁决），S0-adr 已交付：
-[ADR-0001](../../rfcs/ADR-0001-integrate-sc-mini-foundation.md)（84 条决策，四段式 84/84/84/84 完整）+ [报告](reports/S0-adr.md)。
-**ADR 状态 `review`，等 owner 批准后 S1 / S2a 才能开始。**
+ADR 已于 2026-10-04 获批；S1/S2a 已交付，不再等待 ADR。S4/S5 的 RFC 已获批，代码阶段仍须 S3c/T12a，执行顺序按最新裁决 S4-B → S5-B。
 
-**两项待人审的提议值**：
+S3c 需要所用 laravel/vue/vue-cap 模板先交付；T12a 可按已交付 target 分批，但 S3d 必须四套完整验证，必需项 skipped 为零。当前先完成 S3a-4 与 cap 模板，不提前把待验收批次标成完成。
 
-| 项 | 提议 | 理由 |
-|---|---|---|
-| WIRE 码族前缀 | **保留 `WIRE-*`** | WIRE 码是 HTTP 词法/线缆形状，语义独立于 DP 授权投影；`PROJ-` 会与「CrossCheck 是形状检查不是授权检查」冲突 |
-| `InteractionRule` 改名 | **`PatternInteraction`** | `internal/pattern/interaction.go:18-21` 注释实证它指 Pattern 间非单调交互，与呈现侧「Interaction Pattern」同名不同义。实施归 S6a |
+### S2a 交付时遗留（历史记录）
 
-**ADR 登记的 14 项待决问题**（Q1–Q14，均不阻塞 S1/S2a）：
-
-| 优先级 | 项 |
-|---|---|
-| 高 | Q2 D2 的 int 位宽（建议 `bigint`）+ quantity/scale · Q3 D1 的「走前端可见」清单（归 S3a-0） |
-| 中 | Q4 V1/V2/V3 是否接受建议 · Q8 manifest 覆盖面 · Q11 另 14 个零消费能力 · Q12 D6 Policy 边界 · Q13 GAP-002 软删除是否承诺 |
-| 低 | Q1 GAP-001 措辞统一（lead 已复核**不构成矛盾**，仅统一表述）· Q5/Q6/Q7/Q9/Q10/Q14 |
-
-**可并行派发（不依赖 ADR）**：GAP-001（acceptance 本地入口）· GAP-002（软删除 trait，需先裁决 Q13）。
-
-### S2a 遗留：5 项待裁决
-
-S2a 已交付，但有 5 项它无法独立完成的事：
+以下为 S2a 交付时的历史记录，之后已有修复与裁决；不能据此断言当前仍有三个失败。当前全量 Go 测试已通过，具体关闭证据见后续 cleanup/fixture 报告；仍未关闭的能力归属由 S3a-5 核对。
 
 | # | 项 | 归属建议 |
 |---|---|---|

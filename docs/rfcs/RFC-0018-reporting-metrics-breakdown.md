@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `review`（阶段 A，写完停下等人审；获批后才进入阶段 B 代码） |
+| **Status** | `accepted`（owner 裁决 2026-10-05，[裁决记录](../planning/integrate-sc-mini/00-decision-rfc0018-0019-review-2026-10-05.md)）；裁决五按 owner 终裁修订：删自由 DSL 照旧，表达能力出口改用 CEL（见 §8.1） |
 | **Created** | 2026-10-05 |
 | **任务** | [S4-reporting-metrics-breakdown](../planning/integrate-sc-mini/tasks/S4-reporting-metrics-breakdown.md) 阶段 A |
 | **Closes** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §5 D-met-1..4 / D-bd-1..3 的细化裁决；§14 Q5（跨实体同名 range） |
@@ -270,6 +270,18 @@ reporting:
 
 **拒绝的方案**：保留 expression 只读兼容（解析后映射到新结构）——无用户（#7）、有维护成本、且「哪些 DSL 能映射、哪些不能」本身就需要一份新裁决。rejected。
 
+### 8.1 裁决五修订（owner 2026-10-05）：删自由 DSL 照旧，表达能力出口改用 CEL
+
+owner 人审裁决：「可以删除自由 DSL expression，**改用 CEL 表达式**」。本节迁移清单**原样执行**；表达能力缺口由 CEL 出口补足，设计如下（完整记录见[裁决记录 §2](../planning/integrate-sc-mini/00-decision-rfc0018-0019-review-2026-10-05.md)）：
+
+1. **CEL 出口**：metric 增加表达式形态（`expression` 与 `agg/field` 互斥），表达式语言为 CEL。旧的大写 SQL DSL 与 `entity_field` 捷径不保留任何形态。
+2. **实现边界**（实测依据：仓库有 `cel-go v0.30.0` + `internal/expression.Check` 类型校验，`EXPR-TYPE-001`/`EXPR-REF-001` 已 active；**CEL→SQL 投影器不存在**）：
+   - S4-B 落地：CEL 语法/类型校验（复用 `internal/expression.Check`）；expression 引用字段必须在宿主 L1 读投影内（§10 的 L1 授权检查同样覆盖）；声明 expression metric 而当前无 SQL 投影能力 → **编译期显式 error，禁止静默、禁止 fallback**（`EXPR-PROJ-001` 按预留语义启用 metrics 场景，或与 S2a 确认独立号位）；
+   - CEL→SQL 编译实现**显式 pending，归 S7a**；pending 期间上述 error 保证「声明了但零消费」不可能静默通过；
+   - S7a 交付后，同一诊断码转为「CEL 结构无法投影到该 target 方言」的永久性检查。
+3. **`FilterCap.Expression` 删除照旧**（上表 #2/#4）；HAVING 式需求将来按 D-expr 路由 CEL（S7a/Declared Service），不恢复 DSL。
+4. 样例与 conformance 在 S7a 交付前**不得使用** expression 形态——声明即报错是设计行为。
+
 ---
 
 ## 9. 裁决六：诊断码——PRES-PROJ-005 与其余码
@@ -339,7 +351,7 @@ PAT-RPT 族在 `internal/diagnostic/codes.go:104-109` 已登记 001/002/003/WARN
 | 2 | ranges | sc-mini Range 结构全收；offset 整窗平移；跨宿主同名 range 逐字段一致否则报错（新码 PAT-RPT-027） | 应用级 range 词汇（加厚 BIR、所有权不可判定、更便宜的机制已存在） |
 | 3 | dimensions | via ≤4 仅 many-to-one（S6c 引用）；bucket 闭集 5 值；删 data_type | 保留 data_type（第二事实源）；collection 方向 via |
 | 4 | breakdowns | `{name,label,metric,group_by}` 仅同宿主引用；仅闭集维度补零；守恒/口径/偏移恒等式为 T2 场景 | 全部补零 / 全部不补 |
-| 5 | expression 删除迁移 | 8 处占用点实测列出（7 改 1 删，样例零处）；HAVING 不属本轮能力 | 兼容层 |
+| 5 | expression 删除迁移 | 8 处占用点实测列出（7 改 1 删，样例零处）；**owner 修订（2026-10-05）：删 DSL 照旧，出口改用 CEL（§8.1），CEL→SQL pending 归 S7a，pending 期声明即显式报错** | 兼容层；大写 SQL DSL 形态 |
 | 6 | 诊断码 | PRES-PROJ-005/006 按预留语义转 active；其余按映射表 | 另选编号、改作 warning |
 | 7 | 与 DP 关系 | 聚合字段授权裁剪报诊断归 L1；filters/sort_fields/max_page_size 归 L3（与 metric.filter 严格区分）；stats/breakdown 路由归 L4 补全 StatsShape | 检查放 L4；metric.filter 并入 L3；模板自拼路由 |
 | 8 | 命名空间 | 确认 MET-*→PAT-RPT-* 唯一映射；两处改判（MET-001..007、MET-017/018）+ 新号 018/019/020..026/027，落地时同步映射表 | 另建编号体系 |

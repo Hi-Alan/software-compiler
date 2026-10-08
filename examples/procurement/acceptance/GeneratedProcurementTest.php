@@ -9,6 +9,9 @@ use App\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+// JSON numbers with no fractional part are encoded as integers by PHP.
+// Keep assertJsonPath strict (numeric strings remain failures); only whole-
+// number expectations use int literals. Fractional decimal expectations stay.
 class GeneratedProcurementTest extends TestCase
 {
     use RefreshDatabase;
@@ -98,7 +101,7 @@ class GeneratedProcurementTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('name', 'Test Product')
             ->assertJsonPath('sku', 'TEST-SKU-001')
-            ->assertJsonPath('stock_level', 50.00);
+            ->assertJsonPath('stock_level', 50);
 
         $productId = $response->json('id');
 
@@ -214,7 +217,7 @@ class GeneratedProcurementTest extends TestCase
         $response
             ->assertCreated()
             ->assertJsonPath('order_number', 'PO-001')
-            ->assertJsonPath('order_total', 5000.00);
+            ->assertJsonPath('order_total', 5000);
 
         $poId = $response->json('id');
 
@@ -277,7 +280,7 @@ class GeneratedProcurementTest extends TestCase
 
         $response
             ->assertCreated()
-            ->assertJsonPath('qty', 10.00)
+            ->assertJsonPath('qty', 10)
             ->assertJsonPath('unit_price', 25.50);
 
         $lineId = $response->json('id');
@@ -311,8 +314,8 @@ class GeneratedProcurementTest extends TestCase
             ->assertJsonPath('name', 'CRUD Product')
             ->assertJsonPath('sku', 'CRUD-SKU-001')
             ->assertJsonPath('list_price', 199.99)
-            ->assertJsonPath('stock_level', 500.00)
-            ->assertJsonPath('safety_stock', 25.00);
+            ->assertJsonPath('stock_level', 500)
+            ->assertJsonPath('safety_stock', 25);
 
         $productId = $response->json('id');
 
@@ -321,7 +324,7 @@ class GeneratedProcurementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('name', 'CRUD Product')
             ->assertJsonPath('list_price', 199.99)
-            ->assertJsonPath('stock_level', 500.00);
+            ->assertJsonPath('stock_level', 500);
 
         // Update
         $this->putJson('/api/products/'.$productId, [
@@ -334,7 +337,7 @@ class GeneratedProcurementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('name', 'Updated Product')
             ->assertJsonPath('list_price', 299.99)
-            ->assertJsonPath('stock_level', 300.00);
+            ->assertJsonPath('stock_level', 300);
 
         // Delete
         $this->deleteJson('/api/products/'.$productId)->assertNoContent();
@@ -360,7 +363,7 @@ class GeneratedProcurementTest extends TestCase
         $response
             ->assertCreated()
             ->assertJsonPath('name', 'CRUD Supplier')
-            ->assertJsonPath('credit_limit', 50000.00);
+            ->assertJsonPath('credit_limit', 50000);
 
         $supplierId = $response->json('id');
 
@@ -372,7 +375,7 @@ class GeneratedProcurementTest extends TestCase
         $this->getJson('/api/suppliers/'.$supplierId)
             ->assertOk()
             ->assertJsonPath('name', 'CRUD Supplier')
-            ->assertJsonPath('credit_limit', 50000.00);
+            ->assertJsonPath('credit_limit', 50000);
 
         // Update
         $this->putJson('/api/suppliers/'.$supplierId, [
@@ -389,7 +392,7 @@ class GeneratedProcurementTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('name', 'Updated CRUD Supplier')
-            ->assertJsonPath('credit_limit', 75000.00);
+            ->assertJsonPath('credit_limit', 75000);
 
         // Verify address subfields updated
         $supplier = Supplier::findOrFail($supplierId);

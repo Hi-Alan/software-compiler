@@ -60,3 +60,10 @@
 ## 交付物
 
 - 每批一份 `reports/S3a-<批次>.md`
+
+## S3a-5 盘点后的收尾范围（2026-10-05）
+
+- [S3a-5 报告](../reports/S3a-5.md)逐项登记未消费能力及已批准 S4/S5/S5b 接线边界；延期项目保留，不因 pending 扩大本轮实现范围。
+- S3a-5 文档登记与运行时能力交付分开计数；最小代码收尾批补 CapIR 探针、子能力 pending 及未支持强语义的阻断验证。validation 的 Constraints 已承载，Validatable 保留无消费；attachment 的通用端点不等于文件行为；permission-propagation 仅静态校验。
+- **既有行为收尾子批必须迁移 document-flow**：含 scalar/line copy、source_gate、allow_rederive: once、目标初始状态和主体注入，并补 ADR 批准累计 hook 的声明来源。当前六批表遗漏该归属；它归 S3a、模板归 S3b、行为门槛归 T12a，不能推迟到 S5b 或以 pending 越过 S3d。
+- 原 validation Pattern 五类表达式先核对是否合法及已运行；`is unique`、`=>`、`matchesRegex` 等生成文本不能仅因复制进 TIR 就计为合法 CEL。修复需明确源语义、诊断和 golden 影响；已有合法 CEL 校验必须保持。

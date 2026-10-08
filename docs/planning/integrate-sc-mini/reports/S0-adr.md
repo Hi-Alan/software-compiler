@@ -44,7 +44,7 @@
 | ADR 文件存在 | `docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md` 已创建 | ✅ |
 | **§0–§12 都有对应章节** | ADR 的 §1–§13 与 `00-decisions.md` §0–§12 **一一对应**（映射见 §2.2） | ✅ |
 | **每个决策都能追溯到 `00-decisions.md` 的条目号** | 84 条决策全部含「依据」段并标注条目号；附录 A 是完整的追溯索引表 | ✅ |
-| `rg -n "ADR-0001" WT/docs/rfcs/README.md` 有命中 | 用 `grep -n` 替代（本机无 `rg`）：`30:\| [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) \| … \| review \|` | ✅ |
+| `rg -n "ADR-0001" WT/docs/rfcs/README.md` 有命中 | 用 `grep -n` 替代（本机无 `rg`）：`30:\| [ADR-0001](../../../rfcs/ADR-0001-integrate-sc-mini-foundation.md) \| … \| review \|` | ✅ |
 | 报告列出两项待人审的提议值 | 本报告 §4 | ✅ |
 | 逐项引用 S3-0 的 CapIR 输入契约 | ADR §13 D-mig-2（§7.1.1 三类来源 + §7.1.2 硬约束 + §7.1.3） | ✅ |
 | 逐项引用跨 target 表达式/方言边界 | ADR §13 D-mig-4（12 行目标差异表，含负责人） | ✅ |

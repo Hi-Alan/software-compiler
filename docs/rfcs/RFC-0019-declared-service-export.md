@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `review`（写完停下等人审；获批后进入 S5-B） |
+| **Status** | `accepted`（owner 裁决 2026-10-05，[裁决记录](../planning/integrate-sc-mini/00-decision-rfc0018-0019-review-2026-10-05.md)；CAP-021/022 号位 S5-B 前与 S2a 确认；once 通配最小扩展获认可） |
 | **Created** | 2026-10-05 |
 | **任务** | [S5-declared-service.md](../planning/integrate-sc-mini/tasks/S5-declared-service.md) 阶段 A |
 | **Closes** | [BCT.md](../../theory/BCT.md) §5 第 164 行缺口——「命名扩展点上手写代码如何在重编译中幸存，仍待机制设计」 |

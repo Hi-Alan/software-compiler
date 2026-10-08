@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| RFC | [RFC-0016-endpoint-identity-key.md](../../rfcs/RFC-0016-endpoint-identity-key.md) |
+| RFC | [RFC-0016-endpoint-identity-key.md](../../../rfcs/RFC-0016-endpoint-identity-key.md) |
 | 范围 | 批次 1（规范变更）+ 批次 2（实现 + 配套测试 + 新增 golden） |
 | 分支 | `integrate/sc-mini` |
 | Commit 1（批次 1） | `537dccc` — `docs(spec): key endpoints on (resource, path) per RFC-0016` |
