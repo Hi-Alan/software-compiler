@@ -85,6 +85,7 @@ type FrontendPageContext struct {
 	WidgetsBody    string
 	ReadonlyFields []string
 	Lifecycle      *FormLifecycleView
+	Derives        []tir2.DeriveAction
 }
 
 // ListColumnView is one list-page column.
@@ -242,17 +243,19 @@ func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, erro
 		SizeKey:     r.Target.Pagination.SizeKey,
 		DefaultSize: r.Target.Pagination.DefaultSize,
 		MaxSize:     r.Target.Pagination.MaxSize,
+		PageKey:     r.Target.Pagination.PageKey,
 	}
 	return ctx, nil
 }
 
 func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field) (*FrontendPageContext, error) {
 	ctx := &FrontendPageContext{
-		Kind:   "form",
-		Entity: p.Entity,
-		Label:  p.Label,
-		Path:   p.Path,
-		API:    p.API,
+		Derives: append([]tir2.DeriveAction(nil), p.Derives...),
+		Kind:    "form",
+		Entity:  p.Entity,
+		Label:   p.Label,
+		Path:    p.Path,
+		API:     p.API,
 	}
 
 	// Reveal fields are rendered inline by their owning reference widget, so

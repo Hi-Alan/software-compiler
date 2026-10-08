@@ -1,0 +1,81 @@
+# Target: vue-cap (v2) — Vite + Vue 3 + vue-router + TDesign with the cap
+# application shell, rendered by the v2 pipeline (internal/render/v2) over
+# the v2 Target IR (internal/tir2).
+#
+# The cap variant of the vue v2 target. It renders the same v2 TIR with the
+# same generic driver; what differs is the list page and the shell wiring,
+# one item per TIR fact or shell decision:
+#
+#   - the list page tracks the full pagination envelope (page number, page
+#     size, total) and renders the framework's pagination control; the page
+#     number key is this target's declared pagination.page_key;
+#   - the list request sends keywords (the whitelisted keyword search the
+#     laravel-cap target reads) instead of a single search column;
+#   - deletes confirm through the framework's message plugin before calling;
+#   - every generated route carries the shell's requiresAuth meta, and the
+#     shell (skeleton) wires the auth guard, i18n (src/lang), the message
+#     plugin, and the http client at src/services;
+#   - list pages render their strings through i18n keys (the cap shell's
+#     vocabulary), a template-level decision with no TIR fact behind it —
+#     the keys are the cap shell's own contract, like the v1 vue-cap target.
+#
+# The frontend half of the derive flow (v1 vue-cap's derive buttons) has no
+# v2 TIR carrier: derive lowering is not landed (it rides the document-flow
+# pending entry on the IR), so this target renders nothing for it.
+#
+# Everything else — language vocabulary, fragment tables, widget fragments,
+# the form page, the menu — is identical to templates/vue.v2 by design: a cap
+# variant adds coverage, it does not fork semantics. The manifest file is
+# named target.v2.yaml (not target.yaml) because the v1 target discovery
+# scans every templates/<dir>/target.yaml strictly; the S3d cutover renames
+# both.
+#
+# The target ID is `name` below, never the directory name: v2 keeps the v1
+# registration name `vue-cap` in its own discovery namespace.
+
+name: vue-cap
+kind: frontend
+driver: generic
+
+# The subtree of the output this target owns.
+root: frontend
+
+skeleton: skeleton
+overlays: overlays
+
+# --- vocabulary --------------------------------------------------------------
+#
+# Identical to templates/vue.v2: the cap variant changes the list page and
+# the shell wiring, not how a declared type is spelled. The table stays the
+# coverage contract — a column or form field type missing from it is a build
+# failure, never a silent empty string.
+
+language:
+  types:
+    string: string
+    enum: string
+    reference: number
+    integer: number
+    boolean: boolean
+    decimal: number
+    money: number
+    quantity: number
+    address: Record<string, string>
+    principal: string
+
+# The list request's envelope vocabulary: the query keys the client sends and
+# the caps it applies. The cap list page adds the page-number key the plain
+# target does not send (its lists show a pagination control, so the page
+# number is part of the request envelope).
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+  page_key: page
+
+paths:
+  api: "src/api/{{ .API.Name }}.ts"
+  routes: "src/router/scc_routes.ts"
+  menu: "src/config/scc_menu.ts"
+  list: "src/views/{{ .Entity }}List.vue"
+  form: "src/views/{{ .Entity }}Form.vue"

@@ -1,0 +1,8 @@
+      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+        <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ jsStr(.Selector.Label) }}" />
+      </t-form-item>
+{{- if .Selector.RevealField }}
+      <t-form-item v-if="isSentinel_{{ .Name }}" label="{{ jsStr(.Selector.RevealLabel) }}" required>
+        <t-input v-model="form.{{ .Selector.RevealField }}" placeholder="请填写具体的{{ jsStr(.Selector.Label) }}" />
+      </t-form-item>
+{{- end }}

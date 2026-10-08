@@ -10,7 +10,7 @@ const rows = ref<any[]>([])
 
 const columns = [
 {{- range .Columns }}
-  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}' },
+  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }} },
 {{- end }}
   { colKey: 'ops', title: '操作', width: 160 },
 ]

@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }}{{ if .Derives }}, derive{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
+{{- if .HasReference }}
+import http from '@/services/http'
+import { watch } from 'vue'
+{{- end }}
+
+const route = useRoute()
+const router = useRouter()
+const id = computed(() => route.params.id as string | undefined)
+const isEdit = computed(() => !!id.value)
+const saving = ref(false)
+
+const form = reactive<Record<string, any>>({
+{{ .InitBody }}
+})
+
+{{ .SetupBody }}
+async function load() {
+  if (!id.value) return
+  const { data } = await get{{ .Entity }}(Number(id.value))
+{{- range .Fields }}
+  {{- if .Keys }}
+  {{- range .Keys }}
+  form.{{ . }} = data.{{ . }}
+  {{- end }}
+  {{- else }}
+  form.{{ .Name }} = data.{{ .Name }}
+  {{- end }}
+{{- end }}
+}
+
+async function submit() {
+  saving.value = true
+  try {
+    const payload = { ...form }
+{{- range .ReadonlyFields }}
+    delete payload.{{ . }}
+{{- end }}
+    if (id.value) {
+      await update{{ .Entity }}(Number(id.value), payload)
+    } else {
+      await create{{ .Entity }}(payload)
+    }
+    router.push('/{{ .API }}')
+  } finally {
+    saving.value = false
+  }
+}
+
+// TDesign Form emits `submit` as a component event whose payload is
+// { validateResult, firstError, ... } — not a DOM Event.
+// Simply call submit() directly; the router.push() call inside is handled.
+{{- if .Lifecycle }}
+
+const availableTransitions = computed(() => {
+  const state = String(form.{{ .Lifecycle.Field }} ?? '')
+  return [
+{{- range .Lifecycle.Transitions }}
+    { from: '{{ .From }}', to: '{{ .To }}', action: '{{ .Action }}' },
+{{- end }}
+  ].filter((item) => item.from === state)
+})
+
+async function runTransition(action: string) {
+  if (!id.value) return
+  await transition{{ .Entity }}(Number(id.value), action)
+  await load()
+}
+{{- end }}
+
+{{- if .Derives }}
+async function runDerive(action: string) {
+  if (!id.value) return
+  await derive{{ .Entity }}(Number(id.value), action)
+  await load()
+}
+{{- end }}
+
+onMounted(async () => {
+{{ .MountBody }}
+  await load()
+})
+</script>
+
+<template>
+  <div style="max-width:640px">
+    <h2>{{ jsStr(.Label) }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
+    <t-form @submit="submit">
+{{ .WidgetsBody }}
+      <t-form-item>
+        <t-space>
+          <t-button theme="primary" type="submit" :loading="saving">保存</t-button>
+{{- if .Lifecycle }}
+          <t-button
+            v-for="item in availableTransitions"
+            :key="item.action"
+            variant="outline"
+            @click="runTransition(item.action)"
+          >
+            {{ "{{" }} item.action {{ "}}" }}
+          </t-button>
+{{- end }}
+{{- range .Derives }}
+          <t-button v-if="isEdit" variant="outline" @click="runDerive('{{ .Action }}')">{{ .Action }}</t-button>
+{{- end }}
+          <t-button variant="outline" @click="router.back()">取消</t-button>
+        </t-space>
+      </t-form-item>
+    </t-form>
+  </div>
+</template>

@@ -1,0 +1,5 @@
+export const menus = [
+{{- range .Menus }}
+  { title: '{{ jsStr(.Title) }}', path: '{{ .Path }}', icon: '{{ .Icon }}' },
+{{- end }}
+]

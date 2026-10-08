@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }}{{ if .Derives }}, derive{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
 {{- if .HasReference }}
 import http from '@/api/http'
 import { watch } from 'vue'
@@ -71,6 +71,14 @@ async function runTransition(action: string) {
 }
 {{- end }}
 
+{{- if .Derives }}
+async function runDerive(action: string) {
+  if (!id.value) return
+  await derive{{ .Entity }}(Number(id.value), action)
+  await load()
+}
+{{- end }}
+
 onMounted(async () => {
 {{ .MountBody }}
   await load()
@@ -94,6 +102,9 @@ onMounted(async () => {
           >
             {{ "{{" }} item.action {{ "}}" }}
           </t-button>
+{{- end }}
+{{- range .Derives }}
+          <t-button v-if="isEdit" variant="outline" @click="runDerive('{{ .Action }}')">{{ .Action }}</t-button>
 {{- end }}
           <t-button variant="outline" @click="router.back()">取消</t-button>
         </t-space>

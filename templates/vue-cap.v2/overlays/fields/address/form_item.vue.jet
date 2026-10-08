@@ -1,0 +1,10 @@
+      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+          <t-input v-model="form.{{ .Name }}_line1" placeholder="详细地址 1" />
+          <t-input v-model="form.{{ .Name }}_line2" placeholder="详细地址 2" />
+          <t-input v-model="form.{{ .Name }}_city" placeholder="城市" />
+          <t-input v-model="form.{{ .Name }}_region" placeholder="省 / 州" />
+          <t-input v-model="form.{{ .Name }}_country" placeholder="国家" />
+          <t-input v-model="form.{{ .Name }}_postal_code" placeholder="邮编" />
+        </div>
+      </t-form-item>

@@ -25,3 +25,9 @@ export function transition{{ .Entity }}(id: number, action: string) {
   return http.post(`{{ .Base }}/${id}/transitions/${action}`)
 }
 {{- end }}
+
+{{- if .DeriveActions }}
+export function derive{{ .Entity }}(id: number, action: string) {
+  return http.post(`{{ .Base }}/${id}/derive/${action}`)
+}
+{{- end }}
