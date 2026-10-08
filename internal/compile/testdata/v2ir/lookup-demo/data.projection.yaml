@@ -1,0 +1,256 @@
+version: "0.1"
+entities:
+    - entity: ComplaintCategory
+      list_keys:
+        - id
+        - name
+        - sort_order
+        - is_sentinel
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - sort_order
+        - is_sentinel
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - is_sentinel
+        - name
+        - sort_order
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - is_sentinel
+        - name
+        - sort_order
+        - updated_at
+      search_keys:
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Ticket
+      list_keys:
+        - id
+        - title
+        - category
+        - category_other
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - category
+        - category_other
+        - created_at
+        - updated_at
+      filter_keys:
+        - category
+        - category_other
+        - created_at
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - category
+        - category_other
+        - created_at
+        - title
+        - updated_at
+      search_keys:
+        - category_other
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: complaint
+    views:
+        - view_id: /complaint_categories
+          kind: list
+          entity: ComplaintCategory
+          row_type: ComplaintCategoryRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/complaint_categories
+              response: ComplaintCategoryListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - is_sentinel
+                - name
+                - sort_order
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - sort_order
+            - is_sentinel
+        - view_id: /complaint_categories/create
+          kind: form
+          entity: ComplaintCategory
+          input_type: ComplaintCategoryInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/complaint_categories
+              response: CreatedId
+          input_fields:
+            - name
+            - sort_order
+            - is_sentinel
+        - view_id: /complaint_categories/:id/edit
+          kind: form
+          entity: ComplaintCategory
+          input_type: ComplaintCategoryInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/complaint_categories/:id
+              response: ComplaintCategory
+            - name: submit
+              method: PUT
+              path: /api/complaint_categories/:id
+              response: ComplaintCategory
+          input_fields:
+            - name
+            - sort_order
+            - is_sentinel
+        - view_id: /tickets
+          kind: list
+          entity: Ticket
+          row_type: TicketRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/tickets
+              response: TicketListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - category
+                - category_other
+                - created_at
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - category
+            - category_other
+        - view_id: /tickets/create
+          kind: form
+          entity: Ticket
+          input_type: TicketInput
+          sources:
+            - name: lookup_category
+              method: GET
+              path: /api/complaint_categories
+              response: ComplaintCategoryListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+                - is_sentinel
+            - name: submit
+              method: POST
+              path: /api/tickets
+              response: CreatedId
+          input_fields:
+            - title
+            - category
+            - category_other
+        - view_id: /tickets/:id/edit
+          kind: form
+          entity: Ticket
+          input_type: TicketInput
+          sources:
+            - name: lookup_category
+              method: GET
+              path: /api/complaint_categories
+              response: ComplaintCategoryListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+                - is_sentinel
+            - name: detail
+              method: GET
+              path: /api/tickets/:id
+              response: Ticket
+            - name: submit
+              method: PUT
+              path: /api/tickets/:id
+              response: Ticket
+          input_fields:
+            - title
+            - category
+            - category_other
+    read_shapes:
+        - entity: ComplaintCategory
+          list_keys:
+            - id
+            - name
+            - sort_order
+            - is_sentinel
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - sort_order
+            - is_sentinel
+            - created_at
+            - updated_at
+        - entity: Ticket
+          list_keys:
+            - id
+            - title
+            - category
+            - category_other
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - category
+            - category_other
+            - created_at
+            - updated_at

@@ -328,6 +328,9 @@ entities:
             - name: sort_order
               column: sort_order
               type: integer
+            - name: is_sentinel
+              column: is_sentinel
+              type: boolean
             - name: created_at
               column: created_at
               type: timestamp
@@ -344,6 +347,9 @@ entities:
             - name: sort_order
               column: sort_order
               type: integer
+            - name: is_sentinel
+              column: is_sentinel
+              type: boolean
             - name: created_at
               column: created_at
               type: timestamp
@@ -647,6 +653,9 @@ entities:
               type: integer
               computed: true
               expression: qty * unit_price_cents
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -677,6 +686,9 @@ entities:
               type: integer
               computed: true
               expression: qty * unit_price_cents
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -772,6 +784,9 @@ entities:
             - name: state
               column: state
               type: enum
+            - name: received_cents
+              column: received_cents
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -800,6 +815,9 @@ entities:
             - name: state
               column: state
               type: enum
+            - name: received_cents
+              column: received_cents
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -896,6 +914,9 @@ entities:
               type: integer
               computed: true
               expression: qty * unit_price_cents
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -926,6 +947,9 @@ entities:
               type: integer
               computed: true
               expression: qty * unit_price_cents
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -1145,6 +1169,9 @@ entities:
             - name: delivery_order
               column: delivery_order_id
               type: reference
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp
@@ -1167,6 +1194,9 @@ entities:
             - name: delivery_order
               column: delivery_order_id
               type: reference
+            - name: seq
+              column: seq
+              type: integer
             - name: created_at
               column: created_at
               type: timestamp

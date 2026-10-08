@@ -1,0 +1,1051 @@
+version: "0.1"
+entities:
+    - entity: Contact
+      list_keys:
+        - id
+        - name
+        - email
+        - customer
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - email
+        - customer
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - customer
+        - email
+        - name
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - customer
+        - email
+        - name
+        - updated_at
+      search_keys:
+        - email
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Customer
+      list_keys:
+        - id
+        - name
+        - phone
+        - level
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - phone
+        - level
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - level
+        - name
+        - phone
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - level
+        - name
+        - phone
+        - updated_at
+      search_keys:
+        - level
+        - name
+        - phone
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: OrderLine
+      list_keys:
+        - id
+        - order
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - order
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - line_total
+        - order
+        - product
+        - qty
+        - seq
+        - unit_price
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - line_total
+        - order
+        - product
+        - qty
+        - seq
+        - unit_price
+        - updated_at
+      search_keys:
+        - line_total
+        - qty
+        - unit_price
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Product
+      list_keys:
+        - id
+        - name
+        - sku
+        - list_price
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - sku
+        - list_price
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - list_price
+        - name
+        - sku
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - list_price
+        - name
+        - sku
+        - updated_at
+      search_keys:
+        - list_price
+        - name
+        - sku
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Quote
+      list_keys:
+        - id
+        - quote_number
+        - customer
+        - grand_total
+        - state
+        - owner
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - quote_number
+        - customer
+        - grand_total
+        - state
+        - owner
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - customer
+        - grand_total
+        - owner
+        - quote_number
+        - state
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - customer
+        - grand_total
+        - owner
+        - quote_number
+        - state
+        - updated_at
+      search_keys:
+        - grand_total
+        - quote_number
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: QuoteLine
+      list_keys:
+        - id
+        - quote
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - quote
+        - product
+        - qty
+        - unit_price
+        - line_total
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - product
+        - qty
+        - quote
+        - seq
+        - unit_price
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - product
+        - qty
+        - quote
+        - seq
+        - unit_price
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: SalesOrder
+      list_keys:
+        - id
+        - order_number
+        - customer
+        - grand_total
+        - state
+        - source_quote
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - order_number
+        - customer
+        - grand_total
+        - state
+        - source_quote
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - customer
+        - grand_total
+        - order_number
+        - source_quote
+        - state
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - customer
+        - grand_total
+        - order_number
+        - source_quote
+        - state
+        - updated_at
+      search_keys:
+        - grand_total
+        - order_number
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: quote_to_cash
+    views:
+        - view_id: /customers
+          kind: list
+          entity: Customer
+          row_type: CustomerRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - level
+                - name
+                - phone
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - phone
+            - level
+        - view_id: /customers/create
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/customers
+              response: CreatedId
+          input_fields:
+            - name
+            - phone
+            - level
+        - view_id: /customers/:id/edit
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/customers/:id
+              response: Customer
+            - name: submit
+              method: PUT
+              path: /api/customers/:id
+              response: Customer
+          input_fields:
+            - name
+            - phone
+            - level
+        - view_id: /contacts
+          kind: list
+          entity: Contact
+          row_type: ContactRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/contacts
+              response: ContactListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - customer
+                - email
+                - name
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - email
+            - customer
+        - view_id: /contacts/create
+          kind: form
+          entity: Contact
+          input_type: ContactInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/contacts
+              response: CreatedId
+          input_fields:
+            - name
+            - email
+            - customer
+        - view_id: /contacts/:id/edit
+          kind: form
+          entity: Contact
+          input_type: ContactInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/contacts/:id
+              response: Contact
+            - name: submit
+              method: PUT
+              path: /api/contacts/:id
+              response: Contact
+          input_fields:
+            - name
+            - email
+            - customer
+        - view_id: /products
+          kind: list
+          entity: Product
+          row_type: ProductRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - list_price
+                - name
+                - sku
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - sku
+            - list_price
+        - view_id: /products/create
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/products
+              response: CreatedId
+          input_fields:
+            - name
+            - sku
+            - list_price
+        - view_id: /products/:id/edit
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/products/:id
+              response: Product
+            - name: submit
+              method: PUT
+              path: /api/products/:id
+              response: Product
+          input_fields:
+            - name
+            - sku
+            - list_price
+        - view_id: /quotes
+          kind: list
+          entity: Quote
+          row_type: QuoteRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/quotes
+              response: QuoteListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - customer
+                - grand_total
+                - owner
+                - quote_number
+                - state
+                - updated_at
+          row_fields:
+            - id
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - view_id: /quotes/create
+          kind: form
+          entity: Quote
+          input_type: QuoteInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/quotes
+              response: CreatedId
+          input_fields:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - view_id: /quotes/:id/edit
+          kind: form
+          entity: Quote
+          input_type: QuoteInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/quotes/:id
+              response: Quote
+            - name: submit
+              method: PUT
+              path: /api/quotes/:id
+              response: Quote
+          input_fields:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - view_id: /quote_lines
+          kind: list
+          entity: QuoteLine
+          row_type: QuoteLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/quote_lines
+              response: QuoteLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - product
+                - qty
+                - quote
+                - seq
+                - unit_price
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+        - view_id: /quote_lines/create
+          kind: form
+          entity: QuoteLine
+          input_type: QuoteLineInput
+          sources:
+            - name: lookup_quote
+              method: GET
+              path: /api/quotes
+              response: QuoteListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/quote_lines
+              response: CreatedId
+          input_fields:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - view_id: /quote_lines/:id/edit
+          kind: form
+          entity: QuoteLine
+          input_type: QuoteLineInput
+          sources:
+            - name: lookup_quote
+              method: GET
+              path: /api/quotes
+              response: QuoteListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/quote_lines/:id
+              response: QuoteLine
+            - name: submit
+              method: PUT
+              path: /api/quote_lines/:id
+              response: QuoteLine
+          input_fields:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - view_id: /sales_orders
+          kind: list
+          entity: SalesOrder
+          row_type: SalesOrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - customer
+                - grand_total
+                - order_number
+                - source_quote
+                - state
+                - updated_at
+          row_fields:
+            - id
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - view_id: /sales_orders/create
+          kind: form
+          entity: SalesOrder
+          input_type: SalesOrderInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: lookup_source_quote
+              method: GET
+              path: /api/quotes
+              response: QuoteListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_number
+            - name: submit
+              method: POST
+              path: /api/sales_orders
+              response: CreatedId
+          input_fields:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - view_id: /sales_orders/:id/edit
+          kind: form
+          entity: SalesOrder
+          input_type: SalesOrderInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: lookup_source_quote
+              method: GET
+              path: /api/quotes
+              response: QuoteListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_number
+            - name: detail
+              method: GET
+              path: /api/sales_orders/:id
+              response: SalesOrder
+            - name: submit
+              method: PUT
+              path: /api/sales_orders/:id
+              response: SalesOrder
+          input_fields:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - view_id: /order_lines
+          kind: list
+          entity: OrderLine
+          row_type: OrderLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/order_lines
+              response: OrderLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - line_total
+                - order
+                - product
+                - qty
+                - seq
+                - unit_price
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+        - view_id: /order_lines/create
+          kind: form
+          entity: OrderLine
+          input_type: OrderLineInput
+          sources:
+            - name: lookup_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/order_lines
+              response: CreatedId
+          input_fields:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - view_id: /order_lines/:id/edit
+          kind: form
+          entity: OrderLine
+          input_type: OrderLineInput
+          sources:
+            - name: lookup_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/order_lines/:id
+              response: OrderLine
+            - name: submit
+              method: PUT
+              path: /api/order_lines/:id
+              response: OrderLine
+          input_fields:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+    read_shapes:
+        - entity: Contact
+          list_keys:
+            - id
+            - name
+            - email
+            - customer
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - email
+            - customer
+            - created_at
+            - updated_at
+        - entity: Customer
+          list_keys:
+            - id
+            - name
+            - phone
+            - level
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - phone
+            - level
+            - created_at
+            - updated_at
+        - entity: OrderLine
+          list_keys:
+            - id
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+            - created_at
+            - updated_at
+        - entity: Product
+          list_keys:
+            - id
+            - name
+            - sku
+            - list_price
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - sku
+            - list_price
+            - created_at
+            - updated_at
+        - entity: Quote
+          list_keys:
+            - id
+            - quote_number
+            - customer
+            - grand_total
+            - state
+            - owner
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - quote_number
+            - customer
+            - grand_total
+            - state
+            - owner
+            - created_at
+            - updated_at
+        - entity: QuoteLine
+          list_keys:
+            - id
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+            - created_at
+            - updated_at
+        - entity: SalesOrder
+          list_keys:
+            - id
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+            - created_at
+            - updated_at

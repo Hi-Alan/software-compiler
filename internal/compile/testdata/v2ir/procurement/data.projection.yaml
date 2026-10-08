@@ -1,0 +1,683 @@
+version: "0.1"
+entities:
+    - entity: Product
+      list_keys:
+        - id
+        - name
+        - sku
+        - list_price
+        - list_price_currency
+        - stock_level
+        - stock_level_unit
+        - safety_stock
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - sku
+        - list_price
+        - list_price_currency
+        - stock_level
+        - stock_level_unit
+        - safety_stock
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - list_price
+        - name
+        - safety_stock
+        - sku
+        - stock_level
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - list_price
+        - name
+        - safety_stock
+        - sku
+        - stock_level
+        - updated_at
+      search_keys:
+        - name
+        - sku
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: PurchaseOrder
+      list_keys:
+        - id
+        - order_number
+        - supplier
+        - order_total
+        - order_total_currency
+        - delivery_address_line1
+        - delivery_address_line2
+        - delivery_address_city
+        - delivery_address_region
+        - delivery_address_country
+        - delivery_address_postal_code
+        - state
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - order_number
+        - supplier
+        - order_total
+        - order_total_currency
+        - delivery_address_line1
+        - delivery_address_line2
+        - delivery_address_city
+        - delivery_address_region
+        - delivery_address_country
+        - delivery_address_postal_code
+        - state
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - delivery_address
+        - order_number
+        - order_total
+        - state
+        - supplier
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - delivery_address
+        - order_number
+        - order_total
+        - state
+        - supplier
+        - updated_at
+      search_keys:
+        - order_number
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: PurchaseOrderLine
+      list_keys:
+        - id
+        - purchase_order
+        - product
+        - qty
+        - qty_unit
+        - unit_price
+        - unit_price_currency
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - purchase_order
+        - product
+        - qty
+        - qty_unit
+        - unit_price
+        - unit_price_currency
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - product
+        - purchase_order
+        - qty
+        - seq
+        - unit_price
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - product
+        - purchase_order
+        - qty
+        - seq
+        - unit_price
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Supplier
+      list_keys:
+        - id
+        - name
+        - contact
+        - phone
+        - address_line1
+        - address_line2
+        - address_city
+        - address_region
+        - address_country
+        - address_postal_code
+        - credit_limit
+        - credit_limit_currency
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - contact
+        - phone
+        - address_line1
+        - address_line2
+        - address_city
+        - address_region
+        - address_country
+        - address_postal_code
+        - credit_limit
+        - credit_limit_currency
+        - created_at
+        - updated_at
+      filter_keys:
+        - address
+        - contact
+        - created_at
+        - credit_limit
+        - name
+        - phone
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - address
+        - contact
+        - created_at
+        - credit_limit
+        - name
+        - phone
+        - updated_at
+      search_keys:
+        - contact
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: procurement
+    views:
+        - view_id: /suppliers
+          kind: list
+          entity: Supplier
+          row_type: SupplierRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/suppliers
+              response: SupplierListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - address
+                - contact
+                - created_at
+                - credit_limit
+                - name
+                - phone
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - contact
+            - credit_limit
+            - credit_limit_currency
+        - view_id: /suppliers/create
+          kind: form
+          entity: Supplier
+          input_type: SupplierInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/suppliers
+              response: CreatedId
+          input_fields:
+            - name
+            - contact
+            - phone
+            - address_line1
+            - address_line2
+            - address_city
+            - address_region
+            - address_country
+            - address_postal_code
+            - credit_limit
+        - view_id: /suppliers/:id/edit
+          kind: form
+          entity: Supplier
+          input_type: SupplierInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/suppliers/:id
+              response: Supplier
+            - name: submit
+              method: PUT
+              path: /api/suppliers/:id
+              response: Supplier
+          input_fields:
+            - name
+            - contact
+            - phone
+            - address_line1
+            - address_line2
+            - address_city
+            - address_region
+            - address_country
+            - address_postal_code
+            - credit_limit
+        - view_id: /products
+          kind: list
+          entity: Product
+          row_type: ProductRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - list_price
+                - name
+                - safety_stock
+                - sku
+                - stock_level
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - sku
+            - list_price
+            - list_price_currency
+            - stock_level
+            - stock_level_unit
+        - view_id: /products/create
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/products
+              response: CreatedId
+          input_fields:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+        - view_id: /products/:id/edit
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/products/:id
+              response: Product
+            - name: submit
+              method: PUT
+              path: /api/products/:id
+              response: Product
+          input_fields:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+        - view_id: /purchase_orders
+          kind: list
+          entity: PurchaseOrder
+          row_type: PurchaseOrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/purchase_orders
+              response: PurchaseOrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - delivery_address
+                - order_number
+                - order_total
+                - state
+                - supplier
+                - updated_at
+          row_fields:
+            - id
+            - order_number
+            - supplier
+            - order_total
+            - order_total_currency
+            - state
+        - view_id: /purchase_orders/create
+          kind: form
+          entity: PurchaseOrder
+          input_type: PurchaseOrderInput
+          sources:
+            - name: lookup_supplier
+              method: GET
+              path: /api/suppliers
+              response: SupplierListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/purchase_orders
+              response: CreatedId
+          input_fields:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address_line1
+            - delivery_address_line2
+            - delivery_address_city
+            - delivery_address_region
+            - delivery_address_country
+            - delivery_address_postal_code
+            - state
+        - view_id: /purchase_orders/:id/edit
+          kind: form
+          entity: PurchaseOrder
+          input_type: PurchaseOrderInput
+          sources:
+            - name: lookup_supplier
+              method: GET
+              path: /api/suppliers
+              response: SupplierListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/purchase_orders/:id
+              response: PurchaseOrder
+            - name: submit
+              method: PUT
+              path: /api/purchase_orders/:id
+              response: PurchaseOrder
+          input_fields:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address_line1
+            - delivery_address_line2
+            - delivery_address_city
+            - delivery_address_region
+            - delivery_address_country
+            - delivery_address_postal_code
+            - state
+        - view_id: /purchase_order_lines
+          kind: list
+          entity: PurchaseOrderLine
+          row_type: PurchaseOrderLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/purchase_order_lines
+              response: PurchaseOrderLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - product
+                - purchase_order
+                - qty
+                - seq
+                - unit_price
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - purchase_order
+            - product
+            - qty
+            - qty_unit
+            - unit_price
+            - unit_price_currency
+        - view_id: /purchase_order_lines/create
+          kind: form
+          entity: PurchaseOrderLine
+          input_type: PurchaseOrderLineInput
+          sources:
+            - name: lookup_purchase_order
+              method: GET
+              path: /api/purchase_orders
+              response: PurchaseOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/purchase_order_lines
+              response: CreatedId
+          input_fields:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - view_id: /purchase_order_lines/:id/edit
+          kind: form
+          entity: PurchaseOrderLine
+          input_type: PurchaseOrderLineInput
+          sources:
+            - name: lookup_purchase_order
+              method: GET
+              path: /api/purchase_orders
+              response: PurchaseOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_number
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/purchase_order_lines/:id
+              response: PurchaseOrderLine
+            - name: submit
+              method: PUT
+              path: /api/purchase_order_lines/:id
+              response: PurchaseOrderLine
+          input_fields:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+    read_shapes:
+        - entity: Product
+          list_keys:
+            - id
+            - name
+            - sku
+            - list_price
+            - list_price_currency
+            - stock_level
+            - stock_level_unit
+            - safety_stock
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - sku
+            - list_price
+            - list_price_currency
+            - stock_level
+            - stock_level_unit
+            - safety_stock
+            - created_at
+            - updated_at
+        - entity: PurchaseOrder
+          list_keys:
+            - id
+            - order_number
+            - supplier
+            - order_total
+            - order_total_currency
+            - delivery_address_line1
+            - delivery_address_line2
+            - delivery_address_city
+            - delivery_address_region
+            - delivery_address_country
+            - delivery_address_postal_code
+            - state
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - order_number
+            - supplier
+            - order_total
+            - order_total_currency
+            - delivery_address_line1
+            - delivery_address_line2
+            - delivery_address_city
+            - delivery_address_region
+            - delivery_address_country
+            - delivery_address_postal_code
+            - state
+            - created_at
+            - updated_at
+        - entity: PurchaseOrderLine
+          list_keys:
+            - id
+            - purchase_order
+            - product
+            - qty
+            - qty_unit
+            - unit_price
+            - unit_price_currency
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - purchase_order
+            - product
+            - qty
+            - qty_unit
+            - unit_price
+            - unit_price_currency
+            - seq
+            - created_at
+            - updated_at
+        - entity: Supplier
+          list_keys:
+            - id
+            - name
+            - contact
+            - phone
+            - address_line1
+            - address_line2
+            - address_city
+            - address_region
+            - address_country
+            - address_postal_code
+            - credit_limit
+            - credit_limit_currency
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - contact
+            - phone
+            - address_line1
+            - address_line2
+            - address_city
+            - address_region
+            - address_country
+            - address_postal_code
+            - credit_limit
+            - credit_limit_currency
+            - created_at
+            - updated_at

@@ -124,7 +124,44 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 			added[f.Name] = true
 			appendFieldKeys(f)
 		}
-		add("created_at", "updated_at")
+		// A catalog's list row carries its structural keys beyond the form/managed
+	// baseline: the display column and the sentinel flag are what reference
+	// controls read (the v1 lookup key set — id, display, is_sentinel). A
+	// sentinel flag is an unmanaged boolean the second pass would skip, so it
+	// joins the baseline explicitly; a display field already in the key set
+	// is a no-op.
+	if ec.CatalogRole != "" {
+		for _, name := range []string{ec.DisplayField, ec.SentinelField} {
+			if name == "" || added[name] || trimmed[name] {
+				continue
+			}
+			if f := fieldByName(in, name); f != nil {
+				added[name] = true
+				appendFieldKeys(f)
+			}
+		}
+	}
+	// The CapIR pages are the v2 stand-in for the PS consumption set (no PS
+	// on this path yet): a list page's declared columns are read consumption,
+	// so they aggregate into the L2 baseline — the same direction the
+	// PS-driven path aggregates view fields in. A column over a trimmed field
+	// stays out (the trim precedes every key); a column over an undeclared
+	// field is not silently added.
+	for _, page := range ec.Pages {
+		if page.Kind != "list" {
+			continue
+		}
+		for _, name := range page.ListColumns {
+			if added[name] || trimmed[name] {
+				continue
+			}
+			if f := fieldByName(in, name); f != nil {
+				added[name] = true
+				appendFieldKeys(f)
+			}
+		}
+	}
+	add("created_at", "updated_at")
 
 		authTrimmed := sortedSetKeys(trimmed)
 

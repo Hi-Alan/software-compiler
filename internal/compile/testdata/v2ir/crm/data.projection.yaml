@@ -1,0 +1,256 @@
+version: "0.1"
+entities:
+    - entity: Contact
+      list_keys:
+        - id
+        - name
+        - email
+        - customer
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - email
+        - customer
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - customer
+        - email
+        - name
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - customer
+        - email
+        - name
+        - updated_at
+      search_keys:
+        - email
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Customer
+      list_keys:
+        - id
+        - name
+        - phone
+        - level
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - phone
+        - level
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - level
+        - name
+        - phone
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - level
+        - name
+        - phone
+        - updated_at
+      search_keys:
+        - level
+        - name
+        - phone
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: crm
+    views:
+        - view_id: /customers
+          kind: list
+          entity: Customer
+          row_type: CustomerRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - level
+                - name
+                - phone
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - phone
+            - level
+        - view_id: /customers/create
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/customers
+              response: CreatedId
+          input_fields:
+            - name
+            - phone
+            - level
+        - view_id: /customers/:id/edit
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/customers/:id
+              response: Customer
+            - name: submit
+              method: PUT
+              path: /api/customers/:id
+              response: Customer
+          input_fields:
+            - name
+            - phone
+            - level
+        - view_id: /contacts
+          kind: list
+          entity: Contact
+          row_type: ContactRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/contacts
+              response: ContactListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - customer
+                - email
+                - name
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - email
+            - customer
+        - view_id: /contacts/create
+          kind: form
+          entity: Contact
+          input_type: ContactInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/contacts
+              response: CreatedId
+          input_fields:
+            - name
+            - email
+            - customer
+        - view_id: /contacts/:id/edit
+          kind: form
+          entity: Contact
+          input_type: ContactInput
+          sources:
+            - name: lookup_customer
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/contacts/:id
+              response: Contact
+            - name: submit
+              method: PUT
+              path: /api/contacts/:id
+              response: Contact
+          input_fields:
+            - name
+            - email
+            - customer
+    read_shapes:
+        - entity: Contact
+          list_keys:
+            - id
+            - name
+            - email
+            - customer
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - email
+            - customer
+            - created_at
+            - updated_at
+        - entity: Customer
+          list_keys:
+            - id
+            - name
+            - phone
+            - level
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - phone
+            - level
+            - created_at
+            - updated_at

@@ -47,7 +47,7 @@ func TestV2IRGolden(t *testing.T) {
 			// Determinism: a second full v2 run must serialize identically.
 			second := runV2ForGolden(t, inputDir)
 
-			for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml"} {
+			for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"} {
 				if first[artifact] != second[artifact] {
 					t.Fatalf("v2 lowering is not deterministic for %s: %s differs between runs", name, artifact)
 				}
@@ -71,6 +71,14 @@ func TestV2IRGolden(t *testing.T) {
 				}
 			}
 
+			// The DP artifact is three-section by construction (00-decisions
+			// §2): views (L1, empty without a PS), entities (L2+L3), wire (L4).
+			for _, section := range []string{"views:", "entities:", "wire:"} {
+				if !strings.Contains(first["data.projection.yaml"], section) {
+					t.Fatalf("data projection for %s must carry the %s section", name, strings.TrimSuffix(section, ":"))
+				}
+			}
+
 			// Explicit pending, locked outside the YAML so the contract is
 			// visible in the test itself: the DP stages and the PS overlays
 			// that are not wired into v2 yet. dp:l2/dp:l3 are consumed since
@@ -85,8 +93,9 @@ func TestV2IRGolden(t *testing.T) {
 	}
 }
 
-// runV2ForGolden compiles one input with the v2 pipeline and returns the two
-// .v2 IR artifacts by name.
+// runV2ForGolden compiles one input with the v2 pipeline and returns the IR
+// artifacts by name: the two .v2 IRs and the data projection (whose `wire`
+// section is DP L4, S3c).
 func runV2ForGolden(t *testing.T, inputDir string) map[string]string {
 	t.Helper()
 	outputDir := t.TempDir()
@@ -97,8 +106,8 @@ func runV2ForGolden(t *testing.T, inputDir string) map[string]string {
 	}); err != nil {
 		t.Fatalf("v2 compile %s: %v", inputDir, err)
 	}
-	out := make(map[string]string, 2)
-	for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml"} {
+	out := make(map[string]string, 3)
+	for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"} {
 		body, err := os.ReadFile(filepath.Join(outputDir, "ir", artifact))
 		if err != nil {
 			t.Fatalf("read %s: %v", artifact, err)

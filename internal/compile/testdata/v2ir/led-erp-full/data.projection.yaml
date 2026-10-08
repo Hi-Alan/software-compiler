@@ -1,0 +1,1970 @@
+version: "0.1"
+entities:
+    - entity: DeliveryOrder
+      list_keys:
+        - id
+        - delivery_no
+        - sales_order
+        - partner
+        - carrier
+        - tracking_no
+        - tenant
+        - owner
+        - state
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - delivery_no
+        - sales_order
+        - partner
+        - carrier
+        - tracking_no
+        - tenant
+        - owner
+        - state
+        - created_at
+        - updated_at
+      filter_keys:
+        - carrier
+        - created_at
+        - delivery_no
+        - owner
+        - partner
+        - sales_order
+        - state
+        - tenant
+        - tracking_no
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - carrier
+        - created_at
+        - delivery_no
+        - owner
+        - partner
+        - sales_order
+        - state
+        - tenant
+        - tracking_no
+        - updated_at
+      search_keys:
+        - delivery_no
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: DeliveryOrderLine
+      list_keys:
+        - id
+        - product
+        - shipped_qty
+        - tenant
+        - delivery_order
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - product
+        - shipped_qty
+        - tenant
+        - delivery_order
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - delivery_order
+        - product
+        - shipped_qty
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - delivery_order
+        - product
+        - shipped_qty
+        - tenant
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Linkman
+      list_keys:
+        - id
+        - name
+        - phone
+        - email
+        - is_primary
+        - partner
+        - tenant
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - phone
+        - email
+        - is_primary
+        - partner
+        - tenant
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - email
+        - is_primary
+        - name
+        - partner
+        - phone
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - email
+        - is_primary
+        - name
+        - partner
+        - phone
+        - tenant
+        - updated_at
+      search_keys:
+        - email
+        - name
+        - phone
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: OrderLine
+      list_keys:
+        - id
+        - product
+        - qty
+        - unit_price_cents
+        - tenant
+        - sales_order
+        - line_total_cents
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - product
+        - qty
+        - unit_price_cents
+        - tenant
+        - sales_order
+        - line_total_cents
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - product
+        - qty
+        - sales_order
+        - tenant
+        - unit_price_cents
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - product
+        - qty
+        - sales_order
+        - tenant
+        - unit_price_cents
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Partner
+      list_keys:
+        - id
+        - name
+        - code
+        - level
+        - phone
+        - region
+        - tenant
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - code
+        - level
+        - phone
+        - region
+        - tenant
+        - created_at
+        - updated_at
+      filter_keys:
+        - code
+        - created_at
+        - level
+        - name
+        - phone
+        - region
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - code
+        - created_at
+        - level
+        - name
+        - phone
+        - region
+        - tenant
+        - updated_at
+      search_keys:
+        - code
+        - level
+        - name
+        - phone
+        - region
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: PartnerBalance
+      list_keys:
+        - id
+        - partner
+        - balance_cents
+        - credit_limit_cents
+        - tenant
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - partner
+        - balance_cents
+        - credit_limit_cents
+        - tenant
+        - created_at
+        - updated_at
+      filter_keys:
+        - balance_cents
+        - created_at
+        - credit_limit_cents
+        - partner
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - balance_cents
+        - created_at
+        - credit_limit_cents
+        - partner
+        - tenant
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Product
+      list_keys:
+        - id
+        - sku
+        - name
+        - category
+        - unit_price_cents
+        - status
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - sku
+        - name
+        - category
+        - unit_price_cents
+        - status
+        - created_at
+        - updated_at
+      filter_keys:
+        - category
+        - created_at
+        - name
+        - sku
+        - status
+        - unit_price_cents
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - category
+        - created_at
+        - name
+        - sku
+        - status
+        - unit_price_cents
+        - updated_at
+      search_keys:
+        - name
+        - sku
+        - status
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: ProductCategory
+      list_keys:
+        - id
+        - name
+        - sort_order
+        - is_sentinel
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - sort_order
+        - is_sentinel
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - name
+        - sort_order
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - name
+        - sort_order
+        - updated_at
+      search_keys:
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Quotation
+      list_keys:
+        - id
+        - quote_no
+        - partner
+        - tenant
+        - owner
+        - state
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - quote_no
+        - partner
+        - tenant
+        - owner
+        - state
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - owner
+        - partner
+        - quote_no
+        - state
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - owner
+        - partner
+        - quote_no
+        - state
+        - tenant
+        - updated_at
+      search_keys:
+        - quote_no
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: QuotationLine
+      list_keys:
+        - id
+        - product
+        - qty
+        - unit_price_cents
+        - tenant
+        - quotation
+        - line_total_cents
+        - seq
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - product
+        - qty
+        - unit_price_cents
+        - tenant
+        - quotation
+        - line_total_cents
+        - seq
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - product
+        - qty
+        - quotation
+        - tenant
+        - unit_price_cents
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - product
+        - qty
+        - quotation
+        - tenant
+        - unit_price_cents
+        - updated_at
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Receipt
+      list_keys:
+        - id
+        - receipt_no
+        - sales_order
+        - partner
+        - amount_cents
+        - payment_method
+        - tenant
+        - operator
+        - state
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - receipt_no
+        - sales_order
+        - partner
+        - amount_cents
+        - payment_method
+        - tenant
+        - operator
+        - state
+        - created_at
+        - updated_at
+      filter_keys:
+        - amount_cents
+        - created_at
+        - operator
+        - partner
+        - payment_method
+        - receipt_no
+        - sales_order
+        - state
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - amount_cents
+        - created_at
+        - operator
+        - partner
+        - payment_method
+        - receipt_no
+        - sales_order
+        - state
+        - tenant
+        - updated_at
+      search_keys:
+        - receipt_no
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: SalesOrder
+      list_keys:
+        - id
+        - order_no
+        - partner
+        - source_quote
+        - tenant
+        - owner
+        - state
+        - received_cents
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - order_no
+        - partner
+        - source_quote
+        - tenant
+        - owner
+        - state
+        - received_cents
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - order_no
+        - owner
+        - partner
+        - source_quote
+        - state
+        - tenant
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - order_no
+        - owner
+        - partner
+        - source_quote
+        - state
+        - tenant
+        - updated_at
+      search_keys:
+        - order_no
+        - state
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Tenant
+      list_keys:
+        - id
+        - code
+        - name
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - code
+        - name
+        - created_at
+        - updated_at
+      filter_keys:
+        - code
+        - created_at
+        - name
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - code
+        - created_at
+        - name
+        - updated_at
+      search_keys:
+        - code
+        - name
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: led_erp_full
+    views:
+        - view_id: /tenants
+          kind: list
+          entity: Tenant
+          row_type: TenantRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/tenants
+              response: TenantListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - code
+                - created_at
+                - name
+                - updated_at
+          row_fields:
+            - id
+            - code
+            - name
+        - view_id: /tenants/create
+          kind: form
+          entity: Tenant
+          input_type: TenantInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/tenants
+              response: CreatedId
+          input_fields:
+            - code
+            - name
+        - view_id: /tenants/:id/edit
+          kind: form
+          entity: Tenant
+          input_type: TenantInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/tenants/:id
+              response: Tenant
+            - name: submit
+              method: PUT
+              path: /api/tenants/:id
+              response: Tenant
+          input_fields:
+            - code
+            - name
+        - view_id: /partners
+          kind: list
+          entity: Partner
+          row_type: PartnerRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - code
+                - created_at
+                - level
+                - name
+                - phone
+                - region
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - tenant
+            - name
+            - code
+            - level
+            - phone
+            - region
+        - view_id: /partners/create
+          kind: form
+          entity: Partner
+          input_type: PartnerInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/partners
+              response: CreatedId
+          input_fields:
+            - name
+            - code
+            - level
+            - phone
+            - region
+        - view_id: /partners/:id/edit
+          kind: form
+          entity: Partner
+          input_type: PartnerInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/partners/:id
+              response: Partner
+            - name: submit
+              method: PUT
+              path: /api/partners/:id
+              response: Partner
+          input_fields:
+            - name
+            - code
+            - level
+            - phone
+            - region
+        - view_id: /linkmans
+          kind: list
+          entity: Linkman
+          row_type: LinkmanRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/linkmans
+              response: LinkmanListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - email
+                - is_primary
+                - name
+                - partner
+                - phone
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+        - view_id: /linkmans/create
+          kind: form
+          entity: Linkman
+          input_type: LinkmanInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/linkmans
+              response: CreatedId
+          input_fields:
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+        - view_id: /linkmans/:id/edit
+          kind: form
+          entity: Linkman
+          input_type: LinkmanInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/linkmans/:id
+              response: Linkman
+            - name: submit
+              method: PUT
+              path: /api/linkmans/:id
+              response: Linkman
+          input_fields:
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+        - view_id: /product_categories
+          kind: list
+          entity: ProductCategory
+          row_type: ProductCategoryRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/product_categories
+              response: ProductCategoryListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - name
+                - sort_order
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - sort_order
+        - view_id: /product_categories/create
+          kind: form
+          entity: ProductCategory
+          input_type: ProductCategoryInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/product_categories
+              response: CreatedId
+          input_fields:
+            - name
+            - sort_order
+        - view_id: /product_categories/:id/edit
+          kind: form
+          entity: ProductCategory
+          input_type: ProductCategoryInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/product_categories/:id
+              response: ProductCategory
+            - name: submit
+              method: PUT
+              path: /api/product_categories/:id
+              response: ProductCategory
+          input_fields:
+            - name
+            - sort_order
+        - view_id: /products
+          kind: list
+          entity: Product
+          row_type: ProductRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - category
+                - created_at
+                - name
+                - sku
+                - status
+                - unit_price_cents
+                - updated_at
+          row_fields:
+            - id
+            - sku
+            - name
+            - category
+            - unit_price_cents
+            - status
+        - view_id: /products/create
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: lookup_category
+              method: GET
+              path: /api/product_categories
+              response: ProductCategoryListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+                - is_sentinel
+            - name: submit
+              method: POST
+              path: /api/products
+              response: CreatedId
+          input_fields:
+            - sku
+            - name
+            - category
+            - unit_price_cents
+            - status
+        - view_id: /products/:id/edit
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: lookup_category
+              method: GET
+              path: /api/product_categories
+              response: ProductCategoryListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+                - is_sentinel
+            - name: detail
+              method: GET
+              path: /api/products/:id
+              response: Product
+            - name: submit
+              method: PUT
+              path: /api/products/:id
+              response: Product
+          input_fields:
+            - sku
+            - name
+            - category
+            - unit_price_cents
+            - status
+        - view_id: /quotations
+          kind: list
+          entity: Quotation
+          row_type: QuotationRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/quotations
+              response: QuotationListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - owner
+                - partner
+                - quote_no
+                - state
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - quote_no
+            - partner
+            - owner
+            - state
+        - view_id: /quotations/create
+          kind: form
+          entity: Quotation
+          input_type: QuotationInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/quotations
+              response: CreatedId
+          input_fields:
+            - quote_no
+            - partner
+        - view_id: /quotations/:id/edit
+          kind: form
+          entity: Quotation
+          input_type: QuotationInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/quotations/:id
+              response: Quotation
+            - name: submit
+              method: PUT
+              path: /api/quotations/:id
+              response: Quotation
+          input_fields:
+            - quote_no
+            - partner
+        - view_id: /quotation_lines
+          kind: list
+          entity: QuotationLine
+          row_type: QuotationLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/quotation_lines
+              response: QuotationLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - product
+                - qty
+                - quotation
+                - tenant
+                - unit_price_cents
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - product
+            - qty
+            - unit_price_cents
+            - line_total_cents
+        - view_id: /quotation_lines/create
+          kind: form
+          entity: QuotationLine
+          input_type: QuotationLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: submit
+              method: POST
+              path: /api/quotation_lines
+              response: CreatedId
+          input_fields:
+            - product
+            - qty
+            - unit_price_cents
+        - view_id: /quotation_lines/:id/edit
+          kind: form
+          entity: QuotationLine
+          input_type: QuotationLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: detail
+              method: GET
+              path: /api/quotation_lines/:id
+              response: QuotationLine
+            - name: submit
+              method: PUT
+              path: /api/quotation_lines/:id
+              response: QuotationLine
+          input_fields:
+            - product
+            - qty
+            - unit_price_cents
+        - view_id: /sales_orders
+          kind: list
+          entity: SalesOrder
+          row_type: SalesOrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - order_no
+                - owner
+                - partner
+                - source_quote
+                - state
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - order_no
+            - partner
+            - owner
+            - state
+            - received_cents
+        - view_id: /sales_orders/create
+          kind: form
+          entity: SalesOrder
+          input_type: SalesOrderInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: lookup_source_quote
+              method: GET
+              path: /api/quotations
+              response: QuotationListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_no
+            - name: submit
+              method: POST
+              path: /api/sales_orders
+              response: CreatedId
+          input_fields:
+            - order_no
+            - partner
+            - source_quote
+        - view_id: /sales_orders/:id/edit
+          kind: form
+          entity: SalesOrder
+          input_type: SalesOrderInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: lookup_source_quote
+              method: GET
+              path: /api/quotations
+              response: QuotationListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - quote_no
+            - name: detail
+              method: GET
+              path: /api/sales_orders/:id
+              response: SalesOrder
+            - name: submit
+              method: PUT
+              path: /api/sales_orders/:id
+              response: SalesOrder
+          input_fields:
+            - order_no
+            - partner
+            - source_quote
+        - view_id: /order_lines
+          kind: list
+          entity: OrderLine
+          row_type: OrderLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/order_lines
+              response: OrderLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - product
+                - qty
+                - sales_order
+                - tenant
+                - unit_price_cents
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - product
+            - qty
+            - unit_price_cents
+            - line_total_cents
+        - view_id: /order_lines/create
+          kind: form
+          entity: OrderLine
+          input_type: OrderLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: submit
+              method: POST
+              path: /api/order_lines
+              response: CreatedId
+          input_fields:
+            - product
+            - qty
+            - unit_price_cents
+        - view_id: /order_lines/:id/edit
+          kind: form
+          entity: OrderLine
+          input_type: OrderLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: detail
+              method: GET
+              path: /api/order_lines/:id
+              response: OrderLine
+            - name: submit
+              method: PUT
+              path: /api/order_lines/:id
+              response: OrderLine
+          input_fields:
+            - product
+            - qty
+            - unit_price_cents
+        - view_id: /delivery_orders
+          kind: list
+          entity: DeliveryOrder
+          row_type: DeliveryOrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/delivery_orders
+              response: DeliveryOrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - carrier
+                - created_at
+                - delivery_no
+                - owner
+                - partner
+                - sales_order
+                - state
+                - tenant
+                - tracking_no
+                - updated_at
+          row_fields:
+            - id
+            - delivery_no
+            - sales_order
+            - partner
+            - state
+        - view_id: /delivery_orders/create
+          kind: form
+          entity: DeliveryOrder
+          input_type: DeliveryOrderInput
+          sources:
+            - name: lookup_sales_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_no
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/delivery_orders
+              response: CreatedId
+          input_fields:
+            - delivery_no
+            - sales_order
+            - partner
+            - carrier
+            - tracking_no
+        - view_id: /delivery_orders/:id/edit
+          kind: form
+          entity: DeliveryOrder
+          input_type: DeliveryOrderInput
+          sources:
+            - name: lookup_sales_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_no
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/delivery_orders/:id
+              response: DeliveryOrder
+            - name: submit
+              method: PUT
+              path: /api/delivery_orders/:id
+              response: DeliveryOrder
+          input_fields:
+            - delivery_no
+            - sales_order
+            - partner
+            - carrier
+            - tracking_no
+        - view_id: /delivery_order_lines
+          kind: list
+          entity: DeliveryOrderLine
+          row_type: DeliveryOrderLineRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/delivery_order_lines
+              response: DeliveryOrderLineListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - delivery_order
+                - product
+                - shipped_qty
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - seq
+            - product
+            - shipped_qty
+        - view_id: /delivery_order_lines/create
+          kind: form
+          entity: DeliveryOrderLine
+          input_type: DeliveryOrderLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: submit
+              method: POST
+              path: /api/delivery_order_lines
+              response: CreatedId
+          input_fields:
+            - product
+            - shipped_qty
+        - view_id: /delivery_order_lines/:id/edit
+          kind: form
+          entity: DeliveryOrderLine
+          input_type: DeliveryOrderLineInput
+          sources:
+            - name: lookup_product
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - sku
+            - name: detail
+              method: GET
+              path: /api/delivery_order_lines/:id
+              response: DeliveryOrderLine
+            - name: submit
+              method: PUT
+              path: /api/delivery_order_lines/:id
+              response: DeliveryOrderLine
+          input_fields:
+            - product
+            - shipped_qty
+        - view_id: /receipts
+          kind: list
+          entity: Receipt
+          row_type: ReceiptRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/receipts
+              response: ReceiptListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - amount_cents
+                - created_at
+                - operator
+                - partner
+                - payment_method
+                - receipt_no
+                - sales_order
+                - state
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - receipt_no
+            - sales_order
+            - partner
+            - amount_cents
+            - state
+        - view_id: /receipts/create
+          kind: form
+          entity: Receipt
+          input_type: ReceiptInput
+          sources:
+            - name: lookup_sales_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_no
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/receipts
+              response: CreatedId
+          input_fields:
+            - receipt_no
+            - sales_order
+            - partner
+            - amount_cents
+            - payment_method
+        - view_id: /receipts/:id/edit
+          kind: form
+          entity: Receipt
+          input_type: ReceiptInput
+          sources:
+            - name: lookup_sales_order
+              method: GET
+              path: /api/sales_orders
+              response: SalesOrderListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - order_no
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/receipts/:id
+              response: Receipt
+            - name: submit
+              method: PUT
+              path: /api/receipts/:id
+              response: Receipt
+          input_fields:
+            - receipt_no
+            - sales_order
+            - partner
+            - amount_cents
+            - payment_method
+        - view_id: /partner_balances
+          kind: list
+          entity: PartnerBalance
+          row_type: PartnerBalanceRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/partner_balances
+              response: PartnerBalanceListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - balance_cents
+                - created_at
+                - credit_limit_cents
+                - partner
+                - tenant
+                - updated_at
+          row_fields:
+            - id
+            - partner
+            - balance_cents
+            - credit_limit_cents
+        - view_id: /partner_balances/create
+          kind: form
+          entity: PartnerBalance
+          input_type: PartnerBalanceInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: submit
+              method: POST
+              path: /api/partner_balances
+              response: CreatedId
+          input_fields:
+            - partner
+            - balance_cents
+            - credit_limit_cents
+        - view_id: /partner_balances/:id/edit
+          kind: form
+          entity: PartnerBalance
+          input_type: PartnerBalanceInput
+          sources:
+            - name: lookup_partner
+              method: GET
+              path: /api/partners
+              response: PartnerListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - name
+            - name: detail
+              method: GET
+              path: /api/partner_balances/:id
+              response: PartnerBalance
+            - name: submit
+              method: PUT
+              path: /api/partner_balances/:id
+              response: PartnerBalance
+          input_fields:
+            - partner
+            - balance_cents
+            - credit_limit_cents
+    read_shapes:
+        - entity: DeliveryOrder
+          list_keys:
+            - id
+            - delivery_no
+            - sales_order
+            - partner
+            - carrier
+            - tracking_no
+            - tenant
+            - owner
+            - state
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - delivery_no
+            - sales_order
+            - partner
+            - carrier
+            - tracking_no
+            - tenant
+            - owner
+            - state
+            - created_at
+            - updated_at
+        - entity: DeliveryOrderLine
+          list_keys:
+            - id
+            - product
+            - shipped_qty
+            - tenant
+            - delivery_order
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - product
+            - shipped_qty
+            - tenant
+            - delivery_order
+            - seq
+            - created_at
+            - updated_at
+        - entity: Linkman
+          list_keys:
+            - id
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+            - tenant
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+            - tenant
+            - created_at
+            - updated_at
+        - entity: OrderLine
+          list_keys:
+            - id
+            - product
+            - qty
+            - unit_price_cents
+            - tenant
+            - sales_order
+            - line_total_cents
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - product
+            - qty
+            - unit_price_cents
+            - tenant
+            - sales_order
+            - line_total_cents
+            - seq
+            - created_at
+            - updated_at
+        - entity: Partner
+          list_keys:
+            - id
+            - name
+            - code
+            - level
+            - phone
+            - region
+            - tenant
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - code
+            - level
+            - phone
+            - region
+            - tenant
+            - created_at
+            - updated_at
+        - entity: PartnerBalance
+          list_keys:
+            - id
+            - partner
+            - balance_cents
+            - credit_limit_cents
+            - tenant
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - partner
+            - balance_cents
+            - credit_limit_cents
+            - tenant
+            - created_at
+            - updated_at
+        - entity: Product
+          list_keys:
+            - id
+            - sku
+            - name
+            - category
+            - unit_price_cents
+            - status
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - sku
+            - name
+            - category
+            - unit_price_cents
+            - status
+            - created_at
+            - updated_at
+        - entity: ProductCategory
+          list_keys:
+            - id
+            - name
+            - sort_order
+            - is_sentinel
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - sort_order
+            - is_sentinel
+            - created_at
+            - updated_at
+        - entity: Quotation
+          list_keys:
+            - id
+            - quote_no
+            - partner
+            - tenant
+            - owner
+            - state
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - quote_no
+            - partner
+            - tenant
+            - owner
+            - state
+            - created_at
+            - updated_at
+        - entity: QuotationLine
+          list_keys:
+            - id
+            - product
+            - qty
+            - unit_price_cents
+            - tenant
+            - quotation
+            - line_total_cents
+            - seq
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - product
+            - qty
+            - unit_price_cents
+            - tenant
+            - quotation
+            - line_total_cents
+            - seq
+            - created_at
+            - updated_at
+        - entity: Receipt
+          list_keys:
+            - id
+            - receipt_no
+            - sales_order
+            - partner
+            - amount_cents
+            - payment_method
+            - tenant
+            - operator
+            - state
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - receipt_no
+            - sales_order
+            - partner
+            - amount_cents
+            - payment_method
+            - tenant
+            - operator
+            - state
+            - created_at
+            - updated_at
+        - entity: SalesOrder
+          list_keys:
+            - id
+            - order_no
+            - partner
+            - source_quote
+            - tenant
+            - owner
+            - state
+            - received_cents
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - order_no
+            - partner
+            - source_quote
+            - tenant
+            - owner
+            - state
+            - received_cents
+            - created_at
+            - updated_at
+        - entity: Tenant
+          list_keys:
+            - id
+            - code
+            - name
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - code
+            - name
+            - created_at
+            - updated_at

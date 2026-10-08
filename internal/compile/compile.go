@@ -18,6 +18,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/presentation"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
@@ -277,6 +278,15 @@ func runV2(opts Options) (*Result, error) {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
 	}
+	// L4 (S3c): the wire contract derives after Lower, from the DP and the
+	// two lowered IRs, read-only. It lands in the projection document's
+	// `wire` section and never flows back into the IRs.
+	contract, err := wire.Wire(proj, backend, frontend)
+	if err != nil {
+		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
+		return &Result{Diagnostics: diags}, err
+	}
+	proj.Wire = contract
 
 	stagingDir, err := newStagingDir(outputDir)
 	if err != nil {

@@ -83,67 +83,35 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 
 // readShape produces the response key set by joining the DP's L2 key list
 // (single source, S3c) against the physical key facts the input contract
-// resolves: id, the resolved form fields, the managed fields outside the form
-// (computed / principal / enum / reference — the v1 buildResource second
-// pass), and the timestamps. write_only / sensitive fields are trimmed and
-// recorded in AuthTrimmed, and so are the authorization-cropped fields
-// (S3a-3); the restricted fields that stay carry their runtime-filter role
-// sets in FieldAuthorizations.
-//
-// The DP owns which keys exist and in what order; the lowering owns what each
-// key physically is (column, type, computed expression). A DP key the
-// contract cannot resolve, a count mismatch, or a trim record the two halves
-// disagree about is an error — the drift such a mismatch hides is exactly
-// what the single-source rule exists to prevent.
+// resolves. The DP owns which keys exist and in what order — the form
+// baseline, the managed second pass, the page columns' consumption, the
+// catalog structural keys all aggregate there; the lowering owns what each
+// key physically is (column, type, computed expression) and never decides
+// membership. A DP key the contract cannot resolve, or a trim record the two
+// halves disagree about, is an error — the drift such a mismatch hides is
+// exactly what the single-source rule exists to prevent.
 func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz, dp *projection.EntityProjection) (tir2.ReadShape, error) {
 	if dp == nil {
 		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q has no data-projection entry; the DP must derive every schema entity's read contract before lowering", ec.Entity)
 	}
-	keys := make([]tir2.ReadKey, 0, len(in.Fields)+3)
-	add := func(f *capir.InputField) {
-		if f == nil || trimmed[f.Name] {
-			return
-		}
-		keys = append(keys, responseKeys(f)...)
+	// The physical index: every untrimmed field's wire keys plus the system
+	// keys. Membership is the DP's decision; this index only answers "what
+	// column, what type" for a key the DP named.
+	byName := map[string]tir2.ReadKey{
+		"id":         {Name: "id", Column: "id", Type: "id"},
+		"created_at": {Name: "created_at", Column: "created_at", Type: "timestamp"},
+		"updated_at": {Name: "updated_at", Column: "updated_at", Type: "timestamp"},
 	}
-	keys = append(keys, tir2.ReadKey{Name: "id", Column: "id", Type: "id"})
-
-	added := map[string]bool{"id": true}
-	// First pass: the resolved form fields, in resolution order.
-	for _, name := range in.FormFields {
-		f := l.field(in, name)
-		if f == nil || added[f.Name] {
-			continue
-		}
-		added[f.Name] = true
-		add(f)
-	}
-	// Second pass (v1 buildResource): fields outside the form surface are
-	// projected when they are managed (computed, principal), carry declared
-	// state (enum), or are writable references the form omits.
 	for i := range in.Fields {
 		f := &in.Fields[i]
-		if added[f.Name] {
+		if trimmed[f.Name] {
 			continue
 		}
-		if f.Computed == "" && f.Type != "principal" && f.Type != "enum" && f.Type != "reference" {
-			continue
+		for _, k := range responseKeys(f) {
+			byName[k.Name] = k
 		}
-		added[f.Name] = true
-		add(f)
 	}
-	keys = append(keys,
-		tir2.ReadKey{Name: "created_at", Column: "created_at", Type: "timestamp"},
-		tir2.ReadKey{Name: "updated_at", Column: "updated_at", Type: "timestamp"},
-	)
 
-	if len(dp.ListKeys) != len(keys) {
-		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: the DP read contract carries %d keys but the input contract resolves %d — the two sources disagree", ec.Entity, len(dp.ListKeys), len(keys))
-	}
-	byName := make(map[string]tir2.ReadKey, len(keys))
-	for _, k := range keys {
-		byName[k.Name] = k
-	}
 	joined := make([]tir2.ReadKey, 0, len(dp.ListKeys))
 	for _, name := range dp.ListKeys {
 		k, ok := byName[name]
