@@ -1,0 +1,81 @@
+version: 1
+
+# Overlay registry for the laravel-cap v2 target.
+#
+# `scope` decides how often a template renders and against what:
+#   app      once, against the whole application
+#   entity   once per schema-emitting entity
+#
+# `optional` overlays are skipped when the template renders nothing for the
+# current context. In this target the optional set is wider than laravel.v2's
+# by two facts the cap variant covers:
+#   - the current-subject pair render when some endpoint carries an
+#     object/action policy OR an enforced partition (the cap contract adds
+#     the tenant accessor the partition enforcement calls);
+#   - the policy class renders only when the endpoint carries an object/action
+#     policy (the v1 gating, preserved: a partition-only entity enforces
+#     through the controller's scopePartition, not through a Policy class).
+# Nothing declares `once` yet — the first real once file is S5's Laravel
+# service implementation.
+#
+# The fragment tables below are this target's closed sets, identical to
+# laravel.v2's: a declared type, constraint kind or action absent from its
+# table fails the build.
+
+overlays:
+  - {name: numeric_input, template: numeric_input.php.jet, scope: app, slot: numeric_input}
+  # --- app scope ---
+  - {name: routes,                 template: scc_api.php.jet,                   scope: app,    slot: routes}
+  - {name: current_subject,        template: current_subject.php.jet,           scope: app,    slot: current_subject,        optional: true}
+  - {name: laravel_current_subject, template: laravel_current_subject.php.jet, scope: app,    slot: laravel_current_subject, optional: true}
+
+  # --- entity scope ---
+  - {name: migration,          template: migration.php.jet,           scope: entity, slot: migration}
+  - {name: model,              template: model.php.jet,               scope: entity, slot: model}
+  - {name: form_request_store, template: form_request_store.php.jet,  scope: entity, slot: form_request_store}
+  - {name: form_request_update, template: form_request_update.php.jet, scope: entity, slot: form_request_update}
+  - {name: api_resource,       template: resource.php.jet,            scope: entity, slot: api_resource}
+  - {name: controller,         template: controller.php.jet,          scope: entity, slot: controller}
+  - {name: policy,             template: policy.php.jet,              scope: entity, slot: policy,                 optional: true}
+
+# Migration column fragments, keyed by declared field type. Identical to
+# laravel.v2 (the cap variant adds no storage shapes).
+columns:
+  decimal: columns/decimal.php.jet
+  bigint: columns/bigint.php.jet
+  id: columns/id.php.jet
+  string: columns/string.php.jet
+  enum: columns/enum.php.jet
+  reference: columns/foreignId.php.jet
+  integer: columns/integer.php.jet
+  boolean: columns/boolean.php.jet
+  principal: columns/string.php.jet
+  timestamp: columns/timestamp.php.jet
+
+# Form Request constraint fragments, keyed by tir2.Constraint.Kind.
+constraints:
+  numeric: constraints/numeric.rule.jet
+  required: constraints/required.rule.jet
+  string: constraints/string.rule.jet
+  enum: constraints/enum.rule.jet
+  integer: constraints/integer.rule.jet
+  exists: constraints/exists.rule.jet
+  unique: constraints/unique.rule.jet
+  conditional_required: constraints/conditional_required.rule.jet
+
+# Controller method fragments, keyed by IR action.
+actions:
+  derive: methods/derive.php.jet
+  list: methods/list.php.jet
+  create: methods/create.php.jet
+  get: methods/get.php.jet
+  update: methods/update.php.jet
+  delete: methods/delete.php.jet
+
+# IR action -> Laravel apiResource method name.
+action_methods:
+  list: index
+  create: store
+  get: show
+  update: update
+  delete: destroy

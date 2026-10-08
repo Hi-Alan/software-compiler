@@ -1,0 +1,1 @@
+\Illuminate\Validation\Rule::requiredIf(fn () => (bool) \Illuminate\Support\Facades\DB::table('{{ .Table }}')->where('id', $this->input('{{ .DependsOn }}'))->value('{{ .Column }}'))

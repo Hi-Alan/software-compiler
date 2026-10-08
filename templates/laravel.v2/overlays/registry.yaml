@@ -17,6 +17,7 @@ version: 1
 # constraint kind or action absent from its table fails the build.
 
 overlays:
+  - {name: numeric_input, template: numeric_input.php.jet, scope: app, slot: numeric_input}
   # --- app scope ---
   - {name: routes,                 template: scc_api.php.jet,                   scope: app,    slot: routes}
   - {name: current_subject,        template: current_subject.php.jet,           scope: app,    slot: current_subject,        optional: true}
@@ -35,6 +36,8 @@ overlays:
 # flat table cannot express them; the plain engine type names live in
 # target.v2.yaml's storage.column_types.
 columns:
+  decimal: columns/decimal.php.jet
+  bigint: columns/bigint.php.jet
   id: columns/id.php.jet
   string: columns/string.php.jet
   enum: columns/enum.php.jet
@@ -46,6 +49,7 @@ columns:
 
 # Form Request constraint fragments, keyed by tir2.Constraint.Kind.
 constraints:
+  numeric: constraints/numeric.rule.jet
   required: constraints/required.rule.jet
   string: constraints/string.rule.jet
   enum: constraints/enum.rule.jet
@@ -56,6 +60,7 @@ constraints:
 
 # Controller method fragments, keyed by IR action.
 actions:
+  derive: methods/derive.php.jet
   list: methods/list.php.jet
   create: methods/create.php.jet
   get: methods/get.php.jet

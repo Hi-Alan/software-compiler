@@ -37,6 +37,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type NumericDesc struct {
+	Rounding string `yaml:"rounding"`
+}
+
 // Target kinds.
 const (
 	KindBackend  = "backend"
@@ -75,6 +79,7 @@ type Target struct {
 	// build failure, not a silent empty string.
 	Language LanguageDesc `yaml:"language"`
 	Storage  StorageDesc  `yaml:"storage"`
+	Numeric  NumericDesc  `yaml:"numeric,omitempty"`
 
 	// Pagination is the request-envelope vocabulary of the list action: the
 	// query keys the target reads and the caps it applies when the IR does
@@ -112,6 +117,11 @@ type PaginationDesc struct {
 	SizeKey     string `yaml:"size_key"`
 	DefaultSize int64  `yaml:"default_size"`
 	MaxSize     int64  `yaml:"max_size"`
+	// PageKey is the page-number query key the target's client sends when
+	// its list requests carry an explicit page number (the server side reads
+	// its framework's own page parameter). Declared only by targets whose
+	// list requests send one; empty = the target sends none.
+	PageKey string `yaml:"page_key,omitempty"`
 }
 
 // LoadTarget reads the v2 target manifest from a target directory.

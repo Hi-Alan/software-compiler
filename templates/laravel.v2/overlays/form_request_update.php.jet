@@ -1,3 +1,4 @@
+{{ root := . -}}
 <?php
 
 namespace App\Http\Requests\{{ .Entity.Name }};
@@ -9,6 +10,18 @@ class Update{{ .Entity.Name }}Request extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+{{- range .UpdateRules }}
+{{- if .Numeric }}
+        if ($this->has('{{ .Field }}') && is_numeric($this->input('{{ .Field }}'))) {
+            $value = \App\Services\NumericInput::narrow($this->input('{{ .Field }}'), {{ .ScaleFactor }}, '{{ root.Rounding }}', '{{ .Field }}');
+            $this->merge(['{{ .Field }}' => $value]);
+        }
+{{- end }}
+{{- end }}
     }
 
     /**

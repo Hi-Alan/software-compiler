@@ -1,0 +1,27 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('{{ .Entity.Table }}', function (Blueprint $table) {
+{{ .ColumnsBody }}
+            $table->timestamps();
+{{- if .Entity.SoftDelete }}
+            $table->softDeletes();
+{{- end }}
+{{- range .Entity.Indexes }}
+            $table->index([{{ range i, c := .Columns }}{{ if i > 0 }}, {{ end }}'{{ c }}'{{ end }}]);
+{{- end }}
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('{{ .Entity.Table }}');
+    }
+};

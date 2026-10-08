@@ -1,0 +1,99 @@
+# Target: laravel-cap (v2) — Laravel + MySQL with the full policy product,
+# rendered by the v2 pipeline (internal/render/v2) over the v2 Target IR
+# (internal/tir2).
+#
+# The cap variant of the laravel v2 target. It renders the same v2 TIR with
+# the same generic driver; what differs is artifact organization and query
+# surface, one item per TIR fact:
+#
+#   - authorization is delegated to a per-entity Policy class (slot `policy`)
+#     instead of inline ROLE_GRANTS in the controller; the role matrix and
+#     the ownership contract are the same tir2.PermissionPolicy facts;
+#   - the multi-company partition policy (tir2.Endpoint.Partition) is
+#     enforced: tenant-scoped list reads, per-record partition checks,
+#     create-time injection of the partition values from the subject;
+#   - the list action exposes the full whitelisted query surface built from
+#     the context's derivations: multi-field keyword search (the endpoint's
+#     resolved SearchColumns), filter[logical]=value and sort=logical
+#     whitelists (the read-shape QueryMaps), belongsTo eager-load, and a
+#     configurable page size under the declared pagination caps.
+#
+# Everything else — vocabulary, fragment tables, the remaining templates — is
+# identical to templates/laravel.v2 by design: a cap variant adds coverage,
+# it does not fork semantics. The manifest file is named target.v2.yaml (not
+# target.yaml) because the v1 target discovery scans every
+# templates/<dir>/target.yaml strictly; the S3d cutover renames both.
+#
+# The target ID is `name` below, never the directory name: v2 keeps the v1
+# registration name `laravel-cap` in its own discovery namespace.
+
+name: laravel-cap
+kind: backend
+driver: generic
+
+# The subtree of the output this target owns.
+root: backend
+
+skeleton: skeleton
+overlays: overlays
+
+# --- vocabulary --------------------------------------------------------------
+#
+# Identical to templates/laravel.v2: the cap variant changes artifact
+# organization and query surface, not how a declared type is spelled. Both
+# tables stay coverage contracts — a type missing from either is a build
+# failure, not a silent empty string.
+
+language:
+  types:
+    id: int
+    string: string
+    enum: string
+    reference: int
+    integer: int
+    boolean: bool
+    principal: string
+    timestamp: datetime
+    decimal: string
+    money: string
+    quantity: string
+    bigint: int
+
+storage:
+  column_types:
+    id: bigint unsigned
+    string: varchar(255)
+    enum: varchar(255)
+    reference: bigint unsigned
+    integer: int
+    boolean: tinyint(1)
+    principal: varchar(255)
+    timestamp: timestamp
+    decimal: decimal(19)
+    bigint: bigint
+
+# The list request's envelope vocabulary: the query key the handler reads and
+# the caps it applies when the IR declares none. The IR's own declared caps
+# (tir2.Endpoint.Pagination) win when present. Identical to laravel.v2: the
+# cap list reads the same envelope, only with the size taken from the request
+# under these caps.
+numeric:
+  rounding: half_up
+
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+
+paths:
+  numeric_input: "app/Services/NumericInput.php"
+  migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
+  model: "app/Models/{{ .Model.Name }}.php"
+  form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"
+  form_request_update: "app/Http/Requests/{{ .Entity.Name }}/Update{{ .Entity.Name }}Request.php"
+  api_resource: "app/Http/Resources/{{ .Model.Name }}Resource.php"
+  controller: "app/Http/Controllers/Api/{{ .Controller.Name }}.php"
+  policy: "app/Policies/{{ .Model.Name }}Policy.php"
+  routes: "routes/scc_api.php"
+  current_subject: "app/Contracts/CurrentSubject.php"
+  laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"

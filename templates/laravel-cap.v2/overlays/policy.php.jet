@@ -1,0 +1,140 @@
+{{- if .Controller.HasPermissions -}}
+<?php
+
+namespace App\Policies;
+
+use App\Contracts\CurrentSubject;
+use App\Models\{{ .Model.Name }};
+
+/**
+ * Generated authorization policy. Carries the role×action grant matrix, the
+ * ownership field contract, and record-level assertions derived from the
+ * rbac + ownership facts on the entity (tir2.PermissionPolicy). Controllers
+ * delegate to the static entry points below; no business logic lives in the
+ * controller.
+ */
+final class {{ .Model.Name }}Policy
+{
+    private const ROLE_GRANTS = [
+{{- range .Controller.Permissions.Roles }}
+        '{{ .Role }}' => [
+{{- range .Actions }}
+            '{{ .Action }}' => '{{ .Scope }}',
+{{- end }}
+        ],
+{{- end }}
+    ];
+
+    private const OWNER_ACTIONS = [{{ range i, a := .Controller.Permissions.OwnershipActions }}{{ if i > 0 }}, {{ end }}'{{ a }}'{{ end }}];
+{{- if .Controller.Permissions.OwnershipField }}
+
+    private const OWNER_FIELD = '{{ .Controller.Permissions.OwnershipField }}';
+{{- end }}
+{{- if .Controller.HasPartition }}
+
+    private const PARTITION_COLUMN = '{{ .Controller.Partition.PrimaryPartitionColumn }}';
+{{- end }}
+
+    /**
+     * Resolve the scope granted to the subject for an action, or null.
+     */
+    public static function grantFor(CurrentSubject $subject, string $action): ?string
+    {
+        if (! $subject->authenticated()) {
+            return null;
+        }
+        foreach ($subject->roles() as $role) {
+            if (isset(self::ROLE_GRANTS[$role][$action])) {
+                return self::ROLE_GRANTS[$role][$action];
+            }
+        }
+
+        return null;
+    }
+
+    public static function hasWideGrant(CurrentSubject $subject, string $action): bool
+    {
+        return self::grantFor($subject, $action) === 'all_within_tenant';
+    }
+
+    /**
+     * Assert the subject may perform an object-level action (list/create/read).
+     */
+    public static function assertAbility(CurrentSubject $subject, string $action): void
+    {
+        if (! $subject->authenticated()) {
+            abort(401);
+        }
+        if (self::grantFor($subject, $action) === null) {
+            abort(403, 'No grant for action '.$action.'.');
+        }
+    }
+
+    private static function assertPartition(CurrentSubject $subject, {{ .Model.Name }} $record): void
+    {
+{{- if .Controller.HasPartition }}
+        $tenantId = $subject->tenantId();
+        if ($tenantId === null) {
+            abort(403, 'Tenant context is required.');
+        }
+        if ((string) $record->{self::PARTITION_COLUMN} !== (string) $tenantId) {
+            abort(403, 'Record is outside the current tenant partition.');
+        }
+{{- end }}
+    }
+
+    /**
+     * Assert the subject may act on a specific record (ownership aware).
+     */
+    public static function assert(CurrentSubject $subject, string $action, ?{{ .Model.Name }} $record = null): void
+    {
+        self::assertAbility($subject, $action);
+        if ($record === null) {
+            return;
+        }
+        self::assertPartition($subject, $record);
+{{- if .Controller.Permissions.OwnershipField }}
+        $owned = in_array($action, self::OWNER_ACTIONS, true)
+            && (string) $record->{{ .Controller.Permissions.OwnershipField }} === (string) $subject->id();
+        if (! $owned && ! self::hasWideGrant($subject, $action)) {
+            abort(403, 'Record is not owned by the subject.');
+        }
+{{- end }}
+    }
+
+    /**
+     * Constrain a list query to records visible to the subject's data scope.
+     */
+    public static function applyReadScope($query, CurrentSubject $subject)
+    {
+{{- if .Controller.Partition }}
+{{- if .Controller.Partition.SharedDefinition }}
+        return $query;
+{{- else }}
+        $tenantId = $subject->tenantId();
+        if ($tenantId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+        $query = $query->where(self::PARTITION_COLUMN, $tenantId);
+{{- if .Controller.Permissions.OwnershipField }}
+        if (self::hasWideGrant($subject, 'read')) {
+            return $query;
+        }
+
+        return $query->where(self::OWNER_FIELD, $subject->id());
+{{- else }}
+        return $query;
+{{- end }}
+{{- end }}
+{{- else if .Controller.Permissions.OwnershipField }}
+        if (self::hasWideGrant($subject, 'read')) {
+            return $query;
+        }
+
+        return $query->where(self::OWNER_FIELD, $subject->id());
+{{- else }}
+        return $query;
+{{- end }}
+    }
+}
+{{- end }}

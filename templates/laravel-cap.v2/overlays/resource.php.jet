@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+{{- if .Entity.ReadShape.FieldAuthorizations }}
+use SoftwareCompiler\SraLaravel\Contracts\Authorizer;
+{{- end }}
+
+class {{ .Model.Name }}Resource extends JsonResource
+{
+{{- if .Entity.ReadShape.FieldAuthorizations }}
+    private const FIELD_AUTHORIZATIONS = [
+{{- range .Entity.ReadShape.FieldAuthorizations }}
+        '{{ phpStr(.Field) }}' => [{{ range i, role := .ReadableBy }}{{ if i > 0 }}, {{ end }}'{{ phpStr(role) }}'{{ end }}],
+{{- end }}
+    ];
+{{- end }}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $data = [
+{{- range .Entity.ReadShape.ListKeys }}
+            '{{ .Name }}' => {{ if .Type == "bigint" }}($this->{{ .Column }} === null ? null : (int) $this->{{ .Column }}){{ else }}$this->{{ .Column }}{{ end }},
+{{- end }}
+        ];
+{{- if .Entity.ReadShape.FieldAuthorizations }}
+        $visible = app(Authorizer::class)->visibleFields(
+            $request->user(), array_keys($data), self::FIELD_AUTHORIZATIONS,
+        );
+        return array_intersect_key($data, array_flip($visible));
+{{- else }}
+        return $data;
+{{- end }}
+    }
+}

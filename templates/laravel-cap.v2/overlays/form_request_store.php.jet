@@ -1,0 +1,38 @@
+{{ root := . -}}
+<?php
+
+namespace App\Http\Requests\{{ .Entity.Name }};
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class Store{{ .Entity.Name }}Request extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+{{- range .StoreRules }}
+{{- if .Numeric }}
+        if ($this->has('{{ .Field }}') && is_numeric($this->input('{{ .Field }}'))) {
+            $value = \App\Services\NumericInput::narrow($this->input('{{ .Field }}'), {{ .ScaleFactor }}, '{{ root.Rounding }}', '{{ .Field }}');
+            $this->merge(['{{ .Field }}' => $value]);
+        }
+{{- end }}
+{{- end }}
+    }
+
+    /**
+     * @return array<string, list<string>|string>
+     */
+    public function rules(): array
+    {
+        return [
+{{- range .StoreRules }}
+            '{{ .Field }}' => [{{ if not .Required }}'nullable', {{ end }}{{ .RulesBody }}],
+{{- end }}
+        ];
+    }
+}

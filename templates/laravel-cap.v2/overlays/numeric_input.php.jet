@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Validation\ValidationException;
+
+/** Exact decimal-to-int64 narrowing; decimal strings never pass through float. */
+final class NumericInput
+{
+    public static function narrow(mixed $value, int $factor, string $rounding, string $field): int
+    {
+        // The lowering passes 10^Scale. Unit conversion metadata is independent.
+        if (! preg_match('/^10*$/D', (string) $factor)) {
+            throw new \LogicException('Scale factor must be a positive power of ten.');
+        }
+        // A JSON number may have lost information before reaching PHP. Exact
+        // large decimals must be submitted as strings; refuse unsafe floats.
+        if (is_float($value) && abs($value) * $factor > 9007199254740991) {
+            throw ValidationException::withMessages([$field => 'Submit large exact decimals as strings.']);
+        }
+        $text = (string) $value;
+        if (! preg_match('/^([+-]?)([0-9]+)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?$/D', $text, $m)) {
+            throw ValidationException::withMessages([$field => 'Invalid decimal input.']);
+        }
+        $negative = $m[1] === '-';
+        $scale = strlen((string) $factor) - 1;
+        $fraction = $m[3] ?? '';
+        $exponent = (int) ($m[4] ?? 0);
+        if (abs($exponent) > 1000) {
+            throw ValidationException::withMessages([$field => 'Numeric input is outside the supported range.']);
+        }
+        $digits = $m[2].$fraction;
+        $point = strlen($m[2]) + $exponent + $scale;
+        if ($point <= 0) {
+            $whole = '0';
+            $tail = str_repeat('0', -$point).$digits;
+        } elseif ($point >= strlen($digits)) {
+            $whole = $digits.str_repeat('0', $point - strlen($digits));
+            $tail = '';
+        } else {
+            $whole = substr($digits, 0, $point);
+            $tail = substr($digits, $point);
+        }
+        $whole = ltrim($whole, '0') ?: '0';
+        $hasFraction = trim($tail, '0') !== '';
+        $half = $tail === '' ? -1 : strcmp($tail[0], '5');
+        $aboveHalf = $half > 0 || ($half === 0 && trim(substr($tail, 1), '0') !== '');
+        $exactHalf = $half === 0 && trim(substr($tail, 1), '0') === '';
+        $increment = match ($rounding) {
+            'half_up' => $aboveHalf || $exactHalf,
+            'half_down' => $aboveHalf,
+            'half_even' => $aboveHalf || ($exactHalf && ((int) substr($whole, -1)) % 2 === 1),
+            'toward_zero' => false,
+            'away_from_zero' => $hasFraction,
+            'floor' => $negative && $hasFraction,
+            'ceiling' => ! $negative && $hasFraction,
+            default => throw new \LogicException('Unknown rounding mode.'),
+        };
+        if ($increment) {
+            $whole = self::increment($whole);
+        }
+        $limit = $negative ? '9223372036854775808' : '9223372036854775807';
+        if (strlen($whole) > strlen($limit) || (strlen($whole) === strlen($limit) && strcmp($whole, $limit) > 0)) {
+            throw ValidationException::withMessages([$field => 'Numeric input exceeds int64 storage.']);
+        }
+
+        return (int) (($negative && $whole !== '0' ? '-' : '').$whole);
+    }
+
+    private static function increment(string $digits): string
+    {
+        for ($i = strlen($digits) - 1; $i >= 0; $i--) {
+            if ($digits[$i] !== '9') {
+                $digits[$i] = (string) (((int) $digits[$i]) + 1);
+                return $digits;
+            }
+            $digits[$i] = '0';
+        }
+        return '1'.$digits;
+    }
+}

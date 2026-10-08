@@ -1,0 +1,1 @@
+            $table->decimal('{{ .Name }}', 19, {{ .Scale }}){{ if .Nullable }}->nullable(){{ end }};

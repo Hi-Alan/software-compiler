@@ -1,0 +1,56 @@
+    public function derive({{ .Model.Name }} ${{ .Controller.Parameter }}, string $action)
+    {
+        return DB::transaction(function () use (${{ .Controller.Parameter }}, $action) {
+            $sourceQuery = {{ .Model.Name }}::query()->whereKey(${{ .Controller.Parameter }}->getKey())->lockForUpdate();
+{{- if .Controller.HasPermissions || .Controller.HasPartition }}
+            $sourceQuery = $this->scopeRead($sourceQuery);
+{{- end }}
+            $source = $sourceQuery->firstOrFail();
+            return match ($action) {
+{{- range .Derives }}
+                '{{ .Action }}' => (function () use ($source) {
+{{- if .RequireTargetCreate }}
+                    if (!$this->subject->authenticated()) { abort(401); }
+                    {{- if .HasCreatePolicy }}
+                    $createRoles = [{{ range .CreateRoles }}'{{ . }}',{{ end }}];
+                    if (array_intersect($createRoles, $this->subject->roles()) === []) { abort(403); }
+{{- end }}
+{{- end }}
+{{- if .SourceGateField }}
+                    if ($source->{{ .SourceGateField }} !== '{{ .SourceGateState }}') {
+                        throw ValidationException::withMessages(['{{ .SourceGateField }}' => 'Source document is not in the required state for derive.']);
+                    }
+{{- end }}
+{{- if .AllowRederive == "once" }}
+                    if (\App\Models\{{ .TargetEntity }}::query()->where('{{ .TraceColumn }}', $source->getKey())->exists()) {
+                        throw ValidationException::withMessages(['action' => 'Document already derived from this source.']);
+                    }
+{{- end }}
+                    $header = ['{{ .TraceColumn }}' => $source->getKey()];
+{{- range .CopyScalarColumns }}
+                    $header['{{ .TargetColumn }}'] = $source->{{ .SourceColumn }};
+{{- end }}
+{{- if .TargetInitialState }}
+                    $header['{{ .TargetStateField }}'] = '{{ .TargetInitialState }}';
+{{- end }}
+{{- if .TargetOwnerField }}
+                    if (!$this->subject->authenticated()) { abort(401); }
+                    $header['{{ .TargetOwnerColumn }}'] = $this->subject->id();
+{{- end }}
+                    $target = \App\Models\{{ .TargetEntity }}::create($header);
+{{- range .Lines }}
+                    foreach (\App\Models\{{ .SourceEntity }}::query()->where('{{ .SourceParentColumn }}', $source->getKey())->orderBy('id')->get() as $line) {
+                        $row = ['{{ .TargetParentColumn }}' => $target->getKey()];
+{{- range .Fields }}
+                        $row['{{ .TargetColumn }}'] = $line->{{ .SourceColumn }};
+{{- end }}
+                        \App\Models\{{ .TargetEntity }}::create($row);
+                    }
+{{- end }}
+                    return new \App\Http\Resources\{{ .TargetEntity }}Resource($target->fresh());
+                })(),
+{{- end }}
+                default => throw ValidationException::withMessages(['action' => 'Unknown derive action.']),
+            };
+        });
+    }

@@ -17,6 +17,14 @@ class {{ .Model.Name }} extends Model
 {{- end }}
     protected $table = '{{ .Entity.Table }}';
 
+{{- if .Model.Defaults }}
+    protected $attributes = [
+{{- range .Model.Defaults }}
+        '{{ .Column }}' => '{{ phpStr(.Value) }}',
+{{- end }}
+    ];
+
+{{- end }}
     protected $fillable = [{{ range i, f := .Model.Fillable }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
 {{- if .Model.Casts }}
 

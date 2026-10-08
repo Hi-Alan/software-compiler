@@ -47,6 +47,10 @@ language:
     boolean: bool
     principal: string
     timestamp: datetime
+    decimal: string
+    money: string
+    quantity: string
+    bigint: int
 
 storage:
   column_types:
@@ -58,16 +62,22 @@ storage:
     boolean: tinyint(1)
     principal: varchar(255)
     timestamp: timestamp
+    decimal: decimal(19)
+    bigint: bigint
 
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present.
+numeric:
+  rounding: half_up
+
 pagination:
   size_key: per_page
   default_size: 20
   max_size: 100
 
 paths:
+  numeric_input: "app/Services/NumericInput.php"
   migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
   model: "app/Models/{{ .Model.Name }}.php"
   form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"

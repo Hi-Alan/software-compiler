@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-{{- if .Controller.HasPermissions }}
+{{- if .Controller.HasAuthSubject }}
 use App\Contracts\CurrentSubject;
 {{- end }}
 {{- if .Controller.HasCreate }}
@@ -27,12 +27,18 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 {{- if .Controller.HasDelete }}
 use Illuminate\Http\Response;
 {{- end }}
-{{- if .Controller.Lifecycle }}
+{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 }}
 use Illuminate\Support\Facades\DB;
 {{- end }}
 
 class {{ .Controller.Name }} extends Controller
 {
+{{- if .Controller.HasAuthSubject }}
+    public function __construct(private readonly CurrentSubject $subject)
+    {
+    }
+
+{{- end }}
 {{- if .Controller.HasPermissions }}
     private const ROLE_GRANTS = [
 {{- range .Controller.Permissions.Roles }}
@@ -45,10 +51,6 @@ class {{ .Controller.Name }} extends Controller
     ];
 
     private const OWNER_ACTIONS = [{{ range i, a := .Controller.Permissions.OwnershipActions }}{{ if i > 0 }}, {{ end }}'{{ a }}'{{ end }}];
-
-    public function __construct(private readonly CurrentSubject $subject)
-    {
-    }
 
     private function authorizeObject(string $action): void
     {
@@ -141,5 +143,6 @@ class {{ .Controller.Name }} extends Controller
     }
 {{- end }}
 
+{{ .DeriveBody }}
 {{ .MethodsBody -}}
 }

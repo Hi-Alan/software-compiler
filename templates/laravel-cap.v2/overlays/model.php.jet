@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+{{- if .Entity.SoftDelete }}
+use Illuminate\Database\Eloquent\SoftDeletes;
+{{- end }}
+
+class {{ .Model.Name }} extends Model
+{
+{{- if .Entity.SoftDelete }}
+    use SoftDeletes;
+
+{{- end }}
+    protected $table = '{{ .Entity.Table }}';
+
+{{- if .Model.Defaults }}
+    protected $attributes = [
+{{- range .Model.Defaults }}
+        '{{ .Column }}' => '{{ phpStr(.Value) }}',
+{{- end }}
+    ];
+
+{{- end }}
+    protected $fillable = [{{ range i, f := .Model.Fillable }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
+{{- if .Model.Casts }}
+
+    protected function casts(): array
+    {
+        return [
+{{- range .Model.Casts }}
+            '{{ .Column }}' => '{{ .Type }}',
+{{- end }}
+        ];
+    }
+{{- end }}
+{{- range .Model.Relations }}
+{{- if .Kind == "collection" }}
+
+    public function {{ .Name }}(): HasMany
+    {
+        return $this->hasMany({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- else if .Kind == "reference" }}
+
+    public function {{ .Name }}(): BelongsTo
+    {
+        return $this->belongsTo({{ .Model }}::class, '{{ .FK }}');
+    }
+{{- end }}
+{{- end }}
+}

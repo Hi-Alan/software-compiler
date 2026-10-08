@@ -1,0 +1,155 @@
+package v2
+
+import (
+	"fmt"
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"strings"
+)
+
+// buildColumnsBody composes the migration column block: one fragment per
+// field, resolved against the target's column registry. A field type the
+// target does not handle fails the build (closed-set discipline).
+func buildColumnsBody(r *Renderer, ent *tir2.Entity) (string, error) {
+	// Vocabulary coverage check: every field type must be declared in both
+	// vocabulary tables, so a missing entry fails here instead of rendering
+	// a schema the storage engine will reject later.
+	for _, f := range ent.Fields {
+		if _, err := r.Target.ColumnType(storageKind(f)); err != nil {
+			return "", fmt.Errorf("field %s: %w", f.Name, err)
+		}
+		if _, err := r.Target.TypeOf(f.Type); err != nil {
+			return "", fmt.Errorf("field %s: %w", f.Name, err)
+		}
+	}
+	var parts []string
+	for _, f := range ent.Fields {
+		if f.Ref != nil {
+			// The closed-set guard for delete behaviors: a newly added value
+			// fails the build instead of silently losing its constraint (the
+			// fragment template branches only on the known values).
+			if err := checkOnDelete(f.Ref.OnDelete); err != nil {
+				return "", fmt.Errorf("field %s: %w", f.Name, err)
+			}
+		}
+		rel, err := r.Registry.resolveFragment("columns", storageKind(f), "overlays/registry.yaml")
+		if err != nil {
+			return "", fmt.Errorf("field %s: %w", f.Name, err)
+		}
+		frag, err := r.execFragment(rel, newColumnContext(f))
+		if err != nil {
+			return "", fmt.Errorf("field %s: %w", f.Name, err)
+		}
+		if frag == "" {
+			continue
+		}
+		parts = append(parts, frag)
+	}
+	return strings.Join(parts, "\n"), nil
+}
+
+// columnContext is the context for one column fragment.
+type columnContext struct {
+	Name       string
+	Nullable   bool
+	EnumValues []string
+	Scale      *int
+	// Max is the declared string width; the IR carries none this batch, so
+	// the fragment falls back to the engine's own default (zero renders no
+	// width argument).
+	Max      int
+	FKTable  string
+	OnDelete string
+}
+
+func newColumnContext(f tir2.Field) columnContext {
+	cc := columnContext{
+		Name:       f.Column,
+		Nullable:   !f.Required && !f.System,
+		EnumValues: f.Enum,
+		Scale:      f.Scale,
+	}
+	if f.Ref != nil {
+		cc.FKTable = f.Ref.Table
+		cc.OnDelete = f.Ref.OnDelete
+	}
+	return cc
+}
+
+// onDeleteValues is the closed set of effective delete behaviors the IR can
+// carry (BIR schema restrict|set_null|cascade; reparent is the tree pattern's,
+// pended with its batch). Empty means the database's own RESTRICT.
+var onDeleteValues = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true}
+
+func checkOnDelete(v string) error {
+	if !onDeleteValues[v] {
+		return fmt.Errorf("on_delete %q is outside the known set (restrict|set_null|cascade)", v)
+	}
+	return nil
+}
+
+// buildMethodsBody composes the controller method block: one fragment per
+// action, in declared action order.
+func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
+	var parts []string
+	for _, a := range ctx.Endpoint.Actions {
+		rel, err := r.Registry.resolveFragment("actions", a, "overlays/registry.yaml")
+		if err != nil {
+			return "", err
+		}
+		frag, err := r.execFragment(rel, ctx)
+		if err != nil {
+			return "", fmt.Errorf("actions.%s: %w", a, err)
+		}
+		if frag == "" {
+			continue
+		}
+		parts = append(parts, frag)
+	}
+	// The fragments carry their own trailing newline (the template files end
+	// with one), so the join is direct concatenation — matching the v1
+	// fragment composition byte for byte.
+	return strings.Join(parts, ""), nil
+}
+
+// buildFieldRules composes one form request's rule sets: per field, the
+// constraint fragments joined in order. A constraint kind the target does not
+// handle fails the build.
+func buildFieldRules(r *Renderer, fields []tir2.FieldConstraints) ([]FieldRuleView, error) {
+	var out []FieldRuleView
+	for _, fc := range fields {
+		var parts []string
+		required := false
+		for _, c := range fc.Constraints {
+			if c.Kind == "required" {
+				required = true
+			}
+			rel, err := r.Registry.resolveFragment("constraints", c.Kind, "overlays/registry.yaml")
+			if err != nil {
+				return nil, fmt.Errorf("field %s: %w", fc.Field, err)
+			}
+			frag, err := r.execFragment(rel, c)
+			if err != nil {
+				return nil, fmt.Errorf("field %s: %w", fc.Field, err)
+			}
+			if frag == "" {
+				continue
+			}
+			parts = append(parts, frag)
+		}
+		view := FieldRuleView{Field: fc.Field, Required: required, RulesBody: strings.Join(parts, ", "), Numeric: fc.Numeric, ConstValue: fc.ConstValue}
+		if fc.Numeric != nil {
+			if fc.Scale == nil || *fc.Scale < 0 || *fc.Scale > 18 {
+				return nil, fmt.Errorf("field %s: invalid narrowing scale", fc.Field)
+			}
+			if err := checkRounding(r.Target.Numeric.Rounding); err != nil {
+				return nil, err
+			}
+			view.ScaleFactor = 1
+			for i := 0; i < *fc.Scale; i++ {
+				view.ScaleFactor *= 10
+			}
+		}
+		out = append(out, view)
+	}
+	return out, nil
+}
