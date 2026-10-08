@@ -12,6 +12,8 @@ properties:
     properties:
       name: { type: string }
       title: { type: string }
+  input_contract:
+    $ref: "#/$defs/input_contract"
   entities:
     type: array
     items:
@@ -129,3 +131,45 @@ $defs:
       ownership_field: { type: string }
       ownership_actions: { type: array, items: { type: string } }
       roles: { type: array }
+
+  # Optional v2-only Kernel snapshot; v1 never emits it.
+  input_contract:
+    type: object
+    required: [entities]
+    properties:
+      entities:
+        type: array
+        items:
+          type: object
+          required: [entity, fields, list_columns, form_fields]
+          properties:
+            entity: { type: string }
+            list_columns: { type: array, items: { type: string } }
+            form_fields: { type: array, items: { type: string } }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [name, type]
+                properties:
+                  name: { type: string }
+                  type: { type: string }
+                  scale: { type: integer, minimum: 0, maximum: 8 }
+                  currency: { type: string }
+                  unit: { type: string }
+                  storage_type: { type: string, enum: [decimal, bigint] }
+                  numeric:
+                    type: object
+                    required: [to_base, unit_scale]
+                    additionalProperties: false
+                    properties:
+                      to_base: { type: integer, minimum: 1 }
+                      unit_scale: { type: integer, minimum: 0, maximum: 8 }
+                  sub_fields:
+                    type: array
+                    items:
+                      type: object
+                      required: [name]
+                      properties:
+                        name: { type: string }
+                        required: { type: boolean }

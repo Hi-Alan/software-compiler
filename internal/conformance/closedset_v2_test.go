@@ -143,7 +143,7 @@ func referenceEdgePatches(extra map[string]any) []conformance.Patch {
 // appends nothing for it), so it is an accepted-but-inert value and per
 // README §4 discipline 5 it is not part of the emitted closed set.
 func TestV2ValidationConstraintKindClosedSet(t *testing.T) {
-	base := writeV2Sample(t, v2ConstraintKindSample)
+	base := writeV2Sample(t, strings.Replace(v2ConstraintKindSample, `version: "0.2"`, `version: "0.3"`, 1))
 
 	inject := func(value any) ([]conformance.Patch, error) {
 		switch value {
@@ -154,6 +154,8 @@ func TestV2ValidationConstraintKindClosedSet(t *testing.T) {
 			return probePatches(map[string]any{"type": "string"}), nil
 		case "enum":
 			return probePatches(map[string]any{"type": "enum", "values": []any{"a", "b"}}), nil
+		case "numeric":
+			return probePatches(map[string]any{"type": "decimal"}), nil
 		case "integer":
 			return probePatches(map[string]any{"type": "integer"}), nil
 		case "unique":
@@ -179,7 +181,7 @@ func TestV2ValidationConstraintKindClosedSet(t *testing.T) {
 
 	err := conformance.CheckV2ClosedSetCoverage(base, "../../templates", conformance.ClosedSet{
 		Name:   "v2.validation_constraint_kind",
-		Values: []any{"required", "string", "enum", "integer", "unique", "exists", "conditional_required"},
+		Values: []any{"required", "string", "enum", "integer", "unique", "exists", "conditional_required", "numeric"},
 		Inject: inject,
 	})
 	if err != nil {

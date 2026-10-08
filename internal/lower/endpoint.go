@@ -206,7 +206,10 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 			continue
 		}
 		if compositeTypes[f.Type] {
-			l.pend["field-types:composite"] = true
+			for _, rules := range compositeConstraints(f) {
+				create = append(create, rules)
+				update = append(update, rules)
+			}
 			continue
 		}
 		cs := l.fieldConstraints(ec, in, f)

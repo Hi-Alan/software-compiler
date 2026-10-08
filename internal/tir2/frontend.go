@@ -1,0 +1,132 @@
+package tir2
+
+// Frontend is the client-shaped v2 target IR. Sources: CapIR pages/menus/APIs
+// + DP L1/L4 (key sets are DP's; the frontend types are fixed in Lower from L2
+// and the interface contracts — Wire never rewrites them).
+type Frontend struct {
+	App   App    `yaml:"app"`
+	Pages []Page `yaml:"pages"`
+	Menus []Menu `yaml:"menus,omitempty"`
+	APIs  []API  `yaml:"apis,omitempty"`
+	// Pending mirrors Backend.Pending (plus the PS overlay stages, which the
+	// v2 pipeline does not consume yet).
+	Pending []string `yaml:"pending,omitempty"`
+}
+
+// Page is one frontend page. The Kind closed set expands per §8 to
+// list | form | detail | dashboard with Mode create|edit; this batch's live
+// set is list | form — the crud pattern's only emissions. detail/dashboard
+// and mode have no producer until DP L1 detail views exist (constraint 4),
+// so they are neither declared nor registered yet; the registration comes
+// with the batch that makes them live.
+type Page struct {
+	Derives []DeriveAction `yaml:"derives,omitempty"`
+	// Kind is the view kind; this batch's live set is list | form.
+	Kind string `yaml:"kind"`
+	// Mode is create | edit, only on form pages. Not emitted yet (see Kind).
+	Mode   string `yaml:"mode,omitempty"`
+	Entity string `yaml:"entity"`
+	Label  string `yaml:"label"`
+	Path   string `yaml:"path"`
+	// API names the API client entry the page consumes.
+	API string `yaml:"api"`
+	// Search / SearchFields are the list page's keyword-search surface
+	// (CapIR PageCap, v1 fallback chain unchanged).
+	Search       string   `yaml:"search,omitempty"`
+	SearchFields []string `yaml:"search_fields,omitempty"`
+	// Columns are the list-page columns; Fields the form fields. Both are
+	// logical names resolved against the entity's read shape / input
+	// contract.
+	Columns []PageCol   `yaml:"columns,omitempty"`
+	Fields  []PageField `yaml:"fields,omitempty"`
+	// Lifecycle carries the state-machine facts the client needs: the state
+	// field and the legal edges, from which transition buttons narrow
+	// (v1 form.vue behavior, unchanged).
+	Lifecycle *PageLifecycle `yaml:"lifecycle,omitempty"`
+}
+
+// PageLifecycle is the client-side slice of an entity's state machine.
+// Sources: CapIR Lifecycle (field, transitions, field rules). FieldRules is
+// the per-state form-narrowing slice (S3a-2): the target disables fields
+// outside the state's editable set and marks its required fields.
+type PageLifecycle struct {
+	Field       string                              `yaml:"field"`
+	Transitions []TransitionRule                    `yaml:"transitions"`
+	FieldRules  map[string]LifecycleStateFieldRules `yaml:"field_rules,omitempty"`
+}
+
+// PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys.
+type PageCol struct {
+	Name  string `yaml:"name"`
+	Label string `yaml:"label,omitempty"`
+	// Type is the declared BIR type name (spelling-free).
+	Type string `yaml:"type,omitempty"`
+}
+
+// PageField is one form field. Source: CapIR FormFields + input contract
+// InputField + DP L1 write keys. The type/enum/ref facts are what the target's
+// widget registry (the nine type-keyed controls) selects and fills from.
+type PageField struct {
+	Scale    *int         `yaml:"scale,omitempty"`
+	Currency string       `yaml:"currency,omitempty"`
+	Unit     string       `yaml:"unit,omitempty"`
+	Numeric  *NumericSpec `yaml:"numeric,omitempty"`
+	Name     string       `yaml:"name"`
+	Label    string       `yaml:"label,omitempty"`
+	// Type is the declared BIR type name.
+	Type string `yaml:"type,omitempty"`
+	// Required mirrors the field contract; RequiredInMode can narrow it per
+	// form mode (batch that lands form pages decides).
+	Required bool `yaml:"required,omitempty"`
+	// Readonly marks a control the user must not edit directly: computed
+	// fields and the lifecycle state field (v1 behavior).
+	Readonly bool     `yaml:"readonly,omitempty"`
+	Values   []string `yaml:"values,omitempty"`
+	// Selector is the catalog binding a reference select populates itself
+	// from (target entity, option source path, display column, sentinel /
+	// sort fields, and the reveal sibling when the catalog declares one).
+	Selector *Selector `yaml:"selector,omitempty"`
+}
+
+// Selector is the lookup-catalog binding of a reference form control.
+// Sources: CapIR target entity (CatalogMeta facts) + input contract (reveal)
+// + naming (option source path, display column).
+type Selector struct {
+	// Entity is the referenced catalog entity; Label its human label.
+	Entity string `yaml:"entity"`
+	Label  string `yaml:"label,omitempty"`
+	// Path is the catalog's resource path segment (naming.ResourcePath) the
+	// option loader fetches.
+	Path string `yaml:"path"`
+	// Display is the display field (logical); DisplayColumn its physical
+	// column on the catalog table.
+	Display       string `yaml:"display"`
+	DisplayColumn string `yaml:"display_column"`
+	// SentinelField / SortField are the catalog's sentinel flag and option
+	// order fields (logical names).
+	SentinelField string `yaml:"sentinel_field,omitempty"`
+	SortField     string `yaml:"sort_field,omitempty"`
+	// RevealField / RevealLabel name the sibling field revealed when the
+	// chosen option is a sentinel row, and its label.
+	RevealField string `yaml:"reveal_field,omitempty"`
+	RevealLabel string `yaml:"reveal_label,omitempty"`
+}
+
+// Menu is one sidebar navigation entry. Source: CapIR MenuCap.
+type Menu struct {
+	Title string `yaml:"title"`
+	Path  string `yaml:"path"`
+	// Icon is an abstract key; the target vocabulary spells it.
+	Icon string `yaml:"icon,omitempty"`
+}
+
+// API is one frontend API client entry. Source: CapIR APICap. Transitions
+// marks that the entity carries transition routes, so the client gains the
+// transition call (v1 api.ts behavior).
+type API struct {
+	DeriveActions []string `yaml:"derive_actions,omitempty"`
+	Name          string   `yaml:"name"`
+	Entity        string   `yaml:"entity"`
+	Base          string   `yaml:"base"`
+	Transitions   bool     `yaml:"transitions,omitempty"`
+}

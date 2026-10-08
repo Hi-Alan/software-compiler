@@ -80,6 +80,13 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 				Readonly: f.Computed != "",
 				Values:   append([]string(nil), f.Values...),
 			}
+			pf.Scale, pf.Currency, pf.Unit, pf.Numeric = f.Scale, f.Currency, f.Unit, numericSpec(f)
+			if f.Type == "address" {
+				for _, sub := range f.SubFields {
+					out.Fields = append(out.Fields, tir2.PageField{Name: f.Name + "_" + sub.Name, Label: fieldLabel(f) + " " + sub.Name, Type: "string", Required: sub.Required, Readonly: pf.Readonly})
+				}
+				continue
+			}
 			// The lifecycle state field is never edited directly; it changes
 			// through the transition routes only.
 			if ec.Lifecycle != nil && ec.Lifecycle.Field == f.Name {

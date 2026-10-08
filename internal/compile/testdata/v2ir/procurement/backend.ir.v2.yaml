@@ -23,17 +23,51 @@ entities:
           column: phone
           type: string
           label: 电话
-        - name: address
-          column: address
-          type: address
+        - origin: address
+          name: address_line1
+          column: address_line1
+          type: string
           label: 地址
           required: true
-        - name: credit_limit
+        - origin: address
+          name: address_line2
+          column: address_line2
+          type: string
+          label: 地址
+        - origin: address
+          name: address_city
+          column: address_city
+          type: string
+          label: 地址
+        - origin: address
+          name: address_region
+          column: address_region
+          type: string
+          label: 地址
+        - origin: address
+          name: address_country
+          column: address_country
+          type: string
+          label: 地址
+        - origin: address
+          name: address_postal_code
+          column: address_postal_code
+          type: string
+          label: 地址
+        - storage_type: decimal
+          name: credit_limit
           column: credit_limit
           type: money
           label: 信用额度
           scale: 2
           currency: CNY
+        - origin: credit_limit
+          const_value: CNY
+          name: credit_limit_currency
+          column: credit_limit_currency
+          type: string
+          label: 信用额度
+          system: true
         - name: created_at
           column: created_at
           type: timestamp
@@ -56,12 +90,31 @@ entities:
             - name: phone
               column: phone
               type: string
-            - name: address
-              column: address
-              type: address
+            - name: address_line1
+              column: address_line1
+              type: string
+            - name: address_line2
+              column: address_line2
+              type: string
+            - name: address_city
+              column: address_city
+              type: string
+            - name: address_region
+              column: address_region
+              type: string
+            - name: address_country
+              column: address_country
+              type: string
+            - name: address_postal_code
+              column: address_postal_code
+              type: string
             - name: credit_limit
               column: credit_limit
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: credit_limit_currency
+              column: credit_limit_currency
+              type: string
             - name: created_at
               column: created_at
               type: timestamp
@@ -81,12 +134,31 @@ entities:
             - name: phone
               column: phone
               type: string
-            - name: address
-              column: address
-              type: address
+            - name: address_line1
+              column: address_line1
+              type: string
+            - name: address_line2
+              column: address_line2
+              type: string
+            - name: address_city
+              column: address_city
+              type: string
+            - name: address_region
+              column: address_region
+              type: string
+            - name: address_country
+              column: address_country
+              type: string
+            - name: address_postal_code
+              column: address_postal_code
+              type: string
             - name: credit_limit
               column: credit_limit
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: credit_limit_currency
+              column: credit_limit_currency
+              type: string
             - name: created_at
               column: created_at
               type: timestamp
@@ -111,19 +183,36 @@ entities:
           type: string
           label: SKU
           required: true
-        - name: list_price
+        - storage_type: decimal
+          name: list_price
           column: list_price
           type: money
           label: 标准价
           scale: 2
           currency: CNY
-        - name: stock_level
+        - origin: list_price
+          const_value: CNY
+          name: list_price_currency
+          column: list_price_currency
+          type: string
+          label: 标准价
+          system: true
+        - storage_type: decimal
+          name: stock_level
           column: stock_level
           type: quantity
           label: 库存
           scale: 2
           unit: ea
-        - name: safety_stock
+        - origin: stock_level
+          const_value: ea
+          name: stock_level_unit
+          column: stock_level_unit
+          type: string
+          label: 库存
+          system: true
+        - storage_type: decimal
+          name: safety_stock
           column: safety_stock
           type: decimal
           label: 安全库存
@@ -149,10 +238,18 @@ entities:
               type: string
             - name: list_price
               column: list_price
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: list_price_currency
+              column: list_price_currency
+              type: string
             - name: stock_level
               column: stock_level
-              type: quantity
+              type: decimal
+            - const_value: ea
+              name: stock_level_unit
+              column: stock_level_unit
+              type: string
             - name: safety_stock
               column: safety_stock
               type: decimal
@@ -174,10 +271,18 @@ entities:
               type: string
             - name: list_price
               column: list_price
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: list_price_currency
+              column: list_price_currency
+              type: string
             - name: stock_level
               column: stock_level
-              type: quantity
+              type: decimal
+            - const_value: ea
+              name: stock_level_unit
+              column: stock_level_unit
+              type: string
             - name: safety_stock
               column: safety_stock
               type: decimal
@@ -210,15 +315,49 @@ entities:
             table: suppliers
             column: supplier_id
             strength: lookup
-        - name: order_total
+        - storage_type: decimal
+          name: order_total
           column: order_total
           type: money
           label: 订单总额
           scale: 2
           currency: CNY
-        - name: delivery_address
-          column: delivery_address
-          type: address
+        - origin: order_total
+          const_value: CNY
+          name: order_total_currency
+          column: order_total_currency
+          type: string
+          label: 订单总额
+          system: true
+        - origin: delivery_address
+          name: delivery_address_line1
+          column: delivery_address_line1
+          type: string
+          label: 收货地址
+        - origin: delivery_address
+          name: delivery_address_line2
+          column: delivery_address_line2
+          type: string
+          label: 收货地址
+        - origin: delivery_address
+          name: delivery_address_city
+          column: delivery_address_city
+          type: string
+          label: 收货地址
+        - origin: delivery_address
+          name: delivery_address_region
+          column: delivery_address_region
+          type: string
+          label: 收货地址
+        - origin: delivery_address
+          name: delivery_address_country
+          column: delivery_address_country
+          type: string
+          label: 收货地址
+        - origin: delivery_address
+          name: delivery_address_postal_code
+          column: delivery_address_postal_code
+          type: string
           label: 收货地址
         - name: state
           column: state
@@ -249,10 +388,29 @@ entities:
               type: reference
             - name: order_total
               column: order_total
-              type: money
-            - name: delivery_address
-              column: delivery_address
-              type: address
+              type: decimal
+            - const_value: CNY
+              name: order_total_currency
+              column: order_total_currency
+              type: string
+            - name: delivery_address_line1
+              column: delivery_address_line1
+              type: string
+            - name: delivery_address_line2
+              column: delivery_address_line2
+              type: string
+            - name: delivery_address_city
+              column: delivery_address_city
+              type: string
+            - name: delivery_address_region
+              column: delivery_address_region
+              type: string
+            - name: delivery_address_country
+              column: delivery_address_country
+              type: string
+            - name: delivery_address_postal_code
+              column: delivery_address_postal_code
+              type: string
             - name: state
               column: state
               type: enum
@@ -274,10 +432,29 @@ entities:
               type: reference
             - name: order_total
               column: order_total
-              type: money
-            - name: delivery_address
-              column: delivery_address
-              type: address
+              type: decimal
+            - const_value: CNY
+              name: order_total_currency
+              column: order_total_currency
+              type: string
+            - name: delivery_address_line1
+              column: delivery_address_line1
+              type: string
+            - name: delivery_address_line2
+              column: delivery_address_line2
+              type: string
+            - name: delivery_address_city
+              column: delivery_address_city
+              type: string
+            - name: delivery_address_region
+              column: delivery_address_region
+              type: string
+            - name: delivery_address_country
+              column: delivery_address_country
+              type: string
+            - name: delivery_address_postal_code
+              column: delivery_address_postal_code
+              type: string
             - name: state
               column: state
               type: enum
@@ -316,20 +493,36 @@ entities:
             table: products
             column: product_id
             strength: lookup
-        - name: qty
+        - storage_type: decimal
+          name: qty
           column: qty
           type: quantity
           label: 数量
           required: true
           scale: 2
           unit: ea
-        - name: unit_price
+        - origin: qty
+          const_value: ea
+          name: qty_unit
+          column: qty_unit
+          type: string
+          label: 数量
+          system: true
+        - storage_type: decimal
+          name: unit_price
           column: unit_price
           type: money
           label: 单价
           required: true
           scale: 2
           currency: CNY
+        - origin: unit_price
+          const_value: CNY
+          name: unit_price_currency
+          column: unit_price_currency
+          type: string
+          label: 单价
+          system: true
         - name: seq
           column: seq
           type: integer
@@ -355,10 +548,18 @@ entities:
               type: reference
             - name: qty
               column: qty
-              type: quantity
+              type: decimal
+            - const_value: ea
+              name: qty_unit
+              column: qty_unit
+              type: string
             - name: unit_price
               column: unit_price
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: unit_price_currency
+              column: unit_price_currency
+              type: string
             - name: seq
               column: seq
               type: integer
@@ -380,10 +581,18 @@ entities:
               type: reference
             - name: qty
               column: qty
-              type: quantity
+              type: decimal
+            - const_value: ea
+              name: qty_unit
+              column: qty_unit
+              type: string
             - name: unit_price
               column: unit_price
-              type: money
+              type: decimal
+            - const_value: CNY
+              name: unit_price_currency
+              column: unit_price_currency
+              type: string
             - name: seq
               column: seq
               type: integer
@@ -423,6 +632,37 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+            - field: address_line1
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: address_line2
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_city
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_region
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_country
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+            - field: credit_limit
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: credit_limit_currency
+              constraints: []
         update:
             - field: name
               constraints:
@@ -437,6 +677,37 @@ endpoints:
               constraints:
                 - kind: string
                   max: 255
+            - field: address_line1
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: address_line2
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_city
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_region
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_country
+              constraints:
+                - kind: string
+                  max: 255
+            - field: address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
+            - field: credit_limit
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: credit_limit_currency
+              constraints: []
       pagination:
         mode: page
     - resource: Product
@@ -465,6 +736,21 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+            - field: list_price
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: list_price_currency
+              constraints: []
+            - field: stock_level
+              constraints:
+                - kind: numeric
+            - const_value: ea
+              field: stock_level_unit
+              constraints: []
+            - field: safety_stock
+              constraints:
+                - kind: numeric
         update:
             - field: name
               constraints:
@@ -476,6 +762,21 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+            - field: list_price
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: list_price_currency
+              constraints: []
+            - field: stock_level
+              constraints:
+                - kind: numeric
+            - const_value: ea
+              field: stock_level_unit
+              constraints: []
+            - field: safety_stock
+              constraints:
+                - kind: numeric
       pagination:
         mode: page
     - resource: PurchaseOrder
@@ -506,6 +807,36 @@ endpoints:
                 - kind: exists
                   table: suppliers
                   column: id
+            - field: order_total
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: order_total_currency
+              constraints: []
+            - field: delivery_address_line1
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_line2
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_city
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_region
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_country
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
             - field: state
               constraints:
                 - kind: enum
@@ -526,6 +857,36 @@ endpoints:
                 - kind: exists
                   table: suppliers
                   column: id
+            - field: order_total
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: order_total_currency
+              constraints: []
+            - field: delivery_address_line1
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_line2
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_city
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_region
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_country
+              constraints:
+                - kind: string
+                  max: 255
+            - field: delivery_address_postal_code
+              constraints:
+                - kind: string
+                  max: 255
             - field: state
               constraints:
                 - kind: enum
@@ -562,6 +923,20 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: numeric
+            - const_value: ea
+              field: qty_unit
+              constraints: []
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: numeric
+            - const_value: CNY
+              field: unit_price_currency
+              constraints: []
             - field: seq
               constraints:
                 - kind: integer
@@ -580,6 +955,20 @@ endpoints:
                 - kind: exists
                   table: products
                   column: id
+            - field: qty
+              constraints:
+                - kind: required
+                - kind: numeric
+            - const_value: ea
+              field: qty_unit
+              constraints: []
+            - field: unit_price
+              constraints:
+                - kind: required
+                - kind: numeric
+            - const_value: CNY
+              field: unit_price_currency
+              constraints: []
             - field: seq
               constraints:
                 - kind: integer
@@ -646,4 +1035,3 @@ pending:
     - dp:l2
     - dp:l3
     - dp:l4
-    - field-types:composite
