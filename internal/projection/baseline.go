@@ -215,7 +215,8 @@ func runtimeAuthorizations(auth Authorization, entity string) []FieldAuthorizati
 	return out
 }
 
-func inputFor(cap *capir.Document, entity string) *capir.EntityInput {	if cap.InputContract == nil {
+func inputFor(cap *capir.Document, entity string) *capir.EntityInput {
+	if cap.InputContract == nil {
 		return nil
 	}
 	for i := range cap.InputContract.Entities {

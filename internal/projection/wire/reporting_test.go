@@ -30,13 +30,13 @@ func reportingFixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) 
 		Breakdowns: []tir2.Breakdown{
 			{
 				Name: "by_category", Label: "按类别", Path: "tickets/breakdowns/by_category",
-				Metric: tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "by_category", GroupLabel: "类别",
 				GroupColumn: "category_id", GroupType: "reference", RuntimeSet: true,
 			},
 			{
 				Name: "by_state", Label: "按状态", Path: "tickets/breakdowns/by_state",
-				Metric: tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "by_state", GroupLabel: "状态",
 				GroupColumn: "state", GroupType: "enum",
 				Keys: []string{"open", "closed"},
