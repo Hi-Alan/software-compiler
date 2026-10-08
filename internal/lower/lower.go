@@ -60,6 +60,8 @@ var batchPatterns = map[string]bool{
 	"org-scope":      true,
 	"sharing":        true,
 	"multi-company":  true,
+	// S4-B: the reporting face (metrics / ranges / breakdowns).
+	"reporting": true,
 }
 
 // Lower turns one CapIR document plus its Data Projection into the v2 backend
@@ -122,6 +124,19 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 				return nil, nil, err
 			}
 			backend.Entities = append(backend.Entities, entity)
+			// The reporting face lowers against the just-lowered storage
+			// (S4-B): the metric table is the entity's own. A reporting host
+			// without storage has no table to aggregate — explicit pending,
+			// never silent absence.
+			if ec.Reporting != nil {
+				rep, err := l.lowerReporting(ec, in, entity.Table)
+				if err != nil {
+					return nil, nil, err
+				}
+				backend.Reporting = append(backend.Reporting, *rep)
+			}
+		} else if ec.Reporting != nil {
+			l.pend["reporting:storage"] = true
 		}
 		endpoints, err := l.lowerEndpoint(ec, in, authz)
 		if err != nil {

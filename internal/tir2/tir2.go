@@ -73,6 +73,10 @@ type Backend struct {
 	// contract through the endpoint's StateRules (GAP-006 closed on the v2
 	// side).
 	Transitions []Transition `yaml:"transitions,omitempty"`
+	// Reporting carries the per-entity reporting capabilities (S4-B,
+	// RFC-0018): the lowered metrics / ranges / breakdowns of every host
+	// that declares the pattern, in document order. See reporting.go.
+	Reporting []EntityReporting `yaml:"reporting,omitempty"`
 	// Pending lists, deterministically sorted and deduplicated, the
 	// capabilities an input declared that this batch's lowering did not lower
 	// (e.g. "pattern:tree"), plus the pipeline stages not wired into v2 yet
