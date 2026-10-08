@@ -1,7 +1,7 @@
 # 把 sc-mini 整合进父项目 software-compiler：执行总索引
 
-**As-of：** 2026-10-08（按报告核对；S3a 0–5 批 + documentflow 收尾、S3b 四套 target、S3c L3/L4/CrossCheck 已交付）
-**状态：** 基础任务已交付，S3a/S3b/S3c 已交付并完成在途工作归属提交；S3a 收尾实现批（探针/pending 拆分）、四套 target 的 T12a 验收及 S3d 切换尚未完成。
+**As-of：** 2026-10-08（按报告核对；S3a 0–5 批 + documentflow 收尾、S3b 四套 target、S3c L3/L4/CrossCheck、T12a 验证分层已交付）
+**状态：** 基础任务已交付，S3a/S3b/S3c 已交付并完成在途工作归属提交；T12a 验证分层机制与三样例场景实跑已交付（cap 对条目登记移交）；S3a 收尾实现批（探针/pending 拆分）与 S3d 切换尚未完成。
 **读者：** 执行这些任务的 subagent（例如 Composer 2.5）和审阅它们的人
 
 本目录取代 `SC/docs/archive/plans/merge-sc-into-parent.md`（历史来源）。旧文档提出的"复制包 + 改写 import"路线已被否决，原因见 [`00-decisions.md`](00-decisions.md) §0。
@@ -131,7 +131,8 @@ flowchart TD
 | S4 | ✅ **阶段 A 已获批**（owner 2026-10-05，见[裁决记录](00-decision-rfc0018-0019-review-2026-10-05.md)）：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md)（`accepted`）+ [报告](reports/S4-A.md) | S4-B 待派发；依赖 S3c + T12a；**裁决五经 owner 终裁修订：删自由 DSL 照旧，表达能力出口改用 CEL（CEL→SQL pending 归 S7a，pending 期声明即显式报错）** |
 | S3c | ✅ **已交付**（见 [报告](reports/S3c.md)）：L3 请求面接入编译（DP 单源键集 × lower 物理列 join，`capir` 分页注释按"crud 基线 20/100 生效"归因修正）+ L4 WireContract（`internal/projection/wire`；L1–L3 留在 projection，`go list -deps` 证明无反向依赖；ReadShapes 逐字取 DP L2；产物 `data.projection.yaml` `views:/entities:/wire:` 三段）+ CrossCheck 七条逐项裁决（WIRE-001 独立保留并以 `wire.x6` 负例入 conformance，WIRE-002/003/004 构造保证 + 回归护栏，WRN-006/WIRE-014/015 延后 PS）+ 四套 v2 模板只读 L4（api.ts path 与 resource toArray 键集均来自 wire sources，`TestWireIsReadOnly` 证明不回写 frontendTIR.Types）+ G4 搜索列静默丢弃改显式 error | stats/breakdown 数据来源归 S4；command/export Source 归 S5；WIRE-014/015 与 WRN-006 随 PS 接入启用 |
 | S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
-| T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
+| T12 / T12a / T12b | T12a ✅ **已交付**（2026-10-08）：声明式验证分层（`scc conformance --extension targets.x6`：T1 target 静态层 `verify:` + T2 行为层 `runtime:`/scenarios，取代 run.sh 命令式脚本；分层计数与 skipped 显式呈现、不并入 pass）+ 三样例实跑全绿（T0 50/50、T1 4/4、T2 6/6、skipped 0：crm crud+派生冒烟、quote-to-cash lifecycle/validation、procurement composite）+ 原 PHP acceptance v2 管线支持（125 条断言实际执行：M1 8/10 + OTC 4/5，剩余失败为已登记 v2 能力缺口），见 [报告](reports/T12a.md) | cap 对（laravel-cap/vue-cap）的 targets.x6 条目登记移交（机制相同）；v2 能力缺口（search/filter/sort、received_cents 累加）归 S3b/S5 闭合；S3d 闸门所需 skipped 为零已在已验证条目上满足 |
+| T12b | ⏳ 待执行 | 依赖 T12a（已满足）、S4-B、S5b-B |
 | S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
 | 工作区收尾 | ✅ **已完成**（2026-10-08）：在途工作按 10 个 commit 归属提交、WIRE-007 锁步修复、复验全绿，见[报告](reports/workspace-closure-2026-10-08.md) | prespec 拆包与 AGENTS.md 覆盖两处发现待 owner 确认（报告 §4.2/§4.3） |
 
@@ -142,14 +143,15 @@ flowchart TD
 | 指标 | 数值 |
 |---|---|
 | 正式任务总数 | 22 |
-| 全部交付 | 8：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3c |
+| 全部交付 | 9：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3c、T12a |
 | 部分交付 | 4：S3a（0–4 批 + S3a-5 盘点 + documentflow 收尾子批）、S3b（四套 target）、S4（A）、S5（A） |
-| 尚未交付 | 10：T12a、S3d、S5b、T12b、S6a/b/c、S7a/b/c |
-| 按任务数量完成率 | 8/22，约 36%；不代表工时或剩余规模比例 |
-| 当前批次 | S3a 收尾实现批（探针/pending 拆分）；四套 target 的 T12a 验收未做，可分批启动 |
+| 尚未交付 | 9：S3d、S5b、T12b、S6a/b/c、S7a/b/c |
+| 按任务数量完成率 | 9/22，约 41%；不代表工时或剩余规模比例 |
+| 当前批次 | S3a 收尾实现批（探针/pending 拆分）；T12a 已交付（cap 对条目登记移交），S3d 切换待全部闸门与人审 |
 | 2026-10-08 现场复验（工作区收尾） | `go build -o /tmp/scc-wt ./cmd/scc` 成功；`/tmp/scc-wt conformance` 50/50 全绿 exit 0；`go test -count=1 ./...` 全部通过（含新注册 WIRE-007 后的 `internal/diagnostic` 锁步与 `internal/projection`）。PHP/四套 target 最终验收未在该次复验中运行 |
+| T12a 验收（2026-10-08） | `targets.x6`：T0 50/50、T1 4/4、T2 6/6、skipped 0；`go test -count=1 ./...` 全绿；`internal/conformance` 工具链字面量 grep 零命中；原 PHP acceptance v2 管线 125 条断言实际执行 |
 
-2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。S3c L3/L4/CrossCheck/模板接线/G4 已于 2026-10-08 交付（[报告](reports/S3c.md)，conformance 50/50 + `wire.x6` 负例 51/51）。核心剩余工作为 S3a 收尾实现批、T12a 四套验收；S3d 切换仍需全部闸门与人工确认。
+2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。S3c L3/L4/CrossCheck/模板接线/G4 已于 2026-10-08 交付（[报告](reports/S3c.md)，conformance 50/50 + `wire.x6` 负例 51/51）。T12a 已于 2026-10-08 交付（[报告](reports/T12a.md)，`targets.x6` T0 50/50 + T1 4/4 + T2 6/6、skipped 0）。核心剩余工作为 S3a 收尾实现批；S3d 切换仍需全部闸门（含 cap 对的 T1/T2 条目）与人工确认。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
@@ -157,7 +159,7 @@ flowchart TD
 
 ADR 已于 2026-10-04 获批；S1/S2a 已交付，不再等待 ADR。S4/S5 的 RFC 已获批，代码阶段仍须 S3c/T12a，执行顺序按最新裁决 S4-B → S5-B。
 
-S3c 所需 laravel/vue/vue-cap 模板已交付，S3c 本体已交付（L3/L4/CrossCheck/模板接线，stats/breakdown 与 command/export 消费归 S4/S5）；T12a 可按已交付 target 分批启动，但 S3d 必须四套完整验证，必需项 skipped 为零。当前先完成 S3a 收尾实现批与 T12a 验收，不提前把待验收批次标成完成。
+S3c 所需 laravel/vue/vue-cap 模板已交付，S3c 本体已交付（L3/L4/CrossCheck/模板接线，stats/breakdown 与 command/export 消费归 S4/S5）；T12a 已交付（机制 + 三样例实跑全绿，cap 对条目登记移交）。当前剩余工作为 S3a 收尾实现批；S3d 必须四套完整验证，必需项 skipped 为零，不提前把登记移交项标成完成。
 
 ### S2a 交付时遗留（历史记录）
 
