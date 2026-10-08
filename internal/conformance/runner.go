@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/compile"
@@ -25,11 +26,58 @@ type Options struct {
 }
 
 // Report summarizes successful executable gates.
+//
+// The checks split into the three verification tiers of the plan's §9: T0 is
+// the target-independent compiler layer (every check recorded before the
+// targets.x6 extension runs), T1 the target static layer (`t1.` IDs) and T2
+// the behavioral layer (`t2.` IDs). Skipped checks are the ones the targets
+// declared but the environment could not actually execute — they are
+// reported, with their reason and required flag, because "skipped" must stay
+// visible for the S3d gate that requires it to be zero.
 type Report struct {
 	SpecVersion string
 	Level       int
 	Checks      []string
 	Extensions  []string
+	// Skipped lists the target-layer checks that did not execute.
+	Skipped []SkippedCheck
+}
+
+// TierPassed counts the checks of one verification tier that actually
+// executed and passed.
+func (r *Report) TierPassed(tier int) int {
+	n := 0
+	for _, check := range r.Checks {
+		if tierOfCheck(check) == tier {
+			n++
+		}
+	}
+	return n
+}
+
+// TierSkipped counts the skipped checks of one verification tier.
+func (r *Report) TierSkipped(tier int) int {
+	n := 0
+	for _, s := range r.Skipped {
+		if tierOfCheck(s.Check) == tier {
+			n++
+		}
+	}
+	return n
+}
+
+// tierOfCheck classifies a check ID into its verification tier. The T0 layer
+// is the default: every check the pre-target layers record is target
+// independent by construction.
+func tierOfCheck(check string) int {
+	switch {
+	case strings.HasPrefix(check, "t1."):
+		return 1
+	case strings.HasPrefix(check, "t2."):
+		return 2
+	default:
+		return 0
+	}
 }
 
 // Run executes cumulative Level 1..N positive, negative, golden, and
@@ -53,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -162,6 +210,14 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["wire.x6"] {
 		if err := runWireX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["targets.x6"] {
+		recordSkip := func(s SkippedCheck) {
+			report.Skipped = append(report.Skipped, s)
+		}
+		if err := runTargetsLayer(opts, recordPass, recordSkip); err != nil {
 			return report, err
 		}
 	}

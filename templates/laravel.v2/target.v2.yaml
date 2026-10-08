@@ -87,3 +87,244 @@ paths:
   routes: "routes/scc_api.php"
   current_subject: "app/Contracts/CurrentSubject.php"
   laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"
+
+# --- T1 verification (T12a) ---------------------------------------------------
+#
+# The target static layer: build and framework-integrity checks the runner
+# executes against the compiled artifact (in this target's root subtree). The
+# commands name the toolchain — the runner only executes and judges. The
+# image is the acceptance PHP image (scripts/Dockerfile.acceptance); the
+# runner neither pulls nor builds it, so a missing image is a skipped check,
+# never a pass.
+#
+# The sequence mirrors scripts/acceptance.sh: a plain env file, a SQLite file
+# database, migrations, then the framework's own route dump as the integrity
+# proof.
+
+verify:
+  - name: build_and_routes
+    image: scc-acceptance-php:8.4
+    required: true
+    steps:
+      - run: test -f .env || cp .env.example .env
+      - run: |
+          for i in 1 2 3; do
+            composer install --no-dev --no-interaction --prefer-dist --no-progress && exit 0
+            echo "composer install attempt $i failed, retrying"
+            sleep 5
+          done
+          exit 1
+      - run: php artisan key:generate --force
+      - run: touch database/database.sqlite
+      - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate --force
+      - run: php artisan route:list --json
+
+# --- T2 runtime (T12a) --------------------------------------------------------
+#
+# Process management for behavioral scenarios. The runner owns the mechanics
+# (start, readiness probe, reset, teardown, variable substitution); every
+# command here is the target's declaration. The prepare sequence is idempotent
+# by construction — it re-runs after every scenario reset, because resetting
+# the database destroys the subjects and tokens it provisions.
+#
+# Two placeholders the runner substitutes: {{ .Port }} (the allocated port)
+# and {{ .Repo }} (the repository root; mounted read-only at /repo in image
+# mode). The SRA wiring below is host-application assembly per the SRA docs —
+# the compiler emits the visibleFields calls, the app supplies the role
+# source — and mirrors scripts/field-authz-acceptance.sh exactly, stated
+# declaratively instead of procedurally.
+
+runtime:
+  image: scc-acceptance-php:8.4
+  prepare:
+    - run: test -f .env || cp .env.example .env
+    - run: |
+        php -r '
+        $f = "composer.json";
+        $j = json_decode(file_get_contents($f), true);
+        if (!isset($j["require"]["software-compiler/sra-laravel"])) {
+            $j["repositories"] = [["type" => "path", "url" => "{{ .Repo }}/packages/sra-laravel", "options" => ["symlink" => false]]];
+            $j["require"]["software-compiler/sra-laravel"] = "@dev";
+            $j["require"]["laravel/sanctum"] = "^4.0";
+            file_put_contents($f, json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            @unlink("composer.lock");
+        }
+        '
+    - run: |
+        mkdir -p app/Providers
+        if [ ! -f app/Providers/SraFieldAuthProvider.php ]; then
+          cat > app/Providers/SraFieldAuthProvider.php <<'SCC_PROVIDER'
+        <?php
+
+        namespace App\Providers;
+
+        use Illuminate\Support\ServiceProvider;
+        use SoftwareCompiler\SraLaravel\SraAuthorizer;
+        use SoftwareCompiler\SraLaravel\Contracts\Authorizer;
+
+        final class SraFieldAuthProvider extends ServiceProvider
+        {
+            public function register(): void
+            {
+                $this->app->singleton(Authorizer::class, function () {
+                    return new SraAuthorizer(
+                        userRoles: function (mixed $user): array {
+                            if ($user === null) {
+                                return [];
+                            }
+                            $role = $user->getAttribute('role');
+
+                            return $role === null || $role === '' ? [] : [(string) $role];
+                        },
+                    );
+                });
+            }
+        }
+        SCC_PROVIDER
+        fi
+    - run: |
+        php -r '
+        $s = file_get_contents("bootstrap/providers.php");
+        if (!str_contains($s, "SraFieldAuthProvider::class")) {
+            $s = str_replace(
+                "    App\\Providers\\AppServiceProvider::class,",
+                "    App\\Providers\\AppServiceProvider::class,\n    Laravel\\Sanctum\\SanctumServiceProvider::class,\n    SoftwareCompiler\\SraLaravel\\SraServiceProvider::class,\n    App\\Providers\\SraFieldAuthProvider::class,",
+                $s
+            );
+            file_put_contents("bootstrap/providers.php", $s);
+        }
+        '
+    - run: |
+        php -r '
+        $f = "config/auth.php";
+        $s = file_get_contents($f);
+        if (!str_contains($s, "\x27driver\x27 => \x27sanctum\x27")) {
+            $s = str_replace(
+                "    \x27guards\x27 => [\n        \x27web\x27 => [",
+                "    \x27guards\x27 => [\n        \x27api\x27 => [\x27driver\x27 => \x27sanctum\x27, \x27provider\x27 => \x27users\x27],\n        \x27web\x27 => [",
+                $s
+            );
+            $s = str_replace("env(\x27AUTH_GUARD\x27, \x27web\x27)", "env(\x27AUTH_GUARD\x27, \x27api\x27)", $s);
+            file_put_contents($f, $s);
+        }
+        '
+    - run: |
+        php -r '
+        $f = "app/Models/User.php";
+        $s = file_get_contents($f);
+        if (!str_contains($s, "HasApiTokens")) {
+            $s = str_replace(
+                "use Illuminate\\Notifications\\Notifiable;",
+                "use Illuminate\\Notifications\\Notifiable;\nuse Laravel\\Sanctum\\HasApiTokens;",
+                $s
+            );
+            $s = str_replace("use HasFactory, Notifiable;", "use HasApiTokens, HasFactory, Notifiable;", $s);
+        }
+        if (!str_contains($s, "\x27role\x27,")) {
+            $s = str_replace("\x27password\x27,\n    ];", "\x27password\x27,\n        \x27role\x27,\n    ];", $s);
+        }
+        file_put_contents($f, $s);
+        '
+    - run: |
+        for i in 1 2 3; do
+          composer install --no-dev --no-interaction --prefer-dist --no-progress && exit 0
+          echo "composer install attempt $i failed, retrying"
+          sleep 5
+        done
+        exit 1
+    - run: php artisan key:generate --force
+    - run: touch database/database.sqlite
+    - run: |
+        php -r '
+        $s = file_get_contents(".env");
+        $s = preg_replace("/^DB_CONNECTION=.*$/m", "DB_CONNECTION=sqlite", $s);
+        // The generator writes DB_DATABASE=<app> UNcommented; the commented
+        // form is kept for .env.example-derived files. Handle both.
+        $s = preg_replace("/^# ?DB_DATABASE=.*$/m", "DB_DATABASE=" . getcwd() . "/database/database.sqlite", $s);
+        $s = preg_replace("/^DB_DATABASE=.*$/m", "DB_DATABASE=" . getcwd() . "/database/database.sqlite", $s);
+        file_put_contents(".env", $s);
+        '
+    - run: DB_CONNECTION=sqlite php artisan config:clear --no-interaction
+    - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate --force
+    - run: |
+        php artisan tinker --execute='
+        use Illuminate\Support\Facades\Schema;
+        use Illuminate\Database\Schema\Blueprint;
+        if (!Schema::hasColumn("users", "role")) {
+            Schema::table("users", function (Blueprint $table) { $table->string("role")->nullable(); });
+        }
+        if (!Schema::hasTable("personal_access_tokens")) {
+            Schema::create("personal_access_tokens", function (Blueprint $table) {
+                $table->id();
+                $table->morphs("tokenable");
+                $table->string("name");
+                $table->string("token", 64)->unique();
+                $table->text("abilities")->nullable();
+                $table->timestamp("last_used_at")->nullable();
+                $table->timestamp("expires_at")->nullable();
+                $table->timestamps();
+            });
+        }
+        '
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "finance@example.test"], ["name" => "Finance", "password" => "acceptance"]);
+        $u->forceFill(["role" => "finance"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_finance
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "sales@example.test"], ["name" => "Sales", "password" => "acceptance"]);
+        $u->forceFill(["role" => "sales"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_sales
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "viewer@example.test"], ["name" => "Viewer", "password" => "acceptance"]);
+        $u->forceFill(["role" => "viewer"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_viewer
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "manager@example.test"], ["name" => "Manager", "password" => "acceptance"]);
+        $u->forceFill(["role" => "manager"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_manager
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "general_manager@example.test"], ["name" => "GeneralManager", "password" => "acceptance"]);
+        $u->forceFill(["role" => "general_manager"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_general_manager
+    - run: |
+        php artisan tinker --execute='
+        use App\Models\User;
+        $u = User::updateOrCreate(["email" => "warehouse@example.test"], ["name" => "Warehouse", "password" => "acceptance"]);
+        $u->forceFill(["role" => "warehouse"])->save();
+        echo $u->createToken("t2")->plainTextToken;
+        '
+      save_output: token_warehouse
+  start: php artisan serve --host 0.0.0.0 --port {{ .Port }}
+  ready_url: http://127.0.0.1:{{ .Port }}/api/customers
+  reset:
+    - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate:fresh --force
+  stop: signal
+  auth:
+    header: Authorization
+    roles:
+      finance: "Bearer {token_finance}"
+      sales: "Bearer {token_sales}"
+      viewer: "Bearer {token_viewer}"
+      manager: "Bearer {token_manager}"
+      general_manager: "Bearer {token_general_manager}"
+      warehouse: "Bearer {token_warehouse}"

@@ -64,3 +64,17 @@ paths:
   menu: "src/config/scc_menu.ts"
   list: "src/views/{{ .Entity }}List.vue"
   form: "src/views/{{ .Entity }}Form.vue"
+
+# --- T1 verification (T12a) ---------------------------------------------------
+#
+# The target static layer: the frontend build the runner executes against the
+# compiled artifact. Commands name the toolchain; the runner only executes
+# and judges. A missing node/npm is a skipped check, never a pass.
+
+verify:
+  - name: typecheck_and_build
+    required: true
+    steps:
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build

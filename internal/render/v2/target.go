@@ -87,6 +87,17 @@ type Target struct {
 	// lexicon (tir2.Endpoint.Pagination carries only the caps).
 	Pagination PaginationDesc `yaml:"pagination"`
 
+	// Verify is the target's T1 (target static layer) checks: build and
+	// static-inspection commands run against the compiled artifact. The
+	// commands name the toolchain, the runner only executes and judges —
+	// this is what keeps every toolchain literal out of the compiler.
+	Verify []VerifyCheck `yaml:"verify,omitempty"`
+
+	// Runtime is the target's T2 process management (T12a). Declared only
+	// by targets that can host behavioral scenarios; its absence tells the
+	// runner the target has no executable service to drive.
+	Runtime *RuntimeDesc `yaml:"runtime,omitempty"`
+
 	// Paths maps an output slot to a path template, rendered against the
 	// render context.
 	Paths map[string]string `yaml:"paths"`
@@ -124,6 +135,88 @@ type PaginationDesc struct {
 	PageKey string `yaml:"page_key,omitempty"`
 }
 
+// VerifyStep is one shell command of a T1 verification check. It runs in the
+// compile output root, with the toolchain the *target* declares — the runner
+// hard-codes no language tooling.
+type VerifyStep struct {
+	Run string `yaml:"run"`
+}
+
+// RuntimeStep is one command of a T2 runtime phase. SaveOutput stores the
+// command's trimmed stdout under a variable name the scenario runner and the
+// auth declarations can substitute (e.g. a minted subject token).
+type RuntimeStep struct {
+	Run        string `yaml:"run"`
+	SaveOutput string `yaml:"save_output,omitempty"`
+}
+
+// RuntimeAuth declares how a scenario's semantic role maps onto the request
+// the target's framework authenticates. Roles is a closed set: an as_role a
+// scenario names but the target does not declare is a runner error, the same
+// fail-closed rule every other vocabulary table follows.
+type RuntimeAuth struct {
+	// Header is the request header the credential goes into.
+	Header string `yaml:"header"`
+	// Roles maps a semantic role name to the credential template. The value
+	// may reference variables the prepare phase saved ({name}) — a minted
+	// token, most commonly.
+	Roles map[string]string `yaml:"roles"`
+}
+
+// RuntimeDesc is the target's T2 (behavioral layer) process management: how
+// to prepare the artifact (migrations, seeds, host wiring), start the
+// service, probe readiness, reset the database between scenarios, and stop.
+// The runner implements the process mechanics; the commands and URLs come
+// from the target. The {{ .Port }} placeholder in Start and ReadyURL is
+// substituted with the port the runner allocates.
+type RuntimeDesc struct {
+	// Image optionally runs every phase in a container (the artifact subtree
+	// mounted at /app). Empty = host execution.
+	Image string `yaml:"image,omitempty"`
+	// Prepare runs once per session, before Start. A prepare step may
+	// SaveOutput a value (a token) for later substitution.
+	Prepare []RuntimeStep `yaml:"prepare"`
+	// Start is the service command; the runner keeps it alive across the
+	// scenario session.
+	Start string `yaml:"start"`
+	// ReadyURL is polled until it answers with any HTTP status (a generated
+	// API answers 401 to an unauthenticated probe — any response proves the
+	// kernel is up).
+	ReadyURL string `yaml:"ready_url"`
+	// Reset runs before every scenario, restoring the declared clean state.
+	Reset []RuntimeStep `yaml:"reset,omitempty"`
+	// Stop is the stop method; the live value is "signal" (SIGTERM to the
+	// service process, or the container teardown in image mode).
+	Stop string `yaml:"stop,omitempty"`
+	// Auth maps the scenario role vocabulary onto the framework's credential.
+	Auth *RuntimeAuth `yaml:"auth,omitempty"`
+}
+
+// VerifyCheck is one T1 (target static layer) check declared by the target:
+// a sequence of commands run against the compiled artifact, each expected to
+// exit with a declared code (default 0), the final stdout optionally matched
+// against a RE2 regex.
+type VerifyCheck struct {
+	Name string `yaml:"name"`
+	// Image optionally names a container image the commands run in. The
+	// output root is mounted read-write at /app and becomes the working
+	// directory. Empty = run the commands directly on the host.
+	Image string `yaml:"image,omitempty"`
+	// Steps are the commands, in order. A check with no steps is a load-time
+	// error: a check that runs nothing asserts nothing.
+	Steps []VerifyStep `yaml:"steps"`
+	// ExpectExit is the exit code the final step must produce (default 0).
+	// Intermediate steps must always exit 0.
+	ExpectExit int `yaml:"expect_exit,omitempty"`
+	// ExpectStdout, when set, is a RE2 regex the final step's stdout must
+	// match.
+	ExpectStdout string `yaml:"expect_stdout,omitempty"`
+	// Required marks the check as mandatory for the S3d cutover gate: a
+	// required check that is skipped (toolchain unavailable) must show up in
+	// the report as an unresolved gate, never fold into a green count.
+	Required bool `yaml:"required,omitempty"`
+}
+
 // LoadTarget reads the v2 target manifest from a target directory.
 func LoadTarget(dir string) (*Target, error) {
 	path := filepath.Join(dir, manifestName)
@@ -145,6 +238,51 @@ func LoadTarget(dir string) (*Target, error) {
 	}
 	if t.Root == "" {
 		return nil, fmt.Errorf("%s: root is required (backend/ or frontend/ subtree)", path)
+	}
+	seenChecks := map[string]bool{}
+	for _, check := range t.Verify {
+		if check.Name == "" {
+			return nil, fmt.Errorf("%s: a verify check is missing its name", path)
+		}
+		if seenChecks[check.Name] {
+			return nil, fmt.Errorf("%s: duplicate verify check %q", path, check.Name)
+		}
+		seenChecks[check.Name] = true
+		if len(check.Steps) == 0 {
+			return nil, fmt.Errorf("%s: verify check %q declares no steps (a check that runs nothing asserts nothing)", path, check.Name)
+		}
+		for i, step := range check.Steps {
+			if step.Run == "" {
+				return nil, fmt.Errorf("%s: verify check %q step %d declares no command", path, check.Name, i)
+			}
+		}
+	}
+	if rt := t.Runtime; rt != nil {
+		if len(rt.Prepare) == 0 {
+			return nil, fmt.Errorf("%s: runtime declares no prepare (the artifact needs its migrations and seeds before any scenario)", path)
+		}
+		if rt.Start == "" {
+			return nil, fmt.Errorf("%s: runtime declares no start command", path)
+		}
+		if rt.ReadyURL == "" {
+			return nil, fmt.Errorf("%s: runtime declares no ready_url", path)
+		}
+		for i, step := range rt.Prepare {
+			if step.Run == "" {
+				return nil, fmt.Errorf("%s: runtime prepare step %d declares no command", path, i)
+			}
+		}
+		for i, step := range rt.Reset {
+			if step.Run == "" {
+				return nil, fmt.Errorf("%s: runtime reset step %d declares no command", path, i)
+			}
+		}
+		if rt.Stop != "" && rt.Stop != "signal" {
+			return nil, fmt.Errorf("%s: runtime stop %q is outside the known set (signal)", path, rt.Stop)
+		}
+		if rt.Auth != nil && rt.Auth.Header == "" && len(rt.Auth.Roles) > 0 {
+			return nil, fmt.Errorf("%s: runtime auth declares roles but no header", path)
+		}
 	}
 	if t.Skeleton == "" {
 		t.Skeleton = "skeleton"

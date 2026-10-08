@@ -166,6 +166,20 @@ func main() {
 		for _, extension := range report.Extensions {
 			fmt.Printf("  extension: %s\n", extension)
 		}
+		// The three verification tiers (plan §9): T0 compiler, T1 target
+		// static, T2 behavior. A skip is a check the target declared but the
+		// environment could not actually execute — reported, never folded
+		// into a pass count.
+		fmt.Printf("  T0 compiler: %d passed, 0 skipped\n", report.TierPassed(0))
+		fmt.Printf("  T1 target static: %d passed, %d skipped\n", report.TierPassed(1), report.TierSkipped(1))
+		fmt.Printf("  T2 behavior: %d passed, %d skipped\n", report.TierPassed(2), report.TierSkipped(2))
+		for _, s := range report.Skipped {
+			marker := ""
+			if s.Required {
+				marker = " (REQUIRED)"
+			}
+			fmt.Printf("  ⊘ skipped: %s — %s%s\n", s.Check, s.Reason, marker)
+		}
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -184,7 +198,7 @@ Usage:
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
-                  [--extension id]...
+                  [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
   scc codes
   scc version
 

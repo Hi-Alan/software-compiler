@@ -24,6 +24,17 @@ const (
 	ScopeAPI    = "api"    // once per frontend API client entry
 )
 
+// AbiKinds is the closed set of once-ABI declaration kinds a registry entry
+// may carry (T12a). `read_shape` names an entity whose response key set is
+// the once file's ABI: the generated code reads columns the ReadShape names,
+// so a silent key-set change would strand the hand-written file against a
+// schema it was never written for. A new kind lands here with the batch that
+// implements its extraction.
+var AbiKinds = []string{"read_shape"}
+
+// AbiReadShape is the abi kind whose value names an entity.
+const AbiReadShape = "read_shape"
+
 // Overlay is one entry of a v2 overlay registry.
 type Overlay struct {
 	Name     string `yaml:"name"`
@@ -44,10 +55,11 @@ type Overlay struct {
 	// it renders against every page; a page_kind on any other scope is a
 	// load-time error.
 	PageKind string `yaml:"page_kind,omitempty"`
-	// Abi is the reserved extension point for T12a's once-ABI declarations:
-	// an arbitrary mapping the loader accepts and preserves today, and whose
-	// extraction/comparison semantics land with T12a. Nothing in this package
-	// reads it.
+	// Abi is the once-ABI declaration (T12a): the TIR subset this once file
+	// depends on, so a change to that subset is a build-visible ABI break
+	// rather than a silent stranding of the hand-written file. Validated
+	// against AbiKinds at load time; extraction and golden comparison live
+	// with the conformance target layer.
 	Abi map[string]any `yaml:"abi,omitempty"`
 }
 
@@ -144,6 +156,29 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 			return nil, fmt.Errorf("%s: overlay %q names slot %q, which target %s does not declare",
 				path, o.Name, o.Slot, t.Name)
 		}
+		// Validation 3: the once-ABI declaration is a closed set, only on a
+		// once entry (an ABI claim over regenerated output is meaningless —
+		// the file is rewritten every build).
+		if len(o.Abi) > 0 && !o.Once {
+			return nil, fmt.Errorf("%s: overlay %q declares abi but is not once — an ABI claim is only meaningful over developer-owned output",
+				path, o.Name)
+		}
+		abiKinds := make([]string, 0, len(AbiKinds))
+		abiKinds = append(abiKinds, AbiKinds...)
+		sort.Strings(abiKinds)
+		for kind, value := range o.Abi {
+			if !contains(abiKinds, kind) {
+				return nil, fmt.Errorf("%s: overlay %q abi kind %q is outside the known set %s",
+					path, o.Name, kind, strings.Join(abiKinds, ", "))
+			}
+			if kind == AbiReadShape {
+				entity, ok := value.(string)
+				if !ok || entity == "" {
+					return nil, fmt.Errorf("%s: overlay %q abi.%s must name an entity (a non-empty string)",
+						path, o.Name, kind)
+				}
+			}
+		}
 		r.byName[o.Name] = o
 	}
 	return &r, nil
@@ -153,6 +188,15 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 func (r *OverlayRegistry) Get(name string) (Overlay, bool) {
 	o, ok := r.byName[name]
 	return o, ok
+}
+
+func contains(values []string, want string) bool {
+	for _, v := range values {
+		if v == want {
+			return true
+		}
+	}
+	return false
 }
 
 // resolveFragment looks up kind.key in a fragment table and verifies the file
