@@ -1,7 +1,7 @@
 # 把 sc-mini 整合进父项目 software-compiler：执行总索引
 
-**As-of：** 2026-10-08（按报告核对；S3a 0–5 批 + documentflow 收尾、S3b 四套 target 已交付，S3c L3 已起步）
-**状态：** 基础任务已交付，S3a/S3b 批次已交付并完成在途工作归属提交；S3a 收尾实现批（探针/pending 拆分）、S3c L4/CrossCheck、四套 target 的 T12a 验收及 S3d 切换尚未完成。
+**As-of：** 2026-10-08（按报告核对；S3a 0–5 批 + documentflow 收尾、S3b 四套 target、S3c L3/L4/CrossCheck 已交付）
+**状态：** 基础任务已交付，S3a/S3b/S3c 已交付并完成在途工作归属提交；S3a 收尾实现批（探针/pending 拆分）、四套 target 的 T12a 验收及 S3d 切换尚未完成。
 **读者：** 执行这些任务的 subagent（例如 Composer 2.5）和审阅它们的人
 
 本目录取代 `SC/docs/archive/plans/merge-sc-into-parent.md`（历史来源）。旧文档提出的"复制包 + 改写 import"路线已被否决，原因见 [`00-decisions.md`](00-decisions.md) §0。
@@ -129,7 +129,7 @@ flowchart TD
 | S3a | 🔄 **S3a-0 / S3a-1 / S3a-2 / S3a-3 / S3a-4 已交付，S3a-5 盘点 + documentflow 收尾子批已交付**：S3a-0（①②反向依赖已解 · `--pipeline v1\|v2` · tir2 骨架 · CapIR 完备输入契约+契约 golden；pass→bir 方案 B 已裁决）+ S3a-1（v2 管线接线 `runV2` · `internal/lower` 首批 lowering：crud/lookup/lifecycle/soft-delete → backend.ir.v2.yaml / frontend.ir.v2.yaml · 3 样例 v2 golden · D1 走前端可见清单闭合 · v2 闭集注册入口 + Constraint.Kind 注册 · CLI v2 适配）+ S3a-2（关系与 lifecycle 完整化：master-detail/tree lowering 与删除策略叠加 · terminal 状态拒绝 = 端点结构化 guard，**GAP-006 v2 侧闭合** · FieldRules 执行语义（StateRules + 页面 lifecycle 切片）· `v2.relation_strength` 闭集注册 · v2 golden 扩到 5 样例 · v2 lowering 侧 strength/on_delete 闭集校验）+ S3a-3（权限与分区：rbac/ownership/field-security/org-scope/sharing/multi-company lowering · `ownership_deny` guard（Guard 第二族）· SoD/RequiredOwner/OwnershipTarget 载体 · 字段级授权 D1/D2 分类（裁剪 + 运行时过滤双路）· org-scope 闭集 ScopeGrant 与 sharing 结构化骨架 · 分区 PartitionPolicy · `v2.guard_kind`/`v2.org_scope_kind` 闭集注册 · v2 golden 扩到 6 样例）+ S3a-4（复合类型 lowering：address 六平面展开与卫星常量 · money/quantity bigint 整数存储与 Numeric{ToBase,UnitScale} 载体 · `tir2.Field/ReadKey/PageField` 复合载体 · numeric 加入 `v2.validation_constraint_kind` 闭集 · procurement v2 golden）+ S3a-5（14 项未消费能力盘点与处置登记：Z01–Z13 专题占位 · document-flow 批次归属遗漏转 [收尾子批](reports/S3a-documentflow.md) · **收尾实现批（CapIR 级探针、pending 按子能力拆分、强语义"不支持"诊断阻断）仍未做**）+ S3a-documentflow 收尾子批（声明式 derive：capir DeriveMapping · pass 契约快照 · lower/tir2 documentflow 载体 · 两套 Laravel 与 Vue derive 切片 · LED-full 双后端专用 HTTP 3/3 · **完整原 acceptance 失败于 seed tenant 缺参 422，修复归 T12a**），见 [S3a-0 报告](reports/S3a-0.md) / [S3a-1 报告](reports/S3a-1.md) / [S3a-2 报告](reports/S3a-2.md) / [S3a-3 报告](reports/S3a-3.md) / [S3a-4 报告](reports/S3a-4.md) / [S3a-5 报告](reports/S3a-5.md) / [documentflow 报告](reports/S3a-documentflow.md) | S3a 收尾实现批待派发；v2 渲染归 S3b；专用能力（通知/审计/审批等 14 项）保持 pending，不视为运行时能力交付 |
 | S5 | ✅ **阶段 A 已获批**（owner 2026-10-05，见[裁决记录](00-decision-rfc0018-0019-review-2026-10-05.md)）：[RFC-0019](../../rfcs/RFC-0019-declared-service-export.md)（`accepted`）+ [报告](reports/S5-A.md) | S5-B 待派发；依赖 S3c + S2b + T12a；**派发顺序 S4-B → S5-B**（样例 scope.range 依赖 S4 的 ranges）；CAP-021/022 号位 S5-B 前与 S2a 确认 |
 | S4 | ✅ **阶段 A 已获批**（owner 2026-10-05，见[裁决记录](00-decision-rfc0018-0019-review-2026-10-05.md)）：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md)（`accepted`）+ [报告](reports/S4-A.md) | S4-B 待派发；依赖 S3c + T12a；**裁决五经 owner 终裁修订：删自由 DSL 照旧，表达能力出口改用 CEL（CEL→SQL pending 归 S7a，pending 期声明即显式报错）** |
-| S3c | 🔄 **L3 已起步（WIP）**：`internal/projection/requests.go` 的 `DeriveRequests`（filter/sort/search/pagination 白名单，来自能力输入契约与授权裁剪，未知声明字段发诊断而非静默丢弃）+ `WIRE-007` 注册进 codeTable 与 [码映射表](code-mapping.md) §4.11 + `tir2.RequestProjection` 载体 | **L4（WireContract）、CrossCheck 吸收逐项裁决、L1–L3 接入主管线、模板消费均未做**；见 [任务](tasks/S3c-dp-l3-l4-crosscheck.md) |
+| S3c | ✅ **已交付**（见 [报告](reports/S3c.md)）：L3 请求面接入编译（DP 单源键集 × lower 物理列 join，`capir` 分页注释按"crud 基线 20/100 生效"归因修正）+ L4 WireContract（`internal/projection/wire`；L1–L3 留在 projection，`go list -deps` 证明无反向依赖；ReadShapes 逐字取 DP L2；产物 `data.projection.yaml` `views:/entities:/wire:` 三段）+ CrossCheck 七条逐项裁决（WIRE-001 独立保留并以 `wire.x6` 负例入 conformance，WIRE-002/003/004 构造保证 + 回归护栏，WRN-006/WIRE-014/015 延后 PS）+ 四套 v2 模板只读 L4（api.ts path 与 resource toArray 键集均来自 wire sources，`TestWireIsReadOnly` 证明不回写 frontendTIR.Types）+ G4 搜索列静默丢弃改显式 error | stats/breakdown 数据来源归 S4；command/export Source 归 S5；WIRE-014/015 与 WRN-006 随 PS 接入启用 |
 | S5b / S6a / S6b / S6c / S7a / S7b / S7c | ⏳ 待执行 | 见任务表依赖 |
 | T12 / T12a / T12b | ⏳ 待执行 | T12a 依赖 S3b 所验收模板 |
 | S3d | ⏳ 待执行、待审 | 全部切换闸门通过，删除前人审 |
@@ -142,14 +142,14 @@ flowchart TD
 | 指标 | 数值 |
 |---|---|
 | 正式任务总数 | 22 |
-| 全部交付 | 7：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0 |
-| 部分交付 | 4：S3a（0–4 批 + S3a-5 盘点 + documentflow 收尾子批）、S3b（四套 target）、S4（A）、S5（A）；S3c（L3 WIP 起步，不计交付） |
-| 尚未交付 | 11：S3c、T12a、S3d、S5b、T12b、S6a/b/c、S7a/b/c |
-| 按任务数量完成率 | 7/22，约 32%；不代表工时或剩余规模比例 |
-| 当前批次 | S3a 收尾实现批（探针/pending 拆分）、S3c L4/CrossCheck 待派发；四套 target 的 T12a 验收未做 |
+| 全部交付 | 8：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3c |
+| 部分交付 | 4：S3a（0–4 批 + S3a-5 盘点 + documentflow 收尾子批）、S3b（四套 target）、S4（A）、S5（A） |
+| 尚未交付 | 10：T12a、S3d、S5b、T12b、S6a/b/c、S7a/b/c |
+| 按任务数量完成率 | 8/22，约 36%；不代表工时或剩余规模比例 |
+| 当前批次 | S3a 收尾实现批（探针/pending 拆分）；四套 target 的 T12a 验收未做，可分批启动 |
 | 2026-10-08 现场复验（工作区收尾） | `go build -o /tmp/scc-wt ./cmd/scc` 成功；`/tmp/scc-wt conformance` 50/50 全绿 exit 0；`go test -count=1 ./...` 全部通过（含新注册 WIRE-007 后的 `internal/diagnostic` 锁步与 `internal/projection`）。PHP/四套 target 最终验收未在该次复验中运行 |
 
-2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。核心剩余工作为 S3a 收尾实现批、S3c L4/CrossCheck/模板、T12a 四套验收；S3d 切换仍需全部闸门与人工确认。
+2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。S3c L3/L4/CrossCheck/模板接线/G4 已于 2026-10-08 交付（[报告](reports/S3c.md)，conformance 50/50 + `wire.x6` 负例 51/51）。核心剩余工作为 S3a 收尾实现批、T12a 四套验收；S3d 切换仍需全部闸门与人工确认。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
@@ -157,7 +157,7 @@ flowchart TD
 
 ADR 已于 2026-10-04 获批；S1/S2a 已交付，不再等待 ADR。S4/S5 的 RFC 已获批，代码阶段仍须 S3c/T12a，执行顺序按最新裁决 S4-B → S5-B。
 
-S3c 需要所用 laravel/vue/vue-cap 模板先交付——四套 target 已交付，该前提已满足；T12a 可按已交付 target 分批，但 S3d 必须四套完整验证，必需项 skipped 为零。当前先完成 S3a 收尾实现批与 S3c L3 接入，不提前把待验收批次标成完成。
+S3c 所需 laravel/vue/vue-cap 模板已交付，S3c 本体已交付（L3/L4/CrossCheck/模板接线，stats/breakdown 与 command/export 消费归 S4/S5）；T12a 可按已交付 target 分批启动，但 S3d 必须四套完整验证，必需项 skipped 为零。当前先完成 S3a 收尾实现批与 T12a 验收，不提前把待验收批次标成完成。
 
 ### S2a 交付时遗留（历史记录）
 
