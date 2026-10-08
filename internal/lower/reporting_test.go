@@ -67,7 +67,7 @@ func reportingFixture() (*lowering, *capir.EntityCapabilities, *capir.EntityInpu
 	}
 	in := l.byName["Visit"]
 	ec.Endpoints = []capir.EndpointCap{{
-		Resource: "Visit", Style: "rest_resource", Path: "/visits",
+		Resource: "Visit", Style: "rest_resource", Path: "visits",
 		Actions: []string{"list", "get", "create", "update", "delete"},
 	}}
 	return l, ec, in
@@ -119,7 +119,7 @@ func TestLowerReportingFixture(t *testing.T) {
 	}
 	// Route faces: the declared resource base plus the stats/breakdown
 	// segments.
-	if rep.Stats.Method != "GET" || rep.Stats.Path != "/visits/stats" {
+	if rep.Stats.Method != "GET" || rep.Stats.Path != "visits/stats" {
 		t.Fatalf("stats endpoint = %+v", rep.Stats)
 	}
 
@@ -167,7 +167,7 @@ func TestLowerReportingFixture(t *testing.T) {
 		b.GroupColumn != "customer.level" || b.GroupType != "enum" || len(b.Keys) != 2 {
 		t.Fatalf("via breakdown = %+v", b)
 	}
-	if !containsPath(rep, "/visits/breakdowns/by_state") {
+	if !containsPath(rep, "visits/breakdowns/by_state") {
 		t.Fatalf("breakdown path missing: %+v", rep.Breakdowns)
 	}
 }

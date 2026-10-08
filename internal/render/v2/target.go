@@ -121,6 +121,41 @@ type StorageDesc struct {
 	// fluent DDL live in the overlay registry, where the column shape —
 	// enum values, foreign keys — is decided).
 	ColumnTypes map[string]string `yaml:"column_types"`
+	// Aggregates maps a declared metric aggregate (the semantic closed set
+	// on tir2.Metric.Agg) to the engine's spelling. The IR carries the
+	// aggregate name and never the SQL; a reporting host whose aggregate is
+	// absent from the table fails the build (S4-B, RFC-0018 §8).
+	Aggregates map[string]AggregateDesc `yaml:"aggregates,omitempty"`
+	// Buckets maps a declared time-bucket granularity (the semantic closed
+	// set on tir2.Breakdown.Bucket) to the per-dialect spelling of the
+	// bucketing expression. A bucket absent from the table fails the build.
+	Buckets map[string]DialectSpelling `yaml:"buckets,omitempty"`
+}
+
+// AggregateDesc is one aggregate's spelling. Most aggregates are plain
+// expressions — spellable over any FROM/WHERE the caller composes — while a
+// few (median) need to own their whole query, because a rolling median cannot
+// be written as an expression over an outer FROM clause. The two forms never
+// mix: a query-form aggregate composes no FROM, a breakdown needs an
+// expression form to GROUP BY, and a query-form aggregate asked to group is
+// a build failure naming the gap.
+type AggregateDesc struct {
+	// Expr is the expression form: the aggregate call over {column}, with
+	// its NULL/empty coercion baked in. Composable into SELECT … FROM
+	// {table} WHERE {where} and into a GROUP BY select.
+	Expr string `yaml:"expr,omitempty"`
+	// Query is the whole-query form for aggregates no expression can spell.
+	// Placeholders: {column}, {table}, {where}. Stats-only; the query must
+	// alias its value to _v.
+	Query string `yaml:"query,omitempty"`
+}
+
+// DialectSpelling is one vocabulary value the storage engine spells
+// differently per driver (the PDO driver name is the dialect key). A dialect
+// arm missing at use time fails the build.
+type DialectSpelling struct {
+	SQLite string `yaml:"sqlite"`
+	MySQL  string `yaml:"mysql"`
 }
 
 // PaginationDesc is the list-request envelope vocabulary.
@@ -349,6 +384,50 @@ func (t *Target) TypeOf(declaredType string) (string, error) {
 // ColumnType renders a declared type the way the storage engine spells it.
 func (t *Target) ColumnType(declaredType string) (string, error) {
 	return t.lookup("storage.column_types", t.Storage.ColumnTypes, declaredType)
+}
+
+// AggregateExpr resolves an aggregate's expression form. A missing entry — or
+// one that only carries the whole-query form — is a build failure: a caller
+// composing an expression-form SELECT cannot spell a query-form aggregate.
+func (t *Target) AggregateExpr(agg string) (string, error) {
+	d, ok := t.Storage.Aggregates[agg]
+	if !ok || d.Expr == "" {
+		return "", fmt.Errorf("target %s declares no expression-form storage.aggregates entry for %q", t.Name, agg)
+	}
+	return d.Expr, nil
+}
+
+// AggregateQuery resolves an aggregate's whole-query form. The placeholders
+// are documented on AggregateDesc.Query; the caller substitutes them.
+func (t *Target) AggregateQuery(agg string) (string, error) {
+	d, ok := t.Storage.Aggregates[agg]
+	if !ok || d.Query == "" {
+		return "", fmt.Errorf("target %s declares no whole-query storage.aggregates entry for %q", t.Name, agg)
+	}
+	return d.Query, nil
+}
+
+// BucketExpr resolves a time-bucket's expression in one dialect (the PDO
+// driver name is the dialect key). {col} is the caller's placeholder for the
+// grouped column. A missing bucket or dialect arm is a build failure.
+func (t *Target) BucketExpr(bucket, dialect string) (string, error) {
+	d, ok := t.Storage.Buckets[bucket]
+	if !ok {
+		return "", fmt.Errorf("target %s declares no storage.buckets entry for %q", t.Name, bucket)
+	}
+	var v string
+	switch dialect {
+	case "sqlite":
+		v = d.SQLite
+	case "mysql":
+		v = d.MySQL
+	default:
+		return "", fmt.Errorf("target %s: storage dialect %q is outside the known set (sqlite|mysql)", t.Name, dialect)
+	}
+	if v == "" {
+		return "", fmt.Errorf("target %s declares no %s spelling for storage.buckets entry %q", t.Name, dialect, bucket)
+	}
+	return v, nil
 }
 
 // lookup resolves one entry of a target's declared vocabulary. A missing entry

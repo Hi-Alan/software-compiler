@@ -85,6 +85,11 @@ type OverlayRegistry struct {
 	// ActionMethods maps an IR action to the framework's method name for
 	// route registration (e.g. create -> store).
 	ActionMethods map[string]string `yaml:"action_methods"`
+	// Reporting maps the reporting region kinds (S4-B) to their method
+	// fragments: `stats` serves the range × metric matrix, `breakdown`
+	// serves one grouping region. The closed set is the fragment keys; a
+	// reporting host with no entries fails the build.
+	Reporting map[string]string `yaml:"reporting"`
 
 	// The frontend fragment tables (S3b vue batch). Each is a closed set:
 	// a declared type or icon key absent from its table fails the build.
@@ -213,6 +218,8 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 		table = r.Constraints
 	case "actions":
 		table = r.Actions
+	case "reporting":
+		table = r.Reporting
 	case "widgets":
 		table = r.Widgets
 	case "field_init":

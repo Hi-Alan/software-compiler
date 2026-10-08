@@ -65,6 +65,66 @@ storage:
     decimal: decimal(19)
     bigint: bigint
 
+  # --- reporting aggregate vocabulary (S4-B, RFC-0018 §8) --------------------
+  #
+  # How *this* engine spells a declared aggregate. The IR carries the semantic
+  # name (tir2.Metric.Agg) and never the SQL. Placeholders: {column} is the
+  # physical column the aggregate reads.
+  #
+  # Empty/NULL coercion is baked in, matching the sc-mini semantics the S4
+  # acceptance locks: sum/avg/min/max read 0 on an empty or all-NULL window;
+  # count and count_distinct are 0 by nature. The median owns its whole query
+  # (a rolling median is not an expression over an outer FROM clause): the
+  # window-function form below is the portable spelling across SQLite and
+  # MySQL — the float-interval condition sidesteps SQLite's integer division
+  # and MySQL's CAST rounding — and it drops NULLs before ranking, which
+  # AVG's NULL-blindness alone would not do for the row numbering. Placeholders
+  # on the query form: {column}, {table}, {where}.
+  aggregates:
+    count:
+      expr: "COUNT(*)"
+    count_distinct:
+      expr: "COUNT(DISTINCT {column})"
+    sum:
+      expr: "COALESCE(SUM({column}), 0)"
+    avg:
+      expr: "COALESCE(AVG({column}), 0)"
+    min:
+      expr: "COALESCE(MIN({column}), 0)"
+    max:
+      expr: "COALESCE(MAX({column}), 0)"
+    median:
+      query: >-
+        SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v,
+        ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt
+        FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
+        _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1
+
+  # --- reporting bucket vocabulary -------------------------------------------
+  #
+  # How *this* engine spells a declared time-bucket granularity (the semantic
+  # closed set on tir2.Breakdown.Bucket). {col} is the grouped column. The
+  # dialects are the PDO driver names; both arms must spell the same key
+  # vocabulary — a "2026-Q3" label on one driver and a bucket-start date on
+  # the other would make the same declaration mean different rows per
+  # database, so every bucket here spells a label.
+  buckets:
+    day:
+      sqlite: "strftime('%Y-%m-%d', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m-%d')"
+    week:
+      sqlite: "strftime('%Y-%W', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%u')"
+    month:
+      sqlite: "strftime('%Y-%m', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m')"
+    quarter:
+      sqlite: "CAST(strftime('%Y', {col}) AS TEXT) || '-Q' || CAST((CAST(strftime('%m', {col}) AS INTEGER) + 2) / 3 AS INTEGER)"
+      mysql: "CONCAT(DATE_FORMAT({col}, '%Y'), '-Q', QUARTER({col}))"
+    year:
+      sqlite: "strftime('%Y', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y')"
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present.

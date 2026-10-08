@@ -68,6 +68,30 @@ type FrontendAPIContext struct {
 	WireListPathTS   string
 	WireDetailPathTS string
 	WireSubmitPathTS string
+
+	// StatsFetch is the wire's stats summary source (S4-B) with the fetch
+	// function name the client spells; nil when the entity declares no
+	// metrics.
+	StatsFetch *StatsFetchView
+	// BreakdownFetches are the entity's breakdown region sources, in wire
+	// order.
+	BreakdownFetches []BreakdownFetchView
+}
+
+// StatsFetchView is the api.ts face of the stats summary source.
+type StatsFetchView struct {
+	// Function is the exported fetch function name.
+	Function string
+	// Path is the wire-composed endpoint (with the /api transport prefix).
+	Path string
+}
+
+// BreakdownFetchView is the api.ts face of one breakdown region source.
+type BreakdownFetchView struct {
+	Function string
+	Path     string
+	// Name is the declared breakdown name.
+	Name string
 }
 
 // wireSourcesByEntity indexes the wire contract's per-view sources by the
@@ -122,6 +146,14 @@ type FrontendPageContext struct {
 	// list page has one.
 	Pager *PagerView
 
+	// Stats is the reporting region the wire composed for this list page
+	// (S4-B), with the api.ts fetch function name; nil when the entity
+	// declares no metrics. Breakdowns are the grouping regions in wire
+	// order.
+	Stats      *wire.StatsShape
+	StatsFetch string
+	Breakdowns []FrontBreakdownView
+
 	// Form facts.
 	Fields         []FormFieldView
 	HasReference   bool
@@ -139,6 +171,25 @@ type ListColumnView struct {
 	Name  string
 	Label string
 	Type  string
+}
+
+// FrontBreakdownView is one breakdown region a list page mounts, with the
+// api.ts fetch function name the page calls.
+type FrontBreakdownView struct {
+	Shape *wire.BreakdownShape
+	Fetch string
+}
+
+// statsFetchName spells the api.ts function that reads the entity's stats
+// summary; breakdownFetchName does the same per breakdown region. The page
+// context and the api context derive the same names, so the import and the
+// call agree by construction.
+func statsFetchName(entity string) string {
+	return "fetch" + entity + "Stats"
+}
+
+func breakdownFetchName(entity, breakdown string) string {
+	return "fetch" + entity + "Breakdown" + pascalIdentifier(breakdown)
 }
 
 // FormFieldView is one form field prepared for the widget fragments. The
@@ -226,6 +277,25 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) []*FrontendAPICont
 			}
 			if ctx.WireSubmit != nil {
 				ctx.WireSubmitPathTS = tsPath(ctx.WireSubmit.Path)
+			}
+			// The reporting sources (S4-B): the wire attached one stats
+			// source and one per breakdown region to the host's list view.
+			// The fetch names are derived the same way the backend's
+			// controller methods were, so the client and the endpoint agree
+			// by construction.
+			if src := findSource(sources, "stats"); src != nil {
+				ctx.StatsFetch = &StatsFetchView{Function: statsFetchName(ctx.Entity), Path: src.Path}
+			}
+			for _, s := range sources {
+				name, ok := strings.CutPrefix(s.Name, "breakdown_")
+				if !ok {
+					continue
+				}
+				ctx.BreakdownFetches = append(ctx.BreakdownFetches, BreakdownFetchView{
+					Function: breakdownFetchName(ctx.Entity, name),
+					Path:     s.Path,
+					Name:     name,
+				})
 			}
 		}
 		out = append(out, ctx)
@@ -318,7 +388,36 @@ func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, erro
 		MaxSize:     r.Target.Pagination.MaxSize,
 		PageKey:     r.Target.Pagination.PageKey,
 	}
+	// The reporting regions (S4-B): the wire composed them onto this page's
+	// view; the page mounts exactly what the contract declares, and the
+	// client reads the response through the declared json paths — never by
+	// re-deriving key names.
+	if r.Wire != nil {
+		view := wireViewByID(r.Wire, p.Path)
+		if view != nil {
+			if view.Stats != nil {
+				ctx.Stats = view.Stats
+				ctx.StatsFetch = statsFetchName(p.Entity)
+			}
+			for _, bd := range view.Breakdowns {
+				ctx.Breakdowns = append(ctx.Breakdowns, FrontBreakdownView{
+					Shape: bd,
+					Fetch: breakdownFetchName(p.Entity, bd.Name),
+				})
+			}
+		}
+	}
 	return ctx, nil
+}
+
+// wireViewByID finds the wire view whose ViewID is the page path.
+func wireViewByID(c *wire.Contract, viewID string) *wire.ViewShape {
+	for i := range c.Views {
+		if c.Views[i].ViewID == viewID {
+			return &c.Views[i]
+		}
+	}
+	return nil
 }
 
 // wireLookupPaths indexes the wire view of one form page's lookup sources by

@@ -82,7 +82,9 @@ func (l *lowering) lowerReporting(ec *capir.EntityCapabilities, in *capir.Entity
 // reportingStatsPath derives the summary route: the entity's declared
 // resource base when a crud endpoint carries a list action, else the
 // conventional resource path (a reporting host without crud has no declared
-// base — PAT-RPT-WARN-001 told the author the surface degrades).
+// base — PAT-RPT-WARN-001 told the author the surface degrades). The path
+// follows the resource-path convention: no leading slash (the /api prefix is
+// transport lexicon the frontend bases carry).
 func reportingStatsPath(ec *capir.EntityCapabilities) string {
 	for _, ep := range ec.Endpoints {
 		for _, a := range ep.Actions {
@@ -91,7 +93,7 @@ func reportingStatsPath(ec *capir.EntityCapabilities) string {
 			}
 		}
 	}
-	return "/" + naming.ResourcePath(ec.Entity) + "/stats"
+	return naming.ResourcePath(ec.Entity) + "/stats"
 }
 
 // reportingWindowBounds turns a named range into the two bounds of its
@@ -329,7 +331,8 @@ func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityI
 }
 
 // reportingBreakdownPath derives one breakdown's route: the entity's
-// declared resource base plus the breakdown segment.
+// declared resource base plus the breakdown segment (no leading slash, same
+// convention as the resource paths).
 func reportingBreakdownPath(ec *capir.EntityCapabilities, name string) string {
 	for _, ep := range ec.Endpoints {
 		for _, a := range ep.Actions {
@@ -338,5 +341,5 @@ func reportingBreakdownPath(ec *capir.EntityCapabilities, name string) string {
 			}
 		}
 	}
-	return "/" + naming.ResourcePath(ec.Entity) + "/breakdowns/" + name
+	return naming.ResourcePath(ec.Entity) + "/breakdowns/" + name
 }

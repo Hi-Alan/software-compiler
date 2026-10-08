@@ -36,6 +36,10 @@ type AppContext struct {
 	// contract with the tenant accessor (the partition enforcement needs
 	// tenantId() even where no role policy exists).
 	HasAuthSubject bool
+	// ReportingRoutes are the reporting hosts' route groups (S4-B): one
+	// stats endpoint and one route per breakdown region, in backend
+	// reporting order.
+	ReportingRoutes []ReportingRouteView
 }
 
 // RouteView is one resource route for the routes overlay.
@@ -85,6 +89,11 @@ type EntityContext struct {
 	// only the physical column facts a wire key resolves to.
 	WireListKeys []tir2.ReadKey
 	WireGetKeys  []tir2.ReadKey
+
+	// Reporting is the entity's reporting capability resolved against the
+	// target's storage vocabulary (S4-B); nil when the entity declares no
+	// metrics.
+	Reporting *ReportingView
 }
 
 // wireReadShapes indexes the wire contract's read shapes by entity.
@@ -170,6 +179,10 @@ type ControllerView struct {
 	// HasAuthSubject = HasPermissions || HasPartition: the endpoints whose
 	// templates need the injected subject.
 	HasAuthSubject bool
+
+	// HasReporting marks a host of the reporting pattern: the controller
+	// renders the reporting method fragments and needs the DB facade.
+	HasReporting bool
 
 	// SearchColumns is the keyword-search whitelist resolved to physical
 	// columns: the endpoint's SearchFields when it declares any, else its
@@ -280,6 +293,9 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 	if ctx.HasPermissions {
 		ctx.HasAuthSubject = true
 	}
+	// The reporting hosts' routes (S4-B): the routes overlay spells one GET
+	// per stats endpoint and per breakdown region, next to the resources.
+	ctx.ReportingRoutes = reportingRoutes(be)
 	return ctx, nil
 }
 
@@ -336,6 +352,20 @@ func buildEntityContexts(r *Renderer, be *tir2.Backend) ([]*EntityContext, error
 			}
 			ctx.WireListKeys = wireList
 			ctx.WireGetKeys = wireGet
+		}
+		// The reporting view (S4-B): the host's capability resolved against the
+		// target's vocabulary. Built before the controller view, whose use-line
+		// (the DB facade) branches on its presence.
+		for i := range be.Reporting {
+			if be.Reporting[i].Entity != ent.Name {
+				continue
+			}
+			rv, err := buildReportingView(r, &be.Reporting[i])
+			if err != nil {
+				return nil, fmt.Errorf("entity %s: %w", ent.Name, err)
+			}
+			ctx.Reporting = rv
+			break
 		}
 		if err := buildModelView(r.Target, ctx, relations[ent.Name]); err != nil {
 			return nil, fmt.Errorf("entity %s: %w", ent.Name, err)
@@ -427,6 +457,7 @@ func buildControllerView(ctx *EntityContext) error {
 		c.HasPartition = true
 	}
 	c.HasAuthSubject = c.HasPermissions || c.HasPartition || deriveNeedsSubject(ep)
+	c.HasReporting = ctx.Reporting != nil
 	c.SearchColumns = searchColumns(ep, ctx.Entity)
 	c.QueryMaps = queryMaps(ctx.Entity)
 	c.Search, c.HasSearch = searchColumn(ep)

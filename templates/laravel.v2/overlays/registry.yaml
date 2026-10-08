@@ -67,6 +67,14 @@ actions:
   update: methods/update.php.jet
   delete: methods/delete.php.jet
 
+# Reporting method fragments (S4-B), keyed by region kind: `stats` serves
+# the range × metric matrix, `breakdown` serves one grouping region. The
+# fragments read their SQL and bound values from the context's resolved
+# reporting view — never from a re-derivation.
+reporting:
+  stats: methods/stats.php.jet
+  breakdown: methods/breakdown.php.jet
+
 # IR action -> Laravel apiResource method name.
 action_methods:
   list: index

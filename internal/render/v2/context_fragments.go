@@ -88,7 +88,8 @@ func checkOnDelete(v string) error {
 }
 
 // buildMethodsBody composes the controller method block: one fragment per
-// action, in declared action order.
+// action, in declared action order, then the reporting fragments (S4-B):
+// the stats method and one method per breakdown region.
 func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
 	var parts []string
 	for _, a := range ctx.Endpoint.Actions {
@@ -105,10 +106,49 @@ func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
 		}
 		parts = append(parts, frag)
 	}
+	// The reporting fragments render after the resource actions, in region
+	// declaration order — the same order the routes overlay registered them.
+	if ctx.Reporting != nil {
+		rel, err := r.Registry.resolveFragment("reporting", "stats", "overlays/registry.yaml")
+		if err != nil {
+			return "", err
+		}
+		frag, err := r.execFragment(rel, ctx)
+		if err != nil {
+			return "", fmt.Errorf("reporting.stats: %w", err)
+		}
+		if frag == "" {
+			return "", fmt.Errorf("reporting.stats rendered no method for host %s", ctx.Entity.Name)
+		}
+		parts = append(parts, frag)
+		for i := range ctx.Reporting.Breakdowns {
+			bd := &ctx.Reporting.Breakdowns[i]
+			rel, err := r.Registry.resolveFragment("reporting", "breakdown", "overlays/registry.yaml")
+			if err != nil {
+				return "", err
+			}
+			frag, err := r.execFragment(rel, breakdownFragment{Ranges: ctx.Reporting.Ranges, Breakdown: bd})
+			if err != nil {
+				return "", fmt.Errorf("reporting.breakdown.%s: %w", bd.Name, err)
+			}
+			if frag == "" {
+				return "", fmt.Errorf("reporting.breakdown.%s rendered no method for host %s", bd.Name, ctx.Entity.Name)
+			}
+			parts = append(parts, frag)
+		}
+	}
 	// The fragments carry their own trailing newline (the template files end
 	// with one), so the join is direct concatenation — matching the v1
 	// fragment composition byte for byte.
 	return strings.Join(parts, ""), nil
+}
+
+// breakdownFragment is the context for one breakdown method fragment: the
+// host's ranges (the region's queries address them by name) and the region
+// itself.
+type breakdownFragment struct {
+	Ranges    []ReportingRangeView
+	Breakdown *ReportingBreakdownView
 }
 
 // buildFieldRules composes one form request's rule sets: per field, the

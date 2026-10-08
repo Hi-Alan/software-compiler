@@ -25,3 +25,10 @@ Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/transitions/{{ "{" }
 Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/derive/{{ "{" }}action{{ "}" }}', [{{ .Controller }}::class, 'derive']);
 {{- end }}
 {{- end }}
+{{- range .ReportingRoutes }}
+{{ rv := . }}
+Route::get('{{ rv.Path }}', [{{ rv.Controller }}::class, '{{ rv.Method }}']);
+{{- range rv.Breakdowns }}
+Route::get('{{ .Path }}', [{{ rv.Controller }}::class, '{{ .Method }}']);
+{{- end }}
+{{- end }}

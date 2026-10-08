@@ -27,7 +27,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 {{- if .Controller.HasDelete }}
 use Illuminate\Http\Response;
 {{- end }}
-{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 }}
+{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 || .Controller.HasReporting }}
 use Illuminate\Support\Facades\DB;
 {{- end }}
 

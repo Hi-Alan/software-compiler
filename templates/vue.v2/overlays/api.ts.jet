@@ -47,3 +47,17 @@ export function derive{{ .Entity }}(id: number, action: string) {
   return http.post(detailPath.replace(':id', String(id)) + '/derive/' + action)
 }
 {{- end }}
+
+{{- if .StatsFetch }}
+// The reporting sources (S4-B): the paths are the wire contract's stats and
+// breakdown sources, exactly what the backend serves and what the list page
+// mounts — never a re-derived base.
+export function {{ .StatsFetch.Function }}() {
+  return http.get('{{ .StatsFetch.Path }}')
+}
+{{- end }}
+{{- range .BreakdownFetches }}
+export function {{ .Function }}() {
+  return http.get('{{ .Path }}')
+}
+{{- end }}
