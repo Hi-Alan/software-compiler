@@ -127,9 +127,9 @@ type PaginationShape struct {
 // StatsShape is the statistics region contract: a matrix of range × metric.
 // Carried for S4; no v2 producer exists yet.
 type StatsShape struct {
-	BlockID      string `yaml:"block_id"`
-	Kind         string `yaml:"kind"`
-	Endpoint     string `yaml:"endpoint"`
+	BlockID      string   `yaml:"block_id"`
+	Kind         string   `yaml:"kind"`
+	Endpoint     string   `yaml:"endpoint"`
 	ResponseKeys []string `yaml:"response_keys"`
 }
 
