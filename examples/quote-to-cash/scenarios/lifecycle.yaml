@@ -1,0 +1,105 @@
+# quote-to-cash 的 lifecycle/rbac 声明
+# （draft→submit→pending_approval→approve→sent→mark_won→mark_lost），以及
+# v2 产物实证的行为事实（S3d 語义：状态只能经 transition 路由变更）。
+# 角色词汇 sales / general_manager / viewer 来自 rbac 声明，凭据由目标
+# runtime.auth 提供。
+
+name: quote-lifecycle
+description: >
+  报价单生命周期：transition 独立路由执法状态机；直接写 state 被拒绝；
+  非法转移被拒绝；rbac 无授权角色读被拒；列表键集等于 wire 契约闭集。
+steps:
+  - name: sales 造客户
+    request:
+      method: POST
+      path: /api/customers
+      body: { name: 生命周期客户 }
+    expect:
+      status: 201
+    save:
+      customer_id: id
+
+  - name: sales 创建报价单（初始 draft）
+    request:
+      method: POST
+      path: /api/quotes
+      as_role: sales
+      body:
+        quote_number: QT-LC-001
+        customer: "{customer_id}"
+    expect:
+      status: 201
+      json:
+        state: draft
+        owner: { exists: true }
+    save:
+      quote_id: id
+  - name: 直接写 state 被拒绝（状态只能经 transition 变更）
+    request:
+      method: PUT
+      path: /api/quotes/{quote_id}
+      as_role: sales
+      body:
+        customer: "{customer_id}"
+        state: won
+    expect:
+      status: 422
+      json:
+        errors.state: { exists: true }
+
+  - name: 非法转移被拒（draft 不能直接 approve）
+    request:
+      method: POST
+      path: /api/quotes/{quote_id}/transitions/approve
+      as_role: sales
+    expect:
+      status: 422
+
+  - name: 提交审批 draft → pending_approval
+    request:
+      method: POST
+      path: /api/quotes/{quote_id}/transitions/submit
+      as_role: sales
+    expect:
+      status: 200
+      json:
+        state: pending_approval
+
+  - name: 审批通过 pending_approval → sent
+    request:
+      method: POST
+      path: /api/quotes/{quote_id}/transitions/approve
+      as_role: sales
+    expect:
+      status: 200
+      json:
+        state: sent
+
+  - name: 标记赢单 sent → won
+    request:
+      method: POST
+      path: /api/quotes/{quote_id}/transitions/mark_won
+      as_role: sales
+    expect:
+      status: 200
+      json:
+        state: won
+
+  - name: 无授权角色（viewer）读报价单被拒
+    request:
+      method: GET
+      path: /api/quotes/{quote_id}
+      as_role: viewer
+    expect:
+      status: 403
+
+  - name: 列表键集等于 wire 契约闭集
+    request:
+      method: GET
+      path: /api/quotes
+      as_role: sales
+    expect:
+      status: 200
+      keyset:
+        path: data.0
+        equals: wire.read_shapes.Quote.list_keys

@@ -1,0 +1,18 @@
+# CRM — 自动派生冒烟矩阵（T12a）。
+#
+# 这里的声明是业务事实，不是从被测实现推导的：派生场景的角色与种子由样例
+# 作者独立提供，派生器只负责把 L4 wire 契约的键集断言与 TIR 的必填集合
+# 组装成场景（internal/conformance/derived.go）。
+#
+# Contact 的 seed 不带 customer：customer 可空，而其存在记录属于
+# crud_flow.yaml 的关系场景（同一场景内先造客户再挂联系人）。
+
+derived:
+  - entity: Customer
+    seed:
+      name: 冒烟客户
+      phone: "13800000000"
+  - entity: Contact
+    seed:
+      name: 冒烟联系人
+      email: smoke@example.test

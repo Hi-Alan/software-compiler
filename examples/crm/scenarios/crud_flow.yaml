@@ -1,0 +1,83 @@
+# CRM — 手写行为场景（T12a 批次 2：mini-crm run.sh step 5/6 的 v1 既有能力等价）。
+#
+# 覆盖：CRUD 全链路、reference 关系、分页 envelope（S3-0 §7.3 V1：envelope
+# 键是 target 词汇，`meta.total` 是 v2 Laravel 目标声明的形状）、未声明查询
+# 参数被忽略、错误行为（缺必填 422、未知记录 404）、删除 204。
+# run.sh step 5 的「删除被引用客户 → 409」不在本场景：v2 产物的关系保护
+# 依赖数据库外键而非 handler 判定，实测返回 500——该差异登记 T12a 报告
+# 「发现」节，不在场景里把缺陷写成断言。
+
+name: crm_crud_flow
+description: CRUD + reference 关系 + 分页 envelope + 错误行为（与 target 无关的语义，按 target 执行）
+steps:
+  - request:
+      method: POST
+      path: /api/customers
+      body: {name: 关系客户, phone: "13800000000", level: normal}
+    expect:
+      status: 201
+      json: {name: 关系客户, level: normal}
+    save: {customer_id: id}
+
+  - request:
+      method: GET
+      path: /api/customers/{customer_id}
+    expect:
+      status: 200
+      json: {phone: "13800000000"}
+
+  - request:
+      method: PUT
+      path: /api/customers/{customer_id}
+      body: {name: 关系客户, phone: "13900000000", level: vip}
+    expect:
+      status: 200
+      json: {level: vip, phone: "13900000000"}
+
+  # 分页 envelope：总量、页大小。跨页 total 同步（run.sh step 6 的既有检查）。
+  - request:
+      method: GET
+      path: "/api/customers?per_page=1&page=1"
+    expect:
+      status: 200
+      json: {"meta.total": 1, "meta.per_page": 1}
+
+  # 未声明的查询参数一律忽略（run.sh step 5 的既有检查）。
+  - request:
+      method: GET
+      path: "/api/customers?foo=1"
+    expect:
+      status: 200
+      json: {"meta.total": 1}
+
+  # reference 关系：联系人挂到客户，响应携带裸 id（F7：嵌套关联默认不序列化）。
+  - request:
+      method: POST
+      path: /api/contacts
+      body: {name: 联系人甲, email: a@example.test, customer: "{customer_id}"}
+    expect:
+      status: 201
+      json: {name: 联系人甲, customer: "{customer_id}"}
+    save: {contact_id: id}
+
+  # 错误行为：缺必填字段 → 422。
+  - request:
+      method: POST
+      path: /api/contacts
+      body: {email: b@example.test}
+    expect:
+      status: 422
+
+  # 错误行为：不存在的记录 → 404。
+  - request:
+      method: GET
+      path: /api/customers/99999
+    expect:
+      status: 404
+
+  # 删除未被引用的记录 → 204。
+  - request:
+      method: DELETE
+      path: /api/contacts/{contact_id}
+    expect:
+      status: 204

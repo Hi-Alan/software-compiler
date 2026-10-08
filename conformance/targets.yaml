@@ -1,0 +1,40 @@
+# Target-layer check registration (T12a).
+#
+# Each entry compiles one sample through the v2 pipeline onto an explicit
+# target pair and executes the checks the targets themselves declare in
+# target.v2.yaml — `verify:` for the T1 static layer, `runtime:` plus the
+# sample's scenarios/*.yaml for the T2 behavioral layer. The runner names no
+# toolchain: every command comes from the target manifests, and a toolchain
+# the environment lacks turns its check into a reported skipped, never a
+# pass. `required` entries must reach zero skipped before the S3d cutover.
+#
+# Samples are relative to the repository root. verify_targets must name the
+# entry's own backend/frontend IDs (the v2 manifest `name`), because the
+# runner may only execute checks over artifacts this compile produced.
+
+extension: targets.x6
+
+targets:
+  - id: crm
+    sample: examples/crm
+    backend: laravel
+    frontend: vue-tdesign
+    verify_targets: [laravel, vue-tdesign]
+    scenarios: true
+    required: true
+
+  - id: quote-to-cash
+    sample: examples/quote-to-cash
+    backend: laravel
+    frontend: vue-tdesign
+    verify_targets: [laravel]
+    scenarios: true
+    required: true
+
+  - id: procurement
+    sample: examples/procurement
+    backend: laravel
+    frontend: vue-tdesign
+    verify_targets: [laravel]
+    scenarios: true
+    required: true

@@ -1,0 +1,101 @@
+# procurement 的复合类型 DB/JSON 契约场景（T12a 批次 2-C）。
+#
+# 独立预期来源：examples/procurement/business.ir.yaml 的声明——
+#   money    → decimal(19,2) 列 + 伴生 <field>_currency 列，货币由声明给出
+#              （CNY），调用方不能改写（fill 白名单不含伴生键）；
+#   quantity → decimal(19,2) 列 + 伴生 <field>_unit 列，单位由声明给出（ea）；
+#   decimal  → decimal(19,2) 列，无伴生键；
+#   address  → 六个平铺列（line1 必填，其余可空）。
+# 金额数值形态（字符串/数字）随驱动而异，断言用 regex 兼容两种拼写；
+# scale 边界取两位小数的最小正值 0.01。
+
+name: procurement-composite
+description: >
+  money/quantity/decimal/address 的 DB 与 JSON 契约：伴生货币/单位键由声明
+  提供且不可被调用方改写；地址六键平铺进读响应键集；scale 两位小数边界
+  0.01 往返保真；缺 address_line1 拒绝。
+steps:
+  - name: 建供应商（地址只填必填的 line1，货币试图传 USD 应被忽略）
+    request:
+      method: POST
+      path: /api/suppliers
+      body:
+        name: 复合类型供应商
+        address_line1: 上海市浦东新区 1 号
+        credit_limit: "1234.56"
+        credit_limit_currency: USD
+    expect:
+      status: 201
+      json:
+        credit_limit: { regex: "^1234\\.56$" }
+        credit_limit_currency: CNY
+        address_line1: 上海市浦东新区 1 号
+    save:
+      supplier_id: id
+
+  - name: 读供应商——键集等于 wire 契约闭集（含地址六键与货币伴生键）
+    request:
+      method: GET
+      path: /api/suppliers/{supplier_id}
+    expect:
+      status: 200
+      keyset:
+        equals: wire.read_shapes.Supplier.get_keys
+
+  - name: 建商品（money/quantity/decimal 三种类型，scale 边界 0.01）
+    request:
+      method: POST
+      path: /api/products
+      body:
+        name: 复合类型商品
+        sku: PC-001
+        list_price: "0.01"
+        stock_level: "0.01"
+        safety_stock: "0.01"
+    expect:
+      status: 201
+      json:
+        list_price: { regex: "^0\\.0?1$" }
+        list_price_currency: CNY
+        stock_level_unit: ea
+        safety_stock: { regex: "^0\\.0?1$" }
+    save:
+      product_id: id
+
+  - name: 建采购订单
+    request:
+      method: POST
+      path: /api/purchase_orders
+      body:
+        order_number: PO-COMP-001
+        supplier: "{supplier_id}"
+    expect:
+      status: 201
+    save:
+      order_id: id
+
+  - name: 订单行（quantity 带单位、money 带货币）
+    request:
+      method: POST
+      path: /api/purchase_order_lines
+      body:
+        purchase_order: "{order_id}"
+        product: "{product_id}"
+        qty: "3.50"
+        unit_price: "10.00"
+    expect:
+      status: 201
+      json:
+        qty: { regex: "^3\\.5(0)?$" }
+        qty_unit: ea
+        unit_price_currency: CNY
+
+  - name: 缺必填地址 line1 → 422
+    request:
+      method: POST
+      path: /api/suppliers
+      body:
+        name: 无地址供应商
+        credit_limit: "1.00"
+    expect:
+      status: 422

@@ -1,0 +1,80 @@
+# quote-to-cash 的 validation/constraints 声明
+# （QuoteLine: qty > 0；line_total computed editable: false）。
+# CEL 断言在服务端执法（CelEvaluator::assertConstraint / evaluateComputed），
+# 预期来自声明而非实现。
+
+name: quote-validation
+description: 校验表达式（CEL）与 computed 只读：qty<=0 拒绝、提交 line_total 拒绝、合法行自动计算行金额。
+steps:
+  - name: 造客户
+    request:
+      method: POST
+      path: /api/customers
+      body: { name: 校验客户 }
+    expect:
+      status: 201
+    save:
+      customer_id: id
+
+  - name: 造商品
+    request:
+      method: POST
+      path: /api/products
+      body: { name: 校验商品, sku: QV-001 }
+    expect:
+      status: 201
+    save:
+      product_id: id
+
+  - name: sales 造报价单
+    request:
+      method: POST
+      path: /api/quotes
+      as_role: sales
+      body:
+        quote_number: QT-VA-001
+        customer: "{customer_id}"
+    expect:
+      status: 201
+    save:
+      quote_id: id
+
+  - name: qty=0 违反 qty > 0 → 422
+    request:
+      method: POST
+      path: /api/quote_lines
+      body:
+        quote: "{quote_id}"
+        product: "{product_id}"
+        qty: 0
+        unit_price: 100
+    expect:
+      status: 422
+
+  - name: 提交 computed 字段 line_total → 422（只读）
+    request:
+      method: POST
+      path: /api/quote_lines
+      body:
+        quote: "{quote_id}"
+        product: "{product_id}"
+        qty: 2
+        unit_price: 100
+        line_total: 1
+    expect:
+      status: 422
+
+  - name: 合法行创建成功且行金额由 CEL 计算
+    request:
+      method: POST
+      path: /api/quote_lines
+      body:
+        quote: "{quote_id}"
+        product: "{product_id}"
+        qty: 2
+        unit_price: 100
+    expect:
+      status: 201
+      json:
+        line_total: 200
+        qty: 2
