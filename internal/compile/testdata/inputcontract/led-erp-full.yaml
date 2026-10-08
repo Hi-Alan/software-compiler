@@ -888,3 +888,16 @@ entities:
           kind: reference
           target: Partner
           strength: lookup
+derive_mappings:
+    - source_entity: OrderLine
+      target_entity: DeliveryOrderLine
+      fields:
+        - source_field: product
+          target_field: product
+        - source_field: qty
+          target_field: shipped_qty
+          compatibility: v1-document-flow-field-alias
+        - source_field: seq
+          target_field: seq
+        - source_field: tenant
+          target_field: tenant

@@ -678,3 +678,15 @@ entities:
           kind: reference
           target: Partner
           strength: lookup
+derive_mappings:
+    - source_entity: QuotationLine
+      target_entity: OrderLine
+      fields:
+        - source_field: product
+          target_field: product
+        - source_field: qty
+          target_field: qty
+        - source_field: seq
+          target_field: seq
+        - source_field: unit_price
+          target_field: unit_price

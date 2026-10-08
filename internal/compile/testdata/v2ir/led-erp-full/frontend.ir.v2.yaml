@@ -542,7 +542,84 @@ pages:
         - name: received_cents
           label: 已收金额(分)
           type: integer
-    - kind: form
+    - derives:
+        - target_permissions:
+            ownership_field: owner
+            ownership_actions:
+                - read
+                - update
+                - ship
+                - confirm_delivered
+            roles:
+                - role: warehouse
+                  actions:
+                    - action: confirm_delivered
+                      scope: standard
+                    - action: create
+                      scope: standard
+                    - action: read
+                      scope: standard
+                    - action: ship
+                      scope: standard
+                    - action: update
+                      scope: standard
+                - role: manager
+                  actions:
+                    - action: confirm_delivered
+                      scope: all_within_tenant
+                    - action: read
+                      scope: all_within_tenant
+                    - action: ship
+                      scope: all_within_tenant
+          action: ship_from_order
+          target_entity: DeliveryOrder
+          target_table: delivery_orders
+          target_parameter: delivery_order
+          trace_field: sales_order
+          trace_column: sales_order_id
+          allow_rederive: once
+          source_gate_field: state
+          source_gate_state: approved
+          target_state_field: state
+          target_initial_state: pending
+          target_owner_field: owner
+          target_owner_column: owner
+          require_target_create: true
+          copy_scalar_columns:
+            - source_field: partner
+              target_field: partner
+              source_column: partner_id
+              target_column: partner_id
+            - source_field: tenant
+              target_field: tenant
+              source_column: tenant_id
+              target_column: tenant_id
+          lines:
+            - relation: lines
+              source_entity: OrderLine
+              target_entity: DeliveryOrderLine
+              source_table: order_lines
+              target_table: delivery_order_lines
+              source_parent_column: sales_order_id
+              target_parent_column: delivery_order_id
+              fields:
+                - source_field: product
+                  target_field: product
+                  source_column: product_id
+                  target_column: product_id
+                - source_field: qty
+                  target_field: shipped_qty
+                  source_column: qty
+                  target_column: shipped_qty
+                - source_field: seq
+                  target_field: seq
+                  source_column: seq
+                  target_column: seq
+                - source_field: tenant
+                  target_field: tenant
+                  source_column: tenant_id
+                  target_column: tenant_id
+      kind: form
       entity: SalesOrder
       label: 订货单
       path: /sales_orders/create
@@ -582,7 +659,84 @@ pages:
             - from: approved
               to: cancelled
               action: cancel
-    - kind: form
+    - derives:
+        - target_permissions:
+            ownership_field: owner
+            ownership_actions:
+                - read
+                - update
+                - ship
+                - confirm_delivered
+            roles:
+                - role: warehouse
+                  actions:
+                    - action: confirm_delivered
+                      scope: standard
+                    - action: create
+                      scope: standard
+                    - action: read
+                      scope: standard
+                    - action: ship
+                      scope: standard
+                    - action: update
+                      scope: standard
+                - role: manager
+                  actions:
+                    - action: confirm_delivered
+                      scope: all_within_tenant
+                    - action: read
+                      scope: all_within_tenant
+                    - action: ship
+                      scope: all_within_tenant
+          action: ship_from_order
+          target_entity: DeliveryOrder
+          target_table: delivery_orders
+          target_parameter: delivery_order
+          trace_field: sales_order
+          trace_column: sales_order_id
+          allow_rederive: once
+          source_gate_field: state
+          source_gate_state: approved
+          target_state_field: state
+          target_initial_state: pending
+          target_owner_field: owner
+          target_owner_column: owner
+          require_target_create: true
+          copy_scalar_columns:
+            - source_field: partner
+              target_field: partner
+              source_column: partner_id
+              target_column: partner_id
+            - source_field: tenant
+              target_field: tenant
+              source_column: tenant_id
+              target_column: tenant_id
+          lines:
+            - relation: lines
+              source_entity: OrderLine
+              target_entity: DeliveryOrderLine
+              source_table: order_lines
+              target_table: delivery_order_lines
+              source_parent_column: sales_order_id
+              target_parent_column: delivery_order_id
+              fields:
+                - source_field: product
+                  target_field: product
+                  source_column: product_id
+                  target_column: product_id
+                - source_field: qty
+                  target_field: shipped_qty
+                  source_column: qty
+                  target_column: shipped_qty
+                - source_field: seq
+                  target_field: seq
+                  source_column: seq
+                  target_column: seq
+                - source_field: tenant
+                  target_field: tenant
+                  source_column: tenant_id
+                  target_column: tenant_id
+      kind: form
       entity: SalesOrder
       label: 订货单
       path: /sales_orders/:id/edit
@@ -1091,7 +1245,9 @@ apis:
     - name: quotation_lines
       entity: QuotationLine
       base: /api/quotation_lines
-    - name: sales_orders
+    - derive_actions:
+        - ship_from_order
+      name: sales_orders
       entity: SalesOrder
       base: /api/sales_orders
       transitions: true
@@ -1118,6 +1274,5 @@ pending:
     - dp:l3
     - dp:l4
     - ownership:required-owner-decision
-    - pattern:document-flow
     - ps:interaction
     - ps:overlay

@@ -24,7 +24,8 @@ import "github.com/Alan/SoftwareCompiler/internal/trace"
 // populates it via pass.BuildInputContract, and its serialization is locked by
 // the input-contract golden snapshots (internal/pass/testdata/inputcontract).
 type InputContract struct {
-	Entities []EntityInput `yaml:"entities"`
+	Entities       []EntityInput   `yaml:"entities"`
+	DeriveMappings []DeriveMapping `yaml:"derive_mappings,omitempty"`
 }
 
 // EntityInput is the contract snapshot for one host entity.
@@ -89,6 +90,9 @@ type InputField struct {
 	Currency string `yaml:"currency,omitempty"`
 	// Unit is the quantity-only unit-of-measure code.
 	Unit string `yaml:"unit,omitempty"`
+	// StorageType is the normalized numeric storage category, not SQL spelling.
+	StorageType string       `yaml:"storage_type,omitempty"`
+	Numeric     *NumericSpec `yaml:"numeric,omitempty"`
 	// SubFields is the address-only normalized decomposition: the six fixed
 	// string subfields (bir.AddressSubFields), with the declared Required
 	// flag propagated to line1 only (RFC-0015 rule).
@@ -158,4 +162,12 @@ func (r InputRelation) EffectiveOnDelete() string {
 		return "cascade"
 	}
 	return ""
+}
+
+// NumericSpec preserves RFC-0017 unit conversion facts without a BIR dependency.
+// ToBase counts standard ticks per input unit; UnitScale is the table scale
+// before a field override. Rounding is supplied by the target, never here.
+type NumericSpec struct {
+	ToBase    int `yaml:"to_base"`
+	UnitScale int `yaml:"unit_scale"`
 }

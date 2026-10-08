@@ -59,6 +59,7 @@ func BuildInputContract(doc *bir.Document, tables bir.UnitTable) *capir.InputCon
 		}
 		out.Entities = append(out.Entities, in)
 	}
+	out.DeriveMappings = documentFlowMappings(doc)
 	return out
 }
 
@@ -85,6 +86,21 @@ func inputField(entityName string, f bir.Field, tables bir.UnitTable) capir.Inpu
 		out.Scale = &scale
 		out.Currency = f.Currency
 		out.Unit = f.Unit
+		out.StorageType = "decimal"
+		if integerStored(f, tables) {
+			out.StorageType = "bigint"
+			if f.Type == "money" {
+				s, _ := tables.CurrencyScale(f.Currency)
+				factor := 1
+				for i := 0; i < s; i++ {
+					factor *= 10
+				}
+				out.Numeric = &capir.NumericSpec{ToBase: factor, UnitScale: s}
+			} else {
+				m, _ := tables.Member(f.Unit)
+				out.Numeric = &capir.NumericSpec{ToBase: m.ToBase, UnitScale: m.Scale}
+			}
+		}
 	case "address":
 		for _, sub := range bir.AddressSubFields {
 			// Required propagates to line1 only (RFC-0015).

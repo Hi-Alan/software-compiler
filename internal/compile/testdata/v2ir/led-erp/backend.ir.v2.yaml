@@ -1543,7 +1543,64 @@ endpoints:
             - mark_won
             - mark_lost
           field: owner
-    - resource: Quotation
+    - derives:
+        - target_permissions:
+            ownership_field: owner
+            ownership_actions:
+                - read
+                - update
+                - delete
+                - confirm
+                - cancel
+            roles:
+                - role: sales
+                  actions:
+                    - action: cancel
+                      scope: standard
+                    - action: confirm
+                      scope: standard
+                    - action: create
+                      scope: standard
+                    - action: delete
+                      scope: standard
+                    - action: read
+                      scope: standard
+                    - action: update
+                      scope: standard
+                - role: general_manager
+                  actions:
+                    - action: cancel
+                      scope: all_within_tenant
+                    - action: confirm
+                      scope: all_within_tenant
+                    - action: create
+                      scope: standard
+                    - action: delete
+                      scope: all_within_tenant
+                    - action: read
+                      scope: all_within_tenant
+                    - action: update
+                      scope: all_within_tenant
+          action: convert
+          target_entity: SalesOrder
+          target_table: sales_orders
+          target_parameter: sales_order
+          trace_field: source_quote
+          trace_column: quotation_id
+          allow_rederive: once
+          source_gate_field: state
+          source_gate_state: won
+          target_state_field: state
+          target_initial_state: draft
+          target_owner_field: owner
+          target_owner_column: owner
+          require_target_create: true
+          copy_scalar_columns:
+            - source_field: partner
+              target_field: partner
+              source_column: partner_id
+              target_column: partner_id
+      resource: Quotation
       style: rest_resource
       path: quotations
       parameter: quotation
@@ -2453,4 +2510,3 @@ pending:
     - ownership:required-owner-decision
     - pattern:approval
     - pattern:audit-log
-    - pattern:document-flow
