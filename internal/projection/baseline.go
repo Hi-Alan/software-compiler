@@ -180,6 +180,10 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 	}
 
 	diags := DeriveRequests(cap, proj)
+	// L1 authorization prune of the reporting face (S4-B, RFC-0018 §10): a
+	// metric whose consumed fields the authorization pruned is an error, not
+	// a degradation. Runs after the baseline so the trim record is complete.
+	diags = append(diags, reportingL1Diags(cap, proj)...)
 	sortEntities(proj)
 	return proj, diags
 }

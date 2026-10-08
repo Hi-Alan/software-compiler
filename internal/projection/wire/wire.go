@@ -125,23 +125,81 @@ type PaginationShape struct {
 	ItemsKey string `yaml:"items_key,omitempty"`
 }
 
-// StatsShape is the statistics region contract: a matrix of range × metric.
-// Carried for S4; no v2 producer exists yet.
+// StatsShape is the statistics region contract (S4-B, RFC-0018 §10): a
+// matrix of range × metric, which is exactly the "N time ranges crossed with
+// M measures" the presentation layer asked for. The shape is sc-mini's
+// (tir/frontend.go), re-derived from the v2 backend face: the client reads
+// each cell by json_path and never re-derives a key name (the jsonPath drift
+// that silently empties a card is the failure this contract exists to make
+// impossible).
 type StatsShape struct {
-	BlockID      string   `yaml:"block_id"`
-	Kind         string   `yaml:"kind"`
-	Endpoint     string   `yaml:"endpoint"`
+	BlockID  string       `yaml:"block_id"`
+	Kind     string       `yaml:"kind"`
+	Endpoint string       `yaml:"endpoint"`
+	Ranges   []RangeView  `yaml:"ranges"`
+	Metrics  []MetricView `yaml:"metrics"`
+	// Cells is the flattened render order: one entry per (range, metric)
+	// pair.
+	Cells []Cell `yaml:"cells"`
+	// ResponseKeys documents the JSON path of each cell.
 	ResponseKeys []string `yaml:"response_keys"`
 }
 
-// BreakdownShape is one grouping region's contract. Carried for S4; no v2
-// producer exists yet.
+// RangeView is one named window of a stats region.
+type RangeView struct {
+	Name  string `yaml:"name"`
+	Label string `yaml:"label,omitempty"`
+}
+
+// MetricView is one measure of a stats or breakdown region.
+type MetricView struct {
+	Name  string `yaml:"name"`
+	Label string `yaml:"label,omitempty"`
+	Unit  string `yaml:"unit,omitempty"`
+}
+
+// Cell is one card in the statistics region.
+type Cell struct {
+	Range  string `yaml:"range"`
+	Metric string `yaml:"metric"`
+	// JSONPath is where the client reads the value from.
+	JSONPath string `yaml:"json_path"`
+	Label    string `yaml:"label"`
+	Unit     string `yaml:"unit,omitempty"`
+}
+
+// BreakdownShape is one grouping region's contract: which declared breakdown
+// it reads, from which endpoint, over which ranges — and, when the dimension
+// is an enum or a boolean, the declared closed set of rows the response will
+// carry. Rows non-empty means the row set is a declaration-time closed set;
+// RuntimeSet marks the bucket / via dimensions whose rows come from the
+// query. The response contains exactly these rows, zero-filled, which is
+// what makes "the table cannot disagree with the cards" checkable on both
+// ends of the wire.
 type BreakdownShape struct {
-	BlockID      string   `yaml:"block_id"`
-	Kind         string   `yaml:"kind"`
-	Name         string   `yaml:"name"`
-	Endpoint     string   `yaml:"endpoint"`
+	BlockID    string      `yaml:"block_id"`
+	Kind       string      `yaml:"kind"`
+	Name       string      `yaml:"name"`
+	Label      string      `yaml:"label,omitempty"`
+	Endpoint   string      `yaml:"endpoint"`
+	Metric     MetricView  `yaml:"metric"`
+	GroupBy    string      `yaml:"group_by"`
+	GroupLabel string      `yaml:"group_label"`
+	Ranges     []RangeView `yaml:"ranges"`
+	// Rows is the declared closed set in declaration order; empty when the
+	// row set is a runtime set.
+	Rows []BreakdownRow `yaml:"rows,omitempty"`
+	// RuntimeSet marks a grouping axis whose rows come from the query.
+	RuntimeSet bool `yaml:"runtime_set"`
+	// ResponseKeys documents one address per row × range: `<key>.<range>`.
 	ResponseKeys []string `yaml:"response_keys"`
+}
+
+// BreakdownRow is one row of a grouping region: the key the response carries
+// and its display label.
+type BreakdownRow struct {
+	Key   string `yaml:"key"`
+	Label string `yaml:"label"`
 }
 
 // Wire derives the wire contract from the DP and the two lowered target IRs.
@@ -239,6 +297,15 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 			FieldAuthorizations: append([]projection.FieldAuthorization(nil), ep.FieldAuthorizations...),
 		})
 	}
+
+	// The reporting face (S4-B): the stats matrix and the breakdown regions
+	// of every reporting host mount on the host's list view. The composition
+	// is derived from the backend's reporting face (the v2 pipeline consumes
+	// no PS yet, so there is no block half to compose from — the route and
+	// the key set are single-sourced, and the cross-check below still
+	// verifies the routes). A host without a list view composes nothing: the
+	// backend route exists but no page can mount the region.
+	attachReporting(out.Views, backend)
 
 	// The independent cross-check (sc-mini's checkWireRoutes, kept alive):
 	// every source the composition declared must have a backend route
@@ -497,7 +564,7 @@ func checkSourcesAgainstRoutes(views []ViewShape, backend *tir2.Backend) []diagn
 	var diags []diagnostic.Diagnostic
 	for _, view := range views {
 		for _, src := range view.Sources {
-			if routeMatches(backend, src) {
+			if routeMatches(backend, src) || reportingRouteMatches(backend, src) {
 				continue
 			}
 			diags = append(diags, wire001("wire.views["+view.ViewID+"].sources["+src.Name+"]",
@@ -507,11 +574,126 @@ func checkSourcesAgainstRoutes(views []ViewShape, backend *tir2.Backend) []diagn
 	return diags
 }
 
+// reportingRouteMatches reports whether the reporting face serves the
+// source: a stats or breakdown read maps onto the Backend.Reporting routes
+// (not resource endpoints, so the verb/action mapping does not apply — a GET
+// whose transport path names the stats or a breakdown route is served).
+func reportingRouteMatches(backend *tir2.Backend, src Source) bool {
+	if src.Method != "GET" {
+		return false
+	}
+	rest := strings.Trim(strings.TrimPrefix(src.Path, "/api"), "/")
+	for i := range backend.Reporting {
+		rep := &backend.Reporting[i]
+		if rest == rep.Stats.Path {
+			return true
+		}
+		for _, b := range rep.Breakdowns {
+			if rest == b.Path {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// attachReporting composes the stats and breakdown regions onto the host's
+// list view. One view, one stats region: a host has exactly one reporting
+// declaration, so its list view gets exactly one StatsShape; breakdowns
+// append in declaration order. The endpoint paths carry the /api transport
+// prefix (the frontend bases' lexicon) and are re-verified against the
+// backend face by the cross-check.
+func attachReporting(views []ViewShape, backend *tir2.Backend) {
+	for i := range backend.Reporting {
+		rep := &backend.Reporting[i]
+		statsPath := "/api/" + rep.Stats.Path
+		view := listViewById(views, rep.Entity)
+		if view == nil {
+			continue
+		}
+		if view.Stats == nil {
+			shape := &StatsShape{
+				BlockID:  rep.Entity + "-stats",
+				Kind:     "stat-bar",
+				Endpoint: statsPath,
+			}
+			for _, r := range rep.Ranges {
+				shape.Ranges = append(shape.Ranges, RangeView{Name: r.Name, Label: r.Label})
+			}
+			for _, m := range rep.Metrics {
+				shape.Metrics = append(shape.Metrics, MetricView{Name: m.Name, Label: m.Label, Unit: m.Unit})
+			}
+			for _, r := range rep.Ranges {
+				for _, m := range rep.Metrics {
+					shape.Cells = append(shape.Cells, Cell{
+						Range: r.Name, Metric: m.Name,
+						JSONPath: "." + r.Name + "." + m.Name,
+						Label:    m.Label, Unit: m.Unit,
+					})
+					shape.ResponseKeys = append(shape.ResponseKeys, r.Name+"."+m.Name)
+				}
+			}
+			view.Stats = shape
+			view.Sources = append(view.Sources, Source{
+				Name: "stats", Method: "GET", Path: statsPath,
+				Response: "MetricsSummary",
+			})
+		}
+		for _, b := range rep.Breakdowns {
+			bp := "/api/" + b.Path
+			shape := &BreakdownShape{
+				BlockID:    rep.Entity + "-breakdown-" + b.Name,
+				Kind:       "breakdown-table",
+				Name:       b.Name,
+				Label:      b.Label,
+				Endpoint:   bp,
+				Metric:     MetricView{Name: b.Metric.Name, Label: b.Metric.Label, Unit: b.Metric.Unit},
+				GroupBy:    b.GroupBy,
+				GroupLabel: b.GroupLabel,
+				RuntimeSet: b.RuntimeSet,
+			}
+			for _, r := range rep.Ranges {
+				shape.Ranges = append(shape.Ranges, RangeView{Name: r.Name, Label: r.Label})
+			}
+			for _, k := range b.Keys {
+				shape.Rows = append(shape.Rows, BreakdownRow{Key: k, Label: k})
+			}
+			for _, r := range rep.Ranges {
+				if shape.RuntimeSet {
+					// A runtime set's rows come from the query; the response
+					// is read row by row, not by a declared key grid.
+					break
+				}
+				for _, row := range shape.Rows {
+					shape.ResponseKeys = append(shape.ResponseKeys, row.Key+"."+r.Name)
+				}
+			}
+			view.Breakdowns = append(view.Breakdowns, shape)
+			view.Sources = append(view.Sources, Source{
+				Name: "breakdown_" + b.Name, Method: "GET", Path: bp,
+				Response: "BreakdownRows",
+			})
+		}
+	}
+}
+
+// listViewById finds the first list view of an entity (the crud pattern
+// emits exactly one; a second host list page composes nothing more).
+func listViewById(views []ViewShape, entity string) *ViewShape {
+	for i := range views {
+		if views[i].Kind == "list" && views[i].Entity == entity {
+			return &views[i]
+		}
+	}
+	return nil
+}
+
 // routeMatches reports whether some backend endpoint serves the source's
 // method and path: the /api prefix is transport lexicon the frontend bases
 // carry, and the remainder must equal an endpoint's resource path (an item
 // source adds /:id), with the verb mapping to an action that endpoint
-// exposes.
+// exposes. The reporting routes (stats / breakdowns) are checked separately
+// by reportingRouteMatches.
 func routeMatches(backend *tir2.Backend, src Source) bool {
 	shapes, ok := routeActions[src.Method]
 	if !ok {
