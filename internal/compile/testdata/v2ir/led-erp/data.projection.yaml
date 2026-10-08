@@ -123,15 +123,6 @@ entities:
       auth_trimmed:
         - email
         - phone
-      field_authorizations:
-        - field: email
-          readable_by:
-            - general_manager
-            - sales
-        - field: phone
-          readable_by:
-            - general_manager
-            - sales
       filter_keys:
         - created_at
         - is_primary
@@ -1577,15 +1568,6 @@ wire:
           auth_trimmed:
             - email
             - phone
-          field_authorizations:
-            - field: email
-              readable_by:
-                - general_manager
-                - sales
-            - field: phone
-              readable_by:
-                - general_manager
-                - sales
         - entity: OrderLine
           list_keys:
             - id

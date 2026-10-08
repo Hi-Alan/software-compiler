@@ -10,6 +10,7 @@ import (
 	jet "github.com/CloudyKit/jet/v6"
 
 	"github.com/Alan/SoftwareCompiler/internal/render"
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -20,8 +21,22 @@ import (
 type Renderer struct {
 	Target   *Target
 	Registry *OverlayRegistry
+	// Wire is the DP L4 wire contract (S3c). Templates read path and key-set
+	// facts from it — never from a re-derivation over the TIR — after
+	// SetWire; a target whose templates consume the wire contexts must have
+	// it set before rendering.
+	Wire *wire.Contract
 
 	set *jet.Set
+}
+
+// SetWire attaches the L4 contract the templates read path and key-set facts
+// from. One contract per renderer: it is derived once by the compile
+// pipeline and shared by the backend and frontend passes — which is what
+// makes "the client reads the path the server serves" a construction fact
+// rather than a coincidence.
+func (r *Renderer) SetWire(c *wire.Contract) {
+	r.Wire = c
 }
 
 // New prepares a renderer for one target: it loads the overlay registry
@@ -192,7 +207,7 @@ func (r *Renderer) RenderFrontend(fe *tir2.Frontend, be *tir2.Backend, w *Writer
 	if err != nil {
 		return nil, err
 	}
-	apiCtxs := buildFrontendAPIContexts(fe)
+	apiCtxs := buildFrontendAPIContexts(r, fe)
 	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
 	if err != nil {
 		return nil, err
@@ -246,7 +261,7 @@ func (r *Renderer) OnceOutputsFrontend(fe *tir2.Frontend, be *tir2.Backend) ([]s
 	if err != nil {
 		return nil, err
 	}
-	apiCtxs := buildFrontendAPIContexts(fe)
+	apiCtxs := buildFrontendAPIContexts(r, fe)
 	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
 	if err != nil {
 		return nil, err

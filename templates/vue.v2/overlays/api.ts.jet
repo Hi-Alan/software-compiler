@@ -1,33 +1,49 @@
 import http from './http'
 
+// The paths below are the wire contract's sources (DP L4, S3c): the client
+// calls exactly what the wire composed — list and detail paths, the submit
+// endpoint, and the lookup catalogs — never a re-derived base.
+{{- if .WireList }}
+
+const listPath = '{{ .WireList.Path }}'
+{{- end }}
+{{- if .WireDetail }}
+
+const detailPath = '{{ .WireDetail.Path }}'
+{{- end }}
+{{- if .WireSubmit }}
+
+const submitPath = '{{ .WireSubmit.Path }}'
+{{- end }}
+
 export function list{{ .Entity }}(params?: Record<string, unknown>) {
-  return http.get('{{ .Base }}', { params })
+  return http.get(listPath, { params })
 }
 
 export function get{{ .Entity }}(id: number) {
-  return http.get(`{{ .Base }}/${id}`)
+  return http.get(detailPath.replace(':id', String(id)))
 }
 
 export function create{{ .Entity }}(data: Record<string, unknown>) {
-  return http.post('{{ .Base }}', data)
+  return http.post(submitPath, data)
 }
 
 export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
-  return http.put(`{{ .Base }}/${id}`, data)
+  return http.put(detailPath.replace(':id', String(id)), data)
 }
 
 export function remove{{ .Entity }}(id: number) {
-  return http.delete(`{{ .Base }}/${id}`)
+  return http.delete(detailPath.replace(':id', String(id)))
 }
 {{- if .Transitions }}
 
 export function transition{{ .Entity }}(id: number, action: string) {
-  return http.post(`{{ .Base }}/${id}/transitions/${action}`)
+  return http.post(detailPath.replace(':id', String(id)) + '/transitions/' + action)
 }
 {{- end }}
 
 {{- if .DeriveActions }}
 export function derive{{ .Entity }}(id: number, action: string) {
-  return http.post(`{{ .Base }}/${id}/derive/${action}`)
+  return http.post(detailPath.replace(':id', String(id)) + '/derive/' + action)
 }
 {{- end }}

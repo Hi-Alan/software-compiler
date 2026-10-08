@@ -354,6 +354,7 @@ func runV2(opts Options) (*Result, error) {
 			if err != nil {
 				return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
 			}
+			backendRenderer.SetWire(contract)
 		}
 		if opts.FrontendTarget != "" {
 			target, ok := targets[opts.FrontendTarget]
@@ -365,6 +366,7 @@ func runV2(opts Options) (*Result, error) {
 			if err != nil {
 				return nil, fmt.Errorf("v2 target %s: %w", opts.FrontendTarget, err)
 			}
+			frontendRenderer.SetWire(contract)
 		}
 
 		// The S2b writer path: once-declared outputs are expanded against the

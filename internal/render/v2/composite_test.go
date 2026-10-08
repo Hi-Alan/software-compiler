@@ -22,6 +22,9 @@ func TestResourceAuthorizationsReachRuntime(t *testing.T) {
 				ListKeys:            []tir2.ReadKey{{Name: "amount", Column: "amount", Type: "bigint"}, {Name: "amount_currency", Column: "amount_currency", Type: "string"}},
 				FieldAuthorizations: []tir2.FieldAuthorization{{Field: "amount", ReadableBy: []string{"finance"}}, {Field: "amount_currency", ReadableBy: []string{"finance"}}},
 			}}}
+			// The resource template reads the response key set from the wire
+			// contract's order (S3c) — the context carries the joined keys.
+			ctx.WireListKeys = ctx.Entity.ReadShape.ListKeys
 			rendered, err := r.execTemplate("resource.php.jet", ctx)
 			if err != nil {
 				t.Fatal(err)

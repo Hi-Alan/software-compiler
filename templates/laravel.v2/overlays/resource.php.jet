@@ -24,8 +24,10 @@ class {{ .Model.Name }}Resource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // The response key set is the wire contract's ListKeys (DP L4): the
+        // target spells the storage access, the wire owns what is carried.
         $data = [
-{{- range .Entity.ReadShape.ListKeys }}
+{{- range .WireListKeys }}
             '{{ .Name }}' => {{ if .Type == "bigint" }}($this->{{ .Column }} === null ? null : (int) $this->{{ .Column }}){{ else }}$this->{{ .Column }}{{ end }},
 {{- end }}
         ];

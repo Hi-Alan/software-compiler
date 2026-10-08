@@ -170,6 +170,13 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 		// constraint 4). One slice, two names — the equality is structural.
 		ep.GetKeys = append([]string(nil), keys...)
 		ep.AuthTrimmed = authTrimmed
+		// The restricted fields D2 keeps under runtime filtering are part of
+		// the L2 aggregate: they stay in the key sets and carry the role
+		// lists the runtime SRA filter needs (PRES-PROJ-008's compile-time
+		// half). Field-level here — the physical satellite-key expansion is
+		// the lowering's job, and the wire contract carries the same
+		// field-level record.
+		ep.FieldAuthorizations = runtimeAuthorizations(proj.authorization, ec.Entity)
 	}
 
 	diags := DeriveRequests(cap, proj)
@@ -177,8 +184,34 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 	return proj, diags
 }
 
-func inputFor(cap *capir.Document, entity string) *capir.EntityInput {
-	if cap.InputContract == nil {
+// runtimeAuthorizations collects one entity's restricted fields that D2 keeps
+// in the read shapes under runtime filtering, with the role lists the runtime
+// filter judges against. Sorted by field for determinism.
+func runtimeAuthorizations(auth Authorization, entity string) []FieldAuthorization {
+	fields := auth.Grants[entity]
+	if len(fields) == 0 {
+		return nil
+	}
+	known := auth.RoleTables[entity]
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var out []FieldAuthorization
+	for _, name := range names {
+		fa := fields[name]
+		fa.Field = name
+		verdict := JudgeRoleIntersection(fa, known)
+		if !verdict.Reachable {
+			continue
+		}
+		out = append(out, FieldAuthorization{Field: name, ReadableBy: verdict.Matching})
+	}
+	return out
+}
+
+func inputFor(cap *capir.Document, entity string) *capir.EntityInput {	if cap.InputContract == nil {
 		return nil
 	}
 	for i := range cap.InputContract.Entities {

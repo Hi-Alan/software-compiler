@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -76,6 +77,43 @@ type EntityContext struct {
 	// StoreRules / UpdateRules are the composed form-request rule sets.
 	StoreRules  []FieldRuleView
 	UpdateRules []FieldRuleView
+
+	// WireListKeys / WireGetKeys are the entity's response key sets in the
+	// L4 wire contract's order, joined to the physical ReadKeys (S3c).
+	// Templates read the response key set from here — the wire is the only
+	// statement of what the response carries; the entity shape supplies
+	// only the physical column facts a wire key resolves to.
+	WireListKeys []tir2.ReadKey
+	WireGetKeys  []tir2.ReadKey
+}
+
+// wireReadShapes indexes the wire contract's read shapes by entity.
+func wireReadShapes(c *wire.Contract) map[string]*wire.ReadShape {
+	out := make(map[string]*wire.ReadShape, len(c.ReadShapes))
+	for i := range c.ReadShapes {
+		out[c.ReadShapes[i].Entity] = &c.ReadShapes[i]
+	}
+	return out
+}
+
+// joinWireKeys joins a wire key list against the entity's physical ReadKeys
+// (matched by name). The wire owns membership and order; the entity shape
+// owns what each key physically is. A wire key with no physical fact is a
+// pipeline bug — the two halves were derived from one DP.
+func joinWireKeys(entity string, wireKeys []string, physical []tir2.ReadKey) ([]tir2.ReadKey, error) {
+	byName := make(map[string]tir2.ReadKey, len(physical))
+	for _, k := range physical {
+		byName[k.Name] = k
+	}
+	out := make([]tir2.ReadKey, 0, len(wireKeys))
+	for _, name := range wireKeys {
+		k, ok := byName[name]
+		if !ok {
+			return nil, fmt.Errorf("entity %s: wire key %q has no physical fact on the entity shape", entity, name)
+		}
+		out = append(out, k)
+	}
+	return out, nil
 }
 
 // ModelView is the model-side derived view of an entity.
@@ -280,6 +318,24 @@ func buildEntityContexts(r *Renderer, be *tir2.Backend) ([]*EntityContext, error
 			Transition: transitions[ent.Name],
 			Timestamp:  deterministicMigrationTimestamp,
 			Index:      fmt.Sprintf("%02d", i+1),
+		}
+		// The L4 key sets (S3c): templates render the response from the
+		// wire contract's key order, not from a re-derivation.
+		if r.Wire != nil {
+			rs := wireReadShapes(r.Wire)[ent.Name]
+			if rs == nil {
+				return nil, fmt.Errorf("entity %s has no wire read shape; the wire contract must cover every entity", ent.Name)
+			}
+			wireList, err := joinWireKeys(ent.Name, rs.ListKeys, ent.ReadShape.ListKeys)
+			if err != nil {
+				return nil, err
+			}
+			wireGet, err := joinWireKeys(ent.Name, rs.GetKeys, ent.ReadShape.GetKeys)
+			if err != nil {
+				return nil, err
+			}
+			ctx.WireListKeys = wireList
+			ctx.WireGetKeys = wireGet
 		}
 		if err := buildModelView(r.Target, ctx, relations[ent.Name]); err != nil {
 			return nil, fmt.Errorf("entity %s: %w", ent.Name, err)

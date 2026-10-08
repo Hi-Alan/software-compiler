@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -51,6 +52,51 @@ type FrontRouteView struct {
 // entry.
 type FrontendAPIContext struct {
 	tir2.API
+	// WireList / WireDetail are the L4 sources the client's list and entity
+	// reads consume (S3c): the composed paths and the query intents. Nil
+	// when the wire carries no such source for the entity. The templates
+	// take their paths from these — never from the API base alone — so the
+	// client calls exactly the paths the wire contract composed.
+	WireList   *wire.Source
+	WireDetail *wire.Source
+	// WireSubmit is the create/edit submit source; its path and method are
+	// the wire's ruling.
+	WireSubmit *wire.Source
+	// WireListPathTS / WireDetailPathTS / WireSubmitPathTS spell those
+	// paths as JS template expressions (the :id parameter becomes ${id});
+	// the transport lexicon is target-side, the path facts are the wire's.
+	WireListPathTS   string
+	WireDetailPathTS string
+	WireSubmitPathTS string
+}
+
+// wireSourcesByEntity indexes the wire contract's per-view sources by the
+// view's entity.
+func wireSourcesByEntity(c *wire.Contract) map[string][]*wire.Source {
+	out := map[string][]*wire.Source{}
+	for i := range c.Views {
+		v := &c.Views[i]
+		for j := range v.Sources {
+			out[v.Entity] = append(out[v.Entity], &v.Sources[j])
+		}
+	}
+	return out
+}
+
+// findSource returns the named source for an entity, or nil.
+func findSource(sources []*wire.Source, name string) *wire.Source {
+	for _, s := range sources {
+		if s.Name == name {
+			return s
+		}
+	}
+	return nil
+}
+
+// tsPath spells a wire path as a JS template expression: the :id path
+// parameter becomes a ${id} interpolation.
+func tsPath(path string) string {
+	return strings.ReplaceAll(path, ":id", "${id}")
 }
 
 // FrontendPageContext is the context for page-scoped overlays: one rendered
@@ -152,10 +198,30 @@ func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContex
 }
 
 // buildFrontendAPIContexts builds one context per API client entry.
-func buildFrontendAPIContexts(fe *tir2.Frontend) []*FrontendAPIContext {
+func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) []*FrontendAPIContext {
+	var byEntity map[string][]*wire.Source
+	if r.Wire != nil {
+		byEntity = wireSourcesByEntity(r.Wire)
+	}
 	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
 	for i := range fe.APIs {
-		out = append(out, &FrontendAPIContext{API: fe.APIs[i]})
+		ctx := &FrontendAPIContext{API: fe.APIs[i]}
+		if byEntity != nil {
+			sources := byEntity[ctx.Entity]
+			ctx.WireList = findSource(sources, "list")
+			ctx.WireDetail = findSource(sources, "detail")
+			ctx.WireSubmit = findSource(sources, "submit")
+			if ctx.WireList != nil {
+				ctx.WireListPathTS = tsPath(ctx.WireList.Path)
+			}
+			if ctx.WireDetail != nil {
+				ctx.WireDetailPathTS = tsPath(ctx.WireDetail.Path)
+			}
+			if ctx.WireSubmit != nil {
+				ctx.WireSubmitPathTS = tsPath(ctx.WireSubmit.Path)
+			}
+		}
+		out = append(out, ctx)
 	}
 	return out
 }
