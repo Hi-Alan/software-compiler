@@ -415,9 +415,11 @@ func reportingBreakdownView(r *Renderer, rep *tir2.EntityReporting, bd tir2.Brea
 	}
 
 	// The key is read back as text — the sc-mini zero-fill contract: a NULL
-	// group lands on the deterministic key "".
-	kexprSQLite := "COALESCE(CAST(" + gexprSQLite + " AS TEXT), '')"
-	kexprMySQL := "COALESCE(CAST(" + gexprMySQL + " AS TEXT), '')"
+	// group lands on the deterministic key "". CHAR is the portable CAST
+	// target: TEXT affinity on SQLite, the MySQL text cast — the one type
+	// name both engines spell the same.
+	kexprSQLite := "COALESCE(CAST(" + gexprSQLite + " AS CHAR), '')"
+	kexprMySQL := "COALESCE(CAST(" + gexprMySQL + " AS CHAR), '')"
 	split := kexprSQLite != kexprMySQL
 
 	for _, rng := range rep.Ranges {
