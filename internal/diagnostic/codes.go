@@ -183,4 +183,13 @@ var codeTable = []CodeDef{
 	// and the overlap is reported rather than resolved here — narrowing either
 	// code's meaning is a code-table change, which is a human decision.
 	{Code: "PRES-PROJ-008", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a readable_by field is kept in the resource shape and filtered per subject at runtime", Status: StatusActive},
+
+	// ---- Wire: request projection (DP L3) -------------------------------
+	// Source: internal/projection/requests.go. ADR-0001 §15.1 approved the
+	// WIRE namespace; sc-mini's WIRE-001..013 are mapped in
+	// docs/planning/integrate-sc-mini/code-mapping.md §4.11, but WIRE-007 is
+	// the first live WIRE code in the parent compiler: DeriveRequests raises
+	// it when the request projection cannot be derived from the capability
+	// input contract. Number slot follows the sc-mini mapping.
+	{Code: "WIRE-007", Severity: SeverityError, Namespace: NamespaceWire, Meaning: "request projection cannot be derived: entity has no capability input contract, or a declared search field, stable sort key, or pagination pair is invalid against it", Status: StatusActive},
 }

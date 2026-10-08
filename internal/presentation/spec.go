@@ -16,74 +16,18 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/prespec"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
-// Spec mirrors schemas/presentation.spec.schema.yaml (X6).
-type Spec struct {
-	Version string `yaml:"version"`
-	App     string `yaml:"app"`
-	Views   []View `yaml:"views"`
-}
-
-// View is one list or form screen for an entity.
-type View struct {
-	ID       string         `yaml:"id"`
-	Entity   string         `yaml:"entity"`
-	Kind     string         `yaml:"kind"` // list | form
-	Columns  []ColSpec      `yaml:"columns,omitempty"`
-	Fields   []string       `yaml:"fields,omitempty"`
-	Groups   []FieldGroup   `yaml:"groups,omitempty"`
-	Blocks   []BlockSpec    `yaml:"blocks,omitempty"`
-	Includes []IncludeEntry `yaml:"includes,omitempty"`
-}
-
-// FieldGroup is a form field section (syntax sugar for a field-group block).
-type FieldGroup struct {
-	ID     string   `yaml:"id"`
-	Title  string   `yaml:"title,omitempty"`
-	Fields []string `yaml:"fields"`
-}
-
-// BlockSpec is a portable page block (v0: field-group only).
-type BlockSpec struct {
-	ID     string   `yaml:"id"`
-	Type   string   `yaml:"type"`
-	Title  string   `yaml:"title,omitempty"`
-	Fields []string `yaml:"fields"`
-}
-
-// IncludeEntry declares a projection slice of a related entity.
-type IncludeEntry struct {
-	Relation string        `yaml:"relation"` // MUST ∈ host BIR declared relations (validated at DP Pass)
-	Fields   []string      `yaml:"fields"`   // ⊆ target entity fields; ∩ authorized_set
-	Limit    *int          `yaml:"limit,omitempty"`
-	OrderBy  []string      `yaml:"order_by,omitempty"`
-	Depth    int           `yaml:"depth,omitempty"` // default 1; max 5 (hard ceiling)
-}
-
-// DefaultDepth returns the effective depth (default 1, hard-ceiling 5).
-func (ie *IncludeEntry) DefaultDepth() int {
-	if ie.Depth <= 0 {
-		return 1
-	}
-	if ie.Depth > 5 {
-		return -1 // sentinel: exceeds ceiling, DP Pass must emit PRES-PROJ-004
-	}
-	return ie.Depth
-}
-
-// ColSpec is one column within a list view.
-type ColSpec struct {
-	Name     string   `yaml:"name"`
-	Label    string   `yaml:"label"`
-	Kind     string   `yaml:"kind,omitempty"` // compose
-	Parts    []string `yaml:"parts,omitempty"`
-	Format   string   `yaml:"format,omitempty"`
-	Emphasis string   `yaml:"emphasis,omitempty"` // primary|secondary|muted|status
-}
+type Spec = prespec.Spec
+type View = prespec.View
+type FieldGroup = prespec.FieldGroup
+type BlockSpec = prespec.BlockSpec
+type IncludeEntry = prespec.IncludeEntry
+type ColSpec = prespec.ColSpec
 
 // LoadFromDir loads presentation.yaml next to business.ir.yaml.
 // Returns found=false (and no error) when the file is absent so BIR continues
@@ -350,34 +294,9 @@ func blocksEquivalent(groups []FieldGroup, blocks []BlockSpec) bool {
 }
 
 // EffectiveFormFields returns the ordered consumption set for a form view.
-func EffectiveFormFields(view View) []string {
-	if len(view.Groups) > 0 {
-		fields, _ := orderedFieldsFromGroups(view.Groups)
-		return fields
-	}
-	if len(view.Blocks) > 0 {
-		fields, _ := orderedFieldsFromBlocks(view.Blocks)
-		return fields
-	}
-	return append([]string(nil), view.Fields...)
-}
+func EffectiveFormFields(view View) []string { return prespec.EffectiveFormFields(view) }
 
-// MaterializeBlocks normalizes groups into portable blocks for Target IR.
-func MaterializeBlocks(view View) []BlockSpec {
-	if len(view.Blocks) > 0 {
-		return append([]BlockSpec(nil), view.Blocks...)
-	}
-	out := make([]BlockSpec, 0, len(view.Groups))
-	for _, g := range view.Groups {
-		out = append(out, BlockSpec{
-			ID:     g.ID,
-			Type:   "field-group",
-			Title:  g.Title,
-			Fields: append([]string(nil), g.Fields...),
-		})
-	}
-	return out
-}
+func MaterializeBlocks(view View) []BlockSpec { return prespec.MaterializeBlocks(view) }
 
 // Project validates BIR symbol references and applies the presentation overlay.
 // Invalid references are errors and are never projected into Target IR.

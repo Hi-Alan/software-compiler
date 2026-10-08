@@ -15,7 +15,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
-	"github.com/Alan/SoftwareCompiler/internal/presentation"
+	presentation "github.com/Alan/SoftwareCompiler/internal/prespec"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -30,9 +30,10 @@ const Version = "0.1"
 // D2 judgment has one home, while the emitted YAML stays a statement about what
 // was derived rather than a copy of the inputs it was derived from.
 type Projection struct {
-	Version  string             `yaml:"version"`
-	Entities []EntityProjection `yaml:"entities,omitempty"`
-	Views    []ProjectedView    `yaml:"views"`
+	Requests []RequestProjection `yaml:"requests,omitempty"`
+	Version  string              `yaml:"version"`
+	Entities []EntityProjection  `yaml:"entities,omitempty"`
+	Views    []ProjectedView     `yaml:"views"`
 
 	authorization Authorization
 }
@@ -59,9 +60,9 @@ type ProjectedView struct {
 	Entity string `yaml:"entity"`
 	Kind   string `yaml:"kind"` // list | form
 	// Mode is the read contract: list | get. Derived from Kind by ReadMode.
-	Mode   string        `yaml:"mode"`
-	Fields []string      `yaml:"fields"` // consumption set (PS-declared)
-	Granted []string     `yaml:"granted,omitempty"`
+	Mode    string         `yaml:"mode"`
+	Fields  []string       `yaml:"fields"` // consumption set (PS-declared)
+	Granted []string       `yaml:"granted,omitempty"`
 	Cropped []CroppedField `yaml:"cropped,omitempty"`
 	// Includes is populated when PS declares include projections (DP v1).
 	Includes []IncludeProjection `yaml:"includes,omitempty"`
@@ -85,13 +86,13 @@ func ReadMode(kind string) string {
 // IncludeProjection records one include's derived projection: which fields are
 // requested, granted after authorization crop, and cropped away.
 type IncludeProjection struct {
-	Relation string        `yaml:"relation"` // BIR-declared relation name
-	Target   string        `yaml:"target"`   // target entity name
-	Fields   []string      `yaml:"fields"`   // consumption set for include
-	Granted  []string      `yaml:"granted,omitempty"`
+	Relation string         `yaml:"relation"` // BIR-declared relation name
+	Target   string         `yaml:"target"`   // target entity name
+	Fields   []string       `yaml:"fields"`   // consumption set for include
+	Granted  []string       `yaml:"granted,omitempty"`
 	Cropped  []CroppedField `yaml:"cropped,omitempty"`
-	Limit    *int          `yaml:"limit,omitempty"` // PS declared limit (if any)
-	Depth    int           `yaml:"depth"`           // effective depth
+	Limit    *int           `yaml:"limit,omitempty"` // PS declared limit (if any)
+	Depth    int            `yaml:"depth"`           // effective depth
 }
 
 // CroppedField records a field removed from the projection by authorization.
@@ -311,7 +312,7 @@ func viewSource(viewID string) *trace.SourceRef {
 // depthSentinel tracks include graph traversal depth.
 type depthSentinel struct {
 	depth int
-	isSet  bool
+	isSet bool
 }
 
 func (d *depthSentinel) inc() {

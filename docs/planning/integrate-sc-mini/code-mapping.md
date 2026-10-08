@@ -1,6 +1,6 @@
 # S2a 诊断码映射表
 
-- **范围**：[`/Users/edo/Projects/sc-mini`](../sc-mini) `internal/diagnostics/diagnostics.go` 的全部 **233** 个诊断码
+- **范围**：[`/Users/edo/Projects/sc-mini`](/Users/edo/Projects/sc-mini) `internal/diagnostics/diagnostics.go` 的全部 **233** 个诊断码
 - **所有者**：本表由 S2a 维护，是 sc-mini 233 个码到父项目命名空间的**唯一映射**（`00-decisions.md` §11 第 8 条）
 - **状态**：只写不实现。每一行在引入对应语义的任务里才落地；落地前码号已锁定，不得另选命名空间
 - **核对命令**（必须用这一条，`[A-Z]+-[0-9]{3}` 会把 `PRES-WIRE-*` 截断而漏码）：
@@ -245,7 +245,7 @@
 | `WIRE-004` | error | form view input_fields disagree with the page or GET response shape | 映射 | `WIRE-004` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
 | `WIRE-005` | error | one view's stat-bar blocks disagree on endpoint, ranges or metrics | 映射 | `WIRE-005` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
 | `WIRE-006` | error | wire contract source response type is not a generated shape | 映射 | `WIRE-006` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
-| `WIRE-007` | error | a wire contract list source's query keys fall outside the declared BIR whitelist | 映射 | `WIRE-007` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
+| `WIRE-007` | error | a wire contract list source's query keys fall outside the declared BIR whitelist | 映射 | `WIRE-007` | 号位已启用：S3c L3 请求投影起步（internal/projection/requests.go）用它发"请求投影无法从能力输入契约派生"诊断（实体缺输入契约，或声明的 search/stable-sort/分页键对不上）；sc-mini 原 CrossCheck 语义由 L3 白名单构造承接，形状闭合复核归 CrossCheck |
 | `WIRE-008` | error | one view declares more than one stat-bar | 映射 | `WIRE-008` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
 | `WIRE-009` | error | a projected breakdown has no generated route/response, or disagrees with the backend | 映射 | `WIRE-009` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
 | `WIRE-010` | error | a block's breakdown is missing from the wire contract, or it carries an orphaned one | 映射 | `WIRE-010` | HTTP 词法/线缆形状检查，保留 WIRE-* 前缀 |
