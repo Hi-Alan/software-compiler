@@ -1,20 +1,28 @@
 version: 1
 # LED-ERP 订货→发货→收款闭环验收（OTC）
 # 与 led-erp-m1.yaml 并列；M1 场景仍由 led-erp-m1.yaml 单独回归。
+#
+# seed 前提（T12a 修正）：本样例的多实体把 `tenant` 声明为 required reference
+# （examples/led-erp-full/business.ir.yaml），编译产物对缺 tenant 的 create
+# 返回 422。旧 seed 从未满足该前提——GAP-001 之前仓库没有自动执行入口，
+# 这批 *.php 一直没有真正跑过，缺参 422 直到 S3a 实跑才暴露（见
+# reports/S3a-documentflow.md）。修法是补齐 seed 的 tenant 前提，
+# 不放松产物的 required 校验。
 
 scenarios:
   - id: DF-01
     title: 已审核订货可建发货单并发货
     weight: 3
     seed:
-      - { ref: partner, resource: partner, data: { name: 闭环经销商, code: DF-P01 } }
+      - { ref: tenant, resource: tenant, data: { name: 闭环租户, code: DF-T01 } }
+      - { ref: partner, resource: partner, data: { tenant: $tenant, name: 闭环经销商, code: DF-P01 } }
       - { ref: product, resource: product, data: { sku: DF-SKU, name: 测试灯, unit_price_cents: 1000 } }
-      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
-      - { ref: line, resource: order-line, data: { sales_order: $order, product: $product, qty: 5, unit_price_cents: 1000 } }
+      - { ref: order, resource: sales-order, as: sales, data: { tenant: $tenant, partner: $partner } }
+      - { ref: line, resource: order-line, data: { tenant: $tenant, sales_order: $order, product: $product, qty: 5, unit_price_cents: 1000 } }
     actions:
       - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
-      - { ref: delivery, call: create, resource: delivery-order, as: warehouse, data: { sales_order: $order, partner: $partner } }
-      - { ref: dline, call: create, resource: delivery-order-line, data: { delivery_order: $delivery, product: $product, shipped_qty: 5 } }
+      - { ref: delivery, call: create, resource: delivery-order, as: warehouse, data: { tenant: $tenant, sales_order: $order, partner: $partner } }
+      - { ref: dline, call: create, resource: delivery-order-line, data: { tenant: $tenant, delivery_order: $delivery, product: $product, shipped_qty: 5 } }
       - { ref: ship, call: transition, resource: delivery-order, id: $delivery, action: ship, as: warehouse }
     asserts:
       - { on: delivery, path: state, eq: shipped }
@@ -24,13 +32,14 @@ scenarios:
     title: 对已审核订货创建收款并确认
     weight: 3
     seed:
-      - { ref: partner, resource: partner, data: { name: 收款经销商, code: RC-P01 } }
+      - { ref: tenant, resource: tenant, data: { name: 收款租户, code: RC-T01 } }
+      - { ref: partner, resource: partner, data: { tenant: $tenant, name: 收款经销商, code: RC-P01 } }
       - { ref: product, resource: product, data: { sku: RC-SKU, name: 收款灯, unit_price_cents: 2000 } }
-      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
-      - { ref: line, resource: order-line, data: { sales_order: $order, product: $product, qty: 3, unit_price_cents: 2000 } }
+      - { ref: order, resource: sales-order, as: sales, data: { tenant: $tenant, partner: $partner } }
+      - { ref: line, resource: order-line, data: { tenant: $tenant, sales_order: $order, product: $product, qty: 3, unit_price_cents: 2000 } }
     actions:
       - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
-      - { ref: receipt, call: create, resource: receipt, as: finance, data: { sales_order: $order, partner: $partner, amount_cents: 6000, payment_method: transfer } }
+      - { ref: receipt, call: create, resource: receipt, as: finance, data: { tenant: $tenant, sales_order: $order, partner: $partner, amount_cents: 6000, payment_method: transfer } }
       - { ref: complete, call: transition, resource: receipt, id: $receipt, action: complete, as: finance }
     asserts:
       - { on: receipt, path: state, eq: completed }
@@ -39,13 +48,14 @@ scenarios:
     title: 收款完成后订货已收金额累加
     weight: 3
     seed:
-      - { ref: partner, resource: partner, data: { name: 累加经销商, code: RC-P02 } }
+      - { ref: tenant, resource: tenant, data: { name: 累加租户, code: RC-T02 } }
+      - { ref: partner, resource: partner, data: { tenant: $tenant, name: 累加经销商, code: RC-P02 } }
       - { ref: product, resource: product, data: { sku: RC-SKU2, name: 累加灯, unit_price_cents: 1500 } }
-      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
-      - { ref: line, resource: order-line, data: { sales_order: $order, product: $product, qty: 2, unit_price_cents: 1500 } }
+      - { ref: order, resource: sales-order, as: sales, data: { tenant: $tenant, partner: $partner } }
+      - { ref: line, resource: order-line, data: { tenant: $tenant, sales_order: $order, product: $product, qty: 2, unit_price_cents: 1500 } }
     actions:
       - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
-      - { ref: receipt, call: create, resource: receipt, as: finance, data: { sales_order: $order, partner: $partner, amount_cents: 3000, payment_method: cash } }
+      - { ref: receipt, call: create, resource: receipt, as: finance, data: { tenant: $tenant, sales_order: $order, partner: $partner, amount_cents: 3000, payment_method: cash } }
       - { ref: complete, call: transition, resource: receipt, id: $receipt, action: complete, as: finance }
     asserts:
       - { on: order, path: received_cents, eq: 3000 }
@@ -54,9 +64,10 @@ scenarios:
     title: Partner 编码唯一约束 422
     weight: 2
     seed:
-      - { ref: p1, resource: partner, data: { name: 唯一甲, code: UQ-001 } }
+      - { ref: tenant, resource: tenant, data: { name: 唯一租户, code: UQ-T01 } }
+      - { ref: p1, resource: partner, data: { tenant: $tenant, name: 唯一甲, code: UQ-001 } }
     actions:
-      - { ref: dup, call: create, resource: partner, data: { name: 唯一乙, code: UQ-001 }, expect_error: true }
+      - { ref: dup, call: create, resource: partner, data: { tenant: $tenant, name: 唯一乙, code: UQ-001 }, expect_error: true }
     asserts:
       - { on: dup, http_error: 422 }
 
@@ -64,10 +75,11 @@ scenarios:
     title: document-flow 派生发货单（整单拷贝行）
     weight: 3
     seed:
-      - { ref: partner, resource: partner, data: { name: 派生经销商, code: DF-P02 } }
+      - { ref: tenant, resource: tenant, data: { name: 派生租户, code: DF-T02 } }
+      - { ref: partner, resource: partner, data: { tenant: $tenant, name: 派生经销商, code: DF-P02 } }
       - { ref: product, resource: product, data: { sku: DF-SKU2, name: 派生灯, unit_price_cents: 800 } }
-      - { ref: order, resource: sales-order, as: sales, data: { partner: $partner } }
-      - { ref: line, resource: order-line, data: { sales_order: $order, product: $product, qty: 4, unit_price_cents: 800 } }
+      - { ref: order, resource: sales-order, as: sales, data: { tenant: $tenant, partner: $partner } }
+      - { ref: line, resource: order-line, data: { tenant: $tenant, sales_order: $order, product: $product, qty: 4, unit_price_cents: 800 } }
     actions:
       - { ref: approve, call: transition, resource: sales-order, id: $order, action: approve, as: manager }
       - { ref: derive, call: derive, resource: sales-order, id: $order, action: ship_from_order, as: warehouse }

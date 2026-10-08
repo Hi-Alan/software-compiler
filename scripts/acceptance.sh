@@ -27,6 +27,12 @@
 #   scripts/acceptance.sh --frontend-only crm      # 只跑前端链路
 #   scripts/acceptance.sh --no-docker crm          # 强制用原生 php
 #   scripts/acceptance.sh --keep crm               # 保留临时产物目录(调试用)
+#   scripts/acceptance.sh --pipeline v2 crm        # 用 v2 pipeline 产物跑 acceptance
+#
+# 编译参数(透传给 scc compile,默认不传 = v1 pipeline + 默认 target):
+#   --pipeline v1|v2        编译管线(v2 产物由 templates/*.v2 渲染)
+#   --backend <name>        后端 target 名(v2 可选 laravel|laravel-cap)
+#   --frontend <name>       前端 target 名(v2 可选 vue-tdesign|vue-cap)
 #
 # 环境要求(缺失 → skipped + 退出码 2):
 #   后端  docker(默认,自动构建 scc-acceptance-php:8.4 镜像)
@@ -66,6 +72,13 @@ USE_DOCKER=""          # 空 = 自动(优先 docker);1 = 强制;0 = 强制不用
 KEEP=0
 CHECK_ENV=0
 SAMPLES=()
+
+# 编译参数:默认空 = v1 pipeline + 编译器默认 target(laravel/vue-tdesign)。
+# --pipeline/--backend/--frontend 透传给 scc compile,使原 PHP acceptance
+# 能在 v2 产物上执行(T12a 闸门:四套 target v2 产物实跑)。
+PIPELINE=""
+BE_TARGET=""
+FE_TARGET=""
 
 WORK=""
 SCC_BIN=""
@@ -133,6 +146,12 @@ while [ $# -gt 0 ]; do
     --docker)        USE_DOCKER=1 ;;
     --no-docker)     USE_DOCKER=0 ;;
     --keep)          KEEP=1 ;;
+    --pipeline)      [ $# -ge 2 ] || die "--pipeline 需要一个值(v1|v2)"
+                     PIPELINE="$2"; shift ;;
+    --backend)       [ $# -ge 2 ] || die "--backend 需要一个 target 名"
+                     BE_TARGET="$2"; shift ;;
+    --frontend)      [ $# -ge 2 ] || die "--frontend 需要一个 target 名"
+                     FE_TARGET="$2"; shift ;;
     -h|--help)       usage ;;
     -*)              die "未知参数: $1（--help 看用法）" ;;
     *)               SAMPLES+=("$1") ;;
@@ -214,14 +233,37 @@ fi
 
 # ---------------------------------------------------------------- 后端链路
 #
-# 链路:scc compile → 注入 acceptance → composer install
+# 链路:scc compile → 注入 acceptance → (v1) composer install
 #       → key:generate → migrate → php artisan test
+#       (v2) scripts/lib/v2-acceptance-prepare.sh(鉴权基建装配 + migrate)
+#       → php artisan test
+#
+# v2 产物需要 host-application 装配(SRA provider、Sanctum、api guard、
+# users.role 列、HasApiTokens)才能执行带鉴权的 acceptance——与
+# templates/laravel.v2/target.v2.yaml 的 runtime: prepare 同一套声明,
+# 见 scripts/lib/v2-acceptance-prepare.sh 头注的差异说明(迁移文件 vs tinker)。
 #
 # 数据库:生成骨架的 phpunit.xml 已固定 DB_CONNECTION=sqlite + :memory:,
 # 且注入的测试用 RefreshDatabase,所以 artisan test 不需要 MySQL。
 # `migrate --force` 仍要一个连接,这里显式用 SQLite 文件库跑
 # (AGENTS.md §7 记的「无 Docker 时用 SQLite」路径),避免为一个 migrate
 # 引入 MySQL 容器依赖——测试本身根本不用它。
+
+v2_backend_prepare() {
+  local be="$1" log="$2"
+  if [ "$RUNNER" = "docker" ]; then
+    docker run --rm \
+      --user "$(id -u):$(id -g)" \
+      -v "$ROOT:/src:ro" -v "$be:/app" -w /app \
+      -e HOME=/tmp \
+      -e COMPOSER_ALLOW_SUPERUSER=1 \
+      -e COMPOSER_MEMORY_LIMIT=-1 \
+      -e SRA_REPO_DIR=/src \
+      "$PHP_IMAGE" sh /src/scripts/lib/v2-acceptance-prepare.sh >"$log" 2>&1
+  else
+    ( cd "$be" && SRA_REPO_DIR="$ROOT" sh "$ROOT/scripts/lib/v2-acceptance-prepare.sh" ) >"$log" 2>&1
+  fi
+}
 
 run_backend() {
   local sample="$1"
@@ -237,7 +279,13 @@ run_backend() {
   fi
 
   # 输出目录在输入目录之外(validateOutputDir 会拒绝重叠/包含 cwd 的目录)。
-  if ! "$SCC_BIN" compile "examples/$sample" -o "$out" \
+  # 编译参数默认空(v1);--pipeline/--backend/--frontend 透传(v2 实跑闸门)。
+  # set -u 下空数组展开用 ${cargs[@]+...} 防御(macOS 自带 bash 3.2)。
+  local cargs=()
+  [ -n "$PIPELINE" ] && cargs+=(--pipeline "$PIPELINE")
+  [ -n "$BE_TARGET" ] && cargs+=(--backend "$BE_TARGET")
+  [ -n "$FE_TARGET" ] && cargs+=(--frontend "$FE_TARGET")
+  if ! "$SCC_BIN" compile "examples/$sample" -o "$out" ${cargs[@]+"${cargs[@]}"} \
        >"$WORK/$sample-compile.log" 2>&1; then
     bad "后端/$sample: scc compile 失败"
     show_log "$WORK/$sample-compile.log" 25
@@ -258,8 +306,16 @@ run_backend() {
        return ;;
   esac
 
-  log="$WORK/$sample-composer.log"
-  if backend_sh "$be" "$log" '
+  log="$WORK/$sample-prepare.log"
+  if [ "$PIPELINE" = "v2" ]; then
+    if v2_backend_prepare "$be" "$log"; then
+      ok "后端/$sample: v2 产物准备(鉴权基建装配 + migrate)"
+    else
+      bad "后端/$sample: v2 产物准备失败"
+      show_log "$log" 30
+      return
+    fi
+  elif backend_sh "$be" "$log" '
       [ -f .env ] || cp .env.example .env
       composer install --no-interaction --prefer-dist --no-progress
     '; then
@@ -270,22 +326,24 @@ run_backend() {
     return
   fi
 
-  # key:generate + migrate。DB 显式走 SQLite 文件库,migrate 不依赖 MySQL。
-  log="$WORK/$sample-migrate.log"
-  if backend_sh "$be" "$log" '
-      DB_CONNECTION=sqlite
-      export DB_CONNECTION
-      DB_DATABASE=database/database.sqlite
-      export DB_DATABASE
-      touch database/database.sqlite
-      php artisan key:generate --force
-      php artisan migrate --force
-    '; then
-    ok "后端/$sample: key:generate + migrate (SQLite)"
-  else
-    bad "后端/$sample: key:generate / migrate 失败"
-    show_log "$log" 30
-    return
+  if [ "$PIPELINE" != "v2" ]; then
+    # key:generate + migrate。DB 显式走 SQLite 文件库,migrate 不依赖 MySQL。
+    log="$WORK/$sample-migrate.log"
+    if backend_sh "$be" "$log" '
+        DB_CONNECTION=sqlite
+        export DB_CONNECTION
+        DB_DATABASE=database/database.sqlite
+        export DB_DATABASE
+        touch database/database.sqlite
+        php artisan key:generate --force
+        php artisan migrate --force
+      '; then
+      ok "后端/$sample: key:generate + migrate (SQLite)"
+    else
+      bad "后端/$sample: key:generate / migrate 失败"
+      show_log "$log" 30
+      return
+    fi
   fi
 
   log="$WORK/$sample-test.log"
@@ -320,7 +378,11 @@ run_frontend() {
       skipped "前端/$sample: 无 go 工具链且无产物,无法编译 scc → 装 Go 1.26+ 后重跑"
       return
     fi
-    if ! "$SCC_BIN" compile "examples/$sample" -o "$out" \
+    local fcargs=()
+    [ -n "$PIPELINE" ] && fcargs+=(--pipeline "$PIPELINE")
+    [ -n "$BE_TARGET" ] && fcargs+=(--backend "$BE_TARGET")
+    [ -n "$FE_TARGET" ] && fcargs+=(--frontend "$FE_TARGET")
+    if ! "$SCC_BIN" compile "examples/$sample" -o "$out" ${fcargs[@]+"${fcargs[@]}"} \
          >>"$WORK/$sample-compile.log" 2>&1; then
       bad "前端/$sample: scc compile 失败"
       show_log "$WORK/$sample-compile.log" 25

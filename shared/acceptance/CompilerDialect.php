@@ -146,6 +146,7 @@ trait CompilerDialect
     protected function specResourcePath(string $resource): string
     {
         static $map = [
+            'tenant' => 'tenants',
             'partner' => 'partners',
             'linkman' => 'linkmans',
             'product-category' => 'product_categories',
