@@ -65,6 +65,13 @@ var codeTable = []CodeDef{
 	// Source: internal/expression/expression.go, internal/bir/validate.go.
 	{Code: "EXPR-TYPE-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "CEL environment or result type does not match the declared type", Status: StatusActive},
 	{Code: "EXPR-REF-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "expression references an undeclared symbol", Status: StatusActive},
+	// EXPR-PROJ-001 is raised when a CEL expression cannot be projected through
+	// every layer (here: metric expression → SQL), so the construct is rejected
+	// outright. RFC-0018 owner ruling: the CEL expression surface is the sole
+	// expressive outlet, and pending CEL→SQL (S7a) a declaration must fail
+	// loudly instead of degrading silently. Severity is error, overriding the
+	// spec's informative note for this scenario; see reports/S4-B.md.
+	{Code: "EXPR-PROJ-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "expression cannot be projected through all layers: the construct is rejected rather than degraded (CEL→SQL compiler pending, S7a)", Status: StatusActive},
 
 	// ---- Patterns --------------------------------------------------------
 	// Source: patterns/registry/*.yaml `diagnostics:` blocks, which are the
@@ -101,11 +108,46 @@ var codeTable = []CodeDef{
 	{Code: "PAT-INV-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter tier exceeds level 1", Status: StatusActive},
 	{Code: "PAT-PERM-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "permission claim is not expressible (deny/revoke/except, or org-scope tightening)", Status: StatusActive},
 
-	// reporting Pattern. This is the landing segment for sc-mini's MET-*
-	// family; see docs/planning/integrate-sc-mini/code-mapping.md.
-	{Code: "PAT-RPT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric name is empty or its expression references undefined BIR symbols", Status: StatusActive},
-	{Code: "PAT-RPT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension is empty or its entity_field is absent from the host entity", Status: StatusActive},
-	{Code: "PAT-RPT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric or filter uses an unsupported aggregation or operator", Status: StatusActive},
+	// reporting Pattern (RFC-0018). Landing segment for sc-mini's MET-* family;
+	// the per-code mapping is docs/planning/integrate-sc-mini/code-mapping.md
+	// §4.9 (updated by RFC-0018 §9: MET-001..007 → 020..026 as a family,
+	// MET-017/018 → 018/019). The metric vocabulary is closed: aggs
+	// (count/count_distinct/sum/avg/median/min/max) and filter ops; spelling
+	// lives on the target's storage vocabulary, not the pattern.
+	{Code: "PAT-RPT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric.field does not resolve to a field on the host entity (sc-mini MET-013)", Status: StatusActive},
+	{Code: "PAT-RPT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension grouping cannot be resolved: field absent from the host, via+bucket combined, via is not a host reference, via chain never lands, or via depth exceeds 4 (sc-mini MET-021)", Status: StatusActive},
+	{Code: "PAT-RPT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric agg is outside the closed aggregate set, or a metric declares both the agg/field and expression forms (sc-mini MET-011)", Status: StatusActive},
+	{Code: "PAT-RPT-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric name does not match the identifier form (sc-mini MET-008)", Status: StatusActive},
+	{Code: "PAT-RPT-005", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric name is duplicated (sc-mini MET-009)", Status: StatusActive},
+	// PAT-RPT-006 (sc-mini MET-010, metric.entity not a declared entity) is
+	// unreachable under RFC-0018: the per-metric entity param is deleted and
+	// metrics declare on their host. Reserved so the mapped number is kept.
+	{Code: "PAT-RPT-006", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric.entity is not a declared entity (unreachable: RFC-0018 removed the entity param; metrics declare on their host)", Status: StatusReserved},
+	{Code: "PAT-RPT-007", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "aggregating metric declares no field, or count names a field (sc-mini MET-012)", Status: StatusActive},
+	{Code: "PAT-RPT-008", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metric date_field does not resolve to a date/datetime field (sc-mini MET-014)", Status: StatusActive},
+	{Code: "PAT-RPT-009", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "count_distinct is only meaningful on reference or enum fields (sc-mini MET-015)", Status: StatusActive},
+	{Code: "PAT-RPT-010", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "sum/avg/median require a numeric field (sc-mini MET-016)", Status: StatusActive},
+	{Code: "PAT-RPT-011", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter declaration is invalid: metric.filter op outside the allowed subset (ref_is_sentinel excluded), field not resolvable, or values missing; same shape for the request-side reporting filters (sc-mini MET-019)", Status: StatusActive},
+	{Code: "PAT-RPT-012", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension or breakdown name does not match the identifier form or duplicates another (sc-mini MET-020)", Status: StatusActive},
+	{Code: "PAT-RPT-013", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension.bucket is outside the closed set day|week|month|quarter|year or used on a non-temporal field (sc-mini MET-022)", Status: StatusActive},
+	{Code: "PAT-RPT-014", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "breakdown.metric is not declared in the host's metrics (sc-mini MET-023)", Status: StatusActive},
+	{Code: "PAT-RPT-015", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "breakdown.group_by is not declared in the host's dimensions (sc-mini MET-024)", Status: StatusActive},
+	// PAT-RPT-016 (sc-mini MET-025, breakdown across entities) is unreachable
+	// under RFC-0018: metric, dimension, and breakdown share one declaration
+	// site, so the condition is constructed away. Reserved, number not reused.
+	{Code: "PAT-RPT-016", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a breakdown's dimension and metric are declared on different entities (unreachable: RFC-0018 shares one declaration site per host)", Status: StatusReserved},
+	{Code: "PAT-RPT-017", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "dimension groups a field whose type is neither enum nor boolean and declares no via or bucket (sc-mini MET-026)", Status: StatusActive},
+	{Code: "PAT-RPT-018", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range.offset is declared on period all, which has no edge to shift (sc-mini MET-017, re-judged mappable by RFC-0018)", Status: StatusActive},
+	{Code: "PAT-RPT-019", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "kind rolling is combined with range.offset; a rolling window is anchored to today (sc-mini MET-018, re-judged mappable by RFC-0018)", Status: StatusActive},
+	{Code: "PAT-RPT-020", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range.name does not match the identifier form (sc-mini MET-003)", Status: StatusActive},
+	{Code: "PAT-RPT-021", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range name is duplicated (sc-mini MET-004)", Status: StatusActive},
+	{Code: "PAT-RPT-022", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "metrics are declared but ranges are empty (sc-mini MET-001)", Status: StatusActive},
+	{Code: "PAT-RPT-023", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "ranges are declared but metrics are empty (sc-mini MET-002)", Status: StatusActive},
+	{Code: "PAT-RPT-024", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range.period is outside the closed set day|week|month|year|all (sc-mini MET-005)", Status: StatusActive},
+	{Code: "PAT-RPT-025", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range.kind is not one of calendar|rolling (sc-mini MET-006)", Status: StatusActive},
+	{Code: "PAT-RPT-026", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "rolling range declares a missing or non-positive window_days (sc-mini MET-007)", Status: StatusActive},
+	{Code: "PAT-RPT-027", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "ranges sharing a name across hosts disagree on kind, period, window_days, or offset (new check, RFC-0018 §5.2)", Status: StatusActive},
+	{Code: "PAT-RPT-028", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "L1 authorization pruning: a reporting aggregate or grouping field is not readable at DP layer 1, so the metric cannot be projected (new check, RFC-0018 §10)", Status: StatusReserved},
 	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusActive},
 
 	// search Pattern.

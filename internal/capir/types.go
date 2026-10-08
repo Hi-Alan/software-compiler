@@ -46,26 +46,26 @@ type EntityCapabilities struct {
 	SortField     string `yaml:"sort_field,omitempty"`     // default sort_order
 	AllowInactive bool   `yaml:"allow_inactive,omitempty"` // may reference inactive rows
 	// NEW: lookup param extras (registry L65-92).
-	Filter      string `yaml:"filter,omitempty"`         // tier-1 candidate set expression | null
-	DisplayI18n bool   `yaml:"display_i18n,omitempty"`   // display_field is localized_string type
-	CodeField   string `yaml:"code_field,omitempty"`     // stable Kernel key field | null
+	Filter      string `yaml:"filter,omitempty"`       // tier-1 candidate set expression | null
+	DisplayI18n bool   `yaml:"display_i18n,omitempty"` // display_field is localized_string type
+	CodeField   string `yaml:"code_field,omitempty"`   // stable Kernel key field | null
 	// Tree pattern (SelfRefHost) metadata. A host that carries the self-tree
 	// hierarchy declares RootMode (forest|single_root), a self-referential set
 	// of self_tree child collections (children), an on_delete_children policy
 	// for intermediate nodes (restrict|cascade|reparent), and the modeler's
 	// max_depth choice (nil = run-time enforced / unbounded). Order is free.
-	HasTree          bool   `yaml:"hierarchy_role,omitempty"`              // "tree"
-	RootMode         string `yaml:"root_mode,omitempty"`                   // forest|single_root
-	ChildrenRelation string `yaml:"children_relation,omitempty"`           // single self-tree child collection name
-	OnDeleteChildren string `yaml:"on_delete_children,omitempty"`          // restrict|cascade|reparent
-	MaxDepth         *int64 `yaml:"max_depth,omitempty"`                   // nil = unbounded / run-time enforced
-	SiblingOrderField string `yaml:"sibling_order_field,omitempty"`        // required to reorder siblings
+	HasTree           bool   `yaml:"hierarchy_role,omitempty"`      // "tree"
+	RootMode          string `yaml:"root_mode,omitempty"`           // forest|single_root
+	ChildrenRelation  string `yaml:"children_relation,omitempty"`   // single self-tree child collection name
+	OnDeleteChildren  string `yaml:"on_delete_children,omitempty"`  // restrict|cascade|reparent
+	MaxDepth          *int64 `yaml:"max_depth,omitempty"`           // nil = unbounded / run-time enforced
+	SiblingOrderField string `yaml:"sibling_order_field,omitempty"` // required to reorder siblings
 	// QueryIntents are the per-host tree traversal intents the Target MUST
 	// implement (list_roots / list_children / subtree). ValidationKinds are the
 	// runtime data checks this host's edges must reject (acyclic / not_self_parent
 	// / not_descendant_parent / root_mode); compile-time only projects intent.
-	QueryIntents      []string `yaml:"query_intents,omitempty"`
-	ValidationKinds   []string `yaml:"validations,omitempty"`
+	QueryIntents    []string `yaml:"query_intents,omitempty"`
+	ValidationKinds []string `yaml:"validations,omitempty"`
 
 	// Structural-family behavior surface (Pattern crud-behaviors). These settle
 	// cross-cutting concerns that every structural pattern (crud/lookup/tree)
@@ -77,16 +77,16 @@ type EntityCapabilities struct {
 	//     interaction phase).
 	//   - SystemFields records where created_at/updated_at/created_by/updated_by
 	//     come from so source attribution is single-sourced.
-		DeleteSemantics    string `yaml:"delete_semantics,omitempty"`         // hard_delete | soft_delete
-		OptimisticLock     bool   `yaml:"optimistic_lock,omitempty"`          // gate update with version compare
-		OptimisticLockField string `yaml:"optimistic_lock_field,omitempty"`  // version field name backend compares on update
-		SystemFields       []string `yaml:"system_fields,omitempty"`          // created_at|updated_at|created_by|updated_by
+	DeleteSemantics     string   `yaml:"delete_semantics,omitempty"`      // hard_delete | soft_delete
+	OptimisticLock      bool     `yaml:"optimistic_lock,omitempty"`       // gate update with version compare
+	OptimisticLockField string   `yaml:"optimistic_lock_field,omitempty"` // version field name backend compares on update
+	SystemFields        []string `yaml:"system_fields,omitempty"`         // created_at|updated_at|created_by|updated_by
 
 	// Notification capabilities: subscription slots, event vocabulary, auto-subscribe, and rules.
 	// Watching/receiving does NOT grant visibility (collaboration/audit axis).
 	Notification *NotificationCapabilities `yaml:"notification,omitempty"`
-	AuditLog     *AuditLogCapabilities   `yaml:"audit_log,omitempty"`
-	Approval     *ApprovalCapabilities   `yaml:"approval,omitempty"`    // approval pattern extended params (bypass_to, steps, exclude_initiator)
+	AuditLog     *AuditLogCapabilities     `yaml:"audit_log,omitempty"`
+	Approval     *ApprovalCapabilities     `yaml:"approval,omitempty"` // approval pattern extended params (bypass_to, steps, exclude_initiator)
 	ImportExport *ImportExportCapabilities `yaml:"import_export,omitempty"`
 
 	// Sequence capabilities for numbering configuration on the host entity.
@@ -100,11 +100,11 @@ type EntityCapabilities struct {
 	// note), which is what every target declares. A future pattern that projects
 	// a declared cap overrides the target default (S3c: DP L3 records the
 	// effective value).
-	Paginated            bool              `yaml:"paginated,omitempty"`
-	CursorSupport        bool              `yaml:"cursor_support,omitempty"`       // true when mode=cursor
-	StableSortColumn     string            `yaml:"stable_sort_column,omitempty"`  // required for cursor mode
-	DefaultPageSize      int64             `yaml:"default_page_size,omitempty"`   // zero = target default (crud baseline 20)
-	MaxPageSize          int64             `yaml:"max_page_size,omitempty"`       // zero = target default (crud baseline 100)
+	Paginated                   bool              `yaml:"paginated,omitempty"`
+	CursorSupport               bool              `yaml:"cursor_support,omitempty"`     // true when mode=cursor
+	StableSortColumn            string            `yaml:"stable_sort_column,omitempty"` // required for cursor mode
+	DefaultPageSize             int64             `yaml:"default_page_size,omitempty"`  // zero = target default (crud baseline 20)
+	MaxPageSize                 int64             `yaml:"max_page_size,omitempty"`      // zero = target default (crud baseline 100)
 	PerContextPageSizeOverrides map[string]string `yaml:"per_context_page_size_overrides,omitempty"`
 
 	// Validatable gate: host declares data-validation rules via the validation pattern.
@@ -226,6 +226,7 @@ type MultiCompanyCapabilities struct {
 	SharedDefinition    bool     `yaml:"shared_definition,omitempty"`
 	CrossPartition      string   `yaml:"cross_partition,omitempty"`
 }
+
 // BypassCap describes the bypass target: where the host record goes when
 // the approval's `when` predicate is false (audit-report §二 "bypass_to").
 type BypassCap struct {
@@ -236,7 +237,7 @@ type BypassCap struct {
 // ApproverRefCap encodes a single approver reference from registry YAML:
 // kind="role" → role name, or kind="user_field" → record field path.
 type ApproverRefCap struct {
-	Kind  string `yaml:"kind" json:"kind"`     // "role" | "user_field"
+	Kind  string `yaml:"kind" json:"kind"` // "role" | "user_field"
 	Role  string `yaml:"role,omitempty" json:"role,omitempty"`
 	Field string `yaml:"field,omitempty" json:"field,omitempty"`
 }
@@ -244,9 +245,9 @@ type ApproverRefCap struct {
 // StepCap mirrors an approval.steps[] entry from the registry: a numbered step
 // with exactly one approver and an optional per-step skip pre-condition.
 type StepCap struct {
-	StepNumber int              `yaml:"step_number" json:"step_number"`
-	Approver   *ApproverRefCap  `yaml:"approver" json:"approver"`
-	SkipWhen   string           `yaml:"skip_when,omitempty" json:"skip_when,omitempty"`
+	StepNumber int             `yaml:"step_number" json:"step_number"`
+	Approver   *ApproverRefCap `yaml:"approver" json:"approver"`
+	SkipWhen   string          `yaml:"skip_when,omitempty" json:"skip_when,omitempty"`
 }
 
 // ApprovalCapabilities is the CapIR projection for the approval pattern's
@@ -254,12 +255,12 @@ type StepCap struct {
 // FreezeRules (Phase 4-P3) records state → frozen-field sets from the cross-
 // pattern conjoin of freeze_on_submit=true with lifecycle.field_rules.
 type ApprovalCapabilities struct {
-	BypassTo             *BypassCap            `yaml:"bypass_to,omitempty" json:"bypass_to,omitempty"`
-	Steps                []StepCap             `yaml:"steps,omitempty" json:"steps,omitempty"`
-	ExcludeInitiator     bool                  `yaml:"exclude_initiator,omitempty" json:"exclude_initiator,omitempty"`
-	When                 string                `yaml:"when,omitempty" json:"when,omitempty"`           // CEL expression
-	FreezeRules          map[string][]string   `yaml:"freeze_rules,omitempty" json:"freeze_rules,omitempty"` // state → frozen field names (P4-3: freeze_on_submit & lifecycle.field_rules conjoin)
-	CandidateRoleNames   []string              `yaml:"candidate_roles,omitempty" json:"candidate_roles,omitempty"` // NEW — resolved approver→candidates from approval.Expand (may_approve first operand)
+	BypassTo           *BypassCap          `yaml:"bypass_to,omitempty" json:"bypass_to,omitempty"`
+	Steps              []StepCap           `yaml:"steps,omitempty" json:"steps,omitempty"`
+	ExcludeInitiator   bool                `yaml:"exclude_initiator,omitempty" json:"exclude_initiator,omitempty"`
+	When               string              `yaml:"when,omitempty" json:"when,omitempty"`                       // CEL expression
+	FreezeRules        map[string][]string `yaml:"freeze_rules,omitempty" json:"freeze_rules,omitempty"`       // state → frozen field names (P4-3: freeze_on_submit & lifecycle.field_rules conjoin)
+	CandidateRoleNames []string            `yaml:"candidate_roles,omitempty" json:"candidate_roles,omitempty"` // NEW — resolved approver→candidates from approval.Expand (may_approve first operand)
 
 	// NEW — lifecycle binding actions (registry L470-479 schema_extensions)
 	EntryAction  string `yaml:"entry_action,omitempty" json:"entry_action,omitempty"`
@@ -269,64 +270,124 @@ type ApprovalCapabilities struct {
 	PendingState string `yaml:"pending_state,omitempty" json:"pending_state,omitempty"`
 }
 
-// ReportCapabilities holds reporting/analytics query definitions for a host entity.
+// ReportCapabilities is the reporting pattern's projection onto a host
+// entity (RFC-0018): metrics (aggregations over closed-set aggs), the named
+// time ranges every metric is evaluated against, the grouping dimensions and
+// the breakdowns that reference one metric and one dimension by name. The
+// request-side surface (filters / sort_fields / max_page_size) is carried
+// verbatim until DP L3 grows a reporting consumer (00-decisions §4).
 type ReportCapabilities struct {
-	HasReportingQueries bool             `yaml:"reporting_queries,omitempty"` // true when metrics[] is non-empty
-	Metrics             []MetricCap      `yaml:"metrics,omitempty"`           // queryable aggregation metrics
-	Dimensions          []DimensionCap   `yaml:"dimensions,omitempty"`        // grouping axes
-	Filters             []FilterCap      `yaml:"filters,omitempty"`           // WHERE/HAVING predicates
-	MaxPageSize         int64            `yaml:"max_page_size,omitempty"`     // safety ceiling for results
-	SortFields          []string         `yaml:"sort_fields,omitempty"`       // fields allowed in ORDER BY
+	Metrics    []MetricCap    `yaml:"metrics,omitempty"`    // aggregations
+	Ranges     []RangeCap     `yaml:"ranges,omitempty"`     // named time windows
+	Dimensions []DimensionCap `yaml:"dimensions,omitempty"` // grouping axes
+	Breakdowns []BreakdownCap `yaml:"breakdowns,omitempty"` // metric × dimension references
+
+	Filters     []FilterCap `yaml:"filters,omitempty"`       // request-side predicates (L3, pending)
+	SortFields  []string    `yaml:"sort_fields,omitempty"`   // request-side ORDER BY whitelist (L3, pending)
+	MaxPageSize int64       `yaml:"max_page_size,omitempty"` // request-side ceiling (L3, pending)
 }
 
-// MetricCap declares one queryable aggregation metric on a host entity.
+// MetricCap declares one aggregation on the host entity (RFC-0018 §4). Agg
+// is the closed set count|count_distinct|sum|avg|median|min|max; count must
+// not name a field, every other agg requires one. Expression is the CEL
+// form, mutually exclusive with agg/field — pending the CEL→SQL projector
+// (S7a) a declared expression is a compile-time error (EXPR-PROJ-001), never
+// a silent fallback.
 type MetricCap struct {
-	Name        string `yaml:"name"`               // unique metric identifier (e.g. "sum_revenue")
-	EntityField string `yaml:"entity_field,omitempty"` // shortcut field name if using single-field SUM
-	Expression  string `yaml:"expression"`         // DSL expression (e.g. "SUM(line_item.quantity * line_unit_price)")
+	Name      string `yaml:"name"`                 // ^[a-z][a-z0-9_]*$, unique per host
+	Label     string `yaml:"label,omitempty"`      // presentation label, carried to L4 Cell.Label
+	Agg       string `yaml:"agg,omitempty"`        // closed-set aggregation
+	Field     string `yaml:"field,omitempty"`      // subject field; count leaves it empty
+	DateField string `yaml:"date_field,omitempty"` // window anchor; empty = created_at
+	Unit      string `yaml:"unit,omitempty"`       // opaque result label, no conversion semantics
+	// Filter is the measure's scope (WHERE-level, rides the metric), a
+	// conjunction of closed-set predicates. Not the L3 request filter.
+	Filter []MetricFilterCap `yaml:"filter,omitempty"`
+	// Expression is the CEL metric form; empty unless declared.
+	Expression string `yaml:"expression,omitempty"`
 }
 
-// DimensionCap declares one queryable grouping axis on a host entity.
+// MetricFilterCap is one scope predicate of a metric's filter conjunction.
+type MetricFilterCap struct {
+	Field  string   `yaml:"field"`
+	Op     string   `yaml:"op"` // closed subset, ref_is_sentinel excluded
+	Values []string `yaml:"values,omitempty"`
+}
+
+// RangeCap declares one named time window (RFC-0018 §5). Kind is
+// calendar|rolling (calendar when empty); Period the closed set
+// day|week|month|year|all; WindowDays is rolling-only and must be positive;
+// Offset shifts the whole window by whole periods, calendar only. Cross-host
+// same-name ranges must be field-identical (PAT-RPT-027).
+type RangeCap struct {
+	Name       string `yaml:"name"`
+	Label      string `yaml:"label,omitempty"`
+	Kind       string `yaml:"kind,omitempty"`        // "" = calendar
+	Period     string `yaml:"period"`                // day|week|month|year|all
+	WindowDays int64  `yaml:"window_days,omitempty"` // rolling only, > 0
+	Offset     int    `yaml:"offset,omitempty"`      // calendar + period != all only
+}
+
+// DimensionCap declares one grouping axis on the host entity (RFC-0018 §6).
+// The three modes are mutually exclusive: an own field (enum, plus boolean)
+// with a declaration-time closed set, a bucket over a temporal field, or a
+// via chain of many-to-one reference hops (depth ≤ 4) ending in an
+// enum/boolean/reference field. data_type is deliberately absent — the
+// grouping behavior derives from the field type.
 type DimensionCap struct {
-	Name        string `yaml:"name"`               // dimension identifier (e.g. "region", "order_month")
-	EntityField string `yaml:"entity_field"`       // BIR-declared field on which this dimension is based
-	DataType    string `yaml:"data_type"`          // date|enum|text|numeric (render-time hint)
+	Name   string `yaml:"name"`
+	Label  string `yaml:"label,omitempty"`
+	Field  string `yaml:"field"`
+	Via    string `yaml:"via,omitempty"`    // one hop or a dotted chain (ViaChain semantics)
+	Bucket string `yaml:"bucket,omitempty"` // day|week|month|quarter|year
 }
 
-// FilterCap declares one queryable filter predicate on a host entity.
+// BreakdownCap references one metric and one dimension, both declared on the
+// same host (RFC-0018 §7). It restates no aggregation and no grouping —
+// that single-sourcing is what makes "card number ≠ table number" a
+// compile-time error class.
+type BreakdownCap struct {
+	Name    string `yaml:"name"`
+	Label   string `yaml:"label,omitempty"`
+	Metric  string `yaml:"metric"`
+	GroupBy string `yaml:"group_by"`
+}
+
+// FilterCap declares one request-side filter predicate on a host entity.
+// HAVING-style aggregated filters are deliberately absent: filtering on an
+// aggregate result belongs to the analysis track (S7a) or a Declared Service,
+// not to this pattern (RFC-0018 §8 item 2).
 type FilterCap struct {
-	Field      string `yaml:"field"`            // BIR-declared or dimension entity_field to filter on
-	Operator   string `yaml:"operator"`         // eq|neq|gt|lt|gte|lte|in
-	Expression string `yaml:"expression,omitempty"` // DSL expression for HAVING-style filters
+	Field    string `yaml:"field"`    // BIR-declared field on the host
+	Operator string `yaml:"operator"` // eq|neq|gt|lt|gte|lte|in
 }
 
 // WebhookCap describes a single webhook endpoint configuration on an entity.
 type WebhookCap struct {
-	Path              string               `yaml:"path"`                    // e.g. /entities/webhooks
-	DeliveryMethod    string               `yaml:"delivery_method"`         // POST
-	EventVersion      string               `yaml:"event_version"`           // e.g. v1.0.0
-	HMACAlgorithm     string               `yaml:"hmac_algorithm"`          // e.g. HMAC-SHA256
-	URLMaxLength      int64                `yaml:"url_max_length"`          // max endpoint URL length
-	DeliveryStrategy  DeliveryStrategyCap   `yaml:"delivery_strategy"`       // retry/backoff config
-	DeadLetterQueue   *WebhookDeadLetterQueue `yaml:"dead_letter_queue,omitempty"` // nil = disabled
+	Path             string                  `yaml:"path"`                        // e.g. /entities/webhooks
+	DeliveryMethod   string                  `yaml:"delivery_method"`             // POST
+	EventVersion     string                  `yaml:"event_version"`               // e.g. v1.0.0
+	HMACAlgorithm    string                  `yaml:"hmac_algorithm"`              // e.g. HMAC-SHA256
+	URLMaxLength     int64                   `yaml:"url_max_length"`              // max endpoint URL length
+	DeliveryStrategy DeliveryStrategyCap     `yaml:"delivery_strategy"`           // retry/backoff config
+	DeadLetterQueue  *WebhookDeadLetterQueue `yaml:"dead_letter_queue,omitempty"` // nil = disabled
 }
 
 // DeliveryStrategyCap holds retry and backoff parameters for webhook deliveries.
 type DeliveryStrategyCap struct {
-	MaxRetries        int32  `yaml:"max_retries"`              // max delivery attempts (0..100)
-	BackoffStrategy   string `yaml:"backoff_strategy"`         // exponential|fixed|none
-	BaseIntervalSeconds int32 `yaml:"base_interval_seconds"`   // seconds, defaults to 1
-	MaxIntervalSeconds  int32 `yaml:"max_interval_seconds"`    // seconds, defaults to 60
-	TimeoutSeconds    int32  `yaml:"timeout_seconds"`          // request timeout, defaults to 5
+	MaxRetries          int32  `yaml:"max_retries"`           // max delivery attempts (0..100)
+	BackoffStrategy     string `yaml:"backoff_strategy"`      // exponential|fixed|none
+	BaseIntervalSeconds int32  `yaml:"base_interval_seconds"` // seconds, defaults to 1
+	MaxIntervalSeconds  int32  `yaml:"max_interval_seconds"`  // seconds, defaults to 60
+	TimeoutSeconds      int32  `yaml:"timeout_seconds"`       // request timeout, defaults to 5
 }
 
 // WebhookDeadLetterQueue describes the DLQ for failed webhook deliveries.
 type WebhookDeadLetterQueue struct {
-	Enabled         bool  `yaml:"enabled"`
-	RetentionDays   int64 `yaml:"retention_days"`            // days to retain dead-letter entries
-	MaxEntriesPerHost int64 `yaml:"max_entries_per_host"`     // per-host cap
+	Enabled           bool  `yaml:"enabled"`
+	RetentionDays     int64 `yaml:"retention_days"`       // days to retain dead-letter entries
+	MaxEntriesPerHost int64 `yaml:"max_entries_per_host"` // per-host cap
 }
-
 
 // HasSemanticContent reports whether expansion produced a capability beyond
 // entity/pattern provenance. Provenance alone does not create a CapIR entity,
@@ -391,14 +452,14 @@ type LifecycleStateFieldRules struct {
 
 // Lifecycle is a single-field state machine.
 type Lifecycle struct {
-	Field         string                                 `yaml:"field"`
-	States        []string                               `yaml:"states"`
-	Initial       string                                 `yaml:"initial"`
-	Transitions   []Transition                           `yaml:"transitions"`
-	TerminalState bool                                   `yaml:"terminal_state,omitempty"` // true when any terminal states declared (G2-9 terminal CRUD deny)
-	TerminalStates []string                              `yaml:"terminal_states,omitempty"` // terminal state names from params.terminal
-	FieldRules    map[string]LifecycleStateFieldRules    `yaml:"field_rules,omitempty"`     // state → {editable, required}
-	Source        *trace.SourceRef                       `yaml:"source,omitempty"`
+	Field          string                              `yaml:"field"`
+	States         []string                            `yaml:"states"`
+	Initial        string                              `yaml:"initial"`
+	Transitions    []Transition                        `yaml:"transitions"`
+	TerminalState  bool                                `yaml:"terminal_state,omitempty"`  // true when any terminal states declared (G2-9 terminal CRUD deny)
+	TerminalStates []string                            `yaml:"terminal_states,omitempty"` // terminal state names from params.terminal
+	FieldRules     map[string]LifecycleStateFieldRules `yaml:"field_rules,omitempty"`     // state → {editable, required}
+	Source         *trace.SourceRef                    `yaml:"source,omitempty"`
 }
 
 // PermissionPolicy contains the Level 2 object and record grant axes.
@@ -409,7 +470,7 @@ type PermissionPolicy struct {
 	Source           *trace.SourceRef `yaml:"source,omitempty" json:"source,omitempty"`
 
 	// NEW: ownership param extras (registry L28-44).
-	RequiredOwner   bool   `yaml:"required_owner,omitempty" json:"required_owner,omitempty"`    // default true (SF-06 axiom)
+	RequiredOwner   bool   `yaml:"required_owner,omitempty" json:"required_owner,omitempty"`     // default true (SF-06 axiom)
 	OwnershipTarget string `yaml:"ownership_target,omitempty" json:"ownership_target,omitempty"` // "User" | "Group", default "User"
 }
 
@@ -427,27 +488,27 @@ type ActionGrant struct {
 
 // MaskConfig defines degraded presentation for unauthorized readers.
 type MaskConfig struct {
-	Default string       `yaml:"default" json:"default"` // omit | null_mask | error
-	Rules   []MaskRule   `yaml:"rules,omitempty" json:"rules,omitempty"`
+	Default string     `yaml:"default" json:"default"` // omit | null_mask | error
+	Rules   []MaskRule `yaml:"rules,omitempty" json:"rules,omitempty"`
 }
 
 // MaskRule maps a role set to a masking strategy.
 type MaskRule struct {
-	Roles    []string        `yaml:"roles" json:"roles"`
-	Strategy string          `yaml:"strategy" json:"strategy"` // partial | full_placeholder
-	Reveal   *RevealConfig   `yaml:"reveal,omitempty" json:"reveal,omitempty"`
+	Roles    []string      `yaml:"roles" json:"roles"`
+	Strategy string        `yaml:"strategy" json:"strategy"` // partial | full_placeholder
+	Reveal   *RevealConfig `yaml:"reveal,omitempty" json:"reveal,omitempty"`
 }
 
 // RevealConfig controls partial reveal behavior for partial strategy.
 type RevealConfig struct {
-	Mode  string `yaml:"mode" json:"mode"`   // last_n | first_n | fixed_length
+	Mode  string `yaml:"mode" json:"mode"` // last_n | first_n | fixed_length
 	Count int    `yaml:"count" json:"count"`
 }
 
 // SearchableConfig controls search/filter permissions on a field.
 type SearchableConfig struct {
-	Exact string `yaml:"exact,omitempty" json:"exact,omitempty"`     // "false" | "inherit_readable" | role[] serialized
-	Fuzzy string `yaml:"fuzzy,omitempty" json:"fuzzy,omitempty"`     // same as exact
+	Exact string `yaml:"exact,omitempty" json:"exact,omitempty"` // "false" | "inherit_readable" | role[] serialized
+	Fuzzy string `yaml:"fuzzy,omitempty" json:"fuzzy,omitempty"` // same as exact
 }
 
 // StorageConfig declares physical storage intent (DDL codegen only).
@@ -459,7 +520,7 @@ type StorageConfig struct {
 
 // WhenOverride is a state-driven visibility override for field-level permissions.
 type WhenOverride struct {
-	States     []string `yaml:"states" json:"states"`       // lifecycle state names
+	States     []string `yaml:"states" json:"states"` // lifecycle state names
 	ReadableBy []string `yaml:"readable_by,omitempty" json:"readable_by,omitempty"`
 	WritableBy []string `yaml:"writable_by,omitempty" json:"writable_by,omitempty"`
 }
@@ -477,35 +538,35 @@ type FieldGrant struct {
 	Predicate  string   `yaml:"predicate,omitempty"`   // org-scope CEL-like predicate
 	Actions    []string `yaml:"actions,omitempty"`     // allowed actions (default: read)
 	Compose    string   `yaml:"compose,omitempty"`     // "monotone_or" for org-scope
-	ReadableBy []string `yaml:"readable_by,omitempty"`  // field-security grant fields
+	ReadableBy []string `yaml:"readable_by,omitempty"` // field-security grant fields
 	WritableBy []string `yaml:"writable_by,omitempty"` // field-security writable permissions (P0: G1-4a)
 
 	// NEW: multi-dimensional security dimensions (field-security.yaml L107+)
-	Mask            *MaskConfig       `yaml:"mask,omitempty"`           // P0: degraded presentation for unauthorized readers
-	Exportable      string            `yaml:"exportable,omitempty"`     // P0: "inherit_readable" | "false" | role[] serialized
-	Searchable      *SearchableConfig `yaml:"searchable,omitempty"`     // P1: search/filter permission controls
-	Storage         *StorageConfig    `yaml:"storage,omitempty"`        // P1: encrypt_at_rest, key_ref, classification
-	WhenOverrides   []WhenOverride    `yaml:"when,omitempty"`           // P3: state-driven visibility overrides
-	ProfileName     string            `yaml:"profile,omitempty"`        // P2: resolved profile name reference
+	Mask          *MaskConfig       `yaml:"mask,omitempty"`       // P0: degraded presentation for unauthorized readers
+	Exportable    string            `yaml:"exportable,omitempty"` // P0: "inherit_readable" | "false" | role[] serialized
+	Searchable    *SearchableConfig `yaml:"searchable,omitempty"` // P1: search/filter permission controls
+	Storage       *StorageConfig    `yaml:"storage,omitempty"`    // P1: encrypt_at_rest, key_ref, classification
+	WhenOverrides []WhenOverride    `yaml:"when,omitempty"`       // P3: state-driven visibility overrides
+	ProfileName   string            `yaml:"profile,omitempty"`    // P2: resolved profile name reference
 }
 
 // AssignmentCapabilities declares work assignment slots on the host entity.
 type AssignmentCapabilities struct {
-	Mode             string   `yaml:"mode" json:"mode"`                   // reassign_owner | assignee_field
-	Field            string   `yaml:"field" json:"field"`                 // assignee/owner field name
-	GroupField       string   `yaml:"group_field,omitempty" json:"group_field,omitempty"`
-	AllowGroup       bool     `yaml:"allow_group,omitempty" json:"allow_group,omitempty"`
-	Multiplicity     string   `yaml:"multiplicity" json:"multiplicity"`   // single | multi
-	Actions          []string `yaml:"actions,omitempty" json:"actions,omitempty"` // [assign, reassign, claim]
-	ClaimOwnCreated  string   `yaml:"claim_own_created,omitempty" json:"claim_own_created,omitempty"` // deny|allow|tenant
+	Mode            string   `yaml:"mode" json:"mode"`   // reassign_owner | assignee_field
+	Field           string   `yaml:"field" json:"field"` // assignee/owner field name
+	GroupField      string   `yaml:"group_field,omitempty" json:"group_field,omitempty"`
+	AllowGroup      bool     `yaml:"allow_group,omitempty" json:"allow_group,omitempty"`
+	Multiplicity    string   `yaml:"multiplicity" json:"multiplicity"`                               // single | multi
+	Actions         []string `yaml:"actions,omitempty" json:"actions,omitempty"`                     // [assign, reassign, claim]
+	ClaimOwnCreated string   `yaml:"claim_own_created,omitempty" json:"claim_own_created,omitempty"` // deny|allow|tenant
 }
 
 // NotificationCapabilities declares subscription slots and event-notification rules.
 // Watching or receiving grants no visibility — orthogonal to access control.
 type NotificationCapabilities struct {
-	Watch         bool              `yaml:"watch,omitempty"`
-	Events        []string          `yaml:"events,omitempty"`
-	AutoSubscribe []string          `yaml:"auto_subscribe,omitempty"`
+	Watch         bool               `yaml:"watch,omitempty"`
+	Events        []string           `yaml:"events,omitempty"`
+	AutoSubscribe []string           `yaml:"auto_subscribe,omitempty"`
 	Rules         []NotificationRule `yaml:"rules,omitempty"`
 
 	// BroadcastMode controls visibility semantics when role: recipients are used.
@@ -544,7 +605,7 @@ type AuditLogCapabilities struct {
 	// (vs maintaining a separate ApprovalRun table trail).
 	MergeApprovalEvents bool `yaml:"merge_approval_events,omitempty"`
 
- // IncludeActions are additional action names beyond standard CRUD to log.
+	// IncludeActions are additional action names beyond standard CRUD to log.
 	IncludeActions []string `yaml:"include_actions,omitempty"`
 
 	// MergedEvents is the union of canonical audit events plus cross-pattern
@@ -594,9 +655,9 @@ type RoleSoDPair struct {
 
 // StakeholderRoles defines one entry in the stakeholder role dictionary.
 type StakeholderRoles struct {
-	Code         string   `yaml:"code" json:"code"`
-	Cardinality  string   `yaml:"cardinality,omitempty" json:"cardinality,omitempty"`
-	Label        string   `yaml:"label,omitempty" json:"label,omitempty"`
+	Code        string `yaml:"code" json:"code"`
+	Cardinality string `yaml:"cardinality,omitempty" json:"cardinality,omitempty"`
+	Label       string `yaml:"label,omitempty" json:"label,omitempty"`
 }
 
 // StakeholderCapabilities is the CapIR projection for the stakeholder pattern.
@@ -698,13 +759,13 @@ type MenuCap struct {
 
 // PageCap is a frontend page shell intent. Column/field names are logical BIR names.
 type PageCap struct {
-	Kind        string   `yaml:"kind"`
-	Entity      string   `yaml:"entity"`
-	Label       string   `yaml:"label"`
-	Path        string   `yaml:"path"`
-	API         string   `yaml:"api"`
-	Search      string   `yaml:"search,omitempty"`
+	Kind         string   `yaml:"kind"`
+	Entity       string   `yaml:"entity"`
+	Label        string   `yaml:"label"`
+	Path         string   `yaml:"path"`
+	API          string   `yaml:"api"`
+	Search       string   `yaml:"search,omitempty"`
 	SearchFields []string `yaml:"search_fields,omitempty"`
-	ListColumns []string `yaml:"list_columns,omitempty"`
-	FormFields  []string `yaml:"form_fields,omitempty"`
+	ListColumns  []string `yaml:"list_columns,omitempty"`
+	FormFields   []string `yaml:"form_fields,omitempty"`
 }

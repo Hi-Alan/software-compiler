@@ -71,6 +71,13 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 		out.Entities = append(out.Entities, *capEntity)
 	}
 
+	// The cross-host same-name range consistency check (RFC-0018 §5.2,
+	// PAT-RPT-027): pure literal declarations, globally judgeable the moment
+	// every entity has expanded.
+	if err := checkReportingRanges(out); err != nil {
+		return nil, err
+	}
+
 	return out, nil
 }
 

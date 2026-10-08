@@ -207,9 +207,9 @@ func TestExpandEntity_CrudPlusLifecycle(t *testing.T) {
 	patterns := []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "approved", "rejected"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "approved", "rejected"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "approved", "action": "approve"},
 			},
@@ -404,13 +404,15 @@ func TestExpandEntity_MergesCapabilitiesFromMultiplePatterns(t *testing.T) {
 		{Name: "search", Params: map[string]any{
 			"filter_operators": []string{"eq", "neq"},
 		}},
-		// reporting takes its entity from the `host` param, not from the
-		// expansion context; without it the pattern yields an empty entity and
-		// the merge aborts with PAT-INV-001.
+		// reporting takes its entity from the expansion context (RFC-0018
+		// removed the `host` param); it needs at least one metric and one
+		// range or the declaration aborts with PAT-RPT-022.
 		{Name: "reporting", Params: map[string]any{
-			"host": "Invoice",
 			"metrics": []map[string]any{
-				{"name": "total", "entity_field": "amount", "expression": "SUM(amount)"},
+				{"name": "total", "agg": "sum", "field": "amount"},
+			},
+			"ranges": []map[string]any{
+				{"name": "this_month", "period": "month"},
 			},
 		}},
 	}
@@ -498,12 +500,12 @@ func TestExpandEntity_ValidationError(t *testing.T) {
 
 // Compile-time interface checks.
 var (
-	_ pattern.Pattern         = (*pattern.CrudPattern)(nil)
-	_ pattern.Pattern         = (*pattern.LifecyclePattern)(nil)
-	_ pattern.Requirer        = (*pattern.ApprovalPattern)(nil)
+	_ pattern.Pattern             = (*pattern.CrudPattern)(nil)
+	_ pattern.Pattern             = (*pattern.LifecyclePattern)(nil)
+	_ pattern.Requirer            = (*pattern.ApprovalPattern)(nil)
 	_ pattern.InteractionProvider = (*pattern.LifecyclePattern)(nil)
 	_ pattern.InteractionProvider = (*pattern.CrudBehaviorsPattern)(nil)
-	_ capir.EntityCapabilities = capir.EntityCapabilities{}
+	_ capir.EntityCapabilities    = capir.EntityCapabilities{}
 )
 
 func TestRegistry_IsKnown_emptyRegistry(t *testing.T) {
@@ -529,9 +531,9 @@ func TestExpandEntity_PatternExpansion_FailureDoesNotProduceNilEndSteps(t *testi
 	// Try lifecycle with wrong field type - should get a validation error.
 	patterns := []pattern.PatternRef{
 		{Name: "lifecycle", Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"a", "b"},
-			"initial":    "a",
+			"field":   "state",
+			"states":  []string{"a", "b"},
+			"initial": "a",
 			"transitions": []map[string]any{
 				{"from": "a", "to": "b", "action": "go"},
 			},
@@ -599,9 +601,9 @@ func TestRegistry_LifecycleMergingProducesStateInfo(t *testing.T) {
 	)
 	patterns := []pattern.PatternRef{
 		{Name: "lifecycle", Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "shipped", "delivered"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "shipped", "delivered"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "shipped", "action": "ship"},
 				{"from": "shipped", "to": "delivered", "action": "deliver"},

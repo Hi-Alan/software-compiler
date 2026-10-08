@@ -193,34 +193,44 @@
 
 ### 4.9 `MET-*` — 指标与维度（26 个）→ `PAT-RPT-*`
 
+> **RFC-0018 改判（2026-10-08，S4-B 落地时同步）**：原判「暂不迁移 → S7a」的 `MET-001..007`（ranges 族）因 RFC-0018 决定 ranges 归 S4 落地而改判「映射」，分配 `PAT-RPT-020..026` 号段（段内逐码指派见下表）；原判「由构造保证，删除」的 `MET-017/018` 因父项目引入 range 声明后重新可表达而改判「映射」，分配 `PAT-RPT-018/019`。新增三个号：跨宿主同名 range 不一致 `PAT-RPT-027`、L1 授权裁剪 `PAT-RPT-028`（B3 接线前 reserved）、CEL→SQL pending 出口 `EXPR-PROJ-001`（见本节末新增表）。依据：docs/rfcs/RFC-0018-reporting-metrics-breakdown.md §9。
+
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
 |---|---|---|---|---|---|
-| `MET-001` | error | metrics.ranges is empty while metrics.items is declared | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-002` | error | metrics.items is empty while metrics.ranges is declared | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-003` | error | range.name does not match ^[a-z][a-z0-9_]*$ | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-004` | error | duplicate range name | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-005` | error | range.period is outside the closed set day|week|month|year|all | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-006` | error | range.kind is not one of calendar|rolling | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
-| `MET-007` | error | rolling range declares a non-positive window_days | 暂不迁移 | `—` | S7a：metric range（calendar/rolling/offset）是分析层概念，父项目 reporting Pattern 无 ranges 声明 |
+| `MET-001` | error | metrics.ranges is empty while metrics.items is declared | 映射（RFC-0018 改判） | `PAT-RPT-022` | 有 metric 无 range，声明不完整 |
+| `MET-002` | error | metrics.items is empty while metrics.ranges is declared | 映射（RFC-0018 改判） | `PAT-RPT-023` | 有 range 无 metric，死词汇 |
+| `MET-003` | error | range.name does not match ^[a-z][a-z0-9_]*$ | 映射（RFC-0018 改判） | `PAT-RPT-020` | range name 标识符合法性 |
+| `MET-004` | error | duplicate range name | 映射（RFC-0018 改判） | `PAT-RPT-021` | 重复 range 名 |
+| `MET-005` | error | range.period is outside the closed set day|week|month|year|all | 映射（RFC-0018 改判） | `PAT-RPT-024` | period 闭集校验 |
+| `MET-006` | error | range.kind is not one of calendar|rolling | 映射（RFC-0018 改判） | `PAT-RPT-025` | kind 闭集校验 |
+| `MET-007` | error | rolling range declares a non-positive window_days | 映射（RFC-0018 改判） | `PAT-RPT-026` | rolling 必须声明正 window_days |
 | `MET-008` | error | metric.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `PAT-RPT-004` | metric name 标识符合法性 |
 | `MET-009` | error | duplicate metric name | 映射 | `PAT-RPT-005` | 重复 metric 名 |
-| `MET-010` | error | metric.entity is not a declared entity | 映射 | `PAT-RPT-006` | metric.entity 非已声明实体 |
-| `MET-011` | error | metric.agg is outside the closed set count|count_distinct|sum|avg|min|max | 映射 | `PAT-RPT-003` | agg 越出闭集（父项目已有 unsupported_aggregation） |
-| `MET-012` | error | aggregating metric declares no field | 映射 | `PAT-RPT-007` | 聚合型 metric 未声明 field |
-| `MET-013` | error | metric.field does not resolve to a field on its entity | 映射 | `PAT-RPT-001` | metric.field 不解析（父项目已有 undefined field） |
-| `MET-014` | error | metric.date_field does not resolve to a date/datetime field | 映射 | `PAT-RPT-008` | date_field 不解析到日期字段 |
+| `MET-010` | error | metric.entity is not a declared entity | 映射 | `PAT-RPT-006` | RFC-0018 删除 per-metric entity 参数（实体由宿主承担），条件不可写 → 父项目码登记为 reserved，号位不挪用 |
+| `MET-011` | error | metric.agg is outside the closed set count|count_distinct|sum|avg|min|max | 映射 | `PAT-RPT-003` | agg 越出闭集（RFC-0018 闭集新增 median；另承载 agg/field 与 expression 双形态互斥这一新条件） |
+| `MET-012` | error | aggregating metric declares no field | 映射 | `PAT-RPT-007` | 聚合型 metric 未声明 field（含 count 命名 field） |
+| `MET-013` | error | metric.field does not resolve to a field on its entity | 映射 | `PAT-RPT-001` | metric.field 不解析 |
+| `MET-014` | error | metric.date_field does not resolve to a date/datetime field | 映射 | `PAT-RPT-008` | date_field 不解析到日期字段（缺省 created_at） |
 | `MET-015` | error | count_distinct is only meaningful on reference or enum fields | 映射 | `PAT-RPT-009` | count_distinct 仅对 reference/enum 有意义 |
-| `MET-016` | error | sum/avg require a numeric field | 映射 | `PAT-RPT-010` | sum/avg 要求数值字段 |
-| `MET-017` | error | range.offset is declared on period all, which has no edge to shift | 由构造保证，删除 | `—` | 父项目 reporting Pattern 的闭集里没有 period/offset 组合，`offset` on `period: all` 不可表达（S4 闭集即构造保证） |
-| `MET-018` | error | kind rolling is combined with range.offset | 由构造保证，删除 | `—` | 同上：`kind: rolling` 与 `offset` 的互斥不可表达 |
-| `MET-019` | error | metric.filter declaration is invalid (op outside the allowed subset, field not resolvable, or values missing) | 映射 | `PAT-RPT-011` | metric.filter 声明非法 |
+| `MET-016` | error | sum/avg require a numeric field | 映射 | `PAT-RPT-010` | sum/avg/median 要求数值字段 |
+| `MET-017` | error | range.offset is declared on period all, which has no edge to shift | 映射（RFC-0018 改判） | `PAT-RPT-018` | 父项目引入 range 声明后 `offset` × `period: all` 重新可表达 |
+| `MET-018` | error | kind rolling is combined with range.offset | 映射（RFC-0018 改判） | `PAT-RPT-019` | 同上：`kind: rolling` × `offset` 重新可表达 |
+| `MET-019` | error | metric.filter declaration is invalid (op outside the allowed subset, field not resolvable, or values missing) | 映射 | `PAT-RPT-011` | metric.filter 声明非法（ref_is_sentinel 排除照旧；另承载请求侧 reporting filters 的同形失效） |
 | `MET-020` | error | dimension or breakdown name does not match ^[a-z][a-z0-9_]*$ or duplicates another | 映射 | `PAT-RPT-012` | dimension/breakdown 名非法或重复 |
-| `MET-021` | error | dimension.entity is not a declared entity, or dimension.field/via does not resolve | 映射 | `PAT-RPT-002` | dimension 字段不在宿主实体上（父项目已有） |
+| `MET-021` | error | dimension.entity is not a declared entity, or dimension.field/via does not resolve | 映射 | `PAT-RPT-002` | dimension 字段/via 不解析（RFC-0018：via+bucket 冲突、via 非宿主 reference、深度 >4 也归本码，消息单独点名） |
 | `MET-022` | error | dimension.bucket is invalid or used on a non-temporal field | 映射 | `PAT-RPT-013` | dimension.bucket 非法或用于非时间字段 |
 | `MET-023` | error | breakdown.metric is not declared in metrics.items | 映射 | `PAT-RPT-014` | breakdown.metric 未声明 |
 | `MET-024` | error | breakdown.group_by is not declared in metrics.dimensions | 映射 | `PAT-RPT-015` | breakdown.group_by 未声明 |
-| `MET-025` | error | a breakdown's dimension and metric are declared on different entities | 映射 | `PAT-RPT-016` | breakdown 的 dimension 与 metric 跨实体 |
+| `MET-025` | error | a breakdown's dimension and metric are declared on different entities | 映射 | `PAT-RPT-016` | RFC-0018 声明模型下 metric/dimension/breakdown 同宿主声明，条件被构造消除 → 父项目码登记为 reserved，号位不挪用 |
 | `MET-026` | error | dimension field type is not supported for grouping without via or bucket | 映射 | `PAT-RPT-017` | dimension 字段类型不支持无 via/bucket 的分组 |
+
+**RFC-0018 新增检查（sc-mini 无对应码）**：
+
+| 父项目码 | 级别 | 含义 | 出处 |
+|---|---|---|---|
+| `PAT-RPT-027` | error | 跨宿主同名 range 的 kind/period/window_days/offset 逐字段不一致 | RFC-0018 §5.2，Expand 后、Lower 前的编译器层检查（internal/pass/reporting.go） |
+| `PAT-RPT-028` | error | L1 授权裁剪：reporting 消费的聚合/分组字段在 DP 第 1 层不可读，metric 无法投影 | RFC-0018 §10；B3 接线前登记为 reserved |
+| `EXPR-PROJ-001` | error | 表达式无法全层投影即整体拒绝：CEL→SQL pending（S7a）期间声明 expression metric 显式编译错误，禁止静默/fallback | RFC-0018 §8 owner 裁决；severity 按 RFC 取 error（spec 04 表的 info 档在本场景被 RFC 覆盖，差异登记于 reports/S4-B.md） |
 
 ### 4.10 `SCP-*` — 命名切片（8 个）→ 暂不迁移
 
