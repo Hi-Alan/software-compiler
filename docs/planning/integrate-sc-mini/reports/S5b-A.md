@@ -99,11 +99,12 @@ preconditions ∧ action_guards ∧ binding_complete`；UI 可见 = PS 场景 �
 
 ## 8. 发现（任务外）
 
-1. S5-B 报告落在仓库根 `reports/S5-B.md`（其余报告在 `docs/planning/.../reports/`），
-   目录不一致；建议 owner 决定是否归位（未动）。
+1. S5-B 报告原落在仓库根 `reports/S5-B.md`（其余报告在 `docs/planning/.../reports/`），
+   目录不一致；**team-lead 已于 2026-10-09 归位**（git mv 至本目录，根 README 检查点段
+   同步迁入规划 README 的 S5 行）。
 2. 派发提示的 HEAD（`022d5a3`）与实际（`21678cb`）不一致——S5-B 与 env 文档提交已
-   入库，README「当前状态」表尚未反映 S5-B 行（根 README.md 有 S5 检查点行，规划
-   README 的表停在 S4-B）；阶段 B 收尾更新 README 时一并核对。
+   入库；规划 README 的 S5 行原停在「阶段 A 已获批」，**team-lead 已于 2026-10-09
+   更新为 A + B 全部交付**。
 3. spec 04 的 EXPR-PROJ-001 info 行与 codes.go 的 error 注册之间的 severity 分歧在
    code-mapping §4.9 已登记；本 RFC 的 EXPR-PROJ-002（info）不解决该分歧，仅在
    RFC §14 提请 spec impact 批次统一。
