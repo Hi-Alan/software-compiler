@@ -18,11 +18,12 @@ type ImportExportPattern struct{}
 func (ImportExportPattern) Name() string { return "import-export" }
 
 type importExportConfig struct {
-	Directions        []string `json:"directions"`
-	MatchOn           []string `json:"match_on"`
-	Fields            []string `json:"fields"`
-	FormatsCeiling    []string `json:"formats_ceiling"`
-	WriteModesCeiling []string `json:"write_modes_ceiling"`
+	Directions        []string                 `json:"directions"`
+	MatchOn           []string                 `json:"match_on"`
+	Fields            []string                 `json:"fields"`
+	FormatsCeiling    []string                 `json:"formats_ceiling"`
+	WriteModesCeiling []string                 `json:"write_modes_ceiling"`
+	Export            *capir.ExportDeclaration `json:"export"`
 }
 
 func (ImportExportPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -80,9 +81,28 @@ func (ImportExportPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 		}
 	}
 
+	// The export projection's own shape (S5-B, RFC-0019 §6/§7): a declared
+	// export block is validated against the host fields here, so every
+	// CAP-side failure names the declaration, not the artifact.
+	hasExport := false
+	for _, d := range directions {
+		if d == "export" {
+			hasExport = true
+		}
+	}
+	if cfg.Export != nil {
+		if !hasExport {
+			return capir.EntityCapabilities{}, patternDiagnostic("import-export", e, "CAP-019",
+				fmt.Sprintf("import-export declares an export block but directions exclude export"))
+		}
+		if err := validateExportDeclaration(cfg.Export, ctx.Entity, cfg.FormatsCeiling); err != nil {
+			return capir.EntityCapabilities{}, err
+		}
+	}
+
 	return capir.EntityCapabilities{
-		Entity:     e,
-		Patterns:   []string{"import-export"},
+		Entity:   e,
+		Patterns: []string{"import-export"},
 		ImportExport: &capir.ImportExportCapabilities{
 			Directions:        directions,
 			MatchOn:           cfg.MatchOn,
@@ -90,6 +110,64 @@ func (ImportExportPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 			FormatsCeiling:    cfg.FormatsCeiling,
 			WriteModesCeiling: cfg.WriteModesCeiling,
 			StreamExport:      true, // server-side streaming by default for modern I/O
+			Export:            cfg.Export,
 		},
 	}, nil
+}
+
+// validateExportDeclaration checks the export block against the host (RFC-0019
+// §6): format closed set + ceiling family (CAP-019), column resolution
+// (CAP-015), filter resolution (CAP-016), and the time-window anchor shape
+// (CAP-019). The named-range reference (CAP-022) is checked at the lowering,
+// which is where the reporting capability's declared ranges are available —
+// re-parsing the sibling pattern's params here would be a second authority.
+func validateExportDeclaration(d *capir.ExportDeclaration, host HostEntity, ceiling []string) error {
+	if d.Format != "csv" && d.Format != "xlsx" {
+		return patternDiagnostic("import-export", host.Name, "CAP-019",
+			fmt.Sprintf("export format %q is not csv|xlsx", d.Format))
+	}
+	// The format must fall inside the declared ceiling family (csv/xlsx are
+	// interchange formats); an undeclared ceiling admits every family.
+	if len(ceiling) > 0 {
+		ok := false
+		for _, f := range ceiling {
+			if f == "interchange" {
+				ok = true
+			}
+		}
+		if !ok {
+			return patternDiagnostic("import-export", host.Name, "CAP-019",
+				fmt.Sprintf("export format %q is outside the declared formats_ceiling (interchange)", d.Format))
+		}
+	}
+	for _, c := range d.Columns {
+		if !hasHostField(host.Fields, c) {
+			return patternDiagnostic("import-export", host.Name, "CAP-015",
+				fmt.Sprintf("export column %q does not resolve to a host field", c))
+		}
+	}
+	for _, f := range d.Filters {
+		if !hasHostField(host.Fields, f) {
+			return patternDiagnostic("import-export", host.Name, "CAP-016",
+				fmt.Sprintf("export filter %q does not resolve to a host field", f))
+		}
+	}
+	if d.Scope != nil && d.Scope.Range != nil {
+		r := d.Scope.Range
+		if !temporalFieldTypes[hostFieldType(host, r.Field)] && !systemDateFields[r.Field] {
+			return patternDiagnostic("import-export", host.Name, "CAP-019",
+				fmt.Sprintf("export scope.range.field %q is not a date/datetime field (BIR 0.3 has no date/datetime type; managed timestamps are accepted)", r.Field))
+		}
+	}
+	return nil
+}
+
+// hostFieldType returns the declared type of one host field, "" when absent.
+func hostFieldType(host HostEntity, name string) string {
+	for _, f := range host.Fields {
+		if f.Name == name {
+			return f.Type
+		}
+	}
+	return ""
 }

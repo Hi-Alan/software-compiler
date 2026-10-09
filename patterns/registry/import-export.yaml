@@ -60,6 +60,19 @@ params:
       Omit → recommend [create, update, upsert] (excludes sync). Per-job
       write_mode is runtime and MUST be a member of this ceiling.
       BIR envelope.
+  export:
+    type: export_declaration
+    required: false
+    description: >-
+      The export projection declaration (RFC-0019 §6, S5-B): format
+      (closed set csv|xlsx, MUST fall inside the formats_ceiling family),
+      columns (each MUST resolve to a host field, CAP-015; omit = the
+      fields param), filters (host-field names, CAP-016; shapes share the
+      list endpoint's L3 request surface), and scope.range (field/from/
+      required — the field MUST be a host date/datetime field or a managed
+      timestamp, CAP-019; from MUST reference a declared reporting range,
+      CAP-022). The read-only half of the pattern; the import half is a
+      separate carrier.
 
 requires:
   - subject: host

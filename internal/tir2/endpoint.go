@@ -99,6 +99,61 @@ type Endpoint struct {
 	// a CEL string. Source: CapIR FieldGrants with an empty Field
 	// (record-level grants).
 	RowGrants []RowGrant `yaml:"row_grants,omitempty"`
+	// Export is the read-only export projection this endpoint carries
+	// (S5-B, RFC-0019 §6): the format, the L1-pruned column set (already
+	// intersected with the DP read projection and the field authorizations
+	// by the lowering — the artifact never re-derives the crop), the L3
+	// filter keys, and the declared time window. Nil when the entity
+	// declares no export.
+	Export *ExportEndpoint `yaml:"export,omitempty"`
+}
+
+// ExportEndpoint is the lowered export projection (RFC-0019 §6). Path is the
+// collection-level route ({list path}/export) the target registers BEFORE
+// the apiResource so the resource's parameterized routes cannot shadow it
+// (the S4-B reporting-routes lesson). Columns are the final export columns
+// in declaration order: each carries the physical column and the declared
+// type; a column restricted by field authorizations carries its readable-by
+// role set, and the target filters those cells by the requesting subject
+// exactly like its resource projection does.
+type ExportEndpoint struct {
+	Path    string          `yaml:"path"`
+	Format  string          `yaml:"format"`
+	Columns []ExportColumn  `yaml:"columns"`
+	Filters []string        `yaml:"filters,omitempty"`
+	Range   *ExportRangeKey `yaml:"range,omitempty"`
+}
+
+// ExportColumn is one column of the export file.
+type ExportColumn struct {
+	// Field is the declared field name (the header name); Column is the
+	// physical storage column; Type is the declared BIR type name (the
+	// target spells the value formatting from its own vocabulary).
+	Field  string `yaml:"field"`
+	Column string `yaml:"column"`
+	Type   string `yaml:"type"`
+	// ReadableBy is non-empty for the field-authorization-restricted
+	// columns: the cells are dropped unless the requesting subject holds one
+	// of these roles (the resource projection's runtime rule, same source).
+	ReadableBy []string `yaml:"readable_by,omitempty"`
+}
+
+// ExportRangeKey is the lowered time window: the anchor column plus the
+// named ranges (S4 reporting's RangeCap projections) the request may address
+// and whether the request must carry one.
+type ExportRangeKey struct {
+	Column   string           `yaml:"column"`
+	From     string           `yaml:"from,omitempty"`
+	Required bool             `yaml:"required,omitempty"`
+	Ranges   []ExportRangeRef `yaml:"ranges,omitempty"`
+}
+
+// ExportRangeRef is one named window the request may address by key.
+type ExportRangeRef struct {
+	// Key is the request-facing name (the declared range name); the window's
+	// calendar semantics ride the reporting projection's own spelling, so
+	// the export method reuses the shared reporting window resolver.
+	Key string `yaml:"key"`
 }
 
 // Guard is one structured closed-set predicate over endpoint actions

@@ -642,6 +642,47 @@ type ImportExportCapabilities struct {
 	// StreamExport=true means the backend MUST support server-side streaming
 	// for exports (not load-all-into-memory). Recommended as default.
 	StreamExport bool `yaml:"stream_export,omitempty"`
+
+	// Export is the export projection declaration (RFC-0019 §6, S5-B): the
+	// read-only half of the pattern. Nil when the directions do not include
+	// export or no export block was declared.
+	Export *ExportDeclaration `yaml:"export,omitempty"`
+}
+
+// ExportDeclaration declares one export projection for the host entity
+// (RFC-0019 §6). The final column set is the declared columns intersected
+// with the DP L1 read projection and the field authorizations — the
+// intersection is applied by the lowering, which holds the DP; this
+// declaration carries the author's intent verbatim.
+type ExportDeclaration struct {
+	// Format is the single closed-set value {csv, xlsx} (one endpoint, one
+	// format; the family is the ceiling's concept, not the endpoint's).
+	Format string `yaml:"format"`
+	// Columns are the requested export columns; each must resolve to a host
+	// field (CAP-015). Empty means the pattern's exchange field set.
+	Columns []string `yaml:"columns,omitempty"`
+	// Filters name the host fields the consumer may filter by; the operator
+	// and value shapes belong to the L3 request surface the list endpoint
+	// shares (CAP-016 for a non-resolving name).
+	Filters []string `yaml:"filters,omitempty"`
+	// Scope carries the closed-set row selection: the named time window.
+	Scope *ExportScope `yaml:"scope,omitempty"`
+}
+
+// ExportScope is the closed-set scope block. The named-slice reference
+// (scope.set) is deliberately absent this round — its landing spot belongs
+// to the S5b RFC.
+type ExportScope struct {
+	Range *ExportRange `yaml:"range,omitempty"`
+}
+
+// ExportRange is the declared time window: the anchor field, the named
+// range it resolves to (CAP-022 when the name is undeclared), and whether
+// the request must carry the window (422 when required and absent).
+type ExportRange struct {
+	Field    string `yaml:"field"`
+	From     string `yaml:"from,omitempty"`
+	Required bool   `yaml:"required,omitempty"`
 }
 
 // SoDConstraints encodes Separation of Duties (SoD) mutually exclusive role pairs.

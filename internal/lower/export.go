@@ -1,0 +1,137 @@
+package lower
+
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/projection"
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// Export lowering (S5-B, RFC-0019 §6): the import-export pattern's read-only
+// half becomes one collection-level export endpoint per declaring entity.
+// The lowering applies the two intersections the RFC names — the export
+// columns meet the DP's L1 read projection, and the declared filters meet
+// the DP's L3 request surface — so the artifact carries the pruned facts
+// and nothing downstream re-derives the crop. The named-range reference
+// (CAP-022) is checked here, where the reporting capability's declared
+// ranges are available; the pattern expansion has no ranges to read, and
+// re-parsing the sibling pattern's params would be a second authority.
+//
+// lowerExport returns nil when the entity declares no export projection.
+
+func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz, dp *projection.EntityProjection, listPath string) (*tir2.ExportEndpoint, error) {
+	ie := ec.ImportExport
+	if ie == nil || ie.Export == nil {
+		return nil, nil
+	}
+	d := ie.Export
+
+	// The L1 read projection is the DP's ruling on which fields any read
+	// surface may carry. A list-less export would re-derive that ruling
+	// here — exactly the drift the DP exists to prevent — so its absence
+	// fails the build.
+	if dp == nil {
+		return nil, fmt.Errorf("lower: entity %q declares an export projection but has no data-projection read surface", ec.Entity)
+	}
+	l1 := setOf(dp.ListKeys)
+
+	// Column set: declared columns, else the pattern's exchange set, else
+	// every host field — then the L1 intersection, in declaration order.
+	// A field the authorization pruned is not in the L1 set, so it drops
+	// here and never reaches the file header or the rows (the RFC's T2
+	// negative).
+	requested := d.Columns
+	if len(requested) == 0 {
+		requested = ie.Fields
+	}
+	if len(requested) == 0 {
+		for i := range in.Fields {
+			requested = append(requested, in.Fields[i].Name)
+		}
+	}
+	readableBy := map[string][]string{}
+	for _, fa := range authz.RuntimeFields {
+		readableBy[fa.Field] = fa.ReadableBy
+	}
+	var cols []tir2.ExportColumn
+	for _, name := range requested {
+		if !l1[name] {
+			continue
+		}
+		f := l.field(in, name)
+		if f == nil {
+			return nil, fmt.Errorf("lower: export column %q does not resolve to a host field of %q (CAP-015)", name, ec.Entity)
+		}
+		cols = append(cols, tir2.ExportColumn{
+			Field:      name,
+			Column:     columnFor(f),
+			Type:       f.Type,
+			ReadableBy: readableBy[name],
+		})
+	}
+	if len(cols) == 0 {
+		return nil, fmt.Errorf("lower: entity %q declares an export projection whose column set is empty after the L1 read projection", ec.Entity)
+	}
+
+	// Filters share the list endpoint's L3 shape (RFC §6 D-expr criterion 1):
+	// the same filter shape compiles into both queries. A declared filter the
+	// request surface cannot carry has no shared shape to compile — fail
+	// rather than silently widen the transport.
+	for _, f := range d.Filters {
+		if !setOf(dp.FilterKeys)[f] {
+			return nil, fmt.Errorf("lower: entity %q declares export filter %q, which the request surface cannot serve (WIRE-007)", ec.Entity, f)
+		}
+	}
+
+	out := &tir2.ExportEndpoint{
+		Path:    listPath + "/export",
+		Format:  d.Format,
+		Columns: cols,
+		Filters: append([]string(nil), d.Filters...),
+	}
+
+	// The time window: the anchor must resolve, the named range must be
+	// declared by the host's reporting capability (CAP-022 — RFC §6: a
+	// declared scope.range.from with no ranges declaration is a compile
+	// error; once S4's ranges are declared the same name resolves).
+	if d.Scope != nil && d.Scope.Range != nil {
+		r := d.Scope.Range
+		f := l.field(in, r.Field)
+		if f == nil {
+			return nil, fmt.Errorf("lower: export scope.range.field %q does not resolve to a host field of %q (CAP-019)", r.Field, ec.Entity)
+		}
+		key := &tir2.ExportRangeKey{
+			Column:   columnFor(f),
+			From:     r.From,
+			Required: r.Required,
+		}
+		if ec.Reporting != nil {
+			for _, rc := range ec.Reporting.Ranges {
+				key.Ranges = append(key.Ranges, tir2.ExportRangeRef{Key: rc.Name})
+			}
+		}
+		if r.From != "" && !exportRangeDeclared(key.Ranges, r.From) {
+			return nil, fmt.Errorf("lower: entity %q declares export scope.range.from %q, which is not a declared reporting range (CAP-022)", ec.Entity, r.From)
+		}
+		out.Range = key
+	}
+	return out, nil
+}
+
+func exportRangeDeclared(ranges []tir2.ExportRangeRef, name string) bool {
+	for _, r := range ranges {
+		if r.Key == name {
+			return true
+		}
+	}
+	return false
+}
+
+func setOf(names []string) map[string]bool {
+	out := make(map[string]bool, len(names))
+	for _, n := range names {
+		out[n] = true
+	}
+	return out
+}

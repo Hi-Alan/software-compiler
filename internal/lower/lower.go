@@ -63,6 +63,9 @@ var batchPatterns = map[string]bool{
 	"multi-company":  true,
 	// S4-B: the reporting face (metrics / ranges / breakdowns).
 	"reporting": true,
+	// S5-B: the export half of import-export lowers (RFC-0019 §6); the
+	// import half stays pending until its carrier batch.
+	"import-export": true,
 }
 
 // Lower turns one CapIR document plus its Data Projection into the v2 backend
@@ -320,6 +323,19 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 	// as if they were none.
 	if mc := ec.MultiCompany; mc != nil && mc.CrossPartition != "" && mc.CrossPartition != "none" {
 		l.pend["multi-company:cross_partition"] = true
+	}
+	// import-export lowers only its export half (S5-B); the import
+	// half (match-on upsert transport) has no v2 carrier yet.
+	if ec.ImportExport != nil && len(ec.ImportExport.Directions) > 0 {
+		hasImport := false
+		for _, d := range ec.ImportExport.Directions {
+			if d == "import" {
+				hasImport = true
+			}
+		}
+		if hasImport {
+			l.pend["import-export:import"] = true
+		}
 	}
 	// DP stages this batch does not consume: L1 write projections (the write
 	// contracts still lower from the input contract, S3a-1) and L4 wire

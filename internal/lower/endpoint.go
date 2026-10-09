@@ -29,6 +29,15 @@ func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityI
 		if err != nil {
 			return nil, err
 		}
+		// The export projection rides the entity's resource endpoint (S5-B):
+		// one collection-level route beside the resource's own.
+		if ec.ImportExport != nil && ec.ImportExport.Export != nil {
+			exp, err := l.lowerExport(ec, in, authz, l.dp[ec.Entity], ep.Path)
+			if err != nil {
+				return nil, err
+			}
+			one.Export = exp
+		}
 		out = append(out, one)
 	}
 	return out, nil
