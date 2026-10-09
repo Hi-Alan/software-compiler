@@ -175,3 +175,24 @@ owner 于 2026-10-04 裁决「`quantity` 用整数，同类计量单位之间必
 - `internal/pattern/` 整个目录**本就 gofmt 不干净**——只对自己改过的文件跑 `gofmt`，
   且**先确认该文件改前是否已不干净**（用 `git show HEAD:file | gofmt -l` 对比），
   不要把无关的既存格式问题卷入提交。
+
+---
+
+## 容器镜像锁定（owner 2026-10-09 裁决）
+
+**一切容器验证只用本机现有镜像，禁止 docker pull / build 新版本。**
+
+- 白名单（以 image-env-audit-2026-10-08.md 报告为准）：`scc-acceptance-php:8.4`、`mysql:8.0`。
+- 派发 prompt 必须写明：缺镜像 → **停下报告**，不得 pull；docker run 尽量带 `--pull=never`；
+  composer 用 `--no-dev` 避免外部 dist 下载（pint 15MB 曾反复 300s 超时）。
+- 已知本机风险：宿主 shell 孵化层整体卡死（全部命令 exit 137，含 echo）——Docker 长命令
+  拆短、逐样例、同一失败两次无进展即停。
+
+## owner 裁决速记（2026-10-09）
+
+- **WIRE-007 保留现号位不换**（语义承接登记在 code-mapping §4.11 即终态）。
+- **AGENTS.md 不还原**：oMLX 规则保留，顶部已加固为 AGENTS-01.md 必读指向（16ff033）。
+- **usable_in 单值闭集**：S5b 完成后检查是否扩到 ≥2；扩值时必须转正注册
+  CheckV2ClosedSetCoverage（当前为协议盲区，靠 svc.021 负例钉住）。
+- **RFC-0017（单位换算）已 accepted 但三批实施全部未派发**（spec/schema/Go 均无 units 痕迹，
+  lead 2026-10-09 实测）。实施任务须单独派发，不得顺手实现。
