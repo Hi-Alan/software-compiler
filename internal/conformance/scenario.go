@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -37,6 +38,15 @@ type scenarioFile struct {
 	Name        string         `yaml:"name"`
 	Description string         `yaml:"description,omitempty"`
 	Steps       []scenarioStep `yaml:"steps"`
+	// Prepare, when set, declares the seed commands this scenario's
+	// assertions depend on — data that only direct database access can
+	// express (a reporting scenario needs rows whose created_at sits in
+	// specific windows, which no HTTP POST can set). The runner executes
+	// them after the target's reset re-provisions the artifact and before
+	// the first request; the commands stay declarative, the runner names no
+	// toolchain. Without a target reset the seeds never run (there would be
+	// nothing to reset between scenarios, but also no clean slate to seed).
+	Prepare []render2.RuntimeStep `yaml:"prepare,omitempty"`
 }
 
 type scenarioStep struct {

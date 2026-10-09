@@ -1,0 +1,79 @@
+# CRM — reporting metrics 行为场景（S4-B 批次 B7）。
+#
+# 断言的是声明事实，不是从实现推导的值：prepare 用与产物端点相同的 PHP 周
+# 算术（'monday this week' + midnight）锚定三条 Visit 的 created_at —— 一条
+# 落在上周（上周日 0 点 = 本周一 -1 天）、两条落在本周（周一 0 点与当前时
+# 刻），三条全部落在滚动 14 天窗口内。由此窗口恒等式必须成立：
+#
+#   last_week = 1, this_week = 2, recent_14_days = 3, all_time = 3
+#
+# 时区稳定性：造数与窗口边界读的是同一只钟 —— Carbon::now() 与产物端点的
+# now() 都走 APP_TIMEZONE（.env.example 默认 UTC），周日/周一翻周时两侧的
+# "本周一"同步移动，恒等式在任何时刻、任何时区下都成立。
+#
+# 造数挂在场景自己的 prepare 上：reset 之后、首个请求之前执行，只影响本
+# 场景 —— crud_flow 与派生冒烟场景的计数断言不受这些种子行影响。
+
+name: crm_metrics_windows
+description: reporting stats 的窗口边界与聚合恒等式（窗口锚定、滚动窗口、行数守恒）
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Customer;
+      use Illuminate\Support\Facades\DB;
+      use Carbon\Carbon;
+      $customer = Customer::firstOrCreate(["name" => "T2Seed"], ["level" => "vip"]);
+      DB::table("visits")->where("customer_id", $customer->id)->delete();
+      $monday = Carbon::now()->modify("monday this week")->modify("midnight");
+      $stamp = function ($at) { return $at->format("Y-m-d H:i:s"); };
+      // Inserted through the query builder, not Visit::create: the
+      // generated model fills only the declared fields, so a created_at
+      // passed to create() is silently dropped and every row lands at
+      // the insert moment.
+      DB::table("visits")->insert(["customer_id" => $customer->id, "status" => "done", "amount" => 10, "created_at" => $stamp($monday), "updated_at" => $stamp($monday)]);
+      DB::table("visits")->insert(["customer_id" => $customer->id, "status" => "planned", "amount" => 20, "created_at" => $stamp(Carbon::now()), "updated_at" => $stamp(Carbon::now())]);
+      // The last-week anchor is the previous Sunday midnight: whatever
+      // weekday today is, that instant sits inside (monday-7, monday) —
+      // always last week, never earlier — and never more than 8 days
+      // ago, so it also lands inside the rolling 14-day window. A fixed
+      // subDays(6) would drift across the week boundary as the weekday
+      // of "today" changes.
+      DB::table("visits")->insert(["customer_id" => $customer->id, "status" => "done", "amount" => 40, "created_at" => $stamp($monday->copy()->subDays(1)), "updated_at" => $stamp($monday->copy()->subDays(1))]);
+      '
+steps:
+  # 窗口恒等式：visit_count 是纯行数（无 scope filter），窗口边界是唯一变量。
+  - name: 窗口恒等式 last_week=1 this_week=2 recent14=all_time=3
+    request:
+      method: GET
+      path: /api/visits/stats
+    expect:
+      status: 200
+      json:
+        last_week.visit_count: 1
+        this_week.visit_count: 2
+        recent_14_days.visit_count: 3
+        all_time.visit_count: 3
+
+  # 行数守恒下的金额守恒：done 过滤的 sum 只计 done 的两行（10 + 40），
+  # all_time 窗口无边界。
+  - name: scope 过滤求和 deal_total = done 两行之和
+    request:
+      method: GET
+      path: /api/visits/stats
+    expect:
+      status: 200
+      json:
+        all_time.deal_total: 50
+
+  # breakdown 与 stats 的守恒互检：闭集键序 [planned, done, lost] 零填输出，
+  # 计数总和必须等于 all_time 的行数（planned 1 + done 2 + lost 0 = 3）。
+  - name: breakdown 计数总和等于全侧行数
+    request:
+      method: GET
+      path: /api/visits/breakdowns/by_status
+    expect:
+      status: 200
+      json:
+        "0.values.all_time": 1
+        "1.values.all_time": 2
+        "2.values.all_time": 0

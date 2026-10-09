@@ -148,6 +148,11 @@ entities:
                   name: recent_7_days
                   period: day
                   window_days: 7
+                - kind: rolling
+                  label: 近14天
+                  name: recent_14_days
+                  period: day
+                  window_days: 14
                 - label: 全部
                   name: all_time
                   period: all

@@ -227,6 +227,11 @@ entities:
               kind: rolling
               period: day
               window_days: 7
+            - name: recent_14_days
+              label: 近14天
+              kind: rolling
+              period: day
+              window_days: 14
             - name: all_time
               label: 全部
               kind: calendar

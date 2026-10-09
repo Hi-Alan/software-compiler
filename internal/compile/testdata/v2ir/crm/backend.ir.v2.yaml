@@ -520,6 +520,17 @@ reporting:
           to:
             anchor: day
             days: 1
+        - name: recent_14_days
+          label: 近14天
+          kind: rolling
+          period: day
+          window_days: 14
+          from:
+            anchor: day
+            days: -13
+          to:
+            anchor: day
+            days: 1
         - name: all_time
           label: 全部
           kind: calendar

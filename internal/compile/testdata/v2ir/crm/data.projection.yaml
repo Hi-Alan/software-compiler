@@ -317,6 +317,8 @@ wire:
                   label: 本月
                 - name: recent_7_days
                   label: 近7天
+                - name: recent_14_days
+                  label: 近14天
                 - name: all_time
                   label: 全部
             metrics:
@@ -426,6 +428,29 @@ wire:
                   json_path: .recent_7_days.deal_median
                   label: 商机中位
                   unit: cny
+                - range: recent_14_days
+                  metric: visit_count
+                  json_path: .recent_14_days.visit_count
+                  label: 拜访数
+                - range: recent_14_days
+                  metric: customer_reach
+                  json_path: .recent_14_days.customer_reach
+                  label: 覆盖客户
+                - range: recent_14_days
+                  metric: deal_total
+                  json_path: .recent_14_days.deal_total
+                  label: 商机总额
+                  unit: cny
+                - range: recent_14_days
+                  metric: deal_avg
+                  json_path: .recent_14_days.deal_avg
+                  label: 平均商机
+                  unit: cny
+                - range: recent_14_days
+                  metric: deal_median
+                  json_path: .recent_14_days.deal_median
+                  label: 商机中位
+                  unit: cny
                 - range: all_time
                   metric: visit_count
                   json_path: .all_time.visit_count
@@ -470,6 +495,11 @@ wire:
                 - recent_7_days.deal_total
                 - recent_7_days.deal_avg
                 - recent_7_days.deal_median
+                - recent_14_days.visit_count
+                - recent_14_days.customer_reach
+                - recent_14_days.deal_total
+                - recent_14_days.deal_avg
+                - recent_14_days.deal_median
                 - all_time.visit_count
                 - all_time.customer_reach
                 - all_time.deal_total
@@ -495,6 +525,8 @@ wire:
                   label: 本月
                 - name: recent_7_days
                   label: 近7天
+                - name: recent_14_days
+                  label: 近14天
                 - name: all_time
                   label: 全部
               rows:
@@ -518,6 +550,9 @@ wire:
                 - planned.recent_7_days
                 - done.recent_7_days
                 - lost.recent_7_days
+                - planned.recent_14_days
+                - done.recent_14_days
+                - lost.recent_14_days
                 - planned.all_time
                 - done.all_time
                 - lost.all_time
@@ -541,6 +576,8 @@ wire:
                   label: 本月
                 - name: recent_7_days
                   label: 近7天
+                - name: recent_14_days
+                  label: 近14天
                 - name: all_time
                   label: 全部
               rows:
@@ -558,6 +595,8 @@ wire:
                 - vip.this_month
                 - normal.recent_7_days
                 - vip.recent_7_days
+                - normal.recent_14_days
+                - vip.recent_14_days
                 - normal.all_time
                 - vip.all_time
         - view_id: /visits/create

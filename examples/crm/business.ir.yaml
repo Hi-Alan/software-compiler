@@ -44,6 +44,7 @@ entities:
             - { name: last_week, label: 上周, period: week, offset: -1 }
             - { name: this_month, label: 本月, period: month }
             - { name: recent_7_days, label: 近7天, kind: rolling, period: day, window_days: 7 }
+            - { name: recent_14_days, label: 近14天, kind: rolling, period: day, window_days: 14 }
             - { name: all_time, label: 全部, period: all }
           dimensions:
             - { name: by_status, label: 按状态, field: status }

@@ -331,6 +331,15 @@ func (s *runtimeSession) runScenario(scenario *scenarioFile, contract *wire.Cont
 				return fmt.Errorf("re-prepare step %d (%s) after reset: %v", i, step.Run, err)
 			}
 		}
+		// The scenario's own prepare: sample-scoped seeds the scenario's
+		// assertions depend on (e.g. rows whose created_at sits in specific
+		// reporting windows — data no HTTP POST can express). Running them
+		// here keeps the seed scoped to the one scenario that reads it.
+		for i, step := range scenario.Prepare {
+			if _, err := s.runOneShot(step.Run, step.SaveOutput); err != nil {
+				return fmt.Errorf("scenario prepare step %d (%s): %v", i, step.Run, err)
+			}
+		}
 	}
 	scenarioVars := map[string]string{}
 	for _, step := range scenario.Steps {
