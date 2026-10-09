@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `proposed`（写完停下等 owner 人审；**未获批不得进入阶段 B**） |
+| **Status** | `accepted`（2026-10-09 owner 审阅通过：Q1–Q6 全部裁决，其中 Q1 推翻原稿 catalog 收敛默认；审阅记录见 [00-decision-rfc0020-review-2026-10-09.md](../planning/integrate-sc-mini/00-decision-rfc0020-review-2026-10-09.md)；§5/§16 已按裁决修订，阶段 B 可派发） |
 | **Created** | 2026-10-09 |
 | **任务** | [S5b-action-contract.md](../planning/integrate-sc-mini/tasks/S5b-action-contract.md) 阶段 A |
 | **Closes** | [appendix-b G2](../../spec/appendix-b-open-decisions.md) 的**声明半边**（Declared Action 与 Lifecycle/CRUD/Capability 的统一契约）；事件半边（Domain Event / ActionRule / async / Outbox / 重试）明确推迟，见裁决 8 |
@@ -681,10 +681,13 @@ RFC-0017 头部「实施任务 MUST 单独派发，不得顺手实现」纪律�
    种子词汇（403：authorization_denied；422：其余五个）。
 4. **Q4 CAP-021 的措辞**：usable_in 维持单值（§12），CAP-021 的消息文案是否点名
    「未来合法值清单」避免误导，随 S5b-B 文案评审（维持登记）。
-5. **Q5 命名切片裁决（报告 §5 Q5）——待裁决**：owner 要求补充信息后再决
-   （见决策记录文件 §2）。
-6. **Q6 CAP 码映射改判（报告 §5 Q6）——待裁决**：owner 要求补充信息后再决
-   （见决策记录文件 §3）。
+5. **Q5 命名切片裁决（报告 §5 Q5）——已裁决（2026-10-09，选项 A 照本节原裁决确认）**：
+   采纳 search 编译期声明、否决 lifecycle 自动派生、**实现推迟**（首个消费批次落地）；
+   SCP-001..008 改判映射 PAT-SRCH 族。
+6. **Q6 CAP 码映射改判（报告 §5 Q6）——已裁决（2026-10-09，接受）**：CAP-005/006
+   语义修订到 effects 面、CAP-008/009/010 转 reserved（构造消除），由 S5b-B 同步
+   code-mapping.md §4.7，同步时**逐码附「构造消除」理由注释**（照 PAT-RPT-006 先例
+   的登记形态）。
 7. **ACT-001/002 撞号重定义（报告 §5 Q4）——已裁决（确认）**：owner 确认原
    spec 05 §5 的 ACT-001/002 语义（ActionRule 事件侧）随裁决 8 推迟而不再有效，
    号位可用作合并冲突新语义（§10 既定方案照此落地）。

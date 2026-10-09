@@ -3,8 +3,8 @@
 - **审阅人**：owner
 - **对象**：`docs/rfcs/RFC-0020-action-contract.md`（proposed）+ `reports/S5b-A.md` §5 待审问题 Q1–Q6
 - **记录人**：team-lead
-- **状态**：Q1–Q4 已裁决并落入 RFC；Q5/Q6 待 owner 补充信息后二裁；RFC 仍为
-  `proposed`——Q5/Q6 表态后转 `accepted` 并派发 S5b-B。
+- **状态**：Q1–Q6 **全部已裁决**（Q5/Q6 于 2026-10-09 二裁：owner 指示「按建议执行」）。
+  RFC-0020 已转 `accepted`，S5b-B 按报告 §6 六批切分派发。
 
 ---
 
@@ -65,6 +65,10 @@ patterns:
 **三个选项**：A 照 RFC 裁决确认；B 改为也实现（进 S5b-B 范围，加批次）；C 切片无限期
 搁置（RFC 已论证会让 PRES-027/ExportScope.set 两个已登记消费位悬空）。
 
+**裁决（2026-10-09 二裁）**：**选项 A**——owner 指示「按建议执行」，照 RFC §8 原裁决
+确认：采纳 search 编译期声明、否决 lifecycle 自动派生、实现推迟、SCP-001..008 改判
+映射 PAT-SRCH 族。
+
 ---
 
 ## 3. Q6 补充信息：CAP 码映射改判（5/10 行重写）
@@ -91,10 +95,17 @@ patterns:
 若你希望 CAP-008/009/010 在 reserved 前先以负例证明「确实无法构造」，S5b-B 可加
 三条「不可构造」的说明性负例文档（不产生活码）。
 
+**裁决（2026-10-09 二裁）**：**接受 5 行改判**——owner 指示「按建议执行」。S5b-B 同步
+code-mapping.md §4.7 时**逐码附「构造消除」理由注释**（等价承担上述说明性验证，
+不单独产文档批）。
+
 ---
 
-## 4. 派发计划
+## 4. 派发记录
 
-Q5/Q6 表态后：RFC-0020 转 `accepted` → 按报告 §6 六批切分派发 S5b-B
-（B-1 声明面 → B-2 Normalize/合约 → B-3 DP/L4 → B-4 laravel → B-5 vue → B-6 conformance），
-Q1 的连带修订（catalog 默认统一 + 00-decisions §7 措辞）并入 B-1。
+Q5/Q6 已裁决（2026-10-09，均按 team-lead 建议确认）：RFC-0020 转 `accepted`
+→ S5b-B 按报告 §6 六批切分派发（B-1 声明面 → B-2 Normalize/合约 → B-3 DP/L4 →
+B-4 laravel → B-5 vue → B-6 conformance），Q1 的连带修订（catalog 默认统一 +
+00-decisions §7 措辞）并入 B-1，Q6 的映射表同步（含构造消除理由注释）并入 B-1/B-6。
+spec 05 §4.2/§5、spec 02 §2.6、spec 04 诊断表的修订按 RFC §14 登记为**独立 spec impact
+批**，不随 S5b-B 顺手做。

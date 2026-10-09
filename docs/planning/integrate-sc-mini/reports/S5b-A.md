@@ -57,9 +57,10 @@ preconditions ∧ action_guards ∧ binding_complete`；UI 可见 = PS 场景 �
 
 ## 5. owner 待审问题清单
 
-> **2026-10-09 审阅进展**：Q1–Q4 已裁决、Q5/Q6 待 owner 补充信息后二裁，
+> **2026-10-09 审阅完成**：Q1–Q6 全部裁决（Q1 推翻原稿——catalog 默认不收敛为
+> `[list]`；Q5 选项 A 照 §8 确认；Q6 接受 5 行改判），RFC-0020 已转 `accepted`，
 > 全文见 [00-decision-rfc0020-review-2026-10-09.md](00-decision-rfc0020-review-2026-10-09.md)。
-> Q1 裁决推翻原稿（catalog 默认不收敛为 `[list]`），RFC §5/§16 已同步修订。
+> RFC §5/§16 已按裁决修订。
 
 | # | 问题 | RFC 落点 | 建议 |
 |---|---|---|---|

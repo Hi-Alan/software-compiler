@@ -216,4 +216,5 @@ owner 于 2026-10-04 裁决「`quantity` 用整数，同类计量单位之间必
     SRA 是授权理论非响应码登记表）。
   - Q4 ACT-001/002 号位重定义为合并冲突码（原 ActionRule 语义确认作废）。
   - Q5（切片编译期化+实现推迟+SCP 改判 PAT-SRCH）与 Q6（CAP-005/006 修订到 effects 面、
-    008/009/010 转 reserved 构造消除）等 owner 二裁；表态后 RFC 转 accepted 再派 S5b-B。
+    008/009/010 转 reserved 构造消除）**已二裁（均按建议确认）**——RFC-0020 已转
+    `accepted`，S5b-B 已派发；spec 02/04/05 修订登记为独立 spec impact 批不随做。
