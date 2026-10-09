@@ -43,6 +43,11 @@ lifecycle、ownership/RBAC、org-scope。
 **不在本轮核心范围：** Domain DSL / Parser、完整 Workflow Pass、AI Pass、
 Interaction Pattern 接线、第二个真实 Target 实现。
 
+> **检查点 S5**（RFC-0019）：Declared Service（`capabilities:` 应用级注册表 →
+> CapIR ServiceCap → tir2.Service → laravel v2 Contract/Impl/Provider 三件套 +
+> once）与 export 投影（列 = L1 读投影 ∩ 字段授权，CSV 流式）已落地，
+> `service.x6` 66 checks 全绿。详见 [reports/S5-B.md](reports/S5-B.md)。
+
 ```bash
 go run ./cmd/scc validate examples/crm
 go run ./cmd/scc normalize examples/crm -o /tmp/crm.normalized.yaml
