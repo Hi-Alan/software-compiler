@@ -165,7 +165,7 @@ impl 在 `Services/` 顶层，两条 slot 互不相交；`TestServiceRenderContr
 | wire.x6 T0 compiler | **51 passed, 0 skipped** |
 | reporting.x6 T0 compiler | **77 passed, 0 skipped** |
 | service.x6 T0 compiler | **66 passed, 0 skipped**（51 基线 + 15 负例） |
-| targets.x6 | 后台运行确认（crm / quote-to-cash / procurement + 新 export 场景），结果见回报消息 |
+| targets.x6 | **T0 50 / T1 8 / T2 8 全部 passed, 0 skipped（exit=0）**；`t2.behavior.crm.crm_export_projection` 实跑通过（含 body_contains/body_absent 三步）、`t1.once_abi.crm` 通过、crm / quote-to-cash / procurement 三 entry `service_contracts` verify 通过 |
 | go test ./... | 无新增 FAIL（closedset/blind-spot、service render、onceabi、pattern export 全过） |
 
 service.x6 负例覆盖：CAP-011（unknown kind）、CAP-012（重复注册）、CAP-013/014、
