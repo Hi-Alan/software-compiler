@@ -86,29 +86,36 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	}
 
 	// --- Endpoint construction ---
+	// The merge algebra requires every endpoint's Resource to equal its
+	// host entity (validateMergedCapabilities, PAT-INV-001); the sub-resource
+	// shape lives in the path, exactly like the lifecycle transition route.
+	// The previous "attachments"/"attachment"/"attachment_preview" resource
+	// names made every attachment declaration fail the merge — a dead path
+	// no fixture had ever compiled (surfaced by the S3a-5 capabilities
+	// probe).
 	attachmentsPath := "/" + path + "/attachments"
 
 	endpoints := []capir.EndpointCap{
 		{
-			Resource:  "attachments",
+			Resource:  e,
 			Style:     "rest_resource",
 			Path:      attachmentsPath,
 			Parameter: "id",
-			Actions:   []string{"POST"}, // upload
+			Actions:   []string{"create"}, // upload
 		},
 		{
-			Resource:  "attachment",
+			Resource:  e,
 			Style:     "rest_resource",
 			Path:      attachmentsPath + "/:id",
 			Parameter: "id",
-			Actions:   []string{"GET"}, // download
+			Actions:   []string{"get"}, // download
 		},
 		{
-			Resource:  "attachment_preview",
+			Resource:  e,
 			Style:     "rest_resource",
 			Path:      attachmentsPath + "/:id/preview",
 			Parameter: "id",
-			Actions:   []string{"GET"}, // preview
+			Actions:   []string{"get"}, // preview
 		},
 	}
 
@@ -121,11 +128,28 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 		queryIntents = append(queryIntents, "virus_scan_enabled")
 	}
 
+	// --- Storage-side configuration (S3a-5 closing batch) ---
+	// The validated configuration (defaults applied) now reaches the
+	// capability IR. Before this carrier the params were validated and then
+	// dropped: the IR could not express what had been declared, and the v2
+	// pipeline had no way to report the file behavior as declared but
+	// unexecuted. Nothing consumes the section for rendering yet — the v2
+	// lowering reports it (KERN-017) and lists pattern:attachment as pending.
+	attachmentCaps := &capir.AttachmentCapabilities{
+		StorageBackend:      storageBackend,
+		MaxFileSizeBytes:    maxFileSize,
+		FileTypes:           fileTypes,
+		AccessInheritance:   cfg.AccessInheritance,
+		ThumbnailGeneration: cfg.ThumbnailGeneration.Enabled,
+		VirusScan:           cfg.VirusScan.Enabled,
+	}
+
 	return capir.EntityCapabilities{
-		Entity:         e,
-		Patterns:       []string{"attachment"},
-		Endpoints:      endpoints,
-		QueryIntents:   queryIntents,
+		Entity:      e,
+		Patterns:    []string{"attachment"},
+		Endpoints:   endpoints,
+		QueryIntents: queryIntents,
+		Attachment:  attachmentCaps,
 	}, nil
 }
 

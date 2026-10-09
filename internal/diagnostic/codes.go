@@ -184,6 +184,15 @@ var codeTable = []CodeDef{
 	{Code: "KERN-013", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field declares both write_only and sensitive, which are mutually exclusive", Status: StatusActive},
 	{Code: "KERN-014", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "sensitive field is required, but the write path can never supply it", Status: StatusActive},
 
+	// ---- Declared-but-unexecuted strong semantics (S3a-5 closing batch) --
+	// Source: reports/S3a-5.md §4 item 3: a declaration whose parameters
+	// spell a runtime behavior the compiler validates and carries but the v2
+	// pipeline does not execute must surface as a numbered "not supported"
+	// diagnostic — never as silent omission, and never as a pending-list
+	// entry alone that a completion claim could gloss over. Warning: the
+	// declaration is legal, the capability is simply not delivered yet.
+	{Code: "KERN-017", Severity: SeverityWarning, Namespace: NamespaceKernel, Meaning: "a declared capability parameter names a runtime behavior the v2 pipeline does not execute (approval freeze rules, field-security storage encryption, attachment file limits)", Status: StatusActive},
+
 	// ---- Processing ------------------------------------------------------
 	// Source: spec/06 §5.3 plus internal/bir/load.go, internal/compile.
 	{Code: "PROC-001", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input IR version is not supported", Status: StatusActive},

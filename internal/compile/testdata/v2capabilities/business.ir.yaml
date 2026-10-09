@@ -1,0 +1,101 @@
+version: "0.2"
+app:
+  name: capabilities_probe
+  title: Capabilities Probe
+
+# S3a-5 closing batch probe sample: every pattern the S3a-5 inventory
+# registered as declared-but-unexecuted, on one host (Probe) plus a plain
+# control entity (Plain) and a propagation source (Dept). The compile must
+# succeed — these declarations are legal — while the v2 pipeline reports
+# them: the pending list on the backend IR and KERN-017 warnings for the
+# parameter-level strong semantics (approval freeze, storage encryption,
+# attachment file limits).
+entities:
+  - name: Dept
+    label: 部门
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+    relations:
+      - { name: probes, type: collection, target: Probe }
+    patterns: [crud]
+
+  - name: Probe
+    label: 探针
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: code, type: string, label: 编号 }
+      - { name: status, type: enum, values: [draft, submitted, approved], label: 状态 }
+      - { name: amount, type: integer, label: 金额 }
+      - { name: assignee, type: principal, label: 承办人 }
+      - { name: dept, type: reference, target: Dept, label: 部门 }
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [draft, submitted, approved]
+          initial: draft
+          transitions:
+            - { from: draft, to: submitted, action: submit }
+            - { from: submitted, to: approved, action: approve }
+          # submitted is fully frozen (empty editable) — the approval
+          # freeze projection derives its freeze_rules from this.
+          field_rules:
+            submitted: {}
+      - name: field-security
+        params:
+          fields:
+            - field: amount
+              readable_by: [finance]
+              storage: { encrypt_at_rest: true }
+      - name: notification
+        params:
+          watch: true
+          events: [create, update, delete]
+      - name: audit-log
+        params:
+          events: [create, update, delete, state_change]
+      - name: approval
+        params:
+          approver: { kind: role, role: finance }
+          freeze_on_submit: true
+          pending_state: submitted
+      - name: sequence
+        params:
+          field: code
+          mask: "PR-{YYYY}-{SEQ:5}"
+      - name: snapshot
+        params:
+          on_state: { name: submitted }
+          fields: [amount]
+      - name: ledger
+        params:
+          balance_key: [amount]
+      - name: assignment
+        params:
+          mode: assignee_field
+          field: assignee
+      - name: stakeholder
+        params:
+          roles:
+            - { code: owner, cardinality: one }
+      - name: webhook
+        params: {}
+      - name: validation
+        params:
+          unique_constraint: { field_name: code, is_unique: true }
+      - name: attachment
+        params:
+          storage_backend: s3
+          max_file_size_bytes: 20971520
+          file_types: [image/png, application/pdf]
+      - name: permission-propagation
+        params:
+          sources:
+            - { from: Dept, via: dept, direction: from_parent }
+
+  - name: Plain
+    label: 对照
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+    patterns: [crud]

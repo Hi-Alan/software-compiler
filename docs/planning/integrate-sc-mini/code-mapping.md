@@ -49,6 +49,18 @@
 
 选 `KERN-013/014` 而非新建前缀的理由：BIR 字段属性校验在父项目由 kernel 承担（现有 `KERN-001..012` 全部是字段/实体属性），这两个条件与 `BIR-016`（类型越出闭集）同类。已在 `internal/diagnostic/codes.go` 以 `reserved` 登记。
 
+## 3.1 S3a 收尾批新增的码
+
+S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行的强语义以有编号的「不支持」诊断呈现，不能只列 pending。sc-mini 无对应码（该机制为本项目新增），按新增登记：
+
+| 父项目码 | 级别 | 含义 | 状态 |
+|---|---|---|---|
+| `KERN-017` | warning | 声明的能力参数指名一个 v2 管线不执行的运行时行为（审批冻结规则、field-security 存储加密、attachment 文件限制） | active |
+
+判据（写在 `internal/lower/lower.go` 的 `DeclaredButUnexecuted`）：参数级强语义——作者声明了具体的运行时行为期望——区别于整 pattern pending（由 pending 列表登记）。触发面当前为 S3a-5 §4.3 点名的三族；其余参数级候选（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递）在探针锁定下按需扩展，不预留死号。
+
+**发现（号位 drift，登记待 owner 裁决）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，但 `internal/diagnostic/codes.go` 从未注册这两个号。实测核对（`internal/bir/validate.go`）：reference target 非已声明实体实际由 `KERN-003` 发出（"reference target not found"），`BIR-021` 的映射行应指向 `KERN-003`；`BIR-013`（entity role 闭集）在父项目 kernel 无对应校验路径。`KERN-015/016` 因此视为未占用；本批新增直接取 `KERN-017`。若 owner 认为应回填注册 `KERN-015/016` 或修正 §4.2 两行映射，须单独裁决。
+
 ## 4. 逐码映射
 
 列含义：**处置**取上表三者之一；**父项目码**为 `—` 表示不产生父项目码；**说明**给出理由或归属任务。

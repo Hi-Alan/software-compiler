@@ -151,6 +151,31 @@ type EntityCapabilities struct {
 	// MultiCompany is the multi-company pattern projection (partition
 	// dimensions, shared definitions, cross-partition read semantics).
 	MultiCompany *MultiCompanyCapabilities `yaml:"multi_company,omitempty"`
+
+	// Attachment is the attachment pattern's storage-side configuration
+	// (S3a-5 closing batch): storage backend, size and MIME limits, and the
+	// auxiliary processing switches. Before this carrier existed the params
+	// were validated by the pattern and then silently dropped — the IR could
+	// not even express what had been declared. The endpoints and query
+	// intents below keep their existing fields; what this section adds is the
+	// declared configuration the (still unimplemented) file behavior would
+	// have to honor, so the v2 pipeline can report it as declared-but-
+	// unexecuted instead of discarding it.
+	Attachment *AttachmentCapabilities `yaml:"attachment,omitempty"`
+}
+
+// AttachmentCapabilities carries the attachment pattern's storage-side
+// declaration. Every field is what the pattern validated (defaults applied
+// where the declaration omitted a value); none of it has a v2 execution —
+// the projection exists so the declaration is inspectable and a future
+// implementation has a contract to read.
+type AttachmentCapabilities struct {
+	StorageBackend         string `yaml:"storage_backend" json:"storage_backend"`                   // local | s3 | oss
+	MaxFileSizeBytes       int64  `yaml:"max_file_size_bytes" json:"max_file_size_bytes"`           // >= 1024
+	FileTypes              []string `yaml:"file_types" json:"file_types"`                           // MIME allowlist
+	AccessInheritance      bool   `yaml:"access_inheritance" json:"access_inheritance"`             // inherit host record access
+	ThumbnailGeneration    bool   `yaml:"thumbnail_generation" json:"thumbnail_generation"`         // thumbnails enabled
+	VirusScan              bool   `yaml:"virus_scan" json:"virus_scan"`                             // virus scanning enabled
 }
 
 // LifecyclePinCap is an RFC-0013 §6.2 lifecycle pin projected by patterns that

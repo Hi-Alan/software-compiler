@@ -278,6 +278,12 @@ func runV2(opts Options) (*Result, error) {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
 	}
+	// Declared-but-unexecuted strong semantics (S3a-5 §4 item 3): parameter
+	// declarations naming runtime behaviors the v2 pipeline does not execute
+	// surface as KERN-017 warnings — carried, never silently dropped, and
+	// never left to a pending-list entry a completion claim could gloss
+	// over. Warnings do not stop the compile.
+	check.Diagnostics = append(check.Diagnostics, lower.DeclaredButUnexecuted(check.Capability)...)
 	// L4 (S3c): the wire contract derives after Lower, from the DP and the
 	// two lowered IRs, read-only. It lands in the projection document's
 	// `wire` section and never flows back into the IRs. The composition's

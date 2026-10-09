@@ -36,11 +36,14 @@ package lower
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // batchPatterns lists the patterns whose capabilities this batch lowers.
@@ -271,6 +274,20 @@ func validateRelationFacts(entity string, in *capir.EntityInput) error {
 // batch does not lower.
 func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 	for _, p := range ec.Patterns {
+		if p == "validation" {
+			// The validation pattern is not one pending block (S3a-5 §4
+			// item 2): its constraints are carried (v2 Endpoint.Constraints
+			// consumes them and the form-request rules render), so the
+			// pattern itself no longer pends. What pends is the legacy
+			// five-expression family (is unique / => / matchesRegex —
+			// pseudo-CEL the validation pattern synthesizes without a CEL
+			// check; Z11 owns the syntax/semantics repair). A declaration
+			// with no legacy expressions pends nothing here.
+			if hasLegacyValidationExpressions(ec.Constraints) {
+				l.pend["validation:legacy-expressions"] = true
+			}
+			continue
+		}
 		if !batchPatterns[p] {
 			l.pend["pattern:"+p] = true
 		}
@@ -350,6 +367,77 @@ func pendingList(pend map[string]bool) []string {
 		out = append(out, p)
 	}
 	sort.Strings(out)
+	return out
+}
+
+// hasLegacyValidationExpressions reports whether the entity's constraints
+// carry the validation pattern's legacy five-expression family. The pattern
+// synthesizes pseudo-CEL ("is unique", "=>", "matchesRegex") that no CEL
+// checker has validated; BIR-declared constraints pass expression.Check and
+// use the author's own kind, so only Kind=="validation" rules are in scope.
+func hasLegacyValidationExpressions(rules []capir.ExpressionRule) bool {
+	for _, r := range rules {
+		if r.Kind != "validation" {
+			continue
+		}
+		if strings.Contains(r.Expression, "is unique") ||
+			strings.Contains(r.Expression, "matchesRegex") ||
+			strings.Contains(r.Expression, "=>") {
+			return true
+		}
+	}
+	return false
+}
+
+// DeclaredButUnexecuted reports the declared-but-unexecuted strong semantics
+// (S3a-5 §4 item 3): declarations whose parameters name a runtime behavior
+// the compiler validates and carries on the capability IR, but the v2
+// pipeline does not execute. The criterion is parameter-level: the author
+// declared a specific runtime expectation (freeze rules, storage encryption,
+// file limits), as opposed to a whole pattern being pending (which the
+// pending list already registers). Each finding is a KERN-017 warning — the
+// declaration is legal, the behavior is simply not delivered, and a
+// completion claim must not gloss over it.
+func DeclaredButUnexecuted(cap *capir.Document) []diagnostic.Diagnostic {
+	if cap == nil {
+		return nil
+	}
+	var out []diagnostic.Diagnostic
+	for i := range cap.Entities {
+		ec := &cap.Entities[i]
+		entity := ec.Entity
+		add := func(message string) {
+			out = append(out, diagnostic.Diagnostic{
+				Code:     "KERN-017",
+				Severity: diagnostic.SeverityWarning,
+				Message:  message,
+				Location: "entities/" + entity,
+				Source:   trace.EntityElement(entity),
+			})
+		}
+		// Approval freeze rules: the pattern projects state → frozen-field
+		// sets and the interaction phase injects the freeze guard, but the
+		// v2 lowering does not consume the guard — declared freezes do not
+		// execute.
+		if ap := ec.Approval; ap != nil && len(ap.FreezeRules) != 0 {
+			add(fmt.Sprintf("entity %s: approval freeze_rules are declared and carried, but the v2 pipeline executes no field freezing", entity))
+		}
+		// Field-security storage: encrypt_at_rest declares a storage
+		// policy; no v2 consumer exists and a UI mask is not storage
+		// encryption (S3a-5 §3, field-security:storage).
+		for _, g := range ec.FieldGrants {
+			if g.Storage != nil && g.Storage.EncryptAtRest {
+				add(fmt.Sprintf("entity %s: field %s declares storage encrypt_at_rest, but the v2 pipeline executes no storage encryption", entity, g.Field))
+			}
+		}
+		// Attachment file limits: the storage-side configuration now reaches
+		// the capability IR; no file behavior exists (pattern:attachment
+		// pends), so declared limits have no enforcement point.
+		if at := ec.Attachment; at != nil {
+			add(fmt.Sprintf("entity %s: attachment file configuration (storage_backend=%s, max_file_size_bytes=%d, %d file types) is declared and carried, but the v2 pipeline implements no file behavior",
+				entity, at.StorageBackend, at.MaxFileSizeBytes, len(at.FileTypes)))
+		}
+	}
 	return out
 }
 

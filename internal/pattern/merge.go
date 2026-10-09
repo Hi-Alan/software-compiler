@@ -355,6 +355,19 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		}
 	}
 
+	// Attachment storage configuration — single-valued, first claimant wins.
+	// Same algebra as the ledger/snapshot/multi-company sections above: the
+	// pattern is single-instance per host (its params describe one file
+	// behavior), so a conflicting second claim is a PAT-CONFLICT-001.
+	if src.Attachment != nil {
+		if m.out.Attachment != nil && !reflect.DeepEqual(m.out.Attachment, src.Attachment) {
+			return m.conflict(origin, "attachment", m.out.Attachment, src.Attachment, "attachment")
+		}
+		if m.out.Attachment == nil {
+			m.out.Attachment = src.Attachment
+		}
+	}
+
 	for _, incoming := range src.FieldGrants {
 		// Identity key by grant kind: org-scope grants key on Name,
 		// field-security grants on Field. Prefixing keeps the two key
@@ -461,6 +474,27 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 		m.out.Validatable = true
 	} else if m.out.Validatable && src.Validatable && m.out.Validatable != src.Validatable {
 		return m.conflict(origin, "validatable", m.out.Validatable, src.Validatable, "validation")
+	}
+
+	// Validation rules accumulate. The validation pattern's synthesized
+	// constraints were silently dropped here before the S3a-5 closing batch
+	// — a dead path no fixture had ever compiled (the probe sample surfaced
+	// it). Rules are deduplicated by (kind, field, expression); the legacy
+	// five-expression family stays identifiable downstream by Kind ==
+	// "validation", which no BIR-declared constraint uses (those keep the
+	// author's own kind and pass expression.Check).
+	seenRules := map[string]bool{}
+	ruleKey := func(r capir.ExpressionRule) string {
+		return r.Kind + "\x00" + r.Field + "\x00" + r.Expression
+	}
+	for _, r := range m.out.Constraints {
+		seenRules[ruleKey(r)] = true
+	}
+	for _, r := range src.Constraints {
+		if key := ruleKey(r); !seenRules[key] {
+			seenRules[key] = true
+			m.out.Constraints = append(m.out.Constraints, r)
+		}
 	}
 
 	// Webhook capabilities — endpoints accumulate, events list accumulates.
