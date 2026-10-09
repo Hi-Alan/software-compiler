@@ -923,6 +923,383 @@ wire:
             - unit_price
             - line_total
             - seq
+    actions:
+        - entity: Contact
+          name: create
+          kind: create
+          method: POST
+          path: /api/contacts
+          write_projection:
+            - name
+            - email
+            - customer
+        - entity: Contact
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Contact
+          name: get
+          kind: get
+          method: GET
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Contact
+          name: list
+          kind: list
+          method: GET
+          path: /api/contacts
+        - entity: Contact
+          name: update
+          kind: update
+          method: PUT
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - email
+            - customer
+        - entity: Customer
+          name: create
+          kind: create
+          method: POST
+          path: /api/customers
+          write_projection:
+            - name
+            - phone
+            - level
+        - entity: Customer
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: get
+          kind: get
+          method: GET
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: list
+          kind: list
+          method: GET
+          path: /api/customers
+        - entity: Customer
+          name: update
+          kind: update
+          method: PUT
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - phone
+            - level
+        - entity: OrderLine
+          name: create
+          kind: create
+          method: POST
+          path: /api/order_lines
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - entity: OrderLine
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: OrderLine
+          name: get
+          kind: get
+          method: GET
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: OrderLine
+          name: list
+          kind: list
+          method: GET
+          path: /api/order_lines
+        - entity: OrderLine
+          name: update
+          kind: update
+          method: PUT
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - entity: Product
+          name: create
+          kind: create
+          method: POST
+          path: /api/products
+          write_projection:
+            - name
+            - sku
+            - list_price
+        - entity: Product
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: get
+          kind: get
+          method: GET
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: list
+          kind: list
+          method: GET
+          path: /api/products
+        - entity: Product
+          name: update
+          kind: update
+          method: PUT
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - sku
+            - list_price
+        - entity: Quote
+          name: approve
+          kind: transition
+          method: POST
+          path: /api/quotes/:id/transitions/approve
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: pending_approval
+              to: sent
+              editable:
+                - quote_number
+                - customer
+                - grand_total
+                - state
+        - entity: Quote
+          name: create
+          kind: create
+          method: POST
+          path: /api/quotes
+          write_projection:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - entity: Quote
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/quotes/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Quote
+          name: get
+          kind: get
+          method: GET
+          path: /api/quotes/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Quote
+          name: list
+          kind: list
+          method: GET
+          path: /api/quotes
+        - entity: Quote
+          name: mark_lost
+          kind: transition
+          method: POST
+          path: /api/quotes/:id/transitions/mark_lost
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: sent
+              to: lost
+              editable:
+                - quote_number
+                - customer
+                - grand_total
+                - state
+        - entity: Quote
+          name: mark_won
+          kind: transition
+          method: POST
+          path: /api/quotes/:id/transitions/mark_won
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: sent
+              to: won
+              editable:
+                - quote_number
+                - customer
+                - grand_total
+                - state
+        - entity: Quote
+          name: submit
+          kind: transition
+          method: POST
+          path: /api/quotes/:id/transitions/submit
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: pending_approval
+              editable:
+                - quote_number
+                - customer
+                - grand_total
+                - state
+        - entity: Quote
+          name: update
+          kind: update
+          method: PUT
+          path: /api/quotes/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - quote_number
+            - customer
+            - grand_total
+            - state
+        - entity: QuoteLine
+          name: create
+          kind: create
+          method: POST
+          path: /api/quote_lines
+          write_projection:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - entity: QuoteLine
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/quote_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: QuoteLine
+          name: get
+          kind: get
+          method: GET
+          path: /api/quote_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: QuoteLine
+          name: list
+          kind: list
+          method: GET
+          path: /api/quote_lines
+        - entity: QuoteLine
+          name: update
+          kind: update
+          method: PUT
+          path: /api/quote_lines/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
+        - entity: SalesOrder
+          name: create
+          kind: create
+          method: POST
+          path: /api/sales_orders
+          write_projection:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
+        - entity: SalesOrder
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: SalesOrder
+          name: get
+          kind: get
+          method: GET
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: SalesOrder
+          name: list
+          kind: list
+          method: GET
+          path: /api/sales_orders
+        - entity: SalesOrder
+          name: update
+          kind: update
+          method: PUT
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
     read_shapes:
         - entity: Contact
           list_keys:

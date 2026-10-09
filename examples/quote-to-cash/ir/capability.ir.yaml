@@ -64,6 +64,10 @@ entities:
           name: create
           subject: Customer
           kind: create
+          write_projection:
+            - name
+            - phone
+            - level
           transaction: sync
           source:
             element: Entity.Customer
@@ -101,6 +105,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - phone
+            - level
           transaction: sync
           source:
             element: Entity.Customer
@@ -164,6 +172,10 @@ entities:
           name: create
           subject: Contact
           kind: create
+          write_projection:
+            - name
+            - email
+            - customer
           transaction: sync
           source:
             element: Entity.Contact
@@ -201,6 +213,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - email
+            - customer
           transaction: sync
           source:
             element: Entity.Contact
@@ -265,6 +281,10 @@ entities:
           name: create
           subject: Product
           kind: create
+          write_projection:
+            - name
+            - sku
+            - list_price
           transaction: sync
           source:
             element: Entity.Product
@@ -302,6 +322,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - sku
+            - list_price
           transaction: sync
           source:
             element: Entity.Product
@@ -467,6 +491,11 @@ entities:
             cases:
                 - from: pending_approval
                   to: sent
+                  editable:
+                    - quote_number
+                    - customer
+                    - grand_total
+                    - state
           guards:
             - kind: ownership_deny
           transaction: sync
@@ -476,6 +505,11 @@ entities:
           name: create
           subject: Quote
           kind: create
+          write_projection:
+            - quote_number
+            - customer
+            - grand_total
+            - state
           authorization:
             roles:
                 - general_manager
@@ -534,6 +568,11 @@ entities:
             cases:
                 - from: sent
                   to: lost
+                  editable:
+                    - quote_number
+                    - customer
+                    - grand_total
+                    - state
           guards:
             - kind: ownership_deny
           transaction: sync
@@ -556,6 +595,11 @@ entities:
             cases:
                 - from: sent
                   to: won
+                  editable:
+                    - quote_number
+                    - customer
+                    - grand_total
+                    - state
           guards:
             - kind: ownership_deny
           transaction: sync
@@ -578,6 +622,11 @@ entities:
             cases:
                 - from: draft
                   to: pending_approval
+                  editable:
+                    - quote_number
+                    - customer
+                    - grand_total
+                    - state
           guards:
             - kind: ownership_deny
           transaction: sync
@@ -590,6 +639,11 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - quote_number
+            - customer
+            - grand_total
+            - state
           authorization:
             roles:
                 - general_manager
@@ -701,6 +755,13 @@ entities:
           name: create
           subject: QuoteLine
           kind: create
+          write_projection:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
           transaction: sync
           source:
             element: Entity.QuoteLine
@@ -738,6 +799,13 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - quote
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
           transaction: sync
           source:
             element: Entity.QuoteLine
@@ -817,6 +885,12 @@ entities:
           name: create
           subject: SalesOrder
           kind: create
+          write_projection:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
           transaction: sync
           source:
             element: Entity.SalesOrder
@@ -854,6 +928,12 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - order_number
+            - customer
+            - grand_total
+            - state
+            - source_quote
           transaction: sync
           source:
             element: Entity.SalesOrder
@@ -934,6 +1014,13 @@ entities:
           name: create
           subject: OrderLine
           kind: create
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
           transaction: sync
           source:
             element: Entity.OrderLine
@@ -971,6 +1058,13 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - line_total
+            - seq
           transaction: sync
           source:
             element: Entity.OrderLine

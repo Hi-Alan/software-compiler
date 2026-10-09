@@ -25,6 +25,14 @@ type ActionContract struct {
 	// {param: id, from: path}; create/update ride the L1 write projection
 	// (from: body, B-3); declared commands carry their declared bindings.
 	Bindings []ActionBindingCap `yaml:"bindings,omitempty"`
+	// WriteProjection is the action's body face (RFC-0020 §7: the input
+	// contract is the DP L1 write projection). create/update carry the full
+	// writable field set — a field absent from this list is "not editable
+	// through this action": a request body that carries it fails the
+	// parameters_valid ring (422), it is not a guard. Transitions narrow
+	// per case through the lifecycle field rules (see
+	// ActionTransitionCase.Editable).
+	WriteProjection []string `yaml:"write_projection,omitempty"`
 	// Preconditions are the kernel Constraint kind: precondition entries
 	// whose on: names this action (RFC-0020 §6). The two forms are
 	// mutually exclusive per constraint.
@@ -100,10 +108,16 @@ type ActionTransition struct {
 
 // ActionTransitionCase is one normalized (from, to) edge with its optional
 // CEL edge guard (the lifecycle transition guard, normalized in place).
+// Editable is the case's body face (B-3, RFC-0020 §7): the L1 write
+// projection intersected with the lifecycle field_rules of the case's
+// from state. Nil means nothing is writable through this case (a pure
+// state change); an undeclared from state narrows nothing and yields the
+// full L1 face, so nil is never ambiguous with "un-narrowed".
 type ActionTransitionCase struct {
-	From  string `yaml:"from"`
-	To    string `yaml:"to"`
-	Guard string `yaml:"guard,omitempty"`
+	From     string   `yaml:"from"`
+	To       string   `yaml:"to"`
+	Guard    string   `yaml:"guard,omitempty"`
+	Editable []string `yaml:"editable,omitempty"`
 }
 
 // ActionGuardClause is one conjunct of the action_guards ring (RFC-0020

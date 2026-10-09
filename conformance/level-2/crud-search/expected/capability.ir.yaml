@@ -78,6 +78,9 @@ entities:
           name: create
           subject: Invoice
           kind: create
+          write_projection:
+            - number
+            - amount
           transaction: sync
           source:
             element: Entity.Invoice
@@ -150,6 +153,9 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - number
+            - amount
           transaction: sync
           source:
             element: Entity.Invoice

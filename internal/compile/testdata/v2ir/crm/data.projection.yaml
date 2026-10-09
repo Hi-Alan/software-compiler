@@ -647,6 +647,138 @@ wire:
             - customer
             - status
             - amount
+    actions:
+        - entity: Contact
+          name: create
+          kind: create
+          method: POST
+          path: /api/contacts
+          write_projection:
+            - name
+            - email
+            - customer
+        - entity: Contact
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Contact
+          name: get
+          kind: get
+          method: GET
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Contact
+          name: list
+          kind: list
+          method: GET
+          path: /api/contacts
+        - entity: Contact
+          name: update
+          kind: update
+          method: PUT
+          path: /api/contacts/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - email
+            - customer
+        - entity: Customer
+          name: create
+          kind: create
+          method: POST
+          path: /api/customers
+          write_projection:
+            - name
+            - phone
+            - level
+        - entity: Customer
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: get
+          kind: get
+          method: GET
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: list
+          kind: list
+          method: GET
+          path: /api/customers
+        - entity: Customer
+          name: update
+          kind: update
+          method: PUT
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - phone
+            - level
+        - entity: Visit
+          name: create
+          kind: create
+          method: POST
+          path: /api/visits
+          write_projection:
+            - customer
+            - status
+            - amount
+        - entity: Visit
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/visits/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Visit
+          name: export
+          kind: export
+          method: GET
+          path: /api/visits/export
+        - entity: Visit
+          name: get
+          kind: get
+          method: GET
+          path: /api/visits/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Visit
+          name: list
+          kind: list
+          method: GET
+          path: /api/visits
+        - entity: Visit
+          name: update
+          kind: update
+          method: PUT
+          path: /api/visits/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - customer
+            - status
+            - amount
     read_shapes:
         - entity: Contact
           list_keys:

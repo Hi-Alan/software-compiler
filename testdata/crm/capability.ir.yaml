@@ -64,6 +64,10 @@ entities:
           name: create
           subject: Customer
           kind: create
+          write_projection:
+            - name
+            - phone
+            - level
           transaction: sync
           source:
             element: Entity.Customer
@@ -101,6 +105,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - phone
+            - level
           transaction: sync
           source:
             element: Entity.Customer
@@ -164,6 +172,10 @@ entities:
           name: create
           subject: Contact
           kind: create
+          write_projection:
+            - name
+            - email
+            - customer
           transaction: sync
           source:
             element: Entity.Contact
@@ -201,6 +213,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - email
+            - customer
           transaction: sync
           source:
             element: Entity.Contact
@@ -265,6 +281,10 @@ entities:
           name: create
           subject: Visit
           kind: create
+          write_projection:
+            - customer
+            - status
+            - amount
           transaction: sync
           source:
             element: Entity.Visit
@@ -309,6 +329,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - customer
+            - status
+            - amount
           transaction: sync
           source:
             element: Entity.Visit

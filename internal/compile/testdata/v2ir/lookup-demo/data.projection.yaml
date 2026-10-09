@@ -223,6 +223,91 @@ wire:
             - title
             - category
             - category_other
+    actions:
+        - entity: ComplaintCategory
+          name: create
+          kind: create
+          method: POST
+          path: /api/complaint_categories
+          write_projection:
+            - name
+            - sort_order
+            - is_sentinel
+        - entity: ComplaintCategory
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/complaint_categories/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ComplaintCategory
+          name: get
+          kind: get
+          method: GET
+          path: /api/complaint_categories/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ComplaintCategory
+          name: list
+          kind: list
+          method: GET
+          path: /api/complaint_categories
+        - entity: ComplaintCategory
+          name: update
+          kind: update
+          method: PUT
+          path: /api/complaint_categories/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - sort_order
+            - is_sentinel
+        - entity: Ticket
+          name: create
+          kind: create
+          method: POST
+          path: /api/tickets
+          write_projection:
+            - title
+            - category
+            - category_other
+        - entity: Ticket
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/tickets/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Ticket
+          name: get
+          kind: get
+          method: GET
+          path: /api/tickets/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Ticket
+          name: list
+          kind: list
+          method: GET
+          path: /api/tickets
+        - entity: Ticket
+          name: update
+          kind: update
+          method: PUT
+          path: /api/tickets/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - category
+            - category_other
     read_shapes:
         - entity: ComplaintCategory
           list_keys:

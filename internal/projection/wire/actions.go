@@ -1,0 +1,164 @@
+// actions.go — the action face of the wire contract (RFC-0020 §4.3/§7,
+// S5b-B batch 3). Where Wire composes the read half of L4 from the lowered
+// IRs, this file derives the action half from the Canonical Action
+// Contracts the pass layer already derived: the L4 naming convention
+// assigns every action its method and path, and the contract's call-site
+// face (bindings, the L1 write projection, the transition cases) rides
+// along so the two targets read one artifact instead of re-deriving it.
+//
+// Landing decision (task dispatch): the products go into the data
+// projection document's `wire` section — the same S3c mechanism (derived
+// once, read-only, the v2 templates read it from the artifact). The
+// derivation is a separate entry point (AttachActions) rather than a new
+// Wire input: ADR-0001 records Wire(dp, backendTIR, frontendTIR) as the L4
+// producer over the lowered IRs, and the action half's input is the CapIR
+// contract view, not the TIRs. Both run in runV2 between Lower and the
+// artifact write.
+package wire
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+)
+
+// ActionShape is the L4 face of one derived ActionContract: the route the
+// naming convention assigns it (method + path), the parameter bindings,
+// and the body face — the write projection for create/update, the
+// per-case editable slices for transitions.
+type ActionShape struct {
+	Entity string `yaml:"entity"`
+	Name   string `yaml:"name"`
+	// Kind is the 8-value closed set of the contract (RFC-0020 §4.1).
+	Kind   string `yaml:"kind"`
+	Method string `yaml:"method"`
+	Path   string `yaml:"path"`
+	// Bindings are the contract's call-site parameter bindings, verbatim.
+	Bindings []capir.ActionBindingCap `yaml:"bindings,omitempty"`
+	// WriteProjection is the action's body face for create/update (the DP
+	// L1 write projection, RFC-0020 §7). Transitions carry their narrowed
+	// faces per case instead; commands ride their declared bindings.
+	WriteProjection []string `yaml:"write_projection,omitempty"`
+	// Cases carries the transition topology's client half: the from set
+	// (the projectable part of the case_allowed ring — B-5 filters action
+	// candidates by it), the to state, and the case's editable slice.
+	Cases []ActionCase `yaml:"cases,omitempty"`
+}
+
+// ActionCase is one transition case's client half.
+type ActionCase struct {
+	From     string   `yaml:"from"`
+	To       string   `yaml:"to"`
+	Editable []string `yaml:"editable,omitempty"`
+}
+
+// AttachActions derives the wire contract's action face from the CapIR's
+// derived ActionContracts. It is read-only over the CapIR (the one-way
+// rule Wire states for the TIRs holds for the contract view the same way:
+// nothing derived here flows back). Entities sort by name and actions
+// follow the contract order — itself sorted by name — so the serialized
+// face is byte-stable across declaration orders.
+//
+// An entity whose contracts have no API base (no resource route can carry
+// the action — a command on a host with no crud pattern, say) raises
+// WIRE-001: the wire reports the gap, it does not silently drop the
+// action or guess a path.
+func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnostic {
+	if contract == nil || cap == nil {
+		return nil
+	}
+	entities := make([]*capir.EntityCapabilities, len(cap.Entities))
+	for i := range cap.Entities {
+		entities[i] = &cap.Entities[i]
+	}
+	sort.Slice(entities, func(i, j int) bool { return entities[i].Entity < entities[j].Entity })
+	var diags []diagnostic.Diagnostic
+	for _, ec := range entities {
+		if len(ec.ActionContracts) == 0 {
+			continue
+		}
+		base := actionBase(ec)
+		if base == "" {
+			diags = append(diags, wire001("wire.actions["+ec.Entity+"]",
+				fmt.Sprintf("entity %s carries action contracts but no API entry declares its resource base; no route can carry the actions", ec.Entity)))
+			continue
+		}
+		shapes := make([]ActionShape, 0, len(ec.ActionContracts))
+		for _, c := range ec.ActionContracts {
+			method, path := actionRoute(c.Kind, c.Name, base)
+			shape := ActionShape{
+				Entity:          ec.Entity,
+				Name:            c.Name,
+				Kind:            c.Kind,
+				Method:          method,
+				Path:            path,
+				Bindings:        append([]capir.ActionBindingCap(nil), c.Bindings...),
+				WriteProjection: append([]string(nil), c.WriteProjection...),
+			}
+			if c.Transition != nil {
+				for _, cs := range c.Transition.Cases {
+					shape.Cases = append(shape.Cases, ActionCase{
+						From:     cs.From,
+						To:       cs.To,
+						Editable: append([]string(nil), cs.Editable...),
+					})
+				}
+			}
+			shapes = append(shapes, shape)
+		}
+		// The contracts arrive sorted by name already; sorting here keeps
+		// the face byte-stable even if a future derivation order changes —
+		// the wire's determinism is this layer's own guarantee, not an
+		// inherited one.
+		sort.SliceStable(shapes, func(i, j int) bool { return shapes[i].Name < shapes[j].Name })
+		contract.Actions = append(contract.Actions, shapes...)
+	}
+	return diags
+}
+
+// actionBase returns the entity's resource base (the transport prefix the
+// frontend API clients carry, e.g. /api/visits). The crud pattern emits
+// exactly one API entry per resource host; an entity without one has no
+// resource face for its actions to ride.
+func actionBase(ec *capir.EntityCapabilities) string {
+	for _, api := range ec.APIs {
+		if api.Base != "" {
+			return api.Base
+		}
+	}
+	return ""
+}
+
+// actionRoute assigns the L4 method and path per the RFC-0020 §4.3 naming
+// convention (no override surface): the rest_resource verbs keep the crud
+// shapes, transitions keep the v1-equivalent independent route (POST
+// {base}/:id/transitions/{action}, the shape internal/lower/endpoint.go
+// documents), commands are collection-level POSTs with row parameters in
+// the body, and export rides the collection.
+func actionRoute(kind, name, base string) (method, path string) {
+	switch kind {
+	case "list":
+		return "GET", base
+	case "get":
+		return "GET", base + "/:id"
+	case "create":
+		return "POST", base
+	case "update":
+		return "PUT", base + "/:id"
+	case "delete":
+		return "DELETE", base + "/:id"
+	case "transition":
+		return "POST", base + "/:id/transitions/" + name
+	case "command":
+		return "POST", base + "/commands/" + name
+	case "export":
+		return "GET", base + "/export"
+	}
+	// An out-of-set kind cannot reach here: the contract derivation only
+	// produces the eight values and the closed set is covered elsewhere.
+	// Falling through with the collection read is the least-privilege
+	// shape a broken contract could project.
+	return "GET", base
+}

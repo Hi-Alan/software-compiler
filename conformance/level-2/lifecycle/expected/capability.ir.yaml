@@ -125,6 +125,10 @@ entities:
             cases:
                 - from: under_review
                   to: approved
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -140,10 +144,22 @@ entities:
             cases:
                 - from: draft
                   to: cancelled
+                  editable:
+                    - title
+                    - total_amount
+                    - status
                 - from: submitted
                   to: cancelled
+                  editable:
+                    - title
+                    - total_amount
+                    - status
                 - from: under_review
                   to: cancelled
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -151,6 +167,10 @@ entities:
           name: create
           subject: ProcurementOrder
           kind: create
+          write_projection:
+            - title
+            - total_amount
+            - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -178,6 +198,10 @@ entities:
             cases:
                 - from: under_review
                   to: approved
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -210,6 +234,10 @@ entities:
             cases:
                 - from: approved
                   to: ordered
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -225,6 +253,10 @@ entities:
             cases:
                 - from: ordered
                   to: received
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -240,8 +272,16 @@ entities:
             cases:
                 - from: submitted
                   to: rejected
+                  editable:
+                    - title
+                    - total_amount
+                    - status
                 - from: under_review
                   to: rejected
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -257,6 +297,10 @@ entities:
             cases:
                 - from: submitted
                   to: under_review
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -272,6 +316,10 @@ entities:
             cases:
                 - from: draft
                   to: submitted
+                  editable:
+                    - title
+                    - total_amount
+                    - status
           transaction: sync
           source:
             element: Entity.ProcurementOrder
@@ -282,6 +330,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - title
+            - total_amount
+            - status
           guards:
             - kind: terminal_state_deny
           transaction: sync

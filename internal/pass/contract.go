@@ -194,8 +194,8 @@ func deriveEntityContracts(
 					*diags = append(*diags, diagnostic.Diagnostic{
 						Code: "ACT-002", Severity: diagnostic.SeverityError,
 						Location: fmt.Sprintf("actions[%d].bindings", i),
-						Message: fmt.Sprintf("enrichment for %s.%s rebinds the derived default binding %q (param id, from path): derived bindings are append-only, not overridable", decl.Entity, decl.Name, b.Param),
-						Source:  trace.EntityElement(decl.Entity),
+						Message:  fmt.Sprintf("enrichment for %s.%s rebinds the derived default binding %q (param id, from path): derived bindings are append-only, not overridable", decl.Entity, decl.Name, b.Param),
+						Source:   trace.EntityElement(decl.Entity),
 					})
 					continue
 				}
@@ -214,7 +214,33 @@ func deriveEntityContracts(
 		}
 	}
 
-	_ = birEntity // entity lookup reserved for B-3's write-projection face
+	// The body face of the input contract (B-3, RFC-0020 §7): create/update
+	// carry the full L1 write projection — the resolved form fields — and
+	// each transition case narrows it through the lifecycle field_rules of
+	// its from state. The BIR entity is the declaration's single source for
+	// the field table; the input contract resolves the same face later in
+	// the v2 pipeline, so the two can never disagree.
+	var fieldRules map[string]capir.LifecycleStateFieldRules
+	if lc := ec.Lifecycle; lc != nil {
+		fieldRules = lc.FieldRules
+	}
+	if birEntity != nil {
+		writeFace := resolvedFormFields(birEntity)
+		for _, name := range order {
+			c := byName[name]
+			switch c.Kind {
+			case "create", "update":
+				c.WriteProjection = append([]string(nil), writeFace...)
+			case "transition":
+				if c.Transition == nil {
+					continue
+				}
+				for j := range c.Transition.Cases {
+					c.Transition.Cases[j].Editable = caseEditable(writeFace, fieldRules, c.Transition.Cases[j].From)
+				}
+			}
+		}
+	}
 
 	out := make([]capir.ActionContract, 0, len(order))
 	sorted := append([]string(nil), order...)
@@ -323,4 +349,30 @@ func birEntityByName(doc *bir.Document, name string) *bir.Entity {
 		}
 	}
 	return nil
+}
+
+// caseEditable resolves one transition case's body face (RFC-0020 §7):
+// the L1 write projection narrowed by the lifecycle field_rules of the
+// case's from state. A from state with no declared rules narrows nothing
+// (the full face); a declared empty editable narrows to nothing; fields
+// outside the L1 face never survive the intersection.
+func caseEditable(writeFace []string, rules map[string]capir.LifecycleStateFieldRules, from string) []string {
+	rule, ok := rules[from]
+	if !ok {
+		if len(writeFace) == 0 {
+			return nil
+		}
+		return append([]string(nil), writeFace...)
+	}
+	editable := make(map[string]bool, len(rule.Editable))
+	for _, f := range rule.Editable {
+		editable[f] = true
+	}
+	var out []string
+	for _, f := range writeFace {
+		if editable[f] {
+			out = append(out, f)
+		}
+	}
+	return out
 }

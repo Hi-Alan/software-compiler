@@ -69,6 +69,10 @@ entities:
           name: create
           subject: Customer
           kind: create
+          write_projection:
+            - name
+            - tier
+            - ssn
           transaction: sync
           source:
             element: Entity.Customer
@@ -106,6 +110,10 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - tier
+            - ssn
           transaction: sync
           source:
             element: Entity.Customer

@@ -2,6 +2,7 @@ package pass_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -441,6 +442,105 @@ func TestContractEndpointActionsConsistency(t *testing.T) {
 				t.Fatalf("derived contract %q on %s is absent from the endpoint actions (PAT-INV-001 domain)", verb, ec.Entity)
 			}
 		}
+	}
+}
+
+// TestContractWriteProjection pins the B-3 input contract (RFC-0020 §7):
+// create/update carry the full L1 write projection — the resolved form
+// fields (declared form_fields, else every non-computed non-principal
+// field); a principal field never enters the body face. The body-carrying
+// verbs other than create/update (commands) ride their declared bindings
+// instead and carry no write projection.
+func TestContractWriteProjection(t *testing.T) {
+	cap := expandDoc(t, `
+version: "0.2"
+app: { name: demo, title: Demo }
+entities:
+  - name: Order
+    label: 订单
+    patterns: [crud]
+    fields:
+      - { name: code, type: string, required: true }
+      - { name: note, type: string }
+      - { name: owner, type: principal }
+      - { name: total, type: integer, computed: "code.size()", editable: false }
+`)
+	want := []string{"code", "note"}
+	for _, verb := range []string{"create", "update"} {
+		c := contractByName(t, cap, "Order", verb)
+		if got := c.WriteProjection; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s write projection = %v, want %v (computed and principal excluded)", verb, got, want)
+		}
+	}
+	// The declared form_fields override rides the same face.
+	cap2 := expandDoc(t, `
+version: "0.2"
+app: { name: demo, title: Demo }
+entities:
+  - name: Order
+    label: 订单
+    patterns: [crud]
+    form_fields: [code]
+    fields:
+      - { name: code, type: string, required: true }
+      - { name: note, type: string }
+`)
+	if got := contractByName(t, cap2, "Order", "create").WriteProjection; !reflect.DeepEqual(got, []string{"code"}) {
+		t.Fatalf("declared form_fields override = %v, want [code]", got)
+	}
+	// Verbs without a body face carry none.
+	for _, verb := range []string{"list", "get", "delete"} {
+		if got := contractByName(t, cap, "Order", verb).WriteProjection; got != nil {
+			t.Fatalf("%s must not carry a write projection: %v", verb, got)
+		}
+	}
+}
+
+// TestContractTransitionCaseEditable pins the transition narrowing
+// (RFC-0020 §7): each case's editable slice is the L1 write projection
+// intersected with the lifecycle field_rules of the case's from state.
+// A from state without rules narrows nothing (full face); a declared
+// empty editable narrows to nothing (the case is a pure state change).
+func TestContractTransitionCaseEditable(t *testing.T) {
+	cap := expandDoc(t, `
+version: "0.2"
+app: { name: demo, title: Demo }
+entities:
+  - name: Order
+    label: 订单
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [draft, pending, approved]
+          initial: draft
+          field_rules:
+            draft: { editable: [note] }
+            pending: { editable: [] }
+          transitions:
+            - { from: draft, to: pending, action: submit }
+            - { from: pending, to: approved, action: approve }
+    fields:
+      - { name: code, type: string, required: true }
+      - { name: note, type: string }
+      - { name: status, type: enum, values: [draft, pending, approved] }
+`)
+	// draft declares editable: [note] → the case narrows to [note].
+	submit := contractByName(t, cap, "Order", "submit")
+	if got := submit.Transition.Cases[0].Editable; !reflect.DeepEqual(got, []string{"note"}) {
+		t.Fatalf("submit case editable = %v, want [note] (L1 ∩ field_rules[draft])", got)
+	}
+	// pending declares editable: [] → the case narrows to nothing.
+	approve := contractByName(t, cap, "Order", "approve")
+	if got := approve.Transition.Cases[0].Editable; got != nil {
+		t.Fatalf("approve case editable = %v, want nil (field_rules[pending] is empty)", got)
+	}
+	// An undeclared from state narrows nothing: full face.
+	cap2 := expandDoc(t, contractBaseDoc) // no field_rules declared
+	confirm := contractByName(t, cap2, "Order", "confirm")
+	if got := confirm.Transition.Cases[0].Editable; !reflect.DeepEqual(got, []string{"code", "status"}) {
+		t.Fatalf("confirm case editable = %v, want the full L1 face [code status]", got)
 	}
 }
 

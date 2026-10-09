@@ -39,6 +39,15 @@ const CreatedIDResponse = "CreatedId"
 type Contract struct {
 	App   string      `yaml:"app"`
 	Views []ViewShape `yaml:"views"`
+	// Actions is the per-action L4 face (RFC-0020 §4.3, S5b-B batch 3):
+	// one entry per derived ActionContract — the method and path the naming
+	// convention assigns the action plus its call-site face (bindings, the
+	// L1 write projection of the body-carrying verbs, the transition cases
+	// with their from sets and editable slices). Derived from the contracts
+	// (the truth source; EndpointCap.Actions is a derived-compatibility
+	// field RFC-0020 §4.4 downgrades), never from the endpoints, and sorted
+	// by (entity, name) for byte-stable serialization.
+	Actions []ActionShape `yaml:"actions,omitempty"`
 	// ReadShapes is, per entity, the closed key set its two read endpoints
 	// return: a list read returns exactly ListKeys, the entity read exactly
 	// GetKeys. Taken from the DP's L2 aggregates — never re-derived here.

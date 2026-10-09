@@ -67,6 +67,12 @@ entities:
           name: create
           subject: Supplier
           kind: create
+          write_projection:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
           transaction: sync
           source:
             element: Entity.Supplier
@@ -104,6 +110,12 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
           transaction: sync
           source:
             element: Entity.Supplier
@@ -172,6 +184,12 @@ entities:
           name: create
           subject: Product
           kind: create
+          write_projection:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
           transaction: sync
           source:
             element: Entity.Product
@@ -209,6 +227,12 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
           transaction: sync
           source:
             element: Entity.Product
@@ -311,6 +335,12 @@ entities:
             cases:
                 - from: draft
                   to: confirmed
+                  editable:
+                    - order_number
+                    - supplier
+                    - order_total
+                    - delivery_address
+                    - state
           transaction: sync
           source:
             element: Entity.PurchaseOrder
@@ -318,6 +348,12 @@ entities:
           name: create
           subject: PurchaseOrder
           kind: create
+          write_projection:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
           transaction: sync
           source:
             element: Entity.PurchaseOrder
@@ -360,6 +396,12 @@ entities:
             cases:
                 - from: confirmed
                   to: received
+                  editable:
+                    - order_number
+                    - supplier
+                    - order_total
+                    - delivery_address
+                    - state
           transaction: sync
           source:
             element: Entity.PurchaseOrder
@@ -370,6 +412,12 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
           transaction: sync
           source:
             element: Entity.PurchaseOrder
@@ -442,6 +490,12 @@ entities:
           name: create
           subject: PurchaseOrderLine
           kind: create
+          write_projection:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
           transaction: sync
           source:
             element: Entity.PurchaseOrderLine
@@ -479,6 +533,12 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
           transaction: sync
           source:
             element: Entity.PurchaseOrderLine

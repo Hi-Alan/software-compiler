@@ -68,6 +68,13 @@ entities:
           name: create
           subject: Product
           kind: create
+          write_projection:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
           transaction: sync
           source:
             element: Entity.Product
@@ -105,6 +112,13 @@ entities:
           bindings:
             - param: id
               from: path
+          write_projection:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
           transaction: sync
           source:
             element: Entity.Product

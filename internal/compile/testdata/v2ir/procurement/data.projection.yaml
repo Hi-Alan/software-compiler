@@ -572,6 +572,225 @@ wire:
             - qty
             - unit_price
             - seq
+    actions:
+        - entity: Product
+          name: create
+          kind: create
+          method: POST
+          path: /api/products
+          write_projection:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+        - entity: Product
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: get
+          kind: get
+          method: GET
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: list
+          kind: list
+          method: GET
+          path: /api/products
+        - entity: Product
+          name: update
+          kind: update
+          method: PUT
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - sku
+            - list_price
+            - stock_level
+            - safety_stock
+        - entity: PurchaseOrder
+          name: confirm
+          kind: transition
+          method: POST
+          path: /api/purchase_orders/:id/transitions/confirm
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: confirmed
+              editable:
+                - order_number
+                - supplier
+                - order_total
+                - delivery_address
+                - state
+        - entity: PurchaseOrder
+          name: create
+          kind: create
+          method: POST
+          path: /api/purchase_orders
+          write_projection:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
+        - entity: PurchaseOrder
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/purchase_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: PurchaseOrder
+          name: get
+          kind: get
+          method: GET
+          path: /api/purchase_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: PurchaseOrder
+          name: list
+          kind: list
+          method: GET
+          path: /api/purchase_orders
+        - entity: PurchaseOrder
+          name: receive
+          kind: transition
+          method: POST
+          path: /api/purchase_orders/:id/transitions/receive
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: confirmed
+              to: received
+              editable:
+                - order_number
+                - supplier
+                - order_total
+                - delivery_address
+                - state
+        - entity: PurchaseOrder
+          name: update
+          kind: update
+          method: PUT
+          path: /api/purchase_orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order_number
+            - supplier
+            - order_total
+            - delivery_address
+            - state
+        - entity: PurchaseOrderLine
+          name: create
+          kind: create
+          method: POST
+          path: /api/purchase_order_lines
+          write_projection:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: PurchaseOrderLine
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/purchase_order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: PurchaseOrderLine
+          name: get
+          kind: get
+          method: GET
+          path: /api/purchase_order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: PurchaseOrderLine
+          name: list
+          kind: list
+          method: GET
+          path: /api/purchase_order_lines
+        - entity: PurchaseOrderLine
+          name: update
+          kind: update
+          method: PUT
+          path: /api/purchase_order_lines/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - purchase_order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: Supplier
+          name: create
+          kind: create
+          method: POST
+          path: /api/suppliers
+          write_projection:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
+        - entity: Supplier
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/suppliers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Supplier
+          name: get
+          kind: get
+          method: GET
+          path: /api/suppliers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Supplier
+          name: list
+          kind: list
+          method: GET
+          path: /api/suppliers
+        - entity: Supplier
+          name: update
+          kind: update
+          method: PUT
+          path: /api/suppliers/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - contact
+            - phone
+            - address
+            - credit_limit
     read_shapes:
         - entity: Product
           list_keys:

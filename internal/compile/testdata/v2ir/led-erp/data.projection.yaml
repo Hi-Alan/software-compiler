@@ -1509,6 +1509,716 @@ wire:
             - amount
             - method
             - state
+    actions:
+        - entity: DeliveryOrder
+          name: complete_delivery
+          kind: transition
+          method: POST
+          path: /api/delivery_orders/:id/transitions/complete_delivery
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: delivering
+              to: delivered
+              editable:
+                - order
+                - partner
+                - state
+                - remark
+        - entity: DeliveryOrder
+          name: create
+          kind: create
+          method: POST
+          path: /api/delivery_orders
+          write_projection:
+            - order
+            - partner
+            - state
+            - remark
+        - entity: DeliveryOrder
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/delivery_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: DeliveryOrder
+          name: get
+          kind: get
+          method: GET
+          path: /api/delivery_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: DeliveryOrder
+          name: list
+          kind: list
+          method: GET
+          path: /api/delivery_orders
+        - entity: DeliveryOrder
+          name: start_delivery
+          kind: transition
+          method: POST
+          path: /api/delivery_orders/:id/transitions/start_delivery
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: delivering
+              editable:
+                - order
+                - partner
+                - state
+                - remark
+        - entity: DeliveryOrder
+          name: update
+          kind: update
+          method: PUT
+          path: /api/delivery_orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order
+            - partner
+            - state
+            - remark
+        - entity: Lead
+          name: contact
+          kind: transition
+          method: POST
+          path: /api/leads/:id/transitions/contact
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: new
+              to: contacting
+              editable:
+                - company
+                - contact
+                - phone
+                - source
+                - partner
+                - state
+        - entity: Lead
+          name: create
+          kind: create
+          method: POST
+          path: /api/leads
+          write_projection:
+            - company
+            - contact
+            - phone
+            - source
+            - partner
+            - state
+        - entity: Lead
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/leads/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Lead
+          name: get
+          kind: get
+          method: GET
+          path: /api/leads/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Lead
+          name: list
+          kind: list
+          method: GET
+          path: /api/leads
+        - entity: Lead
+          name: mark_lost
+          kind: transition
+          method: POST
+          path: /api/leads/:id/transitions/mark_lost
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: qualified
+              to: lost
+              editable:
+                - company
+                - contact
+                - phone
+                - source
+                - partner
+                - state
+        - entity: Lead
+          name: mark_won
+          kind: transition
+          method: POST
+          path: /api/leads/:id/transitions/mark_won
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: qualified
+              to: won
+              editable:
+                - company
+                - contact
+                - phone
+                - source
+                - partner
+                - state
+        - entity: Lead
+          name: qualify
+          kind: transition
+          method: POST
+          path: /api/leads/:id/transitions/qualify
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: contacting
+              to: qualified
+              editable:
+                - company
+                - contact
+                - phone
+                - source
+                - partner
+                - state
+        - entity: Lead
+          name: update
+          kind: update
+          method: PUT
+          path: /api/leads/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - company
+            - contact
+            - phone
+            - source
+            - partner
+            - state
+        - entity: Linkman
+          name: create
+          kind: create
+          method: POST
+          path: /api/linkmans
+          write_projection:
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+        - entity: Linkman
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/linkmans/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Linkman
+          name: get
+          kind: get
+          method: GET
+          path: /api/linkmans/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Linkman
+          name: list
+          kind: list
+          method: GET
+          path: /api/linkmans
+        - entity: Linkman
+          name: update
+          kind: update
+          method: PUT
+          path: /api/linkmans/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - phone
+            - email
+            - is_primary
+            - partner
+        - entity: OrderLine
+          name: create
+          kind: create
+          method: POST
+          path: /api/order_lines
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: OrderLine
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: OrderLine
+          name: get
+          kind: get
+          method: GET
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: OrderLine
+          name: list
+          kind: list
+          method: GET
+          path: /api/order_lines
+        - entity: OrderLine
+          name: update
+          kind: update
+          method: PUT
+          path: /api/order_lines/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: Partner
+          name: create
+          kind: create
+          method: POST
+          path: /api/partners
+          write_projection:
+            - name
+            - code
+            - level
+            - phone
+            - region
+        - entity: Partner
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/partners/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Partner
+          name: get
+          kind: get
+          method: GET
+          path: /api/partners/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Partner
+          name: list
+          kind: list
+          method: GET
+          path: /api/partners
+        - entity: Partner
+          name: update
+          kind: update
+          method: PUT
+          path: /api/partners/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - code
+            - level
+            - phone
+            - region
+        - entity: Product
+          name: create
+          kind: create
+          method: POST
+          path: /api/products
+          write_projection:
+            - category
+            - sku
+            - name
+            - price
+            - status
+        - entity: Product
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: get
+          kind: get
+          method: GET
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: list
+          kind: list
+          method: GET
+          path: /api/products
+        - entity: Product
+          name: update
+          kind: update
+          method: PUT
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - category
+            - sku
+            - name
+            - price
+            - status
+        - entity: ProductCategory
+          name: create
+          kind: create
+          method: POST
+          path: /api/product_categories
+          write_projection:
+            - name
+            - sort_order
+            - is_sentinel
+        - entity: ProductCategory
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/product_categories/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ProductCategory
+          name: get
+          kind: get
+          method: GET
+          path: /api/product_categories/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ProductCategory
+          name: list
+          kind: list
+          method: GET
+          path: /api/product_categories
+        - entity: ProductCategory
+          name: update
+          kind: update
+          method: PUT
+          path: /api/product_categories/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - sort_order
+            - is_sentinel
+        - entity: Quotation
+          name: approve
+          kind: transition
+          method: POST
+          path: /api/quotations/:id/transitions/approve
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: pending_approval
+              to: sent
+              editable:
+                - quote_no
+                - partner
+                - state
+        - entity: Quotation
+          name: create
+          kind: create
+          method: POST
+          path: /api/quotations
+          write_projection:
+            - quote_no
+            - partner
+            - state
+        - entity: Quotation
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/quotations/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Quotation
+          name: get
+          kind: get
+          method: GET
+          path: /api/quotations/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Quotation
+          name: list
+          kind: list
+          method: GET
+          path: /api/quotations
+        - entity: Quotation
+          name: mark_lost
+          kind: transition
+          method: POST
+          path: /api/quotations/:id/transitions/mark_lost
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: sent
+              to: lost
+              editable:
+                - quote_no
+                - partner
+                - state
+        - entity: Quotation
+          name: mark_won
+          kind: transition
+          method: POST
+          path: /api/quotations/:id/transitions/mark_won
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: sent
+              to: won
+              editable:
+                - quote_no
+                - partner
+                - state
+        - entity: Quotation
+          name: submit
+          kind: transition
+          method: POST
+          path: /api/quotations/:id/transitions/submit
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: pending_approval
+              editable:
+                - quote_no
+                - partner
+                - state
+        - entity: Quotation
+          name: update
+          kind: update
+          method: PUT
+          path: /api/quotations/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - quote_no
+            - partner
+            - state
+        - entity: QuotationLine
+          name: create
+          kind: create
+          method: POST
+          path: /api/quotation_lines
+          write_projection:
+            - quotation
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: QuotationLine
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/quotation_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: QuotationLine
+          name: get
+          kind: get
+          method: GET
+          path: /api/quotation_lines/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: QuotationLine
+          name: list
+          kind: list
+          method: GET
+          path: /api/quotation_lines
+        - entity: QuotationLine
+          name: update
+          kind: update
+          method: PUT
+          path: /api/quotation_lines/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - quotation
+            - product
+            - qty
+            - unit_price
+            - seq
+        - entity: Receipt
+          name: confirm
+          kind: transition
+          method: POST
+          path: /api/receipts/:id/transitions/confirm
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: confirmed
+              editable:
+                - order
+                - partner
+                - amount
+                - method
+                - state
+        - entity: Receipt
+          name: create
+          kind: create
+          method: POST
+          path: /api/receipts
+          write_projection:
+            - order
+            - partner
+            - amount
+            - method
+            - state
+        - entity: Receipt
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/receipts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Receipt
+          name: get
+          kind: get
+          method: GET
+          path: /api/receipts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Receipt
+          name: list
+          kind: list
+          method: GET
+          path: /api/receipts
+        - entity: Receipt
+          name: update
+          kind: update
+          method: PUT
+          path: /api/receipts/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order
+            - partner
+            - amount
+            - method
+            - state
+        - entity: SalesOrder
+          name: cancel
+          kind: transition
+          method: POST
+          path: /api/sales_orders/:id/transitions/cancel
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: confirmed
+              to: cancelled
+              editable:
+                - order_no
+                - partner
+                - source_quote
+                - state
+        - entity: SalesOrder
+          name: confirm
+          kind: transition
+          method: POST
+          path: /api/sales_orders/:id/transitions/confirm
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: confirmed
+              editable:
+                - order_no
+                - partner
+                - source_quote
+                - state
+        - entity: SalesOrder
+          name: create
+          kind: create
+          method: POST
+          path: /api/sales_orders
+          write_projection:
+            - order_no
+            - partner
+            - source_quote
+            - state
+        - entity: SalesOrder
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: SalesOrder
+          name: get
+          kind: get
+          method: GET
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: SalesOrder
+          name: list
+          kind: list
+          method: GET
+          path: /api/sales_orders
+        - entity: SalesOrder
+          name: update
+          kind: update
+          method: PUT
+          path: /api/sales_orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - order_no
+            - partner
+            - source_quote
+            - state
     read_shapes:
         - entity: DeliveryOrder
           list_keys:

@@ -296,6 +296,14 @@ func runV2(opts Options) (*Result, error) {
 		return &Result{Diagnostics: diags}, err
 	}
 	check.Diagnostics = append(check.Diagnostics, wdiags...)
+	// The action face of the wire contract (RFC-0020 §4.3, S5b-B batch 3):
+	// the L4 routes and call-site faces derive from the Canonical Action
+	// Contracts — the truth source; EndpointCap.Actions is the
+	// derived-compatibility field §4.4 downgrades. Its composability
+	// diagnostics (WIRE-001: an action contract with no resource base)
+	// join the pipeline's diagnostics the same way the read half's do.
+	adiags := wire.AttachActions(contract, check.Capability)
+	check.Diagnostics = append(check.Diagnostics, adiags...)
 	if diagnostic.HasErrors(check.Diagnostics) {
 		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 	}
