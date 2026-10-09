@@ -357,6 +357,7 @@ allowed = case_allowed
 | 2026-08-13 | Planning | 计划建立；确认 BIR 0.3、Lifecycle 与 Action 兼容策略 | 本文 | 从 Phase 0 开始 |
 | 2026-08-13 | Planning | 锁定边局部守卫写在 Transition；跨 case / 带错误码契约写在 Action；禁止 `(from, action)` 条件路由分裂 | 本文 §1–§3、§7 | 从 Phase 0 开始 |
 | 2026-08-13 | Planning | 锁定 Pattern-first 书写/审查；Action Contract 为系统派生的统一 Action 视图；禁止双边对写 | 本文 §1–§3、Phase 2/9、§7 | 从 Phase 0 开始 |
+| 2026-10-09 | Phase 1（S5b-A） | G2 RFC-0020 `proposed`：声明半边（Contract 字段/合并/统一端点 sync 半边/求值顺序）定稿待 owner 审；**Phase 3 后半（Outbox/异步/重试/审计）与 Phase 4 后半（OpenAPI/Agent）明确推迟**，Domain Event/ActionRule/幂等键随之整体推迟（本轮 actions 产生零 Domain Event） | [RFC-0020-action-contract.md](../../rfcs/RFC-0020-action-contract.md) §15 | owner 审批后派发 S5b-B（Phase 2 + Phase 3 前半） |
 
 ---
 
