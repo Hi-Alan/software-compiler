@@ -155,6 +155,8 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 		return nil, nil, err
 	}
 	backend.Relations = l.relations
+	// The application-level Declared Service registry (S5-B, RFC-0019 §3).
+	backend.Services = lowerServices(cap)
 	backend.Pending = pendingList(l.pend)
 	frontend.Pending = pendingList(l.pend)
 	// The PS overlay stages are frontend-side pending: the v2 pipeline does

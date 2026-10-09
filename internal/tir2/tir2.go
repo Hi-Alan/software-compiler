@@ -74,9 +74,15 @@ type Backend struct {
 	// side).
 	Transitions []Transition `yaml:"transitions,omitempty"`
 	// Reporting carries the per-entity reporting capabilities (S4-B,
-	// RFC-0018): the lowered metrics / ranges / breakdowns of every host
-	// that declares the pattern, in document order. See reporting.go.
+	// RFC-0018): the lowered metrics / ranges / dimensions / breakdowns of
+	// every host that declares the pattern, in document order. See
+	// reporting.go.
 	Reporting []EntityReporting `yaml:"reporting,omitempty"`
+	// Services is the application-level Declared Service registry (S5-B,
+	// RFC-0019): the contract facts the target spells into its language. No
+	// route, endpoint, or caller is generated for a service this round —
+	// the only consumer is the S5b Action effect reference. See service.go.
+	Services []Service `yaml:"services,omitempty"`
 	// Pending lists, deterministically sorted and deduplicated, the
 	// capabilities an input declared that this batch's lowering did not lower
 	// (e.g. "pattern:tree"), plus the pipeline stages not wired into v2 yet
