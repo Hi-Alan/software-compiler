@@ -1,0 +1,77 @@
+    /**
+     * The {{ phpStr(.Breakdown.Label) }} breakdown (S4-B): {{ phpStr(.Breakdown.MetricLabel) }} split by
+     * {{ phpStr(.Breakdown.GroupLabel) }} over every named range — one GROUP BY query per range.
+     * A declared closed set zero-fills exactly its keys; a runtime set
+     * returns the keys the query produced, ordered per range. The rows are
+     * the {key, values} shape the wire contract's breakdown region declares.
+     */
+    public function {{ .Breakdown.MethodName }}(): \Illuminate\Http\JsonResponse
+    {
+        $driver = DB::connection()->getDriverName();
+        $ranges = [
+{{- range .Ranges }}
+            '{{ .Name }}' => [
+{{- if not .From.Unbounded }}
+                'from' => (new \DateTimeImmutable('now')){{ if .From.Anchor == "day" }}->modify('midnight'){{ else if .From.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .From.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .From.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .From.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }},
+{{- end }}
+{{- if not .To.Unbounded }}
+                'to' => (new \DateTimeImmutable('now')){{ if .To.Anchor == "day" }}->modify('midnight'){{ else if .To.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .To.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .To.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .To.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }},
+{{- end }}
+            ],
+{{- end }}
+        ];
+        $scopeBindings = [{{ range i, b := .Breakdown.Bindings }}{{ if i > 0 }}, {{ end }}'{{ phpStr(b) }}'{{ end }}];
+        $queries = [
+{{- range .Breakdown.Queries }}
+{{- if .DialectSplit }}
+            ['range' => '{{ .Range }}', 'sql' => ($driver === 'mysql' ? '{{ phpStr(.SQLMySQL) }}' : '{{ phpStr(.SQLSQLite) }}')],
+{{- else }}
+            ['range' => '{{ .Range }}', 'sql' => '{{ phpStr(.SQL) }}'],
+{{- end }}
+{{- end }}
+        ];
+        $declaredKeys = [
+{{- range .Breakdown.Keys }}
+            ['key' => '{{ .Key }}', 'label' => '{{ phpStr(.Label) }}'],
+{{- end }}
+        ];
+        $rows = [];
+        $order = [];
+        foreach ($queries as $query) {
+            $range = $ranges[$query['range']];
+            $bindings = [];
+            if (isset($range['from'])) {
+                $bindings[] = $range['from']->format('Y-m-d H:i:s');
+            }
+            if (isset($range['to'])) {
+                $bindings[] = $range['to']->format('Y-m-d H:i:s');
+            }
+            foreach ($scopeBindings as $value) {
+                $bindings[] = $value;
+            }
+            foreach (DB::select($query['sql'], $bindings) as $row) {
+                $key = (string) $row->_k;
+                if (!isset($rows[$key])) {
+                    $rows[$key] = [];
+                    $order[] = $key;
+                }
+                $rows[$key][$query['range']] = ($row->_v ?? 0) + 0;
+            }
+        }
+        if ($declaredKeys === []) {
+            foreach ($order as $key) {
+                $declaredKeys[] = ['key' => $key, 'label' => $key];
+            }
+        }
+        $rangeNames = array_keys($ranges);
+        $out = [];
+        foreach ($declaredKeys as $declared) {
+            $values = [];
+            foreach ($rangeNames as $name) {
+                $values[$name] = $rows[$declared['key']][$name] ?? 0;
+            }
+            $out[] = ['key' => $declared['key'], 'values' => $values];
+        }
+
+        return response()->json($out);
+    }

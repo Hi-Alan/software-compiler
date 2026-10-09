@@ -12,6 +12,16 @@ Route::get('/', function () {
     ]);
 });
 
+{{- range .ReportingRoutes }}
+{{ rv := . }}
+Route::get('{{ rv.Path }}', [{{ rv.Controller }}::class, '{{ rv.Method }}']);
+{{- range rv.Breakdowns }}
+Route::get('{{ .Path }}', [{{ rv.Controller }}::class, '{{ .Method }}']);
+{{- end }}
+{{- end }}
+{{- range .ExportRoutes }}
+Route::get('{{ .Path }}', [{{ .Controller }}::class, 'export']);
+{{- end }}
 {{- range .Routes }}
 
 Route::apiResource('{{ .Path }}', {{ .Controller }}::class)

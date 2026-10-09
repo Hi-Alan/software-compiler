@@ -1,0 +1,53 @@
+    /**
+     * The statistics matrix (S4-B): every declared metric over every named
+     * range, one scalar query per cell — the response is the range → metric
+     * → value grid the wire contract's cells address by json_path. The
+     * window bounds are calendar arithmetic evaluated at request time in the
+     * application's own timezone; the values bind, never inline. Each bound
+     * starts from its calendar anchor and applies the declared offsets in
+     * years→months→days order — the order that keeps a month-long window a
+     * month long.
+     */
+    public function stats(): \Illuminate\Http\JsonResponse
+    {
+        $ranges = [
+{{- range .Reporting.Ranges }}
+            '{{ .Name }}' => [
+{{- if not .From.Unbounded }}
+                'from' => (new \DateTimeImmutable('now')){{ if .From.Anchor == "day" }}->modify('midnight'){{ else if .From.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .From.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .From.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .From.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }},
+{{- end }}
+{{- if not .To.Unbounded }}
+                'to' => (new \DateTimeImmutable('now')){{ if .To.Anchor == "day" }}->modify('midnight'){{ else if .To.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .To.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .To.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .To.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }},
+{{- end }}
+            ],
+{{- end }}
+        ];
+        $scopeBindings = [
+{{- range .Reporting.Metrics }}
+            '{{ .Name }}' => [{{ range i, b := .Bindings }}{{ if i > 0 }}, {{ end }}'{{ phpStr(b) }}'{{ end }}],
+{{- end }}
+        ];
+        $cells = [
+{{- range .Reporting.Cells }}
+            ['range' => '{{ .Range }}', 'metric' => '{{ .Metric }}', 'sql' => '{{ phpStr(.SQL) }}'],
+{{- end }}
+        ];
+        $out = [];
+        foreach ($cells as $cell) {
+            $range = $ranges[$cell['range']];
+            $bindings = [];
+            if (isset($range['from'])) {
+                $bindings[] = $range['from']->format('Y-m-d H:i:s');
+            }
+            if (isset($range['to'])) {
+                $bindings[] = $range['to']->format('Y-m-d H:i:s');
+            }
+            foreach ($scopeBindings[$cell['metric']] as $value) {
+                $bindings[] = $value;
+            }
+            $row = DB::selectOne($cell['sql'], $bindings);
+            $out[$cell['range']][$cell['metric']] = ($row?->_v ?? 0) + 0;
+        }
+
+        return response()->json($out);
+    }

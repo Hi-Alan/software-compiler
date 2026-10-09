@@ -1,0 +1,58 @@
+    /**
+     * The export projection (S5-B, RFC-0019 §6): a streamed CSV of the
+     * visible rows. The column set is the declared columns ∩ the L1 read
+     * projection — the pruning was applied once at the lowering, so a field
+     * the authorization dropped never reaches the header or the rows. The
+     * filters share the list endpoint's L3 shape (the same whitelist bounds
+     * both queries), and the time window reuses the reporting calendar
+     * spelling — one authority for window arithmetic.
+     */
+    public function export(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $query = {{ if .Controller.HasPermissions }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
+{{- range .Export.Filters }}
+        if ($value = $request->query('{{ . }}')) {
+            $query->where('{{ . }}', $value);
+        }
+{{- end }}
+{{- if .Export.Range }}
+{{- if .Export.Range.Window }}
+{{- if not .Export.Range.Window.From.Unbounded }}
+        $from = (new \DateTimeImmutable('now')){{ if .Export.Range.Window.From.Anchor == "day" }}->modify('midnight'){{ else if .Export.Range.Window.From.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .Export.Range.Window.From.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .Export.Range.Window.From.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .Export.Range.Window.From.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }};
+{{- end }}
+{{- if not .Export.Range.Window.To.Unbounded }}
+        $to = (new \DateTimeImmutable('now')){{ if .Export.Range.Window.To.Anchor == "day" }}->modify('midnight'){{ else if .Export.Range.Window.To.Anchor == "week" }}->modify('monday this week')->modify('midnight'){{ else if .Export.Range.Window.To.Anchor == "month" }}->modify('first day of this month')->modify('midnight'){{ else if .Export.Range.Window.To.Anchor == "year" }}->setDate((int) date('Y'), 1, 1)->setTime(0, 0){{ end }}{{ range .Export.Range.Window.To.Offsets }}->modify('{{ .Amount }} {{ .Unit }}'){{ end }};
+{{- end }}
+{{- if (not .Export.Range.Window.From.Unbounded) && (not .Export.Range.Window.To.Unbounded) }}
+        $query->whereBetween('{{ .Export.Range.Column }}', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')]);
+{{- else if not .Export.Range.Window.From.Unbounded }}
+        $query->where('{{ .Export.Range.Column }}', '>=', $from->format('Y-m-d H:i:s'));
+{{- else if not .Export.Range.Window.To.Unbounded }}
+        $query->where('{{ .Export.Range.Column }}', '<', $to->format('Y-m-d H:i:s'));
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Export.HasRestricted }}
+        $authorizer = app(\SoftwareCompiler\SraLaravel\Contracts\Authorizer::class);
+        $fields = [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}'{{ c.Field }}'{{ end }}];
+        $fieldAuthorizations = [
+{{- range .Export.Columns }}
+{{- if .ReadableBy }}
+            '{{ .Field }}' => [{{ range i, r := .ReadableBy }}{{ if i > 0 }}, {{ end }}'{{ r }}'{{ end }}],
+{{- end }}
+{{- end }}
+        ];
+{{- end }}
+        return response()->streamDownload(function () use ($request, $query{{ if .Export.HasRestricted }}, $visible{{ end }}) {
+            $out = fopen('php://output', 'w');
+{{- if .Export.HasRestricted }}
+            $visible = array_flip($authorizer->visibleFields($request->user(), $fields, $fieldAuthorizations));
+{{- end }}
+            fputcsv($out, [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}'{{ c.Field }}'{{ end }}]);
+            $query->orderBy('id')->chunk(500, function ($rows) use ($out, $request{{ if .Export.HasRestricted }}, $visible{{ end }}) {
+                foreach ($rows as $row) {
+                    fputcsv($out, [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}{{ if c.ReadableBy }}($visible['{{ c.Field }}'] ?? false) ? $row->{{ c.Column }} : ''{{ else }}$row->{{ c.Column }}{{ end }}{{ end }}]);
+                }
+            });
+        }, '{{ .Export.FileName }}', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }

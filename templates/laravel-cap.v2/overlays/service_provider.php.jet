@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+final class SccServiceProvider extends ServiceProvider
+{
+    /**
+     * Binds every declared service contract to its implementation. The
+     * compiler owns this list: a declared service appears here, and the
+     * container resolves the contract to the once-created class in
+     * App\Services.
+     */
+    public function register(): void
+    {
+{{- if .Services }}
+{{- range .Services }}
+        $this->app->bind(\App\Services\Generated\{{ .ContractClass }}::class, \App\Services\{{ .Class }}::class);
+{{- end }}
+{{- else }}
+        // No declared services in this application.
+{{- end }}
+    }
+}

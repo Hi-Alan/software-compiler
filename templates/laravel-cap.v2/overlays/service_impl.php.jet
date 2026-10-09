@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Services;
+
+use App\Services\Generated\{{ .Class }}Contract;
+
+/**
+ * YOUR IMPLEMENTATION of the declared service '{{ .Name }}'.
+ *
+ * THIS FILE IS YOURS. The compiler created it once and never rewrites it:
+ * edit it freely. Only the contract in app/Services/Generated/ is
+ * compiler-owned — if the declared signature changes, this class stops
+ * satisfying the contract and the build's verification step reports the
+ * missing method, so a contract change can never strand you silently.
+ *
+ * Thrown error codes declared for this service:{{ range .Throws }}
+ *   - {{ .Code }}{{ end }}
+ */
+final class {{ .Class }} implements {{ .Class }}Contract
+{
+    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.PHPType }} ${{ p.PHPName }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array
+    {
+        // TODO: replace the stub with the real implementation.
+        throw new \LogicException('{{ .Class }}::execute() is not implemented yet.');
+    }
+}

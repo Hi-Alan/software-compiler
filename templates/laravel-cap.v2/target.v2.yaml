@@ -72,6 +72,57 @@ storage:
     decimal: decimal(19)
     bigint: bigint
 
+  # --- reporting aggregate vocabulary (S4-B, RFC-0018 §8) --------------------
+  #
+  # Identical to templates/laravel.v2: the cap variant adds coverage, it does
+  # not fork aggregate semantics. How *this* engine spells a declared
+  # aggregate; the IR carries the semantic name (tir2.Metric.Agg), never the
+  # SQL. {column} is the physical column the aggregate reads. sum/avg/min/max
+  # read 0 on an empty or all-NULL window; the median owns its whole query
+  # (placeholders {column}, {table}, {where}) — the portable spelling across
+  # SQLite and MySQL.
+  aggregates:
+    count:
+      expr: "COUNT(*)"
+    count_distinct:
+      expr: "COUNT(DISTINCT {column})"
+    sum:
+      expr: "COALESCE(SUM({column}), 0)"
+    avg:
+      expr: "COALESCE(AVG({column}), 0)"
+    min:
+      expr: "COALESCE(MIN({column}), 0)"
+    max:
+      expr: "COALESCE(MAX({column}), 0)"
+    median:
+      query: >-
+        SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v,
+        ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt
+        FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
+        _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1
+
+  # --- reporting bucket vocabulary -------------------------------------------
+  #
+  # How *this* engine spells a declared time-bucket granularity ({col} is the
+  # grouped column; the dialects are the PDO driver names). Identical to
+  # templates/laravel.v2 — both arms must spell the same key vocabulary.
+  buckets:
+    day:
+      sqlite: "strftime('%Y-%m-%d', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m-%d')"
+    week:
+      sqlite: "strftime('%Y-%W', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%u')"
+    month:
+      sqlite: "strftime('%Y-%m', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m')"
+    quarter:
+      sqlite: "CAST(strftime('%Y', {col}) AS TEXT) || '-Q' || CAST((CAST(strftime('%m', {col}) AS INTEGER) + 2) / 3 AS INTEGER)"
+      mysql: "CONCAT(DATE_FORMAT({col}, '%Y'), '-Q', QUARTER({col}))"
+    year:
+      sqlite: "strftime('%Y', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y')"
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present. Identical to laravel.v2: the
@@ -97,6 +148,13 @@ paths:
   routes: "routes/scc_api.php"
   current_subject: "app/Contracts/CurrentSubject.php"
   laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"
+  # Declared Service slots (S5-B, RFC-0019 §5). Identical to laravel.v2: the
+  # contract is regenerated every build; the implementation is once (the
+  # registry's service_impl overlay), and the developer's bytes win from the
+  # second build on.
+  service_contract: "app/Services/Generated/{{ .Class }}Contract.php"
+  service_impl: "app/Services/{{ .Class }}.php"
+  service_provider: "app/Providers/SccServiceProvider.php"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #

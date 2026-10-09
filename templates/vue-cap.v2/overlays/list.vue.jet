@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DialogPlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { list{{ .Entity }}, remove{{ .Entity }} } from '@/api/{{ .API }}'
+import { list{{ .Entity }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -67,7 +67,88 @@ async function onDelete(row: any) {
   await load()
 }
 
-onMounted(load)
+{{- if .Stats }}
+// The statistics region (S4-B): the cells and their json paths are the wire
+// contract's declaration — the client reads the response *through* the
+// declared paths, never by re-deriving key names. Same rule as the plain
+// target's list page; the cap shell changes the page chrome, not how a
+// declared cell is addressed.
+const statCells = [
+{{- range .Stats.Cells }}
+  { range: '{{ .Range }}', metric: '{{ .Metric }}', jsonPath: '{{ .JSONPath }}', label: '{{ jsStr(.Label) }}', unit: '{{ jsStr(.Unit) }}' },
+{{- end }}
+]
+const statsData = ref<Record<string, Record<string, number>>>({})
+function readCellPath(path: string): unknown {
+  let cur: any = statsData.value
+  for (const part of path.split('.').filter(Boolean)) {
+    cur = cur?.[part]
+  }
+  return cur
+}
+function cellValue(cell: (typeof statCells)[number]): number {
+  const v = readCellPath(cell.jsonPath)
+  return typeof v === 'number' ? v : 0
+}
+async function loadStats() {
+  const { data } = await {{ .StatsFetch }}()
+  statsData.value = data ?? {}
+}
+{{- end }}
+{{- if .Breakdowns }}
+// The grouping regions (S4-B): a declared closed set zero-fills exactly its
+// keys; a runtime set falls back to the keys the response carries. Values
+// are read per range through the same declared-shape rule as the cards.
+function breakdownValue(rows: { key: string; values: Record<string, number> }[], key: string, rangeName: string): number {
+  const v = rows.find((r) => r.key === key)?.values?.[rangeName]
+  return typeof v === 'number' ? v : 0
+}
+{{- range .Breakdowns }}
+const bd_{{ .Shape.Name }}_label = '{{ jsStr(.Shape.Label) }}'
+const bd_{{ .Shape.Name }}_ranges = [
+{{- range .Shape.Ranges }}
+  { name: '{{ .Name }}', label: '{{ jsStr(.Label) }}' },
+{{- end }}
+]
+const bd_{{ .Shape.Name }}_declaredRows = [
+{{- range .Shape.Rows }}
+  { key: '{{ .Key }}', label: '{{ jsStr(.Label) }}' },
+{{- end }}
+]
+const bd_{{ .Shape.Name }}_data = ref<{ key: string; values: Record<string, number> }[]>([])
+const bd_{{ .Shape.Name }}_columns = [
+  { colKey: 'rowKey', title: '{{ jsStr(.Shape.GroupLabel) }}' },
+  ...bd_{{ .Shape.Name }}_ranges.map((r) => ({ colKey: r.name, title: r.label })),
+]
+const bd_{{ .Shape.Name }}_rows = computed(() => {
+  const keys = bd_{{ .Shape.Name }}_declaredRows.length > 0
+    ? bd_{{ .Shape.Name }}_declaredRows
+    : bd_{{ .Shape.Name }}_data.value.map((r) => ({ key: r.key, label: r.key }))
+  return keys.map((r) => ({
+    rowKey: r.label,
+    ...Object.fromEntries(bd_{{ .Shape.Name }}_ranges.map((rg) => [rg.name, breakdownValue(bd_{{ .Shape.Name }}_data.value, r.key, rg.name)])),
+  }))
+})
+{{- end }}
+async function loadBreakdowns() {
+{{- range .Breakdowns }}
+  {
+    const { data } = await {{ .Fetch }}()
+    bd_{{ .Shape.Name }}_data.value = data ?? []
+  }
+{{- end }}
+}
+{{- end }}
+
+onMounted(() => {
+  load()
+{{- if .Stats }}
+  loadStats()
+{{- end }}
+{{- if .Breakdowns }}
+  loadBreakdowns()
+{{- end }}
+})
 </script>
 
 <template>
@@ -81,6 +162,14 @@ onMounted(load)
 {{- end }}
       <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
     </div>
+{{- if .Stats }}
+    <div class="stat-bar">
+      <div v-for="cell in statCells" :key="cell.range + '.' + cell.metric" class="stat-card">
+        <div class="stat-label" v-text="cell.label"></div>
+        <div class="stat-value" v-text="cellValue(cell)"></div>
+      </div>
+    </div>
+{{- end }}
     <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
       <template #ops="{ row }">
         <t-space>
@@ -98,6 +187,12 @@ onMounted(load)
       style="margin-top:16px;justify-content:flex-end"
       @change="load"
     />
+{{- range .Breakdowns }}
+    <div class="bd-section">
+      <h3 class="bd-title" v-text="bd_{{ .Shape.Name }}_label"></h3>
+      <t-table :data="bd_{{ .Shape.Name }}_rows" :columns="bd_{{ .Shape.Name }}_columns" row-key="rowKey" hover />
+    </div>
+{{- end }}
   </div>
 </template>
 
@@ -106,4 +201,10 @@ onMounted(load)
 .em-secondary { color: var(--td-text-color-secondary, #666); }
 .em-muted { color: var(--td-text-color-placeholder, #bbb); }
 .em-status { font-style: italic; }
+.stat-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.stat-card { flex: 1 1 140px; border: 1px solid var(--td-component-border, #e7e7e7); border-radius: 6px; padding: 12px 16px; }
+.stat-label { color: var(--td-text-color-secondary, #666); font-size: 12px; }
+.stat-value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+.bd-section { margin-top: 24px; }
+.bd-title { margin: 0 0 8px; font-size: 15px; }
 </style>
