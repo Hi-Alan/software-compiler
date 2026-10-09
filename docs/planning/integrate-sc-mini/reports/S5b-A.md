@@ -57,6 +57,10 @@ preconditions ∧ action_guards ∧ binding_complete`；UI 可见 = PS 场景 �
 
 ## 5. owner 待审问题清单
 
+> **2026-10-09 审阅进展**：Q1–Q4 已裁决、Q5/Q6 待 owner 补充信息后二裁，
+> 全文见 [00-decision-rfc0020-review-2026-10-09.md](00-decision-rfc0020-review-2026-10-09.md)。
+> Q1 裁决推翻原稿（catalog 默认不收敛为 `[list]`），RFC §5/§16 已同步修订。
+
 | # | 问题 | RFC 落点 | 建议 |
 |---|---|---|---|
 | Q1 | catalog（lookup 宿主）默认收敛 `[list]` 是比 sc-mini 更紧的新默认；维护动词改显式选择加入，sentinel/display 保护不变 | RFC §5 | 维持 owner 决策原文（最小暴露方向）；确认维护显式声明可接受 |

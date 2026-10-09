@@ -199,12 +199,12 @@ patterns:
 ```
 
 - **默认 5 个全开**（业务实体，向后兼容：不写参数 = 现行为，golden 不动）。
-- **catalog 实体（lookup 宿主，F15）默认收敛为 `[list]`**（任务书/00-decisions §7 原文
-  「catalog 实体只开 list」）；维护动词（get/create/update/delete）须**显式声明**——
-  与 lookup「maintainable catalog」的衔接：维护面从「随 crud 默认全开」改为「显式选择
-  加入」，sentinel/display 列保护守卫不变（lower/endpoint.go:99-108）。这比 sc-mini
-  （F14：CustomerSource 声明全 5 动词）更收紧，是父项目的新默认；交互登记为 owner
-  待审问题 Q1。
+- **catalog 实体（lookup 宿主，F15）默认同样 5 个全开**（owner 2026-10-09 审阅裁决：
+  **不采纳原稿的 `[list]` 收敛默认——字典表需要支持后台维护**，记录见
+  `../planning/integrate-sc-mini/00-decision-rfc0020-review-2026-10-09.md`）。
+  需要收紧为只读时显式声明 `actions: [list]`（子集参数对所有实体一致可用）；
+  sentinel/display 列保护守卫不变（lower/endpoint.go:99-108），维护端点的写保护由
+  该守卫承担。与 sc-mini（F14：CustomerSource 声明全 5 动词）行为一致，零语义漂移。
 - `EndpointCap.Actions` / 端点 / 页面随子集收敛；`list` 必在集合内（无 list 的 crud 无
   意义，空集/缺 list → PAT-CRUD-003）。
 - **诊断码**（PAT 族新号，任务书「从 sc-mini 结构类的 ACT 码迁到 PAT」；sc-mini ACT-003/002
@@ -218,8 +218,9 @@ patterns:
 
 ### 理由
 
-- 默认全开保持 v1/v2 既有 golden 零扰动（F1 现值即全开）；catalog 收敛是显式的最小暴露
-  默认（安全默认方向），且 lookup 宿主当前无一进入验收样例（F15 后半），无回归面。
+- 默认全开保持 v1/v2 既有 golden 零扰动（F1 现值即全开）；catalog 默认全开与
+  sc-mini 行为一致（F14），字典维护端点的写面由 sentinel/display 守卫保护
+  （lower/endpoint.go:99-108），无需在动词默认值上做安全收敛。
 - 专用码（不复用 PAT-002 泛化的 params_not_well_formed）：闭集越界要有精确负例
   （负例先行纪律），且 PAT-CRUD 族与 PAT-ATT/PAT-SRCH/PAT-VAL 族命名惯例一致。
 
@@ -661,16 +662,29 @@ RFC-0017 头部「实施任务 MUST 单独派发，不得顺手实现」纪律�
 
 ---
 
-## 16. 开放议题（不阻塞获批，登记给 owner）
+## 16. 开放议题与 owner 审阅裁决记录（2026-10-09）
 
-1. **Q1 catalog 默认收敛**：lookup 宿主默认 `[list]` 是比 sc-mini 更紧的新默认（F14）；
-   维护动词改显式选择加入。owner 复核确认（预期：维持收紧，sentinel 保护不变）。
-2. **Q2 BIR 版本**：`actions:` 段与 Constraint `precondition/on:` 为可选增量，本轮
-   **维持 0.2 不升 0.3**（v2 现行 0.2 已含 transition `guard`，F3；升版引发全量 golden
-   churn 无语义收益）。roadmap 的 0.3 目标是整合前父项目规划；版本演进窗口留给
-   spec impact 批次统一裁决。
-3. **Q3 runtime 拒绝码词汇**：§11 的六个 runtime 码（`authorization_denied` 等）是
-   HTTP 响应体内的稳定业务码（区别于编译期诊断码族）；命名是否并入某个既有运行时
-   错误码体系（如 SRA 的 403 词汇）由 S5b-B 实现时与 owner 确认一次。
+> 审阅记录全文见
+> `../planning/integrate-sc-mini/00-decision-rfc0020-review-2026-10-09.md`。
+
+1. **Q1 catalog 默认——已裁决（推翻原稿）**：lookup 宿主默认 `[list]` 收敛**不采纳**；
+   字典表需要支持后台维护，catalog 默认 5 动词全开，收紧走显式子集声明（§5 已按裁决
+   修订）。sentinel/display 列保护不变。
+2. **Q2 BIR 版本——已裁决（确认）**：`actions:` 段与 Constraint `precondition/on:` 为
+   可选增量，本轮**维持 0.2 不升 0.3**（升版引发全量 golden churn 无语义收益）；
+   完成后的版本统一升级留待 spec impact 批次裁决。
+3. **Q3 runtime 拒绝码词汇——已按裁决条件闭合**：owner 裁决「若并入后更清晰则并入」。
+   实测核查结论：**当前不存在可并入的既有运行时业务码体系**——v2 产物 403 均为裸
+   `abort(403)`（controller.php.jet:70,101；derive.php.jet:16），响应体无业务码字段；
+   SRA 是授权理论框架（干系人关系型授权，RFC-0001/theory/SRA.md），不是响应码登记表。
+   故「并入」无对象：§11 的六个 runtime 码**独立成族落地**，作为运行时业务码体系的
+   种子词汇（403：authorization_denied；422：其余五个）。
 4. **Q4 CAP-021 的措辞**：usable_in 维持单值（§12），CAP-021 的消息文案是否点名
-   「未来合法值清单」避免误导，随 S5b-B 文案评审。
+   「未来合法值清单」避免误导，随 S5b-B 文案评审（维持登记）。
+5. **Q5 命名切片裁决（报告 §5 Q5）——待裁决**：owner 要求补充信息后再决
+   （见决策记录文件 §2）。
+6. **Q6 CAP 码映射改判（报告 §5 Q6）——待裁决**：owner 要求补充信息后再决
+   （见决策记录文件 §3）。
+7. **ACT-001/002 撞号重定义（报告 §5 Q4）——已裁决（确认）**：owner 确认原
+   spec 05 §5 的 ACT-001/002 语义（ActionRule 事件侧）随裁决 8 推迟而不再有效，
+   号位可用作合并冲突新语义（§10 既定方案照此落地）。
