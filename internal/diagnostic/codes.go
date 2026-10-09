@@ -262,6 +262,16 @@ var codeTable = []CodeDef{
 	// code's meaning is a code-table change, which is a human decision.
 	{Code: "PRES-PROJ-008", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a readable_by field is kept in the resource shape and filtered per subject at runtime", Status: StatusActive},
 
+	// ---- Action Contract merge conflicts (S5b-B batch 2, RFC-0020 §10) ---
+	// ACT-* is exclusively the merge-conflict family (D-code-3; the owner
+	// ruling Q4 confirmed the redefinition of the historical spec-05 ACT
+	// numbers, which belonged to the postponed ActionRule event half).
+	// Structure codes live in the CAP family above; these two are the only
+	// ACT codes and both fire in the contract derivation pass, where the
+	// derived vocabulary exists.
+	{Code: "ACT-001", Severity: SeverityError, Namespace: NamespaceAction, Meaning: "action id conflict: two sources declare the same (subject, name) contract (a command declaration colliding with a pattern-derived contract, or two explicit commands)", Status: StatusActive},
+	{Code: "ACT-002", Severity: SeverityError, Namespace: NamespaceAction, Meaning: "non-monotonic merge claim: an explicit action tries to override derived transition topology or guards, restates a state condition, or rebinds a derived default binding", Status: StatusActive},
+
 	// ---- Capability registry: Action declarations (S5b-B, RFC-0020) ------
 	// Source: RFC-0020 §10 (owner rulings Q4/Q6, 2026-10-09); code-mapping.md
 	// §4.7. This is the landing segment of sc-mini's ACT-001..010 (structure
@@ -314,7 +324,7 @@ var codeTable = []CodeDef{
 	// is S5b's consumption — the Action effects reference chain. Reserved
 	// until that batch lands.
 	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a reference names an undeclared service (sc-mini SVC-008; raised by S5b Action effects)", Status: StatusReserved},
-	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, or an action effect mode outside {sync} (sc-mini SVC-009; shape domain extended to action effects by RFC-0020 §4.2)", Status: StatusActive},
+	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, an action effect mode outside {sync}, or an action binding source outside {path, body, subject, selection} (sc-mini SVC-009; shape domain extended to action effects and binding sources by RFC-0020 §4.1/§4.2)", Status: StatusActive},
 	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
 	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},
 	{Code: "CAP-022", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "export scope.range.from references an undeclared reporting range name (new issue number, RFC-0019 §7; kept independent of the reporting code family per the owner ruling)", Status: StatusActive},

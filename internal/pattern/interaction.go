@@ -82,6 +82,23 @@ func addGuard(caps *capir.EntityCapabilities, rule PatternInteraction) error {
 			}
 		}
 	}
+	// The interaction vocabulary is the entity's whole action face, not
+	// just the endpoint verbs: a lifecycle transition action (the guard of
+	// a guarded transition, RFC-0020 §4.1's guards row / F3) is a legal
+	// target. The guard attaches to the endpoint's guard set under the
+	// transition's own name; the contract derivation (pass/contract.go)
+	// conjoins it onto the transition's contract.
+	if !found && caps.Lifecycle != nil {
+		for _, tr := range caps.Lifecycle.Transitions {
+			if tr.Action == rule.On.Action {
+				found = true
+				for i := range caps.Endpoints {
+					caps.Endpoints[i].Guards = conjoinGuard(caps.Endpoints[i].Guards, rule.Guard)
+				}
+				break
+			}
+		}
+	}
 	if !found {
 		return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
 			Code:     "PAT-INV-002",

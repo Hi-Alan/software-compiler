@@ -73,6 +73,93 @@ entities:
           form_fields:
             - number
             - amount
+      action_contracts:
+        - id: crud_search.invoice.create
+          name: create
+          subject: Invoice
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.create_saved_view
+          name: create_saved_view
+          subject: Invoice
+          kind: create_saved_view
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.delete
+          name: delete
+          subject: Invoice
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.delete_saved_view
+          name: delete_saved_view
+          subject: Invoice
+          kind: delete_saved_view
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.get
+          name: get
+          subject: Invoice
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.list
+          name: list
+          subject: Invoice
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.list_saved_views
+          name: list_saved_views
+          subject: Invoice
+          kind: list_saved_views
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.run_saved_view
+          name: run_saved_view
+          subject: Invoice
+          kind: run_saved_view
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.search_list
+          name: search_list
+          subject: Invoice
+          kind: search_list
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.update
+          name: update
+          subject: Invoice
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Invoice
+        - id: crud_search.invoice.update_saved_view
+          name: update_saved_view
+          subject: Invoice
+          kind: update_saved_view
+          transaction: sync
+          source:
+            element: Entity.Invoice
       query_intents:
         - filterable
         - sortable

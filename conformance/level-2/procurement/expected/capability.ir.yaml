@@ -62,6 +62,51 @@ entities:
             - phone
             - address
             - credit_limit
+      action_contracts:
+        - id: procurement.supplier.create
+          name: create
+          subject: Supplier
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Supplier
+        - id: procurement.supplier.delete
+          name: delete
+          subject: Supplier
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Supplier
+        - id: procurement.supplier.get
+          name: get
+          subject: Supplier
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Supplier
+        - id: procurement.supplier.list
+          name: list
+          subject: Supplier
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Supplier
+        - id: procurement.supplier.update
+          name: update
+          subject: Supplier
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Supplier
     - entity: Product
       patterns:
         - crud
@@ -122,6 +167,51 @@ entities:
             - list_price
             - stock_level
             - safety_stock
+      action_contracts:
+        - id: procurement.product.create
+          name: create
+          subject: Product
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: procurement.product.delete
+          name: delete
+          subject: Product
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: procurement.product.get
+          name: get
+          subject: Product
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: procurement.product.list
+          name: list
+          subject: Product
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: procurement.product.update
+          name: update
+          subject: Product
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
     - entity: PurchaseOrder
       patterns:
         - crud
@@ -208,6 +298,81 @@ entities:
               action: receive
         source:
             element: Entity.PurchaseOrder
+      action_contracts:
+        - id: procurement.purchaseorder.confirm
+          name: confirm
+          subject: PurchaseOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: state
+            cases:
+                - from: draft
+                  to: confirmed
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.create
+          name: create
+          subject: PurchaseOrder
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.delete
+          name: delete
+          subject: PurchaseOrder
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.get
+          name: get
+          subject: PurchaseOrder
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.list
+          name: list
+          subject: PurchaseOrder
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.receive
+          name: receive
+          subject: PurchaseOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: state
+            cases:
+                - from: confirmed
+                  to: received
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
+        - id: procurement.purchaseorder.update
+          name: update
+          subject: PurchaseOrder
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrder
     - entity: PurchaseOrderLine
       patterns:
         - crud
@@ -272,3 +437,48 @@ entities:
           target: PurchaseOrder
           strength: master_detail
           on_delete: cascade
+      action_contracts:
+        - id: procurement.purchaseorderline.create
+          name: create
+          subject: PurchaseOrderLine
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrderLine
+        - id: procurement.purchaseorderline.delete
+          name: delete
+          subject: PurchaseOrderLine
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrderLine
+        - id: procurement.purchaseorderline.get
+          name: get
+          subject: PurchaseOrderLine
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrderLine
+        - id: procurement.purchaseorderline.list
+          name: list
+          subject: PurchaseOrderLine
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrderLine
+        - id: procurement.purchaseorderline.update
+          name: update
+          subject: PurchaseOrderLine
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.PurchaseOrderLine

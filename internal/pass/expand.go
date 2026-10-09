@@ -85,7 +85,17 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 	// The actions-block and constraint on: references against the derived
 	// vocabulary (RFC-0020 §4.2/§6, S5b-B): CAP-006/007 need the expanded
 	// action names, and PAT-VAL-015 judges every on: qualifier against them.
+	// ACT-001 (command × derived-contract id collision) fires here too —
+	// before the derivation, so the merge order is never undefined.
 	if adiags := checkActionReferences(doc, out); len(adiags) != 0 {
+		return nil, &diagnostic.Error{Diagnostics: adiags}
+	}
+
+	// The Canonical Action Contract derivation (RFC-0020 §4, S5b-B batch
+	// 2): the read-only derived view of every host's actions, after every
+	// entity expanded and the reference checks passed, before lowering.
+	// ACT-002 (non-monotonic merge claims) fires here.
+	if adiags := DeriveActionContracts(doc, out); len(adiags) != 0 {
 		return nil, &diagnostic.Error{Diagnostics: adiags}
 	}
 

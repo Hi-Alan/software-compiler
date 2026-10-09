@@ -40,6 +40,13 @@ var declaredActionKinds = map[string]bool{"command": true}
 // export/service params to the action effects per RFC-0020 §4.2).
 var effectModes = map[string]bool{"sync": true}
 
+// actionBindingSources is the binding provenance closed set (RFC-0020
+// §4.1): {path, body, subject, selection}. An illegal source is a CAP-019
+// shape violation (same shape-domain family as the effect mode).
+var actionBindingSources = map[string]bool{
+	"path": true, "body": true, "subject": true, "selection": true,
+}
+
 // validateActions checks the application-level actions block. It runs
 // inside ValidateDiagnostics beside validateCapabilities, sharing its
 // location/source conventions.
@@ -82,6 +89,17 @@ func validateActions(doc *Document, add func(code string, severity diagnostic.Se
 		if a.Kind == "command" && len(a.Effects) == 0 {
 			add("CAP-005", diagnostic.SeverityError, ap+".effects",
 				fmt.Sprintf("command action %q declares no effects; a command requires at least one service effect", a.Name))
+		}
+		for j := range a.Bindings {
+			b := &a.Bindings[j]
+			if b.Param == "" {
+				add("KERN-007", diagnostic.SeverityError, fmt.Sprintf("%s.bindings[%d].param", ap, j),
+					fmt.Sprintf("action %q declares a binding with no param name", a.Name))
+			}
+			if !actionBindingSources[b.From] {
+				add("CAP-019", diagnostic.SeverityError, fmt.Sprintf("%s.bindings[%d].from", ap, j),
+					fmt.Sprintf("action binding source %q is outside the closed set {path, body, subject, selection}", b.From))
+			}
 		}
 	}
 	// CAP-002: duplicate (entity, name). The first occurrence keeps its own

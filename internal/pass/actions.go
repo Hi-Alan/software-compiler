@@ -32,8 +32,10 @@ import (
 // derivedActionKinds maps an entity's action names to the contract kind the
 // derivation would give them (RFC-0020 §4.1). The crud verb names are their
 // own kinds; transitions collapse to "transition"; the export projection
-// contributes the single name "export"; a declared command contributes
-// "command".
+// contributes the single name "export". Declared commands are NOT in this
+// vocabulary: it is the derived face, and a command is a new contract, not
+// a derived one — the ACT-001 collision check must not be masked by the
+// declaration it is judging.
 func derivedActionKinds(doc *bir.Document, cap *capir.Document) map[string]map[string]string {
 	vocab := map[string]map[string]string{}
 	ensure := func(entity string) map[string]string {
@@ -59,11 +61,6 @@ func derivedActionKinds(doc *bir.Document, cap *capir.Document) map[string]map[s
 			actions["export"] = "export"
 		}
 	}
-	for _, decl := range doc.Actions {
-		if decl.Kind == "command" {
-			ensure(decl.Entity)[decl.Name] = "command"
-		}
-	}
 	return vocab
 }
 
@@ -83,14 +80,32 @@ func checkActionReferences(doc *bir.Document, cap *capir.Document) []diagnostic.
 		})
 	}
 	vocab := derivedActionKinds(doc, cap)
+	// Declared commands extend the on: reference vocabulary (RFC-0020 §7:
+	// "derived or declared (a command in the actions block)"), but never
+	// the derived vocabulary the ACT-001 collision check judges against.
+	declaredCommands := map[string]map[string]bool{}
+	for _, decl := range doc.Actions {
+		if decl.Kind == "command" {
+			if declaredCommands[decl.Entity] == nil {
+				declaredCommands[decl.Entity] = map[string]bool{}
+			}
+			declaredCommands[decl.Entity][decl.Name] = true
+		}
+	}
 
 	for i := range doc.Actions {
 		a := &doc.Actions[i]
 		location := fmt.Sprintf("actions[%d]", i)
-		// Command declarations are new actions backed by their service
-		// effects; a name collision with a derived contract is the S5b-B2
-		// merge-conflict code (ACT-001), not this layer's business.
 		if a.Kind == "command" {
+			// A command is a NEW contract (its own action id). A name that
+			// hits a derived contract is the Action Contract id collision
+			// (ACT-001, RFC-0020 §10): two sources claim one
+			// (subject, name). (Two commands on one pair are CAP-002 at
+			// the BIR layer.)
+			if _, ok := vocab[a.Entity][a.Name]; ok {
+				add("ACT-001", location, a.Entity,
+					fmt.Sprintf("command %q collides with a pattern-derived contract on entity %q: the (subject, name) pair already has a source (structural verb, transition, or export)", a.Name, a.Entity))
+			}
 			continue
 		}
 		kind, ok := vocab[a.Entity][a.Name]
@@ -113,7 +128,9 @@ func checkActionReferences(doc *bir.Document, cap *capir.Document) []diagnostic.
 				continue
 			}
 			for k, name := range c.On {
-				if _, ok := vocab[e.Name][name]; !ok {
+				_, derived := vocab[e.Name][name]
+				_, declared := declaredCommands[e.Name][name]
+				if !derived && !declared {
 					add("PAT-VAL-015", fmt.Sprintf("entities[%d].constraints[%d].on[%d]", i, j, k), e.Name,
 						fmt.Sprintf("constraint %q on references action %q, which entity %s does not have (derived or declared)", c.Name, name, e.Name))
 				}

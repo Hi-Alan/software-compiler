@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
 func TestParseNormalizeArgs(t *testing.T) {
@@ -36,5 +38,32 @@ func TestWriteFileAtomic(t *testing.T) {
 	}
 	if string(body) != "version: \"0.1\"\n" {
 		t.Fatalf("unexpected body: %q", body)
+	}
+}
+
+func TestActionContractViewSortedBySubjectAndName(t *testing.T) {
+	cap := &capir.Document{
+		App: capir.AppMeta{Name: "demo", Title: "Demo"},
+		Entities: []capir.EntityCapabilities{
+			{Entity: "Order", ActionContracts: []capir.ActionContract{
+				{Subject: "Order", Name: "update"}, {Subject: "Order", Name: "create"}, {Subject: "Order", Name: "confirm"},
+			}},
+			{Entity: "Visit", ActionContracts: []capir.ActionContract{
+				{Subject: "Visit", Name: "list"}, {Subject: "Visit", Name: "get"},
+			}},
+		},
+	}
+	got := actionContractView(cap)
+	want := []struct{ subject, name string }{
+		{"Order", "confirm"}, {"Order", "create"}, {"Order", "update"},
+		{"Visit", "get"}, {"Visit", "list"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("view length = %d, want %d", len(got), len(want))
+	}
+	for i, w := range want {
+		if got[i].Subject != w.subject || got[i].Name != w.name {
+			t.Fatalf("view[%d] = %s.%s, want %s.%s", i, got[i].Subject, got[i].Name, w.subject, w.name)
+		}
 	}
 }

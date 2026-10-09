@@ -59,6 +59,51 @@ entities:
             - name
             - phone
             - level
+      action_contracts:
+        - id: crm.customer.create
+          name: create
+          subject: Customer
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: crm.customer.delete
+          name: delete
+          subject: Customer
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: crm.customer.get
+          name: get
+          subject: Customer
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: crm.customer.list
+          name: list
+          subject: Customer
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: crm.customer.update
+          name: update
+          subject: Customer
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
     - entity: Contact
       patterns:
         - crud
@@ -114,6 +159,51 @@ entities:
             - name
             - email
             - customer
+      action_contracts:
+        - id: crm.contact.create
+          name: create
+          subject: Contact
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: crm.contact.delete
+          name: delete
+          subject: Contact
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: crm.contact.get
+          name: get
+          subject: Contact
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: crm.contact.list
+          name: list
+          subject: Contact
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: crm.contact.update
+          name: update
+          subject: Contact
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
     - entity: Visit
       patterns:
         - crud
@@ -170,6 +260,58 @@ entities:
             - customer
             - status
             - amount
+      action_contracts:
+        - id: crm.visit.create
+          name: create
+          subject: Visit
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Visit
+        - id: crm.visit.delete
+          name: delete
+          subject: Visit
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Visit
+        - id: crm.visit.export
+          name: export
+          subject: Visit
+          kind: export
+          transaction: sync
+          source:
+            element: Entity.Visit
+        - id: crm.visit.get
+          name: get
+          subject: Visit
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Visit
+        - id: crm.visit.list
+          name: list
+          subject: Visit
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Visit
+        - id: crm.visit.update
+          name: update
+          subject: Visit
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Visit
       import_export:
         directions:
             - export

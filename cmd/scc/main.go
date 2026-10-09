@@ -5,9 +5,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/conformance"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
@@ -141,6 +143,32 @@ func main() {
 			fatal("write normalized Business IR: %v", err)
 		}
 		fmt.Printf("normalized %s → %s\n", input, output)
+	case "actions":
+		// The Canonical Action Contract read-only view (RFC-0020 §4,
+		// S5b-B): one YAML list of every derived contract, sorted by
+		// (subject, name) — the deterministic reproduction the RFC's
+		// acceptance asks for. No separate state: it re-runs Check.
+		input := "examples/crm"
+		if len(os.Args) > 3 {
+			fatal("actions accepts at most one input directory")
+		}
+		if len(os.Args) == 3 {
+			input = os.Args[2]
+		}
+		result, err := compile.Check(input)
+		if result != nil {
+			printDiagnostics(os.Stdout, result.Diagnostics)
+		}
+		if err != nil {
+			fatal("actions view requires a valid compile: %v", err)
+		}
+		body, err := yaml.Marshal(actionContractView(result.Capability))
+		if err != nil {
+			fatal("marshal action contracts: %v", err)
+		}
+		if _, err := os.Stdout.Write(body); err != nil {
+			fatal("write action contracts: %v", err)
+		}
 	case "codes":
 		fmt.Print(diagnostic.CodeTable())
 	case "version":
@@ -197,6 +225,7 @@ Usage:
               [--backend name] [--frontend name] [--pipeline v1|v2]
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
+  scc actions [input-dir]   (Canonical Action Contract view, RFC-0020)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
   scc codes
@@ -325,4 +354,22 @@ func writeFileAtomic(path string, body []byte) error {
 func fatal(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 	os.Exit(1)
+}
+
+// actionContractView flattens the Capability IR's per-entity contracts into
+// one list sorted by (subject, name) — the deterministic read-only view of
+// `scc actions` (RFC-0020 §4.4: the same declaration set always prints the
+// same bytes regardless of declaration order).
+func actionContractView(cap *capir.Document) []capir.ActionContract {
+	var out []capir.ActionContract
+	for i := range cap.Entities {
+		out = append(out, cap.Entities[i].ActionContracts...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Subject != out[j].Subject {
+			return out[i].Subject < out[j].Subject
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }

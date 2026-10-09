@@ -64,3 +64,48 @@ entities:
         - field: ssn
           readable_by:
             - finance
+      action_contracts:
+        - id: x6demo.customer.create
+          name: create
+          subject: Customer
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: x6demo.customer.delete
+          name: delete
+          subject: Customer
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: x6demo.customer.get
+          name: get
+          subject: Customer
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: x6demo.customer.list
+          name: list
+          subject: Customer
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: x6demo.customer.update
+          name: update
+          subject: Customer
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer

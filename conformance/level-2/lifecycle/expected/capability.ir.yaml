@@ -112,3 +112,178 @@ entities:
             - cancelled
         source:
             element: Entity.ProcurementOrder
+      action_contracts:
+        - id: lifecycle.procurementorder.approve
+          name: approve
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: under_review
+                  to: approved
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.cancel
+          name: cancel
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: draft
+                  to: cancelled
+                - from: submitted
+                  to: cancelled
+                - from: under_review
+                  to: cancelled
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.create
+          name: create
+          subject: ProcurementOrder
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.delete
+          name: delete
+          subject: ProcurementOrder
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          guards:
+            - kind: terminal_state_deny
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.escalate
+          name: escalate
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: under_review
+                  to: approved
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.get
+          name: get
+          subject: ProcurementOrder
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.list
+          name: list
+          subject: ProcurementOrder
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.order
+          name: order
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: approved
+                  to: ordered
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.receive
+          name: receive
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: ordered
+                  to: received
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.reject
+          name: reject
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: submitted
+                  to: rejected
+                - from: under_review
+                  to: rejected
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.review
+          name: review
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: submitted
+                  to: under_review
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.submit
+          name: submit
+          subject: ProcurementOrder
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          transition:
+            field: status
+            cases:
+                - from: draft
+                  to: submitted
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder
+        - id: lifecycle.procurementorder.update
+          name: update
+          subject: ProcurementOrder
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          guards:
+            - kind: terminal_state_deny
+          transaction: sync
+          source:
+            element: Entity.ProcurementOrder

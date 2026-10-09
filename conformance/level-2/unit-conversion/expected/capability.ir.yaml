@@ -63,3 +63,48 @@ entities:
             - weight
             - pieces
             - ratio
+      action_contracts:
+        - id: unit_conversion.product.create
+          name: create
+          subject: Product
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: unit_conversion.product.delete
+          name: delete
+          subject: Product
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: unit_conversion.product.get
+          name: get
+          subject: Product
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: unit_conversion.product.list
+          name: list
+          subject: Product
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: unit_conversion.product.update
+          name: update
+          subject: Product
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product

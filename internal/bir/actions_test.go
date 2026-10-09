@@ -134,6 +134,20 @@ actions:
 `,
 			code: "CAP-019",
 		},
+		{
+			name: "CAP-019 binding source outside the closed set",
+			yaml: `
+actions:
+  - name: archive
+    entity: Order
+    kind: command
+    effects:
+      - service: audit
+    bindings:
+      - { param: reason, from: query }
+`,
+			code: "CAP-019",
+		},
 	}
 
 	for _, tc := range cases {

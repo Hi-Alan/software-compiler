@@ -59,6 +59,51 @@ entities:
             - name
             - phone
             - level
+      action_contracts:
+        - id: quote_to_cash.customer.create
+          name: create
+          subject: Customer
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: quote_to_cash.customer.delete
+          name: delete
+          subject: Customer
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: quote_to_cash.customer.get
+          name: get
+          subject: Customer
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: quote_to_cash.customer.list
+          name: list
+          subject: Customer
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Customer
+        - id: quote_to_cash.customer.update
+          name: update
+          subject: Customer
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Customer
     - entity: Contact
       patterns:
         - crud
@@ -114,6 +159,51 @@ entities:
             - name
             - email
             - customer
+      action_contracts:
+        - id: quote_to_cash.contact.create
+          name: create
+          subject: Contact
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: quote_to_cash.contact.delete
+          name: delete
+          subject: Contact
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: quote_to_cash.contact.get
+          name: get
+          subject: Contact
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: quote_to_cash.contact.list
+          name: list
+          subject: Contact
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Contact
+        - id: quote_to_cash.contact.update
+          name: update
+          subject: Contact
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Contact
     - entity: Product
       patterns:
         - crud
@@ -170,6 +260,51 @@ entities:
             - name
             - sku
             - list_price
+      action_contracts:
+        - id: quote_to_cash.product.create
+          name: create
+          subject: Product
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: quote_to_cash.product.delete
+          name: delete
+          subject: Product
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: quote_to_cash.product.get
+          name: get
+          subject: Product
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: quote_to_cash.product.list
+          name: list
+          subject: Product
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Product
+        - id: quote_to_cash.product.update
+          name: update
+          subject: Product
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Product
     - entity: Quote
       patterns:
         - crud
@@ -314,6 +449,157 @@ entities:
                   scope: all_within_tenant
         source:
             element: Entity.Quote.Field.owner
+      action_contracts:
+        - id: quote_to_cash.quote.approve
+          name: approve
+          subject: Quote
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          transition:
+            field: state
+            cases:
+                - from: pending_approval
+                  to: sent
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.create
+          name: create
+          subject: Quote
+          kind: create
+          authorization:
+            roles:
+                - general_manager
+                - sales
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.delete
+          name: delete
+          subject: Quote
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.get
+          name: get
+          subject: Quote
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.list
+          name: list
+          subject: Quote
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.mark_lost
+          name: mark_lost
+          subject: Quote
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          transition:
+            field: state
+            cases:
+                - from: sent
+                  to: lost
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.mark_won
+          name: mark_won
+          subject: Quote
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          transition:
+            field: state
+            cases:
+                - from: sent
+                  to: won
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.submit
+          name: submit
+          subject: Quote
+          kind: transition
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          transition:
+            field: state
+            cases:
+                - from: draft
+                  to: pending_approval
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
+        - id: quote_to_cash.quote.update
+          name: update
+          subject: Quote
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          authorization:
+            roles:
+                - general_manager
+                - sales
+            ownership: true
+          guards:
+            - kind: ownership_deny
+          transaction: sync
+          source:
+            element: Entity.Quote
     - entity: QuoteLine
       patterns:
         - crud
@@ -410,6 +696,51 @@ entities:
           message: 数量必须大于零
           source:
             element: Entity.QuoteLine.Field.qty
+      action_contracts:
+        - id: quote_to_cash.quoteline.create
+          name: create
+          subject: QuoteLine
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.QuoteLine
+        - id: quote_to_cash.quoteline.delete
+          name: delete
+          subject: QuoteLine
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.QuoteLine
+        - id: quote_to_cash.quoteline.get
+          name: get
+          subject: QuoteLine
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.QuoteLine
+        - id: quote_to_cash.quoteline.list
+          name: list
+          subject: QuoteLine
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.QuoteLine
+        - id: quote_to_cash.quoteline.update
+          name: update
+          subject: QuoteLine
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.QuoteLine
     - entity: SalesOrder
       patterns:
         - crud
@@ -481,6 +812,51 @@ entities:
           parent_field: order
           line_order_field: seq
           on_delete: cascade
+      action_contracts:
+        - id: quote_to_cash.salesorder.create
+          name: create
+          subject: SalesOrder
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.SalesOrder
+        - id: quote_to_cash.salesorder.delete
+          name: delete
+          subject: SalesOrder
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.SalesOrder
+        - id: quote_to_cash.salesorder.get
+          name: get
+          subject: SalesOrder
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.SalesOrder
+        - id: quote_to_cash.salesorder.list
+          name: list
+          subject: SalesOrder
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.SalesOrder
+        - id: quote_to_cash.salesorder.update
+          name: update
+          subject: SalesOrder
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.SalesOrder
     - entity: OrderLine
       patterns:
         - crud
@@ -553,3 +929,48 @@ entities:
           target: SalesOrder
           strength: master_detail
           on_delete: cascade
+      action_contracts:
+        - id: quote_to_cash.orderline.create
+          name: create
+          subject: OrderLine
+          kind: create
+          transaction: sync
+          source:
+            element: Entity.OrderLine
+        - id: quote_to_cash.orderline.delete
+          name: delete
+          subject: OrderLine
+          kind: delete
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.OrderLine
+        - id: quote_to_cash.orderline.get
+          name: get
+          subject: OrderLine
+          kind: get
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.OrderLine
+        - id: quote_to_cash.orderline.list
+          name: list
+          subject: OrderLine
+          kind: list
+          transaction: sync
+          source:
+            element: Entity.OrderLine
+        - id: quote_to_cash.orderline.update
+          name: update
+          subject: OrderLine
+          kind: update
+          bindings:
+            - param: id
+              from: path
+          transaction: sync
+          source:
+            element: Entity.OrderLine

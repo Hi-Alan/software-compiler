@@ -43,6 +43,13 @@ type EntityCapabilities struct {
 	Permissions *PermissionPolicy `yaml:"permissions,omitempty"`
 	FieldGrants []FieldGrant      `yaml:"field_grants,omitempty"`
 
+	// ActionContracts is the derived canonical action view (RFC-0020 §4.1,
+	// S5b-B). The pattern declarations remain the authoring main view; this
+	// slice is what Normalize derives — sorted by (subject, name), one
+	// contract per (subject, name) pair. omitempty keeps the v1 golden
+	// byte-identical for hosts that expand no actions.
+	ActionContracts []ActionContract `yaml:"action_contracts,omitempty"`
+
 	// Lookup catalog metadata (Pattern lookup). Projected by Lower so the
 	// reference selector can order options by SortField, protect sentinel rows
 	// in the maintenance UI, and trigger a dependent reveal field.
