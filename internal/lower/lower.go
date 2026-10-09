@@ -10,10 +10,11 @@
 // depend on internal/bir or internal/projection/wire; the v2 goldens and
 // `go list -deps` verify it.
 //
-// Inputs (task S3a constraint 3, extended by S3c): the capir.Document plus
-// the derived Data Projection. The DP's L1 write projections and L4 wire
-// contract join in later batches; their absence is registered as explicit
-// pending entries on the produced IR, never as silent omission.
+// Inputs (task S3a constraint 3, extended by S3c and S4-B): the
+// capir.Document plus the derived Data Projection. The DP's L4 wire contract
+// joined in S3c and the reporting pattern (metrics/ranges/dimensions/
+// breakdowns) in S4-B; their absence at an earlier stage is registered as
+// explicit pending entries on the produced IR, never as silent omission.
 //
 // Physical names: table / column / FK names are derived here from the
 // cross-target naming conventions (internal/naming) — the same conventions v1's
