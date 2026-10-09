@@ -21,6 +21,9 @@ targets:
     frontend: vue-tdesign
     verify_targets: [laravel, vue-tdesign]
     scenarios: true
+    # S5-B: the crm sample declares the first real abi once overlay (the
+    # service implementation), so the golden goes live for this entry.
+    once_abi: true
     required: true
 
   - id: quote-to-cash

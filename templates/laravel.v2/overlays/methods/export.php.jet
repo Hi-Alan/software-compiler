@@ -51,7 +51,7 @@
             fputcsv($out, [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}'{{ c.Field }}'{{ end }}]);
             $query->orderBy('id')->chunk(500, function ($rows) use ($out, $request{{ if .Export.HasRestricted }}, $visible{{ end }}) {
                 foreach ($rows as $row) {
-                    fputcsv($out, [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}{{ if .ReadableBy }}($visible['{{ c.Field }}'] ?? false) ? $row->{{ c.Column }} : ''{{ else }}$row->{{ c.Column }}{{ end }}{{ end }}]);
+                    fputcsv($out, [{{ range i, c := .Export.Columns }}{{ if i > 0 }}, {{ end }}{{ if c.ReadableBy }}($visible['{{ c.Field }}'] ?? false) ? $row->{{ c.Column }} : ''{{ else }}$row->{{ c.Column }}{{ end }}{{ end }}]);
                 }
             });
         }, '{{ .Export.FileName }}', ['Content-Type' => 'text/csv; charset=UTF-8']);

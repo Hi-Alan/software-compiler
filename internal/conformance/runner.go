@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -223,6 +223,11 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["reporting.x6"] {
 		if err := runReportingX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["service.x6"] {
+		if err := runServiceX6(opts, recordPass); err != nil {
 			return report, err
 		}
 	}
@@ -553,6 +558,22 @@ func runReportingX6(opts Options, recordPass func(string)) error {
 		filepath.Join(root, "manifest.yaml"),
 		opts.TemplatesDir,
 		"reporting.x6.negative_patch",
+		recordPass,
+	)
+}
+
+// runServiceX6 exercises the service.x6 extension (S5-B): the RFC-0019
+// declared-service registry and export projection's diagnostic closed set.
+// The v2 pipeline compiles the base sample clean; each manifest case diverges
+// one declaration and expects the pinned CAP code (CAP-011..017, CAP-019,
+// CAP-020/021; CAP-022 raised at the lowering, where the reporting ranges
+// live; CAP-015/016 at the pattern layer). CAP-018 stays with S5b.
+func runServiceX6(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "extensions", "service.x6")
+	return RunNegativePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"service.x6.negative_patch",
 		recordPass,
 	)
 }

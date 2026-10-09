@@ -1,0 +1,79 @@
+version: "0.2"
+app:
+  name: service_x6
+  title: Service X6
+
+# The service.x6 negative-patch base (S5-B, RFC-0019 §3-§7): one declared
+# service plus one export host. Every CAP code the S5-B closed set reaches —
+# CAP-011..017 (the service registry), CAP-019 (the export declaration's
+# shapes and the service params), CAP-020 (duplicate inputs), CAP-021
+# (usable_in), CAP-022 (the export range reference) — is reachable by
+# diverging exactly one declaration from this base. CAP-018 stays with S5b:
+# the Action-effect reference side has no declaration site here.
+capabilities:
+  - kind: service
+    name: sync_erp_order
+    title: 同步 ERP 订单
+    usable_in: [action_effect]
+    inputs:
+      - name: order
+        type: reference
+        target: Visit
+        required: true
+      - name: note
+        type: string
+    outputs: []
+    errors:
+      - code: ERP_UNAVAILABLE
+        retryable: true
+
+entities:
+  - name: Visit
+    label: 拜访
+    fields:
+      - name: customer
+        type: reference
+        target: Customer
+        required: true
+      - name: status
+        type: enum
+        values: [planned, done, lost]
+      - name: amount
+        type: integer
+    patterns:
+      - crud
+      - name: reporting
+        params:
+          metrics:
+            - name: visit_count
+              label: 拜访数
+              agg: count
+          ranges:
+            - name: this_week
+              label: 本周
+              period: week
+      - name: import-export
+        params:
+          directions: [export]
+          fields: [customer, status, amount]
+          export:
+            format: csv
+            columns: [customer, status, amount]
+            filters: [status]
+            scope:
+              range:
+                field: created_at
+                from: this_week
+                required: false
+
+  - name: Customer
+    label: 客户
+    fields:
+      - name: name
+        type: string
+        required: true
+    relations:
+      - name: visits
+        type: collection
+        target: Visit
+    patterns: [crud]

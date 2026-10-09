@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
@@ -32,7 +33,8 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 	// here — exactly the drift the DP exists to prevent — so its absence
 	// fails the build.
 	if dp == nil {
-		return nil, fmt.Errorf("lower: entity %q declares an export projection but has no data-projection read surface", ec.Entity)
+		return nil, lowerExportDiag("CAP-019", ec.Entity,
+			fmt.Sprintf("declares an export projection but has no data-projection read surface"))
 	}
 	l1 := setOf(dp.ListKeys)
 
@@ -61,7 +63,8 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 		}
 		f := l.field(in, name)
 		if f == nil {
-			return nil, fmt.Errorf("lower: export column %q does not resolve to a host field of %q (CAP-015)", name, ec.Entity)
+			return nil, lowerExportDiag("CAP-015", ec.Entity,
+				fmt.Sprintf("export column %q does not resolve to a host field", name))
 		}
 		cols = append(cols, tir2.ExportColumn{
 			Field:      name,
@@ -71,7 +74,8 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 		})
 	}
 	if len(cols) == 0 {
-		return nil, fmt.Errorf("lower: entity %q declares an export projection whose column set is empty after the L1 read projection", ec.Entity)
+		return nil, lowerExportDiag("CAP-015", ec.Entity,
+			"declares an export projection whose column set is empty after the L1 read projection")
 	}
 
 	// Filters share the list endpoint's L3 shape (RFC §6 D-expr criterion 1):
@@ -80,7 +84,8 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 	// rather than silently widen the transport.
 	for _, f := range d.Filters {
 		if !setOf(dp.FilterKeys)[f] {
-			return nil, fmt.Errorf("lower: entity %q declares export filter %q, which the request surface cannot serve (WIRE-007)", ec.Entity, f)
+			return nil, lowerExportDiag("WIRE-007", ec.Entity,
+				fmt.Sprintf("declares export filter %q, which the request surface cannot serve", f))
 		}
 	}
 
@@ -99,12 +104,20 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 	// target spells one calendar arithmetic for both.
 	if d.Scope != nil && d.Scope.Range != nil {
 		r := d.Scope.Range
-		f := l.field(in, r.Field)
-		if f == nil {
-			return nil, fmt.Errorf("lower: export scope.range.field %q does not resolve to a host field of %q (CAP-019)", r.Field, ec.Entity)
+		column := ""
+		if f := l.field(in, r.Field); f != nil {
+			column = columnFor(f)
+		} else if systemDateColumns[r.Field] {
+			// The managed timestamps are recipe-injected system columns —
+			// no BIR field declares them, but the anchor may sit on one
+			// (the pattern layer accepts exactly the same set).
+			column = r.Field
+		} else {
+			return nil, lowerExportDiag("CAP-019", ec.Entity,
+				fmt.Sprintf("export scope.range.field %q does not resolve to a host field", r.Field))
 		}
 		key := &tir2.ExportRangeKey{
-			Column:   columnFor(f),
+			Column:   column,
 			Required: r.Required,
 		}
 		if r.From != "" {
@@ -118,11 +131,13 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 				}
 			}
 			if found == nil {
-				return nil, fmt.Errorf("lower: entity %q declares export scope.range.from %q, which is not a declared reporting range (CAP-022)", ec.Entity, r.From)
+				return nil, lowerExportDiag("CAP-022", ec.Entity,
+					fmt.Sprintf("declares export scope.range.from %q, which is not a declared reporting range", r.From))
 			}
 			from, to, err := reportingWindowBounds(*found)
 			if err != nil {
-				return nil, fmt.Errorf("lower: entity %q export range %q: %w", ec.Entity, r.From, err)
+				return nil, lowerExportDiag("CAP-019", ec.Entity,
+					fmt.Sprintf("export range %q: %v", r.From, err))
 			}
 			key.Default = found.Name
 			key.Ranges = append(key.Ranges, tir2.Range{Name: found.Name, Kind: found.Kind, Period: found.Period, WindowDays: found.WindowDays, From: from, To: to})
@@ -130,6 +145,17 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Range = key
 	}
 	return out, nil
+}
+
+// lowerExportDiag wraps one export-side failure as a structured diagnostic so
+// the conformance negative-patch suite (and every other diagnostic consumer)
+// can assert on the code instead of parsing error text.
+func lowerExportDiag(code, entity, message string) error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+		Code:     code,
+		Severity: diagnostic.SeverityError,
+		Message:  fmt.Sprintf("lower: entity %q: %s", entity, message),
+	}}}
 }
 
 func setOf(names []string) map[string]bool {

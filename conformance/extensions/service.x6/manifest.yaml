@@ -1,0 +1,258 @@
+version: "0.2"
+extension: service.x6
+
+# RFC-0019 declared-service + export diagnostics (S5-B). The base sample
+# compiles clean; each case diverges exactly one declaration and expects the
+# named code. Coverage: CAP-011..017 (the service registry), the CAP-019
+# shape clauses (param name, param type, error code, export format, ceiling
+# family, range anchor, export direction), CAP-020, CAP-021, and CAP-022
+# (the export range reference, raised at the lowering). CAP-018 is reserved
+# for S5b — the Action-effect reference has no declaration site in a BIR
+# that declares no actions referencing services, so it is unreachable by
+# construction here.
+#
+# The CAP-015/016 cases run pipeline v2 as well (the export projection is a
+# v2 lowering face); the service registry codes are pipeline-independent but
+# run v2 for uniformity with the export cases.
+tests:
+  - id: svc.000_base_compiles
+    type: positive_patch
+    status: pass
+    pipeline: v2
+    description: the untouched base compiles clean — no CAP code fires on it.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /app/title
+        value: Service X6
+    expect_codes: []
+    absent_codes: [CAP-011, CAP-012, CAP-013, CAP-014, CAP-015, CAP-016, CAP-017, CAP-019, CAP-020, CAP-021, CAP-022]
+
+  - id: svc.011_bad_name
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: capability name violates ^[a-z][a-z0-9_]*$.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/name
+        value: SyncErp
+    expect_codes: [CAP-011]
+    expect_no_publish: true
+
+  - id: svc.012_duplicate_name
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: two capabilities share one name.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /capabilities/-
+        value:
+          kind: service
+          name: sync_erp_order
+          title: 同步 ERP 订单
+          usable_in: [action_effect]
+    expect_codes: [CAP-012]
+    expect_no_publish: true
+
+  - id: svc.013_unknown_kind
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: kind outside the closed set {service} (sc-mini's export|command split did not migrate).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/kind
+        value: function
+    expect_codes: [CAP-013]
+    expect_no_publish: true
+
+  - id: svc.014_undeclared_reference_target
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an input's reference.target names an entity that is not declared.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/inputs/0/target
+        value: Ghost
+    expect_codes: [CAP-014]
+    expect_no_publish: true
+
+  - id: svc.015_unknown_export_column
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an export column does not resolve to a host field (sc-mini SVC-005).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/2/params/export/columns/-
+        value: ghost
+    expect_codes: [CAP-015]
+    expect_no_publish: true
+
+  - id: svc.016_unknown_export_filter
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an export filter does not resolve to a host field (sc-mini SVC-006).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/2/params/export/filters/-
+        value: ghost
+    expect_codes: [CAP-016]
+    expect_no_publish: true
+
+  - id: svc.017_implementation_binding
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: the BIR capabilities entry carries an implementation binding — the trap field must reach CAP-017, never a generic decode error.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /capabilities/0/implementation
+        value: App\Services\SyncErpOrder
+    expect_codes: [CAP-017]
+    expect_no_publish: true
+
+  - id: svc.019_param_name_shape
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an input param name outside the identifier form (it is spelled into target signatures).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/inputs/0/name
+        value: Bad Name
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.019_param_type_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an input param type outside the BIR field-type closed set.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/inputs/1/type
+        value: datetime
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.019_error_code_shape
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: an error code outside UPPER_SNAKE (it is spelled into the contract's failure surface).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/errors/0/code
+        value: erp-unavailable
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.019_format_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: export format outside {csv, xlsx}.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/2/params/export/format
+        value: pdf
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.019_format_outside_ceiling
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: format inside {csv, xlsx} but outside the declared formats_ceiling family.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/patterns/2/params/formats_ceiling
+        value: [document]
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.019_range_field_not_temporal
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: scope.range.field is neither a temporal field nor a managed timestamp.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/2/params/export/scope/range/field
+        value: status
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: svc.020_duplicate_input_name
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: two inputs share one name (sc-mini SVC-010).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /capabilities/0/inputs/1/name
+        value: order
+    expect_codes: [CAP-020]
+    expect_no_publish: true
+
+  - id: svc.021_usable_in_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: usable_in carries a value outside the {action_effect} closed set.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /capabilities/0/usable_in/-
+        value: computed
+    expect_codes: [CAP-021]
+    expect_no_publish: true
+
+  - id: svc.022_undeclared_range_reference
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: scope.range.from names a range the host's reporting capability never declared.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/2/params/export/scope/range/from
+        value: ghost_week
+    expect_codes: [CAP-022]
+    expect_no_publish: true

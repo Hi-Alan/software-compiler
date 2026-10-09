@@ -46,6 +46,13 @@ import (
 //   - tir2 ScopeGrant.Kind: registered by S3a-3 as "v2.org_scope_kind" (in
 //     closedset_v2_authz_test.go) — the org-scope pattern's params declare
 //     the kind verbatim.
+//   - bir Capability.UsableIn (S5-B, RFC-0019 §4): the closed set is a
+//     single value ({action_effect}), so the mechanism's two-value comparison
+//     has nothing to pair it with — there is no second value to inject, and
+//     an out-of-set value never compiles (CAP-021), which the coverage
+//     protocol cannot assert. Its negative half is pinned by the service.x6
+//     suite (svc.021_usable_in_outside_closed_set); if S5b ever widens the
+//     set, the second member brings it here.
 
 // v2ConstraintKindSample is a minimal two-entity Business IR. Category is a
 // lookup catalog with a sentinel field (the target the conditional_required

@@ -2,6 +2,7 @@ package v2
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
@@ -94,10 +95,23 @@ func buildServiceContext(r *Renderer, be *tir2.Backend, svc *tir2.Service) (*Ser
 			Nullable: !p.Required,
 		})
 	}
+	sortParamsRequiredFirst(ctx.Params)
 	for _, e := range svc.Errors {
 		ctx.Throws = append(ctx.Throws, ServiceThrowView{Code: e.Code})
 	}
 	return ctx, nil
+}
+
+// sortParamsRequiredFirst reorders the parameters so the required ones come
+// first, preserving declaration order within each group. This is the target's
+// spelling decision: PHP treats a required parameter after an optional one as
+// implicitly optional (a deprecation, and a broken contract), while the
+// declared order must stay the ABI's authority — the once-abi extraction
+// reads the TIR declaration order, never this view.
+func sortParamsRequiredFirst(params []ServiceParamView) {
+	sort.SliceStable(params, func(i, j int) bool {
+		return !params[i].Nullable && params[j].Nullable
+	})
 }
 
 // serviceViews is the app-scope fact list (the ServiceProvider's bindings),

@@ -216,6 +216,12 @@ verify:
                     if (!$impl->hasMethod($m->getName())) {
                         echo "unimplemented method: {$implName}::{$m->getName()} (contract {$base})\n";
                         $failed++;
+                        continue;
+                    }
+                    $rm = $impl->getMethod($m->getName());
+                    if ($rm->getNumberOfParameters() !== $m->getNumberOfParameters()) {
+                        echo "signature drift: {$implName}::{$m->getName()} has " . $rm->getNumberOfParameters() . " parameter(s), the contract declares " . $m->getNumberOfParameters() . "\n";
+                        $failed++;
                     }
                 }
             }
