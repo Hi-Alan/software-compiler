@@ -109,7 +109,7 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
   ```
 
 - sc-mini `actions:` 各字段的去向：
-  - `list|get|create|update|delete` → crud Pattern 新增 `actions` 子集参数，默认 5 个全开；catalog 实体只开 list。
+  - `list|get|create|update|delete` → crud Pattern 新增 `actions` 子集参数，默认 5 个全开；catalog（lookup 宿主）同样默认 5 全开（Q1 裁决，2026-10-09：字典表需要支持后台维护，收紧走显式 `actions: [list]` 声明，sentinel/display 列保护不变）。
   - `filters/sorts` → search Pattern 的 filterable/sortable，在 DP 中归 L3。
   - `export` → §3。
   - `command` → 路线图 §3.1 的显式 Action enrichment，`effects` 引用 capabilities 中的 service。

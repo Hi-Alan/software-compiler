@@ -6,7 +6,64 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
+// crudActions is the canonical verb order. It matches the pre-RFC-0020
+// hardcoded expansion byte for byte, so a default (no-param) declaration —
+// and equally a subset reassembled in this order — keeps the goldens
+// untouched and the determinism contract holds for any declaration order.
 var crudActions = []string{"list", "create", "get", "update", "delete"}
+
+// crudActionSet is the closed set of the crud actions param (RFC-0020 §5):
+// a subset of the five verbs; the default is all of them, so an entity that
+// declares no param keeps the exact expansion it had before the param
+// existed (golden-preserving backward compatibility). The catalog default
+// is the same five verbs — owner ruling Q1 (2026-10-09): dictionaries are
+// maintained at runtime, and the sentinel/display column guards already
+// protect the maintenance endpoints; read-only catalogs declare
+// actions: [list] explicitly.
+var crudActionSet = map[string]bool{
+	"list": true, "get": true, "create": true, "update": true, "delete": true,
+}
+
+// crudConfig decodes the crud pattern's params face.
+type crudConfig struct {
+	// Actions is the verb subset (nil = absent = all five). An explicitly
+	// empty list is a dead instance and is rejected (PAT-CRUD-003).
+	Actions []string `yaml:"actions" json:"actions"`
+}
+
+// resolveCrudActions validates the declared subset and returns it in the
+// canonical verb order, so two declarations of the same set in different
+// orders expand identically (the S5b-B determinism contract).
+func resolveCrudActions(entity string, declared []string) ([]string, error) {
+	if declared == nil {
+		return append([]string{}, crudActions...), nil
+	}
+	seen := map[string]bool{}
+	for _, a := range declared {
+		if !crudActionSet[a] {
+			return nil, fmt.Errorf(
+				"entity %s: crud actions param declares %q, outside the closed set {list, get, create, update, delete} (PAT-CRUD-001)",
+				entity, a)
+		}
+		if seen[a] {
+			return nil, fmt.Errorf(
+				"entity %s: crud actions param declares %q more than once (PAT-CRUD-002)", entity, a)
+		}
+		seen[a] = true
+	}
+	if !seen["list"] {
+		return nil, fmt.Errorf(
+			"entity %s: crud actions param must include list (a crud instance with no list action is dead) (PAT-CRUD-003)",
+			entity)
+	}
+	out := make([]string, 0, len(declared))
+	for _, a := range crudActions {
+		if seen[a] {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
 
 // crudPageKinds are CapIR/TIR page.kind values emitted by crud Expand.
 var crudPageKinds = []string{"list", "form"}
@@ -22,10 +79,63 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		return capir.EntityCapabilities{}, fmt.Errorf("entity %s: pattern crud requires at least one field (PAT-003)", e.Name)
 	}
 
+	var cfg crudConfig
+	if err := decodeParams("crud", ctx.Params, &cfg); err != nil {
+		return capir.EntityCapabilities{}, err
+	}
+	actions, err := resolveCrudActions(e.Name, cfg.Actions)
+	if err != nil {
+		return capir.EntityCapabilities{}, err
+	}
+	hasAction := func(name string) bool {
+		for _, a := range actions {
+			if a == name {
+				return true
+			}
+		}
+		return false
+	}
+
 	path := resourcePath(e.Name)
 	param := routeParam(e.Name)
 	apiName := path
 	searchField := firstSearchableField(e)
+
+	pages := []capir.PageCap{
+		{
+			Kind:         "list",
+			Entity:       e.Name,
+			Label:        e.Label,
+			Path:         "/" + path,
+			API:          apiName,
+			Search:       searchField,
+			SearchFields: crudSearchFields(e),
+			ListColumns:  append([]string{}, e.ListCols...),
+		},
+	}
+	// The page surface converges with the verb subset (RFC-0020 §5): the
+	// create form exists only when create is exposed, the edit form only
+	// when update is. list/get/delete have no page of their own.
+	if hasAction("create") {
+		pages = append(pages, capir.PageCap{
+			Kind:       "form",
+			Entity:     e.Name,
+			Label:      e.Label,
+			Path:       "/" + path + "/create",
+			API:        apiName,
+			FormFields: append([]string{}, e.FormFields...),
+		})
+	}
+	if hasAction("update") {
+		pages = append(pages, capir.PageCap{
+			Kind:       "form",
+			Entity:     e.Name,
+			Label:      e.Label,
+			Path:       "/" + path + "/:id/edit",
+			API:        apiName,
+			FormFields: append([]string{}, e.FormFields...),
+		})
+	}
 
 	cap := capir.EntityCapabilities{
 		Entity:     e.Name,
@@ -36,7 +146,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 			Style:     "rest_resource",
 			Path:      path,
 			Parameter: param,
-			Actions:   append([]string{}, crudActions...),
+			Actions:   actions,
 		}},
 		APIs: []capir.APICap{{
 			Name:   apiName,
@@ -48,34 +158,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 			Path:  "/" + path,
 			Icon:  "entity",
 		}},
-		Pages: []capir.PageCap{
-			{
-				Kind:         "list",
-				Entity:       e.Name,
-				Label:        e.Label,
-				Path:         "/" + path,
-				API:          apiName,
-				Search:       searchField,
-				SearchFields: crudSearchFields(e),
-				ListColumns:  append([]string{}, e.ListCols...),
-			},
-			{
-				Kind:       "form",
-				Entity:     e.Name,
-				Label:      e.Label,
-				Path:       "/" + path + "/create",
-				API:        apiName,
-				FormFields: append([]string{}, e.FormFields...),
-			},
-			{
-				Kind:       "form",
-				Entity:     e.Name,
-				Label:      e.Label,
-				Path:       "/" + path + "/:id/edit",
-				API:        apiName,
-				FormFields: append([]string{}, e.FormFields...),
-			},
-		},
+		Pages: pages,
 	}
 	return cap, nil
 }

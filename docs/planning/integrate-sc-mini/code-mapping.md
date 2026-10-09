@@ -175,18 +175,22 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 ### 4.7 `ACT-*` — action 声明（10 个）→ `CAP-*`
 
+> **RFC-0020 改判（2026-10-09，S5b-B 落地时同步）**：经 owner 二裁接受 5 行改判——CAP-005/006 语义修订到 effects 面（原语义绑在「action 带 service」旧形态上，RFC-0019 后副作用只从 effects 进入）；CAP-008/009/010 转 reserved（构造消除，号位按 PAT-RPT-006 先例保留不挪用）；CAP-003 的 kind 闭集收窄为 `{command}`（结构动词禁止显式声明）。依据：docs/planning/integrate-sc-mini/00-decision-rfc0020-review-2026-10-09.md §3。
+
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
 |---|---|---|---|---|---|
 | `ACT-001` | error | action.name does not match ^[a-z][a-z0-9_]*$ | 映射 | `CAP-001` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
 | `ACT-002` | error | duplicate action name | 映射 | `CAP-002` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-003` | error | action.kind is outside the closed set list|get|create|update|delete|export|command | 映射 | `CAP-003` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-003` | error | action.kind is outside the closed set list\|get\|create\|update\|delete\|export\|command | 映射（闭集收窄） | `CAP-003` | RFC-0020 §4.2 后可声明 kind 闭集收窄为 `{command}`：结构动词（list/get/create/update/delete/transition/export）是 Pattern 派生面，显式声明即 CAP-003 |
 | `ACT-004` | error | action.entity is not a declared entity | 映射 | `CAP-004` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-005` | error | export or command action declares no service | 映射 | `CAP-005` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-006` | error | non-export/command action declares a service | 映射 | `CAP-006` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-005` | error | export or command action declares no service | 映射（语义修订） | `CAP-005` | 修订到 effects 面：command action 的 effects 缺 service 引用（RFC-0020 Q6；副作用只从 effects 进入） |
+| `ACT-006` | error | non-export/command action declares a service | 映射（语义修订） | `CAP-006` | 修订到 effects 面：enrichment 条目声明了 effects——副作用只允许落在 command 与 transition 上（RFC-0020 Q6） |
 | `ACT-007` | error | action is not covered by any pattern or service on its entity | 映射 | `CAP-007` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-008` | error | a list action's filter/sort field does not resolve, or its type is outside the filter whitelist | 映射 | `CAP-008` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-009` | error | an entity declares a second list action | 映射 | `CAP-009` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
-| `ACT-010` | error | action service kind mismatch | 映射 | `CAP-010` | 结构类 action 归 CAP；ACT-* 留给 Action Contract 合并冲突 |
+| `ACT-008` | error | a list action's filter/sort field does not resolve, or its type is outside the filter whitelist | 转 reserved（构造消除） | `CAP-008` | filters/sorts 归 search-L3 词汇（S3c 交付），actions 块没有这两个字段——该错误在声明面上无法写出 |
+| `ACT-009` | error | an entity declares a second list action | 转 reserved（构造消除） | `CAP-009` | list 暴露由 crud `actions` 参数唯一决定，第二个 list 无处声明——无法构造 |
+| `ACT-010` | error | action service kind mismatch | 转 reserved（构造消除） | `CAP-010` | RFC-0019 取消了 service kind 二分，无声明能携带 kind 不匹配；usable_in 违例由 spec 的 usable_in 码承担 |
+
+注：sc-mini 的 `ACT-001..010` 在父项目代码中仅以注释形式引用（映射记录），`ACT-001/002` 号位预留给 Action Contract 的合并冲突码（RFC-0020 §10/Q4，S5b-B 第 2 批落地）。
 
 ### 4.8 `SVC-*` — declared service（10 个）→ `CAP-*`
 

@@ -65,6 +65,13 @@ var codeTable = []CodeDef{
 	// Source: internal/expression/expression.go, internal/bir/validate.go.
 	{Code: "EXPR-TYPE-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "CEL environment or result type does not match the declared type", Status: StatusActive},
 	{Code: "EXPR-REF-001", Severity: SeverityError, Namespace: NamespaceExpression, Meaning: "expression references an undeclared symbol", Status: StatusActive},
+	// EXPR-PROJ-002 is the info-grade sibling RFC-0020 §6 adds: a CEL-form
+	// precondition is a legal declaration that simply cannot project to the
+	// client (only the closed-set predicate form compiles to a frontend
+	// disable), so the degradation is announced, never rejected. Contrast
+	// EXPR-PROJ-001, which RFC-0018 narrowed to outright rejection.
+	{Code: "EXPR-PROJ-002", Severity: SeverityInfo, Namespace: NamespaceExpression, Meaning: "a CEL-form precondition executes server-side only and cannot project to the client; the closed-set predicate form is the projectable one (new info code, RFC-0020 §6)", Status: StatusActive},
+
 	// EXPR-PROJ-001 is raised when a CEL expression cannot be projected through
 	// every layer (here: metric expression → SQL), so the construct is rejected
 	// outright. RFC-0018 owner ruling: the CEL expression surface is the sole
@@ -82,6 +89,19 @@ var codeTable = []CodeDef{
 	{Code: "PAT-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a pattern's declared Requires() prerequisite is absent from the host", Status: StatusActive},
 	{Code: "PAT-005", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "duplicate declaration within the pattern (e.g. repeated notification rule tuple)", Status: StatusActive},
 	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusActive},
+
+	// crud actions subset param (RFC-0020 §5). The closed set is
+	// {list, get, create, update, delete}; the default is all five verbs, so
+	// every existing declaration keeps its current expansion and the goldens
+	// stay untouched. The codes are the sc-mini structural ACT codes' landing
+	// at the param face (code-mapping.md §4.7 note: ACT-003 → PAT-CRUD-001,
+	// ACT-002 → PAT-CRUD-002, ACT-009 → PAT-CRUD-003; the sc-mini spellings
+	// stay out of the Meaning text so the lockstep test does not read them
+	// as live literals — the ACT namespace is reserved for the merge-conflict
+	// family, RFC-0020 §10/Q4).
+	{Code: "PAT-CRUD-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "crud actions param declares a value outside the closed set {list, get, create, update, delete}", Status: StatusActive},
+	{Code: "PAT-CRUD-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "crud actions param declares a duplicate verb", Status: StatusActive},
+	{Code: "PAT-CRUD-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "crud actions param is empty or omits list: a crud instance with no list action is dead", Status: StatusActive},
 
 	// attachment Pattern.
 	//
@@ -167,6 +187,13 @@ var codeTable = []CodeDef{
 	{Code: "PAT-VAL-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
 	{Code: "PAT-VAL-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
 	{Code: "PAT-VAL-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
+	// RFC-0020 §6/§7: the kernel Constraint grows kind=precondition and the
+	// on: [action] qualifier (legal on precondition and validation). These
+	// three codes police that surface; they land with S5b-B (code-mapping.md
+	// §4.4 keeps the CST-011/012 mapping).
+	{Code: "PAT-VAL-015", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "constraint on references an action the host's derived action vocabulary does not contain (sc-mini CST-011, extended by RFC-0020 §7 to both precondition and validation kinds)", Status: StatusActive},
+	{Code: "PAT-VAL-016", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "precondition require is invalid: require and expression are both or neither present, the predicate shape is bad (field does not resolve, op outside the closed set, or values missing), or a target is set on a precondition (sc-mini CST-012)", Status: StatusActive},
+	{Code: "PAT-VAL-021", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "constraint on is declared on a kind that does not support action qualification (only precondition and validation do) (new issue number, RFC-0020 §7)", Status: StatusActive},
 	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
 	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
 
@@ -235,14 +262,47 @@ var codeTable = []CodeDef{
 	// code's meaning is a code-table change, which is a human decision.
 	{Code: "PRES-PROJ-008", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a readable_by field is kept in the resource shape and filtered per subject at runtime", Status: StatusActive},
 
+	// ---- Capability registry: Action declarations (S5b-B, RFC-0020) ------
+	// Source: RFC-0020 §10 (owner rulings Q4/Q6, 2026-10-09); code-mapping.md
+	// §4.7. This is the landing segment of sc-mini's ACT-001..010 (structure
+	// codes → CAP-001..010; ACT-* stays reserved for Action Contract merge
+	// conflicts). CAP-001..007 are active in S5b-B's declaration batch;
+	// CAP-008/009/010 are reserved — constructed away by the new declaration
+	// surface (the notes below are the construction-elimination record the
+	// owner ruling requires, per the PAT-RPT-006 precedent). The per-code
+	// sc-mini source spellings (ACT-001 → CAP-001, …, ACT-007 → CAP-007) are
+	// recorded here in comments only: the lockstep test scans string literals,
+	// and the ACT namespace is reserved for the merge-conflict family, so the
+	// historical spellings must not appear in Meaning text.
+	{Code: "CAP-001", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "declared action name does not match ^[a-z][a-z0-9_]*$", Status: StatusActive},
+	{Code: "CAP-002", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "two declared actions share one (entity, name)", Status: StatusActive},
+	{Code: "CAP-003", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "declared action kind is outside {command}: structural verbs are pattern-derived and cannot be declared (narrowed by RFC-0020 §4.2)", Status: StatusActive},
+	{Code: "CAP-004", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "declared action names an entity that is not declared", Status: StatusActive},
+	{Code: "CAP-005", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a command action's effects declare no service reference (re-judged by RFC-0020 Q6 to the effects face)", Status: StatusActive},
+	{Code: "CAP-006", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "effects are claimed for an action that is neither a declared command nor a derived transition (re-judged by RFC-0020 Q6 to the effects face)", Status: StatusActive},
+	{Code: "CAP-007", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a declared action has no backing: no pattern-derived contract on the host and no service effect", Status: StatusActive},
+	// CAP-008 is unreachable under RFC-0020: filters/sorts are search-L3
+	// vocabulary (S3c) and the actions block has no such fields, so the
+	// condition cannot be written. Reserved so the mapped number is kept.
+	{Code: "CAP-008", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a list action's filter/sort field does not resolve (unreachable: filters/sorts are search-L3 vocabulary; the actions block has no such fields — constructed away)", Status: StatusReserved},
+	// CAP-009 is unreachable under RFC-0020: list exposure is decided solely
+	// by the crud actions param, so a second list action has no declaration
+	// site. Reserved so the mapped number is kept.
+	{Code: "CAP-009", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an entity declares a second list action (unreachable: list exposure is decided solely by the crud actions param — constructed away)", Status: StatusReserved},
+	// CAP-010 is unreachable under RFC-0019+RFC-0020: the service kind split
+	// did not migrate, so no declaration can carry a kind mismatch;
+	// usable_in violations raise the spec's usable_in code instead.
+	// Reserved so the mapped number is kept.
+	{Code: "CAP-010", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "action service kind mismatch (unreachable: RFC-0019 removed the service kind split; usable_in violations are judged by the spec's usable_in code — constructed away)", Status: StatusReserved},
+
 	// ---- Capability registry: Declared Service and export (S5-B) --------
-	// Source: RFC-0019 §7; code-mapping.md §4.7/4.8. The landing segment of
-	// sc-mini's ACT-001..010 (structure codes → CAP-001..010, S5b's batch)
-	// and SVC-001..010 → CAP-011..020, plus the two new-issue numbers the
-	// owner ruling confirmed (CAP-021 usable_in; CAP-022 export range
+	// Source: RFC-0019 §7; code-mapping.md §4.8. The landing segment of
+	// sc-mini's SVC-001..010 → CAP-011..020, plus the two new-issue numbers
+	// the owner ruling confirmed (CAP-021 usable_in; CAP-022 export range
 	// reference, kept out of the PAT-RPT family because the check spans
-	// declarations). Each code's negative lives in
-	// conformance/extensions/service.x6.
+	// declarations). The ACT-001..010 → CAP-001..010 half landed above with
+	// S5b-B (RFC-0020 §10). Each code's negative lives in
+	// conformance/extensions/service.x6 (and actions.x6 for the action face).
 	{Code: "CAP-011", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability name does not match ^[a-z][a-z0-9_]*$ (sc-mini SVC-001)", Status: StatusActive},
 	{Code: "CAP-012", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability name is duplicated in the registry (sc-mini SVC-002)", Status: StatusActive},
 	{Code: "CAP-013", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability kind is not supported; this round accepts only service (sc-mini SVC-003)", Status: StatusActive},
@@ -254,7 +314,7 @@ var codeTable = []CodeDef{
 	// is S5b's consumption — the Action effects reference chain. Reserved
 	// until that batch lands.
 	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a reference names an undeclared service (sc-mini SVC-008; raised by S5b Action effects)", Status: StatusReserved},
-	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, or a reference param without target (sc-mini SVC-009)", Status: StatusActive},
+	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, or an action effect mode outside {sync} (sc-mini SVC-009; shape domain extended to action effects by RFC-0020 §4.2)", Status: StatusActive},
 	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
 	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},
 	{Code: "CAP-022", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "export scope.range.from references an undeclared reporting range name (new issue number, RFC-0019 §7; kept independent of the reporting code family per the owner ruling)", Status: StatusActive},

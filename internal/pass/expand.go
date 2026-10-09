@@ -5,6 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/expression"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
@@ -52,6 +53,15 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			})
 		}
 		for _, constraint := range e.Constraints {
+			// RFC-0020 §6: preconditions ride the derived Action Contract
+			// (S5b-B batch 2 pass), not the endpoint's field-rule set — the
+			// unified Action endpoint judges them in its own ring (§11 order
+			// 4). Both forms (require predicate and CEL) are validated at the
+			// BIR layer; the contract derivation re-reads them from the
+			// Business IR, which is the declaration's single source.
+			if constraint.Kind == "precondition" {
+				continue
+			}
 			if err := expression.Check(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
 				return nil, fmt.Errorf("entity %s constraint %s: %w", e.Name, constraint.Kind, err)
 			}
@@ -70,6 +80,13 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			continue
 		}
 		out.Entities = append(out.Entities, *capEntity)
+	}
+
+	// The actions-block and constraint on: references against the derived
+	// vocabulary (RFC-0020 §4.2/§6, S5b-B): CAP-006/007 need the expanded
+	// action names, and PAT-VAL-015 judges every on: qualifier against them.
+	if adiags := checkActionReferences(doc, out); len(adiags) != 0 {
+		return nil, &diagnostic.Error{Diagnostics: adiags}
 	}
 
 	// The cross-host same-name range consistency check (RFC-0018 §5.2,

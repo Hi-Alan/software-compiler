@@ -18,7 +18,23 @@ intent: >-
   Give a host entity the standard create, read, update, and delete capability
   surface, including portable backend access and basic frontend page intents.
 
-params: {}
+params:
+  actions:
+    type: string_list
+    required: false
+    default: [list, create, get, update, delete]
+    unique_items: true
+    description: >-
+      Verb subset of the closed set {list, get, create, update, delete}
+      (RFC-0020 §5). Default = all five verbs, identical for business
+      entities and catalog (lookup) hosts — dictionaries are maintained at
+      runtime and their maintenance endpoints are protected by the
+      sentinel/display column guards. A read-only host declares
+      actions: [list] explicitly. The subset MUST be non-empty and MUST
+      contain list (PAT-CRUD-003); duplicates are rejected (PAT-CRUD-002)
+      and so is any value outside the closed set (PAT-CRUD-001). Endpoints
+      and pages converge with the subset (create/update forms disappear
+      with their verbs).
 
 # Proposed params (not yet in core; have corpus evidence):
 proposed_params:

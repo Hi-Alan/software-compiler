@@ -26,7 +26,19 @@ type Document struct {
 	// only live entry kind this round is `service`; validation lives in
 	// capabilities.go.
 	Capabilities []Capability `yaml:"capabilities,omitempty"`
-	Entities     []Entity     `yaml:"entities"`
+	// Actions is the application-level actions block (RFC-0020 §4.2, S5b-B).
+	// It sits beside `capabilities` and carries only command declarations
+	// (kind: command, new non-pattern actions whose effects reference the
+	// capability registry) and enrichment entries (no kind, attaching
+	// cross-case facts to a pattern-derived contract such as a lifecycle
+	// transition). Structural verbs — list/get/create/update/delete/
+	// transition/export — are pattern-derived and MUST NOT be declared here
+	// (CAP-003); preconditions do not live here either (kernel Constraint
+	// kind: precondition + on:, RFC-0020 §6). Structural validation lives in
+	// actions.go; the derived-contract cross-checks (CAP-006/007) run at the
+	// pass layer where the expanded vocabulary exists.
+	Actions   []ActionDecl `yaml:"actions,omitempty"`
+	Entities  []Entity     `yaml:"entities"`
 }
 
 // Capability is one application-level capability-registry entry (RFC-0019
@@ -161,12 +173,76 @@ type Field struct {
 	Sensitive bool `yaml:"sensitive,omitempty"`
 }
 
-// Constraint is a Level 2 scalar CEL validation or entity invariant.
+// ActionDecl is one entry of the application-level actions block
+// (RFC-0020 §4.2). Two shapes share the entry:
+//
+//   - command declarations: Kind == "command". A new, non-pattern action.
+//     Its Effects must reference the capability registry (CAP-005 when a
+//     service reference is missing); Bindings map the call site onto the
+//     service inputs (from: path|body|subject|selection).
+//   - enrichment entries: Kind == "". The name must hit a pattern-derived
+//     contract on the named entity (a lifecycle transition, the export
+//     projection, or a crud verb); declaring effects on a derived action
+//     that is neither transition nor command is CAP-006 and missing the
+//     contract entirely is CAP-007 — both judged at the pass layer, where
+//     the derived vocabulary exists.
+//
+// Label, position, dialog, overlay, method, and path deliberately do not
+// appear here: presentation and target vocabulary stay out of the BIR
+// (00-decisions §7; RFC-0020 §4.2).
+type ActionDecl struct {
+	Name     string          `yaml:"name"`
+	Entity   string          `yaml:"entity"`
+	Kind     string          `yaml:"kind,omitempty"` // closed set {command}; empty = enrichment
+	Effects  []ActionEffect  `yaml:"effects,omitempty"`
+	Bindings []ActionBinding `yaml:"bindings,omitempty"`
+}
+
+// ActionEffect is one service-effect claim of a declared action
+// (RFC-0020 §4.1). Service references the capability registry by name
+// (CAP-018 there); Mode is the closed set {sync} this round (CAP-019 for
+// any other value).
+type ActionEffect struct {
+	Service string `yaml:"service"`
+	Mode    string `yaml:"mode,omitempty"` // "" = sync
+}
+
+// ActionBinding maps one call-site parameter onto a service input
+// (RFC-0019 §3: from/field provenance lives on the caller's binding, not
+// the service). From is the closed set {path, body, subject, selection};
+// Field names the source field when From is path (e.g. field: id).
+type ActionBinding struct {
+	Param string `yaml:"param"`
+	From  string `yaml:"from"`
+	Field string `yaml:"field,omitempty"`
+}
+
+// Constraint is a Level 2 scalar CEL validation, entity invariant, or —
+// since RFC-0020 §6 — an action precondition in one of two mutually
+// exclusive forms: the closed-set predicate form (Require; projectable to
+// the client as a disabled button) or the CEL form (Expression;
+// server-side only, announced by the info-grade EXPR-PROJ-002). On limits
+// the constraint to the named actions; it is legal on precondition and
+// validation kinds only (PAT-VAL-021 otherwise).
 type Constraint struct {
-	Kind       string `yaml:"kind"` // validation | invariant
-	Target     string `yaml:"target,omitempty"`
-	Expression string `yaml:"expression"`
-	Message    string `yaml:"message"`
+	Name       string              `yaml:"name,omitempty"` // consumed by the S5b-B contract view
+	Kind       string              `yaml:"kind"`           // validation | invariant | precondition
+	Target     string              `yaml:"target,omitempty"`
+	Expression string              `yaml:"expression,omitempty"`
+	Message    string              `yaml:"message"`
+	On         []string            `yaml:"on,omitempty"`
+	Require    *ConstraintPredicate `yaml:"require,omitempty"`
+}
+
+// ConstraintPredicate is the closed-set predicate form of a precondition
+// (RFC-0020 §6 form one). The op set is the shared interaction closed set
+// (sc-mini's ten operators): is_empty / is_not_empty / equals /
+// not_equals / is_true / is_false / one_of / ref_is_sentinel /
+// greater_than / less_than.
+type ConstraintPredicate struct {
+	Field  string   `yaml:"field"`
+	Op     string   `yaml:"op"`
+	Values []string `yaml:"values,omitempty"`
 }
 
 // Relation is an explicit relation on an entity.

@@ -110,6 +110,12 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	// diagnostics are entity-independent (CAP-011..014, 017, 019..021).
 	validateCapabilities(doc, add)
 
+	// The application-level actions block (RFC-0020 §4.2, S5b-B): the
+	// declaration-face codes (CAP-001..005 + the CAP-019 mode shape) are
+	// entity-independent in the same way; the derived-vocabulary codes
+	// (CAP-006/007, PAT-VAL-015) run in the pass layer.
+	validateActions(doc, add)
+
 	names := map[string]bool{}
 	for i, e := range doc.Entities {
 		path := fmt.Sprintf("entities[%d]", i)
@@ -658,9 +664,20 @@ func validateExpressions(
 	for i, constraint := range entity.Constraints {
 		location := fmt.Sprintf("%s.constraints[%d]", path, i)
 		*cur = *trace.EntityElement(entity.Name)
-		if constraint.Kind != "validation" && constraint.Kind != "invariant" {
+		if constraint.Kind != "validation" && constraint.Kind != "invariant" && constraint.Kind != "precondition" {
 			add("KERN-009", diagnostic.SeverityError, location+".kind",
-				"constraint kind must be validation or invariant")
+				"constraint kind must be validation, invariant, or precondition")
+		}
+		// RFC-0020 §6/§7: on limits a constraint to the named actions and is
+		// legal on precondition and validation only (invariant means "always
+		// holds", so qualifying it by action is self-contradictory).
+		if len(constraint.On) != 0 && constraint.Kind != "precondition" && constraint.Kind != "validation" {
+			add("PAT-VAL-021", diagnostic.SeverityError, location+".on",
+				fmt.Sprintf("constraint kind %q does not support on: (action qualification is legal on precondition and validation only)", constraint.Kind))
+		}
+		if constraint.Kind == "precondition" {
+			validatePrecondition(entity, constraint, location, fieldNames, fieldTypes, add)
+			continue
 		}
 		if constraint.Kind == "validation" {
 			if constraint.Target == "" || !fieldNames[constraint.Target] {
@@ -681,6 +698,81 @@ func validateExpressions(
 			addExpressionError(err, location+".expression", add)
 		}
 	}
+}
+
+// validatePrecondition judges one kind: precondition constraint (RFC-0020
+// §6). The two forms are mutually exclusive: the closed-set predicate
+// (require) projects to the client as a disabled button; the CEL
+// (expression) executes server-side only and is announced by the
+// info-grade EXPR-PROJ-002 rather than rejected. Every shape violation on
+// this surface is PAT-VAL-016 (sc-mini CST-012's mapping).
+func validatePrecondition(
+	entity Entity,
+	constraint Constraint,
+	location string,
+	fieldNames map[string]bool,
+	fieldTypes map[string]expression.Type,
+	add func(string, diagnostic.Severity, string, string),
+) {
+	if constraint.Target != "" {
+		add("PAT-VAL-016", diagnostic.SeverityError, location+".target",
+			"precondition must not declare target; the require predicate names its own field")
+	}
+	hasRequire := constraint.Require != nil
+	hasExpression := constraint.Expression != ""
+	if hasRequire && hasExpression {
+		add("PAT-VAL-016", diagnostic.SeverityError, location,
+			"precondition declares both require and expression; the two forms are mutually exclusive")
+		return
+	}
+	if !hasRequire && !hasExpression {
+		add("PAT-VAL-016", diagnostic.SeverityError, location,
+			"precondition declares neither require nor expression")
+		return
+	}
+	if strings.TrimSpace(constraint.Message) == "" {
+		add("KERN-007", diagnostic.SeverityError, location+".message",
+			"constraint message is required")
+	}
+	if hasExpression {
+		if err := expression.Check(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
+			addExpressionError(err, location+".expression", add)
+		}
+		// The CEL form is a legal declaration whose projection degrades to
+		// server-side only — announced, never rejected (RFC-0020 §6).
+		add("EXPR-PROJ-002", diagnostic.SeverityInfo, location+".expression",
+			"CEL-form precondition executes server-side only; the closed-set predicate form (require) is the projectable one")
+		return
+	}
+	predicate := *constraint.Require
+	if predicate.Field == "" || !fieldNames[predicate.Field] {
+		add("PAT-VAL-016", diagnostic.SeverityError, location+".require.field",
+			fmt.Sprintf("precondition require field %q does not resolve on entity %s", predicate.Field, entity.Name))
+	}
+	if !constraintPredicateOps[predicate.Op] {
+		add("PAT-VAL-016", diagnostic.SeverityError, location+".require.op",
+			fmt.Sprintf("precondition require op %q is outside the closed predicate set", predicate.Op))
+	}
+	if constraintPredicateNeedsValues[predicate.Op] && len(predicate.Values) == 0 {
+		add("PAT-VAL-016", diagnostic.SeverityError, location+".require.values",
+			fmt.Sprintf("precondition require op %q declares no values", predicate.Op))
+	}
+}
+
+// constraintPredicateOps is the shared closed predicate set (RFC-0020 §6:
+// the interaction RuleBinding set, sc-mini's ten operators).
+var constraintPredicateOps = map[string]bool{
+	"is_empty": true, "is_not_empty": true, "equals": true, "not_equals": true,
+	"is_true": true, "is_false": true, "one_of": true, "ref_is_sentinel": true,
+	"greater_than": true, "less_than": true,
+}
+
+// constraintPredicateNeedsValues lists the operators whose right-hand operand
+// travels in Values. The unary forms (is_empty/is_not_empty/is_true/
+// is_false/ref_is_sentinel) carry none.
+var constraintPredicateNeedsValues = map[string]bool{
+	"equals": true, "not_equals": true, "one_of": true,
+	"greater_than": true, "less_than": true,
 }
 
 func addExpressionError(

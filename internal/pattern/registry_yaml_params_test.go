@@ -103,7 +103,7 @@ var goConfigTypes = map[string]goParamSource{
 	"webhook":                {typ: reflect.TypeOf(webhookConfig{})},
 	"lookup":                 {manual: []string{"display_field", "on_delete", "sentinel_field", "sort_field", "allow_inactive"}},
 	"validation":             {manual: []string{"unique_constraint", "range_check", "format_pattern", "cross_field_dependency", "enum_check"}},
-	"crud":                   {manual: []string{}}, // 无参数（params: {}）
+	"crud":                   {typ: reflect.TypeOf(crudConfig{})}, // actions 参数（RFC-0020 §5）
 }
 
 // goParamExemptions — Go expander 接受但 registry YAML 未登记的参数（方向 1 豁免）。
