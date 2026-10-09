@@ -405,8 +405,25 @@ func (s *runtimeSession) runScenarioStep(step scenarioStep, vars map[string]stri
 		return fmt.Errorf("request %s %s (role %q) returned %d, want %s\nresponse: %s",
 			method, url, step.Request.AsRole, resp.StatusCode, expectStatusText(step.Expect), tailOf(string(rawBody)))
 	}
+	// The body assertions (S5-B): raw-text contains/absent, judged before the
+	// JSON decode so a non-JSON response (the export's streamed CSV) carries
+	// the same closed-set discipline as a JSON one.
+	for _, needle := range step.Expect.BodyContains {
+		if !strings.Contains(string(rawBody), needle) {
+			return fmt.Errorf("request %s %s: response body must contain %q\nresponse: %s", method, url, needle, tailOf(string(rawBody)))
+		}
+	}
+	for _, needle := range step.Expect.BodyAbsent {
+		if strings.Contains(string(rawBody), needle) {
+			return fmt.Errorf("request %s %s: response body must not contain %q\nresponse: %s", method, url, needle, tailOf(string(rawBody)))
+		}
+	}
+
+	// The JSON decode only runs when a JSON-shaped assertion or a save needs
+	// it — a CSV body is not a decode failure, it is simply not JSON.
+	needsJSON := len(step.Expect.JSON) > 0 || step.Expect.Keyset != nil || len(step.Save) > 0
 	var decoded any
-	if len(rawBody) > 0 {
+	if needsJSON && len(rawBody) > 0 {
 		if err := json.Unmarshal(rawBody, &decoded); err != nil {
 			return fmt.Errorf("response body is not JSON: %v", err)
 		}

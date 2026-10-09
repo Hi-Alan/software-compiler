@@ -75,6 +75,13 @@ type scenarioExpect struct {
 	// 422 or 400 depending on the framework's validation entry point).
 	StatusIn []int          `yaml:"status_in,omitempty"`
 	JSON     map[string]any `yaml:"json,omitempty"`
+	// BodyContains / BodyAbsent assert on the raw response text, for the
+	// responses that are not JSON (the S5-B export's streamed CSV): the
+	// header line is the declared column set's runtime echo, so "the column
+	// the authorization pruned never reaches the header or the rows" is a
+	// substring assertion over the file's bytes.
+	BodyContains []string `yaml:"body_contains,omitempty"`
+	BodyAbsent   []string `yaml:"body_absent,omitempty"`
 	// Keyset, when set, asserts that one object of the response carries
 	// exactly the key set the wire contract declares for an entity's read
 	// endpoint — the runtime echo of the closed set.

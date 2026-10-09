@@ -1,0 +1,62 @@
+# CRM — export 投影行为场景（S5-B，RFC-0019 §6）。
+#
+# 正例：GET /api/visits/export 返回流式 CSV，文件头是 L1 裁剪后的声明列集
+#（customer, status, amount——物理列 customer_id 出现在数据行，头仍是字段名），
+# 路由在 apiResource 之前注册所以 /api/visits/export 不会被 /api/visits/{visit}
+# 遮蔽。种子两行（done / planned），status 过滤 done 后只剩一行。
+#
+# 负例：被裁字段不出现在文件头和数据里（RFC §6 的 T2 负例）。created_at 是
+# 声明列之外的宿主字段（scope.range 的锚点，不是导出列）——它的列头与任何
+# 值形状都不得出现在 CSV 中。body_absent 是原始文本断言：声明裁掉的，产物
+# 就没有。
+#
+# 造数与 metrics.yaml 同源：reset 之后通过 query builder 写 created_at，
+# 挂在场景自己的 prepare 上，不影响其他场景的计数断言。
+
+name: crm_export_projection
+description: export 端点的流式 CSV、声明列集、过滤共享与被裁字段缺席
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Customer;
+      use Illuminate\Support\Facades\DB;
+      use Carbon\Carbon;
+      $customer = Customer::firstOrCreate(["name" => "ExportSeed"], ["level" => "vip"]);
+      DB::table("visits")->where("customer_id", $customer->id)->delete();
+      $stamp = function ($at) { return $at->format("Y-m-d H:i:s"); };
+      $now = Carbon::now();
+      DB::table("visits")->insert(["customer_id" => $customer->id, "status" => "done", "amount" => 120, "created_at" => $stamp($now), "updated_at" => $stamp($now)]);
+      DB::table("visits")->insert(["customer_id" => $customer->id, "status" => "planned", "amount" => 80, "created_at" => $stamp($now), "updated_at" => $stamp($now)]);
+      '
+steps:
+  # 正例：路由可达（未被 apiResource 遮蔽）、列集 = 声明列 ∩ L1。
+  - name: 导出端点返回声明的 CSV 列头
+    request:
+      method: GET
+      path: /api/visits/export
+    expect:
+      status: 200
+      body_contains:
+        - "customer,status,amount"
+
+  # 过滤共享 list 端点的 L3 形状：status=done 后 planned 行不出现在数据里。
+  - name: 过滤 done 后 planned 行缺席
+    request:
+      method: GET
+      path: /api/visits/export?status=done
+    expect:
+      status: 200
+      body_contains:
+        - "done"
+      body_absent:
+        - "planned"
+
+  # 负例：created_at 不在声明列集中——文件头与数据行都不得出现。
+  - name: 被裁字段不出现在文件头和数据里
+    request:
+      method: GET
+      path: /api/visits/export
+    expect:
+      status: 200
+      body_absent:
+        - "created_at"
