@@ -1,0 +1,131 @@
+version: "0.2"
+app:
+  name: reporting_x6
+  title: Reporting X6
+
+# The reporting.x6 negative-patch base: two hosts, each carrying the full
+# reporting declaration surface the pattern supports. Visit exercises every
+# metric shape (count, count_distinct, filtered sum, avg, median) and both
+# grouping modes (plain enum, via to Customer.level); Customer exists so
+# same-name ranges appear on two hosts — identical by construction, which is
+# what PAT-RPT-027 requires, so the drift case can diverge one field and
+# watch the cross-host check fire. Every pattern-level diagnostic in the
+# RFC-0018 closed set is reachable by diverging exactly one declaration from
+# this base.
+entities:
+  - name: Customer
+    label: Customer
+    patterns:
+      - crud
+      - name: reporting
+        params:
+          metrics:
+            - name: customer_count
+              label: 客户数
+              agg: count
+          ranges:
+            - name: this_week
+              label: 本周
+              period: week
+            - name: all_time
+              label: 全部
+              period: all
+    fields:
+      - name: name
+        type: string
+        required: true
+      - name: level
+        type: enum
+        values:
+          - normal
+          - vip
+    relations:
+      - name: visits
+        type: collection
+        target: Visit
+  - name: Visit
+    label: Visit
+    patterns:
+      - crud
+      - name: reporting
+        params:
+          metrics:
+            - name: visit_count
+              label: 拜访数
+              agg: count
+            - name: customer_reach
+              label: 触达客户
+              agg: count_distinct
+              field: customer
+            - name: deal_total
+              label: 商机金额
+              agg: sum
+              field: amount
+              filter:
+                - field: status
+                  op: one_of
+                  values: [done]
+            - name: deal_avg
+              label: 平均金额
+              agg: avg
+              field: amount
+            - name: deal_median
+              label: 金额中位数
+              agg: median
+              field: amount
+          ranges:
+            # this_week and all_time are field-identical to Customer's
+            # declarations of the same names — the PAT-RPT-027 invariant.
+            - name: this_week
+              label: 本周
+              period: week
+            - name: last_week
+              label: 上周
+              period: week
+              offset: -1
+            - name: this_month
+              label: 本月
+              period: month
+            - name: recent_7_days
+              label: 近 7 天
+              kind: rolling
+              period: day
+              window_days: 7
+            - name: all_time
+              label: 全部
+              period: all
+          dimensions:
+            - name: by_status
+              label: 按状态
+              field: status
+            - name: by_customer_level
+              label: 按客户等级
+              field: level
+              via: customer
+          breakdowns:
+            - name: by_status
+              label: 状态分布
+              metric: visit_count
+              group_by: by_status
+            - name: by_customer_level
+              label: 客户等级分布
+              metric: deal_total
+              group_by: by_customer_level
+          filters:
+            - field: status
+              operator: in
+    fields:
+      - name: customer
+        type: reference
+        target: Customer
+        required: true
+      - name: status
+        type: enum
+        values:
+          - planned
+          - done
+          - lost
+      - name: amount
+        type: integer
+      - name: note
+        type: string

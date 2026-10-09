@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -218,6 +218,11 @@ func Run(opts Options) (*Report, error) {
 			report.Skipped = append(report.Skipped, s)
 		}
 		if err := runTargetsLayer(opts, recordPass, recordSkip); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["reporting.x6"] {
+		if err := runReportingX6(opts, recordPass); err != nil {
 			return report, err
 		}
 	}
@@ -533,6 +538,21 @@ func runWireX6(opts Options, recordPass func(string)) error {
 		filepath.Join(root, "manifest.yaml"),
 		opts.TemplatesDir,
 		"wire.x6.negative_patch",
+		recordPass,
+	)
+}
+
+// runReportingX6 exercises the reporting.x6 extension (S4-B): the RFC-0018
+// reporting pattern's diagnostic closed set. The v2 pipeline compiles the
+// base sample clean; each manifest negative_patch case diverges one reporting
+// declaration and expects the pattern layer to reject the compile with the
+// pinned PAT-RPT code (or EXPR-PROJ-001 for the expression metric gate).
+func runReportingX6(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "extensions", "reporting.x6")
+	return RunNegativePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"reporting.x6.negative_patch",
 		recordPass,
 	)
 }

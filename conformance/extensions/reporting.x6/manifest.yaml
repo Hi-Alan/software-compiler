@@ -1,0 +1,393 @@
+version: "0.2"
+extension: reporting.x6
+
+# RFC-0018 reporting pattern diagnostics (S4-B). The base sample compiles
+# clean; each case diverges exactly one declaration and expects the pattern
+# layer to reject the compile. Coverage: every active PAT-RPT error code
+# (001-005, 007-015, 017-027) plus EXPR-PROJ-001, the expression-projection
+# gate every reporting declaration shares.
+#
+# Not patchable as negatives:
+#   PAT-RPT-WARN-001 is a warning — warnings do not fail a compile, so a
+#   negative_patch case (which asserts the compile fails) cannot carry it.
+#   PAT-RPT-006/016/028 are StatusReserved — unreachable by construction
+#   (006: RFC-0018 removed metric.entity; 016: host/metric/dimension share
+#   one declaration site; 028: DP L1 pruning reports through AUTHZ codes).
+#   See reports/S4-B.md for the full reserved-code rationale.
+#
+# PAT-RPT-WARN-001 (reporting without crud) is instead asserted directly in
+# the pattern-layer unit tests; the convention is deliberately not enforced.
+tests:
+  - id: rpt.001_metric_field_unresolved
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: sum names a field the host does not declare (sc-mini MET-013).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/2/field
+        value: ghost
+    expect_codes: [PAT-RPT-001]
+    expect_no_publish: true
+
+  - id: rpt.002_via_bucket_combined
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: a dimension declares both via and bucket — grouping modes are mutually exclusive (sc-mini MET-021).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/dimensions/1/bucket
+        value: month
+    expect_codes: [PAT-RPT-002]
+    expect_no_publish: true
+
+  - id: rpt.003_agg_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: agg outside count|count_distinct|sum|avg|median|min|max (sc-mini MET-011).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/0/agg
+        value: median_distinct
+    expect_codes: [PAT-RPT-003]
+    expect_no_publish: true
+
+  - id: rpt.004_metric_name_not_identifier
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: metric name violates ^[a-z][a-z0-9_]*$ (sc-mini MET-008).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/0/name
+        value: VisitCount
+    expect_codes: [PAT-RPT-004]
+    expect_no_publish: true
+
+  - id: rpt.005_metric_name_duplicate
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: two metrics share a name (sc-mini MET-009).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/1/name
+        value: visit_count
+    expect_codes: [PAT-RPT-005]
+    expect_no_publish: true
+
+  - id: rpt.007_agg_field_required
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: avg declares no field (sc-mini MET-012).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: remove
+        path: /entities/1/patterns/1/params/metrics/3/field
+    expect_codes: [PAT-RPT-007]
+    expect_no_publish: true
+
+  - id: rpt.008_date_field_not_temporal
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: date_field resolves but is an enum, not date/datetime (sc-mini MET-014).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/metrics/2/date_field
+        value: status
+    expect_codes: [PAT-RPT-008]
+    expect_no_publish: true
+
+  - id: rpt.009_count_distinct_not_reference
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: count_distinct over a string field is not meaningful (sc-mini MET-015).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/1/field
+        value: note
+    expect_codes: [PAT-RPT-009]
+    expect_no_publish: true
+
+  - id: rpt.010_sum_requires_numeric
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: sum over an enum field (sc-mini MET-016).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/2/field
+        value: status
+    expect_codes: [PAT-RPT-010]
+    expect_no_publish: true
+
+  - id: rpt.011_filter_op_excluded
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: metric filter op ref_is_sentinel is deliberately excluded from the measure subset (sc-mini MET-019).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/2/filter/0/op
+        value: ref_is_sentinel
+    expect_codes: [PAT-RPT-011]
+    expect_no_publish: true
+
+  - id: rpt.012_dimension_name_not_identifier
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: dimension name violates the identifier shape (sc-mini MET-020).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/dimensions/0/name
+        value: by Status
+    expect_codes: [PAT-RPT-012]
+    expect_no_publish: true
+
+  - id: rpt.013_bucket_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: bucket outside day|week|month|quarter|year (sc-mini MET-022).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/dimensions/0/bucket
+        value: fortnight
+    expect_codes: [PAT-RPT-013]
+    expect_no_publish: true
+
+  - id: rpt.014_breakdown_metric_undeclared
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: breakdown references a metric the host does not declare (sc-mini MET-023).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/breakdowns/0/metric
+        value: ghost_metric
+    expect_codes: [PAT-RPT-014]
+    expect_no_publish: true
+
+  - id: rpt.015_breakdown_group_by_undeclared
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: breakdown groups by a dimension the host does not declare (sc-mini MET-024).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/breakdowns/0/group_by
+        value: by_ghost
+    expect_codes: [PAT-RPT-015]
+    expect_no_publish: true
+
+  - id: rpt.017_dimension_needs_enum_boolean_via_bucket
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: grouping a plain string field without via or bucket (sc-mini MET-026).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/dimensions/-
+        value:
+          name: by_note
+          label: 按备注
+          field: note
+    expect_codes: [PAT-RPT-017]
+    expect_no_publish: true
+
+  - id: rpt.018_offset_on_period_all
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: offset on period all — an unbounded window has no edge to shift (sc-mini MET-017).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/ranges/4/offset
+        value: -1
+    expect_codes: [PAT-RPT-018]
+    expect_no_publish: true
+
+  - id: rpt.019_rolling_with_offset
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: kind rolling combined with offset — a rolling window is anchored to today (sc-mini MET-018).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/ranges/3/offset
+        value: 1
+    expect_codes: [PAT-RPT-019]
+    expect_no_publish: true
+
+  - id: rpt.020_range_name_not_identifier
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: range name violates the identifier shape (sc-mini MET-003).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/ranges/0/name
+        value: ThisWeek
+    expect_codes: [PAT-RPT-020]
+    expect_no_publish: true
+
+  - id: rpt.021_range_name_duplicate
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: two ranges share a name (sc-mini MET-004).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/ranges/1/name
+        value: this_week
+    expect_codes: [PAT-RPT-021]
+    expect_no_publish: true
+
+  - id: rpt.022_metrics_without_ranges
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: metrics declared but ranges emptied — a metric is only meaningful against a window (sc-mini MET-001).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/ranges
+        value: []
+    expect_codes: [PAT-RPT-022]
+    expect_no_publish: true
+
+  - id: rpt.023_ranges_without_metrics
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: ranges declared but metrics emptied — a window with nothing to measure (sc-mini MET-002).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics
+        value: []
+    expect_codes: [PAT-RPT-023]
+    expect_no_publish: true
+
+  - id: rpt.024_period_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: period outside day|week|month|year|all (sc-mini MET-005).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/ranges/0/period
+        value: fortnight
+    expect_codes: [PAT-RPT-024]
+    expect_no_publish: true
+
+  - id: rpt.025_kind_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: kind outside calendar|rolling (sc-mini MET-006).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/ranges/0/kind
+        value: biweekly
+    expect_codes: [PAT-RPT-025]
+    expect_no_publish: true
+
+  - id: rpt.026_rolling_without_window_days
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: rolling range missing window_days (sc-mini MET-007).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: remove
+        path: /entities/1/patterns/1/params/ranges/3/window_days
+    expect_codes: [PAT-RPT-026]
+    expect_no_publish: true
+
+  - id: rpt.027_same_name_range_drift
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      Customer's and Visit's this_week ranges must stay field-identical;
+      diverging the Customer side's period makes the same card read different
+      windows on different hosts (RFC-0018 §5.2, new check).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/1/params/ranges/0/period
+        value: day
+    expect_codes: [PAT-RPT-027]
+    expect_no_publish: true
+
+  - id: rpt.expr_proj_001_expression_metric
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A CEL expression metric is rejected at compile time — the CEL→SQL
+      projector is pending (S7a), so an expression metric cannot lower;
+      never a silent fallback, never a dead declaration.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/0
+        value:
+          name: expr_metric
+          label: 表达式
+          expression: amount * 2
+    expect_codes: [EXPR-PROJ-001]
+    expect_no_publish: true
