@@ -1,5 +1,8 @@
 # AGENTS.md - oMLX / Mac Studio M4 专属规则
 
+> **本仓库工作指南（必读）**：`AGENTS-01.md` — software-compiler 仓库的上手与守则。
+> 任何 agent 在本仓库动手前必须先读它；本文仅补充本机运行环境与个性偏好，不替代它。
+
 ## 1. 硬件与框架认知
 - 运行环境：Apple MLX (oMLX)，64GB 统一内存。
 - 核心原则：利用大内存优势，但通过“KV Cache 重置”保持极致响应速度。
