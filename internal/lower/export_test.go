@@ -81,10 +81,10 @@ func TestLowerExportPrunesColumnsByL1(t *testing.T) {
 	if out.Filters == nil || len(out.Filters) != 1 || out.Filters[0] != "state" {
 		t.Fatalf("filters = %v", out.Filters)
 	}
-	if out.Range == nil || out.Range.Column != "visited_on" || out.Range.From != "this_week" {
+	if out.Range == nil || out.Range.Column != "visited_on" || out.Range.Default != "this_week" {
 		t.Fatalf("range = %+v", out.Range)
 	}
-	if len(out.Range.Ranges) != 1 || out.Range.Ranges[0].Key != "this_week" {
+	if len(out.Range.Ranges) != 1 || out.Range.Ranges[0].Name != "this_week" {
 		t.Fatalf("declared ranges = %+v", out.Range.Ranges)
 	}
 }

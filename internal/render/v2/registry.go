@@ -104,6 +104,10 @@ type OverlayRegistry struct {
 	// serves one grouping region. The closed set is the fragment keys; a
 	// reporting host with no entries fails the build.
 	Reporting map[string]string `yaml:"reporting"`
+	// Export maps the export formats (S5-B, RFC-0019 §6) to their method
+	// fragments. A declared export format the target does not handle fails
+	// the build (closed-set discipline).
+	Export map[string]string `yaml:"export"`
 
 	// The frontend fragment tables (S3b vue batch). Each is a closed set:
 	// a declared type or icon key absent from its table fails the build.
@@ -241,6 +245,8 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 		table = r.Actions
 	case "reporting":
 		table = r.Reporting
+	case "export":
+		table = r.Export
 	case "widgets":
 		table = r.Widgets
 	case "field_init":

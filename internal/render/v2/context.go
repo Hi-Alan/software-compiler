@@ -40,6 +40,10 @@ type AppContext struct {
 	// stats endpoint and one route per breakdown region, in backend
 	// reporting order.
 	ReportingRoutes []ReportingRouteView
+	// ExportRoutes are the export projections' collection-level routes
+	// (S5-B): GET {list path}/export, registered before the apiResource
+	// block so the parameterized resource routes cannot shadow them.
+	ExportRoutes []ExportRouteView
 	// Services are the declared services' binding facts (S5-B): the
 	// ServiceProvider spells one bind per entry.
 	Services []ServiceView
@@ -97,6 +101,10 @@ type EntityContext struct {
 	// target's storage vocabulary (S4-B); nil when the entity declares no
 	// metrics.
 	Reporting *ReportingView
+
+	// Export is the entity's export projection (S5-B); nil when the entity
+	// declares none.
+	Export *ExportView
 }
 
 // wireReadShapes indexes the wire contract's read shapes by entity.
@@ -299,6 +307,8 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 	// The reporting hosts' routes (S4-B): the routes overlay spells one GET
 	// per stats endpoint and per breakdown region, next to the resources.
 	ctx.ReportingRoutes = reportingRoutes(be)
+	// The export projections' routes (S5-B), in endpoint order.
+	ctx.ExportRoutes = exportRoutes(be)
 	return ctx, nil
 }
 
@@ -372,6 +382,11 @@ func buildEntityContexts(r *Renderer, be *tir2.Backend) ([]*EntityContext, error
 		}
 		if err := buildModelView(r.Target, ctx, relations[ent.Name]); err != nil {
 			return nil, fmt.Errorf("entity %s: %w", ent.Name, err)
+		}
+		// The export view (S5-B) precedes the method composition: the export
+		// fragment reads the pruned column facts from it.
+		if ep.Export != nil {
+			ctx.Export = buildExportView(ep, ent)
 		}
 		if err := buildControllerView(ctx); err != nil {
 			return nil, fmt.Errorf("entity %s: %w", ent.Name, err)

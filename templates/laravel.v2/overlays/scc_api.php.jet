@@ -19,6 +19,9 @@ Route::get('{{ rv.Path }}', [{{ rv.Controller }}::class, '{{ rv.Method }}']);
 Route::get('{{ .Path }}', [{{ rv.Controller }}::class, '{{ .Method }}']);
 {{- end }}
 {{- end }}
+{{- range .ExportRoutes }}
+Route::get('{{ .Path }}', [{{ .Controller }}::class, 'export']);
+{{- end }}
 {{- range .Routes }}
 
 Route::apiResource('{{ .Path }}', {{ .Controller }}::class)

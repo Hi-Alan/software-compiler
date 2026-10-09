@@ -20,8 +20,10 @@ use Illuminate\Validation\ValidationException;
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
-{{- if .Controller.HasList }}
+{{- if .Controller.HasList || .Export }}
 use Illuminate\Http\Request;
+{{- end }}
+{{- if .Controller.HasList }}
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 {{- end }}
 {{- if .Controller.HasDelete }}

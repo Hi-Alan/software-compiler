@@ -94,7 +94,9 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 	// The time window: the anchor must resolve, the named range must be
 	// declared by the host's reporting capability (CAP-022 — RFC §6: a
 	// declared scope.range.from with no ranges declaration is a compile
-	// error; once S4's ranges are declared the same name resolves).
+	// error; once S4's ranges are declared the same name resolves). The
+	// window lowers to the reporting projection's own Range shape — the
+	// target spells one calendar arithmetic for both.
 	if d.Scope != nil && d.Scope.Range != nil {
 		r := d.Scope.Range
 		f := l.field(in, r.Field)
@@ -103,29 +105,31 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 		}
 		key := &tir2.ExportRangeKey{
 			Column:   columnFor(f),
-			From:     r.From,
 			Required: r.Required,
 		}
-		if ec.Reporting != nil {
-			for _, rc := range ec.Reporting.Ranges {
-				key.Ranges = append(key.Ranges, tir2.ExportRangeRef{Key: rc.Name})
+		if r.From != "" {
+			var found *capir.RangeCap
+			if ec.Reporting != nil {
+				for i := range ec.Reporting.Ranges {
+					if ec.Reporting.Ranges[i].Name == r.From {
+						found = &ec.Reporting.Ranges[i]
+						break
+					}
+				}
 			}
-		}
-		if r.From != "" && !exportRangeDeclared(key.Ranges, r.From) {
-			return nil, fmt.Errorf("lower: entity %q declares export scope.range.from %q, which is not a declared reporting range (CAP-022)", ec.Entity, r.From)
+			if found == nil {
+				return nil, fmt.Errorf("lower: entity %q declares export scope.range.from %q, which is not a declared reporting range (CAP-022)", ec.Entity, r.From)
+			}
+			from, to, err := reportingWindowBounds(*found)
+			if err != nil {
+				return nil, fmt.Errorf("lower: entity %q export range %q: %w", ec.Entity, r.From, err)
+			}
+			key.Default = found.Name
+			key.Ranges = append(key.Ranges, tir2.Range{Name: found.Name, Kind: found.Kind, Period: found.Period, WindowDays: found.WindowDays, From: from, To: to})
 		}
 		out.Range = key
 	}
 	return out, nil
-}
-
-func exportRangeDeclared(ranges []tir2.ExportRangeRef, name string) bool {
-	for _, r := range ranges {
-		if r.Key == name {
-			return true
-		}
-	}
-	return false
 }
 
 func setOf(names []string) map[string]bool {

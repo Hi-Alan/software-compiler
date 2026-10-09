@@ -106,6 +106,23 @@ func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
 		}
 		parts = append(parts, frag)
 	}
+	// The export fragment (S5-B) renders after the resource actions and
+	// before the reporting fragments, when the entity declares an export
+	// projection.
+	if ctx.Export != nil {
+		rel, err := r.Registry.resolveFragment("export", ctx.Export.Format, "overlays/registry.yaml")
+		if err != nil {
+			return "", err
+		}
+		frag, err := r.execFragment(rel, ctx)
+		if err != nil {
+			return "", fmt.Errorf("export.%s: %w", ctx.Export.Format, err)
+		}
+		if frag == "" {
+			return "", fmt.Errorf("export.%s rendered no method for host %s", ctx.Export.Format, ctx.Entity.Name)
+		}
+		parts = append(parts, frag)
+	}
 	// The reporting fragments render after the resource actions, in region
 	// declaration order — the same order the routes overlay registered them.
 	if ctx.Reporting != nil {

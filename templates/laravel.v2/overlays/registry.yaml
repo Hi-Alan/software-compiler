@@ -82,6 +82,13 @@ reporting:
   stats: methods/stats.php.jet
   breakdown: methods/breakdown.php.jet
 
+# Export method fragments (S5-B, RFC-0019 §6), keyed by format: one export
+# endpoint one format. The fragment reads its column set from the context's
+# export view — already pruned by the L1 read projection at the lowering —
+# never from a re-derivation.
+export:
+  csv: methods/export.php.jet
+
 # IR action -> Laravel apiResource method name.
 action_methods:
   list: index

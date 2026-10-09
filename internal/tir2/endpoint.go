@@ -138,22 +138,16 @@ type ExportColumn struct {
 	ReadableBy []string `yaml:"readable_by,omitempty"`
 }
 
-// ExportRangeKey is the lowered time window: the anchor column plus the
-// named ranges (S4 reporting's RangeCap projections) the request may address
-// and whether the request must carry one.
+// ExportRangeKey is the lowered time window: the anchor column, the default
+// named window the request may override, and whether the request must carry
+// one (422 when required and absent). The window semantics are the
+// reporting projection's own Range shapes — the export method reuses the
+// shared calendar spelling, one authority for window arithmetic.
 type ExportRangeKey struct {
-	Column   string           `yaml:"column"`
-	From     string           `yaml:"from,omitempty"`
-	Required bool             `yaml:"required,omitempty"`
-	Ranges   []ExportRangeRef `yaml:"ranges,omitempty"`
-}
-
-// ExportRangeRef is one named window the request may address by key.
-type ExportRangeRef struct {
-	// Key is the request-facing name (the declared range name); the window's
-	// calendar semantics ride the reporting projection's own spelling, so
-	// the export method reuses the shared reporting window resolver.
-	Key string `yaml:"key"`
+	Column   string  `yaml:"column"`
+	Default  string  `yaml:"default,omitempty"`
+	Required bool    `yaml:"required,omitempty"`
+	Ranges   []Range `yaml:"ranges,omitempty"`
 }
 
 // Guard is one structured closed-set predicate over endpoint actions
