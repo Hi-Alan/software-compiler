@@ -4,15 +4,15 @@ extension: reporting.x6
 # RFC-0018 reporting pattern diagnostics (S4-B). The base sample compiles
 # clean; each case diverges exactly one declaration and expects the pattern
 # layer to reject the compile. Coverage: every active PAT-RPT error code
-# (001-005, 007-015, 017-027) plus EXPR-PROJ-001, the expression-projection
+# (001-005, 007-015, 017-028) plus EXPR-PROJ-001, the expression-projection
 # gate every reporting declaration shares.
 #
 # Not patchable as negatives:
 #   PAT-RPT-WARN-001 is a warning — warnings do not fail a compile, so a
 #   negative_patch case (which asserts the compile fails) cannot carry it.
-#   PAT-RPT-006/016/028 are StatusReserved — unreachable by construction
+#   PAT-RPT-006/016 are StatusReserved — unreachable by construction
 #   (006: RFC-0018 removed metric.entity; 016: host/metric/dimension share
-#   one declaration site; 028: DP L1 pruning reports through AUTHZ codes).
+#   one declaration site).
 #   See reports/S4-B.md for the full reserved-code rationale.
 #
 # PAT-RPT-WARN-001 (reporting without crud) is instead asserted directly in
@@ -370,6 +370,24 @@ tests:
         path: /entities/0/patterns/1/params/ranges/0/period
         value: day
     expect_codes: [PAT-RPT-027]
+    expect_no_publish: true
+
+  - id: rpt.028_l1_pruned_metric_field
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      sum over a write_only field: the aggregate's consumed field is not
+      readable at DP layer 1, so the metric cannot be projected (RFC-0018
+      §10). The field is an integer, so the pattern layer's numeric gate
+      passes and the L1 prune check is what fires.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/1/params/metrics/2/field
+        value: secret_amount
+    expect_codes: [PAT-RPT-028]
     expect_no_publish: true
 
   - id: rpt.expr_proj_001_expression_metric

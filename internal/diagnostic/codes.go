@@ -147,7 +147,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-RPT-025", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "range.kind is not one of calendar|rolling (sc-mini MET-006)", Status: StatusActive},
 	{Code: "PAT-RPT-026", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "rolling range declares a missing or non-positive window_days (sc-mini MET-007)", Status: StatusActive},
 	{Code: "PAT-RPT-027", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "ranges sharing a name across hosts disagree on kind, period, window_days, or offset (new check, RFC-0018 §5.2)", Status: StatusActive},
-	{Code: "PAT-RPT-028", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "L1 authorization pruning: a reporting aggregate or grouping field is not readable at DP layer 1, so the metric cannot be projected (new check, RFC-0018 §10)", Status: StatusReserved},
+	{Code: "PAT-RPT-028", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "L1 authorization pruning: a reporting aggregate or grouping field is not readable at DP layer 1, so the metric cannot be projected (new check, RFC-0018 §10)", Status: StatusActive},
 	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusActive},
 
 	// search Pattern.

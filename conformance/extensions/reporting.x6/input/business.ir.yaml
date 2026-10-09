@@ -127,5 +127,11 @@ entities:
           - lost
       - name: amount
         type: integer
+      # write_only: never readable at DP layer 1. No metric consumes it, so
+      # the base sample compiles clean; the 028 case points a sum at it and
+      # expects the L1 authorization prune to reject the compile.
+      - name: secret_amount
+        type: integer
+        write_only: true
       - name: note
         type: string
