@@ -226,6 +226,30 @@ var codeTable = []CodeDef{
 	// code's meaning is a code-table change, which is a human decision.
 	{Code: "PRES-PROJ-008", Severity: SeverityWarning, Namespace: NamespacePresentation, Meaning: "a readable_by field is kept in the resource shape and filtered per subject at runtime", Status: StatusActive},
 
+	// ---- Capability registry: Declared Service and export (S5-B) --------
+	// Source: RFC-0019 §7; code-mapping.md §4.7/4.8. The landing segment of
+	// sc-mini's ACT-001..010 (structure codes → CAP-001..010, S5b's batch)
+	// and SVC-001..010 → CAP-011..020, plus the two new-issue numbers the
+	// owner ruling confirmed (CAP-021 usable_in; CAP-022 export range
+	// reference, kept out of the PAT-RPT family because the check spans
+	// declarations). Each code's negative lives in
+	// conformance/extensions/service.x6.
+	{Code: "CAP-011", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability name does not match ^[a-z][a-z0-9_]*$ (sc-mini SVC-001)", Status: StatusActive},
+	{Code: "CAP-012", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability name is duplicated in the registry (sc-mini SVC-002)", Status: StatusActive},
+	{Code: "CAP-013", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "capability kind is not supported; this round accepts only service (sc-mini SVC-003)", Status: StatusActive},
+	{Code: "CAP-014", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a capability param's reference.target names an undeclared entity (sc-mini SVC-004, re-judged by RFC-0019 to the reference-target form)", Status: StatusActive},
+	{Code: "CAP-015", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export column does not resolve to a host field (sc-mini SVC-005)", Status: StatusActive},
+	{Code: "CAP-016", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export filter does not resolve to a host field (sc-mini SVC-006)", Status: StatusActive},
+	{Code: "CAP-017", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a BIR capability entry declares an implementation binding, which belongs to the Target (sc-mini SVC-007)", Status: StatusActive},
+	// CAP-018 (sc-mini SVC-008, an action references an undeclared service)
+	// is S5b's consumption — the Action effects reference chain. Reserved
+	// until that batch lands.
+	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a reference names an undeclared service (sc-mini SVC-008; raised by S5b Action effects)", Status: StatusReserved},
+	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, or a reference param without target (sc-mini SVC-009)", Status: StatusActive},
+	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
+	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},
+	{Code: "CAP-022", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "export scope.range.from references an undeclared reporting range name (new issue number, RFC-0019 §7; kept independent of the reporting code family per the owner ruling)", Status: StatusActive},
+
 	// ---- Wire: request projection (DP L3) -------------------------------
 	// Source: internal/projection/requests.go. ADR-0001 §15.1 approved the
 	// WIRE namespace; sc-mini's WIRE-001..013 are mapped in

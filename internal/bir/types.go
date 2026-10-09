@@ -2,6 +2,7 @@ package bir
 
 import (
 	"github.com/Alan/SoftwareCompiler/internal/patternref"
+	"gopkg.in/yaml.v3"
 )
 
 // Document is the root Business IR document.
@@ -18,7 +19,55 @@ type Document struct {
 	// conversion field by design — exchange rates are point-in-time data and
 	// must not be expressible in the compiler (RFC-0017 §4.1.6).
 	Currencies []Currency `yaml:"currencies,omitempty"`
-	Entities   []Entity   `yaml:"entities"`
+	// Capabilities is the application-level capability registry (RFC-0019
+	// §3, S5). It sits beside `entities` (never inside one): a service is a
+	// system-level capability, not an entity-owned thing — the attachment
+	// point is the S5b Action effect reference, not an entity field. The
+	// only live entry kind this round is `service`; validation lives in
+	// capabilities.go.
+	Capabilities []Capability `yaml:"capabilities,omitempty"`
+	Entities     []Entity     `yaml:"entities"`
+}
+
+// Capability is one application-level capability-registry entry (RFC-0019
+// §3). Kind is a closed set whose only live value this round is "service"
+// (CAP-013 otherwise); Name is ^[a-z][a-z0-9_]*$ (CAP-011). UsableIn is the
+// closed set {action_effect} — a value outside it is a compile error
+// (CAP-021), never a warning: declaring unusable would promise a behavior
+// that does not exist. Implementation is a deliberate trap field: the key
+// is accepted by the decoder so validateCapabilities can reject it with the
+// dedicated CAP-017 (implementation binding belongs to the Target, BCT
+// §2.4) instead of the generic PROC-004 unknown-field error; its value is
+// never read. A zero Kind means the key was absent (yaml.Node decodes any
+// scalar shape a hand might write).
+type Capability struct {
+	Kind           string         `yaml:"kind"`
+	Name           string         `yaml:"name"`
+	Title          string         `yaml:"title"`
+	Description    string         `yaml:"description,omitempty"`
+	UsableIn       []string       `yaml:"usable_in"`
+	Inputs         []ServiceParam `yaml:"inputs,omitempty"`
+	Outputs        []ServiceParam `yaml:"outputs,omitempty"`
+	Errors         []ServiceError `yaml:"errors,omitempty"`
+	Implementation yaml.Node      `yaml:"implementation,omitempty"`
+}
+
+// ServiceParam is one declared service input or output. Type must be a BIR
+// field-type closed-set member (CAP-019); a reference MUST carry Target and
+// it must name a declared entity (CAP-014). There is no `from`/`field`
+// provenance here — parameter sources are the caller's binding, which is the
+// S5b Action Contract's surface (RFC-0019 §3).
+type ServiceParam struct {
+	Name     string `yaml:"name"`
+	Type     string `yaml:"type"`
+	Target   string `yaml:"target,omitempty"`
+	Required bool   `yaml:"required,omitempty"`
+}
+
+// ServiceError is one declared service error code with its retry semantics.
+type ServiceError struct {
+	Code      string `yaml:"code"`
+	Retryable bool   `yaml:"retryable,omitempty"`
 }
 
 // UnitsTable maps a dimension name to its unit dimension.

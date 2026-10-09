@@ -8,6 +8,12 @@ type Document struct {
 	Version  string               `yaml:"version"`
 	App      AppMeta              `yaml:"app"`
 	Entities []EntityCapabilities `yaml:"entities"`
+	// Services is the application-level Declared Service registry (RFC-0019
+	// §3, S5): the portable contracts of every `capabilities: kind: service`
+	// entry the BIR declared. Main storage is here, not on the entities —
+	// this round has no Action, so no host exists; the entity-side derived
+	// reference view is S5b's ruling (see service.go).
+	Services []ServiceCap `yaml:"services,omitempty"`
 	// InputContract is the S3a field/relation input contract (S3-0 report
 	// §7.1.2; see input_contract.go). The v1 pipeline leaves it nil so the
 	// shipped capability.ir.yaml stays byte-identical; the v2 pipeline

@@ -104,6 +104,12 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	// already found inconsistent.
 	unitTables := ValidateUnitTables(doc, add)
 
+	// The application-level capability registry (RFC-0019 §3, S5-B). It is
+	// validated ahead of the entities because entity lowering may consult
+	// the registry's names once S5b's effects land; the registry's own
+	// diagnostics are entity-independent (CAP-011..014, 017, 019..021).
+	validateCapabilities(doc, add)
+
 	names := map[string]bool{}
 	for i, e := range doc.Entities {
 		path := fmt.Sprintf("entities[%d]", i)

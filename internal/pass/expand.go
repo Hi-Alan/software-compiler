@@ -25,6 +25,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			Name:  doc.App.Name,
 			Title: doc.App.Title,
 		},
+		Services: projectServices(doc),
 	}
 
 	for _, e := range doc.Entities {
