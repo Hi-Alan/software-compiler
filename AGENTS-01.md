@@ -145,9 +145,9 @@ go test -race ./...
 
 ## 7. 运行 / 验证生成的 Laravel + Vue 应用（Docker）
 
-本机已安装 Docker，可用 `php56-mysql:latest` `mysql:8.0` `php:8.4-cli`等镜像。
+本机已安装 Docker。容器验证**只用白名单镜像**（owner 裁决）：`scc-acceptance-php:8.4`（PHP 8.4.26 + Composer 2.10.2 + bcmath/intl/zip）、`mysql:8.0`（8.0.46）。规则：禁止 `docker pull`/`docker build`、禁止 `latest` 或未固定 tag、`docker run` 一律带 `--pull=never`；镜像锁定规则与实测见 `docs/planning/integrate-sc-mini/reports/image-env-audit-2026-10-08.md`。
 
-> ⚠️ **版本兼容性要点（务必注意）**：仓库生成的 Laravel 骨架 `templates/laravel/skeleton/composer.json` 要求 `php: ^8.4` + `laravel/framework: ^12.0`（CI 用 PHP 8.3，但 composer 约束为 8.4+）。`php56-mysql:latest` 内置的 **PHP 5.6 无法运行 Laravel 12**。容器化运行生成后端时请使用 **PHP 8.4+** 的镜像（如自带的 `php84-mysql` 类镜像），数据库用 **MySQL 8**（`docker-compose.yml` 已内置 `mysql:8.0`）。
+> ⚠️ **版本兼容性要点（务必注意）**：仓库生成的 Laravel 骨架 `templates/laravel/skeleton/composer.json` 要求 `php: ^8.4` + `laravel/framework: ^12.0`（CI 用 PHP 8.3，但 composer 约束为 8.4+）。本机历史遗留的 PHP 5.6 镜像**不在白名单**，且 PHP 5.6 无法运行 Laravel 12。容器化运行生成后端用白名单镜像 `scc-acceptance-php:8.4`（自带 Composer，无需容器内安装），数据库用 **MySQL 8**（`docker-compose.yml` 已内置 `mysql:8.0`）。
 
 推荐做法（对照 CI `.github/workflows/ci.yml`）：
 
@@ -158,8 +158,8 @@ go run ./cmd/scc compile examples/crm -o output
 # 2) 起 MySQL（已包含 mysql:8.0，端口 3306；凭据 root/root，库 crm，用户 crm/crm）
 docker compose up -d
 
-# 3) 后端（用 PHP 8.4 容器，而非 php56）：
-docker run --rm -it -v "$PWD/output/backend":/app -w /app php:8.4-cli bash
+# 3) 后端（白名单镜像，自带 PHP 8.4 + Composer）：
+docker run --rm -it --pull=never -v "$PWD/output/backend":/app -w /app scc-acceptance-php:8.4 bash
 #   容器内：
 #   cp .env.example .env
 #   composer install --no-interaction --prefer-dist

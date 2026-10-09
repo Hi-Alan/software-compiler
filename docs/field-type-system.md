@@ -42,7 +42,7 @@
 ## 样例与验收（新增，不动现有套件）
 
 - 新样例 `examples/procurement/`（BIR 0.3）：`Supplier`（`address` + `credit_limit` money CNY）、`Product`（`list_price` money CNY + `stock_level` quantity ea）、`PurchaseOrder`（supplier reference + `order_total` money + `delivery_address` address + lifecycle）、`PurchaseOrderLine`（master-detail，`qty` quantity + `unit_price` money）。
-- 注入式验收 `examples/procurement/acceptance/GeneratedProcurementTest.php`：money 创建时币种缺省回填 + 错误币种被 FormRequest 拒绝；quantity/address 往返；decimal 精度。按 agent.md §7 用 `php:8.4` 容器 + MySQL 8 跑通。若 `.github/workflows/ci.yml` 显式枚举验收目录，补 procurement 一条。
+- 注入式验收 `examples/procurement/acceptance/GeneratedProcurementTest.php`：money 创建时币种缺省回填 + 错误币种被 FormRequest 拒绝；quantity/address 往返；decimal 精度。按 AGENTS-01.md §7 用白名单镜像 `scc-acceptance-php:8.4` 容器 + `mysql:8.0` 跑通。若 `.github/workflows/ci.yml` 显式枚举验收目录，补 procurement 一条。
 - quote-to-cash 与 crm **一律不动**（golden、GeneratedCRMTest/GeneratedLevel2Test 零回归）。
 
 ## Test Plan

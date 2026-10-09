@@ -63,8 +63,9 @@ go run ./cmd/scc compile examples/led-erp -o output/led-erp
 docker compose up -d
 
 # 3) 后端：composer install → migrate → 注入验收测试 → php artisan test
-docker run --rm -v "$PWD/output/led-erp/backend":/app -w /app php:8.4-cli bash -lc '
-  docker-php-source extract && docker-php-ext-install pdo_mysql bcmath intl && docker-php-source delete
+#    （白名单镜像 scc-acceptance-php:8.4，自带 Composer 与 bcmath/intl/zip；只需补装 migrate 用的 pdo_mysql）
+docker run --rm --pull=never -v "$PWD/output/led-erp/backend":/app -w /app scc-acceptance-php:8.4 bash -lc '
+  docker-php-source extract && docker-php-ext-install pdo_mysql && docker-php-source delete
   composer install --no-interaction --prefer-dist
   cp -n .env.example .env && php artisan key:generate --force
   export DB_CONNECTION=mysql DB_HOST=host.docker.internal DB_PORT=3306 DB_DATABASE=crm DB_USERNAME=crm DB_PASSWORD=crm
@@ -74,8 +75,9 @@ docker run --rm -v "$PWD/output/led-erp/backend":/app -w /app php:8.4-cli bash -
 '
 # 注：cel-php（computed 运行时）需要 bcmath（bccomp）；测试走 phpunit.xml 的 sqlite :memory:。
 
-# 4) 前端：typecheck + build
-docker run --rm -v "$PWD/output/led-erp/frontend":/app -w /app node:22 bash -lc \
+# 4) 前端：typecheck + build（node:22 为前端构建链路的白名单外例外，本机已有该镜像；
+#    PHP/MySQL 验证一律用白名单镜像，规则见 docs/planning/integrate-sc-mini/reports/image-env-audit-2026-10-08.md）
+docker run --rm --pull=never -v "$PWD/output/led-erp/frontend":/app -w /app node:22 bash -lc \
   'npm ci && npm run typecheck && npm run build'
 ```
 

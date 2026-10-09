@@ -75,6 +75,8 @@ ec94719 feat(pattern): L3 wave CapIR projection for ledger/document-flow/snapsho
 
 **PHP 验证路径（两轨统一）**：`docker run --rm -v $PWD/...:/app -w /app php:8.4-cli bash`，容器内 `curl -sS https://getcomposer.org/installer | php` 后使用。
 
+> 注（2026-10-08 环境锁定，后补）：上表与上条 PHP 验证路径为 M1-0 冻结时点的工具链记录，所引 `php:8.4-cli` / `php:latest` 及「容器内 curl 安装 composer」做法**均已废弃**。现一切容器验证只用白名单镜像 `scc-acceptance-php:8.4`（自带 Composer）与 `mysql:8.0`，`docker run` 一律带 `--pull=never`；镜像锁定规则见 `docs/planning/integrate-sc-mini/reports/image-env-audit-2026-10-08.md`。本注不改动上方原始记录。
+
 ## 4. M1 能力面基线承诺
 
 - 能力面矩阵 18 项（C1–C18）的**两轨基线状态**见 `capability-matrix.md`，写代码前冻结。
