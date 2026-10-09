@@ -156,15 +156,20 @@ owner 于 2026-10-04 裁决「`quantity` 用整数，同类计量单位之间必
 | 陷阱 | 表现 | 规避 |
 |---|---|---|
 | **本机无 `rg` 二进制** | 命令不存在 | 用 Grep 工具；跨 agent 派发时**不得假设 `rg` 可用** |
-| BSD grep 的 `\|` 交替 | `grep -c 'a\|b'` 错误返回 0 | 用 `grep -E` |
+| **BSD grep 的 `\|` 交替** | `grep -c 'a\|b'` 错误返回 0 | 用 `grep -E`；**同一会话内已三次踩中，其中两次直接给 owner 上了错误结论**（检查点表位置、RFC-0017 实施状态——后者导致 owner 对已完成的工作下达「完整实施」指令）。凡 `\|` 出现在 grep 参数里即视为缺陷，写命令前自检 |
 | BSD grep 的 `\b` 词边界 | `grep -c '\bbeta'` 错误返回 0 | 改用其他手段；**假阴性会直接颠倒结论** |
+| Grep 工具大小写敏感 | 模式 `units:` 匹配不到 Go 的 `Units`/`yaml:"units"` | 排查「是否存在」用 `-i` + 多形态模式（units\|Units\|to_base）|
 | `grep -rlc` | 输出 `file:count` 而非文件名（`-l` 与 `-c` 语义冲突） | 要文件名用 `-rl`，要计数用 `-rc` |
-| `sed -i` | macOS 需空扩展参数 | `sed -i '' …` |
+| `sed -i` | macOS 需空扩展参数；**本会话 `sed -i ''` 亦报 No such file or directory** | 小文件改写直接用 Edit 工具，不依赖 sed |
 | `git commit --amend` | **会把已暂存的他人在途改动一并卷入** | 修正 commit message 用新 commit，绝不 amend |
 | Docker 长命令 | 沙箱下可能 SIGTERM（exit 137） | 改用短命令；不可用时如实报告环境限制，**不据此宣称任务完成** |
 
 **根本判据**：**「没采到」不等于「不存在」**。用样本下「不存在」的结论前，
 先确认采样覆盖了正确的主体（如只测 `laravel` 采样 20 次不能否证 `laravel-cap` 的问题）。
+
+**升级判据（2026-10-09 教训）**：任何将导致 owner 决策的「未实施/不存在/未派发」类否定性结论，
+上报前**必须经两种互相独立的检索手段复验**（如 grep -E + Grep 工具 -i，或检索 + git log --grep）。
+单一手段的假阴性已经两次把 owner 的决策建立在了错误前提上。
 
 ---
 
@@ -194,5 +199,11 @@ owner 于 2026-10-04 裁决「`quantity` 用整数，同类计量单位之间必
 - **AGENTS.md 不还原**：oMLX 规则保留，顶部已加固为 AGENTS-01.md 必读指向（16ff033）。
 - **usable_in 单值闭集**：S5b 完成后检查是否扩到 ≥2；扩值时必须转正注册
   CheckV2ClosedSetCoverage（当前为协议盲区，靠 svc.021 负例钉住）。
-- **RFC-0017（单位换算）已 accepted 但三批实施全部未派发**（spec/schema/Go 均无 units 痕迹，
-  lead 2026-10-09 实测）。实施任务须单独派发，不得顺手实现。
+- **RFC-0017（单位换算）三批实施已全部完成**（2026-10-04 晚，早于本整合派发周期：
+  63731f8 批次1 spec → c853c77 BIR 0.4 → c1d2644 批次2 整数存储 → b4a372b 批次2 收尾
+  → 6043474 批次3 负例+golden，实施报告在 reports/RFC-0017-batch2-impl.md）。
+  舍入设计有实测裁决：MySQL CAST(2.5) 与 PHP (int)2.5 分歧 ⇒ 舍入必须按 target 声明
+  （target.v2.yaml numeric.rounding + numeric_input.php.jet narrow()），CelEvaluator 不做静态舍入。
+  lead 于 2026-10-09 复核：level2.unit_conversion 在 50 项常跑清单、4 负例全在执行、
+  证伪抽查（篡改期望 KERN-010 → CONF-001 红 → 恢复绿）通过。
+  ⚠️ 曾于同日因 grep 陷阱误报「三批未派发」并写进本文件——已更正。上负面结论须双手段复验。
