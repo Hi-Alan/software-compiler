@@ -150,7 +150,7 @@ backend_cmd() {
   local dir="$1"; shift
   local log="$1"; shift
   if [ "$RUNNER" = "docker" ]; then
-    docker run --rm \
+    docker run --rm --pull=never \
       --user "$(id -u):$(id -g)" \
       -v "$dir:/app" -w /app \
       -e COMPOSER_ALLOW_SUPERUSER=1 \
@@ -214,7 +214,7 @@ if [ '"$need_shared"' = "1" ]; then
   mkdir -p /app/tests/Acceptance
   cp /src/shared/acceptance/*.php /src/shared/acceptance/*.yaml /app/tests/Acceptance/
 fi'
-    if ! docker run --rm \
+    if ! docker run --rm --pull=never \
           --user "$(id -u):$(id -g)" \
           -v "$ROOT:/src:ro" -v "$be:/app" \
           -e HOME=/tmp \

@@ -252,7 +252,7 @@ fi
 v2_backend_prepare() {
   local be="$1" log="$2"
   if [ "$RUNNER" = "docker" ]; then
-    docker run --rm \
+    docker run --rm --pull=never \
       --user "$(id -u):$(id -g)" \
       -v "$ROOT:/src:ro" -v "$be:/app" -w /app \
       -e HOME=/tmp \

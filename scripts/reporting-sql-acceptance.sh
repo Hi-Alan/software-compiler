@@ -239,7 +239,7 @@ python3 "$WORK/runner.py" "$WORK/sqls.json" sqlite
 
 echo "== MySQL 8 (docker mysql:8.0)"
 docker rm -f scc-mysql-golden >/dev/null 2>&1 || true
-docker run -d --name scc-mysql-golden -e MYSQL_ROOT_PASSWORD=golden -e MYSQL_DATABASE=golden mysql:8.0 >/dev/null
+docker run -d --pull=never --name scc-mysql-golden -e MYSQL_ROOT_PASSWORD=golden -e MYSQL_DATABASE=golden mysql:8.0 >/dev/null
 for i in $(seq 1 60); do
   if docker exec scc-mysql-golden mysqladmin ping -uroot -pgolden >/dev/null 2>&1; then break; fi
   sleep 2

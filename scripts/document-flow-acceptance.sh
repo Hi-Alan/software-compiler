@@ -14,7 +14,7 @@ for target in laravel laravel-cap; do
   "$work/scc" compile examples/led-erp-full --pipeline v2 --backend "$target" --frontend "$frontend" -o "$work/$target"
   backend="$work/$target/backend"
   cp internal/compile/testdata/v2documentflow/GeneratedDocumentFlowTest.php "$backend/tests/Feature/GeneratedDocumentFlowTest.php"
-  docker run --rm -v "$backend:/app" -w /app "$image" bash -lc '
+  docker run --rm --pull=never -v "$backend:/app" -w /app "$image" bash -lc '
     set -e
     composer install --no-interaction --prefer-dist --no-progress
     cp .env.example .env

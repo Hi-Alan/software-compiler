@@ -73,7 +73,7 @@ for pair in "${TARGETS[@]}"; do
         continue
     fi
 
-    if docker run --rm \
+    if docker run --rm --pull=never \
         -v "$ROOT:/wt:ro" \
         -v "$out/backend:/src:ro" \
         -v "$ROOT/scripts:/harness:ro" \
