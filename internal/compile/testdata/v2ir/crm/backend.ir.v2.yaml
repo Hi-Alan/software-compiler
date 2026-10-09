@@ -450,6 +450,33 @@ endpoints:
         mode: page
         default_size: 20
         max_size: 100
+      export:
+        path: visits/export
+        format: csv
+        columns:
+            - field: customer
+              column: customer_id
+              type: reference
+            - field: status
+              column: status
+              type: enum
+            - field: amount
+              column: amount
+              type: integer
+        filters:
+            - status
+        range:
+            column: created_at
+            default: this_week
+            ranges:
+                - name: this_week
+                  kind: calendar
+                  period: week
+                  from:
+                    anchor: week
+                  to:
+                    anchor: week
+                    days: 7
 relations:
     - name: contacts
       from: Customer
@@ -621,6 +648,22 @@ reporting:
           keys:
             - normal
             - vip
+services:
+    - name: sync_erp_order
+      title: 同步 ERP 订单
+      description: 推送成交拜访对应的订单到外部 ERP；同一订单 5 分钟内幂等
+      usable_in:
+        - action_effect
+      inputs:
+        - name: order
+          type: reference
+          target: Visit
+          required: true
+        - name: note
+          type: string
+      errors:
+        - code: ERP_UNAVAILABLE
+          retryable: true
 pending:
     - dp:l1
     - dp:l4

@@ -118,6 +118,7 @@ entities:
       patterns:
         - crud
         - reporting
+        - import-export
       emit_schema: true
       endpoints:
         - resource: Visit
@@ -169,6 +170,26 @@ entities:
             - customer
             - status
             - amount
+      import_export:
+        directions:
+            - export
+        fields:
+            - customer
+            - status
+            - amount
+        stream_export: true
+        export:
+            format: csv
+            columns:
+                - customer
+                - status
+                - amount
+            filters:
+                - status
+            scope:
+                range:
+                    field: created_at
+                    from: this_week
       reporting_capabilities:
         metrics:
             - name: visit_count
@@ -253,3 +274,19 @@ entities:
               label: 客户等级分布
               metric: deal_total
               group_by: by_customer_level
+services:
+    - name: sync_erp_order
+      title: 同步 ERP 订单
+      description: 推送成交拜访对应的订单到外部 ERP；同一订单 5 分钟内幂等
+      usable_in:
+        - action_effect
+      inputs:
+        - name: order
+          type: reference
+          target: Visit
+          required: true
+        - name: note
+          type: string
+      errors:
+        - code: ERP_UNAVAILABLE
+          retryable: true

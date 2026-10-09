@@ -2,6 +2,23 @@ version: "0.2"
 app:
     name: crm
     title: CRM
+capabilities:
+    - kind: service
+      name: sync_erp_order
+      title: 同步 ERP 订单
+      description: 推送成交拜访对应的订单到外部 ERP；同一订单 5 分钟内幂等
+      usable_in:
+        - action_effect
+      inputs:
+        - name: order
+          type: reference
+          target: Visit
+          required: true
+        - name: note
+          type: string
+      errors:
+        - code: ERP_UNAVAILABLE
+          retryable: true
 entities:
     - name: Customer
       label: 客户
@@ -156,6 +173,27 @@ entities:
                 - label: 全部
                   name: all_time
                   period: all
+        - name: import-export
+          params:
+            directions:
+                - export
+            export:
+                columns:
+                    - customer
+                    - status
+                    - amount
+                filters:
+                    - status
+                format: csv
+                scope:
+                    range:
+                        field: created_at
+                        from: this_week
+                        required: false
+            fields:
+                - customer
+                - status
+                - amount
       list_columns:
         - customer
         - status
