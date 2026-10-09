@@ -1,0 +1,26 @@
+[
+  {
+    "overlay": "service_impl",
+    "kind": "service_signature",
+    "service": "sync_erp_order",
+    "signature": {
+      "method": "execute",
+      "params": [
+        {
+          "name": "order",
+          "type": "reference",
+          "required": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "returns": "array",
+      "errors": [
+        "ERP_UNAVAILABLE"
+      ]
+    }
+  }
+]

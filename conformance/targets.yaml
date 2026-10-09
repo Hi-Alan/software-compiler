@@ -26,6 +26,23 @@ targets:
     once_abi: true
     required: true
 
+  # The cap pair (S3d prebatch): the same crm sample through the cap
+  # variant targets. The cap pair adds coverage — per-entity Policy classes,
+  # partition enforcement, the whitelisted multi-field query surface, the
+  # pagination-aware list shell — over the same v2 TIR, so its entry runs
+  # both verify sections (the PHP build and the npm build) and the same
+  # scenario suite against the laravel-cap runtime. The once-abi golden locks
+  # the same service signature the plain pair locks (the service trio renders
+  # identically through the generic driver).
+  - id: crm-cap
+    sample: examples/crm
+    backend: laravel-cap
+    frontend: vue-cap
+    verify_targets: [laravel-cap, vue-cap]
+    scenarios: true
+    once_abi: true
+    required: true
+
   - id: quote-to-cash
     sample: examples/quote-to-cash
     backend: laravel
