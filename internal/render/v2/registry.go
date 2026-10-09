@@ -22,18 +22,32 @@ const (
 	ScopeEntity = "entity" // once per schema-emitting entity
 	ScopePage   = "page"   // once per frontend page
 	ScopeAPI    = "api"    // once per frontend API client entry
+	// ScopeService (S5-B) renders once per declared service
+	// (tir2.Backend.Services): the contract (regenerated every build) and
+	// the once implementation are per-service products (RFC-0019 §5).
+	ScopeService = "service"
 )
 
 // AbiKinds is the closed set of once-ABI declaration kinds a registry entry
 // may carry (T12a). `read_shape` names an entity whose response key set is
 // the once file's ABI: the generated code reads columns the ReadShape names,
 // so a silent key-set change would strand the hand-written file against a
-// schema it was never written for. A new kind lands here with the batch that
-// implements its extraction.
-var AbiKinds = []string{"read_shape"}
+// schema it was never written for. `service_signature` (S5-B) names a
+// Declared Service whose contract signature — the execute method's typed
+// parameter list plus the declared error codes — is the once file's ABI; a
+// signature change is exactly the "contract changed, hand-written
+// implementation left behind" break RFC-0019 §5 charges the ABI lock with
+// catching. A new kind lands here with the batch that implements its
+// extraction.
+var AbiKinds = []string{"read_shape", "service_signature"}
 
 // AbiReadShape is the abi kind whose value names an entity.
 const AbiReadShape = "read_shape"
+
+// AbiServiceSignature is the abi kind whose value names a declared service,
+// or "*" for every service the registry's service-scope once overlay
+// renders (the registry is static; the service set is authored input).
+const AbiServiceSignature = "service_signature"
 
 // Overlay is one entry of a v2 overlay registry.
 type Overlay struct {
@@ -130,10 +144,10 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 	r.byName = make(map[string]Overlay, len(r.Overlays))
 	for _, o := range r.Overlays {
 		switch o.Scope {
-		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI:
+		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService:
 		default:
-			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s, %s, %s)",
-				path, o.Name, o.Scope, ScopeApp, ScopeEntity, ScopePage, ScopeAPI)
+			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s, %s, %s, %s)",
+				path, o.Name, o.Scope, ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService)
 		}
 		if o.PageKind != "" {
 			if o.Scope != ScopePage {
@@ -180,6 +194,13 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 				entity, ok := value.(string)
 				if !ok || entity == "" {
 					return nil, fmt.Errorf("%s: overlay %q abi.%s must name an entity (a non-empty string)",
+						path, o.Name, kind)
+				}
+			}
+			if kind == AbiServiceSignature {
+				name, ok := value.(string)
+				if !ok || name == "" {
+					return nil, fmt.Errorf("%s: overlay %q abi.%s must name a service (a non-empty string, or \"*\" for every declared service)",
 						path, o.Name, kind)
 				}
 			}

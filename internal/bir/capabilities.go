@@ -36,6 +36,11 @@ var capabilityKinds = map[string]bool{"service": true}
 // and the S5b reference side will refuse such a service anyway.
 var usableInClosedSet = map[string]bool{"action_effect": true}
 
+// errorCodePattern pins the declared error-code shape (RFC-0019 §3 examples:
+// ERP_UNAVAILABLE, INVALID_STATE). The codes are spelled into target
+// artifacts, so a free-form string would be an injection surface.
+var errorCodePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+
 // validateCapabilities checks the application-level capability registry. It
 // runs inside ValidateDiagnostics, sharing its location/source conventions.
 func validateCapabilities(doc *Document, add func(code string, severity diagnostic.Severity, location, message string)) {
@@ -73,6 +78,15 @@ func validateCapabilities(doc *Document, add func(code string, severity diagnost
 		// and an input/output name echo is legal (a result may restate an
 		// input).
 		validateServiceParams(c.Outputs, cp+".outputs", entities, add)
+		// Error codes are spelled into the contract's documented failure
+		// surface, so their shape is pinned here (CAP-019's "declared shape
+		// is illegal" clause): UPPER_SNAKE, like the RFC-0019 §3 examples.
+		for k, e := range c.Errors {
+			if !errorCodePattern.MatchString(e.Code) {
+				add("CAP-019", diagnostic.SeverityError, fmt.Sprintf("%s.errors[%d].code", cp, k),
+					fmt.Sprintf("error code %q does not match ^[A-Z][A-Z0-9_]*$", e.Code))
+			}
+		}
 	}
 	// CAP-012: duplicate names across the whole registry. The first
 	// occurrence keeps its own diagnostics; later ones are flagged here.
@@ -94,6 +108,13 @@ func validateServiceParams(params []ServiceParam, base string, entities map[stri
 	seen := map[string]bool{}
 	for k, p := range params {
 		pp := fmt.Sprintf("%s[%d]", base, k)
+		// Param names are spelled into target method signatures, so the
+		// same identifier rule as the capability name applies (CAP-019's
+		// shape clause).
+		if !capabilityNamePattern.MatchString(p.Name) {
+			add("CAP-019", diagnostic.SeverityError, pp+".name",
+				fmt.Sprintf("param name %q does not match ^[a-z][a-z0-9_]*$", p.Name))
+		}
 		if !allowedFieldTypes[p.Type] {
 			add("CAP-019", diagnostic.SeverityError, pp+".type",
 				fmt.Sprintf("param %s declares type %q, which is outside the BIR field-type closed set", p.Name, p.Type))

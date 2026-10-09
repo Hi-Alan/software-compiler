@@ -22,11 +22,37 @@ type OnceAbiEntry struct {
 	// Kind is the abi declaration kind (AbiKinds).
 	Kind string `json:"kind"`
 	// Entity names the entity the kind refers to (read_shape).
-	Entity string `json:"entity"`
+	Entity string `json:"entity,omitempty"`
+	// Service names the service the kind refers to (service_signature).
+	Service string `json:"service,omitempty"`
 	// Keys is the sorted union of the entity's ReadShape key names — the
 	// column names a hand-written reader is entitled to. Sorted, so the
-	// comparison is a byte comparison of two normalized documents.
-	Keys []string `json:"keys"`
+	// comparison is a byte comparison of two normalized documents. Set for
+	// read_shape.
+	Keys []string `json:"keys,omitempty"`
+	// Signature is the contract signature of a service_signature entry: the
+	// method name, the typed parameter list in declaration order (order is
+	// part of the signature), and the sorted declared error codes.
+	Signature *ServiceSignature `json:"signature,omitempty"`
+}
+
+// ServiceSignature is the target-independent contract signature of a
+// Declared Service (RFC-0019 §5): the method name, the parameter list
+// (name, declared type, required — declaration order is load-bearing), and
+// the declared error codes, sorted. The declared types spell the BIR type
+// names, not the target's lexicon.
+type ServiceSignature struct {
+	Method  string                  `json:"method"`
+	Params  []ServiceSignatureParam `json:"params,omitempty"`
+	Returns string                  `json:"returns"`
+	Errors  []string                `json:"errors,omitempty"`
+}
+
+// ServiceSignatureParam is one contract parameter.
+type ServiceSignatureParam struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Required bool   `json:"required"`
 }
 
 // ExtractOnceAbi walks the registry's once entries and extracts each declared
@@ -64,6 +90,16 @@ func ExtractOnceAbi(be *tir2.Backend, reg *OverlayRegistry) ([]OnceAbiEntry, err
 					Entity:  entity,
 					Keys:    keys,
 				})
+			case AbiServiceSignature:
+				name, ok := raw.(string)
+				if !ok || name == "" {
+					return nil, fmt.Errorf("once overlay %q: abi.%s must name a service or \"*\"", overlay.Name, kind)
+				}
+				sig, err := serviceSignatureEntries(be, overlay.Name, name)
+				if err != nil {
+					return nil, err
+				}
+				entries = append(entries, sig...)
 			default:
 				return nil, fmt.Errorf("once overlay %q: abi kind %q is outside the known set", overlay.Name, kind)
 			}
@@ -95,6 +131,49 @@ func readShapeKeys(be *tir2.Backend, overlay, entity string) ([]string, error) {
 		return keys, nil
 	}
 	return nil, fmt.Errorf("once overlay %q: abi.read_shape names entity %s, which the backend TIR does not declare", overlay, entity)
+}
+
+// serviceSignatureEntries extracts the contract signature of the named
+// service (or every declared service when name is "*"). A name the TIR does
+// not declare is an error, never an empty extraction — a silently empty
+// ABI would make every golden comparison pass.
+func serviceSignatureEntries(be *tir2.Backend, overlay, name string) ([]OnceAbiEntry, error) {
+	byName := map[string]*tir2.Service{}
+	for i := range be.Services {
+		byName[be.Services[i].Name] = &be.Services[i]
+	}
+	names := []string{name}
+	if name == "*" {
+		names = make([]string, 0, len(be.Services))
+		for i := range be.Services {
+			names = append(names, be.Services[i].Name)
+		}
+		sort.Strings(names)
+	}
+	var entries []OnceAbiEntry
+	for _, n := range names {
+		svc, ok := byName[n]
+		if !ok {
+			return nil, fmt.Errorf("once overlay %q: abi.%s names service %s, which the backend TIR does not declare", overlay, AbiServiceSignature, n)
+		}
+		sig := &ServiceSignature{Method: "execute", Returns: "array"}
+		for _, p := range svc.Inputs {
+			sig.Params = append(sig.Params, ServiceSignatureParam{
+				Name: p.Name, Type: p.Type, Required: p.Required,
+			})
+		}
+		for _, e := range svc.Errors {
+			sig.Errors = append(sig.Errors, e.Code)
+		}
+		sort.Strings(sig.Errors)
+		entries = append(entries, OnceAbiEntry{
+			Overlay:   overlay,
+			Kind:      AbiServiceSignature,
+			Service:   n,
+			Signature: sig,
+		})
+	}
+	return entries, nil
 }
 
 func readShapeKeysOf(shape tir2.ReadShape, overlay, entity string) ([]string, error) {

@@ -9,9 +9,10 @@ version: 1
 # `optional` overlays are skipped when the template renders nothing for the
 # current context (the current-subject pair only render when some endpoint
 # carries an object/action policy). `once` marks output the compiler seeds
-# and then never rewrites; nothing declares it yet — the first real once file
-# is S5's Laravel service implementation, and the v2 pipeline exercises the
-# mechanism with a fixture target in internal/render/v2's tests.
+# and then never rewrites (S2b): the service implementation below is the
+# first real once declaration — the developer's bytes win from the second
+# build on (S5-B, RFC-0019 §5), and its `abi` locks the contract signature
+# so a contract change is a build-visible break, not a silent stranding.
 #
 # The fragment tables below are this target's closed sets: a declared type,
 # constraint kind or action absent from its table fails the build.
@@ -22,6 +23,12 @@ overlays:
   - {name: routes,                 template: scc_api.php.jet,                   scope: app,    slot: routes}
   - {name: current_subject,        template: current_subject.php.jet,           scope: app,    slot: current_subject,        optional: true}
   - {name: laravel_current_subject, template: laravel_current_subject.php.jet, scope: app,    slot: laravel_current_subject, optional: true}
+  - {name: service_provider,       template: service_provider.php.jet,          scope: app,    slot: service_provider}
+
+  # --- service scope (S5-B): one contract + one once implementation per
+  # declared service ---
+  - {name: service_contract, template: service_contract.php.jet, scope: service, slot: service_contract}
+  - {name: service_impl,     template: service_impl.php.jet,     scope: service, slot: service_impl, once: true, abi: {service_signature: "*"}}
 
   # --- entity scope ---
   - {name: migration,          template: migration.php.jet,           scope: entity, slot: migration}

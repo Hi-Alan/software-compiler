@@ -164,6 +164,26 @@ func TestCapabilitiesRejectsReferenceParamWithoutTarget(t *testing.T) {
 	}
 }
 
+func TestCapabilitiesRejectsBadParamName(t *testing.T) {
+	// Param names are spelled into target method signatures; a free-form
+	// string would be an injection surface (CAP-019's shape clause).
+	doc := validCapabilitiesDoc()
+	doc.Capabilities[0].Inputs[0].Name = "Bad Name"
+	codes := codesOf(t, doc)
+	if !containsCode(codes, "CAP-019") {
+		t.Fatalf("CAP-019 not raised; got %v", codes)
+	}
+}
+
+func TestCapabilitiesRejectsBadErrorCodeShape(t *testing.T) {
+	doc := validCapabilitiesDoc()
+	doc.Capabilities[0].Errors[0].Code = "erp-unavailable"
+	codes := codesOf(t, doc)
+	if !containsCode(codes, "CAP-019") {
+		t.Fatalf("CAP-019 not raised; got %v", codes)
+	}
+}
+
 func codesOf(t *testing.T, doc *Document) []string {
 	t.Helper()
 	diags := ValidateDiagnostics(doc)

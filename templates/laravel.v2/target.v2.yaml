@@ -147,6 +147,12 @@ paths:
   routes: "routes/scc_api.php"
   current_subject: "app/Contracts/CurrentSubject.php"
   laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"
+  # Declared Service slots (S5-B, RFC-0019 §5). The contract is regenerated
+  # every build; the implementation is once (the registry's service_impl
+  # overlay), and the developer's bytes win from the second build on.
+  service_contract: "app/Services/Generated/{{ .Class }}Contract.php"
+  service_impl: "app/Services/{{ .Class }}.php"
+  service_provider: "app/Providers/SccServiceProvider.php"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #
@@ -178,6 +184,48 @@ verify:
       - run: touch database/database.sqlite
       - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate --force
       - run: php artisan route:list --json
+  # Declared Service contract integrity (S5-B, RFC-0019 §5/§8): every once
+  # implementation must implement the full generated contract — a contract
+  # that gained a method or parameter leaves the hand-written class behind,
+  # and this static check is what makes that visible ("unimplemented
+  # method"). Samples that declare no services have no contract directory;
+  # the guard short-circuits there.
+  - name: service_contracts
+    image: scc-acceptance-php:8.4
+    required: true
+    steps:
+      - run: |
+          if [ -d app/Services/Generated ]; then
+            php -r '
+            $contracts = glob("app/Services/Generated/*Contract.php");
+            $failed = 0;
+            foreach ($contracts as $file) {
+                require $file;
+                $base = basename($file, ".php");
+                $interface = new ReflectionClass("App\\Services\\Generated\\" . $base);
+                $implName = substr($base, 0, -strlen("Contract"));
+                $implPath = "app/Services/" . $implName . ".php";
+                if (!file_exists($implPath)) {
+                    echo "unimplemented: no implementation file for {$base}\n";
+                    $failed++;
+                    continue;
+                }
+                require $implPath;
+                $impl = new ReflectionClass("App\\Services\\" . $implName);
+                foreach ($interface->getMethods() as $m) {
+                    if (!$impl->hasMethod($m->getName())) {
+                        echo "unimplemented method: {$implName}::{$m->getName()} (contract {$base})\n";
+                        $failed++;
+                    }
+                }
+            }
+            if ($failed > 0) {
+                echo "{$failed} contract violation(s)\n";
+                exit(1);
+            }
+            echo "service contracts: all implementations complete\n";
+            '
+          fi
 
 # --- T2 runtime (T12a) --------------------------------------------------------
 #

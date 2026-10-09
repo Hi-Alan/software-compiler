@@ -9,8 +9,8 @@ import (
 
 	jet "github.com/CloudyKit/jet/v6"
 
-	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
 
@@ -86,6 +86,13 @@ func (r *Renderer) RenderBackend(be *tir2.Backend, w *Writer) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The service contexts (S5-B): one per declared service, plus the
+	// app-scope binding list the provider overlay spells.
+	serviceCtxs, err := buildServiceContexts(r, be)
+	if err != nil {
+		return nil, err
+	}
+	appCtx.Services = serviceViews(serviceCtxs)
 
 	res := &Result{}
 	for _, ov := range r.Registry.Overlays {
@@ -96,6 +103,12 @@ func (r *Renderer) RenderBackend(be *tir2.Backend, w *Writer) (*Result, error) {
 			}
 		case ScopeEntity:
 			for _, ctx := range entityCtxs {
+				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
+					return nil, err
+				}
+			}
+		case ScopeService:
+			for _, ctx := range serviceCtxs {
 				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
 					return nil, err
 				}
@@ -166,6 +179,10 @@ func (r *Renderer) OnceOutputs(be *tir2.Backend) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	serviceCtxs, err := buildServiceContexts(r, be)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	for _, ov := range once {
 		switch ov.Scope {
@@ -177,6 +194,14 @@ func (r *Renderer) OnceOutputs(be *tir2.Backend) ([]string, error) {
 			out = append(out, rel)
 		case ScopeEntity:
 			for _, ctx := range entityCtxs {
+				rel, err := r.Target.Slot(ov.Slot, ctx)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, rel)
+			}
+		case ScopeService:
+			for _, ctx := range serviceCtxs {
 				rel, err := r.Target.Slot(ov.Slot, ctx)
 				if err != nil {
 					return nil, err

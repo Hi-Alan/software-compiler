@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Services\Generated;
+
+/**
+ * Contract for the declared service '{{ .Name }}'.
+ *
+ * Compiler-owned: this file is rewritten on every build. Do not edit it —
+ * the interface is the portable contract declared in the Business IR, and
+ * any hand edit is overwritten (and would silently strand the implementation).
+ *
+ * Implement this contract in app/Services/{{ .Class }}.php (created once;
+ * that file is yours and the compiler never rewrites it). The application
+ * container binds the contract to your implementation in
+ * App\Providers\SccServiceProvider.
+ */
+interface {{ .Class }}Contract
+{
+    /**
+     * Execute the '{{ .Name }}' service.
+     *
+{{- if .Params }}
+     * Parameters (declared in the Business IR, in declaration order):
+     *
+{{- range .Params }}
+     *  - ${{ .PHPName }} ({{ .PHPType }}{{ if .Nullable }}, optional{{ end }})
+{{- end }}
+     *
+{{- end }}
+     * @return array<string, mixed>
+{{- if .Throws }}
+     *
+     * Declared failure surface:
+{{- range .Throws }}
+     *  - {{ .Code }}
+{{- end }}
+     *
+     * @throws \LogicException while the implementation is the seeded stub
+{{- end }}
+     */
+    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.PHPType }} ${{ p.PHPName }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array;
+}

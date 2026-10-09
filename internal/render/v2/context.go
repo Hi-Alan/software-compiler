@@ -40,6 +40,9 @@ type AppContext struct {
 	// stats endpoint and one route per breakdown region, in backend
 	// reporting order.
 	ReportingRoutes []ReportingRouteView
+	// Services are the declared services' binding facts (S5-B): the
+	// ServiceProvider spells one bind per entry.
+	Services []ServiceView
 }
 
 // RouteView is one resource route for the routes overlay.

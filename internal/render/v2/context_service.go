@@ -1,0 +1,114 @@
+package v2
+
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// This file builds the service render views (S5-B, RFC-0019 §5): one
+// context per declared service for the service-scope overlays, plus the
+// app-scope fact list the ServiceProvider binds. Like every context builder
+// it is generic — it names no target and no language; the PHP parameter
+// spellings resolve through the target's language.types vocabulary, and a
+// type the target cannot spell fails the build (never renders empty).
+
+// ServiceView is one service prepared for rendering.
+type ServiceView struct {
+	// Name is the declared identifier; Class is its PascalCase spelling
+	// (sync_erp_order → SyncErpOrder) — the mechanical identifier mapping
+	// the pascal rule applies to pattern-validated names.
+	Name  string
+	Class string
+	// ContractClass is the generated interface's class name, always
+	// Class + "Contract".
+	ContractClass string
+}
+
+// ServiceContext is the context for service-scoped overlays: one declared
+// service with its contract facts.
+type ServiceContext struct {
+	App tir2.App
+	// ServiceView carries the name/class spellings (the slot path templates
+	// read .Class).
+	ServiceView
+	Service tir2.Service
+	// Params are the execute() parameters in declaration order, spelled
+	// against the target's language vocabulary.
+	Params []ServiceParamView
+	// Throws are the declared error codes for the contract's @throws block.
+	Throws []ServiceThrowView
+}
+
+// ServiceParamView is one typed parameter of the contract method.
+type ServiceParamView struct {
+	// PHPName is the declared parameter name (pattern-validated
+	// snake_case); PHPType is the language spelling of the declared type.
+	PHPName string
+	PHPType string
+	// Nullable marks an optional parameter: the contract spells it
+	// nullable with a null default, so a caller may omit it.
+	Nullable bool
+}
+
+// ServiceThrowView is one declared error code in the contract's failure
+// surface.
+type ServiceThrowView struct {
+	Code string
+}
+
+// buildServiceContexts builds one context per declared service, in backend
+// IR order (the CapIR declaration order, which the lowering preserved).
+func buildServiceContexts(r *Renderer, be *tir2.Backend) ([]*ServiceContext, error) {
+	var out []*ServiceContext
+	for i := range be.Services {
+		svc := &be.Services[i]
+		ctx, err := buildServiceContext(r, be, svc)
+		if err != nil {
+			return nil, fmt.Errorf("service %s: %w", svc.Name, err)
+		}
+		out = append(out, ctx)
+	}
+	return out, nil
+}
+
+func buildServiceContext(r *Renderer, be *tir2.Backend, svc *tir2.Service) (*ServiceContext, error) {
+	class := pascalIdentifier(svc.Name)
+	ctx := &ServiceContext{
+		App: be.App,
+		ServiceView: ServiceView{
+			Name:          svc.Name,
+			Class:         class,
+			ContractClass: class + "Contract",
+		},
+		Service: *svc,
+	}
+	for _, p := range svc.Inputs {
+		spell, err := r.Target.TypeOf(p.Type)
+		if err != nil {
+			return nil, fmt.Errorf("input %s: %w", p.Name, err)
+		}
+		ctx.Params = append(ctx.Params, ServiceParamView{
+			PHPName:  p.Name,
+			PHPType:  spell,
+			Nullable: !p.Required,
+		})
+	}
+	for _, e := range svc.Errors {
+		ctx.Throws = append(ctx.Throws, ServiceThrowView{Code: e.Code})
+	}
+	return ctx, nil
+}
+
+// serviceViews is the app-scope fact list (the ServiceProvider's bindings),
+// derived from the same contexts the service-scope overlays render.
+func serviceViews(ctxs []*ServiceContext) []ServiceView {
+	if len(ctxs) == 0 {
+		return nil
+	}
+	out := make([]ServiceView, 0, len(ctxs))
+	for _, c := range ctxs {
+		out = append(out, c.ServiceView)
+	}
+	return out
+}
