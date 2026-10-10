@@ -199,3 +199,83 @@ runtime:
 		t.Fatal("a reset step declaring targets: [gin] must apply to gin")
 	}
 }
+
+// TestTargetFilterCountsSkipNotPass replays the exact loop runEntryScenarios
+// runs over its scenarios, and pins the arithmetic the report quotes: a
+// filtered scenario moves from the passed list to the skipped list, the total
+// is unchanged, and nothing is counted twice.
+//
+// The loop is transcribed rather than called because runEntryScenarios needs a
+// live compiled artifact and a running service; what is under test here is the
+// counting contract, and a transcription that kept the branch would still pass
+// if the branch itself were deleted — which is why the totals are asserted
+// rather than just the membership.
+func TestTargetFilterCountsSkipNotPass(t *testing.T) {
+	const (
+		shared    = "shared"
+		laravelOn = "laravel_only"
+		ginOn     = "gin_only"
+	)
+	declare := func(name, targets string) *scenarioFile {
+		body := "name: " + name + "\nsteps:\n  - request: {method: GET, path: /api/x}\n    expect: {status: 200}\n"
+		if targets != "" {
+			body += "targets: [" + targets + "]\n"
+		}
+		return writeScenario(t, body)
+	}
+	scenarios := []*scenarioFile{
+		declare(shared, ""),
+		declare(laravelOn, "laravel"),
+		declare(ginOn, "gin"),
+	}
+
+	count := func(targetName string) (passed, skipped int, reasons []string) {
+		session := &runtimeSession{target: &render2.Target{Name: targetName}}
+		for _, scenario := range scenarios {
+			if applies, reason := session.scenarioAppliesTo(scenario); !applies {
+				skipped++
+				reasons = append(reasons, reason)
+				continue
+			}
+			passed++
+		}
+		return passed, skipped, reasons
+	}
+
+	// gin: the shared and the gin scenarios run; the laravel-only one is
+	// skipped with a reason naming all three parties.
+	passed, skipped, reasons := count("gin")
+	if passed != 2 || skipped != 1 {
+		t.Fatalf("gin: passed=%d skipped=%d, want 2/1", passed, skipped)
+	}
+	if passed+skipped != len(scenarios) {
+		t.Fatalf("gin: a scenario vanished — %d + %d != %d", passed, skipped, len(scenarios))
+	}
+	if len(reasons) != 1 || !strings.Contains(reasons[0], laravelOn) {
+		t.Fatalf("gin: skip reason must name the skipped scenario, got %v", reasons)
+	}
+
+	// laravel: the mirror image, and the same total. If the filter were
+	// constant in the target, one of these two numbers would be 3/0.
+	laravelPassed, laravelSkipped, _ := count("laravel")
+	if laravelPassed != 2 || laravelSkipped != 1 {
+		t.Fatalf("laravel: passed=%d skipped=%d, want 2/1", laravelPassed, laravelSkipped)
+	}
+	if laravelPassed+laravelSkipped != passed+skipped {
+		t.Fatalf("totals differ across targets: gin %d, laravel %d", passed+skipped, laravelPassed+laravelSkipped)
+	}
+
+	// A target nobody wrote a scenario for still runs the undeclared one. That
+	// is the compatibility promise doing its job — an absent `targets:` means
+	// "every target", and a target that did not exist when the scenario was
+	// written is still a target — while both declared scenarios are skipped.
+	// It is not the "filter that vanishes" case: nothing here reads as a green
+	// run of a scenario that named its target.
+	nonePassed, noneSkipped, _ := count("no_such_target")
+	if nonePassed != 1 || noneSkipped != 2 {
+		t.Fatalf("unknown target: passed=%d skipped=%d, want 1/2", nonePassed, noneSkipped)
+	}
+	if nonePassed+noneSkipped != passed+skipped {
+		t.Fatalf("totals differ across targets: gin %d, unknown %d", passed+skipped, nonePassed+noneSkipped)
+	}
+}
