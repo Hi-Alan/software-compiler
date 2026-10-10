@@ -54,7 +54,7 @@ internal/render/v2/go.go:5:// lives in the target's own data (templates/gin.v2/)
 - **文件种类与路径**：`paths.*` 十个槽位。
 - **包名 / 目录布局**：`root: backend` + skeleton 结构。
 - **分页词汇**：`size_key=per_page`、`page_key=page`、`default_size=20`、`max_size=100`。
-- **SQL 方言**：`storage.column_types` / `aggregates` / `buckets`（`sqlite` 与 `mysql` 两套）。
+- **SQL 方言**：`storage.column_types` / `aggregates` / `buckets` / `key_cast`（`sqlite` 与 `mysql` 两套方言臂）。
 - **数值舍入**：`numeric.rounding: half_up`。
 
 ### 2.3 与 laravel v2 的对称性（逐项）
@@ -90,7 +90,7 @@ internal/render/v2/go.go:5:// lives in the target's own data (templates/gin.v2/)
 | 11 | L3 查询面 | **等价** | filter / sort / search 由 `scc/query.go` 白名单化，未声明键被忽略 |
 | 12 | L4 路由与键集 | **等价** | 键集来自 wire；`POST /api/contacts` 返回 `"customer":1` |
 | 13 | 字段授权裁剪 | **等价** | `ReadShape.AuthTrimmed` / `FieldAuthorizations` 经同一上下文裁剪 |
-| 14 | metrics / breakdown | **部分等价** | `stats` 与 `breakdowns/by_status` 实测窗口恒等（`last_week=1, this_week=2, recent_14_days=3, all_time=3, deal_total=50`）；`breakdowns/by_customer_level` 返回 500，见 §6.1 |
+| 14 | metrics / breakdown | **部分等价** | `stats` 与 `breakdowns/by_status` 实测窗口恒等（`last_week=1, this_week=2, recent_14_days=3, all_time=3, deal_total=50`）；`breakdowns/by_customer_level` 返回 500，见 §6.1。gin 已按新契约声明 `storage.key_cast` 两个方言臂（sqlite `CAST({expr} AS TEXT)` / mysql `CAST({expr} AS CHAR)`），等 composer 侧消费后该缺陷应在两个 target 上同时消失 |
 | 15 | service（once 实现） | **等价** | once + `service_signature` ABI，金标已生效（插垃圾即红） |
 | 16 | Action 端点 | **pending** | 见 §5.2 |
 

@@ -141,6 +141,20 @@ storage:
       sqlite: "strftime('%Y', {col})"
       mysql: "DATE_FORMAT({col}, '%Y')"
 
+  # --- reporting grouping-key cast ------------------------------------------
+  #
+  # "Read this grouping value back as text, NULL collapsing to the empty
+  # string" — the one dialect fact the reporting composer needs but does not
+  # own. The two engines do not agree on the type name (SQLite's TEXT affinity
+  # against MySQL's CHAR), so the choice is the target's and a missing arm
+  # fails the build instead of reusing the other dialect's spelling. {expr} is
+  # the grouped expression the composer hands over. This artifact's engine is
+  # SQLite, so only the sqlite arm is ever executed — the mysql arm is
+  # declared because the vocabulary is one closed set per concept.
+  key_cast:
+    sqlite: "CAST({expr} AS TEXT)"
+    mysql: "CAST({expr} AS CHAR)"
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present. The page key is declared here
