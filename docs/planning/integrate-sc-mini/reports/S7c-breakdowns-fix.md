@@ -392,3 +392,5 @@ gofmt -l <本批改动的 4 个 .go 文件>   （空）
 **提交**：`a398a54` `fix(reporting): breakdowns 范围谓词加关系前缀，SQL 类型名归 target 词汇表`（8 个文件，未使用 `git add -A`，提交前逐项 `git status --short` 确认）。
 
 `templates/gin.v2/target.v2.yaml` 的 `key_cast` 由另一个 agent 并行补过一份不带 `COALESCE` 的版本，经 `eda4699` 去重后保留了本批带 `COALESCE` 的那一份；本批提交因此不含该文件。
+
+选项 A（§7.4–§7.7）另提交为 `e2ca2ce` `fix(reporting): conformance 正例补产物断言，reporting.x6 登记 JOIN 形状缺陷`（4 个文件：正例 runner 一对产物断言 + `pipeline` 传递、reporting.x6 两条 positive_patch、本报告 §7.4–§7.7 与 §10）。两次提交均未使用 `git add -A`，提交前逐文件 `git diff` 核对，未夹带 T12b 正在改的 `actions.x6` 文件。
