@@ -127,10 +127,13 @@ func TestRenderReportingThroughLaravelV2(t *testing.T) {
 		"public function breakdownByMonth(): \\Illuminate\\Http\\JsonResponse",
 		// The agg vocabulary is the only SQL source: the count cell, the
 		// coerced sum, and the median's window-function whole-query form.
-		"SELECT COUNT(*) AS _v FROM tickets WHERE created_at >= ? AND created_at < ?",
-		"SELECT COALESCE(SUM(amount), 0) AS _v FROM tickets",
-		"ROW_NUMBER() OVER (ORDER BY amount)",
-		"status IN (?, ?)",
+		// Every column carries the relation that owns it — the composer's own
+		// invariant, which only bites when a dimension contributes a join
+		// but is stated everywhere so the same helper serves both shapes.
+		"SELECT COUNT(*) AS _v FROM tickets WHERE tickets.created_at >= ? AND tickets.created_at < ?",
+		"SELECT COALESCE(SUM(tickets.amount), 0) AS _v FROM tickets",
+		"ROW_NUMBER() OVER (ORDER BY tickets.amount)",
+		"tickets.status IN (?, ?)",
 		// The closed set zero-fills exactly the declared keys; the bucket
 		// region carries the driver switch.
 		"$declaredKeys === []",

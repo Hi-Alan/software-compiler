@@ -130,6 +130,14 @@ type StorageDesc struct {
 	// set on tir2.Breakdown.Bucket) to the per-dialect spelling of the
 	// bucketing expression. A bucket absent from the table fails the build.
 	Buckets map[string]DialectSpelling `yaml:"buckets,omitempty"`
+	// KeyCast maps "read this grouping value back as text, NULL collapsing
+	// to the empty string" onto the per-dialect spelling of the cast that
+	// does it. {expr} is the caller's placeholder for the grouped
+	// expression. The engines do not agree on the type name (SQLite's TEXT
+	// affinity against MySQL's CHAR), so the choice is the target's — a
+	// missing arm fails the build rather than reusing the other dialect's
+	// spelling.
+	KeyCast DialectSpelling `yaml:"key_cast,omitempty"`
 }
 
 // AggregateDesc is one aggregate's spelling. Most aggregates are plain
@@ -415,17 +423,33 @@ func (t *Target) BucketExpr(bucket, dialect string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("target %s declares no storage.buckets entry for %q", t.Name, bucket)
 	}
+	return t.dialectSpelling(fmt.Sprintf("storage.buckets entry %q", bucket), d, dialect)
+}
+
+// KeyCastExpr resolves how this engine reads a grouping value back as text
+// with NULL collapsed to the empty string — the reporting zero-fill contract
+// (tir2 reports the semantics; the type name is not portable, so the target
+// spells it). {expr} is the caller's placeholder for the grouped expression.
+// A missing dialect arm is a build failure: silently reusing the other
+// driver's spelling would make one declaration mean two casts.
+func (t *Target) KeyCastExpr(dialect string) (string, error) {
+	return t.dialectSpelling("storage.key_cast", t.Storage.KeyCast, dialect)
+}
+
+// dialectSpelling picks one arm of a per-driver vocabulary entry. The dialect
+// keys are the driver names both reporting tables use.
+func (t *Target) dialectSpelling(what string, spelling DialectSpelling, dialect string) (string, error) {
 	var v string
 	switch dialect {
 	case "sqlite":
-		v = d.SQLite
+		v = spelling.SQLite
 	case "mysql":
-		v = d.MySQL
+		v = spelling.MySQL
 	default:
 		return "", fmt.Errorf("target %s: storage dialect %q is outside the known set (sqlite|mysql)", t.Name, dialect)
 	}
 	if v == "" {
-		return "", fmt.Errorf("target %s declares no %s spelling for storage.buckets entry %q", t.Name, dialect, bucket)
+		return "", fmt.Errorf("target %s declares no %s spelling for %s", t.Name, dialect, what)
 	}
 	return v, nil
 }

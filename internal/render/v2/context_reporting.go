@@ -180,7 +180,7 @@ func buildReportingView(r *Renderer, rep *tir2.EntityReporting) (*ReportingView,
 	// generated queries and the response keys walk the same matrix.
 	for _, rng := range rep.Ranges {
 		for _, m := range rep.Metrics {
-			where := reportingWhereParts(m.DateColumn, rng, m.Filter)
+			where := reportingWhereParts(rep.Table, m.DateColumn, rng, m.Filter)
 			sql, err := reportingStatsSQL(r.Target, rep.Table, m, where)
 			if err != nil {
 				return nil, fmt.Errorf("metric %s range %s: %w", m.Name, rng.Name, err)
@@ -229,19 +229,39 @@ func abs(v int) int {
 	return v
 }
 
+// reportingColumn writes one column reference the way a multi-relation FROM
+// clause demands: prefixed with the relation that owns it.
+//
+// This is the whole reason the composition lives here rather than in the
+// template. A bare name is unambiguous only while the FROM clause has exactly
+// one relation, and whether it does is decided by the *dimension*: the
+// moment a via chain contributes a LEFT JOIN, every table in scope carries
+// the managed timestamps (created_at/updated_at) and any shared column name,
+// so `WHERE created_at >= ?` names two columns and the engine rejects the
+// query at request time — a 500 from a compile that reported nothing. The
+// composer knows every relation it put in its own FROM clause, so it writes
+// the owner on every reference and no caller has to remember which shape it
+// asked for.
+func reportingColumn(relation, column string) string {
+	return relation + "." + column
+}
+
 // reportingWhereParts composes one cell's predicate list: the half-open
 // window (the unbounded side contributes none), then the measure's declared
 // scope. The ORDER is the placeholder contract: window values bind first.
-func reportingWhereParts(dateColumn string, rng tir2.Range, filters []tir2.MetricFilter) []string {
+//
+// relation is the table the window column and every scope column belong to
+// — always the metric's own host table.
+func reportingWhereParts(relation string, dateColumn string, rng tir2.Range, filters []tir2.MetricFilter) []string {
 	var parts []string
 	if rng.From.Anchor != "" {
-		parts = append(parts, dateColumn+" >= ?")
+		parts = append(parts, reportingColumn(relation, dateColumn)+" >= ?")
 	}
 	if rng.To.Anchor != "" {
-		parts = append(parts, dateColumn+" < ?")
+		parts = append(parts, reportingColumn(relation, dateColumn)+" < ?")
 	}
 	for _, f := range filters {
-		parts = append(parts, reportingFilterSQL(f))
+		parts = append(parts, reportingFilterSQL(f, relation))
 	}
 	return parts
 }
@@ -249,9 +269,10 @@ func reportingWhereParts(dateColumn string, rng tir2.Range, filters []tir2.Metri
 // reportingFilterSQL spells one scope predicate. The column and type were
 // resolved at lowering time; what remains is the op→SQL skeleton, bound —
 // never inlined (the sc-mini filter_sql rule, minus its inline binder, which
-// no v2 consumer needs).
-func reportingFilterSQL(f tir2.MetricFilter) string {
-	col := f.Column
+// no v2 consumer needs). The column carries the relation that owns it
+// (reportingColumn) because the composed query may join.
+func reportingFilterSQL(f tir2.MetricFilter, relation string) string {
+	col := reportingColumn(relation, f.Column)
 	switch f.Op {
 	case "equals":
 		return col + " = ?"
@@ -342,7 +363,7 @@ func reportingStatsSQL(t *Target, table string, m tir2.Metric, where []string) (
 		whereClause = " WHERE " + strings.Join(where, " AND ")
 	}
 	if expr, err := t.AggregateExpr(m.Agg); err == nil {
-		expr = strings.ReplaceAll(expr, "{column}", m.Column)
+		expr = strings.ReplaceAll(expr, "{column}", reportingColumn(table, m.Column))
 		return "SELECT " + expr + " AS _v FROM " + table + whereClause, nil
 	}
 	q, err := t.AggregateQuery(m.Agg)
@@ -355,7 +376,7 @@ func reportingStatsSQL(t *Target, table string, m tir2.Metric, where []string) (
 	if whereJoined == "" {
 		whereJoined = "1=1"
 	}
-	q = strings.ReplaceAll(q, "{column}", m.Column)
+	q = strings.ReplaceAll(q, "{column}", reportingColumn(table, m.Column))
 	q = strings.ReplaceAll(q, "{table}", table)
 	q = strings.ReplaceAll(q, "{where}", whereJoined)
 	return q, nil
@@ -385,11 +406,23 @@ func reportingBreakdownView(r *Renderer, rep *tir2.EntityReporting, bd tir2.Brea
 	if err != nil {
 		return nil, fmt.Errorf("aggregate %q cannot serve a breakdown: %w", bd.Metric.Agg, err)
 	}
-	agg = strings.ReplaceAll(agg, "{column}", bd.Metric.Column)
+	// The measure reads the host table, never the joined ones: a via hop is
+	// grain-preserving, so every row it matches still counts one host row.
+	agg = strings.ReplaceAll(agg, "{column}", reportingColumn(rep.Table, bd.Metric.Column))
 
 	from := rep.Table
 	for _, j := range bd.Joins {
 		from += " LEFT JOIN " + j.Table + " AS " + j.Alias + " ON " + j.On
+	}
+
+	// The grouping expression's owner: a via chain lowers its terminal
+	// column already qualified with the last join's alias (tir2's contract,
+	// see lowerViaChain), and it is the only shape that reaches here with
+	// joins; a plain or bucketed dimension groups a column of the metric's
+	// own table. Either way the composed query names one owner per column.
+	groupColumn := reportingColumn(rep.Table, bd.GroupColumn)
+	if len(bd.Joins) > 0 {
+		groupColumn = bd.GroupColumn
 	}
 
 	// The grouping expression: a bucketed temporal column spells per driver
@@ -404,26 +437,35 @@ func reportingBreakdownView(r *Renderer, rep *tir2.EntityReporting, bd tir2.Brea
 		if gexprMySQL, err = r.Target.BucketExpr(bd.Bucket, "mysql"); err != nil {
 			return nil, err
 		}
-		gexprSQLite = strings.ReplaceAll(gexprSQLite, "{col}", bd.GroupColumn)
-		gexprMySQL = strings.ReplaceAll(gexprMySQL, "{col}", bd.GroupColumn)
+		gexprSQLite = strings.ReplaceAll(gexprSQLite, "{col}", groupColumn)
+		gexprMySQL = strings.ReplaceAll(gexprMySQL, "{col}", groupColumn)
 	case bd.GroupType == "boolean":
-		gexprSQLite = "CASE WHEN " + bd.GroupColumn + " THEN 'true' ELSE 'false' END"
+		gexprSQLite = "CASE WHEN " + groupColumn + " THEN 'true' ELSE 'false' END"
 		gexprMySQL = gexprSQLite
 	default:
-		gexprSQLite = bd.GroupColumn
+		gexprSQLite = groupColumn
 		gexprMySQL = gexprSQLite
 	}
 
 	// The key is read back as text — the sc-mini zero-fill contract: a NULL
-	// group lands on the deterministic key "". CHAR is the portable CAST
-	// target: TEXT affinity on SQLite, the MySQL text cast — the one type
-	// name both engines spell the same.
-	kexprSQLite := "COALESCE(CAST(" + gexprSQLite + " AS CHAR), '')"
-	kexprMySQL := "COALESCE(CAST(" + gexprMySQL + " AS CHAR), '')"
+	// group lands on the deterministic key "". How that cast is spelled is
+	// the engine's own answer (SQLite's TEXT affinity, MySQL's CHAR), so the
+	// target declares it per dialect and its absence fails the build rather
+	// than defaulting to one driver's word for it.
+	keySQLite, err := r.Target.KeyCastExpr("sqlite")
+	if err != nil {
+		return nil, err
+	}
+	keyMySQL, err := r.Target.KeyCastExpr("mysql")
+	if err != nil {
+		return nil, err
+	}
+	kexprSQLite := strings.ReplaceAll(keySQLite, "{expr}", gexprSQLite)
+	kexprMySQL := strings.ReplaceAll(keyMySQL, "{expr}", gexprMySQL)
 	split := kexprSQLite != kexprMySQL
 
 	for _, rng := range rep.Ranges {
-		where := reportingWhereParts(bd.Metric.DateColumn, rng, bd.Metric.Filter)
+		where := reportingWhereParts(rep.Table, bd.Metric.DateColumn, rng, bd.Metric.Filter)
 		// The placeholder order rule: window values bind before scope values.
 		build := func(kexpr string) string {
 			sql := "SELECT " + kexpr + " AS _k, " + agg + " AS _v FROM " + from

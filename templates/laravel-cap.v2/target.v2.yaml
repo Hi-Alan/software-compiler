@@ -101,6 +101,17 @@ storage:
         FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
         _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1
 
+  # --- reporting grouping-key cast (S7c follow-up) --------------------------
+  #
+  # How *this* engine reads a grouping value back as text, with NULL landing
+  # on the deterministic "" key the zero-fill contract promises. {expr} is the
+  # grouped expression; the dialects are the PDO driver names. Each arm spells
+  # the cast its own engine names (SQLite's TEXT affinity, MySQL's CHAR), and
+  # a missing arm fails the build rather than borrowing the other's spelling.
+  key_cast:
+    sqlite: "COALESCE(CAST({expr} AS TEXT), '')"
+    mysql: "COALESCE(CAST({expr} AS CHAR), '')"
+
   # --- reporting bucket vocabulary -------------------------------------------
   #
   # How *this* engine spells a declared time-bucket granularity ({col} is the
