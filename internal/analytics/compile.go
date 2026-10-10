@@ -116,16 +116,19 @@ func Compile(doc *Document, snap *Snapshot, subject string) *CompileResult {
 		return result
 	}
 
+	// Validation first: a declaration that cannot be projected must not reach
+	// the lowering, because the lowering would have to invent a meaning for it.
+	// Authorization runs alongside rather than after, since a query naming an
+	// unreadable field is an error even when every value it names is legal.
+	result.Diagnostics = append(result.Diagnostics, Validate(doc, snap)...)
+
 	for i := range doc.Queries {
 		q := &doc.Queries[i]
 		ent, ok := snap.Entity(q.Entity)
 		if !ok {
-			// An undeclared entity is a refusal, not a diagnostic yet. The code
-			// upstream for it (PRES-034) is not registered in
-			// internal/diagnostic, and writing the literal would turn the
-			// repository's code-registry lockstep test red for every other
-			// package — so the refusal travels as data and Failed() reports it.
-			// TODO(S7a-2): raise PRES-034 once the code is registered.
+			// Validate already reported the undeclared entity as PRES-034;
+			// recording it as a rejection too is what lets the CLI print the
+			// refusal with the same wording the validator used.
 			r := Rejection{
 				Entity: q.Entity,
 				Field:  q.ID,
@@ -229,9 +232,19 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 
 	for i := range q.Dimensions {
 		d := &q.Dimensions[i]
-		if d.Field != "" && !isAllowed(allowed, d.Field) {
-			rejections = append(rejections, rejectField(snap, ent.Name, d.Field, subject,
-				fmt.Sprintf("dimension %s groups %s.%s", d.ResultName(), ent.Name, d.Field)))
+		if d.Field == "" {
+			continue
+		}
+		// A via dimension's grouping field lives on the entity the chain lands
+		// on, not on the query entity — checking it against the query entity's
+		// allowed set would refuse a legitimate query whenever the chain
+		// actually worked, because the field is by construction absent from the
+		// entity the query started on.
+		host := dimensionHost(ent, snap, *d)
+		hostAllowed, _ := snap.QueryableFields(host, subject)
+		if !isAllowed(hostAllowed, d.Field) {
+			rejections = append(rejections, rejectField(snap, host, d.Field, subject,
+				fmt.Sprintf("dimension %s groups %s.%s", d.ResultName(), host, d.Field)))
 			continue
 		}
 		out.Keys = append(out.Keys, d.ResultName())
@@ -241,6 +254,26 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	// It is the auditable form of "authorization was applied".
 	out.Fields = grantsFor(ent, allowed, q, subject)
 	return out, rejections
+}
+
+// dimensionHost walks a via chain to the entity that owns the grouping field.
+// It returns the query entity when the chain does not resolve — Validate has
+// already reported the broken chain as a diagnostic, and the lowering must not
+// invent a second (differently-worded) diagnosis for the same mistake.
+func dimensionHost(ent *EntityView, snap *Snapshot, d Dimension) string {
+	cur := ent.Name
+	for _, hop := range d.Via {
+		next, ok := snap.Entity(cur)
+		if !ok {
+			return ent.Name
+		}
+		f, ok := next.Field(hop)
+		if !ok || f.Target == "" {
+			return ent.Name
+		}
+		cur = f.Target
+	}
+	return cur
 }
 
 // isAllowed reports whether the authorization pass admitted a field.
@@ -266,9 +299,16 @@ func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject 
 		}
 	}
 	for i := range q.Dimensions {
-		if q.Dimensions[i].Field != "" {
-			consumed[q.Dimensions[i].Field] = true
+		// A via dimension's field belongs to the chain's target entity, so it
+		// is consumed on THAT entity's grant list — recording it here would
+		// look for it on the query entity, where it does not exist.
+		if q.Dimensions[i].Field == "" {
+			continue
 		}
+		if len(q.Dimensions[i].Via) > 0 {
+			continue
+		}
+		consumed[q.Dimensions[i].Field] = true
 	}
 	if q.DateField != "" {
 		consumed[q.DateField] = true

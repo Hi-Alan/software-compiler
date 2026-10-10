@@ -1,0 +1,65 @@
+version: "0.1"
+app: analytics_x6
+
+# The base sample compiles clean under the analysis track. Every negative case
+# in manifest.yaml diverges exactly one declaration from this file.
+#
+# No query declares date_field or a bucket dimension: BIR 0.3 has no
+# declarable temporal field (internal/bir/validate.go:14 — see S4-B §6.4), so
+# those shapes are unreachable from a real BIR. The window anchors on the
+# system-injected created_at, which every query uses implicitly.
+
+queries:
+  - id: visits_by_status
+    label: 按状态分组
+    entity: Visit
+    window: { period: month }
+    dimensions:
+      - { field: status }
+    measures:
+      - { name: visit_count, agg: count }
+    order: key_asc
+
+  # A scoped aggregate: sum over a numeric field, filtered to one enum value.
+  # The filter vocabulary is the reporting metric.filter subset.
+  - id: scoped_total
+    label: 已完成金额
+    entity: Visit
+    window: { period: month }
+    measures:
+      - name: total
+        agg: sum
+        field: amount
+        filter: [{ field: status, op: one_of, values: [done] }]
+    order: value_desc
+    limit: 10
+
+  # A via dimension: Visit → customer (one reference hop) → level (a grouping
+  # key on the landed entity). One hop, inside the depth cap.
+  - id: visits_by_customer_level
+    label: 按客户等级
+    entity: Visit
+    window: { period: month }
+    dimensions:
+      - { via: [customer], field: level }
+    measures:
+      - { name: visit_count, agg: count }
+
+  # Grouping on a boolean: the other own-entity grouping mode.
+  - id: visits_by_priority
+    label: 按重点拜访
+    entity: Visit
+    window: { period: month }
+    dimensions:
+      - { field: is_priority }
+    measures:
+      - { name: visit_count, agg: count }
+
+  # Distinct counting over a reference, and avg over a numeric field.
+  - id: customer_stats
+    label: 客户统计
+    entity: Visit
+    window: { period: month }
+    measures:
+      - { name: customers, agg: count_distinct, field: customer }
+      - { name: average, agg: avg, field: amount }

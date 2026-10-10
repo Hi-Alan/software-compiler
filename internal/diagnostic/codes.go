@@ -226,6 +226,11 @@ var codeTable = []CodeDef{
 	{Code: "PROC-002", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "pass pipeline configuration is invalid", Status: StatusActive},
 	{Code: "PROC-003", Severity: SeverityWarning, Namespace: NamespaceProcessing, Meaning: "Normalize filled in a default value (informative)", Status: StatusActive},
 	{Code: "PROC-004", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input serialization is invalid, has unknown fields, or has multiple YAML documents", Status: StatusActive},
+	// PROC-005: a required input file is missing or unreadable (S2a mapping of
+	// sc-mini's SCM-003). Kept distinct from PROC-004 because an unreadable
+	// file says nothing about the author's YAML — folding the two together
+	// would blame the spec for an environment fault.
+	{Code: "PROC-005", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "a required input file is missing or cannot be read", Status: StatusActive},
 
 	// ---- Presentation and projection -------------------------------------
 	// Source: internal/presentation/spec.go, internal/projection/projection.go,
@@ -237,6 +242,66 @@ var codeTable = []CodeDef{
 	{Code: "PRES-PROJ-002", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a field consumed by the presentation does not exist on the target", Status: StatusActive},
 	{Code: "PRES-PROJ-003", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "include relation cycle detected in the include graph", Status: StatusActive},
 	{Code: "PRES-PROJ-004", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "include depth exceeds the permitted maximum", Status: StatusActive},
+
+	// ---- Analysis track (S7a) ------------------------------------------
+	// Source: internal/analytics/, docs/planning/integrate-sc-mini/
+	// code-mapping.md §4.12. These numbers were pre-registered by S2a with the
+	// disposition "映射" — the segment is kept and only the landing is done
+	// here, so the mapping table and this registry must each name every one of
+	// them exactly once (TestAnalysisCodesMatchMappingTable). PRES-067 is absent
+	// from that allocation, so no number is claimed for it here.
+	//
+	// One block, one allocation. An earlier draft split these across two blocks
+	// in this file; that is drift bait — a reader landing on either half cannot
+	// tell the family is one family, and a code added to the "wrong" half looks
+	// deliberate. Every number in §4.12's S7a set is here.
+	//
+	// Status follows the registry's own definition (codes.go header):
+	// StatusActive = the code is raised somewhere; StatusReserved = the number
+	// is allocated and its meaning is fixed, but nothing raises it yet. So a
+	// code is Active exactly when a raising call site exists, and
+	// TestActiveAnalysisCodesHaveARaisingSite enforces the Reserved half by
+	// scanning the tree. That test is what keeps this block honest: flipping a
+	// Reserved code to Active with no raiser, or leaving a raised code
+	// Reserved, is the Status-vs-consumer drift the S4-B report recorded for
+	// PAT-RPT-028.
+	{Code: "PRES-033", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis query id, measure name, or dimension name is illegal or duplicated", Status: StatusActive},
+	{Code: "PRES-034", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis query.entity is not a declared entity", Status: StatusActive},
+	{Code: "PRES-035", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis dimension or measure field does not resolve on the query entity", Status: StatusActive},
+	{Code: "PRES-036", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis agg is outside the closed set or illegal for the field type", Status: StatusActive},
+	{Code: "PRES-037", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure filter op/predicate is invalid", Status: StatusActive},
+	{Code: "PRES-038", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis window combination is illegal (period all with offset, or rolling with offset)", Status: StatusActive},
+	{Code: "PRES-039", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis date_field does not resolve to a date/datetime field", Status: StatusActive},
+	{Code: "PRES-040", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis order key is not in the result columns, or limit < 1", Status: StatusReserved},
+	{Code: "PRES-041", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis spec declares no queries", Status: StatusActive},
+	{Code: "PRES-042", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis via is not a resolvable reference field on the query entity", Status: StatusActive},
+	{Code: "PRES-043", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis via target field does not resolve or is not groupable", Status: StatusActive},
+	{Code: "PRES-044", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis bucket is invalid or used on a non-temporal field", Status: StatusActive},
+	{Code: "PRES-045", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis bucket requires a bounded window", Status: StatusActive},
+	{Code: "PRES-046", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis compare or dimension combination is illegal", Status: StatusActive},
+	{Code: "PRES-047", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis via chain declares more hops than the depth cap allows", Status: StatusActive},
+	{Code: "PRES-061", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis requires correlate fields do not match", Status: StatusActive},
+	{Code: "PRES-062", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis requires date_field is not temporal", Status: StatusActive},
+	{Code: "PRES-063", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis requires window is illegal or needs a bounded query window", Status: StatusActive},
+	{Code: "PRES-064", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure per is illegal for this query shape", Status: StatusActive},
+	{Code: "PRES-065", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis requires link is illegal or conflicts with window inherit", Status: StatusActive},
+	{Code: "PRES-066", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure duration is illegal", Status: StatusReserved},
+	{Code: "PRES-068", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure duration conflicts with per or filter", Status: StatusReserved},
+	{Code: "PRES-069", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analytics publish query is missing, duplicate, generated, or not in contract", Status: StatusReserved},
+	// WIRE-014: an analysis query consumes a write_only / sensitive field, or a
+	// field the current subject may not read. Registered under WIRE per the
+	// S2a mapping of sc-mini's PRES-WIRE-001 row (that row's parent code is
+	// this one), which puts the "consumes a hidden field" family in the wire
+	// segment.
+	//
+	// Reserved, and that is a deliberate statement rather than an omission: the
+	// S7a-1 authorization gate reports a refusal as structured data
+	// (analytics.Rejection, surfaced by CompileResult.Failed) and not as a
+	// diagnostic, so nothing raises this code yet. S7a-2 wires the refusal to
+	// the catalog/run surfaces and flips it to Active. Keeping the reservation
+	// already in the table is what lets that flip be one line instead of a
+	// new number negotiation.
+	{Code: "WIRE-014", Severity: SeverityError, Namespace: NamespaceWire, Meaning: "an analysis query consumes a write_only, sensitive, or subject-unreadable field (upstream sc-mini hidden-field consumption refusal)", Status: StatusReserved},
 
 	// PRES-PROJ-005 and PRES-PROJ-006 are both already spoken for:
 	// reporting claims 005 for "aggregate on an undeclared metric" and the

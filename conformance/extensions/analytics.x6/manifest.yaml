@@ -1,0 +1,359 @@
+version: "0.2"
+extension: analytics.x6
+
+# The analysis track's diagnostic closed set (S7a-1).
+#
+# The base sample compiles clean under the analysis track; each case below
+# diverges exactly one declaration and expects one pinned code. The runner is
+# conformance/analytics.go (RunAnalyticsNegativeCases) — a separate entry point
+# from RunNegativePatchCases, because compile.Run does not read analysis.yaml
+# and routing this through the shared runner would have moved baselines this
+# batch cannot attribute.
+#
+# Codes map from sc-mini's PRES-033..047 / 061..069 via
+# docs/planning/integrate-sc-mini/code-mapping.md §4.12 (disposition「映射」:
+# the number段 is kept, only the landing is done here). PRES-067 is absent from
+# that allocation and no case claims it.
+#
+# NOT COVERED HERE, and why — each is a code this batch cannot exercise from a
+# real BIR input, not a case skipped for convenience:
+#   PRES-039 / PRES-044 / PRES-045 need a declarable date or datetime field and
+#   BIR 0.3's allowedFieldTypes has neither (internal/bir/validate.go:14; the
+#   same gap S4-B §6.4 recorded for reporting's bucket). Covered by
+#   internal/analytics unit tests over hand-built snapshots.
+#   PRES-033 (id/measure/dimension name) and PRES-040 (order/limit): the base
+#   declares well-formed names; renaming them is not a diagnosis a fixture
+#   should assert.
+#   PRES-062/063/066/068/069 need requires-with-link, duration, or publish
+#   surfaces S7a-1 does not lower yet (S7a-2); a case would assert a code
+#   nothing raises.
+tests:
+  - id: an.034_unknown_entity
+    type: negative_patch
+    status: pass
+    description: query.entity names an entity the Business IR does not declare (sc-mini PRES-034).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/entity
+        value: NoSuchEntity
+    expect_codes: [PRES-034]
+
+  - id: an.035_measure_field_unresolved
+    type: negative_patch
+    status: pass
+    description: measure names a field the query entity does not declare (sc-mini PRES-035).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/field
+        value: no_such_field
+    expect_codes: [PRES-035]
+
+  - id: an.035_dimension_not_groupable
+    type: negative_patch
+    status: pass
+    description: a dimension groups a reference field; without via or bucket only enum and boolean give a declared closed set (sc-mini PRES-035).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/dimensions/0/field
+        value: customer
+    expect_codes: [PRES-035]
+
+  - id: an.036_agg_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: agg outside count|count_distinct|sum|avg|median|min|max — the reporting closed set, read through the shared accessor (sc-mini PRES-036).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/agg
+        value: median_distinct
+    expect_codes: [PRES-036]
+
+  - id: an.036_count_names_a_field
+    type: negative_patch
+    status: pass
+    description: agg count counts rows and must not name a field — the composition rule that travels with the shared agg set (sc-mini PRES-036).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/agg
+        value: count
+    expect_codes: [PRES-036]
+
+  - id: an.036_count_distinct_on_numeric
+    type: negative_patch
+    status: pass
+    description: count_distinct over an integer is not meaningful; distinct counting applies to reference or enum fields (sc-mini PRES-036).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/4/measures/0/agg
+        value: count_distinct
+      - file: analysis.yaml
+        op: replace
+        path: /queries/4/measures/0/field
+        value: amount
+    expect_codes: [PRES-036]
+
+  - id: an.036_avg_on_enum
+    type: negative_patch
+    status: pass
+    description: avg over an enum field; only numeric fields may be averaged (sc-mini PRES-036).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/4/measures/1/field
+        value: status
+    expect_codes: [PRES-036]
+
+  - id: an.037_filter_op_outside_subset
+    type: negative_patch
+    status: pass
+    description: measure.filter op outside the reporting metric.filter subset; ref_is_sentinel is deliberately excluded (sc-mini PRES-037).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/filter/0/op
+        value: ref_is_sentinel
+    expect_codes: [PRES-037]
+
+  - id: an.037_filter_op_needs_values
+    type: negative_patch
+    status: pass
+    description: a comparison filter op with no values constrains nothing (sc-mini PRES-037).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/filter/0/values
+        value: []
+    expect_codes: [PRES-037]
+
+  - id: an.038_window_all_with_offset
+    type: negative_patch
+    status: pass
+    description: window declares an offset on period all; an unbounded window has no edge to shift (sc-mini PRES-038).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/window/period
+        value: all
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/window/offset
+        value: -1
+    expect_codes: [PRES-038]
+
+  - id: an.038_rolling_without_window_days
+    type: negative_patch
+    status: pass
+    description: a rolling window must declare a positive window_days (sc-mini PRES-038).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/window/kind
+        value: rolling
+    expect_codes: [PRES-038]
+
+  - id: an.038_period_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: period outside day|week|month|year|all — the reporting closed set (sc-mini PRES-038).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/window/period
+        value: quarter
+    expect_codes: [PRES-038]
+
+  - id: an.038_kind_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: range kind outside calendar|rolling (sc-mini PRES-038).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/window/kind
+        value: sliding
+    expect_codes: [PRES-038]
+
+  - id: an.042_via_hop_not_a_reference
+    type: negative_patch
+    status: pass
+    description: via hop names an enum field; every hop must be a parent-ward reference (sc-mini PRES-042).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/via
+        value: [status]
+    expect_codes: [PRES-042]
+
+  - id: an.042_via_hop_unresolved
+    type: negative_patch
+    status: pass
+    description: via hop names a field the entity does not declare (sc-mini PRES-042).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/via
+        value: [no_such_hop]
+    expect_codes: [PRES-042]
+
+  - id: an.043_via_target_field_unresolved
+    type: negative_patch
+    status: pass
+    description: via chain resolves but its target field does not exist on the landed entity (sc-mini PRES-043).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/field
+        value: no_such_field
+    expect_codes: [PRES-043]
+
+  - id: an.043_via_target_not_groupable
+    type: negative_patch
+    status: pass
+    description: the via target field is a numeric; it cannot serve as a grouping key (sc-mini PRES-043).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/field
+        value: amount
+    expect_codes: [PRES-043]
+
+  - id: an.046_via_and_bucket_combined
+    type: negative_patch
+    status: pass
+    description: a dimension declares both via and bucket; the grouping modes are mutually exclusive and picking one is the author's decision (sc-mini PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/2/dimensions/0/bucket
+        value: month
+    expect_codes: [PRES-046]
+
+  - id: an.046_compare_with_limit
+    type: negative_patch
+    status: pass
+    description: a baseline twin cannot be combined with a limit; the twin spans the full series, a limit truncates it (sc-mini PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/compare
+        value: { kind: previous }
+    expect_codes: [PRES-046]
+
+  - id: an.046_compare_year_ago_on_day
+    type: negative_patch
+    status: pass
+    description: year_ago is not defined for period day; it is defined for month or year (sc-mini PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/3/window/period
+        value: day
+      - file: analysis.yaml
+        op: add
+        path: /queries/3/compare
+        value: { kind: year_ago }
+    expect_codes: [PRES-046]
+
+  - id: an.046_compare_kind_outside_set
+    type: negative_patch
+    status: pass
+    description: compare kind outside previous|year_ago (sc-mini PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/compare
+        value: { kind: last_year }
+    expect_codes: [PRES-046]
+
+  - id: an.047_via_chain_too_deep
+    type: negative_patch
+    status: pass
+    description: a via chain longer than the shared depth cap; a chain that revisits an entity is a cycle and always exceeds it (sc-mini PRES-047).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/via
+        value: [customer, customer, customer, customer, customer]
+    expect_codes: [PRES-047]
+
+  - id: an.064_measure_per_wrong_agg
+    type: negative_patch
+    status: pass
+    description: measure.per is only defined for agg avg; on sum the per-entity averaging has no meaning (sc-mini PRES-064).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/measures/0/per
+        value: customer
+    expect_codes: [PRES-064]
+
+  - id: an.064_measure_per_with_dimension
+    type: negative_patch
+    status: pass
+    description: measure.per cannot be combined with a declared dimension; the grouping key and the per-key would disagree on grain (sc-mini PRES-064).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/4
+        value: { id: customer_stats, entity: Visit, window: { period: month }, dimensions: [{ field: status }], measures: [{ name: average, agg: avg, field: amount, per: customer }] }
+    expect_codes: [PRES-064]
+
+  - id: an.065_link_with_window_inherit
+    type: negative_patch
+    status: pass
+    description: a require carrying a row link cannot also inherit the query window; the link's own day span is the constraint (sc-mini PRES-065).
+    base: input
+    patches:
+      # correlate "customer" must resolve as a reference on BOTH sides: the query
+      # entity is Visit and the require entity is Visit, so the correlate names
+      # the same reference the query already walks. That keeps this case about
+      # the link/window conflict rather than about the correlate.
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/requires
+        value:
+          - { entity: Visit, correlate: customer, date_field: created_at, window: inherit, link: { kind: within_days_before_close, days: 30 } }
+    expect_codes: [PRES-065]
+
+  - id: an.061_correlate_not_a_reference_pair
+    type: negative_patch
+    status: pass
+    description: the correlate names an enum on the require side, so the EXISTS would correlate a different relationship than the author named (sc-mini PRES-061).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/requires
+        value:
+          - { entity: Visit, correlate: status, date_field: created_at, window: inherit }
+    expect_codes: [PRES-061]

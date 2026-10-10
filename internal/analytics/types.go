@@ -159,9 +159,15 @@ func (w RequireWindow) MarshalYAML() (any, error) {
 	return RequireWindowInherit, nil
 }
 
-// RequireInherit reports whether the require reuses the query window. A require
-// carrying a row link has no window to inherit — the link's own day span is the
-// constraint — so it reports false rather than claiming a shared calendar.
+// RequireInherit reports whether the require reuses the query window.
+//
+// It answers "what is this require's window relationship", not "does a window
+// apply". A require carrying a row link has no window of its own — the link's
+// day span is the constraint — so it reports false. That makes it the wrong
+// question for the link conflict check: a declaration of `window: inherit`
+// ALONGSIDE a link is the error, and by the time this returns false the
+// declared inherit has already been erased from view. DeclaresInheritWindow
+// below is the question the validator needs.
 func (r Require) RequireInherit() bool {
 	if r.Link != nil {
 		return false
@@ -170,6 +176,17 @@ func (r Require) RequireInherit() bool {
 		return true
 	}
 	return r.Window.Inherit
+}
+
+// DeclaresInheritWindow reports whether the declaration explicitly carries
+// `window: inherit`, regardless of whether a link is also present.
+//
+// This is what PRES-065 asks: the conflict is between two DECLARED things, so
+// the check must read the declaration rather than the resolved intent. Reading
+// RequireInherit here would make the conflict unrepresentable — the one case
+// the rule exists for is the one case it would miss.
+func (r Require) DeclaresInheritWindow() bool {
+	return r.Window != nil && r.Window.Inherit
 }
 
 // IndependentWindow returns the require's own window, or nil when it inherits.

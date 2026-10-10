@@ -1,0 +1,50 @@
+version: "0.2"
+app:
+  name: analytics_x6
+  title: Analytics conformance fixture
+
+# The analytics.x6 base sample (S7a-1).
+#
+# Two entities, Customer and Visit, with one parent-ward reference between
+# them (Visit.customer → Customer) and its reciprocal collection on Customer.
+# That single hop is all the via / correlate cases need: a via dimension
+# resolves the grouping field on Customer, and a require correlates the two
+# sides on the same reference.
+#
+# Relations are deliberately kept to that one reciprocal pair. BIR's KERN-011
+# requires every reference to have its reciprocal AND every collection to have
+# its reciprocal reference, so each additional relation costs a matching field
+# on the other side; adding a Visit↔Deal pair would add noise without making
+# any case reachable.
+#
+# NO DECLARABLE TEMPORAL FIELD. BIR 0.3's allowedFieldTypes has no date or
+# datetime member (internal/bir/validate.go:14) — the same gap S4-B §6.4
+# recorded for reporting's bucket dimension. Consequence: a declared
+# date_field or a bucket dimension cannot be expressed, so PRES-039/044/045
+# have no reachable conformance case and are covered by unit tests instead.
+# Queries anchor on the system-injected created_at implicitly.
+#
+# `remark` (sensitive) and `internal_token` (write_only) exist so the
+# authorization cases have real targets.
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true }
+      - { name: level, type: enum, values: [normal, vip], label: 等级 }
+      - { name: source, type: enum, values: [web, store], label: 来源 }
+    relations:
+      - { name: visits, type: collection, target: Visit }
+    patterns: [crud]
+
+  - name: Visit
+    label: 拜访
+    fields:
+      - { name: customer, type: reference, target: Customer, required: true, label: 拜访客户 }
+      - { name: status, type: enum, values: [planned, done, lost], label: 状态 }
+      - { name: kind, type: enum, values: [onsite, phone], label: 方式 }
+      - { name: amount, type: integer, label: 商机金额 }
+      - { name: is_priority, type: boolean, label: 重点 }
+      - { name: remark, type: string, label: 备注, sensitive: true }
+      - { name: internal_token, type: string, label: 内部令牌, write_only: true }
+    patterns: [crud]

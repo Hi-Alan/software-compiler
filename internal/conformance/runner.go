@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" && extension != "analytics.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -228,6 +228,22 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["service.x6"] {
 		if err := runServiceX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["analytics.x6"] {
+		// S7a-1. A separate runner, not RunNegativePatchCases: compile.Run does
+		// not read analysis.yaml, so the shared runner cannot reach the analysis
+		// track. Changing that runner's behaviour would move the reporting /
+		// service / wire / actions / presentation baselines, which this batch
+		// could not attribute.
+		root := filepath.Join(opts.SuiteDir, "extensions", "analytics.x6")
+		if err := RunAnalyticsNegativeCases(
+			filepath.Join(root, "manifest.yaml"),
+			opts.TemplatesDir,
+			"analytics.x6.negative_patch",
+			recordPass,
+		); err != nil {
 			return report, err
 		}
 	}
