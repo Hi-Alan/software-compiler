@@ -191,14 +191,19 @@ field name in struct type tir2.Guard
 ## 6. 架构自检 grep（实际输出）
 
 ```
-$ grep -rnE '(^|[^a-zA-Z])(php|laravel|App)([^a-zA-Z]|$)' internal/render/v2/context_actions.go
+$ grep -nE '(^|[^a-zA-Z])(php|laravel|App)([^a-zA-Z]|$)' internal/render/v2/context_actions.go
 (无输出, exit=1)
 
-$ grep -rn 'App\\Models' internal/render/v2/ --include='*.go' | grep -v '_test.go'
-(无输出, exit=1)
+$ grep -rnE 'App\\Models' internal/render/v2/ internal/conformance/ --include='*.go' | grep -vE '_test\.go'
+internal/conformance/action_vocab.go:63://     so restoring the hardcoded "App\\Models\\" prefix turns it red.
+internal/conformance/action_vocab.go:145:	for _, foreign := range []string{"App\\Models", "Eloquent"} {
+internal/conformance/action_vocab.go:186:		for _, foreign := range []string{"App\\Models", "Eloquent"} {
+internal/conformance/action_vocab.go:311:		`  model_class: "App\\Models\\{entity}"`,
 ```
 
-`internal/render/v2/` 全目录（排除 `_test.go`）的剩余命中经逐条核对，全部是**注释**或**IR 字段名**，不是可执行代码里的语言名：
+`internal/render/v2/` 下**零命中**（本批修复目标）。`internal/conformance/action_vocab.go` 的四处是**断言本身**：一条注释 + 两个「产物里不得出现这些串」的禁词表 + 一处负例锚点（负例必须写出它要改掉的原值）。禁词表里的字面量不参与任何渲染路径，与被修掉的硬编码性质不同——它读不出、也拼不出产物。
+
+`internal/render/v2/` 全目录（排除 `_test.go`）按 `(php|laravel|App)` 检索的剩余命中经逐条核对，全部是**注释**或**IR 字段名**：
 
 - `context_actions.go` / `context.go` / `context_frontend.go` / `context_service.go` 的 `tir2.App` / `AppContext.App`——IR 的 application 字段，与 Laravel 的 `App` 命名空间无关
 - `target.go:9,11,18`、`php.go`、`js.go`、`go.go`、`actiongate.go:6,7,159,222`、`context_frontend.go:27`——包文档注释里对语言模块与模板的指称（S3b 起的既有 lexical boundary 说明）
