@@ -61,6 +61,23 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 **发现（号位 drift，登记待 owner 裁决）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，但 `internal/diagnostic/codes.go` 从未注册这两个号。实测核对（`internal/bir/validate.go`）：reference target 非已声明实体实际由 `KERN-003` 发出（"reference target not found"），`BIR-021` 的映射行应指向 `KERN-003`；`BIR-013`（entity role 闭集）在父项目 kernel 无对应校验路径。`KERN-015/016` 因此视为未占用；本批新增直接取 `KERN-017`。若 owner 认为应回填注册 `KERN-015/016` 或修正 §4.2 两行映射，须单独裁决。
 
+## 3.2 S6b 阶段 A 新增的码（RFC-0007 §11.9）
+
+新增前缀 `I18N-*`（§4.15 已随 S6b 引入），号位自 `I18N-008` 起——`I18N-001..007` 已由 §4.15 登记，未占用号位不抢占。
+
+| 父项目码 | 级别 | 含义 | 出处 | 状态 |
+|---|---|---|---|---|
+| `I18N-008` | error | 字段级 `localized_string.locales` 含应用级 `locales:` 之外的 locale | RFC-0007 §11.3 / 契约 C1 | reserved（B 落地前） |
+| `I18N-009` | error | `localized_string.fallback` 不在该字段的 `locales` 内 | RFC-0007 §11.3 / 契约 C1 | reserved |
+| `I18N-010` | error | BIR 声明了 `localized_string`，但 target 的 `storage.i18n` 未声明或策略不在支持闭集内 | RFC-0007 §11.6 覆盖契约 | reserved |
+| `I18N-011` | error | 声明的 locale 相关能力（查询/过滤/排序/搜索）超出 target 策略可支撑面 | RFC-0007 §11.6（待审 D1），禁止静默降级 | reserved |
+| `I18N-012` | error | 应用级 `locales:` 声明非法（空表、重复项、locale tag 形态非法） | RFC-0007 §11.3 | reserved |
+
+**不预留死号**：D2（并发更新粒度）/ D3（locale 增删的迁移语义）/ D4（导入导出列键名）/ D5–D7（菜单、枚举标签、视图动效标签的 key 坐标）在闭合时才登记号位。
+
+**本批发现的号位 drift（登记待 owner 裁决，不改 §4.2 既有行）**
+§4.2 的 `BIR-033`/`BIR-034`/`BIR-035` → `KERN-023`/`KERN-024`/`KERN-025` 三条，分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提，而 RFC-0007 §11.0 与 `docs/patterns/i18n.md` §3.2 裁决父项目不采用该作者面、不声明 JSON 列名——**这三个条件在父项目不可表达**。与 §3.1 登记的 `KERN-015/016` 属同类 drift；处置（转 reserved 或修正 §4.2 映射行）须 owner 定调。
+
 ## 4. 逐码映射
 
 列含义：**处置**取上表三者之一；**父项目码**为 `—` 表示不产生父项目码；**说明**给出理由或归属任务。
