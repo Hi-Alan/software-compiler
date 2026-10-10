@@ -256,7 +256,7 @@ func transition{{ .Entity.Name }}(c *gin.Context) {
 {{- if .Endpoint.Guards }}
 
 // SCC_UNSUPPORTED: the declared action guards have no gin implementation yet
-// ({{ range .Endpoint.Guards }}{{ .Name }} {{ end }}).
+// ({{ range .Endpoint.Guards }}{{ .Kind }} {{ end }}).
 {{- end }}
 {{- if .Endpoint.StateRules }}
 
