@@ -589,10 +589,25 @@ func runReportingX6(opts Options, recordPass func(string)) error {
 // live; CAP-015/016 at the pattern layer). CAP-018 stays with S5b.
 func runServiceX6(opts Options, recordPass func(string)) error {
 	root := filepath.Join(opts.SuiteDir, "extensions", "service.x6")
-	return RunNegativePatchCases(
+	if err := RunNegativePatchCases(
 		filepath.Join(root, "manifest.yaml"),
 		opts.TemplatesDir,
 		"service.x6.negative_patch",
+		recordPass,
+	); err != nil {
+		return err
+	}
+	// The positive half. svc.000_base_compiles was declared here from the
+	// start but never executed — this runner only ever called the negative
+	// one, so the manifest's only positive_patch entry was dead. Wiring it
+	// is not enough by itself either: it also asserts CAP-015/016 never
+	// fire, and those two are raised by the v2 export-projection lowering,
+	// which a v1 compile cannot reach. The positive runner now honours the
+	// case's `pipeline: v2`, so the entry is reachable and live at last.
+	return RunPositivePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"service.x6.positive_patch",
 		recordPass,
 	)
 }

@@ -303,19 +303,43 @@ conformance failed: CONF-001 reporting.x6.positive_patch.rpt.null_group_lands_on
 
 | 扩展 | 基线与本批后 | 结论 |
 | --- | --- | --- |
-| `presentation.x6` | **77 passed / 0 skipped**（前后一致） | 不变。其 positive 条目无一声明 `pipeline`，`Pipeline: ""` 与改动前等价 |
-| `service.x6` | **66 passed / 0 skipped**（前后一致） | 计数不变 |
-| `wire.x6` | **51 passed / 0 skipped** | 只跑负例，不受影响 |
+| `presentation.x6` | **77 passed / 0 skipped**（前后一致，复跑两次） | 不变。其 positive 条目无一声明 `pipeline`，`Pipeline: ""` 与改动前等价 |
+| `reporting.x6` | 77 → **79 passed / 0 skipped** | +2 条本批新增的正例 |
+| `wire.x6` | **51 passed / 0 skipped** | manifest 里没有 `positive_patch` 条目（见 §7.8），无正例可跑 |
 
 `presentation.x6` 计数不变是硬闸门：变了就停。
 
-### 7.7 service.x6 的死正例：只调查，未接线
+### 7.7 service.x6 的死正例：已接线，并证伪（lead 裁决）
 
-`svc.000_base_compiles` 声明了 `type: positive_patch` + `pipeline: v2` + `absent_codes: [CAP-011..022]`，但它**从未被执行**：`runServiceX6`（`internal/conformance/runner.go:590`）只调 `RunNegativePatchCases`，没有 `RunPositivePatchCases`。实测输出里 66 条检查没有一条叫 `svc.000`，也没有任何 `positive_patch` 前缀。
+**发现（调查阶段）**：`svc.000_base_compiles` 声明了 `type: positive_patch` + `pipeline: v2` + `absent_codes: [CAP-011..022]`，但**从未被执行**——`runServiceX6` 只调 `RunNegativePatchCases`。实测 66 条检查里没有一条叫 `svc.000`，也没有任何 `positive_patch` 前缀。第一次探活（临时加一个触发 CAP-011 的坏名字 patch）时它仍 66/0 不红，证明它不是「碰巧绿的断言」而是压根没跑。
 
-探活实验（临时给它的 patch 追加一个会触发 CAP-011 的坏名字，随后已还原，`git diff` 为空）：`service.x6` 仍然 66 passed / 0 skipped，不红——**它不是「碰巧绿的断言」，而是根本没有跑**。这是既有的机制缺口，不是本批引入的；`runWireX6` 同样只跑负例。按 lead 指示只登记、不接线。
+**为什么接上去也可能还是死的**：`pipeline: v2` 此前被正例 runner 忽略，所以即便接上，它也是在 v1 管线上断言「CAP-015/016 不响」，而这两个码只有 v2 的导出投影 lowering 才会产生 → v1 编译永远不可能让它响。补上 `Pipeline` 传递之后，接线才第一次有可能变活。
 
-值得记一笔的副作用：本批之前，即使把它接上也是死的——`pipeline: v2` 被忽略意味着它在 v1 管线上断言「CAP-015/016 不响」，而 CAP-015/016 是 v2 的导出投影 lowering 才会产生的码，v1 编译永远不可能让它响。补上 `Pipeline` 传递之后，这条若被接线就是活的。接不接线仍归 lead。
+**接线**：`runServiceX6` 在负例之后接 `RunPositivePatchCases`（前缀 `service.x6.positive_patch`，与 reporting.x6 写法一致）。计数 **66 → 67**，新增的那条就是 `✓ service.x6.positive_patch.svc.000_base_compiles`。
+
+**证伪（绿之后必须证明它会红）**：临时给它追加一个会触发 CAP-011 的坏名字 patch，连跑两次：
+
+```
+conformance failed: CONF-001 service.x6.positive_patch.svc.000_base_compiles: positive case failed to compile: CAP-011
+conformance failed: CONF-001 service.x6.positive_patch.svc.000_base_compiles: positive case failed to compile: CAP-011
+```
+
+移除 patch 后连跑两次回到 **67 passed / 0 skipped**。manifest 已还原（`git diff` 为空）。**它现在是一条会红的断言，不是又一条恒真保护。**
+
+### 7.8 但 `absent_codes` 那一臂对这条是「结构上不可达」——不能算已保护
+
+接线让它活了，但活的是**编译失败**那条路径，不是 `absent_codes` 那一臂。两个实测事实：
+
+1. **它列的 11 个 CAP 码全是 `SeverityError`**（`internal/diagnostic/codes.go:316-334`，逐条核对）。任何一个真的响了，编译就失败，`compileErr != nil` 分支先返回 `positive case failed to compile: CAP-0xx`；`absent_codes` 的循环在它**后面**，永远轮不到。
+2. **base 样本根本不发任何诊断**。把 `expect_codes` 临时改成 `[PAT-RPT-WARN-001]` 后报错原文是 `expected PAT-RPT-WARN-001, got no diagnostics` —— `summarizeCodes` 打印的是实际诊断列表，是空的。所以也找不到任何非致命码能去触发 `absent_codes` 那一臂。
+
+结论：`svc.000_base_compiles` 的 `absent_codes` 是一份**装饰性清单**——它不可能成为让这条变红的原因，真正的守卫是「编译必须成功」。这不改变「这条现在会红、且已证明」的裁定，但**不该被登记成「CAP-011..022 已被保护」**：那 11 个码在这条上是被编译失败隐式覆盖的，与 `absent_codes` 无关。若将来某个 CAP 码降级为 warning，这一臂才会第一次有机会跑。
+
+（同一逻辑也适用于 reporting.x6 两条新正例的 `absent_backend_artifact_contains`：那一臂是**单独证伪过**的，见 §7.5 ②，所以那边可以算已保护。这边没有对应的证据，故不作同等登记。）
+
+### 7.9 wire.x6：只调查，未接线（按 lead 指示）
+
+`runWireX6`（`internal/conformance/runner.go:548`）确实只调 `RunNegativePatchCases`，与 service.x6 之前同形。**但 wire.x6 manifest 里 `positive_patch` 条目数为 0**（`negative_patch` 1 条），所以这里没有死条目——没有正例可跑，接线是空操作。不需要接线，也不存在缺口。S3c 已交付面不受影响。
 
 ---
 
@@ -325,13 +349,25 @@ conformance failed: CONF-001 reporting.x6.positive_patch.rpt.null_group_lands_on
 
 lead 裁定选项 A，已落地并完成证伪，见 §7.4 / §7.5。S3d 判据里不再需要为此登记缺口。
 
-仍待决的一项：§7.7 里 `service.x6`（以及 `wire.x6`）声明了 `positive_patch` 但 runner 没接正例 runner，属既有机制缺口，按指示只调查未接线。
+### 8.2 （已解除）service.x6 的正例 runner 未接线
 
-### 8.2 laravel target 的 MySQL 臂没有端到端
+lead 裁决接线，已完成并证伪，见 §7.7。遗留一条**不该误登记**的结论，见 §7.8：`svc.000_base_compiles` 的 `absent_codes` 是装饰性的，不应写成「CAP-011..022 已被保护」。
+
+### 8.3 本批实测到的一次环境抖动（影响取证方法，不影响结论）
+
+`service.x6` 曾出现过一次 `positive case failed to compile: no diagnostics`——零诊断的编译失败。两次隔离实验证明它与改动无关：同一份 manifest 连跑两次全绿（67/0）。判断是并行批次正在改写 `templates/vue.v2/**` 与 `internal/render/v2/context_frontend*.go`，中途状态被本批的编译读到。
+
+**方法后果**：单点取证在多 agent 并行时不可信。本批此后所有关键结论（service.x6 绿、service.x6 红、presentation.x6 77/0、reporting.x6 79/0）都改为**连跑两次一致**才记录。§7.5 的 reporting.x6 三条证伪是在抖动之前单跑取得的，但其报错原文都指名了具体字符串/文件（不是「no diagnostics」这种空诊断形态），可以排除同一类污染。
+
+### 8.4 一处我自己的误报（更正）
+
+上一版报告写「`regress.sh` 原路径已失效（只剩 `/Users/edo/.Trash/regress/regress.sh`）」——**是错的**。脚本一直在 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`（9824 字节，可执行）。我当时用 `find -maxdepth 5` 搜 `/Users/edo`，而实际路径深度为 6，漏掉了。`/Users/edo/.Trash/regress/` 是更早的旧副本，不使用。本批此后已改用工作区内那份脚本（`build` / `conformance`）。
+
+### 8.5 laravel target 的 MySQL 臂没有端到端
 
 `scc-acceptance-php:8.4` 镜像只带 `pdo_sqlite`（实测 `php -m | grep -i pdo` 只有 `PDO` 与 `pdo_sqlite`），本批不允许 build/pull 镜像，因此 laravel 产物在真实 MySQL 上的端点未能实跑。已取得的替代证据：mysql 臂被 driver switch 选中并执行（缺的是驱动而非 SQL），且该臂的 SQL 文本在 MySQL 8 上独立执行通过。
 
-### 8.3 gin 的 T2 场景仍为 `scenarios: false`
+### 8.6 gin 的 T2 场景仍为 `scenarios: false`
 
 沿用 S7c §5.1 的登记：场景 prepare 里嵌了 `php artisan tinker`，修法要给 `RuntimeStep` 加 `targets:` 过滤并动 `internal/conformance/targetruntime.go`，属共享机制，不在本批文件归属内。
 
@@ -362,8 +398,12 @@ go test -count=1 ./...
            T0 compiler: 79 passed, 0 skipped（77 条既有 + 本批 2 条 positive_patch）
 ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance presentation.x6
   PASS   T0 compiler: 77 passed, 0 skipped（与基线一致，计数不动是硬闸门）
-./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance wire.x6 service.x6
-  PASS   （wire 51/0、service 66/0）
+./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance wire.x6
+  PASS   T0 compiler: 51 passed, 0 skipped（manifest 无 positive_patch 条目，见 §7.9）
+./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance service.x6
+  PASS   T0 compiler: 67 passed, 0 skipped（接线后 66 → 67，新增 service.x6.positive_patch.svc.000_base_compiles）
+  # 证伪：给 svc.000 临时追加触发 CAP-011 的坏名字 patch，连跑两次
+  FAIL   CONF-001 service.x6.positive_patch.svc.000_base_compiles: positive case failed to compile: CAP-011（×2）
 ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance actions.x6
   FAIL   t2.action_behavior.actions.command_effect_invoked: POST .../commands/archive_orders
          returned 422 "field rows is not in the input contract of command archive_orders"
