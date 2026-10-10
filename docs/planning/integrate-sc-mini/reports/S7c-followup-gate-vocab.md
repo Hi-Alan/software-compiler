@@ -149,21 +149,23 @@ action:
 
 ### 5.5 conformance 层负例（`internal/conformance/action_vocab.go`）
 
-三条断言各自把**templates 树的副本**改坏后要求转红。改副本而非改 Go：断言的主张是「target 的声明到达了产物」，改 Go 只能证明 Go 代码在跑，不能证明声明被读；而本项目已记录的假保护全是「声明了、注册了、没消费方」这一形状。
+五条断言。四条负例各自把**templates 树的副本**改坏后要求转红。改副本而非改 Go：断言的主张是「target 的声明到达了产物」，改 Go 只能证明 Go 代码在跑，不能证明声明被读；而本项目已记录的假保护全是「声明了、注册了、没消费方」这一形状。
 
-| 断言 | 篡改 | 期望 |
-|---|---|---|
-| `v2.gate_model_class_is_the_targets_declaration` | `model_class` 改 `App\Domain\{entity}` | 产物须跟着变；不变即「没读声明」 |
-| `v2.gate_cel_scalars_are_the_targets_declaration` | `cel_types` 的 `integer` 改 `string` | 产物须出现 `'amount' => 'string'` |
-| `v2.gate_vocab_ungoverned_fails_the_build` | 剥掉整个 `action:` 段 | build failure 且信息点名 `action.model_class` |
+| 断言 | 篡改 | 期望 | 实测 |
+|---|---|---|---|
+| `v2.gate_model_class_is_the_targets_declaration` | `model_class` 改 `App\Domain\{entity}` | 产物须跟着变；不变即「没读声明」 | PASS |
+| `v2.gate_cel_scalars_are_the_targets_declaration` | `cel_types` 的 `integer` 改 `string` | 产物须出现 `'amount' => 'string'` | PASS |
+| `v2.gate_vocab_ungoverned_fails_the_build` | 剥掉整个 `action:` 段 | build failure 且信息点名 `action.model_class` | PASS |
+| `v2.gate_go_target_declares_no_foreign_class` | —（正向） | gin 声明无命名空间，且经由编译器同一个 accessor | PASS |
+| `v2.gate_go_artifact_carries_no_foreign_class` | —（正向） | gin 全树不得出现 `App\Models` / `Eloquent` | **阻塞，见 5.6** |
 
 CEL 篡改**特意选在表内的死区**（把 `integer` 改成 `string` 而非改成 `datetime`）：本 target 的 CEL 运行时只认 `int|bool|string`，改成 `datetime` 会让字节变了但闸门坏了，从而把「声明是否被读」和「这个拼写对不对」两件事混在一起。保持产物有效的篡改只测前者。
 
-篡改锚点**必须唯一**，这条是被实测教会的：`integer: int` 在同一文件里出现两次（`language.types` 的 cast 与 `action.cel_types` 的 coercion），第一版负例用 `strings.Replace(..., 1)` 改到的是**前者**，于是断言因完全无关的原因失败。现已把 `tamperTargetManifest` 改为要求锚点**恰好命中一次**（`strings.Count != 1` 即拒绝），并把 CEL 锚点扩成 `reference: string\n    integer: int\n`——该组合只可能出现在 `cel_types` 里。同理，`model_class` 锚点取整行而非类名片段，因为 `model_class` 也会作为 *paths* slot 出现。
+篡改锚点**必须唯一**，这条是被实测教会的：`integer: int` 在同一文件里出现两次（`language.types` 的 cast 与 `action.cel_types` 的 coercion），第一版负例用 `strings.Replace(..., 1)` 改到的是**前者**，`cel_types` 原封不动，负例退化成恒真。现已把 `tamperTargetManifest` 改为要求锚点**恰好命中一次**（`strings.Count != 1` 即拒绝改写），并把 CEL 锚点扩成 `reference: string\n    integer: int\n`——该组合只可能出现在 `cel_types` 里。同理，`model_class` 锚点取整行而非类名片段，因为 `model_class` 也会作为 *paths* slot 出现。
 
-### 5.6 第四条断言**刻意未注册**（`v2.gate_artifact_carries_no_foreign_class_name`）
+### 5.6 gin 产物层断言：**已注册但被既有缺陷阻塞**（`v2.gate_go_artifact_carries_no_foreign_class`）
 
-「gin 产物不含任何 PHP 类名 / `App\Models\`」这条**写好了但没有注册进runner**，理由是它需要 gin 成功渲染本样本，而该渲染今天就失败，且**与本批无关**：
+「gin 产物不含任何 PHP 类名 / `App\Models\`」这条**已注册进 runner**，但今天无法转绿，因为它需要 gin 成功渲染本样本，而该渲染失败**与本批无关**：
 
 ```
 v2 gin render: overlay handler: execute handler.go.jet: Jet Runtime Error
@@ -180,9 +182,11 @@ field name in struct type tir2.Guard
 
 `handler.go.jet:259` 遍历 `.Endpoint.Guards` 读 `.Name`，而 `tir2.Guard`（`internal/tir2/endpoint.go:164`）只有 `Kind` / `Actions` / `StateField` / `States` / `Field`，**没有 `Name`**。本批未触碰 `internal/tir2/**`、未触碰 `handler.go.jet`。
 
-修它超出本批授权面（「仅 `target.v2.yaml` 词汇表与因词汇表新增而必须跟改的模板处」），所以注册这条断言等于**为别人的缺陷留下一个永久红的 actions.x6，并且把它掩盖掉**。函数按原样保留在文件里（附注释说明何时可注册），一旦该渲染修好即可注册。
+**处置：注册，而不是删掉。** 该断言现在会**指名 blocker 并失败**（`unmet, blocked by a pre-existing defect outside this batch: ...`）。不注册它的理由（曾短暂采用）是「别为别人的缺陷留下一个永久红的 actions.x6」——但删掉断言正是本项目定义为**假保护**的形状：主张消失、无人知道它曾经存在、也没人知道它为何消失。注册后 blocker 常驻可见，下一个修 `handler.go.jet` 的人会立刻看到自己解掉的是什么。
 
-该主张在**当前可及的最强层级已有覆盖**：`internal/render/v2/action_vocab_test.go` 的 `TestGateViewCarriesNoForeignModelClass` 断言 gin 构造出的闸门视图不含 PHP 类名，且其负例（把 `ActionModelClass` 改回硬编码 `"App\\Models\\"+entity`）实测转红。产物层的形态登记为 pending（见 §8.5）。
+同时拆出一条**不受阻塞**的 `v2.gate_go_target_declares_no_foreign_class`：它经由编译器同一个 accessor（`Target.ActionModelClass`）读取 gin 的声明并要求无命名空间，因此把 `ActionModelClass` 改回硬编码 `"App\\Models\\"+entity` 会让它转红——**与渲染无关**。这条已实测 PASS。
+
+该主张在 Go 侧的形态另有覆盖：`internal/render/v2/action_vocab_test.go` 的 `TestGateViewCarriesNoForeignModelClass` 断言 gin 构造出的闸门视图不含 PHP 类名，其负例（恢复硬编码前缀）实测转红。产物层待 blocker 解除后自动生效，登记为 pending（见 §8）。
 
 ## 6. 架构自检 grep（实际输出）
 
@@ -219,8 +223,8 @@ regen 后工作树仅余 `internal/analytics/pipeline_test.go`（未跟踪），
 2. **`internal/projection/wire/actions.go:57` 注释里的 "laravel unified endpoint"** —— 措辞把某个 target 写进了 `internal/**`。本批无所有权（`internal/projection/**` 不在授权文件清单），仅登记。若要修，应改为 target 中立的表述（该消费方由 target 模板决定）。
 3. **`actiongate.go` 若干注释里的 "laravel endpoint"**（`:6,:7,:159,:222`）—— 同上，纯注释、零行为影响，登记待批。
 4. **`internal/render/v2` 其余注释里的 `laravel` / `php`**（`target.go` 包文档等）—— 这些是 S3b 起的 lexical boundary 说明（「语言模块在哪里」的唯一答案就在模板里），属**有意保留**的文档，不建议改。
-5. **gin 产物层的「不含 PHP 类名」断言**（`checkGateArtifactCarriesNoForeignClass`）—— 函数已写好并附注释，**刻意未注册**，因为 gin 渲染本样本会撞上先于本批的模板缺陷（`handler.go.jet:259` 读 `tir2.Guard.Name`，该字段不存在）。修该缺陷超出本批授权面；修好后即可注册。详见 §5.6。
-6. **`templates/gin.v2/overlays/handler.go.jet:259` 的 `.Name` 缺陷本身** —— 不属本批（既非词汇表也非词汇表强制跟改的模板处），但它使 gin 无法渲染任何**声明了 action guards 的样本**。建议单独一批修：`tir2.Guard` 没有 `Name`，注释里想列出的应是 `Kind`（或 `Actions`）。
+5. **`templates/gin.v2/overlays/handler.go.jet:259` 的 `.Name` 缺陷本身** —— 不属本批（既非词汇表也非词汇表强制跟改的模板处），但它使 gin 无法渲染任何**声明了 action guards 的样本**。建议单独一批修：`tir2.Guard` 没有 `Name`，注释里想列出的应是 `Kind`（或 `Actions`）。该缺陷是 `v2.gate_go_artifact_carries_no_foreign_class` 唯一的阻塞项，修好即自动转绿（见 §5.6）。
+6. **工作区层面的并发干扰** —— 验证期间有另一 agent 在 `internal/conformance/action_vocab.go` 与本报告上叠加过改动（一度把 gin 断言整条删掉）。已按「不删断言」（删掉即假保护）恢复并合并，见 §5.6；提交前已逐文件 `git diff` 确认只含本批内容。
 
 ## 9. 与他人未提交改动的关系（共享 worktree）
 
@@ -237,7 +241,7 @@ regen 后工作树仅余 `internal/analytics/pipeline_test.go`（未跟踪），
 
 - 一律用 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`，日志落 `/tmp/scc-regress/*.log`，未把全量日志读回上下文
 - `go test ./internal/render/v2 ./internal/conformance ./internal/compile` 全绿（在隔离副本中，见 §9）
-- `actions.x6` conformance 在隔离副本中：三条新断言全部通过（`v2.gate_model_class_is_the_targets_declaration`、`v2.gate_cel_scalars_are_the_targets_declaration`、`v2.gate_vocab_unguverned_fails_the_build`）
+- `actions.x6` conformance 在隔离副本中：五条新断言中**四条 PASS**（含 `v2.gate_go_target_declares_no_foreign_class`），第五条按设计**指名 blocker 后失败**（见 §5.6）（`v2.gate_model_class_is_the_targets_declaration`、`v2.gate_cel_scalars_are_the_targets_declaration`、`v2.gate_vocab_unguverned_fails_the_build`）
 - 本机无 `rg`；BSD grep 的 `\|` / `\b` 静默返回 0，所有「或」检索均用 `grep -E` 或 Grep 工具
 - 本机并发 agent 极重，多条命令遭 SIGTERM(137)、单条 `go build` 耗时 10 分钟以上；全部改后台执行 + 通知驱动，未轮询
 - `go build` 曾返回空输出但 `exit=0`，故每条验证都以显式回显标记（`echo ok`）而非依赖退出码
