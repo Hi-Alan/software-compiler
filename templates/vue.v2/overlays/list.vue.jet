@@ -30,8 +30,24 @@ async function load() {
 {{- if .RowDelete }}
 
 async function onDelete(row: any) {
+{{- if .RowDeleteDisabled }}
+  // The row's delete entry is gated by the contract's projectable
+  // preconditions (RFC-0020 §6): the link disables for a row the predicate
+  // rejects, and the handler refuses it too — a disabled control is a hint,
+  // not a fence. The server's preconditions ring decides.
+  if ({{ .RowDeleteDisabled }}) return
+{{- end }}
   await remove{{ .Entity }}(row.id)
   await load()
+}
+{{- end }}
+{{- if .RowUpdateDisabled }}
+
+// The edit entry's half of the same gate: the update contract's projectable
+// preconditions read off the row the link addresses.
+function onEdit(row: any) {
+  if ({{ .RowUpdateDisabled }}) return
+  router.push(`{{ .Path }}/${row.id}/edit`)
 }
 {{- end }}
 {{- range .CollectionActions }}
@@ -167,10 +183,14 @@ onMounted(() => {
       <template #ops="{ row }">
         <t-space>
 {{- if .RowUpdate }}
+{{- if .RowUpdateDisabled }}
+          <t-link theme="primary" :disabled="{{ .RowUpdateDisabled }}" @click="onEdit(row)">编辑</t-link>
+{{- else }}
           <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
 {{- end }}
+{{- end }}
 {{- if .RowDelete }}
-          <t-link theme="danger" @click="onDelete(row)">删除</t-link>
+          <t-link theme="danger"{{ if .RowDeleteDisabled }} :disabled="{{ .RowDeleteDisabled }}"{{ end }} @click="onDelete(row)">删除</t-link>
 {{- end }}
         </t-space>
       </template>

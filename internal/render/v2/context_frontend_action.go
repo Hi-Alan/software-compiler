@@ -2,6 +2,7 @@ package v2
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
@@ -54,12 +55,37 @@ type FrontActionView struct {
 	// Cases carries a transition's projectable case topology — the from
 	// states its button appears in. Empty for every other kind.
 	Cases []FrontActionCase
+	// Preconditions are the action's projectable (closed-set predicate)
+	// preconditions: the client half of the preconditions ring. The server
+	// still enforces them — the client narrows, the server decides.
+	Preconditions []FrontPrecondition
 }
 
 // FrontActionCase is one transition edge a button may appear in.
 type FrontActionCase struct {
 	From string
 	To   string
+}
+
+// FrontPrecondition is one projectable precondition of an action (RFC-0020
+// §6, S5b-B batch B-5b): the closed-set predicate form the wire carries and
+// the client can evaluate without a runtime. The CEL form never reaches
+// here — the wire withholds it and the projection announces the degradation.
+type FrontPrecondition struct {
+	Field  string
+	Op     string
+	Values []string
+}
+
+// frontPredicateOps is the closed set of predicate operators the frontend
+// compiles (RFC-0020 §6 / F18's ten operators). Each one changes the
+// generated guard expression, which is what the closed-set discipline
+// requires; an operator outside the set fails the render rather than
+// compiling to an expression that silently admits everything.
+var frontPredicateOps = map[string]bool{
+	"is_empty": true, "is_not_empty": true, "equals": true, "not_equals": true,
+	"is_true": true, "is_false": true, "one_of": true, "ref_is_sentinel": true,
+	"greater_than": true, "less_than": true,
 }
 
 // frontActionKinds is the closed set of action kinds this batch's frontend
@@ -144,10 +170,165 @@ func frontAction(r *Renderer, entity string, a wire.ActionShape) (FrontActionVie
 		}
 		v.Label = text
 	}
+	pre, err := frontPreconditions(entity, a)
+	if err != nil {
+		return FrontActionView{}, err
+	}
+	v.Preconditions = pre
+	// A collection-level entry (a command or an export) has no record in
+	// scope: there is nothing on the page whose fields a predicate could be
+	// read from. Projecting one there would compile a guard over an
+	// identifier that does not exist, so it fails instead — the same refusal
+	// the unmounted-kind check makes one layer up.
+	if len(v.Preconditions) != 0 && a.Kind != "transition" {
+		return FrontActionView{}, fmt.Errorf("entity %s: action %s (kind %s) carries %d projectable preconditions but the frontend mounts it as a collection-level entry with no record to read them from", entity, a.Name, a.Kind, len(v.Preconditions))
+	}
 	if v.Label == "" {
 		v.Label = a.Name
 	}
 	return v, nil
+}
+
+// frontDisabledExpr compiles an action's projectable preconditions into the
+// JavaScript expression that is TRUE WHEN THE ENTRY MUST BE DISABLED — the
+// negation of the predicate's conjunction, because the client has no runtime
+// to evaluate the predicate and the template has no room for one (Jet carries
+// no boolean algebra, B-5 §8.5).
+//
+// read is the accessor the page evaluates the field through: the form page's
+// reactive `form`, a list row's `row`. Empty when the action declares no
+// precondition, which is what lets a page that gates nothing render the entry
+// exactly as it did before this half existed.
+func frontDisabledExpr(entity string, a FrontActionView, read func(field string) string) (string, error) {
+	if len(a.Preconditions) == 0 {
+		return "", nil
+	}
+	parts := make([]string, 0, len(a.Preconditions))
+	for _, p := range a.Preconditions {
+		expr, err := frontDisabledAtom(entity, a, p, read(p.Field))
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, expr)
+	}
+	if len(parts) == 1 {
+		return parts[0], nil
+	}
+	return "(" + strings.Join(parts, " || ") + ")", nil
+}
+
+// frontDisabledAtom spells one predicate as the expression that disables the
+// entry. The spellings are JavaScript's own: a declared string compares
+// through String(), a magnitude through Number(), and a flag through
+// truthiness — the last because the backend stores a boolean as a tinyint and
+// the JSON carries 0/1, not false/true.
+func frontDisabledAtom(entity string, a FrontActionView, p FrontPrecondition, read string) (string, error) {
+	if !frontPredicateOps[p.Op] {
+		return "", fmt.Errorf("entity %s: action %s carries the precondition op %q, which is outside the closed predicate set the frontend compiles (an uncompiled op would silently admit every row)", entity, a.Name, p.Op)
+	}
+	switch p.Op {
+	case "is_empty":
+		return "String(" + read + " ?? '') !== ''", nil
+	case "is_not_empty":
+		return "String(" + read + " ?? '') === ''", nil
+	case "equals":
+		value, err := frontPredicateValue(entity, a, p)
+		if err != nil {
+			return "", err
+		}
+		return "String(" + read + " ?? '') !== '" + jsStr(value) + "'", nil
+	case "not_equals":
+		value, err := frontPredicateValue(entity, a, p)
+		if err != nil {
+			return "", err
+		}
+		return "String(" + read + " ?? '') === '" + jsStr(value) + "'", nil
+	case "is_true":
+		return "!" + read, nil
+	case "is_false":
+		return "!!" + read, nil
+	case "one_of":
+		if len(p.Values) == 0 {
+			return "", fmt.Errorf("entity %s: action %s declares a one_of precondition with no values", entity, a.Name)
+		}
+		quoted := make([]string, 0, len(p.Values))
+		for _, v := range p.Values {
+			quoted = append(quoted, "'"+jsStr(v)+"'")
+		}
+		return "![" + strings.Join(quoted, ", ") + "].includes(String(" + read + " ?? ''))", nil
+	case "ref_is_sentinel":
+		return "Number(" + read + " ?? 0) !== 0", nil
+	case "greater_than", "less_than":
+		value, err := frontPredicateValue(entity, a, p)
+		if err != nil {
+			return "", err
+		}
+		bound, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			return "", fmt.Errorf("entity %s: action %s declares a %s precondition whose bound %q is not a number: %w", entity, a.Name, p.Op, value, err)
+		}
+		sign := ">"
+		if p.Op == "less_than" {
+			sign = "<"
+		}
+		return "!(Number(" + read + ") " + sign + " " + strconv.FormatFloat(bound, 'f', -1, 64) + ")", nil
+	}
+	// Unreachable: frontPredicateOps gates the switch.
+	return "", fmt.Errorf("entity %s: action %s carries the precondition op %q, which the frontend compiles to nothing", entity, a.Name, p.Op)
+}
+
+// frontPredicateValue is the single declared value of a value-carrying
+// predicate. A predicate that names no value has nothing to compare against,
+// and the alternative is an expression comparing against undefined.
+func frontPredicateValue(entity string, a FrontActionView, p FrontPrecondition) (string, error) {
+	if len(p.Values) == 0 {
+		return "", fmt.Errorf("entity %s: action %s declares a %s precondition with no value", entity, a.Name, p.Op)
+	}
+	return p.Values[0], nil
+}
+
+// frontPreconditions is the wire's projectable preconditions in the shape the
+// expression compiler reads.
+//
+// The CEL form is the one form the wire withholds — it announces the
+// degradation instead (EXPR-PROJ-002, RFC-0020 §6) — so its arrival here is
+// not an error to raise but a fact already reported: it is skipped, and the
+// entry it would have gated stays ungated. Any *other* form fails the render:
+// a form this layer does not know is a wire that stopped honoring the rule,
+// and compiling it would put semantics in front of the user that nothing
+// announced as degraded.
+func frontPreconditions(entity string, a wire.ActionShape) ([]FrontPrecondition, error) {
+	var out []FrontPrecondition
+	for _, p := range a.Preconditions {
+		if p.Form == "expression" {
+			continue
+		}
+		if p.Form != "predicate" {
+			return nil, fmt.Errorf("entity %s: action %s carries a precondition of form %q, which the frontend can neither compile nor report as degraded (only the predicate form projects and the CEL form degrades)", entity, a.Name, p.Form)
+		}
+		out = append(out, FrontPrecondition{
+			Field: p.Field, Op: p.Op, Values: append([]string(nil), p.Values...),
+		})
+	}
+	return out, nil
+}
+
+// frontKindDisabled is the list page's half: the disabled expression of the
+// entity's one contract of the named kind, read off the row the entry
+// addresses. Empty when the contract carries no precondition.
+func frontKindDisabled(entity string, shapes []wire.ActionShape, kind string) (string, error) {
+	for _, a := range shapes {
+		if a.Kind != kind {
+			continue
+		}
+		pre, err := frontPreconditions(entity, a)
+		if err != nil {
+			return "", err
+		}
+		view := FrontActionView{Name: a.Name, Preconditions: pre}
+		return frontDisabledExpr(entity, view, func(field string) string { return "row." + field })
+	}
+	return "", nil
 }
 
 // frontActionName spells one action's exported caller name: the kind prefix,
@@ -191,6 +372,20 @@ func frontEntityActions(r *Renderer, entity string, actions map[string][]wire.Ac
 		return nil, fmt.Errorf("entity %s has no action contracts in the wire contract; the row entries are the action contract's, so the render has no source for them", entity)
 	}
 	return frontActions(r, entity, shapes)
+}
+
+// rejectGatedKind refuses a contract kind the page mounts with no record in
+// scope but that carries projectable preconditions. A predicate the client
+// cannot read is a gate that silently disappears, which is the one failure
+// shape this surface must not have — so it is reported instead.
+func rejectGatedKind(entity string, shapes []wire.ActionShape, kind string) error {
+	for _, a := range shapes {
+		if a.Kind != kind || len(a.Preconditions) == 0 {
+			continue
+		}
+		return fmt.Errorf("entity %s: action %s (kind %s) carries %d projectable preconditions but the page mounts it with no record in scope to read them from", entity, a.Name, kind, len(a.Preconditions))
+	}
+	return nil
 }
 
 // hasKind reports whether the entity's contracts carry the named kind.

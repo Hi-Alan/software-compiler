@@ -59,12 +59,15 @@ async function submit() {
 // ring 3's projectable half): a button appears only in the from state of one
 // of its cases — the same from set the server's case_allowed ring enforces.
 // The client narrows; the server decides.
-type TransitionCandidate = { from: string; to: string; name: string; call: (id: number) => Promise<unknown> }
+// `disabled` is the action's projectable preconditions (RFC-0020 §6) read off
+// the record in the form: the client narrows the candidate, and the server's
+// preconditions ring still decides (a 422 for a request that slipped past).
+type TransitionCandidate = { from: string; to: string; name: string; call: (id: number) => Promise<unknown>; disabled: boolean }
 const availableTransitions = computed<TransitionCandidate[]>(() => {
   const state = String(form.{{ .Lifecycle.Field }} ?? '')
   return [
 {{- range .Transitions }}
-    { from: '{{ .From }}', to: '{{ .To }}', name: '{{ .Name }}', call: {{ .Function }} },
+    { from: '{{ .From }}', to: '{{ .To }}', name: '{{ .Name }}', call: {{ .Function }}, disabled: {{ .Disabled }} },
 {{- end }}
   ].filter((item) => item.from === state)
 })
@@ -103,6 +106,7 @@ onMounted(async () => {
             v-for="item in availableTransitions"
             :key="item.name"
             variant="outline"
+            :disabled="item.disabled"
             @click="runTransition(item)"
           >
             {{ "{{" }} item.name {{ "}}" }}

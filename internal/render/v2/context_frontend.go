@@ -182,10 +182,18 @@ type FrontendPageContext struct {
 	// import and several candidates). RowOps reports whether any per-row
 	// entry remains: the operations column exists only while something is
 	// mounted in it.
-	RowCreate         bool
-	RowUpdate         bool
-	RowDelete         bool
-	RowOps            bool
+	RowCreate bool
+	RowUpdate bool
+	RowDelete bool
+	RowOps    bool
+	// RowUpdateDisabled / RowDeleteDisabled are the row entries' client half
+	// of the preconditions ring (RFC-0020 §6, S5b-B batch B-5b): the
+	// expression that disables the link for a row the predicate rejects,
+	// read off the row the entry addresses. Empty when the contract gates
+	// nothing — the link then renders exactly as it did before this half
+	// existed.
+	RowUpdateDisabled string
+	RowDeleteDisabled string
 	CollectionActions []FrontActionView
 	TransitionActions []FrontActionView
 	Transitions       []FormTransitionView
@@ -201,6 +209,11 @@ type FormTransitionView struct {
 	To       string
 	Name     string
 	Function string
+	// Disabled is the expression that disables this candidate for the record
+	// currently in the form — the action's projectable preconditions read off
+	// `form`. "false" when the action gates nothing, so the candidate's shape
+	// does not depend on whether a precondition exists.
+	Disabled string
 }
 
 // ListColumnView is one list-page column.
@@ -396,6 +409,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 }
 
 func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
+	var err error
 	ctx := &FrontendPageContext{
 		Kind:   "list",
 		Entity: p.Entity,
@@ -417,6 +431,21 @@ func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.A
 	ctx.RowUpdate = hasKind(shapes, "update")
 	ctx.RowDelete = hasKind(shapes, "delete")
 	ctx.RowOps = ctx.RowUpdate || ctx.RowDelete
+	// The row entries' precondition half: a crud verb the contract gates
+	// disables its link for the rows the predicate rejects.
+	if ctx.RowUpdateDisabled, err = frontKindDisabled(p.Entity, shapes, "update"); err != nil {
+		return nil, err
+	}
+	if ctx.RowDeleteDisabled, err = frontKindDisabled(p.Entity, shapes, "delete"); err != nil {
+		return nil, err
+	}
+	// The create entry has no record in scope either — the button opens an
+	// empty form — so a precondition on it cannot be read anywhere. It fails
+	// here rather than compiling a guard over an identifier that does not
+	// exist on the page.
+	if err = rejectGatedKind(p.Entity, shapes, "create"); err != nil {
+		return nil, err
+	}
 	// The collection-level entries (commands and exports).
 	collection, err := frontActions(r, p.Entity, shapes)
 	if err != nil {
@@ -658,9 +687,21 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 				continue
 			}
 			ctx.TransitionActions = append(ctx.TransitionActions, a)
+			// The candidate's disabled fact is the action's projectable
+			// preconditions read off the form's record: the same predicate
+			// the server's preconditions ring enforces as a 422. The client
+			// narrows — the server still decides.
+			disabled, err := frontDisabledExpr(p.Entity, a, func(field string) string { return "form." + field })
+			if err != nil {
+				return nil, err
+			}
+			if disabled == "" {
+				disabled = "false"
+			}
 			for _, cs := range a.Cases {
 				ctx.Transitions = append(ctx.Transitions, FormTransitionView{
 					From: cs.From, To: cs.To, Name: a.Name, Function: a.Function,
+					Disabled: disabled,
 				})
 			}
 		}

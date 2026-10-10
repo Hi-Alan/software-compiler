@@ -208,11 +208,15 @@ func TestRenderFrontendRowEntriesFollowTheContract(t *testing.T) {
 func TestRenderFrontendTransitionButtonsConsumeWireCases(t *testing.T) {
 	files := renderActionFrontend(t, nil)
 	form := files["src/views/QuoteForm.vue"]
+	// Every candidate states its disabled fact: `false` for an action the
+	// contract does not gate, so the candidate's shape does not depend on
+	// whether a precondition exists.
 	for _, want := range []string{
-		"{ from: 'draft', to: 'cancelled', name: 'cancel', call: transitionQuoteCancel },",
-		"{ from: 'sent', to: 'cancelled', name: 'cancel', call: transitionQuoteCancel },",
-		"{ from: 'draft', to: 'pending', name: 'submit', call: transitionQuoteSubmit },",
+		"{ from: 'draft', to: 'cancelled', name: 'cancel', call: transitionQuoteCancel, disabled: false },",
+		"{ from: 'sent', to: 'cancelled', name: 'cancel', call: transitionQuoteCancel, disabled: false },",
+		"{ from: 'draft', to: 'pending', name: 'submit', call: transitionQuoteSubmit, disabled: false },",
 		"await item.call(Number(id.value))",
+		":disabled=\"item.disabled\"",
 	} {
 		if !strings.Contains(form, want) {
 			t.Errorf("form missing %q\n--- form ---\n%s", want, form)
@@ -241,6 +245,144 @@ func TestRenderFrontendTransitionButtonsConsumeWireCases(t *testing.T) {
 	}
 	if !strings.Contains(form, "name: 'submit'") {
 		t.Errorf("the other transition's candidate was lost:\n%s", form)
+	}
+}
+
+// The button a precondition gates is disabled by the predicate the wire
+// projected, and by nothing else: the expression reads the record off the
+// form's reactive state, which is the only place the client can see it.
+func TestRenderFrontendPreconditionsDisableTheEntry(t *testing.T) {
+	files := renderActionFrontend(t, func(c *wire.Contract) {
+		for i := range c.Actions {
+			if c.Actions[i].Name == "submit" {
+				c.Actions[i].Preconditions = []wire.ActionPreconditionWire{
+					{Name: "submit_requires_lines", Form: "predicate", Field: "lines_present", Op: "is_true"},
+				}
+			}
+			if c.Actions[i].Kind == "delete" {
+				c.Actions[i].Preconditions = []wire.ActionPreconditionWire{
+					{Name: "no_delete_when_closed", Form: "predicate", Field: "state", Op: "not_equals", Values: []string{"cancelled"}},
+				}
+			}
+		}
+	})
+	form := files["src/views/QuoteForm.vue"]
+	if want := "{ from: 'draft', to: 'pending', name: 'submit', call: transitionQuoteSubmit, disabled: !form.lines_present },"; !strings.Contains(form, want) {
+		t.Errorf("form missing the gated candidate %q\n--- form ---\n%s", want, form)
+	}
+	// The ungated transition keeps stating `false` — a gate on one action
+	// does not leak into another's candidate.
+	if want := "name: 'cancel', call: transitionQuoteCancel, disabled: false },"; !strings.Contains(form, want) {
+		t.Errorf("an ungated transition must not inherit another's gate:\n%s", form)
+	}
+
+	list := files["src/views/QuoteList.vue"]
+	if want := `<t-link theme="danger" :disabled="String(row.state ?? '') === 'cancelled'" @click="onDelete(row)">删除</t-link>`; !strings.Contains(list, want) {
+		t.Errorf("list missing the gated delete link %q\n--- page ---\n%s", want, list)
+	}
+	// The handler refuses as well: a disabled control is a hint, not a
+	// fence, and the server's ring is the only real gate.
+	if want := "if (String(row.state ?? '') === 'cancelled') return"; !strings.Contains(list, want) {
+		t.Errorf("the delete handler lost its guard:\n%s", list)
+	}
+	// The ungated edit link is untouched.
+	if want := "<t-link theme=\"primary\" @click=\"router.push(`/quotes/${row.id}/edit`)\">编辑</t-link>"; !strings.Contains(list, want) {
+		t.Errorf("an ungated row entry must render exactly as before:\n%s", list)
+	}
+}
+
+// The CEL form is the negative: it never reaches the frontend artifact. An
+// action whose only precondition is server-side must render no
+// precondition-derived content at all — the button is not gated, and no
+// expression referencing the field appears anywhere in the product.
+func TestRenderFrontendCarriesNoCelPreconditionContent(t *testing.T) {
+	files := renderActionFrontend(t, func(c *wire.Contract) {
+		// The wire withholds the CEL form, so the only way it can reach the
+		// artifact is a projection that stopped honoring the rule. This
+		// mutation is that regression: an `expression` form riding the wire
+		// with the operator the client would compile.
+		for i := range c.Actions {
+			if c.Actions[i].Name == "submit" {
+				c.Actions[i].Preconditions = []wire.ActionPreconditionWire{
+					{Name: "vip_amount_gate", Form: "expression", Field: "lines_present", Op: "is_true"},
+				}
+			}
+		}
+	})
+	for _, rel := range []string{"src/views/QuoteForm.vue", "src/views/QuoteList.vue", "src/api/quotes.ts"} {
+		body := files[rel]
+		if strings.Contains(body, "vip_amount_gate") || strings.Contains(body, "lines_present") {
+			t.Errorf("%s carries precondition-derived content from a CEL precondition:\n%s", rel, body)
+		}
+	}
+	// And the transition that a predicate would have gated stays ungated:
+	// the wire's rule is what keeps it `false`, not the template.
+	if want := "name: 'submit', call: transitionQuoteSubmit, disabled: false },"; !strings.Contains(files["src/views/QuoteForm.vue"], want) {
+		t.Errorf("a CEL precondition must not disable the entry:\n%s", files["src/views/QuoteForm.vue"])
+	}
+}
+
+// The predicate operator closed set: every operator compiles to its own
+// expression, and one outside the set fails the render instead of compiling
+// to a guard that admits everything.
+func TestFrontPreconditionsCoverTheOperatorClosedSet(t *testing.T) {
+	ops := []struct {
+		op     string
+		values []string
+	}{
+		{"is_empty", nil},
+		{"is_not_empty", nil},
+		{"equals", []string{"draft"}},
+		{"not_equals", []string{"draft"}},
+		{"is_true", nil},
+		{"is_false", nil},
+		{"one_of", []string{"draft", "sent"}},
+		{"ref_is_sentinel", nil},
+		{"greater_than", []string{"100"}},
+		{"less_than", []string{"100"}},
+	}
+	seen := map[string]string{}
+	for _, tc := range ops {
+		got, err := frontDisabledExpr("Quote", FrontActionView{Name: "submit",
+			Preconditions: []FrontPrecondition{{Field: "state", Op: tc.op, Values: tc.values}}},
+			func(field string) string { return "form." + field })
+		if err != nil {
+			t.Fatalf("op %s must compile: %v", tc.op, err)
+		}
+		if got == "" {
+			t.Fatalf("op %s compiled to an empty guard", tc.op)
+		}
+		if other, dup := seen[got]; dup {
+			t.Errorf("ops %s and %s compile to the same guard %q — one of them is a dead closed-set value", tc.op, other, got)
+		}
+		seen[got] = tc.op
+	}
+	if len(seen) != len(ops) {
+		t.Errorf("operator closed set collapsed: %d distinct guards for %d operators", len(seen), len(ops))
+	}
+}
+
+// An operator outside the closed set, a value-carrying predicate with no
+// value, and a non-numeric bound all fail the render: each one's alternative
+// is a guard that decides wrongly for every row.
+func TestFrontPreconditionsRejectUncompilablePredicates(t *testing.T) {
+	cases := []struct {
+		name string
+		pre  FrontPrecondition
+		want string
+	}{
+		{"unknown op", FrontPrecondition{Field: "state", Op: "looks_like"}, "outside the closed predicate set"},
+		{"missing value", FrontPrecondition{Field: "state", Op: "equals"}, "declares a equals precondition with no value"},
+		{"non-numeric bound", FrontPrecondition{Field: "amount", Op: "greater_than", Values: []string{"many"}}, "not a number"},
+		{"empty one_of", FrontPrecondition{Field: "state", Op: "one_of"}, "one_of precondition with no values"},
+	}
+	for _, tc := range cases {
+		_, err := frontDisabledExpr("Quote", FrontActionView{Name: "submit",
+			Preconditions: []FrontPrecondition{tc.pre}},
+			func(field string) string { return "form." + field })
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want it to mention %q", tc.name, err, tc.want)
+		}
 	}
 }
 
@@ -329,6 +471,24 @@ func TestRenderFrontendRejectsMissingActionLabel(t *testing.T) {
 	_, err = r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), NewWriter(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "labels.export") {
 		t.Fatalf("a missing action label must fail the render, got %v", err)
+	}
+}
+
+// A precondition form that is neither the projectable predicate nor the CEL
+// form the wire degrades fails the render: compiling it would put semantics
+// in front of the user that nothing announced as degraded.
+func TestRenderFrontendRejectsUnknownPreconditionForm(t *testing.T) {
+	_, err := renderActionFrontendErr(t, func(c *wire.Contract) {
+		for i := range c.Actions {
+			if c.Actions[i].Name == "submit" {
+				c.Actions[i].Preconditions = []wire.ActionPreconditionWire{
+					{Name: "mystery", Form: "cel_v2", Field: "state", Op: "is_true"},
+				}
+			}
+		}
+	})
+	if err == nil || !strings.Contains(err.Error(), `precondition of form "cel_v2"`) {
+		t.Fatalf("an unknown precondition form must fail the render, got %v", err)
 	}
 }
 

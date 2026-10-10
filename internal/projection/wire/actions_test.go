@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 )
 
@@ -149,6 +150,111 @@ func TestAttachActionsSortedDeterministic(t *testing.T) {
 	if first.Actions[0].Entity != "Customer" {
 		t.Fatalf("Customer must sort before Visit: %+v", first.Actions[0])
 	}
+}
+
+// preconditionFixture builds a CapIR whose one transition carries the given
+// precondition forms (RFC-0020 §6): the closed-set predicate (projectable)
+// and the CEL expression (server-side only). The rest of the host is the
+// minimum the action face needs — a crud base and a transition to gate.
+func preconditionFixture(preconditions ...capir.ActionPrecondition) *capir.Document {
+	return &capir.Document{
+		App: capir.AppMeta{Name: "demo", Title: "Demo"},
+		Entities: []capir.EntityCapabilities{{
+			Entity: "Order",
+			APIs:   []capir.APICap{{Name: "orders", Entity: "Order", Base: "/api/orders"}},
+			ActionContracts: []capir.ActionContract{
+				{ID: "demo.order.list", Name: "list", Subject: "Order", Kind: "list", Transaction: "sync"},
+				{ID: "demo.order.approve", Name: "approve", Subject: "Order", Kind: "transition", Transaction: "sync",
+					Bindings:      []capir.ActionBindingCap{{Param: "id", From: "path"}},
+					Preconditions: preconditions,
+					Transition: &capir.ActionTransition{
+						Field: "status",
+						Cases: []capir.ActionTransitionCase{{From: "pending", To: "approved"}},
+					}},
+			},
+		}},
+	}
+}
+
+// TestAttachActionsProjectsOnlyPredicatePreconditions is the projection rule
+// of RFC-0020 §6: the closed-set predicate form rides the wire (it is what
+// the frontend compiles into a disabled entry), the CEL form does not —
+// it is announced by EXPR-PROJ-002 and withheld.
+//
+// The negative half is the point of the test: a CEL precondition that
+// reached the client artifact would put server-only semantics in front of a
+// user who can read the source, and a predicate that silently failed to
+// reach it would leave a button enabled that the server rejects.
+func TestAttachActionsProjectsOnlyPredicatePreconditions(t *testing.T) {
+	predicate := capir.ActionPrecondition{
+		Name: "approve_requires_lines", Form: "predicate",
+		Field: "lines_present", Op: "is_true", Message: "无行项目不可审批",
+	}
+	cel := capir.ActionPrecondition{
+		Name: "vip_amount_gate", Form: "expression",
+		Expression: "amount > 100", Message: "大额订单才可审批",
+	}
+
+	// The predicate form projects, verbatim and in order.
+	contract := &wire.Contract{App: "demo"}
+	if diags := wire.AttachActions(contract, preconditionFixture(predicate)); len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diags)
+	}
+	approve := actionByKey(t, contract, "Order.approve")
+	want := []wire.ActionPreconditionWire{{
+		Name: "approve_requires_lines", Form: "predicate", Field: "lines_present", Op: "is_true",
+	}}
+	if !reflect.DeepEqual(approve.Preconditions, want) {
+		t.Fatalf("approve preconditions = %+v, want %+v", approve.Preconditions, want)
+	}
+
+	// The CEL form does not project: it degrades, announced.
+	contract = &wire.Contract{App: "demo"}
+	diags := wire.AttachActions(contract, preconditionFixture(cel))
+	if len(diags) != 1 || diags[0].Code != "EXPR-PROJ-002" {
+		t.Fatalf("CEL precondition diagnostics = %+v, want one EXPR-PROJ-002", diags)
+	}
+	if diags[0].Severity != diagnostic.SeverityInfo {
+		t.Fatalf("EXPR-PROJ-002 severity = %q, want info (a legal declaration that degrades, not a rejection)", diags[0].Severity)
+	}
+	approve = actionByKey(t, contract, "Order.approve")
+	if approve.Preconditions != nil {
+		t.Fatalf("a CEL precondition reached the wire contract: %+v", approve.Preconditions)
+	}
+
+	// Both forms on one action: the predicate rides, the CEL degrades.
+	contract = &wire.Contract{App: "demo"}
+	diags = wire.AttachActions(contract, preconditionFixture(predicate, cel))
+	if len(diags) != 1 || diags[0].Code != "EXPR-PROJ-002" {
+		t.Fatalf("mixed diagnostics = %+v, want one EXPR-PROJ-002", diags)
+	}
+	approve = actionByKey(t, contract, "Order.approve")
+	if !reflect.DeepEqual(approve.Preconditions, want) {
+		t.Fatalf("mixed preconditions = %+v, want only the predicate %+v", approve.Preconditions, want)
+	}
+}
+
+// An action with no precondition serializes as it did before the projection
+// existed: the field is omitted, so no existing artifact moves.
+func TestAttachActionsWithoutPreconditionsCarriesNone(t *testing.T) {
+	contract := &wire.Contract{App: "demo"}
+	if diags := wire.AttachActions(contract, preconditionFixture()); len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diags)
+	}
+	if got := actionByKey(t, contract, "Order.approve").Preconditions; got != nil {
+		t.Fatalf("preconditions = %+v, want none", got)
+	}
+}
+
+func actionByKey(t *testing.T, contract *wire.Contract, key string) wire.ActionShape {
+	t.Helper()
+	for _, a := range contract.Actions {
+		if a.Entity+"."+a.Name == key {
+			return a
+		}
+	}
+	t.Fatalf("wire carries no action %s (got %d actions)", key, len(contract.Actions))
+	return wire.ActionShape{}
 }
 
 // TestAttachActionsWithoutResourceBase is the negative for the action

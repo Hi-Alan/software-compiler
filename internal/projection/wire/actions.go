@@ -45,6 +45,14 @@ type ActionShape struct {
 	// (the projectable part of the case_allowed ring — B-5 filters action
 	// candidates by it), the to state, and the case's editable slice.
 	Cases []ActionCase `yaml:"cases,omitempty"`
+	// Preconditions carries the projectable part of the preconditions ring
+	// (RFC-0020 §6, B-5b): only the closed-set predicate form, which the
+	// frontend compiles into a disabled entry. The CEL form is announced by
+	// EXPR-PROJ-002 and omitted here — a projection that carried it would
+	// put server-only semantics into a client artifact. Omitted when the
+	// action declares no projectable precondition, so every action that
+	// has none serializes as it did before this field existed.
+	Preconditions []ActionPreconditionWire `yaml:"preconditions,omitempty"`
 	// Effects carries the command's service effects (RFC-0020 §4.1) — the
 	// laravel unified endpoint consumes them to invoke the S5 Declared
 	// Service inside one DB transaction. Empty (omitted) for every other
@@ -58,6 +66,27 @@ type ActionEffectWire struct {
 	Service string `yaml:"service"`
 	// Mode is the closed set {sync} this round (RFC-0020 §4.1). Empty = sync.
 	Mode string `yaml:"mode,omitempty"`
+}
+
+// ActionPreconditionWire is the projectable half of one action
+// precondition (RFC-0020 §6, S5b-B batch B-5b).
+//
+// Only the closed-set `predicate` form rides the wire: it is the form the
+// client can evaluate without a runtime, and it is what the frontend
+// compiles into a disabled entry (the same predicate the server's
+// preconditions ring enforces as a 422). The CEL `expression` form executes
+// server-side only — it is announced by EXPR-PROJ-002 and never projected,
+// so this struct deliberately carries no expression slot: a field that
+// could hold unprojectable content would be a hole in the boundary.
+type ActionPreconditionWire struct {
+	Name string `yaml:"name,omitempty"`
+	// Form is "predicate" for every entry the wire carries (the projection
+	// rule above). It rides along so a consumer can tell the two forms
+	// apart by reading the artifact, not by knowing the projection.
+	Form   string   `yaml:"form"`
+	Field  string   `yaml:"field"`
+	Op     string   `yaml:"op"`
+	Values []string `yaml:"values,omitempty"`
 }
 
 // ActionCase is one transition case's client half.
@@ -125,6 +154,31 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 					})
 				}
 			}
+			for _, p := range c.Preconditions {
+				// The projection rule (RFC-0020 §6): the closed-set
+				// predicate form rides the wire; the CEL form (the only
+				// other form the contract derivation produces) executes
+				// server-side and is announced, not carried. Dropping it
+				// silently is what the degradation diagnostic exists to
+				// prevent — a client that believed it had the whole
+				// contract is a worse failure than one that knows it has
+				// a part. Anything that is not the predicate form takes
+				// the same branch: the projection never guesses.
+				if p.Form != "predicate" {
+					diags = append(diags, exprProj002(
+						"wire.actions["+ec.Entity+"."+c.Name+"].preconditions",
+						fmt.Sprintf("action %s carries the %s-form precondition %q, which executes server-side only; the client entry is not gated by it",
+							c.Name, p.Form, preconditionName(p))))
+					continue
+				}
+				shape.Preconditions = append(shape.Preconditions, ActionPreconditionWire{
+					Name:   p.Name,
+					Form:   p.Form,
+					Field:  p.Field,
+					Op:     p.Op,
+					Values: append([]string(nil), p.Values...),
+				})
+			}
 			shapes = append(shapes, shape)
 		}
 		// The contracts arrive sorted by name already; sorting here keeps
@@ -135,6 +189,34 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 		contract.Actions = append(contract.Actions, shapes...)
 	}
 	return diags
+}
+
+// preconditionName names one precondition for a diagnostic: its declared
+// name when it has one, otherwise the predicate it states. A diagnostic
+// that could not name what degraded announces nothing.
+func preconditionName(p capir.ActionPrecondition) string {
+	if p.Name != "" {
+		return p.Name
+	}
+	if p.Field == "" {
+		return p.Expression
+	}
+	return p.Field + " " + p.Op
+}
+
+// exprProj002 builds the EXPR-PROJ-002 diagnostic: a precondition form that
+// cannot project to the client (RFC-0020 §6). It is info-grade — the
+// declaration is legal, its projection degrades — and it is raised here as
+// well as at the BIR layer because this is the layer that actually withholds
+// the fact: the BIR says "this declaration degrades", the wire says "this
+// contract's client half is missing it".
+func exprProj002(location, message string) diagnostic.Diagnostic {
+	return diagnostic.Diagnostic{
+		Code:     "EXPR-PROJ-002",
+		Severity: diagnostic.SeverityInfo,
+		Message:  message,
+		Location: location,
+	}
 }
 
 // actionBase returns the entity's resource base (the transport prefix the
