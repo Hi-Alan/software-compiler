@@ -117,6 +117,20 @@ storage:
         FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
         _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1
 
+  # --- reporting grouping-key cast (S7c follow-up) --------------------------
+  #
+  # How *this* engine reads a grouping value back as text, with NULL landing
+  # on the deterministic "" key the zero-fill contract promises. {expr} is the
+  # grouped expression. Each dialect arm spells the cast its own engine names
+  # (SQLite's TEXT affinity, MySQL's CHAR); a missing arm fails the build
+  # rather than borrowing the other driver's word for it. This artifact's
+  # engine is SQLite and only the sqlite arm is ever executed — the mysql arm
+  # is declared so the dialect pair stays one closed set, exactly as it does
+  # for the buckets below.
+  key_cast:
+    sqlite: "COALESCE(CAST({expr} AS TEXT), '')"
+    mysql: "COALESCE(CAST({expr} AS CHAR), '')"
+
   # --- reporting bucket vocabulary -------------------------------------------
   #
   # How *this* engine spells a declared time-bucket granularity (the semantic
@@ -140,20 +154,6 @@ storage:
     year:
       sqlite: "strftime('%Y', {col})"
       mysql: "DATE_FORMAT({col}, '%Y')"
-
-  # --- reporting grouping-key cast ------------------------------------------
-  #
-  # "Read this grouping value back as text, NULL collapsing to the empty
-  # string" — the one dialect fact the reporting composer needs but does not
-  # own. The two engines do not agree on the type name (SQLite's TEXT affinity
-  # against MySQL's CHAR), so the choice is the target's and a missing arm
-  # fails the build instead of reusing the other dialect's spelling. {expr} is
-  # the grouped expression the composer hands over. This artifact's engine is
-  # SQLite, so only the sqlite arm is ever executed — the mysql arm is
-  # declared because the vocabulary is one closed set per concept.
-  key_cast:
-    sqlite: "CAST({expr} AS TEXT)"
-    mysql: "CAST({expr} AS CHAR)"
 
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
