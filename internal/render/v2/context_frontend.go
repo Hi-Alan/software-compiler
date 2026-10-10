@@ -76,6 +76,12 @@ type FrontendAPIContext struct {
 	// BreakdownFetches are the entity's breakdown region sources, in wire
 	// order.
 	BreakdownFetches []BreakdownFetchView
+	// Actions are the api.ts faces of the entity's derived action
+	// contracts that this target mounts (RFC-0020 §4.3, S5b-B B-5): one
+	// caller per transition, command and export contract, in wire order.
+	// The five rest_resource verbs have their own callers over the wire's
+	// list/detail/submit sources and appear here only as row-gating facts.
+	Actions []FrontActionView
 }
 
 // StatsFetchView is the api.ts face of the stats summary source.
@@ -164,6 +170,37 @@ type FrontendPageContext struct {
 	ReadonlyFields []string
 	Lifecycle      *FormLifecycleView
 	Derives        []tir2.DeriveAction
+
+	// Action facts (RFC-0020 S5b-B B-5). The UI's entries are the
+	// contract's: RowUpdate / RowDelete state whether the entity's crud
+	// contract still carries those verbs (a crud `actions:` subset that
+	// drops one drops its link), CollectionActions are the entity's
+	// Transitions are its transition contracts flattened to one entry per
+	// case — the from state each button appears in — and
+	// TransitionActions are the same contracts once each (the callers the
+	// component imports: a transition with several cases contributes one
+	// import and several candidates). RowOps reports whether any per-row
+	// entry remains: the operations column exists only while something is
+	// mounted in it.
+	RowCreate         bool
+	RowUpdate         bool
+	RowDelete         bool
+	RowOps            bool
+	CollectionActions []FrontActionView
+	TransitionActions []FrontActionView
+	Transitions       []FormTransitionView
+}
+
+// FormTransitionView is one mountable transition entry: the action's name
+// and its caller, plus the one case that makes the button appear. A
+// transition with several legal from states contributes several entries —
+// one per state — because filtering by the current state is a per-case
+// fact, not a per-action one.
+type FormTransitionView struct {
+	From     string
+	To       string
+	Name     string
+	Function string
 }
 
 // ListColumnView is one list-page column.
@@ -256,14 +293,20 @@ func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContex
 }
 
 // buildFrontendAPIContexts builds one context per API client entry.
-func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) []*FrontendAPIContext {
+func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) ([]*FrontendAPIContext, error) {
 	var byEntity map[string][]*wire.Source
 	if r.Wire != nil {
 		byEntity = wireSourcesByEntity(r.Wire)
 	}
+	actions := wireActionsByEntity(r.Wire)
 	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
 	for i := range fe.APIs {
 		ctx := &FrontendAPIContext{API: fe.APIs[i]}
+		entityActions, err := frontEntityActions(r, ctx.Entity, actions)
+		if err != nil {
+			return nil, err
+		}
+		ctx.Actions = entityActions
 		if byEntity != nil {
 			sources := byEntity[ctx.Entity]
 			ctx.WireList = findSource(sources, "list")
@@ -300,7 +343,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) []*FrontendAPICont
 		}
 		out = append(out, ctx)
 	}
-	return out
+	return out, nil
 }
 
 // buildFrontendPageContexts builds one list context per list page and one
@@ -319,11 +362,12 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 
 	var out []*FrontendPageContext
 	formSeen := map[string]bool{}
+	actions := wireActionsByEntity(r.Wire)
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
 		switch p.Kind {
 		case "list":
-			ctx, err := buildListPageContext(r, p)
+			ctx, err := buildListPageContext(r, p, actions)
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
@@ -339,7 +383,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 				continue
 			}
 			formSeen[p.Entity] = true
-			ctx, err := buildFormPageContext(r, p, entityFields[p.Entity])
+			ctx, err := buildFormPageContext(r, p, entityFields[p.Entity], actions)
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
@@ -351,7 +395,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 	return out, nil
 }
 
-func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, error) {
+func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
 	ctx := &FrontendPageContext{
 		Kind:   "list",
 		Entity: p.Entity,
@@ -359,6 +403,30 @@ func buildListPageContext(r *Renderer, p *tir2.Page) (*FrontendPageContext, erro
 		Path:   p.Path,
 		API:    p.API,
 		Search: p.Search,
+	}
+	// The row entries are the action contract's (S5b-B B-5): the edit and
+	// delete links exist because the entity's crud subset still carries the
+	// verb, and a subset that drops one drops its link with it. The verbs
+	// are not re-derived from the page kind — the contract is the only
+	// statement of which ones the API serves.
+	shapes, ok := actions[p.Entity]
+	if !ok {
+		return nil, fmt.Errorf("entity %s has no action contracts in the wire contract; whether a row can be edited or deleted is the contract's fact", p.Entity)
+	}
+	ctx.RowCreate = hasKind(shapes, "create")
+	ctx.RowUpdate = hasKind(shapes, "update")
+	ctx.RowDelete = hasKind(shapes, "delete")
+	ctx.RowOps = ctx.RowUpdate || ctx.RowDelete
+	// The collection-level entries (commands and exports).
+	collection, err := frontActions(r, p.Entity, shapes)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range collection {
+		switch a.Kind {
+		case "command", "export":
+			ctx.CollectionActions = append(ctx.CollectionActions, a)
+		}
 	}
 	ctx.HasSearch = p.Search != ""
 	// Type coverage: every column's declared type must be in the target's
@@ -442,7 +510,7 @@ func wireLookupPaths(c *wire.Contract, viewID string) map[string]string {
 	return out
 }
 
-func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field) (*FrontendPageContext, error) {
+func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
 	ctx := &FrontendPageContext{
 		Derives: append([]tir2.DeriveAction(nil), p.Derives...),
 		Kind:    "form",
@@ -572,6 +640,32 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 		ctx.Lifecycle = &FormLifecycleView{
 			Field:       p.Lifecycle.Field,
 			Transitions: append([]tir2.TransitionRule(nil), p.Lifecycle.Transitions...),
+		}
+		// The transition candidates are the wire's cases, not the page's
+		// own copy of the topology (S5b-B B-5): the from set each button
+		// appears in is the case_allowed ring's projectable half, and the
+		// wire is the only place it is stated once for both halves of the
+		// product. A lifecycle the action face knows no transition for is
+		// a divergence between two derivations of one fact — it fails here
+		// rather than rendering a form with no way to advance the state.
+		shapes := actions[p.Entity]
+		built, err := frontActions(r, p.Entity, shapes)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range built {
+			if a.Kind != "transition" {
+				continue
+			}
+			ctx.TransitionActions = append(ctx.TransitionActions, a)
+			for _, cs := range a.Cases {
+				ctx.Transitions = append(ctx.Transitions, FormTransitionView{
+					From: cs.From, To: cs.To, Name: a.Name, Function: a.Function,
+				})
+			}
+		}
+		if len(ctx.Transitions) == 0 {
+			return nil, fmt.Errorf("entity %s: form page declares the lifecycle state field %q but the wire contract composes no transition action for it; the button's from set has no source", p.Entity, p.Lifecycle.Field)
 		}
 	}
 	return ctx, nil

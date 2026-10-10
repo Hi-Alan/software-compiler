@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 )
@@ -74,19 +75,27 @@ field_mount:
   money: m.jet
 icons:
   entity: user
+# The text a role-only action entry carries (S5b-B B-5).
+labels:
+  export: 导出
 `
 
 var frontendFixtureTemplates = map[string]string{
 	"routes.ts.jet": "routes {{ range .Routes }}{{ .Entity }}@{{ .Path }} {{ end }}landing {{ .LandingPath }}",
 	"menu.ts.jet":   "menu {{ range .Menus }}{{ .Title }}/{{ .Icon }} {{ end }}",
-	"api.ts.jet":    "api {{ .Entity }} {{ .Base }} transitions={{ .Transitions }}",
-	"list.vue.jet":  "list {{ .Entity }} cols {{ range .Columns }}{{ .Name }}:{{ .Label }} {{ end }}pager {{ .Pager.SizeKey }}/{{ .Pager.DefaultSize }}/{{ .Pager.MaxSize }}",
-	"form.vue.jet":  "form {{ .Entity }} init[{{ .InitBody }}] setup[{{ .SetupBody }}] mount[{{ .MountBody }}] widgets[{{ .WidgetsBody }}] ro {{ range .ReadonlyFields }}{{ . }},{{ end }} ref={{ .HasReference }} keys {{ range .Fields }}{{ range .Keys }}{{ . }};{{ end }}{{ end }} moneyfacts {{ range .Fields }}{{ if .Type == \"money\" }}{{ .Scale }}/{{ .Currency }}{{ end }}{{ end }} wirelookup {{ range .Fields }}{{ if .WireLookupPath }}{{ .Name }}={{ .WireLookupPath }} {{ end }}{{ end }}",
+	"api.ts.jet":    "api {{ .Entity }} {{ .Base }} transitions={{ .Transitions }} actions {{ range .Actions }}{{ .Kind }}:{{ .Name }}:{{ .Method }}:{{ .Path }}:{{ .PathTS }}:{{ .Function }}:{{ .Label }}:row={{ .RowAddressed }}:body={{ .HasBody }};{{ end }}",
+	"list.vue.jet":  "list {{ .Entity }} cols {{ range .Columns }}{{ .Name }}:{{ .Label }} {{ end }}pager {{ .Pager.SizeKey }}/{{ .Pager.DefaultSize }}/{{ .Pager.MaxSize }} row:create={{ .RowCreate }} update={{ .RowUpdate }} delete={{ .RowDelete }} ops={{ .RowOps }} coll {{ range .CollectionActions }}{{ .Kind }}:{{ .Name }}={{ .Function }}/{{ .Label }};{{ end }}",
+	"form.vue.jet":  "form {{ .Entity }} init[{{ .InitBody }}] setup[{{ .SetupBody }}] mount[{{ .MountBody }}] widgets[{{ .WidgetsBody }}] ro {{ range .ReadonlyFields }}{{ . }},{{ end }} ref={{ .HasReference }} keys {{ range .Fields }}{{ range .Keys }}{{ . }};{{ end }}{{ end }} moneyfacts {{ range .Fields }}{{ if .Type == \"money\" }}{{ .Scale }}/{{ .Currency }}{{ end }}{{ end }} wirelookup {{ range .Fields }}{{ if .WireLookupPath }}{{ .Name }}={{ .WireLookupPath }} {{ end }}{{ end }} trans {{ range .Transitions }}{{ .From }}->{{ .To }}:{{ .Name }}={{ .Function }};{{ end }} imports {{ range .TransitionActions }}{{ .Function }};{{ end }}",
 	"w.jet":         "W{{ .Type }}:{{ .Name }}",
 	"i.jet":         "I{{ .Name }};",
 	"s.jet":         "S{{ .Name }};",
 	"m.jet":         "M{{ .Name }};",
 }
+
+const (
+	fixtureLifecycleField = "state"
+	fixtureTransitionName = "qualify"
+)
 
 func fixtureFrontend() *tir2.Frontend {
 	fields := []tir2.PageField{
@@ -98,6 +107,7 @@ func fixtureFrontend() *tir2.Frontend {
 			RevealField: "owner_other", RevealLabel: "其他说明",
 		}},
 		{Name: "owner_other", Label: "其他说明", Type: "string"},
+		{Name: "state", Label: "状态", Type: "enum", Values: []string{"lead", "won"}, Readonly: true},
 	}
 	return &tir2.Frontend{
 		App: tir2.App{Name: "fixture", Title: "Fixture"},
@@ -108,8 +118,15 @@ func fixtureFrontend() *tir2.Frontend {
 					{Name: "name", Label: "名称", Type: "string"},
 					{Name: "level", Label: "等级", Type: "enum"},
 				}},
-			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields},
-			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields},
+			// The create page carries the lifecycle slice the form's
+			// transition buttons narrow against (the state field); the
+			// legal edges themselves are the wire's cases, never this
+			// copy (S5b-B B-5) — the PageLifecycle here states only the
+			// state field's name.
+			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields,
+				Lifecycle: &tir2.PageLifecycle{Field: fixtureLifecycleField}},
+			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields,
+				Lifecycle: &tir2.PageLifecycle{Field: fixtureLifecycleField}},
 		},
 		Menus: []tir2.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
 		APIs:  []tir2.API{{Name: "customers", Entity: "Customer", Base: "/api/customers", Transitions: true}},
@@ -129,9 +146,29 @@ func fixtureFrontendBackend() *tir2.Backend {
 // selector's lookup path from: one form view for the create page carrying
 // the lookup source the wire composes for the owner field's catalog. The
 // selector URL is the wire's — never a re-derived base.
+//
+// The action face (S5b-B B-5) states Customer's crud verbs plus a command and
+// an export contract, and the transition whose cases the form page narrows
+// buttons by. Every UI entry the templates mount reads one of these shapes.
 func fixtureWire() *wire.Contract {
 	return &wire.Contract{
 		App: "fixture",
+		Actions: []wire.ActionShape{
+			{Entity: "Customer", Name: "create", Kind: "create", Method: "POST", Path: "/api/customers"},
+			{Entity: "Customer", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/api/customers/:id"},
+			{Entity: "Customer", Name: "get", Kind: "get", Method: "GET", Path: "/api/customers/:id"},
+			{Entity: "Customer", Name: "list", Kind: "list", Method: "GET", Path: "/api/customers"},
+			{Entity: "Customer", Name: "update", Kind: "update", Method: "PUT", Path: "/api/customers/:id"},
+			{Entity: "Customer", Name: "export", Kind: "export", Method: "GET", Path: "/api/customers/export"},
+			{Entity: "Customer", Name: "import_members", Kind: "command", Method: "POST", Path: "/api/customers/commands/import_members",
+				Bindings: []capir.ActionBindingCap{{Param: "file", From: "body"}}},
+			{
+				Entity: "Customer", Name: fixtureTransitionName, Kind: "transition",
+				Method: "POST", Path: "/api/customers/:id/transitions/" + fixtureTransitionName,
+				Bindings: []capir.ActionBindingCap{{Param: "id", From: "path"}},
+				Cases:    []wire.ActionCase{{From: "lead", To: "won"}},
+			},
+		},
 		Views: []wire.ViewShape{
 			{
 				ViewID: "/customers/create",

@@ -82,3 +82,10 @@ field_mount:
 # The IR's abstract menu icon keys, spelled by this target.
 icons:
   entity: user
+
+# The text a role-only action entry carries (S5b-B B-5): the export
+# action has no business-declared name, so its entry's text is this
+# target's spelling of the role (required even where the target mounts no
+# action entries yet — the registry declares the vocabulary it can spell).
+labels:
+  export: 导出

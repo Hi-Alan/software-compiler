@@ -164,6 +164,14 @@ func TestRenderReportingThroughLaravelV2(t *testing.T) {
 func reportingWireFixture() *wire.Contract {
 	return &wire.Contract{
 		App: "fixture",
+		// The crud subset this host declares (list, create, get — no update,
+		// no delete): the list page's row entries are derived from these
+		// contracts, so the fixture has to state them like any other input.
+		Actions: []wire.ActionShape{
+			{Entity: "Ticket", Name: "create", Kind: "create", Method: "POST", Path: "/api/tickets"},
+			{Entity: "Ticket", Name: "get", Kind: "get", Method: "GET", Path: "/api/tickets/:id"},
+			{Entity: "Ticket", Name: "list", Kind: "list", Method: "GET", Path: "/api/tickets"},
+		},
 		Views: []wire.ViewShape{{
 			ViewID: "tickets",
 			Kind:   "list",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { list{{ .Entity }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }} } from '@/api/{{ .API }}'
+import { list{{ .Entity }}{{ if .RowDelete }}, remove{{ .Entity }}{{ end }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const loading = ref(false)
@@ -12,7 +12,9 @@ const columns = [
 {{- range .Columns }}
   { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }} },
 {{- end }}
+{{- if .RowOps }}
   { colKey: 'ops', title: '操作', width: 160 },
+{{- end }}
 ]
 
 async function load() {
@@ -25,10 +27,35 @@ async function load() {
   }
 }
 
+{{- if .RowDelete }}
+
 async function onDelete(row: any) {
   await remove{{ .Entity }}(row.id)
   await load()
 }
+{{- end }}
+{{- range .CollectionActions }}
+
+// Collection-level action '{{ .Name }}' (RFC-0020 §4.3): the route is the
+// contract's, so the button calls exactly what the unified action endpoint
+// serves.
+{{ if .Kind == "export" }}
+async function on{{ pascal(.Function) }}() {
+  const { data } = await {{ .Function }}()
+  const url = URL.createObjectURL(new Blob([data]))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = '{{ .Entity }}.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+{{ else }}
+async function on{{ pascal(.Function) }}() {
+  await {{ .Function }}()
+  await load()
+}
+{{ end }}
+{{- end }}
 
 {{- if .Stats }}
 // The statistics region (S4-B): the cells and their json paths are the wire
@@ -120,7 +147,12 @@ onMounted(() => {
       <t-input v-model="keyword" placeholder="搜索{{ jsStr(.Search) }}" style="width:220px" clearable @enter="load" />
       <t-button theme="default" @click="load">搜索</t-button>
 {{- end }}
+{{- if .RowCreate }}
       <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
+{{- end }}
+{{- range .CollectionActions }}
+      <t-button variant="outline" @click="on{{ pascal(.Function) }}">{{ jsStr(.Label) }}</t-button>
+{{- end }}
     </div>
 {{- if .Stats }}
     <div class="stat-bar">
@@ -131,12 +163,18 @@ onMounted(() => {
     </div>
 {{- end }}
     <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
+{{- if .RowOps }}
       <template #ops="{ row }">
         <t-space>
+{{- if .RowUpdate }}
           <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+{{- end }}
+{{- if .RowDelete }}
           <t-link theme="danger" @click="onDelete(row)">删除</t-link>
+{{- end }}
         </t-space>
       </template>
+{{- end }}
     </t-table>
 {{- range .Breakdowns }}
     <div class="bd-section">

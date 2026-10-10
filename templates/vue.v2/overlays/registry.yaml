@@ -82,3 +82,11 @@ field_mount:
 # The IR's abstract menu icon keys, spelled by this target.
 icons:
   entity: user
+
+# The text a role-only action's entry carries (S5b-B B-5). A named action
+# (a command, a lifecycle transition) mounts its own name — that name is a
+# business fact the IR carries. The export action has no such name: its
+# entry's text is this target's spelling of the role, exactly like an icon.
+# A key absent from this table fails the build.
+labels:
+  export: 导出

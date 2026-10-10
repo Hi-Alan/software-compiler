@@ -121,6 +121,11 @@ type OverlayRegistry struct {
 	FieldMount map[string]string `yaml:"field_mount"`
 	// Icons maps the IR's abstract menu icon key to the target's icon name.
 	Icons map[string]string `yaml:"icons"`
+	// Labels maps an action entry whose text no IR fact can name (the
+	// role-only kinds — export has no business-declared action name) to
+	// this target's spelling of it (S5b-B B-5). It is a closed set like the
+	// icon table: a role absent from it fails the build.
+	Labels map[string]string `yaml:"labels"`
 
 	byName map[string]Overlay
 }
@@ -257,6 +262,8 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 		table = r.FieldMount
 	case "icons":
 		table = r.Icons
+	case "labels":
+		table = r.Labels
 	default:
 		return "", fmt.Errorf("unknown fragment kind %q", kind)
 	}

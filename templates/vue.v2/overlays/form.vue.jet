@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ if .Lifecycle }}, transition{{ .Entity }}{{ end }}{{ if .Derives }}, derive{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
+import { create{{ .Entity }}, get{{ .Entity }}, update{{ .Entity }}{{ range .TransitionActions }}, {{ .Function }}{{ end }}{{ if .Derives }}, derive{{ .Entity }}{{ end }} } from '@/api/{{ .API }}'
 {{- if .HasReference }}
 import http from '@/api/http'
 import { watch } from 'vue'
@@ -53,20 +53,25 @@ async function submit() {
 // TDesign Form emits `submit` as a component event whose payload is
 // { validateResult, firstError, ... } — not a DOM Event.
 // Simply call submit() directly; the router.push() call inside is handled.
-{{- if .Lifecycle }}
+{{- if .TransitionActions }}
 
-const availableTransitions = computed(() => {
+// The transition candidates are the action contract's cases (RFC-0020 §11
+// ring 3's projectable half): a button appears only in the from state of one
+// of its cases — the same from set the server's case_allowed ring enforces.
+// The client narrows; the server decides.
+type TransitionCandidate = { from: string; to: string; name: string; call: (id: number) => Promise<unknown> }
+const availableTransitions = computed<TransitionCandidate[]>(() => {
   const state = String(form.{{ .Lifecycle.Field }} ?? '')
   return [
-{{- range .Lifecycle.Transitions }}
-    { from: '{{ .From }}', to: '{{ .To }}', action: '{{ .Action }}' },
+{{- range .Transitions }}
+    { from: '{{ .From }}', to: '{{ .To }}', name: '{{ .Name }}', call: {{ .Function }} },
 {{- end }}
   ].filter((item) => item.from === state)
 })
 
-async function runTransition(action: string) {
+async function runTransition(item: TransitionCandidate) {
   if (!id.value) return
-  await transition{{ .Entity }}(Number(id.value), action)
+  await item.call(Number(id.value))
   await load()
 }
 {{- end }}
@@ -93,14 +98,14 @@ onMounted(async () => {
       <t-form-item>
         <t-space>
           <t-button theme="primary" type="submit" :loading="saving">保存</t-button>
-{{- if .Lifecycle }}
+{{- if .Transitions }}
           <t-button
             v-for="item in availableTransitions"
-            :key="item.action"
+            :key="item.name"
             variant="outline"
-            @click="runTransition(item.action)"
+            @click="runTransition(item)"
           >
-            {{ "{{" }} item.action {{ "}}" }}
+            {{ "{{" }} item.name {{ "}}" }}
           </t-button>
 {{- end }}
 {{- range .Derives }}

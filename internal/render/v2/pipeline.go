@@ -233,7 +233,10 @@ func (r *Renderer) RenderFrontend(fe *tir2.Frontend, be *tir2.Backend, w *Writer
 	if err != nil {
 		return nil, err
 	}
-	apiCtxs := buildFrontendAPIContexts(r, fe)
+	apiCtxs, err := buildFrontendAPIContexts(r, fe)
+	if err != nil {
+		return nil, err
+	}
 	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
 	if err != nil {
 		return nil, err
@@ -287,7 +290,10 @@ func (r *Renderer) OnceOutputsFrontend(fe *tir2.Frontend, be *tir2.Backend) ([]s
 	if err != nil {
 		return nil, err
 	}
-	apiCtxs := buildFrontendAPIContexts(r, fe)
+	apiCtxs, err := buildFrontendAPIContexts(r, fe)
+	if err != nil {
+		return nil, err
+	}
 	pageCtxs, err := buildFrontendPageContexts(r, fe, be)
 	if err != nil {
 		return nil, err

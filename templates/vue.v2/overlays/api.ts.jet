@@ -35,13 +35,24 @@ export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
 export function remove{{ .Entity }}(id: number) {
   return http.delete(detailPath.replace(':id', String(id)))
 }
-{{- if .Transitions }}
-
-export function transition{{ .Entity }}(id: number, action: string) {
-  return http.post(detailPath.replace(':id', String(id)) + '/transitions/' + action)
+{{- range .Actions }}
+// {{ .Kind }} action '{{ .Name }}' (RFC-0020 §4.3): method and path are the
+// action contract's L4 face — the client posts exactly the route the wire
+// composed, never a base it re-assembled from the resource verbs.
+{{ if .Kind == "export" }}
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', { params, responseType: 'blob' })
 }
+{{ else if .RowAddressed }}
+export function {{ .Function }}(id: number{{ if .HasBody }}, data?: Record<string, unknown>{{ end }}) {
+  return http.{{ .Method }}(`{{ .PathTS }}`{{ if .HasBody }}, data ?? {}{{ end }})
+}
+{{ else }}
+export function {{ .Function }}({{ if .HasBody }}data?: Record<string, unknown>{{ end }}) {
+  return http.{{ .Method }}('{{ .Path }}'{{ if .HasBody }}, data ?? {}{{ end }})
+}
+{{ end }}
 {{- end }}
-
 {{- if .DeriveActions }}
 export function derive{{ .Entity }}(id: number, action: string) {
   return http.post(detailPath.replace(':id', String(id)) + '/derive/' + action)
