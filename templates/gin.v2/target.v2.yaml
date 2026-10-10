@@ -163,6 +163,37 @@ storage:
 numeric:
   rounding: half_up
 
+# --- action gate vocabulary (RFC-0020 §11) -----------------------------------
+#
+# The two names the canonical Action gate's runtime registry spells in this
+# target's language. Both are declared here, and both in Go's terms, because
+# the gate view is built for gin exactly as it is for the PHP targets:
+# routes.go.jet names every contract gin does not serve in its SCC_UNSUPPORTED
+# comment, and that comment is assembled from the same view. Before this
+# declaration the compiler spelled the class for it — a namespaced PHP model
+# gin can never resolve.
+#
+# The model class is the bare struct name (Go has no namespace on a type in
+# this position), and the coercion scalars are Go's. Note they deliberately
+# differ from `language.types` above, which is this target's storage-facing
+# cast; a coercion scalar answers "what does an expression compare this
+# variable as", which is a different question.
+action:
+  model_class: "{entity}"
+  cel_types:
+    id: int64
+    string: string
+    enum: string
+    reference: int64
+    integer: int64
+    boolean: bool
+    principal: string
+    timestamp: string
+    decimal: int64
+    money: int64
+    quantity: int64
+    bigint: int64
+
 pagination:
   size_key: per_page
   default_size: 20

@@ -332,7 +332,11 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 	if r.Wire != nil {
 		ctx.Actions = append(ctx.Actions, r.Wire.Actions...)
 	}
-	ctx.ActionGates = buildActionGates(r, be)
+	gates, err := buildActionGates(r, be)
+	if err != nil {
+		return nil, err
+	}
+	ctx.ActionGates = gates
 	return ctx, nil
 }
 

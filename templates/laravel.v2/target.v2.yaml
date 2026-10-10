@@ -144,6 +144,43 @@ storage:
 numeric:
   rounding: half_up
 
+# --- action gate vocabulary (RFC-0020 §11) -----------------------------------
+#
+# The two names the canonical Action gate's runtime registry spells in this
+# target's language: the class the gate resolves its row through, and the
+# scalar a CEL variable is coerced to before an expression reads it.
+#
+# Neither is a compiler fact — swap this target for another backend and both
+# answers change, which is exactly why they live here. The gate view is built
+# for every target (gin's too, which lists the contracts it does not serve in
+# an SCC_UNSUPPORTED comment), so a target that left these undeclared would
+# either fail the build or inherit another language's spelling.
+#
+# `cel_types` is a second table rather than a reuse of `language.types` on
+# purpose. `language.types` is the model *cast* — how the persistence layer
+# reads a column back — while this is the gate's CEL *coercion*. They disagree
+# here on purpose: a reference casts to int and a timestamp to datetime, but
+# the CEL runtime coerces both to string, and a `datetime` would fall through
+# its match arm to the no-coercion default, silently turning a typed
+# comparison into a string one. LoadTarget rejects a cel_types table that does
+# not declare exactly the declared types this table spells, in both
+# directions.
+action:
+  model_class: "App\\Models\\{entity}"
+  cel_types:
+    id: int
+    string: string
+    enum: string
+    reference: string
+    integer: int
+    boolean: bool
+    principal: string
+    timestamp: string
+    decimal: string
+    money: string
+    quantity: string
+    bigint: int
+
 pagination:
   size_key: per_page
   default_size: 20

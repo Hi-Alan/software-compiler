@@ -10,12 +10,14 @@ package v2
 // CapIR contract — the granted roles, the input contract, the transition
 // cases with their edge guards, the preconditions, the conjoined guards.
 //
-// This file joins the two into one view the laravel v2 template renders as
+// This file joins the two into one view the v2 target's templates render as
 // the gate's runtime registry: the wire shape supplies method/path/bindings/
 // effects, the contract supplies the predicate facts, and the lowered TIR
-// supplies the physical names the generated PHP must spell (the route
-// parameter, the lifecycle state field, the ownership column, the CEL
-// coercion types).
+// supplies the physical names the generated code must spell (the route
+// parameter, the lifecycle state field, the ownership column). The two names
+// that are a *language's* rather than the IR's — the model class and each
+// field's CEL coercion scalar — come from the target manifest, so a target
+// spells them its own way and a target that declares neither fails the build.
 //
 // The join degrades on purpose: a renderer without the CapIR document (a bare
 // render test, or a future caller that only sets the wire) still produces
@@ -25,6 +27,7 @@ package v2
 // deny it" and is what keeps the ring's absence from masquerading as a grant.
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -50,11 +53,13 @@ type ActionGateView struct {
 	// "/api/api/orders/commands/x". Derived from the endpoint's own path so
 	// the two can never disagree.
 	RoutePath string
-	// Model is the Eloquent model class the gate resolves the target row
-	// from. Resolve names the route/input parameter carrying its id — for
-	// the row-addressed verbs that is the endpoint's own route parameter
-	// (the contract's default row binding names it generically "id"; the
-	// binding vocabulary is `from: path`, not a literal parameter name).
+	// Model is the class the gate resolves the target row from, spelled the
+	// way *this* target's framework spells a model class (the entity's name
+	// substituted into the target's own declaration). Resolve names the
+	// route/input parameter carrying its id — for the row-addressed verbs
+	// that is the endpoint's own route parameter (the contract's default row
+	// binding names it generically "id"; the binding vocabulary is
+	// `from: path`, not a literal parameter name).
 	Model    string
 	Resolve  string
 	Bindings []ActionGateBinding
@@ -85,9 +90,9 @@ type ActionGateView struct {
 	Preconditions []ActionGatePrecondition
 	// Guards are the conjoined action_guards clauses.
 	Guards []ActionGateGuard
-	// CelTypes is the entity's field → PHP scalar map the gate coerces CEL
-	// variables with (a request string must reach the expression as the
-	// integer or boolean it declares).
+	// CelTypes is the entity's field → language scalar map the gate coerces
+	// CEL variables with (a request string must reach the expression as the
+	// integer or boolean it declares). The spellings are the target's.
 	CelTypes []ParamView
 
 	// terminal is the lifecycle's terminal state set, resolved while the
@@ -137,9 +142,14 @@ type ActionGateGuard struct {
 // buildActionGates derives the gate registry from the wire's action face, the
 // CapIR contracts and the lowered backend TIR. Order follows the wire (which
 // is entity-sorted then name-sorted), so the emitted registry is byte-stable.
-func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
+//
+// The two names the gate spells in the target's own language — the model class
+// it resolves a row through, and each field's CEL coercion scalar — are read
+// from the target manifest. A target that declares neither fails the build
+// here rather than inheriting another language's spelling.
+func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 	if r.Wire == nil || len(r.Wire.Actions) == 0 {
-		return nil
+		return nil, nil
 	}
 	endpoints := map[string]*tir2.Endpoint{}
 	for i := range be.Endpoints {
@@ -157,6 +167,10 @@ func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
 	out := make([]ActionGateView, 0, len(r.Wire.Actions))
 	for i := range r.Wire.Actions {
 		shape := &r.Wire.Actions[i]
+		model, err := r.Target.ActionModelClass(shape.Entity)
+		if err != nil {
+			return nil, fmt.Errorf("action %s.%s: %w", shape.Entity, shape.Name, err)
+		}
 		g := ActionGateView{
 			Key:      shape.Entity + "." + shape.Name,
 			Entity:   shape.Entity,
@@ -164,7 +178,7 @@ func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
 			Kind:     shape.Kind,
 			Method:   shape.Method,
 			Path:     shape.Path,
-			Model:    "App\\Models\\" + shape.Entity,
+			Model:    model,
 			Bindings: make([]ActionGateBinding, 0, len(shape.Bindings)),
 			Effects:  shape.Effects,
 		}
@@ -206,7 +220,11 @@ func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
 		}
 		if ent := entities[shape.Entity]; ent != nil {
 			for _, f := range ent.Fields {
-				g.CelTypes = append(g.CelTypes, ParamView{Key: f.Name, Value: celPHPScalar(f.Type)})
+				scalar, err := r.Target.CelScalar(f.Type)
+				if err != nil {
+					return nil, fmt.Errorf("action %s.%s field %s: %w", shape.Entity, shape.Name, f.Name, err)
+				}
+				g.CelTypes = append(g.CelTypes, ParamView{Key: f.Name, Value: scalar})
 			}
 		}
 		g.attachCases(shape)
@@ -221,7 +239,7 @@ func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
 		g.attachInput(shape)
 		out = append(out, g)
 	}
-	return out
+	return out, nil
 }
 
 // attachPermissions fills the ring-1 rbac/ownership facts from the endpoint's
@@ -383,18 +401,6 @@ func routePathOf(path string, ep *tir2.Endpoint) string {
 		return path[idx:]
 	}
 	return path
-}
-
-// celPHPScalar maps a declared field type to the PHP scalar the gate coerces
-// a CEL variable to. Anything without a numeric/boolean spelling is a string.
-func celPHPScalar(declared string) string {
-	switch declared {
-	case "integer", "id", "bigint":
-		return "int"
-	case "boolean":
-		return "bool"
-	}
-	return "string"
 }
 
 // findActionContract locates one derived contract by host and action name.

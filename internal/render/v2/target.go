@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/template"
 
@@ -80,6 +81,13 @@ type Target struct {
 	Language LanguageDesc `yaml:"language"`
 	Storage  StorageDesc  `yaml:"storage"`
 	Numeric  NumericDesc  `yaml:"numeric,omitempty"`
+	// Action is the target's vocabulary for the canonical Action gate's
+	// runtime registry (RFC-0020 §11). It is a target fact for the same
+	// reason Language is: the gate resolves its row through a class this
+	// target's framework spells one way, and coerces a CEL variable to a
+	// scalar this target's language spells one way. A compiler that spelled
+	// either would hand every backend the same language's names.
+	Action ActionDesc `yaml:"action,omitempty"`
 
 	// Pagination is the request-envelope vocabulary of the list action: the
 	// query keys the target reads and the caps it applies when the IR does
@@ -112,6 +120,40 @@ type LanguageDesc struct {
 	// stored type here is the coverage contract, checked at render time.
 	Types map[string]string `yaml:"types"`
 }
+
+// ActionDesc is the vocabulary of the canonical Action gate's runtime
+// registry (RFC-0020 §11): the two names the gate itself has to spell in the
+// target's language.
+//
+// It is deliberately NOT a reuse of Language.Types. That table is the *model
+// cast* — the spelling the persistence layer reads a column back with — while
+// these two are the gate's own: the class the gate resolves its row through,
+// and the scalar a CEL variable is coerced to before an expression reads it.
+// The two disagree in practice (a PHP target casts a reference to int and a
+// timestamp to datetime, while the CEL runtime coerces both to string), and
+// forcing them to one table would hand the CEL evaluator a cast name it cannot
+// coerce with — a silently untyped comparison, which is a wrong answer rather
+// than a failed build.
+type ActionDesc struct {
+	// ModelClass spells the class the gate resolves the target row from, with
+	// {entity} standing for the entity's name. Declared per target because
+	// the class *is* a framework name: one target's is a namespaced model,
+	// another's a bare struct. A template without the placeholder renders
+	// one class for every entity, so its absence is a load-time failure
+	// rather than a wrong artifact.
+	ModelClass string `yaml:"model_class"`
+	// CelTypes maps a declared IR type to the scalar the gate coerces a CEL
+	// variable of that type to. Validated at load time against
+	// Language.Types in both directions (see LoadTarget): a declared type
+	// with no coercion spelling would reach the expression untyped, and a
+	// spelling no declared type reaches would change no product.
+	CelTypes map[string]string `yaml:"cel_types"`
+}
+
+// modelEntityPlaceholder is the substitution point ActionDesc.ModelClass must
+// carry. It is a plain string rather than a template because the value is a
+// class name, not a rendered document: one substitution, one failure mode.
+const modelEntityPlaceholder = "{entity}"
 
 // StorageDesc is the vocabulary of the storage engine behind a target.
 type StorageDesc struct {
@@ -365,8 +407,40 @@ func LoadTarget(dir string) (*Target, error) {
 	if t.Overlays == "" {
 		t.Overlays = "overlays"
 	}
+	// The action gate's vocabulary is validated in two places, split by what
+	// each direction can prove on its own. The shape of a declared
+	// model_class is checkable here (a template without the placeholder
+	// renders one class for every entity), and a coercion naming a type the
+	// language table does not spell is checkable here too — it is a value no
+	// field can ever reach. The *other* direction is not: requiring every
+	// declared type to carry a coercion at load would make a target that
+	// renders no action gate (every frontend target) declare backend
+	// vocabulary it can never consume, which is a dead value. So a missing
+	// coercion is a use-time failure instead, the same place TypeOf and
+	// KeyCastExpr enforce their coverage.
+	if t.Action.ModelClass != "" && !strings.Contains(t.Action.ModelClass, modelEntityPlaceholder) {
+		return nil, fmt.Errorf("%s: action.model_class %q carries no %s placeholder (every entity would resolve to the same class)",
+			path, t.Action.ModelClass, modelEntityPlaceholder)
+	}
+	for _, ty := range sortedKeys(t.Action.CelTypes) {
+		if t.Language.Types[ty] == "" {
+			return nil, fmt.Errorf("%s: action.cel_types spells %q, which language.types does not declare (a coercion no declared type reaches changes no product)",
+				path, ty)
+		}
+	}
 	t.dir = dir
 	return &t, nil
+}
+
+// sortedKeys returns a map's keys in a stable order, so a load-time failure
+// names the same key on every run.
+func sortedKeys(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Dir returns the directory the target was loaded from.
@@ -419,6 +493,29 @@ func (t *Target) slotNames() []string {
 // A missing entry is a build failure, never an empty string.
 func (t *Target) TypeOf(declaredType string) (string, error) {
 	return t.lookup("language.types", t.Language.Types, declaredType)
+}
+
+// ActionModelClass spells the class the action gate resolves one entity's row
+// from, by substituting the entity into the target's own declaration.
+//
+// An undeclared model_class is a build failure, never a fallback to some other
+// target's convention: the gate's row resolution is the one place a wrong
+// class name turns into a runtime error on every request, so a target that
+// declares nothing must say so at build time rather than borrow a spelling.
+func (t *Target) ActionModelClass(entity string) (string, error) {
+	if t.Action.ModelClass == "" {
+		return "", fmt.Errorf("target %s declares no action.model_class (the gate's row resolution has no class to name; add action.model_class with an %s placeholder)",
+			t.Name, modelEntityPlaceholder)
+	}
+	return strings.Replace(t.Action.ModelClass, modelEntityPlaceholder, entity, 1), nil
+}
+
+// CelScalar spells the scalar the action gate coerces a CEL variable of a
+// declared type to. A missing entry is a build failure: coercing to nothing
+// would let an expression compare a request string against a number as two
+// strings, which is a silent wrong answer rather than a visible failure.
+func (t *Target) CelScalar(declaredType string) (string, error) {
+	return t.lookup("action.cel_types", t.Action.CelTypes, declaredType)
 }
 
 // ColumnType renders a declared type the way the storage engine spells it.
