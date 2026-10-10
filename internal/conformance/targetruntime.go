@@ -93,6 +93,35 @@ func freePort() (string, error) {
 	return port, nil
 }
 
+// scenarioAppliesTo reports whether a scenario is declared for this session's
+// target, and — when it is not — the reason to record in the skip report.
+//
+// The skip is decided *before* the scenario runs and is counted as a skip, not
+// a pass: T12a's convention is that a check which did not execute is never
+// reported as one that did, and silently running a scenario whose seeds were
+// filtered away would assert against an empty database and turn a missing
+// declaration into a red that reads like a product defect.
+func (s *runtimeSession) scenarioAppliesTo(scenario *scenarioFile) (bool, string) {
+	if scenario.appliesTo(s.target.Name) {
+		return true, ""
+	}
+	return false, fmt.Sprintf("scenario %q declares targets: [%s]; target %q is not among them",
+		scenario.Name, strings.Join(scenario.Targets, ", "), s.target.Name)
+}
+
+// prepareStepsFor filters a phase's steps down to the ones declared for this
+// session's target. A step with no `targets:` applies everywhere, so a target
+// whose runtime section predates the field is unaffected.
+func (s *runtimeSession) prepareStepsFor(steps []render2.RuntimeStep) []render2.RuntimeStep {
+	out := make([]render2.RuntimeStep, 0, len(steps))
+	for _, step := range steps {
+		if step.AppliesTo(s.target.Name) {
+			out = append(out, step)
+		}
+	}
+	return out
+}
+
 // start runs the prepare phase, then the start command, then waits for
 // readiness. Every phase failure carries the service log tail so the report
 // shows what the service itself said — a start failure with no service log
@@ -101,7 +130,7 @@ func (s *runtimeSession) start() error {
 	// Prepare: one-shot commands, run to completion before the service
 	// starts. In image mode each step is its own container over the same
 	// mounted subtree, so filesystem state persists across the steps.
-	for i, step := range s.rt.Prepare {
+	for i, step := range s.prepareStepsFor(s.rt.Prepare) {
 		if _, err := s.runOneShot(step.Run, step.SaveOutput); err != nil {
 			return fmt.Errorf("prepare step %d (%s) failed: %v", i, step.Run, err)
 		}
@@ -211,7 +240,7 @@ func (s *runtimeSession) awaitReady() error {
 
 // reset restores the declared clean state before each scenario.
 func (s *runtimeSession) reset() error {
-	for i, step := range s.rt.Reset {
+	for i, step := range s.prepareStepsFor(s.rt.Reset) {
 		if _, err := s.runOneShot(step.Run, ""); err != nil {
 			return fmt.Errorf("reset step %d (%s) failed: %v", i, step.Run, err)
 		}
@@ -326,7 +355,7 @@ func (s *runtimeSession) runScenario(scenario *scenarioFile, contract *wire.Cont
 		if err := s.reset(); err != nil {
 			return fmt.Errorf("reset before scenario %q: %w", scenario.Name, err)
 		}
-		for i, step := range s.rt.Prepare {
+		for i, step := range s.prepareStepsFor(s.rt.Prepare) {
 			if _, err := s.runOneShot(step.Run, step.SaveOutput); err != nil {
 				return fmt.Errorf("re-prepare step %d (%s) after reset: %v", i, step.Run, err)
 			}
@@ -334,8 +363,10 @@ func (s *runtimeSession) runScenario(scenario *scenarioFile, contract *wire.Cont
 		// The scenario's own prepare: sample-scoped seeds the scenario's
 		// assertions depend on (e.g. rows whose created_at sits in specific
 		// reporting windows — data no HTTP POST can express). Running them
-		// here keeps the seed scoped to the one scenario that reads it.
-		for i, step := range scenario.Prepare {
+		// here keeps the seed scoped to the one scenario that reads it. A
+		// step may name the targets it belongs to, so one scenario can carry
+		// a different seed per target.
+		for i, step := range s.prepareStepsFor(scenario.Prepare) {
 			if _, err := s.runOneShot(step.Run, step.SaveOutput); err != nil {
 				return fmt.Errorf("scenario prepare step %d (%s): %v", i, step.Run, err)
 			}

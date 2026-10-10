@@ -264,6 +264,13 @@ func runEntryScenarios(entry targetEntry, result *compile.Result, targets map[st
 	}
 	for _, scenario := range scenarios {
 		id := fmt.Sprintf("t2.behavior.%s.%s", entry.ID, scenario.Name)
+		// A scenario that declares a target set this compile did not produce
+		// is skipped and counted as skipped — never as a pass, and never
+		// executed against a database its seeds never reached.
+		if applies, reason := session.scenarioAppliesTo(scenario); !applies {
+			recordSkip(SkippedCheck{Check: id, Reason: reason, Required: entry.Required})
+			continue
+		}
 		if err := session.runScenario(scenario, contract); err != nil {
 			return fmt.Errorf("%s: %w", id, err)
 		}

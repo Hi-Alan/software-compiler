@@ -325,6 +325,15 @@ func runActionScenarios(root string, result *compile.Result, backend *render2.Ta
 			return err
 		}
 		id := fmt.Sprintf("t2.action_behavior.actions.%s", scenario.Name)
+		// Same rule as the targets layer: a scenario that declares a target
+		// set this compile did not produce is counted as skipped, never run
+		// and never passed. Leaving it unhandled here would make `targets:`
+		// a declaration with no consumer in this extension — the exact shape
+		// of the false-protection class this suite has been bitten by.
+		if applies, reason := session.scenarioAppliesTo(scenario); !applies {
+			recordSkip(SkippedCheck{Check: id, Reason: reason})
+			continue
+		}
 		if err := session.runScenario(scenario, contract); err != nil {
 			return fmt.Errorf("%s: %w", id, err)
 		}

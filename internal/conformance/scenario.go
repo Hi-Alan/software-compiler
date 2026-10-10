@@ -46,7 +46,38 @@ type scenarioFile struct {
 	// the first request; the commands stay declarative, the runner names no
 	// toolchain. Without a target reset the seeds never run (there would be
 	// nothing to reset between scenarios, but also no clean slate to seed).
+	//
+	// Each step may restrict itself to named targets with its own `targets:`
+	// (see render2.RuntimeStep), so one scenario can carry a different seed
+	// per target and stay a single scenario.
 	Prepare []render2.RuntimeStep `yaml:"prepare,omitempty"`
+	// Targets restricts the whole scenario to the named backend targets; an
+	// absent or empty list means every target.
+	//
+	// This is the coarser of the two filters, and the one a scenario needs
+	// when its *assertions* only make sense where its seeds can run. Filtering
+	// the prepare steps alone is not enough there: a scenario with no seed on
+	// this target would still execute its requests, and would then assert
+	// against an empty database — a red that reads like a product defect but
+	// is really a missing declaration. Declaring the scenario's target set
+	// makes the runner skip it and *count the skip*, which is the T12a
+	// convention: a skip is never a pass.
+	Targets []string `yaml:"targets,omitempty"`
+}
+
+// appliesTo reports whether the scenario is declared for the named target. An
+// empty Targets list applies to every target, which is what keeps every
+// scenario written before the field existed running exactly as it did.
+func (s *scenarioFile) appliesTo(targetName string) bool {
+	if len(s.Targets) == 0 {
+		return true
+	}
+	for _, name := range s.Targets {
+		if name == targetName {
+			return true
+		}
+	}
+	return false
 }
 
 type scenarioStep struct {

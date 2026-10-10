@@ -188,9 +188,41 @@ type VerifyStep struct {
 // RuntimeStep is one command of a T2 runtime phase. SaveOutput stores the
 // command's trimmed stdout under a variable name the scenario runner and the
 // auth declarations can substitute (e.g. a minted subject token).
+//
+// Targets restricts the step to the named backend targets (a target's manifest
+// `name`). It is empty by default and an empty list means every target — the
+// step then runs exactly as it did before the field existed, which is what
+// keeps every already-registered scenario's behavior unchanged.
+//
+// The field earns its place because a scenario file is target independent by
+// construction (it speaks the application's vocabulary, never a toolchain's),
+// yet the seeds such a scenario needs are not: a reporting scenario has to
+// plant rows whose created_at sits in specific windows, and only direct
+// database access can express that. Whichever spelling a sample picks for that
+// access (`php artisan tinker` on a PHP target, a sqlite3 statement on a Go
+// one) is a *target's* fact, so the step carries the target it belongs to and
+// the runner skips the ones that do not apply — instead of failing the whole
+// target on a toolchain it never declared.
 type RuntimeStep struct {
 	Run        string `yaml:"run"`
 	SaveOutput string `yaml:"save_output,omitempty"`
+	// Targets names the targets this step applies to; empty = all targets.
+	Targets []string `yaml:"targets,omitempty"`
+}
+
+// AppliesTo reports whether the step is declared for the named target. An
+// empty Targets list applies to every target, which is what makes the field
+// backward compatible: a step that predates it keeps running everywhere.
+func (s RuntimeStep) AppliesTo(targetName string) bool {
+	if len(s.Targets) == 0 {
+		return true
+	}
+	for _, name := range s.Targets {
+		if name == targetName {
+			return true
+		}
+	}
+	return false
 }
 
 // RuntimeAuth declares how a scenario's semantic role maps onto the request
