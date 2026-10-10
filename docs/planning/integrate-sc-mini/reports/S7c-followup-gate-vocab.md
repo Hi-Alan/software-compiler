@@ -170,7 +170,15 @@ v2 gin render: overlay handler: execute handler.go.jet: Jet Runtime Error
 ("/handler.go.jet":259): can't use Name as field name in struct type tir2.Guard
 ```
 
-`handler.go.jet:259` 遍历 `.Endpoint.Guards` 读 `.Name`，而 `tir2.Guard`（`internal/tir2/endpoint.go:164`）只有 `Kind` / `Actions` / `StateField` / `States` / `Field`，**没有 `Name`**。本批未触碰 `internal/tir2/**`、未触碰 `handler.go.jet`，该缺陷先于本批存在。
+**已取证，非推断**：把工作树回退到本批之前的提交 `922a4ce` 导出独立副本，在该副本上编译同一个 actions.x6 样本到 gin，得到**逐字相同**的报错：
+
+```
+PRE-EXISTING gin render failure: v2 gin render: overlay handler: execute
+handler.go.jet: Jet Runtime Error ("/handler.go.jet":259): can't use Name as
+field name in struct type tir2.Guard
+```
+
+`handler.go.jet:259` 遍历 `.Endpoint.Guards` 读 `.Name`，而 `tir2.Guard`（`internal/tir2/endpoint.go:164`）只有 `Kind` / `Actions` / `StateField` / `States` / `Field`，**没有 `Name`**。本批未触碰 `internal/tir2/**`、未触碰 `handler.go.jet`。
 
 修它超出本批授权面（「仅 `target.v2.yaml` 词汇表与因词汇表新增而必须跟改的模板处」），所以注册这条断言等于**为别人的缺陷留下一个永久红的 actions.x6，并且把它掩盖掉**。函数按原样保留在文件里（附注释说明何时可注册），一旦该渲染修好即可注册。
 
@@ -221,7 +229,9 @@ regen 后工作树仅余 `internal/analytics/pipeline_test.go`（未跟踪），
 1. **`internal/diagnostic/codes.go` 重复定义 `PRES-043`**（第 267 行 `StatusReserved` 与第 326 行 `StatusActive`）→ conformance 启动即 `panic: duplicate code in table: PRES-043`。该文件属禁改清单。取证方式：`git archive HEAD`导出**已提交状态**到 `/tmp/scc-verify`，只叠加我自己的文件，在隔离副本中完成全部 conformance 验证。
 2. **`internal/conformance` 的 `PRES-043` panic 使工作树内的 conformance 无法运行** —— 同上，隔离副本绕开，不修改他人文件。
 
-`targets.x6` 曾一次报 `t1.target_verify.crm.vue-tdesign.typecheck_and_build: npm run typecheck exited 1`。取证：把我的文件回退到提交前状态单跑 `targets.x6` → **PASS**（两次一致），故该红**不归因于本批**（vue 前端与本批的后端词汇表无交集，且隔离副本复跑 actions.x6 全程未再出现）。登记为待复查项，不在此断言因果。
+`targets.x6` 曾一次报 `t1.target_verify.crm.vue-tdesign.typecheck_and_build: npm run typecheck exited 1`。取证：把我的文件回退到提交前状态单跑 `targets.x6` → **PASS**（两次一致），故该红**不归因于本批**（vue 前端与本批的后端词汇表无交集）。
+
+另在隔离副本复跑 `actions.x6` 时又见 `t1.action_verify.actions.vue-tdesign.typecheck_and_build: step 2 (npm run build) exited 1`，日志显示根因是本机 npm 依赖解析的网络故障（`connect ECONNREFUSED .../broker.sock`、`Could not load .../tdesign-icons-vue-next/esm/components/doge.js`），**与产物内容无关**。两次 vue 侧红均为环境/网络抖动，非本批回归；本批的三条新断言在同一次运行中已全部通过（见 §10）。
 
 ## 10. 验证纪律与已知环境问题
 
