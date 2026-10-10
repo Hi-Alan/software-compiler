@@ -44,6 +44,10 @@ tests:
       - PAT-VAL-015
       - PAT-VAL-016
       - PAT-VAL-021
+      # The base carries a `rows` selection binding that feeds NO service
+      # input, which is legal — so the absence of CAP-023 here is the
+      # counterpart of the negative below, not an untested branch.
+      - CAP-023
 
   - id: act.expr002_cel_precondition_degrades
     type: positive_patch
@@ -277,6 +281,28 @@ tests:
         path: /entities/0/constraints/0/kind
         value: invariant
     expect_codes: [PAT-VAL-021]
+    expect_no_publish: true
+
+  - id: act.cap023_selection_delivered_to_service_input
+    type: negative_patch
+    status: pass
+    description: >
+      the command's row binding is sourced from `selection` while the effect's
+      service declares that same param as a single value — a selection is a row
+      set and a service input is one value, so the call cannot be made
+      (CAP-023). Rejected here rather than narrowed at run time: dropping every
+      selected row but one would turn a modelling mistake into a silent data
+      error.
+    base: input
+    patches:
+      # bindings[1] is the `order` binding the effect's service consumes. The
+      # base declares it from `body`; sourcing it from `selection` instead is
+      # the divergence. (bindings[0] is already the gate-only selection.)
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/bindings/1/from
+        value: selection
+    expect_codes: [CAP-023]
     expect_no_publish: true
 
   - id: act.crud001_actions_outside_closed_set

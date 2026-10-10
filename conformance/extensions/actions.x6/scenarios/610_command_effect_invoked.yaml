@@ -15,11 +15,14 @@
 # read back through the entity's own read endpoint, so what is judged is the
 # data the effect wrote, not the response of the call that ran it.
 #
-# The selection binding carries a row set (an array) while the declared
-# service input is a single `reference`, so the implementation widens its
-# parameter (PHP parameter contravariance) instead of narrowing the
-# declaration. That asymmetry is a real finding and is registered in the T12b
-# report — it is not smoothed over here.
+# The implementation's signature is the DECLARED one, verbatim: `int $order`,
+# not the widened `int|array` an earlier round needed. That earlier widening
+# was not a fix — it hid a cardinality mismatch (a selection is a row set, a
+# service input is one value) that the declaration layer now rejects with
+# CAP-023. The request carries both the row the service consumes (`order`,
+# from the body) and the batch the gate requires (`rows`, a selection the
+# service never receives), which is the only legal shape of a batch command
+# today.
 name: command_effect_invoked
 description: >
   the declared command's sync effect is dispatched to the declared service and
@@ -53,13 +56,12 @@ prepare:
 
       final class RecordApprovalNotification implements RecordApprovalNotificationContract
       {
-          // The declared input is one reference; a `selection` binding carries
-          // a row set, so the parameter is widened (PHP contravariance) and
-          // the bound row is taken from it.
-          public function execute(int|array $order, ?string $note = null): array
+          // The declared signature, exactly as the generated contract spells
+          // it: one integer reference. Nothing is widened to accommodate a
+          // row set — a selection cannot reach this method at all.
+          public function execute(int $order, ?string $note = null): array
           {
-              $id = is_array($order) ? (int) ($order[0] ?? 0) : (int) $order;
-              DB::table('orders')->where('id', $id)->update(['remark' => 'EFFECT-RAN']);
+              DB::table('orders')->where('id', $order)->update(['remark' => 'EFFECT-RAN']);
               return ['ok' => true];
           }
       }
@@ -71,7 +73,8 @@ steps:
       path: /api/orders/commands/archive_orders
       as_role: sales
       body:
-        order: ["{order_id}"]
+        order: "{order_id}"
+        rows: ["{order_id}"]
         note: "effect dispatch probe"
     expect:
       status: 200

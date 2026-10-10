@@ -135,6 +135,26 @@ actions:
 			code: "CAP-019",
 		},
 		{
+			name: "CAP-023 selection binding delivered to a service input",
+			yaml: `
+capabilities:
+  - kind: service
+    name: audit
+    usable_in: [action_effect]
+    inputs:
+      - { name: order, type: reference, target: Order }
+actions:
+  - name: archive
+    entity: Order
+    kind: command
+    effects:
+      - service: audit
+    bindings:
+      - { param: order, from: selection }
+`,
+			code: "CAP-023",
+		},
+		{
 			name: "CAP-019 binding source outside the closed set",
 			yaml: `
 actions:
@@ -197,6 +217,37 @@ actions:
 	}
 	if len(doc.Actions[0].Bindings) != 2 {
 		t.Fatalf("bindings = %d, want 2", len(doc.Actions[0].Bindings))
+	}
+}
+
+// TestActionSelectionBindingFeedsNoServiceInput is the CAP-023 counterpart:
+// the same selection binding is legal the moment it stops naming an input of
+// the effect's service. Without this half, CAP-023 could be satisfied by
+// rejecting every selection binding, which would delete the ring-6 selection
+// face instead of guarding it.
+func TestActionSelectionBindingFeedsNoServiceInput(t *testing.T) {
+	doc, err := bir.Parse([]byte(validActionsDoc + `
+capabilities:
+  - kind: service
+    name: audit
+    usable_in: [action_effect]
+    inputs:
+      - { name: order, type: reference, target: Order }
+actions:
+  - name: archive
+    entity: Order
+    kind: command
+    effects:
+      - service: audit
+    bindings:
+      - { param: order, from: body, field: order }
+      - { param: rows, from: selection }
+`))
+	if err != nil {
+		t.Fatalf("a selection binding that names no service input must stay legal: %v", err)
+	}
+	if got := doc.Actions[0].Bindings[1].From; got != "selection" {
+		t.Fatalf("bindings[1].from = %q, want selection", got)
 	}
 }
 

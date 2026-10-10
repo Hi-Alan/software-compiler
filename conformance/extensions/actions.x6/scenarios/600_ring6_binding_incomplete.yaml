@@ -1,6 +1,6 @@
 # Ring 6 — binding_complete (422 binding_incomplete).
 #
-# The declared command binds `order` from `selection`, and a selection must be
+# The declared command binds `rows` from `selection`, and a selection must be
 # a non-empty array. The request carries only `note`, which IS in the command's
 # input contract — so ring 2 admits it and the rejection is a binding one, not
 # a parameter one. Keeping the two apart is the point: "you may send this

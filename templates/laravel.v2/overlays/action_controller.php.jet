@@ -466,6 +466,15 @@ class ActionController extends Controller
     {
         $args = [];
         foreach ($bindings as $b) {
+            // A `selection` binding is a gate fact, not a call argument: it
+            // carries a row set, and every declared service input carries one
+            // value. The declaration layer rejects a selection binding that
+            // names a service input (CAP-023), so what reaches here is a
+            // selection the service never asked for — delivering it anyway
+            // would be the argument-type failure this guard exists to prevent.
+            if ($b['from'] === 'selection') {
+                continue;
+            }
             switch ($b['from']) {
                 case 'path':
                     $args[] = $request->route($b['param']) ?? $request->input($b['param']);

@@ -209,6 +209,8 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 注：sc-mini 的 `ACT-001..010` 在父项目代码中仅以注释形式引用（映射记录），`ACT-001/002` 号位预留给 Action Contract 的合并冲突码（RFC-0020 §10/Q4，S5b-B 第 2 批落地）。
 
+**新增号（2026-10-10，T12b-selection-binding 修复批）**：`CAP-023` — action 绑定以 `selection` 为来源、且该绑定名正是某个 effect service 声明的入参。selection 携带的是一个行集，service 入参携带的是单值，二者势不同；声明层没有「值集」这一形态，故**显式拒绝**而不是在运行时静默取首元素（后者会把建模错误变成不可观测的运行时数据错误）。**该绑定不投喂任何 service 入参时仍然合法**：binding_complete 环需要 selection（批量命令未选中任何行即为不完整），门与调用是两个不同的消费者。号位 `CAP-023` 经查重为空号（CAP-008/009/010 为 reserved，不可挪用）。
+
 ### 4.8 `SVC-*` — declared service（10 个）→ `CAP-*`
 
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |

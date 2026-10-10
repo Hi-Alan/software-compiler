@@ -50,10 +50,11 @@ prepare:
 
       final class RecordApprovalNotification implements RecordApprovalNotificationContract
       {
-          public function execute(int|array $order, ?string $note = null): array
+          // The declared signature verbatim — see 610: the row arrives as one
+          // integer reference, never as a row set.
+          public function execute(int $order, ?string $note = null): array
           {
-              $id = is_array($order) ? (int) ($order[0] ?? 0) : (int) $order;
-              DB::table('orders')->where('id', $id)->update(['remark' => 'EFFECT-RAN']);
+              DB::table('orders')->where('id', $order)->update(['remark' => 'EFFECT-RAN']);
               throw new \RuntimeException('effect_failed_on_purpose');
           }
       }
@@ -65,7 +66,8 @@ steps:
       path: /api/orders/commands/archive_orders
       as_role: sales
       body:
-        order: ["{order_id}"]
+        order: "{order_id}"
+        rows: ["{order_id}"]
         note: "effect failure probe"
     expect:
       status: 422

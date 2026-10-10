@@ -331,6 +331,7 @@ var codeTable = []CodeDef{
 	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
 	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},
 	{Code: "CAP-022", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "export scope.range.from references an undeclared reporting range name (new issue number, RFC-0019 §7; kept independent of the reporting code family per the owner ruling)", Status: StatusActive},
+	{Code: "CAP-023", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an action binding sourced from `selection` names an input of one of the action's effect services: a selection carries a row set while a declared service input carries a single value, so the call cannot be made (new issue number; a selection binding that feeds no service input stays legal and is judged by the binding_complete ring alone)", Status: StatusActive},
 
 	// ---- Wire: request projection (DP L3) -------------------------------
 	// Source: internal/projection/requests.go. ADR-0001 §15.1 approved the

@@ -13,7 +13,8 @@
 #   ring 3 case_allowed   — the lifecycle topology (draft→pending→approved).
 #   ring 4 preconditions  — the `approve_requires_lines` precondition.
 #   ring 5 action_guards  — the ownership axis covers `approve`.
-#   ring 6 binding        — the command's `selection` binding.
+#   ring 6 binding        — the command's `selection` binding (`rows`: a gate
+#                           fact the service cannot receive, see below).
 #
 # The base compiles clean: every diagnostic the extension pins is raised by
 # one patch that diverges exactly one declaration.
@@ -42,8 +43,24 @@ actions:
     effects:
       - service: record_approval_notification
         mode: sync
+    # `rows` is the batch the command was invoked on, and it is a gate fact
+    # only: a selection is a row set, so it cannot be delivered to a service
+    # input at all (CAP-023). The binding_complete ring still requires it — a
+    # batch command with nothing selected is incomplete — which is why it is
+    # declared here and why the service never sees it.
+    #
+    # It is declared FIRST on purpose. The runtime maps bindings onto the
+    # service's argument list, so a selection that is delivered rather than
+    # skipped lands in the first argument slot — exactly the position the
+    # effect's `order` occupies. That ordering is what makes the runtime half
+    # of CAP-023 observable: with the skip in place the call receives
+    # (order, note); without it the call receives a row set where an integer
+    # reference is declared and the artifact fails the request.
     bindings:
-      - { param: order, from: selection }
+      - { param: rows, from: selection }
+      # `order` reaches the effect's service from the request: a declared
+      # service input is one value, and that is what the body carries.
+      - { param: order, from: body, field: order }
       - { param: note, from: body }
 
 entities:

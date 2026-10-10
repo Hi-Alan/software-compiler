@@ -100,6 +100,31 @@ func validateActions(doc *Document, add func(code string, severity diagnostic.Se
 				add("CAP-019", diagnostic.SeverityError, fmt.Sprintf("%s.bindings[%d].from", ap, j),
 					fmt.Sprintf("action binding source %q is outside the closed set {path, body, subject, selection}", b.From))
 			}
+			// CAP-023: cardinality, not shape. A `selection` binding carries
+			// a row set; a declared service input carries one value. There is
+			// no declared shape that means "a set of them", so the only two
+			// available answers are "reject the declaration" and "narrow the
+			// set at run time and drop every row but one" — and the second
+			// turns a modelling mistake into a silent data error, which is
+			// exactly the failure this project exists to prevent.
+			//
+			// The binding stays legal when it feeds no service input: the
+			// binding_complete ring needs the selection (a batch command with
+			// nothing selected is incomplete), and the gate is a consumer
+			// distinct from the call.
+			if b.From == "selection" && b.Param != "" {
+				for k := range a.Effects {
+					if a.Effects[k].Service == "" {
+						continue
+					}
+					if !serviceInputNames(doc, a.Effects[k].Service)[b.Param] {
+						continue
+					}
+					add("CAP-023", diagnostic.SeverityError, fmt.Sprintf("%s.bindings[%d].from", ap, j),
+						fmt.Sprintf("action binding %q is sourced from `selection`, so it carries a row set, but service %q declares %q as a single-value input; a selection cannot be delivered to a service input — bind the row from body/path, or let the selection feed the gate only",
+							b.Param, a.Effects[k].Service, b.Param))
+				}
+			}
 		}
 	}
 	// CAP-002: duplicate (entity, name). The first occurrence keeps its own
@@ -113,4 +138,21 @@ func validateActions(doc *Document, add func(code string, severity diagnostic.Se
 		}
 		seen[key] = i
 	}
+}
+
+// serviceInputNames returns the declared input names of one capability entry.
+// An undeclared service yields the empty set: CAP-018 owns that complaint, and
+// stacking a cardinality complaint on top of a missing-service one would bury
+// the one the author can act on.
+func serviceInputNames(doc *Document, name string) map[string]bool {
+	out := map[string]bool{}
+	for i := range doc.Capabilities {
+		if doc.Capabilities[i].Name != name {
+			continue
+		}
+		for _, p := range doc.Capabilities[i].Inputs {
+			out[p.Name] = true
+		}
+	}
+	return out
 }
