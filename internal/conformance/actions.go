@@ -254,6 +254,11 @@ func runActionsTargetLayers(opts Options, root string, recordPass func(string), 
 	if err := runActionFrontendChecks(templatesDirOr(opts), root, recordPass); err != nil {
 		return err
 	}
+	// The gate's two target-language names (model class, CEL coercion) — the
+	// sixth architecture violation's conformance half.
+	if err := runActionGateVocabChecks(templatesDirOr(opts), root, recordPass); err != nil {
+		return err
+	}
 	return runActionScenarios(root, result, backend, workDir, recordPass, recordSkip)
 }
 
