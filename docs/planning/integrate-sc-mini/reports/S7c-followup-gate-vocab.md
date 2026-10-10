@@ -262,9 +262,9 @@ regen 后工作树仅余 `internal/analytics/pipeline_test.go`（未跟踪），
 2. **`internal/projection/wire/actions.go:57` 注释里的 "laravel unified endpoint"** —— 措辞把某个 target 写进了 `internal/**`。本批无所有权（`internal/projection/**` 不在授权文件清单），仅登记。若要修，应改为 target 中立的表述（该消费方由 target 模板决定）。
 3. **`actiongate.go` 若干注释里的 "laravel endpoint"**（`:6,:7,:159,:222`）—— 同上，纯注释、零行为影响，登记待批。
 4. **`internal/render/v2` 其余注释里的 `laravel` / `php`**（`target.go` 包文档等）—— 这些是 S3b 起的 lexical boundary 说明（「语言模块在哪里」的唯一答案就在模板里），属**有意保留**的文档，不建议改。
-5. **`templates/gin.v2/overlays/handler.go.jet:259` 的 `.Name` 缺陷本身** —— 不属本批（既非词汇表也非词汇表强制跟改的模板处），但它使 gin 无法渲染任何**声明了 action guards 的样本**。建议单独一批修：`tir2.Guard` 没有 `Name`，注释里想列出的应是 `Kind`（或 `Actions`）。该缺陷是 `v2.gate_go_artifact_carries_no_foreign_class` 唯一的阻塞项，修好后该skip 自动消失、断言转绿（见 §5.6）。
+5. ~~`templates/gin.v2/overlays/handler.go.jet:259` 的 `.Name` 缺陷~~ —— **已由 `gin-guard` 修复（提交 `b56ef72`，`.Name` → `.Kind`），本条关闭**。曾登记为 pending，因它使 gin 无法渲染任何**声明了 action guards 的样本**、从而阻塞 `v2.gate_go_artifact_carries_no_foreign_class`。修复后主工作树复跑该断言为 **✓ 真跑并通过**、skipped 归零（见 §5.6 与 §10），全程未改动本批任何断言。
 6. **工作区层面的并发干扰** —— 验证期间有另一 agent 在 `internal/conformance/action_vocab.go` 与本报告上叠加过改动（一度把 gin 断言整条删掉）。已按「不删断言」（删掉即假保护）恢复并合并，见 §5.6；提交前已逐文件 `git diff` 确认只含本批内容。
-7. **验证期间的临时探针已确认不存在** —— 曾用于取证的两个临时文件（`internal/conformance/zz_baseline_gin_test.go`、`zz_gate_vocab_direct_test.go`）只存在于 `/tmp` 下的隔离副本中，**主工作树内经 `Glob` 核实无残留**，无需后续处理。§5.6 的取证结论已固化进本报告与 `TestPreexistingGinGuardRenderDefect` 的等价断言，不依赖那两个文件继续存在。
+7. **取证脚本本身不入库，但取证结论已固化** —— 基线复现gin 渲染缺陷用的是一次性脚本（`zz_baseline_gin_test.go`，只存在于 `/tmp` 隔离副本），**仓库内没有** `TestPreexistingGinGuardRenderDefect` 这个测试，本报告先前把它写成「等价断言」是**不准确的表述，已更正**。结论本身的落点是本报告 §5.6 引用的那段逐字相同的基线报错输出（可由任何人用 `git archive 922a4ce` 复现），以及 §5.6 中记录该缺陷的 blocker 判定本身——**不依赖任何一次性脚本继续存在**。
 
 ## 9. 与他人未提交改动的关系（共享 worktree）
 
@@ -282,7 +282,8 @@ regen 后工作树仅余 `internal/analytics/pipeline_test.go`（未跟踪），
 - 一律用 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`，日志落 `/tmp/scc-regress/*.log`，未把全量日志读回上下文
 - `go test ./internal/render/v2 ./internal/conformance ./internal/compile` 全绿（在隔离副本中，见 §9）
 - `actions.x6` conformance 在隔离副本中：**五条断言里四条 `recordPass`，一条 `recordSkip`**（`v2.gate_go_artifact_carries_no_foreign_class`，`Required: false`，Reason 指名 `tir2.Guard` 与本报告 §8）。已 PASS 的四条：`v2.gate_model_class_is_the_targets_declaration`、`v2.gate_cel_scalars_are_the_targets_declaration`、`v2.gate_vocab_ungoverned_fails_the_build`、`v2.gate_go_target_declares_no_foreign_class`
-- **skip 通道的非恒真证伪**同样全绿：`TestGateVocabSkipIsNotVacuous` 覆盖「通道被用 / 谓词不宽 / 无通道时兜底」三条，塞垃圾（放宽谓词）实测转红（见 §5.6）
+- **skip 通道的非恒真证伪（已入库：`internal/conformance/action_gate_vocab_test.go` 的 `TestGateVocabSkipIsNotVacuous` 与 `TestActionGateVocabChecksDirectly`）**：覆盖「谓词不宽/ skip 为良构记录 / 无通道时兜底」，塞垃圾（放宽谓词）实测转红（见 §5.6）
+- ⚠️ **时序耦合（给下一个 agent）**：本测试与 `gin-guard` 修 `handler.go.jet:259` **有先后耦合**。他修好后本测试走 **else 分支**（断言 check 真跑过且返回 nil），**这是预期行为，不是回归、也不是有人删了skip**。**已发生（不是模拟）**：`gin-guard` 已用 `.Name → .Kind` 修好 `handler.go.jet:259`（提交 `b56ef72`），主工作树复跑 `conformance actions.x6` 得到 **T0 79 passed / T1 3 passed / T2 13 passed / 0 skipped**，且 `v2.gate_go_artifact_carries_no_foreign_class` 是 **✓ 真跑并通过**（不再是 skip）——这正是两态设计要的结果：skip 自动消失、主张自动生效，**全程无需改动本测试**。之所以刻意**不**钉死「Reason 含 `tir2.Guard`」，就是因为缺陷一修好该字符串即消失，钉死会让一次修复显示为红——比恒真更难查。
 - 本机无 `rg`；BSD grep 的 `\|` / `\b` 静默返回 0，所有「或」检索均用 `grep -E` 或 Grep 工具
 - 本机并发 agent 极重，多条命令遭 SIGTERM(137)、单条 `go build` 耗时 10 分钟以上；全部改后台执行 + 通知驱动，未轮询
 - `go build` 曾返回空输出但 `exit=0`，故每条验证都以显式回显标记（`echo ok`）而非依赖退出码
