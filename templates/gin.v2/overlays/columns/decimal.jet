@@ -1,0 +1,5 @@
+{* A declared decimal / money / quantity is a scaled INTEGER: exact, and
+       never a REAL. The fractional-digit count is the declared scale, read
+       back by the response formatter in the model. *}
+,
+  {{ .Name }} INTEGER{{ if .Nullable }}{{ else }} NOT NULL{{ end }}

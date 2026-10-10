@@ -1,0 +1,7 @@
+
+// SCC_UNSUPPORTED: document-flow derivation has no gin implementation yet.
+// The declared derive actions are {{ range .Derives }}{{ .Action }} ({{ .SourceEntity }} → {{ .TargetEntity }}) {{ end }}- a
+// derive copies a header and its lines into a target document inside one
+// transaction and gates it on the source's state, and the gin target would
+// have to invent all of it. The T1 honesty check fails the build rather than
+// registering a route that derives nothing.

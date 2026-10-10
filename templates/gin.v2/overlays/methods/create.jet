@@ -1,0 +1,64 @@
+
+// create{{ .Entity.Name }} stores one row. The declared rules are the whole
+// admission contract: every submitted value is checked against them, and a
+// field the declaration fixes is written by the compiler rather than read from
+// the request.
+func create{{ .Entity.Name }}(c *gin.Context) {
+	body := map[string]any{}
+	// An absent or unparsable body is an empty one, not a 400: the rule table
+	// then rejects whatever the request needed to carry.
+	_ = c.ShouldBindJSON(&body)
+{{- if .Controller.HasPermissions }}
+	if !authorize{{ .Entity.Name }}Object(c, scc.SubjectOf(c), "create") {
+		return
+	}
+{{- end }}
+	values, errs := scc.Validate(appDB, {{ .Entity.Table }}StoreRules, body)
+	if len(errs) > 0 {
+		scc.ValidationFailed(c, errs)
+		return
+	}
+{{- if .Controller.HasPermissions }}
+{{- if .Controller.Permissions.OwnershipField }}
+	// The owner is the calling subject, not a value the request may name.
+	values["{{ .Controller.Permissions.OwnershipField }}"] = scc.SubjectOf(c).ID()
+{{- end }}
+{{- end }}
+{{- if .Controller.Lifecycle }}
+	// A lifecycle starts at its declared initial state; the client cannot
+	// choose one.
+	values["{{ .Controller.Lifecycle.Field }}"] = "{{ .Controller.Lifecycle.Initial }}"
+{{- end }}
+	// The row's timestamps are the artifact's, not the request's.
+	now := scc.StampNow()
+	for _, stamp := range {{ .Entity.Table }}Stamps {
+		values[stamp] = now
+	}
+	names := scc.SortedKeys(values)
+	columns := make([]string, 0, len(names))
+	args := make([]any, 0, len(names))
+	for _, name := range names {
+		columns = append(columns, {{ .Entity.Table }}ColumnOf(name))
+		args = append(args, values[name])
+	}
+	if len(columns) == 0 {
+		scc.ValidationFailed(c, map[string]string{"_": "The request carried no writable field."})
+		return
+	}
+	result, err := appDB.Exec(scc.InsertSQL("{{ .Entity.Table }}", columns), args...)
+	if err != nil {
+		scc.Fail(c, 500, "insert_failed", err.Error())
+		return
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		scc.Fail(c, 500, "insert_failed", err.Error())
+		return
+	}
+	row, err := load{{ .Entity.Name }}(id)
+	if err != nil {
+		scc.Fail(c, 500, "insert_failed", err.Error())
+		return
+	}
+	c.JSON(201, row.projectList(scc.SubjectOf(c)))
+}

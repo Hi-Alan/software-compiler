@@ -1,0 +1,74 @@
+
+// update{{ .Entity.Name }} applies a partial write: only the fields the
+// request carried are written, and the ones the declaration owns are not
+// writable at all.
+func update{{ .Entity.Name }}(c *gin.Context) {
+	subject := scc.SubjectOf(c)
+	id, ok := parse{{ .Entity.Name }}ID(c.Param("{{ .Controller.Parameter }}"))
+	if !ok {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+	row, err := load{{ .Entity.Name }}(id)
+	if err != nil {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+{{- if .Controller.HasPermissions }}
+	if !authorize{{ .Entity.Name }}Record(c, subject, row, "update") {
+		return
+	}
+{{- end }}
+	body := map[string]any{}
+	_ = c.ShouldBindJSON(&body)
+{{- if .Controller.Lifecycle }}
+	// A direct state write is rejected: the lifecycle moves only through a
+	// transition edge.
+	if _, present := body["{{ .Controller.Lifecycle.Field }}"]; present {
+		scc.ValidationFailed(c, map[string]string{"{{ .Controller.Lifecycle.Field }}": "Lifecycle state must be changed through a transition."})
+		return
+	}
+{{- end }}
+	values, errs := scc.Validate(appDB, {{ .Entity.Table }}UpdateRules, body)
+	if len(errs) > 0 {
+		scc.ValidationFailed(c, errs)
+		return
+	}
+{{- if .Controller.SentinelColumn }}
+	if row.{{ pascal(.Controller.SentinelColumn) }} != nil && *row.{{ pascal(.Controller.SentinelColumn) }} {
+		if named, present := body["{{ .Controller.ProtectedColumn }}"]; present {
+			if text, ok := scc.Text(named); ok && (row.{{ pascal(.Controller.ProtectedColumn) }} == nil || text != *row.{{ pascal(.Controller.ProtectedColumn) }}) {
+				scc.Fail(c, 422, "sentinel_protected", "Sentinel catalog rows cannot be renamed.")
+				return
+			}
+		}
+	}
+{{- end }}
+	// The modification stamp is the last injected timestamp; a write moves it
+	// and leaves the creation stamp alone.
+	if stamps := {{ .Entity.Table }}Stamps; len(stamps) > 0 {
+		values[stamps[len(stamps)-1]] = scc.StampNow()
+	}
+	names := scc.SortedKeys(values)
+	if len(names) == 0 {
+		c.JSON(200, row.projectGet(subject))
+		return
+	}
+	columns := make([]string, 0, len(names))
+	args := make([]any, 0, len(names))
+	for _, name := range names {
+		columns = append(columns, {{ .Entity.Table }}ColumnOf(name))
+		args = append(args, values[name])
+	}
+	args = append(args, id)
+	if _, err := appDB.Exec("UPDATE {{ .Entity.Table }}"+scc.UpdateSetSQL(columns)+" WHERE id = ?", args...); err != nil {
+		scc.Fail(c, 500, "update_failed", err.Error())
+		return
+	}
+	updated, err := load{{ .Entity.Name }}(id)
+	if err != nil {
+		scc.Fail(c, 500, "update_failed", err.Error())
+		return
+	}
+	c.JSON(200, updated.projectGet(subject))
+}

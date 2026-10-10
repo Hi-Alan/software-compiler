@@ -1,0 +1,281 @@
+# Target: gin (v2) — Go + gin + SQLite, rendered by the v2 pipeline
+# (internal/render/v2) over the v2 Target IR (internal/tir2).
+#
+# The second backend target, and the reason the v2 renderer exists: a target is
+# data — vocabulary tables, output paths, templates — and the pipeline that
+# walks the IR is Go. Nothing in internal/ knows that gin exists; every fact
+# below is this file's to change, and an IR fact this file cannot spell is a
+# build failure rather than a silent gap.
+#
+# Two decisions this target makes that the laravel target makes differently,
+# and both are *this file's* to make:
+#
+#   - storage: SQLite, and a declared decimal / money / quantity is a scaled
+#     INTEGER — never a REAL and never a float64 (00-decisions §12). The
+#     aggregate and bucket vocabularies below are the SQLite spellings.
+#   - the artifact is a Go module: the target's T1 section names the Go
+#     toolchain, and its T2 section starts the compiled binary on a SQLite
+#     file. The runner executes and judges; it names no toolchain of its own.
+#
+# The manifest file is named target.v2.yaml (not target.yaml) because the v1
+# target discovery scans every templates/<dir>/target.yaml and parses it
+# strictly; the .v2 suffix on the directory plus this name keep the two
+# discoveries separate. The S3d cutover renames both.
+#
+# The target ID is `name` below, never the directory name.
+
+name: gin
+kind: backend
+driver: generic
+
+# The subtree of the output this target owns.
+root: backend
+
+skeleton: skeleton
+overlays: overlays
+
+# --- vocabulary --------------------------------------------------------------
+#
+# How *this* target's language and storage engine spell a declared type. The
+# Target IR carries the declared type and never the spelling, so these tables
+# are the only place a language or engine name appears for types — which is
+# what keeps the IR the same document for every backend target.
+#
+# Both tables are coverage contracts: a type missing from either is a build
+# failure, not a silent empty string.
+
+language:
+  types:
+    id: int64
+    string: string
+    enum: string
+    reference: int64
+    integer: int64
+    boolean: bool
+    principal: string
+    timestamp: string
+    decimal: int64
+    money: int64
+    quantity: int64
+    bigint: int64
+
+storage:
+  # The engine's column spellings. A declared decimal / money / quantity is a
+  # scaled INTEGER (exact); a timestamp is TEXT in the storage stamp format,
+  # whose lexicographic order is a chronological one.
+  #
+  # money and quantity are declared here — the PHP target's table does not
+  # spell them yet, so on that target a declared money fails the build rather
+  # than degrading to a float. SQLite has no exact decimal type of its own, so
+  # the scaled INTEGER is not a workaround for the engine: it *is* the exact
+  # spelling (00-decisions §12), and the narrow/format pair in the skeleton is
+  # its inverse.
+  column_types:
+    id: INTEGER
+    string: TEXT
+    enum: TEXT
+    reference: INTEGER
+    integer: INTEGER
+    boolean: INTEGER
+    principal: TEXT
+    timestamp: TEXT
+    decimal: INTEGER
+    money: INTEGER
+    quantity: INTEGER
+    bigint: INTEGER
+
+  # --- reporting aggregate vocabulary (S4-B, RFC-0018 §8) --------------------
+  #
+  # How *this* engine spells a declared aggregate. The IR carries the semantic
+  # name (tir2.Metric.Agg) and never the SQL. Placeholders: {column} is the
+  # physical column the aggregate reads.
+  #
+  # Empty/NULL coercion is baked in, matching the sc-mini semantics the S4
+  # acceptance locks: sum/avg/min/max read 0 on an empty or all-NULL window;
+  # count and count_distinct are 0 by nature. The median owns its whole query
+  # (a rolling median is not an expression over an outer FROM clause): the
+  # window-function form below drops NULLs before ranking, which AVG's
+  # NULL-blindness alone would not do for the row numbering. Placeholders on
+  # the query form: {column}, {table}, {where}.
+  aggregates:
+    count:
+      expr: "COUNT(*)"
+    count_distinct:
+      expr: "COUNT(DISTINCT {column})"
+    sum:
+      expr: "COALESCE(SUM({column}), 0)"
+    avg:
+      expr: "COALESCE(AVG({column}), 0)"
+    min:
+      expr: "COALESCE(MIN({column}), 0)"
+    max:
+      expr: "COALESCE(MAX({column}), 0)"
+    median:
+      query: >-
+        SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v,
+        ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt
+        FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
+        _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1
+
+  # --- reporting bucket vocabulary -------------------------------------------
+  #
+  # How *this* engine spells a declared time-bucket granularity (the semantic
+  # closed set on tir2.Breakdown.Bucket). {col} is the grouped column. Both
+  # dialect arms are declared because the generic driver composes the dialect
+  # pair as one closed set; this artifact's engine is SQLite and only the
+  # sqlite arm is ever executed (the reporting fragment reads that one).
+  buckets:
+    day:
+      sqlite: "strftime('%Y-%m-%d', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m-%d')"
+    week:
+      sqlite: "strftime('%Y-%W', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%u')"
+    month:
+      sqlite: "strftime('%Y-%m', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y-%m')"
+    quarter:
+      sqlite: "CAST(strftime('%Y', {col}) AS TEXT) || '-Q' || CAST((CAST(strftime('%m', {col}) AS INTEGER) + 2) / 3 AS INTEGER)"
+      mysql: "CONCAT(DATE_FORMAT({col}, '%Y'), '-Q', QUARTER({col}))"
+    year:
+      sqlite: "strftime('%Y', {col})"
+      mysql: "DATE_FORMAT({col}, '%Y')"
+
+# The list request's envelope vocabulary: the query key the handler reads and
+# the caps it applies when the IR declares none. The IR's own declared caps
+# (tir2.Endpoint.Pagination) win when present. The page key is declared here
+# because gin's list requests carry an explicit page number — the laravel
+# target's framework reads its own.
+numeric:
+  rounding: half_up
+
+pagination:
+  size_key: per_page
+  default_size: 20
+  max_size: 100
+  page_key: page
+
+# The output slots. Every overlay names one of these; an overlay naming a slot
+# this file does not declare fails the load.
+#
+# The layout is flat by design: the generated files are one Go package, so the
+# artifact needs no internal import graph and a generated identifier is
+# reachable from wherever it is used (the lifecycle and reporting method names
+# the lowering composes are not always exported spellings).
+paths:
+  go_mod: "go.mod"
+  main: "main.go"
+  routes: "gen_routes.go"
+  services: "gen_services.go"
+  # Declared Service slots (S5-B, RFC-0019 §5). The contract is regenerated
+  # every build; the implementation is once (the registry's service_impl
+  # overlay), and the developer's bytes win from the second build on.
+  service_contract: "gen_service_{{ .Class }}_contract.go"
+  service_impl: "service_{{ .Class }}.go"
+  migration: "migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}.sql"
+  model: "gen_model_{{ .Entity.Name }}.go"
+  validation: "gen_validation_{{ .Entity.Name }}.go"
+  handler: "gen_handler_{{ .Entity.Name }}.go"
+
+# --- T1 verification (T12a) ---------------------------------------------------
+#
+# The target static layer: build and integrity checks the runner executes
+# against the compiled artifact. The commands name the toolchain — the runner
+# only executes and judges, and a toolchain the environment lacks turns its
+# check into a reported skipped, never a pass.
+#
+# `migrations` is the schema's own proof: the binary applies every emitted
+# migration script to a fresh database and exits non-zero on the first
+# malformed statement, so a bad column fragment cannot reach a running
+# service.
+#
+# `action_contract_is_declared_not_silently_dropped` is the honesty gate, and
+# it points the other way round from a usual one: gin does not implement the
+# Canonical Action Contract's unified endpoint (RFC-0020 §11) — that is a
+# registered gap, see reports/S7c.md — so the template emits an
+# SCC_UNSUPPORTED comment naming every unserved contract, and this check
+# asserts the comment is still there. Dropping the sentence that admits the
+# gap is the one edit that must fail: it would turn an honest "not
+# implemented" into a silent one. Implementing the endpoint legitimately reds
+# this check, which is the signal to delete it.
+verify:
+  - name: go_mod_tidy
+    required: true
+    steps:
+      - run: go mod tidy
+  - name: go_build
+    required: true
+    steps:
+      - run: go build ./...
+  - name: go_vet
+    required: true
+    steps:
+      - run: go vet ./...
+  - name: migrations
+    required: true
+    steps:
+      - run: go run . -check
+    expect_stdout: "migrations ok"
+  - name: action_contract_is_declared_not_silently_dropped
+    required: true
+    steps:
+      - run: |
+          if [ -z "$(grep -rl SCC_UNSUPPORTED . 2>/dev/null)" ]; then
+            echo "the gin target serves no Action Contract endpoint and does not say so"
+            exit 1
+          fi
+          echo "unsupported capabilities declared:"
+          grep -rn SCC_UNSUPPORTED . || true
+
+# --- T2 runtime (T12a) --------------------------------------------------------
+#
+# Process management for behavioral scenarios. The runner owns the mechanics
+# (start, readiness probe, reset, teardown, variable substitution); every
+# command here is the target's declaration. No image: the artifact is a Go
+# binary the host toolchain builds, so every phase runs on the host.
+#
+# The subject file is the host-assembled credential table — the same role the
+# SRA provider plays on the PHP side: the compiler emits the policy, the host
+# supplies who is calling. Reset destroys the database and re-applies the
+# migrations, which is what gives every scenario the declared clean slate.
+runtime:
+  prepare:
+    - run: go build -o sccapp .
+    - run: |
+        cat > subjects.json <<'SCC_SUBJECTS'
+        {
+          "tok-finance": {"id": "finance", "roles": ["finance"]},
+          "tok-sales": {"id": "sales", "roles": ["sales"]},
+          "tok-viewer": {"id": "viewer", "roles": ["viewer"]},
+          "tok-manager": {"id": "manager", "roles": ["manager"]},
+          "tok-general_manager": {"id": "general_manager", "roles": ["general_manager"]},
+          "tok-warehouse": {"id": "warehouse", "roles": ["warehouse"]}
+        }
+        SCC_SUBJECTS
+    - run: printf 'tok-finance\n'
+      save_output: token_finance
+    - run: printf 'tok-sales\n'
+      save_output: token_sales
+    - run: printf 'tok-viewer\n'
+      save_output: token_viewer
+    - run: printf 'tok-manager\n'
+      save_output: token_manager
+    - run: printf 'tok-general_manager\n'
+      save_output: token_general_manager
+    - run: printf 'tok-warehouse\n'
+      save_output: token_warehouse
+  start: ./sccapp -addr 127.0.0.1:{{ .Port }} -db app.db
+  ready_url: http://127.0.0.1:{{ .Port }}/healthz
+  reset:
+    - run: rm -f app.db
+    - run: ./sccapp -check -db app.db
+  stop: signal
+  auth:
+    header: Authorization
+    roles:
+      finance: "Bearer {token_finance}"
+      sales: "Bearer {token_sales}"
+      viewer: "Bearer {token_viewer}"
+      manager: "Bearer {token_manager}"
+      general_manager: "Bearer {token_general_manager}"
+      warehouse: "Bearer {token_warehouse}"

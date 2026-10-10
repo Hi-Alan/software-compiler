@@ -1,0 +1,3 @@
+{* The surrogate key: spelled by the migration template (it heads every
+       table), so the fragment renders nothing — a column list cannot carry it
+       twice and cannot know its own position. *}

@@ -1,0 +1,1 @@
+scc.Checks(scc.EnumVal([]string{ {{- range i, v := .Values }}{{ if i > 0 }}, {{ end }}"{{ v }}"{{ end }} }))

@@ -1,0 +1,113 @@
+version: 1
+
+# Overlay registry for the gin v2 target.
+#
+# `scope` decides how often a template renders and against what:
+#   app      once, against the whole application
+#   entity   once per schema-emitting entity
+#   service  once per declared service (S5-B)
+#
+# `once` marks output the compiler seeds and then never rewrites (S2b): the
+# service implementation below is seeded once and owned by the developer from
+# the second build on, and its `abi` locks the contract signature so a
+# contract change is a build-visible break rather than a silent stranding.
+# On this target that lock has a second, stronger form: gen_services.go
+# assigns every implementation to a field typed by its generated contract, so
+# a signature change is a compile error in the artifact itself.
+#
+# The fragment tables below are this target's closed sets: a declared type,
+# constraint kind or action absent from its table fails the build.
+
+overlays:
+  # --- app scope ---
+  - {name: go_mod,   template: go_mod.go.jet,   scope: app,   slot: go_mod}
+  - {name: main,     template: main.go.jet,     scope: app,   slot: main}
+  - {name: routes,   template: routes.go.jet,   scope: app,   slot: routes}
+  - {name: services, template: services.go.jet, scope: app,   slot: services}
+
+  # --- service scope (S5-B): one contract + one once implementation per
+  # declared service ---
+  - {name: service_contract, template: service_contract.go.jet, scope: service, slot: service_contract}
+  - {name: service_impl,     template: service_impl.go.jet,     scope: service, slot: service_impl, once: true, abi: {service_signature: "*"}}
+
+  # --- entity scope ---
+  - {name: migration,  template: migration.sql.jet,  scope: entity, slot: migration}
+  - {name: model,      template: model.go.jet,       scope: entity, slot: model}
+  - {name: validation, template: validation.go.jet,  scope: entity, slot: validation}
+  - {name: handler,    template: handler.go.jet,     scope: entity, slot: handler}
+
+# Migration column fragments, keyed by declared field type. The shape
+# decisions (the surrogate key, foreign-key constraints) live here because a
+# flat table cannot express them; the plain engine type names live in
+# target.v2.yaml's storage.column_types. Every fragment but the key's renders
+# its own leading comma: SQLite rejects a trailing comma in a CREATE TABLE
+# column list, and the file-name order of the migration scripts is the only
+# order the runner has.
+columns:
+  id: columns/id.jet
+  decimal: columns/decimal.jet
+  # money and quantity share the scaled-INTEGER shape with decimal: the three
+  # differ only in the scale the declaration carries, and the scale never
+  # reaches the schema (it is a narrowing fact, applied on the way in and
+  # reversed on the way out).
+  money: columns/decimal.jet
+  quantity: columns/decimal.jet
+  bigint: columns/bigint.jet
+  string: columns/string.jet
+  enum: columns/enum.jet
+  reference: columns/reference.jet
+  integer: columns/integer.jet
+  boolean: columns/boolean.jet
+  principal: columns/string.jet
+  timestamp: columns/timestamp.jet
+
+# Validation rule fragments, keyed by tir2.Constraint.Kind. Each renders a
+# `scc.Checks(...)` group the generated rule table collects.
+constraints:
+  numeric: constraints/numeric.rule.jet
+  required: constraints/required.rule.jet
+  string: constraints/string.rule.jet
+  enum: constraints/enum.rule.jet
+  integer: constraints/integer.rule.jet
+  exists: constraints/exists.rule.jet
+  unique: constraints/unique.rule.jet
+  conditional_required: constraints/conditional_required.rule.jet
+
+# Handler fragments, keyed by IR action. Each renders one gin handler.
+#
+# `derive` is registered because the closed set must resolve before anything
+# renders — but the gin target implements no document-flow derivation yet, so
+# the fragment declares that (SCC_UNSUPPORTED) instead of emitting a plausible
+# handler: the manifest's honesty check turns a declared derive into a red
+# build rather than an artifact that looks finished.
+actions:
+  list: methods/list.jet
+  create: methods/create.jet
+  get: methods/get.jet
+  update: methods/update.jet
+  delete: methods/delete.jet
+  derive: methods/derive.jet
+
+# Reporting handler fragments (S4-B), keyed by region kind: `stats` serves the
+# range × metric matrix, `breakdown` serves one grouping region. The fragments
+# read their SQL and window facts from the context's resolved reporting view —
+# never from a re-derivation.
+reporting:
+  stats: methods/stats.jet
+  breakdown: methods/breakdown.jet
+
+# Export handler fragments (S5-B, RFC-0019 §6), keyed by format: one export
+# endpoint one format. The fragment reads its column set from the context's
+# export view — already pruned by the L1 read projection at the lowering.
+export:
+  csv: methods/export.jet
+
+# IR action -> the handler fragment's suffix. The routes overlay never spells
+# a handler name: each entity registers its own routes, so a handler is
+# reachable only inside the file that defines it.
+action_methods:
+  list: List
+  create: Create
+  get: Get
+  update: Update
+  delete: Delete

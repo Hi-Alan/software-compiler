@@ -1,0 +1,25 @@
+{* The once implementation (S2b / S5-B): seeded on the first build, owned
+       by the developer from the second on. The compiler never rewrites it —
+       which is exactly why its ABI (the contract signature) is locked. *}
+package main
+
+import "fmt"
+
+// {{ .Class }} is YOUR IMPLEMENTATION of the declared service
+// '{{ .Service.Name }}'.
+//
+// THIS FILE IS YOURS. The compiler created it once and never rewrites it:
+// edit it freely. Only the contract in gen_service_{{ .Class }}_contract.go is
+// compiler-owned — if the declared signature changes, this type stops
+// satisfying the contract and gen_services.go stops compiling, so a contract
+// change can never strand you silently.
+//
+// Declared error codes for this service:{{ range .Throws }}
+//   - {{ .Code }}{{ end }}
+type {{ .Class }} struct{}
+
+// Execute implements {{ .ContractClass }}.
+func ({{ .Class }}) Execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ p.PHPName }} {{ if p.Nullable }}*{{ end }}{{ p.PHPType }}{{ end }}) (map[string]any, error) {
+	// TODO: replace the stub with the real implementation.
+	return nil, fmt.Errorf("{{ .Class }}.Execute is not implemented yet")
+}

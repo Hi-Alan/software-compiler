@@ -1,0 +1,45 @@
+
+// delete{{ .Entity.Name }} removes one row and answers 204 with no body. An
+// absent row is the declared 404 rather than a silent success, so a retry that
+// deletes nothing says so.
+func delete{{ .Entity.Name }}(c *gin.Context) {
+{{- if .Controller.HasPermissions }}
+	subject := scc.SubjectOf(c)
+{{- end }}
+	id, ok := parse{{ .Entity.Name }}ID(c.Param("{{ .Controller.Parameter }}"))
+	if !ok {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+{{- if .Controller.HasPermissions || .Controller.SentinelColumn }}
+	// The row is read before it is removed because both the policy and the
+	// catalog sentinel are verdicts over the record, not over the key.
+	row, err := load{{ .Entity.Name }}(id)
+	if err != nil {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+{{- end }}
+{{- if .Controller.HasPermissions }}
+	if !authorize{{ .Entity.Name }}Record(c, subject, row, "delete") {
+		return
+	}
+{{- end }}
+{{- if .Controller.SentinelColumn }}
+	if row.{{ pascal(.Controller.SentinelColumn) }} != nil && *row.{{ pascal(.Controller.SentinelColumn) }} {
+		scc.Fail(c, 422, "sentinel_protected", "Sentinel catalog rows cannot be deleted.")
+		return
+	}
+{{- end }}
+	result, err := appDB.Exec("DELETE FROM {{ .Entity.Table }} WHERE id = ?", id)
+	if err != nil {
+		scc.Fail(c, 500, "delete_failed", err.Error())
+		return
+	}
+	affected, err := result.RowsAffected()
+	if err != nil || affected == 0 {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+	c.Status(204)
+}

@@ -1,0 +1,83 @@
+
+// export{{ .Entity.Name }} streams the export projection (S5-B, RFC-0019 §6):
+// a CSV of the visible rows.
+//
+// The column set is the declared columns ∩ the L1 read projection — the pruning
+// was applied once at the lowering, so a field the authorization dropped never
+// reaches the header or the rows. The filters share the list endpoint's L3
+// shape, and the time window reuses the reporting calendar spelling: one
+// authority for window arithmetic.
+func export{{ .Entity.Name }}(c *gin.Context) {
+{{- if .Export.HasRestricted }}
+	subject := scc.SubjectOf(c)
+{{- end }}
+	spec := scc.QuerySpec{
+		Filters: map[string]string{
+{{- range i, filter := .Export.Filters }}
+			"{{ filter }}": "{{ filter }}",
+{{- end }}
+		},
+	}
+	clauses, args := spec.Where(c)
+{{- if .Export.Range }}
+{{- if .Export.Range.Window }}
+{{- if not .Export.Range.Window.From.Unbounded }}
+	clauses = append(clauses, "{{ .Export.Range.Column }} >= ?")
+	args = append(args, scc.BoundTime(time.Now(), scc.Bound{Anchor: "{{ .Export.Range.Window.From.Anchor }}", Years: {{ .Export.Range.Window.From.Years }}, Months: {{ .Export.Range.Window.From.Months }}, Days: {{ .Export.Range.Window.From.Days }}}).Format(scc.Stamp))
+{{- end }}
+{{- if not .Export.Range.Window.To.Unbounded }}
+	clauses = append(clauses, "{{ .Export.Range.Column }} < ?")
+	args = append(args, scc.BoundTime(time.Now(), scc.Bound{Anchor: "{{ .Export.Range.Window.To.Anchor }}", Years: {{ .Export.Range.Window.To.Years }}, Months: {{ .Export.Range.Window.To.Months }}, Days: {{ .Export.Range.Window.To.Days }}}).Format(scc.Stamp))
+{{- end }}
+{{- end }}
+{{- end }}
+	rows, err := appDB.Query("SELECT "+{{ .Entity.Table }}Select+" FROM {{ .Entity.Table }}"+scc.WhereClause(clauses)+" ORDER BY id", args...)
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	defer rows.Close()
+	c.Header("Content-Type", "text/csv; charset=UTF-8")
+	c.Header("Content-Disposition", `attachment; filename="{{ .Export.FileName }}"`)
+	c.Status(200)
+	writer := csv.NewWriter(c.Writer)
+	if err := writer.Write([]string{ {{- range i, col := .Export.Columns }}{{ if i > 0 }}, {{ end }}"{{ col.Field }}"{{ end }} }); err != nil {
+		return
+	}
+	for rows.Next() {
+		row, err := scan{{ pascal(.Entity.Table) }}(rows)
+		if err != nil {
+			return
+		}
+		cells := []string{}
+{{- ec := . }}
+{{- range .Export.Columns }}
+{{- if .ReadableBy }}
+		// A restricted column: the cell is dropped unless the requesting
+		// subject holds one of the declared roles.
+		if scc.Holds(subject, []string{ {{- range i, r := .ReadableBy }}{{ if i > 0 }}, {{ end }}"{{ r }}"{{ end }} }) {
+{{- if .Type == "decimal" || .Type == "money" || .Type == "quantity" }}
+			cells = append(cells, scc.TextCell({{ ec.Entity.Table }}Scaled("{{ .Column }}", row.{{ pascal(.Column) }})))
+{{- else }}
+			cells = append(cells, scc.TextCell(row.{{ pascal(.Column) }}))
+{{- end }}
+		} else {
+			cells = append(cells, "")
+		}
+{{- else }}
+{{- if .Type == "decimal" || .Type == "money" || .Type == "quantity" }}
+		cells = append(cells, scc.TextCell({{ ec.Entity.Table }}Scaled("{{ .Column }}", row.{{ pascal(.Column) }})))
+{{- else }}
+		cells = append(cells, scc.TextCell(row.{{ pascal(.Column) }}))
+{{- end }}
+{{- end }}
+{{- end }}
+		if err := writer.Write(cells); err != nil {
+			return
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return
+	}
+	writer.Flush()
+}

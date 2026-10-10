@@ -1,0 +1,24 @@
+
+// get{{ .Entity.Name }} serves one row by its route key. An absent row is the
+// declared 404, whether the key is unparsable or simply unused.
+func get{{ .Entity.Name }}(c *gin.Context) {
+{{- if .Controller.HasPermissions }}
+	subject := scc.SubjectOf(c)
+{{- end }}
+	id, ok := parse{{ .Entity.Name }}ID(c.Param("{{ .Controller.Parameter }}"))
+	if !ok {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+	row, err := load{{ .Entity.Name }}(id)
+	if err != nil {
+		notFound{{ .Entity.Name }}(c)
+		return
+	}
+{{- if .Controller.HasPermissions }}
+	if !authorize{{ .Entity.Name }}Record(c, subject, row, "read") {
+		return
+	}
+{{- end }}
+	c.JSON(200, row.projectGet(scc.SubjectOf(c)))
+}

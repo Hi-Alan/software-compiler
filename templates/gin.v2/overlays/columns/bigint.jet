@@ -1,0 +1,2 @@
+,
+  {{ .Name }} INTEGER{{ if .Nullable }}{{ else }} NOT NULL{{ end }}

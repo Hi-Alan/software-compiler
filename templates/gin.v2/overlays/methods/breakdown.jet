@@ -1,0 +1,43 @@
+
+// {{ .Breakdown.MethodName }} serves the {{ .Breakdown.Label }} breakdown
+// (S4-B): {{ .Breakdown.MetricLabel }} split by {{ .Breakdown.GroupLabel }}
+// over every named range — one GROUP BY query per range.
+//
+// A declared closed set zero-fills exactly its keys; a runtime set (a bucket or
+// a via dimension) returns the keys the queries produced, in the order they
+// came back. The rows are the {key, values} shape the wire contract's
+// breakdown region declares.
+func {{ .Breakdown.MethodName }}(c *gin.Context) {
+	ranges := map[string]scc.Range{
+{{- range .Ranges }}
+		"{{ .Name }}": {
+			From: scc.Bound{Unbounded: {{ .From.Unbounded }}, Anchor: "{{ .From.Anchor }}", Years: {{ .From.Years }}, Months: {{ .From.Months }}, Days: {{ .From.Days }}},
+			To:   scc.Bound{Unbounded: {{ .To.Unbounded }}, Anchor: "{{ .To.Anchor }}", Years: {{ .To.Years }}, Months: {{ .To.Months }}, Days: {{ .To.Days }}},
+		},
+{{- end }}
+	}
+	queries := []scc.GroupQuery{
+{{- range .Breakdown.Queries }}
+{{- if .DialectSplit }}
+		// SQLite is this artifact's engine; the MySQL arm is declared in the
+		// target's bucket vocabulary and kept beside it so the dialect pair
+		// stays one closed set.
+		{Range: "{{ .Range }}", SQL: "{{ goStr(.SQLSQLite) }}"},
+{{- else }}
+		{Range: "{{ .Range }}", SQL: "{{ goStr(.SQL) }}"},
+{{- end }}
+{{- end }}
+	}
+	keys := []scc.GroupKey{
+{{- range .Breakdown.Keys }}
+		{Key: "{{ .Key }}", Label: "{{ .Label }}"},
+{{- end }}
+	}
+	scope := []string{ {{- range i, b := .Breakdown.Bindings }}{{ if i > 0 }}, {{ end }}"{{ b }}"{{ end }} }
+	out, err := scc.RunBreakdown(appDB, ranges, scope, queries, keys)
+	if err != nil {
+		scc.Fail(c, 500, "reporting_failed", err.Error())
+		return
+	}
+	c.JSON(200, out)
+}

@@ -26,6 +26,26 @@ targets:
     once_abi: true
     required: true
 
+  # The gin pair (S7c): the second backend target over the same sample and the
+  # same wire contract. The point of a second backend is exactly this — one
+  # TIR, one L4 contract, two engines — so the entry runs the gin target's own
+  # T1 section (the Go toolchain: build, vet, migrations, and the
+  # unsupported-capability declaration check) and locks the same once ABI.
+  #
+  # `scenarios: false` is a registered gap, not a quiet omission: the sample's
+  # metrics.yaml and export.yaml seed their rows with `php artisan tinker`, and
+  # the runner executes a scenario's prepare steps through the *current*
+  # target's runtime — so those two cannot run against a gin artifact until
+  # the runner can filter a prepare step by target (S7c report, pending).
+  - id: crm-gin
+    sample: examples/crm
+    backend: gin
+    frontend: vue-tdesign
+    verify_targets: [gin]
+    scenarios: false
+    once_abi: true
+    required: true
+
   # The cap pair (S3d prebatch): the same crm sample through the cap
   # variant targets. The cap pair adds coverage — per-entity Policy classes,
   # partition enforcement, the whitelisted multi-field query surface, the

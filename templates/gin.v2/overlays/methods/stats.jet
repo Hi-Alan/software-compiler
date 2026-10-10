@@ -1,0 +1,35 @@
+
+// stats{{ .Entity.Name }} serves the range × metric matrix (S4-B): one scalar
+// query per cell, and the response is the range → metric → value grid the wire
+// contract's cells address by json_path.
+//
+// The window bounds are calendar arithmetic evaluated at request time against
+// the clock that wrote the rows, and they bind — never inline. Every SQL below
+// was composed by the compiler from the target's storage vocabulary; this
+// handler only supplies the instants.
+func stats{{ .Entity.Name }}(c *gin.Context) {
+	ranges := map[string]scc.Range{
+{{- range .Reporting.Ranges }}
+		"{{ .Name }}": {
+			From: scc.Bound{Unbounded: {{ .From.Unbounded }}, Anchor: "{{ .From.Anchor }}", Years: {{ .From.Years }}, Months: {{ .From.Months }}, Days: {{ .From.Days }}},
+			To:   scc.Bound{Unbounded: {{ .To.Unbounded }}, Anchor: "{{ .To.Anchor }}", Years: {{ .To.Years }}, Months: {{ .To.Months }}, Days: {{ .To.Days }}},
+		},
+{{- end }}
+	}
+	scopes := map[string][]string{
+{{- range .Reporting.Metrics }}
+		"{{ .Name }}": { {{- range i, b := .Bindings }}{{ if i > 0 }}, {{ end }}"{{ b }}"{{ end }} },
+{{- end }}
+	}
+	cells := []scc.Cell{
+{{- range .Reporting.Cells }}
+		{Range: "{{ .Range }}", Metric: "{{ .Metric }}", SQL: "{{ goStr(.SQL) }}"},
+{{- end }}
+	}
+	out, err := scc.RunCells(appDB, ranges, scopes, cells)
+	if err != nil {
+		scc.Fail(c, 500, "reporting_failed", err.Error())
+		return
+	}
+	c.JSON(200, out)
+}
