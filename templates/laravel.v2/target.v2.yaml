@@ -153,6 +153,9 @@ paths:
   service_contract: "app/Services/Generated/{{ .Class }}Contract.php"
   service_impl: "app/Services/{{ .Class }}.php"
   service_provider: "app/Providers/SccServiceProvider.php"
+  # Unified Action endpoint (S5b-B B-4): one controller serves every
+  # derived action contract's six-ring gate + command effects.
+  action_controller: "app/Http/Controllers/Generated/ActionController.php"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #

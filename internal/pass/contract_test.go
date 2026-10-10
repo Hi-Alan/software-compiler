@@ -151,6 +151,47 @@ actions:
 	}
 }
 
+// TestContractUndeclaredServiceEffectCAP018 is the B-4 negative: an action
+// effect whose service does not exist in the capability registry raises
+// CAP-018 (sc-mini SVC-008; RFC-0020 B-4). The detection lives in
+// DeriveActionContracts and aborts ExpandPass with exactly that code.
+func TestContractUndeclaredServiceEffectCAP018(t *testing.T) {
+	yaml := contractBaseDoc + `
+actions:
+  - name: do_thing
+    entity: Order
+    kind: command
+    effects:
+      - service: ghost_service
+        mode: sync
+`
+	doc, err := bir.Parse([]byte(yaml))
+	if err != nil {
+		t.Fatalf("case must parse at the BIR layer: %v", err)
+	}
+	_, err = pass.ExpandPass(doc, pattern.DefaultRegistry())
+	if err == nil {
+		t.Fatalf("expected ExpandPass to fail on the undeclared service effect")
+	}
+	var diagErr *diagnostic.Error
+	if !errors.As(err, &diagErr) {
+		t.Fatalf("expected diagnostic.Error, got %T: %v", err, err)
+	}
+	codes := map[string]int{}
+	for _, d := range diagErr.Diagnostics {
+		codes[d.Code]++
+	}
+	if codes["CAP-018"] == 0 {
+		t.Fatalf("expected diagnostic CAP-018, got %v", codes)
+	}
+	// No other code should fire for this isolated negative.
+	for code := range codes {
+		if code != "CAP-018" {
+			t.Errorf("unexpected extra diagnostic %s alongside CAP-018", code)
+		}
+	}
+}
+
 func TestContractTransitionShape(t *testing.T) {
 	cap := expandDoc(t, contractBaseDoc)
 	c := contractByName(t, cap, "Order", "confirm")

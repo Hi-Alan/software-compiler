@@ -51,6 +51,7 @@ func New(t *Target) (*Renderer, error) {
 		"join":   strings.Join,
 		"phpStr": phpStr,
 		"jsStr":  jsStr,
+		"pascal": pascalIdentifier,
 	}
 	set, err := render.ParseOverlays(t.OverlaysDir(), globals)
 	if err != nil {

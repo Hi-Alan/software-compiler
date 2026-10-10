@@ -38,6 +38,13 @@ overlays:
   - {name: api_resource,       template: resource.php.jet,            scope: entity, slot: api_resource}
   - {name: controller,         template: controller.php.jet,          scope: entity, slot: controller}
 
+  # --- app scope: unified Action endpoint (S5b-B B-4) -------------------
+  # One controller serves every derived action contract: it runs the
+  # six-ring authorization gate in fixed order and wires command effects
+  # into the S5 Declared Service inside one transaction. Optional: renders
+  # nothing (no file) when the application declares no actions.
+  - {name: action_controller, template: action_controller.php.jet, scope: app, slot: action_controller, optional: true}
+
 # Migration column fragments, keyed by declared field type. The shape
 # decisions (enum value lists, foreign-key constraints) live here because a
 # flat table cannot express them; the plain engine type names live in

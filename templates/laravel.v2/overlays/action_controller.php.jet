@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Http\Controllers\Generated;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+// Unified Action endpoint (RFC-0020 §11, S5b-B batch B-4).
+//
+// One controller serves every derived action contract. For each request it
+// runs the six-ring authorization gate in FIXED order and short-circuits on
+// the FIRST failing ring, returning the stable runtime code + HTTP status.
+// The gate order and codes are the contract vocabulary and MUST NOT be
+// reordered (the gate's correctness — and the double-violation acceptance
+// test — depends on authorization (ring 1, the only 403) always preceding a
+// later predicate denial).
+//
+// A command action whose effects carry a sync service invokes the S5
+// Declared Service (its generated Contract, bound to the Impl by the
+// ServiceProvider) INSIDE the same local DB transaction as the primary
+// change: commit on success, roll back on any ring failure OR service
+// error. A service error's stable code (e.g. ERP_UNAVAILABLE) is passed
+// through to the response.
+//
+// The runtime predicate evaluation of the five server-side rings
+// (authorization ∩ ownership ∩ field-security, parameters, lifecycle case,
+// preconditions, CEL/structured guards) is the B-6 behavioral layer; the
+// binding_complete ring (selection non-empty, path params present, subject
+// authenticated) is implemented here because it is fully derivable from the
+// contract bindings and the request. The other rings call the integration
+// hooks below, where B-6 wires the real runtime checks.
+class ActionController extends Controller
+{
+    // The canonical six-ring gate, in fixed order (RFC-0020 §11). The
+    // first ring to deny wins.
+    private const GATE = [
+        ['ring' => 'authorization',    'code' => 'authorization_denied', 'http' => 403],
+        ['ring' => 'parameters_valid', 'code' => 'parameters_invalid',  'http' => 422],
+        ['ring' => 'case_allowed',     'code' => 'case_not_allowed',     'http' => 422],
+        ['ring' => 'preconditions',    'code' => 'precondition_failed',  'http' => 422],
+        ['ring' => 'action_guards',    'code' => 'guard_failed',         'http' => 422],
+        ['ring' => 'binding_complete', 'code' => 'binding_incomplete',   'http' => 422],
+    ];
+
+    // Action registry: id => (kind, method, path, sync effects, bindings).
+    // Generated from the Canonical Action Contracts (RFC-0020 §4.1).
+    private const ACTIONS = [
+{{- range .Actions }}
+        '{{ .Entity }}.{{ .Name }}' => [
+            'kind' => '{{ .Kind }}',
+            'method' => '{{ .Method }}',
+            'path' => '{{ .Path }}',
+            'effects' => [
+{{- range .Effects }}
+                ['service' => '{{ .Service }}', 'mode' => '{{ .Mode }}'],
+{{- end }}
+            ],
+            'bindings' => [
+{{- range .Bindings }}
+                ['param' => '{{ .Param }}', 'from' => '{{ .From }}', 'field' => '{{ .Field }}'],
+{{- end }}
+            ],
+        ],
+{{- end }}
+    ];
+
+    // Dispatch entry point: resolves the action, runs the six-ring gate,
+    // and — for command actions — runs the sync effects inside one
+    // transaction.
+    public function run(string $actionId, Request $request): JsonResponse
+    {
+        if (!array_key_exists($actionId, self::ACTIONS)) {
+            return response()->json(['code' => 'unknown_action', 'message' => "no such action $actionId"], 404);
+        }
+        $action = self::ACTIONS[$actionId];
+
+        // The six-ring gate, in fixed order, short-circuiting on the first
+        // denial.
+        foreach (self::GATE as $step) {
+            $denial = $this->{'ring' . ucfirst($step['ring'])}($action, $request);
+            if ($denial !== null) {
+                return response()->json(
+                    ['code' => $step['code'], 'message' => $denial],
+                    $step['http']
+                );
+            }
+        }
+
+        // All rings passed. Command actions carry sync effects that commit
+        // in the same local transaction as the primary change.
+        if (count($action['effects']) === 0) {
+            return response()->json(['ok' => true], 200);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($action, $request) {
+                foreach ($action['effects'] as $effect) {
+                    if ($effect['mode'] !== '' && $effect['mode'] !== 'sync') {
+                        // Out of scope this round (CAP-019 shape domain);
+                        // the declaration layer rejected a non-sync mode.
+                        continue;
+                    }
+                    // The S5 Declared Service's Contract is bound to its Impl
+                    // by the ServiceProvider; resolve it from the container.
+                    $class = 'App\\Services\\Generated\\'
+                        . str_replace(' ', '', ucwords(str_replace('_', ' ', $effect['service'])))
+                        . 'Contract';
+                    $contract = app($class);
+                    $contract->execute(...$this->bindInputs($effect['service'], $action['bindings'], $request));
+                }
+                return true;
+            });
+        } catch (\Throwable $e) {
+            // The transaction already rolled back. Pass the stable service
+            // code through when the service raised one; otherwise a generic
+            // business code.
+            $code = method_exists($e, 'getDiagnosticCode') ? $e->getDiagnosticCode() : 'service_error';
+            return response()->json(['code' => $code, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true], 200);
+    }
+
+    // --- the six rings ----------------------------------------------------
+
+    // Ring 1: authorization (rbac RoleGrant ∩ ownership ∩ field-security).
+    // B-6 wires the runtime authorization against the current subject.
+    protected function ringAuthorization(array $action, Request $request): ?string
+    {
+        // Integration hook: B-6 evaluates the rbac RoleGrant (action-name
+        // match) ∩ ownership ∩ field-security write face here.
+        return null;
+    }
+
+    // Ring 2: parameters_valid — the request body against the input
+    // contract (L1 write projection / service inputs).
+    protected function ringParametersValid(array $action, Request $request): ?string
+    {
+        // Integration hook: B-6 validates type, closed-set, and required
+        // shape here.
+        return null;
+    }
+
+    // Ring 3: case_allowed — lifecycle from matches current state and the
+    // guard holds (or cases empty).
+    protected function ringCaseAllowed(array $action, Request $request): ?string
+    {
+        // Integration hook: B-6 checks the transition case against the
+        // record's current lifecycle state here.
+        return null;
+    }
+
+    // Ring 4: preconditions — closed-set predicates AND CEL.
+    protected function ringPreconditions(array $action, Request $request): ?string
+    {
+        // Integration hook: B-6 evaluates the attached constraints (message
+        // passthrough) here.
+        return null;
+    }
+
+    // Ring 5: action_guards — CEL guards + structured terminal/ownership
+    // guards.
+    protected function ringActionGuards(array $action, Request $request): ?string
+    {
+        // Integration hook: B-6 evaluates the conjoined ActionGuard + the
+        // terminal_state_deny / ownership_deny structured guards here.
+        return null;
+    }
+
+    // Ring 6: binding_complete — fully derivable here from the contract
+    // bindings and the request. A selection must be a non-empty array; path
+    // params must be present; a subject-scoped action requires an
+    // authenticated principal.
+    protected function ringBindingComplete(array $action, Request $request): ?string
+    {
+        foreach ($action['bindings'] as $b) {
+            switch ($b['from']) {
+                case 'path':
+                    if ($request->route($b['param']) === null && $request->input($b['param']) === null) {
+                        return "missing path binding {$b['param']}";
+                    }
+                    break;
+                case 'selection':
+                    $sel = $request->input($b['param']);
+                    if (!is_array($sel) || count($sel) === 0) {
+                        return 'selection must be a non-empty array';
+                    }
+                    break;
+                case 'subject':
+                    if ($request->user() === null) {
+                        return 'subject not authenticated';
+                    }
+                    break;
+                // 'body' bindings are satisfied by the request payload.
+            }
+        }
+        return null;
+    }
+
+    // Map the action's declared bindings onto the service execute() argument
+    // list (RFC-0019 §3: from/field provenance lives on the caller's
+    // binding). B-6 derives the exact typed ordering from the contract ABI;
+    // here we resolve each bound param from its source.
+    protected function bindInputs(string $service, array $bindings, Request $request): array
+    {
+        $args = [];
+        foreach ($bindings as $b) {
+            switch ($b['from']) {
+                case 'path':
+                    $args[] = $request->route($b['param']) ?? $request->input($b['param']);
+                    break;
+                case 'body':
+                    $args[] = $b['field'] !== '' ? $request->input($b['field']) : $request->input($b['param']);
+                    break;
+                case 'subject':
+                    $args[] = $request->user()?->id;
+                    break;
+                default:
+                    $args[] = $request->input($b['param']);
+            }
+        }
+        return $args;
+    }
+}

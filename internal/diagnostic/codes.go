@@ -321,9 +321,12 @@ var codeTable = []CodeDef{
 	{Code: "CAP-016", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export filter does not resolve to a host field (sc-mini SVC-006)", Status: StatusActive},
 	{Code: "CAP-017", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a BIR capability entry declares an implementation binding, which belongs to the Target (sc-mini SVC-007)", Status: StatusActive},
 	// CAP-018 (sc-mini SVC-008, an action references an undeclared service)
-	// is S5b's consumption — the Action effects reference chain. Reserved
-	// until that batch lands.
-	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a reference names an undeclared service (sc-mini SVC-008; raised by S5b Action effects)", Status: StatusReserved},
+	// is S5b-B's consumption (RFC-0020 B-4): an Action effect's service
+	// reference must resolve against the capability registry. The companion
+	// "declared but usable_in lacks action_effect" half is the existing
+	// CAP-002 / CAP-PROJ-001 chain from RFC-0019 §8 — not re-implemented
+	// here; this code fires only for the truly undeclared reference.
+	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an action effect references a service not declared in the capability registry (sc-mini SVC-008; raised by S5b-B Action effects)", Status: StatusActive},
 	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, an action effect mode outside {sync}, or an action binding source outside {path, body, subject, selection} (sc-mini SVC-009; shape domain extended to action effects and binding sources by RFC-0020 §4.1/§4.2)", Status: StatusActive},
 	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
 	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},

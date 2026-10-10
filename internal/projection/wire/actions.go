@@ -45,6 +45,19 @@ type ActionShape struct {
 	// (the projectable part of the case_allowed ring — B-5 filters action
 	// candidates by it), the to state, and the case's editable slice.
 	Cases []ActionCase `yaml:"cases,omitempty"`
+	// Effects carries the command's service effects (RFC-0020 §4.1) — the
+	// laravel unified endpoint consumes them to invoke the S5 Declared
+	// Service inside one DB transaction. Empty (omitted) for every other
+	// kind; the field is omitempty so entities with no command effects
+	// (and entities with no action contracts at all) serialize identically.
+	Effects []ActionEffectWire `yaml:"effects,omitempty"`
+}
+
+// ActionEffectWire is the wire half of one action service effect.
+type ActionEffectWire struct {
+	Service string `yaml:"service"`
+	// Mode is the closed set {sync} this round (RFC-0020 §4.1). Empty = sync.
+	Mode string `yaml:"mode,omitempty"`
 }
 
 // ActionCase is one transition case's client half.
@@ -96,6 +109,12 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 				Path:            path,
 				Bindings:        append([]capir.ActionBindingCap(nil), c.Bindings...),
 				WriteProjection: append([]string(nil), c.WriteProjection...),
+			}
+			if len(c.Effects) != 0 {
+				shape.Effects = make([]ActionEffectWire, 0, len(c.Effects))
+				for _, e := range c.Effects {
+					shape.Effects = append(shape.Effects, ActionEffectWire{Service: e.Service, Mode: e.Mode})
+				}
 			}
 			if c.Transition != nil {
 				for _, cs := range c.Transition.Cases {

@@ -35,3 +35,12 @@ Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/transitions/{{ "{" }
 Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/derive/{{ "{" }}action{{ "}" }}', [{{ .Controller }}::class, 'derive']);
 {{- end }}
 {{- end }}
+
+{{- if .Actions }}
+use App\Http\Controllers\Generated\ActionController;
+{{- range .Actions }}
+{{- if .Kind == "command" }}
+Route::{{ .Method | lower }}('{{ .Path }}', [ActionController::class, 'run'])->name('action.{{ .Entity }}.{{ .Name }}');
+{{- end }}
+{{- end }}
+{{- end }}

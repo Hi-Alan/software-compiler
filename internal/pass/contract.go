@@ -203,9 +203,26 @@ func deriveEntityContracts(
 			}
 		}
 		// Effects (both faces) reference declared services; the error codes
-		// pass through to the contract for the view and the T2 paths.
+		// pass through to the contract for the view and the T2 paths. An
+		// effect whose service is not declared in the capability registry
+		// raises CAP-018 (sc-mini SVC-008; RFC-0020 B-4) — the effect
+		// reference chain cannot resolve against a missing service. The
+		// "declared but usable_in lacks action_effect" companion is judged
+		// by the existing CAP-002 / CAP-PROJ-001 chain (RFC-0019 §8) and is
+		// intentionally not re-implemented here.
 		if c := byName[decl.Name]; c != nil {
 			for _, eff := range decl.Effects {
+				if _, ok := services[eff.Service]; !ok {
+					*diags = append(*diags, diagnostic.Diagnostic{
+						Code:     "CAP-018",
+						Severity: diagnostic.SeverityError,
+						Location: fmt.Sprintf("actions[%d].effects", i),
+						Message: fmt.Sprintf("action %s.%s references an undeclared service %q (no matching capability registry entry)",
+							decl.Entity, decl.Name, eff.Service),
+						Source: trace.EntityElement(decl.Entity),
+					})
+					continue
+				}
 				c.Effects = append(c.Effects, capir.ActionEffectCap{Service: eff.Service, Mode: eff.Mode})
 				if svc := services[eff.Service]; svc != nil {
 					c.Errors = append(c.Errors, svc.Errors...)

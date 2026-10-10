@@ -47,6 +47,13 @@ type AppContext struct {
 	// Services are the declared services' binding facts (S5-B): the
 	// ServiceProvider spells one bind per entry.
 	Services []ServiceView
+	// Actions are the derived action contracts' L4 faces (RFC-0020 §4.3,
+	// S5b-B B-4) — the unified action endpoint consumes them to emit one
+	// controller that runs the six-ring gate and wires command effects into
+	// the S5 Declared Service inside one transaction. Nil/empty when the
+	// application declares no actions (the overlay is optional and renders
+	// nothing in that case).
+	Actions []wire.ActionShape
 }
 
 // RouteView is one resource route for the routes overlay.
@@ -309,6 +316,13 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 	ctx.ReportingRoutes = reportingRoutes(be)
 	// The export projections' routes (S5-B), in endpoint order.
 	ctx.ExportRoutes = exportRoutes(be)
+	// The action contracts' L4 faces (S5b-B B-4) for the unified action
+	// endpoint. Guarded: a backend rendered without a wire contract (the
+	// v2 pipeline always sets one, but a bare render test may not) leaves
+	// Actions nil and the optional overlay renders nothing.
+	if r.Wire != nil {
+		ctx.Actions = append(ctx.Actions, r.Wire.Actions...)
+	}
 	return ctx, nil
 }
 
