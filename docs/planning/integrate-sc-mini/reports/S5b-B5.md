@@ -52,6 +52,27 @@ cap 目标不挂载动作入口，但共用同一套上下文派生（导出动�
 | v1/v2 前端 diff 三分类 | 见 §5：**回归 = 0** |
 | conformance | `scc conformance` 全量 PASS；分扩展：`wire.x6` 51/0、`reporting.x6` 77/0、`service.x6` 66/0、T0 50/0（详见 §2.2） |
 
+### 2.0 回归工具（`.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`）
+
+按任务书要求，Go 侧与 conformance 全部走 `regress.sh`，未直接 `go test ./...` 灌日志：
+
+```text
+$ regress.sh build
+  [build] scc -> /tmp/scc-regress/scc (reused if sources unchanged)
+
+$ regress.sh test ./internal/render/v2        # 提交后复跑一次
+--- FAIL: TestGoStrEmbedsSafely (0.00s)
+--- FAIL: TestGinTargetVocabularyIsACoverageContract (0.00s)
+--- FAIL: TestGinTargetDeclaresOnceServiceABI (0.00s)
+--- FAIL: TestGinTargetVerifyAndRuntimeDeclarations (0.00s)
+FAIL	github.com/Alan/SoftwareCompiler/internal/render/v2	0.682s
+```
+
+4 个失败全部来自他人在途的 `templates/gin.v2` 与 `internal/render/v2/go_test.go`
+（末条的直接原因：`read ../../templates/gin.v2/target.v2.yaml: no such file or directory`），
+与本批无关，与 §2.1 / §8.1-§8.2 记录一致。**本批新增/改动的测试全部 `ok`**；把
+`templates/gin.v2` 从树里剔除的隔离副本里同一个包是全绿的（§2.1）。
+
 ### 2.1 Go 测试（隔离树 `/tmp/b5-run`，剔除他人 in-flight 的 `templates/gin.v2`）
 
 ```text
