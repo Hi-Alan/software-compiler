@@ -1,0 +1,42 @@
+# Ring 5 — action_guards (422 guard_failed): the terminal_state_deny family.
+#
+# The lifecycle declares `approved` terminal, so the delete contract carries
+# a terminal_state_deny guard over it. The record belongs to the subject, the
+# role holds the delete grant, and the delete declares no input contract, so
+# rings 1–4 all pass and the guard is the only thing standing between a
+# terminal row and its own deletion.
+#
+# This scenario is also the proof that a row-addressed crud verb really runs
+# the gate: a delete that never consulted the registry would return 204 and
+# the declaration would be dead.
+name: ring5_guard_failed_terminal
+description: >
+  delete on an order in the terminal `approved` state is denied by the
+  terminal_state_deny guard.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "R5T-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "approved",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: the record is in a terminal state
+    request:
+      method: DELETE
+      path: /api/orders/{order_id}
+      as_role: sales
+    expect:
+      status: 422
+      json:
+        code: guard_failed

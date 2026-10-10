@@ -1,0 +1,42 @@
+# Ring 3 — case_allowed (422 case_not_allowed).
+#
+# The lifecycle topology: `approve` has exactly one case, pending → approved.
+# The seeded row is a draft, so no case starts from its state. The role holds
+# the grant and the body is inside the input contract, so rings 1 and 2 pass
+# and ring 3 is the ring that must deny.
+#
+# A gate that matched no case and then admitted the transition anyway would
+# let `submit`'s topology be bypassed — draft straight to approved.
+name: ring3_case_not_allowed
+description: >
+  approve on an order that is still a draft starts from no case of the
+  lifecycle and is denied.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "R3-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "draft",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: no case of approve starts from draft
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: manager
+      body:
+        remark: "too early"
+    expect:
+      status: 422
+      json:
+        code: case_not_allowed

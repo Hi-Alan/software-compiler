@@ -1,0 +1,27 @@
+# Ring 6 — binding_complete (422 binding_incomplete).
+#
+# The declared command binds `order` from `selection`, and a selection must be
+# a non-empty array. The request carries only `note`, which IS in the command's
+# input contract — so ring 2 admits it and the rejection is a binding one, not
+# a parameter one. Keeping the two apart is the point: "you may send this
+# field" and "you sent enough to run" are different verdicts.
+#
+# Ring 6 was already real before this batch (B-4). It is pinned here because
+# the gate is one ordered structure: a ring 1–5 change that accidentally
+# swallowed the binding verdict would show up here.
+name: ring6_binding_incomplete
+description: >
+  the command is called without its selection binding and is rejected as
+  binding_incomplete.
+steps:
+  - name: the selection binding is missing
+    request:
+      method: POST
+      path: /api/orders/commands/archive_orders
+      as_role: sales
+      body:
+        note: "no selection supplied"
+    expect:
+      status: 422
+      json:
+        code: binding_incomplete

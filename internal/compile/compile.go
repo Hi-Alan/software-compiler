@@ -369,6 +369,9 @@ func runV2(opts Options) (*Result, error) {
 				return nil, fmt.Errorf("v2 target %s: %w", opts.BackendTarget, err)
 			}
 			backendRenderer.SetWire(contract)
+			// The action gate's rings read contract facts the wire face does
+			// not carry (RFC-0020 §11, S5b-B batch 6).
+			backendRenderer.SetActionContracts(check.Capability)
 		}
 		if opts.FrontendTarget != "" {
 			target, ok := targets[opts.FrontendTarget]

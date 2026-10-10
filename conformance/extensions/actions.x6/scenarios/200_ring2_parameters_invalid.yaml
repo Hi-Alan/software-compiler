@@ -1,0 +1,44 @@
+# Ring 2 — parameters_valid (422 parameters_invalid).
+#
+# The input contract is the lifecycle case's editable slice: the `pending`
+# state's field_rules narrow `approve` to `remark` only. `amount` is a
+# perfectly writable field on this entity — that is the point. "amount may
+# not be changed HERE" is its absence from this action's input contract, and
+# RFC-0020 §7 places that rejection in ring 2 as a 422, never in ring 5 as a
+# guard.
+#
+# The order is pending and the role holds the grant, so rings 1 and 3 pass and
+# the only ring that can deny is ring 2.
+name: ring2_parameters_invalid
+description: >
+  a field outside the approve case's editable slice is rejected as
+  parameters_invalid, not silently dropped and not reported as a guard.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "R2-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: amount is not in the approve input contract
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: manager
+      body:
+        amount: 9999
+    expect:
+      status: 422
+      json:
+        code: parameters_invalid

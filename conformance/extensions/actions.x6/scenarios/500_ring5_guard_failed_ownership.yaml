@@ -1,0 +1,45 @@
+# Ring 5 — action_guards (422 guard_failed): the ownership_deny family.
+#
+# `approve` is in the ownership pattern's action list, so the contract carries
+# an ownership_deny guard on the `owner` field. The record's owner is the
+# sales user; the subject is manager. Every earlier ring passes — the role
+# holds the grant, the body is inside the input contract, the order is
+# pending and it has line items — so ring 5 is the ring that must deny.
+#
+# Ring 1 already checked the OWNERSHIP PRESENCE half (the record carries an
+# owner at all); the identity half lives in the guard, which is where RFC-0020
+# §11 puts it. Seeing them separated here is what stops ring 1 from shadowing
+# ring 5's code.
+name: ring5_guard_failed_ownership
+description: >
+  approve on an order owned by somebody else is denied by the ownership_deny
+  guard, after every earlier ring has passed.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "R5-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: the record belongs to another subject
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: manager
+      body:
+        remark: "not mine"
+    expect:
+      status: 422
+      json:
+        code: guard_failed

@@ -1,5 +1,20 @@
     public function destroy({{ .Model.Name }} ${{ .Controller.Parameter }}): Response
     {
+        // The six-ring gate (RFC-0020 §11), same authority as update's: a
+        // terminal state denies the delete, and the denial is the structured
+        // guard_failed code — never a silent 204 over a row the lifecycle
+        // declared untouchable.
+        $denial = \App\Http\Controllers\Generated\ActionController::gate(
+            '{{ .Model.Name }}.delete',
+            request(),
+            ${{ .Controller.Parameter }}
+        );
+        if ($denial !== null) {
+            throw new HttpResponseException(response()->json(
+                ['code' => $denial['code'], 'message' => $denial['message']],
+                $denial['http']
+            ));
+        }
 {{- if .Controller.HasPermissions }}
         $this->authorizeRecord(${{ .Controller.Parameter }}, 'delete');
 {{- end }}

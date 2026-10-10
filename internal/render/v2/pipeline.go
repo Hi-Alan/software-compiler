@@ -9,6 +9,7 @@ import (
 
 	jet "github.com/CloudyKit/jet/v6"
 
+	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
@@ -26,6 +27,14 @@ type Renderer struct {
 	// SetWire; a target whose templates consume the wire contexts must have
 	// it set before rendering.
 	Wire *wire.Contract
+	// Contracts is the CapIR capability document (S5b-B batch 6). The
+	// action gate's rings read facts the wire's action face does not carry
+	// — the granted roles' reference view, the attached preconditions, the
+	// transition edge guards, the conjoined guard clauses — so the renderer
+	// reads them from the derived contracts instead of re-deriving them.
+	// Nil is legal: the gate then emits the rings it can fill from the TIR
+	// and declares the rest empty (a ring with no predicate passes).
+	Contracts *capir.Document
 
 	set *jet.Set
 }
@@ -37,6 +46,14 @@ type Renderer struct {
 // rather than a coincidence.
 func (r *Renderer) SetWire(c *wire.Contract) {
 	r.Wire = c
+}
+
+// SetActionContracts attaches the derived CapIR action contracts the action
+// gate's rings read. One document per renderer, like the wire: both are
+// derived once by the compile pipeline and shared by the backend and
+// frontend passes.
+func (r *Renderer) SetActionContracts(doc *capir.Document) {
+	r.Contracts = doc
 }
 
 // New prepares a renderer for one target: it loads the overlay registry
@@ -51,6 +68,7 @@ func New(t *Target) (*Renderer, error) {
 		"join":   strings.Join,
 		"phpStr": phpStr,
 		"jsStr":  jsStr,
+		"goStr":  goStr,
 		"pascal": pascalIdentifier,
 	}
 	set, err := render.ParseOverlays(t.OverlaysDir(), globals)

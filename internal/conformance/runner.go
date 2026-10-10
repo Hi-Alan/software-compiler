@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -228,6 +228,14 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["service.x6"] {
 		if err := runServiceX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["actions.x6"] {
+		recordSkip := func(s SkippedCheck) {
+			report.Skipped = append(report.Skipped, s)
+		}
+		if err := runActionsX6(opts, recordPass, recordSkip); err != nil {
 			return report, err
 		}
 	}

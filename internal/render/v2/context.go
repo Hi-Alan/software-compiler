@@ -54,6 +54,15 @@ type AppContext struct {
 	// application declares no actions (the overlay is optional and renders
 	// nothing in that case).
 	Actions []wire.ActionShape
+	// ActionGates are the six-ring gate's runtime registry entries (RFC-0020
+	// §11, S5b-B batch 6): one per derived contract, carrying the wire face
+	// (route, bindings, effects) plus the predicate facts the rings evaluate
+	// — the granted roles, the input contract, the transition cases with
+	// their edge guards, the preconditions and the conjoined guards. The
+	// unified action endpoint and the resource controller's transition
+	// method both render from this one table, so an action cannot be gated
+	// differently depending on which route reached it.
+	ActionGates []ActionGateView
 }
 
 // RouteView is one resource route for the routes overlay.
@@ -323,6 +332,7 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 	if r.Wire != nil {
 		ctx.Actions = append(ctx.Actions, r.Wire.Actions...)
 	}
+	ctx.ActionGates = buildActionGates(r, be)
 	return ctx, nil
 }
 

@@ -1,0 +1,416 @@
+package v2
+
+// context_actions.go — the gate-facing view of the derived action contracts
+// (RFC-0020 §11, S5b-B batch B-6).
+//
+// B-4 emitted the unified ActionController with the canonical six-ring gate
+// table and left rings 1–5 as integration hooks. The wire's action face
+// (wire.ActionShape) was never meant to carry the predicates' own inputs: it
+// carries the route and the call-site facts. What the rings read lives on the
+// CapIR contract — the granted roles, the input contract, the transition
+// cases with their edge guards, the preconditions, the conjoined guards.
+//
+// This file joins the two into one view the laravel v2 template renders as
+// the gate's runtime registry: the wire shape supplies method/path/bindings/
+// effects, the contract supplies the predicate facts, and the lowered TIR
+// supplies the physical names the generated PHP must spell (the route
+// parameter, the lifecycle state field, the ownership column, the CEL
+// coercion types).
+//
+// The join degrades on purpose: a renderer without the CapIR document (a bare
+// render test, or a future caller that only sets the wire) still produces
+// entries, with the rings that need contract-only facts (preconditions, CEL
+// guards, edge guards) declared empty. A gate that declares no predicate
+// passes that ring — which is the honest reading of "nothing was declared to
+// deny it" and is what keeps the ring's absence from masquerading as a grant.
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	"github.com/Alan/SoftwareCompiler/internal/tir2"
+)
+
+// ActionGateView is one action's registry entry for the generated gate.
+type ActionGateView struct {
+	// Key is the registry key: "<Entity>.<name>" (the entity as declared).
+	Key    string
+	ID     string
+	Entity string
+	Name   string
+	Kind   string
+	Method string
+	Path   string
+	// RoutePath is Path without the transport prefix the wire carries. The
+	// wire's paths are absolute (they are what the frontend client calls),
+	// while the target's routes file is already mounted under the app's api
+	// prefix — registering "/api/orders/commands/x" there would serve
+	// "/api/api/orders/commands/x". Derived from the endpoint's own path so
+	// the two can never disagree.
+	RoutePath string
+	// Model is the Eloquent model class the gate resolves the target row
+	// from. Resolve names the route/input parameter carrying its id — for
+	// the row-addressed verbs that is the endpoint's own route parameter
+	// (the contract's default row binding names it generically "id"; the
+	// binding vocabulary is `from: path`, not a literal parameter name).
+	Model    string
+	Resolve  string
+	Bindings []ActionGateBinding
+	Effects  []wire.ActionEffectWire
+
+	// StateField is the lifecycle column (transitions).
+	StateField string
+	// Cases are the normalized transition cases: the from-set the
+	// case_allowed ring matches, the edge guard, and the case's narrowed
+	// body face (the input contract of that case).
+	Cases []ActionGateCase
+	// Input is the action's input contract: the body keys the
+	// parameters_valid ring accepts. create/update carry the L1 write
+	// projection, a transition carries the union of its cases' editable
+	// faces (ring 2 precedes ring 3, so the case is not yet chosen), a
+	// command carries its client-supplied binding params.
+	Input []string
+	// Roles / WideRoles are the rbac ring-1 facts: the roles whose grants
+	// name this action, and the subset holding an all_within_tenant grant
+	// (which the ownership guard honors, as the policy product does).
+	Roles     []string
+	WideRoles []string
+	// Ownership marks the action as ownership-scoped; OwnershipField is the
+	// column the ownership axis tests.
+	Ownership      bool
+	OwnershipField string
+	// Preconditions are the attached kernel preconditions (both forms).
+	Preconditions []ActionGatePrecondition
+	// Guards are the conjoined action_guards clauses.
+	Guards []ActionGateGuard
+	// CelTypes is the entity's field → PHP scalar map the gate coerces CEL
+	// variables with (a request string must reach the expression as the
+	// integer or boolean it declares).
+	CelTypes []ParamView
+
+	// terminal is the lifecycle's terminal state set, resolved while the
+	// view is built and consumed by the contract's terminal_state_deny
+	// guard (the guard clause carries no state set of its own).
+	terminal []string
+}
+
+// ActionGateBinding is one call-site binding, with the row-addressed default
+// bound to the endpoint's real route parameter.
+type ActionGateBinding struct {
+	Param string
+	From  string
+	Field string
+}
+
+// ActionGateCase is one transition case: the edge plus its body face.
+type ActionGateCase struct {
+	From     string
+	To       string
+	Guard    string
+	Editable []string
+}
+
+// ActionGatePrecondition is one attached precondition (RFC-0020 §6).
+type ActionGatePrecondition struct {
+	Name       string
+	Form       string // predicate | expression
+	Field      string
+	Op         string
+	Values     []string
+	Expression string
+	Message    string
+}
+
+// ActionGateGuard is one conjunct of the action_guards ring.
+type ActionGateGuard struct {
+	Kind       string // cel | terminal_state_deny | ownership_deny
+	Expression string
+	// StateField / States carry the terminal_state_deny family; Field
+	// carries the ownership_deny family's column.
+	StateField string
+	States     []string
+	Field      string
+}
+
+// buildActionGates derives the gate registry from the wire's action face, the
+// CapIR contracts and the lowered backend TIR. Order follows the wire (which
+// is entity-sorted then name-sorted), so the emitted registry is byte-stable.
+func buildActionGates(r *Renderer, be *tir2.Backend) []ActionGateView {
+	if r.Wire == nil || len(r.Wire.Actions) == 0 {
+		return nil
+	}
+	endpoints := map[string]*tir2.Endpoint{}
+	for i := range be.Endpoints {
+		endpoints[be.Endpoints[i].Resource] = &be.Endpoints[i]
+	}
+	entities := map[string]*tir2.Entity{}
+	for i := range be.Entities {
+		entities[be.Entities[i].Name] = &be.Entities[i]
+	}
+	transitions := map[string]*tir2.Transition{}
+	for i := range be.Transitions {
+		transitions[be.Transitions[i].Entity] = &be.Transitions[i]
+	}
+
+	out := make([]ActionGateView, 0, len(r.Wire.Actions))
+	for i := range r.Wire.Actions {
+		shape := &r.Wire.Actions[i]
+		g := ActionGateView{
+			Key:      shape.Entity + "." + shape.Name,
+			Entity:   shape.Entity,
+			Name:     shape.Name,
+			Kind:     shape.Kind,
+			Method:   shape.Method,
+			Path:     shape.Path,
+			Model:    "App\\Models\\" + shape.Entity,
+			Bindings: make([]ActionGateBinding, 0, len(shape.Bindings)),
+			Effects:  shape.Effects,
+		}
+		var ep *tir2.Endpoint
+		if found := endpoints[shape.Entity]; found != nil {
+			ep = found
+		}
+		routeParam := ""
+		if ep != nil {
+			routeParam = ep.Parameter
+		}
+		for _, b := range shape.Bindings {
+			param := b.Param
+			if b.From == "path" && param == "id" && routeParam != "" {
+				param = routeParam
+			}
+			g.Bindings = append(g.Bindings, ActionGateBinding{Param: param, From: b.From, Field: b.Field})
+		}
+		switch shape.Kind {
+		case "get", "update", "delete", "transition":
+			g.Resolve = routeParam
+		default:
+			// A collection-level command addresses its row through a
+			// declared binding, not through the resource route.
+			for _, b := range g.Bindings {
+				if b.From == "path" {
+					g.Resolve = b.Param
+					break
+				}
+			}
+		}
+		g.RoutePath = routePathOf(shape.Path, ep)
+		if tr := transitions[shape.Entity]; tr != nil {
+			g.StateField = tr.Field
+			g.terminal = append([]string(nil), tr.Terminal...)
+		}
+		if ep != nil {
+			g.attachPermissions(ep, shape.Name)
+		}
+		if ent := entities[shape.Entity]; ent != nil {
+			for _, f := range ent.Fields {
+				g.CelTypes = append(g.CelTypes, ParamView{Key: f.Name, Value: celPHPScalar(f.Type)})
+			}
+		}
+		g.attachCases(shape)
+		if c := findActionContract(r.Contracts, shape.Entity, shape.Name); c != nil {
+			g.ID = c.ID
+			g.attachContractFacts(c)
+		} else if ep != nil {
+			// No contract view (a wire-only render): the structured guard
+			// families the lowering itself derived still gate the action.
+			g.attachTIRGuards(ep, shape.Name)
+		}
+		g.attachInput(shape)
+		out = append(out, g)
+	}
+	return out
+}
+
+// attachPermissions fills the ring-1 rbac/ownership facts from the endpoint's
+// permission policy — the same matrix the policy product renders, read here
+// as a reference (never a copy: the rbac pattern stays the source).
+func (g *ActionGateView) attachPermissions(ep *tir2.Endpoint, name string) {
+	if ep.Permissions == nil {
+		return
+	}
+	for _, role := range ep.Permissions.Roles {
+		for _, grant := range role.Actions {
+			if grant.Action != name {
+				continue
+			}
+			g.Roles = append(g.Roles, role.Role)
+			if grant.Scope == "all_within_tenant" {
+				g.WideRoles = append(g.WideRoles, role.Role)
+			}
+			break
+		}
+	}
+	sort.Strings(g.Roles)
+	sort.Strings(g.WideRoles)
+	g.OwnershipField = ep.Permissions.OwnershipField
+	for _, action := range ep.Permissions.OwnershipActions {
+		if action == name {
+			g.Ownership = true
+			return
+		}
+	}
+}
+
+// attachCases fills the transition cases: the topology and edge guards come
+// from the contract, the per-case body face from the wire (B-3 derived it as
+// the L1 write projection ∩ the case's lifecycle field rules).
+func (g *ActionGateView) attachCases(shape *wire.ActionShape) {
+	editableOf := func(from, to string) []string {
+		for _, sc := range shape.Cases {
+			if sc.From == from && sc.To == to {
+				return append([]string(nil), sc.Editable...)
+			}
+		}
+		return nil
+	}
+	// Cases built here carry the topology and no edge guard: the guard is a
+	// contract-only fact, and attachContractFacts rebuilds the list from the
+	// contract (keeping each case's editable face) when one is available.
+	for _, sc := range shape.Cases {
+		g.Cases = append(g.Cases, ActionGateCase{From: sc.From, To: sc.To, Editable: editableOf(sc.From, sc.To)})
+	}
+}
+
+// attachContractFacts fills the predicate facts only the contract carries:
+// the edge guards, the preconditions and the CEL guards. The case list is
+// rebuilt from the contract so an edge guard can never be dropped.
+func (g *ActionGateView) attachContractFacts(c *capir.ActionContract) {
+	if c.Transition != nil {
+		g.StateField = c.Transition.Field
+		cases := make([]ActionGateCase, 0, len(c.Transition.Cases))
+		for _, cs := range c.Transition.Cases {
+			entry := ActionGateCase{From: cs.From, To: cs.To, Guard: cs.Guard}
+			for _, existing := range g.Cases {
+				if existing.From == cs.From && existing.To == cs.To {
+					entry.Editable = existing.Editable
+					break
+				}
+			}
+			cases = append(cases, entry)
+		}
+		g.Cases = cases
+	}
+	for _, p := range c.Preconditions {
+		g.Preconditions = append(g.Preconditions, ActionGatePrecondition{
+			Name: p.Name, Form: p.Form, Field: p.Field, Op: p.Op,
+			Values:     append([]string(nil), p.Values...),
+			Expression: p.Expression, Message: p.Message,
+		})
+	}
+	for _, gd := range c.Guards {
+		entry := ActionGateGuard{Kind: gd.Kind, Expression: gd.Expression}
+		switch gd.Kind {
+		case "terminal_state_deny":
+			entry.StateField = g.StateField
+			entry.States = append([]string(nil), g.terminal...)
+		case "ownership_deny":
+			entry.Field = g.OwnershipField
+		}
+		g.Guards = append(g.Guards, entry)
+	}
+}
+
+// attachTIRGuards conjoins the structured guard families the lowering derived
+// for the endpoint (terminal_state_deny / ownership_deny) when no contract
+// view is available.
+func (g *ActionGateView) attachTIRGuards(ep *tir2.Endpoint, name string) {
+	for _, gd := range ep.Guards {
+		for _, action := range gd.Actions {
+			if action != name {
+				continue
+			}
+			entry := ActionGateGuard{Kind: gd.Kind}
+			switch gd.Kind {
+			case "terminal_state_deny":
+				entry.StateField = gd.StateField
+				if entry.StateField == "" {
+					entry.StateField = g.StateField
+				}
+				entry.States = append([]string(nil), gd.States...)
+			case "ownership_deny":
+				entry.Field = g.OwnershipField
+			}
+			g.Guards = append(g.Guards, entry)
+			break
+		}
+	}
+}
+
+// attachInput resolves the parameters_valid ring's accepted body keys.
+func (g *ActionGateView) attachInput(shape *wire.ActionShape) {
+	switch g.Kind {
+	case "create", "update":
+		g.Input = append([]string(nil), shape.WriteProjection...)
+		return
+	case "command":
+		for _, b := range g.Bindings {
+			if b.From == "path" {
+				continue
+			}
+			g.Input = append(g.Input, b.Param)
+		}
+		return
+	}
+	// A transition: ring 2 runs before the case is chosen (ring 3), so the
+	// accepted face is the union of every case's editable slice. An action
+	// whose cases declare no narrowing falls back to the write projection.
+	seen := map[string]bool{}
+	for _, c := range g.Cases {
+		for _, f := range c.Editable {
+			if seen[f] {
+				continue
+			}
+			seen[f] = true
+			g.Input = append(g.Input, f)
+		}
+	}
+	if len(g.Input) == 0 {
+		g.Input = append([]string(nil), shape.WriteProjection...)
+	}
+}
+
+// routePathOf strips the wire's transport prefix from an action path. The
+// endpoint's own path is the anchor (it is the same string the resource
+// routes register), so an action can never be routed under a doubled prefix.
+func routePathOf(path string, ep *tir2.Endpoint) string {
+	if ep == nil || ep.Path == "" {
+		return path
+	}
+	if idx := strings.Index(path, ep.Path+"/"); idx >= 0 {
+		return path[idx:]
+	}
+	return path
+}
+
+// celPHPScalar maps a declared field type to the PHP scalar the gate coerces
+// a CEL variable to. Anything without a numeric/boolean spelling is a string.
+func celPHPScalar(declared string) string {
+	switch declared {
+	case "integer", "id", "bigint":
+		return "int"
+	case "boolean":
+		return "bool"
+	}
+	return "string"
+}
+
+// findActionContract locates one derived contract by host and action name.
+func findActionContract(doc *capir.Document, entity, name string) *capir.ActionContract {
+	if doc == nil {
+		return nil
+	}
+	for i := range doc.Entities {
+		if doc.Entities[i].Entity != entity {
+			continue
+		}
+		for j := range doc.Entities[i].ActionContracts {
+			if doc.Entities[i].ActionContracts[j].Name == name {
+				return &doc.Entities[i].ActionContracts[j]
+			}
+		}
+	}
+	return nil
+}

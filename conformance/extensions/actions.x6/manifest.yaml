@@ -1,0 +1,330 @@
+version: "0.2"
+extension: actions.x6
+
+# RFC-0020 Canonical Action Contract diagnostics (S5b-B). The base sample
+# compiles clean; each case diverges exactly one declaration and expects the
+# named code.
+#
+# Coverage: the BIR actions-block declaration face (CAP-001..007), the
+# effect→service reference (CAP-018), the contract merge conflicts
+# (ACT-001/002), the crud `actions` subset parameter (PAT-CRUD-001..003),
+# the Constraint `on:` qualifier and its two precondition forms
+# (PAT-VAL-015/016/021, EXPR-PROJ-002). CAP-008/009/010 stay reserved —
+# constructed away, unreachable by declaration (RFC-0020 §10).
+#
+# The negative cases run through the default pipeline: every code below is
+# raised by the BIR validation or the pass layer, before any target renders,
+# so a target's template state cannot turn one of them green or red.
+tests:
+  - id: act.000_base_compiles
+    type: positive_patch
+    status: pass
+    description: the untouched base compiles clean — no action code fires on it.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /app/title
+        value: Action Gate X6
+    expect_codes: []
+    absent_codes:
+      - CAP-001
+      - CAP-002
+      - CAP-003
+      - CAP-004
+      - CAP-005
+      - CAP-006
+      - CAP-007
+      - CAP-018
+      - ACT-001
+      - ACT-002
+      - PAT-CRUD-001
+      - PAT-CRUD-002
+      - PAT-CRUD-003
+      - PAT-VAL-015
+      - PAT-VAL-016
+      - PAT-VAL-021
+
+  - id: act.expr002_cel_precondition_degrades
+    type: positive_patch
+    status: pass
+    description: >
+      a CEL-form precondition is a legal declaration whose projection
+      degrades to server-side only — announced by the info-grade
+      EXPR-PROJ-002, never rejected (RFC-0020 §6).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/constraints/-
+        value:
+          name: vip_amount_gate
+          kind: precondition
+          on: [approve]
+          expression: "amount > 100"
+          message: 大额订单才可审批
+    expect_codes: [EXPR-PROJ-002]
+
+  - id: act.cap001_bad_action_name
+    type: negative_patch
+    status: pass
+    description: the action name violates ^[a-z][a-z0-9_]*$ (sc-mini ACT-001).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/name
+        value: Archive-Orders
+    expect_codes: [CAP-001]
+    expect_no_publish: true
+
+  - id: act.cap002_duplicate_action
+    type: negative_patch
+    status: pass
+    description: two actions share one (entity, name) pair (sc-mini ACT-002).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: archive_orders
+          entity: Order
+          kind: command
+          effects:
+            - service: record_approval_notification
+              mode: sync
+    expect_codes: [CAP-002]
+    expect_no_publish: true
+
+  - id: act.cap003_kind_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: >
+      a structural verb is declared explicitly in the actions block — the
+      crud `actions` parameter is the only place it may be declared
+      (sc-mini ACT-003, narrowed to the {command} closed set).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/kind
+        value: transition
+    expect_codes: [CAP-003]
+    expect_no_publish: true
+
+  - id: act.cap004_undeclared_entity
+    type: negative_patch
+    status: pass
+    description: the action names an entity the BIR never declares (sc-mini ACT-004).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/entity
+        value: Shipment
+    expect_codes: [CAP-004]
+    expect_no_publish: true
+
+  - id: act.cap005_command_without_effects
+    type: negative_patch
+    status: pass
+    description: >
+      a command declares no effects — it has no service backing and no
+      runtime semantics (sc-mini ACT-005, re-judged on the effects face).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/effects
+        value: []
+    expect_codes: [CAP-005]
+    expect_no_publish: true
+
+  - id: act.cap006_effects_on_structural_verb
+    type: negative_patch
+    status: pass
+    description: >
+      an enrichment claims effects for an action that is neither a declared
+      command nor a derived transition — a structural verb carries no side
+      effect (sc-mini ACT-006, re-judged on the effects face).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: update
+          entity: Order
+          effects:
+            - service: record_approval_notification
+              mode: sync
+    expect_codes: [CAP-006]
+    expect_no_publish: true
+
+  - id: act.cap007_orphan_enrichment
+    type: negative_patch
+    status: pass
+    description: >
+      an enrichment entry whose name hits no derived contract on the host —
+      an orphan with no pattern or service backing (sc-mini ACT-007).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: ghost_action
+          entity: Order
+    expect_codes: [CAP-007]
+    expect_no_publish: true
+
+  - id: act.cap018_undeclared_service_effect
+    type: negative_patch
+    status: pass
+    description: >
+      an effect references a service the capability registry never declared
+      (sc-mini SVC-008; the B-4 face of the reference chain).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /actions/0/effects/0/service
+        value: ghost_service
+    expect_codes: [CAP-018]
+    expect_no_publish: true
+
+  - id: act.act001_id_collision
+    type: negative_patch
+    status: pass
+    description: >
+      a declared command collides with a derived contract id: the lifecycle
+      already derives Order.approve, so the merge order would be undefined
+      (RFC-0020 §10).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: approve
+          entity: Order
+          kind: command
+          effects:
+            - service: record_approval_notification
+              mode: sync
+    expect_codes: [ACT-001]
+    expect_no_publish: true
+
+  - id: act.act002_non_monotone_binding
+    type: negative_patch
+    status: pass
+    description: >
+      an enrichment rebinds the derived contract's default row binding —
+      derived bindings are append-only, not overridable (RFC-0020 §4.2).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: approve
+          entity: Order
+          bindings:
+            - { param: id, from: body, field: code }
+    expect_codes: [ACT-002]
+    expect_no_publish: true
+
+  - id: act.val015_on_unknown_action
+    type: negative_patch
+    status: pass
+    description: >
+      on: names an action the host's derived vocabulary does not contain
+      (sc-mini CST-011, extended by RFC-0020 §7 to both precondition and
+      validation kinds).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/constraints/0/on/0
+        value: ghost_action
+    expect_codes: [PAT-VAL-015]
+    expect_no_publish: true
+
+  - id: act.val016_predicate_shape
+    type: negative_patch
+    status: pass
+    description: the require predicate's op is outside the closed set (sc-mini CST-012).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/constraints/0/require/op
+        value: looks_like
+    expect_codes: [PAT-VAL-016]
+    expect_no_publish: true
+
+  - id: act.val021_on_unsupported_kind
+    type: negative_patch
+    status: pass
+    description: >
+      on: is declared on a kind that does not support action qualification —
+      only precondition and validation do (RFC-0020 §7).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/constraints/0/kind
+        value: invariant
+    expect_codes: [PAT-VAL-021]
+    expect_no_publish: true
+
+  - id: act.crud001_actions_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: the crud `actions` parameter carries a value outside {list,get,create,update,delete}.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/0
+        value:
+          name: crud
+          params:
+            actions: [list, archive]
+    expect_codes: [PAT-CRUD-001]
+    expect_no_publish: true
+
+  - id: act.crud002_duplicate_verb
+    type: negative_patch
+    status: pass
+    description: the crud `actions` parameter repeats a verb.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/0
+        value:
+          name: crud
+          params:
+            actions: [list, list]
+    expect_codes: [PAT-CRUD-002]
+    expect_no_publish: true
+
+  - id: act.crud003_without_list
+    type: negative_patch
+    status: pass
+    description: >
+      the crud `actions` parameter omits list — a crud instance that exposes
+      no collection is a dead instance.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/0/patterns/0
+        value:
+          name: crud
+          params:
+            actions: [get]
+    expect_codes: [PAT-CRUD-003]
+    expect_no_publish: true

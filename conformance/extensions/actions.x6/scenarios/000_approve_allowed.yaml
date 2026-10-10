@@ -1,0 +1,45 @@
+# The gate's positive: a subject who satisfies every ring must be ADMITTED.
+#
+# Without this scenario the extension is not a test. Every other scenario
+# asserts a denial, and a gate that denies everything — the stub state this
+# batch replaced, and the failure mode "a ring that fails open into a deny"
+# would introduce — satisfies all of them. Only a request that reaches the
+# primary change proves the rings are predicates rather than a wall.
+#
+# The assertion is on the state the transition produced, not on the status
+# code alone: a 200 that left the row in `pending` would mean the gate
+# admitted the request and the effect never ran.
+name: approve_allowed
+description: >
+  manager approves their own pending order that has line items — every ring
+  passes and the lifecycle actually moves to approved.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "POS-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: every ring admits the approve
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: manager
+      body:
+        remark: "approved by the gate"
+    expect:
+      status: 200
+      json:
+        id: "{order_id}"
+        status: approved

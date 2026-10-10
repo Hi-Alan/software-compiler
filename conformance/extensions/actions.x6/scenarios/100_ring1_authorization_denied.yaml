@@ -1,0 +1,40 @@
+# Ring 1 — authorization (403 authorization_denied).
+#
+# The rbac axis: `approve` is granted to sales and manager, never to viewer.
+# The request below satisfies every later ring (a pending order with line
+# items, a body inside the input contract), so the only reason it can fail is
+# ring 1 — a 422 here would mean a later ring shadowed the authorization
+# verdict, which the fixed gate order forbids.
+name: ring1_authorization_denied
+description: >
+  a role the rbac matrix never grants `approve` to is denied with 403, the
+  gate's only 403.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "R1-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: viewer is not granted approve
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: viewer
+      body:
+        remark: "should never be read"
+    expect:
+      status: 403
+      json:
+        code: authorization_denied

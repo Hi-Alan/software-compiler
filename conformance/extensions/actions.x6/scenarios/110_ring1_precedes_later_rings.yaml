@@ -1,0 +1,43 @@
+# Ring order — authorization wins over a later predicate.
+#
+# The double-violation case: viewer is not granted `approve` AND the order
+# violates the `approve_requires_lines` precondition AND the record belongs
+# to somebody else. Three rings could deny; the gate must report ring 1's
+# code and ring 1's status, because the fixed order is the contract and a
+# client must be able to tell "you may not" from "you may, but not now".
+#
+# This is the scenario that fails if the rings are ever reordered or if a
+# later ring is evaluated eagerly and its verdict reported first.
+name: ring1_precedes_later_rings
+description: >
+  a request that violates authorization, a precondition and a guard reports
+  authorization_denied / 403 — the first ring, not the loudest one.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "ORD-1",
+          "amount" => 120,
+          "lines_present" => false,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: authorization, precondition and guard all violated
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: viewer
+      body:
+        remark: "three violations at once"
+    expect:
+      status: 403
+      json:
+        code: authorization_denied

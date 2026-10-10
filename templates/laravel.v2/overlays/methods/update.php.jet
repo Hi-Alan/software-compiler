@@ -1,5 +1,22 @@
     public function update(Update{{ .Model.Name }}Request $request, {{ .Model.Name }} ${{ .Controller.Parameter }}): {{ .Model.Name }}Resource
     {
+        // The six-ring gate (RFC-0020 §11) is the single authority over this
+        // verb, the same one the unified ActionController serves: a
+        // row-addressed verb whose contract declares guards
+        // (terminal_state_deny, ownership_deny) must evaluate them, or the
+        // declaration is never executed. The row is already route-model
+        // bound, so it is handed to the gate as-is.
+        $denial = \App\Http\Controllers\Generated\ActionController::gate(
+            '{{ .Model.Name }}.update',
+            request(),
+            ${{ .Controller.Parameter }}
+        );
+        if ($denial !== null) {
+            throw new HttpResponseException(response()->json(
+                ['code' => $denial['code'], 'message' => $denial['message']],
+                $denial['http']
+            ));
+        }
 {{- if .Controller.HasPermissions }}
         $this->authorizeRecord(${{ .Controller.Parameter }}, 'update');
 {{- end }}

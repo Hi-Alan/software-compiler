@@ -1,0 +1,107 @@
+# actions.x6 — the Canonical Action Contract's conformance sample
+# (RFC-0020 §4/§6/§7/§11, S5b-B batch 6).
+#
+# One host, one lifecycle, one declared service and one command are enough
+# to put a real predicate behind every one of the six rings: the sample is
+# the base of the T0 patch negatives, the artifact the T1 static layer
+# builds, and the application the T2 behavioral scenarios drive.
+#
+#   ring 1 authorization  — rbac grants name the transition verbs; a role
+#                           without the grant is denied (403).
+#   ring 2 parameters     — the pending state's field_rules narrow the
+#                           approve case's body face to `remark`.
+#   ring 3 case_allowed   — the lifecycle topology (draft→pending→approved).
+#   ring 4 preconditions  — the `approve_requires_lines` precondition.
+#   ring 5 action_guards  — the ownership axis covers `approve`.
+#   ring 6 binding        — the command's `selection` binding.
+#
+# The base compiles clean: every diagnostic the extension pins is raised by
+# one patch that diverges exactly one declaration.
+
+version: "0.2"
+app:
+  name: actiongate
+  title: Action Gate
+
+capabilities:
+  - kind: service
+    name: record_approval_notification
+    title: 审批通知落库
+    description: 把审批结果写入通知表，与状态变更同事务
+    usable_in: [action_effect]
+    inputs:
+      - { name: order, type: reference, target: Order, required: true }
+      - { name: note, type: string }
+    outputs: []
+    errors: []
+
+actions:
+  - name: archive_orders
+    entity: Order
+    kind: command
+    effects:
+      - service: record_approval_notification
+        mode: sync
+    bindings:
+      - { param: order, from: selection }
+      - { param: note, from: body }
+
+entities:
+  - name: Order
+    label: 订单
+    fields:
+      - { name: code, type: string, required: true, label: 单号 }
+      - { name: amount, type: integer, label: 金额 }
+      - { name: lines_present, type: boolean, label: 有行项目 }
+      - { name: remark, type: string, label: 备注 }
+      - { name: owner, type: principal, required: true, label: 负责人 }
+      - name: status
+        type: enum
+        values: [draft, pending, approved, rejected]
+        label: 状态
+    constraints:
+      - name: approve_requires_lines
+        kind: precondition
+        on: [approve]
+        require: { field: lines_present, op: is_true }
+        message: 无行项目不可审批
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [draft, pending, approved, rejected]
+          initial: draft
+          terminal: [approved, rejected]
+          transitions:
+            - { from: draft, to: pending, action: submit }
+            - { from: pending, to: approved, action: approve }
+            - { from: pending, to: rejected, action: reject }
+          field_rules:
+            pending:
+              editable: [remark]
+      - name: ownership
+        params:
+          field: owner
+          actions: [read, update, delete, approve]
+      - name: rbac
+        params:
+          roles:
+            - role: sales
+              actions:
+                create: standard
+                read: standard
+                update: standard
+                delete: standard
+                submit: standard
+                approve: standard
+                reject: standard
+            - role: manager
+              actions:
+                read: standard
+                approve: standard
+            - role: viewer
+              actions:
+                read: standard
+    list_columns: [code, amount, status]
+    form_fields: [code, amount, lines_present, remark]

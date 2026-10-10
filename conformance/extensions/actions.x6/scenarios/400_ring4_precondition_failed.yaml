@@ -1,0 +1,45 @@
+# Ring 4 — preconditions (422 precondition_failed).
+#
+# The Constraint declared `on: [approve]` with the closed-set predicate
+# `lines_present is_true`. The seeded order is pending and owned by the
+# subject, so rings 1, 2, 3 and 5 all pass: the precondition is the only
+# remaining reason to deny, and its declared message comes back with the
+# code.
+#
+# The predicate form is the projectable one (RFC-0020 §6), so the client can
+# disable the entry before the request is ever made — the server-side check
+# is the backstop, not the announcement.
+name: ring4_precondition_failed
+description: >
+  approve on a pending order with no line items violates the declared
+  precondition and is denied with the constraint's own message.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "R4-1",
+          "amount" => 120,
+          "lines_present" => false,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: lines_present is false
+    request:
+      method: POST
+      path: /api/orders/{order_id}/transitions/approve
+      as_role: manager
+      body:
+        remark: "no lines"
+    expect:
+      status: 422
+      json:
+        code: precondition_failed
+        message: 无行项目不可审批
