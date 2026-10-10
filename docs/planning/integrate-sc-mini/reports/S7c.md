@@ -155,12 +155,16 @@ regress.sh conformance presentation.x6 wire.x6
 
 gin 条目：**六项全绿，0 skipped**。既有条目（`crm` / `crm-cap` / `quote-to-cash` / `procurement`）与既有扩展全部保持通过，未回退。
 
+最后一次 `targets.x6` 是在提交 `eda4699` 之后跑的，仍为 PASS（T0 50/0、T1 18/0、T2 13/0）。
+
 ### 4.4 中途出现的两次失败（都不是 S7c 引起的，均靠重跑解决）
 
 1. `targets.crm-cap` 的 `vue-cap.typecheck_and_build` 报 `Cannot find module './context'`（`@vue/language-core`），是产物 `node_modules` 安装不完整的**环境故障**，重跑后 `crm-cap` 全绿。S7c 未触碰 `templates/vue-cap.v2/**`，也未触碰任何 npm 配置。
 2. `v2.row_entries_follow_the_crud_subset` 报 `PAT-003: entity Order: rbac action "create" is not declared`。该检查定义在 `internal/conformance/actions.go:476`，而此文件与 `internal/projection/wire/actions.go`、`internal/render/v2/context_frontend_action.go` 当时**正被另一个 agent 修改中**。等其落地后重跑即通过（最终 ✓）。
 
 两次都没有为了"变绿"而改动任何非 S7c 归属的文件。
+
+**（补记）一次我自己的失误**：`storage.key_cast` 是 general-purpose-6 为 breakdown JOIN 修复引入的目标词汇。我按测试要求给 gin 补声明时，只在 `internal/render/v2` 里搜了 `KeyCast`，没搜 `templates/gin.v2/` —— 而对方已经把带 `COALESCE` 的版本写进去了，结果同一个键出现两次，`target.v2.yaml` 直接 decode 失败（一致性变红）。已删掉我那份重复段（提交 `eda4699`）并复跑确认转绿。**保留对方的版本**：它把 NULL 折叠一并写进词汇，比我那份更完整。教训：改共享/他人也在动的文件前，先在本仓库范围内搜一遍键名，而不是只在自己以为的那一侧搜。
 
 ---
 
