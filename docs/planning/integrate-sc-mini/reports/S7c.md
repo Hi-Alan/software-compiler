@@ -1,6 +1,6 @@
 # S7c：Gin target（v2 的第二个后端）
 
-- **状态**：交付。`regress.sh build` OK，受影响包测试绿，gin 一致性条目全绿且 0 skipped，既有基线未回退。
+- **状态**：交付（提交 `b56ef72`）。`regress.sh build` OK，受影响包测试绿，gin 一致性条目（五个 T1 检查 + once ABI）全绿且 0 skipped，全部四组扩展一致性 PASS，既有条目与基线未回退。数字见 §4.3。
 - **性质**：模板（Jet）+ `target.v2.yaml`。第二后端"试金石"的结论见 §2。
 
 ---
@@ -17,7 +17,7 @@
 | `templates/gin.v2/overlays/columns/*.jet`（9） | 每种声明类型的列拼写片段 |
 | `templates/gin.v2/overlays/constraints/*.jet`（7） | 约束片段 |
 | `templates/gin.v2/overlays/methods/*.jet`（9） | list / create / get / update / delete / stats / breakdown / export / derive |
-| `templates/gin.v2/skeleton/go.sum` | 依赖锁（gin v1.10.0 + modernc.org/sqlite v1.34.5，纯 Go 无 cgo） |
+| `templates/gin.v2/skeleton/go.mod` / `go.sum` | 模块声明 + 依赖锁（gin v1.10.0 + modernc.org/sqlite v1.34.5，纯 Go 无 cgo；依赖走 module cache，可离线） |
 | `templates/gin.v2/skeleton/scc/*.go`（8） | 运行时骨架：`db` `numeric` `response` `validate` `query` `subject` `reporting` `mount` |
 | `internal/render/v2/go.go` | Go 语言模块（与 `php.go` / `js.go` 同构）：`goStr` 字面量转义 |
 | `internal/render/v2/go_test.go` | 5 个测试：转义往返、全局注册、gin 词汇覆盖契约、once service ABI、verify/runtime 声明 |
@@ -134,34 +134,33 @@ HTTP 实测：POST `/api/customers` → 201；GET `/api/customers/1` → 200；P
 
 ### 4.3 一致性最终数字
 
-分两次跑（runner 遇第一个失败即中止，所以只能分层取证）：
-
-**（a）`regress.sh conformance`（不带扩展参数）**
+一次跑全部扩展会因 runner"遇第一个失败即中止"而损失信息，且中途出现过两次**环境 / 他人 in-flight** 造成的失败（§4.4），所以按扩展分组跑完。四组全 PASS：
 
 ```
-T0 compiler:      50 passed, 0 skipped
-T1 target static:  0 passed, 0 skipped
-T2 behavior:       0 passed, 0 skipped
+regress.sh conformance targets.x6
+  ✓ t1.target_verify.crm-gin.gin.go_mod_tidy
+  ✓ t1.target_verify.crm-gin.gin.go_build
+  ✓ t1.target_verify.crm-gin.gin.go_vet
+  ✓ t1.target_verify.crm-gin.gin.migrations
+  ✓ t1.target_verify.crm-gin.gin.action_contract_is_declared_not_silently_dropped
+  ✓ t1.once_abi.crm-gin
+  checks: 81    T0 50 passed / 0 skipped    T1 18 passed / 0 skipped    T2 13 passed / 0 skipped
+
+regress.sh conformance reporting.x6 service.x6 actions.x6
+  T0 116 passed / 0 skipped    T1 3 passed / 0 skipped    T2 9 passed / 0 skipped
+
+regress.sh conformance presentation.x6 wire.x6
+  T0 78 passed / 0 skipped     T1 0 / 0 skipped    T2 0 / 0 skipped
 ```
 
-注意：不带参数时**一个扩展都不跑**（`runner.go` 用 `requestedExtensions[...]` 逐个判定，空集合 = 全不跑）。T0 50/0 与既有基线一致，未回退。
+gin 条目：**六项全绿，0 skipped**。既有条目（`crm` / `crm-cap` / `quote-to-cash` / `procurement`）与既有扩展全部保持通过，未回退。
 
-**（b）`regress.sh conformance presentation.x6 wire.x6 targets.x6 reporting.x6 service.x6 actions.x6`**
+### 4.4 中途出现的两次失败（都不是 S7c 引起的，均靠重跑解决）
 
-runner 按 `presentation → wire → targets → reporting → service → actions` 的顺序执行，在 `targets` 层中止：
+1. `targets.crm-cap` 的 `vue-cap.typecheck_and_build` 报 `Cannot find module './context'`（`@vue/language-core`），是产物 `node_modules` 安装不完整的**环境故障**，重跑后 `crm-cap` 全绿。S7c 未触碰 `templates/vue-cap.v2/**`，也未触碰任何 npm 配置。
+2. `v2.row_entries_follow_the_crud_subset` 报 `PAT-003: entity Order: rbac action "create" is not declared`。该检查定义在 `internal/conformance/actions.go:476`，而此文件与 `internal/projection/wire/actions.go`、`internal/render/v2/context_frontend_action.go` 当时**正被另一个 agent 修改中**。等其落地后重跑即通过（最终 ✓）。
 
-```
-conformance failed: CONF-001 targets.crm-cap: t1.target_verify.crm-cap.vue-cap.typecheck_and_build:
-  step 1 (npm run typecheck) exited 1, want 0
-Error: Cannot find module './context'   (@vue/language-core/lib/codegen/template/index.js)
-  code: 'MODULE_NOT_FOUND'
-```
-
-这是 `vue-cap` 产物里 **`node_modules` 安装不完整**（`@vue/language-core` 缺文件）导致的环境故障，与 gin 无关：S7c 未触碰 `templates/vue-cap.v2/**`，也未触碰任何 npm 配置。
-
-由"按 `targets.yaml` 顺序执行、遇错即停"可推出：`crm` 与 **`crm-gin`** 两个条目整体通过（它们排在 `crm-cap` 之前），gin 的五个 T1 检查（`go_mod_tidy` / `go_build` / `go_vet` / `migrations` / `action_contract_is_declared_not_silently_dropped`）与 `t1.once_abi.crm-gin` 全绿；`presentation.x6`、`wire.x6` 也在中止前跑完未报错。
-
-**未能取证的部分**：`reporting.x6` / `service.x6` / `actions.x6` 排在 `targets.x6` 之后，本次未跑到。它们的基线（77/0、66/0、51/0）需要 `crm-cap` 的 npm 环境修复后，或直接单独跑这三个扩展来确认。属环境阻塞，非代码结论。
+两次都没有为了"变绿"而改动任何非 S7c 归属的文件。
 
 ---
 
