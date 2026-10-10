@@ -197,7 +197,25 @@ type FrontendPageContext struct {
 	CollectionActions []FrontActionView
 	TransitionActions []FrontActionView
 	Transitions       []FormTransitionView
+	// RowCommands are the entity's commands the page mounts once per row
+	// (S6a): the selection-bound ones a row can fill a payload for, so a
+	// batch command can be invoked on one record as a one-element row set.
+	// They ride the wire's collection-level route, never a route the page
+	// assembled.
+	RowCommands []FrontActionView
+	// HasSelection reports whether any mounted collection entry reads a
+	// row set (a command binding a `selection` source). The page then
+	// renders a selection column: a batch entry with nothing to select is
+	// a button that cannot be pressed.
+	HasSelection bool
 }
+
+// MountCollection / MountRow are the action entry mount points a target
+// declares (S6a, internal/render/v2/registry.go ActionMountPoints).
+const (
+	MountCollection = "collection"
+	MountRow        = "row"
+)
 
 // FormTransitionView is one mountable transition entry: the action's name
 // and its caller, plus the one case that makes the button appear. A
@@ -315,7 +333,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) ([]*FrontendAPICon
 	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
 	for i := range fe.APIs {
 		ctx := &FrontendAPIContext{API: fe.APIs[i]}
-		entityActions, err := frontEntityActions(r, ctx.Entity, actions)
+		entityActions, err := frontEntityActions(ctx.Entity, actions)
 		if err != nil {
 			return nil, err
 		}
@@ -446,15 +464,41 @@ func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.A
 	if err = rejectGatedKind(p.Entity, shapes, "create"); err != nil {
 		return nil, err
 	}
-	// The collection-level entries (commands and exports).
-	collection, err := frontActions(r, p.Entity, shapes)
+	// The collection-level entries (commands and exports). The derivation
+	// runs for every target — the kind closed set is asserted there, and a
+	// target that mounts nothing must still not be handed a kind it cannot
+	// spell — but mounting is the target's own declaration: it is the one
+	// that knows whether its list template has a header button row, and
+	// only the mount point owes the vocabulary an entry needs (S6a).
+	collection, err := frontActions(p.Entity, shapes)
 	if err != nil {
 		return nil, err
 	}
 	for _, a := range collection {
 		switch a.Kind {
 		case "command", "export":
+			if !r.Registry.Mounts(MountCollection) {
+				continue
+			}
+			if a.LabelKey != "" {
+				text, err := r.Registry.resolveFragment("labels", a.LabelKey, "overlays/registry.yaml")
+				if err != nil {
+					return nil, fmt.Errorf("entity %s: %s action %s: %w", p.Entity, a.Kind, a.Name, err)
+				}
+				a.Label = text
+			}
+			if a.SelectionParam != "" {
+				ctx.HasSelection = true
+			}
 			ctx.CollectionActions = append(ctx.CollectionActions, a)
+		}
+	}
+	// The per-row command entries: mounted only where the target declares
+	// a row mount point, for the commands a row can fill a payload for.
+	if r.Registry.Mounts(MountRow) {
+		ctx.RowCommands = frontRowCommands(collection)
+		if len(ctx.RowCommands) != 0 {
+			ctx.RowOps = true
 		}
 	}
 	ctx.HasSearch = p.Search != ""
@@ -678,7 +722,7 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 		// a divergence between two derivations of one fact — it fails here
 		// rather than rendering a form with no way to advance the state.
 		shapes := actions[p.Entity]
-		built, err := frontActions(r, p.Entity, shapes)
+		built, err := frontActions(p.Entity, shapes)
 		if err != nil {
 			return nil, err
 		}

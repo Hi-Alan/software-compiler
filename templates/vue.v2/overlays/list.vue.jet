@@ -7,8 +7,18 @@ const router = useRouter()
 const loading = ref(false)
 const keyword = ref('')
 const rows = ref<any[]>([])
+{{- if .HasSelection }}
+// The batch a selection-bound command was invoked on (S6a): the wire's
+// command route is the collection's, so the row set the server's
+// binding_complete ring requires is what the page selected — never an id
+// the page re-derived.
+const selectedRowKeys = ref<(string | number)[]>([])
+{{- end }}
 
 const columns = [
+{{- if .HasSelection }}
+  { colKey: 'row-select', type: 'multiple', width: 50 },
+{{- end }}
 {{- range .Columns }}
   { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }} },
 {{- end }}
@@ -41,6 +51,12 @@ async function onDelete(row: any) {
   await load()
 }
 {{- end }}
+{{- if .HasSelection }}
+
+function onSelectChange(value: (string | number)[]) {
+  selectedRowKeys.value = value
+}
+{{- end }}
 {{- if .RowUpdateDisabled }}
 
 // The edit entry's half of the same gate: the update contract's projectable
@@ -55,7 +71,16 @@ function onEdit(row: any) {
 // Collection-level action '{{ .Name }}' (RFC-0020 §4.3): the route is the
 // contract's, so the button calls exactly what the unified action endpoint
 // serves.
-{{ if .Kind == "export" }}
+{{ if .SelectionParam }}
+// A selection-bound command (S6a): the row set rides the declared binding
+// param and nothing else — a key the page cannot fill from the selection is
+// a gap the server's rings judge, not a value the page invents.
+async function on{{ pascal(.Function) }}() {
+  if (selectedRowKeys.value.length === 0) return
+  await {{ .Function }}({ {{ .SelectionParam }}: selectedRowKeys.value })
+  await load()
+}
+{{ else if .Kind == "export" }}
 async function on{{ pascal(.Function) }}() {
   const { data } = await {{ .Function }}()
   const url = URL.createObjectURL(new Blob([data]))
@@ -71,6 +96,17 @@ async function on{{ pascal(.Function) }}() {
   await load()
 }
 {{ end }}
+{{- end }}
+{{- range .RowCommands }}
+
+// Row-level command '{{ .Name }}' (S6a): the L4 route is the collection's,
+// so the row entry sends the row's id as a one-element selection — the batch
+// command invoked on one record is still the batch command, and the keys
+// beside it are the bindings the row can actually fill.
+async function onRow{{ pascal(.Function) }}(row: any) {
+  await {{ .Function }}({ {{ range i, p := .RowPayload }}{{ if i }}, {{ end }}{{ p.Key }}: {{ p.Expr }}{{ end }} })
+  await load()
+}
 {{- end }}
 
 {{- if .Stats }}
@@ -167,7 +203,11 @@ onMounted(() => {
       <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
 {{- end }}
 {{- range .CollectionActions }}
+{{- if .SelectionParam }}
+      <t-button variant="outline" :disabled="selectedRowKeys.length === 0" @click="on{{ pascal(.Function) }}">{{ jsStr(.Label) }}</t-button>
+{{- else }}
       <t-button variant="outline" @click="on{{ pascal(.Function) }}">{{ jsStr(.Label) }}</t-button>
+{{- end }}
 {{- end }}
     </div>
 {{- if .Stats }}
@@ -178,7 +218,7 @@ onMounted(() => {
       </div>
     </div>
 {{- end }}
-    <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
+    <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover{{ if .HasSelection }} :selected-row-keys="selectedRowKeys" @select-change="onSelectChange"{{ end }}>
 {{- if .RowOps }}
       <template #ops="{ row }">
         <t-space>
@@ -191,6 +231,9 @@ onMounted(() => {
 {{- end }}
 {{- if .RowDelete }}
           <t-link theme="danger"{{ if .RowDeleteDisabled }} :disabled="{{ .RowDeleteDisabled }}"{{ end }} @click="onDelete(row)">删除</t-link>
+{{- end }}
+{{- range .RowCommands }}
+          <t-link theme="primary" @click="onRow{{ pascal(.Function) }}(row)">{{ jsStr(.Label) }}</t-link>
 {{- end }}
         </t-space>
       </template>

@@ -78,6 +78,11 @@ icons:
 # The text a role-only action entry carries (S5b-B B-5).
 labels:
   export: 导出
+# The mount points this fixture target's templates provide (S6a) — both, so
+# the label above is actually demanded and the row entries are mounted.
+action_mounts:
+  - collection
+  - row
 `
 
 var frontendFixtureTemplates = map[string]string{

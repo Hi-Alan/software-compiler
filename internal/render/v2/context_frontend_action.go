@@ -43,10 +43,27 @@ type FrontActionView struct {
 	// Function is the exported caller name the page components import.
 	Function string
 	// Label is the text the components mount on the entry. The action name
-	// is the vocabulary for named actions (commands, transitions); the
-	// role-only kinds (export) have no business-declared name, so their
-	// text is the target's own spelling resolved against its label table.
+	// is the vocabulary for named actions (commands, transitions).
 	Label string
+	// LabelKey names a role-only entry's text in the target's label
+	// vocabulary (export has no business-declared name to mount). It is
+	// recorded here and resolved where the entry is MOUNTED (S6a), not
+	// where it is derived: a target whose templates mount no action entry
+	// owes no spelling for one it never renders, and the derivation is
+	// shared by every target — demanding the vocabulary there charges
+	// targets that mount nothing. Empty for every action the IR names,
+	// whose Label is the name itself.
+	LabelKey string
+	// SelectionParam is the request key that carries the row set a
+	// selection-bound command was invoked on: the param of the contract's
+	// `selection` binding (RFC-0020 §4.1). Empty for every action that
+	// binds nothing from the selection, which is what keeps the list page
+	// from growing a selection column no entry reads.
+	SelectionParam string
+	// RowPayload is the row-level entry's request body: one key per
+	// binding the row can fill, in binding order. Empty when the action
+	// declares no such entry.
+	RowPayload []FrontPayloadEntry
 	// RowAddressed reports whether the wire path carries a row id segment:
 	// a row-addressed call takes the id as its first argument.
 	RowAddressed bool
@@ -59,6 +76,13 @@ type FrontActionView struct {
 	// preconditions: the client half of the preconditions ring. The server
 	// still enforces them — the client narrows, the server decides.
 	Preconditions []FrontPrecondition
+}
+
+// FrontPayloadEntry is one request key a mounted entry fills: the declared
+// param and the page-side expression that carries its value.
+type FrontPayloadEntry struct {
+	Key  string
+	Expr string
 }
 
 // FrontActionCase is one transition edge a button may appear in.
@@ -134,19 +158,26 @@ func wireActionsByEntity(c *wire.Contract) map[string][]wire.ActionShape {
 // frontAction builds one action's client face. It reads the wire and names
 // no target: the caller shape (whether an id argument precedes the payload)
 // is derived from the path the contract composed.
-func frontAction(r *Renderer, entity string, a wire.ActionShape) (FrontActionView, error) {
+//
+// It resolves no target vocabulary either. A role-only entry's text used to
+// be resolved here, which charged every target for a spelling — including
+// the ones whose templates mount no entry at all — because this derivation
+// is shared. The key is recorded instead and resolved at the mount point.
+func frontAction(entity string, a wire.ActionShape) (FrontActionView, error) {
 	verb, ok := clientVerbs[strings.ToUpper(a.Method)]
 	if !ok {
 		return FrontActionView{}, fmt.Errorf("entity %s: action %s declares method %q which no client caller spells", entity, a.Name, a.Method)
 	}
 	v := FrontActionView{
-		Entity:       entity,
-		Name:         a.Name,
-		Kind:         a.Kind,
-		Method:       verb,
-		Path:         a.Path,
-		PathTS:       tsPath(a.Path),
-		RowAddressed: strings.Contains(a.Path, ":id"),
+		Entity:         entity,
+		Name:           a.Name,
+		Kind:           a.Kind,
+		Method:         verb,
+		Path:           a.Path,
+		PathTS:         tsPath(a.Path),
+		RowAddressed:   strings.Contains(a.Path, ":id"),
+		SelectionParam: selectionParam(a),
+		RowPayload:     rowPayload(a),
 	}
 	switch a.Kind {
 	case "transition":
@@ -163,12 +194,10 @@ func frontAction(r *Renderer, entity string, a wire.ActionShape) (FrontActionVie
 		v.Function = frontActionName("export", entity, "")
 		// The export action's name is its kind — there is no business
 		// declared name to mount — so its entry's text is the target's own
-		// spelling of the role (target vocabulary, like its icons).
-		text, err := r.Registry.resolveFragment("labels", "export", "overlays/registry.yaml")
-		if err != nil {
-			return FrontActionView{}, fmt.Errorf("entity %s: export action %s: %w", entity, a.Name, err)
-		}
-		v.Label = text
+		// spelling of the role (target vocabulary, like its icons). Only
+		// the key travels with the derived face; the text is resolved
+		// where the entry is mounted.
+		v.LabelKey = "export"
 	}
 	pre, err := frontPreconditions(entity, a)
 	if err != nil {
@@ -183,10 +212,69 @@ func frontAction(r *Renderer, entity string, a wire.ActionShape) (FrontActionVie
 	if len(v.Preconditions) != 0 && a.Kind != "transition" {
 		return FrontActionView{}, fmt.Errorf("entity %s: action %s (kind %s) carries %d projectable preconditions but the frontend mounts it as a collection-level entry with no record to read them from", entity, a.Name, a.Kind, len(v.Preconditions))
 	}
-	if v.Label == "" {
+	if v.LabelKey == "" {
 		v.Label = a.Name
 	}
 	return v, nil
+}
+
+// selectionParam returns the param of the action's `selection` binding —
+// the request key that carries the row set the command was invoked on
+// (RFC-0020 §4.1: `selection` is fixed as []id). Empty when the action
+// binds nothing from the selection, which is the ordinary case: a crud
+// verb or a transition addresses one record through its path, and an
+// export takes no row set at all.
+func selectionParam(a wire.ActionShape) string {
+	for _, b := range a.Bindings {
+		if b.From == "selection" && b.Param != "" {
+			return b.Param
+		}
+	}
+	return ""
+}
+
+// rowPayload returns the request keys a single row can fill for this
+// action, or nil when the row cannot fill them all. The selection binding
+// carries the row's id as a one-element row set — a batch command invoked
+// on one record is still the batch command, because the L4 route is the
+// collection's (RFC-0020 §4.3) — and a body binding that names a declared
+// field carries that field off the row.
+//
+// A binding the row cannot fill makes the whole entry unmountable rather
+// than mounted with a hole: a free-form body input (a `note` the user
+// types, say) has no row value to send, and a command route carries no
+// path segment for a `path` binding to read. Sending the rest anyway would
+// be the silent-omission shape this surface must not have, so such a
+// command mounts at the collection level only, where the page declares no
+// value it does not have.
+//
+// The non-selection half is what CAP-023 guards at the declaration layer
+// (a selection cannot be delivered to a single-value service input);
+// nothing here delivers one anywhere but the selection's own key.
+func rowPayload(a wire.ActionShape) []FrontPayloadEntry {
+	if a.Kind != "command" || selectionParam(a) == "" {
+		return nil
+	}
+	var out []FrontPayloadEntry
+	for _, b := range a.Bindings {
+		switch b.From {
+		case "selection":
+			out = append(out, FrontPayloadEntry{Key: b.Param, Expr: "[row.id]"})
+		case "body":
+			if b.Field == "" {
+				return nil
+			}
+			out = append(out, FrontPayloadEntry{Key: b.Param, Expr: "row." + b.Field})
+		case "subject":
+			// The subject is the caller, which the client never sends.
+			continue
+		default:
+			// `path`: a command's route carries no id segment, so the
+			// page has no value for it.
+			return nil
+		}
+	}
+	return out
 }
 
 // frontDisabledExpr compiles an action's projectable preconditions into the
@@ -342,7 +430,7 @@ func frontActionName(prefix, entity, name string) string {
 }
 
 // frontActions builds the entity's mounted action faces in wire order.
-func frontActions(r *Renderer, entity string, shapes []wire.ActionShape) ([]FrontActionView, error) {
+func frontActions(entity string, shapes []wire.ActionShape) ([]FrontActionView, error) {
 	var out []FrontActionView
 	for _, a := range shapes {
 		if !frontActionKinds[a.Kind] {
@@ -351,7 +439,7 @@ func frontActions(r *Renderer, entity string, shapes []wire.ActionShape) ([]Fron
 			}
 			return nil, fmt.Errorf("entity %s: action %s declares kind %q, which is outside the action kind closed set the frontend mounts (a new kind must land a client-side handler with it, not pass through silently)", entity, a.Name, a.Kind)
 		}
-		v, err := frontAction(r, entity, a)
+		v, err := frontAction(entity, a)
 		if err != nil {
 			return nil, err
 		}
@@ -366,12 +454,28 @@ func frontActions(r *Renderer, entity string, shapes []wire.ActionShape) ([]Fron
 // an entity the action face knows nothing about would render a page whose
 // row entries came from nowhere, which is the silent-degradation shape the
 // wire discipline forbids.
-func frontEntityActions(r *Renderer, entity string, actions map[string][]wire.ActionShape) ([]FrontActionView, error) {
+func frontEntityActions(entity string, actions map[string][]wire.ActionShape) ([]FrontActionView, error) {
 	shapes, ok := actions[entity]
 	if !ok {
 		return nil, fmt.Errorf("entity %s has no action contracts in the wire contract; the row entries are the action contract's, so the render has no source for them", entity)
 	}
-	return frontActions(r, entity, shapes)
+	return frontActions(entity, shapes)
+}
+
+// frontRowCommands returns the entity's commands the page may mount once
+// per row: the selection-bound ones whose every binding a row can fill
+// (rowPayload). The selection binding is what makes a command row
+// addressable — a batch command invoked on one record is the batch command
+// with a one-element row set — and a command that binds no selection has
+// no row fact to send at all.
+func frontRowCommands(actions []FrontActionView) []FrontActionView {
+	var out []FrontActionView
+	for _, a := range actions {
+		if a.Kind == "command" && len(a.RowPayload) != 0 {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // rejectGatedKind refuses a contract kind the page mounts with no record in

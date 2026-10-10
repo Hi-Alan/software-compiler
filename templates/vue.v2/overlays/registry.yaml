@@ -87,6 +87,16 @@ icons:
 # (a command, a lifecycle transition) mounts its own name — that name is a
 # business fact the IR carries. The export action has no such name: its
 # entry's text is this target's spelling of the role, exactly like an icon.
-# A key absent from this table fails the build.
+# A key absent from this table fails the build — at the mount point (S6a),
+# which is why a target that mounts no action entry owes no spelling.
 labels:
   export: 导出
+
+# The action entry mount points this target's templates provide (S6a):
+# `collection` is the list header's command/export button row and `row` is
+# the per-row command entry in the operations column. Both are declared
+# because this target's list template has both; a target that has neither
+# declares none and is charged no action vocabulary.
+action_mounts:
+  - collection
+  - row

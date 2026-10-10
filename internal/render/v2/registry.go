@@ -41,6 +41,20 @@ const (
 // extraction.
 var AbiKinds = []string{"read_shape", "service_signature"}
 
+// ActionMountPoints is the closed set of action entry mount points a
+// target's templates may provide (S6a). `collection` is the list header's
+// command/export button row; `row` is the per-row command entry in the
+// operations column. Which of them a target provides is a target fact like
+// its icon spellings: it is declared here and read by the generic
+// derivation, which is what keeps a target that mounts no entry from owing
+// vocabulary for one it never renders — the export label every target had
+// to declare before this set existed.
+//
+// Every value changes the product: removing `collection` drops the header
+// buttons and removing `row` drops the per-row command links, so a value
+// nobody declares would be a dead one.
+var ActionMountPoints = []string{"collection", "row"}
+
 // AbiReadShape is the abi kind whose value names an entity.
 const AbiReadShape = "read_shape"
 
@@ -124,8 +138,13 @@ type OverlayRegistry struct {
 	// Labels maps an action entry whose text no IR fact can name (the
 	// role-only kinds — export has no business-declared action name) to
 	// this target's spelling of it (S5b-B B-5). It is a closed set like the
-	// icon table: a role absent from it fails the build.
+	// icon table: a role absent from it fails the build — but only where the
+	// target actually mounts such an entry (S6a), see ActionMounts.
 	Labels map[string]string `yaml:"labels"`
+	// ActionMounts is the set of action entry mount points this target's
+	// templates provide (S6a), validated against ActionMountPoints. Empty
+	// means the target mounts no action entry at all.
+	ActionMounts []string `yaml:"action_mounts"`
 
 	byName map[string]Overlay
 }
@@ -151,6 +170,12 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 		return nil, fmt.Errorf("%s declares no overlays", path)
 	}
 	r.byName = make(map[string]Overlay, len(r.Overlays))
+	for _, point := range r.ActionMounts {
+		if !contains(ActionMountPoints, point) {
+			return nil, fmt.Errorf("%s: action_mounts entry %q is outside the known set %s",
+				path, point, strings.Join(ActionMountPoints, ", "))
+		}
+	}
 	for _, o := range r.Overlays {
 		switch o.Scope {
 		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService:
@@ -217,6 +242,16 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 		r.byName[o.Name] = o
 	}
 	return &r, nil
+}
+
+// Mounts reports whether this target's templates provide the named action
+// entry mount point. The generic derivation asks before it mounts, and —
+// more importantly — before it demands the vocabulary an entry needs: a
+// target that mounts no collection entry never resolves the role-only
+// label table, so it owes no `labels:` declaration for text it cannot
+// render.
+func (r *OverlayRegistry) Mounts(point string) bool {
+	return contains(r.ActionMounts, point)
 }
 
 // Get resolves an overlay by name.

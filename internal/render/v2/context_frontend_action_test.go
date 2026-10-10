@@ -497,9 +497,9 @@ func TestRenderFrontendRejectsUnknownPreconditionForm(t *testing.T) {
 // kind.
 func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
-	r := loadFixture(t, dir)
+	_ = loadFixture(t, dir) // the registry is loaded for its closed-set validation, not read by the derivation
 	entity := "Ticket"
-	got, err := frontActions(r, entity, []wire.ActionShape{
+	got, err := frontActions(entity, []wire.ActionShape{
 		{Entity: entity, Name: "approve", Kind: "transition", Method: "POST", Path: "/api/tickets/:id/transitions/approve",
 			Cases: []wire.ActionCase{{From: "open", To: "done"}}},
 		{Entity: entity, Name: "notify", Kind: "command", Method: "POST", Path: "/api/tickets/commands/notify"},
@@ -529,14 +529,16 @@ func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 			Path: "/api/tickets/export", PathTS: "/api/tickets/export",
 			Function: "exportTicket",
 			// The label is the target's spelling of the role (S5b-B B-5),
-			// never a string the IR carried.
-			Label: "导出",
+			// never a string the IR carried — and it is resolved where the
+			// entry is mounted, so the derived face carries the KEY only
+			// (S6a). A target that mounts no action entry owes no spelling.
+			LabelKey: "export",
 		},
 	}
 	for i, w := range want {
 		if g := got[i]; g.Entity != w.Entity || g.Name != w.Name || g.Kind != w.Kind ||
 			g.Method != w.Method || g.Path != w.Path || g.PathTS != w.PathTS ||
-			g.Function != w.Function || g.Label != w.Label ||
+			g.Function != w.Function || g.Label != w.Label || g.LabelKey != w.LabelKey ||
 			g.RowAddressed != w.RowAddressed || g.HasBody != w.HasBody ||
 			len(g.Cases) != len(w.Cases) {
 			t.Errorf("action %d = %+v, want %+v", i, g, w)
@@ -563,8 +565,8 @@ func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 // alternative is emitting a call that cannot exist.
 func TestFrontActionsRejectUnspellableMethod(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
-	r := loadFixture(t, dir)
-	_, err := frontActions(r, "Ticket", []wire.ActionShape{
+	_ = loadFixture(t, dir) // loaded for the closed-set validation it asserts, not read by the derivation
+	_, err := frontActions("Ticket", []wire.ActionShape{
 		{Entity: "Ticket", Name: "approve", Kind: "transition", Method: "PATCH", Path: "/api/tickets/:id"},
 	})
 	if err == nil || !strings.Contains(err.Error(), "PATCH") {
@@ -605,4 +607,150 @@ func withoutActionKind(shapes []wire.ActionShape, kind string) []wire.ActionShap
 		out = append(out, a)
 	}
 	return out
+}
+
+// --- S6a: the selection-bound command and the row-level entry --------------
+//
+// A command is row-addressable only through its `selection` binding: the L4
+// route is the collection's (RFC-0020 §4.3), so invoking a batch command on
+// one record is the batch command with a one-element row set — never a
+// second route the page assembled. The three tests below pin both halves
+// and the refusal in between.
+
+// selectionCommand appends a command carrying the given bindings to the
+// fixture contract.
+func selectionCommand(name string, bindings ...capir.ActionBindingCap) func(*wire.Contract) {
+	return func(c *wire.Contract) {
+		c.Actions = append(c.Actions, wire.ActionShape{
+			Entity: actionFrontEntity, Name: name, Kind: "command",
+			Method: "POST", Path: "/api/quotes/commands/" + name,
+			Bindings: bindings,
+		})
+	}
+}
+
+// A selection-bound command mounts a selection column and a batch entry that
+// posts the selected row set under the binding's declared param. Without the
+// column the button could never be pressed, and without the param the row set
+// would be a key the server's binding_complete ring does not read.
+func TestRenderFrontendSelectionBoundCommandMountsABatchEntry(t *testing.T) {
+	files := renderActionFrontend(t, selectionCommand("archive",
+		capir.ActionBindingCap{Param: "rows", From: "selection"}))
+	list := files["src/views/QuoteList.vue"]
+	for _, want := range []string{
+		"const selectedRowKeys = ref<(string | number)[]>([])",
+		"{ colKey: 'row-select', type: 'multiple', width: 50 },",
+		":selected-row-keys=\"selectedRowKeys\" @select-change=\"onSelectChange\"",
+		"await commandQuoteArchive({ rows: selectedRowKeys.value })",
+		":disabled=\"selectedRowKeys.length === 0\"",
+	} {
+		if !strings.Contains(list, want) {
+			t.Errorf("list page missing %q\n--- page ---\n%s", want, list)
+		}
+	}
+
+	// The falsification half: a command that binds no selection leaves the
+	// page exactly as it was — no column, no state, no batch handler. A
+	// selection column that appeared for every command would be a control
+	// nothing reads.
+	plain := renderActionFrontend(t, nil)
+	plainList := plain["src/views/QuoteList.vue"]
+	for _, absent := range []string{"row-select", "selectedRowKeys"} {
+		if strings.Contains(plainList, absent) {
+			t.Errorf("the page grew %q although no command binds a selection:\n%s", absent, plainList)
+		}
+	}
+	if !strings.Contains(plainList, "await commandQuoteImportLines()") {
+		t.Errorf("the ordinary collection command lost its payload-free call:\n%s", plainList)
+	}
+}
+
+// The row-level entry: the same command invoked on one record. Every key it
+// sends is one the row can fill — the row set from the row's id, and a body
+// binding from the row's declared field.
+func TestRenderFrontendRowCommandSendsTheRowAsAOneElementSelection(t *testing.T) {
+	files := renderActionFrontend(t, selectionCommand("archive",
+		capir.ActionBindingCap{Param: "rows", From: "selection"},
+		capir.ActionBindingCap{Param: "quote", From: "body", Field: "quote_number"},
+	))
+	list := files["src/views/QuoteList.vue"]
+	for _, want := range []string{
+		"async function onRowCommandQuoteArchive(row: any) {",
+		"await commandQuoteArchive({ rows: [row.id], quote: row.quote_number })",
+		"@click=\"onRowCommandQuoteArchive(row)\"",
+		"await commandQuoteArchive({ rows: selectedRowKeys.value })",
+	} {
+		if !strings.Contains(list, want) {
+			t.Errorf("list page missing %q\n--- page ---\n%s", want, list)
+		}
+	}
+}
+
+// A row cannot fill a free-form body input, and it cannot fill a path
+// binding either: mounting the entry anyway would send a payload with a hole
+// in it, so the command mounts at the collection level only — where the page
+// declares no value it does not have.
+func TestRenderFrontendRowCommandIsNotMountedWhenTheRowCannotFillThePayload(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		bindings []capir.ActionBindingCap
+	}{
+		{"a free-form body input", []capir.ActionBindingCap{
+			{Param: "rows", From: "selection"}, {Param: "note", From: "body"}}},
+		{"a path binding the command route does not carry", []capir.ActionBindingCap{
+			{Param: "rows", From: "selection"}, {Param: "id", From: "path"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := renderActionFrontend(t, selectionCommand("archive", tc.bindings...))
+			list := files["src/views/QuoteList.vue"]
+			if strings.Contains(list, "onRowCommandQuoteArchive") {
+				t.Errorf("the row entry was mounted although the row has no value for %s:\n%s", tc.name, list)
+			}
+			if !strings.Contains(list, "await commandQuoteArchive({ rows: selectedRowKeys.value })") {
+				t.Errorf("the batch entry must survive: the row set is what the server's binding_complete ring requires\n%s", list)
+			}
+		})
+	}
+}
+
+// The mount point is what demands the vocabulary (S6a). A target whose
+// templates mount no action entry owes no spelling for one it never renders —
+// which is the whole point of moving the label out of the shared derivation.
+func TestActionMountPointIsWhatDemandsTheLabelVocabulary(t *testing.T) {
+	noLabel := strings.Replace(frontendFixtureRegistry, "labels:\n  export: 导出\n", "", 1)
+	mounts := "action_mounts:\n  - collection\n  - row\n"
+
+	// No mount point declared: the missing label costs nothing.
+	dir := writeFixtureTarget(t, frontendFixtureManifest, strings.Replace(noLabel, mounts, "", 1), frontendFixtureTemplates)
+	r := loadFixture(t, dir)
+	r.SetWire(fixtureWire())
+	if _, err := r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), NewWriter(t.TempDir())); err != nil {
+		t.Fatalf("a target that mounts no action entry must not owe a label: %v", err)
+	}
+
+	// Same registry with the mount point restored: the label is demanded
+	// again, so the mount declaration is what changed the product — not the
+	// removal of a check.
+	dir = writeFixtureTarget(t, frontendFixtureManifest, noLabel, frontendFixtureTemplates)
+	r = loadFixture(t, dir)
+	r.SetWire(fixtureWire())
+	if _, err := r.RenderFrontend(fixtureFrontend(), fixtureFrontendBackend(), NewWriter(t.TempDir())); err == nil ||
+		!strings.Contains(err.Error(), "labels.export") {
+		t.Fatalf("a declared collection mount must demand the export label, got %v", err)
+	}
+}
+
+// The mount point set is closed: a mount the generic driver does not
+// implement would be a dead value.
+func TestRegistryRejectsUnknownActionMount(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest,
+		strings.Replace(frontendFixtureRegistry, "  - row\n", "  - ghost\n", 1),
+		frontendFixtureTemplates)
+	target, err := LoadTarget(dir)
+	if err != nil {
+		t.Fatalf("load target: %v", err)
+	}
+	if _, err := New(target); err == nil || !strings.Contains(err.Error(), "action_mounts") {
+		t.Fatalf("an unknown action mount must fail the registry load, got %v", err)
+	}
 }
