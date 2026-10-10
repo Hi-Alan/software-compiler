@@ -1,0 +1,83 @@
+# T12b — the command's effects run inside one transaction with the primary
+# change, and an effect failure is reported as the service's own code
+# (RFC-0020 §4.4, S5b-B batch B-4).
+#
+# The counterpart of command_effect_invoked: the very same effect, the very
+# same request, but the implementation stamps the row and then raises. Two
+# things must both hold —
+#
+#   1. the call is rejected with 422 service_error (the error the controller
+#      declares for a service that raised, not a 500 and not a 200), and
+#   2. the stamp the effect performed is NOT in the database: it was rolled
+#      back with the transaction.
+#
+# Only (1) would be satisfiable by an implementation that never opened a
+# transaction; only (2) would be satisfiable by one that swallowed the
+# failure. Together they pin "the effect and the primary change commit or
+# fail together" as an observable fact rather than a comment.
+#
+# The row must still carry its seeded remark: a rollback that also rolled
+# back the seed would be a different (and wrong) behaviour.
+name: command_effect_rollback
+description: >
+  an effect that raises is reported as service_error and the write it already
+  performed is rolled back with the transaction.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "EFF-2",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+  - run: |
+      cat > app/Services/RecordApprovalNotification.php <<'SCC_IMPL'
+      <?php
+
+      namespace App\Services;
+
+      use App\Services\Generated\RecordApprovalNotificationContract;
+      use Illuminate\Support\Facades\DB;
+
+      final class RecordApprovalNotification implements RecordApprovalNotificationContract
+      {
+          public function execute(int|array $order, ?string $note = null): array
+          {
+              $id = is_array($order) ? (int) ($order[0] ?? 0) : (int) $order;
+              DB::table('orders')->where('id', $id)->update(['remark' => 'EFFECT-RAN']);
+              throw new \RuntimeException('effect_failed_on_purpose');
+          }
+      }
+      SCC_IMPL
+steps:
+  - name: the raising effect is reported as the service's declared error
+    request:
+      method: POST
+      path: /api/orders/commands/archive_orders
+      as_role: sales
+      body:
+        order: ["{order_id}"]
+        note: "effect failure probe"
+    expect:
+      status: 422
+      json:
+        code: service_error
+  - name: the effect's write was rolled back — the row is untouched
+    request:
+      method: GET
+      path: /api/orders/{order_id}
+      as_role: sales
+    expect:
+      status: 200
+      json:
+        id: "{order_id}"
+        remark: seed

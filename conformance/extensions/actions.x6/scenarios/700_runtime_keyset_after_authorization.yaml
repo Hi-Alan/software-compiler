@@ -1,0 +1,72 @@
+# T12b — the key set the runtime returns AFTER authorization is exactly the
+# key set the L4 wire contract declares (DP L4 / S3c), for two different
+# subjects.
+#
+# The expectation comes from the contract, never from the response: the
+# assertion is `wire.read_shapes.Order.get_keys`, resolved at run time and
+# compared in both directions — a pruned key and an added key are equally a
+# failure. This is the "post-authorization key set" the T12a mapping registers
+# as run.sh step 2b-1a's descendant: the same closed-set semantics, resolved
+# through the contract instead of by grepping an IR file.
+#
+# Two subjects are seeded because one subject cannot distinguish "the runtime
+# applies the contract" from "the runtime returns whatever it likes to this
+# one role": each reads their OWN record (ownership grants read), and both
+# must come back with the same declared key set.
+name: runtime_keyset_after_authorization
+description: >
+  two different subjects each read their own record and both responses carry
+  exactly the key set the wire contract declares — no field pruned by the
+  target, none added by it.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "KS-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: manager_order_id
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "KS-2",
+          "amount" => 340,
+          "lines_present" => false,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "draft",
+      ]);
+      echo $order->id;
+      '
+    save_output: sales_order_id
+steps:
+  - name: manager reads their own record — the declared key set, unchanged
+    request:
+      method: GET
+      path: /api/orders/{manager_order_id}
+      as_role: manager
+    expect:
+      status: 200
+      keyset:
+        equals: wire.read_shapes.Order.get_keys
+  - name: sales reads their own record — the same declared key set
+    request:
+      method: GET
+      path: /api/orders/{sales_order_id}
+      as_role: sales
+    expect:
+      status: 200
+      keyset:
+        equals: wire.read_shapes.Order.get_keys

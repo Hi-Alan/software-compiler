@@ -1,0 +1,89 @@
+# T12b — the declared command's sync effect is REALLY dispatched
+# (RFC-0020 §4.4; S5b-B batch B-4 put the effects inside the primary
+# change's transaction, but nothing in this extension has ever exercised one).
+#
+# Every other scenario here ends in a denial, and ring 6's
+# binding_incomplete ends before the effect loop is reached — so a controller
+# that admitted the request and then returned {"ok": true} without ever
+# resolving the service contract would keep this extension green. That is the
+# hole this scenario closes.
+#
+# The service's implementation is a `once` file: the compiler writes it once
+# and the developer owns it. The scenario therefore installs the host
+# application's implementation — the same thing a real host does — and the
+# implementation stamps the row the binding selected. The assertion is then
+# read back through the entity's own read endpoint, so what is judged is the
+# data the effect wrote, not the response of the call that ran it.
+#
+# The selection binding carries a row set (an array) while the declared
+# service input is a single `reference`, so the implementation widens its
+# parameter (PHP parameter contravariance) instead of narrowing the
+# declaration. That asymmetry is a real finding and is registered in the T12b
+# report — it is not smoothed over here.
+name: command_effect_invoked
+description: >
+  the declared command's sync effect is dispatched to the declared service and
+  the write the effect performed is visible through the entity's own read
+  endpoint.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "sales@example.test")->first();
+      $order = Order::create([
+          "code" => "EFF-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+  - run: |
+      cat > app/Services/RecordApprovalNotification.php <<'SCC_IMPL'
+      <?php
+
+      namespace App\Services;
+
+      use App\Services\Generated\RecordApprovalNotificationContract;
+      use Illuminate\Support\Facades\DB;
+
+      final class RecordApprovalNotification implements RecordApprovalNotificationContract
+      {
+          // The declared input is one reference; a `selection` binding carries
+          // a row set, so the parameter is widened (PHP contravariance) and
+          // the bound row is taken from it.
+          public function execute(int|array $order, ?string $note = null): array
+          {
+              $id = is_array($order) ? (int) ($order[0] ?? 0) : (int) $order;
+              DB::table('orders')->where('id', $id)->update(['remark' => 'EFFECT-RAN']);
+              return ['ok' => true];
+          }
+      }
+      SCC_IMPL
+steps:
+  - name: every ring admits the command and its sync effect runs
+    request:
+      method: POST
+      path: /api/orders/commands/archive_orders
+      as_role: sales
+      body:
+        order: ["{order_id}"]
+        note: "effect dispatch probe"
+    expect:
+      status: 200
+      json:
+        ok: true
+  - name: the effect's own write is visible through the read endpoint
+    request:
+      method: GET
+      path: /api/orders/{order_id}
+      as_role: sales
+    expect:
+      status: 200
+      json:
+        id: "{order_id}"
+        remark: EFFECT-RAN

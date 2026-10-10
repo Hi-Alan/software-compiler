@@ -1,0 +1,52 @@
+# T12b — row-level rejection: the ownership axis denies a subject a record
+# they do not own, while the record's owner still reaches it.
+#
+# The positive half is load-bearing. A runtime that denied every read would
+# satisfy a bare 403 assertion, so the scenario reads the SAME record twice,
+# once as its owner (200) and once as a different subject holding the same
+# rbac read grant (403). The denial is therefore attributable to the row, not
+# to the role's grant set: sales holds `read: standard` and can read their own
+# rows in the sibling scenario, so nothing about their grant explains this
+# refusal.
+#
+# This is the record axis (`ownership`) as distinct from the field axis: the
+# whole row is refused, no key of it is returned.
+name: row_level_denied
+description: >
+  a subject who holds the read grant but does not own the record is refused
+  the row, while the record's owner reads the same row.
+prepare:
+  - run: |
+      php artisan tinker --execute='
+      use App\Models\Order;
+      use App\Models\User;
+      $owner = User::where("email", "manager@example.test")->first();
+      $order = Order::create([
+          "code" => "ROW-1",
+          "amount" => 120,
+          "lines_present" => true,
+          "remark" => "seed",
+          "owner" => (string) $owner->id,
+          "status" => "pending",
+      ]);
+      echo $order->id;
+      '
+    save_output: order_id
+steps:
+  - name: the owner reads their own record
+    request:
+      method: GET
+      path: /api/orders/{order_id}
+      as_role: manager
+    expect:
+      status: 200
+      json:
+        id: "{order_id}"
+        code: ROW-1
+  - name: a different subject with the same read grant is refused the row
+    request:
+      method: GET
+      path: /api/orders/{order_id}
+      as_role: sales
+    expect:
+      status: 403
