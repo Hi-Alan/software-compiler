@@ -326,4 +326,6 @@ laravel GET /api/visits/breakdowns/by_customer_level   500 → 200
 gofmt -l <本批改动的 4 个 .go 文件>   （空）
 ```
 
-**未完成的最后一步**：本机 shell 在收尾阶段反复被 SIGTERM 杀掉（并行 docker/conformance 抢资源），`git status --short` 逐项确认与 `git commit` 未能执行；改动已在磁盘上，文件清单见 §5。
+**提交**：`a398a54` `fix(reporting): breakdowns 范围谓词加关系前缀，SQL 类型名归 target 词汇表`（8 个文件，未使用 `git add -A`，提交前逐项 `git status --short` 确认）。
+
+`templates/gin.v2/target.v2.yaml` 的 `key_cast` 由另一个 agent 并行补过一份不带 `COALESCE` 的版本，经 `eda4699` 去重后保留了本批带 `COALESCE` 的那一份；本批提交因此不含该文件。
