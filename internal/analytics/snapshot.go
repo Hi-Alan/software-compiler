@@ -67,6 +67,11 @@ type FieldView struct {
 	// ReadableBy is the sorted role list permitted to read this field, from
 	// field-security's readable_by grants. Empty means unrestricted.
 	ReadableBy []string
+	// tierKnown records whether the input contract actually carried this
+	// field's visibility tiers. False means the contract was absent, so
+	// Sensitive/WriteOnly are the Go zero values rather than resolved facts —
+	// and the field must not be treated as readable.
+	tierKnown bool
 }
 
 // IsTemporal reports whether the field can carry a time window or a bucket.
@@ -157,22 +162,35 @@ func NewSnapshot(biz *bir.Document, cap *capir.Document) *Snapshot {
 			view := &EntityView{Name: ent.Name, Fields: map[string]FieldView{}}
 			for j := range ent.Fields {
 				f := &ent.Fields[j]
+				tier, resolved := tiers[ent.Name][f.Name]
 				// A field the front half pruned is not addressable at all:
 				// exposing it here would let a query name a field that no
 				// other IR layer can see, which is the "hide the column,
 				// still return full data" illusion the DP layers exist to
 				// prevent.
-				if tiers[ent.Name][f.Name].excluded {
+				if tier.excluded {
 					continue
 				}
+				// Tier resolution is not optional. When the input contract is
+				// absent, every field's sensitive/write_only flags read as
+				// false — the Go zero value — which would silently turn the
+				// whole authorization pass into a no-op that authorizes a
+				// `sensitive` field without a warning. So an unresolved field
+				// is marked tier-unknown and treated as denied by
+				// FieldVisibilityOf.
+				//
+				// This is reached whenever a caller builds a snapshot without
+				// the contract (compile.Check alone leaves it nil), which is
+				// precisely the mistake this guards.
 				view.Fields[f.Name] = FieldView{
 					Name:       f.Name,
 					Type:       f.Type,
 					Target:     f.Target,
 					Enum:       append([]string(nil), f.Values...),
-					WriteOnly:  tiers[ent.Name][f.Name].writeOnly,
-					Sensitive:  tiers[ent.Name][f.Name].sensitive,
+					WriteOnly:  tier.writeOnly,
+					Sensitive:  tier.sensitive,
 					ReadableBy: readableBy[ent.Name][f.Name],
+					tierKnown:  resolved,
 				}
 				view.order = append(view.order, f.Name)
 			}
@@ -188,6 +206,8 @@ type fieldTiers struct {
 	writeOnly bool
 	sensitive bool
 	excluded  bool
+	// resolved records that the input contract listed this field at all.
+	resolved bool
 }
 
 // visibilityTiers reads the input contract's visibility tiers per entity.
@@ -208,6 +228,7 @@ func visibilityTiers(cap *capir.Document) map[string]map[string]fieldTiers {
 			out[ent.Entity][f.Name] = fieldTiers{
 				writeOnly: f.WriteOnly,
 				sensitive: f.Sensitive,
+				resolved:  true,
 			}
 		}
 	}
@@ -300,6 +321,16 @@ func (s *Snapshot) QueryableFields(entity, subject string) (map[string]FieldView
 	for _, name := range ent.order {
 		f := ent.Fields[name]
 		switch {
+		case !f.tierKnown:
+			// Fail closed. The contract never listed this field, so its tier is
+			// unknown rather than "not sensitive" — and an unknown tier must not
+			// be read as permission.
+			rejections = append(rejections, Rejection{
+				Entity: entity, Field: name, Reason: HiddenUnknownField,
+				Detail: fmt.Sprintf("field %s.%s has no resolved visibility tier; "+
+					"the input contract is the only source for it, so the field is treated as unreadable",
+					entity, name),
+			})
 		case f.Sensitive:
 			rejections = append(rejections, Rejection{
 				Entity: entity, Field: name, Reason: HiddenSensitive,
@@ -335,6 +366,10 @@ func (s *Snapshot) FieldVisibilityOf(entity, field, subject string) (FieldVisibi
 		return HiddenUnknownField, fmt.Sprintf("field %s.%s is not declared", entity, field)
 	}
 	switch {
+	case !f.tierKnown:
+		return HiddenUnknownField, fmt.Sprintf(
+			"field %s.%s has no resolved visibility tier (the input contract is the only source for it)",
+			entity, field)
 	case f.Sensitive:
 		return HiddenSensitive, fmt.Sprintf("field %s.%s is sensitive", entity, field)
 	case f.WriteOnly:

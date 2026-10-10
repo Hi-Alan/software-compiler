@@ -169,6 +169,8 @@ func main() {
 		if _, err := os.Stdout.Write(body); err != nil {
 			fatal("write action contracts: %v", err)
 		}
+	case "analytics":
+		runAnalytics(os.Args[2:])
 	case "codes":
 		fmt.Print(diagnostic.CodeTable())
 	case "version":
@@ -226,6 +228,10 @@ Usage:
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
   scc actions [input-dir]   (Canonical Action Contract view, RFC-0020)
+  scc analytics [input-dir] [-o out] [--subject role]
+                  (analysis track: compile analysis.yaml against the
+                  compiled CapIR snapshot; S7a-1 emits the analysis IR
+                  and the authorization verdict)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
   scc codes

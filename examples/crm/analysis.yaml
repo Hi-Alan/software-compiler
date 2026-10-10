@@ -1,0 +1,58 @@
+# analysis.yaml — the crm app's analysis track (S7a-1).
+#
+# This is the analysis track's declaration site. It reuses the reporting
+# track's vocabulary (agg / range / bucket / via) rather than restating it:
+# a query here and a metric in Visit's reporting pattern answer the same
+# questions and must accept the same answers.
+#
+# What is NOT restated is authorization. The fields consumed below are checked
+# against the compiled CapIR snapshot for the requested subject, and a
+# sensitive / write_only / ungranted field is refused at compile time.
+#
+# The queries below deliberately stay inside what the crm BIR can express.
+# Visit declares no date or datetime field (S4-B §6.4), so no query uses
+# date_field, bucket, or a via chain onto a temporal field — those vocabulary
+# paths stay reserved until BIR 0.3 admits a declarable temporal type.
+
+version: "0.1"
+app: crm
+
+queries:
+  # Grouped count over an enum: the plain reporting shape.
+  - id: visits_by_status
+    label: 拜访状态分布
+    entity: Visit
+    dimensions:
+      - {field: status}
+    measures:
+      - {name: visit_count, agg: count}
+    order: key_asc
+
+  # Scope predicate: the filter vocabulary is the reporting metric.filter
+  # subset, so `one_of` here means exactly what it means in reporting.yaml.
+  - id: done_visits_this_month
+    label: 本月已完成拜访
+    entity: Visit
+    window: {period: month}
+    measures:
+      - name: visit_count
+        agg: count
+        filter: [{field: status, op: one_of, values: [done]}]
+    order: value_desc
+
+  # An aggregate over a numeric field. `amount` is an integer, so sum/avg are
+  # legal here by the same numeric-type gate reporting applies.
+  - id: deal_total
+    label: 商机总额
+    entity: Visit
+    window: {period: month}
+    measures:
+      - name: total
+        agg: sum
+        field: amount
+        filter: [{field: status, op: one_of, values: [done]}]
+      - name: average
+        agg: avg
+        field: amount
+    order: value_desc
+    limit: 10
