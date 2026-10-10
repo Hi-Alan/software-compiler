@@ -390,6 +390,78 @@ tests:
     expect_codes: [PAT-RPT-028]
     expect_no_publish: true
 
+  # --- the positive half (S7c follow-up) -----------------------------------
+  #
+  # The 27 negative cases assert that the pattern rejects a bad declaration.
+  # None of them can see the defect S7c §6.1 found, because its shape is a
+  # CLEAN compile that emits a broken query: no diagnostic fires, so a
+  # negative case has nothing to assert on. These two compile the base v2 and
+  # read the artifact instead — the only place the defect is visible before
+  # an engine is asked to run the query.
+  #
+  # Neither is allowed to stay a "theoretically catches it" case: each was
+  # falsified by reverting the one thing it guards (the composer's column
+  # qualifier; the vocabulary's COALESCE) and confirmed red before being
+  # restored to green. See reports/S7c-breakdowns-fix.md §7.5.
+
+  - id: rpt.join_breakdown_qualifies_its_columns
+    type: positive_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A breakdown whose dimension runs through a via chain composes its GROUP
+      BY query over two relations, so every base-table column it names must
+      carry the relation that owns it. The patch widens the metric's scope to
+      two values at the same time, which pins the other half of the query the
+      S7c report doubted: the placeholder count of a multi-value `one_of`
+      tracks the declared values (before the fix the joined region read
+      `WHERE created_at >= ? ... AND status IN (?)` — ambiguous and, on a
+      single-value filter, indistinguishable from a binding bug).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/1/patterns/1/params/metrics/2/filter/0/values/-
+        value: lost
+    expect_backend_artifact_contains:
+      # The joined region: window predicate, aggregate and scope all owned
+      # by the metric's own table, and the two-value scope spelled as two
+      # placeholders.
+      - "visits.created_at >= ?"
+      - "SUM(visits.amount)"
+      - "visits.status IN (?, ?)"
+      - "LEFT JOIN customers AS customer"
+    absent_backend_artifact_contains:
+      # The defect, one string per symptom: a bare window predicate, a bare
+      # aggregate column, and a bare scope column.
+      - "WHERE created_at"
+      - "WHERE status IN"
+      - " AND status IN"
+      - "SUM(amount)"
+      - "COUNT(amount)"
+
+  - id: rpt.null_group_lands_on_the_empty_key
+    type: positive_patch
+    status: pass
+    pipeline: v2
+    description: >
+      The zero-fill contract promises a NULL group — a host row whose via hop
+      found nothing — lands on the deterministic "" key rather than on NULL,
+      so a closed-set region and a runtime-set region agree on what a missing
+      group is called. That is the key cast's whole job, so the artifact must
+      spell the cast that collapses NULL before the grouping value reaches the
+      client. Dropping the COALESCE (the shape a concurrent hand added to
+      gin's vocabulary during this batch) would open the hole silently: the
+      compile stays green and the client starts seeing a NULL key.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /app/title
+        value: Reporting X6 Positive
+    expect_backend_artifact_contains:
+      - "COALESCE(CAST("
+
   - id: rpt.expr_proj_001_expression_metric
     type: negative_patch
     status: pass

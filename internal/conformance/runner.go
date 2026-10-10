@@ -562,10 +562,21 @@ func runWireX6(opts Options, recordPass func(string)) error {
 // pinned PAT-RPT code (or EXPR-PROJ-001 for the expression metric gate).
 func runReportingX6(opts Options, recordPass func(string)) error {
 	root := filepath.Join(opts.SuiteDir, "extensions", "reporting.x6")
-	return RunNegativePatchCases(
+	if err := RunNegativePatchCases(
 		filepath.Join(root, "manifest.yaml"),
 		opts.TemplatesDir,
 		"reporting.x6.negative_patch",
+		recordPass,
+	); err != nil {
+		return err
+	}
+	// The positive half (S7c follow-up). The negative half asserts the
+	// pattern's diagnostics; these assert the artifact the compile emitted,
+	// which is the only place the JOIN-shape defect is visible at all.
+	return RunPositivePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"reporting.x6.positive_patch",
 		recordPass,
 	)
 }

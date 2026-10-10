@@ -88,6 +88,19 @@ type manifestTest struct {
 	// Vue view still binds a column the API never returns, and only reading the
 	// emitted file rules that out.
 	AbsentFrontendMentions []string `yaml:"absent_frontend_mentions"`
+	// ExpectBackendArtifactContains lists strings that must appear somewhere in
+	// the compiled backend artifact, and AbsentBackendArtifactContains the ones
+	// that must appear nowhere in it.
+	//
+	// These are the backend's twin of AbsentFrontendMentions, and they exist
+	// for the same reason: the IR-shape assertions above read what the compiler
+	// *decided*, while these read what it *emitted*. A reporting region can
+	// lower into a well-formed IR and still compose a query no engine will
+	// execute — an unqualified column under a LEFT JOIN is a 500 at request
+	// time (S7c §6.1), and neither the IR nor the diagnostics say a word about
+	// it. Only the artifact's own text can.
+	ExpectBackendArtifactContains []string `yaml:"expect_backend_artifact_contains"`
+	AbsentBackendArtifactContains []string `yaml:"absent_backend_artifact_contains"`
 	// ExpectEntityReadKeys maps an entity to the closed read key set its L2
 	// aggregate must carry on BOTH ListKeys and GetKeys. Asserting the value
 	// rather than the equality is what keeps the GetKeys ≡ ListKeys invariant
@@ -171,6 +184,13 @@ type positivePatchCase struct {
 	expectViewModes           map[string]string
 	expectWriteRejectedFields map[string][]string
 	absentWriteRejectedFields map[string][]string
+	expectBackendContains     []string
+	absentBackendContains     []string
+	// pipeline selects the compile pipeline for the case, exactly as it does
+	// on a negative case (empty = v1). A v2-only surface — reporting, wire —
+	// has nothing to assert on a v1 compile, so without this the positive
+	// runner could never reach it.
+	pipeline string
 }
 
 // RunPositivePatchCases executes every `positive_patch` entry in the manifest at
@@ -226,7 +246,9 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			len(entry.AbsentFrontendMentions) == 0 && len(entry.ExpectEntityReadKeys) == 0 &&
 			len(entry.ExpectProjectionViewModes) == 0 &&
 			len(entry.ExpectWriteRejectedFields) == 0 &&
-			len(entry.AbsentWriteRejectedFields) == 0 {
+			len(entry.AbsentWriteRejectedFields) == 0 &&
+			len(entry.ExpectBackendArtifactContains) == 0 &&
+			len(entry.AbsentBackendArtifactContains) == 0 {
 			return nil, fmt.Errorf("positive_patch %q declares no assertion", entry.ID)
 		}
 		cases = append(cases, positivePatchCase{
@@ -246,6 +268,9 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			expectViewModes:           entry.ExpectProjectionViewModes,
 			expectWriteRejectedFields: entry.ExpectWriteRejectedFields,
 			absentWriteRejectedFields: entry.AbsentWriteRejectedFields,
+			expectBackendContains:     entry.ExpectBackendArtifactContains,
+			absentBackendContains:     entry.AbsentBackendArtifactContains,
+			pipeline:                  entry.Pipeline,
 		})
 	}
 	return cases, nil
@@ -274,6 +299,7 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 		TemplatesDir:   templatesDir,
 		BackendTarget:  "laravel",
 		FrontendTarget: "vue-tdesign",
+		Pipeline:       tc.pipeline,
 	})
 	diagnostics := compileDiagnostics(result, compileErr)
 	if compileErr != nil {
@@ -288,6 +314,15 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 		if hasDiagnostic(diagnostics, code) {
 			return fmt.Errorf("expected no %s, got %s", code, summarizeCodes(diagnostics))
 		}
+	}
+	// The v2 pipeline lowers into its own carriers and renders real files; the
+	// v1 shape assertions below read carriers it never populates, so a v2 case
+	// asserts on the artifact it produced instead.
+	if tc.pipeline == compile.PipelineV2 {
+		if result == nil || result.BackendV2 == nil {
+			return fmt.Errorf("positive case produced no v2 Backend IR")
+		}
+		return assertBackendArtifact(tc, filepath.Join(outputDir, "backend"))
 	}
 	if result == nil || result.Backend == nil {
 		return fmt.Errorf("positive case produced no Backend IR")
@@ -313,7 +348,92 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 	if err := assertViewModes(tc, result.Projection); err != nil {
 		return err
 	}
-	return assertFrontendOutputOmits(tc, filepath.Join(outputDir, "frontend"))
+	if err := assertFrontendOutputOmits(tc, filepath.Join(outputDir, "frontend")); err != nil {
+		return err
+	}
+	return assertBackendArtifact(tc, filepath.Join(outputDir, "backend"))
+}
+
+// backendArtifactExtensions are the file kinds the backend-artifact
+// assertions read. Deliberately narrow, and for the same reason the frontend
+// helper's is: a dependency's own source (vendor/, node_modules/) is not
+// something this compiler emitted, and a match inside it would be a match on
+// someone else's text.
+var backendArtifactExtensions = map[string]bool{
+	".php": true,
+	".go":  true,
+	".sql": true,
+}
+
+// assertBackendArtifact reads the compiled backend artifact's own files and
+// asserts which strings appear in them, and which must not.
+//
+// It is the assertion that looks at the product rather than at the IR or the
+// diagnostics, and it exists because a whole class of defect is invisible to
+// both: the compile succeeds, the IR is well-formed, no diagnostic fires, and
+// the emitted artifact is still wrong in a way only an engine can discover —
+// at request time, as a 500. S7c §6.1 is that class exactly: a reporting
+// breakdown whose dimension traverses a via chain composes a query over two
+// relations and wrote its base-table columns bare, so `created_at` named two
+// columns. Nothing short of the artifact's text (or executing it) sees that.
+//
+// Searching the text rather than parsing the language is deliberate here, as
+// it is on the frontend side: the claim is about what the emitted bytes say,
+// and an emitted query is a string the target's engine will read verbatim.
+func assertBackendArtifact(tc positivePatchCase, backendDir string) error {
+	if len(tc.expectBackendContains) == 0 && len(tc.absentBackendContains) == 0 {
+		return nil
+	}
+	type found struct {
+		rel string
+		hit string
+	}
+	var offenders []string
+	present := map[string]found{}
+	err := filepath.WalkDir(backendDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if name := d.Name(); name == "vendor" || name == "node_modules" || name == ".git" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !backendArtifactExtensions[filepath.Ext(path)] {
+			return nil
+		}
+		body, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		rel, _ := filepath.Rel(backendDir, path)
+		text := string(body)
+		for _, want := range tc.expectBackendContains {
+			if _, seen := present[want]; !seen && strings.Contains(text, want) {
+				present[want] = found{rel: rel, hit: want}
+			}
+		}
+		for _, forbid := range tc.absentBackendContains {
+			if strings.Contains(text, forbid) {
+				offenders = append(offenders, fmt.Sprintf("%s still contains %q", rel, forbid))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("backend artifact: %w", err)
+	}
+	for _, want := range tc.expectBackendContains {
+		if _, seen := present[want]; !seen {
+			return fmt.Errorf("expect_backend_artifact_contains: no generated backend file contains %q", want)
+		}
+	}
+	if len(offenders) > 0 {
+		sort.Strings(offenders)
+		return fmt.Errorf("absent_backend_artifact_contains: %v", offenders)
+	}
+	return nil
 }
 
 // assertPageSurface checks that the Frontend IR's page columns and search

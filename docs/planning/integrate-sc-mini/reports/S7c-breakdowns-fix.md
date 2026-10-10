@@ -251,26 +251,81 @@ sqlite3.OperationalError: ambiguous column name: created_at
 
 `storage.key_cast` 那一轴的「塞垃圾」证据就是 §2.1 里的第三条与第四条：词汇表不存在时 `TestEveryReportingTargetDeclaresTheKeyCast` 报「declares aggregates but not both arms of storage.key_cast」；三个 target 都补上后转绿。缺一个方言臂即 build failure，没有隐藏默认值。
 
-### 7.4 reporting.x6 正例条目：待 lead 裁决（阻塞项）
+### 7.4 reporting.x6 正例条目（选项 A，已落地）
 
-见 §8.1。缺陷是「编译通过但产物错」，需要一条正例检查。现状：
+缺陷是「编译通过但产物错」，负例机制装不下它（没有任何 diagnostic 会响），所以检查必须落在正例侧、且必须读产物。lead 已授权选项 A：增量改 `internal/conformance/negativepatch.go`，不动既有语义。改了三处：
 
-- `runReportingX6` 只跑 negative_patch；
-- conformance 唯一的正例机制是 `positive_patch`（`internal/conformance/negativepatch.go`），它有两个硬约束绕不开：`runPositivePatchCase` **不传 `Pipeline`**（`manifestTest` 有 `pipeline` 字段但被忽略），所以正例只能跑 v1 管线，而 v1 没有 reporting lowering；且它的断言面全是 v1 的 IR 形状，**没有任何针对产物文件内容的正向断言**（只有 `absent_frontend_mentions` 这一个反向实例）。
+1. **`pipeline` 现在真的传进 `compile.Run`**。`manifestTest.Pipeline` 字段早已存在，但正例 runner 一直没用它——`runPositivePatchCase` 里没有 `Pipeline:` 一行，于是每条声明 `pipeline: v2` 的正例都被静默当成 v1 编译。空值仍等于 v1，所以不带该字段的条目行为完全不变。
+2. **新增一对产物断言** `expect_backend_artifact_contains` / `absent_backend_artifact_contains`。它们是既有的 `absent_frontend_mentions` 在后端侧的孪生：前者读 IR 形状（编译器**决定**了什么），这两个读产物文本（编译器**发出**了什么）。扫描范围限定 `.php/.go/.sql`，跳过 `vendor/`、`node_modules/`、`.git`。
+3. **v2 正例走自己的断言面**。v2 管线填的是 `BackendV2/FrontendV2`，v1 形状断言读的那些载体它根本不填，所以对 `pipeline: v2` 的条目在断言完 `expect_codes`/`absent_codes` 之后短路到 `assertBackendArtifact`。注意顺序：`expect_codes`/`absent_codes` 在短路**之前**执行，v2 条目不会因为短路而丢掉诊断断言。
 
-已向 lead 提交三个选项，等待裁决。
+`internal/conformance/runner.go` 的 `runReportingX6` 现在在负例之后接着跑 `RunPositivePatchCases`（前缀 `reporting.x6.positive_patch`）。manifest 新增两条：
+
+- **`rpt.join_breakdown_qualifies_its_columns`**：patch 给 deal_total 过滤器的 `one_of` 追加 `lost`，把 S7c 报告里存疑的另一半也钉住——多值 `one_of` 的占位符个数（单值过滤时「一个 `?`」与「绑定个数写错」在文本上不可分辨）。期望 `visits.created_at >= ?`、`SUM(visits.amount)`、`visits.status IN (?, ?)`、`LEFT JOIN customers AS customer`；禁止 `WHERE created_at`、`WHERE status IN`、` AND status IN`、`SUM(amount)`、`COUNT(amount)`。
+- **`rpt.null_group_lands_on_the_empty_key`**：零填充契约要求 NULL 分组落 `''` 键，那是 key cast 的唯一职责，所以产物必须拼出那层 `COALESCE`。期望 `COALESCE(CAST(`。
+
+`reporting.x6` 的 T0 计数从 **77 → 79**（77 条既有 + 2 条新增，0 skipped）。
+
+### 7.5 新覆盖的「塞垃圾」验证：三条断言，各自独立证伪
+
+「登记任何已保护之前先证伪它」。每条新断言都按「改回缺陷 → 必须变红 → 恢复 → 必须变绿」跑过，且是**各自独立**地变红：
+
+**① 列限定（expect 臂）**——把 `reportingColumn` 改回「返回裸列名」：
+
+```
+conformance failed: CONF-001 reporting.x6.positive_patch.rpt.join_breakdown_qualifies_its_columns:
+  expect_backend_artifact_contains: no generated backend file contains "visits.created_at >= ?"
+```
+
+**② 禁止臂不是摆设**——保留修复，把 `absent_backend_artifact_contains` 里的一条临时指成产物里**确实存在**的 `SUM(visits.amount)`：
+
+```
+conformance failed: CONF-001 reporting.x6.positive_patch.rpt.join_breakdown_qualifies_its_columns:
+  absent_backend_artifact_contains: [app/Http/Controllers/Api/VisitController.php still contains "SUM(visits.amount)"]
+```
+
+这条顺带证明禁止臂真的在扫文件、并且报错时会指名文件——不是「没匹配上所以静默通过」。（①只能证明 expect 臂会响；禁止臂在 ①里被 expect 臂抢先短路，所以它必须单独证伪，否则它可能是死的。）
+
+**③ NULL 分组落 `''` 键**——把 laravel `target.v2.yaml` 的 `storage.key_cast` 两条臂的 `COALESCE` 去掉（即并行批次里 gin 那份被去重前的形状）：
+
+```
+conformance failed: CONF-001 reporting.x6.positive_patch.rpt.null_group_lands_on_the_empty_key:
+  expect_backend_artifact_contains: no generated backend file contains "COALESCE(CAST("
+```
+
+三条各自恢复后，`reporting.x6` 回到 **79 passed / 0 skipped**。
+
+`expect_backend_artifact_contains` 里出现的字符串刻意不含任何方言类型名（`CHAR`/`TEXT` 一个都没有）——那两个词只存在于各 target 的 `storage.key_cast` 里。断言读的是 `COALESCE(CAST(` 这层与方言无关的 NULL 折叠契约，因此换 target、换方言拼写都不会把它变成恒真或恒假。
+
+### 7.6 回归面：presentation.x6 与 service.x6 的计数必须不动
+
+选项 A 动的是所有 `positive_patch` 共用的 runner，所以必须证明它没有顺手改掉别人的语义：
+
+| 扩展 | 基线与本批后 | 结论 |
+| --- | --- | --- |
+| `presentation.x6` | **77 passed / 0 skipped**（前后一致） | 不变。其 positive 条目无一声明 `pipeline`，`Pipeline: ""` 与改动前等价 |
+| `service.x6` | **66 passed / 0 skipped**（前后一致） | 计数不变 |
+| `wire.x6` | **51 passed / 0 skipped** | 只跑负例，不受影响 |
+
+`presentation.x6` 计数不变是硬闸门：变了就停。
+
+### 7.7 service.x6 的死正例：只调查，未接线
+
+`svc.000_base_compiles` 声明了 `type: positive_patch` + `pipeline: v2` + `absent_codes: [CAP-011..022]`，但它**从未被执行**：`runServiceX6`（`internal/conformance/runner.go:590`）只调 `RunNegativePatchCases`，没有 `RunPositivePatchCases`。实测输出里 66 条检查没有一条叫 `svc.000`，也没有任何 `positive_patch` 前缀。
+
+探活实验（临时给它的 patch 追加一个会触发 CAP-011 的坏名字，随后已还原，`git diff` 为空）：`service.x6` 仍然 66 passed / 0 skipped，不红——**它不是「碰巧绿的断言」，而是根本没有跑**。这是既有的机制缺口，不是本批引入的；`runWireX6` 同样只跑负例。按 lead 指示只登记、不接线。
+
+值得记一笔的副作用：本批之前，即使把它接上也是死的——`pipeline: v2` 被忽略意味着它在 v1 管线上断言「CAP-015/016 不响」，而 CAP-015/016 是 v2 的导出投影 lowering 才会产生的码，v1 编译永远不可能让它响。补上 `Pipeline` 传递之后，这条若被接线就是活的。接不接线仍归 lead。
 
 ---
 
 ## 8. 未完成 / 待决
 
-### 8.1 reporting.x6 的正例条目（阻塞，待 lead）
+### 8.1 （已解除）reporting.x6 的正例条目
 
-三选项已提交：
+lead 裁定选项 A，已落地并完成证伪，见 §7.4 / §7.5。S3d 判据里不再需要为此登记缺口。
 
-- **A**：授权改 `internal/conformance/negativepatch.go`（补 `pipeline` 传递 + 一对后端产物断言），随后 reporting.x6 加 1–2 条 `positive_patch`；
-- **B**：不动 `internal/conformance/**`，该检查只落在 `internal/render/v2` 的 Go 单测里，reporting.x6 不增条目，并在 S3d 判据里显式登记这处缺口；
-- **C**：由 lead 另行指派做 conformance 机制扩展。
+仍待决的一项：§7.7 里 `service.x6`（以及 `wire.x6`）声明了 `positive_patch` 但 runner 没接正例 runner，属既有机制缺口，按指示只调查未接线。
 
 ### 8.2 laravel target 的 MySQL 臂没有端到端
 
@@ -304,9 +359,17 @@ go test -count=1 ./...
 # 3) 一致性（必须显式列出扩展 id；不带参数时一个扩展都不跑）
 ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance reporting.x6
   PASS   → /tmp/scc-regress/scc conformance --extension reporting.x6
-           T0 compiler: 77 passed, 0 skipped（与既有基线一致，本批未增条目）
-./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance wire.x6 service.x6 actions.x6
-  PASS
+           T0 compiler: 79 passed, 0 skipped（77 条既有 + 本批 2 条 positive_patch）
+./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance presentation.x6
+  PASS   T0 compiler: 77 passed, 0 skipped（与基线一致，计数不动是硬闸门）
+./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance wire.x6 service.x6
+  PASS   （wire 51/0、service 66/0）
+./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance actions.x6
+  FAIL   t2.action_behavior.actions.command_effect_invoked: POST .../commands/archive_orders
+         returned 422 "field rows is not in the input contract of command archive_orders"
+         —— 与本批无关：actions.x6 走 internal/conformance/actions.go，其注释明确声明不复用
+         RunPositivePatchCases（actions.go:74），本批改的代码路径在 actions.x6 上不可达；
+         该场景属 T12b 在修的四个 actions.x6 场景之一。
 ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh conformance targets.x6
   PASS（32 分钟；第一次跑在容器内的 composer install 步骤上失败，属资源竞争导致的环境故障，
        清理本批容器后重跑通过）
