@@ -333,9 +333,22 @@ conformance failed: CONF-001 service.x6.positive_patch.svc.000_base_compiles: po
 1. **它列的 11 个 CAP 码全是 `SeverityError`**（`internal/diagnostic/codes.go:316-334`，逐条核对）。任何一个真的响了，编译就失败，`compileErr != nil` 分支先返回 `positive case failed to compile: CAP-0xx`；`absent_codes` 的循环在它**后面**，永远轮不到。
 2. **base 样本根本不发任何诊断**。把 `expect_codes` 临时改成 `[PAT-RPT-WARN-001]` 后报错原文是 `expected PAT-RPT-WARN-001, got no diagnostics` —— `summarizeCodes` 打印的是实际诊断列表，是空的。所以也找不到任何非致命码能去触发 `absent_codes` 那一臂。
 
-结论：`svc.000_base_compiles` 的 `absent_codes` 是一份**装饰性清单**——它不可能成为让这条变红的原因，真正的守卫是「编译必须成功」。这不改变「这条现在会红、且已证明」的裁定，但**不该被登记成「CAP-011..022 已被保护」**：那 11 个码在这条上是被编译失败隐式覆盖的，与 `absent_codes` 无关。若将来某个 CAP 码降级为 warning，这一臂才会第一次有机会跑。
+**结论（请按此措辞登记，不要改写成「已保护」）**：
 
-（同一逻辑也适用于 reporting.x6 两条新正例的 `absent_backend_artifact_contains`：那一臂是**单独证伪过**的，见 §7.5 ②，所以那边可以算已保护。这边没有对应的证据，故不作同等登记。）
+对 `svc.000_base_compiles` 这条，**真实守卫是「编译必须成功」，不是 `absent_codes`。**
+`absent_codes` 是一份**装饰性清单**：声明了、机制也注册了、但它在这条上**结构上不可达**，
+永远不可能成为让这条变红的原因。
+
+- **绝不能写成「CAP-011..022 已被保护」**。那 11 个码在这条上是被「编译失败」隐式覆盖的，
+  与 `absent_codes` 无关——把功劳记到 `absent_codes` 头上，就是在登记一条假保护。
+- 这不推翻 §7.7 的裁定：这条现在**确实会红，且已连跑两次证明**。红的原因是编译失败，不是清单。
+- 若将来某个 CAP 码降级为 warning，`absent_codes` 这一臂才会第一次有机会执行。
+
+lead 已按本节原文把它登记为**第 7 例「声明 + 注册 + 结构上不可达」的假保护**。
+
+（对照：reporting.x6 两条新正例的 `absent_backend_artifact_contains` 是**单独证伪过**的——
+见 §7.5 ②，把 absent 临时指成产物里确实存在的串，报错指名 `app/Http/Controllers/Api/VisitController.php`。
+那一臂有证据表明它真的在扫文件，所以那边**可以**算已保护。service.x6 这边没有对应证据，**不作同等登记**。）
 
 ### 7.9 wire.x6：只调查，未接线（按 lead 指示）
 
@@ -351,7 +364,9 @@ lead 裁定选项 A，已落地并完成证伪，见 §7.4 / §7.5。S3d 判据�
 
 ### 8.2 （已解除）service.x6 的正例 runner 未接线
 
-lead 裁决接线，已完成并证伪，见 §7.7。遗留一条**不该误登记**的结论，见 §7.8：`svc.000_base_compiles` 的 `absent_codes` 是装饰性的，不应写成「CAP-011..022 已被保护」。
+lead 裁决接线，已完成并证伪，见 §7.7——这条现在会红，且已连跑两次证明。
+
+**但守卫是什么必须写准**：真实守卫是「编译必须成功」，不是 `absent_codes`。后者在这条上结构上不可达（11 个 CAP 码全是 `SeverityError`，且 base 零诊断），属**装饰性清单**，lead 已按此登记为第 7 例假保护。**不得写成「CAP-011..022 已被保护」**。详见 §7.8。
 
 ### 8.3 本批实测到的一次环境抖动（影响取证方法，不影响结论）
 
