@@ -39,7 +39,7 @@
 | `regress.sh build` | PASS | **PASS** |
 | `regress.sh test ./internal/render/v2` | PASS | **PASS**（1 package，-count=1） |
 | `regress.sh conformance actions.x6` | PASS 95 / T0 79 / T1 3 / T2 13 / 0 skipped | **PASS**：`T0 79 / T1 3 / T2 13 / 0 skipped`（与基线逐项一致）。曾连续 6 次 exit 137（本机并发重载），机器空闲后以 `scc conformance --level all --extension actions.x6` 直接跑通（exit 0，4m40s）。 |
-| `regress.sh conformance targets.x6` | PASS 81 / T0 50 / T1 18 / T2 13 / 0 skipped | **未由本批执行**；同时段另一 agent 的 `targets.x6` 跑完但 **FAIL（CONF-001 `targets.procurement` runtime start prepare 步 composer install，exit 1）**，失败点在 **plain** procurement 条目，非 cap。见 §⑤。 |
+| `regress.sh conformance targets.x6` | PASS 81 / T0 50 / T1 18 / T2 13 / 0 skipped | **PASS 84 / T0 50 / T1 20 / T2 14 / 0 skipped**（计数变化源于并行 agent 新增的 cap 分区条目 `led-erp-full-cap`，见 `conformance/targets.yaml:80-86`；该实跑在**包含本批提交 `3c5fbc9`** 的树上完成，由 `cc2454a` 登记）。⇒ **`crm-cap` 与新增 `led-erp-full-cap` 两处 cap 条目在闸门启用后均绿。** 本批另有一次自跑因本机并发重载未取得退出码（见 §⑤）。 |
 | acceptance v2 M1（`--backend laravel-cap --backend-only led-erp-full`） | M1 10/10、OTC 4/5 | **M1 10/10、OTC 4/5（唯一红项 RC-02）** |
 
 acceptance 实跑命令（按 lead 给定）：
@@ -109,7 +109,7 @@ M1 仍 10/10，说明闸门对合法请求是放行、对越权是 ring 1 拒绝
    因此 gate 项 `roles=[] ownership=false cases=[] guards=[] preconditions=[]`，
    ring 1/3/4/5 全过，ring 2（写投影）接受 `crud_flow.yaml` 的 `{name,phone,level}`，
    ring 6 只查 path binding。`crud_flow.yaml:78-83` 的 `DELETE contacts → 204` 无 terminal
-   状态可命中。⇒ `crm-cap` 预期不受影响（未能实跑复核，见 §⑤）。
+  状态可命中。⇒ `crm-cap` 预期不受影响；**已由 `targets.x6` 的 PASS 84 实测复核**（§②）。
 
 5. **未发现「为绿灯把闸门改松」的任何改动** —— 闸门模板与 plain 逐字节相同。
 
@@ -117,15 +117,18 @@ M1 仍 10/10，说明闸门对合法请求是放行、对越权是 ring 1 拒绝
 
 ## ⑤ 未完成项与已排除的可能性
 
-**未完成 / 未能执行的判据**：
-- `targets.x6` **未能由本批取得退出码**（机器空闲后已后台启动重跑，见文末补记；
-  默认按「未取得」如实登记）。
-  背景：本批执行期间 `actions.x6` 与 `targets.x6` 均曾连续 **多次 exit 137（SIGTERM）**；
+**未完成 / 未能由本批直接取得退出码的判据**：
+- `targets.x6`：本批自跑因本机并发重载未取得退出码，但 **该判据最终由并行 agent 的实跑闭合**：
+  在包含本批提交 `3c5fbc9` 的树上，`targets.x6` 跑出 **PASS 84 / T0 50 / T1 20 / T2 14 / 0 skipped**
+  （登记于 `cc2454a`；计数变化来自并行新增的 `led-erp-full-cap` 条目），
+  即 `crm-cap` 与新增 `led-erp-full-cap` 两处 cap 条目在闸门启用后均绿。
+- 本批执行期间 `actions.x6` 与 `targets.x6` 均曾连续 **多次 exit 137（SIGTERM）**；
   同时段 `echo hello` 亦 exit 137，确认是本机并发重载（另一 agent 的 `targets.x6` 正在跑
   npm 构建），**非任务失败**。按 lead 纪律「连续 3 次 exit 137 → 停止 shell、改用
-  Grep/Read/Glob、如实报告」，先停止 shell；机器空闲后 `actions.x6` 已直接跑通（见 §②）。
-- 附：另一 agent 的 `targets.x6` 实跑结果为 **FAIL（CONF-001 `targets.procurement` runtime start /
-  prepare composer install exit 1）**，失败点在 **plain** procurement 条目，与 cap 模板无关。
+  Grep/Read/Glob、如实报告」，先停止 shell；机器空闲后 `actions.x6`（exit 0）与提交均恢复。
+- 旁记：更早一次 `targets.x6` 曾 **FAIL（CONF-001 `targets.procurement` runtime start /
+  prepare composer install exit 1）**，失败点在 **plain** procurement 条目（网络/环境 flaky），
+  与 cap 模板无关；其后一轮已整体 PASS。
 
 **已排除的可能性（逻辑证明，替代未跑成的 conformance）**：
 - `actions.x6` **不可能被本批影响**：该扩展只编译 `examples/*` 的 **plain** 目标
