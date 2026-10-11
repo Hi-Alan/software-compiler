@@ -186,6 +186,7 @@ runner 的 fail-fast 行为会让「未跑」伪装成「跑过」——**这是
 | Grep 工具大小写敏感 | `units:` 匹配不到 Go 的 `Units` | 排查「是否存在」用 `-i` + 多形态 |
 | `grep -rlc` | 输出 `file:count`（`-l`/`-c` 冲突） | 要文件名 `-rl`，要计数 `-rc` |
 | `sed -i` | macOS 需空扩展参数；本会话 `sed -i ''` 亦失败 | 小文件直接用 Edit 工具 |
+| **管道掩盖退出码** | `go build ./... \| head -5 && echo OK` 在**构建失败**时也打印 OK（管道状态取末命令 `head`）⇒ 误报过一次 BUILD_OK | 用 `if cmd; then … else … fi`，或 `set -o pipefail`。同类：`grep` 无匹配返 1，也会**静默中断 `&&` 链**（本次 `docker run … && python` 因此没跑） |
 | Docker 长命令 | 沙箱下可能 SIGTERM（exit 137） | 拆短；不可用时如实报告，**不据此宣称任务完成** |
 
 **根本判据：「没采到」≠「不存在」。** 用样本下「不存在」的结论前，先确认采样覆盖了正确主体。
