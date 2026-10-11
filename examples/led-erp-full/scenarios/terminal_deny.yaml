@@ -1,0 +1,65 @@
+# led-erp-full — 终态（cancelled）报价单的 delete 被 ring 5 守卫拒绝的运行时场景。
+#
+# 为什么这个场景存在：GAP-006。终态守卫 `terminal_state_deny` 只由 BIR 的
+# `lifecycle.params.terminal` 声明驱动（`patterns/registry/lifecycle.yaml:58-66`）。
+# 在 Quotation lifecycle 加 `terminal: [cancelled]` 之前，cap 侧没有任何一条活的
+# terminal 守卫，于是「delete 命中终态 ⇒ 422 guard_failed」这条行为在 cap 上从未
+# 被任何闸门端到端执行过。plain 侧的同类证明在
+# `conformance/extensions/actions.x6/scenarios/510_ring5_guard_failed_terminal.yaml`，
+# 其注释原文：「a delete that never consulted the registry would return 204 and the
+# declaration would be dead.」本场景就是 cap 上的那份证明。
+#
+# 断言链（六环闸门，`templates/laravel-cap.v2/overlays/action_controller.php.jet`）：
+#   ring 1 authorization：sales 主体持有 Quotation.delete 授权（standard，非
+#     all_within_tenant），故记录 owner 必须等于主体 id —— 否则先被 403 拦下；
+#   ring 2-4：delete 无 input/cases/preconditions，直接通过；
+#   ring 5 action_guards：记录 state=cancelled 命中 terminal_state_deny ⇒
+#     422 guard_failed（`delete.php.jet` 首行即调 gate）。
+#
+# 本场景只断言业务事实，不读被测实现。
+name: led_erp_terminal_deny
+description: >
+  终态（cancelled）报价单的 delete 被 ring 5 的 terminal_state_deny 守卫
+  拒绝（422 guard_failed）；证明 cap 的行寻址 delete 真的走闸门。
+prepare:
+  # 一租户、一经销商、一张终态报价单；主体（sales）必须带同一租户、且是 owner。
+  - run: |
+      php artisan tinker --execute='
+      use Illuminate\Support\Facades\DB;
+      use App\Models\User;
+      $tid = DB::table("tenants")->insertGetId([
+          "code" => "R5T-T",
+          "name" => "终态测试租户",
+          "created_at" => now(),
+          "updated_at" => now(),
+      ]);
+      $u = User::where("email", "sales@example.test")->first();
+      $u->forceFill(["tenant_id" => $tid])->save();
+      $pid = DB::table("partners")->insertGetId([
+          "tenant_id" => $tid,
+          "name" => "终态客户",
+          "code" => "R5T-P1",
+          "created_at" => now(),
+          "updated_at" => now(),
+      ]);
+      echo DB::table("quotations")->insertGetId([
+          "tenant_id" => $tid,
+          "quote_no" => "R5T-1",
+          "partner_id" => $pid,
+          "owner" => (string) $u->id,
+          "state" => "cancelled",
+          "created_at" => now(),
+          "updated_at" => now(),
+      ]);
+      '
+    save_output: quotation_id
+steps:
+  - name: delete on a quotation in the terminal state is denied
+    request:
+      method: DELETE
+      path: /api/quotations/{quotation_id}
+      as_role: sales
+    expect:
+      status: 422
+      json:
+        code: guard_failed

@@ -2059,6 +2059,13 @@ endpoints:
         max_size: 100
       transitions: true
       guards:
+        - kind: terminal_state_deny
+          actions:
+            - update
+            - delete
+          state_field: state
+          states:
+            - cancelled
         - kind: ownership_deny
           actions:
             - read
@@ -3557,6 +3564,8 @@ transitions:
         - draft
         - pending_approval
         - approved
+        - cancelled
+      terminal:
         - cancelled
       rules:
         - from: draft

@@ -151,6 +151,7 @@ entities:
           field: state
           states: [draft, pending_approval, approved, cancelled]
           initial: draft
+          terminal: [cancelled]
           transitions:
             - { from: draft, to: pending_approval, action: submit }
             - { from: pending_approval, to: approved, action: approve }
