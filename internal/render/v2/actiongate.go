@@ -26,7 +26,10 @@ type GateRing int
 const (
 	// RingAuthorization is the rbac RoleGrant ∩ ownership ∩ field-security
 	// write face. It is first, so an authorization failure always wins over
-	// a later predicate failure.
+	// a later predicate failure. It carries BOTH halves of the ownership
+	// conjunct: the presence half (the record carries an owner) and the
+	// identity half (the record belongs to the current subject, unless a
+	// wide all_within_tenant grant overrides it).
 	RingAuthorization GateRing = iota
 	// RingParametersValid is the request-body contract (L1 write projection
 	// / service inputs): type, closed-set, required shape.
@@ -38,7 +41,9 @@ const (
 	// message passthrough).
 	RingPreconditions
 	// RingActionGuards is the CEL guards (ActionGuard conjoined) plus the
-	// structured terminal/ownership guards.
+	// structured terminal_state_deny guard. The ownership_deny clause is
+	// carried by the contract but is a no-op here: ownership is evaluated
+	// in full by ring 1 (RFC-0020 §11 ring-1 row, 403 authorization_denied).
 	RingActionGuards
 	// RingBindingComplete is the binding completeness (selection non-empty
 	// array, path params present, subject authenticated/injected).
@@ -105,7 +110,10 @@ type ActionGateContract struct {
 	// Preconditions are the closed-set predicate / CEL forms attached via
 	// the kernel Constraint's on: qualifier.
 	Preconditions []ActionPreconditionGate
-	// Guards are the conjoined CEL + structured (terminal/ownership) guards.
+	// Guards are the conjoined CEL + structured guards. The only structured
+	// family the action_guards ring evaluates is terminal_state_deny;
+	// ownership_deny is carried for the reference view but evaluated by
+	// ring 1.
 	Guards []ActionGuardClauseGate
 }
 
@@ -150,7 +158,10 @@ type ActionPreconditionGate struct {
 
 // ActionGuardClauseGate is one conjunct of the action_guards ring.
 type ActionGuardClauseGate struct {
-	Kind       string // cel | terminal_state_deny | ownership_deny
+	// Kind is cel | terminal_state_deny | ownership_deny. ownership_deny is
+	// evaluated by ring 1, not by the action_guards ring (it is a no-op
+	// there); the clause is retained so the contract's guard list is intact.
+	Kind       string
 	Expression string
 }
 

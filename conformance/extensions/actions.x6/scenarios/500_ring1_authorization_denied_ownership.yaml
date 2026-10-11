@@ -1,19 +1,23 @@
-# Ring 5 — action_guards (422 guard_failed): the ownership_deny family.
+# Ring 1 — authorization (403 authorization_denied): the ownership identity
+# half. (RFC-0020 §11 revision, ownership-ring decision A.)
 #
-# `approve` is in the ownership pattern's action list, so the contract carries
-# an ownership_deny guard on the `owner` field. The record's owner is the
-# sales user; the subject is manager. Every earlier ring passes — the role
-# holds the grant, the body is inside the input contract, the order is
-# pending and it has line items — so ring 5 is the ring that must deny.
+# `approve` is in the ownership pattern's action list, so the record must
+# belong to the current subject. The record's owner is the sales user; the
+# subject is manager. Every condition the later rings would read is satisfied
+# — the role holds the grant, the body is inside the input contract, the order
+# is pending and it has line items — so ring 1 is the ring that denies, on the
+# ownership conjunct the ring-1 row of §11 names.
 #
-# Ring 1 already checked the OWNERSHIP PRESENCE half (the record carries an
-# owner at all); the identity half lives in the guard, which is where RFC-0020
-# §11 puts it. Seeing them separated here is what stops ring 1 from shadowing
-# ring 5's code.
-name: ring5_guard_failed_ownership
+# This is the identity half of ownership; the presence half (the record must
+# carry an owner at all) has always been ring 1 too. Both halves now share
+# ring 1's code, so "this is not your record" is a 403 a client can tell apart
+# from a 422 "your data is not valid". Before the revision the identity half
+# lived in ring 5 and reported guard_failed / 422 — the semantic drift this
+# scenario now pins shut.
+name: ring1_authorization_denied_ownership
 description: >
-  approve on an order owned by somebody else is denied by the ownership_deny
-  guard, after every earlier ring has passed.
+  approve on an order owned by somebody else is denied by ring 1's ownership
+  conjunct, reporting authorization_denied / 403.
 prepare:
   - run: |
       php artisan tinker --execute='
@@ -21,7 +25,7 @@ prepare:
       use App\Models\User;
       $owner = User::where("email", "sales@example.test")->first();
       $order = Order::create([
-          "code" => "R5-1",
+          "code" => "R1-OWN-1",
           "amount" => 120,
           "lines_present" => true,
           "remark" => "seed",
@@ -40,6 +44,6 @@ steps:
       body:
         remark: "not mine"
     expect:
-      status: 422
+      status: 403
       json:
-        code: guard_failed
+        code: authorization_denied

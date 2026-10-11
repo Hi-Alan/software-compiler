@@ -33,7 +33,9 @@ use Illuminate\Http\JsonResponse;
 class ActionController extends Controller
 {
     // The canonical six-ring gate, in fixed order (RFC-0020 §11). The
-    // first ring to deny wins.
+    // first ring to deny wins. Ring 1 (authorization) is the ONLY 403: it
+    // carries the whole authorization conjunct — rbac, ownership (both the
+    // presence and the identity half) and field-security.
     private const GATE = [
         ['ring' => 'authorization',    'code' => 'authorization_denied', 'http' => 403],
         ['ring' => 'parameters_valid', 'code' => 'parameters_invalid',  'http' => 422],
@@ -191,14 +193,17 @@ class ActionController extends Controller
     // ownership ∩ field-security.
     //
     // The rbac matrix is a reference here, never a copy: the roles are the
-    // ones whose grants name this action. The ownership axis is the
-    // presence half — an ownership-scoped action needs a record that has an
-    // owner; the identity half (the record must belong to the subject) is
-    // the ownership_deny structured guard of ring 5, which is where the
-    // RFC places it. The field-security axis is already cut into the input
-    // contract (the DP L1 write projection is PS ∩ field authorizations),
-    // so it is enforced by ring 2 rather than re-checked here — checking it
-    // twice would let ring 1 shadow ring 2's code.
+    // ones whose grants name this action. The ownership axis is COMPLETE
+    // here — both halves. The presence half: an ownership-scoped action
+    // needs a record that carries an owner at all. The identity half: the
+    // record must belong to the current subject, unless the subject holds
+    // an all_within_tenant grant for the action (the policy product's own
+    // override of ownership). Either half denying is ring 1's
+    // authorization_denied / 403 — the ownership conjunct RFC-0020 §11's
+    // ring-1 row names. The field-security axis is already cut into the
+    // input contract (the DP L1 write projection is PS ∩ field
+    // authorizations), so it is enforced by ring 2 rather than re-checked
+    // here — checking it twice would let ring 1 shadow ring 2's code.
     protected static function ringAuthorization(array $action, Request $request, mixed $record): ?string
     {
         $roles = $action['roles'];
@@ -214,6 +219,13 @@ class ActionController extends Controller
             $owner = self::valueOf($action['ownership_field'], $record, $request);
             if ($owner === null || $owner === '') {
                 return 'action ' . $action['name'] . ' is ownership-scoped but the record carries no owner';
+            }
+            // Identity half: the record must belong to the current subject,
+            // unless a wide (all_within_tenant) grant overrides ownership.
+            if (array_intersect($action['wide_roles'], self::subjectRoles($request)) === []) {
+                if ((string) $owner !== self::subjectId($request)) {
+                    return 'action ' . $action['name'] . ' requires the record to belong to the current subject';
+                }
             }
         }
         return null;
@@ -293,9 +305,13 @@ class ActionController extends Controller
         return null;
     }
 
-    // Ring 5: action_guards — the conjoined CEL guards plus the two
-    // structured families. A subject holding an all_within_tenant grant for
-    // the action overrides ownership (the policy product's own rule).
+    // Ring 5: action_guards — the conjoined CEL guards plus the structured
+    // terminal_state_deny family (the record may not be in a terminal
+    // state). The ownership family is NOT evaluated here: its identity half
+    // moved to ring 1 (RFC-0020 §11's ring-1 row names ownership, and the
+    // 403 it owes), and its presence half was already ring 1's. The
+    // ownership_deny clause is kept as an explicit no-op so the generated
+    // contract's guard list needs no reshaping.
     protected static function ringActionGuards(array $action, Request $request, mixed $record): ?string
     {
         foreach ($action['guards'] as $g) {
@@ -312,13 +328,7 @@ class ActionController extends Controller
                     }
                     break;
                 case 'ownership_deny':
-                    if (array_intersect($action['wide_roles'], self::subjectRoles($request)) !== []) {
-                        break;
-                    }
-                    $owner = self::valueOf($g['field'], $record, $request);
-                    if ((string) $owner !== self::subjectId($request)) {
-                        return $action['name'] . ' requires the record to belong to the current subject';
-                    }
+                    // Deliberate no-op: enforced by ring 1 (403), not here.
                     break;
             }
         }
