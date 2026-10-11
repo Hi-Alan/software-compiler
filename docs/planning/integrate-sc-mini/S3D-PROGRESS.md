@@ -305,7 +305,44 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 
 ---
 
-## 6. 纪律速查（本项目踩过的坑）
+## 6. 在途批次（派发 2026-10-10 23:3x，并行 3 = 本项目实测上限）
+
+| agent | 任务 | 独占文件域 | 状态 |
+|---|---|---|---|
+| `rb-ring` | RFC-0020 **方案 A** 落地（ownership 身份半边 → ring 1，越权回 403） | `internal/render/v2/actiongate.go`、`templates/laravel{,‑cap}.v2/overlays/action_controller.php.jet`、`conformance/extensions/actions.x6/**` | 🔄 |
+| `cap-tenant` | cap 宿主装配（users 加 `tenant_id` + 方言给主体装配租户） | `scripts/lib/v2-acceptance-migrations/**`、`shared/acceptance/CompilerDialect.php` | 🔄 |
+| `rc02-rfc` | RFC-0021 草案（声明式累计 effect） | 仅 `docs/rfcs/RFC-0021-accumulating-effect.md` | 🔄 |
+
+### 6.1 判据（各批的验收锚点）
+
+| 批 | 基线 | 目标 |
+|---|---|---|
+| `rb-ring` | `actions.x6` PASS 95/T2 13/0 skipped；M1 9/10 | **M1 → 10/10，RB-02 转绿**；有意更新 `500_ring5_guard_failed_ownership.yaml`（422→403） |
+| `cap-tenant` | cap 上 M1 **0/10**、OTC 0/5（全在 seed 阶段 422） | **tenant 422 消失**、场景能推进（不等于全绿——RB-02 归 `rb-ring`） |
+| `rc02-rfc` | — | RFC 草案 + 「待 owner 裁决的开放问题」一节 |
+
+### 6.2 写进各 prompt 的防循环条款（本轮强化）
+
+相比上一轮新增两条（针对上次 `sr-fix` 的实际问题）：
+- **「你必须自己提交」**——逐个 `git add`，禁止 `-A`/`--amend`，
+  遇 `index.lock` 冲突等 3 秒重试一次。**上次 agent 没提交，工作差点丢失。**
+- **「不要顺手修别的」**——明确点名各批边界（RB-02 / RC-02 / DF-02 / cap import 分属不同批）
+
+沿用条款：同一失败两次无进展即停；shell 连续 3 次 exit 137 即停并改用非 shell 工具；
+一律用 `regress.sh`（路径 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`）；
+不读 500 行以上全文；内嵌时间预算（45/45/40 分钟）；
+证据须为仓库文件路径:行号；`/tmp` 验证过的夹具必须回迁入库。
+
+### 6.3 lead 的监控计划（**不能等 agent 自己停**）
+
+判据用**非 shell 工具**，三者都停即判为循环并终止：
+1. 报告文件 mtime
+2. 重试日志的**字节数**（0 字节 = 命令启动即死）
+3. 仓库内文件改动时间
+
+---
+
+## 7. 纪律速查（本项目踩过的坑）
 
 | 坑 | 规避 |
 |---|---|
