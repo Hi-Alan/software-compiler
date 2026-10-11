@@ -797,3 +797,52 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 **低成本回归**：`scripts/regress.sh`（见 `.workbuddy/skills/scc-lowcost-regress/`）
 `build` / `test` / `test ./pkg1 ./pkg2` / `conformance <ext>` / `regen <kind>` / `all`
 输出落`/tmp/scc-regress/*.log`，**只读摘要，绝不把原始日志粘进上下文**。
+---
+
+## 12. R4 派发（2026-10-11 08:2x，并行 3 = 本项目实测上限）
+
+### 12.1 派发前的实测基线（lead 实测，非自报）
+
+| 检查 | 结果 |
+|---|---|
+| HEAD | `1d643bf`（派发 gap006-impl 的文档提交） |
+| 工作区 | 🔴 **有上一会话中断留下的未提交改动**：`examples/led-erp-full/business.ir.yaml` 加了 `terminal: [cancelled]`；`examples/led-erp-full/scenarios/terminal_deny.yaml` 新建未跟踪（mtime 08:08 / 08:12，即中断前 10 分钟） |
+| `regress.sh build` | ✅ exit 0 |
+| 最近 conformance 日志 | `actions.x6` **PASS T0 83 / T1 3 / T2 13 / 0 skipped**（mtime 08:07，其后无新跑） |
+| 五条号位 drift 前提 | ✅ **均已复核为真**：`code-mapping.md` 有映射行（`:104/112/389/390/391`），`codes.go` 零命中 |
+| S3a-5 登记的 merge 缺口 | 仍在位：`capir/types.go:511-512` 有 `RequiredOwner`/`OwnershipTarget` 字段，但 `internal/compile/v2_authz_test.go:146-148` 断言它们**到不了 IR**（merge 丢字段），当前以显式 pending 呈现 |
+
+### 12.2 三批（文件域严格互斥）
+
+| agent | 任务 | 独占文件域 | 判据要点 |
+|---|---|---|---|
+| `gap006-close` | **收尾上一会话中断的 gap006-impl**：验证 + 提交 + 报告（**不是重写**） | `examples/led-erp-full/**`、`internal/compile/testdata/v2ir/led-erp-full/**`、报告 | ① `targets.x6` T2 **14 → 15**（非 skipped）② **反向证有牙**：422 改 204 必须红 ③ 双轨 acceptance 仍 `5 通过, 0 失败, 0 skipped` ④ golden 归因只含 terminal ⑤ ⛔ **不许为换绿灯删 terminal 声明** |
+| `code-drift` | **五条号位 drift 归零**：KERN-015/016、PAT-WARN-004/005、KERN-026 | `internal/diagnostic/codes.go`、`code-mapping.md`、报告 | 逐条三选一：A 接通（有 raiser + 塞垃圾变红）／B **删映射行**（有 KERN-023/024/025 先例）／C 注册 Reserved。⛔ 不许开新号族、不许放松 `codes_lockstep_test.go`、**不许注册永不 raise 的 Active 码** |
+| `s7a2a-sql` | **S7a-2a：分析轨产物层**（SQL 双方言 + `analytics.json`） | `internal/analytics/**`、`cmd/scc/**`（analytics 面）、`conformance/extensions/analytics.x6/**`、`internal/pattern/vocabulary.go` | ① `analytics.x6` T0 **51 → 上升**且既有 51 条一条不少 ② golden **塞垃圾必变** ③ 确定性逐字节一致 ④ 授权 fail-closed 不回归 ⑤ 预算 80 分钟，**部分进展 + 诚实报告优于硬撑** |
+
+### 12.3 本轮的三处刻意设计
+
+1. **`gap006-close` 接的是「在途未提交改动」而非新任务**。上一会话中断时 agent 已改完文件但没提交没报告。
+   若新开一批从零做，会出现**两份改动打架**；若不管，那两处改动会成为下一个人的未识别残留
+   （本项目已发生过「残留致整包编译失败」）。⇒ 明确告知「接手的不是重写，是验证+收尾+提交」。
+2. **golden 归因是 `gap006-close` 的一等判据**，不是附带检查。加 `terminal: [cancelled]`
+   **必然**改 `internal/compile/testdata/v2ir/led-erp-full/backend.ir.v2.yaml`；
+   不预先要求归因，agent 会把漂移当正常现象直接 regen 落盘。
+3. **`code-drift` 拿到了「B：删映射行」这个选项**。若只给「接通 / 不动」两个选项，
+   它大概率会为了「有产出」而注册永不 raise 的码——那正是第 8 例「已登记零实现」的复制。
+   既有先例（KERN-023/024/025 因前提被父项目裁决不采用而不可表达）使 B 有据。
+
+### 12.4 ⚠️ 本轮 lead 尚未闭合的裁决（agent 不能代决）
+
+- **RFC-0021 的 Q8 / Q1**：§10.1 已由 lead **暂定**（Q8 = 目标行解析 MUST 施加分区 scope；
+  Q1 = accumulate 本轮只挂 transition + 编译期校验），但**owner 尚未确认**。
+  `rc02-impl` 已按此实现并转绿 RC-02 ⇒ **若 owner 否决，受影响的是实现范围，不是架构**。
+- **S3d 切换本体**仍🔒：4 个裁决点中裁决点 1 已实质闭合（4 项回归全绿），
+  但**切换动作本身需要 owner 明确放行**（任务书原文「规模中。动手前先请人确认」）。
+- **Z01–Z13 专题**维持 pending + 探针锁定（裁决点 4）。
+
+### 12.5 lead 本轮做的一件维护工作
+
+`MEMORY.md` 已达 **20.2KB 并在注入时被截断**（系统提示 ACTION REQUIRED）⇒ 已重写压缩至 **12.8KB**：
+合并了「本机陷阱」「验收纪律」「工作区卫生」三节的重复条目，补入 conformance 双口径公式、
+agent 停止条件、团队自动清理等新条目，删除已过时的一次性细节。**内容无净损失。**
