@@ -113,7 +113,7 @@ delete=1。create 走 `authorizeObject('create')`纯角色判定、**不经过�
 
 ---
 
-## 4. 在途批次（派发 2026-10-10 19:00，并行 3 个=本项目实测上限）
+## 4. 批次状态（派发 2026-10-10 19:00，并行 3 个=本项目实测上限）
 
 | agent | 任务 | 拥有文件 | 状态 |
 |---|---|---|---|
@@ -124,7 +124,7 @@ delete=1。create 走 `authorizeObject('create')`纯角色判定、**不经过�
 **RC-02 未派发**——需在 BIR/effect 词汇层新增累加算子，属 S5/S5b 代码阶段，
 不是模板批能闭合的，且需 owner 先定是否纳入本轮。
 
-### 2.3 ✅ SR-fix 完成（2026-10-10 19:59）— 但暴露一个 gate 盲区
+### 4.1 ✅ SR-fix 完成（2026-10-10 19:59）— 但暴露一个 gate 盲区
 
 **成果（lead 已独立复核）**：`templates/laravel.v2/overlays/methods/list.php.jet` 移植了
 cap 的 C1/C2/C3/C5。实跑 **M1 7/10 → 9/10**，`SR-01`/`SR-02` 转绿
@@ -142,7 +142,7 @@ cap 的 C1/C2/C3/C5。实跑 **M1 7/10 → 9/10**，`SR-01`/`SR-02` 转绿
 每次命令启动即被 SIGTERM。**这正是 prompt 里写明的停止条件**（连续 exit 137 → 停 shell）。
 它写了报告但没停。**判据**：报告已完整 + 仓库 40 分钟无文件改动 + 日志 0 字节 ⇒ 判定为循环而非工作。
 
-### 2.4 🔴 新发现：cap target 在分区实体上完全不可用（`sr-fix` 报告 §3.2 + lead 复核）
+### 4.2 🔴 新发现：cap target 在分区实体上完全不可用（`sr-fix` 报告 §3.2 + lead 复核）
 
 **这不是本批引入的**，是先前既有缺陷，但**影响 S3d 的等价性论证**。
 
@@ -175,17 +175,31 @@ cap 的 C1/C2/C3/C5。实跑 **M1 7/10 → 9/10**，`SR-01`/`SR-02` 转绿
 含一个 `TestPlainListKeepsUnscopedSubjectGuard` 钉住「plain 用 `HasPermissions`、
 cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值。
 
-### 4.1 派发时写进 prompt 的纪律（每个 agent 都已写明）
+### 4.3 派发时写进 prompt 的纪律（每个 agent 都已写明）
 
 - 同一失败两次无进展 → **停下报告**，不试第三次
 - shell 连续 3 次 exit 137 → 停止 shell，改用 Grep/Read/Glob，报告说明
 - 一律用 `scripts/regress.sh`，**不手工跑 `go test ./...`**；输出读摘要不粘原文
+  ⚠️ 该脚本实际在 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`，
+  **不是** `scripts/regress.sh`（首次派发时 lead 写错了路径，`sr-fix` 正确指出了这点）
 - 不读 500 行以上文件全文；Grep 定位 + Read 带 offset/limit
 - 禁止 `git add -A`、禁止 `--amend`、逐个 `git add`
 - 证据必须是仓库文件路径:行号，不是 `/tmp` 脚本
 - **「/tmp 隔离副本验证 ⇒ 断言必须回迁入库」**（本项目已因此出过两次「结论对但无回归保护」）
 - agent 内嵌 30 分钟/20 分钟预算感，到点停下报告卡点
 - 明确告知「你只管你那一项，不要顺手修别的」——防范围蔓延
+
+### 4.4 ⚠️ 本次审查得到的教训：停止条件「写了」不等于「会执行」
+
+`sr-fix` 完成报告后仍重试 `targets.x6` 三次（日志 0 字节），**违反了 prompt 里明写的
+停止条件**。它最终由外部终止（团队解散），期间**改动一直未入库**。
+
+⇒ **两条纪律（写给下一次的 lead）**：
+1. **lead 必须主动审查，不能等 agent 自己停**。判据用**非 shell 工具**：
+   ① 报告/产物 mtime ② 重试日志的字节数（0 字节 = 命令启动即死）③ 仓库内文件改动时间。
+   三者都停 ⇒ 判为循环，立即终止。
+2. **agent 终止后，其未提交的改动不会自动入库**。lead 必须收尾：
+   审 `git status` → 核实产物 → 代为提交，否则整批工作会随进程消失。
 
 ---
 
@@ -205,6 +219,14 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 | 1 | **RB-02 修法是否走 RFC 修订** | ownership 身份半边从 ring 5 上移到 ring 1 是**契约语义变更**（RFC-0020 §11 明文把 ownership_deny 定在第 5 环） | **先修可修的那半**（input face 对齐，§2.2 ①），把语义变更部分单独立 RFC。理由：② 会影响 `actions.x6` conformance 里「双违规返 403」的钉住用例，且 spec 无解意味着该请求在任何主体下都失败——**这是切换前必须解决的授权正确性问题** |
 | 2 | **DF-02 是否批准改 spec 键名** | 改 `partner_id` → `partner`，须同步 v1 baseline 副本 | 批准。证据表明 **v2 行为正确、spec 断言写错**；但改 spec 须 owner 点头，因为本项目纪律是「不改断言掩盖缺陷」——此处是**改断言以匹配正确行为**，方向相反但仍需裁决 |
 | 3 | **RC-02 是否纳入本轮** | 唯一需**新增语言能力**（effect 累加算子）的一项 | 倾向**纳入**，否则 4 项回归里3 项闭合、留 1 项无主缺口。但成本量级不同，请owner 定 |
+| 4 | **`keywords`/`search` 双名是否收敛** | `sr-fix` 让模板同时接受两名字：contract 只声明 `search`，acceptance 发 `keywords` ⇒ **产物开了 L4 未声明的查询面** | 倾向**收敛**：在 `CompilerDialect::specDoList` 把 `keywords` 改名为 `search`（这正是方言的职责：请求映射），模板只认契约名。非阻塞，但属契约一致性问题 |
+
+### 5.2 lead 建议立即做的两项（无需裁决，成本低、影响大）
+
+| 项 | 依据 |
+|---|---|
+| 修 `internal/render/v2/context.go:530`，补 `Computed` 与 `Partition.InjectOnCreate` 分支 | §4.2：cap 在带分区实体上 100% 不可用（M1 0/10） |
+| `conformance/targets.yaml` 补一个**带分区的 cap 条目** | §4.2：cap 的等价性从未在分区场景验证过 ⇒ gate 盲区 |
 
 ---
 
