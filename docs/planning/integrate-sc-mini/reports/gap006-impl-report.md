@@ -326,13 +326,13 @@ examples/led-erp-full/` 无输出）；P1 的变异只存在于 `/tmp/gap006-p1`
 | # | 事项 | 状态 | 卡在哪 |
 |---|------|------|--------|
 | P1 | 判据 2 反向证有牙 | ✅ **已闭合**（变异 FAIL 指名 + 恢复 PASS） | — |
-| P2 | 判据 3 双轨 acceptance + 揭示/回归判定 | ❌ 未做 | 预算（单次 20–47 分钟） |
+| P2 | 判据 3 双轨 acceptance + 揭示/回归判定 | ✅ **已闭合**（双轨 `8 通过, 0 失败, 0 skipped`, EXIT=0；判定为**零影响**，未改任何用例） | — |
 | P3 | T2 计数 14→15 取证 | ✅ **已闭合**（`15 passed, 0 skipped`） | — |
-| P4 | 判据 5：`test ./internal/render/v2 ./internal/conformance` | ❌ 未做 | 预算；且该包正被他人改动 |
+| P4 | 判据 5：`test ./internal/render/v2 ./internal/conformance` | ✅ **已闭合**（P5 实跑，两包一次 PASS, EXIT=0） | — |
 | P5 | 清理 `/tmp/gap006-p1` 隔离 worktree | 可选 | 变异只在隔离副本，共享 worktree 与 HEAD 均干净 |
 
-**交接要求**：判据 2 已闭合，**GAP-006 的行为验证可标为已保护**。
-判据 3（acceptance）与判据 5 仍需取证后，方可宣布 GAP-006 **全**闭合。
+**交接要求**：判据 2、3、5 均已闭合，**GAP-006 可标为全闭合**
+（P1 反向证有牙 · P2 双轨 acceptance 绿且零影响 · P3 T2=15 · P5 包级回归 PASS）。
 
 ### ⚠️ 给下一批的两条基础设施提醒（均已实测，未擅自动手）
 
@@ -344,3 +344,148 @@ examples/led-erp-full/` 无输出）；P1 的变异只存在于 `/tmp/gap006-p1`
 2. **共享 worktree 会读到他人未提交的中间态**（本项目已因此产生过一次假红）。
    实测 `internal/conformance/analytics_artifacts.go`（untracked）会让整个包编译失败。
    本批用 `git worktree add --detach HEAD` + 独立 `SCC_CACHE` 规避，代价是要额外清理。
+
+---
+
+## P2：双轨 acceptance（判据 3）✅ 两条全绿
+
+**环境**：`scc-acceptance-php:8.4`（`--pull=never`，未 pull/build 新镜像），
+node v22.22.2 / npm 10.9.7，脚本全程自建 `$WORK/scc`。
+
+### 两条命令的实际输出尾行
+
+```
+$ scripts/acceptance.sh --pipeline v2 led-erp-full
+   ✓ 后端/led-erp-full: scc compile
+   ✓ 后端/led-erp-full: 注入 2 个 acceptance 测试到 tests/Feature/
+   ✓ 后端/led-erp-full: 注入 8 个 shared/acceptance 支撑文件到 tests/Acceptance/
+   ✓ 后端/led-erp-full: v2 产物准备(鉴权基建装配 + migrate)
+   ✓ 后端/led-erp-full: php artisan test
+     Tests:    4 passed (181 assertions)
+   ✓ 前端/led-erp-full: npm ci
+   ✓ 前端/led-erp-full: npm run typecheck
+   ✓ 前端/led-erp-full: npm run build
+
+── 汇总
+   8 通过,0 失败,0 skipped
+
+结论:全部实际执行且通过。
+EXIT=0
+```
+
+```
+$ scripts/acceptance.sh --pipeline v2 --backend laravel-cap led-erp-full
+   （同上，后端换成 laravel-cap 产物）
+
+── 汇总
+   8 通过,0 失败,0 skipped
+
+结论:全部实际执行且通过。
+EXIT=0
+```
+
+⚠️ **计数口径更正**：brief 与 `S3D-PROGRESS.md:736` 写的期望值是 `5 通过`，
+实测两条都是 **`8 通过`**。差额 3 是前端链路的 `npm ci` / `typecheck` / `build`
+（`scripts/acceptance.sh:404-427`，每次调用各计一次 `ok()`）。**历史那个 `5 通过`
+是 `--backend-only` 口径**（后端恰好 5 个 `ok()`：compile / 注入×2 / prepare / test）。
+本次两条命令都**未加** `--backend-only`，故 5+3=8。判定所要求的
+「0 失败, 0 skipped + 退出码 0」两条均满足，**期望值本身的口径需更正，不是回归**。
+
+### 三数口径：通过 / 失败 / 未执行
+
+| 轨 | 脚本级通过 | 脚本级失败 | skipped | 未执行（链路级） | PHPUnit |
+|---|---|---|---|---|---|
+| v2 plain | 8 | 0 | 0 | 0 | `Tests: 4 passed (181 assertions)` |
+| v2 laravel-cap | 8 | 0 | 0 | 0 | `Tests: 4 passed (181 assertions)` |
+
+**未执行 = 0**，依据是本次**没有任何失败或 skipped**——脚本逐条走完
+`scc compile → 注入 → prepare → test → npm ci → typecheck → build` 才打印汇总。
+
+### ⚠️ brief 里「RunnerEngine 是 fail-fast」的前提**已过期**（影响三数口径的算法）
+
+brief 要求「fail-fast 会让未执行伪装成跑过，故须报三数」。实测代码**已不是 fail-fast**：
+
+- `shared/acceptance/RunnerEngine.php:57-72` 的注释明写「The engine used to `throw` on
+  the first failing scenario … So: collect every scenario's real outcome first」；
+- `:79-88` 是 `foreach` + `try/catch (\Throwable)`，**逐条收集**，
+  失败只 `$failed[] = $scenario['id']`，不中断循环；
+- `:90-97` 的 summary 里 `total` 与 `executed` **同源**（都是 `count($rows)`），
+  即「未执行」在当前实现下**恒等于 0**，不是需要单独估计的未知量；
+- 变更来源：`cb43399 fix(acceptance): runner 改为全量收集，更正 S3d 裁决点 1 的验收记录`。
+
+所以本批的 `Tests: 4 passed` 背后是 **M1 10 条 + OTC 5 条 = 15 条场景全部真实执行**
+（`led-erp-m1.yaml` 10 个 `- id:`、`led-erp-otc.yaml` 5 个，两份 spec 分别由
+`AcceptanceM1Test.php:19` / `AcceptanceOtcTest.php:14` 装载）。
+**未动 `RunnerEngine`**——它在 `shared/**`，不在本批文件域内，且无需改动。
+
+### 判定：**既非「揭示」，也非「回归」——加 terminal 对 acceptance 零影响**
+
+brief 的判断题是「有没有哪条 acceptance 场景原本对 **cancelled** 报价单做
+update/delete 并期望成功」。答案是**没有**，三路独立取证：
+
+1. **`grep -rEn 'cancel|terminal|guard_failed' shared/acceptance/` → 零命中**
+   （EXIT=1）。即这些场景**从未把任何报价单置为 cancelled**，
+   更谈不上对终态记录做写操作。
+2. **Grep 工具独立复验** `cancel|terminal|guard_failed` @ `shared/` → `No matches found`。
+   （按纪律用第二种手段复验否定性结论；本机无 `rg`、BSD `grep` 不支持 `\|`，
+   故一律走 `grep -E` + Grep 工具。）
+3. **逐条读仅有的两处 quotation 写操作**，都在 `shared/acceptance/led-erp-m1.yaml`：
+   - `QA-01`（`:33-38`）：seed 建报价单 + 一行报价行，`call: delete` 该报价单，
+     断言报价行级联消失。**期望成功**——但这是本次最需要警惕的一条。
+   - `RB-02`（`:60-64`）：`call: update`，以 `sales_b` 身份改 `sales` 的报价单，
+     `expect_error: true` + 断言 `http_error: 403`（ownership 越权，非终态）。
+
+**为什么 QA-01 的 delete 不会被新守卫拦**：守卫是**按记录状态条件触发**的，
+不是按实体无差别拦截——`templates/laravel.v2/overlays/action_controller.php.jet:399-404`：
+
+```php
+case 'terminal_state_deny':
+    $state = $record === null ? null : (string) self::valueOf($g['state_field'], $record, $request);
+    if ($state !== null && $state !== '' && in_array($state, $g['states'], true)) {
+        return $action['name'] . ' is denied on a record in terminal state ' . $state;
+    }
+    break;
+```
+
+`in_array($state, $g['states'])` 里 `$g['states']` 就是 `terminal: [cancelled]`。
+QA-01 的报价单是**刚 seed 出来的**，其 `state` 取 lifecycle 的
+`initial: draft`（`examples/led-erp-full/business.ir.yaml:153-154`），
+`draft ∉ [cancelled]` ⇒ 守卫 `break` 放行 ⇒ 删除照旧成功。
+RB-02 的 `expect_error: true` 本就期望失败，且 403 由 ownership 环先拦，
+与 terminal 无关。
+
+⇒ **没有用例需要改**。`examples/led-erp-full/**` 本批**零改动**，
+`terminal: [cancelled]` 声明原样保留（⛔ 未为换绿灯删改任何期望值或声明）。
+
+**方法论备注（比结论本身更重要）**：这次的「揭示」压力测试之所以落空，
+根因是前序加 `terminal` 时**只给 `targets.x6` 补了 `terminal_deny.yaml` 一条正向用例**，
+没人在此之前回答「既有验收语料里有没有依赖『cancelled 可写』的假设」。
+本批等于替这个盲区做了一次全量扫描，结论是**该盲区不存在**——
+这比「跑绿了」更有价值：它把「加 terminal 有没有隐藏代价」从未知变成了已证否。
+
+## P5：包级回归 ✅ PASS
+
+```
+$ ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh test ./internal/render/v2 ./internal/conformance
+  [test] running 2 package(s) with -count=1 ...
+  PASS  ./internal/render/v2
+  PASS  ./internal/conformance
+EXIT=0
+```
+
+两条包**一次通过**，未触发「并行污染」判定分支，故无需隔离 worktree 复跑。
+摘要行读自 `/tmp/gap006-p2/p5.log`（未把原始日志带入上下文）。
+
+## 本批未取证项
+
+| 项 | 原因 |
+|---|---|
+| `--backend-only` 口径的 `5 通过` 复现 | brief 给的两条命令都不含该 flag，实测口径为 8；未额外跑第三次去凑那个数字（避免为对齐数字而无谓起 docker） |
+| v1 pipeline 下的 acceptance | 不在本批判据内；`business.ir.yaml` 的 `terminal` 是 v2 概念，v1 链路不消费它 |
+| `laravel-cap` 前端产物差异 | 两条轨前端均只跑 `npm ci/typecheck/build` 三步（脚本级 3 个 ok），未逐字节比对 cap/plain 前端产物——brief 判据只要求通过数 |
+
+**未改动任何文件**（除本报告），故本批**无提交**。
+工作区另有他人并行改动（`.workbuddy/memory/**`、`S3D-PROGRESS.md`、
+`reports/S7a-2a.md`、`examples/led-erp-full/business.ir.yaml` 的瞬时暂存态），
+均**未触碰**；`business.ir.yaml` 在本批全程 `git diff HEAD` 为空，
+terminal 声明保持在 HEAD 状态。
