@@ -236,7 +236,7 @@ func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 			// families the lowering itself derived still gate the action.
 			g.attachTIRGuards(ep, shape.Name)
 		}
-		g.attachInput(shape)
+		g.attachInput(shape, ep)
 		out = append(out, g)
 	}
 	return out, nil
@@ -357,11 +357,59 @@ func (g *ActionGateView) attachTIRGuards(ep *tir2.Endpoint, name string) {
 	}
 }
 
+// attachRequiredInputs widens ring 2's face with the fields the endpoint's
+// validation contract marks `required`, keeping declaration order and
+// de-duplicating. See attachInput for why the two faces must agree.
+func (g *ActionGateView) attachRequiredInputs(ep *tir2.Endpoint) {
+	if ep == nil {
+		return
+	}
+	rules := ep.Validation.Create
+	if g.Kind == "update" {
+		rules = ep.Validation.Update
+	}
+	seen := make(map[string]bool, len(g.Input))
+	for _, k := range g.Input {
+		seen[k] = true
+	}
+	for _, fc := range rules {
+		if fc.Field == "" || seen[fc.Field] {
+			continue
+		}
+		required := false
+		for _, c := range fc.Constraints {
+			if c.Kind == "required" {
+				required = true
+				break
+			}
+		}
+		if !required {
+			continue
+		}
+		g.Input = append(g.Input, fc.Field)
+		seen[fc.Field] = true
+	}
+}
+
 // attachInput resolves the parameters_valid ring's accepted body keys.
-func (g *ActionGateView) attachInput(shape *wire.ActionShape) {
+//
+// The accepted face must be a SUPERSET of what the Form Request validates.
+// A body key that the Form Request requires but ring 2 rejects makes the
+// action unsatisfiable for every subject: the request can only pass validation
+// by carrying the key, and can only pass ring 2 by omitting it. That is not a
+// hypothetical — `led-erp-full`'s Quotation declares `tenant` as
+// `required: true` while its `form_fields` omit it, so `RB-02` (an ownership
+// 403) was answered with a 422 from this ring, and ring 5 — the ring that owns
+// the ownership verdict — never ran.
+//
+// So the required fields of the endpoint's own validation contract join the
+// write projection here. Only the gate's face widens: the product's form
+// surface (the vue `input_fields`) still comes from `form_fields` alone.
+func (g *ActionGateView) attachInput(shape *wire.ActionShape, ep *tir2.Endpoint) {
 	switch g.Kind {
 	case "create", "update":
 		g.Input = append([]string(nil), shape.WriteProjection...)
+		g.attachRequiredInputs(ep)
 		return
 	case "command":
 		for _, b := range g.Bindings {
