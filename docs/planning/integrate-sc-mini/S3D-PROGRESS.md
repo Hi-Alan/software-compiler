@@ -846,3 +846,216 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 `MEMORY.md` 已达 **20.2KB 并在注入时被截断**（系统提示 ACTION REQUIRED）⇒ 已重写压缩至 **12.8KB**：
 合并了「本机陷阱」「验收纪律」「工作区卫生」三节的重复条目，补入 conformance 双口径公式、
 agent 停止条件、团队自动清理等新条目，删除已过时的一次性细节。**内容无净损失。**
+
+---
+
+## 13. R4 结果（2026-10-11 上午）
+
+### 13.1 `code-drift` —— ✅ 完成（`43e1ed7`），续批在跑
+
+五条号位 drift **全判「改映射行」，零新增注册码**。lead 逐条独立复核三条关键判断：
+
+| 判断 | 复核证据 | 结果 |
+|---|---|---|
+| `bir.Entity` 无 `role` ⇒ BIR-013 不可表达 | `internal/bir/types.go:121-130` 确无 `Role`；`grep -cE 'Role\s+string'` = **0** | ✅ |
+| BIR-021 语义已由 `KERN-003` 表达 ⇒ 改指而非删行 | `internal/bir/validate.go:358` 确实发 `KERN-003` / "reference target %q not found" | ✅ |
+| write_only 前提被 `eligible()` 构造掉 | `internal/projection/requests.go:55-57` `eligible()` 确含 `!f.WriteOnly && !f.Sensitive` | ✅ |
+
+**两处判断质量高于派发要求**：① `KERN-016` 未删语义而是改指既有号，并用垃圾用例证明
+「除该码外无第二个码在抢这个语义」；② `PAT-WARN-005` 的删除**引用 `00-decisions.md:94` 既有裁决原文**
+而非自创理由（「已定决策不得推翻」）。
+
+**它从另一侧撞上了口径陷阱并主动归因**：报 T0=183 而非基线 179，查明 `internal/conformance/runner.go`
+有未提交的 `RunAnalyticsArtifactCases`（属 `s7a2a-sql`），写下「179 是不含他人改动的口径，
+183 是含的，两者不可直接比较」，并强调自己只改了一个纯 markdown 文件。
+
+⚠️ **但它的成果不完整**（它自己发现并登记）：`PAT-WARN` 号族在 `codes.go` **从未注册**（count=0），
+而映射表有 `PAT-WARN-001..005` 五行 ⇒ 它只处置 004/005，**001/002/003 仍指向未注册号**。
+⇒ 已派续批收尾，40 分钟预算，要求三条**独立取证、不得由 004/005 类推**。
+
+### 13.2 `gap006-close` —— 🔄 部分交付（3/6 判据），**GAP-006 保持未闭合**
+
+| 项 | 结果 |
+|---|---|
+| 提交 | `92e22fc`（3 文件：`business.ir.yaml` +1 行 `terminal`、场景 65 行、golden +9 行）+ `8afc11e`（报告 205 行） |
+| `targets.x6` | ✅ PASS（**46m48s**） |
+| golden 归因 | ✅ **lead 逐行复核**：9 行**全部**是 terminal 守卫本体 + lifecycle 声明，**零无关漂移** |
+| 🚨 **反向证有牙** | ❌ **未做**——两次 run 跑不完 60 分钟预算。**没塞垃圾 = 不知道闸门有没有牙** |
+| 双轨 acceptance | ❌ 未跑，「揭示 vs 回归」判断点未发生 |
+| T2 计数 14→15 | ❌ 证据被抢（工具缺陷，见 §13.4） |
+
+**它的处置正确且应被记住**：
+1. **在只拿到 3/6 判据时拒绝把 GAP-006 标记为「已保护」**，理由是「一次全绿只证明新场景没把套件跑红，
+   不证明闸门拦得住」。**这是「绿而空的闸门比不交付更坏」那条纪律的正面执行。**
+2. 发现**中断会话遗留的报告自称「GAP-006 已闭合」但 §④/§⑥/§⑧ 全是空占位符**，
+   据实改写为「尚未闭合」，未追查作者。
+3. 主动 `git checkout --` 复原共享 worktree 里的变异，理由「怕给后来人留雷」。
+4. 报出 `regress.sh` 的**真缺陷**（见 §13.4），未越界动手。
+
+⚠️ **它对预算的批评成立**：「60 分钟验 6 条判据」在 46m48s/run 下不成立，**是 lead 派发时的错误假设**。
+⇒ 已改为**一次批一条判据**，并告知「如实报告哪个步骤没做，比假装全做完有价值得多」。
+
+### 13.3 `s7a2a-sql` —— ✅ 完成（`db6f294`，21 文件 +3043/−34）
+
+**lead 复核**：
+
+| 检查 | 结果 |
+|---|---|
+| 方言硬编码禁令 | ✅ `internal/analytics/sqlgen.go`（705 行）**SQL 类型名计数 = 0**；复用 reporting **同一份** `storage.aggregates`/`key_cast`/`buckets`，无第二张映射表 |
+| 未侵蚀 S7a-1 语义 | ✅ `git show db6f294 -- internal/analytics/compile.go` 显示既有 `compileQuery` 只有**增量插入**，**无既有函数被删改**；新增 4 个函数（`compileDimension`/`viaJumps`/`compileRequire`/`entityField`） |
+| `codes.go` 未动 | ✅ |
+| `reporting.go`/`vocabulary.go` 未动 | ✅ |
+
+**它纠正了 lead 的口径错误**：任务书给的「单跑 T0 51」与实测不符。
+51 是 **analytics 自身贡献**（25 基础 + 26 负例）；`T0 compiler:` 那行统计的是**整条流水线**总数。
+⇒ **两个口径都对但不可混用**（本项目记忆 §8 已记此陷阱，它从另一侧撞上）。
+
+**golden 有牙的四份证据**：改 `count`→`count_distinct`（**声明合法、validator 接受、授权无理由拒绝、
+诊断层按构造看不见**）⇒ 3 个产物同时红并逐行指出差异；改 filter → 红；删 query → 报「孤儿 golden」
+（**只遍历产物的 runner 永远不会看它们，这正是从未被比较的 golden 从反方向到达**）；
+4 条证伪测试入库含阳性对照且断言比较条数 ≥ 11。
+
+**过程中自修 4 个真 bug**（均有测试守着）：① median 查询型聚合产出 `SELECT SELECT …`；
+② via JOIN 别名与 ON 条件右端不一致；③ require 关联条件校验错 ⇒ **所有 require 静默消失**、查询默默多算行；
+④ 🚨 `SQLFileName` 直接拼 query id，带路径分隔符可写到输出根之外（**安全 bug**，`safeQueryID` 入口拒绝）。
+
+⚠️ **未取证项**：六扩展聚合 T0/T1/T2（SIGTERM 三次）、`service.x6`/`actions.x6`/`targets.x6`。
+⇒ **lead 已亲自补跑六扩展聚合**（见 §13.5）。
+⚠️ `targets.x6` 的 `npm run build` `ECONNREFUSED …/broker.sock` 判为**环境性**（`runner.go` 唯一改动在
+`analytics.x6` 分支内，且 targetlayer/targetruntime/render-v2 均不 import analytics）——待聚合跑确认。
+
+### 13.4 🔧 lead 修掉的工具缺陷：`regress.sh` 并行覆盖（两轮）
+
+**缺陷**：`CACHE="/tmp/scc-regress"` 与 `$CACHE/conformance.log` 均硬编码 ⇒ 并行 agent **后写者覆盖前写者，
+先跑完的人反而拿不到自己的日志**。`gap006-close` 的 47 分钟 T2 计数就是这样丢的。
+
+**第一轮修法（错，已被 agent 指出并否决）**：`CACHE=...-$(id -u)`。它报「同 repo 同 uid 算出相同目录」——
+**正确**，且更本质的问题是：**共享 worktree 上 `go build ./cmd/scc` 会类型检查所有包**，
+所以**任何人的半成品文件都能让所有人的 build 失败**（它实测撞上 `s7a2a-sql` 的
+`analytics_artifacts.go:96 too many arguments in call to analytics.GenerateSQL`）。**按 PID 隔离二进制解决不了这个。**
+
+**第二轮修法（已落地，实测通过）**：
+
+```bash
+BIN_DIR="${SCC_CACHE:-/tmp/scc-regress/$(basename "$REPO_ROOT")-$(id -u)}"
+LOG_DIR="${SCC_LOG_DIR:-$BIN_DIR/log-$$}"
+CACHE="$LOG_DIR"   # 兼容别名，现有调用点全部照旧
+```
+
+| 项 | 修法 | 解决 |
+|---|---|---|
+| 日志 | `log-$$` 按进程隔离 | 原始问题：先跑完者丢日志 |
+| 二进制 | 仍共享 `BIN_DIR` | **不重建 `scc`**——重建正是本脚本要消除的成本 |
+| build 失败 | 若已有旧二进制 ⇒ **警告 + 复用**，不再 `exit 1` | 别人的 untracked 半成品不该杀死一个 47 分钟的 run |
+
+⚠️ **代价已写进警告文本**：复用二进制意味着**可能跑的是过期代码**，而这正是本项目登记过的
+假故障来源（旧版复用二进制导致 `can't use RowDeleteDisabled as field name` 幽灵失败）。
+⇒ 已在警告里提示「若结果看起来不可能，去查是不是有别人的未提交改动」。
+
+### 13.5 ⚖️ 「隔离 worktree 算不算证据」——lead 裁决：**算**
+
+`gap006-close` 主动提问（此前无人明确过）。lead 给出的判据：
+
+> **证据要求的是「被验证的那份代码与提交内容一致」，不是「验证必须发生在主 worktree」。**
+
+它检出的是自己的提交 `8afc11e`、内容逐字节相同，且 P1 验的断言与 `s7a2a-sql` 的改动面**完全不相交**
+（`examples/led-erp-full/scenarios/**` vs `internal/analytics/**` + `runner.go` + `cmd/scc/**`）。
+⚠️ **唯一条件**：报告必须写明「隔离 worktree 绝对路径 + 检出 SHA」。
+⇒ **这与「`/tmp` 探针不算证据」不矛盾**：那条讲的是**自造夹具**；这条是**检出已提交内容**。
+
+---
+
+## 14. ✅ GAP-006 **全闭合**（2026-10-11 上午）
+
+三批接力完成。**提交链**：`92e22fc`（代码+golden）→ `8afc11e`/`64ab082`（P1 报告）→ `0e9d4b2`（P2+P5 报告）。
+
+### 14.1 六条判据的最终状态
+
+| 判据 | 结果 | 证据 |
+|---|---|---|
+| `targets.x6` PASS | ✅ | — |
+| T2 14→15 | ✅ | `T2 behavior: 15 passed, 0 skipped`，`led_erp_terminal_deny` 实跑非 skipped |
+| **反向证有牙** | ✅ | 塞 204 → FAIL 且**指名场景**；恢复 422 → PASS（26m32s） |
+| golden 归因 | ✅ | lead 逐行复核：9 行**全部** terminal 相关，零无关漂移 |
+| 双轨 acceptance | ✅ | plain 与 cap 均 `8 通过, 0 失败, 0 skipped`，EXIT=0 |
+| P5 包级回归 | ✅ | `./internal/render/v2` + `./internal/conformance` 两包 PASS |
+
+### 14.2 反向证的错误串是本批最有价值的产出
+
+```
+returned 422, want 204
+{"code":"guard_failed","message":"delete is denied on a record in terminal state cancelled"}
+CONF-001 targets.led-erp-full-cap
+```
+
+它**一次钉死三件事**：
+1. `returned 422, want 204` ⇒ 上次 PASS **不是「场景没执行」蒙对的**；
+2. 该 message **只可能由 `terminal_state_deny` 守卫生成** ⇒ **排除了绕路**；
+3. 以 `CONF-001 targets.led-erp-full-cap` 冒泡 ⇒ 就是分区 cap 那一条。
+
+⇒ 第2 点完成了本项目记忆里「**靠同一条路通过的，还是绕路了**」判据的完整取证。
+（本项目栽过同型坑：cap 上 RB-02 曾通过，那是 update 不调闸门、落到 `authorizeRecord` 所得。）
+
+### 14.3 ⚠️ 两条 brief 前提被 agent 更正，lead 已复核**均成立**
+
+**① 「不是 5 通过，是 8」——期望值本身写错了，不是回归。**
+差额 3 = 前端 `npm ci`/`typecheck`/`build`（`scripts/acceptance.sh:404-427` 各计一次 `ok()`）。
+**历史上的 5 是 `--backend-only` 口径**（后端恰好 5 个 `ok()`）。本次两条命令都没加该flag。
+⇒ lead 已复核该脚本；判据真正要的「0 失败 0 skipped + 退出码 0」两条都满足。
+
+**② 「RunnerEngine 是 fail-fast」——前提已过期，来自 `cb43399`。**
+`shared/acceptance/RunnerEngine.php:57-72` 注释原文：「used to `throw` on the first failing
+scenario… **So: collect every scenario's real outcome first**」；
+`:79-88` 是 foreach + try/catch 逐条收集；`:90-97` 的 summary 里 `total` 与 `executed` 同源
+（都是 `count($rows)`）⇒ **未执行数在当前实现下恒为 0**，不是需要单独估计的未知量。
+⚠️ **lead 已实读复核**（sed 55-100）——**这条更正是对的，lead 上一轮基于 fail-fast
+给出的三数要求建立在过期前提上**。本项目记忆 §3.9 那条「未执行绝不能记成通过」仍然成立，
+但它的成因已从「runner fail-fast」变为「**历史实现 fail-fast，现已修复**」。
+
+### 14.4 判断题答案：对 terminal 零影响——**既非「揭示」也非「回归」**
+
+「有没有验收场景原本对 cancelled 报价单做 update/delete 并期望成功？」→ **没有**，三路取证：
+
+| 手段 | 结果 |
+|---|---|
+| `grep -rEn 'cancel\|terminal\|guard_failed' shared/acceptance/` | **零命中**（EXIT=1）⇒场景从未把任何报价单置为 cancelled |
+| Grep 工具独立复证（纪律要求双手段） | `No matches found` |
+| 逐条读仅有的两处quotation 写操作 | `QA-01:33-38` 建单建行后 `call: delete` 期望成功；`RB-02:60-64` `call: update` 但 `expect_error: true` + 断言 403（ownership，非终态） |
+
+**QA-01 为何不被新守卫拦**：守卫按状态条件触发，非按实体无差别拦——
+`templates/laravel.v2/overlays/action_controller.php.jet:399-404` 是 `in_array($state, $g['states'])`，
+`$g['states']` 即 `terminal: [cancelled]`；QA-01 的报价单 `state` 取 `initial: draft`
+（`business.ir.yaml:153-154`），`draft ∉ [cancelled]` ⇒ 放行。
+
+⇒ **`examples/led-erp-full/**` 零改动，terminal 声明原样保留**（lead 已复核 `git diff 92e22fc -- examples/` 为空）。
+
+**方法论价值高于「跑绿了」**：前序加 `terminal` 时只给 `targets.x6` 补了一条正向用例，
+**没人先回答「既有语料里有没有依赖『cancelled 可写』的假设」**。本批替这个盲区做了全量扫描，
+结论是该盲区**不存在** ⇒ 把「加 terminal 有没有隐藏代价」从未知变成**已证否**。
+
+### 14.5 GAP-006 的完整教训链（值得留档）
+
+1. **cap 缺六环闸门**（`3c5fbc9` 修）⇒ 修了但**没人守**
+2. **cap 侧无 terminal 素材**（两个 cap 样例都不声明 terminal）⇒ 不是「测过」，是「无素材可测」
+3. **加声明 ⇒ 必须重跑全量并回答「既有语料有无依赖该语义的假设」**（本批才做）
+4. **闸门有牙必须实测**（塞 204 → 变红 + 指名 + 恢复绿三件齐）
+5. ⚠️ **两次中断留下的「自称已闭合」报告**（§④/§⑥/§⑧ 全是空占位符）⇒ 已据实改写。
+   **教训：报告的「已完成」标记本身也需要反向证。**
+
+---
+
+## 15. R5 建议派发（下一轮）
+
+|顺序 | 任务 | 依赖 | 说明 |
+|---|---|---|---|
+| 1 | **第 9 条号位 drift**（`WRN-003` → `PAT-RPT-WARN-002`） | 无 | `code-drift` 已取证并登记：sc-mini raiser 在 `crosscheck.go:705`，依赖 `PatternLayout` 壳；父项目 `prespec`/`presentation`/`patterns` 的 `layout` 检索零命中，PS 也不消费 metric。**形态像 `PAT-WARN-004` 但未验垃圾用例，故未判**。同号族 `PAT-RPT-WARN-001` 已注册 |
+| 2 | **`KERN-023/024/025`**（i18n 三条，同类 drift） | owner 定调 | 三条以 sc-mini `i18n:true` + JSON 列名为前提，父项目已裁决不采用⇒ 不可表达。处置二选一：注册 Reserved / 同样改暂不迁移 |
+| 3 | **S7a-2b**：`catalog.json` + `cmd/agui-emit` + SKILL.md | `db6f294` | S7a-2a 已交付 SQL 双方言；这三项是 pending 的余下部分 |
+| 4 | **BIR 开时间类型**（`allowedFieldTypes` 加 date/datetime） | owner | 卡住两处：analytics.x6 无法覆盖 bucket/require 的 conformance 用例（`PRES-039/044/045`）；`requires[].link` 的日跨度算术无 storage 词汇条目 |
+| 5 | **S3d 切换本体** | 🔒 owner 放行 | 4 裁决点中#1 已实质闭合（全部回归绿）。**切换动作需owner 明确放行** |
+| 6 | gin `reset` inode缺陷 · `crm-gin` 的 `scenarios: false` | target 声明层决策 | 两个独立问题 |
+| 7 | `internal/render/v2/context_reporting.go:443` boolean 键标签 | — | 目前两处两个定义，理想形态提到 target 词汇表（`s7a2a-sql` 登记） |
+
+⚠️ **本轮遗留的两条纪律**（已入 MEMORY.md §11/§12）：
+①共享 worktree 里⛔ 禁用 `checkout <commit> -- <dir>` 做对照实验（`s7a2a-sql` 实测发生并已恢复），
+正确做法 `git worktree add`；② agent 报工具缺陷时先问「你的修法会不会破坏该工具存在的理由」。
