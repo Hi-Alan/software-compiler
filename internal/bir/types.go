@@ -198,13 +198,46 @@ type ActionDecl struct {
 	Bindings []ActionBinding `yaml:"bindings,omitempty"`
 }
 
-// ActionEffect is one service-effect claim of a declared action
-// (RFC-0020 §4.1). Service references the capability registry by name
-// (CAP-018 there); Mode is the closed set {sync} this round (CAP-019 for
-// any other value).
+// ActionEffect is one effect claim of a declared action. The element is a
+// discriminated union carrying exactly one variant: the service variant
+// (RFC-0020 §4.1: Service references the capability registry by name —
+// CAP-018 there — and Mode is the closed set {sync}, CAP-019 otherwise) or
+// the accumulate variant (RFC-0021 §3). An entry with both or neither is a
+// CAP-019 shape violation; variant shape and reference resolution are
+// judged in actions.go.
 type ActionEffect struct {
-	Service string `yaml:"service"`
-	Mode    string `yaml:"mode,omitempty"` // "" = sync
+	Service    string             `yaml:"service,omitempty"`
+	Mode       string             `yaml:"mode,omitempty"` // "" = sync
+	Accumulate *ActionAccumulate  `yaml:"accumulate,omitempty"`
+}
+
+// ActionAccumulate is the accumulate variant of an effect (RFC-0021 §3):
+// "add Value to Target's field through the Via reference from the host".
+// It is a cross-record write: the target row is a *different* record from
+// the subject the action changed, addressed by the host's reference field.
+// This round the operator closed set is {add} and the value is a host field
+// reference (no general expression, RFC-0021 §9/§10); rounding is the
+// target's business, so nothing here states it (RFC-0021 §6).
+type ActionAccumulate struct {
+	Target AccumulateTarget `yaml:"target"`
+	Via    string           `yaml:"via"`
+	Op     string           `yaml:"op"`
+	Value  AccumulateValue  `yaml:"value"`
+}
+
+// AccumulateTarget names the record and field the increment lands on.
+// Entity must be declared (CAP-024) and Field must be a numeric field on it
+// (CAP-024 when absent, CAP-019 when the type is not numeric).
+type AccumulateTarget struct {
+	Entity string `yaml:"entity"`
+	Field  string `yaml:"field"`
+}
+
+// AccumulateValue is the increment source: a numeric field on the host
+// entity (the record the action changed). This round only a field reference
+// is expressible (RFC-0021 §10).
+type AccumulateValue struct {
+	Field string `yaml:"field"`
 }
 
 // ActionBinding maps one call-site parameter onto a service input

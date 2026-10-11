@@ -212,6 +212,22 @@ func deriveEntityContracts(
 		// intentionally not re-implemented here.
 		if c := byName[decl.Name]; c != nil {
 			for _, eff := range decl.Effects {
+				// The accumulate variant (RFC-0021 §3) references no service:
+				// its references (target entity/field, via, value) were
+				// resolved at the BIR layer (CAP-024). Projecting it into the
+				// contract carries the logical names to the wire/render.
+				if eff.Accumulate != nil {
+					c.Effects = append(c.Effects, capir.ActionEffectCap{
+						Accumulate: &capir.ActionAccumulateCap{
+							TargetEntity: eff.Accumulate.Target.Entity,
+							TargetField:  eff.Accumulate.Target.Field,
+							Via:          eff.Accumulate.Via,
+							Op:           eff.Accumulate.Op,
+							ValueField:   eff.Accumulate.Value.Field,
+						},
+					})
+					continue
+				}
 				if _, ok := services[eff.Service]; !ok {
 					*diags = append(*diags, diagnostic.Diagnostic{
 						Code:     "CAP-018",

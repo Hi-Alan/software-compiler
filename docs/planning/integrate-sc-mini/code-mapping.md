@@ -211,6 +211,8 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 **新增号（2026-10-10，T12b-selection-binding 修复批）**：`CAP-023` — action 绑定以 `selection` 为来源、且该绑定名正是某个 effect service 声明的入参。selection 携带的是一个行集，service 入参携带的是单值，二者势不同；声明层没有「值集」这一形态，故**显式拒绝**而不是在运行时静默取首元素（后者会把建模错误变成不可观测的运行时数据错误）。**该绑定不投喂任何 service 入参时仍然合法**：binding_complete 环需要 selection（批量命令未选中任何行即为不完整），门与调用是两个不同的消费者。号位 `CAP-023` 经查重为空号（CAP-008/009/010 为 reserved，不可挪用）。
 
+**新增号（2026-10-11，RFC-0021 声明式累计 effect 批）**：`CAP-024` — accumulate effect 的**声明引用解析**失败：`target.entity`/`target.field` 未声明、`via` 不是宿主上指向 `target.entity` 的 reference、或 `value.field` 不在宿主上。号位 `CAP-024` 经映射表查重为空号（CAP-008/009/010 为 reserved 不可挪用）；刻意不复用 `CAP-019`（shape 域）或 `CAP-018`（service 引用链），否则负例无法精确断言是引用错还是形状错（RFC-0021 §7 拒绝单码方案）。同批对既有码的语义修订：`CAP-005` 由「command 的 effects 缺 service 引用」修订为「command 的 effects 为空，**或**某条 effect 条目无可识别变体（既无 service 也无 accumulate）」——旧判据 `Service == ""` 会误伤合法的 accumulate 声明；`CAP-019` 的 shape 域扩至 accumulate（op 超出 `{add}`、同一 effect 同时带两变体、数值操作数类型非数值）；`CAP-006` 复用为「accumulate 只允许挂 lifecycle transition（本轮）」，挂 command 报 CAP-006（RFC-0021 §13 Q1，owner 裁 A）。参见 `docs/rfcs/RFC-0021-accumulating-effect.md`。
+
 ### 4.8 `SVC-*` — declared service（10 个）→ `CAP-*`
 
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |

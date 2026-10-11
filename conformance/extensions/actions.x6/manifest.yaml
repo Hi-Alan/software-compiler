@@ -354,3 +354,155 @@ tests:
             actions: [get]
     expect_codes: [PAT-CRUD-003]
     expect_no_publish: true
+
+  # --- RFC-0021 accumulate effect (declarative cross-record increment) -------
+  #
+  # The host needs a reference to address the target record, which the base
+  # sample does not carry; each case adds a second entity `Ledger` and a
+  # reference on Order to it. The target is Ledger.balance (integer), the
+  # increment source Order.amount (integer).
+
+  - id: act.cap006_accumulate_on_command
+    type: negative_patch
+    status: pass
+    description: >
+      an accumulate effect rides a declared command. RFC-0021 §13 Q1 (owner
+      ruling, decision brief Q1=A) opens accumulate on lifecycle transitions
+      only: a transition's case_allowed ring is the replay guard, and a command
+      has none, so a retried request would double-count. The mount violation is
+      CAP-006 — enforced at the BIR layer, not left as a documentation note.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/-
+        value:
+          name: Ledger
+          label: 台账
+          patterns: [crud]
+          fields:
+            - { name: name, type: string, required: true, label: 名称 }
+            - { name: balance, type: integer, label: 余额 }
+          relations:
+            - { name: orders, type: collection, target: Order }
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/fields/-
+        value: { name: ledger, type: reference, target: Ledger, label: 台账 }
+      - file: business.ir.yaml
+        op: add
+        path: /actions/0/effects/-
+        value:
+          accumulate:
+            target: { entity: Ledger, field: balance }
+            via: ledger
+            op: add
+            value: { field: amount }
+    expect_codes: [CAP-006]
+    expect_no_publish: true
+
+  - id: act.cap024_accumulate_target_undeclared
+    type: negative_patch
+    status: pass
+    description: >
+      the accumulate target entity is not declared — the declaration reference
+      does not resolve (CAP-024, RFC-0021 §7; kept apart from CAP-019's shape
+      domain so the negative names which end failed).
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: approve
+          entity: Order
+          effects:
+            - accumulate:
+                target: { entity: Ghost, field: amount }
+                via: ghost_ref
+                op: add
+                value: { field: amount }
+    expect_codes: [CAP-024]
+    expect_no_publish: true
+
+  - id: act.cap019_accumulate_op_outside_closed_set
+    type: negative_patch
+    status: pass
+    description: >
+      the accumulate operator is outside the {add} closed set. sub (reversal)
+      and set (overwrite) are ADR D5 business decisions deliberately left out
+      (RFC-0021 §9/§10), so this is a CAP-019 shape violation.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/-
+        value:
+          name: Ledger
+          label: 台账
+          patterns: [crud]
+          fields:
+            - { name: name, type: string, required: true, label: 名称 }
+            - { name: balance, type: integer, label: 余额 }
+          relations:
+            - { name: orders, type: collection, target: Order }
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/fields/-
+        value: { name: ledger, type: reference, target: Ledger, label: 台账 }
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: approve
+          entity: Order
+          effects:
+            - accumulate:
+                target: { entity: Ledger, field: balance }
+                via: ledger
+                op: subtract
+                value: { field: amount }
+    expect_codes: [CAP-019]
+    expect_no_publish: true
+
+  - id: act.acc001_accumulate_on_transition_compiles
+    type: positive_patch
+    status: pass
+    description: >
+      a well-formed accumulate on a lifecycle transition — the RC-02 shape —
+      compiles clean and reaches the wire contract. Without this half the
+      negatives could be satisfied by rejecting every accumulate declaration.
+    base: input
+    patches:
+      - file: business.ir.yaml
+        op: add
+        path: /entities/-
+        value:
+          name: Ledger
+          label: 台账
+          patterns: [crud]
+          fields:
+            - { name: name, type: string, required: true, label: 名称 }
+            - { name: balance, type: integer, label: 余额 }
+          relations:
+            - { name: orders, type: collection, target: Order }
+      - file: business.ir.yaml
+        op: add
+        path: /entities/0/fields/-
+        value: { name: ledger, type: reference, target: Ledger, label: 台账 }
+      - file: business.ir.yaml
+        op: add
+        path: /actions/-
+        value:
+          name: approve
+          entity: Order
+          effects:
+            - accumulate:
+                target: { entity: Ledger, field: balance }
+                via: ledger
+                op: add
+                value: { field: amount }
+    expect_codes: []
+    absent_codes: [CAP-005, CAP-006, CAP-019, CAP-024]
+
+

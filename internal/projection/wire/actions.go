@@ -61,11 +61,26 @@ type ActionShape struct {
 	Effects []ActionEffectWire `yaml:"effects,omitempty"`
 }
 
-// ActionEffectWire is the wire half of one action service effect.
+// ActionEffectWire is the wire half of one action effect. It is a
+// discriminated union (RFC-0021 §3): the service variant or the accumulate
+// variant. The accumulate names are logical; the target spells physical
+// columns at render.
 type ActionEffectWire struct {
-	Service string `yaml:"service"`
+	Service string `yaml:"service,omitempty"`
 	// Mode is the closed set {sync} this round (RFC-0020 §4.1). Empty = sync.
 	Mode string `yaml:"mode,omitempty"`
+	// Accumulate is set on the accumulate variant (RFC-0021 §3).
+	Accumulate *ActionAccumulateWire `yaml:"accumulate,omitempty"`
+}
+
+// ActionAccumulateWire is the wire half of one accumulate effect
+// (RFC-0021 §3).
+type ActionAccumulateWire struct {
+	TargetEntity string `yaml:"target_entity"`
+	TargetField  string `yaml:"target_field"`
+	Via          string `yaml:"via"`
+	Op           string `yaml:"op"`
+	ValueField   string `yaml:"value_field"`
 }
 
 // ActionPreconditionWire is the projectable half of one action
@@ -142,6 +157,16 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 			if len(c.Effects) != 0 {
 				shape.Effects = make([]ActionEffectWire, 0, len(c.Effects))
 				for _, e := range c.Effects {
+					if e.Accumulate != nil {
+						shape.Effects = append(shape.Effects, ActionEffectWire{Accumulate: &ActionAccumulateWire{
+							TargetEntity: e.Accumulate.TargetEntity,
+							TargetField:  e.Accumulate.TargetField,
+							Via:          e.Accumulate.Via,
+							Op:           e.Accumulate.Op,
+							ValueField:   e.Accumulate.ValueField,
+						}})
+						continue
+					}
 					shape.Effects = append(shape.Effects, ActionEffectWire{Service: e.Service, Mode: e.Mode})
 				}
 			}

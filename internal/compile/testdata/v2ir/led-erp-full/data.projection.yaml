@@ -2238,6 +2238,13 @@ wire:
                 - partner
                 - amount_cents
                 - payment_method
+          effects:
+            - accumulate:
+                target_entity: SalesOrder
+                target_field: received_cents
+                via: sales_order
+                op: add
+                value_field: amount_cents
         - entity: Receipt
           name: create
           kind: create

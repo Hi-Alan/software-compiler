@@ -130,11 +130,30 @@ type ActionGuardClause struct {
 	Source     *trace.SourceRef `yaml:"source,omitempty"`
 }
 
-// ActionEffectCap is one service-effect claim of an action (RFC-0020
-// §4.1). Mode is the closed set {sync} this round.
+// ActionEffectCap is one effect claim of an action. The element is a
+// discriminated union (RFC-0021 §3): the service variant (RFC-0020 §4.1;
+// Mode is the closed set {sync}) or the accumulate variant (RFC-0021: a
+// cross-record increment in the same transaction).
 type ActionEffectCap struct {
-	Service string `yaml:"service"`
-	Mode    string `yaml:"mode"` // "" = sync
+	Service string `yaml:"service,omitempty"`
+	Mode    string `yaml:"mode,omitempty"` // "" = sync
+	// Accumulate is set on the accumulate variant (RFC-0021 §3). The names
+	// here are logical (the declaration names); the target spells physical
+	// columns at render, from the Target IR.
+	Accumulate *ActionAccumulateCap `yaml:"accumulate,omitempty"`
+}
+
+// ActionAccumulateCap is the accumulate variant of an action effect
+// (RFC-0021 §3). TargetEntity/TargetField name the record and field the
+// increment lands on; Via is the host reference that addresses the target
+// record; Op is the operator ({add} this round); ValueField is the host
+// field the increment comes from.
+type ActionAccumulateCap struct {
+	TargetEntity string `yaml:"target_entity"`
+	TargetField  string `yaml:"target_field"`
+	Via          string `yaml:"via"`
+	Op           string `yaml:"op"`
+	ValueField   string `yaml:"value_field"`
 }
 
 // ActionContractKinds is the 8-value kind closed set (RFC-0020 §4.1). Each

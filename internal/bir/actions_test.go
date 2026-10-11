@@ -188,6 +188,206 @@ actions:
 	}
 }
 
+// accumulateDoc is the base of the RFC-0021 accumulate negatives: one host
+// entity carrying a lifecycle transition (the only legal mount point), a
+// numeric field, a reference to itself, and the target entity.
+const accumulateDoc = `
+version: "0.2"
+app: { name: x, title: X }
+entities:
+  - name: Order
+    label: 订单
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: status
+          states: [draft, confirmed]
+          initial: draft
+          transitions:
+            - { from: draft, to: confirmed, action: approve }
+    fields:
+      - { name: amount, type: integer, label: 金额 }
+      - { name: note, type: string, label: 备注 }
+      - { name: parent, type: reference, target: Order, label: 上级 }
+      - { name: status, type: enum, values: [draft, confirmed] }
+`
+
+func parseAccumulate(t *testing.T, extra string) []diagnostic.Diagnostic {
+	t.Helper()
+	_, diagnostics, _ := bir.ParseWithDiagnostics([]byte(accumulateDoc + extra))
+	return diagnostics
+}
+
+// TestAccumulateEffectNegatives pins the RFC-0021 §6/§7 accumulate reference
+// and shape refusals. Each case diverges exactly one declaration and must
+// raise exactly its own code family — no other accumulate code — so a
+// negative cannot be satisfied by an unrelated complaint.
+func TestAccumulateEffectNegatives(t *testing.T) {
+	cases := []struct {
+		name string
+		yaml string
+		code string
+	}{
+		{
+			name: "CAP-006 accumulate on a declared command",
+			yaml: `
+actions:
+  - name: archive
+    entity: Order
+    kind: command
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: add
+          value: { field: amount }
+`,
+			code: "CAP-006",
+		},
+		{
+			name: "CAP-024 target entity is undeclared",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Ghost, field: amount }
+          via: parent
+          op: add
+          value: { field: amount }
+`,
+			code: "CAP-024",
+		},
+		{
+			name: "CAP-024 target field is not on the target entity",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: ghost_field }
+          via: parent
+          op: add
+          value: { field: amount }
+`,
+			code: "CAP-024",
+		},
+		{
+			name: "CAP-024 via is not a reference",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: note
+          op: add
+          value: { field: amount }
+`,
+			code: "CAP-024",
+		},
+		{
+			name: "CAP-024 value field is not on the host",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: add
+          value: { field: ghost_value }
+`,
+			code: "CAP-024",
+		},
+		{
+			name: "CAP-019 op outside the {add} closed set",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: subtract
+          value: { field: amount }
+`,
+			code: "CAP-019",
+		},
+		{
+			name: "CAP-019 accumulate value field is not numeric",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: add
+          value: { field: note }
+`,
+			code: "CAP-019",
+		},
+		{
+			name: "CAP-019 effect carries both variants",
+			yaml: `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - service: audit
+        accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: add
+          value: { field: amount }
+`,
+			code: "CAP-019",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			codes := actionCodesOf(parseAccumulate(t, tc.yaml))
+			if codes[tc.code] == 0 {
+				t.Fatalf("expected diagnostic %s, got %v", tc.code, codes)
+			}
+			for code := range codes {
+				if code != tc.code {
+					t.Errorf("unexpected extra diagnostic %s alongside %s", code, tc.code)
+				}
+			}
+		})
+	}
+}
+
+// TestAccumulateEffectPositive is the counterpart: a well-formed accumulate on
+// a lifecycle transition — the RC-02 shape — compiles clean at the BIR layer.
+// Without it, the negatives could be satisfied by rejecting every accumulate
+// declaration, which would delete the capability instead of validating it.
+func TestAccumulateEffectPositive(t *testing.T) {
+	diagnostics := parseAccumulate(t, `
+actions:
+  - name: approve
+    entity: Order
+    effects:
+      - accumulate:
+          target: { entity: Order, field: amount }
+          via: parent
+          op: add
+          value: { field: amount }
+`)
+	if len(diagnostics) != 0 {
+		t.Fatalf("a well-formed accumulate on a transition must compile clean, got %v", actionCodesOf(diagnostics))
+	}
+}
+
 func TestActionsDeclarationPositive(t *testing.T) {
 	// A command with one sync effect and an enrichment entry are both legal
 	// declarations at this layer (the enrichment's backing is judged in the

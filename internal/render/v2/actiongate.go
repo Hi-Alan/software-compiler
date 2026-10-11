@@ -117,10 +117,25 @@ type ActionGateContract struct {
 	Guards []ActionGuardClauseGate
 }
 
-// ActionEffectCap is one service effect (RFC-0020 §4.1).
+// ActionEffectCap is one effect (RFC-0020 §4.1 service variant, RFC-0021 §3
+// accumulate variant).
 type ActionEffectCap struct {
 	Service string
 	Mode    string // "" = sync
+	// Accumulate is set on the accumulate variant (RFC-0021 §3). It is a
+	// cross-record write with no service: ExecuteCommandEffects ignores it,
+	// and this round it may ride only a transition (CAP-006), so it never
+	// reaches a command's executor at all.
+	Accumulate *ActionAccumulateCap
+}
+
+// ActionAccumulateCap is the gate-facing accumulate variant (RFC-0021 §3).
+type ActionAccumulateCap struct {
+	TargetEntity string
+	TargetField  string
+	Via          string
+	Op           string
+	ValueField   string
 }
 
 // ActionAuthorizationRef is the derived authorization reference (RFC-0020
@@ -261,6 +276,12 @@ type ServiceExecutor func(service string, req *ActionRequest) error
 // silent pass.
 func ExecuteCommandEffects(effects []ActionEffectCap, req *ActionRequest, exec ServiceExecutor) error {
 	for _, eff := range effects {
+		if eff.Accumulate != nil {
+			// The accumulate variant has no service to invoke and never rides
+			// a command (CAP-006, RFC-0021 §13 Q1); the transition path is
+			// what lowers it, not this executor.
+			continue
+		}
 		if eff.Mode != "" && eff.Mode != "sync" {
 			// Out of scope this round; the declaration layer rejected it.
 			continue
@@ -341,7 +362,17 @@ func NewActionGateContract(c *capir.ActionContract) *ActionGateContract {
 		Effects: make([]ActionEffectCap, 0, len(c.Effects)),
 	}
 	for _, e := range c.Effects {
-		g.Effects = append(g.Effects, ActionEffectCap{Service: e.Service, Mode: e.Mode})
+		cap := ActionEffectCap{Service: e.Service, Mode: e.Mode}
+		if e.Accumulate != nil {
+			cap.Accumulate = &ActionAccumulateCap{
+				TargetEntity: e.Accumulate.TargetEntity,
+				TargetField:  e.Accumulate.TargetField,
+				Via:          e.Accumulate.Via,
+				Op:           e.Accumulate.Op,
+				ValueField:   e.Accumulate.ValueField,
+			}
+		}
+		g.Effects = append(g.Effects, cap)
 	}
 	if a := c.Authorization; a != nil {
 		g.Authorization = &ActionAuthorizationRef{

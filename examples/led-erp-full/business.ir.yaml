@@ -497,3 +497,18 @@ entities:
     form_fields: [partner, balance_cents, credit_limit_cents]
     constraints:
       - { kind: validation, target: balance_cents, expression: "balance_cents >= 0", message: 余额不能为负 }
+
+# ---------- 声明式累计 effect（RFC-0021，RC-02）----------
+# Receipt 的派生 transition `complete` 命中後，把本张收款的 amount_cents
+# 累加到它指向的 SalesOrder.received_cents 上（跨记录写，与状态变更同事务）。
+# 挂载点是 enrichment 条目（省略 kind，name 命中 Receipt 的 lifecycle transition）；
+# 本轮 accumulate 只允许挂 transition（挂 command 报 CAP-006）。
+actions:
+  - name: complete
+    entity: Receipt
+    effects:
+      - accumulate:
+          target: { entity: SalesOrder, field: received_cents }
+          via: sales_order
+          op: add
+          value: { field: amount_cents }

@@ -353,8 +353,8 @@ var codeTable = []CodeDef{
 	{Code: "CAP-002", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "two declared actions share one (entity, name)", Status: StatusActive},
 	{Code: "CAP-003", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "declared action kind is outside {command}: structural verbs are pattern-derived and cannot be declared (narrowed by RFC-0020 §4.2)", Status: StatusActive},
 	{Code: "CAP-004", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "declared action names an entity that is not declared", Status: StatusActive},
-	{Code: "CAP-005", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a command action's effects declare no service reference (re-judged by RFC-0020 Q6 to the effects face)", Status: StatusActive},
-	{Code: "CAP-006", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "effects are claimed for an action that is neither a declared command nor a derived transition (re-judged by RFC-0020 Q6 to the effects face)", Status: StatusActive},
+	{Code: "CAP-005", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a command action's effects are empty, or an effect entry carries no recognizable variant (neither `service` nor `accumulate`) — the effect-face revision of the old \"declares no service reference\" (re-judged by RFC-0020 Q6 and RFC-0021 §7 row 5, so a legal accumulate declaration is not misjudged)", Status: StatusActive},
+	{Code: "CAP-006", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "effects are claimed for an action that is neither a declared command nor a derived transition; a command-mount or a structural-verb mounting of an effect (extended by RFC-0021 §7/§13 Q1: an accumulate effect may ride only a transition this round, never a command)", Status: StatusActive},
 	{Code: "CAP-007", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "a declared action has no backing: no pattern-derived contract on the host and no service effect", Status: StatusActive},
 	// CAP-008 is unreachable under RFC-0020: filters/sorts are search-L3
 	// vocabulary (S3c) and the actions block has no such fields, so the
@@ -392,11 +392,18 @@ var codeTable = []CodeDef{
 	// CAP-002 / CAP-PROJ-001 chain from RFC-0019 §8 — not re-implemented
 	// here; this code fires only for the truly undeclared reference.
 	{Code: "CAP-018", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an action effect references a service not declared in the capability registry (sc-mini SVC-008; raised by S5b-B Action effects)", Status: StatusActive},
-	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, an action effect mode outside {sync}, or an action binding source outside {path, body, subject, selection} (sc-mini SVC-009; shape domain extended to action effects and binding sources by RFC-0020 §4.1/§4.2)", Status: StatusActive},
+	{Code: "CAP-019", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an export-only declaration or param shape is invalid: format outside csv|xlsx or the formats_ceiling family, scope.range.field not temporal, a param type outside the BIR field-type closed set, a reference param without target, an action effect mode outside {sync}, an action binding source outside {path, body, subject, selection}, or an accumulate effect shape outside its closed set (op outside {add}, both effect variants present, a numeric operand whose field type is not numeric) (sc-mini SVC-009; shape domain extended to action effects and binding sources by RFC-0020 §4.1/§4.2 and to accumulate by RFC-0021 §7)", Status: StatusActive},
 	{Code: "CAP-020", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "duplicate param name within a service's inputs or outputs (sc-mini SVC-010)", Status: StatusActive},
 	{Code: "CAP-021", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "usable_in declares a value outside the closed set (action_effect); the value is a compile error, never a warning (new issue number, RFC-0019 §7)", Status: StatusActive},
 	{Code: "CAP-022", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "export scope.range.from references an undeclared reporting range name (new issue number, RFC-0019 §7; kept independent of the reporting code family per the owner ruling)", Status: StatusActive},
 	{Code: "CAP-023", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an action binding sourced from `selection` names an input of one of the action's effect services: a selection carries a row set while a declared service input carries a single value, so the call cannot be made (new issue number; a selection binding that feeds no service input stays legal and is judged by the binding_complete ring alone)", Status: StatusActive},
+	// CAP-024 is RFC-0021 §7's new number: the accumulate effect's own
+	// declaration reference resolution (target entity/field, via reference,
+	// value field). Number slot checked free against code-mapping.md §4.7 —
+	// CAP-008/009/010 are reserved and cannot be reused (MEMORY.md 「号位：
+	// 先查映射表」). Kept apart from CAP-019 (shape) so a negative can name
+	// which end failed, and apart from CAP-018 (the service-reference chain).
+	{Code: "CAP-024", Severity: SeverityError, Namespace: NamespaceCapability, Meaning: "an accumulate effect's declaration reference does not resolve: the target entity or field is undeclared, `via` is not a reference on the host targeting the target entity, or the value field is undeclared on the host (new issue number, RFC-0021 §7)", Status: StatusActive},
 
 	// ---- Wire: request projection (DP L3) -------------------------------
 	// Source: internal/projection/requests.go. ADR-0001 §15.1 approved the

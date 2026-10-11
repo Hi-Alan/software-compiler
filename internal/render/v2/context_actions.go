@@ -63,7 +63,12 @@ type ActionGateView struct {
 	Model    string
 	Resolve  string
 	Bindings []ActionGateBinding
-	Effects  []wire.ActionEffectWire
+	// Effects are the action's effect entries resolved to the physical names
+	// this target renders (RFC-0020 §4.1 service variant; RFC-0021 §3
+	// accumulate variant). The wire carries logical names; this view spells
+	// the model class and the columns, so the generated gate never resolves
+	// a name itself.
+	Effects []ActionGateEffect
 
 	// StateField is the lifecycle column (transitions).
 	StateField string
@@ -107,6 +112,27 @@ type ActionGateBinding struct {
 	Param string
 	From  string
 	Field string
+}
+
+// ActionGateEffect is one effect the generated gate registry carries, with
+// the physical names the target spells. Kind is "service" (RFC-0020 §4.1) or
+// "accumulate" (RFC-0021 §3); the fields of the unused variant stay empty.
+type ActionGateEffect struct {
+	Kind string
+	// Service variant.
+	Service string
+	Mode    string
+	// Accumulate variant: the target model class, the target and host
+	// physical columns, and the partition columns. PartitionColumn is the
+	// target entity's primary partition column (empty when not partitioned);
+	// HostPartitionColumn is the host entity's, the anchor the generated code
+	// falls back to when the host has no subject tenant axis (RFC-0021 §13 Q8).
+	Model               string
+	TargetField         string
+	ViaColumn           string
+	ValueColumn         string
+	PartitionColumn     string
+	HostPartitionColumn string
 }
 
 // ActionGateCase is one transition case: the edge plus its body face.
@@ -180,7 +206,9 @@ func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 			Path:     shape.Path,
 			Model:    model,
 			Bindings: make([]ActionGateBinding, 0, len(shape.Bindings)),
-			Effects:  shape.Effects,
+		}
+		if err := g.attachEffects(shape, r, be); err != nil {
+			return nil, err
 		}
 		var ep *tir2.Endpoint
 		if found := endpoints[shape.Entity]; found != nil {
@@ -240,6 +268,83 @@ func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 		out = append(out, g)
 	}
 	return out, nil
+}
+
+// attachEffects resolves the wire's effect entries into the physical names
+// this target renders. The service variant passes through (service name +
+// mode); the accumulate variant (RFC-0021 §3) is resolved to the target
+// model class and the physical columns, because a cross-record increment must
+// address the target row and, when the target is partitioned, scope the write
+// to the subject's partition (RFC-0021 §13 Q8: the owner's MUST — without it
+// a receipt pointing at another tenant's order would rewrite that tenant's
+// amount, a cross-tenant write).
+//
+// A name that does not resolve here is a pipeline bug: the BIR layer already
+// judged the declaration's references (CAP-024), so failing loudly beats
+// emitting a gate that would silently no-op.
+func (g *ActionGateView) attachEffects(shape *wire.ActionShape, r *Renderer, be *tir2.Backend) error {
+	for _, e := range shape.Effects {
+		if e.Accumulate == nil {
+			g.Effects = append(g.Effects, ActionGateEffect{Kind: "service", Service: e.Service, Mode: e.Mode})
+			continue
+		}
+		acc := e.Accumulate
+		model, err := r.Target.ActionModelClass(acc.TargetEntity)
+		if err != nil {
+			return fmt.Errorf("action %s.%s accumulate target %s: %w", shape.Entity, shape.Name, acc.TargetEntity, err)
+		}
+		host := findEntity(be, shape.Entity)
+		target := findEntity(be, acc.TargetEntity)
+		if host == nil || target == nil {
+			return fmt.Errorf("action %s.%s accumulate: host or target entity is missing from the lowered IR", shape.Entity, shape.Name)
+		}
+		via, value, tfield := fieldByLogicalName(host, acc.Via), fieldByLogicalName(host, acc.ValueField), fieldByLogicalName(target, acc.TargetField)
+		if via == nil || value == nil || tfield == nil {
+			return fmt.Errorf("action %s.%s accumulate: a referenced field did not lower (via %q, value %q, target %q.%q)",
+				shape.Entity, shape.Name, acc.Via, acc.ValueField, acc.TargetEntity, acc.TargetField)
+		}
+		partition := ""
+		if ep := endpointFor(be, acc.TargetEntity); ep != nil && partitioned(ep) {
+			partition = ep.Partition.PrimaryPartitionColumn
+		}
+		hostPartition := ""
+		if ep := endpointFor(be, shape.Entity); ep != nil && partitioned(ep) {
+			hostPartition = ep.Partition.PrimaryPartitionColumn
+		}
+		g.Effects = append(g.Effects, ActionGateEffect{
+			Kind:                "accumulate",
+			Model:               model,
+			TargetField:         tfield.Column,
+			ViaColumn:           via.Column,
+			ValueColumn:         value.Column,
+			PartitionColumn:     partition,
+			HostPartitionColumn: hostPartition,
+		})
+	}
+	return nil
+}
+
+// findEntity returns the lowered entity by name, or nil.
+func findEntity(be *tir2.Backend, name string) *tir2.Entity {
+	for i := range be.Entities {
+		if be.Entities[i].Name == name {
+			return &be.Entities[i]
+		}
+	}
+	return nil
+}
+
+// fieldByLogicalName returns the lowered field by its logical name, or nil.
+func fieldByLogicalName(e *tir2.Entity, name string) *tir2.Field {
+	if e == nil || name == "" {
+		return nil
+	}
+	for i := range e.Fields {
+		if e.Fields[i].Name == name {
+			return &e.Fields[i]
+		}
+	}
+	return nil
 }
 
 // attachPermissions fills the ring-1 rbac/ownership facts from the endpoint's

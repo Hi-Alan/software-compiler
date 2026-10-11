@@ -86,7 +86,11 @@ class ActionController extends Controller
             ],
             'effects' => [
 {{- range .Effects }}
-                ['service' => '{{ .Service }}', 'mode' => '{{ .Mode }}'],
+{{- if .Kind == "accumulate" }}
+                ['kind' => 'accumulate', 'model' => '{{ .Model }}', 'target_field' => '{{ .TargetField }}', 'via_column' => '{{ .ViaColumn }}', 'value_column' => '{{ .ValueColumn }}', 'partition_column' => '{{ .PartitionColumn }}', 'host_partition_column' => '{{ .HostPartitionColumn }}'],
+{{- else }}
+                ['kind' => 'service', 'service' => '{{ .Service }}', 'mode' => '{{ .Mode }}'],
+{{- end }}
 {{- end }}
             ],
             'cel_types' => [{{ range i, p := .CelTypes }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}],
@@ -121,21 +125,8 @@ class ActionController extends Controller
         }
 
         try {
-            $result = DB::transaction(function () use ($action, $request) {
-                foreach ($action['effects'] as $effect) {
-                    if ($effect['mode'] !== '' && $effect['mode'] !== 'sync') {
-                        // Out of scope this round (CAP-019 shape domain);
-                        // the declaration layer rejected a non-sync mode.
-                        continue;
-                    }
-                    // The S5 Declared Service's Contract is bound to its Impl
-                    // by the ServiceProvider; resolve it from the container.
-                    $class = 'App\\Services\\Generated\\'
-                        . str_replace(' ', '', ucwords(str_replace('_', ' ', $effect['service'])))
-                        . 'Contract';
-                    $contract = app($class);
-                    $contract->execute(...$this->bindInputs($effect['service'], $action['bindings'], $request));
-                }
+            DB::transaction(function () use ($actionId, $action, $request) {
+                self::applyEffects($actionId, $request, null);
                 return true;
             });
         } catch (\Throwable $e) {
@@ -147,6 +138,90 @@ class ActionController extends Controller
         }
 
         return response()->json(['ok' => true], 200);
+    }
+
+    // applyEffects runs one action's effects in declaration order, inside
+    // whatever transaction the caller already opened (RFC-0020 §11, RFC-0021
+    // §4). It is the single effect executor: the unified command endpoint and
+    // the resource controller's transition method both call it, so an effect
+    // can never commit in one path and not the other.
+    //
+    // The service variant resolves the S5 Declared Service's Contract and
+    // executes it. The accumulate variant (RFC-0021 §3) is a cross-record
+    // atomic increment on the record the subject's `via` reference addresses:
+    // it never reads-then-writes (that would lose an update), and when the
+    // target is partitioned it scopes the write so a crafted reference cannot
+    // rewrite another tenant's row (RFC-0021 §13 Q8). The subject tenant is
+    // preferred; a host with no tenant axis on users anchors on the host row's
+    // own partition column, which create-injection makes equal to the
+    // subject's wherever that axis exists. Neither available → the write is
+    // denied (0 rows), never widened.
+    public static function applyEffects(string $actionId, Request $request, mixed $record): void
+    {
+        if (!array_key_exists($actionId, self::ACTIONS)) {
+            return;
+        }
+        $action = self::ACTIONS[$actionId];
+        foreach ($action['effects'] as $effect) {
+            if (($effect['kind'] ?? 'service') === 'accumulate') {
+                if ($record === null) {
+                    // An accumulate effect never rides a command (CAP-006);
+                    // a missing record here is a declaration-layer bug.
+                    continue;
+                }
+                $query = $effect['model']::query()->whereKey($record->{$effect['via_column']});
+                if (($effect['partition_column'] ?? '') !== '') {
+                    $tenant = self::subjectTenantId($request);
+                    if (($tenant === null || $tenant === '')
+                        && ($effect['host_partition_column'] ?? '') !== '') {
+                        $tenant = $record->{$effect['host_partition_column']};
+                    }
+                    if ($tenant === null || $tenant === '') {
+                        $query->whereRaw('1 = 0');
+                    } else {
+                        $query->where($effect['partition_column'], $tenant);
+                    }
+                }
+                // COALESCE(..., 0) is load-bearing: the target column is
+                // nullable in this target's schema, and `col = col + n` over
+                // a NULL yields NULL, so a plain increment would leave the
+                // amount unset forever. The column name is compiler-derived
+                // and the increment is an int cast, so the raw clause carries
+                // no author input.
+                $query->update([
+                    $effect['target_field'] => DB::raw(
+                        'COALESCE(' . $effect['target_field'] . ', 0) + ' . (int) $record->{$effect['value_column']}
+                    ),
+                ]);
+                continue;
+            }
+            if ($effect['mode'] !== '' && $effect['mode'] !== 'sync') {
+                // Out of scope this round (CAP-019 shape domain);
+                // the declaration layer rejected a non-sync mode.
+                continue;
+            }
+            // The S5 Declared Service's Contract is bound to its Impl
+            // by the ServiceProvider; resolve it from the container.
+            $class = 'App\\Services\\Generated\\'
+                . str_replace(' ', '', ucwords(str_replace('_', ' ', $effect['service'])))
+                . 'Contract';
+            $contract = app($class);
+            $contract->execute(...self::bindEffectInputs($effect['service'], $action['bindings'], $request));
+        }
+    }
+
+    // subjectTenantId reads the authenticated subject's tenant partition id
+    // the way the generated CurrentSubject spells it. A host with no tenant
+    // axis has no such attribute and returns null.
+    private static function subjectTenantId(Request $request): ?string
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return null;
+        }
+        $tenantId = $user->getAttribute('tenant_id');
+
+        return ($tenantId === null || $tenantId === '') ? null : (string) $tenantId;
     }
 
     // --- the gate ---------------------------------------------------------
@@ -472,7 +547,7 @@ class ActionController extends Controller
     // Map the action's declared bindings onto the service execute() argument
     // list (RFC-0019 §3: from/field provenance lives on the caller's
     // binding). Here we resolve each bound param from its source.
-    protected function bindInputs(string $service, array $bindings, Request $request): array
+    protected static function bindEffectInputs(string $service, array $bindings, Request $request): array
     {
         $args = [];
         foreach ($bindings as $b) {

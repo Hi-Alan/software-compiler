@@ -160,6 +160,18 @@ class {{ .Controller.Name }} extends Controller
             };
             $locked->update(['{{ .Controller.Lifecycle.Field }}' => $next]);
 
+            // The transition's effects commit in this same transaction
+            // (RFC-0020 §11, RFC-0021 §4): a service effect invokes its
+            // Declared Service, an accumulate effect (RFC-0021 §3) increments
+            // the record the host reference addresses. The shared executor
+            // lives on the unified ActionController so the command path and
+            // this path can never run effects differently.
+            \App\Http\Controllers\Generated\ActionController::applyEffects(
+                '{{ .Model.Name }}.' . $action,
+                request(),
+                $locked
+            );
+
             return new {{ .Model.Name }}Resource($locked);
         });
     }
