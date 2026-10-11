@@ -33,9 +33,34 @@
 | 2 | SR-02 | 同上 | 同上 | S3b |
 | 3 | RC-02 | `received_cents` = NULL | effect 词汇无累加算子 | S5/S5b |
 | 4 | **RB-02** | 期望 403 实得 **422** | 授权环被校验环遮蔽 | **未定** |
-| 5 | **DF-02** | `derive.partner_id` = NULL | 派生丢引用 | **未定** |
+| 5 | ~~DF-02~~ | ~~`derive.partner_id` = NULL~~ | ⚠️ **已撤销：不是回归**（见下） | — |
 
-⚠️ 4、5 是本次新发现，**原表从未登记**。
+⚠️ 4 是新发现，**原表从未登记**。
+
+### 2.1 ✅ DF-02 已撤销（2026-10-10 19:2x，`df-diag` 诊断 + lead 复核）
+
+**原判定「DF-02 = v2 回归」是错的。** 写入侧完整，失败在读取侧的键名：
+
+- 写入完整：`business.ir.yaml:355` `preserve: [partner, lines, tenant]`
+  → `internal/pattern/documentflow.go:96` → `internal/lower/documentflow.go:57-68`
+  → `fieldCopies` 产出 FieldCopy → `derive.php.jet:29-32` 渲染 `$header['partner_id']`
+  ⇒ **DB 里 partner_id = 5**
+- 读取键名不同：`templates/laravel.v2/overlays/resource.php.jet:27-33` 刻意分离
+  「线上键」与「存储列」，实跑输出 `'partner' => $this->partner_id`，**无 `partner_id` 键**
+- v1 为何过：`baselines/.../DeliveryOrderController.php:67-76` 的 show 直接
+  `'data' => $deliveryOrder` 吐裸 Eloquent 模型，**把存储拼写泄漏成了线上拼写**
+
+⇒ **v2 的行为才是正确的那个**；spec 断言用了 v1 的泄漏拼写。
+`RunnerEngine.php:384-391` 的注释已把「logical-to-physical renaming」划归 dialect 职责，
+但**此处应修 spec，不应加方言回退**——加回退等于让 v2 去匹配 v1 的泄漏形态。
+
+**处置（待owner 裁决后执行）**：改spec 键名 `partner_id` → `partner`，
+且**必须同步**改 `baselines/.../tests/Acceptance/led-erp-otc.yaml` 对应行，
+否则 v1 对照轨会红、双轨对照失效。
+`shared/acceptance/led-erp-tenant.yaml` 的 `tenant_id`（:15,:56）属同一类问题，需同批。
+
+⚠️ lead 已**否决** `df-diag` 提出的方案 A（在 dialect 加 `_id` 回退），
+理由见上。报告：`reports/DF-02-diagnosis.md`（含 11 条已排除可能性清单）。
 
 ---
 

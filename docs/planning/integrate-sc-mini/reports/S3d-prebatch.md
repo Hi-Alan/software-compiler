@@ -162,7 +162,7 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
 | T12a 四套 target 必需 T1/T2 实际执行 | ✅ 四套全覆盖：laravel（3 条目）、vue-tdesign（crm.typecheck_and_build）、laravel-cap（crm-cap.build_and_routes + service_contracts）、vue-cap（crm-cap.typecheck_and_build） |
 | skipped 为零 | ✅ targets.x6 最终复跑 T0 50 / T1 12 / T2 13，0 skipped，exit 0 |
 | 已交付新增能力不回归 | ✅ reporting.x6 77/0、service.x6 66/0、wire.x6 51/0、T0 50/0、go test 全量绿 |
-| 原 PHP acceptance 全部实际执行 | 🔴 **不满足（2026-10-10 18:2x 实测更正，取代原「M1 8/10 + OTC 4/5、125 条断言实际执行」记录）**。真实形态：M1 **7/10 通过、3 失败**（RB-02/SR-01/SR-02）；OTC **3/5 通过、2 失败**（RC-02/DF-02）。双轨对照后确认 **5 项为 v2 回归**（v1 全绿）。证据：`reports/evidence/v{1,2}-led-erp-{m1,otc}.spec-report.json` |
+| 原 PHP acceptance 全部实际执行 | 🔴 **不满足（2026-10-10 实测更正，取代原「M1 8/10 + OTC 4/5、125 条断言实际执行」记录）**。真实形态：M1 **7/10 通过、3 失败**（RB-02/SR-01/SR-02）；OTC **3/5 通过、2 失败**（RC-02/DF-02）。双轨对照确认 5 个场景 v1 全绿而 v2 失败，其中 **DF-02 经复核撤销**（v2 行为正确、spec 断言写错）⇒ **有效回归 4 项**。证据：`reports/evidence/v{1,2}-led-erp-{m1,otc}.spec-report.json` |
 | S3a 收尾实现批 | ✅ 本批交付（探针/拆分/KERN-017/锁定） |
 | T12a 映射「未迁移」项 | ✅ 清零（终表 §5） |
 | 切换前保存 SHA 与 v1/v2 快照、改名删除后逐字节一致 | ⏳ 属 S3d 任务本体动作 |
@@ -194,11 +194,17 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
    > | SR-01 | pass | **fail** | 🔴 v2 回归 | `k1` 不应含 $p2 实含 —— search 未生效 |
    > | SR-02 | pass | **fail** | 🔴 v2 回归 | `f1` 不应含 $p2 实含 —— filter/sort 未生效 |
    > | RC-02 | pass | **fail** | 🔴 v2 回归 | `received_cents` 期望 3000 实得 **NULL** |
-   > | DF-02 | pass | **fail** | 🔴 v2 回归 | `derive.partner_id` 期望 5 实得 **NULL** |
+   > | DF-02 | pass | fail | ⚠️ **已撤销，非回归** | 写入侧完整、`partner_id`=5 正确落库；读取侧按 L4 输出逻辑名 `partner`（无 `partner_id` 键）⇒ **spec 断言用了 v1 的泄漏拼写** |
    > | RB-03 | **fail** | pass | ✅ v2 修好了 v1 的失败 | v1 `list_all` 不含 $ob（manager 数据范围缺陷） |
    > | 其余 9 项 | pass | pass | 两轨同态 | — |
    >
-   > ⚠️ **DF-02 与 RB-02 是本次新发现的回归，原表从未登记**。
+   > ⇒ **有效回归 4 项**（RB-02/SR-01/SR-02/RC-02）。
+   >
+   > ⚠️ **RB-02 是本次新发现的回归，原表从未登记**。
+   > **DF-02 已撤销**（`reports/DF-02-diagnosis.md`）：`resource.php.jet:27-33` 刻意分离
+   > 「线上键」与「存储列」（L4 契约设计），v1 因show 直吐裸 Eloquent 模型
+   > （`baselines/.../DeliveryOrderController.php:67-76`）而把存储拼写泄漏成线上拼写。
+   > ⇒ **v2 行为正确，应修 spec 键名**（须同步 v1 副本）。
    > 证据：`reports/evidence/v2-led-erp-{m1,otc}.spec-report.json`、`v1-*`（含逐场景 detail）。
    >
    > ⚠️ 「125 条断言」这个数字**无处可溯**：yaml 实测断言总数 m1=19、otc=7（全跑完也只 26 条），
@@ -224,7 +230,7 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
 | SR-01/SR-02（多字段查询面） | S3b 模板批收尾 / S5 |
 | RC-02（received_cents 累加） | S5/S5b（声明式累计 effect） |
 | **RB-02（403→422，授权被校验遮蔽）** | **新增登记，待归属**（疑似 S5b action 六环 / S3b 校验顺序） |
-| **DF-02（derive 丢失 partner_id）** | **新增登记，待归属**（疑似 S3b document-flow 派生模板 / S5b） |
+| ~~**DF-02（derive 丢失 partner_id）**~~ | **已撤销**（2026-10-10 复核）：非能力缺失，spec 断言键名须由 `partner_id` 改为 `partner`，须同步 v1 副本 |
 | KERN-017 触发面扩展（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递等参数级候选） | 探针锁定下按需扩展，不预留死号 |
 | `validateFileTypes` 死代码（attachment.go：定义未调用） | Z12 文件专题时接线（file_types 的 MIME 形状校验），当前以 PAT-ATT 族校验 storage_backend/size 为界 |
 | ownership merge 丢 RequiredOwner/OwnershipTarget | 独立前半段修复批（owner 裁决） |
