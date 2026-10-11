@@ -636,7 +636,42 @@ overlay 清单，把缺件一次补齐，不要等运行时报错。** 本次三
 
 ---
 
-## 9. 纪律速查（本项目踩过的坑）
+## 10. 第三批派发（2026-10-11 05:4x，并行 2）
+
+### 10.1 ⚠️ lead 暂定的两条裁决（**owner 可随时否决**）
+
+RFC-0021 的 8 个开放问题里，两条真阻塞被 lead **暂定采纳**（依据：
+`docs/rfcs/RFC-0021-decision-brief.md` 的建议）：
+
+| # | 暂定裁决 | 理由 | 否决后要改什么 |
+|---|---|---|---|
+| **Q8** | **方案 A：目标行解析 MUST 施加分区 scope** | 不加就新增**跨租户写**路径（租户 A 构造 `receipt{sales_order: <B 的订单 id>}` 改写他租户金额）。安全项 | 若改为「不施加」，需接受该越权写并登记 |
+| **Q1** | **安全默认：`accumulate` 本轮只挂 transition**（禁 command），并做成**编译期校验** | ⇒ **Q2 重放保护自动消解**（transition 的 `case_allowed` 环天然提供） | 若开放 command，**Q2 立刻变成真阻塞**，需先定幂等方案 |
+
+Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target、不引入浮点等）。
+⇒ **这两条是「先推进、后确认」**，**不是** owner 已批。若 owner 否决，
+受影响的是 `rc02-impl` 的实现范围，其余不受牵连。
+
+### 10.2 两批
+
+| agent | 任务 | 独占文件域 | 判据 |
+|---|---|---|---|
+| `rc02-impl` | **实现 RFC-0021**（累计 effect），目标 RC-02 转绿 | `internal/**`、`templates/laravel{,‑cap}.v2/**`、`examples/led-erp-full/business.ir.yaml`、`conformance/extensions/actions.x6/**` | **OTC 双轨 5/5**；M1 双轨仍 10/10；`actions.x6`/`targets.x6` 不回归；Q8 分区 scope 落地 + Q1 校验有牙 |
+| `gap006-scen` | cap 侧**终态拒绝 T2 场景**，闭合 §8.6 的行为验证空白 | `examples/led-erp-full/scenarios/**`、`conformance/extensions/targets.x6/**` | `targets.x6` 仍 PASS 且 **T2 计数增加**（非 skipped）；**反向证有牙**（期望值反转 → 红） |
+
+### 10.3 两处刻意的边界
+
+1. **`gap006-scen` 拿不到 `templates/**` 与 `internal/**`**（那是 `rc02-impl` 的），
+   但**需要临时变异模板来证明「闸门缺失时场景会变」** ⇒ 明确要求
+   **变异必须恢复且不得 commit**。这是「证据需要触碰他人单占文件」的情形，
+   处置是**限时变异 + 强制恢复 + 不提交**，而不是放弃证据。
+2. `rc02-impl` 是本项目**最大的单批**（BIR→IR→lowering→模板→测试全链路）。
+   给了 **80 分钟**预算并明确「**部分进展 + 诚实报告**比硬撑到底有价值」——
+   因为它很可能到点未完成，而**未完成的诚实报告仍可被下一批接手**。
+
+---
+
+## 11. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
 | 本机无 `rg` | 用 Grep 工具；**不得假设 `rg` 可用** |
