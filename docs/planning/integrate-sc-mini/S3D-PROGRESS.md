@@ -549,6 +549,58 @@ overlay 清单，把缺件一次补齐，不要等运行时报错。** 本次三
 
 ---
 
+| `cap-conf` | 补**带分区的 cap conformance 条目**（闭合 §6.4 的盲区） | `conformance/**`、`scripts/lib/v2-acceptance-prepare.sh` | ✅ **完成**（`f43ea89`）；`targets.x6` **84 / T0 50 / T1 20 / T2 14 / 0 skipped** |
+
+### 8.5 ✅ `cap-conf` 完成：分区盲区闭合（lead 已独立复核）
+
+**新增条目 `led-erp-full-cap`**（`conformance/targets.yaml:66-86`）：
+`examples/led-erp-full` × `laravel-cap`/`vue-cap`，`scenarios: true`，
+**`required: false`**（有意——其价值在于**所跑的运行期路径**，且晚于 S3d 切换的必需集）。
+
+**lead 独立复核结果**（非采信自报）：
+
+| 项 | 基线 | 本批 | 判定 |
+|---|---|---|---|
+| `targets.x6` | 81 / T0 50 / T1 18 / T2 13 / 0 skipped | **84 / T0 50 / T1 20 / T2 14 / 0 skipped** | 与自报逐项一致，**delta +3** 正好是新条目的 3 项 |
+| 新条目是否真执行 | — | `led-erp-full-cap` 在日志出现 **3 次** | ✅ 非 skipped |
+
+**断言有牙（它做了「塞垃圾变红」验证）**：塞 `tenant: 999999` → 闸门变红
+（`json path "tenant" = 1, want 999999`）；恢复 → 绿。
+⚠️ 那条红**还证明了注入覆盖了客户端值**——即主体租户确实压过了请求体。
+⇒ 这正是本项目要求的「登记任何『已保护』之前，先往里塞垃圾看闸门是否变红」。
+
+#### 8.5.1 ⚠️ lead 复核：`cap-conf` 报告 §5 的「残余缺口」**不成立**
+
+它报「分区实体的 create『无租户』分支仍 500 —— cap 产物
+`PartnerController`/`LinkmanController` 引用 `ValidationException` 却**无 import**；
+`git worktree` 退回 `8c49c72` 复编译同样复现」。
+**lead 实测反驳**：
+
+| 检查 | 结果 |
+|---|---|
+| `git show 8c49c72:internal/render/v2/context.go` 的判据 | **含** `(c.Partition != nil && c.Partition.InjectOnCreate)`（`:542-543`）——即该提交**就是修这个的** |
+| 编译 cap 产物后逐文件检查 | `PartnerController` **import=1 usage=1**；`LinkmanController` **import=1 usage=1** |
+| **穷尽检查**全部 16 个 cap 控制器 | **0 个**「有用法但缺 import」 |
+| 该检查逻辑自测（造含用法无 import 的假样本） | **报 1** ⇒ 检查有牙，上一条不是假阴性 |
+
+⇒ **在 HEAD 上不存在它描述的那个缺口。** 它观察到的 500（若有）另有原因，
+且它**刻意没把它写成断言**（纪律正确）⇒ 对闸门无影响。
+⚠️ 后续若有人追这条，**先读本节**，不要重走它的排查路径。
+
+#### 8.5.2 lead 的边界画错了（须记账）
+
+`cap-conf` 新建了 `examples/led-erp-full/scenarios/partition_tenant.yaml`——**超出我声明的
+`conformance/**` 独占域**，它主动声明了这点。
+
+**复核结论：这是 lead 的边界错误，不是它越界。** 原因：
+`conformance` 的 T2 场景**必须**落在 `<entry.Sample>/scenarios/`
+（`targetlayer.go:220` 硬编码该路径），而 `entry.Sample` 是 `examples/led-erp-full`
+⇒ 场景文件**结构上不可能**放在 `conformance/**` 下。
+⇒ **教训：画独占文件域时，要先确认「完成该任务所需的文件是否都能落在这个域内」**；
+否则 agent 只能要么越界、要么放弃——它选了越界**并主动声明**，这是正确处理。
+
+---
+
 ## 9. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
