@@ -427,7 +427,40 @@ PASS  conformance targets.x6
 
 ---
 
-## 7. 纪律速查（本项目踩过的坑）
+## 8. 第二批派发（2026-10-11 02:5x，并行 3）
+
+上一批三 agent 的团队已随会话清理，**本批为全新 agent**（prompt 自包含，不依赖旧上下文）。
+
+| agent | 任务 | 独占文件域 | 判据 |
+|---|---|---|---|
+| `cap-gate` | **把六环闸门移植到 laravel-cap**（§6.4 的缺口） | `templates/laravel-cap.v2/**` | cap 产物**出现** `ActionController.php` 且 update/delete 调闸门；cap M1 **仍 10/10**（RB-02 改走闸门）；`actions.x6`/`targets.x6` 不回归 |
+| `cap-conf` | 补**带分区的 cap conformance 条目**（闭合 §6.4 的盲区） | `conformance/**`、`scripts/lib/v2-acceptance-prepare.sh` | `targets.x6` 仍 PASS 且**新条目确实执行**（非 skipped）；新断言经「塞垃圾变红」验证 |
+| `rfc21-brief` | RFC-0021 的 **8 个开放问题决策材料**（不做实现） | 仅 `docs/rfcs/RFC-0021-decision-brief.md` | 8 问各给「事实/选项/影响/建议」，附**最小可裁决集** |
+
+### 8.1 两处刻意的边界设计
+
+1. **`cap-gate` 拿不到 `conformance/**`**，`cap-conf` 拿不到 `templates/**`。
+   两者都要验证 cap 行为变化 ⇒ 若 `targets.x6` 出现 cap 侧新红，
+   **先判断是不是并行批次所致**（判据：`git log` 里有没有 cap 闸门提交），
+   **不许去改对方的文件**。
+2. `cap-conf` 被明确授权**「结论可以是『路线不可行』」**——
+   因为硬造一个红闸门比不交付更坏（本项目两种坏闸门：永久红、绿而空）。
+
+### 8.2 复用与新建的取舍
+
+上一批的 `rb-ring`（懂闸门）、`cap-tenant`（懂宿主装配）、`rc02-rfc`（懂 effect 词汇）
+上下文本可复用，但**团队已随会话清理**（`SendMessage` 报 "Not in a team"）
+⇒ 改为全新 agent，并把该复用的知识**写进 prompt**（闸门语义、宿主装配手法、
+RFC 结构），而不是让它们重新探索。
+
+⚠️ 教训：**「团队随会话清理」是本环境的既定行为**（系统提示原文：「If the session ends
+without an explicit TeamDelete, the team directory is auto-cleaned on shutdown」）。
+⇒ 若想跨会话保留 agent 上下文，**必须在会话内用 `SendMessage` 续跑**；
+一旦会话中断，只剩「写进 prompt」这一条路。**故 prompt 自包含性是硬要求，不是风格偏好。**
+
+---
+
+## 9. 纪律速查（本项目踩过的坑）
 
 | 坑 | 规避 |
 |---|---|
