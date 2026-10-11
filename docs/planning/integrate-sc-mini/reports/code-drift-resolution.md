@@ -76,11 +76,12 @@
 
 | # | 事项 | 阻塞在 |
 |---|---|---|
-| 1 | `PAT-WARN-001`/`002`/`003` 三条同类 drift 处置 | 需另派批（超出本批授权） |
+| 1 | ~~`PAT-WARN-001`/`002`/`003` 三条同类 drift 处置~~ | ✅ 已由第二批完成，见 §6 |
 | 2 | `BIR-033`/`034`/`035`（`KERN-023`/`024`/`025`）转 Reserved 还是改暂不迁移 | owner 定调 |
 | 3 | `KERN-003` 的 Meaning 补「reference target 非已声明实体」半义 | owner（改动面大于本批） |
 | 4 | `WIRE-007` 的 Meaning 补 export filter 半义 | owner |
 | 5 | filter-bar 落地后重估 `WRN-005` / `PAT-WARN-004` | 等呈现层 S3b/S6b |
+| 6 | `WRN-003` / `PAT-RPT-WARN-002` 同类 drift（见 §6.2） | owner 或另派批 |
 
 ---
 
@@ -88,3 +89,81 @@
 
 - **本批提交**：`docs/planning/integrate-sc-mini/code-mapping.md` + 本报告，`git commit -- <paths>` 逐路径限定。
 - **未提交**：其他 agent 的 `internal/analytics/**`、`internal/conformance/**`、`examples/**`、`.workbuddy/memory/**` 改动**原样保留**，本批未 `git add` 任何一条。
+
+---
+---
+
+# 六、第二批：`PAT-WARN-001`/`002`/`003` 号族归零（2026-10-11）
+
+第一批遗留的债：整个 `PAT-WARN` 号族在本项目**从未注册过**（`codes.go` 中该前缀零命中），而映射表 §4.14 声明了 001–005 五个槽位。第一批处置了 004/005，**001/002/003 仍指向未注册号**，构成「同号族处置不一致」的新债。
+
+**本批只做这三条，逐条独立取证**，不由 004/005 的结论类推。
+
+## 6.1 逐条处置表
+
+| 码 | 映射行号（处置前） | sc-mini 原 raiser 路径 | 父项目现状 | 处置 | 双向证据 |
+|---|---|---|---|---|---|
+| `PAT-WARN-001` | §4.14 `WRN-001`（L385） | `sc-mini/internal/pass/crosscheck.go:636`（`warnUnreferencedCatalogs`，遍历 `ent.IsCatalog()` 找无入向 reference 者；码定义 `diagnostics.go:278,554`） | **无作者声明的 catalog 角色**。`CatalogRole` 由 `lookup` pattern 派生（`internal/pattern/lookup.go:109`），非作者面 | **B**（改「暂不迁移」+ 留理由） | 垃圾用例（绿）：声明无人引用的 `lookup` 实体 `Country`，`bir.ValidateDiagnostics` **零诊断**。断言「除结构性码外无任何诊断」通过。另：全仓 `unreferenced`/`no relation references` 零命中，父项目本就无孤儿 catalog 检查 |
+| `PAT-WARN-002` | §4.14 `WRN-002`（L386） | `sc-mini/internal/pass/crosscheck.go:676`（`warnUnboundConstraints`，用 PS 视图的 `PatternInteract` 壳收集 `binding` 名；码定义 `diagnostics.go:279,555`） | **检查的另一端不存在**。父项目 `internal/prespec/types.go:12-21` 的 `View` 字段仅 `id/entity/kind/columns/fields/groups/blocks/includes`——**无 `patterns`/`binding`**，bound 集恒为空 | **B**（改「暂不迁移」+ 留理由） | 垃圾用例（绿）：声明无绑定的 `precondition` 约束 `total_required`，校验**无任何 warning**（断言「无 warn 码」通过）。双手段复验：`prespec/types.go`+`presentation/spec.go` 的 `pattern\|binding\|shell\|interact` 零命中，且 `examples/**/*.yaml` 的 `patterns:` 键零命中 |
+| `PAT-WARN-003` | §4.14 `WRN-004`（L388） | `sc-mini/internal/pass/crosscheck.go:763`（`warnUnpresentedExportFilters`，条件是 `act.Disabled && act.DisabledReason != ""`；码定义 `diagnostics.go:281,557`） | **依赖的降级形态不存在**。父项目全仓 `DisabledReason`/`Disabled` **零命中**；export 过滤不匹配直接判 error（`internal/lower/export.go:87` 的 `WIRE-007`） | **B**（改「暂不迁移」+ 留理由） | 静态数据流：sc-mini 的告警条件是「export 被降级为 disabled 且带原因」；父项目无 disabled 面，同一路径只走 error 分支 ⇒ 无告警面可留 |
+
+**三条全判 B。处置分布：A 类 0 条、C 类 0 条、注册码新增 0 个。**
+
+### 为什么三条都不能注册 Reserved
+
+Reserved 的前提是「语义仍需保留」。三条的前提分别是：作者声明面不存在（001）、检查的另一端不存在（002）、依赖的降级形态不存在（003）。给写不出来的检查留号位，正是上一批已确立的反面做法。
+
+### 与 004/005 的关系（结论未类推，仅形态相同）
+
+第一批的 `PAT-WARN-004`（`WRN-005`）与本批 `PAT-WARN-002` 形态最接近——都是「检查的另一端（filter-bar / interact 壳）在父项目尚未落地」，但**取证路径不同**：004 靠 `patterns/registry/` 清单缺失 + §8 裁决的计划条目；002 靠 `prespec.View` 结构体字段缺失 + 垃圾用例。`PAT-WARN-003` 则与 005 不同，它是**依赖一种降级形态（disabled+reason），而非依赖某个组件**——父项目在该路径上只做 error，不做降级。
+
+## 6.2 额外要求：`PAT-WARN` 号族是否还有第 6 条
+
+**结论：没有。`PAT-WARN` 恰好 5 个槽位（001–005），全部已处置。**
+
+三手段独立复核（规避 BSD grep `\|` 假阴性，全部用 `-E`）：
+
+| 手段 | 命令 | 结果 |
+|---|---|---|
+| 1. Grep 工具 | 搜 `PAT-WARN` 全映射表 | 命中 §4.14 表头与 001–005 行，无 006 |
+| 2. `grep -oE` | 映射表抽 `PAT-WARN-0[0-9][0-9]` | `001 002 003 004 005` |
+| 3. `grep -rEo` | 全 `docs/` 抽 `PAT-WARN-[0-9]+` | 最大值为 `005` |
+
+## 6.3 附带发现：`WRN-003` / `PAT-RPT-WARN-002` 是第 9 条同类 drift（**未处置，已登记**）
+
+处置完本批三条后复核 §4.14 全表，发现 **`WRN-003` → `PAT-RPT-WARN-002` 也指向未注册号**（`grep -n '"PAT-RPT-WARN-002"' internal/diagnostic/codes.go` 零命中）。
+
+- **不在本批授权的三条范围内**，故**未擅自处置**，登记为 pending #6。
+- 已顺手取证，供后续批直接使用：sc-mini 的 raiser 在 `crosscheck.go:705`（`warnUnusedMetrics`），条件是「metric 被 `PatternLayout` 壳的 `blocks[].metrics` 引用」；父项目 `internal/prespec/`、`internal/presentation/`、`patterns/` 的 `layout` 检索**零命中**，PS 也不消费 metric（`Metric` 在 prespec/presentation 零命中）。形态与 `PAT-WARN-004` 同类（组件未落地），但**未跑垃圾用例，未作最终判定**。
+
+## 6.4 闸门结果
+
+| 闸门 | 结果 |
+|---|---|
+| `regress.sh test ./internal/diagnostic` | **PASS** |
+| `regress.sh conformance reporting.x6 service.x6 wire.x6 presentation.x6 analytics.x6 actions.x6`（六扩展聚合） | **PASS** — `T0 194 / T1 3 / T2 13 / 0 skipped` |
+
+### ⚠️ 数字口径与工作区状态
+
+跑闸门时工作区含**其他 agent（`s7a2a-sql`）的未提交改动**，快照如下（本批一个字都没碰）：
+
+```
+ M cmd/scc/analytics.go            M internal/analytics/compile.go
+ M cmd/scc/main.go                 M internal/conformance/runner.go
+ M examples/led-erp-full/business.ir.yaml
+ M .workbuddy/memory/2026-10-11.md M .workbuddy/memory/MEMORY.md
+?? internal/analytics/sqlgen.go        ?? internal/analytics/sqlgen_test.go
+?? internal/conformance/analytics_artifacts.go
+?? internal/conformance/analytics_artifact_test.go
+?? conformance/extensions/analytics.x6/expected/
+?? examples/led-erp-full/scenarios/terminal_deny.yaml
+?? docs/planning/integrate-sc-mini/reports/gap006-impl-report.md
+```
+
+**本批变更本身未增删任何 conformance 检查**——改动只有 `code-mapping.md` 一个纯 markdown 文件，不进编译面；临时探针测试文件仅用于取证双向证据，**已删除**，删除后闸门仍 PASS。
+
+实测 `T0 194` 高于第一批的 `T0 183`，增量同样来自 `s7a2a-sql` 在途的 `analytics.x6` artifact 检查（其 `conformance/extensions/analytics.x6/expected/` 与 `internal/analytics/sqlgen*.go` 在两次跑之间继续增加）。**`T1 3` 与 `T2 13` 两批完全一致**，是可跨批比较的口径。T0 因并行使者持续变化，**不具跨批可比性**，不做「对齐某个数字」的调整。
+
+### 闸门执行中的环境干扰（记录，不影响结论）
+
+跑 conformance 期间，`.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh` 被另一 agent 并发写入，导致 bash 在按字节偏移读取脚本时读到半截内容，报 `line 258: ./regress.sh: No such file or directory` / `unexpected EOF`。**这不是本批的失败，也不是脚本的缺陷**：该目录是未跟踪的（`?? .workbuddy/skills/`），且事后 `bash -n` 校验语法完整。第二次运行在并发写入窗口外完成，拿到完整 `PASS`。结论以那次为准。

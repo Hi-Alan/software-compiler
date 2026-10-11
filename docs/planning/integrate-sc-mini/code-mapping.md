@@ -59,7 +59,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 判据（写在 `internal/lower/lower.go` 的 `DeclaredButUnexecuted`）：参数级强语义——作者声明了具体的运行时行为期望——区别于整 pattern pending（由 pending 列表登记）。触发面当前为 S3a-5 §4.3 点名的三族；其余参数级候选（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递）在探针锁定下按需扩展，不预留死号。
 
-**号位 drift 已归零（code-drift 批，2026-10-11）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，`§4.14` 曾把 `WRN-005`/`WRN-006`/`WRN-007` 映射到 `PAT-WARN-004`/`PAT-WARN-005`/`KERN-026`，而 `internal/diagnostic/codes.go` 从未注册这五个号——「映射表有、码表无」的真 drift。逐条处置见 `reports/code-drift-resolution.md`，摘要：`BIR-021` 改指既有 `KERN-003`（语义已由 `internal/bir/validate.go` 表达，垃圾用例实测红在该码）；其余四条的前提在父项目被构造掉或尚未落地，映射行改为「暂不迁移」并注明理由。五个号位**均未注册**，故本批不新增任何注册项，§3.1 新增仍直接取 `KERN-017`。
+**号位 drift 已归零（code-drift 批，2026-10-11）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，`§4.14` 曾把 `WRN-001`/`002`/`004`/`005`/`006`/`007` 映射到 `PAT-WARN-001`~`005` 与 `KERN-026`，而 `internal/diagnostic/codes.go` 从未注册其中任何一个号——「映射表有、码表无」的真 drift。**`PAT-WARN` 号族（001–005）经三手段复核确认只有这 5 个槽位，无第 6 条。** 逐条处置见 `reports/code-drift-resolution.md`，摘要：`BIR-021` 改指既有 `KERN-003`（语义已由 `internal/bir/validate.go` 表达，垃圾用例实测红在该码）；其余各条的前提在父项目被构造掉、被既有裁决消解、或作者面尚未落地，映射行改为「暂不迁移」并注明理由。**八个号位均未注册**，故两批均不新增任何注册项，§3.1 新增仍直接取 `KERN-017`。
 
 ## 3.2 S6b 阶段 A 新增的码（RFC-0007 §11.9）
 
@@ -382,10 +382,10 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
 |---|---|---|---|---|---|
-| `WRN-001` | warning | catalog entity exposes a list view but is unreferenced by any relation | 映射 | `PAT-WARN-001` | catalog 实体暴露 list 视图但无 relation 引用（warning） |
-| `WRN-002` | warning | constraint is declared but no presentation interaction binds it | 映射 | `PAT-WARN-002` | 约束已声明但无呈现交互绑定（warning） |
+| `WRN-001` | warning | catalog entity exposes a list view but is unreferenced by any relation | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-001`。父项目无作者声明的 catalog 角色——`CatalogRole` 由 `lookup` pattern 派生（`internal/pattern/lookup.go:109`），故「catalog 实体」无独立声明面可枚举；且父项目无孤儿 catalog 检查（全仓 `unreferenced` 零命中）。垃圾用例：声明无人引用的 lookup 实体，校验零诊断 |
+| `WRN-002` | warning | constraint is declared but no presentation interaction binds it | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-002`。检查的另一端是 PS 的 interact 壳，而父项目 `internal/prespec/types.go` 的 `View` 无 `patterns`/`binding` 字段（仅 columns/fields/groups/blocks/includes），bound 集恒为空；`patterns/registry/` 亦无 interaction 家族。垃圾用例：声明无绑定的 precondition 约束，校验无任何 warning |
 | `WRN-003` | warning | metric is declared but referenced by no layout block | 映射 | `PAT-RPT-WARN-002` | metric 已声明但无 layout block 引用（warning） |
-| `WRN-004` | warning | export declares filters but no presentation surface binds them | 映射 | `PAT-WARN-003` | export 声明 filters 但无呈现面绑定（warning） |
+| `WRN-004` | warning | export declares filters but no presentation surface binds them | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-003`。该检查依赖「export 动作被降级为 disabled 并带 DisabledReason」这一形态（sc-mini `crosscheck.go:763`），父项目无该形态——全仓 `DisabledReason`/`Disabled` 零命中，export 过滤不匹配直接判 error（`internal/lower/export.go:87` 的 `WIRE-007`）。无降级面即无告警面 |
 | `WRN-005` | warning | a list action declares filters but no filter-bar binds them | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-004`。filter-bar 在父项目尚无实现（`patterns/registry/` 无 filter-bar/filter-linkage 家族），§8 裁决只登记「filter-bar 对应 filter-bar 壳 + filter-linkage」的迁移计划；检查的一端（filter-bar）不存在，暂不可表达，留待呈现层落地后再议 |
 | `WRN-006` | warning | a read response carries a key no view consumes | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-005`。§6 裁决（`00-decisions.md` §6）已定「sc-mini 的 WIRE-002/003、WRN-006……逐项验证能否由 DP 构造保证；已证明的删除或降为回归护栏」；父项目 `internal/projection/baseline.go` 以 list page 声明列聚合 L2 基线，键集由构造保证，无独立 CrossCheck 面，故不注册独立码 |
 | `WRN-007` | warning | a service filter targets a write_only field | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `KERN-026`。sc-mini 把 write_only 进 filters 当「显式决策」放行并告警；父项目 `internal/projection/requests.go` 的 `eligible()` 直接排除 `WriteOnly`/`Sensitive`，write_only 永不进 `FilterKeys`，同一路径在 `internal/lower/export.go` 已由 `WIRE-007` 判为 error——前提被构造掉，无告警面可留 |
