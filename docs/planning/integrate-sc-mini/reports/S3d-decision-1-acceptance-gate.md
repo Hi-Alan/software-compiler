@@ -10,8 +10,14 @@
 
 ## 0. 一句话结论
 
-原报告登记的「2 项缺口」**不成立**。实跑真实形态是 **5 项 v2 回归**（v1 baseline 同spec 侧全绿），
-其中 **RB-02、DF-02 是从未登记的新发现**。建议**不放行**，先闭合。
+原报告登记的「2 项缺口」**不成立**——实跑一度是 **4 项 v2 回归**（另有一个
+「spec 断言写错」的假缺口已撤销）。**截至 commit `8c49c72`，其中 2 项已闭合，
+剩 2 项：`RB-02`（修法需 RFC 修订）与 `RC-02`（需新增 effect 累加算子）。**
+
+另有一条**与上述数字无关但影响切换闸门**的发现：**cap 目标在带分区应用上
+仍不可用**，故「四套 target T1/T2 实际执行」对 cap 只覆盖了无分区场景（§3.4.1）。
+
+**建议：先闭合 RB-02 / RC-02 并解决 cap 的宿主装配，再决定是否放行 S3d。**
 
 ---
 
@@ -44,8 +50,15 @@
 
 | spec | 通过 | 失败 | 失败场景 |
 |---|---|---|---|
-| M1 | **7/10** | 3 | RB-02、SR-01、SR-02 |
-| OTC | **3/5** | 2 | RC-02、**DF-02（已撤销，见 §3.3）** |
+| M1 | **9/10** | 1 | RB-02 |
+| OTC | **4/5** | 1 | RC-02 |
+
+> **2026-10-10 21:0x 更新**（commit `8c49c72` 之后实跑）：
+> **SR-01 / SR-02 已转绿**（`laravel.v2` list 补齐 C1/C2/C3，`sr-fix` 批 + lead 复核），
+> **DF-02 已转绿**（spec 键名修正，见 §3.3）。
+> ⇒ **有效回归 4 项 → 2 项**：仅剩 `RB-02`（需 RFC 修订）与 `RC-02`（需新增 effect 算子）。
+>
+> ⚠️ 另有**不影响上述数字但影响切换闸门**的发现：cap 在带分区应用上仍不可用（§3.4.1）。
 
 原「M18/10 + OTC 4/5、125 条断言实际执行」**已作废**。
 另：「125 条」无处可溯——yaml 业务断言总数 m1=19、otc=7（合计 26）；
@@ -170,6 +183,45 @@ RB-02 是 M1 里**唯一**的 `call: update` 场景。
 
 ⇒ 建议：修 `context.go:530` 一行判据（成本低、影响面大），
 并**在 `crm-cap` 之外补一个带分区的 cap 条目**，让盲区闭合。
+
+**✅ 第一层已修（commit `8c49c72`）**：判据补 `(c.Partition != nil && c.Partition.InjectOnCreate)`。
+变异验证收敛到只需这一项——初版多补的 `len(ep.Computed) > 0` 是冗余
+（`context.go:522` 的 `HasRules = len(c.Computed) != 0 || ...` 已覆盖）。
+修复后端到端实跑确认：**`Class not found` 的 500 消失**。
+
+#### 3.4.1 🔴 第二层：cap 在分区应用上**仍然不可用**，且不是一行能修的
+
+修复后 cap 仍 0/10，真实错误变为：
+
+```
+seed partner create failed with HTTP 422:
+  {"tenant":["Tenant context is required to create this record."]}
+```
+
+链路（lead 已复核到行）：
+
+- `laravel-cap.v2/overlays/methods/create.php.jet` 的分区注入分支要求
+  `$this->subject->tenantId()` 非空，否则 422
+- `laravel-cap.v2/overlays/laravel_current_subject.php.jet:39-48` 读
+  `$user->getAttribute('tenant_id')`
+- acceptance 的 users 表**只有 `role` 列**
+  （`scripts/lib/v2-acceptance-migrations/` 仅 `add_role_to_users_table`）
+  ⇒ 该属性不存在 ⇒ 恒 null ⇒ 每个 create 都 422
+
+**更深一层**：spec **每个场景建各自的租户**（SO-01租户 / QA-01租户 / …），
+而 `CompilerDialect::specAuthMaterialize` 按角色 `firstOrCreate`，
+**每个角色只有一个 user**、只能携带一个 tenant_id
+⇒ 主体携带的 tenant 无法匹配所有场景。
+
+⇒ **这是 acceptance 宿主的装配缺口，不是模板/编译器缺陷**——
+cap 的「租户来自认证主体而非请求体」是正确的安全设计，缺的是让它可被验证的宿主。
+
+⚠️ **因此不建议现在加「带分区的 cap conformance 条目」**：宿主装配未做前它必红，
+是本项目忌讳的「永久红闸门」。**顺序必须是：先补宿主装配 → 条目才可加。**
+
+⇒ 对切换闸门的影响（须写明）：README 的「四套 target 必需 T1/T2 实际执行」
+对 cap 而言**只覆盖了无分区场景**。这不是可以静默接受的盲区，
+需 owner 决定是否为「主体携带租户」的宿主装配投入。
 
 ---
 
