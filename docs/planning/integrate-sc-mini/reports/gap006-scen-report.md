@@ -228,3 +228,56 @@ scc compile /tmp/gap006mut                          -o /tmp/gap006mut-out2 --bac
   漏报（返 0），改用 `grep -E` / Grep 工具后正常。派发提醒属实。
 - `scc compile` 对含 `capabilities`/`actions` 的样例（actions.x6 input）用 cap 后端可正常出产物。
 - 全程未触发 SIGTERM（未跑 `targets.x6` 长任务）。
+
+---
+
+## ⑧ lead 定案（2026-10-11）
+
+**定案：走方案 A（授权加那一行），但排序在 `rc02-impl` 落地之后；执行者是后续批次，不是本 agent。**
+
+- 定案内容：在 `examples/led-erp-full/business.ir.yaml` 的 **Quotation lifecycle** 加
+  `terminal: [cancelled]`，再由后续批次一次性完成「加声明 + 加
+  `scenarios/terminal_deny.yaml` + 跑 `targets.x6`」。预期判据
+  **`targets.x6` PASS 85 / T2 15 / 0 skipped**。
+- 为什么选 A 而非延期（B）：两个方向的实验都指向**同一处一行声明**，
+  「一行能解决的事不该挂账」。为什么不现在做：该文件是 `rc02-impl` 独占域且正在写它，
+  共享 worktree 下编辑再恢复有摧毁其在途改动之险（本 agent 的判断被 lead 采纳）。
+- lead 另采纳的两处正面判断（写进交接文件）：① 拒绝提交「当前必红且红因错误」的场景；
+  ② 拒绝编辑他人独占文件、改为请求决策且附两方向证据。
+
+### 定案依据：`/tmp` 实验的三条关键证据（⚠️ 未入库）
+
+1. **cap 渲染器会渲染活守卫**：对声明了 `terminal: [approved, rejected]` 的样例
+   （`conformance/extensions/actions.x6/input/business.ir.yaml:92`）用 cap 编译，
+   产物注册表出现 **2 条活 `terminal_state_deny` 守卫**（`Order.update` / `Order.delete`，
+   `states => ['approved','rejected']`）。
+2. **删声明 ⇒ 守卫消失（GAP-006 突变协议在 cap 上成立）**：删掉那行 `terminal:` 后重编译，
+   活守卫命中数 **2 → 0**；与含守卫版本的 diff **仅剩解释器的注释/`case` 两处静态文本**。
+   ⇒ 断言所依赖的守卫**确由声明唯一决定**。
+3. **delete 端到端接线**：`Api/OrderController.php::destroy()` **首行**调
+   `ActionController::gate('Order.delete', request(), $order)`，denial 经 `HttpResponseException`
+   抛 **422 `guard_failed`**（ring 5）；模板侧对应
+   `templates/laravel-cap.v2/overlays/methods/delete.php.jet:3-17` 与
+   `overlays/action_controller.php.jet:44`（`action_guards → guard_failed/422`）。
+
+（实验方式：把样例复制到 `/tmp` 后 `scc compile … --backend laravel-cap --pipeline v2`，
+**未改任何仓库文件**。仓库内的等价依据见 §② 的驱动链与
+`internal/compile/v2_relations_test.go:TestV2TerminalStateDenyGuard`。）
+
+### 对该「未入库证据」的处置建议（lead 问）
+
+- **现状**：三条证据只在 `/tmp` 产出、**未回迁入库**。按本项目纪律，此类证据只能作
+  **方向性参考**，不能单独充当闸门依据。
+- **建议：不必把这三条渲染级实验单独固化成新断言。** 理由：它们的内容已被两处既有资产覆盖 ——
+  (i) `internal/compile/v2_relations_test.go:TestV2TerminalStateDenyGuard` 已把
+  「`params.terminal` 在 ⇒ guard 在；删声明 ⇒ guard 消失」钉在 **IR 层**（目标无关）；
+  (ii) cap 的 `action_controller.php.jet` 与 plain **逐字节相同**（`diff` IDENTICAL，
+  `cap-gate` 报告 §①），故「cap 渲染 + 执行」由 (i) + 模板同源**传递覆盖**。
+  再冻结一份渲染级 golden 只是重复，且会增加 golden 维护面。
+- **真正需要固化的只有运行时那一条**：即后续批次的
+  `scenarios/terminal_deny.yaml`（断言 **422 `guard_failed`**）。它才是 GAP-006
+  「行为验证」的权威断言；本报告的 `/tmp` 实验只作其「为何能成立」的机制说明。
+- **若仍想要一条不需要 cap 运行时的回归锁**：建议**扩展现有 cap 验收**
+  （`scripts/acceptance.sh` 的 cap 轨）或加一个 `targets.x6` T1 静态检查，
+  **优先于**新增 file-based golden；并复用 `actions.x6/input` 这类已声明 terminal 的样例，
+  避免再改 `examples/led-erp-full`。此项非必需，交由后续批次裁量。
