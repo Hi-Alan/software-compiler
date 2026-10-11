@@ -1,13 +1,65 @@
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = {{ if .Controller.HasPermissions }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
-{{- if .Controller.HasSearch }}
-        if ($search = $request->query('search')) {
-            $query->where('{{ .Controller.Search }}', 'like', '%'.$search.'%');
+{{- if .Controller.SearchColumns }}
+
+        // C1 multi-field keyword search (whitelisted physical columns).
+        // `keywords` is the transport name the acceptance suite sends;
+        // `search` is the wire query key (wire.go listSource) the generated
+        // list page sends. Both feed the same whitelist and the same OR group.
+        $searchable = [{{ range i, f := .Controller.SearchColumns }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
+        $keywords = trim((string) ($request->query('keywords') ?? $request->query('search', '')));
+        if ($keywords !== '') {
+            $query->where(function ($q) use ($searchable, $keywords): void {
+                $first = true;
+                foreach ($searchable as $column) {
+                    if ($first) {
+                        $q->where($column, 'like', '%'.$keywords.'%');
+                        $first = false;
+                    } else {
+                        $q->orWhere($column, 'like', '%'.$keywords.'%');
+                    }
+                }
+            });
         }
 {{- end }}
 
+        // C2 whitelist field filter: filter[logical_field]=value | v1,v2 (in).
+        $filterable = [{{ range i, m := .Controller.QueryMaps }}{{ if i > 0 }}, {{ end }}'{{ m.From }}' => '{{ m.To }}'{{ end }}];
+        foreach ((array) $request->query('filter', []) as $key => $value) {
+            if (! array_key_exists($key, $filterable)) {
+                continue;
+            }
+            $column = $filterable[$key];
+            if (is_array($value)) {
+                $query->whereIn($column, array_values($value));
+            } elseif (str_contains((string) $value, ',')) {
+                $query->whereIn($column, explode(',', (string) $value));
+            } else {
+                $query->where($column, (string) $value);
+            }
+        }
+
+        // C3 whitelist sort: sort=logical_field&sort_dir=asc|desc.
+        $sortable = [{{ range i, m := .Controller.QueryMaps }}{{ if i > 0 }}, {{ end }}'{{ m.From }}' => '{{ m.To }}'{{ end }}];
+        $sort = (string) $request->query('sort', '');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+        if ($sort !== '' && array_key_exists($sort, $sortable)) {
+            $query->orderBy($sortable[$sort], $sortDir);
+        } else {
+            $query->orderByDesc('id');
+        }
+
+        // C5 whitelist eager-load: with=rel1,rel2 (belongsTo relations only).
+        $withable = [{{ range .Model.Relations }}{{ if .Kind == "reference" }}'{{ .Name }}', {{ end }}{{ end }}];
+        $with = array_filter(array_map('trim', explode(',', (string) $request->query('with', ''))));
+        foreach ($with as $relation) {
+            if (in_array($relation, $withable, true)) {
+                $query->with($relation);
+            }
+        }
+
         return {{ .Model.Name }}Resource::collection(
-            $query->orderByDesc('id')->paginate(min(max((int) $request->query('{{ .Pager.SizeKey }}', {{ .Pager.DefaultSize }}), 1), {{ .Pager.MaxSize }}))
+            $query->paginate(min(max((int) $request->query('{{ .Pager.SizeKey }}', {{ .Pager.DefaultSize }}), 1), {{ .Pager.MaxSize }}))
         );
     }
