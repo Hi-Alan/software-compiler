@@ -527,7 +527,20 @@ func buildControllerView(ctx *EntityContext) error {
 			Rules:   append([]tir2.TransitionRule(nil), ctx.Transition.Rules...),
 		}
 	}
-	c.HasValidationException = c.HasRules || c.Lifecycle != nil || len(ep.Derives) > 0
+	// The import guard must be the UNION of every branch that renders
+	// `throw ValidationException::withMessages(...)`. Missing one produces an
+	// artifact that references the class in the current namespace and dies at
+	// runtime with `Class "...\ValidationException" not found` — a 500 on the
+	// first create, which reads as a scenario failure rather than a render bug.
+	//
+	// HasRules already covers the computed read-only guards (create/update
+	// render them under `range .Controller.Computed`, and HasRules is true
+	// whenever Computed is non-empty). Lifecycle covers the lifecycle guard and
+	// the illegal-transition arm; len(Derives) covers derive.php.jet. The one
+	// condition that was missing is the cap target's partition injection guard
+	// — cap-only, which is why the `crm` conformance sample never rendered it.
+	c.HasValidationException = c.HasRules || c.Lifecycle != nil || len(ep.Derives) > 0 ||
+		(c.Partition != nil && c.Partition.InjectOnCreate)
 	for _, a := range ep.Actions {
 		switch a {
 		case "list":

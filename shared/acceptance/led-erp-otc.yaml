@@ -85,4 +85,9 @@ scenarios:
       - { ref: derive, call: derive, resource: sales-order, id: $order, action: ship_from_order, as: warehouse }
     asserts:
       - { on: derive, path: state, eq: pending }
-      - { on: derive, path: partner_id, eq: $partner }
+      # 线上键是逻辑名 `partner`，不是存储列 `partner_id`：
+      # laravel.v2 的 resource.php.jet 按 wire 契约的 ListKeys 输出，
+      # 刻意把「线上键」与「存储列」分离（L4 的设计，见该模板 :27-33 注释）。
+      # v1 baseline 侧因 show 直吐裸 Eloquent 模型而泄漏存储拼写，
+      # 故 baselines 副本保留 partner_id ——两轨各按自己的实际契约断言。
+      - { on: derive, path: partner, eq: $partner }

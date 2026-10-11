@@ -114,8 +114,10 @@ func TestPlainListRendersWhitelistedQuerySurface(t *testing.T) {
 	rendered := renderPlainList(t, r, ctx)
 
 	for _, required := range []string{
-		// C1: both transport query names feed one whitelist, OR-joined.
-		"$request->query('keywords')",
+		// C1: the contract's own query key, OR-joined over the whitelist.
+		// `keywords` must NOT appear: the acceptance dialect renames the spec's
+		// business vocabulary onto `search`, so a template that also answered
+		// to `keywords` would expose a query key its L4 contract never declared.
 		"$request->query('search', '')",
 		"$searchable = ['name', 'code', 'level']",
 		"$q->where($column, 'like', '%'.$keywords.'%')",
@@ -139,6 +141,15 @@ func TestPlainListRendersWhitelistedQuerySurface(t *testing.T) {
 		if strings.Contains(rendered, forbidden) {
 			t.Errorf("plain list.php.jet leaked the computed key via %q", forbidden)
 		}
+	}
+
+	// The artifact answers to the contract's `search` only. Accepting the spec's
+	// business vocabulary as a second transport key would put a query key in
+	// front of clients that the L4 contract never declared — the same
+	// contract-vs-artifact divergence this file's other pins guard against.
+	if strings.Contains(rendered, "query('keywords'") {
+		t.Error("plain list.php.jet still reads 'keywords'; the rename belongs in the " +
+			"acceptance dialect (CompilerDialect::specDoList), not in the product template")
 	}
 }
 

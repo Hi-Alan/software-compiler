@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Hash;
  * COMPILER dialect (Track B — laravel-cap REST).
  *
  * The transport adapter for compiler-generated output:
- *   list GET /api/{snake_plural}?keywords=&filter[]=&sort=&per_page=
+ *   list GET /api/{snake_plural}?search=&filter[]=&sort=&per_page=
+ *   （spec 的 `keywords` 在 specDoList 里映射为契约键 `search`）
  *   all CRUD verbs are plain REST; auth = Sanctum bearer token on a user
  *   whose `role` column drives the generated role×action policies.
  *
@@ -110,6 +111,18 @@ trait CompilerDialect
     private function specDoList(string $resource, array $query, ?string $actor): array
     {
         $path = '/api/'.$this->specResourcePath($resource);
+        // Query-key renaming is the dialect's job, same as field renaming:
+        // the spec's business vocabulary says `keywords`, while the compiler
+        // targets' wire contract spells that intent `search`
+        // (internal/projection/wire/wire.go, listSource). Mapping it here keeps
+        // the templates reading contract keys only — an artifact that also
+        // answers to `keywords` would accept a key its own L4 contract never
+        // declared. (The Realsee dialect maps the same spec key to its own
+        // `@keywords` transport; each track asserts against its own contract.)
+        if (array_key_exists('keywords', $query)) {
+            $query['search'] = $query['keywords'];
+            unset($query['keywords']);
+        }
         $uri = $query === [] ? $path : $path.'?'.http_build_query($query);
         $response = $this->specHttp('GET', $uri, [], $this->specToken($actor));
 

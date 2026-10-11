@@ -4,11 +4,11 @@
 {{- if .Controller.SearchColumns }}
 
         // C1 multi-field keyword search (whitelisted physical columns).
-        // `keywords` is the transport name the acceptance suite sends;
-        // `search` is the wire query key (wire.go listSource) the generated
-        // list page sends. Both feed the same whitelist and the same OR group.
+        // The key is the wire contract's `search` (wire.go listSource); the
+        // acceptance dialect maps the spec's `keywords` onto it, so the
+        // template only ever reads keys the contract declares.
         $searchable = [{{ range i, f := .Controller.SearchColumns }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
-        $keywords = trim((string) ($request->query('keywords') ?? $request->query('search', '')));
+        $keywords = trim((string) $request->query('search', ''));
         if ($keywords !== '') {
             $query->where(function ($q) use ($searchable, $keywords): void {
                 $first = true;
