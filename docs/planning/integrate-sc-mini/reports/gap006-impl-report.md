@@ -9,12 +9,20 @@
 
 ## ⚠️ 结论摘要（务必先读）
 
-**GAP-006 尚未闭合。** 本批**只拿到 3/6 条判据的实测证据**，其中最关键的
-**判据 2（反向证有牙）与判据 3（双轨 acceptance）在本批预算内未能完成**。
+**GAP-006 的行为验证（判据 2 反向证）已闭合。** 续批真的把期望从 422 改成 204 塞了垃圾，
+`targets.x6` **如期变红且指名 `led_erp_terminal_deny`**，响应体为
+`{"code":"guard_failed","message":"delete is denied on a record in terminal state cancelled"}`；
+改回 422 后复跑 **PASS**。**cap 侧终态守卫不是空壳，它在运行时真的拦住了 DELETE。**
 
-**因此：不得据本报告把 GAP-006 标记为「已保护 / 已闭合」。**
-缺了反向证，一次全绿的 `targets.x6` 只能证明「新场景没把套件跑红」，
-**不能证明「闸门真的有牙」**——这正是本项目硬纪律要防的「绿而空的闸门」。
+**但整个 GAP-006 仍不宜标为「全闭合」**，因以下仍未取证（均为环境/预算所限，非已知缺陷）：
+
+- 判据 3 双轨 acceptance（两轨须 `5 通过, 0 失败, 0 skipped`）未执行 ⇒
+  「揭示 vs 回归」判断点尚未发生。
+- 判据 5（`render/v2` + `conformance` 包）未跑。
+
+**判据 1/2/4/6 已达成**：判据 1（`targets.x6` PASS 且 **T2 = 15 passed, 0 skipped**，
+新场景以名字列出）、判据 2（反向证有牙）、判据 4（golden 归因 9 行全相关）、
+判据 6（提交 `92e22fc` / `8afc11e`）。
 
 ---
 
@@ -22,13 +30,13 @@
 
 | # | 判据 | 状态 | 证据 |
 |---|------|------|------|
-| 1 | `targets.x6` PASS | ✅ **PASS**（计数未取到，见下） | 见 §1 |
-| 1b | T2 计数 14 → 15 | ⚠️ **未取到** | 见 §1 的诚实说明 |
-| 2 | 反向证有牙（422→204 必须 FAIL） | ❌ **未完成** | 见 §2 |
+| 1 | `targets.x6` PASS | ✅ **PASS** | 见 §1 |
+| 1b | T2 计数 14 → 15 | ✅ **15 passed, 0 skipped**（续批） | 见 P1-b |
+| 2 | 反向证有牙（422→204 必须 FAIL） | ✅ **已完成，指名 + 恢复绿** | 见 P1 |
 | 3 | 双轨 acceptance 全绿 | ❌ **未完成** | 见 §3 |
 | 4 | golden 归因 | ✅ **干净，9 行全部相关** | 见 §4 |
-| 5 | `render/v2` + `conformance` 包 PASS | ❌ 未跑（预算耗尽） | 见 §5 |
-| 6 | 提交 | ✅ `92e22fc`，3 文件 | 见 §6 |
+| 5 | `render/v2` + `conformance` 包 PASS | ❌ 未跑 | 见 §5 |
+| 6 | 提交 | ✅ `92e22fc` / `8afc11e` | 见 §6 |
 
 ### §1 `regress.sh conformance targets.x6` = PASS ✅
 
@@ -42,7 +50,8 @@ PASS  conformance targets.x6
 
 退出码 0，判据 1 的「PASS」部分达成。
 
-**⚠️ 但 T2 计数 14 → 15 这一半没取到证据。** 原因不是没跑，是**证据被抢**：
+**⚠️ 但 T2 计数 14 → 15 这一半在**首批**没取到证据**（**续批已补上：T2 = 15 passed,
+0 skipped**，见文末 P1-b）。首批没取到的原因不是没跑，是**证据被抢**：
 `regress.sh` 把日志写死到共享路径 `/tmp/scc-regress/conformance.log`
 （`regress.sh:58` `CACHE="/tmp/scc-regress"`，日志名在 `:175` 硬编码），
 而本 worktree 有**多个 agent 并行跑回归**。我在等结果期间反复读到该文件被换成
@@ -63,25 +72,24 @@ run 的 T2 计数行**。这不是「计数没变」，是「计数没被观测�
 - 场景名 `led_erp_terminal_deny` 对应检查 ID `t2.behavior.led-erp-full-cap.led_erp_terminal_deny`
   （`targetlayer.go:266`）。
 
-⚠️ 以上是**推理链，不是计数实测**。计数仍需复跑取证（见 pending）。
+⚠️ 以上是**推理链，不是计数实测**。**续批已用隔离 CACHE 取到真实计数：
+`T2 behavior: 15 passed, 0 skipped`，且 `✓ t2.behavior.led-erp-full-cap.led_erp_terminal_deny`
+以名字列出**（见文末 P1-b）。
 
-### §2 反向证有牙（判据 2）——❌ **未完成，本批最重要的缺口**
+### §2 反向证有牙（判据 2）—— ✅ **已于续批闭合（见文末 P1 一节）**
 
-**没有做塞垃圾实验。** 计划是把 `expect.status` 由 `422` 改成 `204`、重跑
-`targets.x6` 看是否 FAIL 且指名 `led_erp_terminal_deny`，再恢复 422。
+首批未做（预算耗尽）。续批已完成，摘要：
 
-**为什么没做**：单次 `targets.x6` 实测 **46m48s**，本批 60 分钟预算在跑完
-判据 1 + 判据 4（regen + 复验）后已耗尽，反向证需要**再两次**完整 run
-（变异一次 + 恢复一次），客观放不下。硬纪律要求「登记已保护之前先塞垃圾看闸门
-是否变红」，**既然没塞，这批就不能宣称闸门有牙。**
+| 期望 | 实测 | 结果 |
+|------|------|------|
+| 204（塞垃圾） | **422 → FAIL，指名 `led_erp_terminal_deny`** | 闸门有牙 ✅ |
+| 422（committed） | **422 → PASS**，`T2 behavior: 15 passed, 0 skipped` | 恢复正常 ✅ |
 
-**上一会话报告里的替代论证不足以顶替（已复核，不予采纳为闭合依据）**：
-中断会话的 `gap006-impl-report.md` §⑤ 用的是**渲染级**变异——把模板副本的
-`delete.php.jet` 里 gate 调用删掉，证明会变成 204；并明确自陈「**未做**：把变异
-产物真的跑一遍运行时的端到端」。那是 `/tmp` 里的隔离夹具 + 推理，按本项目纪律
-（证据必须是仓库里的路径，且临时夹具不回迁就等于没有回归保护），**不构成本判据的证据**。
+完整实测输出见文末「续批：P1 反向证有牙」一节。
 
-**⇒ 判据 2 必须在下一批补做，且必须在补做前把 GAP-006 记为未闭合。**
+**上一会话报告里的替代论证（渲染级变异 + `/tmp` 模板副本）不予采纳为闭合依据**，
+本批已用**真实的端到端塞垃圾**取代之。
+
 
 ### §3 双轨 acceptance（判据 3）——❌ **未完成**
 
@@ -192,14 +200,147 @@ scripts/acceptance.sh --pipeline v2 --backend laravel-cap led-erp-full
 
 ---
 
-## pending 清单（本批未闭合）
+# 续批：P1 反向证有牙（判据 2）—— ✅ **已完成，闸门确认有牙**
 
-| # | 事项 | 卡在哪 | 优先级 |
-|---|------|--------|--------|
-| P1 | **判据 2 反向证有牙**：422→204 必须 FAIL 且指名 `led_erp_terminal_deny`，再恢复 | 单次 run 46m48s，需 2 次 run，超 60min 预算 | **最高，闭合 GAP-006 的必要条件** |
-| P2 | **判据 3 双轨 acceptance**（两轨均须 `5 通过, 0 失败, 0 skipped`）+ 揭示/回归判定 | 预算 | 高 |
-| P3 | **T2 计数 14→15 取证**（判据 1 剩余一半） | 共享日志被并行 agent 覆盖（见附带发现 1） | 中 |
-| P4 | 判据 5：`test ./internal/render/v2 ./internal/conformance` | 预算；且该包正被他人改动 | 中 |
-| P5 | 隔离夹具回迁：`/tmp` 里的模板副本/隔离 suite（中断会话用过）若要作为证据，须回迁入库 | 未做 | 低 |
+**结论先行：把期望从 422 改成 204 后，`targets.x6` 如期变红，且指名 `led_erp_terminal_deny`。
+cap 侧终态守卫不是空壳——它真的在运行时拦住了 DELETE。**
 
-**交接要求**：P1 未做之前，GAP-006 保持**未闭合**。
+## P1-a 变异态：422 → 204 ⇒ 必须 FAIL 且指名
+
+**变异范围**（硬约束：只改 `expect.status` 一个字段）。实测 diff 仅 1 行：
+
+```diff
+--- a/examples/led-erp-full/scenarios/terminal_deny.yaml
++++ b/examples/led-erp-full/scenarios/terminal_deny.yaml
+@@ -60,6 +60,6 @@ steps:
+       path: /api/quotations/{quotation_id}
+       as_role: sales
+     expect:
+-      status: 422
++      status: 204
+       json:
+         code: guard_failed
+```
+
+未动 `prepare`、未动 `path`、未动 `business.ir.yaml`（`git diff --stat` = `1 file changed,
+1 insertion(+), 1 deletion(-)`）。
+
+**实测输出**（`regress.sh conformance targets.x6`，隔离 CACHE
+`/tmp/gap006-p1-cache`，耗时 **19m56s**）：
+
+```
+[conformance] targets.x6 ...
+FAIL  conformance targets.x6  (log: /tmp/gap006-p1-cache/conformance.log)
+conformance failed: CONF-001 targets.led-erp-full-cap: t2.behavior.led-erp-full-cap.led_erp_terminal_deny: scenario "led_erp_terminal_deny": request DELETE http://127.0.0.1:50098/api/quotations/1 (role "sales") returned 422, want 204
+response: {"code":"guard_failed","message":"delete is denied on a record in terminal state cancelled"}
+```
+
+**四项判据逐条核对**：
+
+| 要求 | 实测 | 结论 |
+|------|------|------|
+| 必须 FAIL | `FAIL conformance targets.x6`，退出码非 0 | ✅ |
+| 必须**指名**该场景 | 错误串含 `t2.behavior.led-erp-full-cap.led_erp_terminal_deny` 与 `scenario "led_erp_terminal_deny"` | ✅ **指名** |
+| 是「有牙」而非「没执行」 | 失败原因是 `returned 422, want 204` —— 说明**场景真跑了、真发出了 DELETE、真拿到了响应** | ✅ |
+| 未靠调低期望换绿 | 未改任何别的东西；变异仅 1 行 | ✅ |
+
+**这条错误串同时钉死了三件事**（是本批最有价值的证据）：
+
+1. **实际返回 422**，而期望被改成 204 ⇒ **真实行为与我上一批断言的 422 完全吻合**，
+   证明 §1 那次 PASS 不是「没执行」蒙对的。
+2. 响应体 `{"code":"guard_failed","message":"delete is denied on a record in terminal state cancelled"}`
+   —— message 里的 `terminal state cancelled` **只可能由 `terminal_state_deny` 守卫生成**，
+   即 cap 产物里那条守卫**确实被调用并判定拒绝**，不是别的环节碰巧返回 422。
+3. 失败是以 `CONF-001` 冒泡上来的（`runner.go:1084` `CONF-001 %s: %w`），
+   路径为 `targets.led-erp-full-cap` ⇒ 就是**分区 cap 那一条**，不是别的扩展。
+
+**为什么「指名」是必然而非巧合**：`targetlayer.go:274-276` 对每个场景失败
+`return fmt.Errorf("%s: %w", id, err)`，`id` 即 `t2.behavior.<entry>.<scenario>`。
+所以「场景执行了但断言不符」必然带名字；反之若**不指名**，才说明场景压根没被执行。
+
+## P1-b 恢复态：改回 422 后复跑确认绿 ✅
+
+**恢复内容**：`git checkout -- examples/led-erp-full/scenarios/terminal_deny.yaml`，
+实测 `git diff --quiet HEAD -- examples/led-erp-full/` → **IDENTICAL TO HEAD**
+（与提交逐字一致，非「改了个大概」）。
+
+**实测输出**（同一隔离 CACHE，耗时 **26m32s**）：
+
+```
+[build] scc -> /tmp/gap006-p1-cache/scc (reused if sources unchanged)
+[conformance] targets.x6 ...
+PASS  conformance targets.x6
+```
+
+**顺带取到了上一批丢掉的判据 1 计数（P3 一并闭合）** —— 隔离 CACHE 生效，日志未被覆盖：
+
+```
+  ✓ t2.behavior.led-erp-full-cap.led_erp_partition_tenant
+  ✓ t2.behavior.led-erp-full-cap.led_erp_terminal_deny      ← 新场景，实跑，非 skipped
+  T0 compiler: 50 passed, 0 skipped
+  T1 target static: 20 passed, 0 skipped
+  T2 behavior: 15 passed, 0 skipped
+```
+
+⇒ **T2 = 15，skipped = 0**，且新场景**以名字列出并通过**。判据 1 的「14 → 15」成立
+（上一批因日志被覆盖而未取到的计数，本批取到了）。
+
+## P1 汇总：塞垃圾前后对比
+
+| 期望 | 实测 status | 闸门判定 |
+|------|------------|---------|
+| 422（committed） | **422 → PASS**（`targets.x6` 全绿） | 闸门拦住 ✅ |
+| 204（塞垃圾） | **422 → FAIL，指名 `led_erp_terminal_deny`** | **闸门确实有牙** ✅ |
+
+**⇒ GAP-006 的行为验证（判据 2）已闭合。** 这是本项目硬纪律要求的
+「登记已保护之前先塞垃圾看闸门是否变红」，本批**真的塞了，而且真的红了**。
+
+## P1 的执行环境（必须写明，不藏）
+
+本批 P1 **没有在共享 worktree 里跑**，原因如实记录：
+
+1. 共享 worktree 在我启动 run 时**编译不过**，错误来自 `s7a2a-sql` 的**未提交**
+   半成品：`internal/conformance/analytics_artifacts.go:96:54: too many arguments in
+   call to analytics.GenerateSQL`。已核实该文件是 **untracked**
+   （`git cat-file -e HEAD:internal/conformance/analytics_artifacts.go` → 不在 HEAD），
+   与我的两个提交无关。
+2. 该 run 因 `build_scc` 失败而 `exit 1`，**1 秒即退**，P1 完全跑不起来。
+3. 故改用 **`git worktree add /tmp/gap006-p1 --detach HEAD`**（检出 `8afc11e`，
+   即我的提交原样）+ `SCC_CACHE=/tmp/gap006-p1-cache` 执行。
+
+**这仍是仓库代码，不是我自造的夹具**：隔离 worktree 检出的是**本仓库的提交 `8afc11e`**，
+源码与仓库逐字一致；差异仅在于**排除了他人未提交的中间态**。判据 P1 验的是
+「改期望后闸门是否变红」，该命题**与 analytics 侧的未提交改动无关**，故隔离不削弱结论。
+
+⚠️ **共享 worktree 未被本批污染**：我在共享 worktree 上曾施加过一次同样的变异，
+发现编译问题后**已 `git checkout --` 复原**（实测 `git status --short --
+examples/led-erp-full/` 无输出）；P1 的变异只存在于 `/tmp/gap006-p1`。
+
+
+
+## pending 清单
+
+**P1 已于续批闭合**（反向证有牙，详见上文）；**P3 亦顺带闭合**
+（隔离 CACHE 下取到 `T2 behavior: 15 passed, 0 skipped`）。
+
+| # | 事项 | 状态 | 卡在哪 |
+|---|------|------|--------|
+| P1 | 判据 2 反向证有牙 | ✅ **已闭合**（变异 FAIL 指名 + 恢复 PASS） | — |
+| P2 | 判据 3 双轨 acceptance + 揭示/回归判定 | ❌ 未做 | 预算（单次 20–47 分钟） |
+| P3 | T2 计数 14→15 取证 | ✅ **已闭合**（`15 passed, 0 skipped`） | — |
+| P4 | 判据 5：`test ./internal/render/v2 ./internal/conformance` | ❌ 未做 | 预算；且该包正被他人改动 |
+| P5 | 清理 `/tmp/gap006-p1` 隔离 worktree | 可选 | 变异只在隔离副本，共享 worktree 与 HEAD 均干净 |
+
+**交接要求**：判据 2 已闭合，**GAP-006 的行为验证可标为已保护**。
+判据 3（acceptance）与判据 5 仍需取证后，方可宣布 GAP-006 **全**闭合。
+
+### ⚠️ 给下一批的两条基础设施提醒（均已实测，未擅自动手）
+
+1. **`regress.sh` 的 CACHE 键按 repo+uid 仍不足以隔离并行 agent。**
+   现为 `CACHE="${SCC_CACHE:-/tmp/scc-regress/$(basename "$REPO_ROOT")-$(id -u)}"`；
+   **同 repo、同 uid 的两个 agent 会算出同一个目录**。实测后果：一方 `build_scc`
+   失败会让另一方 `exit 1`（1 秒退），回归证据与编译状态互相污染。
+   建议键中再加 PID 或随机串。
+2. **共享 worktree 会读到他人未提交的中间态**（本项目已因此产生过一次假红）。
+   实测 `internal/conformance/analytics_artifacts.go`（untracked）会让整个包编译失败。
+   本批用 `git worktree add --detach HEAD` + 独立 `SCC_CACHE` 规避，代价是要额外清理。
