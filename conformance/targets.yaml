@@ -63,6 +63,28 @@ targets:
     once_abi: true
     required: true
 
+  # The partitioned cap entry: the blind spot the crm-cap entry leaves open.
+  #
+  # `crm` carries no partition/tenant, so the cap variant's partition-only
+  # branches — the list-side `scopePartition` scope and the create-side
+  # partition injection (`{{ .Controller.Partition.InjectOnCreate }}`) — were
+  # never rendered and never executed by any gate. cap could be (and twice
+  # was) completely unusable on a partitioned application while every gate
+  # stayed green (S3D-PROGRESS §4.2). This entry compiles a sample that
+  # declares the `multi-company` (tenant) pattern onto the cap pair and drives
+  # its T2 scenarios, so those two branches actually run.
+  #
+  # `required: false` deliberately: this entry's value is the runtime path it
+  # exercises, and it is newer than the S3d cutover's required set. Flip it to
+  # true only after it has held green across a cutover.
+  - id: led-erp-full-cap
+    sample: examples/led-erp-full
+    backend: laravel-cap
+    frontend: vue-cap
+    verify_targets: [laravel-cap]
+    scenarios: true
+    required: false
+
   - id: quote-to-cash
     sample: examples/quote-to-cash
     backend: laravel

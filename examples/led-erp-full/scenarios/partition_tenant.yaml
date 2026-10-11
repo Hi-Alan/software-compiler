@@ -1,0 +1,81 @@
+# led-erp-full — 分区（multi-company / tenant）实体的运行时场景。
+#
+# 为什么这个场景存在：`conformance/targets.yaml` 的 `crm-cap` 条目用的是
+# `crm` 样例，而 `crm` 没有任何 partition/tenant —— 于是 laravel-cap 产物
+# 里**只对分区实体渲染**的两条路径（list 的 `scopePartition`、create 的
+# 分区注入）从未被任何 conformance 闸门执行过。cap 因此可以在带分区的应用
+# 上完全不可用而所有闸门全绿（该缺陷曾实测出现两次，见 S3D-PROGRESS §4.2）。
+#
+# 本场景只断言业务事实，不读被测实现：
+#   - list 必须按认证主体的租户过滤（`scopePartition`），故主体必须带租户；
+#   - create 必须把主体的租户注入分区列（`.Controller.Partition.InjectOnCreate`），
+#     响应把该列回显为 `tenant`（PartnerResource）。
+#
+# 主体租户由本场景的 prepare 装配（宿主装配，不做业务语义判断）：cap 骨架的
+# `users` 迁移自带 `tenant_id` 列、`tenants` 表由样例的 Tenant 实体生成；
+# laravel-cap 目标声明的 runtime.prepare 只建 role 主体、不写租户，所以这一步
+# 必须在场景内补齐——否则 create 会走「无租户 ⇒ 422」分支，而非注入分支。
+name: led_erp_partition_tenant
+description: >
+  带分区实体的 list 作用域（scopePartition）与 create 分区注入；
+  crm 样例无分区，故此前从未执行。
+prepare:
+  # 主体租户：装配到 sales 主体上（注入分支的来源）。
+  - run: |
+      php artisan tinker --execute='
+      use Illuminate\Support\Facades\DB;
+      use App\Models\User;
+      $subject = DB::table("tenants")->insertGetId([
+          "code" => "CONF-SUBJECT",
+          "name" => "Conformance Subject Tenant",
+          "created_at" => now(),
+          "updated_at" => now(),
+      ]);
+      $u = User::where("email", "sales@example.test")->first();
+      $u->forceFill(["tenant_id" => $subject])->save();
+      echo $subject;
+      '
+    save_output: subject_tenant_id
+  # 客户端租户：只为满足 form request 的 `tenant` 必填（RB-02：入参面把
+  # tenant 并入 required，与「create 注入 tenant」形成张力）。它与主体租户
+  # 是不同的真实行，好让「注入值覆盖客户端值」成为可判定断言。
+  - run: |
+      php artisan tinker --execute='
+      use Illuminate\Support\Facades\DB;
+      echo DB::table("tenants")->insertGetId([
+          "code" => "CONF-CLIENT",
+          "name" => "Conformance Client Tenant",
+          "created_at" => now(),
+          "updated_at" => now(),
+      ]);
+      '
+    save_output: client_tenant_id
+steps:
+  # scopePartition：list 按主体租户过滤。主体已带租户，故必须 200（不是 500/422）。
+  - name: list is tenant-scoped, not rejected
+    request:
+      method: GET
+      path: /api/partners
+      as_role: sales
+    expect:
+      status: 200
+
+  # 分区注入：create 把主体的 tenant_id 注入分区列，覆盖客户端送来的 tenant。
+  # body 送的是 client 租户（满足 form request 的 required），响应必须回显
+  # subject 租户 —— 这只有注入分支真正执行才成立。分支缺失/导入错误则 500/不覆盖。
+  - name: create injects the subject tenant over the client value
+    request:
+      method: POST
+      path: /api/partners
+      as_role: sales
+      body:
+        name: "分区客户"
+        code: "CONF-P-1"
+        level: regular
+        phone: "13800000000"
+        region: "CN"
+        tenant: "{client_tenant_id}"
+    expect:
+      status: 201
+      json:
+        tenant: "{subject_tenant_id}"
