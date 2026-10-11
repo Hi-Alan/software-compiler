@@ -342,6 +342,39 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 
 ---
 
+### 6.4 🔴🔴 lead 新发现：**cap target 完全没有六环闸门**（比 RB-02 更严重的等价缺口）
+
+由 `cap-tenant` 报「cap 上 RB-02 通过」引起怀疑，lead 逐层核实：
+
+| 层 | 证据 | 结果 |
+|---|---|---|
+| 模板文件 | `templates/laravel-cap.v2/overlays/` 无 `action_controller.php.jet` | **缺** |
+| 注册表 | `templates/laravel-cap.v2/overlays/registry.yaml` **未注册** `action_controller`；plain 的 `registry.yaml:46` 有 `- {name: action_controller, template: action_controller.php.jet, scope: app, slot: action_controller, optional: true}` | **缺** |
+| 产物 | `go run ./cmd/scc compile examples/led-erp-full --backend laravel-cap` 的产物里**无 `ActionController.php`、无任何 `ActionController::` 引用** | **缺** |
+
+⇒ **cap 上 ring 2–6 全部不执行**：`parameters_valid` / `case_allowed`（lifecycle from 态）/
+`preconditions` / `action_guards`（**含 `terminal_state_deny`，正是 GAP-006 的语义**）/
+`binding_complete`。
+
+**RB-02 在 cap 上「通过」的真正原因**：cap 的 `update` 不调闸门，
+直接落到 `authorizeRecord`（Policy 行级判定）→ **403**。
+⇒ 结果码对了，**机制完全不同**，且绕过了 ring 2–6。
+
+**⚠️ cap 是半配置的**：`templates/laravel-cap.v2/target.v2.yaml:160-173` **声明了**
+`action:` 词汇（`model_class`、`cel_types`）——即「驱动闸门所需的声明」在，
+**但没有任何东西渲染它**。这类「声明了、零消费」本项目的纪律要求点名。
+
+**为什么所有闸门都没发现**：
+- `actions.x6` 的 T2 行为场景（13 个，含 `ring5_guard_failed_ownership` 等）**不跑 cap**
+- `targets.x6` 的 `crm-cap` 条目跑的是 **`crm` 样例**，其场景未触达这些环
+⇒ **cap 的动作契约执行从未被任何闸门验证过。**
+
+⇒ 归属与建议：**独立批次**。不是模板一行能修——需移植/注册 `action_controller`
+到 cap，并**有意更新或新增 cap 侧的 action 场景**（否则修了也没人守）。
+⚠️ 在此之前，「四套 target v1 等价」对本项**不成立**。
+
+---
+
 ## 7. 纪律速查（本项目踩过的坑）
 
 | 坑 | 规避 |
