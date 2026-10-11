@@ -353,7 +353,27 @@ lead 只要 `git add <自己的文件> && git commit`，**就会连他人的预�
 | `cap-tenant` | cap 上 M1 **0/10**、OTC 0/5（全在 seed 阶段 422） | **tenant 422 消失**、场景能推进（不等于全绿——RB-02 归 `rb-ring`） |
 | `rc02-rfc` | — | RFC 草案 + 「待 owner 裁决的开放问题」一节 |
 
-### 6.2 写进各 prompt 的防循环条款（本轮强化）
+### 6.2 lead 补跑 `targets.x6`（`rb-ring` 未能执行的那一项）——PASS
+
+`rb-ring` 报「`targets.x6` 连续 4 次 exit 137（本机并发重载）未能执行」。lead 在
+三批全部回收后补跑：
+
+```
+PASS  conformance targets.x6
+   checks: 81
+   T0 compiler: 50 passed, 0 skipped
+   T1 target static: 18 passed, 0 skipped
+   T2 behavior: 13 passed, 0 skipped
+```
+
+**与基线逐项一致**（T0 50 / T1 18 / T2 13），且 `crm-cap` 条目确实被执行
+（日志出现 9 次）⇒ 该闸门**非空**，`rb-ring` 的改动无回归。
+
+⇒ 至此四道闸门对这轮改动的结论齐全：
+`actions.x6` PASS（95 checks / T2 13 / 0 skipped）、`targets.x6` PASS（如上）、
+`go test ./internal/render/v2` PASS、两端 acceptance 实跑（M1 双轨 10/10）。
+
+### 6.3 写进各 prompt 的防循环条款（本轮强化）
 
 相比上一轮新增两条（针对上次 `sr-fix` 的实际问题）：
 - **「你必须自己提交」**——逐个 `git add`，禁止 `-A`/`--amend`，
