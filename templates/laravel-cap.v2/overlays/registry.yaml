@@ -46,6 +46,15 @@ overlays:
   - {name: controller,         template: controller.php.jet,          scope: entity, slot: controller}
   - {name: policy,             template: policy.php.jet,              scope: entity, slot: policy,                 optional: true}
 
+  # --- app scope: unified Action endpoint (S5b-B B-4) -------------------
+  # One controller serves every derived action contract: it runs the
+  # six-ring authorization gate in fixed order and wires command effects
+  # into the S5 Declared Service inside one transaction. Optional: renders
+  # nothing (no file) when the application declares no actions. Same
+  # semantics as laravel.v2's gate (RFC-0020 §11): the cap target differs
+  # only in its read-path subject injection, not in the gate.
+  - {name: action_controller, template: action_controller.php.jet, scope: app, slot: action_controller, optional: true}
+
 # Migration column fragments, keyed by declared field type. Identical to
 # laravel.v2 (the cap variant adds no storage shapes).
 columns:

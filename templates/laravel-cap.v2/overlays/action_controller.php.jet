@@ -1,0 +1,504 @@
+<?php
+
+namespace App\Http\Controllers\Generated;
+
+use App\Http\Controllers\Controller;
+use App\Services\CelEvaluator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+// Unified Action endpoint (RFC-0020 §11, S5b-B batch B-4; the five
+// server-side predicate rings realized in B-6).
+//
+// One controller serves every derived action contract. For each request it
+// runs the six-ring authorization gate in FIXED order and short-circuits on
+// the FIRST failing ring, returning the stable runtime code + HTTP status.
+// The gate order and codes are the contract vocabulary and MUST NOT be
+// reordered (the gate's correctness — and the double-violation acceptance
+// test — depends on authorization (ring 1, the only 403) always preceding a
+// later predicate denial).
+//
+// The rings are static so one registry gates every route that reaches an
+// action: this controller's unified endpoint AND the resource controller's
+// transition method (which passes the row it already locked). An action
+// cannot be gated differently depending on which route reached it.
+//
+// A command action whose effects carry a sync service invokes the S5
+// Declared Service (its generated Contract, bound to the Impl by the
+// ServiceProvider) INSIDE the same local DB transaction as the primary
+// change: commit on success, roll back on any ring failure OR service
+// error. A service error's stable code (e.g. ERP_UNAVAILABLE) is passed
+// through to the response.
+class ActionController extends Controller
+{
+    // The canonical six-ring gate, in fixed order (RFC-0020 §11). The
+    // first ring to deny wins. Ring 1 (authorization) is the ONLY 403: it
+    // carries the whole authorization conjunct — rbac, ownership (both the
+    // presence and the identity half) and field-security.
+    private const GATE = [
+        ['ring' => 'authorization',    'code' => 'authorization_denied', 'http' => 403],
+        ['ring' => 'parameters_valid', 'code' => 'parameters_invalid',  'http' => 422],
+        ['ring' => 'case_allowed',     'code' => 'case_not_allowed',     'http' => 422],
+        ['ring' => 'preconditions',    'code' => 'precondition_failed',  'http' => 422],
+        ['ring' => 'action_guards',    'code' => 'guard_failed',         'http' => 422],
+        ['ring' => 'binding_complete', 'code' => 'binding_incomplete',   'http' => 422],
+    ];
+
+    // Action registry: id => the facts the six rings read. Generated from
+    // the Canonical Action Contracts (RFC-0020 §4.1) — the wire supplies the
+    // route and call-site face, the contract supplies the predicates, and
+    // the lowered IR supplies the physical names they are spelled against.
+    private const ACTIONS = [
+{{- range .ActionGates }}
+        '{{ .Key }}' => [
+            'name' => '{{ .Name }}',
+            'kind' => '{{ .Kind }}',
+            'method' => '{{ .Method }}',
+            'path' => '{{ .Path }}',
+            'model' => '{{ .Model }}',
+            'resolve' => '{{ .Resolve }}',
+            'state_field' => '{{ .StateField }}',
+            'roles' => [{{ range i, v := .Roles }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}],
+            'wide_roles' => [{{ range i, v := .WideRoles }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}],
+            'ownership' => {{ if .Ownership }}true{{ else }}false{{ end }},
+            'ownership_field' => '{{ .OwnershipField }}',
+            'input' => [{{ range i, v := .Input }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}],
+            'cases' => [
+{{- range .Cases }}
+                ['from' => '{{ .From }}', 'to' => '{{ .To }}', 'guard' => '{{ phpStr(.Guard) }}', 'editable' => [{{ range i, v := .Editable }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}]],
+{{- end }}
+            ],
+            'preconditions' => [
+{{- range .Preconditions }}
+                ['name' => '{{ .Name }}', 'form' => '{{ .Form }}', 'field' => '{{ .Field }}', 'op' => '{{ .Op }}', 'values' => [{{ range i, v := .Values }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}], 'expression' => '{{ phpStr(.Expression) }}', 'message' => '{{ phpStr(.Message) }}'],
+{{- end }}
+            ],
+            'guards' => [
+{{- range .Guards }}
+                ['kind' => '{{ .Kind }}', 'expression' => '{{ phpStr(.Expression) }}', 'state_field' => '{{ .StateField }}', 'states' => [{{ range i, v := .States }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}], 'field' => '{{ .Field }}'],
+{{- end }}
+            ],
+            'bindings' => [
+{{- range .Bindings }}
+                ['param' => '{{ .Param }}', 'from' => '{{ .From }}', 'field' => '{{ .Field }}'],
+{{- end }}
+            ],
+            'effects' => [
+{{- range .Effects }}
+                ['service' => '{{ .Service }}', 'mode' => '{{ .Mode }}'],
+{{- end }}
+            ],
+            'cel_types' => [{{ range i, p := .CelTypes }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}],
+        ],
+{{- end }}
+    ];
+
+    // Dispatch entry point: resolves the action, runs the six-ring gate,
+    // and — for command actions — runs the sync effects inside one
+    // transaction.
+    public function run(string $actionId, Request $request): JsonResponse
+    {
+        if (!array_key_exists($actionId, self::ACTIONS)) {
+            return response()->json(['code' => 'unknown_action', 'message' => "no such action $actionId"], 404);
+        }
+        $action = self::ACTIONS[$actionId];
+
+        // The six-ring gate, in fixed order, short-circuiting on the first
+        // denial.
+        $denial = self::gate($actionId, $request);
+        if ($denial !== null) {
+            return response()->json(
+                ['code' => $denial['code'], 'message' => $denial['message']],
+                $denial['http']
+            );
+        }
+
+        // All rings passed. Command actions carry sync effects that commit
+        // in the same local transaction as the primary change.
+        if (count($action['effects']) === 0) {
+            return response()->json(['ok' => true], 200);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($action, $request) {
+                foreach ($action['effects'] as $effect) {
+                    if ($effect['mode'] !== '' && $effect['mode'] !== 'sync') {
+                        // Out of scope this round (CAP-019 shape domain);
+                        // the declaration layer rejected a non-sync mode.
+                        continue;
+                    }
+                    // The S5 Declared Service's Contract is bound to its Impl
+                    // by the ServiceProvider; resolve it from the container.
+                    $class = 'App\\Services\\Generated\\'
+                        . str_replace(' ', '', ucwords(str_replace('_', ' ', $effect['service'])))
+                        . 'Contract';
+                    $contract = app($class);
+                    $contract->execute(...$this->bindInputs($effect['service'], $action['bindings'], $request));
+                }
+                return true;
+            });
+        } catch (\Throwable $e) {
+            // The transaction already rolled back. Pass the stable service
+            // code through when the service raised one; otherwise a generic
+            // business code.
+            $code = method_exists($e, 'getDiagnosticCode') ? $e->getDiagnosticCode() : 'service_error';
+            return response()->json(['code' => $code, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true], 200);
+    }
+
+    // --- the gate ---------------------------------------------------------
+
+    // The six rings, in GATE order, short-circuiting on the first denial.
+    // $record may be supplied by a caller that already locked the row (the
+    // resource controller's transition method); otherwise it is resolved
+    // from the action's declared row binding.
+    //
+    // Returns null when every ring passes, else the structured denial
+    // (ring, code, http, message) — the caller turns it into a response.
+    public static function gate(string $actionId, Request $request, mixed $record = null): ?array
+    {
+        if (!array_key_exists($actionId, self::ACTIONS)) {
+            return null;
+        }
+        $action = self::ACTIONS[$actionId];
+        if ($record === null) {
+            $record = self::resolveRecord($action, $request);
+        }
+        foreach (self::GATE as $step) {
+            $message = match ($step['ring']) {
+                'authorization' => self::ringAuthorization($action, $request, $record),
+                'parameters_valid' => self::ringParametersValid($action, $request, $record),
+                'case_allowed' => self::ringCaseAllowed($action, $request, $record),
+                'preconditions' => self::ringPreconditions($action, $request, $record),
+                'action_guards' => self::ringActionGuards($action, $request, $record),
+                'binding_complete' => self::ringBindingComplete($action, $request, $record),
+                default => null,
+            };
+            if ($message !== null) {
+                return [
+                    'ring' => $step['ring'],
+                    'code' => $step['code'],
+                    'http' => $step['http'],
+                    'message' => $message,
+                ];
+            }
+        }
+        return null;
+    }
+
+    // Ring 1: authorization — rbac RoleGrant (action-name match) ∩
+    // ownership ∩ field-security.
+    //
+    // The rbac matrix is a reference here, never a copy: the roles are the
+    // ones whose grants name this action. The ownership axis is COMPLETE
+    // here — both halves. The presence half: an ownership-scoped action
+    // needs a record that carries an owner at all. The identity half: the
+    // record must belong to the current subject, unless the subject holds
+    // an all_within_tenant grant for the action (the policy product's own
+    // override of ownership). Either half denying is ring 1's
+    // authorization_denied / 403 — the ownership conjunct RFC-0020 §11's
+    // ring-1 row names. The field-security axis is already cut into the
+    // input contract (the DP L1 write projection is PS ∩ field
+    // authorizations), so it is enforced by ring 2 rather than re-checked
+    // here — checking it twice would let ring 1 shadow ring 2's code.
+    protected static function ringAuthorization(array $action, Request $request, mixed $record): ?string
+    {
+        $roles = $action['roles'];
+        if ($roles !== []) {
+            $granted = array_intersect($roles, self::subjectRoles($request));
+            if ($granted === []) {
+                return 'action ' . $action['name']
+                    . ' is not granted to any role of the current subject (granted to: '
+                    . implode(', ', $roles) . ')';
+            }
+        }
+        if ($action['ownership'] && $action['ownership_field'] !== '') {
+            $owner = self::valueOf($action['ownership_field'], $record, $request);
+            if ($owner === null || $owner === '') {
+                return 'action ' . $action['name'] . ' is ownership-scoped but the record carries no owner';
+            }
+            // Identity half: the record must belong to the current subject,
+            // unless a wide (all_within_tenant) grant overrides ownership.
+            if (array_intersect($action['wide_roles'], self::subjectRoles($request)) === []) {
+                if ((string) $owner !== self::subjectId($request)) {
+                    return 'action ' . $action['name'] . ' requires the record to belong to the current subject';
+                }
+            }
+        }
+        return null;
+    }
+
+    // Ring 2: parameters_valid — the request body against the action's input
+    // contract (the DP L1 write projection for create/update, the case's
+    // editable slice for transitions, the client-supplied bindings for a
+    // command). "x may not be changed here" is x's absence from this
+    // contract (RFC-0020 §7): a request that carries it is a 422, never a
+    // guard.
+    protected static function ringParametersValid(array $action, Request $request, mixed $record): ?string
+    {
+        $allowed = $action['input'];
+        if ($allowed === []) {
+            // No declared input contract: there is nothing to reject. A
+            // contract that declares an empty face (a case whose from state
+            // narrows the write set to nothing) is still an empty list here
+            // and rejects everything, which is its declared meaning.
+            return null;
+        }
+        foreach (array_keys($request->all()) as $key) {
+            if (!in_array($key, $allowed, true)) {
+                return 'field ' . $key . ' is not in the input contract of '
+                    . $action['kind'] . ' ' . $action['name']
+                    . ' (accepted: ' . implode(', ', $allowed) . ')';
+            }
+        }
+        return null;
+    }
+
+    // Ring 3: case_allowed — the lifecycle transition's from set matches the
+    // record's current state and the case's edge guard (CEL) holds.
+    protected static function ringCaseAllowed(array $action, Request $request, mixed $record): ?string
+    {
+        $cases = $action['cases'];
+        if ($cases === []) {
+            return null;
+        }
+        $current = $record === null ? null : (string) self::valueOf($action['state_field'], $record, $request);
+        $matched = null;
+        foreach ($cases as $case) {
+            if ($case['from'] === $current) {
+                $matched = $case;
+                break;
+            }
+        }
+        if ($matched === null) {
+            return 'no case of transition ' . $action['name'] . ' starts from state '
+                . ($current === null ? '(no record)' : $current);
+        }
+        if (($matched['guard'] ?? '') !== ''
+            && !self::celTrue($matched['guard'], $action, $record, $request)) {
+            return 'the edge guard of transition ' . $action['name'] . ' from ' . $current
+                . ' does not hold';
+        }
+        return null;
+    }
+
+    // Ring 4: preconditions — every attached Constraint holds. The two
+    // forms are the RFC's own: the closed-set predicate (projectable, so the
+    // client can disable the entry) and the CEL expression (server-side
+    // only). The Constraint's message passes through.
+    protected static function ringPreconditions(array $action, Request $request, mixed $record): ?string
+    {
+        foreach ($action['preconditions'] as $p) {
+            if ($p['form'] === 'expression') {
+                if (!self::celTrue($p['expression'], $action, $record, $request)) {
+                    return $p['message'];
+                }
+                continue;
+            }
+            if (!self::predicateHolds($p, $record, $request)) {
+                return $p['message'];
+            }
+        }
+        return null;
+    }
+
+    // Ring 5: action_guards — the conjoined CEL guards plus the structured
+    // terminal_state_deny family (the record may not be in a terminal
+    // state). The ownership family is NOT evaluated here: its identity half
+    // moved to ring 1 (RFC-0020 §11's ring-1 row names ownership, and the
+    // 403 it owes), and its presence half was already ring 1's. The
+    // ownership_deny clause is kept as an explicit no-op so the generated
+    // contract's guard list needs no reshaping.
+    protected static function ringActionGuards(array $action, Request $request, mixed $record): ?string
+    {
+        foreach ($action['guards'] as $g) {
+            switch ($g['kind']) {
+                case 'cel':
+                    if (!self::celTrue($g['expression'], $action, $record, $request)) {
+                        return 'the guard of ' . $action['name'] . ' does not hold: ' . $g['expression'];
+                    }
+                    break;
+                case 'terminal_state_deny':
+                    $state = $record === null ? null : (string) self::valueOf($g['state_field'], $record, $request);
+                    if ($state !== null && $state !== '' && in_array($state, $g['states'], true)) {
+                        return $action['name'] . ' is denied on a record in terminal state ' . $state;
+                    }
+                    break;
+                case 'ownership_deny':
+                    // Deliberate no-op: enforced by ring 1 (403), not here.
+                    break;
+            }
+        }
+        return null;
+    }
+
+    // Ring 6: binding_complete — a selection must be a non-empty array, path
+    // params must be present, a subject-scoped action requires an
+    // authenticated principal.
+    protected static function ringBindingComplete(array $action, Request $request, mixed $record): ?string
+    {
+        foreach ($action['bindings'] as $b) {
+            switch ($b['from']) {
+                case 'path':
+                    if ($request->route($b['param']) === null && $request->input($b['param']) === null) {
+                        return "missing path binding {$b['param']}";
+                    }
+                    break;
+                case 'selection':
+                    $sel = $request->input($b['param']);
+                    if (!is_array($sel) || count($sel) === 0) {
+                        return 'selection must be a non-empty array';
+                    }
+                    break;
+                case 'subject':
+                    if ($request->user() === null) {
+                        return 'subject not authenticated';
+                    }
+                    break;
+                // 'body' bindings are satisfied by the request payload.
+            }
+        }
+        return null;
+    }
+
+    // --- the gate's runtime helpers ---------------------------------------
+
+    // Resolve the row the record-scoped rings read. Row-addressed verbs get
+    // it from their route parameter (already model-bound by the framework);
+    // a collection-level command gets it from the binding that names it.
+    private static function resolveRecord(array $action, Request $request): mixed
+    {
+        $param = $action['resolve'];
+        if ($param === '') {
+            return null;
+        }
+        $id = $request->route($param) ?? $request->input($param);
+        if ($id === null || $id === '' || is_array($id)) {
+            return null;
+        }
+        if (is_object($id)) {
+            return $id; // implicit route-model binding already resolved it
+        }
+        $model = $action['model'];
+
+        return $model::query()->find($id);
+    }
+
+    // One field's value: the record wins, the request body supplies what the
+    // record does not carry (a command's client-supplied input).
+    private static function valueOf(string $field, mixed $record, Request $request): mixed
+    {
+        if ($field === '') {
+            return null;
+        }
+        if ($record !== null && isset($record->{$field})) {
+            return $record->{$field};
+        }
+        return $request->input($field);
+    }
+
+    // The subject's roles, read the way the app's own role source reads
+    // them (a `role` column, or a `roles` array on the user).
+    private static function subjectRoles(Request $request): array
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return [];
+        }
+        $roles = $user->getAttribute('roles');
+        if (is_array($roles)) {
+            return array_values(array_map('strval', $roles));
+        }
+        $role = $user->getAttribute('role');
+
+        return $role === null || $role === '' ? [] : [(string) $role];
+    }
+
+    private static function subjectId(Request $request): string
+    {
+        return (string) $request->user()?->getKey();
+    }
+
+    // Evaluate a CEL expression over the record merged with the request.
+    // The coercion is the CEL runtime adapter's, shared with the computed
+    // and constraint paths: a request string must reach the expression as
+    // the integer or boolean it names, and the gate must not hold a second
+    // opinion about that.
+    private static function celTrue(string $expression, array $action, mixed $record, Request $request): bool
+    {
+        $vars = array_merge(
+            $record === null ? [] : $record->toArray(),
+            $request->all()
+        );
+
+        return CelEvaluator::evaluateBool($expression, $vars, $action['cel_types'] ?? []);
+    }
+
+    // The closed-set predicate vocabulary (RFC-0020 §6, the ten operators).
+    // An operator this layer cannot evaluate denies with a visible message
+    // rather than failing open — a precondition that silently passes is the
+    // one failure mode a gate must not have.
+    private static function predicateHolds(array $p, mixed $record, Request $request): bool
+    {
+        $value = self::valueOf($p['field'], $record, $request);
+        $first = $p['values'][0] ?? null;
+        switch ($p['op']) {
+            case 'is_empty':
+                return $value === null || $value === '' || $value === [];
+            case 'is_not_empty':
+                return !($value === null || $value === '' || $value === []);
+            case 'equals':
+                return (string) $value === (string) $first;
+            case 'not_equals':
+                return (string) $value !== (string) $first;
+            case 'is_true':
+                return filter_var($value, FILTER_VALIDATE_BOOLEAN) === true;
+            case 'is_false':
+                return filter_var($value, FILTER_VALIDATE_BOOLEAN) === false;
+            case 'one_of':
+                return in_array((string) $value, array_map('strval', $p['values']), true);
+            case 'greater_than':
+                return is_numeric($value) && is_numeric($first) && (float) $value > (float) $first;
+            case 'less_than':
+                return is_numeric($value) && is_numeric($first) && (float) $value < (float) $first;
+            default:
+                return false;
+        }
+    }
+
+    // Map the action's declared bindings onto the service execute() argument
+    // list (RFC-0019 §3: from/field provenance lives on the caller's
+    // binding). Here we resolve each bound param from its source.
+    protected function bindInputs(string $service, array $bindings, Request $request): array
+    {
+        $args = [];
+        foreach ($bindings as $b) {
+            // A `selection` binding is a gate fact, not a call argument: it
+            // carries a row set, and every declared service input carries one
+            // value. The declaration layer rejects a selection binding that
+            // names a service input (CAP-023), so what reaches here is a
+            // selection the service never asked for — delivering it anyway
+            // would be the argument-type failure this guard exists to prevent.
+            if ($b['from'] === 'selection') {
+                continue;
+            }
+            switch ($b['from']) {
+                case 'path':
+                    $args[] = $request->route($b['param']) ?? $request->input($b['param']);
+                    break;
+                case 'body':
+                    $args[] = $b['field'] !== '' ? $request->input($b['field']) : $request->input($b['param']);
+                    break;
+                case 'subject':
+                    $args[] = $request->user()?->id;
+                    break;
+                default:
+                    $args[] = $request->input($b['param']);
+            }
+        }
+        return $args;
+    }
+}

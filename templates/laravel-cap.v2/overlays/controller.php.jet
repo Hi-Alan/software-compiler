@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
+{{- if .Controller.Lifecycle || .Controller.HasUpdate || .Controller.HasDelete }}
+use Illuminate\Http\Exceptions\HttpResponseException;
+{{- end }}
 {{- if .Controller.HasList }}
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -105,6 +108,23 @@ class {{ .Controller.Name }} extends Controller
                 ->whereKey(${{ .Controller.Parameter }}->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+            // The Canonical Action Contract's six-ring gate (RFC-0020 §11)
+            // is the single authority over this action: the same registry
+            // the unified ActionController serves, handed the row this
+            // method already locked. A denial is a structured runtime code
+            // (403 authorization_denied / 422 case_not_allowed /
+            // precondition_failed / guard_failed), never a bare abort.
+            $denial = \App\Http\Controllers\Generated\ActionController::gate(
+                '{{ .Model.Name }}.' . $action,
+                request(),
+                $locked
+            );
+            if ($denial !== null) {
+                throw new HttpResponseException(response()->json(
+                    ['code' => $denial['code'], 'message' => $denial['message']],
+                    $denial['http']
+                ));
+            }
 {{- if .Controller.HasPermissions }}
             $this->authorizeRecord($locked, $action);
 {{- end }}

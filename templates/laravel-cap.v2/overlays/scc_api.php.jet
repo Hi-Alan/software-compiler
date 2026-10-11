@@ -35,3 +35,16 @@ Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/transitions/{{ "{" }
 Route::post('{{ .Path }}/{{ "{" }}{{ .Parameter }}{{ "}" }}/derive/{{ "{" }}action{{ "}" }}', [{{ .Controller }}::class, 'derive']);
 {{- end }}
 {{- end }}
+
+{{- if .ActionGates }}
+use App\Http\Controllers\Generated\ActionController;
+{{- range .ActionGates }}
+{{- if .Kind == "command" }}
+// The unified action endpoint resolves its action from the route's default
+// (the path is the contract's own naming, not an author-chosen override).
+Route::{{ .Method | lower }}('{{ .RoutePath }}', [ActionController::class, 'run'])
+    ->defaults('actionId', '{{ .Key }}')
+    ->name('action.{{ .Entity }}.{{ .Name }}');
+{{- end }}
+{{- end }}
+{{- end }}

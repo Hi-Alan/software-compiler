@@ -45,6 +45,27 @@ final class CelEvaluator
     }
 
     /**
+     * Evaluate a predicate expression and report whether it holds.
+     *
+     * The action gate's CEL rings (RFC-0020 §11) need a verdict, not a
+     * thrown validation error: a guard that does not hold is one ring's
+     * denial among several, each with its own stable code. The coercion is
+     * this class's, so the gate and the computed/constraint paths cannot
+     * disagree about what a request string means to an expression.
+     *
+     * @param  array<string, mixed>  $variables  field name => value
+     * @param  array<string, string>  $types     field name => scalar type
+     */
+    public static function evaluateBool(string $expression, array $variables, array $types): bool
+    {
+        if ($expression === '') {
+            return true;
+        }
+
+        return Cel\evaluate($expression, self::coerceVars($variables, $types))->getRawValue() === true;
+    }
+
+    /**
      * @param  array<string, mixed>  $variables
      * @param  array<string, string>  $types
      * @return array<string, mixed>
