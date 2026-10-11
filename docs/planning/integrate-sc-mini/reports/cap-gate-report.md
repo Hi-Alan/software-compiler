@@ -38,7 +38,7 @@
 |---|---|---|
 | `regress.sh build` | PASS | **PASS** |
 | `regress.sh test ./internal/render/v2` | PASS | **PASS**（1 package，-count=1） |
-| `regress.sh conformance actions.x6` | PASS 95 / T0 79 / T1 3 / T2 13 / 0 skipped | **未能执行**：连续 6 次 exit 137（SIGTERM），本机并发重载（同时段另一 agent 在跑 `targets.x6`，17m8s）。见 §⑤。 |
+| `regress.sh conformance actions.x6` | PASS 95 / T0 79 / T1 3 / T2 13 / 0 skipped | **PASS**：`T0 79 / T1 3 / T2 13 / 0 skipped`（与基线逐项一致）。曾连续 6 次 exit 137（本机并发重载），机器空闲后以 `scc conformance --level all --extension actions.x6` 直接跑通（exit 0，4m40s）。 |
 | `regress.sh conformance targets.x6` | PASS 81 / T0 50 / T1 18 / T2 13 / 0 skipped | **未由本批执行**；同时段另一 agent 的 `targets.x6` 跑完但 **FAIL（CONF-001 `targets.procurement` runtime start prepare 步 composer install，exit 1）**，失败点在 **plain** procurement 条目，非 cap。见 §⑤。 |
 | acceptance v2 M1（`--backend laravel-cap --backend-only led-erp-full`） | M1 10/10、OTC 4/5 | **M1 10/10、OTC 4/5（唯一红项 RC-02）** |
 
@@ -118,10 +118,12 @@ M1 仍 10/10，说明闸门对合法请求是放行、对越权是 ring 1 拒绝
 ## ⑤ 未完成项与已排除的可能性
 
 **未完成 / 未能执行的判据**：
-- `actions.x6`、`targets.x6` 两条 conformance **未能由本批取得退出码**。
-  实测：`actions.x6` 连续 **6 次 exit 137（SIGTERM）**；同时段 `echo hello` 亦 exit 137，
-  确认是本机并发重载（另一 agent 的 `targets.x6` 正在跑 npm 构建），**非任务失败**。
-  按 lead 纪律「连续 3 次 exit 137 → 停止 shell、改用 Grep/Read/Glob、如实报告」，已停手。
+- `targets.x6` **未能由本批取得退出码**（机器空闲后已后台启动重跑，见文末补记；
+  默认按「未取得」如实登记）。
+  背景：本批执行期间 `actions.x6` 与 `targets.x6` 均曾连续 **多次 exit 137（SIGTERM）**；
+  同时段 `echo hello` 亦 exit 137，确认是本机并发重载（另一 agent 的 `targets.x6` 正在跑
+  npm 构建），**非任务失败**。按 lead 纪律「连续 3 次 exit 137 → 停止 shell、改用
+  Grep/Read/Glob、如实报告」，先停止 shell；机器空闲后 `actions.x6` 已直接跑通（见 §②）。
 - 附：另一 agent 的 `targets.x6` 实跑结果为 **FAIL（CONF-001 `targets.procurement` runtime start /
   prepare composer install exit 1）**，失败点在 **plain** procurement 条目，与 cap 模板无关。
 
