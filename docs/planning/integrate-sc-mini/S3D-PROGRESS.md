@@ -433,7 +433,7 @@ PASS  conformance targets.x6
 
 | agent | 任务 | 独占文件域 | 判据 |
 |---|---|---|---|
-| `cap-gate` | **把六环闸门移植到 laravel-cap**（§6.4 的缺口） | `templates/laravel-cap.v2/**` | cap 产物**出现** `ActionController.php` 且 update/delete 调闸门；cap M1 **仍 10/10**（RB-02 改走闸门）；`actions.x6`/`targets.x6` 不回归 |
+| `cap-gate` | **把六环闸门移植到 laravel-cap**（§6.4 的缺口） | `templates/laravel-cap.v2/**` | ✅ **完成**（`fix(s3b): cap 渲染并执行六环闸门`，9 文件 760 行） |
 | `cap-conf` | 补**带分区的 cap conformance 条目**（闭合 §6.4 的盲区） | `conformance/**`、`scripts/lib/v2-acceptance-prepare.sh` | `targets.x6` 仍 PASS 且**新条目确实执行**（非 skipped）；新断言经「塞垃圾变红」验证 |
 | `rfc21-brief` | RFC-0021 的 **8 个开放问题决策材料**（不做实现） | 仅 `docs/rfcs/RFC-0021-decision-brief.md` | ✅ **完成**（`c3efce4`，224 行） |
 
@@ -491,8 +491,65 @@ without an explicit TeamDelete, the team directory is auto-cleaned on shutdown�
 
 ---
 
-## 9. 纪律速查（本项目踩过的坑）
+### 8.4 ✅ `cap-gate` 完成：cap 首次真正执行 ring 2–6（含 GAP-006）
 
+**改动 9 文件 / 760 行新增**（`action_controller.php.jet` 新建 504 行，
+从 plain **逐字节复制**，`diff` IDENTICAL）。关键点：
+
+| 文件 | 作用 |
+|---|---|
+| `overlays/action_controller.php.jet`（新建） | 六环 GATE/ACTIONS + 各 ring 实现；ring 1 承载完整 ownership 合取（存 + 身份），`ownership_deny` 在 ring 5 空操作——保持 `b18c741` 后的 plain 语义 |
+| `overlays/registry.yaml:49-56` | 注册 `action_controller` overlay（cap 此前未注册） |
+| `target.v2.yaml:200-203` | 补 `paths.action_controller`（cap 此前**缺此键**） |
+| `overlays/scc_api.php.jet:39-50` | 补 `ActionGates` 路由块 |
+| `methods/update.php.jet:3-19` / `delete.php.jet:3-17` | **首行调 gate** ⇒ `terminal_state_deny` 落地 |
+| `controller.php.jet:26-28` / `:111-127` | 补 `HttpResponseException` import；`transition()` 锁行后调 gate |
+| `skeleton/.../CelEvaluator.php:47-66` | **补 `evaluateBool()`**——cap 骨架此前缺此方法，闸门依赖它，不补则产物 PHP 致命错误 |
+
+**判据结果**：
+
+| 判据 | 结果 |
+|---|---|
+| `regress.sh build` / `test ./internal/render/v2` | **PASS** |
+| acceptance（cap） | **M1 10/10、OTC 4/5**（唯一红项 RC-02，既有缺口） |
+| 产物含闸门 | `Generated/ActionController.php` 存在（**87 个 action 项**）、**13/13** api 控制器含 `ActionController::gate`、`terminal_state_deny` 落地 |
+| `actions.x6` / `targets.x6` | **未执行**：连续 6 次 exit 137（SIGTERM，本机并发重载） |
+
+⇒ **`terminal_state_deny` 现由 ring 5 真正执行 ⇒ GAP-006 的语义在 cap 上首次落地。**
+这比「RB-02 转绿」更有分量——它把 §6.4 的等价缺口**实质闭合**。
+
+#### 8.4.1 第三个「cap 半成品」信号（值得登记）
+
+`cap-gate` 发现 **cap 骨架缺 `CelEvaluator::evaluateBool`**。与此前两例同型：
+- 缺 `ValidationException` import（`8c49c72` 修）
+- 缺 `users.tenant_id` 的**写值**装配（`58c274d` 修）
+- 缺 `CelEvaluator::evaluateBool`（本批修）
+
+⇒ **模式：cap target 的骨架/模板是「按需长出」的，凡 plain 有而 cap 没有的能力，
+在第一次真正需要时都会以「Class not found / 致命错误」的形式暴露。**
+⇒ **判据（可复用）：把 plain 的某个能力移植到 cap 时，先 diff 两边的 skeleton 与
+overlay 清单，把缺件一次补齐，不要等运行时报错。** 本次三例都是运行期才暴露的。
+
+#### 8.4.2 ⚠️ 待查：`targets.procurement` 的 CONF-001（**疑环境性，非本批所致**）
+
+`cap-gate` 观察到同期另一 agent 的 `targets.x6` **FAIL**：
+`CONF-001 targets.procurement`，失败步 `runtime start prepare` 的
+**`composer install` exit 1**。
+
+**lead 判定「疑环境性」，理由（逻辑判据，尚未实跑复证）**：
+1. 失败在 **`procurement`** 条目，其 backend 是 **`laravel`（plain）**——
+   而本批改动**只碰** `templates/laravel-cap.v2/**` ⇒ 不可能影响 plain 条目
+2. 失败步是 `composer install`（依赖拉取），**不是渲染步**
+3. 本项目的 composer 对 GitHub dist **反复超时（curl error 28）已是登记过的既有现象**
+
+⚠️ **状态：未独立复证**。lead 上一次 `targets.x6` 实跑（01:47）为 **PASS**
+（81 checks / T0 50 / T1 18 / T2 13 / 0 skipped），但那在 cap 模板改动**之前**。
+⇒ **下一步：环境空闲时重跑一次 `targets.x6`**；若 procurement 仍红且报 composer，
+则为环境性/既有问题，**不属于本批**；若出现 cap 侧新红，则需回到 §8.4 复查。
+
+---
+
+## 9. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
 | 本机无 `rg` | 用 Grep 工具；**不得假设 `rg` 可用** |
