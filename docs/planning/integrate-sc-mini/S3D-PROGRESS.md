@@ -309,9 +309,41 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 
 | agent | 任务 | 独占文件域 | 状态 |
 |---|---|---|---|
-| `rb-ring` | RFC-0020 **方案 A** 落地（ownership 身份半边 → ring 1，越权回 403） | `internal/render/v2/actiongate.go`、`templates/laravel{,‑cap}.v2/overlays/action_controller.php.jet`、`conformance/extensions/actions.x6/**` | 🔄 |
-| `cap-tenant` | cap 宿主装配（users 加 `tenant_id` + 方言给主体装配租户） | `scripts/lib/v2-acceptance-migrations/**`、`shared/acceptance/CompilerDialect.php` | 🔄 |
+| `rb-ring` | RFC-0020 **方案 A** 落地（ownership 身份半边 → ring 1，越权回 403） | `internal/render/v2/actiongate.go`、`templates/laravel{,‑cap}.v2/overlays/action_controller.php.jet`、`conformance/extensions/actions.x6/**` | ✅ **完成**（`b18c741`）——**M1 9/10 → 10/10，RB-02 转绿（403）** |
+| `cap-tenant` | cap 宿主装配（方言给主体装配租户） | `scripts/lib/v2-acceptance-migrations/**`、`shared/acceptance/CompilerDialect.php` | ✅ **完成**（`58c274d`）——cap 上 M1 **0/10 → 10/10**、OTC 0/5 → 4/5 |
 | `rc02-rfc` | RFC-0021 草案（声明式累计 effect） | 仅 `docs/rfcs/RFC-0021-accumulating-effect.md` | ✅ **完成**（`afcf933`，332 行）；8 个开放问题待 owner 裁决 |
+
+### 6.1 lead 独立复核的结果（2026-10-11 00:1x）
+
+**两轨现状（lead 自己跑的 plain 回归，非采信 agent 自报）**：
+
+| 轨道 | M1 | OTC |
+|---|---|---|
+| plain laravel | **10/10**（`PASS AcceptanceM1Test`） | 4/5（仅 RC-02） |
+| laravel-cap | **10/10** | 4/5（仅 RC-02） |
+
+⇒ **原 4 项回归已闭合 3 项**（SR-01/SR-02/DF-02/RB-02 → 全绿），**只剩 RC-02**
+（需 RFC-0021 落地，属新语言能力）。
+
+**三个 agent 的提交均干净**（`git show --stat` 逐个核过：各只含自己的文件）
+⇒ 无人用 `git add -A`。
+
+#### 6.1.1 ⚠️ lead 自身的 git 疏忽（须记入纪律）
+
+`rb-ring` 报「`git mv` 被 rc02-rfc 的提交带走」——**归因错了**。
+实查 `d00740e`：author=Alan、subject=「docs(s3d): rc02-rfc 批次完成」，
+**那是我（lead）的提交**，它同时带走了 rb-ring 已 staged 的 `git mv`。
+
+**根因（新，比「禁止 `--amend`」更普遍）**：普通 `git commit`（不带 pathspec）
+提交的是**整个索引**。并行 agent 用 `git mv` / `git add` 预暂存后，
+lead 只要 `git add <自己的文件> && git commit`，**就会连他人的预暂存一起提交**。
+
+⇒ **纪律（并行场景）**：提交前**必须**看 `git status --short` 的**暂存列**，
+确认只有自己的文件；或直接用 `git commit -- <paths>`。
+本项目已有「禁止 `-A`」「禁止 `--amend`」两条，**本条是第三条**。
+
+⚠️ 净结果无损（rename 与内容最终都在库里，只是落在两个提交里），
+但它让 rb-ring 产生了一个错误归因——**正确的记账比「等价」更重要**，否则下一个人会去查错的方向。
 
 ### 6.1 判据（各批的验收锚点）
 
