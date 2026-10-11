@@ -54,31 +54,73 @@ trait RunnerEngine
         $this->specPath = $yamlPath;
     }
 
+    /**
+     * Run EVERY scenario, then judge.
+     *
+     * The engine used to `throw` on the first failing scenario, which made
+     * two things true at once: the remaining scenarios never executed, and
+     * the SPEC_REPORT file was never written (it is written after the loop).
+     * A caller then read "N/M passed" off the scenario count and counted the
+     * unexecuted ones as passes — a FAIL-FAST runner turns "not run" into
+     * "run and green", which overstates equivalence in exactly the direction
+     * that matters at a cutover gate.
+     *
+     * So: collect every scenario's real outcome first, persist the report
+     * (including the summary), and only then fail. The test still goes red
+     * when any scenario failed — the verdict is unchanged, only the
+     * denominator becomes true.
+     */
     protected function specRunAll(): void
     {
         $spec = $this->specParse($this->specPath);
         $this->assertIsArray($spec, 'spec parse failed: '.$this->specPath);
         $rows = [];
+        $failed = [];
         foreach ($spec['scenarios'] as $scenario) {
             $startedAt = hrtime(true);
-            $status = 'pass';
             try {
                 $this->specRunScenario($scenario);
+                $rows[] = $this->specReportRow($scenario, 'pass', $startedAt, '');
             } catch (\Throwable $e) {
-                $status = 'fail';
-                $rows[] = $this->specReportRow($scenario, $status, $startedAt, $e->getMessage());
-                throw $e;
+                $rows[] = $this->specReportRow($scenario, 'fail', $startedAt, $e->getMessage());
+                $failed[] = $scenario['id'];
             }
-            $rows[] = $this->specReportRow($scenario, $status, $startedAt, '');
         }
+
+        $summary = [
+            'total' => count($rows),
+            'executed' => count($rows),
+            'passed' => count($rows) - count($failed),
+            'failed' => count($failed),
+            'failed_ids' => $failed,
+        ];
+        $this->specWriteReport($rows, $summary);
+
+        if ($failed !== []) {
+            $this->fail(
+                'spec '.$this->specPath."\n"
+                ."  {$summary['passed']}/{$summary['total']} passed, {$summary['failed']} failed\n"
+                .'  failed: '.implode(', ', $failed)
+            );
+        }
+    }
+
+    /**
+     * Persist the per-scenario report. Written on the failing path too — a
+     * gate that only leaves evidence when it is green cannot be audited.
+     */
+    protected function specWriteReport(array $rows, array $summary): void
+    {
         $reportPath = getenv('SPEC_REPORT');
-        if ($reportPath !== false && $reportPath !== '') {
-            file_put_contents($reportPath, json_encode([
-                'version' => 1,
-                'generated_at' => date('c'),
-                'scenarios' => $rows,
-            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES).PHP_EOL);
+        if ($reportPath === false || $reportPath === '') {
+            return;
         }
+        file_put_contents($reportPath, json_encode([
+            'version' => 2,
+            'generated_at' => date('c'),
+            'summary' => $summary,
+            'scenarios' => $rows,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES).PHP_EOL);
     }
 
     /**

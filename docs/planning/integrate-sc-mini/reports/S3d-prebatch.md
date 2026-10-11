@@ -162,7 +162,7 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
 | T12a 四套 target 必需 T1/T2 实际执行 | ✅ 四套全覆盖：laravel（3 条目）、vue-tdesign（crm.typecheck_and_build）、laravel-cap（crm-cap.build_and_routes + service_contracts）、vue-cap（crm-cap.typecheck_and_build） |
 | skipped 为零 | ✅ targets.x6 最终复跑 T0 50 / T1 12 / T2 13，0 skipped，exit 0 |
 | 已交付新增能力不回归 | ✅ reporting.x6 77/0、service.x6 66/0、wire.x6 51/0、T0 50/0、go test 全量绿 |
-| 原 PHP acceptance 全部实际执行 | ⚠️ **部分**：M1 8/10 + OTC 4/5（125 条断言实际执行）；SR-01/SR-02 失败 = search/filter/sort 多字段查询缺口（T12a 发现 6，归 S3b 模板批/S5）；RC-02 失败 = received_cents 累加（发现 7，归 S5/S5b）。两缺口已登记且有归属，owner 需裁决是否作为 S3d 的阻断项（README 切换规则原文「原 PHP acceptance 全部实际执行且 skipped 为零」——严格字面下这两项仍挡在 S3d 前） |
+| 原 PHP acceptance 全部实际执行 | 🔴 **不满足（2026-10-10 18:2x 实测更正，取代原「M1 8/10 + OTC 4/5、125 条断言实际执行」记录）**。真实形态：M1 **7/10 通过、3 失败**（RB-02/SR-01/SR-02）；OTC **3/5 通过、2 失败**（RC-02/DF-02）。双轨对照后确认 **5 项为 v2 回归**（v1 全绿）。证据：`reports/evidence/v{1,2}-led-erp-{m1,otc}.spec-report.json` |
 | S3a 收尾实现批 | ✅ 本批交付（探针/拆分/KERN-017/锁定） |
 | T12a 映射「未迁移」项 | ✅ 清零（终表 §5） |
 | 切换前保存 SHA 与 v1/v2 快照、改名删除后逐字节一致 | ⏳ 属 S3d 任务本体动作 |
@@ -170,6 +170,45 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
 ### 6.2 仍挡在 S3d 前的事项（owner 裁决点）
 
 1. **v1 能力缺口的阻断判定**：SR-01/SR-02（多字段 keywords 与 filter/sort）与 RC-02（received_cents 累加）在原 PHP acceptance 上失败。属已登记缺口（S3b 模板批/S5/S5b），非本批引入。owner 须裁决：按切换规则严格字面等待闭合，还是接受登记缺口先行切换（v1 侧这些行为仍可用，双管线并存）。
+
+   > **🔴 2026-10-10 18:2x 实质更正（本条以下内容取代上段）**
+   >
+   > 原记录「M1 8/10 + OTC 4/5、125 条断言实际执行」**不成立**，成因有二：
+   > ① `shared/acceptance/RunnerEngine.php` 的 `specRunAll` 在**首个失败场景即 `throw $e`**，
+   > 后续场景从未执行；且 `SPEC_REPORT` 写在循环**之后**，失败时根本不生成报告文件
+   > ——即「拿不到分母」是机制性的，不是记录疏忽。
+   > ② 汇总数字把**从未执行的场景计入了分子**。
+   >
+   > **更正后的真实数字（容器内实跑，`scc-acceptance-php:8.4`，`--pull=never`）**：
+   >
+   > | spec | 通过 | 失败 | 失败场景 |
+   > |---|---|---|---|
+   > | M1 | **7/10** | 3 | RB-02、SR-01、SR-02 |
+   > | OTC | **3/5** | 2 | RC-02、DF-02 |
+   >
+   > **双轨对照（v1 baseline 同 spec 实跑）—— 5 项为 v2 回归，非 2 项**：
+   >
+   > | 场景 | v1 | v2 | 判定 | 失败断言（实测 detail） |
+   > |---|---|---|---|---|
+   > | RB-02 | pass | **fail** | 🔴 v2 回归 | `hack` 期望 403 实得 **422**（授权判定被校验遮蔽） |
+   > | SR-01 | pass | **fail** | 🔴 v2 回归 | `k1` 不应含 $p2 实含 —— search 未生效 |
+   > | SR-02 | pass | **fail** | 🔴 v2 回归 | `f1` 不应含 $p2 实含 —— filter/sort 未生效 |
+   > | RC-02 | pass | **fail** | 🔴 v2 回归 | `received_cents` 期望 3000 实得 **NULL** |
+   > | DF-02 | pass | **fail** | 🔴 v2 回归 | `derive.partner_id` 期望 5 实得 **NULL** |
+   > | RB-03 | **fail** | pass | ✅ v2 修好了 v1 的失败 | v1 `list_all` 不含 $ob（manager 数据范围缺陷） |
+   > | 其余 9 项 | pass | pass | 两轨同态 | — |
+   >
+   > ⚠️ **DF-02 与 RB-02 是本次新发现的回归，原表从未登记**。
+   > 证据：`reports/evidence/v2-led-erp-{m1,otc}.spec-report.json`、`v1-*`（含逐场景 detail）。
+   >
+   > ⚠️ 「125 条断言」这个数字**无处可溯**：yaml 实测断言总数 m1=19、otc=7（全跑完也只 26 条），
+   > 而 `php artisan test` 报的是 PHPUnit assertion 计数（含框架内部断言），与业务断言不是同一口径。
+   >
+   > ⚠️ SR-01/SR-02 的根因应升级表述：**L4契约已声明 `filter/sort/sort_dir`**
+   > （`internal/compile/testdata/v2ir/led-erp/data.projection.yaml:27-33`），
+   > 但 `templates/laravel.v2/overlays/methods/list.php.jet:1-13` 只渲染单字段 `search`
+   > +硬编码 `orderByDesc('id')`，**零 filter、零 sort** ⇒ **契约声明了、模板没实现**，
+   > 不是「未声明的新增能力」。
 2. **ownership:required-owner-decision 的 merge 丢字段**（S3a-5 §3）：修复需动共享 CapIR 产物与 v1 golden，需独立前半段修复批批准。当前以显式 pending 呈现，不静默。
 3. **KERN-015/016 号位 drift**（code-mapping §4.2 两行映射指向未注册号位；实测 reference target 校验发 KERN-003）：是否回填注册或修正映射行，待裁决。
 4. **Z01–Z13 专题**：全部保持 pending + 探针锁定，不因本批扩大实现范围。
@@ -184,6 +223,8 @@ S3a-5 §3 转入项核对（全部已有落点，无需新代码）：`lifecycle
 | 呈现形状断言（v1 前端 grep 残余语义） | S6a（PS/DP 完整呈现消费批） |
 | SR-01/SR-02（多字段查询面） | S3b 模板批收尾 / S5 |
 | RC-02（received_cents 累加） | S5/S5b（声明式累计 effect） |
+| **RB-02（403→422，授权被校验遮蔽）** | **新增登记，待归属**（疑似 S5b action 六环 / S3b 校验顺序） |
+| **DF-02（derive 丢失 partner_id）** | **新增登记，待归属**（疑似 S3b document-flow 派生模板 / S5b） |
 | KERN-017 触发面扩展（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递等参数级候选） | 探针锁定下按需扩展，不预留死号 |
 | `validateFileTypes` 死代码（attachment.go：定义未调用） | Z12 文件专题时接线（file_types 的 MIME 形状校验），当前以 PAT-ATT 族校验 storage_backend/size 为界 |
 | ownership merge 丢 RequiredOwner/OwnershipTarget | 独立前半段修复批（owner 裁决） |
