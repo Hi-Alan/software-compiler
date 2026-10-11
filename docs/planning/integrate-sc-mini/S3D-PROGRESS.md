@@ -511,9 +511,14 @@ without an explicit TeamDelete, the team directory is auto-cleaned on shutdown�
 | 判据 | 结果 |
 |---|---|
 | `regress.sh build` / `test ./internal/render/v2` | **PASS** |
+| `actions.x6` | **PASS** 95 / T0 79 / T1 3 / T2 13 / **0 skipped**（机器空闲后以 `scc conformance --level all --extension actions.x6` 跑通，exit 0，4m40s） |
+| `targets.x6` | **PASS** 84 / T0 50 / T1 20 / T2 14 / **0 skipped**（由 `cap-conf` 在**含本批提交 `3c5fbc9`** 的树上实跑）⇒ `crm-cap` 与新增 `led-erp-full-cap` 在**闸门启用后**均绿 |
 | acceptance（cap） | **M1 10/10、OTC 4/5**（唯一红项 RC-02，既有缺口） |
 | 产物含闸门 | `Generated/ActionController.php` 存在（**87 个 action 项**）、**13/13** api 控制器含 `ActionController::gate`、`terminal_state_deny` 落地 |
-| `actions.x6` / `targets.x6` | **未执行**：连续 6 次 exit 137（SIGTERM，本机并发重载） |
+
+⇒ **四条判据全部达成**（此前 `actions.x6`/`targets.x6` 因本机 SIGTERM 未取得，机器恢复后补齐）。
+提交：代码 `3c5fbc9`（9 文件，由 lead 代为提交）+ 报告补记 `c15e3b7`。
+⚠️ 期间 `exit 137` 反复出现、`echo hello` 亦挂 ⇒ 再次确认是**环境**而非任务失败。
 
 ⇒ **`terminal_state_deny` 现由 ring 5 真正执行 ⇒ GAP-006 的语义在 cap 上首次落地。**
 这比「RB-02 转绿」更有分量——它把 §6.4 的等价缺口**实质闭合**。
