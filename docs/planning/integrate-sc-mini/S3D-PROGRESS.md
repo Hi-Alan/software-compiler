@@ -311,7 +311,7 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 |---|---|---|---|
 | `rb-ring` | RFC-0020 **方案 A** 落地（ownership 身份半边 → ring 1，越权回 403） | `internal/render/v2/actiongate.go`、`templates/laravel{,‑cap}.v2/overlays/action_controller.php.jet`、`conformance/extensions/actions.x6/**` | 🔄 |
 | `cap-tenant` | cap 宿主装配（users 加 `tenant_id` + 方言给主体装配租户） | `scripts/lib/v2-acceptance-migrations/**`、`shared/acceptance/CompilerDialect.php` | 🔄 |
-| `rc02-rfc` | RFC-0021 草案（声明式累计 effect） | 仅 `docs/rfcs/RFC-0021-accumulating-effect.md` | 🔄 |
+| `rc02-rfc` | RFC-0021 草案（声明式累计 effect） | 仅 `docs/rfcs/RFC-0021-accumulating-effect.md` | ✅ **完成**（`afcf933`，332 行）；8 个开放问题待 owner 裁决 |
 
 ### 6.1 判据（各批的验收锚点）
 
