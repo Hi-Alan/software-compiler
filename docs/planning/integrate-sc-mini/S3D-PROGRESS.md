@@ -435,7 +435,38 @@ PASS  conformance targets.x6
 |---|---|---|---|
 | `cap-gate` | **把六环闸门移植到 laravel-cap**（§6.4 的缺口） | `templates/laravel-cap.v2/**` | cap 产物**出现** `ActionController.php` 且 update/delete 调闸门；cap M1 **仍 10/10**（RB-02 改走闸门）；`actions.x6`/`targets.x6` 不回归 |
 | `cap-conf` | 补**带分区的 cap conformance 条目**（闭合 §6.4 的盲区） | `conformance/**`、`scripts/lib/v2-acceptance-prepare.sh` | `targets.x6` 仍 PASS 且**新条目确实执行**（非 skipped）；新断言经「塞垃圾变红」验证 |
-| `rfc21-brief` | RFC-0021 的 **8 个开放问题决策材料**（不做实现） | 仅 `docs/rfcs/RFC-0021-decision-brief.md` | 8 问各给「事实/选项/影响/建议」，附**最小可裁决集** |
+| `rfc21-brief` | RFC-0021 的 **8 个开放问题决策材料**（不做实现） | 仅 `docs/rfcs/RFC-0021-decision-brief.md` | ✅ **完成**（`c3efce4`，224 行） |
+
+### 8.3 ✅ `rfc21-brief` 的成果：8 问压到 **2 项最小裁决集**
+
+它给出一个锐利的归约，owner 只需做两个决定：
+
+| 分类 | 问题 | 依据 |
+|---|---|---|
+| **真阻塞（无条件）** | **Q8 跨租户安全** | 见下，安全项不可默认放过 |
+| **真阻塞（有安全默认）** | Q1 命令宿主 | RFC 已给安全默认「本轮只开 transition」，点头即可开工 |
+| **条件阻塞（自动消解）** | Q2 重放保护 | **仅当 Q1 开放 command 才阻塞**——只开 transition 时，状态机的 `case_allowed` 天然提供重放保护 |
+| 不阻碍开工 | Q3/Q4/Q5/Q6/Q7 | 各有安全默认，随实现批确认 |
+
+⇒ **最小可裁决集 = 定 Q8 + 确认 Q1 默认**。Q2 随之消解。
+
+#### 8.3.1 🔴 Q8 是一个**确凿的跨租户写漏洞**（不只是「待查证的设计问题」）
+
+`rfc21-brief` 把它查实了，证据（lead 已核对其引用路径）：
+
+| 事实 | 位置 |
+|---|---|
+| v1 参照实现的增量**按主键且无租户过滤** | `templates/laravel-cap/overlays/controller.php.jet:132-138`：`whereKey(...)->increment(...)` |
+| v2 的 `scopePartition` **只被读路径调用** | `templates/laravel-cap.v2/overlays/controller.php.jet:62-70` 定义，`:80` 的 `scopeRead` 调用；`transition()`（`:100-124`）**不施加** |
+| **plain laravel.v2 根本没有分区校验** | 其 `controller.php.jet` **无** `scopePartition`，`Partition` 字段**零引用** |
+| 引用创建**不校验同租户** | `constraints/exists.rule.jet:1` 的 `exists:table,column` 只校验行存在 |
+
+⇒ **越权写路径**：租户 A 用户构造 `receipt{ sales_order: <租户 B 的订单 id> }`
+→ `exists` 通过 → `complete` → accumulate 按主键命中**租户 B 的订单**
+→ **改写别的租户的金额字段**。这是跨租户**写**，不是只读泄漏。
+
+⚠️ **附带登记一个独立缺口**（它的观察）：**「引用字段跨租户校验缺失」本身就不止影响
+accumulate**——当前 create 即可引用他租户的行。属独立批次，**不要塞进 RFC-0021**。
 
 ### 8.1 两处刻意的边界设计
 
