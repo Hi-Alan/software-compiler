@@ -762,6 +762,25 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 
 ---
 
+#### 10.5.3 已派 `gap006-impl` 落地验收条（阻断已解除）
+
+`gap006-scen` 当时停手的唯一原因是：`examples/led-erp-full/business.ir.yaml`
+属 `rc02-impl` 独占且它正在写。**`rc02-impl` 已落地（`92fce5c`）⇒ 阻断解除**，
+按既定定案（走 A）派发 `gap006-impl`：
+
+| 步 | 内容 |
+|---|---|
+| 1 | 给 `led-erp-full` 的 Quotation lifecycle 加一行 `terminal: [cancelled]` |
+| 2 | 加 cap 侧终态拒绝 T2 场景（复刻 plain 的 `510_ring5_guard_failed_terminal.yaml`） |
+
+**判据**：`targets.x6` 仍 PASS 且 **T2 计数增加**；**反向证有牙**（期望值反转 → 红）；
+**两轨 acceptance 仍 `5 通过, 0 失败`**（加 terminal 声明会改样例语义——取消后的报价单
+不可改/不可删 ⇒ 必须复查 acceptance，且若转红要判「揭示 vs 回归」）。
+
+⚠️ 已把「**不要为了绿灯删掉 terminal 声明**」写进 prompt——这是本类任务最容易走偏的地方。
+
+---
+
 ## 11. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
