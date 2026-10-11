@@ -736,7 +736,7 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 | acceptance **plain** | **`5 通过, 0 失败, 0 skipped`** · `Tests: 4 passed (181 assertions)` · **EXIT=0** · 结论行「**全部实际执行且通过**」 |
 | acceptance **cap** | **`5 通过, 0 失败, 0 skipped`** · 同上 · **EXIT=0** |
 | `targets.x6` | 84 / T0 50 / T1 20 / T2 14 / **0 skipped**（`conformance.log` mtime 07:31 = 其改动**之后**的运行） |
-| `actions.x6` | 计 99（基线 95 + 新增 4 例）——见下 |
+| `actions.x6` | **PASS 99 / T0 83 / T1 3 / T2 13 / 0 skipped**（lead 独立实跑）——基线 95/79/3/13 + 新增 4 例 |
 | Q8 分区 scope | **产物层已核**：`ActionController.php:1503` registry 带 `partition_column`/`host_partition_column`；`:2029-2034` 用宿主行分区列取 tenant，**两锚都不可得则 `whereRaw('1 = 0')` 拒绝（fail-closed，绝不放宽）** |
 | Q1 编译期校验 | **负例已核**：`internal/bir/actions_test.go:226` `TestAccumulateEffectNegatives` 的「CAP-006 accumulate on a declared command」；`actions.x6/manifest.yaml:365` `act.cap006_accumulate_on_command` |
 | 两套 `action_controller.php.jet` | **仍 IDENTICAL**（lead 实 diff）⇒ §10.4.1 记的传递覆盖边界**仍成立** |
