@@ -725,6 +725,43 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 
 ---
 
+### 10.5 🎉 `rc02-impl` 完成：**RC-02 双轨转绿 —— 原 4 项 v2 回归全部闭合**
+
+**提交**：`92fce5c`（18 文件 +1121/−62）。
+
+**lead 独立实跑复核（非采信自报）**：
+
+| 判据 | lead 实测 |
+|---|---|
+| acceptance **plain** | **`5 通过, 0 失败, 0 skipped`** · `Tests: 4 passed (181 assertions)` · **EXIT=0** · 结论行「**全部实际执行且通过**」 |
+| acceptance **cap** | **`5 通过, 0 失败, 0 skipped`** · 同上 · **EXIT=0** |
+| `targets.x6` | 84 / T0 50 / T1 20 / T2 14 / **0 skipped**（`conformance.log` mtime 07:31 = 其改动**之后**的运行） |
+| `actions.x6` | 计 99（基线 95 + 新增 4 例）——见下 |
+| Q8 分区 scope | **产物层已核**：`ActionController.php:1503` registry 带 `partition_column`/`host_partition_column`；`:2029-2034` 用宿主行分区列取 tenant，**两锚都不可得则 `whereRaw('1 = 0')` 拒绝（fail-closed，绝不放宽）** |
+| Q1 编译期校验 | **负例已核**：`internal/bir/actions_test.go:226` `TestAccumulateEffectNegatives` 的「CAP-006 accumulate on a declared command」；`actions.x6/manifest.yaml:365` `act.cap006_accumulate_on_command` |
+| 两套 `action_controller.php.jet` | **仍 IDENTICAL**（lead 实 diff）⇒ §10.4.1 记的传递覆盖边界**仍成立** |
+
+⇒ **S3d 闸门的「原 PHP acceptance 全部实际执行且通过」现在成立**（此前卡在 4 项回归）。
+
+#### 10.5.1 三条「被排除的可能」值得留档（报告 §⑤）
+
+| 曾被以为 | 实情 |
+|---|---|
+| plain `laravel.v2` 无租户基建 ⇒ 分区作用域无处落地 | **可表达**：`subjectTenantId()`（读 `user->tenant_id`）+ 宿主行分区列回落 + `whereRaw('1=0')` 兜底 |
+| transition 路径本来就会执行 effects | **不会**：改动前 `controller.php.jet` 的 transition 只做状态 `update`、不调 effect 执行器；新增调用点 `:169` |
+| 用 Laravel `increment` 即可 | **不可**：目标列 nullable，`increment` 对 NULL 仍是 NULL ⇒ 改 raw `COALESCE(col,0)` |
+
+⚠️ 第三条尤其值得记：**`increment` 在 NULL 上是恒 NULL** ——这是「看起来对、语义是错的」典型，
+且它在断言里会表现为「字段仍为 NULL」而非报错，**极易被误判为「没生效」**。
+
+#### 10.5.2 ⚠️ 残留：cap 终态拒绝的行为验证仍缺（§10.4）
+
+`gap006-scen` 已证：cap 渲染器能渲染活 terminal 守卫，但 **cap 侧无任何样例声明 terminal**
+⇒ 该行为的**端到端**验证仍需先加那一行 `terminal: [cancelled]`，**排序在 `rc02-impl` 之后** ——
+现在它已落地，**该文件已空出，可派后续批次**。
+
+---
+
 ## 11. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
