@@ -41,6 +41,29 @@
 
 ---
 
+## 移植 plain 能力到 cap 前，先 diff 骨架与 overlay 清单
+
+`laravel-cap` 的骨架/模板是**按需长出**的：凡 plain 有而 cap 没有的能力，
+**第一次真正需要时都会以「Class not found / 产物致命错误」暴露**。已实测三例：
+
+| 缺件 | 暴露形式 | 修于 |
+|---|---|---|
+| `ValidationException` import | 每个 create HTTP 500 | `8c49c72` |
+| `users.tenant_id` 的**写值**装配 | 分区注入 422（列在、从不写值） | `58c274d` |
+| `CelEvaluator::evaluateBool` | 闸门依赖它 ⇒ 产物 PHP 致命错误 | cap 闸门批 |
+
+⇒ **判据：把 plain 的某个能力移植到 cap 时，先 diff 两边的 `skeleton/` 与
+`overlays/` 清单 + `registry.yaml` + `target.v2.yaml` 的 `paths`，把缺件一次补齐**，
+不要等运行时报错——三例全是运行期才暴露的。
+
+**同源教训（cap 的等价性不能靠数字判断）**：cap 上 `RB-02` 曾「通过」，
+但那是 `update` 不调闸门、落到 `authorizeRecord`(Policy) 绕路所得。
+⇒ **判据：看到「某轨通过了另一轨失败的场景」，先问「它是靠同一条路通过的，还是绕路了」。**
+现象相同，可能是**缺了机制却偶然对上了码**。cap 在带分区应用上更曾 100% 不可用，
+而所有闸门都没发现——因为唯一的 cap 条目跑的是无分区的 `crm` 样例。
+
+---
+
 ## 验收纪律（本项目最高频返工来源）
 
 ### 1. 验收一律以 committed 内容为准
