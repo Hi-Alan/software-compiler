@@ -59,7 +59,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 判据（写在 `internal/lower/lower.go` 的 `DeclaredButUnexecuted`）：参数级强语义——作者声明了具体的运行时行为期望——区别于整 pattern pending（由 pending 列表登记）。触发面当前为 S3a-5 §4.3 点名的三族；其余参数级候选（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递）在探针锁定下按需扩展，不预留死号。
 
-**发现（号位 drift，登记待 owner 裁决）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，但 `internal/diagnostic/codes.go` 从未注册这两个号。实测核对（`internal/bir/validate.go`）：reference target 非已声明实体实际由 `KERN-003` 发出（"reference target not found"），`BIR-021` 的映射行应指向 `KERN-003`；`BIR-013`（entity role 闭集）在父项目 kernel 无对应校验路径。`KERN-015/016` 因此视为未占用；本批新增直接取 `KERN-017`。若 owner 认为应回填注册 `KERN-015/016` 或修正 §4.2 两行映射，须单独裁决。
+**号位 drift 已归零（code-drift 批，2026-10-11）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，`§4.14` 曾把 `WRN-005`/`WRN-006`/`WRN-007` 映射到 `PAT-WARN-004`/`PAT-WARN-005`/`KERN-026`，而 `internal/diagnostic/codes.go` 从未注册这五个号——「映射表有、码表无」的真 drift。逐条处置见 `reports/code-drift-resolution.md`，摘要：`BIR-021` 改指既有 `KERN-003`（语义已由 `internal/bir/validate.go` 表达，垃圾用例实测红在该码）；其余四条的前提在父项目被构造掉或尚未落地，映射行改为「暂不迁移」并注明理由。五个号位**均未注册**，故本批不新增任何注册项，§3.1 新增仍直接取 `KERN-017`。
 
 ## 3.2 S6b 阶段 A 新增的码（RFC-0007 §11.9）
 
@@ -76,7 +76,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 **不预留死号**：D2（并发更新粒度）/ D3（locale 增删的迁移语义）/ D4（导入导出列键名）/ D5–D7（菜单、枚举标签、视图动效标签的 key 坐标）在闭合时才登记号位。
 
 **本批发现的号位 drift（登记待 owner 裁决，不改 §4.2 既有行）**
-§4.2 的 `BIR-033`/`BIR-034`/`BIR-035` → `KERN-023`/`KERN-024`/`KERN-025` 三条，分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提，而 RFC-0007 §11.0 与 `docs/patterns/i18n.md` §3.2 裁决父项目不采用该作者面、不声明 JSON 列名——**这三个条件在父项目不可表达**。与 §3.1 登记的 `KERN-015/016` 属同类 drift；处置（转 reserved 或修正 §4.2 映射行）须 owner 定调。
+§4.2 的 `BIR-033`/`BIR-034`/`BIR-035` → `KERN-023`/`KERN-024`/`KERN-025` 三条，分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提，而 RFC-0007 §11.0 与 `docs/patterns/i18n.md` §3.2 裁决父项目不采用该作者面、不声明 JSON 列名——**这三个条件在父项目不可表达**。与 §3.1 的 `KERN-015/016` 属同类 drift。**code-drift 批已对这五条给出处置**：`BIR-013`/`BIR-021` 两行见 §4.2（分别改为「暂不迁移」与改指 `KERN-003`），`BIR-033`/`034`/`035` 三行仍待 owner 在「注册为 Reserved」与「同样改暂不迁移」之间定调——本批未触碰，因其处置超出号位 drift 的范围。
 
 ## 4. 逐码映射
 
@@ -101,7 +101,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `BIR-010` | error | entity name does not match ^[A-Z][A-Za-z0-9]*$ | 映射 | `KERN-006` | entity name 标识符合法性 |
 | `BIR-011` | error | duplicate entity name | 映射 | `KERN-001` | 重复 entity 名 |
 | `BIR-012` | error | entity declares no fields | 映射 | `KERN-007` | entity 无字段 |
-| `BIR-013` | error | entity role is not one of business|catalog | 映射 | `KERN-015` | entity role 不在闭集 |
+| `BIR-013` | error | entity role is not one of business|catalog | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `KERN-015`。父项目 `bir.Entity` 结构体无 `role` 字段（`internal/bir/types.go`），`role:` 在 IR 中无声明面，闭集校验不可表达（与 §4.2 KERN-023/024/025 同类） |
 | `BIR-014` | error | duplicate field name within an entity | 映射 | `KERN-002` | 实体内重复字段名 |
 | `BIR-015` | error | field name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | field name 标识符合法性 |
 | `BIR-016` | error | field type is outside the closed type set | 映射 | `KERN-009` | 字段类型越出闭集 |
@@ -109,7 +109,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `BIR-018` | error | non-enum field declares values | 映射 | `KERN-004` | 非 enum 却声明取值 |
 | `BIR-019` | error | reference field declares no target | 映射 | `KERN-003` | reference 缺 target |
 | `BIR-020` | error | non-reference field declares a target | 映射 | `KERN-009` | 非 reference 却声明 target |
-| `BIR-021` | error | reference target is not a declared entity | 映射 | `KERN-016` | reference target 非已声明实体 |
+| `BIR-021` | error | reference target is not a declared entity | 映射 | `KERN-003` | reference target 非已声明实体（code-drift 归零：原指向未注册的 `KERN-016`；父项目由 `internal/bir/validate.go` 的 `KERN-003` "reference target not found" 发出，语义已表达，故改指既有号而非新开号） |
 | `BIR-022` | error | reveal_field is not a sibling string field on the same entity | 映射 | `KERN-017` | reveal_field 非同实体兄弟 string 字段 |
 | `BIR-023` | error | max_length set on a non-text field | 映射 | `KERN-018` | max_length 落在非文本字段 |
 | `BIR-024` | error | default value does not belong to the field's enum values | 映射 | `KERN-019` | default 不属 enum 取值 |
@@ -386,9 +386,9 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `WRN-002` | warning | constraint is declared but no presentation interaction binds it | 映射 | `PAT-WARN-002` | 约束已声明但无呈现交互绑定（warning） |
 | `WRN-003` | warning | metric is declared but referenced by no layout block | 映射 | `PAT-RPT-WARN-002` | metric 已声明但无 layout block 引用（warning） |
 | `WRN-004` | warning | export declares filters but no presentation surface binds them | 映射 | `PAT-WARN-003` | export 声明 filters 但无呈现面绑定（warning） |
-| `WRN-005` | warning | a list action declares filters but no filter-bar binds them | 映射 | `PAT-WARN-004` | list action 声明 filters 但无 filter-bar 绑定（warning） |
-| `WRN-006` | warning | a read response carries a key no view consumes | 映射 | `PAT-WARN-005` | 读响应携带无人消费的键（warning） |
-| `WRN-007` | warning | a service filter targets a write_only field | 映射 | `KERN-026` | service 过滤命中 write_only 字段（warning） |
+| `WRN-005` | warning | a list action declares filters but no filter-bar binds them | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-004`。filter-bar 在父项目尚无实现（`patterns/registry/` 无 filter-bar/filter-linkage 家族），§8 裁决只登记「filter-bar 对应 filter-bar 壳 + filter-linkage」的迁移计划；检查的一端（filter-bar）不存在，暂不可表达，留待呈现层落地后再议 |
+| `WRN-006` | warning | a read response carries a key no view consumes | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `PAT-WARN-005`。§6 裁决（`00-decisions.md` §6）已定「sc-mini 的 WIRE-002/003、WRN-006……逐项验证能否由 DP 构造保证；已证明的删除或降为回归护栏」；父项目 `internal/projection/baseline.go` 以 list page 声明列聚合 L2 基线，键集由构造保证，无独立 CrossCheck 面，故不注册独立码 |
+| `WRN-007` | warning | a service filter targets a write_only field | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `KERN-026`。sc-mini 把 write_only 进 filters 当「显式决策」放行并告警；父项目 `internal/projection/requests.go` 的 `eligible()` 直接排除 `WriteOnly`/`Sensitive`，write_only 永不进 `FilterKeys`，同一路径在 `internal/lower/export.go` 已由 `WIRE-007` 判为 error——前提被构造掉，无告警面可留 |
 
 ### 4.15 `I18N-*` — 国际化（7 个）→ `I18N-*`
 
