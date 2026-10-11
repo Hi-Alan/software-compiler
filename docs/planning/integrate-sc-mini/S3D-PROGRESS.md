@@ -166,9 +166,52 @@ cap 的 C1/C2/C3/C5。实跑 **M1 7/10 → 9/10**，`SR-01`/`SR-02` 转绿
 **cap 从未在带分区的应用上被执行过**，而它在那种应用上 100% 不可用。
 ⇒ 任何「cap 对 laravel 等价」的结论，目前**只覆盖了无分区场景**。
 
-⇒ 归属：`internal/render/v2/context.go:530` 一行判据缺失。**成本低但影响面大**
-（修它会让所有 partition/computed 实体的产物补上 import）。
-建议独立批次，**并从 `crm-cap` 之外补一个带分区的 cap 条目**，让这个盲区闭合。
+⇒ 归属：`internal/render/v2/context.go:530` 一行判据缺失。
+**✅ 已修（2026-10-10 21:0x，commit `8c49c72`）**——变异收敛到只需补
+`(c.Partition != nil && c.Partition.InjectOnCreate)` 一项
+（初版多补的 `len(ep.Computed) > 0` 是冗余：`context.go:522` 的
+`HasRules = len(c.Computed) != 0 || ...` 已覆盖；变异时该项对应测试未变红，据此删除）。
+新增 `internal/render/v2/validation_exception_import_test.go`（4 测试，变异验证过）。
+
+#### 4.2.1 ⚠️ 修完 import 后暴露第二层：cap 在分区应用上**仍然不可用**
+
+修复后端到端重跑：500 消失，但**仍 0/10**，真实原因是另一条：
+
+```
+seed partner create failed with HTTP 422:
+  {"tenant":["Tenant context is required to create this record."]}
+```
+
+链路：
+- `laravel-cap.v2/.../create.php.jet`：分区注入分支要求
+  `$this->subject->tenantId()` 非空，否则 422
+- `laravel-cap.v2/overlays/laravel_current_subject.php.jet:39-48`：
+  `tenantId()` 读 `$user->getAttribute('tenant_id')`
+- acceptance 的 users 表**只有 `role` 列**
+  （`scripts/lib/v2-acceptance-migrations/` 仅 `add_role_to_users_table`）
+  ⇒ 属性不存在 ⇒ 恒为 null ⇒ 每个 create 都 422
+
+**这暴露一个更深的缺口，且不是一行能修的**：
+spec 里**每个场景建各自的租户**（SO-01租户 / QA-01租户 / …），
+而 `CompilerDialect::specAuthMaterialize` 按角色 `firstOrCreate`，
+**每个角色只有一个 user**、只能携带一个 tenant_id。
+⇒ 主体携带的 tenant 无法匹配所有场景的租户。
+
+⇒ **结论：cap 在带分区应用上的可验证性，需要先做宿主装配（host wiring）——
+给 users 加 `tenant_id` 列 + 让方言按场景设置主体租户。这不是模板/编译器缺陷，
+是 acceptance 宿主的装配缺口，且此前从未被需要过（因为没有分区样例跑cap）。**
+
+⚠️ 因此**不建议现在就加「带分区的 cap conformance 条目」**——它会立刻变红，
+变成本项目明令忌讳的「永久红闸门」。**顺序必须是：先补宿主装配 → 条目才可加。**
+
+#### 4.2.2 附带发现：双轨 spec 副本已分叉
+
+`shared/acceptance/led-erp-*.yaml` 与 `baselines/led-erp-handwritten/tests/Acceptance/led-erp-*.yaml`
+**已不是同一份**：T12a（`0733aa4`）给 shared 版补了 tenant seed 前提，baselines 版没同步。
+⇒ 文件头声称的「双轨唯一真相」已不成立。
+⇒ DF-02 的键名修正只改 shared 版（v2 用逻辑名 `partner`），
+baselines 版保留 `partner_id`（v1 show 泄漏存储拼写，那里它才是实际线上键）。
+**这不是分叉的缺陷，而是两轨契约确实不同**——但「唯一真相」的说法需要更正。
 
 ⚠️ 附带：`sr-fix` 在 `internal/render/v2/plain_list_query_test.go` 新增了 2 个测试
 （**超出其声明的文件所有权**，但它援引「验证断言须回迁入库」的纪律，理由成立）。
@@ -221,12 +264,29 @@ cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值�
 | 3 | **RC-02 是否纳入本轮** | 唯一需**新增语言能力**（effect 累加算子）的一项 | 倾向**纳入**，否则 4 项回归里3 项闭合、留 1 项无主缺口。但成本量级不同，请owner 定 |
 | 4 | **`keywords`/`search` 双名是否收敛** | `sr-fix` 让模板同时接受两名字：contract 只声明 `search`，acceptance 发 `keywords` ⇒ **产物开了 L4 未声明的查询面** | 倾向**收敛**：在 `CompilerDialect::specDoList` 把 `keywords` 改名为 `search`（这正是方言的职责：请求映射），模板只认契约名。非阻塞，但属契约一致性问题 |
 
-### 5.2 lead 建议立即做的两项（无需裁决，成本低、影响大）
+### 5.2 状态更新（owner 已裁决「按建议做」，20:38- 21:1x）
+
+| 项 | 状态 |
+|---|---|
+| RB-02 第一步（input face 对齐） | ⏸ **未派**——需与第二步的 RFC 决策一起定 |
+| DF-02 改 spec 键名 | ✅ **已完成**（commit `8c49c72`），只改 shared 版 |
+| `keywords`/`search` 收敛 | ✅ **已完成**（commit `8c49c72`），映射归方言，模板只读契约键 |
+| cap `context.go:530` | ✅ **已完成**（commit `8c49c72`） |
+| 补带分区的 cap 条目 | ⛔ **暂缓**——见 §4.2.1，宿主装配未做前它必红 |
+| RC-02 纳入本轮 | ⏸ **未派**——唯一需新增语言能力的一项 |
+
+### 5.3 新增待裁决（1 项）
+
+| # | 事项 | 说明 | lead 建议 |
+|---|---|---|---|
+| 1 | **是否为 acceptance 宿主补「主体携带租户」的装配** | §4.2.1：cap 的分区注入要求主体带 tenant，而 users 表无 `tenant_id` 列；且 spec 每场景各建租户、而 dialect 每角色只有一个 user ⇒ 需按场景设置主体租户 | **需要你定投入**。不做的后果要明确：cap 在带分区应用上**永远无法验证**，「四套 target T1/T2 实际执行」这条切换闸门对 cap 而言**只覆盖了无分区场景**。这不是可以静默接受的盲区 |
+
+### 5.4 lead 建议立即做的两项（无需裁决，成本低、影响大）
 
 | 项 | 依据 |
 |---|---|
-| 修 `internal/render/v2/context.go:530`，补 `Computed` 与 `Partition.InjectOnCreate` 分支 | §4.2：cap 在带分区实体上 100% 不可用（M1 0/10） |
-| `conformance/targets.yaml` 补一个**带分区的 cap 条目** | §4.2：cap 的等价性从未在分区场景验证过 ⇒ gate 盲区 |
+| ~~修 `internal/render/v2/context.go:530`~~ | ✅ 已完成 |
+| ~~`conformance/targets.yaml` 补一个带分区的 cap 条目~~ | ⛔ 暂缓，见 §4.2.1（会变红） |
 
 ---
 
