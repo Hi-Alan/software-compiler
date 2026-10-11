@@ -2,8 +2,10 @@
 
 namespace Tests\Acceptance;
 
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * COMPILER dialect (Track B — laravel-cap REST).
@@ -16,32 +18,79 @@ use Illuminate\Support\Facades\Hash;
  *
  * Transport discipline: this file only maps URL/method/body/field extraction.
  * No business judgment, no state inference, no default-value filling.
- * specAuthMaterialize(null) keeps fixtures anonymous (compiled endpoints are
- * public for master data) — a deliberate, documented dialect decision.
+ * Fixture ASSEMBLY (host wiring the spec subjects need) is in the setup hook
+ * below; it reads host capabilities, never spec/business semantics.
+ *
+ * On a partitioned host (laravel-cap) the compiled create injects the
+ * authenticated subject's tenant and refuses without one, and every read is
+ * scoped to that tenant — so the harness materializes a real, shared tenant
+ * and puts it on every fixture subject. A host without the tenant axis (the
+ * plain laravel target) keeps the older anonymous-fixture transport.
  *
  * @mixin \Illuminate\Foundation\Testing\TestCase
  */
 trait CompilerDialect
 {
+    /**
+     * The shared tenant every fixture subject carries on a partitioned host.
+     * null on a host whose users table has no tenant axis.
+     *
+     * @var string|null
+     */
+    protected $specHostTenant = null;
+
     protected function specDialectSetup(): void
     {
-        // Compiler app needs no seeder: role column + token auth suffice.
+        // A partitioned host exposes the tenant axis on `users` (the skeleton
+        // migration adds users.tenant_id; LaravelCurrentSubject::tenantId
+        // reads it). Its absence means this host enforces no tenant scope and
+        // needs no assembly — the dialect then keeps null as the anonymous
+        // fixture creator (compiled master-data endpoints are public there).
+        if (! Schema::hasColumn('users', 'tenant_id')) {
+            return;
+        }
+        // The tenant must (a) exist in `tenants`, or the create-injected
+        // tenant_id violates the entity tables' FK, and (b) be SHARED by every
+        // actor: reads are tenant-scoped, so cross-actor assertions (manager
+        // sees all, sales sees own) only hold when both live in one tenant.
+        $tenant = Tenant::query()->firstOrCreate(
+            ['code' => 'HOST-TENANT'],
+            ['name' => 'Acceptance host tenant'],
+        );
+        $this->specHostTenant = (string) $tenant->getKey();
     }
 
     protected function specAuthMaterialize(?string $role): ?string
     {
-        if ($role === null) {
+        // On a partitioned host even the default fixture creator must be an
+        // authenticated, tenant-bearing subject: master-data creates there
+        // inject the subject tenant and 422 without one.
+        if ($role === null && $this->specHostTenant === null) {
             return null;
         }
         // Actors are spec vocabulary, not the compiled app's roles: "sales_b"
         // is a *second salesperson* (distinct user for ownership isolation),
         // so it maps to the compiled 'sales' role while keeping its own
-        // identity/email.
-        $grantedRole = $role === 'sales_b' ? 'sales' : $role;
+        // identity/email. The default fixture creator maps to 'manager'
+        // (the same identity the Realsee track paints its fixture creator).
+        $grantedRole = $role === 'sales_b' ? 'sales' : ($role ?? 'manager');
+        $attrs = [
+            'name' => ucfirst($role ?? 'fixture'),
+            'password' => Hash::make('password'),
+            'role' => $grantedRole,
+        ];
+        if ($this->specHostTenant !== null) {
+            $attrs['tenant_id'] = $this->specHostTenant;
+        }
         $user = User::query()->firstOrCreate(
-            ['email' => $role.'@acceptance.local'],
-            ['name' => ucfirst($role), 'password' => Hash::make('password'), 'role' => $grantedRole],
+            ['email' => ($role ?? 'fixture').'@acceptance.local'],
+            $attrs,
         );
+        // firstOrCreate never updates an existing row: backfill the tenant so
+        // a user created before this assembly still carries it.
+        if ($this->specHostTenant !== null && $user->getAttribute('tenant_id') === null) {
+            $user->forceFill(['tenant_id' => $this->specHostTenant])->save();
+        }
 
         return (string) $user->getKey();
     }
