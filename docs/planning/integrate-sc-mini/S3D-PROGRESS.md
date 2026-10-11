@@ -117,12 +117,63 @@ delete=1。create 走 `authorizeObject('create')`纯角色判定、**不经过�
 
 | agent | 任务 | 拥有文件 | 状态 |
 |---|---|---|---|
-| `sr-fix` | SR-01/02：把 cap 的 C1/C2/C3 移植到 `laravel.v2` | `templates/laravel.v2/**` | 🔄 在途 |
+| `sr-fix` | SR-01/02：把 cap 的 C1/C2/C3 移植到 `laravel.v2` | `templates/laravel.v2/**` | ✅ **完成**（见 §2.3）；⚠️ 报告后曾陷入 `targets.x6` 重试循环，已终止 |
 | `rb-diag` | RB-02 诊断 | 只读 | ✅ **完成**（见 §2.2） |
 | `df-diag` | DF-02 诊断 | 只读 | ✅ **完成**（见 §2.1，结论已撤销该缺口） |
 
 **RC-02 未派发**——需在 BIR/effect 词汇层新增累加算子，属 S5/S5b 代码阶段，
 不是模板批能闭合的，且需 owner 先定是否纳入本轮。
+
+### 2.3 ✅ SR-fix 完成（2026-10-10 19:59）— 但暴露一个 gate 盲区
+
+**成果（lead 已独立复核）**：`templates/laravel.v2/overlays/methods/list.php.jet` 移植了
+cap 的 C1/C2/C3/C5。实跑 **M1 7/10 → 9/10**，`SR-01`/`SR-02` 转绿
+（证据 `reports/evidence/v2-led-erp-m1.sr-fix.spec-report.json`，`executed:10`）。
+
+**它有意做了一处偏离**：模板同时接受 `keywords` 与 `search` 两个查询名
+（cap 只读 `keywords`；wire 契约声明 `search`；acceptance 发 `keywords`；前端发 `search`）。
+⚠️ **lead 存疑**：这给产物开了 L4 契约未声明的查询面（`query_keys` 只声明 `search`）。
+按本项目「方言负责 logical→physical 改名」的discipline，**更干净的做法是在
+`CompilerDialect::specDoList` 把 `keywords` 改名为 `search`**，模板只认契约名。
+非阻塞（已验证绿），列为**待裁决**（§5.1 第 4 项）。
+
+**⚠️ 循环事件**：报告 19:59 写完后，它继续重试 `targets.x6` 三次
+（`/tmp/scc-regress/targets{2,3,4}.log` **全部 0 字节**，19:32/19:44/20:12），
+每次命令启动即被 SIGTERM。**这正是 prompt 里写明的停止条件**（连续 exit 137 → 停 shell）。
+它写了报告但没停。**判据**：报告已完整 + 仓库 40 分钟无文件改动 + 日志 0 字节 ⇒ 判定为循环而非工作。
+
+### 2.4 🔴 新发现：cap target 在分区实体上完全不可用（`sr-fix` 报告 §3.2 + lead 复核）
+
+**这不是本批引入的**，是先前既有缺陷，但**影响 S3d 的等价性论证**。
+
+**现象**：`--backend laravel-cap` 跑 led-erp-full → **M1 0/10、OTC 0/5**（全部 seed 阶段 500）。
+
+**根因**（lead 已核实到行）：
+- 产物 `/tmp/scc-acceptance.pXHA5W/.../Api/PartnerController.php:111` 用了
+  `ValidationException::withMessages(...)`（在 partition 注入分支内），
+  但该文件头部 `use` 段**没有** `use Illuminate\Validation\ValidationException;`
+  ⇒ `Class "App\Http\Controllers\Api\ValidationException" not found` ⇒ 每个 create 都 500。
+- 模板侧守卫本身是有的（`controller.php.jet:17-18` `HasValidationException` 条件 import），
+  **是判据算漏了**：`internal/render/v2/context.go:530`
+  ```go
+  c.HasValidationException = c.HasRules || c.Lifecycle != nil || len(ep.Derives) > 0
+  ```
+  **未计入** `Computed` 分支与 `Partition.InjectOnCreate` 分支——而这两处都会渲染
+  `ValidationException`（前者 plain/cap 都有，后者 **cap 独有**）。
+
+**🔴 为什么这是 gate 盲区**：`conformance/targets.yaml` 的 `crm-cap` 条目用的是 **`crm` 样例**
+（无 tenant/partition）⇒ 不渲染 partition 分支 ⇒ 编译正常 ⇒ `t2.behavior.crm-cap.*` 全绿。
+**cap 从未在带分区的应用上被执行过**，而它在那种应用上 100% 不可用。
+⇒ 任何「cap 对 laravel 等价」的结论，目前**只覆盖了无分区场景**。
+
+⇒ 归属：`internal/render/v2/context.go:530` 一行判据缺失。**成本低但影响面大**
+（修它会让所有 partition/computed 实体的产物补上 import）。
+建议独立批次，**并从 `crm-cap` 之外补一个带分区的 cap 条目**，让这个盲区闭合。
+
+⚠️ 附带：`sr-fix` 在 `internal/render/v2/plain_list_query_test.go` 新增了 2 个测试
+（**超出其声明的文件所有权**，但它援引「验证断言须回迁入库」的纪律，理由成立）。
+含一个 `TestPlainListKeepsUnscopedSubjectGuard` 钉住「plain 用 `HasPermissions`、
+cap 用 `HasAuthSubject`」这个**故意的不对称**——这条很有价值。
 
 ### 4.1 派发时写进 prompt 的纪律（每个 agent 都已写明）
 

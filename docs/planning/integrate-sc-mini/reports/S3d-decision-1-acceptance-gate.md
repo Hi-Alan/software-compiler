@@ -141,6 +141,38 @@ RB-02 是 M1 里**唯一**的 `call: update` 场景。
 
 ---
 
+### 3.4 🔴 追加发现：cap 的等价性从未在「带分区实体」上验证过
+
+`s3b` 批次（`sr-fix`）在跑 cap 侧对照时实测：`--backend laravel-cap` 跑 led-erp-full
+→ **M1 0/10、OTC 0/5**（全部 seed 阶段 HTTP 500）。lead 已复核到行。
+
+**根因**（既存缺陷，非本批引入）：
+
+- 产物 `PartnerController.php:111` 用了 `ValidationException::withMessages(...)`
+  （在**分区注入分支**内），但头部 `use` 段缺
+  `use Illuminate\Validation\ValidationException;` ⇒ `Class ... not found` ⇒ 每个 create 都 500。
+- 模板守卫本身存在（`controller.php.jet:17-18` 按 `HasValidationException` 条件 import），
+  **是判据算漏了**：`internal/render/v2/context.go:530`
+  ```go
+  c.HasValidationException = c.HasRules || c.Lifecycle != nil || len(ep.Derives) > 0
+  ```
+  未计入 `Computed` 分支与 `Partition.InjectOnCreate` 分支——两者都渲染 `ValidationException`
+  （前者 plain/cap 共有，**后者 cap 独有**）。
+
+**🔴 为什么这是 gate 盲区，且影响切换决策**：
+
+`conformance/targets.yaml` 的 `crm-cap` 条目用的是 **`crm` 样例**（无 tenant/partition）
+⇒ 不渲染 partition 分支 ⇒ 编译正常 ⇒ `t2.behavior.crm-cap.*` 全绿。
+
+⇒ **cap 从未在带分区的应用上被执行过，而它在那种应用上 100% 不可用。**
+⇒ 切换规则要求「四套 target 必需 T1/T2 **实际执行**」——cap 那一套目前
+**只覆盖无分区场景**。任何「cap 对 laravel 等价」的结论都不成立。
+
+⇒ 建议：修 `context.go:530` 一行判据（成本低、影响面大），
+并**在 `crm-cap` 之外补一个带分区的 cap 条目**，让盲区闭合。
+
+---
+
 ## 4. 豁免清单（若 owner 决定放行，须逐条列明）
 
 放行意味着接受 **4 项能力在切换后缺失**，且其中 1 项无既定归属批次：
@@ -180,7 +212,9 @@ RB-02 是 M1 里**唯一**的 `call: update` 场景。
 
 | 批次 | 内容 | 依据 | 状态 |
 |---|---|---|---|
-| S3b-收尾 | SR-01、SR-02（filter/sort 模板移植） | **cap 模板已有完整实现**（C1/C2/C3），上下文文字段已通用 ⇒ 纯移植 | 🔄 已派 `sr-fix` |
+| S3b-收尾 | SR-01、SR-02（filter/sort 模板移植） | **cap 模板已有完整实现**（C1/C2/C3），上下文文字段已通用 ⇒ 纯移植 | ✅ **完成**（M1 7/10→9/10，SR-01/02 转绿） |
+| **cap import 缺陷** | `internal/render/v2/context.go:530` 判据补 `Computed` 与 `Partition.InjectOnCreate` 分支 | §3.4：cap 在带分区实体上 100% 不可用（M1 0/10） | 🔴 **建议立即做**（一行判据） |
+| **补 cap 分区条目** | `conformance/targets.yaml` 在 `crm-cap` 之外加一个带分区的 cap 条目 | §3.4：cap 的等价性从未在分区场景验证过 ⇒ gate 盲区 | 🔴 **建议立即做**（否则盲区不闭合） |
 | 契约对齐 | RB-02 **第一步**：`context_actions.go:361-365` `attachInput()` 对 create/update 并入 required 字段，使闸门第 2 环接受 `tenant` | 不碰前端表单面，影响面最小 | ⏸ 待批准 |
 | **RFC 修订** | RB-02 **第二步**：ownership 身份半边从 ring 5 上移到 ring 1，使越权回 403 | `RFC-0020-action-contract.md` 明文把 ownership_deny 定在第 5 环 ⇒ **语义变更须走 RFC**；会触及 `actions.x6`「双违规返403」用例 | 🔴 **必须先走 RFC** |
 | spec 修正 | DF-02 键名 `partner_id`→`partner`（须同步 v1 副本） | §3.3：v2 行为正确，spec 用了 v1 泄漏拼写 | ⏸ 待 owner 批准 |
