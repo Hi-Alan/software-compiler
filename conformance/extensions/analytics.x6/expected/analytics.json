@@ -1,0 +1,248 @@
+{
+  "app": "analytics_x6",
+  "spec_version": "0.1",
+  "subject": "finance",
+  "dialects": [
+    "sqlite",
+    "mysql"
+  ],
+  "queries": [
+    {
+      "id": "visits_by_status",
+      "label": "按状态分组",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_by_status.mysql.sql",
+        "sqlite": "sql/visits_by_status.sqlite.sql"
+      },
+      "columns": [
+        {
+          "name": "status",
+          "role": "dimension",
+          "keys": [
+            "planned",
+            "done",
+            "lost"
+          ]
+        },
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        }
+      ],
+      "order": "key_asc"
+    },
+    {
+      "id": "scoped_total",
+      "label": "已完成金额",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/scoped_total.mysql.sql",
+        "sqlite": "sql/scoped_total.sqlite.sql"
+      },
+      "columns": [
+        {
+          "name": "total",
+          "role": "measure",
+          "agg": "sum",
+          "filter": [
+            {
+              "field": "status",
+              "op": "one_of",
+              "values": [
+                "done"
+              ]
+            }
+          ]
+        }
+      ],
+      "params": [
+        {
+          "name": "p0",
+          "kind": "text",
+          "value": "done"
+        },
+        {
+          "name": "from",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        }
+      ],
+      "order": "value_desc",
+      "limit": 10
+    },
+    {
+      "id": "visits_by_customer_level",
+      "label": "按客户等级",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_by_customer_level.mysql.sql",
+        "sqlite": "sql/visits_by_customer_level.sqlite.sql"
+      },
+      "columns": [
+        {
+          "name": "level",
+          "role": "dimension",
+          "keys": [
+            "normal",
+            "vip"
+          ]
+        },
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        }
+      ]
+    },
+    {
+      "id": "visits_by_priority",
+      "label": "按重点拜访",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_by_priority.mysql.sql",
+        "sqlite": "sql/visits_by_priority.sqlite.sql"
+      },
+      "columns": [
+        {
+          "name": "is_priority",
+          "role": "dimension",
+          "keys": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "k_true",
+          "kind": "text",
+          "value": "true"
+        },
+        {
+          "name": "k_false",
+          "kind": "text",
+          "value": "false"
+        },
+        {
+          "name": "from",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        }
+      ]
+    },
+    {
+      "id": "customer_stats",
+      "label": "客户统计",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/customer_stats.mysql.sql",
+        "sqlite": "sql/customer_stats.sqlite.sql"
+      },
+      "columns": [
+        {
+          "name": "customers",
+          "role": "measure",
+          "agg": "count_distinct"
+        },
+        {
+          "name": "average",
+          "role": "measure",
+          "agg": "avg"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "window": {
+            "kind": "calendar",
+            "period": "month"
+          }
+        }
+      ]
+    }
+  ]
+}

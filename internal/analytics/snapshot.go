@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 
@@ -278,13 +279,19 @@ const (
 // as data rather than raised as a diagnostic so the authorization story stays
 // testable without a code registration, and so one query can report every
 // offending field instead of stopping at the first.
+//
+// The JSON tags exist because a rejection is also an ARTIFACT field: the
+// generated analytics.json carries the denial set so a consumer can show why a
+// query is unavailable. Without them the reason would marshal as
+// FieldVisibility's integer — a manifest asserting "reason: 2" that only the
+// Go source can read is a manifest nobody can act on.
 type Rejection struct {
-	Entity string
-	Field  string
-	Reason FieldVisibility
+	Entity string          `json:"entity" yaml:"entity"`
+	Field  string          `json:"field" yaml:"field"`
+	Reason FieldVisibility `json:"reason" yaml:"reason"`
 	// Detail is the human-readable justification, carried so a diagnostic can
 	// be built later from the rejection alone.
-	Detail string
+	Detail string `json:"detail" yaml:"detail"`
 }
 
 // QueryableFields returns the fields of `entity` that `subject` may read, and
@@ -380,6 +387,21 @@ func (s *Snapshot) FieldVisibilityOf(entity, field, subject string) (FieldVisibi
 		return Visible, ""
 	}
 }
+
+// MarshalJSON renders the reason as its short stable token, so the generated
+// manifest says "sensitive" rather than the enum's ordinal.
+//
+// Without this the artifact would pin the declaration order of a Go const
+// block: renumbering HiddenSensitive would silently rewrite every published
+// manifest's meaning. String renders are the same tokens a diagnostic and a
+// catalog both quote (see FieldVisibility.String).
+func (v FieldVisibility) MarshalJSON() ([]byte, error) {
+	return json.Marshal(v.String())
+}
+
+// MarshalYAML mirrors MarshalJSON so the YAML rendering of the same value
+// cannot disagree with the JSON one.
+func (v FieldVisibility) MarshalYAML() (any, error) { return v.String(), nil }
 
 // String renders the visibility as the short stable token a diagnostic and a
 // catalog both quote, so the two cannot drift.

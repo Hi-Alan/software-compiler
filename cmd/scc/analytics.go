@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/analytics"
@@ -12,6 +13,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
+	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
 )
 
 // runAnalytics implements `scc analytics <app> [-o out] [--subject role]`.
@@ -21,18 +23,28 @@ import (
 //	BIR ──compile.Check──▶ CapIR ──NewSnapshot──▶ snapshot
 //	                                                 │
 //	analysis.yaml ──Decode──▶ spec ─────────────────┴──▶ analysis IR
+//	                                                            │
+//	                                       SQLVocabulary ──▶ sql/*.sql + analytics.json
 //
 // The snapshot is the seam. The compile front half runs the normal pattern
 // expansion, so the analysis track never re-derives a resolution rule, and the
 // lowering below reads only the snapshot — it has no access to the BIR at all.
 //
-// Scope note (S7a-1): this emits the analysis IR and the authorization verdict.
-// `sql/<id>.sql`, `catalog.json`, and the SKILL.md are S7a-2 — see
-// reports/S7a-1.md §pending.
+// The artifact half is wired to a TARGET's declared storage vocabulary rather
+// than to spellings in this file: the SQL text says nothing about how an
+// engine casts a key or spells SUM, because the engine's target says so. A
+// target that cannot answer fails the command instead of falling back.
+//
+// Scope note (S7a-1 → S7a-2): this emits the analysis IR, the authorization
+// verdict, and — with -o — the SQL artifact set. `catalog.json`, the agui
+// emitter, and the per-app SKILL.md are still S7a-2/S7a-3; see
+// reports/S7a-2a.md §pending.
 func runAnalytics(args []string) {
 	input := "examples/crm"
 	output := ""
 	subject := ""
+	templates := "templates"
+	backend := ""
 
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -41,6 +53,18 @@ func runAnalytics(args []string) {
 				fatal("-o requires a path")
 			}
 			output = args[i+1]
+			i++
+		case "-templates", "--templates":
+			if i+1 >= len(args) {
+				fatal("-templates requires a path")
+			}
+			templates = args[i+1]
+			i++
+		case "--backend":
+			if i+1 >= len(args) {
+				fatal("--backend requires a target name")
+			}
+			backend = args[i+1]
 			i++
 		case "--subject":
 			if i+1 >= len(args) {
@@ -126,21 +150,110 @@ func runAnalytics(args []string) {
 	}
 	fmt.Printf("  authorized fields per query are carried in the IR\n")
 
-	if output != "" {
-		body, err := json.MarshalIndent(result.IR, "", "  ")
-		if err != nil {
-			fatal("cannot encode analysis IR: %v", err)
+	if output == "" {
+		return
+	}
+	if err := os.MkdirAll(output, 0o755); err != nil {
+		fatal("cannot create %s: %v", output, err)
+	}
+
+	// The compiled IR is written first so the artifact set can be traced back
+	// to the exact lowering that produced it. The manifest and the statements
+	// are a rendering of this IR; without it, a reader who disagrees with a
+	// statement has nothing to check the statement against.
+	irBody, err := json.MarshalIndent(result.IR, "", "  ")
+	if err != nil {
+		fatal("cannot encode analysis IR: %v", err)
+	}
+	// Trailing newline so the artifact is a well-formed text file and two
+	// runs differ only if their content differs.
+	irBody = append(irBody, '\n')
+	if err := os.WriteFile(filepath.Join(output, "analytics.ir.json"), irBody, 0o644); err != nil {
+		fatal("cannot write %s: %v", filepath.Join(output, "analytics.ir.json"), err)
+	}
+
+	// The SQL artifact set is generated only after the authorization verdict
+	// is clean. GenerateSQL refuses a failed compile on its own, so reaching
+	// here with a rejection would already have exited above — the ordering is
+	// deliberate rather than incidental: the artifact step must not be able to
+	// run on a compile that named a forbidden field.
+	tg, err := analyticsTarget(templates, backend)
+	if err != nil {
+		fatal("%v", err)
+	}
+	files, manifest, err := analytics.GenerateSQL(result, tg)
+	if err != nil {
+		fatal("%v", err)
+	}
+	for _, f := range files {
+		path := filepath.Join(output, filepath.FromSlash(f.FileName))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			fatal("cannot create %s: %v", filepath.Dir(path), err)
 		}
-		// Trailing newline so the artifact is a well-formed text file and two
-		// runs differ only if their content differs.
-		body = append(body, '\n')
-		if err := os.MkdirAll(output, 0o755); err != nil {
-			fatal("cannot create %s: %v", output, err)
-		}
-		path := filepath.Join(output, "analytics.ir.json")
-		if err := os.WriteFile(path, body, 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(f.SQL), 0o644); err != nil {
 			fatal("cannot write %s: %v", path, err)
 		}
-		fmt.Printf("  wrote: %s\n", path)
 	}
+	manifestBody, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		fatal("cannot encode analytics manifest: %v", err)
+	}
+	manifestPath := filepath.Join(output, "analytics.json")
+	if err := os.WriteFile(manifestPath, append(manifestBody, '\n'), 0o644); err != nil {
+		fatal("cannot write %s: %v", manifestPath, err)
+	}
+	fmt.Printf("  wrote: %s\n", filepath.Join(output, "analytics.ir.json"))
+	for _, f := range files {
+		fmt.Printf("  wrote: %s\n", filepath.Join(output, filepath.FromSlash(f.FileName)))
+	}
+	fmt.Printf("  wrote: %s\n", manifestPath)
+}
+
+// analyticsTarget picks the target whose storage vocabulary the SQL is spelled
+// against. Names are the manifest's `name:`, which is the ID the loader indexes
+// by, not a directory name.
+//
+// The choice is the user's, not the compiler's: picking "the first target that
+// declares aggregates" would make the emitted SQL a function of directory
+// contents, so adding a template would silently change every artifact. When no
+// backend is named, the one backend target the templates tree declares is used;
+// a tree with several is ambiguous and must be told which one, rather than
+// resolved by sort order.
+func analyticsTarget(templatesDir, backend string) (*render2.Target, error) {
+	backs, err := render2.DiscoverBackends(templatesDir)
+	if err != nil {
+		return nil, fmt.Errorf("discover targets under %s: %w", templatesDir, err)
+	}
+	pick := func(tg *render2.Target) (*render2.Target, error) {
+		if len(tg.Storage.Aggregates) == 0 {
+			return nil, fmt.Errorf("target %s declares no storage.aggregates, so it cannot spell a measure", tg.Name)
+		}
+		return tg, nil
+	}
+	if backend != "" {
+		tg, ok := backs[backend]
+		if !ok {
+			names := make([]string, 0, len(backs))
+			for name := range backs {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			return nil, fmt.Errorf("--backend %q is not a backend target under %s (have: %v)",
+				backend, templatesDir, names)
+		}
+		return pick(tg)
+	}
+	if len(backs) != 1 {
+		names := make([]string, 0, len(backs))
+		for name := range backs {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		return nil, fmt.Errorf("--backend is required: %s declares %d backend targets (%v)",
+			templatesDir, len(names), names)
+	}
+	for _, tg := range backs {
+		return pick(tg)
+	}
+	return nil, fmt.Errorf("no backend target under %s", templatesDir)
 }

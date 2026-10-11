@@ -228,10 +228,11 @@ Usage:
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
   scc actions [input-dir]   (Canonical Action Contract view, RFC-0020)
-  scc analytics [input-dir] [-o out] [--subject role]
+  scc analytics [input-dir] [-o out] [--subject role] [-templates dir] [--backend name]
                   (analysis track: compile analysis.yaml against the
-                  compiled CapIR snapshot; S7a-1 emits the analysis IR
-                  and the authorization verdict)
+                  compiled CapIR snapshot; -o emits analytics.ir.json,
+                  sql/<id>.<dialect>.sql per statement, and analytics.json;
+                  the SQL is spelled by the named target's storage vocabulary)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
   scc codes

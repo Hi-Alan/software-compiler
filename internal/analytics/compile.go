@@ -7,6 +7,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 )
 
 // QueryIR is one compiled analysis query: the analysis track's own read
@@ -19,17 +20,99 @@ import (
 // carrier would invite each track to grow the other's fields. They share their
 // *vocabulary* (see vocabulary.go), not their shape.
 type QueryIR struct {
-	ID      string       `json:"id" yaml:"id"`
-	Label   string       `json:"label,omitempty" yaml:"label,omitempty"`
-	Entity  string       `json:"entity" yaml:"entity"`
-	Subject string       `json:"subject" yaml:"subject"`
-	Measure []MeasureIR  `json:"measures,omitempty" yaml:"measures,omitempty"`
-	Keys    []string     `json:"dimension_keys,omitempty" yaml:"dimension_keys,omitempty"`
-	Window  *WindowIR    `json:"window,omitempty" yaml:"window,omitempty"`
-	Order   string       `json:"order,omitempty" yaml:"order,omitempty"`
-	Limit   *int         `json:"limit,omitempty" yaml:"limit,omitempty"`
-	Compare *CompareIR   `json:"compare,omitempty" yaml:"compare,omitempty"`
-	Fields  []FieldGrant `json:"fields" yaml:"fields"`
+	ID      string      `json:"id" yaml:"id"`
+	Label   string      `json:"label,omitempty" yaml:"label,omitempty"`
+	Entity  string      `json:"entity" yaml:"entity"`
+	Subject string      `json:"subject" yaml:"subject"`
+	Measure []MeasureIR `json:"measures,omitempty" yaml:"measures,omitempty"`
+	Keys    []string    `json:"dimension_keys,omitempty" yaml:"dimension_keys,omitempty"`
+	// Dims is the full grouping-key record Keys summarizes. Keys alone is not
+	// enough to render a query: it carries the result NAME, and a renderer
+	// also needs the field, the via chain it walked, the bucket granularity,
+	// the joins that chain implies, and the declared key set the zero-fill
+	// contract enumerates. All of that is resolved HERE rather than left for a
+	// consumer to re-derive, so the SQL layer never has to reach back into the
+	// spec document.
+	Dims []DimensionIR `json:"dimensions,omitempty" yaml:"dimensions,omitempty"`
+	// Table is the physical table the statement reads. It is resolved here so
+	// the naming convention is applied once, by the package that owns it,
+	// rather than independently by each consumer.
+	Table  string    `json:"table" yaml:"table"`
+	Window *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
+	// DateField is the window anchor column, resolved once. An omitted
+	// date_field means the managed `created_at` timestamp, and that default is
+	// normalized here so no consumer re-derives it.
+	DateField string       `json:"date_field" yaml:"date_field"`
+	Order     string       `json:"order,omitempty" yaml:"order,omitempty"`
+	Limit     *int         `json:"limit,omitempty" yaml:"limit,omitempty"`
+	Compare   *CompareIR   `json:"compare,omitempty" yaml:"compare,omitempty"`
+	Requires  []RequireIR  `json:"requires,omitempty" yaml:"requires,omitempty"`
+	Fields    []FieldGrant `json:"fields" yaml:"fields"`
+}
+
+// DimensionIR is one compiled grouping key.
+type DimensionIR struct {
+	// Name is the result column name (Dimension.ResultName).
+	Name  string   `json:"name" yaml:"name"`
+	Field string   `json:"field" yaml:"field"`
+	Via   []string `json:"via,omitempty" yaml:"via,omitempty"`
+	// Bucket is the declared time-bucket granularity, empty when the key is a
+	// plain column.
+	Bucket string `json:"bucket,omitempty" yaml:"bucket,omitempty"`
+	// Jumps are the parent-ward hops the via chain implies, resolved in order.
+	// Each carries the physical table and the ON condition, so a renderer
+	// composes LEFT JOINs without re-walking the reference graph.
+	Jumps []JoinIR `json:"joins,omitempty" yaml:"joins,omitempty"`
+	// Owner is the physical table that holds Field: the query table for a
+	// plain or bucketed key, the chain's last landing table for a via key. The
+	// grouping expression is qualified by it.
+	Owner string `json:"owner" yaml:"owner"`
+	// Host is the table the grouping column is read from. It equals Owner
+	// except for a bucketed key, which buckets a column of the query table
+	// itself.
+	Host string `json:"host" yaml:"host"`
+	// Boolean marks a boolean key, which reads back as a declared label pair
+	// rather than as a storage truth value.
+	Boolean bool `json:"boolean,omitempty" yaml:"boolean,omitempty"`
+	// Keys is the declared closed set the zero-fill contract enumerates: an
+	// enum's values, or a boolean's label pair. Empty when the key has no
+	// declared set (a via landing on a plain string), where the closure is
+	// whatever the rows observed.
+	Keys []string `json:"keys,omitempty" yaml:"keys,omitempty"`
+}
+
+// JoinIR is one parent-ward hop a via chain lowers to.
+type JoinIR struct {
+	// Table is the physical table name.
+	Table string `json:"table" yaml:"table"`
+	// Alias is how the query names it. It is the entity name, which is unique
+	// because every hop is parent-ward and the depth cap forbids a cycle.
+	Alias string `json:"alias" yaml:"alias"`
+	// On is the join condition, already qualified on both sides.
+	On string `json:"on" yaml:"on"`
+}
+
+// RequireIR is one compiled correlated EXISTS.
+type RequireIR struct {
+	Entity    string `json:"entity" yaml:"entity"`
+	Table     string `json:"table" yaml:"table"`
+	Alias     string `json:"alias" yaml:"alias"`
+	Correlate string `json:"correlate" yaml:"correlate"`
+	// On is the correlation condition, qualified on both sides.
+	On string `json:"on" yaml:"on"`
+	// DateField is the require's own window anchor column.
+	DateField string    `json:"date_field" yaml:"date_field"`
+	Window    *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
+	Not       bool      `json:"not,omitempty" yaml:"not,omitempty"`
+	Link      *LinkIR   `json:"link,omitempty" yaml:"link,omitempty"`
+}
+
+// LinkIR is a compiled row-relative day-span constraint between a require's
+// date column and the query's date anchor.
+type LinkIR struct {
+	Kind  string `json:"kind" yaml:"kind"`
+	Days  int    `json:"days" yaml:"days"`
+	Field string `json:"field" yaml:"field"`
 }
 
 // MeasureIR is one compiled aggregate column.
@@ -184,8 +267,16 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 		Label:   q.Label,
 		Entity:  ent.Name,
 		Subject: subject,
+		Table:   naming.TableName(ent.Name),
 		Order:   q.Order,
 		Limit:   q.Limit,
+		// The default window anchor is normalized here for the same reason the
+		// window kind is: a consumer must not have to re-derive "no date_field
+		// means created_at".
+		DateField: q.DateField,
+	}
+	if out.DateField == "" {
+		out.DateField = SystemDateAnchor
 	}
 	if q.Window != nil {
 		out.Window = &WindowIR{
@@ -202,6 +293,11 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	}
 	if q.Compare != nil {
 		out.Compare = &CompareIR{Kind: q.Compare.Kind}
+	}
+	for i := range q.Requires {
+		if req, ok := compileRequire(&q.Requires[i], ent, snap, out.Window); ok {
+			out.Requires = append(out.Requires, req)
+		}
 	}
 
 	for i := range q.Measures {
@@ -248,12 +344,173 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 			continue
 		}
 		out.Keys = append(out.Keys, d.ResultName())
+		out.Dims = append(out.Dims, compileDimension(*d, ent, snap, host))
 	}
 
 	// The grant list records every field the query may read, with its basis.
 	// It is the auditable form of "authorization was applied".
 	out.Fields = grantsFor(ent, allowed, q, subject)
 	return out, rejections
+}
+
+// SystemDateAnchor is the managed timestamp a query's window sits on when the
+// spec declares no date_field. It is a MEMBER of the reporting track's system
+// date-field closed set, not a second declaration of it: IsSystemDateField
+// decides membership and this constant only names the default the validator
+// already applied (validateDateField anchors on "created_at").
+const SystemDateAnchor = "created_at"
+
+// BooleanKeyLabels is the declared key pair a boolean grouping field reads back
+// as. It is the zero-fill closure for a boolean: a boolean has no BIR-declared
+// value list, so without a fixed pair a gap in the result could not be told
+// apart from "the row never existed".
+//
+// This is a RENDERING label pair, not a vocabulary: which storage literal a
+// boolean is spelled as belongs to the target's storage vocabulary, and this
+// package never spells one (see sqlgen.go).
+var BooleanKeyLabels = [2]string{"false", "true"}
+
+// compileDimension lowers one grouping key into the record a renderer needs:
+// the resolved chain, the joins it implies, and the declared key set the
+// zero-fill contract enumerates.
+//
+// It returns a record even for a chain that does not resolve (with no joins),
+// because Validate already reported the broken chain: the lowering's job is to
+// produce the IR, not to raise a second diagnosis with different wording.
+func compileDimension(d Dimension, ent *EntityView, snap *Snapshot, host string) DimensionIR {
+	out := DimensionIR{
+		Name:   d.ResultName(),
+		Field:  d.Field,
+		Via:    append([]string(nil), d.Via...),
+		Bucket: d.Bucket,
+		Owner:  naming.TableName(host),
+		// A bucketed key buckets a column of the query table itself even
+		// though its grouping field may be declared on the landing entity —
+		// the two are only ever combined through via XOR bucket, and via is
+		// empty whenever bucket is set, so this is the query table.
+		Host: naming.TableName(ent.Name),
+	}
+	if len(d.Via) > 0 {
+		out.Jumps = viaJumps(ent, snap, d.Via)
+		// The grouping column is qualified by the relation the chain landed
+		// on, which is the last hop's alias — not the table name, which differs
+		// from it whenever the chain revisits a table.
+		if last := len(out.Jumps) - 1; last >= 0 {
+			out.Owner = out.Jumps[last].Alias
+		}
+	}
+	if f, ok := entityField(snap, host, d.Field); ok {
+		out.Boolean = f.Type == "boolean"
+		if out.Boolean {
+			out.Keys = append([]string(nil), BooleanKeyLabels[:]...)
+		} else if len(f.Enum) > 0 {
+			out.Keys = append([]string(nil), f.Enum...)
+		}
+	}
+	return out
+}
+
+// viaJumps resolves a parent-ward chain into the ordered joins it lowers to.
+//
+// The alias is the table name for the first time a table appears, so the
+// common one-hop chain reads exactly as the declared entity does. A later hop
+// back onto an already-joined table gets a numbered alias instead: without it
+// the statement would name one relation twice and the engine would resolve the
+// second reference to the first, silently grouping by the wrong row.
+func viaJumps(ent *EntityView, snap *Snapshot, via []string) []JoinIR {
+	var out []JoinIR
+	seen := map[string]int{}
+	cur := ent.Name
+	for _, hop := range via {
+		next, ok := snap.Entity(cur)
+		if !ok {
+			return out
+		}
+		f, ok := next.Field(hop)
+		if !ok || f.Target == "" {
+			return out
+		}
+		from, to := naming.TableName(cur), naming.TableName(f.Target)
+		alias := to
+		if seen[to] > 0 {
+			alias = fmt.Sprintf("%s_%d", to, seen[to])
+		}
+		seen[to]++
+		out = append(out, JoinIR{
+			Table: to,
+			Alias: alias,
+			On:    from + "." + naming.FKName(f.Target) + " = " + alias + ".id",
+		})
+		cur = f.Target
+	}
+	return out
+}
+
+// compileRequire lowers one correlated EXISTS.
+//
+// It returns false when the require does not resolve, which Validate has
+// already reported. Returning false rather than a half-built record is what
+// keeps a broken require from rendering a join against an entity the snapshot
+// never declared.
+func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *WindowIR) (RequireIR, bool) {
+	if _, ok := snap.Entity(r.Entity); !ok {
+		return RequireIR{}, false
+	}
+	// The correlation is a reference pair: both sides name a reference to the
+	// SAME third entity (Visit.customer and Deal.customer both point at
+	// Customer), so the condition matches the two foreign-key columns.
+	// Validate already proved the pair exists and agrees on its target.
+	ref, ok := ent.Field(r.Correlate)
+	if !ok || ref.Target == "" {
+		return RequireIR{}, false
+	}
+	if _, ok := snap.Entity(ref.Target); !ok {
+		return RequireIR{}, false
+	}
+
+	alias := "req" + naming.ToSnake(r.Entity)
+	out := RequireIR{
+		Entity:    r.Entity,
+		Table:     naming.TableName(r.Entity),
+		Alias:     alias,
+		Correlate: r.Correlate,
+		On: alias + "." + naming.FKName(ref.Target) + " = " +
+			naming.TableName(ent.Name) + "." + naming.FKName(ref.Target),
+		DateField: r.DateField,
+		Not:       r.Not,
+	}
+	if out.DateField == "" {
+		out.DateField = SystemDateAnchor
+	}
+	// An inherit window reuses the query's; an independent one is its own.
+	// A require carrying a row link has no window at all — the link's day span
+	// is the constraint — which is what RequireInherit's doc records.
+	if win := r.IndependentWindow(); win != nil {
+		out.Window = &WindowIR{
+			Kind:       win.Kind,
+			Period:     win.Period,
+			WindowDays: win.WindowDays,
+			Offset:     win.Offset,
+		}
+		if out.Window.Kind == "" {
+			out.Window.Kind = "calendar"
+		}
+	} else if r.Link == nil {
+		out.Window = queryWindow
+	}
+	if r.Link != nil {
+		out.Link = &LinkIR{Kind: r.Link.Kind, Days: r.Link.Days, Field: out.DateField}
+	}
+	return out, true
+}
+
+// entityField resolves one field of one entity, tolerating an undeclared name.
+func entityField(snap *Snapshot, entity, field string) (FieldView, bool) {
+	ent, ok := snap.Entity(entity)
+	if !ok {
+		return FieldView{}, false
+	}
+	return ent.Field(field)
 }
 
 // dimensionHost walks a via chain to the entity that owns the grouping field.

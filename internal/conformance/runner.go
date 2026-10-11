@@ -246,6 +246,19 @@ func Run(opts Options) (*Report, error) {
 		); err != nil {
 			return report, err
 		}
+		// S7a-2. The artifact half: the negative cases assert that a bad
+		// declaration is refused, which is blind by construction to a lowering
+		// that compiles every query correctly and renders the wrong statement.
+		// These compare the emitted SQL and manifest byte for byte against
+		// checked-in goldens, one recorded check per artifact.
+		if err := RunAnalyticsArtifactCases(
+			filepath.Join(root, "manifest.yaml"),
+			opts.TemplatesDir,
+			"analytics.x6.artifact",
+			recordPass,
+		); err != nil {
+			return report, err
+		}
 	}
 	if requestedExtensions["actions.x6"] {
 		recordSkip := func(s SkippedCheck) {

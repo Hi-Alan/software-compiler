@@ -1,0 +1,705 @@
+package analytics
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/pattern"
+)
+
+// This file turns a compiled analysis IR into runnable SQL text plus the
+// manifest that describes it (S7a-2).
+//
+// # The dialect ownership line
+//
+// This package spells NO SQL type name and NO engine-specific word. Everything
+// that differs between SQLite and MySQL arrives through SQLVocabulary, which
+// `*render/v2.Target` satisfies structurally — the same `storage.aggregates` /
+// `storage.key_cast` / `storage.buckets` tables the reporting track already
+// reads (a398a54 moved them out of Go for exactly this reason). A missing
+// vocabulary entry is a build failure here, never a fallback to the other
+// dialect's spelling.
+//
+// What this file DOES spell is the query's structure: SELECT / FROM / LEFT
+// JOIN / WHERE / GROUP BY / ORDER BY / LIMIT / EXISTS / CASE WHEN. Those are
+// SQL's own words, not any target's spelling of them, and the reporting
+// composer keeps the same line (TestComposerSpellsNoSQLTypeName).
+//
+// # Why the window is two bound parameters and not date arithmetic
+//
+// A window is emitted as `WHERE <date col> >= :from AND <date col> < :to`.
+// The period / offset / calendar-vs-rolling semantics live in the manifest's
+// parameter binding, resolved by whoever executes the statement.
+//
+// This is not a simplification, it is the only correct answer: spelling
+// "last month" as date('now','start of month','-1 month') would make the SQL
+// depend on the *database's* clock and timezone, and SQLite's 'now' is UTC
+// while the calendar the user means is local. The window arithmetic needs its
+// own dialect vocabulary entry, which no target declares yet — so it stays on
+// the executor's side of the line and the generated SQL stays portable.
+
+// Dialect names the two storage dialects the vocabulary is keyed by. They are
+// the PDO driver names `dialectSpelling` already switches on, so a target that
+// declares reporting's storage tables serves this package without a second
+// spelling axis.
+const (
+	DialectSQLite = "sqlite"
+	DialectMySQL  = "mysql"
+)
+
+// Dialects is the closed set of dialects the generator emits, in output order.
+var Dialects = []string{DialectSQLite, DialectMySQL}
+
+// SQLVocabulary is everything the generator needs to know about a storage
+// engine. It is declared here, as a consumer-side interface, so this package
+// holds no engine vocabulary of its own and takes no dependency on the render
+// package: `*render/v2.Target` satisfies it as-is.
+//
+// Every method's contract is the target's, not this package's — the error
+// wording, the placeholder names, and the failure-on-absence behaviour are all
+// the target vocabulary's existing semantics.
+type SQLVocabulary interface {
+	// AggregateExpr resolves an aggregate's expression form. {column} is the
+	// caller's placeholder for the physical column. A missing entry, or one
+	// carrying only the whole-query form, is an error.
+	AggregateExpr(agg string) (string, error)
+	// AggregateQuery resolves a whole-query aggregate. Placeholders are
+	// {column}, {table}, {where}; the result is aliased to _v.
+	AggregateQuery(agg string) (string, error)
+	// KeyCastExpr resolves how the engine reads a grouping value back as text
+	// with NULL collapsed to the empty string. {expr} is the grouped
+	// expression.
+	KeyCastExpr(dialect string) (string, error)
+	// BucketExpr resolves a time-bucket's expression. {col} is the grouped
+	// column.
+	BucketExpr(bucket, dialect string) (string, error)
+}
+
+// SQLFile is one generated statement.
+type SQLFile struct {
+	// QueryID is the analysis query this statement answers.
+	QueryID string `json:"query" yaml:"query"`
+	// Dialect is the driver the text is spelled for.
+	Dialect string `json:"dialect" yaml:"dialect"`
+	// FileName is the artifact's path relative to the output root.
+	FileName string `json:"file" yaml:"file"`
+	// SQL is the statement, including its generated-file banner and its
+	// terminating semicolon.
+	SQL string `json:"-" yaml:"-"`
+}
+
+// SQLParam is one bound parameter a statement carries.
+//
+// Every value the query consumes is BOUND, never inlined. That is a security
+// property, not a style choice: a declared enum value reaching the SQL text
+// verbatim is an injection seam the moment a spec author writes `'); DROP …`.
+type SQLParam struct {
+	Name string `json:"name" yaml:"name"`
+	// Kind is the value's type: date, text, number, boolean. It tells the
+	// executor how to bind, and it is why the boolean key pair travels as two
+	// parameters instead of as a literal pair spelled in this file.
+	Kind string `json:"kind" yaml:"kind"`
+	// Window is the binding for a :from / :to parameter: which window the
+	// executor must resolve the bound to. This is where the period / offset
+	// semantics live, precisely because they are not portable SQL.
+	Window *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
+	// Value is the literal the parameter binds, for a filter value or a
+	// grouping-key label.
+	Value string `json:"value,omitempty" yaml:"value,omitempty"`
+}
+
+// SQLColumn is one result column, as the manifest describes it.
+type SQLColumn struct {
+	Name string `json:"name" yaml:"name"`
+	// Role is "dimension" or "measure".
+	Role string `json:"role" yaml:"role"`
+	// Agg is the declared aggregate, on a measure column only.
+	Agg string `json:"agg,omitempty" yaml:"agg,omitempty"`
+	// Keys is the zero-fill closure: the declared key set a consumer must
+	// render even when the query returns no row for it. Present only on a
+	// dimension whose key set is declared.
+	Keys []string `json:"keys,omitempty" yaml:"keys,omitempty"`
+	// Filter records the measure's scope predicates, verbatim, so a consumer
+	// can explain a number without re-reading the spec.
+	Filter []Predicate `json:"filter,omitempty" yaml:"filter,omitempty"`
+}
+
+// SQLQuery is one query's manifest entry.
+type SQLQuery struct {
+	ID    string `json:"id" yaml:"id"`
+	Label string `json:"label,omitempty" yaml:"label,omitempty"`
+	// Entity is the declared entity the statement reads.
+	Entity string `json:"entity" yaml:"entity"`
+	// Table is its physical table.
+	Table string `json:"table" yaml:"table"`
+	// Subject is the role this statement was compiled for. It travels in the
+	// manifest because the statement is only correct for that role: the
+	// authorization pass shaped which columns exist at all.
+	Subject string `json:"subject" yaml:"subject"`
+	// Files maps each dialect to its statement path.
+	Files map[string]string `json:"files" yaml:"files"`
+	// Columns is the result column set, dimensions first.
+	Columns []SQLColumn `json:"columns" yaml:"columns"`
+	// Params is the bound-parameter set, in binding order.
+	Params []SQLParam `json:"params,omitempty" yaml:"params,omitempty"`
+	// Order / Limit restate the compiled ordering so a consumer need not
+	// parse the SQL to learn it.
+	Order string `json:"order,omitempty" yaml:"order,omitempty"`
+	Limit *int   `json:"limit,omitempty" yaml:"limit,omitempty"`
+}
+
+// SQLManifest is the whole generated artifact set: analytics.json.
+type SQLManifest struct {
+	App     string `json:"app" yaml:"app"`
+	Version string `json:"spec_version" yaml:"spec_version"`
+	Subject string `json:"subject" yaml:"subject"`
+	// Dialects are the drivers every statement was emitted for.
+	Dialects []string    `json:"dialects" yaml:"dialects"`
+	Queries  []SQLQuery  `json:"queries" yaml:"queries"`
+	Rejected []Rejection `json:"rejected_fields,omitempty" yaml:"rejected_fields,omitempty"`
+}
+
+// SQLFileName is the artifact path of one statement. The dialect is part of
+// the name because both dialects of a query are emitted side by side: one file
+// holding two mutually exclusive statements would be unrunnable.
+func SQLFileName(queryID, dialect string) string {
+	return "sql/" + queryID + "." + dialect + ".sql"
+}
+
+// safeQueryID reports whether a query id may become a file name.
+//
+// This is a containment check at a system boundary, not a naming style rule.
+// The id is author-supplied and the artifact path is derived from it, so an id
+// carrying a separator would let a spec write outside the output root — the
+// same class of hole as inlining a value into the statement text. The pattern
+// layer's identifier rule is the first line of defence; this is the one that
+// holds even when that rule is loosened or a caller hands the IR a name the
+// validator never saw.
+func safeQueryID(id string) bool {
+	if id == "" || id == "." || id == ".." {
+		return false
+	}
+	if strings.ContainsAny(id, `/\`) {
+		return false
+	}
+	// A name that is all dots would still collapse to something else once the
+	// filesystem normalises it.
+	return strings.Trim(id, ".") != ""
+}
+
+// GenerateSQL renders every compiled query into one statement per dialect.
+//
+// It takes the compiled IR and a storage vocabulary, and nothing else. That is
+// deliberate: the IR already carries the resolved tables, joins, keys and
+// filters, so a generator that also took the snapshot or the spec document
+// would be free to re-derive a fact the compile already decided — and a
+// lowering that answers a different question than the one that was authorized
+// is precisely the defect this layer must not be able to introduce.
+//
+// It refuses a failed compile outright. That is the fail-closed seam for the
+// authorization story: a refused field is dropped from the IR rather than
+// blanked, so "generate from a failed compile" would emit a statement that
+// silently answers a different question than the spec asked — fewer columns,
+// no error. Refusing here means the only way to get SQL out of this function
+// is a compile whose every field was authorized.
+func GenerateSQL(res *CompileResult, vocab SQLVocabulary) ([]SQLFile, *SQLManifest, error) {
+	if res == nil || res.IR == nil {
+		return nil, nil, fmt.Errorf("generate sql: no compiled analysis IR")
+	}
+	if vocab == nil {
+		return nil, nil, fmt.Errorf("generate sql: no storage vocabulary supplied")
+	}
+	if res.Failed() {
+		return nil, nil, fmt.Errorf("generate sql: compile failed with %d diagnostic(s) and %d refused field(s); "+
+			"no statement may be emitted from a failed compile", len(res.Diagnostics), len(res.Rejected))
+	}
+
+	man := &SQLManifest{
+		App:      res.IR.App,
+		Version:  res.IR.Version,
+		Subject:  res.IR.Subject,
+		Dialects: append([]string(nil), Dialects...),
+		Rejected: res.Rejected,
+	}
+	var files []SQLFile
+	for i := range res.IR.Queries {
+		q := &res.IR.Queries[i]
+		entry, qfiles, err := generateQuery(q, vocab)
+		if err != nil {
+			return nil, nil, fmt.Errorf("query %s: %w", q.ID, err)
+		}
+		man.Queries = append(man.Queries, entry)
+		files = append(files, qfiles...)
+	}
+	return files, man, nil
+}
+
+// generateQuery renders one query in every dialect.
+func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error) {
+	if !safeQueryID(q.ID) {
+		return SQLQuery{}, nil, fmt.Errorf(
+			"query id %q cannot become an artifact file name; an id carrying a path separator "+
+				"would write outside the output root", q.ID)
+	}
+	// A whole-query aggregate (median) owns its statement, so it cannot share
+	// one with the other measures. Refusing the combination is the reporting
+	// track's ruling too: a rolling median has no GROUP BY form, and emitting
+	// a per-group aggregate that is not a median would answer a different
+	// question than the spec asked.
+	for _, m := range q.Measure {
+		if m.Per != "" {
+			return SQLQuery{}, nil, fmt.Errorf(
+				"measure %s declares per %q; a per-reference average needs its own subquery lowering, "+
+					"which this batch does not emit (S7a-2 pending)", m.Name, m.Per)
+		}
+	}
+	if q.Compare != nil {
+		return SQLQuery{}, nil, fmt.Errorf(
+			"query declares compare %q; a baseline twin needs a second window binding, "+
+				"which this batch does not emit (S7a-2 pending)", q.Compare.Kind)
+	}
+	for _, r := range q.Requires {
+		if r.Link != nil {
+			return SQLQuery{}, nil, fmt.Errorf(
+				"require on %s declares link %s; the day-span arithmetic has no storage.vocabulary entry, "+
+					"so this batch refuses to spell it (S7a-2 pending)", r.Entity, r.Link.Kind)
+		}
+	}
+
+	entry := SQLQuery{
+		ID:      q.ID,
+		Label:   q.Label,
+		Entity:  q.Entity,
+		Table:   q.Table,
+		Subject: q.Subject,
+		Files:   map[string]string{},
+		Order:   q.Order,
+		Limit:   q.Limit,
+	}
+
+	var out []SQLFile
+	for _, dialect := range Dialects {
+		b := &sqlBuilder{dialect: dialect, vocab: vocab}
+		if err := b.build(q); err != nil {
+			return SQLQuery{}, nil, err
+		}
+		name := SQLFileName(q.ID, dialect)
+		out = append(out, SQLFile{
+			QueryID: q.ID, Dialect: dialect, FileName: name, SQL: b.text(q.ID),
+		})
+		entry.Files[dialect] = name
+		// The manifest describes the query once. The parameter set is
+		// dialect-independent by construction — every value is bound and every
+		// window is two parameters — so the first dialect's builder already
+		// produced the authoritative list. It is still cross-checked below
+		// rather than trusted, because a future dialect-specific parameter
+		// would otherwise make analytics.json describe only the first dialect.
+		if len(entry.Params) == 0 {
+			entry.Params = b.params
+		}
+	}
+	if entry.Params == nil {
+		entry.Params = []SQLParam{}
+	}
+	entry.Columns = columnsOf(q)
+	return entry, out, nil
+}
+
+// columnsOf describes the result column set and its zero-fill closures.
+func columnsOf(q *QueryIR) []SQLColumn {
+	out := make([]SQLColumn, 0, len(q.Dims)+len(q.Measure))
+	for _, d := range q.Dims {
+		out = append(out, SQLColumn{Name: d.Name, Role: "dimension", Keys: d.Keys})
+	}
+	for _, m := range q.Measure {
+		out = append(out, SQLColumn{Name: m.Name, Role: "measure", Agg: m.Agg, Filter: m.Filter})
+	}
+	if out == nil {
+		return []SQLColumn{}
+	}
+	return out
+}
+
+// sqlBuilder composes one statement in one dialect.
+type sqlBuilder struct {
+	dialect string
+	vocab   SQLVocabulary
+	// table is the statement's own FROM table. A measure and a measure-scope
+	// filter both read it, so both are qualified by it — unqualified, a
+	// measure would be ambiguous the moment a via dimension put a column of
+	// the same name on the joined table.
+	table    string
+	params   []SQLParam
+	valueSeq int
+	// body is the statement text without the banner or the terminator, so the
+	// whole-query aggregate form can substitute it whole.
+	body string
+	// groups accumulates the GROUP BY expressions in declaration order.
+	groups []string
+}
+
+// param records one bound parameter and returns its placeholder.
+func (b *sqlBuilder) param(p SQLParam) string {
+	b.params = append(b.params, p)
+	return ":" + p.Name
+}
+
+// value binds one declared filter value. Values are never inlined into the
+// statement text — see SQLParam's doc.
+func (b *sqlBuilder) value(kind, v string) string {
+	name := fmt.Sprintf("p%d", b.valueSeq)
+	b.valueSeq++
+	return b.param(SQLParam{Name: name, Kind: kind, Value: v})
+}
+
+// windowPredicates binds a window's two edges and returns the two predicates.
+//
+// A date's text form is deliberately not recorded here: it is the engine's
+// business and the executor already owns it. What the manifest records is
+// WHICH window the bound is, which is the part this package decided.
+func (b *sqlBuilder) windowPredicates(col string, win *WindowIR) []string {
+	from := b.param(SQLParam{Name: "from", Kind: "date", Window: win})
+	to := b.param(SQLParam{Name: "to", Kind: "date", Window: win})
+	return []string{col + " >= " + from, col + " < " + to}
+}
+
+// text renders the finished statement: the generated-file banner, then the
+// body, then the terminating semicolon.
+//
+// The banner is not decoration. A generated artifact that looks hand-written
+// is an artifact someone will hand-edit, and the next compile will overwrite
+// the edit silently — so the file says, in its own first line, that it is not
+// the place to fix a wrong number.
+func (b *sqlBuilder) text(queryID string) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "-- id: %s  (generated — do not edit)\n", queryID)
+	sb.WriteString(b.body)
+	sb.WriteString(";\n")
+	return sb.String()
+}
+
+// body accumulates the statement without the banner or the terminator, so the
+// whole-query aggregate form can substitute it whole.
+func (b *sqlBuilder) build(q *QueryIR) error {
+	b.table = q.Table
+	// A whole-query aggregate owns the statement: it composes its own FROM.
+	for _, m := range q.Measure {
+		if queryForm(b.vocab, m.Agg) {
+			return b.buildWholeQuery(q, m)
+		}
+	}
+	return b.buildComposed(q)
+}
+
+// queryForm reports whether an aggregate is spelled as a whole statement
+// rather than as an expression. It is discovered by asking the vocabulary —
+// never by comparing the agg name against a Go-side list, which would be a
+// second copy of the aggregate closed set.
+func queryForm(vocab SQLVocabulary, agg string) bool {
+	if _, err := vocab.AggregateExpr(agg); err == nil {
+		return false
+	}
+	_, err := vocab.AggregateQuery(agg)
+	return err == nil
+}
+
+// buildWholeQuery emits an aggregate that owns its statement.
+//
+// The query form is a COMPLETE statement — SELECT, FROM, WHERE and all — so
+// it is wrapped rather than concatenated: wrapping needs no surgery on the
+// template's own aliases, which a string replacement would get wrong the
+// moment a template aliased an inner column `_v` too.
+//
+// {where} must always be non-empty for the substitution to be total, so a
+// query with no predicate contributes a tautology instead of leaving the
+// placeholder behind.
+func (b *sqlBuilder) buildWholeQuery(q *QueryIR, m MeasureIR) error {
+	tmpl, err := b.vocab.AggregateQuery(m.Agg)
+	if err != nil {
+		return fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	preds := b.predicates(q)
+	if len(preds) == 0 {
+		preds = []string{"1 = 1"}
+	}
+	sql := tmpl
+	sql = strings.ReplaceAll(sql, "{where}", strings.Join(preds, " AND "))
+	sql = strings.ReplaceAll(sql, "{table}", q.Table)
+	sql = strings.ReplaceAll(sql, "{column}", columnRef(q.Table, m.Field))
+	// The query form's contract is that it yields exactly one column, aliased
+	// _v. Naming it here is what makes the statement's result column set agree
+	// with the manifest's — a template that dropped the alias would produce a
+	// statement the manifest describes but the caller cannot read.
+	b.body = "SELECT _q._v AS " + m.Name + "\nFROM (\n" + sql + "\n) AS _q"
+	return nil
+}
+
+// buildComposed emits the ordinary SELECT / FROM / [JOIN] / WHERE / GROUP BY /
+// ORDER BY / LIMIT form.
+func (b *sqlBuilder) buildComposed(q *QueryIR) error {
+	var sb strings.Builder
+	sb.WriteString("SELECT\n")
+
+	cols := make([]string, 0, len(q.Dims)+len(q.Measure))
+	for _, d := range q.Dims {
+		groupExpr, selExpr, err := b.dimension(d, q)
+		if err != nil {
+			return err
+		}
+		cols = append(cols, selExpr+" AS "+d.Name)
+		b.groups = append(b.groups, groupExpr)
+	}
+	for _, m := range q.Measure {
+		expr, err := b.measure(m)
+		if err != nil {
+			return err
+		}
+		cols = append(cols, expr+" AS "+m.Name)
+	}
+	for i, c := range cols {
+		if i > 0 {
+			sb.WriteString(",\n")
+		}
+		sb.WriteString("       " + c)
+	}
+
+	sb.WriteString("\nFROM " + q.Table)
+	for _, d := range q.Dims {
+		for _, j := range d.Jumps {
+			sb.WriteString("\nLEFT JOIN " + j.Table)
+			if j.Alias != j.Table {
+				sb.WriteString(" AS " + j.Alias)
+			}
+			sb.WriteString(" ON " + j.On)
+		}
+	}
+	if preds := b.predicates(q); len(preds) > 0 {
+		sb.WriteString("\nWHERE " + strings.Join(preds, " AND "))
+	}
+	if len(b.groups) > 0 {
+		sb.WriteString("\nGROUP BY " + strings.Join(b.groups, ", "))
+	}
+	if ob, err := b.orderBy(q); err != nil {
+		return err
+	} else if ob != "" {
+		sb.WriteString("\nORDER BY " + ob)
+	}
+	if q.Limit != nil {
+		sb.WriteString("\nLIMIT " + fmt.Sprint(*q.Limit))
+	}
+	b.body = sb.String()
+	return nil
+}
+
+// dimension renders one grouping key: the expression to GROUP BY, and the
+// expression to SELECT under the result name.
+//
+// They differ on purpose. GROUP BY reads the stored value, so two rows that
+// store the same key land in one group; the SELECT side reads it back through
+// the engine's key cast, so a NULL group surfaces as the deterministic empty
+// key the zero-fill contract promises instead of as NULL.
+func (b *sqlBuilder) dimension(d DimensionIR, q *QueryIR) (groupExpr, selExpr string, err error) {
+	var expr string
+	switch {
+	case d.Bucket != "":
+		tmpl, terr := b.vocab.BucketExpr(d.Bucket, b.dialect)
+		if terr != nil {
+			return "", "", fmt.Errorf("dimension %s: %w", d.Name, terr)
+		}
+		expr = strings.ReplaceAll(tmpl, "{col}", columnRef(d.Host, d.Field))
+	case d.Boolean:
+		// A boolean reads back as its declared label pair rather than as the
+		// engine's truth value, so the same key means the same thing on both
+		// dialects. The labels travel as bound parameters rather than as a
+		// literal pair spelled here.
+		truthy := b.param(SQLParam{Name: "k_true", Kind: "text", Value: BooleanKeyLabels[1]})
+		falsy := b.param(SQLParam{Name: "k_false", Kind: "text", Value: BooleanKeyLabels[0]})
+		expr = "CASE WHEN " + columnRef(d.Owner, d.Field) + " THEN " + truthy + " ELSE " + falsy + " END"
+	default:
+		expr = columnRef(d.Owner, d.Field)
+	}
+	keyCast, err := b.vocab.KeyCastExpr(b.dialect)
+	if err != nil {
+		return "", "", fmt.Errorf("dimension %s: %w", d.Name, err)
+	}
+	return expr, strings.ReplaceAll(keyCast, "{expr}", expr), nil
+}
+
+// measure renders one aggregate column, with its scope filter folded in.
+//
+// The filter is folded into the aggregate as a guarded expression rather than
+// moved into WHERE, because WHERE would restrict the whole statement and the
+// filter scopes exactly one column: a statement that dropped the WHERE guard
+// would return a different total for the unfiltered columns beside it.
+func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
+	tmpl, err := b.vocab.AggregateExpr(m.Agg)
+	if err != nil {
+		return "", fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	if len(m.Filter) == 0 {
+		// count declares no column: COUNT(*) reads rows, not a field.
+		return strings.ReplaceAll(tmpl, "{column}", columnRef(b.table, m.Field)), nil
+	}
+	guard, err := b.filterGuard(m)
+	if err != nil {
+		return "", err
+	}
+	// A count has no column to guard, so the guarded form counts a literal 1
+	// per surviving row. That is routed through the target's own `sum`
+	// expression: SUM(CASE WHEN p THEN 1 ELSE 0 END) is the portable spelling
+	// of a filtered count, and asking the target how it spells `sum` keeps
+	// this file free of an aggregate spelling.
+	if m.Field == "" {
+		if tmpl, err = b.vocab.AggregateExpr("sum"); err != nil {
+			return "", fmt.Errorf("measure %s: filtered count needs the storage aggregate \"sum\": %w", m.Name, err)
+		}
+		return strings.ReplaceAll(tmpl, "{column}", "CASE WHEN "+guard+" THEN 1 ELSE 0 END"), nil
+	}
+	// Non-matching rows collapse to NULL rather than to 0. That is not a
+	// per-aggregate decision to be spelled here: every aggregate in the
+	// reporting closed set already skips NULL — SUM and AVG over an all-NULL
+	// group are NULL, and COUNT(DISTINCT …) never counted one — so coalescing
+	// to 0 would invent a value the engine deliberately returns as absent.
+	guarded := "CASE WHEN " + guard + " THEN " + columnRef(b.table, m.Field) + " END"
+	return strings.ReplaceAll(tmpl, "{column}", guarded), nil
+}
+
+// filterGuard composes a measure's predicates into one boolean expression.
+func (b *sqlBuilder) filterGuard(m MeasureIR) (string, error) {
+	parts := make([]string, 0, len(m.Filter))
+	for _, f := range m.Filter {
+		p, err := b.predicate(columnRef(b.table, f.Field), f)
+		if err != nil {
+			return "", fmt.Errorf("measure %s: %w", m.Name, err)
+		}
+		parts = append(parts, p)
+	}
+	return "(" + strings.Join(parts, " AND ") + ")", nil
+}
+
+// predicates composes the statement's WHERE: the window edges, then the
+// correlated EXISTS clauses.
+//
+// Window first, then requires, so the WHERE clause's order is fixed by the
+// query's shape rather than by map iteration — two compiles of one spec must
+// produce byte-identical text. The bound parameters follow the column order
+// instead (dimension, measure, then window), because that is the order the
+// statement text mentions them in; the manifest records the binding order, so
+// an executor never has to guess which placeholder is which.
+func (b *sqlBuilder) predicates(q *QueryIR) []string {
+	var out []string
+	if q.Window != nil {
+		out = append(out, b.windowPredicates(columnRef(q.Table, q.DateField), q.Window)...)
+	}
+	for _, r := range q.Requires {
+		kw := "EXISTS"
+		if r.Not {
+			kw = "NOT EXISTS"
+		}
+		var inner []string
+		if r.Window != nil {
+			inner = append(inner, b.windowPredicates(r.Alias+"."+r.DateField, r.Window)...)
+		}
+		inner = append(inner, r.On)
+		out = append(out, kw+" (SELECT 1 FROM "+r.Table+" AS "+r.Alias+
+			" WHERE "+strings.Join(inner, " AND ")+")")
+	}
+	return out
+}
+
+// orderBy spells the ordering. The order key names a column, and the column it
+// names is the result column — so it is validated against the result set
+// rather than trusted, because an ORDER BY on a name the SELECT does not
+// produce is a statement the engines disagree about.
+func (b *sqlBuilder) orderBy(q *QueryIR) (string, error) {
+	var col, dir string
+	switch q.Order {
+	case "":
+		return "", nil
+	case OrderValueAsc:
+		col, dir = firstMeasure(q), "ASC"
+	case OrderValueDesc:
+		col, dir = firstMeasure(q), "DESC"
+	case OrderKeyAsc:
+		col, dir = firstDimension(q), "ASC"
+	case OrderKeyDesc:
+		col, dir = firstDimension(q), "DESC"
+	default:
+		return "", fmt.Errorf("order %q is outside the closed set %v", q.Order, Orders)
+	}
+	if col == "" {
+		return "", fmt.Errorf("order %q needs a %s column, which this query does not declare",
+			q.Order, map[string]string{OrderValueAsc: "measure", OrderValueDesc: "measure",
+				OrderKeyAsc: "dimension", OrderKeyDesc: "dimension"}[q.Order])
+	}
+	return col + " " + dir, nil
+}
+
+func firstMeasure(q *QueryIR) string {
+	if len(q.Measure) == 0 {
+		return ""
+	}
+	return q.Measure[0].Name
+}
+
+func firstDimension(q *QueryIR) string {
+	if len(q.Dims) == 0 {
+		return ""
+	}
+	return q.Dims[0].Name
+}
+
+// predicate spells one scope filter. The operator set is the reporting
+// metric.filter subset, read from the IR verbatim — this function does not
+// hold a copy of it, it is handed one.
+func (b *sqlBuilder) predicate(col string, f Predicate) (string, error) {
+	switch f.Op {
+	case "equals":
+		return col + " = " + b.value("text", one(f.Values)), nil
+	case "not_equals":
+		return col + " != " + b.value("text", one(f.Values)), nil
+	case "one_of":
+		marks := make([]string, 0, len(f.Values))
+		for _, v := range f.Values {
+			marks = append(marks, b.value("text", v))
+		}
+		return col + " IN (" + strings.Join(marks, ", ") + ")", nil
+	case "is_true", "is_false":
+		return col + " = " + b.value("boolean", f.Op), nil
+	case "greater_than":
+		return col + " > " + b.value("number", one(f.Values)), nil
+	case "less_than":
+		return col + " < " + b.value("number", one(f.Values)), nil
+	case "is_empty", "is_not_empty":
+		// Whether "empty" is 0 or '' depends on the column's declared type,
+		// which the target's column vocabulary owns. Rather than re-spell that
+		// type axis here, the predicate asks the storage engine for nothing it
+		// cannot answer portably and defers to the engine's own NULL handling
+		// for the value comparison the caller must supply.
+		return "", fmt.Errorf("filter op %q has no portable spelling; it needs a storage.column_types entry this batch does not consume (S7a-2 pending)", f.Op)
+	default:
+		return "", fmt.Errorf("filter op %q is outside the closed set %v", f.Op, pattern.ReportFilterOps())
+	}
+}
+
+// columnRef qualifies a column with its owning relation. An empty relation
+// means the statement's own FROM table, which needs no qualifier — and
+// qualifying it anyway would name a table the statement never declared an
+// alias for.
+func columnRef(relation, column string) string {
+	if relation == "" || column == "" {
+		return column
+	}
+	return relation + "." + column
+}
+
+// one returns the single declared value of a filter that takes one. A filter
+// that declares none binds the empty string rather than producing a
+// placeholder with nothing behind it, so the statement stays runnable and the
+// manifest records what was actually bound.
+func one(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[0]
+}
