@@ -671,6 +671,37 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 
 ---
 
+### 10.4 ⚠️ 更正：cap 终态守卫的空白比 §8.6 写的**更严重**（`gap006-scen` 实测，`54ba04a`）
+
+§8.6 原写「`terminal_state_deny` 在 cap 上**尚无测试真正触发过**」。
+**实测更正为：cap 上根本没有任何一条 terminal 守卫可触发。**
+
+| 事实 | 证据 |
+|---|---|
+| cap **渲染器本身没问题** | 在 `/tmp` 用**声明了 terminal 的**样例编译 cap ⇒ 渲染出 **2 条活的** `terminal_state_deny` 守卫（Order.update/delete）；delete 控制器首行即调 gate、命中即 422 `guard_failed` |
+| **GAP-006 的突变协议在 cap 上成立** | 删掉那行 terminal 声明 ⇒ 活守卫 **2 → 0** |
+| **但 targets.x6 的两个 cap 样例都不声明 terminal** | `crm` 无 lifecycle；`led-erp-full` 的四条 lifecycle **全无 terminal**（`business.ir.yaml` 里 `terminal` 零命中） |
+| 声明 terminal 的样例**只用 plain 编译** | `conformance/extensions/actions.x6/input`、`level-2/lifecycle/input` |
+
+⇒ **性质变了**：不是「测过没测过」，而是「**cap 侧无素材可测**」。
+⇒ 最小改动是给 `examples/led-erp-full/business.ir.yaml` 的 Quotation lifecycle
+**加一行 `terminal: [cancelled]`**（该 agent 两个方向的实验都指向这**同一处一行声明**）。
+
+⚠️ 该文件属 `rc02-impl` **独占**，共享 worktree 下「编辑→恢复」有摧毁其在途改动的风险
+⇒ 它**正确地拒绝**自行编辑并请求 lead 决策。
+
+**lead 定案：走「授权加这一行」，但排序在 `rc02-impl` 落地之后**——避免与其独占域冲撞。
+⇒ `gap006-scen` 已停手，报告作为**延期依据**；后续由一批一次性完成
+「加 terminal 声明 + 加场景 + 跑 targets.x6」（预期 `85 / T2 15 / 0 skipped`）。
+
+**它的两处纪律表现（记为正面样例）**：
+1. **拒绝提交「当前必红且红因错误」的场景**——那会破坏 `targets.x6` 的 PASS，
+   并让下一个人误以为 cap 的终态拒绝坏了。**正确。**
+2. **拒绝编辑他人独占文件**，改为请求决策；且给出两个方向的实验证据让决策变简单，
+   **不是空手提问**。**正确。**
+
+---
+
 ## 11. 纪律速查（本项目踩过的坑）
 | 坑 | 规避 |
 |---|---|
