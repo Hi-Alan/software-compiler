@@ -700,6 +700,29 @@ Q3–Q7 按 brief 的安全默认执行（算子只 `{add}`、舍入归 target�
 2. **拒绝编辑他人独占文件**，改为请求决策；且给出两个方向的实验证据让决策变简单，
    **不是空手提问**。**正确。**
 
+#### 10.4.1 ✅ 它关于「要不要把 `/tmp` 实验固化成断言」的建议 —— lead 核实后**采纳**
+
+它的建议：**不必**为那三条渲染级实验新增断言，因为已被**传递覆盖**：
+① `internal/compile/v2_relations_test.go:TestV2TerminalStateDenyGuard`（IR 层、目标无关）
+② cap 与 plain 的 `action_controller.php.jet` **逐字节同源**
+⇒ 真正要固化的只有**运行时那条**（后续批次的 `terminal_deny.yaml` 断言 422）。
+
+**lead 核实（不采信其自报）**：
+- 该测试**确实存在**（`v2_relations_test.go:132`）
+- 且它**自带 GAP-006 突变协议**：`compileV2Mutated` 删掉 `terminal: [closed]` 声明后，
+  断言守卫数 **1 → 0**（`:152-160`）⇒ **它本身就是「塞垃圾变红」式的有牙测试**，
+  不是空壳
+- 两套 `action_controller.php.jet` 至今 **IDENTICAL**（lead 实 diff）
+
+⇒ **论证成立，采纳。** 不新增 golden（它建议「优先扩展现有 cap 验收或加 targets.x6 T1
+静态检查，而非新增 golden」，理由充分：新增 golden 的维护成本高于其增量价值）。
+
+⚠️ 但记一条**边界**：两模板「逐字节同源」是**当前**事实，不是**永恒**保证。
+一旦有人因 cap 的合法差异（如分区注入）修改 cap 的 `action_controller.php.jet`，
+**该传递覆盖立即失效**。⇒ 后续若 cap 版被有意分叉，**必须同时补 cap 侧断言**。
+
+**提交**：`54ba04a`（报告初稿）、`fa7d202`（追加 §⑧）。未碰任何禁止文件，未提交场景。
+
 ---
 
 ## 11. 纪律速查（本项目踩过的坑）
