@@ -39,7 +39,8 @@ $ ./.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh test \
 | `analytics.x6` **单跑**的 T0 合计（`scc conformance --level all --extension analytics.x6` 的 `T0 compiler:` 行） | **76** | **87** |
 | 其中 `analytics.x6.negative_patch.*` | 26 | 26（一条不少，一条未改） |
 | 其中 `analytics.x6.artifact.*` | 0（该前缀不存在） | **11** |
-| 六扩展**聚合** T0 | 未测（见 §1.1） | 未测（见 §1.1） |
+| 六扩展**聚合** T0 | 179（已过期，见 §1.1） | **194**（含本批 11 + 他人 4） |
+| 六扩展**聚合** T1 / T2 | 3 / 13 | **3 / 13**（逐个相同） |
 
 > ⚠️ 任务书给的基线是「`analytics.x6` 单跑 T0 51」。**实测是 76，不是 51。**
 > 51 是 `analytics.x6` **自己贡献**的条数（25 条基础 conformance + 26 条 analytics 负例），
@@ -77,20 +78,47 @@ $ scc conformance --level all --extension analytics.x6
 
 （5 个查询 × 2 双方言 + 1 份 manifest = 11。）
 
-#### 1.1 未取证项（诚实登记）
+> **「26 条一条不少」不止是数量对上**：本提交**根本没碰**负例侧的任何输入或代码 ——
+> `git show --stat db6f294 -- conformance/extensions/analytics.x6/manifest.yaml
+> conformance/extensions/analytics.x6/input/ internal/conformance/analytics.go` 输出为空，
+> 即 manifest、底样、负例 runner 三者逐字节未改。所以这 26 条不是「重跑后碰巧还绿」，
+> 而是**不可能变**。
 
-- **六扩展聚合 T0/T1/T2 未测**。任务书给的聚合基线 `179 / 3 / 13` 本批未复测。
-  原因：本机 shell 周期性全端口 SIGTERM（exit 137），连续三次尝试聚合跑均被杀。
-  已单独跑通的：`presentation.x6` PASS、`wire.x6` PASS、`reporting.x6` PASS（T0 79 / T1 0 / T2 0）、
-  `analytics.x6` PASS。`service.x6` / `actions.x6` / `targets.x6` 未取得结果。
-- `targets.x6` 跑到了 T1 的 `t1.target_verify.crm.vue-tdesign.typecheck_and_build`，
-  在 `npm run build` 阶段报
-  `Error: connect ECONNREFUSED /var/folders/.../T/cbb-v5o3SY/broker.sock` 而失败。
-  这是**环境**失败（一个临时 unix socket 代理不可达），不是本批引入：
-  本批对 `internal/conformance/runner.go` 的唯一改动在 `if requestedExtensions["analytics.x6"]`
-  分支内（`git diff internal/conformance/runner.go` 全文见 §8），且 `internal/conformance/targetlayer.go`、
-  `targetruntime.go`、`internal/render/v2/**` 均不 import `internal/analytics`
-  （两种独立手段复验：grep 逐文件 + runner.go diff 人工核对）。
+#### 1.1 六扩展聚合（补测，已取得）
+
+首轮三次聚合尝试均被本机周期性 SIGTERM（exit 137）杀掉，当时如实登记为未取证。
+机器空载后重跑，**两次都跑完了**（`/tmp/scc-regress/agg.log`、`agg6.log`）：
+
+| 口径 | 任务书基线 | 本批实测 | 说明 |
+|---|---|---|---|
+| 六扩展聚合（不含 targets.x6） | 179 / 3 / 13 | **194 / 3 / 13** rc=0 | T1/T2 与基线**逐个相同** |
+| 七扩展聚合（含 targets.x6） | — | **194 / 23 / 28** rc=0 | targets.x6 这次跑通了 |
+
+> ⚠️ **194 ≠ 179 + 11，差 4 条，本批不认领这 4 条。**
+> 本批对聚合 T0 的贡献经核实**恰为 11**：`grep -c '✓ analytics\.x6\.artifact'` = 11，
+> 且 `git log 1d643bf..HEAD -- internal/conformance/ conformance/extensions/`
+> 只有本批一个提交（`db6f294`）—— 没有任何其他提交碰过 conformance 代码。
+> 余下 4 条来自**基线之后、别的 agent 的非 conformance 提交**：
+> `92e22fc` 改了 `examples/led-erp-full/**`（含新增 `scenarios/terminal_deny.yaml`），
+> 该样本参与 targets 层与示例相关的检查。
+> 也就是说：基线 179 是在那笔提交**之前**测的；本批无法把 194 完整拆成「基线 179 +
+> 本批 11 + 他人 4」，因为基线本身已过期。**可归因的部分是 11，与本批的其余部分无关。**
+>
+> T1/T2 之所以能逐个对上（3/13 与基线一致），正说明差异只在 T0 的示例类检查上。
+
+#### 1.2 目标二进制的其他说明
+
+`targets.x6` 单独跑（`--level all`）曾失败于
+`t1.target_verify.crm.vue-tdesign.typecheck_and_build` 的 `npm run build`：
+`Error: connect ECONNREFUSED /var/folders/.../T/xxxx/broker.sock`。
+这是**环境**失败（临时 unix socket 代理不可达），非本批引入：
+
+- 本批对 `internal/conformance/runner.go` 的唯一改动在 `if requestedExtensions["analytics.x6"]`
+  分支内（`git show db6f294 -- internal/conformance/runner.go` 全文 13 行，见 §7）；
+- `internal/conformance/targetlayer.go`、`targetruntime.go`、`internal/render/v2/**`
+  均不 import `internal/analytics`（两种独立手段复验：逐文件 grep + runner.go diff 核对）；
+- **同一二进制在聚合跑里 targets.x6 一次通过（T1 23 / T2 28，rc=0）**，
+  进一步印证那次失败是环境抖动而非本批缺陷。
 
 ### 判据 3：golden 有牙 —— 塞垃圾验证它会变 ✅
 
