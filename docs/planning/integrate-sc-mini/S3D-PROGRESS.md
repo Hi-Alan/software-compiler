@@ -32,7 +32,7 @@
 | 1 | SR-01 | `k1` 不该含 $p2 实含（查询未生效） | **L4 已声明、模板未渲染** | S3b |
 | 2 | SR-02 | 同上 | 同上 | S3b |
 | 3 | RC-02 | `received_cents` = NULL | effect 词汇无累加算子 | S5/S5b |
-| 4 | **RB-02** | 期望 403 实得 **422** | 授权环被校验环遮蔽 | **未定** |
+| 4 | **RB-02** | 期望 403 实得 **422** | 🔴 **产物契约自相矛盾 + 语义分层错误**，修法需 RFC 修订 | **未定· 建议优先** |
 | 5 | ~~DF-02~~ | ~~`derive.partner_id` = NULL~~ | ⚠️ **已撤销：不是回归**（见下） | — |
 
 ⚠️ 4 是新发现，**原表从未登记**。
@@ -62,6 +62,41 @@
 ⚠️ lead 已**否决** `df-diag` 提出的方案 A（在 dialect 加 `_id` 回退），
 理由见上。报告：`reports/DF-02-diagnosis.md`（含 11 条已排除可能性清单）。
 
+### 2.2 🔴 RB-02 诊断完成（2026-10-10 19:4x，`rb-diag` + lead 复核）
+
+**我先前的定性是错的**（我曾说它是「T12a §4.1 发现 1 的同类残留」）。实为**不同层的第二个遮蔽点**。
+
+**这次 422 的真正来源**：不是 Form Request，而是六环闸门**第 2 环 `parameters_valid`**
+（`action_controller.php.jet:228-246`）。RB-02 的 hack body 带了 `tenant`，
+而 `Quotation.update` 的 input face（write_projection）只有 `[quote_no, partner]`
+⇒ 第 2 环判「field tenant is not in the input contract」返 422，
+**在第 5 环之前短路**。
+
+**根因是产物契约自相矛盾**（lead 已逐条核实）：
+- `examples/led-erp-full/business.ir.yaml:128` — `tenant` 是 `required: true`
+  （所以 Form Request 与 seed 必须带它）
+- 同文件 `:191` — `form_fields: [quote_no, partner]`（所以闸门第 2 环禁止它）
+⇒ **「必须带 tenant 才能过校验」与「带了 tenant 就被闸门拒」同时成立
+⇒ 该请求在任何主体下都不可能成功。spec 无解**（改spec 会让Form Request 反向失败）。
+**这是产物缺陷，不是 spec 缺陷。**
+
+**更严重的一层**：即使第 2 环不存在，RB-02 也只会从 422 变成另一个 422——
+因为 ownership 的**身份半边被放在第 5 环（422）**，而第 1 环只做**存在性**检查。
+`action_controller.php.jet:196-201` 注释原文说明了这一点，lead 已核实。
+本该给 403 的 `authorizeRecord` 在 `update.php.jet:20-22`，**排在闸门之后，永远到不了**。
+
+⚠️ **修法需RFC 修订**：`docs/rfcs/RFC-0020-action-contract.md` 明确把 ownership_deny
+定义在**第 5 环**。要让它产生 403，必须把身份半边上移到第 1 环——
+**这是契约语义变更，不是模板 bug**。
+`rb-diag` 给出的两步修法（① `context_actions.go:361-365` attachInput 并入 required 字段，
+② ownership 身份半边上移 ring 1）里，**② 必须先走 RFC 修订**。
+
+**为什么只有 RB-02 挂**：实测 `grep -c 'ActionController::gate'` — create=0、update=1、
+delete=1。create 走 `authorizeObject('create')`纯角色判定、**不经过六环**，
+所以 seed 阶段从不触发第 2 环。RB-02 是 M1 里**唯一**的 `call: update` 场景。
+
+报告：`reports/RB-02-diagnosis.md`（含 11 条已排除可能性、3 条已否决修法）。
+
 ---
 
 ## 3. 🔑 关键发现：SR-01/02 是模板移植，不是新功能
@@ -83,8 +118,8 @@
 | agent | 任务 | 拥有文件 | 状态 |
 |---|---|---|---|
 | `sr-fix` | SR-01/02：把 cap 的 C1/C2/C3 移植到 `laravel.v2` | `templates/laravel.v2/**` | 🔄 在途 |
-| `rb-diag` | RB-02 诊断（**只诊断不改码**） | 只读，只写 `reports/RB-02-diagnosis.md` | 🔄 在途 |
-| `df-diag` | DF-02 诊断（**只诊断不改码**） | 只读，只写 `reports/DF-02-diagnosis.md` | 🔄 在途 |
+| `rb-diag` | RB-02 诊断 | 只读 | ✅ **完成**（见 §2.2） |
+| `df-diag` | DF-02 诊断 | 只读 | ✅ **完成**（见 §2.1，结论已撤销该缺口） |
 
 **RC-02 未派发**——需在 BIR/effect 词汇层新增累加算子，属 S5/S5b 代码阶段，
 不是模板批能闭合的，且需 owner 先定是否纳入本轮。
@@ -105,16 +140,20 @@
 
 ## 5. 下一步（按序）
 
-1. 收 `sr-fix` → 跑 v2 acceptance 确认 SR-01/02 转绿（**注意：并发期间 shell 可能被 SIGTERM，
-   此时改用非 shell 工具核实，不要误判 agent 失败**）
-2. 收 `rb-diag` / `df-diag` → 定归属批次，再派修复
-3. 全量复验：`regress.sh all` + 五扩展聚合 + v2 acceptance
-4. 更新本文件 → 决定 S3d 是否放行
+1. 收 `sr-fix` → 跑 v2 acceptance 确认 SR-01/02 转绿（**并发期shell 可能被 SIGTERM，
+   此时改用非 shell 工具核实，不要误判agent 失败**）
+2. RB-02：**先决定走不走 RFC 修订**（§2.2），再派修复
+3. DF-02：spec 键名修正，等 owner 批准
+4. 全量复验：`regress.sh all` + 五扩展聚合 + v2 acceptance
+5. 更新本文件 → 决定 S3d 是否放行
 
-### 5.1 待你（owner）决定的一项
+### 5.1 待owner 裁决（3 项）
 
-**RC-02 是否纳入本轮**。它是 5 项里唯一需要**新增语言能力**（effect 累加算子）
-的，成本量级与 SR/RB/DF 不同。
+| # | 事项 | 性质 | lead 建议 |
+|---|---|---|---|
+| 1 | **RB-02 修法是否走 RFC 修订** | ownership 身份半边从 ring 5 上移到 ring 1 是**契约语义变更**（RFC-0020 §11 明文把 ownership_deny 定在第 5 环） | **先修可修的那半**（input face 对齐，§2.2 ①），把语义变更部分单独立 RFC。理由：② 会影响 `actions.x6` conformance 里「双违规返 403」的钉住用例，且 spec 无解意味着该请求在任何主体下都失败——**这是切换前必须解决的授权正确性问题** |
+| 2 | **DF-02 是否批准改 spec 键名** | 改 `partner_id` → `partner`，须同步 v1 baseline 副本 | 批准。证据表明 **v2 行为正确、spec 断言写错**；但改 spec 须 owner 点头，因为本项目纪律是「不改断言掩盖缺陷」——此处是**改断言以匹配正确行为**，方向相反但仍需裁决 |
+| 3 | **RC-02 是否纳入本轮** | 唯一需**新增语言能力**（effect 累加算子）的一项 | 倾向**纳入**，否则 4 项回归里3 项闭合、留 1 项无主缺口。但成本量级不同，请owner 定 |
 
 ---
 

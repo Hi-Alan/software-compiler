@@ -57,7 +57,7 @@
 
 | 场景 | v1 | v2 | 判定 | 实测失败断言 | 根因层次 |
 |---|---|---|---|---|---|
-| **RB-02** | pass | **fail** | 🔴 v2 回归 | 期望 403 实得 **422** | 授权环被校验环遮蔽 |
+| **RB-02** | pass | **fail** | 🔴 v2 回归 | 期望 403 实得 **422** | **产物契约自相矛盾 + ownership 语义分层错误，修法需 RFC 修订** |
 | **SR-01** | pass | **fail** | 🔴 v2 回归 | `k1` 不应含 $p2 实含 | 查询未生效（返回全量） |
 | **SR-02** | pass | **fail** | 🔴 v2 回归 | `f1` 不应含 $p2 实含 | filter/sort 未实现 |
 | **RC-02** | pass | **fail** | 🔴 v2 回归 | `received_cents` 期望 3000 实得 NULL | 无累加算子（S5/S5b pending） |
@@ -79,10 +79,41 @@
 ⇒ **契约声明了、模板没实现**。这不是「少做一个新功能」，而是**契约与产物不一致**——
 已有守卫本应拦住它。
 
-### 3.2 RB-02 是同一类问题的残留
+### 3.2 RB-02 是产物缺陷，且 spec 无解（`rb-diag` 诊断 + lead 复核）
 
-T12a §4.1 发现 1 曾修过「RB-02 被 422 遮蔽」（spec 缺 tenant 前提）。本次实得**仍是 422**
-⇒ 修的是 spec 前提，**模板/环的执行顺序问题仍在**。属同一根因、不同层次。
+**根因是产物契约自相矛盾**（lead 已逐条核实）：
+
+- `examples/led-erp-full/business.ir.yaml:128` — `tenant` 是 `required: true`
+  ⇒ Form Request 与 seed 必须带它
+- 同文件 `:191` — `form_fields: [quote_no, partner]`
+  ⇒ 闸门第 2 环 `parameters_valid` 禁止它
+  （`action_controller.php.jet:228-246`：`foreach (array_keys($request->all()))`
+  只要有键不在 `$action['input']` 里就返 422）
+- `methods/update.php.jet:9-19` — update 方法体**第一件事**就是调闸门
+
+⇒ **「必须带 tenant 才能过校验」与「带了 tenant 就被闸门拒」同时成立
+⇒ 该请求在任何主体下都不可能成功。改 spec 会让 Form Request 反向失败——spec 无解。**
+**这是产物缺陷，禁止改 spec 掩盖。**
+
+**第二层（更严重）**：即使第 2 环不存在，也只会从 422 变成另一个 422——
+ownership 的**身份半边在 ring 5（422）**，ring 1 只做**存在性**检查
+（`action_controller.php.jet:196-201` 注释明说）。
+本该给 403 的 `authorizeRecord`（`controller.php.jet:97-107`）排在
+`update.php.jet:20-22`，**在闸门之后，永远到不了**。
+
+⚠️ **修法需RFC 修订**：`docs/rfcs/RFC-0020-action-contract.md` 明文把 ownership_deny
+定义在**第 5 环**。让越权访问回到 403，必须把身份半边上移 ring 1——
+**这是契约语义变更，不是模板 bug**，且会触及 `actions.x6` 里「双违规返 403」的钉住用例。
+
+**为什么只有 RB-02挂**：实测 create 调闸门 0 次、update 1 次、delete 1 次。
+create 走 `authorizeObject('create')` 纯角色判定、不经六环 ⇒ seed 阶段从不触发第 2 环。
+RB-02 是 M1 里**唯一**的 `call: update` 场景。
+
+⚠️ 我先前称它是「T12a §4.1 发现 1 的同类残留」——**该判断错误**。
+`0733aa4` 修的是 Form Request（缺 tenant），本次是闸门第 2 环（带了 tenant），
+**不同层的第二个遮蔽点**。
+
+报告：`reports/RB-02-diagnosis.md`（含 11 条已排除可能性、3 条已否决修法）。
 
 ### 3.3 DF-02 撤销：不是回归，是 spec 断言写错（2026-10-10 复核）
 
@@ -119,12 +150,13 @@ T12a §4.1 发现 1 曾修过「RB-02 被 422 遮蔽」（spec 缺 tenant 前提
 | 1 | SR-01 | 多字段关键词搜索 | S3b 收尾批 / S5（**已有可移植实现，成本低**） |
 | 2 | SR-02 | 白名单过滤 + 排序 | 同上 |
 | 3 | RC-02 | transition 跨记录声明式累加 | S5/S5b（需新增 effect 算子，**成本最高**） |
-| 4 | **RB-02** | **越权修改拒绝（403）** | **未定· 授权语义，建议优先** |
+| 4 | **RB-02** | **越权修改拒绝（403）**；且该请求体**在任何主体下都不可能成功** | **未定· 修法需 RFC 修订** |
 
 ~~5 DF-02~~ **已撤销**（§3.3）：非能力缺失，是 spec 断言键名须修正。
 
-⚠️ 第 4 项**无归属批次**——放行后会成为无主的既成缺口，且它是授权语义
-（客户端无法区分「数据不合法」与「你无权限」）。
+⚠️ 第 4 项**无归属批次，且修法涉及 RFC-0020 §11 的契约语义变更**（ownership 身份半边
+从 ring 5 上移到 ring 1）——放行后它会成为无主缺口，且是**授权正确性**问题：
+越权写请求被报成「数据不合法」，客户端无法区分「你的数据错了」与「你无权限」。
 
 ---
 
@@ -149,9 +181,14 @@ T12a §4.1 发现 1 曾修过「RB-02 被 422 遮蔽」（spec 缺 tenant 前提
 | 批次 | 内容 | 依据 | 状态 |
 |---|---|---|---|
 | S3b-收尾 | SR-01、SR-02（filter/sort 模板移植） | **cap 模板已有完整实现**（C1/C2/C3），上下文文字段已通用 ⇒ 纯移植 | 🔄 已派 `sr-fix` |
-| 诊断批 | RB-02（环执行顺序 / 授权遮蔽） | 根因未定，须先定位 | 🔄 已派 `rb-diag` |
+| 契约对齐 | RB-02 **第一步**：`context_actions.go:361-365` `attachInput()` 对 create/update 并入 required 字段，使闸门第 2 环接受 `tenant` | 不碰前端表单面，影响面最小 | ⏸ 待批准 |
+| **RFC 修订** | RB-02 **第二步**：ownership 身份半边从 ring 5 上移到 ring 1，使越权回 403 | `RFC-0020-action-contract.md` 明文把 ownership_deny 定在第 5 环 ⇒ **语义变更须走 RFC**；会触及 `actions.x6`「双违规返403」用例 | 🔴 **必须先走 RFC** |
 | spec 修正 | DF-02 键名 `partner_id`→`partner`（须同步 v1 副本） | §3.3：v2 行为正确，spec 用了 v1 泄漏拼写 | ⏸ 待 owner 批准 |
 | S5/S5b | RC-02（声明式累计 effect） | `S5b-B6.md §8` 已判定 pending，三项必需件缺②③ | ⏸ 待 owner 定是否纳入 |
+
+⚠️ RB-02 的两步中，**第一步可立即做，第二步不做则 RB-02 仍返回 422**
+（只是从 `parameters_invalid` 变成 `guard_failed`）。若owner 只批准第一步，
+需接受「RB-02 仍红，但原因从『契约矛盾』变成『语义分层待RFC』」。
 
 ⚠️ 诊断批**不应与 S3d 切换混批**——同 `S3d-prebatch.md §6.2` 第 2 点「ownership merge 丢字段」的处置原则一致：
 需要动共享 CapIR 产物的修复须独立批准。
