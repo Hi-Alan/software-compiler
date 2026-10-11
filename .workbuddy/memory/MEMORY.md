@@ -171,6 +171,14 @@ runner 的 fail-fast 行为会让「未跑」伪装成「跑过」——**这是
 
 - **不要 `git add -A`**（工作区常驻其他 agent 在途改动）；提交前 `git show --stat HEAD` 核对清单。
 - **绝不 `git commit --amend`**——会把已暂存的他人在途改动一并卷入。
+- **⚠️ 普通 `git commit`（不带 pathspec）提交的是「整个索引」**——并行 agent 用
+  `git mv` / `git add` 预暂存后，lead 只要 `git add <自己的文件> && git commit`，
+  就会**连他人的预暂存一起提交**。本项目已实际发生过一次：lead 的 `d00740e`
+  （自认为只提交 `S3D-PROGRESS.md`）同时带走了并行 agent 已 staged 的 `git mv`，
+  并导致该 agent **归因到错误的对象**（它以为是另一个 agent 用了 `-A`），
+  进而可能把下一个人引向错误方向。净结果虽无损，**但正确记账比「等价」更重要**。
+  ⇒ 处置：提交前**必看 `git status --short` 的暂存列**，或直接
+  `git commit -m "…" -- <paths>`（注意 `--` 必须在 `-m` **之后**）。
 - `internal/pattern/` 整个目录**本就 gofmt 不干净**；只对自己改过的文件跑 gofmt，
   且先确认改前是否已不干净（`git show HEAD:file | gofmt -l` 对比）。
 
