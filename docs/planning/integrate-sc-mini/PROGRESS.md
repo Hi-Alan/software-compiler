@@ -2,7 +2,15 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> 最后更新：2026-10-11 19:5x（**S3d 裁决点逐条复核 + R5 派发**）
+> 最后更新：2026-10-11 22:1x（**R6/R7 落地：A 批已执行、红灯全清、B 批收敛到单一动作**）
+>
+> 🔴 **新会话请直接读 §17，它是当前唯一有效的进度依据**（§16 的待决清单已被§17 取代）。
+> §17 回答了两个悬置问题：**v2 已是默认管线**（`scc compile` 实测 `endpoints: 3 (v2)`），
+> **v1 仍不可删**但阻塞项已从 5 类收敛到 1 个工程动作（§17.4）。
+>
+> ⚠️ **§17.5 记录了本阶段被推翻的三个错误结论，§17.6 记录了三条方法论教训** ——
+> 其中「判定删除清单一律以 `go build ./...` 为准，`go vet` 单包永远不算证据」
+> 是第3 次同型事故后固化的纪律。**动手前先读这两节。**
 >
 > ⚠️ **本轮推翻了 §4 的一半表述。** 四个「待 owner 裁决」里，**两条已实质闭合**（裁决点 1、3），
 > **一条性质被更正**（裁决点 2：不是 v1 回归，v1 从未实现该能力），
@@ -1294,3 +1302,150 @@ BSD grep 的 ERE 无此扩展 ⇒ 过滤器静默失效；改用 POSIX 的 `[[:s
 | 4 | **A 批**（`--pipeline` 默认翻 v2，不删任何东西） | owner 明确放行 |
 | 5 | **B 批**（删 v1 三目录 + 13 处外部引用） | 3 完成 +快照就绪 |
 | 6 | **C 批**（先改 `.v2` 发现协议，再改 5 个目录名） | 任务书改名表已追认 |
+
+---
+
+## 17. R6/R7 落地：A 批已执行、red 灯全清、B 批收敛到单一动作（2026-10-11 22:1x）
+
+> **本节是当前唯一有效的进度依据。** §16 的待决清单已被本节取代。
+> 本节所有数字均为 lead 亲跑，非采信 agent 自报。
+>
+> **本节回答了 §16.5 悬置的两个问题**：
+> 「v1 是否可以删了」⇒ **仍不可**，但阻塞项从 5 类收敛到**1 个工程动作**；
+> 「v2 是否可以升级」⇒ **已升级**，`scc compile` 默认走 v2。
+
+### 17.1 终态快照（lead 实测，HEAD=`55b11da`，工作区干净）
+
+| 项 | 实测结果 |
+|---|---|
+| **默认管线** |✅ **已是 v2**：`scc compile examples/crm` 不带 `--pipeline` ⇒ `endpoints: 3 (v2)` / `pages: 9 (v2)` / `pending: 2 (v2)` |
+| **回归** | 五包 `PASS`：`compile` / `conformance` / `lower` / `pattern` / `render/v2` |
+| **v1 golden** |✅ **零漂移**（`git diff --stat 99b5c83..HEAD -- testdata/` 空） |
+| **v1 目录** | 仍在：`internal/tir`(1) / `internal/pass`（**14 个非测试文件，未删任何一个**，另加新建的 `bridge_bir.go`）/ `internal/render/pipeline`(11) |
+| **v2 目录** | `internal/tir2`(7) / `internal/lower`(10)；`templates/*.v2` **5 个** |
+| **`internal/pass` 对 `tir` 的依赖** | ⛔ **仍存在**（`go list -deps` 命中 1）⇒ 阻塞 B 批 |
+
+### 17.2 本阶段提交（按序）
+
+```
+55b11da docs(gap): 登记 GAP-009+ R7 阶段总结
+92537ed docs(memory): 记录 A 批红灯全清与两处 lead 前提错误
+fb44024 fix(conformance): 把 presentation 负例族显式钉到 v1
+695590b test(compile): 补齐显式管线契约，修复 A 批 7 红中的 5 个
+222fbcf docs(reports): R7-2 pass 拆分实施报告
+fc6ebc6 refactor(pass): 搬移 3 个纯 BIR 桥接函数到 bridge_bir.go
+43d7ed1 feat(cutover-A): --pipeline 默认值翻 v2（仅改 2 行）
+```
+
+### 17.3 ✅ 已闭合
+
+| # | 事项 | 证据 |
+|---|---|---|
+| 1 | **`prohibited` 写入侧拒绝能力移植到 v2** | `6badef2`。v2 原本对裁剪字段 `continue` 跳过 ⇒ 值通过校验、insert 时静默丢弃、请求却报成功。**反向证有牙**：分支改回 `continue` ⇒ 2 条测试红。**端到端**：`StoreCustomerRequest.php:26` = `'ssn' => ['prohibited'],` |
+| 2 | **`gin.v2` 注册 `prohibited`**（`8466ae6`） | 我的 `6badef2` 让 gin 从能编译变成不能编译。片段形态与 laravel 不同（Go 表达式 vs 框架规则名），需自带 `scc.Prohibited` 检查 |
+| 3 | **A 批：默认管线翻 v2** | `43d7ed1`（2 行）+ `695590b` + `fb44024`（补显式契约）。**反向证**：改回 v1 后 v2 标注全消失 |
+| 4 | **`internal/pass` 桥接函数搬移** | `fc6ebc6`。3 样例 v2 IR `diff -r` **逐字节一致**（含 `derive_mappings` 非空的 `led-erp-full`，证明桥接函数真被走到）；`KERN-011` 两负例实跑仍抛 `SeverityError` |
+| 5 | **`v2 对 tir 的依赖` 的成因已定位** | 3 个纯 BIR 函数物理住在待删 v1 文件里（`lineFieldMap` / `findField` / `integerStored`）⇒ 已搬至 `bridge_bir.go` |
+| 6 | **GAP-009 登记** | v2 的 once 路径缺越界校验，当前无可利用面 |
+
+### 17.4 ⛔ 唯一剩余的工程阻塞（B 批）
+
+**删v1 四文件必须与摘 `compile.go` 的 v1 路径同一次提交** —— 中间态不可编译是必然的。
+
+`go build ./...` 实测撞红 **5 处，全在 `internal/compile/compile.go`（全是 v1 路径）**：
+
+| 位置 | 缺失符号 |
+|---|---|
+| `:130`（`Run` 的 `case PipelineV1`） | `pass.LowerOptions` |
+| `:532`（`LowerOnlyWithTargets`） | `pass.LowerOptions` |
+| `:542`（`ProjectionOnly`） | `pass.LowerOptions` |
+| `:546`（`runPasses` 参数类型） | `pass.LowerOptions` |
+| `:582`（`runPasses` 函数体） | `pass.LowerToTargetPass` |
+
+⚠️ **v1 四文件是互相纠缠的簇**（只删三个会让 `lower.go` 报 7 个 undefined）⇒ 必须四个一起删。
+
+### 17.5 ⚠️ 本阶段推翻的三个错误结论（防回退）
+
+#### (1) `internal/pass` 保留集：**11 文件 /约 1370 行**，不是 7 文件 / 389 行
+R6-3 在 `runV2` 函数体内扫 `pass.` 前缀 ⇒ 得出「v2 依赖面 = 1 个符号」。
+**该方法结构上查不到传递依赖**：`runV2`(`:239`) → `:256 Check()` → `:477 pass.RelationPass` /
+`:483 pass.ExpandPass`（+ `Normalize` → `:518 pass.NormalizePass`）。
+⇒ R6-3 §5.1 划为「删」的 6 个文件**删掉立刻红**，且 `compile.go:483` 更是 **v2 路径**。
+**勘误已写入** `reports/R6-cutover-B-prereq.md` 顶部。
+
+#### (2) `Enrichment` **不能全删**
+只能删 `ColumnFor` / `TableFor`；结构体须留（`RelationPass` 产出它）。
+且 `RelationPass` 产出 **`KERN-011`**（`relation.go:138`，`codes.go:60` = `SeverityError`）并在
+v2 路径执行 ⇒ 误删是**静默丢校验**（少报诊断，不是报错）。
+
+#### (3) 🔴 **「验证范围窄于被验证物」第 3 次同型**
+R6-3 只 `go vet ./internal/pass/`（单包）；**R7-1 批评它之后自己也只 vet 了单包**，
+得出「7 个文件可删且全仓均绿」—— 实际 `go build ./...` 撞红 5 处。
+
+⇒ **固化纪律：判定删除清单一律以 `go build ./...` 为准，`go vet` 单包永远不算证据。**
+
+### 17.6 🔴 三条方法论教训（本项目反复踩坑，逐条已付出代价）
+
+#### (a) **负向断言测不出「从未支持」**（R6，第四例同型）
+`pipeline_test.go:254` 用 fixture target 断言「未注册的 kind **必须报错**」——
+**负向**断言，而 `gin.v2` 的状态**恰好就是未注册** ⇒ 该测试**对 gin 永远绿**。
+加上 conformance 用的 `examples/crm` 不声明字段级授权（走不到被裁分支），
+以及 `go test` **不编译模板目标** ⇒ **三道闸门全绿而缺陷正在其未覆盖的路上**。
+⇒ **「每个 target 都注册了 K」必须是正向遍历断言。** R6-1 已补（`57873a3`）。
+
+#### (b) 🔴 **lead 给 agent 的判据前提错了两次，都是 agent 纠正的**
+1. 「失败用例在 manifest 里」——**错**。`x6.negative.unknown-field` 来自
+   `internal/conformance/runner.go:727`的**硬编码 Go 表**（manifest grep 计数 0）
+   ⇒ **不受 manifest 的 `pipeline:` 字段控制**，域内manifest 改动修不好。
+2. 「期望码是 `PRES-PROJ-001`」——**错**。`unknown-field` 期望 **`PRES-001`**。
+⇒ **派发前 lead 必须先确认「这条失败走哪条代码路径」。**
+
+#### (c) **补 `PipelineV1` ≠ 掩盖缺口 —— 判据是「能否构造等价输入让 v2 也失败」**
+- **契约**（补v1 正确）：3 个 compile 测试（被测对象**就是** v1 产物）；
+  `TestOnceDeclarationValidation` 越界拒绝（v2 的 `paths` 表**无字面量槽位**
+  可承载 `/etc/passwd` ⇒ **构造不出等价输入** ⇒ 形态差异，非缺口）。
+- **真缺口**（钉 v1 而非 skip）：manifest 10 条 patch —— skip 会掩盖 B 批前的真实阻塞。
+
+### 17.7 A 批红灯的根因（一句话版）
+
+**`compile.go:89` 翻的是「库 API 兜底默认值」，不是 CLI 默认值。**
+大量测试与 manifest 依赖「`Pipeline` 留空 = v1」这个**隐式契约**。
+⇒ A1（`compile.go:89`）与 A2（`main.go:33`）**不是同一个默认值的两个入口，而是两种语义**。
+
+### 17.8 待owner 裁决（3 项，比 §16.5 的 5 项少 2 项）
+
+| # | 事项 | lead 建议 | 阻塞 |
+|---|---|---|---|
+| 1 | **gin T2 空洞归类**（§16.5 #2） | 维持 GAP-008 登记**不阻断**。改主意会立刻把 `targets.x6` 变红且无法转绿 | 只阻塞「A 批放行」—— **已放行，此项已无阻塞** |
+| 2 | **`laravel-cap` 报告口径**（R6-3 §3.2 的 `soft_deletes.php.jet`） | 经复核是**GAP-004 死文件**，非缺口 ⇒ 登记不阻断 | 不阻塞 |
+| 3 | **S3-0 行为矩阵 14 项逐档裁决** | 需你定逐档口径 | B 批前置（文档类） |
+
+### 17.9 下一轮建议（唯一动作）
+
+**执行 §17.4 的合并提交**：`internal/compile/compile.go` 摘掉 v1 路径（`Run` 的 `case PipelineV1`
+分支 + `LowerOnly` / `LowerOnlyWithTargets` / `ProjectionOnly` / `runPasses`）
+**与** `internal/pass` 四文件删除**放在同一次提交**。
+
+判据：
+1. `go build ./...` 绿
+2. `go list -deps ./internal/pass | grep 'internal/tir$'` **无命中** ← 本批的**核心目标**
+3. 五包回归 `PASS`
+4. v1 + v2 golden **零漂移**
+5. 反向证：把某个桥接函数搬回 v1 文件 ⇒ 必须红
+
+⚠️ **注意**：`runPasses` 是 v1 专用函数，摘掉它会连带 `deriveProjection`（`:615`）与
+`presentation.Project`（`:593`）—— 后者是 §17.6(b) 那族负例的唯一诊断来源。
+⇒ 摘 v1 路径时须同时处理 `runner.go:809`（已钉 v1，B 批须回访）。
+
+### 17.10 派发单与报告索引
+
+| 文件 | 用途 |
+|---|---|
+| `R6-dispatch.md` | R6 派发单（自包含） |
+| `R6-summary.md` | R6 阶段总结 |
+| `R7-summary.md` | R7 阶段总结 + 复用知识 |
+| `reports/R6-cutover-B-prereq.md` | B 批前置收敛（**顶部有勘误，先读勘误**） |
+| `reports/R7-pass-split-plan.md` | pass 拆分方案 A 施工图 |
+| `reports/R7-pass-split-executed.md` | 拆分实施报告（删除部分被阻塞） |
+| `reports/R7-explicit-contract.md` | 显式契约补齐（纠正了 lead 两处前提错误） |
+| `reports/R6-prohibited.md` | `prohibited` 全 target 闸门 |
