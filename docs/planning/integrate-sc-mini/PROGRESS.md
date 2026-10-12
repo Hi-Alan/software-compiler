@@ -977,3 +977,59 @@ lead 任务书担心「切过去是覆盖缩水」。agent 实测并给出决定
 ⚠️ lead 意见：这是**产品语义决策**，不宜由我或 agent 认定。
 但**不决策的后果是**：`:725` 的断言只证明「v2 产物 == v2 golden」，
 **不证明这个语义是对的** —— 闸门在，但验证的不是目标语义。
+
+---
+
+## 28. owner 裁决 GAP-012：v2 的 L2 取输入契约基线（宽），取代 v1 的 PS 授予并集（窄）（2026-10-12 00:2x）
+
+### 28.1 裁决内容
+
+**v2 的 L2 语义采用「输入契约基线」（宽），取代 v1 的「PS 授予并集」（窄）。**
+⇒ GAP-012 从「语义裁决待定」转为**已裁决**，`x6.data_projection` 断言点
+「断言的是 v2 实际发出的基线形状 + auth_trimmed 裁剪」这一既有实现**成为正确口径**，无需改动。
+
+### 28.2 ⚠️ lead 必须指出：这条裁决**推翻了 v1 的一条设计论证**（不是纯实现细节）
+
+v1 的 L2 **不是**任意选择，它有明确的书面论证（`internal/projection/entities.go:220-223`，
+lead 已读原文）：
+
+> *"L2 is exactly the union of what its views were granted. Using anything else —
+> the entity's full field list, the resource shape — would make the answer
+> **"what does the API return"** when the question is **"what did a page ask for"**,
+> and the two differ whenever a field is declared but unread."*
+
+⇒ **该论证明确反对宽基线。** 你的裁决等于**选择「API 返回什么」而非「页面要什么」**
+作为 L2 的语义。这**可以是正确的选择**（宽基线更简单、更安全默认），
+但它是**产品语义决策**，不是「v2 还没实现 v1」的权宜之计。
+
+⇒ **因此 GAP-012 不能简单标「已解决」**，应改写为：
+**「语义已裁决（宽基线），但 v1 的窄语义论证被有意推翻」** ——
+需在 `00-decisions.md` 登记为**已批准的 v1→v2 语义变化**，
+否则将来会有人按 `entities.go` 的注释把它「修回」窄语义。
+
+### 28.3 ✅ 已核实：无实现层阻塞
+
+| 检查 | 结果 |
+|---|---|
+| `TestEntityProjectionGetKeysEquivListKeys`（`entities_test.go:121`，S1 不变量 `GetKeys ≡ ListKeys`） | ✅ **仍 PASS** —— 宽基线同时改 `ListKeys` 与 `GetKeys`（`baseline.go:168-169` 同源赋值），不变量不被破坏 |
+| `regress.sh test ./internal/projection ./internal/lower ./internal/conformance` | ✅ 三包 PASS（lead 亲跑） |
+| conformance 计数 | 无需改动（`:725` 断言逻辑不变，只是口径从「待裁决」变「已确认」） |
+
+### 28.4 ⛔ 由本裁决**新产生**的待办（不是缺口，是登记义务）
+
+| # | 事项 | 理由 |
+|---|---|---|
+| 1 | **在 `00-decisions.md` 登记 L2 语义变更** | 否则 `entities.go:220-223` 的旧注释仍是「现行设计」，会被后人当作 bug 改回 |
+| 2 | **改写 `entities.go:220-223` 注释** | 它的论证现在只适用于 v1；不加限定词会误导 |
+| 3 | **GAP-012 状态从「待裁决」改为「已裁决」** 并保留论证推翻的记录 | 关闭的是「待定」，不是「差异」 |
+| 4 | ⚠️ **重核 T12a 的 v1 等价清单是否含 L2** | `00-decisions.md:200` 的 v1 等价要求若含 L2 读形状，**此项会被判为回归**。lead 已查 `internal/` 无 v1 等价检查代码，但 T12a 文档层未逐条核 |
+
+⚠️ **第 4 项是唯一可能推翻裁决可执行性的因素**，建议在改任何代码前先确认。
+
+### 28.5 本裁决与 GAP-011 的关系（**不变**）
+
+⚠️ **裁决 L2 ≠ PS 已接入。** GAP-011（`x6.frontend_projection` 的 PS 语义
+compose/emphasis/blocks 在 tir2 无载体）**仍 open**，与本裁决无关。
+
+⇒ 「L2 取宽基线」这个选择实际上**降低了对 PS 的依赖**（不强制要求 PS 进 v2 才能定 L2），
+但 **PS 自身的呈现语义仍然缺失**。GAP-014（S6a 不含 compose/emphasis）**依旧成立**。
