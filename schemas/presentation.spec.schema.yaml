@@ -22,6 +22,29 @@
 # so an `api` declaration derives none. It participates in the L2 read
 # contracts like any other declaration, and it carries no audience marker —
 # internal-vs-external is deployment configuration, not an artifact fact.
+#
+# `mode` (`create`|`edit`) is a form-only concern and it is what separates a
+# form that WRITES a new record from one that PREFILLS an existing one. Only
+# `mode: edit` makes a form a consumer of the entity read, so only it widens
+# `GetKeys`; a `create` form grants into nothing on the read side. This is
+# sc-mini's rule (internal/pass/wire_readshape.go: the `case capir.ViewForm`
+# branch skips every mode that is not `edit`, on the reading that "edit mode is
+# what makes a form a consumer of the entity read (prefill)").
+#
+# ⚠️ `mode` is OPTIONAL here and ABSENT means `edit`, which is the opposite of
+# sc-mini (its presentation validator makes a form's mode mandatory, PRES006).
+# The divergence is deliberate and is a compatibility choice, not a laxity: the
+# two PS fixtures already in the tree (examples/crm and the presentation.x6
+# conformance input) declare form views with no mode, and sc-mini's own PS
+# dialect is not the only thing that must keep compiling — a PS authored before
+# this field existed would otherwise start failing validation, and a `create`
+# default would silently strip those fixtures' forms out of `GetKeys`. Absent =
+# edit keeps every existing declaration meaning exactly what it meant
+# yesterday, so the new `create` value is the only thing this field can change.
+# The cost is stated rather than hidden: a form view that MEANS create and omits
+# the field still counts as an edit consumer, i.e. the pre-existing over-wide
+# `GetKeys` survives until the declaration states the mode. See
+# docs/planning/integrate-sc-mini/reports/R15-form-mode.md.
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "https://software-compiler.dev/schemas/presentation.spec.schema.yaml"
@@ -61,8 +84,25 @@ properties:
             derives no page — pages come from CapIR/Pattern, not from this
             spec. There is deliberately no audience/visibility marker: whether
             a caller is internal or external is deployment configuration, not
-            an artifact fact, so it is not spelled here. An `api` declaration
+            an             artifact fact, so it is not spelled here. An `api` declaration
             nobody calls is NOT retired — a declared surface keeps its shape.
+        mode:
+          type: string
+          enum: [create, edit]
+          default: edit
+          description: >-
+            Form views only — whether this form WRITES a new record (`create`)
+            or PREFILLS an existing one (`edit`). This is not cosmetic: it is
+            what decides whether the form is a consumer of the entity read, so
+            only `edit` contributes to the L2 `GetKeys` aggregate. A `create`
+            form's fields are write-side inputs and widen nothing on the read
+            side (sc-mini: internal/pass/wire_readshape.go skips every
+            non-edit form on exactly this reading). Not meaningful on `list` or
+            `api`, which is why the conditional below forbids it there — a
+            list view has no prefill, and an api surface is addressed by its
+            own declaration. OPTIONAL, defaulting to `edit` (see the header
+            note): sc-mini requires the field (its PRES006), this dialect does
+            not, so a PS authored before the field existed keeps its meaning.
         columns:
           type: array
           minItems: 1
@@ -127,6 +167,12 @@ properties:
               - required: [fields]
               - required: [groups]
               - required: [blocks]
+              # `mode` is a form-only concern: a list screen neither prefills
+              # nor creates, so a mode on it would be a declaration whose only
+              # effect is to be ignored — and an ignored declaration that reads
+              # as a statement is how "create" and "edit" come to mean different
+              # things in two files. Forbidden rather than defaulted.
+              - required: [mode]
       - if:
           properties: { kind: { const: form } }
         then:
@@ -139,6 +185,9 @@ properties:
       # not carry form layout: a form's groups/blocks/fields describe how a
       # page arranges fields for a human, and an api declaration has no page
       # to arrange. Allowing them would let one declaration mean two things.
+      # `mode` is forbidden for the same reason it is on `list` — an api
+      # surface is addressed by its own declaration, not by a screen's
+      # create-vs-edit intent.
       - if:
           properties: { kind: { const: api } }
         then:
@@ -148,6 +197,7 @@ properties:
               - required: [fields]
               - required: [groups]
               - required: [blocks]
+              - required: [mode]
 
 $defs:
   field_group:

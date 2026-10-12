@@ -5,6 +5,12 @@
 // form field order. It is an additive layer — when presentation.yaml is absent
 // the BIR alone drives the UI, and any unmatched view/column is ignored (BIR
 // stays the safe fallback). See theory/PRESENTATION.md.
+//
+// One PS fact is not additive but behavioral: a form view's `mode`
+// (create|edit). It decides whether the form consumes the entity read, which
+// the L2 GetKeys aggregate is built from (prespec.View.PrefillsEntity), so a
+// `mode: create` declaration narrows what the API must return. Absent means
+// `edit` — see prespec.EffectiveMode for why that default and what it costs.
 package presentation
 
 import (
@@ -99,6 +105,14 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 			if len(view.Blocks) != 0 {
 				add(view.Kind+" view must not declare blocks", loc+".blocks")
 			}
+			// `mode` is a form-only concern (schemas/…: the kind conditionals
+			// forbid it here). It is rejected rather than ignored because an
+			// ignored declaration still reads as a statement: a `mode: create`
+			// on a list view would look like it withheld something from the read
+			// contract while actually doing nothing at all.
+			if view.Mode != "" {
+				add(view.Kind+" view must not declare mode (mode is a form-only concern)", loc+".mode")
+			}
 			// An api declaration with no columns grants nothing, so it is not a
 			// declaration at all — it reads as an API surface and then silently
 			// contributes no keys. Rejecting it here keeps "declared ⇒ counts"
@@ -110,6 +124,9 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 		if view.Kind == "form" {
 			if len(view.Columns) != 0 {
 				add("form view must not declare columns", loc+".columns")
+			}
+			if view.Mode != "" && view.Mode != prespec.ModeCreate && view.Mode != prespec.ModeEdit {
+				add(fmt.Sprintf("form view mode %q must be create|edit", view.Mode), loc+".mode")
 			}
 			validateFormLayout(view, loc, add)
 		}

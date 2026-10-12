@@ -23,8 +23,24 @@ import (
 //	ListKeys = every list view's granted consumption ∪ the lookup keys other
 //	           entities' forms read off this catalogue's list endpoint ∪ every
 //	           api declaration's granted consumption
-//	GetKeys  = every form view's granted consumption ∪ every api declaration's
+//	GetKeys  = every EDIT form's granted consumption ∪ every api declaration's
 //	           granted consumption
+//
+// The `EDIT` qualifier is sc-mini's own rule and it now holds here too: its
+// `case capir.ViewForm:` skips every mode that is not `edit`, on the reading
+// its comment states — "Edit mode is what makes a form a consumer of the entity
+// read (prefill)". A create form writes; it does not prefill. The mode comes
+// off the PS view (prespec.View.PrefillsEntity) rather than off the page the
+// way sc-mini reads it (`modeByID`, built from fe.Pages) — same fact, and the
+// PS is the earlier carrier here because pages derive from CapIR/Pattern and
+// never from this spec.
+//
+// ⚠️ Absent mode means `edit`, not `create`, and that is a divergence from
+// sc-mini's implicit rule (which reads a mode-less form as "not edit", a case
+// its own PRES006 makes unreachable). It is a compatibility choice, and both
+// PS fixtures in the tree declare mode-less forms: reading absent as `create`
+// would drop them out of GetKeys and change artifacts no one re-declared. See
+// prespec.EffectiveMode for the full reasoning and the cost it carries.
 //
 // The third kind (`api`) is a declared API surface with no page: the owner's
 // ruling is that an API reserved for a third party is declared in the PS as a
@@ -49,17 +65,15 @@ import (
 // because a rule that is silently absent reads as a rule that was implemented
 // and judged:
 //
-//   - sc-mini counts only mode=edit forms as consumers of the entity read (a
-//     create form writes, it does not prefill). Our PS declares no form mode
-//     (schemas/presentation.spec.schema.yaml: a form view has no `mode`), so
-//     every form view is treated as a consumer. When `mode` is added to the PS
-//     schema this must become a mode test, or a create form will keep widening
-//     GetKeys.
 //   - sc-mini reads the lookup keys off declared view sources
 //     (`ViewShape.Sources[].LookupKeys`). Our PS has no source declaration, so
 //     the lookup contribution is derived from the reference fields a form view
 //     actually consumes, resolved against the input contract's `target`. A form
 //     that consumes no reference field contributes nothing.
+//
+// The form-mode rule is NOT in that list any more: it is implemented above
+// (GetKeys counts edit forms only), sourced from the PS view's own `mode`
+// rather than from a page's.
 
 // DeriveV2FromPS derives the v2 Data Projection's L2 read contracts from the
 // Presentation Spec's view consumption sets, plus the L3 request surfaces.
@@ -130,28 +144,44 @@ func DeriveV2FromPS(cap *capir.Document, ps *presentation.Spec) (*Projection, []
 				// failure this derivation exists to prevent.
 				continue
 			}
-switch v.Kind {
-		case "list":
-			c.list = appendUnique(c.list, exp...)
-		case "form":
-			c.get = appendUnique(c.get, exp...)
-		case "api":
-			// An API-only declaration grants into BOTH read contracts, and the
-			// reason is the no-consumer fallback below, not a claim that it is
-			// two declarations. There is no page to say which endpoint this
-			// surface is, so the only honest reading of "this API returns these
-			// fields" is that the entity's read shape is those fields. Putting
-			// it in one set only would leave the other falling back to the wide
-			// baseline — and a declared surface that silently widens is exactly
-			// what the owner's ruling rules out ("an API-only declaration's L2
-			// is still narrow; not a wide-baseline fallback").
-			//
-			// The grant is still a UNION: an entity with both a form view and an
-			// api declaration keeps both sets' fields, so this can only add to
-			// what a page already asked for, never remove any.
-			c.list = appendUnique(c.list, exp...)
-			c.get = appendUnique(c.get, exp...)
-		}
+			switch v.Kind {
+			case "list":
+				c.list = appendUnique(c.list, exp...)
+			case "form":
+				// sc-mini's mode rule, at the same place it sits there
+				// (wire_readshape.go's `case capir.ViewForm:` skips every mode
+				// that is not edit). The reading is the one its comment states:
+				// "Edit mode is what makes a form a consumer of the entity read
+				// (prefill)". A create form's fields are write-side inputs — it
+				// POSTs them — so granting them into GetKeys would widen the
+				// read contract with keys no read path ever asks for.
+				//
+				// The check is on the VIEW, not the field: a create form
+				// contributes nothing here, so the entity read stays whatever the
+				// remaining declarations and the no-consumer fallback below make
+				// it. Absent mode means edit (prespec.EffectiveMode), which is
+				// what keeps every pre-existing PS declaration unchanged.
+				if !v.PrefillsEntity() {
+					continue
+				}
+				c.get = appendUnique(c.get, exp...)
+			case "api":
+				// An API-only declaration grants into BOTH read contracts, and the
+				// reason is the no-consumer fallback below, not a claim that it is
+				// two declarations. There is no page to say which endpoint this
+				// surface is, so the only honest reading of "this API returns these
+				// fields" is that the entity's read shape is those fields. Putting
+				// it in one set only would leave the other falling back to the wide
+				// baseline — and a declared surface that silently widens is exactly
+				// what the owner's ruling rules out ("an API-only declaration's L2
+				// is still narrow; not a wide-baseline fallback").
+				//
+				// The grant is still a UNION: an entity with both a form view and an
+				// api declaration keeps both sets' fields, so this can only add to
+				// what a page already asked for, never remove any.
+				c.list = appendUnique(c.list, exp...)
+				c.get = appendUnique(c.get, exp...)
+			}
 		}
 	}
 
@@ -160,6 +190,16 @@ switch v.Kind {
 	// endpoint; the keys it reads are the catalogue's identity and display
 	// facts, and they join this entity's ListKeys — or the select control reads
 	// a key the response no longer carries.
+	//
+	// ⚠️ This pass is deliberately NOT mode-gated. A `mode: create` form still
+	// renders its reference select controls, and a select control reads the
+	// catalogue's list endpoint whether the form creates or edits — so gating
+	// this on PrefillsEntity would drop lookup keys a live create screen
+	// needs. It matches sc-mini, where `wireLookupSources(p)` is called for
+	// every `capir.ViewForm` (internal/pass/wire.go, outside the mode test)
+	// and the cross-entity branch of backendReadShapes reads every view's
+	// `Sources` with no mode condition. Only the entity read itself
+	// (GetKeys) is mode-gated; the lookup is not.
 	for _, v := range ps.Views {
 		if v.Kind != "form" {
 			continue
