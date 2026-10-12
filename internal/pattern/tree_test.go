@@ -60,6 +60,19 @@ func TestTreeExpandHappyPath(t *testing.T) {
 	if got.QueryIntents[0] != "list_roots" || got.QueryIntents[2] != "subtree" {
 		t.Fatalf("query_intents = %v", got.QueryIntents)
 	}
+	// The declared runtime data checks. patterns/registry/tree.yaml's accepted
+	// example expects exactly this set on the projected capability IR, and
+	// the field used to have no producer at all — a zero here is the exact
+	// regression this assertion exists to catch.
+	wantValidations := []string{"acyclic", "not_self_parent", "not_descendant_parent", "root_mode"}
+	if len(got.ValidationKinds) != len(wantValidations) {
+		t.Fatalf("validation_kinds = %v, want %v", got.ValidationKinds, wantValidations)
+	}
+	for i, want := range wantValidations {
+		if got.ValidationKinds[i] != want {
+			t.Errorf("validation_kinds[%d] = %q, want %q", i, got.ValidationKinds[i], want)
+		}
+	}
 
 	var selfTree *capir.EntityRelation
 	for i := range got.Relations {

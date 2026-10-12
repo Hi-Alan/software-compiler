@@ -77,6 +77,8 @@ type EntityCapabilities struct {
 	// implement (list_roots / list_children / subtree). ValidationKinds are the
 	// runtime data checks this host's edges must reject (acyclic / not_self_parent
 	// / not_descendant_parent / root_mode); compile-time only projects intent.
+	// Both are projected by the tree pattern and carried on the TIR tree
+	// carrier (tir2.Tree); enforcement is the target's.
 	QueryIntents    []string `yaml:"query_intents,omitempty"`
 	ValidationKinds []string `yaml:"validations,omitempty"`
 
@@ -448,6 +450,7 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 		e.SortField != "" ||
 		e.AllowInactive ||
 		e.HasTree ||
+		len(e.ValidationKinds) != 0 ||
 		e.DeleteSemantics != "" ||
 		e.OptimisticLock ||
 		e.OptimisticLockField != "" ||

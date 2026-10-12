@@ -341,6 +341,24 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 			l.pend["crud-behaviors:system_fields"] = true
 		}
 	}
+	// Pagination: the per-host caps (Paginated as the total gate, the
+	// per-context page-size overrides) have no consumer, while their
+	// siblings — DefaultPageSize / MaxPageSize / CursorSupport /
+	// StableSortColumn — are read by the L3 request projection
+	// (projection/requests.go). The producer is the search pattern, whose
+	// registry entry is still proposal-draft, so no Expand sets these today
+	// and the target vocabulary's declared baseline applies.
+	//
+	// This is registered as explicit pending rather than wired: a consumer
+	// that read `Paginated=false` as "suppress pagination" would change
+	// every entity's behavior on the strength of a capability no pattern can
+	// yet declare. The pending entry states that the caps are declared in the
+	// IR and the request surface does not honor them, so they are visible as
+	// unimplemented instead of silently absent. It lifts the moment the
+	// search pattern is accepted and starts projecting them.
+	if ec.Paginated || len(ec.PerContextPageSizeOverrides) != 0 {
+		l.pend["pagination:host_caps"] = true
+	}
 	if lc := ec.Lifecycle; lc != nil {
 		// Terminal rejection and field rules are S3a-2 semantics: the guard
 		// and the state rules are projected, so they no longer pend. The CEL
@@ -612,6 +630,7 @@ func (l *lowering) tree(ec *capir.EntityCapabilities) *tir2.Tree {
 		OnDeleteChildren: ec.OnDeleteChildren,
 		MaxDepth:         ec.MaxDepth,
 		QueryIntents:     append([]string(nil), ec.QueryIntents...),
+		ValidationKinds:  append([]string(nil), ec.ValidationKinds...),
 	}
 	for i := range ec.Relations {
 		if ec.Relations[i].SelfTree {

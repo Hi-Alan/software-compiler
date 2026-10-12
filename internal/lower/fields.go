@@ -54,6 +54,16 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.DeletedAtColumn = "deleted_at"
 	}
 
+	// The optimistic-lock gate is declared independently of the delete
+	// policy (CapIR OptimisticLock + OptimisticLockField): it names the
+	// version field the backend compares on update. The pattern layer
+	// conjoins the CEL guard, but the guard string does not tell a target
+	// reading this IR which column to compare, so the carrier states it.
+	if ec.OptimisticLock {
+		out.OptimisticLock = true
+		out.OptimisticLockField = ec.OptimisticLockField
+	}
+
 	if ec.HasTree {
 		out.Tree = l.tree(ec)
 	}
@@ -71,6 +81,7 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 			SentinelField: ec.SentinelField,
 			SortField:     ec.SortField,
 			AllowInactive: ec.AllowInactive,
+			CodeField:     ec.CodeField,
 		}
 		if f := l.field(in, ec.DisplayField); f != nil {
 			meta.DisplayColumn = columnFor(f)

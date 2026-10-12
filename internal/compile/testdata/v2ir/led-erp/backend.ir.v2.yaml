@@ -282,6 +282,11 @@ entities:
             - list_roots
             - list_children
             - subtree
+        validation_kinds:
+            - acyclic
+            - not_self_parent
+            - not_descendant_parent
+            - root_mode
     - name: Product
       label: 产品
       table: products

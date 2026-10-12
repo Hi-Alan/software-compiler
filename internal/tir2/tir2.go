@@ -129,6 +129,17 @@ type Entity struct {
 	// default and needs no marker.
 	SoftDelete      bool   `yaml:"soft_delete,omitempty"`
 	DeletedAtColumn string `yaml:"deleted_at_column,omitempty"`
+	// OptimisticLock / OptimisticLockField carry the crud-behaviors update
+	// gate (CapIR OptimisticLock + OptimisticLockField): when set, the target
+	// MUST compare the named version field on update. The pattern layer
+	// already conjoins the CEL guard onto the update endpoint, but a guard
+	// expression alone does not name the field in the target IR, so a target
+	// that reads the IR (rather than the guard string) could not tell which
+	// column the compare is on. Zero on every IR today — no shipped input
+	// declares optimistic_lock (the crud-behaviors slot is exercised only by
+	// pattern-level tests) — so this is a carrier, not a behavior change.
+	OptimisticLock      bool   `yaml:"optimistic_lock,omitempty"`
+	OptimisticLockField string `yaml:"optimistic_lock_field,omitempty"`
 	// Tree is the self-referential hierarchy (CapIR tree pattern, S3a-2).
 	// Nil when the entity is not a tree host.
 	Tree *Tree `yaml:"tree,omitempty"`
@@ -157,6 +168,14 @@ type Tree struct {
 	// (list_roots / list_children / subtree / path_to_root / ancestors),
 	// derived by the tree pattern from the root mode.
 	QueryIntents []string `yaml:"query_intents"`
+	// ValidationKinds are the runtime data checks the target must reject on
+	// this host's tree edges (acyclic / not_self_parent /
+	// not_descendant_parent / root_mode), projected by the tree pattern.
+	// They are the declared sibling of QueryIntents: like the traversal
+	// intents they are compile-time intent only and the target owns
+	// enforcement, but a declared check that never leaves the CapIR is a
+	// capability the IR cannot express at all, so they ride beside it.
+	ValidationKinds []string `yaml:"validation_kinds,omitempty"`
 }
 
 // CatalogMeta is the resolved lookup-catalog metadata of an entity. Sources:
@@ -177,6 +196,12 @@ type CatalogMeta struct {
 	// AllowInactive permits referencing rows an inactive discriminator marks
 	// inactive (CapIR lookup param; needs the discriminator to expand).
 	AllowInactive bool `yaml:"allow_inactive,omitempty"`
+	// CodeField is the stable Kernel key field the catalog is addressed by
+	// (CapIR CodeField; empty = not declared). It is the sibling of
+	// DisplayField on a different axis — DisplayField is the human label,
+	// CodeField the stable identity a saved reference pins — so it rides as
+	// its own field rather than being folded into the display pair.
+	CodeField string `yaml:"code_field,omitempty"`
 }
 
 // ReadShape is one entity's response key set (the api_resource carrier).

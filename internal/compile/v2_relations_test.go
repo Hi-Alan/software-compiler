@@ -288,6 +288,20 @@ func TestV2TreeHierarchy(t *testing.T) {
 	if len(tree.QueryIntents) != 3 {
 		t.Errorf("tree query intents = %v, want the forest triple", tree.QueryIntents)
 	}
+	// The declared runtime data checks are the declared sibling of the
+	// traversal intents: the registry's accepted example (tree.yaml,
+	// op project_validation_intents) expects all four on every tree host,
+	// and the target IR must be able to carry them. Zero here would mean the
+	// projection silently dropped a declared capability again.
+	wantValidations := []string{"acyclic", "not_self_parent", "not_descendant_parent", "root_mode"}
+	if len(tree.ValidationKinds) != len(wantValidations) {
+		t.Fatalf("tree validation kinds = %v, want %v", tree.ValidationKinds, wantValidations)
+	}
+	for i, want := range wantValidations {
+		if tree.ValidationKinds[i] != want {
+			t.Errorf("tree validation kinds[%d] = %q, want %q", i, tree.ValidationKinds[i], want)
+		}
+	}
 
 	children := relationOf(t, backend, "Category", "children")
 	if !children.SelfTree {

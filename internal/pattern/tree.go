@@ -116,6 +116,17 @@ onDelete := cfg.OnDeleteChildren
 		qi = []string{"path_to_root", "ancestors", "list_children"}
 	}
 
+	// The runtime data checks this host's tree edges must reject. These are
+	// the tree pattern's declared validation_kinds
+	// (patterns/registry/tree.yaml, op `project_validation_intents`) and are
+	// the same set for every root mode: acyclicity, the self-parent and
+	// descendant-parent rejections hold for a single-parent hierarchy
+	// whichever root policy it declares. They are compile-time *intent* only
+	// — the target/middleware owns enforcement — but they are what the
+	// registry's accepted example expects the capability IR to carry, so
+	// projecting them is the contract, not an optional extra.
+	vk := []string{"acyclic", "not_self_parent", "not_descendant_parent", "root_mode"}
+
 	// --- SelfTree relation (if no ambiguity) ---
 	var relations []capir.EntityRelation
 	if selfCollections <= 1 {
@@ -139,6 +150,7 @@ onDelete := cfg.OnDeleteChildren
 		OnDeleteChildren:   onDelete,
 		MaxDepth:           cfg.MaxDepth, // nil = unbounded
 		QueryIntents:       qi,
+		ValidationKinds:    vk,
 		Relations:          relations,
 	}, nil
 }
