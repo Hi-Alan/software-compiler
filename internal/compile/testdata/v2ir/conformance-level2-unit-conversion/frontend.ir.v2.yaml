@@ -1,0 +1,141 @@
+app:
+    name: unit_conversion
+    title: 单位换算
+pages:
+    - kind: list
+      entity: Product
+      label: 产品
+      path: /products
+      api: products
+      columns:
+        - name: price
+          label: price
+          type: money
+        - name: yen_price
+          label: yen_price
+          type: money
+        - name: kwd_price
+          label: kwd_price
+          type: money
+        - name: weight
+          label: weight
+          type: quantity
+        - name: pieces
+          label: pieces
+          type: quantity
+        - name: ratio
+          label: ratio
+          type: decimal
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/create
+      api: products
+      fields:
+        - scale: 2
+          currency: CNY
+          numeric:
+            to_base: 100
+            unit_scale: 2
+          name: price
+          label: price
+          type: money
+        - scale: 0
+          currency: JPY
+          numeric:
+            to_base: 1
+            unit_scale: 0
+          name: yen_price
+          label: yen_price
+          type: money
+        - scale: 3
+          currency: KWD
+          numeric:
+            to_base: 1000
+            unit_scale: 3
+          name: kwd_price
+          label: kwd_price
+          type: money
+        - scale: 0
+          unit: kg
+          numeric:
+            to_base: 1000
+            unit_scale: 0
+          name: weight
+          label: weight
+          type: quantity
+        - scale: 0
+          unit: cs
+          numeric:
+            to_base: 12
+            unit_scale: 0
+          name: pieces
+          label: pieces
+          type: quantity
+        - scale: 2
+          name: ratio
+          label: ratio
+          type: decimal
+    - kind: form
+      entity: Product
+      label: 产品
+      path: /products/:id/edit
+      api: products
+      fields:
+        - scale: 2
+          currency: CNY
+          numeric:
+            to_base: 100
+            unit_scale: 2
+          name: price
+          label: price
+          type: money
+        - scale: 0
+          currency: JPY
+          numeric:
+            to_base: 1
+            unit_scale: 0
+          name: yen_price
+          label: yen_price
+          type: money
+        - scale: 3
+          currency: KWD
+          numeric:
+            to_base: 1000
+            unit_scale: 3
+          name: kwd_price
+          label: kwd_price
+          type: money
+        - scale: 0
+          unit: kg
+          numeric:
+            to_base: 1000
+            unit_scale: 0
+          name: weight
+          label: weight
+          type: quantity
+        - scale: 0
+          unit: cs
+          numeric:
+            to_base: 12
+            unit_scale: 0
+          name: pieces
+          label: pieces
+          type: quantity
+        - scale: 2
+          name: ratio
+          label: ratio
+          type: decimal
+menus:
+    - title: 产品
+      path: /products
+      icon: entity
+apis:
+    - name: products
+      entity: Product
+      base: /api/products
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:interaction
+    - ps:overlay

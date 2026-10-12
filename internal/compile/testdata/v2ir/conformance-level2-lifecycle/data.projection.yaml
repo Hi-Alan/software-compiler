@@ -1,0 +1,308 @@
+version: "0.1"
+entities:
+    - entity: ProcurementOrder
+      list_keys:
+        - id
+        - title
+        - total_amount
+        - total_amount_currency
+        - status
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - total_amount
+        - total_amount_currency
+        - status
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - status
+        - title
+        - total_amount
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - status
+        - title
+        - total_amount
+        - updated_at
+      search_keys:
+        - status
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: lifecycle
+    views:
+        - view_id: /procurement_orders
+          kind: list
+          entity: ProcurementOrder
+          row_type: ProcurementOrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/procurement_orders
+              response: ProcurementOrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - status
+                - title
+                - total_amount
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - total_amount
+            - total_amount_currency
+            - status
+        - view_id: /procurement_orders/create
+          kind: form
+          entity: ProcurementOrder
+          input_type: ProcurementOrderInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/procurement_orders
+              response: CreatedId
+          input_fields:
+            - title
+            - total_amount
+            - status
+        - view_id: /procurement_orders/:id/edit
+          kind: form
+          entity: ProcurementOrder
+          input_type: ProcurementOrderInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/procurement_orders/:id
+              response: ProcurementOrder
+            - name: submit
+              method: PUT
+              path: /api/procurement_orders/:id
+              response: ProcurementOrder
+          input_fields:
+            - title
+            - total_amount
+            - status
+    actions:
+        - entity: ProcurementOrder
+          name: approve
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/approve
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: under_review
+              to: approved
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: cancel
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/cancel
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: cancelled
+              editable:
+                - title
+                - total_amount
+                - status
+            - from: submitted
+              to: cancelled
+              editable:
+                - title
+                - total_amount
+                - status
+            - from: under_review
+              to: cancelled
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: create
+          kind: create
+          method: POST
+          path: /api/procurement_orders
+          write_projection:
+            - title
+            - total_amount
+            - status
+        - entity: ProcurementOrder
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/procurement_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ProcurementOrder
+          name: escalate
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/escalate
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: under_review
+              to: approved
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: get
+          kind: get
+          method: GET
+          path: /api/procurement_orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: ProcurementOrder
+          name: list
+          kind: list
+          method: GET
+          path: /api/procurement_orders
+        - entity: ProcurementOrder
+          name: order
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/order
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: approved
+              to: ordered
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: receive
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/receive
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: ordered
+              to: received
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: reject
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/reject
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: submitted
+              to: rejected
+              editable:
+                - title
+                - total_amount
+                - status
+            - from: under_review
+              to: rejected
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: review
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/review
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: submitted
+              to: under_review
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: submit
+          kind: transition
+          method: POST
+          path: /api/procurement_orders/:id/transitions/submit
+          bindings:
+            - param: id
+              from: path
+          cases:
+            - from: draft
+              to: submitted
+              editable:
+                - title
+                - total_amount
+                - status
+        - entity: ProcurementOrder
+          name: update
+          kind: update
+          method: PUT
+          path: /api/procurement_orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - total_amount
+            - status
+    read_shapes:
+        - entity: ProcurementOrder
+          list_keys:
+            - id
+            - title
+            - total_amount
+            - total_amount_currency
+            - status
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - total_amount
+            - total_amount_currency
+            - status
+            - created_at
+            - updated_at

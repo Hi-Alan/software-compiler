@@ -1,0 +1,165 @@
+app:
+    name: lifecycle
+    title: 采购订单状态机
+pages:
+    - kind: list
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders
+      api: procurement_orders
+      search: title
+      search_fields:
+        - title
+        - status
+      columns:
+        - name: title
+          label: 标题
+          type: string
+        - name: total_amount
+          label: 订单金额
+          type: money
+        - name: status
+          label: 状态
+          type: enum
+    - kind: form
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders/create
+      api: procurement_orders
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - scale: 2
+          currency: CNY
+          name: total_amount
+          label: 订单金额
+          type: money
+        - name: status
+          label: 状态
+          type: enum
+          readonly: true
+          values:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+      lifecycle:
+        field: status
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+    - kind: form
+      entity: ProcurementOrder
+      label: 采购订单
+      path: /procurement_orders/:id/edit
+      api: procurement_orders
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - scale: 2
+          currency: CNY
+          name: total_amount
+          label: 订单金额
+          type: money
+        - name: status
+          label: 状态
+          type: enum
+          readonly: true
+          values:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+      lifecycle:
+        field: status
+        transitions:
+            - from: draft
+              to: submitted
+              action: submit
+            - from: submitted
+              to: under_review
+              action: review
+            - from: under_review
+              to: approved
+              action: approve
+            - from: under_review
+              to: approved
+              action: escalate
+            - from: approved
+              to: ordered
+              action: order
+            - from: ordered
+              to: received
+              action: receive
+            - from: submitted
+              to: rejected
+              action: reject
+            - from: under_review
+              to: rejected
+              action: reject
+            - from: draft
+              to: cancelled
+              action: cancel
+            - from: submitted
+              to: cancelled
+              action: cancel
+            - from: under_review
+              to: cancelled
+              action: cancel
+menus:
+    - title: 采购订单
+      path: /procurement_orders
+      icon: entity
+apis:
+    - name: procurement_orders
+      entity: ProcurementOrder
+      base: /api/procurement_orders
+      transitions: true
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:interaction
+    - ps:overlay

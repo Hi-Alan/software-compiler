@@ -1,0 +1,351 @@
+app:
+    name: unit_conversion
+    title: 单位换算
+entities:
+    - name: Product
+      label: 产品
+      table: products
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - storage_type: bigint
+          numeric:
+            to_base: 100
+            unit_scale: 2
+          name: price
+          column: price
+          type: money
+          scale: 2
+          currency: CNY
+        - origin: price
+          const_value: CNY
+          name: price_currency
+          column: price_currency
+          type: string
+          system: true
+        - storage_type: bigint
+          numeric:
+            to_base: 1
+            unit_scale: 0
+          name: yen_price
+          column: yen_price
+          type: money
+          scale: 0
+          currency: JPY
+        - origin: yen_price
+          const_value: JPY
+          name: yen_price_currency
+          column: yen_price_currency
+          type: string
+          system: true
+        - storage_type: bigint
+          numeric:
+            to_base: 1000
+            unit_scale: 3
+          name: kwd_price
+          column: kwd_price
+          type: money
+          scale: 3
+          currency: KWD
+        - origin: kwd_price
+          const_value: KWD
+          name: kwd_price_currency
+          column: kwd_price_currency
+          type: string
+          system: true
+        - storage_type: bigint
+          numeric:
+            to_base: 1000
+            unit_scale: 0
+          name: weight
+          column: weight
+          type: quantity
+          scale: 0
+          unit: kg
+        - origin: weight
+          const_value: kg
+          name: weight_unit
+          column: weight_unit
+          type: string
+          system: true
+        - storage_type: bigint
+          numeric:
+            to_base: 12
+            unit_scale: 0
+          name: pieces
+          column: pieces
+          type: quantity
+          scale: 0
+          unit: cs
+        - origin: pieces
+          const_value: cs
+          name: pieces_unit
+          column: pieces_unit
+          type: string
+          system: true
+        - storage_type: decimal
+          name: ratio
+          column: ratio
+          type: decimal
+          scale: 2
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: price
+              column: price
+              type: bigint
+            - const_value: CNY
+              name: price_currency
+              column: price_currency
+              type: string
+            - name: yen_price
+              column: yen_price
+              type: bigint
+            - const_value: JPY
+              name: yen_price_currency
+              column: yen_price_currency
+              type: string
+            - name: kwd_price
+              column: kwd_price
+              type: bigint
+            - const_value: KWD
+              name: kwd_price_currency
+              column: kwd_price_currency
+              type: string
+            - name: weight
+              column: weight
+              type: bigint
+            - const_value: kg
+              name: weight_unit
+              column: weight_unit
+              type: string
+            - name: pieces
+              column: pieces
+              type: bigint
+            - const_value: cs
+              name: pieces_unit
+              column: pieces_unit
+              type: string
+            - name: ratio
+              column: ratio
+              type: decimal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: price
+              column: price
+              type: bigint
+            - const_value: CNY
+              name: price_currency
+              column: price_currency
+              type: string
+            - name: yen_price
+              column: yen_price
+              type: bigint
+            - const_value: JPY
+              name: yen_price_currency
+              column: yen_price_currency
+              type: string
+            - name: kwd_price
+              column: kwd_price
+              type: bigint
+            - const_value: KWD
+              name: kwd_price_currency
+              column: kwd_price_currency
+              type: string
+            - name: weight
+              column: weight
+              type: bigint
+            - const_value: kg
+              name: weight_unit
+              column: weight_unit
+              type: string
+            - name: pieces
+              column: pieces
+              type: bigint
+            - const_value: cs
+              name: pieces_unit
+              column: pieces_unit
+              type: string
+            - name: ratio
+              column: ratio
+              type: decimal
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Product
+      style: rest_resource
+      path: products
+      parameter: product
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      validation:
+        create:
+            - numeric:
+                to_base: 100
+                unit_scale: 2
+              scale: 2
+              field: price
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: price_currency
+              constraints: []
+            - numeric:
+                to_base: 1
+                unit_scale: 0
+              scale: 0
+              field: yen_price
+              constraints:
+                - kind: numeric
+            - const_value: JPY
+              field: yen_price_currency
+              constraints: []
+            - numeric:
+                to_base: 1000
+                unit_scale: 3
+              scale: 3
+              field: kwd_price
+              constraints:
+                - kind: numeric
+            - const_value: KWD
+              field: kwd_price_currency
+              constraints: []
+            - numeric:
+                to_base: 1000
+                unit_scale: 0
+              scale: 0
+              field: weight
+              constraints:
+                - kind: numeric
+            - const_value: kg
+              field: weight_unit
+              constraints: []
+            - numeric:
+                to_base: 12
+                unit_scale: 0
+              scale: 0
+              field: pieces
+              constraints:
+                - kind: numeric
+            - const_value: cs
+              field: pieces_unit
+              constraints: []
+            - field: ratio
+              constraints:
+                - kind: numeric
+        update:
+            - numeric:
+                to_base: 100
+                unit_scale: 2
+              scale: 2
+              field: price
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: price_currency
+              constraints: []
+            - numeric:
+                to_base: 1
+                unit_scale: 0
+              scale: 0
+              field: yen_price
+              constraints:
+                - kind: numeric
+            - const_value: JPY
+              field: yen_price_currency
+              constraints: []
+            - numeric:
+                to_base: 1000
+                unit_scale: 3
+              scale: 3
+              field: kwd_price
+              constraints:
+                - kind: numeric
+            - const_value: KWD
+              field: kwd_price_currency
+              constraints: []
+            - numeric:
+                to_base: 1000
+                unit_scale: 0
+              scale: 0
+              field: weight
+              constraints:
+                - kind: numeric
+            - const_value: kg
+              field: weight_unit
+              constraints: []
+            - numeric:
+                to_base: 12
+                unit_scale: 0
+              scale: 0
+              field: pieces
+              constraints:
+                - kind: numeric
+            - const_value: cs
+              field: pieces_unit
+              constraints: []
+            - field: ratio
+              constraints:
+                - kind: numeric
+      requests:
+        filter_keys:
+            - created_at
+            - kwd_price
+            - pieces
+            - price
+            - ratio
+            - updated_at
+            - weight
+            - yen_price
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - kwd_price
+            - pieces
+            - price
+            - ratio
+            - updated_at
+            - weight
+            - yen_price
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+relations: []
+pending:
+    - dp:l1
+    - dp:l4

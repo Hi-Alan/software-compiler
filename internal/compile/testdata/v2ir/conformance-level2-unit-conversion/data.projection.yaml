@@ -1,0 +1,222 @@
+version: "0.1"
+entities:
+    - entity: Product
+      list_keys:
+        - id
+        - price
+        - price_currency
+        - yen_price
+        - yen_price_currency
+        - kwd_price
+        - kwd_price_currency
+        - weight
+        - weight_unit
+        - pieces
+        - pieces_unit
+        - ratio
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - price
+        - price_currency
+        - yen_price
+        - yen_price_currency
+        - kwd_price
+        - kwd_price_currency
+        - weight
+        - weight_unit
+        - pieces
+        - pieces_unit
+        - ratio
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - kwd_price
+        - pieces
+        - price
+        - ratio
+        - updated_at
+        - weight
+        - yen_price
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - kwd_price
+        - pieces
+        - price
+        - ratio
+        - updated_at
+        - weight
+        - yen_price
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: unit_conversion
+    views:
+        - view_id: /products
+          kind: list
+          entity: Product
+          row_type: ProductRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/products
+              response: ProductListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - kwd_price
+                - pieces
+                - price
+                - ratio
+                - updated_at
+                - weight
+                - yen_price
+          row_fields:
+            - id
+            - price
+            - price_currency
+            - yen_price
+            - yen_price_currency
+            - kwd_price
+            - kwd_price_currency
+            - weight
+            - weight_unit
+            - pieces
+            - pieces_unit
+            - ratio
+        - view_id: /products/create
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/products
+              response: CreatedId
+          input_fields:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+        - view_id: /products/:id/edit
+          kind: form
+          entity: Product
+          input_type: ProductInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/products/:id
+              response: Product
+            - name: submit
+              method: PUT
+              path: /api/products/:id
+              response: Product
+          input_fields:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+    actions:
+        - entity: Product
+          name: create
+          kind: create
+          method: POST
+          path: /api/products
+          write_projection:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+        - entity: Product
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: get
+          kind: get
+          method: GET
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Product
+          name: list
+          kind: list
+          method: GET
+          path: /api/products
+        - entity: Product
+          name: update
+          kind: update
+          method: PUT
+          path: /api/products/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - price
+            - yen_price
+            - kwd_price
+            - weight
+            - pieces
+            - ratio
+    read_shapes:
+        - entity: Product
+          list_keys:
+            - id
+            - price
+            - price_currency
+            - yen_price
+            - yen_price_currency
+            - kwd_price
+            - kwd_price_currency
+            - weight
+            - weight_unit
+            - pieces
+            - pieces_unit
+            - ratio
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - price
+            - price_currency
+            - yen_price
+            - yen_price_currency
+            - kwd_price
+            - kwd_price_currency
+            - weight
+            - weight_unit
+            - pieces
+            - pieces_unit
+            - ratio
+            - created_at
+            - updated_at

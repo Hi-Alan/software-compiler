@@ -1,0 +1,256 @@
+app:
+    name: lifecycle
+    title: 采购订单状态机
+entities:
+    - name: ProcurementOrder
+      label: 采购订单
+      table: procurement_orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - storage_type: decimal
+          name: total_amount
+          column: total_amount
+          type: money
+          label: 订单金额
+          scale: 2
+          currency: CNY
+        - origin: total_amount
+          const_value: CNY
+          name: total_amount_currency
+          column: total_amount_currency
+          type: string
+          label: 订单金额
+          system: true
+        - name: status
+          column: status
+          type: enum
+          label: 状态
+          enum:
+            - draft
+            - submitted
+            - under_review
+            - approved
+            - ordered
+            - received
+            - rejected
+            - cancelled
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: total_amount
+              column: total_amount
+              type: decimal
+            - const_value: CNY
+              name: total_amount_currency
+              column: total_amount_currency
+              type: string
+            - name: status
+              column: status
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: total_amount
+              column: total_amount
+              type: decimal
+            - const_value: CNY
+              name: total_amount_currency
+              column: total_amount_currency
+              type: string
+            - name: status
+              column: status
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: ProcurementOrder
+      style: rest_resource
+      path: procurement_orders
+      parameter: procurement_order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - status
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: total_amount
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: total_amount_currency
+              constraints: []
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - submitted
+                    - under_review
+                    - approved
+                    - ordered
+                    - received
+                    - rejected
+                    - cancelled
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: total_amount
+              constraints:
+                - kind: numeric
+            - const_value: CNY
+              field: total_amount_currency
+              constraints: []
+            - field: status
+              constraints:
+                - kind: enum
+                  values:
+                    - draft
+                    - submitted
+                    - under_review
+                    - approved
+                    - ordered
+                    - received
+                    - rejected
+                    - cancelled
+      requests:
+        filter_keys:
+            - created_at
+            - status
+            - title
+            - total_amount
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - status
+            - title
+            - total_amount
+            - updated_at
+        search_keys:
+            - status
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+      transitions: true
+      guards:
+        - kind: terminal_state_deny
+          actions:
+            - update
+            - delete
+          state_field: status
+          states:
+            - received
+            - rejected
+            - cancelled
+relations: []
+transitions:
+    - entity: ProcurementOrder
+      field: status
+      initial: draft
+      states:
+        - draft
+        - submitted
+        - under_review
+        - approved
+        - ordered
+        - received
+        - rejected
+        - cancelled
+      terminal:
+        - received
+        - rejected
+        - cancelled
+      rules:
+        - from: draft
+          to: submitted
+          action: submit
+        - from: submitted
+          to: under_review
+          action: review
+        - from: under_review
+          to: approved
+          action: approve
+        - from: under_review
+          to: approved
+          action: escalate
+        - from: approved
+          to: ordered
+          action: order
+        - from: ordered
+          to: received
+          action: receive
+        - from: submitted
+          to: rejected
+          action: reject
+        - from: under_review
+          to: rejected
+          action: reject
+        - from: draft
+          to: cancelled
+          action: cancel
+        - from: submitted
+          to: cancelled
+          action: cancel
+        - from: under_review
+          to: cancelled
+          action: cancel
+pending:
+    - dp:l1
+    - dp:l4
