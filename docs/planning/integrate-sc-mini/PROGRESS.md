@@ -1738,3 +1738,114 @@ L2 仍是窄的授予并集 —— **这正是裁决的要点**。
 
 ⇒ 这三项**都不阻塞第 38.4 的实现**，但会影响其 schema 形态 ⇒ **建议实现前先定第 3 项**
 （受众标记会改 schema，不定就可能返工）。
+
+---
+
+## 39. 🔴 R14 完成 + **工具级假绿被修复**（2026-10-12 08:5x）
+
+> R14 提交 `ba649c1`（6 文件 +697 行）+ 报告 `57d17c2`。
+> ⚠️ **但本节最重要的不是 R14，而是 agent 揭穿的一个工具级假绿 —— lead 已复核并修复。**
+
+### 39.1 🔴🔴 `regress.sh test ./...` 是**假绿**（lead 长期在用）
+
+**症状**：`regress.sh test ./...` 输出 `SKIP ./... (no test files)` 且 **exit 0**。
+
+**根因（lead 已定位）**：`scripts/regress.sh` 的 `cmd_test` 把 `./...` 交给
+`run_one_pkg`（它只对**单个包**跑 `go test`），而 `:227` 的归一化又给
+`./...` 补上 `./` 前缀 ⇒ 变成**非法路径 `././...`** ⇒ Go 报 "no test files" ⇒
+被 `:130` 判为 SKIP 并 exit 0。
+
+⚠️ **lead 已用这条命令在 §30 声称过「`regress.sh test ./...` 全量零 FAIL」——
+那个结论是无效的。**（真实的 19 包全绿是 `apionly` 用直接 `go test ./...` 得到的。）
+
+**修复**：
+1. 新增 `run_all_pkgs()`：一次跑 `go test ./...`，**打印 ok 包数**；
+   ⛔ 若 ok 包数为 0（模式未展开）则判 FAIL
+2. `cmd_test` 把 `./...` / `internal/...` 等**模式路径路由**到 `run_all_pkgs`，
+   不再当包名处理
+3. `run_one_pkg` 增加**模式路径守卫**：命中即报 FAIL，附「pattern must go through
+   run_all_pkgs」—— 防止同类路径再被误当包名
+
+**修复经反向证验证（lead 亲跑）**：
+
+| 场景 | 修复前 | 修复后 |
+|---|---|---|
+| 正常全仓 | `SKIP (no test files)` + exit 0（**假绿**） | ✅ `PASS ./... (19 packages ok, 0 FAIL)` |
+| 注入编译错误（`undefinedSymbolXYZ`） | —— | ✅ **报 FAIL**（4 个 `[build failed]`） |
+
+⇒ 垃圾已还原，`go build ./...` 绿，`git diff --stat -- internal/tir2/tir2.go` 为空。
+
+### 39.2 ⚠️ 新增 MEMORY 判据十一：**「命令成功」不等于「命令做了你以为的事」**
+
+`regress.sh` **exit 0、日志写着 SKIP**，看起来完全正常 —— 但它**一个测试都没跑**。
+⚠️ 这是本项目「一个不报错的错误更贵」的**工具层实例**。
+⇒ **推广：验收命令必须能自证「它确实跑了目标规模」。**
+- 判据：**输出里必须含目标数量**（如「19 packages ok」），
+  而不是只有 PASS/exit 0
+- ⛔ **禁止**把「无输出的 SKIP」当作通过
+
+### 39.3 ✅ R14 交付：`kind: api`（形态选择与理由）
+
+**形态**：`schemas/presentation.spec.schema.yaml:53` 的 `kind` 枚举
+`[list, form]` → **`[list, form, api]`**。
+
+**agent 否掉另两个方案的理由（lead 复核认可）**：
+
+| 方案 | 否掉理由 |
+|---|---|
+| `page: false` 布尔 | 让 `kind`（消费什么）与 `page`（有没有页面）成**两个正交维度**；且 `findView` 按 `(entity,kind)` 命中第一个 ⇒ `page:false` 的声明会被**静默误投**到真页面，**无诊断** |
+| 顶层另开 `apis:` | 「字段清单」会有**两套载体**，违反单一事实源 |
+
+**采纳理由**：`kind` 本就回答「消费哪个读契约」（`ReadMode` 把 list 映列表、其余映实体读），
+加第三个值**不引入新概念**。
+
+### 39.4 ⚠️ wire.go 陷阱**属实**，agent 的解法经得起检验
+
+**陷阱复现**：api 授予 `name` 而页面列含 `tier` ⇒ `wire.go:397` **fail-fast** ⇒
+编译直接失败，**到不了 L2 断言**。
+
+**agent 的解法（lead 认可其设计）**：让 BIR `list_columns` **也**只有 `name`
+（实体仍声明 4 字段）⇒
+- ⛔ **没有为让测试通过而授予全集** —— `tier` 仍被证明要掉出去
+- 对照实测：**无 PS 时 L2 含 `tier`；加 api 声明后不含** ⇒ 判别力成立
+
+### 39.5 ✅ 反向证变红且红在预期位置
+
+临时把 `case "api"` 改成不计入 ⇒ **6 个测试中 4 红**，红在预期断言
+（`psapionly_test.go:86/:133`）；另 2 个 PASS 是**正确的** ——
+它们防「为新形态开绕过授权的口子」，本就该改动前后都成立。
+
+⚠️ 这是「红不等于对」的正面实例：**PASS 的 2 个也要解释**，否则无法区分
+「本该通过」与「漏测」。
+
+### 39.6 ⭐ 一个值得记的设计判断（agent 主动说明）
+
+**API-only 声明刻意同时计入 `ListKeys` 与 `GetKeys`。**
+⚠️ 若只计一个，**无 form 视图的实体会从 `GetKeys` 退回全字段基线**，
+与裁决 1「API-only 的 L2 仍是窄的」**直接冲突**。
+
+⇒ 这正是本项目记忆里的**反向证逻辑在设计阶段的应用**：
+不是「测完看绿不绿」，而是「先推演哪种实现会违反已裁决的原则」。
+
+### 39.7 ✅ 未加受众字段（严守裁决 4）
+
+无 `audience: third-party` 之类；鉴权仍统一走 `AuthorizationFromCapIR`，
+且有**专门测试钉住**。
+
+### 39.8 ⚠️ agent **主动回退**了一次（值得肯定）
+
+它写了 conformance manifest 用例并实跑后**回退**，理由（lead 复核成立）：
+- v1 走 `deriveProjection`，而本批改动点 `DeriveV2FromPS` **只被 runV2 调用** ⇒ **恒真假绿**
+- v2 的 `positive_patch` 在 `assertEntityReadKeys` **之前**就 return ⇒ 断言**根本不被求值**
+
+⇒ 要进套件需先扩 runner（超文件域，未擅动）。判别力放在**实测能红的 projection 单测**里。
+⚠️ **这是「恒真断言」的识别与规避**，正是本项目反复强调的模式。
+
+### 39.9 验收与未完成项
+
+| 项 | 结果 |
+|---|---|
+| `go build ./...` | ✅ 绿 |
+| `go test ./...` | ✅ **19 包全 ok、0 FAIL**（直接 `go test`，非 regress.sh） |
+| conformance 计数 | 单跑 **50** / 聚合 **77**，与基线一致 |
+| **未完成** | `mode`(create/edit form) 仍缺（R12 旧缺口）；未碰 `internal/pattern/crud.go`（守住了文件域） |
