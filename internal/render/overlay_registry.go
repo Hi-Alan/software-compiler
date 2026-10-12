@@ -87,10 +87,37 @@ func LoadOverlayRegistry(overlaysDir string) (*OverlayRegistry, error) {
 	}, nil
 }
 
-// normalizeOncePaths validates the `once` declarations. A path that escapes the
-// output directory, or that is absolute, would let a target's registry reach
-// outside the tree the manifest describes — and the manifest is what the publish
-// step trusts, so an out-of-tree path would be carried over and never cleared.
+// NormalizeOutputPath validates one declared output path and returns it
+// cleaned. A path that escapes the output directory, or that is absolute,
+// would let a target's declaration reach outside the tree the manifest
+// describes — and the manifest is what the publish step trusts, so an
+// out-of-tree path would be carried over and never cleared.
+//
+// It is the single implementation of that rule: the v1 registry's `once`
+// entries normalize through NormalizeOncePaths below, and the v2 target's
+// expanded slot paths (internal/render/v2 Target.Slot) call this directly.
+// Both pipelines reject the same inputs, so the v2 format cannot become a
+// way around a guard v1 already has.
+//
+// source names where the declaration was written; it appears in the error so
+// a failure points at the file to edit.
+func NormalizeOutputPath(raw, source string) (string, error) {
+	p := strings.TrimSpace(filepath.ToSlash(raw))
+	if p == "" {
+		return "", fmt.Errorf("scc overlay: %s: output path is empty", source)
+	}
+	if strings.HasPrefix(p, "/") {
+		return "", fmt.Errorf("scc overlay: %s: output path %q must be relative to the output directory",
+			source, raw)
+	}
+	clean := path.Clean(p)
+	if clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", fmt.Errorf("scc overlay: %s: output path %q escapes the output directory",
+			source, raw)
+	}
+	return clean, nil
+}
+
 func normalizeOncePaths(paths []string, registryPath string) ([]string, error) {
 	if len(paths) == 0 {
 		return nil, nil
@@ -98,18 +125,9 @@ func normalizeOncePaths(paths []string, registryPath string) ([]string, error) {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(paths))
 	for _, raw := range paths {
-		p := strings.TrimSpace(filepath.ToSlash(raw))
-		if p == "" {
-			return nil, fmt.Errorf("scc overlay: %s: once entry is empty", registryPath)
-		}
-		if strings.HasPrefix(p, "/") {
-			return nil, fmt.Errorf("scc overlay: %s: once entry %q must be relative to the output directory",
-				registryPath, raw)
-		}
-		clean := path.Clean(p)
-		if clean == ".." || strings.HasPrefix(clean, "../") {
-			return nil, fmt.Errorf("scc overlay: %s: once entry %q escapes the output directory",
-				registryPath, raw)
+		clean, err := NormalizeOutputPath(raw, registryPath)
+		if err != nil {
+			return nil, err
 		}
 		if seen[clean] {
 			continue

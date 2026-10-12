@@ -35,6 +35,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/Alan/SoftwareCompiler/internal/render"
 	"gopkg.in/yaml.v3"
 )
 
@@ -460,6 +461,14 @@ func (t *Target) HasSlot(name string) bool {
 
 // Slot renders a declared output slot path against ctx, prefixed with the
 // target's output root.
+//
+// The rendered path is normalized by render.NormalizeOutputPath — the same
+// rule the v1 registry's `once` declarations go through — so a `paths` entry
+// that expands to an absolute path or escapes the target's root is rejected
+// instead of written outside the output tree. v2 carries no literal path
+// field, but `paths` is a template expanded against the IR, so a slot is a
+// path expression rather than a closed constant: without this check the v2
+// format would be a way around a guard v1 already enforces (GAP-009).
 func (t *Target) Slot(name string, ctx any) (string, error) {
 	raw, ok := t.Paths[name]
 	if !ok {
@@ -474,7 +483,10 @@ func (t *Target) Slot(name string, ctx any) (string, error) {
 	if err := tpl.Execute(&buf, ctx); err != nil {
 		return "", fmt.Errorf("target %s slot %q: %w", t.Name, name, err)
 	}
-	out := buf.String()
+	out, err := render.NormalizeOutputPath(buf.String(), filepath.Join(t.dir, manifestName))
+	if err != nil {
+		return "", fmt.Errorf("target %s slot %q: %w", t.Name, name, err)
+	}
 	if t.Root != "" {
 		out = filepath.Join(t.Root, out)
 	}

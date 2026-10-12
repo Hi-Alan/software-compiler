@@ -392,3 +392,77 @@ func TestOptionalEmptyOverlaySkipsAndRequiredFails(t *testing.T) {
 		t.Fatalf("required empty overlay must fail, got %v", err)
 	}
 }
+
+// TestSlotRejectsPathsOutsideOutputRoot pins the boundary check on the path a
+// slot expands to (GAP-009).
+//
+// v2 carries no literal output-path field the way v1's `once` list does, but
+// that is not the same as having no path input: `paths` is a template expanded
+// against the IR, so a target declares a path *expression*, and the expansion
+// is what lands on disk. Without a check the expansion is trusted — a
+// `../` entry writes outside the output tree, which is the same reach-out the
+// v1 registry rejects at load. So the v2 format is not exempt from the rule,
+// only differently shaped.
+//
+// The expansion is the chokepoint, not the literal: a slot template that
+// renders a legal relative path stays legal, and the check fires on what the
+// render actually produced.
+func TestSlotRejectsPathsOutsideOutputRoot(t *testing.T) {
+	cases := []struct {
+		name    string
+		path    string
+		wantErr string
+	}{
+		{name: "parent escape rejected", path: "../../escaped.php", wantErr: "escapes the output directory"},
+		{name: "nested escape rejected", path: "a/../../outside.php", wantErr: "escapes the output directory"},
+		{name: "absolute rejected", path: "/etc/passwd", wantErr: "must be relative to the output directory"},
+		{name: "inner dot-dot still normalizes", path: "a/../routes/api.php"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			manifest := strings.Replace(fixtureManifest,
+				"  routes: \"routes/api.php\"\n",
+				"  routes: \""+tc.path+"\"\n", 1)
+			if manifest == fixtureManifest {
+				t.Fatalf("fixture patch for %q did not apply", tc.path)
+			}
+			// once: true — the escape matters most on the path the manifest
+			// then trusts to be developer-owned and never cleared.
+			registry := strings.Replace(fixtureRegistry,
+				"{name: routes, template: routes.php.jet, scope: app, slot: routes}",
+				"{name: routes, template: routes.php.jet, scope: app, slot: routes, once: true}", 1)
+			dir := writeFixtureTarget(t, manifest, registry, fixtureTemplates)
+			r := loadFixture(t, dir)
+			outDir := t.TempDir()
+			_, err := r.RenderBackend(fixtureBackend(), NewWriter(outDir))
+
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("a legal relative path must render, got %v", err)
+				}
+				if _, statErr := os.Stat(filepath.Join(outDir, "backend/routes/api.php")); statErr != nil {
+					t.Fatalf("normalized path must land under the target root: %v", statErr)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected %q to be rejected", tc.path)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("error %q does not mention %q", err, tc.wantErr)
+			}
+			// The rejection must leave nothing behind outside the tree, not
+			// merely report the failure after the write.
+			parent := filepath.Dir(outDir)
+			entries, readErr := os.ReadDir(parent)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			for _, e := range entries {
+				if strings.HasPrefix(e.Name(), "escaped") || strings.HasPrefix(e.Name(), "outside") {
+					t.Fatalf("rejected path %q still wrote outside the output root: %s", tc.path, e.Name())
+				}
+			}
+		})
+	}
+}
