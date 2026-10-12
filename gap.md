@@ -662,3 +662,41 @@ notification / permission-propagation / sequence / snapshot / stakeholder / webh
 - `docs/planning/integrate-sc-mini/PROGRESS.md` §16.3 / §16.5 — 原始发现与待 owner 拍板项
 - [`reports/S3d-gin-t2.md`](docs/planning/integrate-sc-mini/reports/S3d-gin-t2.md) — 三条 reset 修法对照
 
+
+---
+
+## GAP-009：v2 的 once 声明路径缺少越界校验（当前无可利用面）
+
+- **状态**：open（**已登记，不阻断**；无当前影响面，但缺的是一道拦截）
+- **登记日期**：2026-10-11
+- **来源**：`docs/planning/integrate-sc-mini/reports/R7-explicit-contract.md`（R7-4 自报，lead 复核属实）
+- **性质**：**缺一道校验**，而非闸门盲区。与 GAP-006/008 不同——那两条是「闸门绿而空」，
+  这条是「闸门绿且当前正确，但少了一道本该存在的拒绝」。
+
+### 事实
+
+v1 对 once 声明做**越界拒绝**：字面量路径 `/etc/passwd`、`../outside.php`
+被 `manifest_test.go:448` 断言必须编译失败（`TestOnceDeclarationValidation` 4 个子用例）。
+
+v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 展开产出，
+展开结果**未再校验「必须落在输出目录内」**。
+
+### 为什么现在不阻断
+
+两条理由，都是实测的：
+
+1. **当前无可利用面**：模板拼不出 `../`（v2 的路径来源受控）⇒ 构造不出触发该缺口的输入。
+   这与「构造不出等价输入 ⇒ 不是缺口而是形态不同」的判据一致。
+2. **R7-4 补 `PipelineV1` 后该测试族转绿**，不是靠登记 skip 掩盖。
+
+### 为什么仍要登记
+
+若将来允许模板或声明参与路径拼接，将**没有任何拦截**。那时补的成本远高于现在登记的成本。
+⚠️ 与 `templates/gin.v2` 的 reset inode 缺陷同类：**已定位、无当前影响面、
+但修法属于 target 声明层决策**，不适合在实现里顺手补（会与 owner 的声明层裁决分叉）。
+
+### 关联
+
+- B 批删 v1 时，v1 的越界校验随`manifest` 校验一并删除 ⇒ **需确认 v2 是否补上等价拦截**
+- `internal/conformance/runner.go:809` 补 `PipelineV1` 后 level-1/level-2 两族亦固定 v1，
+  B 批须一并回访
