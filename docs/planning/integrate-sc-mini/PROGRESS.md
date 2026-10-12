@@ -1031,14 +1031,32 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 
 **为什么不能一次删完**：v1 待删规模 = `internal/tir`(397 行) + `internal/pass`(4101) + `internal/render/pipeline`(3500)
 = **7998 行 Go**，加 `templates/{laravel,laravel-cap,vue,vue-cap}` **319 个模板文件**；
-依赖面 **28 文件 import `internal/tir`**、**12 引用 `internal/pass`**、9 引用 `internal/render/pipeline`。
+**真实外部依赖面 = 8 + 7 + 1 = 13 个文件**（`internal/render/{registry,registry_test}.go`、
+`internal/compile/{compile,x6_test}.go`、`internal/presentation/{spec,spec_test}.go`、
+`internal/conformance/{negativepatch,traceability_test}.go`；`internal/compile/compile.go` +
+`internal/compile/input_contract_test.go` + `internal/analytics/pipeline_test.go` +
+`internal/conformance/{runner,analytics,analytics_artifacts}.go` + **`cmd/scc/analytics.go:15`**；
+`internal/compile/compile.go`）。
 一次批里同时做「翻默认 + 删代码 + 改名」，任一环出问题都无法定位是哪一步造成的。
+
+> 🔴 **lead 自我更正（2026-10-11 20:3x）**：本节原写「28/12/9」，那**包含三个待删目录自身的文件**
+> ——是 `grep -rln | wc -l` 未排除目录内文件所致。`s3d-prep` 推翻，lead 已用
+> `grep -rln … | grep -v '^./internal/<dir>/'` 双手段复证。**与「没采到≠不存在」同型的另一个错误：
+> 采到了，但没采全。**
 
 | 批 | 动作 | 可回滚性 | 判据 |
 |---|---|---|---|
 | **A** | `--pipeline` 默认改 v2（**不删任何东西**，`compile.go:88-90` + `cmd/scc/main.go:33`） | ✅ 改一个默认值即回滚 | 四套 target T1/T2 + 双轨 acceptance 在新默认下全绿 |
 | **B** | 删 v1 三个目录 | ❌ 靠快照 | `go build ./...` 绿、conformance 全绿、**v2 产物逐字节一致** |
-| **C** | 改名（`tir2→tir`、`templates/laravel.v2→laravel` 等） | ❌ 机械但同样不可逆 | 同上逐字节一致 |
+| **C** | 改名（`tir2→tir`；`templates/` 下 **5 个** `.v2` 目录） | ❌ **不是「机械」改名**，见下 | 同上逐字节一致 |
+
+> 🔴 **`s3d-prep` 推翻「C 批是机械改名」**（lead 已复证其代码事实）：
+> ① **`.v2` 是发现协议的一部分** —— `internal/render/v2/discover.go` 按 `HasSuffix(name,".v2")` 筛目录，
+> `internal/render/v2/target.go` 的 manifest 常名也是 `target.v2.yaml`。
+> 去掉后缀 ⇒ `Discover` **跳过所有目录** ⇒ 逐字节判据必然失败，且失败原因极具误导性（看起来像产物坏了）。
+> ② **实际有 5 个 `templates/*.v2`**（`gin.v2` / `laravel.v2` / `laravel-cap.v2` / `vue.v2` / `vue-cap.v2`），
+> **任务书 `S3d-pipeline-cutover.md:48` 的改名表只列了 4 个，漏了 `gin.v2`** ⇒ 不改则 gin target 在改名后直接消失。
+> ⇒ **C 批必须先改发现协议与 manifest 常名，再改目录名**，且任务书该行需 owner 追认。
 
 ⚠️ **B 批的前置条件（尚未做，R5 派了 `s3d-prep`）**：
 `internal/conformance/closedset_test.go` 的 5 个测试里，**4 个是闭集机制自身的负例**
