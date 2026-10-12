@@ -586,3 +586,82 @@ agent 实测：10/10 在 v2 下 **exit 0、零诊断、并发布 101 个文件**
 
 **是否接受「窗口期」**：在 compose/emphasis 补齐前，x6 的部分断言处于「已登记缺口 + 不覆盖」状态。
 lead 意见：可接受，**前提是缺口具名登记 + 探针锁定**（防止悄悄消失）。
+
+---
+
+## 23. B-1 完成：3 个断言点全覆盖 + 1 项缺口登记（2026-10-11 23:0x）
+
+> 提交 `3640b40`（代码，10 文件 +5521 行）+ `fd467bd`（报告）。
+> **lead 已独立复核：提交边界干净 · `go build ./...` 绿 · 双包 PASS · 字节层断言有牙。**
+
+### 23.1 成果：3 个断言点在 v2 下全覆盖
+
+| 断言点 | v2 golden（新增，`conformance-` 前缀） |
+|---|---|
+| `level2.unit_conversion` | `v2ir/conformance-level2-unit-conversion/`（3 产物，backend 351 行） |
+| `level2.lifecycle` | `v2ir/conformance-level2-lifecycle/`（3 产物，backend 256 行） |
+| `positive.{backend,frontend}_projection` | `v2ir/conformance-level1-quote-to-cash/`（3 产物，backend 1340 行） |
+
+⚠️ **B-1 纠正了任务书的一处预判**：lead 派发时说「卡点『v2 不读 presentation.yaml』适用于全部」。
+实测**不适用** —— 该三个样例的 `input/` **只有 `business.ir.yaml`**（lead 已复核），
+无 PS 文件，runner 也不读它。**该卡点只属 `presentation.x6` 扩展**（与 B-2 结论不矛盾）。
+
+### 23.2 🔴 关键陷阱：`v2ir/quote-to-cash` 与 `conformance/level-1` **是不同文档**
+
+| 来源 | 内容 | L2 行数 |
+|---|---|---|
+| 已存在的 `v2ir/quote-to-cash/`（来自 `examples/`） | 含 master-detail / ownership / rbac | **196** |
+| 本批的 `conformance-level1-quote-to-cash`（来自 `conformance/`） | L1 MVP | **108** |
+
+⇒ **同名但互不覆盖，是两份不同输入。** B-1 全部新 golden 加 `conformance-` 前缀区分。
+⚠️ 若不加前缀，会与既有 golden 混淆或误判为「已覆盖」——**这是本项目「未采到≠不存在」的典型陷阱**。
+
+### 23.3 塞垃圾验证：**6/6 全部变红**（agent 自报，lead 已验证机制有牙）
+
+`v2_conformance_golden_test.go:127` 是**字节级比对**（`string(want) != first[artifact]` → `t.Fatalf`），
+另含**两次运行确定性**检查 ⇒ 垃圾 golden 必然变红。
+
+⚠️ **agent 抓到一次「假绿」**：首次 `-run` 正则被 Go 用 `/` 切分，**一条测试都没跑却是 `ok`**
+⇒ 已改为一律带 `-v` 核对 RUN 行数。
+⚠️ **agent 自承的盲区**：G1 垃圾 golden 下**结构断言仍 PASS**（它读实时产物）。
+⇒ lead 判断：字节层能兜住，故非冗余而是**分层防护**。**此盲区应登记为已知边界**。
+
+### 23.4 ⛔ 已登记缺口（**未造断言**，符合「缺口可见优先」）
+
+**v1 golden 的逐元素 `source:` 追溯在 v2 无等价物**：
+
+| | v1 | v2 |
+|---|---|---|
+| `level-1/quote-to-cash` backend | **198 处** `source:`（实测） | **0 处** |
+
+⚠️ lead 复核该计数时踩到 agent 已登记的坑：未锚定 grep 报 **7 处**，
+实为 `resource:` 子串误报（`- resource: Customer` 等）；锚定 `^[[:space:]]+source:` 后**真为 0**。
+⇒ **agent 的自我纠错成立，缺口论断准确。**
+
+### 23.5 回归（口径已注明，与 R8 基线一致）
+
+| 口径 | 结果 |
+|---|---|
+| `go build ./...` | ✅ 绿（lead 亲跑） |
+| `regress.sh test ./internal/conformance ./internal/compile` | ✅ 双包 PASS（lead 亲跑） |
+| conformance **单跑** T0 | **50 passed** |
+| `presentation.x6` **聚合** T0 | **77 passed** |
+
+⚠️ **数字与 R8 基线一致是预期** —— 本提交是纯增量（新增测试文件 + 新 golden），
+未摘任何 v1 断言 ⇒ T0 计数不应变化。**「不变」在此处是正确信号，不是伪装。**
+
+### 23.6 B-1 建议的 B-3 验收动作
+
+删 v1 后重跑 `v2_conformance_golden_test.go` 的 4 个测试。
+⚠️ 该测试**不依赖任何 v1 符号**（agent 自报，lead 未实测）⇒ B-3 时必须实测而非采信。
+
+### 23.7 进度小结
+
+| 批次 | 状态 |
+|---|---|
+| **B-1** | ✅ **完成**（3/3 覆盖 + 1 缺口登记） |
+| **B-2** | ✅ 完成，建议路径 γ，⏳ 待 owner 拍板「窗口期」 |
+| **B-3** | ⏸ 未开始，等 B-2 裁决 |
+
+⇒ **20 个断言点现状**：18 个已有 v2 等价物接手（含 B-1 的 3 个）；
+**仅 `presentation.x6` 的 3 个投影断言 + 10 个负例仍无 v2 等价物**（等 B-2 的 γ）。
