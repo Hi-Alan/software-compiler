@@ -1,25 +1,25 @@
 # 整合计划执行进度与交接（新会话从这里恢复）
 
-> 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
-> 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
+> 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
+> 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
 > 最后更新：2026-10-11 22:5x（**R8 完成：GAP-009 已闭合，B 批口径待 owner 裁决**）
 
-> 🔴 **文件已拆分（2026-10-11 22:4x）**：本文件从 1562 行压到约 370 行。
-> R1–R5 的历史叙事（§3.x / §16，约 1270 行）移至 **`PROGRESS-ARCHIVE-R1-R5.md`**，
-> **章节号原样保留**，`gap.md` 等外部文档的 `§16.x` 引用仍然有效。
+> 🔴 **文件已拆分（2026-10-11 22:4x）**：本文件从 1562 行压到约 370 行。  
+> R1–R5 的历史叙事（§3.x / §16，约 1270 行）移至 **`PROGRESS-ARCHIVE-R1-R5.md`**，  
+> **章节号原样保留**，`gap.md` 等外部文档的 `§16.x` 引用仍然有效。  
 > **新会话不要读归档文件** —— 那是纯历史负载，不是当前状态。
 
 ---
 
 ## 0. 30 秒速览（新会话先读这个）
 
-| 项 | 状态 |
-|---|---|
-| **默认管线** | ✅ **已是 v2**（A 批落地，`scc compile` 不带参数即 v2） |
-| **上一轮阻塞** | ✅ **GAP-009 已闭合**（`e1b6d6a` + `b2d06dd`），v2 once 路径越界校验已补 |
-| **本轮最大发现** | 🔴 **B 批不能按 §17.9 执行** —— 删 v1 会拆掉 **20 个 conformance 断言点**且无等价物接手 |
-| **当前唯一待裁决** | ⛔ **B 批口径三选一**（见 §19.4） |
-| **在途 agent** | 无（R8 两条线均已交付并入库） |
+| 项            | 状态                                                                 |
+| ------------ | ------------------------------------------------------------------ |
+| **默认管线**     | ✅ **已是 v2**（A 批落地，`scc compile` 不带参数即 v2）                          |
+| **上一轮阻塞**    | ✅ **GAP-009 已闭合**（`e1b6d6a` + `b2d06dd`），v2 once 路径越界校验已补          |
+| **本轮最大发现**   | 🔴 **B 批不能按 §17.9 执行** —— 删 v1 会拆掉 **20 个 conformance 断言点**且无等价物接手 |
+| **当前唯一待裁决**  | ⛔ **B 批口径三选一**（见 §19.4）                                            |
+| **在途 agent** | 无（R8 两条线均已交付并入库）                                                   |
 
 **下一步动作**：向 owner 取 B 批口径裁决 → 按裁决执行 → 再考虑 S3d 切换放行。
 
@@ -38,85 +38,85 @@
 
 ## 2. 全局状态（按任务表 22 个正式任务）
 
-| 状态 | 任务 |
-|---|---|
-| ✅ 已交付 | S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b-B（B-1..B-6）、S6a、S7c |
-| ✅ 后续批次 | 第 6 例架构违规修复（`f54b8fd`/`589f17a`）、T2 target 过滤机制（`6786858`/`0b939c7`）、S7a-1 全交付（`db1d818`）、GAP-006 全闭合、`code-drift`/`s7a-2a` 落地 |
-| ⏳ 待派发 | S3b 收尾批（SR-01/02）、S6b-B、S6c、S7a-2/3、S7b、PS 接入 v2、PAT-WARN-004/005+KERN-026、i18n §3.2 链接、**gin reset inode 缺陷修复**（需 target 声明层决策） |
-| 🔒 待 owner 裁决 | **B 批口径（§19.4）** + **S3-0 矩阵 14 项逐档口径** + C 批 `gin.v2` 改名（⚠️ **经核实命名已一致，建议取消**，见 `R8-pending-decisions.md` §3） |
+| 状态            | 任务                                                                                                                               |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| ✅ 已交付         | S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b-B（B-1..B-6）、S6a、S7c                             |
+| ✅ 后续批次        | 第 6 例架构违规修复（`f54b8fd`/`589f17a`）、T2 target 过滤机制（`6786858`/`0b939c7`）、S7a-1 全交付（`db1d818`）、GAP-006 全闭合、`code-drift`/`s7a-2a` 落地   |
+| ⏳ 待派发         | S3b 收尾批（SR-01/02）、S6b-B、S6c、S7a-2/3、S7b、PS 接入 v2、PAT-WARN-004/005+KERN-026、i18n §3.2 链接、**gin reset inode 缺陷修复**（需 target 声明层决策） |
+| 🔒 待 owner 裁决 | **B 批口径（§19.4）** + **S3-0 矩阵 14 项逐档口径** + C 批 `gin.v2` 改名追认                                                                      |
 
 关键路径：**B 批口径裁决 → S3d 切换本体** 与 **S7a-2 → S7b** 两条。
 
-> ⚠️ 本表的历史快照细节（R3 终态、零漂移实测等）已移至归档文件 §3.x。
+> ⚠️ 本表的历史快照细节（R3 终态、零漂移实测等）已移至归档文件 §3.x。  
 > **当前状态以 §17 / §18 / §19 为准。**
 
 ---
-
 
 ---
 
 ## 4. 待 owner 裁决（阻塞 S3d 切换本体）
 
-> ⚠️ **本节是 S3d/R5 时期的裁决表（2026-10-11 19:5x）。**
-> 其中 1/2/3/4 已实质闭合（见各行），**第 5 项（gin T2）已决定维持 GAP-008 登记不阻断**（§17.8 #1）。
-> ⛔ **当前真正待裁决的是 B 批口径 —— 见 §19.4，不要用本节决定下一步。**
+> ⚠️ **本节是 S3d/R5 时期的裁决表（2026-10-11 19:5x）。**  
+> 其中 1/2/3/4 已实质闭合（见各行），**第 5 项（gin T2）已决定维持 GAP-008 登记不阻断**（§17.8 #1）。  
+> ⛔ **当前真正待裁决的是 B 批口径 —— 见 §19.4，不要用本节决定下一步。**  
 > 本表保留供追溯 §16 的裁决演化。
 
 来源：`reports/S3d-prebatch.md` §6.2。S3d 前置欠账已全部清偿，仅剩裁决。
 
-| # | 裁决点 | 复核后的真实状态（2026-10-11 19:5x） | lead 建议 |
-|---|---|---|---|
-| 1 | v1 能力缺口是否阻断切换 | ✅ **已实质闭合**。原文记的「4 项回归」（RC-02/RB-02/SR-01/SR-02）已分别由 `92fce5c`/`b18c741`/`6402737`/`8c49c72` 闭合；GAP-006 亦全闭合。双轨 acceptance `8 通过 0 失败 0 skipped` EXIT=0 | **无需裁决。** 切换规则字面已满足，不再需要背书「违反字面」 |
-| 2 | ownership merge 丢字段 | ✅ **已修复**（`0511476` + lead 补的 `4168f76`）。`merge.go:216-243` 在 `OwnershipField != ""` 块内携带两字段并对冲突 fail-closed；`lower.go` 的 pending 已删；6 份 v2 golden + 2 份 CapIR golden 已regen 且逐行归因零漂移 | **已闭合，无需裁决。** 但注意：修复过程中 **lead 给的判据 6 前提是错的**（漏了 level-2 与 examples 两个样例），由 agent 实测推翻 |
-| 3 | KERN-015/016 号位 drift | ✅ **已归零**（`43e1ed7`/`64cefab`）：BIR-013 改「暂不迁移」（`bir.Entity` 无 `role` 字段，不可表达）、BIR-021 改指既有 `KERN-003`。零新注册码 | **无需裁决。** |
-| 4 | Z01–Z13 保持 pending + 探针锁定 | ✅ 探针已锁（`capabilities_probe_test.go` 断言 pending 精确 15 项）；`pattern:*` 类属 S5b/S6a 承接的新增能力 | **维持 pending**，不因切换扩大范围 |
-| **5** | 🆕 **`crm-gin` 的 T2 空洞**（**此前从未登记**） | 🔴 `conformance/targets.yaml:40-47` 声明 `required: true` 但 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记** ⇒ **闸门结构上看不见这个空洞**。而任务书要求「四套 target 必需 T1/T2 全部实际执行」 | **登记为不阻断 + 让闸门看得见**（R5 派 `gin-t2`）。owner 需回答 §16.3 问题 2 |
+| #     | 裁决点                                  | 复核后的真实状态（2026-10-11 19:5x）                                                                                                                                                                                                 | lead 建议                                                                                |
+| ----- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1     | v1 能力缺口是否阻断切换                        | ✅ **已实质闭合**。原文记的「4 项回归」（RC-02/RB-02/SR-01/SR-02）已分别由 `92fce5c`/`b18c741`/`6402737`/`8c49c72` 闭合；GAP-006 亦全闭合。双轨 acceptance `8 通过 0 失败 0 skipped` EXIT=0                                                                    | **无需裁决。** 切换规则字面已满足，不再需要背书「违反字面」                                                       |
+| 2     | ownership merge 丢字段                  | ✅ **已修复**（`0511476` + lead 补的 `4168f76`）。`merge.go:216-243` 在 `OwnershipField != ""` 块内携带两字段并对冲突 fail-closed；`lower.go` 的 pending 已删；6 份 v2 golden + 2 份 CapIR golden 已regen 且逐行归因零漂移                                      | **已闭合，无需裁决。** 但注意：修复过程中 **lead 给的判据 6 前提是错的**（漏了 level-2 与 examples 两个样例），由 agent 实测推翻 |
+| 3     | KERN-015/016 号位 drift                | ✅ **已归零**（`43e1ed7`/`64cefab`）：BIR-013 改「暂不迁移」（`bir.Entity` 无 `role` 字段，不可表达）、BIR-021 改指既有 `KERN-003`。零新注册码                                                                                                                | **无需裁决。**                                                                              |
+| 4     | Z01–Z13 保持 pending + 探针锁定            | ✅ 探针已锁（`capabilities_probe_test.go` 断言 pending 精确 15 项）；`pattern:*` 类属 S5b/S6a 承接的新增能力                                                                                                                                     | **维持 pending**，不因切换扩大范围                                                                |
+| **5** | 🆕 **`crm-gin` 的 T2 空洞**（**此前从未登记**） | 🔴 `conformance/targets.yaml:40-47` 声明 `required: true` 但 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记** ⇒ **闸门结构上看不见这个空洞**。而任务书要求「四套 target 必需 T1/T2 全部实际执行」 | **登记为不阻断 + 让闸门看得见**（R5 派 `gin-t2`）。owner 需回答 §16.3 问题 2                                |
 
 ## 5. 下一轮建议派发
 
-> ⚠️ **本节是 R4 时期写的，历史派发单已过时。** 当前有效状态见 §17 / §18 / §19。
-> **下一轮派发必须先取 B 批口径裁决**（§19.4），在此之前不要派 B 批实施。
+> ⚠️ **本节是 R4 时期写的，历史派发单已过时。** 当前有效状态见 §17 / §18 / §19。  
+> **下一轮派发必须先取 B 批口径裁决**（§19.4），在此之前不要派 B 批实施。  
 > 可独立推进（不依赖该裁决）的只有：S7a-2 → S7b、gin reset inode 缺陷修复、PS 接入 v2。
 
-
-> R3（2026-10-10 09:20）已派 S7a-1 / gate-vocab / t2-targets 三个批次。
+> R3（2026-10-10 09:20）已派 S7a-1 / gate-vocab / t2-targets 三个批次。  
 > 下表状态截至 R3 派发时；**先确认 R3 三个 agent 是否已落地提交**，再派下一批。
 
-| 顺序 | 任务 | 依赖状态 | 说明 |
-|---|---|---|---|
-| 1 | **S7a-1** | 🔄 R3 在途 | 见 §3.5。**最大剩余正式任务**，是 S7b 的前置 |
-| 2 | **第 6 例架构违规修复** | 🔄 R3 在途 | 见 §3.5。`internal/render/v2/**` 不得再出现 PHP 字面量 |
-| 3 | **T2 target 过滤** | 🔄 R3 在途 | 见 §3.5。解除 gin T2 的 `scenarios: false` |
-| 4 | **S3d 切换本体** | 🔒 **待 owner 放行**（§4 已复核为 1 条真裁决） | ⚠️ **不再卡「4 个裁决点」**——其中 3 条已闭合/定性完毕。切换动作按 **A→B→C 三批**推进（见 §16.2），**不得一次删完** |
-| 5 | **S6c**（剩余 BIR 概念，仅 RFC） | 🔒 待 §4 裁决点 5 | 与 S6b-A 争 BIR 0.5 同一规范面，须先定批次先后 |
-| 6 | **S6b-B**（i18n 阶段 B） | 🔒 待 owner 批准 S6b-A + 裁决点 7（D1/D2） | 任务文件明令禁止由存储方式反推 D1/D2 |
-| 7 | **S3b 收尾批（SR-01/02 + migration 关键词索引）** | 🔒 挂 §4 裁决点 1 | 切换规则未定前做可能白做 |
-| 8 | **S7b**（PHP 运行时） | ⏸ 需 S7a-1 完成 | 最后一批 |
-| 9 | **PS 接入 v2（含 dashboard + 第 9 例 `.em-*` 类）** | ⏸ lead 已定：**等 owner 对 S3d 裁决后派发** | 动 v2 管线核心，切换裁决未下时风险高于收益 |
-| 10 | **PAT-WARN-004/005、KERN-026**（第 8 例「已登记零实现」） | ⏸ 可独立派 | 处置原则不变：**要么接通要么删**。接通需跨 `internal/prespec/**`、`internal/projection/**`、`internal/bir/actions.go`、`internal/diagnostic/codes.go` 四处 |
-| 11 | **`docs/patterns/i18n.md` §3.2 悬空引用**（§4 裁决点 8） | ⏸ 成本极低 | 应指向 RFC-0007 新增 §11.6 |
-| 12 | **gin `reset` 的 inode 缺陷**（裁决 3，已定位） | ⏸ 新独立批 | 改 `templates/gin.v2/target.v2.yaml:283-285`。三条候选修法（重启服务 / truncate-in-place / `sqlite3` 清表）属target 声明层决策，**动手前需 owner 或 lead 定调**。修好前 gin T2 场景无法真实执行 |
+| 顺序 | 任务                                                          | 依赖状态                               | 说明                                                                                                                                                                                                                                                                                                                          |
+| -- | ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | **S7a-1**                                                   | 🔄 R3 在途                           | 见 §3.5。**最大剩余正式任务**，是 S7b 的前置                                                                                                                                                                                                                                                                                               |
+| 2  | **第 6 例架构违规修复**                                             | 🔄 R3 在途                           | 见 §3.5。`internal/render/v2/**` 不得再出现 PHP 字面量                                                                                                                                                                                                                                                                                |
+| 3  | **T2 target 过滤**                                            | 🔄 R3 在途                           | 见 §3.5。解除 gin T2 的 `scenarios: false`                                                                                                                                                                                                                                                                                       |
+| 4  | **S3d 切换本体**                                                | 🔒 **待 owner 放行**（§4 已复核为 1 条真裁决）  | ⚠️ **不再卡「4 个裁决点」**——其中 3 条已闭合/定性完毕。切换动作按 **A→B→C 三批**推进（见 §16.2），**不得一次删完**                                                                                                                                                                                                                                                 |
+| 5  | **S6c**（剩余 BIR 概念，仅 RFC）                                    | 🔒 待 §4 裁决点 5                      | 与 S6b-A 争 BIR 0.5 同一规范面，须先定批次先后                                                                                                                                                                                                                                                                                             |
+| 6  | **S6b-B**（i18n 阶段 B）                                        | 🔒 待 owner 批准 S6b-A + 裁决点 7（D1/D2） | 任务文件明令禁止由存储方式反推 D1/D2                                                                                                                                                                                                                                                                                                       |
+| 7  | **S3b 收尾批（SR-01/02 + migration 关键词索引）**                     | 🔒 挂 §4 裁决点 1                      | 切换规则未定前做可能白做                                                                                                                                                                                                                                                                                                                |
+| 8  | **S7b**（PHP 运行时）                                            | ⏸ 需 S7a-1 完成                       | 最后一批                                                                                                                                                                                                                                                                                                                        |
+| 9  | **PS 接入 v2（含 dashboard + 第 9 例 `.em-*` 类）**                 | ⏸ lead 已定：**等 owner 对 S3d 裁决后派发**  | 动 v2 管线核心，切换裁决未下时风险高于收益                                                                                                                                                                                                                                                                                                     |
+| 10 | **PAT-WARN-004/005、KERN-026**（第 8 例「已登记零实现」）                | ⏸ 可独立派                             | 处置原则不变：**要么接通要么删**。接通需跨 `internal/prespec/**`、`internal/projection/**`、`internal/bir/actions.go`、`internal/diagnostic/codes.go` 四处                                                                                                                                                                                          |
+| 11 | **`docs/patterns/i18n.md` §3.2 悬空引用**（§4 裁决点 8）             | ⏸ 成本极低                             | 应指向 RFC-0007 新增 §11.6                                                                                                                                                                                                                                                                                                       |
+| 12 | **gin `reset` 的 inode 缺陷**（裁决 3，已定位）                        | ⏸ 新独立批                             | 改 `templates/gin.v2/target.v2.yaml:283-285`。三条候选修法（重启服务 / truncate-in-place / `sqlite3` 清表）属target 声明层决策，**动手前需 owner 或 lead 定调**。修好前 gin T2 场景无法真实执行                                                                                                                                                                       |
 | 13 | **`templates/gin.v2/overlays/handler.go.jet:259` 引用不存在的字段** | 🔄 **已派批（`gin-guard`，2026-10-10）** | `{{ range .Endpoint.Guards }}{{ .Name }}{{ end }}`，但 `tir2.Guard`（`internal/tir2/endpoint.go:164-174`）只有 `Kind`/`Actions`/`StateField`/`States`/`Field`，**无 `Name`**。**这是当前最高杠杆的一处**：① 阻塞 gin 整个 T2 层 ② 使 `actions.x6` 的 `v2.gate_go_artifact_carries_no_foreign_class` 永久 skipped。**修好后该 skipped 应自动转绿= 缺口自行闭合，这是本批的验收信号** |
 
-**并行度建议**：同一 worktree 内并行**不超过 3 个**代码 agent；纯文档任务（S6b-A/S6c）不占额度。
+**并行度建议**：同一 worktree 内并行**不超过 3 个**代码 agent；纯文档任务（S6b-A/S6c）不占额度。  
 ⚠️ 并行上限是实测得出的：过多 agent 并行跑 docker/conformance 会触发本机 shell 全端口 SIGTERM。
 
 ---
 
 ## 6. 纪律速查（写进每个派发 prompt）
 
-**低成本回归（强制）**：一律用
-`/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini/.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`
-（`build` / `test [pkgs]` / `conformance <ext>` / `regen <kind>` / `all`），日志落 `/tmp/scc-regress/*.log`，
+**低成本回归（强制）**：一律用  
+`/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini/.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`  
+（`build` / `test [pkgs]` / `conformance <ext>` / `regen <kind>` / `all`），日志落 `/tmp/scc-regress/*.log`，  
 **只读一行摘要，禁止把 `go test ./...` 全量日志贴回上下文**。
 
 **验证硬规则**
+
 - 登记任何「已保护/已覆盖」之前先**塞垃圾**，闸门必须变红（已有先例：`conformance/level-2/procurement/expected/backend.ir.yaml` 从未被比较）。
 - 涉及框架/运行时行为的断言**必须容器实跑**，不得标「推断」。
 - 新增闭集取值必须改变产物；负例先行；golden 先 diff 逐条归因再落盘。
 
 **本机陷阱**
-- 无 `rg`；BSD grep 不支持 `\|` 与 `\b`，**静默返回 0**（假阴性）。用 `grep -E` 或 Grep 工具。
+
+- 无 `rg`；BSD grep 不支持 `\|` 与 `\b`，**静默返回 0**（假阴性）。用 `grep -E` 或 Grep 工具。  
   **否定性结论必须两种独立手段复验**（已两次把 owner 决策建立在错误前提上）。
 - macOS `sed -i` 间歇失败 → 用 Edit 工具或 `perl -pi -e`。
 - 容器镜像白名单：`scc-acceptance-php:8.4`、`mysql:8.0`；**禁止 pull/build**；`--pull=never`；`--no-dev`；长命令拆短（可能 SIGTERM 137）。
@@ -129,26 +129,26 @@
 
 ## 17. R6/R7 落地：A 批已执行、red 灯全清、B 批收敛到单一动作（2026-10-11 22:1x）
 
-> ⚠️ **§17.4 / §17.9 的「唯一动作」结论已被 §19 推翻**（阻塞点与量级都变了）。
+> ⚠️ **§17.4 / §17.9 的「唯一动作」结论已被 §19 推翻**（阻塞点与量级都变了）。  
 > **§17 的其余内容（背景、A 批成果、三条方法论教训）仍有效。**
 
-> **本节是当前唯一有效的进度依据。** §16 的待决清单已被本节取代。
+> **本节是当前唯一有效的进度依据。** §16 的待决清单已被本节取代。  
 > 本节所有数字均为 lead 亲跑，非采信 agent 自报。
 >
-> **本节回答了 §16.5 悬置的两个问题**：
-> 「v1 是否可以删了」⇒ **仍不可**，但阻塞项从 5 类收敛到**1 个工程动作**；
+> **本节回答了 §16.5 悬置的两个问题**：  
+> 「v1 是否可以删了」⇒ **仍不可**，但阻塞项从 5 类收敛到**1 个工程动作**；  
 > 「v2 是否可以升级」⇒ **已升级**，`scc compile` 默认走 v2。
 
 ### 17.1 终态快照（lead 实测，HEAD=`55b11da`，工作区干净）
 
-| 项 | 实测结果 |
-|---|---|
-| **默认管线** |✅ **已是 v2**：`scc compile examples/crm` 不带 `--pipeline` ⇒ `endpoints: 3 (v2)` / `pages: 9 (v2)` / `pending: 2 (v2)` |
-| **回归** | 五包 `PASS`：`compile` / `conformance` / `lower` / `pattern` / `render/v2` |
-| **v1 golden** |✅ **零漂移**（`git diff --stat 99b5c83..HEAD -- testdata/` 空） |
-| **v1 目录** | 仍在：`internal/tir`(1) / `internal/pass`（**14 个非测试文件，未删任何一个**，另加新建的 `bridge_bir.go`）/ `internal/render/pipeline`(11) |
-| **v2 目录** | `internal/tir2`(7) / `internal/lower`(10)；`templates/*.v2` **5 个** |
-| **`internal/pass` 对 `tir` 的依赖** | ⛔ **仍存在**（`go list -deps` 命中 1）⇒ 阻塞 B 批 |
+| 项                               | 实测结果                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **默认管线**                        | ✅ **已是 v2**：`scc compile examples/crm` 不带 `--pipeline` ⇒ `endpoints: 3 (v2)` / `pages: 9 (v2)` / `pending: 2 (v2)` |
+| **回归**                          | 五包 `PASS`：`compile` / `conformance` / `lower` / `pattern` / `render/v2`                                            |
+| **v1 golden**                   | ✅ **零漂移**（`git diff --stat 99b5c83..HEAD -- testdata/` 空）                                                          |
+| **v1 目录**                       | 仍在：`internal/tir`(1) / `internal/pass`（**14 个非测试文件，未删任何一个**，另加新建的 `bridge_bir.go`）/ `internal/render/pipeline`(11) |
+| **v2 目录**                       | `internal/tir2`(7) / `internal/lower`(10)；`templates/*.v2` **5 个**                                                 |
+| **`internal/pass` 对 `tir` 的依赖** | ⛔ **仍存在**（`go list -deps` 命中 1）⇒ 阻塞 B 批                                                                            |
 
 ### 17.2 本阶段提交（按序）
 
@@ -164,14 +164,14 @@ fc6ebc6 refactor(pass): 搬移 3 个纯 BIR 桥接函数到 bridge_bir.go
 
 ### 17.3 ✅ 已闭合
 
-| # | 事项 | 证据 |
-|---|---|---|
-| 1 | **`prohibited` 写入侧拒绝能力移植到 v2** | `6badef2`。v2 原本对裁剪字段 `continue` 跳过 ⇒ 值通过校验、insert 时静默丢弃、请求却报成功。**反向证有牙**：分支改回 `continue` ⇒ 2 条测试红。**端到端**：`StoreCustomerRequest.php:26` = `'ssn' => ['prohibited'],` |
-| 2 | **`gin.v2` 注册 `prohibited`**（`8466ae6`） | 我的 `6badef2` 让 gin 从能编译变成不能编译。片段形态与 laravel 不同（Go 表达式 vs 框架规则名），需自带 `scc.Prohibited` 检查 |
-| 3 | **A 批：默认管线翻 v2** | `43d7ed1`（2 行）+ `695590b` + `fb44024`（补显式契约）。**反向证**：改回 v1 后 v2 标注全消失 |
-| 4 | **`internal/pass` 桥接函数搬移** | `fc6ebc6`。3 样例 v2 IR `diff -r` **逐字节一致**（含 `derive_mappings` 非空的 `led-erp-full`，证明桥接函数真被走到）；`KERN-011` 两负例实跑仍抛 `SeverityError` |
-| 5 | **`v2 对 tir 的依赖` 的成因已定位** | 3 个纯 BIR 函数物理住在待删 v1 文件里（`lineFieldMap` / `findField` / `integerStored`）⇒ 已搬至 `bridge_bir.go` |
-| 6 | **GAP-009 登记** | v2 的 once 路径缺越界校验，当前无可利用面 |
+| # | 事项                                      | 证据                                                                                                                                                                   |
+| - | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | **`prohibited` 写入侧拒绝能力移植到 v2**          | `6badef2`。v2 原本对裁剪字段 `continue` 跳过 ⇒ 值通过校验、insert 时静默丢弃、请求却报成功。**反向证有牙**：分支改回 `continue` ⇒ 2 条测试红。**端到端**：`StoreCustomerRequest.php:26` = `'ssn' => ['prohibited'],` |
+| 2 | **`gin.v2` 注册 `prohibited`**（`8466ae6`） | 我的 `6badef2` 让 gin 从能编译变成不能编译。片段形态与 laravel 不同（Go 表达式 vs 框架规则名），需自带 `scc.Prohibited` 检查                                                                              |
+| 3 | **A 批：默认管线翻 v2**                        | `43d7ed1`（2 行）+ `695590b` + `fb44024`（补显式契约）。**反向证**：改回 v1 后 v2 标注全消失                                                                                                |
+| 4 | **`internal/pass` 桥接函数搬移**              | `fc6ebc6`。3 样例 v2 IR `diff -r` **逐字节一致**（含 `derive_mappings` 非空的 `led-erp-full`，证明桥接函数真被走到）；`KERN-011` 两负例实跑仍抛 `SeverityError`                                       |
+| 5 | **`v2 对 tir 的依赖` 的成因已定位**               | 3 个纯 BIR 函数物理住在待删 v1 文件里（`lineFieldMap` / `findField` / `integerStored`）⇒ 已搬至 `bridge_bir.go`                                                                        |
+| 6 | **GAP-009 登记**                          | v2 的 once 路径缺越界校验，当前无可利用面                                                                                                                                            |
 
 ### 17.4 ⛔ 唯一剩余的工程阻塞（B 批）
 
@@ -179,32 +179,35 @@ fc6ebc6 refactor(pass): 搬移 3 个纯 BIR 桥接函数到 bridge_bir.go
 
 `go build ./...` 实测撞红 **5 处，全在 `internal/compile/compile.go`（全是 v1 路径）**：
 
-| 位置 | 缺失符号 |
-|---|---|
-| `:130`（`Run` 的 `case PipelineV1`） | `pass.LowerOptions` |
-| `:532`（`LowerOnlyWithTargets`） | `pass.LowerOptions` |
-| `:542`（`ProjectionOnly`） | `pass.LowerOptions` |
-| `:546`（`runPasses` 参数类型） | `pass.LowerOptions` |
-| `:582`（`runPasses` 函数体） | `pass.LowerToTargetPass` |
+| 位置                                | 缺失符号                     |
+| --------------------------------- | ------------------------ |
+| `:130`（`Run` 的 `case PipelineV1`） | `pass.LowerOptions`      |
+| `:532`（`LowerOnlyWithTargets`）    | `pass.LowerOptions`      |
+| `:542`（`ProjectionOnly`）          | `pass.LowerOptions`      |
+| `:546`（`runPasses` 参数类型）          | `pass.LowerOptions`      |
+| `:582`（`runPasses` 函数体）           | `pass.LowerToTargetPass` |
 
 ⚠️ **v1 四文件是互相纠缠的簇**（只删三个会让 `lower.go` 报 7 个 undefined）⇒ 必须四个一起删。
 
 ### 17.5 ⚠️ 本阶段推翻的三个错误结论（防回退）
 
 #### (1) `internal/pass` 保留集：**11 文件 /约 1370 行**，不是 7 文件 / 389 行
-R6-3 在 `runV2` 函数体内扫 `pass.` 前缀 ⇒ 得出「v2 依赖面 = 1 个符号」。
-**该方法结构上查不到传递依赖**：`runV2`(`:239`) → `:256 Check()` → `:477 pass.RelationPass` /
-`:483 pass.ExpandPass`（+ `Normalize` → `:518 pass.NormalizePass`）。
-⇒ R6-3 §5.1 划为「删」的 6 个文件**删掉立刻红**，且 `compile.go:483` 更是 **v2 路径**。
+
+R6-3 在 `runV2` 函数体内扫 `pass.` 前缀 ⇒ 得出「v2 依赖面 = 1 个符号」。  
+**该方法结构上查不到传递依赖**：`runV2`(`:239`) → `:256 Check()` → `:477 pass.RelationPass` /  
+`:483 pass.ExpandPass`（+ `Normalize` → `:518 pass.NormalizePass`）。  
+⇒ R6-3 §5.1 划为「删」的 6 个文件**删掉立刻红**，且 `compile.go:483` 更是 **v2 路径**。  
 **勘误已写入** `reports/R6-cutover-B-prereq.md` 顶部。
 
 #### (2) `Enrichment` **不能全删**
-只能删 `ColumnFor` / `TableFor`；结构体须留（`RelationPass` 产出它）。
-且 `RelationPass` 产出 **`KERN-011`**（`relation.go:138`，`codes.go:60` = `SeverityError`）并在
+
+只能删 `ColumnFor` / `TableFor`；结构体须留（`RelationPass` 产出它）。  
+且 `RelationPass` 产出 **`KERN-011`**（`relation.go:138`，`codes.go:60` = `SeverityError`）并在  
 v2 路径执行 ⇒ 误删是**静默丢校验**（少报诊断，不是报错）。
 
 #### (3) 🔴 **「验证范围窄于被验证物」第 3 次同型**
-R6-3 只 `go vet ./internal/pass/`（单包）；**R7-1 批评它之后自己也只 vet 了单包**，
+
+R6-3 只 `go vet ./internal/pass/`（单包）；**R7-1 批评它之后自己也只 vet 了单包**，  
 得出「7 个文件可删且全仓均绿」—— 实际 `go build ./...` 撞红 5 处。
 
 ⇒ **固化纪律：判定删除清单一律以 `go build ./...` 为准，`go vet` 单包永远不算证据。**
@@ -212,122 +215,127 @@ R6-3 只 `go vet ./internal/pass/`（单包）；**R7-1 批评它之后自己也
 ### 17.6 🔴 三条方法论教训（本项目反复踩坑，逐条已付出代价）
 
 #### (a) **负向断言测不出「从未支持」**（R6，第四例同型）
-`pipeline_test.go:254` 用 fixture target 断言「未注册的 kind **必须报错**」——
-**负向**断言，而 `gin.v2` 的状态**恰好就是未注册** ⇒ 该测试**对 gin 永远绿**。
-加上 conformance 用的 `examples/crm` 不声明字段级授权（走不到被裁分支），
-以及 `go test` **不编译模板目标** ⇒ **三道闸门全绿而缺陷正在其未覆盖的路上**。
+
+`pipeline_test.go:254` 用 fixture target 断言「未注册的 kind **必须报错**」——  
+**负向**断言，而 `gin.v2` 的状态**恰好就是未注册** ⇒ 该测试**对 gin 永远绿**。  
+加上 conformance 用的 `examples/crm` 不声明字段级授权（走不到被裁分支），  
+以及 `go test` **不编译模板目标** ⇒ **三道闸门全绿而缺陷正在其未覆盖的路上**。  
 ⇒ **「每个 target 都注册了 K」必须是正向遍历断言。** R6-1 已补（`57873a3`）。
 
+
 #### (b) 🔴 **lead 给 agent 的判据前提错了两次，都是 agent 纠正的**
-1. 「失败用例在 manifest 里」——**错**。`x6.negative.unknown-field` 来自
-   `internal/conformance/runner.go:727`的**硬编码 Go 表**（manifest grep 计数 0）
+
+1. 「失败用例在 manifest 里」——**错**。`x6.negative.unknown-field` 来自  
+   `internal/conformance/runner.go:727`的**硬编码 Go 表**（manifest grep 计数 0）  
    ⇒ **不受 manifest 的 `pipeline:` 字段控制**，域内manifest 改动修不好。
-2. 「期望码是 `PRES-PROJ-001`」——**错**。`unknown-field` 期望 **`PRES-001`**。
-⇒ **派发前 lead 必须先确认「这条失败走哪条代码路径」。**
+2. 「期望码是 `PRES-PROJ-001`」——**错**。`unknown-field` 期望 **`PRES-001`**。  
+   ⇒ **派发前 lead 必须先确认「这条失败走哪条代码路径」。**
 
 #### (c) **补 `PipelineV1` ≠ 掩盖缺口 —— 判据是「能否构造等价输入让 v2 也失败」**
-- **契约**（补v1 正确）：3 个 compile 测试（被测对象**就是** v1 产物）；
-  `TestOnceDeclarationValidation` 越界拒绝（v2 的 `paths` 表**无字面量槽位**
+
+- **契约**（补v1 正确）：3 个 compile 测试（被测对象**就是** v1 产物）；  
+  `TestOnceDeclarationValidation` 越界拒绝（v2 的 `paths` 表**无字面量槽位**  
   可承载 `/etc/passwd` ⇒ **构造不出等价输入** ⇒ 形态差异，非缺口）。
 - **真缺口**（钉 v1 而非 skip）：manifest 10 条 patch —— skip 会掩盖 B 批前的真实阻塞。
 
 ### 17.7 A 批红灯的根因（一句话版）
 
-**`compile.go:89` 翻的是「库 API 兜底默认值」，不是 CLI 默认值。**
-大量测试与 manifest 依赖「`Pipeline` 留空 = v1」这个**隐式契约**。
+**`compile.go:89` 翻的是「库 API 兜底默认值」，不是 CLI 默认值。**  
+大量测试与 manifest 依赖「`Pipeline` 留空 = v1」这个**隐式契约**。  
 ⇒ A1（`compile.go:89`）与 A2（`main.go:33`）**不是同一个默认值的两个入口，而是两种语义**。
 
 ### 17.8 待owner 裁决（3 项，比 §16.5 的 5 项少 2 项）
 
-| # | 事项 | lead 建议 | 阻塞 |
-|---|---|---|---|
-| 1 | **gin T2 空洞归类**（§16.5 #2） | 维持 GAP-008 登记**不阻断**。改主意会立刻把 `targets.x6` 变红且无法转绿 | 只阻塞「A 批放行」—— **已放行，此项已无阻塞** |
-| 2 | **`laravel-cap` 报告口径**（R6-3 §3.2 的 `soft_deletes.php.jet`） | 经复核是**GAP-004 死文件**，非缺口 ⇒ 登记不阻断 | 不阻塞 |
-| 3 | **S3-0 行为矩阵 14 项逐档裁决** | 需你定逐档口径 | B 批前置（文档类） |
+| # | 事项                                                         | lead 建议                                           | 阻塞                          |
+| - | ---------------------------------------------------------- | ------------------------------------------------- | --------------------------- |
+| 1 | **gin T2 空洞归类**（§16.5 #2）                                  | 维持 GAP-008 登记**不阻断**。改主意会立刻把 `targets.x6` 变红且无法转绿 | 只阻塞「A 批放行」—— **已放行，此项已无阻塞** |
+| 2 | **`laravel-cap` 报告口径**（R6-3 §3.2 的 `soft_deletes.php.jet`） | 经复核是**GAP-004 死文件**，非缺口 ⇒ 登记不阻断                   | 不阻塞                         |
+| 3 | **S3-0 行为矩阵 14 项逐档裁决**                                     | 需你定逐档口径                                           | B 批前置（文档类）                  |
 
 ### 17.9 下一轮建议（唯一动作）
 
-**执行 §17.4 的合并提交**：`internal/compile/compile.go` 摘掉 v1 路径（`Run` 的 `case PipelineV1`
-分支 + `LowerOnly` / `LowerOnlyWithTargets` / `ProjectionOnly` / `runPasses`）
+**执行 §17.4 的合并提交**：`internal/compile/compile.go` 摘掉 v1 路径（`Run` 的 `case PipelineV1`  
+分支 + `LowerOnly` / `LowerOnlyWithTargets` / `ProjectionOnly` / `runPasses`）  
 **与** `internal/pass` 四文件删除**放在同一次提交**。
 
 判据：
+
 1. `go build ./...` 绿
 2. `go list -deps ./internal/pass | grep 'internal/tir$'` **无命中** ← 本批的**核心目标**
 3. 五包回归 `PASS`
 4. v1 + v2 golden **零漂移**
 5. 反向证：把某个桥接函数搬回 v1 文件 ⇒ 必须红
 
-⚠️ **注意**：`runPasses` 是 v1 专用函数，摘掉它会连带 `deriveProjection`（`:615`）与
-`presentation.Project`（`:593`）—— 后者是 §17.6(b) 那族负例的唯一诊断来源。
+⚠️ **注意**：`runPasses` 是 v1 专用函数，摘掉它会连带 `deriveProjection`（`:615`）与  
+`presentation.Project`（`:593`）—— 后者是 §17.6(b) 那族负例的唯一诊断来源。  
 ⇒ 摘 v1 路径时须同时处理 `runner.go:809`（已钉 v1，B 批须回访）。
 
 ### 17.10 派发单与报告索引
 
-| 文件 | 用途 |
-|---|---|
-| `R6-dispatch.md` | R6 派发单（自包含） |
-| `R6-summary.md` | R6 阶段总结 |
-| `R7-summary.md` | R7 阶段总结 + 复用知识 |
-| `reports/R6-cutover-B-prereq.md` | B 批前置收敛（**顶部有勘误，先读勘误**） |
-| `reports/R7-pass-split-plan.md` | pass 拆分方案 A 施工图 |
-| `reports/R7-pass-split-executed.md` | 拆分实施报告（删除部分被阻塞） |
-| `reports/R7-explicit-contract.md` | 显式契约补齐（纠正了 lead 两处前提错误） |
-| `reports/R6-prohibited.md` | `prohibited` 全 target 闸门 |
+| 文件                                  | 用途                       |
+| ----------------------------------- | ------------------------ |
+| `R6-dispatch.md`                    | R6 派发单（自包含）              |
+| `R6-summary.md`                     | R6 阶段总结                  |
+| `R7-summary.md`                     | R7 阶段总结 + 复用知识           |
+| `reports/R6-cutover-B-prereq.md`    | B 批前置收敛（**顶部有勘误，先读勘误**）  |
+| `reports/R7-pass-split-plan.md`     | pass 拆分方案 A 施工图          |
+| `reports/R7-pass-split-executed.md` | 拆分实施报告（删除部分被阻塞）          |
+| `reports/R7-explicit-contract.md`   | 显式契约补齐（纠正了 lead 两处前提错误）  |
+| `reports/R6-prohibited.md`          | `prohibited` 全 target 闸门 |
 
 ---
 
 ## 18. R8 派发：审查推翻 §17.9 的前提（B 批不是「一个工程动作」）（2026-10-11 22:3x）
 
-> ⚠️ **本节是 lead 的审查发现，其中两处数字已被 `r8-prover` 隔离实测推翻**：
-> 断言点 **13 → 20**、失败形态 **「变红」→「闸门整体消失」**。
+> ⚠️ **本节是 lead 的审查发现，其中两处数字已被 `r8-prover` 隔离实测推翻**：  
+> 断言点 **13 → 20**、失败形态 **「变红」→「闸门整体消失」**。  
 > **结论方向不变，量级以 §19 为准。**
 
-> **本节是当前唯一有效的进度依据。** §17 的结论继续有效，但 §17.9「下一轮唯一动作」**已被本节推翻**。
+> **本节是当前唯一有效的进度依据。** §17 的结论继续有效，但 §17.9「下一轮唯一动作」**已被本节推翻**。  
 > 本节所有代码事实均为 **lead 亲跑并双手段复验**（shell `grep -E` + Grep 工具），非采信 agent 自报。
 
 ### 18.1 🔴 核心发现：`LowerOnly` / `ProjectionOnly` 不是死代码，是 conformance 的活依赖
 
-§17.4 / §17.9 把「摘掉 `LowerOnly` / `LowerOnlyWithTargets` / `ProjectionOnly` / `runPasses`」
+§17.4 / §17.9 把「摘掉 `LowerOnly` / `LowerOnlyWithTargets` / `ProjectionOnly` / `runPasses`」  
 当作**纯删除**动作。**这个前提是错的。**
 
-| 事实 | 证据（lead 实测，行号已复验） |
-|---|---|
-| `runner.go` 调用 `compile.LowerOnly` **8 处** | `:162 :297 :397 :461 :522 :668 :761` |
-| `runner.go` 调用 `compile.ProjectionOnly` **1 处** | `:681` |
-| 这些调用支撑 **13 个 `recordPass` 断言点** | `positive.backend_projection` / `positive.frontend_projection` / `level2.backend_projection` / `level2.frontend_projection` / `x6.backend_projection` / `x6.frontend_projection` / `x6.data_projection` 等（`runner.go:167-173, 302-308, 401-404, 465-468, 526-529, 673-688`） |
-| 它们比对 **v1 形态 golden** | `conformance/**/expected/backend.ir.yaml` **6 个**、`frontend.ir.yaml` **6 个**、`data.projection.yaml` **1 个** |
-| 另有 **4 个测试文件**调用 | `internal/conformance/traceability_test.go:45,69`；`internal/compile/compile_test.go:27,47`；`internal/compile/masterdetail_test.go:40,67`；`internal/compile/x6_test.go:14`（`LowerOnlyWithTargets`） |
+| 事实                                              | 证据（lead 实测，行号已复验）                                                                                                                                                                                                                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runner.go` 调用 `compile.LowerOnly` **8 处**      | `:162 :297 :397 :461 :522 :668 :761`                                                                                                                                                                                                                                        |
+| `runner.go` 调用 `compile.ProjectionOnly` **1 处** | `:681`                                                                                                                                                                                                                                                                      |
+| 这些调用支撑 **13 个 `recordPass` 断言点**                | `positive.backend_projection` / `positive.frontend_projection` / `level2.backend_projection` / `level2.frontend_projection` / `x6.backend_projection` / `x6.frontend_projection` / `x6.data_projection` 等（`runner.go:167-173, 302-308, 401-404, 465-468, 526-529, 673-688`） |
+| 它们比对 **v1 形态 golden**                           | `conformance/**/expected/backend.ir.yaml` **6 个**、`frontend.ir.yaml` **6 个**、`data.projection.yaml` **1 个**                                                                                                                                                                 |
+| 另有 **4 个测试文件**调用                                | `internal/conformance/traceability_test.go:45,69`；`internal/compile/compile_test.go:27,47`；`internal/compile/masterdetail_test.go:40,67`；`internal/compile/x6_test.go:14`（`LowerOnlyWithTargets`）                                                                           |
 
-**⇒ 删掉 `LowerOnly` = 同时删掉 13 个投影断言点的被测对象 + 13 个 golden 文件 + 4 个测试文件。
+**⇒ 删掉 `LowerOnly` = 同时删掉 13 个投影断言点的被测对象 + 13 个 golden 文件 + 4 个测试文件。  
 这不是清理死代码，是拆闸门。**
 
 ### 18.2 v2 产物**不是** v1 golden 的等价替代
 
-| | v1 golden | v2 golden |
-|---|---|---|
-| 路径 | `conformance/**/expected/backend.ir.yaml` | `internal/compile/testdata/v2ir/*/backend.ir.v2.yaml` |
-| 头部形态 | `version` / `target` / `schema:` → `tables:` → `columns:` | `app:` / `entities:` → `fields:` |
-| 样例行数 | `level-1/quote-to-cash` = **1312**行 | `quote-to-cash` = **1495** 行 |
+|      | v1 golden                                                 | v2 golden                                             |
+| ---- | --------------------------------------------------------- | ----------------------------------------------------- |
+| 路径   | `conformance/**/expected/backend.ir.yaml`                 | `internal/compile/testdata/v2ir/*/backend.ir.v2.yaml` |
+| 头部形态 | `version` / `target` / `schema:` → `tables:` → `columns:` | `app:` / `entities:` → `fields:`                      |
+| 样例行数 | `level-1/quote-to-cash` = **1312**行                       | `quote-to-cash` = **1495** 行                          |
 
-⇒ **形态不同（schema/tables ↔ entities/fields）**，「把 v1 断言改指 v2」**不是改一行路径**，
+⇒ **形态不同（schema/tables ↔ entities/fields）**，「把 v1 断言改指 v2」**不是改一行路径**，  
 而是要重建 13 个断言点的被测语义。**这是 owner 级口径决策，不能由 agent 自行决定。**
 
 ### 18.2b `internal/presentation` 的情况（lead 补测，这条**不构成阻塞**）
 
-R6-3 §4 曾把「`internal/presentation` 整包依赖 `tir`」列为障碍。lead 实测：
-`internal/presentation` **确实**依赖 `internal/tir`，但它的**全部使用点都在 `runPasses` 函数体内**
-（`compile.go:559 LoadFromDir` / `:593 Project` / `:615 deriveProjection` 的参数类型），
-即**全部落在 v1 路径**。⇒ 随 v1 路径一并摘除即可，**不是**额外阻塞。
-被引用方仅 5 个文件：`internal/diagnostic/codes.go`、`internal/compile/compile.go`、
+R6-3 §4 曾把「`internal/presentation` 整包依赖 `tir`」列为障碍。lead 实测：  
+`internal/presentation` **确实**依赖 `internal/tir`，但它的**全部使用点都在 `runPasses` 函数体内**  
+（`compile.go:559 LoadFromDir` / `:593 Project` / `:615 deriveProjection` 的参数类型），  
+即**全部落在 v1 路径**。⇒ 随 v1 路径一并摘除即可，**不是**额外阻塞。  
+被引用方仅 5 个文件：`internal/diagnostic/codes.go`、`internal/compile/compile.go`、  
 `internal/projection/{entities,projection,includes}_test.go`。
 
 ### 18.3 派发（R8，两条并行）
 
-| Agent | 任务 | 文件域（互斥） | 状态 |
-|---|---|---|---|
+| Agent       | 任务                           | 文件域（互斥）                                                                          | 状态  |
+| ----------- | ---------------------------- | -------------------------------------------------------------------------------- | --- |
 | `r8-prover` | 取证 v1 删除的**真实依赖闭包** + 闸门损失量化 | 只写 `reports/R8-v1-deletion-closure.md`，**主 worktree 全只读**，实验在 `/tmp` 隔离 worktree | 进行中 |
-| `r8-gap009` | 修 GAP-009（v2 once 路径缺越界校验） | `internal/compile/` + `reports/R8-gap009-once-boundary.md` | 进行中 |
+| `r8-gap009` | 修 GAP-009（v2 once 路径缺越界校验）   | `internal/compile/` + `reports/R8-gap009-once-boundary.md`                       | 进行中 |
 
 **两条线文件域互斥**（prover 不碰 .go，gap009 不碰 `internal/pass`）。
 
@@ -335,127 +343,124 @@ R6-3 §4 曾把「`internal/presentation` 整包依赖 `tir`」列为障碍。le
 
 §17.9 假设「删 v1」无代价，实测证明代价 = 13 个投影断言点。三个候选口径：
 
-| 方案 | 做法 | 代价 | 闸门影响 |
-|---|---|---|---|
-| **A. 保留 v1 并标注 sunset** | v1 继续供 conformance 投影断言，代码里加 sunset 注释与移除条件 | 最低，零红灯 | `internal/pass → tir` 依赖**继续存在**，判据 2 暂不达成 |
-| **B. 迁移 conformance 到 v2** | 13 个断言点改指 v2 IR，重建 13 个 golden | 高（形态不同，非改路径） | 迁移期可能长期红；需逐扩展验证 |
-| **C. 分层删除** | 先删确证无依赖的部分（如 `multicompany_lower.go`），保留 entangled 簇 | 中 | 可增量推进，但核心阻塞仍在 |
+| 方案                         | 做法                                                   | 代价           | 闸门影响                                       |
+| -------------------------- | ---------------------------------------------------- | ------------ | ------------------------------------------ |
+| **A. 保留 v1 并标注 sunset**    | v1 继续供 conformance 投影断言，代码里加 sunset 注释与移除条件          | 最低，零红灯       | `internal/pass → tir` 依赖**继续存在**，判据 2 暂不达成 |
+| **B. 迁移 conformance 到 v2** | 13 个断言点改指 v2 IR，重建 13 个 golden                       | 高（形态不同，非改路径） | 迁移期可能长期红；需逐扩展验证                            |
+| **C. 分层删除**                | 先删确证无依赖的部分（如 `multicompany_lower.go`），保留 entangled 簇 | 中            | 可增量推进，但核心阻塞仍在                              |
 
-**lead 建议 A 作为立即动作 + B 作为 S3d 前的正式门槛**：
+**lead 建议 A 作为立即动作 + B 作为 S3d 前的正式门槛**：  
 A 不引入红灯、不制造「绿而空的闸门」，B 需要独立批次与 owner 逐扩展确认。
 
 ### 18.4b 🔴 补强证据：**双轨并存是设计意图，不是技术债遗留**
 
 lead 追加核实 `internal/conformance/closedset.go`，发现 **v1 与 v2 各有独立的闭集覆盖入口**：
 
-| 入口 | 管线 | 覆盖对象 | 行号 |
-|---|---|---|---|
-| `CheckClosedSetCoverage` | **v1** | v1 lowering 里的闭集 | `closedset.go:39-41` |
+| 入口                         | 管线     | 覆盖对象                 | 行号                   |
+| -------------------------- | ------ | -------------------- | -------------------- |
+| `CheckClosedSetCoverage`   | **v1** | v1 lowering 里的闭集     | `closedset.go:39-41` |
 | `CheckV2ClosedSetCoverage` | **v2** | `internal/tir2` 里的闭集 | `closedset.go:53-55` |
 
-源码注释原文：*"closed sets that live in the v2 lowering register through
+源码注释原文：*"closed sets that live in the v2 lowering register through  
 CheckV2ClosedSetCoverage instead"* —— 即**两套入口是刻意并存的分工**，不是「v1 忘了删」。
 
 ⇒ **推论**：`PipelineV1` 的显式使用点共 **10 处**，分布如下（`grep -rn` 全仓实测）：
 
-| 文件 | 处数 | 性质 |
-|---|---|---|
-| `internal/conformance/closedset.go:41` | 1 | **v1 闭集覆盖的正式入口**（与 v2 并存） |
-| `internal/conformance/runner.go:823` | 1 | presentation 负例族（A 批已显式钉 v1，代码注释已登记「B 批须回访」） |
-| `internal/compile/manifest_test.go` | 2 | once/manifest 生命周期契约测试 |
-| `internal/compile/compile_test.go` | 3 | v1 产物与文案契约测试 |
+| 文件                                     | 处数 | 性质                                           |
+| -------------------------------------- | -- | -------------------------------------------- |
+| `internal/conformance/closedset.go:41` | 1  | **v1 闭集覆盖的正式入口**（与 v2 并存）                    |
+| `internal/conformance/runner.go:823`   | 1  | presentation 负例族（A 批已显式钉 v1，代码注释已登记「B 批须回访」） |
+| `internal/compile/manifest_test.go`    | 2  | once/manifest 生命周期契约测试                       |
+| `internal/compile/compile_test.go`     | 3  | v1 产物与文案契约测试                                 |
 
-⇒ **方案 A 的实际含义不是「容忍遗留代码」，而是「v1 在 conformance 里仍承担正式职责」**。
-这与 A 批把**默认值**翻成 v2 并不冲突：**默认走新路 ≠ 旧路即刻废弃**。
-若选 B（迁移到 v2），须先补齐 v2 侧的等价闭集覆盖，否则会制造「绿而空的闸门」——
+⇒ **方案 A 的实际含义不是「容忍遗留代码」，而是「v1 在 conformance 里仍承担正式职责」**。  
+这与 A 批把**默认值**翻成 v2 并不冲突：**默认走新路 ≠ 旧路即刻废弃**。  
+若选 B（迁移到 v2），须先补齐 v2 侧的等价闭集覆盖，否则会制造「绿而空的闸门」——  
 正是本项目记忆里登记过的最高频返工模式。
 
 ### 18.5 派发纪律（本轮沿用并强化）
 
 1. **prompt 自包含**（团队随会话自动清理）：路径、行号、已核实结论、判据全部写进 prompt。
-2. **防无效循环**：单命令 10 分钟未返回即弃路径并如实报告；总时长上限 90 分钟；
+2. **防无效循环**：单命令 10 分钟未返回即弃路径并如实报告；总时长上限 90 分钟；  
    **明确写「时间不够时如实报告哪个步骤没做，比假装全做完有价值」**。
-3. **环境失败 ≠ 实现失败**：prompt 写明 SIGTERM(137) 的三条判据（进程存在 / 日志 mtime / 非 shell 工具核实），
+3. **环境失败 ≠ 实现失败**：prompt 写明 SIGTERM(137) 的三条判据（进程存在 / 日志 mtime / 非 shell 工具核实），  
    并明令**不要反复重试 shell**。
 4. **隔离实验只走 `git worktree add --detach`**，⛔ 禁用 `git checkout <commit> -- <dir>` + `git stash push`。
 5. 回归只走 `regress.sh`，只读 `PASS`/`FAIL` 摘要行。
 
 ### 18.6 本轮未推进项（留给下一轮）
 
-| # | 事项 | 为何未派 |
-|---|---|---|
-| 1 | **S3-0 行为矩阵 14 项逐档裁决** | owner 级决策（每项「接线/标 pending/移除」），agent 自行决定 = 越权 |
-| 2 | gin T2 空洞（§17.8 #1） | 已确认维持 GAP-008 不阻断，A 批已放行，**无阻塞** |
-| 3 | `laravel-cap` 报告口径（§17.8 #2） | 已确认是 GAP-004 死文件，登记不阻断 |
-| 4 | C 批 `gin.v2` 改名 | 需追认任务书，**需你授权** |
-
+| # | 事项                           | 为何未派                                           |
+| - | ---------------------------- | ---------------------------------------------- |
+| 1 | **S3-0 行为矩阵 14 项逐档裁决**       | owner 级决策（每项「接线/标 pending/移除」），agent 自行决定 = 越权 |
+| 2 | gin T2 空洞（§17.8 #1）          | 已确认维持 GAP-008 不阻断，A 批已放行，**无阻塞**               |
+| 3 | `laravel-cap` 报告口径（§17.8 #2） | 已确认是 GAP-004 死文件，登记不阻断                         |
+| 4 | C 批 `gin.v2` 改名              | 需追认任务书，**需你授权**                                |
 
 ---
 
 ## 19. R8 完成：GAP-009 已闭合；B 批口径待裁决（2026-10-11 22:5x）
 
-> **本节是当前唯一有效的进度依据。** §18 记录了 lead 的审查发现，**其中两处数字已被
+> **本节是当前唯一有效的进度依据。** §18 记录了 lead 的审查发现，**其中两处数字已被  
 > `r8-prover` 的隔离实测推翻并修正**（见 §19.1）。§18 的结论方向不变，量级需以本节为准。
 
 ### 19.1 🔴 lead §18 的两处数字被推翻（agent 纠正，实测复核成立）
 
-| 项 | lead §18 的说法 | `r8-prover` 隔离实测（正确） |
-|---|---|---|
-| 阻塞点位置 | 「阻塞在 `compile.go` 5 处」 | ⛔ **低估一层**：真正阻塞是 **`internal/conformance/runner.go` 的 8 处**。`compile.go` 反而是最容易的 |
-| 断言点数量 | 13 个 | ⛔ **20 个**。差额来自 `runner.go:761` 是**循环**（支撑 10 个 `x6.negative.*`）+ 3 个「一站式 golden」 |
-| 失败形态 | 「闸门变红」 | 🔴 **闸门整体消失**：`cmd/scc/main.go:14` import conformance ⇒ **`scc` 二进制编译不过**。**不是变红，是消失** |
-| 编译红点 | 未量化 | **27 处**（v1 死代码 5 + conformance 活依赖 8 + 测试 14）。首跑只报 8 处 —— **`go build`/`go vet` 都在首个错误处停** |
+| 项     | lead §18 的说法           | `r8-prover` 隔离实测（正确）                                                                        |
+| ----- | ---------------------- | ------------------------------------------------------------------------------------------- |
+| 阻塞点位置 | 「阻塞在 `compile.go` 5 处」 | ⛔ **低估一层**：真正阻塞是 **`internal/conformance/runner.go` 的 8 处**。`compile.go` 反而是最容易的            |
+| 断言点数量 | 13 个                   | ⛔ **20 个**。差额来自 `runner.go:761` 是**循环**（支撑 10 个 `x6.negative.*`）+ 3 个「一站式 golden」           |
+| 失败形态  | 「闸门变红」                 | 🔴 **闸门整体消失**：`cmd/scc/main.go:14` import conformance ⇒ **`scc` 二进制编译不过**。**不是变红，是消失**      |
+| 编译红点  | 未量化                    | **27 处**（v1 死代码 5 + conformance 活依赖 8 + 测试 14）。首跑只报 8 处 —— **`go build`/`go vet` 都在首个错误处停** |
 
 ### 19.2 ✅ GAP-009 已闭合（`e1b6d6a` + `b2d06dd`）
 
 `r8-gap009` 交付并已入库：
 
-| 项 | 内容 |
-|---|---|
-| **根因** | `Target.Slot` 展开 target 的 `paths` 模板后直接交给 writer，**从不校验**结果是否落在输出目录内 ⇒ `paths` 条目展开成 `../` 即写到输出树之外 |
-| **修法（DRY）** | 把 v1 的规则抽成 `render.NormalizeOutputPath`（`internal/render/overlay_registry.go:104`，**单一实现**），`Target.Slot`（`internal/render/v2/target.go:486`）调用它。**未复制第二份校验** |
-| **性质判断** | 「v2 无字面量路径字段」是**形态差异不是豁免** —— `paths` 是模板，slot 是路径表达式，**其展开结果才是不可信输入** |
-| **反向证** | agent 自报已做塞垃圾验证；新测试在 `internal/render/v2/pipeline_test.go`（+74 行） |
-| **lead 独立复核** | ✅ 提交边界干净（仅 3 个文件）· ✅ DRY 抽取正确（v1/v2 共用同一实现）· ✅ `regress.sh test ./internal/render/... ./internal/compile` → **双包 PASS** |
+| 项             | 内容                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **根因**        | `Target.Slot` 展开 target 的 `paths` 模板后直接交给 writer，**从不校验**结果是否落在输出目录内 ⇒ `paths` 条目展开成 `../` 即写到输出树之外                                                           |
+| **修法（DRY）**   | 把 v1 的规则抽成 `render.NormalizeOutputPath`（`internal/render/overlay_registry.go:104`，**单一实现**），`Target.Slot`（`internal/render/v2/target.go:486`）调用它。**未复制第二份校验** |
+| **性质判断**      | 「v2 无字面量路径字段」是**形态差异不是豁免** —— `paths` 是模板，slot 是路径表达式，**其展开结果才是不可信输入**                                                                                        |
+| **反向证**       | agent 自报已做塞垃圾验证；新测试在 `internal/render/v2/pipeline_test.go`（+74 行）                                                                                             |
+| **lead 独立复核** | ✅ 提交边界干净（仅 3 个文件）· ✅ DRY 抽取正确（v1/v2 共用同一实现）· ✅ `regress.sh test ./internal/render/... ./internal/compile` → **双包 PASS**                                       |
 
 ### 19.3 取证关键数字（`reports/R8-v1-deletion-closure.md`，隔离副本 @ `8159049`）
 
-| 项 | 实测值 |
-|---|---|
-| **删除前基线（单跑）** | `scc conformance --level all` = **T0 50 passed** |
-| **删除前基线（聚合）** | `regress.sh conformance presentation.x6` = **T0 77 passed** |
-| ⚠️ **口径差** | `--level all` **不含 extensions**（x6 命中 0）。**损失面分母应用 77**，50 只覆盖 T0 层 |
-| **判据 2 是否可达** | ✅ **可达且与 `compile.go` 无关** —— 删四文件即达成 `go list -deps ./internal/pass \| grep internal/tir$` 命中 1 → 0 |
-| **`internal/pass` 保留集** | **11 文件 / 1383 行**（删前 15 / 2703） |
-| **v2 有无等价物** | ⛔ **无**。conformance 包对 v2 产物 **0 断言**；v2 golden 只在单测、输入源是 `examples/` 而非 `conformance/`，且**缺 unit-conversion / lifecycle / presentation.x6** |
-| **最强佐证** | `closedset_v2_mechanism_test.go:19-24` 原文：*"**Deleting v1 without this file would leave the mechanism green and empty.**"* ⇒ **项目已遇同类问题，当时的结论就是「必须手工补 v2 等价物」** |
+| 项                       | 实测值                                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **删除前基线（单跑）**           | `scc conformance --level all` = **T0 50 passed**                                                                                                                |
+| **删除前基线（聚合）**           | `regress.sh conformance presentation.x6` = **T0 77 passed**                                                                                                     |
+| ⚠️ **口径差**              | `--level all` **不含 extensions**（x6 命中 0）。**损失面分母应用 77**，50 只覆盖 T0 层                                                                                             |
+| **判据 2 是否可达**           | ✅ **可达且与 `compile.go` 无关** —— 删四文件即达成 `go list -deps ./internal/pass \| grep internal/tir$` 命中 1 → 0                                                            |
+| **`internal/pass` 保留集** | **11 文件 / 1383 行**（删前 15 / 2703）                                                                                                                                |
+| **v2 有无等价物**            | ⛔ **无**。conformance 包对 v2 产物 **0 断言**；v2 golden 只在单测、输入源是 `examples/` 而非 `conformance/`，且**缺 unit-conversion / lifecycle / presentation.x6**                    |
+| **最强佐证**                | `closedset_v2_mechanism_test.go:19-24` 原文：*"**Deleting v1 without this file would leave the mechanism green and empty.**"* ⇒ **项目已遇同类问题，当时的结论就是「必须手工补 v2 等价物」** |
 
 ### 19.4 ⛔ owner 裁决点：B 批口径（三选一）
 
-> 📄 **完整裁决说明见 `R8-pending-decisions.md` 裁决 1**（含逐项代价、最省事回复方式、复核命令）。
-
-| | **A 按 §17.9 原计划** | **B 先补 v2 等价断言再删** | **C 分两步走** |
-|---|---|---|---|
-| 做法 | 删四文件 + 摘 `compile.go` 5 处 | 新增 v2 投影断言覆盖 20 语义点 + 补 3 类 v2 golden | 先摘 `runner.go` 8 处，**代码与 golden 全留** |
-| `go build ./...` | 🔴 **红**（`scc` 编译不过） | ✅ 绿（分两次提交） | ✅ 绿 |
-| 闸门后果 | 🔴 **闸门整体消失** | ✅ 不消失 | 🟡 20 个断言点降为「不执行」 |
-| 净损失 | **20 断言点 + 13 golden，无等价物接手** | 理论 0，但**卡在「v2 不读 `presentation.yaml`」** | 暂时失效，但**可回滚** |
-| 风险 | 🔴 高。**「`go build` 绿」这一验收判据无法满足**，且失败形态是「静默消失」而非变红 | 🟡 中。工作量最大，但唯一保住闸门强度 | 🟢 低。**唯一可回滚的两步走** |
+|                  | **A 按 §17.9 原计划**                                  | **B 先补 v2 等价断言再删**                      | **C 分两步走**                           |
+| ---------------- | -------------------------------------------------- | --------------------------------------- | ------------------------------------ |
+| 做法               | 删四文件 + 摘 `compile.go` 5 处                          | 新增 v2 投影断言覆盖 20 语义点 + 补 3 类 v2 golden   | 先摘 `runner.go` 8 处，**代码与 golden 全留** |
+| `go build ./...` | 🔴 **红**（`scc` 编译不过）                               | ✅ 绿（分两次提交）                              | ✅ 绿                                  |
+| 闸门后果             | 🔴 **闸门整体消失**                                      | ✅ 不消失                                   | 🟡 20 个断言点降为「不执行」                    |
+| 净损失              | **20 断言点 + 13 golden，无等价物接手**                      | 理论 0，但**卡在「v2 不读 `presentation.yaml`」** | 暂时失效，但**可回滚**                        |
+| 风险               | 🔴 高。**「`go build` 绿」这一验收判据无法满足**，且失败形态是「静默消失」而非变红 | 🟡 中。工作量最大，但唯一保住闸门强度                    | 🟢 低。**唯一可回滚的两步走**                   |
 
 ⚠️ **方案 C 若用 `skip` 而非删除，必须显式登记**，否则重演 §17.6(c)「skip 掩盖缺口」。
 
-**lead 建议**：**C 立即执行 + B 作为 S3d 前的正式门槛**，**明确否决 A**。
-理由：A 会让 `scc` 二进制编译不过 —— CI 若只看 `go build` 会给出误导性信号，
-这是「静默失败」而非「红灯」，比红灯更贵。
+**lead 建议**：**C 立即执行 + B 作为 S3d 前的正式门槛**，**明确否决 A**。  
+理由：A 会让 `scc` 二进制编译不过 —— CI 若只看 `go build` 会给出误导性信号，  
+这是「静默失败」而非「红灯」，比红灯更贵。  
 （决策材料全文见 `R8-B-batch-decision.md`，其中「13 个断言点」已按 §19.1 更新为 20。）
 
 ### 19.5 ✅ 两条判据的落地状态
 
-| 判据 | 状态 |
-|---|---|
-| **「默认走新路」≠「旧路可删」** | ✅ 已验证。`closedset.go` 双入口（v1 `:39-41` / v2 `:53-55`）证明双轨并存是**设计意图**；且「`go build` 绿」这个判据本身在 A 方案下**不可满足** |
-| **闸门类指标是结果不是前提** | ✅ 已验证。判据 2 可达，但达成路径是「删四文件」，而那会同时拆 20 个断言点 ⇒ **不能把它当删除目标** |
-| **新增：编译红点必须穷尽，不能取首跑** | ✅ 已验证。`go build`/`go vet` **都在首个错误处停**，8 → 27 靠 4 轮逐个消解才穷尽 |
+| 判据                    | 状态                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| **「默认走新路」≠「旧路可删」**    | ✅ 已验证。`closedset.go` 双入口（v1 `:39-41` / v2 `:53-55`）证明双轨并存是**设计意图**；且「`go build` 绿」这个判据本身在 A 方案下**不可满足** |
+| **闸门类指标是结果不是前提**      | ✅ 已验证。判据 2 可达，但达成路径是「删四文件」，而那会同时拆 20 个断言点 ⇒ **不能把它当删除目标**                                               |
+| **新增：编译红点必须穷尽，不能取首跑** | ✅ 已验证。`go build`/`go vet` **都在首个错误处停**，8 → 27 靠 4 轮逐个消解才穷尽                                              |
 
 ### 19.6 取证自登记的未完成项（agent 如实登记，非 lead 遗漏）
 
@@ -466,19 +471,42 @@ CheckV2ClosedSetCoverage instead"* —— 即**两套入口是刻意并存的分
 
 ---
 
-## 20. 裁决说明已展开（2026-10-11 22:3x）
+## 21. owner 裁决已下达：B 批走方案 B（2026-10-11 22:35）
 
-owner 要求「具体说明待裁决事项」⇒ 新增 **`R8-pending-decisions.md`**，三项裁决各含：
-要决定什么 / 为什么必须你定 / 选项与代价 / lead 推荐及依据 / 复核命令。
+### 21.1 裁决结果
 
-**核实过程中修正了三处此前不准确的表述**（lead 实测，非采信）：
-
-| # | 此前表述 | 核实后 |
+| # | 裁决项 | owner 裁决 |
 |---|---|---|
-| 1 | 把「15 项 pending」当作「14 项零消费」的同类 | ⛔ **两个不同集合**。15 项 pending 已被探针锁定并裁决**不阻断 S3d**（`gap.md:631-647`）；14 项是 `EntityCapabilities` 里零消费点的字段 |
-| 2 | 「`gin.v2` 命名不一致」 | ⛔ **不成立**。5 个 v2 target 里 **4 个目录名与注册名一致**，唯一不一致的是 `vue.v2 → vue-tdesign`（刻意指明设计系统）。**gin 恰是命名最规整的那个** ⇒ 改名诉求另有原因 |
-| 3 | 暗示改名影响面可控 | ⚠️ **补一条关键事实**：`templates/` 下 **`gin` 只有 `.v2`，没有 v1**；其余四对都是 v1+v2 成对。若目标是「每 target 两套版本」，**真正缺口是「补 gin v1」（新增能力，工作量大），而非改名（低价值动作）** |
+| 1 | B 批口径 | ✅ **B：先补 v2 等价断言，再删 v1** |
+| 2 | S3-0 零消费能力 | ✅ **逐项选「接线 / 标 pending / 移除」**（待清单就位后逐项过） |
+| 3 | `gin.v2` 改名 | ✅ **取消**。owner 指出：该 v2 是**管线版本**，与目录改名**不是同一件事** |
 
-⇒ **教训：裁决材料里的每个事实都要独立核实。** 上述三处若不核实就送出，
-会让你为一个**不存在的问题**做决定 —— 这与 S3-0 文档里已记录的那条教训同型
-（「若答案会因公司而异，就不该出现在编译器的决策清单里」）。
+### 21.2 B 方案被我拆成三批（lead 实测后拆，不是一次能做）
+
+**拆批依据**：`templates/` 下只有 **`presentation.x6` 依赖 PS**（实测：其余 actions/analytics/
+reporting/service/wire.x6 的 `input/` **都没有** `presentation.yaml`），
+而 v2 的 `runV2` **完全不读** PS ⇒ **只有 1/6 的扩展有卡点**。
+
+| 批次 | 内容 | 依赖 | 状态 |
+|---|---|---|---|
+| **B-1** | 为 `unit-conversion`/`lifecycle`/`level-1 quote-to-cash` 补 v2 golden + 断言 | **无卡点，可立即做** | 🔄 `b1-v2assert` 进行中 |
+| **B-2** | 评估「PS 接入 v2」可行性（三路径对比） | 决定 `presentation.x6` 的 3 个断言点 + 10 个负例 | 🔄 `b2-psfeas` 进行中 |
+| **B-3** | 删 v1 四文件 + 摘 `compile.go` v1 路径 | **必须等 B-1/B-2 就位** | ⏸ 未开始 |
+
+⚠️ **B-3 的验收判据必须改写**：§17.9 写的判据 1「`go build ./...` 绿」**不够**，
+还须加「**20 个断言点已各有 v2 等价物接手**」—— 否则就是「绿而空的闸门」。
+
+### 21.3 关键进度事实（lead 实测，B 方案的有利条件）
+
+`internal/compile/testdata/v2ir/` **已有 6 个样例**的 v2 golden：
+`crm` / `led-erp` / `led-erp-full` / `lookup-demo` / `procurement` / `quote-to-cash`。
+
+⇒ **B-1 缺的正是 `unit-conversion` / `lifecycle` / `presentation.x6` 三个**，
+其余样例已有 v2 产物可参照 ⇒ **B-1 的成本主要是「生成 golden + 接断言」，不是「从零实现 v2 lowering」**。
+
+### 21.4 裁决 2 的执行路径
+
+owner 选了「逐项」⇒ 先出**完整字段清单**再逐项过。
+派 `c2-zero` 枚举 `EntityCapabilities` 全字段并给建议，**核实计划文档的「14 个」是否准确**
+（⛔ 不许为凑数调口径 —— 这是项目登记过的错误模式）。
+产出后由 owner 逐项拍板，**再**派实施。
