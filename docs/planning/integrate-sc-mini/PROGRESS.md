@@ -2,7 +2,13 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> 最后更新：2026-10-10 09:20（轮次 R3 派发）
+> 最后更新：2026-10-11 19:5x（**S3d 裁决点逐条复核 + R5 派发**）
+>
+> ⚠️ **本轮推翻了 §4 的一半表述。** 四个「待 owner 裁决」里，**两条已实质闭合**（裁决点 1、3），
+> **一条性质被更正**（裁决点 2：不是 v1 回归，v1 从未实现该能力），
+> **一条维持即可**（裁决点 4）。**真正需要 owner 拍板的只剩一条，且它此前从未被登记：
+> `crm-gin` 的 T2 一个场景都没跑、且连 skipped 都不记。**
+> 复核证据与派发见 **§16**。
 
 ---
 
@@ -24,9 +30,13 @@
 | ✅ R3 已交付 | **第 6 例架构违规修复**（`f54b8fd` + `589f17a`，lead 已独立复核 grep + golden + 未越界）、**T2 target 过滤机制**（`6786858` + `0b939c7`；gin T2 转真实执行**未交付**，阻塞于 reset inode 缺陷） |
 | 🔄 R3 未完成 | **S7a-1** —— 已提交 3 个（`922a4ce`/`6e53109`/`e38533f`），**尚有 1 项阻塞待清**（`zz_probe_test.go` 未删）+ 剩余 2 项（analytics runner、报告补齐）。**接手步骤见 §3.7末** |
 | ⏳ 待派发 | S3b 收尾批（SR-01/02，挂裁决点 1）、S6b-B、S6c、S7a-2/3、S7b、PS 接入 v2、PAT-WARN-004/005+KERN-026、i18n §3.2 链接、**gin reset inode 缺陷修复**（裁决 3，需 target 声明层决策） |
-| 🔒 待 owner 裁决 | **S3d 切换本体**（4 个裁决点，见 §4）+ 追加 4 项（见 §「待 owner 新增裁决」） |
+| 🔒 待 owner 裁决 | **S3d 切换本体** —— ⚠️ **原 4 个裁决点已复核，剩 1 条真需拍板**（见 §16）。切换动作本身仍需 owner 明确放行（任务书原文「规模中。动手前先请人确认」） |
 
-关键路径：**S3d 切换本体（卡 owner 裁决）** 与 **S7a-1 → S7a-2 → S7b** 两条，后者是当前唯一可独立推进的长链。
+关键路径：**S3d 切换本体（卡 owner 放行 + gin T2 空洞裁决）** 与 **S7a-1 → S7a-2 → S7b** 两条。
+
+> 🔴 **§2 表的「✅ 已交付 / 🔄 未完成」两行是 2026-10-10 09:20 的快照，已被后续批次超越**
+> （S7a-1 已全交付 `db1d818`、GAP-006 已全闭合、`code-drift`/`s7a-2a` 已落地）。
+> **以 §16 的 R4/R5 记录为准，不要用这两行判断当前状态。**
 
 ---
 
@@ -947,12 +957,13 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 
 来源：`reports/S3d-prebatch.md` §6.2。S3d 前置欠账已全部清偿，仅剩裁决。
 
-| # | 裁决点 | lead 建议 |
-|---|---|---|
-| 1 | **v1 能力缺口是否阻断切换**：🔴 **2026-10-10 实测更正——缺口是 4 项 v2 回归，不是原记的 2 项**。M1 **7/10**（RB-02/SR-01/SR-02 失败）、OTC **3/5**（RC-02/DF-02 失败）；v1 baseline 同spec 侧全绿。**DF-02 经复核撤销**（v2 行为正确、spec 断言用了 v1 的泄漏拼写）⇒ 有效回归 **4 项**。切换规则字面要求"全部实际执行且 skipped 为零" | **建议：先闭合再切**（原建议「接受登记缺口先行切换」基于错误的 2 项估计，不成立）。RB-02 是新发现且归属未定，属**授权语义**（403 被 422 遮蔽）建议优先；SR-01/02 根因是「L4 契约已声明 filter/sort，cap 模板已实现、plain 模板未实现」⇒ **纯移植成本低**；RC-02 需新增 effect 累加算子，成本最高。证据 `reports/evidence/v{1,2}-*.spec-report.json` |
-| 2 | **ownership:required-owner-decision 的 merge 丢字段**：修复需动共享 CapIR 产物与 v1 golden，需独立前半段修复批 | 建议：单独派一个"前半段修复批"，不要混进 S3d |
-| 3 | **KERN-015/016 号位 drift**（code-mapping §4.2 两行指向未注册号位） | 建议：回填注册 or 修正映射行，二选一，成本低但需定调 |
-| 4 | **Z01–Z13 专题**保持 pending + 探针锁定 | 建议：维持，不因切换扩大范围 |
+| # | 裁决点 | 复核后的真实状态（2026-10-11 19:5x） | lead 建议 |
+|---|---|---|---|
+| 1 | v1 能力缺口是否阻断切换 | ✅ **已实质闭合**。原文记的「4 项回归」（RC-02/RB-02/SR-01/SR-02）已分别由 `92fce5c`/`b18c741`/`6402737`/`8c49c72` 闭合；GAP-006 亦全闭合。双轨 acceptance `8 通过 0 失败 0 skipped` EXIT=0 | **无需裁决。** 切换规则字面已满足，不再需要背书「违反字面」 |
+| 2 | ownership merge 丢字段 | ⚠️ **仍开放，但性质被更正：不是 v1 回归。** 实测 `internal/tir/types.go:234-239` 的 `tir.PermissionPolicy` **根本没有** `RequiredOwner`/`OwnershipTarget`，`internal/pass/lower.go:668` `projectPermissions` 也不搬 ⇒ **v1 从未实现该能力**；且 v1 golden 无一含 ownership ⇒ **改 merge 不动任何 v1 golden**（原「需动 v1 golden」的代价估计不成立） | **判为「新增能力缺口」，不作为切换前置。** R5 派 `own-merge` 独立修（merge 3 行 + 1 处断言翻转 + regen） |
+| 3 | KERN-015/016 号位 drift | ✅ **已归零**（`43e1ed7`/`64cefab`）：BIR-013 改「暂不迁移」（`bir.Entity` 无 `role` 字段，不可表达）、BIR-021 改指既有 `KERN-003`。零新注册码 | **无需裁决。** |
+| 4 | Z01–Z13 保持 pending + 探针锁定 | ✅ 探针已锁（`capabilities_probe_test.go` 断言 pending 精确 15 项）；`pattern:*` 类属 S5b/S6a 承接的新增能力 | **维持 pending**，不因切换扩大范围 |
+| **5** | 🆕 **`crm-gin` 的 T2 空洞**（**此前从未登记**） | 🔴 `conformance/targets.yaml:40-47` 声明 `required: true` 但 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记** ⇒ **闸门结构上看不见这个空洞**。而任务书要求「四套 target 必需 T1/T2 全部实际执行」 | **登记为不阻断 + 让闸门看得见**（R5 派 `gin-t2`）。owner 需回答 §16.3 问题 2 |
 
 ---
 
@@ -966,7 +977,7 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 | 1 | **S7a-1** | 🔄 R3 在途 | 见 §3.5。**最大剩余正式任务**，是 S7b 的前置 |
 | 2 | **第 6 例架构违规修复** | 🔄 R3 在途 | 见 §3.5。`internal/render/v2/**` 不得再出现 PHP 字面量 |
 | 3 | **T2 target 过滤** | 🔄 R3 在途 | 见 §3.5。解除 gin T2 的 `scenarios: false` |
-| 4 | **S3d 切换本体** | 🔒 **待 owner 裁决（§4 四点）** | 裁决未闭合前不动。裁决点 1 需 owner 明确背书「违反切换规则字面」 |
+| 4 | **S3d 切换本体** | 🔒 **待 owner 放行**（§4 已复核为 1 条真裁决） | ⚠️ **不再卡「4 个裁决点」**——其中 3 条已闭合/定性完毕。切换动作按 **A→B→C 三批**推进（见 §16.2），**不得一次删完** |
 | 5 | **S6c**（剩余 BIR 概念，仅 RFC） | 🔒 待 §4 裁决点 5 | 与 S6b-A 争 BIR 0.5 同一规范面，须先定批次先后 |
 | 6 | **S6b-B**（i18n 阶段 B） | 🔒 待 owner 批准 S6b-A + 裁决点 7（D1/D2） | 任务文件明令禁止由存储方式反推 D1/D2 |
 | 7 | **S3b 收尾批（SR-01/02 + migration 关键词索引）** | 🔒 挂 §4 裁决点 1 | 切换规则未定前做可能白做 |
@@ -1001,3 +1012,109 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 - 容器镜像白名单：`scc-acceptance-php:8.4`、`mysql:8.0`；**禁止 pull/build**；`--pull=never`；`--no-dev`；长命令拆短（可能 SIGTERM 137）。
 
 **提交**：禁止 `git add -A`；`gofmt` 只跑自己改过的文件；消息前缀 `feat(<主题>):` / `docs(<主题>):`。
+
+---
+
+## 16. S3d 裁决点逐条复核 + R5 派发（2026-10-11 19:5x）
+
+> 本节是**当前唯一有效的 S3d 决策依据**。§4 的表格已按本节结论改写。
+> 复核方式：lead 逐条读代码 + grep，**未采信任何 agent 自报**。
+
+### 16.1 §4 四点的复核结论（含原文对照）
+
+| 原裁决点 | 原文主张 | 复核结论 | 推翻它的证据 |
+|---|---|---|---|
+| 1 | 「4 项 v2 回归阻断切换，需 owner 背书违反字面」 | **已闭合** | 四项分别由 `92fce5c`(RC-02)、`b18c741`(RB-02)、`6402737`(RB-02 第一步)、`8c49c72`(SR-01/02) 闭合；GAP-006 全闭合；双轨 acceptance 8/0/0 EXIT=0 |
+| 2 | 「修复需动共享 CapIR 产物**与 v1 golden**」 | ⚠️ **代价估计错误，性质也错** | ① `internal/tir/types.go:234-239` 的 `tir.PermissionPolicy` **无** `RequiredOwner`/`OwnershipTarget`；② `internal/pass/lower.go:668` `projectPermissions` 也不搬；③ v1 golden（`testdata/crm/*`、`conformance/level-1/quote-to-cash/expected/*`）**全无 ownership 声明** ⇒ **v1 从未实现该能力，也动不到 v1 golden** |
+| 3 | 「KERN-015/016 二选一」 | **已归零** | `43e1ed7`/`64cefab`：BIR-013 → 暂不迁移（`internal/bir/types.go:121-130` 确无 `role` 字段）；BIR-021 → 改指 `KERN-003`（`internal/bir/validate.go:358`） |
+| 4 | 「Z01–Z13 维持 pending」 | **维持即可** | 探针已锁；属 S5b/S6a 承接的新增能力，按任务书「不阻断既有能力切换」 |
+
+### 16.2 切换本体的执行方式：必须 A→B→C 三批
+
+**为什么不能一次删完**：v1 待删规模 = `internal/tir`(397 行) + `internal/pass`(4101) + `internal/render/pipeline`(3500)
+= **7998 行 Go**，加 `templates/{laravel,laravel-cap,vue,vue-cap}` **319 个模板文件**；
+依赖面 **28 文件 import `internal/tir`**、**12 引用 `internal/pass`**、9 引用 `internal/render/pipeline`。
+一次批里同时做「翻默认 + 删代码 + 改名」，任一环出问题都无法定位是哪一步造成的。
+
+| 批 | 动作 | 可回滚性 | 判据 |
+|---|---|---|---|
+| **A** | `--pipeline` 默认改 v2（**不删任何东西**，`compile.go:88-90` + `cmd/scc/main.go:33`） | ✅ 改一个默认值即回滚 | 四套 target T1/T2 + 双轨 acceptance 在新默认下全绿 |
+| **B** | 删 v1 三个目录 | ❌ 靠快照 | `go build ./...` 绿、conformance 全绿、**v2 产物逐字节一致** |
+| **C** | 改名（`tir2→tir`、`templates/laravel.v2→laravel` 等） | ❌ 机械但同样不可逆 | 同上逐字节一致 |
+
+⚠️ **B 批的前置条件（尚未做，R5 派了 `s3d-prep`）**：
+`internal/conformance/closedset_test.go` 的 5 个测试里，**4 个是闭集机制自身的负例**
+（`RejectsInertValue`/`RejectsIndistinguishableSiblings`/`ReportsInjectFailure`/`ValidatesInput`），
+它们调的是 **v1 入口** `CheckClosedSetCoverage`（`closedset.go:41`）。
+v2 入口 `CheckV2ClosedSetCoverage`（`closedset.go:53`）**没有这 4 个机制级负例**
+—— v2 侧 8 个测试（`closedset_v2_test.go` + `closedset_v2_authz_test.go`）全是具体闭集 + out-of-set 拒绝。
+⇒ **删 v1 会连带删掉闭集机制本身的负例覆盖。必须先移植。**
+
+移植的坑（R5 已写进 prompt）：v1 那 4 个负例用的样本是 `emphasisSample` + `plainListView`，
+依赖 `presentation.yaml`——而 **v2 管线完全不读 PS**（`runV2` 全程不消费 `presentation.yaml`，
+属「PS 接入 v2」pending 批）。⇒ 不能照搬夹具，必须改用 v2 可消费的样本。
+
+### 16.3 🆕 第五个裁决点：`crm-gin` 的 T2 空洞
+
+**事实**（`conformance/targets.yaml:40-47`）：
+
+```yaml
+- id: crm-gin
+  backend: gin
+  scenarios: false      # T2 完全不跑
+  required: true        # 却声明为必需
+```
+
+**为什么闸门看不见**：`internal/conformance/targetlayer.go:180` 是 `if entry.Scenarios { … }`
+⇒ `scenarios: false` 时**整个 T2 块不执行，也就不存在任何 `recordPass`/`recordSkip`**
+⇒ `targets.x6` 的 T2 计数里 gin 一项都不占，数字漂亮，**行为层覆盖为零**。
+
+**任务书原文冲突**：「T12a 的 T1/T2 在 laravel/vue-tdesign、laravel-cap/vue-cap 两组产物上全部实际执行；
+必需项 skipped 为零」—— gin 是第四套 target（`templates/gin.v2` 是 S7c 新增的第二后端）。
+
+**为什么 gin 的 T2 现在跑不了**（两个独立问题，均已定位、均需 target 声明层决策）：
+
+| # | 问题 | 证据 |
+|---|---|---|
+| a | **reset inode 缺陷** | `templates/gin.v2/target.v2.yaml:283-285` 用 `rm -f app.db`，而 `skeleton/scc/db.go:31-35` 用 `sql.Open` + `SetMaxOpenConns(1)` 持句柄 ⇒ `rm` 只删目录项，**运行中的服务继续读写旧 inode**。laravel 两套用 `migrate:fresh` 原文件重建 schema，故只有 gin 中招 |
+| b | **造数步骤无 gin 等价物** | `crm` 样例的 `metrics.yaml`/`export.yaml` 用 `php artisan tinker` 造数，gin 要写 Go 种子程序。`t2-targets` 交付的 `targets:` 两层过滤机制**只能按 target 跳过，不能凭空造数** |
+
+**性质判定**：这是**已知技术原因导致的能力空洞**，不是回归 ⇒ 硬造闸门会变永久红，
+违反本项目「绿而空 / 永久红两种坏闸门都劣于不交付」的纪律。
+**但也不能默默留着**——它正是 §4.2（cap 分区盲区）、§8.6（terminal 盲区）之后的**第三个同型实例**。
+
+**需要 owner 拍板的正是这一条**，选项见 §16.5。
+
+### 16.4 R5 派发（三批并行，文件域严格互斥；上限 3 是本项目实测值）
+
+| agent | 任务 | 独占文件域 | 判据要点 |
+|---|---|---|---|
+| `own-merge` | ownership merge 补字段（裁决点 2） | `internal/pattern/merge.go`、`internal/lower/lower.go`、`internal/compile/v2_authz_test.go`、`internal/compile/testdata/v2ir/**`、`docs/planning/.../reports/own-merge.md` | ① merge 携带 `RequiredOwner`+`OwnershipTarget`（含冲突检测，与 `OwnershipField` 同规格）② `lower.go:335` 的 pending **随之消失** ③ `v2_authz_test.go:146-151` 断言从「缺口」翻转为「声明的决策 false/Group」 ④ 3 份 v2 golden regen 且**逐行归因只含这两个字段 + pending 删除** ⑤ **反向证有牙**：删掉 merge 的携带 ⇒ 测试必须红 ⑥ v1 golden **零漂移**（实证「不动 v1」） |
+| `gin-t2` | gin T2 空洞的可见化与登记（裁决点 5） | `conformance/targets.yaml`、`gap.md`、`docs/planning/.../reports/S3d-gin-t2.md` | ① `targets.yaml` 的 `crm-gin` 加注释，指明原因与解封条件（同 `led-erp-full-cap` 那段规格）② `gap.md` 登记新条（含 Z01–Z13「不阻断 S3d」的归类依据）③ **三条 reset 修法逐一给证据与风险**，产出可裁决材料，**不实现** ④ **⛔ 不得改 `targetlayer.go` 把空洞变成 required skipped**——那会让 `targets.x6` 立刻变红且无法变绿；可见化的写法与时机由 owner 决定 ⑤ 若它判断三条修法中有一条能**在不动 target 声明**的前提下解封 a，则给出该路径的证据 |
+| `s3d-prep` | 切换前置：移植闭集机制级负例 + 出切换执行计划 | `internal/conformance/closedset_v2_test.go`、`docs/planning/.../reports/S3d-cutover-plan.md` | ① 把 v1 那 4 个机制级负例移植到 `CheckV2ClosedSetCoverage`，**用 v2 可消费样本**（不可照搬 PS 夹具）② 每条都要反向证有牙 ③ 执行计划含：精确删除清单（逐文件）、改名映射表、快照与回滚程序、每批判据、**B 批前必须先闭合的前置项** ④ **不改** `compile.go`/`cmd/scc` —— 那是 A 批，需 owner 放行 |
+
+**三批的纪律强化**（针对本项目已发生的两类事故）：
+
+1. **必须自己提交**——逐个 `git add <file>`，⛔ 不用 `git add -A`、⛔ 不用 `--amend`、
+   提交前**必看 `git status --short` 的暂存列**确认只有自己的文件（或直接 `git commit -- <paths>`，`--` 写在 `-m` 之后）。
+   理由：已实测发生两次——普通 `git commit` 把并行 agent 的预暂存一起带走，导致错误归因。
+2. **⛔ 共享 worktree 里禁用 `git checkout <commit> -- <dir>` 做对照实验**（已被 SIGTERM 打断过，事后无法判断是谁留下的脏状态）。
+   正确做法：`git worktree add --detach /tmp/<name> <sha>`。报告须写明隔离路径 + 检出 SHA（这样仍算证据）。
+3. **停止条件要写成可判定的形式**，不是「做完了就停」：
+   「同一失败两次无进展即停并报告」/「shell 连续 3 次 exit 137 即停，改用 Grep/Read/Glob 取证」/
+   「到预算时间即停，**如实报告哪个步骤没做，比假装全做完有价值**」/「**报告写完即停，不要顺手再跑一次验证**」。
+   理由：`sr-fix` 曾写完报告后又重试 `targets.x6` 三次（日志 0 字节 = 启动即死），
+   **agent 写完 ≠ 会停**，lead 必须主动审查（报告 mtime + 日志字节数 + 仓库文件改动时间，三者都停即判循环并终止）。
+4. **低本回归**：一律用 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`
+   （`build` / `test <pkgs>` / `conformance <ext>` / `regen <v2ir>`），日志落 `/tmp/scc-regress/*/log-$$/`，**只读一行摘要**。
+   ⛔ 禁止手工 `go test ./...` 并把日志贴回上下文。⚠️ conformance **必须显式列扩展 id**，不带参数只跑 T0。
+
+### 16.5 ❗ owner 只需回答两问
+
+| # | 问题 | lead 建议 |
+|---|---|---|
+| **1** | **裁决点 2**：`required_owner` 被 merge 丢弃，作者在 `business.ir.yaml` 里写了 `required_owner: false` 却被忽略——**算必须切换前修，还是切换后处理**？ | **切换后处理**（R5 已在并行修，不阻断切换）。理由：v1 侧无此字段/无 golden/无消费者 ⇒ 删 v1 不会让它更难修，也不会让 v2 更不等价 |
+| **2** | **裁决点 5**：`crm-gin` 的 T2 空洞 | **登记为不阻断**（R5 正在做登记 + 注释），**暂不改 `targetlayer.go`**——改成 required skipped 会让 `targets.x6` 立刻变红且在 reset 修好前无法转绿，属「永久红闸门」。若你希望**立刻可见**，则必须同批修 reset inode，否则不可单独做 |
+
+**放行 S3d 切换本体本身**是第三个、独立的确认（任务书原文「规模中。动手前先请人确认」）。
+即便两问都点头，A 批也只是「把默认管线翻到 v2、不删任何东西」，随时可回滚。
