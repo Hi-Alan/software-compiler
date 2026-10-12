@@ -743,3 +743,85 @@ B-2 ✅ ──┘         │
 ⇒ **共同成因：把「部分适用」当成「全部适用」，未逐项核实适用范围。**
 ⇒ **推广：给 agent 传「卡点/限制」这类描述时，必须自己先划清适用范围，
 否则会被当成全局约束传下去，造成 agent 做无用功或误判。**
+
+---
+
+## 25. B-3a 完成：5 处 v1 断言已切到 v2（2026-10-11 23:3x）
+
+> 提交 `6d28077`（**仅 `internal/conformance/runner.go`**，+189/−24）+ 报告 `0718fa2`。
+> **lead 已独立复核：提交边界干净 · `go build ./...` 绿 · 双包 PASS · 剩余 v1 调用点精确等于 3 处。**
+
+### 25.1 🔴 B-3a 纠正了任务书的映射错误（第 3 处 lead 前提错误）
+
+lead 任务书写「`:297 runLevel2` 用 `conformance-level1-quote-to-cash` golden」—— **错**。
+
+| 事实（lead 已实测复核） |
+|---|
+| `conformance/level-2/quote-to-cash/input/business.ir.yaml` 与 `examples/quote-to-cash/business.ir.yaml` **逐字节相同**（均 **196 行**，`diff` 无差异） |
+| ⇒ 二者 v2 产物必然相同 ⇒ `runLevel2` 应用**已存在的 `v2ir/quote-to-cash`**，不是新建的 `conformance-level1-*` |
+| agent 实测：其 v2 产物对 `conformance-level1-*` 三产物**全 DIFFER**、对 `quote-to-cash` **全 MATCH** |
+| **`procurement` 同理** |
+
+⚠️ **照 lead 任务书原样实现会立刻变红。** 其余 4 处映射实测均正确。
+
+⇒ **推广（本项目第 3 次同型）**：lead 给 agent 的「文件→产物」映射**必须先跑一次 `diff`
+确认输入是否真的不同**。⚠️ 特别注意 `diff -r` 的陷阱：`examples/quote-to-cash` 有额外文件
+（`README.md`/`ir/`/`scenarios/`/`traceability.yaml` 等）⇒ `diff -r` 报 DIFFER，
+但**输入文件本身逐字节相同**。**「目录不同」≠「输入不同」。**
+
+### 25.2 设计判断：DP 折进 backend 检查（agent 决定，lead 复核认可）
+
+**两难**：v2 每样例写 **3** 个产物，v1 只比 **2** 个。
+
+| 选项 | 后果 |
+|---|---|
+| 不比 DP | 🔴 **绿而空的闸门** —— DP 完全不被验证 |
+| 新增 `recordPass` | ⚠️ 计数 50 → 51 ⇒ **下游误判为回归** |
+| ✅ **折进 backend check** | 同一 check ID 下同时比对两个产物，`recordPass` 仍只调一次 |
+
+实现见 `runner.go:180`：`sample.compare("backend.ir.v2.yaml", "data.projection.yaml")`
+⇒ **DP 真的被比对了**，且计数不变。依据：DP 的 wire 段（L4）本就与 backend 路由面交叉校验。
+⇒ lead 判断：**在「不改计数」这个硬约束下，这是正解**，不是妥协。
+
+### 25.3 ✅ 验收四条（agent 自报 + lead 独立复核关键项）
+
+| 判据 | 结果 |
+|---|---|
+| `go build ./...` 绿 | ✅ lead 亲跑 |
+| 双包 PASS | ✅ lead 亲跑（`conformance` + `compile`） |
+| **conformance 计数口径不变** | 单跑 **T0 50** / 聚合 **T0 77**。⚠️ agent 的基线是**动代码前亲自跑 `4286088` 建的**，非引用 PROGRESS —— 方法正确 |
+| **反向证 6/6 变红** | 改的是样例特有语义字段（address 卫星列 / `unit_scale` / `terminal_state_deny` / `wire:` 段），**非缩进**；每次 exit=1 且报对检查名；还原后 **15/15 md5 与备份一致** |
+
+⚠️ agent 已避开上一批实测到的假绿陷阱（`-run` 正则被 `/` 切分）。
+
+### 25.4 ⛔ B-3 新发现的硬前置（agent 自我纠错，如实登记）
+
+agent 报告初稿称「那 10 个 v1 golden 成死文件」—— **错，它自己推翻了**：
+
+| 事实（lead 已复核） | 位置 |
+|---|---|
+| `compile_test.go:54-55` 仍在读 `conformance/level-1/quote-to-cash/expected/{backend,frontend}.ir.yaml` | `assertYAMLFile` |
+| `masterdetail_test.go:48` 用 `writeGolden` **写回** `backend.ir.yaml`，且受 `UPDATE_GOLDEN=1` 控制 | **能写回，不是只读** |
+
+⇒ **B-3 删 v1 时必须连带处置这两个测试文件**，否则 `./internal/compile` 会红。
+⚠️ **「写了断言所以是死文件」是错的** —— 被测试代码引用即活依赖，
+**且 `UPDATE_GOLDEN=1` 能写回意味着它还是 golden 的生产者之一**。
+
+### 25.5 当前 v1 依赖剩余精确清单
+
+| 行号 | 函数 | 处置 |
+|---|---|---|
+| `:712` | `runPresentationX6` | ⏸ 等 B-2 的 γ（**+ owner 窗口期裁决**） |
+| `:725` | `runPresentationX6`（`ProjectionOnly`） | 同上 |
+| `:805` | `runPresentationNegativeCases`（10 个 `PRES-*` 负例） | 同上 |
+| `compile_test.go:54-55` | 测试 | 🔴 **B-3 必须连带处置**（§25.4） |
+| `masterdetail_test.go:48` | 测试（可写回） | 🔴 **B-3 必须连带处置**（§25.4） |
+
+`compile.LowerOnly` / `ProjectionOnly` 的**函数定义保留**（仍被 `:712/:725/:805` 调用）。
+
+### 25.6 20 个断言点进度
+
+| 状态 | 数量 | 明细 |
+|---|---|---|
+| ✅ 已切 v2 | **5 处调用 / 7 个 check ID** | `positive.{backend,frontend}_projection`、`level2.{backend,frontend}_projection`、`level2.{procurement,unit_conversion,lifecycle}` |
+| ⏸ 待 γ | **3 处 / 13 个 check** | `x6.{backend,frontend,data}_projection` + 10 个 `x6.negative.*` |
