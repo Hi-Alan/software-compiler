@@ -42,8 +42,17 @@
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | ✅ 已交付         | S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b-B（B-1..B-6）、S6a、S7c                             |
 | ✅ 后续批次        | 第 6 例架构违规修复（`f54b8fd`/`589f17a`）、T2 target 过滤机制（`6786858`/`0b939c7`）、S7a-1 全交付（`db1d818`）、GAP-006 全闭合、`code-drift`/`s7a-2a` 落地   |
-| ⏳ 待派发         | S3b 收尾批（SR-01/02）、S6b-B、S6c、S7a-2/3、S7b、PS 接入 v2、PAT-WARN-004/005+KERN-026、i18n §3.2 链接、**gin reset inode 缺陷修复**（需 target 声明层决策） |
-| 🔒 待 owner 裁决 | **B 批口径（§19.4）** + **S3-0 矩阵 14 项逐档口径** + C 批 `gin.v2` 改名追认                                                                      |
+| ⏳ 待派发         | S3b 收尾批（SR-01/02）、S6b-B、S6c、S7a-2b（`catalog.json` + `agui-emit`）、S7b、PS 接入 v2、**gin reset inode 缺陷修复**（需 target 声明层决策） |
+| 🔒 待 owner 裁决 | **B 批口径（§19.4）** + **S3-0 矩阵 14 项逐档口径** + C 批 `gin.v2` 改名追认+ **§41.10 两项**（`mode` 缺省口径 / `tir2.Page.Mode` 投影时机） |
+
+⚠️ **两项已从待派发表移除（lead 于 2026-10-12 双手段复验后核实为「早已处置、表未更新」）：**
+
+| 原列待派发项 | 实际状态 | 复验手段 |
+|---|---|---|
+| `PAT-WARN-004/005` + `KERN-026` | ✅ **code-drift 批已处置完毕**（`43e1ed7`/`64cefac`）：三条**全部**判为「暂不迁移」，**未注册任何码**。依据见 `reports/code-drift-resolution.md:16-18`（① `PAT-WARN-004` 一端不存在·无 filter-bar；② `PAT-WARN-005` 有明文裁决 `00-decisions.md:94` + 构造保证；③ `KERN-026` 前提被 `requests.go:55-58` 的 `eligible()` 构造掉）。`internal/diagnostic/` 下 `PAT-WARN-` **零命中**（Grep 工具 + `/usr/bin/grep` 双确认） | Grep 工具 · `/usr/bin/grep -rn` · `git log --grep` |
+| i18n §3.2 悬空链接 | 🟡 **仍真实存在，但已是纯文档一行改**：`docs/patterns/i18n.md:43` 写「候选比较见 RFC-0007 §4 A.1」，而该锚点在 RFC 原稿中不存在。**目标锚点 `§11.6` 已存在**（`docs/rfcs/RFC-0007-i18n-localization.md:394`），且该处原文已自注「本节即其应指向的位置（修链接需改 `docs/patterns/i18n.md`，不在本批文件归属内）」⇒ **改法已由 RFC 指定，只差执行** | 读 `i18n.md:43` 原文 · 读 `RFC-0007:394-396` 原文 · `grep -nE '^#+ '` 枚举 RFC 全部标题（确认无 A.1） |
+
+⇒ **教训**：「待派发表」本身会腐化。**每次开新批次前应先核实表内各项是否仍真实存在**，否则会派出幽灵任务（本轮 lead 派发前核实，拦下 2 项）。
 
 关键路径：**B 批口径裁决 → S3d 切换本体** 与 **S7a-2 → S7b** 两条。
 
@@ -91,8 +100,8 @@
 | 7  | **S3b 收尾批（SR-01/02 + migration 关键词索引）**                     | 🔒 挂 §4 裁决点 1                      | 切换规则未定前做可能白做                                                                                                                                                                                                                                                                                                                |
 | 8  | **S7b**（PHP 运行时）                                            | ⏸ 需 S7a-1 完成                       | 最后一批                                                                                                                                                                                                                                                                                                                        |
 | 9  | **PS 接入 v2（含 dashboard + 第 9 例 `.em-*` 类）**                 | ⏸ lead 已定：**等 owner 对 S3d 裁决后派发**  | 动 v2 管线核心，切换裁决未下时风险高于收益                                                                                                                                                                                                                                                                                                     |
-| 10 | **PAT-WARN-004/005、KERN-026**（第 8 例「已登记零实现」）                | ⏸ 可独立派                             | 处置原则不变：**要么接通要么删**。接通需跨 `internal/prespec/**`、`internal/projection/**`、`internal/bir/actions.go`、`internal/diagnostic/codes.go` 四处                                                                                                                                                                                          |
-| 11 | **`docs/patterns/i18n.md` §3.2 悬空引用**（§4 裁决点 8）             | ⏸ 成本极低                             | 应指向 RFC-0007 新增 §11.6                                                                                                                                                                                                                                                                                                       |
+| 10 | ~~**PAT-WARN-004/005、KERN-026**~~ | ✅ **已处置，撤回** | **code-drift 批（`43e1ed7`/`64cefac`）已全部判为「暂不迁移」，未注册任何码**（`reports/code-drift-resolution.md:16-18`）。lead 于 2026-10-12 双手段复验：`internal/diagnostic/` 下 `PAT-WARN-` 零命中 ⇒ **本行是过时残留，不再派发** |
+| 11 | **`docs/patterns/i18n.md` §3.2 悬空引用**（§4 裁决点 8）             | ✅ **改法已由 RFC 指定，只差执行** | lead 2026-10-12 核实：`i18n.md:43` 的「RFC-0007 §4 A.1」锚点不存在（`grep -nE '^#+ '` 枚举 RFC 全部标题确认无 A.1）；**目标锚点 `§11.6` 已存在**（`RFC-0007:394`）且原文自注「本节即其应指向的位置」⇒ **纯文档一行改，零代码风险，任何后续批次顺手带上即可，不值得单开批次** |
 | 12 | **gin `reset` 的 inode 缺陷**（裁决 3，已定位）                        | ⏸ 新独立批                             | 改 `templates/gin.v2/target.v2.yaml:283-285`。三条候选修法（重启服务 / truncate-in-place / `sqlite3` 清表）属target 声明层决策，**动手前需 owner 或 lead 定调**。修好前 gin T2 场景无法真实执行                                                                                                                                                                       |
 | 13 | **`templates/gin.v2/overlays/handler.go.jet:259` 引用不存在的字段** | 🔄 **已派批（`gin-guard`，2026-10-10）** | `{{ range .Endpoint.Guards }}{{ .Name }}{{ end }}`，但 `tir2.Guard`（`internal/tir2/endpoint.go:164-174`）只有 `Kind`/`Actions`/`StateField`/`States`/`Field`，**无 `Name`**。**这是当前最高杠杆的一处**：① 阻塞 gin 整个 T2 层 ② 使 `actions.x6` 的 `v2.gate_go_artifact_carries_no_foreign_class` 永久 skipped。**修好后该 skipped 应自动转绿= 缺口自行闭合，这是本批的验收信号** |
 
@@ -2006,3 +2015,68 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 |---|---|
 | 1 | **mode 缺省 = `edit`** 是否认可？（代价：漏写 mode 的 create form 仍撑宽 `GetKeys`） |
 | 2 | **`tir2.Page.Mode` 投影**何时做？（需 `PageCap` 加字段 + 解冻 `crud.go` + v2 接 `presentation.Project`） |
+
+---
+
+## 42. R16 派发：页面列接 PS + §41.10 两项裁决取证（2026-10-12 16:3x）
+
+> **新会话恢复点**：R16 两个 agent 在途（`r16-pagecol` 代码批 / `r16-dossier` 只读取证批）。
+> 本节只记**断点 + 在途 + 已做的核实**；R16 的结论由 agent 写进
+> `reports/R16-page-columns-from-ps.md` 与 `reports/R16-decision-dossier.md`，lead 复核后再开 §43。
+
+### 42.1 ✅ lead 派发前的三项核实（**拦下 2 个幽灵任务**）
+
+**派发前先核实「待派发表」里的项是否仍真实存在** —— 结果发现该表已腐化：
+
+| 原列项 | 核实结论 | 手段 |
+|---|---|---|
+| `PAT-WARN-004/005` + `KERN-026` | 🔴 **早已处置完毕**（code-drift 批三条全判「暂不迁移」，未注册任何码）⇒ 派发它是**重复劳动** | Grep 工具零命中 · `/usr/bin/grep -rn` · `git log --grep` |
+| i18n §3.2 悬空链接 | 🟡 **仍存在，但改法已被 RFC 指定**（`i18n.md:43` → 应指 `RFC-0007 §11.6`，该节已存在且原文自注）⇒ **纯文档一行改，不值得单开批次** | 读 `i18n.md:43` · 读 `RFC-0007:394-396` · `grep -nE '^#+ '` 枚举全部标题确认无 A.1 |
+| S7a-2/3 | ⚠️ **应改称 S7a-2b**：S7a-2a 已交付（`db6f294`），余下是 `catalog.json` 投影 + `cmd/agui-emit` + `SKILL.md`（`reports/S7a-1.md:161-170`）。lead 已核实 `cmd/` 下**只有 `scc` 与 `sra-golden`，无 `agui-emit`** ⇒ 确为真实待办 | 读 `S7a-1.md` pending 清单 · `ls cmd/` · `grep -rn 'catalog.json'` |
+
+⇒ **教训（已写入 §2 表下方）**：「待派发表」本身会腐化，**开新批次前必须逐项复验**。
+⚠️ 本项目历史上已多次把过时摘要当待证声明（判据三第 1 条），本节是它在**派发侧**的体现。
+
+### 42.2 ✅ lead 已核实的实现线索（R16 prompt 的事实基础，非 agent 转述）
+
+| # | 事实（lead 亲读原文） | 意义 |
+|---|---|---|
+| 1 | `internal/lower/frontend.go:56-67` `out.Columns` 来自 `page.ListColumns`（**BIR 驱动**） | §30.6 耦合的生产端 |
+| 2 | `internal/projection/wire/wire.go:397` fail-fast；调用处 `:431/:436` 是 `return nil, err` | **不是 warning** |
+| 3 | `internal/presentation/spec.go:411-441` `projectListColumns` **只追加 `compose` 列 + 改 Label/Emphasis，不删除 PS 未授予的列** | **BIR 列穿透 PS 页面的精确机制** |
+| 4 | 对比 `projectForm`（`:444`）用 `EffectiveFormFields` **重排并收窄** `page.Fields` | **form 侧已是正确形态，list 侧不是** ⇒ 直接参照物 |
+| 5 | `internal/capir/types.go:843-853` `PageCap` **确认无 `Mode` 字段** | 复核了 §41.7 阻塞 1，成立 |
+| 6 | `presentation.Project`（`spec.go:327`）仅被 `compile.go:641` 在 **`runPasses`（v1）** 内调用；v2 的 `runV2`（`:239`）走 `:324` 的 `lower.Lower` ⇒ **v2 不经过 Project** | 复核了 §41.7 阻塞 3，成立。⚠️ 且 `Project` 改 `tir.Page`、v2 用 `tir2.Page`（`tir2/frontend.go:58`），**类型不同不能直接复用** |
+| 7 | `internal/pattern/merge.go:115` 也搬运 `ListColumns`；`pass/lower.go:217` 是 **v1** 的同形状遍历 | 划清 v1/v2 边界：**本批不动 v1** |
+
+⇒ **派发前 lead 亲核 7 条事实**（而非转述 §30.6/§41.7 的旧结论），
+目的是让 agent 的起步点准确、且能判断「我的修法会不会破坏现在能跑的东西」。
+
+### 42.3 ✅ 本轮两条明确的否决（已写进 R16 prompt）
+
+⛔ **否决 1**：把 `wire.go:397` 的 check **降级为 warning** —— 破坏构造性保证。
+⛔ **否决 2**：让 `listRowFields` 的 `add()` **跳过未知键** —— 等于取消该检查。
+
+⇒ **验收判据是「页面列改为 PS 派生后，wire 跨检自然通过」，
+不是「让 wire 跨检不再报错」。** 若实现需要削弱跨检才能过，即为走错路。
+
+### 42.4 📋 在途 agent（2 个，文件域不重叠）
+
+| agent | 性质 | 文件域 | 产出 |
+|---|---|---|---|
+| `r16-pagecol` | 代码批 | `internal/lower/frontend.go`、`internal/pattern/crud.go`、`internal/presentation/**` + 测试。⛔ 不动 `wire.go` 检查逻辑 / `runner.go` / `merge.go` | `reports/R16-page-columns-from-ps.md` + 提交 |
+| `r16-dossier` | **只读取证** | ⛔ 不改 `internal/`、`cmd/`、`templates/` 产品代码；实验全在 `/tmp` 隔离 worktree | `reports/R16-decision-dossier.md` + 提交 |
+
+⚠️ **两条防无效循环措施**（针对「agent 完成 ≠ agent 会停」）：
+① prompt 内置**停止条件**（同一命令连续失败 3 次即停；需解冻 `crud.go` 之外大改即停；遇语义决策即停）；
+② prompt 明确告知 **SIGTERM（exit 137）是本机环境问题而非实现失败**，
+并给出三条判据（进程存在 / 日志 mtime / 非 shell 工具核实），
+⛔ 明令「不要反复重试 shell」—— 防止把环境失败误报成实现失败并硬跑。
+
+### 42.5 ⏳ 下一轮建议（lead 判断，待 R16 回来后定）
+
+1. **先复核 R16 两份产出**，再决定是否开 §43。
+2. R16 若成功 ⇒ `§30.6` 耦合解除 ⇒ **B-3b（删 v1 最后 3 处）的阻塞消失**，
+   且 §41.8 的第二个 mode 载体**应在本批一并收敛为单一来源**（否则是定时炸弹）。
+3. R16 若受阻 ⇒ 大概率卡在事实 6（v2 不经 `Project` + `tir.Page`/`tir2.Page` 类型不同）
+   ⇒ 那是**设计决策**，需 owner 定调，**不要让 agent 自行造第二个列来源**。
