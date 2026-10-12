@@ -1033,3 +1033,82 @@ compose/emphasis/blocks 在 tir2 无载体）**仍 open**，与本裁决无关�
 
 ⇒ 「L2 取宽基线」这个选择实际上**降低了对 PS 的依赖**（不强制要求 PS 进 v2 才能定 L2），
 但 **PS 自身的呈现语义仍然缺失**。GAP-014（S6a 不含 compose/emphasis）**依旧成立**。
+
+---
+
+## 29. 🔴 owner 裁决反转：L2 **必须**取 PS 授予并集（窄），推翻 §28（2026-10-12 00:3x）
+
+### 29.1 owner 的核心准则（**本项目的顶层原则，优先于任何实现便利**）
+
+> **BIR 是业务基石，PS 是产品设计。
+> PS 决定了页面呈现什么，也就是由需求决定 API 应该返回什么。**
+
+⇒ **L2 读形状必须取「PS 视图授予的并集」（窄），不是「输入契约基线」（宽）。**
+
+⚠️ **§28 的裁决（宽基线）已被 owner 主动停止**，§28 记录的 4 项登记义务全部作废。
+**owner 已回滚**：正在落实 §28 的 agent 已停止，其工作区改动已 `git restore` 清理，
+**未入库**（HEAD 仍为 `b975cda`）。
+
+### 29.2 权威依据：sc-mini 的实现（owner 指定参考，本项目已实测）
+
+`~/Projects/sc-mini/internal/pass/wire_readshape.go` —— 这是 L2 读形状的权威来源。
+
+**核心注释（lead 已读原文）**：
+> *"This file computes the **closed response key sets** (2b-1a): for every entity,
+> the exact keys its list read and its entity read return. The sets are
+> **unions of what the views declare** — **a response shape nobody declared is how
+> phantom keys and silent drift get in, so none is invented here.**"*
+
+⇒ **sc-mini 的立场比「PS 决定返回什么」更强：未声明的响应形状是「幽灵键 + 静默漂移」的成因，
+因此**不允许凭空发明**。**宽基线正是「凭空发明」。**
+
+**精确派生规则（`backendReadShapes`，lead 已读 `:22-35`）**：
+
+| 读端点 | 键集来源 |
+|---|---|
+| **`ListKeys`** | 每个 **list 视图的 `RowFields`** ∪ **任何 form 的 lookup 源读取本 catalogue list 端点的键**（`id`/`display`/`sentinel`） |
+| **`GetKeys`** | 每个 **detail 视图的 `DetailFields`** ∪ **每个 edit form 的 `InputFields`** |
+
+⚠️ 注释明确：*「两个消费者对一个 GET 有两种不同需求，**用并集解决而非分叉端点**」*
+⇒ **这推翻了我方 v2「`GetKeys ≡ ListKeys`」的 S1 不变量的适用性讨论** ——
+sc-mini 是**两个端点两套键集**，且 `ListKeys` 与 `GetKeys` **可以不同**。
+
+### 29.3 ⚠️ sc-mini 有、我方 v2 **完全缺失**的机制（这是「丰富 sc-mini 未完善部分」的靶心）
+
+| # | 机制 | sc-mini | 我方 v2 | 后果 |
+|---|---|---|---|---|
+| **1** | **跨实体的 lookup 源并入** | ✅ `:74-92` 其他实体 form 的 `LookupKeys` **并入本实体 list 闭集** | ❌ 无 | 🔴 **v2 会漏键**：A 实体 form 的下拉读 B 实体列表，B 的响应必须带 lookup 键，否则 select 读不到 |
+| **2** | **edit form 的 `InputFields` 并入 `GetKeys`** | ✅ `:103-110`（且**只有 mode=edit 才算**，非 edit 的 form 不算消费者） | ❌ 无 | 🔴 编辑页 prefill 会缺字段 |
+| **3** | **「无消费者端点」回退到全模型键集** | ✅ `:31-33` *"An endpoint no view consumes falls back to the full model key set, so an API surface that outlives its screens keeps its shape instead of collapsing"* | ❌ 无 | ✅ **这条是 v2 宽基线唯一站得住的理由**，但 sc-mini 把它限定为**兜底**而非默认 |
+| **4** | **system-carry 键豁免** | ✅ `id` + 两个审计时间戳**恒存在**，豁免裁剪断言 | ⚠️ 我方由输入契约表派生，语义不同 | 需对齐 |
+| **5** | **`authTrimmedKeySet` 在派生期就剔除** | ✅ `:53` `suppressed := authTrimmedKeySet(ent)`，`addList`/`addGet` 内直接跳过 | ⚠️ 我方有 `cropped` 但需核实是否同层 | 需对齐 |
+
+### 29.4 我方 v2 当前实现的定性（`internal/projection/baseline.go:42` `DeriveV2`）
+
+**从「已裁决的宽基线」改判为「尚未实现的窄基线占位」。**
+
+⚠️ **但不能简单改窄**：sc-mini 的窄是「**视图声明的并集**」，
+而我方 v2 **没有 PS 视图**（`runV2` 不读 `presentation.yaml`）⇒ **没有可授予的集合**。
+⇒ **正确路径是「让 v2 消费 PS 然后派生窄键集」，不是「把宽基线调窄」。**
+
+⇒ 这使 **GAP-011（PS 未接入 v2）从「x6 的一个断言缺口」升级为「L2 语义的核心前置」**。
+
+### 29.5 由此产生的排期影响
+
+| 项 | 变化 |
+|---|---|
+| **GAP-012** | 🔴 **重新 open**，且**不再是「窄 vs 宽哪个好」的语义裁决**（已裁决：窄），而是**「PS 未接入导致无法派生」的实现缺口** |
+| **GAP-011** | 🔴 **升级**：从 x6 局部缺口升为 L2 语义核心前置 |
+| **GAP-013**（10 负例） | 影响面扩大 —— 它们校验的正是 PS 语义 |
+| **GAP-014**（S6a 不含 compose/emphasis） | ⚠️ **更要紧**：S6a 不做 compose/emphasis ⇒ L2/L3 的呈现侧仍缺一块 |
+| **B-3b**（删 v1 最后 3 处） | ⛔ **不得执行** —— v1 的 PS 派生是当前唯一正确的实现，删了就只剩宽基线 |
+
+### 29.6 📌 本轮再次出现的失误（lead 自省，防回退）
+
+**lead 在 §28 接受了「宽基线」裁决，未质疑其与 owner 更早确立的架构原则冲突。**
+⚠️ 事实是：**`entities.go:220-223` 那段 v1 论证与 sc-mini 的实现完全一致**，
+lead 当时已读到原文，却仍在 §28.2 指出「该裁决推翻了 v1 论证」而**未提出它可能本就正确**。
+
+⇒ **推广：遇到「某处实现与我的判断不一致」时，先假设「实现方是对的、我漏了依据」，
+再考虑「实现过时了」。** 尤其当实现方是**另一个已验证的项目**（sc-mini 有 28,750 LOC 与 233 诊断码）
+而我的判断来自**几分钟的推断**。
