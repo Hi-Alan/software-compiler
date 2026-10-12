@@ -890,3 +890,90 @@ agent 的论证（lead 复核认可）：
 | 1 | `DisplayI18n`（`types.go:63`） | 批次外 |
 | 2 | `search` pattern status 提升为 accepted | ⛔ **owner 级决策**，agent 正确地未越界 |
 | 3 | `merge.go` 的 `PerContextPageSizeOverrides` 搬运 | 需与 §26.2 的 pending 处置一并设计 |
+
+---
+
+## 27. gamma 完成：3 处逐处定性，**2 处偏离任务书预期**（2026-10-12 00:2x）
+
+> 提交 `aadfbaa`（7 文件 +1152 行，含 `gap.md` 206 行 / GAP-011..014）。
+> **lead 已独立复核：build 绿 · 三包 PASS · 提交边界干净。**
+
+### 27.1 ⛔ `:805` 的 10 个负例**未删**（agent 偏离任务书预期，lead 复核认可）
+
+lead 任务书写「负例保留为红**或**进 `excluded:`」—— agent 选择**两条都不做**，理由：
+
+1. **实测它们今天在 v1 上真的绿、真的在拦** ⇒ 删是**净损失**
+2. ⛔ **`excluded:` 是死 YAML** —— lead 已复核：`internal/conformance/` 与 `conformance/` 全树
+   **无任何 manifest 结构体或代码读该键**（grep 命中全是英文单词巧合），
+   且这 10 例是 **Go 内联表**（`runner.go:727-738`）不由 manifest 驱动
+   ⇒ 写进去「**看起来已登记实则无效**」
+
+⇒ **lead 判断：这是本项目「登记必须可执行」纪律的正确应用。**
+一个不生效的登记比不登记更坏 —— 它给人虚假的安全感。
+⇒ 10 个负例**继续在 v1 上拦**，等 v2 有 PS 语义后再切。登记 GAP-013。
+
+### 27.2 `:712` backend 切 v2 是**实质覆盖**（agent 纠正 lead 的「缩水」预判）
+
+lead 任务书担心「切过去是覆盖缩水」。agent 实测并给出决定性证据（lead 已复核）：
+
+| v1 golden | 含 `compose`/`emphasis`/`blocks` |
+|---|---|
+| `presentation.x6/expected/backend.ir.yaml` | **0 处** |
+| `presentation.x6/expected/frontend.ir.yaml` | **5 处** |
+
+⇒ **v1 的 backend IR 根本不反映 PS** ⇒ 切 v2 **不丢任何断言**。
+新增 golden `internal/compile/testdata/v2ir/conformance-presentation-x6/`。
+
+⚠️ **而 `:712` 的 frontend 断言有意不切** —— 它是**真的 PS 断言**，
+而 tir2 无 compose/emphasis/blocks 载体 ⇒ 切过去就是
+「**拿不谈 PS 的 golden 比从不读 PS 的编译器：绿且空**」⇒ 登记 GAP-011。
+
+### 27.3 `:725` data_projection 切了，但**注释写明它断言的不是 v1 的 L2**
+
+| | L2 读键集 |
+|---|---|
+| v1 | `[name, tier]` = **PS 授予并集**（窄） |
+| v2 | `[id, name, tier, created_at, updated_at]` = **输入契约基线**（宽） |
+
+⚠️ 二者**语义不同，不可互比**。golden 里 `views: []` 是分叉证据。
+⇒ 登记 **GAP-012，待 owner 语义裁决**（这是唯一需 owner 对「语义正确性」表态的点）。
+
+### 27.4 ✅ 新增 `TestPresentationX6V2IsPSIndependent`（本批最高价值）
+
+把「v2 不读 PS」这条**核心论证从注释升级为可执行断言**，且**双向锁定**：
+
+| 断言 | 作用 |
+|---|---|
+| v2 产物对 PS **必须无反应** | 未来接入 PS 时此测试转红 ⇒ 前提失效立即可见 |
+| v1 **frontend** 对 PS **必须有反应** | 防「PS 其实一直没接线」被误当成正常 |
+| v1 **backend** 对 PS **必须无反应** | 锁定 27.2 的关键事实 |
+
+⚠️ **为什么这条重要**：若无此测试，下批接入 PS 时只会表现为
+「golden 漂移 → regen 即过 ⇒ 前提失效无人知晓」——**静默的失效最贵**。
+
+### 27.5 🔴 GAP-014：排期陷阱
+
+**S6a 的增量是 interact/layout/blocks，不含 compose/emphasis**（agent grep 任务书零命中复核）。
+⇒ 即便 S6a 全做完，**x6 的 6 个 `generated_target` 仍有 3 个无 v2 等价物**。
+⛔ **「等 S6a 就能关 GAP-011」是错误假设** —— 必须写进 S6a 的验收判据。
+
+### 27.6 验证
+
+| 项 | 结果 |
+|---|---|
+| `go build ./...` 全仓 | ✅ 绿（lead 亲跑） |
+| 三包 regress（conformance/compile/lower） | ✅ PASS（lead 亲跑） |
+| **conformance 计数** | **T0 50 / 聚合 77，与基线一致** —— ⚠️ 因**未删负例**故未降；报告 §5 逐项对账 `7+10+2+8=27` |
+| **反向证 5/5** | 含**反转新测试极性**后 3 条子断言逐个报红 |
+
+### 27.7 两处自我纠错（agent 如实登记）
+
+1. 授权探针**选错变量**（改 `readable_by` 角色数对产物无影响，一度误判为断言盲区）
+2. 反向证首轮用**非法 PS 值**导致「红但红错原因」⇒ **红不等于对**，须确认红在预期位置
+
+### 27.8 ⏳ gamma 批次后仅剩 1 项需 owner
+
+**GAP-012：v2 的 L2 语义（输入契约基线，宽）是否应取代 v1 的 PS 授予并集（窄）？**
+⚠️ lead 意见：这是**产品语义决策**，不宜由我或 agent 认定。
+但**不决策的后果是**：`:725` 的断言只证明「v2 产物 == v2 golden」，
+**不证明这个语义是对的** —— 闸门在，但验证的不是目标语义。
