@@ -2060,7 +2060,32 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 ⇒ **验收判据是「页面列改为 PS 派生后，wire 跨检自然通过」，
 不是「让 wire 跨检不再报错」。** 若实现需要削弱跨检才能过，即为走错路。
 
-### 42.4 📋 在途 agent（2 个，文件域不重叠）
+### 42.5 🔴 lead 新发现（派发后）：**§41.10 决策点① 可能是伪选择**
+
+> **已同步给 `r16-dossier` 要求优先核实**（⛔ 已明确告知「若不成立请直接推翻」）。
+> 以下 3 条事实均为 lead 亲读原文，但**尚未经实测**，暂按「待证声明」看待。
+
+| # | 事实（lead 亲读） | 位置 |
+|---|---|---|
+| 1 | `patterns: [crud]` 同时生成**两个 `Kind:"form"` 的页面**：`/create` 与 `/:id/edit` | `internal/pattern/crud.go:118-138`（`hasAction("create")` / `hasAction("update")` 两块） |
+| 2 | PS侧每实体**只有 1 个 form 视图**，且**零 mode 声明** | `examples/crm/presentation.yaml`（`customer.form.default` / `contact.form.default`）、`conformance/extensions/presentation.x6/input/presentation.yaml`（1 个）。全仓仅此2 处 PS 输入 |
+| 3 | 🔴 **`findView` 按 `(entity, kind)` 匹配，完全忽略 `path`** ⇒ create 页与 edit 页**拿到同一个 `View` 对象** | `internal/presentation/spec.go:472-479` |
+
+**⇒ 推论（待证）**：一个 PS form 视图被**两个语义相反的页面共用**，
+而 `mode` 是**视图级**属性、不是页面级
+⇒ **缺省取 `create` 或 `edit` 都必然对其中一页是错的**：
+缺省 `create` ⇒ edit 页丢prefill；缺省 `edit` ⇒ create 页撑宽 `GetKeys`（= R15 现状）。
+
+⚠️ ⇒ **真正缺的不是「缺省取什么」，而是「PS 视图能否区分 create/edit 两页」这个表达能力。**
+若成立，则 §41.10 ①的三个选项**没有一个能真正正确**，
+且**修PS schema 比调缺省值更根本**。
+
+**⇒ 判据意义**：这正是判据一（「换个 target / 换个业务会变吗」）的变体应用——
+**`mode` 放在视图层而非页面层，是层次选错，不是取值选错。**
+⚠️ 也与 §41.8 的第二个 mode 载体同源：**根因是「mode 有两个层级」，
+在收敛成单一来源之前，应先确认它该属于哪一层。**
+
+### 42.6 📋 在途 agent（2 个，文件域不重叠）
 
 | agent | 性质 | 文件域 | 产出 |
 |---|---|---|---|
