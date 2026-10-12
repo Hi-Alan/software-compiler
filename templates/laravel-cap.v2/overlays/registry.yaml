@@ -79,6 +79,11 @@ constraints:
   exists: constraints/exists.rule.jet
   unique: constraints/unique.rule.jet
   conditional_required: constraints/conditional_required.rule.jet
+  # The authorization write-rejection rule: a field cropped out of every read
+  # surface must be refused on write rather than accepted and silently dropped
+  # at insert. Laravel spells it `prohibited`, which — unlike `nullable` — is
+  # satisfied only by the key's absence.
+  prohibited: constraints/prohibited.rule.jet
 
 # Controller method fragments, keyed by IR action.
 actions:

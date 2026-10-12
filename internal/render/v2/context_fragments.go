@@ -176,9 +176,13 @@ func buildFieldRules(r *Renderer, fields []tir2.FieldConstraints) ([]FieldRuleVi
 	for _, fc := range fields {
 		var parts []string
 		required := false
+		prohibited := false
 		for _, c := range fc.Constraints {
 			if c.Kind == "required" {
 				required = true
+			}
+			if c.Kind == "prohibited" {
+				prohibited = true
 			}
 			rel, err := r.Registry.resolveFragment("constraints", c.Kind, "overlays/registry.yaml")
 			if err != nil {
@@ -193,7 +197,7 @@ func buildFieldRules(r *Renderer, fields []tir2.FieldConstraints) ([]FieldRuleVi
 			}
 			parts = append(parts, frag)
 		}
-		view := FieldRuleView{Field: fc.Field, Required: required, RulesBody: strings.Join(parts, ", "), Numeric: fc.Numeric, ConstValue: fc.ConstValue}
+		view := FieldRuleView{Field: fc.Field, Required: required, Prohibited: prohibited, RulesBody: strings.Join(parts, ", "), Numeric: fc.Numeric, ConstValue: fc.ConstValue}
 		if fc.Numeric != nil {
 			if fc.Scale == nil || *fc.Scale < 0 || *fc.Scale > 18 {
 				return nil, fmt.Errorf("field %s: invalid narrowing scale", fc.Field)

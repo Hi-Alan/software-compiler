@@ -283,7 +283,14 @@ type FieldRuleView struct {
 	// Required reports whether the field's constraint set contains a
 	// required rule; the template prepends the framework's optional-field
 	// rule when it does not.
-	Required    bool
+	Required bool
+	// Prohibited reports whether the constraint set contains a `prohibited`
+	// rule (the authorization write-rejection rule). The template must NOT
+	// prepend `nullable` on such a field: `nullable` reads "this key may be
+	// null" next to `prohibited`'s "this key must not be present", and only
+	// the second half decides the outcome. `prohibited` wants the key
+	// absent, so nothing is prepended for it.
+	Prohibited  bool
 	ScaleFactor int64
 	Numeric     *tir2.NumericSpec
 	ConstValue  string

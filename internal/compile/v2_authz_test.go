@@ -262,12 +262,32 @@ func TestV2FieldSecurityReachableAndCrop(t *testing.T) {
 	if pageFieldNames(t, pageOf(t, cropFrontend, "Doc", "form"))["secret_note"] {
 		t.Fatalf("unknown restricted field must be cropped from the form fields")
 	}
-	// The write-rejection rule: a cropped field is out of the write contract.
-	if validationFieldNames(t, endpointOf(t, cropBackend, "Doc").Validation.Create)["secret_note"] {
-		t.Fatalf("unknown restricted field must be cropped from the create validation")
-	}
-	if validationFieldNames(t, endpointOf(t, cropBackend, "Doc").Validation.Update)["secret_note"] {
-		t.Fatalf("unknown restricted field must be cropped from the update validation")
+	// The write-rejection rule: a cropped field is refused on write, not
+	// silently dropped. v1 states this as WriteRejectedFields
+	// (write-path-validation-fix.md §3) and emits `prohibited` on both write
+	// paths — so the field IS present in the validation set, carrying that
+	// one rule. An earlier version of this assertion required the field to be
+	// absent from the set; that encodes "skip the field", which is the defect
+	// `prohibited` was introduced to close: the value would pass validation
+	// and then vanish at insert while the request reported success. Asserting
+	// absence here is what let the v2 side ship without the rule at all.
+	for _, path := range []struct {
+		name string
+		set  []tir2.FieldConstraints
+	}{{"create", endpointOf(t, cropBackend, "Doc").Validation.Create},
+		{"update", endpointOf(t, cropBackend, "Doc").Validation.Update}} {
+		var got []tir2.Constraint
+		for _, fc := range path.set {
+			if fc.Field == "secret_note" {
+				got = fc.Constraints
+			}
+		}
+		if len(got) == 0 {
+			t.Fatalf("%s: cropped field secret_note must be refused, not absent; got no rule set", path.name)
+		}
+		if len(got) != 1 || got[0].Kind != "prohibited" {
+			t.Fatalf("%s: secret_note rules = %+v, want exactly [prohibited]", path.name, got)
+		}
 	}
 	// The write-only grant: not a read restriction, carried on the field.
 	var memo *tir2.Field

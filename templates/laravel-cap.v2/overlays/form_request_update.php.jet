@@ -31,7 +31,7 @@ class Update{{ .Entity.Name }}Request extends FormRequest
     {
         return [
 {{- range .UpdateRules }}
-            '{{ .Field }}' => [{{ if not .Required }}'nullable', {{ end }}{{ .RulesBody }}],
+            '{{ .Field }}' => [{{ if not .Required }}{{ if not .Prohibited }}'nullable', {{ end }}{{ end }}{{ .RulesBody }}],
 {{- end }}
         ];
     }

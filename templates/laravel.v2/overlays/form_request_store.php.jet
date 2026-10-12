@@ -31,7 +31,7 @@ class Store{{ .Entity.Name }}Request extends FormRequest
     {
         return [
 {{- range .StoreRules }}
-            '{{ .Field }}' => [{{ if not .Required }}'nullable', {{ end }}{{ .RulesBody }}],
+            '{{ .Field }}' => [{{ if not .Required }}{{ if not .Prohibited }}'nullable', {{ end }}{{ end }}{{ .RulesBody }}],
 {{- end }}
         ];
     }

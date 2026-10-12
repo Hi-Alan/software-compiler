@@ -215,11 +215,18 @@ func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
 // computed and principal fields take no client rules; composite types are
 // S3a-4 and pended; the lifecycle state field keeps its ordinary rules (the
 // direct-update rejection lives on the controller side, keyed by the
-// endpoint's Transitions marker). Authorization-cropped fields are excluded
-// (S3a-3): a field no response could ever carry is not stored under a promise
-// it will never be kept under — the write-rejection rule the DP side states
-// as WriteRejectedFields; until DP joins the v2 pipeline the crop set from
-// the entity's own classification plays that role.
+// endpoint's Transitions marker). An authorization-cropped field carries
+// `prohibited` on both write paths (S3a-3): a field no response could ever
+// carry is not stored under a promise it will never be kept under. Emitting
+// the ordinary rules for it is what makes the contradiction possible — the
+// rule says the value is acceptable while the model says it is not, so the
+// value would pass validation and then vanish at insert with the request
+// reporting success. `prohibited` closes it in the only direction that
+// cannot lose data: the request is refused and the client is told.
+//
+// Which fields those are is the DP's answer, not this pass's: see
+// Projection.WriteRejectedFields. The mirror here is entityAuthz.Cropped,
+// held to the DP's set by the authz differential test.
 func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir2.EndpointValidation {
 	var create, update []tir2.FieldConstraints
 	// revealConstraints maps a reveal field to its conditional-required
@@ -231,6 +238,12 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 			continue
 		}
 		if authz.Cropped[f.Name] {
+			// Sole constraint, on both paths: `nullable` must not be
+			// prepended here (the field must be absent, not null), which is
+			// the target-side rule the renderer's hasProhibited branch reads.
+			cs := []tir2.Constraint{{Kind: "prohibited"}}
+			create = append(create, tir2.FieldConstraints{Field: f.Name, Constraints: cs})
+			update = append(update, tir2.FieldConstraints{Field: f.Name, Constraints: append([]tir2.Constraint(nil), cs...)})
 			continue
 		}
 		if compositeTypes[f.Type] {

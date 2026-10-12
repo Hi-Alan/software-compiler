@@ -1274,6 +1274,12 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+            - field: phone
+              constraints:
+                - kind: prohibited
+            - field: email
+              constraints:
+                - kind: prohibited
             - field: is_primary
               constraints: []
             - field: partner
@@ -1288,6 +1294,12 @@ endpoints:
                 - kind: required
                 - kind: string
                   max: 255
+            - field: phone
+              constraints:
+                - kind: prohibited
+            - field: email
+              constraints:
+                - kind: prohibited
             - field: is_primary
               constraints: []
             - field: partner
