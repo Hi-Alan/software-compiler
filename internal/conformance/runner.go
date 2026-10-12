@@ -812,6 +812,15 @@ func runInvalidInputNoPublish(inputDir, templatesDir string) error {
 		TemplatesDir:   templatesDir,
 		BackendTarget:  "laravel",
 		FrontendTarget: "vue-tdesign",
+		// These cases assert v1's presentation-spec diagnostics (PRES-001…003),
+		// which run through runPasses — the v1 path. runV2 consumes no
+		// presentation.yaml at all (ps:overlay / ps:interaction are pending), so
+		// under v2 these inputs compile and the negatives stop being negatives.
+		// Pinned explicitly rather than left to the package default: the default
+		// is v2 since the A batch, and this family is the v1 presentation gate.
+		// Delete with the v1 pipeline (B batch) — this is one of the call sites
+		// that must be revisited there.
+		Pipeline: compile.PipelineV1,
 	})
 	if compileErr == nil {
 		return fmt.Errorf("invalid input unexpectedly compiled")
