@@ -1199,3 +1199,63 @@ agent 选择**绕开**（让测试对准 L2 规则）而**不硬接**，判断�
 | **GAP-012** | 🔴 从「实现缺口（PS 未接入）」→ **已解决**（PS 已接入，L2 已由 PS 驱动） |
 | **GAP-011**（frontend PS 语义） | ⚠️ 仍 open，但**性质变了**：不再阻塞 L2，改为呈现侧独立缺口 |
 | **B-3b**（删 v1 最后 3 处） | ⏸ 可考虑启动 —— 但 §30.6 的页面侧耦合意味着 **v1 与 v2 仍有行为差异**，建议先解 §30.6 |
+
+---
+
+## 31. owner 三问的 lead 侧取证（2026-10-12 05:5x）
+
+> ⚠️ **本节全部为 lead 亲核实测**，两处纠正了 owner 问法中的隐含假设。
+
+### 31.1 问一：form 需区分 create/edit —— 核实结果：**载体已存在，缺的是投影**
+
+| 事实（实测） | 位置 |
+|---|---|
+| 我方 `tir2.Page` **已有 `Mode` 字段** | `internal/tir2/frontend.go:27`，注释原文：*"Mode is create \| edit, only on form pages. **Not emitted yet**"* |
+| 我方 PS schema 的 view `kind` 枚举只有 `[list, form]` | `schemas/presentation.spec.schema.yaml:45` |
+| 我方 PS **顶层只有 `views`，无 `pages` 层** | 同上（`:29 views` 是第一个顶层 key） |
+| ⇒ **当前 create 与 edit 无法区分** ⇒ create form 的字段也计入 `GetKeys` | R12 已注释登记该副作用 |
+
+**⇒ 修法不是新建载体，而是「把 PS 的 page mode 投影到 `tir2.Page.Mode`」。**
+⚠️ 但这需要 PS schema **先有 mode 字段**（当前无）⇒ **两步：schema 加字段 → lower 投影**。
+
+### 31.2 ⚠️ 纠正 owner 问法中的一处假设：sc-mini 的 form mode **也只有两种**
+
+owner 说「甚至可能还有其他多种形式的 form」。实测：
+
+| | 取值全集 | 位置 |
+|---|---|---|
+| **sc-mini `page.Mode`** | **仅 `create` / `edit`** | `internal/capir/types.go:27-28` |
+| **sc-mini `ViewKind`** | `list` / `form` / `detail` / **`dashboard`** | `internal/capir/types.go:22-25` |
+
+⇒ **sc-mini 也只区分 create/edit 两种 form**，没有更多 form mode。
+⚠️ lead 一度把实例里的 `mode: dbl/nsew/side/stack` 当成 page mode，
+**实为 `LayoutNode.Mode`（布局）**（`internal/tir/frontend.go:141`）——
+⚠️ **sc-mini 有两个不同的 `Mode` 字段**，`Page.Mode`(create/edit) 与 `LayoutNode.Mode`(布局) 同名不同义。
+⇒ 这是本项目登记过的「同名不等于同源」判据的**新实例**（见 MEMORY 判据七）。
+
+⚠️ **sc-mini 有 `dashboard` 视图而我方没有**（我方 `kind` 只有 list/form）。
+⚠️ `ViewDashboard` **不参与 L2 派生**（`wire_readshape.go` 中零命中）⇒ 它不属本次裁决范围，
+但**它是 sc-mini 有、我方无的第三种视图形态**，应登记。
+
+### 31.3 问二：API 的两类来源 —— **已派 `api-origin` 取证，不预判**
+
+owner 问：「有些 API 是由于 PS 需求引起的，也有些 API 是预留给第三方系统的。
+**这两者是否都应该保留？处理上有什么区别？**」
+
+⚠️ **lead 不预判答案。** 该问题需代码事实支撑，已派 `api-origin` agent 实测：
+Q1 端点来源逐个分类（PS 驱动 / Pattern 驱动 / 双重驱动）
+Q2 「第三方系统 API」在代码里**有无痕迹**（多路检索，若无则明确说「没有」）
+Q3 实测「删掉 PS 后哪些端点消失、哪些不受影响」
+Q4 基于事实的建议，**若事实不足则如实说不足并列出需 owner 补充的问题**
+
+⚠️ **lead 已知的相关事实**（供 agent 交叉验证，不作结论）：
+- 全部 `internal/pass` v1 文件未删 ⇒ **v1 的 Pattern 驱动端点生成路径仍在**
+- `patterns/registry/` 含 `webhook` / `service` / `import-export` / `reporting`
+  等疑似面向外部系统的 pattern ⇒ **需确认它们的端点是否算「第三方 API」**
+
+### 31.4 问三：计划是否与裁决相符 —— **已派 `plan-audit` 逐份审查**
+
+范围 `docs/planning/integrate-sc-mini/` 全部 `.md`（含 `reports/` 与 `tasks/`）。
+⚠️ **lead 已预判两处最可能冲突的位置**（供 agent 验证，不作结论）：
+1. `00-decisions.md` —— 权威决策文件，是否仍把 v1 窄语义当「设计论证」而未说明已采纳为 v2 口径
+2. 是否有计划曾论证「宽基线更好」⇒ 若有，需标注该结论**已反转**
