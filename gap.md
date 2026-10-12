@@ -760,7 +760,17 @@ label 覆盖 / 表单顺序 / blocks **全部 5 类**语义；`internal/lower` �
 
 ## GAP-012：v2 的 DP L2 读形状是「输入契约基线」，v1 是「PS 授予并集」——两者语义不同，不是新旧实现
 
-- **状态**：open（**已登记，不阻断**；这是一条**语义裁决待定**项，不是缺陷）
+- **状态**：✅ **已解决**（2026-10-12，owner 裁决后由 R12 接线完成）
+  - **裁决**：v2 的 L2 **取「PS 授予并集」（窄）**。核心准则：**BIR 是业务基石，PS 是产品设计；
+    PS 决定页面呈现什么，也就是由需求决定 API 应该返回什么。**
+  - **实装**：`projection.DeriveV2FromPS` + `runV2` 接线（提交 `a2362ed` / `86b87c3`）。
+    无 PS 时回退 `projection.DeriveV2`（宽基线），对应 sc-mini
+    *"an API surface that outlives its screens keeps its shape"*。
+  - ⚠️ **下方「事实」一节的 v1/v2 对比表是裁决前的记录，保留供追溯**；
+    其中「语义不同，不是新旧实现」的早期结论**已被上述裁决取代**：
+    现在 v2 采用的就是 v1 那套「授予并集」语义。
+  - ⚠️ 语义差异**仍然存在**（v1 `[name,tier]` vs v2 `[id,name,tier,created_at,updated_at]`），
+    但**不再是待裁决项** —— 它是「有无 PS 声明」两种情况的预期差别。
 - **登记日期**：2026-10-12
 - **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
 
@@ -881,7 +891,7 @@ interact → layout → blocks），
 | `presentation.emphasis` | emphasis + label 覆盖 | ❌ 不含 |
 | `presentation.form_order` | 表单字段重排 | ⚠️ 部分（layout 批次可能触及，但任务书未列 form-order） |
 | `presentation.form_groups` | blocks | ✅ blocks 批次 |
-| `data_projection.derived` | PS 授予并集 → L2 | ❌ 不含（且受 GAP-012 阻塞） |
+| `data_projection.derived` | PS 授予并集 → L2 | ⚠️ **已由 R12 接线实现**（`DeriveV2FromPS`），但 v1 侧断言仍指向 v1 golden ⇒ B-3 删 v1 时需回填 |
 | `data_projection.backend_crop` | field-security 裁剪 | ✅ 已由本批切 v2 golden 覆盖 |
 
 ⇒ **S6a 全做完，这 6 个断言里仍有 3 个（compose / emphasis / data_projection.derived）
@@ -899,7 +909,7 @@ interact → layout → blocks），
 ### 🔴 补齐的前置条件
 
 S6a 之外**另开一个批次**，范围至少含 compose / emphasis / label 覆盖，
-并与 GAP-012 的 L2 语义裁决挂钩。S6a 的三批代码与人审门**不能覆盖它**。
+并与 GAP-012 的结论挂钩（owner 已裁决「L2 取 PS 授予并集」，R12 已实装）。S6a 的三批代码与人审门**不能覆盖它**。
 
 ### 关闭判据
 

@@ -37,6 +37,16 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 
 - **L1 每个视图的读写投影**：PS 消费集 ∩ 授权。读侧和写侧分开投影。来源：父项目 DP 两层计划的 Phase 1–2。
 - **L2 每个实体的聚合（ReadShape）**：由 L1 派生，方向不可逆。字段沿用 sc-mini 命名 `ListKeys / GetKeys / AuthTrimmed`，再加上 `FieldAuthorizations`。来源：DP 计划 Phase 3。
+  - 🔴 **口径裁决（owner，2026-10-12）**：**L2 取「PS 视图授予的并集」（窄）**，不取「输入契约基线」（宽）。
+    核心准则：**BIR 是业务基石，PS 是产品设计；PS 决定页面呈现什么，也就是由需求决定 API 应该返回什么。**
+    权威实现参照 `~/Projects/sc-mini/internal/pass/wire_readshape.go`（*"The sets are unions of what the
+    views declare — a response shape nobody declared is how phantom keys and silent drift get in"*）。
+    实装：`projection.DeriveV2FromPS`（有 PS 时）+ `projection.DeriveV2`（无 PS 时的兜底，对应 sc-mini
+    *"an API surface that outlives its screens keeps its shape"*）。
+  - 🔴 **三类输入（owner 裁决，2026-10-12）**：① PS 声明且配页面；② **PS 声明但无页面（仅 API，
+    预留给第三方）—— 仍走 `DeriveV2FromPS`，L2 仍是窄的**；③ 无 PS 声明 —— 走宽基线兜底。
+    ⚠️ 「预留第三方的 API」**也在 PS 中声明**，不引入受众/可见性概念：
+    **无页面的 API 可对内也可对外，只要鉴权通过即可**（鉴权统一走 `AuthorizationFromCapIR`）。
 - **L3 请求限定**：filter、sort、pagination 的闭集。来源：DP 计划 Phase 4（推迟到 S3c），以及 sc-mini 的 `tir.Source.QueryKeys / FilterKeys / Pagination`。
 - **L4 线缆形状（WireContract）**：method、path、response、stats cells、block 结构。来源：sc-mini `tir/frontend.go` 中的 `WireContract / ViewShape / Source / StatsShape / Cell`。
 - **编译期分两段**：
@@ -47,6 +57,11 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 - **两条硬约束**：
   1. DP 语义只写在 `internal/projection`，lowering 只消费；
   2. L2 是 Wire 读侧的唯一来源，**不移植** sc-mini 的 `internal/pass/wire_readshape.go`。
+     - ⚠️ **限定词（owner 澄清，2026-10-12）**：这条约束说的是**不搬代码**
+       （DP 语义只写在 `internal/projection`），**不是「不采纳其语义」**。
+       该文件已被 owner 指定为 **L2 口径的权威参照**，其规则已实装为
+       `projection.DeriveV2FromPS`（见上方 `:39` 的口径裁决）。
+       ⛔ 读本条时**不得**据此推断「sc-mini 的 L2 语义未被采纳」。
 - **角色语义以父项目为准**：DP 计划的 D2（角色条件可读 → 编译期不裁，由运行时 SRA 按主体过滤）比 sc-mini 的静态 `write_only/sensitive` 裁剪更完整。
 - **分析轨**独立声明消费集合，共用授权分拣规则，不复用 PS 的消费结果作为查询上限。catalog 和查询字段由业务可查询契约与当前主体授权相交；未显示在页面上的合法字段仍可查询，sensitive/write_only 和越权字段拒绝。运行时行级授权同时作用于聚合输入。
 
@@ -124,6 +139,15 @@ DP 回答：页面要呈现什么数据，编译器就编出供给它的 API；�
 ## §8 Presentation 与 Interaction Pattern
 
 - 视图种类扩为 `list|form|detail|dashboard`，加上 `mode: create|edit`。这会推翻 DP 计划 F5/F6 的前提，所以放在 S3 做，届时 L2 的 GetKeys 与 ListKeys 正式分开。
+  - ⚠️ **进度修正（2026-10-12）**：**S3 早已交付，但本项尚未落地** ——
+    - `kind` 当前仍只有 `list|form`（`schemas/presentation.spec.schema.yaml:45`），
+      **`detail` 与 `dashboard` 尚未纳入**
+    - `mode: create|edit` 的载体 `tir2.Page.Mode` **已存在**（`internal/tir2/frontend.go:27`，
+      注释 "Not emitted yet"），**缺的是生产者**（需 PS schema 先有该字段）
+    - ⚠️ **「GetKeys 与 ListKeys 正式分开」仍未实现** ——
+      `internal/projection/psdriven_test.go` 已把该不变量收窄为 v1 路径的适用范围，
+      但 v2 尚未真正分开两套键集
+    ⇒ 本项**不是「已做」也不是「未规划」，而是「计划覆盖了、实现未跟上」**
 - **跨槽关系分三类**（用户已采纳，需要修订 `PARENT/theory/INTERACTION.md` §2.3 和 §9）：
   - **规则绑定类**：`conditional-reveal / enable-disable / read-only / conditional-required / range-gating`。
     - 需要服务端执行的形态，必须写 `binding: <BIR constraint>`，PS 里不写条件。
