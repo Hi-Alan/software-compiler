@@ -32,11 +32,42 @@ targets:
   # T1 section (the Go toolchain: build, vet, migrations, and the
   # unsupported-capability declaration check) and locks the same once ABI.
   #
-  # `scenarios: false` is a registered gap, not a quiet omission: the sample's
-  # metrics.yaml and export.yaml seed their rows with `php artisan tinker`, and
-  # the runner executes a scenario's prepare steps through the *current*
-  # target's runtime — so those two cannot run against a gin artifact until
-  # the runner can filter a prepare step by target (S7c report, pending).
+  # `scenarios: false` is a registered gap, not a quiet omission, and it is
+  # registered twice over: this comment says why, and gap.md (GAP-008) carries
+  # the live entry. Two independent causes, either of which alone keeps the T2
+  # block from running — fixing one does not unblock this entry.
+  #
+  #   a. The reset deletes the file the running service is holding open.
+  #      `reset:` below is `rm -f app.db`, but the service opened that path
+  #      once at startup through `sql.Open` + `SetMaxOpenConns(1)`
+  #      (skeleton/scc/db.go), so `rm` only unlinks the directory entry: the
+  #      live process keeps reading and writing the old inode, and every
+  #      scenario after the first asserts against the first scenario's rows.
+  #      The two laravel pairs are immune because their reset is
+  #      `php artisan migrate:fresh` — it rebuilds the schema inside the same
+  #      inode the service already has open.
+  #   b. Two of the four scenarios have no gin spelling of their seed step.
+  #      `metrics.yaml` and `export.yaml` plant rows through
+  #      `php artisan tinker`, and gin needs a Go/sqlite3 seeder. The `targets:`
+  #      step filter can only *skip* a step some target declared; it cannot
+  #      invent a seed step that no target declares yet.
+  #
+  # What unseals this entry, in order:
+  #   1. give gin a reset that a running process actually observes (restart the
+  #      service, truncate in place, or stop holding the deleted inode) — the
+  #      three options are analysed, with evidence and risk, in
+  #      reports/S3d-gin-t2.md;
+  #   2. declare a gin seeding step for `metrics.yaml` / `export.yaml`, so those
+  #      two scenarios have a spelling on this target instead of being skipped;
+  #   3. only then flip `scenarios: true`. Flipping it before step 1 and 2
+  #      turns this entry into required-skipped — a red that cannot go green,
+  #      which is why the flip is deliberately not done here.
+  #
+  # `required: true` below is honest about the entry's importance and is NOT a
+  # claim that its T2 ran: with `scenarios: false` the whole T2 block is skipped
+  # at targetlayer.go's `if entry.Scenarios`, so this entry contributes neither
+  # a pass nor a skip to the T2 tally. The number looks clean; the behavioural
+  # coverage is zero.
   - id: crm-gin
     sample: examples/crm
     backend: gin

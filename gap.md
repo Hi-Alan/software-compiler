@@ -544,3 +544,121 @@ schema 的 `required` 亦含 `numeric`（`schemas/target.manifest.schema.yaml`�
 `internal/render/pipeline/numeric_rounding_test.go` 的红/绿双向做法）。
 
 **不因「看起来该有」而提前实现**——那会造出第五例「声明了无消费方」。
+
+---
+
+## GAP-008：`crm-gin` 的 T2 完全不执行，而该条目声明 `required: true`
+
+- **状态**：open（**已登记，不阻断 S3d**；见下方「裁决点 4 的归类」与「不修的后果」）
+- **登记日期**：2026-10-11
+- **来源**：`docs/planning/integrate-sc-mini/PROGRESS.md` §16.3 新发现的第五个裁决点
+- **性质**：**闸门绿而空**（第三例同型）。前两例：S3D-PROGRESS §4.2 的 cap 分区盲区、§8.6 的 terminal 盲区。
+- **对应材料**：`conformance/targets.yaml` 的 `crm-gin` 注释（三条 reset 修法对照见
+  [`reports/S3d-gin-t2.md`](docs/planning/integrate-sc-mini/reports/S3d-gin-t2.md)）
+
+### 事实
+
+`conformance/targets.yaml` 的 `crm-gin` 条目同时声明 `scenarios: false` 与 `required: true`。
+`internal/conformance/targetlayer.go:180` 是 `if entry.Scenarios { runEntryScenarios(...) }`
+⇒ **`scenarios: false` 时整个 T2 块不执行**，既不 `recordPass` 也不 `recordSkip`
+⇒ `targets.x6` 的 T2 计数里 gin **一项都不占**：数字漂亮，行为层覆盖为零。
+
+任务书 `tasks/S3d-pipeline-cutover.md:19` 要求「T12a 的 T1/T2 在 laravel/vue-tdesign、
+laravel-cap/vue-cap 两组产物上全部实际执行……必需项 skipped 为零」，而 gin 是**第四套 target**
+（S7c 新增的第二后端，`templates/gin.v2`）—— 该要求按字面只点名两组产物，gin 是第四套，
+**这正是它能一直挂在字面之外的原因**。
+
+T2 跑不起来有**两个互相独立**的原因，修好一个不解除另一个：
+
+| # | 原因 | 证据 |
+|---|---|---|
+| **a** | **reset 删掉的是运行中服务正持有的文件**。`templates/gin.v2/target.v2.yaml:314-316` 声明 `rm -f app.db`；而 `templates/gin.v2/skeleton/scc/db.go:30-35` 用 `sql.Open` + `SetMaxOpenConns(1)` 在启动时打开该路径并**在整个进程生命周期持有连接**，`overlays/main.go.jet:34,47,59` 把它存进进程级 `appDB`。`rm` 只移除目录项，运行中的服务继续读写**旧 inode** ⇒ 第 2 个场景起断言的是第 1 个场景的行。**只有 gin 中招**：两个 laravel target 的 reset 是 `php artisan migrate:fresh`（`laravel.v2/target.v2.yaml:486-487`、`laravel-cap.v2/target.v2.yaml:473-474`），它在**服务已打开的同一个 inode 内部**重建 schema，不换文件 |  |
+| **b** | **造数步骤没有 gin 等价物**。`examples/crm/scenarios/metrics.yaml:20-42` 与 `export.yaml:19-30` 用 `php artisan tinker` 造数，gin 需要 Go/sqlite3 种子程序。`internal/render/v2/target.go:248-268` 的 `RuntimeStep.Targets` 过滤机制（提交 `6786858` + `0b939c7`）**只能按 target 跳过某条已存在的步骤，无法凭空造一条没有任何 target 声明过的步骤** |  |
+
+四个场景里另两个（`crud_flow.yaml`、`smoke.yaml` 派生的冒烟场景）**本身与 target 无关**
+（纯 HTTP，无 prepare 造数），所以 b 只挡住一半；**a 挡住全部**。
+
+### 影响
+
+- **gin 的行为层覆盖为零，而 `targets.x6` 的 T2 数字看不出这一点**——这是本条最坏的地方：
+  它不是红，是**看不见的空**。S3d 切换时若以「T2 全绿、skipped 为零」为依据，
+  会得到一个不成立的等价性结论。
+- **与「第二后端」这一决策的意义相悖**。`targets.yaml:29-33` 自己写着第二后端的意义是
+  「one TIR, one L4 contract, two engines」；而 T2 从不跑，恰恰是「同一契约在第二个引擎上
+  是否真的成立」唯一能回答的检查。
+- **owner 若据此批准 S3d 切换，删除 v1 管线后将失去在 gin 上做行为回归的能力**
+  （删除后连「想补跑」都要先重新引入 v1 才能比对）。
+
+### 何时必须关闭
+
+**S3d 切换动作本体之前**，或与切换同批。最迟不得晚于 S3d 完成——因为 S3d 的删除不可逆，
+删完之后再想验证 gin 的行为等价性，已删的 v1 管线无法作为比对基线
+（`S0-worktree.md` §7 只论证了代码可由 Git 快照恢复，**产物等价性不能在删除后重建**）。
+
+关闭的前置顺序（三步，缺一不可）：
+
+1. 给 gin 一个运行中进程**看得见**的 reset（三条候选修法与风险对照见
+   [`reports/S3d-gin-t2.md`](docs/planning/integrate-sc-mini/reports/S3d-gin-t2.md)）；
+2. 为 `metrics.yaml` / `export.yaml` 声明 gin 的造数步骤（Go 种子程序或 sqlite3 语句），
+   使这两个场景在 gin 上**有拼写**而不是被跳过；
+3. 然后才把 `scenarios: false` 翻成 `true`。
+
+### 为何现在不修
+
+**⛔ 不得先改 `internal/conformance/targetlayer.go` 把这个空洞变成 required skipped。**
+那会让 `targets.x6` 的「必需项 skipped 为零」**立刻变红**，而在 a 修好之前**无法转绿**
+⇒ 制造一条**永久红闸门**。本项目明令忌讳的两种坏闸门（绿而空 / 永久红）它会一次占全。
+
+可见化的写法与时机**由 owner 决定**。本条只提供材料：
+`targets.yaml` 的注释（为什么是 `false`、解封需要什么）与本条登记，加上
+`reports/S3d-gin-t2.md` 的修法对照。
+
+### 不修的后果
+
+- S3d 的 T2 等价性结论对 gin **不成立且不可见**；切换后若 gin 产物有行为回归，无闸门可拦。
+- 与 GAP-002（软删除 trait 缺失）、GAP-006（terminal 只声明不生效）同型：
+  **「声明了 ≠ 产物有了 / 跑了」这一类缺口尚未系统清理**，本条是第三例实证。
+- 每次新增 target 时，这个失败模式会**再复现一次**：新增 target 时把 `scenarios` 留成 `false`
+  是阻力最小的写法，而闸门不会因此报警。
+
+### 裁决点 4 的归类：Z01–Z13 `pattern:*` pending **不阻断 S3d**
+
+同一批次一并登记，避免下批重新讨论：
+
+`internal/compile/capabilities_probe_test.go:37-53` 的 `wantProbePending` 共 **15 项**，
+其中 **11 项是 `pattern:*`**（approval / assignment / attachment / audit-log / ledger /
+notification / permission-propagation / sequence / snapshot / stakeholder / webhook），
+另 4 项是 `dp:l1`、`dp:l4`、`field-security:storage`、`validation:legacy-expressions`。
+
+**归类：Z01–Z13 属「S5b/S6a 承接的新增能力」，按任务书 `S3d-pipeline-cutover.md:31`
+「矩阵 pending 的既有行为阻断切换；S4/S5b/S7 新增能力 pending 不阻断既有能力切换」
+⇒ 不阻断 S3d。**此归类成立**，依据三条：
+
+1. **它们不是 v1 既有行为**。`reports/S3a-5.md:21,34,36` 逐项记载：v1 与 v2 **均无**
+   订阅/接收者解析/投递消费者、无传播规则运行时载体、无传播图环/互斥/动作词汇。
+   「v1 从未实现 ⇒ 切不切都不改变既有行为」——与裁决点 2 的复核结论同型。
+2. **它们被探针锁住，不会静默漂移**。`capabilities_probe_test.go:75-76` 断言 pending
+   **精确等于**那 15 项 ⇒ 任何一项被悄悄实现或悄悄消失，测试即红。
+   「pending 且可见」与 GAP-008 的「pending 且不可见」是相反的两种状态。
+3. **已交付能力的回归仍必须阻断**。同任务书 `:36`「不等待 S4/S5b/T12b 新能力；未交付能力
+   列为 pending，**已交付能力的回归仍阻断**」——S3d 的闸门不为 Z01–Z13 放宽，
+   只是不把它们算作回归。
+
+⚠️ 但请注意 GAP-008 **不属于这一类**：它不是「新增能力尚未实现」，
+而是**已注册条目（`required: true`）的 T2 从未执行**。二者判据不同，不可混为一谈——
+这正是 owner 需要单独拍板的原因。
+
+### 相关
+
+- `conformance/targets.yaml` — `crm-gin` 条目及其解封条件注释
+- `internal/conformance/targetlayer.go:180` — `if entry.Scenarios`，空洞的成因
+- `internal/conformance/targetruntime.go:242-253` — `reset()` 只跑声明的步骤，不重启进程
+- `templates/gin.v2/target.v2.yaml:286-317` — gin 的 runtime 声明（reset 就在 `:314-316`）
+- `templates/gin.v2/skeleton/scc/db.go:30-45` — `sql.Open` + `SetMaxOpenConns(1)`
+- `templates/gin.v2/overlays/main.go.jet:34,47,59` — 进程级 `appDB` 句柄
+- `examples/crm/scenarios/{metrics,export}.yaml` — 用 `php artisan tinker` 造数
+- `internal/render/v2/target.go:248-268` — `RuntimeStep.Targets` 过滤（只能跳过，不能新增）
+- `internal/compile/capabilities_probe_test.go:37-53` — pending 精确集合（裁决点 4 的依据）
+- `docs/planning/integrate-sc-mini/PROGRESS.md` §16.3 / §16.5 — 原始发现与待 owner 拍板项
+- [`reports/S3d-gin-t2.md`](docs/planning/integrate-sc-mini/reports/S3d-gin-t2.md) — 三条 reset 修法对照
+
