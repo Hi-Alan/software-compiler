@@ -473,6 +473,8 @@ entities:
                   scope: all_within_tenant
         source:
             element: Entity.Quote.Field.owner
+        required_owner: true
+        ownership_target: User
       action_contracts:
         - id: quote_to_cash.quote.approve
           name: approve
