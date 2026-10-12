@@ -982,6 +982,8 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+        required_owner: true
+        ownership_target: User
       requests:
         filter_keys:
             - created_at
@@ -1491,4 +1493,3 @@ transitions:
 pending:
     - dp:l1
     - dp:l4
-    - ownership:required-owner-decision

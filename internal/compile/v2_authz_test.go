@@ -134,20 +134,23 @@ func TestV2OwnershipDenyGuardAndPolicy(t *testing.T) {
 	if ep.Permissions == nil {
 		t.Fatalf("endpoint Doc must carry permissions")
 	}
-	// The required_owner / ownership_target assertion is a KNOWN GAP, not a
-	// green expectation: the ownership pattern projects both into its Expand
-	// result, but the pattern merge (internal/pattern/merge.go's Permissions
-	// merge) does not carry them into the merged CapIR — a front-half gap
-	// discovered in this batch (S3-0 §1.3 row 6 recorded only the v1
-	// lower-side drop). Fixing the merge changes the shared CapIR product and
-	// with it the v1 goldens, so it is outside this batch's write scope; the
-	// lowering carries the fields the moment the merge does, and the absence
-	// is explicit pending ("ownership:required-owner-decision") meanwhile.
-	if ep.Permissions.RequiredOwner != nil || ep.Permissions.OwnershipTarget != "" {
-		t.Fatalf("required_owner/ownership_target reached the IR (%v) — the merge gap is fixed; update this test to assert the declared decision (false/Group)", ep.Permissions.RequiredOwner)
+	// The declared ownership decision reaches the IR: the pattern merge
+	// carries required_owner / ownership_target into the merged CapIR and
+	// permissionPolicy projects them. The values are the author's, not a
+	// default — the fixture declares required_owner: false and target: Group,
+	// so a merged "User"/true here would mean the decision was replaced by a
+	// default rather than carried.
+	if ep.Permissions.RequiredOwner == nil {
+		t.Fatalf("the declared required_owner decision must reach the IR, got nil")
 	}
-	if !containsPending(backend.Pending, "ownership:required-owner-decision") {
-		t.Fatalf("the ownership decision absence must be explicit pending, got %v", backend.Pending)
+	if *ep.Permissions.RequiredOwner {
+		t.Errorf("required_owner = true, want the declared false")
+	}
+	if ep.Permissions.OwnershipTarget != "Group" {
+		t.Errorf("ownership_target = %q, want the declared Group", ep.Permissions.OwnershipTarget)
+	}
+	if containsPending(backend.Pending, "ownership:required-owner-decision") {
+		t.Fatalf("a delivered ownership decision must not stay pending, got %v", backend.Pending)
 	}
 	if len(ep.Permissions.Roles) != 2 {
 		t.Errorf("roles = %+v, want two role grants", ep.Permissions.Roles)

@@ -2026,6 +2026,8 @@ endpoints:
                   scope: all_within_tenant
                 - action: update
                   scope: all_within_tenant
+        required_owner: true
+        ownership_target: User
       requests:
         filter_keys:
             - created_at
@@ -2263,6 +2265,8 @@ endpoints:
                       scope: all_within_tenant
                     - action: ship
                       scope: all_within_tenant
+            required_owner: true
+            ownership_target: User
           action: ship_from_order
           target_entity: DeliveryOrder
           target_table: delivery_orders
@@ -2435,6 +2439,8 @@ endpoints:
               actions:
                 - action: read
                   scope: all_within_tenant
+        required_owner: true
+        ownership_target: User
       requests:
         filter_keys:
             - created_at
@@ -2762,6 +2768,8 @@ endpoints:
                   scope: all_within_tenant
                 - action: ship
                   scope: all_within_tenant
+        required_owner: true
+        ownership_target: User
       requests:
         filter_keys:
             - carrier
@@ -3064,6 +3072,8 @@ endpoints:
                   scope: all_within_tenant
                 - action: read
                   scope: all_within_tenant
+        required_owner: true
+        ownership_target: User
       requests:
         filter_keys:
             - amount_cents
@@ -3627,4 +3637,3 @@ transitions:
 pending:
     - dp:l1
     - dp:l4
-    - ownership:required-owner-decision

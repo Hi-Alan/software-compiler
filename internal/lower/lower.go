@@ -323,17 +323,12 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 		}
 	}
 	// The ownership decision (required_owner / ownership_target) is declared
-	// by the ownership pattern and projected into its Expand result, but the
-	// pattern merge (internal/pattern/merge.go's Permissions merge) does not
-	// carry the two fields across — a front-half gap discovered in this batch
-	// (S3-0 §1.3 row 6 recorded only the v1 lower-side drop). The lowering's
-	// policy carrier is ready for them; until the merge carries them they
-	// would be silently absent, so their presence is explicit pending. The
-	// fix itself is outside this batch's write scope (it changes the shared
-	// CapIR product, hence the v1 goldens).
-	if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" {
-		l.pend["ownership:required-owner-decision"] = true
-	}
+	// by the ownership pattern, carried across the pattern merge
+	// (internal/pattern/merge.go's Permissions merge, inside the
+	// OwnershipField block) and projected by permissionPolicy. It is no
+	// longer an explicit pending: the absence that used to be reported here
+	// is gone, and rbac-only policies still omit the decision rather than
+	// borrowing a default, which is a specified projection and not a gap.
 	// multi-company's cross_partition axis: none is the only value with
 	// specified semantics (partition injection + read scoping); read_all /
 	// declared_pairs are declared-but-unspecified and must not silently lower

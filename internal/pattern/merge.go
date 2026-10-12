@@ -213,6 +213,34 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 			}
 			dst.OwnershipField = src.Permissions.OwnershipField
 			dst.OwnershipActions = appendUnique(dst.OwnershipActions, src.Permissions.OwnershipActions...)
+			// The ownership decision (required_owner / ownership_target) rides
+			// the same block as the field itself: only a pattern that declares
+			// an ownership field declares a decision, so an rbac-only policy
+			// never borrows a default target (internal/lower/endpoint.go
+			// permissionPolicy keys its projection off a non-empty target for
+			// exactly that reason).
+			//
+			// Fail-closed, not last-write-wins: two ownership patterns that
+			// decide differently are a real authorial contradiction and must
+			// surface as PAT-CONFLICT-001 rather than silently resolve. A
+			// non-empty dst.OwnershipTarget is the "a decision already landed"
+			// sentinel — the zero value of both fields is ambiguous (RequiredOwner
+			// is a bool whose false is a legitimate author decision), so it
+			// cannot stand in for "unset".
+			if src.Permissions.OwnershipTarget != "" {
+				if dst.OwnershipTarget != "" {
+					if dst.OwnershipTarget != src.Permissions.OwnershipTarget {
+						return m.conflict(origin, "permissions.ownership_target", dst.OwnershipTarget,
+							src.Permissions.OwnershipTarget, "ownership")
+					}
+					if dst.RequiredOwner != src.Permissions.RequiredOwner {
+						return m.conflict(origin, "permissions.required_owner", dst.RequiredOwner,
+							src.Permissions.RequiredOwner, "ownership")
+					}
+				}
+				dst.OwnershipTarget = src.Permissions.OwnershipTarget
+				dst.RequiredOwner = src.Permissions.RequiredOwner
+			}
 		}
 		for _, incoming := range src.Permissions.Roles {
 			for _, current := range dst.Roles {

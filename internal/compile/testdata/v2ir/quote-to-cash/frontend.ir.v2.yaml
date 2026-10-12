@@ -657,6 +657,5 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ownership:required-owner-decision
     - ps:interaction
     - ps:overlay

@@ -571,6 +571,8 @@ pages:
                       scope: all_within_tenant
                     - action: ship
                       scope: all_within_tenant
+            required_owner: true
+            ownership_target: User
           action: ship_from_order
           target_entity: DeliveryOrder
           target_table: delivery_orders
@@ -688,6 +690,8 @@ pages:
                       scope: all_within_tenant
                     - action: ship
                       scope: all_within_tenant
+            required_owner: true
+            ownership_target: User
           action: ship_from_order
           target_entity: DeliveryOrder
           target_table: delivery_orders
@@ -1271,6 +1275,5 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ownership:required-owner-decision
     - ps:interaction
     - ps:overlay

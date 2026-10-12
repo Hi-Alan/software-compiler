@@ -494,6 +494,8 @@ pages:
                       scope: all_within_tenant
                     - action: update
                       scope: all_within_tenant
+            required_owner: true
+            ownership_target: User
           action: convert
           target_entity: SalesOrder
           target_table: sales_orders
@@ -595,6 +597,8 @@ pages:
                       scope: all_within_tenant
                     - action: update
                       scope: all_within_tenant
+            required_owner: true
+            ownership_target: User
           action: convert
           target_entity: SalesOrder
           target_table: sales_orders
@@ -1282,7 +1286,6 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ownership:required-owner-decision
     - pattern:approval
     - pattern:audit-log
     - ps:interaction
