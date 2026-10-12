@@ -34,6 +34,22 @@ import (
 
 const probeSample = "testdata/v2capabilities"
 
+// wantProbePending is the BACKEND pending list, asserted as an exact set.
+//
+// ⚠️ It is deliberately unaffected by the Presentation-Spec entries
+// (`ps:compose` / `ps:emphasis` / `ps:blocks` / `ps:form-order` / `ps:label` /
+// `ps:interaction` / `ps:overlay`, added by the presentation.x6 gamma batch).
+// Those are registered on `Frontend.Pending` only — internal/lower appends
+// them after the split, never through l.pend — so the backend list below is
+// unchanged. This is the intended asymmetry, not an oversight: nothing in the
+// backend lowering consumes a Presentation Spec, so a `ps:` entry on the
+// backend would be a false pending against the half that never carried the
+// capability. TestV2IRGolden and TestV2ConformanceSamplesDeclarePending assert
+// both halves (frontend must carry them, backend must not).
+//
+// The exact-set assertion below is what makes that asymmetry load-bearing: a
+// future batch that wrongly moves a `ps:` entry onto the backend turns THIS
+// test red, which is the intended alarm.
 var wantProbePending = []string{
 	"dp:l1",
 	"dp:l4",

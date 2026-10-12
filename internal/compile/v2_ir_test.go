@@ -80,13 +80,36 @@ func TestV2IRGolden(t *testing.T) {
 			}
 
 			// Explicit pending, locked outside the YAML so the contract is
-			// visible in the test itself: the DP stages and the PS overlays
+			// visible in the test itself: the DP stages and the PS capabilities
 			// that are not wired into v2 yet. dp:l2/dp:l3 are consumed since
 			// S3c (the DP derives before Lower and the lowering joins it);
 			// dp:l1 and dp:l4 remain pending.
-			for _, pending := range []string{"dp:l1", "dp:l4", "ps:overlay", "ps:interaction"} {
+			//
+			// The ps: list is per-capability, not one umbrella entry, because
+			// the capabilities need different fixes and a single `ps:` entry
+			// would let a batch close one and leave the rest silently
+			// unwired. Measured against a PS-bearing input
+			// (conformance/extensions/presentation.x6/input), each name below
+			// is a PS semantic the v2 frontend IR demonstrably does not carry.
+			for _, pending := range []string{
+				"dp:l1", "dp:l4",
+				"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
+				"ps:interaction", "ps:label", "ps:overlay",
+			} {
 				if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
 					t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
+				}
+			}
+			// The PS gaps are frontend-side: the backend IR must not claim
+			// them, because nothing in the backend lowering consumes a
+			// Presentation Spec and an entry there would be a false pending
+			// (a capability registered against the half that never had it).
+			for _, pending := range []string{
+				"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
+				"ps:interaction", "ps:label", "ps:overlay",
+			} {
+				if strings.Contains(first["backend.ir.v2.yaml"], "- "+pending) {
+					t.Fatalf("backend v2 IR for %s must not declare the frontend-side pending %q", name, pending)
 				}
 			}
 		})

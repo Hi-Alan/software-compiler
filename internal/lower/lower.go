@@ -168,7 +168,48 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// The PS overlay stages are frontend-side pending: the v2 pipeline does
 	// not consume the Presentation Spec yet, and no v1-equivalent frontend
 	// fact that depends on it is claimed.
-	frontend.Pending = append(frontend.Pending, "ps:overlay", "ps:interaction")
+	//
+	// The list is per-capability rather than one `ps:` entry because the
+	// capabilities do not share a fix. Each name below was measured against a
+	// PS-bearing input (conformance/extensions/presentation.x6/input, whose
+	// spec declares a compose column, two emphasis overrides, a form group and
+	// a form field order) compiled through the v2 pipeline; the value in
+	// brackets is what the v2 frontend IR actually carries for that fact:
+	//
+	//   ps:compose      — no compose column reaches the IR. tir2.PageCol
+	//                     (internal/tir2/frontend.go) has Name/Label/Type and
+	//                     no Format/Parts/CellExpr, so there is no carrier.
+	//   ps:emphasis     — no emphasis reaches the IR; tir2.PageCol has no
+	//                     Emphasis field.
+	//   ps:label        — PageCol.Label EXISTS but is filled from the BIR
+	//                     label; the PS override path is absent, so a PS that
+	//                     renames a column is silently ignored.
+	//   ps:form-order   — Page.Fields IS an ordered slice, so the carrier is
+	//                     there, but nothing reorders it; the PS order is
+	//                     dropped.
+	//   ps:blocks       — tir2.Page has no Blocks field at all.
+	//   ps:overlay      — the pre-existing registration, kept.
+	//   ps:interaction  — the pre-existing registration, kept.
+	//
+	// ⚠️ None of these may be dropped from this list to make a golden match.
+	// They are the only machine-readable statement that the PS projection is
+	// unwired; removing one turns a registered gap into a silent absence,
+	// which is the failure this project's closed-set tests exist to prevent.
+	//
+	// ⚠️ The backend IR must NOT carry these: they are frontend-side, and
+	// internal/conformance/v2_conformance_golden_test.go asserts their absence
+	// there. The backend's PS-shaped gap (the L2 read shape is the input
+	// contract baseline, not the PS-granted union) is a Data Projection
+	// semantic and is registered in gap.md, not here.
+	frontend.Pending = append(frontend.Pending,
+		"ps:blocks",
+		"ps:compose",
+		"ps:emphasis",
+		"ps:form-order",
+		"ps:interaction",
+		"ps:label",
+		"ps:overlay",
+	)
 	sort.Strings(frontend.Pending)
 
 	return backend, frontend, nil

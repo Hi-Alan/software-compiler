@@ -162,21 +162,33 @@ func TestV2ConformanceSampleGoldens(t *testing.T) {
 // TestV2ConformanceSamplesDeclarePending is the explicit-pending half of the
 // golden contract, asserted on all three samples rather than per-sample: an
 // unimplemented capability must never be able to masquerade as a lowered one
-// by simply vanishing from the artifact. These four entries are the DP stages
-// and PS overlays not wired into v2 yet (dp:l2 / dp:l3 have been consumed
+// by simply vanishing from the artifact. These entries are the DP stages and
+// the PS capabilities not wired into v2 yet (dp:l2 / dp:l3 have been consumed
 // since S3c).
+//
+// The ps: entries are per-capability rather than one umbrella entry. The
+// distinction is load-bearing: `ps:compose` (no carrier in tir2.PageCol),
+// `ps:emphasis` (same), `ps:blocks` (no carrier in tir2.Page) and
+// `ps:form-order` / `ps:label` (carrier exists, projection absent) need
+// different fixes, and a single entry would let a batch close one while the
+// rest stayed silently unwired. Each is measured against a PS-bearing input —
+// see reports/R11-presentation-gamma.md §1 for the per-capability evidence.
 func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
+	psPending := []string{
+		"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
+		"ps:interaction", "ps:label", "ps:overlay",
+	}
 	for _, sample := range r9b1Samples {
 		sample := sample
 		t.Run(sample.golden, func(t *testing.T) {
 			_, backend, frontend := r9b1Compile(t, sample)
-			for _, pending := range []string{"dp:l1", "dp:l4", "ps:overlay", "ps:interaction"} {
+			for _, pending := range append([]string{"dp:l1", "dp:l4"}, psPending...) {
 				if !r9b1Contains(frontend.Pending, pending) {
 					t.Errorf("frontend v2 IR for %s must declare pending %q; got %v",
 						sample.suite, pending, frontend.Pending)
 				}
 			}
-			// The backend carries the DP stages only; the PS overlays are
+			// The backend carries the DP stages only; the PS capabilities are
 			// frontend-side and must not be invented here.
 			for _, pending := range []string{"dp:l1", "dp:l4"} {
 				if !r9b1Contains(backend.Pending, pending) {
@@ -184,7 +196,7 @@ func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 						sample.suite, pending, backend.Pending)
 				}
 			}
-			for _, pending := range []string{"ps:overlay", "ps:interaction"} {
+			for _, pending := range psPending {
 				if r9b1Contains(backend.Pending, pending) {
 					t.Errorf("backend v2 IR for %s must not declare the frontend-side pending %q; got %v",
 						sample.suite, pending, backend.Pending)

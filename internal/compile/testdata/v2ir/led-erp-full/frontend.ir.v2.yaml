@@ -1275,5 +1275,10 @@ apis:
 pending:
     - dp:l1
     - dp:l4
+    - ps:blocks
+    - ps:compose
+    - ps:emphasis
+    - ps:form-order
     - ps:interaction
+    - ps:label
     - ps:overlay
