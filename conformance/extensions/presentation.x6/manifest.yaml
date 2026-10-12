@@ -6,6 +6,21 @@ status: executable
 profile: schemas/presentation.spec.schema.yaml
 manifest: manifest.yaml
 
+# Every negative_patch / positive_patch case below declares `pipeline: v1`
+# explicitly. The Presentation Spec is a v1 surface: compile.go reaches
+# presentation.Project and deriveProjection only from runPasses, which runV2
+# does not call, and internal/lower registers `ps:overlay` / `ps:interaction`
+# as pending. A case that left `pipeline` unset therefore stopped asserting
+# anything about PS the moment the library default became v2 — the compile
+# simply succeeded, so an `expect_no_publish: true` case passed vacuously and
+# a `expect_codes` case failed for want of a diagnostic v2 never produces.
+# Pinning v1 states what these cases actually test.
+#
+# The `generated_target` cases are NOT pinned: the runner asserts them against
+# goldens it compiles itself, not through this manifest's pipeline field, so
+# they never consumed the implicit default. Measured: pinning all 16 and
+# pinning only these 10 both turn TestPresentationExtensionSuite green, so the
+# 6 unpinned entries are left alone rather than restated.
 tests:
   - id: presentation.compose_column
     type: generated_target
@@ -47,6 +62,7 @@ tests:
       physical table DDL; the generated API shape is narrowed accordingly.
   - id: data_projection.pres_proj_001
     type: negative_patch
+    pipeline: v1
     status: pass
     description: >
       A PS view requesting a field-security-restricted field (ssn) fails with
@@ -76,6 +92,7 @@ tests:
   # case above while losing authorized readers' access.
   - id: data_projection.d2_role_intersection_keeps_field
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       Matrix row 1. readable_by names a role the entity's rbac table declares, so
@@ -114,6 +131,7 @@ tests:
 
   - id: data_projection.d2_unknown_role_cropped
     type: negative_patch
+    pipeline: v1
     status: pass
     description: >
       Matrix row 2. readable_by names a role the rbac table does not declare, so
@@ -149,6 +167,7 @@ tests:
 
   - id: data_projection.d2_writable_only_not_restricted
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       Matrix row 3. A field carrying only writable_by is not restricted, so it is
@@ -178,6 +197,7 @@ tests:
 
   - id: data_projection.d2_org_scope_leaves_field_cropping_alone
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       Matrix row 4. A record-level org-scope grant constrains rows, not columns,
@@ -225,6 +245,7 @@ tests:
   # surviving columns are there" is also true of one that never cropped.
   - id: data_projection.p3_cropped_field_absent_from_page_surface
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       S1-P3, the front-end half. A statically cropped field is in no response,
@@ -261,6 +282,7 @@ tests:
 
   - id: data_projection.p3_runtime_filtered_field_stays_on_page
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       S1-P3, the counterpart that stops the fix from over-reaching. A field some
@@ -290,6 +312,7 @@ tests:
 
   - id: data_projection.p3_l2_read_keys_and_view_modes
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       S1-P3, the L2 aggregate. list_keys and get_keys must both carry the
@@ -325,6 +348,7 @@ tests:
 
   - id: data_projection.write_path_rejects_cropped_field
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       The write half of authorization. The base entity declares field-security on
@@ -359,6 +383,7 @@ tests:
 
   - id: data_projection.write_path_keeps_authorized_field_writable
     type: positive_patch
+    pipeline: v1
     status: pass
     description: >
       The counterpart that stops the fix from over-reaching. Here readable_by

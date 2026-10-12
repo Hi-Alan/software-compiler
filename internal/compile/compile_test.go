@@ -57,6 +57,7 @@ func TestLowerQuoteToCashGolden(t *testing.T) {
 
 func TestCompileRejectsUnknownBackend(t *testing.T) {
 	_, err := compile.Run(compile.Options{
+		Pipeline:      compile.PipelineV1,
 		InputDir:      "../../examples/crm",
 		OutputDir:     t.TempDir(),
 		TemplatesDir:  "../../templates",
@@ -160,6 +161,7 @@ func TestCompilePipelineFlag(t *testing.T) {
 func TestCompileRendersFiles(t *testing.T) {
 	out := t.TempDir()
 	_, err := compile.Run(compile.Options{
+		Pipeline:       compile.PipelineV1,
 		InputDir:       "../../examples/crm",
 		OutputDir:      out,
 		TemplatesDir:   "../../templates",
@@ -309,6 +311,7 @@ func TestCompileRendersFiles(t *testing.T) {
 func TestQuoteToCashDiagnosticsGolden(t *testing.T) {
 	out := t.TempDir()
 	result, err := compile.Run(compile.Options{
+		Pipeline:       compile.PipelineV1,
 		InputDir:       "../../conformance/level-1/quote-to-cash/input",
 		OutputDir:      out,
 		TemplatesDir:   "../../templates",

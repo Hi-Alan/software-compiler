@@ -104,9 +104,19 @@ func probeInput(t *testing.T) string {
 }
 
 // compileTo runs one compile with the repository's four real targets.
+//
+// PipelineV1 is explicit and load-bearing: the once/manifest lifecycle these
+// tests exercise is declared in the **v1** overlay registry
+// (templates/<target>/overlays/registry.yaml, top-level `once:` list of literal
+// output paths). The v2 registry is a different file with a different format
+// (templates/*.v2/..., where `once:` is a per-overlay boolean and the output
+// path is derived from the target's paths table), so leaving Pipeline unset —
+// which now means v2 — would point these tests at a registry they do not
+// declare anything in.
 func compileTo(t *testing.T, templatesDir, inputDir, outputDir string) {
 	t.Helper()
 	if _, err := compile.Run(compile.Options{
+		Pipeline: compile.PipelineV1,
 		InputDir: inputDir, OutputDir: outputDir,
 		TemplatesDir: templatesDir, BackendTarget: "laravel", FrontendTarget: "vue-tdesign",
 	}); err != nil {
@@ -401,6 +411,19 @@ func equalTrees(a, b map[string][]byte) bool {
 // the paths that would let a target reach outside the tree the manifest
 // describes — a path carried over from outside would never be cleared, because
 // the publish step only trusts what the manifest lists.
+//
+// PipelineV1 is explicit because the `once` declaration being validated is a
+// **v1 registry format**: a free-form list of literal output paths at the top
+// level of templates/<target>/overlays/registry.yaml. That is the only place
+// an author can write an escaping literal, which is why only v1 can produce
+// these four rejections. The v2 registry (templates/*.v2/overlays/registry.yaml)
+// carries no literal path at all — `once` is a per-overlay boolean and the
+// output path is expanded from the target's closed `paths` slot table in
+// target.v2.yaml — so under v2 the four negative cases below pass vacuously
+// rather than being enforced. That is a format difference, not a v2 leniency:
+// there is no v2 input that `/etc/passwd` could be smuggled through. The v1
+// validation this test pins is therefore the load-bearing guard for the format
+// that accepts literal paths.
 func TestOnceDeclarationValidation(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -440,6 +463,7 @@ func TestOnceDeclarationValidation(t *testing.T) {
 
 			outputDir := filepath.Join(t.TempDir(), "output")
 			_, compileErr := compile.Run(compile.Options{
+				Pipeline: compile.PipelineV1,
 				InputDir: probeInput(t), OutputDir: outputDir,
 				TemplatesDir: templatesDir, BackendTarget: "laravel", FrontendTarget: "vue-tdesign",
 			})
