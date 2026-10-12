@@ -1324,3 +1324,109 @@ Q4 基于事实的建议，**若事实不足则如实说不足并列出需 owner
 `PROGRESS.md:1-982` 与 `:1420-末尾` 未读；6 份大文件只做定向 Grep。
 但已用全目录 `L2|窄|宽|基线|授予并集` 交叉扫，**未发现早于 §28 的宽基线论证**
 ⇒ 遗漏风险低但非零。
+
+---
+
+## 33. 🔴 R13 API 来源分析：**owner 问二的前提不成立 —— 两类 API 都不存在**（2026-10-12 06:2x）
+
+> 报告 `reports/R13-api-origin-analysis.md`（基线 SHA `a2cc974`，隔离实验已清理）。
+> **lead 已独立复核全部核心论断，发现 1 处 agent 误判并修正（见 §33.5）。**
+
+### 33.1 核心结论：**代码里没有「第三方 API」这个类别**
+
+agent 双路复验（lead 已复核其方法有效性）：搜 `third-party` / `external system` /
+`public API` / `openapi` / `integration endpoint` / `consumer-facing` ⇒ **全部 0 命中**；
+对照搜 `webhook` 得 **57 命中** ⇒ **证明 grep 有效**（非工具故障）。
+
+`tir2.Endpoint`（`internal/tir2/endpoint.go:5-109`）**无任何受众/可见性字段**
+⇒ **IR 层根本没有「这个 API 给谁用」的概念**。
+
+### 33.2 最强实证：`sync_erp_order` 不产生路由
+
+`conformance/extensions/service.x6` 有一个名为「同步 ERP 订单」的 Declared Service，
+名字听起来正是「预留给第三方系统的 API」。但 `internal/tir2/service.go:24-27`（lead 已读原文）：
+
+> *"the backend lowering **generates no route, no endpoint, and no caller for a service**
+> (L4 does not route services — RFC-0019 §6). The contract and the once implementation
+> are the only products."*
+
+⇒ **实测产物里零路由。** 它只产出「契约 + 一次性实现」，不产出 API。
+
+⚠️ **`webhook`** 是唯一带 third-party 字样的 pattern，但它是**出站**且写入
+`WebhookEndpoints`（**不是 `Endpoints`**），止步于 CapIR ⇒ **从不生成入站路由**。
+
+⚠️ 「Integration Contract」概念**只存在于** `theory/DATA-PROJECTION.md:198-229`，
+**无任何代码读取**。
+
+### 33.3 端点的真实来源：**CapIR 能力，与 PS 无关**（lead 已从代码链路核实）
+
+```
+lower.go:152   backend.Endpoints = append(backend.Endpoints, endpoints...)
+lower.go:141   endpoints, err := l.lowerEndpoint(ec, in, authz)
+endpoint.go:25 func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities,
+                                                 in *capir.EntityInput,
+                                                 authz *entityAuthz) ([]tir2.Endpoint, error)
+```
+
+⚠️ **`lowerEndpoint` 的参数里没有 PS** ⇒ 端点**纯由 CapIR 能力派生**。
+⇒ **依赖方向与 lead 此前的心智模型相反**：不是「PS 派生页面」，而是
+**「端点动作派生页面」**（页面列来自 BIR / PS，但端点本身来自 CapIR）。
+
+### 33.4 实测：删掉 PS 后端点**一个都不少**（agent 在 `/tmp/api-origin` @ `a2cc974` 实跑，lead 已复核方法）
+
+| 观察 | 结果 |
+|---|---|
+| 删 PS 前后 `examples/crm` 端点计数 | **均 3**，页面**均 9** |
+| `endpoints:` 段 | **254 行字节完全一致** |
+| `frontend.ir` | 同 md5 |
+| `backend.ir` | md5 不同，diff **46 行全是 `read_shape` 字段顺序变化，集合相同** |
+| `quote-to-cash`（无 PS） | 7 端点，`capability.ir` 显示 patterns **全为 crud**，形态与 crm **完全同构** |
+
+⇒ **删 PS 不删端点、不删动作，只改字段顺序。**
+
+### 33.5 ⚠️ lead 修正 agent 的一处误判
+
+agent 称「attachment pattern 产出 3 个端点却零页面，且确实渲染成真实 Laravel 路由」。
+⚠️ **lead 复核不成立**：
+- v2 侧 `internal/lower/lower.go:510-513` 明写 attachment 是
+  **`pattern:attachment` pending**，*"no file behavior exists"* ⇒ **不产出端点**
+- v1 侧 `internal/pass/` 中 grep `Attachment` 与 `endpoint|route` **零命中** ⇒ **也不产出端点**
+
+⇒ **该「attachment 产出 3 个端点」的论断无代码支撑**，很可能是把 v1 侧的某个测试 fixture
+误当成产物。**连同它附带的 Q-d「路由渲染异常」一并撤回，不作为 owner 决策依据。**
+⚠️ 这是本项目纪律「**断言里提到某对象先确认它存在**」的又一实例。
+
+### 33.6 ⚠️ owner 问二的前提需要修正
+
+owner 问：「有些 API 是由于 PS 需求引起的，也有些 API 是预留给第三方系统的，
+**这两者是否都应该保留？处理上有什么区别？**」
+
+**实测结论：这两类目前都不存在。**
+
+| owner 假设 | 实测 |
+|---|---|
+| 「有 API 由 PS 需求引起」 | ⛔ **端点全部来自 CapIR 能力**，`lowerEndpoint` 不吃 PS（§33.3） |
+| 「有 API 预留给第三方系统」 | ⛔ **代码里零痕迹**，且 IR 层无「受众」概念（§33.1）；最像的 `sync_erp_order` 明文不产路由（§33.2） |
+
+⇒ **现无可取舍的对象。** 在下面 Q-a 得到回答前，
+**不建议对任何现有端点做保留/删除决策。**
+
+### 33.7 ⏳ 需 owner 回答的 4 个问题（agent 已列，lead 补充第 1 项为最关键）
+
+| # | 问题 |
+|---|---|
+| **Q-a** | 🔴 **你所说的「预留给第三方系统的 API」，是已存在的哪几条，还是尚未实现的 Integration Contract？** 若指后者，则问题是「要不要实现」而非「要不要保留」 |
+| Q-b | 「API 给谁用」是否需要成为**显式声明**（而非隐含推断）？若需要，IR 需要加受众/可见性字段 |
+| Q-c | 若将来有非 PS 驱动的 API，它的 L2 读形状**由谁声明**？（现在只能落回 `DeriveV2` 的宽基线兜底） |
+| Q-d | 非 PS 的读端点是否**应当退役**？退役判据是什么（无人调用即退役？） |
+
+### 33.8 顺带澄清：当前「两类」的分界其实是有的，只是与 owner 的命名不同
+
+| 实际存在的分类 | 内容 | 位置 |
+|---|---|---|
+| **PS 驱动的读形状** | L2 = PS 授予并集（窄） | `DeriveV2FromPS`（R12 已接线） |
+| **无 PS 的读形状** | L2 = 输入契约基线（宽），对应 sc-mini *"outlives its screens"* 兜底 | `DeriveV2` |
+| **分析轨** | 独立声明消费集合，不复用 PS | `00-decisions.md:51` + `tasks/S7a:20` |
+
+⚠️ **所以 L2 的两分支是「有 PS / 无 PS」，不是「PS 驱动 / 第三方驱动」。**
+⇒ 这个区分**已在代码里成立**，缺的只是「无 PS 的那些端点具体是谁」这一事实性说明。
