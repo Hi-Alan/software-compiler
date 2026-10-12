@@ -82,22 +82,29 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 	validEmphasis := map[string]bool{"": true, "primary": true, "secondary": true, "muted": true, "status": true}
 	for i, view := range spec.Views {
 		loc := fmt.Sprintf("%s.views[%d]", path, i)
-		if view.ID == "" || view.Entity == "" || (view.Kind != "list" && view.Kind != "form") {
-			add("view requires id, entity, and kind list|form", loc)
+		if view.ID == "" || view.Entity == "" || (view.Kind != "list" && view.Kind != "form" && view.Kind != "api") {
+			add("view requires id, entity, and kind list|form|api", loc)
 		}
 		if seen[view.ID] {
 			add(fmt.Sprintf("duplicate presentation view id %q", view.ID), loc+".id")
 		}
 		seen[view.ID] = true
-		if view.Kind == "list" {
+		if view.Kind == "list" || view.Kind == "api" {
 			if len(view.Fields) != 0 {
-				add("list view must not declare fields", loc+".fields")
+				add(view.Kind+" view must not declare fields", loc+".fields")
 			}
 			if len(view.Groups) != 0 {
-				add("list view must not declare groups", loc+".groups")
+				add(view.Kind+" view must not declare groups", loc+".groups")
 			}
 			if len(view.Blocks) != 0 {
-				add("list view must not declare blocks", loc+".blocks")
+				add(view.Kind+" view must not declare blocks", loc+".blocks")
+			}
+			// An api declaration with no columns grants nothing, so it is not a
+			// declaration at all — it reads as an API surface and then silently
+			// contributes no keys. Rejecting it here keeps "declared ⇒ counts"
+			// true rather than leaving a no-op declaration looking like a grant.
+			if view.Kind == "api" && len(view.Columns) == 0 {
+				add("api view must declare at least one column (the granted field set)", loc+".columns")
 			}
 		}
 		if view.Kind == "form" {
@@ -330,6 +337,15 @@ func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
 		}
 	}
 	for _, view := range spec.Views {
+		// An api declaration is not a page: there is no page to project onto
+		// and no page surface to validate its fields against. Its fields are
+		// checked against the ENTITY's declared fields by the DP pass
+		// (PRES-PROJ-002), which is the right source — checking them against
+		// the generated page columns here would make a legal API grant an
+		// error merely because no screen happens to show the field.
+		if view.Kind == "api" {
+			continue
+		}
 		fields, ok := known[view.Entity]
 		if !ok || !pageKinds[view.Entity][view.Kind] {
 			diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation view %q references unknown %s view for entity %q", view.ID, view.Kind, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})

@@ -21,8 +21,28 @@ import (
 // wire_readshape.go), which states them as unions of what views declare:
 //
 //	ListKeys = every list view's granted consumption ∪ the lookup keys other
-//	           entities' forms read off this catalogue's list endpoint
-//	GetKeys  = every form view's granted consumption
+//	           entities' forms read off this catalogue's list endpoint ∪ every
+//	           api declaration's granted consumption
+//	GetKeys  = every form view's granted consumption ∪ every api declaration's
+//	           granted consumption
+//
+// The third kind (`api`) is a declared API surface with no page: the owner's
+// ruling is that an API reserved for a third party is declared in the PS as a
+// field grant only, and that such a declaration counts toward L2 rather than
+// being retired for lack of a caller. Two properties of that ruling are worth
+// stating because they are what keep it from becoming an audience concept:
+//
+//   - There is no audience/visibility marker anywhere on the declaration.
+//     Internal-vs-external is deployment configuration, not an artifact fact;
+//     an api surface serves whoever authenticates against it, through the same
+//     AuthorizationFromCapIR bridge every other declaration uses.
+//   - It grants into BOTH read contracts, so an entity whose only declaration
+//     is an api one still gets a NARROW L2 rather than the no-consumer wide
+//     baseline. "Declared ⇒ counts" would be false if one of the two sets fell
+//     back to baseline while the declaration sat unread.
+//
+// Pages are unaffected: pages are derived from CapIR/Pattern, never from this
+// spec, so an api declaration derives none and needs no page linkage.
 //
 // Two rules in sc-mini that this file does NOT reproduce, both because the
 // carrier does not exist on our side — recorded here rather than left implicit,
@@ -31,10 +51,10 @@ import (
 //
 //   - sc-mini counts only mode=edit forms as consumers of the entity read (a
 //     create form writes, it does not prefill). Our PS declares no form mode
-//     (schemas/presentation.spec.schema.yaml: `kind` is [list, form], no
-//     `mode`), so every form view is treated as a consumer. When `mode` is
-//     added to the PS schema this must become a mode test, or a create form
-//     will keep widening GetKeys.
+//     (schemas/presentation.spec.schema.yaml: a form view has no `mode`), so
+//     every form view is treated as a consumer. When `mode` is added to the PS
+//     schema this must become a mode test, or a create form will keep widening
+//     GetKeys.
 //   - sc-mini reads the lookup keys off declared view sources
 //     (`ViewShape.Sources[].LookupKeys`). Our PS has no source declaration, so
 //     the lookup contribution is derived from the reference fields a form view
@@ -110,12 +130,28 @@ func DeriveV2FromPS(cap *capir.Document, ps *presentation.Spec) (*Projection, []
 				// failure this derivation exists to prevent.
 				continue
 			}
-			switch v.Kind {
-			case "list":
-				c.list = appendUnique(c.list, exp...)
-			case "form":
-				c.get = appendUnique(c.get, exp...)
-			}
+switch v.Kind {
+		case "list":
+			c.list = appendUnique(c.list, exp...)
+		case "form":
+			c.get = appendUnique(c.get, exp...)
+		case "api":
+			// An API-only declaration grants into BOTH read contracts, and the
+			// reason is the no-consumer fallback below, not a claim that it is
+			// two declarations. There is no page to say which endpoint this
+			// surface is, so the only honest reading of "this API returns these
+			// fields" is that the entity's read shape is those fields. Putting
+			// it in one set only would leave the other falling back to the wide
+			// baseline — and a declared surface that silently widens is exactly
+			// what the owner's ruling rules out ("an API-only declaration's L2
+			// is still narrow; not a wide-baseline fallback").
+			//
+			// The grant is still a UNION: an entity with both a form view and an
+			// api declaration keeps both sets' fields, so this can only add to
+			// what a page already asked for, never remove any.
+			c.list = appendUnique(c.list, exp...)
+			c.get = appendUnique(c.get, exp...)
+		}
 		}
 	}
 

@@ -8,11 +8,18 @@ type Spec struct {
 	Views   []View `yaml:"views"`
 }
 
-// View is one list or form screen for an entity.
+// View is one declaration in the Presentation Spec. It is either a screen
+// (kind list|form, which carries a page) or an API surface with no page at all
+// (kind api, which declares a granted field set and nothing else).
+//
+// The kind is what the declaration is FOR, not what it renders: pages are
+// derived from CapIR/Pattern, never from this spec, so `api` costs no page.
+// There is no audience marker — internal-vs-external is deployment
+// configuration, not an artifact fact.
 type View struct {
 	ID       string         `yaml:"id"`
 	Entity   string         `yaml:"entity"`
-	Kind     string         `yaml:"kind"` // list | form
+	Kind     string         `yaml:"kind"` // list | form | api
 	Columns  []ColSpec      `yaml:"columns,omitempty"`
 	Fields   []string       `yaml:"fields,omitempty"`
 	Groups   []FieldGroup   `yaml:"groups,omitempty"`
