@@ -1430,3 +1430,65 @@ owner 问：「有些 API 是由于 PS 需求引起的，也有些 API 是预留
 
 ⚠️ **所以 L2 的两分支是「有 PS / 无 PS」，不是「PS 驱动 / 第三方驱动」。**
 ⇒ 这个区分**已在代码里成立**，缺的只是「无 PS 的那些端点具体是谁」这一事实性说明。
+
+---
+
+## 34. R13 两份报告交叉验证后的澄清（2026-10-12 06:3x）
+
+### 34.1 🔴 防误读纪律：**「字节一致」≠「窄规则无效」也≠「窄规则已验证」**
+
+`plan-audit` 提出的这条澄清（lead 已复核，**成立**）：
+
+| 事实（lead 已实测） | 位置 |
+|---|---|
+| x6 的 `presentation.yaml` 的 `columns:` **仅 1 处** | `conformance/extensions/presentation.x6/input/` |
+| crm 的 `presentation.yaml` 的 `columns:` **仅 2 处** | `examples/crm/` |
+| ⇒ **两个 PS 样例都授予几乎全部字段** | ⇒ **窄规则在它们身上与宽基线等价** |
+
+⚠️ **因此 §33.4 的「字节一致」有两种读法，只有一种对**：
+
+| ❌ 错误读法 | ✅ 正确读法 |
+|---|---|
+| 「删 PS 前后 backend 一致 ⇒ **窄规则没生效**」 | 删 PS 走了 `DeriveV2` 兜底 ⇒ 一致是**预期**的 |
+| 「两个 golden 一致 ⇒ **窄规则已验证**」 | ⛔ **不成立**。二者都能被「完全忽略 PS 的编译器」骗过 |
+
+⇒ **只有 R12 自建的 `TestV2NarrowsToTheDeclaredKeys` 能证伪窄规则**
+（两视图授予不同子集，`tier` 未裁剪却不在 form 授予里）。
+⇒ **推广（新增 MEMORY 判据八）：报告「产物字节一致」时必须写明「一致是因为规则不敏感
+还是因为规则等效」。这两者的含义完全相反。**
+
+### 34.2 路径澄清：agent 报的 `crud.go:144` 在 **pattern 层**（lead 已核实）
+
+两个 agent 均报「端点产出在 `crud.go:144` / `search.go:160` / `attachment.go:150`」。
+⚠️ **lead 核实：这三个文件在 `internal/pattern/`，不是 `internal/lower/`**
+（`internal/lower/` 下无这三个文件；我先前一次 `sed` 就已踩到「No such file」）。
+
+**完整链路（lead 串联，两端均已核实）**：
+
+```
+Pattern 层（internal/pattern/crud.go:144）
+    └─ 声明 capir.EndpointCap{Restyle:"rest_resource", ...}   ← 生产者：Pattern 声明能力
+        └─ CapIR（capir.EntityCapabilities.Endpoints）
+            └─ lower 层（internal/lower/lower.go:141 → endpoint.go:25 lowerEndpoint(ec, in, authz)）
+                └─ tir2.Endpoint                                        ← 消费者：lower 渲染
+```
+
+⚠️ **`lowerEndpoint` 的参数里没有 PS**（lead 已读签名）⇒ **无论链路哪一环都不经过 PS**
+⇒ §33.3「端点纯由 CapIR 能力派生」结论**成立**，只是完整链路是
+「**Pattern 声明 → CapIR 承载 → lower 渲染**」两段，而非一段。
+
+⚠️ 依赖方向亦如 `plan-audit` 所述**与 owner 假设相反**：
+`pattern/crud.go` 是「Pattern 声明了 rest_resource 端点」，
+页面（create/list 表单页）则由**端点动作派生**（`hasAction("create")` → 才有 create 页）
+⇒ **不是「PS 派生 API」，而是「Pattern 派生 API，API 派生页面」。**
+
+### 34.3 两份报告的基线互不冲突（双方已确认）
+
+| agent | 入场 SHA | 出场范围 |
+|---|---|---|
+| `api-origin` | `d096fce` | 仅新增 `R13-api-origin-analysis.md` |
+| `plan-audit` | `a2cc974` | 仅改 `R13-plan-consistency-audit.md` |
+
+期间仅 docs 提交，**Go diff 为空** ⇒ 两份报告的代码事实**可互相对照**。
+⚠️ `plan-audit` 明确标注 `sync_erp_order` 那条「**转述自 api-origin，本 agent 未复核**」
+（它是纯文档审查，无代码验证能力）⇒ **归因清晰，符合本项目纪律**。
