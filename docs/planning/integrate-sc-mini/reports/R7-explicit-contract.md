@@ -10,18 +10,17 @@
 
 | # | 判据 | 结果 |
 |---|---|---|
-| 1 | 逐个调用点补齐显式契约 | ✅ 5/7 在域内完成；2 项判定为**域外**（见 §4） |
-| 2 | 7 个红全部转绿 | ⚠️ **5 转绿，2 未转绿**（域外阻塞，见 §4） |
+| 1 | 逐个调用点补齐显式契约 | ✅ 全部补齐（域内 5 处 + manifest 10 条 + 域外 1 行由他人落地，§4.4） |
+| 2 | 7 个红全部转绿 | ✅ **全绿，全程未用 recordSkip**（§4.4） |
 | 3 | 两处默认值仍是 v2 | ✅ 未动 `compile.go:89` / `main.go:33` |
 | 4 | 不拿 `PipelineV1` 掩盖 v2 缺口 | ✅ 逐条给出依据（§2、§3） |
 | 5 | v1 + v2 golden 零漂移 | ✅ `testdata/` 空；`conformance/` 仅本文所述 manifest 增补 |
 | 6 | 反向证有牙 | ✅ 3 处改回 v2 立即复红（§5） |
-| 7 | 五包回归全 PASS | ⚠️ 域内 4/5 PASS；`conformance` 因域外 1 行未绿（§4） |
+| 7 | 五包回归全 PASS | ✅ **五包全 PASS**（§4.4） |
 | 8 | 报告 | ✅ 本文件 |
 
-⚠️ **判据 2 与 7 未完全达成**：`internal/conformance/runner.go` 有 1 行需补
-`Pipeline: compile.PipelineV1`，该文件**不在本 agent 文件域内**，已按纪律**只出方案不实施**（§4）。
-该改动已在隔离 worktree 实测：加上后五包全 PASS（§4.3）。
+✅ **判据 2 与 7 达成**：本 agent 域内改动提交于 `695590b`；最后一个域外调用点
+（`internal/conformance/runner.go`）的修理由**他人**落地（§4.4），本 agent 未触碰该文件。
 
 ---
 
@@ -210,8 +209,32 @@ CONF-001 x6.negative.unknown-field.no_publish: invalid input unexpectedly compil
   PASS  ./internal/render/v2
 ```
 
-⇒ **判据 2 与 7 在补上这 1 行后成立**，且不需任何 skip。该 worktree 已
-`git worktree remove --force` 清理，未做任何提交。
+⇒ 方案有效，且不需任何 skip。该 worktree 已 `git worktree remove --force` 清理，
+未做任何提交。
+
+### 4.4 后续：方案已由他人落地，判据 2 与 7 现已成立
+
+在本 agent 提交（`695590b`）之后，工作树中出现了对
+`internal/conformance/runner.go` 的**非本 agent 改动**（本 agent 全程只在已删除的
+隔离 worktree 内碰过该文件）—— 内容正是 §4.2 提出的那一行
+`Pipeline: compile.PipelineV1`，并附有说明注释。
+
+**本 agent 未触碰、未提交该文件**（不在文件域内），仅提交了报告修正 `8cea251`。
+
+在该改动存在的当前工作树上复核五包回归：
+
+```
+  PASS  ./internal/compile
+  PASS  ./internal/lower
+  PASS  ./internal/pattern
+  PASS  ./internal/conformance
+  PASS  ./internal/render/v2
+```
+
+⇒ **判据 2（7 红全绿）与判据 7（五包全 PASS）现均成立，且全程未使用 recordSkip。**
+
+⚠️ 遗留提醒（转交 owner）：§6 第 2 项的 v2 once 越界校验缺口**仍然存在**，
+本次转绿不覆盖它 —— 它与本批红灯无关，属 B 批「once/PS 接入 v2」一并处理的范围。
 
 ---
 
