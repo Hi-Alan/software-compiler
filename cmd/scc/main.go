@@ -30,7 +30,7 @@ func main() {
 		templates := "templates"
 		backend := "laravel"
 		frontend := "vue-tdesign"
-		pipeline := compile.PipelineV1
+		pipeline := compile.PipelineV2
 		args := os.Args[2:]
 		for i := 0; i < len(args); i++ {
 			switch args[i] {

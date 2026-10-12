@@ -86,7 +86,7 @@ type NormalizeResult struct {
 // Run loads Business IR, runs passes, writes Target IR, and renders code.
 func Run(opts Options) (*Result, error) {
 	if opts.Pipeline == "" {
-		opts.Pipeline = PipelineV1
+		opts.Pipeline = PipelineV2
 	}
 	switch opts.Pipeline {
 	case PipelineV1:
