@@ -1904,3 +1904,105 @@ L2 仍是窄的授予并集 —— **这正是裁决的要点**。
 | 甲 | 缺省 = `create`（严格对齐 sc-mini） | ⚠️ 现有 fixture 的 `GetKeys` 变窄，需评估影响 |
 | 乙 | 缺省 = `edit`（保持现有行为，向后兼容） | 与 sc-mini 相反，需在文档说明差异 |
 | 丙 | **缺省即报错**，强制显式声明 | 最严格，但会使既有 fixture 全部编译失败 |
+
+---
+
+## 41. R15 完成：form `mode` 已接入 L2（第 11 处 lead 前提错误）（2026-10-12 09:3x）
+
+> 提交 `8a85388`（6 文件 +583 行）+ 报告 `d0a4819`。
+> **lead 已独立复核：`go build ./...` 绿 · `go test ./...` 零 FAIL · golden 完全未动。**
+
+### 41.1 🔴 agent 纠正 lead 转述偏差（**第 11 处 lead 前提错误**）
+
+lead 在派发单里说「sc-mini 的规则是『非 edit 就 continue`，所以**缺省 = create**」。
+
+⚠️ **lead 的转述有偏差，agent 读原文后纠正**：
+sc-mini **强制要求** form 声明 mode（`~/Projects/sc-mini/internal/presentation/validate.go:82-84`
+的 **PRES006**：`"a form view must declare mode: create|edit"` —— lead 已读原文复核）
+
+⇒ 因此 `wire_readshape.go:106` 的 `if modeByID[...] != ModeEdit { continue }`
+**永远遇不到空 mode** ⇒ 「缺省 = create」是**对一个 sc-mini 里不可能发生的状态的推导**。
+
+⚠️ 同时我方两份 PS fixture 的 form **都没有 mode** ⇒ 若按「缺省 = create」
+会**改动从未被声明过的产物**。
+
+### 41.2 ⚠️ mode 缺省语义：**agent 选了 `edit`（= 方案乙），需 owner 确认**
+
+| 项 | 内容 |
+|---|---|
+| 选择 | **缺省 = `edit`**（保持现有行为，向后兼容） |
+| 理由 | 严格对齐 sc-mini 的做法是**强制显式声明**（PRES006），但我方 schema 改强制会让**既有 fixture 全部编译失败** |
+| ⚠️ **代价（agent 未隐瞒，已写进 schema 注释与报告）** | **漏写 mode 的 create form 仍会撑宽 `GetKeys`** |
+| 与 sc-mini 的差异 | sc-mini 靠 PRES006 保证不可能漏写；我方选了向后兼容 ⇒ **两者的「不可能漏写」不变量不同** |
+
+⇒ ⚠️ **这是语义决策，owner 尚未拍板。** 若 owner 更倾向严格（丙：缺省即报错），
+需一并处理既有 fixture 的 mode 补齐。
+
+### 41.3 ✅ 形态与两道防御
+
+- **形态**：`mode` 为 **form 视图的可选字段**，枚举 `[create, edit]`
+- ⚠️ **双重禁止 `list`/`api` 携带 mode**：schema 条件分支 + `validateStructure`。
+  agent 的理由：**被忽略的字面量比被拒绝更危险**（防「以为生效了」）
+
+### 41.4 ✅ 一个刻意的「不」：pass 2 lookup **不**按 mode 过滤
+
+agent 选择 **create 表单照样渲染 reference 下拉**，与 sc-mini `wire.go:108` 一致。
+⇒ **mode 只管「是否计入 `GetKeys`（prefill 语义）」，不管「是否渲染 lookup」**。
+
+### 41.5 ✅ 反向证：11 测试全过 + **判别力注入**
+
+⚠️ 不止「全过」—— agent 做了**判别力注入**（把门控改成 `&& false`）
+⇒ 确认 **4 红且红在预期行**，随后还原。
+⇒ 这是「只有能变红的东西才算接活」的**升级版做法**：
+不只证明「它绿」，还证明「它会因为该门控而红」。
+
+⚠️ 同时踩到并绕开了 `wire.go:397` fail-fast（沿用 R14 的办法收窄 BIR `list_columns`，
+**未为过测试而授予全集**）。
+
+### 41.6 ✅ 零回归的硬证据
+
+| 项 | 结果 |
+|---|---|
+| `go test ./...` | ✅ **零 FAIL**（lead 亲跑，非 regress.sh） |
+| **既有 fixture 产物** | ✅ **byte-identical**（`git show --stat` 中 testdata 命中数 = **0** ⇒ 未动任何 golden） |
+| conformance 计数 | 单跑 **50** / 聚合 **77**，与基线一致，**未 regen** |
+
+### 41.7 ⚠️ 有意**未做** `tir2.Page.Mode` 投影（agent 的判断，lead 认可）
+
+**三条硬阻塞**（agent 已核实）：
+1. `PageCap`（CapIR 侧）**无 `Mode` 字段**
+2. `crud.go` 禁止改（文件域，属「页面列接 PS」批次）
+3. v2 **不调** `presentation.Project` ⇒ 只能靠路径猜测
+
+⚠️ ⇒ 若强行做，会造出**第二个 `mode` 载体** ⇒ 正是本项目判据七「同名不等于同源」。
+
+### 41.8 🔴⚠️ agent 顺带发现的**第二个 mode 载体**（已登记，未动）
+
+`internal/projection/wire/wire.go:536` 的 `isEditForm` **按页面路径判定**：
+
+```go
+// isEditForm tells the create form from the edit form by the structural fact
+// the lowering writes into the path (the same rule the v2 renderer applies):
+// an edit route carries the :id parameter.
+func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id") }
+```
+
+⇒ **现在有两个 mode 判定来源**：① PS 的 `mode` 字段（管 `GetKeys`）
+② 路径是否含 `:id`（管 wire 的 form 判定）。
+⚠️ **当前两者恒一致**（因为 lower 生成的路径与 PS 无关联），
+但**一旦 PS 声明的 mode 与路径推导不一致，就会静默分歧**。
+
+⇒ **建议**：在「页面列接 PS」批次里一并收敛为**单一来源**，
+否则这正是「同名不同源」的定时炸弹。
+
+### 41.9 文件域纪律：严守
+
+未碰 `crud.go` / `runner.go` / `wire.go`；未 `git add -A`；未 `--amend`。
+⚠️ 附带修正了 R14 遗留的 `psdriven.go` gofmt 缺陷（switch 缩进 + 文件末缺换行）。
+
+### 41.10 ⏳ 待 owner 确认（2 项）
+
+| # | 事项 |
+|---|---|
+| 1 | **mode 缺省 = `edit`** 是否认可？（代价：漏写 mode 的 create form 仍撑宽 `GetKeys`） |
+| 2 | **`tir2.Page.Mode` 投影**何时做？（需 `PageCap` 加字段 + 解冻 `crud.go` + v2 接 `presentation.Project`） |
