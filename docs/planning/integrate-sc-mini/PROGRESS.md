@@ -965,8 +965,6 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 | 4 | Z01–Z13 保持 pending + 探针锁定 | ✅ 探针已锁（`capabilities_probe_test.go` 断言 pending 精确 15 项）；`pattern:*` 类属 S5b/S6a 承接的新增能力 | **维持 pending**，不因切换扩大范围 |
 | **5** | 🆕 **`crm-gin` 的 T2 空洞**（**此前从未登记**） | 🔴 `conformance/targets.yaml:40-47` 声明 `required: true` 但 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记** ⇒ **闸门结构上看不见这个空洞**。而任务书要求「四套 target 必需 T1/T2 全部实际执行」 | **登记为不阻断 + 让闸门看得见**（R5 派 `gin-t2`）。owner 需回答 §16.3 问题 2 |
 
----
-
 ## 5. 下一轮（R4 及以后）建议派发
 
 > R3（2026-10-10 09:20）已派 S7a-1 / gate-vocab / t2-targets 三个批次。
@@ -1118,3 +1116,48 @@ v2 入口 `CheckV2ClosedSetCoverage`（`closedset.go:53`）**没有这 4 个机�
 
 **放行 S3d 切换本体本身**是第三个、独立的确认（任务书原文「规模中。动手前先请人确认」）。
 即便两问都点头，A 批也只是「把默认管线翻到 v2、不删任何东西」，随时可回滚。
+
+### 16.6 R5 派发记录（2026-10-11 20:0x，三批并行已启动）
+
+**派发前实测基线**（lead 实测）：HEAD=`a48c1f5`；`git status --short` 仅 `.workbuddy/**` 三项，
+**无 `zz_*` 探针残留**；工作区无他人未提交改动。
+
+| agent | task_id | `max_turns` | 状态 |
+|---|---|---|---|
+| `own-merge` | `agent-466ca0736f7844e3` | 40 | 🔄 在途 |
+| `gin-t2` | `agent-b2b1b4fdc7354e12` | 35 | 🔄 在途 |
+| `s3d-prep` | `agent-5328727e70c14f11` | 45 | 🔄 在途 |
+
+⚠️ **团队随会话自动清理** ⇒ agent 上下文不可跨会话保留 ⇒ **prompt 已写成自包含**
+（含全部已核实事实、文件路径:行号、纪律条款、可判定的停止条件）。
+⇒ **新会话不要试图「继续」这三个 agent**，它们必然已消失。**先 `git log --oneline` 看哪些已落地提交，
+未落地的部分按 §16.4 的判据重新派发（prompt 可直接复用本文档 §16.4）。**
+
+**lead 的监控判据**（不靠等 agent 自报）——三条都用**非 shell 工具**：
+1. `reports/{own-merge,S3d-gin-t2,S3d-cutover-plan}.md` 三份报告的 mtime
+2. `/tmp/scc-regress/integrate-sc-mini-501/log-*/` 下 `build.log` 等的**字节数**（0 字节 = 命令启动即死）
+3. `git status --short` 里仓库文件的改动时间
+
+三条都停 ⇒ 判为循环，立即终止。⛔ **不要反复重试 shell**（本机并发重载时会连续 exit 137 达数小时）。
+
+**回收时 lead 必做**（`sr-fix` 曾写完报告但未提交，工作差点随进程消失）：
+① `git log --oneline` 确认三个提交是否入库；② `git status --short` 查未跟踪/未提交残留；
+③ 对 `own-merge` **逐行复核 golden diff**（判据 4 要求只含两个新字段 + pending 删除，多一行即回归）；
+④ 对 `s3d-prep` **确认它没有新建第二个 `checkClosedSetCoverage` 实现**（那会造出第二套机制）；
+⑤ 对 `gin-t2` **确认它没有碰 `internal/conformance/targetlayer.go` 与 `templates/gin.v2/**`**（prompt 里是硬禁止）。
+
+### 16.7 新会话接手 R5 的第一步
+
+```bash
+git log --oneline -6 && git status --short
+# Glob docs/planning/integrate-sc-mini/reports/{own-merge,S3d-gin-t2,S3d-cutover-plan}.md
+# 逐份核实是否入库、判据是否达成；未入库部分按 §16.4 重派
+```
+
+⚠️ 重派前**先跑基线**：
+`.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh build` 与
+`test ./internal/conformance ./internal/compile ./internal/lower`。
+⚠️ conformance **必须显式列扩展 id**，不带参数只跑 T0，会误判全绿。
+⚠️ 引用 conformance 数字**必须写明单跑还是聚合**（两种口径差 25，见 §3.12）。
+⚠️ **本机无 `rg` 二进制** ⇒ 任务书 `:53` 的 `rg -n "pipeline v1|tir2|\.v2" --type go` 判据
+要用 Grep 工具或 `grep -E` 执行。
