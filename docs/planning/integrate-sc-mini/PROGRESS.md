@@ -960,7 +960,7 @@ test ./internal/{conformance,analytics,pattern,diagnostic,render/v2}   五包全
 | # | 裁决点 | 复核后的真实状态（2026-10-11 19:5x） | lead 建议 |
 |---|---|---|---|
 | 1 | v1 能力缺口是否阻断切换 | ✅ **已实质闭合**。原文记的「4 项回归」（RC-02/RB-02/SR-01/SR-02）已分别由 `92fce5c`/`b18c741`/`6402737`/`8c49c72` 闭合；GAP-006 亦全闭合。双轨 acceptance `8 通过 0 失败 0 skipped` EXIT=0 | **无需裁决。** 切换规则字面已满足，不再需要背书「违反字面」 |
-| 2 | ownership merge 丢字段 | ⚠️ **仍开放，但性质被更正：不是 v1 回归。** 实测 `internal/tir/types.go:234-239` 的 `tir.PermissionPolicy` **根本没有** `RequiredOwner`/`OwnershipTarget`，`internal/pass/lower.go:668` `projectPermissions` 也不搬 ⇒ **v1 从未实现该能力**；且 v1 golden 无一含 ownership ⇒ **改 merge 不动任何 v1 golden**（原「需动 v1 golden」的代价估计不成立） | **判为「新增能力缺口」，不作为切换前置。** R5 派 `own-merge` 独立修（merge 3 行 + 1 处断言翻转 + regen） |
+| 2 | ownership merge 丢字段 | ✅ **已修复**（`0511476` + lead 补的 `4168f76`）。`merge.go:216-243` 在 `OwnershipField != ""` 块内携带两字段并对冲突 fail-closed；`lower.go` 的 pending 已删；6 份 v2 golden + 2 份 CapIR golden 已regen 且逐行归因零漂移 | **已闭合，无需裁决。** 但注意：修复过程中 **lead 给的判据 6 前提是错的**（漏了 level-2 与 examples 两个样例），由 agent 实测推翻 |
 | 3 | KERN-015/016 号位 drift | ✅ **已归零**（`43e1ed7`/`64cefab`）：BIR-013 改「暂不迁移」（`bir.Entity` 无 `role` 字段，不可表达）、BIR-021 改指既有 `KERN-003`。零新注册码 | **无需裁决。** |
 | 4 | Z01–Z13 保持 pending + 探针锁定 | ✅ 探针已锁（`capabilities_probe_test.go` 断言 pending 精确 15 项）；`pattern:*` 类属 S5b/S6a 承接的新增能力 | **维持 pending**，不因切换扩大范围 |
 | **5** | 🆕 **`crm-gin` 的 T2 空洞**（**此前从未登记**） | 🔴 `conformance/targets.yaml:40-47` 声明 `required: true` 但 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记** ⇒ **闸门结构上看不见这个空洞**。而任务书要求「四套 target 必需 T1/T2 全部实际执行」 | **登记为不阻断 + 让闸门看得见**（R5 派 `gin-t2`）。owner 需回答 §16.3 问题 2 |
@@ -1179,3 +1179,112 @@ git log --oneline -6 && git status --short
 ⚠️ 引用 conformance 数字**必须写明单跑还是聚合**（两种口径差 25，见 §3.12）。
 ⚠️ **本机无 `rg` 二进制** ⇒ 任务书 `:53` 的 `rg -n "pipeline v1|tir2|\.v2" --type go` 判据
 要用 Grep 工具或 `grep -E` 执行。
+
+### 16.8 R5 中途结果（2026-10-11 20:4x）——`s3d-prep` ✅ / `own-merge` ✅
+
+**全部结论由 lead 独立复核，非采信自报。**
+
+| 批次 | 提交 | lead 复核 |
+|---|---|---|
+| `s3d-prep` | `47e5d25`（`closedset_v2_mechanism_test.go` 新建 149 行）+ `247416e`（`S3d-cutover-plan.md` 405 行） | ✅ 文件面干净。**它推翻 lead 三处记载，全部成立**（见 §16.2 的更正块） |
+| `own-merge` | `0511476`（11 文件：merge/lower/v2_authz_test/6 份 v2 golden/新测试/报告）+ `372eb20`（报告改写） | ✅ 五包 `-count=1` 全 PASS；golden diff 已逐行归类（见下） |
+| lead 补做 | `4168f76` 两份 CapIR golden（+4 行 0 删除） | ✅ own-merge 被树阻塞后由 lead regen 并提交 |
+| `gin-t2` | `94d035f`（3 文件 +364/−5：`conformance/targets.yaml`、`gap.md`、`reports/S3d-gin-t2.md`） | ✅ **hard 禁止项全部守住**（见 §16.10）；`targets.yaml` 非注释改动实测为空 |
+
+#### `gin-t2` 的最重要产出：解封顺序有唯一路径
+
+它给的 a、b 两因**各自独立阻塞**，且**修好一个不解封另一个**。三条 reset 修法的裁决结论：
+
+| 修法 | 是否要改 `templates/gin.v2/target.v2.yaml` | lead 采信 |
+|---|---|---|
+| A `restart` 步骤 | ✅ 要改 | 可行但每场景多一次进程重启（4 场景成本未知） |
+| B truncate-in-place | ✅ 要改 | ✅ **最稳**。但 `db.Exec(TRUNCATE)` 在 `SetMaxOpenConns(1)` 下**会自锁**（连接池只有 1 条且被占），须从池外开一条连接 |
+| **C 释放已删除 inode 的连接池** | ❌ **不用改** | ⚠️ **但有一个它自己诚实标出的前置**：`skeleton/scc/db.go` 用 `_pragma=foreign_keys(1)` 写在 DSN 上，`sql.Open` **惰性连接** ⇒ 池真正建连时 db 文件已不在，`PRAGMA` 静默不生效 ⇒ 修完 reset 反而**让外键静默失效**。正解是把 PRAGMA 移到首次连接时执行 |
+
+⚠️ **修法 C 有一个静默失效陷阱**——若照它实施，reset 会「看起来好了」但**外键保护消失**，
+那比现在的显式失败更坏。**这是本轮最值得记住的一条**：修一个显式缺陷时，
+要问「它是否把某个约束从『显式失败』变成『静默通过』」。
+
+⇒ **建议 owner：选 C（不改 target 声明，成本最低），但必须同批处理 PRAGMA 时机**。
+⚠️ 即便如此，**b 仍独立阻塞**（两个场景的 tinker 造数在 gin 无等价物），仍需先解b 才能翻 `scenarios: true`。
+
+#### `own-merge` 的 golden 归因（lead 亲自逐行归类 `git show 0511476 -- testdata/v2ir/*`）
+
+```
+8 +        required_owner: true      ← 8 空格缩进（frontend IR）
+8 +        ownership_target: User
+6 -    - ownership:required-owner-decision    ← 每份文件各删 1 行 pending
+6 +            required_owner: true           ← 12 空格缩进（backend IR）
+6 +            ownership_target: User
+```
+
+⇒ **6 份 golden × 2 字段 + 6 份 × 1 pending 删除，零无关漂移。判据 4 核实通过。**
+
+#### lead 复核 `merge.go:216-243` 的四处关键设计
+
+| 设计 | 核实结果 |
+|---|---|
+| 字段搬运在 `OwnershipField != ""` 块**之内** | ✅ `:209` 是既有条件，`:230-243` 在其内 |
+| 二次守卫防「借用默认决策」 | ✅ `if src.Permissions.OwnershipTarget != ""`（`:230`）——纯 rbac policy 走不到 |
+| 冲突 fail-closed | ✅ target 与 required_owner 各有冲突检测（`:232-239`），发 `PAT-CONFLICT-001` |
+| 哨兵用非空 target 而非 bool 零值 | ✅ `:226-229` 注释说明理由：**`false` 是合法作者决策，不能当「未设置」标志** |
+
+**「rbac-only 不得伪造决策」有真守卫**（`internal/pattern/merge_ownership_test.go:63-81`）：
+构造只有 `Roles`、无 `OwnershipField` 的 policy 过 `ExpandEntity`，断言 `OwnershipTarget=="" && !RequiredOwner`。
+⇒ 这正是 lead 在派发 prompt 里强调的最高风险点（把「丢失的决策」变成「伪造的决策」比原缺陷更坏）。
+
+#### ⚠️ 两处自我更正（互相补位，都值得记）
+
+1. **判据 6 的前提是 lead 给错的**（见 §16.2 更正块）。agent 实测推翻而不是照做，**正确**。
+2. **`own-merge` 首轮把失败面报小了**（报 1 个 golden 测试红，实跑 2 个），第二轮主动更正。
+   ⇒ 与 lead 同批踩同一类坑（lead 写错前提、agent 报不全清单），**两边都靠对方/实跑补上**。
+
+### 16.9 由此产生的两个新待办（需 owner）
+
+| # | 事项 | 来源 | lead 建议 |
+|---|---|---|---|
+| **6** | `cmd/scc/analytics.go:15` import `internal/pass` —— **B 批删 v1 时它会编译失败** | `s3d-prep` 推翻 lead 的「cmd/scc 不碰 v1」 | 需决定：给 analytics 产物层找 v2 等价物，还是删该子命令。**必须在 B 批前定**，否则 B 批必然中断 |
+| **7** | 任务书 `S3d-pipeline-cutover.md:48` 的改名表**漏了 `gin.v2`** | `s3d-prep` | 需 owner 追认任务书该行。C 批不改则 gin target 直接消失 |
+| **8** | gin reset 选哪条修法 | `gin-t2` | **选 C**（不改 target 声明、成本最低），但**必须同批处理 PRAGMA 时机**——否则修完会**让外键静默失效**（`_pragma=foreign_keys(1)` 在DSN 上 + `sql.Open` 惰性连接 ⇒ 建连时文件已不在，pragma 不生效）。⚠️ 即便如此 **b 仍独立阻塞**，仍需先给两个场景补 gin 造数步骤才能翻 `scenarios: true` |
+
+### 16.10 R5 回收复核（lead 亲跑，2026-10-11 20:5x）
+
+**最终闸门**：七包 `regress.sh test -count=1` **全 PASS**
+（`compile` / `lower` / `pattern` / `conformance` / `presentation` / `analytics` / `diagnostic`）。
+工作区干净，**无 `zz_*` 探针残留**。
+
+**派发 prompt 里五个「hard 禁止」逐条核实，全部守住**：
+
+| 禁止项 | 核实方式 | 结果 |
+|---|---|---|
+| `gin-t2` 不得改 `targetlayer.go` | `git show 94d035f --stat` 仅 3 文件 | ✅ 未碰 |
+| `gin-t2` 不得改 `templates/gin.v2/**` | 同上 | ✅ 未碰 |
+| `gin-t2` 不得跑容器 | 提交信息自述 + 无容器产物 | ✅ 未跑 |
+| `s3d-prep` 不得改 `closedset.go`/`closedset_test.go` | `47e5d25` 仅 1 文件（新建） | ✅ 未碰 |
+| `own-merge` 不得越界改他人域 | golden regen 越界时**主动停下请求授权**而非自行处理 | ✅ 判断正确 |
+
+**「只改注释」与「纯追加」实测**（注意：lead 第一次的过滤脚本用了 `\s`，
+BSD grep 的 ERE 无此扩展 ⇒ 过滤器静默失效；改用 POSIX 的 `[[:space:]]` 后）：
+
+| 文件 | 检查 | 结果 |
+|---|---|---|
+| `conformance/targets.yaml` | 非注释改动行 | **空** ⇒ 41 行全是注释 |
+| `gap.md` | 删除行数 | **0** ⇒ 纯追加 |
+
+**三处 agent 推翻 lead，全部成立**：`s3d-prep` 推翻依赖面数字 / `cmd/scc` 依赖 / C 批性质；
+`own-merge` 推翻判据 6 前提。**两批都在被授权的范围内选择了「如实报告」而非「照做」——
+这是本轮最实质的收获：纪律写进 prompt 有效，但前提写错时 agent 的独立复核才是最后一道防线。**
+
+**三批共同的一处表现**：都在 30–45 分钟预算内完成并**主动提交**，
+未出现 `sr-fix` 那种「写完报告却不提交 / 写完又重跑长命令」的循环。**`max_turns` 硬上限有效。**
+
+### 16.11 R5 遗留（下一步建议）
+
+| 顺序 | 事项 | 依赖 |
+|---|---|---|
+| 1 | **owner 回答 §16.9 的 4 条**（6/7/8 + gin T2 归类） | — |
+| 2 | 按裁决实施 **§16.9 #8 的 gin reset 修法 C + PRAGMA 时机** | owner 点头 |
+| 3 | **B 批前置**：把 `cmd/scc/analytics.go` 的 `internal/pass` 依赖迁走（§16.9 #6） | owner 定「迁还是删」 |
+| 4 | **A 批**（`--pipeline` 默认翻 v2，不删任何东西） | owner 明确放行 |
+| 5 | **B 批**（删 v1 三目录 + 13 处外部引用） | 3 完成 +快照就绪 |
+| 6 | **C 批**（先改 `.v2` 发现协议，再改 5 个目录名） | 任务书改名表已追认 |
