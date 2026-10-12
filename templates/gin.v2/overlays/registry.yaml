@@ -72,6 +72,11 @@ constraints:
   exists: constraints/exists.rule.jet
   unique: constraints/unique.rule.jet
   conditional_required: constraints/conditional_required.rule.jet
+  # The authorization write-rejection rule: a field cropped out of every read
+  # surface is refused on write rather than accepted and silently dropped at
+  # insert. Satisfied only by the key's absence — hence a check of its own
+  # rather than a special case of the absent-value kinds.
+  prohibited: constraints/prohibited.rule.jet
 
 # Handler fragments, keyed by IR action. Each renders one gin handler.
 #

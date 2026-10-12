@@ -134,6 +134,19 @@ func Required(_ *sql.DB, _ map[string]any, field string, value any) error {
 	return nil
 }
 
+// Prohibited rejects a submitted key the authorization cropped out of every
+// read surface. Its absence is what the rule wants, so — unlike every other
+// kind here — it is satisfied by the key NOT being present and refuses it the
+// moment a value arrives. That direction is the whole point: the alternative
+// (letting the value through and dropping it at insert) reports success for a
+// write that never happened.
+func Prohibited(_ *sql.DB, _ map[string]any, field string, value any) error {
+	if value != nil {
+		return fmt.Errorf("the %s field is prohibited", field)
+	}
+	return nil
+}
+
 // StringVal rejects a value longer than the declared width.
 func StringVal(max int) Check {
 	return func(_ *sql.DB, _ map[string]any, field string, value any) error {
