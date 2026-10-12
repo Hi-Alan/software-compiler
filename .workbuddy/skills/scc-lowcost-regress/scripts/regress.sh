@@ -122,6 +122,18 @@ changed_pkgs() {
 
 run_one_pkg() {
   local pkg="$1"
+  # ⚠️ `./...` is a package PATTERN, not a package name. Passing it to
+  # run_one_pkg made `go test ./...` report "no test files" for the literal
+  # path, which was then printed as SKIP with exit 0 — a false green that hid
+  # the entire full-repo regression. cmd_test now routes patterns to
+  # run_all_pkgs before reaching here.
+  case "$pkg" in
+    ./\.\.\.|...|\*)
+      printf '  FAIL  %s  (pattern must go through run_all_pkgs)\n' "$pkg"
+      fail=$((fail+1))
+      return 1
+      ;;
+  esac
   local safe="${pkg//\//_}"
   local log="$CACHE/test${safe}.log"
   go test -count=1 "$pkg" >"$log" 2>&1
@@ -136,6 +148,32 @@ run_one_pkg() {
   else
     printf '  FAIL  %s  (log: %s)\n' "$pkg" "$log"
     grep -E "^(--- FAIL|FAIL|panic|    )" "$log" | head -30
+    fail=$((fail+1))
+  fi
+  return $rc
+}
+
+# Full-repo regression. `go test ./...` in one pass; a FAIL anywhere turns the
+# whole run red. The package count is printed because a pass count of 0 means
+# the pattern never expanded — the exact failure this function exists to catch.
+run_all_pkgs() {
+  local log="$CACHE/test-all.log"
+  echo "  [test] running full repo (./...) ..."
+  go test -count=1 ./... >"$log" 2>&1
+  local rc=$?
+  local nok nfail
+  nok=$(grep -c '^ok ' "$log")
+  nfail=$(grep -c '^FAIL' "$log")
+  if [ $rc -eq 0 ] && [ "$nok" -gt 0 ]; then
+    printf '  PASS  ./... (%s packages ok, 0 FAIL)\n' "$nok"
+    pass=$((pass+nok))
+  else
+    if [ "$nok" -eq 0 ] && [ "$nfail" -eq 0 ]; then
+      printf '  FAIL  ./...  (0 packages reported — pattern did not expand; log: %s)\n' "$log"
+    else
+      printf '  FAIL  ./...  (%s ok, %s FAIL; log: %s)\n' "$nok" "$nfail" "$log"
+    fi
+    grep -E "^(--- FAIL|FAIL|panic)" "$log" | head -30
     fail=$((fail+1))
   fi
   return $rc
@@ -184,15 +222,37 @@ cmd_test() {
   # Normalize every package to a module-relative "./..." path. A bare
   # "internal/compile" is mis-resolved by Go as the std-lib `internal`
   # package ("not in std"); the "./" prefix makes it module-relative.
+  # ⚠️ Pattern paths already carry the "./" prefix, and prefixing "./..."
+  # again yields the invalid "././..." which Go rejects with "no test files" —
+  # that produced a false-green SKIP. Patterns are routed to run_all_pkgs.
   local norm=()
+  local has_pattern=0
   for p in "${pkgs[@]}"; do
+    if [[ "$p" == "./..." || "$p" == "..." || "$p" == "./internal/..." || "$p" == "internal/..." ]]; then
+      has_pattern=1
+      continue
+    fi
     [[ "$p" == ./* ]] || p="./$p"
     norm+=("$p")
   done
-  pkgs=("${norm[@]}")
+  if [ ${#norm[@]} -gt 0 ]; then
+    pkgs=("${norm[@]}")
+  else
+    pkgs=()
+  fi
+
+  local overall=0
+  if [ "$has_pattern" -eq 1 ]; then
+    run_all_pkgs || overall=1
+  fi
+
+  if [ ${#pkgs[@]} -eq 0 ]; then
+    [ "$has_pattern" -eq 1 ] && return $overall
+    echo "  FAIL  no package arguments and no default set" >&2
+    return 1
+  fi
 
   echo "  [test] running ${#pkgs[@]} package(s) with -count=1 ..."
-  local overall=0
   for p in "${pkgs[@]}"; do
     run_one_pkg "$p" || overall=1
   done
