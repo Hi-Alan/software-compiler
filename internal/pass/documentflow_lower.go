@@ -255,34 +255,6 @@ func parentFieldForLine(line bir.Entity, parentName string) string {
 	return ToSnake(parentName) + "_id"
 }
 
-func lineFieldMap(sourceLine, targetLine bir.Entity) map[string]string {
-	out := map[string]string{}
-	targetByName := map[string]bool{}
-	for _, f := range targetLine.Fields {
-		if f.Computed != "" {
-			continue
-		}
-		targetByName[f.Name] = true
-	}
-	for _, sf := range sourceLine.Fields {
-		if sf.Computed != "" {
-			continue
-		}
-		if targetByName[sf.Name] {
-			out[sf.Name] = sf.Name
-		}
-	}
-	if _, ok := out["qty"]; !ok {
-		if targetByName["shipped_qty"] {
-			out["qty"] = "shipped_qty"
-		}
-	}
-	if len(out) == 0 {
-		return map[string]string{"product": "product", "qty": "shipped_qty"}
-	}
-	return out
-}
-
 func entityHasCompleteTransition(e *bir.Entity) bool {
 	for _, ref := range e.Patterns {
 		if ref.Name != "lifecycle" {

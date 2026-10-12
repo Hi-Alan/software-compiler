@@ -26,25 +26,6 @@ func isComposite(typ string) bool {
 	return false
 }
 
-// integerStored reports whether a money/quantity field lowers to a bigint
-// column counted in its base scale. RFC-0017's integerization is gated on the
-// unit table being in force: a field whose unit/currency resolves against a
-// BIR 0.4 table is integer-stored, while BIR 0.3 (no table) keeps decimal.
-// An unresolvable reference is not integer-stored — validation has already
-// reported it as KERN-009, and guessing a storage type there would only
-// obscure the diagnostic.
-func integerStored(f bir.Field, tables bir.UnitTable) bool {
-	switch f.Type {
-	case "money":
-		_, ok := tables.CurrencyScale(f.Currency)
-		return ok
-	case "quantity":
-		_, ok := tables.Member(f.Unit)
-		return ok
-	}
-	return false
-}
-
 // compositeColumns returns the physical columns a BIR 0.3 field lowers into,
 // in stable order: the main column plus satellites. baseCol is the physical
 // name of the main column; src is the originating BIR field for provenance.

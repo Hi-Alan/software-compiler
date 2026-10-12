@@ -735,15 +735,6 @@ func orderTablesByFK(tables []tir.Table) ([]tir.Table, error) {
 	return ordered, nil
 }
 
-func findField(e bir.Entity, name string) *bir.Field {
-	for i := range e.Fields {
-		if e.Fields[i].Name == name {
-			return &e.Fields[i]
-		}
-	}
-	return nil
-}
-
 func fieldLabel(f bir.Field) string {
 	if f.Label != "" {
 		return f.Label
