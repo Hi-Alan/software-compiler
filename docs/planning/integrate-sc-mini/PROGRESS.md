@@ -510,3 +510,79 @@ owner 选了「逐项」⇒ 先出**完整字段清单**再逐项过。
 派 `c2-zero` 枚举 `EntityCapabilities` 全字段并给建议，**核实计划文档的「14 个」是否准确**
 （⛔ 不许为凑数调口径 —— 这是项目登记过的错误模式）。
 产出后由 owner 逐项拍板，**再**派实施。
+
+---
+
+## 22. B-2 完成：PS 接入 v2 可行性 → 建议路径 γ（2026-10-11 22:45）
+
+> 报告 `reports/R9-b2-ps-v2-feasibility.md`。lead 已独立复核其四条关键论断（全部成立）。
+
+### 22.1 结论：选**路径 γ**（改断言范围 + 显式登记缺口），前置依赖为零
+
+**B-2 推翻了 lead 派发时的两个前提**（又一次「lead 给的量级/路径前提也是错的」同型）：
+
+| lead 原判 | B-2 实测（成立） |
+|---|---|
+| 「路径 α 只是让 `runV2` 也调 PS，最小改动」 | ⛔ **误判**。`presentation.Project` 签名吃 `*tir.FrontendIR`（`spec.go:303`），v2 产 `*tir2.Frontend` ⇒ **类型不兼容**，须新写投影函数 + 改 `tir2` IR + 改 v2 前端模板 |
+| 「10 个负例的诊断来自渲染期」 | ⛔ **不成立**。10 条全部由 **PS 载入/结构/符号校验**产生（`runner.go:727-738` 的码全是 `PRES-*`），故 v2 下全静默 |
+
+### 22.2 核心分辨（报告最高价值：哪部分是缺口，哪部分已有能力）
+
+| 类别 | 内容 | 依据 |
+|---|---|---|
+| 🔴 **真缺口** | compose / emphasis / blocks 在 `tir2.PageCol`/`Page` **无载体字段**（字段全集已列）；v2 模板零命中；`PRES-001/002/003`、`PRES-PROJ-001/002` 在 v2 **全无产生点** | lead 已复核：搜 `compose|emphasis` 在 `internal/tir2/*.go` 无 presentation 语义命中 |
+| 🟡 **半缺口** | label 覆盖、`Fields` 重排 —— `tir2` 字段在，**缺接线** | — |
+| 🟢 **v2 已有能力** | L2 读键集**已实现**：`projection.DeriveV2`（`baseline.go:42`） | lead 已复核 |
+
+⚠️ **澄清一处易误判**：`internal/tir2/endpoint.go:302` 有个 `Compose` 字段，
+但它是**授权 grant 的组合规则**（RFC-0001，`monotone_or`），**与 presentation 的 compose 无关**。
+
+### 22.3 🔴🔴 最重要发现：v2 的 L2 语义是**刻意换了一套**，不是「没写」
+
+`internal/projection/baseline.go:35-40` 源码注释原文（lead 已读）：
+> *"the v2 pipeline **consumes no PS yet**, so the read contract is the same explicit
+> baseline the lowering has always served — now derived in one place, by DP"*
+
+实跑产物对比（agent 实测）：
+
+| | L2 读键集 | 含义 |
+|---|---|---|
+| v1 | `[name, tier]` | **PS 授予的并集**（窄） |
+| v2 | `[id, name, tier, created_at, updated_at]` | **输入契约基线**（宽） |
+
+⇒ 接 PS **不是「把 v1 的东西搬过来」，而是「在已有的另一套策略上叠层并裁决取舍」**。
+这决定了 B-2 不能按「补缺失功能」估工时。
+
+### 22.4 ⚠️ S6a 任务书的覆盖缺口（B-2 新发现）
+
+S6a 的增量是 **interact / layout / blocks**，**不含 compose / emphasis**
+⇒ **即便 S6a 全部做完，`x6` 的 6 个 `generated_target` 断言仍无 v2 等价物。**
+⚠️ 这条必须登记为独立缺口，否则会误以为「S6a 完成 ⇒ B 批自动解锁」。
+
+### 22.5 安全论断：10 个负例在 v2 下**静默通过**（lead 已复核逻辑必然性）
+
+`runner.go:727-738` 的 10 个负例期望码**全是 `PRES-*`**（PS 校验码）
+⇒ 被测对象就是 PS 本身，而 v2 不读 PS ⇒ 无被测对象。
+
+agent 实测：10/10 在 v2 下 **exit 0、零诊断、并发布 101 个文件**（v1 全部正确拒绝）。
+
+⚠️ **失败形态要分清**：今天是**红**（会主动报警，是好事）。
+**真正的危险是 γ 不登记而把断言改写成恒真** ⇒ 变绿但变空。
+⇒ **γ 的强制配套**：负例**保留为红或进 `excluded:`，⛔ 绝不改恒真**。
+
+### 22.6 B-3 判据（三条，第 3 条最关键）
+
+1. `go build ./...` 绿
+2. `go list -deps ./internal/pass | grep internal/tir$` 无命中
+3. 🔴 **每个被摘断言点在 PROGRESS 有具名缺口条目**（不许静默消失）
+
+### 22.7 取证纠错（agent 如实登记，值得记）
+
+首轮实验误用 `--input`（该 CLI 用**位置参数**）；次轮输出目录嵌在输入目录内被
+`validateOutputDir` 拒绝 —— **若不复核，Q3 结论会完全相反**。
+另：`runDeterminism`（`runner.go:1041`）未设 Pipeline，**今天已在跑 v2**。
+
+### 22.8 ⏳ 唯一需 owner 拍板的点
+
+**是否接受「窗口期」**：在 compose/emphasis 补齐前，x6 的部分断言处于「已登记缺口 + 不覆盖」状态。
+lead 意见：可接受，**前提是缺口具名登记 + 探针锁定**（防止悄悄消失）。
