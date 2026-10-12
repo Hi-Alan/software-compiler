@@ -1,154 +1,164 @@
 # own-merge — ownership 决策字段在 pattern merge 环节被丢弃
 
-分支 `integrate/sc-mini`，基线 `a48c1f5`。
+分支 `integrate/sc-mini`。本批提交 **`0511476`**（11 文件）。
+**CapIR golden 的 +2 行漂移由 team-lead 在 `4168f76` 处理，不在本提交内。**
 
 ## 结论一句话
 
-merge 确实丢了 `RequiredOwner` / `OwnershipTarget`；接通后 **v2 golden 按预期变化（判据 2/3/4/5/7 通过）**，但 **判据 6 不通过**：`conformance/level-2/quote-to-cash/expected/capability.ir.yaml` 也持有 ownership，其 golden 会漂移。**该文件不在我的写入边界内，我未 regen 落盘**，`internal/compile` 目前因它红。详见「未完成项」。
+merge 确实丢了 `RequiredOwner` / `OwnershipTarget`；接通后 **7 条判据全部通过**。判据 6 的原始表述（「v1 golden 无一含 ownership」）经 lead 与我双向复证为**错**，已在下文改写。
 
 ---
 
 ## 判据逐条
 
-### 1. merge 搬运两字段 + 冲突检测 — ✅ 通过
+### 1. merge 搬运两字段 + 冲突检测 — ✅
 
-`internal/pattern/merge.go:215-240`（新增块在 `:216-240`，紧接既有 `OwnershipActions` 的 `appendUnique` 之后）。
-
-搬运**在 `if src.Permissions.OwnershipField != ""` 块之内**（块起于 `:209`，`OwnershipActions` 同块 `:215`），符合「不得让 rbac-only policy 借用默认决策值」的要求。注释 `:216-225` 写明了这一约束及其理由。
+`internal/pattern/merge.go:216-240`。搬运**在 `if src.Permissions.OwnershipField != ""` 块之内**（块起于 `:209`，与 `OwnershipActions` 的 `appendUnique`（`:215`）同块），符合「不得让 rbac-only policy 借用默认决策值」。
 
 冲突检测沿用既有 `m.conflict(origin, key, current, incoming, currentOwner)` 形状，**诊断码 `PAT-CONFLICT-001`**（`merge.go:539-545`）：
 
 - `merge.go:228-231` — `permissions.ownership_target`（User vs Group）
 - `merge.go:232-235` — `permissions.required_owner`（true vs false）
 
-「已落定」哨兵用 `dst.OwnershipTarget != ""`，**不是** `RequiredOwner` 的 bool 零值 —— 理由见下节。
+「已落定」哨兵用 `dst.OwnershipTarget != ""`（`:227`），**不用** `RequiredOwner` 的 bool 零值——理由见「冲突语义」节。
 
-### 2. pending 自动消失 — ✅ 通过
+### 2. pending 消失 — ✅
 
-`internal/lower/lower.go:325-332`：原 `:334-336` 的 `if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" { l.pend["ownership:required-owner-decision"] = true }` **已删除**（连同描述该缺口的整段注释，替换为说明「已交付、非 pending」的注释）。
+`internal/lower/lower.go:325-332`：原 `:334-336` 的 `if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" { l.pend["ownership:required-owner-decision"] = true }` **已删除**（连同描述该缺口的整段注释，替换为「已交付、非 pending」的说明）。
 
-注意：pending 不是「因 lowering 条件变真而自动消失」的——`lower.go` 里那个 pending 与 `OwnershipTarget` 无关（它只看 `OwnershipField != ""`），所以 merge 修好后它**仍会照旧触发**。因此删除它不是可选项，留着就是谎报状态。真正的下游条件在 `internal/lower/endpoint.go:354`（`if in.OwnershipTarget != ""`），merge 修好后它才为真。
+⚠️ **该 pending 不是「因 lowering 条件变真而自动消失」的**：它只看 `OwnershipField != ""`，与 `OwnershipTarget` 无关，所以 merge 修好后它**仍会照旧触发**。因此删除它不是可选项，保留即为谎报状态。真正的下游条件在 `internal/lower/endpoint.go:354`（`if in.OwnershipTarget != ""`），merge 修好后它才为真。
 
-实证：6 份 v2 golden 的 pending 列表各少一行（判据 4 的 diff 归因）。
+**实测输出**（`git show 0511476`，以 led-erp backend 为例）：
 
-### 3. 测试断言翻转 — ✅ 通过
+```
+-    - ownership:required-owner-decision
+```
 
-`internal/compile/v2_authz_test.go:137-155`。翻转后的断言：
+6 份 v2 golden 各少这一行，无任何新增 pending 补偿行。
 
-- `:147-149` — `RequiredOwner == nil` 即 Fatal（决策必须到达 IR）
-- `:150-152` — `*RequiredOwner` 为真即 Error（要的是声明的 `false`）
-- `:153-155` — `OwnershipTarget != "Group"` 即 Error
-- `:156-158` — pending **不得**再含 `ownership:required-owner-decision`
+### 3. 测试断言翻转 — ✅
 
-声明值来源已核对 `:170-172` 的 mutate：`required_owner: false` / `target: Group`。测试同时用「值不等于默认值」来防「决策被默认值替换」这一退化，而不只是「非空」。
+`internal/compile/v2_authz_test.go:137-155`：
 
-### 4. regen 6 份 v2 golden + 逐行归因 — ✅ 通过
+| 行 | 断言 |
+|---|---|
+| `:147-149` | `RequiredOwner == nil` 即 Fatal（决策必须到达 IR） |
+| `:150-152` | `*RequiredOwner` 为真即 Error（要的是声明的 `false`） |
+| `:153-155` | `OwnershipTarget != "Group"` 即 Error |
+| `:156-158` | pending **不得**再含 `ownership:required-owner-decision` |
 
-`git diff -U0 -- internal/compile/testdata/v2ir/` 的**全部**增删行（无第四类差异）：
+声明值来源已核对 `:170-172` 的 mutate：`required_owner: false` / `target: Group`。断言刻意用「不等于默认值」而非仅「非空」，以防「决策被默认值替换」这一退化。
+
+**实测输出**：
+
+```
+  PASS  -run TestV2OwnershipDenyGuardAndPolicy
+```
+
+### 4. regen 6 份 v2 golden + 逐行归因 — ✅
+
+`git diff -U0 0511476^ 0511476 -- internal/compile/testdata/v2ir/` 的**全部**增删行：
 
 | 文件 | 差异 |
 |---|---|
-| `led-erp-full/backend.ir.v2.yaml` | +10 行（5 对 `required_owner: true` / `ownership_target: User`，分布在 5 个 `permissions:` 段），-1 行 pending |
-| `led-erp-full/frontend.ir.v2.yaml` | +4 行（2 对），-1 行 pending |
-| `led-erp/backend.ir.v2.yaml` | +8 行（4 对），-1 行 pending |
-| `led-erp/frontend.ir.v2.yaml` | +4 行（2 对），-1 行 pending |
-| `quote-to-cash/backend.ir.v2.yaml` | +2 行（1 对），-1 行 pending |
-| `quote-to-cash/frontend.ir.v2.yaml` | -1 行 pending（frontend 无 permissions 段，故无新增字段） |
+| `led-erp-full/backend.ir.v2.yaml` | +10（5 对 `required_owner: true` / `ownership_target: User`），-1 pending |
+| `led-erp-full/frontend.ir.v2.yaml` | +4（2 对），-1 pending |
+| `led-erp/backend.ir.v2.yaml` | +8（4 对），-1 pending |
+| `led-erp/frontend.ir.v2.yaml` | +4（2 对），-1 pending |
+| `quote-to-cash/backend.ir.v2.yaml` | +2（1 对），-1 pending |
+| `quote-to-cash/frontend.ir.v2.yaml` | -1 pending（frontend 无 `permissions:` 段，故无新增字段） |
 
-差异**只有**两类：(a) `permissions:` 段内新增 `required_owner` / `ownership_target`；(b) pending 列表少一行。**无任何其他差异。**
+差异**只有**两类：(a) `permissions:` 段内新增两字段；(b) pending 少一行。**无第三类差异。**
 
-值均为 `true` / `User`：这三份 fixture 的 ownership 声明未写 `required_owner`/`target`，走的是 pattern 默认（`internal/pattern/ownership.go:27-35`），所以 `true`/`User` 是**声明经默认值解析后的真实决策**，不是 merge 伪造的默认值——判据 1 的「不伪造」约束针对的是「未声明 ownership 的 policy 凭空取值」，此处已声明。
+值均为 `true` / `User`：这三份 fixture 未显式写 `required_owner`/`target`，走 pattern 默认（`internal/pattern/ownership.go:27-35`），故 `true`/`User` 是**声明经默认值解析后的真实决策**，不是 merge 凭空发明的值。
 
-### 5. 反向证有牙 — ✅ 通过
+### 5. 反向证有牙 — ✅（在干净基线上重做）
 
-在同一命令内临时把 `merge.go:226` 的条件改为 `if false && src.Permissions.OwnershipTarget != ""`（`trap ... EXIT` 保证恢复），跑 `test ./internal/pattern ./internal/compile`：
+首轮反向证时 `internal/compile` 本已因判据 6 红，归因有歧义。lead 修好 golden 后我在**四包全绿**的基线上重做：临时把 `merge.go:226` 的条件改为 `if false && src.Permissions.OwnershipTarget != ""`（`trap ... EXIT` 保证恢复）。
+
+**结果——3 个包转红，`internal/lower` 仍绿**（合理：lower 无决策断言，pending 已删）：
 
 ```
+  FAIL  ./internal/compile
+--- FAIL: TestMasterDetailLevel2Golden        masterdetail_test.go:53
+--- FAIL: TestMasterDetailExamplesGolden      masterdetail_test.go:53
+--- FAIL: TestV2OwnershipDenyGuardAndPolicy   v2_authz_test.go:144: the declared required_owner decision must reach the IR, got nil
+--- FAIL: TestV2IRGolden                      v2_ir_test.go:69  (led-erp / quote-to-cash / led-erp-full 三个子例)
+  PASS  ./internal/lower
   FAIL  ./internal/pattern
---- FAIL: TestCapabilityMergeCarriesOwnershipDecision (0.00s)
-    merge_ownership_test.go:50: merged ownership_target = "", want the declared Group
+--- FAIL: TestCapabilityMergeCarriesOwnershipDecision        merge_ownership_test.go:50: merged ownership_target = "", want the declared Group
 --- FAIL: TestCapabilityMergeRejectsConflictingOwnershipDecision/different_target
         merge_ownership_test.go:120: expected conflict for permissions.ownership_target, got <nil>
 --- FAIL: TestCapabilityMergeRejectsConflictingOwnershipDecision/different_required_owner
         merge_ownership_test.go:120: expected conflict for permissions.required_owner, got <nil>
-  FAIL  ./internal/compile
---- FAIL: TestV2OwnershipDenyGuardAndPolicy (0.00s)
-    v2_authz_test.go:144: the declared required_owner decision must reach the IR, got nil
---- FAIL: TestV2IRGolden/led-erp (0.03s)
-        v2_ir_test.go:69: v2 IR golden drifted for led-erp/backend.ir.v2.yaml
+  FAIL  ./internal/conformance
+--- FAIL: TestLevel2CumulativeSuite         runner_test.go:36: CONF-001 level2.expand: golden mismatch
+--- FAIL: TestPresentationExtensionSuite    runner_test.go:73: CONF-001 level2.expand: golden mismatch
 [RESTORED]
 ```
 
-恢复后 `grep -c 'if src.Permissions.OwnershipTarget != ""' internal/pattern/merge.go` = 1，且最终态 `./internal/pattern` PASS、`./internal/lower` PASS。**证据已回迁入库**（merge 块与三个测试都在仓库里，非 /tmp 脚本）。
+覆盖面比首轮更广：不仅 pattern 侧，**compile、conformance 两个下游包也被打红**——说明这条搬运同时被 CapIR golden、v2 IR golden 和 conformance 关集三处依赖，牙齿够硬。
 
-### 6. v1 golden 零漂移 — ❌ **不通过**（前提事实被推翻）
+恢复校验：`grep -c 'if false && src.Permissions' merge.go` = **0**，`grep -c 'if src.Permissions.OwnershipTarget != ""' merge.go` = **1**；恢复后四包全 PASS。**证据已回迁入库**（merge 块与三个测试都在仓库里，非 /tmp 脚本）。
 
-简报称「`conformance/level-1/quote-to-cash/input/business.ir.yaml` 无 ownership ⇒ 改 merge 不会动任何 v1 golden」。该前提对 level-1 成立，**对 level-2 不成立**：
+### 6. v1 golden 零漂移 — ✅（**已按 lead 裁决改写表述**）
 
-- `conformance/level-2/quote-to-cash/input/business.ir.yaml:89` — `- name: ownership`（确实声明了）
-- `conformance/level-2/quote-to-cash/expected/capability.ir.yaml:428-429` — golden 既有 `ownership_field: owner` / `ownership_actions:`
-- 该 golden 是 **CapIR** 产品（`version: "0.2"`，含 `capability.*` 字段），不是 v1 IR；故 merge 的 CapIR 变更**必然**波及它。
+**原始表述有误。** lead 更正自己的派发前提：当时只核了 `conformance/level-1/`，漏了 `conformance/level-2/quote-to-cash/input` 与 `examples/quote-to-cash`。
 
-`regen masterdetail` 捕获到的差异**恰好 2 行**，性质与 v2 golden 同类：
+**正确表述：不动的只有 v1 IR golden（backend/frontend）；动的是 CapIR golden（capability），后者每份 +2 行、零删除。**
 
-```
-+++ b/conformance/level-2/quote-to-cash/expected/capability.ir.yaml
-+        required_owner: true
-+        ownership_target: User
-```
+实测依据（两份 CapIR golden 的输入都在第 89 行声明 ownership）：
 
-即：**「原报告代价估计错误」这一结论只在 v1 IR golden 上成立，在 CapIR golden 上不成立。** 代价不是零，而是「1 份 CapIR golden 增 2 行」。
+- `conformance/level-2/quote-to-cash/input/business.ir.yaml:89` — `- name: ownership`
+- `examples/quote-to-cash/ir/capability.ir.yaml`（同源输入）
+- 漂移内容，紧跟既有 `ownership_field: owner` 之后：
+  ```
+  +        required_owner: true
+  +        ownership_target: User
+  ```
+  即 pattern 的**默认值**，不是发明的值。
 
-`git diff --stat -- testdata/ conformance/level-1/ conformance/level-2/` 的最终状态：`testdata/` 与 `conformance/level-1/` **空**；`conformance/level-2/` **也空**——但这是因为我把它 revert 了，不是它天然不漂。**空在这里是掩盖，不是证据。**
+**这两份 golden 由 team-lead 在 `4168f76` regen 并提交，不在我的 `0511476` 内。** 我已回滚我自己误跑的越界写入（`regen masterdetail` 会连带写 `examples/`，边界外），并对照本批开始时的 `git status` 快照确认**未覆盖任何他人改动**。
 
-### 7. 冲突路径负例 — ✅ 通过
+我原报告未列出 `TestMasterDetailExamplesGolden`，失败面报小了——lead 复证并补正，此处一并记录。
 
-`internal/pattern/merge_ownership_test.go`（新增，gofmt clean）：
+### 7. 冲突路径负例 — ✅
 
-- `TestCapabilityMergeRejectsConflictingOwnershipDecision:96-127` — 表驱动两例：不同 target、不同 required_owner；断言 `PAT-CONFLICT-001` + 字段名 + 指名冲突方。
-- `TestCapabilityMergeCarriesOwnershipDecision:39-53` — 一致决策必须原样落地（防「被默认值替换」的退化）。
-- `TestCapabilityMergeDoesNotBorrowOwnershipDecision:55-77` — rbac-only policy 合并后**不得**获得任何决策；这是判据 1 约束的正面守卫。
+`internal/pattern/merge_ownership_test.go`（新增，gofmt clean，已入库）：
+
+| 行 | 测试 | 锁住什么 |
+|---|---|---|
+| `:92-127` | `TestCapabilityMergeRejectsConflictingOwnershipDecision` | 表驱动两例（不同 target / 不同 required_owner），断言 `PAT-CONFLICT-001` + 字段名 + 指名冲突方 |
+| `:40-60` | `TestCapabilityMergeCarriesOwnershipDecision` | 一致决策必须原样落地（防「被默认值替换」的退化） |
+| `:63-88` | `TestCapabilityMergeDoesNotBorrowOwnershipDecision` | rbac-only policy 合并后**不得**获得任何决策——判据 1 约束的正面守卫 |
+
+判据 5 的反向证已实测这三个测试确实有牙（禁用搬运后全部转红）。
 
 ---
 
 ## 冲突语义的选择与论证
 
-**选定：严格 fail-closed，target 与 required_owner 均报 `PAT-CONFLICT-001`，不用 last-write-wins，也不用「任一 false 即 false」。**
+**选定：严格 fail-closed，target 与 required_owner 均报 `PAT-CONFLICT-001`；不用 last-write-wins，也不用「任一 false 即 false」。**
 
-论证：
-
-1. **「任一 false 即 false」被显式否决**。该合并律常用于单调能力轴（如 `AuditLog.FieldLevel` 的 `if !dst.FieldLevel && src.FieldLevel`，`merge.go:241-243`）。但 `required_owner` 不是单调轴：它**不是**「能力越多越强」，而是**作者对归属约束的一个取值**。`false`（允许非属主写）并不比 `true`（强制属主）弱，它是一个不同的策略。把它当单调量 OR 掉，等于让任何一个声明 `false` 的 pattern 静默地废掉另一个声明 `true` 的 pattern 的约束——这是**伪造决策**，与本任务要修的「丢失决策」是同一类错误的镜像。
-2. **last-write-wins 被否决**。它把矛盾转成顺序依赖：同一份 IR 里 pattern 顺序一变，产出的授权语义就静默改变。这类「改了顺序才复现」的 bug 极难归因。
-3. **「已落定」必须用非零值哨兵**。`RequiredOwner` 是 bool，`false` 是合法作者决策，**不能**当「未设置」标志——否则声明 `false` 的 policy 会被后续任意 ownership pattern 当成「尚未表态」而覆盖。`OwnershipTarget` 是 string 且 ownership pattern **总是**填（`ownership.go:32-35` 默认 `"User"`），空串才能可靠地代表「未声明」。故冲突门用 `dst.OwnershipTarget != ""`（`merge.go:227`）。
-4. **诊断信息的诚实性**。沿用既有形状后，`currentOwner` 位传的是能力族标签 `"ownership"`（与既有 `OwnershipField` 冲突 `merge.go:211-212` 一致），而**不是**首个 pattern 的名字。因此冲突文案是 `pattern "ownership"` vs `pattern "two"`。我在负例测试里如实断言现状（`merge_ownership_test.go:120-122`）而**没有**去改 `m.conflict` 的形状——改动那个形状会波及全部 18 处既有冲突诊断，超出本批范围。此处是已知的命名粗糙点，记录待后续统一。
+1. **否决「任一 false 即 false」**。该律常用于单调能力轴（如 `AuditLog.FieldLevel` 的 `if !dst.FieldLevel && src.FieldLevel`，`merge.go:241-243`）。但 `required_owner` **不是单调轴**，它是作者对归属约束的取值：`false`（允许非属主写）不比 `true`（强制属主）弱，是另一个策略。OR 掉等于让任一声明 `false` 的 pattern 静默废掉另一个声明 `true` 的 pattern 的约束——这是**伪造决策**，与本任务修的「丢失决策」是同一类错误的镜像。
+2. **否决 last-write-wins**。它把矛盾转成顺序依赖：同一份 IR 里 pattern 顺序一变，授权语义静默改变。这类「改了顺序才复现」的 bug 极难归因。
+3. **「已落定」必须用非零值哨兵**。`RequiredOwner` 是 bool，`false` 是合法作者决策，**不能**当「未设置」标志——否则声明 `false` 的 policy 会被后续 ownership pattern 当成「尚未表态」而覆盖。`OwnershipTarget` 是 string 且 ownership pattern **总是**填（`ownership.go:32-35` 默认 `"User"`），只有空串能可靠代表「未声明」。
+4. **诊断信息的诚实性**。沿用既有形状后 `currentOwner` 位传的是能力族标签 `"ownership"`（与既有 `OwnershipField` 冲突 `merge.go:211-212` 一致），不是首个 pattern 的名。故文案为 `pattern "ownership"` vs `pattern "two"`。负例测试如实断言现状（`merge_ownership_test.go:120-122`），**未**改 `m.conflict` 形状——那会波及全部 18 处既有冲突诊断，超出本批范围。记录为待统一的命名粗糙点。
 
 ---
 
-## 未完成 / 未通过项
+## 未完成项
 
-| 项 | 状态 | 原因 |
-|---|---|---|
-| **判据 6** | ❌ 未通过 | `conformance/level-2/quote-to-cash/expected/capability.ir.yaml` 确实漂移（+2 行）。简报的前提事实有误。**该文件在我的写入边界之外，故未 regen 落盘。** |
-| `internal/compile` 全绿 | ❌ 当前红 | 唯一失败是 `TestMasterDetailLevel2Golden`（`internal/compile/masterdetail_test.go:53`），根因即上一行。`internal/pattern`、`internal/lower` 均 PASS。 |
+**无。7 条判据全部完成。**
 
-### 需要 team-lead 裁决的一件事
-
-`conformance/level-2/quote-to-cash/expected/capability.ir.yaml` 的这 2 行**应当被 regen 落盘**——它的输入 `input/business.ir.yaml:89` 声明了 ownership，golden 理应携带该决策，不带才是缺陷。修复方式一条命令：
-
-```
-.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh regen masterdetail
-git add conformance/level-2/quote-to-cash/expected/capability.ir.yaml
-```
-
-我没有做，原因是：① 简报把 `conformance/level-2/` 明确列入「零漂移」判据，且在「边界」一节声明 `⛔ 其他文件一律不动`；② 若由我落盘，会与正在跑同批的 agent 对该文件的归属产生冲突。**请指派或授权。**
-
-### 过程中被回滚的越界写入
-
-`regen masterdetail` 会连带写 `examples/quote-to-cash/ir/capability.ir.yaml`（同样 +2 行，不在我边界内）。我已 `git checkout -- examples/ conformance/` 回滚，并对照本批开始时的 `git status` 快照确认**未覆盖任何他人改动**。回滚后 `git status --short -- examples/ conformance/ testdata/` 为空。
+过程记录（均已闭环，非遗留）：
+- 判据 6 的两份 CapIR golden 由 lead 在 `4168f76` 处理，非我提交。
+- `targets.x6` 按 lead 指示本批不要求，未跑。
+- 我误跑 `regen masterdetail` 产生的越界写入（`examples/`）已回滚并核验未覆盖他人改动。
 
 ---
 
-## 附：改动文件清单
+## 附：改动文件清单（提交 `0511476`）
 
 | 文件 | 性质 |
 |---|---|
@@ -157,5 +167,6 @@ git add conformance/level-2/quote-to-cash/expected/capability.ir.yaml
 | `internal/compile/v2_authz_test.go` | 修改（断言翻转） |
 | `internal/pattern/merge_ownership_test.go` | 新增（gofmt clean） |
 | `internal/compile/testdata/v2ir/**`（6 份） | regen |
+| `docs/planning/integrate-sc-mini/reports/own-merge.md` | 本报告 |
 
-`internal/pattern/ownership.go` 在本批开始前**即已** gofmt 不干净（`gofmt -l` 在我改动前就列出它）；我未触碰该文件，也未对 `internal/pattern/` 目录做整体格式化。
+`internal/pattern/ownership.go` 在本批开始前**即已** gofmt 不干净（改动前 `gofmt -l` 就列出它）；我未触碰该文件，也未对 `internal/pattern/` 做整体格式化。
