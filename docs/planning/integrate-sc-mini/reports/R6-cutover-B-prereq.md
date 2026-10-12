@@ -9,6 +9,31 @@
 
 ---
 
+## 🔴 勘误（2026-10-11 21:2x，R7-1 复核后追加）
+
+**§2.3 / §2.5 / §5.1(1) 的「保留 7 文件、删 18 文件」清单不可执行，照做会让 v2 立刻编译失败。**
+R7-1（`reports/R7-pass-split-plan.md`，隔离 worktree 实测）推翻本报告 §2.1 的**取证方法**：
+
+- **错误方法**：§2.1 在 `runV2` 函数体内扫 `pass.` 前缀，得出「v2 依赖面精确为 1 个符号」。
+  该方法**结构上查不到传递依赖** —— `runV2` 体内 `pass.` 只出现 1 次，但它调用的
+  `Check(opts.InputDir)`（`compile.go:256`）内部另有 `pass.NormalizePass`（`:518`，
+  经 `Normalize`）、`pass.RelationPass`（`:477`）、`pass.ExpandPass`（`:483`）。
+- **实测修正**：v2 对 `pass` 的依赖是 **4 个符号**，真实最小保留集 **11 文件 / 约 1370 行**，
+  **不是** 7 文件 / 389 行。
+- **§5.1(1) 中被划为「删」的 `expand.go` / `relation.go` / `actions.go` / `contract.go` /
+  `reporting.go` / `service.go` 实际是 v2 传递依赖**，删除即红；`compile.go:483` 更是 **v2 路径**。
+- **§2.4 「`Enrichment` 可全删」不成立**：只能删 `ColumnFor`/`TableFor` 两个方法，结构体须留
+  （`RelationPass` 产出它）。且 `RelationPass` 产出 **`KERN-011`**（`relation.go:138`，
+  `diagnostic/codes.go:60` 定义为 `SeverityError`）并在 v2 路径执行 ⇒ 误删是**静默丢校验**
+  （少报诊断，不是报错）——比编译失败更危险。
+- **§2.5 「顺带切断 `pattern`」错误**：`pattern` 仍在保留子集的依赖闭包内（实测）。
+
+**正确方案见 `reports/R7-pass-split-plan.md`（方案 A：原地保留，零调用点改动）。**
+本报告其余部分（§1 六项前置裁决、§3 五套 target 对账、§4 `internal/presentation` 发现）
+经 R7-1 复核仍成立。
+
+---
+
 ## 0. 证据口径
 
 | 手段 | 说明 |
