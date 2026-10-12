@@ -1112,3 +1112,90 @@ lead 当时已读到原文，却仍在 §28.2 指出「该裁决推翻了 v1 论
 ⇒ **推广：遇到「某处实现与我的判断不一致」时，先假设「实现方是对的、我漏了依据」，
 再考虑「实现过时了」。** 尤其当实现方是**另一个已验证的项目**（sc-mini 有 28,750 LOC 与 233 诊断码）
 而我的判断来自**几分钟的推断**。
+
+---
+
+## 30. R12 完成：L2 已接线，owner 裁决**已生效**（2026-10-12 00:5x）
+
+> 提交 `a2362ed`（实现）→ `a0ba482`（注释）→ `86b87c3`（接线）+ 2 报告。
+> **lead 已独立复核：`go build ./...` 绿 · `regress.sh test ./...` 全量零 FAIL · v1 路径零 hunk。**
+
+### 30.1 ✅ 裁决生效：L2 现由 PS 驱动
+
+`internal/compile/compile.go` 的 `runV2`（`:309/:316/:318`）现读 PS：
+
+```
+spec, found, _, perr := presentation.LoadFromDir(opts.InputDir)   // 与 v1 runPasses:559 同入口
+if found { proj = projection.DeriveV2FromPS(check.Capability, spec) }  // 有 PS → 窄（授予并集）
+else      { proj = projection.DeriveV2(check.Capability) }              // 无 PS → 宽（兜底）
+```
+
+⚠️ **`DeriveV2` 保留未删**（`:318`）—— 对应 sc-mini 的
+*"An endpoint no view consumes falls back to the full model key set"* ⇒ **回退是设计的一部分**。
+⚠️ **`runPasses`（v1 路径）零 hunk**（lead 用 `git show | grep -E '^[-+].*runPasses'` 核实为空）。
+
+### 30.2 ✅ `ps:*` pending **7 项一项未减**（agent 依据产物实测，不是推断）
+
+理由：接线后两个带 PS 输入的 `frontend.ir.v2.yaml` 与接线前**逐字节相同**
+⇒ **7 项全是「页面怎么呈现」，接线动的是「API 返回什么」** ⇒ 无一项因接线而通。
+仅修正 `lower.go` 注释里两处**因接线而失真的旧论断**（保留可核对性，**非减项**）。
+
+⚠️ **这是本批最重要的纪律执行**：agent 手上有「减 pending 让清单变短」的动机，
+但它**用产物实测证明减不了**，并选择**只修注释**。
+若按「接线了总该有些通了」的直觉去减，就是**把已登记缺口变成静默缺失**。
+
+### 30.3 🔴 agent 两次自我纠错（都值得记）
+
+| # | 它犯的错 | 纠正 |
+|---|---|---|
+| 1 | 初版断言「DP 必须随 PS 变化」，在接线**正确**时红了 | 根因：x6 的 Customer `ssn` 被 field-security 裁掉 ⇒ **窄规则与宽基线得到同一键集** ⇒ **断言错了不是代码错了** |
+| 2 | — | ⚠️ 第 2 条即「红不等于对」的又一实例：**红可能是断言写错，不是实现错** |
+
+### 30.4 🔴🔴 最关键发现：**两个既有 PS 输入都无法证伪接线**
+
+实测：**全仓仅 2 个输入带 PS**（`examples/crm` / `conformance/extensions/presentation.x6/input`），
+且**两者的 PS 都授予了全部字段** ⇒ **对着「完全忽略 PS 返回全字段」的编译器，两个 golden 一样绿**。
+
+⇒ **若只看既有 golden，接线与否不可区分** —— 这正是「绿而空的闸门」的最隐蔽形态：
+**闸门是绿的，但它对这次改动不敏感。**
+
+⇒ agent 因此**自建 fixture** `TestV2NarrowsToTheDeclaredKeys`：
+两个视图授予**不同子集**，`tier` **未被裁剪却不在 form 授予里** ⇒ 它从 `get_keys` 消失
+**只可能由窄规则解释**；且 `get_keys ≠ list_keys` 是 `DeriveV2` **结构上无法产生**的。
+
+### 30.5 golden 归因（lead 已独立核实：变化确为纯键序）
+
+`internal/compile/testdata/v2ir/crm/` 两件变，`git show | grep -E '^[-+][^-+]'` 显示
+**只有键的顺序变化，集合逐项相同**（`name/email` ↔ `email/name` 等）
+⇒ 根因是 `viewConsumptionSet` 返回**字母序**而 `DeriveV2` 用**契约序**。
+x6 三件 + 其余 5 个 example **全部逐字节不变**。
+
+### 30.6 ⚠️⏳ 接线暴露的**既有耦合缺陷**（agent 发现，未修，已如实登记）
+
+**窄 L2 会与 BIR 驱动的页面列相撞**，实测报
+`wire: page /customers reads key "tier" ...`。
+
+**根因**（lead 已核实 `internal/lower/frontend.go:56-67`）：`out.Columns` 来自
+`page.ListColumns`（**BIR 驱动**），而 `read_shape` 现来自 **PS**
+⇒ 两套来源在 crosscheck 处必然对不上。
+
+⚠️ **这不是接线引入的缺陷，是接线暴露的既有耦合** —— 页面侧从未接 PS。
+agent 选择**绕开**（让测试对准 L2 规则）而**不硬接**，判断正确：
+硬接会把「页面侧没接 PS」这个问题伪装成已解决。
+
+### 30.7 未完成项
+
+| # | 事项 | 性质 |
+|---|---|---|
+| 1 | **页面列也接 PS**（解 §30.6 的耦合） | 🔴 **应优先** —— 否则 `wire:` 诊断会在更多场景触发 |
+| 2 | **PS 诊断在 v2 上仍不是门** | 改 fatal 会动 conformance 记录的 exit code ⇒ **属独立决策** |
+| 3 | `runner.go:756-781`「v2 = 输入契约基线」注释已过时 | 超出文件域，未改 |
+| 4 | `schemas/presentation.spec.schema.yaml` 缺 `mode` / `detail` 种类 | sc-mini 有、我方无 ⇒ create form 会撑宽 `GetKeys`（R12 已注释登记） |
+
+### 30.8 进度更新
+
+| 项 | 变化 |
+|---|---|
+| **GAP-012** | 🔴 从「实现缺口（PS 未接入）」→ **已解决**（PS 已接入，L2 已由 PS 驱动） |
+| **GAP-011**（frontend PS 语义） | ⚠️ 仍 open，但**性质变了**：不再阻塞 L2，改为呈现侧独立缺口 |
+| **B-3b**（删 v1 最后 3 处） | ⏸ 可考虑启动 —— 但 §30.6 的页面侧耦合意味着 **v1 与 v2 仍有行为差异**，建议先解 §30.6 |
