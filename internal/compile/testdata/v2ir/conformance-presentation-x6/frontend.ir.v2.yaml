@@ -1,0 +1,70 @@
+app:
+    name: x6demo
+    title: X6 Demo
+pages:
+    - kind: list
+      entity: Customer
+      label: 客户
+      path: /customers
+      api: customers
+      search: name
+      search_fields:
+        - name
+        - tier
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: tier
+          label: 等级
+          type: enum
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/create
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: tier
+          label: 等级
+          type: enum
+          values:
+            - gold
+            - silver
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/:id/edit
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: tier
+          label: 等级
+          type: enum
+          values:
+            - gold
+            - silver
+menus:
+    - title: 客户
+      path: /customers
+      icon: entity
+apis:
+    - name: customers
+      entity: Customer
+      base: /api/customers
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:blocks
+    - ps:compose
+    - ps:emphasis
+    - ps:form-order
+    - ps:interaction
+    - ps:label
+    - ps:overlay

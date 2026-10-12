@@ -700,3 +700,209 @@ v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 
 - B 批删 v1 时，v1 的越界校验随`manifest` 校验一并删除 ⇒ **需确认 v2 是否补上等价拦截**
 - `internal/conformance/runner.go:809` 补 `PipelineV1` 后 level-1/level-2 两族亦固定 v1，
   B 批须一并回访
+
+---
+
+## GAP-011：`presentation.x6` 的前端投影（compose / emphasis / label 覆盖 / 表单顺序 / blocks）在 v2 无等价断言
+
+- **状态**：open（**已登记，不阻断**；断言面在 v2 上是**有意缩小**的，不是丢失）
+- **登记日期**：2026-10-12
+- **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
+- **性质**：**载体缺失**，不是「未接线」。与 GAP-009（缺一道校验）不同——这条是
+  **IR 里根本没有能放这个东西的字段**。
+
+### 事实（实测）
+
+`x6.frontend_projection` 的 v1 golden（`conformance/extensions/presentation.x6/expected/frontend.ir.yaml`）
+携带 5 类 PS 语义：
+
+| PS 语义 | golden 中的证据 | v2 载体 |
+|---|---|---|
+| compose 列 | `type: compose` + `format: '{name} · {tier}'` + `parts: [name, tier]` + `cell_expr: row.name + ' · ' + row.tier` | ❌ `tir2.PageCol` 只有 `Name/Label/Type` |
+| emphasis | `emphasis: primary` / `emphasis: secondary` | ❌ `internal/tir2/` 全树零命中 |
+| label 覆盖 | `name` 列 label 由 BIR 的「名称」改为「客户名称」 | ⚠️ `PageCol.Label` 字段在，但 `lowerFrontend` 只从 BIR 填，PS 无覆盖路径 |
+| 表单字段顺序 | `fields: [tier, name]`（PS 声明序，非 BIR 序） | ⚠️ `Page.Fields` 是有序切片，但无人按 PS 重排 |
+| blocks | `blocks: [{id: main, type: field-group, fields: [tier, name]}]` | ❌ `tir2.Page` 无 `Blocks` 字段 |
+
+**该断言因此保留在 v1**（`internal/conformance/runner.go` 的 `x6.frontend_projection`），
+代码注释已写明「切到 v2 会拿一个完全不谈 PS 的 golden 去比对一个从不读 PS 的编译器——
+绿，且空」。
+
+### 当前后果
+
+- v2 侧对上述 5 类语义**零断言**。v1 在位期间由 v1 断言兜住；v1 删除后这 5 类语义
+  在 conformance 层**完全没有闸门**。
+- `internal/lower/lower.go` 的 PS pending 清单已按能力拆为 7 项
+  （`ps:blocks` / `ps:compose` / `ps:emphasis` / `ps:form-order` / `ps:interaction` /
+  `ps:label` / `ps:overlay`），且经探针锁定 **frontend/backend 非对称**
+  （`ps:` 只进 `Frontend.Pending`；backend 出现 `ps:` 项即为伪 pending）。
+  ⇒ **本缺口在 lower 层是显式登记的**，不是隐形缺失。
+
+### 🔴 补齐的前置条件
+
+1. `tir2.PageCol` 增 `Emphasis` / `Format` / `Parts` / `CellExpr`，
+   `tir2.Page` 增 `Blocks`（4 个字段，`compose` 的 kind 需能表达）。
+2. 写 **tir2 版**的 PS 投影。⚠️ **不能复用 `presentation.Project`**：
+   其签名为 `func Project(frontend *tir.FrontendIR, spec *Spec)`，吃 v1 的
+   `*tir.FrontendIR`，与 `*tir2.Frontend` **类型不兼容，照搬编译不过**。
+   （此点修正了 R9 报告 §2 表格里「α 改动最小」的误判。）
+3. 前端模板消费：`templates/vue.v2/` 对 `emphasis` / `cell_expr` / `compose` /
+   `blocks` **当前零命中**。
+4. `runV2` 接入 `LoadFromDir`。
+
+### 关闭判据
+
+`x6.frontend_projection` 切到 v2 golden，且该 golden 中可检出 compose / emphasis /
+label 覆盖 / 表单顺序 / blocks **全部 5 类**语义；`internal/lower` 的 7 项 PS pending
+相应减少，且 `capabilities_probe_test.go` 的精确集合断言同步更新。
+
+---
+
+## GAP-012：v2 的 DP L2 读形状是「输入契约基线」，v1 是「PS 授予并集」——两者语义不同，不是新旧实现
+
+- **状态**：open（**已登记，不阻断**；这是一条**语义裁决待定**项，不是缺陷）
+- **登记日期**：2026-10-12
+- **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
+
+### 事实（实测产物对比）
+
+同一个输入（`presentation.x6/input`），v1 与 v2 的 `data.projection.yaml` L2：
+
+| | L2 `list_keys` | 语义来源 |
+|---|---|---|
+| **v1** | `[name, tier]` | **PS 视图授予的并集**（窄）。`internal/projection/entities.go:220-223` 明写「L2 由 L1 派生，**不是**实体全字段 —— 否则答案就从『页面要什么』变成『API 返回什么』」 |
+| **v2** | `[id, name, tier, created_at, updated_at]` | **输入契约基线**（宽）。`internal/projection/baseline.go:42` `DeriveV2`，其注释明写「v2 管线尚未消费 PS，所以读契约是 lowering 一直在服务的同一个显式基线」 |
+
+v2 产物另有 `views: []`（空），正是因为它没有 PS 可授予。
+
+### 🔴 为什么这条必须单独登记
+
+**这两者不能互相比对，也不能说「v2 实现了 v1 的 DP」。** 它们是两套读形状策略，
+不是同一物的两个版本。R9 报告 §1.3 已给出同一结论；本批把它升级为具名条目，
+是因为它决定了 `x6.data_projection` 这个断言点**到底在断言什么**。
+
+⇒ 现在的做法：该断言点已切到 v2 golden
+（`v2ir/conformance-presentation-x6/data.projection.yaml`），
+但**代码注释明确声明该 golden 断言的是「v2 实际发出的基线形状 + auth_trimmed 裁剪」，
+不是「复现 v1 的 L2」**。`views: []` 出现在 golden 里是**分叉的证据**，不是 golden 的遗漏。
+
+**丢失的断言**：v1 曾证明「PS 视图的授予集能到达 L2」。v2 下**无法提供任何等价证明**，
+因为该映射尚不存在。
+
+### 当前后果
+
+- 若将来有人把 v2 的 L2 当成 v1 L2 的「宽版等价物」来依赖，会得到一个**静默的过度返回**：
+  v2 会返回 `id` / `created_at` / `updated_at`，而按 PS 语义这些键本不该出现在列表响应里。
+- conformance 层现在**锁住了** v2 的基线形状，因此这个行为是**被记录的**而非隐形的；
+  但**没有任何断言说它不该是这样**。
+
+### 补齐的前置条件
+
+1. 先裁决：**L2 到底取 PS 授予并集，还是取输入契约基线？** 这是 owner 的语义决策，
+   不是实现细节。两条路都有代价：取 PS 并集需要 PS 进 v2（GAP-011 的前置）；
+   取基线则需**明确接受**「列表响应包含页面用不到的键」。
+2. 若裁决取 PS 并集 ⇒ 需要 GAP-011 的载体 + 一份 tir2 版投影接线。
+3. 若裁决取基线 ⇒ 应补一条**显式断言**说明这是有意的，并在 PS 视图要求窄于基线时
+   指明差异从何处观察。
+
+### 关闭判据
+
+owner 裁决落地，且 `x6.data_projection` 的断言**名字与内容一致**
+（若最终确认基线为正确语义，则断言应改名或在注释中把「基线」写进断言契约，
+避免下一个维护者误以为它在验证 PS 授予语义）。
+
+---
+
+## GAP-013：10 个 `x6.negative.*` 负例是 v1 PS 闸门，v2 下无被测对象
+
+- **状态**：open（**已登记，不阻断**；这 10 个断言**今天是真的在拦东西**）
+- **登记日期**：2026-10-12
+- **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
+
+### 事实（10/10 实测）
+
+10 个负例期望码全是 `PRES-*`（`runner.go` 内联表），
+在 **v2 下全部 exit 0、零诊断、并发布输出**（101 个文件）。
+逐例实测表见 `R11-presentation-gamma.md` §3。
+
+码的来源**全部**是 PS 载入 / 结构校验 / 符号校验
+（`spec.go` 的 `KnownFields` + `validateStructure` + `Project`，
+以及 `projection.Derive` 的授权裁剪），**没有一条来自渲染期**
+⇒ v2 连读都不读，自然全静默。
+
+### 当前处置（本批已做）
+
+**保留在 v1，不改写、不删除、不进 `excluded:`。** 三种「看起来合理」的做法都做了评估，
+只有一种站得住：
+
+| 做法 | 判定 | 理由 |
+|---|---|---|
+| 改写成「断言 v2 不报错」 | ⛔ **绝不做** | 这正是本仓库已付出过代价的「闸门变绿但变空」。断言「无诊断」对一个**本就该被拒绝**的输入，会让**一个把 PS 校验器整个删掉的编译器**通过全部 10 例，而 suite 报告比前一天多 10 个检查 |
+| 移入 `manifest.yaml` 的 `excluded:` | ⛔ **无效** | **该键是死 YAML**：`extensionManifest`（`internal/conformance/negativepatch.go:132-135`）只声明 `extension` 与 `tests`；全树无 `yaml:"excluded"` 结构体标签。且这 10 例是 Go 内联字面量表，**不由 manifest 驱动**。写进去只会被下个维护者误读为「已登记的显式豁免」 |
+| **保留为红**（v1 删除后自然变红） | ✅ **当前采用** | 今日它们是**真的绿且真的在拦**（v1 闸门在位）。删 v1 的那一刻它们变红，是**正确信号**，不是待掩盖的缺陷 |
+
+### 🔴 补齐的前置条件
+
+v1 删除（B 批）时二选一，**且必须显式**：
+1. 把 `PRES-001/002/003` / `PRES-PROJ-001/002` 接入 v2 的 PS 载入与投影，
+   使 10 个负例在 v2 下重新变红；或
+2. 迁到一个**真正生效**的排除机制。⚠️ 若仍想用 `excluded:`，
+   **必须先让 `extensionManifest` 真正解析它**，否则又是一条只给人看的登记。
+
+### 关闭判据
+
+10 个负例在 v2 下**重新变红**（码逐个核对），或 `excluded:` 已被证明生效
+（判据：把一个**已知应被排除**的 id 填进去，计数确实变化）。
+⚛️ 在此之前，**任何人不得以「让 B 批变绿」为由改写这 10 例的断言**。
+
+---
+
+## GAP-014：🔴 即便 S6a 全部完成，`presentation.x6` 的 6 个 `generated_target` 断言仍无 v2 等价物
+
+- **状态**：open（**已登记，不阻断**；但这是**排期陷阱**，必须让 owner 知情）
+- **登记日期**：2026-10-12
+- **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
+  （核实自 `docs/planning/integrate-sc-mini/tasks/S6a-presentation-interaction.md`）
+
+### 事实
+
+S6a 是「PS 接入 v2」的规划批次，天然被当作 GAP-011 的关闭手段。但**核对 S6a 的
+任务书原文后，这个假设不成立**：
+
+S6a 的 PS 增量是 **interact / layout / blocks**（三批代码：
+interact → layout → blocks），
+**不含 compose / emphasis / label 覆盖**。
+
+而 `presentation.x6/manifest.yaml` 声明的 **6 个 `generated_target`** 断言恰好是：
+
+| manifest id | 依赖的 PS 语义 | S6a 是否覆盖 |
+|---|---|---|
+| `presentation.compose_column` | compose（format/parts/cell_expr） | ❌ 不含 |
+| `presentation.emphasis` | emphasis + label 覆盖 | ❌ 不含 |
+| `presentation.form_order` | 表单字段重排 | ⚠️ 部分（layout 批次可能触及，但任务书未列 form-order） |
+| `presentation.form_groups` | blocks | ✅ blocks 批次 |
+| `data_projection.derived` | PS 授予并集 → L2 | ❌ 不含（且受 GAP-012 阻塞） |
+| `data_projection.backend_crop` | field-security 裁剪 | ✅ 已由本批切 v2 golden 覆盖 |
+
+⇒ **S6a 全做完，这 6 个断言里仍有 3 个（compose / emphasis / data_projection.derived）
+在 v2 侧无等价物。** 换言之，**「等 S6a 就能关掉 GAP-011」是一个会误导排期的假设。**
+
+### 当前后果
+
+- 若 B-3（删 v1）以「S6a 会接手」为前提推进，删除 v1 的那一刻
+  compose / emphasis / PS→L2 授予**三处语义将无任何闸门**，且**不会变红**——
+  因为它们的 manifest 条目是 `status: pass`，删除的是 Go 侧断言，不是 manifest 条目。
+  ⇒ **这是本项目最危险的那种形态：闸门消失但账面全绿。**
+- 这也是本批**不删除** `x6.frontend_projection` 的第二个理由
+  （第一个理由是它今天真的绿且真的在拦）。
+
+### 🔴 补齐的前置条件
+
+S6a 之外**另开一个批次**，范围至少含 compose / emphasis / label 覆盖，
+并与 GAP-012 的 L2 语义裁决挂钩。S6a 的三批代码与人审门**不能覆盖它**。
+
+### 关闭判据
+
+存在一个**已合入**的批次，其 golden 中可检出 compose 与 emphasis；
+且该批次在 B-3 删 v1 之前完成，或 v1 删除被显式推迟到它完成之后。
+⚛️ 关闭本条**不能**以「S6a 已完成」为理由。

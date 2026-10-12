@@ -1,0 +1,159 @@
+version: "0.1"
+entities:
+    - entity: Customer
+      list_keys:
+        - id
+        - name
+        - tier
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - tier
+        - created_at
+        - updated_at
+      auth_trimmed:
+        - ssn
+      filter_keys:
+        - created_at
+        - name
+        - tier
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - name
+        - tier
+        - updated_at
+      search_keys:
+        - name
+        - tier
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: x6demo
+    views:
+        - view_id: /customers
+          kind: list
+          entity: Customer
+          row_type: CustomerRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - name
+                - tier
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - tier
+        - view_id: /customers/create
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/customers
+              response: CreatedId
+          input_fields:
+            - name
+            - tier
+        - view_id: /customers/:id/edit
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/customers/:id
+              response: Customer
+            - name: submit
+              method: PUT
+              path: /api/customers/:id
+              response: Customer
+          input_fields:
+            - name
+            - tier
+    actions:
+        - entity: Customer
+          name: create
+          kind: create
+          method: POST
+          path: /api/customers
+          write_projection:
+            - name
+            - tier
+            - ssn
+        - entity: Customer
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: get
+          kind: get
+          method: GET
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: list
+          kind: list
+          method: GET
+          path: /api/customers
+        - entity: Customer
+          name: update
+          kind: update
+          method: PUT
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - tier
+            - ssn
+    read_shapes:
+        - entity: Customer
+          list_keys:
+            - id
+            - name
+            - tier
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - tier
+            - created_at
+            - updated_at
+          auth_trimmed:
+            - ssn

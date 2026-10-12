@@ -709,24 +709,77 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	}
 	recordPass("x6.expand")
 
-	backend, frontend, err := compile.LowerOnly(inputDir)
+	// ⚠️ x6 splits across two pipelines on purpose; the split is measured, not
+	// stylistic. Compiling this input with and WITHOUT presentation.yaml and
+	// diffing the v1 products gives:
+	//
+	//	with PS:    expected/backend.ir.yaml
+	//	without PS: identical, byte for byte  => the backend IR is PS-independent
+	//	with PS:    expected/frontend.ir.yaml
+	//	without PS: DIFFERS (compose column, label/emphasis overrides,
+	//	            form order, blocks all disappear) => PS-dependent
+	//
+	// So `x6.backend_projection` moves to a v2 golden with NO coverage loss:
+	// whatever PS said, v1 never reflected it in the backend IR. The v2
+	// golden re-pins the same fact on the v2 carrier, and it still pins the
+	// thing this fixture exists to prove — that field-security's readable_by
+	// crop reaches the generated API shape (`auth_trimmed: [ssn]` under the
+	// entity read_shape, `ssn` absent from list_keys/get_keys). See gap.md
+	// GAP-011 for the L2 read-shape semantics this switch does NOT settle.
+	backendSample, err := runV2Sample(inputDir, v2GoldenDir(opts, v2GoldenPresentationX6))
 	if err != nil {
-		return confError("x6.projection", err)
+		return confError("x6.backend_projection", err)
 	}
-	if err := compareYAMLFile(filepath.Join(expectedDir, "backend.ir.yaml"), backend); err != nil {
+	if err := backendSample.compare("backend.ir.v2.yaml"); err != nil {
 		return confError("x6.backend_projection", err)
 	}
 	recordPass("x6.backend_projection")
+
+	// 🔴 `x6.frontend_projection` STAYS ON v1. This is the one assertion in
+	// this function that v2 genuinely cannot replace: the fixture's frontend
+	// golden carries the compose column's format/parts/cell_expr, the
+	// label/emphasis overrides, the PS-declared form field order and the
+	// field-group blocks, and tir2 has no carrier for any of them (PageCol is
+	// Name/Label/Type only; Page has no Blocks field). Moving it to v2 would
+	// compare a golden that says nothing about PS against a compiler that
+	// never read PS — green, and empty. Registered as GAP-011 rather than
+	// taken, so it is a decision on the record instead of a silent hole.
+	_, frontend, err := compile.LowerOnly(inputDir)
+	if err != nil {
+		return confError("x6.frontend_projection", err)
+	}
 	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
 		return confError("x6.frontend_projection", err)
 	}
 	recordPass("x6.frontend_projection")
 
-	proj, err := compile.ProjectionOnly(inputDir)
-	if err != nil {
-		return confError("x6.projection", err)
-	}
-	if err := compareYAMLFile(filepath.Join(expectedDir, "data.projection.yaml"), proj); err != nil {
+	// 🔴 `x6.data_projection` is where the v1/v2 split is a genuine SEMANTIC
+	// fork, not a carrier gap, so the v2 golden is compared here with the
+	// fork stated in the golden's own favour rather than papered over:
+	//
+	//	v1 (expected/data.projection.yaml), L2 = [name, tier]
+	//	    = the UNION OF WHAT THE PS VIEWS GRANT — narrow, and derived from
+	//	      presentation.yaml (internal/projection/entities.go:220-223 says so
+	//	      explicitly: L2 derives from L1 "otherwise the answer changes from
+	//	      'what the page wants' to 'what the API returns'")
+	//	v2 (v2ir/conformance-presentation-x6/data.projection.yaml), L2 =
+	//	    [id, name, tier, created_at, updated_at]
+	//	    = the INPUT CONTRACT BASELINE — wide, and independent of PS, because
+	//	      projection.DeriveV2 (internal/projection/baseline.go:42) has no PS
+	//	      to grant from
+	//
+	// ⛔ These two MUST NOT be compared against each other, and this golden is
+	// NOT a claim that v2 reproduces v1's DP. It pins what v2 actually emits:
+	// the baseline L2 shape, `auth_trimmed: [ssn]` (the field-security crop
+	// the fixture exists to prove), and `views: []` — v2 emits an empty views
+	// section precisely BECAUSE it consumes no PS, so an empty `views:` here is
+	// the proof of the fork, not an omission in the golden.
+	//
+	// What is LOST, and registered as GAP-012: the v1 assertion proved that a
+	// PS view's granted set reaches L2. Under v2 there is no such proof
+	// available at all, because the mapping does not exist yet. Closing that
+	// needs S6a + a PS→v2 projection wiring, not a conformance edit.
+	if err := backendSample.compare("data.projection.yaml"); err != nil {
 		return confError("x6.data_projection", err)
 	}
 	recordPass("x6.data_projection")
@@ -768,6 +821,50 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	return nil
 }
 
+// runPresentationNegativeCases runs the ten presentation-spec negative
+// fixtures: each must FAIL with the named PRES-* code and must not publish.
+//
+// 🔴 These ten cases STAY ON v1, and that is a decision with a measured
+// basis rather than a leftover. Measured (HEAD binary, one case each):
+//
+//	case                 v1 exit / code   v2 exit / code   v2 publishes
+//	unknown-field        1 / PRES-001     0 / none         yes (101 files)
+//	duplicate-view       1 / PRES-001     0 / none         yes
+//	wrong-app            1 / PRES-003     0 / none         yes
+//	wrong-entity         1 / PRES-002     0 / none         yes
+//	wrong-bir-field      1 / PRES-002     0 / none         yes
+//	invalid-emphasis      1 / PRES-001     0 / none         yes
+//	format-parts-mismatch 1 / PRES-001    0 / none         yes
+//	restricted-field     1 / PRES-PROJ-001 0 / none        yes
+//	duplicate-group-field 1 / PRES-001    0 / none         yes
+//	groups-fields-mismatch 1 / PRES-001   0 / none         yes
+//
+// All ten codes originate in PS loading / structure validation / symbol
+// validation (spec.go KnownFields + validateStructure + Project, and
+// projection.Derive's authorization trim). None comes from the render stage,
+// which is why v2 is silent: runV2 never opens presentation.yaml.
+//
+// ⛔ NOT DONE, DELIBERATELY, and the reason matters more than the omission:
+// these are NOT rewritten to assert "v2 compiles cleanly". That rewrite is the
+// exact failure this repository has already paid for once — a gate that turns
+// green by asserting nothing. Asserting "no diagnostic" for a fixture whose
+// whole purpose is to be rejected would make all ten cases pass on a compiler
+// that had deleted the PS validator outright, and the suite would report 10
+// more checks than it had the night before.
+//
+// They are also NOT moved into `manifest.yaml`'s `excluded:` list, because
+// that key is inert: extensionManifest (internal/conformance/negativepatch.go
+// :132-135) declares only `extension` and `tests`, so an entry under
+// `excluded:` would be parsed by nothing and would read, to the next
+// maintainer, as a live registration. Verified two ways: no `yaml:"excluded"`
+// struct tag exists anywhere in the tree, and the fixture cases are a literal
+// slice in this function rather than manifest-driven.
+//
+// So the honest state is: ten green assertions that test v1's PS gate, which
+// is a real gate today. They become RED when v1 is deleted — and a red gate at
+// the moment its subject is removed is the correct signal, not a defect to be
+// silenced. The batch that deletes v1 must either wire these codes into v2 or
+// move them to a mechanism that actually excludes; see gap.md GAP-013.
 func runPresentationNegativeCases(root, validInputDir, templatesDir string, recordPass func(string)) error {
 	cases := []struct{ name, code string }{
 		{"unknown-field", "PRES-001"},
@@ -1077,6 +1174,12 @@ const (
 	v2GoldenProcurement       = "procurement"
 	v2GoldenUnitConversion    = "conformance-level2-unit-conversion"
 	v2GoldenLifecycle         = "conformance-level2-lifecycle"
+	// v2GoldenPresentationX6 covers conformance/extensions/presentation.x6/input.
+	// It is NOT an `examples/` sample: its business.ir.yaml (19 lines, one
+	// entity, three fields, a field-security readable_by) exists only inside
+	// the conformance tree, which is why this golden has no examples/
+	// counterpart and needs no disambiguating prefix beyond `conformance-`.
+	v2GoldenPresentationX6 = "conformance-presentation-x6"
 )
 
 // v2GoldenDir resolves the checked-in v2 golden directory for one sample.

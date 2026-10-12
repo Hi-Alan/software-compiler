@@ -1,0 +1,146 @@
+app:
+    name: x6demo
+    title: X6 Demo
+entities:
+    - name: Customer
+      label: 客户
+      table: customers
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: tier
+          column: tier
+          type: enum
+          label: 等级
+          enum:
+            - gold
+            - silver
+        - name: ssn
+          column: ssn
+          type: string
+          label: 身份证号
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: tier
+              column: tier
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: tier
+              column: tier
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        auth_trimmed:
+            - ssn
+endpoints:
+    - resource: Customer
+      style: rest_resource
+      path: customers
+      parameter: customer
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - tier
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tier
+              constraints:
+                - kind: enum
+                  values:
+                    - gold
+                    - silver
+            - field: ssn
+              constraints:
+                - kind: prohibited
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tier
+              constraints:
+                - kind: enum
+                  values:
+                    - gold
+                    - silver
+            - field: ssn
+              constraints:
+                - kind: prohibited
+      requests:
+        filter_keys:
+            - created_at
+            - name
+            - tier
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - name
+            - tier
+            - updated_at
+        search_keys:
+            - name
+            - tier
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+relations: []
+pending:
+    - dp:l1
+    - dp:l4
