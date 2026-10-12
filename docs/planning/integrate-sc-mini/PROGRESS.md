@@ -1849,3 +1849,58 @@ L2 仍是窄的授予并集 —— **这正是裁决的要点**。
 | `go test ./...` | ✅ **19 包全 ok、0 FAIL**（直接 `go test`，非 regress.sh） |
 | conformance 计数 | 单跑 **50** / 聚合 **77**，与基线一致 |
 | **未完成** | `mode`(create/edit form) 仍缺（R12 旧缺口）；未碰 `internal/pattern/crud.go`（守住了文件域） |
+
+---
+
+## 40. 工具修复入库 + R15 派发（form mode 投影）（2026-10-12 09:1x）
+
+### 40.1 ✅ 工具假绿修复已入库（`3945d34`）
+
+见 §39.1。⚠️ **后续批次一律用 `go test ./...` 直接跑**，不要用 `regress.sh test ./...`
+（修复已验证，但为稳妥直接用原生命令）。
+
+### 40.2 ✅ 已派发 R15：`mode` 投影（**唯一不碰 `crud.go` 的缺口**）
+
+**当前三个剩余缺口及其文件域**：
+
+| 缺口 | 碰 `pattern/crud.go`？ | 可否立即做 |
+|---|---|---|
+| **R15 form mode 投影** | ❌ 不碰（PS schema + psdriven） | ✅ **已派发** |
+| 「页面列接 PS」（§30.6 / `:1190`） | ✅ **碰**（页面列来源） | ⏸ 等 R15 |
+| B-3b（删 v1 最后 3 处） | ✅ 碰 | ⏸ 等上面两个 |
+
+⇒ **R15 先行**，因其文件域独占。
+
+### 40.3 ⚠️ lead 已为「页面列接 PS」定好方向（避免下一轮又走偏）
+
+核实 `internal/projection/wire/wire.go:378-386` 的注释原文（lead 已读）：
+
+> *"Every key is checked against the DP's L2 list key set — a column whose keys
+> the row does not carry is an error (**the construction guarantee that replaces
+> sc-mini's WIRE-003 cross-check**)"*
+
+⚠️ ⇒ **`wire.go:397` 的 fail-fast 是「构造性保证」，不是可选诊断。**
+⇒ **正确解法不是绕过/降级它，而是让页面列与 L2 同源**（都来自 PS），
+这样断言自然恒成立。
+
+⛔ **明确否决两条偷懒路径**（本项目记忆：「一个不报错的错误更贵」）：
+- 降级为 warning ⇒ 破坏构造性保证
+- 让 `add()` 跳过未知键 ⇒ 等于取消该检查
+
+⇒ 下一批的判据应是「**页面列改为 PS 派生后，wire 跨检自然通过**」，
+**不是「让 wire 跨检不再报错」**。
+
+### 40.4 ⚠️ R15 的一个待你裁决点（agent 被要求停下报告而非自决）
+
+我方现有 PS fixture **都没有 `mode` 字段**。若采用 sc-mini 的「非 edit 就 continue」，
+则**缺省 = create ⇒ 不计入 `GetKeys`** ⇒ **现有 fixture 的 `GetKeys` 会变窄** ⇒ 行为变更。
+
+⚠️ 这属于**语义决策**（现有无 mode 的 form 该按 create 还是 edit 处理），
+已要求 agent **停下报告，不要自行决断**。
+
+⇒ 可选口径（供 owner 提前考虑）：
+| 方案 | 语义 | 代价 |
+|---|---|---|
+| 甲 | 缺省 = `create`（严格对齐 sc-mini） | ⚠️ 现有 fixture 的 `GetKeys` 变窄，需评估影响 |
+| 乙 | 缺省 = `edit`（保持现有行为，向后兼容） | 与 sc-mini 相反，需在文档说明差异 |
+| 丙 | **缺省即报错**，强制显式声明 | 最严格，但会使既有 fixture 全部编译失败 |
