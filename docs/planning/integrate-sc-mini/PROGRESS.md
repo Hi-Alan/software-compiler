@@ -825,3 +825,68 @@ agent 报告初稿称「那 10 个 v1 golden 成死文件」—— **错，它�
 |---|---|---|
 | ✅ 已切 v2 | **5 处调用 / 7 个 check ID** | `positive.{backend,frontend}_projection`、`level2.{backend,frontend}_projection`、`level2.{procurement,unit_conversion,lifecycle}` |
 | ⏸ 待 γ | **3 处 / 13 个 check** | `x6.{backend,frontend,data}_projection` + 10 个 `x6.negative.*` |
+
+---
+
+## 26. R11 完成：零消费字段接线 3 项 / 登记 pending 2 项（2026-10-12 00:0x）
+
+> 提交 `071f0e7`（10 文件 +526 行）。**lead 已独立复核：build 绿 · 4 包 PASS · conformance PASS ·
+> 探针未被改 · golden 仅 5 行**，与 agent 自报完全一致。
+
+### 26.1 逐项处置结论
+
+| 字段 | 处置 | 决定性依据 |
+|---|---|---|
+| **`ValidationKinds`** | ✅ **接线** | 🔴 **`patterns/registry/tree.yaml:400` 的已批准示例逐字要求 `validations: [acyclic, not_self_parent, not_descendant_parent, root_mode]`**，而 `tree.go:134-143` 从不投影它 ⇒ **注册表契约缺口** |
+| **`OptimisticLockField`** | ✅ **接线** | guard 表达式带了字段名，但 **target IR 里无载体**说明要比哪个列 ⇒ 真实断裂 |
+| **`CodeField`** | ✅ **接线** | `CatalogMeta` 五个同族**全部已接线**，唯独它被丢弃 |
+| **`Paginated`** | ⏸ **登记 pending** `pagination:host_caps` | ⛔ producer 属未批准 pattern；按字面实现会是**行为变更**（见 §26.2） |
+| **`PerContextPageSizeOverrides`** | ⏸ **登记 pending**（同上） | 同上 |
+
+### 26.2 🔴 本批最重要的判断：`Paginated` **不该接线**
+
+agent 的论证（lead 复核认可）：
+> 按字面把 `Paginated=false` 实现成「抑制分页」，会因**无 producer 可设 true**
+> 而让**每个实体都丢分页**，违反 `00-decisions.md:200` 的 v1 等价「分页 envelope」要求
+> ⇒ **那是行为变更，不是补缺口。**
+
+⇒ **这正是 lead 派发时最担心的陷阱。** 登记 pending 使其**可见**而非假装生效；
+条件挂在「真的声明了」上，**今天不触发** ⇒ pending 产出零变化、探针 15 项未改、计数零变化。
+
+### 26.3 agent 纠正了 lead 的两处事实（第 4、5 处 lead 前提错误）
+
+| lead 原判 | 实测（成立） |
+|---|---|
+| 「`OptimisticLock` 已接线见 `internal/render/.../crud_behaviors.go:145-147`」 | ⛔ **路径错**：实为 `internal/pattern/crud_behaviors.go`。**更关键**：`:147` 读的是 **pattern 私有 `cfg`**，**不是 capir 字段** ⇒ 同名易误判成「已消费」 |
+| 「`ValidationKinds` 是缺口，依据是同族 `QueryIntents` 已接线」 | ⚠️ **依据不够强**。真依据是 **`tree.yaml:400` 已批准示例逐字要求** —— 这是**注册表契约**，比「同族推断」硬 |
+
+⚠️ **第 2 条是方法论升级**：判断「是否缺口」时，**「已批准注册表示例逐字要求」>「同族已接线」**。
+后者只是模式推断，前者是契约。
+
+### 26.4 验证与最小影响面
+
+| 项 | 结果 |
+|---|---|
+| 全仓 `go build ./...` | ✅ 绿（lead 亲跑） |
+| `regress.sh test ./internal/{lower,pattern,tir2,capir}` | ✅ PASS（lead 亲跑，capir 无测试文件） |
+| `regress.sh test ./internal/conformance` | ✅ PASS（lead 亲跑） |
+| **探针 `capabilities_probe_test.go`** | ✅ **未被改**（lead 实测确认 0 处） |
+| **golden** | ✅ **仅 `led-erp/backend.ir.v2.yaml` 5 行** —— 唯一使用 tree pattern 的样本 |
+| T0 计数 | 单跑 **50** / 聚合 **77** 不变 |
+
+⚠️ **`OptimizationLockField`/`CodeField` 接线后序列化逐字节不变**（零输入声明）
+⇒ 这两个改动**当前不影响任何产物**，价值在于「声明即可生效」，而非立即改变输出。
+
+### 26.5 agent 顺带发现（未修，已登记）
+
+`internal/pattern/merge.go:467-497` 的分页合并块**连 `PerContextPageSizeOverrides` 都不搬运**
+（其余 5 个同族都搬）⇒ 这是**第四个**零消费点，且是 producer 侧的遗漏。
+⚠️ 与 §26.2 的 pending 处置相关：即使未来 producer 就位，merge 也不搬运它 ⇒ **接线前需先修 merge**。
+
+### 26.6 未做项
+
+| # | 事项 | 原因 |
+|---|---|---|
+| 1 | `DisplayI18n`（`types.go:63`） | 批次外 |
+| 2 | `search` pattern status 提升为 accepted | ⛔ **owner 级决策**，agent 正确地未越界 |
+| 3 | `merge.go` 的 `PerContextPageSizeOverrides` 搬运 | 需与 §26.2 的 pending 处置一并设计 |
