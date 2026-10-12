@@ -39,15 +39,15 @@ entities:
             - name: id
               column: id
               type: id
+            - name: level
+              column: level
+              type: enum
             - name: name
               column: name
               type: string
             - name: phone
               column: phone
               type: string
-            - name: level
-              column: level
-              type: enum
             - name: created_at
               column: created_at
               type: timestamp
@@ -58,15 +58,15 @@ entities:
             - name: id
               column: id
               type: id
+            - name: level
+              column: level
+              type: enum
             - name: name
               column: name
               type: string
             - name: phone
               column: phone
               type: string
-            - name: level
-              column: level
-              type: enum
             - name: created_at
               column: created_at
               type: timestamp
@@ -112,15 +112,15 @@ entities:
             - name: id
               column: id
               type: id
-            - name: name
-              column: name
-              type: string
-            - name: email
-              column: email
-              type: string
             - name: customer
               column: customer_id
               type: reference
+            - name: email
+              column: email
+              type: string
+            - name: name
+              column: name
+              type: string
             - name: created_at
               column: created_at
               type: timestamp
@@ -131,15 +131,15 @@ entities:
             - name: id
               column: id
               type: id
-            - name: name
-              column: name
-              type: string
-            - name: email
-              column: email
-              type: string
             - name: customer
               column: customer_id
               type: reference
+            - name: email
+              column: email
+              type: string
+            - name: name
+              column: name
+              type: string
             - name: created_at
               column: created_at
               type: timestamp

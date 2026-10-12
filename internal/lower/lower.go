@@ -165,9 +165,12 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	backend.Services = lowerServices(cap)
 	backend.Pending = pendingList(l.pend)
 	frontend.Pending = pendingList(l.pend)
-	// The PS overlay stages are frontend-side pending: the v2 pipeline does
-	// not consume the Presentation Spec yet, and no v1-equivalent frontend
-	// fact that depends on it is claimed.
+	// The PS overlay stages are frontend-side pending. Every entry below is a
+	// fact the PS states about how a page is PRESENTED, and none of them is a
+	// fact about what the API returns — which is the half the R12 L2 wiring
+	// (compile.runV2 → projection.DeriveV2FromPS) actually connects. That is
+	// why this list is unchanged by that wiring, and the measurement behind
+	// that claim is recorded below rather than asserted.
 	//
 	// The list is per-capability rather than one `ps:` entry because the
 	// capabilities do not share a fix. Each name below was measured against a
@@ -191,6 +194,17 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	//   ps:overlay      — the pre-existing registration, kept.
 	//   ps:interaction  — the pre-existing registration, kept.
 	//
+	// 🔴 R12-L2-WIRING re-measured all seven after the wiring landed and
+	// removed NONE, because none of them became wired. The evidence is the
+	// frontend IR itself, not an inference from the code: compiling both
+	// PS-bearing inputs in the tree (examples/crm and
+	// conformance/extensions/presentation.x6/input) through the wired v2
+	// pipeline leaves frontend.ir.v2.yaml BYTE-IDENTICAL to the pre-wiring
+	// golden on both. The wiring moved data.projection.yaml's L2 key sets and
+	// the backend read shape that joins them; it moved no frontend byte. A
+	// pending entry may only be dropped when the IR starts carrying the fact,
+	// so all seven stand.
+	//
 	// ⚠️ None of these may be dropped from this list to make a golden match.
 	// They are the only machine-readable statement that the PS projection is
 	// unwired; removing one turns a registered gap into a silent absence,
@@ -198,9 +212,17 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	//
 	// ⚠️ The backend IR must NOT carry these: they are frontend-side, and
 	// internal/conformance/v2_conformance_golden_test.go asserts their absence
-	// there. The backend's PS-shaped gap (the L2 read shape is the input
-	// contract baseline, not the PS-granted union) is a Data Projection
-	// semantic and is registered in gap.md, not here.
+	// there.
+	//
+	// The backend's own PS-shaped gap — the L2 read shape being the input
+	// contract baseline instead of the PS-granted union — was the one entry
+	// this package deliberately did NOT register, because it is a Data
+	// Projection semantic rather than a lowering capability (it is recorded in
+	// gap.md as GAP-012). The R12 wiring closes it at the DP: runV2 now calls
+	// DeriveV2FromPS when an input carries a presentation.yaml, so the L2 key
+	// sets are the union of what the views grant, with the baseline kept as
+	// the no-consumer / no-PS fallback. That closure is a DP fact and stays
+	// out of this list; nothing here is discharged by it.
 	frontend.Pending = append(frontend.Pending,
 		"ps:blocks",
 		"ps:compose",

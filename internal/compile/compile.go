@@ -268,7 +268,55 @@ func runV2(opts Options) (*Result, error) {
 	// and Lower consumes it (S3c): the read shape joins the DP's key lists
 	// and the endpoints copy the request surfaces. Deriving here — once, in
 	// the projection package — is what keeps the two from disagreeing.
-	proj, pdiags := projection.DeriveV2(check.Capability)
+	//
+	// The L2 read shape is PS-derived (R12 wiring). The owner's ruling: BIR is
+	// the business substrate and the PS is the product design — the PS decides
+	// what a page shows, so it decides what the API must return. A response
+	// shape nobody declared is how phantom keys and silent drift get in, so
+	// the key sets are the UNION OF WHAT THE VIEWS GRANT
+	// (projection.DeriveV2FromPS, which mirrors sc-mini's
+	// internal/pass/wire_readshape.go), not the input contract's full field
+	// table.
+	//
+	// ⛔ The no-PS fallback is a DESIGN RULE, not a degradation: sc-mini
+	// states it as "an endpoint no view consumes falls back to the full model
+	// key set, so an API surface that outlives its screens keeps its shape
+	// instead of collapsing". DeriveV2FromPS applies that fallback per
+	// endpoint internally, and DeriveV2 stays the whole-input fallback for an
+	// input that carries no presentation.yaml at all — so DeriveV2 is NOT
+	// deprecated and must NOT be deleted.
+	//
+	// ⚠️ Two things this wiring deliberately does NOT do, both because they
+	// are separate decisions with their own blast radius rather than part of
+	// "make L2 read the PS":
+	//
+	//   - It does not make the PS a build-fatal gate on the v2 path. The ten
+	//     x6 presentation negative fixtures assert PRES-* codes through the v1
+	//     path (internal/conformance/runner.go:956-964 pins PipelineV1 there
+	//     explicitly), and turning them fatal under v2 would change exit
+	//     codes the conformance suite records as measured. The PS diagnostics
+	//     gate therefore stays v1's, registered as a gap in the R12-l2-wiring
+	//     report rather than silently closed here.
+	//   - It does not populate the DP's L1 `views:` section. DeriveV2FromPS
+	//     derives L2/L3 only; L1 stays empty, which is what `dp:l1` on the
+	//     frontend pending list already says.
+	//
+	// The consequence of not gating: a PS that fails validateStructure leaves
+	// the v2 read shape on the baseline, exactly as it does today. That is
+	// unchanged behavior, not a new hole — but it IS a hole, and it is now
+	// the one that matters, so it is recorded rather than left to be
+	// rediscovered.
+	spec, found, _, perr := presentation.LoadFromDir(opts.InputDir)
+	if perr != nil {
+		return &Result{Diagnostics: append(check.Diagnostics, diagnostic.FromError(perr)...)}, perr
+	}
+	var proj *projection.Projection
+	var pdiags []diagnostic.Diagnostic
+	if found && spec != nil {
+		proj, pdiags = projection.DeriveV2FromPS(check.Capability, spec)
+	} else {
+		proj, pdiags = projection.DeriveV2(check.Capability)
+	}
 	check.Diagnostics = append(check.Diagnostics, pdiags...)
 	if diagnostic.HasErrors(check.Diagnostics) {
 		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}

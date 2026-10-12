@@ -3,6 +3,7 @@ package conformance_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -10,36 +11,49 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 )
 
-// TestPresentationX6V2IsPSIndependent is the machine-readable form of the
-// measurement that justified moving x6.backend_projection to a v2 golden.
+// TestPresentationX6V2ReadsPS pins the state of v2's Presentation Spec
+// consumption AFTER the R12 L2 wiring — and it is deliberately the inverse of
+// what this file used to assert.
 //
-// The claim is narrow and load-bearing: runV2 consumes no presentation.yaml, so
-// its three artifacts for this fixture must be byte-identical whether or not the
-// file is present. Measured on HEAD (the finding that decided the batch):
+// What it used to assert: runV2 consumes no presentation.yaml, so all three
+// v2 artifacts were byte-identical with and without the file. That claim is now
+// FALSE in general, and the test that carried it had to change — a test that
+// kept asserting the old fact would either fail forever or be "fixed" by
+// deletion, and both outcomes lose the thing worth keeping.
 //
-//	with PS / without PS -> backend.ir.v2.yaml, frontend.ir.v2.yaml and
-//	                        data.projection.yaml all byte-identical
-//	v1 backend.ir.yaml  -> also byte-identical (so switching it to v2 loses no
-//	                        PS coverage)
-//	v1 frontend.ir.yaml -> DIFFERS (so switching THAT one to v2 would compare a
-//	                        PS-free golden against a PS-free compiler: green, and
-//	                        empty — which is why it stayed on v1, GAP-011)
+// 🔴 What this test does NOT assert, and why: it does not assert that x6's
+// DP changes with the PS, because for THIS fixture it does not. x6's Customer
+// carries name / tier / ssn; its views grant name+tier and ssn is cropped by
+// field-security, so the PS-granted union and the input-contract baseline are
+// the SAME SET. An earlier draft of this test asserted "the DP must change" and
+// went red on the wiring being correct — the assertion was wrong, not the code.
+// The measurement that actually distinguishes narrow from wide needs a fixture
+// whose views grant a strict subset, which is what TestV2NarrowsToTheDeclaredKeys
+// builds. This test pins the x6-specific facts; that one carries the rule.
 //
-// Why this needs to be a test rather than a comment: the v2 golden in
-// internal/compile/testdata/v2ir/conformance-presentation-x6 was captured from
-// an input that DOES carry presentation.yaml. If a future batch wires PS into
-// runV2, every artifact would drift and the golden would fail — correctly. But
-// the failure would read as "golden drifted", and the maintainer would regen it
-// without learning that the whole justification for moving the assertion was
-// "v2 ignores PS". This test fails at the CAUSE (v2 started reading PS) instead,
-// while the golden still passes, so the two together say precisely which change
-// did what.
+// What this test does assert, all of it load-bearing:
 //
-// It also pins the v1 half that justifies keeping frontend_projection on v1: if
-// v1 ever stops reflecting PS in the frontend IR, that assertion has silently
-// become a non-assertion and should be re-examined (either way — toward a v2
-// cut or toward being deleted as redundant).
-func TestPresentationX6V2IsPSIndependent(t *testing.T) {
+//   - frontend.ir.v2.yaml does NOT change. This is the load-bearing half. The
+//     seven `ps:*` entries on the frontend pending list assert that no PS
+//     presentation fact (compose column, emphasis, label override, form order,
+//     blocks) reaches the frontend IR, and they are only honest while the
+//     frontend IR is PS-blind. If this comparison ever starts reporting a
+//     difference, the wiring grew a frontend capability and the pending list
+//     must be re-examined item by item before any golden is refreshed.
+//
+//   - The x6 DP/backend being PS-insensitive IS a property of this fixture, not
+//     evidence that v2 ignores the PS. It is asserted so the blindness stays
+//     recorded: if someone re-points this fixture at a PS granting a strict
+//     subset, the golden has to be re-examined rather than quietly regenned.
+//
+//   - The v1 halves, unchanged by this batch, so the file keeps stating the
+//     whole split rather than only the half that moved.
+//
+// It also pins the v1 halves that justify keeping x6.frontend_projection on
+// v1 and x6.backend_projection's original migration basis. Those are
+// unchanged by this batch — v1 is not touched — but they are asserted here so
+// the file keeps stating the whole split rather than only the half that moved.
+func TestPresentationX6V2ReadsPS(t *testing.T) {
 	inputDir := filepath.Join("..", "..", "conformance", "extensions", "presentation.x6", "input")
 
 	// Stage the fixture twice: once whole, once with presentation.yaml removed.
@@ -58,16 +72,40 @@ func TestPresentationX6V2IsPSIndependent(t *testing.T) {
 		t.Fatalf("remove presentation.yaml: %v", err)
 	}
 
-	for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"} {
-		a := runV2Artifact(t, withPS, artifact)
-		b := runV2Artifact(t, withoutPS, artifact)
-		if a != b {
-			t.Errorf("v2 %s changed when presentation.yaml was present: v2 is reading the presentation spec, "+
-				"so the x6 v2 golden no longer means what its comments claim it means", artifact)
+	// The frontend must NOT react — this is what keeps the seven ps:* pending
+	// entries honest. Stated as an assertion rather than left to the goldens
+	// because the pending list's justification IS this fact, and a pending
+	// entry justified by a comment that has quietly stopped being true is a
+	// silent absence wearing a registration.
+	if a, b := runV2Artifact(t, withPS, "frontend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "frontend.ir.v2.yaml"); a != b {
+		t.Error("v2 frontend.ir.v2.yaml changed when presentation.yaml was present: a PS " +
+			"presentation fact (compose column, emphasis, label override, form order, blocks) " +
+			"now reaches the frontend IR. That is progress, but it invalidates the basis for the " +
+			"ps:* pending entries, which must be re-examined one by one — not refreshed away")
+	}
+
+	// The x6 DP and backend are PS-insensitive, because this fixture's views
+	// grant every untrimmed field. Recorded as an explicit expectation so the
+	// blindness has a name and a cause: a maintainer who sees these two
+	// artifacts unchanged must read "this fixture grants everything" and not
+	// "v2 does not read the PS". The rule itself is pinned by
+	// TestV2NarrowsToTheDeclaredKeys, on a fixture built to discriminate.
+	for _, artifact := range []string{"data.projection.yaml", "backend.ir.v2.yaml"} {
+		if a, b := runV2Artifact(t, withPS, artifact), runV2Artifact(t, withoutPS, artifact); a != b {
+			t.Errorf("v2 %s changed for the x6 fixture when presentation.yaml was present.\n"+
+				"This fixture's views grant name+tier and ssn is cropped by field-security, so the "+
+				"PS-granted union and the input-contract baseline are the same set and these "+
+				"artifacts are expected to be identical either way.\n"+
+				"If the change is real rather than incidental, the x6 v2 goldens pinned by "+
+				"x6.backend_projection no longer mean what their comments claim, and they must be "+
+				"re-examined and attributed — not regenned", artifact)
 		}
 	}
-	// The v1 half: frontend MUST reflect PS. If this stops holding, the
-	// x6.frontend_projection assertion has stopped being a PS assertion.
+
+	// The v1 halves, unchanged by this batch and asserted so the file keeps
+	// stating the whole split. The frontend MUST reflect PS: if this stops
+	// holding, x6.frontend_projection has silently stopped asserting PS
+	// projection and should be re-examined rather than left in place.
 	v1WithPS := runV1Frontend(t, withPS)
 	v1WithoutPS := runV1Frontend(t, withoutPS)
 	if v1WithPS == v1WithoutPS {
@@ -76,10 +114,8 @@ func TestPresentationX6V2IsPSIndependent(t *testing.T) {
 			"and should be re-examined rather than left in place")
 	}
 
-	// And the other half of the justification for the v2 cut: v1's BACKEND must
-	// NOT reflect PS. If it starts to, the v2 golden is no longer equivalent to
-	// what it replaced and the assertion's scope has grown without anyone
-	// noticing.
+	// And v1's BACKEND must NOT reflect PS — the measured basis on which
+	// x6.backend_projection moved to a v2 golden in the first place.
 	v1BackendWith := runV1Backend(t, withPS)
 	v1BackendWithout := runV1Backend(t, withoutPS)
 	if v1BackendWith != v1BackendWithout {
@@ -87,6 +123,226 @@ func TestPresentationX6V2IsPSIndependent(t *testing.T) {
 			"x6.backend_projection was moved to a v2 golden on the measured basis " +
 			"that v1's backend never carried PS, so that basis no longer holds")
 	}
+}
+
+// TestV2NarrowsToTheDeclaredKeys is the direct assertion that the L2 read
+// shape is the union of what the PS views grant, expressed on an input the test
+// builds itself so that the views grant DIFFERENT subsets of the entity.
+//
+// 🔴 Why a purpose-built fixture instead of either PS-bearing input in the tree:
+// both of them happen to grant every field their entity carries. examples/crm
+// gives Customer [name, phone, level] and its views grant exactly those three;
+// the x6 fixture gives Customer [name, tier, ssn] and its views grant name+tier,
+// with ssn independently cropped by field-security. So under the narrow rule
+// and under the wide baseline these two inputs produce THE SAME KEY SET, and a
+// golden comparison against either would pass just as happily against a
+// compiler that ignored the PS entirely and returned every field. The existing
+// goldens therefore cannot falsify the wiring; this test is what makes it
+// falsifiable.
+//
+// The split is list = {name, tier} vs form = {name}, on an entity carrying
+// name / tier / ssn. That shape is chosen for two reasons:
+//
+//   - `tier` is untrimmed but granted by no form view, so its ABSENCE from
+//     get_keys is exactly the sc-mini rule and cannot be explained by the
+//     authorization crop (which only silences ssn).
+//   - get_keys ≠ list_keys is something DeriveV2 cannot produce at all — it
+//     assigns the one slice to both names — so this input fails against the
+//     baseline twice over, not once.
+//
+// ⚠️ The list view is NOT narrowed below the page columns, and that is
+// deliberate rather than convenient: the frontend page surface is still
+// BIR-driven (the ps:compose / ps:label gaps on the pending list), so a PS that
+// granted FEWER keys than the page declares would fail the build in
+// wire.listRowFields with "reads key X which the list row does not carry".
+// That collision is real and is reported as a gap in R12-l2-wiring.md; dodging
+// it here keeps this test pointed at the L2 rule instead of at that separate
+// defect. `tier` is granted by the list view for the same reason.
+//
+// The assertions are on exact key SETS, compared as whole bracketed lists. A
+// weaker "contains" or "does not contain" assertion would accept a compiler
+// that emitted an arbitrary subset, and R12's lesson is precisely that an
+// over-broad assertion fails (or passes) for the wrong reason: the first
+// version of R12's lookup test failed on the fallback baseline rather than on
+// the rule it meant to test.
+func TestV2NarrowsToTheDeclaredKeys(t *testing.T) {
+	inputDir := stageNarrowingInput(t)
+
+	// The list view consumes name + tier; the form view consumes only name.
+	// `ssn` is consumed by neither and is additionally cropped by
+	// field-security — so ssn's absence proves nothing, and `tier`'s absence
+	// from get_keys is what carries the assertion.
+	const (
+		wantList = "[id name tier created_at updated_at]"
+		wantGet  = "[id name created_at updated_at]"
+	)
+
+	got := readCustomerKeys(t, inputDir)
+	if got["list_keys"] != wantList {
+		t.Errorf("L2 list_keys: want %s, got %s\n"+
+			"the fixture's list view grants name+tier, so the list read shape must be exactly "+
+			"that union with the system carry", wantList, got["list_keys"])
+	}
+	if got["get_keys"] != wantGet {
+		t.Errorf("L2 get_keys: want %s, got %s\n"+
+			"the fixture's form view consumes only [name], so the entity read shape must be "+
+			"exactly that with the system carry. `tier` appearing here means runV2 used the "+
+			"input contract's field table (or the list view's grants) instead of the form "+
+			"view's", wantGet, got["get_keys"])
+	}
+	if got["auth_trimmed"] != "[ssn]" {
+		t.Errorf("auth_trimmed: want [ssn], got %s — the field-security crop must survive the "+
+			"PS derivation unchanged; the trim is the same bridge on both paths and a field "+
+			"cropped on one and carried on the other would be a split judgment", got["auth_trimmed"])
+	}
+
+	// The negative direction, stated separately because it is the one that
+	// matters for not breaking the other half of the rule: remove the PS and
+	// the baseline must come back, with both endpoints wide again and equal.
+	// sc-mini words it as "an endpoint no view consumes falls back to the full
+	// model key set, so an API surface that outlives its screens keeps its
+	// shape instead of collapsing". This also pins DeriveV2 as the live no-PS
+	// path — if the fallback were deleted rather than kept, this is what says so.
+	withoutPS := filepath.Join(t.TempDir(), "without")
+	if err := copyDirFiles(inputDir, withoutPS); err != nil {
+		t.Fatalf("stage without PS: %v", err)
+	}
+	if err := os.Remove(filepath.Join(withoutPS, "presentation.yaml")); err != nil {
+		t.Fatalf("remove presentation.yaml: %v", err)
+	}
+	fallback := readCustomerKeys(t, withoutPS)
+	for _, k := range []string{"id", "name", "tier", "created_at", "updated_at"} {
+		if !strings.Contains(fallback["list_keys"], k) {
+			t.Errorf("no-PS fallback lost key %q from list_keys (got %s): the baseline must survive "+
+				"as the whole-input fallback when no presentation.yaml is present. Collapsing to the "+
+				"PS-derived set here would leave an API surface that serves nothing", k, fallback["list_keys"])
+		}
+	}
+	if !strings.Contains(fallback["get_keys"], "tier") {
+		t.Errorf("no-PS fallback get_keys = %s, want the baseline to carry `tier` too: with no "+
+			"presentation.yaml both endpoints fall back to DeriveV2's baseline, which assigns one "+
+			"slice to both names", fallback["get_keys"])
+	}
+}
+
+// stageNarrowingInput writes a self-contained input whose two views grant
+// different subsets of the entity's fields, and returns its directory.
+//
+// It is written to a temp dir rather than checked in as a fixture because it
+// exists to be a falsifier, not an example: a checked-in fixture would be one
+// more golden-shaped artifact, and the whole point is that this case must fail
+// if the narrow rule is removed. Keeping it in the test also keeps the
+// relationship between the granted subsets and the expected key sets in one
+// readable place — the assertion and the input that justifies it.
+func stageNarrowingInput(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	// The entity carries three fields. `ssn` is cropped by field-security.
+	// `tier` is the field the assertion turns on: untrimmed, granted by the
+	// list view but not the form view, so it must be in one read shape and
+	// absent from the other.
+	write("business.ir.yaml", `version: "0.2"
+app:
+  name: narrowing
+  title: Narrowing
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: tier, type: enum, values: [gold, silver], label: 等级 }
+      - { name: ssn, type: string, label: 身份证号 }
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: ssn, readable_by: [finance] }
+`)
+	// The delta from the x6 fixture: the list view's compose column consumes
+	// name only (so `tier` reaches the list shape through a second plain
+	// column), while the form view consumes [name] alone. The compose column
+	// and the form group are kept so the parts-consumption and
+	// group-consumption paths are exercised rather than bypassed.
+	write("presentation.yaml", `version: "0.1"
+app: narrowing
+views:
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - name: identity
+        label: 客户
+        kind: compose
+        parts: [name]
+        format: "{name}"
+        emphasis: primary
+      - name: tier
+        label: 等级
+  - id: customer.form.default
+    entity: Customer
+    kind: form
+    groups:
+      - id: main
+        title: 基本信息
+        fields: [name]
+`)
+	return dir
+}
+
+// readCustomerKeys compiles inputDir through the v2 pipeline and returns the
+// Customer entity's L2 read key sets as compact bracketed strings, so the
+// assertion compares whole sets and the failure message reads as the set it
+// actually got.
+//
+// ⚠️ It deliberately does not reuse the v1 DP or the BIR: the point is to read
+// what the v2 pipeline emits. It also does not compare against a golden — a
+// golden cannot distinguish "narrow because the views granted little" from
+// "narrow because the fixture happens to have few fields", which is exactly
+// the ambiguity this fixture is built to remove.
+func readCustomerKeys(t *testing.T, inputDir string) map[string]string {
+	t.Helper()
+	outputDir := t.TempDir()
+	if _, err := compile.Run(compile.Options{
+		InputDir:  inputDir,
+		OutputDir: outputDir,
+		Pipeline:  compile.PipelineV2,
+	}); err != nil {
+		t.Fatalf("v2 compile %s: %v", inputDir, err)
+	}
+	body, err := os.ReadFile(filepath.Join(outputDir, "ir", "data.projection.yaml"))
+	if err != nil {
+		t.Fatalf("read data.projection.yaml for %s: %v", inputDir, err)
+	}
+	var doc struct {
+		Entities []struct {
+			Entity      string   `yaml:"entity"`
+			ListKeys    []string `yaml:"list_keys"`
+			GetKeys     []string `yaml:"get_keys"`
+			AuthTrimmed []string `yaml:"auth_trimmed"`
+		} `yaml:"entities"`
+	}
+	if err := yaml.Unmarshal(body, &doc); err != nil {
+		t.Fatalf("parse data.projection.yaml for %s: %v", inputDir, err)
+	}
+	for _, e := range doc.Entities {
+		if e.Entity != "Customer" {
+			continue
+		}
+		return map[string]string{
+			"list_keys":    "[" + strings.Join(e.ListKeys, " ") + "]",
+			"get_keys":     "[" + strings.Join(e.GetKeys, " ") + "]",
+			"auth_trimmed": "[" + strings.Join(e.AuthTrimmed, " ") + "]",
+		}
+	}
+	t.Fatalf("data.projection.yaml for %s carries no Customer entity section", inputDir)
+	return nil
 }
 
 // copyDirFiles copies every regular file from src into dst. Used instead of a
