@@ -218,9 +218,16 @@ Grep 工具全仓检索 `soft_deletes` 在 `.go`/`.yaml` 中亦无任何引用�
 | `laravel-cap` | 4 | **0**（第 4 项是 GAP-004 死文件） |
 | `vue` | 1 | **0** |
 | `vue-cap` | 1 | **0** |
-| `gin` | **无 v1 目录** | N/A（但 C 批改名必须纳入） |
+| `gin` | **无 v1 目录** | N/A 见下 |
 
-**⇒ 模板侧：`prohibited` 之外不存在 v1 独有能力。B 批删除模板不会造成能力回退。**
+**⇒ 模板侧：v1 独有能力对账完成，`prohibited` 之外不存在 v1 独有能力。B 批删除模板不会造成能力回退。**
+
+> ⚠️ **与 R6-1 的交叉发现（提交后复核追加，勿与本节结论混淆）**：本节只回答「**v1 独有的东西删了会不会丢**」，
+> 不回答「v2 自身是否完整」。独立核实：`templates/gin.v2/overlays/registry.yaml:66-74` 的 `constraints:` 段
+> 有 8 个键（`numeric/required/string/enum/integer/exists/unique/conditional_required`），
+> **独缺 `prohibited`**；而 `laravel.v2` 与 `laravel-cap.v2` 均已注册。
+> ⇒ 这是 **v2 侧的不对称缺口**（不是 v1 缺口，**不改变本节删除裁决**），
+> 与并行批次 R6-1 在 `57873a3` 的结论一致。属 R6-1/后续批次的补齐范围。
 
 ---
 
