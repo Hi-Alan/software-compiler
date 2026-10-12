@@ -280,4 +280,17 @@ grep 参数中未出现 `\|`；含 `*` 的路径已加引号。
 逐个 `git add <file>`，提交前核对 `git status --short` 暂存列（确认为空），
 并用 `git commit -m "..." -- <paths>` 限定路径。
 
-提交哈希见 `main` 的回收消息。
+**提交哈希：`695590b`**（`integrate/sc-mini`，父提交 `14c2d7e`）。
+
+改动文件：
+
+```
+ conformance/extensions/presentation.x6/manifest.yaml       |  25 ++
+ docs/planning/.../reports/R7-explicit-contract.md          | 283 +++++
+ internal/compile/compile_test.go                           |   3 +
+ internal/compile/manifest_test.go                          |  24 +
+ 4 files changed, 335 insertions(+)
+```
+
+> 注：`SendMessage` 回收通道不可用（本 agent 未加入 team），
+> 故回收摘要以本报告与本文件为准，不另发消息。
