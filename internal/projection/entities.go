@@ -48,15 +48,20 @@ type Authorization struct {
 // authorization metadata behind them. The field names mirror sc-mini's
 // ReadShape so the two halves speak one vocabulary.
 //
-// S1 keeps GetKeys ≡ ListKeys: a list row and a detail row are different
-// consumptions of different endpoints, but no `detail` view kind exists yet
-// (that arrives in S3a), so there is nothing to aggregate them separately
-// from. The invariant is fixed by TestEntityProjectionGetKeysEquivListKeys —
-// if a future change populates one side without the other, that test goes red
-// rather than the divergence reaching a golden. It is asserted over views with
-// real consumption, not over the empty sets this structure used to carry: an
-// equality between two empty slices is satisfied by an implementation that
-// populates neither.
+// S1 keeps GetKeys ≡ ListKeys **on this path**: a list row and a detail row are
+// different consumptions of different endpoints, but no `detail` view kind
+// exists yet (that arrives in S3a), so there is nothing to aggregate them
+// separately from. The invariant is fixed by
+// TestEntityProjectionGetKeysEquivListKeys — if a future change populates one
+// side without the other, that test goes red rather than the divergence
+// reaching a golden.
+//
+// ⚠️ It is NOT a package-wide invariant: DeriveV2FromPS (R12) splits the two
+// endpoints deliberately, and AggregateViews is not its input. Read that test's
+// doc comment before treating this as a claim about every derivation. It is
+// asserted over views with real consumption, not over the empty sets this
+// structure used to carry: an equality between two empty slices is satisfied by
+// an implementation that populates neither.
 type EntityProjection struct {
 	Entity              string               `yaml:"entity"`
 	ListKeys            []string             `yaml:"list_keys"`

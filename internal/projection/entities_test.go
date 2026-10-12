@@ -114,6 +114,15 @@ func TestRestrictedFieldsDoesNotAliasInput(t *testing.T) {
 // EntityProjection 的 S1 阶段不变量：GetKeys ≡ ListKeys。这不是「碰巧相等」
 // 的观察，而是一条被固定的契约——S3a 引入 detail 视图种类后才允许分开。
 //
+// ⚠️ **适用范围（2026-10-12 R12 起收窄）**：本断言只对 AggregateViews 与
+// DeriveV2 两条派生路径成立，**不再是对 projection 包的全局断言**。
+// 同包新增的 DeriveV2FromPS **故意违反**它——它按 sc-mini 的
+// backendReadShapes 分开两个端点（list 视图的 RowFields 进 ListKeys，
+// form 视图的 InputFields 进 GetKeys），由
+// TestDeriveV2FromPSSplitsListAndGet 钉住。见
+// reports/R12-l2-ps-driven-keys.md §3。下一个读这条注释的人必须知道：
+// 本测试绿**不代表**两个端点处处同形。
+//
 // 断言在**有内容的**视图上做，这是它唯一有意义的形式。两侧都空时任何实现
 // 都满足等式，包括「两侧都不填」这种把契约变成同义反复的实现；所以这里先
 // 断言内容非空且等于视图授予集的并集，再断言两条切片逐元素相等。任何一侧被
