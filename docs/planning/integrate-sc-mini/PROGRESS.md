@@ -2383,3 +2383,69 @@ owner 明确「BIR 引入 temporal 类型（date/datetime）」。⚠️ 这是*
 ### 31.6 待 owner 拍板的决策点（报告 §5 九项，已就该轮选四项提问）
 
 D1 date/datetime 取舍 · D2 时区（沿用「IR 只记算术、时区归 target」）· D3 date 是否含时刻 · D4 各 dialect 物理类型（MySQL DATE/DATETIME 未起库实测，属推断）· D5 required/默认值 · D6 与托管 `created_at` 关系 · D7 bucket 粒度是否同时解禁 · D8 版本号（0.4 已被 RFC-0017 占用 ⇒ 建议 0.5）· D9 `duration`/`link_days` 是否同批。
+
+---
+
+## 32. r26-fix-col 收口（2026-10-13 04:4x）：**lead 逐项独立复现**后代理提交；min/max 连带修已裁决
+
+提交：**`b1e2d24`**（7 文件：`internal/analytics/{compile.go,sqlgen.go,sqlgen_test.go}` · `conformance/.../customer_stats.{mysql,sqlite}.sql` · `internal/conformance/testdata/agui-e2e/gen_results.py` · `reports/R26-fix-countdistinct.md`）。
+报告：`reports/R26-fix-countdistinct.md`（602 行）。工作区改动由 **lead 代提**（agent 未提交，符合纪律）。
+
+### 32.1 缺陷与根因（**已提交 golden 内即含此缺陷**）
+
+`analytics` 轨**解析物理表名与 JOIN 外键列，却从不解析度量自身的物理列**。引用字段度量原样携带**逻辑名** ⇒ 真实 schema 上 `no such column: visits.customer`。
+关键：该缺陷此前**所有闸门无感**（编译过、渲染过、形态全对），因为 fixture 里**同时声明了 `customer` 与 `customer_id` 两列**（上一批 `r26-e2e` 自述的权宜）。
+
+### 32.2 🔴 lead 独立复现（**六项，全部亲自跑出，非转述**）
+
+| # | 复现项 | lead 实测 |
+|---|---|---|
+| 1 | 构建 + 单跑 T0 | `go build` OK；`conformance --extension analytics.x6` → **checks: 109 / T0 109 passed, 0 skipped** |
+| 2 | 裸跑 | `conformance` → **checks: 50 / T0 50 passed** |
+| 3 | 真列集可执行证明 | 仅含物理列 schema 上：**PRE-FIX(HEAD) `FAIL OperationalError: no such column: visits.customer`**；**POST-FIX OK rows=[(0,0)]**（空表，关键是无错） |
+| 4 | 闸门活性 | 在 `columnFor` 注入 `return f.Name` ⇒ 断言**变红**（三层全命中，含 `MeasureIR.Column = "customer", want "customer_id"`）；还原后 `ok` |
+| 5 | 权宜对照实验 | 拆权宜 + 旧SQL → **红**（`no such column: visits.customer`）；**HEAD 版 gen（含权宜）+ 旧SQL → 绿**（`{"...","customer_stats": 1}`）⇒ **证实权宜确实掩盖了缺陷** |
+| 6 | 四扩展 checks | `presentation.x6` **77** · `wire.x6` **51** · `reporting.x6` **79** · `service.x6` **67** —— 与报告一致 |
+
+`go test ./internal/analytics/ -run TestReferenceMeasure` → `ok`；`go test ./internal/conformance/ -count=1` → `ok`（4.925s）。
+
+### 32.3 裁决：`min`/`max` 被「连带修好」—— **批准，不要求特判**
+
+agent 主动上报此点并请示（报告 §6.3），其依据经 lead 核验**均成立**：
+
+- `internal/analytics/validate.go:437-461` 的 `switch m.Agg` **确无 min/max 分支**（lead 亲读）⇒ 无类型闸门 ⇒ 引用字段**可达**；
+- `catalog.json` 的 `spec_vocabulary.agg = [avg,count,count_distinct,max,median,min,sum]`（**无 `first`**）；`numeric_field_types` **不含 `reference`** ⇒ `sum/avg/median` 不可达（lead 亲读）。
+- 语料实测：`agg:` 仅 `avg`×1 / `count`×3 / `count_distinct`×1 / `sum`×1，**min/max 零出现** ⇒ 连带修**零 golden 变动**（lead 亲测）。
+
+⇒ **裁决**：批准「修共享根因、不加 `agg` 特判」。理由：若只为 `count_distinct` 生效而加特判，等于**同一列在不同 agg 下拼法不同**，正是 `columnFor` 这个单点存在所要防止的 drift；且与 JOIN 侧 / `lower.columnFor` 三方同源的原则冲突。
+
+### 32.4 如实登记的遗留（**本批未修，另批**）
+
+| # | 位置 | 现象 | 可达性 | 证据强度 |
+|---|---|---|---|---|
+| T1 | `sqlgen.go:714` `b.predicate(columnRef(b.table, f.Field), f)` | **度量 filter 字段**未解析（引用字段 filter 会渲染 `visits.customer = :p0`） | 可达（`validate.go:509-529` 放过引用字段 equals/one_of） | 代码路径 + 验证器读证；**未实测** |
+| T2 | `sqlgen.go:652/660/662` `columnRef(d.Owner/d.Host, d.Field)` | **via 维度**落在引用字段上未解析 | 本语料不可达（`Customer` 无引用字段） | 仅代码路径；**未实测** |
+
+⚠️ **与 32.1 同族**：T1/T2 均是「逻辑名当物理列名」，只是落在 filter / via 维度上。**下一批须实测反例**（构造可达语料），不可仅凭代码路径断言。
+
+### 32.5 其余对账
+
+- **取样全集**：`analytics.x6/expected/` 12 文件（10 逐字节不变 + `customer_stats.{sqlite,mysql}.sql` 唯一允许变动）；其它扩展逐扩展单跑全绿（`actions.x6` **未跑**，本机已知 SIGTERM —— 故「全扩展不变」的取样**不含**它）。
+- **闭集纪律**：`first` 不在 `spec_vocabulary.agg` 内 ⇒ lead 旧清单里的 `first` **在本仓不可声明**（已从待办移除）。
+- **未跟踪文件对账（§17 纪律）**：`?? .workbuddy/skills/scc-lowcost-regress.zip`（8009 B，2026-10-09）经查为 `.workbuddy/skills/scc-lowcost-regress/` 的**打包副本**（3 条目：SKILL.md / references/golden-conformance.md / scripts/regress.sh），**早于本批**，属安装残留 ⇒ **定性：不提交、不删除**（非本批产物，亦非交付物）。
+
+### 32.6 📌 派发（N1 路线 A 的后续：temporal RFC 关键路径）
+
+owner 四项裁决（本轮已取）：**date + datetime** · **全 target（三 backend + 两前端）** · **bucket 同批解禁** · **duration/link_days/per/compare 全部另批**。
+
+派发 **2 批并行**（文件域不重叠）：
+
+| 批次 | 内容 | 文件域 | 依赖 |
+|---|---|---|---|
+| **`T-A`** | 立 `docs/rfcs/RFC-0023-bir-temporal-types.md`（最高现有 RFC=0022）+ 改 `spec/02-kernel.md:85` / `spec/appendix-b-open-decisions.md:32,149-163`(G14) / `spec/level-2-profile.md` §1 | `docs/rfcs/` + `spec/` | 无（关键路径） |
+| **`T-0-emp`** | 纯取证：U1（MySQL `DATE` vs `DATETIME` **起库实测**，纠正「推断」）+ U5（CEL date 比较语义端到端） | 仅新增报告 + `/tmp` | 无 |
+
+⛔ **T-B（`allowedFieldTypes`）不得在 T-A 被 owner 接受前启动**。
+⚠️ RFC 须含 `spec/08` §4.2 九节 + §6 Kernel 三条附加（语料证据计数 / 「为何不能是 Pattern」/ 模型外扩展占比）。
+⚠️ 「`regress.sh conformance <ext>`」**不是**单跑基线（`:265` 硬编码 `--level all`）—— 派发 prompt 已写明此边界。
+
