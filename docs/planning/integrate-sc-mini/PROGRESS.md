@@ -570,3 +570,102 @@ agent 报：`/usr/bin/grep -n 'Guards' templates/gin.v2/overlays/handler.go.jet`
 ⚠️ **⛔ 本批不做**：§52.5 的丙/丁（一视图两页）、`entities.go:271-275` 的不变量。
 ⚠️ **⛔ 本批不改**：`internal/presentation/`、`internal/prespec/`、`schemas/`、
 `internal/compile/compile.go`、`internal/conformance/runner.go`。
+
+---
+
+## 8. ✅ R21 交付：`mode` 挂页面落地（**168 行 golden 全为 `mode:`，零翻转**）
+
+> 提交 `308a7e1`（代码）→ `69c9a02`（golden）→ `1e244a2`（报告）。报告 `reports/R21-mode-on-page.md`。
+> **lead 已逐条独立复核**（非采信）：build exit 0 · `go test -count=1 ./...`
+> **exit 0 / 19 ok / 0 FAIL / 7 无测试** · conformance **单跑 77 / 聚合裸跑 50，均与基线一致**。
+
+### 8.1 ✅ 三步落地（§52.8 第 1–3 步）
+
+| 步 | 实现 | 位置 |
+|---|---|---|
+| 1 | `capir.PageCap` 加 `Mode` + 常量对 `ModeCreate/ModeEdit` | `internal/capir/types.go:863`（常量 `:848-849`） |
+| 1 | **4 个**构造点赋值：`crud.go` list 页**不填**、`/create`→`create`、`/:id/edit`→`edit`；**`search.go` 是 list 页 ⇒ 不填** | `internal/pattern/crud.go`、`internal/pattern/search.go` |
+| 2 | 一行贯通 | `internal/lower/frontend.go:53` |
+| 3 | `isEditForm` 改读 `page.Mode == "edit"`，**停止按路径反推** | `internal/projection/wire/wire.go:553` |
+
+⚠️ **常量定义在 `capir` 包**——与 sc-mini（`~/Projects/sc-mini/internal/capir/types.go:27-28`）**同构**。
+
+### 8.2 ✅ **golden 逐文件归因（lead 独立复核：结论成立）**
+
+lead 用**独立手段**复核：
+- `git show 69c9a02 --stat` ⇒ **20 files changed, 168 insertions(+), 0 deletions**
+- ⚠️ **过滤掉所有非 `mode:` 的新增行⇒ 输出为空** ⇒ **168 行全部是 `mode: create|edit`**
+- **0 处list 页带 mode**：抽样 `crm` 确认 `/customers`（list）无 `mode`，而 `/customers/create` → `mode: create`、
+  `/customers/:id/edit` → `mode: edit` ⇒ **取值与路径处处一致**
+- agent 的分层归因：CapIR `capability.ir.yaml` 8 文件/56 项 + v2 `frontend.ir.v2.yaml` 12 文件/112 项 = **168**
+- ⚠️ **v1 `frontend.ir.yaml` 9 个确未触碰**（lead 复核：golden 提交里无此类文件；
+  且 `internal/tir/types.go` 的 v1 `tir.Page` **确实无 `Mode` 字段** ⇒ agent 的依据成立）
+
+⇒ **「产物必变」的预测成立，且变化形态完全符合预期**（§7.2 的判断被证实）。
+
+### 8.3 ⚠️ **agent 推翻 lead 前提④：判定翻转 = 0，不是「两页都变false」**
+
+lead 在 prompt 里写「`/create` 页的判定**会从 true 翻成 false**，这是行为变更」⇒ **错**。
+
+**lead 已独立复现**（写了一个 3 行 Go 程序实测）：
+```
+/customers/create        contains(:id)=false
+/customers/:id/edit      contains(:id)=true
+/quotes/edit             contains(:id)=false
+```
+⇒ **`/create` 本就不含 `:id` ⇒ 旧实现判它 `create`，从未误判为 edit**
+⇒ **两个载体恒一致，翻转数 = 0，wire 产物与诊断逐字节不变**。
+
+⚠️ **agent 的双重复验值得称道**：① 换独立写法重算同集合⇒同样 0；
+② **反向对照**：同一判别跑在**人为交换**的副本上⇒**报出 2 处不符**
+⇒ **证明它「有能力变红」**，不是恒真。
+
+⚠️ **lead 的错误来源**：我凭「crud 生成两个 form 页」推出「两个都是 edit」——
+**没验路径串是否真的含 `:id``**。⇒ **与 §7.1 事实4 同型：又是没实测就下判断。**
+⇒ **推广：凡「行为会翻转」的预测，必须先跑一次最小探针确认旧行为，
+不要靠「结构上应该怎样」推。**
+
+### 8.4 ✅ 空 `page.Mode` 的处理（agent 判断，lead 认可）
+
+判「**非 edit**」，并在注释里写明**双向代价**（lead 已读原文）：
+- 当成 `create` ⇒ **丢掉 edit 预填**（静默丢失一次活的读）
+- 当成 `edit` ⇒ **凭空引入 GET `/:id` 消费者**
+⇒ 「**两者都不安全 ⇒ 老实的读法是「未声明 ⇒ 非 edit」+ 注释说明为什么**」
+⛔ **未改成显式报错**（行为变更需owner 裁决）—— 判断正确。
+
+⚠️ 唯一真实触发处是 `wire_test.go` 手工构造的夹具（不走 Lower）
+⇒ agent **补上了夹具本该声明的 `mode`**，而**不是绕过空值逻辑** —— 两者区别很关键。
+
+### 8.5✅ 判别力注入 3 处，**红在不同位置**
+
+| 注入 | 红点 |
+|---|---|
+| `==`→`!=` | `wire_test.go:177`（create 的 POST submit） |
+| `&& false` 恒假 | **`wire_test.go:196`**（edit 的 detail 预填，**与①不同行**） |
+| **生产者侧** `crud.go` 交换 create/edit | **4 个包变红** |
+
+⚠️ 3 次全部还原，与 HEAD **零差异**。
+
+### 8.6⚠️ agent 自查出的**两次「采到了 ≠ 采对了」**（本项目第 3、4 次）
+
+1. **扫描器第 2 版静默采到 0 个页面**（假阴性）——
+   ⚠️ **「0 错」看起来像「通过」** ⇒ agent 加了 `entries==0 ⇒ 返回2` 的**硬失败自检**。
+2. **第 3 版才发现 `tir2.Page` 首字段是 `Derives`**——
+   带 `derives` 的页以 `- derives:` 开头，**`kind:` 行没有短横** ⇒ 初版解析漏掉这类页。
+3. ✅ **扫描器先自证后使用**：4 份已知样本（原件/ 交换取值 / list 加 mode / 删 form 的 mode）
+   要求给出 **4 种互不相同**的结果，实测做到。
+⚠️ **另排除一处假阳性**：扫描器最初报 9 个 v1 `frontend.ir.yaml`「缺 mode」——
+agent **两段复审**（① 提交清单无此文件 ② 通读 v1 `Page` 结构体确认无 `Mode`）⇒ **判为假阳性**。
+（**这正是记忆 §22「否定性结论要两段复审」的应用**。）
+
+### 8.7 ⏳ 未完成项（agent 如实登记）
+
+| # | 事项 | 性质 |
+|---|---|---|
+| 1 | ⛔ **「一视图两页」未修**（按文件域）：`findView` 仍是 `(entity,kind)` 匹配，两页仍命中同一视图 | **等owner 裁丙/丁** |
+| 2 | ⛔ 空 `page.Mode` 未改为显式报错 | 行为变更，需 owner |
+| 3 | ⚠️ **未加「form 页必须声明 mode」的校验**：当前空值**仅靠注释约束、无闸门** | 需先确认不打脸 `registry_merge_test.go` 等按纪律未改的夹具 |
+| 4 | ⚠️ **未加「mode 与路径必须一致」的测试断言**：本批只证明「当前一致」，**没钉住** | 要等第 1 项（PS mode 与 route 可分开）才成立 |
+
+⚠️ **第 3 项是本批最值得注意的缺口**：**门控缺失**，当前靠约定而非闸门。
+⇒ 但它**不能在本批补**（会打脸按纪律未改的夹具）⇒ **应作为下一批的独立任务**。
