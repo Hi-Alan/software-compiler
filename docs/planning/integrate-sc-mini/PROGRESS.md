@@ -2510,3 +2510,110 @@ lead 在派发时写「**新夹具下golden 必须变红**」⇒ **实际形态�
 且失败项「零处提及它的夹具」。
 ⇒ **这是「测试红先问是被测物的错还是测试的错」的正确应用**，且它**没有把自己的批次误报成失败**。
 （lead 后续复查：`internal/presentation` 已恢复 ✅ ok。）
+
+---
+
+## 47. ✅ `r17-modemandatory` 交付裁决①前半；**agent 推翻 lead 的约束 A**（+ lead 实测升级）
+
+> 提交 `51f3312`（10 文件）+ 报告 `reports/R17-mode-mandatory.md`。
+> **lead 独立复核**：`go build ./...` exit 0 · `go test -count=1 ./...` **19 ok / 0 FAIL / exit 0** ·
+> **无任何 `expected/` golden 被改** · 文件域与 `r17-evidence` 零重叠 · `zz_probe_test.go` 已自行删除。
+
+### 47.1 ✅ 裁决①前半已落地
+
+| 项 | 实现 |
+|---|---|
+| schema | `required:[mode]` + **移除 `default: edit`** |
+| `validateStructure` | 新增缺 `mode` 报错，**复用 `PRES-001`，未新注册码** |
+| 夹具 | **11 处 form 视图补 `mode`**，取值**一律 `edit`** |
+| 负例 | `negative/` 下 **4 个夹具必须补**——否则它们改因「缺 mode」而红、**掩盖各自本来的失败原因** |
+
+⚠️ **取值一律 `edit` 的依据**：`EffectiveMode` 旧缺省本就是 `edit` ⇒ **零语义变化、golden 零 diff**。
+⚠️ **最后一条是塞垃圾纪律抓到的真问题**，不是顺手做的。
+
+**`EffectiveMode` 保留**（agent 判断，lead 认可）：强制声明后空值分支对**已校验**规格不可达，
+但 `prespec` 是**无 IR 依赖的可移植包**，projection 与 v2 直调构造 `View{}`
+⇒ 删它会让**任何跳过校验的调用方** `PrefillsEntity` **静默翻转为 false**（比现在更危险）。
+
+### 47.2 🔴 **agent 推翻 lead 的约束 A —— lead 前提漏了一个消费者**
+
+⚠️ **lead 在 §45.3 断言「约束 A 必须实现」，且写进了prompt。agent 实测该约束会禁用一条已被测试钉住的正确行为，已回退。**
+
+**失败证据**：`CONF-001 ...pres_proj_001: expected PRES-PROJ-001, got PRES-001`
+⇒ 追到 `manifest.yaml:330` 的 `data_projection.p3_l2_read_keys_and_view_modes`。
+
+**lead 已复核该manifest 原文**（`manifest.yaml:325-350`），注释逐字写着：
+> *"The second view exists to make the answer a **union** rather than a copy —
+> an implementation that took the first view's set and stopped would emit [level, name] and fail."*
+> 且该 patch 声明的两个视图 **`entity: Customer` / `kind: form` / `mode: edit` 完全相同**
+> （`customer.form.default` 与 `customer.form.level`），golden `expect_entity_read_keys: [level, name, tier]`
+> **要求并集**。
+
+**⇒ lead 的前提错在：把「PS 视图」当成了只有一种消费语义。实际上有两个语义不同的消费者：**
+
+| 消费者 | 对「同 key 两个视图」的行为 | 合法性 |
+|---|---|---|
+| `findView`（页面投影 `spec.go:472`） | **取第一个** ⇒ 丢弃 | 🔴 **确实静默**（§43.4 成立） |
+| `DeriveV2FromPS`（L2 聚合 `psdriven.go:116/203`） | **取并集** ⇒ 两个都贡献 | ✅ **合法输入，且被 golden 钉住** |
+
+⇒ **约束 A 把二者混为一谈，等于禁止一条正确的既有行为。**
+⚠️ **这直接证伪了 §45.3 的「必须新增三元组唯一校验」** —— 那个判据是我从 §43.4
+「`findView` 静默丢弃」**单向推出**的，漏了「并集也是合法消费」这一面。
+
+⇒ **方法论**：「观察到消费者 A 丢弃了输入」**不能推出**「该输入非法」——
+**必须先穷举消费者集合**。这与记忆 §14「数载体要穷举定义处」同型，
+但方向相反：**这次是漏了一个「消费者」维度。**
+
+### 47.3 🔴 lead 实测**升级**了 agent 的第4 项：门控在**默认管线上是空的**
+
+agent 报告「v2 丢弃 PS 校验诊断 ⇒ 本门控只在 v1 生效」。**lead 独立实测并确认，且发现它更严重**：
+
+**实测**（隔离副本 @ `51f3312`，已清理；用一个 form 无 `mode` 的 PS）：
+
+| 管线 | 结果 |
+|---|---|
+| `scc compile --pipeline v1` | ✅ **失败**：`PRES-001 ...form view requires mode (create\|edit)` |
+| `scc compile`（**默认**） | 🔴 **成功 exit 0** —— 无 mode 的 form **被接受** |
+
+⚠️ **为什么更严重**：`cmd/scc/main.go:33` 是 `pipeline := compile.PipelineV2`
+⇒ **v2 是默认值**，**不是可选路径**。
+
+⚠️ **另发现一处文档漂移**（lead 顺带核实）：
+`main.go:33` 默认 `PipelineV2`，但 `main.go:244` 的帮助文本写
+`--pipeline  Compiler pipeline: v1 (default, full compile + render) or v2`
+⇒ **help 说 v1 是默认，代码是 v2。**
+（本项目已登记「`runner.go:756-781` 注释过时」的同类问题，**这是第二处**。）
+
+⇒ **裁决①的落地效果须如实表述**：
+**门控在 v1 上真实生效；在默认的 v2 上形同虚设。**
+⛔ **不是「本批引入的缺陷」**（agent 已注明是既有缺口，`compile.go:303-308` 注释自陈）
+⇒ **但它使 owner 的裁决在默认路径上暂不生效**，**需要单独一批处置**。
+
+### 47.4⚠️ agent 拒绝留下**假闸门**（判断正确，lead 认可）
+
+它写好的负例 `negative/duplicate-view-key.yaml` **因无法接线已删除**，理由：
+> 「留在 `negative/` 下无人读取会**看起来像闸门实际不是**，**留假闸门比留缺口更糟**。」
+
+⚠️ **接线为何做不到**：负例需注册进 `internal/conformance/runner.go:869` 的**字面量切片**，
+⛔ 而 lead 在 prompt 里禁止动 `runner.go`；改用 manifest 新用例又属「重构夹具结构」，也被禁。
+⇒ **两扇门都被 lead 的文件域约束关上了** ⇒ **这是 lead 的约束设计有缺口，不是 agent 的问题。**
+⇒ **下批必须给它一条授权路径**（见 §47.6）。
+
+### 47.5 ✅ 过程质量
+
+- **判别力注入 3 轮**（含回退后复验），每次红在预期行；还原后 `grep -c '&& false'` = **0**。
+- conformance 计数**与基线逐一致**（单跑 77 / 聚合裸 50），口径写明、未跑陈旧 `./scc`、未用 `--level 2`。
+- **扫描脚本自证**：用 `find -name presentation.yaml` 确认真规格只有 3 份；
+  ⚠️ 第一版脚本**漏了单行流式写法的 `wrong-bir-field.yaml`**，
+  用 `grep -rEn 'id:.*kind:\s*form'` 独立复现该漏报并修正
+  ⇒ **与 §46 同一个陷阱（「采到了 ≠ 采对了」），第二次出现**。
+- ⛔ **没有为约束 A 发明替代语义**（发现约束错就回退，不硬凑）——判断正确。
+
+### 47.6 📋 R18 建议派发（lead 判断，待 owner 拍板后执行）
+
+| # | 事项 | 为什么 |
+|---|---|---|
+| 1 | 🔴 **v2 接上 PS 校验诊断**（`compile.go:309` 的 `_` 改为收集并 fail-fast） | **使裁决①在默认管线上真实生效**；否则 owner 的裁决只在一半路径上成立 |
+| 2 | ⚠️ **约束 A 重提前必须拆表述** | 「页面投影取第一个」与「L2 聚合取并集」**必须分开表述**；若仍要唯一性，只能约束**前者**，且需先处理 `manifest.yaml:330` 那条 union 用例 |
+| 3 | ⚠️ **`main.go:244` help 文本漂移**（说 v1 默认，实为 v2） | 一行改，但**会误导每个读 help 的人** |
+| 4 | `internal/lower/testdata/ps-narrow-list-columns` 的 form 视图**仍无 `mode`** | 正因第 1 项；修好第 1 项后它会开始报错 ⇒ **需与第 1 项同批处理** |
