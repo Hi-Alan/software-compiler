@@ -64,6 +64,12 @@ F2 重复路由（`/api/` 实际来自 `bootstrap/app.php`）。⇒ 环境允许
 - 团队随会话自动清理 ⇒ prompt **自包含是硬要求**。
 - 镜像锁定：只用 `scc-acceptance-php:8.4`、`mysql:8.0`；**禁止 pull/build**；`--pull=never`；composer `--no-dev`（v1 baseline 例外）。
 - 不要反复唤醒同一 agent；报「分工冲突」时**先核对派发名单**（lead 有权威信息，agent 没有）。
+- 🔴 **共享 TaskList 不是完成判据**。实测（R24）：teammate 会**互相改写/抢占 task 标题**，并可能
+  **在自己完工前就置为 completed**。判据必须是**文件系统事实**：报告 mtime + 隔离副本改动时间 + 产物是否存在。
+  ⛔ 不用 TaskList 状态判定；⛔ 也不用它追踪 lead 自己的批次划分（以 PROGRESS.md 为权威）。
+- ⚠️ **agent 报告是否内嵌探针源码，各批不一致**（R24-B 内嵌了、R24-C 没内嵌）⇒ 若某批结论**驱动未裁决策**，
+  lead 必须主动把探针 diff/源码**固化进仓库**（否则 `/tmp` 回收后数字不可复现）。见
+  `docs/planning/integrate-sc-mini/reports/R24-C-appendix-probe-source.md`。
 
 ## 8. conformance 口径必须写全三要素：取样扩展 + 单跑/聚合 + 是否带 level
 | 口径 | 命令 | 实测 |
