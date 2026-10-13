@@ -3,6 +3,7 @@ package compile_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -103,6 +104,81 @@ func TestFrontendRoutesConvergeWithPages(t *testing.T) {
 	// not disturb the list surface the app boots on.
 	if !strings.Contains(routes, "{ path: '/', redirect: '/orders' }") {
 		t.Errorf("landing redirect must still point at the first list page:\n%s", routes)
+	}
+}
+
+// The R24-A form-component convergence test. R23 made the *routes* converge
+// with the page set (a route and a Form import exist only for a page the IR
+// lowered), but the form *component* was still built once per entity from the
+// create page alone (context_frontend.go buildFrontendPageContexts). An entity
+// that exposes `update` but not `create` therefore got the edit route and the
+// TicketForm import with no TicketForm.vue behind it — and `scc compile` still
+// returned 0. That is this project's "error that does not error": a green gate
+// over a broken artifact, which outranks an ordinary defect.
+//
+// This asserts the component set converges with the page set: every entity
+// that has a form page produces a component (preferring the create page, else
+// the first form page), a list-only entity produces none, and — the invariant
+// that ties the two halves together — every component the router imports
+// exists on disk.
+func TestFrontendFormComponentsConvergeWithPages(t *testing.T) {
+	const fixture = "testdata/frontendroutes/route-converge"
+	outputDir := t.TempDir()
+	if _, err := compile.Run(compile.Options{
+		InputDir:       fixture,
+		OutputDir:      outputDir,
+		TemplatesDir:   "../../templates",
+		Pipeline:       compile.PipelineV2,
+		BackendTarget:  "laravel",
+		FrontendTarget: "vue-tdesign",
+	}); err != nil {
+		t.Fatalf("v2 compile of the route-converge fixture: %v", err)
+	}
+
+	viewsDir := filepath.Join(outputDir, "frontend", "src", "views")
+	// The component set the lowered pages demand: Order has a create page,
+	// Ticket has only an edit page (create dropped), Catalog has no form page.
+	for _, tc := range []struct {
+		file string
+		want bool
+	}{
+		{"OrderForm.vue", true},    // create page
+		{"TicketForm.vue", true},   // edit-only: the page exists, so the component must too
+		{"CatalogForm.vue", false}, // list-only: no form page, no component
+	} {
+		_, err := os.Stat(filepath.Join(viewsDir, tc.file))
+		if tc.want && err != nil {
+			t.Errorf("views/%s must exist — the IR lowered a form page for the entity: %v", tc.file, err)
+		}
+		if !tc.want && err == nil {
+			t.Errorf("views/%s must NOT exist — the IR lowered no form page for the entity", tc.file)
+		}
+	}
+
+	// The import/file invariant: a router that imports a component the build
+	// never emitted is the exact defect this batch closes, so tie the two
+	// together rather than trusting the import list or the file list alone.
+	routes := readFileString(t, filepath.Join(outputDir, "frontend", "src", "router", "scc_routes.ts"))
+	importRe := regexp.MustCompile(`import \w+ from '@/views/(\w+\.vue)'`)
+	matches := importRe.FindAllStringSubmatch(routes, -1)
+	if len(matches) == 0 {
+		t.Fatalf("no '@/views' imports found in scc_routes.ts:\n%s", routes)
+	}
+	for _, m := range matches {
+		if _, err := os.Stat(filepath.Join(viewsDir, m[1])); err != nil {
+			t.Errorf("scc_routes.ts imports '@/views/%s' but the build emitted no such component: %v", m[1], err)
+		}
+	}
+
+	// The edit-only entity's component is the same mode-agnostic component the
+	// create+edit entities get: it branches on the route id at runtime, so one
+	// file serves both routes (the existing per-entity component contract).
+	ticketForm := readFileString(t, filepath.Join(viewsDir, "TicketForm.vue"))
+	if !strings.Contains(ticketForm, "const isEdit = computed(() => !!id.value)") {
+		t.Errorf("TicketForm.vue must be the mode-agnostic form component:\n%s", ticketForm)
+	}
+	if !strings.Contains(ticketForm, "updateTicket(Number(id.value), payload)") {
+		t.Errorf("TicketForm.vue must carry the edit submit path:\n%s", ticketForm)
 	}
 }
 

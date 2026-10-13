@@ -420,6 +420,27 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 
 	var out []*FrontendPageContext
 	formSeen := map[string]bool{}
+	// One form component per entity. The v2 form template is mode-agnostic —
+	// it derives create-vs-edit from the route id at runtime — so a single
+	// component serves both routes; it is seeded from one form page per
+	// entity: the create page when the entity has one, else its first form
+	// page in IR order. Every crud entity that exposes `create` lowers a
+	// create page, so the common case is unchanged byte for byte; an entity
+	// whose `actions:` subset drops create lowers only an edit page, and
+	// seeding from that page is what keeps the component set converged with
+	// the page set — otherwise the routes overlay emits a Form import with no
+	// component file behind it (R24-A).
+	formSource := map[string]*tir2.Page{}
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		if p.Kind != "form" {
+			continue
+		}
+		prev, ok := formSource[p.Entity]
+		if !ok || (prev.Mode != "create" && p.Mode == "create") {
+			formSource[p.Entity] = p
+		}
+	}
 	actions := wireActionsByEntity(r.Wire)
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
@@ -431,10 +452,10 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 			}
 			out = append(out, ctx)
 		case "form":
-			// One form component per entity, built from the create page (the
-			// v1 recipe); the edit page's field set is identical and its
-			// route is registered by the routes overlay.
-			if p.Path != "" && !strings.Contains(p.Path, "/create") {
+			// Only the entity's chosen form page seeds its component; the
+			// other form page's field set is identical and its route is
+			// registered by the routes overlay.
+			if formSource[p.Entity] != p {
 				continue
 			}
 			if formSeen[p.Entity] {
