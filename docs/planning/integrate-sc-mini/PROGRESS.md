@@ -2442,10 +2442,31 @@ owner 四项裁决（本轮已取）：**date + datetime** · **全 target（三
 
 | 批次 | 内容 | 文件域 | 依赖 |
 |---|---|---|---|
-| **`T-A`** | 立 `docs/rfcs/RFC-0023-bir-temporal-types.md`（最高现有 RFC=0022）+ 改 `spec/02-kernel.md:85` / `spec/appendix-b-open-decisions.md:32,149-163`(G14) / `spec/level-2-profile.md` §1 | `docs/rfcs/` + `spec/` | 无（关键路径） |
-| **`T-0-emp`** | 纯取证：U1（MySQL `DATE` vs `DATETIME` **起库实测**，纠正「推断」）+ U5（CEL date 比较语义端到端） | 仅新增报告 + `/tmp` | 无 |
+### 32.6bis 🔴 流程事实（**lead 实证，推翻报告 §7 的 T-A 划法**）
 
-⛔ **T-B（`allowedFieldTypes`）不得在 T-A 被 owner 接受前启动**。
-⚠️ RFC 须含 `spec/08` §4.2 九节 + §6 Kernel 三条附加（语料证据计数 / 「为何不能是 Pattern」/ 模型外扩展占比）。
-⚠️ 「`regress.sh conformance <ext>`」**不是**单跑基线（`:265` 硬编码 `--level all`）—— 派发 prompt 已写明此边界。
+派发前 lead 用 `git log` 实证了 RFC 的生命周期与**文件域**，结论**修正了报告 §7 对 T-A 的划法**：
+
+| 阶段 | 提交 | 文件域 |
+|---|---|---|
+| **draft** | `9170afb` | `docs/rfcs/RFC-0017-*.md` + `docs/rfcs/README.md` + 报告 —— **⛔ 不含 `spec/`、`schemas/`** |
+| **accept** | `df10091` | RFC 状态 + `docs/rfcs/README.md` + 跨 RFC 更正 —— **⛔ 仍不含 `spec/`、`schemas/`** |
+| **实现批** | `63731f8` | **`spec/02-kernel.md` + `schemas/*.yaml` 同批** + 报告 |
+
+⇒ **裁决**：`spec/` 正文与 `schemas/` 归属**实现批**，**不进 draft 批**。报告的 T-A 方案（draft 同批改 `spec/02-kernel.md:85` + G14 + level-2-profile）**与本仓实证范式不符**，已更正。
+⇒ 因此 T-A 的 **Spec impact 节必须内联「逐字 before/after 文本」**，供实现批照抄落地。
+⇒ 📌 **同源纪律（新增）**：**派发 T-A 前必须回答「这批的文件域边界是本仓既有范式，还是我的推测」**——本次若照报告派发，会把 `spec/` 正文提前于 accept 落库，且与实现批冲突。
+
+### 32.7 📌 派发记录（**⚠️ 记录已写 ≠ agent 已启动**，须另以文件系统事实核验）
+
+派发 **2 批并行**（文件域不重叠）：
+
+| 批次 | agent | 内容 | 文件域 | 依赖 |
+|---|---|---|---|---|
+| **`T-A`** | `r27b-rfc-draft` | 立 `docs/rfcs/RFC-0023-bir-temporal-types.md`（最高现有 RFC=0022）+ `docs/rfcs/README.md` 加一行 + 报告 | 仅 `docs/rfcs/` + `docs/planning/.../reports/` | 无（关键路径） |
+| **`T-0-emp`** | `r27c-runtime-evidence` | 纯取证：E1 MySQL `DATE`/`DATETIME`/`TIMESTAMP` 起库实测 · E2 SQLite `TEXT` 字典序=时间序**反例搜索** · E3 PHP 侧日期比较 | 仅新增报告 + `/tmp` | 无 |
+
+- ⛔ **T-B（`allowedFieldTypes` + `schemas/`）不得在 T-A 被 owner 接受前启动**。
+- ⚠️ RFC 须含 `spec/08` §4.2 九节 + §6 Kernel 三条附加（语料证据计数 / 「为何不能是 Pattern」/ 模型外扩展占比）。
+- ⚠️ 「`regress.sh conformance <ext>`」**不是**单跑基线（`:265` 硬编码 `--level all`）—— 派发 prompt 已写明此边界。
+- 📌 **U5（CEL date 比较端到端）已移出本批**：其前置是 `date` 可声明，而后者被 T-B 门控 ⇒ 端到端验证属实现期，本批**不假称可做**（报告 U5 亦自述「未做端到端 CEL golden 验证」）。
 
