@@ -1,4 +1,4 @@
-version: "0.2"
+version: "0.5"
 app:
   name: analytics_x6
   title: Analytics conformance fixture
@@ -17,12 +17,18 @@ app:
 # on the other side; adding a Visit↔Deal pair would add noise without making
 # any case reachable.
 #
-# NO DECLARABLE TEMPORAL FIELD. BIR 0.3's allowedFieldTypes has no date or
-# datetime member (internal/bir/validate.go:14) — the same gap S4-B §6.4
-# recorded for reporting's bucket dimension. Consequence: a declared
-# date_field or a bucket dimension cannot be expressed, so PRES-039/044/045
-# have no reachable conformance case and are covered by unit tests instead.
-# Queries anchor on the system-injected created_at implicitly.
+# DECLARABLE TEMPORAL FIELD. BIR 0.5 (RFC-0023) admits the `date` / `datetime`
+# field types, so the gap this file used to record — S4-B §6.4's "no temporal
+# field is declarable", the same one reporting's bucket dimension hit — is
+# closed. Visit.visited_on is a real `date` field, and the base sample's
+# visits_by_month query anchors its window on it with a bucket dimension. A
+# query that declares no date_field still anchors on the system-injected
+# created_at implicitly.
+#
+# The type is `date`, not `datetime`, because the window and bucket semantics
+# are calendar-granular (day..year) and a date anchors the window at the day
+# boundary; this also mirrors the authoritative consumer exemplar, sc-mini's
+# Visit.visited_on (examples/mini-crm/business.ir.yaml:155-158, `type: date`).
 #
 # `remark` (sensitive) and `internal_token` (write_only) exist so the
 # authorization cases have real targets.
@@ -43,6 +49,7 @@ entities:
       - { name: customer, type: reference, target: Customer, required: true, label: 拜访客户 }
       - { name: status, type: enum, values: [planned, done, lost], label: 状态 }
       - { name: kind, type: enum, values: [onsite, phone], label: 方式 }
+      - { name: visited_on, type: date, label: 拜访日期 }
       - { name: amount, type: integer, label: 商机金额 }
       - { name: is_priority, type: boolean, label: 重点 }
       - { name: remark, type: string, label: 备注, sensitive: true }

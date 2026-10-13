@@ -22,6 +22,7 @@ CREATE TABLE visits (
   amount INTEGER,
   is_priority BOOLEAN,
   created_at TEXT,
+  visited_on TEXT,
   remark TEXT,
   internal_token TEXT
 );
@@ -33,14 +34,17 @@ SEED_CUSTOMERS = [
     (3, "Cinder", "vip", "web"),
 ]
 
-# (id, customer_id, status, kind, amount, is_priority, created_at)
+# (id, customer_id, status, kind, amount, is_priority, created_at, visited_on).
+# visited_on is the real temporal field the analysis corpus declares (BIR 0.5,
+# RFC-0023); the bucket query visits_by_month reads it. Its value mirrors the
+# created_at day so the two agree.
 SEED_VISITS = [
-    (1, 1, "planned", "onsite", 100, 1, "2026-01-05T09:00:00Z"),
-    (2, 1, "done", "phone", 250, 1, "2026-01-06T10:00:00Z"),
-    (3, 2, "done", "onsite", 40, 0, "2026-01-07T11:00:00Z"),
-    (4, 2, "lost", "phone", 0, 0, "2026-01-08T12:00:00Z"),
-    (5, 3, "done", "onsite", 500, 1, "2026-01-09T13:00:00Z"),
-    (6, 3, "planned", "phone", 75, 0, "2025-12-31T23:00:00Z"),  # outside window
+    (1, 1, "planned", "onsite", 100, 1, "2026-01-05T09:00:00Z", "2026-01-05"),
+    (2, 1, "done", "phone", 250, 1, "2026-01-06T10:00:00Z", "2026-01-06"),
+    (3, 2, "done", "onsite", 40, 0, "2026-01-07T11:00:00Z", "2026-01-07"),
+    (4, 2, "lost", "phone", 0, 0, "2026-01-08T12:00:00Z", "2026-01-08"),
+    (5, 3, "done", "onsite", 500, 1, "2026-01-09T13:00:00Z", "2026-01-09"),
+    (6, 3, "planned", "phone", 75, 0, "2025-12-31T23:00:00Z", "2025-12-31"),  # outside window
 ]
 
 WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
@@ -49,7 +53,7 @@ WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
 def build_db(conn):
     conn.executescript(SCHEMA)
     conn.executemany("INSERT INTO customers VALUES (?,?,?,?)", SEED_CUSTOMERS)
-    conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
+    conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
     conn.commit()
 
 

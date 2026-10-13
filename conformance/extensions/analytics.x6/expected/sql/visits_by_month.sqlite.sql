@@ -1,0 +1,8 @@
+-- id: visits_by_month  (generated — do not edit)
+SELECT
+       COALESCE(CAST(strftime('%Y-%m', visits.visited_on) AS TEXT), '') AS visited_on,
+       COUNT(*) AS visit_count
+FROM visits
+WHERE visits.visited_on >= :from AND visits.visited_on < :to
+GROUP BY strftime('%Y-%m', visits.visited_on)
+ORDER BY visited_on ASC;

@@ -310,6 +310,58 @@
           }
         }
       ]
+    },
+    {
+      "id": "visits_by_month",
+      "label": "拜访按月趋势",
+      "file": "sql/visits_by_month.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_by_month.mysql.sql",
+        "sqlite": "sql/visits_by_month.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visited_on",
+          "role": "dim",
+          "label": "visited_on",
+          "bucket": "month"
+        },
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "day",
+            "days": -179
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "day",
+            "days": 1
+          }
+        }
+      ],
+      "order": [
+        {
+          "name": "visited_on"
+        }
+      ]
     }
   ]
 }

@@ -20,6 +20,12 @@
       "visit_count": 3
     }
   ],
+  "visits_by_month": [
+    {
+      "visit_count": 5,
+      "visited_on": "2026-01"
+    }
+  ],
   "visits_by_priority": [
     {
       "is_priority": "false",

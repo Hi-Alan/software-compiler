@@ -4,10 +4,14 @@ app: analytics_x6
 # The base sample compiles clean under the analysis track. Every negative case
 # in manifest.yaml diverges exactly one declaration from this file.
 #
-# No query declares date_field or a bucket dimension: BIR 0.3 has no
-# declarable temporal field (internal/bir/validate.go:14 — see S4-B §6.4), so
-# those shapes are unreachable from a real BIR. The window anchors on the
-# system-injected created_at, which every query uses implicitly.
+# visits_by_month is the positive date_field + bucket case the corpus could not
+# express before BIR 0.5 (RFC-0023). It declares date_field: visited_on and a
+# bucket dimension on that date field, and it is a one-for-one mirror of the
+# authoritative consumer exemplar, sc-mini's `visits_by_month`
+# (examples/agent-analytics/analysis.yaml:94-103) — same id, label, entity,
+# date_field, rolling 180-day window, month bucket, count measure and key_asc
+# order. The other five queries declare no date_field and still anchor on the
+# system-injected created_at implicitly.
 
 queries:
   - id: visits_by_status
@@ -63,3 +67,18 @@ queries:
     measures:
       - { name: customers, agg: count_distinct, field: customer }
       - { name: average, agg: avg, field: amount }
+
+  # The positive temporal case: a bucketed dimension over a real date field,
+  # with a bounded window (a bucket needs one — PRES-045). A rolling 180-day
+  # window makes the bucket series enumerable (month buckets across the span),
+  # which is the shape sc-mini's own visits_by_month uses.
+  - id: visits_by_month
+    label: 拜访按月趋势
+    entity: Visit
+    date_field: visited_on
+    window: { kind: rolling, period: day, window_days: 180 }
+    dimensions:
+      - { field: visited_on, bucket: month }
+    measures:
+      - { name: visit_count, agg: count }
+    order: key_asc

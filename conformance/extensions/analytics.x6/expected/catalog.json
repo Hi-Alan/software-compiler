@@ -58,6 +58,12 @@
     },
     {
       "entity": "Visit",
+      "field": "visited_on",
+      "type": "date",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
       "field": "amount",
       "type": "integer",
       "basis": "unrestricted"

@@ -504,8 +504,8 @@ func TestAguiE2ECompiledContractCarriesConsumerShape(t *testing.T) {
 	if err := json.Unmarshal(manifest, &doc); err != nil {
 		t.Fatalf("manifest is not JSON: %v", err)
 	}
-	if len(doc.Queries) != 5 {
-		t.Fatalf("corpus compiled %d queries, want 5", len(doc.Queries))
+	if len(doc.Queries) != 6 {
+		t.Fatalf("corpus compiled %d queries, want 6", len(doc.Queries))
 	}
 	for _, q := range doc.Queries {
 		var from *int

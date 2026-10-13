@@ -17,3 +17,6 @@
 {"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count_distinct","label":"customers","name":"customers","role":"measure"},{"agg":"avg","label":"average","name":"average","role":"measure"}],"label":"客户统计","queryId":"customer_stats"}}
 {"type":"CUSTOM","name":"analytics.row","value":{"cells":{"average":178,"customers":3},"index":0,"queryId":"customer_stats"}}
 {"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"customer_stats"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"label":"visited_on","name":"visited_on","role":"dim"},{"agg":"count","label":"visit_count","name":"visit_count","role":"measure"}],"label":"拜访按月趋势","queryId":"visits_by_month"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"visit_count":5,"visited_on":"2026-01"},"index":0,"queryId":"visits_by_month"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"day","days":-179},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"day","days":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visits_by_month"}}
