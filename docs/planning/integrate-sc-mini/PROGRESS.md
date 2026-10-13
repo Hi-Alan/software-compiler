@@ -3139,3 +3139,96 @@ Index 表下方加一段 blockquote，四条事实**逐条亲验**：
 | **`b0105c2`** | PROGRESS §40 |
 | **`22d2007`** | memory §14 扩展 + §8 表格标注 + 当日日志 |
 | **`<本提交>`** | `feat(analytics): T-E 语料时态解禁（BIR 0.5 + visited_on 正例）+ N8 Authoring 惯例说明 + PROGRESS §41` |
+
+
+---
+
+## 42. N9 补跑完成（7 扩展全覆盖）· owner 三项裁决 · 新未决 **O1b** · 派发 T-G / T-H
+
+### 42.1 ✅ N9 关闭：`actions.x6` / `targets.x6` 补跑结果
+
+| 扩展 | 单跑 T0 | T1 | T2 | measured at |
+|---|---|---|---|---|
+| `presentation.x6` | **77** | — | — | HEAD `cb5aaa0` 期（**pre-T-E**） |
+| `wire.x6` | **51** | — | — | 同上 |
+| `reporting.x6` | **79** | — | — | 同上 |
+| `service.x6` | **67** | — | — | 同上 |
+| `analytics.x6` | **111** | — | — | HEAD `3372804`（**post-T-E**） |
+| `actions.x6` | **83** | **3** | **13** | HEAD `7a9b00a` 期 |
+| `targets.x6` | **50** | **20** | **15** | HEAD `7a9b00a` 期 |
+
+全部 **0 skipped**、**exit=0**。
+
+- ⚠️ **本表不是「同一提交上的一次性一致快照」**：前 4 行测于 pre-T-E，后 3 行测于 post-T-E。
+  T-E 只改 `analytics.x6` 语料与 `internal/conformance` 的**测试数据**（⛔ 不是被测的 Go 代码）⇒ 前 4 行**预期不移动**，
+  但**本轮未重新测量** —— 原因是 `T-G` 正在改 `analytics.x6/manifest.yaml`，**此刻测量会读到半成品**。
+  ⇒ 一致快照待 `T-G`/`T-H` 落地后由 lead 统一重取（并写进 §43）。
+  ⛔ **不得**把本表当成「一致性基线」引用。
+- ✅ **`targets.x6` 的 `T1 = 20` 全过** 正是 N9 里最想要的那条判据：**T-D1 在 5 个 target 上新增 `date`/`datetime` 词汇
+  未破坏 target static 验证**。
+- ⏱️ `targets.x6` 单跑实测 **~1h18m**（其中含 `t1.target_verify.procurement.laravel.build_and_routes` 的**真实 Laravel 构建**）
+  ⇒ 与 memory §15 的「一次批一条判据」一致；也说明这不是纯静态检查。
+
+### 42.2 owner 的三项裁决（本轮）
+
+| # | 问题 | 裁决 |
+|---|---|---|
+| **N10** | `negative_patch` 的 `expect_codes` 是**包含**语义 ⇒ 不检测 co-fire；是否把 `absent_codes` 接上去 | ✅ **字段接线 + 语料补断言** |
+| **O1** | `windowPredicates` 把 `paramLayout("date")` 写死 ⇒ datetime 分支不可达，怎么处置 | ✅ **按字段类型取 layout** |
+| — | 批次顺序 | ✅ **先 N10，再 T-F** |
+
+### 42.3 🔴 新未决问题 **O1b**（owner 的 O1 裁决**只覆盖一半**）
+
+| 锚点来源 | BIR 声明类型是否可得 | owner 的 O1 裁决是否有定义 |
+|---|---|---|
+| **显式 `date_field`**（如 `Visit.visited_on`） | ✅ 可得 —— 编译期用 `ent.Field(anchor).Type`（对照 `internal/analytics/validate.go:128-133`） | ✅ **有定义** ⇒ 本批可落地 |
+| **系统锚点** `created_at` / `updated_at` | ⛔ **不可得** | 🔴 **无定义** ⇒ 见下 |
+
+**系统锚点的事实链（逐条已亲验）**：
+1. 闭集：`internal/pattern/reporting.go:125` = `var systemDateFields = map[string]bool{"created_at": true, "updated_at": true}`；
+   访问器 `IsSystemDateField` 在 `internal/pattern/vocabulary.go:95`。
+2. 接受点：`internal/analytics/validate.go:130-132` —— `anchor == "" ⇒ "created_at"`，且 **`IsSystemDateField(anchor)` 为真时直接 `return nil`**，**根本不查实体字段** ⇒ 无从读类型。
+3. 默认常量：`internal/analytics/compile.go:373` `const SystemDateAnchor = "created_at"`。
+4. 它们**只在 lowering 层**被定型：`internal/pass/lower.go:368` 与 `:459` 的 `tir.Column{Name: "created_at", Type: "timestamp", …}` ⇒ 该类型**不在 BIR 分析轨的类型词汇里**（分析轨的类型判据是 `pattern.TemporalFieldTypes()` = `date` / `datetime`）。
+
+⚠️ **影响面（若把系统锚点判为 `datetime`）**：所有**未声明 `date_field`** 的查询，其 `analytics.json` 的
+`params[].kind` / `layout` 会由 `date` / `2006-01-02` 变为 `datetime` / `2006-01-02 15:04:05`；
+而 sc-mini 权威 golden 的对应值正是 `"kind": "date"`, `"layout": "2006-01-02"` ⇒ 属**契约值变更**（N1 路线 A 下即产出与消费者契约相抵）。
+在 `analytics.x6` 语料里，6 个查询中有 **5 个**走系统锚点。
+
+⇒ **lead 处置**：本批（`T-H`）**只做有定义的那一半**（显式锚点按类型取 layout），系统锚点**保持现状**
+（`Kind:"date"` / `Layout:"2006-01-02"`），并在其报告里登记 **O1b**。⛔ **不臆定**其类型。
+
+### 42.4 派发记录：`T-G` / `T-H`（并行；文件域互斥）
+
+> ⚠️ 同 §36/§39：**本节只是「记录已写」**，须另以文件系统事实核验（§7）。
+
+| 项 | **`T-G`** | **`T-H`** |
+|---|---|---|
+| agent | `t-g-absent-codes` | `t-h-param-layout` |
+| 任务 | ① 给 YAML entry 加 `absent_codes` ② `negativePatchCase` 加 `absentCodes` ③ 接上判定循环（**谓词与同 case 的 `expect_codes` 对称** = `hasDiagnosticCode`，error 级）④ `pres-045`/`pres-046` 各加 `absent_codes: [PRES-044]` | 把显式 `date_field` 的 BIR 类型接到 `windowPredicates`，`Layout` 走 `paramLayout(type)`、`Kind` 随之 |
+| **关键实验** | ① 恢复 co-fire（删 `field → visited_on` patch）⇒ **必须变红**（贴逐字失败原文）② 还原 ⇒ 回绿 ③ 注入不存在的码 `PRES-999` ⇒ **应保持绿**（无反假阳性） | ① 回退成 `paramLayout("date")` ⇒ 新测试**必须变红** ② 还原 ⇒ 回绿 |
+| 文件域 | `internal/conformance/**` + `conformance/extensions/analytics.x6/manifest.yaml` + 报告 | `internal/analytics/**` + 报告 |
+| ⛔ 禁改域 | `internal/analytics/**` · `templates/**` · 其它扩展语料 · `analytics.x6/expected/**` · `internal/conformance/testdata/**` | **全部** `conformance/**` · `internal/conformance/**` · `templates/**` · `internal/bir/**` · `internal/pass/**` · `internal/lower/**` · `internal/render/**` · `internal/pattern/**` |
+| 报告 | `reports/R31-TG-negativepatch-absent.md` | `reports/R31-TH-param-layout.md` |
+| 二进制 | `/tmp/scc-tg/scc`（**独立**） | `/tmp/scc-th/scc`（**独立**） |
+
+📌 **本轮吸取的教训直接落进派发**：上一轮实测到「两批共享 `BIN_DIR` ⇒ 我方跑测途中被对方 `regress.sh build` 重建」
+（§40.3）⇒ 本批**明确要求各自独立 `BIN_DIR`**，⛔ 不再共用 `/tmp/scc-regress/<repo>-<uid>/scc`。
+
+⚠️ **仍未保护的一条**（`T-G` 报告中须如实登记，lead 已在其 prompt 中要求）：`neg.pres-044-bad-bucket` 的
+「**恰好一条** PRES-044」**无法**用 `absent_codes` 表达（它自己就 expect `PRES-044`）⇒ 需**计数型**断言（本批不做）。
+⇒ 登记为 **N12**。
+
+### 42.5 待办/待裁（本轮更新）
+
+| # | 项 | 状态 |
+|---|---|---|
+| **N9** | `actions.x6` / `targets.x6` 单跑数字 | ✅ **已关闭**（见 §42.1） |
+| **N10** | `absent_codes` 接到 `negative_patch` | 🔄 **已裁并派发**（`T-G`） |
+| **N11** | 3 个 bucket case 的 co-fire 消除不被闸门保护 | 🔄 **随 `N10` 落地**（`pres-045`/`pres-046`） |
+| **N12** | `pres-044` 的「恰好一条 PRES-044」仍无保护（需计数型断言） | 🔴 **新登记，待裁** |
+| **O1** | window layout 按字段类型取 | 🔄 **已裁并派发**（`T-H`） |
+| **O1b** | **系统锚点**（`created_at`/`updated_at`）无 BIR 声明类型 ⇒ O1 裁决在此**无定义** | 🔴 **新登记，待裁**（见 §42.3） |
+| **T-F** | `duration` / `link_days` / `per` / `compare`（owner 裁「另批」） | ⏳ **待 `T-G` 收口后派**（与 `T-G` 同改 `analytics.x6` 语料 ⇒ **不可并行**） |
+| **O2** | `reporting.x6` 缺时态正例（T-E 只报告） | ⏳ 留待 reporting 批次 |
