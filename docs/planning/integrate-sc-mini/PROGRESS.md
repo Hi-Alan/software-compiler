@@ -2617,3 +2617,60 @@ agent 报告「v2 丢弃 PS 校验诊断 ⇒ 本门控只在 v1 生效」。**le
 | 2 | ⚠️ **约束 A 重提前必须拆表述** | 「页面投影取第一个」与「L2 聚合取并集」**必须分开表述**；若仍要唯一性，只能约束**前者**，且需先处理 `manifest.yaml:330` 那条 union 用例 |
 | 3 | ⚠️ **`main.go:244` help 文本漂移**（说 v1 默认，实为 v2） | 一行改，但**会误导每个读 help 的人** |
 | 4 | `internal/lower/testdata/ps-narrow-list-columns` 的 form 视图**仍无 `mode`** | 正因第 1 项；修好第 1 项后它会开始报错 ⇒ **需与第 1 项同批处理** |
+
+---
+
+## 48. ✅ owner 批准：v2 接上 PS 校验诊断 + 其余按lead 建议（2026-10-12 20:19）
+
+> **裁决**：① **接上**（R18 派发中）；② **约束 A 不重提**，改为**拆分表述**；
+> ③ **修** help 文本漂移；④ **与① 同批**处理。
+
+### 48.1 ⚠️ lead 派发前的关键发现：`:309` 的丢弃是**有意设计**，注释有完整理由
+
+`internal/compile/compile.go:288-308` 原文（lead 已逐字读）：
+
+> *"Two things this wiring **deliberately does NOT do**, both because they are
+> **separate decisions with their own blast radius** rather than part of 'make L2 read the PS':
+> - It does not make the PS a build-fatal gate on the v2 path. The ten x6 presentation
+> negative fixtures assert PRES-* codes through the **v1 path**
+> (`runner.go:956-964` pins `PipelineV1` there explicitly), and turning them fatal
+> under v2 would **change exit codes the conformance suite records as measured**."*
+
+⚠️ ⇒ **这不是「忘记处理」，是「当时判断为超范围」。**
+⇒ 且注释自陈：*"it IS a hole, and it is now the one that matters, so it is recorded
+rather than left to be rediscovered."*
+
+**⇒ R18 的性质：owner 已裁决「在范围内」，因此该批的判据要包含
+「证明它不会真的改动 conformance 已记录的 exit code」。**
+（若证明它**确实会改**，那是**新事实**，应如实报告而不是硬改。）
+
+### 48.2 ✅ lead 已核实的两组事实
+
+| # | 事实（lead 亲读） | 对 R18 的意义 |
+|---|---|---|
+| 1 | `runner.go:950-964` 确认：x6 的 presentation 负例**显式钉住 `PipelineV1`**，注释写明 *"the default is v2 since the A batch, and this family is the v1 presentation gate"* | ⇒ **R17 新增的 `mode` 门控不会让这批负例失效**（它们走 v1）⇒ R18 改 v2 **不直接触碰**它们 |
+| 2 | `LoadFromDir` 只有两个调用点：**`:309`（`runV2`，丢弃 `_`）** 与 **`:607`（v1，捕获 `pdiags`）**；`LoadFromDir` 本身**返回 `validateStructure` 的诊断**（`spec.go:69-70`） | ⇒ **R18 的改动面极小**：只需让 `:309` 像 `:607` 那样收集诊断。⚠️ 但 `:315` 起`pdiags` 已被**另一个变量名占用**（`DeriveV2FromPS` 的返回），**命名需小心** |
+| 3 | `main.go:33` `pipeline := compile.PipelineV2` vs `main.go:244` help 写`v1 (default, full compile + render)` | ⇒ help 漂移确认，**一行改** |
+
+⚠️ **第2 条是 lead 派发前新发现的实现细节**（`:315` 变量名冲突）——
+若不提前说，agent 很可能在改`:309` 时踩到重定义或误用。
+
+### 48.3 📋 R18 派发（2 个 agent，文件域不重叠）
+
+| agent | 性质 | 文件域 |
+|---|---|---|
+| `r18-v2gate` | 让 v2 收集并 fail-fast PS 校验诊断 + 修 help 文本 + 处理随之报错的夹具 | `internal/compile/compile.go`、`cmd/scc/main.go`、受影响的 `testdata/**` 与 PS 夹具 |
+| `r18-constraintdoc` | **只改文档**：把「findView 取第一个」与「L2 聚合取并集」**拆开表述**，并登记已知缺口 | `docs/**`（⛔ 不碰任何代码） |
+
+⚠️ **拆表述的准确写法**（lead 已定，勿含糊）：
+- ⛔ **不说**「同一 `(entity,kind,mode)` 不得声明两个视图」——**这条被 manifest union 用例证伪**
+- ✅ **说**：`findView`（页面投影）**取第一个**⇒ 同`entity+kind` 的第二个视图**静默不可达**；
+  而 `DeriveV2FromPS`（L2 聚合）**取并集**⇒ 多个视图是**合法输入**。
+⇒ **两者语义不同，不可用同一条唯一性约束概括。**
+
+### 48.4 ⏳ R18 之后的关键路径（lead 判断）
+
+R18 落地后，**裁决① 将在默认管线真实生效** ⇒ 此时
+`internal/lower/testdata/ps-narrow-list-columns` 的 form 视图（无 `mode`）**会开始报错**
+⇒ **必须与① 同批修**（§47.6 #4），否则 CI 会红。
+⚠️ 这条**已写进 `r18-v2gate` 的 prompt**，并要求它**如实报告哪些夹具因本批而红**。
