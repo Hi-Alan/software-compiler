@@ -27,10 +27,21 @@ draft → review → accepted → implemented → superseded
 | [RFC-0013](RFC-0013-unified-cross-pattern-vocabulary.md) | Unified Cross-Pattern Vocabulary（删除行为 · 角色词表 · 生命周期钉子 · 主体与退化码） | 横切（审查 2026-08-19 S6/S7；修订 RFC-0005 §6.0/6.2、RFC-0010 §6.1） | draft |
 | [RFC-0014](RFC-0014-user-finder-registry.md) | UserFinder Registry（审批人解析策略词表：契约式注册 · 词表解析 · 运行时执行） | 审批人路由词表空白（approval 判别联合之外的域解析策略无表达通道） | draft |
 | [RFC-0015](RFC-0015-field-type-system.md) | Field Type System (decimal / money / quantity / address) | appendix-b §8.1 | accepted |
-| [RFC-0016](RFC-0016-endpoint-identity-key.md) | Endpoint Identity Key in Pattern Composition (`resource` → `(resource, path)`) | 非 appendix-b 单号（Endpoint 身份键定义空白） | draft |
+| [RFC-0016](RFC-0016-endpoint-identity-key.md) | Endpoint Identity Key in Pattern Composition (`resource` → `(resource, path)`) | 非 appendix-b 单号（Endpoint 身份键定义空白） | accepted |
 | [RFC-0017](RFC-0017-unit-conversion.md) | Unit Table and Numeric Rounding (计量单位表 · 数值舍入) | ADR-0001 §14ter Q15 补充裁决；修订 RFC-0015 的 quantity 分支（不关闭 X9 整体） | accepted |
+| [RFC-0018](RFC-0018-reporting-metrics-breakdown.md) | Reporting Pattern 承载 Metrics、Ranges、Dimensions、Breakdowns（报表度量 · 窗口 · 分组） | ADR-0001 §5 D-met-1..4 / D-bd-1..3；§14 Q5（跨实体同名 range） | accepted |
+| [RFC-0019](RFC-0019-declared-service-export.md) | Declared Service（契约重写 · 实现只写一次）与 export 导出投影 | [BCT.md](../../theory/BCT.md) §5 第 164 行缺口（命名扩展点在重编译中幸存） | accepted |
+| [RFC-0020](RFC-0020-action-contract.md) | Canonical Action Contract（G2 声明半边：crud 子集 · 合并 · 统一端点 sync 半边） | appendix-b G2 的**声明半边**（事件半边推迟） | accepted |
+| [RFC-0021](RFC-0021-accumulating-effect.md) | Accumulating Effect（声明式跨记录累计） | `capability-matrix.md` 的 `transition_hooks`（窄槽） | draft |
+| [RFC-0022](RFC-0022-remaining-bir-concepts.md) | Remaining BIR Concepts（剩余三概念：Scopes · ViaChain · 序关系） | `00-decisions.md` §7 命名切片剩余部分（Scopes）；`code-mapping.md` §4.10 `SCP-*` 落点确认 | proposed |
 | [RFC-0023](RFC-0023-bir-temporal-types.md) | BIR Temporal Types (`date` / `datetime`) | G14（部分）；提升 RFC-0015 §9 的 date/datetime 一半 | accepted |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
+
+> **消歧（编号争用）**：`spec/03-rfc/0023-pipeline-arch-review.md` **不在本索引内**，与本索引的
+> [RFC-0023](RFC-0023-bir-temporal-types.md) **无关**——它是 `8287ce2` 引入的**未归属（unattributed）历史草稿**，
+> 内容为 sc-mini `c7ca4aa..HEAD` 29 次提交的管线架构审查，`docs/planning/integrate-sc-mini/reports/workspace-closure-2026-10-08.md:63`
+> 已记为「**无关草稿**」。**本索引只登记 `docs/rfcs/` 下的 RFC**；`spec/03-rfc/` 不在登记范围内，
+> 该目录内的编号与本索引无对应关系。
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
 
