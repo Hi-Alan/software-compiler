@@ -1819,7 +1819,7 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 | 原列项 | 核实结论（2026-10-13 01:0x） | 手段 |
 |---|---|---|
 | ~~**S6c（仅 RFC）**~~ | ✅ **已交付，划掉**。`docs/rfcs/RFC-0022-remaining-bir-concepts.md` + `reports/R22-s6c.md` 在位，提交 `7126d0f` | `ls docs/rfcs/` · `ls reports/ \| grep -i s6c` · `git log --oneline` |
-| **S7a-2b** | 🟡 **拆分后部分完成**：切片1 `catalog.json` 已交付（`21903f8`，analytics.x6 T0 87→88，3 次注入全红）。余 4 项：**`cmd/agui-emit`**（目标3，`ls cmd/` 只有 `scc`/`sra-golden` ⇒ 真实）、**24 负例迁移**（目标6①，`analytics.x6/` 下**无 `negative/` 目录** ⇒ 真实）、`SKILL.md`（目标5，once 策略在 §19.7 owner 待裁列表 ⇒ **本轮不派**）、`WIRE-014` 翻 Active（结构化 `Rejection` → 诊断码，语义变更 ⇒ **本轮不派**） | `ls cmd/` · `ls conformance/extensions/analytics.x6/` · 读 `reports/R22-s7a2b-catalog.md` §5.2/§5.3 · 读 `reports/S7a-1.md` §6 |
+| **S7a-2b** | 🟡 **拆分后部分完成**：切片1 `catalog.json` 已交付（`21903f8`，analytics.x6 T0 87→88，3 次注入全红）。余 4 项：**`cmd/agui-emit`**（目标3，`ls cmd/` 只有 `scc`/`sra-golden` ⇒ 真实）、**24 负例迁移**（目标6①，⚠️ **原证据「`analytics.x6/` 下无 `negative/` 目录」是无效证据 —— 该目录缺失本就是正确状态；有效判据是「24 个 `acceptance/*.yaml` 未迁移」，见 §25.6** ⇒ 真实）、`SKILL.md`（目标5，once 策略在 §19.7 owner 待裁列表 ⇒ **本轮不派**）、`WIRE-014` 翻 Active（结构化 `Rejection` → 诊断码，语义变更 ⇒ **本轮不派**） | `ls cmd/` · `ls conformance/extensions/analytics.x6/` · 读 `reports/R22-s7a2b-catalog.md` §5.2/§5.3 · 读 `reports/S7a-1.md` §6 |
 | **S6b-B** | 🟡 仍阻塞在 owner（RFC-0007 `Status: draft`，任务书明令「写完停下等人审」） | 任务书头部 |
 | **S7b** | 🟡 仍阻塞在 S7a-2b 完成后 | 任务书依赖行 |
 | **gin `reset` inode** | 🟡 仍真实（`templates/gin.v2/target.v2.yaml:314-316`）；但 `conformance/targets.yaml:40-47` 声明 `scenarios: false` ⇒ gin T2 **一个场景都不跑**，修好也**无可测效果**；三条修法（重启服务/truncate/清表）需 target 层设计 ⇒ **维持待派，优先级降** | `sed -n '314,316p'` · 读 `targets.yaml:40-47` |
@@ -1836,7 +1836,7 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 | 批次 | 任务 | 文件域（可改 / 禁改） |
 |---|---|---|
 | **`r25-agui`** | S7a-2b 目标3：移植 `cmd/agui-emit`（⛔ 不得依赖 `internal/`，`go list -deps` 为证）+ `analytics.json` JSON Schema + 事件序列 golden 回归（任务书目标6第三句） | 可改：`cmd/agui-emit/**`（新）、schema 新文件、新测试。禁改：`internal/**`、`templates/**`、既有 golden、`PROGRESS.md` |
-| **`r25-neg`** | S7a-2b 目标6①：sc-mini 24 个 acceptance 负例 → `conformance/extensions/analytics.x6/negative/` + manifest 接线，**逐个真实触发期望码**（码号按 `code-mapping.md` S2a 映射，⛔ 不凭相似度猜） | 可改：`conformance/extensions/analytics.x6/negative/**`（新）+ 该扩展 `manifest.yaml` + 必要测试。禁改：`internal/**`、`cmd/**`、`templates/**`、既有 `expected/`、`PROGRESS.md` |
+| **`r25-neg`** | S7a-2b 目标6①：sc-mini 24 个 acceptance 负例 → **`analytics.x6/manifest.yaml` 内联 `negative_patch`**（⚠️ **原写「新建 `negative/` 目录」是 lead 措辞错误，已由 agent 纠正，见 §25.6**），**逐个真实触发期望码**（码号按 `code-mapping.md` S2a 映射，⛔ 不凭相似度猜） | 可改：该扩展 `manifest.yaml` + 该扩展 `input/**`（按需新增夹具）+ 必要测试。禁改：`internal/**`、`cmd/**`、`templates/**`、**既有** `input/`+`expected/` 正例依赖、`PROGRESS.md` |
 | **`r25-migidx`** | S3b 欠账：v2 migration 关键词索引补全。先取证（v1 索引列源 vs v2 现状是否同源），再对齐；索引名规则与 v1 一致；产物变化落 golden 逐条归因 | 可改：`internal/lower/**` 或 `internal/tir2/**`（按取证定，紧贴需求）、`templates/laravel.v2/overlays/migration.php.jet`、相关测试与 golden。禁改：`templates/laravel.v2` 其他文件、`cmd/**`、`conformance/**`、v1 模板、`PROGRESS.md` |
 
 ### 24.3 三批共同的硬约束（已写进各 prompt）
@@ -1905,7 +1905,7 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 | 批次 | 任务 | 文件域 |
 |---|---|---|
 | `r25-agui` | 移植 `cmd/agui-emit` + `analytics.json` JSON Schema + 事件序列 golden | 可改 `cmd/agui-emit/**`、schema、新测试；禁改 `internal/**`/`templates/**`/既有 golden |
-| `r25-neg` | 24 个 acceptance 负例 → `analytics.x6/negative/` + manifest 接线 | 可改该扩展 `negative/**`+`manifest.yaml`；禁改 `internal/**`/`cmd/**`/既有 `expected/` |
+| `r25-neg` | 24 个 acceptance 负例 → **`analytics.x6/manifest.yaml` 内联 `negative_patch`**（⛔ **不建** `negative/` 目录，理由见 §25.6） | 可改该扩展 `manifest.yaml` + 该扩展 `input/**`（按需新增夹具）；禁改 `internal/**`/`cmd/**`/`templates/**`/**既有** `expected/**` |
 | `r25-migidx` | S3b 欠账：v2 migration 索引对齐（**先取证四问**，不同源则停下） | 可改 `templates/laravel.v2/overlays/migration.php.jet`+（按取证）`internal/lower`/`internal/tir2`+golden；禁改 v1 模板 |
 
 ### 25.5 📌 下一轮首要动作
@@ -1913,6 +1913,38 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 1. **先按 §25.1 的四类事实核实三批是否真实产出**（⛔ 不要因为「已写了派发记录」就默认在跑）。
 2. 再逐项独立核实 agent claims（`r25-agui` 的 `go list -deps` 全文 · `r25-neg` 的「24 = N+M+K」对账 · `r25-migidx` 的 golden 逐条归因）→ `git commit -m "…" -- <paths>` 代提。
 3. 若三批再次零产物 ⇒ **停止重试**，改为向 owner 报告「本环境下 subagent 派发不可用」，并给出 lead 亲自执行的降级方案。
+
+### 25.6 ⚠️ `r25-neg` 开工 10 分钟内**推翻 lead 的 prompt**（成立，已采纳）——「诊断依据」被误读成「目标形态」
+
+**agent 报的前提冲突**：我指定「负例目标目录 `conformance/extensions/analytics.x6/negative/`（新建）+ manifest 接线」，
+agent 核查后指出**该目录在本仓没有消费点**，内联 `negative_patch` 才是唯一现行范式。
+
+**lead 独立复验（三条命令，非转述）**：
+
+| # | 命令 | 输出 |
+|---|---|---|
+| 1 | `ls -d conformance/extensions/*/negative` | **仅 `presentation.x6/negative`** ⇒ 全仓唯一，是遗留特例 |
+| 2 | 读 `internal/conformance/negativepatch.go:132-135` | `extensionManifest{Extension, Tests}` ⇒ **只有两个键，无目录机制** |
+| 3 | 逐扩展 `grep -c negative_patch` | analytics **26** · reporting 28 · actions 20 · service 16 · wire 1 · presentation 3 |
+
+⇒ **`negative/` 目录没有任何 reader**（唯一读它的 `runPresentationNegativeCases` 走的是 presentation 专用**硬编码切片**，非 manifest 驱动）。
+建该目录 = **造一个没有 runner 读的「死注册目录」**，正是 `runner.go:855` 注释警告的反模式。
+
+🔴 **错误根源（lead 自省）**：§24.1 把「`analytics.x6/` 下无 `negative/` 目录」**当作「该工作未做」的证据**，
+我在写 §24.2 与派发 prompt 时，把这个**诊断依据**误读成了**目标形态**。
+⇒ **有效判据是「24 个 `acceptance/*.yaml` 未迁移」**；「目录不存在」本身**不构成**缺口证据（它缺失才是对的）。
+
+📌 **由此新增第九条纪律（本项目已撞 1 次）**：
+**「用来证明缺口存在的证据」与「修复后的目标形态」是两种东西，⛔ 不可互相转写。**
+⇒ 派发 prompt 里凡出现「新建 X 目录 / 新增 Y 文件」这类**形态规定**，必须能回答：
+**「谁读它？」**（给出消费点 `文件:行号`）。答不上来 ⇒ 该形态规定是我**臆造的**，应改为「按仓库既有范式落地，并把范式写在 prompt 里」。
+
+✅ **agent 的表现是合格范式**：**推翻 + 反证 + 更强的可执行方案**（照 `negative_patch` 落地），
+且在获得裁决前**已继续推进逐条映射**（⛔ 未空等，也⛔ 未擅自建目录）。
+⚠️ 反过来看：**若 agent 照抄我的 prompt 建了那个目录，这次交付会是「看起来完成了」的负价值** —— 与 §22.5 同型（lead 的建议不能替代 agent 自检）。
+
+**已在本文档就地修正**：§24.1（该行证据标注为无效）· §24.2（`r25-neg` 行改为 `negative_patch`）· §25.4（同）。
+**要求 agent 把本次纠偏写入其报告**（否则下轮仍会传播同一错误）。
 
 
 
