@@ -48,3 +48,15 @@ draft → review → accepted → implemented → superseded
 ## Authoring
 
 新 RFC MUST 使用下一序号 `RFC-NNNN`，文件名 `RFC-NNNN-<kebab-title>.md`，并包含 08 §4.2 要求的全部章节。
+
+### 伴随文档（对已定稿 RFC 的同号补充件）
+
+对已定稿 RFC 的**修订提案**与**决策材料**（现存两例：`RFC-0020-revision-ownership-ring.md`、`RFC-0021-decision-brief.md`）
+按项目惯例**单独追加**为同目录下的伴随文档，命名为「`RFC-NNNN-<用途后缀>.md`」：
+
+- ✅ 它们 **不是** RFC 本体：只声明**用途 / 性质**（如「修订提案 …… 本提案不改原文」「决策辅助，不修改正文」），
+  **不声明** `draft → review → accepted → implemented → superseded` 生命周期状态
+  ⇒ ⛔ **不在上方 Index 单列行**（Index 只登记 RFC 本体）。
+- ✅ 它们**不占用** RFC 序号：`RFC-NNNN` 仍指其对应的 RFC 本体，同名伴随件可有多份。
+- ✅ 修改 RFC **正文**仍须走 [08 §4](../../spec/08-versioning-and-evolution.md) 的流程；
+  伴随文档本身不改原文，裁决通过后以**勘误节**形式落回正文。

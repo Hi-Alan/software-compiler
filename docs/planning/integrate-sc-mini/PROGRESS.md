@@ -3015,3 +3015,127 @@ Index 表下方加一段 blockquote，四条事实**逐条亲验**：
 |---|---|---|
 | **N8** | 同号伴随文档的惯例说明 | 见 §40.5；**待 owner 裁决** |
 | **N9** | `actions.x6` / `targets.x6` 单跑数字**未知** | 见 §40.3；⛔ 不得视为通过。`targets.x6` 与 T-D1 的 target 词汇改动**直接相关**（`language.types` / `storage.column_types` / `action.cel_types`），属**应当补跑**的一条 |
+
+
+---
+
+## 41. ✅ `T-E` 收口（analytics 语料时态解禁）· 基线 109 → **111** · 闸门覆盖缺口新发现
+
+> **交付报告**：[`reports/R30-TE-analytics-unblock.md`](reports/R30-TE-analytics-unblock.md)。
+> ⛔ 报告 = **待证声明**；下表全部是 **lead 亲跑/亲读的复现结果**（§3 纪律：以 repository 内容为准）。
+
+### 41.1 lead 独立复现（逐条，非转述）
+
+| # | T-E 的声明 | lead 复现方式 | 结果 |
+|---|---|---|---|
+| 1 | `go test ./...` 全绿 | `go test -count=1 ./...` | ✅ **21 个包 `ok`，0 FAIL** |
+| 2 | 单跑 `analytics.x6` 109 → **111** | `scc conformance --extension analytics.x6`（自建二进制） | ✅ **T0 111 / 0 skipped** |
+| 3 | 裸跑 **50 不变** | `scc conformance` | ✅ **T0 50 / 0 skipped** |
+| 4 | 10 个既有 SQL golden **逐字节不变** | `git status --short` | ✅ 仅 `analytics.json` / `catalog.json` 变，`expected/sql/` 下 **无任何既有文件**被改 |
+| 5 | 新增 2 个 `visits_by_month` SQL golden | `ls expected/sql/` | ✅ **12** 文件 = 6 查询 × 2 方言（原 10 + 新 2） |
+| 6 | **111 的分解** `47 + 14 + 50` | 独立清点：`- id: ` 计数 / `ls expected/sql/` / 裸跑 | ✅ `47` 条 manifest 判据 + `14` 工件（**12** SQL + `analytics.json` + `catalog.json`）+ `50` 基础套件 = **111**（改前 = `47+12+50 = 109`）|
+| 7 | `agui_e2e_test.go` 的查询数 pin `5 → 6` **不是放宽断言** | 独立清点 `input/analysis.yaml` 的 query | ✅ `grep -cE '^  - id: '` = **6**（`visits_by_status` / `scoped_total` / `visits_by_customer_level` / `visits_by_priority` / `customer_stats` / **`visits_by_month`**） ⇒ 语料**合法地**多了 1 个查询，pin 必须随动 |
+| 8 | `events_all.ndjson` / `results.json` 重生成**纯增量** | `git diff` 逐行读 | ✅ 两文件**只增不改**：`events_all` +3 行（新查询的 columns/row/params）、`results.json` +6 行（`visits_by_month` 条目）；**无一行既有内容被改或删除** |
+| 9 | `results.json` 的值真实 | 手算 seed | ✅ seed 6 条拜访中第 6 条 `visited_on=2025-12-31` 落在 `[2026-01-01, 2026-02-01)` 之外 ⇒ 窗内 5 条、桶 `2026-01` ⇒ 与重生成值 `{visit_count: 5, visited_on: "2026-01"}` 一致 |
+| 10 | 新 golden 与 sc-mini 契约**逐字段相等** | **⚠️ lead 换了自己的取样**：直接读 `SC/examples/agent-analytics/golden/analytics.json` 的 `visits_by_month` **整个条目**逐键比对（未沿用 T-E 的比对脚本/行号） | ✅ 共有键 `id/label/file/date_column/order/params/columns` **逐字段相等**（含 `params` 两条 `bound{day,-179}` / `bound{day,1}`、`columns` 的 `role`/`bucket`/`agg`）；本仓多出 `entity/table/subject/files`（既有已知超集，memory §19），**sc-mini 侧没有本仓缺失的键** |
+| 11 | 新 SQL 满足 RFC-0023 §6.7 要求 2（半开区间） | 读两个 golden | ✅ `WHERE visits.visited_on >= :from AND visits.visited_on < :to`；**无**裸 `<=` / `=` 命中时态列 |
+
+### 41.2 🔴 lead 亲做「塞垃圾变红」——新增 golden 确**接活**（§3.4 / §5.1）
+
+新增 golden 有「**从没被比较**」的风险（memory §3.4 实测过先例）。**lead 亲自注入**：
+
+```
+注入：visits_by_month.sqlite.sql 尾追一行 `-- GARBAGE INJECTED BY LEAD MUTATION TEST`
+结果：conformance failed: CONF-001 analytics.x6.artifact: 1 artifact(s) differ from their golden:
+        first difference at sql/visits_by_month.sqlite.sql:10
+        golden:    -- GARBAGE INJECTED BY LEAD MUTATION TEST
+        generated:
+还原：sha256 90dd9e76e0a71d037bf3eed6185d3970da1499349ea9a6965b810b7b32f5eafb（注入前 == 还原后）
+```
+
+⇒ ✅ **该 golden 确实参与比较**，且失败信息**精确报出差异行**。⛔ 不是死 golden。
+
+### 41.3 🔴 **lead 的一次错误推理及其更正**（自省，写入纪律）
+
+我曾据「3 个 bucket case 现在 `pass`」推断「**co-fire 已被消除**」（理由：若多发了 PRES-044，负例会因诊断不匹配而失败）。
+**该推理是错的**——它建立在一个我**没有验证过**的比较语义假设上。实测：
+
+| 事实 | 位置 | 含义 |
+|---|---|---|
+| `runNegativePatchCase` 对 `expect_codes` 逐码 `hasDiagnosticCode` | `internal/conformance/negativepatch.go:954-958` | **包含**语义，**无**「不得有额外码」检查 |
+| `hasDiagnosticCode` 只判「该码存在且为 error」 | `internal/conformance/runner.go:921-928` | 同上 |
+
+⇒ **`negative_patch` 的通过/失败与 co-fire 完全无关**。我随后**改用真正能判定的手段**复现（见 41.4）。
+⇒ 📌 **纪律**：**「某闸门绿了」只有在「该闸门确实断言了你关心的那件事」时才是证据**。
+   与本项目既有 §29（「闸门存在 ≠ 闸门覆盖到新对象」）**同族**，但更隐蔽：§29 是**门没接上对象**，本条是**门接上了、但它断言的属性不是你推理的那个属性**。
+
+### 41.4 lead 独立复现 co-fire 两变体（真实手段）
+
+方法：把语料的 query0（`visits_by_status`）的维度字段分别改成 `status`(enum) / `visited_on`(date)，各加 `bucket: decade`，
+用 `scc analytics <dir> -o <out>` 编译并数 PRES-044。
+⚠️ **口径更正**：`scc compile` **不跑分析轨**（两变体都 0 条 PRES-044，是**假阴性**）⇒ 必须用 **`scc analytics`**。
+
+| 变体 | query0 维度 | PRES-044 条数 | 诊断原文（实测） |
+|---|---|---|---|
+| **A**（**旧** patch 形态） | `{ field: status, bucket: decade }` | 🔴 **2** | ① `...dimensions[0].bucket: bucket "decade" is outside the closed set day\|month\|quarter\|week\|year`<br>② `...dimensions[0].field: bucket groups Visit.status (type enum); bucket applies only to date or datetime fields` |
+| **B**（**新** patch 形态） | `{ field: visited_on, bucket: decade }` | ✅ **1** | 仅 ①（越界臂） |
+
+⇒ ✅ **T-E 的 co-fire 结论独立成立**，与其报告 §8 表格**逐字一致**（含两条诊断的原文）。
+
+### 41.5 🔴 **新发现的闸门覆盖缺口（N10，本轮最重要的一条）**
+
+由 41.3 + 41.4 合成一个**必须裁决**的事实：
+
+> 3 个 bucket case 把 patch 的 bucket 字段从 `status` 移到 `visited_on`（消除 co-fire），
+> **但闸门在改前也 pass、改后也 pass** ⇒ 该改进**不被任何闸门保护**，随时可被无声回退。
+
+**修法在仓内现成**：`absentCodes` 字段**已存在**，但只接在 `positivePatchCase` 上——
+`internal/conformance/negativepatch.go:175`（`positivePatchCase.absentCodes`），
+而 `negativePatchCase`（`:150-160`）**没有**该字段。⇒ 把 `absent_codes` 也接到 `negative_patch` 即可（**纯增性、opt-in**，不影响未声明它的既有 case）。
+
+📌 本条与 §16 的关系：这是第三种「**闸门看着全绿但其实没在管这件事**」的形态 ——
+① §29「门没接上新对象」② §37「探针因闭集扩容失去越界性质 ⇒ 负例假绿」③ **本条「门的断言语义比你以为的弱」**。
+
+### 41.6 基线变更：单跑 `analytics.x6` **109 → 111**（新基线）
+
+| 口径（三要素写全） | 值 |
+|---|---|
+| 单跑 `scc conformance --extension analytics.x6`（**不带** `--level`） | **T0 111 / 0 skipped**（新基线） |
+| 裸跑 `scc conformance` | **T0 50 / 0 skipped**（未移动） |
+| 二进制 | `go build -o /tmp/scc-regress/integrate-sc-mini-501/scc ./cmd/scc`，⛔ 非仓库根 `./scc` |
+
+⚠️ **不追改历史**：`PROGRESS.md` 与各 `reports/R*.md` 中记录的 `109` 是**其测量时刻的真值**，⛔ **一律不改**。
+但为避免误用，此处登记仍写 `109` 的**现存位置**：`PROGRESS.md:2014 · :2088 · :2251 · :2253 · :2294 · :2403 · :2573 · :2607 · :2705 · :2776 · :2794 · :2852 · :2896 · :2951`
+（以及 `reports/` 下 9 份历史报告）。**需引用基线时，以本节为准。**
+
+### 41.7 `T-E` 对任务书的三处更正（**全部成立**，lead 逐条复核）
+
+| # | 任务书的说法 | T-E 的反证 | lead 复核 |
+|---|---|---|---|
+| ① | `neg.pres-044-bad-bucket` 的 description 含「PRES-044 also fires …」（任务书标 `:428-440`） | 该 case 的 description **没有**这句；引文正文在 `pres-045`（`:443`）与 `pres-046`（`:559`） | ✅ **成立**。`git show HEAD:…manifest.yaml \| sed -n '428,440p'` = 431 行是该 case 的 description，**无** co-fire 句；`sed -n '441,446p'` 证明引文在 **443** 行。⇒ 任务书 4 行中 **3 行的行号/归属需更正** |
+| ② | 语料 `manifest.yaml:1` 的 `version: "0.2"` 应升到 0.5 | 它是 **conformance manifest 的 schema 版本**，与 BIR 文档版本无关（其余 5 个扩展同写 `0.2`/`0.1`） | ✅ **成立**。实测 `manifest.yaml:1-2` = `version: "0.2"` / `extension: analytics.x6`；本批**只升** `input/business.ir.yaml` |
+| ③ | 任务书称「`expected/` 下 12 个文件此前是不变式」 | 实为 **10 SQL + `analytics.json` + `catalog.json` = 12** | ✅ **成立**；本批 `analytics.json`/`catalog.json` 变、10 个既有 SQL 不变、新增 2 个 ⇒ 现 **14** |
+
+⇒ 📌 归因：**lead 的派发任务书错了 3 处**（⛔ 不记成 agent 偏差）。T-E 的更正**带反证数据**，符合「推翻 + 反证 + 更强结论」范式。
+
+### 41.8 待裁决项（本轮更新）
+
+| # | 项 | 状态 |
+|---|---|---|
+| **N8** | 同号伴随文档的惯例说明 | ✅ **owner 已裁「Authoring 段加惯例说明」** ⇒ 已落地（`docs/rfcs/README.md` `## Authoring` 的「伴随文档」小节） |
+| **N10** | `negative_patch` 的 `expect_codes` 是**包含**语义 ⇒ 不检测 co-fire；`absent_codes` 只接在 `positive_patch` | 🔴 **待裁**：是否把 `absent_codes` 接到 `negative_patch`（修法现成、纯增性） |
+| **N11** | 3 个 bucket case 的 co-fire 消除**不被闸门保护** | 🔴 **待裁**（依赖 N10）：N10 落地后给 `pres-045`/`pres-046` 补 `absent_codes: [PRES-044]` |
+| **O1** | `internal/analytics/sqlgen.go:500` `layout := paramLayout("date")` **写死**；`paramLayout` 全仓**仅此一个调用者**（`grep -rn paramLayout internal/` 实测）⇒ `paramLayout("datetime")` 分支**不可达**（`window.go:128-133` 的 datetime 放宽形同未接线） | 🔴 **待裁**：window 边界参数是否须服从字段存储格式？（RFC-0023 §6.7 要求 1 的相关面）。lead **已亲验行号与调用者**，属真实缺口 |
+| **O2** | `reporting.x6` 同类缺口（无时态字段 ⇒ 无 bucket/date_field 正例） | ⚠️ T-E **只报告不动手**（符合禁改域）；留待 reporting 批次 |
+| **O3** | 5 处 `require.date_field: created_at` 中 3 处带 `link` | ⚠️ owner 已裁「另批」⇒ 归 **T-F** |
+| **N9** | `actions.x6` / `targets.x6` 单跑数字未采到（`targets.x6` 与 T-D1 的 target 词汇改动**直接相关**） | 🔴 **仍应补跑** |
+
+### 41.9 提交序列（本轮）
+
+| 提交 | 内容 |
+|---|---|
+| **`fc34361`** | RFC-0023 落地 owner 二次裁决（§6.7 要求 1 承载层 + Errata 之二 + U6） |
+| **`cb5aaa0`** | RFC 索引 N4 + N5 |
+| **`b0105c2`** | PROGRESS §40 |
+| **`22d2007`** | memory §14 扩展 + §8 表格标注 + 当日日志 |
+| **`<本提交>`** | `feat(analytics): T-E 语料时态解禁（BIR 0.5 + visited_on 正例）+ N8 Authoring 惯例说明 + PROGRESS §41` |
