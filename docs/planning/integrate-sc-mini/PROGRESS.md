@@ -1861,5 +1861,58 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 2. S7a-2b 余项（`SKILL.md` + `WIRE-014`）待 owner 一句话后立小批；S7a 全清后 **S7b 解锁**。
 3. 把 §23.7 三行带证据陈述 + §21.5 的「选 A 欠护栏债」汇总成给 owner 的裁决请求（Q1–Q4）。
 
+---
+
+## 25. 🔴 R25 **重派**（2026-10-13 01:3x）：首轮派发**零产物** —— 「派发记录已提交」≠「agent 已启动」
+
+### 25.1 发现（新会话 lead 用**文件系统事实**核实）
+
+§24 的派发记录已于 `768e630`（01:08）**提交**，但 21 分钟后（01:29）逐项核实 ⇒ **三批 agent 零产物**：
+
+| 判据 | 期望（若 agent 跑过） | 实测 |
+|---|---|---|
+| `ls cmd/` | 出现 `agui-emit/` | 仅 `scc`/`sra-golden` |
+| `ls conformance/extensions/analytics.x6/` | 出现 `negative/` | 仅 `expected/`+`input/`+`manifest.yaml` |
+| `ls reports/ \| grep -i r25` | 出现 R25-* 报告 | **零命中**（最新是 00:28 的 R24-C） |
+| `ls /tmp/ \| grep -E 'r25\|scc'` | 出现 r25-* 隔离副本 | 最新的 r2x 目录是 00:23 的 `r24c-*` |
+| `git status --short` | 有 agent 半成品 | **干净**（仅未跟踪 skill 自身） |
+
+⇒ **判定：首轮 agent 未落地执行**（非「跑得慢」，无任何中间痕迹）。
+
+### 25.2 🔴 由此新增第六条纪律（本项目已撞 1 次）
+
+**「lead 把派发计划写进文档并提交」不等于「agent 真的启动了」。**
+⇒ 新会话接手时，⛔ **不得以文档里的「在途 agent」列表为完成判据**；
+✅ 必须以 25.1 那张表的**四类文件系统事实**逐项验证（产物目录 · 报告 mtime · 隔离副本 · `git status`）。
+⚠️ 该纪律与 §7（TaskList 不可作完成判据）**同源**，但对象不同：前者防「agent 虚报完成」，本条防「lead 虚报派发」。
+**共性**：**唯一可信的判据是文件系统事实，不是任何进程/任务清单的自述。**
+
+### 25.3 派发前复验（**第 5 次，全部成立**）
+
+除 §24.1 已列各项外，本轮**新增一条取证**（lead 双模板逐行对照的加强版）：
+
+| 项 | 结论 |
+|---|---|
+| `SC/cmd/agui-emit/main.go` | ✅ 存在，**5964 B** |
+| `SC/examples/agent-analytics/acceptance/*.yaml` | ✅ **恰 24 个**（`wc -l` 亲数） |
+| v2 `migration.php.jet:18` | ✅ 只有列数组、**无索引名** |
+| 🔴 **新增**：v2 是否缺 `unique` 分支 | ✅ **确认也缺** —— v1 `:15-19` 有 `unique`/`index` 两分支，v2 `:17-19` **只有 index**（比原登记多一项缺口） |
+
+### 25.4 重派（三批，文件域互不重叠）
+
+批次代号与任务域**沿用 §24.2**，prompt 已按上面 §25.2 的新纪律与 §25.3 的新取证重写（并要求 agent 在报告中自证「已真实产出」的证据链）。
+
+| 批次 | 任务 | 文件域 |
+|---|---|---|
+| `r25-agui` | 移植 `cmd/agui-emit` + `analytics.json` JSON Schema + 事件序列 golden | 可改 `cmd/agui-emit/**`、schema、新测试；禁改 `internal/**`/`templates/**`/既有 golden |
+| `r25-neg` | 24 个 acceptance 负例 → `analytics.x6/negative/` + manifest 接线 | 可改该扩展 `negative/**`+`manifest.yaml`；禁改 `internal/**`/`cmd/**`/既有 `expected/` |
+| `r25-migidx` | S3b 欠账：v2 migration 索引对齐（**先取证四问**，不同源则停下） | 可改 `templates/laravel.v2/overlays/migration.php.jet`+（按取证）`internal/lower`/`internal/tir2`+golden；禁改 v1 模板 |
+
+### 25.5 📌 下一轮首要动作
+
+1. **先按 §25.1 的四类事实核实三批是否真实产出**（⛔ 不要因为「已写了派发记录」就默认在跑）。
+2. 再逐项独立核实 agent claims（`r25-agui` 的 `go list -deps` 全文 · `r25-neg` 的「24 = N+M+K」对账 · `r25-migidx` 的 golden 逐条归因）→ `git commit -m "…" -- <paths>` 代提。
+3. 若三批再次零产物 ⇒ **停止重试**，改为向 owner 报告「本环境下 subagent 派发不可用」，并给出 lead 亲自执行的降级方案。
+
 
 

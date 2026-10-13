@@ -70,6 +70,13 @@ F2 重复路由（`/api/` 实际来自 `bootstrap/app.php`）。⇒ 环境允许
 - ⚠️ **agent 报告是否内嵌探针源码，各批不一致**（R24-B 内嵌了、R24-C 没内嵌）⇒ 若某批结论**驱动未裁决策**，
   lead 必须主动把探针 diff/源码**固化进仓库**（否则 `/tmp` 回收后数字不可复现）。见
   `docs/planning/integrate-sc-mini/reports/R24-C-appendix-probe-source.md`。
+- 🔴 **「派发记录已提交」≠「agent 已启动」**。实测（R25 首轮）：§24 派发记录已 commit（`768e630`），
+  21 分钟后三批**零产物**（`cmd/agui-emit` 无 / `analytics.x6/negative` 无 / 无 R25 报告 / `/tmp` 无副本 / `git status` 干净）。
+  ⇒ 新会话接手⛔ **不得以文档里的「在途 agent」列表为判据**；✅ 必须用**四类文件系统事实**逐项验证：
+  ① 产物目录 ② 报告 mtime ③ 隔离副本 ④ `git status`。
+  ⚠️ 与「TaskList 不可作完成判据」**同源但对象不同**：前者防 agent 虚报完成，本条防 **lead 虚报派发**。
+  共性：**唯一可信判据是文件系统事实，不是任何进程/任务清单的自述。**
+  若连续两轮零产物 ⇒ ⛔ 停止重试，向 owner 报告环境不可用并给 lead 亲执行的降级方案。
 
 ## 8. conformance 口径必须写全三要素：取样扩展 + 单跑/聚合 + 是否带 level
 | 口径 | 命令 | 实测 |
