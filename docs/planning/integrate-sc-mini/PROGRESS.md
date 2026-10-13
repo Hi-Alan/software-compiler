@@ -916,3 +916,78 @@ owner 说「form3/form4 是 edit，字段不同」⇒
 
 ⚠️ **Q1 是本轮最大的架构问题**：它决定**要不要新增一整套 PS schema 面 + 校验 + 渲染**，
 工作量比「mode 挂页面」大一个数量级。
+
+---
+
+## 12. ✅ owner 第三轮裁决：**规则分层（PS 可加严）+ 路由按页面区分**
+
+> owner 22:11 裁决两条：① **分层**——「假设 BIR 没有规定字段 a 必填，但**在 form1 可以要求字段 a 必填**；
+> 即 **PS 可以有更多约束**，两者分层」；② **路由按页面区分**——
+> `customers/1/edit` 与 `customers/1/addressEdit` **是不同的页面**；
+> **同一页面内多个 form 无需不同路由，PS 自行通过 block 或 tab 安排**。
+
+### 12.1 🔴 裁决①的**架构含义**：PS 约束是 **BIR 约束的加严**，不是另起一套
+
+| 项 | 含义 |
+|---|---|
+| **PS 只能加严，不能放松** | BIR 说 a 必填 ⇒ 所有页面必填；PS 只能**再加**约束，不能减 |
+| **分层含义** | BIR = **实体级不变量**（数据完整性底线）；PS = **本页面级的加强** |
+| **违反时的诊断归属** | BIR 违反 ⇒ `PAT-VAL-*` 系列；PS 违反 ⇒ 新诊断码（**待定，见 §12.4**） |
+
+⚠️ **这与 owner 的措辞精确吻合**：「假设 BIR **没有规定** a 必填，但**在 form1 可以要求** a 必填」
+⇒ **PS 的约束集 ⊇ BIR 的约束集**（对同一页面而言）。
+
+### 12.2 🔴 lead核实：**BIR 侧已有成熟的约束载体**（大幅降低分层成本）
+
+`internal/bir/types.go:253-270` `Constraint`：
+```go
+type Constraint struct {
+    Name, Kind, Target, Expression, Message string
+    On       []string
+    Require  *ConstraintPredicate   // 闭集谓词形式
+}
+```
+⚠️ **`Kind` 是闭集三值**：`validation | invariant | precondition`。
+⚠️ **`ConstraintPredicate` 已有 10 个闭集算子**（注释原文：*"sc-mini's ten operators"*）：
+`is_empty / is_not_empty / equals / not_equals / is_true / is_false / one_of /
+ref_is_sentinel / greater_than / less_than`
+⇒ **`required`（必填性）= `is_not_empty`** ⇒ **owner 举的第一个例子已有现成表达**。
+
+⇒ **重大成本修正**：分层**不需要新造谓词系统**，只需
+「把 BIR 的 `Constraint` 语法**复用**到 PS 层」+「加**合并与冲突检测**」。
+
+### 12.3 ⚠️ 裁决②的**架构含义**：**判别键只能是页面身份（path）**
+
+- **独立页面 ⇒ 不同路由** ⇒ `customers/1/edit` 与 `customers/1/addressEdit` **是两个页面**
+- **同页多 form ⇒ 不需不同路由**，由 **PS 的 block / tab** 安排（`Blocks` 已存在，`types.go:28`）
+
+⇒ **这直接定了 §10.3 悬而未决的「判别键」**：
+**`path`**（或等价的页面身份）⇒ **丁方向成立，且丙确认作废**。
+
+⚠️ **但有一个架构障碍必须说清**（下一批要解决）：
+`internal/prespec/types.go:16` 原文：页面 *"derived from CapIR/Pattern, **never from this spec**"*
+⇒ **当前 PS 不能声明页面**，页面只由 `crud` pattern 生成固定的
+`/X/create` 与 `/X/:id/edit` **两个**。
+⇒ **要支持 `customers/1/addressEdit`，必须先解决「谁生成这个页面」**
+⇒ 🔴 **这是本轮最大的架构缺口**（见 §12.4#1）。
+
+### 12.4 ⏳ 待 owner 确认（本轮引出，**两个都是架构级**）
+
+| # | 问题 | 为什么必须先答 |
+|---|---|---|
+| **1** | 🔴 **「额外页面」由谁生成？** ① 扩充 `crud` pattern 的 `page_intents`（registry 层）② **让 PS 声明页面**（改「PS 不产页面」这条设计）③ 每个业务 form 写一个 pattern | ⚠️ **①②③ 的成本差一个数量级**：① 最小但受限于 pattern 数量；② 最灵活但**推翻本项目一条设计原则**；③ 最重 |
+| **2** | **PS 约束的诊断码归属**：① 复用 `PAT-VAL-*` ② 新注册 `PS-VAL-*` ③ 用既有 `PRES-*`（但 `PRES` 是**呈现结构**语义，**混用会污染**） | ⛔ **不得新注册永不 raise 的 Active 码**（本项目纪律）；且需先有§12.4#1 的页面机制才能 raise |
+
+⚠️ **#1 是阻塞项**：**页面不存在 ⇒ PS 约束无处附着 ⇒ §12.4#2 也无从谈起。**
+⇒ **建议按序裁决**，⛔ 不要并行派发（否则会重演「为不存在的载体造检查」）。
+
+### 12.5 ✅ lead 的下一步建议（**分三批，每批有独立验收**）
+
+| 批 | 内容 | 为什么这个顺序 |
+|---|---|---|
+| **B1** | **裁决 §12.4#1**（页面生成机制）⇒ **不动代码**，出一份**方案对比 + 成本估算** | 该问题的答案决定后续全部形态；**先裁决再动手** |
+| **B2** | 实现「**PS 约束可加严 BIR**」的 schema + 校验（复用 `ConstraintPredicate` 的 10 算子） | 依赖 B1 的页面机制，但**约束语法本身可独立设计** |
+| **B3** | 同页多 form 的 **block / tab 表达**（`Blocks` 已有，需确认 tab 是否要新载体） | 依赖 B1 |
+
+⚠️ **不建议现在派 B2/B3**：**载体尚不存在**，先写约束语法会重演本项目
+「为不存在的载体造检查 ⇒ 闸门空转」的已知失败模式（判据三第4 条）。
