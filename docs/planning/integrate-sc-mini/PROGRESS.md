@@ -2047,6 +2047,35 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 
 ⇒ **lead 判断**：**(a) 是唯一能真正对齐的路径**；但它是**产品契约变更**（决定 AG-UI 事件能否正确表达窗口参数），**⛔ 不由 lead 自裁**，已升级 owner（见 §26.6）。
 
+### 26.4bis 🔴 lead 补充取证（2026-10-13 02:5x）：表 2 **大幅收缩**，(c) **升格为可行**
+
+§26.4 与报告 §10.4 的「表 2 非空 ⇒ 不可适配」结论，**经 lead 亲自复核两侧实现后被推翻**。真正的问题不是「本仓缺语义」，而是「**目标优先级冲突**」。
+
+| # | 报告 §10.2 原判 | lead 复核结论 | 证据（两侧对照，均为 lead 亲读） |
+|---|---|---|---|
+| 2.2 | 逐边 `bound`「需一条 manifest **未声明**的约定」 | ❌ **推翻：不是约定，是纯函数** | 本仓 `internal/lower/reporting.go:115-148` `reportingWindowBounds` 与 sc-mini `internal/pass/lower_backend.go:938-969` `windowBounds` **逐分支同构**（rolling / day / week / month / year / all / offset 双边位移；连「月不是 30 天，不可折成日数」的理由注释都同源）；类型 `tir2.Bound{Anchor,Years,Months,Days}` 本仓**已存在** |
+| 2.3 | 单标量 `offset` vs 三轴「需书面映射」 | ❌ **推翻：两窗口模型同构** | 本仓 `period` 闭集 `day\|week\|month\|year\|all`（`internal/pattern/reporting.go:119`）与 sc-mini anchor 闭集（`internal/tir/backend.go:404-421`）**逐一对应**；`all` 双方都用**空 Bound** 表达（`reporting.go:133` ↔ `lower_backend.go:956`）；三轴增量由 `shiftBound(period, offset)` 算出，本仓已有同一份 |
+| 2.1 | `layout`「全仓零产出、**刻意不记**」 | ⚠️ **半推翻：可由 `kind` 推导** | sc-mini `paramLayout(kind)`（`internal/pass/analytics.go:397-402`）= `datetime ? LayoutDateTime : LayoutDate`；本仓窗口参数的 `kind` **恒为 `"date"`**（唯一生产点 `internal/analytics/sqlgen.go:361-362`）⇒ `layout` **恒为 `"2006-01-02"`**，是**常量**而非缺失 |
+| 2.4 | 列 `label` 可推导 | ✅ 一致（本仓无需改） | sc-mini 侧列 label 恒等于 name |
+| §10.3 | `rows` vs `keys` 曾列为「表示差异」 | ✅ **可无损映射** | sc-mini `rows[]` 只取 **`dims[0]`** 的 enum/boolean 闭集、且 `Label := Key`（`internal/pass/analytics.go:405-436` `dimensionRowsForDim`/`closedSetRows`）；本仓列级 `keys` 是其**超集** ⇒ 取首维即可 |
+
+⇒ **连带推翻两句话**：「**(a) 是唯一能真正对齐的路径**」与「**(c) 适配器补不出不存在的语义**」。**(c) 现证明是纯函数转换，无损，且不牺牲任何既有目标** —— 它只需 ① `role` 改名 ② 调本仓**既有的** `reportingWindowBounds` 算 `bound` ③ `kind` → `layout` 常量 ④ 首维 `keys` → `rows`。
+
+🔴 **因此 N1 的真正内容应改写为「目标优先级」**（三条路线，代价互斥）：
+
+| 路线 | 做法 | 牺牲什么 |
+|---|---|---|
+| **(A) 产出迁就消费者** | analytics 轨复用 `reportingWindowBounds` 并把结果写进 `params[].bound`，同时改 role/rows/顶层键 | 本仓 analytics 契约整体改为 sc-mini 命名；`analytics.x6` 既有 expected golden 与 `internal/conformance/analytics_artifacts.go:111` 的产物比较**全部需重生成**；本仓独有语义（`rejected_fields`/`catalog.json`/`subject`）在 sc-mini 契约里**无处安放**（表 3） |
+| **(B) 消费者迁就产出** | 只改 emitter 读取层 | **破坏 `tasks/S7a-analytics-compile.md` 的「逐字节移植」验收项**（r25-agui 的硬项是 `diff` 零差异） |
+| **(C) 中间适配器** | emitter 前做一层纯转换（复用 `reportingWindowBounds`） | **不牺牲任何既有目标**；代价是**多一层** + 需定住处（`cmd/` vs `scripts/`）；emitter 仍是逐字节移植 |
+
+⚠️ **(a)「能否彻底解决」的三条硬约束**（与选哪条路线无关，必须另行满足）：
+
+1. 🔴 **端到端从未跑过** —— 唯一能称「彻底」的判据是 `本仓 compile → analytics.json → agui-emit → 事件序列` 与 sc-mini 权威**事件 golden**（`/Users/edo/Projects/sc-mini/examples/agent-analytics/golden/events/`）逐字节一致。现有 golden 测试是**从手工 fixture 起的**（`r25-agui` 自陈），**没走本仓编译器** ⇒ **形状对齐 ≠ 事件正确**。
+2. 🔴 **「运行时谁算 from/to」在本仓是空白** —— 本仓 `windowPredicates` 只发 `:from`/`:to` 占位符 + `Window` 指针（`internal/analytics/sqlgen.go:355-363`），**全仓无运行时消费点**把 `window` 求值成具体日期（唯一同类计算在 `internal/lower/reporting.go`，服务于 reporting 轨而非 analytics 轨）。⇒ 属既有「**零消费**」族；(A)/(B)/(C) 都必须回答它。
+3. ⚠️ `layout` 推导依赖 sc-mini 的 `datetime` 分支；本仓**无 datetime 窗口参数** ⇒ 映射**当前是全函数**，但日后若新增 datetime 参数，须**同时**补 layout（登记为迁移义务）。
+
+
 ### 26.5 ⚠️ 本批**部分达成**项（如实登记，⛔ 不得记为「已保护」）
 
 | # | 项 | 状态 |
@@ -2072,7 +2101,7 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 
 | # | 决策项 | 备齐的带证据陈述 | 阻塞什么 |
 |---|---|---|---|
-| **N1（本轮新增）** | `analytics.json` 契约：**(a) 补本仓产出**（`layout`+逐边 `bound`）/** (b)** 改 emitter（有损）/** (c)** 适配器（补不出语义） | 主证据：`reports/R25-agui-emit.md` §6 **五维对照表**（`:314-320`）+ §10.1–10.4 **三张表与二选一判定**（`:533-580`）；综述：§26.4；实测：`exit 0` 却静默降级 / schema **INVALID 73 error**；lead 亲验：`windowPredicates` 逐边粒度不足（`sqlgen.go:355-362`） | **S7a-2b 的真正收口**；不裁则 emitter = 「移植完成但消费不到正确输入」 |
+| **N1（本轮新增，**内容已改写**）** | ⚠️ **要裁的是「目标优先级」，不是「谁缺字段」**（见 §26.4bis）：**(A)** 产出迁就 sc-mini 契约 · **(B)** emitter 不再逐字节 · **(C)** 适配器（**现证明无损可行，lead 倾向此路**） | 主证据：`reports/R25-agui-emit.md` §6 + §10.1–10.4；**补充取证 §26.4bis**（两侧 `windowBounds` **逐分支同构** = `internal/lower/reporting.go:115-148` ↔ sc-mini `lower_backend.go:938-969`；`layout`、`rows` 均可推导） | **S7a-2b 的真正收口**；选定路线后须**同批**补端到端事件 golden 回归（§26.4bis 约束 1）与运行时求值点（约束 2） |
 | Q1–Q4 | 页身份/CapIR 挂载/`paths.form` 五环链 | §23.7 三行带证据陈述 + §21.5 | 前端多 form 页 |
 | — | `SKILL.md` once 策略 | §24.1 + R22 批推荐（once，字段表不内联） | S7a-2b 最后一小项 |
 | — | `WIRE-014` 翻 Active | 语义变更，S3c 记「随 PS 接入启用」 | — |
@@ -2087,7 +2116,7 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 
 ### 26.8 下一轮建议（按优先级）
 
-1. **把 N1 的裁决请求发 owner**（`analytics.json` 契约）—— 这是 S7a-2b 的唯一剩余阻塞。
+1. **把改写的 N1 发 owner**：要裁的是**目标优先级**（§26.4bis 三路线），**不是**「谁缺字段」。lead 倾向 **(C)**（唯一不牺牲既有目标的路线），但须先定适配器住处与回答「运行时谁算 `from/to`」（§26.4bis 约束 2）。
 2. 若 N1 选 (a)：立**小批**改 `internal/analytics/sqlgen.go`（`SQLParam` 加逐边 + layout），**同批**把 emitter 挂到 `analytics.x6`（§26.5 #1），并补 `gin.v2` 的 migration golden 闸门（§26.5 #2）。
 3. 3 条 K（真实身份 `PRES-040` ×1 + `WIRE-014` ×2，见 §26.5 #3）与 §24.4「WIRE-014 翻 Active」**联动待裁**；另须注意 21 条 N 里有 **5 条是同码换违例**（§26.5 #4），⛔ 不得被读成 1:1 迁移。
 4. S7a-2b 仅剩 `SKILL.md`（等 owner 一句话）⇒ 清完即 **S7b 解锁**。

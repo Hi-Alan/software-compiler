@@ -168,3 +168,27 @@ R22-A 报「**10** 份 v2 语料」，R23-A 报「**17/17** 输入」，**lead �
 ⚠️ 但这**破坏了「agent 清单 = lead 提交依据」这条链**。
 ⇒ **纪律**：提交前逐条审 `git status --short`；**凡不在任何 agent 清单内、也不在自己改动清单内的文件，
 必须逐个定性**（采纳 / 删除 / 追问来源），⛔ 不许「看着没问题就一起提交」。
+
+## 18. 跨仓移植「同名不同形」的取证范式（2026-10-13，N1）
+
+**症状**：移植件（`cmd/agui-emit`）读 sc-mini 形状的 `analytics.json`，本仓编译器产另一种形状 ⇒ `exit 0` 但**静默降级**（fail-open 缝）。
+
+**⚠️ 第一版结论是错的**（agent 报告 + lead 转述均写「表 2 非空 ⇒ 不可适配，需 owner 裁语义」）。
+**纠正后的取证方法**（本类问题通用）：
+1. **不要停在「字段缺不缺」，要去比对两侧算法的「类型 + 闭集 + 分支」**。
+   实测：本仓 `internal/lower/reporting.go:115-148` `reportingWindowBounds` 与 sc-mini
+   `internal/pass/lower_backend.go:938-969` `windowBounds` **逐分支同构**（rolling/day/week/month/year/all、
+   `all` 双方都是**空 Bound**、offset 双边位移、连「月不是 30 天」的注释理由同源）；
+   本仓 `period` 闭集（`pattern/reporting.go:119`）与 sc-mini anchor 闭集（`tir/backend.go:404-421`）**逐一对应**。
+   ⇒ 「需一条未声明约定」实为「**本仓早有的纯函数**」。
+2. **「推导得出」与「缺失」必须分开判**：`layout` 由 `kind` 决定（sc-mini `paramLayout`），
+   本仓窗口参数 `kind` 恒为 `date` ⇒ **常量**，不是缺失；`rows[]` = sc-mini 只取 `dims[0]` 的 enum 闭集且
+   `Label := Key`（`pass/analytics.go:405-436`），本仓列级 `keys` 是**超集** ⇒ 无损。
+3. ⇒ 修正后 **「适配器」由「补不出语义」升格为「纯函数转换、无损」**；
+   真问题变成 **目标优先级**：产出迁就消费者 / 消费者迁就产出（破坏「逐字节移植」验收项）/ 中间适配器。
+
+**判「彻底解决」的唯一判据**：端到端 `本仓 compile → manifest → 发射器 → 事件序列` 与源仓**权威事件 golden**
+逐字节一致。⚠️ **从手工 fixture 起的单测不算**（r25-agui 的 golden 测试即属此类，未走本仓编译器）。
+
+**顺带登记的空白**：本仓 `windowPredicates`（`analytics/sqlgen.go:355-363`）只发 `:from`/`:to` 占位符 +
+`Window` 指针 ⇒ **全仓无运行时把 window 求值成日期**。属既有「零消费」族，任何对齐路线都要回答它。
