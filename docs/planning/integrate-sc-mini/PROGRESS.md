@@ -2072,21 +2072,24 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 
 | # | 决策项 | 备齐的带证据陈述 | 阻塞什么 |
 |---|---|---|---|
-| **N1（本轮新增）** | `analytics.json` 契约：**(a) 补本仓产出**（`layout`+逐边 `bound`）/** (b)** 改 emitter（有损）/** (c)** 适配器（补不出语义） | §26.4 **五维对照表** + 报告 §6 实测（`exit 0` 却静默降级 / schema **INVALID 73 error**）+ lead 亲验 `windowPredicates` 的逐边粒度不足 | **S7a-2b 的真正收口**；不裁则 emitter = 「移植完成但消费不到正确输入」 |
+| **N1（本轮新增）** | `analytics.json` 契约：**(a) 补本仓产出**（`layout`+逐边 `bound`）/** (b)** 改 emitter（有损）/** (c)** 适配器（补不出语义） | 主证据：`reports/R25-agui-emit.md` §6 **五维对照表**（`:314-320`）+ §10.1–10.4 **三张表与二选一判定**（`:533-580`）；综述：§26.4；实测：`exit 0` 却静默降级 / schema **INVALID 73 error**；lead 亲验：`windowPredicates` 逐边粒度不足（`sqlgen.go:355-362`） | **S7a-2b 的真正收口**；不裁则 emitter = 「移植完成但消费不到正确输入」 |
 | Q1–Q4 | 页身份/CapIR 挂载/`paths.form` 五环链 | §23.7 三行带证据陈述 + §21.5 | 前端多 form 页 |
 | — | `SKILL.md` once 策略 | §24.1 + R22 批推荐（once，字段表不内联） | S7a-2b 最后一小项 |
 | — | `WIRE-014` 翻 Active | 语义变更，S3c 记「随 PS 接入启用」 | — |
 
-### 26.7 工具陷阱（本轮新增 2 条）
+### 26.7 工具陷阱（本轮新增 3 条）
 
 1. **`git commit -- <path>` 不能提交未跟踪文件** ⇒ 报 `pathspec did not match any file(s) known to git`；**须先 `git add`**。本轮 lead 踩 1 次。
 2. **`cat -A` 在本机 BSD `cat` 不可用**（`illegal option -- A`）⇒ 想看行尾/不可见字符需换手段。
+3. 🔴 **Edit/Write 工具在本仓会触发 markdown 格式化器**：实测一次「2 行替换」被落成**整文件重排**（表格列宽对齐 + 行尾空白归一 + 补空行，`74 行` diff）⇒ 违反「改动面紧贴需求」，且会掩盖真实改动。
+   **判据**：提交前必看 `git diff --numstat`；若插入/删除行数**远大于**自己改的行数 ⇒ 已污染。
+   **处置**：`git reset HEAD~1 && git checkout -- <file>` 回退，改用 **python 精确字符串替换**（`count()==1` 断言 + `replace`）落改动——本机实测该路径**不触发**格式化。
 
 ### 26.8 下一轮建议（按优先级）
 
 1. **把 N1 的裁决请求发 owner**（`analytics.json` 契约）—— 这是 S7a-2b 的唯一剩余阻塞。
 2. 若 N1 选 (a)：立**小批**改 `internal/analytics/sqlgen.go`（`SQLParam` 加逐边 + layout），**同批**把 emitter 挂到 `analytics.x6`（§26.5 #1），并补 `gin.v2` 的 migration golden 闸门（§26.5 #2）。
-3. 3 条 K（`pres-052/054/056`）待裁；4 条无对象夹具（§26.5 #3）**删标或补对象**，二选一。
+3. 3 条 K（真实身份 `PRES-040` ×1 + `WIRE-014` ×2，见 §26.5 #3）与 §24.4「WIRE-014 翻 Active」**联动待裁**；另须注意 21 条 N 里有 **5 条是同码换违例**（§26.5 #4），⛔ 不得被读成 1:1 迁移。
 4. S7a-2b 仅剩 `SKILL.md`（等 owner 一句话）⇒ 清完即 **S7b 解锁**。
 
 
