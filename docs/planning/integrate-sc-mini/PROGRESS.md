@@ -2347,3 +2347,64 @@ agent 否掉三条备选，理由（lead 认可）：
 | 3 | `projection.go:58-60` 注释「GetKeys ≡ ListKeys」**已过时未改**（`projection/**` 不在本批面） | ⚠️ **agent 明确警告：下一个人会照它重新引入这个别名** ⇒ **建议紧随本批处理** |
 | 4 | probe1/probe3 未固化夹具 | 见 §44.5，**最高优先** |
 | 5 | 未跑容器级 PHP/MySQL 验收 | 合理（未触碰运行时行为/模板，产物是 IR） |
+
+---
+
+## 45. 🔴 owner 裁决 ①落地：`mode` 强制声明 + **一个 mode 一个 view**
+
+> **裁决时间** 2026-10-12 19:4x。**裁决内容**：
+> **采纳方案丙（缺省即报错，强制显式声明）**，
+> **并追加一条 owner 补充设计**：**允许一个 mode 下有多个 form view，
+> 但「一个 mode 对应一个 view 模板」**。
+
+### 45.1 ✅ owner 裁决与证据的对应关系
+
+| 裁决要素 | 对应证据 | 出处 |
+|---|---|---|
+| 强制声明（方案丙） | 闸门已用塞垃圾验过：抽掉任一 `mode` 后真报 `PRES-001`；产物零 golden 改动、`go test` exit=0、conformance 与基线逐项相同 | §43.1 |
+| **一个 mode 一个 view** |🔴 **这正是修复 §43.4 那个「无法表达」缺口的最小手段** | §43.4 |
+
+⚠️ ⇒ **owner 的补充不是新功能，而是把「静默不可达」变成「可表达且可校验」。**
+理由链（三条均为实测）：
+1. 一个 form 视图 ⇒ 两个页面（`/create` 与 `/:id/edit`），**一个 `mode` 值描述不了两个页面**
+2. `prespec.View` **无 `Path` 字段** ⇒ per-page mode **当前无法表达**
+3. `findView` 取**第一个** ⇒ 第二个并存视图**被静默丢弃，无诊断无告警**
+
+⇒ 引入「一个 mode 一个 view」后：`(entity, kind, mode)` 成为视图的**完整键**，
+`create` 页与 `edit` 页各自命中自己的视图 ⇒ **缺口从「静默」变成「可声明、可校验」。**
+
+### 45.2 ✅ lead 派发前的可行性核实（**三条均成立，裁决可落地**）
+
+| # | 核实项 | 结果 |
+|---|---|---|
+| 1 | schema 是否有「`(entity,kind)` 唯一」约束会阻碍「一个 mode 一个 view」？ | ✅ **无此约束**。唯一性只作用于 `view.ID`（`spec.go:94` `duplicate presentation view id`）⇒ **新增 `(entity,kind,mode)` 维度的视图不需要放宽任何既有守卫** |
+| 2 | `findView` 的调用面有多大？ | ✅ **只有 1 个调用点**（`spec.go:394`）⇒ 改键的影响面封闭 |
+| 3 | L2 聚合侧是否已按 mode 分流？ | ✅ **已按视图各自判定**（`psdriven.go:164` `if !v.PrefillsEntity() { continue }`）⇒ **两个 mode 视图会各自贡献/不贡献，聚合语义天然正确**，不需要为裁决新���L2 逻辑 |
+
+⇒ **裁决的三个要素都有落点，且都不需要拆既有守卫。**
+
+### 45.3 ⚠️ 裁决带来的**新约束**（必须写进 schema，否则裁决落不了地）
+
+⚠️ 「一个 mode 一个 view」是**双向唯一**：
+- 正向：**一个 `(entity, kind, mode)` 最多一个 view**
+- ⚠️ **反向（更易漏）**：**一个 view 只能属于一个 mode** —— 而 `mode` 是 `prespec.View` 的必填字段后，
+  这条由必填性自动保证；但**「同一 mode 下不得声明两个 view」需要新增显式校验**，
+  ⛔ 否则 `findView` 的「取第一个」会**再次静默丢弃**一个合法声明
+  ⇒ **这是本裁决最容易被漏掉的一半**（与 §43.4 同型：静默丢弃）。
+
+⚠️ **另一个必须同时定的语义**：`kind: form` 且 `mode: create` 的视图，
+在 `psdriven` 的 **lookup 分支**（`psdriven.go:203-212`）是否仍算「form 消费者」？
+⚠️ 现有注释写明 **lookup 不按 mode 分流**（"Only the entity read itself (GetKeys) is mode-gated; the lookup is not"）
+⇒ **裁决不应顺带改lookup 语义**，否则就是第二处行为变更。
+
+### 45.4 📋 R17 批次已派发（2 个agent，文件域不重叠）
+
+| agent | 性质 | 文件域 |
+|---|---|---|
+| `r17-modemandatory` | 实现裁决①：**强制声明 + 一个 mode 一个 view + 反向唯一校验** | `schemas/presentation.spec.schema.yaml`、`internal/prespec/types.go`、`internal/presentation/spec.go`、`internal/projection/psdriven.go` + 夹具补 `mode` |
+| `r17-evidence` | 补 §44.5 的**CI 级证据链**（把 probe1/probe3 固化成 testdata + 塞垃圾证明会红） | `testdata/**`、`conformance/extensions/presentation.x6/**`、`internal/lower/*_test.go` |
+
+⚠️ **两批的文件域刻意错开**：前者改「声明与校验」，后者改「夹具与证据」，
+⛔ 避免同时动 `testdata/` 与 schema 导致归因不清。
+⚠️ **`r17-evidence` 的判据来自 §44.5 的既有缺口**（x6 夹具下收窄是恒等变换），
+**不是为了「再做一遍」**——见 prompt 内写明的区分。
