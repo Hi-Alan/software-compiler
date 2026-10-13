@@ -55,10 +55,32 @@ type Projection struct {
 // contract a view belongs to forces every consumer to infer it from Kind and
 // keep a reverse index to do so.
 //
-// S1 does not yet split on it: GetKeys ≡ ListKeys, so both take the union over
+// ⚠️ Historical, kept because the reasoning is worth keeping. As of S1: "S1
+// does not yet split on it: GetKeys ≡ ListKeys, so both take the union over
 // every view (see AggregateViews). What S1 fixes is that the answer is recorded
 // and consistent, so S3a's split is a change of how the aggregate is built
-// rather than a re-derivation of what each view was.
+// rather than a re-derivation of what each view was."
+//
+// Superseded since, in two halves that now live in different places — read this
+// next to the code before believing any of it:
+//
+//   - The BASELINE aggregation still does not split. `AggregateViews`
+//     (internal/projection/entities.go:242) computes one key slice per entity
+//     and assigns it to both names — the S1 "one set, two names" invariant is
+//     still literally there, and it still describes this function's callers on
+//     the no-presentation.yaml path.
+//   - The PS-DRIVEN derivation does split, and the split is mode-gated:
+//     `DeriveV2FromPS` (internal/projection/psdriven.go:85) grants list views
+//     into ListKeys and EDIT forms only into GetKeys.
+//
+// The aliasing that made the split invisible downstream was in Lower, not here:
+// `readShape` used to derive the entity read from the LIST key set, so a PS split
+// was computed and then thrown away. That is fixed — `readShape` now joins
+// `dp.ListKeys` (internal/lower/fields.go:126-133) and `dp.GetKeys`
+// (internal/lower/fields.go:147-154) separately, each against the same physical
+// index (commit 1c16e03). So "GetKeys ≡ ListKeys"
+// is a property of the baseline aggregation alone and must not be read as a
+// statement about what a PS-driven projection emits.
 type ProjectedView struct {
 	ID     string `yaml:"id"`
 	Entity string `yaml:"entity"`

@@ -176,11 +176,37 @@ properties:
         then:
           not: { required: [columns] }
           # A form must name its own read behaviour (see the `mode` property
-          # note). The one (entity, kind, mode) is the view's complete lookup
-          # key — the finder matches on all three, so a pair of form views for
-          # one entity that differs only by mode is two declarations competing
-          # for one screen, and the loser would be read and then discarded
-          # silently. Rejecting the pair makes the collision loud.
+          # note): only `edit` makes a form a consumer of the entity read, so an
+          # unstated mode leaves the compiler guessing the L2 `GetKeys` contract.
+          #
+          # ⚠️ This comment once asserted that (entity, kind, mode) is the view's
+          # complete lookup key, that "the finder matches on all three", and that
+          # a pair of form views for one entity should be rejected so the
+          # collision would be loud. Both halves were checked against the tree
+          # and are false. They are recorded rather than deleted, because it is
+          # that reasoning which makes this requirement read as a uniqueness
+          # constraint — and it is not one:
+          #
+          #   - The finder does NOT read mode. `findView`
+          #     (internal/presentation/spec.go:486) takes (entity, kind) and
+          #     returns the FIRST match, so on the page-projection path a second
+          #     form view for one entity is silently unreachable. That is a known
+          #     gap in that consumer, not a reason to reject the declaration.
+          #   - The L2 aggregate does the opposite. `DeriveV2FromPS`
+          #     (internal/projection/psdriven.go:116,203) walks EVERY view and
+          #     unions their grants, so a same-entity pair both contribute. That
+          #     is load-bearing rather than accidental: the case
+          #     `data_projection.p3_l2_read_keys_and_view_modes`
+          #     (conformance/extensions/presentation.x6/manifest.yaml:325-350)
+          #     declares two form views for Customer at the same
+          #     (entity, kind, mode: edit) precisely so the answer is a union
+          #     rather than a copy, and its golden pins
+          #     `Customer: [level, name, tier]`. Rejecting the pair would fail
+          #     behaviour a golden has already certified.
+          #
+          # One consumer takes the first match, the other takes the union, so no
+          # single uniqueness rule can summarize both. `mode` is required for
+          # the read-contract reason above, which is independent of either.
           required: [mode]
           anyOf:
             - required: [fields]
