@@ -1946,5 +1946,51 @@ agent 核查后指出**该目录在本仓没有消费点**，内联 `negative_pa
 **已在本文档就地修正**：§24.1（该行证据标注为无效）· §24.2（`r25-neg` 行改为 `negative_patch`）· §25.4（同）。
 **要求 agent 把本次纠偏写入其报告**（否则下轮仍会传播同一错误）。
 
+### 25.7 ✅ `r25-agui` 交付（01:38）+ 🔴 **新缺口：`analytics.json` 同名不同形**（待裁）
+
+**交付物（8 项，全部留在工作区未提交）**：`cmd/agui-emit/{main.go(5964B),analytics.schema.json(7615B),emit_test.go(6387B)}` ·
+`cmd/agui-emit/testdata/{contract.json,results.json,golden/*.ndjson×3}` ·
+报告 `reports/R25-agui-emit.md`（24132 B，自包含）。
+
+**lead 独立复核（非转述）**：
+
+| 项 | 复核结果 |
+|---|---|
+| **验收硬项**：不依赖本仓 `internal/` | ✅ `go list -deps ./cmd/agui-emit \| /usr/bin/grep -cE '^github\.com/Alan/SoftwareCompiler/internal/'` ⇒ **0**；总 68 行；直接 import 仅 6 项**全 stdlib**（encoding/json, flag, fmt, os, sort, strings）。**判定成立** |
+| `main.go` 与 sc-mini 源**逐字节相同** | ✅ 两处均 5964 B（agent 自报 diff 零差异） |
+| golden 判别力 | ✅ agent 做了**两处真实注入**（污染 golden 一字节 / 源侧改事件名）均变红后复原，并另设 2 条常驻「自证会红」测试防真空闸门 |
+| 未 add / 未 commit | ✅ `git status` 中 `cmd/agui-emit/` 与报告均为 `??` |
+
+#### 🔴 新缺口：`analytics.json` 在本仓与 emitter 之间**同名不同形**
+
+agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
+
+| 侧 | 形状 | 证据 |
+|---|---|---|
+| **本仓产出**（`scc analytics`，S7a-2a 已交付） | 顶层 `{app, spec_version, subject, dialects, queries, ...}` | `conformance/extensions/analytics.x6/expected/analytics.json:2-9` |
+| **emitter 消费**（sc-mini 6-4 契约） | `queries[].{id,label,params,columns}`；`columns[].role` ∈ `dim`/`measure`；`bound` 由 `main.go:179` 的 `compactBound(v)` **自算** | `cmd/agui-emit/main.go:32-52,179` |
+
+**实测后果（agent 报）**：本仓 `expected/analytics.json` 对该 schema **INVALID（73 error）**；把本仓产出喂给 emitter ⇒ **exit 0 但静默降级**（`role=dimension` 不被识别、`params` 丢 `layout/bound`）⇒ **又一处 fail-open 缝**（与 §4 已登记的「静默」同族）。
+
+⇒ **已发取证指令**（⛔ 只取证、不改码）：要求输出三张表 ——
+**表1 纯拼写差异**（可纯映射）/ **表2 信息缺失**（本仓**无该语义**）/ **表3 本仓有而 emitter 不用**，
+并按「表2 是否为空」二选一裁决：
+- 表 2 为空 ⇒ **(b) 纯适配**（改 emitter，属实现细节，**不需 owner 裁**）；
+- 表 2 非空 ⇒ **(a) 契约变更**（改本仓产出契约 = 产品决策，**需 owner 裁**）。
+⚠️ 「本仓缺某语义」是否定性结论 ⇒ 强制**两种独立手段**复验。
+⛔ 取证期间**不许**为「看起来对齐」而改产出或 emitter（防「改 spec 让缺陷消失」）。
+
+#### ⚠️ 本批**部分达成**项（agent 如实登记，lead 认同）
+
+1. **任务书目标 6 第三句「事件序列 golden 迁入 T0」只做到一半**：本轮做成的是 **Go golden 测试**（T0 同层、target 无关），**未挂到 `conformance/extensions/analytics.x6`** —— 因 `conformance/**` 与 `internal/conformance/**` 均在**禁改域**。⇒ 属**部分达成**，⛔ 不得记为「已保护」；登记为**后续小批**（需扩 `analytics.x6` 或 `internal/conformance` 的授权）。
+2. 测试**从「权威结果行 JSON」起比**，未覆盖上游 `dump_results.py→sqlite3→envelope` ⇒ 覆盖面窄于 sc-mini `run.sh`。
+3. 未跑全量 conformance / `go test ./...`。
+4. **报告未跑 T1/T2**。
+
+#### 📌 环境观察（lead 记录，非缺陷）
+
+`r25-agui` 报「`analytics.x6` conformance FAIL 是**他人在途**所致」⇒ ✅ **判断正确**：`git status` 显示 `internal/lower/fields.go` + **10 个 v2ir golden** 正被 `r25-migidx` 修改（属其正常取证后改动）。**不记到 `r25-agui` 批**。
+⚠️ 但这**带来一个核实义务**：`r25-migidx` 的产物变化含 **10 个 `backend.ir.v2.yaml`**，收口时须**逐条归因**，⛔ 不得整体接受。
+
 
 
