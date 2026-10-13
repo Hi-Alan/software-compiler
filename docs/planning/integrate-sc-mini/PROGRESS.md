@@ -2891,3 +2891,75 @@ vs `tir2.Page`（产物端 TIR2）是**两个层次的东西**，
 `tir.Page` 与 `capir.PageCap` **都无 `Mode`**，且 `crud.go` 三个 `PageCap` 构造点都不带 mode
 ⇒ 需owner 定「mode 挂 CapIR/PageCap 还是继续只挂 PS 视图」；
 若挂页面，需授权改 `internal/pattern/crud.go` + `internal/tir/types.go`。
+
+---
+
+## 51. ✅ `r19-commentfix` 交付：三处注释恢复一致（**零行为变更**），并纠正 lead 一处前提
+
+> 提交 `e517f7c`（4 文件）。报告 `reports/R19-comment-consistency.md`。
+> **lead 独立复核**：**每一行 diff 都是注释行**（`git diff | grep -vE '^[+-][[:space:]]*(//|#)'` **输出为空**）·
+> `go build` exit 0 · `go test -count=1 ./...` **19 ok / 0 FAIL / exit 0** ·
+> conformance 单跑 **T0 77 = 基线** · `required: [mode]` **保留未动**。
+
+### 51.1 ✅ 缺陷 1（活误导）已按「记录而非删除」修正
+
+`schemas/presentation.spec.schema.yaml:178+` 现在写的是（lead 已读原文）：
+
+> *"⚠️ This comment **once asserted** that (entity, kind, mode) is the view's complete lookup key,
+> that "the finder matches on all three", and that a pair of form views … should be rejected …
+> **Both halves were checked against the tree and are false.** They are **recorded rather than deleted**,
+> because it is that reasoning which makes this requirement read as a uniqueness constraint — and it is not one"*
+
+⇒ **这个处理方式正是本项目要的**：不是删掉错误推理（删了下一个人会重新发明它），
+而是**保留它 + 标注已证伪 + 说明它为什么会误导**。
+lead 已核实：三处误导短语**仅出现在这段「已证伪」记录里**，不再作为断言存在。
+
+### 51.2 ⚠️ **agent 纠正 lead 对缺陷 3 的前提**（lead 采纳，**本批最有价值的一条**）
+
+lead 在 prompt 里写 `projection.go:58-60` 的注释「**现已不成立**」⇒ **agent 指出这过强**：
+
+**lead 已复核 `internal/projection/entities.go:265-276`**，`AggregateViews` **至今仍是**：
+```go
+// S1 invariant: one set, two names. Computing them from one slice is
+// what makes the equality structural rather than a coincidence ...
+ep.ListKeys = keys
+ep.GetKeys = append([]string(nil), keys...)      // ← 复制，不是别名
+```
+
+⇒ **精确结论**：`1c16e03` 修掉的是**下游 Lower 侧**的别名（`fields.go:147-154`），
+**不是这个不变量**；且此处是**复制**而非别名。
+⚠️ **原注释对「基线聚合路径」仍然成立，只对「PS 驱动路径」不成立**
+⇒ 问题是**它把基线性质当成了全局性质**。
+
+**⇒ 方法论**：这与 §47.2 是**同一个错误的镜像**——
+那次**漏了一个消费者**（把并集当非法），这次**漏了一个路径**（把局部当全局）。
+⇒ **推广：断言「某注释/契约已不成立」时，必须确认它在**所有**路径上都失效，
+而不是找到一个失效的路径就够了。**
+
+### 51.3 ⚠️ agent 主动登记的**待裁决项**（未越界，判断正确）
+
+**`entities.go:271-275` 的「S1 invariant: one set, two names」是否已过期？**
+⚠️ 该不变量**对 PS 驱动路径是假的**（`DeriveV2FromPS` 按 mode 门控拆分），
+**对基线路径仍为真** ⇒ 它是**「随输入形态而变」的不变量，不是恒真的**。
+⇒ **代码语义决策**，⛔ 不在「只改注释」范围，未动。
+
+### 51.4 ✅ 一处**有意未改**（「仍成立的表述保留」）
+
+`internal/conformance/runner.go:775` 也含 "consumes no PS"，但它说的是
+**v2 的 L1 `views:` 段为空**（由 `compile.go:289-291` 支持）⇒ **该断言仍为真**，未动。
+
+⚠️ ⇒ **这是「不要用关键词匹配批量清理注释」的正确示范**：
+缺陷 2 与 `:775` **都含 "consumes no PS"，但只有前者失效**
+⇒ 按关键词批量替换会**把仍为真的表述一起改错**。
+
+### 51.5 📋 待裁决清单（§50.5 的更新）
+
+| # | 事项 | 性质 | 优先级 |
+|---|---|---|---|
+| 1 | **`entities.go:271-275` 的「one set, two names」不变量** | 🔴 代码语义决策（随输入形态而变，非恒真） | **高**（会误导人认为 `GetKeys≡ListKeys` 恒成立） |
+| 2 | **决策点②**：`mode` **来源端**缺失 | 🔴 架构裁决（`mode` 挂 CapIR/PageCap 还是只挂 PS 视图） | **阻塞中** |
+| 3 | `--level 2` /聚合裸跑 conformance 未覆盖 | 低（本批只改注释，行为零变更） | 低 |
+
+⚠️ **第 1 项依赖第 2 项**：若② 决定让 `mode` 挂页面，
+则「一个视图集合同时服务两种键集」的前提会改变
+⇒ **第 1 项应等② 裁决后一起处理**，⛔ **不要先改 `entities.go` 的不变量**（可能白改）。
