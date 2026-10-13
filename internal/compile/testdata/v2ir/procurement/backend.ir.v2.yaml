@@ -165,6 +165,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Product
       label: 物料
       table: products
@@ -292,6 +295,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: PurchaseOrder
       label: 采购订单
       table: purchase_orders
@@ -464,6 +470,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - order_number
     - name: PurchaseOrderLine
       label: 采购明细
       table: purchase_order_lines

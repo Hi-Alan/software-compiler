@@ -73,6 +73,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Contact
       label: 联系人
       table: contacts
@@ -146,6 +149,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Product
       label: 商品
       table: products
@@ -215,6 +221,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Quote
       label: 报价单
       table: quotes
@@ -303,6 +312,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - quote_number
     - name: QuoteLine
       label: 报价明细
       table: quote_lines
@@ -403,6 +415,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - qty
     - name: SalesOrder
       label: 销售订单
       table: sales_orders
@@ -505,6 +520,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - order_number
     - name: OrderLine
       label: 订单明细
       table: order_lines
@@ -605,6 +623,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - qty
 endpoints:
     - resource: Customer
       style: rest_resource

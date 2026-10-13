@@ -97,6 +97,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - title
 endpoints:
     - resource: ProcurementOrder
       style: rest_resource

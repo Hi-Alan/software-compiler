@@ -68,6 +68,20 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Tree = l.tree(ec)
 	}
 
+	// The keyword-search index, mirroring the v1 table builder
+	// (internal/pass lower.go buildTable): one secondary index on the list
+	// page's *singular* search column — v1 indexes `page.Search`, never the
+	// plural `page.SearchFields`. The column is dropped when it is cropped
+	// from every response, exactly as the endpoint's Search is filtered, and
+	// no index is emitted when the entity declares no list search field.
+	// The v1 builder emits an unnamed, non-unique index; tir2.Index carries
+	// those same facts (no Name/Unique today — the v1 lowering sets neither).
+	if search, _ := listSearch(ec); search != "" && !authz.Cropped[search] {
+		if f := l.field(in, search); f != nil {
+			out.Indexes = append(out.Indexes, tir2.Index{Columns: []string{columnFor(f)}})
+		}
+	}
+
 	shape, err := l.readShape(ec, in, trimmed, authz, l.dp[ec.Entity])
 	if err != nil {
 		return tir2.Entity{}, err

@@ -73,6 +73,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Contact
       label: 联系人
       table: contacts
@@ -146,6 +149,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Visit
       label: 拜访
       table: visits
@@ -223,6 +229,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - status
 endpoints:
     - resource: Customer
       style: rest_resource

@@ -94,6 +94,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
       soft_delete: true
       deleted_at_column: deleted_at
     - name: Linkman
@@ -180,6 +183,9 @@ entities:
         auth_trimmed:
             - email
             - phone
+      indexes:
+        - columns:
+            - name
     - name: ProductCategory
       label: 产品分类
       table: product_categories
@@ -274,6 +280,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
       tree:
         root_mode: forest
         parent_field: parent
@@ -389,6 +398,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - sku
     - name: Lead
       label: 销售线索
       table: leads
@@ -513,6 +525,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - company
     - name: Quotation
       label: 报价单
       table: quotations
@@ -613,6 +628,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - quote_no
     - name: QuotationLine
       label: 报价明细
       table: quotation_lines
@@ -842,6 +860,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - order_no
     - name: OrderLine
       label: 订单明细
       table: order_lines
@@ -1050,6 +1071,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - state
     - name: Receipt
       label: 收款单
       table: receipts
@@ -1156,6 +1180,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - method
 endpoints:
     - resource: Partner
       style: rest_resource

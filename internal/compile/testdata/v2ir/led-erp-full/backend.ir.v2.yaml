@@ -62,6 +62,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - code
     - name: Partner
       label: 经销商
       table: partners
@@ -171,6 +174,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Linkman
       label: 联系人
       table: linkmans
@@ -281,6 +287,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: ProductCategory
       label: 产品分类
       table: product_categories
@@ -356,6 +365,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
     - name: Product
       label: 产品
       table: products
@@ -458,6 +470,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - sku
     - name: Quotation
       label: 报价单
       table: quotations
@@ -563,6 +578,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - quote_no
     - name: QuotationLine
       label: 报价行
       table: quotation_lines
@@ -824,6 +842,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - order_no
     - name: OrderLine
       label: 订货行
       table: order_lines
@@ -1096,6 +1117,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - delivery_no
     - name: DeliveryOrderLine
       label: 发货行
       table: delivery_order_lines
@@ -1344,6 +1368,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - receipt_no
     - name: PartnerBalance
       label: 经销商余额
       table: partner_balances

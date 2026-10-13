@@ -67,6 +67,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - code
     - name: Customer
       label: 客户
       table: customers
@@ -125,6 +128,9 @@ entities:
             - name: updated_at
               column: updated_at
               type: timestamp
+      indexes:
+        - columns:
+            - name
 endpoints:
     - resource: Order
       style: rest_resource
