@@ -262,3 +262,31 @@ sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DIST
 **(3) 裁决登记**：owner 裁决 **N2 = 给 BIR 引入 temporal 类型（date/datetime）** ⇒ 先纯取证（`r27-temporal-scope`，五问含
 **v1 等价性**：若 v1 支持日期字段而 v2 不支持，则是**回归、属补齐而非新增**，代价与结论完全不同）。
 ⏳ 仍待裁：**N3**（是否拆分 params 的窗口参数与值参数）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略。
+## 18. 🔴 派发前的「文件域边界」必须实证，不得采信报告的形态建议
+
+实测（R27 派发 T-A）：报告 §7 建议 draft 批同改 `spec/02-kernel.md:85` + G14 + level-2-profile。lead 用 `git log` 实证**本仓既有范式**：
+`9170afb`（**draft**：RFC 文件 + `docs/rfcs/README.md` + 报告，**不含 `spec/`/`schemas/`**）
+→ `df10091`（**accept**：RFC 状态 + README + 跨 RFC 更正，**仍不含**）
+→ `63731f8`（**实现批**：**`spec/02-kernel.md` + `schemas/*.yaml` 同批** + 报告）。
+⇒ **`spec/` 正文与 `schemas/` 属实现批，不进 draft 批**。照报告派发会把 `spec/` 正文**提前于 accept 落库**且与实现批冲突。
+
+⇒ **纪律**：**派发前必须回答「这批的文件域边界是本仓既有范式，还是我的推测」**；答不出 ⇒ 先 `git log -- <path>` / `git show --stat` 实证。
+   （与 §3.9「形态规定须能回答『谁读它』」**同源但对象不同**：前者管**新建物谁消费**，本条管**已有物的改动归哪一波**。）
+⇒ 推论：当某批**不**改某文件时，该批的产物必须**内联「逐字 before/after 文本」**，供后续批照抄（T-A 的 Spec impact 节）。
+
+## 19. ⚠️ 未跟踪文件有**第三态**：安装残留 ⇒ 不提交、不删除
+
+实测：`?? .workbuddy/skills/scc-lowcost-regress.zip`（8009 B，早于本批）经查为 `.workbuddy/skills/scc-lowcost-regress/`
+的**打包副本**（3 条目：SKILL.md / references/golden-conformance.md / scripts/regress.sh）⇒ 定性 **安装残留**。
+⇒ §17 的「逐个定性」有三态而非两态：**采纳 / 删除 / 安装残留（不提交不删除）**。⛔ 不得因「看着没问题就一起提交」，也⛔ 不得擅自删除。
+
+## 20. ⚠️ zsh 下 glob 无匹配会**打断 `&&` 链**（与「grep 无匹配返 1」同族）
+
+实测：`ls docs/rfcs/RFC-0023* 2>&1 | head -3 && echo ...` 在 zsh 报 `no matches found` ⇒ exit 1 ⇒ **后续 `&&` 段全部不执行**，
+导致「git status 一行没打印」这种**看起来像工具坏了**的假象。⇒ 同类守卫一律用 `;` 分隔或 `if cmd; then … else … fi`，**别用 `&&`**。
+
+## 21. 幂等提交的次序：`git add` 精确路径 → 核对暂存列 → `git commit -m … -- <paths>`
+
+实测（r26-fix-col 代提）：`git commit -- <paths>` 对**未跟踪**新文件不生效（需先 `git add`）。
+⇒ 正确次序：① `git add <逐条精确路径>`（含新文件）② `git diff --cached --name-only` 核对**恰好**是本批清单 ③ `git commit -m "…" -- <paths>`。
+  ③ 的 pathspec 是**防并行 agent 预暂存文件被带走**的第二道闸。
