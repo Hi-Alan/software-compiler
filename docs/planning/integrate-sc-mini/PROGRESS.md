@@ -3232,3 +3232,100 @@ Index 表下方加一段 blockquote，四条事实**逐条亲验**：
 | **O1b** | **系统锚点**（`created_at`/`updated_at`）无 BIR 声明类型 ⇒ O1 裁决在此**无定义** | 🔴 **新登记，待裁**（见 §42.3） |
 | **T-F** | `duration` / `link_days` / `per` / `compare`（owner 裁「另批」） | ⏳ **待 `T-G` 收口后派**（与 `T-G` 同改 `analytics.x6` 语料 ⇒ **不可并行**） |
 | **O2** | `reporting.x6` 缺时态正例（T-E 只报告） | ⏳ 留待 reporting 批次 |
+
+
+---
+
+## 43. ✅ `T-G` / `T-H` 收口 · **T-G 推翻 lead 前提（第 4 次）** · 决定性 A/B 实验
+
+> 两批均**未 `git add`/`commit`**（按派发要求），由 lead 代提。以下**全部**是 lead 亲跑/亲读的复现结果（§3 纪律）。
+
+### 43.1 `T-H`（window 参数 layout 按 BIR 类型）—— lead 独立复核 8 项
+
+| # | 检查 | lead 的做法 | 结果 |
+|---|---|---|---|
+| 1 | diff 审读 | 逐行读 `internal/analytics/compile.go` / `sqlgen.go` | ✅ `dateFieldKind` 精确镜像 `validateDateField` 的系统锚点边界（`anchor=="" \|\| pattern.IsSystemDateField ⇒ ""`）；`compileRequire` 改用 **require 自己的**实体视图取字段（锚点在 require 的表上）—— 两处判断都对 |
+| 2 | 隔离测试 | `go test -count=1 ./internal/analytics/...` | ✅ 绿 |
+| 3 | 四条断言 | `go test -v -run TestWindowLayoutFollowsAnchorType` | ✅ `date`→`date`/`2006-01-02`；`datetime`→`datetime`/`2006-01-02 15:04:05`；**系统锚点→仍 `date`**（O1b 边界守住）；**`require` 第二调用点**→`datetime` |
+| 4 | **注入实验（lead 亲做）** | 把 `kind := anchorKind` 注入成 `kind := "date"` | ✅ **FAIL**，且日志显示**只有** datetime / require-datetime 两例翻成 `date`、date/system 两例仍绿 ⇒ 断言**确具区分力**。sha256 `82ae434f…6e28` 注入前==还原后；还原后回绿 |
+| 5 | golden 零改动 | `git status --short -- conformance/extensions/analytics.x6/expected/` | ✅ 空 |
+| 6 | **契约面（用 lead 自己的二进制）** | `scc analytics …/input -o … --backend laravel --subject finance` 重生成**全部**产出并逐字节比对 | ✅ **14/14 IDENTICAL**（`analytics.json`、`catalog.json`、12 个 SQL） |
+| 7 | 未扩键 | **lead 自己写的**递归键路径脚本 + 泄漏检索 | ✅ `42 == 42`、`equal: True`、双向差集皆空；`DateFieldKind` 在**全部产物**中不存在；两处 struct 字段均标 `json:"-" yaml:"-"` |
+| 8 | O1b 影响面清单 | 逐个验路径存在性 + 独立清点系统锚点 | ✅ T-H 列的 3 个文件**全部存在**；系统锚点 query **5/6**（独立数出） |
+
+⚠️ **lead 派发文字一处不准**（归因 lead，⛔ 不记成 agent 偏差）：我在 prompt 里引的「sc-mini 权威 golden
+`examples/agent-analytics/golden/analytics.json`」位于 **sc-mini 仓库**（`/Users/edo/Projects/sc-mini/…`），**不在本工作树**；
+本仓自己的 golden 是 `conformance/extensions/analytics.x6/expected/analytics.json`。T-H 主动指出并用了正确的比对对象。
+
+### 43.2 🔴 `T-G` **推翻了 lead 的前提**（本项目第 4 次「agent 更正 lead」，且这次推翻的是**机制**）
+
+**我派发时写的前提**：在 `runNegativePatchCase`（`internal/conformance/negativepatch.go`）里接上 `absent_codes` 即可。
+**T-G 的反证**：`analytics.x6` 的负例**不走** `runNegativePatchCase`，而由**独立 runner** `RunAnalyticsNegativeCases`
+（`internal/conformance/analytics.go:43`）执行，它**只查 `expectCodes`、从不读 `absentCodes`** ⇒ **只接共享 runner 会让断言静默失效。**
+T-G 因此把新断言抽成 helper `assertDiagnosticCodesAbsent`，**同时接到两个 runner**。
+
+**lead 的独立验证（不止采信报告）**：
+
+| 验证 | 我的做法 | 结果 |
+|---|---|---|
+| 结构 | `grep -rn RunNegativePatchCases` + 读 `negativepatch.go:865-883` | ✅ 共享 runner 是 `RunNegativePatchCases`（`:872`）；其调用点 `actions.go:53` 与 `runner.go:623/638/665/801`；**`analytics.go:17-63` 自带注释「Why it is separate from RunNegativePatchCases」** ⇒ T-G 的机制描述成立 |
+| 语料面 | `ls conformance/extensions/` | ✅ **只有 6 个目录**（actions/analytics/presentation/reporting/service/wire）；**`targets.x6` 不是目录**，是 Go 内注册的扩展（`runner.go:104` 白名单 + `:230` 派发到 `targetlayer.go`）⇒ T-G 的「扩展计数 6」成立，我 §42.1 的「`conformance/extensions/` 下逐个扩展目录（7 个）」**措辞不准，此处更正** |
+| 改动面 | `git diff -- conformance/extensions/analytics.x6/manifest.yaml` | ✅ **精确只加 2 行**：`neg.pres-045-bucket-no-window` 与 `neg.pres-046-compare-bucket` 各 `absent_codes: [PRES-044]`；`pres-044-bad-bucket` **未动**（与派发一致） |
+| 零 schema 变化 | `grep -n "AbsentCodes" negativepatch.go` + 查 diff 是否新增该字段 | ✅ `entry.AbsentCodes` **本批前已存在**（`:53`）；diff 里**只有接线** `absentCodes: entry.AbsentCodes` ⇒ 「零 schema 变化」成立 |
+| 单测含判别用例 | 读 `negativepatch_test.go` 新测试 | ✅ 5 个用例含 **`warning severity is not counted as present`** ⇒ 恰好钉住「为何用 `hasDiagnosticCode` 而非 `hasDiagnostic`」这个易错点 |
+
+### 43.3 🔴 **lead 自己设计的决定性 A/B 实验（(d)，T-G 未做）**
+
+T-G 的实验 (a)(b)(c) 只证明「断言会变红 / 会回绿 / 不假阳性」，**不证明「`analytics.go` 那条接线是生效点」**（若共享 runner 其实也管用，结论会不同）。
+⇒ 我做了受控对照，**同一份 co-fire 注入**，只切换 `analytics.go` 的接线：
+
+| 组 | `analytics.go` 接线 | manifest 注入 | 结果 |
+|---|---|---|---|
+| A（= 实验 (a)） | ✅ 接上 | 恢复 co-fire（删 `field → visited_on`） | 🔴 **`CONF-001 analytics.x6.negative_patch.neg.pres-045-bucket-no-window: case neg.pres-045-bucket-no-window: expected no PRES-044, got PRES-045, PRES-044`** |
+| B（= 我的 (d)） | ⛔ 摘掉（`_ = tc.absentCodes`） | **同一**注入 | ✅ **111 passed / 0 skipped**（断言失效） |
+
+⇒ **结论：`analytics.go` 才是生效点；只接共享 runner 确实会让新断言静默失效。** T-G 的更正**由受控 A/B 证实**，⛔ 不是采纳其自述。
+两个文件均按 sha256 精确还原（`analytics.go` = `c7579f59…a47b`，`manifest` = `96f075bb…413d`），还原后 **111/0**。
+
+**其余三个实验（lead 逐字复现，与 T-G 报告一致）**：
+- (a) 红：`…expected no PRES-044, got PRES-045, PRES-044`（与 T-G 逐字相同）
+- (b) 还原：sha256 `96f075bb098ffd33ebc183ce512a45259a8447775a0a3406a90df43955b5413d` 与改前一致 ⇒ 回绿 **111/0**
+- (c) 注入不存在的码 `absent_codes: [PRES-999]` ⇒ **保持 111/0**（无反假阳性）
+
+### 43.4 全量口径（lead 亲跑）
+
+| 口径 | 结果 |
+|---|---|
+| `go test -count=1 ./...`（含两批改动） | ✅ **20 个包 `ok`，0 FAIL**（含 `internal/conformance` 12.8s） |
+| 单跑 `conformance --extension analytics.x6` | ✅ **T0 111 / 0 skipped** |
+| 裸跑 `conformance` | ✅ **T0 50 / 0 skipped** |
+| 向后兼容（5 个语料扩展逐个复跑） | ✅ `presentation 77` · `wire 51` · `reporting 79` · `service 67`（**与改动前逐数一致**）；⚠️ `actions.x6` **见 §43.5** |
+| 契约面 | ✅ 14/14 产出逐字节等于 golden（§43.1 #6） |
+
+⚠️ **一致基线快照仍未取全**（§42.1 的承诺）：`actions.x6` 与 `targets.x6` 未在本提交上重测，**六扩展聚合亦未重测**
+⇒ 待 §43.5 的 `actions.x6` 完成后补齐，⛔ 不得先用 §42.1 的旧值代替。
+
+### 43.5 ⚠️ 环境缺陷：`actions.x6` 在**前台**通道启动即死（如实报告）
+
+实测：`scc conformance --extension actions.x6` 在**前台**执行 ⇒ **输出为空 + exit=137（SIGTERM）**；
+加 `--level 1` 同样 137；而**后台通道**下它**正常运行**（日志持续增长）。
+⇒ **不是本批代码问题**（同一二进制、同一命令，仅执行通道不同），属 memory §7 已登记的本机 SIGTERM 现象。
+⇒ 处置：改用后台通道复跑，结果记入 §44。⛔ **在此之前不得声称 `actions.x6` 已验非回归**（它走共享 runner，`actions.go:53`）。
+📌 **纪律（新增）**：**前台 137 + 空输出**这类「启动即死」现象，应先用**换执行通道**（后台 / 分片）区分「本机 SIGTERM」与「代码崩溃」，
+⛔ 不要把 137 直接当成被测物的失败。
+
+### 43.6 未达成项（如实登记，⛔ 不得写成已保护）
+
+| # | 项 | 说明 |
+|---|---|---|
+| **N12** | `neg.pres-044-bad-bucket` 的「**恰好一条** PRES-044」仍无保护 | `absent_codes` 无法表达**计数**（该 case 自身就 expect `PRES-044`：实测 `status` 时发 2 条、`visited_on` 时发 1 条）。需**计数型**断言（如 `exactly_codes`）。⇒ **待裁** |
+| — | 共享 runner 的新路径**当前无语料经过** | 其它 5 个语料扩展的 manifest **未声明** `absent_codes` ⇒ 该路径仅由单测覆盖（T-G 已如实登记） |
+| — | `actions.x6` / `targets.x6` 本提交上的非回归 | 见 §43.5（`actions.x6`）/ §43.4 警告（`targets.x6`） |
+
+### 43.7 提交序列（本轮）
+
+| 提交 | 内容 |
+|---|---|
+| **`<C1>`** | `feat(conformance): T-G —— absent_codes 接到两个 negative runner（共享 + analytics 独立 runner）；pres-045/046 补 PRES-044 缺席断言` |
+| **`<C2>`** | `fix(analytics): T-H —— window 参数 kind/layout 按锚点 BIR 类型取（接上不可达的 datetime 分支）；系统锚点保持 date（O1b）` |
+| **`<C3>`** | `docs(planning): §43 两批收口 + T-G 推翻 lead 前提（决定性 A/B）+ actions.x6 前台 137 环境缺陷` + memory |
