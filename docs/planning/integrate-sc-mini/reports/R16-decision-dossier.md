@@ -411,6 +411,98 @@ Customer.get_keys:
 
 ---
 
+## §5 补充：lead §42.5「决策点①可能是伪选择」的实测核实
+
+> lead 在派发后提出三条事实（PROGRESS §42.5），要求我**优先核实并授权推翻**。
+> 核实环境：隔离副本 `/tmp/r16-verify`，SHA `69d0823`（含本报告的提交）。
+> **核实后已清理该副本。**
+
+### 5.1 三条事实的核实结论
+
+| # | lead 的事实 | 结论 | 依据 |
+|---|---|---|---|
+| 1 | `crud.go:118-138` 生成两个 `Kind:"form"` 页面 | ✅ **成立** | 见 §1.4，crm 实测产物证实 `/customers/create` + `/customers/:id/edit` |
+| 2 | PS 侧每实体只有 1 个 form 视图、零 mode 声明 | ⚠️ **部分成立** | 「每实体 1 个视图」成立；但「全仓仅此 2 处」**不成立**——form 视图实为 **11 处 / 7 个文件**（见 §1.5） |
+| 3 | `findView` 按 `(entity, kind)` 匹配、忽略 `path` | ✅ **成立，且比 lead 说的更严重** | 见 §5.2 实测 |
+
+### 5.2 ⭐ 事实③的实测：比「共用一个 View」更糟
+
+**代码依据**（`internal/presentation/spec.go:472-479`，已读原文）：
+
+```go
+func findView(spec *Spec, entity, kind string) *View {
+	for i := range spec.Views {
+		if spec.Views[i].Entity == entity && spec.Views[i].Kind == kind {
+			return &spec.Views[i]     // ← 返回第一个匹配；path 不在签名里
+		}
+	}
+	return nil
+}
+```
+
+**实测**（在隔离副本里直接调用 `findView`）：
+
+```
+输入：两个并存视图
+  customer.form.create (mode=create)
+  customer.form.edit   (mode=edit)
+输出：TWO-VIEWS: findView returned id="customer.form.create" mode="create"
+
+输入：单个视图
+  customer.form.default
+输出：ONE-VIEW: findView returned id="customer.form.default"
+```
+
+⇒ **即使 PS 同时声明了 create 与 edit 两个 form 视图，`findView` 只返回文件里第一个，
+另一个被静默丢弃**（无诊断、无告警）。lead 说的「两页共用同一 View」成立；
+**我实测到的更强结论是：第二个视图根本不可达。**
+
+**根因比 lead 描述的更硬**：`prespec.View` **连 `Path` 字段都没有**（实测结构体只有
+`ID/Entity/Kind/Mode/Groups/Fields/Columns/Blocks/Includes`）。
+⇒ **按页���区分 create/edit 在当前 schema 下不是「没实现」，是「无法表达」。**
+
+### 5.3 ⚠️ 一处必须修正 lead 推论的实测结果
+
+lead 推论「缺省取 create 或 edit 都必然对其中一页是错的」。**我实测发现这条推论在
+「页面投影」路径上成立，但在「L2 读契约」路径上不成立**——两条路径消费 `ps.Views` 的方式不同：
+
+| 路径 | 怎么读视图 | 两个 form 视图并存时 |
+|---|---|---|
+| **L2 `GetKeys` 聚合**（`psdriven.go:116,203`：`for _, v := range ps.Views`） | **遍历全部视图** | 两个都参与并集 ⇒ 实测 `GetKeys` **与单视图完全相同** |
+| **页面投影**（`spec.go:394`，在 `Project` 内） | `findView` 取**第一个** | 只有第一个生效 ⇒ 第二个**静默不可达** |
+
+**端到端实测**：在 crm 的 PS 里插一个排在前面的 `customer.form.create`，然后编译——
+
+```
+Customer GetKeys（create 视图胜出）= [id, level, name, phone, created_at, updated_at]
+Customer GetKeys（对照，仅 default） = [id, level, name, phone, created_at, updated_at]   ← 相同
+CustomerForm.vue 字段（create 胜出）= form.level, form.name, form.phone
+CustomerForm.vue 字段（对照）      = form.level, form.name, form.phone                  ← 相同
+```
+
+⇒ **在这个输入上，加第二个视图对产物没有任何影响。** 所以：
+- lead 推论的**方向**成立且重要（表达力确实缺失、mode 层次确实选错了）；
+- 但「两个选项**都必然错**」这句**过强**：实测下**两个选项在树上都不产生错产物**
+  （原因见 §1.3：一个视图服务两页时，取 edit 在聚合意义上是对的）。
+
+### 5.4 修正后的 §0 结论
+
+**决策点①的三个选项仍推荐方案丙**，但**理由要换一条更硬的**：
+
+- 原理由（向后兼容、产物零改动）**依然成立**（§1.5 实测）；
+- **新增的决定性理由**：`prespec.View` 没有 `Path` 字段、`findView` 按 `(entity,kind)` 取第一个
+  ——**在 PS 能表达「per-page mode」之前，缺省值无论取什么都不可能对两页同时正确**。
+  方案丙的价值是：**它把「必须显式声明」变成强制的，从而把这个未解决的表达力缺口
+  从「静默」变成「显式」**——每处 form 声明都必须写明作者的意图，
+  而这个意图与该视图实际服务的两个页面之间的落差，会成为 owner 可见的事实，
+  而不是被一个默认值悄悄抹平。
+
+⇒ **建议 owner 把决策点①的表述从「缺省取什么」改成「PS 何时能区分 create/edit 两页」**，
+并把 `prespec.View` 加 `Path`/`mode` 改为 per-page 作为**更根本的修复方向**——
+本次取证只能证明这个缺口存在，**无法在不写代码的前提下估出修复成本**（§4）。
+
+---
+
 ## §3 复算命令
 
 ### 3.1 重建隔离环境
@@ -478,6 +570,31 @@ go run ./cmd/scc conformance --extension presentation.x6
 ```bash
 cd /Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
 git worktree remove /tmp/r16-dossier --force
+```
+
+### 3.6 复现 §5 的 `findView` 实测
+
+```bash
+git worktree add --detach /tmp/r16-verify 69d0823
+cd /tmp/r16-verify
+# 在 internal/presentation/ 下放一个临时测试，直接调用 findView（该函数未导出）
+# 用两个并存视图 + 一个单视图各调一次，打印返回的 id/mode
+# 实测输出：
+#   TWO-VIEWS: findView returned id="customer.form.create" mode="create"
+#   ONE-VIEW:  findView returned id="customer.form.default"
+# ⇒ 第二个视图被静默丢弃（无诊断）
+```
+
+端到端复现（§5.3）：
+
+```bash
+# 在 examples/crm/presentation.yaml 里，把一个 mode:create 的 customer.form.create
+# 视图插到 customer.form.default 之前，然后：
+go run ./cmd/scc compile -o /tmp/out examples/crm
+awk '/entity: Customer/,0' /tmp/out/ir/data.projection.yaml | grep -m1 -A 8 get_keys
+# ⇒ 与不插入时完全相同：[id, level, name, phone, created_at, updated_at]
+grep -o 'form\.[a-z]*' /tmp/out/frontend/src/views/CustomerForm.vue | sort -u
+# ⇒ 与不插入时完全相同：form.level, form.name, form.phone
 ```
 
 ---
