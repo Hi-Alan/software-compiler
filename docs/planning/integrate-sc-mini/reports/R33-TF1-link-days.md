@@ -379,3 +379,71 @@ fixture 产生通道：`results.json` 用既有的 `gen_results.py`（真实执�
 - 暂存前列经 `git diff --cached --name-status` 核对，**只有本批 11 个路径**；
   兄弟会话产物 `.workbuddy/skills/scc-lowcost-regress.zip` 保持 `??` 未纳入。
 - 未触碰 `reports/target-genericity-audit-*.md`（已在 `0779c3c` 由 lead 代提）。
+
+---
+
+## 10. 覆盖边界（owner 补要求 8）
+
+### 10.1 baseline 语料 `link_days` 计数 = 0（逐字证据）
+
+```
+$ git show HEAD:conformance/extensions/analytics.x6/input/analysis.yaml | grep -c 'link_days'
+0
+$ git show HEAD:conformance/extensions/analytics.x6/expected/analytics.json | grep -c 'link_days'
+0
+$ git show HEAD:internal/conformance/testdata/agui-e2e/results.json | grep -c 'link_days'
+0
+$ git grep -n 'link_days' HEAD -- '*.yaml' '*.json'
+HEAD:cmd/agui-emit/analytics.schema.json:142:        "link_days": {        ← 唯一命中，是 schema 声明，不是正例
+```
+
+⇒ **改前** `111` 不变是**预期**：被删的 `sqlgen.go:334-340` 拒绝分支在基线语料上**不可达**
+（没有任何查询声明 `link`），编译输出逐字节不变。`111` 与「实现全坏」在改前确实不可区分
+——这正是必须加语料正例的实质理由。
+
+**「link_days」的语义澄清（本报告的关键澄清）**：`link_days` 是**消费者 schema 的列属性名**
+（`cmd/agui-emit/analytics.schema.json:142`，`column` 的**可选**属性，`additionalProperties:false`
+只禁未声明属性），**不是** analysis 规格里声明 link 的键。analysis 规格声明 link 用的是
+`requires[].link.{kind,days}`（`internal/analytics/types.go:107,113-116`），本批新增语料里的
+`link: {kind: within_days_before_close, days: 30}` 即此。二者名字相近但**不同层**。
+本批 lowering 的产物是 **SQL 谓词**（WHERE 内 correlated EXISTS 的日期算术），**不新增列属性**，
+故 `link_days` 在改前改后**都仍是 0**（本仓编译器从未、本批也无需 emit 该属性）。
+
+### 10.2 本批覆盖边界
+
+| 路径 | 覆盖 | 载体 |
+|---|---|---|
+| link → sqlite 谓词 | ✅ 1 条 | 语料 golden `visits_linked_prior.sqlite.sql` |
+| link → mysql 谓词 | ✅ 1 条 | 语料 golden `visits_linked_prior.mysql.sql` |
+| link → manifest query 条目（from/to bound） | ✅ 1 条 | `expected/analytics.json` + `events_all.ndjson` |
+| 词汇缺条目 / 未知 dialect | ✅ 2 断言 | 单测 `TestLinkVocabularyFailsOnAnUndeclaredKindOrArm` |
+| 词汇缺臂 → 闸门变红 | ✅ | §5(ii)（删 mysql 臂 → `CONF-001`） |
+| 单测：双 dialect 逐字谓词 | ✅ | `TestRowRelativeLinkIsLoweredThroughTheVocabulary` |
+| link + `not` 组合（PRES-065） | ❌ 未覆盖正例 | 语言层拒绝，属负例（manifest 已有 `neg.pres-065-not-link`） |
+| 多个 require 混排（link + 非 link） | ❌ 未覆盖 | — |
+| outer 锚为 system `created_at`（`DateFieldKind==""`）的 link | ❌ 未覆盖 | 本语料 outer 是显式 `visited_on`（date） |
+| `gin.v2` / `laravel-cap.v2` 上的 link | ❌ 未覆盖（预期 fail-closed） | 见 §4.3 |
+
+即：**单测覆盖 2 项（行为 + 失败）· 语料覆盖 1 条查询（×2 dialect）· 其余路径未覆盖**，
+上表如实列出。
+
+---
+
+## 11. 补要求 9 的「停下上报」（`link_days` 不在 results.json）
+
+owner 补要求 9 要求「`results.json` 的 `link_days` 字段必须来自重生成通道，若重生成出来的值与
+预期不同 ⇒ 停下上报」。实测**停下上报**：
+
+- `results.json` 结构是「查询 id → 结果行数组」，行内键是 **SQL 结果列名**。本批新查询的结果列只有
+  `visit_count`；重生成实测 `visits_linked_prior = [{"visit_count": 5}]`（见 §7），**无 `link_days` 键**。
+- `link_days` 是**列对象属性**（schema `column.link_days`），不是结果列名 ⇒ **结构上不可能出现在 `results.json`**。
+- 本仓编译器 Go 侧 `link_days` 出现 **0 处**（`git grep -n link_days HEAD` 除 schema 与 docs 外无命中）；
+  `cmd/agui-emit/main.go` 的 `column` struct 只读 `name/role/agg/label`，不读 `link_days`。
+- 全仓**无 JSON Schema 校验器**（无 `jsonschema` 依赖、无加载 `analytics.schema.json` 的 Go 代码）；
+  `agui_e2e_test.go` 仅在**注释**里引用该 schema（:31/:446/:470），实测 hand-port 的只有
+  `role ∈ {dim,measure}` 与 `from.bound` 两规则。
+
+⇒ 预期值（`link_days: 30`）与重生成产物（无该字段）不一致，按 owner 指令**停下上报**，
+不手填。若 owner 的真实意图是「把 link 日跨 surface 到 manifest 的列对象」（新增 `SQLColumn.link_days`
++ `columnsOf` 接线 + 编译 IR 传递），那是一项**超出本批「lowering」范围的新能力**，本报告不擅自实施，
+待 owner 裁决。
