@@ -1896,7 +1896,7 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 | `SC/cmd/agui-emit/main.go` | ✅ 存在，**5964 B** |
 | `SC/examples/agent-analytics/acceptance/*.yaml` | ✅ **恰 24 个**（`wc -l` 亲数） |
 | v2 `migration.php.jet:18` | ✅ 只有列数组、**无索引名** |
-| 🔴 **新增**：v2 是否缺 `unique` 分支 | ✅ **确认也缺** —— v1 `:15-19` 有 `unique`/`index` 两分支，v2 `:17-19` **只有 index**（比原登记多一项缺口） |
+| ~~🔴 **新增**：v2 是否缺 `unique` 分支~~ | 🔴 **该项已被 `r25-migidx` 推翻 + `lead` 亲验，见 §25.8.3**。原写法「v1 `:15-19` 有 `unique`/`index` 两分支，v2 只有 index ⇒ 比原登记多一项缺口」**是错的**：v1 的 unique/命名分支**也是死分支**（v1 lowering 从不设 `tir.Index.Unique`/`Name`）。⇒ **模板文本差异 ≠ 功能缺口** |
 
 ### 25.4 重派（三批，文件域互不重叠）
 
@@ -1991,6 +1991,103 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 
 `r25-agui` 报「`analytics.x6` conformance FAIL 是**他人在途**所致」⇒ ✅ **判断正确**：`git status` 显示 `internal/lower/fields.go` + **10 个 v2ir golden** 正被 `r25-migidx` 修改（属其正常取证后改动）。**不记到 `r25-agui` 批**。
 ⚠️ 但这**带来一个核实义务**：`r25-migidx` 的产物变化含 **10 个 `backend.ir.v2.yaml`**，收口时须**逐条归因**，⛔ 不得整体接受。
+
+---
+
+## 26. ✅ R25 收口（2026-10-13 01:5x）：三批全部交付并代提；**lead 的两条登记被 agent 推翻**
+
+### 26.1 交付与提交（lead 逐项复核后分三批代提）
+
+| commit | 批次 | 内容 | 规模 |
+|---|---|---|---|
+| **`ceed555`** | `r25-migidx` | `internal/lower/fields.go`(+14) + 11 个 golden（10 v2ir + 1 ps-narrow）+ 报告 | 12 files, +412 |
+| **`d09de03`** | `r25-neg` | `analytics.x6/manifest.yaml`(+292，**纯新增 21 条 `negative_patch`**) + 报告 | 2 files, +597 |
+| **`eec591b`** | `r25-agui` | `cmd/agui-emit/**`(8 文件) + 报告 | 9 files, +1466 |
+
+⚠️ **报告文件是未跟踪态** ⇒ `git commit -- <path>` 报 `pathspec did not match`，**必须先 `git add`**（本轮 lead 踩过一次，记入工具陷阱）。
+
+### 26.2 ✅ lead 独立复核（**全部为亲跑，非转述**）
+
+| # | 复核项 | 结果 |
+|---|---|---|
+| 1 | **迁移索引等价（最强证据）** | lead 亲编译 `examples/crm` 的 v1 vs v2（laravel），`diff -rq` 迁移目录 ⇒ **SAME**；两侧索引行同为 `index(['name'])`×2 + `index(['status'])` |
+| 2 | `r25-neg` 的 T0 数字 | lead 亲 build 二进制 + **单跑 `--extension analytics.x6`（不带 `--level`）** ⇒ **T0 109 passed, 0 skipped** —— 与 agent 自报**逐数一致**（基线 88 + 21） |
+| 3 | `r25-agui` 验收硬项 | `go list -deps ./cmd/agui-emit \| grep -cE '^github\.com/Alan/SoftwareCompiler/internal/'` ⇒ **0**；直接 import 仅 6 项全 stdlib |
+| 4 | **叠加态**（三批改动首次合并）关键包测试 | `go test ./cmd/... ./internal/lower/... ./internal/conformance/... ./internal/compile/... ./internal/analytics/...` ⇒ **全 ok**（含 `cmd/agui-emit` 3.09s） |
+| 5 | 裸聚合 conformance | T0 **50** passed —— 与既有基线一致 ⇒ **新增 21 条负例只进 `analytics.x6` 口径，未污染其它口径** |
+| 6 | 改动性质 | `manifest.yaml` **+292/−0**、`fields.go` **+14/−0**、golden 全为插入 ⇒ **无删除行**，未破坏既有 26 条负例 |
+| 7 | 工作区对账 | 提交后仅剩 `.workbuddy/skills/scc-lowcost-regress.zip`（已定性：分发包不入库）⇒ **无未定性文件** |
+
+### 26.3 🔴 lead 的两条登记被 agent 推翻（均成立，已就地修正）
+
+| # | lead 原登记 | agent 推翻结论 + lead 亲验 | 性质 |
+|---|---|---|---|
+| 1 | §25.3「v2 **连 unique 分支也没有** ⇒ 比原登记多一项缺口」 | ❌ **错**。v1 `pass/lower.go:361` = `tir.Index{Columns: [...]}` —— **只设 Columns，从不设 `Unique`/`Name`**；v1 真实产物 `output/` 也确认**无命名索引、无 unique**（`baselines/*handwritten*` 里的 `$table->unique` 是**手写 baseline**，不是编译器产物）⇒ **v1 的 unique/命名分支是死分支** | **模板文本差异 ≠ 功能缺口** |
+| 2 | §24.1「v2 模板**只有列数组、无名**」 | ⚠️ **表述失准**。真缺口深一层：**`tir2.Entity.Indexes` 全仓 Go 代码从无生产者**（`internal/lower/fields.go:81` 是本次**新增**的唯一生产者）⇒ v2 迁移**一行索引都不输出**，不是「输出但丢名字」 | **从模板文本推断的缺口 ≠ 数据层缺口** |
+| 3 | lead 在给 `r25-agui` 的信里写「`bound` 由 emitter **自算**」 | ❌ **错**。`main.go:178` 实为 `if v, ok := p["bound"]; ok { item["bound"] = compactBound(v) }` ⇒ **从 JSON 读**，`compactBound` 只做规范化。lead 当时只 grep 到 `:179` 的赋值行、漏看 `:178` 的条件行 | **「采到了 ≠ 采对了」第 N 次** |
+
+⇒ **共性**：三条**全部**是 lead **用单一手段/局部文本**下结论。⚠️ 其中 #1 被 lead 写进了 §25.3 与派发 prompt，agent 仍**正确查证并否证**（合格范式：推翻 + 反证 + 更强结论）。
+
+### 26.4 🔴 `r25-agui` 取证的结论：需 **owner 裁决**（新缺口升级）
+
+`analytics.json` 在本仓产出与 emitter 消费之间**同名不同形**，且**不可适配**必须改一端：
+
+| 层 | 缺什么 | 决定性证据（agent 实测，lead 已复核 `main.go:178` 与 `sqlgen.go:357`） |
+|---|---|---|
+| **表 1** 命名/结构差异 | `dim` vs `dimension`、顶层 `queries` 层、`SQLParam` 结构 | 可由 **emitter 单方适配** |
+| **表 2** 🔴 **语义缺失** | 报告 §6 表：本仓 `params[]` = `{name,kind,window,value?}`；sc-mini = `{name,kind,layout,bound{anchor,years?,months?,days?}}` ⇒ **无 `layout`、无 `bound`**。<br>✅ **lead 亲验其中一半**：`internal/analytics/sqlgen.go:355-362` 的 `windowPredicates` 把逐边信息**只写进 SQL**（`col >= from AND col < to`），注释**逐字**写明「What the manifest records is **WHICH window** the bound is」⇒ **`bound` 确只有「哪个窗口」粒度、无逐边 `from`/`to`**。<br>⚠️ **`layout` 的「零产出」仅由报告 §6 表支撑，lead 未独立取证** —— 待裁前如需强证据须补 | ⛔ **不可由 emitter 适配** —— 本仓 `analytics.json` 不含该语义 |
+| **表 3** 本仓有而 emitter 不用 | `spec_version/subject/dialects/catalog/rejected` | 不影响裁决 |
+
+🔴 **实测后果**：把本仓 manifest 喂给 emitter ⇒ **exit 0 且静默降级**（缺的 key 跳过、`dimension` 不匹配 ⇒ 降级为原样输出）—— **又一处 fail-open 缝**，且**不报错**（与本项目最贵的失败形态同族）。
+
+**三条候选（需 owner 选一）**：
+- **(a) 改本仓产出**：`sqlgen.go` 补 `layout` + 逐边 `bound`（`SQLParam` 加结构字段，`windowPredicates` 把逐边信息写进 param）⇒ 改的是**分析轨产出契约**；
+- **(b) 改写 emitter**：语义变更（需批准），且**做不到 100% 等价** —— 逐边 bound 与 layout**在本仓产出里不存在**，只能降级；
+- **(c) 加适配器**：新增一层，仍**补不出**不存在的语义 ⇒ 无法绕过 (a)。
+
+⇒ **lead 判断**：**(a) 是唯一能真正对齐的路径**；但它是**产品契约变更**（决定 AG-UI 事件能否正确表达窗口参数），**⛔ 不由 lead 自裁**，已升级 owner（见 §26.6）。
+
+### 26.5 ⚠️ 本批**部分达成**项（如实登记，⛔ 不得记为「已保护」）
+
+| # | 项 | 状态 |
+|---|---|---|
+| 1 | 任务书目标 6 第三句「事件序列 golden 迁入 T0」 | 🟡 **只做到一半**：已做成 **Go golden 测试**（T0 同层、target 无关），**未挂到 `conformance/extensions/analytics.x6`**（该目录及 `internal/conformance/**` 在禁改域）⇒ 登记为**后续小批** |
+| 2 | `r25-migidx` 跨 target 副作用 | ⚠️ **已登记**：lowering 被 `laravel.v2`/`laravel-cap.v2`/`gin.v2` **共用** ⇒ cap v2 迁移也开始输出索引（agent 已验 `examples/crm --backend laravel-cap` 三表与 v1 cap **SAME**）；**gin v2 无 golden ⇒ 无 golden 变化、亦无闸门** ⇒ 须在报告中留痕 |
+| 3 | 🔴 **3 条 K 的真实身份**（报告 §1/§5#1 原文，lead 已核） | 🟡 `pres-040-bad-order` → **PRES-040**（码已 `StatusReserved`，本仓**无 raiser**；要接活须在 `internal/analytics` 落地 order/limit 校验 ⇒ **本批禁区**）；`pres-wire-001-sensitive` + `pres-wire-001-write-only` → **WIRE-014**（`StatusReserved`；S7a-1 把授权拒绝做成**结构化 `Rejection`** 而非诊断码）<br>⚠️ **与 §24.4「WIRE-014 翻 Active 未派」直接联动** —— `codes.go:297-303` 明写「S7a-2 把它翻 Active」，**是 owner 裁决的语义变更** ⇒ 3 条 K **不是本批能解**，随 WIRE-014 一并待裁。✅ **无静默**（未加条目，xfail 提示可见） |
+| 4 | 🔴 **21 条 N 中的 5 条并非逐字复现源违例**（报告 §4，**须防被误读为 1:1**） | 🟡 3 条**同码换违例**：`pres-033-bad-name`（本仓 id 校验只查**重复**、无正则 ⇒ 改用撞名臂）· `pres-036-bad-agg`（`median` 已进闭集成合法值 ⇒ 改用 `median_distinct`）· `pres-039-bad-date-field`（本仓**不可声明任何 date/datetime 字段**，`bir/validate.go:14` 的 `allowedFieldTypes` 无此二型 ⇒ 改用 integer 字段）。另 2 条非码级：`pres-061-bad-correlate` 换实体（源 `Deal` → 本仓 `Visit`）；bucket 三条**共生 PRES-044**（断言自己的码，共生不影响） |
+| 5 | T1/T2 层 | ⛔ 三批均**未跑**（`composer install`/`npm build`）；`r25-neg` 用 T0 等效断言替代（未新增 T1） |
+| 6 | 基线取材（`r25-neg` 自陈，lead **已补上**） | ⚠️ 报告 §5#3 如实登记「批前 **88** 是在**被染红的主树**上测得、批后 **109** 在主树」⇒ 两次测量**非同一挂载点**。**lead 已亲手闭合此缺口**：在**整洁主树**上重新 build + 单跑 ⇒ **T0 109**（§26.2 #2） |
+
+🔴 **lead 自省（本轮第 4 条错误，性质最严重）**：本表初稿中我曾写入
+「4 条迁移夹具（spec-presentation / observability / pres-x6 / security）无 `business.ir.yaml` ⇒ 无对象」，
+以及「3 条 K = `pres-052/054/056`」—— **两条在 `r25-neg` 报告中均无对应表述，是 lead 凭印象臆造的**。
+还有**第三条**：§26.4 初稿写「`sqlgen.go:357` 注释**明确** `layout` 是 presentation 的业务」——
+**该引用在 `R25-agui-emit.md` 中不存在**（报告 §6 只给五维对照表）。lead 把「**自己亲验过的** window 注释」
+与「**未取证的** layout 结论」**拼成了一条看起来有两重证据的句子**。
+⇒ **已删除 / 已按报告原文更正**。教训：**写「agent 报告了 X」之前必须回到报告文件核对原文**；
+这与 §26.3 的三条同源（用单一手段/局部印象下结论），但更危险 —— 前三条是**误读证据**，本条是**凭空生成证据**。
+⇒ 新增纪律：**lead 在文档里转述 agent 结论时，必须能指出该结论在报告中的章节号**（无法指出 ⇒ ⛔ 不得写入）。
+
+### 26.6 📌 给 owner 的裁决请求（本轮新增 1 项，累计）
+
+| # | 决策项 | 备齐的带证据陈述 | 阻塞什么 |
+|---|---|---|---|
+| **N1（本轮新增）** | `analytics.json` 契约：**(a) 补本仓产出**（`layout`+逐边 `bound`）/** (b)** 改 emitter（有损）/** (c)** 适配器（补不出语义） | §26.4 **五维对照表** + 报告 §6 实测（`exit 0` 却静默降级 / schema **INVALID 73 error**）+ lead 亲验 `windowPredicates` 的逐边粒度不足 | **S7a-2b 的真正收口**；不裁则 emitter = 「移植完成但消费不到正确输入」 |
+| Q1–Q4 | 页身份/CapIR 挂载/`paths.form` 五环链 | §23.7 三行带证据陈述 + §21.5 | 前端多 form 页 |
+| — | `SKILL.md` once 策略 | §24.1 + R22 批推荐（once，字段表不内联） | S7a-2b 最后一小项 |
+| — | `WIRE-014` 翻 Active | 语义变更，S3c 记「随 PS 接入启用」 | — |
+
+### 26.7 工具陷阱（本轮新增 2 条）
+
+1. **`git commit -- <path>` 不能提交未跟踪文件** ⇒ 报 `pathspec did not match any file(s) known to git`；**须先 `git add`**。本轮 lead 踩 1 次。
+2. **`cat -A` 在本机 BSD `cat` 不可用**（`illegal option -- A`）⇒ 想看行尾/不可见字符需换手段。
+
+### 26.8 下一轮建议（按优先级）
+
+1. **把 N1 的裁决请求发 owner**（`analytics.json` 契约）—— 这是 S7a-2b 的唯一剩余阻塞。
+2. 若 N1 选 (a)：立**小批**改 `internal/analytics/sqlgen.go`（`SQLParam` 加逐边 + layout），**同批**把 emitter 挂到 `analytics.x6`（§26.5 #1），并补 `gin.v2` 的 migration golden 闸门（§26.5 #2）。
+3. 3 条 K（`pres-052/054/056`）待裁；4 条无对象夹具（§26.5 #3）**删标或补对象**，二选一。
+4. S7a-2b 仅剩 `SKILL.md`（等 owner 一句话）⇒ 清完即 **S7b 解锁**。
 
 
 
