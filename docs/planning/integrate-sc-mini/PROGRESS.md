@@ -3442,7 +3442,7 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 |---|---|
 | **`58f8a4d`** | `feat(conformance): T-I —— 新增计数型断言 exactly_codes（error 级计数，接共享 + analytics 独立两个 runner）；neg.pres-044 补 {PRES-044: 1}`（**4 files, +171/−0**） |
 | **`a27b7d3`** | `docs(planning): §44 T-I 收口 + R32 报告 + DECISION-JOURNAL D-17/D-18 更新` |
-| **`<C3>`** | `chore(memory): T-I 收口日志`（⚠️ 同时携带**兄弟会话**的审计日志段与 `MEMORY.md` 索引式压缩，见 §44.8）—— 该提交紧随其后创建 |
+| **`b15d9ac`** | `chore(memory): T-I 收口日志`（⚠️ 同时携带**兄弟会话**的审计日志段与 `MEMORY.md` 索引式压缩，见 §44.8） |
 
 ### 44.8 ⚠️ 跨会话写入的**实际发生**（§19 纪律首次被真实触发）
 
