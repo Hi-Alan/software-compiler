@@ -442,6 +442,7 @@ tests:
         path: /queries/0/dimensions/0/bucket
         value: decade
     expect_codes: [PRES-044]
+    exactly_codes: {PRES-044: 1}
 
   - id: neg.pres-045-bucket-no-window
     type: negative_patch

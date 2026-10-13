@@ -69,6 +69,101 @@ func TestAssertDiagnosticCodesAbsent(t *testing.T) {
 	}
 }
 
+// TestAssertDiagnosticCodesExact pins the counting assertion: it counts at
+// error severity only, {X: 0} is strictly equivalent to absent_codes: [X], and
+// a code declared twice or not at all fails. The warning case is the
+// discriminating one — an any-severity count would call a lone warning "one
+// PRES-044", and this must not.
+func TestAssertDiagnosticCodesExact(t *testing.T) {
+	cases := []struct {
+		name    string
+		diags   []diagnostic.Diagnostic
+		want    map[string]int
+		wantErr bool
+	}{
+		{
+			name:  "empty declaration passes",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityError}},
+			want:  nil,
+		},
+		{
+			name:  "count matches passes",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityError}},
+			want:  map[string]int{"PRES-044": 1},
+		},
+		{
+			name: "count too high fails",
+			diags: []diagnostic.Diagnostic{
+				{Code: "PRES-044", Severity: diagnostic.SeverityError},
+				{Code: "PRES-044", Severity: diagnostic.SeverityError},
+			},
+			want:    map[string]int{"PRES-044": 1},
+			wantErr: true,
+		},
+		{
+			name:    "count too low fails",
+			diags:   []diagnostic.Diagnostic{{Code: "PRES-045", Severity: diagnostic.SeverityError}},
+			want:    map[string]int{"PRES-044": 1},
+			wantErr: true,
+		},
+		{
+			// {X: 0} is the same claim as absent_codes: [X] — see
+			// assertDiagnosticCodesExact. Present ⇒ fail, absent ⇒ pass.
+			name:    "zero value present fails",
+			diags:   []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityError}},
+			want:    map[string]int{"PRES-044": 0},
+			wantErr: true,
+		},
+		{
+			name:  "zero value absent passes",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-045", Severity: diagnostic.SeverityError}},
+			want:  map[string]int{"PRES-044": 0},
+		},
+		{
+			// The discriminating case: a warning sharing the code is not an
+			// occurrence, so {X: 1} fails on it and {X: 0} passes.
+			name:    "warning severity is not counted (want 1 fails)",
+			diags:   []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityWarning}},
+			want:    map[string]int{"PRES-044": 1},
+			wantErr: true,
+		},
+		{
+			name:  "warning severity is not counted (want 0 passes)",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityWarning}},
+			want:  map[string]int{"PRES-044": 0},
+		},
+		{
+			name: "multiple codes all matching passes",
+			diags: []diagnostic.Diagnostic{
+				{Code: "PRES-044", Severity: diagnostic.SeverityError},
+				{Code: "PRES-045", Severity: diagnostic.SeverityError},
+				{Code: "PRES-045", Severity: diagnostic.SeverityError},
+			},
+			want: map[string]int{"PRES-044": 1, "PRES-045": 2},
+		},
+		{
+			name: "multiple codes one mismatch fails",
+			diags: []diagnostic.Diagnostic{
+				{Code: "PRES-044", Severity: diagnostic.SeverityError},
+				{Code: "PRES-045", Severity: diagnostic.SeverityError},
+			},
+			want:    map[string]int{"PRES-044": 1, "PRES-045": 2},
+			wantErr: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := assertDiagnosticCodesExact(tc.diags, tc.want)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected an error for %v", tc.want)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
 func TestParsePointerDecodesRFC6901Escapes(t *testing.T) {
 	cases := []struct {
 		pointer string

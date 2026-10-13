@@ -70,6 +70,16 @@ func RunAnalyticsNegativeCases(manifestPath, templatesDir, idPrefix string, reco
 		if err := assertDiagnosticCodesAbsent(diags, tc.absentCodes); err != nil {
 			return confError(idPrefix+"."+tc.id, fmt.Errorf("case %s: %w", tc.id, err))
 		}
+		// exactly_codes pins the count of each code it names, in the same
+		// error-severity space as expect_codes and absent_codes above. It lands
+		// in this runner and not only the shared one on purpose: analytics.x6
+		// negatives are executed here (see the file header for why the runner
+		// is separate), so an assertion wired only into RunNegativePatchCases
+		// would never run for this extension — the exact silent-inert failure
+		// the T-G absent_codes wiring closed.
+		if err := assertDiagnosticCodesExact(diags, tc.exactlyCodes); err != nil {
+			return confError(idPrefix+"."+tc.id, fmt.Errorf("case %s: %w", tc.id, err))
+		}
 		// Fail-closed half: a case whose declaration is legal must ALSO fail,
 		// otherwise a runner that never raised anything would pass every case
 		// that asserts a code it happens to emit. Asserting "no codes" here

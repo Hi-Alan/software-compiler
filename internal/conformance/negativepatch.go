@@ -51,6 +51,12 @@ type manifestTest struct {
 	// this: asserting only that a warning is present passes an implementation
 	// that warns about everything.
 	AbsentCodes []string `yaml:"absent_codes"`
+	// ExactlyCodes pins how many times each named code must appear, counted at
+	// error severity (the same code space expect_codes and absent_codes speak).
+	// It is a map because presence-only assertions cannot distinguish "one
+	// violation" from "the same violation raised twice" — a grain the
+	// expect_codes/absent_codes pair cannot express.
+	ExactlyCodes map[string]int `yaml:"exactly_codes"`
 	// Pipeline selects the compile pipeline for the case (empty = v1;
 	// "v2" = the sc-mini-style pipeline). A diagnostic the v1 pipeline cannot
 	// raise — the DP L4 wire codes, for one — needs the v2 runner.
@@ -153,6 +159,7 @@ type negativePatchCase struct {
 	patches         []Patch
 	expectCodes     []string
 	absentCodes     []string
+	exactlyCodes    map[string]int
 	expectNoPublish bool
 	// pipeline selects the compile pipeline (empty = v1). The v2 cases
 	// compile against internal/lower and the DP — a v2-only diagnostic such
@@ -917,6 +924,7 @@ func loadNegativePatchCases(manifestPath string) ([]negativePatchCase, error) {
 			patches:         entry.Patches,
 			expectCodes:     entry.ExpectCodes,
 			absentCodes:     entry.AbsentCodes,
+			exactlyCodes:    entry.ExactlyCodes,
 			expectNoPublish: entry.ExpectNoPublish,
 			pipeline:        entry.Pipeline,
 		})
@@ -962,6 +970,12 @@ func runNegativePatchCase(tc negativePatchCase, templatesDir string) error {
 	// NOT appear. See assertDiagnosticCodesAbsent for why the predicate is
 	// hasDiagnosticCode here and hasDiagnostic on the positive side.
 	if err := assertDiagnosticCodesAbsent(diagnostics, tc.absentCodes); err != nil {
+		return err
+	}
+	// exactlyCodes pins the count of the codes it names, so a case can tell one
+	// violation from the same violation raised twice — see
+	// assertDiagnosticCodesExact.
+	if err := assertDiagnosticCodesExact(diagnostics, tc.exactlyCodes); err != nil {
 		return err
 	}
 	if tc.expectNoPublish {
@@ -1030,6 +1044,57 @@ func assertDiagnosticCodesAbsent(diags []diagnostic.Diagnostic, codes []string) 
 	for _, code := range codes {
 		if hasDiagnosticCode(diags, code) {
 			return fmt.Errorf("expected no %s, got %s", code, summarizeCodes(diags))
+		}
+	}
+	return nil
+}
+
+// assertDiagnosticCodesExact fails unless every named code appears exactly the
+// declared number of times. It is the counting sibling of the two assertions
+// around it: expect_codes demands "at least one", absent_codes demands "none",
+// and this pins the count — the grain neither of the other two can express.
+//
+// # It counts at error severity, the same code space as its siblings
+//
+// hasDiagnosticCode (error severity), not hasDiagnostic (any severity), is the
+// predicate the negative runners use for both expect_codes and absent_codes
+// (see assertDiagnosticCodesAbsent). This assertion must speak that same space:
+// a warning sharing a code is not the code expect_codes counted, so it must not
+// be counted here either. An exactly_codes declaration and an expect_codes or
+// absent_codes declaration on the same manifest therefore count the same set of
+// diagnostics and can never disagree about what "present" means.
+//
+// # exactly_codes: {X: 0} is exactly absent_codes: [X]
+//
+// Counting zero occurrences and forbidding all occurrences are the same claim.
+// The two spellings are deliberately both kept: a manifest that groups its
+// expectations under exactly_codes may state the zero case without splitting
+// the code across another key, and the equivalence is asserted by a unit test
+// rather than left to chance.
+//
+// # It does not replace expect_codes
+//
+// exactly_codes implies existence for the codes it names — {X: 1} fails when X
+// is absent. It says nothing about any code it does not name, so a case still
+// needs expect_codes for the codes whose presence it wants to require without
+// pinning a count. The overlap for a code declared in both is intended and
+// harmless: the two assertions agree by construction, since both count the same
+// error-severity diagnostics. (This is why neg.pres-044-bad-bucket carries both
+// expect_codes: [PRES-044] and exactly_codes: {PRES-044: 1}.)
+func assertDiagnosticCodesExact(diags []diagnostic.Diagnostic, want map[string]int) error {
+	if len(want) == 0 {
+		return nil
+	}
+	counts := map[string]int{}
+	for _, diag := range diags {
+		if diag.Severity == diagnostic.SeverityError {
+			counts[diag.Code]++
+		}
+	}
+	for _, code := range sortedNames(want) {
+		if got := counts[code]; got != want[code] {
+			return fmt.Errorf("expected %s: want %d, got %d (all: %s)",
+				code, want[code], got, summarizeCodes(diags))
 		}
 	}
 	return nil
