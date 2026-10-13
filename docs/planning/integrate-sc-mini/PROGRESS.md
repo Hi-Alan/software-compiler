@@ -2243,3 +2243,107 @@ lead 原写：「缺省取 `create` 或 `edit` **都必然**对其中一页是�
 **用比证据更强的措辞陈述结论**。
 ⇒ 已写入长期记忆（§14）：**给结论的强度不得超过证据的强度**。
 ⚠️ 反面价值同样要记：**agent 敢直接推翻 lead 的措辞、且给出反证数据，这是要保住的行为。**
+
+---
+
+## 44. ✅ `r16-pagecol` 交付：v2 list 列改由 PS 派生 + 第二个既有缺陷（2026-10-12 18:xx）
+
+> 提交 `1c16e03`（代码）+ `3bada87`（报告 `reports/R16-page-columns-from-ps.md`）。
+> **lead 已独立复核**：`go build ./...` 绿 · `go test -count=1 ./...` **19 ok / 0 FAIL / exit 0** ·
+> `wire.go` **生产代码零diff**（跨检逐字未动）· 工作区干净。
+
+### 44.1✅ 验收判据达成：**跨检按构造通过，且校验方零改动**
+
+| 项 | lead 复核结果 |
+|---|---|
+| `wire.go` 生产代码 | ✅ **`git diff c948f53..HEAD -- internal/projection/wire/wire.go` 完全为空** |
+| `wire.go:397` 的 fail-fast | ✅ 原样在位（`does not carry` 仍在） |
+| `wire/:397` 禁改面 | ✅ 只**新增** `list_row_crosscheck_test.go`（常驻测试，覆盖跨检两个分支），未改逻辑 |
+| `runner.go` / `merge.go` | ✅ 零改动 |
+
+⇒ **「让跨检不再报错」这条偷懒路径被证据排除**：agent 另做「把列门控改成 `&& false` 后
+跑真实编译器，`wire.go:397` 照常报错」，证明**跨检仍会因该门控而红**。
+⚠️ 这正是本项目要的**升级版判别力**：不只证明「它绿」，还证明「它会因为该门控而红」。
+
+### 44.2 ✅ 采纳的方案：**在 lowering 处按 L2 收窄**，不把 `Project` 接进 v2
+
+agent 否掉三条备选，理由（lead 认可）：
+- 复用 `Project` 需给 `tir2.PageCol` 加字段（触停止条件；且 `tir2.PageCol` 无 Format/Parts/Emphasis）
+- 新增 `ProjectV2` 会把 `projectListColumns` **「只追加不收窄」的形态照抄一遍**
+  ⇒ **那个形态本身就是缺陷成因**（这正是 §42 事实 4）
+- ⇒ **采纳方案让列与 `read_shape` 读同一个载体**，满足判据七（无第二套列来源）
+
+⚠️ **两个设计细节值得记**：
+1. **判定跑在 `responseKeys` 展开上而非逻辑名**——地址列须带全部 subfield、money 须带卫星键；
+   否则**部分携带**的复合列会过了收窄再死在跨检上。
+2. **`page.ListColumns` 保留为「顺序与候选集」来源**——收窄是**过滤不是替换**
+   （替换会改顺序 ⇒ golden 变动而归因不清）。
+
+### 44.3 ⚠️ agent **自决**修的第二个缺陷 —— lead 复核后**认可**
+
+`internal/lower/fields.go` 的 `readShape` 曾把 `GetKeys` **别名到 `ListKeys`**：
+
+**lead 已逐字复核其正当性**——该函数头注释原文自称：
+> *"The DP owns which keys exist and in what order … the lowering owns what each key physically is
+> (column, type, computed expression) and **never decides membership**."*
+
+⇒ **旧代码用 `GetKeys: append(nil, joined...)`（`joined` 来自 `dp.ListKeys`），
+正是「lowering 自己决定 membership」——代码违反了它自己声明的规则。**
+⚠️ 且 PS 驱动推导**首次让两个键集分叉**（edit form 可授予 list view 未授予的字段）
+⇒ 别名会**静默丢字段**。
+
+**改法**：各自join `dp.GetKeys` / `dp.ListKeys`（同一份`byName` 物理索引），**不互相派生**。
+
+⚠️ **lead 认可自决的三点依据**：① 注释自证违约 ② 改动面在 `internal/lower/` 内
+③ 不触三个停止条件、判据确定、不属 §41.10 语义裁决。
+⇒ **但这条判据值得推广**：**「代码违反了自己注释里声明的契约」是一个可判定的客观依据，
+比「我觉得应该这样」强得多**——它不依赖 lead 猜作者意图。
+
+### 44.4 🔴 **lead 第 16 处前提错误：conformance 口径被我派发反了**（**lead 已实测裁决**）
+
+⚠️ **两个 agent 各自独立测出「lead 给反了」，但报的「聚合」值不同**
+（`r16-dossier` 报 194/3/13，`r16-pagecol` 报 50）⇒ **lead 用自己的二进制实测裁决**：
+
+| 口径 | 命令 | lead 实测（`1c16e03` 之后） |
+|---|---|---|
+| **单跑** | `scc conformance --extension presentation.x6` | **T0 77** |
+| **聚合（裸，不带 `--extension`）** | `scc conformance` | **T0 50** |
+| 聚合 + level | `scc conformance --level all` | **T0 50** |
+
+⇒ **「单跑 77 / 聚合（裸）50」为权威值。**
+⚠️ **差异根源**：dossier 跑的是**重复 `--extension` 六扩展的聚合**（那是另一种口径，
+见记忆 §8 的式子），pagecol 跑的是**裸 `scc conformance`** ⇒ **两个数都对，但口径不同**。
+⇒ **本项目至今有 4 种 conformance 口径**，引用数字**必须同时写「取样扩展 + 单跑/聚合 + 是否带 level」**。
+
+⚠️⚠️ **另发现一个陷阱**：仓库根目录的 `./scc` 二进制是**陈旧的**（`2026-10-11 08:58`，
+早于 R14/R15/R16）⇒ 直接跑它会得到 **`CONF-001 golden mismatch`假红**。
+⇒ **必须用 `regress.sh build` 产出的 `/tmp/scc-regress/<repo>-<uid>/scc`**，
+⛔ 不要跑仓库根的 `./scc`。**（这是「拿旧证据当现状」的又一例。）**
+
+### 44.5 ⚠️ agent 主动登记的**最要紧一条**（建议下一批优先处理）
+
+> **probe1/probe3 只存在于报告里，未固化成 testdata 夹具。**
+> 现有 x6 夹具的 PS 授予**恰好覆盖全部 BIR 列** ⇒ 收窄在其上是**恒等变换**
+⇒ **「列由 PS 派生」目前只有单元测试证据，缺一条 CI 级的产物证据链。**
+
+⚠️⇒ **golden 零变化不是「没影响」，而是「夹具不敏感」**——这正是本项目
+「闸门绿但覆盖不到」的又一例（与 §43.6 同型）。
+⇒ **下一批第一优先**：把 probe1/probe3 固化为 testdata 夹具，
+**并用「塞垃圾」证明新夹具会因该门控而红**。
+
+### 44.6 ✅ agent 自查出的**一个「采到了 ≠ 采对了」**（值得记）
+
+>第一次扫描 `data.projection*.yaml` 判断哪些实体 `GetKeys ≠ ListKeys` 时，
+> **正则截断了每个键集末项**，误报 7 个文件；修正后才是 **0**。
+> ⇒ **「采到了」不等于「采对了」**：一个 off-by-one 的正则会给出**看似合理的错误答案**，
+> 而这个错误恰好支持「有 7 个文件受影响」的有利结论 ⇒ **必须归因后再落盘**。
+
+### 44.7 📋 `r16-pagecol` 未完成项（如实登记）
+
+| # | 事项 | 性质 |
+|---|---|---|
+| 1 | **§41.7 未闭合**：v2 仍不过 `presentation.Project`；`ps:*` **七条 pending 一条未删** | 与 lead 派发预期一致（触停止条件） |
+| 2 | 列的**顺序**与 **Label 覆盖**仍是 BIR 的 | 后续 |
+| 3 | `projection.go:58-60` 注释「GetKeys ≡ ListKeys」**已过时未改**（`projection/**` 不在本批面） | ⚠️ **agent 明确警告：下一个人会照它重新引入这个别名** ⇒ **建议紧随本批处理** |
+| 4 | probe1/probe3 未固化夹具 | 见 §44.5，**最高优先** |
+| 5 | 未跑容器级 PHP/MySQL 验收 | 合理（未触碰运行时行为/模板，产物是 IR） |
