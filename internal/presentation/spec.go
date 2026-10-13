@@ -125,6 +125,20 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 			if len(view.Columns) != 0 {
 				add("form view must not declare columns", loc+".columns")
 			}
+			// A form's mode is MANDATORY (owner's ruling; sc-mini's PRES006
+			// states the same). It is not cosmetic — it decides whether this
+			// form consumes the entity read, so an absent mode is a statement
+			// nobody made about a contract the compiler then has to guess.
+			//
+			// The old default (absent = edit) was a compatibility choice for
+			// the two PS fixtures already in the tree; it was also the reason a
+			// create form could be written without saying so and still be
+			// counted as an edit consumer, leaving the over-wide GetKeys in
+			// place. Making it required removes that class of silent
+			// over-grant: the declaration must now name its own read behaviour.
+			if view.Mode == "" {
+				add("form view requires mode (create|edit): a form's read behaviour must be declared, not inferred", loc+".mode")
+			}
 			if view.Mode != "" && view.Mode != prespec.ModeCreate && view.Mode != prespec.ModeEdit {
 				add(fmt.Sprintf("form view mode %q must be create|edit", view.Mode), loc+".mode")
 			}

@@ -24,6 +24,10 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
+    # `edit`: these are the fields the entity read returns, so the form prefills
+    # from it (and so counts toward GetKeys). Stated outright rather than left
+    # to the old absent-means-edit default.
+    mode: edit
     groups:
       - id: basic
         title: 基本信息
@@ -43,4 +47,6 @@ views:
   - id: contact.form.default
     entity: Contact
     kind: form
+    # `edit`, for the same reason as customer.form.default above.
+    mode: edit
     fields: [name, email, customer]

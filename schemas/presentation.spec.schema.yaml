@@ -23,28 +23,24 @@
 # contracts like any other declaration, and it carries no audience marker —
 # internal-vs-external is deployment configuration, not an artifact fact.
 #
-# `mode` (`create`|`edit`) is a form-only concern and it is what separates a
-# form that WRITES a new record from one that PREFILLS an existing one. Only
-# `mode: edit` makes a form a consumer of the entity read, so only it widens
-# `GetKeys`; a `create` form grants into nothing on the read side. This is
-# sc-mini's rule (internal/pass/wire_readshape.go: the `case capir.ViewForm`
-# branch skips every mode that is not `edit`, on the reading that "edit mode is
-# what makes a form a consumer of the entity read (prefill)").
+# `mode` (`create`|`edit`) is a form-only concern, it is REQUIRED on a form, and
+# it is what separates a form that WRITES a new record from one that PREFILLS an
+# existing one. Only `mode: edit` makes a form a consumer of the entity read, so
+# only it widens `GetKeys`; a `create` form grants into nothing on the read side.
+# This is sc-mini's rule (internal/pass/wire_readshape.go: the `case
+# capir.ViewForm` branch skips every mode that is not `edit`, on the reading that
+# "edit mode is what makes a form a consumer of the entity read (prefill)").
 #
-# ⚠️ `mode` is OPTIONAL here and ABSENT means `edit`, which is the opposite of
-# sc-mini (its presentation validator makes a form's mode mandatory, PRES006).
-# The divergence is deliberate and is a compatibility choice, not a laxity: the
-# two PS fixtures already in the tree (examples/crm and the presentation.x6
-# conformance input) declare form views with no mode, and sc-mini's own PS
-# dialect is not the only thing that must keep compiling — a PS authored before
-# this field existed would otherwise start failing validation, and a `create`
-# default would silently strip those fixtures' forms out of `GetKeys`. Absent =
-# edit keeps every existing declaration meaning exactly what it meant
-# yesterday, so the new `create` value is the only thing this field can change.
-# The cost is stated rather than hidden: a form view that MEANS create and omits
-# the field still counts as an edit consumer, i.e. the pre-existing over-wide
-# `GetKeys` survives until the declaration states the mode. See
-# docs/planning/integrate-sc-mini/reports/R15-form-mode.md.
+# ⚠️ `mode` was OPTIONAL here and ABSENT meant `edit`; it is now MANDATORY on a
+# form, matching sc-mini (its presentation validator makes a form's mode
+# mandatory, PRES006). The old default was a compatibility choice for the two PS
+# fixtures that predated the field, and it cost more than it saved: because
+# "absent = edit" was the fallback, a form that MEANT `create` and omitted the
+# field was still counted as an edit consumer, so the over-wide `GetKeys`
+# survived — a declaration whose meaning was decided by the reader's fallback
+# rather than by its author. Both in-tree fixtures now state their mode outright.
+# See docs/planning/integrate-sc-mini/reports/R15-form-mode.md and
+# docs/planning/integrate-sc-mini/reports/R17-mode-mandatory.md.
 
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "https://software-compiler.dev/schemas/presentation.spec.schema.yaml"
@@ -89,20 +85,22 @@ properties:
         mode:
           type: string
           enum: [create, edit]
-          default: edit
           description: >-
-            Form views only — whether this form WRITES a new record (`create`)
-            or PREFILLS an existing one (`edit`). This is not cosmetic: it is
-            what decides whether the form is a consumer of the entity read, so
-            only `edit` contributes to the L2 `GetKeys` aggregate. A `create`
-            form's fields are write-side inputs and widen nothing on the read
-            side (sc-mini: internal/pass/wire_readshape.go skips every
-            non-edit form on exactly this reading). Not meaningful on `list` or
-            `api`, which is why the conditional below forbids it there — a
-            list view has no prefill, and an api surface is addressed by its
-            own declaration. OPTIONAL, defaulting to `edit` (see the header
-            note): sc-mini requires the field (its PRES006), this dialect does
-            not, so a PS authored before the field existed keeps its meaning.
+            Form views only, and REQUIRED there — whether this form WRITES a new
+            record (`create`) or PREFILLS an existing one (`edit`). This is not
+            cosmetic: it is what decides whether the form is a consumer of the
+            entity read, so only `edit` contributes to the L2 `GetKeys`
+            aggregate. A `create` form's fields are write-side inputs and widen
+            nothing on the read side (sc-mini: internal/pass/wire_readshape.go
+            skips every non-edit form on exactly this reading). It is mandatory
+            for the same reason sc-mini's PRES006 makes it mandatory: a form
+            whose read behaviour is inferred rather than declared leaves the
+            compiler guessing about a contract, and the guess that costs the
+            least to write — "absent means edit" — silently keeps an over-wide
+            `GetKeys` alive for a form that meant `create`. Not meaningful on
+            `list` or `api`, which is why the conditional below forbids it
+            there — a list view has no prefill, and an api surface is addressed
+            by its own declaration.
         columns:
           type: array
           minItems: 1
@@ -177,6 +175,13 @@ properties:
           properties: { kind: { const: form } }
         then:
           not: { required: [columns] }
+          # A form must name its own read behaviour (see the `mode` property
+          # note). The one (entity, kind, mode) is the view's complete lookup
+          # key — the finder matches on all three, so a pair of form views for
+          # one entity that differs only by mode is two declarations competing
+          # for one screen, and the loser would be read and then discarded
+          # silently. Rejecting the pair makes the collision loud.
+          required: [mode]
           anyOf:
             - required: [fields]
             - required: [groups]

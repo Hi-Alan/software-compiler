@@ -3,6 +3,7 @@ package presentation
 import (
 	"os"
 	"path/filepath"
+
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -241,7 +242,11 @@ func TestValidateStructureFormMode(t *testing.T) {
 	}{
 		{name: "form edit is legal", view: View{ID: "f", Entity: "Customer", Kind: "form", Mode: "edit", Fields: []string{"name"}}},
 		{name: "form create is legal", view: View{ID: "f", Entity: "Customer", Kind: "form", Mode: "create", Fields: []string{"name"}}},
-		{name: "form mode-less is legal", view: View{ID: "f", Entity: "Customer", Kind: "form", Fields: []string{"name"}}},
+		// R17: mode is MANDATORY on a form. The old case asserted the
+		// opposite ("mode-less is legal"), which is the behaviour the owner's
+		// ruling removed — it is kept here inverted so the assertion still
+		// pins the same location and the flip cannot pass unnoticed.
+		{name: "form mode-less is rejected", view: View{ID: "f", Entity: "Customer", Kind: "form", Fields: []string{"name"}}, wantErr: true},
 		{name: "form unknown mode rejected", view: View{ID: "f", Entity: "Customer", Kind: "form", Mode: "upsert", Fields: []string{"name"}}, wantErr: true},
 		{name: "list mode rejected", view: View{ID: "l", Entity: "Customer", Kind: "list", Mode: "edit", Columns: []ColSpec{{Name: "name"}}}, wantErr: true},
 		{name: "api mode rejected", view: View{ID: "a", Entity: "Customer", Kind: "api", Mode: "create", Columns: []ColSpec{{Name: "name"}}}, wantErr: true},

@@ -4,6 +4,7 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
+    mode: edit
     groups:
       - id: a
         fields: [name, tier]

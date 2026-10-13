@@ -23,6 +23,11 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
+    # `edit`, not `create`: this view's fields are the ones the entity read is
+    # expected to return, so it is an edit consumer and counts toward GetKeys.
+    # The value is what "absent" used to mean, stated outright — the compile is
+    # byte-identical, and the declaration now says which screen it is for.
+    mode: edit
     groups:
       - id: main
         title: 基本信息
