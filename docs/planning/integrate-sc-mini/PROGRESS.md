@@ -2063,22 +2063,21 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 ### 42.5 🔴 lead 新发现（派发后）：**§41.10 决策点① 可能是伪选择**
 
 > **已同步给 `r16-dossier` 要求优先核实**（⛔ 已明确告知「若不成立请直接推翻」）。
-> 以下 3 条事实均为 lead 亲读原文，但**尚未经实测**，暂按「待证声明」看待。
+> ⚠️ **本节的「事实 2」已被实测推翻、「推论」已被实测收窄 —— 见 §43.8。**
+> 保留原文以记录**lead 的判断过程与失误**（判据三第1 条：摘要里的声明一律当待证）。
 
 | # | 事实（lead 亲读） | 位置 |
 |---|---|---|
 | 1 | `patterns: [crud]` 同时生成**两个 `Kind:"form"` 的页面**：`/create` 与 `/:id/edit` | `internal/pattern/crud.go:118-138`（`hasAction("create")` / `hasAction("update")` 两块） |
-| 2 | PS侧每实体**只有 1 个 form 视图**，且**零 mode 声明** | `examples/crm/presentation.yaml`（`customer.form.default` / `contact.form.default`）、`conformance/extensions/presentation.x6/input/presentation.yaml`（1 个）。全仓仅此2 处 PS 输入 |
-| 3 | 🔴 **`findView` 按 `(entity, kind)` 匹配，完全忽略 `path`** ⇒ create 页与 edit 页**拿到同一个 `View` 对象** | `internal/presentation/spec.go:472-479` |
+| 2 | PS侧每实体**只有 1 个 form 视图**，且**零 mode 声明** | 🔴 **「全仓仅此2 处 PS 输入」已被推翻** —— 实为 **11 处 / 7 文件**（见 §43.2#2）。视图数「每实体 1 个」本身成立 |
+| 3 | 🔴 **`findView` 按 `(entity, kind)` 匹配，完全忽略 `path`** ⇒ create 页与 edit 页**拿到同一个 `View` 对象** | `internal/presentation/spec.go:472-479`。✅ 实测成立，**且比 lead 说的更严重**（见 §43.8） |
 
-**⇒ 推论（待证）**：一个 PS form 视图被**两个语义相反的页面共用**，
-而 `mode` 是**视图级**属性、不是页面级
-⇒ **缺省取 `create` 或 `edit` 都必然对其中一页是错的**：
-缺省 `create` ⇒ edit 页丢prefill；缺省 `edit` ⇒ create 页撑宽 `GetKeys`（= R15 现状）。
+**⇒ 推论（已被实测收窄，勿再引用原句）**：lead 原写「缺省取 `create` 或 `edit`
+**都必然**对其中一页是错的」⇒ **实测不成立**（§43.8）。
+**但方向判断成立且重要**：一个 PS form 视图服务两个页面，
+**`mode` 在本仓是页面属性、不是视图属性** ⇒ **表达力确实缺失、层次确实选错**。
 
 ⚠️ ⇒ **真正缺的不是「缺省取什么」，而是「PS 视图能否区分 create/edit 两页」这个表达能力。**
-若成立，则 §41.10 ①的三个选项**没有一个能真正正确**，
-且**修PS schema 比调缺省值更根本**。
 
 **⇒ 判据意义**：这正是判据一（「换个 target / 换个业务会变吗」）的变体应用——
 **`mode` 放在视图层而非页面层，是层次选错，不是取值选错。**
@@ -2185,3 +2184,62 @@ agent **自己标注为「推断不是结论」**。⇒ **lead 维持此为未�
 4. ⚠️ **收尾阶段本机 shell 持续 SIGTERM（exit 137）**，agent 按判据核实后判为**环境问题非其失败**，
    改用 Read/Grep 完成取证且**未反复重试 shell** ⇒ **防循环措施生效**
    ⇒ **lead 代为提交**报告 + 清理 worktree（已做）
+
+### 43.8 🔴 **lead §42.5 推论被实测推翻/收窄**（agent 二次交付 `c848a58` 报告 §5）
+
+> ⚠️ **本节记录 lead 的一次过度断言**。核实环境 `/tmp/r16-verify` @ `69d0823`（已清理）。
+
+**三条事实的核实结论**：
+
+| # | lead 的事实 | 结论 |
+|---|---|---|
+| 1 | crud 生成两个 form 页 | ✅ 成立 |
+| 2 | PS 每实体 1 个 form 视图、零 mode | ⚠️ **视图数成立，「全仓仅 2 处」不成立**（实为 11 处/7 文件） |
+| 3 | `findView` 按 `(entity,kind)` 忽略 path | ✅ **成立，且比 lead 说的更严重** |
+
+**🔴 事实③ 的实测更强结论**：直接传两个并存视图给 `findView` ——
+`customer.form.edit` **被静默丢弃，无诊断无告警**。
+⚠️ **根因比「忽略 path」更硬**：**`prespec.View` 连 `Path` 字段都没有**
+（lead 已复核 `prespec/types.go:19-31`：只有 `ID/Entity/Kind/Mode/Columns/Fields/Groups/Blocks/Includes`）
+⇒ **per-page mode 在当前 schema 下不是「没实现」，是「无法表达」。**
+
+#### ❌ lead 推论被推翻的部分
+
+lead 原写：「缺省取 `create` 或 `edit` **都必然**对其中一页是错的」⇒ **实测不成立**。
+
+**原因是两条路径消费 `ps.Views` 的方式不同**：
+
+| 路径 | 怎么读视图 | 两个 form 视图并存时 |
+|---|---|---|
+| **L2 `GetKeys` 聚合** | `psdriven.go:116,205` `for _, v := range ps.Views` ⇒**遍历全部** | 两个都参与并集 ⇒ 实测 `GetKeys` **与单视图完全相同** |
+| **页面投影** | `spec.go:394` 在 `Project` 内经 `findView` 取**第一个** | 只有第一个生效 ⇒ 第二个**静默不可达** |
+
+**端到端实测**（crm 插一个排在前面的 `customer.form.create` 后编译）：
+`Customer GetKeys` 与 `CustomerForm.vue` 字段**都与对照完全相同**。
+
+⇒ **在这个输入上，加第二个视图对产物没有任何影响。**
+⚠️ ⇒ **「三个选项没有一个能真正正确」这句过强**，应收窄为
+**「两个选项在树上都不产生错产物」**（原因：一个视图服务两页时，取 `edit` 在**聚合意义上**是对的）。
+
+#### ✅ 仍然成立的部分（方向判断）
+
+**表达力确实缺失、`mode` 层次确实选错**——这两条lead 的判断是对的，且更重要。
+
+**⇒ 方案丙推荐不变，但理由换一条更硬的**：
+`View` 无 `Path` + `findView` 取第一个 ⇒ **在 PS 能表达 per-page mode 之前，
+缺省值无论取什么都不可能对两页同时正确**。
+⇒ 方案丙的价值是把这个缺口**从「被默认值静默抹平」变成「作者必须显式声明意图」**，
+**落差成为owner 可见的事实**。
+
+#### ⛔ agent 明确拒绝估算的部分
+
+**`prespec.View` 加 `Path`、`mode` 改 per-page 这个更根本的修复方向，成本未估**
+—— 按停止条件（语义决策不自决），**没有为给数字而动手实现**。判断正确。
+
+#### ⚠️ lead 对自身失误的归因（方法论）
+
+我原句用了「**都必然**」这种**绝对量化词**，却只有静态阅读支撑。
+⚠️ **这与 agent 那句「未找到能得出 50 的口径」是同一类错误**：
+**用比证据更强的措辞陈述结论**。
+⇒ 已写入长期记忆（§14）：**给结论的强度不得超过证据的强度**。
+⚠️ 反面价值同样要记：**agent 敢直接推翻 lead 的措辞、且给出反证数据，这是要保住的行为。**
