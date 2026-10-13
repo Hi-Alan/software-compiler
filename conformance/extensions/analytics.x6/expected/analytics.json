@@ -10,6 +10,7 @@
     {
       "id": "visits_by_status",
       "label": "按状态分组",
+      "file": "sql/visits_by_status.sql",
       "entity": "Visit",
       "table": "visits",
       "subject": "finance",
@@ -17,10 +18,12 @@
         "mysql": "sql/visits_by_status.mysql.sql",
         "sqlite": "sql/visits_by_status.sqlite.sql"
       },
+      "date_column": "created_at",
       "columns": [
         {
           "name": "status",
-          "role": "dimension",
+          "role": "dim",
+          "label": "status",
           "keys": [
             "planned",
             "done",
@@ -30,6 +33,7 @@
         {
           "name": "visit_count",
           "role": "measure",
+          "label": "visit_count",
           "agg": "count"
         }
       ],
@@ -37,25 +41,45 @@
         {
           "name": "from",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
           }
         },
         {
           "name": "to",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
           }
         }
       ],
-      "order": "key_asc"
+      "order": [
+        {
+          "name": "status"
+        }
+      ],
+      "rows": [
+        {
+          "key": "planned",
+          "label": "planned"
+        },
+        {
+          "key": "done",
+          "label": "done"
+        },
+        {
+          "key": "lost",
+          "label": "lost"
+        }
+      ]
     },
     {
       "id": "scoped_total",
       "label": "已完成金额",
+      "file": "sql/scoped_total.sql",
       "entity": "Visit",
       "table": "visits",
       "subject": "finance",
@@ -63,10 +87,12 @@
         "mysql": "sql/scoped_total.mysql.sql",
         "sqlite": "sql/scoped_total.sqlite.sql"
       },
+      "date_column": "created_at",
       "columns": [
         {
           "name": "total",
           "role": "measure",
+          "label": "total",
           "agg": "sum",
           "filter": [
             {
@@ -88,26 +114,33 @@
         {
           "name": "from",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
           }
         },
         {
           "name": "to",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
           }
         }
       ],
-      "order": "value_desc",
+      "order": [
+        {
+          "name": "total",
+          "desc": true
+        }
+      ],
       "limit": 10
     },
     {
       "id": "visits_by_customer_level",
       "label": "按客户等级",
+      "file": "sql/visits_by_customer_level.sql",
       "entity": "Visit",
       "table": "visits",
       "subject": "finance",
@@ -115,10 +148,12 @@
         "mysql": "sql/visits_by_customer_level.mysql.sql",
         "sqlite": "sql/visits_by_customer_level.sqlite.sql"
       },
+      "date_column": "created_at",
       "columns": [
         {
           "name": "level",
-          "role": "dimension",
+          "role": "dim",
+          "label": "level",
           "keys": [
             "normal",
             "vip"
@@ -127,6 +162,7 @@
         {
           "name": "visit_count",
           "role": "measure",
+          "label": "visit_count",
           "agg": "count"
         }
       ],
@@ -134,24 +170,36 @@
         {
           "name": "from",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
           }
         },
         {
           "name": "to",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
           }
+        }
+      ],
+      "rows": [
+        {
+          "key": "normal",
+          "label": "normal"
+        },
+        {
+          "key": "vip",
+          "label": "vip"
         }
       ]
     },
     {
       "id": "visits_by_priority",
       "label": "按重点拜访",
+      "file": "sql/visits_by_priority.sql",
       "entity": "Visit",
       "table": "visits",
       "subject": "finance",
@@ -159,10 +207,12 @@
         "mysql": "sql/visits_by_priority.mysql.sql",
         "sqlite": "sql/visits_by_priority.sqlite.sql"
       },
+      "date_column": "created_at",
       "columns": [
         {
           "name": "is_priority",
-          "role": "dimension",
+          "role": "dim",
+          "label": "is_priority",
           "keys": [
             "false",
             "true"
@@ -171,6 +221,7 @@
         {
           "name": "visit_count",
           "role": "measure",
+          "label": "visit_count",
           "agg": "count"
         }
       ],
@@ -188,24 +239,36 @@
         {
           "name": "from",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
           }
         },
         {
           "name": "to",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
           }
+        }
+      ],
+      "rows": [
+        {
+          "key": "false",
+          "label": "false"
+        },
+        {
+          "key": "true",
+          "label": "true"
         }
       ]
     },
     {
       "id": "customer_stats",
       "label": "客户统计",
+      "file": "sql/customer_stats.sql",
       "entity": "Visit",
       "table": "visits",
       "subject": "finance",
@@ -213,15 +276,18 @@
         "mysql": "sql/customer_stats.mysql.sql",
         "sqlite": "sql/customer_stats.sqlite.sql"
       },
+      "date_column": "created_at",
       "columns": [
         {
           "name": "customers",
           "role": "measure",
+          "label": "customers",
           "agg": "count_distinct"
         },
         {
           "name": "average",
           "role": "measure",
+          "label": "average",
           "agg": "avg"
         }
       ],
@@ -229,17 +295,18 @@
         {
           "name": "from",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
           }
         },
         {
           "name": "to",
           "kind": "date",
-          "window": {
-            "kind": "calendar",
-            "period": "month"
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
           }
         }
       ]

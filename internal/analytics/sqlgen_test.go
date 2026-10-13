@@ -423,12 +423,25 @@ func TestZeroFillClosureTravelsWithTheManifest(t *testing.T) {
 		}
 		var got []string
 		for _, c := range q.Columns {
-			if c.Role == "dimension" {
+			if c.Role == analytics.RoleDim {
 				got = c.Keys
 			}
 		}
 		if strings.Join(got, ",") != strings.Join(keys, ",") {
 			t.Errorf("%s: zero-fill closure = %v, want %v", q.ID, got, keys)
+		}
+		// The query-level `rows` carries the same closure (label == key, the
+		// consumer contract's skeleton). A closure that travelled on the column
+		// but not in the query-level rows would leave the contract blind to it.
+		var rowKeys []string
+		for _, r := range q.Rows {
+			if r.Label != r.Key {
+				t.Errorf("%s: row label %q != key %q", q.ID, r.Label, r.Key)
+			}
+			rowKeys = append(rowKeys, r.Key)
+		}
+		if strings.Join(rowKeys, ",") != strings.Join(keys, ",") {
+			t.Errorf("%s: rows skeleton = %v, want %v", q.ID, rowKeys, keys)
 		}
 		delete(want, q.ID)
 	}
@@ -442,8 +455,12 @@ func TestZeroFillClosureTravelsWithTheManifest(t *testing.T) {
 // The window's period and offset are NOT portable SQL — spelling "last month"
 // inline would make the statement depend on the database's clock and timezone.
 // So the statement carries two placeholders and the manifest carries the
-// semantics. If a future change moved the arithmetic into the text, this fails
-// with the window's period visible in the statement, which is the bug.
+// resolved bound of each edge, SEPARATELY: a `period: month, offset: -1`
+// window is from = anchor month shifted -1 month, to = anchor month unshifted.
+// If a future change moved the arithmetic into the text, this fails with the
+// window's period visible in the statement, which is the bug. If it collapsed
+// the two edges into one shared value, the from/to bounds would agree and the
+// per-edge assertions below would catch it.
 func TestWindowTravelsAsBoundParameters(t *testing.T) {
 	files, man := generateFor(t, artifactSpec, "finance")
 	sql := sqlFor(files, "by_status", analytics.DialectSQLite)
@@ -452,27 +469,99 @@ func TestWindowTravelsAsBoundParameters(t *testing.T) {
 			t.Errorf("statement spells window arithmetic (%q); it must stay two bound parameters", forbidden)
 		}
 	}
-	var found bool
+	want := map[string]analytics.Bound{
+		"from": {Anchor: analytics.AnchorMonth, Months: -1},
+		"to":   {Anchor: analytics.AnchorMonth},
+	}
+	seen := map[string]bool{}
 	for _, q := range man.Queries {
 		if q.ID != "by_status" {
 			continue
 		}
 		for _, p := range q.Params {
-			if p.Name != "from" && p.Name != "to" {
+			edge, ok := want[p.Name]
+			if !ok {
 				continue
 			}
-			found = true
-			if p.Kind != "date" || p.Window == nil {
-				t.Errorf("parameter %s = %+v, want a date carrying its window", p.Name, p)
+			seen[p.Name] = true
+			if p.Kind != "date" || p.Layout != analytics.LayoutDate || p.Bound == nil {
+				t.Errorf("parameter %s = %+v, want a date with layout %q and a bound", p.Name, p, analytics.LayoutDate)
 				continue
 			}
-			if p.Window.Period != "month" || p.Window.Offset != -1 {
-				t.Errorf("parameter %s carries window %+v, want period=month offset=-1", p.Name, p.Window)
+			if *p.Bound != edge {
+				t.Errorf("parameter %s bound = %+v, want %+v", p.Name, *p.Bound, edge)
 			}
 		}
 	}
-	if !found {
-		t.Error("no :from / :to parameters recorded; the manifest does not describe how to bind the window")
+	for _, name := range []string{"from", "to"} {
+		if !seen[name] {
+			t.Errorf("no :%s parameter recorded; the manifest does not describe how to bind the window", name)
+		}
+	}
+}
+
+// TestManifestMatchesTheConsumerContractShape pins the form the result contract
+// (cmd/agui-emit) reads: the dialect-free `file`, the resolved `date_column`,
+// a label and role on every column, a bucket on a bucketed dimension, and the
+// array form of `order`.
+//
+// These are the shape facts a consumer keys off; a golden alone would not say
+// WHICH field moved when one regressed, and a consumer-side change would not
+// touch this repo's golden at all.
+func TestManifestMatchesTheConsumerContractShape(t *testing.T) {
+	_, man := generateFor(t, artifactSpec, "finance")
+	wantOrder := map[string]analytics.OrderEntry{
+		// key_asc → the first dimension's name, ascending.
+		"by_priority": {Name: "is_priority"},
+		// value_desc → the first measure's name, descending.
+		"by_status": {Name: "all_rows", Desc: true},
+		// key_desc → the first dimension's name, descending.
+		"by_level": {Name: "level", Desc: true},
+	}
+	for _, q := range man.Queries {
+		// The expected path is spelled literally, NOT via ManifestFileName:
+		// comparing against the function under test would make the assertion a
+		// tautology that survives any mutation of that function.
+		wantFile := "sql/" + q.ID + ".sql"
+		if q.File != wantFile {
+			t.Errorf("%s: file = %q, want %q", q.ID, q.File, wantFile)
+		}
+		if q.DateColumn == "" {
+			t.Errorf("%s: date_column is empty; the window anchor must travel", q.ID)
+		}
+		for _, c := range q.Columns {
+			if c.Label != c.Name {
+				t.Errorf("%s: column %s label = %q, want the name", q.ID, c.Name, c.Label)
+			}
+			switch c.Role {
+			case analytics.RoleDim, analytics.RoleMeasure:
+			default:
+				t.Errorf("%s: column %s role = %q, want %s|%s",
+					q.ID, c.Name, c.Role, analytics.RoleDim, analytics.RoleMeasure)
+			}
+		}
+		if want, ok := wantOrder[q.ID]; ok {
+			if len(q.Order) != 1 || q.Order[0] != want {
+				t.Errorf("%s: order = %+v, want [%+v]", q.ID, q.Order, want)
+			}
+		} else if len(q.Order) != 0 {
+			t.Errorf("%s: order = %+v, want none", q.ID, q.Order)
+		}
+	}
+
+	// The bucket dimension (by_month) carries its granularity, and a bucketed
+	// dimension has no declared rows skeleton.
+	for _, q := range man.Queries {
+		if q.ID != "by_month" {
+			continue
+		}
+		if len(q.Columns) == 0 || q.Columns[0].Bucket != "month" {
+			t.Errorf("by_month: dimension bucket = %+v, want a month bucket",
+				q.Columns)
+		}
+		if len(q.Rows) != 0 {
+			t.Errorf("by_month: rows = %+v, want none (a bucket has no declared closure)", q.Rows)
+		}
 	}
 }
 

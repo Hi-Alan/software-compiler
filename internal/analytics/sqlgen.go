@@ -93,31 +93,78 @@ type SQLFile struct {
 // Every value the query consumes is BOUND, never inlined. That is a security
 // property, not a style choice: a declared enum value reaching the SQL text
 // verbatim is an injection seam the moment a spec author writes `'); DROP …`.
+//
+// # A window is two parameters, each carrying ITS OWN bound
+//
+// The window's two edges are distinct binds: `from` is the opening edge and
+// `to` the closing edge, and for a calendar window they are offsets from the
+// same anchor but with different offsets (a `period: month` window is
+// `{anchor: month}` .. `{anchor: month, months: 1}` before any shift). A single
+// shared window value could not describe both, which is why each param now
+// carries a resolved Bound. The period/offset arithmetic lives in window.go.
 type SQLParam struct {
 	Name string `json:"name" yaml:"name"`
 	// Kind is the value's type: date, text, number, boolean. It tells the
 	// executor how to bind, and it is why the boolean key pair travels as two
 	// parameters instead of as a literal pair spelled in this file.
 	Kind string `json:"kind" yaml:"kind"`
-	// Window is the binding for a :from / :to parameter: which window the
-	// executor must resolve the bound to. This is where the period / offset
-	// semantics live, precisely because they are not portable SQL.
-	Window *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
+	// Layout is the storage format the executor uses to materialise Bound
+	// (see window.go's LayoutDate / LayoutDateTime). Present on a window
+	// parameter; absent on a value parameter, which carries no window.
+	Layout string `json:"layout,omitempty" yaml:"layout,omitempty"`
+	// Bound is THIS edge's offsets-from-anchor expression. Present on a window
+	// parameter; absent on a value parameter.
+	Bound *Bound `json:"bound,omitempty" yaml:"bound,omitempty"`
 	// Value is the literal the parameter binds, for a filter value or a
 	// grouping-key label.
 	Value string `json:"value,omitempty" yaml:"value,omitempty"`
 }
 
+// Column roles. `dim` is the consumer contract's spelling (cmd/agui-emit's
+// schema enumerates exactly dim|measure); a measure keeps its name.
+const (
+	RoleDim     = "dim"
+	RoleMeasure = "measure"
+)
+
+// OrderEntry is one query-level sort key: the column to order by and whether
+// the direction is descending. It is the contract's `order` element (an ARRAY,
+// unlike the spec's closed-set order token).
+type OrderEntry struct {
+	Name string `json:"name" yaml:"name"`
+	Desc bool   `json:"desc,omitempty" yaml:"desc,omitempty"`
+}
+
+// Row is one declaration-time closed-set key skeleton: the zero-fill contract's
+// per-query `rows` element. A non-empty list means the closure is declared
+// (render every key even when the query returned no row for it); absent means
+// the closure is whatever the rows observed.
+type Row struct {
+	Key   string `json:"key" yaml:"key"`
+	Label string `json:"label" yaml:"label"`
+}
+
 // SQLColumn is one result column, as the manifest describes it.
 type SQLColumn struct {
 	Name string `json:"name" yaml:"name"`
-	// Role is "dimension" or "measure".
+	// Role is RoleDim or RoleMeasure.
 	Role string `json:"role" yaml:"role"`
+	// Label is the column's human label. It equals Name: the analysis spec has
+	// no column-level label, and the consumer contract's label is what the
+	// columns event renders — the column name is the honest label there.
+	Label string `json:"label" yaml:"label"`
 	// Agg is the declared aggregate, on a measure column only.
 	Agg string `json:"agg,omitempty" yaml:"agg,omitempty"`
+	// Bucket is the declared time-bucket granularity, on a bucketed dimension
+	// column only (empty otherwise).
+	Bucket string `json:"bucket,omitempty" yaml:"bucket,omitempty"`
 	// Keys is the zero-fill closure: the declared key set a consumer must
 	// render even when the query returns no row for it. Present only on a
 	// dimension whose key set is declared.
+	//
+	// This is the column-level form of the same closure the query-level `rows`
+	// carries; both are emitted (the query-level form is what the consumer
+	// contract reads, the column-level one is this repo's superset).
 	Keys []string `json:"keys,omitempty" yaml:"keys,omitempty"`
 	// Filter records the measure's scope predicates, verbatim, so a consumer
 	// can explain a number without re-reading the spec.
@@ -128,6 +175,12 @@ type SQLColumn struct {
 type SQLQuery struct {
 	ID    string `json:"id" yaml:"id"`
 	Label string `json:"label,omitempty" yaml:"label,omitempty"`
+	// File is the single SQL artifact path the consumer contract names. The
+	// contract declares ONE statement per query, so the path is dialect-free
+	// (`sql/<id>.sql`). This repo emits one statement per dialect, so Files
+	// below carries the per-dialect paths that superset needs; File is the
+	// contract's single-file spelling.
+	File string `json:"file" yaml:"file"`
 	// Entity is the declared entity the statement reads.
 	Entity string `json:"entity" yaml:"entity"`
 	// Table is its physical table.
@@ -138,14 +191,24 @@ type SQLQuery struct {
 	Subject string `json:"subject" yaml:"subject"`
 	// Files maps each dialect to its statement path.
 	Files map[string]string `json:"files" yaml:"files"`
+	// DateColumn is the window-anchor column the two bound parameters bind
+	// against. It is the resolved DateField, so a consumer never re-derives
+	// "no date_field means created_at".
+	DateColumn string `json:"date_column" yaml:"date_column"`
 	// Columns is the result column set, dimensions first.
 	Columns []SQLColumn `json:"columns" yaml:"columns"`
 	// Params is the bound-parameter set, in binding order.
 	Params []SQLParam `json:"params,omitempty" yaml:"params,omitempty"`
-	// Order / Limit restate the compiled ordering so a consumer need not
-	// parse the SQL to learn it.
-	Order string `json:"order,omitempty" yaml:"order,omitempty"`
-	Limit *int   `json:"limit,omitempty" yaml:"limit,omitempty"`
+	// Order restates the compiled ordering as an array of {name,desc} entries,
+	// so a consumer need not parse the SQL to learn it. Absent when the query
+	// declares no order.
+	Order []OrderEntry `json:"order,omitempty" yaml:"order,omitempty"`
+	// Limit restates the compiled row cap.
+	Limit *int `json:"limit,omitempty" yaml:"limit,omitempty"`
+	// Rows is the query-level zero-fill skeleton, projected from the first (and
+	// only) dimension's declared closed set. Absent when that dimension has no
+	// declared set (a bucket, or a plain/via string key).
+	Rows []Row `json:"rows,omitempty" yaml:"rows,omitempty"`
 }
 
 // SQLManifest is the whole generated artifact set: analytics.json.
@@ -164,6 +227,16 @@ type SQLManifest struct {
 // holding two mutually exclusive statements would be unrunnable.
 func SQLFileName(queryID, dialect string) string {
 	return "sql/" + queryID + "." + dialect + ".sql"
+}
+
+// ManifestFileName is the dialect-free statement path the consumer contract
+// names as a query's `file`.
+//
+// This repo emits one statement per dialect (SQLFileName), so this form does
+// not itself exist on disk — it is the contract's single-file spelling, and the
+// per-dialect paths travel in the superset `files` map beside it.
+func ManifestFileName(queryID string) string {
+	return "sql/" + queryID + ".sql"
 }
 
 // safeQueryID reports whether a query id may become a file name.
@@ -267,14 +340,15 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 	}
 
 	entry := SQLQuery{
-		ID:      q.ID,
-		Label:   q.Label,
-		Entity:  q.Entity,
-		Table:   q.Table,
-		Subject: q.Subject,
-		Files:   map[string]string{},
-		Order:   q.Order,
-		Limit:   q.Limit,
+		ID:         q.ID,
+		Label:      q.Label,
+		File:       ManifestFileName(q.ID),
+		Entity:     q.Entity,
+		Table:      q.Table,
+		Subject:    q.Subject,
+		Files:      map[string]string{},
+		DateColumn: q.DateField,
+		Limit:      q.Limit,
 	}
 
 	var out []SQLFile
@@ -302,20 +376,83 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 		entry.Params = []SQLParam{}
 	}
 	entry.Columns = columnsOf(q)
+	entry.Order = orderEntriesOf(q)
+	entry.Rows = rowsOf(q)
 	return entry, out, nil
 }
 
-// columnsOf describes the result column set and its zero-fill closures.
+// columnsOf describes the result column set, its labels, buckets and zero-fill
+// closures.
 func columnsOf(q *QueryIR) []SQLColumn {
 	out := make([]SQLColumn, 0, len(q.Dims)+len(q.Measure))
 	for _, d := range q.Dims {
-		out = append(out, SQLColumn{Name: d.Name, Role: "dimension", Keys: d.Keys})
+		out = append(out, SQLColumn{
+			Name:   d.Name,
+			Role:   RoleDim,
+			Label:  d.Name,
+			Bucket: d.Bucket,
+			Keys:   d.Keys,
+		})
 	}
 	for _, m := range q.Measure {
-		out = append(out, SQLColumn{Name: m.Name, Role: "measure", Agg: m.Agg, Filter: m.Filter})
+		out = append(out, SQLColumn{
+			Name:   m.Name,
+			Role:   RoleMeasure,
+			Label:  m.Name,
+			Agg:    m.Agg,
+			Filter: m.Filter,
+		})
 	}
 	if out == nil {
 		return []SQLColumn{}
+	}
+	return out
+}
+
+// orderEntriesOf projects the compiled order key into the manifest's order
+// array. It mirrors sc-mini's projectOrder: value_* names the first measure,
+// key_* names the first dimension's result name, and desc is true for the
+// *_desc keys. An order naming a column the query does not declare yields no
+// entry — the SQL layer refuses that declaration with its own error, so this
+// projection must not invent a name for it.
+func orderEntriesOf(q *QueryIR) []OrderEntry {
+	if q.Order == "" {
+		return nil
+	}
+	desc := q.Order == OrderValueDesc || q.Order == OrderKeyDesc
+	var name string
+	switch q.Order {
+	case OrderValueAsc, OrderValueDesc:
+		name = firstMeasure(q)
+	case OrderKeyAsc, OrderKeyDesc:
+		name = firstDimension(q)
+	}
+	if name == "" {
+		return nil
+	}
+	return []OrderEntry{{Name: name, Desc: desc}}
+}
+
+// rowsOf projects the query-level zero-fill skeleton from the first (and only)
+// dimension.
+//
+// The rule is sc-mini's dimensionRowsForDim / closedSetRows (pass/analytics.go):
+// take dims[0]'s declared enum/boolean closed set, and label each key with the
+// key itself. A bucket dimension has no declared set (its keys are a temporal
+// series the window enumerates), and a dimension with no declared set (a plain
+// or via string key) yields nothing — in both cases the closure is whatever the
+// rows observed.
+func rowsOf(q *QueryIR) []Row {
+	if len(q.Dims) == 0 {
+		return nil
+	}
+	d := q.Dims[0]
+	if d.Bucket != "" || len(d.Keys) == 0 {
+		return nil
+	}
+	out := make([]Row, 0, len(d.Keys))
+	for _, k := range d.Keys {
+		out = append(out, Row{Key: k, Label: k})
 	}
 	return out
 }
@@ -356,11 +493,14 @@ func (b *sqlBuilder) value(kind, v string) string {
 //
 // A date's text form is deliberately not recorded here: it is the engine's
 // business and the executor already owns it. What the manifest records is
-// WHICH window the bound is, which is the part this package decided.
+// WHICH bound each edge is — the resolved offsets-from-anchor (window.go),
+// separately for from and to — plus the layout the executor materialises it in.
 func (b *sqlBuilder) windowPredicates(col string, win *WindowIR) []string {
-	from := b.param(SQLParam{Name: "from", Kind: "date", Window: win})
-	to := b.param(SQLParam{Name: "to", Kind: "date", Window: win})
-	return []string{col + " >= " + from, col + " < " + to}
+	from, to := windowBounds(win)
+	layout := paramLayout("date")
+	fromParam := b.param(SQLParam{Name: "from", Kind: "date", Layout: layout, Bound: &from})
+	toParam := b.param(SQLParam{Name: "to", Kind: "date", Layout: layout, Bound: &to})
+	return []string{col + " >= " + fromParam, col + " < " + toParam}
 }
 
 // text renders the finished statement: the generated-file banner, then the
