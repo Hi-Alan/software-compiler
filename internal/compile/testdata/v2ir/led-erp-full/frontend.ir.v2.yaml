@@ -19,6 +19,7 @@ pages:
           label: 名称
           type: string
     - kind: form
+      mode: create
       entity: Tenant
       label: 租户
       path: /tenants/create
@@ -33,6 +34,7 @@ pages:
           type: string
           required: true
     - kind: form
+      mode: edit
       entity: Tenant
       label: 租户
       path: /tenants/:id/edit
@@ -78,6 +80,7 @@ pages:
           label: 区域
           type: string
     - kind: form
+      mode: create
       entity: Partner
       label: 经销商
       path: /partners/create
@@ -104,6 +107,7 @@ pages:
           label: 区域
           type: string
     - kind: form
+      mode: edit
       entity: Partner
       label: 经销商
       path: /partners/:id/edit
@@ -156,6 +160,7 @@ pages:
           label: 所属经销商
           type: reference
     - kind: form
+      mode: create
       entity: Linkman
       label: 联系人
       path: /linkmans/create
@@ -185,6 +190,7 @@ pages:
             display: name
             display_column: name
     - kind: form
+      mode: edit
       entity: Linkman
       label: 联系人
       path: /linkmans/:id/edit
@@ -229,6 +235,7 @@ pages:
           label: 排序号
           type: integer
     - kind: form
+      mode: create
       entity: ProductCategory
       label: 产品分类
       path: /product_categories/create
@@ -243,6 +250,7 @@ pages:
           type: integer
           required: true
     - kind: form
+      mode: edit
       entity: ProductCategory
       label: 产品分类
       path: /product_categories/:id/edit
@@ -283,6 +291,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Product
       label: 产品
       path: /products/create
@@ -318,6 +327,7 @@ pages:
             - active
             - discontinued
     - kind: form
+      mode: edit
       entity: Product
       label: 产品
       path: /products/:id/edit
@@ -375,6 +385,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Quotation
       label: 报价单
       path: /quotations/create
@@ -412,6 +423,7 @@ pages:
               to: cancelled
               action: cancel
     - kind: form
+      mode: edit
       entity: Quotation
       label: 报价单
       path: /quotations/:id/edit
@@ -470,6 +482,7 @@ pages:
           label: 行金额(分)
           type: integer
     - kind: form
+      mode: create
       entity: QuotationLine
       label: 报价行
       path: /quotation_lines/create
@@ -494,6 +507,7 @@ pages:
           type: integer
           required: true
     - kind: form
+      mode: edit
       entity: QuotationLine
       label: 报价行
       path: /quotation_lines/:id/edit
@@ -622,6 +636,7 @@ pages:
                   source_column: tenant_id
                   target_column: tenant_id
       kind: form
+      mode: create
       entity: SalesOrder
       label: 订货单
       path: /sales_orders/create
@@ -741,6 +756,7 @@ pages:
                   source_column: tenant_id
                   target_column: tenant_id
       kind: form
+      mode: edit
       entity: SalesOrder
       label: 订货单
       path: /sales_orders/:id/edit
@@ -802,6 +818,7 @@ pages:
           label: 行金额(分)
           type: integer
     - kind: form
+      mode: create
       entity: OrderLine
       label: 订货行
       path: /order_lines/create
@@ -826,6 +843,7 @@ pages:
           type: integer
           required: true
     - kind: form
+      mode: edit
       entity: OrderLine
       label: 订货行
       path: /order_lines/:id/edit
@@ -872,6 +890,7 @@ pages:
           label: 发货状态
           type: enum
     - kind: form
+      mode: create
       entity: DeliveryOrder
       label: 发货单
       path: /delivery_orders/create
@@ -916,6 +935,7 @@ pages:
               to: delivered
               action: confirm_delivered
     - kind: form
+      mode: edit
       entity: DeliveryOrder
       label: 发货单
       path: /delivery_orders/:id/edit
@@ -975,6 +995,7 @@ pages:
           label: 发货数量
           type: integer
     - kind: form
+      mode: create
       entity: DeliveryOrderLine
       label: 发货行
       path: /delivery_order_lines/create
@@ -995,6 +1016,7 @@ pages:
           type: integer
           required: true
     - kind: form
+      mode: edit
       entity: DeliveryOrderLine
       label: 发货行
       path: /delivery_order_lines/:id/edit
@@ -1040,6 +1062,7 @@ pages:
           label: 收款状态
           type: enum
     - kind: form
+      mode: create
       entity: Receipt
       label: 收款单
       path: /receipts/create
@@ -1083,6 +1106,7 @@ pages:
               to: completed
               action: complete
     - kind: form
+      mode: edit
       entity: Receipt
       label: 收款单
       path: /receipts/:id/edit
@@ -1141,6 +1165,7 @@ pages:
           label: 信用额度(分)
           type: integer
     - kind: form
+      mode: create
       entity: PartnerBalance
       label: 经销商余额
       path: /partner_balances/create
@@ -1164,6 +1189,7 @@ pages:
           label: 信用额度(分)
           type: integer
     - kind: form
+      mode: edit
       entity: PartnerBalance
       label: 经销商余额
       path: /partner_balances/:id/edit

@@ -31,6 +31,7 @@ pages:
           label: 区域
           type: string
     - kind: form
+      mode: create
       entity: Partner
       label: 经销商
       path: /partners/create
@@ -57,6 +58,7 @@ pages:
           label: 区域
           type: string
     - kind: form
+      mode: edit
       entity: Partner
       label: 经销商
       path: /partners/:id/edit
@@ -101,6 +103,7 @@ pages:
           label: 所属经销商
           type: reference
     - kind: form
+      mode: create
       entity: Linkman
       label: 联系人
       path: /linkmans/create
@@ -123,6 +126,7 @@ pages:
             display: name
             display_column: name
     - kind: form
+      mode: edit
       entity: Linkman
       label: 联系人
       path: /linkmans/:id/edit
@@ -163,6 +167,7 @@ pages:
           label: 哨兵项
           type: boolean
     - kind: form
+      mode: create
       entity: ProductCategory
       label: 产品分类
       path: /product_categories/create
@@ -180,6 +185,7 @@ pages:
           label: 哨兵项
           type: boolean
     - kind: form
+      mode: edit
       entity: ProductCategory
       label: 产品分类
       path: /product_categories/:id/edit
@@ -223,6 +229,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Product
       label: 产品
       path: /products/create
@@ -258,6 +265,7 @@ pages:
             - active
             - archived
     - kind: form
+      mode: edit
       entity: Product
       label: 产品
       path: /products/:id/edit
@@ -321,6 +329,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Lead
       label: 销售线索
       path: /leads/create
@@ -378,6 +387,7 @@ pages:
               to: lost
               action: mark_lost
     - kind: form
+      mode: edit
       entity: Lead
       label: 销售线索
       path: /leads/:id/edit
@@ -516,6 +526,7 @@ pages:
               source_column: partner_id
               target_column: partner_id
       kind: form
+      mode: create
       entity: Quotation
       label: 报价单
       path: /quotations/create
@@ -619,6 +630,7 @@ pages:
               source_column: partner_id
               target_column: partner_id
       kind: form
+      mode: edit
       entity: Quotation
       label: 报价单
       path: /quotations/:id/edit
@@ -687,6 +699,7 @@ pages:
           label: 行金额
           type: integer
     - kind: form
+      mode: create
       entity: QuotationLine
       label: 报价明细
       path: /quotation_lines/create
@@ -724,6 +737,7 @@ pages:
           label: 行序
           type: integer
     - kind: form
+      mode: edit
       entity: QuotationLine
       label: 报价明细
       path: /quotation_lines/:id/edit
@@ -786,6 +800,7 @@ pages:
           label: 来源报价
           type: reference
     - kind: form
+      mode: create
       entity: SalesOrder
       label: 销售订单
       path: /sales_orders/create
@@ -831,6 +846,7 @@ pages:
               to: cancelled
               action: cancel
     - kind: form
+      mode: edit
       entity: SalesOrder
       label: 销售订单
       path: /sales_orders/:id/edit
@@ -900,6 +916,7 @@ pages:
           label: 行金额
           type: integer
     - kind: form
+      mode: create
       entity: OrderLine
       label: 订单明细
       path: /order_lines/create
@@ -937,6 +954,7 @@ pages:
           label: 行序
           type: integer
     - kind: form
+      mode: edit
       entity: OrderLine
       label: 订单明细
       path: /order_lines/:id/edit
@@ -996,6 +1014,7 @@ pages:
           label: 备注
           type: string
     - kind: form
+      mode: create
       entity: DeliveryOrder
       label: 发货单
       path: /delivery_orders/create
@@ -1041,6 +1060,7 @@ pages:
               to: delivered
               action: complete_delivery
     - kind: form
+      mode: edit
       entity: DeliveryOrder
       label: 发货单
       path: /delivery_orders/:id/edit
@@ -1111,6 +1131,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Receipt
       label: 收款单
       path: /receipts/create
@@ -1160,6 +1181,7 @@ pages:
               to: confirmed
               action: confirm
     - kind: form
+      mode: edit
       entity: Receipt
       label: 收款单
       path: /receipts/:id/edit

@@ -41,6 +41,7 @@ entities:
             - contact
             - credit_limit
         - kind: form
+          mode: create
           entity: Supplier
           label: 供应商
           path: /suppliers/create
@@ -52,6 +53,7 @@ entities:
             - address
             - credit_limit
         - kind: form
+          mode: edit
           entity: Supplier
           label: 供应商
           path: /suppliers/:id/edit
@@ -158,6 +160,7 @@ entities:
             - list_price
             - stock_level
         - kind: form
+          mode: create
           entity: Product
           label: 物料
           path: /products/create
@@ -169,6 +172,7 @@ entities:
             - stock_level
             - safety_stock
         - kind: form
+          mode: edit
           entity: Product
           label: 物料
           path: /products/:id/edit
@@ -277,6 +281,7 @@ entities:
             - order_total
             - state
         - kind: form
+          mode: create
           entity: PurchaseOrder
           label: 采购订单
           path: /purchase_orders/create
@@ -288,6 +293,7 @@ entities:
             - delivery_address
             - state
         - kind: form
+          mode: edit
           entity: PurchaseOrder
           label: 采购订单
           path: /purchase_orders/:id/edit
@@ -458,6 +464,7 @@ entities:
             - qty
             - unit_price
         - kind: form
+          mode: create
           entity: PurchaseOrderLine
           label: 采购明细
           path: /purchase_order_lines/create
@@ -469,6 +476,7 @@ entities:
             - unit_price
             - seq
         - kind: form
+          mode: edit
           entity: PurchaseOrderLine
           label: 采购明细
           path: /purchase_order_lines/:id/edit

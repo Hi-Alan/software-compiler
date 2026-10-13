@@ -27,6 +27,7 @@ pages:
           label: ratio
           type: decimal
     - kind: form
+      mode: create
       entity: Product
       label: 产品
       path: /products/create
@@ -77,6 +78,7 @@ pages:
           label: ratio
           type: decimal
     - kind: form
+      mode: edit
       entity: Product
       label: 产品
       path: /products/:id/edit

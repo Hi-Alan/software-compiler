@@ -20,6 +20,7 @@ pages:
           label: 备注
           type: string
     - kind: form
+      mode: create
       entity: Order
       label: 订单
       path: /orders/create
@@ -36,6 +37,7 @@ pages:
           label: 渠道
           type: string
     - kind: form
+      mode: edit
       entity: Order
       label: 订单
       path: /orders/:id/edit
@@ -68,6 +70,7 @@ pages:
           label: 电话
           type: string
     - kind: form
+      mode: create
       entity: Customer
       label: 客户
       path: /customers/create
@@ -81,6 +84,7 @@ pages:
           label: 电话
           type: string
     - kind: form
+      mode: edit
       entity: Customer
       label: 客户
       path: /customers/:id/edit

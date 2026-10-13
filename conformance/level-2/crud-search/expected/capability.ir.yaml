@@ -58,6 +58,7 @@ entities:
             - number
             - amount
         - kind: form
+          mode: create
           entity: Invoice
           label: 发票
           path: /invoices/create
@@ -66,6 +67,7 @@ entities:
             - number
             - amount
         - kind: form
+          mode: edit
           entity: Invoice
           label: 发票
           path: /invoices/:id/edit

@@ -43,6 +43,7 @@ entities:
             - tier
             - ssn
         - kind: form
+          mode: create
           entity: Customer
           label: 客户
           path: /customers/create
@@ -52,6 +53,7 @@ entities:
             - tier
             - ssn
         - kind: form
+          mode: edit
           entity: Customer
           label: 客户
           path: /customers/:id/edit

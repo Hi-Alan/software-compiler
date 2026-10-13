@@ -23,6 +23,7 @@ pages:
           label: 等级
           type: enum
     - kind: form
+      mode: create
       entity: Customer
       label: 客户
       path: /customers/create
@@ -42,6 +43,7 @@ pages:
             - normal
             - vip
     - kind: form
+      mode: edit
       entity: Customer
       label: 客户
       path: /customers/:id/edit
@@ -80,6 +82,7 @@ pages:
           label: 所属客户
           type: reference
     - kind: form
+      mode: create
       entity: Contact
       label: 联系人
       path: /contacts/create
@@ -102,6 +105,7 @@ pages:
             display: name
             display_column: name
     - kind: form
+      mode: edit
       entity: Contact
       label: 联系人
       path: /contacts/:id/edit
@@ -144,6 +148,7 @@ pages:
           label: 标准价
           type: string
     - kind: form
+      mode: create
       entity: Product
       label: 商品
       path: /products/create
@@ -161,6 +166,7 @@ pages:
           label: 标准价
           type: string
     - kind: form
+      mode: edit
       entity: Product
       label: 商品
       path: /products/:id/edit
@@ -201,6 +207,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: Quote
       label: 报价单
       path: /quotes/create
@@ -248,6 +255,7 @@ pages:
               to: lost
               action: mark_lost
     - kind: form
+      mode: edit
       entity: Quote
       label: 报价单
       path: /quotes/:id/edit
@@ -319,6 +327,7 @@ pages:
           label: 行金额
           type: integer
     - kind: form
+      mode: create
       entity: QuoteLine
       label: 报价明细
       path: /quote_lines/create
@@ -360,6 +369,7 @@ pages:
           label: 行序
           type: integer
     - kind: form
+      mode: edit
       entity: QuoteLine
       label: 报价明细
       path: /quote_lines/:id/edit
@@ -427,6 +437,7 @@ pages:
           label: 来源报价
           type: reference
     - kind: form
+      mode: create
       entity: SalesOrder
       label: 销售订单
       path: /sales_orders/create
@@ -465,6 +476,7 @@ pages:
             display: quote_number
             display_column: quote_number
     - kind: form
+      mode: edit
       entity: SalesOrder
       label: 销售订单
       path: /sales_orders/:id/edit
@@ -532,6 +544,7 @@ pages:
           label: 行金额
           type: string
     - kind: form
+      mode: create
       entity: OrderLine
       label: 订单明细
       path: /order_lines/create
@@ -571,6 +584,7 @@ pages:
           label: 行序
           type: integer
     - kind: form
+      mode: edit
       entity: OrderLine
       label: 订单明细
       path: /order_lines/:id/edit

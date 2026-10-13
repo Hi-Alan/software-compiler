@@ -42,6 +42,7 @@ entities:
             - total_amount
             - status
         - kind: form
+          mode: create
           entity: ProcurementOrder
           label: 采购订单
           path: /procurement_orders/create
@@ -51,6 +52,7 @@ entities:
             - total_amount
             - status
         - kind: form
+          mode: edit
           entity: ProcurementOrder
           label: 采购订单
           path: /procurement_orders/:id/edit

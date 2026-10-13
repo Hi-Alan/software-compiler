@@ -21,6 +21,7 @@ pages:
           label: 是否哨兵项
           type: boolean
     - kind: form
+      mode: create
       entity: ComplaintCategory
       label: 投诉类别
       path: /complaint_categories/create
@@ -38,6 +39,7 @@ pages:
           label: 是否哨兵项
           type: boolean
     - kind: form
+      mode: edit
       entity: ComplaintCategory
       label: 投诉类别
       path: /complaint_categories/:id/edit
@@ -74,6 +76,7 @@ pages:
           label: 其他类别说明
           type: string
     - kind: form
+      mode: create
       entity: Ticket
       label: 工单
       path: /tickets/create
@@ -101,6 +104,7 @@ pages:
           label: 其他类别说明
           type: string
     - kind: form
+      mode: edit
       entity: Ticket
       label: 工单
       path: /tickets/:id/edit

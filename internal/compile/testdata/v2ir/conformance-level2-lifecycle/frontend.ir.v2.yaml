@@ -22,6 +22,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: ProcurementOrder
       label: 采购订单
       path: /procurement_orders/create
@@ -86,6 +87,7 @@ pages:
               to: cancelled
               action: cancel
     - kind: form
+      mode: edit
       entity: ProcurementOrder
       label: 采购订单
       path: /procurement_orders/:id/edit

@@ -42,6 +42,7 @@ entities:
             - phone
             - level
         - kind: form
+          mode: create
           entity: Customer
           label: 客户
           path: /customers/create
@@ -51,6 +52,7 @@ entities:
             - phone
             - level
         - kind: form
+          mode: edit
           entity: Customer
           label: 客户
           path: /customers/:id/edit
@@ -150,6 +152,7 @@ entities:
             - email
             - customer
         - kind: form
+          mode: create
           entity: Contact
           label: 联系人
           path: /contacts/create
@@ -159,6 +162,7 @@ entities:
             - email
             - customer
         - kind: form
+          mode: edit
           entity: Contact
           label: 联系人
           path: /contacts/:id/edit
@@ -259,6 +263,7 @@ entities:
             - sku
             - list_price
         - kind: form
+          mode: create
           entity: Product
           label: 商品
           path: /products/create
@@ -268,6 +273,7 @@ entities:
             - sku
             - list_price
         - kind: form
+          mode: edit
           entity: Product
           label: 商品
           path: /products/:id/edit
@@ -369,6 +375,7 @@ entities:
             - grand_total
             - state
         - kind: form
+          mode: create
           entity: Quote
           label: 报价单
           path: /quotes/create
@@ -379,6 +386,7 @@ entities:
             - grand_total
             - state
         - kind: form
+          mode: edit
           entity: Quote
           label: 报价单
           path: /quotes/:id/edit
@@ -484,6 +492,7 @@ entities:
             - unit_price
             - line_total
         - kind: form
+          mode: create
           entity: QuoteLine
           label: 报价明细
           path: /quote_lines/create
@@ -495,6 +504,7 @@ entities:
             - unit_price
             - line_total
         - kind: form
+          mode: edit
           entity: QuoteLine
           label: 报价明细
           path: /quote_lines/:id/edit
@@ -603,6 +613,7 @@ entities:
             - state
             - source_quote
         - kind: form
+          mode: create
           entity: SalesOrder
           label: 销售订单
           path: /sales_orders/create
@@ -614,6 +625,7 @@ entities:
             - state
             - source_quote
         - kind: form
+          mode: edit
           entity: SalesOrder
           label: 销售订单
           path: /sales_orders/:id/edit
@@ -722,6 +734,7 @@ entities:
             - unit_price
             - line_total
         - kind: form
+          mode: create
           entity: OrderLine
           label: 订单明细
           path: /order_lines/create
@@ -733,6 +746,7 @@ entities:
             - unit_price
             - line_total
         - kind: form
+          mode: edit
           entity: OrderLine
           label: 订单明细
           path: /order_lines/:id/edit

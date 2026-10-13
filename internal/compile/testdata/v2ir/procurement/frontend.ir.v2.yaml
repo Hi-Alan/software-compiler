@@ -22,6 +22,7 @@ pages:
           label: 信用额度
           type: money
     - kind: form
+      mode: create
       entity: Supplier
       label: 供应商
       path: /suppliers/create
@@ -62,6 +63,7 @@ pages:
           label: 信用额度
           type: money
     - kind: form
+      mode: edit
       entity: Supplier
       label: 供应商
       path: /suppliers/:id/edit
@@ -124,6 +126,7 @@ pages:
           label: 库存
           type: quantity
     - kind: form
+      mode: create
       entity: Product
       label: 物料
       path: /products/create
@@ -152,6 +155,7 @@ pages:
           label: 安全库存
           type: decimal
     - kind: form
+      mode: edit
       entity: Product
       label: 物料
       path: /products/:id/edit
@@ -202,6 +206,7 @@ pages:
           label: 状态
           type: enum
     - kind: form
+      mode: create
       entity: PurchaseOrder
       label: 采购订单
       path: /purchase_orders/create
@@ -262,6 +267,7 @@ pages:
               to: received
               action: receive
     - kind: form
+      mode: edit
       entity: PurchaseOrder
       label: 采购订单
       path: /purchase_orders/:id/edit
@@ -343,6 +349,7 @@ pages:
           label: 单价
           type: money
     - kind: form
+      mode: create
       entity: PurchaseOrderLine
       label: 采购明细
       path: /purchase_order_lines/create
@@ -384,6 +391,7 @@ pages:
           label: 行序
           type: integer
     - kind: form
+      mode: edit
       entity: PurchaseOrderLine
       label: 采购明细
       path: /purchase_order_lines/:id/edit

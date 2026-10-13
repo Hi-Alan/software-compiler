@@ -23,6 +23,7 @@ pages:
           label: 等级
           type: enum
     - kind: form
+      mode: create
       entity: Customer
       label: 客户
       path: /customers/create
@@ -42,6 +43,7 @@ pages:
             - normal
             - vip
     - kind: form
+      mode: edit
       entity: Customer
       label: 客户
       path: /customers/:id/edit
@@ -80,6 +82,7 @@ pages:
           label: 所属客户
           type: reference
     - kind: form
+      mode: create
       entity: Contact
       label: 联系人
       path: /contacts/create
@@ -102,6 +105,7 @@ pages:
             display: name
             display_column: name
     - kind: form
+      mode: edit
       entity: Contact
       label: 联系人
       path: /contacts/:id/edit
@@ -142,6 +146,7 @@ pages:
           label: 商机金额
           type: integer
     - kind: form
+      mode: create
       entity: Visit
       label: 拜访
       path: /visits/create
@@ -168,6 +173,7 @@ pages:
           label: 商机金额
           type: integer
     - kind: form
+      mode: edit
       entity: Visit
       label: 拜访
       path: /visits/:id/edit

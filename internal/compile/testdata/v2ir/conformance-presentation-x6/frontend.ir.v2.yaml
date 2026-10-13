@@ -19,6 +19,7 @@ pages:
           label: 等级
           type: enum
     - kind: form
+      mode: create
       entity: Customer
       label: 客户
       path: /customers/create
@@ -35,6 +36,7 @@ pages:
             - gold
             - silver
     - kind: form
+      mode: edit
       entity: Customer
       label: 客户
       path: /customers/:id/edit
