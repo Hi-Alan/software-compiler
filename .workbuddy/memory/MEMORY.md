@@ -262,7 +262,7 @@ sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DIST
 **(3) 裁决登记**：owner 裁决 **N2 = 给 BIR 引入 temporal 类型（date/datetime）** ⇒ 先纯取证（`r27-temporal-scope`，五问含
 **v1 等价性**：若 v1 支持日期字段而 v2 不支持，则是**回归、属补齐而非新增**，代价与结论完全不同）。
 ⏳ 仍待裁：**N3**（是否拆分 params 的窗口参数与值参数）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略。
-## 18. 🔴 派发前的「文件域边界」必须实证，不得采信报告的形态建议
+## 25. 🔴 派发前的「文件域边界」必须实证，不得采信报告的形态建议
 
 实测（R27 派发 T-A）：报告 §7 建议 draft 批同改 `spec/02-kernel.md:85` + G14 + level-2-profile。lead 用 `git log` 实证**本仓既有范式**：
 `9170afb`（**draft**：RFC 文件 + `docs/rfcs/README.md` + 报告，**不含 `spec/`/`schemas/`**）
@@ -274,23 +274,23 @@ sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DIST
    （与 §3.9「形态规定须能回答『谁读它』」**同源但对象不同**：前者管**新建物谁消费**，本条管**已有物的改动归哪一波**。）
 ⇒ 推论：当某批**不**改某文件时，该批的产物必须**内联「逐字 before/after 文本」**，供后续批照抄（T-A 的 Spec impact 节）。
 
-## 19. ⚠️ 未跟踪文件有**第三态**：安装残留 ⇒ 不提交、不删除
+## 26. ⚠️ 未跟踪文件有**第三态**：安装残留 ⇒ 不提交、不删除
 
 实测：`?? .workbuddy/skills/scc-lowcost-regress.zip`（8009 B，早于本批）经查为 `.workbuddy/skills/scc-lowcost-regress/`
 的**打包副本**（3 条目：SKILL.md / references/golden-conformance.md / scripts/regress.sh）⇒ 定性 **安装残留**。
 ⇒ §17 的「逐个定性」有三态而非两态：**采纳 / 删除 / 安装残留（不提交不删除）**。⛔ 不得因「看着没问题就一起提交」，也⛔ 不得擅自删除。
 
-## 20. ⚠️ zsh 下 glob 无匹配会**打断 `&&` 链**（与「grep 无匹配返 1」同族）
+## 27. ⚠️ zsh 下 glob 无匹配会**打断 `&&` 链**（与「grep 无匹配返 1」同族）
 
 实测：`ls docs/rfcs/RFC-0023* 2>&1 | head -3 && echo ...` 在 zsh 报 `no matches found` ⇒ exit 1 ⇒ **后续 `&&` 段全部不执行**，
 导致「git status 一行没打印」这种**看起来像工具坏了**的假象。⇒ 同类守卫一律用 `;` 分隔或 `if cmd; then … else … fi`，**别用 `&&`**。
 
-## 21. 幂等提交的次序：`git add` 精确路径 → 核对暂存列 → `git commit -m … -- <paths>`
+## 28. 幂等提交的次序：`git add` 精确路径 → 核对暂存列 → `git commit -m … -- <paths>`
 
 实测（r26-fix-col 代提）：`git commit -- <paths>` 对**未跟踪**新文件不生效（需先 `git add`）。
 ⇒ 正确次序：① `git add <逐条精确路径>`（含新文件）② `git diff --cached --name-only` 核对**恰好**是本批清单 ③ `git commit -m "…" -- <paths>`。
   ③ 的 pathspec 是**防并行 agent 预暂存文件被带走**的第二道闸。
-## 22. 🔴 「闸门存在」≠「闸门覆盖到新对象」
+## 29. 🔴 「闸门存在」≠「闸门覆盖到新对象」
 
 实测（`r27b` 发现，lead 亲验）：`internal/bir/field_types.go:259-273` 的 `validateFieldTypeParams` **先**判
 `if !compositeFieldTypes[f.Type] { …; return }` ⇒ 非 composite 类型（如拟新增的 `date`/`datetime`）**提前返回**，
@@ -299,9 +299,9 @@ sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DIST
 
 ⇒ **纪律**：给闭集**加成员**时，必须同时问「**既有的门控/校验是否会覆盖这个新成员**」。
    典型漏法：门控写在**新成员走不到的分支里**（早退 / 类型分派未命中 / 只门旧版本号）。
-   与 §26「cap 骨架按需长出」同族：**结构存在 ≠ 结构覆盖**。
+   与 PROGRESS §26「cap 骨架按需长出」同族：**结构存在 ≠ 结构覆盖**。
 
-## 23. ✅ 正面范式：agent 主动「删掉超出证据的结论」应被记录与复制
+## 30. ✅ 正面范式：agent 主动「删掉超出证据的结论」应被记录与复制
 
 实测（`r27b` 收尾轮）：其在报告与 RFC 里**主动删除**了「违反任一条都会静默漏行」这类超出实测范围的结论，
 改为逐条标注**证据边界**（「已实测：若 X 则引擎上 Y」/「未测量：编译器当前是否产生 X」），
@@ -310,10 +310,52 @@ sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DIST
 ⇒ 这是「结论强度不得超过证据强度」的**自我执行**。lead 应在**收口记录里显式表扬并归纳其做法**，
    因为它比「被 lead 逼出来的更正」更有价值：前者是**流程内生**的，后者依赖 lead 恰好发现。
 
-## 24. ⚠️ lead 自省：不得凭「文件已存在」推断 agent 的结论
+## 31. ⚠️ lead 自省：不得凭「文件已存在」推断 agent 的结论
 
 实测（本轮）：lead 在**未读** `r27b` 报告的情况下，于消息中断言「`r27b` 报出版本门控陷阱…」。
 归因**碰巧正确**（其报告 §4 确有该发现），但**方法违规**——结论先于证据。
 
 ⇒ **纪律**：转述 agent 结论前**必须先读其报告并定位章节号**；「产物文件已落盘」只能证明**它做过事**，
    不能证明**它得出了什么结论**。这与 §3.10「转述必须能指出章节号」是同一纪律的**前置条件**版本。
+
+## 32. ⚠️ **提交信息 ≠ 内容**：不得以 commit message 作「已更新 X」的证据
+
+实测（本轮）：`4723278` 的提交信息自称 `… RFC-0018/0019 edits, **README status**`。
+但其 `--stat` 里唯一的 README 是 **`docs/planning/integrate-sc-mini/README.md`**（`:56`），
+**从未触碰 `docs/rfcs/README.md`** ⇒ 追查 `docs/rfcs/README.md` 为何缺 RFC-0018–0022 时，
+**差点把「已更新」当作前提**（若采信提交信息，就会去别处找原因，方向全错）。
+
+⇒ **纪律**：凡以提交信息为「某文件已被更新 / 某状态已同步」的证据，**必须同时 `git show --stat -- <path>` 核对文件名**。
+   与 §7「派发记录已提交 ≠ agent 已启动」**同族**：**任何一种自述（消息 / 任务清单 / 进度表）都不是判据，只有内容本身是。**
+
+## 33. 🔴 断言「某集合的极值 / 完整性」时，必须**同时**枚举**文件系统**与**索引（映射）表**
+
+实测（本轮）：lead 此前断言「最高现有 RFC = 0022」，依据是 `ls docs/rfcs/` —— **只枚举了目录**。
+本轮同时枚举**文件系统**与 **`docs/rfcs/README.md` 的 Index 表**，一次撞出两个真问题：
+
+| 发现 | 内容 |
+|---|---|
+| **N4** | Index **不含 RFC-0018/0019/0020/0021/0022**（`grep -c` = **0**），而其中 **0018/0019/0020 是 `accepted`**；且 **RFC-0016 文件 `accepted` 而 Index 写 `draft`** ⇒ 索引现呈 `…0017 → 0023` 跳号 |
+| **N5** | `spec/03-rfc/0023-pipeline-arch-review.md`（**不在 `docs/rfcs/`**）第 1 行**自称 `# RFC-0023`** ⇒ 与 `docs/rfcs/RFC-0023-bir-temporal-types.md` **编号争用** |
+
+⇒ **纪律**：**「两处清单不一致」本身就是发现**，不是噪声。凡「目录 / 索引 / 注册表 / 清单」与真实文件**双份存在**时，
+   断言极值或完整性**必须两份都查**，并**显式说明是哪一份**。
+   ❗与 §13「一个概念在多层各有载体，要穷举定义处」是**同族但对象不同**：§13 管**同一概念横跨多层 struct**，
+   本条管**同一份清单横跨多个存储位置**（磁盘 vs 索引）。缺任一份 ⇒ 结论上限**低于**「可能」。
+   ⚠️ 且**不要把它当成「新交付的错」**：本轮 drift **早于** T-A；T-A 只被要求「加一行」，加得**完全正确且无 reflow**。
+
+## 34. ⚠️ 多 target 词汇表改动的范围：先数清「**谁有哪张表**」，再动手
+
+实测（本轮，T-D1 派发前置）：本仓 **5 个 target**，三层词汇表**不是每个都有**：
+
+| target | `language.types` | `storage.column_types` | `action.cel_types` |
+|---|---|---|---|
+| `gin.v2` / `laravel.v2` / `laravel-cap.v2` | ✅ | ✅ | ✅ |
+| `vue.v2` / `vue-cap.v2` | ✅（且**连 `timestamp`/`bigint` 都没声明**） | ⛔ 无 | ⛔ 无 |
+
+⇒ 「给三 backend 加 date/datetime」这句**口头分组不足以为范围**；**必须先把上表填出来**（`grep -c` 三张表逐 target）。
+⇒ 同时发现 **注释自称的校验强度必须与代码核对**：`templates/laravel.v2/target.v2.yaml:165-167` 自称
+   「LoadTarget rejects a cel_types table that does not declare exactly the declared types, **in both directions**」，
+   而 `internal/render/v2/target.go:411-431` 的**注释与实现都表明只有单向**（多余项 ⇒ **load 期**报错；
+   **缺失**项 ⇒ 走 `CelScalar`（`target.go:525-531`）的**用期**失败）。
+   ⇒ **纪律**：target/template 的注释是**文档**，不是契约；凡据此判断「已有闸门」必须先读实现（§29 同族）。

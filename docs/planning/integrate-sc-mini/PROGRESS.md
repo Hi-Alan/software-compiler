@@ -2586,5 +2586,107 @@ lead 试图以 `SendMessage` 续用 `r27b-rfc-draft` 做 accept 批更新，返�
 
 `T-B` 交付 ⇒ lead 逐项复现（重点是**门控变红**与 **spec/schema 同步**）⇒ 再并行 `T-C`（lowering 贯通，含 3 处 `default→string`）· `T-D1`（三 backend `column_types`）· `T-D2`（两前端控件四件套）⇒ `T-E`（analytics 解禁，依赖 T-D1）。
 
+---
+
+## 35. `T-B` 收口（2026-10-13 05:0x）+ **两项新建待裁**
+
+提交：**`9f2a6fe`**（T-B 实现批，**11 files, +640/−20**）· **`ec6f016`**（RFC 接受后一致性修正：补 errata（闭集注册移交 T-D1）+ §6 提议文本 `draft`→`accepted`）。
+两批合并后 `git status` **仅** `?? .workbuddy/skills/scc-lowcost-regress.zip`（安装残留，§32.5 已定性：不提交不删除）。
+
+### 35.1 lead 六项独立复现（全部成立）
+
+**复查前先重建二进制**：`go build -o /tmp/scc-regress/integrate-sc-mini-501/scc ./cmd/scc`（HEAD = `ec6f016`，**2026-10-13 05:05**）。
+⚠️ 复查时的旧二进制 mtime 为 `03:33`，**早于 `9f2a6fe`** ⇒ 若不重建就是拿旧产物验证新提交（本项目旧账：`./scc` 陈旧二进制 ⇒ 假红）。
+
+| # | 复现项 | lead 实测 |
+|---|---|---|
+| 1 | 全量单元测试 | `go test ./...` **全绿**（末 40 行无 FAIL） |
+| 2 | 6 个关键测试 | 4 个新增（`TestTemporalFieldTypesPositive` / `…VersionGate` / `…RejectsParams` / `TestBIR05SupersetKeepsExistingTypes`）+ `TestCapabilitiesRejectsParamTypeOutsideClosedSet` + `TestTemporalFieldType…` 相关 —— **全 PASS** |
+| 3 | 🔴 **门控可达性（§6.6 陷阱的对治）** | 注入 `BIRVersion05 = "0.0"` ⇒ `TestTemporalFieldTypeVersionGate` **变红**；还原 ⇒ 绿。（**只有能变红的才算接活**） |
+| 4 | 🔴 **真实编译器端到端探针** | `version: "0.4"` + `type: date` ⇒ 实报 `error PROC-001 at entities[0].fields[0].type: field type "date" requires Business IR version 0.5`；`version: "0.5"` ⇒ **通过**。⇒ 门控在**真编译器路径**上生效，不只在单元测试里生效 |
+| 5 | 基线口径（三要素①单跑/裸跑） | 单跑 `conformance --extension analytics.x6` = **T0 109 passed / 0 skipped**；裸跑 `conformance` = **T0 50 passed** ⇒ **未移动**（与 §32.2 一致） |
+| 6 | 唯一 golden 改动 | `conformance/level-1/negative/invalid-kernel/expected/diagnostics.json` 仅**版本列表消息** += `0.5`，**诊断条数不变** |
+
+### 35.2 T-B **超出任务书但必要** —— 裁决：**批准，不拆分**
+
+| 项 | agent 自述（R28 §8.2） | lead 逻辑推演核实 |
+|---|---|---|
+| 7 处等式枚举改 `versionAtLeast` | 「若只把 `0.5` 加进 `supportedVersions`，`money`/`quantity`/`address`/`decimal` 与 `units:`/`currencies:` 会被 **0.5 文档拒掉**」 | ✅ **成立**：旧条件 `version != "0.3" && version != "0.4"` 对 `"0.5"` 求值为 **True**（⇒ 误报「requires 0.3」拒绝 money）；`version == "0.4"` 对 `"0.5"` 为 **False**（⇒ units/currencies/scale 闸门**静默失效**） |
+
+⇒ **裁决**：批准「一并修 7 处 + 加 `TestBIR05SupersetKeepsExistingTypes` 锁定」（**不拆分**）。理由：一个**加法式 MINOR** 若同时**收紧**旧能力，就是把「0.5 单点」变成静默回归；这两件事在语义上同一批，拆开就会出现「0.5 已发布但旧类型被拒」的中间态。
+
+### 35.3 §6.7 要求 1 = **无 BIR substrate**（诚实发现；**未臆造校验面**）
+
+owner 裁的承载层是「BIR 值域校验」。T-B **穷举**了 BIR 中可能携带值的构造并**逐条给出消费点 `文件:行号`**（R28 §6）：
+
+| 候选构造 | 携带时态值？ | 消费点 |
+|---|---|---|
+| 字段 `default:` | ⛔ **构造不存在**（BIR `Field` 无该字段） | — |
+| CEL 字面量 | ⛔ 仅 `TypeBool/TypeInt/TypeString`，**无日期字面量** | `internal/expression/expression.go:22-26` |
+| seed / fixture 行数据 | ⛔ 编译期**从不摄入行** | `internal/bir/load.go` |
+| `require.values` | ⛔ 投影为客户端**前置门**，**不写入列** | `internal/pass/contract.go:323-335` |
+| reporting metric-filter `values` | ⚠️ **部分** —— 是**比较操作数**，不是存储值 | `internal/pattern/reporting.go:400-422` → `internal/lower/reporting.go:193` → `internal/render/v2/context_reporting.go:167-177` |
+
+⇒ **结论**：要求 1 是「**列**只接受编译器 layout」，而 **BIR 里没有任何构造把值写进时态列** ⇒ 无可校验对象。
+⇒ ⚠️ 唯一近邻（metric-filter 操作数）属**要求 2 的族**：要求 2 自身的推荐形态就用**日期形状的操作数**去比 **datetime 列**（`d >= '2026-01-05' AND d < '2026-01-06'`），**把要求 1 的逐字 layout 规则套上去会与要求 2 矛盾**。
+⇒ 📌 **报法纪律**：这是 **成功**结果（派发 prompt 已写死「查不到就如实报无 substrate ⇒ **成功**」）。⛔ **不改为「造一个校验面」**。
+⇒ **建议**：重指向 **target 入参校验面**（owner 本轮已排除在该批之外）或 **defer**。若坚持在 metric-filter 解析期强制，那是**新的规范决定**（每字段类型合法 layout 集合），须**先立规范**；且 layout 常量需**共享住处**——`internal/analytics` 导入 `internal/pattern`（`analytics/sqlgen.go:7`/`catalog.go:7`/`validate.go:9`）而**反向导入不存在**，BIR/pattern 侧连常量名都写不出。
+
+### 35.4 §7 闭集注册：**真阻塞**（非半成品），已移交 `T-D1` 并记 errata
+
+T-B 原型化 `closedset_v2_test.go` 的 `v2.field_type.temporal` 注册，**失败原文**：
+
+```
+closed set "v2.field_type.temporal": value date: action Item.create field probe:
+  target laravel declares no action.cel_types entry for "date"
+```
+
+根因（lead 亲读代码确认）：v2 管线对**每个经 action 可达的字段**要求 target 词汇表给出 coercion 项 —— `CelScalar` = `internal/render/v2/target.go:529-531`；表在 `templates/laravel.v2/target.v2.yaml:170-182`、`templates/gin.v2/target.v2.yaml:183`。
+`templates/**` **明确属 `T-D1`** ⇒ 注册是 **target 词汇表的后果**，不是 BIR 闭集的后果。
+⇒ **RFC §7 把该注册放在 BIR 批，是划法错误**；`ec6f016` 已补 errata 移交 `T-D1`。T-B **删掉原型而非改探针绕开 action 面** —— 正确处置（绕开等于把闸门做空）。
+
+### 35.5 🔴 新建待裁 **N4**：`docs/rfcs/README.md` 索引 drift（**不是 T-A 的错**）
+
+lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此前只 `ls docs/rfcs/`）后实测：
+
+| 事实 | 证据 |
+|---|---|
+| README Index **不含 RFC-0018 / 0019 / 0020 / 0021 / 0022** | `grep -c "RFC-001[89]\|RFC-002[012]" docs/rfcs/README.md` = **0**；索引现呈 `…0017 → 0023` 跳号 |
+| 其中 **0018 / 0019 / 0020 已是 `accepted`** | 三个文件 `Status` 行实测（0018/0019 owner 裁决 2026-10-05；0020 owner 审阅通过 2026-10-09） |
+| **RFC-0016 文件 `accepted` 而 README 写 `draft`** | 文件头 `Status = accepted`；README `:30` = `draft` ⇒ **二态不一致** |
+| 该 drift **早于本轮** | README 在本分支仅 8 次提交；`4723278` 的提交信息自称 "README status"，但其 `--stat` 里的 README 是 **`docs/planning/integrate-sc-mini/README.md`**，**未触碰 `docs/rfcs/README.md`** |
+| 同号文件**不是**争用 | `RFC-0020-revision-ownership-ring.md` / `RFC-0021-decision-brief.md` 头部自称「**提案**」「**决策材料**」，明示**不修改** RFC 正文 ⇒ 非独立 RFC，无需入索引 |
+
+⇒ **对 T-A 的定性**：T-A 被要求「加一行」，它就**只加一行、无 reflow**（§33.5 实测 diff 恰 1 行）——**执行正确**；问题是它**没有被要求对账索引本身**。属既有 drift 被新交付**暴露**，不是新交付引入。
+⇒ **建议处置**（待裁）：**只**给 README Index 补齐 0018–0022 五行（状态取各文件自身 `Status`）+ 修正 RFC-0016 行 ⇒ 使索引与文件系统二态一致。⛔ 不为「号段好看」动任何 RFC 正文。⚠️ 与 memory §4「映射表有而码表无 = drift ⇒ 必须处置」**同族但方向相反**（**码表有而映射表无**）。
+
+### 35.6 🔴 新建待裁 **N5**：`spec/03-rfc/0023-*` 与 `docs/rfcs/RFC-0023-*` **编号争用**
+
+| 对象 | 事实（实测） |
+|---|---|
+| `spec/03-rfc/0023-pipeline-arch-review.md` | **第 1 行自称** `# RFC-0023: Pipeline Architecture Review — Dual IR 合规性与扩展管线审查`；引入提交 `8287ce2 docs(spec): RFC-0023 pipeline architecture review draft (unattributed)`；**全仓仅一处引用**（`workspace-closure-2026-10-08.md:63`），且该处记载其为「**无关草稿**……与 integrate-sc-mini 计划无关联」 |
+| 命名空间 | 位于 **`spec/03-rfc/`**（该目录**仅此一个文件**，非第二条序号线），文件名**无 `RFC-` 前缀** ⇒ 不符合 `docs/rfcs/README.md:39`「新 RFC MUST 使用 `RFC-NNNN-<kebab-title>.md`」 |
+| 本轮 `docs/rfcs/RFC-0023-bir-temporal-types.md` | `Status = accepted`，已入索引 |
+| 非争用项（已排除） | `docs/RFC-0XXX-data-projection-interface.md` 头部自称 **`RFC-XXXX`**（占位，未主张任何数字）⇒ **不构成**争用 |
+
+⇒ **处置选项**（lead 倾向 **(A)**，理由：**不为编号而改他人历史归档稿**）：
+- **(A)** `docs/rfcs/README.md` 加一行脚注：`spec/03-rfc/0023-*` 是**未纳入本索引的历史草稿**，与本索引的 RFC-0023 **无关**。零改归档稿，仅消歧。
+- **(B)** 改该草稿**标题一行**为「Pipeline Architecture Review（草案；非 RFC 编号）」⇒ 根除歧义，但**改动了他人归档稿**（`8287ce2` 的原意是**原地保留**）。
+- **(C)** 移动 / 重命名文件到 `docs/planning/.../reports/` 或加后缀 ⇒ 动作最大，且同样改归档稿。
+
+### 35.7 lead 自省（本轮两处，均属**方法**而非结论）
+
+| # | 自省 | 对照纪律 |
+|---|---|---|
+| 1 | 我此前断言「最高现有 RFC = 0022」，依据是 `ls docs/rfcs/` —— **只枚举一个目录**。正确做法是**同时枚举文件系统与索引表**，因为「两者不一致」**本身就是发现**（本轮据此撞出 N4/N5） | §13「一个概念在多层各有载体，要穷举定义处」的**同族**：检索手段单一 ⇒ 结论上限低 |
+| 2 | 我用 `grep '^## '` 列 RFC 章节时误判「重复 §5」，实为 §6.3 **代码块内的逐字引文** | §30.2「grep 片段不得单独作语义证据」**再次命中**（§33.5 已记同一次，此处补记定性） |
+
+### 35.8 下一步（**owner 已批准**的批次顺序，见 §33.6/§34.5）
+
+`T-C`（lowering 贯通，含 3 处 `default→string` 静默降级）· `T-D1`（三 backend **三层词汇表同批**：`language.types` + `storage.column_types` + `action.cel_types`，并落地 §35.4 的闭集注册）· `T-D2`（两前端 registry 四件套 + `fields/date/`）→ `T-E`（analytics 解禁，依赖 `T-D1`）。
+⚠️ **派发前置（lead 本轮实测，必须写进 T-D1 prompt）**：五个 target = `gin.v2` / `laravel.v2` / `laravel-cap.v2`（**三张表齐全**）+ `vue.v2` / `vue-cap.v2`（**只有 `language.types`**，无 `column_types`/`cel_types`）。⇒ 前端 target 的 `language.types` **亦未声明** `date`/`datetime`（也**未**声明 `timestamp`/`bigint`）⇒ 「加两类型」的范围**不是三个 backend**，须先算清哪些 target 的哪张表要加。
+⚠️ 另：`templates/laravel.v2/target.v2.yaml:165-167` 注释自称「LoadTarget rejects a cel_types table that does not declare exactly the declared types, **in both directions**」；`internal/render/v2/target.go:411-431` 的**代码注释 **与实现都表明**只有单向**（`cel_types` 的多余项 ⇒ load 期报错；**缺失**项 ⇒ 走 `CelScalar` 的**用期**失败，`target.go:525-531`）。⇒ 该 target 注释**过度声称**，属文档口径问题，**登记为 T-D1 的顺带核对项**（⛔ 不改校验行为）。
+
+
 
 
