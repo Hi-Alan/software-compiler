@@ -357,3 +357,295 @@ tests:
         value:
           - { entity: Visit, correlate: status, date_field: created_at, window: inherit }
     expect_codes: [PRES-061]
+
+  # ===========================================================================
+  # S7a-2b 目标6① — the 24 sc-mini `examples/agent-analytics/acceptance/*.yaml`
+  # negatives, migrated one-for-one as `neg.<sc-mini stem>`. Codes come from
+  # docs/planning/integrate-sc-mini/code-mapping.md read through the S2a table
+  # (PRES §4.12, PROC §4.1, WIRE §4.13) — never guessed from name similarity.
+  #
+  # 21 of the 24 source files are migrated here; each case carries the source
+  # file's name so the mapping is auditable. 3 source files are 不触发/待裁 and
+  # are given NO case: PRES-040 has no raiser, and PRES-WIRE-001 → WIRE-014 is
+  # StatusReserved with no raiser. A negative_patch that cannot go red would
+  # assert nothing — the failure this suite exists to catch. The full per-file
+  # reconciliation lives in reports/R25-analytics-negative.md.
+  #
+  # Where a source violation is no longer expressible in this compiler the case
+  # adapts it and says so in its own description (median joined the agg closed
+  # set; the query-id check is duplicate-only; no temporal field is declarable,
+  # so a bucket case co-emits PRES-044).
+  # ===========================================================================
+
+  - id: neg.pres-001-app-mismatch
+    type: negative_patch
+    status: pass
+    description: the analysis spec names an app other than the compiled one (sc-mini PRES-001; mapped to parent PRES-001). The base declares app analytics_x6; renaming it makes the spec belong to a different app.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /app
+        value: other_app
+    expect_codes: [PRES-001]
+
+  - id: neg.pres-033-bad-name
+    type: negative_patch
+    status: pass
+    description: two queries share an id (sc-mini PRES-033). sc-mini's source violation was an ILLEGAL identifier (VisitsByState); here the analysis validator checks DUPLICATES only, and the parent PRES-033 meaning ("illegal or duplicated") is raisable only on the duplicate arm — so the case takes that arm. The illegal-name arm is 不触发 and is logged in the R25 report.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/id
+        value: visits_by_status
+    expect_codes: [PRES-033]
+
+  - id: neg.pres-039-bad-date-field
+    type: negative_patch
+    status: pass
+    description: the window anchor names a declared but non-temporal field (sc-mini PRES-039). sc-mini anchored on the text field `content`; this app can declare no temporal field at all (BIR 0.3 allowedFieldTypes has no date/datetime), so the case anchors on `amount` (integer) — the same "anchor is not temporal" diagnosis.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/date_field
+        value: amount
+    expect_codes: [PRES-039]
+
+  - id: neg.pres-041-empty-queries
+    type: negative_patch
+    status: pass
+    description: the spec declares no queries at all — every query is dead vocabulary (sc-mini PRES-041; mapped to parent PRES-041).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries
+        value: []
+    expect_codes: [PRES-041]
+
+  - id: neg.pres-044-bad-bucket
+    type: negative_patch
+    status: pass
+    description: a dimension buckets by a granularity outside the closed set (sc-mini PRES-044, bucket `decade`). The reporting bucket set is day|week|month|quarter|year.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/bucket
+        value: decade
+    expect_codes: [PRES-044]
+
+  - id: neg.pres-045-bucket-no-window
+    type: negative_patch
+    status: pass
+    description: a bucket dimension on an unbounded query; the zero-fill closure has no end to enumerate (sc-mini PRES-045). The base window is removed so the bucket has no bounded window. (PRES-044 also fires because the bucketed field is non-temporal and no temporal field is declarable; the case asserts its own PRES-045.)
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/bucket
+        value: month
+      - file: analysis.yaml
+        op: remove
+        path: /queries/0/window
+    expect_codes: [PRES-045]
+
+  - id: neg.scm-002-unknown-key
+    type: negative_patch
+    status: pass
+    description: a key the analysis schema does not know (sc-mini SCM-002 `metirc:`; the S2a §4.1 mapping lands it on parent PROC-004). Strict decoding refuses it rather than silently dropping the misspelled block.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/metirc
+        value:
+          - { name: visit_count, agg: count }
+    expect_codes: [PROC-004]
+
+  - id: neg.scm-004-bad-version
+    type: negative_patch
+    status: pass
+    description: the spec version is not one this compiler supports (sc-mini SCM-004; the S2a §4.1 mapping lands it on parent PROC-001). The only supported version is 0.1.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /version
+        value: "9.9"
+    expect_codes: [PROC-001]
+
+  - id: neg.pres-034-unknown-entity
+    type: negative_patch
+    status: pass
+    description: query.entity names an entity the Business IR does not declare (sc-mini PRES-034; mapped to parent PRES-034).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/entity
+        value: NoSuchEntity
+    expect_codes: [PRES-034]
+
+  - id: neg.pres-035-unknown-field
+    type: negative_patch
+    status: pass
+    description: a dimension names a field the query entity does not declare (sc-mini PRES-035; mapped to parent PRES-035).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/dimensions/0/field
+        value: no_such_field
+    expect_codes: [PRES-035]
+
+  - id: neg.pres-036-bad-agg
+    type: negative_patch
+    status: pass
+    description: agg outside count|count_distinct|sum|avg|median|min|max (sc-mini PRES-036). sc-mini's source used `median`, which this compiler's reporting closed set now admits, so the case takes a value still outside it — `median_distinct`. The closed-member arm of the source violation is legal by design and is logged in the R25 report.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/agg
+        value: median_distinct
+    expect_codes: [PRES-036]
+
+  - id: neg.pres-037-bad-filter
+    type: negative_patch
+    status: pass
+    description: measure.filter op outside the allowed subset — ref_is_sentinel is deliberately excluded (sc-mini PRES-037; mapped to parent PRES-037).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/1/measures/0/filter/0/op
+        value: ref_is_sentinel
+    expect_codes: [PRES-037]
+
+  - id: neg.pres-038-window-all-offset
+    type: negative_patch
+    status: pass
+    description: window declares an offset on period all; an unbounded window has no edge to shift (sc-mini PRES-038; mapped to parent PRES-038).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/window/period
+        value: all
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/window/offset
+        value: -1
+    expect_codes: [PRES-038]
+
+  - id: neg.pres-042-bad-via
+    type: negative_patch
+    status: pass
+    description: a via hop names a field the query entity does not declare (sc-mini PRES-042; mapped to parent PRES-042).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/via
+        value: [bogus]
+    expect_codes: [PRES-042]
+
+  - id: neg.pres-046-compare-bucket
+    type: negative_patch
+    status: pass
+    description: a baseline twin cannot be combined with a bucket dimension; the twin spans the full series (sc-mini PRES-046; mapped to parent PRES-046). PRES-044 co-fires because the bucketed field is non-temporal and no temporal field is declarable; the case asserts its own PRES-046.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/bucket
+        value: month
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/compare
+        value: { kind: previous }
+    expect_codes: [PRES-046]
+
+  - id: neg.pres-046-two-dimensions
+    type: negative_patch
+    status: pass
+    description: a query declares two dimensions; at most one is supported (sc-mini PRES-046; mapped to parent PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/dimensions
+        value:
+          - { field: status }
+          - { field: is_priority }
+    expect_codes: [PRES-046]
+
+  - id: neg.pres-046-year-ago-day
+    type: negative_patch
+    status: pass
+    description: year_ago is not defined for period day; it is defined for month or year (sc-mini PRES-046; mapped to parent PRES-046).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/window/period
+        value: day
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/compare
+        value: { kind: year_ago }
+    expect_codes: [PRES-046]
+
+  - id: neg.pres-047-via-chain-too-deep
+    type: negative_patch
+    status: pass
+    description: a via chain longer than the shared depth cap (4); the depth check runs before resolvability, so a chain that revisits an entity always exceeds it (sc-mini PRES-047; mapped to parent PRES-047).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: replace
+        path: /queries/2/dimensions/0/via
+        value: [customer, customer, customer, customer, customer]
+    expect_codes: [PRES-047]
+
+  - id: neg.pres-061-bad-correlate
+    type: negative_patch
+    status: pass
+    description: the correlate names an enum on the require side, so the EXISTS would correlate a different relationship than the author named (sc-mini PRES-061; mapped to parent PRES-061). sc-mini's source required a `Deal` entity this app does not declare; the case keeps the diagnosis and uses the declared `Visit`↔`Visit` pair.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/requires
+        value:
+          - { entity: Visit, correlate: status, date_field: created_at, window: inherit }
+    expect_codes: [PRES-061]
+
+  - id: neg.pres-065-link-inherit
+    type: negative_patch
+    status: pass
+    description: a require carrying a row link cannot also declare window inherit; the link's own day span is the constraint (sc-mini PRES-065; mapped to parent PRES-065).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/requires
+        value:
+          - { entity: Visit, correlate: customer, date_field: created_at, window: inherit, link: { kind: within_days_before_close, days: 30 } }
+    expect_codes: [PRES-065]
+
+  - id: neg.pres-065-not-link
+    type: negative_patch
+    status: pass
+    description: a require cannot combine `not` with a row link (sc-mini PRES-065; mapped to parent PRES-065). This is a different arm from neg.pres-065-link-inherit — the not+link conflict, which nothing else in this manifest exercises.
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/1/requires
+        value:
+          - { entity: Visit, correlate: customer, date_field: created_at, not: true, link: { kind: within_days_before_close, days: 30 } }
+    expect_codes: [PRES-065]
