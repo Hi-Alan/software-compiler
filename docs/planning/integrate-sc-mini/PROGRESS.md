@@ -3520,7 +3520,7 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 | `T-F3` | `duration` | ⏳ **原「需先裁 Reserved 码转正」前置不成立**（§46.1）；真实门待 `t-f-scout` 判（`Measure` 加字段是否属规范级新增） |
 | `compare` | 孪生查询发射 | ⏳ **原「平移落法前提未定」已被实测推翻 = 前提已落地**（§46.2）；剩余缺口待 `t-f-scout` 逐项列 |
 | `targets.x6` / 六扩展聚合 | 本提交上的重测 | ⏳ 未做（§44.3） |
-| **O2** | `reporting.x6` 缺时态正例 | ⏳ 留待 reporting 批次 |
+| **O2** | `reporting.x6` 缺时态正例 | ⏳ 留待 reporting 批次。⚠️ **形态已重新定性（§46.6），⛔ 不可按「加一条正例」派发** |
 | 旧待裁 | N3（params 拆分）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ |
 
 ## §46 T-F 前置条件的再取证 —— 两处「待办表」错误框定被纠正
@@ -3586,6 +3586,45 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 2. ✅ **「本仓无此结构」类否定结论会随其他批次落地而失效（过期）**。R26 说「本仓无逐边 `Bound`」当时为真；`r26-shape` 落地后即为假。
    ⇒ 凡引用**否定性**前置，必须附**复核日期/提交**；本次复核于 `46d73b5`。
 3. ⚠️ 本轮**未做完**的部分已登记：`duration` 规范级判定与 `compare` 缺口清单**交由 `t-f-scout`**，我**未**先行下结论。
+
+### 46.6 ⚠️ O2 的形态重新定性：**`reporting.x6` 可能根本没有「正例通道」**
+
+复核 O2（「`reporting.x6` 缺时态正例」）时实测其结构与 `analytics.x6` **根本不同**：
+
+| 扩展 | `git ls-tree HEAD -- conformance/extensions/<ext>/` 结果 |
+|---|---|
+| `analytics.x6` | `input/analysis.yaml` · `input/business.ir.yaml` · `manifest.yaml` · **`expected/analytics.json`** · **`expected/catalog.json`** · **`expected/sql/<query>.{mysql,sqlite}.sql`（12 个）** |
+| `reporting.x6` | `input/business.ir.yaml` · `manifest.yaml` —— ⛔ **无 `expected/` 目录** |
+
+且 `reporting.x6` 的 BIR 里**没有任何时态字段**（全仓 `type: date` 真声明只有 2 处，均在 `analytics.x6/input/business.ir.yaml:52` 及注释；`reporting.x6` 为 **0**）：
+
+```text
+$ git grep -n 'type: date' HEAD -- '*.yaml'
+HEAD:conformance/extensions/analytics.x6/input/business.ir.yaml:52:      - { name: visited_on, type: date, label: 拜访日期 }
+（其余 4 处命中在 patterns/registry/sequence.yaml，非业务实体字段）
+```
+
+`reporting.x6/manifest.yaml:104-113` 只有一条**负例** `rpt.008_date_field_not_temporal`（「date_field resolves but is an enum, not date/datetime」）。
+
+🔴 **据此，O2 的正确形态尚未确定**，三种可能且互斥：
+1. 若 `reporting.x6` **没有正例通道**（无 `expected/` ⇒ 只能靠 `manifest.yaml` 的 `expect_codes`/`absent_codes` 做负例）⇒ O2 **不是「加一条正例」**，而是「reporting 轨的正例判据该落在哪个 artifact 家族」这一**结构问题**（可能应落 `internal/compile/testdata/`）。
+2. 若正例通道存在但在别处（如比照 `analytics.x6` 新增 `expected/`）⇒ 需先确认**谁读它**（消费点 `文件:行号`），否则就是臆造形态。
+3. 若 `pattern/reporting.go` 的 `temporalFieldTypes` 分支确为**不可达**（`PROGRESS.md:2235` 曾如此登记）⇒ 缺的不只是语料，而是该分支在 reporting 轨是否本就无消费者。
+
+⇒ ⛔ **派发 O2 前必须先回答「谁读 `reporting.x6` 的期望产物？」**（纪律：prompt 里的形态规定必须能回答「谁读它？」并给出消费点）。
+⚠️ 本条**只登记、未动手、未下结论**；`t-f-scout` 未覆盖此问题（其任务限于 `duration`/`compare`/`PRES-069`）。
+
+### 46.7 🔗 跨批次浮现的**同一失败形态**（第三次出现，建议命名）
+
+| 批次 | 「闸门全绿」但实际零覆盖的分支 |
+|---|---|
+| §41（本轮前置） | 门的**断言语义比以为的弱**（`expect_codes` 是**包含**语义） |
+| `T-F1`（本批） | `link_days` lowering —— 语料 `link_days` 计数 **0** ⇒ 「全绿」与「实现全坏」不可区分 |
+| `O2`（本节） | reporting 轨 `temporalFieldTypes` 分支 —— 语料时态字段计数 **0** |
+
+⇒ 共性：**判据存在 ≠ 判据覆盖到该对象**。三条独立证据指向同一条纪律：
+**凡「某能力已实现」的 claim，必须同时给出该能力在判据侧的触发计数；计数为 0 ⇒ 该 claim 未被任何闸门保护。**
+（与 memory §2.4「登记『已保护』前先塞垃圾」同族，但本条是**在 claim 侧**的自检：给结论时就得报出触发计数。）
 
 ### 46.5 🔴 纪律沉淀（本轮 lead 自省）：**核对文档行号必须以 `git show HEAD:<file>` 为准，⛔ 不得直接读工作区**
 
