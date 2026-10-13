@@ -29,6 +29,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0015](RFC-0015-field-type-system.md) | Field Type System (decimal / money / quantity / address) | appendix-b §8.1 | accepted |
 | [RFC-0016](RFC-0016-endpoint-identity-key.md) | Endpoint Identity Key in Pattern Composition (`resource` → `(resource, path)`) | 非 appendix-b 单号（Endpoint 身份键定义空白） | draft |
 | [RFC-0017](RFC-0017-unit-conversion.md) | Unit Table and Numeric Rounding (计量单位表 · 数值舍入) | ADR-0001 §14ter Q15 补充裁决；修订 RFC-0015 的 quantity 分支（不关闭 X9 整体） | accepted |
+| [RFC-0023](RFC-0023-bir-temporal-types.md) | BIR Temporal Types (`date` / `datetime`) | G14（部分）；提升 RFC-0015 §9 的 date/datetime 一半 | draft |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
