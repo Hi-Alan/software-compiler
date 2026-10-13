@@ -2687,6 +2687,29 @@ lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此�
 ⚠️ **派发前置（lead 本轮实测，必须写进 T-D1 prompt）**：五个 target = `gin.v2` / `laravel.v2` / `laravel-cap.v2`（**三张表齐全**）+ `vue.v2` / `vue-cap.v2`（**只有 `language.types`**，无 `column_types`/`cel_types`）。⇒ 前端 target 的 `language.types` **亦未声明** `date`/`datetime`（也**未**声明 `timestamp`/`bigint`）⇒ 「加两类型」的范围**不是三个 backend**，须先算清哪些 target 的哪张表要加。
 ⚠️ 另：`templates/laravel.v2/target.v2.yaml:165-167` 注释自称「LoadTarget rejects a cel_types table that does not declare exactly the declared types, **in both directions**」；`internal/render/v2/target.go:411-431` 的**代码注释 **与实现都表明**只有单向**（`cel_types` 的多余项 ⇒ load 期报错；**缺失**项 ⇒ 走 `CelScalar` 的**用期**失败，`target.go:525-531`）。⇒ 该 target 注释**过度声称**，属文档口径问题，**登记为 T-D1 的顺带核对项**（⛔ 不改校验行为）。
 
+---
+
+## 36. 📌 派发记录：`T-C` / `T-D1` / `T-D2` 三批并行（2026-10-13 05:2x）
+
+> ⚠️ **本节只是「记录已写」，不是「agent 已启动」** —— 依据 §7 纪律，须另以**四类文件系统事实**核验：
+> ① 产物/报告文件是否出现 ② 报告 mtime ③ 隔离副本 ④ `git status --short`。
+
+| 批次 | agent | 内容 | 文件域（**允许**） | ⛔ 禁改域 |
+|---|---|---|---|---|
+| **`T-D1`** | `t-d1-target-vocab` | 5× target 的**三层词汇表**（`language.types` / `storage.column_types` / `action.cel_types`）+ **闭集注册**（`closedset_v2_test.go` 的 `v2.field_type.temporal`）+ 核对 `laravel.v2` 的过度声称注释 | `templates/*/target.v2.yaml` · `internal/conformance/closedset_v2_test.go` | `internal/bir/**` · `internal/pass/**` · `internal/lower/**` · `templates/*/overlays/**` · analytics 语料 |
+| **`T-C`** | `t-c-lowering` | 3 处 `default→string` 静默降级（`internal/pass/lower.go` · `internal/lower/endpoint.go` · `internal/render/pipeline/crud_backend_vm.go`）**定位 + 定性 + fail-closed 修法** | 上述三文件 + 相关测试 | `templates/**` · `internal/bir/**` · `closedset_v2_test.go` · analytics 语料 |
+| **`T-D2`** | `t-d2-frontend-registry` | 两前端 `overlays/registry.yaml` **四张表**（`widgets`/`field_init`/`field_setup`/`field_mount`）+ `fields/date/`·`fields/datetime/` 四件套 | `templates/vue.v2/overlays/**` · `templates/vue-cap.v2/overlays/**` | `templates/*/target.v2.yaml` · 三 backend `templates/**` · `internal/**`（只读）· analytics 语料 |
+
+**三批共同写死的硬要求**（均来自本轮实证，见 §35 与 memory §22/§25/§29/§34）：
+1. 🔴 **闸门必须先塞垃圾验证会变红**，并附**失败原文**。⛔ 「只读注释」不算证明。
+2. 🔴 **基线口径写全三要素**：单跑 `conformance --extension analytics.x6` = **109**；裸跑 = **50**；⛔ **不带** `--level`；⛔ **不用** `regress.sh conformance`（`:265` 硬编码 `--level all`）；⛔ **不用**仓库根 `./scc`（陈旧 ⇒ 假红）；改完**必须重新 `go build`**（- 本轮实测旧二进制 mtime `03:33` 早于 `9f2a6fe` 的教训）。
+3. 🔴 **禁改域逐批列明**，并在报告 §7 显式列「我**没**改什么」。
+4. 🔴 报告 §8 必须分「**实测**」与「**仅静态阅读**」两栏（静态阅读上限 = 「倾向」）。
+5. ⛔ 三批均**不 `git add` / `git commit`**，改动留工作区由 lead 代提。
+6. 📌 **T-D2 的已知跨批依赖**（如实报告即可，属**成功**结果）：两前端 `target.v2.yaml` 的 `language.types` 当前**不含** `date`/`datetime`（也**不含** `timestamp`/`bigint`），该表归 `T-D1`；若闸门闭集取自 `language.types`，则 T-D2 端到端生效**须待 T-D1 落地** ⇒ 已要求 T-D2 ⛔ 越界改 `target.v2.yaml`。
+7. 📌 **T-C 的架构约束**：`date` 的**物理存储类型换 target 就变** ⇒ ⛔ 不得在 Go 里硬编码；正确方向是**让边界不静默（fail-closed）**，⛔ 不是「再加一个硬编码分支」。⇒ 已要求 T-C 在报告里写出**否决过的方案与理由**。
+
+
 
 
 
