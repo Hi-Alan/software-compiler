@@ -522,3 +522,51 @@ agent 报：`/usr/bin/grep -n 'Guards' templates/gin.v2/overlays/handler.go.jet`
 1. §3.2 #10 里 `92fce5c`/`b18c741`/`6402737` 三个提交号系**从旧 §4 原文转录**，
    agent 只复核了 `8c49c72` ⇒ 要严格可核需逐个核。
 2. `handler.go.jet` 的定性 ——✅ **已由 lead 闭合**（§6.4）。
+
+---
+
+## 7. ✅ owner 裁决②：**`mode` 挂页面**（CapIR/PageCap），R21 派发（2026-10-12 21:15）
+
+> **裁决**：`mode` 挂页面（`capir.PageCap.Mode` → `tir2.Page.Mode`），**不采用**「只挂 PS 视图」。
+> ⛔ **本裁决不包含「一视图两页」的真修法**（§52.5 的丙/丁）—— owner 裁定按 §52.8 的
+> **5 步顺序**推进，**第 4 步另需产品语义裁决**。
+
+### 7.1 ✅ lead 派发前核实的 5 条事实（决定实现方式）
+
+| # | 事实（lead 亲读） | 对实现的含义 |
+|---|---|---|
+| 1 | 🔴 **`tir2.Page.Mode` 的 tag 是 `yaml:"mode,omitempty"`**（`tir2/frontend.go:27`） | ⚠️ **`omitempty` 不救你**——一旦填值，**每个 form 页的 golden 都会多一行 `mode:`** ⇒ **产物必变**，这是**预期**而非回归 |
+| 2 | **`tir2.Page{}` 全仓唯一构造点**是 `internal/lower/frontend.go:51` 的 `lowerPage` | ⇒ **赋值点唯一**，接线只有一行 |
+| 3 | **`capir.PageCap{}` 生产构造点共 4 处**：`crud.go:104/120/130` + **`search.go:171`** | ⚠️ **不止 3 处**——`search.go:171` 是第4 处，**lead 此前漏计**，已在 prompt 中更正 |
+| 4 | **`isEditForm` 只有一个调用方**：`internal/projection/wire/wire.go:501` | ⇒ 改判定的影响面封闭 |
+| 5 | **43 个 golden 文件含 `kind: form`**（其中 10+ 个是 v2 golden） | ⇒ **golden 变化面较大**，必须**逐个归因**，⛔ 不得整体 regen 了事 |
+
+⚠️ **事实 3 是 lead 的错**：§52.8 与 §50.3 都写「`crud.go` 三个构造点」，
+**漏了 `internal/pattern/search.go:171`** ⇒ 已在本节更正并写进 R21 prompt。
+
+### 7.2 🔴 一个必须在裁决里说清的后果（**owner 已知悉**）
+
+**挂页面 ⇒ `mode` 会出现在 v2 golden 里**（事实 1）。
+⇒ 这**不是**「顺手加个字段」，而是**产物形态变化**。
+⚠️ 但它是**正确的方向**：sc-mini 的 `tir.Page.Mode`（`json:"mode,omitempty"`）**同样会序列化**，
+且 sc-mini 有 6+ 处消费它 ⇒ **产物里没有这个字段，target 就无从消费**。
+
+⚠️ **因此 R21 的判据必须包含**：**逐个 golden 归因**（每个 form 页恰好多一行 `mode:`，
+且**取值与该页路径一致**——`/create` 页得 `create`、`/:id/edit` 页得 `edit`）。
+⛔ **若出现「`/create` 页拿到 `edit`」⇒ 立即停下报告**，那是取值逻辑错了。
+
+### 7.3 📋 R21 派发（1 个 agent，单批完成 §52.8 的第 1–3 步）
+
+**为什么合成一批而不是三批**：`isEditForm` 改读 `page.Mode` **依赖** CapIR 新字段
+⇒ §52.8#3 已警告「必须同批，否则 wire 会读一个还不存在的字段」。
+⇒ **第 1、2、3 步必须同批**，第 4 步（丙/丁）另批。
+
+| 步 | 内容 | 文件 |
+|---|---|---|
+| 1 | `capir.PageCap` 加 `Mode` 字段 + **4 个**生产构造点赋值 | `internal/capir/types.go`、`internal/pattern/crud.go`、`internal/pattern/search.go` |
+| 2 | `lowerPage` 一行赋值 | `internal/lower/frontend.go:51` |
+| 3 | `isEditForm` 改读 `page.Mode`（收敛为单一来源） | `internal/projection/wire/wire.go` |
+
+⚠️ **⛔ 本批不做**：§52.5 的丙/丁（一视图两页）、`entities.go:271-275` 的不变量。
+⚠️ **⛔ 本批不改**：`internal/presentation/`、`internal/prespec/`、`schemas/`、
+`internal/compile/compile.go`、`internal/conformance/runner.go`。
