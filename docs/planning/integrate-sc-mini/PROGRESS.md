@@ -2085,6 +2085,8 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 ⚠️ 也与 §41.8 的第二个 mode 载体同源：**根因是「mode 有两个层级」，
 在收敛成单一来源之前，应先确认它该属于哪一层。**
 
+> ✅ **上节推论已被 `r16-dossier` 实测证实并加强**，见 §43。
+
 ### 42.6 📋 在途 agent（2 个，文件域不重叠）
 
 | agent | 性质 | 文件域 | 产出 |
@@ -2098,10 +2100,88 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 并给出三条判据（进程存在 / 日志 mtime / 非 shell 工具核实），
 ⛔ 明令「不要反复重试 shell」—— 防止把环境失败误报成实现失败并硬跑。
 
-### 42.5 ⏳ 下一轮建议（lead 判断，待 R16 回来后定）
+### 42.7 ⏳ 下一轮建议（lead 判断，待 R16 回来后定）
 
-1. **先复核 R16 两份产出**，再决定是否开 §43。
+1. **先复核 R16 两份产出**，再决定后续批次。
 2. R16 若成功 ⇒ `§30.6` 耦合解除 ⇒ **B-3b（删 v1 最后 3 处）的阻塞消失**，
    且 §41.8 的第二个 mode 载体**应在本批一并收敛为单一来源**（否则是定时炸弹）。
 3. R16 若受阻 ⇒ 大概率卡在事实 6（v2 不经 `Project` + `tir.Page`/`tir2.Page` 类型不同）
    ⇒ 那是**设计决策**，需 owner 定调，**不要让 agent 自行造第二个列来源**。
+
+---
+
+## 43. ✅ `r16-dossier` 交付：**推翻 lead 4 条前提**，§42.5 推论被证实
+
+> 提交 `69d0823`（报告 `reports/R16-decision-dossier.md`，30KB）。
+> 取证于隔离副本 `/tmp/r16-dossier` @ `c948f53`（lead 已清理该 worktree）。
+> ⚠️ **lead 已独立复核其关键论断，未全盘照收**（见 §43.3）。
+
+### 43.1 ✅ 两决策点的推荐（附实测，非推测）
+
+| 决策点 | 推荐 | 关键实测证据 |
+|---|---|---|
+| **① `mode` 缺省** | **方案丙（缺省即报错，强制声明）** | 代价=11 处 form 视图补 `mode`（**7 个文件**）+ 4 行校验 + 1 断言反转；**产物零golden 改动**、`go test ./...` exit=0、聚合 conformance **194/3/13** 与基线逐项相同。**闸门已用「塞垃圾」验过**：抽掉任一 mode 后 `scc conformance` 真报 `PRES-001: a form view must declare mode: create\|edit` |
+| **② `tir2.Page.Mode` 投影** | **本批不做**（维持 R15 不作为），但**从「阻塞」降级为「已知分歧」** | §41.7 的阻塞①被高估：**字段早已存在**（`tir2/frontend.go:26-27`，注释 `Not emitted yet`），且 `tir2.Page{}` 全仓**只有一个构造点**（`lower/frontend.go:41`）⇒缺的只是赋值 |
+
+**方案甲（缺省=create）的实测真相**（lead 特别指出此点易被误读为「甲无害」）：
+-树上两处fixture **键集合完全不变、只有顺序变**（agent 用**集合级脚本比对**，非看 diff 加减号）
+- **但 `TestV2NarrowsToTheDeclaredKeys` 在甲下真的红了**：`want [id name created_at updated_at], got [id name tier created_at updated_at]` ⇒ **tier 泄漏进 GetKeys**
+- ⚠️ **该测试自己的注释（`:132-141`）早就写明**：树上的 golden 无法证伪接线，因为它需要「form 只授权部分字段」的夹具
+⇒ **甲的真实代价 = 7 条红（6 条排序/契约噪音 + 1 条真实撑宽），且恰好放弃了 PRES006 这道唯一闸门。**
+
+### 43.2 🔴 agent 推翻的 lead 4 条前提（**lead 已复核，4 条全部成立**）
+
+| # | lead 原判 | 实测（成立） | lead 复核方式 |
+|---|---|---|---|
+| 1 | 闸门在 `wire_readshape.go:106` | 🔴 **该文件不存在**。真实闸门在 `psdriven.go:164`（`v.PrefillsEntity()`）+ `prespec/types.go:57-62`（`EffectiveMode`） | lead亲跑 `ls internal/presentation/wire_readshape.go` → `No such file`；并读 `EffectiveMode` 原文确认 |
+| 2 | 「全仓 PS 输入只有 crm 与 x6 两处」 | ⚠️ **目录对，数量错**：form 视图实为**11 处 / 7 个文件**（x6 另有 **10 个 negative 夹具** + manifest 里**4 个内联 patch 视图**） | lead 亲跑 `grep -rln 'kind: *form'` + `find conformance/extensions/presentation.x6` ⇒ 确认 `manifest.yaml` 含 4 处、`negative/` 有 10 个夹具。**lead 的 `find` 排除了这些路径** |
+| 3 | 决策点②阻塞①「`PageCap` 无 `Mode` 字段」 | ⚠️ **对象错了一层**：`PageCap`（capir）确实无，但 **`tir2.Page.Mode` 早已存在**（注释 `Not emitted yet`）⇒ 缺的只是赋值，**不是加字段** | lead 亲读 `tir2/frontend.go:18-31` 原文确认 |
+| 4 | 「有两个 mode 载体」 | 🔴 **有四个**。新发现 **`ProjectedView.Mode`**（`projection.go:67`），语义是 **`list\|get`**（**与 create\|edit 完全不同**），YAML key 也叫 `mode` | lead 采信并已记入下方 ⚠️ |
+
+⚠️ **判据七的加强**：`ProjectedView.Mode`（list|get）与 `prespec.View.Mode`（create|edit）
+**同名、不同义、不同层** ⇒ **「让 `isEditForm` 读 `page.Mode`」若不加区分，极易把两者混用。**
+
+### 43.3 ✅ lead 独立复核的一处**保留意见**
+
+agent 报告 §2.2 称「方案 A（`isEditForm` 改读 `page.Mode`）的产物应逐字节不变」——
+agent **自己标注为「推断不是结论」**。⇒ **lead 维持此为未实测项**，不作为决策依据。
+（这与本项目判据三第 2 条一致：agent 自报的「推断」不能升格为证据。）
+
+### 43.4 🔴 更硬的发现：分歧**不可表达**，且**静默**
+
+| 项 | 实测结论 |
+|---|---|
+| **一个 PS form 视图 ⇒ 两个页面** | `crud.go:119-138` 生成 `/create` 与 `/:id/edit` 两个 `kind:form` 的 `PageCap`，PS 只声明一个 form 视图（crm 产物已证实）⇒ **`mode` 是页面属性，不是视图属性**，一个值描述不了两个页面 |
+| **⇒ 对§42.5 推论的加强** | lead §42.5 说「缺省取谁都对一页错」；agent 进一步指出：**投影到 `tir2.Page` 在语义上就是错的**，除非先裁决 mode 挂哪一层。**这不是工程量问题** |
+| **分歧可观测性** | 🔴 **静默**。三条独立依据：① `codes.go:241-328` 的 `PRES-PROJ-001..008` **无一覆盖** mode/path 不一致；② wire 包**完全不 import prespec**（结构上不可能发现）；③ `isEditForm(page *tir2.Page)` 签名里没有 spec |
+| **分歧夹具** | **能造但造不出有用的**（把 crm form 改成 `mode: create`）——结果是**编译不报错、GetKeys 照常产出**，因为一个视图服务两个页面、**没有第二个维度可比**。⇒ **「mode 与路径不一致」在当前数据模型下不可表达，不是检查漏了** |
+
+### 43.5⚠️ **conformance 基线口径：lead 给错了，已更正**
+
+| 口径 | lead 原派发值 | agent 实测（`c948f53`） |
+|---|---|---|
+| 单跑 `--extension presentation.x6` | 50 | **T0 77** |
+| 聚合六扩展 | 77 | **T0 194 / T1 3 / T2 13** |
+
+⚠️ **agent 明确报告「单跑 50 这个数我没有复现出来（未找到能得出 50 的口径）」。**
+⇒ **后续派发一律用agent 实测值**（单跑 77 / 聚合 194/3/13），**lead 原值作废**。
+⇒ **方法论**：「基线数字」与「实现线索」一样，**必须写明取样扩展 + 单跑/聚合**，
+否则就是本项目记忆 §8 记的「混用口径造出假回归」的**另一种形态——口径缺失**。
+
+### 43.6 🔴 agent 主动登记的**覆盖缺口**（值得 owner 知道）
+
+> **聚合 `scc conformance` 全绿 ≠ mode 语义没变。**
+> `TestV2NarrowsToTheDeclaredKeys` **只在 `go test` 路径跑，未被 conformance 覆盖**
+>（agent 未查清原因，已如实登记）。
+
+⚠️ ⇒ **又一个「闸门绿但覆盖不到」的实例**——与项目记忆 §3 第4 条同型。
+⇒ **待查**：该测试为何不在 conformance 路径？是漏接线还是设计上只走单测？
+
+### 43.7 📋 `r16-dossier` 未完成项（如实登记）
+
+1. **阻塞②（`crud.go`）的解除成本拒绝估算** —— 需先定mode 归属层，agent 按停止条件**没有为给数字而动手实现**（判断正确）
+2. **方案 A 的产物影响未实测**（见 §43.3）
+3. **覆盖缺口未查清**（见 §43.6）
+4. ⚠️ **收尾阶段本机 shell 持续 SIGTERM（exit 137）**，agent 按判据核实后判为**环境问题非其失败**，
+   改用 Read/Grep 完成取证且**未反复重试 shell** ⇒ **防循环措施生效**
+   ⇒ **lead 代为提交**报告 + 清理 worktree（已做）
