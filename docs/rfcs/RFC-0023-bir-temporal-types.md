@@ -219,7 +219,7 @@ sc-mini 也把二者**分设**为两个类型（`SC/internal/bir/field_types.go:
 **After（提议，逐字）：**
 
 ```markdown
-| **G14** | 时态数据模型 | single (WD, 域公理) | **字段类型部分已收口**（`date`/`datetime` 升 Specified）；effective-dating / 双时态 / correction-rescind 仍开放 | 02-kernel / 01-scope | [RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `draft`（部分） | P1 (域相关) |
+| **G14** | 时态数据模型 | single (WD, 域公理) | **字段类型部分已收口**（`date`/`datetime` 升 Specified）；effective-dating / 双时态 / correction-rescind 仍开放 | 02-kernel / 01-scope | [RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `accepted`（部分） | P1 (域相关) |
 ```
 
 > **注**：G14 本体**保持开放**（不改为 closed），因为 effective-dating / 双时态 / correction-rescind 均未裁决（§10.3）。
@@ -264,7 +264,7 @@ sc-mini 也把二者**分设**为两个类型（`SC/internal/bir/field_types.go:
 2. temporal Pattern（生效段子表展开）；
 3. 规范声明适用域，BM 不覆盖时态。
 
-**部分裁决（[RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `draft`）：** 字段**类型**层已收口——
+**部分裁决（[RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `accepted`）：** 字段**类型**层已收口——
 `date` / `datetime` 由 Unspecified 升为 Specified（[02-kernel.md §2.4](02-kernel.md)），
 域可声明时态字段，无需再靠 `created_at` 代偿。**但本条仍为开放**：effective dating（生效段）、
 双时态、correction/rescind 三条路线**均未裁决**；RFC-0023 只解决「时态**类型**是否可得」，
@@ -388,6 +388,11 @@ listed here.
 
 > `spec/08` §3.2 的闭集纪律要求「每个闭集取值都必须能到达产物并改变产物」
 > ⇒ 新增的两个类型值**应**进入 conformance 闭集覆盖机制（实现批次）。
+>
+> **Errata（接受后补记，2026-10-13；仅更正落地批次，不改规范意图）。** `T-B` 实现批实测：上面「闭集覆盖注册」
+> 一项**无法**在 BIR 批次内落地 —— 闭集探针要求目标为该类型声明 `action.cel_types`，而
+> `templates/laravel.v2/target.v2.yaml:169-181` **无** `date`/`datetime` 条目（探针实报
+> `target laravel declares no action.cel_types entry for "date"`）。⇒ 该项**已移交 `T-D1`**（`templates/**` 域）。
 
 ---
 
