@@ -2221,7 +2221,7 @@ owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨�
 
 ✅ **可达的替代判据（lead 新取证）**：sc-mini 的验收 stub **断言是查询无关的**——
 - `agui_stub.sh:91`：`params` 里必须存在 `name == "from"` 且**含 `bound`**；
-- `agui_stub.sh:110-117`：有 dim 列的流必须含 `role == "dim"`；标量流**不得**含 dim 列；
+- `agui_stub.sh:110-117`：⚠️ **lead 于 03:3x 自纠**（见 §30.2）——该段 `has_dim` 断言**只存在于 `if mode == "--scalar":` 分支内**，内容是「**标量流不得含 dim 列**」；**不存在**「有 dim 列的流必须含 role==dim」。该意向的正主是**消费者契约** `cmd/agui-emit/analytics.schema.json:127`（`enum ["dim","measure"]`）；
 - `agui_stub.sh:127`：`sys.exit(1 if failed else 0)`。
 
 ⇒ **可用「消费者自己的验收断言」验收本仓产出**（强于「结构合法」）。且它**天然把改造前的 fail-open 变红**：改造前 `role="dimension"` ⇒ `:110` 失败、`params` 无 `bound` ⇒ `:91` 失败。**这正是把静默降级转成红色闸门。**
@@ -2276,3 +2276,57 @@ owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨�
 ### 29.5 下一步
 
 **`r26-e2e` 已派发**：端到端闸门 = `本仓编译语料 → 新形态 analytics.json + 结果行 → cmd/agui-emit → NDJSON` ⇒ 用 **sc-mini 自己的 stub 断言**（`agui_stub.sh:91` / `:110-117` / `:127`）验收；须含 ① **常驻自证**（测试内变异 `role`/`bound` ⇒ 检查器必报错）② 历史证据（`a626d7e` 的改造前 manifest 喂同一断言 ⇒ 变红）；并须保持 emitter 逐字节与 `go list -deps` 纯度 0。
+
+
+## 30. r26-e2e 收口（2026-10-13 03:4x）：闸门已接活，并**逼出一处真实产物缺陷**
+
+提交 **`1297e8a`**（6 文件 +1420）：`internal/conformance/agui_e2e_test.go`(780) · `testdata/agui-e2e/{results.json,gen_results.py,events_all.ndjson,events_scalar_customer_stats.ndjson}` · 报告 471 行。
+
+### 30.1 lead 亲验
+
+| 项 | 结果 |
+|---|---|
+| 常驻测试 | ✅ `go test ./internal/conformance/ -run Agui` → **7 PASS + 1 SKIP**（SKIP = 需 `AGUI_E2E_PRE_SHAPE_MANIFEST` 的 opt-in 历史证据测试），含 2 条**自证会红**（`...GateGoesRedOnRoleMutation` / `...GateGoesRedOnMissingBound`） |
+| 历史证据（未常驻） | agent 报：`a626d7e` 的**改造前** manifest 喂同一断言 ⇒ 5×`params 无 from.bound` + 3×`role=dimension` **全红** |
+| 消费者真 stub 对照 | agent 报：新产出跑 `agui_stub.sh` **rc=0 全 PASS**；旧产出 emitter **rc=0（静默）** 而 stub **rc=1** ⇒ **fail-open 缝被实测钉住** |
+| 依赖纯度 | ✅ `go list -deps ./cmd/agui-emit` 的本仓 internal 命中 = **0** |
+| 逐字节移植件 | ✅ `diff cmd/agui-emit/main.go` 与 sc-mini 源**无输出** |
+| conformance | ✅ 单跑 `analytics.x6` = **T0 109**（与基线一致） |
+
+### 30.2 🔴 lead 自纠：我把 `agui_stub.sh` 的断言**读错了**（第 5 类错误）
+
+- **我的错**：§28.4 与派发 prompt 里写「`agui_stub.sh:110-117`：**有 dim 列的流必须含 `role == "dim"`**」。
+- **源码原文**（lead 亲自 `sed -n '80,127p'` 逐行读）：`has_dim` 那段**只在 `if mode == "--scalar":`（`:102`）分支内**，且断言是 `bad("标量流不应含 dim 列")` —— 是「标量流**不得**含 dim」，**不是**「dim 流必须含 dim」。
+- **根因**：我当时用 `/usr/bin/grep -nE "dim|bound|layout|FAIL|assert|exit"` 抽行，**该 grep 没命中 `if mode == "--scalar":` 这一行** ⇒ 我把**分支内**的断言当成了**全局**断言。
+- ⚠️ agent **正确地报告了这一偏差**并改了归因（把「dim 流必须 role==dim」挂到**消费者自己的契约** `analytics.schema.json:127`），**未擅自放宽断言**（合格范式：**更正 lead 的引用 + 给出更强归属**）。
+- ⇒ **新纪律**：⛔ **grep 片段不得单独作为语义证据**；引用 `if`/`switch` 分支内的行为**必须给出分支条件上下文**。这与「采到了 ≠ 采对了」同族，但形态是**丢控制流上下文**（比丢字段更隐蔽）。
+
+### 30.3 🔴 闸门立刻抓到真实产物缺陷（**闸门价值实证**）
+
+`count_distinct` 作用在**引用字段**上时产出**逻辑字段名**而非物理列名：
+
+| 证据 | 内容 |
+|---|---|
+| 产出物 | `expected/sql/customer_stats.sqlite.sql:3` / `.mysql.sql:3` = `COUNT(DISTINCT visits.customer)` —— **该查询无任何 JOIN**，`visits.customer` 列不存在 |
+| 语料 | `input/analysis.yaml:59-65`：`entity: Visit`，`measures: [- {name: customers, agg: count_distinct, field: customer}]`；`Visit.customer` 是 `reference, target: Customer`（`business.ir.yaml:43`） |
+| 物理列名约定 | `internal/pass/normalize.go:9-10`：`FieldColumn`：`Contact.customer → customer_id` |
+| **本仓自身在 dimension 路径是对的**（对照） | `expected/sql/visits_by_customer_level.sqlite.sql:6` = `LEFT JOIN customers ON visits.customer_id = customers.id` |
+| **sc-mini 权威产出**（对照） | `/Users/edo/Projects/sc-mini/examples/agent-analytics/golden/sql/visit_customers_this_month.sql:3` = `COUNT(DISTINCT customer_id)` |
+
+⇒ 真实 schema 上必然 `no such column: customer`；而 **T0（文本比对）与 T2（未跑）都抓不到** ⇒ 属「**闸门绿但产物坏**」的负价值类。已派 **`r26-fix-col`**：
+① 修根因（对齐本轨**已有**的物理列解析，⛔ 不新造规则、⛔ 不改表限定词风格）；② **真列集可执行证明**（⛔ 不许手加列）；
+③ 🔴 **必须拆掉 `r26-e2e` 为让语句可执行而在 fixture 里同时声明 `customer` 与 `customer_id` 两列的权宜**，否则闸门会继续瞎；
+④ 同类扫描（其它 agg 作用在引用字段上是否同病，⛔ 只修这一条、其余登记）。
+
+### 30.4 N2 裁决已下达：**给 BIR 引入 temporal 类型**
+
+owner 明确「BIR 引入 temporal 类型（date/datetime）」。⚠️ 这是**横跨多层的规范级新语义**（`internal/bir` 类型闭集 → enrichment 列名 → tir2 → lower → SQL 类型 per dialect → migration 模板 → 前端控件 → analytics 的 `date_field`/bucket/`per`/`link_days`/compare 解禁 → conformance 语料）。
+⇒ 按本仓惯例（新语义须先立 RFC）**先派纯取证** `r27-temporal-scope`，五问：① 规范/版本权威位置 + 是否必须走 RFC ② **影响面逐层清单**（含 sqlite 无原生日期类型怎么处理）③ 「已存在但不可达」代码清单 ④ 🔴 **v1 等价性：v1 是否支持日期字段**（若 v1 支持而 v2 不支持 ⇒ 这是**回归、属补齐而非新增**，结论与代价完全不同）⑤ 决策点清单（date/datetime 取舍、时区、各 dialect 物理类型、required/默认、与 `created_at` 关系、bucket 粒度是否同时解禁）。
+
+### 30.5 待裁清单（累计）
+
+| # | 决策项 | 状态 |
+|---|---|---|
+| **N2** | BIR temporal 类型 | ✅ **已裁**（引入）⇒ 取证中（`r27-temporal-scope`） |
+| **N3** | 是否拆分 params 的窗口参数与值参数 | ⏳ 待裁（9 条 schema error 的根因） |
+| 旧 | Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ 待裁 |

@@ -237,3 +237,28 @@ sc-mini `internal/pass/lower_backend.go:938-993`（`windowBounds`+`shiftBound`�
   ✅ **可达的强替代**：用 sc-mini **自己的 stub 断言**验收本仓产出——`agui_stub.sh:91`（params 必须有 `from.bound`）、
   `:110-117`（dim 流必须 `role=="dim"`、标量流不得含 dim）、`:127`（退出码）。**该断言查询无关**，且能天然把
   「改造前 fail-open」变红 ⇒ 可把静默降级转成红色闸门。
+
+## 21. 🔴 两条新纪律：引用源码须带控制流上下文 · 「文本 golden」不等于「产物可执行」（2026-10-13）
+
+**(1) grep 片段不得单独作为语义证据（lead 实错一次）**
+派 `r26-e2e` 时，lead 用 `/usr/bin/grep -nE "dim|bound|layout|FAIL|assert|exit"` 抽 `agui_stub.sh`，
+**该 grep 没命中 `if mode == "--scalar":` 那一行** ⇒ lead 把**分支内**的断言「标量流不得含 dim 列」
+误当成**全局**断言「有 dim 列的流必须含 role==dim」，并写进了 §28.4 与派发 prompt。
+⇒ **纪律**：⛔ grep 片段不得单独作为语义证据；**引用 `if`/`switch` 内的行为必须给出分支条件上下文**
+（`sed -n` 读整段，或 `grep -B/-A` 带足上下文）。与「采到了 ≠ 采对了」同族，形态是**丢控制流上下文**，更隐蔽。
+✅ 反面范式（agent 做对了）：**更正 lead 的引用 + 给出更强归属**（该意向的正主是消费者契约
+`cmd/agui-emit/analytics.schema.json:127` 的 `enum ["dim","measure"]`），且**不擅自放宽断言**。
+
+**(2) 文本 golden 通过 ≠ 产物可执行**
+新端到端闸门（`internal/conformance/agui_e2e_test.go`，提交 `1297e8a`）立刻抓到真实缺陷：
+`count_distinct` 作用在**引用字段**上产出**逻辑字段名**而非物理列名 ——
+`expected/sql/customer_stats.sqlite.sql:3` = `COUNT(DISTINCT visits.customer)`，而该查询**无 JOIN**、
+物理列是 `customer_id`（`pass/normalize.go:9-10`；本仓 dimension 路径是对的：`visits_by_customer_level.sqlite.sql:6`；
+sc-mini 权威：`.../golden/sql/visit_customers_this_month.sql:3` = `COUNT(DISTINCT customer_id)`）。
+⇒ 真实 schema 上必然 `no such column`，而 **T0（文本比对）与 T2（未跑）都抓不到**。
+⇒ **纪律**：凡「产出可执行产物」的轨道，判据必须包含**用真 schema 执行**；文本 golden 只证明「没变」，不证明「对」。
+⚠️ 另一条同类纪律：上一批为让语句可执行而在 fixture 里**同时声明两个列**的权宜**必须拆除**，否则闸门继续瞎。
+
+**(3) 裁决登记**：owner 裁决 **N2 = 给 BIR 引入 temporal 类型（date/datetime）** ⇒ 先纯取证（`r27-temporal-scope`，五问含
+**v1 等价性**：若 v1 支持日期字段而 v2 不支持，则是**回归、属补齐而非新增**，代价与结论完全不同）。
+⏳ 仍待裁：**N3**（是否拆分 params 的窗口参数与值参数）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略。
