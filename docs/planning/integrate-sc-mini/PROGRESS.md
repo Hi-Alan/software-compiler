@@ -1123,3 +1123,99 @@ if !ok {
 
 ⇒ **本批的验收信号**（**可证伪**）：owner 能据此回答
 「改哪几个文件、加几个诊断码、既有产物会变几处」，**而不是**「需要更多调研」。
+
+---
+
+## 15. ✅ B1 交付（`0050304`，604 行，零代码）：**PS 声明页面需要一条全新建页路径**
+
+> **lead 已逐条独立复核**：`git show --stat` ⇒ **1 file / 604 insertions**，**零 `.go`/`.yaml`**。
+> ⚠️ **agent 推翻 lead 事实 4 —— lead 复核后确认成立**（见 §15.2）。
+
+### 15.1 🔴 D2 的答案（**决定改动量级**）：**当前没有任何「新增页面」路径，必须新增**
+
+三处建页点**全部以 `capir.PageCap` 为输入**：
+`internal/lower/frontend.go:30` · `internal/pattern/merge.go:123` · `internal/pass/lower.go:163`
+⇒ `lowerFrontend` 遍历 `ec.Pages`，而 `Lower` 签名**没有 spec 参数**、`lower` 包**不 import prespec**
+⇒ ⚠️ 且 `presentation.Project` 是 v1 `tir.FrontendIR` 的**改写器**（`for i := range frontend.Pages`）
+⇒ **只能改、不能增**。
+
+⇒ **这不是「加个字段」，是「加一条建页通道」。**
+
+**推荐落点：lower 侧扩 `Lower` 签名**（agent 实测依据）：
+- `prespec` **已在 `lower` 的传递依赖里**（`go list -deps`）⇒ **不破架构门**
+- **`Lower` 调用点只有 1 处**（`compile.go:322`），`internal/lower/*_test.go` **0 处**调用
+⇒ ⚠️ **agent 初稿担心的「波及全部测试」不成立，已自行更正。**
+
+### 15.2 ⚠️ **agent 推翻 lead 事实 4 —— lead 复核后确认成立**（第4 处lead 前提错误）
+
+lead 在 §14.1 写「**R21 后 `tir2.Page.Path` 几乎无消费方**」⇒ **错**。
+
+**lead 已亲读 `internal/render/v2/context_frontend.go:406-415`**：
+```go
+case "form":
+    // One form component per entity, built from the create page (the
+    // v1 recipe); the edit page's field set is identical and its
+    // route is registered by the routes overlay.
+    if p.Path != "" && !strings.Contains(p.Path, "/create") {
+        continue                     // 🔴 **渲染层仍按 path 判定 create/edit**
+    }
+    if formSeen[p.Entity] {
+        continue                     // 🔴 **按 entity 去重：第二个 form 页直接丢弃**
+    }
+```
+⇒ **R21 只把 wire 层挪到了 `Mode`，渲染层没跟上。**
+⇒ **`path` 不是装饰字段**（agent 的 D1 表态正确）：`wire.go:268` 把它设为 `ViewShape.ViewID`，
+`context_frontend.go:537/570` 据此反查 wire 契约。
+
+### 15.3🔴🔴 **本批最重要的发现：「每实体恰好两条 form 路由」被写死在三处**
+
+| # | 位置 | 硬编码内容（lead 已亲读） |
+|---|---|---|
+| 1 | `internal/pattern/crud.go:118-138` | 生成 `/create` 与 `/:id/edit` **两个** form 页 |
+| 2 | 🔴 `internal/render/v2/context_frontend.go:410-415` | **按 entity 去重**（`formSeen`）⇒ 第二个 form 页 `continue`；且用 `strings.Contains(p.Path,"/create")` 判create |
+| 3 | 🔴 **`templates/vue.v2/overlays/scc_routes.ts.jet:11-12`** | `{ path: '{{ .Path }}/create', …}` / `{ path: '{{ .Path }}/:id/edit', …}` —— **路由表是模板字面量，不读 `tir2.Page` 任何字段** |
+
+⚠️ **lead 补充核实**：第3 处**有 4 个副本**（agent 只提了 2 个 `.v2` 的）：
+`templates/{vue,vue.v2,vue-cap,vue-cap.v2}/overlays/scc_routes.ts.jet`
+⇒ `.v2` 两份**逐字节相同**（md5 `b4c378…`）；v1 两份**各不相同**（`1f6d86…` / `5674bf…`）
+⇒ ⚠️ **改 v2 必须同步改两份 `.v2`**，否则 v1/v2 行为分叉（本项目 R16 已登记过同类分叉风险）。
+
+⇒ **🔴 后果（agent 的核心判断，lead 认同）**：
+**不改第 2、3 处⇒ 新页面「有组件、无路由」，而编译仍然成功**
+⇒ **这就是本项目「闸门空转 / 一个不报错的错误」的完整形态**：
+新页面静默丢失，用户拿到的是**编译成功但功能缺失**的产物。
+
+### 15.4 ✅ D1 推荐（agent，lead 未预设）
+
+**候选 A**：`prespec.View` 加 **`path` + `api` 两个可选字段**（`omitempty`），只接 v2。
+⛔ **候选 B（只加 `api`）否决**：与 `Mode` 语义重复，且无法表达路由名。
+⚠️ **`path` 不是装饰字段**（依据见 §15.2）。
+
+### 15.5 ⚠️ D6：**既有产物的变化（诚实登记，含一个未测项）**
+
+| 面 | 预估 | 说明 |
+|---|---|---|
+| **frontend IR** | **预期 0 页变** | 11 个 golden / 156 页实测；`path`/`api` 为 `omitempty`，既有 3 个 PS fixture 不带 |
+| ⚠️ **前端渲染 golden** | 🔴 **会变，但变多少本批给不出** | agent **未做探针** ⇒ ⛔ **拒绝编数字**（这是正确行为） |
+
+⚠️ **lead 定性**：D6 的「0 变化」是**静态推演，非实测**（零实现代码 ⇒ 没跑任何测试）
+⇒ **该风险必须在实现批用「塞垃圾」实测**，⛔ 不能拿本批的预估当结论。
+
+### 15.6 ⏳ 待owner 裁（本批新增/遗留）
+
+| # | 问题 | lead 建议 |
+|---|---|---|
+| 1 | **D1 选 A 还是 B** | **A**（B 与 `Mode` 重复且无法表达路由名） |
+| 2 | **`path` 是否只允许 `kind: form`？** | 🟡 **倾向「是」**（list 页已有 `path`，form 是新增）⇒ 但需 owner 定 |
+| 3 | **诊断码**：agent 只建议 `PRES-004` **一条**，且**仅在选 A 时有raise 点** | ⚠️ 选 B 则依纪律**不得建议**（无 raise 点 = 永不 raise 的码） |
+| 4 | 🔴 **实现批的验收信号** | ⚠️ **必须包含「塞垃圾」**：新增一个 `addressEdit` 页 ⇒ **组件与路由都要出现**，缺一即红 |
+
+### 15.7 ⚠️ agent 的两个自查发现（**本项目「采到了≠采对了」的第 5、6 次**）
+
+1. Go 的 **`filepath.Glob` 的 `**` 不递归** ⇒ 第一版计数程序**静默返回 0 条**。
+2. `/usr/bin/grep -cE "^    - kind:"` 把 **152** 当页数，实际 **156**
+   ⇒ `led-erp*` 有 **4 个带 `derives` 的页，`kind:` 行无短横**
+   ⇒ ⚠️ **正是我在 prompt 里提示过的那个陷阱，它自己踩中了** ⇒ 已用 yaml 解析器复核。
+
+⚠️⇒ **值得记**：**lead 在 prompt 里预警过的陷阱，agent 仍会踩中**——
+⇒ **预警能降低概率，但不能替代 agent 的自检机制**（它最终用 yaml 解析器复核是对的）。
