@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | **Status** | `accepted` |
-| **Accepted** | 2026-10-13（owner 批准 §11 五处 🟡 · §6.6 门控形态 · §6.7 要求 1 承载点） |
+| **Accepted** | 2026-10-13（owner 批准 §11 五处 🟡 · §6.6 门控形态 · §6.7 要求 1 承载点）；同日**二次裁决**：§6.7 要求 1 的承载**层**由「BIR 值域校验」改判为**各 target 的入参校验面**（实现批实测：BIR 内无 substrate；见 §6.7 与 §12 U1/U6） |
 | **Created** | 2026-10-13 |
 | **Task** | 批次 `R27b`（起草任务）；证据来源 [R27-temporal-scope.md](../planning/integrate-sc-mini/reports/R27-temporal-scope.md) |
 | **Closes** | appendix-b [G14](../spec/appendix-b-open-decisions.md) 的**字段类型部分**（**部分关闭**，见 §10.3） |
@@ -359,9 +359,19 @@ listed here.
 1. **存储格式闭集**：时态列只接受编译器 layout——`date` = `2006-01-02`、`datetime` = `2006-01-02 15:04:05`
    （常量见 `internal/analytics/window.go:122-123`）；**MUST 拒绝**其余拼写（含带 `T`/`Z`/时区偏移的 ISO 变体）。
    这是**防御性规范性选择**——目的是**防止未来载荷注入异形格式而破坏序**，**不是**对「当前已存在该注入」的修复。
-   **承载该拒绝的消费者落点已裁为 `BIR 值域校验`**（owner 2026-10-13）。
-   ⚠️ 但 BIR 中**具体哪个构造**携带时态值（字段 `default:` / CEL 字面量 / 查询参数值 / 其它）**仍待实现批定位**；
-   本文不代指形态——**查不到消费者就不得臆造校验面**（§6 的形态纪律）。
+   **承载该拒绝的消费者落点：各 target 的入参校验面**（owner 2026-10-13 二次裁决）。
+   ⚠️ **原裁决「BIR 值域校验」已被实现批实测证伪**（`T-B`，`docs/planning/integrate-sc-mini/reports/R28-TB-implementation.md` §6）：
+   它穷举了 BIR 中可能携带值的构造并**逐条给出消费点**，结论是**没有 substrate** ——
+   BIR `Field` **无 `default` 字段**（`internal/bir/types.go:135-174`）· CEL 字面量**只有 `bool`/`int`/`string`**
+   （`internal/expression/expression.go:22-26`）· 编译期**从不摄入行数据**（`internal/bir/load.go`）·
+   `require.values` 是投影给客户端的**前置门**而**不写入列**（`internal/pass/contract.go:323-335`）。
+   ⇒ 「时态**列**只接受编译器 layout」是关于**写进时态列的值**的规则，而 **BIR 中没有任何构造把值写进时态列** ⇒ 该层**无可校验对象**。
+   ⚠️ 唯一近邻（reporting metric-filter 的 `values`）是**比较操作数**，属**要求 2** 的族；
+   把要求 1 的逐字 layout 规则套上去会**与要求 2 自身的推荐形态矛盾**（要求 2 的例子正是用 `date` 形状的操作数去比 `datetime` 列）。
+   ⇒ **因此承载层改判为「写入路径真正发生的地方」= 各 target 的入参校验面。**
+   ⚠️ **该面尚未实现**（`templates/**` 的入参校验属后续批次）⇒ 本条当前 **MUST 视为未生效**，
+   实现前**不得**声称已落实；**具体哪个 template / 哪个校验原语**留待该批次定位，
+   **查不到消费者就不得臆造校验面**（§6 的形态纪律）。
 2. **比较一律半开区间**：把「落在某一天内」表达为 `[d, d+1day)`；生成的目标代码 **MUST NOT** 以裸 `<=` 或 `=`
    去命中一个可能装有时刻的时态列。
 
@@ -392,7 +402,18 @@ listed here.
 > **Errata（接受后补记，2026-10-13；仅更正落地批次，不改规范意图）。** `T-B` 实现批实测：上面「闭集覆盖注册」
 > 一项**无法**在 BIR 批次内落地 —— 闭集探针要求目标为该类型声明 `action.cel_types`，而
 > `templates/laravel.v2/target.v2.yaml:169-181` **无** `date`/`datetime` 条目（探针实报
-> `target laravel declares no action.cel_types entry for "date"`）。⇒ 该项**已移交 `T-D1`**（`templates/**` 域）。
+> `target laravel declares no action.cel_types entry for "date"`）。⇒ 该项**已移交 `T-D1`**（`templates/**` 域），并已于 `91b77f5` 落地。
+>
+> **Errata 之二（接受后补记，2026-10-13；本节上表首行「不变 / 加性，零回归」经实测**证伪**）。**
+> `T-B`（`9f2a6fe`）把 `date`/`datetime` 收进 `allowedFieldTypes` 之后，
+> `conformance/extensions/service.x6/manifest.yaml:158` 的负例 `svc.019_param_type_outside_closed_set`
+> **正是用 `datetime` 当「越界探针」** ⇒ 探针不再越界 ⇒ 补丁编译成功 ⇒ 负例**假绿** ⇒ `CONF-001`。
+> **隔离 worktree 单变量归因**：`84cb832`（T-B 前）`--extension service.x6` = **T0 67 passed** →
+> **`9f2a6fe`（T-B 本身）** = 红（`expected CAP-019, got no diagnostics`）→ lead 修正探针（`datetime` → `tensor`）后 = **67 passed**。
+> ⇒ 本文的「零回归」结论**只在其采样口径内成立**：`analytics.x6` 单跑与裸跑**都不含** `service.x6`。
+> **纪律（已入 `.workbuddy/memory/MEMORY.md` §37）**：给闭集加成员时，必须**全仓搜索该成员是否被当作「越界探针」使用**
+> （Go 测试 **+ `conformance/**/manifest.yaml` + `examples/` + `schemas/` 负例**）；⛔ 只改「当前这个测试」不算。
+> 该回归已由 **`7cce721`** 修复。
 
 ---
 
@@ -548,11 +569,12 @@ sc-mini 的佐证：二者分设且 `Widget` 不同（`SC/internal/bir/field_typ
 
 | # | 项 | 状态 |
 |---|---|---|
-| **U1** | MySQL / SQLite / PHP 物理类型与字典序行为 | ✅ **已实测**（[R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E1/E2/E3）；结论已并入 D4 与 §6.7。**遗留**：带偏移 ISO 串是否会真进入列（R27c 未测，见 §6.7 要求 1 的「拒绝」落点） |
+| **U1** | MySQL / SQLite / PHP 物理类型与字典序行为 | ✅ **已实测**（[R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E1/E2/E3）；结论已并入 D4 与 §6.7。**遗留**：带偏移 ISO 串是否会真进入列（R27c 未测）—— 该问题现归 **U6** 的承载面 |
 | **U2** | CEL 侧 date 比较语义（走 `expressionType` 的 `default → TypeString`，即字符串字典序） | **未做端到端验证**（§9 T12）。与 RFC-0022 §5.5 Q2 同域 |
 | **U3** | D2 / D4 / D5 / D6 / D8 五处 | ✅ **已获 owner 批准**（2026-10-13，见 §11） |
 | **U4** | `duration`（`date_diff_days`）/ `link_days` 的后续批次范围 | **已决定推迟**（D9）；具体排期不在本文 |
 | **U5** | `date` 的 `required` 与「无意义零值」在**各 target 运行时**的具体表达 | 设计层已由 D5 定；实现细节归实现批次 |
+| **U6** | §6.7 要求 1（存储格式闭集）的**实现位置** | 承载层已由 owner 二次裁决为**各 target 的入参校验面**（原「BIR 值域校验」经 `T-B` 实测无 substrate）。⚠️ **该面尚未实现** ⇒ 本条 **MUST 视为未生效**；具名位置留待该批次定位，**未定位前不得臆造校验面**。相关：U1 的「带偏移 ISO 串是否会真进入列」正是由该面回答的问题 |
 
 ---
 
