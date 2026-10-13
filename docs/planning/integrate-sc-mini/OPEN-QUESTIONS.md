@@ -1,0 +1,256 @@
+# 待决事项汇总 —— 请第三方顾问评审
+
+> **给外部顾问的说明**：本文档**自包含**，不要求读者了解本项目历史。
+> 所有技术事实均标注 `文件:行号`，**可独立复核**。
+> 若某条结论您认为与代码不符，**请直接指出** —— 本项目历史上 lead 的断言被 agent 实测推翻 **4 次**，
+> 您的反驳会被认真对待（见 §6「本项目的纠错记录」）。
+
+---
+
+## 0. 一页纸摘要
+
+本项目是一个**编译器**：把业务描述（BIR）编译成后端/前端代码。有一层叫 **PS（Presentation Spec）**，
+用于描述「页面长什么样、显示哪些字段」。
+
+**当前卡在一个架构问题**：owner 发现业务上需要「一个实体有多个 form 页面」，
+但当前设计**只允许每个实体固定两个 form 页**（create + edit）。
+
+**根本障碍**：页面目前**只能由代码里的 pattern 生成，PS 不能声明页面**
+（`internal/prespec/types.go:16` 原文：*"pages derived from CapIR/Pattern, **never from this spec**"*）。
+
+已裁定的方向是：**让 PS 能声明页面，但只允许引用既有端点**。
+本文档列出**由此引出的 4 个待决问题**，每个都给出选项、代价与判据。
+
+⏳ **请重点评审 §2 的 Q1 与 Q3** —— 这两个决定后续所有形态。
+
+---
+
+## 1. 背景：已经裁定的部分（无需重新讨论）
+
+### 1.1 `mode`（form 的 create/edit 归属）已挂到页面 ✅
+
+- **决定**：`mode` 是**页面级**属性，落在 `capir.PageCap.Mode` → `tir2.Page.Mode`
+- **依据**：参考项目 sc-mini 就是这样做的（`~/Projects/sc-mini/internal/tir/frontend.go:43`
+  的 `Page.Mode`，被 6+ 处消费），常量 `ModeCreate/ModeEdit` 定义在 `capir/types.go:27-28`
+- **已实现**（提交 `308a7e1`）：20 个 golden 文件新增 168 行，**全部是 `mode: create|edit`**
+- **一致性**：wire 层已改读 `page.Mode`（`internal/projection/wire/wire.go:553`），
+  **停止按路径推断**
+
+⚠️ **但渲染层还没跟上**（`internal/render/v2/context_frontend.go:410` 仍用
+`strings.Contains(p.Path, "/create")` 判定 create/edit）—— 见 §2 Q1。
+
+### 1.2 验证规则分层 ✅（方向已定，具体设计待决）
+
+owner 明确：**「假设 BIR 没有规定字段 a 必填，但在 form1 可以要求字段 a 必填；
+即 PS 可以有更多约束，两者分层」**
+
+⇒ **PS 的约束集 ⊇ BIR 的约束集**（对同一页面而言），**PS 只能加严，不能放松**。
+
+✅ **好消息**：BIR 侧已有成熟约束载体可复用
+（`internal/bir/types.go:260` 的 `Constraint`，其 `ConstraintPredicate`（`:274`）
+含 10 个闭集算子：`is_empty/is_not_empty/equals/not_equals/is_true/is_false/
+one_of/ref_is_sentinel/greater_than/less_than`）
+⇒ **必填性 = `is_not_empty`，已有现成表达**。
+⚠️ 但 **PS 视图层目前完全没有校验规则载体**（`prespec/types.go:19-31` 全文
+`grep -iE 'valid|rule'` **零命中**）⇒ **需要新增**。
+
+### 1.3 `GetKeys` 取并集 ✅（已论证）
+
+多个 form 视图都贡献 `GetKeys` 时**取并集**，理由：
+- `GetKeys` 的定义是**「item 响应携带的键」**（`internal/tir2/tir2.go:209` 原文：
+  *"GetKeys the keys an **item response** carries"*）⇒ 它是 **API 响应契约**，
+  而非「某个 form 的字段集」⇒ 取交集会让它降格为「所有 form 的公约数」
+- **取交集会产生静默失败**：某字段只被一个 form 预填时 ⇒ detail 响应缺它
+  ⇒ form 渲染空白且**无任何报错**（该失败形态在 `wire.go:504-507` 有原文描述）
+
+---
+
+## 2. ⏳ 待决问题（请评审）
+
+### Q1 🔴 `path` 的语义归属：谁决定「这是 create 页还是 edit 页」？
+
+**背景**：owner 说「`tir2.Page.Path` 会在构建前端路由时消费」——这**证实了 lead 之前
+「Path 无消费方」的判断是错的**。
+
+**当前状况（lead 已逐点核实）**：
+
+| 消费点 | 位置 | 现状 |
+|---|---|---|
+| 路由生成 | `context_frontend.go:314-320` | `if p.Kind != "list" { continue }` ⇒ **只收 list 页** |
+| 落地页 | `:321` | `LandingPath = ctx.Routes[0].Path` |
+| 🔴 create/edit 判定 | `:410` | `strings.Contains(p.Path, "/create")` —— **仍按路径** |
+| wire 契约反查 | `:537/570` | 据 `Path` 反查 |
+
+⚠️ **问题**：随着 `mode` 已经挂到页面，`:410` 这处按路径判定**是否应改为读 `p.Mode`**？
+
+| 选项 | 说明 | 代价 |
+|---|---|---|
+| **A** | `:410` 改读 `p.Mode`（与 wire 层统一） | 小改；但 ⚠️ 需确认 `:410` 的判定是否**只**为「选 create 页作组件模板」 |
+| **B** | 保留按 path 判定 | 零改动；但 ⚠️ **留下第二处 mode 判定**（判据：同名不同源） |
+
+**请评审**：A 与 B 的取舍。⚠️ 特别是——**如果 PS 将来能声明任意 path 的页面，
+按路径判定 `"/create"` 这个约定是否还成立？**
+
+---
+
+### Q2 🔴 「api 公用 ⇒ 允许简化声明」的具体形态
+
+**owner 原话**：「『PS 声明页面』时，`path` 和 `api` 应都声明，
+**若 api 公用的，允许简化声明**；也可由 data projection 具体实现专用 api」
+
+⚠️ **「简化」的具体形态未定**，这决定 schema 是否需要推导规则：
+
+| 选项 | 形态 | 风险 |
+|---|---|---|
+| **A** | `api` 可省略，编译器按 `entity` 推导默认 api 名 | ⚠️ **引入隐式约定**（本项目对隐式约定敏感） |
+| **B** | `api` 必填，但允许写枚举值（如 `default`）表示「用默认的」 | 显式，但多一层间接 |
+| **C** | 不简化，一律显式写全 | 最简单；⚠️ 但 owner 明确要「允许简化」 |
+
+**背景事实**：页面找端点靠 `page.API`（不是 path），且**未命中已经报 WIRE-001**
+（`internal/projection/wire/wire.go:258-263`）
+⇒ **「只许引用既有端点」这条约束本仓已实现**，无需新增校验。
+
+**请评审**：A / B / C，以及**推导规则出错时如何被看见**。
+
+---
+
+### Q3 🔴🔴 「专用 api 由 DP 实现」= 补充，还是唯一来源？
+
+**owner 原话**：「也可由 **data projection** 具体实现专用 api」
+
+⚠️ **这是本轮最关键的歧义**，两种解读的改动面差一个数量级：
+
+| 解读 | 含义 | 改动面 |
+|---|---|---|
+| **A. 补充** | crud pattern 继续生成默认 `APICap`；DP **额外**产出专用 api | 小；两套并存 |
+| **B. 唯一来源** | 🔴 **`capir.APICap` 改由 DP 产出**，`crud` 不再生成 | **大**；须改 `internal/pattern/crud.go:153-157` |
+
+⚠️ **B 的额外影响**：`APICap` 当前携带 `Name`/`Entity`/`Base` 三个字段，
+由 crud 用 `resourcePath(e.Name)` 推导（`crud.go:99`）⇒ **改成 DP 产出意味着
+资源路径推导规则要迁到 DP 层**。
+
+**请评审**：A 还是 B？⚠️ 若 B，还需回答：**DP 侧是否已有能力表达「一个页面用专用 api」？**
+
+---
+
+### Q4 ⚠️ 「crud 生成的页面」要不要也让 PS 声明？
+
+**背景机制（lead 已逐环核实，这是理解全部代价的关键）**：
+
+```
+context_frontend.go:314-317   if p.Kind != "list" { continue }   ⇒ .Routes 只收 list 页
+        ↓
+templates/vue.v2/overlays/scc_routes.ts.jet:9-12
+        {{- range .Routes }}
+          { path: '{{ .Path }}',          → List 组件 }
+          { path: '{{ .Path }}/create',   → Form 组件 }
+          { path: '{{ .Path }}/:id/edit', → Form 组件 }   ← 🔴 模板字面量
+        {{- end }}
+```
+
+⚠️⇒ **模板从「一个 list 页」展开出「三条路由」，完全不读 form 页信息**
+⇒ **模板层根本不知道 `/customers/:id/addressEdit` 这种页存在。**
+
+⚠️⇒ **「每实体恰好两条 form 路由」被写死在三处**：
+1. `internal/pattern/crud.go:118-138`（生成两页）
+2. 🔴 `internal/render/v2/context_frontend.go:410-415`（按 entity 去重 + path 判定）
+3. 🔴 `templates/vue.v2/overlays/scc_routes.ts.jet:11-12`（模板字面量）
+
+⚠️⇒ **不改后两处 ⇒ 新页面「有组件、无路由」，而编译仍然成功**
+⇒ **这是「一个不报错的错误」的完整形态**：用户拿到编译成功但功能缺失的产物。
+
+⚠️ **模板副本**：`templates/{vue,vue.v2,vue-cap,vue-cap.v2}/overlays/scc_routes.ts.jet`
+共 4 份；两份 `.v2` **逐字节相同**（md5 `b4c378…`），v1 两份各不相同
+⇒ **改 v2 必须同步改两份 `.v2`**。
+
+**owner 第三问**：「crud 的相关页面，若没有特殊情况，是否允许 PS 简化的方式声明？」
+
+**lead 的核实结论**：✅ **能且必须** —— 因为 PS 若要声明 `/addressEdit`，
+**模板必须从「展开」改成「逐页枚举」** ⇒ **那时所有页面（含 crud 生成的）都必须能被表达**。
+⇒ **「简化」的真实含义不是「PS 可以少写」，而是「crud 页由编译器补全、PS 只声明额外的」。**
+
+⚠️ **但由此产生一个必须回答的问题**：
+
+| 问题 | 选项 |
+|---|---|
+| **同一页面被声明两次怎么办？**（PS 声明了 crud 也生成的页） | ⛔ **不能靠「后写覆盖前写」**（那是静默失败）⇒ 需显式规则：报错？还是允许覆盖并要求显式标记？ |
+| **`.Routes` 要不要收 form 页？** | 若模板改逐页枚举 ⇒ form 页的 path 必须进载体（现在被 `:314` 排除） |
+
+**请评审**：crud 页与 PS 页**并存**的规则，以及重复声明的处理方式。
+
+---
+
+## 3. 我方已知的风险（请一并评审）
+
+| # | 风险 | 依据 |
+|---|---|---|
+| R1 | ⚠️ **「既有产物变化」是静态推演，未实测** —— B1 批零实现代码、零测试运行。frontend IR 预期 0 页变，但**前端渲染 golden 会变多少未做探针** | `reports/B1-ps-page-design.md` D6 |
+| R2 | 🔴 **`kind: api` 视图全仓 0 实例** —— 有代码（`psdriven.go:168`）、零 fixture、**零回归保护** | lead 实测 + B1 两段复证 |
+| R3 | ⚠️ **`ps:*` 七条 pending 一条未删**（`lower.go:227-235`） | R16/R17 批次登记 |
+| R4 | ⚠️ **`entities.go:271-275` 的「one set, two names」不变量随输入形态而变**（基线路径真、PS 驱动路径假） | R19 agent 指出，lead 已复核 |
+
+---
+
+## 4. 项目纪律（请据此评估我们的方案是否合规）
+
+1. ⛔ **不得注册「永不 raise 的诊断码」** —— 登记了但永不触发的码，在 spec 里被列为证据 = **假证据**
+2. ⛔ **不得削弱已有检查** —— 「一个不报错的错误更贵，它不需要维护者同意就能造成损害」
+3. ⚠️ **登记「已覆盖」前必须塞垃圾** —— 闸门变红才算数；**绿而空的闸门比不交付更坏**
+4. ⚠️ **⚠️ 结论强度不得超过证据强度** —— 不用「都必然/一定」，除非真的穷举过
+5. ⚠️ **「没采到」≠「不存在」** —— 否定性结论要两段复审：①确认「确实没有」②**确认「检索手段本身有效」**
+6. ⛔ **「观察到一个消费者丢弃了输入」≠「该输入非法」** —— 设计唯一性/合法性约束前**必须穷举消费者集合**
+7. ⚠️ **只改一层不等于改全仓** —— 改「某字段的判定归属」时**必须穷举该字段在所有层的消费点**
+
+---
+
+## 5. 参考项目 sc-mini 的做法（若你们熟悉它）
+
+本项目的基线来自 sc-mini（`~/Projects/sc-mini`）。几个关键事实：
+
+| 事实 | 位置 |
+|---|---|
+| `mode` 挂在 `tir.Page`（**页面级**，非视图级） | `internal/tir/frontend.go:43` |
+| 常量 `ModeCreate/ModeEdit` 定义在 **CapIR 层** | `internal/capir/types.go:27-28` |
+| **视图 ID 本身 mode 化**：`viewID(entity,kind,mode)` | `internal/pass/expand.go:499-505` |
+| **sc-mini 根本没有 `findView`**（grep 零命中） | ⇒ 它的**视图就是页面**，PS 从不参与页面选择 |
+| wire 层按含 mode 的 `ViewID` 分流 | `internal/pass/wire_readshape.go:106` |
+
+⚠️ **重要差异**：sc-mini **不支持**「一个 mode 下多个 form 视图」
+（`viewID` 天然唯一）⇒ **owner 描述的场景是 sc-mini 没有的**，
+本项目要么偏离基线，要么需要 sc-mini 未曾解决的问题的新设计。
+
+---
+
+## 6. 本项目的纠错记录（供您判断我们的结论可信度）
+
+**lead 在本次会话中被 agent 实测推翻 4 次**，全部成立：
+
+| # | lead 的断言 | 实测 |
+|---|---|---|
+| 1 | 闸门在 `wire_readshape.go` | **该文件不存在** |
+| 2 | 「全仓 PS 输入只有 2 处」 | 实为 **11 处/7 文件** |
+| 3 | 「`tir2.Page.Mode` 字段不存在」 | **早已存在**（注释 `Not emitted yet`） |
+| 4 | 「R21 后 `Path` 几乎无消费方」 | **`context_frontend.go:410` 仍在消费** |
+
+⇒ **本项目的经验是：静态阅读只能支持「可能/倾向」，不能支持「必然」。**
+若您的评审与我们的文档冲突，**请以代码为准，并指出我们的推理链断在哪一步**。
+
+---
+
+## 7. 建议的回复格式
+
+请针对 **Q1 / Q2 / Q3 / Q4** 分别回答：
+
+1. **结论**：选哪个选项，或提出第四个选项
+2. **理由**（1–3 句）
+3. **您认为我们漏掉的风险**（如果有）
+
+⚠️ 若您认为某个问题**不该由架构层决定**、而应由更下游（渲染层/运行时）决定，
+**请直接说** —— 这本身就是有价值的评审意见。
+
+---
+
+**关联文档**（若需更多上下文，均在本仓库）：
+- `docs/planning/integrate-sc-mini/PROGRESS.md` —— 执行进度与全部裁决记录（§3 是待裁决汇总）
+- `docs/planning/integrate-sc-mini/reports/B1-ps-page-design.md` —— 本轮设计取证（604 行）
+- `docs/planning/integrate-sc-mini/reports/R16-decision-dossier.md` —— `mode` 与 `GetKeys` 的决策证据
