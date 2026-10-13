@@ -3326,6 +3326,133 @@ T-G 的实验 (a)(b)(c) 只证明「断言会变红 / 会回绿 / 不假阳性�
 
 | 提交 | 内容 |
 |---|---|
-| **`<C1>`** | `feat(conformance): T-G —— absent_codes 接到两个 negative runner（共享 + analytics 独立 runner）；pres-045/046 补 PRES-044 缺席断言` |
-| **`<C2>`** | `fix(analytics): T-H —— window 参数 kind/layout 按锚点 BIR 类型取（接上不可达的 datetime 分支）；系统锚点保持 date（O1b）` |
-| **`<C3>`** | `docs(planning): §43 两批收口 + T-G 推翻 lead 前提（决定性 A/B）+ actions.x6 前台 137 环境缺陷` + memory |
+| **`abb0c64`** | `feat(conformance): T-G —— absent_codes 接到两个 negative runner（共享 + analytics 独立 runner）；pres-045/046 补 PRES-044 缺席断言` |
+| **`9878c4c`** | `fix(analytics): T-H —— window 参数 kind/layout 按锚点 BIR 类型取（接上不可达的 datetime 分支）；系统锚点保持 date（O1b）` |
+| **`b40301a`(docs) + `ddd4fef`(memory)** | `docs(planning): §43 两批收口 + T-G 推翻 lead 前提（决定性 A/B）+ actions.x6 前台 137 环境缺陷` + memory |
+
+
+---
+
+## 44. ✅ `T-I` 收口（`exactly_codes`）· lead 独立复核 9 项 + 自设计两组注入 · **一致基线快照补齐**
+
+> `T-I` 未 `git add`/`commit`（按派发要求），由 lead 代提（`58f8a4d`）。以下**全部**是 lead 亲跑/亲读的结果。
+
+### 44.1 lead 独立复核 9 项（⛔ 不采信自述）
+
+| # | 检查 | lead 的做法 | 结果 |
+|---|---|---|---|
+| 1 | 改动面 | `git diff --numstat` | ✅ 4 文件、**+171 / −0**（1/10/65/95），全为只增，与 `T-I` 自报一致 |
+| 2 | **终态哈希** | `shasum -a 256` 四文件对报告 | ✅ **四个逐位一致**：`negativepatch.go 09e635f7…5342` · `analytics.go c24e14d0…36ce` · `test 6ca0a7a0…a542` · `manifest 404f4bfb…f744` |
+| 3 | manifest 改动面 | `git diff -U3` | ✅ **精确 +1 行**（`expect_codes: [PRES-044]` 之后加 `exactly_codes: {PRES-044: 1}`，`:445`）；`pres-045`(`:465`)/`pres-046`(`:587`) 的 `absent_codes` **未碰** |
+| 4 | helper 谓词 | 读 diff | ✅ **error 级计数**（`diag.Severity == diagnostic.SeverityError`），与 `hasDiagnosticCode` 同码空间；`len(want)==0` **早退** ⇒ 未声明该键的 case **零影响** |
+| 5 | 放置位置 | `grep -n` | ✅ 紧邻 `assertDiagnosticCodesAbsent`(`:1043`) 之后（新 helper 注释起 `:1052`、函数体 `:1084-1101`） |
+| 6 | 两处接线 | `grep -n` | ✅ `runNegativePatchCase`(`:978`) **与** `RunAnalyticsNegativeCases`(`:80`) 都接；`analytics.go` 是 analytics 的**唯一生效点** |
+| 7 | 依赖是否既有 | `grep -n "func sortedNames"` + 查 diff | ✅ `sortedNames`(`:738`) **既有**、diff 中无新增 ⇒ **非新造** |
+| 8 | 单测判别力 | 读 diff | ✅ 10 子用例，含**两个** warning 级判别用例（`want 1 fails`/`want 0 passes`）⇒ 比 `T-G` 的单条**更强** |
+| 9 | 报告行号可核 | 逐条 `grep -n` 比对 | ✅ **全部成立**（见 §44.4） |
+
+### 44.2 🔴 lead 自己设计的两组注入（与 `T-I` **不同的注入值**，直击「静默忽略」）
+
+二进制 `/tmp/scc-lead-exact/scc`（**lead 自建**）。基线 **111/0, exit=0**。
+
+| 组 | 注入 | 期望 | 实测 |
+|---|---|---|---|
+| **L1** | `{PRES-044: 1}` → **`{PRES-044: 2}`** | 变红 | 🔴 `CONF-001 analytics.x6.negative_patch.neg.pres-044-bad-bucket: case neg.pres-044-bad-bucket: expected PRES-044: want 2, got 1 (all: PRES-044)`，exit=1 |
+| **L2** | → **`{PRES-999: 1}`** | 变红 | 🔴 `… expected PRES-999: want 1, got 0 (all: PRES-044)`，exit=1 |
+| 还原 | `cp` 回备份（两次） | sha256 复原 | ✅ **两次均 `404f4bfb…f744`**（与改前逐位一致），还原后复跑 **111/0** |
+
+- **L1 证明**：`exactly_codes` 的**值真被读取**、真实计数 = **1**、断言在 analytics 路径上**运行**。
+- **L2 证明（`T-I` 未做，且是其 (iii) 的更强版）**：map **真被解析**，且**任意码名都会被检查**
+  ⇒ **「manifest 键被静默忽略」这一失效形态被直接排除**。
+  依据：若该键被静默忽略，`{PRES-999: 1}` 会**保持绿**；实测**变红**。
+  ⚠️ `T-I` 的 (iii) 只测了 `{PRES-999: 0}`（**保持绿**）—— 零值在「被忽略」与「被正确处理」两种实现下**同为绿**，
+  ⇒ **非零计数才有判别力**。这条判据由 lead 补上。
+- ⛔ 与 §43.3 同范式：**不接受 agent 自述的因果，只接受受控对照。**
+
+### 44.3 ✅ 一致基线快照（**兑现 §42.1 / §43.4 的承诺**）
+
+**全部测于工作区含 `T-I` 改动（= 提交 `58f8a4d` 内容）· 二进制 `/tmp/scc-lead-exact/scc`（lead 自建）· 2026-10-13 16:5x–17:0x。**
+
+| 口径 | 结果 |
+|---|---|
+| 全量单测 `go test -count=1 ./...` | ✅ **20 个包 `ok`，0 行 `FAIL`** |
+| 单跑 `analytics.x6` | ✅ **T0 111 / 0 skipped**，exit=0 |
+| 裸跑 `conformance` | ✅ **T0 50 / 0 skipped**，exit=0 |
+| 单跑 `presentation.x6` | ✅ T0 **77** / 0 |
+| 单跑 `wire.x6` | ✅ T0 **51** / 0 |
+| 单跑 `reporting.x6` | ✅ T0 **79** / 0 |
+| 单跑 `service.x6` | ✅ T0 **67** / 0 |
+| 单跑 `actions.x6`（**后台通道**） | ✅ **T0 83 / T1 3 / T2 13 / 0 skipped**，exit=0（**11m42s**） |
+| 单跑 `targets.x6` | ⚠️ **未在本提交上重测**（单跑 ~1h18m，含真实 Laravel 构建） |
+| 六扩展聚合（重复 `--extension`） | ⚠️ **未重测** |
+
+- 前 7 行**与改动前逐数一致** ⇒ 向后兼容成立。
+- **`actions.x6` 的非回归由 lead 独立确认**（它走的正是 `T-I` 修改的**共享 runner**）⇒ §43.5 的**前台 137 到此完全闭合**。
+- 🔴 **仍未取全**：`targets.x6` 与六扩展聚合 ⇒ ⛔ **不得**声称「同一提交上的一致基线快照已取全」，
+  也 ⛔ 不得引用 §42.1 的旧值充当本提交值。
+
+### 44.4 报告行号逐条核对（§14：内部文档的**行号与路径**都必须验）
+
+| 报告声明 | 实测 | 判定 |
+|---|---|---|
+| `manifestTest` 的 `ExactlyCodes` 现 `:54-59` | `:59` | ✅ |
+| `negativePatchCase` 字段 `:159-165` | `:162` | ✅ |
+| 接线 `:924-930` | `:927` | ✅ |
+| 共享 runner 调用 `:972-978` | `:978` | ✅ |
+| helper `:1052-1102` | 注释起 `:1052`、函数体 `:1084-1101` | ✅（`:1102` 是尾随空行，±1 不影响引用） |
+| `analytics.go` `:70-83` | 接线 `:80` | ✅ |
+| manifest `exactly_codes` `:445` | `:445` | ✅ **精确** |
+| `pres-045` 的 `absent_codes` `:465` · `pres-046` `:587` | `:465` / `:587` | ✅ **精确** |
+
+⚠️ **lead 自省（本轮一次「差点误报」）**：我初次核对时用 `id:` 作锚点检索，得 `:447`/`:568`，
+一度判为「报告两处行号错误」。实际 `T-I` 引的是 **`absent_codes` 行**（`:465`/`:587`）——
+**报告是对的，我的检索锚点错了。**
+⇒ 与 §3.2「断言提到某对象先确认它存在」**同型**：**下「有错」的结论前，先确认自己检索的是同一个对象。**
+（⛔ 未修报告：报告无需修，需修的是我的核对方法。）
+
+### 44.5 独立复核 `T-G` 的 §43.6 登记（由 🅓转述 升为 🅒亲读+实测）
+
+`T-G` 登记「其它 5 个语料扩展的 manifest **未声明** `absent_codes` ⇒ 共享 runner 该路径仅单测覆盖」。
+lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` 行归属）：
+
+| 扩展 | `absent_codes` 处 | 所属 case 类型 |
+|---|---|---|
+| `actions.x6` | 2（`:30` / `:506`） | **均 `positive_patch`** |
+| `presentation.x6` | 4 声明 + 1 注释（`:128`/`:195`/`:277`/`:382`，注释 `:263`） | **均 `positive_patch`** |
+| `service.x6` | 1（`:30`） | **`positive_patch`** |
+| `analytics.x6` | 2（`:465` / `:587`） | **均 `negative_patch`**（`T-G` 新增，走**独立** runner） |
+
+⇒ ✅ **`T-G` 登记成立**：**没有任何其它扩展的 `negative_patch` case 声明 `absent_codes`**。
+⇒ 同法核实 `exactly_codes`：**全仓仅 1 处声明**（`analytics.x6:445`，`negative_patch`，走**独立** runner）
+⇒ **共享 runner 的 `exactly_codes` 路径同样为语料未经过**，仅单测覆盖。
+⛔ **不得**写成「两处 runner 均有语料经过」。
+
+### 44.6 未达成项（如实登记，⛔ 不得写成已保护）
+
+| # | 项 | 说明 |
+|---|---|---|
+| 1 | `targets.x6` 与**六扩展聚合**未在本提交上重测 | 见 §44.3 |
+| 2 | 共享 runner 的 `absent_codes` / `exactly_codes` 路径**仍无语料经过** | 见 §44.5 |
+| 3 | `exactly_codes` **不表达**码顺序/位置，且**非 exact-set** | `T-I` 报告 §6 已如实登记，属**有意取舍** |
+| 4 | `{X:0}` 与 `absent_codes: [X]` **语义重叠**（等价性仅由单测钉住） | 当前无 case 同时用两种写法 ⇒ **无既存 drift**；但两种拼写并存（`absent_codes` **9** 处实际声明 vs `exactly_codes` **1** 处） |
+
+### 44.7 提交序列（本轮）
+
+| 提交 | 内容 |
+|---|---|
+| **`58f8a4d`** | `feat(conformance): T-I —— 新增计数型断言 exactly_codes（error 级计数，接共享 + analytics 独立两个 runner）；neg.pres-044 补 {PRES-044: 1}`（**4 files, +171/−0**） |
+| **`<C2>`** | `docs(planning): §44 T-I 收口 + R32 报告 + DECISION-JOURNAL D-17/D-18 更新` |
+| **`<C3>`** | `chore(memory): T-I 收口日志`（⚠️ 同时携带**兄弟会话**的审计日志段与 `MEMORY.md` 索引式压缩，见 §44.8） |
+
+### 44.8 ⚠️ 跨会话写入的**实际发生**（§19 纪律首次被真实触发）
+
+本轮实测：`docs/planning/integrate-sc-mini/reports/` 下出现 **4 份** 非本会话产物
+（`target-genericity-audit-2026-10-13{,-A-core,-B-pattern,-C-render-template}.md`），
+且 `.workbuddy/memory/MEMORY.md` 被**另一会话重写**（542 行 → **51 行**索引式）、`2026-10-13.md` 被追加其审计段。
+
+| 处置 | 内容 |
+|---|---|
+| 定性 | ✅ 兄弟会话的「Target 通用性审计」（三路并行 + 其 lead 复验）；其自述与内容自洽 |
+| 报告文件 | ⛔ **不纳入本会话提交**（路径限定提交，全程未触碰） |
+| `MEMORY.md` 压缩 | ✅ **定性采纳** —— 实测其**保留了本会话新增的两条要点**（「兄弟会话同时写入」与「`DECISION-JOURNAL.md`」），且既有纪律（闸门绿≠在管 · 文件系统事实是唯一判据 · 决定性 A/B · toybox 陷阱 · 提交路径限定 …）**未丢失** |
+| 披露 | 该 memory 改动由 `<C3>` 携带，但**提交信息显式标注其来源为兄弟会话**，⛔ 不据为己有 |
