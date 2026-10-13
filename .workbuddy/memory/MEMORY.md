@@ -241,3 +241,39 @@ R16 一批agent 推翻 lead 4 条，**全部成立**，共同特征是**lead 用
 不能只说「你错了」。本次它给了端到端编译产物对比（`GetKeys` 与 `.vue` 字段逐项相同）
 + 根因分析（两条路径读视图方式不同）+ 更强的结论（`View` 无 `Path` ⇒ 无法表达）。
 ⇒ **「推翻 + 给反证 + 给更强结论」才是合格的修正**，这是本项目要保住的 agent 行为范式。
+
+## 16. 🔴 仓库根的 `./scc` 是陈旧二进制，直接跑得假红（2026-10-12 实测）
+
+`./scc` 的 mtime 是 **2026-10-11 08:58**，**早于 R14/R15/R16 三批** ⇒ 直接跑它得到
+`conformance failed: CONF-001 level2.expand: golden mismatch` —— **这是假红，不是真缺陷**。
+
+⇒ **必须用** `regress.sh build` 产出的 **`/tmp/scc-regress/<repo>-<uid>/scc`**。
+⚠️ 这是「拿旧证据当现状」的又一例，与判据三第 1 条同源：
+**二进制和 golden 都会过期，「跑出来了」不等于「跑的是当前代码」。**
+
+## 17. 「代码违反了自己注释里声明的契约」= 可判定的客观依据
+
+agent 自决修 `readShape` 的 `GetKeys`→`ListKeys` 别名时，依据是**函数头注释自己写着**：
+*"The DP owns which keys exist … the lowering **never decides membership**"*
+—— 而代码正用 `dp.ListKeys` 造 `GetKeys`，**自己决定 membership**。
+
+⇒ **推广**：这类依据比「我觉得应该这样」强得多，**因为不依赖 lead 猜作者意图、可直接核对**。
+⛔ 但**仅限注释与代码确实冲突时**；若注释只是过时（描述旧行为、代码是对的），
+那是「更新注释」不是「修代码」——**先判断是哪种**。
+（R16另一处正是后者：`projection.go:58-60` 的 `GetKeys ≡ ListKeys` 注释**已过时但代码当时是对的**
+⇒ agent 正确地没动它，lead 建议紧随其后同步，否则下一个人会照它重新引入别名。）
+
+## 18. conformance 口径至今有 4 种，引用数字必须写全三要素
+
+R16 两个 agent 报的「聚合」值不同（`194/3/13` vs `50`）—— **两个都对，口径不同**。
+lead 用自己二进制实测裁决：
+
+| 口径 | 命令 | 实测 |
+|---|---|---|
+| 单跑 | `scc conformance --extension presentation.x6` | **T0 77** |
+| 聚合（裸） | `scc conformance` | **T0 50** |
+| 聚合+level | `scc conformance --level all` | **T0 50** |
+| 聚合（重复 `--extension` 六扩展） | 见记忆 §8 式子 | T0 194 / T1 3 / T2 13 |
+
+⇒ **引用数字必须同时写：取样扩展 + 单跑/聚合 + 是否带 level**，缺一即废。
+⚠️ 这是记忆 §8 的**第四种形态**（前三：单跑/聚合混用、`--extension` 只吃一个值、口径缺失）。
