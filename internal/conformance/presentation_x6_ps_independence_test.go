@@ -288,6 +288,13 @@ views:
   - id: customer.form.default
     entity: Customer
     kind: form
+    # "mode: edit" is what puts this form's grants in get_keys at all: only an
+    # edit form prefills the entity read (prespec.PrefillsEntity). The test's
+    # wantGet assertion already depends on exactly that, so "edit" is the value
+    # the fixture was already running under — declared now because a form's
+    # mode is mandatory (PRES-001) and silently depending on the absence case
+    # would make this the kind of fixture that breaks when the default moves.
+    mode: edit
     groups:
       - id: main
         title: 基本信息

@@ -36,9 +36,17 @@ views:
   # splits GetKeys from ListKeys (R16 §3): the entity read carries `channel`
   # while the list read does not. It is the reason the fixture is not satisfied
   # by an implementation that aliased the two key sets back together.
+  #
+  # `mode: edit` is what that comment already asserts: only an edit form
+  # prefills the entity read (prespec.PrefillsEntity), so only `edit` puts
+  # `channel` in GetKeys and keeps this fixture discriminating. It is spelled
+  # out rather than left implied because a form's mode is now mandatory
+  # (PRES-001, owner's R18 ruling) — and spelling out the value EffectiveMode
+  # was already resolving to is a declaration, not a behaviour change.
   - id: order.form.default
     entity: Order
     kind: form
+    mode: edit
     fields: [code, note, channel]
 
   # --- Customer: the control view ------------------------------------------

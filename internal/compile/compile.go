@@ -286,29 +286,27 @@ func runV2(opts Options) (*Result, error) {
 	// input that carries no presentation.yaml at all — so DeriveV2 is NOT
 	// deprecated and must NOT be deleted.
 	//
-	// ⚠️ Two things this wiring deliberately does NOT do, both because they
-	// are separate decisions with their own blast radius rather than part of
-	// "make L2 read the PS":
+	// ⚠️ One thing this wiring does NOT do: it does not populate the DP's L1
+	// `views:` section. DeriveV2FromPS derives L2/L3 only; L1 stays empty,
+	// which is what `dp:l1` on the frontend pending list already says.
 	//
-	//   - It does not make the PS a build-fatal gate on the v2 path. The ten
-	//     x6 presentation negative fixtures assert PRES-* codes through the v1
-	//     path (internal/conformance/runner.go:956-964 pins PipelineV1 there
-	//     explicitly), and turning them fatal under v2 would change exit
-	//     codes the conformance suite records as measured. The PS diagnostics
-	//     gate therefore stays v1's, registered as a gap in the R12-l2-wiring
-	//     report rather than silently closed here.
-	//   - It does not populate the DP's L1 `views:` section. DeriveV2FromPS
-	//     derives L2/L3 only; L1 stays empty, which is what `dp:l1` on the
-	//     frontend pending list already says.
-	//
-	// The consequence of not gating: a PS that fails validateStructure leaves
-	// the v2 read shape on the baseline, exactly as it does today. That is
-	// unchanged behavior, not a new hole — but it IS a hole, and it is now
-	// the one that matters, so it is recorded rather than left to be
-	// rediscovered.
-	spec, found, _, perr := presentation.LoadFromDir(opts.InputDir)
+	// The PS **is** a build-fatal gate on the v2 path (owner's R18 ruling).
+	// This was previously recorded as an open hole: v2 loaded the PS and threw
+	// the validation diagnostics away, so an input that fails validateStructure
+	// still lowered — leaving the read shape on whatever the baseline gave it.
+	// The gate now mirrors v1's (runPasses: the PS diagnostics join the
+	// pipeline's and an error fails the build), so the one pipeline that is
+	// the CLI default (cmd/scc's `pipeline := compile.PipelineV2`) can no
+	// longer compile a presentation spec it has already declared invalid.
+	// Absent presentation.yaml stays non-fatal: LoadFromDir reports found=false
+	// with no diagnostics, so "no PS" keeps driving the UI from BIR alone.
+	spec, found, psDiags, perr := presentation.LoadFromDir(opts.InputDir)
 	if perr != nil {
 		return &Result{Diagnostics: append(check.Diagnostics, diagnostic.FromError(perr)...)}, perr
+	}
+	check.Diagnostics = append(check.Diagnostics, psDiags...)
+	if diagnostic.HasErrors(check.Diagnostics) {
+		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 	}
 	var proj *projection.Projection
 	var pdiags []diagnostic.Diagnostic
