@@ -1985,6 +1985,13 @@ agent 选择 **create 表单照样渲染 reference 下拉**，与 sc-mini `wire.
 
 ⚠️ ⇒ 若强行做，会造出**第二个 `mode` 载体** ⇒ 正是本项目判据七「同名不等于同源」。
 
+⚠️ **（校准，2026-10-12）** 曾有读者据此以为阻塞①被推翻，理由是
+`tir2.Page.Mode` 字段早已存在（`tir2/frontend.go:26-27`，注释 `Not emitted yet`）。
+⛔ **那是产物端，不是来源端**：阻塞①问的是 `capir.PageCap` 有没有 `Mode`
+——实测**仍无**（`capir/types.go:843-853`），而 `mode` 只能从 PS 的视图声明来
+⇒ **「字段已存在」只说明产物端就绪，不说明链路已通，三条阻塞均未被推翻。**
+⚠️ `crud.go` 的实际路径是 `internal/pattern/crud.go`（其 `PageCap` 构造点 `:104/:120/:130` 都不带 `mode`）。
+
 ### 41.8 🔴⚠️ agent 顺带发现的**第二个 mode 载体**（已登记，未动）
 
 `internal/projection/wire/wire.go:536` 的 `isEditForm` **按页面路径判定**：
@@ -2070,7 +2077,7 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 |---|---|---|
 | 1 | `patterns: [crud]` 同时生成**两个 `Kind:"form"` 的页面**：`/create` 与 `/:id/edit` | `internal/pattern/crud.go:118-138`（`hasAction("create")` / `hasAction("update")` 两块） |
 | 2 | PS侧每实体**只有 1 个 form 视图**，且**零 mode 声明** | 🔴 **「全仓仅此2 处 PS 输入」已被推翻** —— 实为 **11 处 / 7 文件**（见 §43.2#2）。视图数「每实体 1 个」本身成立 |
-| 3 | 🔴 **`findView` 按 `(entity, kind)` 匹配，完全忽略 `path`** ⇒ create 页与 edit 页**拿到同一个 `View` 对象** | `internal/presentation/spec.go:472-479`。✅ 实测成立，**且比 lead 说的更严重**（见 §43.8） |
+| 3 | 🔴 **`findView` 按 `(entity, kind)` 匹配，完全忽略 `path`** ⇒ create 页与 edit 页**拿到同一个 `View` 对象** | `internal/presentation/spec.go:486-493`（唯一调用点 `:408`）。✅ 实测成立，**且比 lead 说的更严重**（见 §43.8） |
 
 **⇒ 推论（已被实测收窄，勿再引用原句）**：lead 原写「缺省取 `create` 或 `edit`
 **都必然**对其中一页是错的」⇒ **实测不成立**（§43.8）。
@@ -2120,7 +2127,7 @@ func isEditForm(page *tir2.Page) bool { return strings.Contains(page.Path, ":id"
 | 决策点 | 推荐 | 关键实测证据 |
 |---|---|---|
 | **① `mode` 缺省** | **方案丙（缺省即报错，强制声明）** | 代价=11 处 form 视图补 `mode`（**7 个文件**）+ 4 行校验 + 1 断言反转；**产物零golden 改动**、`go test ./...` exit=0、聚合 conformance **194/3/13** 与基线逐项相同。**闸门已用「塞垃圾」验过**：抽掉任一 mode 后 `scc conformance` 真报 `PRES-001: a form view must declare mode: create\|edit` |
-| **② `tir2.Page.Mode` 投影** | **本批不做**（维持 R15 不作为），但**从「阻塞」降级为「已知分歧」** | §41.7 的阻塞①被高估：**字段早已存在**（`tir2/frontend.go:26-27`，注释 `Not emitted yet`），且 `tir2.Page{}` 全仓**只有一个构造点**（`lower/frontend.go:41`）⇒缺的只是赋值 |
+| **② `tir2.Page.Mode` 投影** | **本批不做**（维持 R15 不作为），但**从「阻塞」降级为「已知分歧」** | ⚠️ **降级依据是「产物端载体已存在」，不是「链路已通」**：`tir2.Page.Mode` 字段确实早已存在（`tir2/frontend.go:26-27`，注释 `Not emitted yet`），且生产代码里 `tir2.Page{}` **只有一个构造点**（`lower/frontend.go:51`；其余 5 处命中全在 `*_test.go`）⇒ 产物端只需赋值。⛔ **但 §41.7 阻塞①（`capir.PageCap` 无 `Mode` 字段，`capir/types.go:843-853`）仍然成立** ⇒ `mode` 的**来源**仍无处可取 ⇒ 阻塞②（`crud.go` 禁改）与阻塞③（v2 不调 `presentation.Project`）也仍在。⇒ **准确表述是「产物端就绪、来源端缺失」，整条链路仍断** |
 
 **方案甲（缺省=create）的实测真相**（lead 特别指出此点易被误读为「甲无害」）：
 -树上两处fixture **键集合完全不变、只有顺序变**（agent 用**集合级脚本比对**，非看 diff 加减号）
@@ -2373,24 +2380,46 @@ agent 否掉三条备选，理由（lead 认可）：
 ⇒ 引入「一个 mode 一个 view」后：`(entity, kind, mode)` 成为视图的**完整键**，
 `create` 页与 `edit` 页各自命中自己的视图 ⇒ **缺口从「静默」变成「可声明、可校验」。**
 
+🔴⚠️ **（原文推断的收窄，§47.2）** 上面第 3 条理由**只覆盖了 `findView` 一个消费者**，
+由此推出「`(entity,kind,mode)` 是完整键 ⇒ 应当唯一」**不成立**：
+`DeriveV2FromPS` 对同 key 的多个视图**取并集** ⇒ **多个视图是合法输入**
+（`manifest.yaml:330` 依赖此行为）。⇒ **「一个 mode 一个 view」不能作为唯一性约束实施。**
+⚠️ 上面第 1、2 条（`mode` 表达不了两个页面、`prespec.View` 无 `Path`）**仍成立**。
+
 ### 45.2 ✅ lead 派发前的可行性核实（**三条均成立，裁决可落地**）
 
 | # | 核实项 | 结果 |
 |---|---|---|
 | 1 | schema 是否有「`(entity,kind)` 唯一」约束会阻碍「一个 mode 一个 view」？ | ✅ **无此约束**。唯一性只作用于 `view.ID`（`spec.go:94` `duplicate presentation view id`）⇒ **新增 `(entity,kind,mode)` 维度的视图不需要放宽任何既有守卫** |
-| 2 | `findView` 的调用面有多大？ | ✅ **只有 1 个调用点**（`spec.go:394`）⇒ 改键的影响面封闭 |
+| 2 | `findView` 的调用面有多大？ | ✅ **只有 1 个调用点**（`spec.go:408`；函数体 `spec.go:486`）⇒ 改键的影响面封闭 |
 | 3 | L2 聚合侧是否已按 mode 分流？ | ✅ **已按视图各自判定**（`psdriven.go:164` `if !v.PrefillsEntity() { continue }`）⇒ **两个 mode 视图会各自贡献/不贡献，聚合语义天然正确**，不需要为裁决新���L2 逻辑 |
 
 ⇒ **裁决的三个要素都有落点，且都不需要拆既有守卫。**
 
-### 45.3 ⚠️ 裁决带来的**新约束**（必须写进 schema，否则裁决落不了地）
+### 45.3 🔴⚠️ 本节曾断言「唯一性约束」，**该断言已被 §47.2 实测证伪**（保留原文以存判断过程）
 
-⚠️ 「一个 mode 一个 view」是**双向唯一**：
+> **读本节前先读 §47.2。** ⛔ 下面「双向唯一」那两条断言**不可实现**：
+> 实施它们会禁用一条已被 golden 钉住的正确行为。原文按 committed 记录保留，
+> 判词见 §47.2。
+
+⚠️ **（原文断言，已被证伪，勿照此实施）** 「一个 mode 一个 view」是**双向唯一**：
 - 正向：**一个 `(entity, kind, mode)` 最多一个 view**
 - ⚠️ **反向（更易漏）**：**一个 view 只能属于一个 mode** —— 而 `mode` 是 `prespec.View` 的必填字段后，
   这条由必填性自动保证；但**「同一 mode 下不得声明两个 view」需要新增显式校验**，
   ⛔ 否则 `findView` 的「取第一个」会**再次静默丢弃**一个合法声明
   ⇒ **这是本裁决最容易被漏掉的一半**（与 §43.4 同型：静默丢弃）。
+
+🔴 **推翻理由（§47.2 有完整证据链）**：原文**只从 `findView` 一个消费者单向推出**「该输入非法」，
+漏了 PS 视图的**第二个消费者**。两者对「同 key 两个视图」的行为相反：
+
+| 消费者 | 对「同 key 两个视图」的行为 | 合法性 |
+|---|---|---|
+| `findView`（页面投影 `spec.go:486`，唯一调用点 `spec.go:408`） | **取第一个** ⇒ 第二个**静默不可达** | 🔴 **确实静默**（§43.4 成立）⇒ **已知缺口，未修** |
+| `DeriveV2FromPS`（L2 聚合 `psdriven.go:116/203`） | **取并集** ⇒ 两个都贡献 | ✅ **合法输入**，`manifest.yaml:330` 那条用例**依赖此行为** |
+
+⇒ **同一 `entity+kind` 的第二个视图**：页面投影侧**静默不可达**（缺口），
+聚合侧**被正确计入**（合法）⇒ **不可用同一条唯一性约束概括两者。**
+⚠️ **方法论**：「消费者 A 丢弃了输入」**不能推出**「该输入非法」——**必须先穷举消费者集合**。
 
 ⚠️ **另一个必须同时定的语义**：`kind: form` 且 `mode: create` 的视图，
 在 `psdriven` 的 **lookup 分支**（`psdriven.go:203-212`）是否仍算「form 消费者」？
@@ -2401,7 +2430,7 @@ agent 否掉三条备选，理由（lead 认可）：
 
 | agent | 性质 | 文件域 |
 |---|---|---|
-| `r17-modemandatory` | 实现裁决①：**强制声明 + 一个 mode 一个 view + 反向唯一校验** | `schemas/presentation.spec.schema.yaml`、`internal/prespec/types.go`、`internal/presentation/spec.go`、`internal/projection/psdriven.go` + 夹具补 `mode` |
+| `r17-modemandatory` | 实现裁决①：**强制声明**（`mode` 必填）。⛔ 原派发还含「一个 mode 一个 view + 反向唯一校验」，**该部分已被 §47.2 证伪并回退** ⇒ 实际交付不含唯一性校验 | `schemas/presentation.spec.schema.yaml`、`internal/prespec/types.go`、`internal/presentation/spec.go`、`internal/projection/psdriven.go` + 夹具补 `mode` |
 | `r17-evidence` | 补 §44.5 的**CI 级证据链**（把 probe1/probe3 固化成 testdata + 塞垃圾证明会红） | `testdata/**`、`conformance/extensions/presentation.x6/**`、`internal/lower/*_test.go` |
 
 ⚠️ **两批的文件域刻意错开**：前者改「声明与校验」，后者改「夹具与证据」，
@@ -2553,10 +2582,16 @@ lead 在派发时写「**新夹具下golden 必须变红**」⇒ **实际形态�
 
 | 消费者 | 对「同 key 两个视图」的行为 | 合法性 |
 |---|---|---|
-| `findView`（页面投影 `spec.go:472`） | **取第一个** ⇒ 丢弃 | 🔴 **确实静默**（§43.4 成立） |
+| `findView`（页面投影 `spec.go:486`，唯一调用点 `:408`） | **取第一个** ⇒ 丢弃 | 🔴 **确实静默**（§43.4 成立） |
 | `DeriveV2FromPS`（L2 聚合 `psdriven.go:116/203`） | **取并集** ⇒ 两个都贡献 | ✅ **合法输入，且被 golden 钉住** |
 
 ⇒ **约束 A 把二者混为一谈，等于禁止一条正确的既有行为。**
+⚠️ **落定表述（勿再简化为唯一性约束）**：
+- `findView`（页面投影）**取第一个** ⇒ 同一 `entity+kind` 的第二个视图**静默不可达**
+  ⇒ 🔴 **已知缺口，未修**（修法须不伤下面的并集语义）
+- `DeriveV2FromPS`（L2 聚合）**取并集** ⇒ **多个视图是合法输入**，
+  `manifest.yaml:330` 那条用例**依赖此行为**
+⇒ **两者语义不同，不可用同一条唯一性约束概括。**
 ⚠️ **这直接证伪了 §45.3 的「必须新增三元组唯一校验」** —— 那个判据是我从 §43.4
 「`findView` 静默丢弃」**单向推出**的，漏了「并集也是合法消费」这一面。
 
