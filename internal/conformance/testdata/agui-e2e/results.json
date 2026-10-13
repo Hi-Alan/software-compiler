@@ -49,5 +49,10 @@
       "status": "planned",
       "visit_count": 1
     }
+  ],
+  "visits_linked_prior": [
+    {
+      "visit_count": 5
+    }
   ]
 }

@@ -184,6 +184,17 @@ type StorageDesc struct {
 	// missing arm fails the build rather than reusing the other dialect's
 	// spelling.
 	KeyCast DialectSpelling `yaml:"key_cast,omitempty"`
+	// Link maps a row-relative day-span link kind (the semantic closed set
+	// on the analysis track's require.link.kind) onto the per-dialect
+	// spelling of the correlated predicate that constrains a require row's
+	// date against the query anchor's date. Placeholders: {inner} is the
+	// require's date expression, {outer} the anchor's, {days} the declared
+	// day span. The span is an integer the validator bounds, so it is the
+	// one substitution that is not a bound parameter — hence the placeholder
+	// rather than a value. A kind absent from the table, or an arm missing
+	// for a dialect, fails the build rather than reusing the other dialect's
+	// spelling.
+	Link map[string]DialectSpelling `yaml:"link,omitempty"`
 }
 
 // AggregateDesc is one aggregate's spelling. Most aggregates are plain
@@ -578,6 +589,19 @@ func (t *Target) BucketExpr(bucket, dialect string) (string, error) {
 // driver's spelling would make one declaration mean two casts.
 func (t *Target) KeyCastExpr(dialect string) (string, error) {
 	return t.dialectSpelling("storage.key_cast", t.Storage.KeyCast, dialect)
+}
+
+// LinkExpr resolves a row-relative day-span link's correlated predicate in one
+// dialect (the PDO driver name is the dialect key). {inner} is the require's
+// date expression, {outer} the query anchor's, {days} the declared span. A
+// missing kind or dialect arm is a build failure: borrowing the other driver's
+// spelling here would make one declaration mean two different spans.
+func (t *Target) LinkExpr(kind, dialect string) (string, error) {
+	d, ok := t.Storage.Link[kind]
+	if !ok {
+		return "", fmt.Errorf("target %s declares no storage.link entry for %q", t.Name, kind)
+	}
+	return t.dialectSpelling(fmt.Sprintf("storage.link entry %q", kind), d, dialect)
 }
 
 // dialectSpelling picks one arm of a per-driver vocabulary entry. The dialect

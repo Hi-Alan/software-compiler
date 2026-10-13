@@ -685,19 +685,6 @@ queries:
     measures: [{name: n, agg: count}]
     compare: {kind: previous}
 `, "compare"},
-		{"row-relative link", `version: "0.1"
-app: crm
-queries:
-  - id: linked
-    entity: Deal
-    date_field: closed_on
-    requires:
-      - entity: Visit
-        correlate: customer
-        date_field: visited_on
-        link: {kind: within_days_before_close, days: 30}
-    measures: [{name: n, agg: count}]
-`, "link"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -720,6 +707,76 @@ queries:
 				t.Errorf("refusal must name the unlowered shape (%q), got: %v", tc.want, err)
 			}
 		})
+	}
+}
+
+// linkSpec is a require carrying a row-relative day-span link: Deal (the query
+// entity, anchored on closed_on) with a correlated Visit (the require entity,
+// anchored on visited_on) of the same customer, constrained to the 30 days
+// before the deal closed. It is the "row-relative link" shape that used to sit
+// in the pending set above; it moved here once the lowering existed.
+const linkSpec = `version: "0.1"
+app: crm
+queries:
+  - id: linked
+    entity: Deal
+    date_field: closed_on
+    requires:
+      - entity: Visit
+        correlate: customer
+        date_field: visited_on
+        link: {kind: within_days_before_close, days: 30}
+    measures: [{name: n, agg: count}]
+`
+
+// TestRowRelativeLinkIsLoweredThroughTheVocabulary pins the link lowering.
+//
+// The day-span arithmetic is spelled by the TARGET, never by this package:
+// each dialect's arm is the only place its date function appears. The assertion
+// is byte-for-byte because the half-open interval is a semantic, not a style
+// choice — the upper edge must be exclusive (`<`, not `<=`) or a span of 30
+// days would admit a 31st day.
+func TestRowRelativeLinkIsLoweredThroughTheVocabulary(t *testing.T) {
+	files, _ := generateFor(t, linkSpec, "finance")
+	byDialect := map[string]string{}
+	for _, f := range files {
+		byDialect[f.Dialect] = f.SQL
+	}
+	want := map[string]string{
+		"sqlite": "WHERE EXISTS (SELECT 1 FROM visits AS reqvisit WHERE " +
+			"date(reqvisit.visited_on) <= date(deals.closed_on) AND " +
+			"date(deals.closed_on) < date(reqvisit.visited_on, '+30 days') AND " +
+			"reqvisit.customer_id = deals.customer_id)",
+		"mysql": "WHERE EXISTS (SELECT 1 FROM visits AS reqvisit WHERE " +
+			"DATE(reqvisit.visited_on) <= DATE(deals.closed_on) AND " +
+			"DATE(deals.closed_on) < DATE_ADD(DATE(reqvisit.visited_on), INTERVAL 30 DAY) AND " +
+			"reqvisit.customer_id = deals.customer_id)",
+	}
+	for dialect, fragment := range want {
+		sql, ok := byDialect[dialect]
+		if !ok {
+			t.Errorf("no %s statement was emitted for the link query", dialect)
+			continue
+		}
+		if !strings.Contains(sql, fragment) {
+			t.Errorf("%s statement does not carry the vocabulary's link predicate:\nwant fragment: %s\ngot:\n%s",
+				dialect, fragment, sql)
+		}
+	}
+}
+
+// TestLinkVocabularyFailsOnAnUndeclaredKindOrArm is the other half of the
+// ownership line: a kind or dialect arm the target does not declare is a build
+// failure, never a silent fallback to the other dialect's spelling.
+func TestLinkVocabularyFailsOnAnUndeclaredKindOrArm(t *testing.T) {
+	tg := artifactTarget(t)
+	if _, err := tg.LinkExpr("no_such_kind", "sqlite"); err == nil {
+		t.Error("LinkExpr resolved an undeclared kind; a missing vocabulary entry must fail the build")
+	} else if !strings.Contains(err.Error(), "storage.link") {
+		t.Errorf("the failure did not name storage.link: %v", err)
+	}
+	if _, err := tg.LinkExpr(analytics.LinkWithinDaysBeforeClose, "postgres"); err == nil {
+		t.Error("LinkExpr resolved an unknown dialect; it must be outside the known set")
 	}
 }
 

@@ -10,8 +10,10 @@ app: analytics_x6
 # authoritative consumer exemplar, sc-mini's `visits_by_month`
 # (examples/agent-analytics/analysis.yaml:94-103) — same id, label, entity,
 # date_field, rolling 180-day window, month bucket, count measure and key_asc
-# order. The other five queries declare no date_field and still anchor on the
-# system-injected created_at implicitly.
+# order. The other five of the six pre-link queries declare no date_field and
+# still anchor on the system-injected created_at implicitly. visits_linked_prior
+# (S7a-2b) is the seventh query and the positive row-relative link case; see its
+# own comment below.
 
 queries:
   - id: visits_by_status
@@ -82,3 +84,29 @@ queries:
     measures:
       - { name: visit_count, agg: count }
     order: key_asc
+
+  # The positive row-relative link case (S7a-2b): a require carrying a
+  # `link` (day-span) constraint instead of a window. The query walks Visit
+  # correlated to Visit on the shared `customer` reference — the one reciprocal
+  # pair the fixture declares — and constrains the require row's `visited_on`
+  # to the 30 days before the outer row's own `visited_on`. It is the shape the
+  # artifact goldens now pin: the day-span arithmetic is spelled by the target's
+  # storage.link vocabulary, one arm per dialect, and the interval is half-open
+  # (upper edge exclusive) so "30 days" admits exactly 30, not 31.
+  #
+  # The query keeps its own window (needed to bound the scan and to give the
+  # statement a from/to pair); the require carries the link and therefore no
+  # window of its own — a link and an inherited window on the same require are
+  # the PRES-065 conflict, so the two never coexist.
+  - id: visits_linked_prior
+    label: 近30天内回访
+    entity: Visit
+    date_field: visited_on
+    window: { period: month }
+    requires:
+      - entity: Visit
+        correlate: customer
+        date_field: visited_on
+        link: { kind: within_days_before_close, days: 30 }
+    measures:
+      - { name: visit_count, agg: count }

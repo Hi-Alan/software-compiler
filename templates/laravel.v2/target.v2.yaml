@@ -149,6 +149,24 @@ storage:
       sqlite: "strftime('%Y', {col})"
       mysql: "DATE_FORMAT({col}, '%Y')"
 
+  # --- analysis row-relative link vocabulary --------------------------------
+  #
+  # How *this* engine spells a declared require.link kind: a correlated
+  # predicate constraining the require row's date ({inner}) against the query
+  # anchor's date ({outer}) over a declared day span ({days}). The semantics —
+  # the half-open interval [outer - days, outer], upper edge exclusive so the
+  # span is exactly {days} days — are the analysis track's; only the spelling
+  # is the target's. The two engines disagree on the date arithmetic itself
+  # (SQLite's `date(x, '+N days')` modifier against MySQL's INTERVAL form), so
+  # each arm spells its own and a missing arm fails the build rather than
+  # borrowing the other's word for it. {days} is an integer the analysis
+  # validator bounds to 1..3650, so it is the one substitution that is not a
+  # bound parameter.
+  link:
+    within_days_before_close:
+      sqlite: "date({inner}) <= date({outer}) AND date({outer}) < date({inner}, '+{days} days')"
+      mysql: "DATE({inner}) <= DATE({outer}) AND DATE({outer}) < DATE_ADD(DATE({inner}), INTERVAL {days} DAY)"
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present.

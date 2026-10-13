@@ -73,6 +73,11 @@ type SQLVocabulary interface {
 	// BucketExpr resolves a time-bucket's expression. {col} is the grouped
 	// column.
 	BucketExpr(bucket, dialect string) (string, error)
+	// LinkExpr resolves a row-relative day-span link's correlated predicate.
+	// Placeholders: {inner} is the require's date expression, {outer} the
+	// query anchor's date expression, {days} the declared day span. A missing
+	// kind or dialect arm is an error.
+	LinkExpr(kind, dialect string) (string, error)
 }
 
 // SQLFile is one generated statement.
@@ -331,13 +336,6 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 			"query declares compare %q; a baseline twin needs a second window binding, "+
 				"which this batch does not emit (S7a-2 pending)", q.Compare.Kind)
 	}
-	for _, r := range q.Requires {
-		if r.Link != nil {
-			return SQLQuery{}, nil, fmt.Errorf(
-				"require on %s declares link %s; the day-span arithmetic has no storage.vocabulary entry, "+
-					"so this batch refuses to spell it (S7a-2 pending)", r.Entity, r.Link.Kind)
-		}
-	}
 
 	entry := SQLQuery{
 		ID:         q.ID,
@@ -567,7 +565,10 @@ func (b *sqlBuilder) buildWholeQuery(q *QueryIR, m MeasureIR) error {
 	if err != nil {
 		return fmt.Errorf("measure %s: %w", m.Name, err)
 	}
-	preds := b.predicates(q)
+	preds, err := b.predicates(q)
+	if err != nil {
+		return err
+	}
 	if len(preds) == 0 {
 		preds = []string{"1 = 1"}
 	}
@@ -625,7 +626,11 @@ func (b *sqlBuilder) buildComposed(q *QueryIR) error {
 			sb.WriteString(" ON " + j.On)
 		}
 	}
-	if preds := b.predicates(q); len(preds) > 0 {
+	preds, err := b.predicates(q)
+	if err != nil {
+		return err
+	}
+	if len(preds) > 0 {
 		sb.WriteString("\nWHERE " + strings.Join(preds, " AND "))
 	}
 	if len(b.groups) > 0 {
@@ -738,7 +743,12 @@ func (b *sqlBuilder) filterGuard(m MeasureIR) (string, error) {
 // instead (dimension, measure, then window), because that is the order the
 // statement text mentions them in; the manifest records the binding order, so
 // an executor never has to guess which placeholder is which.
-func (b *sqlBuilder) predicates(q *QueryIR) []string {
+//
+// A require carries one of three constraints: its own window, a row-relative
+// link, or nothing but the correlation. Exactly one reaches the EXISTS body
+// beside the correlation condition, so the same require never constrains two
+// different edges.
+func (b *sqlBuilder) predicates(q *QueryIR) ([]string, error) {
 	var out []string
 	if q.Window != nil {
 		out = append(out, b.windowPredicates(columnRef(q.Table, q.DateField), q.Window, q.DateFieldKind)...)
@@ -752,11 +762,37 @@ func (b *sqlBuilder) predicates(q *QueryIR) []string {
 		if r.Window != nil {
 			inner = append(inner, b.windowPredicates(r.Alias+"."+r.DateField, r.Window, r.DateFieldKind)...)
 		}
+		if r.Link != nil {
+			lp, err := b.linkPredicate(q, r)
+			if err != nil {
+				return nil, err
+			}
+			inner = append(inner, lp)
+		}
 		inner = append(inner, r.On)
 		out = append(out, kw+" (SELECT 1 FROM "+r.Table+" AS "+r.Alias+
 			" WHERE "+strings.Join(inner, " AND ")+")")
 	}
-	return out
+	return out, nil
+}
+
+// linkPredicate spells one require's row-relative day-span constraint.
+//
+// The two date expressions are the require's own anchor ({inner}, qualified by
+// the require's alias) and the query's anchor ({outer}, qualified by the query
+// table); the span is the declared day count. The predicate's shape — a
+// half-open interval, upper edge exclusive — is the vocabulary's, not this
+// file's: this only substitutes the three placeholders, so no engine word for
+// the arithmetic is spelled here.
+func (b *sqlBuilder) linkPredicate(q *QueryIR, r RequireIR) (string, error) {
+	tmpl, err := b.vocab.LinkExpr(r.Link.Kind, b.dialect)
+	if err != nil {
+		return "", fmt.Errorf("require on %s: %w", r.Entity, err)
+	}
+	s := strings.ReplaceAll(tmpl, "{inner}", columnRef(r.Alias, r.Link.Field))
+	s = strings.ReplaceAll(s, "{outer}", columnRef(q.Table, q.DateField))
+	s = strings.ReplaceAll(s, "{days}", fmt.Sprint(r.Link.Days))
+	return s, nil
 }
 
 // orderBy spells the ordering. The order key names a column, and the column it

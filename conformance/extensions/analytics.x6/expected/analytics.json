@@ -362,6 +362,46 @@
           "name": "visited_on"
         }
       ]
+    },
+    {
+      "id": "visits_linked_prior",
+      "label": "近30天内回访",
+      "file": "sql/visits_linked_prior.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_linked_prior.mysql.sql",
+        "sqlite": "sql/visits_linked_prior.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ]
     }
   ]
 }
