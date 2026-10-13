@@ -15,13 +15,18 @@ required: [version, app, entities]
 properties:
   version:
     type: string
-    enum: ["0.1", "0.2", "0.3", "0.4"]
+    enum: ["0.1", "0.2", "0.3", "0.4", "0.5"]
     # RFC-0017 "0.4" (unit / currency tables + numeric.rounding) is now
-    # enforced at runtime: validate.go admits 0.1-0.4 and Document carries the
+    # enforced at runtime: validate.go admits 0.1-0.5 and Document carries the
     # Units / Currencies fields, so a `units:` document parses instead of being
     # rejected by KnownFields(true) with PROC-004. The drift guard in
     # schema_consistency_test.go tracks runtimeVersions in lockstep.
     # See docs/rfcs/RFC-0017-unit-conversion.md §7.
+    #
+    # RFC-0023 "0.5" adds the `date` / `datetime` field types (additive MINOR,
+    # spec/08 §2.1). spec/08 §3.2 requires the schema and spec text to be
+    # released together and forbids the schema from leading the spec, which is
+    # why both land in the same batch.
   app:
     type: object
     additionalProperties: false
@@ -237,7 +242,7 @@ properties:
             required: [name, type]
             properties:
               name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
-              type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address] }
+              type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address, date, datetime], description: "`date`/`datetime` are BIR 0.5 (RFC-0023); they take no type parameters (no currency/unit/scale) and require version >= 0.5 (PROC-001 otherwise). `date` is a pure date, `datetime` is date + time." }
               required: { type: boolean }
               label: { type: string }
               currency: { type: string, pattern: "^[A-Z]{3}$", description: "Money-only (BIR 0.3, RFC-0015). ISO 4217 currency code, fixed per field. From BIR 0.4 (RFC-0017) it MUST be an entry of the top-level `currencies` table." }

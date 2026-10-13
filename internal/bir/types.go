@@ -131,7 +131,8 @@ type Entity struct {
 
 // Field is an entity field.
 // Types: string | enum | reference | integer | boolean | principal
-// (BIR 0.1/0.2) plus decimal | money | quantity | address (BIR 0.3, RFC-0015).
+// (BIR 0.1/0.2) plus decimal | money | quantity | address (BIR 0.3, RFC-0015)
+// plus date | datetime (BIR 0.5, RFC-0023).
 type Field struct {
 	Name     string   `yaml:"name"`
 	Type     string   `yaml:"type"`

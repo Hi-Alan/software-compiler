@@ -130,7 +130,9 @@ entities:
 
 func TestCapabilitiesRejectsParamTypeOutsideClosedSet(t *testing.T) {
 	doc := validCapabilitiesDoc()
-	doc.Capabilities[0].Inputs[0].Type = "datetime"
+	// `datetime` was the probe here until RFC-0023 admitted date/datetime into
+	// the field-type closed set (BIR 0.5); the probe must stay outside the set.
+	doc.Capabilities[0].Inputs[0].Type = "tensor"
 	codes := codesOf(t, doc)
 	if !containsCode(codes, "CAP-019") {
 		t.Fatalf("CAP-019 not raised; got %v", codes)

@@ -29,7 +29,7 @@
 | **G11** | 元数据自省 API | convergent | Target 需求池 | — (out of scope) | pending | P2 |
 | **G12** | 实体存储形态变体 | single | 观察名单 | 02-kernel | pending | P3 |
 | **G13** | 实体继承 | single (SN, 大规模生态) | Kernel `extends` vs Pattern | 02-kernel | [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft` | P1 |
-| **G14** | 时态数据模型 | single (WD, 域公理) | Kernel 标记 vs temporal Pattern vs 域限制 | 02-kernel / 01-scope | pending | P1 (域相关) |
+| **G14** | 时态数据模型 | single (WD, 域公理) | **字段类型部分已收口**（`date`/`datetime` 升 Specified）；effective-dating / 双时态 / correction-rescind 仍开放 | 02-kernel / 01-scope | [RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `accepted`（部分） | P1 (域相关) |
 | **G15** | 过账序 / 倒签重算（Repost） | convergent（EN-ST-07；ledger 专项） | `posting_order` ∈ Pattern；Repost ∈ Target/Escape | 03-patterns（ledger） | [RFC-0003](../docs/rfcs/RFC-0003-ledger-multi-bucket-balance.md) `draft` | P1 |
 
 ### 跨切裁决（非 G 编号）
@@ -160,7 +160,13 @@ embedded → 默认 admin: off
 2. temporal Pattern（生效段子表展开）；
 3. 规范声明适用域，BM 不覆盖时态。
 
-**不属于当前规范。**
+**部分裁决（[RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md) `accepted`）：** 字段**类型**层已收口——
+`date` / `datetime` 由 Unspecified 升为 Specified（[02-kernel.md §2.4](02-kernel.md)），
+域可声明时态字段，无需再靠 `created_at` 代偿。**但本条仍为开放**：effective dating（生效段）、
+双时态、correction/rescind 三条路线**均未裁决**；RFC-0023 只解决「时态**类型**是否可得」，
+不解决「时态**语义**如何建模」。故本条保持 `pending`。
+
+**不属于当前规范**（effective dating / 双时态 / correction-rescind 部分）。
 
 ---
 

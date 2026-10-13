@@ -23,6 +23,12 @@ var allowedFieldTypes = map[string]bool{
 	"money":    true,
 	"quantity": true,
 	"address":  true,
+	// BIR 0.5 temporal types (RFC-0023): `date` is a pure date (no time
+	// component), `datetime` is date + time. Both are version-gated to 0.5
+	// in validateFieldTypeParams (the non-composite early return there would
+	// otherwise let them through ungated).
+	"date":     true,
+	"datetime": true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -43,6 +49,9 @@ var supportedVersions = map[string]bool{
 	"0.2": true,
 	"0.3": true,
 	"0.4": true,
+	// 0.5 (RFC-0023) adds the `date` / `datetime` field types. It is an
+	// additive MINOR (spec/08 §2.1): every 0.4 declaration stays legal.
+	"0.5": true,
 }
 
 // Validate checks Business IR structural and whitelist constraints.
@@ -85,7 +94,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		add("KERN-007", diagnostic.SeverityError, "version", "version is required")
 	} else if !supportedVersions[doc.Version] {
 		add("PROC-001", diagnostic.SeverityError, "version",
-			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3, 0.4)", doc.Version))
+			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3, 0.4, 0.5)", doc.Version))
 	}
 	if doc.App.Name == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.name", "app.name is required")

@@ -82,7 +82,7 @@ FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 | `money` | `currency: String`（ISO 4217 3 位大写，必填），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取 `currencies` 表中该币种的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_currency`（常量） |
 | `quantity` | `unit: String`（`^[A-Za-z0-9]{1,16}$`，必填；**BIR 0.4 起 MUST 为 §2.4.1 `units` 表中某成员**），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取该单位成员的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_unit`（常量） |
 | `address` | 无参数 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 6 个标准子字段 |
-| `date` / `datetime` | — | **Unspecified**（0.4 候选） |
+| `date` / `datetime` | — | **Specified**（0.5.0 + [RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md)）— `date` 为纯日期（无时刻），`datetime` 为日期 + 时刻；无 `currency`/`unit`/`scale` 参数；物理列类型由 target 声明（SQLite = `TEXT`） |
 | `percent` | — | **Unspecified**（0.4 候选） |
 | `journal` | — | **Unspecified** — Evidence: SN-02（0.4 候选） |
 | `boolean` | — | **Unspecified** |

@@ -17,11 +17,14 @@ It adds the following closed, executable set:
 `lookup` is a reference-implementation extension and is not a Level 2 MUST.
 org-scope, sharing, field-security, permission propagation, aggregate or
 multi-hop CEL, injected functions, approval, free workflow,
-`date`/`datetime`/`percent`/`journal`/`integer`（0.4 候选）,
+`percent`/`journal`/`integer`（0.4 候选）,
 Presentation Spec, Interaction Pattern, and authentication UI are out of scope.
 `lookup` is a reference-implementation extension and is not a Level 2 MUST.
 money/decimal/quantity/address were previously in scope and have been specified
 since 0.3.0 — they are no longer listed here.
+`date`/`datetime` were previously in scope and have been specified since 0.5.0
+([RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md)) — they are no longer
+listed here.
 
 ## 2. Serialization and compatibility
 
@@ -151,3 +154,30 @@ structured diagnostic `EXPR-TYPE-001` must be emitted.
 
 **L2-FTS-006 — L2-SCOPE-001 exclusion.** `money`/`decimal`/`quantity`/`address`
 have been specified since 0.3.0 and are no longer in the exclusion list.
+
+**L2-FTS-007 — BIR 0.5 temporal types (RFC-0023).** `date` and `datetime` are
+added to the Level 2 kernel starting with BIR 0.5. They are version-gated:
+documents declaring `version: "0.4"` or lower MUST reject them as unsupported
+(`PROC-001`). `date` is a pure date (no time component); `datetime` is date and
+time. Neither takes a type parameter (`currency` / `unit` / `scale` are
+`KERN-009`); `required` keeps its type-independent field-level meaning (D5).
+
+Temporal storage and comparison MUST obey two constraints:
+
+1. **Storage-format closed set.** A temporal column accepts only the compiler
+   layouts — `date` = `2006-01-02`, `datetime` = `2006-01-02 15:04:05` (the
+   constants at `internal/analytics/window.go`'s `LayoutDate` / `LayoutDateTime`).
+   Every other spelling MUST be rejected, including ISO variants carrying `T`,
+   `Z`, or a timezone offset. This is a **preventive** constraint: a value in a
+   foreign spelling breaks the lexicographic-equals-chronological property the
+   `TEXT` storage relies on. It is not a fix for an already-observed defect.
+2. **Comparison in half-open intervals.** "Falls within one day" MUST be
+   expressed as `[d, d+1day)`; generated target code MUST NOT use a bare `<=` or
+   `=` to hit a temporal column that may hold a time component (they would miss
+   rows of the same day).
+
+The physical column type is declared by the serving target (SQLite: `TEXT`;
+MySQL: `DATE` for `date`, `DATETIME` for `datetime`). MySQL silently truncates a
+value carrying a time component into a `DATE` column (Note 1292 — the row still
+inserts, and strict mode does not raise it to an error); the specification MUST
+NOT claim strict mode rejects that truncation.

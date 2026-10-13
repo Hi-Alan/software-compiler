@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
@@ -14,6 +16,11 @@ import (
 //
 // BIR 0.4 (RFC-0017) adds the application-level unit / currency tables and
 // demotes money/quantity `scale` to an override of the table value.
+//
+// BIR 0.5 (RFC-0023) adds the temporal types date / datetime. They are the
+// first non-composite Kernel types: they take no parameters, so they take the
+// non-composite early return below rather than the parameter switch, and their
+// version gate is written separately (see validateFieldTypeParams).
 
 // BIRVersion03 is the Business IR version that admits the field type system.
 const BIRVersion03 = "0.3"
@@ -21,6 +28,45 @@ const BIRVersion03 = "0.3"
 // BIRVersion04 is the Business IR version that admits the `units` /
 // `currencies` tables (RFC-0017) and the table-driven `scale` default.
 const BIRVersion04 = "0.4"
+
+// BIRVersion05 is the Business IR version that admits the `date` /
+// `datetime` temporal types (RFC-0023). It is an additive MINOR: every 0.4
+// declaration stays legal.
+const BIRVersion05 = "0.5"
+
+// temporalFieldTypes are the BIR 0.5 field types introduced by RFC-0023.
+// They take no type parameters and are version-gated to BIRVersion05.
+var temporalFieldTypes = map[string]bool{
+	"date":     true,
+	"datetime": true,
+}
+
+// versionAtLeast reports whether Business IR version v is greater than or
+// equal to min. Both are dotted "major.minor" strings from supportedVersions.
+//
+// The comparison is numeric rather than an equality enumeration, deliberately:
+// RFC-0015's gates spelled "at least 0.3" as `!= 0.3 && != 0.4`, so admitting
+// BIR 0.5 silently re-closed them against a 0.5 document. A minimum expressed
+// as an order cannot be re-closed by adding the next MINOR.
+func versionAtLeast(v, min string) bool {
+	return versionRank(v) >= versionRank(min)
+}
+
+// versionRank orders dotted "major.minor" versions. A malformed string ranks
+// below every real version (it is already rejected as PROC-001 by Validate, so
+// a gate must not additionally accept it).
+func versionRank(v string) int {
+	major, minor, ok := strings.Cut(v, ".")
+	if !ok {
+		return -1
+	}
+	maj, err1 := strconv.Atoi(major)
+	min, err2 := strconv.Atoi(minor)
+	if err1 != nil || err2 != nil {
+		return -1
+	}
+	return maj*1000 + min
+}
 
 // compositeFieldTypes are the BIR 0.3 field types introduced by RFC-0015.
 var compositeFieldTypes = map[string]bool{
@@ -130,7 +176,7 @@ func ValidateUnitTables(doc *Document, add func(string, diagnostic.Severity, str
 		members:    map[string]UnitMember{},
 		scales:     map[string]int{},
 	}
-	if doc.Version != BIRVersion04 && (len(doc.Units) > 0 || len(doc.Currencies) > 0) {
+	if !versionAtLeast(doc.Version, BIRVersion04) && (len(doc.Units) > 0 || len(doc.Currencies) > 0) {
 		add("PROC-001", diagnostic.SeverityError, "$",
 			fmt.Sprintf("units / currencies require Business IR version %s", BIRVersion04))
 		return t
@@ -249,13 +295,24 @@ func FieldColumns(f Field) []string {
 	}
 }
 
-// validateFieldTypeParams checks the BIR 0.3 type-specific parameters
-// (currency / unit / scale) and the version gate. add receives the full
+// validateFieldTypeParams checks the type-specific parameters
+// (currency / unit / scale), the BIR 0.3 composite version gate, and the
+// BIR 0.5 temporal (date / datetime) version gate. add receives the full
 // field path as location; cur must point at the field element.
 //
 // unitTable carries the BIR 0.4 `units` / `currencies` lookup index and is
 // empty for earlier versions, where unit/currency remain opaque constants.
 func validateFieldTypeParams(version string, tables UnitTable, f Field, location string, add func(string, diagnostic.Severity, string, string)) {
+	if temporalFieldTypes[f.Type] {
+		// RFC-0023 §6.6: the temporal types are not composite, so they take
+		// the early return below and never reach the composite version gate.
+		// This is their reachable gate — a document below 0.5 must not declare
+		// them (PROC-001 reuses RFC-0015's code position; no new code).
+		if !versionAtLeast(version, BIRVersion05) {
+			add("PROC-001", diagnostic.SeverityError, location+".type",
+				fmt.Sprintf("field type %q requires Business IR version %s", f.Type, BIRVersion05))
+		}
+	}
 	if !compositeFieldTypes[f.Type] {
 		// Type-specific keys are only meaningful on the new types.
 		if f.Currency != "" {
@@ -272,7 +329,7 @@ func validateFieldTypeParams(version string, tables UnitTable, f Field, location
 		}
 		return
 	}
-	if version != BIRVersion03 && version != BIRVersion04 {
+	if !versionAtLeast(version, BIRVersion03) {
 		add("PROC-001", diagnostic.SeverityError, location+".type",
 			fmt.Sprintf("field type %q requires Business IR version 0.3", f.Type))
 		return
@@ -285,10 +342,10 @@ func validateFieldTypeParams(version string, tables UnitTable, f Field, location
 		} else if !currencyPattern.MatchString(f.Currency) {
 			add("KERN-009", diagnostic.SeverityError, location+".currency",
 				fmt.Sprintf("currency %q must be a 3-letter uppercase ISO 4217 code", f.Currency))
-		} else if version == BIRVersion04 && !tables.HasCurrencies() {
+		} else if versionAtLeast(version, BIRVersion04) && !tables.HasCurrencies() {
 			add("KERN-009", diagnostic.SeverityError, location+".currency",
 				fmt.Sprintf("currency %q requires a top-level currencies table (BIR %s)", f.Currency, BIRVersion04))
-		} else if version == BIRVersion04 {
+		} else if versionAtLeast(version, BIRVersion04) {
 			if _, ok := tables.CurrencyScale(f.Currency); !ok {
 				add("KERN-009", diagnostic.SeverityError, location+".currency",
 					fmt.Sprintf("currency %q is not declared in the currencies table", f.Currency))
@@ -305,10 +362,10 @@ func validateFieldTypeParams(version string, tables UnitTable, f Field, location
 		} else if !unitPattern.MatchString(f.Unit) {
 			add("KERN-009", diagnostic.SeverityError, location+".unit",
 				fmt.Sprintf("unit %q must be 1-16 letters or digits", f.Unit))
-		} else if version == BIRVersion04 && !tables.HasUnits() {
+		} else if versionAtLeast(version, BIRVersion04) && !tables.HasUnits() {
 			add("KERN-009", diagnostic.SeverityError, location+".unit",
 				fmt.Sprintf("unit %q requires a top-level units table (BIR %s)", f.Unit, BIRVersion04))
-		} else if version == BIRVersion04 {
+		} else if versionAtLeast(version, BIRVersion04) {
 			if _, ok := tables.Member(f.Unit); !ok {
 				add("KERN-009", diagnostic.SeverityError, location+".unit",
 					fmt.Sprintf("unit %q is not a member of any dimension in the units table", f.Unit))
@@ -350,7 +407,7 @@ func validateFieldTypeParams(version string, tables UnitTable, f Field, location
 	// RFC-0017 §4.2: for money/quantity, `scale` is an override of the table
 	// value and MUST NOT exceed it. `decimal` has no table entry, so the
 	// field-level scale remains its only precision parameter and is exempt.
-	if f.Scale != nil && version == BIRVersion04 {
+	if f.Scale != nil && versionAtLeast(version, BIRVersion04) {
 		if tableScale, ok := effectiveTableScale(tables, f); ok && *f.Scale > tableScale {
 			add("KERN-009", diagnostic.SeverityError, location+".scale",
 				fmt.Sprintf("scale %d must not exceed the %s table value %d for %s",

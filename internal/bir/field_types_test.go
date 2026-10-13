@@ -2,6 +2,7 @@ package bir_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -55,6 +56,131 @@ func TestFieldTypeSystemVersionGate(t *testing.T) {
 		if !found {
 			t.Fatalf("version %s: missing PROC-001 version gate: %v", version, diagnostics)
 		}
+	}
+}
+
+// temporalFieldsDoc is fieldTypesDoc with the version filled in, for the
+// RFC-0023 temporal types whose gate sits at 0.5.
+const temporalFieldsDoc = `
+version: "%s"
+app: { name: x, title: X }
+entities:
+  - name: Foo
+    label: Foo
+    patterns: [crud]
+    fields:
+%s
+`
+
+func TestTemporalFieldTypesPositive(t *testing.T) {
+	doc := fmt.Sprintf(temporalFieldsDoc, bir.BIRVersion05, `
+      - { name: a, type: date, required: true }
+      - { name: b, type: datetime }
+      - { name: c, type: string }
+`)
+	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+	if err != nil {
+		t.Fatalf("expected a 0.5 document declaring date/datetime to validate, got %v: %v", err, diagnostics)
+	}
+	if diagnostic.HasErrors(diagnostics) {
+		t.Fatalf("unexpected errors: %v", diagnostics)
+	}
+}
+
+// TestTemporalFieldTypeVersionGate is the reachability proof RFC-0023 §6.6
+// asks for: date/datetime are non-composite, so they take
+// validateFieldTypeParams' early return (which only rejects currency/unit/
+// scale) and never reach the composite version gate. Without a gate written
+// for them a 0.2/0.3/0.4 document could declare `type: date` ungated. This
+// test drives every pre-0.5 version and requires the dedicated PROC-001.
+func TestTemporalFieldTypeVersionGate(t *testing.T) {
+	for _, version := range []string{"0.1", "0.2", "0.3", "0.4"} {
+		for _, typ := range []string{"date", "datetime"} {
+			doc := fmt.Sprintf(temporalFieldsDoc, version, fmt.Sprintf(
+				"      - { name: a, type: %s }\n", typ))
+			_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+			if err == nil {
+				t.Fatalf("version %s type %s: expected error", version, typ)
+			}
+			found := false
+			for _, d := range diagnostics {
+				if d.Code == "PROC-001" && strings.Contains(d.Message, "version 0.5") {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("version %s type %s: missing PROC-001 version 0.5 gate: %v", version, typ, diagnostics)
+			}
+		}
+	}
+}
+
+// TestTemporalFieldTypeRejectsParams confirms the shared non-composite branch
+// still rejects currency/unit/scale on the new types (RFC-0023 §6.6: they take
+// no type parameters). `required` must NOT be rejected by that branch (D5).
+func TestTemporalFieldTypeRejectsParams(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"currency on date", `      - { name: a, type: date, currency: CNY }`},
+		{"unit on datetime", `      - { name: a, type: datetime, unit: kg }`},
+		{"scale on date", `      - { name: a, type: date, scale: 2 }`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := fmt.Sprintf(temporalFieldsDoc, bir.BIRVersion05, tc.body)
+			_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+			if err == nil {
+				t.Fatalf("expected error, diagnostics=%v", diagnostics)
+			}
+			found := false
+			for _, d := range diagnostics {
+				if d.Code == "KERN-009" {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("missing KERN-009: %v", diagnostics)
+			}
+		})
+	}
+}
+
+// TestBIR05SupersetKeepsExistingTypes guards the additive-MINOR rule
+// (spec/08 §2.1): admitting 0.5 must not re-close the pre-0.5 gates. Those
+// gates spelled their minimum as an equality enumeration (RFC-0015's
+// `!= 0.3 && != 0.4`), so before this batch a 0.5 document was rejected for
+// `money` / `quantity` / `address` / `decimal` and for `units` / `currencies`.
+func TestBIR05SupersetKeepsExistingTypes(t *testing.T) {
+	doc := fmt.Sprintf(`
+version: %q
+app: { name: x, title: X }
+currencies:
+  - { code: CNY, scale: 2 }
+units:
+  mass:
+    standard: g
+    members:
+      - { unit: g, to_base: 1, scale: 0 }
+entities:
+  - name: Foo
+    label: Foo
+    patterns: [crud]
+    fields:
+      - { name: a, type: decimal, scale: 2 }
+      - { name: b, type: money, currency: CNY }
+      - { name: c, type: quantity, unit: g }
+      - { name: d, type: address }
+      - { name: e, type: date }
+      - { name: f, type: datetime }
+`, bir.BIRVersion05)
+	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+	if err != nil {
+		t.Fatalf("a 0.5 document must remain a superset of 0.4, got %v: %v", err, diagnostics)
+	}
+	if diagnostic.HasErrors(diagnostics) {
+		t.Fatalf("unexpected errors: %v", diagnostics)
 	}
 }
 
