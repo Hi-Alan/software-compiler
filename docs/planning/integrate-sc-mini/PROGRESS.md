@@ -2185,3 +2185,53 @@ owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨�
 2. schema 的 error 数（现 **73**）必须给出**改造后的数与逐条归因**。
 3. 闸门活性：所有新增断言须**塞垃圾验证会变红**。
 4. 凡「N/M 通过」须写**取样全集**；conformance 须写**口径三要素**。
+
+
+## 28. r26-cap 取证收口（2026-10-13 03:1x）：能力缺口**在本仓当前不可达**；端到端判据已找到可达形式
+
+报告：`reports/R26-analytics-capability.md`（纯取证，未动代码）。**lead 已独立核实其载荷最重的一条**。
+
+### 28.1 三问结论（lead 复验后采信）
+
+| 项 | sc-mini 侧 | 本仓 | 判定 |
+|---|---|---|---|
+| column `per` | `Measure.Per` | 语言与 IR **都在**：`analytics/types.go:240`、`compile.go:125/324`，校验码 **PRES-064 Active**（`codes.go:286`）；**但 lowering 拒发**：`analytics/sqlgen.go:249-255` 对 `m.Per!=""` 直接 `return error`（注释「S7a-2 pending」） | **能力缺口（lowering 半成品）** |
+| column `link_days` | `ExistRequire.LinkDays` | 同上：`types.go:107/113-116`、`compile.go:107/501-503`，**PRES-065 Active**；**lowering 拒发** `sqlgen.go:261-267` | **能力缺口（lowering 半成品）** |
+| column `duration` | `SelectCol.Duration` | 语言层**表达不了**：`types.go:236-242` 的 `Measure` 无该字段；`duration` 全仓只出现在两枚 **Reserved** 码（`codes.go:288/289`） | **能力缺口（全缺）** |
+| query `generated`/`compare_of` | 环比孪生 | `CompareIR` 只承载 kind（`compile.go:48/139-142`）；**不产出孪生**（`compile.go:227` 每条声明只 append 一个）；`_prev` 仅见于 `validate.go:582` 的**假设性**校验 | **能力缺口（不产出）** |
+
+⚠️ 报告已区分「**语料不出现**」与「**语言表达不了**」——只有 `duration` 属后者（④.3 双手段复验）。
+
+### 28.2 🔴 lead 独立核实：能力缺口为何**当前不可达**
+
+- **BIR 无 temporal 类型**：`internal/bir/validate.go:14-27` 的 `allowedFieldTypes` = `string/enum/reference/integer/boolean/principal/decimal/money/quantity/address` —— **无 `date`/`datetime`**。⇒ 本仓**无法声明任何日期字段**；窗口只能锚在托管时间戳（`pattern/reporting.go:125` `created_at`/`updated_at`）。
+- 本仓语料**自己写明了这件事**：`conformance/extensions/analytics.x6/input/analysis.yaml:7-9` 注释「No query declares date_field or a bucket dimension: BIR 0.3 has no …; those shapes are unreachable from a real BIR」。
+- ⚠️ 连带发现：`pattern/reporting.go:115` 定义 `temporalFieldTypes = {date, datetime}` —— **判据测试的是 BIR 永远声明不出的类型** ⇒ 该分支在本仓**不可达**。
+
+### 28.3 裁决（lead，非 owner 级）
+
+**§27.4 的第 10/11 项：登记为「暂不派」**，理由三条：
+1. 本仓语料**不触发**这些形态（5 条查询无 per/link/compare/duration 声明）；
+2. 即使派发也**无法验证**——没有可达的语料能触发（要触发须先有 BIR temporal 类型系统）；
+3. 该前置（BIR temporal 类型）是**横跨 BIR/pattern/lowering 的新语义**，属 owner 级 ⇒ **另立 N2 待裁**（见 §28.5），⛔ 不塞进本批。
+
+### 28.4 🔴 端到端判据：已找到**可达的强形式**（替代「逐字节一致」）
+
+**「逐字节一致」确认不可达**（lead 复验）：两侧**不是同一应用** —— 本仓 5 查询 `visits_by_status`/`scoped_total`/`visits_by_customer_level`/`visits_by_priority`/`customer_stats` vs sc-mini 27 查询 `visits_by_state`/`visits_total`/…，**仅 1 个 id 重合**；实体 2 vs 4；BIR 0.2 vs 0.1。
+
+✅ **可达的替代判据（lead 新取证）**：sc-mini 的验收 stub **断言是查询无关的**——
+- `agui_stub.sh:91`：`params` 里必须存在 `name == "from"` 且**含 `bound`**；
+- `agui_stub.sh:110-117`：有 dim 列的流必须含 `role == "dim"`；标量流**不得**含 dim 列；
+- `agui_stub.sh:127`：`sys.exit(1 if failed else 0)`。
+
+⇒ **可用「消费者自己的验收断言」验收本仓产出**（强于「结构合法」）。且它**天然把改造前的 fail-open 变红**：改造前 `role="dimension"` ⇒ `:110` 失败、`params` 无 `bound` ⇒ `:91` 失败。**这正是把静默降级转成红色闸门。**
+
+**`r26-e2e` 规格（延后，依赖 `r26-shape`）**：`本仓 compile 语料 → 新形态 analytics.json + 结果行 → cmd/agui-emit → NDJSON` ⇒ 用 `agui_stub.sh` 的三条断言验收；**必须先证明改造前的产出在这三条断言下变红**（即闸门接活），再证明改造后转绿。
+
+### 28.5 📌 新增待裁项 N2（登记，不阻塞本批）
+
+| # | 决策项 | 证据 | 阻塞什么 |
+|---|---|---|---|
+| **N2** | **是否为 BIR 引入 temporal 类型（date/datetime）** | `internal/bir/validate.go:14-27` 无该类型；语料自注 `analysis.yaml:7-9`；连带 `pattern/reporting.go:115` 的 `temporalFieldTypes` 分支不可达；sc-mini 的 compare/link/duration/bucket **大多锚在日期字段上** | 「分析轨能力对齐」的**总前置**；不裁则 `per`/`link_days`/`compare`/`duration`/bucket 维度**全部不可达**（§27.4 #10/#11 无从验证） |
+
+⚠️ 另一条独立缺陷（登记，属 S7a-2 欠账）：**PRES-064/PRES-065 是 `StatusActive`，语言也接受 `per`/`link`，但 lowering 直接 `return error`** ⇒ 使用者声明后拿到的是**内部错误**而非可读诊断。与「零消费」同族（声明可用、实际不可用）。

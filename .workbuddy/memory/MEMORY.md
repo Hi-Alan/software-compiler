@@ -219,3 +219,21 @@ sc-mini `internal/pass/lower_backend.go:938-993`（`windowBounds`+`shiftBound`�
 
 派发：`r26-shape`（形态层，`internal/analytics/**` + `analytics.x6/expected` 重生成）· `r26-cap`（**纯取证**，只写报告）；
 延后 `r26-e2e`（端到端闸门 + 把 emitter 挂进 T0）。
+
+## 20. 🔴 BIR 无 temporal 类型 —— 分析轨多项能力**当前不可达**（2026-10-13，r26-cap 取证 + lead 复验）
+
+- `internal/bir/validate.go:14-27` `allowedFieldTypes` = `string/enum/reference/integer/boolean/principal/decimal/money/quantity/address`
+  —— **没有 `date`/`datetime`** ⇒ 本仓**无法声明任何日期字段**；窗口只能锚托管时间戳（`pattern/reporting.go:125` `created_at`/`updated_at`）。
+- 本仓语料**自己写明了**：`conformance/extensions/analytics.x6/input/analysis.yaml:7-9`
+  「No query declares date_field or a bucket dimension: BIR 0.3 has no …; those shapes are unreachable from a real BIR」。
+- 连带：`pattern/reporting.go:115` 的 `temporalFieldTypes = {date, datetime}` **判据测的是永远声明不出的类型** ⇒ 分支不可达。
+- ⇒ **不可达能力**：`date_field` 声明、bucket 维度、`per`（`types.go:240` 有，但 `sqlgen.go:249-255` lowering 拒发）、
+  `link_days`（同，`sqlgen.go:261-267`）、`duration`（`types.go:236-242` 语言层就没有）、compare 孪生（`compile.go:227` 每声明只 append 一条）。
+- ⚠️ **缺陷（与「零消费」同族）**：`PRES-064`/`PRES-065` 是 `StatusActive`、语言也接受 `per`/`link`，
+  但 lowering **直接 `return error`** ⇒ 使用者拿到的是内部错误而非可读诊断。
+- ⇒ **纪律**：凡「能力缺口」判定，必须区分「**语料不出现**」与「**语言表达不了**」；并先问「**在本仓可达吗**」——
+  ⛔ 给不可达的能力派批次 = 派一个无法验证的任务。
+- **端到端判据**：「与 sc-mini 逐字节一致」**不可达**（不是同一应用，查询集 5 vs 27，仅 1 个 id 重合）。
+  ✅ **可达的强替代**：用 sc-mini **自己的 stub 断言**验收本仓产出——`agui_stub.sh:91`（params 必须有 `from.bound`）、
+  `:110-117`（dim 流必须 `role=="dim"`、标量流不得含 dim）、`:127`（退出码）。**该断言查询无关**，且能天然把
+  「改造前 fail-open」变红 ⇒ 可把静默降级转成红色闸门。
