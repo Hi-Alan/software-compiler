@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
-> 最后更新：2026-10-12 21:0x（**R19 commentfix 已交付；⛔ 决策点② 待 owner 裁决**）
+> 最后更新：2026-10-13 01:0x（**R24 三批全部收口入库（`fb64cce`/`3187e05`/`c729e08`）；R25 三批已派发（S7a-2b 收尾 + S3b 欠账，全部不受 owner 阻塞）**）
 
 > 🔴 **文件已二次拆分（2026-10-12 21:0x）**：本文件从 3103 行压到约 660 行。  
 > §6–§41 的历史叙事（1912 行）移至 **`PROGRESS-ARCHIVE-R6-R17.md`**，
@@ -20,13 +20,11 @@
 | 项 | 状态 |
 |---|---|
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`，v2 不是可选路径） |
-| **上一轮成果** | ✅ **R19 `r19-commentfix` 已交付**（`e517f7c`，4 文件、**零行为变更**、每行 diff 都是注释行）；三处注释恢复一致 |
-| **本轮最大发现** | 🔴 **schema 里有一处「活误导注释」**（`schemas/presentation.spec.schema.yaml:179-183`），源于 lead 自己的断言 ⇒ **活误导比过时代码注释更坏**（§50.2，已由 §51.1 按「记录而非删除」修正） |
-| **当前唯一待裁决** | ⛔ **决策点②：`mode` 挂 CapIR/PageCap 还是只挂 PS 视图**（见「§3 待 owner 裁决」+ 决策点②深度说明） |
-| **在途 agent** | 无（R16/R17/R18/R19 六批全部交付并入库） |
+| **最近成果** | ✅ **R24 三批全部收口入库**（`fb64cce` R24-A edit-only 组件收敛 · `3187e05` 收口记录 · `c729e08` memory）：R24-A 修「有路由/有 import/无组件」的不报错错误；R24-B 实测 R5 是**条件缺陷**（只由 Q3-A 触发）；R24-C 实测 Q4 是**五环链**（只改 `paths.form` = 94 处悬空 import 的纯破坏） |
+| **关键路径现状** | ⛔ **Q1–Q4（OPEN-QUESTIONS.md）等 owner/顾问裁决**；R24-B/C 已把三问从静态推演升级为实测（见 §21/§23） |
+| **在途 agent** | 🔄 **R25 三批**（`r25-agui` / `r25-neg` / `r25-migidx`，2026-10-13 01:0x 派发，全部不受 owner 阻塞） |
 
-**下一步动作**：向 owner 取**决策点②**裁决（lead 已给推荐：**挂页面**，三条依据见决策点②节）
-→ 按 §52.8 的批次顺序执行 → 再处理「一视图两页」的真修法（方案丙/丁）→ 最后才是 `entities.go` 不变量。
+**下一步动作**：收 R25 三批 → lead 逐项独立核实 → 代提交 → 把 §23.7 的「带证据决策陈述」汇总给 owner（Q1 答案已由 R24-C 两种独立手段互证：**`Path` 是页身份唯一可用键**；Q3 选 A 欠一笔 `baseByEntity` 护栏债；Q4 成本已量化）。
 
 ---
 
@@ -49,7 +47,7 @@
 |---|---|
 | ✅ 已交付 | S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b-B（B-1..B-6）、S6a、S7c |
 | ✅ 后续批次 | 第 6 例架构违规修复（`f54b8fd`/`589f17a`）、T2 target 过滤机制（`6786858`/`0b939c7`）、S7a-1 全交付（`db1d818`）、GAP-006 全闭合、`code-drift`/`s7a-2a` 落地（`43e1ed7`/`64cefac`/`db6f294`） |
-| ⏳ 待派发 | S6b-B（i18n 阶段 B，需先 owner 批准 S6b-A）、S6c（仅 RFC）、S7a-2b（`catalog.json` + `agui-emit` + `SKILL.md`）、S7b、**gin `reset` inode 缺陷修复**（需 target 声明层决策）、**i18n §3.2 悬空链接**（纯文档一行改，见下）、**R19 残留注释一致性 2 处**（见 §3） |
+| ⏳ 待派发 | S6b-B（i18n 阶段 B，需先 owner 批准 S6b-A）、S7a-2b 余项（`cmd/agui-emit` + 24 负例迁移 + `SKILL.md` + `WIRE-014`，其中 `SKILL.md` 的 once 策略在 owner 待裁列表）、S7b、**gin `reset` inode 缺陷修复**（需 target 声明层决策，且 gin T2 `scenarios:false` ⇒ 修好也无可测效果，优先级降）、**S3b 欠账：migration 关键词索引**（已具体化为 v2 模板丢索引名，见 §24.1）、**v1 两模板「edit-only 组件缺失」同型缺陷**（legacy 线，排期判断见 §20.2） |
 | 🔒 待 owner 裁决 | **决策点②（`mode` 挂页面 vs 只挂视图）** + S3-0 矩阵 14 项逐档口径 + C 批 `gin.v2` 改名追认 + §41.10 遗留（`mode` 缺省口径 / `tir2.Page.Mode` 投影时机） |
 
 关键路径：**决策点②裁决 → `mode` 挂页面四步接线 → 「一视图两页」真修法** 与 **S7a-2 → S7b** 两条。
@@ -1807,6 +1805,61 @@ R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_fr
 | **Q1 的答案** | ✅ **`Path` 是页身份的唯一可用键**（两种独立手段互证）；`Mode` 只够做 create/edit 二值辅助 |
 | **§19.7 的顺序结论** | ✅ **加强且被证实**：先建生成器不够 —— 必须**同时**动 5 环，否则只会造出**「静默缺失」**这一类新的不报错错误（本批已实测该形态） |
 | **一个近在手边的护栏** | `WriteOnce` 已经把「是否新写文件」算出来了，却 `_ = created` 丢掉 ⇒ **重建「页 → (组件,import,路由)」完整性闸门的成本低于预期** |
+
+---
+
+## 24. 📋 R25 派发（2026-10-13 01:0x）：三批并行 —— S7a-2b 收尾 + S3b 欠账，**全部不受 owner 阻塞**
+
+**基线（lead 亲测）**：`c729e08`，工作区干净（仅未跟踪 skill 自身）；`regress.sh build` ok ·
+`go test ./...` **19 包 ok / 0 FAIL** · `conformance analytics.x6` PASS · `conformance presentation.x6` PASS。
+**在途 agent**：`r25-agui` · `r25-neg` · `r25-migidx`（3 个，达实测并行上限；文件域互不重叠）。
+
+### 24.1 🔴 派发前复验「待派发表」⇒ **第 4 次腐化：S6c 已交付**
+
+| 原列项 | 核实结论（2026-10-13 01:0x） | 手段 |
+|---|---|---|
+| ~~**S6c（仅 RFC）**~~ | ✅ **已交付，划掉**。`docs/rfcs/RFC-0022-remaining-bir-concepts.md` + `reports/R22-s6c.md` 在位，提交 `7126d0f` | `ls docs/rfcs/` · `ls reports/ \| grep -i s6c` · `git log --oneline` |
+| **S7a-2b** | 🟡 **拆分后部分完成**：切片1 `catalog.json` 已交付（`21903f8`，analytics.x6 T0 87→88，3 次注入全红）。余 4 项：**`cmd/agui-emit`**（目标3，`ls cmd/` 只有 `scc`/`sra-golden` ⇒ 真实）、**24 负例迁移**（目标6①，`analytics.x6/` 下**无 `negative/` 目录** ⇒ 真实）、`SKILL.md`（目标5，once 策略在 §19.7 owner 待裁列表 ⇒ **本轮不派**）、`WIRE-014` 翻 Active（结构化 `Rejection` → 诊断码，语义变更 ⇒ **本轮不派**） | `ls cmd/` · `ls conformance/extensions/analytics.x6/` · 读 `reports/R22-s7a2b-catalog.md` §5.2/§5.3 · 读 `reports/S7a-1.md` §6 |
+| **S6b-B** | 🟡 仍阻塞在 owner（RFC-0007 `Status: draft`，任务书明令「写完停下等人审」） | 任务书头部 |
+| **S7b** | 🟡 仍阻塞在 S7a-2b 完成后 | 任务书依赖行 |
+| **gin `reset` inode** | 🟡 仍真实（`templates/gin.v2/target.v2.yaml:314-316`）；但 `conformance/targets.yaml:40-47` 声明 `scenarios: false` ⇒ gin T2 **一个场景都不跑**，修好也**无可测效果**；三条修法（重启服务/truncate/清表）需 target 层设计 ⇒ **维持待派，优先级降** | `sed -n '314,316p'` · 读 `targets.yaml:40-47` |
+| **migration 关键词索引** | 🟡 **仍真实，且已具体化**（lead 双模板逐行对照）：v1 `templates/laravel/overlays/migration.php.jet:18` 发 `$table->index([列...]{{ if .Name }}, '{{ .Name }}'{{ end }})`；v2 `templates/laravel.v2/overlays/migration.php.jet:18` **只有列数组、无名**，且列源是否与「关键词搜索消费的列」同源未经证明 | 逐行读两份 `migration.php.jet` |
+| ~~**i18n §3.2 悬空链接**~~ | ✅ **已修**（`2f3180a`，R23-B）⇒ 划掉 | `git log --oneline -- docs/patterns/i18n.md` |
+| ~~**R19 残留注释一致性 2 处**~~ | ✅ **已修**（`e517f7c`）⇒ 划掉 | §6.5 #7/#8 |
+| **v1 两模板同型缺陷** | 🟡 排期判断（§20.2 三条理由维持） | — |
+
+⚠️ ⇒ **「待派发表腐化」第 4 次**（前 3 次：§2.1 的 `handler.go.jet:259`、§19.5 两项、§20.1 的 `crud-search` 幽灵项）。
+**纪律再确认**：判据是仓库当前内容（含 `COVERAGE.md`/git log 这类「已登记说明」），⛔ 不是表内自述。
+
+### 24.2 三批任务与文件域
+
+| 批次 | 任务 | 文件域（可改 / 禁改） |
+|---|---|---|
+| **`r25-agui`** | S7a-2b 目标3：移植 `cmd/agui-emit`（⛔ 不得依赖 `internal/`，`go list -deps` 为证）+ `analytics.json` JSON Schema + 事件序列 golden 回归（任务书目标6第三句） | 可改：`cmd/agui-emit/**`（新）、schema 新文件、新测试。禁改：`internal/**`、`templates/**`、既有 golden、`PROGRESS.md` |
+| **`r25-neg`** | S7a-2b 目标6①：sc-mini 24 个 acceptance 负例 → `conformance/extensions/analytics.x6/negative/` + manifest 接线，**逐个真实触发期望码**（码号按 `code-mapping.md` S2a 映射，⛔ 不凭相似度猜） | 可改：`conformance/extensions/analytics.x6/negative/**`（新）+ 该扩展 `manifest.yaml` + 必要测试。禁改：`internal/**`、`cmd/**`、`templates/**`、既有 `expected/`、`PROGRESS.md` |
+| **`r25-migidx`** | S3b 欠账：v2 migration 关键词索引补全。先取证（v1 索引列源 vs v2 现状是否同源），再对齐；索引名规则与 v1 一致；产物变化落 golden 逐条归因 | 可改：`internal/lower/**` 或 `internal/tir2/**`（按取证定，紧贴需求）、`templates/laravel.v2/overlays/migration.php.jet`、相关测试与 golden。禁改：`templates/laravel.v2` 其他文件、`cmd/**`、`conformance/**`、v1 模板、`PROGRESS.md` |
+
+### 24.3 三批共同的硬约束（已写进各 prompt）
+
+`scc-lowcost-regress` skill 优先 · `regress.sh:265` 硬编码 `--level all`（单跑基线须直调二进制）· 仓库根 `./scc` 陈旧（假红）· toybox shim 的 grep 静默返回空（否定性结论两段复审）· conformance 口径三要素 + 「N/M 通过」必写取样全集 · 断言必须塞垃圾变红 · 结论强度不超过证据强度 · 「采到了 ≠ 采对了」· ⛔ 不 `git add`/`commit`/`add -A`/`--amend`（留给 lead 代提）· 防无效循环三件套（停止条件 / SIGTERM 137 三条判据且⛔不反复重试 shell / lead 兜底）· 逃生门（遇 owner 决策或前提矛盾立即停止如实报告）。
+
+### 24.4 ⏳ 本轮**不派**的事（全部有理由，⛔ 不是遗漏）
+
+| 未派项 | 理由 |
+|---|---|
+| `SKILL.md` once 策略 | 在 §19.7 owner 待裁列表中；R22 批已给推荐（once，字段表不内联），**等 owner 一句话即可派** |
+| `WIRE-014` 翻 Active | 结构化 `Rejection` → 诊断码是语义变更，且 S3c 明记「随 PS 接入启用」 |
+| gin `reset` inode | 无可测效果 + 需 target 层设计（§24.1） |
+| v1 两模板同型缺陷 | 排期判断（§20.2） |
+| `entities.go` 不变量（§51.3） | 决策点②已裁决⇒依赖解除，但属**代码语义决策**，需专职小批 + lead 先框定问题 |
+| 「页→(组件,import,路由)」完整性闸门（R24-C #2） | 与 Q4 结构强耦合（Q4 落地时模板改逐页枚举，闸门须同批重设计）⇒ **列为 Q4 实现批的必含项**，R24-C 的合成语料已备好 |
+| Q1–Q4 本体 / PS→PageCap 生成器 | owner 未裁（§19.7 + §20.4 + §23.7 已备齐带证据的决策陈述） |
+
+### 24.5 📋 下一轮建议
+
+1. 收 R25 三批 → **逐项独立核实 agent claims**（尤其 `r25-agui` 的 deps 检查与 golden、`r25-neg` 的「24 = N+M+K」对账、`r25-migidx` 的 golden 归因）→ `git commit -m "…" -- <paths>` 代提。
+2. S7a-2b 余项（`SKILL.md` + `WIRE-014`）待 owner 一句话后立小批；S7a 全清后 **S7b 解锁**。
+3. 把 §23.7 三行带证据陈述 + §21.5 的「选 A 欠护栏债」汇总成给 owner 的裁决请求（Q1–Q4）。
 
 
 
