@@ -8,6 +8,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/pattern"
 )
 
 // QueryIR is one compiled analysis query: the analysis track's own read
@@ -42,12 +43,19 @@ type QueryIR struct {
 	// DateField is the window anchor column, resolved once. An omitted
 	// date_field means the managed `created_at` timestamp, and that default is
 	// normalized here so no consumer re-derives it.
-	DateField string       `json:"date_field" yaml:"date_field"`
-	Order     string       `json:"order,omitempty" yaml:"order,omitempty"`
-	Limit     *int         `json:"limit,omitempty" yaml:"limit,omitempty"`
-	Compare   *CompareIR   `json:"compare,omitempty" yaml:"compare,omitempty"`
-	Requires  []RequireIR  `json:"requires,omitempty" yaml:"requires,omitempty"`
-	Fields    []FieldGrant `json:"fields" yaml:"fields"`
+	DateField string `json:"date_field" yaml:"date_field"`
+	// DateFieldKind is the BIR temporal type of DateField, resolved here so the
+	// SQL layer can pick the window parameter Layout without a snapshot (see
+	// windowPredicates). It is EMPTY for a system anchor (created_at/updated_at),
+	// which carries no declared type in the analysis track — the lowering keeps
+	// its historical `date` behaviour for that case. It is not part of the
+	// consumer contract: json:"-" / yaml:"-" keep it out of analytics.json.
+	DateFieldKind string       `json:"-" yaml:"-"`
+	Order         string       `json:"order,omitempty" yaml:"order,omitempty"`
+	Limit         *int         `json:"limit,omitempty" yaml:"limit,omitempty"`
+	Compare       *CompareIR   `json:"compare,omitempty" yaml:"compare,omitempty"`
+	Requires      []RequireIR  `json:"requires,omitempty" yaml:"requires,omitempty"`
+	Fields        []FieldGrant `json:"fields" yaml:"fields"`
 }
 
 // DimensionIR is one compiled grouping key.
@@ -101,10 +109,14 @@ type RequireIR struct {
 	// On is the correlation condition, qualified on both sides.
 	On string `json:"on" yaml:"on"`
 	// DateField is the require's own window anchor column.
-	DateField string    `json:"date_field" yaml:"date_field"`
-	Window    *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
-	Not       bool      `json:"not,omitempty" yaml:"not,omitempty"`
-	Link      *LinkIR   `json:"link,omitempty" yaml:"link,omitempty"`
+	DateField string `json:"date_field" yaml:"date_field"`
+	// DateFieldKind is the BIR temporal type of DateField (see
+	// QueryIR.DateFieldKind); empty for a system anchor. Not part of the
+	// contract — json:"-" / yaml:"-".
+	DateFieldKind string    `json:"-" yaml:"-"`
+	Window        *WindowIR `json:"window,omitempty" yaml:"window,omitempty"`
+	Not           bool      `json:"not,omitempty" yaml:"not,omitempty"`
+	Link          *LinkIR   `json:"link,omitempty" yaml:"link,omitempty"`
 }
 
 // LinkIR is a compiled row-relative day-span constraint between a require's
@@ -289,6 +301,10 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	if out.DateField == "" {
 		out.DateField = SystemDateAnchor
 	}
+	// The anchor's BIR type is resolved here, next to the anchor itself and
+	// from the same entity view validateDateField reads it from, so the
+	// lowering never has to reach back into the snapshot for it.
+	out.DateFieldKind = dateFieldKind(ent, out.DateField)
 	if q.Window != nil {
 		out.Window = &WindowIR{
 			// The default is normalized once, here, so no consumer re-derives
@@ -465,7 +481,8 @@ func viaJumps(ent *EntityView, snap *Snapshot, via []string) []JoinIR {
 // keeps a broken require from rendering a join against an entity the snapshot
 // never declared.
 func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *WindowIR) (RequireIR, bool) {
-	if _, ok := snap.Entity(r.Entity); !ok {
+	reqEnt, ok := snap.Entity(r.Entity)
+	if !ok {
 		return RequireIR{}, false
 	}
 	// The correlation is a reference pair: both sides name a reference to the
@@ -494,6 +511,9 @@ func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *Wi
 	if out.DateField == "" {
 		out.DateField = SystemDateAnchor
 	}
+	// Same resolution as the query arm, against the require's OWN entity: the
+	// anchor column lives on the require's table, not the query's.
+	out.DateFieldKind = dateFieldKind(reqEnt, out.DateField)
 	// An inherit window reuses the query's; an independent one is its own.
 	// A require carrying a row link has no window at all — the link's day span
 	// is the constraint — which is what RequireInherit's doc records.
@@ -514,6 +534,27 @@ func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *Wi
 		out.Link = &LinkIR{Kind: r.Link.Kind, Days: r.Link.Days, Field: out.DateField}
 	}
 	return out, true
+}
+
+// dateFieldKind resolves the BIR temporal type of a window anchor column, or
+// "" when the anchor is a system timestamp.
+//
+// It mirrors validateDateField's boundary exactly (validate.go:128-133): a
+// system anchor (created_at / updated_at, the reporting track's closed set) is
+// resolved WITHOUT consulting the entity's fields, because in the analysis
+// track it carries no declared type — it is only given one later, in the
+// lowering (internal/pass/lower.go stamps the system columns as timestamp).
+// Returning "" for it is what keeps the SQL layer's historical `date` handling
+// of system anchors unchanged; only an explicit date_field contributes a type.
+func dateFieldKind(ent *EntityView, anchor string) string {
+	if anchor == "" || pattern.IsSystemDateField(anchor) {
+		return ""
+	}
+	f, ok := ent.Field(anchor)
+	if !ok {
+		return ""
+	}
+	return f.Type
 }
 
 // entityField resolves one field of one entity, tolerating an undeclared name.

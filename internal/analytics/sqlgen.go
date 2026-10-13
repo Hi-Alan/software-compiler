@@ -495,11 +495,20 @@ func (b *sqlBuilder) value(kind, v string) string {
 // business and the executor already owns it. What the manifest records is
 // WHICH bound each edge is — the resolved offsets-from-anchor (window.go),
 // separately for from and to — plus the layout the executor materialises it in.
-func (b *sqlBuilder) windowPredicates(col string, win *WindowIR) []string {
+//
+// anchorKind is the anchor column's BIR temporal type (QueryIR.DateFieldKind),
+// resolved at compile time. `datetime` widens both the Layout and the Kind from
+// the date defaults (window.go's paramLayout); an empty kind — a system anchor,
+// which has no declared type — keeps the historical date behaviour.
+func (b *sqlBuilder) windowPredicates(col string, win *WindowIR, anchorKind string) []string {
 	from, to := windowBounds(win)
-	layout := paramLayout("date")
-	fromParam := b.param(SQLParam{Name: "from", Kind: "date", Layout: layout, Bound: &from})
-	toParam := b.param(SQLParam{Name: "to", Kind: "date", Layout: layout, Bound: &to})
+	kind := anchorKind
+	if kind == "" {
+		kind = "date"
+	}
+	layout := paramLayout(kind)
+	fromParam := b.param(SQLParam{Name: "from", Kind: kind, Layout: layout, Bound: &from})
+	toParam := b.param(SQLParam{Name: "to", Kind: kind, Layout: layout, Bound: &to})
 	return []string{col + " >= " + fromParam, col + " < " + toParam}
 }
 
@@ -732,7 +741,7 @@ func (b *sqlBuilder) filterGuard(m MeasureIR) (string, error) {
 func (b *sqlBuilder) predicates(q *QueryIR) []string {
 	var out []string
 	if q.Window != nil {
-		out = append(out, b.windowPredicates(columnRef(q.Table, q.DateField), q.Window)...)
+		out = append(out, b.windowPredicates(columnRef(q.Table, q.DateField), q.Window, q.DateFieldKind)...)
 	}
 	for _, r := range q.Requires {
 		kw := "EXISTS"
@@ -741,7 +750,7 @@ func (b *sqlBuilder) predicates(q *QueryIR) []string {
 		}
 		var inner []string
 		if r.Window != nil {
-			inner = append(inner, b.windowPredicates(r.Alias+"."+r.DateField, r.Window)...)
+			inner = append(inner, b.windowPredicates(r.Alias+"."+r.DateField, r.Window, r.DateFieldKind)...)
 		}
 		inner = append(inner, r.On)
 		out = append(out, kw+" (SELECT 1 FROM "+r.Table+" AS "+r.Alias+
