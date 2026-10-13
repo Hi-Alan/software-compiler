@@ -459,6 +459,16 @@ lead **照抄了同样两条**、「数字未移动」⇒ 采信。**但两条�
 事实：`internal/conformance/negativepatch.go:954-958` 逐码调 `hasDiagnosticCode`（`runner.go:921-928`，只判「该码存在且为 error」），
 **没有「不得有额外码」的检查**。⇒ **负例无论是否 co-fire 都会 pass。**
 
+⚠️ **第 43 节更正（本条原先只写了单点，实为两个 runner）**：负例判定**不在同一处**——
+① 共享 runner `RunNegativePatchCases`（`negativepatch.go:872`，被 `actions.go:53` 与 `runner.go:623/638/665/801` 用）
+② **analytics 有自己的 runner** `RunAnalyticsNegativeCases`（`analytics.go:43`，重复实现了 expect 循环；
+   `analytics.go:17` 自带注释「Why it is separate from RunNegativePatchCases」）。
+二者在 T-G 之前**都只读 `expect_codes`** ⇒ 上面的结论对两者都成立，但「改哪里」必须**两处都改**。
+🔴 **我派发时只说了①**，T-G 用实测（把 `absent_codes` 设成它自己 expect 的码、结果仍绿）证伪并两处都接了。
+📌 **纪律（第 43 节）**：派发「在 X 处接线」时，必须先**把调用链 map 出来**证明「目标对象真的经过 X」，
+   ⛔ 不靠命名/目录直觉（我曾因为 `runNegativePatchCase` 在 `negativepatch.go` 里、而负例都在 manifest 里，就默认 analytics 也走它）。
+   与 §42「CLI 口径 ≠ conformance 口径」同族：**同一个概念在这个仓里常有多个消费点。**
+
 **lead 犯的错（自省）**：我曾据「3 个 bucket case 现在 pass」推断「co-fire 已被消除」——
 该推理**默认了**比较是精确集合语义，而**我从未验证过这个假设**。⇒ 差点把一个**闸门不保护**的改进
 当成**已被保护**的事实写进文档（§3.4「登记『已保护』前先塞垃圾」的同族，但更隐蔽：
@@ -477,3 +487,28 @@ lead **照抄了同样两条**、「数字未移动」⇒ 采信。**但两条�
 ⇒ **凡 `PRES-*`（分析轨）断言，必须用 `scc analytics`**；`scc compile` 只做 compile 轨。
 ⚠️ 但 conformance 的 `negative_patch` **能**跑到 `PRES-*`（走 `compile.Run` 内部的分析轨），
    ⇒ **CLI 口径与 conformance 口径不同**，⛔ 不要用 CLI 的 0 条去反驳 conformance 的红。
+
+## 43. 🔴 放新的闸门断言时，必须把**调用链 map 出来**（2026-10-13，T-G）
+
+派发 prompt 写了「在 `runNegativePatchCase`（`internal/conformance/negativepatch.go`）里接上 `absent_codes` 即可」。
+**事实**：负例判定有**两个** runner，且 analytics 走的是**另一个**：
+① 共享 `RunNegativePatchCases`（`negativepatch.go:872`）—— `actions.go:53` + `runner.go:623/638/665/801`
+② **analytics 专属** `RunAnalyticsNegativeCases`（`analytics.go:43`，`analytics.go:17` 注释即「Why it is separate」）
+⇒ 只接①会让新断言在 analytics 上**静默失效**（T-G 实测：把 `absent_codes` 设成该 case 自己 expect 的码，仍绿）。
+
+📌 **纪律**：派发「在 X 处接线」前，必须**先 grep 出调用链**证明目标对象经过 X（`grep -rn <runner>` + 读调用点归属），
+   ⛔ 不靠「文件里有这个函数 + 语料里有这些 case」就推定它们相连。同族：§42（`scc compile` ≠ `scc analytics`）、§34（谁有哪张表）。
+🔴 **更重要的lead 纪律（决定性对照）**：agent 报「只改 A 不够，还必须改 B」时，**「会变红」不证明「是 B 在管」**。
+   必须做**切换单一变量的 A/B**：同一份注入，A 接上 ⇒ 红；A 摘掉 ⇒ **绿**（断言失效）。本批照此做了 (d)，才敢下结论。
+   ⛔ 不要只用「按预期变红」采信 agent 的因果claim —— 那只能证明**某处**在管，不能证明**是它**在管。
+
+## 44. 「启动即死」的 137 必须先用**换执行通道**区分环境与代码（2026-10-13）
+
+实测 `scc conformance --extension actions.x6`（`conformance/extensions/actions.x6/` 含 `scenarios/`，T1/T2 需容器）：
+- **前台**通道：**输出为空 + exit=137(SIGTERM)**；加 `--level 1` 同样 137（即与工作量无关）
+- **后台**通道：**正常运行**（日志持续增长，最终 exit=0）
+同一二进制、同一命令、仅执行通道不同 ⇒ 属 memory §7 已登记的本机 SIGTERM 现象，**不是被测物失败**。
+📌 **纪律**：见「启动即死 / 137 / 空输出」时，**先换执行通道**（后台 / 分片 / 写文件）区分「进程被外部杀」与「代码崩溃」；
+   ⛔ 不要把它记成被测物的红，⛔ 也不要就地反复重试（§7）。
+⚠️ 副作用：这让「`actions.x6` / `targets.x6` 在本提交上的非回归」无法在前台通道取到 ⇒ **必须如实登记为未验**，
+   不得用改动前的旧数字代替（§16 的取样/时点纪律）。
