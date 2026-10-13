@@ -1064,3 +1064,62 @@ ref_is_sentinel / greater_than / less_than`
 
 ⚠️ **⛔ 不建议做的事**：把 crud **整体**移入 PS（越权），
 或为每个业务 form **新增 pattern**（pattern 会被业务页面清单污染）。
+
+---
+
+## 14. ✅ owner 裁决 §12.4#1：**采用「② PS 声明页面（只许引用既有端点）」**（22:46）
+
+### 14.1 🔴✅ lead 派发前核实：**这个选择的成本比预估低得多**（关键发现）
+
+**页面找端点靠的是 `page.API`，不是 `page.Path`**（lead 亲读 `wire.go:235-266`）：
+
+```go
+baseByAPI := map[string]string{}
+for _, api := range frontend.APIs {
+    baseByAPI[api.Name] = api.Base      // ← APICap 清单（来自 CapIR/Pattern）
+    baseByEntity[api.Entity] = api.Base
+}
+…
+base, ok := baseByAPI[page.API]          // :258
+if !ok {
+    // "The page names an API client no APICap declares: the two faces
+    //  (page.API, frontend.APIs) diverged. That is a declarable input
+    //  state — WIRE-001, not a crash."                :260-263
+```
+
+⚠️ **三个由此得出的结论**：
+
+| # | 结论 | 依据 |
+|---|---|---|
+| 1 | ✅ **「只许引用既有端点」这条约束**在本仓**已是既有语义**（`page.API` 必须命中 `APICap`） | `wire.go:258-263`，且未命中**已经报 WIRE-001** |
+| 2 | ✅ **PS 声明的页面天然满足它** ⇒ **⛔ 不需要新增「path 有对应端点」的校验**（§13.3 的风险 3 **消解**） | PS 页面只要**复用某个 `APICap.Name`** 即可 |
+| 3 | ⚠️ **但 PS 侧需要新载体**：`prespec.View` **既无 `Path` 也无 `API` 字段** | `types.go:19-31` |
+
+⇒ **§13.3 提的「必须加校验」其实已有等价物**——⚠️ 这是我上一节的**过度设计**，
+已修正：**不要重复造一个检查**（本项目铁律：不要注册永不 raise 的码/ 不要造重复闸门）。
+
+### 14.2 ⚠️ **但仍有一个真实的设计问题**（lead 核实后提出）
+
+页面 `path` 与端点 `base` 是**两套东西**：
+
+| | 形态 |
+|---|---|
+| 页面 path | `/customers` · `/customers/create` · `/customers/:id/edit` |
+| 端点 base（APICap.Base） | `/api/customers` |
+
+⇒ 所以「PS 声明页面」时，**`path` 与 `api` 要不要都声明？**
+- 只声明 `api` ⇒ 能挂端点，但**没有页面身份**（`path` 为空 ⇒ 无法区分 `/edit` 与 `/addressEdit`）
+- 声明 `path` + `api` ⇒ 完整，但 `path` 目前**无消费方**（R21 后 `tir2.Page.Path` 只用于 `isEditForm`，而该判定已改读 `Mode`）
+
+⇒ ⚠️ **这是 B1 要定的第一个设计点**，我不预设答案。
+
+### 14.3 ✅ B1 已派发（**只做设计 + 成本，不写实现**）
+
+| 项 | 内容 |
+|---|---|
+| **产出** | `prespec.View` 的 `page`/`api` 字段设计 · 校验清单 · **新诊断码的号位建议**（⛔ 不注册） · 改动文件清单 · 成本估算 · 对既有 20 个 form 页的**回归影响预估** |
+| **⛔ 不写代码** | ⚠️ 载体尚不存在时先写实现 ⇒ 重演「为不存在的载体造检查 ⇒ 闸门空转」 |
+| **前置** | ⚠️ `kind: api` 视图**全仓 0 实例**（§13.4）⇒ B1 须**同时给出「补它的 conformance 用例」方案** |
+
+⇒ **本批的验收信号**（**可证伪**）：owner 能据此回答
+「改哪几个文件、加几个诊断码、既有产物会变几处」，**而不是**「需要更多调研」。
