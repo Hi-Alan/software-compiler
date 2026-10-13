@@ -2963,3 +2963,141 @@ ep.GetKeys = append([]string(nil), keys...)      // ← 复制，不是别名
 ⚠️ **第 1 项依赖第 2 项**：若② 决定让 `mode` 挂页面，
 则「一个视图集合同时服务两种键集」的前提会改变
 ⇒ **第 1 项应等② 裁决后一起处理**，⛔ **不要先改 `entities.go` 的不变量**（可能白改）。
+
+---
+
+## 52. 📋 决策点② 深度说明：`mode` 挂 CapIR/PageCap 还是只挂 PS 视图
+
+> lead 于 2026-10-12 21:0x 为 owner 展开三层证据。**所有事实均 lead 亲读 sc-mini 与本仓源码**。
+> ⚠️ **这是给裁决用的分析，不是执行记录。**
+
+### 52.1 一句话结论
+
+**推荐：挂页面（CapIR/PageCap → tir2.Page）。** 三条硬依据：
+① **sc-mini 就是挂在页面上**（`tir.Page.Mode` 存在，**6+ 处消费**）⇒ v1 等价要求如此；
+② **PS 视图侧已经无能为力**——一个视图服务两页，**视图层根本没有「哪一页」的概念**；
+③ **`tir2.Page.Mode` 字段已存在**（注释 `Not emitted yet`）⇒ **产物端就绪，只缺来源端赋值**。
+
+### 52.2 🔴 决定性证据：sc-mini 把 `mode` 挂在**页面**上，且被 6+ 处消费
+
+| # | sc-mini 消费点 | 用法 |
+|---|---|---|
+| 1 | `internal/pass/wire_readshape.go:106` | `if modeByID[v.ViewID] != capir.ModeEdit` ⇒ **决定是否计入实体读** |
+| 2 | `internal/pass/crosscheck.go:251` | `if page.Mode != capir.ModeEdit` ⇒ **crosscheck 分流** |
+| 3 | `internal/pass/crosscheck.go:306` | `v.Kind == capir.ViewForm && v.Mode == capir.ModeCreate` ⇒ **write_only 语义** |
+| 4 | `internal/pass/wire.go:110` | `p.Mode == ModeEdit && hasAction(be, p.Entity, bir.KindGet)` ⇒ **按页决定是否要 get 端点** |
+| 5 | `internal/pass/wire.go:357/364/371` | 三处按 `p.Mode` 分流 |
+| 6 | `internal/pass/expand.go:191`、`lower_frontend.go:255/332` | `pi.Mode` / `mode != ModeCreate` ⇒ **write_only 字段投影** |
+
+⚠️ **关键**：常量 `capir.ModeCreate/ModeEdit` 定义在
+**`sc-mini/internal/capir/types.go:27-28`** ⇒ **常量本身就属于 CapIR 层**；
+而 `sc-mini/internal/tir/frontend.go:43` 的 `Page.Mode` 是它在页面上的落点。
+
+### 52.3 ✅ sc-mini 的完整数据流（lead 逐环核实，**方向是 view → page**）
+
+```
+PS 视图（带 mode）
+  → expand.go:179          v := capir.View{ …, Mode: pi.Mode, …}     ← 建 View
+  → lower_frontend.go:52   Mode: cv.Mode                             ← **页面从视图继承 mode**
+  → tir/frontend.go:43     Page{ Mode string `json:"mode"` }         ← 落到 Page
+  → wire.go / crosscheck.go / wire_readshape.go 按 page.Mode 分流    ← 被消费
+```
+
+⚠️ **含义**：`mode` **本来是页面级事实**，只是**由视图声明、经 lowering 传递到页面**。
+⇒ **「一个 mode 一个 view」的真正含义应是：一个 view 只展开成一个页面。**
+⇒⚠️ 而本仓 `crud.go:104/120/130` 一个实体生成**两个 form 页**
+⇒ **这才是要解决的结构性问题**（见 §52.5）。
+
+### 52.4 🔴 为什么「继续只挂 PS 视图」走不通（**表达能力问题，不是偏好**）
+
+| # | 障碍 | 证据 |
+|---|---|---|
+| 1 | **视图层没有「哪一页」的概念** | `prespec.View`（`types.go:19-31`）**连 `Path` 字段都没有** ⇒ 无法表达「我服务 create 页」 |
+| 2 | `findView` **按 `(entity,kind)` 取第一个** | `spec.go:486` `findView(spec, entity, kind)`——**只有两个参数** ⇒ 两个视图时第二个**静默不可达** |
+| 3 | **不能用唯一性约束绕开** | `manifest.yaml:325-350` 的 union 用例**刻意声明两个同 mode 视图并要求取并集** ⇒ 加约束会破坏已被 golden 钉住的行为 |
+| 4 | **wire 侧根本看不到 PS** | `internal/projection/wire` **完全不 import prespec**；`isEditForm(page *tir2.Page)` 签名里**没有 spec** ⇒ 页面侧要判 mode **只能读 `page.Mode`** |
+
+⚠️ **第 4 条是决定性的**：`wire` 包**结构上不可能**知道 PS 存在
+⇒ **mode 只挂 PS 视图的话，wire 永远拿不到它** ⇒ `isEditForm` 只能继续靠路径猜。
+
+### 52.5 ⚠️ 挂页面**不会**立刻解决「一视图两页」——但**会暴露它**
+
+⚠️ **必须说清（避免误以为这是终点）**：即使 `mode` 挂上页面，
+`crud.go` 一个实体仍生成 **2 个 form 页**（`/create` 与 `/:id/edit`），而 PS 只有 1 个 form 视图
+⇒ **两页仍会命中同一个视图**（`findView` 仍取第一个）。
+
+⇒ **挂页面的直接收益**：让「页面 mode」成为**可表达、可校验的事实**。
+但若两页仍从同一视图继承 `mode`，**它们会同值——而这本身就暴露了「视图粒度过粗」**
+⇒ **它是「看见问题」的前提，不是「修好问题」。**
+
+⚠️ **真修法需要第二个决策**（建议与本裁决一起定，否则做完仍不对）：
+
+| 方案 | 做法 | 代价 |
+|---|---|---|
+| **丙** | PS 允许**同一 `(entity,kind)` 下两个视图**（create 一个、edit 一个），`findView` 改按 `(entity,kind,mode)` 取 | ⚠️ **必须先解决 §52.4#3**（否则与 union 用例冲突） |
+| **丁** | PS 增加 `path` 维度，`findView` 按 `(entity,kind,path)` 匹配 | 改动更大但更通用 |
+
+### 52.6 ✅ 本仓「产物端已就绪」的证据（lead 已复核）
+
+`internal/tir2/frontend.go:18-31`：
+```go
+// set is list | form — the crud pattern's only emissions. detail/dashboard
+// and mode have no producer until DP L1 detail views exist (constraint 4),
+// so they are neither declared nor registered yet …
+type Page struct {
+    …
+    // Mode is create | edit, only on form pages. Not emitted yet (see Kind).
+    Mode   string `yaml:"mode,omitempty"`
+```
+⚠️ **`Mode` 字段与 `yaml` tag 已在** ⇒ **产物端零改动**。
+⛔ **但「来源端」缺**（§50.3）：`capir.PageCap`（`capir/types.go:843-853`）**仍无 `Mode`**，
+`crud.go:104/120/130` 三个 `PageCap` 构造点**都不带 mode**。
+
+### 52.7 📋 两方案对比（供裁决）
+
+| 维度 | **甲：挂页面**（lead 推荐） | **乙：只挂 PS 视图** |
+|---|---|---|
+| sc-mini 一致性 | ✅ **同构**（§52.2） | ❌ 不一致（sc-mini 挂页面） |
+| wire 能否拿到 mode | ✅ 能（读 `page.Mode`） | ❌ **结构上不可能** |
+| 改动面 | `capir.PageCap` 加字段 + `crud.go` 三构造点 + lowering 一行赋值 + `isEditForm` 改读 `page.Mode` | **看似只改 PS**，但**换不来任何能力** |
+| 产物端 | ✅ 字段已存在，零改动 | — |
+| 解决「一视图两页」 | ⚠️ **不解决**，但**暴露**（需配 §52.5 丙/丁） | ❌ 连暴露都做不到 |
+| 新增载体风险 | 无（**沿用既有 `tir2.Page.Mode`**，非新造） | ⚠️ `isEditForm` 继续按路径推断 = 保留定时炸弹 |
+| 是否需解冻 | `crud.go` + `capir/types.go`（**需 owner 授权**） | 无 |
+
+⚠️ **判据七「同名不等于同源」**：`isEditForm`（按路径含 `:id` 判定）是**第二个 mode 载体**；
+挂页面后应**改读 `page.Mode`** ⇒ **收敛为单一来源**。
+⚠️ 但 `ProjectedView.Mode`（`projection.go:67`）语义是 **`list|get`**，
+与 `create|edit` **同名不同义** ⇒ **不得混用**（§43.2#4）。
+
+### 52.8 ⚠️ 裁决时需一并明确的三个子问题
+
+1. **`capir.PageCap.Mode` 的取值来源**：`crud.go` 生成 `/create` 页填 `create`、
+`/:id/edit` 页填 `edit` ⇒ **这是 Pattern层的结构事实，不是产品决策**
+⇒ 与「页面列是否由 PS 派生」那类问题**性质不同**（那个是产品决策）。
+2. **PS 视图与页面 mode 不一致时怎么办**：若 `Mode` 最终仍从 PS 视图继承，
+则「一视图两页」下两页同值 ⇒ **需不需要报错？**
+⚠️ lead 倾向**先不报**（如实表达结构现状），**但需 owner 确认**。
+3. **`isEditForm` 何时改读 `page.Mode`**：改了会**依赖 CapIR 的新字段**
+⇒ ⛔ **必须与 CapIR 改动同批**，否则出现「wire 读一个还不存在的字段」。
+
+⚠️ **若裁决「挂页面」，建议的批次顺序**（供后续派发参考）：
+
+| 步 | 内容 | 性质 |
+|---|---|---|
+| 1 | **CapIR 加字段**（`PageCap.Mode`）+ `crud.go` 三构造点赋值 | **纯结构事实，无产品语义** |
+| 2 | **lowering 一行赋值**（`tir2.Page.Mode` 已有字段） | 机械接线 |
+| 3 | **`isEditForm` 改读 `page.Mode`** | ⛔ 必须与第 1 步同批或紧随 |
+| 4 | ⚠️ **第 3 步之后**才处理 §52.5 的丙/丁（一视图两页的真修法） | 需产品语义裁决 |
+| 5 | **最后**才是 `entities.go:271-275` 的不变量（§51.3，**依赖本裁决**） | 语义决策 |
+
+### 52.9 lead 的判断（**不代替裁决**）
+
+**推荐甲（挂页面）**，三条理由：
+1. **sc-mini 同构**（§52.2）⇒ `00-decisions.md:200` 的「v1 等价要求」已明列，**不挂页面就是主动偏离**
+2. **乙换不来任何能力**（§52.4#4）—— wire 结构上拿不到，只挂 PS 等于**维持现状 + 多一处不一致**
+3. **产物端零改动**（§52.6）⇒ 成本低于表面看起来
+
+⚠️ **但必须同时接受 §52.5 的结论**：甲**不解决**「一视图两页」，只让它**变得可见**
+⇒ **若期望「裁决②完成后 create/edit 各自拿到正确 mode」，那是不够的**，
+必须连带裁 §52.5 的**丙**或**丁**。
