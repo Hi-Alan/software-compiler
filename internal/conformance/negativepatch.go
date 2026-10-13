@@ -152,6 +152,7 @@ type negativePatchCase struct {
 	baseDir         string
 	patches         []Patch
 	expectCodes     []string
+	absentCodes     []string
 	expectNoPublish bool
 	// pipeline selects the compile pipeline (empty = v1). The v2 cases
 	// compile against internal/lower and the DP — a v2-only diagnostic such
@@ -915,6 +916,7 @@ func loadNegativePatchCases(manifestPath string) ([]negativePatchCase, error) {
 			baseDir:         filepath.Join(baseRoot, filepath.FromSlash(entry.Base)),
 			patches:         entry.Patches,
 			expectCodes:     entry.ExpectCodes,
+			absentCodes:     entry.AbsentCodes,
 			expectNoPublish: entry.ExpectNoPublish,
 			pipeline:        entry.Pipeline,
 		})
@@ -956,6 +958,12 @@ func runNegativePatchCase(tc negativePatchCase, templatesDir string) error {
 			return fmt.Errorf("expected %s, got %s", code, summarizeCodes(diagnostics))
 		}
 	}
+	// absentCodes asserts the mirror of expectCodes above: the named code must
+	// NOT appear. See assertDiagnosticCodesAbsent for why the predicate is
+	// hasDiagnosticCode here and hasDiagnostic on the positive side.
+	if err := assertDiagnosticCodesAbsent(diagnostics, tc.absentCodes); err != nil {
+		return err
+	}
 	if tc.expectNoPublish {
 		if _, err := os.Stat(outputDir); !os.IsNotExist(err) {
 			return fmt.Errorf("negative case published an output directory")
@@ -995,6 +1003,36 @@ func summarizeCodes(diagnostics []diagnostic.Diagnostic) string {
 		codes = append(codes, d.Code)
 	}
 	return strings.Join(codes, ", ")
+}
+
+// assertDiagnosticCodesAbsent fails when any of the named codes is present. It
+// is the negative_patch mirror of the expect_codes check: expectCodes demands a
+// code, absentCodes forbids one.
+//
+// # The predicate is hasDiagnosticCode (error severity), not hasDiagnostic
+//
+// The choice is symmetry with the expectCodes half of the same runner, and it
+// is easy to get wrong because the positive runner's absent_codes loop uses
+// hasDiagnostic. Both halves of a negative case must speak the same code space:
+// expectCodes is judged with hasDiagnosticCode so that the error the case names
+// — not a warning that happens to share the code — is what satisfies it (see
+// runner.go). If absentCodes used the any-severity hasDiagnostic instead, the
+// two halves would disagree: absentCodes would forbid a code the expectCodes
+// half never counted, so a manifest could declare expect_codes: [PRES-044] and
+// absent_codes: [PRES-044] and pass whenever the only PRES-044 was a warning.
+// Same severity, same code space, same predicate.
+//
+// The positive runner differs on purpose. There a warning IS the expected
+// outcome (e.g. a hint), so requiring SeverityError would make its expectCodes
+// assertion unsatisfiable, and both of its loops therefore use the any-severity
+// hasDiagnostic.
+func assertDiagnosticCodesAbsent(diags []diagnostic.Diagnostic, codes []string) error {
+	for _, code := range codes {
+		if hasDiagnosticCode(diags, code) {
+			return fmt.Errorf("expected no %s, got %s", code, summarizeCodes(diags))
+		}
+	}
+	return nil
 }
 
 // materializePatchedSample copies the base sample into a temporary directory

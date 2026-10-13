@@ -61,6 +61,15 @@ func RunAnalyticsNegativeCases(manifestPath, templatesDir, idPrefix string, reco
 					"case %s expected diagnostic %s, got [%s]", tc.id, want, summarizeCodes(diags)))
 			}
 		}
+		// absent_codes is the mirror of expect_codes and is checked with the
+		// same error-severity predicate, exactly as the shared negative_patch
+		// runner does (see assertDiagnosticCodesAbsent). Without this loop the
+		// analytics manifest could declare absent_codes and have nothing read
+		// it — the assertion would be silently inert, which is the failure mode
+		// the co-fire cases exist to close.
+		if err := assertDiagnosticCodesAbsent(diags, tc.absentCodes); err != nil {
+			return confError(idPrefix+"."+tc.id, fmt.Errorf("case %s: %w", tc.id, err))
+		}
 		// Fail-closed half: a case whose declaration is legal must ALSO fail,
 		// otherwise a runner that never raised anything would pass every case
 		// that asserts a code it happens to emit. Asserting "no codes" here

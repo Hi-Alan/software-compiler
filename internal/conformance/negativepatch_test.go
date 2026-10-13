@@ -6,8 +6,68 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"gopkg.in/yaml.v3"
 )
+
+// TestAssertDiagnosticCodesAbsent pins the predicate the negative_patch runners
+// use for absent_codes: error severity, symmetric with expect_codes. The
+// warning case is the discriminating one — the positive runner's any-severity
+// hasDiagnostic would call it present, this must not.
+func TestAssertDiagnosticCodesAbsent(t *testing.T) {
+	cases := []struct {
+		name    string
+		diags   []diagnostic.Diagnostic
+		codes   []string
+		wantErr bool
+	}{
+		{
+			name:  "no codes asserted passes",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-045", Severity: diagnostic.SeverityError}},
+			codes: nil,
+		},
+		{
+			name:  "forbidden code absent passes",
+			diags: []diagnostic.Diagnostic{{Code: "PRES-045", Severity: diagnostic.SeverityError}},
+			codes: []string{"PRES-044"},
+		},
+		{
+			name:    "forbidden error code present fails",
+			diags:   []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityError}},
+			codes:   []string{"PRES-044"},
+			wantErr: true,
+		},
+		{
+			name: "forbidden code present among others fails",
+			diags: []diagnostic.Diagnostic{
+				{Code: "PRES-045", Severity: diagnostic.SeverityError},
+				{Code: "PRES-044", Severity: diagnostic.SeverityError},
+			},
+			codes:   []string{"PRES-044"},
+			wantErr: true,
+		},
+		{
+			// The error/warning distinction is the whole point of using
+			// hasDiagnosticCode rather than hasDiagnostic: a warning sharing
+			// the code is not the code the expect_codes half counts.
+			name:    "warning severity is not counted as present",
+			diags:   []diagnostic.Diagnostic{{Code: "PRES-044", Severity: diagnostic.SeverityWarning}},
+			codes:   []string{"PRES-044"},
+			wantErr: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := assertDiagnosticCodesAbsent(tc.diags, tc.codes)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected an error for %v", tc.codes)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
 
 func TestParsePointerDecodesRFC6901Escapes(t *testing.T) {
 	cases := []struct {

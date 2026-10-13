@@ -461,6 +461,7 @@ tests:
         op: remove
         path: /queries/0/window
     expect_codes: [PRES-045]
+    absent_codes: [PRES-044]
 
   - id: neg.scm-002-unknown-key
     type: negative_patch
@@ -582,6 +583,7 @@ tests:
         path: /queries/0/compare
         value: { kind: previous }
     expect_codes: [PRES-046]
+    absent_codes: [PRES-044]
 
   - id: neg.pres-046-two-dimensions
     type: negative_patch
