@@ -2470,3 +2470,75 @@ owner 四项裁决（本轮已取）：**date + datetime** · **全 target（三
 - ⚠️ 「`regress.sh conformance <ext>`」**不是**单跑基线（`:265` 硬编码 `--level all`）—— 派发 prompt 已写明此边界。
 - 📌 **U5（CEL date 比较端到端）已移出本批**：其前置是 `date` 可声明，而后者被 T-B 门控 ⇒ 端到端验证属实现期，本批**不假称可做**（报告 U5 亦自述「未做端到端 CEL golden 验证」）。
 
+---
+
+## 33. T-A(`r27b-rfc-draft`) + T-0-emp(`r27c-runtime-evidence`) 收口（2026-10-13 04:0x）
+
+提交：**`ae3def6`**（R27c 报告）· **`e102628`**（RFC-0023 + README）· **`e2c97a7`**（§6.7 证据边界加固）。
+两批均**纯文档/取证**：`spec/**`、`schemas/**`、`internal/**`、`templates/**`、`conformance/**`、`cmd/**` **零触碰**（`git status` 实证）。
+
+### 33.1 🔴 `r27c` 三问**全部实测**（无「未测」项）；lead 逐条独立复现
+
+环境：docker 29.4.0；**mysql:8.0 = 8.0.46**（`--pull=never`，**本轮成功启动**，未复现 OrbStack 限制）；`scc-acceptance-php:8.4` = **PHP 8.4.26**；sqlite **3.50.4**。
+
+| # | agent 结论 | **lead 独立复现** |
+|---|---|---|
+| E1 | DATE 列收下带时刻值**静默截断**（严格模式亦然） | ✅ `sql_mode` 含 `STRICT_TRANS_TABLES`；插入仍成功；`SHOW WARNINGS` = **Level `Note` / Code `1292`** |
+| E1 | date 字面量上界漏同日 | ✅ `dt <= '2026-01-05'` 仅命中 `00:00:00`，**漏同日 `09:30:00`**；半开区间 `[05,06)` 两行均中 |
+| E2 | 字典序=时间序**非无条件**成立 | ✅ 两反例均复现：`d <= '2026-01-05'` 漏 `09:00:00`/`23:59:59`、`d = '2026-01-05'` 只命中纯日期；`'…T09:00:00+08:00'`(=01:00Z) 字典序**排在** `'…T02:00:00Z'`(=02:00Z) **之后**（与时间序相反） |
+| E3 | PHP 逐字节字符串比较 | ✅ PHP 8.4.26：`'2026-01-05' <=> '2026-01-05 09:00:00'` = **−1**；`(int)'2026-01-05'` = **2026**；`is_numeric` = false；`json_encode` 精确往返、类型 `string` |
+
+### 33.2 归因校准（**lead 依 `r27b` 的精确归因与 R27 原文核对后采信**）
+
+| 对象 | 性质 |
+|---|---|
+| **`templates/gin.v2/target.v2.yaml:63-65` 注释自身** | **未被推翻** —— 它限定在「the storage stamp format」，是**有条件**陈述 |
+| **`R27 §3` 的推论**（第 14 行 → 第 25 行）（第 14 行「ISO-8601 存储下字符串字典序 = 时间序」→ 第 25 行「**date 可同法**」） | **被修正** —— 该外推缺附加条件（须「单列 + 单一 layout」；date-only 与 datetime 混入同列会破序/漏行） |
+| **RFC-0023 原稿** | **未引用**该注释作无条件保证（只把 `timestamp: TEXT` 当 `TEXT` 先例的锚）⇒ `r27c` 对 RFC 是**加固**，不是推翻 |
+| **「严格模式会拒绝 DATETIME→DATE」这一隐含前提** | **被推翻** —— 实为**静默截断**（Note 1292，行仍插入）。RFC §6.7 已写死规范措辞约束：**MUST NOT** 写「严格模式拒绝」，只能写「静默截断」 |
+
+### 33.3 🔴 `r27b` 的新发现（**R27 未点明**）：版本门控陷阱 —— lead 亲验成立
+
+| 位置 | 事实（lead 实读） |
+|---|---|
+| `internal/bir/field_types.go:259-273` | `validateFieldTypeParams` **先**判 `if !compositeFieldTypes[f.Type] { …; return }`。`date`/`datetime` 非 composite ⇒ **早退**，`:275` 的版本检查**永不执行** |
+| `internal/bir/validate.go:187-191` | 旧门控**只在 `doc.Version == "0.1"`** 生效，且消息硬编码「requires version 0.2」 |
+
+⇒ **后果**：实现批若**只**把 `date`/`datetime` 加进 `allowedFieldTypes`（`validate.go:14-26`），**`0.2`/`0.3`/`0.4` 文档也能声明 `type: date`** —— 新类型不被版本门控拦住。
+⇒ RFC-0023 §6.6 已要求：新增门控「声明 date/datetime 的文档版本 MUST ≥ `0.5`」，**复用 `PROC-001` 号位**（不新增码）。
+📌 与 §26「cap 骨架按需长出」同族：**闸门的存在 ≠ 闸门覆盖到新对象**。
+
+### 33.4 §6.7 两条要求 —— **已由 `r27b` 加固为「防御性」定性**（lead 复读确认）
+
+`r27b` 在收尾轮主动**删掉了超出证据的结论**（「违反任一条都会静默漏行」），改为逐条标注**证据边界** + 结尾「诚实交代」段：
+
+| 层 | 强度 |
+|---|---|
+| 「**若**异形串进入列 / **若**发生混合形状比较 ⇒ 引擎上破序或漏行」 | ✅ **已实测**（R27c E1/E2/E3，lead 已复现） |
+| 「编译器/Target **当前是否产生**这类输入或比较形状」 | ⚠️ **未测量**（R27c「仍未测」第 1 项） |
+
+⇒ 两条 MUST 定性为**防御性规范约束（prevent）**，⛔ **不是**对既有缺陷的修复；读者 MUST NOT 读成「当前代码已有该 bug」。
+1. **存储格式闭集**：时态列只接受编译器 layout（`date` = `2006-01-02`；`datetime` = `2006-01-02 15:04:05`，常量 `internal/analytics/window.go:122-123`），MUST 拒绝带 `T`/`Z`/偏移变体。**承载点留待裁决**。
+2. **比较一律半开区间**：`[d, d+1day)`；目标代码 MUST NOT 用裸 `<=` 或 `=` 命中可能装有时刻的时态列。
+
+### 33.5 lead 核实的其余锚点（全部成立）
+
+- `spec/level-2-profile.md` **确有 §8 `Field Type System (0.3.0+)`**（`:109`）；`:20` 正是含 `date`/`datetime`（0.4 候选）的排除清单，**紧邻**要仿照的先例句（money/decimal/quantity/address since 0.3.0）。
+- sc-mini `type: date` = **5 处 / 3 文件**（layout-showcase 1 · agent-analytics 2 · mini-crm 2）— 与报告一致。
+- `docs/rfcs/README.md` diff **恰 1 行插入**、**无 reflow**；RFC 九节 + §10–13 齐备；状态 `draft`。
+- ⚠️ **lead 自身复核**：`grep '^## '` 列 RFC 章节时**出现两个 `## 5. G14`**，初判为重复章节 —— 实为 §6.3 **代码块内的逐字 before/after 引文**（`sed` 读上下文后确认）⇒ **又一次印证「grep 片段不得单独作语义证据」**（§30.2 同族，方向相反）。
+
+### 33.6 ⛔ 阻塞在 owner 的事项（**T-B 不得先行**）
+
+| # | 待裁 | 说明 |
+|---|---|---|
+| 1 | **RFC-0023 是否 `accepted`** | 未接受前 ⛔ 不得动 `allowedFieldTypes` / `schemas/` / `spec/` 正文（`spec/08` §4.1） |
+| 2 | D2 / D4 / D5 / D6 / D8 五处 **🟡 PROPOSED** | D2 沿用既有 UTC 裁决 · D4 SQLite`TEXT`+MySQL `DATE`/`DATETIME`（含 §6.7 两条） · D5 required 允许、默认 NULL 不自动填充 · D6 与系统时间戳**并存** · D8 版本 **`0.5`** |
+| 3 | §6.6 门控形态 | 复用 `PROC-001` + 新门控（不新增诊断码）是否认可 |
+| 4 | §6.7 要求 1 的**承载点** | BIR 值域校验 / 各 target 入参校验 / 留实现批 |
+
+**接受后的批次顺序**（报告 §7；文件域已按 §32.6bis 修正）：`T-B`（`allowedFieldTypes` + `schemas/` + `spec/` 正文 + 版本门控，**同批**）→ 可并行 `T-C`（lowering 贯通）· `T-D1`（三 backend target 词汇）· `T-D2`（两前端 target 控件）→ `T-E`（analytics 解禁，依赖 T-D1）。
+⚠️ `T-C` 须一并处理 R27 §3 记的 **3 处 `default→string` 静默降级**（`pass/lower.go` · `lower/endpoint.go` · `render/pipeline/crud_backend_vm.go`）。
+⛔ **不得**照搬报告 §7 让 T-A 动 `spec/`（§32.6bis 已实证更正）。
+
+
