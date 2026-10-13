@@ -2801,3 +2801,93 @@ agent 实测 + **lead 独立复核两条口径**：
    （lead 已复核），需 owner 定「mode 挂CapIR/PageCap 还是继续只挂 PS 视图」；
    若挂页面，需授权改 `internal/pattern/crud.go` + `internal/tir/types.go`。
 3. `projection.go:58-60` 的 `GetKeys ≡ ListKeys` 过时注释（R16 §8.2 起连续登记，**至今未处理**）⇒ 建议与 #1 合并为「注释一致性」小批。
+
+---
+
+## 50. ✅ `r18-constraintdoc` 交付：**零代码**，并挖出**一处活误导注释**（§50.2 是本轮最重要）
+
+> 提交 `2a75a7f`（**3 个 `.md`，零代码**——agent 用
+> `git show --name-only | grep -E "\.(go|yaml)$"` 反查确认无命中，lead 已复核）。
+> 报告 `reports/R18-constraint-wording.md`。
+
+### 50.1 ✅ 修正位置（6 处，原文逐字保留以存判断过程）
+
+| 位置 | 处置 |
+|---|---|
+| `PROGRESS.md` **§45.3**（`:2399-2418`） | 标题改为「🔴⚠️ 本节曾断言『唯一性约束』，已被 §47.2 证伪」；原断言加 `（原文断言，已被证伪，勿照此实施）` 前缀；新增两消费者对照表 + 落定表述 |
+| `PROGRESS.md` **§45.1**（`:2386-2389`） | 加收窄段：**同时声明第 1、2 条理由仍成立**（防读者误以为整节作废） |
+| `PROGRESS.md` **§45.4**（`:2433`）派发表 | ⛔ 明示唯一校验**已回退**（否则读者会从派发表以为该校验已落地） |
+| `PROGRESS.md` **§47.2**（`:2585-2594`） | 表下新增**落定表述**（缺口标为「已知缺口，未修」） |
+| `.workbuddy/memory/2026-10-12.md:165` |同一条错误断言（**tracked 文件，lead 的 prompt 只写了 `docs/**` ⇒ 差点漏掉**） |
+
+⚠️ **双手段检索一致**（Grep 工具 + `/usr/bin/grep -rn -E`），且**做了「已知位置反查」自证手段能采到**。
+agent 另诚实区分了 `corpus/*`、`theory/*`、`docs/rfcs/*` 里的**同形词无关命中**。
+
+### 50.2 🔴🔴 **本轮最重要的发现：schema 里有一处「活误导注释」，且源于 lead 的指令**
+
+**`schemas/presentation.spec.schema.yaml:179-183`** 注释**逐字**写着：
+
+> *"The one (entity, kind, mode) is the view's **complete lookup key** — **the finder matches on all three**,
+> so a pair of form views for one entity that differs only by mode is two declarations competing for
+> one screen, and the loser would be read and then **discarded silently**.
+> **Rejecting the pair makes the collision loud.**"*
+
+**lead 已逐条核实，这段注释有两处硬错误**：
+
+| 注释的断言 | 实测 |
+|---|---|
+| 「the finder **matches on all three**」 | 🔴 **假**。`spec.go:486` 的 `findView(spec *Spec, entity, kind string)`——**只有两个参数，根本不读 `mode`** |
+| 「Rejecting the pair makes the collision loud」 | 🔴 **已被实测证伪**。`manifest.yaml:330` 那条 union 用例**要求两个同 mode 视图取并集**；拒绝它们会让**已被 golden 钉住的正确行为**失败 |
+
+⚠️⚠️ **来源是我自己的指令**：`git log -S "complete lookup key" -- schemas/` ⇒
+该注释由 **`51f3312`（R17 那批）** 引入，而 **`51f3312` 正是照我的 §45.3 断言执行的**。
+⇒ **lead 写错 → 写进 prompt → agent 忠实实现 → 断言被证伪后代码回退了，但注释留在 schema 里。**
+⇒ **这是「lead 的错误断言一旦进了代码注释，就会比代码活得久」的实例。**
+⚠️ **代码回退了，注释没回退**——因为它**不在那批的改动清单里**（它在 `schemas/`，我只禁改了 `spec.go`）。
+
+**⇒ 判断**：这是**活误导**，比过时代码注释更坏——
+它位于**可执行的 spec 文件**里，且**读起来像已实施的设计**，
+下一个人照它实施就会**重新引入被证伪的约束**。**建议最高优先级处置。**
+
+### 50.3 ⚠️ agent 修正了 lead prompt 里**第 C 条**前提（lead 采纳）
+
+lead 在 R18 prompt 里写「§41.7 阻塞①被推翻（`tir2.Page.Mode` 早已存在）」⇒ **agent 指出这是**误读**：
+
+| lead 的说法 | agent 实测（lead 认可） |
+|---|---|
+| 阻塞①「`capir.PageCap` 无 `Mode`」已被推翻 | 🔴 **未推翻**：`capir/types.go:843-853` **仍无 `Mode`**；且 `internal/pattern/crud.go:104/120/130` **三个 `PageCap` 构造点都不带 mode** |
+| （隐含）链路问题已解| ⚠️ `tir2.Page.Mode` 存在只说明**产物端就绪**，**来源端仍无处可取 ⇒ 链路仍断** |
+
+⇒ **准确表述：「产物端就绪、来源端缺失」。**
+⚠️ **这也是本项目第 N 次「同名不同物/分层混淆」**：`PageCap`（来源端 CapIR）
+vs `tir2.Page`（产物端 TIR2）是**两个层次的东西**，
+**「一个层次有字段」不能推出「另一个层次也有」。**
+（另注：`crud.go` 在 `internal/pattern/` 而非 `internal/lower/`——lead 此前也归错过层。）
+
+### 50.4 ✅ agent 校正 3 处行号漂移（本节论证全靠行号定位）
+
+`spec.go:472`→**`:486`**、`spec.go:394`→**`:408`**、`lower/frontend.go:41`→**`:51`**
+（源码已被后续批次改动 ⇒ 文档里的行号失准，**留着会让复核者查不到**。）
+
+### 50.5 📋 R19 建议派发（**注释一致性小批**，lead 判断）
+
+**理由**：连续多批都撞到「注释与代码矛盾」——`runner.go:956-963`（§49.5 #1）、
+`schemas:179-183`（§50.2）、`projection.go:58-60`（R16 §8.2起）。
+⇒ **它们性质相同、风险相同、且都很便宜** ⇒ **合并成一批，而不是每批顺手带一个**。
+
+| # | 位置 | 性质 |
+|---|---|---|
+| 1 | 🔴 `schemas/presentation.spec.schema.yaml:179-183` | **活误导**（据称已实施的设计，实为被证伪的断言）⇒ **最高优先** |
+| 2 | 🔴 `internal/conformance/runner.go:956-963` | 过期（写「runV2 consumes no presentation.yaml at all」，接上门控后不成立） |
+| 3 | ⚠️ `internal/projection/projection.go:58-60` | 过期（`GetKeys ≡ ListKeys`，R16 后已拆分且R17 agent 修了别名） |
+
+⚠️ **本批的判据不是「删掉过期注释」，而是「让每条注释与当前代码一致」**：
+若某条注释描述的是**仍然成立的设计**，**保留**；若描述的是**已推翻的断言**，**改写为已推翻+ 出处**。
+⛔ **不得借机改行为**（只改注释与文档）。
+
+### 50.6 ⏳ 仍待 owner 拍板
+
+**决策点②**：`mode` 的**来源端**缺失（§50.3 已精确化）——
+`tir.Page` 与 `capir.PageCap` **都无 `Mode`**，且 `crud.go` 三个 `PageCap` 构造点都不带 mode
+⇒ 需owner 定「mode 挂 CapIR/PageCap 还是继续只挂 PS 视图」；
+若挂页面，需授权改 `internal/pattern/crud.go` + `internal/tir/types.go`。
