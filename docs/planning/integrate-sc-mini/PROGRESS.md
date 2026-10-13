@@ -2709,6 +2709,80 @@ lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此�
 6. 📌 **T-D2 的已知跨批依赖**（如实报告即可，属**成功**结果）：两前端 `target.v2.yaml` 的 `language.types` 当前**不含** `date`/`datetime`（也**不含** `timestamp`/`bigint`），该表归 `T-D1`；若闸门闭集取自 `language.types`，则 T-D2 端到端生效**须待 T-D1 落地** ⇒ 已要求 T-D2 ⛔ 越界改 `target.v2.yaml`。
 7. 📌 **T-C 的架构约束**：`date` 的**物理存储类型换 target 就变** ⇒ ⛔ 不得在 Go 里硬编码；正确方向是**让边界不静默（fail-closed）**，⛔ 不是「再加一个硬编码分支」。⇒ 已要求 T-C 在报告里写出**否决过的方案与理由**。
 
+---
+
+## 37. 🔴 lead **派发失误**：禁改域未构成「划分」⇒ 产生两不管空档（2026-10-13 05:3x）
+
+### 37.1 三批的**文件系统事实**（依 §7 纪律核验，非采信自述）
+
+| 核验项 | 实测 |
+|---|---|
+| 报告 | `R29-TC-lowering.md`（05:22）· `R29-TD2-frontend-registry.md`（05:23）· `R29-TD1-target-vocab.md`（05:30）—— 三份均**已落盘** |
+| 修改文件 | **13 个**（`M`）：`internal/conformance/closedset_v2_test.go` · `internal/lower/endpoint.go` · `internal/pass/lower.go` · `internal/render/pipeline/{backend_schema_guard_test.go,crud_backend_vm.go}` · `internal/render/v2/target.go` · `templates/{gin.v2,laravel-cap.v2,laravel.v2,vue-cap.v2,vue.v2}/target.v2.yaml` · `templates/{vue.v2,vue-cap.v2}/overlays/registry.yaml` |
+| 新增 | `internal/lower/endpoint_temporal_test.go` · `internal/pass/lower_temporal_test.go` · `internal/render/pipeline/temporal_column_test.go` · `templates/{vue.v2,vue-cap.v2}/overlays/fields/{date,datetime}/` |
+| `git diff --stat` | **13 files changed, +222/−19** |
+
+### 37.2 🔴 失误本身：**两份禁改域互相矛盾，交集无人认领**
+
+| 批次 | 我在 prompt 里写的禁改域 | 判给谁 |
+|---|---|---|
+| `T-D1` | 「`templates/*/overlays/**`（属 **T-D2**）」 | T-D2 |
+| `T-D2` | 「`templates/gin.v2/**` · `templates/laravel.v2/**` · `templates/laravel-cap.v2/**`（属 **T-D1**）」 | T-D1 |
+| ⇒ **交集** `templates/<backend>.v2/overlays/**` | **两处都说「不属于自己」** | **无人** |
+
+**后果**：闭集注册真正需要的**后端 `columns` 片段**（`templates/<backend>.v2/overlays/columns/{date,datetime}.*.jet` + `registry.yaml` 的 `columns` 段）**无人有权创建**。
+⇒ 两个 agent 都**正确地**按字面拒绝动它，并**都主动上报**了这个空档 —— 这是**正面行为**，⛔ 不得记成「agent 未完成」或「agent 越界」。
+⇒ 📌 **新增纪律（memory §35）**：**多批并行的禁改域必须构成一个「划分」**；派发前必须把「本批可能被触及的文件全集」与各批的允许/禁改域做**交叉核对**，确保**没有任何交集同时落在两批的禁改域里**。
+⚠️ 同源教训：这与 §25「文件域边界必须实证」是**两步**——§25 管「**每批的边界对不对**」，§35 管「**多批的边界合起来是否覆盖完备且互不重叠**」。
+
+### 37.3 裁决：改派 **T-D1** 落后端 `columns`（**选项 2 变体**）
+
+- **授权 T-D1** 落 `templates/{laravel.v2,laravel-cap.v2,gin.v2}/overlays/columns/{date,datetime}.*` + `registry.yaml` 的 `columns` 段。理由：① 它的**闭集闸门正需要它**（关键路径）② 它已有**实测过的补丁**与 `columns` 范式知识 ③ ⚠️ 要求 **`gin.v2` 按自己的既有范式落**（Go target，⛔ 不得照抄 PHP 的 `$table->date(...)`）。
+- **T-D2 不再动任何文件**（已收工；多余往返 ⇒ 无效循环是本项目已多次实测的失败形态）。
+- ⛔ **T-D1 不得碰** `templates/{vue.v2,vue-cap.v2}/overlays/**`（T-D2 已交付，重复改会互相覆盖）。
+
+### 37.4 裁决：**v1 不在本批范围**（三条理由）
+
+**不覆盖** `templates/laravel/**` · `templates/laravel-cap/**` · `templates/vue/**` · `templates/vue-cap/**`：
+1. owner 裁的闭环是「**三 backend + 两前端**」= **5 个 v2 target**（`gin.v2`/`laravel.v2`/`laravel-cap.v2`/`vue.v2`/`vue-cap.v2`）；
+2. v1 管线**已计划在 B 批删除**（T-C 报告引 `runner.go:964-968`）；
+3. 现语料**零** `date` 声明 ⇒ v1 的失败（`crud_frontend.go:94-98` → `overlay_registry.go:189-205`；`templates/laravel/overlays/registry.yaml` 的 `columns.date`）是 **fail-closed 且当前不可达**，**不是静默**。
+⇒ 如实登记为「**v1 未覆盖，属 fail-closed 能力缺口，随 v1 删除批次自然闭合**」（T-D1 与 T-D2 两批都各自独立登记了该风险，判定**成立但按设计接受**）。
+
+### 37.5 🔴 T-D1 的两处发现：**闭集注册的阻塞有两道，任务书 §2.1 结论不完整**
+
+| # | 阻塞 | 说明 |
+|---|---|---|
+| 1 | **后端 `columns` 片段缺失** | 即 §37.2 的空档 —— 我任务书只写了 `action.cel_types` 一道，**漏了这一道** |
+| 2 | ⚠️ **前端也是硬依赖** | 探针走 `compileForCoverage` **同时渲染 BackendTarget + FrontendTarget** ⇒ 前端 `language.types` 缺 `date` 也是硬依赖（T-D1 已加：`vue.v2`/`vue-cap.v2` 各 **+6** 行） |
+
+⇒ 这是对 lead 任务书 §2.1「当前 @HEAD **只**因 `templates/*/target.v2.yaml` 未声明而失败」的**更正**：结论**不完整**（只列出一半）。
+⇒ 📌 **报法纪律再次生效**：agent 报「你的任务书与文件系统不符」是**在守纪律**，⛔ 不得因结论对自己不利而要求重确认。
+
+### 37.6 T-C 的第 4 处（**R27 漏掉**）+ 修法定性
+
+- 🔴 **新增第 4 处**：`internal/pass/lower.go` 的 `fieldConstraints`（**v1 兄弟路径**）—— 同一函数名/同一 `default → string 255` 形状，R27 §3 **只点了 3 处**。⇒ R27 的清单**不完整**，已更正。
+- **修法**（lead 已**逐行审 diff**确认）：4 处的 `default` 一律从「**fabricate `string`**」改为「**carry the declared type through**」：
+  - `internal/pass/lower.go:351` `col.Type = f.Type`（原 `"string"`）
+  - `internal/render/pipeline/crud_backend_vm.go:370` `mc.Type = c.Type`（原 `"string"`）
+  - `internal/lower/endpoint.go` 与 `internal/pass/lower.go` 的 `fieldConstraints` 各加 `case "date", "datetime":`（**inert**，与 `boolean` 同姿态），并给 `default` 加「防御性」注释
+  - ⇒ 效果：未映射类型**不再被静默当成 text**，而是在渲染边界由 `Preflight("columns", …)` **loud fail**
+  - ⇒ ✅ **符合最高架构原则**（物理拼法是 target 的决定）；✅ **fail-closed**；✅ 4 处注释都明确写了「the physical spelling is the target vocabulary's decision」
+- ⚠️ **lead 专项审计**：T-C **修改了既有 guard 测试** `internal/render/pipeline/backend_schema_guard_test.go`（**±20 行**）—— 这是「改断言掩盖缺陷」的高危信号，故**先审 diff 再采信**。
+  ⇒ 实测结论：改动**仅限文档注释**与 `documentedStringFallbacks["string"]` 的 **reason 文本**；`toMigTableCaseArms` 与**单向判据（schema ⊆ switch）本身未变**，map 仍**恰一个** `string` 条目 ⇒ **不是放宽断言**，属「修法改变了 default 语义，故同步其说明文本」。**采信**。
+
+### 37.7 基线（**三批均报**，尚待在 §38 由 lead 复现）
+
+单跑 `--extension analytics.x6` = **T0 109 / 0 skipped**（与 §35.1 一致）；裸跑 = **T0 50**。
+⚠️ **T-D1 报 `go test ./...` 有 2 红**，根因是**它自己新增的 2 个闭集注册项**：后端 `columns` 片段缺失时**必然红** ⇒ 已派 T-D1 补 `columns`（§37.3）。**该红不是外部回归**，而是**新闸门的正确行为**。
+
+### 37.8 本批新登记的独立待办（**不处理**）
+
+| # | 项 | 说明 |
+|---|---|---|
+| **N6** | `templates/vue.v2/overlays/fields/integer/*` 与 `fields/string/*` **逐字节相同**，且 `integer` 在 `registry.yaml` **不引用**该目录（映射到 `fields/string/...`）⇒ **死目录**（v1 遗留）。`vue-cap.v2` 同。 | 属 **v1 遗留死物**，与 temporal 无关；**本批不动**（⛔ 不为「整洁」扩大范围）。登记待 v1 删除批次一并清理。 |
+
+
 
 
 
