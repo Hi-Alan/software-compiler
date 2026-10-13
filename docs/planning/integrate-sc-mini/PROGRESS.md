@@ -1546,3 +1546,267 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 
 ⇒ **结论收窄为**：**在动手 Q1–Q4 之前，必须先建「PS→PageCap 生成器」并给 `prespec.View` 加 `Path`/`api` 字段**；
 否则 Q1–Q4 的讨论是空中楼阁。⚠️ 这一条应并入 §18.4 的待 owner 裁决一并陈述。
+
+---
+
+## 20. 📋 R24 派发（2026-10-13 00:1x）：三批并行，**全部为「不受 owner 阻塞」的项**
+
+**基线**：`b32821d`，工作区干净（仅未跟踪 `.workbuddy/skills/scc-lowcost-regress*`）。
+**在途 agent**：`r24a-editonly` · `r24b-r5probe` · `r24c-q4probe`（**3 个，达本项目实测并行上限**）。
+
+### 20.1 🔴 lead 复验 R23-A 登记的三项「未修缺口」⇒ **又一项是幽灵项**
+
+| R23-A 登记项 | lead 独立复验 | 处置 |
+|---|---|---|
+| **#1** edit-only 实体的 Form 组件缺失 | ✅ **真实缺陷**。`internal/render/v2/context_frontend.go:437` 的 `/create` 守卫 + `:440` `formSeen` 去重 ⇒ 无 create 页的实体**不产出组件**；而 `:340-342` 的 `HasEdit` 推导已让两份 v2 路由模板发 `/:id/edit` 路由 **+ `XxxForm` import** ⇒ **rc=0 的「不报错的错误」** | 🚀 **派 R24-A** |
+| **#2** v1 两模板（`templates/vue`、`templates/vue-cap`）同一缺陷 | ✅ 真实（R23-A 用两种手段复验过），但属 **legacy 线**：`--pipeline` 默认已是 v2 | ⏳ **待派发表保留，本轮不派**（理由见 §20.2） |
+| **#3** `conformance/level-2/crud-search` 编译失败（`actions.search_list` 未注册） | ❌ **幽灵项**。`conformance/level-2/COVERAGE.md` 已**明文登记**：该项是 **CapIR-only** 闸门，且「`search` 的 actions 在 Laravel overlay registry 未注册」= **RFC-0016 §9 F1（S3b）已登记项** | ✅ **关闭** |
+
+⚠️ ⇒ **「待派发表腐化」的第 3 次**（§2.1 的 `handler.go.jet:259`、§19.5 的两项同型）：
+**一个项不会因为「已被写进文档」而自动从待办表上消失。**
+⇒ 纪律再强化：**开新批次前逐项复验，判据是仓库当前内容（含 `COVERAGE.md` 这类"已登记说明"），⛔ 不是表内自述。**
+
+### 20.2 为什么不派 v1 那一项（#2）
+
+三条理由，均为**可复核事实**：
+1. `--pipeline` 默认值已是 v2（`cmd/scc/main.go` 的 help 当前文本 `v2 (default; …)`）。
+2. `internal/compile/testdata/` 下 7 个目录**全是 v2**（`v2ir`/`v2rel`/`v2authz`/`v2capabilities`/`v2documentflow`/`inputcontract`/`frontendroutes`）⇒ v1 的渲染 golden 不在该族，回归成本与取样口径都要另立。
+3. 本批并行名额只有 3，而 #1（同型缺陷，v2 线）与 R5 取证、Q4 取证**离计划主线更近**。
+
+⚠️ **但这不是「v1 不需要修」** —— 它是**排期**判断，不是结论判断。若 owner 要求 v1 等价，须另派并另立 v1 取样口径。
+
+### 20.3 三批的任务与验收
+
+| 批次 | 任务 | 关键验收 |
+|---|---|---|
+| **R24-A** `r24a-editonly` | 修 #1：让「form 组件集合」与「form 页集合」收敛（**优先 create 页，无 create 页时用该实体第一个 form 页**） | ① 改动前新断言**必须红** ② **2 个突变注入各变红** ③ 既有语料产物**逐字节不变**（**须写全取样全集**） ④ conformance **单跑 `presentation.x6`**（直接调二进制，不带 `--level`） ⑤ ⛔ 范围外：`paths.form`（F1）、模板、`.Routes` 收集范围、PS/CapIR、v1 |
+| **R24-B** `r24b-r5probe` | 把 §18.2 **R5** 从「静态阅读」升级为**实测**：`merge.go` 的 API 去重键是 `Name` ⇒ 同实体不同 `Name` 的两个 `APICap` 是否被接受？`wire.go:239` 的 `baseByEntity` 覆盖**是否静默**？`wire.go:463` 消费是否**可观察**？ | 三问各自给**实跑**答案 + 可复现命令 + 原始输出；⛔ 不改语义、⛔ **不加诊断码**（Q3 未裁，定策略=越权）；**结论若推翻 lead 必须给反证数据** |
+| **R24-C** `r24c-q4probe` | **隔离 worktree** 探针：① 改 `paths.form` 按页身份命名后既有 v2 语料的**产物 diff 成本** ② 该改动**是否足以**让「同实体两条 form 页」端到端成立（路由/组件/import 三环一致、无重复 import、合法 TS）③ 合成语料上的**判别力**（旧做法必须失败） | 隔离路径 + 检出 SHA + 恢复核验三连；**取样全集**必须写全；⛔ **代码不进仓库**；⛔ 不裁 Q4 |
+
+**共同的 Prompt 硬约束**（三批一致，来自本项目已实测的踩坑）：
+`scc-lowcost-regress` skill 优先 · `regress.sh:265` 硬编码 `--level all`（**单跑基线须直调二进制**）· 仓库根 `./scc` 是**陈旧二进制**（假红）· toybox shim 的 `grep` **静默返回空** · conformance 口径**三要素** · 断言必须**塞垃圾变红** · ⛔ 不用 `git add -A` / `--amend` · ⛔ 不跑 `--level 2` · **逃生门**：需 owner 决策或前提矛盾时**立即停止并如实报告**，不硬凑能跑的实现。
+
+### 20.4 ⏳ 本轮**不派**的事 —— 全部因 owner 未裁（**这是关键路径**）
+
+| 未派项 | 为什么不能先做 |
+|---|---|
+| **Q1–Q4 本体** | §18.4 三条待裁 + §19.7 收窄结论（先建「PS→PageCap 生成器」） |
+| 🔴 **「PS→PageCap 生成器」** | **lead 本轮复验后认为：它也不能先单独做。** 理由：要让「PS 声明的任意 `path` 页面」**端到端可用**，除生成器外还必须同时解决 ① **F1**（`paths.form` 按 `Entity` 命名 ⇒ 同实体第 2 页**静默覆盖**，`templates/vue.v2/target.v2.yaml:66` / `vue-cap.v2:81`）② **`.Routes` 只收 `list` 页**（`context_frontend.go:324`）。**这两条都落在 owner 未裁的 Q1/Q4 上** ⇒ 先建生成器只会造出**「有页面、无路由」**这一类新的「不报错的错误」<br>⇒ 因此 **R24-C 先出探针把 F1 的成本与充分性测出来**，再请 owner 一次性裁 |
+| **PS 校验规则载体**（§10.2「真空 1」） | 方向已定（PS 只能加严），但「具体设计待决」= owner |
+| **v1 渲染线缺陷（#2）** | 排期判断（见 §20.2），非结论 |
+
+### 20.5 📋 下一轮建议
+
+| 序 | 动作 |
+|---|---|
+| 1 | 收 R24 三批 → 审报告 → **逐一核实 agent claims**（尤其 R24-C 的 diff 数字与 R24-A 的突变注入）→ `git commit -m "…" -- <paths>` 代提（⛔ 不用 `git add -A`） |
+| 2 | 把 §19.7 的收窄结论 + §20.4 的「生成器不能单独先做」**并入给 owner 的裁决请求**（这两条改变了 Q1–Q4 的顺序） |
+| 3 | 向 owner 取 §18.4 三条 + §16.4 三条裁决（**这是打通关键路径的唯一手段**） |
+| 4 | 视 R24-B 结果：若 R5 成立 ⇒ 需为 Q3-A 增设护栏（属新决策，不自行实施） |
+
+---
+
+## 21. ✅ R24-B 收口（2026-10-13 00:2x）：**R5 成立，但它是「条件缺陷」** —— 只由 Q3-A 触发
+
+**交付**：`docs/planning/integrate-sc-mini/reports/R24-B-r5-two-api.md`（**生产代码 0 改动**，探针只在 `/tmp/r24b-r5` 隔离副本跑，已清理）
+
+### 21.1 一行结论
+
+**R5 成立**（Q1 接受 = 是 · Q2 静默 = 是 · Q3 可观察 = 是），
+⚠️ **但触发它的输入形态（同实体两条不同 `Name` 的 api）在当前内建 pattern 下不可构造**。
+
+| 问 | 实测答案 | 证据 |
+|---|---|---|
+| **Q1 是否接受** | ✅ **是**。`merge.go:83` `key := incoming.Name` ⇒ 两条不同 `Name` 落入不同 key，各自 append。实跑 `len(merged.APIs)==2`、`err=nil` | 断言 `len!=2` 即 Fatal ⇒ **有咬合力** |
+| **Q2 是否静默** | ✅ **是**。merge 层 `err=nil`、无诊断；`merge.go:630` 对 api 仅校验 `Name!="" && Entity==实体`；覆盖点 `wire.go:239` 是纯 map 赋值 ⇒ **无任何护栏** | 原始输出 |
+| **Q3 是否可观察** | ✅ **是**。`baseByEntity` 唯一消费点 `wire.go:463`（`formSources`，`:454`）。**仅调换 `frontend.APIs` 顺序，`lookup_category` 的 GET Path 即翻转** ⇒ last-writer-wins on `Entity` | ⚠️ 见 §21.3 的限定 |
+
+### 21.2 🔴 关键反查：触发对**不可能来自内建 pattern**
+
+| 生成方 | 事实 | 后果 |
+|---|---|---|
+| `crud` | `crud.go:101` `apiName := path`；`crud.go:153-156` `Base: "/api/"+path` | 同实体的 crud/search api **必然同名同 Base** ⇒ 被正常按 `Name` 去重（`registry_merge_test.go:150-169` 已锁此行为） |
+| `search` | `search.go:162-164` 同为 `Name: path` / `Base: "/api/"+path` | 同上 |
+
+⇒ **R5 是一个「条件缺陷」**：**它不是当前系统的 bug，而是 Q3-A 裁决一旦落地就会被激活的缺陷**。
+⚠️ 这改变了 §18.2 的表述 —— 原文把它列为「新发现的风险」，未说明「需 Q3-A 为前提」。
+
+### 21.3 ⚠️ 两条必须记录的限定（lead 复核后加）
+
+| # | 限定 | 说明 |
+|---|---|---|
+| **1** | **wire 侧探针是「日志型」，不是「断言型」** | `TestR24B_BaseByEntityLastWriterWins` 全文**没有任何断言**，只有 `t.Logf` ⇒ 它的「判别力」靠**人读日志对比**，不构成闸门。（merge 侧探针**有** `len!=2` 的 Fatal 断言，那个有咬合力。）agent 对此**如实登记**（§5 末、§126 行），属正确行为，但引用时不得说成「两次双向断言」。 |
+| **2** | agent 报的 `WIRE-001` **不是覆盖点的冲突诊断** | 本批夹具里「胜出」的 base 恰好无后端路由 ⇒ 触发的是 `wire.go:325` 的**下游**路由交叉检查。⚠️ **若两候选 base 都能匹配路由，则连这条都没有** ⇒ 覆盖过程**确实零提示**。agent 已主动区分，未混淆。 |
+
+### 21.4 ✅ lead 独立核实（本轮已做）
+
+| 项 | 结果 |
+|---|---|
+| 5 处行号（`merge.go:83`、`wire.go:236/239/463/454`） | ✅ **逐字准确，无漂移**（`sed -n` 亲验） |
+| 主树卫生 | ✅ `git worktree list` 无 `/tmp/r24b-r5` 残留；`git status` 只多出该报告 1 个文件 |
+| 证据形态 | ✅ 探针**源码内嵌报告 §8** ⇒ 隔离副本回收后仍可复现 |
+| 纪律遵守 | ✅ **拒绝**把「钉住当前行为」写成 PASS 的验收测试（与 §6/§17 纪律一致） |
+
+### 21.5 📌 对 owner 裁 Q3 的直接含义（**这改变了 Q3 的表述方式**）
+
+| 若选 | 后果 |
+|---|---|
+| **Q3-A**（DP 补充专用 api） | 🔴 **必须先为 `baseByEntity` 增设护栏**，否则「同实体两 api」会让 lookup 路径**依赖声明顺序**且**零提示**。⚠️ 这是**新决策**（加护栏 = 加诊断码），**lead 不自行实施** |
+| **Q3-B**（DP 为唯一来源） | R5 场景**不会出现**（本路径不涉及 DP 追加 api） |
+
+⇒ ⚠️ **建议向 owner 陈述时改为**：「Q3-A 与 Q3-B 的差别不只是『两套并存 vs 改 crud』，
+还多一条 —— **选 A 就欠一笔护栏债**」。
+
+---
+
+## 22. ✅ R24-A 收口（2026-10-13 00:3x）：修「edit-only 实体 Form 组件缺失」—— **不报错的错误**已封
+
+**交付**：`docs/planning/integrate-sc-mini/reports/R24-A-edit-only-form.md`（260 行）
+**状态**：⚠️ **代码改动仍在工作区，未提交**（等 R24-C 结束后由 lead 批量代提）
+
+### 22.1 改动（lead 已亲读 diff）
+
+| 文件 | 改动 |
+|---|---|
+| `internal/render/v2/context_frontend.go` | `:423-441` 新增 `formSource` **预扫描**（每实体选一个 form 页：**优先 create，否则第一个 form 页**）；`:452-460` 把旧的 `strings.Contains(p.Path, "/create")` 路径守卫替换为 `if formSource[p.Entity] != p { continue }`；`:461` 的 `formSeen` 去重**保留未绕过** |
+| `internal/compile/frontend_routes_test.go` | `:124` 新增 `TestFrontendFormComponentsConvergeWithPages`（+ `regexp` import） |
+
+✅ **改动的质量点**：新守卫**不再依赖路径字面量 `"/create"`**，而改用「页面身份指针相等」——
+这**顺带减少了本项目的一处硬编码**（与 Q1 关心的 `:410` 同类问题方向一致，但**未擅自动 Q1**）。
+
+### 22.2 ✅ lead 独立核实（本轮已做，非转述）
+
+| 项 | 结果 |
+|---|---|
+| 新测试**我自己跑过** | `go test -run 'TestFrontendFormComponents\|TestFrontendRoutesConvergeWithPages' ./internal/compile` ⇒ **rc=0，两测试 PASS**（0.305s） |
+| 断言的**判别力**（亲读 `frontend_routes_test.go:124-183`） | ✅ **有咬合力**：① 正向 `OrderForm.vue`/`TicketForm.vue` 必须存在 ② **反向** `CatalogForm.vue` **必须不存在**（防恒真）③ **import ↔ 文件 双向不变量**（`scc_routes.ts` 里每个 `@/views/*.vue` import 必须在盘上）④ 断言 `TicketForm.vue` 内容含 `const isEdit = computed(() => !!id.value)` 与 edit 提交路径 |
+| 突变残留 | ✅ `grep -rn 'MUTATION' internal/render/v2 internal/compile` ⇒ **无残留** |
+| **取样全集**（我亲自数） | ✅ `examples/*`=**6** · `level-1/*/input`=**1** · `level-2/*/input`=**5** · `extensions/*/input`=**6** ⇒ **18**，与报告**逐数相符** |
+
+### 22.3 回归与 conformance（口径三要素**已写全**）
+
+| 面 | 结果 |
+|---|---|
+| **取样全集** | `examples/*`(6) + `conformance/level-1/*/input`(1) + `conformance/level-2/*/input`(5) + `conformance/extensions/*/input`(6) = **18 输入**，枚举法=「目录内有 `business.ir.yaml`」；**含全部 conformance 输入**；**不含 v1 语料**（v1 模板本批零改动） |
+| **对比法** | 以 `git show HEAD:…` 临时还原后构建 **`scc-old`** 与本批 **`scc-new`**，**两次二进制 `diff -q` 确认不同**（⇒ 修复确已编入，**规避了「陈旧二进制假红」**） |
+| 产物 diff | **same=34（17 输入 × 2 前端目标）· diff=0 · rcdiff=0 · bothfail=2**。逐树 `diff -rq` 为空 ⇒ **产物逐字节不变** |
+| **bothfail=2** | `conformance/level-2/crud-search/input` 在 old/new 下**都** rc=1 ⇒ ✅ **与 §20.1 的结论一致**（该输入是 **CapIR-only** 已登记闸门，非本批引入） |
+| 旁证 | `regress.sh regen v2ir` 后 `git status`/`git diff --stat -- internal/compile/testdata/v2ir` **均空** |
+| 包级 | `go test ./internal/... -count=1` ⇒ rc=0，18 包 ok |
+| **conformance** | **直调二进制**（绕开 `regress.sh:265` 硬编码）：**单跑 · `presentation.x6` · 不带 `--level`** ⇒ **T0 = 77 passed, 0 skipped** · T1=0 · T2=0 · rc=0 ⇒ ✅ **与 R23 基线 77 一致** |
+
+### 22.4 ✅ 逃生门评估（题面要求）—— **未触发**，且给了证据
+
+题面要求：「若组件内容烘进 mode 特定信息 ⇒ create/edit 不能共用 ⇒ 停止」。
+agent 的结论与依据：`form.vue.jet` 由**路由 id 运行时推导** `isEdit`；`api.ts.jet` 对每实体**无条件**导出 create/update；wire 按页组装 form view
+⇒ **create/edit 共用组件成立**。⚠️ lead 侧旁证：新测试 `:177` 正是在断言 `isEdit = computed(...)` 存在 ⇒ **该结论有断言支撑，非仅静态主张**。
+
+### 22.5 ⚠️ agent **修正了 lead 的一处设计**（本项目第 N 次「agent 守纪律」）
+
+| lead 在 prompt 里给的 | agent 的实测结论 |
+|---|---|
+| 突变注入 ② 之二选：「无 create 时**取最后一个 form 页**」**或**「恒不取」 | 🔴 **「取最后一个」在本域不可判别**：`crud.go:104-140` 对每个实体**最多产出一个 edit 页** ⇒ edit-only 实体的 form 页集合**恒为单元素**，「第一个 = 最后一个」⇒ 任何 crud 夹具都区分不出 |
+
+⇒ agent **改用「恒不取」**做注入 ②（实测变红），并把这条**如实写进报告 §4 的「诚实说明」**。
+✅ **这是合格范式**（「推翻 + 反证 + 换一个仍有判别力的注入」），⛔ 不是偷懒。
+⚠️ 也说明：**lead 的 prompt 预警/建议不能替代 agent 的自检**（§15.7 同型第 3 次）。
+
+### 22.6 未触碰（agent 声明，lead 已核 `git status`）
+
+`templates/**` · v1 模板（`templates/vue`、`templates/vue-cap`）· PS/CapIR/prespec · `PROGRESS.md`。
+⛔ 未 `commit` / 未 `add`。
+
+---
+
+## 23. ✅ R24-C 收口（2026-10-13 00:3x）：F1/Q4 探针 —— **「按页身份」是 5 环链，`paths.form` 只是链首**
+
+**交付**：`reports/R24-C-q4-f1-probe.md`（305 行）+ **lead 补录** `reports/R24-C-appendix-probe-source.md`（**探针源码固化**，见 §23.5）
+**环境**：隔离副本 `/tmp/r24c-q4probe`（变体 B，5 文件）· `/tmp/r24c-baseline`（HEAD 对照）· 均 @ `b32821d`
+**状态**：⛔ **代码不进仓库**（探针产品）· ⛔ **不裁 Q4**
+
+### 23.1 问 1（成本）：数字与口径
+
+| 要素 | 口径 |
+|---|---|
+| **取样全集** | 全仓 **61** 份 `business.ir.yaml`（排除 `testdata/v2ir` 的 10 份 golden）✅ **lead 亲数 = 61，一致** |
+| **可渲染子集** | `--pipeline v2` 下 **rc=0 且有 `frontend/src/views/`** 的 **32** 份（29 份是负例夹具，本就失败；`level-2/crud-search` 亦失败但属**既有**） |
+| **是否含 v1 / conformance 输入** | 不含 v1；**含**全部 conformance 输入 |
+
+| 变体 | 组件总数 | form 组件 | 路由 path 集合 | 重复 import | 结论 |
+|---|---|---|---|---|---|
+| **A：只改 `paths.form`** | 190 → 190 | 94 → 94（**全部改名**，**内容逐字节相同**） | 32/32 **逐字节不变** | **94 处悬空 import** | 🔴 **纯破坏性**：不增组件、不改路由，只让 import 全部指向不存在的文件，而 `scc compile` **仍 rc=0** |
+| **B：五环一起改** | 190 → **284** | 94 → **188** | 32/32 **逐条不变** | **0** | ✅ 结构一致性（route 组件 ⊆ import 标识符 · import 标识符 == 文件名 · import 文件存在）= **0 错误 / 32 语料** |
+
+**conformance**：**单跑 · `presentation.x6` · 不带 `--level`**（直调二进制）⇒ **T0 = 77** —— 与基线一致（`presentation.x6` 校验 IR，不经路由渲染路径）。
+
+### 23.2 问 2（充分性）：**不足** —— 缺的是**整条 5 环链**（这是本批最有价值的产出）
+
+| # | 环 | 位置（**b32821d 行号**） | 不改的后果 |
+|---|---|---|---|
+| **1** | 表单上下文**按实体去重** + `/create` 守卫 | `context_frontend.go:437`（`!strings.Contains(p.Path,"/create")`）· `:440-443`（`formSeen[p.Entity]`） | 每实体**只建 1 个** form 上下文 ⇒ 第 2 个 form 页**永不渲染** |
+| **2** | 路由载体**不含 form 页 path** | `context_frontend.go:324`（`Kind != "list"` 跳过）· `:323-346`（`FrontRouteView` 只有 `HasCreate/HasEdit` 两个布尔） | **无法表达**「第 3 个 form 页」 |
+| **3** | 路由模板**字面量** | `templates/vue.v2/overlays/scc_routes.ts.jet:13-14`（`/create`）· `:16-17`（`/:id/edit`） | 任意 form 页 path 在模板层**不可表达**（R23-A 只加了 gate，**未**改成逐页枚举） |
+| **4** | **F1：组件命名按实体** | `templates/vue.v2/target.v2.yaml:66` · `vue-cap.v2:81` = `form: "src/views/{{ .Entity }}Form.vue"` | 同实体第 2 页**同槽** ⇒ 静默覆盖 |
+| **5** | **`.jet` import 名是独立硬编码** | `scc_routes.ts.jet:5` = `import {{ .Entity }}Form from '@/views/{{ .Entity }}Form.vue'` | 🔴 **组件文件名由 `paths.form` 决定、import 由 `.jet` 决定 ⇒ 两者不同源**（改一个必悬空）。✅ **lead 亲验成立** |
+
+🔴 **lead 补记的两条机制**（R24-C 发现，我已 `sed -n` 复核）：
+- `internal/render/v2/emit.go:31-36` 的 `Writer.Write` = `MkdirAll` + `os.WriteFile` ⇒ **同名静默覆盖，无存在性检查**。
+- `pipeline.go` 的 `emitOverlay`：非 `Once` overlay 走 `Write`（覆盖）；`Once` 走 `WriteOnce` 且 `_ = created`
+  ⇒ **「是否新写了文件」这个信号被算出来然后丢弃**。⇒ 护栏其实**近在手边**（信号已存在），只是没被消费。
+
+### 23.3 问 3（判别力）：旧做法**必须失败**，失败形态 = **静默缺失**
+
+合成语料（**直接构造 `tir2`**，用**真实 `templates/vue.v2`** 渲染）：实体 `Customer` = list + create + `/:id/edit` + **`/:id/addressEdit`**。
+
+| 做法 | 产物 |
+|---|---|
+| **HEAD（旧）** | views 只有 `CustomerForm.vue`（1 个）；路由只到 `/:id/edit` ⇒ **`/addressEdit` 在「路由 / 组件 / import」三环上同时消失，渲染无任何报错（测试 PASS）** |
+| **变体 B（新）** | 3 个 form 组件 + 3 条 form 路由 + 3 条 import，**一一对应，0 重复 import** |
+
+⚠️ **三种失败形态的统一命名**（agent 给出，lead 认同）：
+**重复 import（R22-A 的 naive 枚举）/ 组件静默覆盖（F1）/ 静默缺失（HEAD）** ——
+**三者都属「编译成功、功能缺失」，没有一种是报错的。**
+
+✅ **两种独立手段互证 `Mode` 不足以做页键**：本批合成语料里**两条 edit 页 `Mode` 同为 `edit`**（R22-A 用 v2ir golden 语料得到同一结论）⇒ **页身份的唯一可用键是 `Path`**。
+
+### 23.4 ⚠️ 与 R24-A 的**并发交互**（lead 必须登记，否则引用会错）
+
+R24-C 的基线是 **`b32821d`**，而 R24-A **并发改了 MAIN 的 `context_frontend.go`** ⇒ 引用时必须区分：
+
+| R24-C 记的环 1 | MAIN 现状（R24-A 之后） |
+|---|---|
+| `:437` 的 `/create` 守卫 | ✅ **已被 R24-A 删除**，改为 `formSource[p.Entity] != p` |
+| `:440-443` `formSeen[p.Entity]` 去重 | ⚠️ **仍在**（R24-A 有意保留「一实体一组件」）⇒ **环 1 的实质（每实体一个组件）在 MAIN 依然成立** |
+
+⇒ 结论：**R24-A 只闭合了环 1 的「edit-only 实体」分支，未闭合 5 环链**（本批 R24-C 测的 `paths.form` / 环 2/3/5 全部未动）。
+⚠️ **且 §23.1 的「12 + 2 个断言失败」口径是 `b32821d`**：R24-A 落地后有新增断言（`TestFrontendFormComponentsConvergeWithPages` 也编码了命名/去重）⇒ **若 Q4 落地，该数字须重测**。
+
+### 23.5 ✅ lead 独立复核 + 一处补录
+
+| 项 | 结果 |
+|---|---|
+| 全仓 `business.ir.yaml` = **61** | ✅ 亲数一致 |
+| `.jet:5` import 独立硬编码 | ✅ 亲验成立（见 §23.2 环 5） |
+| `.jet:13-17` 路由字面量 | ✅ 亲验成立 |
+| `emit.go` 静默覆盖 + `_ = created` | ✅ 亲验成立（见 §23.2 补记） |
+| **⛔ 报告未内嵌探针源码** | 🔴 **已补录**：`reports/R24-C-appendix-probe-source.md`（变体 B 的完整 diff + 合成测试源码 + 复现命令）。**理由**：Q4 的成本数字全靠该探针，而它只在 `/tmp` ⇒ 一旦回收即**不可复现**。（R24-B 已内嵌，R24-C 未内嵌 ⇒ 两批口径不一致，已补齐） |
+
+### 23.6 未解决项（agent 如实登记，lead 认同）
+
+1. **未定「PS 页与 crud 页同 `(entity,kind,path)` 并存」的裁决规则**（报错 / 覆盖 / 显式标记）—— 属 Q4，**未构造 PS 输入**（PS 进不了 PageCap）。
+2. **未设计「页 → (组件, import, 路由)」完整性闸门** —— 本批**只证缺陷、未装闸门**（按纪律：无闸门即不可宣称已覆盖）。
+3. **端到端仍缺「PS→PageCap/Page 生成器」** ⇒ 与 §19.7 一致：**真实流水线无法复现第 3 条 form 页**。
+4. **`Mode` 的全仓消费点未穷举**（本批只确认它不足以做页键）。
+5. **变体 B 会让断言失败（12+2，口径 `b32821d`），未改任何断言** —— 其更新属**实现批**。
+
+### 23.7 📌 由此得到**给 owner 的最终决策陈述**（替代 §20.4 的临时判断）
+
+| 问题 | 现在可以给出的**带证据**的陈述 |
+|---|---|
+| **Q4 的成本** | 「改 `paths.form`」不是一个改动，而是**一条 5 环链**。**只动链首是纯破坏性**（实测：94 处悬空 import、0 收益）。整链落地的代价已量化：**组件 94→188、views 190→284、路由 path 集合不变、0 重复 import**，外加 **12+2 个断言需更新** |
+| **Q1 的答案** | ✅ **`Path` 是页身份的唯一可用键**（两种独立手段互证）；`Mode` 只够做 create/edit 二值辅助 |
+| **§19.7 的顺序结论** | ✅ **加强且被证实**：先建生成器不够 —— 必须**同时**动 5 环，否则只会造出**「静默缺失」**这一类新的不报错错误（本批已实测该形态） |
+| **一个近在手边的护栏** | `WriteOnce` 已经把「是否新写文件」算出来了，却 `_ = created` 丢掉 ⇒ **重建「页 → (组件,import,路由)」完整性闸门的成本低于预期** |
+
+
+
