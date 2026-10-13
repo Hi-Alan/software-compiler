@@ -2896,9 +2896,122 @@ lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此�
 | **⚠️ 已知连带** | 语料从 `0.2` 升 `0.5` 可能影响其它判据；且 **`analytics.x6 = 109` 被本项目多处文档当作基线** ⇒ 若变动，须在报告显著位置写出**新基线**（lead 收口时会同步更新各处引用） |
 
 
+---
 
+## 40. N4 / N5 落地 + 本轮验证数字 + `T-E` 活性核实（2026-10-13）
 
+### 40.1 落地 owner 裁决 N4（`docs/rfcs/README.md`，提交 `cb5aaa0`）
 
+| 动作 | 内容 |
+|---|---|
+| 修状态行 | `RFC-0016` 行 `draft` → **`accepted`**（依据：`RFC-0016-endpoint-identity-key.md:5` 自述 `` `accepted`（owner 批准 2026-10-04）· 批次 1+2 已实施 ``） |
+| 补五行 | Index 在 `RFC-0017` 行之后、`RFC-0023` 行之前插入 `RFC-0018`–`RFC-0022` |
 
+五行状态**逐条取自各文件自身 `Status` 行**（§14：不转述、亲自读）：
 
+| RFC | 文件 `Status` 原文摘 | Index 写入 |
+|---|---|---|
+| RFC-0018 | `` `accepted`（owner 裁决 2026-10-05，裁决记录…） `` | `accepted` |
+| RFC-0019 | `` `accepted`（owner 裁决 2026-10-05…；once 通配最小扩展获认可） `` | `accepted` |
+| RFC-0020 | `` `accepted`（2026-10-09 owner 审阅通过：Q1–Q6 全部裁决…） `` | `accepted` |
+| RFC-0021 | `` `draft`（待 owner 审阅；本 RFC 只做设计…） `` | `draft` |
+| RFC-0022 | `` `proposed`（待 owner 审阅；本 RFC 只做落点裁决…） `` | `proposed` |
 
+⇒ Index 的列语义是**生命周期状态**，故只写裸状态词（与既有 RFC-0001–0015 行一致）；日期 / 批次等细节留在各 RFC 正文，
+⛔ **不复写到索引**（否则每份 RFC 有两个 drift 源）。
+
+### 40.2 落地 owner 裁决 N5（编号争用消歧脚注）
+
+Index 表下方加一段 blockquote，四条事实**逐条亲验**：
+
+| 事实 | 证据 |
+|---|---|
+| 该文件**存在** | `spec/03-rfc/0023-pipeline-arch-review.md`（13012 B，mtime 2026-10-05 02:53） |
+| **未归属** | 引入提交 `8287ce2`，提交标题含 `(unattributed)` |
+| 内容**与整合计划无关** | 该草稿自身头部：`> **范围**: c7ca4aa..HEAD 全部 29 次提交`，为 sc-mini 侧管线架构审查 |
+| 已有权威记为「无关草稿」 | `docs/planning/integrate-sc-mini/reports/workspace-closure-2026-10-08.md:63` 原文：「**spec/03-rfc/0023-pipeline-arch-review.md 为无关草稿**……与 integrate-sc-mini 计划无关联。」 |
+
+⚠️ **路径勘误（§14 纪律本轮命中一次）**：上一轮摘要把该文件记为
+`docs/planning/integrate-sc-mini/workspace-closure-2026-10-08.md`（**漏了 `reports/`**）⇒ 按该路径 `Read` / `Grep` 直接报 **ENOENT**。
+**若照抄摘要写脚注，就会往权威文档里写进一个不存在的路径。** 实测存在的路径是
+`docs/planning/integrate-sc-mini/reports/workspace-closure-2026-10-08.md`。
+⇒ 📌 对 §14 的加强：**「内部文档的行号也必须验」应扩为「内部文档的行号与路径都必须验」**，且**摘要/转述不算验证**。
+
+### 40.3 本轮验证数字（lead 亲跑）
+
+**取样口径与全集**（§16 硬要求）：
+
+| 口径 | 命令 | 结果 |
+|---|---|---|
+| 六扩展**聚合** | `conformance --extension {presentation,wire,reporting,service,analytics,actions}.x6` | **T0 216 / 0 skipped** · T1 3 / 0 · T2 13 / 0 |
+| 单跑 `presentation.x6` | `conformance --extension presentation.x6` | T0 **77** / 0 |
+| 单跑 `wire.x6` | 同上 | T0 **51** / 0 |
+| 单跑 `reporting.x6` | 同上 | T0 **79** / 0 |
+| 单跑 `service.x6` | 同上 | T0 **67** / 0 |
+| 单跑 `analytics.x6` | 同上 | T0 **109** / 0 |
+| 单跑 `actions.x6` | 同上 | ⏳ 本次运行**未采到**（后台任务当时仍在跑） |
+| 单跑 `targets.x6` | 同上 | ⏳ **未跑**（单跑 ~47min，memory §15：一次批一条判据） |
+
+**取样全集**：① 聚合口径 = 上列 **6 个** extension 的 manifest 条目（**不含** `targets.x6`）；
+② 单跑口径 = `conformance/extensions/` 下**逐个**扩展目录，本次覆盖 7 个中的 **5** 个。
+⇒ ⛔ **不得**把这 5 个数字读成「7 个扩展全绿」；`actions.x6` / `targets.x6` **状态未知**（memory §3.8：凡「N/M 通过」必须给未执行数）。
+
+⚠️ **与 memory §16 表格的差异未归因**：§16 记「聚合（重复 `--extension` 六扩展）= T0 **194** / T1 3 / T2 13」，
+本轮同口径得 **216**（T1/T2 不变，T0 **+22**）。**lead 未做单变量归因**（最可能的贡献者是 `d09de03` 迁入 analytics 24 条负例，
+但 +22 ≠ 该提交的 +21，**差 1 条，不得硬凑**）⇒ 本条**只登记观测值，不写归因结论**（§12：结论强度不得超过证据强度）。
+
+**二进制口径（重要）**：用的是 `/tmp/scc-regress/integrate-sc-mini-501/scc`（`regress.sh build` 产物），
+⛔ 非仓库根 `./scc`（陈旧二进制，memory §8）。
+⚠️ 该二进制 mtime = **05:46**，系 **`T-E` 在本轮运行途中重建**（`BIN_DIR` 按 `repo+uid` 共享，memory §8）。
+**这不污染结论**：重建时刻（05:46）工作树的 `internal/**` 与 `templates/**` 已全部提交于 `91b77f5` / `7cce721`（05:43），
+且 `T-E` 的禁改域明确含 `internal/**` + `templates/**`（**只读**）⇒ 该二进制与 HEAD 的 Go/模板面**等价**。
+⚠️ 但须记：**共享 `BIN_DIR` 下「跑测途中被他人重建」是 memory §15 已登记的已知代价，本轮实测命中一次。**
+
+### 40.4 `T-E` 活性核实（§7 四类文件系统事实）
+
+> §7 纪律：⛔ 不得以文档里的「在途 agent」列表为判据；✅ 必须逐项验文件系统事实。
+
+| 事实类别 | 观测 | 判定 |
+|---|---|---|
+| ① 工作目录 / 产物 | `/tmp/te-case`、`/tmp/te-s45`、`/tmp/te-scratch` 创建于 **05:47–05:48** | ✅ **在跑** |
+| ② 报告 mtime | `reports/` 最新仍是 `R29-TD1-target-vocab.md`（05:37），**无** `R30-*` / `T-E` 报告 | ⏳ 未收口 |
+| ③ 仓库改动 | `git status --short` **无** `conformance/extensions/analytics.x6/**` | ⏳ 未落盘 |
+| ④ 二进制 | `/tmp/scc-regress/…/scc` **05:46 被重建**（非本任务所为 ⇒ 只能来自 `T-E` 的 build） | ✅ 在跑（间接证据） |
+
+⇒ **结论：`T-E` 确已启动并在推进**（与 R25 首轮「三批零产物」不同）。
+⚠️ 但**尚不可**按「已交付」处理；收口仍须等 ②③ 出现。
+
+### 40.5 🔴 新发现 **N8**（**未经 owner 裁决，本批 ⛔ 未动手**）
+
+`docs/rfcs/` 下存在**两个同号「伴随文档」**，与 N5 的**对象不同**：
+
+| 文件 | 性质（**自述**，非 lead 推断） | 引入提交 |
+|---|---|---|
+| `RFC-0020-revision-ownership-ring.md` | 「RFC-0020 **修订提案**：ownership 的环归属 …… **本提案不改原文**，按项目惯例单独追加本文」 | `ac1eaad` |
+| `RFC-0021-decision-brief.md` | 「RFC-0021 **决策材料** …… **决策辅助**，不修改 RFC-0021 正文，不实现任何代码」 | `c3efce4` |
+
+- 二者**没有** `draft` / `review` / `accepted` 这类**生命周期** `Status` ⇒ 按 N4 的裁决口径（「状态取各文件自身 `Status`」）
+  **不应**在 Index 单列行。**本批已按此执行**（未加行），此点无需再裁。
+- 但读者在 `docs/rfcs/` 内会看到 **`RFC-0020` / `RFC-0021` 各出现两次** ⇒ 与 N5 属**同族问题、不同对象**：
+  N5 = **异目录、内容无关**的草稿；N8 = **同目录、同号、有意为之**的伴随文档。
+- ⇒ **待裁（N8）**：是否在 README 的 `## Authoring` 段补一句**惯例说明**
+  （伴随文档以「编号-用途后缀」命名 · ⛔ 不单列索引行 · ⛔ 不占用 RFC 序号）。
+  **lead 未擅自动手**——N5 的裁决对象是 `spec/03-rfc/0023-*`，⛔ **不得**据此把脚注扩张到新对象。
+
+### 40.6 提交序列（本轮）
+
+| 提交 | 内容 |
+|---|---|
+| **`fc34361`** | `docs(rfc): RFC-0023 落地 owner 二次裁决 —— §6.7 要求1 承载层改判 target 入参校验面 + Errata 之二（零回归证伪）+ U6` |
+| **`cb5aaa0`** | `docs(rfcs): 落地 owner 裁决 N4+N5 —— Index 补齐 RFC-0018..0022 五行、修 RFC-0016 状态行、加 0023 编号争用消歧脚注` |
+
+⇒ 提交后 `git status --short` **仅** `?? .workbuddy/skills/scc-lowcost-regress.zip`
+（skill 安装残留，§26 已定性；mtime **2026-10-09**，**非本轮产生**，不属任何 agent 清单
+⇒ 按 §17 定性为「**保留、不入库**」，且**本批 ⛔ 未把它加入索引**）。
+
+### 40.7 本批新增待验证项
+
+| # | 项 | 说明 |
+|---|---|---|
+| **N8** | 同号伴随文档的惯例说明 | 见 §40.5；**待 owner 裁决** |
+| **N9** | `actions.x6` / `targets.x6` 单跑数字**未知** | 见 §40.3；⛔ 不得视为通过。`targets.x6` 与 T-D1 的 target 词汇改动**直接相关**（`language.types` / `storage.column_types` / `action.cel_types`），属**应当补跑**的一条 |
