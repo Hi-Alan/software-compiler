@@ -167,19 +167,23 @@ func toMigTableCaseArms(t *testing.T) map[string]bool {
 
 // documentedStringFallbacks lists the schema column types that intentionally
 // have NO explicit `case` arm in toMigTable and instead rely on its
-// `default: mc.Type = "string"` arm.
+// `default` arm.
 //
-// The default arm is deliberate design, not an oversight: BIR field type
-// `principal` lowers to column type "string" (internal/pass/lower.go), and
-// several unrecognised types degrade to a text column on purpose. Because
-// those types are NOT in the schema enum, this guard is deliberately ONE-
-// DIRECTIONAL (schema ⊆ switch). Requiring the reverse direction would force
-// the removal of the default arm, i.e. over-constrain a working fallback.
+// The default arm is deliberate design, not an oversight: it carries the
+// column's declared type through (mc.Type = c.Type), so BIR field type
+// `principal` — lowered to column type "string" by internal/pass/lower.go —
+// and the string column itself both resolve to "string" as an identity, while
+// any type the switch does not name keeps its own name and is then rejected
+// by Preflight("columns", …) if the target ships no fragment for it (loud,
+// not silent). Because the non-cased types are NOT in the schema enum, this
+// guard is deliberately ONE-DIRECTIONAL (schema ⊆ switch). Requiring the
+// reverse direction would force every pass-through type into the schema enum,
+// i.e. over-constrain a working fallback.
 //
 // Every entry must carry the reason it is a designed fallback rather than a
 // forgotten arm — an undocumented value here is indistinguishable from drift.
 var documentedStringFallbacks = map[string]string{
-	"string": "identity: the default arm assigns mc.Type = \"string\", which is exactly the correct rendering for a string column, and the string.php.jet fragment is the one the default arm resolves",
+	"string": "identity: the default arm carries the declared type through (mc.Type = c.Type), and for a string column that is exactly \"string\", which is the correct rendering; the string.php.jet fragment is the one the default arm resolves",
 }
 
 // TestBackendSchemaColumnTypesHaveMigrationArm is the drift guard.

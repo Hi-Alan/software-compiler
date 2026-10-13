@@ -68,6 +68,8 @@ columns:
   boolean: columns/boolean.php.jet
   principal: columns/string.php.jet
   timestamp: columns/timestamp.php.jet
+  date: columns/date.php.jet
+  datetime: columns/datetime.php.jet
 
 # Form Request constraint fragments, keyed by tir2.Constraint.Kind.
 constraints:

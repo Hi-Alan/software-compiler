@@ -62,6 +62,12 @@ language:
     quantity: number
     address: Record<string, string>
     principal: string
+    # The temporal types (RFC-0023). A date crosses the wire as a string
+    # (R27c E3: PHP's json round-trip type for DATE/DATETIME is string), so
+    # the frontend reads it as one. date is the pure-date form, datetime the
+    # date-and-time form (RFC-0023 §11 D3).
+    date: string
+    datetime: string
 
 # The list request's envelope vocabulary: the query keys the client sends and
 # the caps it applies. The cap list page adds the page-number key the plain

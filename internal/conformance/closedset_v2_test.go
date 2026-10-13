@@ -196,6 +196,60 @@ func TestV2ValidationConstraintKindClosedSet(t *testing.T) {
 	}
 }
 
+// TestV2FieldTypeTemporalClosedSet registers the RFC-0023 temporal field-type
+// values (date | datetime). The base probe is a bare boolean field; each
+// value reshapes it into a temporal declaration, and the two must reach the
+// .v2 IR artifacts as *distinct* products — a `date` that rendered as a
+// `datetime` (or vice versa) would make the two declared types
+// indistinguishable, which is exactly the inert-value failure this mechanism
+// exists to catch.
+//
+// The probe injects on `Item.probe`, which the crud pattern makes reachable
+// through an action. That is deliberate: RFC-0023 §7's own errata records
+// that a probe which dodged the action surface would pass while the gate it
+// claims to test stayed dead. Reaching the action face is what makes the
+// target-side `action.cel_types` coverage load-bearing here.
+//
+// The base version is raised to 0.5 because RFC-0023 §6.6 gates a temporal
+// declaration on Business IR version >= 0.5 (a 0.4 base is rejected by the
+// BIR validator, PROC-001, before lowering).
+func TestV2FieldTypeTemporalClosedSet(t *testing.T) {
+	base := writeV2Sample(t, strings.Replace(v2ConstraintKindSample, `version: "0.2"`, `version: "0.5"`, 1))
+
+	err := conformance.CheckV2ClosedSetCoverage(base, "../../templates", conformance.ClosedSet{
+		Name:   "v2.field_type.temporal",
+		Values: []any{"date", "datetime"},
+		Inject: func(value any) ([]conformance.Patch, error) {
+			return probePatches(map[string]any{"type": value}), nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("v2 field-type temporal closed set rejected: %v", err)
+	}
+}
+
+// TestV2FieldTypeTemporalRejectsOutOfSetValue is the negative half: a
+// temporal-looking value outside the BIR field-type closed set must be
+// rejected by the BIR validator before lowering, never accepted into the v2
+// artifacts.
+func TestV2FieldTypeTemporalRejectsOutOfSetValue(t *testing.T) {
+	base := writeV2Sample(t, strings.Replace(v2ConstraintKindSample, `version: "0.2"`, `version: "0.5"`, 1))
+
+	err := conformance.CheckV2ClosedSetCoverage(base, "../../templates", conformance.ClosedSet{
+		Name:   "v2.field_type.temporal",
+		Values: []any{"date", "timestamptz"},
+		Inject: func(value any) ([]conformance.Patch, error) {
+			return probePatches(map[string]any{"type": value}), nil
+		},
+	})
+	if err == nil {
+		t.Fatal("an out-of-set field type was accepted into the v2 artifacts")
+	}
+	if !strings.Contains(err.Error(), "value timestamptz") {
+		t.Errorf("error %q does not identify the failing value", err.Error())
+	}
+}
+
 // TestV2RelationStrengthClosedSet registers the RFC-0005 ownership strength
 // closed set (S3a-2). The base probe is a plain boolean, so each value
 // constructs the reference edge that carries it — lookup is the normalized

@@ -144,10 +144,13 @@ type ActionDesc struct {
 	// rather than a wrong artifact.
 	ModelClass string `yaml:"model_class"`
 	// CelTypes maps a declared IR type to the scalar the gate coerces a CEL
-	// variable of that type to. Validated at load time against
-	// Language.Types in both directions (see LoadTarget): a declared type
-	// with no coercion spelling would reach the expression untyped, and a
-	// spelling no declared type reaches would change no product.
+	// variable of that type to. LoadTarget checks one direction: a coercion
+	// spelling no declared type reaches would change no product, so it fails
+	// the load. The other direction — a declared type with no coercion — is a
+	// use-time failure instead (CelScalar), because requiring a coercion for
+	// every declared type at load would make a target that renders no action
+	// gate (every frontend target) declare backend vocabulary it can never
+	// consume.
 	CelTypes map[string]string `yaml:"cel_types"`
 }
 

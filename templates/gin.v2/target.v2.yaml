@@ -54,6 +54,12 @@ language:
     boolean: bool
     principal: string
     timestamp: string
+    # The temporal types (RFC-0023). Go reads both back as a string: the
+    # SQLite column is TEXT and the target's own timestamp arm is `string`
+    # for the same reason. date is the pure-date form, datetime the
+    # date-and-time form (RFC-0023 §11 D3).
+    date: string
+    datetime: string
     decimal: int64
     money: int64
     quantity: int64
@@ -79,6 +85,13 @@ storage:
     boolean: INTEGER
     principal: TEXT
     timestamp: TEXT
+    # SQLite has no date/time storage class of its own; RFC-0023 §11 D4 rules
+    # both temporal types to TEXT (the same stamp layout the timestamp above
+    # uses). R27c measured that TEXT's lexicographic order is a chronological
+    # one only under the RFC-0023 §6.7 conditions (canonical layout + half-open
+    # interval comparisons), which is why those two rules exist.
+    date: TEXT
+    datetime: TEXT
     decimal: INTEGER
     money: INTEGER
     quantity: INTEGER
@@ -189,6 +202,13 @@ action:
     boolean: bool
     principal: string
     timestamp: string
+    # The temporal types coerce as string, exactly as the timestamp above
+    # does: this table answers "what does an expression compare this variable
+    # as", and a date/datetime is compared by its string spelling
+    # (RFC-0023 §6.7 — the canonical layout makes lexicographic order
+    # chronological).
+    date: string
+    datetime: string
     decimal: int64
     money: int64
     quantity: int64

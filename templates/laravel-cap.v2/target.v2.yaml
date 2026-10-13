@@ -54,6 +54,11 @@ language:
     boolean: bool
     principal: string
     timestamp: datetime
+    # The temporal types (RFC-0023), read back through Eloquent's own date
+    # casts — the same family the timestamp above already names. date is the
+    # pure-date form, datetime the date-and-time form (RFC-0023 §11 D3).
+    date: date
+    datetime: datetime
     decimal: string
     money: string
     quantity: string
@@ -69,6 +74,12 @@ storage:
     boolean: tinyint(1)
     principal: varchar(255)
     timestamp: timestamp
+    # MySQL's native temporal column types (RFC-0023 §11 D4): DATE and
+    # DATETIME. R27c measured both — a DATE column silently truncates a
+    # stored time-of-day (Note 1292, the row still inserts, strict mode does
+    # not upgrade it) and DATETIME has no 2038 ceiling of its own.
+    date: DATE
+    datetime: DATETIME
     decimal: decimal(19)
     bigint: bigint
 
@@ -155,8 +166,12 @@ numeric:
 # They disagree here on purpose (a reference casts to int and a timestamp to
 # datetime, while the CEL runtime coerces both to string), and a cast name the
 # CEL runtime cannot apply would silently turn a typed comparison into a string
-# one. LoadTarget rejects a cel_types table that does not declare exactly the
-# declared types `language.types` spells, in both directions.
+# one. LoadTarget checks one direction only: a cel_types key `language.types`
+# does not spell fails the load, because a coercion no declared type reaches
+# would change no product. The other direction — a declared type with no
+# coercion — is a use-time failure (CelScalar), not a load-time one: requiring
+# a coercion for every declared type at load would make a target that renders
+# no action gate declare vocabulary it can never consume.
 action:
   model_class: "App\\Models\\{entity}"
   cel_types:
@@ -168,6 +183,14 @@ action:
     boolean: bool
     principal: string
     timestamp: string
+    # The temporal types coerce as string, exactly as the timestamp above
+    # does. This is the only coercion the CEL runtime can apply to a temporal
+    # value: its match arms are int|bool|string (CelEvaluator::coerceVars), so
+    # naming a `date`/`datetime` cast here would fall through to the
+    # no-coercion default and silently turn a typed comparison into a string
+    # one — the failure this table exists to prevent.
+    date: string
+    datetime: string
     decimal: string
     money: string
     quantity: string

@@ -348,7 +348,19 @@ func buildTable(e bir.Entity, enr *Enrichment, searchField string, unitTables bi
 			col.RefColumn = "id"
 			col.OnDelete = edgeOnDelete(f.Strength, f.OnDelete)
 		default:
-			col.Type = "string"
+			// Carry the declared field type through instead of fabricating a
+			// `string` column. A type reaching this arm is one this lowering
+			// has no storage mapping for, and calling it a string column is
+			// the silent degradation RFC-0023's temporal types exposed: a
+			// declared `date` / `datetime` (BIR 0.5) used to lower to a text
+			// column with no error anywhere. The physical spelling is the
+			// target vocabulary's decision (templates/<target>/overlays/
+			// columns/<type>.jet), not the compiler's, so the portable IR
+			// carries the declared name and an unmapped one fails at the
+			// render boundary (toMigTable + Preflight) rather than quietly
+			// becoming text. This mirrors buildResource, which already passes
+			// f.Type through verbatim.
+			col.Type = f.Type
 		}
 		t.Columns = append(t.Columns, col)
 	}
@@ -625,6 +637,16 @@ func fieldConstraints(f bir.Field, enr *Enrichment, entityName string) []tir.Con
 		out = append(out, tir.Constraint{Kind: "integer"})
 	case "boolean":
 		// boolean stored as integer 0/1; no extra constraint beyond required.
+	case "date", "datetime":
+		// RFC-0023 temporal types. The structured predicate set (D1) has no
+		// temporal member, so neither emits a type-specific constraint — the
+		// same accepted-but-inert posture `boolean` above takes. What must not
+		// happen is the default arm below: a declared `date` used to fall
+		// through and be asserted a `string` (max 255) predicate, which is a
+		// type claim this pass has no authority to make — the type fact rides
+		// the field itself (tir.ResourceField.Type / tir2.Field.Type). A
+		// temporal predicate, if one is ever wanted, is the target vocabulary
+		// (and the D1 closed set)'s decision, not the compiler's.
 	case "reference":
 		out = append(out,
 			tir.Constraint{Kind: "integer"},
@@ -633,6 +655,10 @@ func fieldConstraints(f bir.Field, enr *Enrichment, entityName string) []tir.Con
 	case "principal":
 		out = append(out, tir.Constraint{Kind: "string", Max: 191})
 	default:
+		// Defensive arm: the BIR field-type closed set is gated upstream
+		// (validateFieldTypeParams), and every member is either cased above or
+		// handled by the composite/principal skips in buildValidation, so no
+		// validated input reaches here. It is not the live temporal path.
 		out = append(out, tir.Constraint{Kind: "string", Max: 255})
 	}
 	return out

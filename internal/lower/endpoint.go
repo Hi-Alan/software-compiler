@@ -308,12 +308,24 @@ func (l *lowering) fieldConstraints(ec *capir.EntityCapabilities, in *capir.Enti
 		out = append(out, tir2.Constraint{Kind: "integer"})
 	case "boolean":
 		// boolean stored as integer 0/1; no extra constraint beyond required.
+	case "date", "datetime":
+		// RFC-0023 temporal types. The structured predicate set (D1) has no
+		// temporal member, so neither emits a type-specific constraint — the
+		// same accepted-but-inert posture `boolean` above takes. The default
+		// arm below must not be used for them: it would assert a `string`
+		// (max 255) predicate, a type claim this lowering has no authority to
+		// make — the type fact rides the field itself (tir2.Field.Type), and a
+		// temporal predicate is the target vocabulary + D1 closed set's call.
 	case "reference":
 		out = append(out,
 			tir2.Constraint{Kind: "integer"},
 			tir2.Constraint{Kind: "exists", Table: naming.TableName(f.Reference.Target), Column: "id"},
 		)
 	default:
+		// Defensive arm: the BIR field-type closed set is gated upstream
+		// (validateFieldTypeParams), and every member is either cased above or
+		// handled by the composite/principal skips in validation, so no
+		// validated input reaches here. It is not the live temporal path.
 		out = append(out, tir2.Constraint{Kind: "string", Max: 255})
 	}
 	return out

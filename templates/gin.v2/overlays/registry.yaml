@@ -60,6 +60,12 @@ columns:
   boolean: columns/boolean.jet
   principal: columns/string.jet
   timestamp: columns/timestamp.jet
+  # The temporal types (RFC-0023) share the timestamp's TEXT spelling: SQLite
+  # has no date/time storage class of its own, so RFC-0023 §11 D4 rules both
+  # to TEXT. Each keeps its own fragment file, like timestamp above, so the
+  # §6.7 storage-format discipline stays attached to the temporal arm.
+  date: columns/date.jet
+  datetime: columns/datetime.jet
 
 # Validation rule fragments, keyed by tir2.Constraint.Kind. Each renders a
 # `scc.Checks(...)` group the generated rule table collects.

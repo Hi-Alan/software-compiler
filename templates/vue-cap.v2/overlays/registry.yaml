@@ -42,6 +42,8 @@ widgets:
   quantity: fields/quantity/form_item.vue.jet
   address: fields/address/form_item.vue.jet
   principal: fields/string/form_item.vue.jet
+  date: fields/date/form_item.vue.jet
+  datetime: fields/datetime/form_item.vue.jet
 
 field_init:
   string: fields/string/init.vue.jet
@@ -54,6 +56,8 @@ field_init:
   quantity: fields/quantity/init.vue.jet
   address: fields/address/init.vue.jet
   principal: fields/string/init.vue.jet
+  date: fields/date/init.vue.jet
+  datetime: fields/datetime/init.vue.jet
 
 field_setup:
   string: fields/string/setup.vue.jet
@@ -66,6 +70,8 @@ field_setup:
   quantity: fields/quantity/setup.vue.jet
   address: fields/address/setup.vue.jet
   principal: fields/string/setup.vue.jet
+  date: fields/date/setup.vue.jet
+  datetime: fields/datetime/setup.vue.jet
 
 field_mount:
   string: fields/string/mount.vue.jet
@@ -78,6 +84,8 @@ field_mount:
   quantity: fields/quantity/mount.vue.jet
   address: fields/address/mount.vue.jet
   principal: fields/string/mount.vue.jet
+  date: fields/date/mount.vue.jet
+  datetime: fields/datetime/mount.vue.jet
 
 # The IR's abstract menu icon keys, spelled by this target.
 icons:

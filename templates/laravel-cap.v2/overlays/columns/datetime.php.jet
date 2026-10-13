@@ -1,0 +1,1 @@
+            $table->dateTime('{{ .Name }}'){{ if .Nullable }}->nullable(){{ end }};

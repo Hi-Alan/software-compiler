@@ -367,7 +367,17 @@ func toMigTable(t tir.Table) migTable {
 			// TestBackendSchemaColumnTypesHaveMigrationArm.
 			mc.Type = "boolean"
 		default:
-			mc.Type = "string"
+			// Carry the column's declared type through instead of fabricating
+			// a `string` column. The default arm is hit by "string" itself
+			// (identity: mc.Type = "string" either way) and by any type the
+			// switch does not name — most recently the RFC-0023 temporal types
+			// `date` / `datetime`, which a blind default would have rendered
+			// as a text column with no error anywhere. Keeping the declared
+			// name makes an unmapped type fail loudly instead: Preflight
+			// ("columns", …) rejects a type with no columns/<type> fragment
+			// (crud_backend.go), so a target that has not declared the type
+			// stops the build rather than silently degrading the column.
+			mc.Type = c.Type
 		}
 		out.Columns = append(out.Columns, mc)
 	}
