@@ -2235,3 +2235,44 @@ owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨�
 | **N2** | **是否为 BIR 引入 temporal 类型（date/datetime）** | `internal/bir/validate.go:14-27` 无该类型；语料自注 `analysis.yaml:7-9`；连带 `pattern/reporting.go:115` 的 `temporalFieldTypes` 分支不可达；sc-mini 的 compare/link/duration/bucket **大多锚在日期字段上** | 「分析轨能力对齐」的**总前置**；不裁则 `per`/`link_days`/`compare`/`duration`/bucket 维度**全部不可达**（§27.4 #10/#11 无从验证） |
 
 ⚠️ 另一条独立缺陷（登记，属 S7a-2 欠账）：**PRES-064/PRES-065 是 `StatusActive`，语言也接受 `per`/`link`，但 lowering 直接 `return error`** ⇒ 使用者声明后拿到的是**内部错误**而非可读诊断。与「零消费」同族（声明可用、实际不可用）。
+
+
+## 29. r26-shape 收口（2026-10-13 03:2x）：形态 1–8 全落地，**lead 逐项复现**
+
+提交 **`55978a7`**（5 文件 +858/−71）：`internal/analytics/sqlgen.go`(+164/−24) · **新增 `internal/analytics/window.go`**(133) · `sqlgen_test.go`(+101/−12) · `expected/analytics.json`(+102/−35) · 报告 358 行。
+
+### 29.1 lead 亲验（非转述）
+
+| 复现项 | agent 自报 | lead 实测 | 手段 |
+|---|---|---|---|
+| 形态 8/8 | 全落地 | ✅ `role` = **dim×3 / measure×6**；param 键 `layout`10+`bound`10；`rows`3 条；`order` 为数组；`file`+`files` 并存；`date_column`×5；列级 `label`×9 | python 直接读产出 golden |
+| 跨轨依赖 | 「不 import lower」 | ✅ `go list -deps ./internal/analytics \| grep -c internal/lower` = **0** | 亲自跑 |
+| 编译/测试 | 未明报 | ✅ `go build ./...` rc=0；`go test ./internal/analytics/...` ok | 亲自跑 |
+| conformance | T0 **109** | ✅ 单跑 `analytics.x6` = **T0 109 passed, 0 skipped**；**裸聚合 50**（与既有基线一致 ⇒ 未污染其它口径） | 直调自建二进制、不带 `--level` |
+| schema error | 73 → **19** | ✅ **19**（自建 jsonschema 校验器复算：`additionalProperties` 13 + 3 个值参数各缺 2 个 `required`） | 亲自跑 |
+| 闸门活性 | 6 次注入变红 | ✅ 抽查最强的一条：把 golden 首个 `role:"dim"` 塞成 `"GARBAGE"` ⇒ `CONF-001 … first difference at analytics.json:25 / golden: "GARBAGE" / generated: "dim"`；复原后 **109 绿** | 亲自注入 + 复原 |
+
+### 29.2 agent 自查出的一处**恒真断言**（值得单列）
+
+其自报：注入 C1（`file` 路径）**首轮未变红**，根因是该断言用**被测函数自己**算期望值（`q.File != ManifestFileName(q.ID)`）⇒ **同义反复**；改为字面量期望后正常变红。
+⇒ 与既有纪律同源（**断言不得用被测物自证**），本轮新增一例，已在该批内修复。
+
+### 29.3 如实登记的遗留（**均超形态层，本批未做**）
+
+| # | 项 | 性质 |
+|---|---|---|
+| 1 | 19 条 schema error 里 **9 条**根因是「**本仓 params 混装窗口参数与值参数**」——契约只建模窗口 param（`name/kind/layout/bound`），值参数（`value`）无位可放 | 🔴 **结构性差异**：拆开 = 改 SQL 绑定契约 ⇒ **另立 N3 待裁**（见 §29.4） |
+| 2 | `period: all` 本仓仍发 `from`/`to`（空 bound），sc-mini **不发** | 本仓语料无 `all` ⇒ 未修；属形态层边界 |
+| 3 | `file = "sql/<id>.sql"` 是**名义路径**：本仓实际产出双方言 `sql/<id>.<dialect>.sql`，真实宿主须配合 `files`(map) 选方言 | 语义边界，须在消费侧说明 |
+| 4 | 列级 `bucket` 已实现但 **golden 里不出现**（语料无 bucket 维度，因 BIR 无 temporal，见 §28.2）⇒ 「实现但**未被语料行使**」 | ⚠️ 不得记为「已保护」 |
+| 5 | `actions.x6` 扩展单跑在本机反复 SIGTERM（日志 size 固定 249B）⇒ **环境未能执行**；已核实其不依赖 `internal/analytics` | 环境限制 |
+
+### 29.4 📌 新增待裁项 N3
+
+| # | 决策项 | 证据 | 影响 |
+|---|---|---|---|
+| **N3** | **是否拆分本仓 params 的「窗口参数」与「值参数」**（契约只建模前者） | `expected/analytics.json` 19 条 schema error 中 9 条源于此；本仓 `SQLParam{Name,Kind,Window,Value}` 共用一个数组 | 拆开 = 改 **SQL 绑定契约**（`:from`/`:to` 与 `:pN` 的声明方式），动到 `internal/analytics/sqlgen.go` 的绑定与消费侧寻址 ⇒ owner 级 |
+
+### 29.5 下一步
+
+**`r26-e2e` 已派发**：端到端闸门 = `本仓编译语料 → 新形态 analytics.json + 结果行 → cmd/agui-emit → NDJSON` ⇒ 用 **sc-mini 自己的 stub 断言**（`agui_stub.sh:91` / `:110-117` / `:127`）验收；须含 ① **常驻自证**（测试内变异 `role`/`bound` ⇒ 检查器必报错）② 历史证据（`a626d7e` 的改造前 manifest 喂同一断言 ⇒ 变红）；并须保持 emitter 逐字节与 `go list -deps` 纯度 0。
