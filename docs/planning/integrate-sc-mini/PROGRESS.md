@@ -133,7 +133,7 @@
 | 4 | **`ps:*` 七条 pending 一条未删**（`lower.go:227-235`） | 🟡 **不阻塞**，是显式登记的缺口 | 中 | §30.2 / §44.7 / §46.7 |
 | 5 | ~~`handler.go.jet` 的 `.Endpoint.Guards` / `.Name` 是否仍失效~~ | ✅ **已闭合（lead 补）**：`:259` 现读 `{{ .Kind }}`，由 `35c8a1f` 修复 ⇒ **不再是待裁决项** | — |
 | 6 | **`entities.go:271-275` 的「one set, two names」不变量是否过期** | 🔴 代码语义决策（随输入形态而变，非恒真）。⛔ **依赖 #1 裁决**，不要先改 | 高（但须等 #1） | §51.3 |
-| 7 | **`main.go:244` help 文本漂移**（写 `v1 (default…)`，实为 v2） | ⚠️ 一行改，但误导每个读 help 的人 | 低 | §47.3 / §47.6#3 |
+| 7 | ~~**`main.go:244` help 文本漂移**（写 `v1 (default…)`，实为 v2）~~ | ✅ **已闭合（R23-B 核实：幽灵项）**：`:244` 现文已是 `v2 (default; …) or v1`，与 `:33` 一致；**已在 R18 批改掉**（`reports/R18-v2-ps-gate.md:86-95`）⇒ 见 §19.5 | — | §47.3 / §47.6#3 |
 | 8 | 🔴 **`crm-gin` 的 T2 空洞**（旧 §4 裁决点 5） | ✅ **已决定维持 GAP-008 登记不阻断**，但**闸门结构上看不见它**：`conformance/targets.yaml:40-47` 声明 `required: true` 却 `scenarios: false` ⇒ gin's T2 **一个场景都没跑**，且 `internal/conformance/targetlayer.go:180` 的 `if entry.Scenarios` 使它**连 skipped 都不记**。⚠️ **阻塞 gin T2 真实执行的前置是 §2.1 的 `reset` inode 缺陷** | 中 | 旧 §4 #5（`gap.md:554` 引作「§16.3 发现的第五个裁决点」） |
 | 9 | **`Z01–Z13` 保持 pending + 探针锁定** | ✅ **维持 pending，不因切换扩大范围**。探针已锁：`internal/compile/capabilities_probe_test.go` 的 `wantProbePending` 断言 pending **精确 15 项**（本轮已复核在位）。`pattern:*` 类属 S5b/S6a 承接的新增能力 | 低（已闭合，防回退） | 旧 §4 #4（`PROGRESS-ARCHIVE-R1-R5.md` §4 表） |
 | 10 | **S3d 切换本体的其余 3 个旧裁决点已实质闭合** | ✅ **无需裁决**，保留供追溯：① v1 能力缺口（RC-02/RB-02/SR-01/SR-02 四项回归分别由 `92fce5c`/`b18c741`/`6402737`/`8c49c72` 闭合，GAP-006 全闭合，双轨 acceptance `8 通过 0 失败 0 skipped` EXIT=0）；② ownership merge 丢字段（`0511476` + `4168f76`，`merge.go:216-243` 在 `OwnershipField != ""` 块内携带两字段并对冲突 fail-closed，6 份 v2 golden + 2 份 CapIR golden 已 regen 且逐行归因零漂移）；③ KERN-015/016 号位 drift 已归零（`43e1ed7`/`64cefab`，BIR-013 改「暂不迁移」因 `bir.Entity` 无 `role` 字段、BIR-021 改指既有 `KERN-003`，**零新注册码**）。⚠️ ② 的修复过程中 **lead 给的判据 6 前提是错的**（漏了 level-2 与 examples 两个样例），由 agent 实测推翻 | 低（已闭合） | 旧 §4 #1–#3 |
@@ -439,8 +439,8 @@ R18 接上 PS 校验诊断后，**两个边界都验了**（这是「门控不�
 | 2 | **「一视图两页」的真修法**（方案丙/丁） | 🔴 依赖 #1 | §52.5 |
 | 3 | `entities.go:271-275` 的「one set, two names」不变量是否过期 | 🔴 **依赖 #1**，⛔ 不要先改 | §51.3 |
 | 4 | `ps:*` 七条 pending 一条未删（`lower.go:227-235`） | 🟡 显式登记的缺口，不阻塞 | §30.2 |
-| 5 | `main.go:244` help 文本漂移（说 v1 默认，实为 v2） | ⚠️ 一行改 | §47.3 / §47.6#3 |
-| 6 | `docs/patterns/i18n.md:43` 悬空链接 → 应指 `RFC-0007 §11.6` | ⚠️ 一行改，改法已由 RFC 指定 | §2.1 |
+| 5 | ~~`main.go:244` help 文本漂移（说 v1 默认，实为 v2）~~ | ✅ **幽灵项**（R23-B 核实，`lead` 亲验）⇒ **关闭**，见 §19.5 | — |
+| 6 | ~~`docs/patterns/i18n.md:43` 悬空链接 → 应指 `RFC-0007 §11.6`~~ | ✅ **已修**（R23-B，单行改动，`lead` 亲验 `git diff`）⇒ **关闭**，见 §19.5 | — |
 | 7 | `runner.go:956-963` 过期注释 | ✅ **已在 R19 修掉**（`e517f7c`）⇒ **本项关闭** | §49.5#1 |
 | 8 | `projection.go:58-60` 的 `GetKeys ≡ ListKeys` 注释 | ⚠️ **R19 已改写**（按 §5.6 的收窄表述）⇒ 关闭 | §44.7#3 |
 
@@ -1335,3 +1335,214 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 ⚠️⇒ **本项目纪律 §6（「否定性结论要两段复审」）的延伸**：
 **对外文档的每个 `文件:行号` 都要亲自 `sed -n` 验一次**——
 文档会被**没读过代码的人**当权威，错的行号会直接摧毁可信度。
+
+---
+
+## 18. 🔄 R22 派发（2026-10-12 23:4x）：三个批次并行 + 四问评审已落盘
+
+**基线**：`fc9c384`（工作区另有一处 `.workbuddy/memory/MEMORY.md` 精简，未提交）。
+**在途 agent**：`r22-probe` · `r22-s7a2b` · `r22-s6c`（**3 个，已达本项目实测的并行上限**）。
+
+### 18.1 ✅ OPEN-QUESTIONS 四问评审已交付（**零代码**）
+
+> **报告**：`reports/R22-open-questions-review.md`（**新会话读它，不要读本文档推演**）
+
+| 问题 | 结论一句话 | 性质 |
+|---|---|---|
+| **Q1** | ⚠️ **A 与 B 都不选** —— `Mode` 只有 `create\|edit` 两值，**两个 edit 页它区分不了** ⇒ 改读 `Mode` 仍然丢页。正解：**页面身份改为 `Path`**（一页一组件），`Mode` 退化为「是否预填读」 | **选项集缺失** |
+| **Q2** | 选 **B（必填 + 枚举哨兵）**；否决 A 的硬理由是**架构方向错**（推导默认 api 名须复刻 `resourcePath()`，而它在 `pattern` 包、PS 在 `prespec` 包 ⇒ PS 层拿不到 target 命名约定） | 可裁 |
+| **Q3** | 🔴 **伪二选一** —— 当前 DP 读契约是 **per-entity**（`entities.go:65-68` 唯一键是 `Entity`），**无 per-api 维度**。须先回答「**专用 api 专在哪里**」：不同字段集 ⇒ DP 缺维度（新问题）；只是不同 Base ⇒ **不属于 DP** | **需 owner 产品语义** |
+| **Q4** | ✅ **规则已在代码里**：`merge.go:108-124` 按 **`Path`** 去重 · 不同形报 `PAT-CONFLICT-001` · 同形容字段。⛔ **不要新造校验** | 零新代码 |
+
+**引用核实**：OPEN-QUESTIONS.md 的 7 处 `文件:行号` **逐条准确，未发现错误**
+（与 §6 记录的「lead 被推翻 4 次」不同，本次是支持性结论）。
+
+### 18.2 🆕 新发现的风险 R5–R7（OPEN-QUESTIONS §3 的 R1–R4 之外）
+
+| # | 风险 | 依据 | 状态 |
+|---|---|---|---|
+| **R5** | 🔴 选 Q3-A 时 `baseByEntity` **静默覆盖**：`merge.go:83` 的 API 去重键是 **`Name`**（不是 Entity）⇒ 同实体不同名的第二个 `APICap` **被 merger 接受**，再被 `wire.go:239` `baseByEntity[api.Entity] = api.Base` 覆盖（消费点 `wire.go:463`） | `wire.go:236/239` + `merge.go:83` | ⚠️ **静态阅读，未实测**（按纪律只能作「可能/倾向」） |
+| **R6** | 路由模板有**两份逐字节相同**的副本（`vue.v2` + `vue-cap.v2`）⇒ 一旦有意分叉，传递覆盖失效（与记忆 §10 的 `action_controller.php.jet` 同构） | B1 §D2.5 | 事实 |
+| **R7** | `Q1/Q4` 都依赖 `.Routes` 从「list 专属」改为「逐页枚举」，而该改动的渲染 diff **仍未做探针** | B1 §D6.2 自认「最大风险点，无实测」 | 🔄 **R22-A 正在测** |
+
+### 18.3 📋 R22 三个批次（**都在飞，未提交，由 lead 统一提交**）
+
+| 批次 | 任务 | 交付物 | 文件域 |
+|---|---|---|---|
+| **R22-A** `r22-probe` | 「页面枚举化」渲染回归**探针** —— 在**隔离 worktree `/tmp/r22-probe`** 里改 `context_frontend.go:406-421`（组件去重→按 path）+ `:314-323`（路由载体）+ 两份 `scc_routes.ts.jet`（逐页枚举），实测既有产物真实 diff | `reports/R22-page-enumeration-probe.md` | 隔离副本，**代码不进仓库** |
+| **R22-B** `r22-s7a2b` | **S7a-2b 切片 1**：`catalog.json` 投影（来源=业务可查询字段+主体授权，⛔ 不从 ReadShape 截取；闭集与 S4 reporting 共用不复制） | `reports/R22-s7a2b-catalog.md` | `internal/analytics*`、`cmd/scc` |
+| **R22-C** `r22-s6c` | **S6c**：Scopes / ViaChain / 序关系 的 RFC（**纯文档零代码**，三类标注：已有明文 / 需新定义 / 需 owner 裁） | `docs/rfcs/RFC-00NN` + `reports/R22-s6c.md` |
+
+#### 18.3.1 ✅ R22-C 已交付（2026-10-12 23:5x，**lead 已核实产出存在**）
+
+| 项 | 内容 |
+|---|---|
+| 产出 | `docs/rfcs/RFC-0022-remaining-bir-concepts.md`（**460 行**，Status=proposed）· `reports/R22-s6c.md`（88 行） |
+| 编号 | ✅ **正确**：`docs/rfcs/` 现有最大为 **0021**（且 0020/0021 各有两个文件）⇒ 取 0022，未冲突 |
+| 一行结论 | 三个概念**都不进 BIR 原语**：Scopes 行集落 search 编译期 `slices`、时间窗归 `reporting.ranges`；ViaChain 落 `reporting.dimensions[].via`（结构化引用非 CEL，深度 ≤4 仅 many-to-one）；序关系**建议**落 CEL constraint |
+| 三类标注 | ✅ 已有明文 **14** · 🆕 需本 RFC 新定义 **8** · ⏳ 需 owner 裁 **3**（RFC §6 有汇总表） |
+| ⏳ 待裁（RFC 侧） | ① `search.slices` 与运行时 `saved_views` 是替换还是并存（RFC-0020 §8 措辞 vs `search.yaml:97-163` 冲突）② 序关系 CEL 是否需扩类型环境（现仅 `bool\|int\|string`，date 落 string 比较，**字典序正确性未实测**）③ 未接 CEL runtime 的 target 上求值路径是否须显式声明（**GAP-006 同型**）④ CEL vs 闭集 consequent 的确认 |
+| ⚠️ agent 对任务书的事实纠正 | 称「ViaChain 在 dimension/filter/display 中被引用」**不成立**：声称唯一消费点是 `sc-mini/internal/analytics/types.go:163` 的 `Dimension.Via`，filter 无 via 位。⇒ **本项 lead 尚未复核**，⛔ 不得当既成事实引用（agent 自述「不改变裁决」） |
+| ⚠️ 另一纠正 | 「父项目 BIR 83 行」指**父项目原状**（`/Users/edo/Projects/software-compiler/internal/bir/types.go`=83 行）；**本 worktree 的 `internal/bir/types.go`=289 行**（已含 RFC-0017/0019/0020/0021 集成）⇒ 引用须区分两种状态 | `docs/rfcs`、`docs/planning` |
+
+⚠️ **R22-A 的关键技术约束（lead 已实测，勿丢）**：`regress.sh` 的 `REPO_ROOT` 是**从脚本自身位置
+向上找 `go.mod`**（不看 cwd），且 `BIN_DIR = /tmp/scc-regress/$(basename $REPO_ROOT)-$(id -u)`
+（`:77`）。⇒ 探针**必须先把脚本复制进隔离副本**，否则会去改 **MAIN 的 golden**。
+
+### 18.4 ⏳ 待 owner 裁决（R22 引出，**只有第 2 条阻塞关键路径**）
+
+| # | 事项 | 为什么必须先答 |
+|---|---|---|
+| 1 | **「专用 api 专在哪里」**（不同字段集 vs 只是不同 Base path） | 🔴 **阻塞 Q3**。答「字段集」⇒ DP 要加维度；答「只是 Base」⇒ 不属于 DP |
+| 2 | **页面声明的载体**：与 `views:` 共用（一载体两语义）还是**另起一段**（如顶层 `pages:`） | 决定 Q4 是「靠校验抓重复」还是「结构上不可能重复」 |
+| 3 | Q2 哨兵值的最终形态 | 依赖第 1 条 |
+
+### 18.5 📋 下一轮建议
+
+| 序 | 动作 | 备注 |
+|---|---|---|
+| 1 | **收 R22 三批**：审报告 → 逐一核实 agent claims（尤其 R22-A 的实测数字）→ `git commit -m "…" -- <paths>` 代提 | ⛔ 不用 `git add -A` |
+| 2 | **按 R22-A 的实测结果裁 Q1/Q4**（那时才有实测支撑，此前都是推演） | 探针是唯一能降不确定性的低成本手段 |
+| 3 | 向 owner 取 §18.4 的三条裁决 | 第 1、2 条阻塞关键路径 |
+| 4 | （可选）可用 **R22-A 的隔离副本**构造「同实体两个 api」夹具，实测 **R5** 的静默覆盖 | ⚠️ 否则 R5 永远停在「静态阅读」 |
+| 5 | 🡒 廉价清账（各一行，可合并成一个小批）：`main.go:244` help 文本漂移（写 `v1 (default…)`，实为 v2）· `docs/patterns/i18n.md:43` 悬空链接（应指 `RFC-0007 §11.6`，改法已由 RFC 指定） | 来自 §6.5 未完成项 #5/#6 |
+
+---
+
+## 19. ✅ R22 收口（2026-10-13 00:0x）：三批全部交付 + 探针推翻了本轮的设计前置
+
+**基线**：`fc9c384`。**三批均未提交**，待 lead 统一代提。**在途 agent**：无。
+
+### 19.1 🔴 R22-A 探针（**最重要**）：`reports/R22-page-enumeration-probe.md`
+
+**一句话**：在本仓**现有全部 10 份 v2 语料**（每个实体恰好 create+edit）上，「逐页枚举」后
+**路由条目与 `.vue` 组件数量/内容完全不变**，唯一变化是 `scc_routes.ts` 多出 N 条**重复 import（非法 TS）**
+⇒ **naive 的逐页枚举是错的实现**；它真正修好的场景（实体只有 create 无 update）**在本仓语料里一个都没有**。
+
+| 口径（**已写全三要素**） | 前 → 后 |
+|---|---|
+| v2 frontend **IR** golden（`regress.sh regen v2ir` + `git diff --stat`） | **0 个 golden 变化** |
+| 渲染产物（`scc compile examples/<ex> --frontend vue-tdesign\|vue-cap`） | `.vue` **逐字节相同**（`diff -rq` 全空）；路由数组**逐字节相同**；仅 `scc_routes.ts` **+N 条重复 import** |
+| conformance **单跑 · `presentation.x6` · 不带 `--level`**（基线 77） | **77 → 77**，0 skipped，rc=0 |
+| 合成侧子集（Customer/Contact 去掉 `update`） | 旧 = 10 条路由含 **2 条悬空 `/:id/edit`**；新 = 8 条 = IR 7 页 |
+
+#### 🔴 由此得到的两条**改变决策**的事实
+
+| # | 事实 | 依据 | 影响 |
+|---|---|---|---|
+| **F1** | **组件命名是「第 4 处硬编码」**：`templates/vue.v2/target.v2.yaml:66`（`vue-cap.v2:81`）为 `form: "src/views/{{ .Entity }}Form.vue"` ⇒ **按实体命名**。同实体第 2 个 form 页**静默覆盖**前一个，且产生重复 import，而 `scc compile` **仍 rc=0** | ✅ **lead 已亲自核实两处行号** | ⚠️ **Q4 的真障碍不在 form 上下文，在组件命名**。要「一页一组件」必须改 `paths.form` —— 即 B1 的三处之外**还有第 4 处** |
+| **F2** | **潜在既有缺陷**：crud 的 `actions:` 子集排除 `update` 时，`crud.go:130-140` **不生成 edit 页**，但路由模板**仍字面量发 `/:id/edit`** ⇒ **悬空路由**。`crud.go:116-118` 的注释自陈「page surface converges with the verb subset」—— **模板没跟上** | 探针合成实测（旧=10 条路由含 2 条悬空） | ✅ **真实缺陷 + 零语料覆盖** ⇒ 见 §19.4 的 R23 派发 |
+
+#### ✅ Q1 / Q4 的实测含义（**此前全是静态推演**）
+
+| 问题 | 实测结论 |
+|---|---|
+| **Q1** | ✅ **证实 lead 评审**：`tir2.Page.Mode` 确实存在且被填充（v2ir golden 有 14 行 `mode:`），值域**仅 `create\|edit`** ⇒ 对「1 create + 1 edit」够用，但**无法区分同实体两条 edit 页**，**不能作页枚举/去重键**。唯一产生正确结果的键是 **`Path`** |
+| **Q4** | ⚠️ **共存风险定位被修正**：不在 form 上下文（探针已证明那部分逐字节不变），而在 **组件命名（F1）** |
+
+⚠️ 探针的诚实登记：未跑 T1/typecheck、未跑 `targets.x6`、未跑全量 `go test`；
+「重复 import = 非法 TS」是静态判断未实跑；Q4 的 PS 并存**未构造 PS 输入**实测。
+
+#### 🔴 一个工具缺陷（**lead 已核实**）
+
+`.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh:265` = `local args=(conformance --level all)`
+⇒ **脚本硬编码 `--level all`**，它打印的数字**不是**记忆 §8 的单跑基线（77/67/51/79），
+且违反本项目「conformance 口径必须写全三要素」的纪律。
+⚠️ **已实测后果**：R22-A 的 agent 被迫**绕开脚本直调二进制**才拿到基线 77。
+⇒ **建议**（⛔ 本会话未擅改用户的 skill）：给该行加一条**只读不改行为**的打印
+（把实际命令与 level 打进摘要行），或让 `--level` 可透传。**在修好前，所有派发 prompt 都必须写明这一边界。**
+
+### 19.2 ✅ R22-B：`catalog.json` 投影（`reports/R22-s7a2b-catalog.md`）
+
+| 项 | 内容 |
+|---|---|
+| 产出 | `internal/analytics/catalog.go` · `internal/analytics/catalog_test.go` · `conformance/extensions/analytics.x6/expected/catalog.json`（**2455 字节**）· 改 `cmd/scc/analytics.go`、`internal/conformance/analytics_artifacts.go`、`analytics_artifact_test.go` |
+| 验收 | conformance **单跑 · `analytics.x6`** T0 **87 → 88**（+1）· `analytics_artifacts.go:128-146` 由存在性检查**升级为逐字节断言** |
+| 判别力 | ✅ **3 次塞垃圾全部变红**：①去 `json` tag → `catalog.json 非法 JSON / 缺字段` ②`WithheldFields` 置空 → 授权裁剪未生效 ③额外写文件 → 集合断言报错 |
+| ✅ **闭集未复制**（本项目硬约束） | **lead 已独立复核**：`/usr/bin/grep -nE '"(count\|sum\|avg\|min\|max\|median)"' internal/analytics/catalog.go` ⇒ **rc=1，命中 0 处** ⇒ catalog **不复制** S4 reporting 的聚合闭集 ✅ |
+| 如实登记的缺口 | ①`analytics.json` 的 `rejected_fields`（`sqlgen.go:168`，**既有**）与 catalog 新 `withheld_fields` 存在术语张力，⛔ **未动**（动它会改 4 份既有 golden，属另一批决策）②catalog 只覆盖单实体，跨实体 catalog 未定义 |
+| ⏳ 引出 2 条待 owner 裁 | ① catalog 字段集口径：**仅可查询字段** vs **全部字段 + 授权标记**（现按任务书取前者）② `SKILL.md` 的 once vs 覆盖策略 |
+
+### 19.3 ✅ R22-C：S6c RFC（见 §18.3.1）
+
+### 19.4 📋 R23 派发（1 个批次）—— 由 F2 **触发**，非本批预设
+
+**为什么现在做**：F2 是**探针实测发现的真实缺陷，且零语料覆盖**；
+同时它能**种下 Q4 工作唯一缺的护栏** —— 一个「form 页数 ≠ 每实体 2 页」的真实语料。
+
+**批次 `r23-routeconverge`**：让路由表与 verb 子集收敛（修 F2），并**不改组件命名**（F1 属 Q4 决策）。
+
+| 项 | 内容 |
+|---|---|
+| 目标 | 路由条目数 == 实际页面数；⛔ **不引入重复 import**（这是 R22-A 证伪的 naive 做法） |
+| 夹具 | 新增 BIR/PS 语料：crud 实体 `actions:` 排除 `update`（及另一例排除 `create`）⇒ 首个「form 页数 ≠ 2」的语料 |
+| 断言 | 路由表中**不存在**指向不存在页面的 `/:id/edit`；**且必须能塞垃圾变红** |
+| 回归 | 既有 10 份语料的路由表**逐字节不变**（R22-A 已给出基线：quote-to-cash 22 行 / led-erp-full 40 行 / crm 10 行） |
+| 范围外 | ⛔ 不改 `paths.form`（F1）· ⛔ 不改 `views:`/`api` 语义（Q2/Q3）· ⛔ 不动 PS 页面声明（Q4） |
+
+### 19.5 ✅ R23-B `r23-minor` 已交付（`reports/R23-minor-cleanup.md`）—— **一项已腐化，一项真修**
+
+| 项 | 结果 | **lead 独立核实** |
+|---|---|---|
+| 1. `cmd/scc/main.go` help 文本漂移 | 🔴 **前提已过期 —— 本批未改（判断正确）**。`:244` 现文已是 `--pipeline  Compiler pipeline: v2 (default; …) or v1`，与 `:33` `compile.PipelineV2` **一致，无矛盾**。溯源：该文本**已在 R18 批改掉**（`reports/R18-v2-ps-gate.md:86-95`） | ✅ **已亲验**：`sed -n '240,248p' cmd/scc/main.go` 见上；`/usr/bin/grep -nE 'v1 \(default\|v1 default' cmd/scc/main.go` ⇒ **rc=1（命中 0）** |
+| 2. `docs/patterns/i18n.md:43` 悬空链接 | ✅ **真实存在，已修**：`[RFC-0007 §4 A.1]` → `[RFC-0007 §11.6]`，链接路径与整句其余文字**逐字不变**，格式与同文件其它链接一致 | ✅ **已亲验** `git diff`：**单行改动**（`-§4 A.1` / `+§11.6`）；`sed -n '43p'` 现状正确 |
+
+⇒ **本项已从 §6.5 未完成项 #5 / #6 关闭。**
+
+#### 🔴 又一次「待派发表腐化」（本项目第 N 次，同型）
+
+⚠️ **与 §2.1 记的 `handler.go.jet:259` 腐化完全同型**：
+> **已修好的项会永远挂在待派发表上**，因为「修好」这件事**不会反向通知表**。
+
+⇒ **纪律强化**：开新批次前逐项复验「待派发表」**不是一次性的**，
+而是**每次**都要做；且复验的判据是**仓库当前内容**，⛔ 不是表内自述。
+⚠️ 本轮一共 2 项，**1 项（50%）是幽灵项** —— 与 §42.1 的「2/7 是幽灵项」同一量级。
+⛔ **不要照表派发。**
+
+### 19.6 ✅ R23-A `r23-routeconverge` 已交付（`reports/R23-route-converge.md`）—— 修 F2
+
+**一行结论**：v2 路由模板此前对每个 list 页**无条件**发 `/create` 与 `/:id/edit`；
+把「该实体是否真有 create/edit 页」从 `fe.Pages` 推导（用 `tir2.Page.Mode`）带进 `FrontRouteView` 后，
+两份 v2 模板**按页存在性发路由**（Form import 同步收敛）。
+
+| 项 | 结果 | **lead 独立核实** |
+|---|---|---|
+| 改动 | `internal/render/v2/context_frontend.go`（`FrontRouteView` 加 `HasCreate/HasEdit`；从 `fe.Pages` 推导）· 两份 `scc_routes.ts.jet`（import/create/edit 三处 gate） | ✅ diffstat 相符 |
+| 两份模板一致 | 改后 md5 **均为 `86d0833bc0a0f77d24cc8280d0324507`** | ✅ **亲验 md5 相同** |
+| 夹具（**首个「form 页数 ≠ 2」语料**） | `internal/compile/testdata/frontendroutes/route-converge/business.ir.yaml`（Order 排除 `update` / Ticket 排除 `create` / Catalog 仅 list） | ✅ 存在（2563 B） |
+| 断言 | `internal/compile/frontend_routes_test.go` 的 `TestFrontendRoutesConvergeWithPages`（142 行） | ✅ **已通读**：断言**路由表内容**（既断言存在、也断言**不存在**），且**先自证夹具是真负例**（读降级后的 IR 页集，`Catalog` list-only 防恒真）⇒ **不是**「编译成功」式恒真断言 |
+| 1. 先证伪 | 改动前新测试红，贴出 pre-fix 路由含 **4 条悬空**（`/orders/:id/edit`、`/tickets/create`、`/catalogs/create`、`/catalogs/:id/edit`）+ 悬空 `CatalogForm` import | 报告内 |
+| 2. 既有语料不变 | 自称 **17/17 输入 old==new md5**；点名 crm **10** / quote-to-cash **22** / led-erp-full **40** 条 | ⚠️ **口径待补**（见下）；但三个数字与 **R22-A 的独立测量完全一致** ⇒ **两次独立测量互证** |
+| 3. 判别力注入 | 注入 A（`HasEdit` 恒真）红 · 注入 B（模板改 `if true`）红，均已还原复绿 | 报告内 |
+| 4. 包测试 | `regress.sh test ./internal/render/v2 ./internal/compile` 两包 PASS | ✅ **lead 亲跑** `go test -run TestFrontendRoutesConvergeWithPages ./internal/compile` ⇒ `ok 0.385s` |
+| 5. conformance | 单跑 · `presentation.x6` · 无 `--level`（**绕开脚本直调二进制**）：**T0 77 passed, 0 skipped** | ✅ 与基线 77 一致 |
+
+**只登记不修的缺口（agent 如实登记，正确）**：
+1. ⚠️ **edit-only 实体的 Form 组件缺失（Q4 同源，第 5 处硬编码）**：Ticket 有 `/:id/edit` 路由与 `TicketForm` import，
+   但**不产出 `TicketForm.vue`**（`buildFrontendPageContexts` 只从 `/create` 页建组件，`context_frontend.go:409` 起 + `:437` 守卫）
+   ⇒ **路由层已收敛，组件层是另一条尚未收敛的线**。
+2. ⚠️ **v1 侧 2 个模板（`templates/vue`、`templates/vue-cap`）同一缺陷**：agent 用**两种手段**复验（静态无 create/edit 条件 + `--pipeline v1` 实测同一探针，
+   vue-tdesign 与 vue-cap 均产出悬空）⇒ **已登记的既有缺陷**。
+3. `conformance/level-2/crud-search` 在 old/new 下**都**编译失败（`actions.search_list` 未注册）⇒ **与本批无关**（已实测存在该目录）。
+
+#### ⚠️ 两条必须记录的口径/流程问题
+
+| # | 问题 |
+|---|---|
+| **口径未写全** | R22-A 称「**10** 份 v2 语料」，R23-A 称「**17/17** 输入」，**lead 实测** `internal/compile/testdata/*/` = 7 目录 + `conformance/extensions/*/input` = 6 ⇒ **13**；全仓 `business.ir.yaml` 共 **61** 份。⇒ **两者的取样全集都没写出来**，数字不可比。⚠️ 这正是记忆 §8/§13/§18 记录的「口径缺失」形态的**第五次**。⛔ 后续引用「N/M 通过」必须写明**取样全集**。 |
+| **未声明的产物** | 工作区出现 `reports/R23-open-questions-review.md`（12.7 KB，mtime 23:50），**不在任何 agent 的声明清单内**（R22 三批与 R23 两批的清单都没有它）。⇒ **本项目第 N 次「不在自己改动清单里的差异」**。lead **已通读并采纳其修正**（见 §19.7），但**流程缺口必须记录**：agent 产出未声明文件会让 lead 的提交清单不可信。 |
+
+### 19.7 ✅ **lead 接受二次评审对本评审的修正**（R22 §0 表述过宽）
+
+`reports/R23-open-questions-review.md` 指出 R22 的核心前提有误。**lead 已独立复验，修正成立**：
+
+| lead 原表述（R22） | 复核结果 |
+|---|---|
+| 「**Q2 与 Q4 的答案已存在于代码中**」 | 🔴 **过宽，修正**。*规则*确实存在（`merge.go:108-124` 按 `Path` 去重、`merge.go:82-93` 按 `Name` 去重 API），**但 PS 页到不了它** —— 全仓 `capir.PageCap{}` 字面量**只在** `crud.go:104/120/131` 与 `search.go:175`（非测试）；`capir.APICap{}` **只在** `crud.go:153` 与 `search.go:161`；`prespec.View`（`types.go:19-31`）**没有 `Path`、也没有 `api` 字段**。⇒ **「PS→PageCap 生成器」不存在**（与 B1 §D2.1 一致，但 R22 未复述这一依赖）。 |
+| Q4「去重键=Path 的规则已在代码里」 | ⚠️ 需限定：那是**pattern 间 / 同产物多次 merge** 的规则；**PS 页面当前进不了那一步**。 |
+| Q2「哨兵解析点=`lowerPage`」 | ⚠️ 需限定：`lowerPage` 今天只是把 **crud 生成的 `APICap` 透传**；**PS 视图没有 `api` 字段可填**。 |
+
+✅ **它同时复验并确认了 R22 的 R5**（`wire.go:235-240` 的 `baseByEntity` 静默覆盖 + `merge.go:83` 按 `Name` 去重）**属实**。
+
+⇒ **结论收窄为**：**在动手 Q1–Q4 之前，必须先建「PS→PageCap 生成器」并给 `prespec.View` 加 `Path`/`api` 字段**；
+否则 Q1–Q4 的讨论是空中楼阁。⚠️ 这一条应并入 §18.4 的待 owner 裁决一并陈述。
