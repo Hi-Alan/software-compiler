@@ -1,0 +1,308 @@
+version: "0.1"
+entities:
+    - entity: Customer
+      list_keys:
+        - id
+        - name
+        - phone
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - name
+        - phone
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - name
+        - phone
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - name
+        - phone
+        - updated_at
+      search_keys:
+        - name
+        - phone
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: Order
+      list_keys:
+        - id
+        - code
+        - note
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - channel
+        - code
+        - note
+        - created_at
+        - updated_at
+      filter_keys:
+        - channel
+        - code
+        - created_at
+        - note
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - channel
+        - code
+        - created_at
+        - note
+        - updated_at
+      search_keys:
+        - channel
+        - code
+        - note
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: psnarrow
+    views:
+        - view_id: /orders
+          kind: list
+          entity: Order
+          row_type: OrderRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/orders
+              response: OrderListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - channel
+                - code
+                - created_at
+                - note
+                - updated_at
+          row_fields:
+            - id
+            - code
+            - note
+        - view_id: /orders/create
+          kind: form
+          entity: Order
+          input_type: OrderInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/orders
+              response: CreatedId
+          input_fields:
+            - code
+            - note
+            - channel
+        - view_id: /orders/:id/edit
+          kind: form
+          entity: Order
+          input_type: OrderInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/orders/:id
+              response: Order
+            - name: submit
+              method: PUT
+              path: /api/orders/:id
+              response: Order
+          input_fields:
+            - code
+            - note
+            - channel
+        - view_id: /customers
+          kind: list
+          entity: Customer
+          row_type: CustomerRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/customers
+              response: CustomerListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - name
+                - phone
+                - updated_at
+          row_fields:
+            - id
+            - name
+            - phone
+        - view_id: /customers/create
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/customers
+              response: CreatedId
+          input_fields:
+            - name
+            - phone
+        - view_id: /customers/:id/edit
+          kind: form
+          entity: Customer
+          input_type: CustomerInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/customers/:id
+              response: Customer
+            - name: submit
+              method: PUT
+              path: /api/customers/:id
+              response: Customer
+          input_fields:
+            - name
+            - phone
+    actions:
+        - entity: Customer
+          name: create
+          kind: create
+          method: POST
+          path: /api/customers
+          write_projection:
+            - name
+            - phone
+        - entity: Customer
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: get
+          kind: get
+          method: GET
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Customer
+          name: list
+          kind: list
+          method: GET
+          path: /api/customers
+        - entity: Customer
+          name: update
+          kind: update
+          method: PUT
+          path: /api/customers/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - name
+            - phone
+        - entity: Order
+          name: create
+          kind: create
+          method: POST
+          path: /api/orders
+          write_projection:
+            - code
+            - note
+            - channel
+        - entity: Order
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Order
+          name: get
+          kind: get
+          method: GET
+          path: /api/orders/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: Order
+          name: list
+          kind: list
+          method: GET
+          path: /api/orders
+        - entity: Order
+          name: update
+          kind: update
+          method: PUT
+          path: /api/orders/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - code
+            - note
+            - channel
+    read_shapes:
+        - entity: Customer
+          list_keys:
+            - id
+            - name
+            - phone
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - name
+            - phone
+            - created_at
+            - updated_at
+        - entity: Order
+          list_keys:
+            - id
+            - code
+            - note
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - channel
+            - code
+            - note
+            - created_at
+            - updated_at

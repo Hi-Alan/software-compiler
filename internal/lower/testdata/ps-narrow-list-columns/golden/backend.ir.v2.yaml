@@ -1,0 +1,264 @@
+app:
+    name: psnarrow
+    title: PS Narrow
+entities:
+    - name: Order
+      label: 订单
+      table: orders
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: code
+          column: code
+          type: string
+          label: 单号
+          required: true
+        - name: note
+          column: note
+          type: string
+          label: 备注
+        - name: channel
+          column: channel
+          type: string
+          label: 渠道
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: code
+              column: code
+              type: string
+            - name: note
+              column: note
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: channel
+              column: channel
+              type: string
+            - name: code
+              column: code
+              type: string
+            - name: note
+              column: note
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+    - name: Customer
+      label: 客户
+      table: customers
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: name
+          column: name
+          type: string
+          label: 名称
+          required: true
+        - name: phone
+          column: phone
+          type: string
+          label: 电话
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: name
+              column: name
+              type: string
+            - name: phone
+              column: phone
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+endpoints:
+    - resource: Order
+      style: rest_resource
+      path: orders
+      parameter: order
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: code
+      search_fields:
+        - code
+        - note
+        - channel
+      validation:
+        create:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: note
+              constraints:
+                - kind: string
+                  max: 255
+            - field: channel
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: note
+              constraints:
+                - kind: string
+                  max: 255
+            - field: channel
+              constraints:
+                - kind: string
+                  max: 255
+      requests:
+        filter_keys:
+            - channel
+            - code
+            - created_at
+            - note
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - channel
+            - code
+            - created_at
+            - note
+            - updated_at
+        search_keys:
+            - channel
+            - code
+            - note
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: Customer
+      style: rest_resource
+      path: customers
+      parameter: customer
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: name
+      search_fields:
+        - name
+        - phone
+      validation:
+        create:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: name
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: phone
+              constraints:
+                - kind: string
+                  max: 255
+      requests:
+        filter_keys:
+            - created_at
+            - name
+            - phone
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - name
+            - phone
+            - updated_at
+        search_keys:
+            - name
+            - phone
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+relations: []
+pending:
+    - dp:l1
+    - dp:l4

@@ -1,0 +1,119 @@
+app:
+    name: psnarrow
+    title: PS Narrow
+pages:
+    - kind: list
+      entity: Order
+      label: 订单
+      path: /orders
+      api: orders
+      search: code
+      search_fields:
+        - code
+        - note
+        - channel
+      columns:
+        - name: code
+          label: 单号
+          type: string
+        - name: note
+          label: 备注
+          type: string
+    - kind: form
+      entity: Order
+      label: 订单
+      path: /orders/create
+      api: orders
+      fields:
+        - name: code
+          label: 单号
+          type: string
+          required: true
+        - name: note
+          label: 备注
+          type: string
+        - name: channel
+          label: 渠道
+          type: string
+    - kind: form
+      entity: Order
+      label: 订单
+      path: /orders/:id/edit
+      api: orders
+      fields:
+        - name: code
+          label: 单号
+          type: string
+          required: true
+        - name: note
+          label: 备注
+          type: string
+        - name: channel
+          label: 渠道
+          type: string
+    - kind: list
+      entity: Customer
+      label: 客户
+      path: /customers
+      api: customers
+      search: name
+      search_fields:
+        - name
+        - phone
+      columns:
+        - name: name
+          label: 名称
+          type: string
+        - name: phone
+          label: 电话
+          type: string
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/create
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+    - kind: form
+      entity: Customer
+      label: 客户
+      path: /customers/:id/edit
+      api: customers
+      fields:
+        - name: name
+          label: 名称
+          type: string
+          required: true
+        - name: phone
+          label: 电话
+          type: string
+menus:
+    - title: 订单
+      path: /orders
+      icon: entity
+    - title: 客户
+      path: /customers
+      icon: entity
+apis:
+    - name: orders
+      entity: Order
+      base: /api/orders
+    - name: customers
+      entity: Customer
+      base: /api/customers
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:blocks
+    - ps:compose
+    - ps:emphasis
+    - ps:form-order
+    - ps:interaction
+    - ps:label
+    - ps:overlay

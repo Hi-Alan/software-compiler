@@ -1,0 +1,48 @@
+# R17 fixture — a PS whose grants are STRICTLY NARROWER than the BIR list columns.
+#
+# Why this fixture exists (the gap R16 registered, §8.3):
+#   Every shipped fixture's PS grants cover the BIR list columns exactly, so
+#   "the v2 list page's columns come from the L2 read contract" (internal/lower/
+#   frontend.go's `listColumnCarries` gate) is an IDENTITY transform on all of
+#   them. An identity transform on every fixture means a golden gate over those
+#   fixtures cannot tell this rule from "columns come from BIR": reverting the
+#   gate to BIR-driven leaves every golden byte-identical, i.e. the gate is
+#   green and empty.
+#
+# This fixture is the counter-example that closes it: `Order` below declares
+# `list_columns: [code, note, channel]` in BIR while the PS grants only `code`
+# and `note`. `channel` — a plain string BIR list column the PS never granted —
+#   is the discriminator: present when the gate is BIR-driven, absent when the
+#   gate is on.
+#
+# The shape is R16 report probe1 (a list view whose granted set is a strict
+# subset of the BIR columns), reproduced as a permanent fixture instead of a
+# /tmp probe. `Customer` is the control: the PS grants every BIR list column
+# there, so narrowing on it is the identity — both halves land in one artifact,
+# and a fixture that only ever exercised the narrowing could be satisfied by an
+# implementation that drops every column.
+version: "0.2"
+app:
+  name: psnarrow
+  title: PS Narrow
+
+entities:
+  # The discriminating entity. BIR declares three list columns; the PS grants two.
+  - name: Order
+    label: 订单
+    fields:
+      - { name: code, type: string, required: true, label: 单号 }
+      - { name: note, type: string, label: 备注 }
+      - { name: channel, type: string, label: 渠道 }
+    patterns: [crud]
+    list_columns: [code, note, channel]
+
+  # The control entity: the PS grants every BIR list column, so narrowing on it
+  # is the identity transform.
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+    patterns: [crud]
+    list_columns: [name, phone]

@@ -1,0 +1,51 @@
+# R17 fixture — the PS side of the "columns come from L2" counter-example.
+#
+# Shape: R16 report probe1/probe3, promoted from a /tmp probe to a permanent
+# fixture. Both entities declare a `kind: list` view whose granted set is a
+# STRICT SUBSET of the BIR `list_columns`:
+#
+#   Order    BIR list_columns = [code, note, channel]   PS grants = [code, note]
+#            ⇒ `channel` is the discriminator column.
+#   Customer BIR list_columns = [name, phone]            PS grants = [name, phone]
+#            ⇒ narrowing is the identity here (the control).
+#
+# ⚠️ `channel` must NOT appear in any Order view's granted set. The moment it
+# does, the narrowing becomes the identity on this fixture too and the gate goes
+# empty again — that is the exact failure mode this fixture exists to prevent.
+#
+# Each view also carries a label/emphasis override, so the golden shows a PS
+# fact that is NOT a column-membership fact. That is deliberate: it keeps the
+# fixture honest about what this batch proves (column membership derived from
+# L2) versus what it does not (v2 does not consume PS labels — R16 §8.1).
+version: "0.1"
+app: psnarrow
+
+views:
+  # --- Order: the discriminating view (probe1 shape) -----------------------
+  # Grants `code` + `note` only. `channel` is a BIR list column this view never
+  # grants, so the L2 list key set carries no `channel` and the page must not
+  # show it.
+  - id: order.list.default
+    entity: Order
+    kind: list
+    columns:
+      - { name: code, label: 单号, emphasis: primary }
+      - { name: note, label: 备注, emphasis: muted }
+
+  # The edit form grants `channel`, a field no list view grants. This is what
+  # splits GetKeys from ListKeys (R16 §3): the entity read carries `channel`
+  # while the list read does not. It is the reason the fixture is not satisfied
+  # by an implementation that aliased the two key sets back together.
+  - id: order.form.default
+    entity: Order
+    kind: form
+    fields: [code, note, channel]
+
+  # --- Customer: the control view ------------------------------------------
+  # Grants every BIR list column, so narrowing here is the identity transform.
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - { name: name, label: 姓名, emphasis: primary }
+      - { name: phone, label: 电话, emphasis: secondary }
