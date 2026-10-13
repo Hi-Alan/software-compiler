@@ -1,0 +1,47 @@
+{
+  "customer_stats": [
+    {
+      "average": 178.0,
+      "customers": 3
+    }
+  ],
+  "scoped_total": [
+    {
+      "total": 790
+    }
+  ],
+  "visits_by_customer_level": [
+    {
+      "level": "normal",
+      "visit_count": 2
+    },
+    {
+      "level": "vip",
+      "visit_count": 3
+    }
+  ],
+  "visits_by_priority": [
+    {
+      "is_priority": "false",
+      "visit_count": 2
+    },
+    {
+      "is_priority": "true",
+      "visit_count": 3
+    }
+  ],
+  "visits_by_status": [
+    {
+      "status": "done",
+      "visit_count": 3
+    },
+    {
+      "status": "lost",
+      "visit_count": 1
+    },
+    {
+      "status": "planned",
+      "visit_count": 1
+    }
+  ]
+}

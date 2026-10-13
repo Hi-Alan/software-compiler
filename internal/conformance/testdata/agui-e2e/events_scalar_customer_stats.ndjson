@@ -1,0 +1,3 @@
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count_distinct","label":"customers","name":"customers","role":"measure"},{"agg":"avg","label":"average","name":"average","role":"measure"}],"label":"客户统计","queryId":"customer_stats"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"average":178,"customers":3},"index":0,"queryId":"customer_stats"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"customer_stats"}}
