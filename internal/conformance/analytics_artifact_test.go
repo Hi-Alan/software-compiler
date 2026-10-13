@@ -53,10 +53,10 @@ func TestAnalyticsArtifactRunnerPassesItsOwnGoldens(t *testing.T) {
 		t.Fatalf("shipped analytics.x6 artifacts must match their goldens: %v", err)
 	}
 	// One check per artifact, and the base sample declares five queries over
-	// two dialects plus the manifest. A count that stopped tracking the
-	// artifacts would mean files are silently going uncompared.
-	if passed < 11 {
-		t.Fatalf("runner compared %d artifact(s); the base sample yields 5 queries × 2 dialects + 1 manifest = 11", passed)
+	// two dialects plus the manifest and the catalog. A count that stopped
+	// tracking the artifacts would mean files are silently going uncompared.
+	if passed < 12 {
+		t.Fatalf("runner compared %d artifact(s); the base sample yields 5 queries × 2 dialects + 1 manifest + 1 catalog = 12", passed)
 	}
 }
 
@@ -164,5 +164,40 @@ func TestAnalyticsArtifactRunnerRefusesAMissingGolden(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("runner passed with no analysis spec at all")
+	}
+}
+
+// TestAnalyticsCatalogGoldenGoesRedOnAuthorizationChange is the catalog's own
+// falsification, and it isolates the catalog from every other artifact.
+//
+// It drops the `sensitive: true` marker on Visit.remark. No analysis query
+// names `remark`, so the compiled IR, every SQL statement, and analytics.json
+// are all unchanged: the ONLY artifact whose bytes can move is catalog.json,
+// whose field table is derived from the authorization verdict. A runner that
+// listed catalog.json among its produced artifacts but never compared it would
+// pass this test while publishing a field table that had stopped honouring the
+// visibility tiers.
+func TestAnalyticsCatalogGoldenGoesRedOnAuthorizationChange(t *testing.T) {
+	_, err := runAnalyticsArtifactManifest(t, func(inputDir string) {
+		path := filepath.Join(inputDir, "business.ir.yaml")
+		body := readFileString(t, path)
+		mutated := strings.Replace(body, "label: 备注, sensitive: true }", "label: 备注 }", 1)
+		if mutated == body {
+			t.Fatalf("mutation did not apply: anchor not found in %s", path)
+		}
+		writeFileString(t, path, mutated)
+	})
+	if err == nil {
+		t.Fatal("runner passed after a field's visibility tier changed from sensitive to readable — " +
+			"catalog.json's golden is not being compared, or is compared by something that always succeeds")
+	}
+	msg := err.Error()
+	// The failure must be a diff that NAMES catalog.json, not a harness error:
+	// a missing golden or a broken compile would also make this test pass while
+	// telling us nothing about the comparison.
+	for _, want := range []string{"catalog.json", "first difference at"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("failure must name %q so it is attributable to a catalog diff, got: %v", want, msg)
+		}
 	}
 }

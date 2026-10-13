@@ -35,10 +35,10 @@ import (
 // engine casts a key or spells SUM, because the engine's target says so. A
 // target that cannot answer fails the command instead of falling back.
 //
-// Scope note (S7a-1 → S7a-2): this emits the analysis IR, the authorization
-// verdict, and — with -o — the SQL artifact set. `catalog.json`, the agui
-// emitter, and the per-app SKILL.md are still S7a-2/S7a-3; see
-// reports/S7a-2a.md §pending.
+// Scope note (S7a-1 → S7a-2b): this emits the analysis IR, the authorization
+// verdict, the SQL artifact set, and — with -o — catalog.json. The agui
+// emitter and the per-app SKILL.md are still S7a-2/S7a-3; see
+// reports/S7a-2a.md §pending and reports/R22-s7a2b-catalog.md.
 func runAnalytics(args []string) {
 	input := "examples/crm"
 	output := ""
@@ -202,11 +202,28 @@ func runAnalytics(args []string) {
 	if err := os.WriteFile(manifestPath, append(manifestBody, '\n'), 0o644); err != nil {
 		fatal("cannot write %s: %v", manifestPath, err)
 	}
+
+	// The catalog is projected from the SNAPSHOT — the same authorized view the
+	// lowering compiled against — never from a presentation view's ReadShape,
+	// so it can only name fields this subject may read. It is written last
+	// because it is a projection of the compile's own verdict, not an input to
+	// it: nothing downstream of the SQL could change a catalog byte.
+	catalog := analytics.BuildCatalog(snap, checked.Capability, subject)
+	catalogBody, err := json.MarshalIndent(catalog, "", "  ")
+	if err != nil {
+		fatal("cannot encode analytics catalog: %v", err)
+	}
+	catalogPath := filepath.Join(output, "catalog.json")
+	if err := os.WriteFile(catalogPath, append(catalogBody, '\n'), 0o644); err != nil {
+		fatal("cannot write %s: %v", catalogPath, err)
+	}
+
 	fmt.Printf("  wrote: %s\n", filepath.Join(output, "analytics.ir.json"))
 	for _, f := range files {
 		fmt.Printf("  wrote: %s\n", filepath.Join(output, filepath.FromSlash(f.FileName)))
 	}
 	fmt.Printf("  wrote: %s\n", manifestPath)
+	fmt.Printf("  wrote: %s\n", catalogPath)
 }
 
 // analyticsTarget picks the target whose storage vocabulary the SQL is spelled

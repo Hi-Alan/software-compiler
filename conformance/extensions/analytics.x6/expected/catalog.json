@@ -1,0 +1,146 @@
+{
+  "app": "analytics_x6",
+  "subject": "finance",
+  "fields": [
+    {
+      "entity": "Customer",
+      "field": "name",
+      "type": "string",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Customer",
+      "field": "level",
+      "type": "enum",
+      "enum": [
+        "normal",
+        "vip"
+      ],
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Customer",
+      "field": "source",
+      "type": "enum",
+      "enum": [
+        "web",
+        "store"
+      ],
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "customer",
+      "type": "reference",
+      "target": "Customer",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "status",
+      "type": "enum",
+      "enum": [
+        "planned",
+        "done",
+        "lost"
+      ],
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "kind",
+      "type": "enum",
+      "enum": [
+        "onsite",
+        "phone"
+      ],
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "amount",
+      "type": "integer",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "is_priority",
+      "type": "boolean",
+      "basis": "unrestricted"
+    }
+  ],
+  "spec_vocabulary": {
+    "version": [
+      "0.1"
+    ],
+    "order": [
+      "value_asc",
+      "value_desc",
+      "key_asc",
+      "key_desc"
+    ],
+    "compare_kind": [
+      "previous",
+      "year_ago"
+    ],
+    "require_link_kind": [
+      "within_days_before_close"
+    ],
+    "agg": [
+      "avg",
+      "count",
+      "count_distinct",
+      "max",
+      "median",
+      "min",
+      "sum"
+    ],
+    "period": [
+      "all",
+      "day",
+      "month",
+      "week",
+      "year"
+    ],
+    "range_kind": [
+      "",
+      "calendar",
+      "rolling"
+    ],
+    "bucket": [
+      "day",
+      "month",
+      "quarter",
+      "week",
+      "year"
+    ],
+    "filter_op": [
+      "equals",
+      "greater_than",
+      "is_empty",
+      "is_false",
+      "is_not_empty",
+      "is_true",
+      "less_than",
+      "not_equals",
+      "one_of"
+    ],
+    "numeric_field_types": [
+      "bigint",
+      "decimal",
+      "integer",
+      "money",
+      "quantity"
+    ],
+    "temporal_field_types": [
+      "date",
+      "datetime"
+    ],
+    "system_date_fields": [
+      "created_at",
+      "updated_at"
+    ],
+    "max_via_depth": 4
+  },
+  "metrics": []
+}

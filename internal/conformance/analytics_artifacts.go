@@ -80,7 +80,7 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 		return confError(idPrefix, err)
 	}
 
-	res, err := compileAnalyticsArtifacts(inputDir)
+	res, catalog, err := compileAnalyticsArtifacts(inputDir)
 	if err != nil {
 		return confError(idPrefix, err)
 	}
@@ -109,6 +109,18 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 		return confError(idPrefix, err)
 	}
 	produced["analytics.json"] = string(manifestBody)
+
+	// catalog.json is part of the artifact set, so it is compared byte for
+	// byte like every statement. It is projected from the SAME snapshot the
+	// lowering authorized against, and its bytes depend on that verdict (which
+	// fields the subject may read) — so the golden is what makes a catalog
+	// that stopped honouring authorization, or that drifted off the shared
+	// closed sets, go red instead of quietly publishing a wrong field table.
+	catalogBody, err := marshalAnalyticsCatalog(catalog)
+	if err != nil {
+		return confError(idPrefix, err)
+	}
+	produced["catalog.json"] = string(catalogBody)
 
 	// Sorted so the regen writes in a stable order and a partially-regenerated
 	// tree is still diffable.
@@ -197,15 +209,16 @@ func artifactTarget(templatesDir string) (*render2.Target, error) {
 }
 
 // compileAnalyticsArtifacts runs the front half and the analysis compile over
-// one app directory, returning the compiled IR.
+// one app directory, returning the compiled IR and the catalog projected from
+// the same snapshot.
 //
 // The input contract is built here for the same reason the CLI and the
 // negative runner build it: `compile.Check` leaves it nil, and every visibility
 // tier would read as unrestricted.
-func compileAnalyticsArtifacts(inputDir string) (*analytics.CompileResult, error) {
+func compileAnalyticsArtifacts(inputDir string) (*analytics.CompileResult, *analytics.Catalog, error) {
 	checked, err := compile.Check(inputDir)
 	if err != nil {
-		return nil, fmt.Errorf("compile front half: %w", err)
+		return nil, nil, fmt.Errorf("compile front half: %w", err)
 	}
 	tables := bir.ValidateUnitTables(checked.Business, func(string, diagnostic.Severity, string, string) {})
 	checked.Capability.InputContract = pass.BuildInputContract(checked.Business, tables)
@@ -213,15 +226,16 @@ func compileAnalyticsArtifacts(inputDir string) (*analytics.CompileResult, error
 	specPath := filepath.Join(inputDir, analytics.DefaultFilename)
 	doc, diags, loadErr := analytics.Load(specPath)
 	if loadErr != nil {
-		return nil, fmt.Errorf("read analysis spec: %w", loadErr)
+		return nil, nil, fmt.Errorf("read analysis spec: %w", loadErr)
 	}
 	if len(diags) > 0 {
-		return nil, fmt.Errorf("analysis spec did not decode: %s",
+		return nil, nil, fmt.Errorf("analysis spec did not decode: %s",
 			summarizeAnalyticsDiagnostics(diags))
 	}
 
 	snap := analytics.NewSnapshotFromCompile(checked.Business, checked.Capability)
-	return analytics.Compile(doc, snap, analyticsSubject), nil
+	res := analytics.Compile(doc, snap, analyticsSubject)
+	return res, analytics.BuildCatalog(snap, checked.Capability, analyticsSubject), nil
 }
 
 func summarizeAnalyticsDiagnostics(diags []diagnostic.Diagnostic) string {
@@ -247,6 +261,20 @@ func marshalAnalyticsManifest(man *analytics.SQLManifest) ([]byte, error) {
 	body, err := json.MarshalIndent(man, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode analytics manifest: %w", err)
+	}
+	return append(body, '\n'), nil
+}
+
+// marshalAnalyticsCatalog renders the catalog exactly as the CLI writes it, for
+// the same reason the manifest helper does: the comparison is against the
+// artifact BYTES, so the encoder here must be the writer's.
+func marshalAnalyticsCatalog(cat *analytics.Catalog) ([]byte, error) {
+	if cat == nil {
+		return nil, fmt.Errorf("no catalog to encode")
+	}
+	body, err := json.MarshalIndent(cat, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode analytics catalog: %w", err)
 	}
 	return append(body, '\n'), nil
 }
