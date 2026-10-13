@@ -3515,12 +3515,13 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 
 | # | 项 | 状态 |
 |---|---|---|
-| `T-F1` | `link_days` lowering + 日期算术词汇 | 🔄 **在途** |
+| `T-F1` | `link_days` lowering + 日期算术词汇 | ✅ **完成并验收通过**（`dd82453` `/` `b49a9fb` `/` `832e74c`；lead 独立复核见 §47） |
 | `T-F2` | `per` lowering | ⏳ 待 `T-F1` 收口 |
 | `T-F3` | `duration` | ⏳ **原「需先裁 Reserved 码转正」前置不成立**（§46.1）；真实门待 `t-f-scout` 判（`Measure` 加字段是否属规范级新增） |
 | `compare` | 孪生查询发射 | ⏳ **原「平移落法前提未定」已被实测推翻 = 前提已落地**（§46.2）；剩余缺口待 `t-f-scout` 逐项列 |
 | `targets.x6` / 六扩展聚合 | 本提交上的重测 | ⏳ 未做（§44.3） |
 | **O2** | `reporting.x6` 缺时态正例 | ⏳ 留待 reporting 批次。⚠️ **形态已重新定性（§46.6），⛔ 不可按「加一条正例」派发** |
+| **O3**（新） | `analytics.schema.json` 声明的 4 个列属性（`per`/`bucket`/`link_days`/`duration`）**既无消费者也无校验器** | ⏳ 待裁（§47.4）；与 §46.6 的 schema 定性同源 |
 | 旧待裁 | N3（params 拆分）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ |
 
 ## §46 T-F 前置条件的再取证 —— 两处「待办表」错误框定被纠正
@@ -3650,3 +3651,110 @@ HEAD:conformance/extensions/analytics.x6/input/business.ir.yaml:52:      - { nam
    与 §44.4 的「差点误报」**同族不同因**：§44.4 是**检索锚点选错**（用 `id:` 去核 `absent_codes`），本条是**版本选错**。
    共性仍是那句：**下「有错」结论前，先确认自己检索的是同一个对象、同一个版本。**
 4. ✅ 附带确认：本次误报**未造成任何文档改动**（我在写任何「纠正」之前先做了版本取证）。⇒ 这条纪律的实际价值是**避免一次反向污染**（把对的文档改错）。
+
+## §47 `T-F1` 验收 —— lead 独立复核（⛔ 不采信 agent 自述）
+
+> `T-F1`（`t-f1-link-days`）交付 `dd82453`（代码+fixture）· `b49a9fb`（R33 主报告）· `832e74c`（R33 补 §10/§11）。
+> 下列每一项都是**我重跑/重读**的结果，不是转述。
+> ⚠️ **我未使用 T-F1 的 `/tmp/scc-tf1/scc`**（建于 **16:26**，而 `dd82453` 提交于 **16:35** ⇒ 可能过期）。
+> 我用 `go build -o /tmp/scc-verify/scc ./cmd/scc` **基于 committed 内容重建**（16:37）。
+
+### 47.1 主判据：我用**自己设计的受控对照**复现，并补了 T-F1 未做的一层
+
+| 组 | 注入的单一变量 | 结果 |
+|---|---|---|
+| 基线 | 无 | `conformance --extension analytics.x6` = **T0 113 / 0 skipped / exit=0** ✅ |
+| **A/B-A（换变量）** | ⚠️ T-F1 测的是删 **mysql** 臂；**我删 sqlite 臂** | `exit=1`，原文 `conformance failed: CONF-001 analytics.x6.artifact: query visits_linked_prior: require on Visit: target laravel declares no **sqlite** spelling for storage.link entry "within_days_before_close"` ⇒ **同一注入点换变量得不同结果**，闸门**按臂**生效，⛔ 不是「任意损坏都失败」✅ |
+| **A/B-B（语义突变 —— T-F1 没做的一层）** | 把 sqlite 臂的 `date({inner}) <= date({outer})` 改为 `<` ⇒ **SQL 仍然合法**，只是算术收窄一天 | `exit=1`，原文 `CONF-001 … 1 artifact(s) differ from their golden: first difference at sql/visits_linked_prior.sqlite.sql:5` + **golden/generated 逐字对照** ⇒ **golden 钉住的是算术语义，不只是「词汇存在与否」** ✅ |
+
+⚠️ **A/B-B 是本批最有价值的一条**：它检验的正是本项目最高危的失败形态「**闸门绿但产物坏**」，而闸门**抓住了**。
+⇒ 若只做 A/B-A（删臂 = 构建失败路径），无法区分「闸门在管算术」与「闸门只管词汇缺不缺」。
+
+**还原核验**：模板 sha256 `25ca11074d74d78209b739dc46a0ddadee7754a8b7417c9e5ae8c83edf6b8805` —— 与 T-F1 报告的还原值**逐位一致**，且 A/B 后复绿 113 ✅。
+
+### 47.2 纯增量与「唯一的移除」（逐文件 numstat 亲读）
+
+| 文件 | numstat | 判定 |
+|---|---|---|
+| `expected/analytics.json` | **40/0** | ✅ 纯增量 |
+| `expected/sql/visits_linked_prior.{sqlite,mysql}.sql` | **5/0** 各 | ✅ 新建 |
+| `testdata/agui-e2e/results.json` | **5/0** | ✅ 纯增量 |
+| `testdata/agui-e2e/events_all.ndjson` | **3/0** | ✅ 纯增量 |
+| `internal/render/v2/target.go` | **24/0** | ✅ 纯增量 |
+| `templates/laravel.v2/target.v2.yaml` | **18/0** | ✅ 纯增量 |
+| `input/analysis.yaml` | **30/2** | ✅ **2 处删除经逐行审 = 纯注释改写**（`five queries` → `five of the six pre-link queries`），⛔ 未删任何既有查询/声明 |
+| `internal/analytics/sqlgen.go` | **47/11** | ✅ 11 处删除 = **授权内的 link 拒绝分支** + `predicates` 签名适配（`[]string` → `([]string, error)`） |
+| `internal/analytics/sqlgen_test.go` | **70/13** | ✅ 见下 |
+| `internal/conformance/agui_e2e_test.go` | **2/2** | ✅ 仅 pin 两行 |
+| `expected/catalog.json` | **未出现于改动清单** | ✅ = 未变 |
+
+**`sqlgen_test.go` 的「移除」判定（本批唯一需要裁决的一处）**：移除的是 **pending 表里那条 `row-relative link` 断言**（它断言的正是本批要删的拒绝分支 ⇒ 保留必红），替换为 `linkSpec` + `TestRowRelativeLinkIsLoweredThroughTheVocabulary`（正向逐字 SQL）+ `TestLinkVocabularyFailsOnAnUndeclaredKindOrArm`。
+⇒ **pending 负例断言 → 正向逐字断言 = 严格增强**，⛔ **不是放宽断言** ✅
+
+**pin 判定**：`agui_e2e_test.go` 的 diff 恰好 **2/2** —— `! = 6` → `!= 7` 与消息 `want 6` → `want 7`。⛔ 无 `>=`、无删断言、无 `t.Skip` ⇒ **未放宽**，与 T-E 的 `5`→`6`（`7a9b00a`）**逐字同形** ✅
+
+### 47.3 向后兼容与全量验收（我的重跑）
+
+| 口径 | 实测 |
+|---|---|
+| `go test -count=1 ./...` | **ok=20 / FAIL=0** ✅ |
+| 裸跑 `conformance` | **T0 50 / 0 skipped / exit=0** ✅ |
+| `presentation.x6` | **77 / exit=0** ✅ |
+| `wire.x6` | **51 / exit=0** ✅ |
+| `reporting.x6` | **79 / exit=0** ✅ |
+| `service.x6` | **67 / exit=0** ✅ |
+| `analytics.x6` 单跑 | **113/0**（改前 111）✅ |
+| `per`/`compare` 拒绝是否保留 | ✅ committed `sqlgen.go:330`（`declares per`）· `:336`（`declares compare`）**原样在** |
+
+**D-20 的客观判据实测**（owner 裁「接口加方法 + target 侧实现」）：
+```text
+$ git show dd82453:internal/analytics/sqlgen.go | grep -n 'sqlite|mysql'
+46:	DialectSQLite = "sqlite"
+47:	DialectMySQL  = "mysql"
+改前 (dd82453^) 计数 = 2 ; 改后 (dd82453) 计数 = 2   ⇒ 新增引擎词法 0 处 ✅
+```
+⇒ **零词法泄漏**，owner 的裁决正确落实。
+
+**提交纪律**：`dd82453` = **11 files**（全部落在授权域内，零越界）· `b49a9fb`/`832e74c` 仅动 R33 ✅
+
+### 47.4 🔴 lead 自纠：我给 `T-F1` 的一个前提是**错的**
+
+我在补要求 9 里写：「`cmd/agui-emit/analytics.schema.json:142-145` 已声明 `link_days` 为 `integer` **且被 `agui_e2e_test.go` 实际消费**」。
+**该「被消费」不成立。** 我的注入路径：用 `git grep -ln 'analytics.schema.json' HEAD` 拿到**文件级命中**就当成「被消费」——**这正是我自己在 memory §3 写下的「grep 片段不得单独作语义证据」**。
+
+实测（我自跑）：
+| 对象 | 实测 |
+|---|---|
+| `agui_e2e_test.go` 中该 schema 的命中 | `git show HEAD:... \| grep -n -B1 -A1` ⇒ **`:31`/`:446` 是注释**，**`:470` 在 `fmt.Sprintf` 的报错消息字符串里** ⇒ 全是**提及** |
+| 机器校验 | `go.mod` **无任何 JSON Schema 校验器依赖** |
+| 消费者 | `cmd/agui-emit/main.go:42-47` 的 `column` 结构体只有 `Name/Role/Agg/Label` ⇒ **不读** `per`/`bucket`/`link_days`/`duration` |
+
+⇒ **`T-F1` 的判定成立**，它 R33 §11 的「**停下上报**」是**正确处置**（⛔ 不是「违反了前提」——我没有把这条写进任何文档，其 R33 报告内也**没有**这条错误自我登记，无需更正）。
+⇒ 补要求 9 的**前提作废**，我已在给 `T-F1` 的裁决里声明作废。
+
+**schema 的精确特性（比「prose」与「契约」两种说法都更准）**：
+`analytics.schema.json` 是**成文的消费者契约**，但只有**其中 2 条规则**被**手工移植**为可执行检查（`agui_e2e_test.go:445-447` 的 `checkConsumerContractRules`：`role ∈ {dim,measure}`、`param.required`）；
+其余声明（4 个列属性）**既无手工移植、也无机器校验、且 `agui-emit` 不读**。
+⚠️ 与本仓既有记录呼应：`PROGRESS.md:2248`/`:2301` 记过一次同类「agent 把归因更正到**消费者自己的契约** `analytics.schema.json:127`」并被记为**合格范式** ⇒ 该 schema 在**惯例层**是契约，在**执行层**只覆盖 2 条。
+
+### 47.5 裁决：`link_days` 是否要 surface 到列对象 ⇒ **选 (a) 认可现状**，(b) 否决
+
+`T-F1` R33 §11 提出两选：
+- **(a) 认可现状**（`link_days` 是列属性、非本批契约；正例已满足 §4.5）
+- **(b) 扩大范围**（让 `link_days` 出现在列对象/results.json）
+
+**裁定 (a)**。否决 (b) 的理由是硬约束而非偏好：(b) 要造一个**没有读者的写者** —— `cmd/agui-emit` 的 `column` 结构体**根本不读** `link_days`，而它是该 artifact 的唯一消费者 ⇒ 直接违反「凡新增字段必须能回答『**谁读它？**』并给出消费点 `文件:行号`」。
+且 §4.5 的原话是「加一个声明 link 的**正例查询**」，`T-F1` 交付的正是**在 `requires[].link` 上声明 `{kind, days}` 的查询** ⇒ **它就是 §4.5 所要求的**。
+⇒ 该决策的**重开条件**：若将来实现「analysis → agui-emit 的列属性 surface」（即给 `column` 结构体加读端），则 (b) 应随之复核。
+
+### 47.6 新登记 **O3**（另立项，⛔ 不在 `T-F1` 范围）
+
+`cmd/agui-emit/analytics.schema.json` 声明的 4 个列属性（`per`/`bucket`/`link_days`/`duration`）**既无消费者（`column` 不读）也无校验器（`go.mod` 无依赖）**。
+⇒ 属「**成文契约 / 执行覆盖**」的漂移，与 §46.6 对 schema 的定性同源，也与 `R26:186` 的表述（「`agui-emit` 消费的是…（`analytics.schema.json`，`additionalProperties:false`）」）**同源** —— 后者把「成文契约」读成了「实际消费」。
+⇒ 待 owner 裁决：是**补消费端**，还是**把 schema 降级为纯文档并删掉未实现的声明**。
+
+### 47.7 一条 minor（⛔ 不要求改动，如实登记）
+
+`sqlgen_test.go` 的 `TestRowRelativeLinkIsLoweredThroughTheVocabulary` 注释写「The assertion is **byte-for-byte**」，但断言实现是 `strings.Contains(sql, fragment)` —— **注释强度超过证据强度**。
+⚠️ 这不是产物缺陷：真正的**逐字节**判据来自语料 golden，且我已用 A/B-B 实测其有效（`first difference at …:5`）。
+⇒ 为两句注释重开改动不划算，**保留现状**，登记于此。

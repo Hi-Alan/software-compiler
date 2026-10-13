@@ -23,6 +23,8 @@
 11. **结论强度不得超过证据强度**：绝对量化词（都/必然/所有）是自检信号；静态阅读只支持「可能/倾向」；agent 报「复现不出」是在守纪律，不是拆台。
 12. **验行号要同时验版本**：核对文档里的 `文件:行号` 必须用 `git show HEAD:<file> | grep -n`，⛔ 不直接读工作区——**同 worktree 内有 agent 在途改该文件时，工作区行号会整体偏移**（实测 `sqlgen.go` 偏移 −2：文档记的 `link_days` 拒绝区 `:334-340` 在工作区已变成 `compare` 拒绝）。写文档时行号须**明示版本锚点**（HEAD / 某提交 / 工作区）。
 13. **二手文档的「前置条件」有保质期**：转述的报告里「本仓无 X」「需先裁 Y」类表述，派发前必须落回仓库事实复核并附**复核提交**。实测 2 条前置已失效（`PRES-066/068`「Reserved 转正」不是输入门而是强制输出，`internal/diagnostic/analysis_codes_test.go:154` 强制；`compare` 的「平移落法未定」前提已由 `r26-shape` 落地，`internal/analytics/window.go:33/62/103`）。**报告当时的正确描述 ≠ 今天仍正确。**
+14. **`grep -l` 的「文件级命中」≠「被消费」**：判某 artifact 是否被消费，必须看**命中的性质**（代码 / 注释 / 报错消息字符串），并给**消费点 `文件:行号`**。实测踩坑：由 `git grep -ln 'analytics.schema.json'` 得出「schema 被 `agui_e2e_test.go` 消费」，实为 `:31`/`:446` 注释 + `:470` 在 `fmt.Sprintf` 消息串；`go.mod` 无 schema 校验器、`cmd/agui-emit/main.go:42-47` 的 `column` 不读该字段 ⇒ 该 schema 是**成文契约但只有 2 条规则被手工移植为可执行检查**（`checkConsumerContractRules`）。⇒ 与 §3「grep 片段不得单独作语义证据」同族，此处补上「**受控词是 -l 时尤其危险**」。
+15. **注入正确 ≠ 测试正确**：verifier 必须**换变量**做受控对照（T-F1 删 mysql 臂 ⇒ 我删 sqlite 臂），并补一层**语义突变**（把 `<=` 改成 `<`，SQL 仍合法）——后者才是检验「闸门绿但产物坏」的那一层。只做「删臂」（构建失败路径）无法区分「闸门在管算术」与「闸门只管词汇缺不缺」。
 
 ## 3. 工具陷阱（本机 shell 的 grep/sed/find 是 toybox shim）
 - toybox 0.8.13 的 BRE 不支持 `\|`/`\d`/`\>`，无 `-P`，**静默返回空 + exit 1**（假阴性）。优先级：① Grep 工具（rg+PCRE2）② `~/.local/bin/rg` ③ shell 加 `-E` 或 `/usr/bin/grep`。
