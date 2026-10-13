@@ -722,3 +722,125 @@ queries:
 		})
 	}
 }
+
+// referenceMeasureSpec exercises a measure over a REFERENCE field for each agg
+// the field type admits, plus one non-reference control and one guarded
+// (filtered) reference measure.
+//
+// `customer` is a reference to Customer, so its storage column is the foreign
+// key (naming.FKName: Customer → customer_id), NOT the logical name `customer`.
+// `amount` is an integer and stores itself — the control that must NOT be
+// renamed.
+const referenceMeasureSpec = `version: "0.1"
+app: crm
+queries:
+  - id: distinct_customers
+    entity: Visit
+    measures: [{name: customers, agg: count_distinct, field: customer}]
+  - id: min_customer
+    entity: Visit
+    measures: [{name: lo, agg: min, field: customer}]
+  - id: max_customer
+    entity: Visit
+    measures: [{name: hi, agg: max, field: customer}]
+  - id: guarded_distinct
+    entity: Visit
+    measures:
+      - {name: customers_done, agg: count_distinct, field: customer, filter: [{field: status, op: equals, values: [done]}]}
+  - id: sum_amount
+    entity: Visit
+    measures: [{name: total, agg: sum, field: amount}]
+`
+
+// TestReferenceMeasureAggregatesThePhysicalForeignKeyColumn pins the column a
+// measure actually aggregates.
+//
+// The spec's `field:` is a LOGICAL field name; the storage column is not it.
+// A reference field stores its target's foreign key, so a measure that keeps
+// the logical name renders `COUNT(DISTINCT visits.customer)` — a statement
+// that compiles, renders, passes every shape check, and then dies on the real
+// schema with `no such column: visits.customer`. Nothing in the pre-r26 gate
+// read the column, so the defect sat in a committed golden.
+//
+// Both directions are asserted: the reference measure resolves to the foreign
+// key, and a non-reference measure is NOT renamed. The manifest's audit field
+// keeps the logical name — the two facts are different and both are wanted.
+func TestReferenceMeasureAggregatesThePhysicalForeignKeyColumn(t *testing.T) {
+	doc, diags := analytics.Decode([]byte(referenceMeasureSpec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	snap := artifactSnapshot(t)
+	res := analytics.Compile(doc, snap, "finance")
+	if res.Failed() {
+		t.Fatalf("compile failed: %v / %v", res.Diagnostics, res.Rejected)
+	}
+	files, _, err := analytics.GenerateSQL(res, artifactTarget(t))
+	if err != nil {
+		t.Fatalf("generate sql: %v", err)
+	}
+
+	cases := []struct {
+		query, fragment string
+	}{
+		// count_distinct admits a reference (the batch's defect).
+		{"distinct_customers", "COUNT(DISTINCT visits.customer_id)"},
+		// min/max carry no type gate, so a reference is admissible here too.
+		{"min_customer", "COALESCE(MIN(visits.customer_id), 0)"},
+		{"max_customer", "COALESCE(MAX(visits.customer_id), 0)"},
+		// the guarded arm: the CASE-with-THEN expression must also carry the
+		// physical column, or a filtered reference measure regresses alone.
+		{"guarded_distinct", "THEN visits.customer_id END"},
+		// the control: a self-named field must not be renamed to `amount_id`.
+		{"sum_amount", "COALESCE(SUM(visits.amount), 0)"},
+	}
+	for _, tc := range cases {
+		for _, dialect := range analytics.Dialects {
+			sql := sqlFor(files, tc.query, dialect)
+			if sql == "" {
+				t.Errorf("%s.%s: no statement emitted", tc.query, dialect)
+				continue
+			}
+			if !strings.Contains(sql, tc.fragment) {
+				t.Errorf("%s.%s does not aggregate the physical column:\n  want fragment: %s\n  got:\n%s",
+					tc.query, dialect, tc.fragment, sql)
+			}
+		}
+	}
+
+	// The exact text this batch replaced. Asserting its absence ties the gate
+	// to the defect rather than only to the fixed shape: a renderer switched
+	// back to the logical name reproduces it verbatim.
+	if sql := sqlFor(files, "distinct_customers", analytics.DialectSQLite); strings.Contains(sql, "COUNT(DISTINCT visits.customer)") {
+		t.Errorf("distinct_customers still aggregates the LOGICAL field name "+
+			"(no such column on the real schema):\n%s", sql)
+	}
+
+	// The IR keeps BOTH facts: Field is the declared logical name (the
+	// manifest's audit trail), Column is the resolved physical column.
+	byID := map[string]analytics.MeasureIR{}
+	for _, q := range res.IR.Queries {
+		if len(q.Measure) == 1 {
+			byID[q.ID] = q.Measure[0]
+		}
+	}
+	for id, want := range map[string]struct{ field, column string }{
+		"distinct_customers": {"customer", "customer_id"},
+		"min_customer":       {"customer", "customer_id"},
+		"max_customer":       {"customer", "customer_id"},
+		"sum_amount":         {"amount", "amount"},
+	} {
+		got, ok := byID[id]
+		if !ok {
+			t.Errorf("%s: no measure in the IR", id)
+			continue
+		}
+		if got.Column != want.column {
+			t.Errorf("%s: MeasureIR.Column = %q, want %q", id, got.Column, want.column)
+		}
+		if got.Field != want.field {
+			t.Errorf("%s: MeasureIR.Field = %q, want the declared logical name %q",
+				id, got.Field, want.field)
+		}
+	}
+}

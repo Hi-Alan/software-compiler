@@ -117,9 +117,20 @@ type LinkIR struct {
 
 // MeasureIR is one compiled aggregate column.
 type MeasureIR struct {
-	Name  string `json:"name" yaml:"name"`
-	Agg   string `json:"agg" yaml:"agg"`
+	Name string `json:"name" yaml:"name"`
+	Agg  string `json:"agg" yaml:"agg"`
+	// Field is the LOGICAL field name the spec declared, kept verbatim for the
+	// manifest's audit trail.
 	Field string `json:"field,omitempty" yaml:"field,omitempty"`
+	// Column is Field resolved to the physical storage column, by the same
+	// convention this file already applies on the join side (naming.FKName in
+	// viaJumps / compileRequire): a reference field stores its target's foreign
+	// key, every other field stores its own name. It is resolved HERE, next to
+	// Table and for the same reason Table is (see QueryIR.Table's doc): the
+	// naming convention is applied once, by the package that owns it, rather
+	// than re-derived by the SQL renderer — which has no snapshot and could only
+	// guess. Empty exactly when Field is empty (a `count`, which reads rows).
+	Column string `json:"column,omitempty" yaml:"column,omitempty"`
 	// Per names a reference field the measure is averaged per distinct value
 	// (a distinct-entity average rather than a distinct field count).
 	Per string `json:"per,omitempty" yaml:"per,omitempty"`
@@ -321,6 +332,7 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 			Name:   m.Name,
 			Agg:    m.Agg,
 			Field:  m.Field,
+			Column: ent.columnFor(m.Field),
 			Per:    m.Per,
 			Filter: append([]Predicate(nil), m.Filter...),
 		})
@@ -511,6 +523,37 @@ func entityField(snap *Snapshot, entity, field string) (FieldView, bool) {
 		return FieldView{}, false
 	}
 	return ent.Field(field)
+}
+
+// columnFor resolves one logical field of this entity to its physical storage
+// column. It is the measure-side application of the ONE reference convention
+// this package already applies on the join side — naming.FKName, which
+// viaJumps and compileRequire call for every foreign-key leg — and the same
+// rule internal/pass/relation.go derives into Enrichment.FieldColumn
+// (normalize.go:9-10) and internal/lower's columnFor (lower.go:523) applies:
+// a reference field stores <target>_id, every other field stores its own name.
+//
+// It calls naming.FKName rather than spelling "_id" here. A second spelling of
+// the convention is the drift bug this single call site exists to prevent: the
+// join legs and the measure columns must agree on a reference's column, or a
+// statement aggregates a column no JOIN produced.
+//
+// An empty field is returned as-is (a `count` names no field), and an
+// undeclared field is returned unchanged, matching pass.Enrichment.ColumnFor:
+// authorization already refused it, and inventing a name for a field the
+// snapshot does not carry is exactly the guess this resolution removes.
+func (e *EntityView) columnFor(field string) string {
+	if e == nil || field == "" {
+		return field
+	}
+	f, ok := e.Field(field)
+	if !ok {
+		return field
+	}
+	if f.Type == "reference" && f.Target != "" {
+		return naming.FKName(f.Target)
+	}
+	return f.Name
 }
 
 // dimensionHost walks a via chain to the entity that owns the grouping field.

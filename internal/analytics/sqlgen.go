@@ -565,7 +565,10 @@ func (b *sqlBuilder) buildWholeQuery(q *QueryIR, m MeasureIR) error {
 	sql := tmpl
 	sql = strings.ReplaceAll(sql, "{where}", strings.Join(preds, " AND "))
 	sql = strings.ReplaceAll(sql, "{table}", q.Table)
-	sql = strings.ReplaceAll(sql, "{column}", columnRef(q.Table, m.Field))
+	// The column is the RESOLVED physical column, never the spec's logical
+	// field name — see MeasureIR.Column. The renderer has no snapshot, so it
+	// can only read the resolution the compile already made.
+	sql = strings.ReplaceAll(sql, "{column}", columnRef(q.Table, m.Column))
 	// The query form's contract is that it yields exactly one column, aliased
 	// _v. Naming it here is what makes the statement's result column set agree
 	// with the manifest's — a template that dropped the alias would produce a
@@ -678,7 +681,7 @@ func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
 	}
 	if len(m.Filter) == 0 {
 		// count declares no column: COUNT(*) reads rows, not a field.
-		return strings.ReplaceAll(tmpl, "{column}", columnRef(b.table, m.Field)), nil
+		return strings.ReplaceAll(tmpl, "{column}", columnRef(b.table, m.Column)), nil
 	}
 	guard, err := b.filterGuard(m)
 	if err != nil {
@@ -689,7 +692,7 @@ func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
 	// expression: SUM(CASE WHEN p THEN 1 ELSE 0 END) is the portable spelling
 	// of a filtered count, and asking the target how it spells `sum` keeps
 	// this file free of an aggregate spelling.
-	if m.Field == "" {
+	if m.Column == "" {
 		if tmpl, err = b.vocab.AggregateExpr("sum"); err != nil {
 			return "", fmt.Errorf("measure %s: filtered count needs the storage aggregate \"sum\": %w", m.Name, err)
 		}
@@ -700,7 +703,7 @@ func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
 	// reporting closed set already skips NULL — SUM and AVG over an all-NULL
 	// group are NULL, and COUNT(DISTINCT …) never counted one — so coalescing
 	// to 0 would invent a value the engine deliberately returns as absent.
-	guarded := "CASE WHEN " + guard + " THEN " + columnRef(b.table, m.Field) + " END"
+	guarded := "CASE WHEN " + guard + " THEN " + columnRef(b.table, m.Column) + " END"
 	return strings.ReplaceAll(tmpl, "{column}", guarded), nil
 }
 

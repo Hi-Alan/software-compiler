@@ -16,7 +16,6 @@ SCHEMA = """
 CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, level TEXT, source TEXT);
 CREATE TABLE visits (
   id INTEGER PRIMARY KEY,
-  customer INTEGER,
   customer_id INTEGER,
   status TEXT,
   kind TEXT,
@@ -34,14 +33,14 @@ SEED_CUSTOMERS = [
     (3, "Cinder", "vip", "web"),
 ]
 
-# (id, customer, customer_id, status, kind, amount, is_priority, created_at)
+# (id, customer_id, status, kind, amount, is_priority, created_at)
 SEED_VISITS = [
-    (1, 1, 1, "planned", "onsite", 100, 1, "2026-01-05T09:00:00Z"),
-    (2, 1, 1, "done", "phone", 250, 1, "2026-01-06T10:00:00Z"),
-    (3, 2, 2, "done", "onsite", 40, 0, "2026-01-07T11:00:00Z"),
-    (4, 2, 2, "lost", "phone", 0, 0, "2026-01-08T12:00:00Z"),
-    (5, 3, 3, "done", "onsite", 500, 1, "2026-01-09T13:00:00Z"),
-    (6, 3, 3, "planned", "phone", 75, 0, "2025-12-31T23:00:00Z"),  # outside window
+    (1, 1, "planned", "onsite", 100, 1, "2026-01-05T09:00:00Z"),
+    (2, 1, "done", "phone", 250, 1, "2026-01-06T10:00:00Z"),
+    (3, 2, "done", "onsite", 40, 0, "2026-01-07T11:00:00Z"),
+    (4, 2, "lost", "phone", 0, 0, "2026-01-08T12:00:00Z"),
+    (5, 3, "done", "onsite", 500, 1, "2026-01-09T13:00:00Z"),
+    (6, 3, "planned", "phone", 75, 0, "2025-12-31T23:00:00Z"),  # outside window
 ]
 
 WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
@@ -50,7 +49,7 @@ WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
 def build_db(conn):
     conn.executescript(SCHEMA)
     conn.executemany("INSERT INTO customers VALUES (?,?,?,?)", SEED_CUSTOMERS)
-    conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
+    conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
     conn.commit()
 
 
