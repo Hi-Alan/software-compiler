@@ -2122,4 +2122,66 @@ agent 按纪律 10 报的前提冲突，**lead 已亲验两条锚点**：
 4. S7a-2b 仅剩 `SKILL.md`（等 owner 一句话）⇒ 清完即 **S7b 解锁**。
 
 
+## 27. 🔴 owner 裁决：N1 走路线 (A)「产出迁就消费者」（2026-10-13 03:0x）
 
+### 27.1 裁决内容
+
+owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨的实现可能不够灵活强大，需要把 sc-mini 的引入进来」。
+
+### 27.2 lead 对前提的取证（**前提一半不成立，但指向了正确的问题**）
+
+| owner 前提 | 取证结果 | 证据 |
+|---|---|---|
+| reporting 轨窗口实现「不够灵活强大」 | ❌ **不成立**：两侧**逐行同构**，`shiftBound` **逐字符相同** | 本仓 `internal/lower/reporting.go:115-166` ↔ sc-mini `internal/pass/lower_backend.go:938-993`；`shiftBound` 分支体（`Days += offset` / `Days += 7*offset` / `Months += offset` / `Years += offset`）两边一致 |
+| 需要把 sc-mini 的引入进来 | ✅ **成立，但落点在产出层而非窗口函数**：本仓 `analytics.json` 是 sc-mini 契约的**真子集** | 见 §27.3 |
+
+⇒ **两项结论**：① 窗口求值**不引入** sc-mini 的版本（产物会完全相同）；但按 owner 指示，算法应在 **analytics 轨内自持**，⛔ **不跨轨 import reporting 的类型/函数**（`tir2.Bound` + `reportingWindowBounds` 属 reporting 词汇，analytics 现有 `WindowIR`——跨轨耦合正是本仓架构原则要避免的）。② 真正要「引入」的是 **sc-mini analytics 轨的产出能力**（§27.3 缺口）。
+
+### 27.3 权威目标形态（sc-mini 实际产出物，非文档转述）
+
+来源：`/Users/edo/Projects/sc-mini/examples/agent-analytics/golden/analytics.json`（27 查询，实测键频次）：
+
+| 层 | 键（出现次数） |
+|---|---|
+| 顶层 | **仅 `queries`**（无 `app`/`spec_version`/`subject`/`dialects`/`rejected_fields`） |
+| query | `id`27 · `label`27 · **`file`27** · **`date_column`27** · `columns`27 · `params`25 · `limit`20 · `order`16（**数组 `[{name,desc}]`**）· **`rows`9** · `generated`1 · `compare_of`1 |
+| column | `name`43 · **`role`43（`dim`\|`measure`）** · **`label`43** · `agg`28 · `bucket`1 · `per`2 · `link_days`1 · `duration`3 |
+| param | `name`50 · `kind`50 · **`layout`50** · **`bound`50**（`{anchor, years?/months?/days?}`，零值省略；实测 `from={anchor:month,months:-1}` / `to={anchor:month}` = `windowBounds`+`shiftBound` 的产物） |
+| row | `key`25 · `label`25（`label == key`，`pass/analytics.go:424-436`） |
+
+### 27.4 本仓缺口分类（**决定批次划分**）
+
+| # | 目标字段 | 本仓现状 | 类别 |
+|---|---|---|---|
+| 1 | query `date_column` | **有数据不发射**：`QueryIR.DateField`（`analytics/compile.go:44`，默认 `created_at`） | 形态 |
+| 2 | column `label` | 无列级 label；sc-mini 侧恒等于 `name`（43/43） | 形态（可推导） |
+| 3 | column `bucket` | **有数据不发射**：`DimensionIR.Bucket`（`compile.go:~58`） | 形态 |
+| 4 | column `role` | `dimension` → 需 `dim` | 形态 |
+| 5 | query `file` | 本仓是 `files`(**map** dialect→path) → 需单值 `sql/<id>.sql` | 形态 |
+| 6 | query `order` | 本仓**字符串** → 需数组 | 形态 |
+| 7 | query `rows` | 本仓是**列级 `keys`** → 需 query 级 `rows[{key,label}]`（取 `dims[0]`） | 形态 |
+| 8 | param `layout`+`bound` | 本仓 `window`（单边、共享）→ 需逐边 `bound`（求值算法两侧同构，可自持实现） | 形态 |
+| 9 | 顶层 `{queries}` only | 本仓多 5 个独有键 | ⚠️ **有意超集**，见 §27.5 |
+| 10 | column `per`/`link_days`/`duration` | ⚠️ **待取证**：本仓是否有对应语义来源 | **能力待判** |
+| 11 | query `generated`/`compare_of` | ⚠️ **待取证**：本仓 `CompareIR`（`compile.go:47`）存在但清单不表达 | **能力待判** |
+| 12 | 27 查询 vs 本仓语料查询数 | 本仓语料 = `conformance/extensions/analytics.x6/input/{business.ir.yaml,analysis.yaml}`，与 sc-mini `examples/agent-analytics/` **非同一语料** | ⚠️ 端到端判据的前提 |
+
+### 27.5 ⚠️ 顶层独有字段的处理（**不由 agent 自裁**）
+
+严格按契约，顶层应为 `{queries:[...]}`。但本仓 5 个独有键里 **`rejected_fields` 是授权拒绝留痕**（属既有「重要语义」，见 §9）。⇒ **本批不删**，作为**有意超集**登记；schema 校验的剩余 error 须**逐条归因**（「有意超集」vs「能力缺口」），⛔ **不得为凑 schema 通过而删除语义字段、也不得放宽 schema**（那是「改断言掩盖缺陷」）。
+
+### 27.6 派发（2 批，文件域不重叠）
+
+| 批次 | 任务 | 文件域 |
+|---|---|---|
+| **`r26-shape`** | 形态改造：补齐 §27.4 的 1–8 项，使本仓产出可被 `cmd/agui-emit` 正确消费；重生成 `analytics.x6` expected | 可改 `internal/analytics/**` + 该扩展 `expected/`；⛔ 禁改 `cmd/**`、`templates/**`、schema、`internal/lower/**` |
+| **`r26-cap`** | **纯取证**：判定 §27.4 的 10–12 项属「形态缺口」还是「能力缺口」，给出本仓语义来源 `文件:行号` 或「需 port sc-mini 的哪一段」 | ⛔ **只写报告**，不动任何代码 |
+
+**延后**（依赖 `r26-shape`）：`r26-e2e` = 端到端闸门（`本仓 compile → analytics.json → agui-emit → 事件序列`，与 sc-mini 权威 events 比对）+ 把 emitter 挂进 T0。
+
+### 27.7 判据（⛔ 不得用「schema 通过」代替）
+
+1. **主判据**：改造后本仓产出的 `analytics.json` 喂给 `cmd/agui-emit`，其输出与「同一份数据用 sc-mini 契约产出喂同一 emitter」**语义一致**；`role` 不再是 `dimension`、`params` 不再丢 `layout`/`bound`。
+2. schema 的 error 数（现 **73**）必须给出**改造后的数与逐条归因**。
+3. 闸门活性：所有新增断言须**塞垃圾验证会变红**。
+4. 凡「N/M 通过」须写**取样全集**；conformance 须写**口径三要素**。

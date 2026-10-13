@@ -192,3 +192,30 @@ R22-A 报「**10** 份 v2 语料」，R23-A 报「**17/17** 输入」，**lead �
 
 **顺带登记的空白**：本仓 `windowPredicates`（`analytics/sqlgen.go:355-363`）只发 `:from`/`:to` 占位符 +
 `Window` 指针 ⇒ **全仓无运行时把 window 求值成日期**。属既有「零消费」族，任何对齐路线都要回答它。
+
+## 19. N1 裁决：路线 **(A) 产出迁就消费者**（2026-10-13）
+
+owner 裁决：**改本仓产出**去符合 sc-mini 6-4 契约，并附前提「reporting 轨实现可能不够灵活强大，需引入 sc-mini 的」。
+
+⚠️ **前提取证后一半不成立**：本仓 `internal/lower/reporting.go:115-166`（`reportingWindowBounds`+`shiftBound`）与
+sc-mini `internal/pass/lower_backend.go:938-993`（`windowBounds`+`shiftBound`）**逐行同构**，`shiftBound` 分支体**逐字符相同**。
+⇒ **窗口求值不引入 sc-mini 版本**（产物会完全相同）；但按 owner 指示该求值应在 **analytics 轨内自持**，
+⛔ 不跨轨 import `internal/lower` 的 `tir2.Bound`/`reportingWindowBounds`。
+
+✅ **前提的另一半成立，落点在产出层**：本仓 `analytics.json` 是 sc-mini 契约的**真子集**。权威目标形态来自
+`/Users/edo/Projects/sc-mini/examples/agent-analytics/golden/analytics.json`（27 查询，实测键频次）：
+- 顶层**仅 `queries`**；query: `id/label/file/date_column/columns/params/limit/order(数组 [{name,desc}])/rows/generated/compare_of`
+- column: `name/role(dim|measure)/label/agg/bucket/per/link_days/duration`
+- param: `name/kind/layout/bound{anchor,years?/months?/days?}`（零值省略；`from={anchor:month,months:-1}`/`to={anchor:month}`）
+- row: `key/label`（`label == key`，`pass/analytics.go:424-436`）
+
+**缺口分类**（决定批次）：形态层 = `date_column`（本仓 `QueryIR.DateField` 有数据不发射）、列级 `label`（=name）、
+列级 `bucket`（`DimensionIR.Bucket` 有数据不发射）、`role` 改名、`file` 单值、`order` 数组化、query 级 `rows`（取 `dims[0]`）、
+`layout`+逐边 `bound`；**能力待判** = 列 `per`/`link_days`/`duration`、`generated`/`compare_of`、语料/查询数差异。
+
+⛔ **顶层独有键（`app`/`spec_version`/`subject`/`dialects`/`rejected_fields`）不删**（`rejected_fields` = 授权拒绝留痕，属重要语义）；
+⛔ 不得为让 schema 通过而删语义字段或放宽 `cmd/agui-emit/analytics.schema.json`。
+⇒ 纪律：**「schema 通过」不得当作判据**（那是自证），真判据是「产出喂给 emitter 后语义正确」。
+
+派发：`r26-shape`（形态层，`internal/analytics/**` + `analytics.x6/expected` 重生成）· `r26-cap`（**纯取证**，只写报告）；
+延后 `r26-e2e`（端到端闸门 + 把 emitter 挂进 T0）。
