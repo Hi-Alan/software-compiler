@@ -119,6 +119,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	if hasAction("create") {
 		pages = append(pages, capir.PageCap{
 			Kind:       "form",
+			Mode:       capir.ModeCreate,
 			Entity:     e.Name,
 			Label:      e.Label,
 			Path:       "/" + path + "/create",
@@ -129,6 +130,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	if hasAction("update") {
 		pages = append(pages, capir.PageCap{
 			Kind:       "form",
+			Mode:       capir.ModeEdit,
 			Entity:     e.Name,
 			Label:      e.Label,
 			Path:       "/" + path + "/:id/edit",

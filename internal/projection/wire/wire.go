@@ -530,11 +530,27 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 	return out, diags
 }
 
-// isEditForm tells the create form from the edit form by the structural fact
-// the lowering writes into the path (the same rule the v2 renderer applies):
-// an edit route carries the :id parameter.
+// isEditForm tells the create form from the edit form by the mode the
+// pattern declared on the page (CapIR PageCap.Mode, carried through Lower
+// into tir2.Page.Mode) — the create/edit route a pattern expands is a
+// structural fact, and the pattern is where that fact is decided. This
+// replaces an earlier inference from page.Path: the wire used to search the
+// route for `:id`, re-deriving in a consumer what the producer had already
+// stated.
+//
+// A form page with an EMPTY Mode is treated as NOT an edit form. That is
+// what the previous path test did to a page whose route carried no `:id`,
+// so no existing declaration changes meaning — but the case should not
+// arise: every form page the crud pattern expands declares its mode
+// (internal/pattern/crud.go), and a form page with no mode is a pattern
+// that has not been taught to say so. Treating empty as create would drop
+// the edit prefill (a silent loss of a live read); treating it as edit
+// would invent a consumer of the entity GET. Neither is safe to do
+// silently, so the honest reading is "not declared ⇒ not edit" plus the
+// comment that says why. Making the empty case an error is a behavior
+// change and is not this batch's call.
 func isEditForm(page *tir2.Page) bool {
-	return strings.Contains(page.Path, ":id")
+	return page.Mode == "edit"
 }
 
 // hasAction reports whether the entity's endpoint exposes the action.

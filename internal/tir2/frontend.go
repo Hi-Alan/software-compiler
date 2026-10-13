@@ -14,16 +14,18 @@ type Frontend struct {
 }
 
 // Page is one frontend page. The Kind closed set expands per §8 to
-// list | form | detail | dashboard with Mode create|edit; this batch's live
-// set is list | form — the crud pattern's only emissions. detail/dashboard
-// and mode have no producer until DP L1 detail views exist (constraint 4),
-// so they are neither declared nor registered yet; the registration comes
-// with the batch that makes them live.
+// list | form | detail | dashboard; this batch's live set is list | form —
+// the crud pattern's only emissions. detail/dashboard have no producer
+// until DP L1 detail views exist (constraint 4), so they are neither
+// declared nor registered yet; the registration comes with the batch that
+// makes them live.
 type Page struct {
 	Derives []DeriveAction `yaml:"derives,omitempty"`
 	// Kind is the view kind; this batch's live set is list | form.
 	Kind string `yaml:"kind"`
-	// Mode is create | edit, only on form pages. Not emitted yet (see Kind).
+	// Mode is create | edit, only on form pages, carried from CapIR
+	// PageCap.Mode — the pattern states which of the two form routes this
+	// page is, so consumers need not re-derive it from Path.
 	Mode   string `yaml:"mode,omitempty"`
 	Entity string `yaml:"entity"`
 	Label  string `yaml:"label"`

@@ -65,13 +65,13 @@ func fixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) {
 				{Name: "title", Type: "string"},
 				{Name: "category", Type: "reference"},
 			}},
-			{Kind: "form", Entity: "Ticket", Path: "/tickets/create", API: "tickets", Fields: []tir2.PageField{
+			{Kind: "form", Mode: "create", Entity: "Ticket", Path: "/tickets/create", API: "tickets", Fields: []tir2.PageField{
 				{Name: "title", Type: "string"},
 				{Name: "category", Type: "reference", Selector: &tir2.Selector{
 					Entity: "Category", Path: "categories", Display: "name", DisplayColumn: "name", SentinelField: "is_sentinel",
 				}},
 			}},
-			{Kind: "form", Entity: "Ticket", Path: "/tickets/:id/edit", API: "tickets", Fields: []tir2.PageField{
+			{Kind: "form", Mode: "edit", Entity: "Ticket", Path: "/tickets/:id/edit", API: "tickets", Fields: []tir2.PageField{
 				{Name: "title", Type: "string"},
 			}},
 		},

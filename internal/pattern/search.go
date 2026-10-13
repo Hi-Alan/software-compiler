@@ -168,6 +168,10 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			Path:  "/" + path,
 			Icon:  "entity",
 		}},
+		// The search pattern expands only the list surface; it declares no
+		// form page, so there is no create/edit route to record and Mode
+		// stays unset (mode is meaningful only on a form page —
+		// capir.PageCap.Mode).
 		Pages: []capir.PageCap{{
 			Kind:         "list",
 			Entity:       ctx.Entity.Name,

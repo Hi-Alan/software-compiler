@@ -839,9 +839,28 @@ type MenuCap struct {
 	Icon  string `yaml:"icon"`
 }
 
+// Form modes. A page either creates a record or edits one; the distinction is
+// what makes a form page a consumer of the entity read (an edit form prefills
+// from the entity GET, a create form writes without reading). Named to mirror
+// sc-mini's capir pair (its internal/capir/types.go), which states the same
+// create|edit closed set at the same layer.
+const (
+	ModeCreate = "create"
+	ModeEdit   = "edit"
+)
+
 // PageCap is a frontend page shell intent. Column/field names are logical BIR names.
 type PageCap struct {
-	Kind         string   `yaml:"kind"`
+	Kind string `yaml:"kind"`
+	// Mode is create|edit and is meaningful only on a `kind: form` page; the
+	// pattern declares no mode on a list page and none is emitted there. It is
+	// a STRUCTURAL fact, not a product decision: which of the two form pages a
+	// pattern expands — the `/create` route or the `/:id/edit` route — is
+	// fixed by the crud pattern (internal/pattern/crud.go), and the mode
+	// records it so consumers need not re-derive it from the path. Consumers
+	// include internal/projection/wire's isEditForm, which previously inferred
+	// the same fact by searching the route for `:id`.
+	Mode         string   `yaml:"mode,omitempty"`
 	Entity       string   `yaml:"entity"`
 	Label        string   `yaml:"label"`
 	Path         string   `yaml:"path"`

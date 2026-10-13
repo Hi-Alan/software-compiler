@@ -50,6 +50,7 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap, authz *entityAuthz) tir2.Page {
 	out := tir2.Page{
 		Kind:         page.Kind,
+		Mode:         page.Mode,
 		Entity:       page.Entity,
 		Label:        page.Label,
 		Path:         page.Path,
