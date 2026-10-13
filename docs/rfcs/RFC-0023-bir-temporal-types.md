@@ -2,7 +2,8 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted` |
+| **Accepted** | 2026-10-13（owner 批准 §11 五处 🟡 · §6.6 门控形态 · §6.7 要求 1 承载点） |
 | **Created** | 2026-10-13 |
 | **Task** | 批次 `R27b`（起草任务）；证据来源 [R27-temporal-scope.md](../planning/integrate-sc-mini/reports/R27-temporal-scope.md) |
 | **Closes** | appendix-b [G14](../spec/appendix-b-open-decisions.md) 的**字段类型部分**（**部分关闭**，见 §10.3） |
@@ -11,14 +12,14 @@
 | **Conformance** | Level 2（字段类型系统，0.5.0 起）＋ analytics 扩展（时态锚的可达性） |
 | **Reference** | `SC/internal/bir/field_types.go:41-42`（sc-mini 首类时态类型）；[R27-temporal-scope.md](../planning/integrate-sc-mini/reports/R27-temporal-scope.md) |
 
-> **读者注意（本 RFC 的性质）。** 本文是**起草**（`draft`），只做**落点裁决与规范文本提议**，
+> **读者注意（本 RFC 的性质）。** 本文**已获 owner 接受**（`accepted`，2026-10-13），做**落点裁决与规范文本提议**，
 > **不实现任何代码**，**不改 `spec/**`、`schemas/**`、`internal/**`、`templates/**`、`conformance/**`、`cmd/**`**。
 > 每个决策点显式标注两类之一：
 >
 > | 标记 | 含义 |
 > |---|---|
 > | ✅ **DECIDED** | owner 已裁决，本文照录为其规范后果，不再作为选项呈现 |
-> | 🟡 **PROPOSED — awaiting owner ratification** | 存在真实权衡，本文给建议 + 理由 + 锚点，**不代裁** |
+> | 🟡 **PROPOSED** | 起草时存在真实权衡，本文给建议 + 理由 + 锚点、**不代裁**；**本文内五处 🟡 已全部获 owner 批准（2026-10-13）**，见 §11 |
 >
 > **证据纪律**：本文所有 `文件:行号` 均在当前 worktree（或只读 sc-mini 仓）**逐条实读确认**；
 > 凡静态阅读支持的结论，强度上限为「倾向 / 推断」，**不写成绝对断言**。
@@ -331,9 +332,9 @@ listed here.
 则 `0.2`/`0.3`/`0.4` 文档也能声明 `type: date`——**新类型不会被版本门控拦住**。
 
 **要求（实现批次）：** 新增一条门控——**声明 `date`/`datetime` 的文档版本 MUST ≥ `0.5`，否则报 `PROC-001`**，
-与 RFC-0015 的 `TestFieldTypeSystemVersionGate` 同型（`PROC-001` 号位复用，不新增码）。
+与 RFC-0015 的 `TestFieldTypeSystemVersionGate` 同型（`PROC-001` 号位复用，不新增码）——**owner 已于 2026-10-13 确认此形态**。
 
-### 6.7 存储格式与比较卫生（**实测驱动**的规范要求；随 D4 一并待 owner 批准）
+### 6.7 存储格式与比较卫生（**实测驱动**的规范要求；已随 D4 获 owner 批准 2026-10-13）
 
 「`date` 选 `TEXT`（SQLite）」的前提是一条**受条件约束**的性质：**「字典序 = 时间序」不是无条件成立的**。
 [R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E2/E1/E3 给出实测反例
@@ -358,7 +359,9 @@ listed here.
 1. **存储格式闭集**：时态列只接受编译器 layout——`date` = `2006-01-02`、`datetime` = `2006-01-02 15:04:05`
    （常量见 `internal/analytics/window.go:122-123`）；**MUST 拒绝**其余拼写（含带 `T`/`Z`/时区偏移的 ISO 变体）。
    这是**防御性规范性选择**——目的是**防止未来载荷注入异形格式而破坏序**，**不是**对「当前已存在该注入」的修复。
-   **承载该拒绝的消费者落点**（BIR 值域校验 vs 各 target 入参校验）**留给实现批次**，本文不指定。
+   **承载该拒绝的消费者落点已裁为 `BIR 值域校验`**（owner 2026-10-13）。
+   ⚠️ 但 BIR 中**具体哪个构造**携带时态值（字段 `default:` / CEL 字面量 / 查询参数值 / 其它）**仍待实现批定位**；
+   本文不代指形态——**查不到消费者就不得臆造校验面**（§6 的形态纪律）。
 2. **比较一律半开区间**：把「落在某一天内」表达为 `[d, d+1day)`；生成的目标代码 **MUST NOT** 以裸 `<=` 或 `=`
    去命中一个可能装有时刻的时态列。
 
@@ -495,18 +498,18 @@ RFC-0015 §5（`:104`）记录了对 `level-2-profile.md` §1 的动作：移除
 
 ## 11. Decision points（D1–D9）
 
-> ✅ = owner 已裁决，本文照录为规范后果；🟡 = 本文给建议 + 理由 + 锚点，**待 owner 批准**。
+> ✅ = owner 已裁决，本文照录为规范后果；🟡 = 起草时为建议，**现已全部获 owner 批准（2026-10-13）**。
 
 | # | 决策点 | 裁决 / 提案 | 标记 | 锚点（本 worktree 实读） |
 |---|---|---|---|---|
 | **D1** | 要 `date` 还是同时要 `datetime`？ | **两者都要** | ✅ DECIDED | sc-mini 两者首类：`SC/internal/bir/field_types.go:41-42` |
-| **D2** | 时区语义 | **沿用既有裁决**：IR 只记算术，时区归 serving target 的契约 | 🟡 PROPOSED | `internal/lower/reporting.go:108-110`（S3b/T2 UTC 裁决原文） |
+| **D2** | 时区语义 | **沿用既有裁决**：IR 只记算术，时区归 serving target 的契约 | ✅ DECIDED | `internal/lower/reporting.go:108-110`（S3b/T2 UTC 裁决原文） |
 | **D3** | `date` 的物理列语义（与 datetime 的关键区分） | **`date` = 纯日期（无时刻分量）**（由 D1 派生，见下） | ✅ DECIDED（派生） | `SC/internal/bir/field_types.go:41-42`（两类型分设，`Widget` = `date`/`datetime`） |
-| **D4** | 各 dialect 物理类型 | **SQLite = `TEXT`**（有先例＋[R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) 实测，适用条件见 §6.7）；**MySQL：`date`→`DATE`、`datetime`→`DATETIME`**（行为已实测：DATE 列静默截断时刻、DATETIME 无 2038 上限、date 字面量=当日午夜致 `<=`/`=` 上界漏同日） | 🟡 PROPOSED | SQLite 先例：`templates/gin.v2/target.v2.yaml:63-65`、`:81`；sc-mini `SC/templates/sql/target.yaml:37-38`；layout `internal/analytics/window.go:122-123`；实测 [R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E1/E2 |
-| **D5** | 是否允许 `required` 与默认值 | **`required` 允许（同 string）；date 无意义零值 ⇒ 默认 = NULL，MUST NOT 自动填充** | 🟡 PROPOSED | `required` 是类型无关的字段标志：`internal/pass/lower.go:332`（`Nullable: !f.Required`） |
-| **D6** | 与托管 `created_at`/`updated_at` 的关系 | **并存（选项 a）**：新类型与系统时间戳互不改变；系统时间戳继续作隐式锚 | 🟡 PROPOSED | `internal/lower/reporting.go:22`（`systemDateColumns`）；`internal/pattern/reporting.go:125`（`systemDateFields`）。反例（选项 b 高危）：现 `created_at` 是 tir 类型 `timestamp`，`internal/pass/lower.go:356-357` |
+| **D4** | 各 dialect 物理类型 | **SQLite = `TEXT`**（有先例＋[R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) 实测，适用条件见 §6.7）；**MySQL：`date`→`DATE`、`datetime`→`DATETIME`**（行为已实测：DATE 列静默截断时刻、DATETIME 无 2038 上限、date 字面量=当日午夜致 `<=`/`=` 上界漏同日） | ✅ DECIDED | SQLite 先例：`templates/gin.v2/target.v2.yaml:63-65`、`:81`；sc-mini `SC/templates/sql/target.yaml:37-38`；layout `internal/analytics/window.go:122-123`；实测 [R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E1/E2 |
+| **D5** | 是否允许 `required` 与默认值 | **`required` 允许（同 string）；date 无意义零值 ⇒ 默认 = NULL，MUST NOT 自动填充** | ✅ DECIDED | `required` 是类型无关的字段标志：`internal/pass/lower.go:332`（`Nullable: !f.Required`） |
+| **D6** | 与托管 `created_at`/`updated_at` 的关系 | **并存（选项 a）**：新类型与系统时间戳互不改变；系统时间戳继续作隐式锚 | ✅ DECIDED | `internal/lower/reporting.go:22`（`systemDateColumns`）；`internal/pattern/reporting.go:125`（`systemDateFields`）。反例（选项 b 高危）：现 `created_at` 是 tir 类型 `timestamp`，`internal/pass/lower.go:356-357` |
 | **D7** | `bucket` 粒度是否同批解禁 | **同批解禁 day/week/month/quarter/year**（边际成本≈0） | ✅ DECIDED | lowering 已就位 `internal/lower/reporting.go:247-255`；闭集 `internal/pattern/reporting.go:121`；SQL 词汇 `templates/gin.v2/target.v2.yaml:141-156`（sqlite+mysql 双臂） |
-| **D8** | 版本号落点 | **`0.5`** | 🟡 PROPOSED | `0.4` 已被 RFC-0017 占用：`internal/bir/validate.go:41-46`；`spec/08` §2.1（MINOR = 向后兼容的功能增加） |
+| **D8** | 版本号落点 | **`0.5`** | ✅ DECIDED | `0.4` 已被 RFC-0017 占用：`internal/bir/validate.go:41-46`；`spec/08` §2.1（MINOR = 向后兼容的功能增加） |
 | **D9** | 是否同批移植 `date_diff_days`（duration）/ `link_days` | **全部推迟到后续独立批次**；`per`/`compare` **不属于** temporal 工作 | ✅ DECIDED | `internal/analytics/sqlgen.go:322-340`（per/compare/link 三处 refuse）；`per` 要求 reference：`internal/analytics/validate.go:490-491` |
 
 ### 11.1 D1 → D3 的派生论证（**必须显式写出**）
@@ -542,7 +545,7 @@ sc-mini 的佐证：二者分设且 `Widget` 不同（`SC/internal/bir/field_typ
 |---|---|---|
 | **U1** | MySQL / SQLite / PHP 物理类型与字典序行为 | ✅ **已实测**（[R27c](../planning/integrate-sc-mini/reports/R27c-temporal-runtime-evidence.md) E1/E2/E3）；结论已并入 D4 与 §6.7。**遗留**：带偏移 ISO 串是否会真进入列（R27c 未测，见 §6.7 要求 1 的「拒绝」落点） |
 | **U2** | CEL 侧 date 比较语义（走 `expressionType` 的 `default → TypeString`，即字符串字典序） | **未做端到端验证**（§9 T12）。与 RFC-0022 §5.5 Q2 同域 |
-| **U3** | D2 / D4 / D5 / D6 / D8 五处 | 🟡 **待 owner 批准**（§11） |
+| **U3** | D2 / D4 / D5 / D6 / D8 五处 | ✅ **已获 owner 批准**（2026-10-13，见 §11） |
 | **U4** | `duration`（`date_diff_days`）/ `link_days` 的后续批次范围 | **已决定推迟**（D9）；具体排期不在本文 |
 | **U5** | `date` 的 `required` 与「无意义零值」在**各 target 运行时**的具体表达 | 设计层已由 D5 定；实现细节归实现批次 |
 
