@@ -149,13 +149,19 @@ tests:
     type: negative_patch
     status: pass
     pipeline: v2
-    description: an input param type outside the BIR field-type closed set.
+    description: >-
+      an input param type outside the BIR field-type closed set. The probe is
+      `tensor`, not `datetime`: RFC-0023 (BIR 0.5) admitted `date`/`datetime`
+      into allowedFieldTypes, so a datetime probe is no longer outside the set,
+      the patch would compile, and this case would report CONF-001 (negative
+      case unexpectedly compiled) instead of CAP-019. The v2 counterpart of
+      this probe is internal/bir/capabilities_test.go.
     base: input
     patches:
       - file: business.ir.yaml
         op: replace
         path: /capabilities/0/inputs/1/type
-        value: datetime
+        value: tensor
     expect_codes: [CAP-019]
     expect_no_publish: true
 
