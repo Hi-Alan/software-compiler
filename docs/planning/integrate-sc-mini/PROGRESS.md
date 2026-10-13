@@ -2782,6 +2782,94 @@ lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此�
 |---|---|---|
 | **N6** | `templates/vue.v2/overlays/fields/integer/*` 与 `fields/string/*` **逐字节相同**，且 `integer` 在 `registry.yaml` **不引用**该目录（映射到 `fields/string/...`）⇒ **死目录**（v1 遗留）。`vue-cap.v2` 同。 | 属 **v1 遗留死物**，与 temporal 无关；**本批不动**（⛔ 不为「整洁」扩大范围）。登记待 v1 删除批次一并清理。 |
 
+---
+
+## 38. `T-C` / `T-D1` / `T-D2` 收口（2026-10-13 05:5x）· 🔴 **并更正 §35 的一处采信错误**
+
+### 38.1 lead 独立复现（**不采信自述**）
+
+| # | 复现项 | lead 实测 |
+|---|---|---|
+| 1 | 全量测试 | `go test -count=1 ./...`（**非缓存**，15s）⇒ **全绿** |
+| 2 | 基线①单跑 | `/tmp/scc-regress/integrate-sc-mini-501/scc conformance --extension analytics.x6` ⇒ **T0 109 / 0 skipped**（**未移动**） |
+| 3 | 基线②裸跑 | 同上不带 `--extension` ⇒ **T0 50 / 0 skipped**（**未移动**） |
+| 4 | 后端 `columns` 片段 | **6 个已落**：`templates/gin.v2/overlays/columns/{date,datetime}.jet` · `templates/laravel.v2/.../{date,datetime}.php.jet` · `templates/laravel-cap.v2/.../{date,datetime}.php.jet` + 3× `registry.yaml` 的 `columns` 段 |
+
+### 38.2 🔴 T-C 的三个新闸门 —— **lead 亲做注入实验**（三次均**变红**，三次均**精确还原**）
+
+| 注入 | 变红的测试 | 失败原文（摘） | 还原核验 |
+|---|---|---|---|
+| `crud_backend_vm.go` `mc.Type = c.Type` → `"string"` | `TestToMigTableCarriesTemporalColumnType` | `toMigTable("date") = "string", want "date" (declared type carried through)` + `degraded the column to "string"`（date×2 / datetime×2 两断言全中） | `git diff --numstat` 回到 **+11/−1**，复跑 `ok` |
+| `pass/lower.go` `col.Type = f.Type` → `"string"` | `TestBuildTableCarriesTemporalColumnType` | `column "visited_on" lowered to type "string", want "date" — a temporal type must not be silently degraded`（visited_on + checked_in_at） | 回到 **+27/−1** |
+| 删 `case "date", "datetime":`（`fieldConstraints`） | `TestFieldConstraintsTemporalEmitNoStringClaim` | 3 条断言全中：`fieldConstraints(date) = [string Max:255], want no constraint` / `datetime` 同 / `required date constraints = [required, string]`（原为**该函数断言全中**） | 用备份还原，`lower.go.leadbak` 已删（`git status` 无残留），复跑 `ok` |
+
+⇒ ✅ **三个闸门都是活的**。（本项目纪律：「**只有能变红的才算接活**」）
+
+### 38.3 既有 guard 测试改动的**专项审计**（高风险信号 ⇒ 先审 diff 再采信）
+
+`internal/render/pipeline/backend_schema_guard_test.go` 被 T-C 改了 **+12/−8**。**逐行审 diff** 结论：
+**改动全部落在文档注释块**（`documentedStringFallbacks` 上方的说明）与 `documentedStringFallbacks["string"]` 的 **reason 文本**；
+`toMigTableCaseArms`（判据本体）与**单向判据 `schema ⊆ switch`** **未变**，map 仍**恰一个** `string` 条目。
+⇒ **不是放宽断言**，属「修法改变了 default 语义（`"string"` → `c.Type`），故同步其说明文本」。**采信**。
+
+### 38.4 T-D1 的范式选择 —— lead 逐条核对（发现一处**不能照抄**的陷阱）
+
+- ✅ `gin.v2` 用 **`.jet`**（Go/SQLite）：`date.jet` / `datetime.jet` 与 `timestamp.jet` **逐字节同形**（`, \n  {{ .Name }} TEXT{{ if .Nullable }}…NOT NULL…`）⇒ 符合 SQLite 无 date/time 存储类、RFC-0023 D4 裁 `TEXT`。
+- ✅ `laravel.v2` / `laravel-cap.v2` 用 **`.php.jet`**：`$table->date('…')` / `$table->dateTime('…')`，形状与 `boolean.php.jet` / `integer.php.jet` **完全同形**（缩进 12 空格 + `{{ if .Nullable }}->nullable(){{ end }};`）。
+- 🔴 **陷阱（若照抄 timestamp 会得到空片段）**：`templates/laravel.v2/overlays/columns/timestamp.php.jet` 实测是 **0 字节** —— 因为 Laravel 的 system timestamp 由 `templates/laravel.v2/overlays/migration.php.jet:13` 的 **表级** `$table->timestamps()` 承担，**不存在逐列片段**。
+  ⇒ T-D1 **没有**照抄 `timestamp`，而选了 `boolean`/`integer` 范式 —— **正确**（照抄 timestamp 会让 `date`/`datetime` 渲染成**空片段**，即「闸门过了但产物缺列」这一最危险形态）。
+  📌 与 memory §34「先数清谁有哪张表」**同族**：**同一个 target 内部，不同键的片段范式也可能不同** —— `registry.yaml` 的一张表里的键**未必同构**。
+- ✅ `storage.column_types` 与 `columns` 片段**互相一致**：laravel `DATE`/`DATETIME` ↔ `$table->date()`/`dateTime()`；gin `TEXT` ↔ `TEXT`。
+
+### 38.5 T-D2 的前端交付
+
+两 target 各 **4 张表 × +2 行 = +8 行** + `overlays/fields/{date,datetime}/` 各 **4 文件**（合计 **16 个新文件**）。
+- ✅ **仓内证据**：TDesign 由 `templates/vue.v2/skeleton/package.json:14`（`"tdesign-vue-next": "^1.13.0"`）与 `skeleton/src/main.ts:2-3` 证实。
+- ⚠️ **外网文档（无仓内证据，登记为 evidence boundary）**：`t-date-picker` 这一**组件名与其 props 语义**（`enable-time-picker` / `format` / `value-type`）**全仓无先例**（实测 `grep` 只命中 T-D2 自己新增的两个文件）⇒ 属**推断**，本机**未做前端 typecheck**（`--level 2` 已知有 npm/tdesign 间歇故障，本项目登记 4 次）。
+  ⇒ 登记为**待验证项**（**N7**）。
+- ✅ 形态与 RFC-0023 §6.7 的**规范 layout 一致**：`date` = `YYYY-MM-DD` ↔ Go layout `2006-01-02`；`datetime` = `YYYY-MM-DD HH:mm:ss` ↔ `2006-01-02 15:04:05`。
+
+### 38.6 🔴🔴 **T-B 回归（lead 亲测 + 单变量归因）：`service.x6` 的越界探针被 `datetime` 收编**
+
+**发现经过**：lead 为验证 T-D2 的「表内缺键 ⇒ 编译失败」闸门而**注入垃圾**（删 `vue.v2` registry 的 `widgets.money`）跑六扩展聚合 —— 闸门**没红**，却撞出一条**无关的、早已存在的红**。
+
+| 提交（隔离 worktree 检出） | `--extension service.x6` |
+|---|---|
+| `84cb832`（**T-B 之前**） | ✅ **T0 67 passed / 0 skipped** |
+| **`9f2a6fe`（T-B 本身）** | 🔴 `conformance failed: CONF-001 service.x6.negative_patch.svc.019_param_type_outside_closed_set: expected CAP-019, got no diagnostics` |
+| 当前工作树（T-B + T-C/D1/D2） | 🔴 同一 case，`negative case unexpectedly compiled` |
+| 当前工作树 + **lead 一行修正** | ✅ **T0 67 passed / 0 skipped** |
+
+**根因**：`conformance/extensions/service.x6/manifest.yaml:158` 的负例 `svc.019_param_type_outside_closed_set` **用 `datetime` 当「越界探针」**（`expect_codes: [CAP-019]`）。T-B 把 `date`/`datetime` 收进 `allowedFieldTypes` ⇒ 该探针**不再越界** ⇒ 补丁**编译成功** ⇒ 负例**假绿** ⇒ `CONF-001`。
+
+⚠️ **T-B 只修了 Go 侧的同一个探针，漏了语料侧**：`internal/bir/capabilities_test.go:133` 的 `datetime` → `tensor` **已改**（其报告 §8.1 有记），但 `conformance/extensions/service.x6/manifest.yaml:158` **未改**。
+⇒ **全仓复核**：`grep` 确认语料侧**仅此一处**用已被收编的类型当越界探针（其余为 `median_distinct`/`quarter`/`fortnight`/`biweekly`/`sliding`/`pdf`/`computed`，均仍越界）。
+
+**修正（lead 亲执行，1 处）**：`value: datetime` → **`value: tensor`**（仍越界；与 T-B 在 Go 侧的选择一致），并把**原因**写进该 case 的 `description`。
+
+### 38.7 🔴 **更正 §35.1 第 5 行与 §35.7 —— lead 此前的采信是错的**
+
+§35.1 记「单跑 **109** / 裸跑 **50** 未移动」⇒ 采信了 T-B 的「**无 golden 因 `date`/`datetime` 变化**」。**该采信错误**：
+
+| 口径 | 是否含 `service.x6` | 能否看见本回归 |
+|---|---|---|
+| 单跑 `--extension analytics.x6`（T-B 与 lead 都只用过这条） | ⛔ **不含** | ❌ **看不见** |
+| 裸跑 `conformance`（50 条，无扩展） | ⛔ **不含** | ❌ **看不见** |
+| 单跑 `--extension service.x6` | ✅ 含 | ✅ **看见了** |
+
+⇒ **T-B 的「无 golden 变化」是取样不完整的假绿**；而 lead **照抄了同一口径**，等于**复制了它的盲区**。
+⇒ 📌 **纪律（memory §37，本轮新增）**：**「给闭集加成员」时，必须全仓搜索该闭集成员的「越界探针」使用点**（Go 测试 **+ conformance manifest + examples + schema 负例**）；
+   ⛔ 只改「当前测试」不算。⚠️ 本条的**反面同族**是 memory §29（「闸门存在 ≠ 闸门覆盖到新对象」）：§29 管「**新成员不被门控拦住**」，本条管「**旧探针因新成员失去越界性质 ⇒ 负例假绿**」。
+⇒ 📌 **对 §16 的强化**：「凡『N/M 通过』必须写**取样全集**」在此再次命中 —— 这次不是「低估等价程度」，而是**漏检**（**假绿**，方向更危险）。
+   ⚠️ **lead 自省**：我**明知** §16 与 §8 都要求「取样扩展」，却仍然只用了 T-B 给的两条口径、没有**换一条口径交叉验证**。⇒ **纪律：复现他人基线时，⛔ 不得沿用他人选定的取样；必须至少另换一条口径。**
+
+### 38.8 本批新登记的待验证项
+
+| # | 项 | 说明 |
+|---|---|---|
+| **N7** | 前端 `t-date-picker` 的**组件名与 props 语义**无仓内先例 | 仓内只证实 **TDesign 被使用**（`vue.v2/skeleton/package.json:14`）；组件 API 属**外网文档 ⇒ 推断**。本机未做前端 typecheck（`--level 2` 有已知 npm/tdesign 间歇故障）。⇒ 待有前端 typecheck 通道时验证；**不得**在文档里写成「已验证」。 |
+
+
 
 
 
