@@ -132,6 +132,27 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 		joined = append(joined, k)
 	}
 
+	// The entity read (GetKeys) joins the DP's OWN GetKeys, not the list key
+	// set. The two were the same key list while the L2 contract was the
+	// baseline — S1 recorded that as "GetKeys ≡ ListKeys" — but a PS-driven
+	// derivation splits them for the first time: the list read carries the list
+	// views' grants plus catalogue lookups, while the entity read carries only
+	// the EDIT forms' grants (a create form writes and does not prefill). An
+	// edit form may therefore grant a field no list view granted, and aliasing
+	// GetKeys to the list set silently dropped it from the entity read — which
+	// the wire contract and the renderer then refuse as a key with no physical
+	// fact. Both key sets come from the DP, which owns membership; this joins
+	// each against the same physical index rather than deriving one from the
+	// other.
+	joinedGet := make([]tir2.ReadKey, 0, len(dp.GetKeys))
+	for _, name := range dp.GetKeys {
+		k, ok := byName[name]
+		if !ok {
+			return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: DP get key %q is not derivable from the input contract", ec.Entity, name)
+		}
+		joinedGet = append(joinedGet, k)
+	}
+
 	authTrimmed := make([]string, 0, len(trimmed))
 	for name := range trimmed {
 		authTrimmed = append(authTrimmed, name)
@@ -143,7 +164,7 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 
 	return tir2.ReadShape{
 		ListKeys:            joined,
-		GetKeys:             append([]tir2.ReadKey(nil), joined...),
+		GetKeys:             joinedGet,
 		AuthTrimmed:         dp.AuthTrimmed,
 		FieldAuthorizations: expandedAuthorizations(in, authz.RuntimeFields),
 	}, nil

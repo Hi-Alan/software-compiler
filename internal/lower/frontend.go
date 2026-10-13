@@ -35,8 +35,18 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 // the form fields, and — when the entity has a state machine — the lifecycle
 // slice the transition buttons narrow from. The lifecycle state field is
 // readonly on forms: the state changes only through transition routes.
-// Authorization-cropped fields are out of both surfaces (S3a-3): a page
-// column over a field no response carries would promise what the API refuses.
+//
+// Two narrowing rules govern what a page may show, and both are the same
+// judgment — a surface must not promise what the response refuses:
+// Authorization-cropped fields are out of both surfaces (S3a-3), and — since
+// the L2 read contract became the union of what the views grant rather than
+// the input contract's full field table (R12) — a list column whose wire keys
+// the L2 list row does not carry is out of the list too (R16). The second rule
+// is what makes the wire cross-check (wire.listRowFields, an error when a page
+// reads a key the row does not carry) true by construction rather than by
+// luck: the page's read set and the response's key set are the same fact, read
+// from the one carrier both derive from. A page may not keep a BIR column the
+// PS narrowed away, and it may not keep one the L2 fallback never carried.
 func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap, authz *entityAuthz) tir2.Page {
 	out := tir2.Page{
 		Kind:         page.Kind,
@@ -57,6 +67,14 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 		for _, colName := range page.ListColumns {
 			f := l.field(in, colName)
 			if f == nil || f.WriteOnly || f.Sensitive || authz.Cropped[f.Name] {
+				continue
+			}
+			// A composite column reads through its flattened wire keys (an
+			// address expands to its subfields, money/quantity carry their
+			// satellite), so the membership test is over those keys and not over
+			// the logical field name — the same expansion the L2 derivation
+			// (projection.responseKeyNames) and the wire check both use.
+			if !l.listColumnCarries(ec.Entity, f) {
 				continue
 			}
 			out.Columns = append(out.Columns, tir2.PageCol{
@@ -121,6 +139,38 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 		}
 	}
 	return out
+}
+
+// listColumnCarries reports whether one entity's L2 list key set carries every
+// wire key a candidate list column reads.
+//
+// The test runs over responseKeys — the same expansion the L2 derivation
+// (projection.responseKeyNames) and the wire cross-check both apply — so an
+// address column counts as carried only when the row carries every one of its
+// subfield keys, and a money/quantity column only when the row carries the
+// field AND its satellite. Testing the logical field name alone would let a
+// composite through on a partially carried row, which is precisely the
+// disagreement the cross-check exists to refuse.
+//
+// An entity with no DP entry keeps no columns. That is not a silent narrowing:
+// lowerEntity rejects a missing DP entry outright (readShape), so no schema
+// entity reaches here without one, and a non-schema entity has no list page to
+// narrow in the first place.
+func (l *lowering) listColumnCarries(entity string, f *capir.InputField) bool {
+	dp := l.dp[entity]
+	if dp == nil {
+		return false
+	}
+	known := make(map[string]bool, len(dp.ListKeys))
+	for _, k := range dp.ListKeys {
+		known[k] = true
+	}
+	for _, k := range responseKeys(f) {
+		if !known[k.Name] {
+			return false
+		}
+	}
+	return true
 }
 
 // selector builds the catalog binding of a reference form control. The
