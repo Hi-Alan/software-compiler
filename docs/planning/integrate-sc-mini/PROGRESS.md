@@ -831,3 +831,88 @@ agent **两段复审**（① 提交清单无此文件 ② 通读 v1 `Page` 结�
 ⚠️ **Q3 最关键**：它决定 `manifest.yaml:325-350` 那条 union 用例的**意图是否正确**
 ⇒ **owner 说「多个 form 各有字段」时，那条用例要求「取并集」在语义上是合理的**，
 ⛔ **不该被当作「待推翻的错误」**（这是 §9.4 的判断修正）。
+
+---
+
+## 11. 🔴 owner 第二轮澄清 + `GetKeys` 并/交集的完整解释（22:04）
+
+### 11.1 ✅ owner 澄清（**这是重大架构扩展，不是小修**）
+
+**form1/form2 是两个独立页面**；页面中需要有**独立的验证、交互定义**，
+是对 **BIR 中验证和交互的补充，使其更加严格或更方便**；
+验证**既有单一字段的也有跨字段的**，owner 列举的 4 种（必填性 / 值域格式 / 跨字段规则 / 提交端点）
+**都需要，且还不够丰富**。
+
+⚠️ ⇒ 这确认了：**页面是多个、视图是多个、规则是页面级独立的一套**。
+⇒ **§10.4 Q1 已答（独立页面）· Q2 已答（4 种 + 更多）**；**只剩 Q3（并/交集）待答**，即本节。
+
+### 11.2 🔴 `GetKeys` 的权威语义（**决定 Q3 的答案**）
+
+**`internal/tir2/tir2.go:207-213` 原文**：
+```go
+// ReadShape is one entity's response key set (the api_resource carrier).
+type ReadShape struct {
+    // ListKeys are the keys a collection response carries; GetKeys the keys
+    // an item response carries. ...
+    ListKeys []ReadKey `yaml:"list_keys"`
+    GetKeys  []ReadKey `yaml:"get_keys"`
+```
+
+⇒ **关键**：`GetKeys` **不是「form 的字段集」**，而是
+**「`GET /entity/:id` 这个 item 响应携带的键」**——它是 **API 响应契约**。
+
+**消费方实测（lead 亲查，共4 处）**：
+
+| # | 消费方 | 用法 | 含义 |
+|---|---|---|---|
+| 1 | `internal/projection/wire/wire.go:501-514` | `edit && hasAction(get)` ⇒ 给 edit 页挂 `Source{Name:"detail", Method:"GET", Path:"/:id"}` | **edit form 预fill 时读哪个端点** |
+| 2 | `internal/lower/fields.go:147-154` | `readShape` join `dp.GetKeys` ⇒ 产出 `ReadShape.GetKeys` | **进 v2 产物** |
+| 3 | `internal/render/v2/context.go:397` | `joinWireKeys(ent.Name, rs.GetKeys, ent.ReadShape.GetKeys)` ⇒ `WireGetKeys` | **渲染时知道 detail 响应带什么** |
+| 4 | `internal/render/v2/onceabi.go:180-195` | ⚠️ **`ListKeys` 与 `GetKeys` 求并集**后抽 ABI | **overlay ABI 取两者并** |
+
+⇒ ⚠️ **第 4 处很关键**：ABI 层**已经是并集**⇒ **并/交集之争不影响 ABI**，
+只影响 **detail 响应实际带哪些键**（第 1、3 处）。
+
+### 11.3 ✅ 因此 Q3 的答案取决于**一个产品问题**，不是技术偏好
+
+**并集的后果**：任何 edit form 提到的字段，**都会出现在 `GET /:id` 的响应里**。
+⇒ form1 用 `{name, phone}`、form3 用 `{name, level}` ⇒ detail 响应 = `{name, phone, level}`。
+
+**交集的后果**：只有**所有** edit form 都提到的字段才进 detail 响应。
+⇒ 上例 detail 响应 = `{name}` ⇒ **form3 要预填 `level` 时，线上读不到 ⇒ 静默失败**。
+
+⚠️ **lead 的判断：必须取并集**，三条理由：
+
+1. 🔴 **交集会产生静默失败**：某个字段**可能只被一个 form 预填**。
+   若取交集，那个字段在 detail 响应里缺失 ⇒ **form 渲染空白，但没有任何报错**
+   ⇒ **这正是本项目最贵的失败模式**（「一个不报错的错误不需要维护者同意就能造成损害」）。
+   注释 `wire.go:504-507` 已写明该失败形态：
+   *"the form renders blanks where the wire is silent"*。
+2. **「item 响应」的定义就是并集**：它描述的是**端点能返回什么**，
+   而非**某一个 form 需要什么** ⇒ 取交集会让 `GetKeys` **不再是响应契约，而是「所有 form 的公约数」**
+   ⇒ **与 `tir2.go:209` 的定义冲突**。
+3. **与 sc-mini 一致**：sc-mini 的 `addGet` 对每个 `ViewForm`(edit) **逐个 appendUnique**
+   ⇒ **天然就是并集**。
+
+⚠️ **并集的唯一代价**：`GetKeys` 可能**宽于任一单独 form 所需**
+⇒ 但这是**API 响应契约该有的样子**（一个端点的响应不因调用方而变）。
+
+### 11.4 ⚠️ 由此得出的一个**重要推论**：owner 的多 form 场景**与并集天然相容**
+
+owner 说「form3/form4 是 edit，字段不同」⇒
+**并集恰好保证「每个 form 都能预填到它自己声明的字段」**
+⇒ **既不需要「每个 form 一个端点」，也不需要按 form 切分响应。**
+
+⚠️ ⇒ **但这带来一个新问题**（需 owner 确认，见 §11.5）：
+**同一实体若有多个 edit form 且字段不同，用户如何区分它们？**
+⇒ 路由决定（`/customers/basic/edit` vs `/customers/advanced/edit`）⇒ **再次指向「页面身份」判别键**。
+
+### 11.5 ⏳ 仍需 owner 确认（**两个新问题，由本轮澄清引出**）
+
+| # | 问题 | 为什么重要 |
+|---|---|---|
+| **1** | 🔴 **验证/交互规则放在哪一层？**① BIR 增强（新 pattern/能力）② PS 视图字段（新 schema 面）③ **两者分层**（BIR 定「实体固有约束」、PS 定「本页面加强/放宽」） | ⚠️ owner 说「**补充 BIR**、使其**更严格或更方便**」⇒ 暗示**PS 不能放松 BIR 的硬约束**（否则数据完整性失守）⇒ **强烈倾向 ③ 分层**，需 owner 确认 |
+| **2** | **多个 edit form 的路由如何区分？**（`/customers/basic/edit`？tab？还是同一页不同 block？） | ⇒ 决定判别键是 `path` 还是别的（§10.3） |
+
+⚠️ **Q1 是本轮最大的架构问题**：它决定**要不要新增一整套 PS schema 面 + 校验 + 渲染**，
+工作量比「mode 挂页面」大一个数量级。
