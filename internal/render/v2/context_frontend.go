@@ -41,11 +41,20 @@ type MenuView struct {
 	Icon  string
 }
 
-// FrontRouteView is one resource route pair (list + form) for the routes
-// overlay.
+// FrontRouteView is one resource route set (list + whichever form pages the
+// entity actually has) for the routes overlay.
+//
+// HasCreate / HasEdit are read off the entity's own pages in fe.Pages — the
+// same carrier the pages are rendered from — so the overlay never emits a
+// route (or a component import) for a page the IR does not lower. They are
+// never re-derived from the action subset or the BIR: the page set is the
+// single statement of which pages exist (RFC-0020 §5 — the crud page surface
+// converges with the verb subset).
 type FrontRouteView struct {
-	Entity string
-	Path   string
+	Entity    string
+	Path      string
+	HasCreate bool
+	HasEdit   bool
 }
 
 // FrontendAPIContext is the context for api-scoped overlays: one API client
@@ -315,7 +324,25 @@ func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContex
 		if p.Kind != "list" {
 			continue
 		}
-		ctx.Routes = append(ctx.Routes, FrontRouteView{Entity: p.Entity, Path: p.Path})
+		// Whether this entity has a create form page and/or an edit form
+		// page is read from the entity's own form pages in the same IR, so
+		// the routes overlay emits exactly the routes the pages lowered. A
+		// crud entity whose `actions:` subset drops update has no edit page,
+		// and one that drops create has no create page; emitting the route
+		// anyway would point at a page that does not exist.
+		rv := FrontRouteView{Entity: p.Entity, Path: p.Path}
+		for _, q := range fe.Pages {
+			if q.Kind != "form" || q.Entity != p.Entity {
+				continue
+			}
+			switch q.Mode {
+			case "create":
+				rv.HasCreate = true
+			case "edit":
+				rv.HasEdit = true
+			}
+		}
+		ctx.Routes = append(ctx.Routes, rv)
 	}
 	if len(ctx.Routes) > 0 {
 		ctx.LandingPath = ctx.Routes[0].Path

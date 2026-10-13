@@ -1,0 +1,65 @@
+# route-converge — the first v2 corpus whose crud page surface diverges from
+# the full create+edit pair.
+#
+# RFC-0020 §5 makes the crud page surface converge with the verb subset: the
+# create form exists only when `create` is exposed, the edit form only when
+# `update` is. Every other corpus in the tree gives each crud entity all five
+# verbs, so it always has both form pages — which is why the routes overlay's
+# hardcoded create+edit emission (both routes for every list page) was never
+# exercised. This corpus is the negative: three hosts whose `actions:` subsets
+# make the page sets differ, so the rendered router must converge with them.
+#
+#   - Order   actions [list, get, create, delete]  => list + create form.
+#   - Ticket  actions [list, get, update, delete]  => list + edit form.
+#   - Catalog actions [list, get]                  => list only (no form).
+#
+# The router assertion (internal/compile/frontend_routes_test.go) reads the
+# rendered frontend/src/router/scc_routes.ts: a route and a component import
+# may exist only for a page the IR actually lowered.
+#
+# KNOWN GAP (registered, not fixed here): the form component is built once per
+# entity from the *create* page (internal/render/v2 context_frontend.go
+# buildFrontendPageContexts), so an entity that exposes `update` but not
+# `create` gets the edit route but no <Entity>Form.vue file. That recipe
+# ("one component per entity", and whether an edit-only entity should build
+# its component from the edit page) is a separate decision (Q4) and is
+# deliberately left out of this batch; see the R23 report's gap section.
+version: "0.2"
+app:
+  name: route_converge
+  title: Route Converge
+
+entities:
+  - name: Order
+    label: 订单
+    fields:
+      - { name: code, type: string, required: true, label: 单号 }
+      - { name: amount, type: integer, label: 金额 }
+    patterns:
+      - name: crud
+        params:
+          actions: [list, get, create, delete]
+    list_columns: [code, amount]
+    form_fields: [code, amount]
+
+  - name: Ticket
+    label: 工单
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: note, type: string, label: 备注 }
+    patterns:
+      - name: crud
+        params:
+          actions: [list, get, update, delete]
+    list_columns: [title, note]
+    form_fields: [title, note]
+
+  - name: Catalog
+    label: 目录
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+    patterns:
+      - name: crud
+        params:
+          actions: [list, get]
+    list_columns: [name]
