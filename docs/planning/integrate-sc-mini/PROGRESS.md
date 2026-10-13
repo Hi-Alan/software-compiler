@@ -669,3 +669,102 @@ agent **两段复审**（① 提交清单无此文件 ② 通读 v1 `Page` 结�
 
 ⚠️ **第 3 项是本批最值得注意的缺口**：**门控缺失**，当前靠约定而非闸门。
 ⇒ 但它**不能在本批补**（会打脸按纪律未改的夹具）⇒ **应作为下一批的独立任务**。
+
+---
+
+## 9. 📋 丙 vs 丁 方案对比（owner 21:41 提问，lead 基于 sc-mini 源码取证）
+
+> ⚠️ **本节推翻了我在 §52.5 对两方案的描述**——当时我写「sc-mini 的常量在 CapIR、页面是落点」
+> 就以为丁（`path`）也可行。**读完 sc-mini 全链后发现：sc-mini 只实现了丙，且它根本不需要丁。**
+
+### 9.1 🔴 决定性事实：**sc-mini 只有丙，没有丁**
+
+| # | 事实（lead 亲读 sc-mini） | 位置 |
+|---|---|---|
+| 1 | **视图 ID 本身就是 mode 化的**：`viewID(entity, kind, mode)` ⇒ `customer.form.create` / `customer.form.edit` | `internal/pass/expand.go:499-505` |
+| 2 | **视图来源是 `registry.PageIntent{Kind, Mode}`**，**不是 PS** | `internal/registry/types.go:227-230` · `expand.go:164-179` |
+| 3 | 🔴 **sc-mini 根本没有 `findView`** ⇒ **不存在「PS 视图匹配到页面」这个问题** | `grep 'func findView'` 在 `~/Projects/sc-mini/internal/` **零命中** |
+| 4 | **wire 层按 `ViewID` 分流**，而 ViewID **含 mode** ⇒ **天然区分 create/edit** | `wire_readshape.go:106` `modeByID[v.ViewID]` · `tir/frontend.go:339` |
+| 5 | sc-mini 的 `capir.View` **同时有 `Mode` 和 `Path`** | `capir/types.go:130-142` |
+
+⚠️ **第 3 条是本节的关键**：**sc-mini 没有「一视图两页」这个问题**，
+因为它的**视图就是页面**（视图从 registry 的 `PageIntent` 展开，一 intent 一 view 一 page），
+**PS 从不参与页面选择**。
+
+⇒ **丙是 sc-mini 的既有形态；丁是我方自己发明的形态，sc-mini 里没有对应物。**
+
+### 9.2 ✅ 两个方案的本质差异（一句话）
+
+| | **丙**（`findView` 按 `(entity,kind,mode)` 取） | **丁**（PS 加 `path`，`findView` 按 `(entity,kind,path)` 取） |
+|---|---|---|
+| **本质** | **给视图加一个「它服务哪类页面」的标签** | **给视图加一个「它是哪个 URL」的标签** |
+
+⚠️ **关键洞察**：`path` 在 sc-mini 里**已经是 `capir.View` 的字段**（`:136`），
+**但它在 sc-mini 里是「页面自己的地址」，不是「视图的匹配键」**
+⇒ **sc-mini 从不用 path 找视图，因为不需要**。
+
+### 9.3 📋 逐维度对比
+
+| 维度 | **丙** | **丁** |
+|---|---|---|
+| **sc-mini 同构** | ✅ **完全同构**（`viewID` 含 mode、`modeByID[ViewID]` 分流） | ❌ **sc-mini 无此形态** |
+| 与 R21 的衔接 | ✅ R21 已把 `mode` 落到 `tir2.Page` ⇒ **「按 mode 找视图」有事实基础** | ⚠️ `page.Mode` 有，但**页面 path 早已有**（`Page.Path`）⇒ 也能匹配 |
+| 改动面 | `prespec/types.go`（View 加 `Mode` 的**语义**）+ `presentation/spec.go:486` `findView` + schema | `prespec/types.go`（**加 `Path` 字段**）+ `presentation/spec.go:486` + schema + **viewID 约定** |
+| schema 改动 | `mode` 已存在且必填（R17 落地）⇒ **可能只改 `findView`** | ⚠️ **必须新增 `path` 属性 + 与 `mode` 的关系规则**（能否共存？） |
+| 与 union 用例的冲突 | 🔴 **冲突**（§9.4 详述） | ⚠️ 冲突面**较小**（union 用例的两个视图**没声明 path** ⇒ 需定「无 path 时怎么办」） |
+| **多视图的能力上限** | ✅ 一个实体最多 **2 个 form 视图**（create/edit）+ 任意 list | ✅ **任意多个**（同一 entity+kind 可声明不同 path 的多个视图） |
+| 表达「一视图多页」 | ❌ 不能（一个 mode 一个视图） | ❌ **也不能**（一个 path 一个视图） |
+| 判别键的稳定性 | ✅ **语义稳定**（create/edit 不随 URL 改而变） | ⚠️ **绑死 URL** ⇒ 改路由就要改 PS |
+| 与 `PageIntent` 的关系 | ✅ **正是 sc-mini 的 `PageIntent.Kind+Mode`** ⇒ 与 registry 层天然对齐 | ❌ registry 层**没有 path 概念** ⇒ 引入第三套词汇 |
+
+### 9.4 🔴 丙的真代价：**必须先解决与 union 用例的冲突**（§47.2 已证过一次）
+
+`conformance/extensions/presentation.x6/manifest.yaml:325-350` 的用例
+`data_projection.p3_l2_read_keys_and_view_modes` **刻意声明两个同 `(entity,kind,mode)` 的视图**：
+- `customer.form.default`（`mode: edit`, `fields:[name]`）
+- `customer.form.level`（`mode: edit`, `fields:[level,name]`）
+⇒ golden `expect_entity_read_keys: Customer: [level, name, tier]` **要求两者取并集**。
+
+⚠️ **丙的 `findView` 若按 `(entity,kind,mode)` 取第一个**，这两个视图**在页面投影侧会互相遮蔽**
+⇒ **union 用例的 L2 断言仍会过**（`DeriveV2FromPS` 取并集，§47.2 已确认），
+但**页面投影侧的行为被静默改变**。
+
+⇒ **这不是「丙不可行」，而是「丙需要明确：同 mode 多视图时，页面投影取哪个」**。
+⚠️ **而这个问题的正确答案恰恰是「不应该有两个同 mode 的视图」**——
+即 `manifest.yaml:330` 那个 union 用例的**设计前提**（一个视图服务两个页面）**本身要被推翻**。
+⇒ **丙的真成本 = 改那条 golden 用例的意图**（属产品语义），**不是改几行代码**。
+
+### 9.5 ✅ lead 的推荐：**丙**，但**必须连带裁「一个视图服务两个页面」这个前提**
+
+**理由（三条，按权重）**：
+1. **sc-mini 同构**（§9.1#1/#4）⇒ `00-decisions.md:200` 的 v1 等价要求；
+2. **判别键语义稳定**（§9.3）—— `create|edit` 是**产品语义**，
+   而 `path` 是**实现细节**（路由重构就要改 PS）；
+3. **R21 已经把 `mode` 落到页面**（§8）⇒ 丙是**顺着刚做完的事继续**，
+   而丁要**另建一套 path 词汇**。
+
+⚠️ **但丙不是「改几行」**：它的核心成本是**推翻 `manifest.yaml:325-350` 那条 union 用例的产品意图**
+⇒ **需要 owner 先回答一个产品问题**：
+
+> **是否接受「一个 `(entity, kind, mode)` 只能有一个视图」这条约束？**
+> - **接受** ⇒ 丙落地，那条 union 用例要**改为两个不同 mode 的视图**（或改其断言意图）。
+> - **不接受** ⇒ **丙和丁都做不到**（丁也要求一个 path 一个视图），
+>   真正的解是**允许一个视图服务多个页面**（即在 `projectForm` 时对两个页面分别应用同一视图），
+>   而那**本来就已经是现状**（`findView` 取第一个，两个页面拿到同一份 fields）——
+>   ⚠️ **换句话说：若接受「一视图两页」，则丙/丁都不必做，只需把「静默」变成「显式声明的既定行为」。**
+
+### 9.6 ⚠️ lead 推翻的自己的 §52.5 描述
+
+§52.5 我写「丙 = `findView` 按 `(entity,kind,mode)` 取 / 丁 = PS 增加 `path` 维度」，
+并把它们并列成「两种候选修法」。
+
+**读完 sc-mini 全链后修正**：
+- ✅ **丙 = sc-mini 的既有形态**（`viewID` 就是这么构造的）；
+- ⚠️ **丁 = 我方发明**，**sc-mini 无对应物**，且它引入的 `path` 词汇在 registry 层没有对应概念
+  （`PageIntent` 只有 `Kind`+`Mode`，`registry/types.go:227-230`）
+⇒ **把它们并列成「对等的两方案」是我表述不当**；实际是「一个同构方案 vs 一个自创方案」。
+
+⚠️ **这与 §43.2/§51.2 是同一类失误的第三次**：lead 给出并列选项时，
+**没有先确认每个选项都有基线支持**。
+⇒ **推广：给 owner 列「候选方案」时，必须标注每个方案「有基线同构 / 自创」，
+否则并列会暗示它们等价。**
