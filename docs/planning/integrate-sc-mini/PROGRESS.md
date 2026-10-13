@@ -3517,8 +3517,97 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 |---|---|---|
 | `T-F1` | `link_days` lowering + 日期算术词汇 | 🔄 **在途** |
 | `T-F2` | `per` lowering | ⏳ 待 `T-F1` 收口 |
-| `T-F3` | `duration`（含 `PRES-066`/`PRES-068` 转正） | ⏳ 需先裁 Reserved 码转正 |
-| `compare` | 孪生查询发射 | ⏳ **需先澄清「平移落法」前提**（R26 登记未定） |
+| `T-F3` | `duration` | ⏳ **原「需先裁 Reserved 码转正」前置不成立**（§46.1）；真实门待 `t-f-scout` 判（`Measure` 加字段是否属规范级新增） |
+| `compare` | 孪生查询发射 | ⏳ **原「平移落法前提未定」已被实测推翻 = 前提已落地**（§46.2）；剩余缺口待 `t-f-scout` 逐项列 |
 | `targets.x6` / 六扩展聚合 | 本提交上的重测 | ⏳ 未做（§44.3） |
 | **O2** | `reporting.x6` 缺时态正例 | ⏳ 留待 reporting 批次 |
 | 旧待裁 | N3（params 拆分）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ |
+
+## §46 T-F 前置条件的再取证 —— 两处「待办表」错误框定被纠正
+
+> 起因：`T-F1` 在途时我复验 §45.4 待办表本身（纪律见 memory「派发前逐项复验『待派发』表本身」）。
+> 结果：**两行的前置描述都不成立**。两处均为**基于二手文档（R26 报告 / S7a 号位表）的转述**，未落到仓库事实上验过。
+
+### 46.1 🔴 `PRES-066`/`PRES-068` 的「Reserved 转正」**不是输入门**，是实现的**强制输出**
+
+**§45.4 原表述**：`T-F3 | duration（含 PRES-066/PRES-068 转正）| ⏳ 需先裁 Reserved 码转正`
+⇒ 该表述暗示存在一个**需要 owner 裁决的前置**。**实测不存在。**
+
+证据链（三条，均已亲验）：
+
+| # | 对象 | 逐字内容 |
+|---|---|---|
+| 1 | `internal/diagnostic/codes.go:259-267` | 「StatusActive = the code is raised somewhere; StatusReserved = the number is allocated and its meaning is fixed, **but nothing raises it yet**. So a code is Active exactly when a raising call site exists」 |
+| 2 | `internal/diagnostic/analysis_codes_test.go:154-200` | `TestActiveAnalysisCodesHaveARaisingSite` —— 注释 `:155-160` 逐字：「What must not happen is a Reserved code gaining a raiser, because that is the drift PAT-RPT-028 exhibited」；实现 `:184-200` 扫全仓非测试 Go 源码，Reserved 码**出现即红**（只排除 `codes.go` 与本测试自身两处「命名而非 raise」的合法点） |
+| 3 | `internal/diagnostic/codes.go:288-289` | `PRES-066` / `PRES-068` 当前均 `Status: StatusReserved` |
+
+⇒ **逻辑闭合**：`duration` 一旦落地并 raise 这两码，`Status` **必须**同步改 `Active`，否则测试 2 变红。
+⇒ 因此「转正」是**与实现同一次提交内的机械动作**，⛔ 不是独立裁决项。
+⚠️ 精确边界：反过来仍成立 —— 「不加 raiser」的实现方式（如只做 lowering 不做校验）可以让它们保持 `Reserved`。但 `PRES-066` 的含义就是 duration 值的合法性校验，与 `duration` 落地同一件事。
+
+### 46.2 🔴 `compare` 的「平移落法前提未定」**已落地**（R26 登记被实测推翻）
+
+**§45.4 原表述**：`compare | 孪生查询发射 | ⏳ 需先澄清「平移落法」前提（R26 登记未定）`
+**R26 报告原话**（`reports/R26-analytics-capability.md`）：
+- `:100`：「本仓窗口模型是**单个** `WindowIR{...}`…发射时把**同一个** window 同时赋给 from/to…sc-mini 是**逐边** `Bound{anchor,years?,months?,days?}`。`applyCompareShift` 在 sc-mini 是直接改 `Bound.Months/-Years`——**本仓无此结构**」
+- `:194`：「**`compare` 平移在本仓的具体落法未定**：取决于 `r26-shape` 是否落地「逐边 `bound`」」
+
+**实测：该结构已存在，且是活代码。**
+
+| 对象 | 内容 |
+|---|---|
+| `internal/analytics/window.go:33-40` | `type Bound struct { Anchor string; Years int; Months int; Days int }` —— **即 R26 说「本仓无此结构」的那个结构** |
+| `internal/analytics/window.go:62-97` | `func windowBounds(w *WindowIR) (from, to Bound)` —— 返回**逐边两侧** |
+| `internal/analytics/window.go:103-115` | `func shiftBound(b Bound, period string, offset int) Bound`，含 `b.Months += offset` / `b.Years += offset` —— **正是 sc-mini `applyCompareShift` 所改的字段** |
+| `internal/analytics/sqlgen.go:504`（**HEAD 锚点**，`windowPredicates` 起 `:503`） | `from, to := windowBounds(win)` ⇒ **被真实消费** ⚠️ 工作区现为 `:502`（T-F1 在途改动使偏移 −2） |
+| `internal/analytics/sqlgen.go`（**HEAD `:510-511`**） | `b.param(SQLParam{Name:"from", …, Bound: &from})` / `{Name:"to", …, Bound: &to}` —— 逐边各绑一个 |
+| `internal/analytics/window.go:5-19` | 文件头逐字说明这是 reporting 轨 `reportingWindowBounds + shiftBound`（`internal/lower/reporting.go:115-166`）的**行为级移植**，且**故意自持不 import**（服从「不跨轨 import」约束） |
+
+**另有一条自我印证**：`sqlgen.go`（**HEAD `:331` 起，块 `:329-333`**）的 `compare` 拒绝原文是
+「a baseline twin needs a **second window binding**, which this batch does not emit (S7a-2 pending)」
+⇒ 它要的正是 `windowBounds`/`shiftBound` 现在能提供的东西。
+
+⇒ R26 `:194` 的「取决于 `r26-shape` 是否落地逐边 `bound`」这个条件 **已经满足** ⇒ 「前提未定」**不再成立**。
+⚠️ 但这**不等于**「`compare` 可做」——它只推翻了一个**错误的前置描述**；剩余真实缺口待 `t-f-scout` 逐项列出（见 §46.3）。
+
+### 46.3 派发 `t-f-scout`（只读）判真实前置
+
+派发 `t-f-scout`（Explore，**只读**，与 `T-F1` 无文件冲突），问三件事：
+1. **`duration` 的真实门**：给 `Measure`（`internal/analytics/types.go:236-242`）加字段是否为**规范级新增** ⇒ 是否须先立 RFC。判法：找 measure shape 被哪个 artifact 冻结（`schemas/**`、`*.schema.json`、`catalog.go` 闭集、规范文档）+ **找先例**（T-E 加 `date`/`datetime` 同为规范级新增，提交 `7a9b00a`；查 `git show --stat 7a9b00a` 与 RFC-0017/ADR-0001 反推既有范式）。
+2. **`compare` 剩余缺口清单**：孪生克隆设施 · `applyCompareShift` 落点 · `generated`/`compare_of` 契约键落点 · 自 R26 报告后 `internal/analytics/` 的相关提交史。
+3. **`PRES-069` 是否同受牵连**：`codes.go:290` 含义含「**generated**」⇒ 实现 compare 孪生查询是否必然给它加 raiser（即是否同受 §46.1 的强制约束）。
+
+报告落 `reports/R34-TF-gate-scout.md`。
+
+### 46.4 纪律沉淀
+
+1. 🔴 **二手文档里的「前置条件」必须落回仓库事实验证**。本轮两处错误框定的**共同成因**：待办表是从 **R26 报告与 S7a 号位表转述**而来，而 R26 报告本身**声明的局限**正包含这两项（R26 `:194` 自称「未选路线」、`:195` 自称「未深查」）。
+   ⇒ 与既有纪律同族但对象不同：既有「lead 转述 agent 结论必须指出章节号」，本条是「**转述的『前置』也必须指出它当前是否仍成立**」——**报告当时的正确描述，不等于今天仍正确**。
+2. ✅ **「本仓无此结构」类否定结论会随其他批次落地而失效（过期）**。R26 说「本仓无逐边 `Bound`」当时为真；`r26-shape` 落地后即为假。
+   ⇒ 凡引用**否定性**前置，必须附**复核日期/提交**；本次复核于 `46d73b5`。
+3. ⚠️ 本轮**未做完**的部分已登记：`duration` 规范级判定与 `compare` 缺口清单**交由 `t-f-scout`**，我**未**先行下结论。
+
+### 46.5 🔴 纪律沉淀（本轮 lead 自省）：**核对文档行号必须以 `git show HEAD:<file>` 为准，⛔ 不得直接读工作区**
+
+**本轮差点误报**：核 §46.1/§46.2 时我直接读了**工作区**的 `internal/analytics/sqlgen.go`，得到 `compare` 拒绝在 `:334-338`、`windowBounds` 在 `:502`，
+与 D-19 表登记的 `compare` 在 `:329-333` **对不上** ⇒ 我一度判定「D-19 表三行行号全错，且我在台账里自称『三处 `return error` 逐行亲读』是虚报」。
+
+**实测（`git show HEAD:...`）⇒ 文档是**对**的，错的是我的核对方法**：
+
+| 对象 | HEAD（`46d73b5`）真实行号 | D-19 表登记 | 结论 |
+|---|---|---|---|
+| `per` 拒绝消息 | `:325`（块 `:322-328`） | `:322-328` | ✅ **一致** |
+| `compare` 拒绝消息 | `:331`（块 `:329-333`） | `:329-333` | ✅ **一致** |
+| `link_days` 拒绝消息 | `:338`（块 `:334-340`），原文「so this batch **refuses to spell it** (S7a-2 pending)」 | `:334-340` | ✅ **一致** |
+| `windowBounds(win)` 调用 | `:504`（`windowPredicates` 起 `:503`） | — | 供 §46.2 用 |
+
+**成因**：`T-F1` **正在同一工作树内改 `internal/analytics/sqlgen.go`**（它给 `SQLVocabulary` 加第 5 个方法 `LinkExpr`，`+5` 行；并**删掉** `link_days` 的拒绝块 ⇒ 净 `−2`）。
+⇒ 工作区行号与 HEAD 已整体偏移：**HEAD `:334-340` 是 `link_days` 拒绝，工作区同区间却是 `compare` 拒绝**。
+
+**判据（新增纪律）**：
+1. 🔴 **核对内部文档里的行号时，必须用 `git show HEAD:<file> | grep -n`**，⛔ 不得直接 `Read`/`Grep` 工作区文件。**除非**先用 `git status --short -- <file>` 证实该文件**无在途改动**。
+2. 写文档时，**行号所在的版本必须明示**（HEAD / 某提交 / 工作区）。本轮 §46.2 已回填 HEAD 锚点。
+3. ⚠️ 与既有纪律的关系：§14「内部文档的行号也必须验」**成立**，但需补完 —— **验行号要同时验版本**。
+   与 §44.4 的「差点误报」**同族不同因**：§44.4 是**检索锚点选错**（用 `id:` 去核 `absent_codes`），本条是**版本选错**。
+   共性仍是那句：**下「有错」结论前，先确认自己检索的是同一个对象、同一个版本。**
+4. ✅ 附带确认：本次误报**未造成任何文档改动**（我在写任何「纠正」之前先做了版本取证）。⇒ 这条纪律的实际价值是**避免一次反向污染**（把对的文档改错）。

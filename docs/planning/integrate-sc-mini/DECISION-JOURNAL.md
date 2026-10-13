@@ -710,7 +710,7 @@
   | `per` | ✅ `types.go:240` | ✅ `compile.go:125` | `PRES-064` **Active** | ⛔ `sqlgen.go:322-328` 显式 `return error` | 中 |
   | `link_days` | ✅ `types.go:107,113-116` | ✅ `RequireIR.Link` | `PRES-065` **Active** | ⛔ `sqlgen.go:334-340` 显式 `return error` | 小-中（**但缺 dialect 日期算术词汇**） |
   | `duration` | ⛔ **`Measure` 无该字段**（`types.go:236-242`） | ⛔ 无 | 仅 2 枚 **Reserved**（`PRES-066`/`PRES-068`） | ⛔ 无 | **大**（跨语言+IR+校验+词汇+median 内联） |
-  | `compare` | ✅（仅 `Kind`） | ✅ `CompareIR` | — | ⛔ `sqlgen.go:329-333` 显式 `return error` | 中-大，且 **R26 登记「平移在本仓的落法未定」** |
+  | `compare` | ✅（仅 `Kind`） | ✅ `CompareIR` | — | ⛔ `sqlgen.go:329-333` 显式 `return error`（HEAD 锚点） | 中-大。⚠️ **R26 登记的「平移在本仓的落法未定」已被推翻**：逐边 `Bound` + `shiftBound` 已落地且是活代码（`window.go:33/62/103`；`sqlgen.go` HEAD `:504` 消费）⇒ 见 `PROGRESS.md §46.2` |
 
 **摆在桌上的候选**（提问原文，逐字）
 
@@ -727,14 +727,27 @@
   - **关键锚点由 lead 亲验**（🅒）：`sqlgen.go:322-328`/`:329-333`/`:334-340` 三处 `return error` **逐行亲读**；
     `SQLVocabulary` 接口的 4 个方法与文档契约（`:53-76`）**亲读**；
     `templates/laravel.v2/target.v2.yaml` 被 analytics 消费的依据 = `analytics_artifacts.go:59` `const artifactTargetName = "laravel"` **亲读**
-  - ⚠️ **未取证**：`per` 是否真的「不需要新词汇」（我判它是，**未验证**）；`compare` 的「平移落法」前提是否已随 `r26-shape` 落地（**未查**）
+  - ✅ **补取证（2026-10-13 晚，复核于 `46d73b5`）**：`compare` 的「平移落法」前提**已随 `r26-shape` 落地** ——
+    `internal/analytics/window.go:33-40` `type Bound{Anchor,Years,Months,Days}`（即 R26 所称「本仓无此结构」者）、
+    `:62-97` `windowBounds()` 返回**逐边**两侧、`:103-115` `shiftBound()` 含 `b.Months += offset`/`b.Years += offset`（**正是 sc-mini `applyCompareShift` 所改字段**）；
+    且 `sqlgen.go` HEAD `:504` 实际消费 `windowBounds` ⇒ **活代码，非死码**。
+    ⇒ **R26 `:100`/`:194` 的否定性前置已过期**。详见 `PROGRESS.md §46.2`。
+  - ⚠️ **仍未取证**：`per` 是否真的「不需要新词汇」（我判它是，**未验证**）；`PRES-066`/`PRES-068` 的「转正」前置**已被推翻**（不是输入门，是强制输出，见 `PROGRESS.md §46.1`）；`duration` 的真实门（是否属规范级新增须先立 RFC）**已派 `t-f-scout` 查**。
 - **落地**：⏳ `T-F1` 已派发（agent `t-f1-link-days`，报告 `reports/R33-TF1-link-days.md` 待出）；**`per`/`duration`/`compare` 未派**
+- 🔴 **本条的两处「前置」表述已被后续取证推翻**（`PROGRESS.md §46`）：
+  1. 「`PRES-066`/`PRES-068` 需先裁 Reserved 码转正」⇒ **该前置不存在**。`codes.go:259-267` 定义 + `analysis_codes_test.go:154-200` 强制
+     ⇒ 「转正」是实现的**强制输出**（有 raiser 而仍标 Reserved ⇒ 测试必红），⛔ 不是独立裁决项。见 §46.1。
+  2. 「`compare` 需先澄清平移落法前提」⇒ **前提已落地**（见上方补取证）。见 §46.2。
+  ⇒ ⚠️ **这两处都不是 owner 裁决的错误，而是 lead 派发依据（R26 报告转述）的时效性失效**。⇒ 新增复盘要点见下。
 - **可证伪判据 / 复盘要点**：
   1. **「铺路」理由是否成立**：`link_days` 产出的日期算术词汇**是否真被 `duration` 批次复用**。
      ⇒ 若 `duration` 批次另起一套词汇 ⇒ **本条的排序理由不成立**，应记为「排序对但理由错」。
   2. **`per` 是否确实不需要新词汇**（我未验的假设）：若 `per` 批次也被迫改 `templates/**` ⇒ 我在选项 2 里给它的「零跨层」定位**是错的**。
   3. **`compare` 的单列是否必要**：若它其实只差同一套词汇 ⇒ 单独列出的成本是**多余的串行**。
   4. **与兄弟会话的重叠是否成真**：见 §1.5 重开条件 —— 若 T-F1 的词汇改动与其审计结论相抵，则选项 4（先对齐）本应被采纳。
+  5. 🔴 **派发依据的时效性**（本轮新增）：本条的候选理由与前置判定**全部转述自 R26 报告与 S7a 号位表**，而其中**两条已在派发后被推翻**（见上方「本条的两处前置表述已被推翻」）。
+     ⇒ 复盘要点：**「拆 3+1」的排序决定本身是否仍最优**？若 `compare` 的真实缺口只是「孪生克隆」，把它排在最后（单列待澄清）可能**高估了它的成本**。
+     判据：`t-f-scout` 的 `reports/R34-TF-gate-scout.md` 给出的 `compare` 剩余缺口清单 —— 若清单显示它 ≤ `per` 的量级，则「单列」的排序理由**不成立**。
 - **复盘结论**：（待填）
 
 ---
@@ -803,3 +816,4 @@
 ---
 
 *本台账只记录「当时有什么选项、选了什么、凭什么、后来怎样」。⛔ 它不替代 `PROGRESS.md`（进度）与 `00-decisions.md`（已定决策）。*
+| 2026-10-13 | D-19 补取证：`compare` 的「平移落法前提未定」被推翻（前提已落地，`window.go:33/62/103`）；揭出两处「前置」表述失效（`PRES-066/068` 转正非输入门 · `compare` 前提已落地）；补复盘要点 5（派发依据的时效性）。依据 `PROGRESS.md §46`。 |
