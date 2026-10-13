@@ -2541,4 +2541,50 @@ owner 四项裁决（本轮已取）：**date + datetime** · **全 target（三
 ⚠️ `T-C` 须一并处理 R27 §3 记的 **3 处 `default→string` 静默降级**（`pass/lower.go` · `lower/endpoint.go` · `render/pipeline/crud_backend_vm.go`）。
 ⛔ **不得**照搬报告 §7 让 T-A 动 `spec/`（§32.6bis 已实证更正）。
 
+---
+
+## 34. RFC-0023 **已获 owner 接受**（2026-10-13 04:5x）+ T-B 派发
+
+提交：**`2064252`**（accept 批：`docs/rfcs/RFC-0023-bir-temporal-types.md` + `docs/rfcs/README.md`）。
+
+### 34.1 🔴 owner 四项裁决（全部与 RFC 建议一致）
+
+| # | 裁决项 | **owner 结论** | 落地 |
+|---|---|---|---|
+| 1 | RFC-0023 处置 | **接受并启动 T-B** | RFC `Status` → **`accepted`**（新增 `Accepted` 行记录三项裁决） |
+| 2 | D2 / D4 / D5 / D6 / D8 五处 🟡 | **一并批准** | 五处 🟡 PROPOSED → **✅ DECIDED**（∴ **D1–D9 九处现已全部为已决**，实测 `grep -c '✅ DECIDED'` = **9**） |
+| 3 | §6.6 门控形态 | **复用 `PROC-001` + 新增门控**，⛔ 不新增诊断码 | §6.6 已注明「owner 2026-10-13 确认此形态」 |
+| 4 | §6.7 要求 1 承载点 | **BIR 值域校验** | §6.7 已裁；⚠️ **但保留**「BIR 中**具体哪个构造**携带时态值（`default:` / CEL 字面量 / 查询参数值 / 其它）仍待实现批定位，**查不到消费者不得臆造校验面**」 |
+
+⚠️ 裁决 4 的记录方式值得单列：owner 只裁了**承载层**，RFC/lead **均未**代为指定**具体构造** —— 这是 §3.9「形态规定须能回答『谁读它』」的正确执行（承载层是决策，具体形态是取证）。
+
+### 34.2 accept 批的文件域（**§32.6bis 实证范式再次生效**）
+
+只动 **RFC 文件 + `docs/rfcs/README.md`**（`2 files changed, 17 insertions(+), 14 deletions(-)`，README 仍为单行改动、无 reflow）。
+⛔ **不含 `spec/`、`schemas/`** —— 与 `df10091`（RFC-0017 的 accept 批）完全同构；`spec/` 正文与 `schemas/` 由**实现批**同期落地（`63731f8` 范式）。
+
+### 34.3 📌 派发 `T-B`（`t-b-bir-temporal`，实现批，关键路径）
+
+**scope**：① `allowedFieldTypes` += `date`/`datetime`（`validate.go:14-26`）② **版本门控**（§6.6 陷阱的对治）③ `schemas/business.ir.schema.yaml`（版本枚举 `:18` += `"0.5"`；字段类型枚举 `:240` += 两类型）④ **`spec/` 正文四处逐字落地**（`02-kernel.md:85` · `appendix-b:32` 与 `:149-163` · `level-2-profile.md:17-24` 与 §8 `:109`）⑤ `0.5` 版本常量 + 正负例测试 ⑥ `closedset_v2_test.go` 的 field-type 闭集注册（最低优先，跑不完就如实报）
+
+**派发 prompt 写死的硬要求（均来自本轮实证）**：
+- 🔴 **门控必须证明可达**：新增负例（`0.4` 文档声明 `date` ⇒ `PROC-001`）后，**再注入垃圾确认它变红**，附失败原文；否则陷阱仍开。
+- 🔴 **§6.7 要求 1：先定位消费者再动手**；查不到就如实报「**无 substrate**」（承载层已裁但 BIR 里没有承载构造）⇒ **不得臆造校验面**。此为**成功**结果。
+- ⚠️ 基线口径**写全三要素**：单跑 `conformance --extension analytics.x6` = **109**（不带 `--level`）；裸跑 = **50**；⛔ **不用** `regress.sh conformance`（`:265` 硬编码 `--level all`，数字不同）；⛔ **不用**仓库根 `./scc`（陈旧二进制 ⇒ 假红）。
+- ⛔ **禁改域**：3 处 `default→string` 静默降级（属 `T-C`）· `templates/**`（属 `T-D1`/`T-D2`）· analytics 语料（属 `T-E`）· `duration`/`link_days`/`per`/`compare`。
+- ⛔ 不 `git add`/`commit`，改动留工作区由 lead 代提。
+
+### 34.4 📌 过程事实：团队已随会话清理，「继续已完成的 agent」不可靠
+
+lead 试图以 `SendMessage` 续用 `r27b-rfc-draft` 做 accept 批更新，返回：
+> `Recipient "r27b-rfc-draft" was not yet registered when the message was sent`（`Known members at send time: team-lead`）
+
+⇒ **不无限等待**，lead **亲执行** accept 批（改动小且信息完备；且若 `r27b` 稍后上线，其 `assert s.count(old)==1` 会**安全失败**而不会写坏文件）。
+📌 与 §7「团队随会话自动清理 ⇒ prompt 自包含是硬要求」同源：**能亲执行的收尾工作不派发**。
+
+### 34.5 下一步
+
+`T-B` 交付 ⇒ lead 逐项复现（重点是**门控变红**与 **spec/schema 同步**）⇒ 再并行 `T-C`（lowering 贯通，含 3 处 `default→string`）· `T-D1`（三 backend `column_types`）· `T-D2`（两前端控件四件套）⇒ `T-E`（analytics 解禁，依赖 T-D1）。
+
+
 
