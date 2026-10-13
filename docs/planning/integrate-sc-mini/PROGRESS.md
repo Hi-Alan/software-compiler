@@ -2869,6 +2869,33 @@ lead 本轮改变检索方式（**同时枚举文件系统 + 索引表**，此�
 |---|---|---|
 | **N7** | 前端 `t-date-picker` 的**组件名与 props 语义**无仓内先例 | 仓内只证实 **TDesign 被使用**（`vue.v2/skeleton/package.json:14`）；组件 API 属**外网文档 ⇒ 推断**。本机未做前端 typecheck（`--level 2` 有已知 npm/tdesign 间歇故障）。⇒ 待有前端 typecheck 通道时验证；**不得**在文档里写成「已验证」。 |
 
+### 38.9 提交序列（本轮末段）
+
+| 提交 | 内容 |
+|---|---|
+| **`91b77f5`** | `feat(temporal): T-C/T-D1/T-D2 —— date/datetime 在 lowering 与 5 个 v2 target 上贯通`（**44 files**：17 `M` + 27 新增，含 3 份 R29 报告） |
+| **`7cce721`** | `fix(conformance): svc.019 越界探针 datetime -> tensor`（§38.6 的 T-B 回归，**lead 亲修**） |
+| **`f53be4b`** | `docs(planning): §38 收口 + 更正 §35 的采信错误` + memory §37–§40 |
+
+⇒ 提交后 `git status --short` **仅** `?? .workbuddy/skills/scc-lowcost-regress.zip`（安装残留，§26 定性）。隔离 worktree `/tmp/r29-preTB`、`/tmp/r29-tb` **已 `git worktree remove --force` 清理**（`git worktree list` 已无它们）。
+
+---
+
+## 39. 📌 派发记录：`T-E`（analytics 语料解禁，依赖 `T-D1` ✓ 已满足）
+
+> ⚠️ 同样：**本节只是「记录已写」**，须另以文件系统事实核验。
+
+| 项 | 内容 |
+|---|---|
+| agent | `t-e-analytics-unblock` |
+| **依据** | `conformance/extensions/analytics.x6/manifest.yaml:18-29` 与 `input/business.ir.yaml:22-27` **自述**：「`PRES-039/044/045` need a declarable date or datetime field and **BIR 0.3's allowedFieldTypes has neither**」⇒ **该缺口已由 RFC-0023 关闭** |
+| **任务** | ① 语料升到 BIR `0.5` 并声明真实时态字段 ② **还原替代 / 清理 co-fire 说明**（`neg.pres-039/044/045/046`）③ 补**正例**时态 bucket（含 golden SQL）④ 头部注释更新 ⑤ `expected/analytics.json` / `catalog.json` 若变动须给出 **sc-mini 契约对应位置**（N1 路线 A：产出迁就消费者） |
+| **文件域** | `conformance/extensions/analytics.x6/**` + 报告 |
+| ⛔ **禁改域** | `link`/`within_days_before_close`/`compare`/`duration`/`per`（**owner 裁「全部另批」= T-F**）· `internal/**` 与 `templates/**`（**只读**；若判断必须改才能让时态 bucket 工作 ⇒ 停手报告，那是新一批）· 其它扩展语料（含 `reporting.x6` 的**同类** bucket 缺口 —— **只报告不动手**） |
+| **硬要求** | ① `go build` 后用自己的二进制（⛔ 不用仓库根 `./scc`）② 改前基线 **109 / 裸跑 50**，**本批预期让 109 变动**，须给出新旧两个数字并说明属计划内 ③ **golden 每一处改动逐条给理由**，⛔ 绝不为变绿改断言 ④ ⛔ 不跑 `targets.x6`（单跑 ~47min）⑤ ⛔ 不 `git add`/`commit` |
+| **⚠️ 已知连带** | 语料从 `0.2` 升 `0.5` 可能影响其它判据；且 **`analytics.x6 = 109` 被本项目多处文档当作基线** ⇒ 若变动，须在报告显著位置写出**新基线**（lead 收口时会同步更新各处引用） |
+
+
 
 
 
