@@ -1,0 +1,177 @@
+{
+  "queries": [
+    {
+      "id": "visits_by_state",
+      "label": "拜访按状态",
+      "file": "sql/visits_by_state.sql",
+      "date_column": "visited_on",
+      "order": [
+        {
+          "name": "visit_count",
+          "desc": true
+        }
+      ],
+      "limit": 20,
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -1
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        }
+      ],
+      "columns": [
+        {
+          "name": "state",
+          "role": "dim",
+          "label": "state"
+        },
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "agg": "count",
+          "label": "visit_count"
+        },
+        {
+          "name": "done_visits",
+          "role": "measure",
+          "agg": "count",
+          "label": "done_visits"
+        }
+      ],
+      "rows": [
+        {
+          "key": "planned",
+          "label": "planned"
+        },
+        {
+          "key": "done",
+          "label": "done"
+        },
+        {
+          "key": "cancelled",
+          "label": "cancelled"
+        }
+      ]
+    },
+    {
+      "id": "visits_total",
+      "label": "拜访总数",
+      "file": "sql/visits_total.sql",
+      "date_column": "visited_on",
+      "order": [
+        {
+          "name": "visit_count",
+          "desc": true
+        }
+      ],
+      "limit": 1,
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -1
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        }
+      ],
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "agg": "count",
+          "label": "visit_count"
+        }
+      ]
+    },
+    {
+      "id": "visit_customers_this_month",
+      "label": "本月到访客户数",
+      "file": "sql/visit_customers_this_month.sql",
+      "date_column": "visited_on",
+      "limit": 1,
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_count",
+          "role": "measure",
+          "agg": "count_distinct",
+          "label": "customer_count"
+        }
+      ]
+    },
+    {
+      "id": "visit_deal_customers_this_month",
+      "label": "本月到访且成交客户数",
+      "file": "sql/visit_deal_customers_this_month.sql",
+      "date_column": "closed_on",
+      "limit": 1,
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ],
+      "columns": [
+        {
+          "name": "customer_count",
+          "role": "measure",
+          "agg": "count_distinct",
+          "label": "customer_count"
+        }
+      ]
+    }
+  ]
+}

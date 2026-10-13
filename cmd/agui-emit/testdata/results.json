@@ -1,0 +1,34 @@
+{
+  "visits_by_state": [
+    {
+      "state": "planned",
+      "visit_count": 2,
+      "done_visits": 0
+    },
+    {
+      "state": "done",
+      "visit_count": 3,
+      "done_visits": 3
+    },
+    {
+      "state": "cancelled",
+      "visit_count": 0,
+      "done_visits": 0
+    }
+  ],
+  "visits_total": [
+    {
+      "visit_count": 5
+    }
+  ],
+  "visit_customers_this_month": [
+    {
+      "customer_count": 2
+    }
+  ],
+  "visit_deal_customers_this_month": [
+    {
+      "customer_count": 0
+    }
+  ]
+}

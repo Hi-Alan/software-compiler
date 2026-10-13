@@ -1,0 +1,6 @@
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count_distinct","label":"customer_count","name":"customer_count","role":"measure"}],"label":"本月到访客户数","queryId":"visit_customers_this_month"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"customer_count":2},"index":0,"queryId":"visit_customers_this_month"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visit_customers_this_month"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count_distinct","label":"customer_count","name":"customer_count","role":"measure"}],"label":"本月到访且成交客户数","queryId":"visit_deal_customers_this_month"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"customer_count":0},"index":0,"queryId":"visit_deal_customers_this_month"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visit_deal_customers_this_month"}}

@@ -1,0 +1,3 @@
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count","label":"visit_count","name":"visit_count","role":"measure"}],"label":"拜访总数","queryId":"visits_total"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"visit_count":5},"index":0,"queryId":"visits_total"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month","months":-1},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visits_total"}}

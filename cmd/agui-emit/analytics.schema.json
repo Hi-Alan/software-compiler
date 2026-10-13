@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Alan/SoftwareCompiler/cmd/agui-emit/analytics.schema.json",
+  "title": "analytics.json — agui-emit 的输入契约",
+  "description": "`cmd/agui-emit -contract <file>` 读取的唯一输入。它描述 sc-mini phase-6 6-4 契约（docs/archive/plans/phase-6/6-4-result-contract.md）：一份机器可读的『查询消费契约』，agent/host 无需读编译器代码即可执行 SQL 并渲染事件。agui-emit 是纯映射：本契约 + 结果行 JSON → AG-UI CUSTOM NDJSON（见 docs/archive/plans/phase-6/agui-events.md）。\n\n重要（避免复制闭集）：本 schema 只描述**结构**，刻意**不枚举**业务闭集取值（agg / bucket / anchor 等）。那些取值集合的唯一权威在编译器侧（本仓 internal/pattern 的 ReportAggs/ReportBuckets/ReportPeriods…）。若把取值抄进本 schema，就制造了第二份会漂移的闭集——这正是 S7a 明令禁止的。anchor/agg 等字段因此是自由字符串，字段说明里只列**已观测**取值供参考。\n\n边界：本项目 `scc analytics` 当前产出的 `analytics.json` 是本文件的**同名但不同形**的 artifact（见 R25 报告 §分歧）。本 schema 描述的是 agui-emit 实际消费的契约，不是该 manifest。",
+  "type": "object",
+  "required": ["queries"],
+  "additionalProperties": false,
+  "properties": {
+    "queries": {
+      "description": "查询列表。事件发射按本数组顺序遍历（多查询时，事件块顺序 = 本数组顺序，而非 -query 过滤参数的书写顺序）。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/query" }
+    }
+  },
+  "$defs": {
+    "query": {
+      "type": "object",
+      "description": "一条分析查询的消费契约。",
+      "required": ["id", "label", "file", "date_column", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "查询 id。同时是事件里的 queryId，也是结果行 JSON 的键。",
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "description": "人类可读标签，进 analytics.columns 事件的 label。",
+          "type": "string"
+        },
+        "file": {
+          "description": "该查询的 SQL 产物路径（相对输出根）。",
+          "type": "string"
+        },
+        "date_column": {
+          "description": "锚点日期列（窗口参数绑定的依据列）。",
+          "type": "string"
+        },
+        "order": {
+          "description": "排序声明。存在时行序由它决定。",
+          "type": "array",
+          "items": { "$ref": "#/$defs/orderEntry" }
+        },
+        "limit": {
+          "description": "行数上限。缺省表示不限制。",
+          "type": "integer",
+          "minimum": 0
+        },
+        "params": {
+          "description": "绑定参数集，按绑定顺序。进 analytics.params 事件（发射的是**绑定形态**，非求值后的日期字面量）。缺省 ⇒ 发射空数组。",
+          "type": "array",
+          "items": { "$ref": "#/$defs/param" }
+        },
+        "columns": {
+          "description": "结果列集，维度在前。驱动 analytics.columns 事件与每行 cells 的键集。",
+          "type": "array",
+          "items": { "$ref": "#/$defs/column" }
+        },
+        "rows": {
+          "description": "补零闭集：声明期已知的键骨架。非空即声明了闭集。缺省表示无闭集。",
+          "type": "array",
+          "items": { "$ref": "#/$defs/keyLabel" }
+        },
+        "generated": {
+          "description": "标记该查询由编译器派生（非用户直接声明）。已观测于 compare 兄弟查询。",
+          "type": "boolean"
+        },
+        "compare_of": {
+          "description": "该查询派生自哪条基础查询（compare 家族）。"
+          ,"type": "string"
+        }
+      }
+    },
+    "orderEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "description": "排序列名。" },
+        "desc": { "type": "boolean", "description": "true = 降序；缺省/ false = 升序。" }
+      }
+    },
+    "param": {
+      "type": "object",
+      "description": "一个绑定参数。值一律 BOUND（:name），绝不内联进 SQL 文本。",
+      "additionalProperties": false,
+      "required": ["name", "kind", "layout", "bound"],
+      "properties": {
+        "name": { "type": "string", "description": "参数名（如 from / to）。" },
+        "kind": {
+          "type": "string",
+          "description": "值类型。已观测：date。契约允许 date/text/number/boolean（见 6-4），此处**不枚举**以免复制闭集。"
+        },
+        "layout": {
+          "type": "string",
+          "description": "日期/时间格式约定。已观测：2006-01-02。"
+        },
+        "bound": { "$ref": "#/$defs/bound" }
+      }
+    },
+    "bound": {
+      "type": "object",
+      "description": "绑定窗口：由调用方按**本地时区**从 anchor + years/months/days 偏移算出实际值。agui-emit 发射时省略零偏移量（0 的 years/months/days 不出现）。",
+      "additionalProperties": false,
+      "required": ["anchor"],
+      "properties": {
+        "anchor": {
+          "type": "string",
+          "description": "锚点粒度。已观测：month / day / week。契约另允许 year。取值集合归编译器闭集，此处不枚举。"
+        },
+        "years": { "type": "integer", "description": "年份偏移（0 省略）。" },
+        "months": { "type": "integer", "description": "月份偏移（0 省略）。已观测：-1。" },
+        "days": { "type": "integer", "description": "天数偏移（0 省略）。" }
+      }
+    },
+    "column": {
+      "type": "object",
+      "description": "一个结果列。",
+      "additionalProperties": false,
+      "required": ["name", "role", "label"],
+      "properties": {
+        "name": { "type": "string", "description": "列名（进 cells 键集）。" },
+        "role": {
+          "type": "string",
+          "description": "列型。这是结构常量（与业务闭集无关），因此显式枚举。",
+          "enum": ["dim", "measure"]
+        },
+        "label": { "type": "string", "description": "列标签，进 analytics.columns 事件。" },
+        "agg": {
+          "type": "string",
+          "description": "聚合名，仅 measure 列。已观测：count / avg / count_distinct / sum / median。取值集合归编译器闭集（internal/pattern.ReportAggs），此处不枚举。"
+        },
+        "bucket": {
+          "type": "string",
+          "description": "时间分桶，仅 dim 列。已观测：month。"
+        },
+        "per": {
+          "type": "string",
+          "description": "vial 关联目标实体（via 家族）。已观测：customer。"
+        },
+        "link_days": {
+          "type": "integer",
+          "description": "via 关联的时间窗（天）。已观测：30。"
+        },
+        "duration": {
+          "type": "boolean",
+          "description": "该 measure 为时长（天）语义。已观测：true。"
+        }
+      }
+    },
+    "keyLabel": {
+      "type": "object",
+      "description": "补零闭集的一行骨架。",
+      "additionalProperties": false,
+      "required": ["key", "label"],
+      "properties": {
+        "key": { "type": "string" },
+        "label": { "type": "string" }
+      }
+    }
+  }
+}

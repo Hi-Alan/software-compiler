@@ -1,0 +1,5 @@
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"label":"state","name":"state","role":"dim"},{"agg":"count","label":"visit_count","name":"visit_count","role":"measure"},{"agg":"count","label":"done_visits","name":"done_visits","role":"measure"}],"label":"拜访按状态","queryId":"visits_by_state"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"done_visits":0,"state":"planned","visit_count":2},"index":0,"queryId":"visits_by_state"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"done_visits":3,"state":"done","visit_count":3},"index":1,"queryId":"visits_by_state"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"done_visits":0,"state":"cancelled","visit_count":0},"index":2,"queryId":"visits_by_state"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month","months":-1},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visits_by_state"}}
