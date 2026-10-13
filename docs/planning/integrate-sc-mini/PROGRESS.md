@@ -2330,3 +2330,56 @@ owner 明确「BIR 引入 temporal 类型（date/datetime）」。⚠️ 这是*
 | **N2** | BIR temporal 类型 | ✅ **已裁**（引入）⇒ 取证中（`r27-temporal-scope`） |
 | **N3** | 是否拆分 params 的窗口参数与值参数 | ⏳ 待裁（9 条 schema error 的根因） |
 | 旧 | Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ 待裁 |
+
+
+## 31. r27-temporal-scope 取证收口（2026-10-13 04:0x）：**必须走 RFC**；v1 不支持 ⇒ 属「新增 Kernel 概念」
+
+报告：`reports/R27-temporal-scope.md`（363 行，唯一新增文件，未动任何代码）。
+
+### 31.1 🔴 「必须走 RFC」—— lead 亲验三条独立依据（全部成立）
+
+| 依据 | 原文 |
+|---|---|
+| `spec/02-kernel.md:85` | `date` / `datetime` → **Unspecified（0.4 候选）** ⇒ 是 Kernel 字段类型表里的**未定义项** |
+| `spec/appendix-b-open-decisions.md:32` | **G14「时态数据模型」= pending**（`Kernel 标记 vs temporal Pattern vs 域限制`，02-kernel / 01-scope，P1） |
+| `spec/08-versioning-and-evolution.md` §4.1 | RFC **MUST**：① Kernel 新概念 ⑥ **appendix-b 中登记的任何开放决策** ⇒ **单凭 G14 就触发 RFC** |
+
+⇒ **结论**：引入 temporal **不是「加个枚举值」**，而是**改 Kernel 的概念面**，必须先立 RFC。⛔ 不得直接改 `allowedFieldTypes`。
+
+### 31.2 🔴 v1 等价性（最关键一问）的结论
+
+- **v1（父项目）不支持声明日期字段**：`internal/bir/validate.go` 的类型闭集无 date；`spec/02-kernel.md:85` 标 Unspecified；`baselines/**` 中 `$table->date` / `->date(` / `dateTime` **零命中**。
+  ⇒ **属「新增 Kernel 概念」**（不是 v2 回归），流程上必须走 RFC。
+- ⚠️ **但被整合的 sc-mini 支持**：`/Users/edo/Projects/sc-mini/internal/bir/field_types.go:41-42` 有 `date`/`datetime`，且带完整元数据
+  `{JSON: "string", Temporal: true, Orderable: true, Widget: "date"/"datetime"}`（lead 亲验原文）。
+  ⇒ **动机上**是「补齐 sc-mini 分析轨」（其 compare/link/bucket/date_field 多锚在日期）。
+- ⇒ **RFC 的 Motivation 必须同时写这两句**（流程=新增概念；动机=补齐被整合项目），否则后人会误判为「v2 漏做」。
+
+### 31.3 ⚠️ 两处更正 lead 前提（agent 报的逃生门，**均成立，lead 采信**）
+
+1. **`per` / `compare` 不是 temporal 门控**：`per` 是 **reference 字段子查询**缺口（`analytics/validate.go` 要求 per 为 reference）；`compare` 是**窗口二绑定**缺口（锚可为 `created_at`）。二者属 **S7a-2 独立缺口** ⇒ **解禁 temporal 不会自动解除它们**。真正 temporal 门控的是：`date_field` 声明 · bucket 维度 · `duration` · `link_days` · export 的 `scope.range.field`。
+2. **行号漂移（新纪律）**：lead 引的 `sqlgen.go:249-255 / 261-267` 是 **HEAD 快照**；agent 读到的是**含 `r26-fix-col` 未提交改动**的工作区 ⇒ 现为 `:326 / :332 / :338`（lead 复核 `S7a-2 pending` 确实落在 326/332/338/822）。
+   ⇒ **纪律**：⛔ 引用行号必须**带 commit 或工作区状态限定**；**当有批次正在改同一文件时，行号不可作为跨批共享的稳定引用**（应以**函数名/错误串**定位）。
+
+### 31.4 影响面要点（报告 §3 十层表的摘要）
+
+| 面 | 结论 |
+|---|---|
+| **最大新增面** | **前端控件**：`templates/vue.v2` / `vue-cap.v2` 的 registry 四表（widgets/field_init/field_setup/field_mount）**无 date**、`fields/` 下无 date 目录 |
+| 次大 | **SQL 存储词汇**：三个 backend target 的 `column_types` 均无 date |
+| sqlite 无原生日期类型 | **本仓已有先例 = `TEXT`**（`templates/gin.v2/target.v2.yaml:63-65,81`：`timestamp: TEXT`，字典序=时间序）；sc-mini 亦映 TEXT |
+| **无需改** | `internal/pass` 列名解析（非引用映射自身）· `internal/tir2`（承载 BIR 名，spelling-free）· CEL（date 走 default→string） |
+| ⚠️ **会静默降级、必须修** | 3 处 `default→string`：`pass/lower.go` · `lower/endpoint.go` · `render/pipeline/crud_backend_vm.go` |
+| 「已写但不可达」 | **≥11 处**（`pattern/reporting.go` ×4 · `analytics/snapshot.go` · `analytics/validate.go` ×4 · `pattern/importexport.go` · `lower/reporting.go` ×2）⇒ 引入后**自动复活** |
+
+### 31.5 建议批次切分（报告 §7）
+
+**串行**：`T-A` 立 RFC → `T-B` BIR 层（`allowedFieldTypes` + schema + 门控；⚠️ **必须同改**，否则 `schema_consistency_test.go` 红）。
+**可并行（只依赖 T-B）**：`T-C` lowering 贯通 · `T-D1` backend 三 target 词汇 · `T-D2` 前端两 target 控件。
+**依赖**：`T-E` analytics 解禁（语料依赖 T-D1）· `T-F` duration/link 词汇（**建议另批**）。
+**最小闭环候选**：仅 `date` + 仅 bucket + 仅 `gin.v2`（sqlite TEXT 先例现成、bucket 词汇现成）。
+**现有 golden 预期不变**（现有语料无 date 声明；唯一「类型不支持」负例断言的是 `float`）；但**闭集纪律**要求新类型补 conformance 覆盖注册（当前 `closedset_v2_test.go` 无 field-type 注册）。
+
+### 31.6 待 owner 拍板的决策点（报告 §5 九项，已就该轮选四项提问）
+
+D1 date/datetime 取舍 · D2 时区（沿用「IR 只记算术、时区归 target」）· D3 date 是否含时刻 · D4 各 dialect 物理类型（MySQL DATE/DATETIME 未起库实测，属推断）· D5 required/默认值 · D6 与托管 `created_at` 关系 · D7 bucket 粒度是否同时解禁 · D8 版本号（0.4 已被 RFC-0017 占用 ⇒ 建议 0.5）· D9 `duration`/`link_days` 是否同批。
