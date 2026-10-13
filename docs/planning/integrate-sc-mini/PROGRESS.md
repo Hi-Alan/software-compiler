@@ -2674,3 +2674,95 @@ R18 落地后，**裁决① 将在默认管线真实生效** ⇒ 此时
 `internal/lower/testdata/ps-narrow-list-columns` 的 form 视图（无 `mode`）**会开始报错**
 ⇒ **必须与① 同批修**（§47.6 #4），否则 CI 会红。
 ⚠️ 这条**已写进 `r18-v2gate` 的 prompt**，并要求它**如实报告哪些夹具因本批而红**。
+
+---
+
+## 49. ✅ `r18-v2gate` 交付：**裁决① 已在默认管线真实生效**（缺口关闭）
+
+> 提交 `3688006`（5 文件）。报告 `reports/R18-v2-ps-gate.md`。
+> **lead 已独立实测复核**（非采信报告）：build exit 0 · `go test -count=1 ./...`
+> **19 ok / 0 FAIL / exit 0** · conformance **两条口径均与基线逐项一致** · 工作区干净。
+
+### 49.1 🔴 **lead 独立复现：缺口真的关上了**（同Earlier我实测为「坏」的那个输入）
+
+在隔离副本 `/tmp/r18-verify` @ `3688006`（已清理），用**同一个 mode-less form 的 PS**：
+
+| 时点 | 默认管线（`scc compile`，无 flag） |
+|---|---|
+| **R18 之前**（§47.3 lead 实测） | 🔴 **exit 0，静默接受无 mode 的 form** |
+| **R18 之后**（本次复现） | ✅ **exit 1** `PRES-001 …form view requires mode (create\|edit)` |
+
+⚠️ **两个边界都验了**（这是「门控不是空转」的另一半）：
+- 无 `mode` ⇒ **拒绝** ✅
+- **整个 `presentation.yaml` 不存在** ⇒ **仍 exit 0** ✅ ⇒ **「无 PS 不算错」未被破坏**
+
+⇒ **裁决① 现在在默认管线上真实生效。** 这是本轮最重要的结果。
+
+### 49.2 ✅ exit code 理由**实测不成立**（§48.1 那条「当时判为超范围」的顾虑）
+
+agent 实测 + **lead 独立复核两条口径**：
+
+| 口径 | 基线 | R18 后 | lead 独立复核 |
+|---|---|---|---|
+| 单跑 `--extension presentation.x6` | T0 77 | T0 77 | ✅ **实测 77 / 0 skipped** |
+| 聚合裸跑 `scc conformance` | T0 50 | T0 50 | ✅ **实测 50 / 0 skipped / exit 0** |
+
+**机制**：`runner.go:950-964` 的 `runInvalidInputNoPublish` 显式钉 `Pipeline: PipelineV1`
+⇒ **那批负例从不经过 `runV2`** ⇒ v2 门控对其退出码**物理上不可能有影响**。
+⇒ 当年那条「会改动 conformance 已记录的 exit code」的顾虑**在当前代码状态下不成立**。
+
+⚠️ **agent 的结论强度自我限定正确**（值得肯定）：它明确写
+**「仅覆盖本次实测的两条 T0 口径，未跑 `--level 2`」**，
+并指出**若将来负例改走 v2（如 B batch 摘掉 v1 钉子），计数「会」变，且那是预期的**
+⇒ ⛔ **没有把「实测不变」吹成「任何配置下都不变」**（正是记忆 §15 要的纪律）。
+
+### 49.3 ✅ 实现质量：命名冲突已规避 + 注释未被留成矛盾
+
+- ⚠️ **§48.2预警的命名冲突已避开**：用 **`psDiags`**，
+  `:312` 那个 **`pdiags`**（`DeriveV2FromPS` 的返回）**未被复用/覆盖**（lead 已读 diff 确认）。
+- **旧注释被同步更新**：`:288-308` 那段「deliberately does NOT do / consequence of not gating… it IS a hole」
+  ⛔ **没有被删了留矛盾**，而是改写为「PS **is** a build-fatal gate on the v2 path（owner's R18 ruling）」
+  并说明「无 PS 仍非致命」的理由。⇒ **代码与注释一致**，
+  避免下一个人读到旧结论以为还没做（这与 `runner.go:956-963` 的残留问题不同，见 §49.5）。
+
+### 49.4 ✅ 受影响夹具 **2 处**（agent 补正 lead 的「已知至少一处」）
+
+| # | 位置 | 取值 | 依据 |
+|---|---|---|---|
+| 1 | `internal/lower/testdata/ps-narrow-list-columns/input/presentation.yaml` 的 `order.form.default` | **`edit`** |夹具**自身注释**即写「the **edit** form grants `channel`…实体读带 channel 而列表读不带」；取 `create` 会让 `channel` 从 `get_keys` 消失、**夹具失去区分力** |
+| 2 | 🔴 `internal/conformance/presentation_x6_ps_independence_test.go` **内联 PS** 的 `customer.form.default` | **`edit`** | 测试断言 `wantGet="[id name created_at updated_at]"` 且注释写 form 的 grants 必须进 `get_keys` |
+
+⚠️ **第 2 处不在 `testdata/` 目录** ⇒ **lead 只按 testdata 排查会漏掉它**（agent 补正）。
+✅ 两处 `EffectiveMode()` 本就返回 `ModeEdit` ⇒ **属「声明既有行为」而非新语义**，
+且**人工核对 `get_keys` 含 `channel` 而 `list_keys` 不含、区分力完好** ⇒ **golden 零改动**，
+未触发「补 mode 改 golden」的停止条件。
+
+### 49.5 ⚠️ 两项残留（agent 正确地没越界，已登记待裁决）
+
+| # | 事项 | 为什么 agent 不能动 |
+|---|---|---|
+| 1 | 🔴 **`runner.go:956-963` 注释现已过期**：写着 *「runV2 consumes no `presentation.yaml` at all」*，接上门控后**字面不准确** | `runner.go` 在 lead 的**禁改文件域** ⇒ 未动。⚠️ **这是本批唯一需要 lead 决策的残留**：注释与代码矛盾，下一个人会照它重新得出「v2 不读 PS」的错误结论 |
+| 2 | `prespec.EffectiveMode()` 的缺省分支已成**死路径**（form 的 mode 经校验后必非空） | 该文件在禁改域；且它**仍被 v1 DP 派生等路径使用**，删除需另评估 |
+
+⚠️ **两项性质不同**：#1 是**必须修的**（注释与代码矛盾，判据三第 1 条），
+#2 是**可延后的**（死代码，非矛盾）⇒ 不应混为一批。
+
+### 49.6 ✅ 过程质量
+
+- **判别力注入**：门控改 `&& false` ⇒ **4 个测试红且红在预期行**（全是 `PRES-001` 缺 mode）；还原已确认。
+- **塞垃圾（端到端、默认管线）**：合法 PS → exit 0；删 `mode` → **exit 1 + PRES-001 且不发布输出目录**；
+  删整个 PS → exit 0。**三态齐全**。
+- **调用点否定性结论双手段**：`LoadFromDir` 非测试调用点**恰好 2 处**，Grep 工具与 `/usr/bin/grep` 一致。
+- ⚠️ **一次踩坑被正确归因**：在 Go **反引号原始字符串**里写反引号注释会**截断字符串**，
+  一度伪装成「门控引入新失败」（连带 2 个测试变红）⇒ agent 按纪律判为**测试侧编辑错误**（非被测物），
+  改用双引号修复。⇒ **这正是判据三第 3 条「测试红先问是被测物的错还是测试的错」的正确应用**。
+- ⛔ 未触发任何停止条件；⛔ **未为保基线弱化门控**；⛔ 未碰 `wire.go`/`pattern/crud.go`/`spec.go`/`schemas/`。
+
+### 49.7 ⏳ R18 剩余（`r18-constraintdoc` 在途）+ 建议下一批
+
+1. 🔴 **修 `runner.go:956-963` 的过期注释**（§49.5 #1）——**优先级高于任何新功能**，
+   因为它是**代码与注释矛盾**，会误导下一个人的判断。
+2. ⚠️ **决策点②仍阻塞**：`tir.Page` 与 `capir.PageCap` **都无 `Mode` 字段**
+   （lead 已复核），需 owner 定「mode 挂CapIR/PageCap 还是继续只挂 PS 视图」；
+   若挂页面，需授权改 `internal/pattern/crud.go` + `internal/tir/types.go`。
+3. `projection.go:58-60` 的 `GetKeys ≡ ListKeys` 过时注释（R16 §8.2 起连续登记，**至今未处理**）⇒ 建议与 #1 合并为「注释一致性」小批。
