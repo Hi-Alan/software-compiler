@@ -64,8 +64,10 @@
 | **D-16** | O1b：**系统锚点**（`created_at`/`updated_at`）的 layout | 保持现状 `date` | 保持现状 `date` | 是 | `9878c4c` | ✅ |
 | **D-17** | N12：`pres-044`「恰好一条 PRES-044」如何保护 | 加 `exactly_codes` | 加 `exactly_codes` | 是 | `58f8a4d` | ✅ |
 | **D-18** | 下一步：现在派 T-F | 现在派 T-F | 现在派 T-F | 是 | `58f8a4d`（N12 先行） | ⏳ |
+| **D-19** | T-F 四项（`duration`/`link_days`/`per`/`compare`）如何派发 | 拆 3+1，先 `link_days` | 同左 | 是 | `T-F1` 已派发 | ⏳ |
+| **D-20** | 新的 dialect 日期算术词汇落在哪一层 | 接口加方法 + target 侧实现 | 同左 | 是 | 随 `T-F1` | ⏳ |
 
-**统计**：共 **19** 条 owner 级裁决。其中 owner **否决 lead 推荐 3 条**（D-00 / D-02 / D-14）；
+**统计**：共 **21** 条 owner 级裁决。其中 owner **否决 lead 推荐 3 条**（D-00 / D-02 / D-14）；
 **已被证据推翻 1 条**（D-08）；**落地但带未验面 5 条**（D-00 / D-01 / D-05 / D-06 / D-14）。
 
 ---
@@ -697,6 +699,75 @@
 
 ---
 
+### D-19｜T-F 四项（`duration` / `link_days` / `per` / `compare`）如何派发
+
+- **日期 / 出处**：2026-10-13 17:1x · 本会话 `AskUserQuestion`（**选项原文见下，逐字**）
+- **背景**：owner 先前裁过「`duration`/`link_days`/`per`/`compare` **全部另批**」（D-04），该批即 `T-F`。
+  **派发前取证推翻了「四项一批」的可行性**：
+
+  | 项 | 语言层 | IR | 校验码 | lowering | 规模 |
+  |---|---|---|---|---|---|
+  | `per` | ✅ `types.go:240` | ✅ `compile.go:125` | `PRES-064` **Active** | ⛔ `sqlgen.go:322-328` 显式 `return error` | 中 |
+  | `link_days` | ✅ `types.go:107,113-116` | ✅ `RequireIR.Link` | `PRES-065` **Active** | ⛔ `sqlgen.go:334-340` 显式 `return error` | 小-中（**但缺 dialect 日期算术词汇**） |
+  | `duration` | ⛔ **`Measure` 无该字段**（`types.go:236-242`） | ⛔ 无 | 仅 2 枚 **Reserved**（`PRES-066`/`PRES-068`） | ⛔ 无 | **大**（跨语言+IR+校验+词汇+median 内联） |
+  | `compare` | ✅（仅 `Kind`） | ✅ `CompareIR` | — | ⛔ `sqlgen.go:329-333` 显式 `return error` | 中-大，且 **R26 登记「平移在本仓的落法未定」** |
+
+**摆在桌上的候选**（提问原文，逐字）
+
+> **【T-F 批次拆分】…如何派发？**
+> 1. `拆 3+1，先 link_days`（推荐）— 「串行派 ①link_days → ②per → ③duration，`compare` 单列待前提澄清。先做 link_days 的理由：逻辑最短，且它**必须**产出的『日期算术词汇』正是 duration 后续要复用的前置件——把跨层架构件放在第一批定形，避免做完 per 才发现词汇设计不对。」
+> 2. `拆 3+1，先 per` — 「先做 per 的理由：它是四项里**唯一不需要新词汇**的（内层 GROUP BY FK 子查询 + 已有 COALESCE/AVG 词法）⇒ 改动最内聚、零跨层、风险最低，可最快拿到一个闭合成果。」
+> 3. `只派 per + link_days` — 「按性质分组：先做两个『只差 lowering』的项；`duration` 与 `compare` 另立批次。」
+> 4. `暂不派，先对齐兄弟会话审计` — 「兄弟会话正在做 Target 通用性审计（42 处违例 · 6 项待裁，含『词汇表缺口是否阻塞第三 target』）。T-F 要给 `templates/**` 加词汇，与其结论域**可能重叠**。」
+
+- **owner 裁决**：**拆 3+1，先 `link_days`**（采纳推荐）
+- **裁决理由（owner 原话）**：未陈述
+- **当时证据强度**：
+  - 四项的性质判定 = `R26-analytics-capability.md` 的取证（🅓转述）
+  - **关键锚点由 lead 亲验**（🅒）：`sqlgen.go:322-328`/`:329-333`/`:334-340` 三处 `return error` **逐行亲读**；
+    `SQLVocabulary` 接口的 4 个方法与文档契约（`:53-76`）**亲读**；
+    `templates/laravel.v2/target.v2.yaml` 被 analytics 消费的依据 = `analytics_artifacts.go:59` `const artifactTargetName = "laravel"` **亲读**
+  - ⚠️ **未取证**：`per` 是否真的「不需要新词汇」（我判它是，**未验证**）；`compare` 的「平移落法」前提是否已随 `r26-shape` 落地（**未查**）
+- **落地**：⏳ `T-F1` 已派发（agent `t-f1-link-days`，报告 `reports/R33-TF1-link-days.md` 待出）；**`per`/`duration`/`compare` 未派**
+- **可证伪判据 / 复盘要点**：
+  1. **「铺路」理由是否成立**：`link_days` 产出的日期算术词汇**是否真被 `duration` 批次复用**。
+     ⇒ 若 `duration` 批次另起一套词汇 ⇒ **本条的排序理由不成立**，应记为「排序对但理由错」。
+  2. **`per` 是否确实不需要新词汇**（我未验的假设）：若 `per` 批次也被迫改 `templates/**` ⇒ 我在选项 2 里给它的「零跨层」定位**是错的**。
+  3. **`compare` 的单列是否必要**：若它其实只差同一套词汇 ⇒ 单独列出的成本是**多余的串行**。
+  4. **与兄弟会话的重叠是否成真**：见 §1.5 重开条件 —— 若 T-F1 的词汇改动与其审计结论相抵，则选项 4（先对齐）本应被采纳。
+- **复盘结论**：（待填）
+
+---
+
+### D-20｜新的 dialect 日期算术词汇落在哪一层
+
+- **日期 / 出处**：2026-10-13 17:1x · 本会话 `AskUserQuestion`（与 D-19 同轮）
+
+**摆在桌上的候选**（提问原文，逐字）
+
+> **【日期算术词汇落点】…新能力怎么落？**
+> 1. `接口加方法 + target 侧实现`（推荐）— 「在 `SQLVocabulary` 加一个方法（如 `DateAddDaysExpr(expr, days, dialect)`），实现留在 `*render/v2.Target` + `templates/*/target.v2.yaml` 的词汇表（含『缺省即失败』语义）。与既有 4 个方法**同构**，符合『换 target 会变 ⇒ 属约定 ⇒ 归 target』的架构原则。」
+> 2. `在 internal/analytics 内按 dialect 分支拼` — 「改动最省事、单批即可闭合，但**把引擎词法带进编译器** —— 与 `SQLVocabulary` 存在的理由直接冲突，且正是兄弟会话审计已记的既有违例形态。」
+> 3. `先出一份方案对比再定` — 「先只做**取证与方案对比**（接口方法 vs target 词汇表条目 vs 复用 rendering 轨既有实现 `render/pipeline/analytics.go:374-381` 的 link 分支），写明各方案的改动的文件清单与闭集/门控影响，再由你裁决后实现。」
+
+- **owner 裁决**：**接口加方法 + target 侧实现**（采纳推荐）
+- **裁决理由（owner 原话）**：未陈述
+- **当时证据强度**：✅ **强** —— 接口自述逐字支持该选择（`sqlgen.go:53-60`：「本包不持有引擎词汇、不依赖 render 包」）；
+  实现范式在 `internal/render/v2/target.go:585-599` 的 `dialectSpelling` **亲读**（含「臂为空 = 构建失败」「未知 dialect 报错」两条既有语义）
+- **落地**：⏳ 随 `T-F1` 落地（`templates/laravel.v2/target.v2.yaml` 的 `storage:` 段 + `internal/render/v2/target.go`）
+- **可证伪判据 / 复盘要点**：
+  1. **架构合规可脚本核验**（本台账里少见的**客观判据**）：
+     `grep -n 'sqlite\|mysql' internal/analytics/sqlgen.go` 的命中数**不应因本批而显著增加**
+     ⇒ 若新增多处 dialect 分支，即「引擎词法进了编译器」，本裁决**未被遵守**（T-F1 实验 (iv) 即测此项）。
+  2. **接口仍被原样满足**：`*render/v2.Target` 加方法后仍满足 `SQLVocabulary`（**编译期**保证）。
+  3. **「缺省即失败」是否真被门控覆盖** —— T-F1 实验 (ii)（删 `mysql` 臂 ⇒ 必须变红）即该判据；
+     ⛔ 若「能编译通过」就算过，则本裁决**只是形式合规**。
+  4. **三模板是否必须一致**：`laravel` 是 analytics 实际消费的 target（`analytics_artifacts.go:59`）；
+     `laravel-cap.v2` / `gin.v2` 是否需要同加 vocab，**T-F1 须给依据**。⇒ 若三模板本就该一致而未加，是可复现的 drift 源。
+- **复盘结论**：（待填）
+
+---
+
 ## §3 复盘时的一致性口径（引用数字前必读）
 
 | 口径 | 命令 | 注意事项 |
@@ -727,6 +798,7 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-10-13 | 建立本台账：收录 D-00 … D-18 共 **19** 条 owner 级裁决，含 6 轮提问的**全部候选原文**、可证伪判据与重开条件表 |
+| 2026-10-13 | 补录 **D-19**（T-F 拆 3+1，先 `link_days`）与 **D-20**（日期算术词汇落点 = 接口加方法 + target 侧实现）；D-17 由 ⏳ 翻新为 ✅（`T-I` 复核通过，`58f8a4d`）；D-18 补 `actions.x6` 两次独立确认 |
 
 ---
 

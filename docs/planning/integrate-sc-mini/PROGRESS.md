@@ -3456,3 +3456,69 @@ lead 按 case 类型**逐条归类**实测（脚本按最近的前置 `type:` �
 | 报告文件 | ⛔ **不纳入本会话提交**（路径限定提交，全程未触碰） |
 | `MEMORY.md` 压缩 | ✅ **定性采纳** —— 实测其**保留了本会话新增的两条要点**（「兄弟会话同时写入」与「`DECISION-JOURNAL.md`」），且既有纪律（闸门绿≠在管 · 文件系统事实是唯一判据 · 决定性 A/B · toybox 陷阱 · 提交路径限定 …）**未丢失** |
 | 披露 | 该 memory 改动由 `b15d9ac` 携带，但**提交信息显式标注其来源为兄弟会话**，⛔ 不据为己有 |
+
+
+---
+
+## 45. 📌 owner 两项新裁决（T-F 拆分 · 词汇落点）+ 派发 `T-F1`
+
+### 45.1 🔴 派发前取证**推翻了「T-F 四项一批」的可行性**
+
+`T-F`（`duration`/`link_days`/`per`/`compare`）源自 D-04「全部另批」。派发前逐项取证，四项**性质差异极大**：
+
+| 项 | 语言层 | IR | 校验码 | lowering | 规模 |
+|---|---|---|---|---|---|
+| `per` | ✅ `analytics/types.go:240` | ✅ `compile.go:125` | `PRES-064` **Active** | ⛔ `sqlgen.go:322-328` 显式 `return error` | 中 |
+| `link_days` | ✅ `types.go:107,113-116` · `:68` | ✅ `RequireIR.Link`（`compile.go:107,112-116`） | `PRES-065` **Active** | ⛔ `sqlgen.go:334-340` 显式 `return error` | 小-中（**缺 dialect 日期算术词汇**） |
+| `duration` | ⛔ **`Measure` 无 `Duration` 字段**（`types.go:236-242`） | ⛔ 无 | 仅 **Reserved**（`PRES-066`/`PRES-068`，`codes.go:288-289`） | ⛔ 无 | **大**（跨语言+IR+校验+两 dialect 日期差词汇+median 内联） |
+| `compare` | ✅（仅 `Kind`） | ✅ `CompareIR{Kind}`（`compile.go:139-142`） | — | ⛔ `sqlgen.go:329-333` 显式 `return error` | 中-大；**R26 登记「平移在本仓的落法未定」** |
+
+⚠️ 另发现一条**架构边界**：`link_days` 与 `duration` 都需要新的 dialect 日期拼法，而 `internal/analytics/sqlgen.go:53-60`
+的接口注释**逐字**规定本包「holds no engine vocabulary of its own / takes no dependency on the render package」⇒ **必须跨层**。
+
+### 45.2 ✅ owner 两项裁决
+
+| # | 问题 | 裁决 |
+|---|---|---|
+| **D-19** | T-F 四项如何派发 | ✅ **拆 3+1，先 `link_days`**（① `link_days` → ② `per` → ③ `duration`；`compare` 单列待前提澄清） |
+| **D-20** | 新 dialect 日期算术词汇落在哪一层 | ✅ **`SQLVocabulary` 接口加方法 + target 侧实现**（⛔ 不在 `internal/analytics` 里拼引擎词法） |
+
+⇒ 两条已补录进 `DECISION-JOURNAL.md`（D-19 / D-20，含**全部候选原文**与可证伪判据）。台账现为 **21** 条。
+
+### 45.3 派发 `T-F1`（`t-f1-link-days`）
+
+**关键取证（lead 亲验，行号测于 `94efb8c`）**，已写进 prompt：
+
+| 事实 | 证据 |
+|---|---|
+| 拒绝点在 `sqlgen.go:334-340`；`per`/`compare` 的拒绝在 `:322-328`/`:329-333` | 逐行亲读（**保留后两处不动**） |
+| `SQLVocabulary` 是**消费者侧接口**，仅 4 个方法 | `sqlgen.go:53-76` 亲读 |
+| 实现范式 = `dialectSpelling`（**臂为空 = 构建失败**、未知 dialect 报错） | `internal/render/v2/target.go:585-599` 亲读 |
+| 词汇表落点 = `templates/laravel.v2/target.v2.yaml` 的 `storage:` 段 | `internal/conformance/analytics_artifacts.go:59` `const artifactTargetName = "laravel"` 亲读 |
+| 语义参考（⛔ 不可照抄拼法） | `internal/render/pipeline/analytics.go:366-401`，link 分支 `:374-381` |
+
+**任务书要点**：① 接口加**恰好一个**方法（带 dialect + 缺省即失败契约）② `target.go` 复用 `dialectSpelling` ③ 加 vocab（sqlite+mysql 两臂）；
+④ 替换 `:334-340` 的拒绝分支；⑤ **语料正例**并用 **`S7A2_REGEN_SQL` 重生成 golden**（⛔ 严禁手写），重生成后逐行审 diff 确认既有 SQL 逐字节未变。
+
+**四个必做实验**：(i) 常态绿 + 报新计数 · **(ii) 🔴 缺省即失败**（删 `mysql` 臂 ⇒ **必须变红**，还原 sha256 复原；
+⛔「能编译通过」不算接活）· (iii) 塞垃圾进新 golden ⇒ `CONF-001` 指出首个差异位置 · (iv) **架构合规自证**（`grep` dialect 命中数不应显著增加）。
+
+**验收**：`go test` 全绿 · 单跑 analytics（基线 **111**，测于 `58f8a4d` 内容）· 裸跑 **50** ·
+`presentation 77`/`wire 51`/`reporting 79`/`service 67` · `actions.x6` = `83/3/13`（⚠️ **前台 137 须改后台通道**）。
+二进制 **`/tmp/scc-tf1/scc`**（独立）。⛔ 禁改 `internal/analytics/**` 其余文件、其它扩展语料、既有判定逻辑；
+⛔ 不 `git add`/`commit`。报告 `reports/R33-TF1-link-days.md`。停止条件：四实验 + 验收 + 报告写完即停；
+`PRES-062`/`PRES-063` 只登记不动手。
+
+⚠️ **与兄弟会话的边界已写进 prompt**：其产物（`reports/target-genericity-audit-*.md` 与 `.workbuddy/memory/**`）⛔ 不触碰、不提交。
+
+### 45.4 待办（本轮更新）
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F1` | `link_days` lowering + 日期算术词汇 | 🔄 **在途** |
+| `T-F2` | `per` lowering | ⏳ 待 `T-F1` 收口 |
+| `T-F3` | `duration`（含 `PRES-066`/`PRES-068` 转正） | ⏳ 需先裁 Reserved 码转正 |
+| `compare` | 孪生查询发射 | ⏳ **需先澄清「平移落法」前提**（R26 登记未定） |
+| `targets.x6` / 六扩展聚合 | 本提交上的重测 | ⏳ 未做（§44.3） |
+| **O2** | `reporting.x6` 缺时态正例 | ⏳ 留待 reporting 批次 |
+| 旧待裁 | N3（params 拆分）· Q1–Q4 · `WIRE-014` 翻 Active · `SKILL.md` once 策略 | ⏳ |
