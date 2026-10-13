@@ -2408,3 +2408,105 @@ agent 否掉三条备选，理由（lead 认可）：
 ⛔ 避免同时动 `testdata/` 与 schema 导致归因不清。
 ⚠️ **`r17-evidence` 的判据来自 §44.5 的既有缺口**（x6 夹具下收窄是恒等变换），
 **不是为了「再做一遍」**——见 prompt 内写明的区分。
+
+---
+
+## 46. ✅ `r17-evidence` 交付：**列由 PS 派生有了 CI 级 golden 证据**（4 次塞垃圾全红）
+
+> 提交 `1c12cfb`（夹具+测试）+ `3b0316e`（报告 `reports/R17-column-evidence.md`）。
+> **lead 已独立复现其核心注入**（不是采信报告，见 §46.3）。改动面 6 文件，全在
+> `testdata/**` + `internal/lower/*_test.go` ⇒ **与 `r17-modemandatory` 文件域零重叠**（lead 已核）。
+
+### 46.1 ✅ 夹具设计：**判别列 + 对照组**（这是能「变红」的关键）
+
+`internal/lower/testdata/ps-narrow-list-columns/`（采 R16 probe1 形状）：
+
+| 实体 | BIR `list_columns` | PS 授予 | 作用 |
+|---|---|---|---|
+| **`Order`** | `[code, note, channel]` | **`[code, note]`**（严格子集） | **判别列 `channel`** |
+| **`Customer`** | `[name, phone]` | `[name, phone]`（全授予） | **对照组** |
+
+⚠️ **对照组不可省**：没有它，「删光所有列」这种实现也能让夹具通过
+⇒ **lead 已复核该设计成立**（这是本批最有价值的设计决定，不是随手加的）。
+
+**实测产物**：`Order` 页 `columns: [code, note]`、`row_fields: [id, code, note]`，
+**`channel` 两处都不在**。而 `search_fields` **仍含 `channel`**
+⇒ **收窄只作用于 `columns`，`search_fields` 仍是 BIR 驱动**
+（与 R16 自述的 "narrowing, not a replacement" 一致，**非回归**）。
+
+### 46.2✅ 4 次塞垃圾**全部变红**，其中注入④最有价值
+
+| 注入 | 结果（agent 实测） |
+|---|---|
+| ① 门控加 `&& false`（`frontend.go:77`） | 编译失败 `wire: page /orders reads key "channel" …`，3 测试全红 |
+| ② `GetKeys` 别名回 `ListKeys`（`fields.go:147`） | `backend.ir.v2.yaml` golden 漂移 |
+| ③ golden 塞 `junk_column_probe: true` | `golden drifted` |
+| ④ **把 PS 加宽到授予 `channel`** | 3 测试全红，含夹具自检 `no entity … discriminates` |
+
+⚠️ **注入④ 是本批最高价值的一条**：它挡的是
+**「有人把 PS 改宽 ⇒ 夹具重新变不敏感 ⇒ 闸门悄悄变空」**这个**失效模式本身**。
+且 `TestPSNarrowFixtureStaysDiscriminating` **读夹具自己的 BIR 声明 + 编译产物**，
+⛔ **不读重述的常量**（常量会随夹具漂移、就不再是断言）——**这是防「闸门空转」的正解**。
+
+### 46.3 ✅ **lead 独立复现注入①**（不信报告，自己跑）
+
+在隔离副本 `/tmp/r17-verify` @ `3b0316e`：
+- 基线：`go test -count=1 ./internal/lower/` ✅ **ok**
+- 注入 `&& false`（`frontend.go:77`）后：
+  ```
+  v2 compile of testdata/ps-narrow-list-columns: wire: page /orders reads key "channel"
+    which the entity "Order" list row does not carry
+  FAIL: TestPSNarrowListColumnsAreDerivedFromL2 / TestPSNarrowFixtureStaysDiscriminating
+  ```
+- 还原后重新 ✅ **ok**；隔离副本已 `worktree remove --force` 清理
+
+⇒ **证据成立**：闸门确实会因为门控被破坏而变红，且**红在预期行**。
+
+### 46.4 🔴 agent 对lead 预期的**一处重要修正**（值得 owner 知情）
+
+lead 在派发时写「**新夹具下golden 必须变红**」⇒ **实际形态不同**：
+
+| lead 预期 | 实测 |
+|---|---|
+| 破坏列门控 ⇒ **golden 字节漂移** | **不会**，而是**编译在 wire 跨检处直接失败** |
+
+**根因**：门控与跨检读**同一个载体** `dp.ListKeys`
+⇒ **「门控失效」结构上必然表现为「跨检报错」**，不可能表现为 golden 漂移。
+
+⚠️ ⇒ agent 明确拒绝声称「证明了 golden 会因门控回归而漂移」，只声称
+**「闸门会因门控回归而变红且红在预期行」**。
+⇒ **判据意义**：**lead 的预期错了，但 agent 的收敛才是正确的**——
+**证据形式与预期不符时，收敛到能证明的那句话，比硬凑符合预期更重要。**
+（字节漂移证据实际来自注入②③，那是另外两处改动。）
+
+### 46.5 ⚠️ agent 补正的 lead 事实错误
+
+**`crud.go:113` 的 `e.ListCols` 来自实体级 `list_columns`**（`internal/pass/expand.go:136` → `HostEntityFrom`），
+⛔ **不是 `crud` pattern 的 params**；**实体不声明时它为空**。
+⇒ **这是设计夹具的关键前提**——若按 lead 的错误理解造夹具，会造出「BIR 列为空 ⇒ 无判别列」的废夹具。
+
+### 46.6 ✅ conformance 计数**不变**，且理由逐条可核
+
+| 口径 | 基线 | 本批 | 差 |
+|---|---|---|---|
+| `--extension presentation.x6`（不带 `--level`） | T0 77 | T0 77 | **0** |
+| 裸 `conformance` | T0 50 | T0 50 | **0** |
+
+⚠️ **不变是「可核的」而非「碰巧」**：本批未新增 conformance 扩展/断言、未动任何既有 golden；
+新夹具是 **Go 测试级 testdata，不经过 `conformance.Run`**
+（`git status --short internal/compile/testdata/ conformance/ examples/` 为空）。
+⇒ **这正是派发时要求的「逐条可核」**，不是「跑出来没变就报没变」。
+
+### 46.7 📋 `r17-evidence` 未完成项（如实登记）
+
+| # | 事项 | lead 判断 |
+|---|---|---|
+| 1 | **probe3 形状未固化**（只做 probe1） | ✅ **合理的范围裁剪**。agent 说明 probe3 测的是**声明层**收窄（`kind: api`、无 list 视图 ⇒ 根本不产页），**与本批目标（产物级列证据）不同**⇒ 不是「漏做」，是「不同目标」 |
+| 2 | 7 条 `ps:*` pending 一条未删 | 与 R16 §8.1 一致（不触停止条件） |
+| 3 | `projection.go:58-60` 过时注释未动 | 沿用 R16 §8.2 登记，**建议紧随其后处理** |
+
+⚠️ **一项值得注意的过程事实**：agent 报告时**主 worktree 有 7 个 FAIL**，
+它正确判定为**并行 agent 的在途未提交改动**所致，并**在干净树复跑确证 exit 0**，
+且失败项「零处提及它的夹具」。
+⇒ **这是「测试红先问是被测物的错还是测试的错」的正确应用**，且它**没有把自己的批次误报成失败**。
+（lead 后续复查：`internal/presentation` 已恢复 ✅ ok。）
