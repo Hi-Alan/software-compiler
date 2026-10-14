@@ -75,3 +75,11 @@
 - ⛔ **golden 存在 ≠ 被比较**：判一个 golden 是否在门控内，必须找到**比较点的 `文件:行号`**。实测 `conformance-presentation-x6/frontend.ir.v2.yaml` **无任何测试消费**（`runner.go:739-748` 刻意不比较，登记 `GAP-011`）——同步它只是「保持诚实」，不是「门控」。
 - 🔴 **`ps:*` 类切片有「四类 golden 重生成入口」**，⛔ 不是一个 `regress.sh regen v2ir` 能覆盖：`S3A3_REGEN_V2IR`（`examples/` 六样本）· `R9B1_REGEN_V2CONF`（`internal/conformance` 的三个 `conformance-*`）· `R17_REGEN_PS_NARROW`（`internal/lower/testdata/ps-narrow-list-columns`）· **x6 无任何测试写它**（须手工按编译器输出同步）。派 `ps:*` 类批时把四类都写进 prompt。
 - **判别轴要数，不是闸门数要数**（§2 第 16 条再现）：`ps:emphasis` 承重突变后仅 `TestPSNarrowListColumnsGolden` 一条轴变红（`TestV2IRGolden` 不红，因 `examples/` 的 PS 无**普通列** emphasis）。
+
+## 9. 文档卫生：`PROGRESS.md` 的拆分约定（2026-10-14 第三次拆分后）
+- **约定 = 「章节号原样保留，只换承载文件」**。⛔ 从不重编号（否则 `gap.md`/`DECISION-JOURNAL.md` 等外部 `§NN` 引用全失效）。
+- 现状落点：**§0–§5 + §6 轮次索引 + §67–§72** ⇒ `PROGRESS.md`；**§6–§66（R20–R47）** ⇒ `PROGRESS-ARCHIVE-R20-R47.md`；**§6–§41（R6–R17）** ⇒ `PROGRESS-ARCHIVE-R6-R17.md`；**R1–R5** ⇒ `PROGRESS-ARCHIVE-R1-R5.md`。
+- ⚠️ **既有编号漂移（已知未修）**：轮次日志的 `## 6.`–`## 66.` 与 R6–R17 归档的 `## 6.`–`## 41.` **是两套互不相干的编号** ⇒ 外部引用按**语境**（轮次 R≥20 还是 R6–R17）判断落点。
+- 🔬 **拆分必须做零丢失校验且用脚本断言**（⛔ 非目测）：断言「归档体 == 原文区间逐字相同」「保留段逐字相同」「原文每个 `## ` 标题在新文件或归档中可原样寻址」。
+- ⚠️ **派压缩/重组类任务前必须先冻结内容**：历史上曾「先派发压缩、后追加新 §」⇒ agent 读到 lead 自己制造的意外版本（`§6.2` 记录为 lead 的**时序错误**，非 agent 读错）。
+- 经验频率：约每 20 轮膨胀一次（R1–R5 → R6–R17 → R20–R47）。
