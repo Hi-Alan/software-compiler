@@ -27,7 +27,11 @@
 15. **注入正确 ≠ 测试正确**：verifier 必须**换变量**做受控对照（T-F1 删 mysql 臂 ⇒ 我删 sqlite 臂），并补一层**语义突变**（把 `<=` 改成 `<`，SQL 仍合法）——后者才是检验「闸门绿但产物坏」的那一层。只做「删臂」（构建失败路径）无法区分「闸门在管算术」与「闸门只管词汇缺不缺」。
 16. 🔴 **新特性的判别面必须逐轴清点**（2026-10-14 实测，`T-F7`）：不要问「有闸门吗」，要问「**这条语义的哪一轴被哪条闸门钉住**」。实测 `compare` 的**基线平移只有 `analytics.json` 文本 golden 一条轴**：值层闸门 `internal/conformance/value_gate_test.go:82-84` 逐字「binds these two dates to `:from`/`:to` **for every query regardless of the manifest's `bound` anchor**」⇒ 我自设计的反向实验（突变孪生 `months -2 → -3`）**值层绿、文本闸门红**。同族于第 10 条「闸门绿了 ≠ 在管这件事」，但此处的教训是**判别轴要数，不是闸门数要数**。
 17. **诊断码的粒度范式 = 「族级码 + 具体消息」**（2026-10-14 亲核确立，`R47`）：`PRES-066` 一个码覆盖 duration 的 **8** 条子规则、`PRES-064` 覆盖 per 的 **5** 条、`PRES-046` 覆盖 compare **全部**规则。⇒ 同族的新拒绝**优先复用族码**（`validate.go:483` docstring 逐字自述理由「reused rather than duplicated … **cannot drift**」），⛔ **不要**给每个子规则开新号位；尤其 ⛔ 不要用**meaning 已穷举具体情形**的码去装新情形（`PRES-068` 的 meaning 穷举了 per\|filter ⇒ 「兄弟 measure」不可塞进去）。新增号位的门槛：需同时改映射表，且 `internal/diagnostic/codes.go:251` 记 `PRES-067` 为**故意留空禁补**。
-   ⚠️ 同族残留：把裸 `error` 改结构化诊断时，**`Location`（`pres` 的第二个参数）容易留空**（lowering 期无路径上下文）⇒ 可断言但定位性弱；最小修法是把 spec 路径穿进 `GenerateSQL`。
+   ⚠️ 同族残留：把裸 `error` 改结构化诊断时，**`Location`（`pres` 的第二个参数）容易留空**（lowering 期无路径上下文）⇒ 可断言但定位性弱。**已由 R48-A（`42a5daa`）修复**：新增 `measureSpecPath` **重建校验期同款路径**（照抄 `validate.go:50` + `.measures[<name>]`，⛔ 不自创第二套路径语法、⛔ 不加 IR 字段）；断言须**同步升级为「码 + location 精确匹配」**（⛔ 只断言「非空」= 弱断言，等于没管）。
+
+18. 🔴 **「同名 ≠ 同载体」**（2026-10-14，`R48-B`）：判某能力「在 X 侧有无载体」时，**同名字段可能属于不同层**。实测踩坑：`internal/projection/projection.go:239/:287` 读 `col.Emphasis`/`col.Parts` 看似证明「v2 已有载体」，实为 **PS spec 类型**（用于 `PRES-PROJ-002` 守卫与 DP L2 读键集）；`DeriveV2FromPS` 返回的是**后端读形状**，**不写任何 tir2 前端字段**。⇒ 判「X 会使能力回归」前必须**追到消费点**（产物 / 模板 / golden），⛔ 不凭同名字段或注释下结论。
+   同族纪律：agent 报「X 会使能力回归」类**影响面判断**时，若它**自己**把「影响面未量化」列入未完成项 ⇒ **不得采信**，派回量化（本例把「5 条全回归」细化为「**5 条真回归 + 2 条预存缺口**」）。
+   同族纪律②：**只读批的「否定结论」价值不打折**——`r48-valuegate-bound` 阶段 0 判「只改绑定 = 净回归」，正因如此才定位到**真实前置是 seed 时空覆盖**，续批一次做对。⇒ 派发实现批时给「阶段 0 不可行即停」的出口，是最省 token 的手段。
 
 ## 3. 工具陷阱（本机 shell 的 grep/sed/find 是 toybox shim）
 - toybox 0.8.13 的 BRE 不支持 `\|`/`\d`/`\>`，无 `-P`，**静默返回空 + exit 1**（假阴性）。优先级：① Grep 工具（rg+PCRE2）② `~/.local/bin/rg` ③ shell 加 `-E` 或 `/usr/bin/grep`。
