@@ -2210,6 +2210,7 @@ owner 明确：**(A) 产出迁就消费者**；并附加前提「reporting 轨�
 - **BIR 无 temporal 类型**：`internal/bir/validate.go:14-27` 的 `allowedFieldTypes` = `string/enum/reference/integer/boolean/principal/decimal/money/quantity/address` —— **无 `date`/`datetime`**。⇒ 本仓**无法声明任何日期字段**；窗口只能锚在托管时间戳（`pattern/reporting.go:125` `created_at`/`updated_at`）。
 - 本仓语料**自己写明了这件事**：`conformance/extensions/analytics.x6/input/analysis.yaml:7-9` 注释「No query declares date_field or a bucket dimension: BIR 0.3 has no …; those shapes are unreachable from a real BIR」。
 - ⚠️ 连带发现：`pattern/reporting.go:115` 定义 `temporalFieldTypes = {date, datetime}` —— **判据测试的是 BIR 永远声明不出的类型** ⇒ 该分支在本仓**不可达**。
+  - 🔴 **本行与上一行均已于 2026-10-13 20:3x 实测过期**（订正见 **§50.2**）：`T-B`(`9f2a6fe`) 落地 BIR 0.5 后，`internal/bir/validate.go:30-31` 已有 `"date": true, "datetime": true` ⇒ `:2210` 的「BIR 无 temporal 类型」与 `:2212` 的「不可达」**均不再成立**；且该分支的时态正臂**已被单测执行**（`internal/pattern/reporting_test.go:26`/`:58`/`:68`）。⛔ 保留原文以追溯历史判断，**以 §50.2 为准**。
 
 ### 28.3 裁决（lead，非 owner 级）
 
@@ -3854,3 +3855,54 @@ $ git show dd82453:internal/analytics/sqlgen.go | grep -n 'sqlite|mysql'
 ### 49.4 后续（`T-F2` 收口后）
 
 lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述）→ 代提交 → 派 `T-F3`（**不含 `share_above`**，D-21）。⚠️ 二者同改 `analytics.x6` 语料 ⇒ **不可并行**。
+
+---
+
+## §50 ✅ `R38`(`o2-reporting`) 收口 —— 只读取证：**O2 是语料批次，不是结构问题**（🔴 并更正 §46.6 的结论）
+
+> `R38` 为**只读**产出（仅新增 `reports/R38-O2-reporting-channel.md`，384 行；⛔ 未改源码/语料/golden，⛔ 未提交）。
+> 下表**每一行都是 lead 亲自重跑/重读**的结果，⛔ 不采信自述。
+
+### 50.1 lead 独立核实
+
+| # | `R38` 的结论 | lead 实测 | 判定 |
+|---|---|---|---|
+| 1 | `reporting.x6/manifest.yaml` 有 **2** 条 `positive_patch`，case 共 **29** | `git show HEAD:…/manifest.yaml \| grep -c 'positive_patch'` = **2**；`^  - id:` 计数 = **29** | ✅ 成立 |
+| 2 | 正例通道被真实消费 | `internal/conformance/runner.go:649-654`：`RunPositivePatchCases(…, "reporting.x6.positive_patch", …)`；注释逐字「The positive half (S7c follow-up). The negative half asserts the pattern's diagnostics; **these assert the artifact the compile emitted**」 | ✅ 成立 |
+| 3 | `date`/`datetime` 已可声明 | `internal/bir/validate.go:30-31` 逐字 `"date": true,` / `"datetime": true,`（注释：BIR 0.5 temporal types (RFC-0023)） | ✅ 成立 |
+| 4 | `temporalFieldTypes` 的时态正臂**已被单测执行** | `internal/pattern/reporting_test.go:26`（`{Name: "visited_on", Type: "datetime"}`）· `:58`（`date_field: visited_on`）· `:68`（`bucket: week`）· `:94-96`（断言保留） | ✅ 成立 |
+| 5 | 「全仓 `type: date` **真声明只有 2 处**」不成立 | 本仓 **`*.yaml`** 命中 **6 行**（`analytics.x6/input/business.ir.yaml:31`(注释)/`:52`；`patterns/registry/sequence.yaml:164/168/172/176`）——与 §46.6 的记录**一致**；本仓 **`.go`** 另有 `internal/bir/field_types_test.go:77/78/94/126/127/175/176` 等 | ⚠️ **部分成立**：校正方向对（§46.6 用「**全仓**」却只检索 `*.yaml`）；但 `R38` 举证的 `examples/{mini-crm,agent-analytics,layout-showcase}` **在本仓不存在**（本仓 `examples/` = `crm`/`led-erp`/`led-erp-full`/`lookup-demo`/`procurement`/`quote-to-cash`）⇒ 属 **sc-mini 侧**路径。已指令 `R38` 在报告内**逐路径标注仓库**（报告修订版 v2） |
+
+### 50.2 🔴 更正 §46.6（lead 上一轮的文档）
+
+| # | §46.6 原表述 | 实测 | 判定 |
+|---|---|---|---|
+| 1 | 「`reporting.x6/manifest.yaml:104-113` **只有一条负例** `rpt.008…`」⇒ 由此推出「**O2 不是「加一条正例」，而是结构问题**」 | 该**区间**的描述本身成立；但 manifest **全文 29 条中有 2 条 `positive_patch`**（`:407-441` `rpt.join_breakdown_qualifies_its_columns` · `:443-463` `rpt.null_group_lands_on_the_empty_key`） | 🔴 **结论被推翻**。成因：我的检索**只及该区间**，未扫 manifest 全文 ⇒ **把局部检索的结果写成了全称结论** |
+| 2 | 「全仓 `type: date` 真声明**只有 2 处**」 | 用词（「全仓」）**超出**其检索范围（`*.yaml`）⇒ 应写作「本仓 `*.yaml` 命中 6 行；`.go` 侧另有若干」 | ⚠️ **结论强度超过证据强度** |
+| 3 | 「`PROGRESS.md:2235` 曾登记 `temporalFieldTypes` 不可达」 | 该登记在 **`:2210-2212`**（N2 复述在 `:2238`） | ⚠️ 行号错 |
+| 4 | 由 1–3 推出的核心结论「**O2 的正确形态尚未确定**，三种可能且互斥」 | 正例通道**存在且已接线** ⇒ `O2` = **可派发的语料批次** | 🔴 **结论推翻** |
+
+**已落地的订正**：`:2212` 下已加**过期标注**（保留原文以追溯历史判断，指向本节）。⛔ 未删改历史原文（遵守「报告当时的正确描述 ≠ 今天仍正确」）。
+
+### 50.3 纪律沉淀（本轮第 2 条）
+
+1. 🔴 **「只有一条 X」类全称否定，必须先界定自己的检索范围**（单个文件区间 / `*.yaml` / 全仓 / 含不含 `.go`）。§50.2 的 #1 与 #2 是**同一成因**：**把局部检索的结果写成全称结论**。⇒ 与 §46.4 第 1 条（二手前置须落回仓库事实）**同族但对象不同**：那条是「转述」，本条是「**自检索的范围**」。
+2. 🔴 **不只「前置」会过期，「登记」也会过期**。`:2210-2212` 的「不可达」写于 **BIR 0.5 落地之前**，随 `T-B`(`9f2a6fe`) 落地即失效。⇒ 与 §46.4 第 2 条同族。
+3. ✅ **把「前提」交给 agent 是一道有效闸门**：`R38` 的任务书里带着我的三条错误前提，它**逐条实测推翻**（本项目第 5 次 agent 推翻 lead）。⇒ 派发时**把 lead 的前提写进 prompt 并要求抽查**，比让 agent 自由发挥更容易暴露错误。
+
+### 50.4 `O2` 的当前形态（已取证，⏳ **待 owner 裁排期**）
+
+| 项 | 结论 |
+|---|---|
+| ✅ 正确落点 | `conformance/extensions/reporting.x6/manifest.yaml` 的 **`positive_patch`**（断言 emitted backend artifact 文本）。**消费者** = `runner.go:649-654` → `negativepatch.go:287 assertBackendArtifact`（`:391` 比对 `<out>/backend` 下 `*.php/.go/.sql` 的逐字符串 Contains） |
+| ⛔ 被否落点 | ① 新建 `reporting.x6/expected/**` —— analytics 的 `expected/` 由**专属 runner** `analytics_artifacts.go:73-76` 消费（仅对 analytics.x6 接线）⇒ reporting 新建即**死文件**；② `internal/compile/testdata/**` —— 消费者 `runV2Sample`/`v2GoldenDir`(`runner.go:1202`) 绑定**具名 sample**，无 reporting 接线 |
+| ⚠️ 前置 | `reporting.x6/input/business.ir.yaml` 现为 **BIR 0.2** ⇒ 要声明时态字段须先升 **0.5**（版本门 `internal/bir/field_types.go:305-315`）⇒ **波及该扩展全部 29 条 case** |
+| ⏳ lead 建议 | **待 owner 裁排期**。⚠️ 与 `T-F2`/`T-F3` **不共享文件**（`reporting.x6` vs `analytics.x6`）⇒ 理论上可并行，但本机**并行上限 3** ⇒ 宜串行 |
+| 未实测项（`R38` 自陈） | 两条正例在 HEAD 二进制下「确为绿」是**静态推断**（任务禁跑测试）⇒ 落地批**必须实测** |
+
+### 50.5 待办表更新
+
+| # | 项 | 状态 |
+|---|---|---|
+| `O2` | `reporting.x6` 时态正例 | 🔄 **形态已定**（§50.4）⇒ 由「形态未定」升级为「**待裁排期**」 |
+| 旧登记订正 | `PROGRESS.md:2210-2212` | ✅ **已加过期标注** |
