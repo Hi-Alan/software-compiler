@@ -167,25 +167,27 @@ func TestV2ConformanceSampleGoldens(t *testing.T) {
 // since S3c).
 //
 // The ps: entries are per-capability rather than one umbrella entry. The
-// distinction is load-bearing: `ps:compose` (no carrier in tir2.PageCol),
-// `ps:emphasis` (same) and `ps:blocks` (no carrier in tir2.Page) still need
-// their own fixes, and a single entry would let a batch close one while the
-// rest stayed silently unwired. R50 slice A dropped `ps:form-order` and
-// `ps:label` from this list: presentation.ProjectV2 (compile.runV2) now
-// overwrites a list column's Label and reorders a form page's Fields, so those
-// two facts reach the frontend IR. Each remaining entry is measured against a
+// distinction is load-bearing: `ps:compose` (no carrier in tir2.PageCol) and
+// `ps:blocks` (no carrier in tir2.Page) still need their own fixes, and a
+// single entry would let a batch close one while the rest stayed silently
+// unwired. R50 slice A dropped `ps:form-order` and `ps:label` from this list:
+// presentation.ProjectV2 (compile.runV2) now overwrites a list column's Label
+// and reorders a form page's Fields, so those two facts reach the frontend IR.
+// R50 slice B then dropped `ps:emphasis`: ProjectV2 also overwrites a plain
+// list column's Emphasis. Each remaining entry is measured against a
 // PS-bearing input — see reports/R11-presentation-gamma.md §1 for the
 // per-capability evidence.
 func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 	psPending := []string{
-		"ps:blocks", "ps:compose", "ps:emphasis",
+		"ps:blocks", "ps:compose",
 		"ps:interaction", "ps:overlay",
 	}
 	// psFrontendSide is every PS capability that is a frontend-side fact: the
-	// still-pending five PLUS the two slice A wired (ps:label / ps:form-order).
-	// Used only for the backend must-not-contain assertion, which stays at full
-	// strength — a fact that is now projected into the frontend IR is still not
-	// a backend fact, so the backend must still never claim it.
+	// still-pending four PLUS the three wired by R50 slices A/B (ps:label /
+	// ps:form-order / ps:emphasis). Used only for the backend must-not-contain
+	// assertion, which stays at full strength — a fact that is now projected
+	// into the frontend IR is still not a backend fact, so the backend must
+	// still never claim it.
 	psFrontendSide := []string{
 		"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
 		"ps:interaction", "ps:label", "ps:overlay",

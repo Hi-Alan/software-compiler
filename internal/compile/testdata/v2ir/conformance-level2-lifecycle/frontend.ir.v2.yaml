@@ -165,6 +165,5 @@ pending:
     - dp:l4
     - ps:blocks
     - ps:compose
-    - ps:emphasis
     - ps:interaction
     - ps:overlay

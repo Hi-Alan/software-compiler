@@ -1312,6 +1312,5 @@ pending:
     - pattern:audit-log
     - ps:blocks
     - ps:compose
-    - ps:emphasis
     - ps:interaction
     - ps:overlay

@@ -16,9 +16,11 @@ pages:
         - name: code
           label: 单号
           type: string
+          emphasis: primary
         - name: note
           label: 备注
           type: string
+          emphasis: muted
     - kind: form
       mode: create
       entity: Order
@@ -66,9 +68,11 @@ pages:
         - name: name
           label: 姓名
           type: string
+          emphasis: primary
         - name: phone
           label: 电话
           type: string
+          emphasis: secondary
     - kind: form
       mode: create
       entity: Customer
@@ -116,6 +120,5 @@ pending:
     - dp:l4
     - ps:blocks
     - ps:compose
-    - ps:emphasis
     - ps:interaction
     - ps:overlay

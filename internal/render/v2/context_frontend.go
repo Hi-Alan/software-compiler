@@ -243,11 +243,14 @@ type FormTransitionView struct {
 	Disabled string
 }
 
-// ListColumnView is one list-page column.
+// ListColumnView is one list-page column. Emphasis is the PS-projected
+// visual emphasis (primary|secondary|muted|status); the list template
+// renders it as TDesign's `className: 'em-<emphasis>'`. Empty = default.
 type ListColumnView struct {
-	Name  string
-	Label string
-	Type  string
+	Name     string
+	Label    string
+	Type     string
+	Emphasis string
 }
 
 // FrontBreakdownView is one breakdown region a list page mounts, with the
@@ -557,7 +560,7 @@ func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.A
 		if _, err := r.Target.TypeOf(c.Type); err != nil {
 			return nil, fmt.Errorf("column %s: %w", c.Name, err)
 		}
-		ctx.Columns = append(ctx.Columns, ListColumnView{Name: c.Name, Label: c.Label, Type: c.Type})
+		ctx.Columns = append(ctx.Columns, ListColumnView{Name: c.Name, Label: c.Label, Type: c.Type, Emphasis: c.Emphasis})
 	}
 	// The list request's envelope is the target's declared pagination
 	// vocabulary (the frontend IR carries no caps of its own; the declared

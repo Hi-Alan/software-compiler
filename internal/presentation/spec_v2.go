@@ -8,19 +8,21 @@ import (
 )
 
 // ProjectV2 applies the Presentation Spec (X6) overlay to the v2 frontend IR
-// (internal/tir2), mirroring the v1 Project (spec.go:341) for the two
-// capabilities whose v2 carriers already exist:
+// (internal/tir2), mirroring the v1 Project (spec.go:341) for the
+// capabilities whose v2 carriers exist:
 //
 //   - ps:label      — a plain list column's Label is overwritten from the
 //     view's ColSpec.Label (v1 projectListColumns, spec.go:447-450).
 //   - ps:form-order — a form page's Fields are reordered to the view's
 //     EffectiveFormFields order (v1 projectForm, spec.go:458-468).
+//   - ps:emphasis   — a plain list column's Emphasis is overwritten from the
+//     view's ColSpec.Emphasis (v1 projectListColumns, spec.go:451-452); the
+//     target renders it as the `em-<emphasis>` class.
 //
 // The rest of the v1 overlay is deliberately NOT ported here yet: compose
-// columns (ps:compose) need PageCol.Format/Parts/CellExpr, emphasis
-// (ps:emphasis) needs PageCol.Emphasis, and page blocks (ps:blocks) need a
-// tir2.Page.Blocks carrier — none of which exists in tir2 (R50 slice A adds no
-// tir2 field). Those remain on the frontend pending list.
+// columns (ps:compose) need PageCol.Format/Parts/CellExpr, and page blocks
+// (ps:blocks) need a tir2.Page.Blocks carrier — neither of which exists in
+// tir2. Those remain on the frontend pending list.
 //
 // The v2 path already fails the build on a structurally invalid PS
 // (compile.runV2's R18 gate runs LoadFromDir + validateStructure before
@@ -59,10 +61,12 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 }
 
 // projectListColumnsV2 mirrors v1's projectListColumns (spec.go:425) for the
-// label override only. Compose columns are skipped: their carrier
-// (Format/Parts/CellExpr) does not exist in tir2, so appending one would both
-// fabricate a half-populated column and trip wire.listRowFields (a compose
-// column name matches no storage key). That is ps:compose's batch, not this one.
+// plain-column label and emphasis overrides. Compose columns are skipped:
+// their carrier (Format/Parts/CellExpr) does not exist in tir2, so appending
+// one would both fabricate a half-populated column and trip
+// wire.listRowFields (a compose column name matches no storage key). A compose
+// column's own label/emphasis ride with its carrier, so they are ps:compose's
+// batch, not this one.
 //
 // Unlike projectFormV2 this stays `if idx, ok := byName[...]; ok` and does NOT
 // fail closed on an unknown column name. The asymmetry is deliberate: v1's
@@ -84,6 +88,9 @@ func projectListColumnsV2(page *tir2.Page, view *View) {
 		if idx, ok := byName[cs.Name]; ok {
 			if cs.Label != "" {
 				page.Columns[idx].Label = cs.Label
+			}
+			if cs.Emphasis != "" {
+				page.Columns[idx].Emphasis = cs.Emphasis
 			}
 		}
 	}

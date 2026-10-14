@@ -57,12 +57,18 @@ type PageLifecycle struct {
 	FieldRules  map[string]LifecycleStateFieldRules `yaml:"field_rules,omitempty"`
 }
 
-// PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys.
+// PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys,
+// plus the emphasis overlay: Emphasis is NOT a BIR fact, it comes from the
+// Presentation Spec (presentation.ProjectV2), not the lowering.
 type PageCol struct {
 	Name  string `yaml:"name"`
 	Label string `yaml:"label,omitempty"`
 	// Type is the declared BIR type name (spelling-free).
 	Type string `yaml:"type,omitempty"`
+	// Emphasis is the column's visual emphasis (primary|secondary|muted|
+	// status), projected from the PS view's ColSpec.Emphasis. Empty means
+	// the column keeps its default styling.
+	Emphasis string `yaml:"emphasis,omitempty"`
 }
 
 // PageField is one form field. Source: CapIR FormFields + input contract

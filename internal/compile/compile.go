@@ -324,17 +324,17 @@ func runV2(opts Options) (*Result, error) {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
 	}
-	// X6 (R50 slice A): project the two Presentation Spec facts whose v2
-	// carriers already exist — the list-column label override (ps:label) and
-	// the form field order (ps:form-order). Mirrors v1's presentation.Project
-	// (runPasses, compile.go:639), which runs after Lower for the same reason:
-	// it rewrites the frontend IR the lowering just produced. Runs before
-	// wire.Wire so the L4 contract reads the projected page surface.
+	// X6 (R50 slices A/B): project the Presentation Spec facts whose v2
+	// carriers exist — the list-column label override (ps:label), the form
+	// field order (ps:form-order) and the plain list-column emphasis
+	// (ps:emphasis). Mirrors v1's presentation.Project (runPasses,
+	// compile.go:639), which runs after Lower for the same reason: it rewrites
+	// the frontend IR the lowering just produced. Runs before wire.Wire so the
+	// L4 contract reads the projected page surface.
 	//
-	// The remaining PS capabilities stay pending: ps:compose / ps:emphasis /
-	// ps:blocks have no tir2 carrier yet (R50 slice A adds no tir2 field), so
-	// ProjectV2 overlays only what it can and leaves the rest to the frontend
-	// pending list.
+	// The remaining PS capabilities stay pending: ps:compose / ps:blocks have
+	// no tir2 carrier yet, so ProjectV2 overlays only what it can and leaves
+	// the rest to the frontend pending list.
 	//
 	// The R18 gate above only validated the PS against ITSELF. ProjectV2 now
 	// cross-checks the form field names it is about to consume against the BIR
