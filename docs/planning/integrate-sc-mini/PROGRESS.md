@@ -4481,3 +4481,67 @@ On: alias + "." + naming.FKName(ref.Target) + " = " +
 - ⚠️ 环境：`actions.x6` 仍未执行（本机 T1 容器层 137，已知问题）。
 
 ---
+
+## §61 ✅ `T-F6` 收口 —— 🟢 已提交（`6afed54`）；🔴 一处反转经 **owner 裁定 A**，附两条登记
+
+**本批内容**：`T-F6` = `D-25`（Model O：仅输出才需授权）的授权面收窄。6 处移除 / 4 处保留；`grantsFor` 的 `consumed` 收窄为「仅输出字段」+ 3 处注释防 drift；**12 条**断言「旧→新」替换（⛔ 无删除、⛔ 无放宽）；E1–E4 四实验（E3 = 短路保留守卫的 sha256 还原对照；E4 = fail-open 反证）。
+
+### 61.1 提交与验收（本机实测，⛔ 未采信 agent 自述）
+
+| 项 | 数值 | 口径 |
+|---|---|---|
+| `analytics.x6`（`--level all`） | **117**（`EXIT=0`） | 单跑 `--extension analytics.x6` |
+| 裸跑 `conformance --level all` | **50** | 无 `--extension` |
+| `presentation` / `wire` / `reporting` / `service` | **77 / 51 / 79 / 67** | 单跑，逐数不变 |
+| `go test -count=1 ./...` | **ok 20 / FAIL 0** | 全仓聚合、无 `-run` |
+| `compile.go` 剩余 `rejectField` 调用 | **4**（`:413` `m.Field` / `:446` `d.Field` / `:647` `m.Duration.ToField` / `:660` `duration.from.DateField`） | 亲读 |
+| `actions.x6` | **未执行** | T1 容器层 137/SIGKILL，环境问题 ⇒ ⛔ 不报为通过 |
+
+- ✅ **`D-25` 判据 3（防过执行）满足**：4 处保留全在**输出面**；E2/E3 用受控对照（`customer` vs 敏感孪生 `secret_owner`）证明 `m.Field`/`d.Field` 的检查**仍能变红**。
+- ✅ 计数逐数不变**符合预期**：`analytics.json` 的 `rejected_fields` 在该语料下为空；`grants` 只进 `analytics.ir.json`（`cmd/scc/analytics.go` 写出，**不在** conformance 的 `produced` map）。
+- 提交内容：6 文件（`compile.go` / `compile_test.go` / `pipeline_test.go` / `sqlgen_test.go` / `reports/R43-TF6-authz-narrow.md` / `DECISION-JOURNAL.md`），`753 insertions(+), 291 deletions(-)`；`git show --stat` 核对文件名与暂存清单**逐条一致**。
+
+### 61.2 🔴 六站点溯源 —— 把「一批反转」收窄成「单点问题」（本轮唯一的新增事实）
+
+补做 `git log -S` 逐点溯源后（**此前未算这张表**）：
+
+| # | 改前锚点 `19f470c` | 授权点 | 性质 | 引入提交 | `D-24` 字面「关联条件」覆盖 |
+|---|---|---|---|---|---|
+| 1 | `compile.go:361` | `q.DateField` 查询窗口锚点 | 谓词（对**常量**） | `5f18399` **T-F5** | ✗ |
+| 2 | `:390` | `r.Correlate` | **join key** | `5f18399` T-F5 | ✅ |
+| 3 | `:407` | `r.DateField` require 锚点 | 谓词（对**常量**） | `5f18399` T-F5 | ✗ |
+| 4 | `:435` | `m.Per` | **join key** | `33bb955` **T-F4** | ✅ |
+| 5 | `:444` | `m.Filter[].Field` | 谓词（**值测试**） | `922a4ce` **原始 S7a-1** | ✗ |
+| 6 | `:675` | `from.Correlate` | **join key** | `2c2e398` **T-F3** | ✅ |
+
+⇒ **6 处中 5 处是 lead 自己 `T-F3`/`T-F4`/`T-F5` 的过宽新增**（其中 3 处 join key 本就与 `D-24` 冲突 ⇒ `T-F6` 撤得对）；**唯一触及原始设计的只有 #5**，也正是唯一带**前置泄露论据**的站点。⇒ 问题从「一批反转」收窄为「单点」。
+
+### 61.3 owner 裁定 A + 两条登记
+
+**摆在桌上的选项**：A 按 `D-25` 现状提交 + 补两条登记（lead 推荐）／ B 只恢复 `m.Filter[].Field`（+ 恢复原测试）／ C 把 `D-24` 字面贯彻到底（仅 3 处 join key 豁免，3 处谓词站点全恢复）。
+**owner 裁定**：**A —— 按现状提交 + 补两条登记**。
+
+**登记 ①（就地留痕）**：被替换的 `TestSensitiveFieldInFilterIsRefused`（`922a4ce:compile_test.go:31-60`）逐字记载的泄露论据 ——
+
+> 「…it only appears inside a scope filter, **which is exactly the shape a leak takes: the returned count looks innocuous while having counted rows selected by a secret nobody may see.**」
+
+已**逐字**保留在替换后的 `TestSensitiveFieldInFilterNowCompiles` 注释内。依据：T-F6 的替换注释只**引用了它的名字**；🅑 实测全工作区 `grep -rn 'innocuous\|selected by a secret'` **零命中** ⇒ 若不保留，该论据在提交后**仅存于 git 历史，从可达面消失**（= §2 纪律 8「证明缺口存在的证据不可被静默丢弃」同族）。
+
+**登记 ②（`D-25` 新增「重开条件 1b」= 重开条件 2）**：观测点 = **`analysis.yaml` 的书写者身份**。
+- 判据 1 的论证是「**绑定方**不使用 artifact 里的声明值 ⇒ 终端用户**不可控谓词**」；但**作者 = subject** 时，subject 无需拼装运行期参数 —— 他**自己写 spec**，用 `filter: [{field: <secret>, op: is_not_empty}]` 包一层 `count` 读计数即可做值测试。⇒ 被抗辩的**不是**绑定契约，而是判据 1 的**隐含前提**「谓词是设计期属性、非 subject 面」本身。
+- **本仓不可判定**：编译是**逐 subject** 的（`compileFor(spec, subject)`；`analysis.yaml` **无 author 字段**）⇒ 作者身份与判据 1 的宿主绑定契约**同族，均不在本仓**。
+- ⇒ 本条登记为「**未被反驳**」（而非「已反驳」）。
+- **重开时的落地清单（三处）**：① `compile.go` 恢复 `m.Filter[].Field` 的 `rejectField`；② `grantsFor` 的 `consumed` 重新纳入 filter 字段；③ 恢复 `TestSensitiveFieldInFilterIsRefused` **与** `TestWriteOnlyFieldInFilterIsRefused`（两条**同批**被替换；`write_only` 属**类型级事实**，与 subject 授权无关）。
+
+### 61.4 lead 措辞自纠（记录以备复盘）
+
+compaction 前 lead 的定性是「`T-F6` 反转了本仓一条逐字记载的泄露防护」（隐含越界）。**该措辞过重，须自纠**：`DECISION-JOURNAL.md:873` 显示 owner 裁决 `Model O` 时 `m.Filter[].Field` 站点是**具名列出**的、且**出处已标**（「其中 `filter` 一处出自原始设计 `922a4ce`」）⇒ 该移除**在裁决范围之内**。
+**真正不在桌上的只有一项**：该站点的**前置泄露论据**（原测试的注释正文）。⇒ 这才是应向 owner 补报的事项；措辞不得替 owner 追加其未裁决的严重性。
+
+### 61.5 残留与下一步
+
+- **残留（⛔ 非本批，未动）**：`internal/conformance/targetlayer.go`（`+30`，新增 `isSIGKILL`／容器 137 的 OOM 归因提示）—— **本批未产生该改动**，出现于两次 `git status` 之间 ⇒ 判为**兄弟会话在途写入**，按 §5「认不出来源的改动先定性再动」**留给对方**；`.workbuddy/skills/scc-lowcost-regress.zip`（`??`，skill 安装残留候选）。
+- **下一步（候选，按价值序）**：① `T-F` 第 4 项 `compare`（形态未定，待裁）② `T-F6` 登记的三项不确定性中**「无纯授权失败触发器」**（fixture 表达能力缺口 ⇒ 现靠 `count_distinct`+string 混合失败间接钉住）③ §60.4 四项缺口 ④ `targets.x6` 重测 ⑤ Target 通用性审计 42 处违例（`D-22` 已排期）。
+
+---
+
