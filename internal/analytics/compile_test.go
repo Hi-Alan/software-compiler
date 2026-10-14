@@ -30,16 +30,40 @@ func rejectionFor(res *analytics.CompileResult, field string) (analytics.Rejecti
 	return analytics.Rejection{}, false
 }
 
-// TestSensitiveFieldInFilterIsRefused is the negative half of the visibility
-// story at the query level. The field does not appear in a measure's aggregate
-// or a dimension — it only appears inside a scope filter, which is exactly the
-// shape a leak takes: the returned count looks innocuous while having counted
-// rows selected by a secret nobody may see.
-func TestSensitiveFieldInFilterIsRefused(t *testing.T) {
+// TestSensitiveFieldInFilterNowCompiles is the Model O (D-25) positive case at
+// the query level. A filter field is a WHERE predicate: it GATES rows, but its
+// value never reaches the result set, so under "仅输出才算" it is not an
+// authorization-relevant read. This REPLACES the pre-D-25
+// TestSensitiveFieldInFilterIsRefused, which refused exactly this query — that
+// refusal was a capability denial of a query whose subject never observes the
+// field, not a protection. The sensitive field is still refused the moment it
+// is OBSERVED (see TestMeasureFieldOnForbiddenReferenceIsRefused and the
+// dimension case); keeping both directions is what separates "the output face
+// is protected" from "everything that reads is refused".
+//
+// The replaced test's argument is preserved here VERBATIM rather than left in
+// git history, because it names the leak shape this test now permits
+// (introduced 922a4ce, "feat(analytics): S7a-1 分析轨骨架 —— CapIR 语义快照 +
+// 授权分拣"):
+//
+//	"…it only appears inside a scope filter, which is exactly the shape a leak
+//	 takes: the returned count looks innocuous while having counted rows selected
+//	 by a secret nobody may see."
+//
+// D-25 answered it with a finding NARROWER than that sentence: the predicate's
+// value is declared at compile time and shipped inside the artifact
+// (`analysis.yaml` -> {"name":"p0","kind":"text","value":"done"}), and the
+// executor only BINDS it, so the terminal user cannot assemble a predicate and
+// probe the secret. That finding holds exactly while the artifact's author is
+// not the compiled subject. Who authors `analysis.yaml` is not observable in
+// this repository (compiles are per-subject: compileFor(spec, subject)), so the
+// leak shape above is un-refuted rather than refuted — see D-25 reopening
+// condition 2 (authoring actor == subject ⇒ this test must be restored).
+func TestSensitiveFieldInFilterNowCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
-  - id: leak_remark
+  - id: gate_remark
     entity: Visit
     measures:
       - name: n
@@ -48,25 +72,35 @@ queries:
 `
 	for _, subject := range []string{"finance", "sales"} {
 		res := compileFor(t, spec, subject)
-		r, ok := rejectionFor(res, "remark")
-		if !ok {
-			t.Fatalf("subject %q: Visit.remark must be refused; rejected=%v", subject, res.Rejected)
+		if res.Failed() {
+			t.Fatalf("subject %q: a filter gating on Visit.remark is not an output read and must "+
+				"compile; rejected=%v", subject, res.Rejected)
 		}
-		if r.Reason != analytics.HiddenSensitive {
-			t.Errorf("subject %q: reason = %v, want sensitive", subject, r.Reason)
+		if len(res.IR.Queries) != 1 || len(res.IR.Queries[0].Measure) != 1 {
+			t.Fatalf("subject %q: the counting measure must survive compilation", subject)
 		}
-		if !res.Failed() {
-			t.Errorf("subject %q: a refusal must fail the compile", subject)
+		// The gating field carries no grant: the subject never observes its
+		// value, so the auditable list must not name it.
+		for _, g := range res.IR.Queries[0].Fields {
+			if g.Field == "remark" {
+				t.Errorf("subject %q: a gating filter field must not appear on the grant list; got %+v",
+					subject, res.IR.Queries[0].Fields)
+			}
 		}
 	}
 }
 
-// TestWriteOnlyFieldInFilterIsRefused covers the write_only tier at query level.
-func TestWriteOnlyFieldInFilterIsRefused(t *testing.T) {
+// TestWriteOnlyFieldInFilterNowCompiles is the write_only tier of the same
+// Model O (D-25) property. It REPLACES the pre-D-25
+// TestWriteOnlyFieldInFilterIsRefused. A write_only field gated by a predicate
+// is still never read BACK to the subject — the predicate value is a design-time
+// property of the artifact — so the query compiles; the tier is still enforced
+// the instant the field is observed.
+func TestWriteOnlyFieldInFilterNowCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
-  - id: leak_token
+  - id: gate_secret
     entity: Visit
     measures:
       - name: n
@@ -74,12 +108,8 @@ queries:
         filter: [{field: secret, op: is_not_empty}]
 `
 	res := compileFor(t, spec, "finance")
-	r, ok := rejectionFor(res, "secret")
-	if !ok {
-		t.Fatalf("Visit.secret must be refused; rejected=%v", res.Rejected)
-	}
-	if r.Reason != analytics.HiddenWriteOnly {
-		t.Errorf("reason = %v, want write_only", r.Reason)
+	if res.Failed() {
+		t.Fatalf("a filter gating on the write_only Visit.secret must compile; rejected=%v", res.Rejected)
 	}
 }
 
@@ -171,14 +201,20 @@ queries:
 // with no analytics diagnostic code registered, `Failed` must still be true on a
 // refusal. An implementation that only reported through Diagnostics would be
 // green on exactly the inputs authorization exists to catch.
+//
+// The refusal is driven through an OUTPUT field (Visit.amount, granted to
+// finance only, so `sales` is refused by role). It used to be driven by a
+// sensitive field inside a filter; under Model O (D-25) a filter read is not a
+// refusal, so the trigger moved to the output face — which is the only face
+// that can still refuse.
 func TestFailedIsNotMerelyDiagnosticDriven(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
-  - id: leak
+  - id: denied
     entity: Visit
     measures:
-      - {name: n, agg: count, filter: [{field: remark, op: is_not_empty}]}
+      - {name: total, agg: sum, field: amount}
 `
 	res := compileFor(t, spec, "sales")
 	if len(res.Diagnostics) != 0 {
@@ -209,10 +245,12 @@ queries:
 		t.Errorf("two compiles differ:\n%s\n%s", first, second)
 	}
 	// And the rejection list is sorted, so the message order does not depend on
-	// query declaration order.
+	// query declaration order. `sales` cannot read Visit.amount (granted to
+	// finance), so query `a` provides the rejection; query `b`'s filter on the
+	// write_only `secret` no longer refuses under Model O — it only gates.
 	res := compileFor(t, spec, "sales")
 	if len(res.Rejected) == 0 {
-		t.Fatal("want the secret filter refused for sales")
+		t.Fatal("want the role-refused output field (amount) rejected for sales")
 	}
 	for i := 1; i < len(res.Rejected); i++ {
 		if res.Rejected[i-1].Field > res.Rejected[i].Field {
@@ -257,16 +295,23 @@ queries:
 	}
 }
 
-// perAuthzSnapshot is a minimal snapshot for the `per` authorization cases. It
-// declares one numeric measure field and two reference fields: `customer`
-// (readable by everyone) and `secret_owner` (sensitive — a reference NO subject
-// may read).
+// perAuthzSnapshot is the controlled-contrast snapshot the output-face
+// authorization cases share. Every forbidden field differs from an allowed twin
+// ONLY by its visibility (Sensitive: true) and by nothing about its
+// resolution, so a refusal can be attributed to visibility and never to a
+// resolution failure:
 //
-// The second is the only shape that can expose a missing authorization check on
-// `per`: validateMeasurePer (validate.go) proves Per names a declared field of
-// type reference, but it asks nothing about visibility, so a `per` naming a
-// sensitive reference passes validation and must be refused by the compile's
-// own authorization pass.
+//   - amount        integer,    unrestricted   (the measure output field)
+//   - customer      reference→Customer, readable by everyone
+//   - secret_owner  reference→Customer, sensitive  (the reference twin)
+//   - state         enum,       unrestricted   (the dimension output field)
+//   - secret_state  enum,       sensitive          (the enum twin)
+//
+// The reference pair (customer / secret_owner) exercises m.Field (count_distinct
+// reads a reference) and `per`; the enum pair (state / secret_state) exercises
+// d.Field (a grouping key must be groupable). Before D-25 the sensitive members
+// were refused wherever they were READ; under Model O they are refused only when
+// OBSERVED (projected), which is exactly what the tests below pin.
 func perAuthzSnapshot(t *testing.T) *analytics.Snapshot {
 	t.Helper()
 
@@ -274,11 +319,15 @@ func perAuthzSnapshot(t *testing.T) *analytics.Snapshot {
 		{Name: "amount", Type: "integer"},
 		{Name: "customer", Type: "reference", Target: "Customer"},
 		{Name: "secret_owner", Type: "reference", Target: "Customer", Sensitive: true},
+		{Name: "state", Type: "enum", Values: []string{"open", "closed"}},
+		{Name: "secret_state", Type: "enum", Values: []string{"open", "closed"}, Sensitive: true},
 	}
 	inputFields := []capir.InputField{
 		{Name: "amount", Type: "integer"},
 		{Name: "customer", Type: "reference", Reference: &capir.InputRef{Target: "Customer"}},
 		{Name: "secret_owner", Type: "reference", Sensitive: true, Reference: &capir.InputRef{Target: "Customer"}},
+		{Name: "state", Type: "enum", Values: []string{"open", "closed"}},
+		{Name: "secret_state", Type: "enum", Values: []string{"open", "closed"}, Sensitive: true},
 	}
 
 	biz := &bir.Document{
@@ -305,13 +354,15 @@ func perAuthzSnapshot(t *testing.T) *analytics.Snapshot {
 	return analytics.NewSnapshot(biz, capDoc)
 }
 
-// TestPerOnForbiddenReferenceIsRefused is the authorization property `per`
-// needs: a per-reference average READS its `per` field (it is the inner GROUP
-// BY key), so a `per` naming a field the subject may not read must refuse the
-// compile — exactly as the aggregated field beside it does. Before this
-// assertion the per field was read but never checked, so it slipped past the
-// only pass that exists to catch a forbidden read.
-func TestPerOnForbiddenReferenceIsRefused(t *testing.T) {
+// TestPerOnForbiddenReferenceNowCompiles is the Model O (D-25) positive case
+// for `per`, replacing the pre-D-25 TestPerOnForbiddenReferenceIsRefused. A
+// per-reference average reads its `per` field as the inner GROUP BY key — it
+// GATES the grouping but is never projected — so under "仅输出才算" the value
+// never reaches the result set and needs no grant. The very field the old test
+// refused (Visit.secret_owner, the sensitive half of the customer /
+// secret_owner contrast) must now lower. The contrast itself is preserved and
+// reused by the measure-output tests below.
+func TestPerOnForbiddenReferenceNowCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -327,17 +378,129 @@ queries:
 	snap := perAuthzSnapshot(t)
 	for _, subject := range []string{"finance", "sales"} {
 		res := analytics.Compile(doc, snap, subject)
+		if res.Failed() {
+			t.Fatalf("subject %q: per: secret_owner only gates the grouping and must compile; rejected=%v",
+				subject, res.Rejected)
+		}
+		for _, g := range res.IR.Queries[0].Fields {
+			if g.Field == "secret_owner" {
+				t.Errorf("subject %q: a gating `per` field must not appear on the grant list; got %+v",
+					subject, res.IR.Queries[0].Fields)
+			}
+		}
+	}
+}
+
+// TestMeasureFieldOnForbiddenReferenceIsRefused is Model O's guard rail (D-25
+// clause 3): a measure's OWN field is aggregated and projected, so its value IS
+// the output — a forbidden field used as the aggregate source must still be
+// refused. It reuses the controlled pair from perAuthzSnapshot (`customer` and
+// `secret_owner` are both references to Customer, differing ONLY by Sensitive),
+// so the refusal is attributable to visibility, never to a resolution failure.
+// count_distinct is the reporting agg that reads a reference field.
+func TestMeasureFieldOnForbiddenReferenceIsRefused(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: distinct_secret_owners
+    entity: Visit
+    measures:
+      - {name: n, agg: count_distinct, field: secret_owner}
+`
+	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	snap := perAuthzSnapshot(t)
+	for _, subject := range []string{"finance", "sales"} {
+		res := analytics.Compile(doc, snap, subject)
 		r, ok := rejectionFor(res, "secret_owner")
 		if !ok {
-			t.Fatalf("subject %q: per field Visit.secret_owner must be refused; rejected=%v",
+			t.Fatalf("subject %q: an observed Visit.secret_owner must be refused; rejected=%v",
 				subject, res.Rejected)
 		}
 		if r.Reason != analytics.HiddenSensitive {
 			t.Errorf("subject %q: reason = %v, want sensitive", subject, r.Reason)
 		}
 		if !res.Failed() {
-			t.Errorf("subject %q: a refused per field must fail the compile", subject)
+			t.Errorf("subject %q: a refused output field must fail the compile", subject)
 		}
+	}
+}
+
+// TestMeasureFieldOnAllowedReferenceKeepsCompiling is the fail-closed twin the
+// refusal above needs: an implementation that refused every measure field would
+// satisfy it. The same reference that is forbidden there (`customer`, readable
+// by everyone) must still lower.
+func TestMeasureFieldOnAllowedReferenceKeepsCompiling(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: distinct_customers
+    entity: Visit
+    measures:
+      - {name: n, agg: count_distinct, field: customer}
+`
+	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	res := analytics.Compile(doc, perAuthzSnapshot(t), "finance")
+	if res.Failed() {
+		t.Fatalf("count_distinct on customer (readable by every subject) must lower; rejected=%v",
+			res.Rejected)
+	}
+}
+
+// TestDimensionOnForbiddenFieldIsRefused is the d.Field arm of D-25 clause 3:
+// a grouping key is projected into the result set, so its value is observed and
+// a forbidden groupable field must still be refused. It uses the enum contrast
+// from perAuthzSnapshot (`state` unrestricted vs `secret_state` sensitive), the
+// shape a plain dimension requires.
+func TestDimensionOnForbiddenFieldIsRefused(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: by_secret_state
+    entity: Visit
+    dimensions: [{field: secret_state}]
+    measures: [{name: n, agg: count}]
+`
+	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	snap := perAuthzSnapshot(t)
+	for _, subject := range []string{"finance", "sales"} {
+		res := analytics.Compile(doc, snap, subject)
+		r, ok := rejectionFor(res, "secret_state")
+		if !ok {
+			t.Fatalf("subject %q: an observed Visit.secret_state dimension must be refused; rejected=%v",
+				subject, res.Rejected)
+		}
+		if r.Reason != analytics.HiddenSensitive {
+			t.Errorf("subject %q: reason = %v, want sensitive", subject, r.Reason)
+		}
+		if !res.Failed() {
+			t.Errorf("subject %q: a refused output dimension must fail the compile", subject)
+		}
+	}
+}
+
+// TestDimensionOnAllowedFieldKeepsCompiling is the fail-closed twin for the
+// dimension arm: the unrestricted twin `state` must still lower.
+func TestDimensionOnAllowedFieldKeepsCompiling(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: by_state
+    entity: Visit
+    dimensions: [{field: state}]
+    measures: [{name: n, agg: count}]
+`
+	res := compileWith(t, perAuthzSnapshot(t), spec, "finance")
+	if res.Failed() {
+		t.Fatalf("a dimension on the unrestricted Visit.state must lower; rejected=%v", res.Rejected)
 	}
 }
 
@@ -364,13 +527,16 @@ queries:
 	}
 }
 
-// TestGrantListRecordsThePerField is the audit property for `per`: the grant
-// list is the auditable record of every field a query reads, so a per-reference
-// average must name its `per` field there. There is no artifact golden reading
-// QueryIR.Fields (analytics.x6 compares sql/**, analytics.json and catalog.json
-// only), so this assertion on the IR is what makes "the per field is registered"
-// falsifiable rather than merely claimed.
-func TestGrantListRecordsThePerField(t *testing.T) {
+// TestGrantListExcludesThePerField is the audit property for `per` under Model O
+// (D-25), replacing the pre-D-25 TestGrantListRecordsThePerField. The grant list
+// records the fields the query OBSERVES (its output values), so a `per` field —
+// an inner GROUP BY key that is never projected — must NOT appear, while the
+// measure's own field (the aggregate source, projected) must. There is no
+// artifact golden reading QueryIR.Fields (analytics.x6 compares sql/**,
+// analytics.json and catalog.json only), so this assertion on the IR is what
+// makes "only observed fields are granted" falsifiable rather than merely
+// claimed.
+func TestGrantListExcludesThePerField(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -383,25 +549,30 @@ queries:
 	if res.Failed() {
 		t.Fatalf("per: customer must compile for finance; rejected=%v", res.Rejected)
 	}
-	var found bool
+	granted := map[string]bool{}
 	for _, g := range res.IR.Queries[0].Fields {
-		if g.Field == "customer" {
-			found = true
-		}
+		granted[g.Field] = true
 	}
-	if !found {
-		t.Errorf("the per field must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
+	if !granted["amount"] {
+		t.Errorf("the measure's observed field `amount` must appear in the grant list; got %+v",
+			res.IR.Queries[0].Fields)
+	}
+	if granted["customer"] {
+		t.Errorf("the gating `per` field must NOT appear in the grant list; got %+v",
+			res.IR.Queries[0].Fields)
 	}
 }
 
-// --- requires / window-anchor authorization (T-F5) -------------------------
+// --- requires / window-anchor authorization (D-25) -------------------------
 //
-// A require consumes two real fields — its `correlate` (a reference read on the
-// QUERY entity's table, via the EXISTS ON condition) and its own `date_field`
-// (the anchor of the require entity's window) — and the query consumes its own
-// `date_field` window anchor. Before T-F5 all three were read but never checked
-// against the authorization snapshot, and the require's two fields were not
-// registered on the grant list either.
+// A require reads two fields — its `correlate` (the EXISTS ON key on the QUERY
+// entity's table) and its own `date_field` (the anchor of the require entity's
+// window) — and the query reads its own `date_field` window anchor. Under Model
+// O (D-25: "仅输出才算") ALL THREE only GATE (a join key and window predicates);
+// none of their values reaches the result set, so none is authorized. These
+// tests replace the pre-D-25 T-F5 refusal assertions, which refused exactly
+// those queries; that refusal was a capability denial of a subject who never
+// observes the gating field.
 
 // requireAuthzSnapshot is the fixture for the requires/anchor cases. It declares
 // three entities so a require can name an entity OTHER than the query's own —
@@ -472,12 +643,14 @@ func compileWith(t *testing.T, snap *analytics.Snapshot, spec, subject string) *
 	return analytics.Compile(doc, snap, subject)
 }
 
-// TestRequireCorrelateOnForbiddenReferenceIsRefused is E1's correlate arm: a
-// require's correlate is a reference the correlated EXISTS reads, so a
-// correlate naming a field the subject may not read must refuse the compile —
-// exactly as a measure's own field does. Validate has already proved the pair
-// resolves; the only thing that can refuse it here is visibility.
-func TestRequireCorrelateOnForbiddenReferenceIsRefused(t *testing.T) {
+// TestRequireCorrelateOnForbiddenReferenceCompiles is the Model O (D-25)
+// positive case for a require's correlate, replacing the pre-D-25
+// TestRequireCorrelateOnForbiddenReferenceIsRefused. The correlate is the
+// correlated EXISTS's ON key — a JOIN/GATING key — so its value never reaches
+// the result set and needs no grant. The very field the old test refused
+// (Visit.secret_owner) must now lower. Validate has already proved the pair
+// resolves; only visibility ever entered here.
+func TestRequireCorrelateOnForbiddenReferenceCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -490,30 +663,24 @@ queries:
 `
 	for _, subject := range []string{"finance", "sales"} {
 		res := compileWith(t, requireAuthzSnapshot(t), spec, subject)
-		r, ok := rejectionFor(res, "secret_owner")
-		if !ok {
-			t.Fatalf("subject %q: requires correlate Visit.secret_owner must be refused; rejected=%v",
+		if res.Failed() {
+			t.Fatalf("subject %q: a require's correlate only gates the EXISTS and must compile; rejected=%v",
 				subject, res.Rejected)
 		}
-		if r.Reason != analytics.HiddenSensitive {
-			t.Errorf("subject %q: reason = %v, want sensitive", subject, r.Reason)
-		}
-		if !res.Failed() {
-			t.Errorf("subject %q: a refused correlate must fail the compile", subject)
+		if len(res.IR.Queries[0].Requires) != 1 {
+			t.Errorf("subject %q: the require must survive compilation", subject)
 		}
 	}
 }
 
-// TestRequireWindowAnchorIsCheckedAgainstTheRequireEntity is E1's date_field arm
-// AND the host-entity property (Q2): the require's anchor resolves on the
-// require's OWN entity, so it is checked against THAT entity's allowed set. The
-// query is on Deal; the require is on Visit, whose secret_day is sensitive.
-//
-// The assertion pins the ENTITY as well as the reason: an implementation that
-// checked the query entity (Deal) would report Deal (where secret_day is not
-// declared, → HiddenUnknownField) instead of Visit/HiddenSensitive. Both refuse,
-// so only asserting the entity separates the correct host from the wrong one.
-func TestRequireWindowAnchorIsCheckedAgainstTheRequireEntity(t *testing.T) {
+// TestRequireWindowAnchorNowCompiles replaces the pre-D-25
+// TestRequireWindowAnchorIsCheckedAgainstTheRequireEntity. That test pinned the
+// host-entity resolution (the anchor checked against the require's OWN entity,
+// not the query's). Model O removes the check entirely, so the whole
+// host-correctness question disappears: the query is on Deal and the require on
+// Visit anchors on Visit.secret_day (sensitive), and it must now compile for
+// every subject — the anchor bounds the require's predicate, nothing more.
+func TestRequireWindowAnchorNowCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -526,26 +693,17 @@ queries:
     measures: [{name: n, agg: count}]
 `
 	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
-	r, ok := rejectionFor(res, "secret_day")
-	if !ok {
-		t.Fatalf("requires date_field Visit.secret_day must be refused; rejected=%v", res.Rejected)
-	}
-	if r.Entity != "Visit" {
-		t.Errorf("rejection entity = %q, want Visit (the require's own entity, not the query's %q)",
-			r.Entity, "Deal")
-	}
-	if r.Reason != analytics.HiddenSensitive {
-		t.Errorf("reason = %v, want sensitive", r.Reason)
-	}
-	if !res.Failed() {
-		t.Error("a refused require anchor must fail the compile")
+	if res.Failed() {
+		t.Fatalf("a require's window anchor only gates its predicate and must compile; rejected=%v",
+			res.Rejected)
 	}
 }
 
-// TestQueryWindowAnchorOnForbiddenFieldIsRefused is the q.DateField gap: the
-// query's own window anchor is read by the statement, so an anchor naming a
-// field the subject may not read must refuse the compile.
-func TestQueryWindowAnchorOnForbiddenFieldIsRefused(t *testing.T) {
+// TestQueryWindowAnchorNowCompiles replaces the pre-D-25
+// TestQueryWindowAnchorOnForbiddenFieldIsRefused: the query's own window anchor
+// bounds the window predicate, so a sensitive anchor (Visit.secret_day) no
+// longer refuses the compile.
+func TestQueryWindowAnchorNowCompiles(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -556,25 +714,19 @@ queries:
     measures: [{name: n, agg: count}]
 `
 	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
-	r, ok := rejectionFor(res, "secret_day")
-	if !ok {
-		t.Fatalf("query date_field Visit.secret_day must be refused; rejected=%v", res.Rejected)
-	}
-	if r.Reason != analytics.HiddenSensitive {
-		t.Errorf("reason = %v, want sensitive", r.Reason)
-	}
-	if !res.Failed() {
-		t.Error("a refused window anchor must fail the compile")
+	if res.Failed() {
+		t.Fatalf("a query's window anchor only gates the window and must compile; rejected=%v",
+			res.Rejected)
 	}
 }
 
 // TestRequiresAndAnchorOnAllowedFieldsKeepCompiling is the fail-closed guard the
-// three refusal assertions above need: an implementation that refused every
-// require (or every anchor) would satisfy all of them. It is also the
-// host-correctness discriminator — the require is on Visit and anchors on
-// Visit.visited_on, which Deal does NOT declare. A wrong implementation that
-// resolved the anchor against the query entity (Deal) would refuse it as
-// unknown, and this test would go red where the refusal tests stay green.
+// positive cases above need: an implementation that refused every require (or
+// every anchor) would still satisfy a "must compile" test for a bad reason if
+// it refused nothing at all, so the authorized shape must be exercised
+// explicitly. The require is on Visit and anchors on Visit.visited_on, while the
+// query is on Deal — the shape that would break if the anchor were resolved
+// against the wrong entity.
 func TestRequiresAndAnchorOnAllowedFieldsKeepCompiling(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
@@ -600,15 +752,17 @@ queries:
 	}
 }
 
-// TestGrantListRecordsRequiresFields is E3: the grant list is the auditable
-// record of every field a query reads, so a require's correlate and its own
-// anchor must appear on it. The query consumes nothing else — no measure field,
-// no dimension, no date_field of its own — so `customer` and `visited_on` can
-// only come from the require, which makes the assertion falsifiable. There is no
-// artifact golden reading QueryIR.Fields (analytics.x6 compares sql/**,
-// analytics.json and catalog.json only), so an assertion on the IR is the
-// falsifiable criterion.
-func TestGrantListRecordsRequiresFields(t *testing.T) {
+// TestGrantListExcludesRequiresFields is the audit property for a require under
+// Model O (D-25), replacing the pre-D-25 TestGrantListRecordsRequiresFields. The
+// grant list records OBSERVED fields (projected output values); a require's
+// correlate (the EXISTS ON key) and its window anchor only GATE, so neither may
+// appear. This spec's only measure is a row count and it declares no dimension
+// or anchor of its own, so the query observes NOTHING and the grant list must be
+// empty — the sharpest form of "the list is not a dump of everything read".
+// There is no artifact golden reading QueryIR.Fields (analytics.x6 compares
+// sql/**, analytics.json and catalog.json only), so an assertion on the IR is
+// the falsifiable criterion.
+func TestGrantListExcludesRequiresFields(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
 queries:
@@ -623,19 +777,8 @@ queries:
 	if res.Failed() {
 		t.Fatalf("the require must compile for finance; rejected=%v", res.Rejected)
 	}
-	basis := map[string]string{}
-	for _, g := range res.IR.Queries[0].Fields {
-		basis[g.Field] = g.Basis
-	}
-	if _, ok := basis["customer"]; !ok {
-		t.Errorf("the require's correlate must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
-	}
-	if _, ok := basis["visited_on"]; !ok {
-		t.Errorf("the require's anchor must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
-	}
-	// A field nobody consumes must still not appear: the list is a grant list
-	// for one query, not a table dump.
-	if _, ok := basis["secret_owner"]; ok {
-		t.Error("the grant list must only carry fields the query consumes")
+	if got := res.IR.Queries[0].Fields; len(got) != 0 {
+		t.Errorf("a query that observes nothing (count only, gating require) must have an empty "+
+			"grant list; got %+v", got)
 	}
 }

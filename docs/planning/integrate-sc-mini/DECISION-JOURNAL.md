@@ -870,7 +870,7 @@
   |---|---|
   | `m.Field`（量测聚合字段，值即输出） | ✅ **保留**检查与登记 |
   | `d.Field`（维度，分组键进 SELECT） | ✅ **保留**检查与登记 |
-  | `m.Filter[].Field`（WHERE，非输出；出自 `922a4ce` 原始设计） | 🔴 **移除**检查 + 移除登记 |
+  | `m.Filter[].Field`（WHERE，非输出；出自 `922a4ce` 原始设计） | 🔴 **移除**检查 + 移除登记 —— ⚠️ **本行是唯一带前置泄露论据的站点，重开条件见判据 `1b`**（作者身份；2026-10-14 补录） |
   | `m.Per`（内层 GROUP BY 键，非输出；`T-F4` 新增） | 🔴 **移除**（⇒ `T-F4` 被回退） |
   | `r.Correlate` · `r.DateField` · `q.DateField`（谓词/窗口锚点，非输出；`T-F5` 新增） | 🔴 **移除**（⇒ `T-F5` 被回退） |
   | `grantsFor` 的 `consumed` | 🔴 只保留**输出字段** |
@@ -886,6 +886,16 @@
      ⚠️ **判据观测点已变**：**不是**「DSL 是否出现 `params` 字段」（产物**早已**有 `SQLParam`，见上方 1b），而是「**宿主/运行时如何为 `:pN` 取值的契约**」。
      该契约**不在本仓**（`PROGRESS.md:2078` 已登记「运行时谁算 `from`/`to` 在本仓是空白」；`:pN` 属同族）。
      ⚠️ 并注意**窗口参数的强度不同**：`from`/`to` **不带声明值**（只有 `bound`），由执行器物化 ⇒ 其值天然是运行期计算；但它们由**时钟**而非请求决定，故仍非客户端可控。
+  1b. 🔴 **重开条件 2（2026-10-14 补录；观测点 = `analysis.yaml` 的书写者身份 ⇒ 与判据 1 是**两个不同**的问题）**：
+     **若 `analysis.yaml` 的作者就是被编译的那个 subject**（自服务式声明），则 `m.Filter[].Field` 的授权面**必须恢复**。
+     理由：判据 1 的论证是「**绑定**方不使用 artifact 里的声明值 ⇒ 终端用户不可控谓词」；但**作者与 subject 同一**时，subject 无需拼装运行期参数——他**自己写 spec**，用 `filter: [{field: <secret>, op: is_not_empty}]` 包一层 `count`，读计数即可对秘密做值测试。
+     ⇒ 此时被抗辩的不是「绑定契约」，而是**判据 1 的隐含前提「谓词是设计期属性、非 subject 面」本身**。
+     - **本仓不可判定**：编译是**逐 subject** 的（`compile_test.go` 的 `compileFor(spec, subject)`；`analytics.yaml` 无 author 字段），**作者身份不在本仓**——与判据 1 的宿主绑定契约同族，都属仓外契约。
+     - 🔴 **被替代的断言不得成为静默证据**：被移除的检查出自原始设计 `922a4ce`（S7a-1 骨架），其单测 `TestSensitiveFieldInFilterIsRefused`（`922a4ce:compile_test.go:31-60`）逐字记载了它防的形态：
+       > 「…it only appears inside a scope filter, **which is exactly the shape a leak takes: the returned count looks innocuous while having counted rows selected by a secret nobody may see.**」
+       该论据**未被裁决词反驳**，仅被「绑定方不用声明值」这一**更窄的**发现压过。⇒ 已**逐字保留**在替换后的 `TestSensitiveFieldInFilterNowCompiles` 注释内（就地留痕，⛔ 不留在 git 历史里）。
+     - **重开时的落地清单**（三处，与 `PROGRESS.md §61.3` 对应）：① `compile.go` 恢复 `m.Filter[].Field` 的 `rejectField` 调用；② `grantsFor` 的 `consumed` 重新纳入 filter 字段；③ 恢复 `TestSensitiveFieldInFilterIsRefused` 与 `TestWriteOnlyFieldInFilterIsRefused`（两条**同批**被替换，`write_only` 属**类型级事实**、与 subject 授权无关）。
+     - **证据等级**：🅒 亲读（`git show 922a4ce:internal/analytics/compile_test.go`）；🅑 实测（全工作区 `grep -rn 'innocuous\|selected by a secret'` **零命中** ⇒ 论据在提交后仅存于 git 历史）。
   2. **误拒是否消失**：返工后「谓词落在不可读字段上的合法查询」应当**编译通过** —— 这是 Model O 的**正向收益**，须有单测钉住。
   3. **输出面是否仍被保护**：`m.Field`/`d.Field` 的检查必须**仍能变红**（照 `T-F4` 的受控对照范式：`customer` vs `secret_owner`，唯一差别 `Sensitive: true`）。
      ⛔ 若返工把「输出字段的检查」一起删掉，则本裁决被**过执行**（那是 Model「都不检查」，不是 Model O）。

@@ -178,20 +178,23 @@ entities:
 		t.Errorf("sales/amount = %v, want unauthorized_role", v)
 	}
 
-	// And a query consuming them must fail the compile.
+	// And a query OBSERVING one of them must fail the compile. Under Model O
+	// (D-25) the observation face is the output: the aggregate SOURCE is the
+	// sensitive field. A filter or window predicate on it would no longer
+	// refuse — it only gates — so the trigger is a projected measure field.
 	doc, diags := analytics.Decode([]byte(`version: "0.1"
 app: crm
 queries:
   - id: leak
     entity: Visit
     measures:
-      - {name: n, agg: count, filter: [{field: remark, op: is_not_empty}]}
+      - {name: n, agg: count_distinct, field: remark}
 `), "analysis.yaml")
 	if len(diags) != 0 {
 		t.Fatalf("spec decode: %v", diags)
 	}
 	res := analytics.Compile(doc, snap, "finance")
 	if !res.Failed() {
-		t.Error("a query consuming a sensitive field must fail the compile")
+		t.Error("a query observing a sensitive field must fail the compile")
 	}
 }

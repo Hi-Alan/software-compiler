@@ -321,6 +321,12 @@ func TestEveryValueIsBoundNotInlined(t *testing.T) {
 // blanking it, so generating from a failed compile would emit a statement with
 // fewer columns and no error — one that answers a different question than the
 // spec asked and looks entirely healthy. The refusal here is what stops that.
+//
+// The refusal is driven by an OBSERVED field: under Model O (D-25) only a
+// projected field is authorized, so the trigger is a measure whose aggregate
+// source is the sensitive Visit.remark (count_distinct is the reporting agg
+// that reads a non-numeric field). A filter read no longer refuses, which is
+// why the trigger moved off the predicate onto the output face.
 func TestGenerateRefusesAFailedCompile(t *testing.T) {
 	spec := `version: "0.1"
 app: crm
@@ -328,7 +334,7 @@ queries:
   - id: leak
     entity: Visit
     measures:
-      - {name: n, agg: count, filter: [{field: remark, op: one_of, values: [secret]}]}
+      - {name: n, agg: count_distinct, field: remark}
 `
 	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
 	if len(diags) != 0 {
@@ -337,7 +343,13 @@ queries:
 	snap := artifactSnapshot(t)
 	res := analytics.Compile(doc, snap, "sales")
 	if !res.Failed() {
-		t.Fatal("sensitive field in a filter must fail the compile")
+		t.Fatal("a sensitive field used as an aggregate source must fail the compile")
+	}
+	// Pin the AUTHORIZATION refusal specifically, so this stays a test of the
+	// authorization seam rather than of any other refusal that happens to fail
+	// the compile.
+	if r, ok := rejectionFor(res, "remark"); !ok || r.Reason != analytics.HiddenSensitive {
+		t.Fatalf("want a sensitive refusal of Visit.remark; got rejected=%v", res.Rejected)
 	}
 	files, man, err := analytics.GenerateSQL(res, artifactTarget(t))
 	if err == nil {
@@ -362,8 +374,10 @@ func TestForbiddenFieldsNeverReachAnArtifact(t *testing.T) {
 	for _, spec := range []string{
 		// sensitive, via a measure's aggregate
 		"      - {name: n, agg: count_distinct, field: remark}",
-		// sensitive, via a filter
-		"      - {name: n, agg: count, filter: [{field: remark, op: is_not_empty}]}",
+		// write_only, via a measure's aggregate
+		// (a filter read is no longer a refusal under Model O / D-25, so this
+		// case moved from a predicate onto the output face)
+		"      - {name: n, agg: count_distinct, field: internal_token}",
 		// write_only, via a dimension
 		"    dimensions: [{field: internal_token}]",
 	} {

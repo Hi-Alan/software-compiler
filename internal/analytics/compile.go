@@ -207,8 +207,11 @@ type CompareIR struct {
 	Kind string `json:"kind" yaml:"kind"`
 }
 
-// FieldGrant records one field the compiled query is allowed to read, with the
-// authorization basis. It is emitted rather than merely enforced so a catalog
+// FieldGrant records one field whose value the compiled query OBSERVES — its
+// value reaches the result set — with the authorization basis. Under Model O
+// (D-25: "仅输出才算") only output fields carry a grant; a field read solely to
+// gate (a predicate or join key) is not listed, because the subject never
+// observes its value. It is emitted rather than merely enforced so a catalog
 // or a SKILL.md can show *why* a field is queryable — an allow-list with no
 // stated basis is an allow-list nobody can audit.
 type FieldGrant struct {
@@ -249,12 +252,15 @@ type CompileResult struct {
 //
 // # Authorization model
 //
-// `subject` is the role the compile is being performed for. Every field the
-// queries consume is checked against the snapshot's authorization rules, and a
-// refusal is a compile error — never a silently dropped column. The consumed
+// `subject` is the role the compile is being performed for. Every field whose
+// value the queries OBSERVE (i.e. every field that reaches a result set) is
+// checked against the snapshot's authorization rules; a field read only to
+// gate (a predicate, a join key, an unprojected grouping key) is not, because
+// the subject never observes its value — see the Model O ruling D-25. A
+// refusal is a compile error — never a silently dropped column. The observed
 // set comes from the queries themselves, so a field no presentation view
 // happens to render is still legitimately queryable; the analysis track's
-// consumption set is not the PS one (see Snapshot.QueryableFields).
+// observation set is not the PS one (see Snapshot.QueryableFields).
 func Compile(doc *Document, snap *Snapshot, subject string) *CompileResult {
 	result := &CompileResult{IR: &IR{
 		App:     snap.App,
@@ -318,13 +324,15 @@ func (r *CompileResult) Failed() bool {
 // Note the distinction that matters here: QueryableFields reports every field of
 // the entity the subject may not read, which is the right answer for a catalog
 // enumerating the denial set. Those are not query failures. A query fails only
-// when it actually *consumes* a forbidden field — Visit.secret being
-// unreadable must not fail a query that only counts rows. Conflating the two
-// would make every query on an entity with a sensitive field uncompilable, and
-// the fix an author would reach for is to delete the sensitive field.
+// when it actually *observes* a forbidden field — i.e. projects its value into
+// the output (Model O, D-25) — so Visit.secret being unreadable must not fail a
+// query that only counts rows, nor a query whose predicate or join key reads
+// it. Conflating the two would make every query on an entity with a sensitive
+// field uncompilable, and the fix an author would reach for is to delete the
+// sensitive field.
 func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (QueryIR, []Rejection) {
 	// The rejection list here is used only for its reason lookup; the query's
-	// own rejections are built from the consumption checks below.
+	// own rejections are built from the output-field checks below.
 	allowed, _ := snap.QueryableFields(ent.Name, subject)
 	var rejections []Rejection
 
@@ -348,19 +356,17 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	// from the same entity view validateDateField reads it from, so the
 	// lowering never has to reach back into the snapshot for it.
 	out.DateFieldKind = dateFieldKind(ent, out.DateField)
-	// The query's own window anchor is a field the statement READS — it is the
-	// column the window predicate bounds — so it goes through the same
-	// authorization question as a dimension key. Only an EXPLICIT date_field is
-	// a real field: the normalized default (out.DateField == SystemDateAnchor)
-	// is a managed column carrying no declared field, and checking it would
-	// refuse a query that declared no anchor at all. Validate has already
-	// proved an explicit anchor is a declared temporal field on this entity
-	// (validateDateField), so a refusal here can only come from the visibility
-	// rules.
-	if q.DateField != "" && !pattern.IsSystemDateField(q.DateField) && !isAllowed(allowed, q.DateField) {
-		rejections = append(rejections, rejectField(snap, ent.Name, q.DateField, subject,
-			fmt.Sprintf("query %s windows on %s.%s", q.ID, ent.Name, q.DateField)))
-	}
+	// The query's own window anchor is NOT authorized. It bounds the window
+	// predicate — the column the `WHERE from/to` clause constrains — so its
+	// value GATES rows but never reaches the result set. Under the Model O
+	// ruling (D-25: "仅输出才算") only output fields require a grant, so
+	// refusing here would deny a capability the subject never observes rather
+	// than protect a read. The predicate is a design-time property of the
+	// compiled artifact, not a channel the subject controls; D-25's 重开条件
+	// records the host binding contract that would change that. Validate has
+	// already proved an explicit anchor is a declared temporal field on this
+	// entity (validateDateField); the normalized default (SystemDateAnchor) is
+	// a managed column carrying no declared field.
 	if q.Window != nil {
 		out.Window = &WindowIR{
 			// The default is normalized once, here, so no consumer re-derives
@@ -379,37 +385,14 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	}
 	for i := range q.Requires {
 		r := &q.Requires[i]
-		// A require's correlate is a reference field the correlated EXISTS
-		// reads on the QUERY entity's own table — compileRequire builds the ON
-		// condition from ent.Field(r.Correlate) — so it goes through the same
-		// authorization question as a measure's field. Validate has already
-		// proved it is a declared reference on both sides of the pair and that
-		// both sides point at the same target (validateCorrelate), so a refusal
-		// here can only come from the visibility rules.
-		if r.Correlate != "" && !isAllowed(allowed, r.Correlate) {
-			rejections = append(rejections, rejectField(snap, ent.Name, r.Correlate, subject,
-				fmt.Sprintf("requires[%d] correlates %s.%s", i, ent.Name, r.Correlate)))
-			continue
-		}
-		// The require's own window anchor is resolved against the require's OWN
-		// entity (compileRequire: reqEnt, dateFieldKind(reqEnt, ...)), not the
-		// query's, so its authorization set is THAT entity's — the same
-		// host-correct rule a via dimension applies (dimensionHost). Checking
-		// it against the query entity's allowed set would either refuse a
-		// legitimate require (the anchor is absent from the query entity) or
-		// miss a forbidden one, depending on which entity declares it. A system
-		// anchor (created_at/updated_at) is not a declared field and is never
-		// checked.
-		if r.DateField != "" && !pattern.IsSystemDateField(r.DateField) {
-			if reqEnt, ok := snap.Entity(r.Entity); ok {
-				reqAllowed, _ := snap.QueryableFields(reqEnt.Name, subject)
-				if !isAllowed(reqAllowed, r.DateField) {
-					rejections = append(rejections, rejectField(snap, reqEnt.Name, r.DateField, subject,
-						fmt.Sprintf("requires[%d] windows on %s.%s", i, reqEnt.Name, r.DateField)))
-					continue
-				}
-			}
-		}
+		// Neither field is authorized. A require's correlate builds the
+		// correlated EXISTS's ON condition — a JOIN/GATING key — and its
+		// window anchor bounds the require's own predicate; neither value
+		// reaches the result set. Model O (D-25) grants only output fields,
+		// so both are dropped from the authorization surface. Validate has
+		// already proved the correlate is a declared reference on both sides
+		// agreeing on a target (validateCorrelate) and the anchor a declared
+		// temporal field on the require's own entity.
 		if req, ok := compileRequire(r, ent, snap, out.Window); ok {
 			out.Requires = append(out.Requires, req)
 		}
@@ -417,32 +400,19 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 
 	for i := range q.Measures {
 		m := &q.Measures[i]
-		// A measure's own field and its filter fields are both consumption, so
-		// both go through the same authorization question as a dimension key.
+		// A measure's own field is the output face: its value is aggregated
+		// and projected, so it is authorized (D-25 clause 3 requires this
+		// check to stay able to go red). Neither `per` (the inner GROUP BY key
+		// of a per-reference average, never projected) nor a filter field (a
+		// WHERE predicate) reaches the result set — both only GATE — so Model
+		// O drops them from the authorization surface. Validate has already
+		// proved Per names a declared reference field on this very entity
+		// (validateMeasurePer) and that each filter field resolves
+		// (validateMeasureFilter).
 		if m.Field != "" && !isAllowed(allowed, m.Field) {
 			rejections = append(rejections, rejectField(snap, ent.Name, m.Field, subject,
 				fmt.Sprintf("measure %s aggregates %s.%s", m.Name, ent.Name, m.Field)))
 			continue
-		}
-		// `per` is a field this measure READS — it is the inner GROUP BY key of
-		// a per-reference average (PerColumn) — so it goes through the same
-		// authorization question as the aggregated field beside it. Validate
-		// has already proved Per names a declared reference field on this very
-		// entity (validateMeasurePer), so ent.Field(m.Per) exists and the
-		// rejection here can only come from the visibility rules, never from a
-		// resolution failure.
-		if m.Per != "" && !isAllowed(allowed, m.Per) {
-			rejections = append(rejections, rejectField(snap, ent.Name, m.Per, subject,
-				fmt.Sprintf("measure %s averages per %s.%s", m.Name, ent.Name, m.Per)))
-			continue
-		}
-		for fi := range m.Filter {
-			f := m.Filter[fi].Field
-			if f == "" || isAllowed(allowed, f) {
-				continue
-			}
-			rejections = append(rejections, rejectField(snap, ent.Name, f, subject,
-				fmt.Sprintf("measure %s filter[%d] reads %s.%s", m.Name, fi, ent.Name, f)))
 		}
 		dur, ok := compileDurationIR(m, ent, allowed, snap, subject, &rejections)
 		if !ok {
@@ -481,8 +451,11 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 		out.Dims = append(out.Dims, compileDimension(*d, ent, snap, host))
 	}
 
-	// The grant list records every field the query may read, with its basis.
-	// It is the auditable form of "authorization was applied".
+	// The grant list records every field whose value the query OBSERVES — i.e.
+	// every field that reaches the result set — with its basis. Under Model O
+	// (D-25) it is the auditable form of "the output fields were authorized";
+	// a gating read (a predicate, a join key, an unprojected GROUP BY key)
+	// carries no grant because the subject never observes its value.
 	out.Fields = grantsFor(ent, allowed, q, subject)
 	return out, rejections
 }
@@ -647,20 +620,24 @@ func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *Wi
 //
 // It returns ok=false when a field was refused, having recorded a rejection;
 // the caller then drops the measure from the IR exactly as it drops a measure
-// whose own field was refused. Three reads are authorization-relevant, and
-// each is checked against the entity whose table it is read from:
+// whose own field was refused. Two of the reads are authorization-relevant
+// (both are OUTPUT values — Model O, D-25), and each is checked against the
+// entity whose table it is read from:
 //
 //   - the query entity's ToField (the span's end, an OUTPUT column) — the
 //     query entity's allowed set, like the measure's own field;
-//   - the shared correlate, read in the join condition on the query side — the
-//     query entity's allowed set, the same rule a require's correlate follows;
-//   - the from entity's DateField (the span's start) — the FROM entity's
-//     allowed set, because that column lives on the from entity's table, the
-//     same host-correct rule a via dimension and a require anchor apply.
+//   - the from entity's DateField (the span's start, fed through MIN() into
+//     the same `to − from.date` arithmetic, so its value transforms into the
+//     output) — the FROM entity's allowed set, because that column lives on
+//     the from entity's table, the same host-correct rule a via dimension
+//     applies.
 //
-// The ON/GROUP-BY correlate column on the from side is derived mechanically
-// from the shared reference target (naming.FKName) and is therefore not a
-// declared field read — see the D-24 ruling; it is registered, not policed.
+// The shared correlate is NOT authorized: it is read only in the join
+// condition (the ON key and the inner GROUP BY key), so its value GATES the
+// join and never reaches the result set. The ON/GROUP-BY correlate column on
+// the from side is additionally derived mechanically from the shared reference
+// target (naming.FKName) and is therefore not a declared field read — see the
+// D-24 ruling; it is registered, not policed.
 func compileDurationIR(m *Measure, ent *EntityView, allowed map[string]FieldView, snap *Snapshot, subject string, rejections *[]Rejection) (*DurationIR, bool) {
 	if m.Duration == nil {
 		return nil, true
@@ -669,11 +646,6 @@ func compileDurationIR(m *Measure, ent *EntityView, allowed map[string]FieldView
 	if m.Duration.ToField != "" && !isAllowed(allowed, m.Duration.ToField) {
 		*rejections = append(*rejections, rejectField(snap, ent.Name, m.Duration.ToField, subject,
 			fmt.Sprintf("measure %s duration to_field reads %s.%s", m.Name, ent.Name, m.Duration.ToField)))
-		return nil, false
-	}
-	if from.Correlate != "" && !isAllowed(allowed, from.Correlate) {
-		*rejections = append(*rejections, rejectField(snap, ent.Name, from.Correlate, subject,
-			fmt.Sprintf("measure %s duration correlates %s.%s", m.Name, ent.Name, from.Correlate)))
 		return nil, false
 	}
 	fromEnt, ok := snap.Entity(from.Entity)
@@ -787,51 +759,50 @@ func isAllowed(allowed map[string]FieldView, field string) bool {
 	return ok
 }
 
-// grantsFor enumerates the fields the query consumes and states why each is
-// allowed. Only consumed fields are listed: this is a grant list for one query,
-// not a table dump of the entity.
+// grantsFor enumerates the fields whose values the query OBSERVES and states
+// why each is allowed. Under Model O (D-25: "仅输出才算") a field is observed
+// exactly when its value reaches the result set, so this is the grant list for
+// the query's OUTPUT columns — not a table dump of the entity, and not every
+// field the statement happens to read. A field read only to GATE (a predicate,
+// a join key, an unprojected GROUP BY key) carries no grant because the
+// subject never observes its value; the SQL still names the column, it is
+// simply not an authorization-relevant read.
 func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject string) []FieldGrant {
 	consumed := map[string]bool{}
 	for i := range q.Measures {
 		m := &q.Measures[i]
+		// The measure's own field: aggregated and projected, so its value IS
+		// the output.
 		if m.Field != "" {
 			consumed[m.Field] = true
 		}
-		// `per` is read (an inner GROUP BY key), so it is a consumed field and
-		// belongs on the grant list beside the measure's own field — otherwise
-		// a field the query actually reads would be missing from the auditable
-		// "authorization was applied" record.
-		if m.Per != "" {
-			consumed[m.Per] = true
-		}
-		// A duration measure reads a to_field on THIS entity (the span's end,
-		// an output column) and a correlate it shares with the from entity
-		// (read in the join condition on this entity's side) — both consumed
-		// here, exactly as a require's correlate is. The from entity's
-		// date_field is consumed on the FROM entity, so — like a require
-		// anchor — it is registered here only when that entity is this one.
+		// `per` is NOT registered: it is the inner GROUP BY key of a
+		// per-reference average, read to group but never projected, so no
+		// value of it reaches the result set.
+		// A duration measure's to_field (the span's end, an output column) is
+		// observed on THIS entity. The from entity's date_field is fed through
+		// MIN() into the same `to − from.date` arithmetic, so its value
+		// transforms into the output — it is observed on the FROM entity, so
+		// it is registered here only when that entity is this one. The shared
+		// correlate is a join key only and is not registered.
 		if m.Duration != nil {
 			if m.Duration.ToField != "" {
 				consumed[m.Duration.ToField] = true
-			}
-			if m.Duration.From.Correlate != "" {
-				consumed[m.Duration.From.Correlate] = true
 			}
 			if df := m.Duration.From.DateField; df != "" && !pattern.IsSystemDateField(df) &&
 				m.Duration.From.Entity == ent.Name {
 				consumed[df] = true
 			}
 		}
-		for _, f := range m.Filter {
-			if f.Field != "" {
-				consumed[f.Field] = true
-			}
-		}
+		// A measure's filter fields are NOT registered: they are WHERE
+		// predicates, read only to gate rows, never projected.
 	}
 	for i := range q.Dimensions {
 		// A via dimension's field belongs to the chain's target entity, so it
 		// is consumed on THAT entity's grant list — recording it here would
-		// look for it on the query entity, where it does not exist.
+		// look for it on the query entity, where it does not exist. A plain
+		// dimension's field is the grouping key AND is projected, so its value
+		// is observed.
 		if q.Dimensions[i].Field == "" {
 			continue
 		}
@@ -840,26 +811,10 @@ func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject 
 		}
 		consumed[q.Dimensions[i].Field] = true
 	}
-	if q.DateField != "" {
-		consumed[q.DateField] = true
-	}
-	// A require reads its correlate on the query entity's table (the ON
-	// condition) and its own window anchor on the require entity's table. The
-	// correlate is therefore a consumed field of THIS entity. The anchor is
-	// consumed on the require's entity, so it is only recorded here when that
-	// entity is this one — registering another entity's field name would let a
-	// field of the same name on THIS entity's grant list claim a read that
-	// never happened. A system anchor is not a declared field and is never
-	// registered.
-	for i := range q.Requires {
-		r := &q.Requires[i]
-		if r.Correlate != "" {
-			consumed[r.Correlate] = true
-		}
-		if r.DateField != "" && !pattern.IsSystemDateField(r.DateField) && r.Entity == ent.Name {
-			consumed[r.DateField] = true
-		}
-	}
+	// The query's own window anchor is NOT registered: it bounds the window
+	// predicate and so gates rows, but its value is never projected.
+	// A require's correlate (the EXISTS ON key) and its window anchor are NOT
+	// registered either: both gate the correlated subquery and reach no output.
 
 	out := make([]FieldGrant, 0, len(consumed))
 	// Iterate the entity's declaration order so the grant list is deterministic
