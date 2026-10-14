@@ -190,3 +190,70 @@ queries:
             window: all
           to_field: closed_on
     limit: 1
+
+  # The DISCRIMINATING duration case (R44, closes §60.4-1). duration_decision_days
+  # pins the INNER JOIN keyword, but its shape-only discrimination never reaches
+  # the DATA: with no dimension every unmatched deal is dropped and the outer AVG
+  # skips the NULL span a LEFT JOIN would add, so INNER and LEFT return the SAME
+  # scalar (lead's controlled experiment, PROGRESS §60.3 scenario A/B).
+  #
+  # This query adds the one thing that makes the join's row-dropping OBSERVABLE at
+  # the value layer: a `dimensions` entry (validateMeasureDuration does NOT forbid
+  # dimensions — internal/analytics/validate.go:490-566) on Deal's own `stage`
+  # enum. The seed (gen_results.py) gives one stage — `open` — a deal whose
+  # customer has NO visit, and no visit-bearing `open` deal at all. Under INNER
+  # the whole `open` group is dropped (every row lacks a correlated row); under
+  # LEFT it survives as COALESCE(AVG(NULL),0)=0. The GROUP COUNT is therefore 1
+  # under INNER and 2 under LEFT — the ONE shape PROGRESS §60.3 scenario C found
+  # to be numerically distinguishable. `stage` is a fresh Deal field (declared in
+  # input/business.ir.yaml) so that no already-matched group keeps the group
+  # alive, and no existing query's manifest entry moves.
+  #
+  # Like the two duration queries above it is appended LAST so the negative_patch
+  # cases, which address /queries/<n> by index, do not shift; its id sorts AFTER
+  # sql/customer_stats.<dialect>.sql, which the deleted-query golden test pins.
+  - id: duration_by_stage
+    label: 各阶段决策周期
+    entity: Deal
+    date_field: closed_on
+    window: { period: month }
+    dimensions:
+      - { field: stage }
+    measures:
+      - name: decision_days
+        agg: avg
+        duration:
+          from:
+            entity: Visit
+            correlate: customer
+            date_field: visited_on
+            pick: min
+            window: all
+          to_field: closed_on
+    order: key_asc
+
+  # The positive MEDIAN duration case (R44, closes §60.4-2). §60.4-2 recorded that
+  # the median duration shape had a unit test (TestDurationMedianIsLoweredThrough
+  # TheWholeQueryForm) but NO conformance corpus. It mirrors duration_decision_days
+  # exactly except for agg: median, so the whole-query median form wraps the same
+  # INNER JOIN subquery: `{table}` becomes the deals table AND the join, and the
+  # day diff is the median's ranked column. It stays scalar (median owns the whole
+  # statement and cannot carry a grouping key), so it declares limit: 1 like the
+  # avg scalar above. Its id also sorts after customer_stats.
+  - id: median_decision_days
+    label: 成交决策周期中位数
+    entity: Deal
+    date_field: closed_on
+    window: { period: month }
+    measures:
+      - name: decision_days
+        agg: median
+        duration:
+          from:
+            entity: Visit
+            correlate: customer
+            date_field: visited_on
+            pick: min
+            window: all
+          to_field: closed_on
+    limit: 1

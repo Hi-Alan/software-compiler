@@ -4545,3 +4545,109 @@ compaction 前 lead 的定性是「`T-F6` 反转了本仓一条逐字记载的�
 
 ---
 
+## §62 📌 owner 改向：下一批优先 **S3d 切换本体** + `R44` 派发记录（2026-10-14 00:4x）
+
+### 62.1 owner 本轮的两次输入
+
+1. **下批优先项裁定 = 「S3d 切换本体」**（此前 §61.5 列的价值序①②③④⑤ 全部让位）。
+2. `compare` 的两问**未选**，owner 要求先给出「两者差异」的说明 ⇒ 记为本轮待澄清，⛔ **本轮不派 `T-F7`**。
+
+⚠️ **lead 依裁定做的两项推断（明示，便于 veto）**：
+
+| # | 推断 | 依据 | 若 owner 不同意 |
+|---|---|---|---|
+| A | S3d 的硬门是 `S3d-prebatch.md §6.2-1` 的 **4 项有效 v2 回归**（RB-02/SR-01/SR-02/RC-02）⇒ 「削门」比「审阅门」更能推进 S3d | README 切换规则逐字「S3d **只要求 v1 既有能力等价**」⇒ 修复才是合规路径，接受缺口需 owner 显式豁免 | 撤回 `R44-2`，改为只出「豁免代价表」 |
+| B | `R44-2`（SR-01/SR-02）**不需要新决策**：报告已定性为「**契约声明了、模板没实现**」（`data.projection.yaml:27-33` 声明 `filter/sort/sort_dir`，`list.php.jet:1-13` 只渲染单字段 `search` + 硬编码 `orderByDesc('id')`）⇒ 属**补齐已声明契约**，非新增能力 | `S3d-prebatch.md §6.2-1` 的 🔴 更正段逐字 | 撤回 `R44-2` |
+
+⚠️ **时序约束（写死，防路径漂移）**：S3d 切换本体含「`target.v2.yaml` 落回 `target.yaml`、`templates/*.v2` 改名」⇒ **一旦执行切换，analytics 轨的全部词汇表锚点路径失效**。⇒ `R44-3`（analytics 语料，触及 `templates/laravel.v2/target.v2.yaml` 的消费面）**必须排在 S3d 改名动作之前**。
+
+### 62.2 派发记录（3 批并行，域构成划分，⛔ 无交集）
+
+| 批 | 代号 | 性质 | **唯一可改域** | ⛔ 禁改域 | 停止条件 |
+|---|---|---|---|---|---|
+| `R44-1` | `r44-s3d-gate` | **只读** + 1 报告 | `reports/R44-s3d-gate-dossier.md`（新建） | 全仓其余（⛔ 含 `internal/conformance/targetlayer.go`） | 无需改动代码即达交付 |
+| `R44-2` | `r44-sr-list` | 实现 | `templates/laravel.v2/**`、`internal/render/v2/**`、`internal/lower/**`（仅当取证指向） | `conformance/**`（除 `extensions/targets.x6/**` 的既有条目）、`internal/analytics/**`、`internal/bir/**`、`acceptance` spec 断言本身 | 修复需跨出上述域 ⇒ 只出取证+方案并停下；容器 137 ⇒ 记环境问题并停（⛔ 重试 ≤2 次） |
+| `R44-3` | `r44-analytics-corpus` | 实现 | `conformance/extensions/analytics.x6/**`、`scripts/gen_results.py`、`examples/**`（仅当必须） | `internal/**`、`templates/**`、`conformance/extensions/{actions,presentation,reporting,service,wire}.x6/**` | 产出该语料需改 `internal/analytics` 生产代码 ⇒ 停下报告 |
+
+**三项必做实验的强制要求**（照本仓范式）：
+1. `R44-2`：v1 侧同场景为参照（`baselines/**`）必须**实跑**给出对照，⛔ 不得只引旧报告数字。
+2. `R44-3`：新 golden **塞垃圾必须变红**（还原后 sha256 复原）。
+3. `R44-1`：对 `S3d-prebatch.md` 的**每条前置必须落回仓库事实复核并附复核提交**（§2 纪律 13：二手文档的前置条件有保质期）。
+
+**统一的 agent 纪律包**（随 prompt 下发）：⛔ 不 `git add`/`git commit`/`--amend`（改动留工作区，lead 代提、路径限定）；工具用 Grep 工具或 `/usr/bin/grep`（⛔ 裸 `grep` 是 toybox shim，静默假阴性）；⛔ `head`/`-m` 截断输出不得作否定性结论；行号须 `git show HEAD:<file> | grep -n` 核验并标版本锚点；回归走 `.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh`（`build` 一次 / `test <pkg>` / `conformance <ext>`，日志在 `/tmp/scc-regress/`）；⛔ 不改断言让测试变绿（替换而非删除）。
+
+**开工锚点**：`HEAD = e4fc36c`。工作区在途：`internal/conformance/targetlayer.go`（`M`，**兄弟会话写入，本批三批均不得触碰**）。
+
+---
+
+## §63 ✅ `R44` 三批收口 —— lead 独立复核（2026-10-14 01:0x）。**S3d 的「v1 能力缺口」阻断已消解**；两条语料落地 + 语义突变实证
+
+### 63.1 三批结果一览
+
+| 批 | 交付 | 结论 |
+|---|---|---|
+| `R44-1` `r44-s3d-gate` | `reports/R44-s3d-gate-dossier.md`（372 行，只读） | S3d 的 4 个裁决点**3 项已过期、1 项按设计不阻断** ⇒ **真正的闸门已不是「v1 能力缺口」** |
+| `R44-2` `r44-sr-list` | `reports/R44-sr-list-filtersort.md`（**零代码改动**） | `SR-01`/`SR-02` 在 HEAD **已经通过** ⇒ 任务书定性「模板没实现」**过期** |
+| `R44-3` `r44-analytics-corpus` | `reports/R44-analytics-corpus.md` + **2 条新语料** | `analytics.x6` **117 → 121**；§60.4-1 **形态层判别性达成**；§60.4-2 覆盖达成 |
+
+### 63.2 🔴 本批最大发现：`S3d-prebatch.md §6.2-1` 的「4 项有效 v2 回归」**全部已闭合**
+
+`S3d-prebatch.md`（as-of `2026-10-09`）把那 4 项列为 S3d 的阻断门。本轮**两条独立来源**（`R44-1` 只读溯源 + `R44-2` 实跑）一致指向同一结论，且 lead 用 `git log -1` **逐条复核了提交**：
+
+| 回归 | 修复提交（lead 实测） | 日期 |
+|---|---|---|
+| `SR-01`（search 未生效） | `1edcf9c` `fix(s3b): laravel.v2 list 端点补齐白名单 filter/sort/多字段搜索` | 2026-10-10 |
+| `SR-02`（filter/sort 未生效） | 同上；并由 `8c49c72` 同批附带**收敛 `keywords`→`search`**（提交正文「同批附带 2」逐字，`list.php.jet` 4+/4−） | 2026-10-10 |
+| `RB-02`（403→422） | `b18c741` `fix(rfc-0020): ownership 身份半边归 ring 1，越权访问返回 403（方案 A）` | 2026-10-11 |
+| `RC-02`（`received_cents` NULL） | `92fce5c` `feat(rfc-0021): 声明式累计 effect，RC-02 转绿` | 2026-10-11 |
+
+**lead 自己的一手复核**（⛔ 未采信 agent 自述）：`git show HEAD:templates/laravel.v2/overlays/methods/list.php.jet` = **65 行**，`:11` 读契约键 `search`、`:29` 白名单 filter、`:45` 白名单 sort ⇒ §6.2-1 逐字「**零 filter、零 sort**」**与 HEAD 事实相反**。
+⇒ **该任务书定性属「二手文档前置条件过期」的第 3 例**（前两例：§2 纪律 13 的 `PRES-066/068`、`compare` 平移）。⚠️ **`R44-2` 的容器实跑数字 lead 未复跑**（成本/环境）；改以**仓库内 committed evidence** 为准：`reports/evidence/v2-led-erp-m1.sr-fix.spec-report.json` = M1 **9/10（仅 RB-02 失败）**、`v1-led-erp-m1.spec-report.json` = **9/10（仅 RB-03 失败）** ⇒ **SR-01/SR-02 两轨皆 pass**（`sr-fix` 证据 `2026-10-11T02:18:49Z` 早于提交 `03:35:50Z` ⇒ 系修复后未提交时的实测）。
+
+### 63.3 `R44-2` 的裁定：**接受**（零改动是对的）
+
+- 任务书让我修 SR-01/SR-02 —— **实测无需修**。`R44-2` 的**反向实验**（在 `/tmp` 的模板副本内把 `list.php.jet` 回退到 `1edcf9c^`）给出 M1 **10/10 → 8/10（SR-01/SR-02 复红）→ 10/10** ⇒ 现有实现的**判别力成立**，`load-bearing` 事实被证明。
+- ⛔ **`R44-2` 未擅改任何断言**、未碰 `acceptance` spec（这是本项目最忌讳的）。`git status --porcelain -- templates/laravel.v2 internal/render/v2 internal/lower` = **空**（lead 实测）。
+- ⚠️ 一处**表述瑕疵**（不影响结论）：把 `8c49c72` 的短主题当作该收敛的证据。lead 复读提交**正文**后确认「同批附带 2」逐字记载了 `keywords`/`search` 收敛 ⇒ 该归属**实质成立**，仅短主题有误导性。
+
+### 63.4 🔴 `R44-3` 的**域例外**裁定：**接受**（附三条理由 + 一条未闭合）
+
+`R44-3` **超出任务书字面可改域**，改了 `internal/conformance/**` 4 处。lead 逐项复核后**接受**：
+
+| # | 理由（lead 实测） |
+|---|---|
+| 1 | **任务书路径是我写错的**：`scripts/gen_results.py` **不存在**（`ls` 实测）；值层生成器实际在 `internal/conformance/testdata/agui-e2e/gen_results.py`。⇒ 域例外源于 lead 的任务书缺陷，非 agent 越权 |
+| 2 | **§60.4-1 在定义上不可交付**：它要求的「某分组所有行都缺相关行」这一**数据**只存在于 `agui-e2e` 的 seed ⇒ 不碰该 seed 就无法交付。agent 未借此扩大实现范围 |
+| 3 | **计数钉 `9 → 11` 是等值更新**（+2 条 query），与 `T-F3` 先例（`!= 8` → `!= 9`）同族；⛔ 非「改断言让测试变绿」 |
+
+⚠️ **未闭合项（须写入登记，⛔ 不得视作已解决）**：**§60.4-3「值层验证靠手工脚本」未被本批关闭**。本轮我在 lead 侧自建 sqlite3 复现了值层（见 63.5），但那是**手工**动作 ⇒ **值层仍不在自动闸门内**。「判别性达成」目前依赖**两条证据合用**（golden 文本突变 **+** 值层直跑），任一单独不足以支撑。
+
+### 63.5 lead 的独立验收（⛔ 未采信 agent 自述；全部本机实测）
+
+| 复核项 | 我的实测 | 判定 |
+|---|---|---|
+| `analytics.x6`（单跑 `--extension`、`--level all`、测于 `e4fc36c`+工作区） | **121**（`117 → 121`，`+4` = 2 query × 2 dialect） | ✅ |
+| 其余扩展 + 裸跑（同口径） | `presentation` **77** · `wire` **51** · `reporting` **79** · `service` **67** · 裸跑 **50** | ✅ 逐数不变 |
+| `go test`（`.workbuddy/skills/scc-lowcost-regress/scripts/regress.sh test`） | `./internal/conformance` **PASS** · `./internal/analytics` **PASS** | ✅ |
+| 🔴 **lead 自设计的语义突变**（**与 agent 的 `INNER→LEFT` 不同变量**：`MIN(visited_on)` → **`MAX(visited_on)`**，SQL 仍合法） | `EXIT=1`，`CONF-001` 精确指 `sql/duration_by_stage.sqlite.sql:7`（golden MAX / generated MIN）；还原后 sha256 `aef1d8b5…` 复原、复绿 | ✅ golden 钉住 **MIN 语义** |
+| 🔴 **lead 自建 sqlite3 复现值层**（不依赖 agent 的脚本） | 同一 seed 直跑两版：**INNER = 1 组** `won 18.3333…`；**LEFT = 2 组** `open 0` + `won 18.3333…` | ✅ **§60.3 场景 C 首次落地成语料**（判别面确在**形态**：分组数 1 vs 2） |
+| `median` 语料的值 | `median_decision_days` = **15.0**；span 集合 `{15,9,31}` 排序取中 = 15（我手算一致） | ✅ |
+| `internal/conformance/targetlayer.go` | `git diff` 仅 `isSIGKILL` / OOM 归因提示（**兄弟会话**），本批三批**均未触碰** | ✅ |
+| `internal/conformance/agui_e2e_test.go` | 仅 `!= 9` → `!= 11` 一处，**无删除/无放宽/无 `t.Skip`** | ✅ |
+
+### 63.6 两条更正的路径事实（lead 的 prompt 有误，agent 纠正正确）
+
+| 我 prompt 里写的 | 实际 | 性质 |
+|---|---|---|
+| `internal/analytics/analytics_artifacts.go` | `internal/conformance/analytics_artifacts.go` | ⚠️ lead 笔误；`artifactTargetName = "laravel"` 是 **ID 非目录名** |
+| 「删 `internal/lower` 的 v1 部分」 | `internal/lower` 是 **v2 包**；v1 lowering 在 `internal/pass/lower.go` | 🔴 lead 定性错；R44-1 已更正 |
+
+### 63.7 残留与下一步
+
+- **残留（⛔ 本批未动）**：`internal/conformance/targetlayer.go`（兄弟会话在途）、`.workbuddy/skills/scc-lowcost-regress.zip`（skill 安装残留候选）。
+- **`D-25` 待复核项**（§59.6 操作化未经 owner 单独确认）仍挂着。
+- **下一步（按 owner 本轮裁定的优先项）**：**S3d 切换本体**。⚠️ 但 `R44-1` 自述的存疑项必须先处置，**头号风险**：`internal/presentation` / `internal/projection` 对 v1 `internal/tir` 的**依赖是否为 v1 专属**（未验证）—— 若为是，删 v1 会波及 S3c 已交付能力。另：`R44-1` 的「42 处违例中 ≈26 条仍需修」是**算术推论**，⛔ 未逐条打标。
+- **`T-F7`（`compare`）**：owner 要求先给两选项差异说明，**本轮未派**（见 §62.1-2）。
+
+---
+

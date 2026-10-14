@@ -29,3 +29,9 @@
 {"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"avg","label":"decision_days","name":"decision_days","role":"measure"}],"label":"成交决策周期","queryId":"duration_decision_days"}}
 {"type":"CUSTOM","name":"analytics.row","value":{"cells":{"decision_days":18.333333333333332},"index":0,"queryId":"duration_decision_days"}}
 {"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"duration_decision_days"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"label":"stage","name":"stage","role":"dim"},{"agg":"avg","label":"decision_days","name":"decision_days","role":"measure"}],"label":"各阶段决策周期","queryId":"duration_by_stage"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"decision_days":18.333333333333332,"stage":"won"},"index":0,"queryId":"duration_by_stage"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"duration_by_stage"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"median","label":"decision_days","name":"decision_days","role":"measure"}],"label":"成交决策周期中位数","queryId":"median_decision_days"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"decision_days":15},"index":0,"queryId":"median_decision_days"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"median_decision_days"}}

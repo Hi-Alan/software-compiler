@@ -86,6 +86,16 @@
       "field": "closed_on",
       "type": "date",
       "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "stage",
+      "type": "enum",
+      "enum": [
+        "open",
+        "won"
+      ],
+      "basis": "unrestricted"
     }
   ],
   "spec_vocabulary": {

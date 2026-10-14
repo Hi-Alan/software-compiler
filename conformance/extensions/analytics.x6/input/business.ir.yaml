@@ -67,9 +67,20 @@ entities:
   # sc-mini's authoritative exemplar (examples/agent-analytics/analysis.yaml
   # avg_decision_days_this_month: Deal ← Visit). The reciprocal Customer.deals
   # above is the pair KERN-011 requires.
+  #
+  # `stage` is the R44 addition that makes the join's row-dropping observable at
+  # the VALUE layer, not only in the SQL text: a dimension on a field of the
+  # query entity's own gives the grouped duration query a group whose every row
+  # can lack a correlated row. The seed (gen_results.py) puts one `open` deal on
+  # a customer with NO visit and its three `won` deals on visit-bearing
+  # customers, so the `open` group survives a LEFT JOIN (as COALESCE(AVG(NULL),0)
+  # = 0) but is dropped whole by the INNER JOIN. `stage` is declared on Deal
+  # rather than reusing Customer.level so that no existing query's manifest entry
+  # moves — only catalog.json gains the field.
   - name: Deal
     label: 商机
     fields:
       - { name: customer, type: reference, target: Customer, required: true, label: 成交客户 }
       - { name: closed_on, type: date, label: 成交日期 }
+      - { name: stage, type: enum, values: [open, won], label: 阶段 }
     patterns: [crud]

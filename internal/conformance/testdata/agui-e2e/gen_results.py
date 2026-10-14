@@ -29,7 +29,8 @@ CREATE TABLE visits (
 CREATE TABLE deals (
   id INTEGER PRIMARY KEY,
   customer_id INTEGER,
-  closed_on TEXT
+  closed_on TEXT,
+  stage TEXT
 );
 """
 
@@ -37,6 +38,11 @@ SEED_CUSTOMERS = [
     (1, "Acme", "vip", "web"),
     (2, "Borealis", "normal", "store"),
     (3, "Cinder", "vip", "web"),
+    # Customer 4 has NO visit. Its one `open` deal is the row the R44
+    # discriminating corpus (duration_by_stage) needs: every row of the `open`
+    # stage lacks a correlated MIN(date) row, so the INNER JOIN drops the group
+    # whole while a LEFT JOIN keeps it as COALESCE(AVG(NULL),0)=0.
+    (4, "Delta", "normal", "web"),
 ]
 
 # (id, customer_id, status, kind, amount, is_priority, created_at, visited_on).
@@ -54,17 +60,21 @@ SEED_VISITS = [
 
 WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
 
-# (id, customer_id, closed_on). The duration query (duration_decision_days,
-# T-F3) reads these: its span is the customer's EARLIEST visit (the INNER JOIN's
-# MIN(visited_on)) to the deal's close. Each deal below belongs to a customer
-# that HAS a visit, so every deal matches — the INNER JOIN's row-dropping is a
-# property of its shape (a query entity that could lack a correlated row), not
-# of this seed. Spans: c1 2026-01-05→2026-01-20 = 15, c2 2026-01-07→2026-01-16
-# = 9, c3 2025-12-31→2026-01-31 = 31; AVG = 55/3.
+# (id, customer_id, closed_on, stage). The duration queries (duration_decision_days
+# / median_decision_days, T-F3/R44) read these: a span is the customer's EARLIEST
+# visit (the INNER JOIN's MIN(visited_on)) to the deal's close. The three `won`
+# deals belong to customers that HAVE visits, so every `won` deal matches and the
+# INNER JOIN's row-dropping is invisible at the value layer for them. The `open`
+# deal (id 4) belongs to customer 4, which has NO visit: it is the one row whose
+# group (`open`, in duration_by_stage) the INNER JOIN drops whole — the R44
+# discriminating corpus. Spans: c1 2026-01-05→2026-01-20 = 15, c2 2026-01-07→
+# 2026-01-16 = 9, c3 2025-12-31→2026-01-31 = 31; AVG over the matched = 55/3, and
+# duration_by_stage's `won` group is that same 55/3 under INNER; median = 15.
 SEED_DEALS = [
-    (1, 1, "2026-01-20"),
-    (2, 2, "2026-01-16"),
-    (3, 3, "2026-01-31"),
+    (1, 1, "2026-01-20", "won"),
+    (2, 2, "2026-01-16", "won"),
+    (3, 3, "2026-01-31", "won"),
+    (4, 4, "2026-01-15", "open"),
 ]
 
 
@@ -72,7 +82,7 @@ def build_db(conn):
     conn.executescript(SCHEMA)
     conn.executemany("INSERT INTO customers VALUES (?,?,?,?)", SEED_CUSTOMERS)
     conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
-    conn.executemany("INSERT INTO deals VALUES (?,?,?)", SEED_DEALS)
+    conn.executemany("INSERT INTO deals VALUES (?,?,?,?)", SEED_DEALS)
     conn.commit()
 
 

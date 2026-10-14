@@ -5,9 +5,20 @@
       "customers": 3
     }
   ],
+  "duration_by_stage": [
+    {
+      "decision_days": 18.333333333333332,
+      "stage": "won"
+    }
+  ],
   "duration_decision_days": [
     {
       "decision_days": 18.333333333333332
+    }
+  ],
+  "median_decision_days": [
+    {
+      "decision_days": 15.0
     }
   ],
   "per_avg_amount": [
