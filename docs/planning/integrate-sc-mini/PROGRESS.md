@@ -4971,3 +4971,47 @@ B = `ps:emphasis`（`tir2.PageCol.Emphasis`，新字段）· C = `ps:blocks`（`
 
 ---
 
+## §70 ✅ 第 50–51 轮（`R50`/`R51`）收口 —— S3d 前置**切片 A** 落地
+
+**开工锚点** `HEAD = a512940` → **收工** `5f72249`（一次路径限定提交，21 files）。
+⚠️ 全程排除兄弟会话在途的 `internal/conformance/targetlayer.go`（收工时仍 `M`）。
+
+### 70.1 交付内容
+- 新增 `internal/presentation/spec_v2.go` `ProjectV2`：v2 侧前端投影入口，接通 **`ps:label`**（list 列 Label 覆写）+ **`ps:form-order`**（form 字段重排）；compose 列**显式跳过**（tir2 无载体，强塞会 trip `wire.listRowFields`）。本切片**零新增 tir2 字段、零模板影响**。
+- 接线：`compile.go` 的 `runV2` 内、`lower.Lower` 之后、`wire.Wire` 之前。
+- 门禁收缩（⛔ 无删除/无放宽）：`v2_ir_test.go` 前端名单 / `v2_conformance_golden_test.go:179 psPending` / `lower.go` pending 各去掉两条 ⇒ **v2 侧 `ps:*` 7 → 5**。
+- `presentation_x6_ps_independence_test.go` 的 PS-blind 断言**反转**为「必须随 PS 变化」，DP 断言**拆为更精确两条**（L2 `entities` 必须相同 / L4 `wire` 必须不同）。
+- golden 12 个（10 frontend + 1 x6 `data.projection` + 1 lower/ps-narrow）**逐条归因**。
+
+### 70.2 lead 独立复核（⛔ 未采信自述）
+| 复核项 | 结果 |
+|---|---|
+| 4 包 `regress.sh test` | ✅ 我亲跑 PASS |
+| `presentation.x6` / `analytics.x6` | ✅ **77 / 133**，与改前一致（我读日志原文，⛔ 非转述） |
+| `ps-narrow` 输入夹具 | ✅ 改动**纯注释**（未改夹具语义） |
+| x6 `data.projection.yaml` | ✅ 仅 `input_fields` **顺序**交换，字段集合不变 |
+| 新断言性质 | ✅ **正向钉住**（backend 字节不变 + DP L2 DeepEqual + DP L4 必不同），⛔ 非放宽 |
+| E1 测试内容 | ✅ 断言**具体码 + 消息**（`PRES-002` + `references unknown field "ghost"`），⛔ 非「不崩」 |
+
+### 70.3 排序裁决（lead 确认 agent 的选择）
+「`ProjectV2` 在 `wire.Wire` **之前**」成立：DP 的 `wire.views[].input_fields` 由前端表单页 Fields 构建（`wire.go:286-288`），而表单序现已由 PS 治理 ⇒ 让 DP 描述「编译器实际发射的前端」比保留 BIR 序更自洽。备选（置于 `wire.Wire` 之后）会造成前端字段序与 wire 声明不一致，确实更差。
+
+### 70.4 🔴 lead 拦下的新增「不报错的错误」，已由 `R51` 封口
+- **缺陷**：`projectFormV2` 对未知字段名 `byName[name]` 取**零值** ⇒ 把**空名 `PageField`** 静默塞进 `page.Fields`；而 `PRES-002` 的引用校验在 `spec.go:374-400`，**位于 v1 `Project` 内部**，v2 的 R18 门禁只跑 `validateStructure`（PS 自身结构），**不含**跨 BIR 引用校验。**R50 之前 v2 完全忽略 PS ⇒ 该路径不可达，是本切片首次让它可达。**
+- **修法**：`ProjectV2` 改**返回 `[]diagnostic.Diagnostic`**，复用**族码 `PRES-002`**（⛔ 不开新号位；消息**逐字对齐** `spec.go:387`）并 **skip** 该名；`compile.go` 接线处镜像 R18 门禁 `HasErrors` ⇒ **build 失败**（依据 owner R18 裁决原话「CLI 默认管线不得编译一份已判非法的 PS」）。
+- **lead 独立承重证明（自设计语义突变，⛔ 未沿用 agent 口径）**：把新检查改成**恒假但可编译**（`if !ok && false`）⇒ `TestV2PSUnknownFormFieldFailsClosed` **红**，症状＝修复前原貌 `got success (diagnostics: [])` ⇒ **修法承重**；还原后 `spec_v2.go` sha256 复原。
+  ⚠️ 过程留痕：首次突变用 `if false` 造成**编译失败**（`ok` 未使用）——按 MEMORY §2 #15，**构建失败路径不构成承重证明**，故重做为语义突变。
+
+### 70.5 残留登记（⛔ 不得视作已解决）
+| # | 缺口 | 状态 |
+|---|---|---|
+| 1 | 🔴 **校验基准可能严于 v1**：v2 的引用校验以 **`page.Fields`** 为基准，v1 以 **实体字段集**（`spec.go:377 known[view.Entity]`）为基准。若 PS 合法引用一个**该页不含但实体有**的字段，v2 现报 PRES-002（v1 会通过，并在 `projectForm` 里伪造零值）。⛔ 需域/owner 裁「哪个基准为准」；倾向 fail-closed（宁可响亮报错也不伪造），但须登记 | 🆕 |
+| 2 | `ps:*` 剩余的 `compose/emphasis/blocks` 未接通；`interaction/overlay` 为**预存 v2 缺口** | 后续切片 |
+| 3 | 🔴 **`ps:form-order` 经 `wire.Wire` 传导到 DP 的 `input_fields` 顺序**（仅顺序，集合不变）⇒ 新不变量；已由 x6 断言钉住，须让 DP 消费方知情 | 🆕 |
+| 4 | `D-26` 副作用：`generated`/`compare_of` 属**成文契约但当前无消费者** | 沿用 §69.2 |
+
+### 70.6 下一步
+切片 **B = `ps:emphasis`**（需在 `tir2.PageCol` 新增 `Emphasis`）→ **C = `ps:blocks`**（`Page.Blocks` + 新 `PageBlock` + 两个 v2 `form.vue.jet` 新增 Blocks 段）→ **D = `ps:compose`**（⚠️ 唯一触 `wire.go`，风险最高）。⛔ **逐批串行**（不得并行改 `tir2`）。全部完成后 `ps:*` 仅剩 2 条预存缺口 ⇒ 方可执行 v1 的 D1–D4 删除（A→B→C 分批）。
+
+---
+
