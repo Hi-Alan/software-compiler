@@ -99,9 +99,9 @@
 | 10 | ✅ **已裁并闭合**（`3e4a046`）：`ps:blocks` 的**视图模型轴**已上门控（`TestRenderFrontendBlocksRenderPanel`）。原缺口 = lead 自设计突变（`context_frontend.go:780` 的 `if len(p.Blocks) > 0` → `if false && …`）下 20 包全绿而产物丢失全部 blocks 面板 | 已闭合 | — | §73.3 / §74.2 |
 | 11 | ✅ **已裁「补」且已闭合**（`R54` `e17cf7b`）：新增 `TestRenderRealTemplateBlocksPanel` / `TestRenderRealTemplateComposeColumnCell`，**渲染穿过真实 `templates/vue.v2` / `vue-cap.v2`** 并断言真实模板产物（`ps:blocks`→`<t-collapse-panel header="基本信息">`；`ps:compose`→`=> h('span', …)`）。lead 独立复核（**换口径**突变）确认「真模板突变 ⇒ 仅新 gate 红、全仓仅 `internal/render/v2` FAIL」+ 四模板 sha256 还原 + 20 包绿。⚠️ **边界**：仅 blocks/compose 两分支；真模板其余分支（stats/breakdowns/derive/地址列 `cell:`）**仍无门控** | 已闭合 | — | §75.3 · §76 |
 | 12 | 🆕 ⚠️ **`GAP-011` 只关了一半**：已关「孤儿 golden 被比较」；**仍 open** = `x6.frontend_projection` 是否从 v1 `compile.LowerOnly` 迁到 v2 frontend golden（`runner.go:738-754` 的语义取舍） | 遗留口径声明 | 低 | §74.8 |
-| 13 | ✅ **已裁（2026-10-14）⇒ 转执行路线**：owner 裁 —— **不放行现在删**；**v1 冻结**（⛔ 不再投入完善/修改）；**等「可以放心删除」的条件逐项闭合后再删**。⇒ 本项由「放行裁决」转为「闭合拦路石」。拦路石：`r57-neg-v2-probe` 的实验结论（10 负例在 v2 下是否仍变红 ⇒ 决定 **11 个钉在 v1 的断言点**能否安全切换）· **#15 GAP-014 的 6 条** · GAP-008 · `targets.x6` 今日实跑 · `render/pipeline`+`templates` 未逐条比对 · `baselines/` 零消费者。⛔ 闭合前不动删除；删除清单以 `R55 §B-1` 为准（**8 文件版**） | 已裁（转执行） | **高** | §79 · §78.4 · §77.1 |
+| 13 | ✅ **已裁（2026-10-14）⇒ 转执行路线**：owner 裁 —— **不放行现在删**；**v1 冻结**（⛔ 不再投入完善/修改）；**等「可以放心删除」的条件逐项闭合后再删**。**`R57` 已把拦路石量化**（判据总表见 **§80.4**）：**v1 侧删除结构已就绪**（R55 探针证），拦路石在「**v2 侧要补的 4 项**」＝ GAP-014 的 6 条（**5 可补 / 1 卡 GAP-012**）· GAP-013 的 10 条（**7 可原样切 v2，3 需处置**）· GAP-011 的 golden 取舍（**实验证可切且承重**）· GAP-008 gin T2 ⇒ **合计 3 项 owner 裁决 + 3 项可派发工程量**，另缺 `targets.x6` 今日实跑证据。⛔ 闭合前不动删除；删除清单以 `R55 §B-1` **8 文件版**为准 + `internal/pass/naming.go` 的 4 个孤儿符号 | 已裁（转执行） | **高** | §80.4 · §79 · §77.1 |
 | 14 | 🆕 **B 批两处引用点取舍**：① `internal/conformance/{negativepatch.go,traceability_test.go}`（v1 夹具）**随 v1 删** 还是 **迁移为 v2 断言**（R48 §5.1 的「迁移后语义等价」**未验证**）；② `runner.go:757/912` 的 `compile.LowerOnly` 调用重指向或移除 —— ⚠️ **与 `GAP-011`（#12）的 `x6.frontend_projection` 取舍是同一问题**。`R56` 补充：① 10 个 `x6.negative.*` 删 v1 后**变红**（正确信号，⛔ 不得改写成「断言 v2 不报错」）；② `runner.go:757` 留 v1 **不是载体缺口**（载体已由切片 A–D 闭合，§78.3），只是 **golden 取舍未决** | 跨域决策 | 中 | §77.1 §B-2 · §78.2 |
-| 15 | 🆕 🔴 **`GAP-014` 的 6 条 `generated_target` 处置**（`conformance/extensions/presentation.x6/manifest.yaml:25/33/39/43/49/56`，均 `type: generated_target` + `status: pass`）：`R56` 实测**具名断言消费者从未存在**（`testTypeGeneratedTarget` 仅 `internal/conformance/negativepatch.go:25` **定义**、全仓**零使用**；6 个 id 中 **5 个在 `*.go` 里零命中**）⇒ **「账面全绿而闸门从未建过」**；且 `manifest.yaml:20-23` 注释逐字声称「the runner asserts them against goldens it compiles itself」= **stale，制造「已被断言」的假象**（须一并修）。请裁：① 补具名断言（哪几条？）② 降级 `status` ③ 显式 `excluded:`（⚠️ **须先让 `extensionManifest` 真正解析该键**，否则重演 GAP-013 的「只给人看的登记」）④ 保留现状仅修注释 | 语义决策 | **高** | §78.3 · `gap.md:870-918` |
+| 15 | 🔴 **`GAP-014` 的 6 条 `generated_target` 处置**（`conformance/extensions/presentation.x6/manifest.yaml:25/33/39/43/49/56`，均 `type: generated_target` + `status: pass`）：`R56` 实测**具名断言消费者从未存在**（`testTypeGeneratedTarget` 仅 `internal/conformance/negativepatch.go:25` 定义、全仓零使用；6 个 id 中 5 个在 `*.go` 零命中）⇒ **「账面全绿而闸门从未建过」**；`manifest.yaml:20-23` 注释声称「the runner asserts them against goldens it compiles itself」= **stale**（须一并修）。**`R57` 已量化四方案**：**① 补具名断言 = 5 条可补**（`compose_column`/`emphasis`/`form_order`/`form_groups`/`backend_crop`，对应语义**已在 v2 golden 内**，无新载体）；**`data_projection.derived` 不可直接补**（golden 是分叉的基线形状 ⇒ 硬指向会把「从未建过」升级为「**建错语义**」，比现状更坏；须先解 GAP-012）；**② 降级 `status` = 零影响**（`manifestTest.Status`（`negativepatch.go:45`）**全仓无读取点**）；**③ `excluded:` = 死 YAML**（无效）；**④ 只修注释**不闭合缺口。⚠️ 补 `recordPass` 会**移动 conformance 计数**（`runner.go:176-179` 记的「下游读成回归」忌讳）⇒ 请裁取舍 | 语义决策 | **高** | §80.2 · §78.3 · `gap.md:870-918` |
 
 ### 3.1 🔴 已登记但**不阻塞**的缺口（引用时须连带声明，⛔ 不得视作已解决）
 
@@ -1041,6 +1041,65 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 1. 两批回来后 lead **独立复核**（换口径，⛔ 不采信自述）⇒ 收口到 `§80`。
 2. 按 `R57-delete-readiness` 的判据清单把拦路石**逐项标 `已闭合 / 可派发 / 卡 owner`**，再向 owner 请示。
 3. 仍待 owner 明示：① `crm-gin` T2 空洞（`gap.md:552`）② **GAP-014 的 6 条处置（§3 #15）** ③ `ps:interaction`/`ps:overlay` 是否纳入前置 ④ `baselines/` 是否随删。
+
+---
+
+## §80 ✅ 第 57 轮（`R57`）收口 —— 探针实验 + 判据清单（2026-10-14）
+
+### 80.1 批 A `r57-neg-v2-probe`（探针实验）⇒ `7df64b8`（`reports/R57-neg-v2-probe.md`）
+
+**实验 A（关键）**：10 个 `x6.negative.*` 改指 v2 入口（`compile.Run` + `PipelineV2`，因 `runV2` 是私有且无 `LowerOnly` 的 v2 版）后逐例实跑（探针测试 + runner 两级）：
+
+| 结果 | 例数 | 例 |
+|---|---|---|
+| ✅ **仍产生期望码** | **7** | `unknown-field`/`duplicate-view`/`wrong-bir-field`/`invalid-emphasis`/`format-parts-mismatch`/`duplicate-group-field`/`groups-fields-mismatch` |
+| ❌ **v2 静默（零诊断、exit 0、发布输出）** | **2** | `wrong-app`（`PRES-003` 无 v2 生产者）· `wrong-entity`（`ProjectV2` 遍历 `frontend.Pages`，**无 page 的实体从不被访问**） |
+| ⚠️ **红但码不同** | **1** | `restricted-field`：v2 报 **`PRES-002`**（`spec_v2.go:183` 表单字段校验）而非期望的 `PRES-PROJ-001`（唯一生产者在 v1 `projection/projection.go:220`） |
+
+- ⛔ **直接把 `runner.go:912` 换成 v2 入口 NOT GREEN**（3 例失败）⇒ **不存在「只改指向」就闭合 GAP-013 的改动**。
+- 🔴 **推翻一个旧前提**：`runner.go:852-855` 的注释仍写「v2 静默是因为 **`runV2` never opens presentation.yaml**」—— **今日不成立**。`compile.go:303` 的 `presentation.LoadFromDir` 在 `runV2` 内运行，`:307-310` 令 PS 诊断**构建致命**，`:355` 的 `ProjectV2` 还做页面字段交叉校验。**这正是 7/10 恢复变红的原因**（同族：`gap.md` GAP-011 的「v2 管线根本不读 `presentation.yaml`」亦已过期）。
+
+**实验 B**：`x6.frontend_projection`（`runner.go:757`）切 v2 golden **可行且承重** —— 最小 diff = `:757-763` 换成 `backendSample.compare("frontend.ir.v2.yaml")`（复用 `:729` 已算好的 v2 样本）⇒ `presentation.x6` 整套 **PASS**；**承重证明**：env 门控禁用 `compile.go:355` 的 `ProjectV2` ⇒ 该断言**变红**（`v2 golden drifted for frontend.ir.v2.yaml`），撤除突变回绿（双向可复现，隔离性已核）。
+
+### 80.2 批 B `r57-delete-readiness`（只读取证）⇒ `ed32be2`（`reports/R57-delete-readiness.md`）
+
+- **Q1 三项判定审计（13 项，独立回源码核 `recordPass`/`recordSkip` 调用点）**：**② 为「无」的 4 处** = **B**（S3-0 行为矩阵 = 人审文档，无 Go 载体）· **C**（acceptance 用脚本退出码，不在 Go `recordPass` 计数内）· **D**（`crm-gin` T2，`scenarios:false` ⇒ 整块不进入）· **G**（6 条 `generated_target`）。其中 **D 与 G 是「数字上满足 skipped=0 但断言根本不存在」**（同型「绿而空」）；**删 v1 后变红** 2 项（E4 `x6.frontend_projection` · F 10 条 `x6.negative.*`）；**③ 存疑** 2 项（E4 断言的是 **v1 产物** · E5 断言的是 **v2 基线**而非 v1 PS 授予并集）。
+- **Q2 GAP-014 四方案代价**：**① 补具名断言 —— 5 条可补**（`compose_column`/`emphasis`/`form_order`/`form_groups`/`backend_crop`，对应语义**已在 v2 golden 内**，无新载体）；**`data_projection.derived` 不可直接补**（golden 是分叉的基线形状 ⇒ 硬指向会把「闸门从未建过」升级为「闸门建错语义」，**比现状更坏**）。⚠️ 补 `recordPass` 会**移动 conformance 计数**，须权衡 `runner.go:176-179` 记的「下游读成回归」忌讳。**② 降级 `status` = 零影响**（`manifestTest.Status`（`negativepatch.go:45`）**全仓无读取点**）。**③ `excluded:` = 死 YAML**。**④ 只修注释**不闭合缺口。
+- **Q4 孤儿复核**：**整文件孤儿 0**；**孤儿符号 4 个**（全在 `internal/pass/naming.go`，均为转发 `internal/naming` 的薄壳）：`ToSnake`（消费者仅 `documentflow_lower.go:255/275`，**v1**）· `ResourcePath`（消费者仅 `pass/lower.go:254` + `render/pipeline/crud_frontend.go:207`，**均 v1**）⇒ **删 v1 后变死**；`Pluralize` · `Ensure` ⇒ **今日已零消费**。
+
+### 80.3 lead 独立复核（⛔ 未采信自述）
+
+| 复核项 | 结果 |
+|---|---|
+| 提交卫生 | ✅ `7df64b8`（仅报告 201 行）· `ed32be2`（仅报告）；`targetlayer.go` 仍 `M` **未被触碰** |
+| `wrong-app` 静默归因 | ✅ `spec.go:346` 确为 `PRES-003` **唯一生产者**，且落在 v1 `Project` 内 |
+| `wrong-entity` 静默归因 | ✅ `spec_v2.go:72-83`：`for i := range frontend.Pages` + `findView` 返回 `nil` 即 `continue` ⇒ **无 page 的实体从不被访问** |
+| `restricted-field` 改码 | ✅ `PRES-PROJ-001` 生产者仅 `internal/projection/projection.go:220`（v1 `Derive` 路径；`psdriven.go:135` 注释自述「reported by Derive」）；`spec_v2.go:181-191` 报的确是 `PRES-002` |
+| `runV2` 内 PS 接线 | ✅ `compile.go:303` `LoadFromDir` + `:308-310` 致命门 + `:355` `ProjectV2` |
+| `naming.go` 4 孤儿符号 | ✅ **两种手段一致**（`grep -rn '\b<sym>('` + `pass/naming.go` 逐函数核）；转发壳性质确认 |
+| `Status` 无消费者 | ✅ `.Status` 命中全在 `scenario.go`/`targetruntime.go` 的 **HTTP status**（不同结构体）；`yaml:"status"` 仅 `negativepatch.go:45` 一处 |
+
+### 80.4 📋 「可以放心删除 v1」判据总表（**本轮主交付**）
+
+**结论：v1 侧删除本身结构已就绪（R55 探针 `go build` 已证）⇒ 拦路石不在「删得掉」，而在「删完之后哪些语义无闸门且不变红」**。
+
+| 类 | 项 | 今日状态 | 谁能闭合 |
+|---|---|---|---|
+| **A. v2 侧要补（真拦路石，4 项）** | **GAP-014 的 6 条 `generated_target`** | 5 条可补（golden 已含语义）；`data_projection.derived` 卡 GAP-012 | **5 条 = 可派发** · **1 条 = 卡 owner** |
+| | **GAP-013 的 10 条负例** | **7 条可原样切 v2**；2 条需 v2 补生产者（`PRES-003` app 名比较 / 未知实体校验）；1 条需 v2 补 `PRES-PROJ-001`（或接受改码 `PRES-002`） | **可派发**（v2 侧补 3 个生产者）· 或 **卡 owner**（若选「显式排除」） |
+| | **GAP-011 `x6.frontend_projection`** | **实验证可切 v2 golden 且承重** | **卡 owner**（切 vs 保留 v1；代价 = 失去 v1 golden 的 `source:` 追溯轴断言，该轴 v2 无等价物、**未量化**） |
+| | **GAP-008 `crm-gin` T2 空洞** | `scenarios:false` ⇒ 整块不执行、不记录 | **卡 owner**（是否接受为已登记；`gap.md:552` 记「不阻断」） |
+| **B. 可派发工程量（不卡 owner）** | 5 条具名断言（GAP-014 方案①）· v2 侧补 3 个诊断生产者 · **2 处 stale 注释**（`runner.go:852-855` 的「v2 never opens presentation.yaml」**已被 `R57` 实测推翻** · `manifest.yaml:20-23` 的「runner asserts them against goldens it compiles itself」）· `internal/pass/naming.go` 的 **4 个孤儿符号**（删 v1 时一并清） | — | 可派发 |
+| **C. 两边都欠（⛔ 不构成拦路石）** | `ps:interaction` / `ps:overlay` | `internal/lower/lower.go:259-260` 注释逐字「the pre-existing registration, kept」⇒ **v1 亦未落地** | 不阻塞 |
+| **D. 仍缺今日实跑证据** | `targets.x6` / acceptance（~1h18m，需容器）· S3-0 行为矩阵 | 「无今日证据」（`R55` §Q1 #3/#5） | 可派发（耗时） |
+
+### 80.5 下一步（请示 owner）
+
+**删除时点 = 3 项 owner 裁决 + 3 项可派发工程量闭合之后**：
+1. **owner 裁 3 项**：① `GAP-011` 的 `x6.frontend_projection` 切 v2 golden（实验已证可行且承重）vs 保留 v1；② `GAP-013` 的 3 例处置（**v2 补生产者** vs **显式排除** —— ⚠️ 后者须用**真正生效**的机制，`excluded:` 已证是死 YAML）；③ `GAP-008` `crm-gin` T2 是否接受为已登记 + `GAP-014` 的 `data_projection.derived` 语义（与 GAP-012 同源）。
+2. **可派发 2 批**（⛔ 均不碰 v1，合规于 v1 冻结）：① 补 5 条具名断言 + 2 处 stale 注释；② v2 侧补 3 个诊断生产者（`PRES-003` app 名比较 / 未知实体校验 / `PRES-PROJ-001`）—— 若 owner 选「补」。
+3. **可选**：补跑 `targets.x6` 今日证据。
+4. 上述闭合后 ⇒ 执行 B 批（删 v1，清单以 `R55 §B-1` **8 文件版**为准；⚠️ `internal/pass/naming.go` 的 4 个孤儿符号须一并处置）。
 
 ---
 
