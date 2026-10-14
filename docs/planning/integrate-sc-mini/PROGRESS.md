@@ -3907,3 +3907,45 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 |---|---|---|
 | `O2` | `reporting.x6` 时态正例 | 🔄 **形态已定**（§50.4）⇒ 由「形态未定」升级为「**待裁排期**」 |
 | 旧登记订正 | `PROGRESS.md:2210-2212` | ✅ **已加过期标注** |
+
+---
+
+## §51 ✅ `R39`(`tf3-scout`) 收口 —— `T-F3`(`duration`) 派发前取证（🔴 否定「复用 `per` 设施」的假设）
+
+> `R39` 为**只读**产出（仅新增 `reports/R39-TF3-scout.md`；⛔ 未改任何源码/语料/golden，⛔ 未提交）。
+> 下表**每一行都是 lead 亲自重跑/重读**的结果。
+
+### 51.1 lead 独立核实
+
+| # | `R39` 结论 | lead 实测 | 判定 |
+|---|---|---|---|
+| 1 | **A**：sc-mini 的 `duration` 权威语义 | `sc-mini/internal/pass/analytics.go:527-560` 的 `projectMeasureDuration`：`col.Duration = &tir.DurationPlan{JoinAlias:"dur0", SubqueryTable, CorrelateColumn, FromDateColumn, ToColumn, Pick}` · `qp.DurationScalar = true` · `agg==median ⇒ qp.DurationInline = true`。渲染在 `sc-mini/internal/render/pipeline/analytics.go:242-262`：内层 `INNER JOIN (SELECT <correlate>, MIN(<date>) AS first_on FROM <table> GROUP BY <correlate>) AS dur0 ON dur0.<correlate> = <主表>.<correlate>`，外层 `COALESCE(AVG(<日期差>),0)`；日期差来自 **target 层方法** `DateDiffDaysExpr` | ✅ 成立（逐字核对） |
+| 2 | 🔴 **B（最关键）**：`duration` **不**复用 `per` 的设施 | `render/pipeline/analytics.go:242` `if q.DurationScalar {`（**INNER JOIN 右侧分组子查询**）与 `:301` `if q.NestedScalar {`（`per` 的 **FROM 子查询**）是两个**并立分支、无共享 helper** ⇒ 形态不同源 | ✅ 成立 |
+| 3 | 本仓零 date-diff 词汇 | `git grep -nE 'date_diff\|julianday\|DATEDIFF' HEAD -- templates/ internal/render/` = **零命中** | ✅ 成立 |
+| 4 | R34 §2.4 的行号多处过期（`measure` `:686→691`、`buildWholeQuery` `:565→563`、`SQLColumn` `:153-179→153-177`、`storage.link` `:152-166→165-168` 等） | ⚠️ 未逐条复验（`T-F2` 在途 + 版本自 `46d73b5` 推进）⇒ **采信其结论方向** | ⚠️ 采信（方向性） |
+
+**⚠️ 一条在途事实（lead 另经 `git diff` 独立确认）**：`T-F2` 正为 `per` 新增 **`PerAvgQuery() (string, error)`**（**无 dialect 参数**）+ `buildPerAvg` + `Target.PerAvgQuery()` + 词汇键 `per_avg`（照 median 的 whole-query 模板先例）⇒ 与 `duration` 所需的「**双 dialect** 日期差臂」**形态不同**，从在途代码侧再次印证 B 的结论。
+
+### 51.2 🔴 `R39` 从语义层挖出的一条关键约束（`T-F3` 必须处理）
+
+`duration` 的内层是 **`INNER JOIN`** ⇒ **主表中没有匹配相关行的行会被整体丢弃**（不是 LEFT JOIN 的补 NULL 语义）。这是**语义选择**而非实现细节，直接决定聚合的分母。
+⇒ 派发 `T-F3` 时必须在任务书里**点名要求**：报告须给出该语义的**判别性语料**（能区分「INNER JOIN 丢行」与「LEFT JOIN 补 NULL」的输入）。⛔ 不得只断言「能跑通」。
+
+### 51.3 `T-F3` 任务书的必需项（已由 `R39` §7 备好，可直接抄）
+
+1. 新增 **双 dialect 臂**：`storage.date_diff_days.{sqlite,mysql}`（⚠️ **缺任一臂 ⇒ 构建失败**，机制 = `dialectSpelling`(`internal/render/v2/target.go:609-623`，`:619-620` 报错)）。
+2. `PRES-066` **必然** raise；`PRES-068` 照 sc-mini 权威**应** raise（仅当实现选择允许 `duration` 与 `per`/`filter` 共存时方可留 `Reserved`）；**两个码 raise 即须同批**把 `internal/diagnostic/codes.go:288`/`:289` 由 `StatusReserved` 改 `StatusActive`（受 `internal/diagnostic/analysis_codes_test.go:154-203` 强制：扫描全仓非测试 Go 源，Reserved 码一经 raise 即红）。
+3. 接线点 = `validate.go` 的 `validateMeasures`（`:404`，agg 分支收于 `:461`）内 `:463` 旁**并排**新增 `validateMeasureDuration`（照 `validateMeasurePer` `:469-494` 的范式）。
+4. ⚠️ **派发时必须重取 HEAD 锚点**（见 51.4 第 2 条）。
+
+### 51.4 纪律沉淀
+
+1. ✅ **「先取证再派发」第二次证明其价值**：`per` 那轮把「自创语义」的风险归零；本轮把「**复用 `per` 设施**」这个**错误假设**归零 —— 若直接派发，`T-F3` 极可能去复用 `per` 的 `PerAvgQuery` 通道，而那是**错误形态**（`per` = FROM 子查询骨架 + 单臂；`duration` = INNER JOIN 骨架 + 双 dialect 臂）。
+2. 🔴 **行号在派发时是易耗品**：R34 的落点清单在**同一天内**（锚点 `46d73b5` → `01e37eb`，中间只落了一个 `T-F1`）已大面积漂移 ⇒ 任务书里的行号**必须写明锚点**，并要求 agent **重取**（⛔ 不得直接抄上一份报告的行号）。与 §46.5「验行号要同时验版本」同族，此处补上「**跨报告转抄行号同样危险**」。
+
+### 51.5 待办更新
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F3` | `duration`（**不含 `share_above`**，D-21） | 🔄 **取证已备**（§51）⇒ 待 `T-F2` 收口后**立即派发** |
+| `T-F3` 的必需项 | ① 双 dialect 臂（缺臂即失败）② `PRES-066`/`PRES-068` raise + **同批**翻 `Active` ③ INNER JOIN 语义的**判别性语料** | ⏳ 已备，写进任务书 |
