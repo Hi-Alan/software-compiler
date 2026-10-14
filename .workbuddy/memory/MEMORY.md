@@ -68,3 +68,10 @@
 - RFC-0017 舍入按 target 声明；RFC-0020 accepted；RFC-0023 BIR temporal（date/datetime）。
 - 决策台账 `DECISION-JOURNAL.md`（候选全集+证据强度+可证伪判据+重开条件；owner 否决 lead 推荐的条目优先复盘）；进度权威 `PROGRESS.md`。
 - 隔离 worktree 算证据；对照实验⛔ 禁 `stash+checkout`，用 `git worktree add --detach`。
+
+## 8. 契约与消费者（owner 政策，2026-10-14 起）
+- 🔴 **「成文契约但无消费者」⇒ 参考其他项目补齐消费者**（⛔ 不是删契约）。参考源优先兄弟仓 `sc-mini`（同族能力更完整的实现）与主仓 `software-compiler`。
+- ⛔ **「加了字段」≠「接通」**：断言某契约「已接线」必须给出**消费点的 `文件:行号`**（谁读它、读了驱动什么）。`analytics.schema.json` 是成文契约但**无 schema 校验器消费**（`grep -l` 文件级命中 ≠ 被消费，见 §2 第 14 条）。
+- ⛔ **golden 存在 ≠ 被比较**：判一个 golden 是否在门控内，必须找到**比较点的 `文件:行号`**。实测 `conformance-presentation-x6/frontend.ir.v2.yaml` **无任何测试消费**（`runner.go:739-748` 刻意不比较，登记 `GAP-011`）——同步它只是「保持诚实」，不是「门控」。
+- 🔴 **`ps:*` 类切片有「四类 golden 重生成入口」**，⛔ 不是一个 `regress.sh regen v2ir` 能覆盖：`S3A3_REGEN_V2IR`（`examples/` 六样本）· `R9B1_REGEN_V2CONF`（`internal/conformance` 的三个 `conformance-*`）· `R17_REGEN_PS_NARROW`（`internal/lower/testdata/ps-narrow-list-columns`）· **x6 无任何测试写它**（须手工按编译器输出同步）。派 `ps:*` 类批时把四类都写进 prompt。
+- **判别轴要数，不是闸门数要数**（§2 第 16 条再现）：`ps:emphasis` 承重突变后仅 `TestPSNarrowListColumnsGolden` 一条轴变红（`TestV2IRGolden` 不红，因 `examples/` 的 PS 无**普通列** emphasis）。

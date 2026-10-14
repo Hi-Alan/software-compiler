@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
-> 最后更新：2026-10-14 03:0x（**主线到 §68：R48 三批收口（`42a5daa`/`c5f5395`/`45bf81d`）；owner 已裁 S3d 路线「先补 v2 前端投影载体，再删 v1」；R49 两批只读在途**）
+> 最后更新：2026-10-14 03:3x（**主线到 §71：R50 切片 A（`5f72249`）+ 切片 B（`45cdc4e`）均已落地；`ps:*` 6→5。owner 新政策「成文契约但无消费者 ⇒ 参考其他项目补齐消费者」⇒ R52 只读侦察批在途。S3d 下一步 = 切片 C/D**）
 
 > 🔴 **文件已二次拆分（2026-10-12 21:0x）**：本文件从 3103 行压到约 660 行。  
 > §6–§41 的历史叙事（1912 行）移至 **`PROGRESS-ARCHIVE-R6-R17.md`**，
@@ -5012,6 +5012,43 @@ B = `ps:emphasis`（`tir2.PageCol.Emphasis`，新字段）· C = `ps:blocks`（`
 
 ### 70.6 下一步
 切片 **B = `ps:emphasis`**（需在 `tir2.PageCol` 新增 `Emphasis`）→ **C = `ps:blocks`**（`Page.Blocks` + 新 `PageBlock` + 两个 v2 `form.vue.jet` 新增 Blocks 段）→ **D = `ps:compose`**（⚠️ 唯一触 `wire.go`，风险最高）。⛔ **逐批串行**（不得并行改 `tir2`）。全部完成后 `ps:*` 仅剩 2 条预存缺口 ⇒ 方可执行 v1 的 D1–D4 删除（A→B→C 分批）。
+
+---
+
+## §71 ✅ 第 50 轮（`R50`）**切片 B** 落地 —— v2 前端投影接通 `ps:emphasis`
+
+**开工锚点** `HEAD = 35f49a8` → **收工** `45cdc4e`（一次路径限定提交，20 files）。
+⚠️ 全程排除兄弟会话在途的 `internal/conformance/targetlayer.go`（收工时仍 `M`）。
+
+### 71.1 交付内容
+- `tir2.PageCol` 新增 `Emphasis`（`internal/tir2/frontend.go`）；渲染视图模型 `ListColumnView`（`internal/render/v2/context_frontend.go:247`）透传，填充点 `:560`。
+- 两个 v2 列表模板（`templates/vue.v2/overlays/list.vue.jet:23`、`templates/vue-cap.v2/overlays/list.vue.jet:19`）在普通列渲染 `{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}`；CSS 类 `em-primary/secondary/muted/status` **两模板本已内建**（本批未新增）。
+- `presentation.ProjectV2` 的 `projectListColumnsV2` 增加 emphasis 覆写；**保持 `if ok` 跳过语义不变**（列不在本页 ≠ 非法）；compose 列仍归切片 D。
+- 门禁收缩（无删除/无放宽）：`lower.go` 前端 pending / `v2_ir_test.go:100` 正向名单 / `v2_conformance_golden_test.go:181 psPending` 各去 `ps:emphasis` ⇒ v2 侧 `ps:*` **6 → 5**（余 2 条预存缺口 `interaction`/`overlay`）。两处「后端必须不声明前端侧 pending」的**负向名单保持全 7 条不动**。
+
+### 71.2 lead 独立复核
+| 复核项 | 结果 |
+|---|---|
+| 全仓 `go test ./...` | ✅ **20 包全绿**（我亲跑） |
+| `presentation.x6` / `analytics.x6` | ✅ **77 passed / 0 skipped** 与 **133 checks**（我读日志原文，⛔ 非转述；与改前一致） |
+| golden 归因 | ✅ 9 个前端**各恰少一行** `- ps:emphasis`；ps-narrow **4 增 1 删**（4 列 emphasis + 1 pending）；backend/data.projection **逐字节不变** |
+| 真模板端到端 | ✅ 用 v2 target 实渲染：`OrderList.vue` `code→em-primary`/`note→em-muted`；`CustomerList.vue` `name→em-primary`/`phone→em-secondary`；cap 模板同 |
+| 承重自证 | ✅ 自设计**语义突变**（emphasis 赋值改恒不生效）⇒ `TestPSNarrowListColumnsGolden` **红**；还原后 sha256 `bb0ad916…` 复原 |
+
+### 71.3 🔴 新发现：本能力仅被**一条轴**钉住
+承重自证时 `TestV2IRGolden` **不红** —— 因 `examples/` 的 PS 无**普通列** emphasis（`crm` 那条挂在 **compose** 列 `identity` 上，归切片 D）。⇒ `ps:emphasis` 的判别面只有 `ps-narrow` golden **一条轴**（同族于 `MEMORY §2 #16`「判别轴要数，不是闸门数要数」）。
+
+### 71.4 🔴 新发现：`conformance-presentation-x6/frontend.ir.v2.yaml` 是**未被任何测试比较**的 golden
+`runner.go:739-748` 逐字：`x6.frontend_projection` **留在 v1**（`compile.LowerOnly` 对 `expected/frontend.ir.yaml`），v2 前端 golden 因「绿且空」而**刻意不比较**（登记为 `GAP-011`）。全仓检索确认无任何测试消费该文件。⇒ 本批按**编译器实际输出**同步它（`name` 列 + `emphasis: secondary`，pending − `ps:emphasis`），**但这是「同步」不是「门控」**。**残留**：该 golden 应二选一——**删除**或**接入一条比较**，不得继续躺着误导。
+
+### 71.5 切片 B 的 agent 中途终止（环境）
+派发的 `sliceB-emphasis` agent 在 **4m21s** 后「完成」但**无报告、无提交**，工作区只留未提交改动（本机已知的「启动即死/空输出」形态，见 `MEMORY §4`）。lead 直接接管收口：代码改动**完整正确**（含两处负向名单保全），golden 只重生成了一半（`S3A3_REGEN_V2IR` 覆盖 6 个 examples），lead 补跑 `R9B1_REGEN_V2CONF`（3 个 conformance）、`R17_REGEN_PS_NARROW`（ps-narrow），并单独处理 x6。⇒ **教训**：`ps:*` 类切片的 golden 有**四类重生成入口**，⛔ 不是一个 `regress.sh regen v2ir` 能覆盖的。
+
+### 71.6 🔴 owner 新裁决（**政策级**）：成文契约但无消费者 ⇒ **参考其他项目补齐消费者**
+针对 §69.2 / §70.5#4 登记的残留「`generated`/`compare_of` 属成文契约但无消费者」，owner 裁定：**补齐消费者**（⛔ 不是删契约），且**参考其他项目** —— 兄弟仓 `sc-mini` 有同族更完整契约（主查询 `compare:{kind,baseline_id}` + 孪生 `compare_of` + 运行期 `analyticsexec/contract.go`）。⇒ 派 `R52` 只读侦察+方案批（`compare-consumer-recon`），产出 `reports/R52-agui-emit-compare-consumer-plan.md`。
+
+### 71.7 下一步
+`R52` 方案回来后 → 实现批（在 `cmd/agui-emit` 补齐消费者，含承重判据）→ 再回到 S3d 前置切片 **C = `ps:blocks`** → **D = `ps:compose`** → v1 删除 D1–D4。⛔ 切片 C/D 仍**逐批串行**（不得并行改 `tir2`）。
 
 ---
 
