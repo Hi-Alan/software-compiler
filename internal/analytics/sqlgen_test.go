@@ -706,6 +706,12 @@ func TestUnloweredShapesAreRefusedNotSilentlyDropped(t *testing.T) {
 		// table. Asserting both is strictly stronger than the old substring.
 		code string
 		want string
+		// location is the spec path the diagnostic must point at, in the
+		// validator's own grammar (queries[<id>].measures[<name>].<leaf>). It is
+		// asserted EXACTLY, not merely non-empty, so a refusal that named the
+		// wrong measure — or that only echoed the leaf — would go red: a
+		// locatable refusal is the point, and "some location" is not locatable.
+		location string
 	}{
 		{"per beside another measure", `version: "0.1"
 app: crm
@@ -716,7 +722,7 @@ queries:
     measures:
       - {name: c, agg: count}
       - {name: n, agg: avg, field: amount, per: customer}
-`, "PRES-064", "cannot share"},
+`, "PRES-064", "cannot share", "queries[per_plus_count].measures[n].per"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -738,10 +744,13 @@ queries:
 			} else {
 				// The structured half: the refusal must carry the registered
 				// code, so a caller can switch on it instead of matching
-				// prose. This is what a bare error could not provide.
-				if !refusalCarriesCode(err, tc.code) {
-					t.Errorf("refusal for %s must carry the registered code %s "+
-						"(a bare error is unassertable), got: %v", tc.name, tc.code, err)
+				// prose. This is what a bare error could not provide. It must
+				// ALSO point at the offending measure's spec path, so the
+				// author is sent to the spot to fix — a code alone is
+				// assertable but not locatable.
+				if !refusalCarriesCode(err, tc.code, tc.location) {
+					t.Errorf("refusal for %s must carry the registered code %s at location %q "+
+						"(an empty location is unlocatable), got: %v", tc.name, tc.code, tc.location, err)
 				}
 				// The prose half is kept: the code says which shape, the
 				// message says why.
@@ -754,13 +763,22 @@ queries:
 }
 
 // refusalCarriesCode reports whether err carries a STRUCTURED diagnostic with
-// code — the assertable form, extracted via diagnostic.FromError rather than by
-// matching the code against the error's prose. A test that grepped the message
-// for "PRES-064" would pass on an error that merely mentioned the number in an
-// unrelated sentence; this does not.
-func refusalCarriesCode(err error, code string) bool {
+// code AND location — the assertable-and-locatable form, extracted via
+// diagnostic.FromError rather than by matching the code against the error's
+// prose. A test that grepped the message for "PRES-064" would pass on an error
+// that merely mentioned the number in an unrelated sentence; this does not.
+//
+// The location half is asserted EXACTLY (equal to location, and location
+// non-empty) rather than merely "non-empty": an assertion that accepted any
+// path would stay green while the diagnostic pointed at the wrong measure, and
+// an empty location expectation is rejected outright so a case that forgot its
+// path fails loudly instead of passing vacuously.
+func refusalCarriesCode(err error, code, location string) bool {
+	if location == "" {
+		return false
+	}
 	for _, d := range diagnostic.FromError(err) {
-		if d.Code == code {
+		if d.Code == code && d.Location == location {
 			return true
 		}
 	}
@@ -1301,12 +1319,16 @@ queries:
 		t.Fatal("a duration measure beside a sibling lowered without error; it must fail closed " +
 			"rather than emit a statement that drops the sibling")
 	}
-	// The refusal must be assertable: it carries the registered code for the
-	// duration shape. This used to be a bare error, which a caller could not
-	// switch on — the §60.4-4 gap this test now pins shut.
-	if !refusalCarriesCode(err, "PRES-066") {
-		t.Errorf("the duration-sibling refusal must carry the registered code PRES-066 "+
-			"(a bare error is unassertable), got: %v", err)
+	// The refusal must be assertable AND locatable: it carries the registered
+	// code for the duration shape AND points at the offending measure's spec
+	// path. This used to be a bare error, which a caller could not switch on —
+	// the §60.4-4 gap this test now pins shut; the location half shuts the
+	// sibling gap that a code alone left open (a code with an empty location
+	// says what went wrong but not where).
+	if !refusalCarriesCode(err, "PRES-066", "queries[decision_days].measures[decision_days].duration") {
+		t.Errorf("the duration-sibling refusal must carry the registered code PRES-066 at "+
+			"location %q (a bare error is unassertable, an empty location is unlocatable), got: %v",
+			"queries[decision_days].measures[decision_days].duration", err)
 	}
 }
 

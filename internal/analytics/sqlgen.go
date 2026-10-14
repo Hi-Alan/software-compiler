@@ -570,7 +570,7 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 			continue
 		}
 		if len(q.Measure) != 1 {
-			return unloweredRefusal("PRES-064", fmt.Sprintf(
+			return unloweredRefusal("PRES-064", measureSpecPath(q, m)+".per", fmt.Sprintf(
 				"measure %s declares per %q beside %d other measure(s); a per-reference "+
 					"average owns its statement and cannot share one",
 				m.Name, m.Per, len(q.Measure)-1))
@@ -590,7 +590,7 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 			continue
 		}
 		if len(q.Measure) != 1 {
-			return unloweredRefusal("PRES-066", fmt.Sprintf(
+			return unloweredRefusal("PRES-066", measureSpecPath(q, m)+".duration", fmt.Sprintf(
 				"measure %s declares duration beside %d other measure(s); a duration "+
 					"measure owns its statement and cannot share one",
 				m.Name, len(q.Measure)-1))
@@ -623,8 +623,31 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 // The message is kept verbatim in the diagnostic: the code says which shape
 // was refused, the message says WHY (which sibling, and that the measure owns
 // its statement) — a code alone would send the reader to the table.
-func unloweredRefusal(code, message string) error {
-	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{pres(code, "", message)}}
+//
+// location is the spec path of the offending measure (see measureSpecPath),
+// filled so the refusal is LOCATABLE and not merely assertable: a code the
+// caller can switch on still sends the author to a path to fix, and an empty
+// location leaves them to grep the spec for the measure name.
+func unloweredRefusal(code, location, message string) error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{pres(code, location, message)}}
+}
+
+// measureSpecPath renders the spec path of a compiled measure, for use as a
+// diagnostic location.
+//
+// The generator reaches a measure through the compiled IR, which carries no
+// path, so it rebuilds the VERY path the validator already uses for its own
+// measure diagnostics — `queries[<id>]` (validate.go:50) plus
+// `.measures[<name>]` (validate.go:409) — rather than minting a second,
+// generator-only path syntax a spec author would have to learn. The two forms
+// are kept identical on purpose: a refusal here and a refusal at validate time
+// for the same measure must point the author at the same spot in the document.
+//
+// QueryIR.ID is the declared query's own id (compile.go:369), so `queries[<id>]`
+// is the author's spelling, never a synthetic index. An empty id never reaches
+// here — GenerateSQL rejects it earlier (generateQuery's safeQueryID guard).
+func measureSpecPath(q *QueryIR, m MeasureIR) string {
+	return "queries[" + q.ID + "].measures[" + m.Name + "]"
 }
 
 // queryForm reports whether an aggregate is spelled as a whole statement
