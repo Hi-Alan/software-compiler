@@ -64,7 +64,7 @@ pages:
         - phone
       columns:
         - name: name
-          label: 名称
+          label: 姓名
           type: string
         - name: phone
           label: 电话
@@ -117,7 +117,5 @@ pending:
     - ps:blocks
     - ps:compose
     - ps:emphasis
-    - ps:form-order
     - ps:interaction
-    - ps:label
     - ps:overlay

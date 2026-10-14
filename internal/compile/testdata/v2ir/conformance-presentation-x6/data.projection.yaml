@@ -80,8 +80,8 @@ wire:
               path: /api/customers
               response: CreatedId
           input_fields:
-            - name
             - tier
+            - name
         - view_id: /customers/:id/edit
           kind: form
           entity: Customer
@@ -96,8 +96,8 @@ wire:
               path: /api/customers/:id
               response: Customer
           input_fields:
-            - name
             - tier
+            - name
     actions:
         - entity: Customer
           name: create

@@ -168,13 +168,25 @@ func TestV2ConformanceSampleGoldens(t *testing.T) {
 //
 // The ps: entries are per-capability rather than one umbrella entry. The
 // distinction is load-bearing: `ps:compose` (no carrier in tir2.PageCol),
-// `ps:emphasis` (same), `ps:blocks` (no carrier in tir2.Page) and
-// `ps:form-order` / `ps:label` (carrier exists, projection absent) need
-// different fixes, and a single entry would let a batch close one while the
-// rest stayed silently unwired. Each is measured against a PS-bearing input —
-// see reports/R11-presentation-gamma.md §1 for the per-capability evidence.
+// `ps:emphasis` (same) and `ps:blocks` (no carrier in tir2.Page) still need
+// their own fixes, and a single entry would let a batch close one while the
+// rest stayed silently unwired. R50 slice A dropped `ps:form-order` and
+// `ps:label` from this list: presentation.ProjectV2 (compile.runV2) now
+// overwrites a list column's Label and reorders a form page's Fields, so those
+// two facts reach the frontend IR. Each remaining entry is measured against a
+// PS-bearing input — see reports/R11-presentation-gamma.md §1 for the
+// per-capability evidence.
 func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 	psPending := []string{
+		"ps:blocks", "ps:compose", "ps:emphasis",
+		"ps:interaction", "ps:overlay",
+	}
+	// psFrontendSide is every PS capability that is a frontend-side fact: the
+	// still-pending five PLUS the two slice A wired (ps:label / ps:form-order).
+	// Used only for the backend must-not-contain assertion, which stays at full
+	// strength — a fact that is now projected into the frontend IR is still not
+	// a backend fact, so the backend must still never claim it.
+	psFrontendSide := []string{
 		"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
 		"ps:interaction", "ps:label", "ps:overlay",
 	}
@@ -196,7 +208,7 @@ func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 						sample.suite, pending, backend.Pending)
 				}
 			}
-			for _, pending := range psPending {
+			for _, pending := range psFrontendSide {
 				if r9b1Contains(backend.Pending, pending) {
 					t.Errorf("backend v2 IR for %s must not declare the frontend-side pending %q; got %v",
 						sample.suite, pending, backend.Pending)

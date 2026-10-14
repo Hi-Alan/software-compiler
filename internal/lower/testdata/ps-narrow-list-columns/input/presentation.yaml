@@ -16,7 +16,9 @@
 # Each view also carries a label/emphasis override, so the golden shows a PS
 # fact that is NOT a column-membership fact. That is deliberate: it keeps the
 # fixture honest about what this batch proves (column membership derived from
-# L2) versus what it does not (v2 does not consume PS labels — R16 §8.1).
+# L2) versus what it does not. Since R50 slice A the LABEL half does project
+# (Customer's `name` becomes 姓名 in the v2 frontend IR); the EMPHASIS half
+# still does not (tir2.PageCol has no Emphasis carrier — R16 §8.1).
 version: "0.1"
 app: psnarrow
 

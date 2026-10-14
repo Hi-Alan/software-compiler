@@ -13,7 +13,7 @@ pages:
         - tier
       columns:
         - name: name
-          label: 名称
+          label: 客户名称
           type: string
         - name: tier
           label: 等级
@@ -25,16 +25,16 @@ pages:
       path: /customers/create
       api: customers
       fields:
-        - name: name
-          label: 名称
-          type: string
-          required: true
         - name: tier
           label: 等级
           type: enum
           values:
             - gold
             - silver
+        - name: name
+          label: 名称
+          type: string
+          required: true
     - kind: form
       mode: edit
       entity: Customer
@@ -42,16 +42,16 @@ pages:
       path: /customers/:id/edit
       api: customers
       fields:
-        - name: name
-          label: 名称
-          type: string
-          required: true
         - name: tier
           label: 等级
           type: enum
           values:
             - gold
             - silver
+        - name: name
+          label: 名称
+          type: string
+          required: true
 menus:
     - title: 客户
       path: /customers
@@ -66,7 +66,5 @@ pending:
     - ps:blocks
     - ps:compose
     - ps:emphasis
-    - ps:form-order
     - ps:interaction
-    - ps:label
     - ps:overlay

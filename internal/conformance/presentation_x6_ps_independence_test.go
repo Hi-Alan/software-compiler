@@ -3,6 +3,7 @@ package conformance_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,14 +13,18 @@ import (
 )
 
 // TestPresentationX6V2ReadsPS pins the state of v2's Presentation Spec
-// consumption AFTER the R12 L2 wiring — and it is deliberately the inverse of
-// what this file used to assert.
+// consumption after the R50 slice A wiring — and it has been inverted twice,
+// so both directions are recorded here rather than only the live one.
 //
-// What it used to assert: runV2 consumes no presentation.yaml, so all three
-// v2 artifacts were byte-identical with and without the file. That claim is now
-// FALSE in general, and the test that carried it had to change — a test that
-// kept asserting the old fact would either fail forever or be "fixed" by
-// deletion, and both outcomes lose the thing worth keeping.
+//   - Originally it asserted that runV2 consumes no presentation.yaml, so all
+//     three v2 artifacts were byte-identical with and without the file.
+//   - R12 (L2 wiring) made that FALSE for data.projection.yaml / the backend
+//     read shape, so the frontend comparison became "must NOT change" — the
+//     basis for the seven `ps:*` frontend pending entries.
+//   - R50 slice A wired the label override (ps:label) and the form field order
+//     (ps:form-order) into the v2 frontend IR, so the frontend comparison is
+//     inverted AGAIN, now to "MUST change". The two pending entries came off
+//     on exactly this basis.
 //
 // 🔴 What this test does NOT assert, and why: it does not assert that x6's
 // DP changes with the PS, because for THIS fixture it does not. x6's Customer
@@ -33,13 +38,13 @@ import (
 //
 // What this test does assert, all of it load-bearing:
 //
-//   - frontend.ir.v2.yaml does NOT change. This is the load-bearing half. The
-//     seven `ps:*` entries on the frontend pending list assert that no PS
-//     presentation fact (compose column, emphasis, label override, form order,
-//     blocks) reaches the frontend IR, and they are only honest while the
-//     frontend IR is PS-blind. If this comparison ever starts reporting a
-//     difference, the wiring grew a frontend capability and the pending list
-//     must be re-examined item by item before any golden is refreshed.
+//   - frontend.ir.v2.yaml DOES change with the PS. This is the load-bearing
+//     half after R50 slice A: the x6 list column `name` is relabelled and the
+//     form pages reorder to the view's field order, so a v2 frontend IR that is
+//     still PS-blind here means the projection stopped reaching the IR. The
+//     five `ps:*` entries that remain on the frontend pending list
+//     (compose / emphasis / blocks / interaction / overlay) keep their own
+//     carriers absent, so their blind half is pinned where their carriers are.
 //
 //   - The x6 DP/backend being PS-insensitive IS a property of this fixture, not
 //     evidence that v2 ignores the PS. It is asserted so the blindness stays
@@ -48,11 +53,6 @@ import (
 //
 //   - The v1 halves, unchanged by this batch, so the file keeps stating the
 //     whole split rather than only the half that moved.
-//
-// It also pins the v1 halves that justify keeping x6.frontend_projection on
-// v1 and x6.backend_projection's original migration basis. Those are
-// unchanged by this batch — v1 is not touched — but they are asserted here so
-// the file keeps stating the whole split rather than only the half that moved.
 func TestPresentationX6V2ReadsPS(t *testing.T) {
 	inputDir := filepath.Join("..", "..", "conformance", "extensions", "presentation.x6", "input")
 
@@ -72,34 +72,63 @@ func TestPresentationX6V2ReadsPS(t *testing.T) {
 		t.Fatalf("remove presentation.yaml: %v", err)
 	}
 
-	// The frontend must NOT react — this is what keeps the seven ps:* pending
-	// entries honest. Stated as an assertion rather than left to the goldens
-	// because the pending list's justification IS this fact, and a pending
-	// entry justified by a comment that has quietly stopped being true is a
-	// silent absence wearing a registration.
-	if a, b := runV2Artifact(t, withPS, "frontend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "frontend.ir.v2.yaml"); a != b {
-		t.Error("v2 frontend.ir.v2.yaml changed when presentation.yaml was present: a PS " +
-			"presentation fact (compose column, emphasis, label override, form order, blocks) " +
-			"now reaches the frontend IR. That is progress, but it invalidates the basis for the " +
-			"ps:* pending entries, which must be re-examined one by one — not refreshed away")
+	// The frontend MUST react — this is the load-bearing half after R50 slice A
+	// wired the label override (ps:label) and the form field order
+	// (ps:form-order) into the v2 frontend IR. The x6 fixture renames the
+	// `name` list column (客户名称) and reorders the form fields to [tier, name];
+	// both are v2 frontend facts now, so the two artifacts must differ. Stated
+	// as an assertion rather than left to the goldens because it is what makes
+	// the shrink of the frontend pending list (7 → 5) honest: the two entries
+	// came off only because this comparison moved.
+	if a, b := runV2Artifact(t, withPS, "frontend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "frontend.ir.v2.yaml"); a == b {
+		t.Error("v2 frontend.ir.v2.yaml did NOT change when presentation.yaml was present: the " +
+			"X6 frontend projection (label override / form field order) has stopped reaching " +
+			"the frontend IR, or was never wired. The ps:label / ps:form-order pending entries " +
+			"were removed on the basis that these facts DO reach the IR — restore them rather " +
+			"than leaving the pending list claiming a gap that is no longer registered")
 	}
 
-	// The x6 DP and backend are PS-insensitive, because this fixture's views
-	// grant every untrimmed field. Recorded as an explicit expectation so the
-	// blindness has a name and a cause: a maintainer who sees these two
-	// artifacts unchanged must read "this fixture grants everything" and not
-	// "v2 does not read the PS". The rule itself is pinned by
-	// TestV2NarrowsToTheDeclaredKeys, on a fixture built to discriminate.
-	for _, artifact := range []string{"data.projection.yaml", "backend.ir.v2.yaml"} {
-		if a, b := runV2Artifact(t, withPS, artifact), runV2Artifact(t, withoutPS, artifact); a != b {
-			t.Errorf("v2 %s changed for the x6 fixture when presentation.yaml was present.\n"+
-				"This fixture's views grant name+tier and ssn is cropped by field-security, so the "+
-				"PS-granted union and the input-contract baseline are the same set and these "+
-				"artifacts are expected to be identical either way.\n"+
-				"If the change is real rather than incidental, the x6 v2 goldens pinned by "+
-				"x6.backend_projection no longer mean what their comments claim, and they must be "+
-				"re-examined and attributed — not regenned", artifact)
-		}
+	// The x6 BACKEND stays PS-insensitive: nothing in the backend lowering
+	// consumes a Presentation Spec, so this artifact must be byte-identical
+	// either way. Unchanged by R50 slice A (which touches only the frontend IR
+	// and the DP's wire section).
+	if a, b := runV2Artifact(t, withPS, "backend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "backend.ir.v2.yaml"); a != b {
+		t.Errorf("v2 backend.ir.v2.yaml changed for the x6 fixture when presentation.yaml was present.\n"+
+			"Nothing in the backend lowering consumes a Presentation Spec, so this artifact must "+
+			"be identical either way. A diff here means a backend capability silently grew a PS "+
+			"dependency and the frontend/backend split has to be re-examined.")
+	}
+
+	// The x6 DP is NOT byte-identical any more, and the reason is recorded here
+	// rather than silenced. Its L2 `entities:` section — the read key sets the
+	// original assertion was about — IS still PS-insensitive: this fixture's
+	// views grant name+tier and ssn is cropped by field-security, so the
+	// PS-granted union equals the input-contract baseline. But its L4 `wire:`
+	// section carries each view's `input_fields`, which wire.Wire builds from
+	// the frontend form page's Fields (wire.go:286-288). R50 slice A projects
+	// the PS form order into those fields BEFORE wire.Wire runs, so the x6 form
+	// views' input_fields order now follows the PS ([tier, name] instead of the
+	// BIR order [name, tier]). That is the intended propagation: the wire
+	// contract must describe the frontend the compiler actually emits, so it has
+	// to read the projected page surface. The assertion is therefore split — L2
+	// key sets identical, L4 view order moved — rather than demanding the whole
+	// file be byte-equal.
+	dpWith := decodeDPMap(t, runV2Artifact(t, withPS, "data.projection.yaml"))
+	dpWithout := decodeDPMap(t, runV2Artifact(t, withoutPS, "data.projection.yaml"))
+	if !reflect.DeepEqual(dpWith["entities"], dpWithout["entities"]) {
+		t.Errorf("v2 data.projection.yaml L2 `entities:` section changed for the x6 fixture when "+
+			"presentation.yaml was present.\nThis fixture's views grant name+tier and ssn is "+
+			"cropped by field-security, so the PS-granted union and the input-contract baseline "+
+			"are the same set: the read key sets must be identical either way. Only the L4 "+
+			"`wire:` view order is expected to move — a change here means the L2 derivation "+
+			"grew a PS form-order dependency it should not have.")
+	}
+	if reflect.DeepEqual(dpWith["wire"], dpWithout["wire"]) {
+		t.Errorf("v2 data.projection.yaml L4 `wire:` section did NOT change for the x6 fixture when "+
+			"presentation.yaml was present, but the fixture's form view declares field order "+
+			"[tier, name] and wire.Wire reads the projected form fields — so the wire view "+
+			"input_fields order should follow it. An unchanged wire section here means "+
+			"presentation.ProjectV2 ran after wire.Wire (or not at all).")
 	}
 
 	// The v1 halves, unchanged by this batch and asserted so the file keeps
@@ -394,6 +423,19 @@ func runV2Artifact(t *testing.T, inputDir, artifact string) string {
 		t.Fatalf("read v2 %s for %s: %v", artifact, inputDir, err)
 	}
 	return string(body)
+}
+
+// decodeDPMap parses a data.projection.yaml body into its top-level sections
+// (entities / views / wire) so a test can compare one section without the
+// others — used to split the x6 DP's PS-insensitive L2 key sets from its
+// PS-derived L4 wire view order.
+func decodeDPMap(t *testing.T, body string) map[string]any {
+	t.Helper()
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(body), &doc); err != nil {
+		t.Fatalf("parse data.projection.yaml: %v", err)
+	}
+	return doc
 }
 
 func runV1Frontend(t *testing.T, inputDir string) string {

@@ -324,6 +324,32 @@ func runV2(opts Options) (*Result, error) {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
 	}
+	// X6 (R50 slice A): project the two Presentation Spec facts whose v2
+	// carriers already exist — the list-column label override (ps:label) and
+	// the form field order (ps:form-order). Mirrors v1's presentation.Project
+	// (runPasses, compile.go:639), which runs after Lower for the same reason:
+	// it rewrites the frontend IR the lowering just produced. Runs before
+	// wire.Wire so the L4 contract reads the projected page surface.
+	//
+	// The remaining PS capabilities stay pending: ps:compose / ps:emphasis /
+	// ps:blocks have no tir2 carrier yet (R50 slice A adds no tir2 field), so
+	// ProjectV2 overlays only what it can and leaves the rest to the frontend
+	// pending list.
+	//
+	// The R18 gate above only validated the PS against ITSELF. ProjectV2 now
+	// cross-checks the form field names it is about to consume against the BIR
+	// page — a name that matches nothing would otherwise be projected as a
+	// zero-valued field with no diagnostic (an error that does not error). Its
+	// PRES-002 diagnostics join the pipeline's and fail the build, exactly as
+	// the R18 gate does: the CLI-default pipeline must not compile a
+	// presentation spec it has already declared invalid — and a PS naming an
+	// unknown field is precisely the invalid PS v1's Project rejects.
+	if found {
+		check.Diagnostics = append(check.Diagnostics, presentation.ProjectV2(frontend, spec)...)
+		if diagnostic.HasErrors(check.Diagnostics) {
+			return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+		}
+	}
 	// Declared-but-unexecuted strong semantics (S3a-5 §4 item 3): parameter
 	// declarations naming runtime behaviors the v2 pipeline does not execute
 	// surface as KERN-017 warnings — carried, never silently dropped, and

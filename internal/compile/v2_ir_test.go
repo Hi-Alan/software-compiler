@@ -85,33 +85,41 @@ func TestV2IRGolden(t *testing.T) {
 			// S3c (the DP derives before Lower and the lowering joins it);
 			// dp:l1 and dp:l4 remain pending.
 			//
-			// The ps: list is per-capability, not one umbrella entry, because
-			// the capabilities need different fixes and a single `ps:` entry
-			// would let a batch close one and leave the rest silently
-			// unwired. Measured against a PS-bearing input
-			// (conformance/extensions/presentation.x6/input), each name below
-			// is a PS semantic the v2 frontend IR demonstrably does not carry.
-			for _, pending := range []string{
-				"dp:l1", "dp:l4",
-				"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
-				"ps:interaction", "ps:label", "ps:overlay",
-			} {
-				if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
-					t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
-				}
+		// The ps: list is per-capability, not one umbrella entry, because
+		// the capabilities need different fixes and a single `ps:` entry
+		// would let a batch close one and leave the rest silently
+		// unwired. Measured against a PS-bearing input
+		// (conformance/extensions/presentation.x6/input), each name below
+		// is a PS semantic the v2 frontend IR demonstrably does not carry.
+		// R50 slice A removed ps:label and ps:form-order from this list:
+		// presentation.ProjectV2 (compile.runV2) now overwrites a list
+		// column's Label and reorders a form page's Fields, so those two
+		// facts reach the IR and are no longer pending.
+		for _, pending := range []string{
+			"dp:l1", "dp:l4",
+			"ps:blocks", "ps:compose", "ps:emphasis",
+			"ps:interaction", "ps:overlay",
+		} {
+			if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
+				t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
 			}
-			// The PS gaps are frontend-side: the backend IR must not claim
-			// them, because nothing in the backend lowering consumes a
-			// Presentation Spec and an entry there would be a false pending
-			// (a capability registered against the half that never had it).
-			for _, pending := range []string{
-				"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
-				"ps:interaction", "ps:label", "ps:overlay",
-			} {
-				if strings.Contains(first["backend.ir.v2.yaml"], "- "+pending) {
-					t.Fatalf("backend v2 IR for %s must not declare the frontend-side pending %q", name, pending)
-				}
+		}
+		// The PS gaps are frontend-side: the backend IR must not claim
+		// them, because nothing in the backend lowering consumes a
+		// Presentation Spec and an entry there would be a false pending
+		// (a capability registered against the half that never had it).
+		// This list keeps all seven (including the two slice A wired):
+		// ps:label / ps:form-order are still frontend-side facts, so the
+		// backend must still never carry them. Dropping them here would
+		// only narrow what this negative assertion covers.
+		for _, pending := range []string{
+			"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
+			"ps:interaction", "ps:label", "ps:overlay",
+		} {
+			if strings.Contains(first["backend.ir.v2.yaml"], "- "+pending) {
+				t.Fatalf("backend v2 IR for %s must not declare the frontend-side pending %q", name, pending)
 			}
+		}
 		})
 	}
 }

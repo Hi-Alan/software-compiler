@@ -184,15 +184,19 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	//                     no Format/Parts/CellExpr, so there is no carrier.
 	//   ps:emphasis     — no emphasis reaches the IR; tir2.PageCol has no
 	//                     Emphasis field.
-	//   ps:label        — PageCol.Label EXISTS but is filled from the BIR
-	//                     label; the PS override path is absent, so a PS that
-	//                     renames a column is silently ignored.
-	//   ps:form-order   — Page.Fields IS an ordered slice, so the carrier is
-	//                     there, but nothing reorders it; the PS order is
-	//                     dropped.
 	//   ps:blocks       — tir2.Page has no Blocks field at all.
 	//   ps:overlay      — the pre-existing registration, kept.
 	//   ps:interaction  — the pre-existing registration, kept.
+	//
+	// The two entries removed by R50 slice A, recorded so their absence is a
+	// statement rather than a silent drop:
+	//
+	//   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
+	//                     from the view's ColSpec.Label by presentation.ProjectV2
+	//                     (compile.runV2, after Lower). A PS that renames a
+	//                     column now reaches frontend.ir.v2.yaml.
+	//   ps:form-order   — DROPPED. Page.Fields is reordered to the view's
+	//                     EffectiveFormFields order by presentation.ProjectV2.
 	//
 	// 🔴 R12-L2-WIRING re-measured all seven after the wiring landed and
 	// removed NONE, because none of them became wired. The evidence is the
@@ -203,7 +207,10 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// golden on both. The wiring moved data.projection.yaml's L2 key sets and
 	// the backend read shape that joins them; it moved no frontend byte. A
 	// pending entry may only be dropped when the IR starts carrying the fact,
-	// so all seven stand.
+	// so all seven stood — until R50 slice A wired the label override and the
+	// form order and re-measured those two against the same two inputs (x6's
+	// `name` column label and both form page orders moved; crm's PS happens to
+	// restate its BIR labels/order, so only the pending list moved there).
 	//
 	// ⚠️ None of these may be dropped from this list to make a golden match.
 	// They are the only machine-readable statement that the PS projection is
@@ -227,9 +234,7 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 		"ps:blocks",
 		"ps:compose",
 		"ps:emphasis",
-		"ps:form-order",
 		"ps:interaction",
-		"ps:label",
 		"ps:overlay",
 	)
 	sort.Strings(frontend.Pending)
