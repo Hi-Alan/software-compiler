@@ -69,7 +69,7 @@
 - 🔴 **「成文契约但无消费者」⇒ 参考其他项目补齐消费者**（⛔ 不是删契约）。参考源优先兄弟仓 `sc-mini` 与主仓 `software-compiler`。首案已闭环（`R52`：`PRES-069` 转正 + `cmd/agui-emit` 消费 `compare_of`）。
 - ⛔ **「加了字段」≠「接通」**：断言契约「已接线」须给**消费点 `文件:行号`**。
 - ⛔ **golden 存在 ≠ 被比较**：判 golden 是否在门控内须找到**比较点 `文件:行号`**（实测 `conformance-presentation-x6` 的 v2 三产物曾**零消费者**，共 `GAP-011`；**R53 `3e4a046` 已补上比较** ⇒ 只关了「被比较」这一半，「`x6.frontend_projection` 该对 v1 还是 v2 golden」**仍未决**）。
-- ⛔ **模板文件 ≠ 视图模型**（R53 实测，`ps:blocks` 的**三条判别轴**）：**IR 轴** ✅ 有门控 · **视图模型轴** ✅ 有门控（用**合成 fixture 模板**）· **真实模板轴** ❌ **无门控**（改真实 `templates/vue.v2/overlays/form.vue.jet` 后 `regress.sh test ./...` **20 包仍全绿**）。⇒ 见「渲染轴已上门控」必追问：**门的是视图模型还是真实模板**。
+- ⛔ **模板文件 ≠ 视图模型**（R53 实测 · **R54 `e17cf7b` 部分补齐**）：**IR 轴** ✅ 有门控 · **视图模型轴** ✅ 有门控（但用**合成 fixture 模板**）· **真实模板轴** ⚠️ **仅 `ps:blocks`/`ps:compose` 两分支**有门控（`TestRenderRealTemplate{BlocksPanel,ComposeColumnCell}` 穿真实 `templates/vue.v2`+`vue-cap.v2`；其余分支 stats/breakdowns/derive/地址列 `cell:` **仍无**）。⇒ 见「渲染轴已上门控」必追问：**门的是视图模型还是真实模板、覆盖了哪几条分支**。
 - 🔴 **`ps:*` 类切片有「三类 golden 重生成入口」**（⛔ 原为**四类**；R53 `3e4a046` 把孤儿 x6 golden 并入 `TestV2IRGolden` ⇒ **已无「无任何测试写的 golden」**）：`S3A3_REGEN_V2IR`（`internal/compile/testdata/v2ir/**`，现 **7 样本**）·`R9B1_REGEN_V2CONF`（`internal/conformance` 的 3 个 `conformance-*`）·`R17_REGEN_PS_NARROW`（`internal/lower/testdata/ps-narrow-list-columns`）。派 `ps:*` 批时三类都写进 prompt。
 
 ## 9. 文档卫生：`PROGRESS.md` 拆分约定
