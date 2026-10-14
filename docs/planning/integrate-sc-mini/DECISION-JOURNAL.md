@@ -829,8 +829,65 @@
      | **Model R**（声明即需授权） | 本裁决**只**排除「编译器机械推导、无人声明的 FK 列」 | 6 处**全部正当** ⇒ `T-F4`/`T-F5` **无返工** |
      | **Model O**（仅输出才需授权） | 凡不进结果集的字段都不需授权 | `m.Filter` · `m.Per` · `r.Correlate` · `r.DateField` · `q.DateField` **五处过严**（含一处出自原始设计）⇒ 需返工**收窄**并同步改 `grantsFor` |
 
-     lead 判断 **Model R 更可能为 owner 本意**（裁决的提问语境只涉及 ON 条件的机械列；且 Model O 会让原始设计自带缺陷），
-     但**未擅自采信**，已回问（见 `PROGRESS.md §58.3`）。⇒ 消歧结论落地前，⛔ **不得据此收窄任何既有检查**。
+     lead 曾判断 **Model R 更可能为 owner 本意**（裁决的提问语境只涉及 ON 条件的机械列；且 Model O 会让原始设计自带缺陷），
+     但**未擅自采信**，已回问。⇒ ✅ **已消歧：owner 选 Model O**，见 **D-25**（含 lead 补齐的决定性事实与重开条件）。
+- **复盘结论**：（待填）
+
+---
+
+### D-25｜授权模型的判据口径：Model O（**仅输出**才需授权）—— 推翻「非输出字段也需授权」的既有实现
+
+- **日期 / 出处**：2026-10-13 23:5x · 本会话（owner 回答 `D-24` 判据 3 的消歧提问）
+- **背景**：`D-24` 的裁决词「**仅输出才算**」有两种解读（Model R：**用户声明**即需授权 / Model O：**仅输出**才需授权）。
+  lead 实测发现 Model O 会使**已入库的两批 + 一处原始设计**落入「过严」范围，故列为消歧项并**冻结**了在飞 agent 的授权面改动（`r43-tf3-duration`）。
+
+**摆在桌上的候选**（提问原文，逐字）
+
+> **【授权口径】「仅输出才算」这条裁决的适用范围是哪一种？**（决定 `T-F4`/`T-F5` 与原始设计是否需要返工收窄）
+> 1. **Model R：用户声明即需授权（推荐）** — 「本裁决只排除『编译器机械推导、无人声明的 FK 列』。既有 7 处检查
+>    （measure 字段 / filter 字段 / dimension / per / requires 锚点 / 查询窗口锚点）全部正当，`T-F4`/`T-F5` 无需返工，`grantsFor` 不变。」
+> 2. **Model O：仅输出才需授权** — 「凡不进结果集的字段都不需授权。则 `m.Filter` / `m.Per` / `requires.correlate` /
+>    `requires.date_field` / `q.DateField` 五处过严，需返工收窄，并同步改 `grantsFor` 与对应单测
+>    （其中 `filter` 一处出自原始设计 `922a4ce`）。」
+
+- **owner 裁决**：**Model O：仅输出才需授权**
+- **裁决理由（owner 原话）**：见上（未另陈述）
+- 🔴 **lead 在实现前补做的决定性取证（🅐🅑🅒 混合，`D-24` 消歧的关键依据）**：
+  lead 原本怀疑 Model O 会打开**推断通道**（谓词字段不需授权 ⇒ 可用 `filter` 二分法提取敏感字段值）。
+  **实测后该怀疑不成立**，理由如下：
+
+  | # | 取证 | 结论 |
+  |---|---|---|
+  | 1 | `Query`/`Require`/`Measure` 结构（`types.go:104-128`）**无任何 param 字段**；`internal/analytics/` 全目录 **零** `Param`/`Placeholder`/`bind` 命中（双手段复验） | ⛔ **无运行期参数设施** |
+  | 2 | 语料实证：`filter: [{ field: status, op: one_of, values: [done] }]`（`analysis.yaml:39`）、`window: { period: month }`（`:22`/`:34`/`:48`） | 谓词取值与窗口**均为编译期字面量** |
+  | 3 | ⇒ 推论（**强**）：analytics 查询是**编译期声明**（由 `analysis.yaml` 预先声明、经 `scc` 编译），**终端用户无法拼装或参数化谓词** | 终端用户**不可控**谓词 ⇒ **不构成推断通道** |
+
+  ⇒ **Model O 在当前 DSL 下是自洽的**：subject 唯一能观测的是**输出**（维度 + 量测），谓词属**设计期**属性、非 subject 面。
+  反过来，Model R 的额外检查会造成**能力误拒**（一条只输出 count、但谓词落在 subject 不可读字段上的合法预声明查询会被拒绝，而 subject 从未见过该字段的值）。
+- **裁决的直接落地（本批尚未执行，见 §见 `PROGRESS.md §59.3` 的返工计划）**：
+  | 落点 | 处置 |
+  |---|---|
+  | `m.Field`（量测聚合字段，值即输出） | ✅ **保留**检查与登记 |
+  | `d.Field`（维度，分组键进 SELECT） | ✅ **保留**检查与登记 |
+  | `m.Filter[].Field`（WHERE，非输出；出自 `922a4ce` 原始设计） | 🔴 **移除**检查 + 移除登记 |
+  | `m.Per`（内层 GROUP BY 键，非输出；`T-F4` 新增） | 🔴 **移除**（⇒ `T-F4` 被回退） |
+  | `r.Correlate` · `r.DateField` · `q.DateField`（谓词/窗口锚点，非输出；`T-F5` 新增） | 🔴 **移除**（⇒ `T-F5` 被回退） |
+  | `grantsFor` 的 `consumed` | 🔴 只保留**输出字段** |
+  | `ON` 条件两侧的机械 FK 列 | ✅ 已由 `D-24` 排除，本就不检查 |
+- **影响面实测（🅑）**：⛔ **不改 conformance 计数** ——
+  ① `analytics.json` 的 `rejected_fields`（`sqlgen.go:246`）在该语料下**为空**（`expected/analytics.json` 零命中）；
+  ② 全语料**无**「敏感性拒绝」类负例（`conformance/` 内 `HiddenSensitive`/`visibility` 零命中）；
+  ③ `analytics.ir.json` **不在** conformance 的 `produced` map（由 `cmd/scc/analytics.go:171` 写出，属 CLI 产物）⇒ 不被比对；
+  ④ `presentation.x6` 的 `expect_write_rejected_fields` 是**另一概念**（写路径投影，`negativepatch.go:130`），与 analytics 无关。
+- **可证伪判据 / 🔴 重开条件**：
+  1. **重开条件（核心）**：**若 analytics DSL 引入运行期参数**（filter 取值 / 窗口边界 / limit 由请求提供，或出现 `params` 字段与占位符），
+     ⇒ 谓词即成为**终端用户可控的推断通道**（`filter: sensitive > v` 可二分提取值）⇒ **本条必须重开**，
+     届时「输出 + 谓词」的复合判据才成立。判据观测点：`types.go` 的 `Query`/`Measure`/`Filter` 是否出现参数载体。
+  2. **误拒是否消失**：返工后「谓词落在不可读字段上的合法查询」应当**编译通过** —— 这是 Model O 的**正向收益**，须有单测钉住。
+  3. **输出面是否仍被保护**：`m.Field`/`d.Field` 的检查必须**仍能变红**（照 `T-F4` 的受控对照范式：`customer` vs `secret_owner`，唯一差别 `Sensitive: true`）。
+     ⛔ 若返工把「输出字段的检查」一起删掉，则本裁决被**过执行**（那是 Model「都不检查」，不是 Model O）。
+  4. **`grantsFor` 的语义是否随之改写**：其注释自称 `the auditable form of "authorization was applied"`
+     ⇒ Model O 下它的正确含义是「**被观测字段的授权记录**」，注释须改，否则注释与行为不符（这是本仓最易漏的一类 drift）。
 - **复盘结论**：（待填）
 
 ---
