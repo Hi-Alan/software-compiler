@@ -4369,4 +4369,29 @@ On: alias + "." + naming.FKName(ref.Target) + " = " +
 已向 `r43-tf3-duration` 发送指令修正：⛔ 不新增任何 `rejectField`/`grantsFor` 登记、⛔ 不改 `T-F4`/`T-F5` 既有检查与测试；✅ 其余（语言/IR/校验/词法/渲染/语料/六个实验/验收）**照常推进**，并在报告中加一节「授权面：按 lead 指令冻结」。
 ⇒ **不 halt 整个任务**（避免丢弃已完成的 `duration` lowering 工作），只冻结与本裁决冲突的那一面。
 
+⚠️ **实测：冻结指令发出时它已加了 3 处**（`compile.go` 新增 3 处 `rejectField` + 3 处 `consumed[...]`）：
+① `m.Duration.ToField`（`ent` 侧）② `from.Correlate`（`ent` 侧）③ `from.DateField`（`fromEnt` 侧，**host-correct**）。
+⇒ 已追加指令：**保留这 3 处、不改不删**（`T-F6` 需要「改前」参照），⛔ **不要为它们新增断言会拒绝的测试**（`compile_test.go` 当前 **0 改动** ⇒ 尚未污染），收窄统留给 `T-F6`。
+
+### 59.6 「是否进输出」的**精确操作化**（`D-25` 的落地口径）
+
+「仅输出才算」需要一个可机械判定的判据，否则 `T-F6` 无法执行。lead 的操作化：
+
+> 字段需授权 ⇔ **它的值经（可含聚合/变换）进入查询的输出**；
+> 值仅用于**门控**（谓词 / 连接键 / 非投影的分组键）⇒ 不进输出 ⇒ 不需授权。
+
+**判别线 = 值的去向是「变换」还是「门控」**：
+
+| 字段 | 值的去向 | 口径 |
+|---|---|---|
+| `m.Field`（聚合字段） | 聚合值即输出 | ✅ 需授权 |
+| `d.Field`（维度） | 分组键**且被投影** | ✅ 需授权 |
+| `m.Duration.ToField` | 参与 `AVG(to − MIN(from.date))` | ✅ 需授权 |
+| `from.DateField`（duration） | 经 `MIN()` 参与同一算术 | ✅ 需授权 |
+| `m.Per` | 内层分组键，**未被投影** | 🔴 不需授权 |
+| `m.Filter[].Field` · `r.Correlate` · `r.DateField` · `q.DateField` · `from.Correlate` | 仅门控 | 🔴 不需授权 |
+
+⚠️ **该操作化使 §59.2 的「5 移除」变为「6 移除」**（新增 `duration.from.correlate`），而 `duration.to_field` / `from.date_field` 两处**保留** —— 即 `T-F3` 已加的 3 处中是 **2 保留 / 1 移除**。
+⚠️ **此操作化未经 owner 单独确认**，由 lead 依 `D-25` 归纳得出。⇒ 它是 `T-F6` 的**执行口径**；若 owner 认为「进输出」应更宽（例如「凡参与查询者」）或更窄（例如「仅直接投影的列」），`T-F6` 的清单须相应调整（已登记为 `D-25` 待复核项）。
+
 ---
