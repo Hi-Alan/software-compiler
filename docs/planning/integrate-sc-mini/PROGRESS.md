@@ -4099,8 +4099,34 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 | # | 项 | 状态 |
 |---|---|---|
 | `T-F4` | `per` 授权检查 + grant 登记 | ✅ **完成并复核通过**（§54） |
-| 🔴 **缺口线**（新登记） | `requires`/`q.DateField` 的授权面（§54.5 缺口 **2/3/4**） | ⏳ **待裁**：并入 `T-F3` 同批 or 单开「授权面补齐」批 |
+| 🔴 **缺口线**（新登记） | `requires`/`q.DateField` 的授权面（§54.5 缺口 **2/3/4**） | 🔄 **已派发 `T-F5`**（见 §55）；判为与 `T-F4` 同性质（不需 owner 裁决） |
+| `T-F3` | `duration`（不含 `share_above`） | ⏳ 取证已备（§51）+ 落点已备（`R40` §5）⇒ **待 `T-F5` 落地后派发**（站干净授权基线） |
+| fail-open？ | `compileRequire` 的 `ok=false` 静默跳过是否可达（§55） | ⏳ `T-F5` 取证中 |
 | `T-F3` | `duration`（不含 `share_above`） | ⏳ 取证已备（§51）+ 落点已备（`R40` §5）⇒ **可派发**，待上述裁决 |
 | 缺口 B | `per` + 兄弟 measure 的诊断码化 | ⏳ 待裁（§52.5） |
 | 缺口 C/E | manifest 不记 per 语义 · per+filter 无语料 | ⏳ 并入 `O3` / 登记 |
 | 环境 | `actions.x6` 在本机反复 137（含 T1 容器层 composer 阶段） | ⚠️ **记环境问题**（§54.1 口径），非本批引入 |
+
+---
+
+## §55 📌 派发记录：`T-F5`(`r41-tf5-authz-line`) —— 补齐 `requires` / 窗口锚点的**授权面**（2026-10-13 21:2x）
+
+**派发依据**：§54.5 的缺口线（缺口 **2/3/4**）。lead 已判其**与 `T-F4` 同性质**（同一闸门 `rejectField` 在四类字段上的一致性），**不需 owner 级裁决**。
+
+**派发前 lead 取证（两条，决定了任务书形状）**：
+
+| # | 事实 | 证据 | 影响 |
+|---|---|---|---|
+| 1 | 🔴 **`compileRequire` 签名不含 `allowed` / `subject`** | `compile.go:503`：`func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *WindowIR) (RequireIR, bool)` | 授权检查**必须落在调用点** `:330-334`（在 `compileQuery` 作用域内，那里有 `allowed`/`subject`）⇒ 任务书已写明，避免 agent 为改签名而扩面 |
+| 2 | ✅ **语料影响面极小** | 全仓 `requires:` **仅 1 处** = `analytics.x6/input/analysis.yaml:106-109`，其 `correlate: customer` / `date_field: visited_on` 均为 **unrestricted**（`R40` §3-E3 的 grant list 已证） | ⇒ 修复**不应扰动任何既有语料判定** ⇒ 验收断言可写死「`analytics.x6` **应仍为 115**」；数值若变则**先停下归因**，⛔ 不许改语料 |
+
+🔴 **另发现一处待取证的形态**（已写进任务书 Q1）：`compileRequire` 返回 `ok=false` 时，调用点 `:331-333` **静默跳过**该 require（不拒绝、不报错）。若该路径**可达** ⇒ 这是 **fail-open**（静默丢过滤条件 ⇒ 结果集变大 ⇒ 静默错误结果），与 `T-F2` 发现 ① 的 fail-open 同族。**本轮只要求取证与登记**，是否一并处置由 Q1 结论 + owner 决定。
+
+**任务书要点**：
+1. **第一步取证三问（⛔ 先做，做完才动代码）**：**Q1** `compileRequire` 的 `ok=false` 路径可达性 + validate 是否已保证 requires 有效；**Q2** `r.DateField` 在**哪个实体**上解析（⇒ 决定用哪个 allowed 集合，本轮最易错点）；**Q3** `snap` 取「某实体某 subject 可读字段集合」的**确切 API 名**（⛔ 不转抄 `R40` §5 的 `QueryableFields`，须复核真实存在）。
+2. **修四项**（全在 `compile.go`）：`r.Correlate` / `r.DateField` 的 `rejectField`（照 `:378-396` 的 **host-correct** 范式）+ `q.DateField` 的 `rejectField`（⚠️ `SystemDateAnchor` 是默认值**非真实字段**，不得检查）+ `grantsFor` 补 `q.Requires` 登记。
+3. **实验**：E1（越权 `requires` ⇒ 必须拒，报**具体原因**）+ E2（判别力：守卫改必然通过 ⇒ E1 变红）+ E3（登记判别力：用**单测或 `analytics.ir.json` diff**，因该 IR **无 artifact golden**）+ 🔴 **fail-closed 反证**（「有权字段仍须通过」——照 `T-F4` 先例，两条断言**互补**才能钉死）。
+4. **验收**：`analytics.x6` **应仍为 115** + 裸跑 50 / presentation 77 / wire 51 / reporting 79 / service 67 + `go test` ok20/FAIL0；⚠️ `actions.x6` **本机当前反复 137**（已知环境问题）⇒ **跳过并如实登记「未执行 + 原因」**。
+5. **停止条件**（四类硬停）+ ⛔ 不得为让测试变绿而放宽既有断言。
+
+**后续**：`T-F5` 收口 → lead 独立复核（含**自设计注入实验**）→ 代提交 → 派 `T-F3`（`duration`，**不含 `share_above`**；届时将站在**干净的授权基线**上）。
