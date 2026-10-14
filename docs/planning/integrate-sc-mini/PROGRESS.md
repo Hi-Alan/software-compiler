@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
-> 最后更新：2026-10-14 03:3x（**主线到 §71：R50 切片 A（`5f72249`）+ 切片 B（`45cdc4e`）均已落地；`ps:*` 6→5。owner 新政策「成文契约但无消费者 ⇒ 参考其他项目补齐消费者」⇒ R52 只读侦察批在途。S3d 下一步 = 切片 C/D**）
+> 最后更新：2026-10-14 04:0x（**主线到 §72：R50 切片 A/B 落地（`ps:*` 6→5）；owner 政策「成文契约但无消费者 ⇒ 参考其他项目补齐消费者」首案完成 —— `PRES-069` 由 Reserved **转正** + `cmd/agui-emit` 消费 `compare_of`（`f115305`/`a87516c`）。S3d 下一步 = 切片 C/D**）
 
 > 🔴 **文件已二次拆分（2026-10-12 21:0x）**：本文件从 3103 行压到约 660 行。  
 > §6–§41 的历史叙事（1912 行）移至 **`PROGRESS-ARCHIVE-R6-R17.md`**，
@@ -5049,6 +5049,46 @@ B = `ps:emphasis`（`tir2.PageCol.Emphasis`，新字段）· C = `ps:blocks`（`
 
 ### 71.7 下一步
 `R52` 方案回来后 → 实现批（在 `cmd/agui-emit` 补齐消费者，含承重判据）→ 再回到 S3d 前置切片 **C = `ps:blocks`** → **D = `ps:compose`** → v1 删除 D1–D4。⛔ 切片 C/D 仍**逐批串行**（不得并行改 `tir2`）。
+
+---
+
+## §72 ✅ 第 52 轮（`R52`）收口 —— owner 政策「成文契约但无消费者 ⇒ 补齐消费者」**首案落地**
+
+**开工锚点** `HEAD = 8101f7e` → **收工** `a87516c`（三次提交：`0b7a2db` 侦察报告 / `f115305` Part A / `a87516c` Part B）。
+⚠️ 全程排除兄弟会话在途的 `internal/conformance/targetlayer.go`（收工时仍 `M`）。
+
+### 72.1 交付
+- `reports/R52-agui-emit-compare-consumer-plan.md`（287 行跨仓侦察 + 方案）。
+- **Part A**（`f115305`）：`internal/diagnostic/codes.go:290` 的 `PRES-069` **`StatusReserved → StatusActive`**（数号位/meaning/Namespace 均不动；未碰 `PRES-067` 的故意留空）；新增 `internal/analytics/twin_links.go` 的 `ValidateTwinLinks`（**5 条规则**，族级码 `PRES-069` + 具体消息：① generated 无 `compare_of` ② `compare_of` 不在 manifest ③ 自指 ④ 两孪生同主 ⑤ 非孪生带 `compare_of`）；接线在 `cmd/scc/analytics.go` 的 `GenerateSQL` 之后、**写任何产物之前**（`fatal` ⇒ exit 1，非法 manifest 不落盘）。
+- **Part B**（`a87516c`）：`cmd/agui-emit/main.go` 的 `query` 加 `Generated`/`CompareOf`（**零 schema 扩张**）；新增 `comparePairs`（**4 条 fail-closed 规则**）；`emit` 在发射前解析、出错即 return（exit≠0、零事件）；`analytics.columns` 事件注解 —— 孪生 `generated:true`+`compareOf`、主查询 `baselineOf`（**由孪生反推**，⛔ 非 `_prev` 后缀假设）；`internal/conformance/agui_e2e_test.go` 新增 `checkComparePairingRules` + resident self-proof；`events_all.ndjson` 重生成（6 行）。
+
+### 72.2 🔴 侦察关键反证（决定方案形态）
+**无成熟「双向」消费者可移植**：sc-mini 的主→孪生回指键 `compare:{kind,baseline_id}` **按构造即死**（`internal/pass/analytics.go:32` 按值 append `qp` 早于 `:40-43` 改局部 `qp.Compare`；实跑 IR golden 逐字节相同且**无该键**）⇒ 改判为「基于本仓现有**单向** `compare_of` **首次实现**」。真消费者只在 sc-mini：`internal/analyticspublish/publish.go:77-80`（读 `Generated` 报 `PRES-069`）+ `examples/agent-analytics/envelope.py:527-544`（`compare_of` 配对孪生↔主并断言维度键对齐）。
+**Part A 不是新造**：`PRES-069` 本仓**早已预留**且 meaning 逐字覆盖该语义 ⇒ 本批是它的**转正**。
+
+### 72.3 lead 独立复核（⛔ 全部自跑，未采信自述）
+| 复核项 | 结果 |
+|---|---|
+| 两次提交文件清单 | ✅ 各 4 文件，⛔ **无 `targetlayer.go`** |
+| 全仓 `go test ./...` | ✅ **20 包 0 FAIL**（我亲跑） |
+| conformance 计数 | ✅ `analytics.x6` **133** · `presentation.x6` **77**（我跑 skill 脚本读日志原文） |
+| **F2（「以前不读/现在读」）** | ✅ **我自建对照**：用 `git worktree add --detach`（⛔ 非 stash）在 `0b7a2db` 构建旧 emitter ⇒ 旧版对 dangling 契约 **exit 0 且输出与 clean 逐字节相同**（sha `5397a15e…`）；新版 **exit 1 / stdout 0 字节 / stderr 命名该 id** |
+| golden 一致性 | ✅ 我独立构建的新 emitter 输出与 committed `events_all.ndjson` **逐字节相同**；归因 = 3 主 `baselineOf` + 3 孪生 `compareOf` + 3 `generated`（其余 51 行不变） |
+| **承重突变 A**（自设计，⛔ 未沿用 agent 口径） | ✅ 禁 `twin_links.go` 规则⑤ ⇒ `TestValidateTwinLinksNonTwinWithBaseline` **红**（`returned 0 diagnostic(s), want exactly 1`）；还原 sha 一致 |
+| **承重突变 A′（端到端接线证明）** | ✅ 把产出端 `compile.go:526` 写成悬空 id ⇒ `scc analytics` **exit 1**、报 3 条 `PRES-069 at queries[…]`、**`analytics.json` 未落盘**；还原 sha 一致 |
+| **承重突变 B**（自设计） | ✅ 禁 `main.go` 悬空检查 ⇒ 对 dangling 契约**恢复 exit 0**（输出 11478 B）⇒ 该检查是新行为唯一来源；还原 sha 一致 |
+
+### 72.4 残留登记（⛔ 不得视作已解决）
+| # | 缺口 | 建议 |
+|---|---|---|
+| 1 | **Part A 的闸门无「正常输入可达」触发面**：孪生由编译器**按构造**正确产出 ⇒ 端到端只有产出端被改坏时才触发（72.3 A′ 即用突变证明）。⇒ 它是**防御闸门**，不是行为闸门 | 接受（闸门的本意）；但引用时须声明「正常输入不可达」 |
+| 2 | **emitter 4 规则 vs 产出端 5 规则的不对称**：`comparePairs` 不拦「非孪生带合法 compare_of」，会**静默不标注**。该形态已被 Part A 规则⑤ 在源头拦截 ⇒ 正常 manifest 不可达；但**手写契约**可达 | 可选补第 5 条（一行、风险低）；本批**未加**（R52 报告 S2 原文即 4 条） |
+| 3 | `twin_links.go` **首次给 `internal/analytics` 引入 `internal/trace` 依赖**（`Source = trace.DocumentElement(DefaultFilename)`）；同包既有诊断经 `pres` 构造**不设 `Source`** | 风格分歧；若倾向包内一致可撤该行（lead 的 prompt 里「照抄同包写法」与「带 Source」自相矛盾，agent 已如实指出） |
+| 4 | `TestActiveAnalysisCodesHaveARaisingSite` **名实不符**：正文只校验「Reserved 码无 raiser」，并不校验「Active 码有 raiser」（注释却如此声称） | 超本批范围；建议另开小批改名或补断言 |
+| 5 | schema 扩张**必要性判定 = 本批不扩张**（两键早已在 `analytics.schema.json:65-72` 声明；`compareOf`/`baselineOf` 是**事件 value 内键**，事件无 schema 校验器；未加 `kind`/`baseline_id`/新事件名） | 记录在案 |
+
+### 72.5 下一步
+回到 S3d 前置切片：**C = `ps:blocks`**（`tir2.Page.Blocks` + 新 `PageBlock` + 两个 v2 `form.vue.jet` 新增 Blocks 段）→ **D = `ps:compose`**（⚠️ 唯一触 `wire.go`，风险最高）。⛔ **逐批串行**（不得并行改 `tir2`）。另 §71.4 残留「x6 `frontend.ir.v2.yaml` 未被任何测试比较」待处置（删或接比较）。
 
 ---
 
