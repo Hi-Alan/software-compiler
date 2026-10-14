@@ -4034,3 +4034,73 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 ⚠️ **lead 的前置判断（可被报告推翻）**：该缺口的处置**不应等待 owner 级裁决** —— 它是「恢复 `rejectField` 在四类字段上的一致性」（`m.Field` / `filter` / `dimension` 三者早已检查，`per` 是遗漏）。若报告证据显示这反而是**有意的设计选择**，则本节结论作废并回到 owner 待裁。
 
 **后续**：`T-F4` 收口 → lead 独立复核 → 代提交 → 派 `T-F3`（`duration`，**不含 `share_above`**）。
+
+---
+
+## §54 ✅ `T-F4`(`r40-tf4-per-grant`) 收口 —— `per` 缺口的授权检查 + grant 登记（⚠️ **agent 死于框架 socket 错误，工作已完成**）
+
+### 54.1 ⚠️ 失败性质判定：**执行通道故障，非任务失败**
+
+`r40-tf4-per-grant` 上报 `400 connect ECONNREFUSED /var/folders/.../workbuddy-pac-13169-*.sock`（跑满 16m15s 后）。按本项目纪律，**以文件系统事实为唯一判据**，实测：
+
+| 事实 | 证据 |
+|---|---|
+| 实质工作**已完成** | `internal/analytics/compile.go` **+19/−0**、`internal/analytics/compile_test.go` **+139/−0**（3 测试 + 1 fixture） |
+| 报告**已产出** | `docs/planning/integrate-sc-mini/reports/R40-TF4-per-grant.md`（263 行，含 E1/E2/E3 逐字输出） |
+
+⇒ 失败发生在**收尾阶段**（socket 断连），**不是**工作失败。agent 终止后其改动**不自动入库** ⇒ 由 lead 代提（§54.4）。**⛔ 未就地重试**（纪律：换通道取证，不原地重试）。
+
+### 54.2 lead 独立复核（⛔ 不采信自述）—— 全项成立
+
+| # | 复核项 | 我的实测 | 判定 |
+|---|---|---|---|
+| 1 | 🔴 **E3 降级判据的前提**：`analytics.ir.json` **无 golden** | `internal/conformance/analytics_artifacts.go:103-123` 的 `produced` map 只含 `sql/**`、`analytics.json`、`catalog.json`；`expected/` 目录实测**只有** `analytics.json`/`catalog.json`/`sql`；全仓 `analytics.ir` 仅命中 `cmd/scc/*.go` + `internal/analytics/catalog.go` | ✅ **前提成立**（E3 用「单测 + artifact diff」替代 golden 是**必要**而非偷懒） |
+| 2 | 🔴 **缺口 2**：`compileRequire` 内 `rejectField` 计数 | `awk '/^func compileRequire/,/^}/' \| grep -c rejectField` = **0** | ✅ 成立 |
+| 3 | 🔴 **缺口 3**：`q.DateField` 只登记不检查 | `compile.go:681-683` 登记进 `consumed`；`compileQuery` 内 `rejectField(...DateField)` 计数 = **0** | ✅ 成立 |
+| 4 | E1 单测**判别力根基** | fixture 中 `customer` 与 `secret_owner` **唯一差别 = `Sensitive: true`**（受控对照）；断言的是**具体原因** `reason == HiddenSensitive`（非「有拒绝即可」）；且**自带 fail-closed 反证**（`TestPerOnAllowedReferenceKeepsCompiling`） | ✅ **高质量** |
+| 5 | 常态验收 | `go test` **ok 20 / FAIL 0** · analytics **115** · 裸跑 50 · presentation 77 · wire 51 · reporting 79 · service 67（全 exit 0） | ✅ 与自报**逐数一致** |
+
+### 54.3 🔴 lead 自设计的两个注入实验（`T-F4` 的 E2/E3 之外的第二层）
+
+它的 E2 做的是「**删臂/短路**」（构建失败路径）。我补的是**语义突变**（仍可编译但语义不同）——这才是检验「闸门绿但产物坏」的那一层：
+
+| 注入 | 改法 | 结果 |
+|---|---|---|
+| **A** | 把守卫改为 `if false && m.Per != "" && !isAllowed(...)` | `EXIT=1`：`TestPerOnForbiddenReferenceIsRefused` 报 **`rejected=[]`** ⇒ 守卫**真在起作用**，E1 不是恒真断言 |
+| **B** | grant 登记**错认字段**：`consumed[m.Per]` → `consumed[m.Field]` | `EXIT=1`：`got [{Field:amount Basis:role:finance}]`（`customer` 消失）⇒ E3 判据①钉住的是**正确字段**，非「有登记即可」 |
+
+两次均**还原后 sha256 复原**（`00e76236…7b70`）、`git diff --numstat` 回到 **19/0**。
+
+⚠️ **一个值得记录的观察**：注入 A 让 E1 变红的同时，`TestPerOnAllowedReferenceKeepsCompiling` **仍绿** ⇒ 两条断言**互补**：单靠任一条，劣质实现（如「拒绝所有 `per`」）都能骗过；两条合起来才钉死。这正是 §54.2 第 4 项判它「高质量」的实质理由。
+
+### 54.4 提交（lead 代提，路径限定）
+
+| 提交 | 内容 |
+|---|---|
+| `33bb955` | `fix(analytics)`: `per` 副字段的 `rejectField` 授权检查 + `grantsFor` 登记 + 3 单测（3 files, +421） |
+
+### 54.5 🔴 本轮最重要的发现：这**不是**「`duration` 会放大四倍」，而是**一条既有的缺口线**
+
+`T-F4` 的 §5 在给 `duration` 找落点时，**顺带证伪了 lead 在 §52.5 的表述**。我逐条复核后确认：缺口的范围比我原先判断的**更广**——
+
+| # | 缺口 | 状态 | 证据（HEAD 锚点） |
+|---|---|---|---|
+| 1 | `m.Per`（measure 副字段） | ✅ **本批闭合** | `compile.go:346-357` / `:656-662` |
+| 2 | `r.Correlate` / `r.DateField`（`requires` 的两个字段） | 🔴 **无 `rejectField`**（**预存**，非本批引入） | `compileRequire` 内 `rejectField` = 0；`compile.go:512`/`:528` |
+| 3 | `q.DateField`（查询窗口锚点） | 🔴 **只登记、不检查**（**预存**） | `compile.go:681-683` 登记 vs `compileQuery` 无检查 |
+| 4 | `q.Requires` 的 grant 登记 | 🔴 **完全未登记**（**预存**） | `grantsFor` 无 requires 循环 |
+
+⇒ **修正 §52.5 的表述**：`duration` **不是**引入新缺口，而是**落在这条既有的缺口线上**——它一次性消费 `from.correlate` / `from.date_field` / `to_field` **3 个字段**，会把这族缺口再加 3 条。
+⇒ **对 `T-F3` 任务书的影响**：不能再把 `T-F3` 写成「实现 `duration` + 顺手加 4 个检查」，而应写成「**补齐 `requires`/`duration` 这一族的授权面**」——否则下一个 measure 类型还会再撞一次。
+⏳ **是否把缺口 2/3/4 并入 `T-F3` 同批，或单开一个「授权面补齐」批次，属排期决策 ⇒ 列出待 owner 裁。**
+
+### 54.6 待办更新
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F4` | `per` 授权检查 + grant 登记 | ✅ **完成并复核通过**（§54） |
+| 🔴 **缺口线**（新登记） | `requires`/`q.DateField` 的授权面（§54.5 缺口 **2/3/4**） | ⏳ **待裁**：并入 `T-F3` 同批 or 单开「授权面补齐」批 |
+| `T-F3` | `duration`（不含 `share_above`） | ⏳ 取证已备（§51）+ 落点已备（`R40` §5）⇒ **可派发**，待上述裁决 |
+| 缺口 B | `per` + 兄弟 measure 的诊断码化 | ⏳ 待裁（§52.5） |
+| 缺口 C/E | manifest 不记 per 语义 · per+filter 无语料 | ⏳ 并入 `O3` / 登记 |
+| 环境 | `actions.x6` 在本机反复 137（含 T1 容器层 composer 阶段） | ⚠️ **记环境问题**（§54.1 口径），非本批引入 |
