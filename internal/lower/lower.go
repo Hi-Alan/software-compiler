@@ -179,29 +179,35 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// a form field order) compiled through the v2 pipeline; the value in
 	// brackets is what the v2 frontend IR actually carries for that fact:
 	//
-	//   ps:compose      — no compose column reaches the IR. tir2.PageCol
-	//                     (internal/tir2/frontend.go) has Name/Label/Type and
-	//                     no Format/Parts/CellExpr, so there is no carrier.
-	//   ps:blocks       — tir2.Page has no Blocks field at all.
-	//   ps:overlay      — the pre-existing registration, kept.
-	//   ps:interaction  — the pre-existing registration, kept.
-	//
-	// The two entries removed by R50 slice A, recorded so their absence is a
-	// statement rather than a silent drop:
-	//
-	//   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
-	//                     from the view's ColSpec.Label by presentation.ProjectV2
-	//                     (compile.runV2, after Lower). A PS that renames a
-	//                     column now reaches frontend.ir.v2.yaml.
-	//   ps:form-order   — DROPPED. Page.Fields is reordered to the view's
-	//                     EffectiveFormFields order by presentation.ProjectV2.
-	//
-	//   ps:emphasis     — DROPPED by R50 slice B. PageCol.Emphasis now exists
-	//                     and is overwritten from the view's ColSpec.Emphasis by
-	//                     presentation.ProjectV2, so a PS column emphasis
-	//                     reaches frontend.ir.v2.yaml (the target renders it as
-	//                     the `em-<emphasis>` class).
-	//
+//   ps:compose      — no compose column reaches the IR. tir2.PageCol
+//                     (internal/tir2/frontend.go) has Name/Label/Type and
+//                     no Format/Parts/CellExpr, so there is no carrier.
+//   ps:overlay      — the pre-existing registration, kept.
+//   ps:interaction  — the pre-existing registration, kept.
+//
+// The two entries removed by R50 slice A, recorded so their absence is a
+// statement rather than a silent drop:
+//
+//   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
+//                     from the view's ColSpec.Label by presentation.ProjectV2
+//                     (compile.runV2, after Lower). A PS that renames a
+//                     column now reaches frontend.ir.v2.yaml.
+//   ps:form-order   — DROPPED. Page.Fields is reordered to the view's
+//                     EffectiveFormFields order by presentation.ProjectV2.
+//
+//   ps:emphasis     — DROPPED by R50 slice B. PageCol.Emphasis now exists
+//                     and is overwritten from the view's ColSpec.Emphasis by
+//                     presentation.ProjectV2, so a PS column emphasis
+//                     reaches frontend.ir.v2.yaml (the target renders it as
+//                     the `em-<emphasis>` class).
+//
+//   ps:blocks       — DROPPED by R50 slice C. Page.Blocks now exists
+//                     (tir2.PageBlock, same shape as v1's tir.PageBlock) and
+//                     presentation.ProjectV2 overwrites it from the view's
+//                     MaterializeBlocks (the same source v1's projectForm
+//                     used), so a PS field-group now reaches
+//                     frontend.ir.v2.yaml.
+//
 	// 🔴 R12-L2-WIRING re-measured all seven after the wiring landed and
 	// removed NONE, because none of them became wired. The evidence is the
 	// frontend IR itself, not an inference from the code: compiling both
@@ -235,7 +241,6 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// the no-consumer / no-PS fallback. That closure is a DP fact and stays
 	// out of this list; nothing here is discharged by it.
 	frontend.Pending = append(frontend.Pending,
-		"ps:blocks",
 		"ps:compose",
 		"ps:interaction",
 		"ps:overlay",

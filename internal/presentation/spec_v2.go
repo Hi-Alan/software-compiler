@@ -18,11 +18,13 @@ import (
 //   - ps:emphasis   — a plain list column's Emphasis is overwritten from the
 //     view's ColSpec.Emphasis (v1 projectListColumns, spec.go:451-452); the
 //     target renders it as the `em-<emphasis>` class.
+//   - ps:blocks     — a form page's Blocks are written from the view's
+//     MaterializeBlocks (v1 projectForm, spec.go:470-483): one tir2.PageBlock
+//     per group/block, ID/Type/Title/Fields carried verbatim.
 //
 // The rest of the v1 overlay is deliberately NOT ported here yet: compose
-// columns (ps:compose) need PageCol.Format/Parts/CellExpr, and page blocks
-// (ps:blocks) need a tir2.Page.Blocks carrier — neither of which exists in
-// tir2. Those remain on the frontend pending list.
+// columns (ps:compose) need PageCol.Format/Parts/CellExpr, which tir2 still
+// does not carry. That remains on the frontend pending list.
 //
 // The v2 path already fails the build on a structurally invalid PS
 // (compile.runV2's R18 gate runs LoadFromDir + validateStructure before
@@ -96,14 +98,19 @@ func projectListColumnsV2(page *tir2.Page, view *View) {
 	}
 }
 
-// projectFormV2 mirrors v1's projectForm (spec.go:458) for the field order, but
-// is fail-closed where v1 is: like v1 it rebuilds page.Fields in
-// EffectiveFormFields order, but a name with no matching page field no longer
-// silently appends the zero PageField (empty Name). It emits the same PRES-002
-// error v1's Project does (spec.go:385-389, same message) and SKIPS the name,
-// so an invalid PS can neither splice a phantom field into the IR nor slip
-// through with no diagnostic. The caller (compile.runV2) turns these
-// diagnostics into a build failure, mirroring the R18 gate.
+// projectFormV2 mirrors v1's projectForm (spec.go:458) for the field order and
+// the field-group blocks, but is fail-closed where v1 is: like v1 it rebuilds
+// page.Fields in EffectiveFormFields order, but a name with no matching page
+// field no longer silently appends the zero PageField (empty Name). It emits
+// the same PRES-002 error v1's Project does (spec.go:385-389, same message)
+// and SKIPS the name, so an invalid PS can neither splice a phantom field into
+// the IR nor slip through with no diagnostic. The caller (compile.runV2) turns
+// these diagnostics into a build failure, mirroring the R18 gate.
+//
+// The blocks half mirrors v1 verbatim (spec.go:470-483): the same
+// MaterializeBlocks source, the same id/type/title/fields copy, and the same
+// "no blocks ⇒ nil" clearing — so neither compiler invents a second block
+// semantic.
 func projectFormV2(page *tir2.Page, view *View) []diagnostic.Diagnostic {
 	byName := make(map[string]tir2.PageField, len(page.Fields))
 	for _, field := range page.Fields {
@@ -127,5 +134,20 @@ func projectFormV2(page *tir2.Page, view *View) []diagnostic.Diagnostic {
 		ordered = append(ordered, field)
 	}
 	page.Fields = ordered
+
+	blocks := MaterializeBlocks(*view)
+	if len(blocks) == 0 {
+		page.Blocks = nil
+		return diags
+	}
+	page.Blocks = make([]tir2.PageBlock, len(blocks))
+	for i, b := range blocks {
+		page.Blocks[i] = tir2.PageBlock{
+			ID:     b.ID,
+			Type:   b.Type,
+			Title:  b.Title,
+			Fields: append([]string(nil), b.Fields...),
+		}
+	}
 	return diags
 }

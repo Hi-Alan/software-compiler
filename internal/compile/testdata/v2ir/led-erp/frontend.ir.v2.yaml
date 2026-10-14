@@ -1310,7 +1310,6 @@ pending:
     - dp:l4
     - pattern:approval
     - pattern:audit-log
-    - ps:blocks
     - ps:compose
     - ps:interaction
     - ps:overlay

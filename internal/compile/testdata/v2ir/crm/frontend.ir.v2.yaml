@@ -42,6 +42,18 @@ pages:
           values:
             - normal
             - vip
+      blocks:
+        - id: basic
+          type: field-group
+          title: 基本信息
+          fields:
+            - name
+            - phone
+        - id: extra
+          type: field-group
+          title: 其它
+          fields:
+            - level
     - kind: form
       mode: edit
       entity: Customer
@@ -62,6 +74,18 @@ pages:
           values:
             - normal
             - vip
+      blocks:
+        - id: basic
+          type: field-group
+          title: 基本信息
+          fields:
+            - name
+            - phone
+        - id: extra
+          type: field-group
+          title: 其它
+          fields:
+            - level
     - kind: list
       entity: Contact
       label: 联系人
@@ -222,7 +246,6 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ps:blocks
     - ps:compose
     - ps:interaction
     - ps:overlay

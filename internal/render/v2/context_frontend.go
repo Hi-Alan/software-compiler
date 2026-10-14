@@ -176,6 +176,12 @@ type FrontendPageContext struct {
 	SetupBody      string
 	MountBody      string
 	WidgetsBody    string
+	// HasBlocks / Blocks are the form's PS-projected field groups. When the
+	// form carries blocks the widgets render inside a collapse panel per
+	// block and WidgetsBody is left empty; otherwise WidgetsBody carries the
+	// flat widget list (the v1 recipe, crud_frontend.go:243-273).
+	HasBlocks      bool
+	Blocks         []FormBlockView
 	ReadonlyFields []string
 	Lifecycle      *FormLifecycleView
 	Derives        []tir2.DeriveAction
@@ -306,6 +312,16 @@ type FormFieldView struct {
 type FormLifecycleView struct {
 	Field       string
 	Transitions []tir2.TransitionRule
+}
+
+// FormBlockView is one form field-group section: the block's title and the
+// rendered widget body of its fields, in block order. Mirrors v1's
+// formBlockData (crud_frontend.go:22-26) so the form templates port over
+// unchanged.
+type FormBlockView struct {
+	ID    string
+	Title string
+	Body  string
 }
 
 // buildFrontendAppContext builds the app-scoped context from the frontend IR.
@@ -756,8 +772,40 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 	if ctx.MountBody, err = composeFrontendFieldKind(r, "field_mount", ctx.Fields, "\n"); err != nil {
 		return nil, err
 	}
-	if ctx.WidgetsBody, err = composeFrontendFieldKind(r, "widgets", widgetFields, "\n"); err != nil {
-		return nil, err
+	// The block projection (ps:blocks): when the PS declared field groups,
+	// each block renders its own widget body inside a collapse panel and the
+	// flat widget list is NOT emitted — the v1 recipe, mirrored here. A
+	// reveal field is owned by its reference widget, so it is skipped inside
+	// a block too, exactly as it is skipped from the flat list above.
+	if len(p.Blocks) > 0 {
+		byName := make(map[string]FormFieldView, len(ctx.Fields))
+		for _, f := range ctx.Fields {
+			byName[f.Name] = f
+		}
+		for _, block := range p.Blocks {
+			blockFields := make([]FormFieldView, 0, len(block.Fields))
+			for _, name := range block.Fields {
+				f, ok := byName[name]
+				if !ok || revealSet[f.Name] {
+					continue
+				}
+				blockFields = append(blockFields, f)
+			}
+			body, err := composeFrontendFieldKind(r, "widgets", blockFields, "\n")
+			if err != nil {
+				return nil, err
+			}
+			title := block.Title
+			if title == "" {
+				title = block.ID
+			}
+			ctx.Blocks = append(ctx.Blocks, FormBlockView{ID: block.ID, Title: title, Body: body})
+		}
+		ctx.HasBlocks = len(ctx.Blocks) > 0
+	} else {
+		if ctx.WidgetsBody, err = composeFrontendFieldKind(r, "widgets", widgetFields, "\n"); err != nil {
+			return nil, err
+		}
 	}
 
 	if p.Lifecycle != nil {

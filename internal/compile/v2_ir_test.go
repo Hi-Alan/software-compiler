@@ -96,10 +96,12 @@ func TestV2IRGolden(t *testing.T) {
 		// column's Label and reorders a form page's Fields, so those two
 		// facts reach the IR and are no longer pending. R50 slice B then
 		// removed ps:emphasis: ProjectV2 also overwrites a plain list
-		// column's Emphasis, so that fact reaches the IR too.
+		// column's Emphasis, so that fact reaches the IR too. R50 slice C
+		// removed ps:blocks: tir2.Page now carries Blocks (tir2.PageBlock)
+		// and ProjectV2 writes it from the view's MaterializeBlocks.
 		for _, pending := range []string{
 			"dp:l1", "dp:l4",
-			"ps:blocks", "ps:compose",
+			"ps:compose",
 			"ps:interaction", "ps:overlay",
 		} {
 			if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
@@ -110,11 +112,11 @@ func TestV2IRGolden(t *testing.T) {
 		// them, because nothing in the backend lowering consumes a
 		// Presentation Spec and an entry there would be a false pending
 		// (a capability registered against the half that never had it).
-		// This list keeps all seven (including the three wired by R50
-		// slices A/B): ps:label / ps:form-order / ps:emphasis are still
-		// frontend-side facts, so the backend must still never carry
-		// them. Dropping them here would only narrow what this negative
-		// assertion covers.
+		// This list keeps all seven (including the four wired by R50
+		// slices A/B/C): ps:label / ps:form-order / ps:emphasis /
+		// ps:blocks are still frontend-side facts, so the backend must
+		// still never carry them. Dropping them here would only narrow
+		// what this negative assertion covers.
 		for _, pending := range []string{
 			"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
 			"ps:interaction", "ps:label", "ps:overlay",

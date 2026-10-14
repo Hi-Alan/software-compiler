@@ -36,6 +36,13 @@ pages:
           label: 名称
           type: string
           required: true
+      blocks:
+        - id: main
+          type: field-group
+          title: 基本信息
+          fields:
+            - tier
+            - name
     - kind: form
       mode: edit
       entity: Customer
@@ -53,6 +60,13 @@ pages:
           label: 名称
           type: string
           required: true
+      blocks:
+        - id: main
+          type: field-group
+          title: 基本信息
+          fields:
+            - tier
+            - name
 menus:
     - title: 客户
       path: /customers
@@ -64,7 +78,6 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ps:blocks
     - ps:compose
     - ps:interaction
     - ps:overlay

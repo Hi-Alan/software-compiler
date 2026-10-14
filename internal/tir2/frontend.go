@@ -45,6 +45,24 @@ type Page struct {
 	// field and the legal edges, from which transition buttons narrow
 	// (v1 form.vue behavior, unchanged).
 	Lifecycle *PageLifecycle `yaml:"lifecycle,omitempty"`
+	// Blocks are the form page's field-group sections, projected from the
+	// Presentation Spec's view groups/blocks (presentation.ProjectV2,
+	// MaterializeBlocks — the same source v1's projectForm used). Empty on
+	// list pages and on form pages whose PS declares no groups.
+	Blocks []PageBlock `yaml:"blocks,omitempty"`
+}
+
+// PageBlock is one portable form-page section: a named group of the page's
+// fields, in render order. Source: the Presentation Spec view's groups/blocks
+// via presentation.MaterializeBlocks; Type is always "field-group" in v0.
+// This is the v2 carrier for the fact v1's tir.PageBlock carried — the shape
+// (id/type/title/fields, same yaml tags) is copied verbatim so the v1 and v2
+// frontend IRs state the same block fact the same way.
+type PageBlock struct {
+	ID     string   `yaml:"id"`
+	Type   string   `yaml:"type"` // field-group
+	Title  string   `yaml:"title,omitempty"`
+	Fields []string `yaml:"fields"`
 }
 
 // PageLifecycle is the client-side slice of an entity's state machine.
