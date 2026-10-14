@@ -185,6 +185,20 @@ func runAnalytics(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
+
+	// The manifest's compare-baseline pairs must be coherent BEFORE anything is
+	// written. A consumer resolves main and twin by the twin's compare_of alone
+	// (compile.go:66-71), so a manifest that names a baseline no query declares,
+	// has two twins share one baseline, or carries a compare_of on a non-twin
+	// is a broken pair handed to a reader that cannot detect it. This is the
+	// producing end's PRES-069 gate — the raiser its Active status refers to —
+	// and it runs before the first artifact is written so no illegal manifest
+	// reaches disk.
+	if diags := analytics.ValidateTwinLinks(manifest); len(diags) > 0 {
+		printDiagnostics(os.Stdout, diags)
+		fatal("analytics manifest for %s states an incoherent compare twin link (PRES-069); no artifact written", input)
+	}
+
 	for _, f := range files {
 		path := filepath.Join(output, filepath.FromSlash(f.FileName))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

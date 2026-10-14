@@ -287,7 +287,7 @@ var codeTable = []CodeDef{
 	{Code: "PRES-065", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis requires link is illegal or conflicts with window inherit", Status: StatusActive},
 	{Code: "PRES-066", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure duration is illegal", Status: StatusActive},
 	{Code: "PRES-068", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analysis measure duration conflicts with per or filter", Status: StatusActive},
-	{Code: "PRES-069", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analytics publish query is missing, duplicate, generated, or not in contract", Status: StatusReserved},
+	{Code: "PRES-069", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "analytics publish query is missing, duplicate, generated, or not in contract", Status: StatusActive},
 	// WIRE-014: an analysis query consumes a write_only / sensitive field, or a
 	// field the current subject may not read. Registered under WIRE per the
 	// S2a mapping of sc-mini's PRES-WIRE-001 row (that row's parent code is
