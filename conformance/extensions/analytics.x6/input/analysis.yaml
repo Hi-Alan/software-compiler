@@ -139,3 +139,54 @@ queries:
     measures:
       - { name: per_avg_amount, agg: avg, field: amount, per: customer }
     limit: 1
+
+  # The positive duration case (T-F3). It mirrors sc-mini's authoritative
+  # exemplar (examples/agent-analytics/analysis.yaml:171-187,
+  # avg_decision_days_this_month): a Deal's deciding time is the day span from
+  # the customer's EARLIEST visit to the deal's close. The lowering joins
+  # `INNER JOIN (SELECT customer_id, MIN(visited_on) AS first_on FROM visits
+  # GROUP BY customer_id) AS dur0 ON dur0.customer_id = deals.customer_id` and
+  # averages the day diff, so the target's storage.date_diff_days vocabulary (one
+  # arm per dialect) is the only engine-specific word.
+  #
+  # This is the corpus where the INNER JOIN has a real surface: the query entity
+  # (Deal) is NOT the from entity (Visit), so a deal whose customer has no visit
+  # has no correlated MIN row, and the join's row-dropping decides the
+  # aggregate's denominator. (With entity == from.entity every row would match
+  # and the choice of join would be inert.)
+  #
+  # NOTE the discrimination is in the SHAPE, not in the number. Measured on this
+  # seed (gen_results.py's schema/seed, SQLite, INNER vs LEFT swapped):
+  #   - no dimensions: both shapes return 18.3333… — the outer AVG skips the
+  #     NULL spans a LEFT JOIN would introduce, so the scalar is unchanged;
+  #   - with dimensions, a group whose every row lacks a correlated row is
+  #     present under LEFT (`COALESCE(AVG(NULL),0) = 0`) and absent under INNER
+  #     — that, and only that, is numerically distinguishable. This corpus
+  #     declares no dimension for this measure, so the gate below pins the
+  #     `INNER JOIN` keyword itself, not a value.
+  # (The seed also has every deal matched, so no NULL span arises at all.)
+  #
+  # It is appended LAST so the negative_patch cases, which address
+  # /queries/<n> by index, do not shift. Its id starts with "duration_" rather
+  # than "avg_" so its artifact (sql/duration_decision_days.<dialect>.sql) sorts
+  # AFTER sql/customer_stats.<dialect>.sql:
+  # TestAnalyticsArtifactGoldenGoesRedOnADeletedQuery slices the spec at
+  # customer_stats and asserts the FIRST orphaned golden is customer_stats, which
+  # holds only while no later query's artifact sorts before it.
+  - id: duration_decision_days
+    label: 成交决策周期
+    entity: Deal
+    date_field: closed_on
+    window: { period: month }
+    measures:
+      - name: decision_days
+        agg: avg
+        duration:
+          from:
+            entity: Visit
+            correlate: customer
+            date_field: visited_on
+            pick: min
+            window: all
+          to_field: closed_on
+    limit: 1

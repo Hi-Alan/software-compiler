@@ -191,6 +191,20 @@ storage:
       SELECT COALESCE(AVG(per_avg), 0) AS _v FROM (SELECT AVG({column}) AS per_avg
       FROM {table} WHERE {where} GROUP BY {per_column}) AS _per
 
+  # --- analysis day-span arithmetic (S7a-2 follow-up, duration) --------------
+  #
+  # How *this* engine spells the whole-day distance from one date expression
+  # ({start}, the earlier) to another ({end}, the later). It is the one piece
+  # of a duration measure that is engine-specific: the inner
+  # `GROUP BY correlate, MIN(date)` join and the outer `COALESCE(AVG(…), 0)`
+  # read the same on both engines, but SQLite has no DATEDIFF (it measures with
+  # julianday, truncating the fractional day) while MySQL has DATEDIFF itself.
+  # Each arm therefore spells its own, and a missing arm fails the build rather
+  # than borrowing the other dialect's word for a span.
+  date_diff_days:
+    sqlite: "CAST((julianday({end}) - julianday({start})) AS INTEGER)"
+    mysql: "DATEDIFF({end}, {start})"
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present.

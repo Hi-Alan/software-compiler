@@ -127,6 +127,35 @@ type LinkIR struct {
 	Field string `json:"field" yaml:"field"`
 }
 
+// DurationIR is a compiled day-span measure: the physical columns whose
+// arithmetic produces the span, resolved here so the SQL layer never reaches
+// back into the snapshot.
+//
+// The inner query groups SubqueryTable by CorrelateColumn and takes
+// MIN(FromDateColumn); the outer row joins on the same CorrelateColumn and
+// measures the distance to ToColumn. CorrelateColumn is shared by both sides
+// for the same reason compileRequire's ON clause is: both entities carry the
+// reference, so both resolve to the same foreign key (naming.FKName). Every
+// column here is a RESOLVED physical name, never the spec's logical field.
+type DurationIR struct {
+	// JoinAlias is how the grouped subquery is named (sc-mini's "dur0").
+	JoinAlias string `json:"join_alias" yaml:"join_alias"`
+	// SubqueryTable is the correlated entity's physical table (the INNER JOIN
+	// right-hand side). It is a DIFFERENT table from the query table whenever
+	// the from entity differs, which is what makes the INNER JOIN drop query
+	// rows with no correlated row.
+	SubqueryTable string `json:"subquery_table" yaml:"subquery_table"`
+	// CorrelateColumn is the shared foreign key both sides join and group by.
+	CorrelateColumn string `json:"correlate_column" yaml:"correlate_column"`
+	// FromDateColumn is the correlated entity's temporal column the span
+	// starts from; the inner query takes its MIN.
+	FromDateColumn string `json:"from_date_column" yaml:"from_date_column"`
+	// ToColumn is the query entity's temporal column the span ends at.
+	ToColumn string `json:"to_column" yaml:"to_column"`
+	// Pick is the declared pick (only "min" is defined).
+	Pick string `json:"pick" yaml:"pick"`
+}
+
 // MeasureIR is one compiled aggregate column.
 type MeasureIR struct {
 	Name string `json:"name" yaml:"name"`
@@ -153,6 +182,13 @@ type MeasureIR struct {
 	// Column is — the renderer has no snapshot and could only guess. Empty
 	// exactly when Per is empty.
 	PerColumn string `json:"per_column,omitempty" yaml:"per_column,omitempty"`
+	// Duration is the compiled day-span measure, nil unless the spec declared
+	// one. It is a pointer for the same reason Measure.Duration is: the
+	// distinction "declared a duration" and "declared a duration whose fields
+	// are empty" must not collapse, and MeasureIR is JSON-marshalled into
+	// analytics.ir.json, where a zero struct would read as a declared-but-empty
+	// duration.
+	Duration *DurationIR `json:"duration,omitempty" yaml:"duration,omitempty"`
 	// Filter is the measure's scope predicate set, verbatim.
 	Filter []Predicate `json:"filter,omitempty" yaml:"filter,omitempty"`
 }
@@ -408,6 +444,10 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 			rejections = append(rejections, rejectField(snap, ent.Name, f, subject,
 				fmt.Sprintf("measure %s filter[%d] reads %s.%s", m.Name, fi, ent.Name, f)))
 		}
+		dur, ok := compileDurationIR(m, ent, allowed, snap, subject, &rejections)
+		if !ok {
+			continue
+		}
 		out.Measure = append(out.Measure, MeasureIR{
 			Name:      m.Name,
 			Agg:       m.Agg,
@@ -415,6 +455,7 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 			Column:    ent.columnFor(m.Field),
 			Per:       m.Per,
 			PerColumn: ent.columnFor(m.Per),
+			Duration:  dur,
 			Filter:    append([]Predicate(nil), m.Filter...),
 		})
 	}
@@ -601,6 +642,64 @@ func compileRequire(r *Require, ent *EntityView, snap *Snapshot, queryWindow *Wi
 	return out, true
 }
 
+// compileDurationIR lowers a duration measure's correlated MIN-date join. It
+// returns (nil, true) when the spec declared no duration.
+//
+// It returns ok=false when a field was refused, having recorded a rejection;
+// the caller then drops the measure from the IR exactly as it drops a measure
+// whose own field was refused. Three reads are authorization-relevant, and
+// each is checked against the entity whose table it is read from:
+//
+//   - the query entity's ToField (the span's end, an OUTPUT column) — the
+//     query entity's allowed set, like the measure's own field;
+//   - the shared correlate, read in the join condition on the query side — the
+//     query entity's allowed set, the same rule a require's correlate follows;
+//   - the from entity's DateField (the span's start) — the FROM entity's
+//     allowed set, because that column lives on the from entity's table, the
+//     same host-correct rule a via dimension and a require anchor apply.
+//
+// The ON/GROUP-BY correlate column on the from side is derived mechanically
+// from the shared reference target (naming.FKName) and is therefore not a
+// declared field read — see the D-24 ruling; it is registered, not policed.
+func compileDurationIR(m *Measure, ent *EntityView, allowed map[string]FieldView, snap *Snapshot, subject string, rejections *[]Rejection) (*DurationIR, bool) {
+	if m.Duration == nil {
+		return nil, true
+	}
+	from := m.Duration.From
+	if m.Duration.ToField != "" && !isAllowed(allowed, m.Duration.ToField) {
+		*rejections = append(*rejections, rejectField(snap, ent.Name, m.Duration.ToField, subject,
+			fmt.Sprintf("measure %s duration to_field reads %s.%s", m.Name, ent.Name, m.Duration.ToField)))
+		return nil, false
+	}
+	if from.Correlate != "" && !isAllowed(allowed, from.Correlate) {
+		*rejections = append(*rejections, rejectField(snap, ent.Name, from.Correlate, subject,
+			fmt.Sprintf("measure %s duration correlates %s.%s", m.Name, ent.Name, from.Correlate)))
+		return nil, false
+	}
+	fromEnt, ok := snap.Entity(from.Entity)
+	if !ok {
+		// Validate has already reported the undeclared entity (PRES-034); the
+		// lowering must not invent a second, differently-worded diagnosis.
+		return nil, false
+	}
+	if from.DateField != "" && !pattern.IsSystemDateField(from.DateField) {
+		fromAllowed, _ := snap.QueryableFields(fromEnt.Name, subject)
+		if !isAllowed(fromAllowed, from.DateField) {
+			*rejections = append(*rejections, rejectField(snap, fromEnt.Name, from.DateField, subject,
+				fmt.Sprintf("measure %s duration reads %s.%s", m.Name, fromEnt.Name, from.DateField)))
+			return nil, false
+		}
+	}
+	return &DurationIR{
+		JoinAlias:       "dur0",
+		SubqueryTable:   naming.TableName(fromEnt.Name),
+		CorrelateColumn: fromEnt.columnFor(from.Correlate),
+		FromDateColumn:  fromEnt.columnFor(from.DateField),
+		ToColumn:        ent.columnFor(m.Duration.ToField),
+		Pick:            from.Pick,
+	}, true
+}
+
 // dateFieldKind resolves the BIR temporal type of a window anchor column, or
 // "" when the anchor is a system timestamp.
 //
@@ -704,6 +803,24 @@ func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject 
 		// "authorization was applied" record.
 		if m.Per != "" {
 			consumed[m.Per] = true
+		}
+		// A duration measure reads a to_field on THIS entity (the span's end,
+		// an output column) and a correlate it shares with the from entity
+		// (read in the join condition on this entity's side) — both consumed
+		// here, exactly as a require's correlate is. The from entity's
+		// date_field is consumed on the FROM entity, so — like a require
+		// anchor — it is registered here only when that entity is this one.
+		if m.Duration != nil {
+			if m.Duration.ToField != "" {
+				consumed[m.Duration.ToField] = true
+			}
+			if m.Duration.From.Correlate != "" {
+				consumed[m.Duration.From.Correlate] = true
+			}
+			if df := m.Duration.From.DateField; df != "" && !pattern.IsSystemDateField(df) &&
+				m.Duration.From.Entity == ent.Name {
+				consumed[df] = true
+			}
 		}
 		for _, f := range m.Filter {
 			if f.Field != "" {

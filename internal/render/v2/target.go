@@ -205,6 +205,14 @@ type StorageDesc struct {
 	// declares no per_avg query fails the build rather than emitting a
 	// single-level average, which is a different number.
 	PerAvg AggregateDesc `yaml:"per_avg,omitempty"`
+	// DateDiffDays is the analysis track's day-span arithmetic: the number of
+	// whole days from {start} to {end}. Placeholders: {start} is the earlier
+	// date expression, {end} the later one. It is per-dialect because the two
+	// engines spell the arithmetic differently (SQLite has no DATEDIFF and
+	// measures with julianday, MySQL has DATEDIFF itself), so an arm missing
+	// for a dialect fails the build rather than borrowing the other's word for
+	// it.
+	DateDiffDays DialectSpelling `yaml:"date_diff_days,omitempty"`
 }
 
 // AggregateDesc is one aggregate's spelling. Most aggregates are plain
@@ -625,6 +633,16 @@ func (t *Target) LinkExpr(kind, dialect string) (string, error) {
 		return "", fmt.Errorf("target %s declares no storage.link entry for %q", t.Name, kind)
 	}
 	return t.dialectSpelling(fmt.Sprintf("storage.link entry %q", kind), d, dialect)
+}
+
+// DateDiffDaysExpr resolves the whole-days arithmetic between two dates in one
+// dialect (the PDO driver name is the dialect key). {start} is the earlier date
+// expression, {end} the later one. A missing dialect arm is a build failure:
+// the two engines do not share a spelling (SQLite measures with julianday,
+// MySQL has DATEDIFF), so borrowing one for the other would silently measure a
+// different span.
+func (t *Target) DateDiffDaysExpr(dialect string) (string, error) {
+	return t.dialectSpelling("storage.date_diff_days", t.Storage.DateDiffDays, dialect)
 }
 
 // dialectSpelling picks one arm of a per-driver vocabulary entry. The dialect

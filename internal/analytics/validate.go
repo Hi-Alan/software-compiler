@@ -70,7 +70,7 @@ func Validate(doc *Document, snap *Snapshot) []diagnostic.Diagnostic {
 		out = append(out, validateDateField(q, ent, path)...)
 		out = append(out, validateRequires(q, ent, snap, path)...)
 		out = append(out, validateDimensions(q, ent, snap, path)...)
-		out = append(out, validateMeasures(q, ent, path)...)
+		out = append(out, validateMeasures(q, ent, snap, path)...)
 		out = append(out, validateCompare(q, path, seenID)...)
 	}
 	return out
@@ -400,8 +400,8 @@ func validateCorrelate(q *Query, qEnt, reqEnt *EntityView, correlate, path strin
 
 // validateMeasures applies the reporting agg rules (membership, the field each
 // agg requires, the numeric / reference type gates) plus the analysis-only
-// per and filter rules.
-func validateMeasures(q *Query, ent *EntityView, path string) []diagnostic.Diagnostic {
+// per, duration and filter rules.
+func validateMeasures(q *Query, ent *EntityView, snap *Snapshot, path string) []diagnostic.Diagnostic {
 	var out []diagnostic.Diagnostic
 	seen := map[string]bool{}
 	for i := range q.Measures {
@@ -413,6 +413,15 @@ func validateMeasures(q *Query, ent *EntityView, path string) []diagnostic.Diagn
 					fmt.Sprintf("duplicate measure name %q", m.Name)))
 			}
 			seen[m.Name] = true
+		}
+
+		// A duration measure reads no declared field — its value is a computed
+		// day span — so the field-shaped reporting agg rules below do not
+		// apply to it; validateMeasureDuration owns its agg / pick / window
+		// rules and its own correlate pair.
+		if m.Duration != nil {
+			out = append(out, validateMeasureDuration(q, ent, snap, m, mpath)...)
+			continue
 		}
 
 		if !pattern.IsReportAgg(m.Agg) {
@@ -463,6 +472,96 @@ func validateMeasures(q *Query, ent *EntityView, path string) []diagnostic.Diagn
 		out = append(out, validateMeasurePer(q, ent, m, mpath)...)
 		out = append(out, validateMeasureFilter(ent, m, mpath)...)
 	}
+	return out
+}
+
+// validateMeasureDuration applies the analysis-only `duration` rules.
+//
+// A duration measure is a day span from a correlated entity's picked date to a
+// temporal field on the query entity. Its value rules (field exclusivity, the
+// avg|median agg restriction, the to_field / from.entity / pick / window
+// shapes) are PRES-066; its conflicts with per and filter are PRES-068 — the
+// two conflicts sc-mini keeps in their own code because "two ways to say what
+// the measure aggregates" is a different class of mistake from "a bad value".
+// A correlate that is not a shared reference pair is PRES-061, a date_field
+// that is not temporal is PRES-062, and a from entity the Business IR does not
+// declare is PRES-034 — each reused rather than duplicated, so the duration
+// arm and the require arm cannot drift.
+func validateMeasureDuration(q *Query, ent *EntityView, snap *Snapshot, m *Measure, path string) []diagnostic.Diagnostic {
+	var out []diagnostic.Diagnostic
+	dpath := path + ".duration"
+	if m.Field != "" {
+		out = append(out, pres("PRES-066", path+".field",
+			"measure duration and field are mutually exclusive"))
+	}
+	if m.Per != "" {
+		out = append(out, pres("PRES-068", path+".per",
+			"measure duration cannot be used together with per"))
+	}
+	if len(m.Filter) > 0 {
+		out = append(out, pres("PRES-068", path+".filter",
+			"measure duration cannot be used together with filter"))
+	}
+	if m.Agg != "avg" && m.Agg != "median" {
+		out = append(out, pres("PRES-066", path+".agg",
+			fmt.Sprintf("measure duration is only supported with agg avg or median (got %q)", m.Agg)))
+	}
+	if m.Duration.ToField == "" {
+		out = append(out, pres("PRES-066", dpath+".to_field", "duration to_field is empty"))
+		return out
+	}
+	tf, ok := ent.Field(m.Duration.ToField)
+	if !ok {
+		out = append(out, pres("PRES-066", dpath+".to_field",
+			fmt.Sprintf("duration to_field %s.%s is not declared", ent.Name, m.Duration.ToField)))
+		return out
+	}
+	if !tf.IsTemporal() {
+		out = append(out, pres("PRES-066", dpath+".to_field",
+			fmt.Sprintf("duration to_field %s.%s has type %s; expected date or datetime",
+				ent.Name, m.Duration.ToField, tf.Type)))
+	}
+	from := m.Duration.From
+	fpath := dpath + ".from"
+	if from.Entity == "" {
+		out = append(out, pres("PRES-066", fpath+".entity", "duration from entity is empty"))
+		return out
+	}
+	fromEnt, ok := snap.Entity(from.Entity)
+	if !ok {
+		out = append(out, pres("PRES-034", fpath+".entity",
+			fmt.Sprintf("duration from entity %q is not declared in the Business IR", from.Entity)))
+		return out
+	}
+	if from.Correlate == "" {
+		out = append(out, pres("PRES-061", fpath+".correlate", "duration from correlate is empty"))
+		return out
+	}
+	if from.DateField == "" {
+		out = append(out, pres("PRES-062", fpath+".date_field", "duration from date_field is empty"))
+		return out
+	}
+	df, ok := fromEnt.Field(from.DateField)
+	if !ok || !df.IsTemporal() {
+		out = append(out, pres("PRES-062", fpath+".date_field",
+			fmt.Sprintf("duration from date_field %s.%s must be a date or datetime field",
+				from.Entity, from.DateField)))
+	}
+	if !slices.Contains(DurationPicks, from.Pick) {
+		out = append(out, pres("PRES-066", fpath+".pick",
+			fmt.Sprintf("duration pick %q is outside the closed set %s",
+				from.Pick, strings.Join(DurationPicks, "|"))))
+	}
+	if !slices.Contains(DurationWindows, from.Window) {
+		out = append(out, pres("PRES-066", fpath+".window",
+			fmt.Sprintf("duration window %q is outside the closed set %s",
+				from.Window, strings.Join(DurationWindows, "|"))))
+	}
+	// The from entity's correlate must be the same reference pair the query
+	// entity carries, exactly as a require's is: the join condition joins on
+	// one shared foreign key, so a one-sided reference would join on a
+	// different relationship than the author named.
+	out = append(out, validateCorrelate(q, ent, fromEnt, from.Correlate, fpath+".correlate")...)
 	return out
 }
 

@@ -41,6 +41,7 @@ entities:
       - { name: source, type: enum, values: [web, store], label: 来源 }
     relations:
       - { name: visits, type: collection, target: Visit }
+      - { name: deals, type: collection, target: Deal }
     patterns: [crud]
 
   - name: Visit
@@ -54,4 +55,21 @@ entities:
       - { name: is_priority, type: boolean, label: 重点 }
       - { name: remark, type: string, label: 备注, sensitive: true }
       - { name: internal_token, type: string, label: 内部令牌, write_only: true }
+    patterns: [crud]
+
+  # Deal exists for the duration case (T-F3). A duration measure spans from a
+  # correlated entity's picked date to a temporal field on the query entity, and
+  # the correlated MIN(date) join is an INNER JOIN — so the ONE shape that
+  # distinguishes "drop query rows with no correlated row" from "keep them" is a
+  # query entity that can lack a correlated row. Deal.customer points at the same
+  # Customer Visit.customer does, and a deal whose customer has no visit is
+  # exactly the row the INNER JOIN must drop (its span has no start). It mirrors
+  # sc-mini's authoritative exemplar (examples/agent-analytics/analysis.yaml
+  # avg_decision_days_this_month: Deal ← Visit). The reciprocal Customer.deals
+  # above is the pair KERN-011 requires.
+  - name: Deal
+    label: 商机
+    fields:
+      - { name: customer, type: reference, target: Customer, required: true, label: 成交客户 }
+      - { name: closed_on, type: date, label: 成交日期 }
     patterns: [crud]

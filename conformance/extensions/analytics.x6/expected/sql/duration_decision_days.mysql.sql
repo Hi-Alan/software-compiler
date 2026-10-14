@@ -1,0 +1,11 @@
+-- id: duration_decision_days  (generated — do not edit)
+SELECT
+       COALESCE(AVG(DATEDIFF(deals.closed_on, dur0.first_on)), 0) AS decision_days
+FROM deals
+INNER JOIN (
+  SELECT customer_id, MIN(visited_on) AS first_on
+  FROM visits
+  GROUP BY customer_id
+) AS dur0 ON dur0.customer_id = deals.customer_id
+WHERE deals.closed_on >= :from AND deals.closed_on < :to
+LIMIT 1;

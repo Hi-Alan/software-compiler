@@ -443,6 +443,47 @@
         }
       ],
       "limit": 1
+    },
+    {
+      "id": "duration_decision_days",
+      "label": "成交决策周期",
+      "file": "sql/duration_decision_days.sql",
+      "entity": "Deal",
+      "table": "deals",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/duration_decision_days.mysql.sql",
+        "sqlite": "sql/duration_decision_days.sqlite.sql"
+      },
+      "date_column": "closed_on",
+      "columns": [
+        {
+          "name": "decision_days",
+          "role": "measure",
+          "label": "decision_days",
+          "agg": "avg"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ],
+      "limit": 1
     }
   ]
 }

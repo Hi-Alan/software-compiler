@@ -5,6 +5,11 @@
       "customers": 3
     }
   ],
+  "duration_decision_days": [
+    {
+      "decision_days": 18.333333333333332
+    }
+  ],
   "per_avg_amount": [
     {
       "per_avg_amount": 231.66666666666666

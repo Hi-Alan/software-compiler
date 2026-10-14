@@ -74,6 +74,25 @@ var RequireLinkKinds = []string{LinkWithinDaysBeforeClose}
 // stricter filter, it is an unbounded scan wearing a number.
 const MaxRequireLinkDays = 3650
 
+// Duration pick and window closed sets.
+//
+// A duration measure asks "how long, in days, from a correlated entity's
+// earliest date to this row's date". Only one pick is defined — `min`, the
+// earliest correlated date — and only one window — `all`, the correlated
+// entity's whole history — because those are the two the authoritative
+// lowering spells. A second value would be a second SQL shape, not a new
+// token here.
+const (
+	DurationPickMin   = "min"
+	DurationWindowAll = "all"
+)
+
+// DurationPicks is the closed set of duration from.pick values.
+var DurationPicks = []string{DurationPickMin}
+
+// DurationWindows is the closed set of duration from.window values.
+var DurationWindows = []string{DurationWindowAll}
+
 // Document is a whole analysis.yaml.
 type Document struct {
 	Version string  `yaml:"version" json:"version"`
@@ -234,11 +253,38 @@ func (d Dimension) ResultName() string {
 // Measure is one aggregated column. The agg closed set is NOT declared here —
 // it comes from the reporting track's agg closed set.
 type Measure struct {
-	Name   string      `yaml:"name" json:"name"`
-	Agg    string      `yaml:"agg" json:"agg"`
-	Field  string      `yaml:"field" json:"field,omitempty"`
-	Per    string      `yaml:"per" json:"per,omitempty"`
-	Filter []Predicate `yaml:"filter" json:"filter,omitempty"`
+	Name string `yaml:"name" json:"name"`
+	Agg  string `yaml:"agg" json:"agg"`
+	// Field, Per and Duration are mutually exclusive ways to name what the
+	// measure aggregates; the cross-field rules live in validateMeasures.
+	Field    string           `yaml:"field" json:"field,omitempty"`
+	Per      string           `yaml:"per" json:"per,omitempty"`
+	Duration *MeasureDuration `yaml:"duration" json:"duration,omitempty"`
+	Filter   []Predicate      `yaml:"filter" json:"filter,omitempty"`
+}
+
+// MeasureDuration is a day-span measure: the distance between a correlated
+// entity's picked date and a date field on the query entity itself. It is the
+// analysis-only "how long until" shape (Visit → Deal decision time).
+type MeasureDuration struct {
+	From    DurationFrom `yaml:"from" json:"from"`
+	ToField string       `yaml:"to_field" json:"to_field"`
+}
+
+// DurationFrom locates the span's start on a correlated entity.
+//
+// Entity names the correlated entity; Correlate is the reference field both
+// the query entity and the correlated entity carry (they must point at the
+// same target, exactly as a require's correlate pair); DateField is the
+// temporal field the span starts from; Pick selects which correlated date
+// (only `min` is defined); Window selects which correlated rows count (only
+// `all` is defined).
+type DurationFrom struct {
+	Entity    string `yaml:"entity" json:"entity"`
+	Correlate string `yaml:"correlate" json:"correlate"`
+	DateField string `yaml:"date_field" json:"date_field"`
+	Pick      string `yaml:"pick" json:"pick"`
+	Window    string `yaml:"window" json:"window"`
 }
 
 // Predicate is one measure scope filter.

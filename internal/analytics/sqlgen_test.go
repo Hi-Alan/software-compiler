@@ -873,6 +873,193 @@ func TestLinkVocabularyFailsOnAnUndeclaredKindOrArm(t *testing.T) {
 	}
 }
 
+// durationSpec is the CROSS-ENTITY duration shape: Deal (the query entity,
+// anchored on closed_on) with a span from Visit's earliest visited_on over the
+// shared `customer` reference. The from entity is NOT the query entity, so the
+// INNER JOIN can drop a deal whose customer has no visit — the shape that pins
+// the join KIND, not merely that a statement was emitted.
+const durationSpec = `version: "0.1"
+app: crm
+queries:
+  - id: decision_days
+    entity: Deal
+    date_field: closed_on
+    window: {period: month}
+    measures:
+      - name: decision_days
+        agg: avg
+        duration:
+          from: {entity: Visit, correlate: customer, date_field: visited_on, pick: min, window: all}
+          to_field: closed_on
+    limit: 1
+`
+
+// durationMedianSpec is the same span with the other admitted agg (median),
+// which lowers through the whole-query form rather than the composed SELECT.
+const durationMedianSpec = `version: "0.1"
+app: crm
+queries:
+  - id: decision_days_median
+    entity: Deal
+    date_field: closed_on
+    window: {period: month}
+    measures:
+      - name: decision_days
+        agg: median
+        duration:
+          from: {entity: Visit, correlate: customer, date_field: visited_on, pick: min, window: all}
+          to_field: closed_on
+    limit: 1
+`
+
+// TestDurationIsLoweredThroughTheVocabulary pins the duration lowering.
+//
+// It is byte-for-byte because the join KIND is a semantic, not a style choice:
+// the subquery groups the correlated entity by the shared reference and takes
+// MIN(date), the outer join is an INNER one (a query row with no correlated row
+// is DROPPED, not kept as a NULL span), and the span is the target's day-diff
+// arithmetic. Both dialects are asserted so the per-dialect day arithmetic
+// (julianday vs DATEDIFF) is pinned, and the ON clause is asserted to join the
+// two foreign keys by their RESOLVED physical column (customer_id), never the
+// spec's logical name (`customer`).
+func TestDurationIsLoweredThroughTheVocabulary(t *testing.T) {
+	files, _ := generateFor(t, durationSpec, "finance")
+
+	want := map[string]string{
+		"sqlite": "-- id: decision_days  (generated — do not edit)\n" +
+			"SELECT\n" +
+			"       COALESCE(AVG(CAST((julianday(deals.closed_on) - julianday(dur0.first_on)) AS INTEGER)), 0) AS decision_days\n" +
+			"FROM deals\n" +
+			"INNER JOIN (\n" +
+			"  SELECT customer_id, MIN(visited_on) AS first_on\n" +
+			"  FROM visits\n" +
+			"  GROUP BY customer_id\n" +
+			") AS dur0 ON dur0.customer_id = deals.customer_id\n" +
+			"WHERE deals.closed_on >= :from AND deals.closed_on < :to\n" +
+			"LIMIT 1;\n",
+		"mysql": "-- id: decision_days  (generated — do not edit)\n" +
+			"SELECT\n" +
+			"       COALESCE(AVG(DATEDIFF(deals.closed_on, dur0.first_on)), 0) AS decision_days\n" +
+			"FROM deals\n" +
+			"INNER JOIN (\n" +
+			"  SELECT customer_id, MIN(visited_on) AS first_on\n" +
+			"  FROM visits\n" +
+			"  GROUP BY customer_id\n" +
+			") AS dur0 ON dur0.customer_id = deals.customer_id\n" +
+			"WHERE deals.closed_on >= :from AND deals.closed_on < :to\n" +
+			"LIMIT 1;\n",
+	}
+	for dialect, expected := range want {
+		got := sqlFor(files, "decision_days", dialect)
+		if got == "" {
+			t.Errorf("no %s statement was emitted for the duration query", dialect)
+			continue
+		}
+		if got != expected {
+			t.Errorf("%s statement differs from the pinned duration lowering:\n--- want ---\n%s\n--- got ---\n%s",
+				dialect, expected, got)
+		}
+	}
+}
+
+// TestDurationJoinIsInnerAndSpansTheCorrelatedMinDate makes the semantic core
+// explicit and independent of the exact byte spelling: the join must be INNER
+// (never LEFT, which would keep unmatched query rows as a NULL span), it must
+// take the MIN of the correlated date, and the ON must be the shared resolved
+// foreign key.
+func TestDurationJoinIsInnerAndSpansTheCorrelatedMinDate(t *testing.T) {
+	files, _ := generateFor(t, durationSpec, "finance")
+	for _, dialect := range analytics.Dialects {
+		sql := sqlFor(files, "decision_days", dialect)
+		for _, want := range []string{
+			"INNER JOIN (",
+			"SELECT customer_id, MIN(visited_on) AS first_on",
+			"FROM visits",
+			"GROUP BY customer_id",
+			") AS dur0 ON dur0.customer_id = deals.customer_id",
+		} {
+			if !strings.Contains(sql, want) {
+				t.Errorf("%s: duration statement is missing %q:\n%s", dialect, want, sql)
+			}
+		}
+		if strings.Contains(sql, "LEFT JOIN") {
+			t.Errorf("%s: duration must use an INNER JOIN, not a LEFT JOIN — a LEFT join would keep "+
+				"an unmatched query row as a NULL span:\n%s", dialect, sql)
+		}
+		// The ON clause joins the RESOLVED foreign key, never the logical name.
+		if strings.Contains(sql, "dur0.customer =") || strings.Contains(sql, "= deals.customer\n") {
+			t.Errorf("%s: the ON clause names the LOGICAL field (no such column on the real schema):\n%s", dialect, sql)
+		}
+	}
+}
+
+// TestDurationMedianIsLoweredThroughTheWholeQueryForm pins the median arm: a
+// median duration owns its statement (the diff is ranked, not averaged), so it
+// is wrapped under the target's whole-query form exactly as a scalar median is.
+func TestDurationMedianIsLoweredThroughTheWholeQueryForm(t *testing.T) {
+	files, _ := generateFor(t, durationMedianSpec, "finance")
+	for _, dialect := range analytics.Dialects {
+		sql := sqlFor(files, "decision_days_median", dialect)
+		if sql == "" {
+			t.Errorf("no %s statement was emitted for the median duration query", dialect)
+			continue
+		}
+		for _, want := range []string{
+			"SELECT _q._v AS decision_days",
+			"INNER JOIN (",
+			"SELECT customer_id, MIN(visited_on) AS first_on",
+		} {
+			if !strings.Contains(sql, want) {
+				t.Errorf("%s: median duration statement is missing %q:\n%s", dialect, want, sql)
+			}
+		}
+	}
+}
+
+// TestDurationBesideASiblingFailsClosed mirrors the per-reference rule: the
+// validator does not bound how many measures a query declares, so a duration
+// beside a sibling is legal but is refused here rather than lowered while
+// silently dropping the sibling.
+func TestDurationBesideASiblingFailsClosed(t *testing.T) {
+	const spec = `version: "0.1"
+app: crm
+queries:
+  - id: decision_days
+    entity: Deal
+    date_field: closed_on
+    window: {period: month}
+    measures:
+      - {name: sibling, agg: count}
+      - name: decision_days
+        agg: avg
+        duration:
+          from: {entity: Visit, correlate: customer, date_field: visited_on, pick: min, window: all}
+          to_field: closed_on
+`
+	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	res := analytics.Compile(doc, artifactSnapshot(t), "finance")
+	if res.Failed() {
+		t.Fatalf("compile failed: %v / %v", res.Diagnostics, res.Rejected)
+	}
+	if _, _, err := analytics.GenerateSQL(res, artifactTarget(t)); err == nil {
+		t.Error("a duration measure beside a sibling lowered without error; it must fail closed " +
+			"rather than emit a statement that drops the sibling")
+	}
+}
+
+// TestDateDiffDaysVocabularyFailsOnAnUnknownDialect is the ownership half: a
+// dialect the target does not spell is a build failure, never a silent fallback
+// to the other arm (which would measure a different span).
+func TestDateDiffDaysVocabularyFailsOnAnUnknownDialect(t *testing.T) {
+	tg := artifactTarget(t)
+	if _, err := tg.DateDiffDaysExpr("postgres"); err == nil {
+		t.Error("DateDiffDaysExpr resolved an unknown dialect; it must be outside the known set")
+	}
+}
+
 // referenceMeasureSpec exercises a measure over a REFERENCE field for each agg
 // the field type admits, plus one non-reference control and one guarded
 // (filtered) reference measure.

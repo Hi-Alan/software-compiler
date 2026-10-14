@@ -73,6 +73,19 @@
       "field": "is_priority",
       "type": "boolean",
       "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "customer",
+      "type": "reference",
+      "target": "Customer",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "closed_on",
+      "type": "date",
+      "basis": "unrestricted"
     }
   ],
   "spec_vocabulary": {

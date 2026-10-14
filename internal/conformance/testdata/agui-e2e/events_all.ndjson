@@ -26,3 +26,6 @@
 {"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"avg","label":"per_avg_amount","name":"per_avg_amount","role":"measure"}],"label":"客户人均金额","queryId":"per_avg_amount"}}
 {"type":"CUSTOM","name":"analytics.row","value":{"cells":{"per_avg_amount":231.66666666666666},"index":0,"queryId":"per_avg_amount"}}
 {"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"per_avg_amount"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"avg","label":"decision_days","name":"decision_days","role":"measure"}],"label":"成交决策周期","queryId":"duration_decision_days"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"decision_days":18.333333333333332},"index":0,"queryId":"duration_decision_days"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"duration_decision_days"}}

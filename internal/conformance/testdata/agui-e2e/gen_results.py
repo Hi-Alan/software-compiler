@@ -26,6 +26,11 @@ CREATE TABLE visits (
   remark TEXT,
   internal_token TEXT
 );
+CREATE TABLE deals (
+  id INTEGER PRIMARY KEY,
+  customer_id INTEGER,
+  closed_on TEXT
+);
 """
 
 SEED_CUSTOMERS = [
@@ -49,11 +54,25 @@ SEED_VISITS = [
 
 WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
 
+# (id, customer_id, closed_on). The duration query (duration_decision_days,
+# T-F3) reads these: its span is the customer's EARLIEST visit (the INNER JOIN's
+# MIN(visited_on)) to the deal's close. Each deal below belongs to a customer
+# that HAS a visit, so every deal matches — the INNER JOIN's row-dropping is a
+# property of its shape (a query entity that could lack a correlated row), not
+# of this seed. Spans: c1 2026-01-05→2026-01-20 = 15, c2 2026-01-07→2026-01-16
+# = 9, c3 2025-12-31→2026-01-31 = 31; AVG = 55/3.
+SEED_DEALS = [
+    (1, 1, "2026-01-20"),
+    (2, 2, "2026-01-16"),
+    (3, 3, "2026-01-31"),
+]
+
 
 def build_db(conn):
     conn.executescript(SCHEMA)
     conn.executemany("INSERT INTO customers VALUES (?,?,?,?)", SEED_CUSTOMERS)
     conn.executemany("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?,NULL,NULL)", SEED_VISITS)
+    conn.executemany("INSERT INTO deals VALUES (?,?,?)", SEED_DEALS)
     conn.commit()
 
 

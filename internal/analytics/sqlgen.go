@@ -91,6 +91,12 @@ type SQLVocabulary interface {
 	// as the median's whole-query form is. A spelling that differed per driver
 	// would be a dialect-split table instead.
 	PerAvgQuery() (string, error)
+	// DateDiffDaysExpr resolves the whole-day distance from {start} (the
+	// earlier date expression) to {end} (the later). It takes a dialect: the
+	// two engines do not share a spelling for the arithmetic, so a missing arm
+	// is a build failure rather than a silent fallback that would measure a
+	// different span.
+	DateDiffDaysExpr(dialect string) (string, error)
 }
 
 // SQLFile is one generated statement.
@@ -474,6 +480,11 @@ type sqlBuilder struct {
 	table    string
 	params   []SQLParam
 	valueSeq int
+	// afterFrom is a clause emitted between the FROM table and the via LEFT
+	// JOINs. A duration measure fills it with its INNER JOIN against the
+	// grouped MIN(date) subquery, matching sc-mini's AfterFrom slot (the join
+	// is part of the FROM clause, not a WHERE term).
+	afterFrom string
 	// body is the statement text without the banner or the terminator, so the
 	// whole-query aggregate form can substitute it whole.
 	body string
@@ -557,6 +568,26 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 				m.Name, m.Per, len(q.Measure)-1)
 		}
 		return b.buildPerAvg(q, m)
+	}
+	// A duration measure reads a grouped MIN(date) subquery, so it too owns
+	// the statement's FROM. It goes BEFORE the whole-query loop because a
+	// median duration is a whole-query form the generic aggregate vocabulary
+	// cannot spell (its median reads a JOINed table, not the plain one). The
+	// same fail-closed rule as `per` applies: the validator does not bound how
+	// many measures the query declares, so a duration beside a sibling is a
+	// legal declaration that must be refused rather than lowered while
+	// silently dropping the sibling.
+	for _, m := range q.Measure {
+		if m.Duration == nil {
+			continue
+		}
+		if len(q.Measure) != 1 {
+			return fmt.Errorf(
+				"measure %s declares duration beside %d other measure(s); a duration "+
+					"measure owns its statement and cannot share one",
+				m.Name, len(q.Measure)-1)
+		}
+		return b.buildDuration(q, m)
 	}
 	// A whole-query aggregate owns the statement: it composes its own FROM.
 	for _, m := range q.Measure {
@@ -676,6 +707,88 @@ func (b *sqlBuilder) buildPerAvg(q *QueryIR, m MeasureIR) error {
 	return nil
 }
 
+// buildDuration emits a duration measure: the day span from a correlated
+// entity's picked date (its MIN) to a temporal field on the query entity.
+//
+// The statement's shape is sc-mini's (render/pipeline/analytics.go:242-299):
+// an INNER JOIN against a subquery that groups the correlated entity by the
+// shared reference column and takes MIN(date), then either
+//
+//   - the expression form (avg): the target's own `avg` expression over the
+//     day diff, composed into the ordinary SELECT … GROUP BY (buildComposed
+//     emits the JOIN through afterFrom); or
+//   - the whole-query form (median): the target's median query wrapped around
+//     the JOINed table, its value aliased to _v, exactly as buildWholeQuery
+//     wraps a scalar median.
+//
+// The JOIN is an INNER one, and that is a SEMANTIC choice, not a style one: a
+// query row whose correlated entity has NO row is DROPPED, so the aggregate's
+// denominator is the rows that have a correlated row, never every row. A LEFT
+// JOIN would admit an unmatched row (whose span is NULL) and answer a
+// different question for the same declaration.
+//
+// What this file spells is SQL's own structure — INNER JOIN, the subquery, the
+// outer aggregate's shape. The engine-specific day arithmetic arrives through
+// the vocabulary (DateDiffDaysExpr), so this file names no date function.
+func (b *sqlBuilder) buildDuration(q *QueryIR, m MeasureIR) error {
+	join := b.durationJoin(m.Duration)
+	if _, err := b.vocab.AggregateExpr(m.Agg); err == nil {
+		// An expression-form aggregate (avg) folds into the composed SELECT.
+		b.afterFrom = join
+		return b.buildComposed(q)
+	}
+	tmpl, err := b.vocab.AggregateQuery(m.Agg)
+	if err != nil {
+		return fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	diff, err := b.durationDiff(m.Duration)
+	if err != nil {
+		return fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	preds, err := b.predicates(q)
+	if err != nil {
+		return err
+	}
+	if len(preds) == 0 {
+		preds = []string{"1 = 1"}
+	}
+	sql := tmpl
+	sql = strings.ReplaceAll(sql, "{where}", strings.Join(preds, " AND "))
+	// The whole-query form's FROM is the query table AND the grouped MIN(date)
+	// join: the day diff references both, so both must be in scope.
+	sql = strings.ReplaceAll(sql, "{table}", q.Table+"\n"+join)
+	sql = strings.ReplaceAll(sql, "{column}", diff)
+	b.body = "SELECT _q._v AS " + m.Name + "\nFROM (\n" + sql + "\n) AS _q"
+	return nil
+}
+
+// durationJoin spells the correlated MIN(date) join. It mirrors sc-mini's
+// joinSQL byte for byte (render/pipeline/analytics.go:258-262): the subquery
+// groups the correlated table by the shared reference column and takes the
+// MIN of its date column, and the outer ON joins the two foreign keys. Both
+// sides of the ON are the SAME physical column, because both entities carry
+// the reference and so both resolve it to the same foreign key.
+func (b *sqlBuilder) durationJoin(d *DurationIR) string {
+	return fmt.Sprintf(
+		"INNER JOIN (\n  SELECT %s, MIN(%s) AS first_on\n  FROM %s\n  GROUP BY %s\n) AS %s ON %s.%s = %s.%s",
+		d.CorrelateColumn, d.FromDateColumn, d.SubqueryTable, d.CorrelateColumn,
+		d.JoinAlias, d.JoinAlias, d.CorrelateColumn, b.table, d.CorrelateColumn,
+	)
+}
+
+// durationDiff spells the day span: {start} is the join alias's MIN(dated
+// column) (the earliest correlated date) and {end} the query table's to_column.
+// The arithmetic itself is the vocabulary's, one arm per dialect.
+func (b *sqlBuilder) durationDiff(d *DurationIR) (string, error) {
+	tmpl, err := b.vocab.DateDiffDaysExpr(b.dialect)
+	if err != nil {
+		return "", err
+	}
+	s := strings.ReplaceAll(tmpl, "{start}", columnRef(d.JoinAlias, "first_on"))
+	s = strings.ReplaceAll(s, "{end}", columnRef(b.table, d.ToColumn))
+	return s, nil
+}
+
 // buildComposed emits the ordinary SELECT / FROM / [JOIN] / WHERE / GROUP BY /
 // ORDER BY / LIMIT form.
 func (b *sqlBuilder) buildComposed(q *QueryIR) error {
@@ -706,6 +819,12 @@ func (b *sqlBuilder) buildComposed(q *QueryIR) error {
 	}
 
 	sb.WriteString("\nFROM " + q.Table)
+	// A duration measure contributes its INNER JOIN here, between the FROM
+	// table and the via LEFT JOINs — sc-mini's AfterFrom slot. The join is
+	// part of the FROM clause, so it must precede WHERE and GROUP BY.
+	if b.afterFrom != "" {
+		sb.WriteString("\n" + b.afterFrom)
+	}
 	for _, d := range q.Dims {
 		for _, j := range d.Jumps {
 			sb.WriteString("\nLEFT JOIN " + j.Table)
@@ -778,6 +897,9 @@ func (b *sqlBuilder) dimension(d DimensionIR, q *QueryIR) (groupExpr, selExpr st
 // filter scopes exactly one column: a statement that dropped the WHERE guard
 // would return a different total for the unfiltered columns beside it.
 func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
+	if m.Duration != nil {
+		return b.durationMeasureExpr(m)
+	}
 	tmpl, err := b.vocab.AggregateExpr(m.Agg)
 	if err != nil {
 		return "", fmt.Errorf("measure %s: %w", m.Name, err)
@@ -808,6 +930,23 @@ func (b *sqlBuilder) measure(m MeasureIR) (string, error) {
 	// to 0 would invent a value the engine deliberately returns as absent.
 	guarded := "CASE WHEN " + guard + " THEN " + columnRef(b.table, m.Column) + " END"
 	return strings.ReplaceAll(tmpl, "{column}", guarded), nil
+}
+
+// durationMeasureExpr renders the expression-form (avg) duration aggregate:
+// the target's own `avg` over the day diff, which folds its NULL/empty
+// coercion to 0 in — so an empty set collapses to 0 exactly as sc-mini's
+// COALESCE(AVG(…), 0) does. The measure's scope filter is never folded in:
+// PRES-068 forbids duration alongside filter.
+func (b *sqlBuilder) durationMeasureExpr(m MeasureIR) (string, error) {
+	tmpl, err := b.vocab.AggregateExpr(m.Agg)
+	if err != nil {
+		return "", fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	diff, err := b.durationDiff(m.Duration)
+	if err != nil {
+		return "", fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	return strings.ReplaceAll(tmpl, "{column}", diff), nil
 }
 
 // filterGuard composes a measure's predicates into one boolean expression.
