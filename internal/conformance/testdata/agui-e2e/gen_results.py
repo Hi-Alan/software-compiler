@@ -4,10 +4,11 @@
 Usage: gen_results.py <analytics.json> <sql_dir> <out.json> [--seed-only]
 
 It builds a throwaway sqlite DB from the schema/seed below, binds each query's
-params (window edges from/ to supplied here; value params taken from the
-manifest's `value`), executes sql/<id>.sqlite.sql, and records every returned
-row keyed by query id.
+params (each window param resolves its OWN `bound` against BASE; value params
+taken from the manifest's `value`), executes sql/<id>.sqlite.sql, and records
+every returned row keyed by query id.
 """
+import datetime
 import json
 import sqlite3
 import sys
@@ -43,6 +44,12 @@ SEED_CUSTOMERS = [
     # stage lacks a correlated MIN(date) row, so the INNER JOIN drops the group
     # whole while a LEFT JOIN keeps it as COALESCE(AVG(NULL),0)=0.
     (4, "Delta", "normal", "web"),
+    # R48 (valuegate-bound): customer 5 exists ONLY to carry seed rows in the
+    # PAST windows the `compare` twins bind to. It owns NO deal inside any
+    # duration window, so it cannot disturb the R44 INNER-JOIN signature; and
+    # its visits are all outside [2026-01-01,2026-02-01), so the "current
+    # period" corpus is untouched. See SEED_VISITS / SEED_DEALS below.
+    (5, "Echo", "normal", "web"),
 ]
 
 # (id, customer_id, status, kind, amount, is_priority, created_at, visited_on).
@@ -56,9 +63,28 @@ SEED_VISITS = [
     (4, 2, "lost", "phone", 0, 0, "2026-01-08T12:00:00Z", "2026-01-08"),
     (5, 3, "done", "onsite", 500, 1, "2026-01-09T13:00:00Z", "2026-01-09"),
     (6, 3, "planned", "phone", 75, 0, "2025-12-31T23:00:00Z", "2025-12-31"),  # outside window
+    # R48 — past-window coverage for the `compare` twins (customer 5, no in-window
+    # deal). Anchor B = 2026-01-01 (month anchor day 1). Each row names the twin
+    # window it feeds and the count it is meant to make discriminate:
+    #   (7) 2025-11-10 -> visits_vs_prev_prev CORRECT [-2,-1)=[2025-11-01,2025-12-01)
+    #   (8) 2025-10-10 -> visits_vs_prev_prev SHIFTED [-3,-1)=[2025-10-01,2025-12-01)
+    #                    => correct=1, shifted=2 (平移一位可分辨)
+    #   (9) 2025-01-15 -> visits_year_ago_prev CORRECT [-12,-11)=[2025-01-01,2025-02-01)
+    #   (10)2024-12-15 -> visits_year_ago_prev SHIFTED [-13,-11)=[2024-12-01,2025-02-01)
+    #                    => correct=1, shifted=2
+    (7, 5, "done", "onsite", 10, 0, "2025-11-10T10:00:00Z", "2025-11-10"),
+    (8, 5, "done", "onsite", 20, 0, "2025-10-10T10:00:00Z", "2025-10-10"),
+    (9, 5, "done", "onsite", 30, 0, "2025-01-15T10:00:00Z", "2025-01-15"),
+    (10, 5, "done", "onsite", 40, 0, "2024-12-15T10:00:00Z", "2024-12-15"),
 ]
 
-WINDOW = {"from": "2026-01-01", "to": "2026-02-01"}
+# The reference instant the per-query `bound` anchors are measured from. It is
+# the corpus's "now": `anchor: month, months: 0` is a month start, and the
+# committed main-period queries (from {month,0} to {month,1}) land on
+# [2026-01-01, 2026-02-01) — the window the previous fixed-WINDOW generator
+# hard-coded for every query. R48 (valuegate-bound) instead resolves EACH query's
+# own `bound` from this base, so a shifted twin binds a shifted window.
+BASE = datetime.date(2026, 1, 1)
 
 # (id, customer_id, closed_on, stage). The duration queries (duration_decision_days
 # / median_decision_days, T-F3/R44) read these: a span is the customer's EARLIEST
@@ -75,6 +101,14 @@ SEED_DEALS = [
     (2, 2, "2026-01-16", "won"),
     (3, 3, "2026-01-31", "won"),
     (4, 4, "2026-01-15", "open"),
+    # R48 — deals_year_ago_prev coverage (customer 5; closed_on outside every
+    # duration window, and customer 5's visits are past-dated, so these do NOT
+    # enter duration_*).
+    #   (5) 2025-06-01 -> CORRECT [-1y,0y)=[2025-01-01,2026-01-01)
+    #   (6) 2024-06-01 -> SHIFTED [-2y,0y)=[2024-01-01,2026-01-01)
+    #                    => correct=1, shifted=2
+    (5, 5, "2025-06-01", "won"),
+    (6, 5, "2024-06-01", "won"),
 ]
 
 
@@ -86,19 +120,52 @@ def build_db(conn):
     conn.commit()
 
 
+def _add_months(d, n):
+    m = d.month - 1 + n
+    y = d.year + m // 12
+    m = m % 12 + 1
+    leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    dim = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+    return datetime.date(y, m, min(d.day, dim))
+
+
+def resolve_bound(b):
+    """Resolve one param `bound` to a concrete YYYY-MM-DD against BASE.
+
+    Mirrors internal/analytics/window.go's anchor semantics: the anchor names the
+    calendar instant the offsets are measured from (month -> the month start,
+    year -> the year start, day -> BASE itself), then years/months/days are added.
+    """
+    anchor = b.get("anchor")
+    if not anchor:
+        return None
+    if anchor == "month":
+        a = BASE.replace(day=1)
+    elif anchor == "year":
+        a = BASE.replace(month=1, day=1)
+    else:  # "day" / "week" — BASE is already the instant
+        a = BASE
+    a = _add_months(a, 12 * b.get("years", 0) + b.get("months", 0))
+    a = a + datetime.timedelta(days=b.get("days", 0))
+    return a.isoformat()
+
+
 def bindings(params):
     out = {}
     for p in params or []:
         name = p.get("name")
         if not name:
             continue
-        if name in WINDOW:
-            out[name] = WINDOW[name]
+        if p.get("bound"):
+            # R48: bind the query's OWN bound, not a global fixed window.
+            val = resolve_bound(p["bound"])
+            if val is not None:
+                out[name] = val
         elif "value" in p:
             out[name] = p["value"]
         elif p.get("kind") == "date":
-            # A window param with no materialised value: bind the low edge.
-            out[name] = WINDOW.get(name, "2026-01-01")
+            # A window param with no materialised bound/value: bind the anchor.
+            out[name] = BASE.isoformat()
     return out
 
 

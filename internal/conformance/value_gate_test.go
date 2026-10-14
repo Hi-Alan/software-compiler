@@ -67,6 +67,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -79,12 +80,14 @@ const (
 	// against the repo root, not the test's working directory (which is this
 	// package directory).
 	valueGateResultsFixture = "internal/conformance/testdata/agui-e2e/results.json"
-	// valueGateWindow* mirror gen_results.py's WINDOW dict. The generator binds
-	// these two dates to `:from`/`:to` for every query regardless of the
-	// manifest's `bound` anchor; the gate must bind exactly the same values or
-	// it would be comparing against a different question.
-	valueGateWindowFrom = "2026-01-01"
-	valueGateWindowTo   = "2026-02-01"
+	// valueGateBase is the reference instant every per-query `bound` is measured
+	// from. It is the corpus's "now": `anchor: month, months: 0` is a month
+	// start, so the main-period queries (from {month,0} to {month,1}) land on
+	// [2026-01-01, 2026-02-01) — the exact window the pre-R48 gate hard-coded for
+	// every query. R48 (valuegate-bound) resolves EACH query's own `bound` from
+	// this base instead, so a shifted twin (e.g. `months: -2 -> -3`) binds a
+	// shifted window and the value layer can see the baseline translation.
+	valueGateBase = "2026-01-01"
 )
 
 // valueGateSeedSQL is a verbatim transcription of testdata/agui-e2e/gen_results.py's
@@ -118,6 +121,9 @@ INSERT INTO customers VALUES (1, 'Acme',     'vip',    'web');
 INSERT INTO customers VALUES (2, 'Borealis', 'normal', 'store');
 INSERT INTO customers VALUES (3, 'Cinder',   'vip',    'web');
 INSERT INTO customers VALUES (4, 'Delta',    'normal', 'web');
+-- R48: customer 5 carries the PAST-window rows the compare twins bind to; it
+-- owns no in-window deal, so the R44 INNER-JOIN signature is untouched.
+INSERT INTO customers VALUES (5, 'Echo',     'normal', 'web');
 
 INSERT INTO visits VALUES (1, 1, 'planned', 'onsite', 100, 1, '2026-01-05T09:00:00Z', '2026-01-05', NULL, NULL);
 INSERT INTO visits VALUES (2, 1, 'done',    'phone',  250, 1, '2026-01-06T10:00:00Z', '2026-01-06', NULL, NULL);
@@ -125,12 +131,41 @@ INSERT INTO visits VALUES (3, 2, 'done',    'onsite',  40, 0, '2026-01-07T11:00:
 INSERT INTO visits VALUES (4, 2, 'lost',    'phone',    0, 0, '2026-01-08T12:00:00Z', '2026-01-08', NULL, NULL);
 INSERT INTO visits VALUES (5, 3, 'done',    'onsite', 500, 1, '2026-01-09T13:00:00Z', '2026-01-09', NULL, NULL);
 INSERT INTO visits VALUES (6, 3, 'planned', 'phone',   75, 0, '2025-12-31T23:00:00Z', '2025-12-31', NULL, NULL);
+-- R48 past-window coverage (see gen_results.py SEED_VISITS; anchor base 2026-01-01):
+--   7 -> visits_vs_prev_prev correct [-2,-1) ; 8 -> its shift [-3,-1)
+--   9 -> visits_year_ago_prev correct [-12,-11) ; 10 -> its shift [-13,-11)
+INSERT INTO visits VALUES (7, 5, 'done',    'onsite',  10, 0, '2025-11-10T10:00:00Z', '2025-11-10', NULL, NULL);
+INSERT INTO visits VALUES (8, 5, 'done',    'onsite',  20, 0, '2025-10-10T10:00:00Z', '2025-10-10', NULL, NULL);
+INSERT INTO visits VALUES (9, 5, 'done',    'onsite',  30, 0, '2025-01-15T10:00:00Z', '2025-01-15', NULL, NULL);
+INSERT INTO visits VALUES (10, 5, 'done',   'onsite',  40, 0, '2024-12-15T10:00:00Z', '2024-12-15', NULL, NULL);
 
 INSERT INTO deals VALUES (1, 1, '2026-01-20', 'won');
 INSERT INTO deals VALUES (2, 2, '2026-01-16', 'won');
 INSERT INTO deals VALUES (3, 3, '2026-01-31', 'won');
 INSERT INTO deals VALUES (4, 4, '2026-01-15', 'open');
+-- R48 deals_year_ago_prev coverage: 5 -> correct [-1y,0y); 6 -> its shift [-2y,0y)
+INSERT INTO deals VALUES (5, 5, '2025-06-01', 'won');
+INSERT INTO deals VALUES (6, 5, '2024-06-01', 'won');
 `
+
+// valueGateBound is one side of a query window as the manifest declares it: an
+// anchor plus calendar offsets, resolved against valueGateBase. It mirrors the
+// fields internal/analytics/window.go's Bound carries.
+type valueGateBound struct {
+	Anchor string `json:"anchor"`
+	Years  int    `json:"years"`
+	Months int    `json:"months"`
+	Days   int    `json:"days"`
+}
+
+// valueGateParam is one manifest param: name, kind, any materialised `value`,
+// and (R48) the `bound` the query's own window resolves from.
+type valueGateParam struct {
+	Name  string          `json:"name"`
+	Kind  string          `json:"kind"`
+	Value json.RawMessage `json:"value"`
+	Bound *valueGateBound `json:"bound"`
+}
 
 // valueGateManifest is the slice of the committed analytics.json the value gate
 // needs: each query's sqlite file and the params to bind.
@@ -138,11 +173,7 @@ type valueGateManifest struct {
 	Queries []struct {
 		ID     string            `json:"id"`
 		Files  map[string]string `json:"files"`
-		Params []struct {
-			Name  string          `json:"name"`
-			Kind  string          `json:"kind"`
-			Value json.RawMessage `json:"value"`
-		} `json:"params"`
+		Params []valueGateParam  `json:"params"`
 	} `json:"queries"`
 }
 
@@ -217,25 +248,48 @@ func (in *valueGateInputs) seedDatabase(t *testing.T) string {
 	return db
 }
 
-// bindings mirrors gen_results.py's bindings(): a `from`/`to` param takes the
-// fixed window edge; any other param with a materialised `value` takes it; a
-// bare date param falls back to the window low edge.
-func valueGateBindings(params []struct {
-	Name  string          `json:"name"`
-	Kind  string          `json:"kind"`
-	Value json.RawMessage `json:"value"`
-}) map[string]string {
+// valueGateResolveBound resolves one param `bound` to its concrete date against
+// valueGateBase, mirroring gen_results.py's resolve_bound and the anchor
+// semantics internal/analytics/window.go carries: the anchor names the calendar
+// instant (month -> month start, year -> year start, day/week -> the base
+// itself), then years/months/days are added. Returns ok=false when the bound
+// carries no anchor.
+func valueGateResolveBound(b *valueGateBound) (string, bool) {
+	if b == nil || b.Anchor == "" {
+		return "", false
+	}
+	base, err := time.Parse("2006-01-02", valueGateBase)
+	if err != nil {
+		return "", false
+	}
+	a := base
+	switch b.Anchor {
+	case "month":
+		a = time.Date(base.Year(), base.Month(), 1, 0, 0, 0, 0, time.UTC)
+	case "year":
+		a = time.Date(base.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	a = a.AddDate(b.Years, b.Months, b.Days)
+	return a.Format("2006-01-02"), true
+}
+
+// valueGateBindings mirrors gen_results.py's bindings(): a param carrying a
+// `bound` resolves to that bound's date (per query — R48); any other param with
+// a materialised `value` takes it; a bare date param falls back to the anchor
+// base. The old behaviour bound ONE global fixed window to every query's
+// from/to regardless of `bound`, which made a shifted twin indistinguishable.
+func valueGateBindings(params []valueGateParam) map[string]string {
 	out := map[string]string{}
 	for _, p := range params {
-		switch {
-		case p.Name == "from":
-			out["from"] = valueGateWindowFrom
-		case p.Name == "to":
-			out["to"] = valueGateWindowTo
-		case len(p.Value) > 0:
+		if p.Name == "" {
+			continue
+		}
+		if v, ok := valueGateResolveBound(p.Bound); ok {
+			out[p.Name] = v
+		} else if len(p.Value) > 0 {
 			out[p.Name] = valueGateRawToText(p.Value)
-		case p.Kind == "date":
-			out[p.Name] = valueGateWindowFrom
+		} else if p.Kind == "date" {
+			out[p.Name] = valueGateBase
 		}
 	}
 	return out
