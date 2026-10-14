@@ -4205,3 +4205,37 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 | **(c) 登记为已知限制** | 明确「授权模型只覆盖单实体读取，不覆盖关联条件里的对方外键列」 | 成本 0，但**留下真实越权路径**（若对方字段为 sensitive） |
 
 **lead 建议：先做 (b)，但需要你给一个肯定**——因为它不是「恢复一致性」（`per`/`requires` 那类的遗漏），而是**授权模型的覆盖面扩展**，属语义变更。
+
+---
+
+## §57 📌 派发记录：`T-F3`(`r42-tf3-duration`) —— `duration` measure 的 lowering 与语料正例（2026-10-13 21:4x）
+
+**派发依据**：§51（`R39` 取证）+ `R40` §5（落点清单，已按 §56.3 更正）+ §56（reqEnt 缺口排除）。
+
+**本批范围**（严格遵守）：
+
+| 项 | 含？ |
+|---|---|
+| `duration` lowering（语言 + IR + 校验 + 词法 + 渲染五层） | ✅ |
+| 语料正例 + `S7A2_REGEN_SQL` 重生成 golden | ✅ |
+| `PRES-066` / `PRES-068` raise + **同批**翻 `Active`（受 `analysis_codes_test.go` 强制） | ✅ |
+| **双 dialect** 日期差臂（`storage.date_diff_days.{sqlite,mysql}`） | ✅ |
+| `share_above` | ⛔ **不含**（owner 裁：延后） |
+| 🔴 **跨实体读取的授权扩展**（§56.7） | ⛔ **不含**（待 owner 裁；本批只登记不处置） |
+
+**任务书六条关键背景**（均已由 `R39`/lead 取证，附锚点）：
+1. **权威语义在 sc-mini**：`projectMeasureDuration`（sc-mini 侧 `pass/analytics.go:527-560`）⇒ 内层 `INNER JOIN (SELECT 相关列, MIN(日期) … GROUP BY 相关列)` + 外层 `COALESCE(AVG(日期差), 0)`；🔴 **内层 `INNER JOIN` ⇒ 无匹配相关行的主表行被整体丢弃**（**不是**补 NULL）⇒ 决定聚合分母 ⇒ **必须有判别性语料**。
+2. 🔴 **不复用 `per` 的设施**（`R39` 已否定「复用」假设）：`per` 走 FROM 子查询（`NestedScalar`），`duration` 走 INNER JOIN 右侧分组子查询（`DurationScalar`），**两条独立路径无共享 helper**。
+3. **五层落点**：`types.go` 的 `Measure`（无 `Duration` 字段）/ `compile.go` 的 `MeasureIR` + 填充点 / `validate.go` 的 `validateMeasures`（照 `validateMeasurePer` 范式）/ `SQLVocabulary` + `target.v2.yaml` / `sqlgen.go` 的 `measure`+`buildWholeQuery`+`columnsOf`+`SQLColumn`。⚠️ **行号已因 `T-F4`/`T-F5` 下移，⛔ 不得抄 `R39` 的旧值**。
+4. **`PRES-066` 必然 raise**；**`PRES-068` 照 sc-mini 权威也应 raise**；raise 即须**同批**把 `diagnostic/codes.go` 的 `StatusReserved → StatusActive`（Reserved 码有 raiser 而 Status 未翻 ⇒ `analysis_codes_test.go` 变红）。
+5. **双 dialect 臂**：本仓对 date-diff **零词汇**；date-diff 因 dialect 而异（SQLite `julianday`）⇒ 必须分 dialect。缺**任一**臂 ⇒ 构建失败（`dialectSpelling`）。
+6. **落点守 D-20**：`SQLVocabulary` 加方法 + **target 侧**加词汇，⛔ 不得在 `internal/analytics` 内硬写引擎词法。
+
+**六个必做实验**（⚠️ 比 `T-F2` 多一个）：常态 · **缺省即失败（sqlite 臂）** · 🔴 **缺省即失败（mysql 臂）**（**只删一臂不算完成**——这是检验「双 dialect 真的是双臂」的那一层）· golden 塞垃圾 · **语义突变** · 架构合规自证（零新增词法泄漏）。
+
+**验收**：`analytics.x6` 改前 **115** → 改后 N；`go test` ok20/FAIL0；裸跑 50 / presentation 77 / wire 51 / reporting 79 / service 67。
+⛔ **`actions.x6` 明确要求跳过**（本机 T1 容器层反复 137 = 已知环境问题）；⚠️ 口径必须写全，且**不得混用 `--level 1` 与 `--level all`**（§56.5）。
+
+**停止条件**：四类硬停；⚠️ 文件数阈值写 **>12**（同类先例 `T-F1`/`T-F2` 为 11–12 files），并要求**逐条说明连带关系**而非把改动拆碎——这是 §52.6 那条任务书缺陷（凭空设定量化阈值会诱导 agent 隐瞒范围）的修正。
+
+**后续**：`T-F3` 收口 → lead 独立复核（含**自设计注入实验**，重点验**双 dialect 两臂**与 **INNER JOIN 判别性**）→ 代提交 → 再议 `compare` / `O2` / `O3` / `targets.x6` 重测 / §56.7 裁决。
