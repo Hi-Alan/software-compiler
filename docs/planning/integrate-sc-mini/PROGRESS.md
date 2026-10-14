@@ -27,13 +27,13 @@
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`；v2 不是可选路径） |
 | **主线 = S3d 切换本体** | 🟢 owner 已裁「**先补 v2 前端投影载体，再删 v1**」；切片 A（`5f72249`）· B（`45cdc4e`）· C（`81bc088`）· **D（`ps:compose`，`b1e8c5c`）已落地** ⇒ 七能力皆已接通；余 **`interaction`/`overlay`**（预存 v2 缺口，v1 亦未落地） |
 | **`ps:*` 剩余** | v2 侧 pending **3 → 2**（D 去 `ps:compose`）；**剩 `interaction`/`overlay`（预存 v2 缺口，v1 亦未落地）** |
-| **S3d 删除动作** | ⏸ 切片 A–D + **真实模板轴门控（R54/R55）**均已收口 ⇒ **下一步 = B 批（删 v1，单批，不可逆）**；🔴 **删除清单以 `reports/R55-delete-prec.md` §B-1 为准**（`internal/pass` 只删 **8 文件**；⛔ `S3d-cutover-plan.md §3.1` 的 24 文件版**会破 v2**）；**⛔ 需 owner 放行** |
+| **S3d 删除动作** | ✅ **owner 已裁（2026-10-14）**：**不放行现在删** —— **v1 冻结（⛔ 不再投入完善/修改）**；**等「可以放心删除」的条件逐项闭合后再删**（判据清单 = `reports/R57-delete-readiness.md`）。⇒ 当前工作 = 逐项闭合拦路石（见 §79）。🔴 **删除清单以 `reports/R55-delete-prec.md` §B-1 为准**（`internal/pass` 只删 **8 文件**；⛔ `S3d-cutover-plan.md §3.1` 的 24 文件版**会破 v2**） |
 | **最近成果（R53–R56）** | ✅ 切片 A/B/C/D 全落地（`5f72249`/`45cdc4e`/`81bc088`/`b1e8c5c`）· 门控补强 `3e4a046`（孤儿 golden 接入比较 ⇒ **GAP-011「被比较」半关** + `ps:blocks` 渲染轴）· `9530462`（emitter 第 5 条 fail-closed）· `6db2dcb`（runner 注释纠错）· **`R54`（`e17cf7b`）= 真实模板轴门控**（blocks/compose）· ✅ **`R55` 三批**：`f425a7f`（删 v1 前置复验）· `7be3a08`（`§3 #6` 降级）· `d2a4583`+`071afce`（真模板轴扩至 stats/breakdowns/derive/地址列）· ✅ **`R56`（`79c8bfa`）= v1/v2 功能平价对账**（20 断言点 **9 已补 / 11 仍 v1**；**GAP-011 载体半已闭合**；🔴 **GAP-014 更强：6 条 `generated_target` 今天就是空账**） |
 | **在途 agent** | ⭕ **无**。⚠️ `internal/conformance/targetlayer.go` 是**兄弟会话**长期在途（`M`），非本线产物 |
 | **待裁项** | 见 **§3**。**已闭合**：#1 · #2 · #7 · #9 · #11 · **#6 已降级为「低」**（`R55` 量化：零真实语料 + v1 端到端同样失败）。**新增**：#13 **B 批放行**（高）· #14 B 批两处引用点取舍（中）· **#15 `GAP-014` 的 6 条 `generated_target` 处置**（高，`R56` 新增） |
 | **⛔ 本期不排期** | **Target 通用性审计 T2 = 24 条**（阻塞 3：`A-F1`/`B-P-01`/`B-P-02`，**全在共享层 / v2，不随 S3d 消失**）—— owner 裁「先完成能完成的工作后再考虑」（`reports/R47-audit-tagging.md`） |
 
-**下一步动作**（`R56` 后）：主线 = **B 批（删 v1，单批）**，前置门已复验（§77.1）。⛔ **需 owner 放行**（删除不可逆），并一并定：① `crm-gin` T2 空洞（`gap.md:552` 已登记「不阻断」，须明示）② B 批两处引用点取舍（§3 #14）③ `ps:interaction`/`ps:overlay` 是否纳入 S3d 前置 ④ **`GAP-014` 的 6 条 `generated_target` 处置（§3 #15）**。
+**下一步动作**（owner 裁后 · `R57`）：**v1 冻结** ⇒ 主线 = **逐项闭合「可以放心删除」的条件**，⛔ 闭合前不动删除。本轮已派两批：`r57-neg-v2-probe`（🔴 **关键实验**：切片 A–D 之后 v2 已读 `presentation.yaml`（`compile.go:303/314/355`）⇒ `runner.go:912` 那 **10 个负例在 v2 下是否仍变红** —— 若仍红，则 11 个钉在 v1 的断言点可**安全切换**，这是最大的不确定性）+ `r57-delete-readiness`（§78.4 三项判定审计 · GAP-014 四方案代价表 · **「放心删除」完整判据清单** · `internal/pass` 18 共享文件的 v1 孤儿复核）。仍待 owner 明示：① `crm-gin` T2 空洞（`gap.md:552`）② **`GAP-014` 的 6 条 `generated_target` 处置（§3 #15）** ③ `ps:interaction`/`ps:overlay` 是否纳入前置 ④ `baselines/` 是否随删。
 🔴 **`R56` 新增放行前置**（§78.4）：`skipped = 0` 是**必要非充分**条件（既不 `recordPass` 也不 `recordSkip` 的检查对指标贡献 0）⇒ 须同时核 ① `skipped=0` ② **每一项都能找到 `recordPass` 的 `文件:行号`** ③ 该比较点**确实断言了它声称断言的属性**。
 🔴 **`R56` 对 owner 提问的回答**（§78.7）：「v1 特性是否被 v2 涵盖」分三层——① 结构/管线层 **是**；② 能力层 **大部分是但非全部**（未涵盖：gin T2 · `ps:interaction`/`ps:overlay`（**v1 亦未落地**）· `render/pipeline` 与 `templates` 词条面**未逐条比对** + 已知 1 条反例 migration 索引 · `baselines/` 零消费者）；③ 验证层 **不是**（20 断言点 **11 仍走 v1**；6 条 `generated_target` 今天就是空账）。
 🔴 **「A→B→C」定义已定**（§77.1 Q3）：A=翻默认（**已完成**）· B=删 v1（**单批**）· C=改名（单批）。⇒ **「⛔ 不得一次删完」的原意 = 不得把「翻默认+删代码+改名」合成一批**（`PROGRESS-ARCHIVE-R1-R5.md:1004` §16.2 原文），⛔ **不是把 D1–D4 拆三批**（旧表述已纠）。
@@ -99,7 +99,7 @@
 | 10 | ✅ **已裁并闭合**（`3e4a046`）：`ps:blocks` 的**视图模型轴**已上门控（`TestRenderFrontendBlocksRenderPanel`）。原缺口 = lead 自设计突变（`context_frontend.go:780` 的 `if len(p.Blocks) > 0` → `if false && …`）下 20 包全绿而产物丢失全部 blocks 面板 | 已闭合 | — | §73.3 / §74.2 |
 | 11 | ✅ **已裁「补」且已闭合**（`R54` `e17cf7b`）：新增 `TestRenderRealTemplateBlocksPanel` / `TestRenderRealTemplateComposeColumnCell`，**渲染穿过真实 `templates/vue.v2` / `vue-cap.v2`** 并断言真实模板产物（`ps:blocks`→`<t-collapse-panel header="基本信息">`；`ps:compose`→`=> h('span', …)`）。lead 独立复核（**换口径**突变）确认「真模板突变 ⇒ 仅新 gate 红、全仓仅 `internal/render/v2` FAIL」+ 四模板 sha256 还原 + 20 包绿。⚠️ **边界**：仅 blocks/compose 两分支；真模板其余分支（stats/breakdowns/derive/地址列 `cell:`）**仍无门控** | 已闭合 | — | §75.3 · §76 |
 | 12 | 🆕 ⚠️ **`GAP-011` 只关了一半**：已关「孤儿 golden 被比较」；**仍 open** = `x6.frontend_projection` 是否从 v1 `compile.LowerOnly` 迁到 v2 frontend golden（`runner.go:738-754` 的语义取舍） | 遗留口径声明 | 低 | §74.8 |
-| 13 | 🆕 🔴 **B 批（删 v1）放行**：删除**不可逆**（`S3d-cutover-plan.md §3.3`「只能靠快照」，⛔ 禁 `git reset --hard`）。前置门已由 `R55` 复验：**#1/#6 已闭合** · **#2 `gap.md:552` 已登记 GAP-008「open（不阻断 S3d）」** · #3/#5 **缺今日实跑证据**（需 `targets.x6`，~1h18m） · #4 的 migration 关键词索引仍在待派发表。🔴 **`R56` 新增放行判定**（§78.4）：`skipped=0` 是**必要非充分**条件 ⇒ 须逐项核「`recordPass` 的 `文件:行号`」+「比较点确实断言其声称的属性」；按此判定，**11 个仍走 v1 的断言点与 6 条 `generated_target` 均不满足**（见 #14/#15）。⇒ 请 owner 明示「带着 #3/#5 无今日证据放行」还是「先补跑」 | 放行裁决 | **高** | §77.1 · §77.4 · §78.4 |
+| 13 | ✅ **已裁（2026-10-14）⇒ 转执行路线**：owner 裁 —— **不放行现在删**；**v1 冻结**（⛔ 不再投入完善/修改）；**等「可以放心删除」的条件逐项闭合后再删**。⇒ 本项由「放行裁决」转为「闭合拦路石」。拦路石：`r57-neg-v2-probe` 的实验结论（10 负例在 v2 下是否仍变红 ⇒ 决定 **11 个钉在 v1 的断言点**能否安全切换）· **#15 GAP-014 的 6 条** · GAP-008 · `targets.x6` 今日实跑 · `render/pipeline`+`templates` 未逐条比对 · `baselines/` 零消费者。⛔ 闭合前不动删除；删除清单以 `R55 §B-1` 为准（**8 文件版**） | 已裁（转执行） | **高** | §79 · §78.4 · §77.1 |
 | 14 | 🆕 **B 批两处引用点取舍**：① `internal/conformance/{negativepatch.go,traceability_test.go}`（v1 夹具）**随 v1 删** 还是 **迁移为 v2 断言**（R48 §5.1 的「迁移后语义等价」**未验证**）；② `runner.go:757/912` 的 `compile.LowerOnly` 调用重指向或移除 —— ⚠️ **与 `GAP-011`（#12）的 `x6.frontend_projection` 取舍是同一问题**。`R56` 补充：① 10 个 `x6.negative.*` 删 v1 后**变红**（正确信号，⛔ 不得改写成「断言 v2 不报错」）；② `runner.go:757` 留 v1 **不是载体缺口**（载体已由切片 A–D 闭合，§78.3），只是 **golden 取舍未决** | 跨域决策 | 中 | §77.1 §B-2 · §78.2 |
 | 15 | 🆕 🔴 **`GAP-014` 的 6 条 `generated_target` 处置**（`conformance/extensions/presentation.x6/manifest.yaml:25/33/39/43/49/56`，均 `type: generated_target` + `status: pass`）：`R56` 实测**具名断言消费者从未存在**（`testTypeGeneratedTarget` 仅 `internal/conformance/negativepatch.go:25` **定义**、全仓**零使用**；6 个 id 中 **5 个在 `*.go` 里零命中**）⇒ **「账面全绿而闸门从未建过」**；且 `manifest.yaml:20-23` 注释逐字声称「the runner asserts them against goldens it compiles itself」= **stale，制造「已被断言」的假象**（须一并修）。请裁：① 补具名断言（哪几条？）② 降级 `status` ③ 显式 `excluded:`（⚠️ **须先让 `extensionManifest` 真正解析该键**，否则重演 GAP-013 的「只给人看的登记」）④ 保留现状仅修注释 | 语义决策 | **高** | §78.3 · `gap.md:870-918` |
 
@@ -1007,6 +1007,40 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 1. 🔴 **GAP-014 的 6 条 `generated_target` 处置** → 新增待裁项 **§3 #15**；manifest `:20-23` stale 注释须一并修。
 2. B 批放行仍需 owner 明示（§3 #13）；本批**新增**放行前置：**§78.4 的三项判定**须逐项过一遍。
 3. 可选补取证：`render/pipeline` 与 `templates` 的**逐分支 / 逐词条**能力比对（本批未做，是「未涵盖」清单里的唯一未量化项）。
+
+---
+
+## §79 🔄 第 57 轮（`R57`）—— owner 裁决「**v1 冻结 + 等放心条件闭合后再删**」+ 两批派发（2026-10-14）
+
+### 79.1 owner 裁决（本轮直接指令）
+
+> 「v1 不需要继续完善和修改，但当可以放心删除 v1 时再删除。」
+
+**判读（写入纪律）**：
+1. 🔴 **v1 冻结**：⛔ 不再向 v1 投入任何「完善 / 修改」—— 含 `internal/tir` · `internal/pass` 的 v1 8 文件 · `internal/render/pipeline` · `templates/{laravel,laravel-cap,vue,vue-cap}`。
+2. ✅ **允许且必要**：**在 v2 侧补齐断言** / 让 v1 断言**迁移后仍有承重** —— 这**不是**「完善 v1」，而是「为删除做准备」。
+3. ⛔ **删除动作不放行**（撤回 §3 #13 原「请放行」的请示）⇒ 改为**先闭合「放心」条件**，再删。
+4. 「不放心」的具体来源见 §3 #13 的拦路石表。
+
+### 79.2 本轮派发（2 批，零域冲突）
+
+| 批 | 性质 | 核心任务 |
+|---|---|---|
+| `r57-neg-v2-probe` | **探针实验**（改动只在 `/tmp` 隔离副本；主 worktree 零写入） | 🔴 **实验 A（关键）**：把 `runner.go:912` 驱动的 10 个 `x6.negative.*` 改指 **v2 入口**，实测**是否仍变红**（即 v2 的 PS 载入+校验是否产生同样的 `PRES-001/002/003`/`PRES-PROJ-001`）。**背景**：切片 A–D 后 **v2 已读 `presentation.yaml`**（`compile.go:303/314/355`）⇒ GAP-011/013 的原前提「v2 不读 PS、10 负例静默」**可能已失效**。**实验 B**：`x6.frontend_projection`（`:757`）切 v2 golden + **承重突变**验证 |
+| `r57-delete-readiness` | **只读取证** | Q1 **§78.4 三项判定审计**（「切换必需验证」逐项核 `recordPass` 的 `文件:行号` + 比较点）· Q2 **GAP-014 四方案代价表**（补断言 / 降级 `status` / `excluded:`（⚠️ 先核 `extensionManifest` 能否解析该键）/ 只修 stale 注释）· Q3 **「可以放心删除 v1」完整判据清单**（分三类：v1 侧要删的 / v2 侧要补的 / 两边都欠的）· Q4 `internal/pass` 另外 18 个共享文件里是否有**只被 v1 消费的孤儿**（R55 §77.4 #5 的未覆盖项） |
+
+### 79.3 ⚠️ 为什么先做「实验 A」而不是直接补 v2 断言
+
+`R56` 只证了「10 个负例今天靠 **v1** `compile.LowerOnly` 在拦」（`runner.go:912`），**从未测过**「改指 v2 后它们会怎样」。而切片 A–D 把 `presentation.LoadFromDir` / `ProjectV2` 接进了 `runV2` ⇒ **v2 现在会执行 PS 载入与结构校验**，那 10 个负例期望的 `PRES-001/002/003`/`PRES-PROJ-001` **可能本来就会在 v2 下产生**。
+- 若**仍变红** ⇒ 这 10 个（+ `x6.frontend_projection`）只需**改指向**，**11 个断言点即可安全切换**，GAP-013 在 v1 删除前就闭合（且⛔ 不改写断言、不降标准 ⇒ 合规于 GAP-013 的禁令）。
+- 若**某例不变红** ⇒ 逐例定性「v2 为什么不产生该码」，那部分才需**在 v2 侧补校验**（属「v2 侧要补的」，不是「完善 v1」）。
+⇒ 这是**用一次实验替代一整批猜测**，且**必须在 v1 在位时做**（删掉 v1 就失去对照）。
+
+### 79.4 下一步
+
+1. 两批回来后 lead **独立复核**（换口径，⛔ 不采信自述）⇒ 收口到 `§80`。
+2. 按 `R57-delete-readiness` 的判据清单把拦路石**逐项标 `已闭合 / 可派发 / 卡 owner`**，再向 owner 请示。
+3. 仍待 owner 明示：① `crm-gin` T2 空洞（`gap.md:552`）② **GAP-014 的 6 条处置（§3 #15）** ③ `ps:interaction`/`ps:overlay` 是否纳入前置 ④ `baselines/` 是否随删。
 
 ---
 
