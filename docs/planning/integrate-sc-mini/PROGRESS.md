@@ -3949,3 +3949,88 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 |---|---|---|
 | `T-F3` | `duration`（**不含 `share_above`**，D-21） | 🔄 **取证已备**（§51）⇒ 待 `T-F2` 收口后**立即派发** |
 | `T-F3` 的必需项 | ① 双 dialect 臂（缺臂即失败）② `PRES-066`/`PRES-068` raise + **同批**翻 `Active` ③ INNER JOIN 语义的**判别性语料** | ⏳ 已备，写进任务书 |
+
+---
+
+## §52 ✅ `T-F2`(`r37-tf2-per`) 收口 —— `per` lowering 落地并验收通过（`analytics.x6` **113 → 115**）
+
+### 52.1 提交（lead 代提，路径限定）
+
+| 提交 | 内容 |
+|---|---|
+| **`30cb632`** | `feat(analytics): T-F2 —— per 引用平均 lowering（SQLVocabulary.PerAvgQuery + storage.per_avg 词汇 + buildPerAvg；语料正例 per_avg_amount）`（**12 files, +354/−27**） |
+| **`625f088`** | `docs(reports): R37 —— T-F2 per lowering 报告`（283 行） |
+
+### 52.2 lead 独立复核（⛔ 不采信自述）—— 全项与自报一致
+
+| 复核项 | lead 实测 | 判定 |
+|---|---|---|
+| 核心计数 | 我自建二进制 `/tmp/scc-lead-tf2-redo/scc`：`conformance --extension analytics.x6` = **T0 115 / 0 skipped / exit 0**（基线 113 = 我 §47 亲身实测） | ✅ |
+| 锚点有效性 | `git diff --stat 832e74c 70dea68 -- '*.go' 'templates/**' 'conformance/**' 'cmd/**'` = **空** ⇒ 期间纯文档前移 ⇒ 113 基线成立 | ✅ |
+| 改动面 | `git diff --numstat` **逐项等于**其自报（41/0 · 29/0 · 14/6 · 100/11 · 101/8 · 2/2 · 3/0 · 5/0 · 23/0 · 24/0） | ✅ |
+| 既有产物 | 既有 14 个 SQL golden 的 `git diff --numstat` = **空**（逐字节未变）· `catalog.json` = **未变** · `analytics.json` 纯增 41 | ✅ |
+| e2e pin | `agui_e2e_test.go` diff 恰 **2/2**（`!= 7` → `!= 8`），⛔ 无 `>=` / 删断言 / `t.Skip` ⇒ 与 `T-F1` 的 `6`→`7` **逐字同形** | ✅ |
+| 架构合规（D-20） | `sqlgen.go` 的 `sqlite\|mysql` 计数 **改前 2 = 改后 2**，命中行仅 `:46`/`:47` 常量 ⇒ **零词法泄漏** | ✅ |
+| 语料正例 | `analysis.yaml` 新增 `per_avg_amount`（`per: customer` · `agg: avg` · `field: amount` · `window: period month` · `limit: 1`）⇒ **触发计数 0 → 1** | ✅ |
+
+### 52.3 🔴 lead 自设计的注入实验（`T-F2` 未做的第二层）
+
+`T-F2` 的 (iv) 做的是 GROUP BY 键突变。我补了一层**直接检验它声称的一条关键差异**（「内层必须裸 `AVG`，不可复用本仓 `avg` 的 `COALESCE(AVG(…),0)`，否则全 NULL 组变 0 被计入」）：
+
+| 组 | 注入 | 结果 |
+|---|---|---|
+| **L1** | `storage.per_avg.query` 的内层 `AVG({column})` → **`COALESCE(AVG({column}), 0)`**（SQL 仍合法） | 🔴 `exit=1`，`CONF-001 … first difference at sql/per_avg_amount.mysql.sql:4` + `:sqlite:4`，附 golden/generated **逐字对照** ⇒ **该语义确实被 golden 钉住** ✅ |
+| 还原 | `cp` 回备份 | ✅ sha256 复原 `917c6366…e409e0`；`git diff --numstat` 回到 **24/0**；复跑 **115/0** |
+
+### 52.4 全量验收（lead 亲跑，`/tmp/scc-lead-tf2-redo/scc`）
+
+| 口径 | 改前 → 改后 | 口径 | 改前 → 改后 |
+|---|---|---|---|
+| `go test -count=1 ./...` | ok 20 / FAIL 0 → **ok 20 / FAIL 0** | `reporting.x6` | 79 → **79**（⚠️ `R38` 曾警告 `target.go`/`target.v2.yaml` 改动可能影响 reporting ⇒ **实测无影响**） |
+| 裸跑 `conformance` | 50 → **50** | `service.x6` | 67 → **67** |
+| `presentation.x6` | 77 → **77** | `actions.x6`（后台通道） | 83/3/13 → **83/3/13** |
+| `wire.x6` | 51 → **51** | **`analytics.x6`** | **113 → 115** ✅ |
+
+### 52.5 🔴 缺口登记（`T-F2` 自报 5 条 + **lead 对一条的定性修正**）
+
+| # | 缺口 | `T-F2` 的定性 | **lead 的判定** |
+|---|---|---|---|
+| **A** | `per` 字段**绕过授权检查**（`rejectField` 全仓仅 3 个调用点：`:342` measure 字段 · `:351` filter 字段 · `:378` dimension 字段，**无 `m.Per`**），且不进 `grantsFor`（`:637-675`）的 `consumed` | 「预存，未改」 | 🔴 **修正为「本批新开可达」**：此前 `per` 一律被显式拒绝 ⇒ 路径不可达；本批打开 ⇒ 缺口可达。且 `compile.go:386-387` 注释逐字：「The grant list records every field the query may read… **It is the auditable form of "authorization was applied"**」⇒ per 被**读取**却不在这份「授权已施加」的清单里。**建议在 `T-F3` 之前处置**（`duration` 消费 4 个字段，会放大同一缺口） |
+| **B** | `per` + 兄弟 measure ⇒ **fail-closed 返回裸 error**（我已核实 `if len(q.Measure) != 1 { return fmt.Errorf(...) }` + 注释「must fail closed rather than lower only the per measure」） | 「已在 build 失败关闭」 | ⚠️ **处置方向正确**（避免静默丢 measure），但**无诊断码** ⇒ 用户拿不到可断言的诊断。⏳ **待裁**：是否提升为诊断码（`PRES-064` 家族或新码） |
+| **C** | manifest 不记录 `per` 语义 ⇒ 消费者无法区分 per-avg 与普通 avg（故**未动** `analytics.schema.json`） | 登记 | ⚠️ 与 **`O3`** 同源（schema 声明 vs 产出）⇒ 并入 `O3` 一并裁 |
+| **D** | `TestAnalyticsArtifactGoldenGoesRedOnADeletedQuery` 的**命名序脆弱**（它以 `- id: customer_stats` 为切点删除其后全部查询） | 登记；新语料取名 `per_avg_amount` 以绕开 | ⚠️ 我核了该测试：`analytics_artifact_test.go:135-149` 的断言实为 `if err == nil { t.Fatal(...) }` ⇒ **只检查「变红」**，未断言消息内容 ⇒ `T-F2` 的规避**偏保守但无害**。登记为**次要** |
+| **E** | `per+filter` 路径有**单测覆盖、无语料覆盖** | 登记 | ⚠️ **§46.7 同族形态**（判据存在 ≠ 判据覆盖到该对象）⇒ 登记 |
+
+### 52.6 ⚠️ lead 任务书缺陷（自省）
+
+我在派单里写了停止条件「需要改动超过 **3** 个文件 ⇒ 停下上报」。`T-F2` 实际改了 **12** 个文件却**没有停**，而是完成并逐条解释（接口必要连带 + 加语料的确定性连带）。
+⇒ **判定：`T-F2` 的处置正确，错的是我的阈值。** 同类先例 `T-F1` 也是 **11 files** ⇒ 该阈值从一开始就不合理。
+⇒ **纪律**：停止条件的量化阈值**必须参考同类批次的先例**（⛔ 不得凭空设定）；否则会诱导 agent 为了「不触发停止条件」而**把改动拆碎或隐瞒范围**——那是比「改多了」更坏的失败形态。
+
+### 52.7 待办更新
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F2` | `per` lowering + 语料正例 | ✅ **完成并验收通过**（`30cb632`/`625f088`；§52） |
+| **`T-F4`**（新） | measure 副字段的授权检查与 grant 登记（以 `per` 为落点） | 🔄 **已派发**（见 §53）；⚠️ **`T-F3` 的前置** |
+| `T-F3` | `duration`（不含 `share_above`） | ⏳ 取证已备（§51）⇒ 待 `T-F4` 落地 |
+| 缺口 B | `per` + 兄弟 measure 的诊断码化 | ⏳ 待裁（§52.5） |
+| 缺口 C/E | manifest 不记 per 语义 · per+filter 无语料 | ⏳ 并入 `O3` / 登记 |
+
+---
+
+## §53 📌 派发记录：`T-F4`(`r40-tf4-per-grant`) —— measure 副字段的授权检查与 grant 登记（2026-10-13 21:0x）
+
+**派发依据**：§52.5 缺口 **A**（lead 定性为「**本批新开可达**」：`T-F2` 打开 `per` 路径前该缺口不可达）。
+
+**任务书要点**：
+1. ⛔ **第一步必须先取证「谁读 `QueryIR.Fields`」**（消费点 `文件:行号` + 进入哪个 artifact + **是否有 golden**）；**无法回答即停下上报**，⛔ 不得臆造形态。（lead 已预先查明：`analytics.json` 中**没有** `fields`/`grants` 键 ⇒ 它进的是 **IR**。）
+2. **修**：① 为 `m.Per` 加 `rejectField`（照 `compile.go:342` 的范式）② `m.Per` 进 `grantsFor`（`:637-675`）的 `consumed` ③ 若有 golden ⇒ 用**既有 regen 机制**重生成 + 逐行审 diff。
+3. **三组实验**：**E1** 构造「`per` 指向越权 reference」⇒ 编译必须被拒；**E2 判别力**（把新增的检查删掉 ⇒ E1 的断言必须变红）；**E3 登记判别力**（把 `m.Per` 从 `consumed` 去掉 ⇒ 若 golden 变红则登记真的生效）。
+4. **另需登记（⛔ 不改码）**：`duration` 的四个字段（`from.entity` / `correlate` / `date_field` / `m.Duration.ToField`）应照何处登记与检查，给出一行一个 `文件:行号`。
+5. **验收**：`analytics.x6` **应仍为 115**（`per_avg_amount` 的 `customer` 属有权字段 ⇒ 不应变化）+ 裸跑 50 / presentation 77 / wire 51 / reporting 79 / service 67 / actions 83-3-13 + `go test` ok 20 / FAIL 0；二进制**独立** `/tmp/scc-tf4/scc`。
+6. **停止条件**（四类硬停）+ ⛔ **不得为让测试变绿而放宽既有断言**。
+
+⚠️ **lead 的前置判断（可被报告推翻）**：该缺口的处置**不应等待 owner 级裁决** —— 它是「恢复 `rejectField` 在四类字段上的一致性」（`m.Field` / `filter` / `dimension` 三者早已检查，`per` 是遗漏）。若报告证据显示这反而是**有意的设计选择**，则本节结论作废并回到 owner 待裁。
+
+**后续**：`T-F4` 收口 → lead 独立复核 → 代提交 → 派 `T-F3`（`duration`，**不含 `share_above`**）。
