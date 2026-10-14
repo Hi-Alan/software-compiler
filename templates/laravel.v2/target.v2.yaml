@@ -167,6 +167,30 @@ storage:
       sqlite: "date({inner}) <= date({outer}) AND date({outer}) < date({inner}, '+{days} days')"
       mysql: "DATE({inner}) <= DATE({outer}) AND DATE({outer}) < DATE_ADD(DATE({inner}), INTERVAL {days} DAY)"
 
+  # --- analysis per-reference average vocabulary (S7a-2 follow-up) -----------
+  #
+  # How *this* engine spells a per-reference average: one mean per distinct
+  # value of a reference column, then the mean of those means. The two-level
+  # shape is a semantic, not a style choice — averaging every row flat would
+  # weight an entity with one row the same as one with many, which is a
+  # different number for the same declaration. The query owns its whole
+  # statement (the inner GROUP BY cannot be an expression over the outer FROM),
+  # so — like the median above — it aliases its value to _v and is wrapped by
+  # the caller. Placeholders: {column} is the aggregated column, {table} the
+  # reading table, {where} the statement's predicate conjunction (the window
+  # and the correlated requires land HERE, inside the inner query, so the mean
+  # is per reference value WITHIN the window and not across the whole table),
+  # and {per_column} the reference column the inner query groups by.
+  #
+  # No dialect arm: the inner AVG … GROUP BY and the outer AVG read the same on
+  # SQLite and MySQL, exactly as the median's whole-query form does. A spelling
+  # that differed per driver would be one of the dialect-split tables
+  # (key_cast / buckets / link) instead.
+  per_avg:
+    query: >-
+      SELECT COALESCE(AVG(per_avg), 0) AS _v FROM (SELECT AVG({column}) AS per_avg
+      FROM {table} WHERE {where} GROUP BY {per_column}) AS _per
+
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
 # (tir2.Endpoint.Pagination) win when present.

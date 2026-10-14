@@ -195,6 +195,16 @@ type StorageDesc struct {
 	// for a dialect, fails the build rather than reusing the other dialect's
 	// spelling.
 	Link map[string]DialectSpelling `yaml:"link,omitempty"`
+	// PerAvg is the analysis track's per-reference average: the whole-query
+	// form that reads one mean per distinct value of a reference column and
+	// then the mean of those means. It is a query form for the same reason the
+	// median is — the inner GROUP BY cannot be written as an expression over
+	// an outer FROM clause — so its placeholders are AggregateDesc.Query's
+	// ({column}, {table}, {where}) plus {per_column}, the reference column the
+	// inner query groups by, and its value is aliased to _v. A target that
+	// declares no per_avg query fails the build rather than emitting a
+	// single-level average, which is a different number.
+	PerAvg AggregateDesc `yaml:"per_avg,omitempty"`
 }
 
 // AggregateDesc is one aggregate's spelling. Most aggregates are plain
@@ -568,6 +578,19 @@ func (t *Target) AggregateQuery(agg string) (string, error) {
 		return "", fmt.Errorf("target %s declares no whole-query storage.aggregates entry for %q", t.Name, agg)
 	}
 	return d.Query, nil
+}
+
+// PerAvgQuery resolves a per-reference average's whole-query form. The
+// placeholders are AggregateDesc.Query's ({column}, {table}, {where}) plus
+// {per_column}, the reference column the inner query groups by; the value is
+// aliased to _v. A missing entry is a build failure rather than a fallback:
+// emitting a single-level average for a per-reference average would answer a
+// different question (row-weighted instead of entity-weighted), silently.
+func (t *Target) PerAvgQuery() (string, error) {
+	if t.Storage.PerAvg.Query == "" {
+		return "", fmt.Errorf("target %s declares no storage.per_avg query form", t.Name)
+	}
+	return t.Storage.PerAvg.Query, nil
 }
 
 // BucketExpr resolves a time-bucket's expression in one dialect (the PDO

@@ -5,6 +5,11 @@
       "customers": 3
     }
   ],
+  "per_avg_amount": [
+    {
+      "per_avg_amount": 231.66666666666666
+    }
+  ],
   "scoped_total": [
     {
       "total": 790

@@ -78,6 +78,19 @@ type SQLVocabulary interface {
 	// query anchor's date expression, {days} the declared day span. A missing
 	// kind or dialect arm is an error.
 	LinkExpr(kind, dialect string) (string, error)
+	// PerAvgQuery resolves a per-reference average's whole-query form: the
+	// two-level average that reads one mean per distinct value of a reference
+	// column and then the mean of those means. Placeholders: {column} is the
+	// aggregated column, {table} the reading table, {where} the statement's
+	// predicate conjunction, and {per_column} the reference column the inner
+	// query groups by. The result is aliased to _v, like every whole-query
+	// form, and the caller renames it.
+	//
+	// It takes no dialect: the inner AVG … GROUP BY, the outer AVG and the
+	// NULL/empty collapse are spelled identically by SQLite and MySQL, exactly
+	// as the median's whole-query form is. A spelling that differed per driver
+	// would be a dialect-split table instead.
+	PerAvgQuery() (string, error)
 }
 
 // SQLFile is one generated statement.
@@ -320,17 +333,12 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 				"would write outside the output root", q.ID)
 	}
 	// A whole-query aggregate (median) owns its statement, so it cannot share
-	// one with the other measures. Refusing the combination is the reporting
-	// track's ruling too: a rolling median has no GROUP BY form, and emitting
-	// a per-group aggregate that is not a median would answer a different
-	// question than the spec asked.
-	for _, m := range q.Measure {
-		if m.Per != "" {
-			return SQLQuery{}, nil, fmt.Errorf(
-				"measure %s declares per %q; a per-reference average needs its own subquery lowering, "+
-					"which this batch does not emit (S7a-2 pending)", m.Name, m.Per)
-		}
-	}
+	// one with the other measures. The per-reference average is the same shape
+	// and the same constraint: its inner GROUP BY cannot be an expression over
+	// an outer FROM clause, so it is lowered as its own statement in
+	// buildPerAvg rather than refused. What remains refused here is a compare
+	// baseline twin, which needs a second window binding this batch does not
+	// emit.
 	if q.Compare != nil {
 		return SQLQuery{}, nil, fmt.Errorf(
 			"query declares compare %q; a baseline twin needs a second window binding, "+
@@ -529,6 +537,27 @@ func (b *sqlBuilder) text(queryID string) string {
 // whole-query aggregate form can substitute it whole.
 func (b *sqlBuilder) build(q *QueryIR) error {
 	b.table = q.Table
+	// A per-reference average owns the statement: its inner GROUP BY cannot be
+	// an expression over an outer FROM clause, so it composes its own FROM
+	// (the inner subquery) and cannot share a statement with any other column.
+	//
+	// The validator rules on `per`'s dimensions and agg but NOT on how many
+	// measures the query declares (analysis.validateMeasurePer), so a per
+	// measure beside a sibling is a legal declaration that reaches here. It
+	// must fail closed rather than lower only the per measure: that would drop
+	// the sibling from a statement the manifest still describes.
+	for _, m := range q.Measure {
+		if m.Per == "" {
+			continue
+		}
+		if len(q.Measure) != 1 {
+			return fmt.Errorf(
+				"measure %s declares per %q beside %d other measure(s); a per-reference "+
+					"average owns its statement and cannot share one",
+				m.Name, m.Per, len(q.Measure)-1)
+		}
+		return b.buildPerAvg(q, m)
+	}
 	// A whole-query aggregate owns the statement: it composes its own FROM.
 	for _, m := range q.Measure {
 		if queryForm(b.vocab, m.Agg) {
@@ -584,6 +613,66 @@ func (b *sqlBuilder) buildWholeQuery(q *QueryIR, m MeasureIR) error {
 	// with the manifest's — a template that dropped the alias would produce a
 	// statement the manifest describes but the caller cannot read.
 	b.body = "SELECT _q._v AS " + m.Name + "\nFROM (\n" + sql + "\n) AS _q"
+	return nil
+}
+
+// buildPerAvg emits a per-reference average: the whole-query form that reads
+// one mean per distinct value of a reference column and then the mean of those
+// means.
+//
+// The statement's two-level shape is the vocabulary's, not this file's: this
+// substitutes the four placeholders and wraps the aliased result under the
+// measure's name, exactly as buildWholeQuery does for a whole-query aggregate.
+// What this file contributes is the STRUCTURE — which expressions fill the
+// placeholders — and the two that carry a decision are:
+//
+//   - {where} is the statement's whole predicate set (window + correlated
+//     requires), and it lands INSIDE the inner query. That is the point: the
+//     mean is per distinct reference value WITHIN the window, not across the
+//     whole table, so a window that filtered the outer query instead would
+//     return a mean of per-reference means computed over every row.
+//   - {column} carries the measure's scope filter, folded into a guarded
+//     expression the same way an expression-form measure folds it (see
+//     measure). A filter scopes the inner average, not which groups exist, so
+//     it is a CASE guard inside the aggregate, never a WHERE term.
+//
+// The {per_column} placeholder is the resolved physical reference column
+// (MeasureIR.PerColumn), never the spec's logical field name — the renderer has
+// no snapshot, so it can only read the resolution the compile already made.
+func (b *sqlBuilder) buildPerAvg(q *QueryIR, m MeasureIR) error {
+	tmpl, err := b.vocab.PerAvgQuery()
+	if err != nil {
+		return fmt.Errorf("measure %s: %w", m.Name, err)
+	}
+	preds, err := b.predicates(q)
+	if err != nil {
+		return err
+	}
+	if len(preds) == 0 {
+		preds = []string{"1 = 1"}
+	}
+	column := columnRef(q.Table, m.Column)
+	if len(m.Filter) > 0 {
+		guard, gerr := b.filterGuard(m)
+		if gerr != nil {
+			return gerr
+		}
+		column = "CASE WHEN " + guard + " THEN " + column + " END"
+	}
+	sql := tmpl
+	sql = strings.ReplaceAll(sql, "{where}", strings.Join(preds, " AND "))
+	sql = strings.ReplaceAll(sql, "{table}", q.Table)
+	sql = strings.ReplaceAll(sql, "{column}", column)
+	sql = strings.ReplaceAll(sql, "{per_column}", columnRef(q.Table, m.PerColumn))
+	b.body = "SELECT _q._v AS " + m.Name + "\nFROM (\n" + sql + "\n) AS _q"
+	// A scalar query yields one row; a declared limit is honoured as the
+	// author's cap on that row, matching sc-mini's own per-avg statements
+	// (their exemplars declare limit: 1 and their SQL carries LIMIT 1). An
+	// order is not emitted: a single-row scalar has nothing to order, and
+	// sc-mini's per-avg statement carries none either.
+	if q.Limit != nil {
+		b.body += "\nLIMIT " + fmt.Sprint(*q.Limit)
+	}
 	return nil
 }
 

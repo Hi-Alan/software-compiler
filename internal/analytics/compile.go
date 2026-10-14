@@ -146,6 +146,13 @@ type MeasureIR struct {
 	// Per names a reference field the measure is averaged per distinct value
 	// (a distinct-entity average rather than a distinct field count).
 	Per string `json:"per,omitempty" yaml:"per,omitempty"`
+	// PerColumn is Per resolved to the physical storage column, by the same
+	// convention Column applies to Field (columnFor): a reference field stores
+	// its target's foreign key (`<target>_id`). It is the inner GROUP BY key of
+	// a per-reference average, and it is resolved HERE for the same reason
+	// Column is — the renderer has no snapshot and could only guess. Empty
+	// exactly when Per is empty.
+	PerColumn string `json:"per_column,omitempty" yaml:"per_column,omitempty"`
 	// Filter is the measure's scope predicate set, verbatim.
 	Filter []Predicate `json:"filter,omitempty" yaml:"filter,omitempty"`
 }
@@ -345,12 +352,13 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 				fmt.Sprintf("measure %s filter[%d] reads %s.%s", m.Name, fi, ent.Name, f)))
 		}
 		out.Measure = append(out.Measure, MeasureIR{
-			Name:   m.Name,
-			Agg:    m.Agg,
-			Field:  m.Field,
-			Column: ent.columnFor(m.Field),
-			Per:    m.Per,
-			Filter: append([]Predicate(nil), m.Filter...),
+			Name:      m.Name,
+			Agg:       m.Agg,
+			Field:     m.Field,
+			Column:    ent.columnFor(m.Field),
+			Per:       m.Per,
+			PerColumn: ent.columnFor(m.Per),
+			Filter:    append([]Predicate(nil), m.Filter...),
 		})
 	}
 

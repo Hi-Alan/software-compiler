@@ -110,3 +110,32 @@ queries:
         link: { kind: within_days_before_close, days: 30 }
     measures:
       - { name: visit_count, agg: count }
+
+  # The positive per-reference average case (S7a-2 follow-up, T-F2): the
+  # distinct-entity average. `per: customer` averages each customer's own mean
+  # `amount` and then averages those means — an inner GROUP BY customer_id and
+  # an outer AVG over those per-group means. It is a scalar query (PRES-064
+  # forbids a dimension beside `per`), so the whole statement is the target's
+  # storage.per_avg query form; the window declaration lands INSIDE the inner
+  # query, so the mean is per customer within the window and not across the
+  # whole table. It mirrors the authoritative sc-mini exemplars'
+  # (examples/agent-analytics/analysis.yaml:132-148 and :150-168) shape,
+  # including their declared limit: 1, which the statement carries as LIMIT 1.
+  #
+  # It is appended LAST on purpose: the negative_patch cases above address
+  # /queries/<n> by index, so a new query must not shift them. The id starts
+  # with "per_" rather than "avg_" so its artifact (sql/<id>.<dialect>.sql)
+  # sorts AFTER customer_stats: TestAnalyticsArtifactGoldenGoesRedOnADeletedQuery
+  # slices the spec at customer_stats and asserts the reported orphan is
+  # customer_stats, which holds only while no deleted query's artifact sorts
+  # earlier. That test's single-name assertion is order-sensitive (a
+  # pre-existing fragility, registered in R37-TF2-per); this id does not
+  # perturb it.
+  - id: per_avg_amount
+    label: 客户人均金额
+    entity: Visit
+    date_field: visited_on
+    window: { period: month }
+    measures:
+      - { name: per_avg_amount, agg: avg, field: amount, per: customer }
+    limit: 1

@@ -23,3 +23,6 @@
 {"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"count","label":"visit_count","name":"visit_count","role":"measure"}],"label":"近30天内回访","queryId":"visits_linked_prior"}}
 {"type":"CUSTOM","name":"analytics.row","value":{"cells":{"visit_count":5},"index":0,"queryId":"visits_linked_prior"}}
 {"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"visits_linked_prior"}}
+{"type":"CUSTOM","name":"analytics.columns","value":{"columns":[{"agg":"avg","label":"per_avg_amount","name":"per_avg_amount","role":"measure"}],"label":"客户人均金额","queryId":"per_avg_amount"}}
+{"type":"CUSTOM","name":"analytics.row","value":{"cells":{"per_avg_amount":231.66666666666666},"index":0,"queryId":"per_avg_amount"}}
+{"type":"CUSTOM","name":"analytics.params","value":{"params":[{"bound":{"anchor":"month"},"kind":"date","layout":"2006-01-02","name":"from"},{"bound":{"anchor":"month","months":1},"kind":"date","layout":"2006-01-02","name":"to"}],"queryId":"per_avg_amount"}}

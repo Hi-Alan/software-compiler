@@ -402,6 +402,47 @@
           }
         }
       ]
+    },
+    {
+      "id": "per_avg_amount",
+      "label": "客户人均金额",
+      "file": "sql/per_avg_amount.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/per_avg_amount.mysql.sql",
+        "sqlite": "sql/per_avg_amount.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "per_avg_amount",
+          "role": "measure",
+          "label": "per_avg_amount",
+          "agg": "avg"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ],
+      "limit": 1
     }
   ]
 }

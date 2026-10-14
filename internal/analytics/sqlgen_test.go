@@ -662,20 +662,20 @@ func TestStatementCarriesTheGeneratedFileBanner(t *testing.T) {
 // generator that quietly omitted the shape would emit a statement answering a
 // different question than the spec asked. Refusing is the only safe answer
 // until the shape is lowered.
+//
+// The per-reference average itself sat here until T-F2 lowered it; it moved to
+// TestPerReferenceAverageIsLoweredThroughTheVocabulary below. What remains is
+// the compare baseline twin, plus the per measure that CANNOT be lowered — one
+// declared beside a sibling measure. That second shape is legal (the validator
+// rules on per's dimensions and agg, not on the sibling count), and lowering
+// only the per measure would drop the sibling from a statement the manifest
+// still describes, so it must be refused rather than lowered.
 func TestUnloweredShapesAreRefusedNotSilentlyDropped(t *testing.T) {
 	cases := []struct {
 		name string
 		spec string
 		want string
 	}{
-		{"per-reference average", `version: "0.1"
-app: crm
-queries:
-  - id: per_avg
-    entity: Visit
-    measures:
-      - {name: n, agg: avg, field: amount, per: customer}
-`, "per"},
 		{"compare baseline", `version: "0.1"
 app: crm
 queries:
@@ -685,6 +685,16 @@ queries:
     measures: [{name: n, agg: count}]
     compare: {kind: previous}
 `, "compare"},
+		{"per beside another measure", `version: "0.1"
+app: crm
+queries:
+  - id: per_plus_count
+    entity: Visit
+    window: {period: month}
+    measures:
+      - {name: c, agg: count}
+      - {name: n, agg: avg, field: amount, per: customer}
+`, "cannot share"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -707,6 +717,89 @@ queries:
 				t.Errorf("refusal must name the unlowered shape (%q), got: %v", tc.want, err)
 			}
 		})
+	}
+}
+
+// perSpec is a per-reference average: no dimensions (PRES-064 forbids a
+// grouping key beside `per`), a declared window so the statement's WHERE is
+// non-trivial, and a declared limit — the shape sc-mini's own per-avg
+// exemplars use (examples/agent-analytics/analysis.yaml:132-148).
+const perSpec = `version: "0.1"
+app: crm
+queries:
+  - id: per_avg
+    entity: Visit
+    date_field: visited_on
+    window: {period: month}
+    measures:
+      - {name: n, agg: avg, field: amount, per: customer}
+    limit: 1
+`
+
+// TestPerReferenceAverageIsLoweredThroughTheVocabulary pins the per-reference
+// average's lowering byte for byte.
+//
+// It REPLACED a pending-set entry (per used to be refused outright). The
+// assertion is verbatim on purpose: the two-level shape IS the semantics — an
+// inner mean per distinct reference value and an outer mean of those means —
+// and a generator that dropped the inner GROUP BY would emit a single-level
+// (row-weighted) average that compiles, runs, and returns a different number
+// for a spec it accepted. That is the defect a fragment assertion cannot
+// catch, so the whole statement is compared.
+//
+// Both dialects are asserted equal because the per-avg spelling carries no
+// engine-specific word — exactly as the median's whole-query form does not.
+//
+// Two further properties are asserted, each tying the gate to a specific
+// defect a verbatim comparison alone states only implicitly:
+//   - the inner GROUP BY key is the RESOLVED physical column (customer_id, a
+//     reference's foreign key), not the spec's logical field name (`customer`);
+//   - a measure scope filter folds into the INNER aggregate as a CASE guard
+//     (scoping the mean), never into WHERE (which would scope which groups
+//     exist). The WHERE staying window-only is what proves it did not.
+func TestPerReferenceAverageIsLoweredThroughTheVocabulary(t *testing.T) {
+	files, _ := generateFor(t, perSpec, "finance")
+
+	want := "-- id: per_avg  (generated — do not edit)\n" +
+		"SELECT _q._v AS n\n" +
+		"FROM (\n" +
+		"SELECT COALESCE(AVG(per_avg), 0) AS _v FROM (SELECT AVG(visits.amount) AS per_avg " +
+		"FROM visits WHERE visits.visited_on >= :from AND visits.visited_on < :to " +
+		"GROUP BY visits.customer_id) AS _per\n" +
+		") AS _q\n" +
+		"LIMIT 1;\n"
+	for _, dialect := range analytics.Dialects {
+		got := sqlFor(files, "per_avg", dialect)
+		if got == "" {
+			t.Errorf("no %s statement was emitted for the per-avg query", dialect)
+			continue
+		}
+		if got != want {
+			t.Errorf("%s statement differs from the pinned per-avg lowering:\n--- want ---\n%s\n--- got ---\n%s",
+				dialect, want, got)
+		}
+	}
+
+	// The physical column, not the logical field name: grouping by `customer`
+	// would name a column no schema declares.
+	sql := sqlFor(files, "per_avg", analytics.DialectSQLite)
+	if strings.Contains(sql, "GROUP BY visits.customer)") {
+		t.Errorf("per-avg groups by the LOGICAL field name (no such column on the real schema):\n%s", sql)
+	}
+
+	filtered := strings.Replace(perSpec,
+		"{name: n, agg: avg, field: amount, per: customer}",
+		"{name: n, agg: avg, field: amount, per: customer, filter: [{field: status, op: equals, values: [done]}]}", 1)
+	if filtered == perSpec {
+		t.Fatal("filter mutation did not apply: anchor not found in perSpec")
+	}
+	ffiles, _ := generateFor(t, filtered, "finance")
+	fsql := sqlFor(ffiles, "per_avg", analytics.DialectSQLite)
+	if !strings.Contains(fsql, "SELECT AVG(CASE WHEN (visits.status = :p0) THEN visits.amount END) AS per_avg") {
+		t.Errorf("a filtered per-avg must fold the measure filter into the INNER aggregate:\n%s", fsql)
+	}
+	if !strings.Contains(fsql, "WHERE visits.visited_on >= :from AND visits.visited_on < :to GROUP BY") {
+		t.Errorf("the measure filter must not become a WHERE term; it scopes the mean, not which groups exist:\n%s", fsql)
 	}
 }
 
