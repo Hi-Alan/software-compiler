@@ -200,7 +200,8 @@ $ SCC_CACHE=/tmp/scc-regress/r55-realtemplate-rest regress.sh test ./...
 
 - 仓库根：`/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini`
 - 起始 HEAD：`07d8d02`（`docs(R54): record the real-template gate (§76) and close §3 #11`）
-- 交付提交：`test(render): gate remaining real-template branches (stats/breakdowns/derive/address cell)`（路径限定：仅 `internal/render/v2/pipeline_frontend_realtemplate_test.go`）
+- 交付提交：`d2a4583` — `test(render): gate remaining real-template branches (stats/breakdowns/derive/address cell)`
+  （路径限定：`internal/render/v2/pipeline_frontend_realtemplate_test.go` + 本报告；未含 `internal/conformance/targetlayer.go`）
 - 报告：`docs/planning/integrate-sc-mini/reports/R55-realtemplate-rest.md`（本文件）
 - 模板基线 sha256：见 §4.0（R54 记录值一致）
 - ⚠️ 兄弟会话在途文件 `internal/conformance/targetlayer.go`（`M` 状态）全程未触碰、未提交。
