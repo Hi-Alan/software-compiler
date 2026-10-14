@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
-> 最后更新：2026-10-13 01:0x（**R24 三批全部收口入库（`fb64cce`/`3187e05`/`c729e08`）；R25 三批已派发（S7a-2b 收尾 + S3b 欠账，全部不受 owner 阻塞）**）
+> 最后更新：2026-10-13 20:1x（**主线到 §47：`T-F1`(`link_days`) 已验收；`R34`/`R36` 两份只读产出收口于 §48；owner 本轮裁决见 §48.3 —— `share_above` 延后、Target 通用性审计线**暂不进排期**）
 
 > 🔴 **文件已二次拆分（2026-10-12 21:0x）**：本文件从 3103 行压到约 660 行。  
 > §6–§41 的历史叙事（1912 行）移至 **`PROGRESS-ARCHIVE-R6-R17.md`**，
@@ -20,11 +20,14 @@
 | 项 | 状态 |
 |---|---|
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`，v2 不是可选路径） |
-| **最近成果** | ✅ **R24 三批全部收口入库**（`fb64cce` R24-A edit-only 组件收敛 · `3187e05` 收口记录 · `c729e08` memory）：R24-A 修「有路由/有 import/无组件」的不报错错误；R24-B 实测 R5 是**条件缺陷**（只由 Q3-A 触发）；R24-C 实测 Q4 是**五环链**（只改 `paths.form` = 94 处悬空 import 的纯破坏） |
-| **关键路径现状** | ⛔ **Q1–Q4（OPEN-QUESTIONS.md）等 owner/顾问裁决**；R24-B/C 已把三问从静态推演升级为实测（见 §21/§23） |
-| **在途 agent** | 🔄 **R25 三批**（`r25-agui` / `r25-neg` / `r25-migidx`，2026-10-13 01:0x 派发，全部不受 owner 阻塞） |
+| **最近成果** | ✅ **`T-F1`(`link_days`) 验收通过**（`dd82453` 代码+fixture · `b49a9fb`/`832e74c` 报告；§47 为 lead 独立复核，含**自设计受控对照**与 **`T-F1` 未做的语义突变 A/B**）· `T-I`(`exactly_codes`, `58f8a4d`) · `T-G`/`T-H` |
+| **关键路径现状** | 🔴 **`T-F2`(`per`) 已派发**（§49）；其后为 `T-F3`(`duration`，**不含 `share_above`** —— owner 裁「延后至下一批次」，见 §48.3) 与 `compare`（形态待裁，R34 §3.4）。⚠️ 三者同改 `analytics.x6` 语料 ⇒ **不可并行** |
+| **在途 agent** | 🔄 `T-F2`(`r37-tf2-per`)，2026-10-13 20:1x 派发 |
+| **待裁项（当前）** | `O3` schema 漂移 5 点（R36 §6）· `compare` 主查询回指键形态（R34 §3.4）· `O2` 判据落点（§46.6）· 旧：`N3` / `Q1–Q4` / `WIRE-014` / `SKILL.md` once |
 
-**下一步动作**：收 R25 三批 → lead 逐项独立核实 → 代提交 → 把 §23.7 的「带证据决策陈述」汇总给 owner（Q1 答案已由 R24-C 两种独立手段互证：**`Path` 是页身份唯一可用键**；Q3 选 A 欠一笔 `baseByEntity` 护栏债；Q4 成本已量化）。
+**下一步动作**：收 `T-F2` → lead 逐项独立复核（**受控对照 + 语义突变**，⛔ 不采信自述）→ 代提交 → 派 `T-F3`。⚠️ `per`/`duration` 的**语料正例**是本项目**第三次**「闸门绿但零覆盖」形态（§46.7）⇒ **派发时必须要求报告给出该能力的触发计数**。
+
+⚠️ **Target 通用性审计 42 处违例**（`reports/target-genericity-audit-2026-10-13*.md`）：owner 裁「**先完成当前能完成的工作后再考虑**」⇒ **本期不排期**。
 
 ---
 
@@ -3758,3 +3761,96 @@ $ git show dd82453:internal/analytics/sqlgen.go | grep -n 'sqlite|mysql'
 `sqlgen_test.go` 的 `TestRowRelativeLinkIsLoweredThroughTheVocabulary` 注释写「The assertion is **byte-for-byte**」，但断言实现是 `strings.Contains(sql, fragment)` —— **注释强度超过证据强度**。
 ⚠️ 这不是产物缺陷：真正的**逐字节**判据来自语料 golden，且我已用 A/B-B 实测其有效（`first difference at …:5`）。
 ⇒ 为两句注释重开改动不划算，**保留现状**，登记于此。
+
+---
+
+## §48 只读产出收口（`R34` / `R36`）+ owner 本轮裁决 + 进度卫生修正（2026-10-13 20:1x）
+
+> 本节由 lead 整理。**`R34`/`R36` 均为只读产出**（各自仅新增 1 份报告），**未改动任何代码/契约/golden**。
+> ⚠️ 两份报告的**行号锚点不同**（`R34` = `46d73b5`；`R36` = `be5aa00`）⇒ 引用时必须带锚点。
+
+### 48.1 ✅ `R34`(`t-f-scout`) 收口：`duration` 的**真实门不是 RFC**，`compare` 剩 5 项
+
+| 问 | 结论 | 关键依据 |
+|---|---|---|
+| A `duration` 是否规范级 ⇒ 须先立 RFC | **否**。分析语言（`analysis.yaml` 的 `Measure`，`internal/analytics/types.go:236-242`）**不被** `spec/`、`schemas/`、`templates/`、`catalog.go` 或任何 accepted RFC 冻结（`spec/` 全库仅 `level-2-profile.md:169` 一处旁引）。走 RFC 的是「**Kernel 字段类型**」那一类（范式 = `T-B 9f2a6fe` 改 `spec/02-kernel.md` + `schemas/business.ir.schema.yaml`），`duration` 不属该类 | §2.1/§2.2 直证 + §5.1 双手段复验 |
+| A′ `PRES-066`/`PRES-068` 转正 | **确证不是输入门**（复核 lead 发现 1，未推翻）⇒ 实现的同批机械动作 | `diagnostic/codes.go:259-267` + `analysis_codes_test.go:184-200` |
+| B `compare` 剩余缺口 | **5 项**：①孪生克隆设施（本仓无；`QueryIR` 深拷贝可行）②`applyCompareShift` 落点 = `sqlgen.go` 窗口装参处 + 复用 `window.go:103-115 shiftBound` ③`SQLQuery` 加 `generated`/`compare_of`（`analytics.schema.json:65-72` 已要求，本仓 struct 无）④🔴 **主查询回指孪生**（sc-mini `CompareLink{BaselineID}`，本仓与 schema 均无 ⇒ **形态待 owner 裁**）⑤`year_ago` 按 period 分流 | §3 逐项 + §5.3 双手段 |
+| C `PRES-069` 是否受 `compare` 牵连 | **否**。其 raiser 属 **publish 面**（sc-mini `analyticspublish/publish.go:46-81` 校验 `analytics.publish.yaml`）；`compare` 产孪生是**编译输出**、不产生 publish 输入。⚠️ **连带项**：`internal/conformance/analytics_test.go:99-120` 现以 `PRES-069` 作「无人 raise 的哨兵码」⇒ 将来实现 publish 面并翻 Active 时须**同批换码**（属 publish 批，不属 `compare`） | §4 |
+
+⚠️ `R34` **未替 owner 选路线**（其 §7.2）：§3.2 两条平移路线（直接 shift `Bound` vs 改 `WindowIR.Offset`）、§3.4 是否发回指键，**均保留为选项**。
+
+### 48.2 ✅ `R36`(`o3-consumer-design`) 收口：O3 **必须拆两刀**
+
+| 刀 | 内容 | 可执行性 |
+|---|---|---|
+| **O3-a** | `bucket`：**产出已存在**（`internal/analytics/sqlgen.go:165`+`:391`，实例 `analytics.json:331`），只缺读端（`cmd/agui-emit/main.go:42-46` 的 `column` 不读、`:138-154` 的 `columnsPayload` 不投影） | ⚠️ 可做，但**两个落点都带代价**：**A** = 改 emitter（**破 R25「逐字节移植自 sc-mini」不变量**，需 owner 豁免）；**B** = 加投影包（复制映射逻辑 + 纯度风险） |
+| **O3-b** | `per`/`link_days`/`duration`：**产出端也缺** ⇒ 「先补消费者」读不到东西，**实际等于 `T-F2`/`T-F3`/link-surface 的合并批次** | ⛔ 被阻塞 |
+
+🔴 `R36` §D2 的硬事实：**本仓无产品级下游** —— 这些 event 在本仓的**唯一消费者是 `internal/conformance/agui_e2e_test.go`**（本仓是编译器仓、无前端）⇒ 加读端即「造一个没有读者的读者」，与 §47.5(b) 否决 `link_days` surface 的理由**同型**。
+⇒ `R36` §6 列 **5 个待拍板点**：「测试为唯一消费者」是否接受 · 是否批改 emitter · O3 是否重定义为「补产出端+读端」 · `additionalProperties:false` 与「产不出的声明」如何处置 · 是否重开 §47.5 的 (a) 裁定。
+
+**lead 建议（⏳ 未裁）**：O3 **不作独立决策**，**合并进 `T-F2`/`T-F3` 排期**（产出端落地时同批补 schema 一致性闸门 + 读端）；`bucket` 单列另议。
+
+### 48.3 🔴 owner 本轮裁决（2026-10-13 20:0x）
+
+| # | 问题 | 裁决 |
+|---|---|---|
+| **D-21** | `share_above` 的批次归属 | ✅ **延后至下一批次** ⇒ `T-F3`(`duration`) 本批**不含** `share_above` |
+| **D-22** | Target 通用性审计 42 处违例是否进本期 | ✅ **先完成当前能完成的工作后再考虑** ⇒ **本期不排期**（仅保留 §44.8 的证据保全） |
+| **D-23** | 降本与上下文纪律 | ✅ 派发须用 `scc-lowcost-regress`；root 上下文保持简短；**subagent 不得陷入无效循环**；阶段成果落文件 |
+
+### 48.4 本轮修正的三处进度卫生问题（lead 审查发现）
+
+| # | 问题 | 处置 |
+|---|---|---|
+| 1 | 本文件**头部速览停在 R24（01:0x）**、正文已到 §47（16:40），「在途 agent」列仍写 R25 三批 ⇒ 新会话按头部恢复会**拿到 15 小时前的断点** | ✅ **已修**（「最后更新」+ §0 速览表 + 下一步动作已更新至 §47/§48 口径） |
+| 2 | `R34`/`R36` **未收口**（无 §48）—— 二者恰是本轮最重要的决策输入 | ✅ **本节即为收口** |
+| 3 | **`O3` 编号冲突**：§41.8/§42.5 的 `O3` = 「5 处 `require.date_field` 中 3 处带 `link`，归 `T-F`」；§45.4/§47.6 的 `O3` = 「schema 4 个列属性无消费者」 | ⏳ **登记待裁**（建议更名如 `O3-schema`；⛔ 未擅改既有编号） |
+
+*（minor，登记不改）* `R36` §5 称「`PROGRESS` **§47.5** 记的 `sqlgen.go` 行号」——§47.5 全文**无**行号，该行号在 **§45 / D-19 表**（锚点 `46d73b5`）。其「版本差 6 行」的**归因本身正确**（符合「验行号要同时验版本」）。
+
+### 48.5 待办表（本轮更新）
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F2` | `per` lowering + 语料正例 | 🔄 **已派发**（`r37-tf2-per`，见 §49） |
+| `T-F3` | `duration`（**不含 `share_above`**，D-21） | ⏳ 待 `T-F2` 收口。真实门 = D-19 排期 + D-20 词汇落点 + R34 §2.4 五层清单（⛔ **非 RFC**） |
+| `compare` | 孪生查询发射 | ⏳ 待裁：④回指键形态（R34 §3.4）+ §3.2 两条平移路线 |
+| **O3-a** | `bucket` 读端 | ⏳ 待裁（R36 §6 五问；lead 建议并入 `T-F2`/`T-F3`） |
+| **O2** | `reporting.x6` 时态正例 | ⏳ **先答「谁读它的期望产物」**（§46.6；⚠️ 该扩展无 `expected/`，可能无正例通道） |
+| `targets.x6` / 六扩展聚合 | 本提交上的重测 | ⏳ 未做（§44.3/§44.6 未达成项 1）——§42.1 旧值**禁止**充作本提交值 |
+| 旧待裁 | `N3` · `Q1–Q4` · `WIRE-014` · `SKILL.md` once | ⏳ ⚠️ **`Q1` 证据已足可先裁**（R24-C 两手段互证：`Path` 是页身份唯一可用键） |
+
+---
+
+## §49 📌 派发记录：`T-F2`(`r37-tf2-per`) —— `per` lowering（2026-10-13 20:1x）
+
+### 49.1 派发前取证（lead 亲验，锚点 `HEAD = 87dd094`）—— ⚠️ 并更正两条旧表述
+
+| 事实 | 证据 | 与旧表述的关系 |
+|---|---|---|
+| `per` 的**语言层 / IR / 校验三层全齐**，只缺 lowering | `internal/analytics/types.go:240`（`Per`）· `compile.go:148`/`:352`（`MeasureIR.Per` 且**已填充**）· `validate.go:471-490`（`validateMeasurePer`，`PRES-064` 多处 raise，**Active**） | ✅ 与 §45 表一致 |
+| 拒绝点 = `sqlgen.go:327-333`（`for` `:327` · `if m.Per != ""` `:328` · `return` `:329-331`） | `git show HEAD:internal/analytics/sqlgen.go`（HEAD 锚点） | ⚠️ §45/D-19 表记 `:322-328`、`R36` 记 `:328-332` —— **两者锚点不同**（`46d73b5` vs `be5aa00`）；本行以 `87dd094` 为准 |
+| ✅ **本仓已有同构先例**：median 的 whole-query aggregate | `templates/laravel.v2/target.v2.yaml`（`storage:` 段 `:60` 内）`:94 aggregates:` 的 **median `:107-110`**：`SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (…) _m WHERE …`；消费点 `sqlgen.go:564-586`（`SELECT _q._v AS <name> FROM (\n<sql>\n) AS _q`） | 🆕 **新认知**：`per` 不必从零造嵌套设施，median 已是同形 |
+| ✅ **权威语义在 sc-mini（只读）** | `sc-mini/internal/tir/analytics.go:46-47`（`NestedScalar … inner GROUP BY (per-avg)`）· `pass/analytics.go:127-136`（`PerColumn`/`PerField`/`NestedScalar=true`）· `render/pipeline/analytics.go:301-320`（`buildPerSubqueryInner` + 外层 `COALESCE(AVG(per_avg), 0)`） | 🆕 **新认知**：语义**可确定** ⇒ ⛔ 既无「须先立 RFC」门，也无「须自创语义」风险 |
+| 🔴 **本仓无 `NestedScalar`** | `internal/**` 全仓 grep **零命中** | 🆕 本仓需**自持载体**（任务书要求 3 已给 `generated`/`compare_of` 先例） |
+| 🔴 **语料 `per` 触发计数 = 0** | `analytics.x6/input/analysis.yaml` 无 `per:` 声明；`manifest.yaml:311-330` **仅 2 条负例**（expect `PRES-064`） | 🆕 §46.7 的**第三次**同形 ⇒ 任务书强制「新增正例 + 报触发计数」 |
+
+🔴 **另一处待登记的 minor**：§45.3 把「语义参考」写作 `internal/render/pipeline/analytics.go:366-401`，但 **本仓无此文件**（`find internal -name '*analytics*'` 仅返回 `internal/analytics` 与 `internal/conformance/analytics*.go`）⇒ 该路径**实为 sc-mini 侧**（`/Users/edo/Projects/sc-mini/internal/render/pipeline/analytics.go` 存在）。
+⇒ **纪律补一条**：**引用「语义参考」路径时必须标注仓库**（本仓 / sc-mini）。
+
+### 49.2 任务书要点（已写进 prompt）
+
+落点 = **D-20**（`SQLVocabulary` 加**一个**方法 + `templates/laravel.v2/target.v2.yaml` target 侧词汇；⛔ 不在 `internal/analytics` 内写引擎词法）· 须新增**语料正例**并用 **`S7A2_REGEN_SQL`** 重生成 golden（⛔ 不手写）· 替换 `:327-333` 拒绝分支。
+**五个实验** = 常态 / **缺省即失败** / 塞垃圾 / **语义突变**（`T-F1` 漏做、由 lead 补上的那一层）/ **架构合规自证（零词法泄漏）**。
+**验收**须报「改前 → 改后」**两次数值**（含 `go test` 20 包 · 裸跑 50 · 六扩展单跑 · `analytics` 113 基线），二进制独立 `/tmp/scc-tf2/scc`；`actions.x6` 走**后台通道**。
+
+### 49.3 停止条件（⚠️ 防无效循环，已写进 prompt）
+
+四类**硬停**：① `per` 语义不可确定 ② 需改动超过 3 个文件 ③ 同一实验连续失败 2 次未定位 ④ 预期与实际不符且 30 分钟内无法归因。停止时须在报告中写明卡点，⛔ **不得自行扩域重试**。
+**降本**：强制使用 `scc-lowcost-regress`（`regress.sh build` 只建一次二进制 / 单跑 `conformance analytics.x6` / 只读一行摘要、⛔ 不粘原始日志）。
+
+### 49.4 后续（`T-F2` 收口后）
+
+lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述）→ 代提交 → 派 `T-F3`（**不含 `share_above`**，D-21）。⚠️ 二者同改 `analytics.x6` 语料 ⇒ **不可并行**。
