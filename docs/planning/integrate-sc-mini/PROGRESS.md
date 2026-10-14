@@ -27,13 +27,14 @@
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`；v2 不是可选路径） |
 | **主线 = S3d 切换本体** | 🟢 owner 已裁「**先补 v2 前端投影载体，再删 v1**」；切片 A（`5f72249`）· B（`45cdc4e`）· C（`81bc088`）· **D（`ps:compose`，`b1e8c5c`）已落地** ⇒ 七能力皆已接通；余 **`interaction`/`overlay`**（预存 v2 缺口，v1 亦未落地） |
 | **`ps:*` 剩余** | v2 侧 pending **3 → 2**（D 去 `ps:compose`）；**剩 `interaction`/`overlay`（预存 v2 缺口，v1 亦未落地）** |
-| **S3d 删除动作** | ⏸ 切片 A–D 与**真实模板轴门控**均已收口 ⇒ **下一步 = 执行 D1–D4 删除**，**按 A→B→C 分批，⛔ 不得一次删完**；可删面清单见 `reports/R48-s3d-deletability.md` |
-| **最近成果（R53/R54）** | ✅ 切片 A/B/C/D 全落地（`5f72249`/`45cdc4e`/`81bc088`/`b1e8c5c`）· 门控补强 `3e4a046`（孤儿 golden 接入比较 ⇒ **GAP-011「被比较」半关** + `ps:blocks` 渲染轴）· `9530462`（emitter 第 5 条 fail-closed）· `6db2dcb`（runner 注释纠错）· ✅ **`R54`（`e17cf7b`）= 真实模板轴门控**（两真 target 的 blocks/compose 分支；真模板突变→红、sha256 还原、20 包 0 FAIL） |
+| **S3d 删除动作** | ⏸ 切片 A–D + **真实模板轴门控（R54/R55）**均已收口 ⇒ **下一步 = B 批（删 v1，单批，不可逆）**；🔴 **删除清单以 `reports/R55-delete-prec.md` §B-1 为准**（`internal/pass` 只删 **8 文件**；⛔ `S3d-cutover-plan.md §3.1` 的 24 文件版**会破 v2**）；**⛔ 需 owner 放行** |
+| **最近成果（R53–R55）** | ✅ 切片 A/B/C/D 全落地（`5f72249`/`45cdc4e`/`81bc088`/`b1e8c5c`）· 门控补强 `3e4a046`（孤儿 golden 接入比较 ⇒ **GAP-011「被比较」半关** + `ps:blocks` 渲染轴）· `9530462`（emitter 第 5 条 fail-closed）· `6db2dcb`（runner 注释纠错）· **`R54`（`e17cf7b`）= 真实模板轴门控**（blocks/compose）· ✅ **`R55` 三批**：`f425a7f`（删 v1 前置复验）· `7be3a08`（`§3 #6` 降级）· `d2a4583`+`071afce`（真模板轴扩至 stats/breakdowns/derive/地址列） |
 | **在途 agent** | ⭕ **无**。⚠️ `internal/conformance/targetlayer.go` 是**兄弟会话**长期在途（`M`），非本线产物 |
-| **待裁项** | 见 **§3**。**已闭合**：#1 emitter 第 5 条 ✅ · #2 孤儿 golden ✅ · #7 切片 D 形态 ✅ · #9 runner 注释（`6db2dcb`）✅ · **#11 真实模板轴 = 补 且已闭合（`R54` `e17cf7b`）**。**余**：#6 校验基准（`page.Fields` vs 实体字段集）等 |
+| **待裁项** | 见 **§3**。**已闭合**：#1 · #2 · #7 · #9 · #11 · **#6 已降级为「低」**（`R55` 量化：零真实语料 + v1 端到端同样失败）。**新增**：#13 **B 批放行**（高）· #14 B 批两处引用点取舍（中） |
 | **⛔ 本期不排期** | **Target 通用性审计 T2 = 24 条**（阻塞 3：`A-F1`/`B-P-01`/`B-P-02`，**全在共享层 / v2，不随 S3d 消失**）—— owner 裁「先完成能完成的工作后再考虑」（`reports/R47-audit-tagging.md`） |
 
-**下一步动作**：`R54` 已收口（`e17cf7b`）⇒ 主线切到 **v1 删除 D1–D4**（A→B→C 分批，⛔ 不得一次删完；可删面见 `reports/R48-s3d-deletability.md`）；并行清 §3 剩余待裁项（#6 校验基准等），并请 owner 定 `ps:interaction`/`ps:overlay` 是否纳入 S3d 前置。
+**下一步动作**（`R55` 后）：主线 = **B 批（删 v1，单批）**，前置门已复验（§77.1）。⛔ **需 owner 放行**（删除不可逆），并一并定：① `crm-gin` T2 空洞（`gap.md:552` 已登记「不阻断」，须明示）② B 批两处引用点取舍（§3 #14）③ `ps:interaction`/`ps:overlay` 是否纳入 S3d 前置。
+🔴 **「A→B→C」定义已定**（§77.1 Q3）：A=翻默认（**已完成**）· B=删 v1（**单批**）· C=改名（单批）。⇒ **「⛔ 不得一次删完」的原意 = 不得把「翻默认+删代码+改名」合成一批**（`PROGRESS-ARCHIVE-R1-R5.md:1004` §16.2 原文），⛔ **不是把 D1–D4 拆三批**（旧表述已纠）。
 🔴 **golden 重生成入口已由「四类」变「三类」**（§74.7）：`S3A3_REGEN_V2IR`（7 样本）· `R9B1_REGEN_V2CONF`（3）· `R17_REGEN_PS_NARROW`（1）—— ⛔ 已无孤儿 golden。
 
 ⚠️ **工作区纪律**：本 worktree **有兄弟会话同时写入** ⇒ 提交必须**路径限定**，⛔ 不用 `git add -A`、⛔ 不用 `--amend`。
@@ -89,13 +90,15 @@
 | 3 | **`PRES-040` 接线**（`order`/`limit` 族裸 error）：需 `Reserved→Active` 翻转（`analysis_codes_test.go:154` 强制）+ `sqlgen.go:1051` 子支**无对应码** ⇒ 并入即半截修 | 跨域决策 | 中 | §66.4 #3 / §68.4 #2 |
 | 4 | **值层闸门覆盖面**：① 只跑 **sqlite** 方言，`mysql` 未执行；② `sqlite3` 缺失环境 ⇒ **skip**（Reason 可见）—— 请裁「**skip vs fail**」 | 口径裁决 | 中 | §65.5 #4/#5 |
 | 5 | **`compare` 的 `previous` day/week 分支**无语料无单测 | 语料补充（⚠️ 会拖拽 §65.4 的 e2e 链） | 低 | §65.5 #3 |
-| 6 | 🔴 **校验基准可能严于 v1**：v2 引用校验以 **`page.Fields`** 为基准，v1 以 **实体字段集**（`spec.go:377 known[view.Entity]`）为基准 ⇒ PS 合法引用「该页不含但实体有」的字段时，**v2 报 `PRES-002` 而 v1 会通过并伪造零值**。请裁「哪个基准为准」（lead 倾向 fail-closed：宁可响亮报错也不伪造） | 语义决策 | 中 | §70.5 #1 |
+| 6 | ⚠️ **已降级（`R55` `7be3a08` 取证）**：原述「v2 严于 v1」**过强** —— ① 分歧**只限 form 字段**（compose 两轨同基准，`spec_v2.go:79`）；② 该形态**零真实语料**（3 个已提交 PS + 全部内联 PS，命中 0）；③ 🔴 该形态在 **v1 完整 CLI 同样 `exit=1`**（渲染报 `field_init.` 空类型）⇒ **不存在「v1 端到端交付、v2 拒绝」的输入**；v1 的「通过」仅止于 `presentation.Project` 单点（`spec.go:466` 注入零值）。仍请 owner 确认**维持 v2 fail-closed**（lead 倾向维持；fail-closed 代价 = 0） | 语义决策（已量化） | **低**（原「中」） | §70.5 #1 · §77.2 |
 | 7 | ✅ **已裁并闭合**：形态 = 「**DP 输出 compose 所需要的列，前端进行组合装配**」（= 侦察形态 ① 的语义；⛔ 装配在前端、不预先烤成 target 语言字符串）。侦察另发现**第二阻塞点**：`templates/vue.v2/target.v2.yaml` 的 `language.types` 无 `compose` 词条 ⇒ `render/v2` 的 `TypeOf("compose")` 构建期失败（`vue-cap.v2` 是否同缺**未核**） | 形态已裁（施工单待派） | 高 | §69.5 / §71.7 / §74.4 / §74.5 |
 | 8 | **`O3` schema 漂移 5 点** · `WIRE-014` · `SKILL.md` once 策略 | 遗留 | 低 | `reports/R36-*.md` §6 |
 | 9 | ✅ **已裁并闭合**（owner 裁「派小批纠错」；由 **lead 亲自改**，门控批式：`6db2dcb`）：`internal/conformance/runner.go` 的 `x6.frontend_projection` 理由注释已改写——载体缺口已闭合，留在 v1 现为「**与哪个 golden 比较**」的未决选择（`GAP-011` / §74.8），历史理由原文保留备查，并补一句防误读（v1 侧 `compile.LowerOnly` 走 v1 pass 路径，同样不跑 `wire.Wire`） | 已闭合 | — | §73.5 #1 · §74.8 |
 | 10 | ✅ **已裁并闭合**（`3e4a046`）：`ps:blocks` 的**视图模型轴**已上门控（`TestRenderFrontendBlocksRenderPanel`）。原缺口 = lead 自设计突变（`context_frontend.go:780` 的 `if len(p.Blocks) > 0` → `if false && …`）下 20 包全绿而产物丢失全部 blocks 面板 | 已闭合 | — | §73.3 / §74.2 |
 | 11 | ✅ **已裁「补」且已闭合**（`R54` `e17cf7b`）：新增 `TestRenderRealTemplateBlocksPanel` / `TestRenderRealTemplateComposeColumnCell`，**渲染穿过真实 `templates/vue.v2` / `vue-cap.v2`** 并断言真实模板产物（`ps:blocks`→`<t-collapse-panel header="基本信息">`；`ps:compose`→`=> h('span', …)`）。lead 独立复核（**换口径**突变）确认「真模板突变 ⇒ 仅新 gate 红、全仓仅 `internal/render/v2` FAIL」+ 四模板 sha256 还原 + 20 包绿。⚠️ **边界**：仅 blocks/compose 两分支；真模板其余分支（stats/breakdowns/derive/地址列 `cell:`）**仍无门控** | 已闭合 | — | §75.3 · §76 |
 | 12 | 🆕 ⚠️ **`GAP-011` 只关了一半**：已关「孤儿 golden 被比较」；**仍 open** = `x6.frontend_projection` 是否从 v1 `compile.LowerOnly` 迁到 v2 frontend golden（`runner.go:738-754` 的语义取舍） | 遗留口径声明 | 低 | §74.8 |
+| 13 | 🆕 🔴 **B 批（删 v1）放行**：删除**不可逆**（`S3d-cutover-plan.md §3.3`「只能靠快照」，⛔ 禁 `git reset --hard`）。前置门已由 `R55` 复验：**#1/#6 已闭合** · **#2 `gap.md:552` 已登记 GAP-008「open（不阻断 S3d）」** · #3/#5 **缺今日实跑证据**（需 `targets.x6`，~1h18m） · #4 的 migration 关键词索引仍在待派发表。⇒ 请 owner 明示「带着 #3/#5 无今日证据放行」还是「先补跑」 | 放行裁决 | **高** | §77.1 · §77.4 |
+| 14 | 🆕 **B 批两处引用点取舍**：① `internal/conformance/{negativepatch.go,traceability_test.go}`（v1 夹具）**随 v1 删** 还是 **迁移为 v2 断言**（R48 §5.1 的「迁移后语义等价」**未验证**）；② `runner.go:757/912` 的 `compile.LowerOnly` 调用重指向或移除 —— ⚠️ **与 `GAP-011`（#12）的 `x6.frontend_projection` 取舍是同一问题** | 跨域决策 | 中 | §77.1 §B-2 |
 
 ### 3.1 🔴 已登记但**不阻塞**的缺口（引用时须连带声明，⛔ 不得视作已解决）
 
@@ -877,6 +880,60 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 3. 执行 v1 删除 **D1–D4**（A→B→C 分批，⛔ 不得一次删完）。
 
 
+
+---
+
+## §77 ✅ 第 55 轮（`R55`）—— 三批收口（删 v1 前置复验 · `PRES-002` 基准量化 · 真模板轴扩展）
+
+**开工锚点** `HEAD = 07d8d02`；批次代号 `r55-*`，全部路径限定提交，⚠️ `internal/conformance/targetlayer.go`（兄弟会话在途 `M`）与 `.zip` 全程**排除**。
+
+🔴 **派发策略（lead）—— ⛔ 故意未派删除批**：落回仓库事实后发现三处硬伤：① `S3d-cutover-plan.md §5` 的 6 项前置门撰写于 **2026-10-11**，状态未更新（`MEMORY §2 #13`「前置条件有保质期」）；② 🔴「**A→B→C**」存在**编号歧义**；③ `R48-s3d-deletability.md` 全部实测锚点 `a693449` 已落后 HEAD 多轮（R49–R54 动过 `wire.go`/`tir2`/v2 载体）。删除**不可逆** ⇒ 本轮 = **2 只读取证 + 1 纯测试**（零风险、零域冲突）。
+
+### 77.1 批 A `r55-delete-prec` ⇒ `f425a7f`（`reports/R55-delete-prec.md`）
+
+**Q1 六项前置门今日状态**：**已闭合 2 · 仍未闭合 4 · 前提已失效 0**。
+- ✅ **#1 已闭合**：v2 闭集机制级负例 4 条俱在（`closedset_v2_mechanism_test.go:38/67/93/115`），`47e5d25` 为 HEAD 祖先（`git merge-base --is-ancestor` 通过）。
+- ✅ **#6 已闭合**：`internal/pattern/merge.go`（`0511476`）与 `conformance/targets.yaml`（`94d035f`）均已入库、工作区干净，二者均为 HEAD 祖先。⇒ 计划里「同域」的担忧**不成立**（`merge.go` 在 `internal/pattern/`，B 批不触及）。
+- 🔴 **#2 仍未闭合，但已登记「不阻断」**：`conformance/targets.yaml:71-78`（`scenarios:false` + `required:true`；⚠️ 计划写的 `:40-47` **已漂移**）· `targetlayer.go:180` 仍 `if entry.Scenarios`（整块 T2 不执行、pass/skip 皆不记）· **`gap.md:552` = GAP-008「open（已登记，不阻断 S3d）」** · `R44-s3d-gate-dossier.md:29` 复核「按设计不阻断」⇒ **卡 owner（须明示）**。
+- 🔴 **#3/#5 仍未闭合 = 缺「今日」实跑证据**：最近有档锚点是 `7a9b00a`（`DECISION-JOURNAL.md:188`：T0 50/T1 20/T2 15，0 skipped），距 HEAD **82 个提交**，其间切片 A–D 改了 v2 前端投影 ⇒ **当时的绿不构成今日的绿**；本批**未跑**（`targets.x6` 含真实 Laravel 构建，~1h18m）。
+- **#4 部分闭合**：「回归 = 0」有档（`S3b-laravel.md:105` 等）；**「待补缺口」未全关** —— `S3b-laravel-cap.md:35` 的 **migration 关键词索引**仍在 `PROGRESS.md:63` 待派发表。
+
+**Q2 断链复验（探针 `go build` 实测 @`07d8d02`）**：**D1/D2/D3/D4 全部仍成立**，且 **R49–R54 未给 v1 面新增任何消费者**（三手段复验：`internal/tir` 外部面恒 **8**、`internal/render/pipeline` 恒 **1**）。
+| 面 | 探针结果 | 行号漂移 |
+|---|---|---|
+| D1 `render/pipeline` | `D1_EXIT=1`，唯一外部 importer 仍 `compile.go:23` | 无 |
+| D2 `pass` 8 文件 | `D2_EXIT=1`，5 断点**全在 v1 路径** | `130/578/588/592/628` → **`130/611/621/625/661`**（`runPasses` 抽为独立函数使然） |
+| D3 `internal/tir` | `D3_EXIT=1`，首断点仍 `pass/documentflow_lower.go:8` | 级联层部分漂移（`compile.go:58-59`→**`:61-62`**；`runner.go:747/902`→**`:757/912`**） |
+| D4 v1 模板 4 目录 | **`D4_EXIT=0`**（零输出） | 无（仍 96+100+59+64 = **319 文件**） |
+
+🔴 **Q2 新发现 —— 拦下一个「照抄会破 v2」的硬错误**：`S3d-cutover-plan.md §3.1` 的 **`internal/pass (24)` 删除清单与仓库事实冲突**。`internal/pass` 是**混合包**，不是 v1 包：**8 个 v1 专属 + 18 个共享**（`ls internal/pass/*.go` 实测 **26** 个 `.go`；⚠️ agent 报告 §79 写「8 + **22** 个共享」是**笔误**，我已按 `ls` 纠正为 **18**）。关键证据（**我已独立核实**）：`compile.go:266` 的 `pass.BuildInputContract` **在 `runV2` 内**（`runV2` = `:239`–（`:538` 前）；`git show HEAD:internal/compile/compile.go | grep -n '^func '` 实测）⇒ **照抄 24 清单删会破 v2**。**必须采用 R48/R45 的 8 文件清单**。同族误诊：计划 §3.2 说 `cmd/scc/analytics.go:15` 要「删 `internal/pass` import」——**实测它只用共享符号 `BuildInputContract`，本批无需改动**（`conformance/{runner,analytics,analytics_artifacts}.go` 同理）。
+> 补充独立证据（我另跑）：`compile.Check`/`compile.Normalize` **不是 v1 专属** —— 它们被 `cmd/scc/main.go:113/125/158` + `conformance/runner.go`（**12 处**）+ `conformance/{analytics,analytics_artifacts}.go` 大量消费 ⇒ `pass.{RelationPass,ExpandPass,NormalizePass}` 必须保留。这**支持** 8 文件清单。
+
+**Q3 消歧（🔴 推翻 lead 旧表述）**：定义出自 **`PROGRESS-ARCHIVE-R1-R5.md:1004` §16.2**，原文逐字：
+> 「**为什么不能一次删完**：… 一次批里同时做「**翻默认 + 删代码 + 改名**」，任一环出问题都无法定位是哪一步造成的。」
+⇒ **A = 翻默认管线（已完成）· B = 删 v1（单批）· C = 改名（单批）**；「⛔ **不得一次删完**」= **不得把 B 与 C 合并成一批**，⛔ **不是把 D1–D4 拆成三批** —— ⚠️ **我此前在派发说明里的解读有误，此处纠正**。（另：`R44-s3d-gate-dossier.md:169` 有**另一套映射**且顺序相反，已被计划取代；`R8-B-batch-decision.md:88` 的 A/B/C 是「三选一选项标签」，完全不同用法。）
+
+### 77.2 批 B `r55-pres002-basis` ⇒ `7be3a08`（`reports/R55-pres002-basis.md`）—— **`§3 #6` 严重性降级**
+
+行号我已独立核实：v1 基准 = `known[view.Entity]`（**实体级**并集：`spec.go:354-369` 构造 / `:380` 取值 / `:385-389` 校验）；v2 基准 = 本页 `page.Fields`（`spec_v2.go:173-176` 建 `byName` / `:181-191` 报 `PRES-002` 并 skip）。
+
+**三条实质修正（原表述因此过强）**：① 分歧**只限 form 字段**（compose 两轨同基准 `spec_v2.go:79`）；② 该形态**零真实语料**（3 个已提交 `presentation.yaml` + 全部内联 PS，三种独立手段复验）；③ 🔴 该形态在 **v1 完整 CLI 同样 `exit=1`**（渲染报 `field_init.` 空类型）⇒ **不存在「v1 能端到端交付、v2 却拒绝」的输入**；v1 的「通过」**仅止于 `presentation.Project` 单点**（`spec.go:466` 注入零值 `tir.PageField{}`）。⇒ **fail-closed 代价 = 0**。
+
+🔴 **lead 纠正 agent 一处提法（`MEMORY §2 #10`「给结论前先读比较函数源码」的同族）**：报告把「**普通列** v2 比 v1 更松」（`spec_v2.go:147` 静默跳过 vs `spec.go:397` 报错）列为「待 owner 裁的**口径不一致**」。**核源码后不成立** —— `spec_v2.go:103-111` **逐字**写明该不对称是**有意设计**：v1 的列校验拿**实体字段集**，而 v2 的 `page.Columns` 只装**本页实际显示的列**，合法实体字段可能不在本页 ⇒ fail-closed 会把「本页不显示」误报成错误。⇒ **是有文档的设计差异，不是缺口**，不进「统一口径」待裁项。
+
+### 77.3 批 C `r55-realtemplate-rest` ⇒ `d2a4583` + `071afce`（`reports/R55-realtemplate-rest.md` + 测试）
+
+- **交付**：真模板轴 **4 新 gate**（两 target `vue.v2`+`vue-cap.v2`）：`TestRenderRealTemplateListStats` / `ListBreakdowns` / `FormDerive` / `AddressColumnCell`。断言**具体到产物字面量**（`<div class="stat-bar">`、`const bd_by_state_label = '状态'`、`await deriveCustomer(Number(id.value), action)`、`{ key: 'lead', label: '线索' }`）+ **负向断言**（地址列**不得**出现 `row.name_line1`）。
+- **承重证明**：4 gate 各做一次**可解析**语义突变（`{{ if X }}` → `{{ if false }}`，规避 R54 踩过的 `{{/* */}}` 解析坑）⇒ 目标 gate 红、**其余 gate 全绿**（隔离成立）；四模板 sha256 回基线；**20 包 0 FAIL**。
+- ⚠️ **边界（lead 认可并登记，⛔ 不得外推）**：`derive` 的 `vue-cap` 分支是**直接设 IR 触达真实模板分支**（因 `templates/vue-cap.v2/target.v2.yaml` 声明该 lowering **未 landed**）⇒ **不证明生产链路会产出**（同族 `MEMORY §8`「模板文件 ≠ 视图模型」）。真模板轴现覆盖 **6 条**（R54 的 blocks/compose + 本批 4 条）；`list` 的 `HasSelection`/`CollectionActions`/`RowCommands`/行级前置门/`Emphasis` **仍无门控**。
+
+### 77.4 下一步（⛔ 需 owner 放行才能动 B 批）
+1. 🔴 **请 owner 放行 B 批（删 v1，单批，不可逆）** —— 前置门已复验，清单已修正为 **8 文件版**（§77.1 新发现）。
+2. **B 批两处引用点取舍**（§3 #14）：`negativepatch`/`traceability_test` 随删 vs 迁移为 v2 断言；`runner.go:757/912` 的 `compile.LowerOnly`（**与 `GAP-011` 同源**）。
+3. `crm-gin` T2 空洞（`gap.md:552` 已登记「不阻断」）须 owner **明示**；`ps:interaction`/`ps:overlay` 是否纳入 S3d 前置。
+4. 若需补前置门 #3/#5 的今日证据：`regress.sh conformance targets.x6`（~1h18m，需容器）。
+5. **可选补取证（本批未覆盖的空白）**：`internal/pass` 其余 18 文件里是否有「只被 v1 路径消费」的**孤儿**（8 文件清单只保证「构建不断」，**不保证「v1 全清」**；Go 不报包内无引用）。
+6. **B 批本身的未验项（动手时的判据）**：组合删除后 **v2 产物是否逐字节一致**、删除后 **conformance 是否全绿** —— 本批只测了「单面删除的构建断点」。
 
 ---
 
