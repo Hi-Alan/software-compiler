@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。  
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。  
-> 最后更新：2026-10-13 20:1x（**主线到 §47：`T-F1`(`link_days`) 已验收；`R34`/`R36` 两份只读产出收口于 §48；owner 本轮裁决见 §48.3 —— `share_above` 延后、Target 通用性审计线**暂不进排期**）
+> 最后更新：2026-10-14 03:0x（**主线到 §68：R48 三批收口（`42a5daa`/`c5f5395`/`45bf81d`）；owner 已裁 S3d 路线「先补 v2 前端投影载体，再删 v1」；R49 两批只读在途**）
 
 > 🔴 **文件已二次拆分（2026-10-12 21:0x）**：本文件从 3103 行压到约 660 行。  
 > §6–§41 的历史叙事（1912 行）移至 **`PROGRESS-ARCHIVE-R6-R17.md`**，
@@ -17,17 +17,21 @@
 
 ## 0. 30 秒速览（新会话先读这个）
 
+> **最后更新：2026-10-14 03:0x（R48 收口 · R49 在途）**
+
 | 项 | 状态 |
 |---|---|
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`，v2 不是可选路径） |
-| **最近成果** | ✅ **`T-F1`(`link_days`) 验收通过**（`dd82453` 代码+fixture · `b49a9fb`/`832e74c` 报告；§47 为 lead 独立复核，含**自设计受控对照**与 **`T-F1` 未做的语义突变 A/B**）· `T-I`(`exactly_codes`, `58f8a4d`) · `T-G`/`T-H` |
-| **关键路径现状** | 🔴 **`T-F2`(`per`) 已派发**（§49）；其后为 `T-F3`(`duration`，**不含 `share_above`** —— owner 裁「延后至下一批次」，见 §48.3) 与 `compare`（形态待裁，R34 §3.4）。⚠️ 三者同改 `analytics.x6` 语料 ⇒ **不可并行** |
-| **在途 agent** | 🔄 `T-F2`(`r37-tf2-per`)，2026-10-13 20:1x 派发 |
-| **待裁项（当前）** | `O3` schema 漂移 5 点（R36 §6）· `compare` 主查询回指键形态（R34 §3.4）· `O2` 判据落点（§46.6）· 旧：`N3` / `Q1–Q4` / `WIRE-014` / `SKILL.md` once |
+| **最近成果** | ✅ **R48 三批全交付**（`42a5daa` / `c5f5395` / `45bf81d`）：fail-closed 诊断补 `Location` · **S3d 可删性构建验证完成** · 值层闸门补**基线平移第二判别轴**（`§65.5 #2` 闭合） |
+| **主线：S3d 切换本体** | 🟢 **技术前置已全部清偿**；owner 已裁「**先补 v2 前端投影载体，再删 v1**」⇒ 当前卡在**载体实现**（`R49` 侦察批在途产方案） |
+| **S3d 后的删除动作** | ⏸ **按 A→B→C 分批，⛔ 不得一次删完**；D1–D4 逐面清单见 `reports/R48-s3d-deletability.md` |
+| **在途 agent** | 🔄 `r49-v2-frontend-proj-plan`（只读侦察）· `r49-agui-emit-compare-of`（只读验证），2026-10-14 02:5x 派发 |
+| **待裁项（当前）** | `PRES-040` 接线（需 `Reserved→Active`）· 值层 `sqlite3` 缺失时 **skip vs fail**（§65.5 #5）· `O3` schema 漂移 5 点（R36 §6）· `compare` 主查询回指键形态（R34 §3.4）· `WIRE-014` / `SKILL.md` once |
+| **⛔ 本期不排期** | **Target 通用性审计 T2=24 条**（含 3 条阻塞 `A-F1`/`B-P-01`/`B-P-02`）—— owner 裁「先完成能完成的工作后再考虑」（`reports/R47-audit-tagging.md`） |
 
-**下一步动作**：收 `T-F2` → lead 逐项独立复核（**受控对照 + 语义突变**，⛔ 不采信自述）→ 代提交 → 派 `T-F3`。⚠️ `per`/`duration` 的**语料正例**是本项目**第三次**「闸门绿但零覆盖」形态（§46.7）⇒ **派发时必须要求报告给出该能力的触发计数**。
+**下一步动作**：收 `R49` 两批 → lead 逐项独立复核（⛔ 不采信自述）→ 合成**实现批规格**（tir2 载体 + PS→tir2 接线 + 门禁断言替换 + golden 重生成）→ 派实现批 → **载体落地后才删 v1**。
 
-⚠️ **Target 通用性审计 42 处违例**（`reports/target-genericity-audit-2026-10-13*.md`）：owner 裁「**先完成当前能完成的工作后再考虑**」⇒ **本期不排期**。
+⚠️ **工作区纪律**：本 worktree 可能有**兄弟会话同时写入**（本轮在途 `internal/conformance/targetlayer.go`）⇒ 提交必须**路径限定**，⛔ 不用 `git add -A`、⛔ 不用 `--amend`。
 
 ---
 
@@ -96,6 +100,10 @@
 > 本节是**新增的汇总节**：原先散在 §4（旧 S3d 表）、§17.8、§19.4、§24.4、§40.4、§41.10、
 > §47.6、§49.7、§50.6、§51.5 的裁决项，**全部收拢到一处**。
 > ⛔ 判下一步时**只看本节**，不要再翻历史节。
+
+> ⚠️ **2026-10-14 状态更正**：§3.1（`mode` 挂页面）**已由 §45/§47 裁决①闭合**（采纳方案丙：强制声明、不许缺省）。
+> **当前唯一的结构性 owner 闸门已迁至 §68.3**（S3d 路线，已裁「先补 v2 载体再删 v1」）。
+> §3.2 表内多数条目已闭合（见各行「状态」列），⛔ **只看未闭合者**；新增待裁项以 **§0 速览「待裁项」行**为准。
 
 ### 3.1 🔴 当前唯一阻塞项：决策点② —— `mode` 挂 CapIR/PageCap 还是只挂 PS 视图
 
@@ -4820,6 +4828,107 @@ value_gate_test.go:391  committed manifest has 17 queries but the results fixtur
 1. **`S3d` 切换本体 —— 两项前置已清偿**：头号类型依赖风险**已销项**（`R45-tir-scope`）；可裁决清单（42 条 T1/T2 划分）+ D1–D4 可删面**已齐备**。⇒ **可请 owner 就「4 个裁决点 + X6 前端投影 `ps:*` 七条 pending 是否阻断切换」作裁决**（后者属能力平价问题，非类型依赖问题）。
 2. **`D-22` 排期**：T2 = 24（阻塞 3 / 重要 12 / 次要 9），其中 3 条阻塞全在共享层/v2。
 3. 残留 #1（码位治理）/ #2（Location 定位性）/ #3（`PRES-040` 接线）。
+
+---
+
+## §67 ⏳ 第 48 轮（`R48`）派发记录 —— 三批并行（2026-10-14 02:0x）
+
+**开工锚点**：`HEAD = a693449`（R47 收口）。工作区在途：`internal/conformance/targetlayer.go`（`M`，**兄弟会话写入**，三批均禁触碰）+ `.workbuddy/skills/scc-lowcost-regress.zip`（skill 安装残留候选）。
+
+### 67.1 本轮依据（`§66.5` 候选，按价值序，只取**不受 owner 阻塞**者）
+
+| # | 事项 | 出处 | 本轮处置 |
+|---|---|---|---|
+| 1 | 残留 #2：fail-closed 诊断 `Location` 为空（可断言但**不可定位**） | §66.4 #2 | 批 `r48-sqlgen-location`（实现） |
+| 2 | 残留 #4：T1 18 条「可删」仅**静态可达性**结论，未做构建验证 | §66.4 #4 | 批 `r48-s3d-deletability`（只读） |
+| 3 | §65.6 #2：基线平移**只有文本 golden 一条判别轴** | §65.6 #2 | 批 `r48-valuegate-bound`（分阶段） |
+| — | **S3d 切换本体（主线）** | §66.5 #1 | ⏸ **待 owner 放行**（见 67.3） |
+| — | 残留 #3 `PRES-040` 接线 | §66.4 #3 | ⏸ **本轮未派**：需 `Reserved→Active` 翻转（`internal/diagnostic/analysis_codes_test.go:154` 强制）+ `sqlgen.go:1051` 子支**无对应码**（并入即半截修）⇒ 属 owner/跨域决策 |
+| — | T2 三条阻塞（`A-F1`/`B-P-01`/`B-P-02`） | §66.3 | ⛔ owner 已裁「审计**本期不排期**」 |
+
+### 67.2 三批任务书与域划分（**构成划分**：⛔ 无交集、⛔ 无无人认领空档）
+
+| 批 | 类型 | 目标 | 唯一可改域 | ⛔ 禁改 |
+|---|---|---|---|---|
+| `r48-sqlgen-location` | 实现 | 把 measure 的 spec 路径穿进 `GenerateSQL`，使两条诊断（`PRES-064`/`PRES-066`）带**非空 Location**；断言升级 + E1 受控突变 | `internal/analytics/**` + 新建 `reports/R48-sqlgen-location.md` | `internal/conformance/**`（含 `targetlayer.go`）、`conformance/extensions/**`、`cmd/**` |
+| `r48-s3d-deletability` | 只读 | `git worktree add --detach /tmp` 实删 D1–D4 → `go build`/`test` 记录**断链点**；判定 `ps:*` 七条 pending 是否**阻断**切换 | 仅新建 `reports/R48-s3d-deletability.md` + `/tmp` scratch | 主 worktree 内一切被追踪文件 |
+| `r48-valuegate-bound` | 实现（分阶段） | 值层闸门按**每条查询的 `bound`** 绑定 `:from`/`:to`（阶段 0 受控实验判可行性；不可行则**只交报告**） | `internal/conformance/**`（**排除** `targetlayer.go`）、`scripts/**` + 新建 `reports/R48-valuegate-bound.md` | `internal/analytics/**`、`cmd/**`、`conformance/extensions/**` |
+
+### 67.3 本轮唯一的 owner 闸门：**S3d 切换本体放行**
+
+- `R45-tir-scope` 已销掉头号**类型依赖**风险；`R47-audit-tagging` 已给 42 条 T1/T2 划分。
+- `R44-s3d-gate-dossier.md:29` 复核：**4 个裁决点中前 3 项已被修复批实质闭合、第 4 项（`crm-gin` T2 空洞）按设计不阻断**；真正的闸门是 **B5(时序) + B6(在途文件) + B7(切换动作的显式确认)**。
+- ⚠️ 唯一**未定**的是**能力平价**：X6 前端投影 `presentation.Project` 是 v1 唯一落地实现，v2 侧 `ps:*` 七条仍 pending ⇒ 切到 v2 后**列格式/强调/表单排序/分块可能整段缺失**（`R45-tir-scope.md:256`，**倾向性提示，非已确证阻断**）。
+- ⇒ 待 `r48-s3d-deletability` 交付后，向 owner 提交**完整决策包**（含 `ps:*` 阻断性判定）。
+- ⚠️ 切换动作按 **A→B→C 三批**推进，⛔ **不得一次删完**。
+
+### 67.4 三批共同停止条件（防无效循环）
+
+- 只读批 ≤ 40 调用、实现批 ≤ 45–50；接近上限**先落报告**（含已确证 + 未完成清单）再结束。
+- 凡「必须跨出唯一可改域」⇒ **停下**，只交取证 + 最小方案 + 影响面。
+- 检索一律 Grep 工具 / `/usr/bin/grep`（⛔ 裸 `grep` 是 toybox shim，`\|` **静默假阴性**）；⛔ 截断输出不得作否定性结论依据。
+- 回归一律走 `scc-lowcost-regress` 的 `regress.sh`（**只读一行摘要**）；⛔ 不用仓库根陈旧 `./scc`。
+
+---
+
+## §68 ✅ 第 48 轮（`R48`）收口 —— 三批全交付 + owner 裁定 S3d 路线
+
+**开工锚点** `HEAD = a693449` → **收工** `45bf81d`（三次**路径限定**提交）。
+⚠️ 全程回避兄弟会话在途的 `internal/conformance/targetlayer.go`（收工时仍为 `M`，**非本轮产物**）。
+
+### 68.1 三批结果与 lead 独立复核（⛔ 未采信 agent 自述）
+
+| 批 | 提交 | agent 自述 | 我的独立复核 |
+|---|---|---|---|
+| `r48-sqlgen-location` | `42a5daa` | 两条诊断补非空 `Location`；E1a/E1b 双红 | ✅ 亲验 `validate.go:50` 路径范式 + `safeQueryID:285/346` 守卫在位；断言 `sqlgen_test.go:776` 由「命中码」升级为「**码 + location 精确匹配**，空串直接 false」（**严格更强，未放宽**）；`regress.sh test ./internal/analytics` PASS；golden 零改动 |
+| `r48-s3d-deletability` | `c5f5395` | D1–D4 构建实测可删；T1 18 条无隐藏依赖；`ps:*` 二次复核 | ✅ 亲验 `tir/types.go:320/328/337/343-346` vs `tir2/frontend.go:22/61` 载体漂移；`render/pipeline` 唯一代码 importer = `compile.go:23`；**并拦下 agent 初版 §4 的定性错误**（见 68.2） |
+| `r48-valuegate-bound` | `45bf81d` | 阶段 0 = 不可行；续批 seed 扩容 + 按 bound 重绑定 | ✅ **自设计 E1 复现**：突变 `analytics.json:660` `months:-2→-3` ⇒ `TestValueGateCommittedSQLExecutesToCommittedResults` **红**（`visits_vs_prev_prev: row 0 differs`）+ 文本 golden 红；还原 sha256 `3f18f129…` **复原**；`analytics.x6` PASS（133）；`test ./internal/conformance` PASS |
+
+### 68.2 🔴 本轮最有价值的一条：**否定性初判被拦下，改为真结论**
+
+`r48-s3d-deletability` **初版 §4** 称「删除 v1 ⇒ 5 条 `ps:*` 能力回归，因 v2 无载体」。我没有采信，因：
+- 该 agent **自己**把「影响面未量化」列为未完成项 #3；
+- **我亲读发现矛盾**：`internal/projection/projection.go:239` 读 `col.Emphasis`、`:287` 读 `col.Parts`（v2 侧），与 `internal/lower/lower.go:184` 注释「no Format/Parts/CellExpr, so there is **no carrier**」冲突。
+⇒ 派回原 agent **精确量化**「默认 v2 管线当前是否已产出该能力」，二次复核（**我已逐条复核**）：
+- `projection.go` 的 `col` 是 **PS spec 类型**（用于 `PRES-PROJ-002` 诊断守卫与 DP L2 读键集）；`DeriveV2FromPS:85` 返回 `*Projection`（**后端读形状**），**不写任何 tir2 前端字段** ⇒ 与 `lower.go:184` **不矛盾**；
+- **硬判据**：v2 golden `internal/compile/testdata/v2ir/conformance-presentation-x6/frontend.ir.v2.yaml` columns 仅 `{name,label,type}`、无 format/emphasis/cell_expr；pending 列 **7 条 `ps:*` 全 pending**；`internal/conformance/presentation_x6_ps_independence_test.go:56 TestPresentationX6V2ReadsPS` 断言 v2 前端 IR 带/不带 PS **逐字节相同**；
+- `conformance/extensions/presentation.x6/manifest.yaml:9-17` **逐字**「Every … case declares `pipeline: v1`」+ 10 处 `pipeline: v1`。
+⇒ **正确定性**：5 条（`compose/emphasis/label/form-order/blocks`）= **真 S3d 回归**；2 条（`interaction/overlay`）= **预存 v2 缺口**（删 v1 零影响）。
+⇒ 🔴 **教训（新）**：agent 的「X 会使能力回归」类结论，**必须追问影响面是否已量化**；本仓存在 `projection.go` 这种「**同名字段、不同层**」的陷阱 ⇒ **同名 ≠ 同载体**。
+
+### 68.3 ✅ owner 裁定（2026-10-14）：S3d 走「**先补 v2 载体，再删 v1**」
+
+依据：`R45-tir-scope`（类型依赖已销）+ `R48-B`（可删性已构建验证）+ `presentation.x6` 跑 v1 的实证。
+⇒ **先补 v2 前端投影载体**（`ps:compose/emphasis/label/form-order/blocks`），**之后**才执行 D1–D4 删除（⛔ 仍按 A→B→C 分批，**不得一次删完**）。
+
+### 68.4 残留登记（⛔ 不得视作已解决）
+
+| # | 缺口 | 状态 |
+|---|---|---|
+| 1 | `ps:*` 5 条移植的**严重度/可见影响面**未量化（只比对 IR/golden，未做 v2 模板层渲染取证） | 🆕 待实现批顺带量化 |
+| 2 | `PRES-040`（order/limit 族）**仍未接线**：需 `Reserved→Active` 翻转（`analysis_codes_test.go:154` 强制）+ `sqlgen.go:1051` 子支无对应码 | 沿用 §66.4 #3 |
+| 3 | `R47-audit-tagging` 的 T1 为静态结论 | ✅ **本轮由 `R48-B` 构建验证销项** |
+| 4 | §65.5 #2 基线平移**单轴判别** | ✅ **本轮由 `R48-C` 闭合**（值层新增第二条判别轴） |
+| 5 | `compare` 的 `previous` **day/week 分支**无语料无单测（B 自报） | 沿用 §65.5 #3 |
+| 6 | 值层闸门只覆盖 **sqlite** 方言，`mysql` 未执行 | 沿用 §65.5 #4 |
+| 7 | `sqlite3` 缺失环境 ⇒ 值层 **skip**（Reason 可见）—— 待 owner 裁「skip vs fail」 | 沿用 §65.5 #5 |
+
+### 68.5 📌 R49 派发记录（两批**只读**并行，2026-10-14 02:5x）
+
+**开工锚点** `HEAD = 45bf81d`。两批均只新建报告，域互斥，且与 §68.3 的实现批不冲突。
+
+| 批 | 类型 | 目标 | 唯一可改域 |
+|---|---|---|---|
+| `r49-v2-frontend-proj-plan` | 只读侦察 | 产出「X6 前端投影从 v1 `presentation.Project` 移植到 v2」的**精确实现方案**：tir2 载体字段、PS→tir2 接线落点、v2 模板消费点、**必须被推翻的门禁/断言**（`capabilities_probe_test.go` 的 15 项 pending 计数 + `TestPresentationX6V2ReadsPS` 的 PS-blind 断言）、golden 重生成范围、最小切片顺序 | 新建 `reports/R49-v2-frontend-proj-plan.md` |
+| `r49-agui-emit-compare-of` | 只读验证 | 销 `D-26 重开条件 3`：**实机**验证 `cmd/agui-emit` 消费者「只认 `compare_of`」+ 零 schema 扩张（含反证突变，须还原 `analytics.json` sha256） | 新建 `reports/R49-agui-emit-compare-of.md` |
+
+⚠️ 本批**刻意未派**：`compare` 的 day/week 分支语料（会拖拽 §65.4 的 e2e 链，且刚由 `R48-C` 复位）、`PRES-040` 接线（属 owner 域）。
+
+### 68.6 下一步（候选，按价值序）
+
+1. 收 `R49` 两批 → 独立复核 → 合成**实现批规格** → 派 S3d **前置实现批**（tir2 载体 + 接线 + 门禁替换 + golden 重生成）。
+2. 载体落地后执行 D1–D4 删除（A→B→C 分批）。
+3. 残留 #1（严重度量化）/ #5（day/week 语料）/ #6（mysql 方言值层）/ #2（`PRES-040`）。
 
 ---
 
