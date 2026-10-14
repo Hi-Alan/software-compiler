@@ -312,6 +312,19 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	// from the same entity view validateDateField reads it from, so the
 	// lowering never has to reach back into the snapshot for it.
 	out.DateFieldKind = dateFieldKind(ent, out.DateField)
+	// The query's own window anchor is a field the statement READS — it is the
+	// column the window predicate bounds — so it goes through the same
+	// authorization question as a dimension key. Only an EXPLICIT date_field is
+	// a real field: the normalized default (out.DateField == SystemDateAnchor)
+	// is a managed column carrying no declared field, and checking it would
+	// refuse a query that declared no anchor at all. Validate has already
+	// proved an explicit anchor is a declared temporal field on this entity
+	// (validateDateField), so a refusal here can only come from the visibility
+	// rules.
+	if q.DateField != "" && !pattern.IsSystemDateField(q.DateField) && !isAllowed(allowed, q.DateField) {
+		rejections = append(rejections, rejectField(snap, ent.Name, q.DateField, subject,
+			fmt.Sprintf("query %s windows on %s.%s", q.ID, ent.Name, q.DateField)))
+	}
 	if q.Window != nil {
 		out.Window = &WindowIR{
 			// The default is normalized once, here, so no consumer re-derives
@@ -329,7 +342,39 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 		out.Compare = &CompareIR{Kind: q.Compare.Kind}
 	}
 	for i := range q.Requires {
-		if req, ok := compileRequire(&q.Requires[i], ent, snap, out.Window); ok {
+		r := &q.Requires[i]
+		// A require's correlate is a reference field the correlated EXISTS
+		// reads on the QUERY entity's own table — compileRequire builds the ON
+		// condition from ent.Field(r.Correlate) — so it goes through the same
+		// authorization question as a measure's field. Validate has already
+		// proved it is a declared reference on both sides of the pair and that
+		// both sides point at the same target (validateCorrelate), so a refusal
+		// here can only come from the visibility rules.
+		if r.Correlate != "" && !isAllowed(allowed, r.Correlate) {
+			rejections = append(rejections, rejectField(snap, ent.Name, r.Correlate, subject,
+				fmt.Sprintf("requires[%d] correlates %s.%s", i, ent.Name, r.Correlate)))
+			continue
+		}
+		// The require's own window anchor is resolved against the require's OWN
+		// entity (compileRequire: reqEnt, dateFieldKind(reqEnt, ...)), not the
+		// query's, so its authorization set is THAT entity's — the same
+		// host-correct rule a via dimension applies (dimensionHost). Checking
+		// it against the query entity's allowed set would either refuse a
+		// legitimate require (the anchor is absent from the query entity) or
+		// miss a forbidden one, depending on which entity declares it. A system
+		// anchor (created_at/updated_at) is not a declared field and is never
+		// checked.
+		if r.DateField != "" && !pattern.IsSystemDateField(r.DateField) {
+			if reqEnt, ok := snap.Entity(r.Entity); ok {
+				reqAllowed, _ := snap.QueryableFields(reqEnt.Name, subject)
+				if !isAllowed(reqAllowed, r.DateField) {
+					rejections = append(rejections, rejectField(snap, reqEnt.Name, r.DateField, subject,
+						fmt.Sprintf("requires[%d] windows on %s.%s", i, reqEnt.Name, r.DateField)))
+					continue
+				}
+			}
+		}
+		if req, ok := compileRequire(r, ent, snap, out.Window); ok {
 			out.Requires = append(out.Requires, req)
 		}
 	}
@@ -680,6 +725,23 @@ func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject 
 	}
 	if q.DateField != "" {
 		consumed[q.DateField] = true
+	}
+	// A require reads its correlate on the query entity's table (the ON
+	// condition) and its own window anchor on the require entity's table. The
+	// correlate is therefore a consumed field of THIS entity. The anchor is
+	// consumed on the require's entity, so it is only recorded here when that
+	// entity is this one — registering another entity's field name would let a
+	// field of the same name on THIS entity's grant list claim a read that
+	// never happened. A system anchor is not a declared field and is never
+	// registered.
+	for i := range q.Requires {
+		r := &q.Requires[i]
+		if r.Correlate != "" {
+			consumed[r.Correlate] = true
+		}
+		if r.DateField != "" && !pattern.IsSystemDateField(r.DateField) && r.Entity == ent.Name {
+			consumed[r.DateField] = true
+		}
 	}
 
 	out := make([]FieldGrant, 0, len(consumed))

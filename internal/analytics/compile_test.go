@@ -393,3 +393,249 @@ queries:
 		t.Errorf("the per field must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
 	}
 }
+
+// --- requires / window-anchor authorization (T-F5) -------------------------
+//
+// A require consumes two real fields — its `correlate` (a reference read on the
+// QUERY entity's table, via the EXISTS ON condition) and its own `date_field`
+// (the anchor of the require entity's window) — and the query consumes its own
+// `date_field` window anchor. Before T-F5 all three were read but never checked
+// against the authorization snapshot, and the require's two fields were not
+// registered on the grant list either.
+
+// requireAuthzSnapshot is the fixture for the requires/anchor cases. It declares
+// three entities so a require can name an entity OTHER than the query's own —
+// which is what makes the host-entity resolution observable rather than a
+// coincidence of both sides being the same table.
+//
+//   - Visit.customer     reference→Customer, unrestricted
+//   - Visit.visited_on   date,        unrestricted   (Visit's own anchor)
+//   - Visit.secret_owner reference→Customer, sensitive
+//   - Visit.secret_day   date,        sensitive
+//   - Deal.customer      reference→Customer, unrestricted
+//   - Deal.closed_on     date,        unrestricted   (Deal's own anchor)
+//   - Customer           a declared reference target
+//
+// Each forbidden field differs from an allowed twin ONLY by `sensitive` and by
+// nothing else about its resolution: secret_owner is the controlled twin of
+// customer, secret_day the twin of visited_on. So a refusal can only be
+// attributed to visibility, never to a resolution failure.
+func requireAuthzSnapshot(t *testing.T) *analytics.Snapshot {
+	t.Helper()
+	biz := &bir.Document{
+		Version: "0.5",
+		App:     bir.App{Name: "crm", Title: "CRM"},
+		Entities: []bir.Entity{
+			{Name: "Customer", Fields: []bir.Field{{Name: "name", Type: "string"}}},
+			{Name: "Visit", Fields: []bir.Field{
+				{Name: "customer", Type: "reference", Target: "Customer"},
+				{Name: "visited_on", Type: "date"},
+				{Name: "secret_owner", Type: "reference", Target: "Customer", Sensitive: true},
+				{Name: "secret_day", Type: "date", Sensitive: true},
+			}},
+			{Name: "Deal", Fields: []bir.Field{
+				{Name: "customer", Type: "reference", Target: "Customer"},
+				{Name: "closed_on", Type: "date"},
+			}},
+		},
+	}
+	in := func(entity string, fields []bir.Field) capir.EntityInput {
+		el := make([]capir.InputField, 0, len(fields))
+		for _, f := range fields {
+			rf := &capir.InputRef{}
+			if f.Type == "reference" {
+				rf.Target = f.Target
+			}
+			el = append(el, capir.InputField{Name: f.Name, Type: f.Type, Values: f.Values,
+				Sensitive: f.Sensitive, WriteOnly: f.WriteOnly, Reference: rf})
+		}
+		return capir.EntityInput{Entity: entity, Fields: el}
+	}
+	capDoc := &capir.Document{
+		Version: "0.5",
+		App:     capir.AppMeta{Name: "crm", Title: "CRM"},
+		InputContract: &capir.InputContract{Entities: []capir.EntityInput{
+			in("Customer", biz.Entities[0].Fields),
+			in("Visit", biz.Entities[1].Fields),
+			in("Deal", biz.Entities[2].Fields),
+		}},
+	}
+	return analytics.NewSnapshot(biz, capDoc)
+}
+
+func compileWith(t *testing.T, snap *analytics.Snapshot, spec, subject string) *analytics.CompileResult {
+	t.Helper()
+	doc, diags := analytics.Decode([]byte(spec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	return analytics.Compile(doc, snap, subject)
+}
+
+// TestRequireCorrelateOnForbiddenReferenceIsRefused is E1's correlate arm: a
+// require's correlate is a reference the correlated EXISTS reads, so a
+// correlate naming a field the subject may not read must refuse the compile —
+// exactly as a measure's own field does. Validate has already proved the pair
+// resolves; the only thing that can refuse it here is visibility.
+func TestRequireCorrelateOnForbiddenReferenceIsRefused(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: req_secret_owner
+    entity: Visit
+    window: {period: month}
+    requires:
+      - {entity: Visit, correlate: secret_owner, date_field: visited_on, window: {period: month}}
+    measures: [{name: n, agg: count}]
+`
+	for _, subject := range []string{"finance", "sales"} {
+		res := compileWith(t, requireAuthzSnapshot(t), spec, subject)
+		r, ok := rejectionFor(res, "secret_owner")
+		if !ok {
+			t.Fatalf("subject %q: requires correlate Visit.secret_owner must be refused; rejected=%v",
+				subject, res.Rejected)
+		}
+		if r.Reason != analytics.HiddenSensitive {
+			t.Errorf("subject %q: reason = %v, want sensitive", subject, r.Reason)
+		}
+		if !res.Failed() {
+			t.Errorf("subject %q: a refused correlate must fail the compile", subject)
+		}
+	}
+}
+
+// TestRequireWindowAnchorIsCheckedAgainstTheRequireEntity is E1's date_field arm
+// AND the host-entity property (Q2): the require's anchor resolves on the
+// require's OWN entity, so it is checked against THAT entity's allowed set. The
+// query is on Deal; the require is on Visit, whose secret_day is sensitive.
+//
+// The assertion pins the ENTITY as well as the reason: an implementation that
+// checked the query entity (Deal) would report Deal (where secret_day is not
+// declared, → HiddenUnknownField) instead of Visit/HiddenSensitive. Both refuse,
+// so only asserting the entity separates the correct host from the wrong one.
+func TestRequireWindowAnchorIsCheckedAgainstTheRequireEntity(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: req_secret_day
+    entity: Deal
+    date_field: closed_on
+    window: {period: month}
+    requires:
+      - {entity: Visit, correlate: customer, date_field: secret_day, window: {period: month}}
+    measures: [{name: n, agg: count}]
+`
+	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
+	r, ok := rejectionFor(res, "secret_day")
+	if !ok {
+		t.Fatalf("requires date_field Visit.secret_day must be refused; rejected=%v", res.Rejected)
+	}
+	if r.Entity != "Visit" {
+		t.Errorf("rejection entity = %q, want Visit (the require's own entity, not the query's %q)",
+			r.Entity, "Deal")
+	}
+	if r.Reason != analytics.HiddenSensitive {
+		t.Errorf("reason = %v, want sensitive", r.Reason)
+	}
+	if !res.Failed() {
+		t.Error("a refused require anchor must fail the compile")
+	}
+}
+
+// TestQueryWindowAnchorOnForbiddenFieldIsRefused is the q.DateField gap: the
+// query's own window anchor is read by the statement, so an anchor naming a
+// field the subject may not read must refuse the compile.
+func TestQueryWindowAnchorOnForbiddenFieldIsRefused(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: q_secret_day
+    entity: Visit
+    date_field: secret_day
+    window: {period: month}
+    measures: [{name: n, agg: count}]
+`
+	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
+	r, ok := rejectionFor(res, "secret_day")
+	if !ok {
+		t.Fatalf("query date_field Visit.secret_day must be refused; rejected=%v", res.Rejected)
+	}
+	if r.Reason != analytics.HiddenSensitive {
+		t.Errorf("reason = %v, want sensitive", r.Reason)
+	}
+	if !res.Failed() {
+		t.Error("a refused window anchor must fail the compile")
+	}
+}
+
+// TestRequiresAndAnchorOnAllowedFieldsKeepCompiling is the fail-closed guard the
+// three refusal assertions above need: an implementation that refused every
+// require (or every anchor) would satisfy all of them. It is also the
+// host-correctness discriminator — the require is on Visit and anchors on
+// Visit.visited_on, which Deal does NOT declare. A wrong implementation that
+// resolved the anchor against the query entity (Deal) would refuse it as
+// unknown, and this test would go red where the refusal tests stay green.
+func TestRequiresAndAnchorOnAllowedFieldsKeepCompiling(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: req_customer
+    entity: Deal
+    date_field: closed_on
+    window: {period: month}
+    requires:
+      - {entity: Visit, correlate: customer, date_field: visited_on, window: {period: month}}
+    measures: [{name: n, agg: count}]
+`
+	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
+	if res.Failed() {
+		t.Fatalf("an authorized require and anchor must lower; rejected=%v", res.Rejected)
+	}
+	q := res.IR.Queries[0]
+	if len(q.Requires) != 1 {
+		t.Fatalf("the require must survive compilation; got %d", len(q.Requires))
+	}
+	if q.DateField != "closed_on" {
+		t.Errorf("query anchor = %q, want closed_on", q.DateField)
+	}
+}
+
+// TestGrantListRecordsRequiresFields is E3: the grant list is the auditable
+// record of every field a query reads, so a require's correlate and its own
+// anchor must appear on it. The query consumes nothing else — no measure field,
+// no dimension, no date_field of its own — so `customer` and `visited_on` can
+// only come from the require, which makes the assertion falsifiable. There is no
+// artifact golden reading QueryIR.Fields (analytics.x6 compares sql/**,
+// analytics.json and catalog.json only), so an assertion on the IR is the
+// falsifiable criterion.
+func TestGrantListRecordsRequiresFields(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: req_customer
+    entity: Visit
+    window: {period: month}
+    requires:
+      - {entity: Visit, correlate: customer, date_field: visited_on, window: {period: month}}
+    measures: [{name: n, agg: count}]
+`
+	res := compileWith(t, requireAuthzSnapshot(t), spec, "finance")
+	if res.Failed() {
+		t.Fatalf("the require must compile for finance; rejected=%v", res.Rejected)
+	}
+	basis := map[string]string{}
+	for _, g := range res.IR.Queries[0].Fields {
+		basis[g.Field] = g.Basis
+	}
+	if _, ok := basis["customer"]; !ok {
+		t.Errorf("the require's correlate must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
+	}
+	if _, ok := basis["visited_on"]; !ok {
+		t.Errorf("the require's anchor must appear in the grant list; got %+v", res.IR.Queries[0].Fields)
+	}
+	// A field nobody consumes must still not appear: the list is a grant list
+	// for one query, not a table dump.
+	if _, ok := basis["secret_owner"]; ok {
+		t.Error("the grant list must only carry fields the query consumes")
+	}
+}
