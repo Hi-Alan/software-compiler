@@ -167,29 +167,29 @@ func TestV2ConformanceSampleGoldens(t *testing.T) {
 // since S3c).
 //
 // The ps: entries are per-capability rather than one umbrella entry. The
-// distinction is load-bearing: `ps:compose` (no carrier in tir2.PageCol)
-// still needs its own fix, and a single entry would let a batch close one
-// while the rest stayed silently unwired. R50 slice A dropped `ps:form-order`
-// and `ps:label` from this list: presentation.ProjectV2 (compile.runV2) now
-// overwrites a list column's Label and reorders a form page's Fields, so
-// those two facts reach the frontend IR. R50 slice B then dropped
-// `ps:emphasis`: ProjectV2 also overwrites a plain list column's Emphasis.
-// R50 slice C dropped `ps:blocks`: tir2.Page now carries Blocks
-// (tir2.PageBlock) and ProjectV2 writes them from the view's
-// MaterializeBlocks. Each remaining entry is measured against a PS-bearing
-// input — see reports/R11-presentation-gamma.md §1 for the per-capability
-// evidence.
+// distinction is load-bearing: each still-pending entry needs its own fix,
+// and a single entry would let a batch close one while the rest stayed
+// silently unwired. R50 slice A dropped `ps:form-order` and `ps:label` from
+// this list: presentation.ProjectV2 (compile.runV2) now overwrites a list
+// column's Label and reorders a form page's Fields, so those two facts reach
+// the frontend IR. R50 slice B then dropped `ps:emphasis`: ProjectV2 also
+// overwrites a plain list column's Emphasis. R50 slice C dropped `ps:blocks`:
+// tir2.Page now carries Blocks (tir2.PageBlock) and ProjectV2 writes them from
+// the view's MaterializeBlocks. R53 slice D dropped `ps:compose`:
+// tir2.PageCol now carries Format/Parts/CellExpr and ProjectV2 appends a
+// compose column with cellExpr(cs.Format, cs.Parts). Each remaining entry is
+// measured against a PS-bearing input — see reports/R11-presentation-gamma.md
+// §1 for the per-capability evidence.
 func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 	psPending := []string{
-		"ps:compose",
 		"ps:interaction", "ps:overlay",
 	}
 	// psFrontendSide is every PS capability that is a frontend-side fact: the
-	// still-pending three PLUS the four wired by R50 slices A/B/C (ps:label /
-	// ps:form-order / ps:emphasis / ps:blocks). Used only for the backend
-	// must-not-contain assertion, which stays at full strength — a fact that
-	// is now projected into the frontend IR is still not a backend fact, so
-	// the backend must still never claim it.
+	// still-pending two PLUS the five wired by R50 slices A/B/C and R53 slice
+	// D (ps:label / ps:form-order / ps:emphasis / ps:blocks / ps:compose).
+	// Used only for the backend must-not-contain assertion, which stays at
+	// full strength — a fact that is now projected into the frontend IR is
+	// still not a backend fact, so the backend must still never claim it.
 	psFrontendSide := []string{
 		"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
 		"ps:interaction", "ps:label", "ps:overlay",

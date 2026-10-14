@@ -502,3 +502,68 @@ func TestJsStrEscapesSpecials(t *testing.T) {
 		}
 	}
 }
+
+// composeFixtureTemplates mirrors the real v2 targets' list branch
+// (templates/vue.v2/overlays/list.vue.jet:23): a column carrying a CellExpr
+// renders as a TDesign `cell:` function instead of a plain key. The shared
+// fixture is copied rather than edited so the other frontend tests keep
+// asserting the plain-column shape unchanged.
+func composeFixtureTemplates() map[string]string {
+	tpl := make(map[string]string, len(frontendFixtureTemplates))
+	for k, v := range frontendFixtureTemplates {
+		tpl[k] = v
+	}
+	tpl["list.vue.jet"] = "list {{ .Entity }} cols {{ range .Columns }}{{ .Name }}:{{ .Label }}" +
+		"{{ if .CellExpr }} cell({{ .CellExpr }}){{ end }} {{ end }}"
+	return tpl
+}
+
+// TestRenderFrontendComposeColumnCell is the ps:compose RENDER-axis gate.
+//
+// ps:compose has a second carrier below the IR: ListColumnView.CellExpr (the
+// list view model, filled from tir2.PageCol.CellExpr) and the `cell:` branch
+// the two real list templates render from it. The IR axis is gated by
+// TestV2IRGolden/conformance-presentation-x6, but without this test the render
+// axis is ungated: mutating context_frontend.go's fill (dropping CellExpr) or
+// the templates' `{{ if .CellExpr }}` branch leaves the whole repo green while
+// the composed cell silently disappears from every generated list page. R53
+// added this gate alongside the ps:blocks one (TestRenderFrontendBlocksRenderPanel)
+// for the same reason.
+//
+// It drives the same code path (a list page carrying a tir2.PageCol with a
+// CellExpr) and asserts the pre-baked expression is what the view model
+// renders — matching the real targets' `h('span', <expr>)`.
+func TestRenderFrontendComposeColumnCell(t *testing.T) {
+	manifest := strings.Replace(frontendFixtureManifest,
+		"    string: string\n", "    string: string\n    compose: string\n", 1)
+	dir := writeFixtureTarget(t, manifest, frontendFixtureRegistry, composeFixtureTemplates())
+	r := loadFrontendFixture(t, dir)
+
+	fe := fixtureFrontend()
+	fe.Pages[0].Columns = append(fe.Pages[0].Columns, tir2.PageCol{
+		Name: "identity", Label: "客户", Type: "compose",
+		Format:   "{name} · {level}",
+		Parts:    []string{"name", "level"},
+		CellExpr: "row.name + ' · ' + row.level",
+	})
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderFrontend(fe, fixtureFrontendBackend(), out); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(out.root, "frontend/src/views/CustomerList.vue"))
+	if err != nil {
+		t.Fatalf("read list output: %v", err)
+	}
+	got := string(body)
+
+	if !strings.Contains(got, "identity:客户 cell(row.name + ' · ' + row.level)") {
+		t.Fatalf("a compose column's CellExpr must render as the cell function; got:\n%s", got)
+	}
+	// The plain columns must NOT gain a cell function: the branch keys on the
+	// expression, so a regression that rendered every column through `cell:`
+	// would show up here.
+	if strings.Contains(got, "name:名称 cell(") {
+		t.Fatalf("a plain column must not render a cell function; got:\n%s", got)
+	}
+}

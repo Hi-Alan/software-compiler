@@ -68,6 +68,11 @@ language:
     # date-and-time form (RFC-0023 §11 D3).
     date: string
     datetime: string
+    # The composed list column (ps:compose) — identical to templates/vue.v2.
+    # Not a BIR scalar type: the value is the string the column's cell_expr
+    # renders. Present so the frontend coverage contract's TypeOf resolves it;
+    # v1 has no analogue (its frontend render never checks a column type).
+    compose: string
 
 # The list request's envelope vocabulary: the query keys the client sends and
 # the caps it applies. The cap list page adds the page-number key the plain

@@ -54,6 +54,15 @@ language:
     # date-and-time form (RFC-0023 §11 D3).
     date: string
     datetime: string
+    # The composed list column (ps:compose). It is NOT a BIR scalar type: a
+    # compose column renders through its own cell function (the IR's
+    # cell_expr) and its value is the string that function returns. The entry
+    # exists because the frontend coverage contract resolves every column's
+    # declared type here (render/v2 context_frontend.go's TypeOf loop) — a
+    # missing entry is a build failure, never a silent empty string. v1 has no
+    # analogue: its frontend render hands tir.Page to the template directly
+    # and never checks a column type, which is why it needed no entry.
+    compose: string
 
 # The list request's envelope vocabulary: the query key the client sends, the
 # default page size it requests, and the option-loader cap. The backend half

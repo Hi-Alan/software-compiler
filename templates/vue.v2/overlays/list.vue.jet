@@ -20,7 +20,7 @@ const columns = [
   { colKey: 'row-select', type: 'multiple', width: 50 },
 {{- end }}
 {{- range .Columns }}
-  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }} },
+  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
 {{- end }}
 {{- if .RowOps }}
   { colKey: 'ops', title: '操作', width: 160 },

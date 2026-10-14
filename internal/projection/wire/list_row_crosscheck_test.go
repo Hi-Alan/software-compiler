@@ -1,6 +1,7 @@
 package wire_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -70,4 +71,83 @@ func TestWireListRowCrossCheckStillFires(t *testing.T) {
 			t.Fatalf("a carried column must pass: %v", err)
 		}
 	})
+}
+
+// TestWireListRowComposeColumnKeys is the ps:compose half of the row contract.
+//
+// A composed column (ps:compose) has no storage field of its own; its row
+// consumption is the fields it composes from. listRowFields must therefore
+// derive its keys from Parts, not from its (synthetic) name — before R53 slice
+// D wired the DP for a compose column, the name fell into the "matches no key"
+// branch and the build failed. The positive case uses a Part (`sku`) that no
+// other column shows, so the key can only have entered RowFields through the
+// compose derivation: a fixture whose Parts are all otherwise-visible columns
+// could not tell "derive from Parts" from "the parts happened to be columns".
+func TestWireListRowComposeColumnKeys(t *testing.T) {
+	t.Run("a compose column contributes its parts, not its name", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		// `sku` is a storage field the L2 carries, but no column shows it.
+		backend.Entities[0].Fields = append(backend.Entities[0].Fields,
+			tir2.Field{Name: "sku", Column: "sku", Type: "string"})
+		dp.Entities[0].ListKeys = append(dp.Entities[0].ListKeys, "sku")
+		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
+			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"title", "sku"}})
+
+		contract, _, err := wire.Wire(dp, backend, frontend)
+		if err != nil {
+			t.Fatalf("a compose column whose Parts the row carries must build: %v", err)
+		}
+		list := listViewOf(t, contract, "/tickets")
+		if want := []string{"id", "title", "category", "sku"}; !reflect.DeepEqual(list.RowFields, want) {
+			t.Fatalf("row_fields = %v, want %v: a compose column must contribute its Parts, not its name",
+				list.RowFields, want)
+		}
+	})
+
+	t.Run("a compose part that names no storage field is refused", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		// `ghost` is not a storage field at all, so the compose derivation has
+		// nothing to add: the column must fail closed, never silently emit a
+		// row set the cell_expr would read past.
+		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
+			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"ghost"}})
+
+		_, _, err := wire.Wire(dp, backend, frontend)
+		if err == nil {
+			t.Fatal("a compose part that names no storage field must fail the build")
+		}
+		if !strings.Contains(err.Error(), `compose column "label" part "ghost"`) {
+			t.Fatalf("error = %v, want the compose-part branch to name the uncarried part", err)
+		}
+	})
+
+	t.Run("a compose part the L2 dropped is refused by key", func(t *testing.T) {
+		dp, backend, frontend := fixture()
+		// `note` is a storage field but the L2 list contract does not carry it,
+		// so the compose derivation reaches the same key-membership refusal a
+		// plain column would — the fail-closed half is not relaxed for compose.
+		backend.Entities[0].Fields = append(backend.Entities[0].Fields,
+			tir2.Field{Name: "note", Column: "note", Type: "string"})
+		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
+			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"note"}})
+
+		_, _, err := wire.Wire(dp, backend, frontend)
+		if err == nil {
+			t.Fatal("a compose part absent from the list keys must fail the build")
+		}
+		if !strings.Contains(err.Error(), `reads key "note"`) {
+			t.Fatalf("error = %v, want the key-membership refusal to name the part", err)
+		}
+	})
+}
+
+func listViewOf(t *testing.T, contract *wire.Contract, viewID string) *wire.ViewShape {
+	t.Helper()
+	for i := range contract.Views {
+		if contract.Views[i].ViewID == viewID {
+			return &contract.Views[i]
+		}
+	}
+	t.Fatalf("no wire view for %q", viewID)
+	return nil
 }

@@ -252,11 +252,16 @@ type FormTransitionView struct {
 // ListColumnView is one list-page column. Emphasis is the PS-projected
 // visual emphasis (primary|secondary|muted|status); the list template
 // renders it as TDesign's `className: 'em-<emphasis>'`. Empty = default.
+// CellExpr is the composed column's (ps:compose) pre-baked render expression
+// — the IR's cell_expr, carried through verbatim so the template renders it
+// as TDesign's `cell:` function exactly as v1's list.vue.jet does. Empty on
+// every plain column.
 type ListColumnView struct {
 	Name     string
 	Label    string
 	Type     string
 	Emphasis string
+	CellExpr string
 }
 
 // FrontBreakdownView is one breakdown region a list page mounts, with the
@@ -571,12 +576,14 @@ func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.A
 	ctx.HasSearch = p.Search != ""
 	// Type coverage: every column's declared type must be in the target's
 	// language vocabulary (the frontend's coverage contract, mirroring the
-	// backend's column check).
+	// backend's column check). A composed column's declared type is "compose"
+	// — the PS column kind, not a BIR scalar — so the vocabulary carries a
+	// `compose` entry; its value is the string the cell function renders.
 	for _, c := range p.Columns {
 		if _, err := r.Target.TypeOf(c.Type); err != nil {
 			return nil, fmt.Errorf("column %s: %w", c.Name, err)
 		}
-		ctx.Columns = append(ctx.Columns, ListColumnView{Name: c.Name, Label: c.Label, Type: c.Type, Emphasis: c.Emphasis})
+		ctx.Columns = append(ctx.Columns, ListColumnView{Name: c.Name, Label: c.Label, Type: c.Type, Emphasis: c.Emphasis, CellExpr: c.CellExpr})
 	}
 	// The list request's envelope is the target's declared pagination
 	// vocabulary (the frontend IR carries no caps of its own; the declared

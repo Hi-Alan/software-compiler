@@ -179,14 +179,11 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// a form field order) compiled through the v2 pipeline; the value in
 	// brackets is what the v2 frontend IR actually carries for that fact:
 	//
-//   ps:compose      — no compose column reaches the IR. tir2.PageCol
-//                     (internal/tir2/frontend.go) has Name/Label/Type and
-//                     no Format/Parts/CellExpr, so there is no carrier.
 //   ps:overlay      — the pre-existing registration, kept.
 //   ps:interaction  — the pre-existing registration, kept.
 //
-// The two entries removed by R50 slice A, recorded so their absence is a
-// statement rather than a silent drop:
+// The entries removed by R50 slices A/B/C and R53 slice D, recorded so their
+// absence is a statement rather than a silent drop:
 //
 //   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
 //                     from the view's ColSpec.Label by presentation.ProjectV2
@@ -208,6 +205,20 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 //                     used), so a PS field-group now reaches
 //                     frontend.ir.v2.yaml.
 //
+//   ps:compose      — DROPPED by R53 slice D. PageCol now carries
+//                     Format/Parts/CellExpr (the same three fields and yaml
+//                     tags as v1's tir.PageCol) and presentation.ProjectV2
+//                     appends a compose column with cellExpr(cs.Format,
+//                     cs.Parts) — so a PS composed column reaches
+//                     frontend.ir.v2.yaml with its format/parts/emphasis/
+//                     cell_expr. Its Parts are cross-checked against the
+//                     entity's fields (PRES-002, mirroring v1 spec.go:391-396)
+//                     and the DP derives its list-row keys from Parts
+//                     (wire.listRowFields, the same rule the L2 derivation
+//                     uses: a compose column grants its Parts, not its name);
+//                     both targets render the cell_expr as TDesign's `cell:`
+//                     function.
+//
 	// 🔴 R12-L2-WIRING re-measured all seven after the wiring landed and
 	// removed NONE, because none of them became wired. The evidence is the
 	// frontend IR itself, not an inference from the code: compiling both
@@ -221,6 +232,10 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// form order and re-measured those two against the same two inputs (x6's
 	// `name` column label and both form page orders moved; crm's PS happens to
 	// restate its BIR labels/order, so only the pending list moved there).
+	// R50 slices B/C then re-measured emphasis and blocks the same way and
+	// dropped those two, and R53 slice D did the same for compose: x6's
+	// `identity` composed column (format/parts/emphasis/cell_expr) now reaches
+	// frontend.ir.v2.yaml, which is the measurement that retires this entry.
 	//
 	// ⚠️ None of these may be dropped from this list to make a golden match.
 	// They are the only machine-readable statement that the PS projection is
@@ -241,7 +256,6 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// the no-consumer / no-PS fallback. That closure is a DP fact and stays
 	// out of this list; nothing here is discharged by it.
 	frontend.Pending = append(frontend.Pending,
-		"ps:compose",
 		"ps:interaction",
 		"ps:overlay",
 	)

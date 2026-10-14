@@ -19,6 +19,15 @@ pages:
         - name: tier
           label: 等级
           type: enum
+        - name: identity
+          label: 客户
+          type: compose
+          emphasis: primary
+          format: '{name} · {tier}'
+          parts:
+            - name
+            - tier
+          cell_expr: row.name + ' · ' + row.tier
     - kind: form
       mode: create
       entity: Customer
@@ -78,6 +87,5 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ps:compose
     - ps:interaction
     - ps:overlay

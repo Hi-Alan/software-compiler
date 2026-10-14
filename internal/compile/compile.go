@@ -324,18 +324,24 @@ func runV2(opts Options) (*Result, error) {
 		diags := append(check.Diagnostics, diagnostic.FromError(err)...)
 		return &Result{Diagnostics: diags}, err
 	}
-	// X6 (R50 slices A/B/C): project the Presentation Spec facts whose v2
-	// carriers exist — the list-column label override (ps:label), the form
-	// field order (ps:form-order), the plain list-column emphasis
-	// (ps:emphasis) and the form field-group blocks (ps:blocks). Mirrors v1's
-	// presentation.Project (runPasses, compile.go:639), which runs after
+	// X6 (R50 slices A/B/C, R53 slice D): project the Presentation Spec facts
+	// whose v2 carriers exist — the list-column label override (ps:label), the
+	// form field order (ps:form-order), the plain list-column emphasis
+	// (ps:emphasis), the form field-group blocks (ps:blocks) and the composed
+	// list column with its Format/Parts/CellExpr carrier (ps:compose). Mirrors
+	// v1's presentation.Project (runPasses, compile.go:639), which runs after
 	// Lower for the same reason: it rewrites the frontend IR the lowering just
 	// produced. Runs before wire.Wire so the L4 contract reads the projected
-	// page surface.
+	// page surface (a composed column's row keys are its Parts).
 	//
-	// The remaining PS capabilities stay pending: ps:compose has no tir2
-	// carrier yet, so ProjectV2 overlays only what it can and leaves the rest
-	// to the frontend pending list.
+	// The remaining PS capabilities stay pending: ps:overlay and
+	// ps:interaction have no v2 carrier, so ProjectV2 overlays only what it
+	// can and leaves the rest to the frontend pending list.
+	//
+	// ProjectV2 now also cross-checks a composed column's Parts against the
+	// entity's fields (PRES-002, mirroring v1 spec.go:391-396) — an unknown
+	// Part is an error and the column is skipped, never spliced half-filled
+	// into the IR.
 	//
 	// The R18 gate above only validated the PS against ITSELF. ProjectV2 now
 	// cross-checks the form field names it is about to consume against the BIR

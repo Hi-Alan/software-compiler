@@ -16,7 +16,7 @@ const pageSize = ref({{ .Pager.DefaultSize }})
 
 const columns = [
 {{- range .Columns }}
-  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }} },
+  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
 {{- end }}
   { colKey: 'ops', title: t('common.actions'), width: 160 },
 ]

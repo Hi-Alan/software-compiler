@@ -381,7 +381,10 @@ func listSource(page *tir2.Page, base string, dp *projection.EntityProjection) S
 // a column whose keys the row does not carry is an error (the construction
 // guarantee that replaces sc-mini's WIRE-003 cross-check), and composite
 // fields contribute their satellite keys exactly as the L2 derivation laid
-// them out.
+// them out. A composed column (ps:compose) carries no storage field of its
+// own; its consumption is the fields it composes from, so its Parts — not its
+// name — are the row keys it contributes, the same rule the L2 derivation
+// uses (projection.viewConsumptionSet).
 func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[string]tir2.Field) ([]string, error) {
 	known := map[string]bool{}
 	for _, k := range dp.ListKeys {
@@ -400,11 +403,49 @@ func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[
 		out = append(out, key)
 		return nil
 	}
+	// addField contributes one storage field's row keys: the field itself plus,
+	// for a composite, its money/quantity satellite — exactly the keys the L2
+	// derivation laid out for a plain column of that name.
+	addField := func(f tir2.Field) error {
+		if err := add(f.Name); err != nil {
+			return err
+		}
+		switch f.Type {
+		case "money":
+			return add(f.Name + "_currency")
+		case "quantity":
+			return add(f.Name + "_unit")
+		}
+		return nil
+	}
 
 	if err := add("id"); err != nil {
 		return nil, err
 	}
 	for _, col := range page.Columns {
+		if col.Type == "compose" {
+			// A composed column (ps:compose) has no storage field of its own:
+			// its row keys are the fields it composes from, each resolved
+			// exactly as a top-level column of that name — its storage field
+			// plus the money/quantity satellite. The L2 derivation already
+			// granted a compose column's Parts rather than its name
+			// (projection.viewConsumptionSet, the rule v1's Derive and v2's
+			// DeriveV2FromPS share), so deriving L4 from Parts keeps the row
+			// set the upper bound of what the page actually reads. This is NOT
+			// a loosening of the fail-closed check: a Part that names nothing
+			// the row carries still errors here (the branch a compose column
+			// name used to fall into reported "matches no key").
+			for _, part := range col.Parts {
+				pf, ok := fields[part]
+				if !ok {
+					return nil, fmt.Errorf("wire: page %s compose column %q part %q matches no key the entity %q list row carries", page.Path, col.Name, part, page.Entity)
+				}
+				if err := addField(pf); err != nil {
+					return nil, err
+				}
+			}
+			continue
+		}
 		f, ok := fields[col.Name]
 		if !ok {
 			// No storage field under the column name: an address-style composite
@@ -427,18 +468,8 @@ func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[
 		// A reference carries its bare id — the S3-0 §7.2 matrix is explicit
 		// that a reference returns no joined label key, so the row key set is
 		// the field's own (plus the money/quantity satellite constant).
-		if err := add(f.Name); err != nil {
+		if err := addField(f); err != nil {
 			return nil, err
-		}
-		switch f.Type {
-		case "money":
-			if err := add(f.Name + "_currency"); err != nil {
-				return nil, err
-			}
-		case "quantity":
-			if err := add(f.Name + "_unit"); err != nil {
-				return nil, err
-			}
 		}
 	}
 	return out, nil

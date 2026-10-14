@@ -21,10 +21,14 @@ import (
 //   - ps:blocks     — a form page's Blocks are written from the view's
 //     MaterializeBlocks (v1 projectForm, spec.go:470-483): one tir2.PageBlock
 //     per group/block, ID/Type/Title/Fields carried verbatim.
+//   - ps:compose    — a composed list column (view ColSpec.Kind=="compose") is
+//     appended with its Format/Parts/CellExpr carrier (v1 projectListColumns,
+//     spec.go:431-445): the same cellExpr(cs.Format, cs.Parts) pre-baked JS
+//     expression, never re-derived downstream. Its Parts are cross-checked
+//     against the entity's fields (v1 Project, spec.go:391-396, PRES-002).
 //
-// The rest of the v1 overlay is deliberately NOT ported here yet: compose
-// columns (ps:compose) need PageCol.Format/Parts/CellExpr, which tir2 still
-// does not carry. That remains on the frontend pending list.
+// The rest of the v1 overlay is not ported here: ps:overlay / ps:interaction
+// have no v2 carrier and stay on the frontend pending list.
 //
 // The v2 path already fails the build on a structurally invalid PS
 // (compile.runV2's R18 gate runs LoadFromDir + validateStructure before
@@ -47,6 +51,24 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 		return nil
 	}
 	var diags []diagnostic.Diagnostic
+	// known is the entity's declared symbol set, built from every page of that
+	// entity before any overlay runs — the same accumulation v1's Project does
+	// (spec.go:354-369) before it validates. A compose column's Parts are
+	// checked against this set, so a Part naming a field or column the entity
+	// shows on ANY page is legal, exactly as in v1.
+	known := map[string]map[string]bool{}
+	for i := range frontend.Pages {
+		p := &frontend.Pages[i]
+		if known[p.Entity] == nil {
+			known[p.Entity] = map[string]bool{}
+		}
+		for _, f := range p.Fields {
+			known[p.Entity][f.Name] = true
+		}
+		for _, c := range p.Columns {
+			known[p.Entity][c.Name] = true
+		}
+	}
 	for i := range frontend.Pages {
 		page := &frontend.Pages[i]
 		view := findView(spec, page.Entity, page.Kind)
@@ -54,7 +76,7 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 			continue
 		}
 		if page.Kind == "list" {
-			projectListColumnsV2(page, view)
+			diags = append(diags, projectListColumnsV2(page, view, known[page.Entity])...)
 		} else if page.Kind == "form" && len(EffectiveFormFields(*view)) != 0 {
 			diags = append(diags, projectFormV2(page, view)...)
 		}
@@ -63,28 +85,63 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 }
 
 // projectListColumnsV2 mirrors v1's projectListColumns (spec.go:425) for the
-// plain-column label and emphasis overrides. Compose columns are skipped:
-// their carrier (Format/Parts/CellExpr) does not exist in tir2, so appending
-// one would both fabricate a half-populated column and trip
-// wire.listRowFields (a compose column name matches no storage key). A compose
-// column's own label/emphasis ride with its carrier, so they are ps:compose's
-// batch, not this one.
+// plain-column label and emphasis overrides, and now also appends a compose
+// column with its Format/Parts/CellExpr carrier (ps:compose), exactly as v1
+// does (spec.go:431-445).
 //
-// Unlike projectFormV2 this stays `if idx, ok := byName[...]; ok` and does NOT
-// fail closed on an unknown column name. The asymmetry is deliberate: v1's
-// column check (spec.go:397) tests a column against the ENTITY's fields, but
-// page.Columns here holds only the columns THIS page shows, so a perfectly
-// legal entity field may simply not be on the page. Failing closed would turn
-// a legitimate "column not shown here" into a false error. The form-order path
-// has no such gap: EffectiveFormFields is the page's own consumed-field set,
-// so a name absent from page.Fields is genuine corruption.
-func projectListColumnsV2(page *tir2.Page, view *View) {
+// A compose column's Parts are validated against the entity's declared symbol
+// set (built by ProjectV2 from every page of the entity, mirroring v1's
+// `known`): a Part naming nothing is a PRES-002 error and the whole column is
+// SKIPPED, never appended as a half-populated column. v1's Project returns
+// before projecting at all on any error (spec.go:402-404); v2 cannot abort the
+// loop per page, so it applies the slice-A convention — fail closed with the
+// same PRES-002 and skip the offending column rather than splice a phantom one
+// into the IR. This is the v2 analogue of v1's compose Parts check
+// (spec.go:391-396): before this, a compose Part was checked by nothing on the
+// v2 path.
+//
+// Unlike projectFormV2 the plain-column half stays `if idx, ok := byName[...]`
+// and does NOT fail closed on an unknown column name. The asymmetry is
+// deliberate: v1's column check (spec.go:397) tests a column against the
+// ENTITY's fields, but page.Columns here holds only the columns THIS page
+// shows, so a perfectly legal entity field may simply not be on the page.
+// Failing closed would turn a legitimate "column not shown here" into a false
+// error. The form-order path has no such gap: EffectiveFormFields is the
+// page's own consumed-field set, so a name absent from page.Fields is genuine
+// corruption.
+func projectListColumnsV2(page *tir2.Page, view *View, entityFields map[string]bool) []diagnostic.Diagnostic {
 	byName := map[string]int{}
 	for idx, c := range page.Columns {
 		byName[c.Name] = idx
 	}
+	var diags []diagnostic.Diagnostic
 	for _, cs := range view.Columns {
 		if cs.Kind == "compose" {
+			unknown := false
+			for _, part := range cs.Parts {
+				if !entityFields[part] {
+					unknown = true
+					diags = append(diags, diagnostic.Diagnostic{
+						Code:     "PRES-002",
+						Severity: diagnostic.SeverityError,
+						Message:  fmt.Sprintf("compose column %q references unknown field %q", cs.Name, part),
+						Location: view.ID,
+						Source:   presentationViewSource(view.ID),
+					})
+				}
+			}
+			if unknown {
+				continue
+			}
+			page.Columns = append(page.Columns, tir2.PageCol{
+				Name:     cs.Name,
+				Label:    cs.Label,
+				Type:     "compose",
+				Emphasis: cs.Emphasis,
+				Format:   cs.Format,
+				Parts:    append([]string(nil), cs.Parts...),
+				CellExpr: cellExpr(cs.Format, cs.Parts),
+			})
 			continue
 		}
 		if idx, ok := byName[cs.Name]; ok {
@@ -96,6 +153,7 @@ func projectListColumnsV2(page *tir2.Page, view *View) {
 			}
 		}
 	}
+	return diags
 }
 
 // projectFormV2 mirrors v1's projectForm (spec.go:458) for the field order and

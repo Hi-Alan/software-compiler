@@ -163,6 +163,5 @@ apis:
 pending:
     - dp:l1
     - dp:l4
-    - ps:compose
     - ps:interaction
     - ps:overlay

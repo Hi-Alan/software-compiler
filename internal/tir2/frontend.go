@@ -78,15 +78,27 @@ type PageLifecycle struct {
 // PageCol is one list column. Source: CapIR ListColumns + DP L1 read keys,
 // plus the emphasis overlay: Emphasis is NOT a BIR fact, it comes from the
 // Presentation Spec (presentation.ProjectV2), not the lowering.
+//
+// Format/Parts/CellExpr are the composed-column carrier (ps:compose). They are
+// the same three fields with the same yaml tags as v1's tir.PageCol
+// (internal/tir/types.go:343-346), copied verbatim — the owner's ruling is
+// "tir2 载体照搬 v1 (含 CellExpr)", so both frontend IRs state a composed
+// column the same way and the target's render function is the pre-baked
+// expression v1 renders, never re-derived by the target.
 type PageCol struct {
 	Name  string `yaml:"name"`
 	Label string `yaml:"label,omitempty"`
-	// Type is the declared BIR type name (spelling-free).
+	// Type is the declared BIR type name (spelling-free); "compose" for a
+	// composed column (the PS column kind, not a BIR scalar type).
 	Type string `yaml:"type,omitempty"`
 	// Emphasis is the column's visual emphasis (primary|secondary|muted|
 	// status), projected from the PS view's ColSpec.Emphasis. Empty means
 	// the column keeps its default styling.
 	Emphasis string `yaml:"emphasis,omitempty"`
+	// Presentation-spec projections (X6), verbatim from v1's tir.PageCol:
+	Format   string   `yaml:"format,omitempty"`    // semantic template e.g. "{name} · {level}"
+	Parts    []string `yaml:"parts,omitempty"`     // BIR field names for a composed column
+	CellExpr string   `yaml:"cell_expr,omitempty"` // generated JS expression for composed columns
 }
 
 // PageField is one form field. Source: CapIR FormFields + input contract
