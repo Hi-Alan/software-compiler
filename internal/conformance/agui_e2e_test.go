@@ -481,6 +481,79 @@ func checkConsumerContractRules(events []aguiEvent, wantDim bool) []string {
 	return fails
 }
 
+// checkComparePairingRules is the consumer-side half of the manifest's compare
+// twin-link contract. For every manifest query marked `generated`, the emitted
+// analytics.columns event must carry `compareOf` equal to that query's
+// `compare_of`, the main query it names must itself appear in the stream, and
+// that main's columns event must carry the matching `baselineOf` (the reverse
+// link the main query has no field of its own for — compile.go:66-71).
+//
+// It reads the manifest, so it can only pass if the emitter actually READ the
+// two markers: an emitter that ignored them would emit neither key and fail
+// here, and one that guessed the reverse link from an id convention would
+// disagree with the twin's compare_of. The corpus this runs over declares
+// generated twins, so a manifest that declares none is a fixture drift and is
+// reported rather than passing vacuously.
+func checkComparePairingRules(events []aguiEvent, manifest []byte) []string {
+	var fails []string
+
+	var man struct {
+		Queries []struct {
+			ID        string `json:"id"`
+			Generated bool   `json:"generated"`
+			CompareOf string `json:"compare_of"`
+		} `json:"queries"`
+	}
+	if err := json.Unmarshal(manifest, &man); err != nil {
+		return []string{fmt.Sprintf("manifest is not JSON: %v", err)}
+	}
+
+	columns := map[string]map[string]any{}
+	for _, e := range events {
+		if e.Name != "analytics.columns" {
+			continue
+		}
+		qid, _ := e.Value["queryId"].(string)
+		columns[qid] = e.Value
+	}
+
+	twins := 0
+	for _, q := range man.Queries {
+		if !q.Generated {
+			continue
+		}
+		twins++
+		val, ok := columns[q.ID]
+		if !ok {
+			fails = append(fails, fmt.Sprintf(
+				"%s: manifest marks a generated twin but no analytics.columns event was emitted", q.ID))
+			continue
+		}
+		if got, _ := val["compareOf"].(string); got != q.CompareOf {
+			fails = append(fails, fmt.Sprintf(
+				"%s: columns event compareOf=%q, manifest compare_of=%q", q.ID, got, q.CompareOf))
+		}
+		if q.CompareOf == "" {
+			continue
+		}
+		main, ok := columns[q.CompareOf]
+		if !ok {
+			fails = append(fails, fmt.Sprintf(
+				"%s: compare_of %q names a main query with no analytics.columns event in the stream", q.ID, q.CompareOf))
+			continue
+		}
+		if got, _ := main["baselineOf"].(string); got != q.ID {
+			fails = append(fails, fmt.Sprintf(
+				"%s: main columns event baselineOf=%q, want %q (the reverse link must be derived from the twin)",
+				q.CompareOf, got, q.ID))
+		}
+	}
+	if twins == 0 {
+		fails = append(fails, "manifest declares no generated twin; the compare-pairing rule has nothing to assert (fixture drift?)")
+	}
+	return fails
+}
+
 // --- tests ----------------------------------------------------------------
 
 // The compiler output itself must carry the consumer shape, before any event
@@ -558,6 +631,12 @@ func TestAguiE2EFullStreamPassesConsumerAssertions(t *testing.T) {
 		t.Errorf("consumer contract rules reported %d failure(s):\n  %s",
 			len(fails), strings.Join(fails, "\n  "))
 	}
+	// The compare dual of the two rules above: the emitter must have READ the
+	// manifest's generated/compare_of markers and paired each twin with its main.
+	if fails := checkComparePairingRules(events, manifest); len(fails) > 0 {
+		t.Errorf("compare pairing rules reported %d failure(s):\n  %s",
+			len(fails), strings.Join(fails, "\n  "))
+	}
 }
 
 // Scalar stream: customer_stats filtered to one query is the shape the stub's
@@ -577,6 +656,20 @@ func TestAguiE2EScalarStreamPassesConsumerAssertions(t *testing.T) {
 	if fails := checkConsumerContractRules(events, false); len(fails) > 0 {
 		t.Errorf("consumer contract rules reported %d failure(s):\n  %s",
 			len(fails), strings.Join(fails, "\n  "))
+	}
+	// F5: customer_stats has no compare twin, so no columns event in this
+	// stream may carry a compare annotation. The emitter derives the reverse
+	// `baselineOf` from a twin's compare_of; an emitter that instead assumed a
+	// sibling id existed would fabricate a baseline here.
+	for _, e := range events {
+		if e.Name != "analytics.columns" {
+			continue
+		}
+		for _, k := range []string{"baselineOf", "compareOf", "generated"} {
+			if v, ok := e.Value[k]; ok {
+				t.Errorf("%s: columns event carries %s=%v in a stream with no compare twin", e.Value["queryId"], k, v)
+			}
+		}
 	}
 }
 
@@ -614,6 +707,65 @@ func TestAguiE2EGateGoesRedOnMissingBound(t *testing.T) {
 		t.Fatalf("dropping `bound` did NOT trigger the from.bound rule — the gate would be vacuous; got: %q", joined)
 	}
 	t.Logf("mutation caught: %s", fails[0])
+}
+
+// Resident self-proof #3: the compare-pairing rule (checkComparePairingRules)
+// must go red when the emitted stream loses or corrupts a compareOf
+// annotation. The manifest is left intact — only the consumer's OUTPUT is
+// tampered with — so this is a pure test of the checker's discriminating power
+// over the stream, the analogue of the role and bound self-proofs above.
+func TestAguiE2EGateGoesRedOnCompareOfMutation(t *testing.T) {
+	manifest, _ := aguiE2ECompileManifest(t)
+	results := aguiE2EReadFixture(t, aguiE2EResultsFixture)
+	events := parseEvents(t, runAguiEmit(t, manifest, results, ""))
+
+	twin, cols := firstTwinColumnsEvent(t, manifest, events)
+	if twin == "" {
+		t.Fatal("no generated twin found in the manifest; the fixture this gate assumes is gone")
+	}
+
+	// (a) the annotation is deleted.
+	delete(cols, "compareOf")
+	if fails := checkComparePairingRules(events, manifest); len(fails) == 0 {
+		t.Fatalf("deleting compareOf from %s did NOT turn the pairing rule red — the gate would be vacuous", twin)
+	}
+
+	// (b) the annotation is corrupted: the rule must catch it AND name it.
+	cols["compareOf"] = "GARBAGE"
+	fails := checkComparePairingRules(events, manifest)
+	if len(fails) == 0 {
+		t.Fatalf("corrupting compareOf on %s did NOT turn the pairing rule red", twin)
+	}
+	if !strings.Contains(strings.Join(fails, "\n"), "GARBAGE") {
+		t.Errorf("rule went red but did not name the bad value:\n  %s", strings.Join(fails, "\n  "))
+	}
+	t.Logf("mutation caught: %s", fails[0])
+}
+
+// firstTwinColumnsEvent returns the id and columns-event value of the first
+// generated twin the manifest declares.
+func firstTwinColumnsEvent(t *testing.T, manifest []byte, events []aguiEvent) (string, map[string]any) {
+	t.Helper()
+	var man struct {
+		Queries []struct {
+			ID        string `json:"id"`
+			Generated bool   `json:"generated"`
+		} `json:"queries"`
+	}
+	if err := json.Unmarshal(manifest, &man); err != nil {
+		t.Fatalf("manifest: %v", err)
+	}
+	for _, q := range man.Queries {
+		if !q.Generated {
+			continue
+		}
+		for _, e := range events {
+			if e.Name == "analytics.columns" && e.Value["queryId"] == q.ID {
+				return q.ID, e.Value
+			}
+		}
+	}
+	return "", nil
 }
 
 // The results fixture must be about THIS manifest: same query ids, every cell a

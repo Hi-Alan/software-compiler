@@ -37,6 +37,14 @@ type query struct {
 	Label   string          `json:"label"`
 	Params  json.RawMessage `json:"params"`
 	Columns []column        `json:"columns"`
+	// Generated marks a compiler-derived query (a compare baseline twin) and
+	// CompareOf names the main query it was derived from. They are the
+	// consumer contract's own keys (analytics.schema.json:65-72); the emitter
+	// READS them to pair main and twin and to annotate the columns event, so a
+	// contract whose pair does not close is refused (comparePairs) rather than
+	// rendered as if it did.
+	Generated bool   `json:"generated"`
+	CompareOf string `json:"compare_of"`
 }
 
 type column struct {
@@ -70,6 +78,58 @@ func parseQueryFilter(s string) map[string]bool {
 	return out
 }
 
+// comparePairs resolves the compare-baseline pairs a contract declares into
+// both directions: twinToMain (from each twin's compare_of) and mainToTwin (the
+// reverse, which a main query has no field of its own for — this is the
+// resolution compile.go:66-71 documents, "a consumer resolves the two by the
+// twin's compare_of").
+//
+// It is fail-closed: a contract whose pair does not close is an error, not an
+// annotation with a half-truth. The rules mirror the producing end's
+// twin-link gate (internal/analytics.ValidateTwinLinks) so a manifest that
+// passed that gate is accepted here:
+//
+//  1. a generated twin with no compare_of;
+//  2. compare_of naming no query in the contract;
+//  3. compare_of naming the query itself;
+//  4. two twins naming one baseline.
+//
+// Every error names the ids it is about, so a caller reading stderr knows
+// which pair to fix.
+func comparePairs(qs []query) (twinToMain, mainToTwin map[string]string, err error) {
+	ids := make(map[string]bool, len(qs))
+	for _, q := range qs {
+		ids[q.ID] = true
+	}
+	twinToMain = make(map[string]string)
+	mainToTwin = make(map[string]string)
+	for _, q := range qs {
+		if q.Generated && q.CompareOf == "" {
+			return nil, nil, fmt.Errorf("query %q is a generated twin but declares no compare_of", q.ID)
+		}
+		if q.CompareOf != "" {
+			if q.CompareOf == q.ID {
+				return nil, nil, fmt.Errorf("query %q names itself as its compare_of", q.ID)
+			}
+			if !ids[q.CompareOf] {
+				return nil, nil, fmt.Errorf("query %q compare_of %q names no query in this contract", q.ID, q.CompareOf)
+			}
+		}
+		// Only a generated query is a twin; a non-generated one that carries a
+		// compare_of passes the checks above but is not paired, so it never
+		// gets a `generated` annotation it did not earn.
+		if !q.Generated {
+			continue
+		}
+		if other, ok := mainToTwin[q.CompareOf]; ok {
+			return nil, nil, fmt.Errorf("queries %q and %q both name baseline %q", other, q.ID, q.CompareOf)
+		}
+		twinToMain[q.ID] = q.CompareOf
+		mainToTwin[q.CompareOf] = q.ID
+	}
+	return twinToMain, mainToTwin, nil
+}
+
 func emit(contractPath, resultsPath string, only map[string]bool) error {
 	cRaw, err := os.ReadFile(contractPath)
 	if err != nil {
@@ -89,6 +149,14 @@ func emit(contractPath, resultsPath string, only map[string]bool) error {
 		return fmt.Errorf("results: %w", err)
 	}
 
+	// Resolve the compare pairs BEFORE emitting anything: a contract whose
+	// twin link does not close fails the run (exit != 0) instead of producing a
+	// stream annotated with a baseline that is not there.
+	twinToMain, mainToTwin, err := comparePairs(c.Queries)
+	if err != nil {
+		return fmt.Errorf("compare pair: %w", err)
+	}
+
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)
 
@@ -100,11 +168,23 @@ func emit(contractPath, resultsPath string, only map[string]bool) error {
 		if !ok {
 			return fmt.Errorf("results missing query %q", q.ID)
 		}
-		if err := writeEvent(enc, "analytics.columns", map[string]any{
+		columns := map[string]any{
 			"queryId": q.ID,
 			"label":   q.Label,
 			"columns": columnsPayload(q.Columns),
-		}); err != nil {
+		}
+		switch {
+		case twinToMain[q.ID] != "":
+			// A generated twin: state that it is derived and name its main.
+			columns["generated"] = true
+			columns["compareOf"] = twinToMain[q.ID]
+		case mainToTwin[q.ID] != "":
+			// A main query: the reverse link, derived from the twin's
+			// compare_of. Only present when a twin actually exists — never
+			// assumed from an id convention.
+			columns["baselineOf"] = mainToTwin[q.ID]
+		}
+		if err := writeEvent(enc, "analytics.columns", columns); err != nil {
 			return err
 		}
 		for i, row := range rows {
