@@ -92,7 +92,8 @@ func parseQueryFilter(s string) map[string]bool {
 //  1. a generated twin with no compare_of;
 //  2. compare_of naming no query in the contract;
 //  3. compare_of naming the query itself;
-//  4. two twins naming one baseline.
+//  4. two twins naming one baseline;
+//  5. a non-twin carrying a compare_of.
 //
 // Every error names the ids it is about, so a caller reading stderr knows
 // which pair to fix.
@@ -115,10 +116,14 @@ func comparePairs(qs []query) (twinToMain, mainToTwin map[string]string, err err
 				return nil, nil, fmt.Errorf("query %q compare_of %q names no query in this contract", q.ID, q.CompareOf)
 			}
 		}
-		// Only a generated query is a twin; a non-generated one that carries a
-		// compare_of passes the checks above but is not paired, so it never
-		// gets a `generated` annotation it did not earn.
+		// A compare_of belongs to a twin alone: a query that is not generated
+		// yet carries one is malformed (rule 5, the same shape the producing
+		// end's ValidateTwinLinks refuses). Fail closed instead of emitting a
+		// stream that would silently drop the marker.
 		if !q.Generated {
+			if q.CompareOf != "" {
+				return nil, nil, fmt.Errorf("query %q carries compare_of %q but is not a generated twin", q.ID, q.CompareOf)
+			}
 			continue
 		}
 		if other, ok := mainToTwin[q.CompareOf]; ok {

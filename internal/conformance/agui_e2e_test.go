@@ -176,8 +176,21 @@ func aguiE2ECompileManifest(t *testing.T) ([]byte, *analytics.CompileResult) {
 	return body, res
 }
 
-// runAguiEmit writes contract+results to temp files and runs the emitter.
+// runAguiEmit writes contract+results to temp files and runs the emitter,
+// failing the test if the command exits non-zero.
 func runAguiEmit(t *testing.T, contract, results []byte, query string) []byte {
+	t.Helper()
+	stdout, stderr, err := runAguiEmitRaw(t, contract, results, query)
+	if err != nil {
+		t.Fatalf("agui-emit: %v\nstderr: %s", err, stderr)
+	}
+	return stdout
+}
+
+// runAguiEmitRaw is runAguiEmit without the fatal-on-error: the fail-closed
+// rules are tested by asserting the emitter REFUSES a contract, so the caller
+// needs the exit status, stderr and stdout instead of a test failure.
+func runAguiEmitRaw(t *testing.T, contract, results []byte, query string) ([]byte, []byte, error) {
 	t.Helper()
 	bin, err := aguiEmitBinary()
 	if err != nil {
@@ -200,10 +213,8 @@ func runAguiEmit(t *testing.T, contract, results []byte, query string) []byte {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("agui-emit %v: %v\nstderr: %s", args, err, stderr.String())
-	}
-	return stdout.Bytes()
+	runErr := cmd.Run()
+	return stdout.Bytes(), stderr.Bytes(), runErr
 }
 
 func aguiE2EReadFixture(t *testing.T, name string) []byte {
@@ -742,6 +753,37 @@ func TestAguiE2EGateGoesRedOnCompareOfMutation(t *testing.T) {
 	t.Logf("mutation caught: %s", fails[0])
 }
 
+// Resident self-proof #4: a contract that carries a compare_of on a query that
+// is NOT a generated twin must be REFUSED by the emitter (fail closed). The
+// producing end has the same rule (internal/analytics.ValidateTwinLinks rule
+// 5); this proves the consumer honours it instead of silently emitting the
+// contract as if every compare_of belonged to a twin. It also pins that the
+// legal corpus is still accepted — a rule so broad it refused the corpus would
+// go red here rather than in production.
+func TestAguiE2EGateGoesRedOnNonTwinCompareOf(t *testing.T) {
+	manifest, _ := aguiE2ECompileManifest(t)
+	results := aguiE2EReadFixture(t, aguiE2EResultsFixture)
+
+	// Control: the unmutated contract is accepted and emits a stream.
+	if legal := runAguiEmit(t, manifest, results, ""); len(legal) == 0 {
+		t.Fatalf("the legal corpus emitted no events")
+	}
+
+	mutated, victim, target := mutateNonTwinCompareOf(t, manifest)
+	stdout, stderr, err := runAguiEmitRaw(t, mutated, results, "")
+	if err == nil {
+		t.Fatalf("emitter accepted compare_of on non-twin %q (naming %q) — rule 5 is not enforced", victim, target)
+	}
+	if len(stdout) != 0 {
+		t.Errorf("emitter refused the contract but still wrote %d bytes of events; fail-closed must emit none", len(stdout))
+	}
+	joined := string(stderr)
+	if !strings.Contains(joined, victim) || !strings.Contains(joined, target) {
+		t.Errorf("refusal did not name the offending ids %q / %q:\n  %s", victim, target, joined)
+	}
+	t.Logf("rule 5 refusal: %s", strings.TrimSpace(joined))
+}
+
 // firstTwinColumnsEvent returns the id and columns-event value of the first
 // generated twin the manifest declares.
 func firstTwinColumnsEvent(t *testing.T, manifest []byte, events []aguiEvent) (string, map[string]any) {
@@ -937,4 +979,43 @@ func mutateDropFirstParamBound(t *testing.T, manifest []byte) []byte {
 	}
 	t.Fatalf("no from param found to mutate; the shape this gate assumes is gone")
 	return nil
+}
+
+// mutateNonTwinCompareOf gives a query that is NOT a generated twin a
+// compare_of naming another query that really exists. Every structural rule
+// except "a compare_of belongs to a twin" is satisfied, so a consumer that
+// checked only those would emit the contract as if the pair were well formed.
+// It returns the mutated manifest and the two ids involved.
+func mutateNonTwinCompareOf(t *testing.T, manifest []byte) ([]byte, string, string) {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(manifest, &doc); err != nil {
+		t.Fatalf("manifest: %v", err)
+	}
+	queries, _ := doc["queries"].([]any)
+	var victim map[string]any
+	var victimID, targetID string
+	for _, q := range queries {
+		qm, _ := q.(map[string]any)
+		id, _ := qm["id"].(string)
+		if id == "" {
+			continue
+		}
+		if g, _ := qm["generated"].(bool); !g && victim == nil {
+			victim, victimID = qm, id
+			continue
+		}
+		if targetID == "" && id != victimID {
+			targetID = id
+		}
+	}
+	if victim == nil || targetID == "" {
+		t.Fatalf("manifest has no non-twin query plus a second id to mutate; the shape this gate assumes is gone")
+	}
+	victim["compare_of"] = targetID
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal mutated manifest: %v", err)
+	}
+	return out, victimID, targetID
 }
