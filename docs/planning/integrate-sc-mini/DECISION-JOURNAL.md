@@ -858,9 +858,10 @@
 
   | # | 取证 | 结论 |
   |---|---|---|
-  | 1 | `Query`/`Require`/`Measure` 结构（`types.go:104-128`）**无任何 param 字段**；`internal/analytics/` 全目录 **零** `Param`/`Placeholder`/`bind` 命中（双手段复验） | ⛔ **无运行期参数设施** |
-  | 2 | 语料实证：`filter: [{ field: status, op: one_of, values: [done] }]`（`analysis.yaml:39`）、`window: { period: month }`（`:22`/`:34`/`:48`） | 谓词取值与窗口**均为编译期字面量** |
-  | 3 | ⇒ 推论（**强**）：analytics 查询是**编译期声明**（由 `analysis.yaml` 预先声明、经 `scc` 编译），**终端用户无法拼装或参数化谓词** | 终端用户**不可控**谓词 ⇒ **不构成推断通道** |
+  | 1 | **DSL 层**：`Query`/`Require`/`Measure` 结构（`types.go:104-128`）**无任何 param 字段** | ✅ **DSL 无参数** |
+  | 1b | ⚠️ **产物层 —— lead 自纠（`PROGRESS.md §59.7`）**：`type SQLParam{Name,Kind,Layout,Bound}`（`sqlgen.go:129`）、取值参数 `:p%d`（`:504`）、窗口 `:from`/`:to`（`:30`）⇒ **编译产物有运行期参数**，由**执行器绑定**（`SQLParam.Kind` 逐字「It tells the executor how to bind」）。**但取值参数携带声明值**：`{"name":"p0","kind":"text","value":"done"}` | 🔴 lead 原判「全目录**零** `Param` 命中 ⇒ ⛔ 无运行期参数设施」**错**（`head -8` 截断造成的假阴性）⇒ 论证须改写为「**谓词取值在编译期声明、随 artifact 交付**」 |
+  | 2 | 语料实证：`filter: [{ field: status, op: one_of, values: [done] }]`（`analysis.yaml:39`）、`window: { period: month }`（`:22`/`:34`/`:48`）；产物里该 filter 渲染为 `visits.status IN (:p0)`，而 `p0` **带 `value: "done"`** | 谓词**取值**编译期声明；参数化只是**绑定机制**，非客户端通道 |
+  | 3 | ⇒ analytics 查询是**编译期声明**（由 `analysis.yaml` 预先声明、经 `scc` 编译），**终端用户无法拼装谓词** | 终端用户**不可控谓词** ⇒ 按 artifact 契约**不构成推断通道**（⚠️ **前提见判据 1**：以执行器绑定声明值为条件；绑定方在本仓之外） |
 
   ⇒ **Model O 在当前 DSL 下是自洽的**：subject 唯一能观测的是**输出**（维度 + 量测），谓词属**设计期**属性、非 subject 面。
   反过来，Model R 的额外检查会造成**能力误拒**（一条只输出 count、但谓词落在 subject 不可读字段上的合法预声明查询会被拒绝，而 subject 从未见过该字段的值）。
@@ -880,9 +881,11 @@
   ③ `analytics.ir.json` **不在** conformance 的 `produced` map（由 `cmd/scc/analytics.go:171` 写出，属 CLI 产物）⇒ 不被比对；
   ④ `presentation.x6` 的 `expect_write_rejected_fields` 是**另一概念**（写路径投影，`negativepatch.go:130`），与 analytics 无关。
 - **可证伪判据 / 🔴 重开条件**：
-  1. **重开条件（核心）**：**若 analytics DSL 引入运行期参数**（filter 取值 / 窗口边界 / limit 由请求提供，或出现 `params` 字段与占位符），
-     ⇒ 谓词即成为**终端用户可控的推断通道**（`filter: sensitive > v` 可二分提取值）⇒ **本条必须重开**，
-     届时「输出 + 谓词」的复合判据才成立。判据观测点：`types.go` 的 `Query`/`Measure`/`Filter` 是否出现参数载体。
+  1. **重开条件（核心，口径已按 §59.7 自纠修正）**：**若宿主的绑定契约允许请求提供 `filter` 取值**（即绑 `:pN` 时不使用 artifact 里的 `value` 而用客户端输入），
+     ⇒ 谓词取值即成为**终端用户可控** ⇒ 推断通道成立（`filter: sensitive > v` 可二分提取值）⇒ **本条必须重开**，届时「输出 + 谓词」的复合判据才成立。
+     ⚠️ **判据观测点已变**：**不是**「DSL 是否出现 `params` 字段」（产物**早已**有 `SQLParam`，见上方 1b），而是「**宿主/运行时如何为 `:pN` 取值的契约**」。
+     该契约**不在本仓**（`PROGRESS.md:2078` 已登记「运行时谁算 `from`/`to` 在本仓是空白」；`:pN` 属同族）。
+     ⚠️ 并注意**窗口参数的强度不同**：`from`/`to` **不带声明值**（只有 `bound`），由执行器物化 ⇒ 其值天然是运行期计算；但它们由**时钟**而非请求决定，故仍非客户端可控。
   2. **误拒是否消失**：返工后「谓词落在不可读字段上的合法查询」应当**编译通过** —— 这是 Model O 的**正向收益**，须有单测钉住。
   3. **输出面是否仍被保护**：`m.Field`/`d.Field` 的检查必须**仍能变红**（照 `T-F4` 的受控对照范式：`customer` vs `secret_owner`，唯一差别 `Sensitive: true`）。
      ⛔ 若返工把「输出字段的检查」一起删掉，则本裁决被**过执行**（那是 Model「都不检查」，不是 Model O）。

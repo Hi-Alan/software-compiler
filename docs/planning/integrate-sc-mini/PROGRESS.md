@@ -4394,4 +4394,90 @@ On: alias + "." + naming.FKName(ref.Target) + " = " +
 ⚠️ **该操作化使 §59.2 的「5 移除」变为「6 移除」**（新增 `duration.from.correlate`），而 `duration.to_field` / `from.date_field` 两处**保留** —— 即 `T-F3` 已加的 3 处中是 **2 保留 / 1 移除**。
 ⚠️ **此操作化未经 owner 单独确认**，由 lead 依 `D-25` 归纳得出。⇒ 它是 `T-F6` 的**执行口径**；若 owner 认为「进输出」应更宽（例如「凡参与查询者」）或更窄（例如「仅直接投影的列」），`T-F6` 的清单须相应调整（已登记为 `D-25` 待复核项）。
 
+### 59.7 🔴 lead 自我更正：§59.1 的「无运行期参数设施」是**截断 grep 造成的假阴性**
+
+我在 §59.1 写：「`internal/analytics/` 全目录**零** `Param`/`Placeholder`/`bind` 命中 ⇒ ⛔ 无运行期参数设施」。**这是错的**：
+
+| 我漏掉的事实 | 锚点 |
+|---|---|
+| `type SQLParam struct { Name, Kind, Layout, Bound, … }` | `internal/analytics/sqlgen.go:129` |
+| 取值参数发 `p%d` | `sqlgen.go:504` |
+| 逐字注释：「A window is emitted as `WHERE <date col> >= :from AND <date col> < :to`」 | `sqlgen.go:30` |
+| 产物携带 `params` 数组（`p0` 带 `value: "done"`；`from`/`to` 带 `bound`） | `expected/analytics.json:40/108-125` |
+
+**成因**：那条命令以 `| head -8` 结尾，输出被 `sqlgen.go` 的后续命中**截断**，我**把截断读成了「零命中」**。
+⇒ **新增纪律**：**凡以 `head`/`-m` 截断的检索，其输出不得作为否定性结论的依据**（须复核命中总数或去截断重跑）。⚠️ 且 `PROGRESS.md:2078` **早已登记**过 `SQLParam`/`:from`/`:to`，我未检索既有登记 —— 属既有纪律「没采到 ≠ 不存在」的同族违例。
+
+**对 `D-25` 的实质影响（不是措辞问题）**：
+
+| 层次 | 事实 |
+|---|---|
+| DSL | ✅ **无参数**（`Query`/`Require`/`Measure` 无 param 字段）—— 这一半我说对了 |
+| 编译产物 | ⚠️ **有运行期参数**，由**执行器（宿主应用）绑定**（`SQLParam.Kind` 逐字：「It tells the executor how to bind」） |
+| 取值参数 | ✅ **携带声明值**：`{"name":"p0","kind":"text","value":"done"}`（源自 `analysis.yaml` 的 `values: [done]`） |
+| 窗口参数 | `from`/`to` **不带值**，只有 `bound`（anchor/offset）⇒ 由执行器物化 |
+
+⇒ **`D-25` 的安全论证须从「无参数机制」改写为「谓词取值在编译期声明、随 artifact 交付」**。
+⚠️ 该论证**以执行器绑定声明值为前提**；若宿主改为绑定**请求提供的**值，推断通道即成立——而该绑定点**在本仓之外**（`PROGRESS.md:2078` 已登记「运行时谁算 `from`/`to` 在本仓是空白」，`:pN` 属同族）。
+⇒ **`D-25` 判据 1 的重开条件须改写**：判据观测点从「**DSL 是否加 params**」改为「**宿主绑定契约是否允许请求提供 filter 取值**」。
+
+---
+
+## §60 ✅ `T-F3`(`duration`) 收口 —— 🟢 独立复核通过；修正 1 处**错误注释**；登记 4 项缺口
+
+### 60.1 提交
+
+| 提交 | 内容 |
+|---|---|
+| `2c2e398` | `feat(analytics)`: `duration` lowering 五层（**18 files, +804/−12**） |
+| `a18b11e` | `docs(reports)`: `R42` 报告（277 行） |
+
+⚠️ **提交信息笔误（登记而非 amend）**：`2c2e398` 里把语料名写成 `duration_decision_days_DML`，实为 `duration_decision_days`。因禁用 `--amend`，仅在此登记（以 `git show --stat` 的文件名为准）。
+
+### 60.2 lead 独立复核（⛔ 未采信自述）
+
+| 复核项 | 我的实测 | 判定 |
+|---|---|---|
+| 计数 | `analytics.x6` **T0 117 / exit 0**（我自建二进制） | ✅ |
+| 单测 | `go test -count=1 ./...` = **ok 20 / FAIL 0** | ✅ |
+| 五扩展防回归 | presentation **77** · wire **51** · reporting **79** · service **67** · 裸跑 **50** | ✅ 逐数不变 |
+| 🔴 **我自设计的注入实验**（与它的 `INNER→LEFT` **不同点**） | `MIN(first_on)` → **`MAX(first_on)`**（仍合法、语义不同）⇒ `EXIT=1`，`CONF-001` 精确指出 `duration_decision_days.{mysql,sqlite}.sql:6`；还原 sha256 `23c55f1c…` 复原、复绿 | ✅ 证明 golden 钉住 **MIN 语义** |
+| golden 形态 | 逐字与 sc-mini 权威同构：`INNER JOIN (SELECT customer_id, MIN(visited_on) AS first_on FROM visits GROUP BY customer_id) AS dur0 ON dur0.customer_id = deals.customer_id` + 外层 `COALESCE(AVG(CAST((julianday(a)-julianday(b)) AS INTEGER)),0)`（sqlite）/ `COALESCE(AVG(DATEDIFF(a,b)),0)`（mysql） | ✅ |
+| `codes.go` | `PRES-066`/`PRES-068` `StatusReserved → StatusActive` | ✅ |
+| e2e pin | 仅 `!= 8` → `!= 9`；无 `t.Skip` / 无 `>=` / 无删断言 | ✅ |
+| 授权面冻结 | 3 处新增保留、`compile_test.go` **0 改动**；未删 `T-F4`/`T-F5` 既有检查 | ✅ |
+| `KERN-011` | `codes.go:60` Error/Active，互反对要求真实存在 | ✅ |
+
+### 60.3 🔴 修正一处**已提交文件内的错误注释**（lead 直接改；注释不影响产物）
+
+`T-F3` 自己的两处注释**互相矛盾**：
+
+| 位置 | 原话 |
+|---|---|
+| `analysis.yaml` 新语料注释 | 「a LEFT JOIN would keep those deals as a NULL span **and still average to a different number**, which is exactly what this golden catches」 |
+| `gen_results.py` 的 `SEED_DEALS` 注释 | 「**Each deal below belongs to a customer that HAS a visit, so every deal matches**」 |
+
+**lead 受控实验裁决**（🅐；复用 `gen_results.py` 自己的 schema/seed/绑定，唯一变量 = join 关键字）：
+
+| 场景 | INNER | LEFT | 判定 |
+|---|---|---|---|
+| **A) 当前 seed** | `18.3333…` | `18.3333…` | **数值相同** ⇒ `analysis.yaml` 注释**错**（它的 `R42` §8-2 是对的，注释与报告不一致） |
+| B) + 一笔无拜访客户的商机（**无维度**） | `18.3333…` | `18.3333…` | 仍相同（外层 `AVG` 跳过 LEFT 引入的 NULL span） |
+| **C) 带维度** + 同一笔无匹配商机 | **3 组** `{1,2,3}` | **4 组** `{1,2,3,4}`，多出 `c=4, d=0` | **唯一可数值分辨的形态** |
+
+⇒ 已把 `analysis.yaml` 的注释改写为事实：**判别面在「形态」不在「数值」**；本 golden 钉住的是 `INNER JOIN` **关键字本身**；并附上上述实测结论。改后复跑 === **117 不变**、五扩展逐数不变。
+
+### 60.4 四项缺口登记（⛔ 均未处置）
+
+1. **数值层判别性未达成**：`validateMeasureDuration` **不禁止 `dimensions`**（已亲读 `validate.go:490-520`）⇒ 场景 C 那种「带维度 + 某分组所有行缺相关行」的形态**可构造**；本批未做。⇒ §57 任务书「必须给出能区分该语义的判别性语料」**在数值层未满足**（`T-F3` 的校正是对的：`duration` 仅允许 `avg|median`，二者都跳过 NULL）。
+2. **`median` duration 无语料覆盖**（仅有单测 `TestDurationMedianIsLoweredThroughTheWholeQueryForm`）⇒ 与 §46.7「`per`+`filter` 有单测无语料」同族。
+3. 🔴 **值层验证靠手工脚本**：`results.json` 是 `gen_results.py` **离线**产出后提交的 fixture（`agui_e2e_test.go:71-76` 逐字「committed rather than executed at test time so the gate is deterministic and free of a python3/sqlite3 dependency」）⇒ `duration` 的数值（`55/3 = 18.3333…`）**不在任何闸门里**。⇒ 「**文本 golden 通过 ≠ 产物可执行**」同一族（既有纪律）。
+4. **`duration` + 兄弟 measure 的 fail-closed 无诊断码**（照 `T-F2` 的 `per` 先例：返回裸 `error`）⇒ 用户拿不到可断言的诊断。
+
+### 60.5 结论与下一步
+
+- `duration` 已落地并验收；`T-F` 四项现况：`link_days` ✅ · `per` ✅ · `duration` ✅ · **`compare` ⏳ 待裁**（形态未定）。
+- **下一步 = `T-F6`**（`D-25` 的授权面收窄，口径见 §59.2 + §59.6）。
+- ⚠️ 环境：`actions.x6` 仍未执行（本机 T1 容器层 137，已知问题）。
+
 ---
