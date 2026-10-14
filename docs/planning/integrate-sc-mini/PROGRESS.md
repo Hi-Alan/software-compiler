@@ -3872,6 +3872,7 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 | 3 | `date`/`datetime` 已可声明 | `internal/bir/validate.go:30-31` 逐字 `"date": true,` / `"datetime": true,`（注释：BIR 0.5 temporal types (RFC-0023)） | ✅ 成立 |
 | 4 | `temporalFieldTypes` 的时态正臂**已被单测执行** | `internal/pattern/reporting_test.go:26`（`{Name: "visited_on", Type: "datetime"}`）· `:58`（`date_field: visited_on`）· `:68`（`bucket: week`）· `:94-96`（断言保留） | ✅ 成立 |
 | 5 | 「全仓 `type: date` **真声明只有 2 处**」不成立 | 本仓 **`*.yaml`** 命中 **6 行**（`analytics.x6/input/business.ir.yaml:31`(注释)/`:52`；`patterns/registry/sequence.yaml:164/168/172/176`）——与 §46.6 的记录**一致**；本仓 **`.go`** 另有 `internal/bir/field_types_test.go:77/78/94/126/127/175/176` 等 | ⚠️ **部分成立**：校正方向对（§46.6 用「**全仓**」却只检索 `*.yaml`）；但 `R38` 举证的 `examples/{mini-crm,agent-analytics,layout-showcase}` **在本仓不存在**（本仓 `examples/` = `crm`/`led-erp`/`led-erp-full`/`lookup-demo`/`procurement`/`quote-to-cash`）⇒ 属 **sc-mini 侧**路径。已指令 `R38` 在报告内**逐路径标注仓库**（报告修订版 v2） |
+| 5′ | （`R38` 报告 v2 的补正 —— lead 采信） | **本仓真正的 BIR 字段级时态声明只有 1 处** = `conformance/extensions/analytics.x6/input/business.ir.yaml:52`（`:31` 是注释）；`patterns/registry/sequence.yaml:164/168/172/176` 是 **sequence mask token 的类型标签**（**非** BIR 实体字段）；`examples/{mini-crm,agent-analytics,layout-showcase}` 全部为 **sc-mini 侧**，本仓 `examples/` 只有 `crm`/`led-erp-full`/`led-erp`/`lookup-demo`/`procurement`/`quote-to-cash` | ✅ **采纳**（与我的实测一致，且补上「**性质**」这一层）⇒ §46.6 的「只有 2 处」错在**范围**与**性质**两处 |
 
 ### 50.2 🔴 更正 §46.6（lead 上一轮的文档）
 
