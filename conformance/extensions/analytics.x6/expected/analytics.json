@@ -589,6 +589,254 @@
         }
       ],
       "limit": 1
+    },
+    {
+      "id": "visits_vs_prev",
+      "label": "环比回访",
+      "file": "sql/visits_vs_prev.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_vs_prev.mysql.sql",
+        "sqlite": "sql/visits_vs_prev.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -1
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        }
+      ]
+    },
+    {
+      "id": "visits_vs_prev_prev",
+      "label": "环比回访",
+      "file": "sql/visits_vs_prev_prev.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_vs_prev_prev.mysql.sql",
+        "sqlite": "sql/visits_vs_prev_prev.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -2
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -1
+          }
+        }
+      ],
+      "generated": true,
+      "compare_of": "visits_vs_prev"
+    },
+    {
+      "id": "visits_year_ago",
+      "label": "同比回访",
+      "file": "sql/visits_year_ago.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_year_ago.mysql.sql",
+        "sqlite": "sql/visits_year_ago.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "visits_year_ago_prev",
+      "label": "同比回访",
+      "file": "sql/visits_year_ago_prev.sql",
+      "entity": "Visit",
+      "table": "visits",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/visits_year_ago_prev.mysql.sql",
+        "sqlite": "sql/visits_year_ago_prev.sqlite.sql"
+      },
+      "date_column": "visited_on",
+      "columns": [
+        {
+          "name": "visit_count",
+          "role": "measure",
+          "label": "visit_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -12
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "month",
+            "months": -11
+          }
+        }
+      ],
+      "generated": true,
+      "compare_of": "visits_year_ago"
+    },
+    {
+      "id": "deals_year_ago",
+      "label": "同比成交",
+      "file": "sql/deals_year_ago.sql",
+      "entity": "Deal",
+      "table": "deals",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/deals_year_ago.mysql.sql",
+        "sqlite": "sql/deals_year_ago.sqlite.sql"
+      },
+      "date_column": "closed_on",
+      "columns": [
+        {
+          "name": "deal_count",
+          "role": "measure",
+          "label": "deal_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "year"
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "year",
+            "years": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "deals_year_ago_prev",
+      "label": "同比成交",
+      "file": "sql/deals_year_ago_prev.sql",
+      "entity": "Deal",
+      "table": "deals",
+      "subject": "finance",
+      "files": {
+        "mysql": "sql/deals_year_ago_prev.mysql.sql",
+        "sqlite": "sql/deals_year_ago_prev.sqlite.sql"
+      },
+      "date_column": "closed_on",
+      "columns": [
+        {
+          "name": "deal_count",
+          "role": "measure",
+          "label": "deal_count",
+          "agg": "count"
+        }
+      ],
+      "params": [
+        {
+          "name": "from",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "year",
+            "years": -1
+          }
+        },
+        {
+          "name": "to",
+          "kind": "date",
+          "layout": "2006-01-02",
+          "bound": {
+            "anchor": "year"
+          }
+        }
+      ],
+      "generated": true,
+      "compare_of": "deals_year_ago"
     }
   ]
 }

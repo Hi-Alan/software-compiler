@@ -677,28 +677,27 @@ func TestStatementCarriesTheGeneratedFileBanner(t *testing.T) {
 // different question than the spec asked. Refusing is the only safe answer
 // until the shape is lowered.
 //
-// The per-reference average itself sat here until T-F2 lowered it; it moved to
-// TestPerReferenceAverageIsLoweredThroughTheVocabulary below. What remains is
-// the compare baseline twin, plus the per measure that CANNOT be lowered — one
-// declared beside a sibling measure. That second shape is legal (the validator
-// rules on per's dimensions and agg, not on the sibling count), and lowering
-// only the per measure would drop the sibling from a statement the manifest
-// still describes, so it must be refused rather than lowered.
+// Two shapes have LEFT this set as their lowerings landed. The per-reference
+// average sat here until T-F2 lowered it (TestPerReferenceAverageIsLowered
+// ThroughTheVocabulary below). The compare baseline twin sat here until T-F7
+// lowered it (TestCompareBaselineIsLoweredThroughTheWholeQueryForm below): the
+// twin is no longer refused — compile.Compile derives it as a sibling query and
+// the generator renders both from resolved IR — so its entry was REMOVED here
+// rather than relaxed. It is kept out of this test because a case whose
+// expectation is "refused" would be asserting the opposite of the lowered
+// behaviour; it moved to a test that pins the twin's actual bytes.
+//
+// What remains is the per measure that CANNOT be lowered — one declared beside
+// a sibling measure. That shape is legal (the validator rules on per's
+// dimensions and agg, not on the sibling count), and lowering only the per
+// measure would drop the sibling from a statement the manifest still describes,
+// so it must be refused rather than lowered.
 func TestUnloweredShapesAreRefusedNotSilentlyDropped(t *testing.T) {
 	cases := []struct {
 		name string
 		spec string
 		want string
 	}{
-		{"compare baseline", `version: "0.1"
-app: crm
-queries:
-  - id: cmp
-    entity: Visit
-    window: {period: month}
-    measures: [{name: n, agg: count}]
-    compare: {kind: previous}
-`, "compare"},
 		{"per beside another measure", `version: "0.1"
 app: crm
 queries:
@@ -815,6 +814,211 @@ func TestPerReferenceAverageIsLoweredThroughTheVocabulary(t *testing.T) {
 	if !strings.Contains(fsql, "WHERE visits.visited_on >= :from AND visits.visited_on < :to GROUP BY") {
 		t.Errorf("the measure filter must not become a WHERE term; it scopes the mean, not which groups exist:\n%s", fsql)
 	}
+}
+
+// compareSpec exercises every compare shift branch AND the "add, do not
+// overwrite" rule from D-26 ②.
+//
+// `recent` already sits on `offset: -1`, so its baseline twin must land one
+// period FURTHER back (−2). A twin that overwrote the offset with the step
+// alone would land on −1 and render the MAIN window again under the twin's
+// name — the silent wrong-answer a gate that only checked "a twin exists" would
+// pass. The two year_ago queries pin the month (−12) and year (−1) arms.
+const compareSpec = `version: "0.1"
+app: crm
+queries:
+  - id: recent
+    entity: Visit
+    date_field: visited_on
+    window: {period: month, offset: -1}
+    measures: [{name: n, agg: count}]
+    compare: {kind: previous}
+  - id: last_year_month
+    entity: Visit
+    date_field: visited_on
+    window: {period: month}
+    measures: [{name: n, agg: count}]
+    compare: {kind: year_ago}
+  - id: last_year
+    entity: Visit
+    date_field: visited_on
+    window: {period: year}
+    measures: [{name: n, agg: count}]
+    compare: {kind: year_ago}
+`
+
+// TestCompareBaselineIsLoweredThroughTheWholeQueryForm pins the compare twin.
+//
+// It REPLACED the pending-set entry that used to sit in
+// TestUnloweredShapesAreRefusedNotSilentlyDropped: before T-F7 a compare
+// declaration was refused at generation time. Now it is lowered — compile.Compile
+// emits a sibling baseline query — so the assertion is the opposite: the twin
+// exists, its window is the main window shifted, and the two manifest keys name
+// the pair.
+//
+// The shift is asserted at the IR layer (the twin's Window.Offset) because that
+// is where D-26 ② puts it — the twin carries a pre-shifted WindowIR and the
+// existing windowBounds/shiftBound facility rides it into the bound parameters.
+// The parameters are then also asserted, because THAT is the artifact a golden
+// compares: the SQL text binds :from/:to, so a twin whose window never moved
+// would be byte-identical to its main query and the golden could not tell them
+// apart. A shift visible only in the IR would be a shift no artifact proves.
+func TestCompareBaselineIsLoweredThroughTheWholeQueryForm(t *testing.T) {
+	files, man := generateFor(t, compareSpec, "finance")
+
+	doc, diags := analytics.Decode([]byte(compareSpec), "analysis.yaml")
+	if len(diags) != 0 {
+		t.Fatalf("spec did not decode: %v", diags)
+	}
+	res := analytics.Compile(doc, artifactSnapshot(t), "finance")
+	if res.Failed() {
+		t.Fatalf("compile failed: %v / %v", res.Diagnostics, res.Rejected)
+	}
+	irByID := map[string]analytics.QueryIR{}
+	for _, q := range res.IR.Queries {
+		irByID[q.ID] = q
+	}
+
+	// (main id, twin id, expected twin window offset, expected from-edge bound).
+	// The offset is the main query's own offset PLUS the branch step, which is
+	// what makes the `recent` row discriminate "add" from "overwrite":
+	// −1 + (−1) = −2, whereas an overwrite would be −1. The bound is stated
+	// separately because the two period units are not interchangeable — a month
+	// window's offset counts months, a year window's counts years — so a single
+	// scalar would silently fold a −1 year and a −1 month together.
+	for _, tc := range []struct {
+		main, twin         string
+		wantOffset         int
+		wantMonths, wantYr int
+	}{
+		{"recent", "recent_prev", -2, -2, 0},
+		{"last_year_month", "last_year_month_prev", -12, -12, 0},
+		{"last_year", "last_year_prev", -1, 0, -1},
+	} {
+		main, ok := irByID[tc.main]
+		if !ok {
+			t.Fatalf("main query %q missing from the IR", tc.main)
+		}
+		// The main query KEEPS its compare request (the IR records what the
+		// author asked for) — the twin is the materialization, not a move.
+		if main.Compare == nil {
+			t.Errorf("%s: main query lost its compare request", tc.main)
+		}
+		if main.Generated || main.CompareOf != "" {
+			t.Errorf("%s: the main query must not be marked derived (generated=%v compare_of=%q)",
+				tc.main, main.Generated, main.CompareOf)
+		}
+		if main.Window == nil {
+			t.Fatalf("%s: main query has no window", tc.main)
+		}
+
+		twin, ok := irByID[tc.twin]
+		if !ok {
+			t.Fatalf("baseline twin %q was not derived", tc.twin)
+		}
+		if twin.Compare != nil {
+			t.Errorf("%s: a baseline twin must not carry a compare of its own", tc.twin)
+		}
+		if !twin.Generated || twin.CompareOf != tc.main {
+			t.Errorf("%s: twin must be marked generated with compare_of=%q, got generated=%v compare_of=%q",
+				tc.twin, tc.main, twin.Generated, twin.CompareOf)
+		}
+		if twin.Window == nil {
+			t.Fatalf("%s: twin has no window", tc.twin)
+		}
+		if twin.Window.Offset != tc.wantOffset {
+			t.Errorf("%s: twin window offset = %d, want %d (main %d + step)",
+				tc.twin, twin.Window.Offset, tc.wantOffset, main.Window.Offset)
+		}
+		// The twin must not itself declare a compare, which is what would put a
+		// `_prev_prev` in the IR.
+		if _, recursive := irByID[tc.twin+"_prev"]; recursive {
+			t.Errorf("%s_prev exists: a twin recursed into a baseline of itself", tc.twin)
+		}
+
+		// The manifest pairs the two, and the twin's bound PARAMETER carries the
+		// shift into the artifact a golden compares.
+		mq := manifestQuery(t, man, tc.twin)
+		if !mq.Generated || mq.CompareOf != tc.main {
+			t.Errorf("%s: manifest entry must carry generated/compare_of=%q, got %v/%q",
+				tc.twin, tc.main, mq.Generated, mq.CompareOf)
+		}
+		if mm := manifestQuery(t, man, tc.main); mm.Generated || mm.CompareOf != "" {
+			t.Errorf("%s: main manifest entry must not be marked derived, got %v/%q",
+				tc.main, mm.Generated, mm.CompareOf)
+		}
+		fm, fy := fromBoundOffset(t, mq)
+		if fm != tc.wantMonths || fy != tc.wantYr {
+			t.Errorf("%s: bound from-edge = {months:%d years:%d}, want {months:%d years:%d} — "+
+				"the shift must reach the artifact, not stop at the IR",
+				tc.twin, fm, fy, tc.wantMonths, tc.wantYr)
+		}
+
+		for _, dialect := range analytics.Dialects {
+			sql := sqlFor(files, tc.twin, dialect)
+			if sql == "" {
+				t.Errorf("no %s statement was emitted for the twin %s", dialect, tc.twin)
+				continue
+			}
+			banner, _, _ := strings.Cut(sql, "\n")
+			if !strings.HasPrefix(banner, "-- id: "+tc.twin+" ") {
+				t.Errorf("%s/%s banner does not name the twin: %q", tc.twin, dialect, banner)
+			}
+		}
+	}
+
+	// E2 at the unit layer: lowering must not touch the MAIN query's bytes.
+	// Generating the same spec with every compare removed must yield the SAME
+	// statement for each main query — the twin is purely additive.
+	noCompare := strings.NewReplacer(
+		"    compare: {kind: previous}\n", "",
+		"    compare: {kind: year_ago}\n", "",
+	).Replace(compareSpec)
+	bareFiles, _ := generateFor(t, noCompare, "finance")
+	for _, id := range []string{"recent", "last_year_month", "last_year"} {
+		for _, dialect := range analytics.Dialects {
+			got := sqlFor(files, id, dialect)
+			want := sqlFor(bareFiles, id, dialect)
+			if got == "" || want == "" {
+				t.Fatalf("%s/%s: missing statement (with=%t without=%t)", id, dialect, got != "", want != "")
+			}
+			if got != want {
+				t.Errorf("%s/%s changed when compare was added; the main query must be untouched:\n--- with ---\n%s\n--- without ---\n%s",
+					id, dialect, got, want)
+			}
+		}
+	}
+}
+
+// manifestQuery finds one query's manifest entry by id.
+func manifestQuery(t *testing.T, man *analytics.SQLManifest, id string) analytics.SQLQuery {
+	t.Helper()
+	for _, q := range man.Queries {
+		if q.ID == id {
+			return q
+		}
+	}
+	t.Fatalf("no manifest entry for query %q", id)
+	return analytics.SQLQuery{}
+}
+
+// fromBoundOffset reads a query's window shift off its bound `from` parameter:
+// the opening edge's months/years offset. It is how the shift is observable in
+// analytics.json — the SQL text binds :from/:to, so the parameter is the only
+// artifact that carries the number.
+func fromBoundOffset(t *testing.T, q analytics.SQLQuery) (months, years int) {
+	t.Helper()
+	for _, p := range q.Params {
+		if p.Name != "from" {
+			continue
+		}
+		if p.Bound == nil {
+			t.Fatalf("%s: from parameter carries no bound", q.ID)
+		}
+		return p.Bound.Months, p.Bound.Years
+	}
+	t.Fatalf("%s: no from parameter", q.ID)
+	return 0, 0
 }
 
 // linkSpec is a require carrying a row-relative day-span link: Deal (the query

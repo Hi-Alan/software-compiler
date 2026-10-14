@@ -905,6 +905,44 @@
 
 ---
 
+### D-26｜`compare`（`T-F7`）的两处形态落点：回指键只用**契约已有的** `compare_of`；基线平移落在孪生的 `WindowIR.Offset`
+
+- **日期 / 出处**：2026-10-14 01:0x · 本会话（owner 回复「依照你的建议，继续推进」）
+- **背景**：`T-F` 第 4 项 `compare` 此前**形态未定**（`PROGRESS.md §60.5` 标 ⏳ 待裁）。sc-mini 在主查询挂 `CompareLink{Kind, BaselineID}`，而本仓 `SQLQuery` 与 `cmd/agui-emit/analytics.schema.json` 均**无对应键**；平移落法亦有两条互斥路。lead 给出对照表后由 owner 裁决。
+
+**摆在桌上的候选**（提问原文，逐字）
+
+> **【compare 键】`compare` 的缺口④「主查询回指孪生」如何定形态？**
+> 1. **本仓有意超集：发 `compare_link`** — 在 `SQLQuery`/schema 加 `compare_link`（含 `baseline_id`），与 `files`/`subject`/`entity` 同族的本仓超集键。孪生可被主查询回指，信息最全；代价是 `agui-emit` schema 需扩键（当前 `additionalProperties:false`）。
+> 2. **裁掉：只发孪生查询** — 只发孪生（带 `generated`/`compare_of`），主查询不回落点，消费者按 `compare_of` 反查。零 schema 扩张；代价是丢失 sc-mini 的双向可追溯。
+
+> **【平移落点】`compare` 的基线平移落在哪一层？**
+> 1. **`sqlgen` 装参前各调一次 `shiftBound`** — 照 sc-mini `applyCompareShift` 的字段级改法：在 `windowPredicates` 装 `SQLParam` 前，对 `from`/`to` 各调 `shiftBound(period, offset)`。落点集中，不改 IR。
+> 2. **给孪生一份 `Offset` 平移后的 `WindowIR`** — 复用 `windowBounds:92-95` 已对 `w.Offset` 调 `shiftBound` 的既有设施：`previous` ⇒ `Offset-=1`；`year_ago`+`month` ⇒ `Offset-=12`；`year_ago`+`year` ⇒ `Offset-=1`。无需新函数。
+
+- **owner 裁决**：**两问均取「2」** —— 即 **① 只发孪生（`generated` + `compare_of`），⛔ 不扩 schema；② 平移落在孪生的 `WindowIR.Offset`**。
+- **裁决理由（owner 原话）**：依照 lead 的建议（未另陈述）。
+- **lead 建议的取证依据（🅒 亲读，`HEAD=443c493`，派发前逐条实测）**：
+
+  | # | 事实 | 锚点 | 对选项 2 的支持 |
+  |---|---|---|---|
+  | 1 | 契约**已经**声明了这两个键（不是新增）：`generated`（逐字「已观测于 compare 兄弟查询」）与 `compare_of`（「该查询派生自哪条基础查询（compare 家族）」） | `cmd/agui-emit/analytics.schema.json:64-72` | ⇒ ① 选 2 是**落实契约已有键**，非裁掉能力 ⇒ 零 `additionalProperties:false` 扩张 |
+  | 2 | 孪生 id **已被预留**：`twin := q.ID + "_prev"`，冲突时报 `PRES-033` | `internal/analytics/validate.go:680-686` | 孪生是**既有设计的一部分**，`compare` 缺的只是 lowering |
+  | 3 | `compare` 当前在**装参前被拒绝**（`TestUnloweredShapesAreRefusedNotSilentlyDropped` 的 `"compare baseline"` 用例，`:693-701`） | `internal/analytics/sqlgen_test.go:687-711` | ⇒ `T-F7` 须**移出**该用例（⛔ 不删除），并新建「已 lowered」测试 |
+  | 4 | 平移设施**已在位**且**两侧同移**（注释逐字「a non-zero offset shifts From and To ALIKE. Shifting only From would widen the window … which is the head error an offset can produce」） | `internal/analytics/window.go:59-61`、`:92-95` | ⇒ ② 选 2 复用既有语义，**零新函数**；选 1 会在 `sqlgen` 内**另起一份**平移逻辑（同一语义两处实现 = drift 面） |
+  | 5 | `shiftBound` 方向：`day +offset` / `week +7*offset` / `month Months+=offset` / `year Years+=offset` ⇒ **负 offset = 向过去** | `internal/analytics/window.go:103-115` | `previous` ⇒ `Offset-=1`；`year_ago`+`month` ⇒ `Offset-=12`；`year_ago`+`year` ⇒ `Offset-=1` |
+  | 6 | `validateCompare` 已把 `year_ago` 限定为 `month`/`year`（`PRES-046`） | `internal/analytics/validate.go:671-679` | ⇒ 平移的三分支**恰好覆盖**全部合法组合，无第四支 |
+
+- **可证伪判据 / 🔴 重开条件**：
+  1. **契约一致性**：孪生查询在 `analytics.json` 里必须同时带 `generated: true` 与 `compare_of: <主查询 id>`；主查询**不带** `compare_link`（若实现里出现该键 ⇒ 本裁决被过执行）。
+  2. **平移的可读性（①选 2 的唯一价值）**：孪生的 `window.offset` 必须**显式**等于「主查询 `offset` + 平移步长」之和（⛔ 不得只在 `params` 里体现而 `window` 与主查询逐字相同——那正是备选 1 的形态）。
+  3. 🔴 **重开条件：若「契约声明的键」与「本仓实际产物」之间被证伪** —— 即若实测发现 `cmd/agui-emit` 的消费者**只认** sc-mini 的 `compare_link` 形态（或宿主已依赖 `baseline_id`），则第 ① 问须重开。
+  4. 🔴 **重开条件：若同一查询自身已有非零 `offset`** 时「相加」与「覆盖」产生**可观测差异**（例如宿主把 `offset` 解释为绝对而非相对），则第 ② 问须重开。
+- **落地**：`T-F7`（批次 `r45-tf7-compare`，本会话派发）。验收须含**语义突变**（⛔ 只做「删臂」不足以证明闸门在管语义）。
+- **复盘结论**：（待填）
+
+---
+
 ## §3 复盘时的一致性口径（引用数字前必读）
 
 | 口径 | 命令 | 注意事项 |

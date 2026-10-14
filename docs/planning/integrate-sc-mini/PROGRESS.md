@@ -4651,3 +4651,121 @@ compaction 前 lead 的定性是「`T-F6` 反转了本仓一条逐字记载的�
 
 ---
 
+## §64 ⏳ 第 45 轮（`R45`）派发记录 —— owner「依照你的建议，继续推进」⇒ 三批并行
+
+**开工锚点**：`HEAD = 443c493`。工作区在途：`internal/conformance/targetlayer.go`（`M`，**兄弟会话写入，本批三批均不得触碰**）。
+
+### 64.1 本轮依据（owner 批复的三条 lead 建议）
+
+| # | 建议 | owner 批复 | 落地 |
+|---|---|---|---|
+| 1 | `compare` 两问均取「B」：① 只发孪生（`generated`+`compare_of`，零 schema 扩张）② 平移落孪生的 `WindowIR.Offset` | ✅「依照你的建议继续推进」 | **`D-26`**（已入 `DECISION-JOURNAL.md`）⇒ 批 `r45-tf7-compare` = `T-F7` |
+| 2 | `S3d` 头号存疑项**必须先处置**：`internal/presentation`/`internal/projection` 对 v1 `internal/tir` 的依赖是否 v1 专属 | ✅（隐含） | 批 `r45-tir-dep`（**只读**） |
+| 3 | 未闭合项 `§60.4-3`「值层验证靠手工脚本」 | ✅（隐含） | 批 `r45-value-gate` |
+
+⚠️ **`§60.4-4`（`duration` + 兄弟 measure 的 fail-closed 无诊断码）本轮仍不派** —— 其域（`internal/analytics` + `internal/diagnostic`）与 `T-F7` **重叠**，本轮为保「三批禁改域构成严格划分」而让位。
+
+### 64.2 三批任务书摘要与域划分（必须构成**划分**：⛔ 无交集、⛔ 无无人认领空档）
+
+| 批 | 目标 | 唯一可改域 | ⛔ 禁改 |
+|---|---|---|---|
+| `r45-tir-dep`（只读） | 判定 `internal/tir` 的**类型二分**（v1 专属 / v2 共享）与 `presentation` 调用链归属；给 v1 可删面精确清单与最小搬迁方案 | 新建 `reports/R45-tir-scope.md` | 一切其它文件 |
+| `r45-tf7-compare`（实现） | `compare` 落地 lowering（`D-26` 形态）+ 语料 + 单测 | `internal/analytics/**`、`cmd/scc/**`、`conformance/extensions/analytics.x6/**`、新建 `reports/R45-tf7-compare.md` | `internal/conformance/**`、`cmd/agui-emit/**`、`templates/**`、`schemas/**`、其它扩展、既有报告正文 |
+| `r45-value-gate`（实现） | `§60.4-3`：值层从**手工**变**自动闸门**（须对「SQL 语义被改」变红） | `internal/conformance/**`（**排除** `targetlayer.go`）、`scripts/**`、新建 `reports/R45-value-gate.md` | `internal/analytics/**`、`cmd/**`、`conformance/extensions/**`（**B 批并发域**）、既有报告正文 |
+
+### 64.3 lead 派发前自核的既有事实（🅒 亲读，`HEAD=443c493`；agent 仍须自行复核）
+
+- `internal/tir/` **只有 `types.go` 一个文件**，但其中含 `Page:320`/`PageCol:337`/`PageBlock:350`/`PageField:358`/`API:390`/`Menu:312`/`FrontendIR:16` ⇒ **「tir=v1 后端 IR」的定性可疑**（dossier 的 D3 结论须重验）。
+- `internal/presentation/spec.go:341` = `func Project(frontend *tir.FrontendIR, spec *Spec)`；唯一生产调用点 `internal/compile/compile.go:639`。
+- `internal/projection/**` 中 `grep 'tir\.'` **零命中** ⇒ `R44-s3d-gate-dossier.md:137`「`internal/projection/psdriven.go` 引 `internal/tir`」**至少前半句须证伪或证实**。
+- `internal/analytics/types.go:219-222` `Compare{Kind}` · `compile.go:205-208` `CompareIR{Kind}` · `compile.go:382-384` 装配 · `validate.go:633-688` 校验（含 `:680-686` 预留孪生 id `q.ID+"_prev"`）· `window.go:92-95`+`:103-115` 平移设施 · `sqlgen_test.go:687-711` 当前**拒绝** compare · `cmd/agui-emit/analytics.schema.json:64-72` **已有** `generated`/`compare_of`。
+- `go.mod` **无 sqlite 驱动**（仅 jet/cel-go/genproto/yaml）⇒ 值层闸门的实现路径受限；`/usr/bin/sqlite3` **存在**。
+
+### 64.4 三批共同的停止条件（防无效循环）
+
+- 只读批 ≤ 35 工具调用、实现批 ≤ 50；接近上限时**先落报告**（含已确证 + 未完成清单）再结束。
+- 凡「必须跨出唯一可改域」⇒ **停下**，只交「取证 + 最小方案 + 影响面」。
+- 检索一律 Grep 工具 / `/usr/bin/grep`（⛔ 裸 `grep` 是 toybox shim，假阴性）；⛔ 截断输出不得作否定性结论依据；否定性结论须两种独立手段 + 报命中总数。
+- ⛔ 不 `git add`/`git commit`/`--amend`；⛔ 不得删除或放宽既有断言；⛔ 不得改 golden 迁就产物。
+
+---
+
+## §65 ✅ 第 45–46 轮收口（`R45` 三批 + `R46` 收口批）
+
+**开工锚点** `HEAD = 443c493` → **收工**同。本批**四批**（三批并行 + 一批串行收口）。
+
+### 65.1 四批结果与 lead 独立复核（⛔ 未采信 agent 自述）
+
+| 批 | agent 自述 | 我的独立复核 |
+|---|---|---|
+| `r45-tir-dep`（只读） | **头号风险销项**：`internal/projection` 不依赖 v1 `tir`（`R44:137` 该半句为错）；`internal/tir` **整体可删**（33 类型全属 v1、28 importer 无一属 v2） | ✅ **成立**，且我做出一处**更精确的补正**（见 65.2-3）。A 批数字逐条复核一致：`tir/types.go` **397** 行 · `render/pipeline` **22** 文件/**3545** 行 · `pass/lower.go` **769** 行 · `internal/pass/` 26 文件 |
+| `r45-tf7-compare`（实现） | `analytics.x6` **121 → 133**；孪生在 **compile 层**派生；E1 平移突变变红 | ✅ 计数我自算 **133**；其余 `77/51/79/67/50` 逐数不变，`EXIT=0`；D-26 两条的产物级实证见 65.3 |
+| `r45-value-gate`（实现） | 新增 `value_gate_test.go`；方案 (a)（`sqlite3` CLI）；E1/E2/E2b/E3 达成 | ✅ 三测试全 PASS；我另做两项自设计实验（65.2-1/-2） |
+| `r46-agui-corpus`（收口） | 修跨批缺口 ⇒ `internal/conformance` 全绿；既有 11 条 fixture 值**逐字节未变** | ✅ 我实测 `PASS ./internal/conformance` + `PASS ./internal/analytics`；`agui_e2e_test.go` diff 仅计数 `11 → 17` + **就地留痕注释**（其余断言一字未动）；`results.json` `+30 -0`、`events_all.ndjson` `+18 -0`（**纯新增**） |
+
+### 65.2 lead 自设计的两项实验（⛔ **未复用**任何 agent 的口径）
+
+**1. 平移突变 × 双闸门对照（本批最有价值的一条新事实）** —— 突变 `expected/analytics.json` 的孪生 `months: -2 → -3`（**合法语义变更**，平移量错一位）：
+| 闸门 | 结果 |
+|---|---|
+| 值层闸门 `go test -run TestValueGate ./internal/conformance` | **`ok`（绿，未捕获）** |
+| 文本 golden `scc conformance --extension analytics.x6 --level all` | **`CONF-001 … first difference at analytics.json:660`（红）** |
+
+⇒ 还原后 sha256 `3f18f12920cfd4a877e10f5040cdabb796dbb6f13b3e72a1ea4139fbca450eba` **复原**、`analytics.x6` 复绿 **133**。
+⇒ 🔴 **结论：基线平移的判别面只有 `analytics.json` 的文本 golden 一条轴**。原因在闸门源码里逐字可见：`value_gate_test.go:82-84` 的 `valueGateWindow*`「mirror `gen_results.py`'s WINDOW dict … binds these two dates to `:from`/`:to` **for every query regardless of the manifest's `bound` anchor**」⇒ 值层**有意**用固定窗口，故不承载 `bound`。**这是「闸门绿了 ≠ 在管这件事」的同族新实例**（§2 第 10 条）。
+
+**2. 新增语料是否真进值层覆盖面** —— 突变 `visits_vs_prev_prev.sqlite.sql` 的 `COUNT(*)` → `COUNT(*) * 2`：
+- 值层闸门 ⇒ **FAIL** 且逐字点名：`visits_vs_prev_prev: row 0 differs / executed: visit_count=10; fixture: visit_count=5`；
+- 还原 sha256 `effb4fff7f23568297ff0ee3ca495318c6c6428512f5227f67f5e71319b4264d` **复原**、复绿。
+⇒ 新增 6 条语料（3 主 + 3 孪生）**确实在值层覆盖面内**（⛔ 非仅文本比对）。
+
+**3. 对 `r45-tir-dep` 的一处补正（我亲验）**：A 批称「`internal/projection` 不依赖 v1 `tir`」✅ 对；但 `internal/projection` 的 import 列表里**确实出现 `internal/presentation`** —— 我逐文件核出**那是它的三个 `_test.go`**（`entities_test.go:8` / `projection_test.go:7` / `includes_test.go:7`），**生产代码零引用**；且测试只用 `Spec/View/ColSpec` 等 **tir 无关**类型。⇒ 精确表述应为：**`internal/projection` 生产代码不依赖 `internal/presentation`；其测试依赖该包中 tir 无关的类型**。⇒ 删 `Project` 家族后不阻断 S3c 链。
+
+### 65.3 D-26 两条的**产物级**实证（🅒 亲读 committed golden，⛔ 非转述）
+
+| 查询 | `generated` / `compare_of` | `from` bound | `to` bound |
+|---|---|---|---|
+| `visits_vs_prev`（主，自带 `offset:-1`） | 无 / 无 | `month, months:-1` | `month` |
+| `visits_vs_prev_prev`（孪生） | **`true` / `visits_vs_prev`** | `month, months:-2` | `month, months:-1` |
+| `visits_year_ago`（主） | 无 / 无 | `month` | `month, months:1` |
+| `visits_year_ago_prev`（孪生） | **`true` / `visits_year_ago`** | `month, **months:-12**` | `month, months:-11` |
+| `deals_year_ago`（主） | 无 / 无 | `year` | `year, years:1` |
+| `deals_year_ago_prev`（孪生） | **`true` / `deals_year_ago`** | `year, **years:-1**` | `year` |
+
+⇒ **`D-26 ①` 成立**：孪生带 `generated`+`compare_of`，**主查询零回指键**（⛔ 无 `compare_link`）。
+⇒ **`D-26 ②` 成立**：平移落在孪生 `window.offset`，且 `visits_vs_prev` 主查询**自带 `-1`** 时孪生为 **`-2`** ⇒ **「相加非覆盖」被 committed golden 钉住**；三分支（`previous -1` / `year_ago+month -12` / `year_ago+year -1`）**全部**有语料。
+⇒ 孪生 `.sql` 与主 `.sql` 的**查询体逐字相同**（仅文件头注释 `-- id: <twin>  (generated — do not edit)` 不同）⇒ 平移**不在 SQL 文本里**，只在 `analytics.json` 的 bound（见 65.2-1 的后果）。
+
+### 65.4 🔴 跨批集成缺口（**由我的域划分造成**，已由 `r46` 收口）
+
+我把 `internal/conformance/**` 划给 `r45-value-gate`、同时把 `conformance/extensions/analytics.x6/**` 划给 `r45-tf7-compare`，**未预见语料扩容会拖拽 e2e 链**。实测后果（6 条测试红，我亲自跑出原文）：
+```
+agui_e2e_test.go:508  corpus compiled 17 queries, want 11
+agui_e2e_test.go:634  results fixture has 11 queries, manifest has 17
+agui-emit: results missing query "visits_vs_prev"
+value_gate_test.go:391  committed manifest has 17 queries but the results fixture has 11 entries
+```
+⇒ 语料扩容**必然**拖拽 `internal/conformance/testdata/agui-e2e/{results.json, events_all.ndjson}` + `agui_e2e_test.go` 的计数断言。**教训已写入 `MEMORY.md §4`**：派发语料批时必须把这三处**并入同一批的域**，或显式声明后续收口批。
+
+### 65.5 残留缺口登记（⛔ 不得视作已解决）
+
+| # | 缺口 | 状态 |
+|---|---|---|
+| 1 | `§60.4-4` `duration` + 兄弟 measure 的 fail-closed **无诊断码** | **本轮仍未派**（域与 `T-F7` 重叠，为保划分而让位） |
+| 2 | 🔴 **基线平移只有文本 golden 一条判别轴**（值层按固定窗口绑定） | 🆕 **本轮新登记**；最小修法见 65.6 |
+| 3 | `compare` 的 `previous` **day/week 分支**无语料无单测（B 自报） | 🆕 |
+| 4 | 值层闸门只覆盖 **sqlite** 方言，`mysql` 未执行（C 自报） | 🆕 |
+| 5 | `sqlite3` 缺失环境 ⇒ 值层 **skip**（Reason 可见，⛔ 非静默绿） | 🆕 待 owner 裁「skip vs fail」 |
+| 6 | `§60.4-3` **部分闭合**：值层已进自动闸门，但覆盖面见 #2/#4 | 口径须精确 |
+| 7 | `D-26` 重开条件 3：`cmd/agui-emit` 消费者**未实机验证**「只认 `compare_of`」 | 🅒 仅由 schema 文本支持 |
+| 8 | `S3d`：`R45-tir-scope` 只销了**类型依赖**面；X6 前端投影的 v2 `ps:*` 七条 pending 是否**阻断**切换属 owner 裁决域 | 未裁 |
+
+### 65.6 下一步（候选，按价值序）
+
+1. **`§60.4-4`**（唯一剩余未被域冲突挡住的 T-F 缺口）：给 `duration`+兄弟 measure 的 fail-closed 加**可断言诊断码**（照 `T-F2` `per` 先例）。
+2. **#2 的最小修法**：让值层闸门**按每条查询自己的 `bound` 绑定** `:from`/`:to`（而非全局固定窗口）⇒ 平移错位会在值层变红。⚠️ 前提：seed 数据须使「平移前/后窗口」的计数**可分辨**（否则仍不判别）——须先做受控实验判定。
+3. **`S3d` 切换本体**：`R45-tir-scope` 已给 D1–D4 可删面与 A→B→C 域划分素材；剩余为 #8 的 owner 裁决。
+4. **`R44-1` 的「42 处违例中 ≈26 条仍需修」逐条打标**（仍是算术推论）。
+
+---
+

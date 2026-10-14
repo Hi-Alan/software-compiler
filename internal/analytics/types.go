@@ -58,6 +58,14 @@ const (
 // CompareKinds is the closed set of compare.kind values.
 var CompareKinds = []string{ComparePrevious, CompareYearAgo}
 
+// TwinIDSuffix is appended to a query's id to name the baseline twin a compare
+// request is lowered into. It is a shared constant rather than a literal so the
+// compiler that DERIVES the twin (compareTwin) and the validator that reserves
+// its id (validateCompare) can never disagree on the name — a drift there would
+// let a declared query collide with a derived one, which is the PRES-033 defect
+// the reservation exists to prevent.
+const TwinIDSuffix = "_prev"
+
 // RequireWindowInherit reuses the query window on the require entity's date
 // column. It is the only accepted value: a require declares either this or an
 // independent Window, and the two combined are ambiguous about which edge the

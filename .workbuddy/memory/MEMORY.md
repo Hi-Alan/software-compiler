@@ -22,9 +22,10 @@
 10. **「闸门绿了」≠ 在管这件事**：给结论前读比较函数源码，确认「它断言的属性 = 我推理的属性」。给闭集加成员必须全仓搜「越界探针」使用点（Go 测试/manifest/examples/schemas/docs），且问既有门控是否覆盖新成员。
 11. **结论强度不得超过证据强度**：绝对量化词（都/必然/所有）是自检信号；静态阅读只支持「可能/倾向」；agent 报「复现不出」是在守纪律，不是拆台。
 12. **验行号要同时验版本**：核对文档里的 `文件:行号` 必须用 `git show HEAD:<file> | grep -n`，⛔ 不直接读工作区——**同 worktree 内有 agent 在途改该文件时，工作区行号会整体偏移**（实测 `sqlgen.go` 偏移 −2：文档记的 `link_days` 拒绝区 `:334-340` 在工作区已变成 `compare` 拒绝）。写文档时行号须**明示版本锚点**（HEAD / 某提交 / 工作区）。
-13. **二手文档的「前置条件」有保质期**：转述的报告里「本仓无 X」「需先裁 Y」类表述，派发前必须落回仓库事实复核并附**复核提交**。实测 2 条前置已失效（`PRES-066/068`「Reserved 转正」不是输入门而是强制输出，`internal/diagnostic/analysis_codes_test.go:154` 强制；`compare` 的「平移落法未定」前提已由 `r26-shape` 落地，`internal/analytics/window.go:33/62/103`）。**报告当时的正确描述 ≠ 今天仍正确。**
+13. **二手文档的「前置条件」有保质期**：转述的报告里「本仓无 X」「需先裁 Y」类表述，派发前必须落回仓库事实复核并附**复核提交**。实测 3 条前置已失效（`PRES-066/068`「Reserved 转正」不是输入门而是强制输出，`internal/diagnostic/analysis_codes_test.go:154` 强制；`compare` 的「平移落法未定」前提已由 `r26-shape` 落地，`internal/analytics/window.go:33/62/103`；**`S3d-prebatch.md §6.2-1` 的「4 项有效 v2 回归」全部已闭合** —— `SR-01`/`SR-02`←`1edcf9c`、`RB-02`←`b18c741`、`RC-02`←`92fce5c`，而该报告逐字称 `list.php.jet`「零 filter、零 sort」，HEAD 实测 65 行含 `:29` filter `:45` sort）。**报告当时的正确描述 ≠ 今天仍正确。**
 14. **`grep -l` 的「文件级命中」≠「被消费」**：判某 artifact 是否被消费，必须看**命中的性质**（代码 / 注释 / 报错消息字符串），并给**消费点 `文件:行号`**。实测踩坑：由 `git grep -ln 'analytics.schema.json'` 得出「schema 被 `agui_e2e_test.go` 消费」，实为 `:31`/`:446` 注释 + `:470` 在 `fmt.Sprintf` 消息串；`go.mod` 无 schema 校验器、`cmd/agui-emit/main.go:42-47` 的 `column` 不读该字段 ⇒ 该 schema 是**成文契约但只有 2 条规则被手工移植为可执行检查**（`checkConsumerContractRules`）。⇒ 与 §3「grep 片段不得单独作语义证据」同族，此处补上「**受控词是 -l 时尤其危险**」。
 15. **注入正确 ≠ 测试正确**：verifier 必须**换变量**做受控对照（T-F1 删 mysql 臂 ⇒ 我删 sqlite 臂），并补一层**语义突变**（把 `<=` 改成 `<`，SQL 仍合法）——后者才是检验「闸门绿但产物坏」的那一层。只做「删臂」（构建失败路径）无法区分「闸门在管算术」与「闸门只管词汇缺不缺」。
+16. 🔴 **新特性的判别面必须逐轴清点**（2026-10-14 实测，`T-F7`）：不要问「有闸门吗」，要问「**这条语义的哪一轴被哪条闸门钉住**」。实测 `compare` 的**基线平移只有 `analytics.json` 文本 golden 一条轴**：值层闸门 `internal/conformance/value_gate_test.go:82-84` 逐字「binds these two dates to `:from`/`:to` **for every query regardless of the manifest's `bound` anchor**」⇒ 我自设计的反向实验（突变孪生 `months -2 → -3`）**值层绿、文本闸门红**。同族于第 10 条「闸门绿了 ≠ 在管这件事」，但此处的教训是**判别轴要数，不是闸门数要数**。
 
 ## 3. 工具陷阱（本机 shell 的 grep/sed/find 是 toybox shim）
 - toybox 0.8.13 的 BRE 不支持 `\|`/`\d`/`\>`，无 `-P`，**静默返回空 + exit 1**（假阴性）。优先级：① Grep 工具（rg+PCRE2）② `~/.local/bin/rg` ③ shell 加 `-E` 或 `/usr/bin/grep`。
@@ -34,8 +35,12 @@
 
 ## 4. 并行与 agent 环境
 - **并行上限 3 个代码 agent**（过多触发本机 shell 全端口 SIGTERM，与命令长度无关）。「启动即死/137/空输出」先**换执行通道**（后台/分片）区分环境与代码，⛔ 不就地重试。
+- **agent 会纠正 lead 的 prompt 笔误**：实测 3 批中有 2 批各纠正 1–2 处（`analytics_artifacts.go` 在 `internal/conformance/` 不在 `internal/analytics/`；`internal/lower` 是 **v2** 包、v1 lowering 在 `internal/pass/lower.go`；`scripts/gen_results.py` 不存在、真路径在 `internal/conformance/testdata/agui-e2e/`）。⇒ **lead 写进 prompt 的路径必须先自核**；agent 的更正须逐条复核后写入报告，⛔ 不得当作「agent 不听话」。
+- **agent 越出「唯一可改域」时，先判成因再判对错**：`R44-3` 改了任务书未授权的 `internal/conformance/**`，实因 (a) lead 的 prompt 路径写错、(b) 目标在定义上只能靠该域的数据交付。⇒ 裁定为**接受域例外**并写明三条理由，⛔ 不机械回退。
+- ⚠️ **`git` 陈旧 `index.lock` 的归因手段**：`…/.git/worktrees/<wt>/index.lock` 存在时，先 `lsof <lock>`（**零持有者**）+ `pgrep -fl git`（无写入进程）+ 看 **大小/年龄**（0 字节 + 数十分钟 = 陈旧）；三证齐备再按 git 官方指引删除，⛔ 不盲删、⛔ 也不用 `--no-verify` 绕过。
 - **唯一可信判据是文件系统事实**：TaskList 状态、派发记录、提交信息都不是判据。agent 完成 ≠ 会停；agent 终止后其未提交改动不自动入库，lead 必须代提。
 - 派发前：逐项复验「待派发」表本身；文件域边界按本仓既有范式实证（`git log -- <path>`）；**多批禁改域必须构成划分**（曾出现交集无人认领）；阻塞依赖按**渲染路径**枚举（Preflight 也是阻塞面）；「在 X 处接线」前先 map 调用链（analytics 负例有独立 runner，不走共享 runner）。
+- 🔴 **域划分要按「改动会拖拽谁」切，不是按「文件在哪」切**（2026-10-14 实证）：我把 `conformance/extensions/analytics.x6/**` 给 B 批、`internal/conformance/**` 给 C 批，**未预见语料扩容必然拖拽 e2e 链** ⇒ 6 条测试红（`agui_e2e_test.go:508 want 11` / `:634 fixture 11 vs manifest 17` / `agui-emit: results missing query` / `value_gate_test.go:391`），须追加收口批。⇒ **analytics 语料扩容的必连带三处**：`internal/conformance/testdata/agui-e2e/{results.json,events_all.ndjson}` + `agui_e2e_test.go` 的 corpus 计数断言；派语料批时**把这三处并入同一批的域**，或显式排一个收口批。
 - 团队随会话自动清理 ⇒ prompt 自包含是硬要求；镜像锁定 `scc-acceptance-php:8.4`/`mysql:8.0`，禁 pull/build，`--pull=never`。
 
 ## 5. 提交与工作区卫生
@@ -48,6 +53,9 @@
 - 引用任何 T0/T1/T2 数字必须写明：**测于哪个提交 + 取样扩展 + 单跑/聚合 + 是否带 level**。裸 `--extension` 一次只吃一个；`regress.sh conformance` 不带参数一个扩展都不跑；`regress.sh:265` 硬编码 `--level all`（不是单跑基线）；仓库根 `./scc` 是陈旧二进制 ⇒ 必须用 `regress.sh build` 产出；`regress.sh` 的 REPO_ROOT 从脚本位置向上找 go.mod ⇒ 隔离 worktree 跑回归先复制脚本进去。
 - 分析法断言（`PRES-*`）必须用 `scc analytics`；`scc compile` 不跑分析轨（但 conformance 的 negative_patch 能跑到）。
 - **文本 golden 通过 ≠ 产物可执行**：可执行产物轨道的判据必须包含用真 schema 执行。
+  - 2026-10-14 起本仓**有**第一条这样的闸门：`internal/conformance/value_gate_test.go` —— 用 `/usr/bin/sqlite3` CLI **真执行** committed `expected/sql/<id>.sqlite.sql` 并与 committed `results.json` 逐值比对（`go.mod` **无** sqlite 驱动 ⇒ 只能用 CLI；缺 `sqlite3` 时 `t.Skip` **带可见 Reason**，非静默绿）。内置三条常驻自证（值突变 / SQL 语义突变 / 提交值比对）。
+  - ⚠️ 其**已知覆盖面**（⛔ 引用它时必须连带声明）：只跑 **sqlite** 方言·`mysql` 未执行；`:from`/`:to` 按**固定窗口**绑定（见 §2 第 16 条）。
+  - **新增 analytics 语料后必须重跑** `internal/conformance/testdata/agui-e2e/gen_results.py` 重生成 `results.json`（它**真执行** SQL），否则该闸门会**正确地**报「manifest N 条 vs fixture M 条」——那不是假红。
 
 ## 7. 术语与既有裁决（索引，详情见对应文档）
 - v1 等价要求权威定义：`00-decisions.md:200`；「必须具备」≠「已有实现」。

@@ -504,8 +504,16 @@ func TestAguiE2ECompiledContractCarriesConsumerShape(t *testing.T) {
 	if err := json.Unmarshal(manifest, &doc); err != nil {
 		t.Fatalf("manifest is not JSON: %v", err)
 	}
-	if len(doc.Queries) != 11 {
-		t.Fatalf("corpus compiled %d queries, want 11", len(doc.Queries))
+	// This count is the corpus's query cardinality, updated in lockstep with
+	// the corpus itself: R43 grew it 8 -> 9, R44-3 grew it 9 -> 11, and
+	// r45-tf7-compare added three `compare` queries (visits_vs_prev,
+	// visits_year_ago, deals_year_ago) whose three compiler-derived twins
+	// (*_prev) bring it 11 -> 17. This is an EQUIVALENT-VALUE update to a
+	// cardinality that legitimately tracks the corpus, NOT a relaxation: the
+	// per-query assertions below (from/to bound, role ∈ {dim,measure}) are
+	// unchanged and still run over all 17.
+	if len(doc.Queries) != 17 {
+		t.Fatalf("corpus compiled %d queries, want 17", len(doc.Queries))
 	}
 	for _, q := range doc.Queries {
 		var from *int

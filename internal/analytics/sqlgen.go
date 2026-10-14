@@ -233,6 +233,15 @@ type SQLQuery struct {
 	// only) dimension's declared closed set. Absent when that dimension has no
 	// declared set (a bucket, or a plain/via string key).
 	Rows []Row `json:"rows,omitempty" yaml:"rows,omitempty"`
+	// Generated marks a compiler-derived query (a compare baseline twin), and
+	// CompareOf names the query it was derived from. They are the consumer
+	// contract's `generated` / `compare_of` keys (cmd/agui-emit/
+	// analytics.schema.json:64-72), carried verbatim from the IR so the
+	// manifest states the pair the same way the IR does. Both stay absent on an
+	// authored query (omitempty), which is what keeps a main query's entry
+	// byte-identical to one compiled before compare lowered to a sibling.
+	Generated bool   `json:"generated,omitempty" yaml:"generated,omitempty"`
+	CompareOf string `json:"compare_of,omitempty" yaml:"compare_of,omitempty"`
 }
 
 // SQLManifest is the whole generated artifact set: analytics.json.
@@ -338,18 +347,14 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 			"query id %q cannot become an artifact file name; an id carrying a path separator "+
 				"would write outside the output root", q.ID)
 	}
-	// A whole-query aggregate (median) owns its statement, so it cannot share
-	// one with the other measures. The per-reference average is the same shape
-	// and the same constraint: its inner GROUP BY cannot be an expression over
-	// an outer FROM clause, so it is lowered as its own statement in
-	// buildPerAvg rather than refused. What remains refused here is a compare
-	// baseline twin, which needs a second window binding this batch does not
-	// emit.
-	if q.Compare != nil {
-		return SQLQuery{}, nil, fmt.Errorf(
-			"query declares compare %q; a baseline twin needs a second window binding, "+
-				"which this batch does not emit (S7a-2 pending)", q.Compare.Kind)
-	}
+	// A compare request is NOT handled here. It was lowered one layer up —
+	// compile.Compile emits the baseline as a sibling QueryIR with its own
+	// shifted window and its own Generated/CompareOf markers — so by the time a
+	// query reaches this generator the comparison is already materialized: the
+	// main query renders as the ordinary query it always was (its Compare is
+	// inert here) and the twin renders from its own pre-shifted window. Doing
+	// the shift here instead would put the baseline arithmetic in a second
+	// place, which is the drift D-26 ② was written to prevent.
 
 	entry := SQLQuery{
 		ID:         q.ID,
@@ -361,6 +366,8 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 		Files:      map[string]string{},
 		DateColumn: q.DateField,
 		Limit:      q.Limit,
+		Generated:  q.Generated,
+		CompareOf:  q.CompareOf,
 	}
 
 	var out []SQLFile

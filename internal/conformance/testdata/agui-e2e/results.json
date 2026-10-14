@@ -5,6 +5,16 @@
       "customers": 3
     }
   ],
+  "deals_year_ago": [
+    {
+      "deal_count": 4
+    }
+  ],
+  "deals_year_ago_prev": [
+    {
+      "deal_count": 4
+    }
+  ],
   "duration_by_stage": [
     {
       "decision_days": 18.333333333333332,
@@ -72,6 +82,26 @@
     }
   ],
   "visits_linked_prior": [
+    {
+      "visit_count": 5
+    }
+  ],
+  "visits_vs_prev": [
+    {
+      "visit_count": 5
+    }
+  ],
+  "visits_vs_prev_prev": [
+    {
+      "visit_count": 5
+    }
+  ],
+  "visits_year_ago": [
+    {
+      "visit_count": 5
+    }
+  ],
+  "visits_year_ago_prev": [
     {
       "visit_count": 5
     }

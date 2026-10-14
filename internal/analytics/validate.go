@@ -678,7 +678,7 @@ func validateCompare(q *Query, path string, seenID map[string]bool) []diagnostic
 		}
 	}
 	if q.ID != "" {
-		twin := q.ID + "_prev"
+		twin := q.ID + TwinIDSuffix
 		if seenID[twin] {
 			out = append(out, pres("PRES-033", cpath,
 				fmt.Sprintf("compare would emit twin query id %q but that id is already declared", twin)))

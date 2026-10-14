@@ -56,6 +56,19 @@ type QueryIR struct {
 	Compare       *CompareIR   `json:"compare,omitempty" yaml:"compare,omitempty"`
 	Requires      []RequireIR  `json:"requires,omitempty" yaml:"requires,omitempty"`
 	Fields        []FieldGrant `json:"fields" yaml:"fields"`
+	// Generated marks a query the compiler DERIVED rather than one the author
+	// declared. It is set only on a compare baseline twin (compareTwin) and
+	// travels into analytics.json as the consumer contract's `generated` key
+	// (cmd/agui-emit/analytics.schema.json:64-72). Declared queries leave it
+	// false, so the key is omitted for them (omitempty) and their manifest
+	// entry is byte-identical to one compiled before compare was lowered.
+	Generated bool `json:"generated,omitempty" yaml:"generated,omitempty"`
+	// CompareOf names the query this one was derived from — the main query's id
+	// on a compare twin, empty on everything else. It is the twin→main half of
+	// the pair (D-26 ①): the MAIN query carries nothing pointing back, so a
+	// consumer resolves the two by the twin's compare_of. It travels into
+	// analytics.json as the contract's `compare_of` key.
+	CompareOf string `json:"compare_of,omitempty" yaml:"compare_of,omitempty"`
 }
 
 // DimensionIR is one compiled grouping key.
@@ -297,6 +310,22 @@ func Compile(doc *Document, snap *Snapshot, subject string) *CompileResult {
 		query, rejections := compileQuery(q, ent, snap, subject)
 		result.Rejected = append(result.Rejected, rejections...)
 		result.IR.Queries = append(result.IR.Queries, query)
+		// A compare request is lowered HERE, at the compile layer, into a
+		// sibling baseline query rather than into a second window binding on
+		// this one. That placement is what the validate-time id reservation
+		// (validateCompare, PRES-033) already assumed: the twin id lives in the
+		// same namespace as authored ids, so it must be born where those ids
+		// are — in the IR, not in the renderer. It is also what keeps
+		// GenerateSQL's contract intact: the generator consumes resolved IR and
+		// re-derives nothing, so a twin the renderer invented would be a fact
+		// the IR does not carry. The twin is appended immediately after its
+		// main query so the manifest order is main-then-baseline, and the main
+		// query keeps its own Compare (the renderer ignores it — the twin is
+		// the materialization) so the IR still records what the author asked
+		// for.
+		if twin, ok := compareTwin(query); ok {
+			result.IR.Queries = append(result.IR.Queries, twin)
+		}
 	}
 
 	// The rejection list is the authorization verdict. A non-empty list means
@@ -458,6 +487,80 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 	// carries no grant because the subject never observes its value.
 	out.Fields = grantsFor(ent, allowed, q, subject)
 	return out, rejections
+}
+
+// compareTwin derives the baseline twin for a query that declared a compare.
+//
+// It returns ok=false when the query declared no compare — the common case, so
+// a caller never has to ask twice. The twin is a WHOLE sibling query: the same
+// entity, measures, keys, requires and grants as the main query, with three
+// differences that are the entire semantics of a baseline —
+//
+//  1. its window is the main query's window shifted one comparison step into
+//     the past;
+//  2. it carries no compare of its own (a baseline is not a baseline of a
+//     baseline);
+//  3. it is marked as derived, naming its main query (Generated / CompareOf).
+//
+// The shift lands on the twin's WindowIR.Offset (D-26 ②), which is the field
+// windowBounds already reads and passes through shiftBound. So the baseline
+// arithmetic rides the SAME facility the author's own window offset does, and
+// the renderer needs no second copy of the shift logic — the drift the ruling
+// was written to avoid. Critically it is ADDED to the main query's offset, not
+// substituted for it: a main query that already sits on `offset: -1` asks for
+// its baseline one further period back, and overwriting the offset would
+// silently hand it the main window again wearing a twin's name.
+//
+// The twin shares the main query's slices (measures, keys, dims, requires,
+// grants). That is safe because both are read-only once the IR is built, and it
+// is what makes the twin byte-for-byte the same question as its main query
+// except for the window — which is the property the pair is for.
+func compareTwin(main QueryIR) (QueryIR, bool) {
+	if main.Compare == nil {
+		return QueryIR{}, false
+	}
+	twin := main
+	twin.ID = main.ID + TwinIDSuffix
+	twin.Compare = nil
+	twin.Generated = true
+	twin.CompareOf = main.ID
+	if main.Window != nil {
+		// Copy the window rather than alias it: the offset must move on the
+		// twin alone, and sharing the pointer would move the main query's
+		// window with it.
+		w := *main.Window
+		w.Offset += compareShift(main.Compare.Kind, w.Period)
+		twin.Window = &w
+	}
+	return twin, true
+}
+
+// compareShift is the whole-period step a compare kind moves the baseline
+// window by, measured in the window's OWN period unit (so it is added to a
+// WindowIR.Offset that is already in that unit, and shiftBound interprets both
+// the same way):
+//
+//   - previous: one period back — for a month window that is one month, for a
+//     year window one year, and so on, because shiftBound steps by the period.
+//   - year_ago: twelve months back on a month window, one year back on a year
+//     window.
+//
+// validateCompare (PRES-046) admits year_ago only on month/year, so those two
+// arms cover every legal combination; any other pair is unreachable from a
+// compiled IR and contributes no step rather than an invented one.
+func compareShift(kind, period string) int {
+	switch kind {
+	case CompareYearAgo:
+		switch period {
+		case "month":
+			return -12
+		case "year":
+			return -1
+		}
+	case ComparePrevious:
+		return -1
+	}
+	return 0
 }
 
 // SystemDateAnchor is the managed timestamp a query's window sits on when the

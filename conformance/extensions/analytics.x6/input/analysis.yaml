@@ -257,3 +257,51 @@ queries:
             window: all
           to_field: closed_on
     limit: 1
+
+  # The positive compare baseline cases (T-F7). A `compare` request is lowered
+  # into a SIBLING baseline query — id = main id + "_prev", carrying
+  # generated: true and compare_of: <main id> — whose window is the main window
+  # shifted one comparison step into the past. The three shapes below cover
+  # every legal shift branch: `previous` (one period back) and `year_ago` on a
+  # month window (twelve months back) and on a year window (one year back).
+  # validateCompare (PRES-046) admits year_ago only on month/year, so there is
+  # no fourth branch to cover.
+  #
+  # visits_vs_prev deliberately carries its OWN `offset: -1`: its twin then
+  # lands on `-2`, which is what distinguishes "the twin's offset is the main
+  # offset PLUS the step" from "the step overwrote the offset" — the latter
+  # would leave the twin on `-1`, i.e. rendering the SAME window as its main
+  # query under a twin's name. The main query's own statement must stay
+  # byte-for-byte what it would be without the compare (the twin is purely
+  # additive), and the shift is observable in the twin's bound `from` parameter
+  # in analytics.json (the SQL text binds :from/:to).
+  #
+  # Appended LAST so the negative_patch cases, which address /queries/<n> by
+  # index, do not shift, and so the ids sort after customer_stats — the
+  # deleted-query golden test pins customer_stats as the first orphan.
+  - id: visits_vs_prev
+    label: 环比回访
+    entity: Visit
+    date_field: visited_on
+    window: { period: month, offset: -1 }
+    measures:
+      - { name: visit_count, agg: count }
+    compare: { kind: previous }
+
+  - id: visits_year_ago
+    label: 同比回访
+    entity: Visit
+    date_field: visited_on
+    window: { period: month }
+    measures:
+      - { name: visit_count, agg: count }
+    compare: { kind: year_ago }
+
+  - id: deals_year_ago
+    label: 同比成交
+    entity: Deal
+    date_field: closed_on
+    window: { period: year }
+    measures:
+      - { name: deal_count, agg: count }
+    compare: { kind: year_ago }
