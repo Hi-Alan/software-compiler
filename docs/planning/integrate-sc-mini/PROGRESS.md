@@ -25,15 +25,16 @@
 | 项 | 状态 |
 |---|---|
 | **默认管线** | ✅ **已是 v2**（`cmd/scc/main.go:33` `pipeline := compile.PipelineV2`；v2 不是可选路径） |
-| **主线 = S3d 切换本体** | 🟢 owner 已裁「**先补 v2 前端投影载体，再删 v1**」；切片 A（`ps:label`+`ps:form-order`，`5f72249`）· B（`ps:emphasis`，`45cdc4e`）· **C（`ps:blocks`，`81bc088`）已落地** ⇒ 余 **D = `ps:compose`**（形态待裁） |
+| **主线 = S3d 切换本体** | 🟢 owner 已裁「**先补 v2 前端投影载体，再删 v1**」；切片 A（`5f72249`）· B（`45cdc4e`）· **C（`ps:blocks`，`81bc088`）已落地** ⇒ 余 **D = `ps:compose`**（**形态已裁**：见 §74.5 —— 「DP 输出 compose 所需列 + 前端装配」，施工单待派） |
 | **`ps:*` 剩余** | v2 侧 pending **4 → 3**（C 去 `ps:blocks`）；**剩 `compose`（待接）+ `interaction`/`overlay`（预存 v2 缺口，v1 亦未落地）** |
 | **S3d 删除动作** | ⏸ **切片 D 收口后**才执行 D1–D4 删除，**按 A→B→C 分批，⛔ 不得一次删完**；可删面清单见 `reports/R48-s3d-deletability.md` |
-| **最近成果（R53）** | ✅ **切片 C 落地**（`ps:blocks`：tir2 同形 `PageBlock` + `ProjectV2` 同源 `MaterializeBlocks` + `render/v2` 视图模型 + 两个 v2 `form.vue.jet` 的 `t-collapse` 面板；三处正向门禁 4→3、负向名单 7 项原样）。🔴 **新发现：`ps:blocks` 的渲染轴无门控**（lead 自设计突变：`regress.sh test ./...` 20 包全绿而产物丢失全部 blocks 面板）⇒ 已立项补门控 |
-| **在途 agent** | 🔵 **3 个**：`recon-compose`（只读，为切片 D 形态出证据）· `gate-x6-render`（补两条门控：孤儿 golden 接入比较 + 渲染轴）· `emitter-rule5`（补第 5 条 fail-closed 规则）。⚠️ `internal/conformance/targetlayer.go` 是**兄弟会话**长期在途（`M`），非本线产物 |
-| **待裁项** | 见 **§3**。已裁且**在途**：#1 emitter 第 5 条=补 · #2 x6 孤儿 golden=接入一条比较 · #7 切片 D 形态=先派只读侦察批。**新待裁**：§73.5 #1 `runner.go:738-746` 过时注释 |
+| **最近成果（R53）** | ✅ **切片 C 落地**（`81bc088`）+ **三批收口**：`3e4a046`（孤儿 v2 golden 接入比较 ⇒ **GAP-011 的「被比较」这一半已关**；新增 `ps:blocks` 渲染轴门控）· `9530462`（emitter 第 5 条 fail-closed 规则）· `recon-compose`（只读报告）。🔴 **新发现**：`ps:blocks` 的**判别轴三清** = IR ✅ / 视图模型 ✅（新门控）/ **真实模板 ❌ 无门控**（lead 第四次独立突变实测：改真实 `form.vue.jet` ⇒ 20 包仍全绿） |
+| **在途 agent** | ⭕ **无**（三批已收口提交）。⚠️ `internal/conformance/targetlayer.go` 是**兄弟会话**长期在途（`M`），非本线产物 |
+| **待裁项** | 见 **§3**。**已闭合**：#1 emitter 第 5 条=补 ✅ · #2 孤儿 golden=接入比较 ✅ · #7 切片 D 形态 = 「DP 输出 compose 所需列 + 前端装配」✅。**新待裁**：#9 `runner.go:738-746` 过时注释 · #11 **真实模板轴无门控**是否补 |
 | **⛔ 本期不排期** | **Target 通用性审计 T2 = 24 条**（阻塞 3：`A-F1`/`B-P-01`/`B-P-02`，**全在共享层 / v2，不随 S3d 消失**）—— owner 裁「先完成能完成的工作后再考虑」（`reports/R47-audit-tagging.md`） |
 
-**下一步动作**：等 `recon-compose` 出报告 → **请 owner 裁切片 D 形态** → 派切片 **D = `ps:compose`**（⚠️ 唯一触 `wire.go` 的 `listRowFields`，风险最高，**逐批串行**）→ 清 §3 待裁项 → 最后执行 v1 删除 D1–D4。
+**下一步动作**：把 §74.5 的形态裁成**可执行施工单** → 派切片 **D = `ps:compose`**（⚠️ **唯一触 `wire.go` 的 `listRowFields`**，且侦察发现**第二阻塞点**：`templates/vue.v2/target.v2.yaml` 的 `language.types` 无 `compose` 词条 ⇒ `render/v2` 的 `TypeOf("compose")` 构建期失败；**逐批串行**）→ 清 §3 待裁项 → 最后执行 v1 删除 D1–D4。
+🔴 **golden 重生成入口已由「四类」变「三类」**（§74.7）：`S3A3_REGEN_V2IR`（7 样本）· `R9B1_REGEN_V2CONF`（3）· `R17_REGEN_PS_NARROW`（1）—— ⛔ 已无孤儿 golden。
 
 ⚠️ **工作区纪律**：本 worktree **有兄弟会话同时写入** ⇒ 提交必须**路径限定**，⛔ 不用 `git add -A`、⛔ 不用 `--amend`。
 
@@ -89,10 +90,12 @@
 | 4 | **值层闸门覆盖面**：① 只跑 **sqlite** 方言，`mysql` 未执行；② `sqlite3` 缺失环境 ⇒ **skip**（Reason 可见）—— 请裁「**skip vs fail**」 | 口径裁决 | 中 | §65.5 #4/#5 |
 | 5 | **`compare` 的 `previous` day/week 分支**无语料无单测 | 语料补充（⚠️ 会拖拽 §65.4 的 e2e 链） | 低 | §65.5 #3 |
 | 6 | 🔴 **校验基准可能严于 v1**：v2 引用校验以 **`page.Fields`** 为基准，v1 以 **实体字段集**（`spec.go:377 known[view.Entity]`）为基准 ⇒ PS 合法引用「该页不含但实体有」的字段时，**v2 报 `PRES-002` 而 v1 会通过并伪造零值**。请裁「哪个基准为准」（lead 倾向 fail-closed：宁可响亮报错也不伪造） | 语义决策 | 中 | §70.5 #1 |
-| 7 | 🔵 **已裁「先派只读侦察批再裁」**（在途批 `recon-compose` → `reports/R53-compose-v2-recon.md`）：`ps:compose`（切片 D）会触 `wire.go` 的 `listRowFields`，把 compose 列判成**非法列** ⇒ 形态待侦察报告回来后由 owner **终裁** | 形态裁决（流程已裁，形态未裁） | 高 | §69.5 / §71.7 / §73.6 |
+| 7 | ✅ **已裁并闭合**：形态 = 「**DP 输出 compose 所需要的列，前端进行组合装配**」（= 侦察形态 ① 的语义；⛔ 装配在前端、不预先烤成 target 语言字符串）。侦察另发现**第二阻塞点**：`templates/vue.v2/target.v2.yaml` 的 `language.types` 无 `compose` 词条 ⇒ `render/v2` 的 `TypeOf("compose")` 构建期失败（`vue-cap.v2` 是否同缺**未核**） | 形态已裁（施工单待派） | 高 | §69.5 / §71.7 / §74.4 / §74.5 |
 | 8 | **`O3` schema 漂移 5 点** · `WIRE-014` · `SKILL.md` once 策略 | 遗留 | 低 | `reports/R36-*.md` §6 |
 | 9 | 🆕 🔴 **`internal/conformance/runner.go:738-746` 的注释已过时**：其理由是「x6 的 frontend 投影留在 v1，因 blocks 无 tir2 载体」——切片 C 后该理由**已假**（label/emphasis/form-order/blocks 均有载体，仅 compose 无）。结论「留在 v1」可能仍成立，但**陈述的理由不成立** | 注释纠错（域外；裁「是否派小批」） | 低 | §73.5 #1 |
-| 10 | 🆕 ✅ **已裁「补门控」**（在途批 `gate-x6-render` 交付 2）：`ps:blocks` 的**渲染轴原无门控**——lead 自设计突变（`internal/render/v2/context_frontend.go:780` 的 `if len(p.Blocks) > 0` → `if false && …`）下 `regress.sh test ./...` **20 包全绿 0 FAIL**，而实编译产物的 `t-collapse-panel` 命中文件数 **1 → 0**（产物真坏、闸门全绿） | 测试卫生（同族 §71.3） | 中 | §73.3 |
+| 10 | ✅ **已裁并闭合**（`3e4a046`）：`ps:blocks` 的**视图模型轴**已上门控（`TestRenderFrontendBlocksRenderPanel`）。原缺口 = lead 自设计突变（`context_frontend.go:780` 的 `if len(p.Blocks) > 0` → `if false && …`）下 20 包全绿而产物丢失全部 blocks 面板 | 已闭合 | — | §73.3 / §74.2 |
+| 11 | 🆕 🔴 **真实模板轴无门控**：改真实 `templates/vue.v2/overlays/form.vue.jet:102` 的 `header="{{ .Title }}"` → `{{ .ID }}`（语义突变、可编译）后 `regress.sh test ./...` **20 包全绿** ⇒ 真实 `.jet` 不受任何门控。与 `reports/R53-gate-holes.md` §4 残留 #3 **独立互证** | 是否补真实模板端到端门控（待裁） | 中 | §74.3 |
+| 12 | 🆕 ⚠️ **`GAP-011` 只关了一半**：已关「孤儿 golden 被比较」；**仍 open** = `x6.frontend_projection` 是否从 v1 `compile.LowerOnly` 迁到 v2 frontend golden（`runner.go:738-754` 的语义取舍） | 遗留口径声明 | 低 | §74.8 |
 
 ### 3.1 🔴 已登记但**不阻塞**的缺口（引用时须连带声明，⛔ 不得视作已解决）
 
@@ -734,6 +737,66 @@ B = `ps:emphasis`（`tir2.PageCol.Emphasis`，新字段）· C = `ps:blocks`（`
 2. `gate-x6-render` / `emitter-rule5` 回来后：lead **独立复核**（含产物级验证）→ 路径限定代提 → 收口记入 §74。
 3. §3 待裁项 #9（`runner.go` 过时注释）请 owner 裁「是否派小批」。
 4. 全部收口后 ⇒ 执行 v1 删除 **D1–D4**（**A→B→C 分批**，⛔ 不得一次删完）。
+
+---
+
+## §74 ✅ 第 53 轮（`R53`）· 第二段收口 —— 三批全交付（门控补强 · emitter 规则⑤ · compose 侦察）
+
+**开工锚点** `HEAD = 81bc088` → **收工** `9530462`（两次路径限定提交）。⚠️ `internal/conformance/targetlayer.go`（兄弟会话在途）全程排除。
+
+### 74.1 交付
+| 批 | 提交 | 交付 |
+|---|---|---|
+| `gate-x6-render` | **`3e4a046`** | ① `TestV2IRGolden` 样本表由 `[]string` 泛化为 `{name,inputDir}`，纳入 `conformance-presentation-x6`（input = `conformance/extensions/presentation.x6/input`，golden = `testdata/v2ir/conformance-presentation-x6`）⇒ **孤儿 golden 首次被比较**；② 新增 `TestRenderFrontendBlocksRenderPanel`（`internal/render/v2/pipeline_frontend_test.go`）：断言 PS 声明的 form block 渲染为带标题面板**且抑制扁平 widget 列表**。报告 `reports/R53-gate-holes.md` |
+| `emitter-rule5` | **`9530462`** | `comparePairs` **第 5 条** fail-closed：非 `generated` 却带 `compare_of` ⇒ 报错 / exit≠0 / **零事件**（与产出端 `ValidateTwinLinks` 规则⑤ 同形；⛔ 未新增诊断码、未扩张 schema）；`internal/conformance/agui_e2e_test.go` 新增 `TestAguiE2EGateGoesRedOnNonTwinCompareOf`（`:768`）。报告 `reports/R53-emitter-rule5.md` |
+| `recon-compose`（只读） | 未提交（报告） | `reports/R53-compose-v2-recon.md`（218 行）—— 见 74.4 |
+
+### 74.2 lead 独立复核（⛔ 三次独立实验，全部自跑，未采信自述）
+| 实验 | 设计（我的，⛔ 非沿用 agent 口径） | 结果 |
+|---|---|---|
+| **A. 门控是否活着**（塞垃圾纪律） | 往孤儿 golden 注入垃圾行 `# CORRUPTION PROBE R53` | ✅ `TestV2IRGolden/conformance-presentation-x6` **变红**（`v2_ir_test.go:105: v2 IR golden drifted`）⇒ 门控真的在管这件事 |
+| **B. 重生成入口是否覆盖它** | 注入垃圾 → `S3A3_REGEN_V2IR=1 go test -run TestV2IRGolden ./internal/compile/` | ✅ 三个产物哈希与注入前**逐字节一致**（`diff` 无差异）、`git status` 零改动 ⇒ agent 的「regen 覆盖 x6」claim 成立 |
+| **C. emitter 新规则是否**双向**有效** | 把新检查改成**过度触发**（`if q.CompareOf != "" \|\| true`，仍可编译）——检验它**不误伤合法输入** | ✅ `./cmd/...` 与 `./internal/conformance/...` **大量变红**，含两条**正向轴**：`TestComparePairsRules/well_formed_resolves_both_directions`（合法孪生被误拒）与 `TestEmitAnnotatesComparePairs`（合法契约 exit 1）⇒ 门控**双向**成立；还原后全仓 **20 包复绿** |
+| 全仓回归 | `regress.sh test ./...` | ✅ **20 包 0 FAIL**（改前/改后各一次我亲跑） |
+| 语料不变 | `git status --short internal/conformance/testdata` | ✅ 零改动 ⇒ committed `events_all.ndjson` 逐字节未变（与 agent 自述一致） |
+
+### 74.3 🔴 lead 第四次独立突变（真实模板轴）⇒ **模板轴仍无门控**（新缺口）
+- **设计的突变**：把**真实模板** `templates/vue.v2/overlays/form.vue.jet:102` 的 `header="{{ .Title }}"` 改成 `header="{{ .ID }}"`（语义突变、可编译）。
+- **结果**：`regress.sh test ./...` **20 包全绿 0 FAIL** ⇒ **真实 `.jet` 模板文件仍不受任何门控**。
+- ⇒ 与 `gate-x6-render` 报告 §4 残留 #3 **独立互证**（它自述「本批门控验证的是 render/v2 视图模型→模板链路（合成 fixture target），对**真实** `templates/vue.v2/` / `vue-cap.v2/` 的 `<t-collapse-panel>` 输出**未**新增端到端断言；本批**不**主张『真实产物轴已上闸门』」）。
+- ⇒ **`ps:blocks` 的判别轴清点（三轴）**：**IR 轴** ✅ 有门控（`TestV2IRGolden/{crm,conformance-presentation-x6}`）· **视图模型轴** ✅ 有门控（`TestRenderFrontendBlocksRenderPanel`，合成 fixture）· **真实模板轴** ❌ **无门控**（本轮实测）。同族 `MEMORY §2 #16`「**判别轴要数，不是闸门数要数**」。
+- 还原：`cp` 回备份，sha256 `45a2d2eb…` 复原，`git status templates/` 零改动。
+
+### 74.4 🔴 `recon-compose` 关键结论（切片 D 的裁决输入）
+- **根因 A1–A6 全部证实**：v1 管线 `runPasses`（`compile.go:619-677`）**完全不调用 `wire.Wire`**；全仓生产代码唯一调用点是 v2 的 `compile.go:366`（两种独立手段复验）⇒ **v1 的 compose 列从未进入任何 list-row 键推导，是历史事实（v1 无 wire 阶段）而非设计**。
+- **侦察另发现我未预见的第二阻塞点**：`render/v2/context_frontend.go:575-576` 的 `TypeOf("compose")` 会**构建期失败** —— 因 `templates/vue.v2/target.v2.yaml:40-56` 的 `language.types` **无 `compose` 词条**（`vue-cap.v2` 是否同缺**未核**）。
+- **纠错两条（我已采纳）**：① 我派工单里的 `HEAD=619e94b` 在报告产生时已过期（切片 C 已提交）；② `reports/R48-s3d-deletability.md:167` 称孤儿 golden 被 `runner.go:1182-1187` 断言 —— **被证伪**（该常量唯一用途在 `:729`；runner 只比较 backend `:733` 与 data.projection `:782`）。
+- **报告 §D 列 8 条未验证项**（含 ①/② 差别所需的边界夹具需新造、`vue-cap.v2` types 未核、R17 golden 是否波及）。
+
+### 74.5 📌 owner 本轮两项新裁决（2026-10-14）
+1. **切片 D 形态** = 「**DP 输出 compose 所需要的列，前端进行组合装配**」⇒ 即侦察形态 **①** 的语义（`listRowFields` 按 `Parts` 派生 compose 所需键，保住 fail-closed），**且**装配发生在**前端**（⛔ 不是在 DP 里、⛔ 也不是预先烤成 target 语言字符串）。
+2. **文档 vs 实现张力** = **「登记不裁」**（见 74.6），切片 D 不因此阻塞。
+
+### 74.6 📌 已登记（DECISION-JOURNAL，⛔ 不裁）
+**张力**：`00-decisions.md:175-181` 称「PS 不再作为 Lower 之后的 overlay」，而 `ProjectV2` 实际就落在 `lower.Lower` **之后**（`compile.go:348`，R50 落地）。⇒ 已按 owner 指示**登记进 `DECISION-JOURNAL.md`**，⛔ 本批不裁、不改文档、不改实现。
+
+### 74.7 🔴 规则更新：「`ps:*` 类切片的 golden 重生成入口」由**四类**变**三类**
+R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
+1. **`S3A3_REGEN_V2IR`** —— 现在覆盖 **7 个**样本（6 个 `examples/` + `conformance-presentation-x6`）
+2. **`R9B1_REGEN_V2CONF`** —— 3 个 `conformance-level*`
+3. **`R17_REGEN_PS_NARROW`** —— `internal/lower/testdata/ps-narrow-list-columns`
+
+⛔ **不再有「无任何测试写的孤儿 golden」**（`GAP-011` 的「被比较」这一半已关）。⇒ 派 `ps:*` 批时按**三类**列出即可。
+
+### 74.8 ⚠️ `GAP-011` 的**关闭口径**（⛔ 不得当作整体关闭）
+- **已关**：「孤儿 golden 被任何测试比较」这一半（74.1 ①）。
+- **仍 open**：`x6.frontend_projection` 是否应从 v1 `compile.LowerOnly` 迁到 v2 frontend golden（即 `runner.go:738-754` 的**语义取舍**），且其**过时注释**（§73.5 #1）未改。
+
+### 74.9 下一步
+1. **派切片 D = `ps:compose`**（形态已裁，见 74.5 —— 待 lead 把形态落成**可执行的施工单**）。
+2. 待裁：§3 #9（`runner.go` 过时注释是否派小批）· §3 新增「**真实模板轴无门控**」是否补门控。
+3. 全部收口后 ⇒ 执行 v1 删除 **D1–D4**（A→B→C 分批）。
+
 
 
 ---
