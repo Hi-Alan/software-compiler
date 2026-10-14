@@ -735,15 +735,25 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	}
 	recordPass("x6.backend_projection")
 
-	// 🔴 `x6.frontend_projection` STAYS ON v1. This is the one assertion in
-	// this function that v2 genuinely cannot replace: the fixture's frontend
-	// golden carries the compose column's format/parts/cell_expr, the
-	// label/emphasis overrides, the PS-declared form field order and the
-	// field-group blocks, and tir2 has no carrier for any of them (PageCol is
-	// Name/Label/Type only; Page has no Blocks field). Moving it to v2 would
-	// compare a golden that says nothing about PS against a compiler that
-	// never read PS — green, and empty. Registered as GAP-011 rather than
-	// taken, so it is a decision on the record instead of a silent hole.
+	// 🔴 `x6.frontend_projection` currently runs on v1. ⚠️ The reason this
+	// comment used to give — "tir2 has no carrier for any of them (PageCol is
+	// Name/Label/Type only; Page has no Blocks field)" — is NO LONGER TRUE as
+	// of R53: R50 slices A/B and R53 slice C gave tir2 the carriers for the
+	// label and emphasis overrides, the PS-declared form field order and the
+	// form blocks. What keeps this assertion on v1 is therefore no longer a
+	// carrier gap but an OPEN DECISION about which golden it should be
+	// compared against: v1's expected/frontend.ir.yaml (the PS-bearing
+	// artifact the v1 pass path produces) or a v2 golden. Registered as
+	// GAP-011 and PROGRESS §74.8 so the choice stays on the record instead of
+	// becoming a silent hole. ⛔ Do not read the paragraph below as "v1 found
+	// something v2 cannot": the v1 side here is `compile.LowerOnly`, which
+	// runs the v1 pass path and does not run wire.Wire either.
+	//
+	// Historical note (kept for the record): when this switch was written the
+	// fixture's frontend golden carried the compose column's
+	// format/parts/cell_expr, the label/emphasis overrides, the PS-declared
+	// form field order and the field-group blocks, and none of those facts
+	// reached the v2 frontend IR.
 	_, frontend, err := compile.LowerOnly(inputDir)
 	if err != nil {
 		return confError("x6.frontend_projection", err)
