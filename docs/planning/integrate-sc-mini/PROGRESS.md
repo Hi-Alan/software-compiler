@@ -4130,3 +4130,78 @@ lead 独立复核（**受控对照 + 语义突变**，⛔ 不采信 agent 自述
 5. **停止条件**（四类硬停）+ ⛔ 不得为让测试变绿而放宽既有断言。
 
 **后续**：`T-F5` 收口 → lead 独立复核（含**自设计注入实验**）→ 代提交 → 派 `T-F3`（`duration`，**不含 `share_above`**；届时将站在**干净的授权基线**上）。
+
+---
+
+## §56 ✅ `T-F5`(`r41-tf5-authz-line`) 收口 —— `requires`/窗口锚点授权面补齐（🟢 通过；但 lead 复核出**一条残留缺口**与**一条口径限制**）
+
+### 56.1 提交
+
+| 提交 | 内容 |
+|---|---|
+| `5f18399` | `fix(analytics)`: `requires`/窗口锚点纳入授权检查 + grant 登记（`compile.go` +63/−1 · `compile_test.go` +246，5 单测） |
+
+### 56.2 lead 独立复核（⛔ 不采信自述）—— 全项成立
+
+| # | 复核项 | 我的实测 | 判定 |
+|---|---|---|---|
+| 1 | 常态化验收 | `go test` **ok 20 / FAIL 0** · `analytics.x6` **115**（不变，且已归因） · 裸跑 50 · presentation 77 · wire 51 · reporting 79 · service 67（全 exit 0） | ✅ 与自报**逐数一致** |
+| 2 | **Q2 的宿主判定**（本轮最易错点） | `compile.go:504` 的 `reqEnt` + `:536` 的 `dateFieldKind(reqEnt, …)` 确证锚点在 require 自己实体上解析 ⇒ 授权集合须取 `QueryableFields(r.Entity, subject)` | ✅ |
+| 3 | **Q3 的 API 名** | `func (s *Snapshot) QueryableFields(entity, subject)` 在 `internal/analytics/snapshot.go:313` **真实存在**（非转抄） | ✅ |
+| 4 | **S4 fail-open 的定性** | `internal/bir/validate.go:363-369` 确以 KERN-003「`reference target %q not found`」断言 target 已声明 ⇒ 正常前链路不可达；且 `internal/compile/compile.go:265` 确实调用 `bir.ValidateUnitTables` | ✅ 定性诚实（非现实漏洞，但**形态**真实） |
+| 5 | **我的注入 C（自设计，host-correct 反面）** | 把 `reqAllowed, _ := snap.QueryableFields(reqEnt.Name, subject)` 改为 `reqAllowed := allowed` ⇒ **变红**：`TestRequiresAndAnchorOnAllowedFieldsKeepCompiling` 报 `rejected=[{Visit visited_on unknown_field … (compiler inconsistency)}]` ⇒ **host-correct 语义被钉住**；还原后 sha256 复原（`0070549133a1d9bc`） | ✅ |
+
+⚠️ **复核中的一次自我纠错（值得记录）**：我先推断「`T-F5` 声称的 host-correct 没有断言能区分」——因为 `rejectField` 的 `reason` 来自 `snap.FieldVisibilityOf`（与 `allowed` 参数**无关**），故 `r.Entity`/`r.Reason` 两条断言都**无法**区分。但继续读到 **fail-closed 反证**（`TestRequiresAndAnchorOnAllowedFieldsKeepCompiling`）才发现它构造的正是「宿主字段 `visited_on` 在查询实体 `Deal` 上不存在」的**误拒方向**场景 ⇒ **判别力存在**。⇒ 再次印证「两条断言互补」：只看 E1 会误判缺判别力，加上反证才完整。
+⚠️ **fixture 的一处非现实性（minor）**：`Visit` 同时有 `customer` 与 `secret_owner` 两个 reference 指向 `Customer`——这**违反 `KERN-010`**（`bir/validate.go:223-226`，Error 级）。因手工构造 snapshot 不走 BIR 校验故测试可跑，不影响所验证的授权逻辑，但**降低了 fixture 的现实性**，登记备查。
+
+### 56.3 🔴 lead 复核新发现：`requires` 的 **reqEnt 侧 FK 列**被读取但未检查（残留缺口）
+
+**事实链（全部 HEAD 锚点）**：
+
+| # | 事实 | 证据 |
+|---|---|---|
+| 1 | ON 条件**两侧**都被读取 | `compileRequire` 构造 `On: alias + "." + naming.FKName(ref.Target) + " = " + naming.TableName(ent.Name) + "." + naming.FKName(ref.Target)` ⇒ **reqEnt 侧的 FK 列也被读** |
+| 2 | `T-F5` 只检查了 ent 侧的 `r.Correlate`（逻辑字段名） | `compile.go:344-357` |
+| 3 | 该 FK 列**唯一对应** reqEnt 上的一个逻辑字段 | **KERN-010**（`bir/validate.go:223-226`，`codes.go:59` **Error 级且 Active**）+ `compile.go:265` 的 `bir.ValidateUnitTables` ⇒ 一个实体对同一 target 只能有一个 reference |
+| 4 | 物理列名由 target 推导 | `columnFor`（`compile.go:651-660`）对 reference 返回 `FKName(f.Target)` = `to_snake(target)+"_id"`（`naming/naming.go:64-66`） |
+
+⇒ **存在一条真实越权路径**：若 reqEnt 上指向同一 target 的 reference 字段是 `Sensitive`，则读它的 FK 列是越权，而当前**不被检查**。
+
+⚠️ **同时更正 lead 在 §54.5 与 §55 的一处判断**：我先前推断「R40 §5 的『两侧检查』**不可实施**」（理由是「多个字段可能共用物理列」）——**该推断错误**：KERN-010 恰好排除了这种情况，⇒ `FKName(target)` 与 reqEnt 的逻辑字段**一一对应**，两侧检查**是可实施的**。⇒ **R40 §5 的「两侧」是对的**；`T-F5` 任务书 §3-item-1 只要求 ent 侧**是我任务书的不完整**，非 agent 之过（它已按令执行并如实登记建议）。
+
+### 56.4 🔴 随之暴露的结构限制：`grantsFor` **无法表达跨实体读取**
+
+`grantsFor(ent, allowed, q, subject)` 只为**一个查询实体**产出 grant list。⇒ 即使补上 reqEnt 侧的**授权检查**，那条读取**在 grant list 里无处登记**（IR 的 `QueryIR.Fields` 是 per-query-entity 的）。
+⇒ 这是 **IR 结构层限制**，且 `duration` 的 `from.*` 字段（在 `from.entity` 上）**会撞同一面墙**。
+
+### 56.5 ⚠️ 复核限制：`actions.x6` 本机**无法独立复验**（并解开一处口径之谜）
+
+| 发现 | 证据 |
+|---|---|
+| 🔴 **`--level 1` ≠ `--level all`** | `runner.go:94-96` 要求 level ∈ {1,2}，`--level all` 被映射为 **2**。实测：`actions.x6 --level 1` 的 T0 = **58**；agent 自报（`--level all`）的 T0 = **83** ⇒ **两者不可比**，引用数字**必须写明 level** |
+| 🔴 本机**取不到** `actions.x6` 的 `--level all` 数字 | `--level all` 会跑到 T1 容器层（`t1.action_verify…build_and_routes`）⇒ 本机 137 被 SIGKILL ⇒ 报告**不打印** T0 行 ⇒ agent 报的 **83/3/13 我无法独立复验**，只能记「采信其自报 + 本机环境阻塞」 |
+
+⚠️ 连带更正一条口径纪律：`regress.sh:265` 硬编码 `--level all` ⇒ **经 regress.sh 得到的数字与我手工 `--level 1` 得到的数字不同源、不可混用**。
+
+### 56.6 待办更新
+
+| # | 项 | 状态 |
+|---|---|---|
+| `T-F5` | `requires`/窗口锚点授权面 | ✅ **完成并复核通过**（`5f18399`；§56） |
+| 🔴 **新登记** | `requires` 的 **reqEnt 侧 FK 列**未检查 + `grantsFor` 无法表达跨实体读取 | ⏳ **待 owner 裁**（§56.7） |
+| `T-F3` | `duration`（不含 `share_above`） | ⏳ 取证（§51）+ 落点（`R40` §5 + §56 更正）已备 ⇒ **可派发**，但建议**先裁 §56.7**（`from.correlate` 同族） |
+| fail-open（S4） | `snap.Entity(ref.Target)` 失败的静默丢弃 | ⏳ 已定性「前链路不可达」⇒ 低优先，登记 |
+| 缺口 B | `per` + 兄弟 measure 的诊断码化 | ⏳ 待裁（§52.5） |
+| 缺口 C/E | manifest 不记 per 语义 · per+filter 无语料 | ⏳ 并入 `O3` / 登记 |
+
+### 56.7 📌 需 owner 裁定的一个语义问题（这是 §56 的核心决策点）
+
+**问题**：「关联条件（`ON req.fk = ent.fk`）中读取**对方实体**的外键列」，**算不算**「查询读取了该字段」？
+
+| 选项 | 内容 | 代价 / 风险 |
+|---|---|---|
+| **(a) 现在补**（单开小批次） | 从 `ref.Target` 反查 reqEnt 的 reference 字段名并检查 | ⚠️ **grant 登记无处放**（§56.4 的结构限制）⇒ 只能做「检查」不能做「登记」，会破坏 `rejectField` 与 `grantsFor` 的**成对**不变式 |
+| **(b) 并入 `T-F3`（lead 推荐）** | `T-F3` 的 `from.correlate` **同族**（R40 §5 明说读两侧）⇒ 一并处置，并**同批**决定「跨实体读取如何在 IR 表达」 | 需先把「跨实体读取」的 IR 形态定下来（这本身是一个小设计）；好处是**只做一次**，避免 `T-F3` 再撞 |
+| **(c) 登记为已知限制** | 明确「授权模型只覆盖单实体读取，不覆盖关联条件里的对方外键列」 | 成本 0，但**留下真实越权路径**（若对方字段为 sensitive） |
+
+**lead 建议：先做 (b)，但需要你给一个肯定**——因为它不是「恢复一致性」（`per`/`requires` 那类的遗漏），而是**授权模型的覆盖面扩展**，属语义变更。
