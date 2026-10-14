@@ -63,7 +63,7 @@
 |---|---|
 | ✅ 已交付 | S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b-B（B-1..B-6）、S6a、S7c |
 | ✅ 后续批次 | 第 6 例架构违规修复（`f54b8fd`/`589f17a`）· T2 target 过滤机制（`6786858`/`0b939c7`）· S7a-1 全交付（`db1d818`）· GAP-006 全闭合 · `code-drift`/`s7a-2a` 落地（`43e1ed7`/`64cefac`/`db6f294`） |
-| ⏳ 待派发（余量已很小） | **S3b 欠账：migration 关键词索引**（v2 模板丢索引名；`reports/S3b-laravel-cap.md:35` + `README.md:127`）· **v1 两模板「edit-only 组件缺失」同型缺陷**（legacy 线，排期判断见归档 §20.2）· **gin `reset` inode 缺陷**（需 target 声明层决策；gin T2 `scenarios:false` ⇒ 修好也无可测效果，优先级降） |
+| ⏳ 待派发（余量已很小） | ⚠️ **「migration 关键词索引」已于 `ceed555`（R25 批 `r25-migidx`）闭合 ⇒ 从本表移除**（`R58` 复核三证：① `git show HEAD:internal/lower/fields.go` 第 **81** 行有 `out.Indexes = append(out.Indexes, tir2.Index{Columns: []string{columnFor(f)}})` 生产者；② `reports/R25-migration-index.md` §三逐条归因 + §7.3 记「6 样例 40 表 0 不一致」；③ 报告 §八 文件清单 = `internal/lower/fields.go` + 10 golden）。⛔ 旧引用 `reports/S3b-laravel-cap.md:35` / `README.md:127` 的表述**已过期**。⚠️ 该报告 **§9 遗留一个从未登记**的 owner 待裁项（v2 模板是否补 `unique` 分支与索引名后缀）⇒ 已登记为 **§3 #16** · **v1 两模板「edit-only 组件缺失」同型缺陷**（legacy 线 + **v1 已冻结** ⇒ ⛔ 不派）· **gin `reset` inode 缺陷**（需 target 声明层决策；gin T2 `scenarios:false` ⇒ 修好也无可测效果，优先级降） |
 | 🔒 阻塞在 owner | **S6b-B**（i18n 阶段 B，须先批 S6b-A；`RFC-0007` 仍 `draft`）· **S6c**（仅写 RFC，写完停）· **S7a-2b / S7b**（`cmd/agui-emit` 其余部分 + `catalog.json` + `SKILL.md` once 策略） |
 | ⛔ owner 已裁不排期 | T2 target 通用性审计 24 条（见 §0 末行） |
 
@@ -102,6 +102,7 @@
 | 13 | ✅ **已裁（2026-10-14）⇒ 转执行路线**：owner 裁 —— **不放行现在删**；**v1 冻结**（⛔ 不再投入完善/修改）；**等「可以放心删除」的条件逐项闭合后再删**。**`R57` 已把拦路石量化**（判据总表见 **§80.4**）：**v1 侧删除结构已就绪**（R55 探针证），拦路石在「**v2 侧要补的 4 项**」＝ GAP-014 的 6 条（**5 可补 / 1 卡 GAP-012**）· GAP-013 的 10 条（**7 可原样切 v2，3 需处置**）· GAP-011 的 golden 取舍（**实验证可切且承重**）· GAP-008 gin T2 ⇒ **合计 3 项 owner 裁决 + 3 项可派发工程量**，另缺 `targets.x6` 今日实跑证据。⛔ 闭合前不动删除；删除清单以 `R55 §B-1` **8 文件版**为准 + `internal/pass/naming.go` 的 4 个孤儿符号 | 已裁（转执行） | **高** | §80.4 · §79 · §77.1 |
 | 14 | 🆕 **B 批两处引用点取舍**：① `internal/conformance/{negativepatch.go,traceability_test.go}`（v1 夹具）**随 v1 删** 还是 **迁移为 v2 断言**（R48 §5.1 的「迁移后语义等价」**未验证**）；② `runner.go:757/912` 的 `compile.LowerOnly` 调用重指向或移除 —— ⚠️ **与 `GAP-011`（#12）的 `x6.frontend_projection` 取舍是同一问题**。`R56` 补充：① 10 个 `x6.negative.*` 删 v1 后**变红**（正确信号，⛔ 不得改写成「断言 v2 不报错」）；② `runner.go:757` 留 v1 **不是载体缺口**（载体已由切片 A–D 闭合，§78.3），只是 **golden 取舍未决** | 跨域决策 | 中 | §77.1 §B-2 · §78.2 |
 | 15 | 🔴 **`GAP-014` 的 6 条 `generated_target` 处置**（`conformance/extensions/presentation.x6/manifest.yaml:25/33/39/43/49/56`，均 `type: generated_target` + `status: pass`）：`R56` 实测**具名断言消费者从未存在**（`testTypeGeneratedTarget` 仅 `internal/conformance/negativepatch.go:25` 定义、全仓零使用；6 个 id 中 5 个在 `*.go` 零命中）⇒ **「账面全绿而闸门从未建过」**；`manifest.yaml:20-23` 注释声称「the runner asserts them against goldens it compiles itself」= **stale**（须一并修）。**`R57` 已量化四方案**：**① 补具名断言 = 5 条可补**（`compose_column`/`emphasis`/`form_order`/`form_groups`/`backend_crop`，对应语义**已在 v2 golden 内**，无新载体）；**`data_projection.derived` 不可直接补**（golden 是分叉的基线形状 ⇒ 硬指向会把「从未建过」升级为「**建错语义**」，比现状更坏；须先解 GAP-012）；**② 降级 `status` = 零影响**（`manifestTest.Status`（`negativepatch.go:45`）**全仓无读取点**）；**③ `excluded:` = 死 YAML**（无效）；**④ 只修注释**不闭合缺口。⚠️ 补 `recordPass` 会**移动 conformance 计数**（`runner.go:176-179` 记的「下游读成回归」忌讳）⇒ 请裁取舍 | 语义决策 | **高** | §80.2 · §78.3 · `gap.md:870-918` |
+| 16 | 🆕 **R25 报告 §9 的未登记待裁项**（`R58` 复核时发现）：**v2 的 `templates/laravel.v2/overlays/migration.php.jet` 是否补 `unique` 分支与索引名后缀，以「结构对齐」v1 模板？**R25 当时判断**不补**（`reports/R25-migration-index.md` §9 逐条理由：v1 的 `unique`/名字分支**无生产者**（`internal/pass/lower.go:361` 不设 `Unique`/`Name`）⇒ 是**休眠/不可达模板分支**，v1 可观测行为本就是「无名、非唯一索引」；且 `tir2.Index` 无 `Name`/`Unique` 字段，补模板分支须先扩 IR，扩出的字段**无生产者** ⇒ 死代码、无法用会变红的闸门钉死）。⚠️ 若要「结构对齐」⇒ 须先**定义 v1 从未实现的命名/唯一规则**（**新语义决策**，非对齐）。**v1 已冻结 ⇒ 本项只在 v2 侧，不违冻结**。请裁「维持不补 / 补结构」 | 语义决策 | 低 | `reports/R25-migration-index.md:258-269` |
 
 ### 3.1 🔴 已登记但**不阻塞**的缺口（引用时须连带声明，⛔ 不得视作已解决）
 
@@ -1100,6 +1101,52 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 2. **可派发 2 批**（⛔ 均不碰 v1，合规于 v1 冻结）：① 补 5 条具名断言 + 2 处 stale 注释；② v2 侧补 3 个诊断生产者（`PRES-003` app 名比较 / 未知实体校验 / `PRES-PROJ-001`）—— 若 owner 选「补」。
 3. **可选**：补跑 `targets.x6` 今日证据。
 4. 上述闭合后 ⇒ 执行 B 批（删 v1，清单以 `R55 §B-1` **8 文件版**为准；⚠️ `internal/pass/naming.go` 的 4 个孤儿符号须一并处置）。
+
+---
+
+## §81 🔄 第 58 轮（`R58`）派发 —— 两个**只读取证批**，为 owner 三项裁决补齐量化证据（2026-10-14）
+
+### 81.1 本轮前提：v1 冻结已生效 ⇒ 可派发面 = 「v2 侧补齐 + 取证」
+
+`R57`（§80）收口后，拦路石已全部量化到「**3 项 owner 裁决 + 3 项可派发工程量**」（`§80.4` / `§80.5`）。
+本轮**先做取证再施工**：因为三项裁决里有两项的代价**至今未量化**，盲派施工会浪费 agent 工时。
+
+### 81.2 🔴 派发前的「待派发表」复验 —— 命中 1 项腐化（§2.3 第三次）
+
+| 项 | 复验手段（两种独立） | 结论 |
+|---|---|---|
+| **「S3b 欠账：migration 关键词索引」**（原 `§2.1` 待派发） | ① `git show HEAD:internal/lower/fields.go \| grep -n Indexes` ⇒ 第 **81** 行有 `tir2.Index{Columns: …}` 生产者；② `git log -S 'tir2.Index{Columns' -- internal/lower/fields.go` ⇒ **`ceed555`**；③ 读 `reports/R25-migration-index.md`（§三逐条归因 / §7.3「40 表 0 不一致」/ §八 文件清单） | ✅ **已闭合 ⇒ 从待派发表移除**（⛔ 旧引用 `S3b-laravel-cap.md:35` 与 `README.md:127` 已过期） |
+
+**同批复验发现**：R25 报告 **§9 有一个从未登记的 owner 待裁项**（v2 模板是否补 `unique` 分支与索引名后缀）⇒ 已登记为 **§3 #16**。
+
+### 81.3 本轮派发（2 批，**均只读**，故零域冲突、主 worktree 零写入）
+
+| 批 | 性质 | 核心任务 | 服务的裁决 |
+|---|---|---|---|
+| `r58-a-gap014-gap011` | **只读取证**（突变实验在 `git worktree add --detach /tmp/r58a` 内） | **A（核心）**：6 条 `generated_target` 声称的语义，**今天到底被哪条断言钉住** —— 逐条给「载体 file:line + 比较点 file:line + **语义突变实测**（红/绿）+ 结论（已承重/零承重/不可补）」。🔴 针对 `PROGRESS §3.1` 的警告（`ps:emphasis` 承重突变时 `TestV2IRGolden` 不红）判「**语义在 golden 里 ≠ 有会变红的闸门**」。**B**：量化 `GAP-011` 的代价（v1 frontend golden 的 `source:` 块**出现次数** + 它唯一断言的信息 + 「切 v2 会漏掉哪类真实缺陷」）⇒ §80.4 记该项**「未量化」** | **§3 #15**（GAP-014）· **§3 #12/#14**（GAP-011） |
+| `r58-b-gap013-producers` | **只读取证**（施工单 + 影响面，⛔ 不改码） | 对 `wrong-app` / `wrong-entity` / `restricted-field` 三例逐例给：① 确切插入点（file:line + 现有相邻片段）② **号位取舍**（查映射表确认 `PRES-003`/`PRES-PROJ-001` 的 Reserved/Active 与 raiser + `analysis_codes_test.go:154` 的翻转强制）③ **影响面**（哪些 golden/语料需重生成 + 三类 regen env 名 + **conformance 计数会不会移动**）④ **独立复核**「`excluded:` 是死 YAML」并找他真正生效的排除机制 ⑤ 两条路的**可执行施工单** | **§3 #13**（GAP-013） |
+
+### 81.4 为什么这两批是「只读」而不是直接施工
+
+1. **三项裁决的代价未量化**：`GAP-011` 的 `source:` 轴代价 =「未量化」（§80.4）；`GAP-014` 的 5 条「语义已在 v2 golden 内」是**前一轮的静态结论**，而 §3.1 已记载一条**反例**（`ps:emphasis` 突变不红）⇒ 必须先实测「会不会变红」才能定「补断言是不是白补」。
+2. **纪律匹配**：台账 §2 第 18 条同族② —— 「只读批的**否定结论**价值不打折 ⇒ 派实现批时给**阶段 0 不可行即停**的出口」。本轮把出口前置成整批性质。
+3. **`v1 冻结`**：本轮⛔ 不碰任何 v1 文件；突变实验全部在**隔离副本**内做 ⇒ 合规。
+
+### 81.5 反循环设计（写进两个 prompt 的硬约束）
+
+- 每批声明**停止条件**（任务项全部给出结论 + 报告写完即停，不深挖相邻议题）。
+- 单条任务 **15–20 分钟无实质进展即跳过并如实登记**；整批上限 **45–50 分钟**。
+- ⛔ 「构建失败不构成承重证明」；⛔ 不为凑结论反复重试。
+- 报告上限 200–250 行；对 main 只回 **≤30 行摘要**（含关键 file:line）⇒ **root 上下文保持简短**。
+
+### 81.6 下一步
+
+1. 两批只读报告回来后 ⇒ lead **换口径独立复核**（⛔ 不采信自述）⇒ 收口到 **§82**。
+2. 按复核结果把 `§80.4 B` 的可派发工程量**逐项转施工单**（⚠️ 施工前先取 owner 的 3 项裁决）：
+   - 5 条具名断言（若 R58-A 判「零承重」）——⚠️ `recordPass` 会移动 conformance 计数（`runner.go:176-179` 的既有忌讳），须先定「新增 check ID」还是「折入既有 check ID」。
+   - v2 侧补 3 个诊断生产者（若 owner 选「补」）。
+   - 2 处 stale 注释（`runner.go:852-855`「v2 never opens presentation.yaml」**已被 `R57` 实测推翻** · `manifest.yaml:20-23`「runner asserts them against goldens it compiles itself」）。
+3. 施工闭合后再跑 `targets.x6` / acceptance **今日证据**（否则证据会被后续改动再次作废）。
 
 ---
 
