@@ -4932,3 +4932,42 @@ value_gate_test.go:391  committed manifest has 17 queries but the results fixtur
 
 ---
 
+## §69 ✅ 第 49 轮（`R49`）收口 + 📌 第 50 轮（`R50`）派发 —— S3d 前置实现开工
+
+**开工锚点** `HEAD = 45bf81d` → `R49` 收工 `a512940`。两批**只读**，均只新建报告。
+
+### 69.1 R49 两批结果与 lead 独立复核（⛔ 未采信自述）
+
+| 批 | 提交 | agent 自述 | 我的独立复核 |
+|---|---|---|---|
+| `r49-agui-emit-compare-of` | `87e2ea9` | 实机验证 `cmd/agui-emit`；输出与 committed `events_all.ndjson` 逐字节相同 | ✅ **我独立复现**：`agui-emit -contract …/analytics.json -results …/results.json` ⇒ 输出 sha256 `5397a15e378da0bfa22a5e48943d9ed0b9e965f82a36d4c2b78f4079ffe563ed`，与 golden **逐字节相同**（`diff` 无差异）；`analytics.json` sha256 `3f18f129…` 未变（反证突变已还原） |
+| `r49-v2-frontend-proj-plan` | `a512940` | tir2 载体 / 接线 / 门禁 / golden 全清单 | ✅ 亲验 tir2 无 `PageBlock`（零命中）· `compile.go:322/:339` · v2ir golden **恰 10 个** · `v2_ir_test.go:96/108` 双名单 · `v2_conformance_golden_test.go:179`（**在 `internal/conformance/`**，纠正 agent 路径笔误） |
+
+### 69.2 🔴 `D-26` 重开条件 3 **已销**，且结论比原命题更强
+
+原命题「`cmd/agui-emit` 只认 `compare_of`」被**实机否定**：消费者**根本不读** `generated`/`compare_of`（`main.go` 的 `query` 无对应字段）；孪生被正确处理靠的是**结构信封**（`id` → `queryId`、`params` → `analytics.params`、`columns` → `analytics.columns`/`row`）。
+⇒ **零 schema 扩张成立且有余**（连那两键都不参与发射映射）；三孪生 `bound` 平移与 `D-26 判据②` 一致（`visits_vs_prev_prev` `-2/-1`、`visits_year_ago_prev` `-12/-11`、`deals_year_ago_prev` `years:-1`/anchor）。
+⚠️ **副作用登记（待裁）**：`generated`/`compare_of` 属**成文契约但当前无消费者**（与 `analytics.schema.json:64-72` 一致）⇒ 若长期无消费者，应裁「保留为契约元数据」还是「移除以避免被误认为已接线」。
+
+### 69.3 🔴 lead prompt 笔误被 agent 纠正（**已采纳**）
+
+我在 `R49` 派发信里称「`capabilities_probe_test.go` 的 15 项 pending 含 7 条 `ps:*` ⇒ 须改计数」。agent 纠正：该名单是**后端** pending，其 docstring `:39-52` 逐字「deliberately unaffected by the Presentation-Spec entries … registered on `Frontend.Pending` only」。
+✅ **我复核采纳**：`wantProbePending` 15 项内**确无** `ps:`（4 处 `ps:` 全在注释）⇒ **该测试不动**。
+⇒ 同 `MEMORY.md §4`：agent 会纠正 lead 的 prompt 笔误 —— **写进 prompt 的路径/断言必须先自核**。
+
+### 69.4 📌 `R50` 派发（切片 A，实现批）
+
+**开工锚点** `HEAD = a512940`。批 `r50-projectv2-sliceA`：接通 **`ps:label` + `ps:form-order`**（载体已存在：`tir2.PageCol.Label`、`tir2.Page.Fields`）⇒ **本切片零新 tir2 字段、零模板影响**。
+- 交付：`presentation.ProjectV2` 投影入口 + `compile.go runV2` 接线（`lower.Lower:322` 后、`wire.Wire:339` 前）+ 门禁收缩（`ps:*` **7 → 5**）+ 11 个 golden 重生成（10 v2ir + 1 `internal/lower/testdata/ps-narrow-list-columns`）**逐条归因**。
+- 唯一可改域：`internal/presentation/**` · `internal/compile/**` · `internal/lower/**` · `internal/conformance/**`（⛔ 排除 `targetlayer.go`）+ 新建 `reports/R50-projectv2-sliceA.md`。
+- ⛔ 禁改：`templates/**` · `internal/tir2/**` · `internal/analytics/**` · `conformance/extensions/**`。
+- **正向判据**：反转后的 `TestPresentationX6V2ReadsPS` 必须在接通后能捕获「v2 不读 PS」；且**至少一个 PS-bearing 输入**的 golden 须显示 label/order 的**实际投影**（否则＝只改名单没接通 ⇒ 如实报告）。
+- ⚠️ 必查：`crm` 输入是否 PS-bearing（决定其 golden 是否只受 pending 段影响）。
+
+### 69.5 后续切片（方案批建议，⛔ 逐批串行，不得并行改 `tir2`）
+
+B = `ps:emphasis`（`tir2.PageCol.Emphasis`，新字段）· C = `ps:blocks`（`tir2.Page.Blocks` + 新 `PageBlock` + 两个 v2 `form.vue.jet` 新增 Blocks 段）· D = `ps:compose`（⚠️ **唯一触 `wire.go`**，风险最高：`wire.go:407-425` 的 `listRowFields` 会把 compose 列判成非法列）。
+⇒ 全部完成后 `ps:*` 仅剩 `ps:interaction` / `ps:overlay`（**预存 v2 缺口**，v1 亦未落地）。**至此方可执行 D1–D4 删除（A→B→C 分批）**。
+
+---
+
