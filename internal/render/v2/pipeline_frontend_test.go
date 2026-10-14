@@ -254,6 +254,78 @@ func TestRenderFrontendFixture(t *testing.T) {
 	}
 }
 
+// blocksFixtureTemplates is frontendFixtureTemplates with the form template
+// extended to mirror the real v2 targets' block branch
+// (templates/vue.v2/overlays/form.vue.jet:100-110): a form that declares
+// blocks renders one titled panel per block and does NOT fall back to the flat
+// widget list. The shared fixture is copied rather than edited so the other
+// frontend tests keep asserting the flat-list shape unchanged.
+func blocksFixtureTemplates() map[string]string {
+	tpl := make(map[string]string, len(frontendFixtureTemplates))
+	for k, v := range frontendFixtureTemplates {
+		tpl[k] = v
+	}
+	tpl["form.vue.jet"] = "form {{ .Entity }} widgets[{{ .WidgetsBody }}] " +
+		"blocks[{{ if .HasBlocks }}{{ range .Blocks }}panel({{ .Title }})[{{ .Body }}];{{ end }}{{ end }}]"
+	return tpl
+}
+
+// TestRenderFrontendBlocksRenderPanel is the ps:blocks RENDER-axis gate.
+//
+// ps:blocks gained a second carrier in R50 slice C: tir2.Page.Blocks (IR) and
+// the rendered collapse panel (view model -> template). The IR axis is gated
+// by TestV2IRGolden/conformance-presentation-x6, but before this test the
+// render axis had NO gate: mutating context_frontend.go's block branch
+// (`if len(p.Blocks) > 0` -> `if false && …`, still compiling) drops every
+// <t-collapse-panel> from the rendered form while the entire repo stays green,
+// because nothing rendered a PS-bearing form and looked at the output.
+//
+// This test drives the same code path (a form page carrying tir2.PageBlock
+// values) and asserts the block is what the view model renders: the panel
+// appears with the block's title and fields, and the flat widget list is
+// suppressed. It fails for the right reason under the mutation above — the
+// panel section goes empty and the fields fall back into the flat list.
+func TestRenderFrontendBlocksRenderPanel(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, blocksFixtureTemplates())
+	r := loadFrontendFixture(t, dir)
+
+	fe := fixtureFrontend()
+	// One declared field group, over the create and edit form pages (both
+	// project to the same CustomerForm.vue component, so which one renders is
+	// irrelevant — both must carry the block).
+	block := []tir2.PageBlock{{
+		ID: "main", Type: "field-group", Title: "基本信息",
+		Fields: []string{"name", "budget"},
+	}}
+	fe.Pages[1].Blocks = block
+	fe.Pages[2].Blocks = block
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderFrontend(fe, fixtureFrontendBackend(), out); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(out.root, "frontend/src/views/CustomerForm.vue"))
+	if err != nil {
+		t.Fatalf("read form output: %v", err)
+	}
+	got := string(body)
+
+	// The declared block must render as a titled panel that carries the
+	// block's fields — not an empty panel, and not the flat list.
+	if !strings.Contains(got, "panel(基本信息)[Wstring:name") {
+		t.Fatalf("a PS-declared form block must render its panel with the block's fields; got:\n%s", got)
+	}
+	if !strings.Contains(got, "Wmoney:budget") {
+		t.Fatalf("the block's second field must render inside the panel; got:\n%s", got)
+	}
+	// The flat widget list must be suppressed when blocks are declared — the
+	// panel is the only place the fields may appear. This is the half the
+	// mutation violates: it leaves WidgetsBody populated and Blocks empty.
+	if strings.Contains(got, "widgets[Wstring:name") {
+		t.Fatalf("with blocks declared the flat widget list must not be emitted as well; got:\n%s", got)
+	}
+}
+
 // The frontend once outputs are enumerable before the render runs.
 func TestFrontendOnceOutputsExpand(t *testing.T) {
 	registry := strings.Replace(frontendFixtureRegistry,

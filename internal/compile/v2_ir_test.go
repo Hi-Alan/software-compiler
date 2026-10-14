@@ -9,6 +9,19 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 )
 
+// v2GoldenSample binds one golden directory under testdata/v2ir to the input
+// directory the v2 pipeline lowers for it. The name doubles as the golden
+// directory name.
+type v2GoldenSample struct {
+	name     string
+	inputDir string
+}
+
+// v2ExampleSample is the common case: a sample whose input is examples/<name>.
+func v2ExampleSample(name string) v2GoldenSample {
+	return v2GoldenSample{name: name, inputDir: filepath.Join("..", "..", "examples", name)}
+}
+
 // TestV2IRGolden locks the v2 Target IR (internal/tir2, produced by
 // internal/lower) for the acceptance samples of the delivered batches:
 // crm, lookup-demo and led-erp (S3a-1, S3-0 report §7.4.3 S3a-1 row), plus
@@ -36,13 +49,36 @@ import (
 //
 // Set S3A3_REGEN_V2IR=1 to regenerate after an attributed lowering change
 // (never blind-refresh: diff and attribute every line first).
+//
+// The sample table is (name, inputDir), not a bare name list: most inputs
+// live under examples/, but the presentation.x6 conformance fixture lives
+// under conformance/extensions/ and has no examples/ counterpart. Registering
+// it here is what closes GAP-011 — before this entry the three artifacts in
+// testdata/v2ir/conformance-presentation-x6 were written once and compared by
+// nothing (neither this test's examples/ table nor r9b1Samples, which only
+// names the three conformance goldens it owns), so a lowering change could
+// drift them silently. A golden that nothing reads is not a gate.
 func TestV2IRGolden(t *testing.T) {
 	regen := os.Getenv("S3A3_REGEN_V2IR") == "1"
-	examples := []string{"crm", "led-erp", "lookup-demo", "quote-to-cash", "procurement", "led-erp-full"}
-	for _, name := range examples {
-		name := name
-		t.Run(name, func(t *testing.T) {
-			inputDir := filepath.Join("..", "..", "examples", name)
+	samples := []v2GoldenSample{
+		v2ExampleSample("crm"),
+		v2ExampleSample("led-erp"),
+		v2ExampleSample("lookup-demo"),
+		v2ExampleSample("quote-to-cash"),
+		v2ExampleSample("procurement"),
+		v2ExampleSample("led-erp-full"),
+		// The PS-bearing conformance fixture. Its golden dir keeps the
+		// conformance- prefix so it cannot collide with any examples/ golden.
+		{
+			name:     "conformance-presentation-x6",
+			inputDir: filepath.Join("..", "..", "conformance", "extensions", "presentation.x6", "input"),
+		},
+	}
+	for _, sample := range samples {
+		sample := sample
+		t.Run(sample.name, func(t *testing.T) {
+			name := sample.name
+			inputDir := sample.inputDir
 			first := runV2ForGolden(t, inputDir)
 			// Determinism: a second full v2 run must serialize identically.
 			second := runV2ForGolden(t, inputDir)
