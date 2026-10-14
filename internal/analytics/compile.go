@@ -343,6 +343,18 @@ func compileQuery(q *Query, ent *EntityView, snap *Snapshot, subject string) (Qu
 				fmt.Sprintf("measure %s aggregates %s.%s", m.Name, ent.Name, m.Field)))
 			continue
 		}
+		// `per` is a field this measure READS — it is the inner GROUP BY key of
+		// a per-reference average (PerColumn) — so it goes through the same
+		// authorization question as the aggregated field beside it. Validate
+		// has already proved Per names a declared reference field on this very
+		// entity (validateMeasurePer), so ent.Field(m.Per) exists and the
+		// rejection here can only come from the visibility rules, never from a
+		// resolution failure.
+		if m.Per != "" && !isAllowed(allowed, m.Per) {
+			rejections = append(rejections, rejectField(snap, ent.Name, m.Per, subject,
+				fmt.Sprintf("measure %s averages per %s.%s", m.Name, ent.Name, m.Per)))
+			continue
+		}
 		for fi := range m.Filter {
 			f := m.Filter[fi].Field
 			if f == "" || isAllowed(allowed, f) {
@@ -640,6 +652,13 @@ func grantsFor(ent *EntityView, allowed map[string]FieldView, q *Query, subject 
 		m := &q.Measures[i]
 		if m.Field != "" {
 			consumed[m.Field] = true
+		}
+		// `per` is read (an inner GROUP BY key), so it is a consumed field and
+		// belongs on the grant list beside the measure's own field — otherwise
+		// a field the query actually reads would be missing from the auditable
+		// "authorization was applied" record.
+		if m.Per != "" {
+			consumed[m.Per] = true
 		}
 		for _, f := range m.Filter {
 			if f.Field != "" {
