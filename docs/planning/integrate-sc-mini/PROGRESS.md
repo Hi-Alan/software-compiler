@@ -4769,3 +4769,57 @@ value_gate_test.go:391  committed manifest has 17 queries but the results fixtur
 
 ---
 
+## §66 ✅ 第 47 轮收口（`R47` 两批）—— `§60.4-4` 落码 + 42 处违例逐条打标
+
+**开工锚点** `HEAD = 0f7c42b` → **收工**同。两批并行，域互斥。
+
+### 66.1 两批结果与 lead 独立复核（⛔ 未采信 agent 自述）
+
+| 批 | agent 自述 | 我的独立复核 |
+|---|---|---|
+| `r47-diag-failclosed` | 两条裸 `error` 改为**已注册码**（复用 `PRES-064`/`PRES-066`，未新增号位） | ✅ 改动面仅 `internal/analytics/{sqlgen.go,sqlgen_test.go}`（`26+/4−`、`47+/5−`）；`regress.sh test ./internal/analytics ./internal/conformance` **双 PASS**；计数 `133 / 77 / 51 / 79 / 67 / 50` **逐数不变** |
+| `r47-audit-tagging`（只读） | 42 条 → T1 **18** / T2 **24** / T3 **0** / T4 **0**；更正 `R44-1` 的「≈26」为 24 | ✅ 承重证据逐条复核通过（见 66.3）；清单 3+8+31=42 且**明示被剔出项与理由**，与总报告「存疑 4 / 按设计 9」**逐数吻合** |
+
+### 66.2 `§60.4-4` 的实现要点与**我的裁定**
+
+- `internal/analytics/sqlgen.go` 新增 helper `unloweredRefusal(code, message)`（`:606-626`），把两条裸 `error` 改为**结构化诊断**：
+  · `per` + 兄弟 measure（`:573`）→ **`PRES-064`**；· `duration` + 兄弟 measure（`:593`）→ **`PRES-066`**。
+- 断言从**消息子串**升级为「**码 + 消息**」（`refusalCarriesCode` 走 `diagnostic.FromError` 取**结构化**码，⛔ 不是 grep 消息里的码串）⇒ **严格更强**，⛔ 无删除、无放宽（E1 用未注册的 `PRES-999` 触发**双红**：本批断言 + 全仓 `TestEveryCodeLiteralIsRegistered`）。
+- 🔴 **裁定：接受「复用族码而非新增号位」**。依据（🅒 我亲核，`HEAD=0f7c42b`）：
+  | # | 事实 |
+  |---|---|
+  | 1 | 本仓范式是**族级码 + 具体消息**：`PRES-066` 已覆盖 duration 的 **8** 条子规则（`validate.go:494/506/510/515/520/527/551/556`）、`PRES-064` 覆盖 per 的 **5** 条（`:576/580/585/589`）、`PRES-046` 覆盖 compare **全部**规则 |
+  | 2 | `validate.go:483` docstring **逐字自述复用理由**：「each reused rather than duplicated, so the duration arm and the require arm **cannot drift**」 |
+  | 3 | `PRES-068`（"analysis measure duration conflicts with per or filter"）**不可用** —— 其 meaning **穷举了 per\|filter**，而「兄弟 measure」两者都不是 ⇒ 用它会**加宽一个已具名两项的码** |
+- 🔴 **我另查出的一处残留（agent 未报）**：新诊断的 `Location` 为**空**（`unloweredRefusal` 调 `pres(code, "", msg)`；`pres` 的 `location` 参数**无「非空」约束**，我全仓检索无此校验）⇒ **可断言性达成，但定位性弱于校验期诊断**。补偿：消息逐字带 measure 名与 `N other measure(s)`。见 66.4 #2。
+- **重开条件（登记）**：若 owner 裁定「**一码一规则**」，则须**新增号位 + 跨域改映射表**（`internal/diagnostic/codes.go:251` 记 `PRES-067` 为**故意留空禁补**；且映射表不在本批可改域）⇒ 属 owner/跨域面，本批 ⛔ 未越域。
+
+### 66.3 `R47-audit-tagging` 的两条关键结论（承重证据我逐条复核）
+
+- **42 条实际存在**：A 域 3 + B 域 8 + C 域 31 = **42** ✅；并**明示被剔出项与理由**（`A-F4` 与 `C-R-11` 同一代码点去重、`A-F5` 轴外、存疑 4、按设计 9）⇒ 口径自洽、可复现。
+- 🔴 **`R44-1` 的「≈26 条仍需修」更正为 24**（我复核**接受**）：`R44-1` 的 ≈26 = 42 − 16，只减了总报告 `:19` 的「**16 条 C 域 v1**」，而那是**`internal/render/pipeline` 目录口径**；漏掉两条**同样随 S3d 消失但不在该目录**的 v1 资产：
+  · **`A-F3`** ← `internal/pass/lower.go:32-37`（**D2** v1 附属）；
+  · **`R-30`** ← `templates/laravel/overlays/methods/list.php.jet:11`（**D4** v1 模板目录）。
+  承重行我**亲核**：`list.php.jet:11` 逐字 `$query->orderByDesc('id')->paginate(20)`；`compile.go:94` `case PipelineV2:` → `runV2`（`:239`）**早退** ⇒ 其后的 `:105-110` 为 v1 专属。
+- **T2 严重程度分布（`D-22` 排期输入）**：阻塞 **3**（`A-F1` `projection/wire` 的 `/api`、`B-P-01` `pattern` 的 `/api` **发射源**、`B-P-02` `:id` 形态）+ 重要 12 + 次要 9 ⇒ **3 条阻塞全在共享层 / v2，⛔ 不会因 S3d 消失**。
+- ⚠️ 该报告做了一处**反误判**（`R-04`：`internal/render/` **顶层**按路径会误判为 T1，实测 v2 **仍在使用** ⇒ 判 T2）——我复核**成立**：`internal/render/v2/{pipeline,target}.go` 实调 `render.ParseOverlays` / `render.CopyDir` / `render.NormalizeOutputPath`。
+  ⚠️ **过程留痕**：我初次核此处时用 `… | head -8` 截断，**差点**据此写下「这三个符号只在 v1/测试被调」的**假阴性**结论——去截断重跑后 v2 的调用点即出现。**§3 截断纪律在 lead 侧又兑现一次**。
+
+### 66.4 残留登记（⛔ 不得视作已解决）
+
+| # | 缺口 | 状态 |
+|---|---|---|
+| 1 | `PRES-064`/`PRES-066` 的**复用语义宽度**待 owner 追认（重开条件见 66.2） | 🆕 |
+| 2 | fail-closed 诊断的 `Location` **为空**（定位性弱）——最小修法：把 measure 的 spec 路径穿进 `GenerateSQL` | 🆕 |
+| 3 | `order`/`limit` 族的**同族裸 error**（`sqlgen.go:1051/1054`）本批**刻意未并入**：属另一概念（reference-resolution），且要接线的是**现存 `Reserved` 码 `PRES-040`**（全仓无 raiser，翻 `Active` 是独立任务） | 🆕 |
+| 4 | `R47-audit-tagging` 的 T1 是**静态可达性**结论（⛔ 未跑构建验证「删后仍可编译」） | 🆕 |
+| 5 | 上一轮：平移**单轴判别** · `compare` 的 `previous` **day/week 分支**无语料 · 值层**仅 sqlite** · `D-26` 重开条件 3 | 沿用 |
+
+### 66.5 下一步（候选，按价值序）
+
+1. **`S3d` 切换本体 —— 两项前置已清偿**：头号类型依赖风险**已销项**（`R45-tir-scope`）；可裁决清单（42 条 T1/T2 划分）+ D1–D4 可删面**已齐备**。⇒ **可请 owner 就「4 个裁决点 + X6 前端投影 `ps:*` 七条 pending 是否阻断切换」作裁决**（后者属能力平价问题，非类型依赖问题）。
+2. **`D-22` 排期**：T2 = 24（阻塞 3 / 重要 12 / 次要 9），其中 3 条阻塞全在共享层/v2。
+3. 残留 #1（码位治理）/ #2（Location 定位性）/ #3（`PRES-040` 接线）。
+
+---
+

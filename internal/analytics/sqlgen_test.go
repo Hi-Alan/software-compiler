@@ -8,6 +8,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/analytics"
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
 )
 
@@ -696,6 +697,14 @@ func TestUnloweredShapesAreRefusedNotSilentlyDropped(t *testing.T) {
 	cases := []struct {
 		name string
 		spec string
+		// code is the REGISTERED diagnostic code the refusal must carry. The
+		// assertion moved here from a message substring (it used to be the
+		// "cannot share" fragment): a caller can only assert on what is
+		// structured, and a bare error left the refusal unassertable. want is
+		// kept alongside it, because the code names WHICH shape was refused
+		// while the message says WHY — a code alone sends the reader to the
+		// table. Asserting both is strictly stronger than the old substring.
+		code string
 		want string
 	}{
 		{"per beside another measure", `version: "0.1"
@@ -707,7 +716,7 @@ queries:
     measures:
       - {name: c, agg: count}
       - {name: n, agg: avg, field: amount, per: customer}
-`, "cannot share"},
+`, "PRES-064", "cannot share"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -726,11 +735,36 @@ queries:
 			if _, _, err := analytics.GenerateSQL(res, artifactTarget(t)); err == nil {
 				t.Fatalf("GenerateSQL accepted %s; an unlowered shape must be refused, "+
 					"not silently dropped from the statement", tc.name)
-			} else if !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("refusal must name the unlowered shape (%q), got: %v", tc.want, err)
+			} else {
+				// The structured half: the refusal must carry the registered
+				// code, so a caller can switch on it instead of matching
+				// prose. This is what a bare error could not provide.
+				if !refusalCarriesCode(err, tc.code) {
+					t.Errorf("refusal for %s must carry the registered code %s "+
+						"(a bare error is unassertable), got: %v", tc.name, tc.code, err)
+				}
+				// The prose half is kept: the code says which shape, the
+				// message says why.
+				if !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("refusal must name the unlowered shape (%q), got: %v", tc.want, err)
+				}
 			}
 		})
 	}
+}
+
+// refusalCarriesCode reports whether err carries a STRUCTURED diagnostic with
+// code — the assertable form, extracted via diagnostic.FromError rather than by
+// matching the code against the error's prose. A test that grepped the message
+// for "PRES-064" would pass on an error that merely mentioned the number in an
+// unrelated sentence; this does not.
+func refusalCarriesCode(err error, code string) bool {
+	for _, d := range diagnostic.FromError(err) {
+		if d.Code == code {
+			return true
+		}
+	}
+	return false
 }
 
 // perSpec is a per-reference average: no dimensions (PRES-064 forbids a
@@ -1262,9 +1296,17 @@ queries:
 	if res.Failed() {
 		t.Fatalf("compile failed: %v / %v", res.Diagnostics, res.Rejected)
 	}
-	if _, _, err := analytics.GenerateSQL(res, artifactTarget(t)); err == nil {
-		t.Error("a duration measure beside a sibling lowered without error; it must fail closed " +
+	_, _, err := analytics.GenerateSQL(res, artifactTarget(t))
+	if err == nil {
+		t.Fatal("a duration measure beside a sibling lowered without error; it must fail closed " +
 			"rather than emit a statement that drops the sibling")
+	}
+	// The refusal must be assertable: it carries the registered code for the
+	// duration shape. This used to be a bare error, which a caller could not
+	// switch on — the §60.4-4 gap this test now pins shut.
+	if !refusalCarriesCode(err, "PRES-066") {
+		t.Errorf("the duration-sibling refusal must carry the registered code PRES-066 "+
+			"(a bare error is unassertable), got: %v", err)
 	}
 }
 

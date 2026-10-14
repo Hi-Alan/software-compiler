@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 )
 
@@ -569,10 +570,10 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 			continue
 		}
 		if len(q.Measure) != 1 {
-			return fmt.Errorf(
+			return unloweredRefusal("PRES-064", fmt.Sprintf(
 				"measure %s declares per %q beside %d other measure(s); a per-reference "+
 					"average owns its statement and cannot share one",
-				m.Name, m.Per, len(q.Measure)-1)
+				m.Name, m.Per, len(q.Measure)-1))
 		}
 		return b.buildPerAvg(q, m)
 	}
@@ -589,10 +590,10 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 			continue
 		}
 		if len(q.Measure) != 1 {
-			return fmt.Errorf(
+			return unloweredRefusal("PRES-066", fmt.Sprintf(
 				"measure %s declares duration beside %d other measure(s); a duration "+
 					"measure owns its statement and cannot share one",
-				m.Name, len(q.Measure)-1)
+				m.Name, len(q.Measure)-1))
 		}
 		return b.buildDuration(q, m)
 	}
@@ -603,6 +604,27 @@ func (b *sqlBuilder) build(q *QueryIR) error {
 		}
 	}
 	return b.buildComposed(q)
+}
+
+// unloweredRefusal builds the error for a LEGAL declaration this generator
+// cannot lower — one the validator accepts but that would force a statement
+// answering a different question than the spec asked.
+//
+// It carries a REGISTERED diagnostic code rather than a bare error, because a
+// refusal a caller can only recognise by parsing its prose is a refusal the
+// caller cannot assert on. The two codes it takes are the shapes' own:
+// PRES-064 (a per measure illegal for the query shape) and PRES-066 (a
+// duration measure illegal) — the same numbers the validator raises for the
+// sibling rules of each shape, reused here rather than duplicated, so a spec
+// author who reads the code sees one meaning for one mistake. The code's
+// severity comes from the registry (pres), so it stays the one place that
+// decides it.
+//
+// The message is kept verbatim in the diagnostic: the code says which shape
+// was refused, the message says WHY (which sibling, and that the measure owns
+// its statement) — a code alone would send the reader to the table.
+func unloweredRefusal(code, message string) error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{pres(code, "", message)}}
 }
 
 // queryForm reports whether an aggregate is spelled as a whole statement

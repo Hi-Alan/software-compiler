@@ -26,6 +26,8 @@
 14. **`grep -l` 的「文件级命中」≠「被消费」**：判某 artifact 是否被消费，必须看**命中的性质**（代码 / 注释 / 报错消息字符串），并给**消费点 `文件:行号`**。实测踩坑：由 `git grep -ln 'analytics.schema.json'` 得出「schema 被 `agui_e2e_test.go` 消费」，实为 `:31`/`:446` 注释 + `:470` 在 `fmt.Sprintf` 消息串；`go.mod` 无 schema 校验器、`cmd/agui-emit/main.go:42-47` 的 `column` 不读该字段 ⇒ 该 schema 是**成文契约但只有 2 条规则被手工移植为可执行检查**（`checkConsumerContractRules`）。⇒ 与 §3「grep 片段不得单独作语义证据」同族，此处补上「**受控词是 -l 时尤其危险**」。
 15. **注入正确 ≠ 测试正确**：verifier 必须**换变量**做受控对照（T-F1 删 mysql 臂 ⇒ 我删 sqlite 臂），并补一层**语义突变**（把 `<=` 改成 `<`，SQL 仍合法）——后者才是检验「闸门绿但产物坏」的那一层。只做「删臂」（构建失败路径）无法区分「闸门在管算术」与「闸门只管词汇缺不缺」。
 16. 🔴 **新特性的判别面必须逐轴清点**（2026-10-14 实测，`T-F7`）：不要问「有闸门吗」，要问「**这条语义的哪一轴被哪条闸门钉住**」。实测 `compare` 的**基线平移只有 `analytics.json` 文本 golden 一条轴**：值层闸门 `internal/conformance/value_gate_test.go:82-84` 逐字「binds these two dates to `:from`/`:to` **for every query regardless of the manifest's `bound` anchor**」⇒ 我自设计的反向实验（突变孪生 `months -2 → -3`）**值层绿、文本闸门红**。同族于第 10 条「闸门绿了 ≠ 在管这件事」，但此处的教训是**判别轴要数，不是闸门数要数**。
+17. **诊断码的粒度范式 = 「族级码 + 具体消息」**（2026-10-14 亲核确立，`R47`）：`PRES-066` 一个码覆盖 duration 的 **8** 条子规则、`PRES-064` 覆盖 per 的 **5** 条、`PRES-046` 覆盖 compare **全部**规则。⇒ 同族的新拒绝**优先复用族码**（`validate.go:483` docstring 逐字自述理由「reused rather than duplicated … **cannot drift**」），⛔ **不要**给每个子规则开新号位；尤其 ⛔ 不要用**meaning 已穷举具体情形**的码去装新情形（`PRES-068` 的 meaning 穷举了 per\|filter ⇒ 「兄弟 measure」不可塞进去）。新增号位的门槛：需同时改映射表，且 `internal/diagnostic/codes.go:251` 记 `PRES-067` 为**故意留空禁补**。
+   ⚠️ 同族残留：把裸 `error` 改结构化诊断时，**`Location`（`pres` 的第二个参数）容易留空**（lowering 期无路径上下文）⇒ 可断言但定位性弱；最小修法是把 spec 路径穿进 `GenerateSQL`。
 
 ## 3. 工具陷阱（本机 shell 的 grep/sed/find 是 toybox shim）
 - toybox 0.8.13 的 BRE 不支持 `\|`/`\d`/`\>`，无 `-P`，**静默返回空 + exit 1**（假阴性）。优先级：① Grep 工具（rg+PCRE2）② `~/.local/bin/rg` ③ shell 加 `-E` 或 `/usr/bin/grep`。
