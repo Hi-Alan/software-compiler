@@ -110,17 +110,35 @@
 
 ---
 
-## 本轮 `[自决]` 清单
+## 换口径突变复核（受控对照 · 决定性证据）
 
-> 依据条款：`AGENTS-02-decision-model.md` **§4 A 级**（① 可逆 ② 不触 §2 任一不变量 ③ 有闸门兜底）；留痕要求见 §7.1。
+**方法**：状态 G（已改名，门禁 1–4 全绿）→ 施加**单一**突变：**仅**将 5 个 `templates/*/target.yaml` 用 `git mv` 反向改回 `target.v2.yaml`（**不动任何代码**，人为制造「改名未完成」坏状态）→ 重跑**同一组**门禁 → 记录变红项 → **还原**（`git mv` 改回，`git status` 干净，仅 `?? regress.sh`）。
 
-| # | 条目 | 依据条款 | 影响面 |
+| 门禁 | 突变态 | 变红测试 / 报错首行 |
+|---|---|---|
+| 1 `go build ./...` | **绿**（exit 0） | 编译期不感知资产文件名 |
+| 2 `./regress.sh conformance presentation.x6` | 🔴 **红** | `CONF-001 warnings.duplicate-hint: read templates/gin/target.yaml: open templates/gin/target.yaml: no such file or directory` |
+| 3 `go test … -run TestValueGate` | **绿**（ok） | 该断言不经 target 清单文件 |
+| 4 `go test ./internal/render/v2/ -run 'TestRenderRealTemplate\|TestRenderFrontend'` | 🔴 **红** | `TestRenderRealTemplateFormDerive/vue`、`…/vue-cap`、`TestRenderRealTemplateAddressColumnCell/vue`、`…/vue-cap`：`load target: read ../../../templates/vue/target.yaml: open …: no such file or directory` |
+| 5 `go test ./... -count=1` | 🔴 **红** | 失败包：`internal/analytics`、`internal/compile`、`internal/conformance`、`internal/render/v2`（ok 由 18 降为 15）；代表首行 `sqlgen_test.go:170: load target: read ../../templates/laravel/target.yaml: open …: no such file or directory` |
+
+**结论**：**本改名面有闸门覆盖**（门禁 2 与 4、以及门禁 5 的 4 个包会因该改名变红）——**不是「无闸门覆盖」**。这正是 §4 R1/R2 陷阱（`discover.go` 发现逻辑 vs manifest 名耦合）的**可复现实例**。⛔ 未在突变态自行「修好」，原样记录后已还原。
+
+---
+
+## 本轮判级 — **B · 攒批**（原按 A 执行；lead 裁定更正）
+
+> **依据条款**：`AGENTS-02-decision-model.md` **§4「可逆」的判定 第 2 条**逐字列举「**`target.v2.yaml` 词汇表**」为**对外契约** ⇒ 本改名触及该条 ⇒ A 级三条（① 可逆 ② 不触 §2 不变量 ③ 有闸门兜底）**缺第①条** ⇒ 按 §4「三条缺一 ⇒ 降级」分流。因本改名**不阻塞**其余工作，落 **B · 攒批**（写 `OPEN-QUESTIONS.md`，攒批一次问），而非 C。
+> **说明**：**C1（同类改名）曾按 A 执行并被接受**；本次判 B 是**规则收紧后**的结果，⛔ **不代表 C1 有误**。
+> 注：闸门覆盖已由 §突变复核**实测存在**（非猜测），但第①条不成立，故不足以回到 A 级。
+
+| # | 「本轮 `[自决]`」条目（现判 **B**） | 依据条款 | 影响面 |
 |---|---|---|---|
-| 1 | `discover.go` 发现逻辑改为「扫描 templates 根下**所有**子目录」（删 `.v2` 后缀判据），并删去随之无用的 `strings` import | §4 A①②③：单文件可逆；不触 §2（target ID 仍取自 manifest `name`，非目录名）；门禁 2/4 兜底 | 仅 `templates/` 顶层目录可见性；v1 已删，无第二发现器争用 |
-| 2 | `manifestName` 常量 `target.v2.yaml`→`target.yaml`，并重写其命名理由注释 | §4 A①②③ | 全 target 清单加载路径的唯一常量 |
-| 3 | 非 markdown 的**注释**中 `templates/<name>.v2` / `target.v2.yaml` 一并更新（含 `targetlayer.go:26`） | §4 A①③；清单已含「targetlayer.go 注释」 | 仅注释文本，零运行期语义 |
-| 4 | 模板 manifest 头注「命名理由」段重写为「S3d 已去后缀」并**避免字面 `.v2`**（使 `templates/` 整树 `.v2` 零命中） | §4 A①③ | 仅 5 份 manifest 的注释 |
-| 5 | **不改**任何 markdown（`docs/**`、`gap.md`、`AGENTS-02`）与 Go 内 `.v2 IR` 语义短语 | §4 A 不满足（文档零命中无闸门覆盖 ⇒ 退回 B/见未决）；沿用 C1 未改文档先例 | 见 §未决 |
+| 1 | `discover.go` 发现逻辑改为「扫描 templates 根下**所有**子目录」（删 `.v2` 后缀判据），删无用 `strings` import | §4：触及对外契约 ⇒ B | 仅 `templates/` 顶层目录可见性；v1 已删，无第二发现器争用 |
+| 2 | `manifestName` 常量 `target.v2.yaml`→`target.yaml` + 命名理由注释重写 | §4 第2条（直接触及 `target.v2.yaml` 词汇表）⇒ B | 全 target 清单加载的唯一常量 |
+| 3 | 非 markdown **注释**中 `templates/<name>.v2` / `target.v2.yaml` 一并更新（含 `targetlayer.go:26`） | §4 第2条 ⇒ B | 仅注释文本，零运行期语义 |
+| 4 | 模板 manifest 头注「命名理由」段重写并**避免字面 `.v2`** | §4 第2条 ⇒ B | 仅 5 份 manifest 注释 |
+| 5 | **不改** markdown 与 Go 内 `.v2 IR` 语义短语 | §4：文档零命中无闸门覆盖 ⇒ B/未决 | 见 §未决 |
 
 ---
 
