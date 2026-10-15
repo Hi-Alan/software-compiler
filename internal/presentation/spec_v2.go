@@ -5,6 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // ProjectV2 applies the Presentation Spec (X6) overlay to the v2 frontend IR
@@ -51,22 +52,68 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 		return nil
 	}
 	var diags []diagnostic.Diagnostic
+
+	// PRES-003 (mirror v1 Project, spec.go:344-352): the PS app binding must
+	// match the BIR app name. Both sides must be non-empty before comparing,
+	// so an absent PS app (or an app-less BIR) is never falsely rejected — the
+	// same guard v1 uses. A mismatch is a hard error, exactly as in v1.
+	if spec.App != "" && frontend.App.Name != "" && spec.App != frontend.App.Name {
+		diags = append(diags, diagnostic.Diagnostic{
+			Code:     "PRES-003",
+			Severity: diagnostic.SeverityError,
+			Message:  fmt.Sprintf("presentation spec app %q does not match BIR app %q", spec.App, frontend.App.Name),
+			Location: spec.App,
+			Source:   trace.DocumentElement("presentation.yaml"),
+		})
+	}
+
 	// known is the entity's declared symbol set, built from every page of that
 	// entity before any overlay runs — the same accumulation v1's Project does
 	// (spec.go:354-369) before it validates. A compose column's Parts are
 	// checked against this set, so a Part naming a field or column the entity
 	// shows on ANY page is legal, exactly as in v1.
+	//
+	// pageKinds mirrors v1's Project (spec.go:355-362): it records which
+	// (entity, kind) page surfaces actually exist, so a PS view bound to a
+	// non-existent entity or to a kind the entity never renders can be flagged
+	// as PRES-002 (spec.go:380-383). Before this the v2 path only iterated the
+	// pages and silently skipped any view whose entity had no page, so a PS
+	// pointing at a missing entity produced no diagnostic at all — the exact
+	// "error that does not error" gap (R24-A) this repo forbids.
 	known := map[string]map[string]bool{}
+	pageKinds := map[string]map[string]bool{}
 	for i := range frontend.Pages {
 		p := &frontend.Pages[i]
 		if known[p.Entity] == nil {
 			known[p.Entity] = map[string]bool{}
+			pageKinds[p.Entity] = map[string]bool{}
 		}
+		pageKinds[p.Entity][p.Kind] = true
 		for _, f := range p.Fields {
 			known[p.Entity][f.Name] = true
 		}
 		for _, c := range p.Columns {
 			known[p.Entity][c.Name] = true
+		}
+	}
+
+	// PRES-002: a PS view bound to an entity/kind that has no matching page is
+	// invalid (mirror v1 Project, spec.go:380-383). api views are not pages and
+	// are validated elsewhere, so they are skipped. Diagnostics only — the
+	// projection loop below still runs for every matching page, so the IR is
+	// byte-for-byte unchanged for valid inputs.
+	for _, view := range spec.Views {
+		if view.Kind == "api" {
+			continue
+		}
+		if _, ok := known[view.Entity]; !ok || !pageKinds[view.Entity][view.Kind] {
+			diags = append(diags, diagnostic.Diagnostic{
+				Code:     "PRES-002",
+				Severity: diagnostic.SeverityError,
+				Message:  fmt.Sprintf("presentation view %q references unknown %s view for entity %q", view.ID, view.Kind, view.Entity),
+				Location: view.ID,
+				Source:   presentationViewSource(view.ID),
+			})
 		}
 	}
 	for i := range frontend.Pages {

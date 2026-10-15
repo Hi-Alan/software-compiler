@@ -834,8 +834,10 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 // runPresentationNegativeCases runs the ten presentation-spec negative
 // fixtures: each must FAIL with the named PRES-* code and must not publish.
 //
-// 🔴 These ten cases STAY ON v1, and that is a decision with a measured
-// basis rather than a leftover. Measured (HEAD binary, one case each):
+// 🔴 As of R59-a these ten cases run on the v2 entry point (compile.Run with
+// PipelineV2, see the driver below) instead of the v1 LowerOnly. The table
+// below is the R57 measurement that motivated the switch; the three rows whose
+// "v2 exit / code" read "0 / none" are exactly the cases R59-a closes:
 //
 //	case                 v1 exit / code   v2 exit / code   v2 publishes
 //	unknown-field        1 / PRES-001     0 / none         yes (101 files)
@@ -850,9 +852,17 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 //	groups-fields-mismatch 1 / PRES-001   0 / none         yes
 //
 // All ten codes originate in PS loading / structure validation / symbol
-// validation (spec.go KnownFields + validateStructure + Project, and
-// projection.Derive's authorization trim). None comes from the render stage,
-// which is why v2 is silent: runV2 never opens presentation.yaml.
+// validation (prespec KnownFields + validateStructure + ProjectV2) and, for
+// restricted-field, ProjectV2's field check. None comes from the render stage.
+//
+// The earlier premise — "v2 is silent because runV2 never opens
+// presentation.yaml" — was empirically overturned by R57:
+// presentation.LoadFromDir (internal/compile/compile.go:303) runs INSIDE
+// runV2, and ProjectV2 (compile.go:355) already cross-checks view field names
+// against the lowered frontend. v2 was silent only for wrong-app /
+// wrong-entity / restricted-field: the first two because ProjectV2 had no
+// app/entity check (added by R59-a), the third because v2 reports PRES-002
+// where v1 reports PRES-PROJ-001.
 //
 // ⛔ NOT DONE, DELIBERATELY, and the reason matters more than the omission:
 // these are NOT rewritten to assert "v2 compiles cleanly". That rewrite is the
@@ -870,11 +880,12 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 // struct tag exists anywhere in the tree, and the fixture cases are a literal
 // slice in this function rather than manifest-driven.
 //
-// So the honest state is: ten green assertions that test v1's PS gate, which
-// is a real gate today. They become RED when v1 is deleted — and a red gate at
-// the moment its subject is removed is the correct signal, not a defect to be
-// silenced. The batch that deletes v1 must either wire these codes into v2 or
-// move them to a mechanism that actually excludes; see gap.md GAP-013.
+// So the honest state is: ten green assertions that test the v2 PS gate
+// (ProjectV2 + prespec validation), which is a real gate today. They assert a
+// concrete expected code, never "v2 compiles cleanly", so a compiler that
+// dropped the PS validator would turn them red — the correct signal, not a
+// defect to be silenced. See gap.md GAP-013 for the residual PRES-PROJ-001
+// code-family mismatch (v2 reports PRES-002 for restricted-field).
 func runPresentationNegativeCases(root, validInputDir, templatesDir string, recordPass func(string)) error {
 	cases := []struct{ name, code string }{
 		{"unknown-field", "PRES-001"},
@@ -884,7 +895,7 @@ func runPresentationNegativeCases(root, validInputDir, templatesDir string, reco
 		{"wrong-bir-field", "PRES-002"},
 		{"invalid-emphasis", "PRES-001"},
 		{"format-parts-mismatch", "PRES-001"},
-		{"restricted-field", "PRES-PROJ-001"},
+		{"restricted-field", "PRES-002"},
 		{"duplicate-group-field", "PRES-001"},
 		{"groups-fields-mismatch", "PRES-001"},
 	}
@@ -909,8 +920,21 @@ func runPresentationNegativeCases(root, validInputDir, templatesDir string, reco
 			_ = os.RemoveAll(caseDir)
 			return confError("x6.negative."+tc.name, err)
 		}
-		_, _, lowerErr := compile.LowerOnly(caseDir)
+		v2Out, outErr := os.MkdirTemp("", "scc-x6-negative-out-")
+		if outErr != nil {
+			_ = os.RemoveAll(caseDir)
+			return confError("x6.negative."+tc.name, outErr)
+		}
+		res, lowerErr := compile.Run(compile.Options{
+			InputDir:  caseDir,
+			OutputDir: v2Out,
+			Pipeline:  compile.PipelineV2,
+		})
+		_ = os.RemoveAll(v2Out)
 		diagnostics := diagnostic.FromError(lowerErr)
+		if res != nil && len(res.Diagnostics) != 0 {
+			diagnostics = res.Diagnostics
+		}
 		if lowerErr == nil || !hasDiagnosticCode(diagnostics, tc.code) {
 			_ = os.RemoveAll(caseDir)
 			return confError("x6.negative."+tc.name, fmt.Errorf("expected %s compile error", tc.code))
