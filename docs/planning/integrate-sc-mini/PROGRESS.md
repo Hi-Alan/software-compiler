@@ -1253,6 +1253,34 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 
 - ✅ **GAP-013 闭合**：删 v1 前，`x6.negative` 10 例已全在 v2 入口跑且逐例断言具体错误码，无「改写断言降标准」。
 - ⚠️ **残留（已登记，非阻塞）**：`restricted-field` 码族不一致——v1 报 `PRES-PROJ-001`、v2 报 `PRES-002`（本批按 owner 裁决「接受 v2 既有码」，未在 `internal/projection/psdriven.go` 补 `PRES-PROJ-001` 生产者，因不在可改域）⇒ 记入 `gap.md` GAP-013。
-- ⏳ **仍在 owner 裁决**：§3 **#12**（GAP-011 `x6.frontend_projection` 切 v2 golden vs 保留 v1）· §3 **#17**（GAP-014 删 6 条死条目 vs 保留）· §3 **#18**（ps 两 pending 退休 vs 保留 backlog）。
+- ✅ **三项 owner 裁决均已下（2026-10-14）并闭合**：#12 GAP-011 = 切 v2 golden（`r60-b` `765de7a`，77/0 skipped 保持）；#17 GAP-014 = 删 6 条死条目 + 修注释（`r60-a` `93e1694`）；#18 ps pending = **doc-only 退休**（`r60-c` 枚举 blast radius=11 golden > 5 触发 stage-0 门禁停报，未改代码，仅文档登记为未来 backlog）。三项均经 lead 换口径独立复核。
 - ⏸ `targets.x6` / acceptance 今日证据：**排在施工闭合之后**（否则被后续改动作废）。
+- 🚀 **B 批（删 v1）已启动**（`r60d-b-delete-v1`，隔离 worktree `s3d-b-del` @ `/tmp/b-del`，主 worktree 与在途 `targetlayer.go` 零污染；全绿后由 lead 独立复核再 fast-forward 主线）。详见 **§84**。
+
+---
+
+## 84. R60 全面收口 + B 批（删 v1）启动（2026-10-14）
+
+### 84.1 三项裁决落地
+| 项 | 路线 | 批 / 提交 | lead 独立复核 |
+|---|---|---|---|
+| #12 GAP-011 | 切 v2 golden | `r60-b` `765de7a`（runner.go:738-764 复用 `backendSample.compare("frontend.ir.v2.yaml")`） | ✅ 提交仅 1 文件；conformance 独立重跑 77/0 skipped 保持 |
+| #17 GAP-014 | 删 6 条死条目 + 修注释 | `r60-a` `93e1694`（manifest.yaml −43 行） | ✅ 无 live `type: generated_target` 条目残留（残留 1 处为解释性注释）；计数锚点 77/0 skipped 保持 |
+| #18 ps pending | doc-only 退休 | `r60-c` 枚举 blast radius=11>5 触发门禁停报（0 改动） | ✅ 仓库 clean；owner 终裁 doc-only，不阻塞删除 |
+
+### 84.2 删 v1 前置盘点（对照 §80.4 门禁表）
+- ✅ GAP-014（#17）· GAP-013（R59 `c123eb0`）· GAP-011（#12）→ **3 个硬条件全闭合**
+- ⏳ **GAP-008 `crm-gin` T2 空洞** → 唯一「卡 owner」项，但 `gap.md:552` + §3.1(`:903`) 记「已登记·不阻断 S3d」⇒ **不阻断删除**，仅覆盖信心问题；本轮与 B 批并行**不阻塞**
+- ⏳ `targets.x6`/acceptance 今日证据 → 仍缺（~1h18m 需容器），按约定排 B 批施工闭合后跑
+
+### 84.3 B 批派发要点（隔离 worktree）
+- 执行域（`s3d-b-del` @ `/tmp/b-del`）：D1 `internal/render/pipeline/`（22）· D2 `internal/pass/` 8 文件 · D3 `internal/tir/types.go` · D4 `templates/{laravel,laravel-cap,vue,vue-cap}/`（319）· 附加 `internal/render/registry*.go` + `internal/conformance/closedset*.go`；引用修复 `compile.go`/`spec.go`/`main.go`/`runner.go`(:757/:912 已前批切 v2)/`negativepatch.go`(先核实是否真断链)。
+- 🔴 阶段 0 出口：build 在 60min 内无法恢复绿 ⇒ 停、不提交、报断链符号；⛔ 不碰 `targetlayer.go`；⛔ 不 merge 主线。
+- 验收：`regress.sh build` + `test ./...`( targeted 包) + `conformance <各扩展>`；残留引用 `PipelineV1`/`internal/(tir|render/pipeline)"` 须 0 命中（两手段）。
+
+### 84.4 下一步（B 批回来后）
+1. lead **换口径独立复核** `/tmp/b-del` 的 diff（删除文件清单 + 引用修复 + build/conformance 数字）→ 确认无越界、无静默 bless ⇒ `git merge`/`fast-forward` 主线（或 `git cherry-pick` 单提交）。
+2. 收口 **§85**；登记 B 批删除了哪些 v1 测试（conformance 计数变化须明示）。
+3. 补跑 `targets.x6` / acceptance 今日证据（排最后，否则被 B 批改动作废）。
+4. （可选）GAP-008 正式豁免登记，或并 C 批（改名 `tir2→tir`、`.v2` 去后缀）— C 批亦破坏性，须另立隔离 worktree 单批提交。
 
