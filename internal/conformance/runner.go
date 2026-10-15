@@ -735,30 +735,14 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	}
 	recordPass("x6.backend_projection")
 
-	// 🔴 `x6.frontend_projection` currently runs on v1. ⚠️ The reason this
-	// comment used to give — "tir2 has no carrier for any of them (PageCol is
-	// Name/Label/Type only; Page has no Blocks field)" — is NO LONGER TRUE as
-	// of R53: R50 slices A/B and R53 slice C gave tir2 the carriers for the
-	// label and emphasis overrides, the PS-declared form field order and the
-	// form blocks. What keeps this assertion on v1 is therefore no longer a
-	// carrier gap but an OPEN DECISION about which golden it should be
-	// compared against: v1's expected/frontend.ir.yaml (the PS-bearing
-	// artifact the v1 pass path produces) or a v2 golden. Registered as
-	// GAP-011 and PROGRESS §74.8 so the choice stays on the record instead of
-	// becoming a silent hole. ⛔ Do not read the paragraph below as "v1 found
-	// something v2 cannot": the v1 side here is `compile.LowerOnly`, which
-	// runs the v1 pass path and does not run wire.Wire either.
-	//
-	// Historical note (kept for the record): when this switch was written the
-	// fixture's frontend golden carried the compose column's
-	// format/parts/cell_expr, the label/emphasis overrides, the PS-declared
-	// form field order and the field-group blocks, and none of those facts
-	// reached the v2 frontend IR.
-	_, frontend, err := compile.LowerOnly(inputDir)
-	if err != nil {
-		return confError("x6.frontend_projection", err)
-	}
-	if err := compareYAMLFile(filepath.Join(expectedDir, "frontend.ir.yaml"), frontend); err != nil {
+	// GAP-011 closed (2026-10-14): frontend projection now compared on the
+	// v2 golden, not v1's compile.LowerOnly output. The v2 golden re-pins the
+	// same PS-dependent facts (compose column, label/emphasis overrides,
+	// PS-declared form order, form blocks); only v1's per-element `source:`
+	// provenance axis is dropped (zero semantic-loss, measured in
+	// reports/R58-a-gap014-gap011.md §4). Historical note: this assertion was
+	// on v1 only because tir2 lacked carriers pre-R53; R50/R53 closed that.
+	if err := backendSample.compare("frontend.ir.v2.yaml"); err != nil {
 		return confError("x6.frontend_projection", err)
 	}
 	recordPass("x6.frontend_projection")
