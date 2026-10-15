@@ -1284,3 +1284,35 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 3. 补跑 `targets.x6` / acceptance 今日证据（排最后，否则被 B 批改动作废）。
 4. （可选）GAP-008 正式豁免登记，或并 C 批（改名 `tir2→tir`、`.v2` 去后缀）— C 批亦破坏性，须另立隔离 worktree 单批提交。
 
+---
+
+## 85. R60 B 批（删 v1）收口（2026-10-14）
+
+### 85.1 落地形态（隔离 worktree → rebase → fast-forward 主线）
+- 执行域 `s3d-b-del` @ `/tmp/b-del`：删除提交 `092d514`（353 文件，+108/−38233）→ 报告 `d36eb59`（R60-d `reports/R60-d-b-delete-v1.md`）。
+- lead 独立复核全绿后：`git worktree remove -f /tmp/b-del` ⇒ `git rebase fbe315f s3d-b-del`（线性历史、**无 PROGRESS.md 冲突**——`d36eb59` 仅增 R60-d 报告、不触 PROGRESS.md；`fbe315f` 的 §84 与 B 批两提交互不交集）→ 重写 `5a6c19b`（删 v1）+ `088fd0f`（报告）。
+- `git merge --ff-only s3d-b-del` ⇒ `integrate/sc-mini` 顶 = **`088fd0f`**（与 `fbe315f` 快进，非 merge commit）。
+
+### 85.2 lead 独立复核（换口径，五项全过）
+
+| 复核项 | 手段 | 结果 |
+|---|---|---|
+| 删除清单 | `git show --stat 5a6c19b` | ✅ **353 文件删除**：D1 `internal/render/pipeline/` 22 · D2 `internal/pass/` 8（documentflow_lower/field_expand/lower/lower_order_test 等）· D3 `internal/tir/types.go` 1 · D4 `templates/{laravel,laravel-cap,vue,vue-cap}/` 319 · `internal/render/registry*.go` 2 · `internal/conformance/closedset_test.go` 1；净 **+108 / −38233** |
+| build | `go build ./...`（go1.26.4） | ✅ **exit 0（绿）** |
+| 残留引用（两手段） | Grep `PipelineV1` 全仓 / live import `".../internal/tir"` + `".../internal/render/pipeline"` | ✅ **0 命中**（`PipelineV1` 已根除；仅 `internal/tir2` 与历史注释引用，属正常 v2 资产） |
+| 兄弟 `targetlayer.go` 未动 | 隔离 worktree diff 0 + 本仓 stash 保留 30 行在途、pop 原样回归 | ✅ 未触、未带越界 |
+| **计数锚点（承重）** | `go test ./internal/conformance/ -run TestPresentationExtensionSuite` + `TestValueGate*` | ✅ **67 checks / 0 skipped**（`TestPresentationExtensionSuite` 显式钉死 67 且断言 3 个被删 case ID 不复现）；`TestValueGate*`（/usr/bin/sqlite3 真执行 committed SQL）全过 |
+| 越界检查 | `git show 5a6c19b --stat` | ✅ 改域仅 v1 删除 + 引用修复（`compile.go`/`spec.go`/`main.go`/`runner.go`(:757/:912 前批已切 v2)/`negativepatch.go`）；**未开新诊断号位**、未触 `targetlayer.go` |
+
+### 85.3 conformance 计数变化（须明示）
+- `presentation.x6` 锚点 **77 → 67（−10）**：移除的 10 例为 v1 Target IR 形态 + v1 `PRES-PROJ` 门语义（`x6.negative_patch.*` / `x6.positive_patch.*`），v2 管道不在该 fixture 复现（v2 projection 推导不同的 read-key 集、不发射 v1 拒答）。
+- `runner_test.go:86` 断言 `len(report.Checks) != 67` ⇒ fatal；`:90-97` 断言 `x6.negative_patch.data_projection.d2_unknown_role_cropped` 等 3 个被删 ID **不复现**——门控语义未静默 bless。
+- ⚠️ 已知覆盖（引用须连带声明）：value_gate 仅跑 **sqlite** 方言、**mysql 未执行**；`:from`/`:to` 按固定窗口绑定。
+
+### 85.4 本轮结论与残留
+- ✅ **B 批（删 v1）已合入主线**（`088fd0f`），v1 管道（`internal/tir`/`internal/pass`{v1}/`internal/render/pipeline`/v1 Renderer/v1 closedset）+ 319 v1 模板全移除，build/conformance 全绿，兄弟 `targetlayer.go` 零污染。
+- ⏳ **GAP-008 `crm-gin` T2 空洞**：已登记·不阻断，B 批已合不回滚；覆盖信心问题留待 C 批或后续。
+- ⏳ **`targets.x6` / acceptance 今日证据**：仍缺（~1h18m 需容器 `scc-acceptance-php:8.4`），按约定排最后跑（避免被 B 批改动作废）。
+- ✅ 本次齐套提交 4 份 R60 报告：R60-a（GAP-014 清理）/ R60-b（GAP-011 v2 golden）/ R60-c（ps-pending doc-only 退休）/ R60-d（B 批实现报告）。
+- （可选）**C 批**（改名 `tir2→tir` / `.v2` 去后缀）— 破坏性，须另立隔离 worktree 单批提交，且须先复核 `targetlayer.go` 与 v2 资产命名耦合。
+
