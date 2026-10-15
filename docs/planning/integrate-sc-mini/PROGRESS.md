@@ -1367,3 +1367,15 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 - ⏳ **T3** PROGRESS.md §67–§85 压缩（§9 零丢失脚本断言）defer 至 C2 落地后。
 - 📌 兄弟在途未提交（非本线产物，lead 不代提）：`targetlayer.go`（+30 SIGKILL/OOM）、`AGENTS.md`、`.workbuddy/memory/2026-10-14.md`。
 
+### 86.7 更正：GAP-008 仍为 hollow（实跑证据推翻 §86.6 的静态误判）
+
+- ⚠️ **§86.6 的「GAP-008 推翻（非空心）」论断错误，特此更正**：该结论来自 `t2-accept-agent` 的**静态代码 inspect**（仅见 `targetlayer.go:196-280` 有 `Scenarios` 逻辑 + `conformance/targets.yaml` 多处 `scenarios: true` + `t2_target_filter_test.go:203`），**误将「部分条目 `scenarios:true` 有真实逻辑」推广为「GAP-008（crm-gin）非空心」**。GAP-008 特指 **`crm-gin` 条目**，而该条目 `scenarios: false`。
+- ✅ **实跑证据（权威，supersede 静态 inspect）**：`general-purpose-2` 从当前源码（含兄弟在途 `targetlayer.go`）重建 `./scc` 后实跑 `scc conformance --extension targets.x6`（docker `scc-acceptance-php:8.4`，`--pull=never`），报告 `reports/T2-targets-x6-acceptance-evidence.md`：
+  - EXIT=0；T0 50/0、T1 20/0、T2 **15/0**、全局 **skipped=0**。
+  - `crm-gin` 仅 `t1.*`/`t1.once_abi.crm-gin` 实际执行通过；**`grep -c 't2.behavior.crm-gin' = 0`** ⇒ 其 T2 行为层覆盖为零。
+  - 机制链（file:line 已独立复核）：`conformance/targets.yaml:76` `crm-gin: scenarios: false` → `internal/conformance/targetlayer.go:181` `if entry.Scenarios { runEntryScenarios(...) }` 条件假 → 整块 T2 不进入，既不 `recordPass` 也不 `recordSkip`。
+  - 该 `scenarios: false` 在 `targets.yaml:35-70` 注释中被**显式登记为 GAP-008**（two independent causes；翻转前置 3 步，提前翻转变 required-skipped 红）。
+- **结论**：GAP-008 **保持 open / hollow**（「绿而空」），与 `gap.md:552` / `PROGRESS §3.1 #2` 定性逐字一致。删除 v1 管线后将失去在 gin 上做行为回归的手段——owner 批准 S3d 切换时须知晓 T2 全绿/零 skipped 的表象**不含 gin 行为回归能力**。GAP-008 **不阻断 S3d**（已登记）。
+- 🔬 **过程教训（记入续会话纪律）**：GAP-008 类「hollow」缺口只能由**真实 `scc conformance` 运行**证实/证伪；静态 inspect「某些条目 `scenarios:true`」不足且易误判（crm vs crm-gin 范围混淆）。lead 未对 `t2-accept-agent` 静态结论做实跑独立核实即采信，已纠正；今后 T2 类证据以实跑为准。
+- C1/C2 不受此更正影响：C1 改名未触 `targetlayer.go`/conformance 分发逻辑；C2 阻塞降级结论（§8.1）不变。
+
