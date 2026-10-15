@@ -104,7 +104,7 @@
 | 15 | 🔴 **`GAP-014` 的 6 条 `generated_target` 处置**（`conformance/extensions/presentation.x6/manifest.yaml:25/33/39/43/49/56`，均 `type: generated_target` + `status: pass`）：`R56` 实测**具名断言消费者从未存在**（`testTypeGeneratedTarget` 仅 `internal/conformance/negativepatch.go:25` 定义、全仓零使用；6 个 id 中 5 个在 `*.go` 零命中）⇒ **「账面全绿而闸门从未建过」**；`manifest.yaml:20-23` 注释声称「the runner asserts them against goldens it compiles itself」= **stale**（须一并修）。**`R57` 已量化四方案**：**① 补具名断言 = 5 条可补**（`compose_column`/`emphasis`/`form_order`/`form_groups`/`backend_crop`，对应语义**已在 v2 golden 内**，无新载体）；**`data_projection.derived` 不可直接补**（golden 是分叉的基线形状 ⇒ 硬指向会把「从未建过」升级为「**建错语义**」，比现状更坏；须先解 GAP-012）；**② 降级 `status` = 零影响**（`manifestTest.Status`（`negativepatch.go:45`）**全仓无读取点**）；**③ `excluded:` = 死 YAML**（无效）；**④ 只修注释**不闭合缺口。⚠️ 补 `recordPass` 会**移动 conformance 计数**（`runner.go:176-179` 记的「下游读成回归」忌讳）⇒ 请裁取舍 | 语义决策 | **高** | §80.2 · §78.3 · `gap.md:870-918` |
 | 16 | 🆕 **R25 报告 §9 的未登记待裁项**（`R58` 复核时发现）：**v2 的 `templates/laravel.v2/overlays/migration.php.jet` 是否补 `unique` 分支与索引名后缀，以「结构对齐」v1 模板？**R25 当时判断**不补**（`reports/R25-migration-index.md` §9 逐条理由：v1 的 `unique`/名字分支**无生产者**（`internal/pass/lower.go:361` 不设 `Unique`/`Name`）⇒ 是**休眠/不可达模板分支**，v1 可观测行为本就是「无名、非唯一索引」；且 `tir2.Index` 无 `Name`/`Unique` 字段，补模板分支须先扩 IR，扩出的字段**无生产者** ⇒ 死代码、无法用会变红的闸门钉死）。⚠️ 若要「结构对齐」⇒ 须先**定义 v1 从未实现的命名/唯一规则**（**新语义决策**，非对齐）。**v1 已冻结 ⇒ 本项只在 v2 侧，不违冻结**。请裁「维持不补 / 补结构」 | 语义决策 | 低 | `reports/R25-migration-index.md:258-269` |
 | 17 | 🔴 **`R58-A` 对 `#15` 的实测更正**（2026-10-14）：6 条 `generated_target` **本身确是死注册**（实测 conformance 报告共 `77 checks`，这 6 个 id **0 命中**；`negativepatch.go:236`/`:906` 只筛 `positive_patch`/`negative_patch`），**但它们声称的语义今天 6/6 全部被别的活闸门钉住，无一条「零承重」**（逐条突变实测见 `reports/R58-a-gap014-gap011.md` §2：`compose_column`/`form_order`/`form_groups` = **红/红** · `emphasis` = **绿/红**（红在 v2 子测试） · `data_projection.derived` = 经 `positive_patch.p3_l2_read_keys_and_view_modes` 红 · `backend_crop` = 纯 golden 漂移红/红）。⇒ **GAP-014 的真实形态 = 「同一语义被重复/错位登记在死条目上」，不是「闸门从未建过」**（与 §3.1 的担忧方向相反）⇒ **最小改动 = 删这 6 条死条目（或改写成指向活闸门的指针），不需新增任何断言**。⏳ **请 owner 裁处置**（`#15` 的四方案据此重排：方案①「补具名断言」已被实测证为**冗余**；若保留 `type: generated_target` 字段则必须给 `negativepatch.go` 加消费者 + `recordPass`，否则永远是「0 recordPass、0 skip」的绿而空条目） | 语义决策 | **中**（原「高」降级） | §82.1 · `reports/R58-a-gap014-gap011.md` §2.3 |
-| 18 | 🆕 **`ps:interaction` / `ps:overlay` 纳入「可放心删除 v1」前置**（owner 2026-10-14 已裁「纳入」）。⚠️ 但台账 §80.4 C 类记「两者 `internal/lower/lower.go:259-260` 注释逐字 `the pre-existing registration, kept` ⇒ **v1 亦未落地**」⇒ **「纳入前置」本身是否有意义待判**：若 v1 从未实现，删 v1 不失任何能力 ⇒ 把它列为删除前置会把**删除时点无谓推远**。`R59-b`（只读 scoping）在途核实：v1/v2 各自落地状态 + 最小可行定义 + 代价 + 「纳入会不会推远删除时点」 | 范围裁决（转取证） | 中 | §82.4 |
+| 18 | 🆕 **`ps:interaction` / `ps:overlay` 纳入「可放心删除 v1」前置**。🔴 `R59-b`（只读 scoping，`reports/R59-b-ps-interaction-overlay.md`）**已闭合**：两手段 0 命中 ⇒ **v1 与 v2 均无能力承载体**（v1 无 `Pending` 字段/无语法/`Project` 无分支；唯一存在形态 = `lower.go:258-261` append 进 `frontend.Pending` 序列化进 `pending[]`）。⇒ **列为删除前置是范畴错误**（删 v1 不失去任何 interaction/overlay 行为——它本就不存在）。**建议：不纳入删除前置**；owner 二选一：① **退休**这两条 pending（`lower.go:258-261` + 两测试正向名单 `v2_ir_test.go:144`/`v2_conformance_golden_test.go:185`，`tasks/S6a` 待办）② 或**保留**但只在文档登记为「v2 新增能力 backlog」（不阻塞删除，与 §3 C 类一致）。⛔ `ps:interaction` 真要落地 = 新建 PS 语法+Expand+tir2 载体+模板+golden，规模 L（S6a），会推远删除时点 | 范围裁决（已取证·待 owner 终裁退休/保留） | 中 | §82.4b · `reports/R59-b-ps-interaction-overlay.md` |
 
 ### 3.1 🔴 已登记但**不阻塞**的缺口（引用时须连带声明，⛔ 不得视作已解决）
 
@@ -1193,9 +1193,17 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 
 | 批 | 性质 | 任务 | 状态 |
 |---|---|---|---|
-| `r59-a2-gap013-producers` | **施工**（可改域仅 `internal/presentation/spec_v2.go` + `internal/conformance/runner.go` 的 3 处） | 按 `R58-b` §1/§5 施工单补 2 生产者（镜像 `spec.go:344-352` / `:355-362`+`:380-383`）；`restricted-field` 期望码改 `PRES-002`；`runner.go:912` 切 v2 入口（**阶段 0 出口**：非全绿即回滚，⛔ 不许改弱断言）；修 `:852-855` 已被推翻的 stale 注释；**两条新生产者各做语义突变承重证明**；计数锚点必须仍 **77 / 0 skipped** | 🔄 在途 |
-| `r59-b2-ps-interaction-overlay` | **只读取证** | `ps:interaction`/`ps:overlay` 的 v1/v2 落地状态（追到**消费点**）+ 最小可行定义 + 代价（含三类 regen env）+ **「纳入前置会不会推远删除时点」** | 🔄 在途 |
+| `r59-a2-gap013-producers` | **施工**（可改域仅 `internal/presentation/spec_v2.go` + `internal/conformance/runner.go` 的 3 处） | 按 `R58-b` §1/§5 施工单补 2 生产者（镜像 `spec.go:344-352` / `:355-362`+`:380-383`）；`restricted-field` 期望码改 `PRES-002`；`runner.go:912` 切 v2 入口（**阶段 0 出口**：非全绿即回滚，⛔ 不许改弱断言）；修 `:852-855` 已被推翻的 stale 注释；**两条新生产者各做语义突变承重证明**；计数锚点必须仍 **77 / 0 skipped** | ❌ **4 次连续 500 基础设施错误**（51s/2s/68s/4m12s），工作区已确认**零残留**、无 `/tmp/r59*` worktree ⇒ 重新派发 `r59-a3`（见 §82.7） |
+| `r59-b2-ps-interaction-overlay` | **只读取证** | `ps:interaction`/`ps:overlay` 的 v1/v2 落地状态（追到**消费点**）+ 最小可行定义 + 代价（含三类 regen env）+ **「纳入前置会不会推远删除时点」** | ✅ **已闭合**（报告完整 100 行；agent 在 500 死前已写完交付物，结论见 §82.4b） |
 | `targets.x6` 今日证据 | 待派 | 按 §82.3 owner 裁决纳入，但**排在施工闭合之后**（否则证据被后续改动作废）；~1h18m、需容器、`--pull=never` | ⏸ 待施工闭合 |
+
+### 82.4b `r59-b2` 结论（scoping 已闭合 · owner 待终裁退休/保留）
+
+- **唯一生产点**（两手段一致）：`internal/lower/lower.go:258-261` 把 `ps:interaction`/`ps:overlay` 两个字符串 append 进 `frontend.Pending` → 序列化进 `frontend.ir.v2.yaml` 的 `pending[]` 段（10 个 v2ir 样本 + 1 个 ps-narrow golden，共 11 处）。
+- **零能力承载**（强否定，两手段 0 命中）：无对应 `tir2` 字段、无模板分支、无 golden 语义段；`grep -rniE 'interaction|overlay' internal/prespec internal/tir` = 0；`grep -rnE '^\s*(interaction|overlay):' {conformance,examples,internal}/**/*.yaml` = 0。
+- **v1 亦未落地**：v1 `internal/tir/types.go`（`FrontendIR`）**无 `Pending` 字段**；`presentation.Project`（`spec.go:341`）只覆盖 label/emphasis/compose/form-order/blocks 五类；PS schema 无 `interaction`/`overlay` 关键字（`KnownFields(true)` ⇒ 写了报 `PRES-001`）。权威对照 `R49-v2-frontend-proj-plan.md:90-98` 两行源字段均标「—」。
+- **结论**：列为「可放心删除 v1」前置 = **范畴错误**（删 v1 不失去任何 interaction/overlay 行为，它本就不存在）。**建议不纳入删除前置**；owner 二选一：① 退休这两条 pending（§4.2，零 tir2/模板改动）② 保留但登记为 v2 新增能力 backlog（不阻塞）。
+- ⚠️ 证据强度边界：以上为静态阅读 + grep 计数，支持「v1 未落地 / 零语义承载」**强否定**；「删除时点推远」是**推断**（S6a 为 L 且有人审门）。
 
 ### 82.5 ⚠️ 本轮基础设施事故（记入台账，供新会话判断）
 
@@ -1205,8 +1213,9 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 
 ### 82.6 下一步
 
-1. `r59-a2` / `r59-b2` 回来后 lead **换口径独立复核** ⇒ 收口 **§83**。
+1. `r59-b2`（scoping）**已闭合**（§82.4b）；`r59-a3-gap013-impl`（施工）**重新派发中**（前 4 次 500 系基础设施降级，工作区零残留）；回来后 lead 换口径独立复核 ⇒ 收口 **§83**。
 2. 取 owner 两项终裁：§3 **#12**（GAP-011 切 vs 保留）· §3 **#17**（GAP-014 删条目 vs 保留）。
+3. owner 终裁 §3 **#18**：`ps:interaction`/`ps:overlay` **退休 pending** vs **保留为 v2 backlog**（均不阻塞删除 v1）。
 3. 按 §3 #17 裁决派「GAP-014 清理批」（删/改写 6 条死条目 + 修 `manifest.yaml:20-23` stale 注释，⛔ 不新增 `recordPass`）。
 4. 全部闭合后 ⇒ `targets.x6` 今日证据 + 执行 B 批（删 v1；清单以 `R55 §B-1` **8 文件版**为准 + `internal/pass/naming.go` 的 4 个孤儿符号）。
 
