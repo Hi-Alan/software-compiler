@@ -949,6 +949,8 @@
 
 ### D-27｜RFC-0021 §13 八问裁决：Q8 必须加分区 scope（MUST）· Q1 只开 transition · Q3–Q7 按简报默认 · **Q2 未明示待确认**
 
+> 🔴 **Q2 已补裁（2026-10-15）**：重开条件 3 已触发。Q2 = 接受「重试即重复累加」并推迟，见 **D-31**。本条 Q1 / Q3–Q8 原文保留。
+
 - **日期 / 出处**：2026-10-15 · RFC-0021 owner 裁决（本轮**不实现**；记账批 `R64`）
 - **背景**：`RFC-0021`（accumulating effect，declared 跨记录累计）§13 列 **8 个开放问题**（`docs/rfcs/RFC-0021-accumulating-effect.md:315-332`）；决策材料由 `RFC-0021-decision-brief.md`（2026-10-11 备好，**只读**）承载。本轮只落盘裁决，⛔ 不派任何实现批、⛔ 不动 `.go`。
 
@@ -995,6 +997,8 @@
 
 ### D-29｜RFC-0022 维持 `proposed` ⇒ S6c **后续代码**不派（本体已完成，停止点 ≠ 未完成）
 
+> 🔴 **已推翻（2026-10-15）**：owner 随后批准 RFC-0022 为 `accepted`。见 **D-30**。本条原文保留。
+
 - **日期 / 出处**：2026-10-15 · owner「维持」裁决（记账批 `R64`）
 - **背景**：`RFC-0022`（Remaining BIR Concepts）为 R22-C 批次的落点裁决文档。
 - **owner 裁决（原话，逐字）**：
@@ -1002,6 +1006,80 @@
 - **依据（committed，🅒 亲读）**：`docs/rfcs/RFC-0022-remaining-bir-concepts.md:5` —— 逐字 `| **Status** | \`proposed\`（待 owner 审阅；本 RFC 只做落点裁决，**不改任何代码**） |`。
 - **解锁 / 不解锁**：⛔ **S6c 后续代码不派**。⚠️ **停止点 ≠ 未完成**：**S6c 的本体（写 RFC）已完成**；本轮止的是其**下游代码实现**，不是 S6c 本体。
 - **可证伪判据 / 🔴 重开条件**：若 `docs/rfcs/RFC-0022-remaining-bir-concepts.md:5` 的 status 被改为非 `proposed`，或出现 S6c 下游代码实现批的派发/提交记录 ⇒ 本条须重开。
+- **重开**：status 已改为 `accepted`（D-30）。下游代码实现批**仍未派**。
+
+### D-30｜RFC-0022 接受为 `accepted`；本轮不派实现批
+
+- **日期 / 出处**：2026-10-15 · owner「按照你的建议，批准 RFC-0022」
+- **背景**：D-29 将 RFC-0022 维持在 `proposed`。同日 §11 已记下 Q1 / §5.3 / Q2 / Q3。owner 随后批准全文。
+- **owner 裁决（原话，逐字）**：
+  > 好的， 按照你的建议， 批准 RFC-0022
+- **裁决内容**：
+  1. Status = `accepted`。规范后果 = §11（Q1 = B 并存；序关系落 CEL；Q2 = A 且只覆盖 `date|datetime|integer|decimal`；Q3 = 默认 CEL runtime，缺则 target 自扩展，扩展前必须报诊断）。
+  2. 类型门看 BIR 字段类型，不看折叠后的 `expression.Type`（§11.3）。
+  3. 复合字段的 CEL 映射、各 target 比较语义的端到端测量，不在本 RFC 内声称已完成。
+  4. **本轮不派** §3.5 / §4.6 / §5.6 的实现批。接受文档不等于开工。
+- **依据**：`docs/rfcs/RFC-0022-remaining-bir-concepts.md` 文首 Status / Accepted；索引 `docs/rfcs/README.md` 的 RFC-0022 行。
+- **解锁 / 不解锁**：审阅阻塞解除。实现批可以派，但本条不派。
+- **可证伪判据 / 🔴 重开条件**：若 status 改离 `accepted`，或实现批被派发/提交 ⇒ 本条的「不派」半句须重开。
+
+### D-31｜RFC-0021 Q2：接受「重试即重复累加」并推迟
+
+- **日期 / 出处**：2026-10-15 · owner「其余事项按照你的建议」
+- **背景**：D-27 把 Q2 记为「未明示 ⇒ 待确认」，并写明重开条件 3：owner 就 Q2 明示后须改写 Q2 行。Q1 已裁为只开 transition。
+- **owner 裁决（原话，逐字）**：
+  > 其余事项按照你的建议，写入到决策
+- **采纳的建议（本条范围）**：接受「重试即重复累加」并推迟。开放 command 宿主之前必须先有重放保护。本轮不实现。
+- **裁决内容**：
+  1. Q2 = 简报选项 A：接受 command 宿主上「客户端超时重试同一请求会重复累加」，与 RFC-0020 已推迟的 `idempotency` 一并推迟。
+  2. **硬前置**：在重放保护落地之前，不得把 `accumulate` 开放到 command 宿主。Q1 的 transition 路径由 `case_allowed` 挡住重复 `complete`，本轮没有新的暴露面。
+  3. 本轮不改代码，RFC-0021 `front-matter` 保持 `draft`。
+- **落地**：`RFC-0021-accumulating-effect.md` §14 的 Q2 行已改写；§13 原文不改。
+- **可证伪判据 / 🔴 重开条件**：
+  1. 实现批在重放保护存在之前把 `accumulate` 挂上 command 宿主 ⇒ 违反硬前置。
+  2. 若 owner 改为「本轮引入幂等键」⇒ 重开本条。
+
+### D-32｜`§3 #8`：`O3` 五点与 `WIRE-014` 维持现状，不派批
+
+- **日期 / 出处**：2026-10-15 · owner「其余事项按照你的建议」
+- **背景**：`reports/R64-o3-wire014-reverify.md` 复验 `O3` 五点与 `WIRE-014` 今日仍 open。产物不会因此算错。优先级低。
+- **owner 裁决（原话，逐字）**：
+  > 其余事项按照你的建议，写入到决策
+- **采纳的建议（本条范围）**：维持现状，不派批。政策上接受「测试是唯一消费者」，不改 `agui-emit`，不重开 `link_days`，`WIRE-014` 继续 `Reserved`。
+- **裁决内容**（对应 R36 §6 五点 + `WIRE-014`）：
+  1. **点 1**：接受「测试是唯一消费者」。不为本仓不存在的产品级读端另开消费者。
+  2. **点 2**：不批准改 `cmd/agui-emit/main.go`。
+  3. **点 3**：不把「补消费者」重定义为现在就做的「补产出端 + 读端」批次。
+  4. **点 4（预决收口方式，本轮不执行）**：`per` / `link_days` / `duration` 是产不出的列属性声明。下次有人修改 `cmd/agui-emit/analytics.schema.json` 的列属性时，必须删掉这三条，或把它们标成 documentation-only，并加上「schema 声明的每个列属性，产出实例里至少有一个载体」的一致性闸门。在那次修改之前，文件保持现状。
+  5. **点 5**：不重开 `link_days` 的 §47.5 裁定。重开条件（`column` 结构体加读端）今日未触发，本条不制造该触发。
+  6. **`WIRE-014`**：维持 `Reserved`。授权拒绝继续以结构化 `Rejection` 返回。不翻 `Active`、不接线。
+- **落地**：⛔ 本轮不改 `.go`、不改 schema。`PROGRESS.md` §3 #8 / #8b 改为已裁。
+- **可证伪判据 / 🔴 重开条件**：
+  1. 出现以改 `agui-emit`、翻 `WIRE-014`、或重开 `link_days` 为目的的派发 ⇒ 违反本条。
+  2. 某次提交改了该 schema 的列属性，却仍把这三条留作可被消费者当成合法输入的声明，或没有一致性闸门 ⇒ 点 4 被违反。
+  3. 若 owner 改为「现在就补读端 / 现在就翻 `WIRE-014`」⇒ 重开本条。
+
+### D-33｜`SKILL.md` once：不加版本戳，不加 `--force-skill`
+
+- **日期 / 出处**：2026-10-15 · owner「其余事项按照你的建议」
+- **背景**：S7a-2b 已裁 skill = once（`86dbe01`）。残留问题是闭集词汇变化后，已播种文件不回流。候选是加版本戳，或加 `--force-skill`。
+- **owner 裁决（原话，逐字）**：
+  > 其余事项按照你的建议，写入到决策
+- **采纳的建议（本条范围）**：不加版本戳，也不加 `--force-skill`。
+- **裁决内容**：once 就是已存在的文件不被重写。闭集变了，删掉该 `SKILL.md` 再编译。不增加第三种状态。
+- **落地**：⛔ 本轮不改 `internal/analytics/skill.go`。
+- **可证伪判据 / 🔴 重开条件**：若生成器开始比对版本戳并重写，或出现 `--force-skill` ⇒ 重开本条。
+
+### D-34｜文档旧名：不单开一批
+
+- **日期 / 出处**：2026-10-15 · owner「其余事项按照你的建议」
+- **背景**：C1/C2 合入后，markdown 里的 `.v2` 与模板注释里的 `tir2.` 仍在。§88.1 曾把它登记为独立文档批。不影响产物。
+- **owner 裁决（原话，逐字）**：
+  > 其余事项按照你的建议，写入到决策
+- **采纳的建议（本条范围）**：不单开一批。碰到那些文件时再改。
+- **裁决内容**：不为清旧名单独派发。正在因别的原因修改同一文件时，可以顺手改掉其中的旧名。
+- **落地**：⛔ 本轮不扫文档、不改模板注释。
+- **可证伪判据 / 🔴 重开条件**：若出现一批其唯一目的是清 `.v2` / `tir2.` 旧名 ⇒ 违反本条。顺手修改不构成重开。
 
 ---
 
@@ -1046,3 +1124,5 @@
 | 2026-10-14 | 📌 **登记不裁（owner 指示）** —— **D-25：PS 是否仍是「Lower 之后的 overlay」**。张力：`00-decisions.md:175-181` 称「PS 不再作为 Lower 之后的 overlay」，而 `R50` 落地的 `presentation.ProjectV2` 实际就在 `lower.Lower` **之后**（`internal/compile/compile.go:348`；同一段注释自述「Mirrors v1's presentation.Project (compile.go:639), which runs after Lower for the same reason」）。**owner 裁「登记不裁」** ⇒ ⛔ 不改文档、⛔ 不改实现；切片 D（`ps:compose`）**不**因此阻塞。证据等级 🅒（亲读 `compile.go:330-348` 调用序与注释原文）。依据 `PROGRESS.md §74.5 / §74.6`；侦察出处 `reports/R53-compose-v2-recon.md`。**重开条件**：若后续裁定「PS 必须是 Lower **之前**的输入」，则须重排 `ProjectV2`（移到 `lower.Lower` 前）并**重跑三类 golden**——因 DP 的 `wire.views[].input_fields` 序来自前端表单页 `Fields`（`wire.go:286-288`），排序会变（见 §70.3 的反向裁决）。 |
 | 2026-10-15 | 补录 **D-27**（RFC-0021 §13 八问 owner 裁决：**Q8 MUST 加分区 scope + T2 跨角色验证** · **Q1 只开 transition** · Q3–Q7 按简报默认逐条给出 · ⚠️ **Q2 未在 owner 话术点名 ⇒ 未明示待确认**）。owner 明示**本轮不实现** ⇒ RFC `front-matter` status **保持 `draft`**（`docs/rfcs/RFC-0021-accumulating-effect.md:5`），§13 原文未改。落地 = `RFC-0021-accumulating-effect.md` 新增 §14；报告 `reports/R64-rfc0021-adjudication.md`。 |
 | 2026-10-15 | 补录 **D-28**（RFC-0007 **维持 `draft`** ⇒ S6b-B **继续冻结**；证据 `docs/rfcs/RFC-0007-i18n-localization.md:5`，🅒 亲读）· **D-29**（RFC-0022 **维持 `proposed`** ⇒ S6c **后续代码不派**；⚠️ S6c **本体（写 RFC）已完成**，停止点 ≠ 未完成；证据 `docs/rfcs/RFC-0022-remaining-bir-concepts.md:5`，🅒 亲读）。⛔ 两 RFC 文件本身不改（本轮裁决为「维持」）。 |
+| 2026-10-15 | **D-29 已推翻**。补录 **D-30**：owner 批准 RFC-0022 为 `accepted`（§11 四条为规范后果）。本轮**不派**实现批。索引 `docs/rfcs/README.md` 同步。 |
+| 2026-10-15 | 补录 **D-31**（RFC-0021 **Q2 = 接受重试即重复累加并推迟**；开放 command 宿主前必须先有重放保护；本轮不实现）· **D-32**（`O3` 五点 + `WIRE-014` **维持现状、不派批**；点 4 的收口方式预决为下次改 schema 时删或标掉三条死声明并加一致性闸门）· **D-33**（once **不加**版本戳、**不加** `--force-skill`）· **D-34**（文档旧名 **不单开批**，碰到再改）。S7b 不在本批。 |

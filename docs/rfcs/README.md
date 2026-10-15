@@ -33,7 +33,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0019](RFC-0019-declared-service-export.md) | Declared Service（契约重写 · 实现只写一次）与 export 导出投影 | [BCT.md](../../theory/BCT.md) §5 第 164 行缺口（命名扩展点在重编译中幸存） | accepted |
 | [RFC-0020](RFC-0020-action-contract.md) | Canonical Action Contract（G2 声明半边：crud 子集 · 合并 · 统一端点 sync 半边） | appendix-b G2 的**声明半边**（事件半边推迟） | accepted |
 | [RFC-0021](RFC-0021-accumulating-effect.md) | Accumulating Effect（声明式跨记录累计） | `capability-matrix.md` 的 `transition_hooks`（窄槽） | draft |
-| [RFC-0022](RFC-0022-remaining-bir-concepts.md) | Remaining BIR Concepts（剩余三概念：Scopes · ViaChain · 序关系） | `00-decisions.md` §7 命名切片剩余部分（Scopes）；`code-mapping.md` §4.10 `SCP-*` 落点确认 | proposed |
+| [RFC-0022](RFC-0022-remaining-bir-concepts.md) | Remaining BIR Concepts（剩余三概念：Scopes · ViaChain · 序关系） | `00-decisions.md` §7 命名切片剩余部分（Scopes）；`code-mapping.md` §4.10 `SCP-*` 落点确认 | accepted |
 | [RFC-0023](RFC-0023-bir-temporal-types.md) | BIR Temporal Types (`date` / `datetime`) | G14（部分）；提升 RFC-0015 §9 的 date/datetime 一半 | accepted |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
 

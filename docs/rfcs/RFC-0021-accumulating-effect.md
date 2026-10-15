@@ -344,7 +344,7 @@ foreach ($effects as $effect) {
 | Q# | 问题一句话 | 裁决 | 依据（owner 原话） | 落实前提 |
 |---|---|---|---|---|
 | Q1 | `accumulate` 是否允许挂在 **command**（非 transition）上？ | **只开 transition**（command 宿主**登记推迟**） | 「Q1 只开 transition」 | 挂载面收窄：command 落 `accumulate` → `CAP-006`；transition 重放由状态机 `case_allowed` 天然保护（§5.2） |
-| Q2 | 客户端超时重试同一请求在 command 宿主**重复累加**，是否接受并推迟？ | ⚠️ **未明示 ⇒ 待 owner 确认**（owner 话术未点名 Q2） | （owner 未提及 Q1、Q8、Q3–Q7 之外的项） | 若按简报默认（A 接受并推迟）：Q1 已收窄至 transition ⇒ 本轮无暴露面；须登记「开放 command 宿主前先解决重放」为硬前置 |
+| Q2 | 客户端超时重试同一请求在 command 宿主**重复累加**，是否接受并推迟？ | **接受并推迟**（简报 A）。开放 command 宿主前必须先有重放保护。本轮不实现 | 2026-10-15 补裁，D-31。早先话术未点名 Q2，当时记为未明示 | Q1 已收窄至 transition ⇒ 本轮无暴露面。硬前置：重放保护落地之前不得开放 command 宿主 |
 | Q3 | `op` 是否只 `{add}`？ | 按简报默认：只 `{add}` | 「Q3–Q7 按简报默认」 | `sub`/`set` 登记推迟；声明越界 → `CAP-019` |
 | Q4 | 是否对目标行 `lockForUpdate`？ | 按简报默认：本轮**只原子增量**，不加目标行锁 | 同上 | 随「防超收 / 读-判-写」需求到来时再引入（YAGNI） |
 | Q5 | 是否沿用 owner「舍入归 target」裁决？ | 按简报默认：**确认沿用**（舍入归 target） | 同上 | RFC-0021 只保证**类型相容 + 禁浮点**；舍入规则由 `target.yaml` 承载（RFC-0017） |
@@ -352,7 +352,9 @@ foreach ($effects as $effect) {
 | Q7 | `received_cents` 累加溢出是否本轮处理？ | 按简报默认：**不处理并登记** | 同上 | 依赖 DB 整数语义；溢出行为由列类型/DB 决定 |
 | Q8 | 目标行解析是否自动施加 multi-company 分区 scope？ | **必须加（MUST）**，须经 **T2 跨角色场景**验证 | 「Q8 必须加分区 scope」 | target 解析编译为 `whereKey(...)->where(<分区列>, subject.tenantId())`（非分区实体不加）；新增 T2 跨角色负例（如 TN-05：租户 A 的 receipt 指向租户 B 的 order ⇒ 不得改写 B 的行） |
 
-> ⚠️ **Q2 单列说明**：owner 话术仅点名 **Q1、Q8、Q3–Q7**，**未点名 Q2**。故 Q2 **不静默归入「按简报默认」**，登记为 **「未明示 ⇒ 待 owner 确认」**；上表「落实前提」列给出**若按简报默认则如何**。Q2 的简报默认内容与影响见 `RFC-0021-decision-brief.md:56-79`（选项 A = 接受重复累加并推迟）。
+> ⚠️ **Q2 单列说明（历史，已被同日补裁取代）**：早先 owner 话术仅点名 **Q1、Q8、Q3–Q7**，**未点名 Q2**，故当时**不静默归入「按简报默认」**。
+>
+> **Q2 补裁（2026-10-15，D-31）**：接受「重试即重复累加」并推迟（简报 A，`RFC-0021-decision-brief.md:56-79`）。**硬前置**：开放 command 宿主之前必须先有重放保护。本轮不实现。上表 Q2 行已按此改写。
 
 **状态说明**：本 RFC 的 `front-matter` **status 保持不变**（`draft`，见本文第 5 行）—— 依据 = owner 明示「**本轮不实现**」；⛔ 未改为 accepted/proposed。
 

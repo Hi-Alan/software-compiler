@@ -2,7 +2,8 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `proposed`（待 owner 审阅；本 RFC 只做落点裁决，**不改任何代码**） |
+| **Status** | `accepted` |
+| **Accepted** | 2026-10-15（owner 批准 §11：Q1 = B 并存；§5.3 序关系落 CEL；Q2 = A，仅有序标量 `date\|datetime\|integer\|decimal`；Q3 = 默认 CEL runtime，缺则 target 自扩展且扩展前必须报诊断。本轮接受文档，**不派实现批**） |
 | **Created** | 2026-10-12 |
 | **任务** | [S6c-remaining-bir-concepts.md](../planning/integrate-sc-mini/tasks/S6c-remaining-bir-concepts.md)（R22-C 批次） |
 | **依赖** | S4（via 深度，[RFC-0018](RFC-0018-reporting-metrics-breakdown.md)）· S5b（命名切片裁决，[RFC-0020](RFC-0020-action-contract.md) §8） |
@@ -12,7 +13,7 @@
 | **Conformance** | 无新增 extension；三节各自列出「后续代码任务验收要点」，只列要点不写代码 |
 | **Reference** | `SC/internal/bir/scopes.go` · `SC/internal/bir/validate_scopes.go` · `SC/internal/bir/via_chain.go` · `SC/internal/bir/validate_ordering_test.go` · `SC/internal/analytics/types.go` · `SC/internal/analytics/validate.go` · `SC/internal/pass/analytics.go`（**本仓外部文件，路径前缀 `SC/` 指 `/Users/edo/Projects/sc-mini`**） |
 
-> **读者注意**：本文只做落点裁决，不实现任何代码（任务书「写完停下等人审。不写代码」）。
+> **读者注意**：本文已于 2026-10-15 获 owner 接受（`accepted`）。它只做落点裁决，不实现任何代码（任务书「写完停下等人审。不写代码」）。§11 的四条裁决是本文的规范后果。实现批另行派发。
 > 每项裁决给出**决定 + 理由 + 拒绝的方案 + 后续验收要点**。
 > 本文最重要的结构是**三类标注**——每一个论断都显式打上其中之一：
 >
@@ -39,7 +40,7 @@ Metrics、Services、Actions、export、i18n 五个概念分流到 Pattern、CEL
 |---|---|---|---|---|
 | 1 | **Scopes（命名行集切片）** | **行集部分采纳**：落 `search` Pattern 编译期 `slices`；**实体级 `scopes:` 块不迁移**；时间窗部分归 `reporting.ranges` + export `scope.range` | Pattern 参数（search `slices`） | ✅ 已有明文（RFC-0020 §8） |
 | 2 | **ViaChain（跨关系路径）** | **采纳为结构化引用**（非 CEL 路径）：落 `reporting.dimensions[].via`，深度 ≤4，仅 many-to-one | Pattern 参数（reporting `via`） | ✅ 已有明文（RFC-0018 §6）+ 🆕 形状定义 |
-| 3 | **序关系（`must_be_before / must_be_after`）** | **建议落 CEL constraint，不新增闭集 consequent** | CEL（`Constraint.Expression`） | 🆕 本 RFC 裁决，⏳ 待 owner 确认 |
+| 3 | **序关系（`must_be_before / must_be_after`）** | **落 CEL constraint，不新增闭集 consequent**（§5.3 建议已由 owner 确认，§11） | CEL（`Constraint.Expression`） | 🆕 本 RFC 裁决，✅ 2026-10-15 确认 |
 
 **三节的共同判据**：①**薄 BIR**（D-bir，`00-decisions.md:25`）——凡能由 Pattern 参数、
 capabilities 注册表或 CEL/闭集谓词表达的，不进 BIR 原语；
@@ -76,7 +77,7 @@ capabilities 注册表或 CEL/闭集谓词表达的，不进 BIR 原语；
 
 | # | 事实 | 位置 |
 |---|---|---|
-| F18 | 集成后的 BIR `Entity` **没有 `Scopes` 字段**；`Constraint` 也**没有 `Then`/`Consequent`/`When`/`OtherField`**——它是 `{Name, Kind, Target, Expression, Message, On, Require}` | `internal/bir/types.go:121-130`（Entity）、`:253-279`（Constraint/ConstraintPredicate） |
+| F18 | 集成后的 BIR `Entity` **没有 `Scopes` 字段**；`Constraint` 也**没有 `Then`/`Consequent`/`When`/`OtherField`**——它是 `{Name, Kind, Target, Expression, Message, On, Require}` | `internal/bir/types.go:121-130`（Entity）、`:261-280`（Constraint/ConstraintPredicate；2026-10-15 复读，起草时记作 `:253-279`） |
 | F19 | kernel Constraint 的 `expression` 承载 **CEL**；`precondition`/`postcondition` 标注「待 Level 3」 | `spec/02-kernel.md:211-229`（`:225`） |
 | F20 | CEL 类型环境只有 `bool\|int\|string`；未声明类型落 `DynType` | `internal/expression/expression.go:19-26, 41-51` |
 | F21 | `validation` Pattern 的跨字段规则 `cross_field_dependency` 走 **CEL**（`condition_expr` → `capir.ExpressionRule{Kind:"validation", Expression: ...}`） | `internal/pattern/validation.go:118-135`；`patterns/registry/validation.yaml:40` |
@@ -144,10 +145,12 @@ sc-mini 的两个「路径/切片」类概念（`ViaChain` vs `Scope`）必须�
 | # | 需定义 | 建议 | 说明 |
 |---|---|---|---|
 | N1 | **`slices` 的具体 schema 形状** | 按 RFC-0020 §8 `:336-339` 的示例定形：`slices: [{name, filter: [<闭集谓词>]}]`；谓词只能引用 search `params.fields`（= L3 filter 面） | RFC-0020 §8 给了 YAML 示例但未落 schema；`patterns/registry/search.yaml` 现无 `slices`（F26）。**形状本身由 RFC-0020 §8 定，本文只指出落 schema 是后续任务的活** |
-| N2 | **`slices` 与既有 `saved_views` 的关系** | 见 §3.4 ⏳ Q1（本文不单方面决定） | `search.yaml:97-163` 的 `saved_views` 是**运行时** bundle（含 `visibility`），与 RFC-0020 §8「改编译期声明」在语义上不同——需 owner 明确是**替换**还是**并存** |
+| N2 | **`slices` 与既有 `saved_views` 的关系** | **并存**（§11 Q1 = B） | `search.yaml:97-163` 的 `saved_views` 是**运行时** bundle（含 `visibility`）；RFC-0020 §8「改编译期声明」的字面不删除该机制。选项分析保留在 §3.4 |
 | N3 | **`Scope` 谓词拒绝 `ref_is_sentinel` 的规则是否随切片迁移** | 迁（切片谓词限定在 L3 filter 面，`ref_is_sentinel` 本就不在 L3 面内） | sc-mini 的 SCP-007/`validate_scopes.go:125-134` 是显式拒绝；集成后由「L3 filter 面不含 sentinel」**结构性**保证，无需专门码 |
 
 ### 3.4 ⏳ 需 owner 裁决
+
+> **2026-10-15 已裁决：Q1 = B（并存）。** 记录见 §11。以下选项分析保留，不回填、不删。
 
 > **Q1：`search.slices` 与 `search.saved_views` 是替换还是并存？**
 >
@@ -162,7 +165,8 @@ sc-mini 的两个「路径/切片」类概念（`ViaChain` vs `Scope`）必须�
 > 不是 BIR 事实，编译期无法表达；而 RFC-0020 §8 的 `slices` 解决的是「PS/export 需要
 > 一个**已声明的名字**去绑定」的问题——两者面向的消费者不同。
 > **⚠️ 但 RFC-0020 §8 的措辞是「`saved_views` 机制改编译期声明」，字面读作替换**——
-> 因此这是**真·待裁**，本文不代裁。
+> 起草时这是**真·待裁**，本文不代裁。
+> **2026-10-15 已推翻该悬置**：owner 裁并存（§11 Q1）。RFC-0020 正文不改。
 
 ### 3.5 后续代码任务验收要点（只列要点，不写代码）
 
@@ -281,6 +285,8 @@ shell 能投影它**（F17）。
 
 **建议裁决：采纳 B —— 序关系落 CEL constraint，不新增闭集 consequent，不引入 `other_field`。**
 
+> **2026-10-15 owner 确认采纳 B。** 记录见 §11。上文候选比较保留。
+
 **理由（逐条对照两条原则）**：
 1. **D-expr**（`00-decisions.md:26`）：判别式是「**只在一个运行时求值 → CEL**；必须同时编译进
    多种语言 → 闭集谓词」。序关系**只**在服务端 guard 求值（F32：前端不可投影；SQL 不承载
@@ -306,6 +312,8 @@ shell 能投影它**（F17）。
 
 ### 5.5 ⏳ 需 owner 裁决
 
+> **2026-10-15 已裁决：Q2 = A（仅有序标量）；Q3 = 默认 CEL runtime，缺则 target 自扩展且扩展前必须报诊断。** 记录见 §11。以下选项分析保留，不回填、不删。
+
 > **Q2：序关系的 CEL 承载是否需要扩 CEL 类型环境？**
 >
 > **事实**：集成后的 CEL 类型环境只有 `bool\|int\|string`（F20，`expression.go:22-26`），
@@ -319,7 +327,7 @@ shell 能投影它**（F17）。
 >
 > **本文倾向 A**（更可验证、不依赖未实测的字典序假设），但 A 涉及 `internal/expression`
 > 与各 target CEL runtime 的类型映射，**超出本 RFC 的纯文档范围**（任务书「不写代码」）。
-> ⚠️ **在 owner 裁决前，本 RFC 不声称字序方案成立**——这正是本文**未实测项**（见 §7）。
+> ⚠️ **起草时**本文不声称字序方案成立（见 §7.1）。**2026-10-15 已推翻该悬置**：字序方案（选项 B）不采纳，见 §11。各 target 上新类型比较是否正确仍未实测。
 >
 > **Q3（次生）：无 CEL 消费点的 target 怎么办？**
 > CEL 的最终求值在 target 的 CEL runtime（`internal/expression/expression.go:6-8` 注释：
@@ -332,10 +340,10 @@ shell 能投影它**（F17）。
 | # | 要点 | 归属 |
 |---|---|---|
 | C1 | 序关系作者面 = `kind: validation` + CEL 比较（N7）；**MUST NOT** 新增 `must_be_*`/`other_field` | validation/reporting 之外的约束批次 |
-| C2 | 有序类型门（N8）：CEL 比较的两操作数类型必须在 `date\|datetime\|integer\|decimal` 内；否则报声明期诊断（号位待定） | 同上 |
+| C2 | 有序类型门（N8）：两操作数的 **BIR 字段类型**必须在 `date\|datetime\|integer\|decimal` 内（不看折叠后的 `expression.Type`，否则 `reference` 会伪装成 `int`，§11.3）；否则报声明期诊断（号位待定） | 同上 |
 | C3 | `CST-013/014/015` 映射改判落地并同步 `code-mapping.md` §4.4（N9） | 同上 |
 | C4 | **负例先行**：`a < b` 的两个操作数一个 `date` 一个 `integer` → MUST 被拒（对应 F16 的 `CST-015` 语义） | 同上 |
-| C5 | Q2 裁决若选 A，需补 CEL 类型环境扩展 + 各 target 映射测试 | 独立任务（获批后派发） |
+| C5 | Q2 已选 A（§11）：为 `date\|datetime\|decimal` 补 CEL 类型（`integer` 已是 `TypeInt`）+ 各 target 映射测试。复合字段不进此闭集 | 独立任务（获批后派发） |
 | C6 | **不变式**：`Constraint` **MUST NOT** 新增 `Then`/`Consequent`/`When`/`OtherField` | 回归护栏 |
 
 ---
@@ -382,7 +390,9 @@ shell 能投影它**（F17）。
 | 2 | 序关系 CEL 是否需扩 CEL 类型环境（date/datetime/decimal） | §5.5 Q2 |
 | 3 | 未接 CEL runtime 的 target 上，序关系约束是否要求显式声明求值路径（GAP-006 同型） | §5.5 Q3 |
 
-**统计**：✅ **14** 条 · 🆕 **8** 条 · ⏳ **3** 条。
+**统计**（起草时）：✅ **14** 条 · 🆕 **8** 条 · ⏳ **3** 条。
+
+> **2026-10-15**：上表三问均已裁决，见 §11。本表保留为问题索引，不改写问题原文。
 
 ---
 
@@ -392,7 +402,7 @@ shell 能投影它**（F17）。
 
 | # | 项 | 为何未实测 |
 |---|---|---|
-| 1 | **date/datetime 的 CEL 比较在各 target 上是否语义正确** | 需扩 CEL 类型环境或实测字典序（§5.5 Q2）。**本文既未声称字序方案成立，也未声称不成立** |
+| 1 | **date/datetime/decimal 的 CEL 比较在各 target 上是否语义正确** | 政策已定：不采纳字典序，扩类型环境（§11 Q2）。**比较实现仍未实测**，与 [RFC-0023](RFC-0023-bir-temporal-types.md) §12 U2 同域。起草时「既不声称字序成立也不声称不成立」**已推翻** |
 | 2 | **各 target 的 CEL runtime 覆盖度** | 未逐 target 实查「校验约束是否有求值路径」（§5.5 Q3） |
 | 3 | **`reporting.yaml` 的 `via: {type: string}` 与 RFC-0018「链」的最终 schema 形状** | 形状由本文 N4 提出，实施批次落 schema 时确认 |
 
@@ -410,7 +420,7 @@ shell 能投影它**（F17）。
 | # | 任务书原文 | 反证 | 更强结论 |
 |---|---|---|---|
 | 1 | ViaChain「在 dimension、**filter、display** 中被引用」 | 全仓 `ViaChain` 仅被 `analytics.Dimension.Via` 消费（F9）；「filter」无 via 位；「display」仅为 via 落点为 reference 时的 display join（F12） | ViaChain 只在**分析维度的 cross-entity 分组**中被消费；其落点为 reference 时额外触发 display join（§4.5） |
-| 2 | 必读材料列 `WT/internal/bir/types.go`，并称「父项目的 BIR 只有 83 行」 | 实测：`/Users/edo/Projects/software-compiler/internal/bir/types.go` = **83 行**（父项目原状 ✓）；而本 worktree 的 `internal/bir/types.go` = **289 行**（已含 RFC-0017/0019/0020/0021 集成） | 「83 行」指**父项目原状**；本 RFC 引用的**集成后现状**应读本 worktree 的 289 行版本。任务书的 `WT/` 与交付物所在 worktree **是同一仓的不同状态**，不构成矛盾，但引用时须区分 |
+| 2 | 必读材料列 `WT/internal/bir/types.go`，并称「父项目的 BIR 只有 83 行」 | 起草时实测：父项目 `internal/bir/types.go` = **83 行** ✓；本 worktree 当时 **289 行**。2026-10-15 复读本 worktree 为 **290 行** | 「83 行」指**父项目原状**；集成后现状读本 worktree。行数会随集成继续变，结论不变：任务书的 `WT/` 与交付物所在 worktree 是同一仓的不同状态 |
 
 > **另一处（不算错误，但需登记）**：任务书必读列 `SC/internal/bir/validate_ordering_test.go`，
 > 实测存在（151 行 ✓）。任务书引用的 sc-mini 文件 **全部存在**，无「用不存在路径推理」的风险。
@@ -423,9 +433,9 @@ shell 能投影它**（F17）。
 |---|---|---|
 | [RFC-0018](RFC-0018-reporting-metrics-breakdown.md)（accepted） | **引用** | via 深度 ≤4 由 §6.2 给出，本文承接；本文对 `via` **形状**提出补齐（N4），不改 §6.2 的深度裁决 |
 | [RFC-0019](RFC-0019-declared-service-export.md)（accepted） | **引用** | `scope.range` 形状与 `scope.set` 缺席由 §6 定，本文不改 |
-| [RFC-0020](RFC-0020-action-contract.md)（accepted） | **引用 + 一处待裁** | 命名切片落点由 §8 定，本文只补 schema 落点；`slices` vs `saved_views` 的关系是 §3.4 Q1（本节不重开 §8） |
+| [RFC-0020](RFC-0020-action-contract.md)（accepted） | **引用；Q1 已裁** | 命名切片落点由 §8 定，本文不改其正文。§8「`saved_views` 机制改编译期声明」的适用读法 = 并存（§11 Q1），不删除 `saved_views` |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md)（accepted） | **引用** | §D-pres-2/§D-pres-3 是本文 §5 的直接依据，本文不改 |
-| `spec/02-kernel.md` §2.6（Normative） | **引用** | 本文不提议改 §2.6；Q2 若选 A 才会触及 CEL 类型环境（超本文范围） |
+| `spec/02-kernel.md` §2.6（Normative） | **引用** | 本文不提议改 §2.6。Q2 已选 A（§11），类型环境扩展仍超本文范围，归 C5 |
 | `code-mapping.md` §4.4/§4.10 | **改判请求** | §5.4 N9 与 §3.5 A3 提出改判；实际同步归实现批次（RFC-0018 先例） |
 
 **本文不新增诊断码、不改 schema、不改 golden、不注册任何闭集取值**（任务书「不做」条款）。
@@ -436,8 +446,9 @@ shell 能投影它**（F17）。
 
 > 按任务书「写完后停下等人审。代码任务在获批后另行派发。」
 > 本文交付后**即停**：不实现 BIR/CapIR/TIR/模板/运行时；不新增可解析但无人消费的闭集值。
-> **待 owner 审阅**：§3.4 Q1、§5.5 Q2、§5.5 Q3 三处裁决，以及 §5.3 的序关系建议裁决
-> （CEL vs 闭集 consequent）的确认。获批后由 lead 拆批次派发。
+> **§3.4 Q1、§5.3、§5.5 Q2、§5.5 Q3 已于 2026-10-15 裁决**（§11）。
+> 起草时本节写「全文仍是 `proposed`」。**该句已推翻**：同日 owner 将全文接受为 `accepted`。
+> 接受不等于开工。实现批按 §3.5 / §4.6 / §5.6 另行派发，本 RFC 仍不写代码。
 
 ---
 
@@ -454,7 +465,70 @@ shell 能投影它**（F17）。
 | `SC/internal/bir/scopes.go` `SC/internal/bir/validate_scopes.go` `SC/internal/bir/scopes_test.go` | sc-mini Scope 定义、校验、测试 |
 | `SC/internal/bir/via_chain.go` `SC/internal/analytics/{types,validate}.go` `SC/internal/pass/analytics.go` | sc-mini ViaChain 定义、深度、下降 |
 | `SC/internal/bir/types.go:480-541` `SC/internal/bir/validate_ordering_test.go` | sc-mini 序关系闭集与测试 |
-| `internal/bir/types.go`（本 worktree，289 行） | 集成后 BIR 现状（无 Scopes/Consequent） |
+| `internal/bir/types.go`（本 worktree；2026-10-15 复读 290 行） | 集成后 BIR 现状（无 Scopes/Consequent） |
 | `internal/expression/expression.go` | CEL 类型环境与诊断码 |
 | `patterns/registry/reporting.yaml` / `search.yaml` / `validation.yaml` | 三个 Pattern 的注册表现状 |
 | [起草报告](../planning/integrate-sc-mini/reports/R22-s6c.md) | 本次交付报告 |
+| [RFC-0017](RFC-0017-unit-conversion.md) §4.4.3 `:438-467` | `expressionType` 不把 `money`/`quantity` 收成可算术类型；§11 Q2 不推翻该条 |
+| [RFC-0023](RFC-0023-bir-temporal-types.md) §12 U2 | date 的 CEL 比较仍未端到端验证；与 §11 Q2 同域 |
+| `internal/pass/expand.go:149-158` | `expressionType`：未知字段类型默认 `TypeString`（§11 的机制落点） |
+
+---
+
+## 11. owner 裁决记录（2026-10-15）
+
+> 追加记录（`AGENTS-02` §5 S2：被推进或被推翻的原述保留，并标明出处）。
+> §3.4、§5.3、§5.5、§6.3 的选项分析**未被改写为结论**。
+> 起草时本节写「全文状态保持 `proposed`」。**该句已推翻**：同日 owner 将全文接受为 `accepted`（见文首 Status）。本节仍只记录四条裁决，不改写 §3.4 / §5.5 的选项分析。
+
+### 11.1 §5.3 确认
+
+**采纳 B。** 序关系落 CEL constraint：`kind: validation` + 比较表达式。不新增 `must_be_before` / `must_be_after`、`other_field`、`then`。
+
+Q2 以这条为前提。闭集 consequent（§5.3 候选 A）不采纳。
+
+### 11.2 Q1 = B（并存）
+
+| 机制 | 裁决后的位置 |
+|---|---|
+| `search.slices` | 编译期内置命名切片。名字是闭集，谓词限制在 L3 filter 面 |
+| `search.saved_views` | 保留。运行时用户收藏，含 `visibility` |
+
+RFC-0020 §8 `:327-328`「`saved_views` 机制改编译期声明」的适用读法以本节为准：该句**不**表示删除 `saved_views`。RFC-0020 正文不改（本文 §8）。只读 RFC-0020 的人仍会看到替换字面；适用读法在本节。
+
+### 11.3 Q2 = A（扩类型环境），范围只到有序标量
+
+**不采纳** ISO-8601 字典序（§5.5 选项 B）。比较语义由类型系统保证。
+
+**有序闭集**（沿 N8，不扩大）：`date | datetime | integer | decimal`。`<` / `>` 的两侧必须都在此集内，否则声明期拒绝。
+
+**不进该闭集**，声明期拒绝拿来做序比较：
+
+| 类型 | 为何排除 |
+|---|---|
+| `localized_string` | 复合值（locale → text + fallback），无全序 |
+| `money` | 金额 + 币种。币种不同不能比 |
+| `quantity` | 数量 + 单位。单位不同不能比 |
+| `address` | 六个子字段 |
+| `reference` | 标识，不是有序标量 |
+| `enum` | 封闭名，不是有序标量 |
+
+这与 RFC-0017 §4.4.3 一致：不把 `money` / `quantity` 映射成可算术的 CEL 类型。本节**不推翻**该条。
+
+**另登记、不在本 RFC 实施**：每个 Kernel 字段类型有显式 CEL 映射，不再掉进默认分支。本 RFC 只要求有序闭集四类的比较不按字符串进行。
+
+**机制落点**（2026-10-15 实读）：
+
+- 字符串比较的现因是 `internal/pass/expand.go:149-158` 的 `expressionType`：`integer` 与 `reference` → `TypeInt`，`boolean` → `TypeBool`，**其余默认 `TypeString`**。`date` / `datetime` / `decimal` 今天走这条默认。
+- `internal/expression/expression.go:49-50` 的 `DynType` 只在 `expression.Type` 闭集（`bool|int|string`）之外的值传入 `celType` 时触发。序关系被当成字符串，**不是**这条分支造成的。
+- 实施时改有序四类进入 CEL 环境的映射。`integer` 已是 `TypeInt`（`expand.go:151-152`），C5 要补的是 `date`、`datetime`、`decimal`。
+- **类型门必须看 BIR 字段类型，不能看折叠后的 `expression.Type`。** 同一函数把 `reference` 收成 `TypeInt`（`:151-152`）。门若接在折叠之后，`ref_a < ref_b` 会伪装成整数比较而通过。N8 / C2 / C4 的操作数类型以字段声明为准。
+
+**仍未实测**：各 target 上这三类的比较是否语义正确。与 RFC-0023 §12 U2 同域。本裁决是政策，不是测量结果。
+
+### 11.4 Q3
+
+- 默认：target 支持校验约束的 CEL runtime。
+- 没有的 target 自行扩展该 runtime。编译器不提供第二条求值路径，也不把序关系改回闭集 consequent。
+- 扩展完成前，若所选 target 没有该 runtime，编译 **MUST** 报诊断，不得静默发出无消费点的约束（GAP-006 同型）。
+- 诊断号位由实现批次定。本 RFC 不注册新码（§8 末句）。
