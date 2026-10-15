@@ -3,6 +3,10 @@
 本轮**不新问任何已问过的问题**：已发出的简报（C2）只给指针，本索引不重开其正文。
 下表 12 项均于 2026-10-15 在 committed 版本 `eb5b458` 逐项复核「今天是否仍 open」，⛔ 不照抄旧清单。
 
+> ⚠️ **行号锚点**：下表凡引 `PROGRESS.md:<行号>`，均**锚定 `eb5b458`**（该版本 `PROGRESS.md` = **601 行**）。
+> R63 收口时 §0 加了更正段、文末加了 §87，行数已增至 **638** ⇒ 复算行号请用 `git show eb5b458:docs/planning/integrate-sc-mini/PROGRESS.md`，
+> 或直接按**小节号**定位（`§3 #N` / `§86.7` / `§86.8.7`），后者**不随行号漂移**。
+
 | 编号 | 一句话要判什么 | 现状证据（文件:行号） | 默认（你不判我怎么做） | 解锁什么 | 已有简报/材料指针 |
 |---|---|---|---|---|---|
 | 1 | C2 改名（`target.v2.yaml`→`target.yaml`、`templates/<name>.v2`→`<name>`）是否放行合入主线 | `docs/planning/integrate-sc-mini/PROGRESS.md:587`（C2 待放行）；5 个 `templates/*.v2/target.v2.yaml` 仍在（`git ls-files` 计数 = 5） | 维持现状、不 merge（C2 停在隔离树） | S3d 命名收尾（去 `.v2`） | `docs/planning/integrate-sc-mini/reports/DECISION-R61-c2-rename-go.md`（七段已校验） |
