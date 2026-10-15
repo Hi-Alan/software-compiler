@@ -91,12 +91,18 @@ type ViewShape struct {
 	RowFields []string `yaml:"row_fields,omitempty"`
 	// InputFields is the exact set of keys the form submits.
 	InputFields []string `yaml:"input_fields,omitempty"`
-	// Stats is the statistics region this view owns. The v2 compiler derives
-	// no stats data yet — the type is carried so S4 fills it without moving
-	// the contract's shape (task S3c 不做 list).
+	// Stats is the statistics region this view owns.
+	// 🔴 已推翻（2026-10-15，R61 复核）：原述「the v2 compiler derives no stats
+	// data yet」已失效 —— S4-B reporting 已接入生产者（本文件 attachReporting）。
+	// 消费点 = templates/{vue.v2,vue-cap.v2}/overlays/list.vue.jet 的 stat-bar 分支；
+	// 真实模板门控 = TestRenderRealTemplateListStats（internal/render/v2/
+	// pipeline_frontend_realtemplate_test.go）。契约形状未变，故保留本字段。
 	Stats *StatsShape `yaml:"stats,omitempty"`
 	// Breakdowns are the grouping regions this view owns, one per
-	// breakdown-table block. No v2 producer yet (S4).
+	// breakdown-table block.
+	// 🔴 已推翻（2026-10-15，R61 复核）：原述「No v2 producer yet (S4)」已失效 ——
+	// 生产者同为本文件 attachReporting（条件：rep.Breakdowns 非空）；
+	// 真实模板门控 = TestRenderRealTemplateListBreakdowns（同上文件）。
 	Breakdowns []*BreakdownShape `yaml:"breakdowns,omitempty"`
 }
 
