@@ -16,50 +16,19 @@ manifest: manifest.yaml
 # a `expect_codes` case failed for want of a diagnostic v2 never produces.
 # Pinning v1 states what these cases actually test.
 #
-# The `generated_target` cases are NOT pinned: the runner asserts them against
-# goldens it compiles itself, not through this manifest's pipeline field, so
-# they never consumed the implicit default. Measured: pinning all 16 and
-# pinning only these 10 both turn TestPresentationExtensionSuite green, so the
-# 6 unpinned entries are left alone rather than restated.
+# The 6 `generated_target` entries (`presentation.compose_column`,
+# `presentation.emphasis`, `presentation.form_order`, `presentation.form_groups`,
+# `data_projection.derived`, `data_projection.backend_crop`) were REMOVED (GAP-014).
+# They were dead registration: `testTypeGeneratedTarget` has no consumer in the
+# runner, so none of them ever produced a check — conformance reported 77 checks
+# with these 6 ids at 0 hits. R58-A mutation testing (`reports/R58-a-gap014-gap011.md`
+# §2) confirmed each claimed semantics is already carried by a LIVE gate:
+# compose/emphasis/form_order/form_groups by the v1+v2 frontend golden comparisons,
+# derived by `positive_patch.data_projection.p3_l2_read_keys_and_view_modes`, and
+# backend_crop by the v2 backend golden. Keeping them was only a "green on paper,
+# gate never built" fiction, so they are gone rather than restated. The
+# `negative_patch` / `positive_patch` cases below are the live gates and are untouched.
 tests:
-  - id: presentation.compose_column
-    type: generated_target
-    status: pass
-    description: >
-      `scc compile` reads presentation.yaml and projects a compose column
-      ("identity", derived from the `name` + `tier` BIR fields) onto the
-      generated Vue list view (frontend.ir.yaml carries the composed column
-      with format/parts/emphasis/cell_expr + a Presentation-sourced trace).
-  - id: presentation.emphasis
-    type: generated_target
-    status: pass
-    description: >
-      Presentation label + emphasis overrides are applied to plain list
-      columns (e.g. `name` → emphasis secondary) and checked against goldens.
-  - id: presentation.form_order
-    type: generated_target
-    status: pass
-    description: Form fields are projected in the exact declared order.
-  - id: presentation.form_groups
-    type: generated_target
-    status: pass
-    description: >
-      Form groups are lowered to portable field-group blocks on Frontend IR
-      and preserve field order within each group.
-  - id: data_projection.derived
-    type: generated_target
-    status: pass
-    description: >
-      Derive Data Projection materializes the PS consumption set (list columns
-      + compose parts + form fields) into data.projection.yaml, recording the
-      granted set after intersection with field-security authorization.
-  - id: data_projection.backend_crop
-    type: generated_target
-    status: pass
-    description: >
-      A field restricted by field-security readable_by (ssn) is cropped from
-      the backend Resource.Fields default projection while remaining in the
-      physical table DDL; the generated API shape is narrowed accordingly.
   - id: data_projection.pres_proj_001
     type: negative_patch
     pipeline: v1
