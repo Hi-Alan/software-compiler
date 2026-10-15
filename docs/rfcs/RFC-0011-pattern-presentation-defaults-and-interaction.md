@@ -9,6 +9,15 @@
 | **Conformance** | 规划中（proposal-grade，loader 未实现） |
 | **Reference** | [RFC-0010](./RFC-0010-lookup-expansion-enrichment-presentation.md) §6.3（BIR hint 与 PS 优先级）、[patterns/registry/crud.yaml](../../patterns/registry/crud.yaml)（render_touches 同位）、[theory/INTERACTION.md](../../theory/INTERACTION.md) §9（跨槽关系 12 枚举） |
 
+> **修订（2026-10-15，S6a 阶段 A）**：本文 §4.2 / §5.1 / §5.3 / §5.4 / §5.5 的「Interaction Pattern = 组件间影响」旧形态与 [00-decisions.md §8](../planning/integrate-sc-mini/00-decisions.md) 及 [ADR-0001 §9 D-pres-2..5](./ADR-0001-integrate-sc-mini-foundation.md) 的**三分法**冲突，已按下述裁决修订：
+>
+> - **规则绑定类**（`conditional-reveal` / `enable-disable` / `read-only` / `conditional-required` / `range-gating`）必须写 `binding: <BIR constraint>`，**PS 里不写条件**；effect 闭集 `disable / reveal / hide / require / confirm`；序关系不可投影（`PRES-048`）。
+> - **纯呈现类**（`filter-linkage` / `master-selection` / `selection-action` / `badge-count`）只引用**视图内已声明**的槽位，条件只能用**闭集谓词**。
+> - **归业务层**（`derived` / `cascading-select` / `default-value`）**不由 PS 声明**：分别归 CEL computed / lookup 的 filter / BIR 默认值。
+> - `layout` 与 `split-pane` 的分工见 [theory/INTERACTION.md §9.5](../../theory/INTERACTION.md)。
+>
+> 权威正文已同步为 [theory/INTERACTION.md](../../theory/INTERACTION.md) §2.3.1–§2.3.3 与 §9；本文仅保留 `presentation_defaults`（§3–§4）等未冲突部分。**实现真相仍以 ADR-0001 / 00-decisions.md 为准。**
+
 ---
 
 ## 0. Proposal-Grade 声明
@@ -35,7 +44,7 @@
 - **用户修改无合并规范**：BM 变更后重新生成默认 PS 时，用户已做的呈现定制如何保留/合并无定义。本 RFC 钉死结构化三路合并（非文本 git merge），冲突即诊断。
 - **Interaction Pattern 无载体**：INTERACTION.md 已定义 `Relation = (Kind, Source, Target, Condition, Effect)` 与 §9 的 12 个跨槽关系种类，但"如何把它写成可复用、可扩充的 pattern 文件 + 对应 template overlay"未定义，且明确"不在 POEA 六族"（§10）。本 RFC 给出独立 `.yaml + overlay` 形态。
 
-**不得声称语料完备。** interaction 仅以 `conditional-reveal` 做示范，其余 11 个 Kind 待各自扩充。
+**不得声称语料完备。** interaction 仅以 `conditional-reveal` 做示范；§9.1 的 12 个 Kind 中，`derived` / `cascading-select` / `default-value` 归业务层（**不属 interaction**，见 §0 修订），其余 9 个待各自扩充。
 
 ---
 
@@ -149,12 +158,13 @@ presentation_defaults:
   default_groups:
     - id: vip_section
       fields: [host.vip_level, host.vip_note]
-      interaction: conditional-reveal
+      interaction: conditional-reveal        # 规则绑定类（见 §0 修订）
       interaction_params:
-        condition: "host.type == 'vip'"   # 引用 BIR 字段，展开后解析
+        binding: vip_requires_level          # MUST 指向宿主实体上已存在的 BIR constraint；PS 不写条件
+        effect: reveal
 ```
 
-> 注意：`host.type` 须在 Expand 之后 normalized BIR 已有该字段才能解析，**再次印证 default PS 必经 normalized BIR 一致点**。
+> ⚠️ **修订（S6a 阶段 A）**：`conditional-reveal` 属**规则绑定类**，其条件由 `binding` 指向的 BIR constraint 承载，**PS 里不写条件**（旧形态的 `condition: "host.type == 'vip'"` 已被 §0 修订取代）。`binding` 必须解析到 Expand 之后 normalized BIR 上、该实体已声明的 `kind: validation` 约束——**再次印证 default PS 必经 normalized BIR 一致点**。
 
 ---
 
@@ -173,22 +183,25 @@ patterns/interaction/<name>.yaml
 templates/<target>/overlays/interaction/<name>/   # 每个 interaction 必对应 ≥1 overlay
 ```
 
-> ⚠️ **命名冲突声明**：`patterns/interaction/` 目录与 `internal/pattern/interaction.go` **无关**。后者是 capability 非单调交互（permission guard，`add_guard` / `replace_if`），语义正交。本 RFC 的 Interaction Pattern 是**呈现侧**组件间影响，不在 POEA 六族（INTERACTION.md §10）。二者不得混淆，未来若担心歧义可改名目录为 `patterns/interaction-pattern/`，但本 RFC 采用 `patterns/interaction/` 并在文档显式区分。
+> ⚠️ **命名冲突声明**：`patterns/interaction/` 目录与 `internal/pattern/interaction.go` **无关**。后者是 capability 非单调交互（permission guard，`add_guard` / `replace_if`），语义正交。该类型已按 [ADR-0001 §9 D-pres-8](./ADR-0001-integrate-sc-mini-foundation.md) 改名为 `PatternInteraction`（2026-10-03 实施），「Interaction Pattern」这个名字留给呈现侧。本 RFC 的 Interaction Pattern 是**呈现侧**组件间影响，不在 POEA 六族（INTERACTION.md §10）。二者不得混淆，未来若担心歧义可改名目录为 `patterns/interaction-pattern/`，但本 RFC 采用 `patterns/interaction/` 并在文档显式区分。
 
 ### 5.3 规范形态（草案）
 
 ```yaml
-# patterns/interaction/conditional-reveal.yaml (草案形态)
+# patterns/interaction/conditional-reveal.yaml (草案形态, §0 修订后)
 name: conditional-reveal
 level: group                 # field | group | page —— 适用级别
+class: rule-binding          # 三分法类别（§0 修订）：rule-binding | pure-presentation | business-layer
 params:
-  condition: string          # 引用 BIR 字段的表达式, 如 "host.type == 'vip'"
+  binding: string            # MUST 指向宿主实体上已存在的 BIR constraint（kind: validation）；PS 不写条件
 effect:
-  kind: reveal               # 复用 INTERACTION.md §9.1 封闭枚举之一
-  source: <component>        # 触发组件(字段/分组)
-  target: <component>        # 受影响组件
+  kind: reveal               # 闭集 disable|reveal|hide|require|confirm（复用 INTERACTION.md §9.1 封闭枚举之一）
+  source: <component>        # 触发组件(字段/分组)；须在视图内已声明
+  target: <component>        # 受影响组件；须在视图内已声明
 overlay: templates/<target>/overlays/interaction/conditional-reveal/  # 必对应 ≥1 overlay
 ```
+
+> **修订（S6a 阶段 A）**：`params` 由 `condition` 改为 `binding`——条件的所有权归 BIR，壳（§5.3 的 effect）只是规则的一个**视图**。序关系（`must_be_before / must_be_after`）不可投影，`binding` 到序关系 MUST 被拒（`PRES-048`）。
 
 规范必须定义四元组：**适用级别（level）/ 名称（name）/ 参数（params）/ 影响（effect）**。编译环节参与度可能不高，故用独立 `.yaml + overlay` 自包含完成、便于扩充。
 
@@ -205,23 +218,25 @@ views:
         fields: [vip_level, vip_note]
         interaction: conditional-reveal     # 引用 patterns/interaction/conditional-reveal.yaml
         interaction_params:
-          condition: "customer.type == 'vip'"   # 引用 BIR 字段
+          binding: vip_requires_level        # MUST 指向宿主实体上已存在的 BIR constraint（§0 修订）
+          effect: reveal
 ```
 
-`interaction_params` 的值即引用 BIR 数据的入口，语法同 `compose.parts` 字段引用。
+`interaction_params` 只写「绑定哪条 BIR 规则 + 呈现成哪种 effect」；条件本身在那里指向的约束里，PS 不复制它（§0 修订）。语法同 `compose.parts` 的字段引用精神：只点名，不重述。
 
 ### 5.5 与 Presentation 的正交边界（重要）
 
 ```
-presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
+presentation = layout(页面结构, 如 master-detail-edit)
              + components(组件选择/参数)
              + interactions(组件级影响, 引用 patterns/interaction/*.yaml)
 ```
 
-- **Interaction Pattern**（本 RFC）：严格 = 组件间影响（conditional-reveal / cascading-select / derived 等）。
-- **页面级 layout（master-detail-edit 等）**：属 **presentation 的 layout 维度**，是 PS 的 `kind` / 页面骨架，归 PS 管辖。**不在本次 interaction 范围**。
+- **Interaction Pattern**（本 RFC）：严格 = 组件间影响。按 §0 修订的**三分法**，只有**规则绑定类**（`conditional-reveal` / `enable-disable` / `read-only` / `conditional-required` / `range-gating`）与**纯呈现类**（`filter-linkage` / `master-selection` / `selection-action` / `badge-count`）是 Interaction Pattern。
+- **归业务层不是 Interaction Pattern**：`derived` 归 CEL computed、`cascading-select` 归 lookup 的 filter、`default-value` 归 BIR 默认值——**不由 PS 声明**。旧形态把它们列为 Interaction Pattern 与本条冲突，按 §0 修订作废。
+- **`layout`**：归**原子壳的容器族**，只管几何分区（`mode` + `slots` / `arrange`，最大深度 3），不含选中/联动语义；与带 `master-selection` 语义的 `split-pane` 的分工见 [theory/INTERACTION.md §9.5](../../theory/INTERACTION.md)。`layout` 与 Interaction Pattern 正交：前者切几何，后者连组件。
 
-> 命名提示：INTERACTION.md §9.1 的级联选择 Kind 名为 **`cascading-select`**（非 `cascade`）；其余 11 个 Kind（filter-linkage / enable-disable / read-only / derived / default-value / conditional-required / range-gating / master-selection / selection-action / badge-count）待各自扩充。
+> 命名提示：INTERACTION.md §9.1 的级联选择 Kind 名为 **`cascading-select`**（非 `cascade`）；其余 Kind（`filter-linkage` / `enable-disable` / `read-only` / `default-value` / `conditional-required` / `range-gating` / `master-selection` / `selection-action` / `badge-count`）待各自扩充，其中 `default-value` 等归业务层者不再由 Interaction Pattern 承载。
 
 ### 5.6 本次范围（YAGNI）
 
@@ -237,7 +252,7 @@ presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
 
 - `default_list_columns` / `default_form_fields` 用 `host.` 前缀引用实体字段；
 - 一个 `compose` 组合列示范（`summary`）；
-- 一个 `default_groups` + `conditional-reveal` 引用示范（condition 引用 `host.type`）；
+- 一个 `default_groups` + `conditional-reveal` 引用示范（**`binding` 指向宿主实体上已存在的 BIR constraint**，PS 不写条件；§0 修订）；
 - 段头注释 `proposal-grade: loader 未实现`。
 
 ---
@@ -250,7 +265,7 @@ presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
 | PRESENTATION.md §2.2 | `presentation_defaults` MUST NOT 改业务语义 |
 | PRESENTATION.md §5 | compose / parts / format 复用为引用 BIR 数据的机制 |
 | PRESENTATION.md §6 | 把"过渡 hint"从 BIR 剥离，上提到 registry |
-| INTERACTION.md §2.3 / §9 / §10 | Relation 四元组、12 Kind 封闭枚举、不在 POEA 六族 |
+| INTERACTION.md §2.3 / §9 / §10 | Relation 四元组、12 Kind 封闭枚举、**三分法（规则绑定 / 纯呈现 / 归业务层）**、`binding: <BIR constraint>`、PRES-048、不在 POEA 六族 |
 | schema-prep §1 | registry 为 proposal-grade 物理格式，执行真相仅 Go 展开 |
 
 ---
@@ -261,7 +276,7 @@ presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
 - [ ] 实现结构化三路合并 + `PRES-MERGE-001` emit；
 - [ ] `patterns/interaction/conditional-reveal.yaml` 对应的真实 template overlay；
 - [ ] 页面级 layout pattern（master-detail-edit 等）的形态定义（归 PS 管辖维度）；
-- [ ] 其余 11 个 Interaction Kind 的 `patterns/interaction/*.yaml` 扩充。
+- [ ] 其余 9 个 Interaction Kind（三分法下的规则绑定类 + 纯呈现类）的 `patterns/interaction/*.yaml` 扩充；同时按 §0 修订重做 `patterns/interaction/conditional-reveal.yaml`（`condition` → `binding`）。
 
 ---
 
@@ -273,6 +288,8 @@ presentation = layout(页面结构, 如 master-detail-edit, PS 管辖)
 | 子键 | `default_list_columns`、`default_form_fields`、`default_emphasis`、`default_groups` |
 | 宿主前缀 | `host.name` / `host.label` / `host.list_columns` / `host.form_fields` |
 | 呈现值 | `emphasis` 枚举 `primary\|secondary\|muted\|status`；`compose`/`parts`/`format` |
-| 关系 Kind | §9.1 的 12 条封闭枚举（`conditional-reveal`、`cascading-select` 等） |
+| 关系 Kind | §9.1 的 12 条封闭枚举（`conditional-reveal`、`cascading-select` 等），并按三分法归类（§0 修订） |
+| 交互 params | 规则绑定类：`binding` + `effect`（闭集 `disable\|reveal\|hide\|require\|confirm`）；纯呈现类：闭集谓词条件 |
 | 视图字段 | `interaction` / `interaction_params` / `relations[]`（设计态，先不接线） |
+| advisory | PS interact 的 `advisory: true` + `when`（仅前端生效，4 条限制见 INTERACTION.md §2.3.3） |
 | 诊断前缀 | `PRES-`（呈现层）、`PAT-`（pattern 层）；合并冲突 `PRES-MERGE-001` |

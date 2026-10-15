@@ -102,7 +102,7 @@ MVP 的 `views.kind: list | form` 是结构壳的**极薄占位**。完整绑定
 
 ### 2.3 关系元组（Cross-Slot Relation）
 
-原子壳描述「一个槽位长什么样」；但页面内**组件之间存在交流**：分类树/状态切换共同作为表格筛选条件；选中「其他」后显隐补充输入框；改 detail 数量后自动重算合计。这类「组件→组件」的影响不是壳，故引入独立形式对象——**跨槽关系（Relation）**，与原子壳、页面组合（§8）并列：
+原子壳描述「一个槽位长什么样」；但页面内**组件之间存在交流**：分类树/状态切换共同作为表格筛选条件；选中「其他」后显隐补充输入框；改 detail 数量后自动重算合计。这类「组件→组件」的影响不是壳，故引入独立形式对象——**跨槽关系（Relation）**，与原子壳、页面组合（§8）并列（其中「自动合计」按 §2.3.1 **归业务层**，不再由 Relation 承载）：
 
 ```
 Relation = (Kind, Source, Target, Condition, Effect)
@@ -114,15 +114,99 @@ Relation = (Kind, Source, Target, Condition, Effect)
 | Source | 触发侧槽位/控件（引用视图内已声明槽） | 分类树槽、状态切换控件 |
 | Target | 受影响的槽位/控件 | 表格组件 |
 | Condition | 触发约束（可选，如取值等于某枚举） | `source.value == "other"` |
-| Effect | 对 Target 的确定效应 | 追加筛选条件 / 显隐 / 派生 |
+| Effect | 对 Target 的确定效应（语言随 §2.3.1 的类别而定） | 追加筛选条件 / 显隐 / 收紧呈现态 |
 
 **纪律（与壳同构）：**
 
 1. Relation **MUST NOT** 改写 BIR 业务语义；它只描述呈现/交互层的可观测效应。
 2. Source / Target 须引用视图内**已声明**的槽位或字段；引用失效 MUST 为编译错误（接线后兑现）。
 3. Condition / Effect 须**声明式**、可机械求值；**禁止**内嵌 JS / HTML / 任意脚本。
-4. 关系种类属**封闭枚举**；超出枚举的联动走受控扩展并登记，禁止放宽为开放规则引擎。
-5. 派生类（`derived`）的聚合/计算语义归 Expression / 受限聚合（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)），Relation 只声明「源→派生目标」的绑定，不重写计算逻辑。
+4. 关系种类属**封闭枚举**（三类划分见 §2.3.1）；超出枚举的联动走受控扩展并登记，禁止放宽为开放规则引擎。
+5. 派生类（`derived`）**不属呈现侧关系**：其聚合/计算语义归 CEL computed / Expression（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)），§2.3.1 把它归入「归业务层」，MUST NOT 写进视图的 `relations[]`。
+
+#### 2.3.1 三分法：规则绑定类 / 纯呈现类 / 归业务层
+
+> **依据**：[00-decisions.md §8](../docs/planning/integrate-sc-mini/00-decisions.md)、[ADR-0001 §9 D-pres-2](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)。本节的分类不改变 §9 的 Kind 封闭枚举，只把每个 Kind 归到**它该住的层**。
+
+呈现侧的跨槽关系（Relation）按「规则的所有权」分三类。分类不是风格问题——它决定这条关系**住在哪一层**、**允许写什么 effect**、**条件用什么语言**、**编译期怎么校验**：
+
+| 类别 | Kind（§9.1 封闭枚举） | 允许的 effect 闭集 | 条件语言 | 落点 |
+|------|----------------------|--------------------|----------|------|
+| **规则绑定类** | `conditional-reveal` / `enable-disable` / `read-only` / `conditional-required` / `range-gating` | `disable / reveal / hide / require / confirm`（D-pres-2） | **无**——条件由 `binding` 指向的 BIR constraint 承载，PS 内**不写**条件 | PS `relations[]`（`binding` + `effect`）；规则真相在 BIR constraint |
+| **纯呈现类** | `filter-linkage` / `master-selection` / `selection-action` / `badge-count` | 由 Kind 固定：该类四个 Kind 各自的呈现效应即其闭集，**无自由 `effect` 参数** | 闭集谓词，且**只能引用视图内已声明的字段 / 槽位** | PS `relations[]`；不引用任何 BIR constraint |
+| **归业务层** | `derived` / `cascading-select` / `default-value` | **PS 不承载 effect** | **PS 不写条件** | 分别归 CEL computed / lookup 的 filter / BIR 默认值；不由 PS 声明 |
+
+对 §2.3 元组 `Relation = (Kind, Source, Target, Condition, Effect)` 的三类特化：
+
+- **规则绑定类**：`Condition` **缺席**（其内容在 `binding` 指向的 BIR constraint 里）；`Effect ∈ {disable, reveal, hide, require, confirm}`。
+- **纯呈现类**：`Condition` 为**闭集谓词**且只引用视图内字段；`Effect` 由 `Kind` 固定，不是自由值。
+- **归业务层**：三者都不在 PS 里；PS 若声明它们 MUST 报错并提示正确写法（例如 `derived` 应改为 CEL computed）。
+
+**术语（仅为文档术语，不改代码）**：本节与 §9 的「Interaction Pattern / 跨槽关系」是**呈现侧**概念。Pattern 侧（能力合并代数、`internal/pattern/interaction.go`）的 `InteractionRule` 已改名 `PatternInteraction`（[ADR-0001 §9 D-pres-8](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)，2026-10-03 实施）——二者**同名不同义，不得混用**；「Interaction Pattern」这个名字留给呈现侧。
+
+#### 2.3.2 规则绑定类：`binding: <BIR constraint>`
+
+规则绑定类的关系**不写条件**，只写「绑定哪条 BIR 规则 + 呈现成哪种 effect」：
+
+```yaml
+# 叙事示例——非现行 schema
+views:
+  - id: customer.form.edit
+    kind: form
+    relations:
+      - kind: conditional-required            # 规则绑定类
+        source: enterprise_type               # 视图内已声明字段
+        target: unified_social_credit_code
+        binding: enterprise_requires_credit_code   # MUST 指向宿主实体上已存在的 BIR constraint
+        effect: require
+```
+
+1. **`binding` 必须指向宿主实体上已存在的 BIR constraint**；未解析 → `PRES-013`（[code-mapping.md](../docs/planning/integrate-sc-mini/code-mapping.md)）。约束必须是 `kind: validation`（不变量无逐行投影）→ 否则 `PRES-024`；宿主必须是 form 视图 → 否则 `PRES-015`。
+2. **PS 里不写条件**：条件的所有权归 BIR。一个壳是规则的**一个视图**，不是规则本身——「隐藏一个控件不是授权，禁用一个控件不是校验」（同 `SC/patterns/registry/interact.yaml` 的 boundaries）。
+3. **effect 闭集 = `disable / reveal / hide / require / confirm`**；五个 effect 都作用在**同一条服务端 guard** 之上，**没有任何 effect 能削弱服务端校验**。
+4. **序关系不可投影（`PRES-048`）**：`range-gating` 表达的是字段与字段之间的「序」（如 开始日期 ≤ 结束日期）。控件只能呈现「单个值的状态」，呈现不了「两个值之间的关系」——服务端可能已接受「先写 A」而前端拦住了「再写 B」，造成两边判定不一致。故序关系**只由服务端执行**，并发降级诊断。序关系本身落 **CEL constraint**（[RFC-0022](../docs/rfcs/RFC-0022-remaining-bir-concepts.md) §5.3 / F32），**不新增闭集 consequent**；把它 `binding` 到交互壳 MUST 被拒（`PRES-048`），而不是降级成一个静默无效的壳。
+
+**正例**：`binding: enterprise_requires_credit_code`（一条 `kind: validation` 约束）→ 壳把 `unified_social_credit_code` 呈现为「企业类型时必填」，服务端由同一条约束生成 guard；一处规则、两处渲染。
+
+**反例**：
+
+- `binding` 指向一条 `must_be_before / must_be_after` 序关系约束 → **`PRES-048`**（序关系不可投影，见上第 4 条）。
+- `binding` 指向一条 `kind: invariant` → **`PRES-024`**（不变量无逐行投影）。
+- 在 PS 里直接写 `condition: "enterprise_type == 'enterprise'"` 而不写 `binding` → 报错（PS 不得重述业务条件；条件只住 BIR）。
+
+#### 2.3.3 场景化规则：留在 BIR，还是 advisory
+
+同一条交互规则在不同场景下性质不同。判据是一个问题（[00-decisions.md §8](../docs/planning/integrate-sc-mini/00-decisions.md)；[ADR-0001 §9 D-pres-4](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)）：
+
+> **「如果有人绕过这个页面直接调 API，结果算不算业务错误？」**
+
+- **算 ⇒ 规则留在 BIR，只限定作用域。** 三种作用域（各配一个例）：
+
+  | 场景维度 | BIR 作用域 | 例 |
+  |----------|-----------|----|
+  | 按**状态** | lifecycle `field_rules` | 单据进入 `approved` 后，`amount` 字段只读 |
+  | 按**角色** | field-security `writable_by` | 只有 `owner` 角色可写 `discount` 字段 |
+  | 按**业务操作** | 独立 Action + constraint `on: [action]` | `submit` 动作不允许改 `total`：**`total` 不在该 Action 的入参契约（L1 写投影）里**，服务端返回 **422** |
+
+  - `on: [action]` 限定符在父项目**已对 precondition 与 validation 合法**（`PAT-VAL-021`；[RFC-0020](../docs/rfcs/RFC-0020-action-contract.md) §7）——ADR D-pres-4 记的「需扩展到 validation」在实现上已具备。
+  - 「不可改 x」的写法就是 **x 不在该 Action 的入参契约里**，与 D-svc-1 的 `from: selection|input` 是同一套机制；服务端返回 422。
+
+- **不算 ⇒ 用 advisory 层。** PS interact 允许写 `advisory: true` + `when`，四条限制：
+
+  1. **只能收紧**（`require / readonly / disable / confirm`）——不得放宽，也不得解除 BIR 约束；与 BIR 约束冲突时报 **error**。
+  2. **不能隐藏 BIR 必填的字段**——advisory 不得让一个 BIR `required` 字段从界面上消失。
+  3. **`when` 只能用闭集谓词，且只能引用视图内的字段**——不得引用视图外的字段，不得内嵌 JS / CEL。
+  4. **每条 advisory 发一条 info 级降级诊断**（「仅前端生效」）——advisory **不静默生效**。
+
+  - advisory 产生的约束**只在前端生效**，后端 TIR 中没有对应校验——这正是「绕过页面直接调 API 不算业务错误」的含义。
+
+**正例**：列表页「金额 > 10000 时提交前弹确认」——绕过页面直接调 API 不算业务错误 ⇒ `advisory: true` + `when: amount > 10000` + `effect: confirm`；编译期发一条 info 级诊断，后端不生成校验。
+
+**反例**：
+
+- advisory 试图**隐藏**一个 BIR `required` 字段 → **error**（违反限制 2）。
+- advisory 试图**放宽 / 解除**一条 BIR 约束 → **error**（违反限制 1）。
+- advisory 的 `when` 引用视图外的字段，或写非闭集谓词 → **error**（违反限制 3）。
 
 ---
 
@@ -509,41 +593,59 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 
 ## 9. 组件间联动 / 跨槽关系（Cross-Slot Relations）
 
-§2.3 给出 `Relation = (Kind, Source, Target, Condition, Effect)`。本节给出 Kind 的**封闭枚举**与分类法。所有 Kind 须满足 §2.3 纪律（声明式、无 JS/HTML、不进 BIR、可机械分析）。
+§2.3 给出 `Relation = (Kind, Source, Target, Condition, Effect)`。本节给出 Kind 的**封闭枚举**与分类法。所有 Kind 须满足 §2.3 纪律（声明式、无 JS/HTML、不进 BIR、可机械分析）。按 §2.3.1 的**三分法**，每个 Kind 归属三类之一（见下表「类」列）：**规则绑定类**写 `binding`、不写条件；**纯呈现类**只引用视图内槽位、条件用闭集谓词；**归业务层**不由 PS 声明。
 
-### 9.1 分类法（族）
+### 9.1 分类法（族 × 三分法）
 
-| 族 | Kind | 意图 | 用户示例映射 |
-|----|------|------|--------------|
-| 筛选类 | `filter-linkage` | 源控件 → 作为目标（表格）查询筛选条件 | 左分类树 + 顶部状态切换 共同筛选表格 |
-| 显隐/可编辑类 | `conditional-reveal` | 源满足条件 → 显示/隐藏目标控件 | 客户来源=="其他" → 显示补充输入框 |
-| 显隐/可编辑类 | `enable/disable` | 源状态 → 目标禁用/启用 | 未选主记录 → 禁用保存 |
-| 显隐/可编辑类 | `read-only` | 源状态 → 目标只读 | 已提交 → 明细只读 |
-| 取值类 | `derived` | 源字段变化 → 自动计算派生值（合计/拼接） | master-detail 改明细数量 → 自动合计 |
-| 取值类 | `default-value` | 源取值 → 设置目标默认值 | 选客户 → 默认币种 |
-| 取值类 | `cascading-select` | 父选择约束子选项 | 省 → 市 → 区 |
-| 校验类 | `conditional-required` | 源满足条件 → 目标必填 | 选"企业" → 统一社会信用代码必填 |
-| 校验类 | `range-gating` | 源约束范围（开始 ≤ 结束） | 起始日期 ≤ 结束日期 |
-| 选择/导航类 | `master-selection` | 列表选中行 → 详情/子表联动 | 左列表选中 → 右详情 |
-| 选择/导航类 | `selection-action` | 选中行 → 启用批量动作 | 选中 ≥1 行 → 启用批量删除 |
-| 选择/导航类 | `badge-count` | 筛选/选择 → 计数徽标更新 | 状态切换 → 各状态计数徽标 |
+| 族 | Kind | 类（§2.3.1） | 意图 | 用户示例映射 |
+|----|------|--------------|------|--------------|
+| 筛选类 | `filter-linkage` | 纯呈现 | 源控件 → 作为目标（表格）查询筛选条件 | 左分类树 + 顶部状态切换 共同筛选表格 |
+| 显隐/可编辑类 | `conditional-reveal` | 规则绑定 | 源满足条件 → 显示/隐藏目标控件 | 客户来源=="其他" → 显示补充输入框 |
+| 显隐/可编辑类 | `enable/disable` | 规则绑定 | 源状态 → 目标禁用/启用 | 未选主记录 → 禁用保存 |
+| 显隐/可编辑类 | `read-only` | 规则绑定 | 源状态 → 目标只读 | 已提交 → 明细只读 |
+| 取值类 | `derived` | 归业务层 | 源字段变化 → 自动计算派生值（合计/拼接） | master-detail 改明细数量 → 自动合计 |
+| 取值类 | `default-value` | 归业务层 | 源取值 → 设置目标默认值 | 选客户 → 默认币种 |
+| 取值类 | `cascading-select` | 归业务层 | 父选择约束子选项 | 省 → 市 → 区 |
+| 校验类 | `conditional-required` | 规则绑定 | 源满足条件 → 目标必填 | 选"企业" → 统一社会信用代码必填 |
+| 校验类 | `range-gating` | 规则绑定 | 源约束范围（开始 ≤ 结束） | 起始日期 ≤ 结束日期 |
+| 选择/导航类 | `master-selection` | 纯呈现 | 列表选中行 → 详情/子表联动 | 左列表选中 → 右详情 |
+| 选择/导航类 | `selection-action` | 纯呈现 | 选中行 → 启用批量动作 | 选中 ≥1 行 → 启用批量删除 |
+| 选择/导航类 | `badge-count` | 纯呈现 | 筛选/选择 → 计数徽标更新 | 状态切换 → 各状态计数徽标 |
+
+> **归类合计**：规则绑定类 5（`conditional-reveal` / `enable-disable` / `read-only` / `conditional-required` / `range-gating`）；纯呈现类 4（`filter-linkage` / `master-selection` / `selection-action` / `badge-count`）；归业务层 3（`derived` / `cascading-select` / `default-value`）。**归业务层的三个 Kind 不由 PS 的 `relations[]` 声明**（§2.3.1）；PS 若声明 MUST 报错并提示正确写法。
 
 ### 9.2 三个典型示例的精确映射
 
-1. **分类树/状态切换 → 表格** = 两个 `filter-linkage` 关系（Source 分别指分类树槽、状态切换控件；Target 指表格；Effect 追加筛选条件）。可声明多 Source 共指同一 Target。
-2. **客户来源=="其他" → 补充输入框** = `conditional-reveal`（Condition `source.value == "other"`；Target 补充输入框；Effect 显隐）。
-3. **master-detail 改明细数量 → 自动合计** = `derived`（Source 指明细行的数量字段集合；Target 指表头/合计字段；Effect 调用受限聚合 sum；聚合语义归 Expression / RFC-0005，Relation 只声明绑定）。
+1. **分类树/状态切换 → 表格** = 两个 `filter-linkage` 关系（**纯呈现类**；Source 分别指分类树槽、状态切换控件，均须**视图内已声明**；Target 指表格；Condition 为闭集谓词；Effect 即该类固有语义「追加筛选条件」，无自由 `effect` 值）。可声明多 Source 共指同一 Target。
+2. **客户来源=="其他" → 补充输入框** = `conditional-reveal`（**规则绑定类**）：PS **不写 Condition**，写 `source` / `target` / `binding: <BIR constraint>` / `effect: reveal`；规则真相在那条 BIR 约束里。若该场景绕过页面不算业务错误，则改走 §2.3.3 的 advisory 通道（而非在 PS 内自拟条件）。
+3. **master-detail 改明细数量 → 自动合计** = `derived`（**归业务层**）：**不写进 PS 的 `relations[]`**。其聚合/计算语义归 CEL computed / Expression（[RFC-0005](../docs/rfcs/RFC-0005-relation-ownership-strength.md)），序关系类比较落 CEL constraint（[RFC-0022](../docs/rfcs/RFC-0022-remaining-bir-concepts.md) §5.3）。
 
 ### 9.3 纪律与落点
 
 - **声明式、可分析、可 diff**：Condition/Effect 不得内嵌脚本；超界联动走受控扩展并登记，禁止放宽为开放规则引擎（§2.3 纪律 3–4）。
 - **不进 BIR**：Relation 只描述呈现/交互层可观测效应，绝不改写业务语义（§2.3 纪律 1）。
 - **冲突即错误**：见 §5 规则 7。
+- **规则绑定类**：`binding` 必须解析到宿主实体上的 BIR constraint（`PRES-013`；非 validation → `PRES-024`；非 form 宿主 → `PRES-015`）；序关系 `binding` MUST 被拒（`PRES-048`）。**PS 里不写条件**（§2.3.2）。
+- **advisory（§2.3.3）**：不属于 `relations[]`，而是 PS interact 的独立接口（`advisory: true` + `when`）；只收紧、不隐藏 BIR 必填字段、`when` 用闭集谓词且只引用视图内字段、每条发一条 info 级降级诊断。**该 info 级诊断码尚未分配**（[ADR-0001 §9 D-pres-4](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)：「码待 S2a 分配」），属待裁决项。
 - **落点（设计态，未接线）**：声明于 Presentation Spec 视图内的 `relations[]`；承载于 Frontend IR 的 `Page.Relations`；Renderer 映射为具体控件行为。当前 schema 尚未支持，标记为设计态，不引入现行不支持的字段。
 
 ### 9.4 开放边界
 
 封闭枚举随受控扩展登记逐步收敛；新增 Kind 须先证明高频、正交、可声明式表达，再升格入枚举。
+
+### 9.5 `layout` 与 `split-pane` 的分工
+
+`layout` 与 `split-pane` 都在「切页面」，但职责不同，必须分开登记（[00-decisions.md §8](../docs/planning/integrate-sc-mini/00-decisions.md)；[ADR-0001 §9 D-pres-5](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)）：
+
+| | `layout`（容器壳） | `split-pane`（容器壳） |
+|--|---------------------|------------------------|
+| 管什么 | **只管几何分区** | **带 `master-selection` 语义**的双栏工作态 |
+| 形态 | `mode`（side-main / dbl-side / stack-2 / stack-3 / nsew）+ `arrange`（stack / row / grid），最大深度 3 | 左 `list-page` 槽 + 右 `detail-page`（或子 list）槽 |
+| 是否含联动 | 不含；区域之间没有选中/联动语义 | 含；左列表选中 → 右详情联动 |
+| 闭集 / 诊断 | `PRES-051`（mode/arrange 越界）、`PRES-052`（槽名不符）、`PRES-053`（`$main` 不唯一）、`PRES-054`（嵌套过深/不可嵌套）、`PRES-055`（两种写法混用） | 见 §3.2 `split-pane` 与 §4.2 卡片 |
+| 归族 | 原子壳的**容器族** | 原子壳的**容器族**（其 master-selection 联动是纯呈现类关系） |
+
+**判据**：只需把页面切成若干区域、区域之间无选中/联动 → 用 `layout`；需要「左选右变」→ 用 `split-pane`（其内部可再挂 `layout` 做几何细分）。二者可以组合（如 `split-pane` 的某一栏内再放一个 `layout` 树），但**不得互相冒充**：把 master-selection 语义塞进 layout、或把自由几何分区塞进 split-pane，都是把两种读法混为一谈。
 
 ---
 
@@ -558,9 +660,11 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 | [AAC](AAC.md) | AI 可提案交互选型，须经与人手写相同的 Validate |
 
 > 页面组合层（§8）与跨槽关系（§9）为本文新增维度：前者是受控二层 Registry 的半成品页模板，后者是独立的组件间联动形式对象。二者使 Interaction Pattern 具备「原子壳 / 页面组合 / 跨槽关系」三层表达，且均不污染 BIR 业务语义。
+>
+> **术语隔离（文档术语，不改代码）**：本文的「Interaction Pattern」指**呈现侧**壳与跨槽关系。Pattern 侧能力合并代数的 `InteractionRule` 已改名 `PatternInteraction`（[ADR-0001 §9 D-pres-8](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)，2026-10-03 实施），与本文同名不同义。
 
 ---
 
 ## 11. 一句话
 
-**用必要五条撑起结构化后台闭环，用可选七条按需降摩擦；用受控页面组合层（§8）交付半成品页模板，用跨槽关系（§9）表达组件间联动；目录可以写厚，Registry（原子层 + 受控组合层）必须保持正交且瘦——交互壳与联动 Pattern 化，业务语义仍只住在 BIR。**
+**用必要五条撑起结构化后台闭环，用可选七条按需降摩擦；用受控页面组合层（§8）交付半成品页模板，用跨槽关系（§9）表达组件间联动——跨槽关系按 §2.3.1 三分法归属：规则绑定类写 `binding: <BIR constraint>` 且 PS 不写条件、纯呈现类只引用视图内槽位、归业务层交还 BIR/CEL；目录可以写厚，Registry（原子层 + 受控组合层）必须保持正交且瘦——交互壳与联动 Pattern 化，业务语义仍只住在 BIR。**
