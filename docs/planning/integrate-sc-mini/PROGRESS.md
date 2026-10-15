@@ -529,6 +529,7 @@ R16–R19 的**有效结论**已并入本文件 **§5 十五条判据**。
 - 🔴 **一处记录冲突（lead 未自行裁定，已上报 owner）**：工作区中 `docs/rfcs/RFC-0007-i18n-localization.md` 被改成 `Status: accepted`（含 §11 的 D5/D6/D7 与 locale 拼写 `zh_CN`；文件 mtime **05:36**），但 **D-28（已提交于 HEAD `38990aa`）** 与 `PROGRESS.md` §0/§2.1 逐字记「**RFC-0007 维持 `draft`**（S6b-B 继续冻结）」。
   ⇒ 两者**不可兼容**，且**无任何 D-xx 记录该翻转** ⇒ lead **未提交**该项，已 `git restore --staged`（**改动保留在工作区**，未丢失），**待 owner 澄清**（D-35 候选）。
   ⚠️ 分辨依据：D-28 提交时间 `03:16` **晚于**该文件改写时间 `05:36`？→ **否**（D-28 早于它）⇒ 因此本条**不能**用「时间是甲方」判，只能请 owner 明示。**这正是「不可采信未记录前提」的实例。**
+  🔴 **补充证据（本轮找到，使该冲突更深）**：**已提交**的轮次记忆 `.workbuddy/memory/2026-10-15.md:130` 把 **R63 期** owner 裁决记成「C2 放行 · **RFC-0007 → `accepted`** · RFC-0022 → `accepted` · …」，而**同一文件** R64 段（`:205`）记「**RFC-0007 维持 draft** · RFC-0022 维持 proposed」⇒ **仓库内部记录本身自相矛盾**（R63 记「已批」→ R64 记「维持」→ R64 之后文件被改成 `accepted`）。⛔ **任何一方都不是「唯一真相」** ⇒ 本条**只能由 owner 一句话澄清**（`accepted` 则须补 D-35 并解锁 S6b-B；`draft` 则须回退该工作区改动）。
 - 兄弟会话在途（⛔ 本线不代提）：`internal/conformance/targetlayer.go`（+30 SIGKILL/OOM）· `.workbuddy/memory/2026-10-14.md` · `AGENTS.md` · `AGENTS-03-engineering-discipline.md`（后两者已 staged，非本线产物）。
 
 ### 90.7 本轮之后的**剩余待决**（⛔ 与 §3 表互为镜像）
