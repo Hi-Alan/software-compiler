@@ -18,7 +18,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0004](RFC-0004-workflow-bir-boundary.md) | Workflow–BIR Boundary | （非 appendix-b 单号；approval / 自由 workflow 划界） | draft |
 | [RFC-0005](RFC-0005-relation-ownership-strength.md) | Relation Ownership Strength (Lookup vs Master-Detail) | X2 | accepted |
 | [RFC-0006](RFC-0006-multi-company-tenancy.md) | Multi-Company / Multi-Tenant (数据切分轴 Pattern) | X7 | draft |
-| [RFC-0007](RFC-0007-i18n-localization.md) | i18n & Localization (`localized_string`) | X8 | draft |
+| [RFC-0007](RFC-0007-i18n-localization.md) | i18n & Localization (`localized_string`) | X8 | accepted（D-35；裁定在 §11；阶段 B 未派） |
 | [RFC-0008](RFC-0008-entity-inheritance.md) | Entity Inheritance (Kernel `extends`) | G13 | draft |
 | [RFC-0009](RFC-0009-instance-sharing-permission.md) | Instance-Level Sharing Permission | G10 | accepted |
 | [RFC-0010](RFC-0010-lookup-expansion-enrichment-presentation.md) | Lookup Expansion · Enrichment (X5) · Presentation Spec Wiring (X6) | X5, X6 | draft（X5）/ scope-bounded（X6） |

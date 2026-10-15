@@ -1,5 +1,7 @@
 # DECISION-R65-s7b-stage-b
 
+> 🔴 **已裁（2026-10-15，D-36）**：owner「S7b 按照你的建议，写入决策」。本简报 D4 推荐的方案 ① **未被采纳**。采纳的路线在 `DECISION-JOURNAL.md` **D-36**。下面的 D1–D7 是提问时的原文，保留不改。
+
 > 载体（`AGENTS-02-decision-model.md` §6.0）：本文件是正文，对话框里只有索引；本简报自包含，不要求读者记得本轮历史。
 > 术语首次展开：`WT` = 本工作树（父项目 SoftwareCompiler 的集成分支）；`SC` = 参考仓 `/Users/edo/Projects/sc-mini`（Go 行为参考）。**方案 ①** = 用 PHP 重实现"请求时才出现"的分析逻辑；**方案 ②** = 运行时调 `scc` 二进制做会话编译；**方案 ③** = 只支持预编译查询、放弃会话级 spec。**fail-closed** = 遇未知输入一律报错、绝不静默兜底。**schema bundle** = 编译期产出、运行时装 SQL 所需的物理 schema + 方言词汇（表名 / 列名 / join 图）的 JSON。**跨语言 golden** = Go 与 PHP 两侧共读的"输入 spec + 数据 → SQL + 结果行"验收集。**T2 场景** = conformance 的行为运行档（真跑起来断言结果）。`sra-laravel` = 父项目既有纯 PHP composer 包，是 S7b 的形态参照。
 

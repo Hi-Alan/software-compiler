@@ -2,9 +2,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft`（§11 为 S6b-A 阶段产出，**待 owner 人审**；`docs/planning/integrate-sc-mini/tasks/S6b-i18n.md` 要求「写完停下等人审」） |
+| **Status** | `accepted`（owner 2026-10-15。D1–D7、locale 拼写、JSON 形状已写入 §11。阶段 B 未派。） |
 | **Created** | 2026-07-27 |
-| **Updated** | 2026-10-09（S6b-A：新增 §11「与 sc-mini 实现的整合」；报告 `docs/planning/integrate-sc-mini/reports/S6b-A.md`） |
+| **Updated** | 2026-10-15（owner 批准 §11 裁定）。2026-10-09：S6b-A 新增 §11，报告 `docs/planning/integrate-sc-mini/reports/S6b-A.md` |
 | **Closes** | `lookup.yaml` `unspecified.localization: [display_i18n, code_plus_name]`（"No cross-system normative shape yet"） |
 | **Spec impact** | [02-kernel.md](../../spec/02-kernel.md) §2.4（新增 `localized_string` 字段类型）；[03-patterns.md](../../spec/03-patterns.md)（i18n 非 Pattern 裁决 + 协调说明）；[patterns/registry/lookup.yaml](../../patterns/registry/lookup.yaml)（`display_i18n` / `code_field` 出 unspecified）；Presentation Spec（结构标签 i18n）。**§11 追加**：BIR 应用级 `locales:`（需 BIR 0.5）、I18N 诊断码族、target 词汇表 `storage.i18n` / `paths.i18n_*` |
 | **Conformance** | Level 2（Kernel `localized_string`）+ Presentation 层（结构标签）；i18n **非独立 Pattern** |
@@ -248,14 +248,14 @@ sc-mini 实测的生产者在 `internal/pass/i18n_keys.go` 与 `internal/pass/lo
 | 1 | `app.title` | `doc.App.Title` | BIR `app.title`（`app` 段 required `[name, title]`，空为 `KERN-007`） | 可落地 |
 | 2 | `<Entity>.label` | `entity.Label` | BIR `entity.label`（`internal/bir/types.go:123`） | 可落地 |
 | 3 | `<Entity>.fields.<field>.label` | `field.EffectiveLabel()` | BIR `field.label`（`types.go:139`） | 可落地 |
-| 4 | `<Entity>.fields.<field>.values.<value>` | enum 值本身，PS 枚举标签优先 | BIR `field.values` + PS 枚举标签 | **降级**：本批源文本取 enum 值本身；PS 枚举标签承载面确认后优先（待审 D6） |
+| 4 | `<Entity>.fields.<field>.values.<value>` | enum 值本身，PS 枚举标签优先 | BIR `field.values`；`ColSpec` 无逐值标签 | **已裁 D6**：源文案 = 枚举 token。key 用 token。日后 PS 若有逐值标签，只替换源文案，不改 key |
 | 5 | `<Entity>.constraints.<name>.message` | `constraint.Message` | BIR constraint message（非空由 `PAT-VAL-013` 保证） | 可落地 |
 | 6 | `<viewID>.label` | PS `view.Label` | **PS `View` 无 label 字段**（`prespec/types.go:12-21`）；源在 `tir2.Page.Label` | 可落地（源在 TIR，不在 PS） |
 | 7 | `<viewID>.columns.<col>.label` | PS column label | PS `ColSpec.Label`（`prespec/types.go:61`）+ `tir2.PageCol.Label` | 可落地 |
-| 8 | `<viewID>.columns.<col>.values.<val>` | PS column 枚举标签 | **PS `ColSpec` 无 `Labels` 字段** | **本批不产出**（待审 D6） |
-| 9 | `menu.<name>.title` | `fe.Menu[].Title` | `tir2.Menu.Title` 存在，但 `MenuCap` **无 name 字段**（`capir/types.go:833-837`） | **待审 D5**（缺稳定坐标） |
-| 10 | `<viewID>.actions.<id>.label` | page action label | `tir2.Page` 无 actions 字段（动作面归 S5b/S6a） | **待审 D7** |
-| 11 | `<viewID>.related.<id>.label` | related list label | `tir2.Page` 无 related 字段 | **待审 D7** |
+| 8 | `<viewID>.columns.<col>.values.<val>` | PS column 枚举标签 | **PS `ColSpec` 无 `Labels` 字段** | **不产出**（D6：不发明逐值标签字段） |
+| 9 | `menu.<path>` | `fe.Menu[].Title` | `MenuCap` 只有 `Title` 与 `Path`（`capir/types.go`），无 `name` | **已裁 D5**：key = `menu.` + 去掉首 `/`、把 `/` 换成 `.` 的 path（`/customers` → `menu.customers`）。Title 是源文案，不作 key。本 RFC 不新增 name |
+| 10 | `<viewID>.actions.<id>.label` | page action label | `Page` 无 actions 字段 | **不产出**（D7：无稳定坐标则不造 key，不预留号位） |
+| 11 | `<viewID>.related.<id>.label` | related list label | `Page` 无 related 字段 | **不产出**（D7，同上） |
 | 12 | `ui.*` / `err.*` / `locale.label` | **22 条固定 chrome 写死在 Go 里，且源文本是中文**（`lower_i18n.go:21-48`） | — | **改归 target**（见下） |
 
 **第 12 行的处置（本节的一条独立裁决）**：固定 chrome（`ui.action.save`、`err.not_found`、`locale.label`…）的 **key 与源文本都不属于编译器**。理由：
@@ -264,7 +264,7 @@ sc-mini 实测的生产者在 `internal/pass/i18n_keys.go` 与 `internal/pass/lo
 2. sc-mini 把它们连同**中文源文本**写进 Go，等于编译器认识了 target 的语言与 UI 词汇，直接违反 D-target；
 3. 父项目**已经有**承载它的地方：`templates/vue-cap.v2/skeleton/src/lang/{zh_CN,en}.json` 里的 `app.` / `auth.` / `common.` / `list.` 前缀，就是 shell 自有词汇，且 `list.vue.jet` 已在调用 `t('common.actions')`、`t('common.confirm_delete')`、`t('list.keywords_placeholder')`。
 
-→ **裁决**：chrome key 与其源文本由 **target 的 skeleton / 词汇表**承载；编译器只派生上表 #1–#8 这些**有 IR 坐标**的 key。I18N-005 / I18N-006 的「未知 key」判定对 chrome 前缀不适用（它们不是 IR 坐标），这一点阶段 B 实现时必须在分类器里显式排除，否则 skeleton 语料会被当成孤儿 key 报警。
+→ **裁决**：chrome key 与其源文本由 **target 的 skeleton / 词汇表**承载；编译器只派生上表 **#1–#7 与 #9** 这些**有 IR 坐标**的 key。#8、#10、#11 本轮不产出（D6、D7）。I18N-005 / I18N-006 的「未知 key」判定对 chrome 前缀不适用（它们不是 IR 坐标），这一点阶段 B 实现时必须在分类器里显式排除，否则 skeleton 语料会被当成孤儿 key 报警。
 
 **表单字段不引入视图级副本**：sc-mini 的表单字段复用实体级 key（`i18n_stamp.go:41-45` 只在 `LabelKey` 为空时填 `keyEntityFieldLabel`），本 RFC 沿用——页面级字段标签若要覆盖，走 PS 的列/字段 label，不新增 `<viewID>.fields.<f>.label` 这一族 key。
 
@@ -307,12 +307,13 @@ sc-mini 实测的生产者在 `internal/pass/i18n_keys.go` 与 `internal/pass/lo
 version: "0.5"
 app: { name: crm, title: 客户管理 }
 
-locales: [zh-CN, en]        # 应用级；首项 = 源语言（= 回退语言）
+locales: [zh_CN, en]       # 应用级；首项 = 源语言（= 回退语言）
 entities: [...]
 ```
 
 - **可选**：不使用 i18n 的应用 MUST 省略 `locales:`，MUST NOT 声明空表（同 `units` 的规则）。
 - **首项 = 源语言**：与 `units.<dimension>.standard`（该量纲唯一的标准单位）同构——源语言是「回退的唯一落点」，不允许两处声明。
+- **标签拼写（owner 2026-10-15）**：语言集是 BIR 事实。拼写形态由 **target 选定**，同一 target 内只允许一种。example 取 `zh_CN`。产物文件名、skeleton 语料与本清单使用这一种。编译器不另造第二套（不得清单写 `zh-CN`、产物写 `zh_CN`）。
 
 **否决「target 配置」**：前后端两个 target 各自声明语言集，同一应用的 key 集会分裂；而语料是单一输入，无法按 target 分裂。违反「同一事实只应有一处权威声明」（RFC-0017 §4.1.3）。
 
@@ -334,7 +335,7 @@ entities: [...]
 | `localized_string.locales` | Kernel 字段类型参数（§7.0） | **MUST 是应用级 `locales` 的子集**，否则 `I18N-008` |
 | `localized_string.fallback` | Kernel 字段类型参数 | MUST ∈ 该字段的 `locales`；**缺省取应用级源语言**，否则 `I18N-009` |
 
-**代价（阶段 B 前置，需 owner 确认）**：新增顶层段 = BIR 版本位推进到 **0.5**——`schemas/business.ir.schema.yaml` 的 `version` 枚举、`internal/bir/validate.go:41` 的 `supportedVersions`、`schema_consistency_test.go` 的 drift guard 三处要同步。BIR 版本是跨任务共享的规范面（S6c 也在动 BIR 概念），时机由 owner 定。
+**代价（设计已批准，阶段 B 未派）**：新增顶层段 = BIR 版本位推进到 **0.5**——`schemas/business.ir.schema.yaml` 的 `version` 枚举、`internal/bir/validate.go:41` 的 `supportedVersions`、`schema_consistency_test.go` 的 drift guard 三处要同步。这一位只服务 `locales:`。RFC-0022 不给 `Entity` 加 `Scopes`，不与本段争版本位。
 
 ### 11.4 静态轨：两条 sc-mini 规则的处置
 
@@ -353,7 +354,7 @@ entities: [...]
 
 ### 11.5 动态轨：`localized_string` 的语义契约（先契约，后实现）
 
-**顺序是本节的方法论核心**：先定义与存储无关的语义契约，**再**独立评估物理实现。**尚未确定的规则显式列为待审，不由存储方式反向决定**（任务文件第 2 条）。
+**顺序是本节的方法论核心**：先定义与存储无关的语义契约，**再**独立评估物理实现。D1–D7 已裁，不由存储方式反向决定（任务文件第 2 条）。
 
 | # | 维度 | 契约（target 无关） | 状态 |
 |---|---|---|---|
@@ -363,29 +364,29 @@ entities: [...]
 | C4 | 写·部分更新 | **MUST 支持**部分 locale 更新。载荷中未出现的 locale **保留原值**，不得清空 | 定 |
 | C5 | 写·删除 | 删除某个 locale 的译文 MUST 是**显式动作**（显式空值或删除指令），不得由「未出现在载荷里」隐含 | 定 |
 | C6 | 写·校验 | 校验作用于**原值 + 全部译文的并集**：任一 locale 的译文违反字段约束即**拒绝整次写入**，不按 locale 部分接受。译文本身不是必填 | 定 |
-| C7 | 查询与比较 | **待审 D1** | 待审 |
+| C7 | 查询与比较 | **已裁 D1**：不禁止 locale 参与查询 / 过滤 / 排序 / 搜索。某字段参不参与，由该字段自己的声明（如 search Pattern 的 `fields`）与 target 的查询能力决定。字段已声明参与而所选策略做不到 → `I18N-011`，禁止静默改按源语言排 | 定 |
 | C8 | 引用显示 | 引用投影的显示值按**请求 locale** 解析并回退；sc-mini 的「引用 `*_label` 仅默认语言」**不作为规范** | 定 |
 | C9 | SRA 字段授权 | 字段被裁 → 原值与全部译文一并裁；字段运行时过滤 → 同上。**授权以字段为单位，不以 locale 为单位** | 定 |
-| C10 | 导入导出 | 列 = 原值 + 每个 locale 一列；**键名归属需与 S5 的 export 列契约对齐** | 待审 D4 |
-| C11 | 并发更新 | **待审 D2** | 待审 |
+| C10 | 导入导出 | **已裁 D4**：声明里多语字段只写一次字段名（与 RFC-0019 的 `columns` 一致）。文件表头展开为每个 locale 一列，形如 `name@zh_CN`。不另加「原值」列。字段被裁则全部分列消失（C9）。导入认同一套表头；未知 locale 报错 | 定 |
+| C11 | 并发更新 | **已裁 D2**：冲突单位是整行，合并单位是 locale 键。并发冲突则整次写入失败，不按 locale 部分提交。逐 locale 锁不在本轮。锁的实现归 target | 定 |
 
-**待审项（显式列出，阶段 B 前须闭合；不由存储方式反推）：**
+**已裁项（owner 2026-10-15；不由存储方式反推）：**
 
-| # | 待审 | 为什么不能由存储反推 |
-|---|---|---|
-| D1 | locale 是否参与查询 / 过滤 / 排序 / 搜索 | 「能不能查」是**语义需求**，不是引擎能力。若声明了「按某 locale 排序」而所选策略做不到，MUST 显式诊断（`I18N-011`），**不得静默降级为按源语言排序** |
-| D2 | 并发更新粒度（整字段乐观锁 vs 逐 locale） | 是并发语义，不是布局属性 |
-| D3 | schema 演化：新增 / 移除 locale 时既有数据的迁移语义 | 是数据迁移策略，属运维面 |
-| D4 | 导入导出的列键名 | 与 S5 export 列契约共享命名规则，须两处一致 |
-| D5 | 菜单标题的 key 坐标（`MenuCap` 无 name 字段） | 缺稳定坐标，需先补 IR 坐标 |
-| D6 | 枚举值标签的源（enum 值本身 vs PS 标签） | PS 承载面待确认 |
-| D7 | 视图动作 / related-list 标签的 key | 依赖 S5b / S6a 的 TIR 面 |
+| # | 裁定 |
+|---|---|
+| D1 | 不禁止 locale 参与查询 / 过滤 / 排序 / 搜索。参不参与由字段声明与 target 能力决定。做不到则 `I18N-011`，禁止静默改按源语言排 |
+| D2 | 冲突单位是整行；合并单位是 locale 键（C4：未出现的 locale 保留；C5：删除必须显式）。并发冲突则整次写入失败。逐 locale 锁不在本轮。行锁或版本号归 target，语义不随 JSON 列或翻译表改变 |
+| D3 | 新增 locale 不迁移旧数据：旧行上该键缺席，读取走 C2。从清单去掉的 locale 退出目录与查询面；已存文本保留且不再读出。编译器不生成清除迁移。真列策略若要删列，是 target 的显式操作，默认不删 |
+| D4 | 非多语字段的表头仍是字段名。`localized_string` 在 `columns` 里只出现一次；表头为 `{字段}@{locale}`（`name@zh_CN`）。`@` 不与字段名、也不与 `zh_CN` 相撞。不另设「原值」列。未知 locale 的导入表头报错，不静默丢弃 |
+| D5 | 菜单 key 用 path，不给 `MenuCap` 加 `name`。`/customers` → `menu.customers`。见 §11.1 #9 |
+| D6 | 枚举值的源文案就是取值 token。key 不变。`ColSpec` 无逐值标签，本轮不发明该字段，§11.1 #8 不产出。日后若有逐值标签，只替换源文案 |
+| D7 | 视图动作与 related-list 的 key 本轮不产出。`Page` 无这两类字段。无稳定坐标则不造 key，不预留号位 |
 
 **不沿用 sc-mini 4e 的三条**（`docs/i18n.md`「已定案 4e」，任务文件明令不得设为统一约束或默认）：
 
 | sc-mini 4e | 本 RFC |
 |---|---|
-| locale 不进 SQL（列表搜索、service filter、引用 `*_label` 仅默认语言） | **不作为规范**：见 D1 与 C8。做不到时须 `I18N-011` 显式诊断，不得静默 |
+| locale 不进 SQL（列表搜索、service filter、引用 `*_label` 仅默认语言） | **不作为全局禁令**（D1）。字段已声明参与而 target 做不到时，`I18N-011`。引用显示见 C8 |
 | PUT 全量替换 `name` + `i18n` | **不作为规范**：C4 要求 MUST 支持部分更新，C5 要求删除必须显式 |
 | 接受缺口 D4 PATCH（部分 locale 更新）不拉回 MVP | **拉回**：C4 是契约的一部分，不是缺口 |
 
@@ -402,20 +403,15 @@ entities: [...]
 | schema 演化（增删 locale） | 不动 schema | 不动 schema | 不动 schema | **改 schema** |
 | 查询 / 过滤 / 排序 | JSON 路径，跨方言能力不一 | 同 A，列数随字段数增长 | JOIN + `WHERE locale`；索引友好、跨方言一致 | 原生列，索引/排序最省 |
 | DP 投影 | 一列 → 需按 locale 展开键 | 每字段一列 → 逐字段展开 | 需额外一跳 join | 每 locale 一真列，直接投影 |
-| SRA 字段授权 | **一列即覆盖全部译文**，与 C9「授权以字段为单位」天然对齐 | 逐字段授权，与 C9 同粒度 | 需字段授权 + **行级** locale 过滤 | 授权面膨胀为「字段数 × locale 数」 |
+| SRA 字段授权 | 列内形状 MUST 为 `{字段: {locale: 文本}}`，投影时按字段键裁剪后才满足 C9。不是「一列天然等于一个字段」 | 逐字段一列，与 C9 同粒度 | 需字段授权 + **行级** locale 过滤 | 授权面膨胀为「字段数 × locale 数」 |
 | 导入导出 | 需展开 | 逐字段展开 | 需 pivot | 天然 |
 | 并发更新 | 整列替换，逐 locale 锁难 | 逐字段锁 | 逐行锁，粒度最细 | 行锁 |
 | 存储 / 迁移成本 | 低 | 中（列多） | 中（表多、join 多） | 高（迁移重） |
 | 跨 locale 完整性 | 单列内易保证 | 每字段自洽 | 需外键 / 唯一约束保证 | 列存在性即完整性 |
 
-**本批选择（显式、可改、不是默认也不是约束）：**
+**选型（owner 2026-10-15）**：每实体一列、每字段一列、翻译表、每 locale 真列都由 target 的 `storage.i18n` 自选。编译器不设默认，也不把其中一种写成跨 target 约束。example 可以选 **A · 每实体集中 JSON 列**。凡使用 JSON 列，文档形状 MUST 为 `{字段: {locale: 文本}}`。C9 靠字段键加投影时按键裁剪成立，并须有会变红的测试。BIR 仍不声明列名。`vue-cap` 不持有存储，只消费 `t(key)` 与动态字段的 locale 解析结果。
 
-| target | 选择 | 依据 |
-|---|---|---|
-| `laravel-cap`（Laravel + MySQL 8） | **A · 每实体集中 JSON 列** | D 违反 C1（增删 locale 不改 schema）；C 与 B 在 DP/SRA 侧需额外 join / 展开，而 laravel-cap 的 Resource 已走 SRA `visibleFields`，A 的「一列即覆盖全部译文」与 C9 最直接对齐；MySQL 8 的 JSON 列可支撑后续查询需求（属词汇表演化，不动契约） |
-| `vue-cap` | 不适用（前端不持有存储） | 只消费 `t(key)` 与动态字段的 locale 解析结果 |
-
-**选择记在哪里**：target 的 `storage.i18n` 词汇段（与既有 `storage.column_types` / `storage.aggregates` / `storage.buckets` 同一节、同一**覆盖契约**：**缺条目即构建失败，不产空串**）。列名、JSON 键策略、默认语言是否留真列，全部是词汇表条目，**不进 BIR、不进语义契约**。
+**选择记在哪里**：target 的 `storage.i18n` 词汇段（与既有 `storage.column_types` / `storage.aggregates` / `storage.buckets` 同一节、同一**覆盖契约**：**缺条目即构建失败，不产空串**）。列名与「默认语言是否另留真列」是词汇表条目，**不进 BIR、不进语义契约**。JSON 形状不是词汇表可选项。
 
 **换实现不需要换契约**：把 `storage.i18n.strategy` 从 `entity_json` 改成 `per_field_json` / `translation_table` / `locale_columns` 即可；**改了必须仍满足 C1–C11，否则编译器诊断**（`I18N-010` / `I18N-011`）。一致性断言以**语义行为**为准，不把某个物理布局当作跨 target 的验收条件。
 
@@ -435,22 +431,22 @@ entities: [...]
 | 模板文案 | `list.vue.jet` / `form.vue.jet` 已有 `t('common.*')` 调用面；阶段 B 扩展到 IR 派生 key：列标题（#7）、字段标签（#3）、枚举值标签（#4）、页面标题（#6） |
 | 运行时 locale | skeleton 的 `src/plugins/i18n.ts` 现从 `localStorage('scc_locale')` 读取、locale 集硬编码为 `zh_CN` / `en`；阶段 B 改为随产物语料集（应用级 `locales:`） |
 
-**与既有 skeleton 语料的共存（阶段 B 必须处理，本批不实现）**：`templates/vue-cap.v2/skeleton/src/lang/{zh_CN,en}.json` 与 `src/plugins/i18n.ts` **已经存在**，承载 shell 自有 key（`app.` / `auth.` / `common.` / `list.`），且 locale tag 形态是 `zh_CN`（下划线）而非 BCP-47 的 `zh-CN`。按 §11.1 第 12 行的裁决，chrome 归 target，故**不并入编译产物**：
+**与既有 skeleton 语料的共存（阶段 B 必须处理，本批不实现）**：`templates/vue-cap.v2/skeleton/src/lang/{zh_CN,en}.json` 与 `src/plugins/i18n.ts` **已经存在**，承载 shell 自有 key（`app.` / `auth.` / `common.` / `list.`）。按 §11.1 第 12 行，chrome 归 target，故**不并入编译产物**。example 的标签拼写就是 skeleton 已用的 `zh_CN`（§11.3）：
 
 - 编译产物写 `src/i18n/`（新目录），skeleton 语料保留在 `src/lang/`（shell 资产）；
-- 两份 messages 的合并接线由 **vue-cap.v2 模板**完成（skeleton 的 `i18n.ts` 改为 import 编译产物路径，或由新增 generated overlay 承担）——这是 target 模板的改动，不进编译器；
-- locale tag 形态由 target 决定（文件名与产物名一致即可），编译器只把 BIR 声明的 tag 原样传下去，**不做大小写/分隔符归一**。
+- 两份 messages 的合并接线由 **vue-cap 模板**完成（skeleton 的 `i18n.ts` 改为 import 编译产物路径，或由新增 generated overlay 承担）——这是 target 模板的改动，不进编译器；
+- 同一 target 内清单、产物文件名与 skeleton 只用一种拼写。编译器照该 target 选定的标签写出，不另造 `zh-CN` 与 `zh_CN` 两套。
 
 #### laravel-cap（backend，`root: backend`）
 
 | 项 | 声明 |
 |---|---|
 | 产物语料 | `paths.i18n_catalog: "lang/{{ .Locale }}/{{ .Group }}.php"`——按 Laravel 的 group 语义，group 由 key 的顶层坐标分类 |
-| group 闭集 | `{app, entities, views, ui, errors}`：#1 → `app`；#2–#5 → `entities`；#6–#8 → `views`；运行时 `err.*` → `errors`。（chrome 归 target，故 `ui` 组只在 target 自有 chrome 落入产物时才产出——**无对应 key 的 group 不产出文件**，这是数据决定，不是死枚举） |
+| group 闭集 | `{app, entities, views, menu, ui, errors}`：#1 → `app`；#2–#5 → `entities`；#6–#7 → `views`；#9 → `menu`；运行时 `err.*` → `errors`。#8、#10、#11 不产出。chrome 归 target，故 `ui` 组只在 target 自有 chrome 落入产物时才产出——**无对应 key 的 group 不产出文件** |
 | 写语义 | **generated**（每编重写，进 manifest） |
 | 校验消息 | FormRequest 的 `messages()` 返回 `<Entity>.constraints.<name>.message` 的 **key**，由 `Lang::get` 解析；运行时错误返回 `err.*` 的 key |
 | locale 协商 | `Accept-Language` → 命中应用级 `locales` 之一，否则源语言（sc-mini 的 `Negotiate` 行为作为参考，实现在 target 侧） |
-| 动态轨 | migration 增一列（策略 A），列类型由 `storage.i18n.column_type` 词汇声明；model cast 与 Resource 展开按 C8 / C9 |
+| 动态轨 | example 可选每实体一列 JSON。列类型由 `storage.i18n.column_type` 声明；文档形状 MUST 为 `{字段: {locale: 文本}}`。model cast 与 Resource 按字段键展开，并按 C8 / C9 裁剪 |
 
 ### 11.9 诊断码
 
@@ -473,24 +469,24 @@ entities: [...]
 | `I18N-008` | error | 字段级 `localized_string.locales` 含应用级 `locales:` 之外的 locale | §11.3 / C1 |
 | `I18N-009` | error | `localized_string.fallback` 不在该字段的 `locales` 内 | §11.3 / C1 |
 | `I18N-010` | error | BIR 声明了 `localized_string` 字段，但 target 的 `storage.i18n` 未声明（或声明的策略不在 target 支持的闭集内） | §11.6 覆盖契约：缺条目即构建失败，不产空串 |
-| `I18N-011` | error | 声明的 locale 相关能力（按 locale 查询 / 过滤 / 排序 / 搜索）超出所选 target 策略的可支撑面 | D1：显式拒绝，**禁止静默降级** |
+| `I18N-011` | error | 字段已声明参与按 locale 的查询 / 过滤 / 排序 / 搜索，但所选 target 策略做不到 | D1：显式拒绝，**禁止静默改按源语言排** |
 | `I18N-012` | error | 应用级 `locales:` 声明非法（空表、重复项、locale tag 形态非法） | §11.3 |
 
-**不预留死号**：上表之外不再登记。尚未落地的能力（D2 / D3 / D4 / D5–D7）在闭合时才登记号位。
+**不预留死号**：上表之外不再登记。D1–D7 已裁，本批不为此新开号位。导入表头出现未知 locale 时的诊断，在阶段 B 落地时再登记。
 
 **号位 drift（登记，需 owner 裁决，本批不改既有映射行）**：`code-mapping.md` §4.2 把 sc-mini 的 `BIR-033` / `BIR-034` / `BIR-035` 映射到 `KERN-023` / `KERN-024` / `KERN-025`——这三条分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提；§11.0 与 `docs/patterns/i18n.md` §3.2 已裁决父项目**不采用该作者面、不声明 JSON 列名**，故这三个条件在父项目**不可表达**。与 `KERN-015/016` 同类的号位 drift，处置建议（转 reserved 或修正映射行）须由 owner 定调。
 
-### 11.10 阶段 B 的前置条件（owner 需批准什么）
+### 11.10 阶段 B 的前置条件
 
 | # | 需批准 / 需闭合 | 不批准的后果 |
 |---|---|---|
-| 1 | **§11.0 的归属裁决**（存储 = target 词汇表；key = 编译器机制；locale 集 = BIR 顶层应用级） | 阶段 B 无处落地：BIR 与 target 的边界未定 |
-| 2 | **BIR 版本位推进到 0.5**（`locales:` 顶层段；schema / `validate.go:41` / drift guard 三处同步） | `locales:` 无法声明，整个静态轨阻塞。BIR 版本是跨任务共享的规范面（S6c 也在动 BIR 概念），需 owner 定时机 |
-| 3 | **动态轨选型：laravel-cap 取 A（每实体集中 JSON 列）**，并确认它**不是默认、不是约束** | 无法写 `storage.i18n` 词汇；或反过来把 A 误当统一约束（任务文件「不做」第 1 条） |
-| 4 | **待审 D1（locale 是否参与查询/排序）与 D2（并发更新粒度）** | 契约缺项，C7 / C11 悬空；或被迫由存储方式反向决定（任务文件明令禁止） |
-| 5 | **vue-cap 编译产物语料与 skeleton `src/lang` 的共存方案**（新目录 + 模板侧合并；locale tag 形态由 target 决定） | 与既有 shell 语料冲突，或因 manifest 清理契约误清 skeleton 资产 |
-| 6 | **KERN-023 / 024 / 025 的号位 drift 处置**（转 reserved 或修正 §4.2 映射行） | 码表出现三个永不发出的号位 |
-| 7 | **§11.1 第 12 行（chrome 归 target）** | 编译器内置 UI 文案与中文源文本，违反 D-target |
+| 1 | ✅ **§11.0 的归属裁决**（存储 = target 词汇表；key = 编译器机制；locale 集 = BIR 顶层应用级） | 已批准 |
+| 2 | **BIR 版本位推进到 0.5**（`locales:` 顶层段；schema / `validate.go:41` / drift guard 三处同步） | 设计已批准。版本位在阶段 B 落地；本轮不派阶段 B |
+| 3 | ✅ **存储策略归 target**；JSON 列形状 MUST 为 `{字段: {locale: 文本}}`；example 可选每实体一列。不是编译器默认，也不是跨 target 约束 | 已批准 |
+| 4 | ✅ **D1–D7**（§11.5） | 已批准 |
+| 5 | ✅ **vue-cap 产物语料与 skeleton `src/lang` 共存**（新目录 + 模板侧合并；同一 target 一种标签拼写，example 为 `zh_CN`） | 已批准 |
+| 6 | **KERN-023 / 024 / 025 的号位 drift 处置**（转 reserved 或修正 §4.2 映射行） | **未裁**。本轮不改号位 |
+| 7 | ✅ **§11.1 第 12 行（chrome 归 target）** | 已批准 |
 
 ### 11.11 本节速览
 
@@ -501,7 +497,7 @@ entities: [...]
 | 3 | 固定 chrome（`ui.*` / `err.*`）**改归 target**——编译器只派生有 IR 坐标的 key |
 | 4 | 输入语料 `<输入目录>/i18n/<locale>.yaml`（编译器输入契约）；产物语料由 `paths.i18n_*` 声明 |
 | 5 | 「源语言无语料文件」**保留**（源文案唯一权威在 BIR/PS 的 `label`）；「文件内 `locale:` 权威」**反转**（文件名权威） |
-| 6 | 动态轨**先契约（C1–C11）后实现**；laravel-cap 选 **A 每实体集中 JSON 列**，经 `storage.i18n` 声明，非默认非约束 |
-| 7 | 不沿用 sc-mini 4e 的「locale 不进 SQL」「PUT 全量替换」；做不到须 `I18N-011` 显式诊断 |
+| 6 | 动态轨**先契约（C1–C11）后实现**。存储策略归 target；JSON 形状固定为 `{字段: {locale: 文本}}`；example 可选每实体一列 |
+| 7 | 不把「locale 不进 SQL」「PUT 全量替换」写成全局禁令。字段已声明参与而 target 做不到 → `I18N-011`。D1–D7 已裁 |
 | 8 | 编译器诊断 **不做** i18n（保持） |
 | 9 | 新增 `I18N-008`…`I18N-012`；`I18N-001` / `I18N-007` 转 reserved |
