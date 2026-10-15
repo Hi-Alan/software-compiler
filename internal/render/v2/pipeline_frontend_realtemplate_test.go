@@ -14,8 +14,8 @@ import (
 // drives a synthetic target written by writeFixtureTarget with hand-written
 // approximations of the real .vue.jet files (see frontendFixtureTemplates and
 // blocksFixtureTemplates/composeFixtureTemplates). Those approximations are
-// self-consistent, so a mutation of the REAL templates/vue.v2 and
-// templates/vue-cap.v2 files left the whole repo green: the real templates
+// self-consistent, so a mutation of the REAL templates/vue and
+// templates/vue-cap files left the whole repo green: the real templates
 // were not load-bearing on any test.
 //
 // These tests load the real target directories and render the same fixture IR
@@ -34,7 +34,7 @@ func realTemplateDir(name string) string {
 // realFrontendTargets are the two real v2 frontend targets. Both carry the
 // same block-header branch (form.vue.jet) and cell branch (list.vue.jet), so
 // each gate below asserts both.
-var realFrontendTargets = []string{"vue.v2", "vue-cap.v2"}
+var realFrontendTargets = []string{"vue", "vue-cap"}
 
 // TestRenderRealTemplateBlocksPanel is the ps:blocks REAL-TEMPLATE-axis gate.
 //
@@ -257,7 +257,7 @@ func TestRenderRealTemplateListBreakdowns(t *testing.T) {
 // Dropping the branch (`{{ if .Derives }}` -> `{{ if false }}`) makes this
 // fail, which is the proof the real file is load-bearing.
 //
-// Note: templates/vue-cap.v2's manifest documents that derive lowering is not
+// Note: templates/vue-cap's manifest documents that derive lowering is not
 // landed in the v2 pipeline, so the cap target's form template branch is
 // reached here by setting the IR directly — the branch itself is real code in
 // the real file and is what this gate makes load-bearing.

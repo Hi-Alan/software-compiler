@@ -11,7 +11,7 @@ import (
 )
 
 // This file is the S4-B render smoke: a reporting host pushed through the
-// *real* laravel.v2 and vue-tdesign targets, asserting the generated PHP
+// *real* laravel and vue-tdesign targets, asserting the generated PHP
 // serves the declared regions and the generated client reads the wire
 // contract's declared paths and json paths. The unit tests pin the context
 // derivations; this one proves the target data (vocabulary, fragments,
@@ -105,7 +105,7 @@ func loadRealFrontendTarget(t *testing.T, name string) *Renderer {
 }
 
 // TestRenderReportingThroughLaravelV2 renders the reporting host through the
-// shipped laravel.v2 target and asserts the endpoint surface: the stats
+// shipped laravel target and asserts the endpoint surface: the stats
 // method with the cell queries, the breakdown methods (closed set and
 // bucket), and the routes.
 func TestRenderReportingThroughLaravelV2(t *testing.T) {

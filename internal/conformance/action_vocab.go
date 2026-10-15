@@ -13,7 +13,7 @@ package conformance
 //
 // The design rule these encode is the project's highest-priority constraint:
 // the compiler knows neither the business nor the target. A decision that
-// changes when the target changes belongs in target.v2.yaml.
+// changes when the target changes belongs in target.yaml.
 //
 // Why every negative tampers the templates tree and not the compiler: the
 // claims are about *what the target declares reaching the artifact*. A
@@ -46,12 +46,12 @@ const (
 //
 // The Go-target half is split in two because gin's render of this sample
 // cannot succeed today, for a reason that predates and is independent of this
-// batch: templates/gin.v2/overlays/handler.go.jet:259 ranges
+// batch: templates/gin/overlays/handler.go.jet:259 ranges
 // `.Endpoint.Guards` and reads `.Name`, while tir.Guard declares no Name
 // field (internal/tir/endpoint.go carries Kind / Actions / StateField /
 // States / Field). Reproduced on the parent commit, so it is not this batch's
 // to fix — handler.go.jet is outside the authorized surface ("only the
-// target.v2.yaml vocabulary, and the template changes the new vocabulary
+// target.yaml vocabulary, and the template changes the new vocabulary
 // forces").
 //
 // So the reachable half runs and the artifact half is registered but recorded
@@ -138,7 +138,7 @@ func checkGateGoTargetDeclaresNoForeignClass(templatesDir, _ string) error {
 	}
 	// The target's own surface: a template that spelled a PHP class would put
 	// one in the artifact no matter what the compiler did.
-	surface, err := os.ReadFile(filepath.Join(templatesDir, gateVocabGoBackend+".v2", "target.v2.yaml"))
+	surface, err := os.ReadFile(filepath.Join(templatesDir, gateVocabGoBackend, "target.yaml"))
 	if err != nil {
 		return err
 	}
@@ -452,7 +452,7 @@ func tamperTargetManifest(base, target, old, new string) (string, func()) {
 		return "", func() {}
 	}
 	remove := func() { _ = os.RemoveAll(root) }
-	path := filepath.Join(root, filepath.FromSlash(target+".v2"), "target.v2.yaml")
+	path := filepath.Join(root, filepath.FromSlash(target), "target.yaml")
 	body, err := os.ReadFile(path)
 	if err != nil {
 		remove()
@@ -478,7 +478,7 @@ func stripTargetActionSection(base, target string) (string, func()) {
 		return "", func() {}
 	}
 	remove := func() { _ = os.RemoveAll(root) }
-	path := filepath.Join(root, filepath.FromSlash(target+".v2"), "target.v2.yaml")
+	path := filepath.Join(root, filepath.FromSlash(target), "target.yaml")
 	body, err := os.ReadFile(path)
 	if err != nil {
 		remove()

@@ -5,7 +5,7 @@
 
         // C1 multi-field keyword search (whitelisted physical columns).
         // The key is the wire contract's `search` (wire.go listSource) — the
-        // same key the plain laravel.v2 target reads, and the one the
+        // same key the plain laravel target reads, and the one the
         // acceptance dialect maps the spec's `keywords` onto.
         $searchable = [{{ range i, f := .Controller.SearchColumns }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
         if ($keywords = trim((string) $request->query('search', ''))) {

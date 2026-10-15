@@ -237,7 +237,7 @@ Flags:
   --frontend  Frontend target (default: vue-tdesign; available: %s)
   --pipeline  Compiler pipeline: v2 (default; S3a/S3b batches: CapIR →
               internal/lower → internal/tir, writes the .v2 IR artifacts
-              and renders the requested targets via templates/*.v2 —
+              and renders the requested targets via templates/* —
               laravel backend and vue-tdesign frontend) or v1
               (full compile + render)
 

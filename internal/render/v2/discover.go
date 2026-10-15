@@ -5,20 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 )
 
-// Discover scans templatesRoot for v2 target directories and indexes them by
+// Discover scans templatesRoot for target directories and indexes them by
 // their manifest name.
 //
-// A v2 target directory is a top-level directory whose name ends in ".v2".
-// The suffix is what keeps the two discoveries separate: the v1 discovery
-// (internal/render/pipeline) scans the same root and would try to parse a v2
-// manifest as a v1 one, so a v2 directory is only visible to this loader and
-// a v1 directory only to the v1 loader — the same name can exist on both
-// sides without either overwriting the other (task S3b: v1/v2 分开发现与注册).
-// The target ID is the manifest's name, never the directory name, so the
-// ".v2" suffix stays a layout fact and never leaks into an ID.
+// A target directory is any top-level directory under the templates root;
+// the v1 pipeline that once shared this root and needed a version suffix to
+// keep the two discoveries separate is gone (task S3d), so no marker is
+// required. The target ID is the manifest's name, never the directory name,
+// so a target directory can be renamed without changing what callers ask for.
 func Discover(templatesRoot string) (map[string]*Target, error) {
 	entries, err := os.ReadDir(templatesRoot)
 	if err != nil {
@@ -26,7 +22,7 @@ func Discover(templatesRoot string) (map[string]*Target, error) {
 	}
 	out := map[string]*Target{}
 	for _, d := range entries {
-		if !d.IsDir() || !strings.HasSuffix(d.Name(), ".v2") {
+		if !d.IsDir() {
 			continue
 		}
 		t, err := LoadTarget(filepath.Join(templatesRoot, d.Name()))

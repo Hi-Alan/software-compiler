@@ -9,7 +9,7 @@
 # 其注释原文：「a delete that never consulted the registry would return 204 and the
 # declaration would be dead.」本场景就是 cap 上的那份证明。
 #
-# 断言链（六环闸门，`templates/laravel-cap.v2/overlays/action_controller.php.jet`）：
+# 断言链（六环闸门，`templates/laravel-cap/overlays/action_controller.php.jet`）：
 #   ring 1 authorization：sales 主体持有 Quotation.delete 授权（standard，非
 #     all_within_tenant），故记录 owner 必须等于主体 id —— 否则先被 403 拦下；
 #   ring 2-4：delete 无 input/cases/preconditions，直接通过；

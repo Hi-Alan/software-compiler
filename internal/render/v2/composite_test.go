@@ -8,7 +8,7 @@ import (
 )
 
 func TestResourceAuthorizationsReachRuntime(t *testing.T) {
-	for _, target := range []string{"laravel.v2", "laravel-cap.v2"} {
+	for _, target := range []string{"laravel", "laravel-cap"} {
 		t.Run(target, func(t *testing.T) {
 			tg, err := LoadTarget("../../../templates/" + target)
 			if err != nil {
@@ -47,7 +47,7 @@ func TestResourceAuthorizationsReachRuntime(t *testing.T) {
 }
 
 func TestNarrowingRequiresScaleAndRounding(t *testing.T) {
-	tg, err := LoadTarget("../../../templates/laravel.v2")
+	tg, err := LoadTarget("../../../templates/laravel")
 	if err != nil {
 		t.Fatal(err)
 	}

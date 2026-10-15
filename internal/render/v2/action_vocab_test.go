@@ -39,17 +39,17 @@ func TestModelClassComesFromTheTarget(t *testing.T) {
 		{"laravel-cap", `App\Models\Order`},
 		{"gin", "Order"},
 	} {
-		target, err := LoadTarget(filepath.Join(templatesRoot, tc.target+".v2"))
+		target, err := LoadTarget(filepath.Join(templatesRoot, tc.target))
 		if err != nil {
-			t.Fatalf("%s.v2: %v", tc.target, err)
+			t.Fatalf("%s: %v", tc.target, err)
 		}
 		got, err := target.ActionModelClass("Order")
 		if err != nil {
-			t.Errorf("%s.v2 action.model_class: %v", tc.target, err)
+			t.Errorf("%s action.model_class: %v", tc.target, err)
 			continue
 		}
 		if got != tc.want {
-			t.Errorf("%s.v2 action.model_class = %q, want %q (the class name is the target's declaration, not the compiler's)",
+			t.Errorf("%s action.model_class = %q, want %q (the class name is the target's declaration, not the compiler's)",
 				tc.target, got, tc.want)
 		}
 	}
@@ -136,7 +136,7 @@ func TestCelTypesRejectACoercionNoFieldCanReach(t *testing.T) {
 // the target does not spell a coercion for fails the build, never coercing to
 // a blank.
 func TestCelScalarFailsForAnUndeclaredType(t *testing.T) {
-	target, err := LoadTarget(filepath.Join(templatesRoot, "laravel.v2"))
+	target, err := LoadTarget(filepath.Join(templatesRoot, "laravel"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestCelScalarFailsForAnUndeclaredType(t *testing.T) {
 // through the runtime's match to its no-coercion default arm, turning a typed
 // comparison into a string one.
 func TestCelScalarsAreNotTheModelCastTable(t *testing.T) {
-	target, err := LoadTarget(filepath.Join(templatesRoot, "laravel.v2"))
+	target, err := LoadTarget(filepath.Join(templatesRoot, "laravel"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,21 +213,21 @@ func TestGateViewCarriesNoForeignModelClass(t *testing.T) {
 // int64), so a view built from either target's declaration cannot be produced
 // by a single hardcoded table. Restoring the old function turns this red.
 func TestCelScalarDiffersPerTargetWhereTheTargetsDisagree(t *testing.T) {
-	laravel, err := LoadTarget(filepath.Join(templatesRoot, "laravel.v2"))
+	laravel, err := LoadTarget(filepath.Join(templatesRoot, "laravel"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gin, err := LoadTarget(filepath.Join(templatesRoot, "gin.v2"))
+	gin, err := LoadTarget(filepath.Join(templatesRoot, "gin"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	php, err := laravel.CelScalar("integer")
 	if err != nil {
-		t.Fatalf("laravel.v2 declares no coercion for integer: %v", err)
+		t.Fatalf("laravel declares no coercion for integer: %v", err)
 	}
 	goSpelling, err := gin.CelScalar("integer")
 	if err != nil {
-		t.Fatalf("gin.v2 declares no coercion for integer: %v", err)
+		t.Fatalf("gin declares no coercion for integer: %v", err)
 	}
 	if goSpelling == php {
 		t.Errorf("both targets coerce integer to %q; the two declarations must be able to differ, or the table is not consulted", goSpelling)
@@ -236,10 +236,10 @@ func TestCelScalarDiffersPerTargetWhereTheTargetsDisagree(t *testing.T) {
 	// is exactly why the differential above is the assertion and this is only
 	// the invariant it shares.
 	if php, err := laravel.CelScalar("boolean"); err != nil || php != "bool" {
-		t.Errorf("laravel.v2 boolean coercion = %q, %v; want \"bool\"", php, err)
+		t.Errorf("laravel boolean coercion = %q, %v; want \"bool\"", php, err)
 	}
 	if goSpelling, err := gin.CelScalar("boolean"); err != nil || goSpelling != "bool" {
-		t.Errorf("gin.v2 boolean coercion = %q, %v; want \"bool\"", goSpelling, err)
+		t.Errorf("gin boolean coercion = %q, %v; want \"bool\"", goSpelling, err)
 	}
 }
 
@@ -279,9 +279,9 @@ func TestGateViewCelTypesFollowTheTargetManifest(t *testing.T) {
 // realTargetManifest reads a shipped target's manifest verbatim.
 func realTargetManifest(t *testing.T, name string) string {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join(templatesRoot, name+".v2", manifestName))
+	body, err := os.ReadFile(filepath.Join(templatesRoot, name, manifestName))
 	if err != nil {
-		t.Fatalf("read %s.v2 manifest: %v", name, err)
+		t.Fatalf("read %s manifest: %v", name, err)
 	}
 	return string(body)
 }

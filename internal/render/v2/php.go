@@ -2,7 +2,7 @@
 //
 // Boundary (task S3b 语言与方言边界): the generic driver in this package names
 // no target and no language; the language lexicon lives in the target's own
-// data (templates/laravel.v2/). This module is the single registered
+// data (templates/laravel/). This module is the single registered
 // exception — a lexical helper that escapes a value for safe embedding inside
 // a PHP string literal, needed wherever an IR-carried string (a CEL
 // expression, a validation message) becomes PHP source. It carries no

@@ -7,9 +7,9 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
-// This file pins the **plain** laravel.v2 list query surface (S3b SR-fix):
+// This file pins the **plain** laravel list query surface (S3b SR-fix):
 // the whitelisted keyword search, field filter and sort that the acceptance
-// suite's SR-01/SR-02 exercise. The capability came from laravel-cap.v2's
+// suite's SR-01/SR-02 exercise. The capability came from laravel-cap's
 // list.php.jet; the plain target rendered a bare `search` on one column, so
 // the transport query keys the wire contract declares went nowhere and the
 // filter/sort intents had no rendering at all.
@@ -68,7 +68,7 @@ func renderPlainList(t *testing.T, r *Renderer, ctx *EntityContext) string {
 
 func plainListRenderer(t *testing.T) *Renderer {
 	t.Helper()
-	tg, err := LoadTarget("../../../templates/laravel.v2")
+	tg, err := LoadTarget("../../../templates/laravel")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func plainListContext(t *testing.T) *EntityContext {
 }
 
 // TestPlainListRendersWhitelistedQuerySurface is the SR-01/SR-02 guard: the
-// plain laravel.v2 list fragment must render the multi-field keyword search,
+// plain laravel list fragment must render the multi-field keyword search,
 // the whitelisted filter and the whitelisted sort. Each intent is pinned
 // separately so a regression names the capability that was dropped.
 func TestPlainListRendersWhitelistedQuerySurface(t *testing.T) {

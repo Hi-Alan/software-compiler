@@ -194,7 +194,7 @@ func TestStatsQueryQualifiesItsColumns(t *testing.T) {
 // package carries no SQL type name and no CAST to hang one on. What it keeps
 // are the structural keywords of the query it composes (SELECT/FROM/JOIN/
 // GROUP BY/ORDER BY are SQL, not this target's spelling of it) — the
-// dialect's own words live in target.v2.yaml.
+// dialect's own words live in target.yaml.
 func TestComposerSpellsNoSQLTypeName(t *testing.T) {
 	body, err := os.ReadFile("context_reporting.go")
 	if err != nil {

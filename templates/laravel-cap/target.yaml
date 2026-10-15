@@ -19,10 +19,9 @@
 #     configurable page size under the declared pagination caps.
 #
 # Everything else — vocabulary, fragment tables, the remaining templates — is
-# identical to templates/laravel.v2 by design: a cap variant adds coverage,
-# it does not fork semantics. The manifest file is named target.v2.yaml (not
-# target.yaml) because the v1 target discovery scans every
-# templates/<dir>/target.yaml strictly; the S3d cutover renames both.
+# identical to templates/laravel by design: a cap variant adds coverage,
+# it does not fork semantics. The manifest file is target.yaml: the S3d
+# cutover dropped the version suffix the v1/v2 split once required.
 #
 # The target ID is `name` below, never the directory name: v2 keeps the v1
 # registration name `laravel-cap` in its own discovery namespace.
@@ -39,7 +38,7 @@ overlays: overlays
 
 # --- vocabulary --------------------------------------------------------------
 #
-# Identical to templates/laravel.v2: the cap variant changes artifact
+# Identical to templates/laravel: the cap variant changes artifact
 # organization and query surface, not how a declared type is spelled. Both
 # tables stay coverage contracts — a type missing from either is a build
 # failure, not a silent empty string.
@@ -85,7 +84,7 @@ storage:
 
   # --- reporting aggregate vocabulary (S4-B, RFC-0018 §8) --------------------
   #
-  # Identical to templates/laravel.v2: the cap variant adds coverage, it does
+  # Identical to templates/laravel: the cap variant adds coverage, it does
   # not fork aggregate semantics. How *this* engine spells a declared
   # aggregate; the IR carries the semantic name (tir2.Metric.Agg), never the
   # SQL. {column} is the physical column the aggregate reads. sum/avg/min/max
@@ -127,7 +126,7 @@ storage:
   #
   # How *this* engine spells a declared time-bucket granularity ({col} is the
   # grouped column; the dialects are the PDO driver names). Identical to
-  # templates/laravel.v2 — both arms must spell the same key vocabulary.
+  # templates/laravel — both arms must spell the same key vocabulary.
   buckets:
     day:
       sqlite: "strftime('%Y-%m-%d', {col})"
@@ -147,7 +146,7 @@ storage:
 
 # The list request's envelope vocabulary: the query key the handler reads and
 # the caps it applies when the IR declares none. The IR's own declared caps
-# (tir2.Endpoint.Pagination) win when present. Identical to laravel.v2: the
+# (tir2.Endpoint.Pagination) win when present. Identical to laravel: the
 # cap list reads the same envelope, only with the size taken from the request
 # under these caps.
 numeric:
@@ -213,14 +212,14 @@ paths:
   routes: "routes/scc_api.php"
   current_subject: "app/Contracts/CurrentSubject.php"
   laravel_current_subject: "app/Auth/LaravelCurrentSubject.php"
-  # Declared Service slots (S5-B, RFC-0019 §5). Identical to laravel.v2: the
+  # Declared Service slots (S5-B, RFC-0019 §5). Identical to laravel: the
   # contract is regenerated every build; the implementation is once (the
   # registry's service_impl overlay), and the developer's bytes win from the
   # second build on.
   service_contract: "app/Services/Generated/{{ .Class }}Contract.php"
   service_impl: "app/Services/{{ .Class }}.php"
   service_provider: "app/Providers/SccServiceProvider.php"
-  # Unified Action endpoint (S5b-B B-4), identical to laravel.v2: one
+  # Unified Action endpoint (S5b-B B-4), identical to laravel: one
   # controller serves every derived action contract's six-ring gate +
   # command effects.
   action_controller: "app/Http/Controllers/Generated/ActionController.php"
@@ -251,7 +250,7 @@ verify:
       - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate --force
       - run: php artisan route:list --json
   # Service contract drift check (S5-B's T1 layer, added to the cap target
-  # with the service trio): identical to laravel.v2's — the cap pair renders
+  # with the service trio): identical to laravel's — the cap pair renders
   # the same service artifacts through the generic driver, so the once
   # implementation must satisfy the contract here too.
   - name: service_contracts

@@ -1,21 +1,28 @@
 version: 1
 
-# Overlay registry for the laravel v2 target.
+# Overlay registry for the laravel-cap v2 target.
 #
 # `scope` decides how often a template renders and against what:
 #   app      once, against the whole application
 #   entity   once per schema-emitting entity
 #
 # `optional` overlays are skipped when the template renders nothing for the
-# current context (the current-subject pair only render when some endpoint
-# carries an object/action policy). `once` marks output the compiler seeds
-# and then never rewrites (S2b): the service implementation below is the
-# first real once declaration — the developer's bytes win from the second
-# build on (S5-B, RFC-0019 §5), and its `abi` locks the contract signature
-# so a contract change is a build-visible break, not a silent stranding.
+# current context. In this target the optional set is wider than laravel's
+# by two facts the cap variant covers:
+#   - the current-subject pair render when some endpoint carries an
+#     object/action policy OR an enforced partition (the cap contract adds
+#     the tenant accessor the partition enforcement calls);
+#   - the policy class renders only when the endpoint carries an object/action
+#     policy (the v1 gating, preserved: a partition-only entity enforces
+#     through the controller's scopePartition, not through a Policy class).
+# `once` marks output the compiler seeds and then never rewrites (S2b): the
+# service implementation is the once file here exactly as in laravel
+# (S5-B, RFC-0019 §5), and its `abi` locks the contract signature so a
+# contract change is a build-visible break, not a silent stranding.
 #
-# The fragment tables below are this target's closed sets: a declared type,
-# constraint kind or action absent from its table fails the build.
+# The fragment tables below are this target's closed sets, identical to
+# laravel's: a declared type, constraint kind or action absent from its
+# table fails the build.
 
 overlays:
   - {name: numeric_input, template: numeric_input.php.jet, scope: app, slot: numeric_input}
@@ -37,18 +44,19 @@ overlays:
   - {name: form_request_update, template: form_request_update.php.jet, scope: entity, slot: form_request_update}
   - {name: api_resource,       template: resource.php.jet,            scope: entity, slot: api_resource}
   - {name: controller,         template: controller.php.jet,          scope: entity, slot: controller}
+  - {name: policy,             template: policy.php.jet,              scope: entity, slot: policy,                 optional: true}
 
   # --- app scope: unified Action endpoint (S5b-B B-4) -------------------
   # One controller serves every derived action contract: it runs the
   # six-ring authorization gate in fixed order and wires command effects
   # into the S5 Declared Service inside one transaction. Optional: renders
-  # nothing (no file) when the application declares no actions.
+  # nothing (no file) when the application declares no actions. Same
+  # semantics as laravel's gate (RFC-0020 §11): the cap target differs
+  # only in its read-path subject injection, not in the gate.
   - {name: action_controller, template: action_controller.php.jet, scope: app, slot: action_controller, optional: true}
 
-# Migration column fragments, keyed by declared field type. The shape
-# decisions (enum value lists, foreign-key constraints) live here because a
-# flat table cannot express them; the plain engine type names live in
-# target.v2.yaml's storage.column_types.
+# Migration column fragments, keyed by declared field type. Identical to
+# laravel (the cap variant adds no storage shapes).
 columns:
   decimal: columns/decimal.php.jet
   bigint: columns/bigint.php.jet
@@ -88,18 +96,17 @@ actions:
   update: methods/update.php.jet
   delete: methods/delete.php.jet
 
-# Reporting method fragments (S4-B), keyed by region kind: `stats` serves
-# the range × metric matrix, `breakdown` serves one grouping region. The
-# fragments read their SQL and bound values from the context's resolved
-# reporting view — never from a re-derivation.
+# Reporting method fragments (S4-B), keyed by region kind. Identical to
+# laravel: the fragments read their SQL and bound values from the
+# context's resolved reporting view — never from a re-derivation.
 reporting:
   stats: methods/stats.php.jet
   breakdown: methods/breakdown.php.jet
 
-# Export method fragments (S5-B, RFC-0019 §6), keyed by format: one export
-# endpoint one format. The fragment reads its column set from the context's
-# export view — already pruned by the L1 read projection at the lowering —
-# never from a re-derivation.
+# Export method fragments (S5-B, RFC-0019 §6), keyed by format. Identical to
+# laravel: the fragment reads its column set from the context's export
+# view — already pruned by the L1 read projection at the lowering — never
+# from a re-derivation.
 export:
   csv: methods/export.php.jet
 

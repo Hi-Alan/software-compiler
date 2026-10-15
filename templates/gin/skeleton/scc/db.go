@@ -6,7 +6,7 @@
 // computed — while every *convention* (which files exist, where they go, which
 // route a resource sits on, how a column is spelled) stays in the target's own
 // data. A reader asking "why is the list envelope shaped like this" ends up in
-// templates/gin.v2, not here.
+// templates/gin, not here.
 package scc
 
 import (

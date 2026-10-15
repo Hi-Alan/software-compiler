@@ -1,5 +1,5 @@
 // Package v2 is the S3b v2 rendering pipeline: it turns the v2 Target IR
-// (internal/tir) into files, driven by a target description (target.v2.yaml)
+// (internal/tir) into files, driven by a target description (target.yaml)
 // plus an overlay registry (overlays/registry.yaml).
 //
 // The split is the sc-mini design re-grounded on the parent project (D-target,
@@ -8,7 +8,7 @@
 // and which templates render them; it cannot change what the IR means. The
 // generic driver (everything but php.go) names no target and no language: a
 // reader asking "where does PHP come from" ends up in
-// templates/laravel.v2/, which is the only thing that can answer it.
+// templates/laravel/, which is the only thing that can answer it.
 //
 // Two spellings live in Go, and only two:
 //
@@ -49,15 +49,13 @@ const (
 	KindFrontend = "frontend"
 )
 
-// manifestName is the target manifest file name inside a *.v2 directory.
+// manifestName is the target manifest file name inside a target directory.
 //
-// It deliberately differs from the v1 "target.yaml": the v1 target discovery
-// (internal/render/pipeline) scans every templates/<dir>/target.yaml and
-// parses it strictly, so a v2-shaped manifest under the v1 name would fail
-// every v1 build. Naming it target.v2.yaml keeps the two discoveries separate
-// (task S3b: v1/v2 分开发现与注册) without touching the frozen v1 code. The
-// S3d cutover renames the directory and the manifest together.
-const manifestName = "target.v2.yaml"
+// The S3d cutover renamed the directory and the manifest together: the
+// version suffix that once distinguished this manifest from the v1
+// "target.yaml" (whose discovery scanned the same root) is gone, because the
+// v1 pipeline was deleted.
+const manifestName = "target.yaml"
 
 // Target is a loaded v2 target manifest.
 type Target struct {

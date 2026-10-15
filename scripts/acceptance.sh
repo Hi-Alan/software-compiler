@@ -30,7 +30,7 @@
 #   scripts/acceptance.sh --pipeline v2 crm        # 用 v2 pipeline 产物跑 acceptance
 #
 # 编译参数(透传给 scc compile,默认不传 = v1 pipeline + 默认 target):
-#   --pipeline v1|v2        编译管线(v2 产物由 templates/*.v2 渲染)
+#   --pipeline v1|v2        编译管线(v2 产物由 templates/* 渲染)
 #   --backend <name>        后端 target 名(v2 可选 laravel|laravel-cap)
 #   --frontend <name>       前端 target 名(v2 可选 vue-tdesign|vue-cap)
 #
@@ -240,7 +240,7 @@ fi
 #
 # v2 产物需要 host-application 装配(SRA provider、Sanctum、api guard、
 # users.role 列、HasApiTokens)才能执行带鉴权的 acceptance——与
-# templates/laravel.v2/target.v2.yaml 的 runtime: prepare 同一套声明,
+# templates/laravel/target.yaml 的 runtime: prepare 同一套声明,
 # 见 scripts/lib/v2-acceptance-prepare.sh 头注的差异说明(迁移文件 vs tinker)。
 #
 # 数据库:生成骨架的 phpunit.xml 已固定 DB_CONNECTION=sqlite + :memory:,

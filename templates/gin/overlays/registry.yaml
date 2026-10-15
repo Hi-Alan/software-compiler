@@ -39,7 +39,7 @@ overlays:
 # Migration column fragments, keyed by declared field type. The shape
 # decisions (the surrogate key, foreign-key constraints) live here because a
 # flat table cannot express them; the plain engine type names live in
-# target.v2.yaml's storage.column_types. Every fragment but the key's renders
+# target.yaml's storage.column_types. Every fragment but the key's renders
 # its own leading comma: SQLite rejects a trailing comma in a CREATE TABLE
 # column list, and the file-name order of the migration scripts is the only
 # order the runner has.

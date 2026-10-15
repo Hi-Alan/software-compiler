@@ -2,7 +2,7 @@
 //
 // Boundary (task S3b 语言与方言边界, mirroring php.go and js.go): the generic
 // driver in this package names no target and no language; the Go lexicon
-// lives in the target's own data (templates/gin.v2/). This module is the one
+// lives in the target's own data (templates/gin/). This module is the one
 // registered lexical helper for the Go side — it escapes a value for safe
 // embedding inside a double-quoted Go string literal, which is where an
 // IR-carried string (a CEL expression, a composed SQL query, a validation

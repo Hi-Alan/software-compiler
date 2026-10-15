@@ -93,7 +93,7 @@ func Run(opts Options) (*Result, error) {
 // and internal/lower turns the document into the v2 Target IRs.
 //
 // Since S3b batch 1 the v2 pipeline also renders through internal/render/v2:
-// v2 targets are discovered separately from v1 (templates/*.v2 directories,
+// v2 targets are discovered separately from v1 (templates/* directories,
 // keyed by the manifest's name — never the directory name), the rendered
 // trees land in the same staging tree, and the output is published through
 // the S2b writer path (preserve once files, manifest, atomic publish). The
@@ -287,7 +287,7 @@ func runV2(opts Options) (*Result, error) {
 	}
 
 	// v2 rendering (S3b), only on explicit target requests. The v2 target
-	// namespace is separate from v1's: only templates/*.v2 directories are
+	// namespace is separate from v1's: only templates/* directories are
 	// visible here, keyed by the manifest's name. A requested target with no
 	// v2 directory is a hard error — the build must not fall back to the v1
 	// renderer. The IR-only path above never reaches this code.

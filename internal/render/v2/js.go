@@ -3,7 +3,7 @@
 //
 // Boundary (task S3b 语言与方言边界, mirroring php.go): the generic driver in
 // this package names no target and no language; the frontend lexicon lives in
-// the target's own data (templates/vue.v2/). This module is the one lexical
+// the target's own data (templates/vue/). This module is the one lexical
 // helper for the frontend side — it escapes a value for safe embedding inside
 // a single-quoted JS string literal, which is where an IR-carried string (a
 // page label, an enum value, a validation message) becomes client source. It

@@ -14,7 +14,7 @@ import (
 // action_controller_test.go — the S5b-B B-4 render smoke for the unified
 // Action endpoint. It pushes an entity that declares a command action (with
 // a sync effect into the S5 Declared Service) and a lifecycle transition
-// through the REAL laravel.v2 target with the wire contract set, and asserts
+// through the REAL laravel target with the wire contract set, and asserts
 // the generated ActionController carries the six-ring gate order, the stable
 // codes, and the command→service transaction wiring, and that a command
 // route is registered. This exercises the laravel v2 render without a full

@@ -24,11 +24,10 @@
 # pending entry on the IR), so this target renders nothing for it.
 #
 # Everything else — language vocabulary, fragment tables, widget fragments,
-# the form page, the menu — is identical to templates/vue.v2 by design: a cap
+# the form page, the menu — is identical to templates/vue by design: a cap
 # variant adds coverage, it does not fork semantics. The manifest file is
-# named target.v2.yaml (not target.yaml) because the v1 target discovery
-# scans every templates/<dir>/target.yaml strictly; the S3d cutover renames
-# both.
+# target.yaml: the S3d cutover dropped the version suffix the v1/v2 split once
+# required.
 #
 # The target ID is `name` below, never the directory name: v2 keeps the v1
 # registration name `vue-cap` in its own discovery namespace.
@@ -45,7 +44,7 @@ overlays: overlays
 
 # --- vocabulary --------------------------------------------------------------
 #
-# Identical to templates/vue.v2: the cap variant changes the list page and
+# Identical to templates/vue: the cap variant changes the list page and
 # the shell wiring, not how a declared type is spelled. The table stays the
 # coverage contract — a column or form field type missing from it is a build
 # failure, never a silent empty string.
@@ -68,7 +67,7 @@ language:
     # date-and-time form (RFC-0023 §11 D3).
     date: string
     datetime: string
-    # The composed list column (ps:compose) — identical to templates/vue.v2.
+    # The composed list column (ps:compose) — identical to templates/vue.
     # Not a BIR scalar type: the value is the string the column's cell_expr
     # renders. Present so the frontend coverage contract's TypeOf resolves it;
     # v1 has no analogue (its frontend render never checks a column type).

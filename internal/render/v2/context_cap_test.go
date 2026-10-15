@@ -9,8 +9,8 @@ import (
 // This file pins the cap-target context derivations (S3b cap batch): the
 // search-column fallback chain, the read-shape query whitelist, the
 // partition-aware subject trigger, and the page-key vocabulary pass-through.
-// The cap targets render through the same generic driver as laravel.v2 and
-// vue.v2 — nothing here branches on a target name.
+// The cap targets render through the same generic driver as laravel and
+// vue — nothing here branches on a target name.
 
 func capEndpoint() *tir.Endpoint {
 	return &tir.Endpoint{

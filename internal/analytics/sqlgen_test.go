@@ -125,7 +125,7 @@ queries:
 
 func artifactTarget(t *testing.T) *render2.Target {
 	t.Helper()
-	tg, err := render2.LoadTarget("../../templates/laravel.v2")
+	tg, err := render2.LoadTarget("../../templates/laravel")
 	if err != nil {
 		t.Fatalf("load target: %v", err)
 	}

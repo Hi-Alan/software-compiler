@@ -81,7 +81,7 @@ action_methods:
 		"rule.php.jet":    "'rule'",
 		"method.php.jet":  "method",
 	}
-	if err := os.WriteFile(filepath.Join(dir, "target.v2.yaml"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "target.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "overlays", "registry.yaml"), []byte(registry), 0o644); err != nil {
@@ -296,7 +296,7 @@ paths:
   routes: "routes/api.php"
 `
 			registry := "overlays:\n  - {name: model, template: model.php.jet, scope: entity, slot: model}\n  - " + tc.entry + "\n"
-			if err := os.WriteFile(filepath.Join(dir, "target.v2.yaml"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "target.yaml"), []byte(manifest), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(dir, "overlays", "registry.yaml"), []byte(registry), 0o644); err != nil {

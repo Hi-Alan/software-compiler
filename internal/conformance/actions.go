@@ -537,7 +537,7 @@ func checkActionPathsAreWirePaths(templatesDir, base string, art *actionFrontArt
 	}
 	// The negative: a template that rebuilds the route out of the resource
 	// base and the action name — the pre-B-5 shape — must fail the check.
-	return expectFrontendCheckRed(templatesDir, base, "vue.v2/overlays/api.ts.jet",
+	return expectFrontendCheckRed(templatesDir, base, "vue/overlays/api.ts.jet",
 		"return http.{{ .Method }}(`{{ .PathTS }}`{{ if .HasBody }}, data ?? {}{{ end }})",
 		"return http.{{ .Method }}(detailPath.replace(':id', String(id)) + '/transitions/' + '{{ .Name }}'{{ if .HasBody }}, data ?? {}{{ end }})",
 		checkActionPathsAreWirePaths)
@@ -613,7 +613,7 @@ func checkRowEntriesFollowTheCrudSubset(templatesDir, base string, art *actionFr
 	}
 	// The negative: a template that renders the operations column whatever
 	// the contract says must fail the check.
-	return expectFrontendCheckRed(templatesDir, base, "vue.v2/overlays/list.vue.jet",
+	return expectFrontendCheckRed(templatesDir, base, "vue/overlays/list.vue.jet",
 		"{{- if .RowOps }}\n  { colKey: 'ops', title: '操作', width: 160 },\n{{- end }}",
 		"  { colKey: 'ops', title: '操作', width: 160 },",
 		checkRowEntriesFollowTheCrudSubset)
@@ -677,7 +677,7 @@ func checkTransitionCandidatesAreCaseDerived(templatesDir, base string, art *act
 	}
 	// The negative: a template that hard-codes a candidate must fail the
 	// count assertion.
-	return expectFrontendCheckRed(templatesDir, base, "vue.v2/overlays/form.vue.jet",
+	return expectFrontendCheckRed(templatesDir, base, "vue/overlays/form.vue.jet",
 		"  ].filter((item) => item.from === state)",
 		"    { from: 'draft', to: 'approved', name: 'ghost', call: transitionOrderSubmit, disabled: false },\n  ].filter((item) => item.from === state)",
 		checkTransitionCandidatesAreCaseDerived)
@@ -710,7 +710,7 @@ func checkActionLabelIsTargetVocabulary(templatesDir, base string, art *actionFr
 	}
 	// The negative: a target that declares no spelling for the role must
 	// fail the compile, not mount an unlabelled button.
-	tampered, removeTemplates, err := tamperTemplates(templatesDir, "vue.v2/overlays/registry.yaml",
+	tampered, removeTemplates, err := tamperTemplates(templatesDir, "vue/overlays/registry.yaml",
 		"labels:\n  export: 导出\n", "")
 	if err != nil {
 		return err

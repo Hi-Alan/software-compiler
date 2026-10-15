@@ -23,7 +23,7 @@ import (
 //
 // The governing rule is the one the task text repeats: the runner executes
 // and judges, the *target* declares. Every toolchain command lives in
-// target.v2.yaml's `verify:` / `runtime:` sections; nothing in this package
+// target.yaml's `verify:` / `runtime:` sections; nothing in this package
 // names a language tool. A check whose toolchain is unavailable is recorded
 // as skipped — never as a pass, never silently — and a required check's skip
 // stays visible, because the S3d cutover gate demands zero skipped required

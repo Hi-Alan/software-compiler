@@ -4,7 +4,7 @@
 # 用法：cwd = v2 产物的 backend/ 子树，SRA_REPO_DIR = 仓库根（容器内 /src，
 # 原生模式 $ROOT）。由 scripts/acceptance.sh 在 --pipeline v2 时调用。
 #
-# 与 templates/laravel.v2/target.v2.yaml 的 runtime: prepare 同构（同一套
+# 与 templates/laravel/target.yaml 的 runtime: prepare 同构（同一套
 # host-application 装配：SRA provider、Sanctum、api guard、role 列、
 # HasApiTokens），差异只在鉴权基建的落点：行为层 prepare 用 tinker 运行期
 # 建列/建表，这里必须用迁移文件——acceptance 测试的 RefreshDatabase 会

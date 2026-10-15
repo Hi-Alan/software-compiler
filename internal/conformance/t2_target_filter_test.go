@@ -182,7 +182,7 @@ runtime:
     - run: echo reset-gin
       targets: [gin]
 `
-	if err := os.WriteFile(filepath.Join(dir, "target.v2.yaml"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "target.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	target, err := render2.LoadTarget(dir)

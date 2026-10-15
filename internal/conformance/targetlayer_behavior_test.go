@@ -152,7 +152,7 @@ runtime:
   prepare:
     - run: echo seed
 `
-	path := filepath.Join(dir, "target.v2.yaml")
+	path := filepath.Join(dir, "target.yaml")
 	if err := os.WriteFile(path, []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}

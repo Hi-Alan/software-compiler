@@ -256,7 +256,7 @@ func TestRenderFrontendFixture(t *testing.T) {
 
 // blocksFixtureTemplates is frontendFixtureTemplates with the form template
 // extended to mirror the real v2 targets' block branch
-// (templates/vue.v2/overlays/form.vue.jet:100-110): a form that declares
+// (templates/vue/overlays/form.vue.jet:100-110): a form that declares
 // blocks renders one titled panel per block and does NOT fall back to the flat
 // widget list. The shared fixture is copied rather than edited so the other
 // frontend tests keep asserting the flat-list shape unchanged.
@@ -504,7 +504,7 @@ func TestJsStrEscapesSpecials(t *testing.T) {
 }
 
 // composeFixtureTemplates mirrors the real v2 targets' list branch
-// (templates/vue.v2/overlays/list.vue.jet:23): a column carrying a CellExpr
+// (templates/vue/overlays/list.vue.jet:23): a column carrying a CellExpr
 // renders as a TDesign `cell:` function instead of a plain key. The shared
 // fixture is copied rather than edited so the other frontend tests keep
 // asserting the plain-column shape unchanged.

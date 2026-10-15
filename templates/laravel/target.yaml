@@ -7,10 +7,9 @@
 # or a slot that is not declared here, fails the build rather than silently
 # emitting nothing.
 #
-# The manifest file is named target.v2.yaml (not target.yaml) because the v1
-# target discovery scans every templates/<dir>/target.yaml and parses it
-# strictly; the .v2 suffix on the directory plus this name keep the two
-# discoveries separate. The S3d cutover renames both.
+# The manifest file is target.yaml and its directory is templates/laravel:
+# the S3d cutover dropped the version suffix the v1/v2 split once required,
+# since the v1 pipeline is gone.
 #
 # The target ID is `name` below, never the directory name: v2 keeps the v1
 # registration name `laravel` in its own discovery namespace.

@@ -2,7 +2,7 @@
 #
 # Each entry compiles one sample through the v2 pipeline onto an explicit
 # target pair and executes the checks the targets themselves declare in
-# target.v2.yaml — `verify:` for the T1 static layer, `runtime:` plus the
+# target.yaml — `verify:` for the T1 static layer, `runtime:` plus the
 # sample's scenarios/*.yaml for the T2 behavioral layer. The runner names no
 # toolchain: every command comes from the target manifests, and a toolchain
 # the environment lacks turns its check into a reported skipped, never a

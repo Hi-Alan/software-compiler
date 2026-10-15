@@ -125,16 +125,16 @@ func TestGoStrIsRegisteredAsTemplateGlobal(t *testing.T) {
 // drift silently.
 func TestGinTargetVocabularyIsACoverageContract(t *testing.T) {
 	root := "../../../templates"
-	target, err := LoadTarget(root + "/gin.v2")
+	target, err := LoadTarget(root + "/gin")
 	if err != nil {
-		t.Fatalf("load templates/gin.v2: %v", err)
+		t.Fatalf("load templates/gin: %v", err)
 	}
 	if target.Name != "gin" || target.Kind != KindBackend {
-		t.Fatalf("gin.v2 must register a backend target named gin, got %q/%q", target.Name, target.Kind)
+		t.Fatalf("gin must register a backend target named gin, got %q/%q", target.Name, target.Kind)
 	}
 	reg, err := LoadRegistry(target)
 	if err != nil {
-		t.Fatalf("load gin.v2 registry: %v", err)
+		t.Fatalf("load gin registry: %v", err)
 	}
 	// The declared-type closed set the v2 lowering can carry (the same set
 	// the laravel v2 target spells).
@@ -144,23 +144,23 @@ func TestGinTargetVocabularyIsACoverageContract(t *testing.T) {
 	}
 	for _, ty := range types {
 		if _, err := target.TypeOf(ty); err != nil {
-			t.Errorf("gin.v2 language.types is missing %q: %v", ty, err)
+			t.Errorf("gin language.types is missing %q: %v", ty, err)
 		}
 		if _, err := target.ColumnType(ty); err != nil {
-			t.Errorf("gin.v2 storage.column_types is missing %q: %v", ty, err)
+			t.Errorf("gin storage.column_types is missing %q: %v", ty, err)
 		}
 		if _, err := reg.resolveFragment("columns", ty, "overlays/registry.yaml"); err != nil {
-			t.Errorf("gin.v2 columns fragment table is missing %q: %v", ty, err)
+			t.Errorf("gin columns fragment table is missing %q: %v", ty, err)
 		}
 	}
 	// The reporting aggregate closed set (S4-B).
 	for _, agg := range []string{"count", "count_distinct", "sum", "avg", "min", "max"} {
 		if _, err := target.AggregateExpr(agg); err != nil {
-			t.Errorf("gin.v2 storage.aggregates has no expression form for %q: %v", agg, err)
+			t.Errorf("gin storage.aggregates has no expression form for %q: %v", agg, err)
 		}
 	}
 	if _, err := target.AggregateQuery("median"); err != nil {
-		t.Errorf("gin.v2 storage.aggregates has no whole-query form for median: %v", err)
+		t.Errorf("gin storage.aggregates has no whole-query form for median: %v", err)
 	}
 }
 
@@ -168,7 +168,7 @@ func TestGinTargetVocabularyIsACoverageContract(t *testing.T) {
 // Declared Service relies on: the implementation overlay is once and carries
 // a service_signature ABI, and the contract is regenerated every build.
 func TestGinTargetDeclaresOnceServiceABI(t *testing.T) {
-	target, err := LoadTarget("../../../templates/gin.v2")
+	target, err := LoadTarget("../../../templates/gin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestGinTargetDeclaresOnceServiceABI(t *testing.T) {
 	}
 	impl, ok := reg.Get("service_impl")
 	if !ok {
-		t.Fatal("gin.v2 must declare a service_impl overlay")
+		t.Fatal("gin must declare a service_impl overlay")
 	}
 	if !impl.Once {
 		t.Error("service_impl must be once: the implementation is the developer's file")
@@ -188,7 +188,7 @@ func TestGinTargetDeclaresOnceServiceABI(t *testing.T) {
 	}
 	contract, ok := reg.Get("service_contract")
 	if !ok {
-		t.Fatal("gin.v2 must declare a service_contract overlay")
+		t.Fatal("gin must declare a service_contract overlay")
 	}
 	if contract.Once || len(contract.Abi) != 0 {
 		t.Error("service_contract must be regenerated every build (not once, no ABI)")
@@ -199,12 +199,12 @@ func TestGinTargetDeclaresOnceServiceABI(t *testing.T) {
 // T1 and T2 sections the runner executes — a target with an empty verify
 // section would produce a green entry that checked nothing.
 func TestGinTargetVerifyAndRuntimeDeclarations(t *testing.T) {
-	target, err := LoadTarget("../../../templates/gin.v2")
+	target, err := LoadTarget("../../../templates/gin")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(target.Verify) == 0 {
-		t.Fatal("gin.v2 declares no verify checks; the T1 layer would assert nothing")
+		t.Fatal("gin declares no verify checks; the T1 layer would assert nothing")
 	}
 	for _, check := range target.Verify {
 		if !check.Required {
@@ -213,12 +213,12 @@ func TestGinTargetVerifyAndRuntimeDeclarations(t *testing.T) {
 	}
 	rt := target.Runtime
 	if rt == nil {
-		t.Fatal("gin.v2 declares no runtime section; it cannot host behavioral scenarios")
+		t.Fatal("gin declares no runtime section; it cannot host behavioral scenarios")
 	}
 	if rt.Start == "" || rt.ReadyURL == "" || len(rt.Reset) == 0 {
-		t.Error("gin.v2 runtime must declare start, ready_url and reset")
+		t.Error("gin runtime must declare start, ready_url and reset")
 	}
 	if rt.Image != "" {
-		t.Error("gin.v2 runtime must not name a container image: the runner cannot pull or build one")
+		t.Error("gin runtime must not name a container image: the runner cannot pull or build one")
 	}
 }

@@ -10,7 +10,7 @@ package tir
 // ContractFile/ImplFile, but those are target lexicon (app/Services/... is
 // Laravel's own spelling), and this package's spelling ban
 // (spelling_test.go) is a load-bearing rule. The v2 target declares the two
-// output slots in its paths table (templates/laravel.v2/target.v2.yaml:
+// output slots in its paths table (templates/laravel/target.yaml:
 // service_contract / service_impl), and the once-ABI golden locks the
 // contract *signature* — the target-independent subset the comparison
 // needs — not a file path.
