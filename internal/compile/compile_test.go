@@ -64,10 +64,26 @@ func TestCompilePipelineFlag(t *testing.T) {
 			t.Fatalf("v2 output missing %s: %v", name, err)
 		}
 	}
-	for _, forbidden := range []string{"backend", "frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
+	// The forbidden IR literals "ir/backend.ir.yaml" / "ir/frontend.ir.yaml"
+	// were dropped here: C1 (a589e9d) mechanically renamed the IR artifacts
+	// *.ir.v2.yaml -> *.ir.yaml and rewrote the "required" list above, but
+	// these forbidden literals contain no ".v2" so the rename did not touch
+	// them — they now name the very files this block requires, making the two
+	// lists contradictory. The old name has no observable object any more
+	// (the writer only emits *.ir.yaml), so it is asserted by shape instead:
+	// no *.ir.v2.yaml may reappear under ir/. The "backend" / "frontend"
+	// entries stay: they check the rendered target directories, not the IR.
+	for _, forbidden := range []string{"backend", "frontend"} {
 		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(forbidden))); err == nil {
 			t.Fatalf("v2 IR-only output must not contain %s", forbidden)
 		}
+	}
+	// Old-naming regression guard (replaces the removed forbidden literals):
+	// the pre-C1 *.ir.v2.yaml artifacts must not come back.
+	if stale, err := filepath.Glob(filepath.Join(v2out, "ir", "*.ir.v2.yaml")); err != nil {
+		t.Fatalf("globbing ir/ for stale *.ir.v2.yaml names: %v", err)
+	} else if len(stale) != 0 {
+		t.Fatalf("v2 IR-only output must not contain old-named IR files: %v", stale)
 	}
 	// v2 with an explicit backend target renders through the v2 pipeline; no
 	// v1-named IR may appear. Without an explicit frontend target the
@@ -85,7 +101,10 @@ func TestCompilePipelineFlag(t *testing.T) {
 			t.Fatalf("v2 output missing %s: %v", required, err)
 		}
 	}
-	for _, forbidden := range []string{"frontend", "ir/backend.ir.yaml", "ir/frontend.ir.yaml"} {
+	// Same C1 side effect as above: the forbidden IR literals
+	// "ir/backend.ir.yaml" / "ir/frontend.ir.yaml" are now the required IR
+	// names, so they can no longer witness "no v1 IR leaked" here either.
+	for _, forbidden := range []string{"frontend"} {
 		if _, err := os.Stat(filepath.Join(v2rendered, filepath.FromSlash(forbidden))); err == nil {
 			t.Fatalf("v2 output must not contain %s (no frontend target was requested)", forbidden)
 		}
