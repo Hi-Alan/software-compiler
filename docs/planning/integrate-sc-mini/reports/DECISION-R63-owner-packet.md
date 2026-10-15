@@ -1,7 +1,8 @@
 # DECISION-R63-owner-packet —— 单页 owner 待决索引
 
 本轮**不新问任何已问过的问题**：已发出的简报（C2）只给指针，本索引不重开其正文。
-下表 12 项均于 2026-10-15 在 committed 版本 `eb5b458` 逐项复核「今天是否仍 open」，⛔ 不照抄旧清单。
+下表 **14 项**均于 2026-10-15 在 committed 版本 `eb5b458` 逐项复核「今天是否仍 open」，⛔ 不照抄旧清单。
+> 🔴 **R63 收口后补遗（2026-10-15）**：原 12 项漏了 `PROGRESS.md` §3 表的 **#5** 与 **#8 的两项**（`O3` schema 漂移 · `WIRE-014`）—— 它们确为 **open** 状态，已补为 **#13 / #14**。补遗依据＝对 §3 表 18 行逐行核对「状态列的「已裁/已闭合/已过期」标记」而非照抄原清单（`reports/R63-s3-staleness-audit.md`）。
 
 > ⚠️ **行号锚点**：下表凡引 `PROGRESS.md:<行号>`，均**锚定 `eb5b458`**（该版本 `PROGRESS.md` = **601 行**）。
 > R63 收口时 §0 加了更正段、文末加了 §87，行数已增至 **638** ⇒ 复算行号请用 `git show eb5b458:docs/planning/integrate-sc-mini/PROGRESS.md`，
@@ -21,3 +22,5 @@
 | 10 | §3 #16 v2 `migration.php.jet` 是否补 `unique` 分支 / 索引名后缀 | `docs/planning/integrate-sc-mini/PROGRESS.md:108`（R25 判不补）；`templates/laravel.v2/overlays/migration.php.jet:18`（现值仅 `index`） | 维持不补 | v1/v2 模板结构对齐 | `docs/planning/integrate-sc-mini/PROGRESS.md:108` |
 | 11 | RFC-0021 §13 的 8 个开放问题是否裁定 | `docs/rfcs/RFC-0021-accumulating-effect.md:5`（`draft`）；`docs/rfcs/RFC-0021-decision-brief.md:8`（Created 2026-10-11，至今未裁，`docs/planning/integrate-sc-mini/PROGRESS.md:590`） | 按决策材料默认（定 Q8 + 确认 Q1）推进 | accumulate effect 实现 | `docs/rfcs/RFC-0021-decision-brief.md` |
 | 12 | S7b 排期（未开工；阻塞主因为何） | `docs/planning/integrate-sc-mini/tasks/S7b-analytics-laravel-runtime.md:3`（依赖 S7a、T12a）、`:46`（阶段 A 完停下等人审）；`docs/planning/integrate-sc-mini/PROGRESS.md:69`（记「依赖 S7a 收尾」，仓内无 `reports/S7b-A.md`）⇒ **二因未分离** | 维持未开工、不派 S7b | 分析 PHP 运行时包 `packages/analytics-laravel` | `docs/planning/integrate-sc-mini/tasks/S7b-analytics-laravel-runtime.md` |
+| 13 | §3 #5 `compare` 的 `previous` day/week 分支**无语料无单测**是否补 | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #5（性质=语料补充，优先级 **低**；出处 §65.5 #3） | 维持不补（该分支继续无判别轴） | 补上该分支的 e2e/单测判别轴（⚠️ 会拖拽 §65.4 的 e2e 链，须并入同批域） | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #5 |
+| 14 | §3 #8 的 `O3` **schema 漂移 5 点** 与 `WIRE-014` 是否处置 | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #8（性质=遗留，优先级 **低**；出处 `reports/R36-*.md` §6）⚠️ **本项未逐项复验**（§3 #8 把三项并列，其中「`SKILL.md` once 策略」已由本索引 **#4** 承担）⇒ 请以 `reports/R36-*.md` §6 原文为准 | 维持现状、不派批 | `O3` schema 与 `WIRE-014` 的漂移收口 | `docs/planning/integrate-sc-mini/reports/R36-*.md` §6 |

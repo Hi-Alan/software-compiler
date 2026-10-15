@@ -124,7 +124,7 @@
 | ~~**`ps:emphasis` 只有一条判别轴**~~ 🔴 **已由 `R58-A` 实测更正（2026-10-14）—— 原述已过时** | 原述「承重突变时 `TestV2IRGolden` **不红**（`examples/` 的 PS 无**普通列** emphasis；`crm` 那条挂在 **compose** 列）⇒ 只有 `ps-narrow` golden 钉住它」**不再成立**：`3e4a046`（R53）已把 `conformance-presentation-x6` 登记进 `TestV2IRGolden` 的样本表（`internal/compile/v2_ir_test.go:73`），而该夹具 `conformance/extensions/presentation.x6/input/presentation.yaml:20-22` **有普通列** `name` 的 `emphasis: secondary` ⇒ 实测（突变 M2：禁 `internal/presentation/spec_v2.go:151` 的 v2 普通列 emphasis）`TestV2IRGolden/conformance-presentation-x6` **红**。⇒ 判别轴今日 **≥3 条**（`examples/crm` 的 compose 列 + x6 的普通列 + v1 golden `runner.go:761`）。**教训**：本条是「判别轴会随语料登记而增加」的实例 —— 引用任何「只有 N 条轴」时须写明**核对提交** |
 | **值层闸门「绿 ≠ 在管这件事」** | 基线平移的判别面见 §65.5 #2（已由 `R48-C` 补第二轴）；固定窗口是**有意设计**（`value_gate_test.go:82-84`） |
 | **`twin_links.go` 给 `internal/analytics` 引入了 `internal/trace`** | 同包既有诊断经 `pres` 构造**不设 `Source`** ⇒ 风格分歧（§72.4 #3） |
-| **`TestActiveAnalysisCodesHaveARaisingSite` 名实不符** | 正文只校验「Reserved 码无 raiser」，**不校验**「Active 码有 raiser」⇒ 建议另开小批改名或补断言（§72.4 #4） |
+| ~~**`TestActiveAnalysisCodesHaveARaisingSite` 名实不符**~~ ✅ **已闭合（`R63` `0dcc596`，2026-10-15）** | 原述保留：正文只校验「Reserved 码无 raiser」，**不校验**「Active 码有 raiser」⇒ 建议另开小批改名或补断言（§72.4 #4）。**闭合方式**＝补断言 + 正名：新增 `TestActiveAnalysisCodesHaveARaisingSite`，对每个 `StatusActive` 分析码断言存在**非「注册表行 / 本测试文件」**的 raiser 站点（复用既有 `scanCodeLiterals`，未另建扫描器）；旧函数（body 只查 Reserved）正名为 `TestReservedAnalysisCodesHaveNoRaisingSite`；`internal/diagnostic/codes.go` 逐字引用旧名的注释同步更新。突变承重：把无 raiser 的 `PRES-040` 临时翻成 `StatusActive` ⇒ 只有新断言变红、旧函数仍 PASS。⚠️ **强度上限**（批自陈，已采信）：扫描器含其它包的 `_test.go` ⇒ 仅排除「编号**从未被接线**」，**不证明**「存在非测试的生产调用点」（`reports/R63-active-raiser-gate.md`） |
 
 ---
 
