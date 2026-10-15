@@ -259,6 +259,8 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 
 ## 8. B 级攒批（不阻塞当前工作，待兄弟会话协调后派发）
 
+> **级别声明**：本节各条均为 **B·攒批**（依据 `AGENTS-02` §4：需 owner 判断但**不阻塞当前批次**）。⛔ 不阻塞 C2 与其余可派发工作；攒批一次问。
+
 ### C2 — C 批改名第二部分：`target.v2.yaml` + 模板目录（🔴 阻塞兄弟会话）
 
 **背景（自包含，不要求了解本轮历史）**：C 批 = 把 v2 资产从 `tir2`/`.v2` 命名洗回干净命名。第一部分 **C1**（包路径 `internal/tir2`→`internal/tir` + IR golden `*.ir.v2.yaml`→`*.ir.yaml`）已派发且**不碰兄弟在途文件**。第二部分 **C2** 涉及：`target.v2.yaml`→`target.yaml`、`templates/<name>.v2`→`templates/<name>`、`internal/render/v2/discover.go:29`（用 `.v2` 后缀发现模板目录）、`target.go:60`（`manifestName`）、`action_vocab.go` 的 `.v2` 拼接，以及 **`internal/conformance/targetlayer.go:27,155` 的 `target.v2.yaml` 引用**。
@@ -274,3 +276,79 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 ### 8.1 复核修正（2026-10-15 续）：阻塞强度降级
 
 实测 `targetlayer.go` 仅 line 27 注释引用 `target.v2.yaml`（无 `:155`），兄弟在途 +30 行为 SIGKILL/OOM 处理、不触该注释。⇒ C2 与兄弟冲突面极小，由「硬阻塞」降为「弱协调」；仍建议兄弟合入后派发以免工作区噪声，但不再机制性阻塞。C1 已证明不碰 `targetlayer.go`，可先闭环。C2 解锁后仍须含真实模板渲染测试兜底 R1/R2（`discover.go:29` / `target.go:60` 是「编译过但运行时全灭」陷阱）。
+
+---
+
+### 8.2 SKILL.md 的 once 策略（S7a-2b 收尾项之一）
+
+#### D1 要你判什么
+
+裁定 `scc analytics` 产出的分析 skill 文件（`.agents/skills/*-analytics/SKILL.md`）是「**once 文件**」还是「**每次重写**」，并一并裁定是否把 `--subject` 编入 skill。
+
+#### D2 现在什么状态
+
+- S7a-2b 的 `catalog.json` 投影已交付，但 `SKILL.md` 生成**未做**；全仓 `.agents/` 目录**零条目**（【实测】`git ls-tree -r HEAD | grep -E '^\.agents/'` 计数 = 0）。
+- 报告原文记：`SKILL.md` 每 app 一个文件，而 catalog 的字段表按 **subject** 分叉，故「once 还是每次重写」取决于是否把 `--subject` 编入 skill（【实测】`reports/R22-s7a2b-catalog.md:90`）。
+- 报告倾向 skill 为 once（静态词汇 + 用法）、字段表不内联、运行期按 subject 取 catalog，并**明写「此判断需 owner 确认」**（【实测】`reports/R22-s7a2b-catalog.md:91`）。
+
+#### D3 各条路通向哪
+
+| 选项 | 具体做什么 | 代价 | 可逆性 |
+|---|---|---|---|
+| A once | skill 只写静态词汇与用法，字段表运行期由 catalog 按 subject 取 | 运行期多一次 catalog 读取；skill 不含字段表 | 生成器未落地，单点重生成 |
+| B 每次重写 | 每次编译重写 skill 并内联当前 subject 字段表 | 产物随 subject 变动 ⇒ 破坏 once 契约；字段表出现第二份定义（skill 与 catalog） | 未提交，需改生成器 |
+
+#### D4 我的推荐
+
+A（once）—— 与项目「一份定义」（`AGENTS-02` §1）一致：字段表唯一真值留在 catalog，skill 只引用不复制。
+
+#### D5 你不判会怎样
+
+默认：我按 **A（once）** 推进，只落「静态词汇 + 用法」骨架并停在此，不内联字段表。
+最迟：下一轮 S7a-2b 收尾批派发前；过了按默认走。
+
+#### D6 什么现象算我选错了
+
+若做法 B（每次重写）出现下述现象 ⇒ 说明 once 才对：同一 app 两次编译 skill 产物**逐字节不同**，或 skill 与 `catalog.json` 的字段表出现**分歧**（可观测：`diff` 非空 / 某 golden 变红）。
+
+#### D7 回退需要什么
+
+回滚点：`SKILL.md` 生成器尚未落地 ⇒ 回退 = 不合并该批（未提交）；代价：无需重跑闸门，仅重派。
+
+---
+
+### 8.3 catalog.json 字段表语义（S7a-2b 收尾项之二）
+
+#### D1 要你判什么
+
+裁定 `catalog.json` 的字段表采「**只列可查询字段**（连被拒字段名都不出现）」还是 sc-mini 的「**全列 + auth 标记**」。
+
+#### D2 现在什么状态
+
+- 本实现按「只列可查询字段」产出，已落 golden 并被 artifact 闸门钉住（【实测】`conformance/extensions/analytics.x6/expected/catalog.json` 存在；`git show --stat 21903f4` 含该 golden）。
+- 报告记：该选择是 **agent 的解读**、非 owner 明确裁决；sc-mini 参考实现（`FormatCatalog`）反而**列出全部字段并加 auth 标记**，且改动很小（【实测】`reports/R22-s7a2b-catalog.md:94`）。
+- 报告另记一处口径张力：`analytics.json` 的 `rejected_fields` **含**被拒字段名，而 `catalog.json` **完全不列**，两者口径不一致（【实测】`reports/R22-s7a2b-catalog.md:88`）。
+
+#### D3 各条路通向哪
+
+| 选项 | 具体做什么 | 代价 | 可逆性 |
+|---|---|---|---|
+| A 只列可查询（现状） | 维持现状：被拒字段连名字都不出现 | 编译诊断需从 `analytics.json.rejected_fields` 另取；须接受与 `analytics.json` 的口径差异 | 零改动 |
+| B 全列 + 标记 | 列出全部字段，被拒者加 auth / basis 标记 | 改投影分支 `internal/analytics/catalog.go:181` + 重生成 golden + 重跑 `analytics.x6` | 单点改，可 revert 后重跑闸门 |
+
+#### D4 我的推荐
+
+A（只列可查询）—— 「不泄漏禁止字段」是 catalog 作为**授权面**交付物的硬要求；诊断留痕已由 `analytics.json` 承担。
+
+#### D5 你不判会怎样
+
+默认：我按 **A** 推进（维持现状），`catalog.json` 字段表不改。
+最迟：下一轮 S7a-2b 收尾批派发前；过了按默认走。
+
+#### D6 什么现象算我选错了
+
+若出现下述现象 ⇒ 说明 B 才对：下游（skill / 运行时）为渲染「全字段视图」被迫回查 `analytics.json`，或出现「catalog 字段表缺字段导致运行期取数失败」的**可观测**错误。
+
+#### D7 回退需要什么
+
+回滚点：`internal/analytics/catalog.go` 未改动前 = 无副作用；若已改 B 则 revert 该分支 + 重跑 `analytics.x6`（当前 anchor 88/0）+ 重生成 golden。
