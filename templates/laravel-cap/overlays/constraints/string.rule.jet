@@ -1,1 +1,0 @@
-'string'{{ if .Max > 0 }}, 'max:{{ .Max }}'{{ end }}

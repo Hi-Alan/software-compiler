@@ -9,7 +9,6 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
-	"gopkg.in/yaml.v3"
 )
 
 const l2Input = "../../conformance/level-2/quote-to-cash/input"
@@ -17,70 +16,11 @@ const l2Expected = "../../conformance/level-2/quote-to-cash/expected"
 const exampleInput = "../../examples/quote-to-cash"
 const exampleExpected = "../../examples/quote-to-cash/ir"
 
-func writeGolden(t *testing.T, path string, v any) {
-	t.Helper()
-	data, err := yaml.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestMasterDetailLevel2Golden(t *testing.T) {
-	normalized, err := compile.Normalize(l2Input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	capability, err := compile.ExpandOnly(l2Input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	backend, frontend, err := compile.LowerOnly(l2Input)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		writeGolden(t, filepath.Join(l2Expected, "business.ir.normalized.yaml"), normalized.Business)
-		writeGolden(t, filepath.Join(l2Expected, "capability.ir.yaml"), capability)
-		writeGolden(t, filepath.Join(l2Expected, "backend.ir.yaml"), backend)
-		writeGolden(t, filepath.Join(l2Expected, "frontend.ir.yaml"), frontend)
-	}
-
-	assertYAMLFile(t, filepath.Join(l2Expected, "business.ir.normalized.yaml"), normalized.Business)
-	assertYAMLFile(t, filepath.Join(l2Expected, "capability.ir.yaml"), capability)
-	assertYAMLFile(t, filepath.Join(l2Expected, "backend.ir.yaml"), backend)
-	assertYAMLFile(t, filepath.Join(l2Expected, "frontend.ir.yaml"), frontend)
-}
-
-func TestMasterDetailExamplesGolden(t *testing.T) {
-	normalized, err := compile.Normalize(exampleInput)
-	if err != nil {
-		t.Fatal(err)
-	}
-	capability, err := compile.ExpandOnly(exampleInput)
-	if err != nil {
-		t.Fatal(err)
-	}
-	backend, frontend, err := compile.LowerOnly(exampleInput)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		writeGolden(t, filepath.Join(exampleExpected, "business.ir.normalized.yaml"), normalized.Business)
-		writeGolden(t, filepath.Join(exampleExpected, "capability.ir.yaml"), capability)
-		writeGolden(t, filepath.Join(exampleExpected, "backend.ir.yaml"), backend)
-		writeGolden(t, filepath.Join(exampleExpected, "frontend.ir.yaml"), frontend)
-	}
-
-	assertYAMLFile(t, filepath.Join(exampleExpected, "business.ir.normalized.yaml"), normalized.Business)
-	assertYAMLFile(t, filepath.Join(exampleExpected, "capability.ir.yaml"), capability)
-	assertYAMLFile(t, filepath.Join(exampleExpected, "backend.ir.yaml"), backend)
-	assertYAMLFile(t, filepath.Join(exampleExpected, "frontend.ir.yaml"), frontend)
-}
+// TestMasterDetailLevel2Golden and TestMasterDetailExamplesGolden were removed
+// in the S3d batch B (v1 pipeline deletion): they pinned the v1 LowerOnly
+// output and the v1 backend.ir.yaml / frontend.ir.yaml golden files, which no
+// longer exist. The v2 master-detail behaviour is exercised by the v2
+// conformance golden suite and TestMasterDetailCascade below.
 
 // TestMasterDetailCascade verifies RFC-0005 at the generated code level:
 // master_detail FKs cascade; weak (lookup) references do not.

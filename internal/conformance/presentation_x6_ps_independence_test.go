@@ -131,27 +131,6 @@ func TestPresentationX6V2ReadsPS(t *testing.T) {
 			"presentation.ProjectV2 ran after wire.Wire (or not at all).")
 	}
 
-	// The v1 halves, unchanged by this batch and asserted so the file keeps
-	// stating the whole split. The frontend MUST reflect PS: if this stops
-	// holding, x6.frontend_projection has silently stopped asserting PS
-	// projection and should be re-examined rather than left in place.
-	v1WithPS := runV1Frontend(t, withPS)
-	v1WithoutPS := runV1Frontend(t, withoutPS)
-	if v1WithPS == v1WithoutPS {
-		t.Error("v1 frontend.ir.yaml no longer reflects presentation.yaml: " +
-			"x6.frontend_projection has silently stopped asserting PS projection " +
-			"and should be re-examined rather than left in place")
-	}
-
-	// And v1's BACKEND must NOT reflect PS — the measured basis on which
-	// x6.backend_projection moved to a v2 golden in the first place.
-	v1BackendWith := runV1Backend(t, withPS)
-	v1BackendWithout := runV1Backend(t, withoutPS)
-	if v1BackendWith != v1BackendWithout {
-		t.Error("v1 backend.ir.yaml now reflects presentation.yaml: " +
-			"x6.backend_projection was moved to a v2 golden on the measured basis " +
-			"that v1's backend never carried PS, so that basis no longer holds")
-	}
 }
 
 // TestV2NarrowsToTheDeclaredKeys is the direct assertion that the L2 read
@@ -438,28 +417,3 @@ func decodeDPMap(t *testing.T, body string) map[string]any {
 	return doc
 }
 
-func runV1Frontend(t *testing.T, inputDir string) string {
-	t.Helper()
-	_, frontend, err := compile.LowerOnly(inputDir)
-	if err != nil {
-		t.Fatalf("v1 lower %s: %v", inputDir, err)
-	}
-	body, err := yaml.Marshal(frontend)
-	if err != nil {
-		t.Fatalf("marshal v1 frontend for %s: %v", inputDir, err)
-	}
-	return string(body)
-}
-
-func runV1Backend(t *testing.T, inputDir string) string {
-	t.Helper()
-	backend, _, err := compile.LowerOnly(inputDir)
-	if err != nil {
-		t.Fatalf("v1 lower %s: %v", inputDir, err)
-	}
-	body, err := yaml.Marshal(backend)
-	if err != nil {
-		t.Fatalf("marshal v1 backend for %s: %v", inputDir, err)
-	}
-	return string(body)
-}

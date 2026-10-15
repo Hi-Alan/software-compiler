@@ -13,7 +13,6 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/conformance"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
-	"github.com/Alan/SoftwareCompiler/internal/render"
 	"gopkg.in/yaml.v3"
 )
 
@@ -95,11 +94,6 @@ func main() {
 			if len(res.BackendV2.Pending) != 0 {
 				fmt.Printf("  pending:   %d (v2)\n", len(res.BackendV2.Pending))
 			}
-		} else {
-			fmt.Printf("  tables:    %d\n", len(res.Backend.Schema.Tables))
-			fmt.Printf("  pages:     %d\n", len(res.Frontend.Pages))
-			fmt.Printf("  backend:   %s\n", res.Backend.Target)
-			fmt.Printf("  frontend:  %s\n", res.Frontend.Target)
 		}
 		printDiagnostics(os.Stdout, res.Diagnostics)
 	case "validate":
@@ -218,8 +212,8 @@ func main() {
 }
 
 func usage() {
-	backends := strings.Join(render.BackendNames(), ", ")
-	frontends := strings.Join(render.FrontendNames(), ", ")
+	backends := "laravel (v2)"
+	frontends := "vue-tdesign (v2)"
 	fmt.Fprintf(os.Stderr, `scc — Software Compiler CLI (MVP)
 
 Usage:

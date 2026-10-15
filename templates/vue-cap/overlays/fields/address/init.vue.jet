@@ -1,6 +1,0 @@
-{{"  "}}{{ .Name }}_line1: '',
-{{"  "}}{{ .Name }}_line2: '',
-{{"  "}}{{ .Name }}_city: '',
-{{"  "}}{{ .Name }}_region: '',
-{{"  "}}{{ .Name }}_country: '',
-{{"  "}}{{ .Name }}_postal_code: '',

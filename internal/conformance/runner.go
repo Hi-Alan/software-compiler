@@ -971,20 +971,13 @@ func runInvalidInputNoPublish(inputDir, templatesDir string) error {
 		TemplatesDir:   templatesDir,
 		BackendTarget:  "laravel",
 		FrontendTarget: "vue-tdesign",
-		// These cases assert v1's presentation-spec diagnostics (PRES-001…003),
-		// which run through runPasses — the v1 path. These negatives still walk
-		// v1 because THIS call site pins it, not because v2 could not reject the
-		// inputs: runV2 now loads presentation.yaml and fails the build on its
-		// diagnostics (internal/compile/compile.go:303-310, commit 3688006), so
-		// the two pipelines would both stop the build here — but by different
-		// routes, and these cases exist to pin v1's PRES-001…003 wording.
-		//
-		// The pin is what keeps that true. The package default is v2 since the A
-		// batch (cmd/scc: `pipeline := compile.PipelineV2`), so an unpinned call
-		// would silently stop exercising runPasses. Kept explicit for that
-		// reason. Revisit in the B batch (v1 pipeline deletion) — this is one of
-		// the call sites that must be revisited there.
-		Pipeline: compile.PipelineV1,
+		// These cases assert the presentation-spec diagnostics (PRES-001…003).
+		// The v1 pipeline that originally produced these wordings was removed in
+		// the S3d batch B (v1 deletion); the negative cases now exercise the v2
+		// pipeline, which loads presentation.yaml and fails the build on its
+		// diagnostics. Kept pinned to v2 explicitly so the package default change
+		// cannot silently stop exercising this path.
+		Pipeline: compile.PipelineV2,
 	})
 	if compileErr == nil {
 		return fmt.Errorf("invalid input unexpectedly compiled")

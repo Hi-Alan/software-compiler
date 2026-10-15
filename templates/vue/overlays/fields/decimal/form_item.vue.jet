@@ -1,3 +1,0 @@
-      <t-form-item label="{{ .Label }}"{{ if .Required }} required{{ end }}>
-        <t-input-number v-model="form.{{ .Name }}" :precision="{{ .Scale }}" placeholder="{{ .Label }}" style="width:100%" />
-      </t-form-item>

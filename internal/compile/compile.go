@@ -6,11 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
-	"github.com/Alan/SoftwareCompiler/internal/buildinfo"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/lower"
@@ -19,25 +17,20 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/presentation"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/render"
-	"github.com/Alan/SoftwareCompiler/internal/render/pipeline"
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
-	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/tir2"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
-// Pipeline selects the compiler pipeline. PipelineV1 is the shipped v1
-// pipeline (pass → tir → render); PipelineV2 is the sc-mini-style pipeline
-// (CapIR → internal/lower → internal/tir2) that lands across the S3a batches
-// and switches at S3d. Since S3a-1 the v2 pipeline emits the v2 Target IRs
-// (backend.ir.v2.yaml / frontend.ir.v2.yaml); since S3b batch 1 it renders
-// the backend target, and since the vue batch the frontend target, through
-// internal/render/v2 — always on an explicit target request, never by
-// default.
+// Pipeline selects the compiler pipeline. PipelineV2 is the sc-mini-style
+// pipeline (CapIR → internal/lower → internal/tir2) that lands across the S3a
+// batches and is the only pipeline since S3d batch B removed the v1 pipeline.
+// Since S3a-1 the v2 pipeline emits the v2 Target IRs (backend.ir.v2.yaml /
+// frontend.ir.v2.yaml); since S3b batch 1 it renders the backend target, and
+// since the vue batch the frontend target, through internal/render/v2 — always
+// on an explicit target request, never by default.
 const (
-	PipelineV1 = "v1"
 	PipelineV2 = "v2"
 )
 
@@ -48,9 +41,9 @@ type Options struct {
 	TemplatesDir   string // defaults to "templates"
 	BackendTarget  string // defaults to "laravel"
 	FrontendTarget string // defaults to "vue-tdesign"
-	// Pipeline selects v1 (default, empty string counts as v1) or v2. v2
-	// lowers the CapIR to the v2 TIR, writes the .v2 IR artifacts and
-	// renders the backend target through the v2 renderer (S3b).
+	// Pipeline selects the compile pipeline. The empty string and any other
+	// value both run the v2 pipeline; the v1 pipeline was removed at S3d
+	// batch B.
 	Pipeline string
 }
 
@@ -58,11 +51,8 @@ type Options struct {
 type Result struct {
 	Business   *bir.Document
 	Capability *capir.Document
-	Backend    *tir.BackendIR
-	Frontend   *tir.FrontendIR
 	Projection *projection.Projection
-	// BackendV2 / FrontendV2 are the v2 Target IRs; non-nil when Pipeline is
-	// v2.
+	// BackendV2 / FrontendV2 are the v2 Target IRs emitted by the v2 pipeline.
 	BackendV2   *tir2.Backend  `yaml:"-"`
 	FrontendV2  *tir2.Frontend `yaml:"-"`
 	Diagnostics []diagnostic.Diagnostic
@@ -83,144 +73,18 @@ type NormalizeResult struct {
 	Diagnostics []diagnostic.Diagnostic
 }
 
-// Run loads Business IR, runs passes, writes Target IR, and renders code.
+// Run loads Business IR, runs passes, writes Target IR, and renders code. The
+// v1 pipeline was removed at S3d batch B; every compile now runs the v2
+// pipeline (CapIR → internal/lower → internal/tir2, rendering through
+// internal/render/v2 on explicit target requests).
 func Run(opts Options) (*Result, error) {
 	if opts.Pipeline == "" {
 		opts.Pipeline = PipelineV2
 	}
-	switch opts.Pipeline {
-	case PipelineV1:
-		// shipped pipeline, runs below
-	case PipelineV2:
-		// The v2 pipeline shares the front half (Normalize → relation
-		// validation → Pattern expansion) and lowers the CapIR into the v2
-		// Target IRs. It renders nothing yet (S3b).
-		return runV2(opts)
-	default:
-		return nil, fmt.Errorf("unknown pipeline %q (allowed: v1, v2)", opts.Pipeline)
+	if opts.Pipeline != PipelineV2 {
+		return nil, fmt.Errorf("unknown pipeline %q: only %q is supported since the v1 pipeline was removed", opts.Pipeline, PipelineV2)
 	}
-	if opts.TemplatesDir == "" {
-		opts.TemplatesDir = "templates"
-	}
-	if opts.BackendTarget == "" {
-		opts.BackendTarget = "laravel"
-	}
-	if opts.FrontendTarget == "" {
-		opts.FrontendTarget = "vue-tdesign"
-	}
-
-	outputDir, err := validateOutputDir(opts.OutputDir, opts.InputDir, opts.TemplatesDir)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := pipeline.DiscoverTargets(opts.TemplatesDir); err != nil {
-		return nil, fmt.Errorf("discover targets: %w", err)
-	}
-
-	backendRenderer, err := render.LookupBackend(opts.BackendTarget)
-	if err != nil {
-		return nil, err
-	}
-	frontendRenderer, err := render.LookupFrontend(opts.FrontendTarget)
-	if err != nil {
-		return nil, err
-	}
-
-	doc, cap, backend, frontend, proj, diagnostics, err := runPasses(opts.InputDir, pass.LowerOptions{
-		BackendTarget:  opts.BackendTarget,
-		FrontendTarget: opts.FrontendTarget,
-	})
-	if err != nil {
-		return &Result{Diagnostics: diagnostics}, err
-	}
-
-	stagingDir, err := newStagingDir(outputDir)
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(stagingDir)
-
-	irDir := filepath.Join(stagingDir, "ir")
-	if err := os.MkdirAll(irDir, 0o755); err != nil {
-		return nil, err
-	}
-	if err := writeJSON(filepath.Join(irDir, "diagnostics.json"), diagnostics); err != nil {
-		return nil, err
-	}
-	if err := writeYAML(filepath.Join(irDir, "business.ir.normalized.yaml"), doc); err != nil {
-		return nil, err
-	}
-	if err := writeYAML(filepath.Join(irDir, "conformance.yaml"), buildinfo.CurrentDeclaration()); err != nil {
-		return nil, err
-	}
-	if err := writeYAML(filepath.Join(irDir, "capability.ir.yaml"), cap); err != nil {
-		return nil, err
-	}
-	if err := writeYAML(filepath.Join(irDir, "backend.ir.yaml"), backend); err != nil {
-		return nil, err
-	}
-	if err := writeYAML(filepath.Join(irDir, "frontend.ir.yaml"), frontend); err != nil {
-		return nil, err
-	}
-	if proj != nil {
-		if err := writeYAML(filepath.Join(irDir, "data.projection.yaml"), proj); err != nil {
-			return nil, err
-		}
-	}
-
-	backendOut := filepath.Join(stagingDir, "backend")
-	frontendOut := filepath.Join(stagingDir, "frontend")
-
-	if err := backendRenderer.Render(backend, backendOut, opts.TemplatesDir); err != nil {
-		return nil, fmt.Errorf("%s render: %w", opts.BackendTarget, err)
-	}
-	if err := frontendRenderer.Render(frontend, frontendOut, opts.TemplatesDir); err != nil {
-		return nil, fmt.Errorf("%s render: %w", opts.FrontendTarget, err)
-	}
-
-	// Developer-owned files survive the build. A path counts as developer-owned
-	// if the target's overlay registry declares it, or if a previous build
-	// recorded it as once — a declaration that disappears must not turn a
-	// developer's file back into a generated one. They are carried into staging
-	// before the new log is written, so a preserved file and a freshly rendered
-	// one are told apart by the log rather than by their contents.
-	oncePaths, err := declaredOnceOutputs(opts, backendRenderer.Name(), frontendRenderer.Name())
-	if err != nil {
-		return nil, err
-	}
-	previous, err := readOutputManifest(outputDir)
-	if err != nil {
-		return nil, err
-	}
-	for path := range oncePathsFromManifest(previous) {
-		oncePaths[path] = true
-	}
-	preserved, err := preserveOnceFiles(stagingDir, outputDir, oncePaths)
-	if err != nil {
-		return nil, err
-	}
-
-	manifest, err := buildOutputManifest(stagingDir, oncePaths, preserved)
-	if err != nil {
-		return nil, err
-	}
-	if err := writeOutputManifest(stagingDir, manifest); err != nil {
-		return nil, err
-	}
-	if note := describeMissingOnceOutputs(manifest, oncePaths); note != "" {
-		fmt.Fprintf(os.Stderr, "scc: %s\n", note)
-	}
-
-	if err := publishStagingDir(stagingDir, outputDir); err != nil {
-		return nil, err
-	}
-	stagingDir = ""
-
-	return &Result{
-		Business: doc, Capability: cap, Backend: backend, Frontend: frontend,
-		Projection: proj, Diagnostics: diagnostics,
-	}, nil
+	return runV2(opts)
 }
 
 // runV2 executes the v2 pipeline (S3a): the shared front half — Normalize,
@@ -599,151 +463,6 @@ func Normalize(inputDir string) (*NormalizeResult, error) {
 	}
 	result.Business = doc
 	return result, nil
-}
-
-// LowerOnly runs passes and returns Target IR without rendering (for tests).
-func LowerOnly(inputDir string) (*tir.BackendIR, *tir.FrontendIR, error) {
-	return LowerOnlyWithTargets(inputDir, "laravel", "vue-tdesign")
-}
-
-// LowerOnlyWithTargets runs passes with explicit target names.
-func LowerOnlyWithTargets(inputDir, backendTarget, frontendTarget string) (*tir.BackendIR, *tir.FrontendIR, error) {
-	_, _, backend, frontend, _, _, err := runPasses(inputDir, pass.LowerOptions{
-		BackendTarget:  backendTarget,
-		FrontendTarget: frontendTarget,
-	})
-	return backend, frontend, err
-}
-
-// ProjectionOnly derives the Data Projection without rendering (for tests).
-// Returns nil when no presentation.yaml is present (DP is PS-driven).
-func ProjectionOnly(inputDir string) (*projection.Projection, error) {
-	_, _, _, _, proj, _, err := runPasses(inputDir, pass.LowerOptions{})
-	return proj, err
-}
-
-func runPasses(inputDir string, opts pass.LowerOptions) (*bir.Document, *capir.Document, *tir.BackendIR, *tir.FrontendIR, *projection.Projection, []diagnostic.Diagnostic, error) {
-	check, err := Check(inputDir)
-	if err != nil {
-		return nil, nil, nil, nil, nil, check.Diagnostics, err
-	}
-
-	// DP is derived before Lower because Lower consumes it: the per-entity
-	// authorization-restricted set shapes the resource, so deriving afterwards
-	// would mean Lower classifies grants itself and the two could disagree.
-	//
-	// The entities section is built from CapIR alone, so it exists whether or
-	// not a PS is present — a readable_by-restricted field must be cropped
-	// from the resource shape on the no-PS path too.
-	spec, found, pdiags, perr := presentation.LoadFromDir(inputDir)
-	if perr != nil {
-		return nil, nil, nil, nil, nil, check.Diagnostics, perr
-	}
-	diagnostics := check.Diagnostics
-	if diagnostics == nil {
-		diagnostics = []diagnostic.Diagnostic{}
-	}
-	diagnostics = append(diagnostics, pdiags...)
-	if diagnostic.HasErrors(diagnostics) {
-		return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
-	}
-	proj, ddiags := deriveProjection(spec, check.Business, check.Capability)
-	diagnostics = append(diagnostics, ddiags...)
-	// DP's errors are held back until after Lower and presentation.Project.
-	// Deriving DP first is what lets Lower consume it, but DP and the
-	// presentation validator check overlapping conditions against different
-	// sources of truth (BIR entity fields vs. the generated page surface), and
-	// a field declared in neither trips both. Returning here would report only
-	// the DP code and silently drop PRES-002 for a case that has always
-	// reported it — a diagnostic-behavior change this stage must not make.
-	// Nothing publishes either way: runPasses still returns an error below.
-
-	backend, frontend, err := pass.LowerToTargetPass(check.Business, check.enrichment, check.Capability, proj, opts)
-	if err != nil {
-		diagnostics = append(diagnostics, diagnostic.FromError(err)...)
-		return nil, nil, nil, nil, nil, diagnostics, err
-	}
-
-	// X6: project the Presentation Spec (if present) onto the frontend IR.
-	// Absent presentation.yaml leaves BIR in full control. This runs after
-	// Lower because it rewrites the frontend IR Lower just produced.
-	// Done here so both Run and LowerOnly see the projection.
-	if found {
-		diagnostics = append(diagnostics, presentation.Project(frontend, spec)...)
-		if diagnostic.HasErrors(diagnostics) {
-			return nil, nil, nil, nil, nil, diagnostics, &diagnostic.Error{Diagnostics: diagnostics}
-		}
-		return check.Business, check.Capability, backend, frontend, proj, diagnostics, nil
-	}
-
-	// No PS: the views section stays empty, so no data.projection.yaml is
-	// written (the artifact is PS-driven). The entities aggregate was still
-	// derived and still shaped the resource above.
-	return check.Business, check.Capability, backend, frontend, nil, diagnostics, nil
-}
-
-// deriveProjection materializes the Data Projection: the L2 per-entity
-// authorization aggregate plus the L1 per-view consumption set intersected
-// with it.
-//
-// The authorization input comes from projection's single bridge from CapIR
-// (see projection.AuthorizationFromCapIR) — this function builds no
-// authorization semantics of its own, so the view-level crop, the
-// resource-level crop and the runtime filter can never disagree about what is
-// restricted.
-func deriveProjection(spec *presentation.Spec, doc *bir.Document, cap *capir.Document) (*projection.Projection, []diagnostic.Diagnostic) {
-	auth := projection.AuthorizationFromCapIR(cap.Entities)
-	known := projection.KnownFields{}
-	for _, e := range doc.Entities {
-		set := make(map[string]bool, len(e.Fields))
-		for _, f := range e.Fields {
-			set[f.Name] = true
-		}
-		known[e.Name] = set
-	}
-	return projection.Derive(spec, auth, known)
-}
-
-// DeclaredOnceOutputs returns the developer-owned paths both targets declare in
-// their overlay registries, as paths under the output root.
-//
-// It is exported so a caller can inspect ownership without running a build: the
-// declarations are the contract S3b's registry loader and S5's service emission
-// have to satisfy, and being able to read them directly is what makes that
-// contract checkable.
-func DeclaredOnceOutputs(templatesDir, backendName, frontendName string) ([]string, error) {
-	paths, err := declaredOnceOutputs(Options{TemplatesDir: templatesDir}, backendName, frontendName)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(paths))
-	for path := range paths {
-		out = append(out, path)
-	}
-	sort.Strings(out)
-	return out, nil
-}
-
-// declaredOnceOutputs collects the developer-owned paths both targets declare in
-// their overlay registries, keyed by path under the output root.
-func declaredOnceOutputs(opts Options, backendName, frontendName string) (map[string]bool, error) {
-	paths := map[string]bool{}
-	for _, target := range []struct {
-		name string
-		kind pipeline.Kind
-	}{
-		{backendName, pipeline.KindBackend},
-		{frontendName, pipeline.KindFrontend},
-	} {
-		declared, err := pipeline.OnceOutputsForTarget(opts.TemplatesDir, target.name, target.kind)
-		if err != nil {
-			return nil, err
-		}
-		for _, relative := range declared {
-			paths[relative] = true
-		}
-	}
-	return paths, nil
 }
 
 func writeYAML(path string, v any) error {

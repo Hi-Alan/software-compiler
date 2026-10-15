@@ -1,1 +1,0 @@
-            $table->enum('{{ .Name }}', [{{ range i, v := .EnumValues }}{{ if i > 0 }}, {{ end }}'{{ v }}'{{ end }}]){{ if .Nullable }}->nullable(){{ end }};

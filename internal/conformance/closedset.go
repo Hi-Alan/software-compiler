@@ -28,27 +28,15 @@ type ClosedSet struct {
 	Inject func(value any) ([]Patch, error)
 }
 
-// CheckClosedSetCoverage compiles the base sample once, then recompiles it with
-// each closed-set value injected, and asserts that every value produces an
-// artifact tree distinct from the base and from every other value.
+// CheckV2ClosedSetCoverage is the v2-pipeline closed-set coverage entry point:
+// the same inject-and-compare protocol, but the artifact tree comes from a
+// Pipeline v2 compile — the .v2 IR artifacts the v2 lowering writes (no
+// rendering yet, S3b) — so a closed set that lives in internal/tir2 is covered
+// where it actually takes effect.
 //
-// The failure it exists to catch is a value that parses and validates but
-// renders to the same bytes as its neighbours: declared, reachable, and inert.
-//
-// The compile runs the v1 pipeline; closed sets that live in the v2 lowering
-// register through CheckV2ClosedSetCoverage instead.
-func CheckClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
-	return checkClosedSetCoverage(baseDir, templatesDir, compile.PipelineV1, set)
-}
-
-// CheckV2ClosedSetCoverage is the v2-pipeline counterpart of
-// CheckClosedSetCoverage: the same inject-and-compare protocol, but the
-// artifact tree comes from a Pipeline v2 compile — the .v2 IR artifacts the
-// v2 lowering writes (no rendering yet, S3b) — so a closed set that lives in
-// internal/tir2 is covered where it actually takes effect.
-//
-// templatesDir is accepted for signature symmetry with the v1 entry point; the
-// v2 pipeline is target-independent and reads no templates.
+// templatesDir is accepted for signature symmetry; the v2 pipeline is
+// target-independent and reads no templates. The v1 closed-set entry point was
+// removed with the v1 pipeline (S3d batch B).
 func CheckV2ClosedSetCoverage(baseDir, templatesDir string, set ClosedSet) error {
 	return checkClosedSetCoverage(baseDir, templatesDir, compile.PipelineV2, set)
 }

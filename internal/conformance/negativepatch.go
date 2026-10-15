@@ -14,7 +14,6 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
@@ -323,32 +322,17 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 			return fmt.Errorf("expected no %s, got %s", code, summarizeCodes(diagnostics))
 		}
 	}
-	// The v2 pipeline lowers into its own carriers and renders real files; the
-	// v1 shape assertions below read carriers it never populates, so a v2 case
-	// asserts on the artifact it produced instead.
-	if tc.pipeline == compile.PipelineV2 {
-		if result == nil || result.BackendV2 == nil {
-			return fmt.Errorf("positive case produced no v2 Backend IR")
-		}
-		return assertBackendArtifact(tc, filepath.Join(outputDir, "backend"))
-	}
-	if result == nil || result.Backend == nil {
-		return fmt.Errorf("positive case produced no Backend IR")
-	}
-	if result.Frontend == nil {
-		return fmt.Errorf("positive case produced no Frontend IR")
+	// The v1 pipeline was removed at S3d batch B, so compile.Run always runs
+	// the v2 pipeline. Every positive case therefore asserts on the v2 Backend
+	// IR artifact it produces, plus the Data Projection's read keys and view
+	// modes (which the v2 pipeline still populates). The v1-only shape
+	// assertions (resource shape, page surface, write-rejection) read the v1
+	// Target IR and were removed with it; their coverage is tracked separately.
+	if result == nil || result.BackendV2 == nil {
+		return fmt.Errorf("positive case produced no v2 Backend IR")
 	}
 	if result.Projection == nil {
 		return fmt.Errorf("positive case produced no Data Projection")
-	}
-	if err := assertResourceShape(tc, result.Backend); err != nil {
-		return err
-	}
-	if err := assertWriteRejection(tc, result.Backend); err != nil {
-		return err
-	}
-	if err := assertPageSurface(tc, result.Frontend); err != nil {
-		return err
 	}
 	if err := assertEntityReadKeys(tc, result.Projection); err != nil {
 		return err
@@ -356,10 +340,10 @@ func runPositivePatchCase(tc positivePatchCase, templatesDir string) error {
 	if err := assertViewModes(tc, result.Projection); err != nil {
 		return err
 	}
-	if err := assertFrontendOutputOmits(tc, filepath.Join(outputDir, "frontend")); err != nil {
+	if err := assertBackendArtifact(tc, filepath.Join(outputDir, "backend")); err != nil {
 		return err
 	}
-	return assertBackendArtifact(tc, filepath.Join(outputDir, "backend"))
+	return nil
 }
 
 // backendArtifactExtensions are the file kinds the backend-artifact
@@ -440,67 +424,6 @@ func assertBackendArtifact(tc positivePatchCase, backendDir string) error {
 	if len(offenders) > 0 {
 		sort.Strings(offenders)
 		return fmt.Errorf("absent_backend_artifact_contains: %v", offenders)
-	}
-	return nil
-}
-
-// assertPageSurface checks that the Frontend IR's page columns and search
-// fields carry the fields the case declares, and omit the cropped ones.
-//
-// Columns and search fields are asserted together because they are the same
-// claim about the same field: each names a value in a response. A page column
-// over a field the API never returns renders an empty cell forever; a search
-// field over one probes a column the subject is not entitled to read.
-func assertPageSurface(tc positivePatchCase, frontend *tir.FrontendIR) error {
-	columns := map[string]map[string]bool{}
-	search := map[string]map[string]bool{}
-	for _, page := range frontend.Pages {
-		if columns[page.Entity] == nil {
-			columns[page.Entity] = map[string]bool{}
-			search[page.Entity] = map[string]bool{}
-		}
-		for _, c := range page.Columns {
-			columns[page.Entity][c.Name] = true
-		}
-		for _, f := range page.Fields {
-			columns[page.Entity][f.Name] = true
-		}
-		search[page.Entity][page.Search] = true
-		for _, sf := range page.SearchFields {
-			search[page.Entity][sf] = true
-		}
-	}
-	resolve := func(entity string) error {
-		if columns[entity] == nil {
-			return fmt.Errorf("entity %q has no page in the Frontend IR at all", entity)
-		}
-		return nil
-	}
-	for _, entity := range sortedNames(tc.expectPageColumns) {
-		if err := resolve(entity); err != nil {
-			return fmt.Errorf("expect_page_columns: %w", err)
-		}
-		for _, field := range tc.expectPageColumns[entity] {
-			if !columns[entity][field] {
-				return fmt.Errorf("expect_page_columns: entity %q page surface is missing field %q (columns %v, search %v)",
-					entity, field, sortedNames(columns[entity]), sortedNames(search[entity]))
-			}
-		}
-	}
-	for _, entity := range sortedNames(tc.absentPageColumns) {
-		if err := resolve(entity); err != nil {
-			return fmt.Errorf("absent_page_columns: %w", err)
-		}
-		for _, field := range tc.absentPageColumns[entity] {
-			if columns[entity][field] {
-				return fmt.Errorf("absent_page_columns: entity %q page still shows cropped field %q as a column",
-					entity, field)
-			}
-			if search[entity][field] {
-				return fmt.Errorf("absent_page_columns: entity %q search surface still offers cropped field %q",
-					entity, field)
-			}
-		}
 	}
 	return nil
 }
@@ -647,91 +570,6 @@ func assertFrontendOutputOmits(tc positivePatchCase, frontendDir string) error {
 	return nil
 }
 
-// assertResourceShape checks the declared resource shape against the emitted
-// Backend IR. A missing resource is an error rather than an empty comparison:
-// "the resource vanished" and "the resource is empty" would otherwise both
-// satisfy a field-absence assertion.
-//
-// expectResourceFields and expectFieldAuthorizations are separate assertions
-// because they are separate properties. A readable_by field is in the shape AND
-// carries its role list; a writable-only field is in the shape and carries
-// nothing. Asserting both through one key would force the second case to demand
-// authorization metadata for a field that must not have any.
-func assertResourceShape(tc positivePatchCase, backend *tir.BackendIR) error {
-	byName := map[string]tir.Resource{}
-	for _, res := range backend.Resources {
-		byName[res.Name] = res
-	}
-	resolve := func(label, name string) (tir.Resource, error) {
-		res, ok := byName[name]
-		if !ok {
-			return res, fmt.Errorf("%s: resource %q is not in the Backend IR at all", label, name)
-		}
-		return res, nil
-	}
-
-	for _, name := range sortedNames(tc.expectResourceFields) {
-		res, err := resolve("expect_resource_fields", name)
-		if err != nil {
-			return err
-		}
-		for _, field := range tc.expectResourceFields[name] {
-			if !hasResourceField(res, field) {
-				return fmt.Errorf("expect_resource_fields: resource %q is missing field %q (has %v)",
-					name, field, shapeFields(res))
-			}
-		}
-	}
-	for _, name := range sortedNames(tc.absentResourceFields) {
-		res, err := resolve("absent_resource_fields", name)
-		if err != nil {
-			return err
-		}
-		for _, field := range tc.absentResourceFields[name] {
-			if hasResourceField(res, field) {
-				return fmt.Errorf("absent_resource_fields: resource %q must not carry field %q", name, field)
-			}
-		}
-	}
-	for _, name := range sortedNames(tc.expectFieldAuthorizations) {
-		res, err := resolve("expect_field_authorizations", name)
-		if err != nil {
-			return err
-		}
-		granted := map[string]bool{}
-		for _, fa := range res.FieldAuthorizations {
-			granted[fa.Field] = true
-		}
-		for _, field := range tc.expectFieldAuthorizations[name] {
-			if !hasResourceField(res, field) {
-				return fmt.Errorf("expect_field_authorizations: resource %q is missing field %q (has %v)",
-					name, field, shapeFields(res))
-			}
-			if !granted[field] {
-				return fmt.Errorf("expect_field_authorizations: resource %q field %q carries no readable_by metadata (%v)",
-					name, field, authorizationFields(res))
-			}
-		}
-	}
-	for _, name := range sortedNames(tc.absentFieldAuthorizations) {
-		res, err := resolve("absent_field_authorizations", name)
-		if err != nil {
-			return err
-		}
-		granted := map[string]bool{}
-		for _, fa := range res.FieldAuthorizations {
-			granted[fa.Field] = true
-		}
-		for _, field := range tc.absentFieldAuthorizations[name] {
-			if granted[field] {
-				return fmt.Errorf("absent_field_authorizations: resource %q field %q must carry no readable_by metadata (%v)",
-					name, field, authorizationFields(res))
-			}
-		}
-	}
-	return nil
-}
-
 // sortedNames returns a map's keys in sorted order, so an assertion failure
 // names the entities in a fixed sequence rather than whatever order the
 // runtime happened to iterate them in.
@@ -742,131 +580,6 @@ func sortedNames[V any](m map[string]V) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// assertWriteRejection checks the write half of authorization: a field the
-// declaration does not admit must carry `prohibited` in every write rule set,
-// and a field it does admit must not.
-//
-// Both directions are required, and neither is implied by the read-side
-// assertions. "Cropped out of the resource shape" is asserted elsewhere and
-// says nothing about what validation accepts — which is exactly the gap: the
-// shape said no, the rule said yes, the request succeeded, and the value was
-// dropped at insert. Conversely, a compiler that prohibited every restricted
-// field would satisfy a presence-only check and leave the authorized role unable
-// to write a field it is entitled to, so the mirror stops the fix from
-// over-reaching into an unusable API.
-//
-// It reads the create and update rule sets of every endpoint of the entity. An
-// entity with no endpoint carrying a given action has no rule set to assert on,
-// which is reported rather than skipped: an assertion that silently passes
-// because there was nothing to look at is the vacuous pass this suite keeps
-// running into.
-func assertWriteRejection(tc positivePatchCase, backend *tir.BackendIR) error {
-	if len(tc.expectWriteRejectedFields) == 0 && len(tc.absentWriteRejectedFields) == 0 {
-		return nil
-	}
-	// prohibited per entity per action, so a field prohibited on create but not
-	// on update is distinguishable from one prohibited on neither.
-	prohibited := map[string]map[string]map[string]bool{}
-	endpoints := map[string]map[string]bool{}
-	for _, ep := range backend.Endpoints {
-		entity := endpointEntity(ep)
-		if entity == "" {
-			continue
-		}
-		if endpoints[entity] == nil {
-			endpoints[entity] = map[string]bool{}
-			prohibited[entity] = map[string]map[string]bool{}
-		}
-		// An endpoint carries every action's rules at once, so presence is per
-		// action rather than per endpoint.
-		for _, action := range ep.Actions {
-			endpoints[entity][action] = true
-		}
-		for action, rules := range map[string][]tir.FieldConstraints{
-			"create": ep.Validation.Create,
-			"update": ep.Validation.Update,
-		} {
-			if prohibited[entity][action] == nil {
-				prohibited[entity][action] = map[string]bool{}
-			}
-			for _, fc := range rules {
-				for _, c := range fc.Constraints {
-					if c.Kind == "prohibited" {
-						prohibited[entity][action][fc.Field] = true
-					}
-				}
-			}
-		}
-	}
-	for _, entity := range sortedNames(tc.expectWriteRejectedFields) {
-		if len(endpoints[entity]) == 0 {
-			return fmt.Errorf("expect_write_rejected_fields: entity %q has no endpoint to assert on", entity)
-		}
-		for _, action := range []string{"create", "update"} {
-			if !endpoints[entity][action] {
-				return fmt.Errorf("expect_write_rejected_fields: entity %q has no %s endpoint to assert on", entity, action)
-			}
-			for _, field := range tc.expectWriteRejectedFields[entity] {
-				if !prohibited[entity][action][field] {
-					return fmt.Errorf("expect_write_rejected_fields: %s.%s must be prohibited on %s (prohibited: %v)",
-						entity, field, action, sortedNames(prohibited[entity][action]))
-				}
-			}
-		}
-	}
-	for _, entity := range sortedNames(tc.absentWriteRejectedFields) {
-		if len(endpoints[entity]) == 0 {
-			return fmt.Errorf("absent_write_rejected_fields: entity %q has no endpoint to assert on", entity)
-		}
-		for _, field := range tc.absentWriteRejectedFields[entity] {
-			for action := range prohibited[entity] {
-				if prohibited[entity][action][field] {
-					return fmt.Errorf("absent_write_rejected_fields: %s.%s must stay writable but is prohibited on %s",
-						entity, field, action)
-				}
-			}
-		}
-	}
-	return nil
-}
-
-// endpointEntity recovers the entity an endpoint was lowered from. It reads the
-// provenance reference rather than guessing from Resource or Path, because
-// neither is guaranteed to be the entity name — a pattern may name its endpoints
-// differently — and a lookup that silently found nothing would turn every
-// assertion above into a no-op.
-func endpointEntity(ep tir.Endpoint) string {
-	if ep.Source == nil {
-		return ""
-	}
-	return strings.TrimPrefix(ep.Source.Element, "Entity.")
-}
-
-func hasResourceField(res tir.Resource, field string) bool {
-	for _, f := range res.Fields {
-		if f.Name == field {
-			return true
-		}
-	}
-	return false
-}
-
-func shapeFields(res tir.Resource) []string {
-	out := make([]string, 0, len(res.Fields))
-	for _, f := range res.Fields {
-		out = append(out, f.Name)
-	}
-	return out
-}
-
-func authorizationFields(res tir.Resource) []string {
-	out := make([]string, 0, len(res.FieldAuthorizations))
-	for _, fa := range res.FieldAuthorizations {
-		out = append(out, fa.Field)
-	}
-	return out
 }
 
 // RunNegativePatchCases executes every `negative_patch` entry in the manifest

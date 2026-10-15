@@ -23,7 +23,6 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/prespec"
-	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
@@ -336,151 +335,8 @@ func EffectiveFormFields(view View) []string { return prespec.EffectiveFormField
 
 func MaterializeBlocks(view View) []BlockSpec { return prespec.MaterializeBlocks(view) }
 
-// Project validates BIR symbol references and applies the presentation overlay.
-// Invalid references are errors and are never projected into Target IR.
-func Project(frontend *tir.FrontendIR, spec *Spec) []diagnostic.Diagnostic {
-	var diags []diagnostic.Diagnostic
-
-	if spec.App != "" && frontend.App.Name != "" && spec.App != frontend.App.Name {
-		diags = append(diags, diagnostic.Diagnostic{
-			Code:     "PRES-003",
-			Severity: diagnostic.SeverityError,
-			Message:  fmt.Sprintf("presentation spec app %q does not match BIR app %q", spec.App, frontend.App.Name),
-			Location: spec.App,
-			Source:   trace.DocumentElement("presentation.yaml"),
-		})
-	}
-
-	known := map[string]map[string]bool{}
-	pageKinds := map[string]map[string]bool{}
-	for i := range frontend.Pages {
-		p := &frontend.Pages[i]
-		if known[p.Entity] == nil {
-			known[p.Entity] = map[string]bool{}
-			pageKinds[p.Entity] = map[string]bool{}
-		}
-		pageKinds[p.Entity][p.Kind] = true
-		for _, f := range p.Fields {
-			known[p.Entity][f.Name] = true
-		}
-		for _, c := range p.Columns {
-			known[p.Entity][c.Name] = true
-		}
-	}
-	for _, view := range spec.Views {
-		// An api declaration is not a page: there is no page to project onto
-		// and no page surface to validate its fields against. Its fields are
-		// checked against the ENTITY's declared fields by the DP pass
-		// (PRES-PROJ-002), which is the right source — checking them against
-		// the generated page columns here would make a legal API grant an
-		// error merely because no screen happens to show the field.
-		if view.Kind == "api" {
-			continue
-		}
-		fields, ok := known[view.Entity]
-		if !ok || !pageKinds[view.Entity][view.Kind] {
-			diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation view %q references unknown %s view for entity %q", view.ID, view.Kind, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})
-			continue
-		}
-		for _, field := range EffectiveFormFields(view) {
-			if !fields[field] {
-				diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("form view %q references unknown field %q", view.ID, field), Location: view.ID, Source: presentationViewSource(view.ID)})
-			}
-		}
-		for _, col := range view.Columns {
-			if col.Kind == "compose" {
-				for _, part := range col.Parts {
-					if !fields[part] {
-						diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("compose column %q references unknown field %q", col.Name, part), Location: view.ID, Source: presentationViewSource(view.ID)})
-					}
-				}
-			} else if !fields[col.Name] {
-				diags = append(diags, diagnostic.Diagnostic{Code: "PRES-002", Severity: diagnostic.SeverityError, Message: fmt.Sprintf("presentation column %q not found on entity %q", col.Name, view.Entity), Location: view.ID, Source: presentationViewSource(view.ID)})
-			}
-		}
-	}
-	if diagnostic.HasErrors(diags) {
-		return diags
-	}
-
-	for i := range frontend.Pages {
-		page := &frontend.Pages[i]
-		view := findView(spec, page.Entity, page.Kind)
-		if view == nil {
-			continue
-		}
-		if page.Kind == "list" {
-			projectListColumns(page, view)
-		} else if page.Kind == "form" && len(EffectiveFormFields(*view)) != 0 {
-			projectForm(page, view)
-		}
-	}
-	return diags
-}
-
 func presentationViewSource(viewID string) *trace.SourceRef {
 	return &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + viewID}
-}
-
-func projectListColumns(page *tir.Page, view *View) {
-	byName := map[string]int{}
-	for idx, c := range page.Columns {
-		byName[c.Name] = idx
-	}
-	for _, cs := range view.Columns {
-		if cs.Kind == "compose" {
-			page.Columns = append(page.Columns, tir.PageCol{
-				Name:     cs.Name,
-				Label:    cs.Label,
-				Type:     "compose",
-				Format:   cs.Format,
-				Parts:    cs.Parts,
-				Emphasis: cs.Emphasis,
-				CellExpr: cellExpr(cs.Format, cs.Parts),
-				Source: &trace.SourceRef{
-					Element: "Presentation." + view.ID + ".column." + cs.Name +
-						"(" + strings.Join(cs.Parts, ",") + ")",
-				},
-			})
-			continue
-		}
-		if idx, ok := byName[cs.Name]; ok {
-			if cs.Label != "" {
-				page.Columns[idx].Label = cs.Label
-			}
-			if cs.Emphasis != "" {
-				page.Columns[idx].Emphasis = cs.Emphasis
-			}
-		}
-	}
-}
-
-func projectForm(page *tir.Page, view *View) {
-	byName := make(map[string]tir.PageField, len(page.Fields))
-	for _, field := range page.Fields {
-		byName[field.Name] = field
-	}
-	names := EffectiveFormFields(*view)
-	ordered := make([]tir.PageField, 0, len(names))
-	for _, name := range names {
-		ordered = append(ordered, byName[name])
-	}
-	page.Fields = ordered
-
-	blocks := MaterializeBlocks(*view)
-	if len(blocks) == 0 {
-		page.Blocks = nil
-		return
-	}
-	page.Blocks = make([]tir.PageBlock, len(blocks))
-	for i, b := range blocks {
-		page.Blocks[i] = tir.PageBlock{
-			ID:     b.ID,
-			Type:   b.Type,
-			Title:  b.Title,
-			Fields: append([]string(nil), b.Fields...),
-		}
-	}
 }
 
 func findView(spec *Spec, entity, kind string) *View {
