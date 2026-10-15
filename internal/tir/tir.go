@@ -4,8 +4,12 @@
 // It is the sc-mini TIR design re-grounded on the parent project's contracts
 // (S3-0 report §3): where CapIR says what the application can do, tir says
 // how the chosen target will do it — storage columns, endpoints, routes,
-// pages. The old internal/tir stays untouched until the S3d cutover; the two
-// packages coexist behind the --pipeline switch.
+// pages. ⚠️ This paragraph once read "the old internal/tir stays untouched
+// until the S3d cutover; the two packages coexist behind the --pipeline
+// switch" — it no longer holds: the v1 pipeline and its internal/tir were
+// removed in the S3d batch B cutover (commit 5a6c19b), and this package was
+// renamed tir2 → tir in the C1 rename (commit a589e9d). It is now the only
+// tir package.
 //
 // One rule holds across the whole package (task S3a architecture constraints
 // 2 and 6): tir states structural facts — a declared type, a column, a rule —

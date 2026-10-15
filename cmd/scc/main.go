@@ -57,6 +57,15 @@ func main() {
 				}
 				frontend = args[i+1]
 				i++
+			// ⚠️ The usage text above once read "[--pipeline v1|v2]" and the
+			// flag description once ended with "or v1 (full compile + render)".
+			// Both asserted a second, selectable pipeline. Both are false: the
+			// v1 pipeline was removed in the S3d batch B cutover (5a6c19b), and
+			// compile.Run rejects every value but "v2" (internal/compile/
+			// compile.go:84). The claim is recorded here rather than deleted, so
+			// it is not re-invented (PROGRESS.md §5.8). Keeping it out of the
+			// help output matters: a user skimming the Usage line reads the
+			// spelling as authoritative.
 			case "--pipeline":
 				if i+1 >= len(args) {
 					fatal("--pipeline requires a value")
@@ -218,7 +227,7 @@ func usage() {
 
 Usage:
   scc compile [input-dir] [-o output-dir] [-templates templates-dir]
-              [--backend name] [--frontend name] [--pipeline v1|v2]
+              [--backend name] [--frontend name] [--pipeline v2]
   scc validate [input-dir]
   scc normalize [input-dir] [-o output-file]
   scc actions [input-dir]   (Canonical Action Contract view, RFC-0020)
@@ -238,8 +247,8 @@ Flags:
   --pipeline  Compiler pipeline: v2 (default; S3a/S3b batches: CapIR →
               internal/lower → internal/tir, writes the .v2 IR artifacts
               and renders the requested targets via templates/* —
-              laravel backend and vue-tdesign frontend) or v1
-              (full compile + render)
+              laravel backend and vue-tdesign frontend).
+              "v2" is the only accepted value; every other value is rejected.
 
 Examples:
   scc compile examples/crm -o output
