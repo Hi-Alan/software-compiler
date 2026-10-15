@@ -21,20 +21,20 @@ const (
 )
 
 type autoAssignConfig struct {
-	Trigger  string `yaml:"trigger" json:"trigger"` // required: create|update|manual_only
+	Trigger  string `yaml:"trigger" json:"trigger"`                       // required: create|update|manual_only
 	Strategy string `yaml:"strategy,omitempty" json:"strategy,omitempty"` // manual|round_robin|least_loaded
 }
 
 type assignmentConfig struct {
-	Mode                   assignMode          `yaml:"mode" json:"mode"`                  // required
-	Field                  string              `yaml:"field" json:"field"`                // required
-	GroupField             string              `yaml:"group_field,omitempty" json:"group_field,omitempty"`
-	AllowGroup             bool                `yaml:"allow_group,omitempty" json:"allow_group,omitempty"`
-	Multiplicity           string              `yaml:"multiplicity,omitempty" json:"multiplicity,omitempty"` // single|multi
-	Actions                []string            `yaml:"actions,omitempty" json:"actions,omitempty"`
-	ClaimOwnCreated        string              `yaml:"claim_own_created,omitempty" json:"claim_own_created,omitempty"`
-	AutoAssign             *autoAssignConfig   `yaml:"auto_assign,omitempty" json:"auto_assign,omitempty"`
-	RequiresAssignedBefore []string            `yaml:"requires_assigned_before,omitempty" json:"requires_assigned_before,omitempty"`
+	Mode                   assignMode        `yaml:"mode" json:"mode"`   // required
+	Field                  string            `yaml:"field" json:"field"` // required
+	GroupField             string            `yaml:"group_field,omitempty" json:"group_field,omitempty"`
+	AllowGroup             bool              `yaml:"allow_group,omitempty" json:"allow_group,omitempty"`
+	Multiplicity           string            `yaml:"multiplicity,omitempty" json:"multiplicity,omitempty"` // single|multi
+	Actions                []string          `yaml:"actions,omitempty" json:"actions,omitempty"`
+	ClaimOwnCreated        string            `yaml:"claim_own_created,omitempty" json:"claim_own_created,omitempty"`
+	AutoAssign             *autoAssignConfig `yaml:"auto_assign,omitempty" json:"auto_assign,omitempty"`
+	RequiresAssignedBefore []string          `yaml:"requires_assigned_before,omitempty" json:"requires_assigned_before,omitempty"`
 }
 
 func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {

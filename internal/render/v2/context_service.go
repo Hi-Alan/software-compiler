@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file builds the service render views (S5-B, RFC-0019 §5): one
@@ -29,11 +29,11 @@ type ServiceView struct {
 // ServiceContext is the context for service-scoped overlays: one declared
 // service with its contract facts.
 type ServiceContext struct {
-	App tir2.App
+	App tir.App
 	// ServiceView carries the name/class spellings (the slot path templates
 	// read .Class).
 	ServiceView
-	Service tir2.Service
+	Service tir.Service
 	// Params are the execute() parameters in declaration order, spelled
 	// against the target's language vocabulary.
 	Params []ServiceParamView
@@ -60,7 +60,7 @@ type ServiceThrowView struct {
 
 // buildServiceContexts builds one context per declared service, in backend
 // IR order (the CapIR declaration order, which the lowering preserved).
-func buildServiceContexts(r *Renderer, be *tir2.Backend) ([]*ServiceContext, error) {
+func buildServiceContexts(r *Renderer, be *tir.Backend) ([]*ServiceContext, error) {
 	var out []*ServiceContext
 	for i := range be.Services {
 		svc := &be.Services[i]
@@ -73,7 +73,7 @@ func buildServiceContexts(r *Renderer, be *tir2.Backend) ([]*ServiceContext, err
 	return out, nil
 }
 
-func buildServiceContext(r *Renderer, be *tir2.Backend, svc *tir2.Service) (*ServiceContext, error) {
+func buildServiceContext(r *Renderer, be *tir.Backend, svc *tir.Service) (*ServiceContext, error) {
 	class := pascalIdentifier(svc.Name)
 	ctx := &ServiceContext{
 		App: be.App,

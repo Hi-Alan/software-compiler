@@ -26,19 +26,19 @@ type fieldSecurityConfig struct {
 type fieldSecurityItem struct {
 	Field string `yaml:"field" json:"field"`
 
-	ReadableBy   []string                `yaml:"readable_by" json:"readable_by"`
-	WritableBy   []string                `yaml:"writable_by,omitempty" json:"writable_by,omitempty"`
-	Floor        []string                `yaml:"floor,omitempty" json:"floor,omitempty"`
-	Ceiling      []string                `yaml:"ceiling,omitempty" json:"ceiling,omitempty"`
-	Admin        string                  `yaml:"admin,omitempty" json:"admin,omitempty"` // overlay|off
+	ReadableBy []string `yaml:"readable_by" json:"readable_by"`
+	WritableBy []string `yaml:"writable_by,omitempty" json:"writable_by,omitempty"`
+	Floor      []string `yaml:"floor,omitempty" json:"floor,omitempty"`
+	Ceiling    []string `yaml:"ceiling,omitempty" json:"ceiling,omitempty"`
+	Admin      string   `yaml:"admin,omitempty" json:"admin,omitempty"` // overlay|off
 
-	Mask            *capir.MaskConfig    `yaml:"mask,omitempty" json:"mask,omitempty"`          // P0: degraded presentation
-	Exportable      string               `yaml:"exportable,omitempty" json:"exportable,omitempty"`       // P0: "inherit_readable" | "false" | role[] serialized
-	Searchable      *capir.SearchableConfig `yaml:"searchable,omitempty" json:"searchable,omitempty"`  // P1: search/filter permission controls
-	Storage         *capir.StorageConfig `yaml:"storage,omitempty" json:"storage,omitempty"`   // P1: encrypt_at_rest, key_ref, classification
-	When            []capir.WhenOverride `yaml:"when,omitempty" json:"when,omitempty"`         // P3: state-driven visibility overrides
+	Mask       *capir.MaskConfig       `yaml:"mask,omitempty" json:"mask,omitempty"`             // P0: degraded presentation
+	Exportable string                  `yaml:"exportable,omitempty" json:"exportable,omitempty"` // P0: "inherit_readable" | "false" | role[] serialized
+	Searchable *capir.SearchableConfig `yaml:"searchable,omitempty" json:"searchable,omitempty"` // P1: search/filter permission controls
+	Storage    *capir.StorageConfig    `yaml:"storage,omitempty" json:"storage,omitempty"`       // P1: encrypt_at_rest, key_ref, classification
+	When       []capir.WhenOverride    `yaml:"when,omitempty" json:"when,omitempty"`             // P3: state-driven visibility overrides
 
-	Profile       string `yaml:"profile,omitempty" json:"profile,omitempty"`      // P2: profile name reference
+	Profile string `yaml:"profile,omitempty" json:"profile,omitempty"` // P2: profile name reference
 }
 
 func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -81,29 +81,29 @@ func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 			readableRoles := append([]string(nil), item.ReadableBy...)
 			sort.Strings(readableRoles)
 			grants = append(grants, capir.FieldGrant{
-				Field:      item.Field,
-				ReadableBy: readableRoles,
-				WritableBy: normalizeRoleSlice(item.WritableBy),
-				Mask:       item.Mask,
-				Exportable: resolveExportable(item.Exportable, readableRoles),
-				Searchable: item.Searchable,
-				Storage:    item.Storage,
+				Field:         item.Field,
+				ReadableBy:    readableRoles,
+				WritableBy:    normalizeRoleSlice(item.WritableBy),
+				Mask:          item.Mask,
+				Exportable:    resolveExportable(item.Exportable, readableRoles),
+				Searchable:    item.Searchable,
+				Storage:       item.Storage,
 				WhenOverrides: item.When,
-				ProfileName: profileName,
+				ProfileName:   profileName,
 			})
 		} else {
 			// writable_by only (no readable_by) — still valid but writable implies reader.
 			writableRoles := append([]string(nil), item.WritableBy...)
 			sort.Strings(writableRoles)
 			grants = append(grants, capir.FieldGrant{
-				Field:      item.Field,
-				WritableBy: writableRoles,
-				Mask:       item.Mask,
-				Exportable: resolveExportable(item.Exportable, nil),
-				Searchable: item.Searchable,
-				Storage:    item.Storage,
+				Field:         item.Field,
+				WritableBy:    writableRoles,
+				Mask:          item.Mask,
+				Exportable:    resolveExportable(item.Exportable, nil),
+				Searchable:    item.Searchable,
+				Storage:       item.Storage,
 				WhenOverrides: item.When,
-				ProfileName: profileName,
+				ProfileName:   profileName,
 			})
 		}
 

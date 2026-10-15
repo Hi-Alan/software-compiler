@@ -5,7 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // zeroConsumptionHost builds the minimal lowering context lowerEntity needs:
@@ -26,7 +26,7 @@ func zeroConsumptionHost() (*lowering, *capir.EntityCapabilities, *capir.EntityI
 	return l, ec, in
 }
 
-func lowerZeroConsumption(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput) tir2.Entity {
+func lowerZeroConsumption(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput) tir.Entity {
 	t.Helper()
 	auth := &entityAuthz{Cropped: map[string]bool{}}
 	out, err := l.lowerEntity(ec, in, auth)

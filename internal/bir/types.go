@@ -37,8 +37,8 @@ type Document struct {
 	// kind: precondition + on:, RFC-0020 §6). Structural validation lives in
 	// actions.go; the derived-contract cross-checks (CAP-006/007) run at the
 	// pass layer where the expanded vocabulary exists.
-	Actions   []ActionDecl `yaml:"actions,omitempty"`
-	Entities  []Entity     `yaml:"entities"`
+	Actions  []ActionDecl `yaml:"actions,omitempty"`
+	Entities []Entity     `yaml:"entities"`
 }
 
 // Capability is one application-level capability-registry entry (RFC-0019
@@ -207,9 +207,9 @@ type ActionDecl struct {
 // CAP-019 shape violation; variant shape and reference resolution are
 // judged in actions.go.
 type ActionEffect struct {
-	Service    string             `yaml:"service,omitempty"`
-	Mode       string             `yaml:"mode,omitempty"` // "" = sync
-	Accumulate *ActionAccumulate  `yaml:"accumulate,omitempty"`
+	Service    string            `yaml:"service,omitempty"`
+	Mode       string            `yaml:"mode,omitempty"` // "" = sync
+	Accumulate *ActionAccumulate `yaml:"accumulate,omitempty"`
 }
 
 // ActionAccumulate is the accumulate variant of an effect (RFC-0021 §3):
@@ -259,12 +259,12 @@ type ActionBinding struct {
 // the constraint to the named actions; it is legal on precondition and
 // validation kinds only (PAT-VAL-021 otherwise).
 type Constraint struct {
-	Name       string              `yaml:"name,omitempty"` // consumed by the S5b-B contract view
-	Kind       string              `yaml:"kind"`           // validation | invariant | precondition
-	Target     string              `yaml:"target,omitempty"`
-	Expression string              `yaml:"expression,omitempty"`
-	Message    string              `yaml:"message"`
-	On         []string            `yaml:"on,omitempty"`
+	Name       string               `yaml:"name,omitempty"` // consumed by the S5b-B contract view
+	Kind       string               `yaml:"kind"`           // validation | invariant | precondition
+	Target     string               `yaml:"target,omitempty"`
+	Expression string               `yaml:"expression,omitempty"`
+	Message    string               `yaml:"message"`
+	On         []string             `yaml:"on,omitempty"`
 	Require    *ConstraintPredicate `yaml:"require,omitempty"`
 }
 

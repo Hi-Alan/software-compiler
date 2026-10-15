@@ -47,8 +47,8 @@ const (
 // The Go-target half is split in two because gin's render of this sample
 // cannot succeed today, for a reason that predates and is independent of this
 // batch: templates/gin.v2/overlays/handler.go.jet:259 ranges
-// `.Endpoint.Guards` and reads `.Name`, while tir2.Guard declares no Name
-// field (internal/tir2/endpoint.go carries Kind / Actions / StateField /
+// `.Endpoint.Guards` and reads `.Name`, while tir.Guard declares no Name
+// field (internal/tir/endpoint.go carries Kind / Actions / StateField /
 // States / Field). Reproduced on the parent commit, so it is not this batch's
 // to fix — handler.go.jet is outside the authorized surface ("only the
 // target.v2.yaml vocabulary, and the template changes the new vocabulary
@@ -117,7 +117,7 @@ func runActionGateVocabChecks(templatesDir, root string, recordPass func(string)
 // ginRenderBlocker is the pre-existing template defect that keeps the Go
 // target's artifact unrenderable for this sample. Matched narrowly so a real
 // regression of this batch's own claim is never mistaken for it.
-const ginRenderBlocker = "tir2.Guard"
+const ginRenderBlocker = "tir.Guard"
 
 // checkGateGoTargetDeclaresNoForeignClass: the Go target declares no
 // namespaced model class, and its own template surface names none either.

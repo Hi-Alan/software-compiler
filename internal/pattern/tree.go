@@ -27,12 +27,12 @@ type treeConfig struct {
 }
 
 const (
-	treeDefaultParent       = "parent"
-	rootModeForest          = "forest"
-	rootModeSingleRoot      = "single_root"
-onDeleteRestrict  = "restrict"
-	onDeleteCascade   = "cascade"
-	onDeleteReparent  = "reparent"
+	treeDefaultParent  = "parent"
+	rootModeForest     = "forest"
+	rootModeSingleRoot = "single_root"
+	onDeleteRestrict   = "restrict"
+	onDeleteCascade    = "cascade"
+	onDeleteReparent   = "reparent"
 )
 
 func (TreePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -57,7 +57,7 @@ func (TreePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	}
 
 	// --- on_delete_children REQUIRED & VALIDATION ---
-onDelete := cfg.OnDeleteChildren
+	onDelete := cfg.OnDeleteChildren
 	if onDelete == "" {
 		return capir.EntityCapabilities{}, patternDiagnostic("tree", e, "PAT-002",
 			"tree requires on_delete_children (restrict|cascade|reparent)")
@@ -143,15 +143,15 @@ onDelete := cfg.OnDeleteChildren
 	}
 
 	return capir.EntityCapabilities{
-		Entity:             e,
-		Patterns:           []string{"tree"},
-		HasTree:            true,
-		RootMode:           rootMode,
-		OnDeleteChildren:   onDelete,
-		MaxDepth:           cfg.MaxDepth, // nil = unbounded
-		QueryIntents:       qi,
-		ValidationKinds:    vk,
-		Relations:          relations,
+		Entity:           e,
+		Patterns:         []string{"tree"},
+		HasTree:          true,
+		RootMode:         rootMode,
+		OnDeleteChildren: onDelete,
+		MaxDepth:         cfg.MaxDepth, // nil = unbounded
+		QueryIntents:     qi,
+		ValidationKinds:  vk,
+		Relations:        relations,
 	}, nil
 }
 

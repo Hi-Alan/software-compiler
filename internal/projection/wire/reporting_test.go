@@ -5,38 +5,38 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // reportingFixture extends the wire package's shape with a backend reporting
 // face on Ticket: two ranges, three metrics (one with a unit), one closed-set
 // breakdown and one bucket breakdown.
-func reportingFixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) {
+func reportingFixture() (*projection.Projection, *tir.Backend, *tir.Frontend) {
 	dp, backend, frontend := fixture()
-	backend.Reporting = []tir2.EntityReporting{{
+	backend.Reporting = []tir.EntityReporting{{
 		Entity: "Ticket",
 		Table:  "tickets",
-		Stats:  tir2.StatsEndpoint{Method: "GET", Path: "tickets/stats"},
-		Ranges: []tir2.Range{
+		Stats:  tir.StatsEndpoint{Method: "GET", Path: "tickets/stats"},
+		Ranges: []tir.Range{
 			{Name: "this_month", Label: "本月", Period: "month"},
 			{Name: "recent7", Label: "近7天", Kind: "rolling", WindowDays: 7},
 		},
-		Metrics: []tir2.Metric{
+		Metrics: []tir.Metric{
 			{Name: "ticket_count", Label: "工单数", Agg: "count", DateColumn: "created_at"},
 			{Name: "open_count", Label: "待处理", Agg: "count", DateColumn: "created_at",
-				Filter: []tir2.MetricFilter{{Column: "state", Type: "enum", Op: "equals", Values: []string{"open"}}}},
+				Filter: []tir.MetricFilter{{Column: "state", Type: "enum", Op: "equals", Values: []string{"open"}}}},
 			{Name: "sum_amount", Label: "金额", Agg: "sum", Column: "amount", DateColumn: "created_at", Unit: "usd"},
 		},
-		Breakdowns: []tir2.Breakdown{
+		Breakdowns: []tir.Breakdown{
 			{
 				Name: "by_category", Label: "按类别", Path: "tickets/breakdowns/by_category",
-				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "by_category", GroupLabel: "类别",
 				GroupColumn: "category_id", GroupType: "reference", RuntimeSet: true,
 			},
 			{
 				Name: "by_state", Label: "按状态", Path: "tickets/breakdowns/by_state",
-				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "by_state", GroupLabel: "状态",
 				GroupColumn: "state", GroupType: "enum",
 				Keys: []string{"open", "closed"},

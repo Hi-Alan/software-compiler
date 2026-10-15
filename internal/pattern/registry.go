@@ -110,13 +110,13 @@ func DefaultRegistry() *Registry {
 	r.Register(DocumentFlowPattern{})
 	// CRUD-Behaviors, Notification, OrgScope, Tree: registered 2026-08-26 during
 	// cross-check (P1/N1-N4). Previously implemented but unregistered → BIR PAT-001.
-	r.Register(TreePattern{})          // P2: full hierarchy projection; test coverage 10/10.
-	r.Register(AttachmentPattern{})    // file/attachment management — upload, download, preview.
-	r.Register(ValidationPattern{})    // data-validation on CRUD entities.
-	r.Register(WebhookPattern{})       // webhook dispatch for any entity.
-	r.Register(ReportingPattern{})     // reporting/analytics: metrics/dimensions/filters.
-	r.Register(SearchPattern{})        // search: tiered filter, saved_views, cursor/offset pagination (2026-08-27).
-	r.Register(AssignmentPattern{})    // P0: assign/reassign work to users/groups (2026-08-31 fix)
+	r.Register(TreePattern{})       // P2: full hierarchy projection; test coverage 10/10.
+	r.Register(AttachmentPattern{}) // file/attachment management — upload, download, preview.
+	r.Register(ValidationPattern{}) // data-validation on CRUD entities.
+	r.Register(WebhookPattern{})    // webhook dispatch for any entity.
+	r.Register(ReportingPattern{})  // reporting/analytics: metrics/dimensions/filters.
+	r.Register(SearchPattern{})     // search: tiered filter, saved_views, cursor/offset pagination (2026-08-27).
+	r.Register(AssignmentPattern{}) // P0: assign/reassign work to users/groups (2026-08-31 fix)
 	return r
 }
 
@@ -220,6 +220,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 	applyFreezeConjoin(&merger.out)
 	return &merger.out, nil
 }
+
 // HostEntityFrom converts a host entity snapshot for Pattern expansion.
 func HostEntityFrom(name, label string, fields []HostField, listCols, formFields []string) HostEntity {
 	return HostEntity{

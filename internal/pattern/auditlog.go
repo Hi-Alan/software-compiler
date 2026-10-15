@@ -77,8 +77,8 @@ func (AuditLogPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 	}
 
 	return capir.EntityCapabilities{
-		Entity:     e,
-		Patterns:   []string{"audit-log"},
+		Entity:   e,
+		Patterns: []string{"audit-log"},
 		AuditLog: &capir.AuditLogCapabilities{
 			Events:              cfg.Events,
 			FieldLevel:          boolOrPointer(cfg.FieldLevel),
@@ -91,17 +91,24 @@ func (AuditLogPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 }
 
 func boolOrPointer(p *bool) bool {
-	if p == nil { return false }
+	if p == nil {
+		return false
+	}
 	return *p
 }
 
 func retentionDays(ret map[string]any) int64 {
-	if ret == nil || len(ret) == 0 { return 0 }
+	if ret == nil || len(ret) == 0 {
+		return 0
+	}
 	if d, ok := ret["days"]; ok {
 		switch v := d.(type) {
-		case int:    return int64(v)
-		case int64:  return v
-		case float64: return int64(v)
+		case int:
+			return int64(v)
+		case int64:
+			return v
+		case float64:
+			return int64(v)
 		}
 	}
 	return 0

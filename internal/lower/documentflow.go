@@ -7,10 +7,10 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
-func (l *lowering) lowerDocumentFlows(be *tir2.Backend, fe *tir2.Frontend) error {
+func (l *lowering) lowerDocumentFlows(be *tir.Backend, fe *tir.Frontend) error {
 	for i := range l.cap.Entities {
 		target := &l.cap.Entities[i]
 		df := target.DocumentFlow
@@ -26,7 +26,7 @@ func (l *lowering) lowerDocumentFlows(be *tir2.Backend, fe *tir2.Frontend) error
 		if trace == nil || trace.Reference == nil || trace.Reference.Target != source.Entity {
 			return fmt.Errorf("lower: document-flow %s trace field %q must reference %s", target.Entity, df.TraceRefField, source.Entity)
 		}
-		d := tir2.DeriveAction{TargetPermissions: permissionPolicy(target.Permissions), Action: df.DeriveAction, TargetEntity: target.Entity, TargetTable: naming.TableName(target.Entity), TargetParameter: naming.ToSnake(target.Entity), TraceField: trace.Name, TraceColumn: columnFor(trace), AllowRederive: df.AllowRederive, RequireTargetCreate: target.Permissions != nil}
+		d := tir.DeriveAction{TargetPermissions: permissionPolicy(target.Permissions), Action: df.DeriveAction, TargetEntity: target.Entity, TargetTable: naming.TableName(target.Entity), TargetParameter: naming.ToSnake(target.Entity), TraceField: trace.Name, TraceColumn: columnFor(trace), AllowRederive: df.AllowRederive, RequireTargetCreate: target.Permissions != nil}
 		if d.Action == "" {
 			return fmt.Errorf("lower: document-flow %s has empty action", target.Entity)
 		}
@@ -143,20 +143,20 @@ func parentReference(in *capir.EntityInput, parent string) (*capir.InputField, e
 	return found, nil
 }
 
-func (l *lowering) lineCopy(source, target *capir.EntityInput, sr, tr *capir.InputRelation) (tir2.LineCopy, error) {
+func (l *lowering) lineCopy(source, target *capir.EntityInput, sr, tr *capir.InputRelation) (tir.LineCopy, error) {
 	si, ti := l.byName[sr.Target], l.byName[tr.Target]
 	if si == nil || ti == nil {
-		return tir2.LineCopy{}, fmt.Errorf("lower: document-flow line contract missing")
+		return tir.LineCopy{}, fmt.Errorf("lower: document-flow line contract missing")
 	}
 	sp, err := parentReference(si, source.Entity)
 	if err != nil {
-		return tir2.LineCopy{}, err
+		return tir.LineCopy{}, err
 	}
 	tp, err := parentReference(ti, target.Entity)
 	if err != nil {
-		return tir2.LineCopy{}, err
+		return tir.LineCopy{}, err
 	}
-	out := tir2.LineCopy{Relation: sr.Name, SourceEntity: si.Entity, TargetEntity: ti.Entity, SourceTable: naming.TableName(si.Entity), TargetTable: naming.TableName(ti.Entity), SourceParentColumn: columnFor(sp), TargetParentColumn: columnFor(tp)}
+	out := tir.LineCopy{Relation: sr.Name, SourceEntity: si.Entity, TargetEntity: ti.Entity, SourceTable: naming.TableName(si.Entity), TargetTable: naming.TableName(ti.Entity), SourceParentColumn: columnFor(sp), TargetParentColumn: columnFor(tp)}
 	var mappings []capir.DeriveFieldMapping
 	for _, m := range l.cap.InputContract.DeriveMappings {
 		if m.SourceEntity == si.Entity && m.TargetEntity == ti.Entity {
@@ -185,7 +185,7 @@ func (l *lowering) lineCopy(source, target *capir.EntityInput, sr, tr *capir.Inp
 	return out, nil
 }
 
-func fieldCopies(sf, tf *capir.InputField) ([]tir2.FieldCopy, error) {
+func fieldCopies(sf, tf *capir.InputField) ([]tir.FieldCopy, error) {
 	if sf.Type != tf.Type {
 		return nil, fmt.Errorf("lower: document-flow copy types differ for %s -> %s", sf.Name, tf.Name)
 	}
@@ -199,12 +199,12 @@ func fieldCopies(sf, tf *capir.InputField) ([]tir2.FieldCopy, error) {
 	if len(sk) != len(tk) {
 		return nil, fmt.Errorf("lower: document-flow copy shape differs for %s -> %s", sf.Name, tf.Name)
 	}
-	out := make([]tir2.FieldCopy, 0, len(sk))
+	out := make([]tir.FieldCopy, 0, len(sk))
 	for i := range sk {
 		if tk[i].ConstValue != "" {
 			continue
 		} // target model owns its declared satellite constant
-		out = append(out, tir2.FieldCopy{SourceField: sf.Name, TargetField: tf.Name, SourceColumn: sk[i].Column, TargetColumn: tk[i].Column})
+		out = append(out, tir.FieldCopy{SourceField: sf.Name, TargetField: tf.Name, SourceColumn: sk[i].Column, TargetColumn: tk[i].Column})
 	}
 	return out, nil
 }

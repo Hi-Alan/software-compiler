@@ -22,7 +22,7 @@ func v2ExampleSample(name string) v2GoldenSample {
 	return v2GoldenSample{name: name, inputDir: filepath.Join("..", "..", "examples", name)}
 }
 
-// TestV2IRGolden locks the v2 Target IR (internal/tir2, produced by
+// TestV2IRGolden locks the v2 Target IR (internal/tir, produced by
 // internal/lower) for the acceptance samples of the delivered batches:
 // crm, lookup-demo and led-erp (S3a-1, S3-0 report §7.4.3 S3a-1 row), plus
 // quote-to-cash and procurement (S3a-2, the relations/lifecycle row), plus
@@ -83,7 +83,7 @@ func TestV2IRGolden(t *testing.T) {
 			// Determinism: a second full v2 run must serialize identically.
 			second := runV2ForGolden(t, inputDir)
 
-			for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"} {
+			for _, artifact := range []string{"backend.ir.yaml", "frontend.ir.yaml", "data.projection.yaml"} {
 				if first[artifact] != second[artifact] {
 					t.Fatalf("v2 lowering is not deterministic for %s: %s differs between runs", name, artifact)
 				}
@@ -121,49 +121,49 @@ func TestV2IRGolden(t *testing.T) {
 			// S3c (the DP derives before Lower and the lowering joins it);
 			// dp:l1 and dp:l4 remain pending.
 			//
-		// The ps: list is per-capability, not one umbrella entry, because
-		// the capabilities need different fixes and a single `ps:` entry
-		// would let a batch close one and leave the rest silently
-		// unwired. Measured against a PS-bearing input
-		// (conformance/extensions/presentation.x6/input), each name below
-		// is a PS semantic the v2 frontend IR demonstrably does not carry.
-		// R50 slice A removed ps:label and ps:form-order from this list:
-		// presentation.ProjectV2 (compile.runV2) now overwrites a list
-		// column's Label and reorders a form page's Fields, so those two
-		// facts reach the IR and are no longer pending. R50 slice B then
-		// removed ps:emphasis: ProjectV2 also overwrites a plain list
-		// column's Emphasis, so that fact reaches the IR too. R50 slice C
-		// removed ps:blocks: tir2.Page now carries Blocks (tir2.PageBlock)
-		// and ProjectV2 writes it from the view's MaterializeBlocks. R53
-		// slice D removed ps:compose: tir2.PageCol now carries
-		// Format/Parts/CellExpr and ProjectV2 appends a compose column with
-		// cellExpr(cs.Format, cs.Parts), so a PS composed column reaches the
-		// IR with its format/parts/emphasis/cell_expr.
-		for _, pending := range []string{
-			"dp:l1", "dp:l4",
-			"ps:interaction", "ps:overlay",
-		} {
-			if !strings.Contains(first["frontend.ir.v2.yaml"], "- "+pending) {
-				t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
+			// The ps: list is per-capability, not one umbrella entry, because
+			// the capabilities need different fixes and a single `ps:` entry
+			// would let a batch close one and leave the rest silently
+			// unwired. Measured against a PS-bearing input
+			// (conformance/extensions/presentation.x6/input), each name below
+			// is a PS semantic the v2 frontend IR demonstrably does not carry.
+			// R50 slice A removed ps:label and ps:form-order from this list:
+			// presentation.ProjectV2 (compile.runV2) now overwrites a list
+			// column's Label and reorders a form page's Fields, so those two
+			// facts reach the IR and are no longer pending. R50 slice B then
+			// removed ps:emphasis: ProjectV2 also overwrites a plain list
+			// column's Emphasis, so that fact reaches the IR too. R50 slice C
+			// removed ps:blocks: tir.Page now carries Blocks (tir.PageBlock)
+			// and ProjectV2 writes it from the view's MaterializeBlocks. R53
+			// slice D removed ps:compose: tir.PageCol now carries
+			// Format/Parts/CellExpr and ProjectV2 appends a compose column with
+			// cellExpr(cs.Format, cs.Parts), so a PS composed column reaches the
+			// IR with its format/parts/emphasis/cell_expr.
+			for _, pending := range []string{
+				"dp:l1", "dp:l4",
+				"ps:interaction", "ps:overlay",
+			} {
+				if !strings.Contains(first["frontend.ir.yaml"], "- "+pending) {
+					t.Fatalf("frontend v2 IR for %s must declare pending %q explicitly", name, pending)
+				}
 			}
-		}
-		// The PS gaps are frontend-side: the backend IR must not claim
-		// them, because nothing in the backend lowering consumes a
-		// Presentation Spec and an entry there would be a false pending
-		// (a capability registered against the half that never had it).
-		// This list keeps all seven (including the five wired by R50
-		// slices A/B/C and R53 slice D): ps:label / ps:form-order /
-		// ps:emphasis / ps:blocks / ps:compose are still frontend-side
-		// facts, so the backend must still never carry them. Dropping them
-		// here would only narrow what this negative assertion covers.
-		for _, pending := range []string{
-			"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
-			"ps:interaction", "ps:label", "ps:overlay",
-		} {
-			if strings.Contains(first["backend.ir.v2.yaml"], "- "+pending) {
-				t.Fatalf("backend v2 IR for %s must not declare the frontend-side pending %q", name, pending)
+			// The PS gaps are frontend-side: the backend IR must not claim
+			// them, because nothing in the backend lowering consumes a
+			// Presentation Spec and an entry there would be a false pending
+			// (a capability registered against the half that never had it).
+			// This list keeps all seven (including the five wired by R50
+			// slices A/B/C and R53 slice D): ps:label / ps:form-order /
+			// ps:emphasis / ps:blocks / ps:compose are still frontend-side
+			// facts, so the backend must still never carry them. Dropping them
+			// here would only narrow what this negative assertion covers.
+			for _, pending := range []string{
+				"ps:blocks", "ps:compose", "ps:emphasis", "ps:form-order",
+				"ps:interaction", "ps:label", "ps:overlay",
+			} {
+				if strings.Contains(first["backend.ir.yaml"], "- "+pending) {
+					t.Fatalf("backend v2 IR for %s must not declare the frontend-side pending %q", name, pending)
+				}
 			}
-		}
 		})
 	}
 }
@@ -182,7 +182,7 @@ func runV2ForGolden(t *testing.T, inputDir string) map[string]string {
 		t.Fatalf("v2 compile %s: %v", inputDir, err)
 	}
 	out := make(map[string]string, 3)
-	for _, artifact := range []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"} {
+	for _, artifact := range []string{"backend.ir.yaml", "frontend.ir.yaml", "data.projection.yaml"} {
 		body, err := os.ReadFile(filepath.Join(outputDir, "ir", artifact))
 		if err != nil {
 			t.Fatalf("read %s: %v", artifact, err)

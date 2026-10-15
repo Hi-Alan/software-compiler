@@ -6,7 +6,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // Export lowering (S5-B, RFC-0019 §6): the import-export pattern's read-only
@@ -21,7 +21,7 @@ import (
 //
 // lowerExport returns nil when the entity declares no export projection.
 
-func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz, dp *projection.EntityProjection, listPath string) (*tir2.ExportEndpoint, error) {
+func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz, dp *projection.EntityProjection, listPath string) (*tir.ExportEndpoint, error) {
 	ie := ec.ImportExport
 	if ie == nil || ie.Export == nil {
 		return nil, nil
@@ -56,7 +56,7 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 	for _, fa := range authz.RuntimeFields {
 		readableBy[fa.Field] = fa.ReadableBy
 	}
-	var cols []tir2.ExportColumn
+	var cols []tir.ExportColumn
 	for _, name := range requested {
 		if !l1[name] {
 			continue
@@ -66,7 +66,7 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 			return nil, lowerExportDiag("CAP-015", ec.Entity,
 				fmt.Sprintf("export column %q does not resolve to a host field", name))
 		}
-		cols = append(cols, tir2.ExportColumn{
+		cols = append(cols, tir.ExportColumn{
 			Field:      name,
 			Column:     columnFor(f),
 			Type:       f.Type,
@@ -89,7 +89,7 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 		}
 	}
 
-	out := &tir2.ExportEndpoint{
+	out := &tir.ExportEndpoint{
 		Path:    listPath + "/export",
 		Format:  d.Format,
 		Columns: cols,
@@ -116,7 +116,7 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 			return nil, lowerExportDiag("CAP-019", ec.Entity,
 				fmt.Sprintf("export scope.range.field %q does not resolve to a host field", r.Field))
 		}
-		key := &tir2.ExportRangeKey{
+		key := &tir.ExportRangeKey{
 			Column:   column,
 			Required: r.Required,
 		}
@@ -140,7 +140,7 @@ func (l *lowering) lowerExport(ec *capir.EntityCapabilities, in *capir.EntityInp
 					fmt.Sprintf("export range %q: %v", r.From, err))
 			}
 			key.Default = found.Name
-			key.Ranges = append(key.Ranges, tir2.Range{Name: found.Name, Kind: found.Kind, Period: found.Period, WindowDays: found.WindowDays, From: from, To: to})
+			key.Ranges = append(key.Ranges, tir.Range{Name: found.Name, Kind: found.Kind, Period: found.Period, WindowDays: found.WindowDays, From: from, To: to})
 		}
 		out.Range = key
 	}

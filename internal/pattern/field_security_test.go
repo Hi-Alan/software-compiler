@@ -56,7 +56,7 @@ func TestWritableByProjection(t *testing.T) {
 		Params: map[string]any{
 			"fields": []any{
 				map[string]any{
-					"field":      "cost_price",
+					"field":       "cost_price",
 					"readable_by": []any{"finance", "general_manager"},
 					"writable_by": []any{"admin", "finance"},
 				},

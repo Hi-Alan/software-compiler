@@ -177,11 +177,11 @@ func Run(opts Options) (*Report, error) {
 	// would move the conformance count, which downstream reads as a
 	// regression. It is attributed to the backend check because the DP's wire
 	// section is cross-checked against the backend route face.
-	if err := sample.compare("backend.ir.v2.yaml", "data.projection.yaml"); err != nil {
+	if err := sample.compare("backend.ir.yaml", "data.projection.yaml"); err != nil {
 		return report, confError("positive.backend_projection", err)
 	}
 	recordPass("positive.backend_projection")
-	if err := sample.compare("frontend.ir.v2.yaml"); err != nil {
+	if err := sample.compare("frontend.ir.yaml"); err != nil {
 		return report, confError("positive.frontend_projection", err)
 	}
 	recordPass("positive.frontend_projection")
@@ -319,11 +319,11 @@ func runLevel2(opts Options, recordPass func(string)) error {
 	if err != nil {
 		return confError("level2.projection", err)
 	}
-	if err := level2Sample.compare("backend.ir.v2.yaml", "data.projection.yaml"); err != nil {
+	if err := level2Sample.compare("backend.ir.yaml", "data.projection.yaml"); err != nil {
 		return confError("level2.backend_projection", err)
 	}
 	recordPass("level2.backend_projection")
-	if err := level2Sample.compare("frontend.ir.v2.yaml"); err != nil {
+	if err := level2Sample.compare("frontend.ir.yaml"); err != nil {
 		return confError("level2.frontend_projection", err)
 	}
 	recordPass("level2.frontend_projection")
@@ -493,7 +493,7 @@ func runUnitConversionGolden(opts Options, recordPass func(string)) error {
 	// The scale column is what the byte golden pins here: the input carries
 	// 0-, 2- and 3-digit currencies plus two integer units, so a lowering
 	// that ignored the unit/currency table would produce different bytes in
-	// backend.ir.v2.yaml (tir2.Field.Numeric / .StorageType) and fail. The
+	// backend.ir.yaml (tir.Field.Numeric / .StorageType) and fail. The
 	// structural restatement of that fact lives in
 	// v2_conformance_golden_test.go's TestV2UnitConversionSample.
 	unitSample, err := runV2Sample(inputDir, v2GoldenDir(opts, v2GoldenUnitConversion))
@@ -557,9 +557,9 @@ func runLifecycleGolden(opts Options, recordPass func(string)) error {
 	// v2 gate for `level2.lifecycle`. Replaces the v1 `compile.LowerOnly`
 	// call; the check ID is unchanged.
 	//
-	// The byte golden covers the full chain (backend.ir.v2.yaml carries
-	// tir2.Transition under Backend.Transitions plus the terminal_state_deny
-	// guard on the endpoint; frontend.ir.v2.yaml carries Page.Lifecycle). The
+	// The byte golden covers the full chain (backend.ir.yaml carries
+	// tir.Transition under Backend.Transitions plus the terminal_state_deny
+	// guard on the endpoint; frontend.ir.yaml carries Page.Lifecycle). The
 	// structural restatement of the three isolating shapes — multiple terminal
 	// states, two actions on one (from, to) pair, one action from several
 	// sources — is in v2_conformance_golden_test.go's TestV2LifecycleSample,
@@ -730,7 +730,7 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	if err != nil {
 		return confError("x6.backend_projection", err)
 	}
-	if err := backendSample.compare("backend.ir.v2.yaml"); err != nil {
+	if err := backendSample.compare("backend.ir.yaml"); err != nil {
 		return confError("x6.backend_projection", err)
 	}
 	recordPass("x6.backend_projection")
@@ -741,8 +741,8 @@ func runPresentationX6(opts Options, recordPass func(string)) error {
 	// PS-declared form order, form blocks); only v1's per-element `source:`
 	// provenance axis is dropped (zero semantic-loss, measured in
 	// reports/R58-a-gap014-gap011.md §4). Historical note: this assertion was
-	// on v1 only because tir2 lacked carriers pre-R53; R50/R53 closed that.
-	if err := backendSample.compare("frontend.ir.v2.yaml"); err != nil {
+	// on v1 only because tir lacked carriers pre-R53; R50/R53 closed that.
+	if err := backendSample.compare("frontend.ir.yaml"); err != nil {
 		return confError("x6.frontend_projection", err)
 	}
 	recordPass("x6.frontend_projection")
@@ -1169,7 +1169,7 @@ func compareDiagnosticsFile(path string, got []diagnostic.Diagnostic) error {
 // DP L4). All three are byte-compared — dropping one would make the golden a
 // weaker statement than the v1 points these replaced, which compared their IR
 // pair with no structural narrowing.
-var v2Artifacts = []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"}
+var v2Artifacts = []string{"backend.ir.yaml", "frontend.ir.yaml", "data.projection.yaml"}
 
 // Checked-in v2 golden directory names, one per conformance sample.
 //

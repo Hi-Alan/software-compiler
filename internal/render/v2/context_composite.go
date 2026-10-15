@@ -2,12 +2,12 @@ package v2
 
 import (
 	"fmt"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // storageKind resolves a semantic storage type explicitly carried by lowering.
 // The target vocabulary spells it; no driver branches on target names.
-func storageKind(f tir2.Field) string {
+func storageKind(f tir.Field) string {
 	if f.StorageType != "" {
 		return f.StorageType
 	}

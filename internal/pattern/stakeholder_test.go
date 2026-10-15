@@ -67,8 +67,8 @@ func TestStakeholderValidateInvalidSubjectTypes(t *testing.T) {
 	ctx := pattern.ExpandContext{
 		Entity: pattern.HostEntityFrom("Project", "项目", nil, nil, nil),
 		Params: map[string]any{
-			"roles":          []map[string]any{{"code": "lead"}},
-			"subject_types":  []any{"user", "system"},
+			"roles":         []map[string]any{{"code": "lead"}},
+			"subject_types": []any{"user", "system"},
 		},
 	}
 	_, err := pattern.StakeholderPattern{}.Expand(ctx)

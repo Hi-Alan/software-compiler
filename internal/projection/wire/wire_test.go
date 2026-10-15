@@ -7,12 +7,12 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // fixture builds a minimal DP + lowered IRs: one schema entity with a
 // reference column's catalog, one list and two form pages.
-func fixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) {
+func fixture() (*projection.Projection, *tir.Backend, *tir.Frontend) {
 	dp := &projection.Projection{
 		Version: projection.Version,
 		Entities: []projection.EntityProjection{
@@ -35,17 +35,17 @@ func fixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) {
 			},
 		},
 	}
-	backend := &tir2.Backend{
-		App: tir2.App{Name: "demo", Title: "Demo"},
-		Entities: []tir2.Entity{
-			{Name: "Ticket", Fields: []tir2.Field{
+	backend := &tir.Backend{
+		App: tir.App{Name: "demo", Title: "Demo"},
+		Entities: []tir.Entity{
+			{Name: "Ticket", Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "title", Column: "title", Type: "string"},
 				{Name: "category", Column: "category_id", Type: "reference"},
 				{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
 				{Name: "updated_at", Column: "updated_at", Type: "timestamp", System: true},
 			}},
-			{Name: "Category", Fields: []tir2.Field{
+			{Name: "Category", Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "name", Column: "name", Type: "string"},
 				{Name: "is_sentinel", Column: "is_sentinel", Type: "boolean"},
@@ -53,29 +53,29 @@ func fixture() (*projection.Projection, *tir2.Backend, *tir2.Frontend) {
 				{Name: "updated_at", Column: "updated_at", Type: "timestamp", System: true},
 			}},
 		},
-		Endpoints: []tir2.Endpoint{
+		Endpoints: []tir.Endpoint{
 			{Resource: "Ticket", Path: "tickets", Actions: []string{"list", "create", "get", "update", "delete"}},
 			{Resource: "Category", Path: "categories", Actions: []string{"list", "create", "get", "update", "delete"}},
 		},
 	}
-	frontend := &tir2.Frontend{
-		App: tir2.App{Name: "demo", Title: "Demo"},
-		Pages: []tir2.Page{
-			{Kind: "list", Entity: "Ticket", Path: "/tickets", API: "tickets", Columns: []tir2.PageCol{
+	frontend := &tir.Frontend{
+		App: tir.App{Name: "demo", Title: "Demo"},
+		Pages: []tir.Page{
+			{Kind: "list", Entity: "Ticket", Path: "/tickets", API: "tickets", Columns: []tir.PageCol{
 				{Name: "title", Type: "string"},
 				{Name: "category", Type: "reference"},
 			}},
-			{Kind: "form", Mode: "create", Entity: "Ticket", Path: "/tickets/create", API: "tickets", Fields: []tir2.PageField{
+			{Kind: "form", Mode: "create", Entity: "Ticket", Path: "/tickets/create", API: "tickets", Fields: []tir.PageField{
 				{Name: "title", Type: "string"},
-				{Name: "category", Type: "reference", Selector: &tir2.Selector{
+				{Name: "category", Type: "reference", Selector: &tir.Selector{
 					Entity: "Category", Path: "categories", Display: "name", DisplayColumn: "name", SentinelField: "is_sentinel",
 				}},
 			}},
-			{Kind: "form", Mode: "edit", Entity: "Ticket", Path: "/tickets/:id/edit", API: "tickets", Fields: []tir2.PageField{
+			{Kind: "form", Mode: "edit", Entity: "Ticket", Path: "/tickets/:id/edit", API: "tickets", Fields: []tir.PageField{
 				{Name: "title", Type: "string"},
 			}},
 		},
-		APIs: []tir2.API{
+		APIs: []tir.API{
 			{Name: "tickets", Entity: "Ticket", Base: "/api/tickets"},
 			{Name: "categories", Entity: "Category", Base: "/api/categories"},
 		},
@@ -209,7 +209,7 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 func TestWireRejectsUndeliverableKeys(t *testing.T) {
 	t.Run("row_key_not_in_l2", func(t *testing.T) {
 		dp, backend, frontend := fixture()
-		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns, tir2.PageCol{Name: "ghost"})
+		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns, tir.PageCol{Name: "ghost"})
 		if _, _, err := wire.Wire(dp, backend, frontend); err == nil {
 			t.Fatal("a column whose key the L2 list row does not carry must be rejected")
 		}

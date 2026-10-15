@@ -16,34 +16,34 @@ import (
 // Closed sets this batch materializes that are deliberately NOT registered
 // here (the reasons are normative, recorded in reports/S3a-1.md §6):
 //
-//   - tir2 Page.Kind (视图种类, live set list|form): the values are emitted
+//   - tir Page.Kind (视图种类, live set list|form): the values are emitted
 //     by the crud pattern's expansion, not declared on any input surface, so
 //     no Patch can inject one — the mechanism's protocol needs an injectable
 //     declaration. Their structure is locked by the v2 IR goldens instead
 //     (internal/compile/testdata/v2ir).
-//   - tir2 Page.Mode (create|edit) and the detail|dashboard kinds: no
+//   - tir Page.Mode (create|edit) and the detail|dashboard kinds: no
 //     producer exists yet (constraint 4; DP L1 detail views land later), so
 //     a value would be inert by construction. Registration comes with the
 //     batch that makes them live (README §4 discipline 5).
-//   - tir2 Pagination.Mode: its only live value this batch is "page"; the
+//   - tir Pagination.Mode: its only live value this batch is "page"; the
 //     mechanism requires at least two values, and "cursor" has no CapIR
 //     producer to inject.
-//   - tir2 Relation.Kind (collection|reference): the kernel requires a
+//   - tir Relation.Kind (collection|reference): the kernel requires a
 //     collection and its reciprocal reference to travel together (KERN-011),
 //     so the two values always co-occur and cannot be injected one at a
 //     time; an inject carrying both is indistinguishable between values.
-//   - tir2 Ref/Relation.Strength (lookup|master_detail): registered by S3a-2
+//   - tir Ref/Relation.Strength (lookup|master_detail): registered by S3a-2
 //     as "v2.relation_strength" (below) — the master-detail pattern's
 //     lowering gives both values an injectable declaration surface.
-//   - tir2 Guard.Kind: registered by S3a-3 as "v2.guard_kind" (in
+//   - tir Guard.Kind: registered by S3a-3 as "v2.guard_kind" (in
 //     closedset_v2_authz_test.go) once the ownership family gave the set its
 //     second live member, both with injectable declaration surfaces.
-//   - tir2 Tree.RootMode / OnDeleteChildren / QueryIntents: pattern-
+//   - tir Tree.RootMode / OnDeleteChildren / QueryIntents: pattern-
 //     projected values (computed by the tree pattern from its params, not
 //     declared verbatim on any input surface), so no Patch can inject one —
 //     the Page.Kind blind-spot family (S3a-1 report §6.2). Their structure
 //     is locked by the v2 IR goldens and the v2rel fixture tests.
-//   - tir2 ScopeGrant.Kind: registered by S3a-3 as "v2.org_scope_kind" (in
+//   - tir ScopeGrant.Kind: registered by S3a-3 as "v2.org_scope_kind" (in
 //     closedset_v2_authz_test.go) — the org-scope pattern's params declare
 //     the kind verbatim.
 //   - bir Capability.UsableIn (S5-B, RFC-0019 §4): the closed set is a
@@ -136,7 +136,7 @@ func referenceEdgePatches(extra map[string]any) []conformance.Patch {
 	return patches
 }
 
-// TestV2ValidationConstraintKindClosedSet registers the tir2 Constraint.Kind
+// TestV2ValidationConstraintKindClosedSet registers the tir Constraint.Kind
 // closed set — the structured validation predicates (D1's 走前端可见 side),
 // which the v2 lowering emits per field from the input contract. Each value
 // is declared through the field surface that produces it and must reach the

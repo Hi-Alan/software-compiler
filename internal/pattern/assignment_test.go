@@ -35,12 +35,12 @@ func TestAssignmentExpandValidFullVocab(t *testing.T) {
 	got, err := pattern.AssignmentPattern{}.Expand(pattern.ExpandContext{
 		Entity: assignmentHost(),
 		Params: map[string]any{
-			"mode":             "assignee_field",
-			"field":            "assignee",
-			"group_field":      "team",
-			"allow_group":      true,
-			"multiplicity":     "multi",
-			"actions":          []any{"assign", "reassign", "claim"},
+			"mode":              "assignee_field",
+			"field":             "assignee",
+			"group_field":       "team",
+			"allow_group":       true,
+			"multiplicity":      "multi",
+			"actions":           []any{"assign", "reassign", "claim"},
 			"claim_own_created": "allow",
 		},
 	})

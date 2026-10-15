@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // The S3a-3 authorization tests: the ownership deny guard (the Guard closed
@@ -22,7 +22,7 @@ import (
 
 // compileV2AuthzFixture compiles one testdata/v2authz fixture with the v2
 // pipeline and decodes both .v2 IR artifacts.
-func compileV2AuthzFixture(t *testing.T, name string) (*tir2.Backend, *tir2.Frontend) {
+func compileV2AuthzFixture(t *testing.T, name string) (*tir.Backend, *tir.Frontend) {
 	t.Helper()
 	inputDir := filepath.Join("testdata", "v2authz", name)
 	outputDir := t.TempDir()
@@ -37,7 +37,7 @@ func compileV2AuthzFixture(t *testing.T, name string) (*tir2.Backend, *tir2.Fron
 }
 
 // compileV2AuthzMutated is compileV2Mutated pointed at the v2authz fixtures.
-func compileV2AuthzMutated(t *testing.T, name string, replacements map[string]string) (*tir2.Backend, *tir2.Frontend) {
+func compileV2AuthzMutated(t *testing.T, name string, replacements map[string]string) (*tir.Backend, *tir.Frontend) {
 	t.Helper()
 	body := readFixtureBody(t, filepath.Join("testdata", "v2authz", name, "business.ir.yaml"))
 	mutated := applyReplacements(t, name, body, replacements)
@@ -81,7 +81,7 @@ func applyReplacements(t *testing.T, name, body string, replacements map[string]
 }
 
 // entityOf returns the named entity of the backend IR.
-func entityOf(t *testing.T, backend *tir2.Backend, name string) *tir2.Entity {
+func entityOf(t *testing.T, backend *tir.Backend, name string) *tir.Entity {
 	t.Helper()
 	for i := range backend.Entities {
 		if backend.Entities[i].Name == name {
@@ -93,7 +93,7 @@ func entityOf(t *testing.T, backend *tir2.Backend, name string) *tir2.Entity {
 }
 
 // pageOf returns the named entity's page of one kind.
-func pageOf(t *testing.T, frontend *tir2.Frontend, entity, kind string) *tir2.Page {
+func pageOf(t *testing.T, frontend *tir.Frontend, entity, kind string) *tir.Page {
 	t.Helper()
 	for i := range frontend.Pages {
 		if frontend.Pages[i].Entity == entity && frontend.Pages[i].Kind == kind {
@@ -115,7 +115,7 @@ func TestV2OwnershipDenyGuardAndPolicy(t *testing.T) {
 	backend, _ := compileV2AuthzFixture(t, "own")
 	ep := endpointOf(t, backend, "Doc")
 
-	var deny *tir2.Guard
+	var deny *tir.Guard
 	for i := range ep.Guards {
 		if ep.Guards[i].Kind == "ownership_deny" {
 			deny = &ep.Guards[i]
@@ -224,7 +224,7 @@ func TestV2FieldSecurityReachableAndCrop(t *testing.T) {
 		t.Errorf("auth trimmed = %v, want empty on the reachable probe", rs.AuthTrimmed)
 	}
 
-	var field *tir2.Field
+	var field *tir.Field
 	for i := range entity.Fields {
 		if entity.Fields[i].Name == "secret_note" {
 			field = &entity.Fields[i]
@@ -273,10 +273,10 @@ func TestV2FieldSecurityReachableAndCrop(t *testing.T) {
 	// absence here is what let the v2 side ship without the rule at all.
 	for _, path := range []struct {
 		name string
-		set  []tir2.FieldConstraints
+		set  []tir.FieldConstraints
 	}{{"create", endpointOf(t, cropBackend, "Doc").Validation.Create},
 		{"update", endpointOf(t, cropBackend, "Doc").Validation.Update}} {
-		var got []tir2.Constraint
+		var got []tir.Constraint
 		for _, fc := range path.set {
 			if fc.Field == "secret_note" {
 				got = fc.Constraints
@@ -290,7 +290,7 @@ func TestV2FieldSecurityReachableAndCrop(t *testing.T) {
 		}
 	}
 	// The write-only grant: not a read restriction, carried on the field.
-	var memo *tir2.Field
+	var memo *tir.Field
 	for i := range cropEntity.Fields {
 		if cropEntity.Fields[i].Name == "internal_memo" {
 			memo = &cropEntity.Fields[i]
@@ -450,7 +450,7 @@ func TestV2MultiCompanyPartition(t *testing.T) {
 }
 
 // readKeyNames maps a read key list by name.
-func readKeyNames(t *testing.T, keys []tir2.ReadKey) map[string]bool {
+func readKeyNames(t *testing.T, keys []tir.ReadKey) map[string]bool {
 	t.Helper()
 	out := make(map[string]bool, len(keys))
 	for _, k := range keys {
@@ -460,7 +460,7 @@ func readKeyNames(t *testing.T, keys []tir2.ReadKey) map[string]bool {
 }
 
 // pageColNames maps a list page's columns by name.
-func pageColNames(t *testing.T, page *tir2.Page) map[string]bool {
+func pageColNames(t *testing.T, page *tir.Page) map[string]bool {
 	t.Helper()
 	out := make(map[string]bool, len(page.Columns))
 	for _, c := range page.Columns {
@@ -470,7 +470,7 @@ func pageColNames(t *testing.T, page *tir2.Page) map[string]bool {
 }
 
 // pageFieldNames maps a form page's fields by name.
-func pageFieldNames(t *testing.T, page *tir2.Page) map[string]bool {
+func pageFieldNames(t *testing.T, page *tir.Page) map[string]bool {
 	t.Helper()
 	out := make(map[string]bool, len(page.Fields))
 	for _, f := range page.Fields {
@@ -480,7 +480,7 @@ func pageFieldNames(t *testing.T, page *tir2.Page) map[string]bool {
 }
 
 // validationFieldNames maps a validation set by field name.
-func validationFieldNames(t *testing.T, set []tir2.FieldConstraints) map[string]bool {
+func validationFieldNames(t *testing.T, set []tir.FieldConstraints) map[string]bool {
 	t.Helper()
 	out := make(map[string]bool, len(set))
 	for _, fc := range set {

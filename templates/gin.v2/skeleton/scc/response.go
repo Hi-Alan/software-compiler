@@ -24,8 +24,8 @@ type Meta struct {
 
 // Envelope is a paginated collection response.
 type Envelope struct {
-	Data any   `json:"data"`
-	Meta Meta  `json:"meta"`
+	Data any  `json:"data"`
+	Meta Meta `json:"meta"`
 }
 
 // NewEnvelope builds the collection response from the declared caps. A page

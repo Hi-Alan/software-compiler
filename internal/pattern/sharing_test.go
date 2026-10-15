@@ -30,8 +30,8 @@ func TestSharingValidateOk(t *testing.T) {
 func TestSharingValidateEmptyPredicate(t *testing.T) {
 	var p SharingPattern
 	ctx := ExpandContext{
-		Entity:    HostEntity{Name: "Quote"},
-		Params:    map[string]any{"via": "RecordShare", "predicate": ""},
+		Entity: HostEntity{Name: "Quote"},
+		Params: map[string]any{"via": "RecordShare", "predicate": ""},
 	}
 	_, err := p.Expand(ctx)
 	if err == nil {
@@ -47,7 +47,7 @@ func TestSharingValidateEmptyPredicate(t *testing.T) {
 func TestSharingExpandInjectFieldGrant(t *testing.T) {
 	var p SharingPattern
 	ctx := ExpandContext{
-		Entity:    HostEntity{Name: "Quote"},
+		Entity: HostEntity{Name: "Quote"},
 		Params: map[string]any{
 			"via":          "RecordShare",
 			"predicate":    "current_user.id in shared_with",

@@ -14,10 +14,10 @@ type NotificationPattern struct{}
 func (NotificationPattern) Name() string { return "notification" }
 
 type notificationConfig struct {
-	Watch          bool                `yaml:"watch" json:"watch"`
-	Events         []string            `yaml:"events" json:"events"`
-	AutoSubscribe  []string            `yaml:"auto_subscribe" json:"auto_subscribe"`
-	Rules          []notificationRule   `yaml:"rules" json:"rules"`
+	Watch          bool               `yaml:"watch" json:"watch"`
+	Events         []string           `yaml:"events" json:"events"`
+	AutoSubscribe  []string           `yaml:"auto_subscribe" json:"auto_subscribe"`
+	Rules          []notificationRule `yaml:"rules" json:"rules"`
 	RecipientSourc string             `yaml:"recipient_sources" json:"recipient_sources"`
 }
 
@@ -29,10 +29,10 @@ type notificationRule struct {
 
 // Valid event vocabulary shared with audit-log
 var validEvents = map[string]bool{
-	"create":        true,
-	"update":        true,
-	"delete":        true,
-	"state_change":  true,
+	"create":       true,
+	"update":       true,
+	"delete":       true,
+	"state_change": true,
 }
 
 func (NotificationPattern) Requires() []string {
@@ -136,8 +136,8 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 	}
 
 	caps := capir.EntityCapabilities{
-		Entity:     ctx.Entity.Name,
-		Patterns:   []string{"notification"},
+		Entity:   ctx.Entity.Name,
+		Patterns: []string{"notification"},
 		Notification: &capir.NotificationCapabilities{
 			BroadcastMode: "scoped", // safe default: only visible records trigger
 			DedupMode:     "event+user",
@@ -152,7 +152,9 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 				break
 			}
 		}
-		if hasRoleBroadcast { break }
+		if hasRoleBroadcast {
+			break
+		}
 	}
 
 	if cfg.Watch {

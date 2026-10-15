@@ -12,7 +12,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/render"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // Renderer drives a target's overlays over the v2 Target IR. It is generic:
@@ -86,7 +86,7 @@ type Result struct {
 }
 
 // RenderBackend emits a backend target over the v2 backend IR.
-func (r *Renderer) RenderBackend(be *tir2.Backend, w *Writer) (*Result, error) {
+func (r *Renderer) RenderBackend(be *tir.Backend, w *Writer) (*Result, error) {
 	if r.Target.Kind != KindBackend {
 		return nil, fmt.Errorf("target %s is a %s target, not a backend", r.Target.Name, r.Target.Kind)
 	}
@@ -180,7 +180,7 @@ func (r *Renderer) emitOverlay(ov *Overlay, ctx any, w *Writer, res *Result) err
 // contexts they would render for, so the compile pipeline can preserve the
 // developer's bytes before the render runs (S2b contract: the developer's
 // copy wins).
-func (r *Renderer) OnceOutputs(be *tir2.Backend) ([]string, error) {
+func (r *Renderer) OnceOutputs(be *tir.Backend) ([]string, error) {
 	var once []Overlay
 	for _, ov := range r.Registry.Overlays {
 		if ov.Once {
@@ -239,7 +239,7 @@ func (r *Renderer) OnceOutputs(be *tir2.Backend) ([]string, error) {
 // backend IR rides along because the frontend form contexts join the
 // composite-type facts (scale/currency/unit) from it — both halves of one v2
 // TIR from one Lower call; the render still reads nothing but the v2 TIR.
-func (r *Renderer) RenderFrontend(fe *tir2.Frontend, be *tir2.Backend, w *Writer) (*Result, error) {
+func (r *Renderer) RenderFrontend(fe *tir.Frontend, be *tir.Backend, w *Writer) (*Result, error) {
 	if r.Target.Kind != KindFrontend {
 		return nil, fmt.Errorf("target %s is a %s target, not a frontend", r.Target.Name, r.Target.Kind)
 	}
@@ -294,7 +294,7 @@ func (r *Renderer) RenderFrontend(fe *tir2.Frontend, be *tir2.Backend, w *Writer
 // OnceOutputsFrontend expands the frontend once-declared overlays' output
 // paths against the contexts they would render for (the frontend twin of
 // OnceOutputs).
-func (r *Renderer) OnceOutputsFrontend(fe *tir2.Frontend, be *tir2.Backend) ([]string, error) {
+func (r *Renderer) OnceOutputsFrontend(fe *tir.Frontend, be *tir.Backend) ([]string, error) {
 	var once []Overlay
 	for _, ov := range r.Registry.Overlays {
 		if ov.Once {

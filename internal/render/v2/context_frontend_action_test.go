@@ -8,7 +8,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // context_frontend_action_test.go — the S5b-B B-5 render tests: the vue v2
@@ -67,28 +67,28 @@ func actionFrontWire() *wire.Contract {
 	}
 }
 
-func actionFrontendFixture() *tir2.Frontend {
-	fields := []tir2.PageField{
+func actionFrontendFixture() *tir.Frontend {
+	fields := []tir.PageField{
 		{Name: "quote_number", Label: "编号", Type: "string", Required: true},
 		{Name: "state", Label: "状态", Type: "enum", Values: []string{"draft", "pending", "sent", "cancelled"}, Readonly: true},
 		{Name: "closed", Label: "已关闭", Type: "boolean"},
 		{Name: "seq", Label: "序号", Type: "integer"},
 	}
-	return &tir2.Frontend{
-		App: tir2.App{Name: "actions-demo", Title: "Actions"},
-		Pages: []tir2.Page{
+	return &tir.Frontend{
+		App: tir.App{Name: "actions-demo", Title: "Actions"},
+		Pages: []tir.Page{
 			{Kind: "list", Entity: actionFrontEntity, Label: "报价单", Path: "/quotes", API: "quotes",
 				Search: "quote_number",
-				Columns: []tir2.PageCol{
+				Columns: []tir.PageCol{
 					{Name: "quote_number", Label: "编号", Type: "string"},
 					{Name: "state", Label: "状态", Type: "enum"},
 				}},
 			{Kind: "form", Entity: actionFrontEntity, Label: "报价单", Path: "/quotes/create", API: "quotes", Fields: fields,
-				Lifecycle: &tir2.PageLifecycle{Field: "state"}},
+				Lifecycle: &tir.PageLifecycle{Field: "state"}},
 			{Kind: "form", Entity: actionFrontEntity, Label: "报价单", Path: "/quotes/:id/edit", API: "quotes", Fields: fields,
-				Lifecycle: &tir2.PageLifecycle{Field: "state"}},
+				Lifecycle: &tir.PageLifecycle{Field: "state"}},
 		},
-		APIs: []tir2.API{{Name: "quotes", Entity: actionFrontEntity, Base: "/api/quotes"}},
+		APIs: []tir.API{{Name: "quotes", Entity: actionFrontEntity, Base: "/api/quotes"}},
 	}
 }
 
@@ -106,7 +106,7 @@ func renderActionFrontend(t *testing.T, mutate func(*wire.Contract)) map[string]
 	out := NewWriter(t.TempDir())
 	// The frontend form contexts join nothing composite here (no money,
 	// address or reference field), so the backend half carries no facts.
-	be := &tir2.Backend{App: tir2.App{Name: "actions-demo", Title: "Actions"}}
+	be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
 	if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 		t.Fatalf("render frontend: %v", err)
 	}
@@ -583,7 +583,7 @@ func renderActionFrontendErr(t *testing.T, mutate func(*wire.Contract)) (map[str
 	mutate(w)
 	r.SetWire(w)
 	out := NewWriter(t.TempDir())
-	be := &tir2.Backend{App: tir2.App{Name: "actions-demo", Title: "Actions"}}
+	be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
 	if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 		return nil, err
 	}

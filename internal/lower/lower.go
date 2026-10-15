@@ -1,6 +1,6 @@
 // Package lower is the v2 lowering (S3a): it turns the Capability IR — the
 // input contract plus the capability sections — into the v2 Target IR
-// (internal/tir2). It is the sc-mini lowering design re-grounded on the parent
+// (internal/tir). It is the sc-mini lowering design re-grounded on the parent
 // project's input contract (S3-0 report §7.1.2): where v1's internal/pass
 // lower reads the Business IR directly, this package reads only the CapIR
 // document and the Data Projection (S3c: the DP's L2 read contracts and L3
@@ -19,14 +19,14 @@
 // Physical names: table / column / FK names are derived here from the
 // cross-target naming conventions (internal/naming) — the same conventions v1's
 // Enrichment applies. They are structural facts once derived, which is why
-// tir2 carries them while CapIR must not (S3-0 §7.1.2 hard constraint).
+// tir carries them while CapIR must not (S3-0 §7.1.2 hard constraint).
 //
 // Batch scope (S3-0 §7.4.3, S3a-2 row): crud, lookup, lifecycle — completed
 // with the terminal-state deny guard and the field-rule write narrowing
 // (GAP-006's v2 closure) — the soft-delete part of crud-behaviors, and the
 // relation batch: master-detail (parent/line-order projections, the
 // cascade/restrict delete policy) and tree (the self hierarchy and its
-// delete policy). Products the tir2 output carries: migration / model /
+// delete policy). Products the tir output carries: migration / model /
 // form_request / api_resource / controller / routes / policy /
 // current_subject (marker) / soft_delete / the nine frontend field controls'
 // facts / the pagination envelope. Anything else an input declares is listed
@@ -42,7 +42,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -78,7 +78,7 @@ var batchPatterns = map[string]bool{
 // (L2) and the request surfaces (L3), and a missing projection is an error
 // rather than a silent re-derivation: two derivations of one contract are how
 // the shape and the request surface drift apart (S3c).
-func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *tir2.Frontend, error) {
+func Lower(cap *capir.Document, proj *projection.Projection) (*tir.Backend, *tir.Frontend, error) {
 	if cap == nil {
 		return nil, nil, fmt.Errorf("lower: capability IR is required")
 	}
@@ -97,12 +97,12 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 		pend:   map[string]bool{},
 	}
 
-	backend := &tir2.Backend{
-		App:      tir2.App{Name: cap.App.Name, Title: cap.App.Title},
-		Entities: make([]tir2.Entity, 0, len(cap.Entities)),
+	backend := &tir.Backend{
+		App:      tir.App{Name: cap.App.Name, Title: cap.App.Title},
+		Entities: make([]tir.Entity, 0, len(cap.Entities)),
 	}
-	frontend := &tir2.Frontend{
-		App: tir2.App{Name: cap.App.Name, Title: cap.App.Title},
+	frontend := &tir.Frontend{
+		App: tir.App{Name: cap.App.Name, Title: cap.App.Title},
 	}
 
 	for i := range cap.Entities {
@@ -179,52 +179,52 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// a form field order) compiled through the v2 pipeline; the value in
 	// brackets is what the v2 frontend IR actually carries for that fact:
 	//
-//   ps:overlay      — the pre-existing registration, kept.
-//   ps:interaction  — the pre-existing registration, kept.
-//
-// The entries removed by R50 slices A/B/C and R53 slice D, recorded so their
-// absence is a statement rather than a silent drop:
-//
-//   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
-//                     from the view's ColSpec.Label by presentation.ProjectV2
-//                     (compile.runV2, after Lower). A PS that renames a
-//                     column now reaches frontend.ir.v2.yaml.
-//   ps:form-order   — DROPPED. Page.Fields is reordered to the view's
-//                     EffectiveFormFields order by presentation.ProjectV2.
-//
-//   ps:emphasis     — DROPPED by R50 slice B. PageCol.Emphasis now exists
-//                     and is overwritten from the view's ColSpec.Emphasis by
-//                     presentation.ProjectV2, so a PS column emphasis
-//                     reaches frontend.ir.v2.yaml (the target renders it as
-//                     the `em-<emphasis>` class).
-//
-//   ps:blocks       — DROPPED by R50 slice C. Page.Blocks now exists
-//                     (tir2.PageBlock, same shape as v1's tir.PageBlock) and
-//                     presentation.ProjectV2 overwrites it from the view's
-//                     MaterializeBlocks (the same source v1's projectForm
-//                     used), so a PS field-group now reaches
-//                     frontend.ir.v2.yaml.
-//
-//   ps:compose      — DROPPED by R53 slice D. PageCol now carries
-//                     Format/Parts/CellExpr (the same three fields and yaml
-//                     tags as v1's tir.PageCol) and presentation.ProjectV2
-//                     appends a compose column with cellExpr(cs.Format,
-//                     cs.Parts) — so a PS composed column reaches
-//                     frontend.ir.v2.yaml with its format/parts/emphasis/
-//                     cell_expr. Its Parts are cross-checked against the
-//                     entity's fields (PRES-002, mirroring v1 spec.go:391-396)
-//                     and the DP derives its list-row keys from Parts
-//                     (wire.listRowFields, the same rule the L2 derivation
-//                     uses: a compose column grants its Parts, not its name);
-//                     both targets render the cell_expr as TDesign's `cell:`
-//                     function.
-//
+	//   ps:overlay      — the pre-existing registration, kept.
+	//   ps:interaction  — the pre-existing registration, kept.
+	//
+	// The entries removed by R50 slices A/B/C and R53 slice D, recorded so their
+	// absence is a statement rather than a silent drop:
+	//
+	//   ps:label        — DROPPED. PageCol.Label exists and is now overwritten
+	//                     from the view's ColSpec.Label by presentation.ProjectV2
+	//                     (compile.runV2, after Lower). A PS that renames a
+	//                     column now reaches frontend.ir.yaml.
+	//   ps:form-order   — DROPPED. Page.Fields is reordered to the view's
+	//                     EffectiveFormFields order by presentation.ProjectV2.
+	//
+	//   ps:emphasis     — DROPPED by R50 slice B. PageCol.Emphasis now exists
+	//                     and is overwritten from the view's ColSpec.Emphasis by
+	//                     presentation.ProjectV2, so a PS column emphasis
+	//                     reaches frontend.ir.yaml (the target renders it as
+	//                     the `em-<emphasis>` class).
+	//
+	//   ps:blocks       — DROPPED by R50 slice C. Page.Blocks now exists
+	//                     (tir.PageBlock, same shape as v1's tir.PageBlock) and
+	//                     presentation.ProjectV2 overwrites it from the view's
+	//                     MaterializeBlocks (the same source v1's projectForm
+	//                     used), so a PS field-group now reaches
+	//                     frontend.ir.yaml.
+	//
+	//   ps:compose      — DROPPED by R53 slice D. PageCol now carries
+	//                     Format/Parts/CellExpr (the same three fields and yaml
+	//                     tags as v1's tir.PageCol) and presentation.ProjectV2
+	//                     appends a compose column with cellExpr(cs.Format,
+	//                     cs.Parts) — so a PS composed column reaches
+	//                     frontend.ir.yaml with its format/parts/emphasis/
+	//                     cell_expr. Its Parts are cross-checked against the
+	//                     entity's fields (PRES-002, mirroring v1 spec.go:391-396)
+	//                     and the DP derives its list-row keys from Parts
+	//                     (wire.listRowFields, the same rule the L2 derivation
+	//                     uses: a compose column grants its Parts, not its name);
+	//                     both targets render the cell_expr as TDesign's `cell:`
+	//                     function.
+	//
 	// 🔴 R12-L2-WIRING re-measured all seven after the wiring landed and
 	// removed NONE, because none of them became wired. The evidence is the
 	// frontend IR itself, not an inference from the code: compiling both
 	// PS-bearing inputs in the tree (examples/crm and
 	// conformance/extensions/presentation.x6/input) through the wired v2
-	// pipeline leaves frontend.ir.v2.yaml BYTE-IDENTICAL to the pre-wiring
+	// pipeline leaves frontend.ir.yaml BYTE-IDENTICAL to the pre-wiring
 	// golden on both. The wiring moved data.projection.yaml's L2 key sets and
 	// the backend read shape that joins them; it moved no frontend byte. A
 	// pending entry may only be dropped when the IR starts carrying the fact,
@@ -235,7 +235,7 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 	// R50 slices B/C then re-measured emphasis and blocks the same way and
 	// dropped those two, and R53 slice D did the same for compose: x6's
 	// `identity` composed column (format/parts/emphasis/cell_expr) now reaches
-	// frontend.ir.v2.yaml, which is the measurement that retires this entry.
+	// frontend.ir.yaml, which is the measurement that retires this entry.
 	//
 	// ⚠️ None of these may be dropped from this list to make a golden match.
 	// They are the only machine-readable statement that the PS projection is
@@ -267,7 +267,7 @@ func Lower(cap *capir.Document, proj *projection.Projection) (*tir2.Backend, *ti
 type lowering struct {
 	cap       *capir.Document
 	byName    map[string]*capir.EntityInput
-	relations []tir2.Relation
+	relations []tir.Relation
 	// dp indexes the Data Projection's per-entity entries (S3c): the L2 read
 	// key sets the read shape joins against and the L3 request surfaces the
 	// endpoints carry. Never nil — Lower rejects a missing projection.
@@ -300,8 +300,8 @@ func dpByName(proj *projection.Projection) map[string]*projection.EntityProjecti
 //   - RowGrants are the record-level filters the endpoint serves under.
 type entityAuthz struct {
 	Cropped       map[string]bool
-	RuntimeFields []tir2.FieldAuthorization
-	RowGrants     []tir2.RowGrant
+	RuntimeFields []tir.FieldAuthorization
+	RowGrants     []tir.RowGrant
 	// grantsByName indexes the raw field-level grants by field name for the
 	// per-field dimension projection (mask/exportable/searchable/when).
 	grantsByName map[string]*capir.FieldGrant
@@ -641,7 +641,7 @@ func (l *lowering) lowerRelations(ec *capir.EntityCapabilities, in *capir.Entity
 		if r.Kind == "reference" {
 			col = naming.FKName(r.Target)
 		}
-		out := tir2.Relation{
+		out := tir.Relation{
 			Name:     r.Name,
 			From:     in.Entity,
 			To:       r.Target,
@@ -673,8 +673,8 @@ func (l *lowering) lowerRelations(ec *capir.EntityCapabilities, in *capir.Entity
 
 // tree derives the entity's hierarchy carrier from the tree pattern's
 // projection (S3a-2).
-func (l *lowering) tree(ec *capir.EntityCapabilities) *tir2.Tree {
-	out := &tir2.Tree{
+func (l *lowering) tree(ec *capir.EntityCapabilities) *tir.Tree {
+	out := &tir.Tree{
 		RootMode:         ec.RootMode,
 		OnDeleteChildren: ec.OnDeleteChildren,
 		MaxDepth:         ec.MaxDepth,
@@ -693,18 +693,18 @@ func (l *lowering) tree(ec *capir.EntityCapabilities) *tir2.Tree {
 // lowerTransition lowers one entity's state machine. The machine facts ride
 // from CapIR; the enforcement side lands on the serving endpoint — the
 // terminal-state deny guard and the per-state write rules (lowerEndpoint).
-func lowerTransition(entity string, lc *capir.Lifecycle) tir2.Transition {
-	out := tir2.Transition{
+func lowerTransition(entity string, lc *capir.Lifecycle) tir.Transition {
+	out := tir.Transition{
 		Entity:     entity,
 		Field:      lc.Field,
 		Initial:    lc.Initial,
 		States:     append([]string(nil), lc.States...),
 		Terminal:   append([]string(nil), lc.TerminalStates...),
-		FieldRules: map[string]tir2.LifecycleStateFieldRules{},
+		FieldRules: map[string]tir.LifecycleStateFieldRules{},
 	}
 	if len(lc.FieldRules) != 0 {
 		for state, rules := range lc.FieldRules {
-			out.FieldRules[state] = tir2.LifecycleStateFieldRules{
+			out.FieldRules[state] = tir.LifecycleStateFieldRules{
 				Editable: append([]string(nil), rules.Editable...),
 				Required: append([]string(nil), rules.Required...),
 			}
@@ -713,7 +713,7 @@ func lowerTransition(entity string, lc *capir.Lifecycle) tir2.Transition {
 		out.FieldRules = nil
 	}
 	for _, tr := range lc.Transitions {
-		out.Rules = append(out.Rules, tir2.TransitionRule{
+		out.Rules = append(out.Rules, tir.TransitionRule{
 			From: tr.From, To: tr.To, Action: tr.Action,
 		})
 	}

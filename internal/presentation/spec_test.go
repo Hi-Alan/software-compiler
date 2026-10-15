@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"testing"
-
 )
 
 func TestLoadFromDirAbsent(t *testing.T) {
@@ -161,4 +160,3 @@ func TestLoadFromDirParsesFormMode(t *testing.T) {
 		t.Fatalf("mode did not survive the decode: %+v", spec.Views)
 	}
 }
-

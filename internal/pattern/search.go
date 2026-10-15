@@ -14,16 +14,16 @@ import (
 // to remap and a dedicated /search endpoint can be injected.
 type SearchPattern struct{}
 
-func (SearchPattern) Name() string     { return "search" }
+func (SearchPattern) Name() string       { return "search" }
 func (SearchPattern) Requires() []string { return []string{"crud"} }
 
 // searchConfig holds the decoded params for the search pattern.
 type searchConfig struct {
-	Mode              string             `yaml:"mode" json:"mode"`
-	Fields            []string           `yaml:"fields" json:"fields"`
-	FilterOperators   []string           `yaml:"filter_operators" json:"filter_operators"`
-	PaginationMode    string             `yaml:"pagination_mode" json:"pagination_mode"` // sentinel: "" == not set (defaults to "offset")
-	SavedViewsEnabled *bool              `yaml:"enabled" json:"enabled"`                 // nil = not specified
+	Mode              string   `yaml:"mode" json:"mode"`
+	Fields            []string `yaml:"fields" json:"fields"`
+	FilterOperators   []string `yaml:"filter_operators" json:"filter_operators"`
+	PaginationMode    string   `yaml:"pagination_mode" json:"pagination_mode"` // sentinel: "" == not set (defaults to "offset")
+	SavedViewsEnabled *bool    `yaml:"enabled" json:"enabled"`                 // nil = not specified
 
 	filterSlots []filterSlot
 }

@@ -78,7 +78,7 @@ type EntityCapabilities struct {
 	// runtime data checks this host's edges must reject (acyclic / not_self_parent
 	// / not_descendant_parent / root_mode); compile-time only projects intent.
 	// Both are projected by the tree pattern and carried on the TIR tree
-	// carrier (tir2.Tree); enforcement is the target's.
+	// carrier (tir.Tree); enforcement is the target's.
 	QueryIntents    []string `yaml:"query_intents,omitempty"`
 	ValidationKinds []string `yaml:"validations,omitempty"`
 
@@ -179,12 +179,12 @@ type EntityCapabilities struct {
 // the projection exists so the declaration is inspectable and a future
 // implementation has a contract to read.
 type AttachmentCapabilities struct {
-	StorageBackend         string `yaml:"storage_backend" json:"storage_backend"`                   // local | s3 | oss
-	MaxFileSizeBytes       int64  `yaml:"max_file_size_bytes" json:"max_file_size_bytes"`           // >= 1024
-	FileTypes              []string `yaml:"file_types" json:"file_types"`                           // MIME allowlist
-	AccessInheritance      bool   `yaml:"access_inheritance" json:"access_inheritance"`             // inherit host record access
-	ThumbnailGeneration    bool   `yaml:"thumbnail_generation" json:"thumbnail_generation"`         // thumbnails enabled
-	VirusScan              bool   `yaml:"virus_scan" json:"virus_scan"`                             // virus scanning enabled
+	StorageBackend      string   `yaml:"storage_backend" json:"storage_backend"`           // local | s3 | oss
+	MaxFileSizeBytes    int64    `yaml:"max_file_size_bytes" json:"max_file_size_bytes"`   // >= 1024
+	FileTypes           []string `yaml:"file_types" json:"file_types"`                     // MIME allowlist
+	AccessInheritance   bool     `yaml:"access_inheritance" json:"access_inheritance"`     // inherit host record access
+	ThumbnailGeneration bool     `yaml:"thumbnail_generation" json:"thumbnail_generation"` // thumbnails enabled
+	VirusScan           bool     `yaml:"virus_scan" json:"virus_scan"`                     // virus scanning enabled
 }
 
 // LifecyclePinCap is an RFC-0013 §6.2 lifecycle pin projected by patterns that

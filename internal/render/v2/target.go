@@ -1,5 +1,5 @@
 // Package v2 is the S3b v2 rendering pipeline: it turns the v2 Target IR
-// (internal/tir2) into files, driven by a target description (target.v2.yaml)
+// (internal/tir) into files, driven by a target description (target.v2.yaml)
 // plus an overlay registry (overlays/registry.yaml).
 //
 // The split is the sc-mini design re-grounded on the parent project (D-target,
@@ -93,7 +93,7 @@ type Target struct {
 	// Pagination is the request-envelope vocabulary of the list action: the
 	// query keys the target reads and the caps it applies when the IR does
 	// not declare its own. Declared here because the wire key names are HTTP
-	// lexicon (tir2.Endpoint.Pagination carries only the caps).
+	// lexicon (tir.Endpoint.Pagination carries only the caps).
 	Pagination PaginationDesc `yaml:"pagination"`
 
 	// Verify is the target's T1 (target static layer) checks: build and
@@ -168,12 +168,12 @@ type StorageDesc struct {
 	// enum values, foreign keys — is decided).
 	ColumnTypes map[string]string `yaml:"column_types"`
 	// Aggregates maps a declared metric aggregate (the semantic closed set
-	// on tir2.Metric.Agg) to the engine's spelling. The IR carries the
+	// on tir.Metric.Agg) to the engine's spelling. The IR carries the
 	// aggregate name and never the SQL; a reporting host whose aggregate is
 	// absent from the table fails the build (S4-B, RFC-0018 §8).
 	Aggregates map[string]AggregateDesc `yaml:"aggregates,omitempty"`
 	// Buckets maps a declared time-bucket granularity (the semantic closed
-	// set on tir2.Breakdown.Bucket) to the per-dialect spelling of the
+	// set on tir.Breakdown.Bucket) to the per-dialect spelling of the
 	// bucketing expression. A bucket absent from the table fails the build.
 	Buckets map[string]DialectSpelling `yaml:"buckets,omitempty"`
 	// KeyCast maps "read this grouping value back as text, NULL collapsing
@@ -614,7 +614,7 @@ func (t *Target) BucketExpr(bucket, dialect string) (string, error) {
 
 // KeyCastExpr resolves how this engine reads a grouping value back as text
 // with NULL collapsed to the empty string — the reporting zero-fill contract
-// (tir2 reports the semantics; the type name is not portable, so the target
+// (tir reports the semantics; the type name is not portable, so the target
 // spells it). {expr} is the caller's placeholder for the grouped expression.
 // A missing dialect arm is a build failure: silently reusing the other
 // driver's spelling would make one declaration mean two casts.

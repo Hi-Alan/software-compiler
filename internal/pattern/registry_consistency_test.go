@@ -47,7 +47,7 @@ func TestRegistryConsistency(t *testing.T) {
 	// 3. Collect all Go Pattern implementations in internal/pattern/*.go
 	//    by scanning types that implement pattern.Name() (convention: XXXXYPattern struct).
 	goDir := "." // current package is ./internal/pattern; tests use pattern_test
-	_ = goDir   // we scan via a simpler convention
+	_ = goDir    // we scan via a simpler convention
 
 	// 4. Report mismatches
 	if len(yamlsNotRegistered) > 0 {

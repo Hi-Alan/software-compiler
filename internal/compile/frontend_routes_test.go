@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
@@ -48,7 +48,7 @@ func TestFrontendRoutesConvergeWithPages(t *testing.T) {
 	// actually diverge from the create+edit pair, or the route assertions
 	// below would hold vacuously. Read the lowered frontend IR, not the
 	// input, so the fixture's intent and the pipeline's product are tied.
-	pages := readFrontendPages(t, filepath.Join(outputDir, "ir", "frontend.ir.v2.yaml"))
+	pages := readFrontendPages(t, filepath.Join(outputDir, "ir", "frontend.ir.yaml"))
 	wantPages := map[string][]string{
 		"Order":   {"list", "create"},
 		"Ticket":  {"list", "edit"},
@@ -188,7 +188,7 @@ func TestFrontendFormComponentsConvergeWithPages(t *testing.T) {
 // product rather than to the input text.
 func readFrontendPages(t *testing.T, path string) map[string][]string {
 	t.Helper()
-	var fe tir2.Frontend
+	var fe tir.Frontend
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read frontend IR: %v", err)

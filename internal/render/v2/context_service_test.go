@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // S5-B service-render fixtures: the base fixture target gains the three
@@ -71,17 +71,17 @@ func serviceManifest() string {
 }
 
 // serviceBackend extends the base fixture with one declared service.
-func serviceBackend() *tir2.Backend {
+func serviceBackend() *tir.Backend {
 	be := fixtureBackend()
-	be.Services = []tir2.Service{{
+	be.Services = []tir.Service{{
 		Name:     "sync_erp_order",
 		Title:    "Sync ERP order",
 		UsableIn: []string{"action_effect"},
-		Inputs: []tir2.ServiceParam{
+		Inputs: []tir.ServiceParam{
 			{Name: "order", Type: "reference", Target: "Customer", Required: true},
 			{Name: "note", Type: "string"},
 		},
-		Errors: []tir2.ServiceError{{Code: "ERP_UNAVAILABLE"}},
+		Errors: []tir.ServiceError{{Code: "ERP_UNAVAILABLE"}},
 	}}
 	return be
 }
@@ -164,7 +164,7 @@ func TestServiceRenderContractImplAndProvider(t *testing.T) {
 }
 
 // A service whose declared type the target cannot spell fails the build —
-// never renders an empty spelling (the tir2 spelling ban's render-side twin).
+// never renders an empty spelling (the tir spelling ban's render-side twin).
 func TestServiceRenderRejectsUnspellableType(t *testing.T) {
 	dir := writeFixtureTarget(t, serviceManifest(), serviceRegistry, serviceTemplates)
 	r := loadFixture(t, dir)

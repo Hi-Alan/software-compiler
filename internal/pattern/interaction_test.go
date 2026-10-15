@@ -11,20 +11,20 @@ import (
 func TestApplyInteractionsReplaceIf(t *testing.T) {
 	// Create a mock capabilities with an endpoint that has update action
 	caps := &capir.EntityCapabilities{
-		Entity:        "Order",
+		Entity: "Order",
 		Endpoints: []capir.EndpointCap{
 			{
-				Resource:    "Order",
-				Path:        "orders",
-				Parameter:   "order",
-				Actions:     []string{"list", "create", "get", "update", "delete"},
-				Guards:      []capir.ActionGuard{{Action: "update", Expression: "true"}},
+				Resource:  "Order",
+				Path:      "orders",
+				Parameter: "order",
+				Actions:   []string{"list", "create", "get", "update", "delete"},
+				Guards:    []capir.ActionGuard{{Action: "update", Expression: "true"}},
 			},
 		},
 	}
 
 	// Apply replace_if rule that overrides the update guard
- rules := []pattern.PatternInteraction{
+	rules := []pattern.PatternInteraction{
 		{
 			ID:   "test_replace",
 			On:   pattern.InteractionTarget{Pattern: "test", Capability: "endpoint", Action: "update"},
@@ -58,11 +58,11 @@ func TestApplyInteractionsReplaceIfNoExistingGuard(t *testing.T) {
 		Entity: "Product",
 		Endpoints: []capir.EndpointCap{
 			{
-				Resource:    "Product",
-				Path:        "products",
-				Parameter:   "product",
-				Actions:     []string{"list", "get"},
-				Guards:      []capir.ActionGuard{},
+				Resource:  "Product",
+				Path:      "products",
+				Parameter: "product",
+				Actions:   []string{"list", "get"},
+				Guards:    []capir.ActionGuard{},
 			},
 		},
 	}
@@ -105,10 +105,10 @@ func TestApplyInteractionsReplaceIfTargetNotFound(t *testing.T) {
 		Entity: "Product",
 		Endpoints: []capir.EndpointCap{
 			{
-				Resource:    "Product",
-				Path:        "products",
-				Parameter:   "product",
-				Actions:     []string{"list", "get"},
+				Resource:  "Product",
+				Path:      "products",
+				Parameter: "product",
+				Actions:   []string{"list", "get"},
 			},
 		},
 	}
@@ -181,9 +181,9 @@ func TestFreezeOnSubmitEndToEnd(t *testing.T) {
 	capabilities, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
-			"field":      "status",
-			"initial":    "draft",
-			"states":    []string{"draft", "submitted", "approved"},
+			"field":   "status",
+			"initial": "draft",
+			"states":  []string{"draft", "submitted", "approved"},
 			"transitions": []capir.Transition{
 				{From: "draft", To: "submitted", Action: "submit"},
 				{From: "submitted", To: "draft", Action: "withdraw"},

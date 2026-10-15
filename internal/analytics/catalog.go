@@ -159,7 +159,7 @@ type BreakdownProjection struct {
 // catalog cannot name a field the compile would refuse.
 func BuildCatalog(snap *Snapshot, cap *capir.Document, subject string) *Catalog {
 	cat := &Catalog{
-		Fields: []CatalogField{},
+		Fields:  []CatalogField{},
 		Metrics: []EntityMetrics{},
 	}
 	if snap != nil {

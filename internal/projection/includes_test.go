@@ -108,8 +108,8 @@ func TestDeriveIncludeRestrictedFields(t *testing.T) {
 	relations := EntityRelations{"Item": {"tags"}}
 	grants := Grants{"tags": {"secret_code": {ReadableBy: []string{"finance"}}}}
 	known := KnownFields{
-		"Item":  {"name": true},
-		"tags":  {"id": true, "secret_code": true},
+		"Item": {"name": true},
+		"tags": {"id": true, "secret_code": true},
 	}
 
 	proj, diags := DeriveWithContext(ps, Authorization{Grants: grants}, known, relations)

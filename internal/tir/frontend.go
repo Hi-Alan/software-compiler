@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // Frontend is the client-shaped v2 target IR. Sources: CapIR pages/menus/APIs
 // + DP L1/L4 (key sets are DP's; the frontend types are fixed in Lower from L2
@@ -82,7 +82,7 @@ type PageLifecycle struct {
 // Format/Parts/CellExpr are the composed-column carrier (ps:compose). They are
 // the same three fields with the same yaml tags as v1's tir.PageCol
 // (internal/tir/types.go:343-346), copied verbatim — the owner's ruling is
-// "tir2 载体照搬 v1 (含 CellExpr)", so both frontend IRs state a composed
+// "tir 载体照搬 v1 (含 CellExpr)", so both frontend IRs state a composed
 // column the same way and the target's render function is the pre-baked
 // expression v1 renders, never re-derived by the target.
 type PageCol struct {

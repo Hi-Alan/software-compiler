@@ -59,7 +59,7 @@ func TestCompilePipelineFlag(t *testing.T) {
 	if _, err := compile.Run(compile.Options{Pipeline: compile.PipelineV2, InputDir: base.InputDir, OutputDir: v2out, TemplatesDir: "../../no-such-templates-dir"}); err != nil {
 		t.Fatalf("v2 IR-only pipeline must run without templates, got %v", err)
 	}
-	for _, name := range []string{"ir/backend.ir.v2.yaml", "ir/frontend.ir.v2.yaml", "ir/capability.ir.yaml", ".scc-manifest.json"} {
+	for _, name := range []string{"ir/backend.ir.yaml", "ir/frontend.ir.yaml", "ir/capability.ir.yaml", ".scc-manifest.json"} {
 		if _, err := os.Stat(filepath.Join(v2out, filepath.FromSlash(name))); err != nil {
 			t.Fatalf("v2 output missing %s: %v", name, err)
 		}
@@ -121,7 +121,6 @@ func TestCompilePipelineFlag(t *testing.T) {
 		t.Fatalf("unknown pipeline must be rejected, got %v", err)
 	}
 }
-
 
 func TestQuoteToCashDiagnosticsGolden(t *testing.T) {
 	out := t.TempDir()

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // The once-ABI mechanism's fixture tests (task T12a acceptance: prove the
@@ -97,28 +97,28 @@ action_methods:
 
 // fixtureBackendWithReadShape is the minimal backend TIR whose Customer
 // entity carries a read shape the once file's ABI can declare.
-func fixtureBackendWithReadShape() *tir2.Backend {
-	be := &tir2.Backend{
-		App: tir2.App{Name: "fixture", Title: "Fixture"},
-		Entities: []tir2.Entity{{
+func fixtureBackendWithReadShape() *tir.Backend {
+	be := &tir.Backend{
+		App: tir.App{Name: "fixture", Title: "Fixture"},
+		Entities: []tir.Entity{{
 			Name:  "Customer",
 			Table: "customers",
-			Fields: []tir2.Field{
+			Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "name", Column: "name", Type: "string", Required: true},
 			},
-			ReadShape: tir2.ReadShape{
-				ListKeys: []tir2.ReadKey{
+			ReadShape: tir.ReadShape{
+				ListKeys: []tir.ReadKey{
 					{Name: "id", Column: "id", Type: "id"},
 					{Name: "name", Column: "name", Type: "string"},
 				},
-				GetKeys: []tir2.ReadKey{
+				GetKeys: []tir.ReadKey{
 					{Name: "id", Column: "id", Type: "id"},
 					{Name: "name", Column: "name", Type: "string"},
 				},
 			},
 		}},
-		Endpoints: []tir2.Endpoint{{
+		Endpoints: []tir.Endpoint{{
 			Resource:  "Customer",
 			Style:     "rest_resource",
 			Path:      "customers",
@@ -227,7 +227,7 @@ func TestOnceAbiGoldenDetectsTIRChange(t *testing.T) {
 
 	// The ABI break: the read shape gains a key the once file never knew.
 	be.Entities[0].ReadShape.ListKeys = append(be.Entities[0].ReadShape.ListKeys,
-		tir2.ReadKey{Name: "level", Column: "level", Type: "string"})
+		tir.ReadKey{Name: "level", Column: "level", Type: "string"})
 	after, err := render2.ExtractOnceAbi(be, reg)
 	if err != nil {
 		t.Fatal(err)

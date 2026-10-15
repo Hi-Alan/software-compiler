@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 func TestResourceAuthorizationsReachRuntime(t *testing.T) {
@@ -18,9 +18,9 @@ func TestResourceAuthorizationsReachRuntime(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := &EntityContext{Model: ModelView{Name: "Invoice"}, Entity: tir2.Entity{ReadShape: tir2.ReadShape{
-				ListKeys:            []tir2.ReadKey{{Name: "amount", Column: "amount", Type: "bigint"}, {Name: "amount_currency", Column: "amount_currency", Type: "string"}},
-				FieldAuthorizations: []tir2.FieldAuthorization{{Field: "amount", ReadableBy: []string{"finance"}}, {Field: "amount_currency", ReadableBy: []string{"finance"}}},
+			ctx := &EntityContext{Model: ModelView{Name: "Invoice"}, Entity: tir.Entity{ReadShape: tir.ReadShape{
+				ListKeys:            []tir.ReadKey{{Name: "amount", Column: "amount", Type: "bigint"}, {Name: "amount_currency", Column: "amount_currency", Type: "string"}},
+				FieldAuthorizations: []tir.FieldAuthorization{{Field: "amount", ReadableBy: []string{"finance"}}, {Field: "amount_currency", ReadableBy: []string{"finance"}}},
 			}}}
 			// The resource template reads the response key set from the wire
 			// contract's order (S3c) — the context carries the joined keys.
@@ -56,7 +56,7 @@ func TestNarrowingRequiresScaleAndRounding(t *testing.T) {
 		t.Fatal(err)
 	}
 	scale := 2
-	fields := []tir2.FieldConstraints{{Field: "amount", Numeric: &tir2.NumericSpec{ToBase: 100}, Scale: &scale, Constraints: []tir2.Constraint{{Kind: "numeric"}}}}
+	fields := []tir.FieldConstraints{{Field: "amount", Numeric: &tir.NumericSpec{ToBase: 100}, Scale: &scale, Constraints: []tir.Constraint{{Kind: "numeric"}}}}
 	rules, err := buildFieldRules(r, fields)
 	if err != nil {
 		t.Fatal(err)

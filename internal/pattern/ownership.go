@@ -12,10 +12,10 @@ type OwnershipPattern struct{}
 func (OwnershipPattern) Name() string { return "ownership" }
 
 type ownershipConfig struct {
-	Field        string `yaml:"field" json:"field"`
-	Actions      []string `yaml:"actions" json:"actions"`
-	RequiredOwner *bool   `yaml:"required_owner,omitempty" json:"required_owner,omitempty"` // default true
-	Target       string  `yaml:"target,omitempty" json:"target,omitempty"`               // "User" | "Group", default "User"
+	Field         string   `yaml:"field" json:"field"`
+	Actions       []string `yaml:"actions" json:"actions"`
+	RequiredOwner *bool    `yaml:"required_owner,omitempty" json:"required_owner,omitempty"` // default true
+	Target        string   `yaml:"target,omitempty" json:"target,omitempty"`                 // "User" | "Group", default "User"
 }
 
 func (OwnershipPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -65,11 +65,11 @@ func (OwnershipPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 
 	// Build CapIR with required_owner and target projection.
 	op := &capir.PermissionPolicy{
-		OwnershipField:    cfg.Field,
-		OwnershipActions:  cfg.Actions,
-		Source:            trace.FieldElement(ctx.Entity.Name, cfg.Field),
-		RequiredOwner:     requiredOwner,
-		OwnershipTarget:   target,
+		OwnershipField:   cfg.Field,
+		OwnershipActions: cfg.Actions,
+		Source:           trace.FieldElement(ctx.Entity.Name, cfg.Field),
+		RequiredOwner:    requiredOwner,
+		OwnershipTarget:  target,
 	}
 
 	return capir.EntityCapabilities{

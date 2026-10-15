@@ -1,7 +1,7 @@
 package v2
 
 import (
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"sort"
 )
 
@@ -9,7 +9,7 @@ import (
 // (the v1 cap chain: the declared SearchFields when present, else the single
 // Search). A declared field with no matching entity field is dropped, as the
 // v1 pipeline dropped it.
-func searchColumns(ep *tir2.Endpoint, ent tir2.Entity) []string {
+func searchColumns(ep *tir.Endpoint, ent tir.Entity) []string {
 	columns := make(map[string]string, len(ent.Fields))
 	for _, f := range ent.Fields {
 		columns[f.Name] = f.Column
@@ -32,7 +32,7 @@ func searchColumns(ep *tir2.Endpoint, ent tir2.Entity) []string {
 // pairs — the whitelist source for the list query surface (the v1 pipeline
 // built its filterable/sortable maps from the same response shape, computed
 // keys excluded).
-func queryMaps(ent tir2.Entity) []FieldMapView {
+func queryMaps(ent tir.Entity) []FieldMapView {
 	var out []FieldMapView
 	for _, k := range ent.ReadShape.ListKeys {
 		if k.Computed || k.Type == "id" {

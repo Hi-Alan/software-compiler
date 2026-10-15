@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 import (
 	"os"

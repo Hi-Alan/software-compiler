@@ -16,27 +16,27 @@ func (WebhookPattern) Name() string { return "webhook" }
 // Requires: none — webhook is independent and can dispatch from any entity.
 
 type deliveryStrategyConfig struct {
-	MaxRetries         int    `json:"max_retries"`
-	BackoffStrategy    string `json:"backoff_strategy"`
+	MaxRetries          int    `json:"max_retries"`
+	BackoffStrategy     string `json:"backoff_strategy"`
 	BaseIntervalSeconds *int64 `json:"base_interval_seconds"`
 	MaxIntervalSeconds  *int64 `json:"max_interval_seconds"`
 	TimeoutSeconds      *int64 `json:"timeout_seconds"`
 }
 
 type deadLetterQueueConfig struct {
-	Enabled            bool   `json:"enabled"`
-	RetentionDays      *int64 `json:"retention_days"`
-	MaxEntriesPerHost  *int64 `json:"max_entries_per_host"`
+	Enabled           bool   `json:"enabled"`
+	RetentionDays     *int64 `json:"retention_days"`
+	MaxEntriesPerHost *int64 `json:"max_entries_per_host"`
 }
 
 type webhookConfig struct {
-	EndpointURLMaxLength           *int64                `json:"endpoint_url_max_length"`
-	EventVersion                   string                `json:"event_version"`
-	HMACAlgorithm                  string                `json:"hmac_algorithm"`
-	SecretRotationIntervalDays     *int64                `json:"secret_rotation_interval_days"`
-	AllowedEvents                  []string              `json:"allowed_events"`
-	DeliveryStrategy               deliveryStrategyConfig `json:"delivery_strategy"`
-	DeadLetterQueue                deadLetterQueueConfig  `json:"dead_letter_queue"`
+	EndpointURLMaxLength       *int64                 `json:"endpoint_url_max_length"`
+	EventVersion               string                 `json:"event_version"`
+	HMACAlgorithm              string                 `json:"hmac_algorithm"`
+	SecretRotationIntervalDays *int64                 `json:"secret_rotation_interval_days"`
+	AllowedEvents              []string               `json:"allowed_events"`
+	DeliveryStrategy           deliveryStrategyConfig `json:"delivery_strategy"`
+	DeadLetterQueue            deadLetterQueueConfig  `json:"dead_letter_queue"`
 }
 
 const (
@@ -47,16 +47,16 @@ const (
 
 func defaultWebhookConfig() webhookConfig {
 	return webhookConfig{
-		EndpointURLMaxLength:   intPtr(2048),
-		EventVersion:           "v1.0.0",
-		HMACAlgorithm:          "HMAC-SHA256",
+		EndpointURLMaxLength:       intPtr(2048),
+		EventVersion:               "v1.0.0",
+		HMACAlgorithm:              "HMAC-SHA256",
 		SecretRotationIntervalDays: intPtr(90),
 		DeliveryStrategy: deliveryStrategyConfig{
-			MaxRetries:      3,
-			BackoffStrategy: backoffExponential,
+			MaxRetries:          3,
+			BackoffStrategy:     backoffExponential,
 			BaseIntervalSeconds: intPtr(1),
 			MaxIntervalSeconds:  intPtr(60),
-			TimeoutSeconds:    intPtr(5),
+			TimeoutSeconds:      intPtr(5),
 		},
 	}
 }
@@ -131,8 +131,8 @@ func (WebhookPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 	var dlq *capir.WebhookDeadLetterQueue
 	if cfg.DeadLetterQueue.Enabled {
 		dlq = &capir.WebhookDeadLetterQueue{
-			Enabled:         true,
-			RetentionDays:   7, // default
+			Enabled:           true,
+			RetentionDays:     7,     // default
 			MaxEntriesPerHost: 10000, // default
 		}
 		if cfg.DeadLetterQueue.RetentionDays != nil {
@@ -145,17 +145,17 @@ func (WebhookPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 
 	var endpoints []capir.WebhookCap
 	endpoints = append(endpoints, capir.WebhookCap{
-		Path:              "/" + toSnake(ctx.Entity.Name) + "/webhooks",
-		DeliveryMethod:    "POST",
-		EventVersion:      cfg.EventVersion,
-		HMACAlgorithm:     cfg.HMACAlgorithm,
-		URLMaxLength:      *cfg.EndpointURLMaxLength,
+		Path:           "/" + toSnake(ctx.Entity.Name) + "/webhooks",
+		DeliveryMethod: "POST",
+		EventVersion:   cfg.EventVersion,
+		HMACAlgorithm:  cfg.HMACAlgorithm,
+		URLMaxLength:   *cfg.EndpointURLMaxLength,
 		DeliveryStrategy: capir.DeliveryStrategyCap{
-			MaxRetries:        int32(maxRetries),
-			BackoffStrategy:   cfg.DeliveryStrategy.BackoffStrategy,
+			MaxRetries:          int32(maxRetries),
+			BackoffStrategy:     cfg.DeliveryStrategy.BackoffStrategy,
 			BaseIntervalSeconds: int32OrDefault(cfg.DeliveryStrategy.BaseIntervalSeconds, 1),
 			MaxIntervalSeconds:  int32OrDefault(cfg.DeliveryStrategy.MaxIntervalSeconds, 60),
-			TimeoutSeconds:    int32OrDefault(cfg.DeliveryStrategy.TimeoutSeconds, 5),
+			TimeoutSeconds:      int32OrDefault(cfg.DeliveryStrategy.TimeoutSeconds, 5),
 		},
 		DeadLetterQueue: dlq,
 	})
@@ -167,9 +167,9 @@ func (WebhookPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 	sort.Strings(sortedEvents)
 
 	return capir.EntityCapabilities{
-		Entity:      e,
-		Patterns:    []string{"webhook"},
-		WebhookEndpoints: endpoints,
+		Entity:               e,
+		Patterns:             []string{"webhook"},
+		WebhookEndpoints:     endpoints,
 		AllowedWebhookEvents: sortedEvents,
 	}, nil
 }

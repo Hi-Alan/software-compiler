@@ -1,22 +1,22 @@
-// Package tir2 is the v2 Target IR: the portable technical shape the S3a
+// Package tir is the v2 Target IR: the portable technical shape the S3a
 // lowering (internal/lower) produces and the S3b target vocabulary renders.
 //
 // It is the sc-mini TIR design re-grounded on the parent project's contracts
-// (S3-0 report §3): where CapIR says what the application can do, tir2 says
+// (S3-0 report §3): where CapIR says what the application can do, tir says
 // how the chosen target will do it — storage columns, endpoints, routes,
 // pages. The old internal/tir stays untouched until the S3d cutover; the two
 // packages coexist behind the --pipeline switch.
 //
 // One rule holds across the whole package (task S3a architecture constraints
-// 2 and 6): tir2 states structural facts — a declared type, a column, a rule —
+// 2 and 6): tir states structural facts — a declared type, a column, a rule —
 // and never the spelling a particular language, framework, or storage engine
 // gives them. No Type field carries a per-language or per-dialect spelling
-// (the tokens the acceptance grep bans — internal/tir2/spelling_test.go
+// (the tokens the acceptance grep bans — internal/tir/spelling_test.go
 // enforces this durably): Type fields carry the declared BIR type name, and
-// the target vocabulary (S3b) owns every spelling decision. A tir2 carrying a
+// the target vocabulary (S3b) owns every spelling decision. A tir carrying a
 // spelling would be an IR only one target could read.
 //
-// Provenance (S3-0-decisions D4): tir2 nodes do not embed SourceRefs. CapIR
+// Provenance (S3-0-decisions D4): tir nodes do not embed SourceRefs. CapIR
 // keeps the full trace (including the input contract's field-level Source),
 // and the v2 TIR may gain an optional side-car trace file at lowering time if
 // PROC-TRACE-001 coverage requires it — that decision lands with the first
@@ -25,11 +25,11 @@
 // Physical names: column and table names derived by the lowering from the
 // cross-target naming conventions (internal/naming) are structural facts like
 // sc-mini's, not language spellings. CapIR never carries them (hard input
-// contract constraint); tir2 is the first layer where they exist.
+// contract constraint); tir is the first layer where they exist.
 //
 // STATUS (S3a-2): the crud / lookup / lifecycle / crud-behaviors(soft_delete)
 // batch populates the storage, endpoint, transition, page and menu carriers and
-// locks the first v2 IR goldens (backend.ir.v2.yaml / frontend.ir.v2.yaml);
+// locks the first v2 IR goldens (backend.ir.yaml / frontend.ir.yaml);
 // S3a-2 adds the relation completions (master-detail projections, tree
 // hierarchy), the terminal-state deny guard (Endpoint.Guards) and the
 // lifecycle field-rule enforcement (Endpoint.StateRules,
@@ -47,7 +47,7 @@
 // mode (constraint 4: their producer — DP L1 detail views — does not exist
 // yet), and the capability carriers of later batches (each lands with its
 // batch, README §4 discipline 5).
-package tir2
+package tir
 
 // Backend is the server-shaped v2 target IR.
 //

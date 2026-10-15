@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // Declared Service (RFC-0019 §3/§5, S5-B). Backend.Services is the
 // application-level service registry in target-IR form: the portable

@@ -3,16 +3,16 @@ package lower
 import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // lowerFrontend lowers one entity's API clients, menus and pages. The page
 // facts are the frontend-controls carrier: each form field's type / enum /
 // selector facts are what the target's widget registry (the nine type-keyed
 // controls) selects and fills from.
-func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabilities, in *capir.EntityInput) {
+func lowerFrontend(l *lowering, frontend *tir.Frontend, ec *capir.EntityCapabilities, in *capir.EntityInput) {
 	for _, api := range ec.APIs {
-		frontend.APIs = append(frontend.APIs, tir2.API{
+		frontend.APIs = append(frontend.APIs, tir.API{
 			Name:        api.Name,
 			Entity:      api.Entity,
 			Base:        api.Base,
@@ -20,7 +20,7 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 		})
 	}
 	for _, menu := range ec.Menus {
-		frontend.Menus = append(frontend.Menus, tir2.Menu{
+		frontend.Menus = append(frontend.Menus, tir.Menu{
 			Title: menu.Title,
 			Path:  menu.Path,
 			Icon:  menu.Icon,
@@ -47,8 +47,8 @@ func lowerFrontend(l *lowering, frontend *tir2.Frontend, ec *capir.EntityCapabil
 // luck: the page's read set and the response's key set are the same fact, read
 // from the one carrier both derive from. A page may not keep a BIR column the
 // PS narrowed away, and it may not keep one the L2 fallback never carried.
-func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap, authz *entityAuthz) tir2.Page {
-	out := tir2.Page{
+func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput, page capir.PageCap, authz *entityAuthz) tir.Page {
+	out := tir.Page{
 		Kind:         page.Kind,
 		Mode:         page.Mode,
 		Entity:       page.Entity,
@@ -78,7 +78,7 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 			if !l.listColumnCarries(ec.Entity, f) {
 				continue
 			}
-			out.Columns = append(out.Columns, tir2.PageCol{
+			out.Columns = append(out.Columns, tir.PageCol{
 				Name:  f.Name,
 				Label: fieldLabel(f),
 				Type:  f.Type,
@@ -91,7 +91,7 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 			if f == nil || authz.Cropped[f.Name] {
 				continue
 			}
-			pf := tir2.PageField{
+			pf := tir.PageField{
 				Name:     f.Name,
 				Label:    fieldLabel(f),
 				Type:     f.Type,
@@ -102,7 +102,7 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 			pf.Scale, pf.Currency, pf.Unit, pf.Numeric = f.Scale, f.Currency, f.Unit, numericSpec(f)
 			if f.Type == "address" {
 				for _, sub := range f.SubFields {
-					out.Fields = append(out.Fields, tir2.PageField{Name: f.Name + "_" + sub.Name, Label: fieldLabel(f) + " " + sub.Name, Type: "string", Required: sub.Required, Readonly: pf.Readonly})
+					out.Fields = append(out.Fields, tir.PageField{Name: f.Name + "_" + sub.Name, Label: fieldLabel(f) + " " + sub.Name, Type: "string", Required: sub.Required, Readonly: pf.Readonly})
 				}
 				continue
 			}
@@ -117,9 +117,9 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 			out.Fields = append(out.Fields, pf)
 		}
 		if lc := ec.Lifecycle; lc != nil {
-			pl := &tir2.PageLifecycle{Field: lc.Field}
+			pl := &tir.PageLifecycle{Field: lc.Field}
 			for _, tr := range lc.Transitions {
-				pl.Transitions = append(pl.Transitions, tir2.TransitionRule{
+				pl.Transitions = append(pl.Transitions, tir.TransitionRule{
 					From: tr.From, To: tr.To, Action: tr.Action,
 				})
 			}
@@ -128,9 +128,9 @@ func (l *lowering) lowerPage(ec *capir.EntityCapabilities, in *capir.EntityInput
 			// fields. yaml.v3 sorts map keys on encode, so the map stays
 			// deterministic in the artifacts.
 			if len(lc.FieldRules) != 0 {
-				pl.FieldRules = make(map[string]tir2.LifecycleStateFieldRules, len(lc.FieldRules))
+				pl.FieldRules = make(map[string]tir.LifecycleStateFieldRules, len(lc.FieldRules))
 				for state, rules := range lc.FieldRules {
-					pl.FieldRules[state] = tir2.LifecycleStateFieldRules{
+					pl.FieldRules[state] = tir.LifecycleStateFieldRules{
 						Editable: append([]string(nil), rules.Editable...),
 						Required: append([]string(nil), rules.Required...),
 					}
@@ -178,8 +178,8 @@ func (l *lowering) listColumnCarries(entity string, f *capir.InputField) bool {
 // display field is the target's declared DisplayField when it is a catalog,
 // else the target's first string/enum field (the v1 targetDisplayField rule).
 // Sentinel/sort facts ride along only for catalogs.
-func (l *lowering) selector(in *capir.EntityInput, ref *capir.InputRef) *tir2.Selector {
-	out := &tir2.Selector{
+func (l *lowering) selector(in *capir.EntityInput, ref *capir.InputRef) *tir.Selector {
+	out := &tir.Selector{
 		Entity: ref.Target,
 		Path:   naming.ResourcePath(ref.Target),
 	}

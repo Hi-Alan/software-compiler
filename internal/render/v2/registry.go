@@ -15,15 +15,15 @@ import (
 // The live set is the set the generic driver implements; a scope lands here
 // with the batch that walks it (README §4 discipline 5: no dead values).
 // page and api are the frontend scopes (S3b vue batch): page renders once
-// per v2 page (tir2.Page), api once per frontend API client entry
-// (tir2.API).
+// per v2 page (tir.Page), api once per frontend API client entry
+// (tir.API).
 const (
 	ScopeApp    = "app"    // once, against the whole application
 	ScopeEntity = "entity" // once per schema-emitting entity
 	ScopePage   = "page"   // once per frontend page
 	ScopeAPI    = "api"    // once per frontend API client entry
 	// ScopeService (S5-B) renders once per declared service
-	// (tir2.Backend.Services): the contract (regenerated every build) and
+	// (tir.Backend.Services): the contract (regenerated every build) and
 	// the once implementation are per-service products (RFC-0019 §5).
 	ScopeService = "service"
 )
@@ -78,7 +78,7 @@ type Overlay struct {
 	// current context (e.g. a subject contract with no permission-bearing
 	// endpoint). A non-optional overlay that renders empty is a build error.
 	Optional bool `yaml:"optional"`
-	// PageKind narrows a page-scope overlay to one page kind (tir2.Page.Kind:
+	// PageKind narrows a page-scope overlay to one page kind (tir.Page.Kind:
 	// list | form — the crud recipe's live set). A page-scope overlay without
 	// it renders against every page; a page_kind on any other scope is a
 	// load-time error.
@@ -105,7 +105,7 @@ type OverlayRegistry struct {
 	// emits; a type absent from it fails the build.
 	Columns map[string]string `yaml:"columns"`
 	// Constraints maps a validation constraint kind to its rule fragment. The
-	// kind closed set lives in tir2.Constraint; an unregistered kind fails.
+	// kind closed set lives in tir.Constraint; an unregistered kind fails.
 	Constraints map[string]string `yaml:"constraints"`
 	// Actions maps an IR action to the controller method fragment that
 	// implements it.

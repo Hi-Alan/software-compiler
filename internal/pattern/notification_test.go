@@ -19,7 +19,7 @@ func TestNotificationExpand(t *testing.T) {
 	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch":          true,
-			"events":   []interface{}{"create", "update"},
+			"events":         []interface{}{"create", "update"},
 			"auto_subscribe": []string{"creator"},
 			"rules": []map[string]any{
 				{
@@ -62,8 +62,8 @@ func TestNotificationRequiresLifecycleForStateChange(t *testing.T) {
 
 	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
-			"watch":    true,
-			"events":   []string{"state_change"},
+			"watch":  true,
+			"events": []string{"state_change"},
 		}},
 	})
 
@@ -109,8 +109,8 @@ func TestNotificationRules(t *testing.T) {
 
 	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
-			"watch": true,
-			"events":  []interface{}{"create", "update"},
+			"watch":  true,
+			"events": []interface{}{"create", "update"},
 			"rules": []map[string]any{
 				{
 					"event":      "create",

@@ -2,7 +2,7 @@ package v2
 
 import (
 	"fmt"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // buildDeriveBody resolves a declared recipe through the target's fragment
@@ -20,7 +20,7 @@ func buildDeriveBody(r *Renderer, ctx *EntityContext) (string, error) {
 	return r.execFragment(rel, ctx)
 }
 
-func deriveNeedsSubject(ep *tir2.Endpoint) bool {
+func deriveNeedsSubject(ep *tir.Endpoint) bool {
 	for _, d := range ep.Derives {
 		if d.RequireTargetCreate || d.TargetOwnerField != "" {
 			return true
@@ -30,12 +30,12 @@ func deriveNeedsSubject(ep *tir2.Endpoint) bool {
 }
 
 type DeriveView struct {
-	tir2.DeriveAction
+	tir.DeriveAction
 	CreateRoles     []string
 	HasCreatePolicy bool
 }
 
-func deriveViews(ep *tir2.Endpoint) []DeriveView {
+func deriveViews(ep *tir.Endpoint) []DeriveView {
 	var out []DeriveView
 	for _, d := range ep.Derives {
 		v := DeriveView{DeriveAction: d}

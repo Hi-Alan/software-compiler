@@ -16,12 +16,12 @@ func (AttachmentPattern) Name() string { return "attachment" }
 func (AttachmentPattern) Requires() []string { return []string{"crud"} }
 
 type attachmentConfig struct {
-	StorageBackend         string           `json:"storage_backend"`
-	MaxFileSizeBytes       *int64           `json:"max_file_size_bytes"`
-	FileTypes              []string         `json:"file_types"`
-	ThumbnailGeneration    thumbnailConfig  `json:"thumbnail_generation"`
-	VirusScan              virusScanConfig  `json:"virus_scan"`
-	AccessInheritance      bool             `json:"access_inheritance"`
+	StorageBackend      string          `json:"storage_backend"`
+	MaxFileSizeBytes    *int64          `json:"max_file_size_bytes"`
+	FileTypes           []string        `json:"file_types"`
+	ThumbnailGeneration thumbnailConfig `json:"thumbnail_generation"`
+	VirusScan           virusScanConfig `json:"virus_scan"`
+	AccessInheritance   bool            `json:"access_inheritance"`
 }
 
 type thumbnailConfig struct {
@@ -145,11 +145,11 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	}
 
 	return capir.EntityCapabilities{
-		Entity:      e,
-		Patterns:    []string{"attachment"},
-		Endpoints:   endpoints,
+		Entity:       e,
+		Patterns:     []string{"attachment"},
+		Endpoints:    endpoints,
 		QueryIntents: queryIntents,
-		Attachment:  attachmentCaps,
+		Attachment:   attachmentCaps,
 	}, nil
 }
 

@@ -2,7 +2,7 @@ package lower
 
 import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // lowerServices projects the application-level Declared Service registry
@@ -16,30 +16,30 @@ import (
 // a service (RFC-0019 §6: this round's only consumer is the S5b Action
 // effect reference). The contract and once implementation are render-side
 // products, spelled by the target from its service-scope overlays.
-func lowerServices(cap *capir.Document) []tir2.Service {
+func lowerServices(cap *capir.Document) []tir.Service {
 	if len(cap.Services) == 0 {
 		return nil
 	}
-	out := make([]tir2.Service, 0, len(cap.Services))
+	out := make([]tir.Service, 0, len(cap.Services))
 	for _, s := range cap.Services {
-		ts := tir2.Service{
+		ts := tir.Service{
 			Name:        s.Name,
 			Title:       s.Title,
 			Description: s.Description,
 			UsableIn:    append([]string(nil), s.UsableIn...),
 		}
 		for _, p := range s.Inputs {
-			ts.Inputs = append(ts.Inputs, tir2.ServiceParam{
+			ts.Inputs = append(ts.Inputs, tir.ServiceParam{
 				Name: p.Name, Type: p.Type, Target: p.Target, Required: p.Required,
 			})
 		}
 		for _, p := range s.Outputs {
-			ts.Outputs = append(ts.Outputs, tir2.ServiceParam{
+			ts.Outputs = append(ts.Outputs, tir.ServiceParam{
 				Name: p.Name, Type: p.Type, Target: p.Target, Required: p.Required,
 			})
 		}
 		for _, e := range s.Errors {
-			ts.Errors = append(ts.Errors, tir2.ServiceError{Code: e.Code, Retryable: e.Retryable})
+			ts.Errors = append(ts.Errors, tir.ServiceError{Code: e.Code, Retryable: e.Retryable})
 		}
 		out = append(out, ts)
 	}

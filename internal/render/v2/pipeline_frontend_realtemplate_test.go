@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file is the REAL-TEMPLATE-axis gate (R54). Every other frontend test
@@ -39,7 +39,7 @@ var realFrontendTargets = []string{"vue.v2", "vue-cap.v2"}
 // TestRenderRealTemplateBlocksPanel is the ps:blocks REAL-TEMPLATE-axis gate.
 //
 // It loads the real target directory (not a synthetic one) and renders a
-// form page carrying a tir2.PageBlock through the REAL form.vue.jet. The real
+// form page carrying a tir.PageBlock through the REAL form.vue.jet. The real
 // template's block branch emits one <t-collapse-panel header="{{ .Title }}">;
 // the title must be the block's Title. Mutating the real template's header
 // from .Title to .ID — still a valid template — makes this fail, which is the
@@ -50,7 +50,7 @@ func TestRenderRealTemplateBlocksPanel(t *testing.T) {
 			r := loadFrontendFixture(t, realTemplateDir(target))
 
 			fe := fixtureFrontend()
-			block := []tir2.PageBlock{{
+			block := []tir.PageBlock{{
 				ID: "main", Type: "field-group", Title: "基本信息",
 				Fields: []string{"name", "budget"},
 			}}
@@ -85,7 +85,7 @@ func TestRenderRealTemplateBlocksPanel(t *testing.T) {
 // gate.
 //
 // It loads the real target directory and renders a list page carrying a
-// tir2.PageCol with a CellExpr through the REAL list.vue.jet. The real
+// tir.PageCol with a CellExpr through the REAL list.vue.jet. The real
 // template's cell branch emits `, cell: (h: …) => h('span', <cell_expr>)`.
 // Dropping that branch (e.g. `{{ if .CellExpr }}` -> `{{ if false }}`) makes
 // this fail, which is the proof the real file is load-bearing.
@@ -95,7 +95,7 @@ func TestRenderRealTemplateComposeColumnCell(t *testing.T) {
 			r := loadFrontendFixture(t, realTemplateDir(target))
 
 			fe := fixtureFrontend()
-			fe.Pages[0].Columns = append(fe.Pages[0].Columns, tir2.PageCol{
+			fe.Pages[0].Columns = append(fe.Pages[0].Columns, tir.PageCol{
 				Name: "identity", Label: "客户", Type: "compose",
 				Format:   "{name} · {level}",
 				Parts:    []string{"name", "level"},
@@ -148,7 +148,7 @@ func reportingWire() *wire.Contract {
 
 // renderRealList renders the fixture frontend (optionally patched) through the
 // real target directory and returns the real list.vue.jet output.
-func renderRealList(t *testing.T, target string, patch func(*tir2.Frontend), w *wire.Contract) string {
+func renderRealList(t *testing.T, target string, patch func(*tir.Frontend), w *wire.Contract) string {
 	t.Helper()
 	r := loadFrontendFixture(t, realTemplateDir(target))
 	if w != nil {
@@ -170,7 +170,7 @@ func renderRealList(t *testing.T, target string, patch func(*tir2.Frontend), w *
 }
 
 // renderRealForm is renderRealList for the form page component.
-func renderRealForm(t *testing.T, target string, patch func(*tir2.Frontend)) string {
+func renderRealForm(t *testing.T, target string, patch func(*tir.Frontend)) string {
 	t.Helper()
 	r := loadFrontendFixture(t, realTemplateDir(target))
 	fe := fixtureFrontend()
@@ -251,7 +251,7 @@ func TestRenderRealTemplateListBreakdowns(t *testing.T) {
 // TestRenderRealTemplateFormDerive is the ps:derive REAL-TEMPLATE gate for the
 // form page.
 //
-// It attaches one tir2.DeriveAction to the form pages and renders through the
+// It attaches one tir.DeriveAction to the form pages and renders through the
 // REAL form.vue.jet. The real template's derives branch imports the entity's
 // derive caller, defines runDerive, and renders one invoke button per action.
 // Dropping the branch (`{{ if .Derives }}` -> `{{ if false }}`) makes this
@@ -264,8 +264,8 @@ func TestRenderRealTemplateListBreakdowns(t *testing.T) {
 func TestRenderRealTemplateFormDerive(t *testing.T) {
 	for _, target := range realFrontendTargets {
 		t.Run(target, func(t *testing.T) {
-			derives := []tir2.DeriveAction{{Action: "convert"}}
-			got := renderRealForm(t, target, func(fe *tir2.Frontend) {
+			derives := []tir.DeriveAction{{Action: "convert"}}
+			got := renderRealForm(t, target, func(fe *tir.Frontend) {
 				fe.Pages[1].Derives = derives
 				fe.Pages[2].Derives = derives
 			})
@@ -292,9 +292,9 @@ func TestRenderRealTemplateFormDerive(t *testing.T) {
 func TestRenderRealTemplateAddressColumnCell(t *testing.T) {
 	for _, target := range realFrontendTargets {
 		t.Run(target, func(t *testing.T) {
-			got := renderRealList(t, target, func(fe *tir2.Frontend) {
+			got := renderRealList(t, target, func(fe *tir.Frontend) {
 				fe.Pages[0].Columns = append(fe.Pages[0].Columns,
-					tir2.PageCol{Name: "addr", Label: "地址", Type: "address"})
+					tir.PageCol{Name: "addr", Label: "地址", Type: "address"})
 			}, nil)
 
 			want := "cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.addr_line1, row.addr_line2, row.addr_city, row.addr_region, row.addr_country, row.addr_postal_code].filter(Boolean).join(', ')"

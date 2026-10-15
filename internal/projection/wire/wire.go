@@ -25,7 +25,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // CreatedIDResponse names the JSON shape a create handler returns ({id}).
@@ -220,7 +220,7 @@ type BreakdownRow struct {
 // (WIRE-001 — a composed source no backend route implements). Structural
 // gaps — a page whose entity the DP did not project — are errors, never
 // diagnostics: they are pipeline bugs, not declarable input states.
-func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Frontend) (*Contract, []diagnostic.Diagnostic, error) {
+func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Frontend) (*Contract, []diagnostic.Diagnostic, error) {
 	if dp == nil {
 		return nil, nil, fmt.Errorf("wire: the data projection is required")
 	}
@@ -238,9 +238,9 @@ func Wire(dp *projection.Projection, backend *tir2.Backend, frontend *tir2.Front
 		baseByAPI[api.Name] = api.Base
 		baseByEntity[api.Entity] = api.Base
 	}
-	fieldsByEntity := map[string]map[string]tir2.Field{}
+	fieldsByEntity := map[string]map[string]tir.Field{}
 	for _, ent := range backend.Entities {
-		fields := make(map[string]tir2.Field, len(ent.Fields))
+		fields := make(map[string]tir.Field, len(ent.Fields))
 		for _, f := range ent.Fields {
 			fields[f.Name] = f
 		}
@@ -342,7 +342,7 @@ func wire001(location, message string) diagnostic.Diagnostic {
 // declared filter and sort keys. The keys mirror what the backend store
 // actually implements — both halves read the same DP L3 ruling, which is what
 // makes a client/backend disagreement a construction-time impossibility.
-func listSource(page *tir2.Page, base string, dp *projection.EntityProjection) Source {
+func listSource(page *tir.Page, base string, dp *projection.EntityProjection) Source {
 	pagination := &PaginationShape{}
 	if dp.Pagination != nil {
 		pagination.Mode = dp.Pagination.Mode
@@ -385,7 +385,7 @@ func listSource(page *tir2.Page, base string, dp *projection.EntityProjection) S
 // own; its consumption is the fields it composes from, so its Parts — not its
 // name — are the row keys it contributes, the same rule the L2 derivation
 // uses (projection.viewConsumptionSet).
-func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[string]tir2.Field) ([]string, error) {
+func listRowFields(page *tir.Page, dp *projection.EntityProjection, fields map[string]tir.Field) ([]string, error) {
 	known := map[string]bool{}
 	for _, k := range dp.ListKeys {
 		known[k] = true
@@ -406,7 +406,7 @@ func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[
 	// addField contributes one storage field's row keys: the field itself plus,
 	// for a composite, its money/quantity satellite — exactly the keys the L2
 	// derivation laid out for a plain column of that name.
-	addField := func(f tir2.Field) error {
+	addField := func(f tir.Field) error {
 		if err := add(f.Name); err != nil {
 			return err
 		}
@@ -482,7 +482,7 @@ func listRowFields(page *tir2.Page, dp *projection.EntityProjection, fields map[
 // sc-mini's WIRE-001 class, kept as the composition rule here). A catalog no
 // API entry declares raises WIRE-001 and contributes no source: the contract
 // reports the gap, it does not silently shrink or silently guess a path.
-func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, dpByEntity map[string]*projection.EntityProjection, baseByEntity map[string]string, backend *tir2.Backend) ([]Source, []diagnostic.Diagnostic) {
+func formSources(page *tir.Page, base string, dp *projection.EntityProjection, dpByEntity map[string]*projection.EntityProjection, baseByEntity map[string]string, backend *tir.Backend) ([]Source, []diagnostic.Diagnostic) {
 	var out []Source
 	var diags []diagnostic.Diagnostic
 	seen := map[string]bool{}
@@ -563,7 +563,7 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 
 // isEditForm tells the create form from the edit form by the mode the
 // pattern declared on the page (CapIR PageCap.Mode, carried through Lower
-// into tir2.Page.Mode) — the create/edit route a pattern expands is a
+// into tir.Page.Mode) — the create/edit route a pattern expands is a
 // structural fact, and the pattern is where that fact is decided. This
 // replaces an earlier inference from page.Path: the wire used to search the
 // route for `:id`, re-deriving in a consumer what the producer had already
@@ -580,12 +580,12 @@ func formSources(page *tir2.Page, base string, dp *projection.EntityProjection, 
 // silently, so the honest reading is "not declared ⇒ not edit" plus the
 // comment that says why. Making the empty case an error is a behavior
 // change and is not this batch's call.
-func isEditForm(page *tir2.Page) bool {
+func isEditForm(page *tir.Page) bool {
 	return page.Mode == "edit"
 }
 
 // hasAction reports whether the entity's endpoint exposes the action.
-func hasAction(backend *tir2.Backend, entity, action string) bool {
+func hasAction(backend *tir.Backend, entity, action string) bool {
 	for _, ep := range backend.Endpoints {
 		if ep.Resource != entity {
 			continue
@@ -616,7 +616,7 @@ var routeActions = map[string]map[string]string{
 // face — the check verifies the two declarations agree rather than trusting
 // a shared derivation, which is what makes it a cross-check and not a
 // self-reflection of one function's output.
-func checkSourcesAgainstRoutes(views []ViewShape, backend *tir2.Backend) []diagnostic.Diagnostic {
+func checkSourcesAgainstRoutes(views []ViewShape, backend *tir.Backend) []diagnostic.Diagnostic {
 	var diags []diagnostic.Diagnostic
 	for _, view := range views {
 		for _, src := range view.Sources {
@@ -634,7 +634,7 @@ func checkSourcesAgainstRoutes(views []ViewShape, backend *tir2.Backend) []diagn
 // source: a stats or breakdown read maps onto the Backend.Reporting routes
 // (not resource endpoints, so the verb/action mapping does not apply — a GET
 // whose transport path names the stats or a breakdown route is served).
-func reportingRouteMatches(backend *tir2.Backend, src Source) bool {
+func reportingRouteMatches(backend *tir.Backend, src Source) bool {
 	if src.Method != "GET" {
 		return false
 	}
@@ -659,7 +659,7 @@ func reportingRouteMatches(backend *tir2.Backend, src Source) bool {
 // append in declaration order. The endpoint paths carry the /api transport
 // prefix (the frontend bases' lexicon) and are re-verified against the
 // backend face by the cross-check.
-func attachReporting(views []ViewShape, backend *tir2.Backend) {
+func attachReporting(views []ViewShape, backend *tir.Backend) {
 	for i := range backend.Reporting {
 		rep := &backend.Reporting[i]
 		statsPath := "/api/" + rep.Stats.Path
@@ -750,7 +750,7 @@ func listViewById(views []ViewShape, entity string) *ViewShape {
 // source adds /:id), with the verb mapping to an action that endpoint
 // exposes. The reporting routes (stats / breakdowns) are checked separately
 // by reportingRouteMatches.
-func routeMatches(backend *tir2.Backend, src Source) bool {
+func routeMatches(backend *tir.Backend, src Source) bool {
 	shapes, ok := routeActions[src.Method]
 	if !ok {
 		return false

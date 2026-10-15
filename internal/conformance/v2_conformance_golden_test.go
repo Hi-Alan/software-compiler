@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
@@ -62,7 +62,7 @@ var r9b1Samples = []r9b1Sample{
 
 // r9b1V2Artifacts are the three artifacts every v2 run writes: the two
 // target IRs and the data projection (whose `wire` section is DP L4).
-var r9b1V2Artifacts = []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"}
+var r9b1V2Artifacts = []string{"backend.ir.yaml", "frontend.ir.yaml", "data.projection.yaml"}
 
 // r9b1Compile runs the v2 pipeline over one conformance sample and returns
 // the parsed IRs plus the raw artifact bytes.
@@ -72,7 +72,7 @@ var r9b1V2Artifacts = []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "dat
 // BackendTarget != ""`), so this stays a pure lowering check and touches no
 // templates directory — the same reason TestV2IRGolden compiles without a
 // target.
-func r9b1Compile(t *testing.T, sample r9b1Sample) (map[string]string, *tir2.Backend, *tir2.Frontend) {
+func r9b1Compile(t *testing.T, sample r9b1Sample) (map[string]string, *tir.Backend, *tir.Frontend) {
 	t.Helper()
 	inputDir := filepath.Join("..", "..", "conformance", filepath.FromSlash(sample.suite), "input")
 	outputDir := t.TempDir()
@@ -100,13 +100,13 @@ func r9b1Compile(t *testing.T, sample r9b1Sample) (map[string]string, *tir2.Back
 	// res.FrontendV2 so the assertions read the same artifact the golden
 	// compares — a struct built in memory could drift from its own
 	// serialization without any of these checks noticing.
-	var backend tir2.Backend
-	if err := yaml.Unmarshal([]byte(raw["backend.ir.v2.yaml"]), &backend); err != nil {
-		t.Fatalf("decode backend.ir.v2.yaml for %s: %v", sample.suite, err)
+	var backend tir.Backend
+	if err := yaml.Unmarshal([]byte(raw["backend.ir.yaml"]), &backend); err != nil {
+		t.Fatalf("decode backend.ir.yaml for %s: %v", sample.suite, err)
 	}
-	var frontend tir2.Frontend
-	if err := yaml.Unmarshal([]byte(raw["frontend.ir.v2.yaml"]), &frontend); err != nil {
-		t.Fatalf("decode frontend.ir.v2.yaml for %s: %v", sample.suite, err)
+	var frontend tir.Frontend
+	if err := yaml.Unmarshal([]byte(raw["frontend.ir.yaml"]), &frontend); err != nil {
+		t.Fatalf("decode frontend.ir.yaml for %s: %v", sample.suite, err)
 	}
 	return raw, &backend, &frontend
 }
@@ -174,9 +174,9 @@ func TestV2ConformanceSampleGoldens(t *testing.T) {
 // column's Label and reorders a form page's Fields, so those two facts reach
 // the frontend IR. R50 slice B then dropped `ps:emphasis`: ProjectV2 also
 // overwrites a plain list column's Emphasis. R50 slice C dropped `ps:blocks`:
-// tir2.Page now carries Blocks (tir2.PageBlock) and ProjectV2 writes them from
+// tir.Page now carries Blocks (tir.PageBlock) and ProjectV2 writes them from
 // the view's MaterializeBlocks. R53 slice D dropped `ps:compose`:
-// tir2.PageCol now carries Format/Parts/CellExpr and ProjectV2 appends a
+// tir.PageCol now carries Format/Parts/CellExpr and ProjectV2 appends a
 // compose column with cellExpr(cs.Format, cs.Parts). Each remaining entry is
 // measured against a PS-bearing input — see reports/R11-presentation-gamma.md
 // §1 for the per-capability evidence.
@@ -230,7 +230,7 @@ func TestV2ConformanceSamplesDeclarePending(t *testing.T) {
 // or kept a hardcoded default. This input carries 0-, 2- and 3-digit
 // currencies plus two integer units, so an implementation that ignores the
 // table produces different bytes. These assertions restate exactly that, in
-// the v2 carrier that carries it (tir2.Field.Numeric / .StorageType and the
+// the v2 carrier that carries it (tir.Field.Numeric / .StorageType and the
 // endpoint's FieldConstraints.Numeric).
 //
 // What v2 does NOT carry, and this test therefore does not pretend to pin:
@@ -399,7 +399,7 @@ func TestV2LifecycleSample(t *testing.T) {
 	// The whole edge set, from the input. `(from, action)` stays unique per
 	// spec/level-2-profile.md; reject and cancel each leave several sources
 	// and are declared as one transition per source.
-	wantRules := []tir2.TransitionRule{
+	wantRules := []tir.TransitionRule{
 		{From: "draft", To: "submitted", Action: "submit"},
 		{From: "submitted", To: "under_review", Action: "review"},
 		{From: "under_review", To: "approved", Action: "approve"},
@@ -458,7 +458,7 @@ func TestV2LifecycleSample(t *testing.T) {
 	if !endpoint.Transitions {
 		t.Errorf("ProcurementOrder endpoint must mark that it carries the transition routes")
 	}
-	var deny *tir2.Guard
+	var deny *tir.Guard
 	for i := range endpoint.Guards {
 		if endpoint.Guards[i].Kind == "terminal_state_deny" {
 			deny = &endpoint.Guards[i]
@@ -626,7 +626,7 @@ func TestV2QuoteToCashLevel1Sample(t *testing.T) {
 	// strength appearing here would mean the sample's identity changed.
 	wantEdges := map[string]bool{
 		"Customer/contacts": true, "Customer/quotes": true, "Customer/orders": true,
-		"Contact/customer": true,
+		"Contact/customer":    true,
 		"Product/quote_lines": true, "Product/order_lines": true,
 		"Quote/customer": true, "Quote/lines": true, "Quote/sales_orders": true,
 		"QuoteLine/quote": true, "QuoteLine/product": true,
@@ -676,7 +676,7 @@ func r9b1Contains(list []string, want string) bool {
 	return false
 }
 
-func r9b1Entity(t *testing.T, backend *tir2.Backend, name string) *tir2.Entity {
+func r9b1Entity(t *testing.T, backend *tir.Backend, name string) *tir.Entity {
 	t.Helper()
 	for i := range backend.Entities {
 		if backend.Entities[i].Name == name {
@@ -687,7 +687,7 @@ func r9b1Entity(t *testing.T, backend *tir2.Backend, name string) *tir2.Entity {
 	return nil
 }
 
-func r9b1Field(t *testing.T, entity *tir2.Entity, name string) *tir2.Field {
+func r9b1Field(t *testing.T, entity *tir.Entity, name string) *tir.Field {
 	t.Helper()
 	for i := range entity.Fields {
 		if entity.Fields[i].Name == name {
@@ -698,7 +698,7 @@ func r9b1Field(t *testing.T, entity *tir2.Entity, name string) *tir2.Field {
 	return nil
 }
 
-func r9b1Endpoint(t *testing.T, backend *tir2.Backend, resource string) *tir2.Endpoint {
+func r9b1Endpoint(t *testing.T, backend *tir.Backend, resource string) *tir.Endpoint {
 	t.Helper()
 	for i := range backend.Endpoints {
 		if backend.Endpoints[i].Resource == resource {
@@ -709,7 +709,7 @@ func r9b1Endpoint(t *testing.T, backend *tir2.Backend, resource string) *tir2.En
 	return nil
 }
 
-func r9b1Constraint(t *testing.T, list []tir2.FieldConstraints, field string) *tir2.FieldConstraints {
+func r9b1Constraint(t *testing.T, list []tir.FieldConstraints, field string) *tir.FieldConstraints {
 	t.Helper()
 	for i := range list {
 		if list[i].Field == field {
@@ -720,7 +720,7 @@ func r9b1Constraint(t *testing.T, list []tir2.FieldConstraints, field string) *t
 	return nil
 }
 
-func r9b1PageLifecycle(t *testing.T, frontend *tir2.Frontend, entity string) *tir2.PageLifecycle {
+func r9b1PageLifecycle(t *testing.T, frontend *tir.Frontend, entity string) *tir.PageLifecycle {
 	t.Helper()
 	for _, page := range frontend.Pages {
 		if page.Entity == entity && page.Lifecycle != nil {
@@ -730,7 +730,7 @@ func r9b1PageLifecycle(t *testing.T, frontend *tir2.Frontend, entity string) *ti
 	return nil
 }
 
-func r9b1FormField(t *testing.T, frontend *tir2.Frontend, entity, field string) *tir2.PageField {
+func r9b1FormField(t *testing.T, frontend *tir.Frontend, entity, field string) *tir.PageField {
 	t.Helper()
 	for _, page := range frontend.Pages {
 		if page.Entity != entity || page.Kind != "form" {
@@ -745,7 +745,7 @@ func r9b1FormField(t *testing.T, frontend *tir2.Frontend, entity, field string) 
 	return nil
 }
 
-func r9b1HasMenu(menus []tir2.Menu, entity string) bool {
+func r9b1HasMenu(menus []tir.Menu, entity string) bool {
 	for _, menu := range menus {
 		if menu.Title == r9b1EntityLabel(entity) {
 			return true
@@ -776,7 +776,7 @@ func r9b1EntityLabel(entity string) string {
 	return ""
 }
 
-func r9b1HasAPI(apis []tir2.API, entity string) bool {
+func r9b1HasAPI(apis []tir.API, entity string) bool {
 	for _, api := range apis {
 		if api.Entity == entity {
 			return true
@@ -785,7 +785,7 @@ func r9b1HasAPI(apis []tir2.API, entity string) bool {
 	return false
 }
 
-func r9b1CountRules(rules []tir2.TransitionRule, from, to string) int {
+func r9b1CountRules(rules []tir.TransitionRule, from, to string) int {
 	n := 0
 	for _, rule := range rules {
 		if rule.From == from && rule.To == to {
@@ -795,8 +795,8 @@ func r9b1CountRules(rules []tir2.TransitionRule, from, to string) int {
 	return n
 }
 
-func r9b1RulesFrom(rules []tir2.TransitionRule, from string) []tir2.TransitionRule {
-	var out []tir2.TransitionRule
+func r9b1RulesFrom(rules []tir.TransitionRule, from string) []tir.TransitionRule {
+	var out []tir.TransitionRule
 	for _, rule := range rules {
 		if rule.From == from {
 			out = append(out, rule)
@@ -805,7 +805,7 @@ func r9b1RulesFrom(rules []tir2.TransitionRule, from string) []tir2.TransitionRu
 	return out
 }
 
-func r9b1CountActionSources(rules []tir2.TransitionRule, action string) int {
+func r9b1CountActionSources(rules []tir.TransitionRule, action string) int {
 	seen := map[string]bool{}
 	for _, rule := range rules {
 		if rule.Action == action {

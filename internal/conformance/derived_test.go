@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // The derived-smoke negative and shape tests. The derived scenarios' value
@@ -30,16 +30,16 @@ func derivedWire() *wirepkg.Contract {
 	}
 }
 
-func derivedBackend() *tir2.Backend {
-	return &tir2.Backend{
-		Entities: []tir2.Entity{{Name: "Customer", Table: "customers"}},
-		Endpoints: []tir2.Endpoint{{
+func derivedBackend() *tir.Backend {
+	return &tir.Backend{
+		Entities: []tir.Entity{{Name: "Customer", Table: "customers"}},
+		Endpoints: []tir.Endpoint{{
 			Resource: "Customer",
 			Path:     "customers",
 			Actions:  []string{"list", "create", "get", "update", "delete"},
-			Validation: tir2.EndpointValidation{
-				Create: []tir2.FieldConstraints{
-					{Field: "name", Constraints: []tir2.Constraint{{Kind: "required"}}},
+			Validation: tir.EndpointValidation{
+				Create: []tir.FieldConstraints{
+					{Field: "name", Constraints: []tir.Constraint{{Kind: "required"}}},
 				},
 			},
 		}},

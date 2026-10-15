@@ -134,9 +134,9 @@ var goParamExemptions = map[string]map[string]string{
 		"enabled": "saved_views.enabled；YAML 未登记（proposal-draft）",
 	},
 	"webhook": {
-		"allowed_events":      "YAML 未登记（proposal-draft，词汇待收口）",
-		"delivery_strategy":   "YAML 未登记（proposal-draft，词汇待收口）",
-		"dead_letter_queue":   "YAML 未登记（proposal-draft，词汇待收口）",
+		"allowed_events":    "YAML 未登记（proposal-draft，词汇待收口）",
+		"delivery_strategy": "YAML 未登记（proposal-draft，词汇待收口）",
+		"dead_letter_queue": "YAML 未登记（proposal-draft，词汇待收口）",
 	},
 	"validation": {
 		"unique_constraint":      "规则键开放词汇（ruleCount），YAML 仅登记 host（proposal-draft）",
@@ -149,9 +149,12 @@ var goParamExemptions = map[string]map[string]string{
 
 // TestRegistryYAMLParamVocabularyConsistentWithGo — 参数面词汇一致性（双向）。
 // 方向 1（硬断言）：Go 接受面 ⊆ registry 声明面（params ∪ proposed_params）∪ 豁免。
-//   —— 防止 Go expander 静默接受未登记参数（词汇分裂 / 契约外扩展）。
+//
+//	—— 防止 Go expander 静默接受未登记参数（词汇分裂 / 契约外扩展）。
+//
 // 方向 2（软报告）：registry 声明但 Go 未处理 = 已知缺口或未来参数，
-//   —— 必须在 docs/patterns/README.md 索引记录；发现未记录的新缺口应补记。
+//
+//	—— 必须在 docs/patterns/README.md 索引记录；发现未记录的新缺口应补记。
 func TestRegistryYAMLParamVocabularyConsistentWithGo(t *testing.T) {
 	dir := registryYAMLDir()
 

@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // Reporting carriers (S4-B, RFC-0018): one host entity's reporting capability
 // as the target will serve it — named time ranges with their resolved window

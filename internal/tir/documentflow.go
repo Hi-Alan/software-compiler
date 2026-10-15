@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // DeriveAction is the declared document-flow recipe, attached to its source
 // endpoint. All field mappings come from CapIR's normalized field/relation

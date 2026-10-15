@@ -8,7 +8,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/conformance"
 )
 
-// The S3a-3 v2 closed-set registrations: tir2 Guard.Kind (now two live
+// The S3a-3 v2 closed-set registrations: tir Guard.Kind (now two live
 // families — terminal_state_deny from S3a-2 and ownership_deny from this
 // batch) and the org-scope ScopeGrant.Kind (the record-level scope
 // vocabulary, S3a-3). Both sets have injectable declaration surfaces:
@@ -38,7 +38,7 @@ entities:
       - { name: owner, type: principal, required: true, label: 负责人 }
 `
 
-// TestV2GuardKindClosedSet registers the tir2 Guard.Kind closed set (S3a-2
+// TestV2GuardKindClosedSet registers the tir Guard.Kind closed set (S3a-2
 // established the family with terminal_state_deny; S3a-3 adds
 // ownership_deny, giving the mechanism its required second member). Each
 // kind's declaration surface must reach the .v2 IR's guard section and change
@@ -148,7 +148,7 @@ entities:
 `
 
 // TestV2OrgScopeKindClosedSet registers the org-scope record filter's scope
-// vocabulary as it lands on tir2.ScopeGrant.Kind (S3a-3). "self" is not a
+// vocabulary as it lands on tir.ScopeGrant.Kind (S3a-3). "self" is not a
 // member: it produces no grant at all (it defers to ownership), so it is not
 // in the emitted set. Each member is declared verbatim in the pattern's
 // params and must change the .v2 IR's row-grant section.

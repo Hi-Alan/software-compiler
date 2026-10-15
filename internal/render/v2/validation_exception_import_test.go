@@ -3,7 +3,7 @@ package v2
 import (
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file pins the ValidationException import guard (S3d review, 2026-10-10).
@@ -21,10 +21,10 @@ import (
 // `crm` sample, which carries no partition field, so the partition-injection
 // branch never rendered.
 
-func importGuardEntity() tir2.Entity {
-	return tir2.Entity{
+func importGuardEntity() tir.Entity {
+	return tir.Entity{
 		Name: "Widget",
-		Fields: []tir2.Field{
+		Fields: []tir.Field{
 			{Name: "label", Column: "label", Type: "string"},
 			{Name: "id", Column: "id", Type: "id", System: true},
 		},
@@ -33,14 +33,14 @@ func importGuardEntity() tir2.Entity {
 
 // partitionedWidget renders the context for an endpoint that injects the
 // partition column on create — the shape that produced the missing import.
-func partitionedWidget(t *testing.T, computed []tir2.ExpressionRule) *EntityContext {
+func partitionedWidget(t *testing.T, computed []tir.ExpressionRule) *EntityContext {
 	t.Helper()
 	return &EntityContext{
 		Entity: importGuardEntity(),
-		Endpoint: &tir2.Endpoint{
+		Endpoint: &tir.Endpoint{
 			Resource:  "Widget",
 			Parameter: "widget",
-			Partition: &tir2.PartitionPolicy{
+			Partition: &tir.PartitionPolicy{
 				PartitionFields:        []string{"tenant"},
 				PartitionColumns:       []string{"tenant_id"},
 				PrimaryPartitionColumn: "tenant_id",
@@ -77,9 +77,9 @@ func TestImportGuardCoversPartitionInjection(t *testing.T) {
 func TestComputedGuardRidesOnHasRules(t *testing.T) {
 	ctx := &EntityContext{
 		Entity:   importGuardEntity(),
-		Endpoint: &tir2.Endpoint{Resource: "Widget", Parameter: "widget"},
+		Endpoint: &tir.Endpoint{Resource: "Widget", Parameter: "widget"},
 	}
-	ctx.Endpoint.Computed = []tir2.ExpressionRule{{Field: "total"}}
+	ctx.Endpoint.Computed = []tir.ExpressionRule{{Field: "total"}}
 	if err := buildControllerView(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestComputedGuardRidesOnHasRules(t *testing.T) {
 func TestImportGuardStaysFalseWhenNothingRenders(t *testing.T) {
 	ctx := &EntityContext{
 		Entity:   importGuardEntity(),
-		Endpoint: &tir2.Endpoint{Resource: "Widget", Parameter: "widget"},
+		Endpoint: &tir.Endpoint{Resource: "Widget", Parameter: "widget"},
 	}
 	if err := buildControllerView(ctx); err != nil {
 		t.Fatal(err)
@@ -116,16 +116,16 @@ func TestImportGuardStaysFalseWhenNothingRenders(t *testing.T) {
 func TestImportGuardEnumeratesEveryRenderingBranch(t *testing.T) {
 	cases := []struct {
 		name string
-		ep   *tir2.Endpoint
+		ep   *tir.Endpoint
 		want bool
 	}{
-		{"none", &tir2.Endpoint{Resource: "W", Parameter: "w"}, false},
-		{"partition_injection", &tir2.Endpoint{Resource: "W", Parameter: "w",
-			Partition: &tir2.PartitionPolicy{InjectOnCreate: true}}, true},
-		{"partition_without_injection", &tir2.Endpoint{Resource: "W", Parameter: "w",
-			Partition: &tir2.PartitionPolicy{PartitionFields: []string{"tenant"}}}, false},
-		{"computed_rides_on_has_rules", &tir2.Endpoint{Resource: "W", Parameter: "w",
-			Computed: []tir2.ExpressionRule{{Field: "f"}}}, true},
+		{"none", &tir.Endpoint{Resource: "W", Parameter: "w"}, false},
+		{"partition_injection", &tir.Endpoint{Resource: "W", Parameter: "w",
+			Partition: &tir.PartitionPolicy{InjectOnCreate: true}}, true},
+		{"partition_without_injection", &tir.Endpoint{Resource: "W", Parameter: "w",
+			Partition: &tir.PartitionPolicy{PartitionFields: []string{"tenant"}}}, false},
+		{"computed_rides_on_has_rules", &tir.Endpoint{Resource: "W", Parameter: "w",
+			Computed: []tir.ExpressionRule{{Field: "f"}}}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

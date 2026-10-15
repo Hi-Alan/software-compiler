@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file pins the **plain** laravel.v2 list query surface (S3b SR-fix):
@@ -24,18 +24,18 @@ import (
 // plainListEntity mirrors the acceptance Partner read shape: a tenant
 // reference plus string/enum list columns, and a computed key that must not
 // reach the query whitelist.
-func plainListEntity() tir2.Entity {
-	return tir2.Entity{
+func plainListEntity() tir.Entity {
+	return tir.Entity{
 		Name: "Partner",
-		Fields: []tir2.Field{
+		Fields: []tir.Field{
 			{Name: "id", Column: "id", Type: "id", System: true},
 			{Name: "tenant", Column: "tenant_id", Type: "reference"},
 			{Name: "name", Column: "name", Type: "string"},
 			{Name: "code", Column: "code", Type: "string"},
 			{Name: "level", Column: "level", Type: "enum"},
 		},
-		ReadShape: tir2.ReadShape{
-			ListKeys: []tir2.ReadKey{
+		ReadShape: tir.ReadShape{
+			ListKeys: []tir.ReadKey{
 				{Name: "name", Column: "name", Type: "string"},
 				{Name: "code", Column: "code", Type: "string"},
 				{Name: "level", Column: "level", Type: "enum"},
@@ -86,7 +86,7 @@ func plainListContext(t *testing.T) *EntityContext {
 		// The multi-field search whitelist comes from the endpoint's declared
 		// search fields, resolved to physical columns — this is what makes
 		// C1 a whitelist rather than a hardcoded column list.
-		Endpoint: &tir2.Endpoint{
+		Endpoint: &tir.Endpoint{
 			Resource:     "partner",
 			SearchFields: []string{"name", "code", "level"},
 		},
@@ -163,7 +163,7 @@ func TestPlainListKeepsUnscopedSubjectGuard(t *testing.T) {
 
 	// A permissions-carrying endpoint keeps scopeRead.
 	ctx := plainListContext(t)
-	ctx.Endpoint.Permissions = &tir2.PermissionPolicy{}
+	ctx.Endpoint.Permissions = &tir.PermissionPolicy{}
 	if err := buildControllerView(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestPlainListKeepsUnscopedSubjectGuard(t *testing.T) {
 	// A partition-only endpoint does NOT get scopeRead in the plain target —
 	// that is HasPermissions, not the cap variant's HasAuthSubject.
 	ctx = plainListContext(t)
-	ctx.Endpoint.Partition = &tir2.PartitionPolicy{PartitionFields: []string{"tenant"}}
+	ctx.Endpoint.Partition = &tir.PartitionPolicy{PartitionFields: []string{"tenant"}}
 	if err := buildControllerView(ctx); err != nil {
 		t.Fatal(err)
 	}

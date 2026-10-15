@@ -7,24 +7,24 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // lowerEntity lowers one schema-emitting entity: the storage columns (the
 // migration / model carrier), the response shape (the api_resource carrier),
 // the catalog metadata and the soft-delete policy.
-func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) (tir2.Entity, error) {
-	out := tir2.Entity{
+func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) (tir.Entity, error) {
+	out := tir.Entity{
 		Name:   ec.Entity,
 		Label:  entityLabel(l.cap, ec.Entity),
 		Table:  naming.TableName(ec.Entity),
-		Fields: make([]tir2.Field, 0, len(in.Fields)+3),
+		Fields: make([]tir.Field, 0, len(in.Fields)+3),
 	}
 
 	// The surrogate id and the timestamps are recipe-injected system columns:
 	// no BIR field declares them, every v1 table and resource shape carries
 	// them (v1 lower.go's table/resource builders).
-	out.Fields = append(out.Fields, tir2.Field{
+	out.Fields = append(out.Fields, tir.Field{
 		Name: "id", Column: "id", Type: "id", System: true,
 	})
 
@@ -45,8 +45,8 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Fields = append(out.Fields, l.storageFields(f, authz)...)
 	}
 	out.Fields = append(out.Fields,
-		tir2.Field{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
-		tir2.Field{Name: "updated_at", Column: "updated_at", Type: "timestamp", System: true},
+		tir.Field{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
+		tir.Field{Name: "updated_at", Column: "updated_at", Type: "timestamp", System: true},
 	)
 
 	if ec.DeleteSemantics == "soft_delete" {
@@ -74,22 +74,22 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 	// plural `page.SearchFields`. The column is dropped when it is cropped
 	// from every response, exactly as the endpoint's Search is filtered, and
 	// no index is emitted when the entity declares no list search field.
-	// The v1 builder emits an unnamed, non-unique index; tir2.Index carries
+	// The v1 builder emits an unnamed, non-unique index; tir.Index carries
 	// those same facts (no Name/Unique today — the v1 lowering sets neither).
 	if search, _ := listSearch(ec); search != "" && !authz.Cropped[search] {
 		if f := l.field(in, search); f != nil {
-			out.Indexes = append(out.Indexes, tir2.Index{Columns: []string{columnFor(f)}})
+			out.Indexes = append(out.Indexes, tir.Index{Columns: []string{columnFor(f)}})
 		}
 	}
 
 	shape, err := l.readShape(ec, in, trimmed, authz, l.dp[ec.Entity])
 	if err != nil {
-		return tir2.Entity{}, err
+		return tir.Entity{}, err
 	}
 	out.ReadShape = shape
 
 	if ec.CatalogRole != "" {
-		meta := &tir2.CatalogMeta{
+		meta := &tir.CatalogMeta{
 			Role:          ec.CatalogRole,
 			DisplayField:  ec.DisplayField,
 			SentinelField: ec.SentinelField,
@@ -115,14 +115,14 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 // membership. A DP key the contract cannot resolve, or a trim record the two
 // halves disagree about, is an error — the drift such a mismatch hides is
 // exactly what the single-source rule exists to prevent.
-func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz, dp *projection.EntityProjection) (tir2.ReadShape, error) {
+func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput, trimmed map[string]bool, authz *entityAuthz, dp *projection.EntityProjection) (tir.ReadShape, error) {
 	if dp == nil {
-		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q has no data-projection entry; the DP must derive every schema entity's read contract before lowering", ec.Entity)
+		return tir.ReadShape{}, fmt.Errorf("lower: entity %q has no data-projection entry; the DP must derive every schema entity's read contract before lowering", ec.Entity)
 	}
 	// The physical index: every untrimmed field's wire keys plus the system
 	// keys. Membership is the DP's decision; this index only answers "what
 	// column, what type" for a key the DP named.
-	byName := map[string]tir2.ReadKey{
+	byName := map[string]tir.ReadKey{
 		"id":         {Name: "id", Column: "id", Type: "id"},
 		"created_at": {Name: "created_at", Column: "created_at", Type: "timestamp"},
 		"updated_at": {Name: "updated_at", Column: "updated_at", Type: "timestamp"},
@@ -137,11 +137,11 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 		}
 	}
 
-	joined := make([]tir2.ReadKey, 0, len(dp.ListKeys))
+	joined := make([]tir.ReadKey, 0, len(dp.ListKeys))
 	for _, name := range dp.ListKeys {
 		k, ok := byName[name]
 		if !ok {
-			return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: DP read key %q is not derivable from the input contract", ec.Entity, name)
+			return tir.ReadShape{}, fmt.Errorf("lower: entity %q: DP read key %q is not derivable from the input contract", ec.Entity, name)
 		}
 		joined = append(joined, k)
 	}
@@ -158,11 +158,11 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 	// fact. Both key sets come from the DP, which owns membership; this joins
 	// each against the same physical index rather than deriving one from the
 	// other.
-	joinedGet := make([]tir2.ReadKey, 0, len(dp.GetKeys))
+	joinedGet := make([]tir.ReadKey, 0, len(dp.GetKeys))
 	for _, name := range dp.GetKeys {
 		k, ok := byName[name]
 		if !ok {
-			return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: DP get key %q is not derivable from the input contract", ec.Entity, name)
+			return tir.ReadShape{}, fmt.Errorf("lower: entity %q: DP get key %q is not derivable from the input contract", ec.Entity, name)
 		}
 		joinedGet = append(joinedGet, k)
 	}
@@ -173,10 +173,10 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 	}
 	sort.Strings(authTrimmed)
 	if !equalStrings(authTrimmed, dp.AuthTrimmed) {
-		return tir2.ReadShape{}, fmt.Errorf("lower: entity %q: the DP auth trim record (%v) disagrees with the lowering classification (%v)", ec.Entity, dp.AuthTrimmed, authTrimmed)
+		return tir.ReadShape{}, fmt.Errorf("lower: entity %q: the DP auth trim record (%v) disagrees with the lowering classification (%v)", ec.Entity, dp.AuthTrimmed, authTrimmed)
 	}
 
-	return tir2.ReadShape{
+	return tir.ReadShape{
 		ListKeys:            joined,
 		GetKeys:             joinedGet,
 		AuthTrimmed:         dp.AuthTrimmed,
@@ -197,8 +197,8 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Field {
-	out := tir2.Field{
+func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir.Field {
+	out := tir.Field{
 		Name:      f.Name,
 		Column:    columnFor(f),
 		Type:      f.Type,
@@ -223,14 +223,14 @@ func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Fiel
 			out.WritableBy = append([]string(nil), g.WritableBy...)
 		}
 		if g.Mask != nil {
-			m := &tir2.MaskPolicy{Default: g.Mask.Default}
+			m := &tir.MaskPolicy{Default: g.Mask.Default}
 			for _, r := range g.Mask.Rules {
-				mr := tir2.MaskRule{
+				mr := tir.MaskRule{
 					Roles:    append([]string(nil), r.Roles...),
 					Strategy: r.Strategy,
 				}
 				if r.Reveal != nil {
-					mr.Reveal = &tir2.Reveal{Mode: r.Reveal.Mode, Count: r.Reveal.Count}
+					mr.Reveal = &tir.Reveal{Mode: r.Reveal.Mode, Count: r.Reveal.Count}
 				}
 				m.Rules = append(m.Rules, mr)
 			}
@@ -238,10 +238,10 @@ func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Fiel
 		}
 		out.Exportable = g.Exportable
 		if g.Searchable != nil {
-			out.Searchable = &tir2.SearchablePolicy{Exact: g.Searchable.Exact, Fuzzy: g.Searchable.Fuzzy}
+			out.Searchable = &tir.SearchablePolicy{Exact: g.Searchable.Exact, Fuzzy: g.Searchable.Fuzzy}
 		}
 		for _, w := range g.WhenOverrides {
-			out.WhenOverrides = append(out.WhenOverrides, tir2.WhenOverride{
+			out.WhenOverrides = append(out.WhenOverrides, tir.WhenOverride{
 				States:     append([]string(nil), w.States...),
 				ReadableBy: append([]string(nil), w.ReadableBy...),
 				WritableBy: append([]string(nil), w.WritableBy...),
@@ -250,7 +250,7 @@ func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Fiel
 	}
 	if f.Type == "reference" && f.Reference != nil {
 		ref := f.Reference
-		out.Ref = &tir2.Ref{
+		out.Ref = &tir.Ref{
 			Entity:      ref.Target,
 			Table:       naming.TableName(ref.Target),
 			Column:      naming.FKName(ref.Target),
@@ -265,7 +265,7 @@ func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir2.Fiel
 		if target := l.byName[ref.Target]; target != nil {
 			if tec := l.capEntity(ref.Target); tec != nil && tec.CatalogRole != "" {
 				if df := l.field(target, tec.DisplayField); df != nil {
-					out.Display = &tir2.Display{
+					out.Display = &tir.Display{
 						Column:         columnFor(df),
 						Source:         tec.DisplayField,
 						SentinelColumn: tec.SentinelField,

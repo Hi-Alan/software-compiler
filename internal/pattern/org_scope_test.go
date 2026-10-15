@@ -99,7 +99,7 @@ func TestOrgScopeExpandLongForm(t *testing.T) {
 func TestOrgScopeSelfScope(t *testing.T) {
 	host := pattern.HostEntityFrom(
 		"PersonalNote",
-	  "个人笔记",
+		"个人笔记",
 		[]pattern.HostField{{Name: "owner", Type: "reference"}}, // add owner field to pass via check
 		[]string{"content"},
 		[]string{"content"},
@@ -107,8 +107,8 @@ func TestOrgScopeSelfScope(t *testing.T) {
 
 	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
-			"via":     "owner",
-			"scope":   "self",
+			"via":   "owner",
+			"scope": "self",
 		}},
 	})
 	if err != nil {
@@ -134,8 +134,8 @@ func TestOrgScopeSelfScopeEmptyPredicateReturnsNoGrant(t *testing.T) {
 
 	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
-			"via":     "owner",
-			"scope":   "self",
+			"via":   "owner",
+			"scope": "self",
 		}},
 	})
 	if err != nil {
@@ -161,7 +161,7 @@ func TestOrgScopeAllScope(t *testing.T) {
 		{Name: "org-scope", Params: map[string]any{
 			"scope":   "all",
 			"actions": []string{"read"},
-}},
+		}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestOrgScopeInvalidScope(t *testing.T) {
 
 	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
-			"via":  "org",
+			"via":   "org",
 			"scope": "invalid_scope_value",
 		}},
 	})
@@ -213,7 +213,7 @@ func TestOrgScopeViaFieldNotReference(t *testing.T) {
 
 	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
-			"via":  "nonexistent_field", // field doesn't exist at all
+			"via": "nonexistent_field", // field doesn't exist at all
 		}},
 	})
 

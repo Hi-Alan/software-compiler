@@ -32,7 +32,7 @@ const psNarrowFixture = "testdata/ps-narrow-list-columns"
 // psNarrowArtifacts are the three artifacts TestV2IRGolden compares for every
 // other sample; the same three are compared here so the evidence chain reads
 // the same way as the rest of the suite.
-var psNarrowArtifacts = []string{"backend.ir.v2.yaml", "frontend.ir.v2.yaml", "data.projection.yaml"}
+var psNarrowArtifacts = []string{"backend.ir.yaml", "frontend.ir.yaml", "data.projection.yaml"}
 
 // compilePSNarrow compiles the fixture through the REAL v2 pipeline (the same
 // entry point `scc compile --pipeline v2` takes) and returns the three
@@ -184,7 +184,7 @@ func equalStringSlices(a, b []string) bool {
 // keeps every BIR column, because the PS granted them all. Without it, an
 // implementation that dropped every column would satisfy the Order half.
 func TestPSNarrowListColumnsAreDerivedFromL2(t *testing.T) {
-	frontend := compilePSNarrow(t)["frontend.ir.v2.yaml"]
+	frontend := compilePSNarrow(t)["frontend.ir.yaml"]
 
 	order := listColumnsOf(t, frontend, "Order")
 	if want := []string{"code", "note"}; !equalStringSlices(order, want) {
@@ -210,7 +210,7 @@ func TestPSNarrowListColumnsAreDerivedFromL2(t *testing.T) {
 // page, never from a constant restated here — a hardcoded expected set would
 // drift with the fixture and stop being an assertion at all.
 func TestPSNarrowFixtureStaysDiscriminating(t *testing.T) {
-	frontend := compilePSNarrow(t)["frontend.ir.v2.yaml"]
+	frontend := compilePSNarrow(t)["frontend.ir.yaml"]
 
 	discriminating, identity := 0, 0
 	for _, entity := range []string{"Order", "Customer"} {

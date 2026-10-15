@@ -23,10 +23,11 @@ func (ApprovalPattern) Name() string { return "approval" }
 // ---------------------------------------------------------------------------
 
 // ApproverRef encodes a discriminated union approver from the registry:
-//   kind="role"     → role is the global role name (flat L2 routing)
-//   kind="user_field" → field is a record-level user path (e.g. "owner.manager_id")
+//
+//	kind="role"     → role is the global role name (flat L2 routing)
+//	kind="user_field" → field is a record-level user path (e.g. "owner.manager_id")
 type ApproverRef struct {
-	Kind  string `json:"kind"`        // "role" | "user_field"
+	Kind  string `json:"kind"` // "role" | "user_field"
 	Role  string `json:"role,omitempty"`
 	Field string `json:"field,omitempty"`
 }
@@ -47,17 +48,17 @@ type StepConfig struct {
 
 // approvalParams mirrors the full registry params block (approval.yaml §params).
 type approvalParams struct {
-	When             string           `json:"when"`
-	Approver         *ApproverRef     `json:"approver,omitempty"`
-	EntryAction      string           `json:"entry_action,omitempty"`
-	BypassTo         *BypassToConfig  `json:"bypass_to,omitempty"`
-	FreezeOnSubmit   *bool            `json:"freeze_on_submit"`
-	ExcludeInitiator bool             `json:"exclude_initiator,omitempty"`
-	OnApprove        string           `json:"on_approve,omitempty"`
-	OnReject         string           `json:"on_reject,omitempty"`
-	OnRecall         string           `json:"on_recall,omitempty"`
-	PendingState     string           `json:"pending_state,omitempty"`
-	Steps            []StepConfig     `json:"steps,omitempty"`
+	When             string          `json:"when"`
+	Approver         *ApproverRef    `json:"approver,omitempty"`
+	EntryAction      string          `json:"entry_action,omitempty"`
+	BypassTo         *BypassToConfig `json:"bypass_to,omitempty"`
+	FreezeOnSubmit   *bool           `json:"freeze_on_submit"`
+	ExcludeInitiator bool            `json:"exclude_initiator,omitempty"`
+	OnApprove        string          `json:"on_approve,omitempty"`
+	OnReject         string          `json:"on_reject,omitempty"`
+	OnRecall         string          `json:"on_recall,omitempty"`
+	PendingState     string          `json:"pending_state,omitempty"`
+	Steps            []StepConfig    `json:"steps,omitempty"`
 }
 
 // lifecycleView is the resolved view of the host's lifecycle params that
@@ -289,9 +290,9 @@ func (cfg approvalParams) validatePostLifecycle(entity string, view lifecycleVie
 // may_approve invariant composition (P4-P4: candidates ∧ rbac.grants ∧ sod_exclusion).
 func (cfg approvalParams) toCapIR(freezeRules map[string][]string, candidateRoleNames []string) *capir.ApprovalCapabilities {
 	out := &capir.ApprovalCapabilities{
-		When:             cfg.When,
-		ExcludeInitiator: cfg.ExcludeInitiator,
-		FreezeRules:      freezeRules,
+		When:               cfg.When,
+		ExcludeInitiator:   cfg.ExcludeInitiator,
+		FreezeRules:        freezeRules,
 		CandidateRoleNames: candidateRoleNames,
 		// NEW — lifecycle binding actions filled from resolved params.
 		EntryAction:  cfg.EntryAction,
@@ -360,9 +361,9 @@ func (ApprovalPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 	}
 
 	return capir.EntityCapabilities{
-		Entity:    ctx.Entity.Name,
-		Patterns:  []string{"approval"},
-		Approval:  cfg.toCapIR(freezeRules, candidates),
+		Entity:   ctx.Entity.Name,
+		Patterns: []string{"approval"},
+		Approval: cfg.toCapIR(freezeRules, candidates),
 	}, nil
 }
 
@@ -395,9 +396,9 @@ func (ApprovalPattern) Interactions(ctx ExpandContext) ([]PatternInteraction, er
 	}
 	return []PatternInteraction{
 		{
-			ID:     "approval.freeze-update",
-			On:     InteractionTarget{Capability: "endpoint", Action: "update"},
-			Kind:   "add_guard",
+			ID:   "approval.freeze-update",
+			On:   InteractionTarget{Capability: "endpoint", Action: "update"},
+			Kind: "add_guard",
 			Guard: capir.ActionGuard{
 				Action:     "update",
 				Expression: fmt.Sprintf("%s != '%s'", view.field, pending),

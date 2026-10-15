@@ -67,7 +67,7 @@ func (SharingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"sharing"},
 		FieldGrants: []capir.FieldGrant{{
-			Name:      fmt.Sprintf("sharing:%s", cfg.Via),
+			Name: fmt.Sprintf("sharing:%s", cfg.Via),
 			Predicate: fmt.Sprintf(
 				"exists %s where %s = host.id AND %s IN (%s) AND %s",
 				cfg.Via, recordIDField, recordTypeField, toQuotedList(recordTypes), predicate),

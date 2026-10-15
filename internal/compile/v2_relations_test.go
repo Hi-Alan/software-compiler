@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
@@ -19,7 +19,7 @@ import (
 
 // compileV2Fixture compiles one testdata fixture with the v2 pipeline and
 // decodes both .v2 IR artifacts.
-func compileV2Fixture(t *testing.T, name string) (*tir2.Backend, *tir2.Frontend) {
+func compileV2Fixture(t *testing.T, name string) (*tir.Backend, *tir.Frontend) {
 	t.Helper()
 	inputDir := filepath.Join("testdata", "v2rel", name)
 	outputDir := t.TempDir()
@@ -37,7 +37,7 @@ func compileV2Fixture(t *testing.T, name string) (*tir2.Backend, *tir2.Frontend)
 // given replacements, compiles the copy, and decodes both artifacts. It is
 // the mutation half of the protocol: the declaration under test is deleted
 // and the products must change.
-func compileV2Mutated(t *testing.T, name string, replacements map[string]string) (*tir2.Backend, *tir2.Frontend) {
+func compileV2Mutated(t *testing.T, name string, replacements map[string]string) (*tir.Backend, *tir.Frontend) {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join("testdata", "v2rel", name, "business.ir.yaml"))
 	if err != nil {
@@ -65,10 +65,10 @@ func compileV2Mutated(t *testing.T, name string, replacements map[string]string)
 	return readV2IR(t, outputDir)
 }
 
-func readV2IR(t *testing.T, outputDir string) (*tir2.Backend, *tir2.Frontend) {
+func readV2IR(t *testing.T, outputDir string) (*tir.Backend, *tir.Frontend) {
 	t.Helper()
-	var backend tir2.Backend
-	var frontend tir2.Frontend
+	var backend tir.Backend
+	var frontend tir.Frontend
 	read := func(name string, into any) {
 		t.Helper()
 		body, err := os.ReadFile(filepath.Join(outputDir, "ir", name))
@@ -79,15 +79,15 @@ func readV2IR(t *testing.T, outputDir string) (*tir2.Backend, *tir2.Frontend) {
 			t.Fatalf("decode %s: %v", name, err)
 		}
 	}
-	read("backend.ir.v2.yaml", &backend)
-	read("frontend.ir.v2.yaml", &frontend)
+	read("backend.ir.yaml", &backend)
+	read("frontend.ir.yaml", &frontend)
 	return &backend, &frontend
 }
 
 // endpointOf returns the (single) endpoint serving the named resource.
-func endpointOf(t *testing.T, backend *tir2.Backend, resource string) *tir2.Endpoint {
+func endpointOf(t *testing.T, backend *tir.Backend, resource string) *tir.Endpoint {
 	t.Helper()
-	var found *tir2.Endpoint
+	var found *tir.Endpoint
 	for i := range backend.Endpoints {
 		if backend.Endpoints[i].Resource == resource {
 			if found != nil {
@@ -103,9 +103,9 @@ func endpointOf(t *testing.T, backend *tir2.Backend, resource string) *tir2.Endp
 }
 
 // relationOf returns the named relation edge of one entity.
-func relationOf(t *testing.T, backend *tir2.Backend, from, name string) *tir2.Relation {
+func relationOf(t *testing.T, backend *tir.Backend, from, name string) *tir.Relation {
 	t.Helper()
-	var found *tir2.Relation
+	var found *tir.Relation
 	for i := range backend.Relations {
 		r := &backend.Relations[i]
 		if r.From == from && r.Name == name {
@@ -180,7 +180,7 @@ func TestV2LifecycleFieldRulesStateRules(t *testing.T) {
 		t.Errorf("state rule required = %v, want [title]", rule.Required)
 	}
 
-	var page *tir2.Page
+	var page *tir.Page
 	for i := range frontend.Pages {
 		if frontend.Pages[i].Entity == "Ticket" && frontend.Pages[i].Kind == "form" {
 			page = &frontend.Pages[i]
@@ -263,7 +263,7 @@ func TestV2MasterDetailRelations(t *testing.T) {
 func TestV2TreeHierarchy(t *testing.T) {
 	backend, _ := compileV2Fixture(t, "tree")
 
-	var entity *tir2.Entity
+	var entity *tir.Entity
 	for i := range backend.Entities {
 		if backend.Entities[i].Name == "Category" {
 			entity = &backend.Entities[i]

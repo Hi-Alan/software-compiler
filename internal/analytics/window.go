@@ -9,9 +9,9 @@ package analytics
 // (internal/lower/reporting.go:115-166), which are themselves line-for-line
 // isomorphic to sc-mini's internal/pass/lower_backend.go windowBounds +
 // shiftBound (lower_backend.go:938-993). The offsets and the anchor switch are
-// identical; only the carrier type differs (tir2.Bound vs Bound here).
+// identical; only the carrier type differs (tir.Bound vs Bound here).
 //
-// It is reproduced here rather than imported on purpose. `tir2.Bound` and
+// It is reproduced here rather than imported on purpose. `tir.Bound` and
 // `reportingWindowBounds` are the REPORTING track's vocabulary; reaching into
 // internal/lower from the analysis track would let one track's carrier grow
 // the other's fields — exactly the coupling the package doc (types.go) says
@@ -55,7 +55,7 @@ const (
 // file header. Two properties are load-bearing:
 //
 //   - period `all` yields an EMPTY bound on both sides (unbounded), matching
-//     reporting's `return tir2.Bound{}, tir2.Bound{}, nil`.
+//     reporting's `return tir.Bound{}, tir.Bound{}, nil`.
 //   - a non-zero offset shifts From and To ALIKE. Shifting only From would
 //     widen the window into "the last two periods" instead of moving it, which
 //     is the head error an offset can produce.

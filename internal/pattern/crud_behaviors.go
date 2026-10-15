@@ -119,12 +119,12 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 	}
 
 	return capir.EntityCapabilities{
-		Entity:             ctx.Entity.Name,
-		Patterns:           []string{"crud-behaviors"},
-		DeleteSemantics:    cfg.DeleteSemantics,
-		OptimisticLock:     cfg.OptimisticLock,
+		Entity:              ctx.Entity.Name,
+		Patterns:            []string{"crud-behaviors"},
+		DeleteSemantics:     cfg.DeleteSemantics,
+		OptimisticLock:      cfg.OptimisticLock,
 		OptimisticLockField: cfg.OptimisticLockField,
-		SystemFields:       systemFields,
+		SystemFields:        systemFields,
 	}, nil
 }
 
@@ -139,9 +139,9 @@ func (CrudBehaviorsPattern) Interactions(ctx ExpandContext) ([]PatternInteractio
 		return nil, nil
 	}
 	return []PatternInteraction{{
-		ID:     "optimistic_lock",
-		On: InteractionTarget{Pattern: "crud-behaviors", Capability: "endpoint", Action: "update"},
-		Kind:   "add_guard",
+		ID:   "optimistic_lock",
+		On:   InteractionTarget{Pattern: "crud-behaviors", Capability: "endpoint", Action: "update"},
+		Kind: "add_guard",
 		Guard: capir.ActionGuard{
 			Action:     "update",
 			Expression: cfg.OptimisticLockField + " = {latest}",

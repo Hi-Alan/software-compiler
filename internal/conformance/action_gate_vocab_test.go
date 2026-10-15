@@ -16,7 +16,7 @@ import (
 //
 // The Go-artifact check is asserted SEPARATELY and TWO-STATE, because whether
 // it can run depends on a template defect that is being fixed elsewhere
-// (handler.go.jet:259 reads .Name off tir2.Guard, which has no such field).
+// (handler.go.jet:259 reads .Name off tir.Guard, which has no such field).
 // Both states are legitimate and the test asserts the channel, not the
 // current state:
 //

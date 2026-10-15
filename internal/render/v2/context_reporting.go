@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file builds the reporting render views (S4-B): one host entity's
@@ -149,7 +149,7 @@ type ReportingKeyView struct {
 // the target's storage vocabulary. A fact the vocabulary cannot spell (an
 // unknown aggregate, a missing bucket or dialect arm) fails the build —
 // never renders as a silently empty region.
-func buildReportingView(r *Renderer, rep *tir2.EntityReporting) (*ReportingView, error) {
+func buildReportingView(r *Renderer, rep *tir.EntityReporting) (*ReportingView, error) {
 	v := &ReportingView{Table: rep.Table, StatsPath: rep.Stats.Path}
 
 	for _, rng := range rep.Ranges {
@@ -201,7 +201,7 @@ func buildReportingView(r *Renderer, rep *tir2.EntityReporting) (*ReportingView,
 
 // reportingBoundView copies one IR bound into the view, precomputing the
 // signed modify() directives (years→months→days — the calendar-safe order).
-func reportingBoundView(b tir2.Bound) ReportingBoundView {
+func reportingBoundView(b tir.Bound) ReportingBoundView {
 	out := ReportingBoundView{Unbounded: b.Anchor == "", Anchor: b.Anchor, Years: b.Years, Months: b.Months, Days: b.Days}
 	for _, off := range []struct {
 		amount int
@@ -252,7 +252,7 @@ func reportingColumn(relation, column string) string {
 //
 // relation is the table the window column and every scope column belong to
 // — always the metric's own host table.
-func reportingWhereParts(relation string, dateColumn string, rng tir2.Range, filters []tir2.MetricFilter) []string {
+func reportingWhereParts(relation string, dateColumn string, rng tir.Range, filters []tir.MetricFilter) []string {
 	var parts []string
 	if rng.From.Anchor != "" {
 		parts = append(parts, reportingColumn(relation, dateColumn)+" >= ?")
@@ -271,7 +271,7 @@ func reportingWhereParts(relation string, dateColumn string, rng tir2.Range, fil
 // never inlined (the sc-mini filter_sql rule, minus its inline binder, which
 // no v2 consumer needs). The column carries the relation that owns it
 // (reportingColumn) because the composed query may join.
-func reportingFilterSQL(f tir2.MetricFilter, relation string) string {
+func reportingFilterSQL(f tir.MetricFilter, relation string) string {
 	col := reportingColumn(relation, f.Column)
 	switch f.Op {
 	case "equals":
@@ -318,7 +318,7 @@ func reportingIsEmptySQL(col, typ string) string {
 // bound values, in filter order. Booleans bind as their integer storage; the
 // rest bind as their declared strings (both engines compare them correctly
 // against the column's own affinity).
-func reportingFilterBindings(filters []tir2.MetricFilter) ([]string, error) {
+func reportingFilterBindings(filters []tir.MetricFilter) ([]string, error) {
 	var out []string
 	bind := func(typ, v string) string {
 		if typ == "boolean" {
@@ -357,7 +357,7 @@ func reportingFilterBindings(filters []tir2.MetricFilter) ([]string, error) {
 // aggregate over the table, or the aggregate's own whole-query form (median)
 // with the where fragment substituted in. The expression path aliases its
 // value _v; the query path declares _v itself.
-func reportingStatsSQL(t *Target, table string, m tir2.Metric, where []string) (string, error) {
+func reportingStatsSQL(t *Target, table string, m tir.Metric, where []string) (string, error) {
 	whereClause := ""
 	if len(where) > 0 {
 		whereClause = " WHERE " + strings.Join(where, " AND ")
@@ -385,7 +385,7 @@ func reportingStatsSQL(t *Target, table string, m tir2.Metric, where []string) (
 // reportingBreakdownView resolves one grouping region: the grouping
 // expression (bucket vocabulary, boolean CASE, or the plain column), the
 // join legs a via chain contributes, and one GROUP BY query per range.
-func reportingBreakdownView(r *Renderer, rep *tir2.EntityReporting, bd tir2.Breakdown, bindings []string) (*ReportingBreakdownView, error) {
+func reportingBreakdownView(r *Renderer, rep *tir.EntityReporting, bd tir.Breakdown, bindings []string) (*ReportingBreakdownView, error) {
 	v := &ReportingBreakdownView{
 		Name:        bd.Name,
 		Label:       bd.Label,
@@ -416,7 +416,7 @@ func reportingBreakdownView(r *Renderer, rep *tir2.EntityReporting, bd tir2.Brea
 	}
 
 	// The grouping expression's owner: a via chain lowers its terminal
-	// column already qualified with the last join's alias (tir2's contract,
+	// column already qualified with the last join's alias (tir's contract,
 	// see lowerViaChain), and it is the only shape that reaches here with
 	// joins; a plain or bucketed dimension groups a column of the metric's
 	// own table. Either way the composed query names one owner per column.
@@ -508,7 +508,7 @@ func pascalIdentifier(name string) string {
 // reportingRoutes collects the app-scope reporting routes: one stats route
 // and one route per breakdown region, per reporting host, in backend
 // reporting order.
-func reportingRoutes(be *tir2.Backend) []ReportingRouteView {
+func reportingRoutes(be *tir.Backend) []ReportingRouteView {
 	var out []ReportingRouteView
 	for i := range be.Reporting {
 		rep := &be.Reporting[i]

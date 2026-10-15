@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file builds the frontend render contexts from the v2 Target IR
@@ -15,7 +15,7 @@ import (
 // One fact needs a note: the composite-type satellites (a money field's
 // currency, an address field's six subkeys) are payload-shape semantics of
 // the declared type system, not target lexicon. The v1 pipeline derived them
-// in its lowering; the v2 frontend IR (tir2.PageField) does not carry them
+// in its lowering; the v2 frontend IR (tir.PageField) does not carry them
 // yet (they land with the composite-type batch, S3a-4). Until then the form
 // context joins them from the same lowering's backend IR — both halves of one
 // v2 TIR produced by one Lower call, so there is no second source to drift.
@@ -24,7 +24,7 @@ import (
 
 // FrontendAppContext is the context for app-scoped frontend overlays.
 type FrontendAppContext struct {
-	App tir2.App
+	App tir.App
 	// Menus are the navigation entries, icon-resolved against the target's
 	// icon vocabulary.
 	Menus []MenuView
@@ -60,7 +60,7 @@ type FrontRouteView struct {
 // FrontendAPIContext is the context for api-scoped overlays: one API client
 // entry.
 type FrontendAPIContext struct {
-	tir2.API
+	tir.API
 	// WireList / WireDetail are the L4 sources the client's list and entity
 	// reads consume (S3c): the composed paths and the query intents. Nil
 	// when the wire carries no such source for the entity. The templates
@@ -170,12 +170,12 @@ type FrontendPageContext struct {
 	Breakdowns []FrontBreakdownView
 
 	// Form facts.
-	Fields         []FormFieldView
-	HasReference   bool
-	InitBody       string
-	SetupBody      string
-	MountBody      string
-	WidgetsBody    string
+	Fields       []FormFieldView
+	HasReference bool
+	InitBody     string
+	SetupBody    string
+	MountBody    string
+	WidgetsBody  string
 	// HasBlocks / Blocks are the form's PS-projected field groups. When the
 	// form carries blocks the widgets render inside a collapse panel per
 	// block and WidgetsBody is left empty; otherwise WidgetsBody carries the
@@ -184,7 +184,7 @@ type FrontendPageContext struct {
 	Blocks         []FormBlockView
 	ReadonlyFields []string
 	Lifecycle      *FormLifecycleView
-	Derives        []tir2.DeriveAction
+	Derives        []tir.DeriveAction
 
 	// Action facts (RFC-0020 S5b-B B-5). The UI's entries are the
 	// contract's: RowUpdate / RowDelete state whether the entity's crud
@@ -296,7 +296,7 @@ type FormFieldView struct {
 	Scale    *int
 	Currency string
 	Unit     string
-	Selector *tir2.Selector
+	Selector *tir.Selector
 	// Keys are the flat payload keys the field occupies (the main key plus
 	// satellites for composite types), used by the load assignment.
 	Keys []string
@@ -316,7 +316,7 @@ type FormFieldView struct {
 // FormLifecycleView is the state-machine slice a form page renders.
 type FormLifecycleView struct {
 	Field       string
-	Transitions []tir2.TransitionRule
+	Transitions []tir.TransitionRule
 }
 
 // FormBlockView is one form field-group section: the block's title and the
@@ -330,7 +330,7 @@ type FormBlockView struct {
 }
 
 // buildFrontendAppContext builds the app-scoped context from the frontend IR.
-func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContext, error) {
+func buildFrontendAppContext(r *Renderer, fe *tir.Frontend) (*FrontendAppContext, error) {
 	ctx := &FrontendAppContext{App: fe.App}
 	for _, m := range fe.Menus {
 		key := m.Icon
@@ -375,7 +375,7 @@ func buildFrontendAppContext(r *Renderer, fe *tir2.Frontend) (*FrontendAppContex
 }
 
 // buildFrontendAPIContexts builds one context per API client entry.
-func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) ([]*FrontendAPIContext, error) {
+func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPIContext, error) {
 	var byEntity map[string][]*wire.Source
 	if r.Wire != nil {
 		byEntity = wireSourcesByEntity(r.Wire)
@@ -430,12 +430,12 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir2.Frontend) ([]*FrontendAPICon
 
 // buildFrontendPageContexts builds one list context per list page and one
 // form context per form-page entity, in IR order.
-func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend) ([]*FrontendPageContext, error) {
+func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) ([]*FrontendPageContext, error) {
 	// The composite-fact join index: entity name -> field name -> field.
-	entityFields := map[string]map[string]*tir2.Field{}
+	entityFields := map[string]map[string]*tir.Field{}
 	for i := range be.Entities {
 		ent := &be.Entities[i]
-		fields := make(map[string]*tir2.Field, len(ent.Fields))
+		fields := make(map[string]*tir.Field, len(ent.Fields))
 		for j := range ent.Fields {
 			fields[ent.Fields[j].Name] = &ent.Fields[j]
 		}
@@ -454,7 +454,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 	// seeding from that page is what keeps the component set converged with
 	// the page set — otherwise the routes overlay emits a Form import with no
 	// component file behind it (R24-A).
-	formSource := map[string]*tir2.Page{}
+	formSource := map[string]*tir.Page{}
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
 		if p.Kind != "form" {
@@ -498,7 +498,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir2.Frontend, be *tir2.Backend)
 	return out, nil
 }
 
-func buildListPageContext(r *Renderer, p *tir2.Page, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
+func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
 	var err error
 	ctx := &FrontendPageContext{
 		Kind:   "list",
@@ -657,9 +657,9 @@ func wireLookupPaths(c *wire.Contract, viewID string) map[string]string {
 	return out
 }
 
-func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Field, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
+func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
 	ctx := &FrontendPageContext{
-		Derives: append([]tir2.DeriveAction(nil), p.Derives...),
+		Derives: append([]tir.DeriveAction(nil), p.Derives...),
 		Kind:    "form",
 		Entity:  p.Entity,
 		Label:   p.Label,
@@ -818,7 +818,7 @@ func buildFormPageContext(r *Renderer, p *tir2.Page, fields map[string]*tir2.Fie
 	if p.Lifecycle != nil {
 		ctx.Lifecycle = &FormLifecycleView{
 			Field:       p.Lifecycle.Field,
-			Transitions: append([]tir2.TransitionRule(nil), p.Lifecycle.Transitions...),
+			Transitions: append([]tir.TransitionRule(nil), p.Lifecycle.Transitions...),
 		}
 		// The transition candidates are the wire's cases, not the page's
 		// own copy of the topology (S5b-B B-5): the from set each button
@@ -890,7 +890,7 @@ func composeFrontendFieldKind(r *Renderer, kind string, fields []FormFieldView, 
 //
 // This mirrors the v1 lowering's compositeKeys (the RFC-0015 payload shape):
 // the v2 frontend IR does not carry the keys yet, so the render context
-// derives them until the composite batch lifts the facts into tir2 (S3a-4).
+// derives them until the composite batch lifts the facts into tir (S3a-4).
 func formPayloadKeys(declaredType, name string) []string {
 	switch declaredType {
 	case "money":

@@ -3,7 +3,7 @@ package lower
 import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 	"reflect"
 	"strings"
@@ -92,7 +92,7 @@ func TestAddressExpansionAndAuthorization(t *testing.T) {
 
 func TestCompositeRuntimeAuthorization(t *testing.T) {
 	in := &capir.EntityInput{Fields: []capir.InputField{{Name: "price", Type: "money", Currency: "CNY"}, {Name: "address", Type: "address", SubFields: []capir.InputSubField{{Name: "line1"}, {Name: "country"}}}}}
-	grants := []tir2.FieldAuthorization{{Field: "price", ReadableBy: []string{"finance"}}, {Field: "address", ReadableBy: []string{"finance"}}}
+	grants := []tir.FieldAuthorization{{Field: "price", ReadableBy: []string{"finance"}}, {Field: "address", ReadableBy: []string{"finance"}}}
 	expanded := expandedAuthorizations(in, grants)
 	want := []string{"address_country", "address_line1", "price", "price_currency"}
 	if len(expanded) != len(want) {
@@ -154,7 +154,7 @@ func TestCompositeHiddenNeverLeaksExpandedKeys(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, set := range [][]tir2.ReadKey{entity.ReadShape.ListKeys, entity.ReadShape.GetKeys} {
+			for _, set := range [][]tir.ReadKey{entity.ReadShape.ListKeys, entity.ReadShape.GetKeys} {
 				for _, k := range set {
 					if strings.HasPrefix(k.Name, "price") {
 						t.Fatalf("%s leaked %s", tier, k.Name)

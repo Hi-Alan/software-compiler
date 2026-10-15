@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // S5-B export-render fixtures: the base fixture target gains the export
@@ -64,22 +64,22 @@ var exportManifest = strings.Replace(fixtureManifest, `paths:
 // exportBackend is the base fixture endpoint carrying a lowered export
 // projection — the column set is already L1-pruned by the lowering, so the
 // render asserts the artifact spells exactly what it was handed.
-func exportBackend() *tir2.Backend {
+func exportBackend() *tir.Backend {
 	be := fixtureBackend()
 	ep := &be.Endpoints[0]
-	ep.Export = &tir2.ExportEndpoint{
+	ep.Export = &tir.ExportEndpoint{
 		Path:   "customers/export",
 		Format: "csv",
-		Columns: []tir2.ExportColumn{
+		Columns: []tir.ExportColumn{
 			{Field: "name", Column: "name", Type: "string"},
 			{Field: "level", Column: "level", Type: "enum", ReadableBy: []string{"manager"}},
 			{Field: "secret", Column: "secret", Type: "string"},
 		},
 		Filters: []string{"level"},
-		Range: &tir2.ExportRangeKey{
+		Range: &tir.ExportRangeKey{
 			Column:  "created_at",
 			Default: "this_week",
-			Ranges:  []tir2.Range{{Name: "this_week", Period: "week", From: tir2.Bound{Anchor: tir2.AnchorWeek}, To: tir2.Bound{Anchor: tir2.AnchorWeek, Days: 7}}},
+			Ranges:  []tir.Range{{Name: "this_week", Period: "week", From: tir.Bound{Anchor: tir.AnchorWeek}, To: tir.Bound{Anchor: tir.AnchorWeek, Days: 7}}},
 		},
 	}
 	return be

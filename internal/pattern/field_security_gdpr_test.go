@@ -30,15 +30,15 @@ func TestFieldSecurityGDPRProjection(t *testing.T) {
 		{Name: "field-security", Params: map[string]any{
 			"fields": []any{
 				map[string]any{
-					"field":  "phone",
-					"mask":   map[string]any{"default": "null_mask",
+					"field": "phone",
+					"mask": map[string]any{"default": "null_mask",
 						"rules": []any{map[string]any{"roles": []any{"sales"}, "strategy": "partial"}}},
 					"exportable": "false",
 				},
 				map[string]any{
 					"field":       "id_number",
 					"readable_by": []any{"admin", "support"},
-					"mask":        map[string]any{"default": "error",
+					"mask": map[string]any{"default": "error",
 						"rules": []any{map[string]any{"roles": []any{"sales"}, "strategy": "full_placeholder"}}},
 					"exportable": "false",
 				},

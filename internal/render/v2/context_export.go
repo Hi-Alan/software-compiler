@@ -3,7 +3,7 @@ package v2
 import (
 	"strings"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // Export render views (S5-B, RFC-0019 §6): the lowered export projection
@@ -77,7 +77,7 @@ type ExportRouteView struct {
 // exportRoutes collects the export routes in endpoint order. They render
 // before the apiResource block (the S4-B shadowing lesson) so the
 // parameterized resource routes cannot swallow them.
-func exportRoutes(be *tir2.Backend) []ExportRouteView {
+func exportRoutes(be *tir.Backend) []ExportRouteView {
 	var out []ExportRouteView
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
@@ -94,7 +94,7 @@ func exportRoutes(be *tir2.Backend) []ExportRouteView {
 
 // buildExportView converts the lowered export projection into its render
 // view (the column facts are already pruned; nothing re-derives the crop).
-func buildExportView(ep *tir2.Endpoint, ent *tir2.Entity) *ExportView {
+func buildExportView(ep *tir.Endpoint, ent *tir.Entity) *ExportView {
 	e := ep.Export
 	v := &ExportView{
 		Path:      e.Path,

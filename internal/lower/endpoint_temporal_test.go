@@ -7,13 +7,13 @@ import (
 )
 
 // TestV2FieldConstraintsTemporalEmitNoStringClaim is the v2 counterpart of the
-// internal/pass gate: the tir2 validation-constraint builder must not assert a
+// internal/pass gate: the tir validation-constraint builder must not assert a
 // `string` (max 255) predicate for a declared BIR 0.5 `date` / `datetime`
 // field. The D1 structured predicate set has no temporal member, so neither
 // emits a type-specific constraint (the same accepted-but-inert posture
 // `boolean` takes).
 //
-// Reverting to the `default: tir2.Constraint{Kind: "string", Max: 255}` arm
+// Reverting to the `default: tir.Constraint{Kind: "string", Max: 255}` arm
 // makes this test red.
 func TestV2FieldConstraintsTemporalEmitNoStringClaim(t *testing.T) {
 	l := &lowering{}

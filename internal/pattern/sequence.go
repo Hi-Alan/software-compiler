@@ -127,9 +127,9 @@ func (SequencePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, erro
 	}
 
 	return capir.EntityCapabilities{
-		Entity:      e,
-		Patterns:    []string{"sequence"},
-		EmitSchema:  true,
+		Entity:     e,
+		Patterns:   []string{"sequence"},
+		EmitSchema: true,
 		Sequence: &capir.SequenceCapabilities{
 			Field:          cfg.Field,
 			Mask:           cfg.Mask,

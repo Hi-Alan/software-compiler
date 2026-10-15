@@ -38,7 +38,7 @@ import (
 //
 // What this test does assert, all of it load-bearing:
 //
-//   - frontend.ir.v2.yaml DOES change with the PS. This is the load-bearing
+//   - frontend.ir.yaml DOES change with the PS. This is the load-bearing
 //     half after R50 slice A: the x6 list column `name` is relabelled and the
 //     form pages reorder to the view's field order, so a v2 frontend IR that is
 //     still PS-blind here means the projection stopped reaching the IR. The
@@ -80,8 +80,8 @@ func TestPresentationX6V2ReadsPS(t *testing.T) {
 	// as an assertion rather than left to the goldens because it is what makes
 	// the shrink of the frontend pending list (7 → 5) honest: the two entries
 	// came off only because this comparison moved.
-	if a, b := runV2Artifact(t, withPS, "frontend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "frontend.ir.v2.yaml"); a == b {
-		t.Error("v2 frontend.ir.v2.yaml did NOT change when presentation.yaml was present: the " +
+	if a, b := runV2Artifact(t, withPS, "frontend.ir.yaml"), runV2Artifact(t, withoutPS, "frontend.ir.yaml"); a == b {
+		t.Error("v2 frontend.ir.yaml did NOT change when presentation.yaml was present: the " +
 			"X6 frontend projection (label override / form field order) has stopped reaching " +
 			"the frontend IR, or was never wired. The ps:label / ps:form-order pending entries " +
 			"were removed on the basis that these facts DO reach the IR — restore them rather " +
@@ -92,10 +92,10 @@ func TestPresentationX6V2ReadsPS(t *testing.T) {
 	// consumes a Presentation Spec, so this artifact must be byte-identical
 	// either way. Unchanged by R50 slice A (which touches only the frontend IR
 	// and the DP's wire section).
-	if a, b := runV2Artifact(t, withPS, "backend.ir.v2.yaml"), runV2Artifact(t, withoutPS, "backend.ir.v2.yaml"); a != b {
-		t.Errorf("v2 backend.ir.v2.yaml changed for the x6 fixture when presentation.yaml was present.\n"+
-			"Nothing in the backend lowering consumes a Presentation Spec, so this artifact must "+
-			"be identical either way. A diff here means a backend capability silently grew a PS "+
+	if a, b := runV2Artifact(t, withPS, "backend.ir.yaml"), runV2Artifact(t, withoutPS, "backend.ir.yaml"); a != b {
+		t.Errorf("v2 backend.ir.yaml changed for the x6 fixture when presentation.yaml was present.\n" +
+			"Nothing in the backend lowering consumes a Presentation Spec, so this artifact must " +
+			"be identical either way. A diff here means a backend capability silently grew a PS " +
 			"dependency and the frontend/backend split has to be re-examined.")
 	}
 
@@ -116,18 +116,18 @@ func TestPresentationX6V2ReadsPS(t *testing.T) {
 	dpWith := decodeDPMap(t, runV2Artifact(t, withPS, "data.projection.yaml"))
 	dpWithout := decodeDPMap(t, runV2Artifact(t, withoutPS, "data.projection.yaml"))
 	if !reflect.DeepEqual(dpWith["entities"], dpWithout["entities"]) {
-		t.Errorf("v2 data.projection.yaml L2 `entities:` section changed for the x6 fixture when "+
-			"presentation.yaml was present.\nThis fixture's views grant name+tier and ssn is "+
-			"cropped by field-security, so the PS-granted union and the input-contract baseline "+
-			"are the same set: the read key sets must be identical either way. Only the L4 "+
-			"`wire:` view order is expected to move — a change here means the L2 derivation "+
+		t.Errorf("v2 data.projection.yaml L2 `entities:` section changed for the x6 fixture when " +
+			"presentation.yaml was present.\nThis fixture's views grant name+tier and ssn is " +
+			"cropped by field-security, so the PS-granted union and the input-contract baseline " +
+			"are the same set: the read key sets must be identical either way. Only the L4 " +
+			"`wire:` view order is expected to move — a change here means the L2 derivation " +
 			"grew a PS form-order dependency it should not have.")
 	}
 	if reflect.DeepEqual(dpWith["wire"], dpWithout["wire"]) {
-		t.Errorf("v2 data.projection.yaml L4 `wire:` section did NOT change for the x6 fixture when "+
-			"presentation.yaml was present, but the fixture's form view declares field order "+
-			"[tier, name] and wire.Wire reads the projected form fields — so the wire view "+
-			"input_fields order should follow it. An unchanged wire section here means "+
+		t.Errorf("v2 data.projection.yaml L4 `wire:` section did NOT change for the x6 fixture when " +
+			"presentation.yaml was present, but the fixture's form view declares field order " +
+			"[tier, name] and wire.Wire reads the projected form fields — so the wire view " +
+			"input_fields order should follow it. An unchanged wire section here means " +
 			"presentation.ProjectV2 ran after wire.Wire (or not at all).")
 	}
 
@@ -416,4 +416,3 @@ func decodeDPMap(t *testing.T, body string) map[string]any {
 	}
 	return doc
 }
-

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // reportingFixture builds a Visit-shaped host with its via targets: the
@@ -77,20 +77,20 @@ func TestReportingWindowBounds(t *testing.T) {
 	cases := []struct {
 		name  string
 		r     capir.RangeCap
-		from  tir2.Bound
-		to    tir2.Bound
+		from  tir.Bound
+		to    tir.Bound
 		unbnd bool
 	}{
 		{"calendar month", capir.RangeCap{Period: "month"},
-			tir2.Bound{Anchor: tir2.AnchorMonth}, tir2.Bound{Anchor: tir2.AnchorMonth, Months: 1}, false},
+			tir.Bound{Anchor: tir.AnchorMonth}, tir.Bound{Anchor: tir.AnchorMonth, Months: 1}, false},
 		{"offset shifts the whole window", capir.RangeCap{Period: "month", Offset: -1},
-			tir2.Bound{Anchor: tir2.AnchorMonth, Months: -1}, tir2.Bound{Anchor: tir2.AnchorMonth, Months: 0}, false},
+			tir.Bound{Anchor: tir.AnchorMonth, Months: -1}, tir.Bound{Anchor: tir.AnchorMonth, Months: 0}, false},
 		{"week offset shifts by whole weeks", capir.RangeCap{Period: "week", Offset: -2},
-			tir2.Bound{Anchor: tir2.AnchorWeek, Days: -14}, tir2.Bound{Anchor: tir2.AnchorWeek, Days: -7}, false},
+			tir.Bound{Anchor: tir.AnchorWeek, Days: -14}, tir.Bound{Anchor: tir.AnchorWeek, Days: -7}, false},
 		{"rolling window", capir.RangeCap{Kind: "rolling", WindowDays: 7},
-			tir2.Bound{Anchor: tir2.AnchorDay, Days: -6}, tir2.Bound{Anchor: tir2.AnchorDay, Days: 1}, false},
+			tir.Bound{Anchor: tir.AnchorDay, Days: -6}, tir.Bound{Anchor: tir.AnchorDay, Days: 1}, false},
 		{"unbounded period all", capir.RangeCap{Period: "all"},
-			tir2.Bound{}, tir2.Bound{}, true},
+			tir.Bound{}, tir.Bound{}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -131,7 +131,7 @@ func TestLowerReportingFixture(t *testing.T) {
 	// count_distinct on a reference reads the FK column; the window anchor
 	// defaults to the system timestamp; the scope filter resolves to a
 	// column with its declared type.
-	byName := map[string]tir2.Metric{}
+	byName := map[string]tir.Metric{}
 	for _, m := range rep.Metrics {
 		byName[m.Name] = m
 	}
@@ -149,7 +149,7 @@ func TestLowerReportingFixture(t *testing.T) {
 	// Breakdowns: closed key sets for enum/boolean dimensions (declaration
 	// order preserved for zero-fill), runtime sets for buckets and via
 	// chains landing on references.
-	byBName := map[string]tir2.Breakdown{}
+	byBName := map[string]tir.Breakdown{}
 	for _, b := range rep.Breakdowns {
 		byBName[b.Name] = b
 	}
@@ -172,7 +172,7 @@ func TestLowerReportingFixture(t *testing.T) {
 	}
 }
 
-func containsPath(rep *tir2.EntityReporting, path string) bool {
+func containsPath(rep *tir.EntityReporting, path string) bool {
 	for _, b := range rep.Breakdowns {
 		if b.Path == path {
 			return true

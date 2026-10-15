@@ -18,16 +18,16 @@ func TestRbacBasicExpand(t *testing.T) {
 			map[string]any{
 				"role": "creator",
 				"actions": map[string]any{
-					"create":  "standard",
-					"read":    "standard",
-					"update":  "standard",
-					"delete":  "standard",
+					"create": "standard",
+					"read":   "standard",
+					"update": "standard",
+					"delete": "standard",
 				},
 			},
 			map[string]any{
 				"role": "approver",
 				"actions": map[string]any{
-					"read":   "all_within_tenant",
+					"read":    "all_within_tenant",
 					"approve": "standard",
 				},
 			},
@@ -87,7 +87,7 @@ func TestRbacEmptyRoleParam(t *testing.T) {
 	ctx := newRbacCtx("Invoice", map[string]any{
 		"roles": []any{
 			map[string]any{
-				"role": "",
+				"role":    "",
 				"actions": map[string]any{},
 			},
 		},
@@ -228,11 +228,11 @@ func TestRbacConflictEmptyRoleB(t *testing.T) {
 	ctx := newRbacCtx("PurchaseOrder", map[string]any{
 		"roles": []any{
 			map[string]any{
-				"role": "creator",
+				"role":    "creator",
 				"actions": map[string]any{"read": "standard"},
 			},
 			map[string]any{
-				"role": "approver",
+				"role":    "approver",
 				"actions": map[string]any{"write": "standard"},
 			},
 		},

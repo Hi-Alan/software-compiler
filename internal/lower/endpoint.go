@@ -7,7 +7,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // compositeTypes are the BIR 0.3 field type system members whose physical
@@ -22,8 +22,8 @@ var compositeTypes = map[string]bool{
 // resource endpoint per entity; the shape is whatever CapIR carries). The
 // validation set is the form_request carrier; the rest are the controller /
 // routes / policy / current_subject / soft_delete carriers.
-func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) ([]tir2.Endpoint, error) {
-	out := make([]tir2.Endpoint, 0, len(ec.Endpoints))
+func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) ([]tir.Endpoint, error) {
+	out := make([]tir.Endpoint, 0, len(ec.Endpoints))
 	for _, ep := range ec.Endpoints {
 		one, err := l.lowerOneEndpoint(ec, in, ep, authz, l.dp[ec.Entity])
 		if err != nil {
@@ -43,8 +43,8 @@ func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityI
 	return out, nil
 }
 
-func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz, dp *projection.EntityProjection) (tir2.Endpoint, error) {
-	out := tir2.Endpoint{
+func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz, dp *projection.EntityProjection) (tir.Endpoint, error) {
+	out := tir.Endpoint{
 		Resource:    ep.Resource,
 		Style:       ep.Style,
 		Path:        ep.Path,
@@ -69,20 +69,20 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 	// its serving endpoints.
 	if ec.SoDConstraints != nil {
 		for _, pair := range ec.SoDConstraints.ConflictsWith {
-			out.SoD = append(out.SoD, tir2.SoDPair{RoleA: pair.RoleA, RoleB: pair.RoleB})
+			out.SoD = append(out.SoD, tir.SoDPair{RoleA: pair.RoleA, RoleB: pair.RoleB})
 		}
 	}
 	// The record-level row grants (org-scope / sharing, S3a-3).
-	out.RowGrants = append([]tir2.RowGrant(nil), authz.RowGrants...)
+	out.RowGrants = append([]tir.RowGrant(nil), authz.RowGrants...)
 	// The multi-company partition policy (S3a-3): mirror of the v1
 	// attachMultiCompanyPartitions shape. Shared definitions carry no
 	// per-record partition enforcement; otherwise the dimensions and their
 	// columns ride with create-injection marked.
 	if mc := ec.MultiCompany; mc != nil {
 		if mc.SharedDefinition {
-			out.Partition = &tir2.PartitionPolicy{SharedDefinition: true}
+			out.Partition = &tir.PartitionPolicy{SharedDefinition: true}
 		} else {
-			p := &tir2.PartitionPolicy{InjectOnCreate: true}
+			p := &tir.PartitionPolicy{InjectOnCreate: true}
 			for _, dim := range mc.PartitionDimensions {
 				p.PartitionFields = append(p.PartitionFields, dim)
 				if f := l.field(in, dim); f != nil {
@@ -117,15 +117,15 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 			continue
 		}
 		if dp == nil || dp.Pagination == nil {
-			return tir2.Endpoint{}, fmt.Errorf("lower: endpoint %s serves list but entity %q has no data-projection request surface", ep.Path, ec.Entity)
+			return tir.Endpoint{}, fmt.Errorf("lower: endpoint %s serves list but entity %q has no data-projection request surface", ep.Path, ec.Entity)
 		}
-		out.Requests = &tir2.RequestSurface{
+		out.Requests = &tir.RequestSurface{
 			FilterKeys: append([]string(nil), dp.FilterKeys...),
 			QueryKeys:  append([]string(nil), dp.QueryKeys...),
 			Sortable:   append([]string(nil), dp.Sortable...),
 			SearchKeys: append([]string(nil), dp.SearchKeys...),
 		}
-		out.Pagination = &tir2.Pagination{
+		out.Pagination = &tir.Pagination{
 			Mode:          dp.Pagination.Mode,
 			DefaultSize:   dp.Pagination.DefaultSize,
 			MaxSize:       dp.Pagination.MaxSize,
@@ -142,7 +142,7 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 	if lc := ec.Lifecycle; lc != nil {
 		out.Transitions = true
 		if lc.TerminalState {
-			out.Guards = append(out.Guards, tir2.Guard{
+			out.Guards = append(out.Guards, tir.Guard{
 				Kind:       "terminal_state_deny",
 				Actions:    []string{"update", "delete"},
 				StateField: lc.Field,
@@ -156,7 +156,7 @@ func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.Enti
 	// second family (ownership_deny) — the structural half of the policy
 	// product; the role matrix itself rides Permissions.
 	if perm := ec.Permissions; perm != nil && perm.OwnershipField != "" && len(perm.OwnershipActions) != 0 {
-		out.Guards = append(out.Guards, tir2.Guard{
+		out.Guards = append(out.Guards, tir.Guard{
 			Kind:    "ownership_deny",
 			Actions: append([]string(nil), perm.OwnershipActions...),
 			Field:   perm.OwnershipField,
@@ -183,7 +183,7 @@ func withoutCropped(fields []string, cropped map[string]bool) []string {
 // stateRules converts the lifecycle field-rule map into the endpoint's
 // per-state write contract, sorted by state for determinism. A state whose
 // rule lists are both empty carries no semantics and is skipped.
-func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
+func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir.StateRule {
 	if len(in) == 0 {
 		return nil
 	}
@@ -192,13 +192,13 @@ func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
 		states = append(states, state)
 	}
 	sort.Strings(states)
-	out := make([]tir2.StateRule, 0, len(states))
+	out := make([]tir.StateRule, 0, len(states))
 	for _, state := range states {
 		rules := in[state]
 		if len(rules.Editable) == 0 && len(rules.Required) == 0 {
 			continue
 		}
-		out = append(out, tir2.StateRule{
+		out = append(out, tir.StateRule{
 			State:    state,
 			Editable: append([]string(nil), rules.Editable...),
 			Required: append([]string(nil), rules.Required...),
@@ -227,11 +227,11 @@ func stateRules(in map[string]capir.LifecycleStateFieldRules) []tir2.StateRule {
 // Which fields those are is the DP's answer, not this pass's: see
 // Projection.WriteRejectedFields. The mirror here is entityAuthz.Cropped,
 // held to the DP's set by the authz differential test.
-func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir2.EndpointValidation {
-	var create, update []tir2.FieldConstraints
+func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) tir.EndpointValidation {
+	var create, update []tir.FieldConstraints
 	// revealConstraints maps a reveal field to its conditional-required
 	// constraints, triggered when the sibling reference selects a sentinel row.
-	reveal := map[string][]tir2.Constraint{}
+	reveal := map[string][]tir.Constraint{}
 	for i := range in.Fields {
 		f := &in.Fields[i]
 		if f.Computed != "" || f.Type == "principal" {
@@ -241,9 +241,9 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 			// Sole constraint, on both paths: `nullable` must not be
 			// prepended here (the field must be absent, not null), which is
 			// the target-side rule the renderer's hasProhibited branch reads.
-			cs := []tir2.Constraint{{Kind: "prohibited"}}
-			create = append(create, tir2.FieldConstraints{Field: f.Name, Constraints: cs})
-			update = append(update, tir2.FieldConstraints{Field: f.Name, Constraints: append([]tir2.Constraint(nil), cs...)})
+			cs := []tir.Constraint{{Kind: "prohibited"}}
+			create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: cs})
+			update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: append([]tir.Constraint(nil), cs...)})
 			continue
 		}
 		if compositeTypes[f.Type] {
@@ -254,10 +254,10 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 			continue
 		}
 		cs := l.fieldConstraints(ec, in, f)
-		create = append(create, tir2.FieldConstraints{Field: f.Name, Constraints: cs})
-		update = append(update, tir2.FieldConstraints{Field: f.Name, Constraints: append([]tir2.Constraint(nil), cs...)})
+		create = append(create, tir.FieldConstraints{Field: f.Name, Constraints: cs})
+		update = append(update, tir.FieldConstraints{Field: f.Name, Constraints: append([]tir.Constraint(nil), cs...)})
 		if f.Type == "reference" && f.Reference != nil && f.Reference.RevealField != "" {
-			cc := tir2.Constraint{
+			cc := tir.Constraint{
 				Kind:      "conditional_required",
 				DependsOn: f.Name,
 				When:      "sentinel",
@@ -281,19 +281,19 @@ func (l *lowering) validation(ec *capir.EntityCapabilities, in *capir.EntityInpu
 			update[i].Constraints = append(update[i].Constraints, cs...)
 		}
 	}
-	return tir2.EndpointValidation{Create: create, Update: update}
+	return tir.EndpointValidation{Create: create, Update: update}
 }
 
 // fieldConstraints is one field's structured rule set (the D1 structured
 // side: these closed-set kinds feed the server 422 rules and can feed the
 // client's required state — no CEL involved).
-func (l *lowering) fieldConstraints(ec *capir.EntityCapabilities, in *capir.EntityInput, f *capir.InputField) []tir2.Constraint {
-	var out []tir2.Constraint
+func (l *lowering) fieldConstraints(ec *capir.EntityCapabilities, in *capir.EntityInput, f *capir.InputField) []tir.Constraint {
+	var out []tir.Constraint
 	if f.Required {
-		out = append(out, tir2.Constraint{Kind: "required"})
+		out = append(out, tir.Constraint{Kind: "required"})
 	}
 	if f.Unique {
-		out = append(out, tir2.Constraint{
+		out = append(out, tir.Constraint{
 			Kind:   "unique",
 			Table:  naming.TableName(ec.Entity),
 			Column: columnFor(f),
@@ -301,11 +301,11 @@ func (l *lowering) fieldConstraints(ec *capir.EntityCapabilities, in *capir.Enti
 	}
 	switch f.Type {
 	case "string":
-		out = append(out, tir2.Constraint{Kind: "string", Max: 255})
+		out = append(out, tir.Constraint{Kind: "string", Max: 255})
 	case "enum":
-		out = append(out, tir2.Constraint{Kind: "enum", Values: append([]string(nil), f.Values...)})
+		out = append(out, tir.Constraint{Kind: "enum", Values: append([]string(nil), f.Values...)})
 	case "integer":
-		out = append(out, tir2.Constraint{Kind: "integer"})
+		out = append(out, tir.Constraint{Kind: "integer"})
 	case "boolean":
 		// boolean stored as integer 0/1; no extra constraint beyond required.
 	case "date", "datetime":
@@ -314,19 +314,19 @@ func (l *lowering) fieldConstraints(ec *capir.EntityCapabilities, in *capir.Enti
 		// same accepted-but-inert posture `boolean` above takes. The default
 		// arm below must not be used for them: it would assert a `string`
 		// (max 255) predicate, a type claim this lowering has no authority to
-		// make — the type fact rides the field itself (tir2.Field.Type), and a
+		// make — the type fact rides the field itself (tir.Field.Type), and a
 		// temporal predicate is the target vocabulary + D1 closed set's call.
 	case "reference":
 		out = append(out,
-			tir2.Constraint{Kind: "integer"},
-			tir2.Constraint{Kind: "exists", Table: naming.TableName(f.Reference.Target), Column: "id"},
+			tir.Constraint{Kind: "integer"},
+			tir.Constraint{Kind: "exists", Table: naming.TableName(f.Reference.Target), Column: "id"},
 		)
 	default:
 		// Defensive arm: the BIR field-type closed set is gated upstream
 		// (validateFieldTypeParams), and every member is either cased above or
 		// handled by the composite/principal skips in validation, so no
 		// validated input reaches here. It is not the live temporal path.
-		out = append(out, tir2.Constraint{Kind: "string", Max: 255})
+		out = append(out, tir.Constraint{Kind: "string", Max: 255})
 	}
 	return out
 }
@@ -343,15 +343,15 @@ func listSearch(ec *capir.EntityCapabilities) (string, []string) {
 	return "", nil
 }
 
-// expressionRules copies the CEL rules, dropping provenance (D4: tir2 nodes
+// expressionRules copies the CEL rules, dropping provenance (D4: tir nodes
 // do not embed SourceRefs; CapIR keeps the full trace).
-func expressionRules(in []capir.ExpressionRule) []tir2.ExpressionRule {
+func expressionRules(in []capir.ExpressionRule) []tir.ExpressionRule {
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]tir2.ExpressionRule, 0, len(in))
+	out := make([]tir.ExpressionRule, 0, len(in))
 	for _, rule := range in {
-		out = append(out, tir2.ExpressionRule{
+		out = append(out, tir.ExpressionRule{
 			Kind: rule.Kind, Field: rule.Field, Expression: rule.Expression,
 			Type: rule.Type, Params: rule.Params, Message: rule.Message,
 		})
@@ -362,11 +362,11 @@ func expressionRules(in []capir.ExpressionRule) []tir2.ExpressionRule {
 // permissionPolicy copies the object/action × role policy, the ownership
 // declaration (RequiredOwner / OwnershipTarget, S3a-3) and provenance stays
 // in CapIR (D4).
-func permissionPolicy(in *capir.PermissionPolicy) *tir2.PermissionPolicy {
+func permissionPolicy(in *capir.PermissionPolicy) *tir.PermissionPolicy {
 	if in == nil {
 		return nil
 	}
-	out := &tir2.PermissionPolicy{
+	out := &tir.PermissionPolicy{
 		OwnershipField:   in.OwnershipField,
 		OwnershipActions: append([]string(nil), in.OwnershipActions...),
 	}
@@ -381,9 +381,9 @@ func permissionPolicy(in *capir.PermissionPolicy) *tir2.PermissionPolicy {
 		out.OwnershipTarget = in.OwnershipTarget
 	}
 	for _, role := range in.Roles {
-		r := tir2.RoleGrant{Role: role.Role}
+		r := tir.RoleGrant{Role: role.Role}
 		for _, action := range role.Actions {
-			r.Actions = append(r.Actions, tir2.ActionGrant{Action: action.Action, Scope: action.Scope})
+			r.Actions = append(r.Actions, tir.ActionGrant{Action: action.Action, Scope: action.Scope})
 		}
 		out.Roles = append(out.Roles, r)
 	}

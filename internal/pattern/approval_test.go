@@ -516,11 +516,11 @@ func TestApprovalLifecycleActionValidation(t *testing.T) {
 	_, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
-			"when":           "true",
-			"approver":       map[string]any{"kind": "role", "role": "mgr"},
+			"when":             "true",
+			"approver":         map[string]any{"kind": "role", "role": "mgr"},
 			"freeze_on_submit": true,
-			"on_approve":     "approve",    // valid — exists in lifecycle
-			"on_reject":      "do_reversed", // invalid — does not exist → PAT-002
+			"on_approve":       "approve",     // valid — exists in lifecycle
+			"on_reject":        "do_reversed", // invalid — does not exist → PAT-002
 		}},
 	})
 	if err == nil {
@@ -538,8 +538,8 @@ func TestApprovalLifecycleActionValidation(t *testing.T) {
 		"when":             "true",
 		"approver":         map[string]any{"kind": "role", "role": "mgr"},
 		"freeze_on_submit": true,
-		"on_approve":       "approve",  // valid
-		"on_reject":        "reject",   // valid
+		"on_approve":       "approve", // valid
+		"on_reject":        "reject",  // valid
 	}
 	_, err = reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
@@ -641,8 +641,8 @@ func TestApprovalWithStepsFullExpansion(t *testing.T) {
 	}
 
 	params := map[string]any{
-		"when":             "total > 100000",
-		"freeze_on_submit": true,
+		"when":              "total > 100000",
+		"freeze_on_submit":  true,
 		"exclude_initiator": true,
 		"steps": []map[string]any{
 			{"step_number": 1, "approver": map[string]any{"kind": "role", "role": "department_head"}},
@@ -829,8 +829,8 @@ func TestApprovalCandidateRolesInjectedToCapIR(t *testing.T) {
 
 	// Scenario 3: multi-step approval collects step approver roles.
 	paramsSteps := map[string]any{
-		"when":             "amount > 100000",
-		"freeze_on_submit": true,
+		"when":              "amount > 100000",
+		"freeze_on_submit":  true,
 		"exclude_initiator": true,
 		"steps": []StepConfig{
 			{StepNumber: 1, Approver: &ApproverRef{Kind: "role", Role: "department_head"}},

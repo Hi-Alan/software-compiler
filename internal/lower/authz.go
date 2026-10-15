@@ -7,7 +7,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file carries the v2 lowering's field-level and record-level
@@ -102,9 +102,9 @@ func judgeRoleIntersection(fa fieldAuth, known []string) authzVerdict {
 //   - ReadableBy non-empty → restricted: its visibility depends on the
 //     reader's role, so D2 decides keep-and-filter vs crop.
 //   - WritableBy only → not restricted: a write grant says nothing about who
-//     may read; the field dimension carries it (tir2.Field.WritableBy).
+//     may read; the field dimension carries it (tir.Field.WritableBy).
 //   - Field == "" → a record-level grant, routed to row grants.
-func (l *lowering) classifyFieldGrants(ec *capir.EntityCapabilities, in *capir.EntityInput) (auths []fieldAuth, writableOnly map[string][]string, rows []tir2.RowGrant, err error) {
+func (l *lowering) classifyFieldGrants(ec *capir.EntityCapabilities, in *capir.EntityInput) (auths []fieldAuth, writableOnly map[string][]string, rows []tir.RowGrant, err error) {
 	writableOnly = map[string][]string{}
 	for _, g := range ec.FieldGrants {
 		if g.Field == "" {
@@ -137,13 +137,13 @@ func (l *lowering) classifyFieldGrants(ec *capir.EntityCapabilities, in *capir.E
 // (keep in the shape, filter per subject at runtime) and the crop set (out of
 // every read surface and, by the write-rejection rule, out of the write
 // contract's field list too).
-func verdicts(auths []fieldAuth, perm *capir.PermissionPolicy) (reachable []tir2.FieldAuthorization, cropped map[string]bool) {
+func verdicts(auths []fieldAuth, perm *capir.PermissionPolicy) (reachable []tir.FieldAuthorization, cropped map[string]bool) {
 	known := knownRoles(perm)
 	cropped = map[string]bool{}
 	for _, fa := range auths {
 		v := judgeRoleIntersection(fa, known)
 		if v.Reachable {
-			reachable = append(reachable, tir2.FieldAuthorization{
+			reachable = append(reachable, tir.FieldAuthorization{
 				Field:      fa.Field,
 				ReadableBy: append([]string(nil), v.Matching...),
 			})
@@ -172,8 +172,8 @@ var orgScopeKinds = map[string]bool{
 // grant's author condition) cannot compile to more than one runtime, so it is
 // not disguised as a closed-set predicate — the grant's structural parts
 // still lower, and the free condition is registered as explicit pending.
-func (l *lowering) rowGrant(g capir.FieldGrant, in *capir.EntityInput) (*tir2.RowGrant, error) {
-	out := &tir2.RowGrant{
+func (l *lowering) rowGrant(g capir.FieldGrant, in *capir.EntityInput) (*tir.RowGrant, error) {
+	out := &tir.RowGrant{
 		Name:    g.Name,
 		Actions: append([]string(nil), g.Actions...),
 		Compose: g.Compose,
@@ -209,7 +209,7 @@ func (l *lowering) rowGrant(g capir.FieldGrant, in *capir.EntityInput) (*tir2.Ro
 		if f == nil {
 			return nil, fmt.Errorf("lower: entity %q org-scope grant %q names via field %q which is not a field of the entity", in.Entity, g.Name, via)
 		}
-		out.Scope = &tir2.ScopeGrant{Kind: scope.kind, ViaField: via, Column: columnFor(f)}
+		out.Scope = &tir.ScopeGrant{Kind: scope.kind, ViaField: via, Column: columnFor(f)}
 		return out, nil
 	case strings.HasPrefix(g.Name, "sharing:"):
 		share, rest, ok := parseSharingPredicate(g.Predicate)
@@ -270,7 +270,7 @@ func parseOrgScopePredicate(p string) (orgScopePredicate, bool) {
 // skeleton: "exists <via> where <id-field> = host.id AND <type-field> IN
 // (<types>)" optionally followed by "AND <author condition>". It returns the
 // structural grant and the remaining author condition ("" when absent).
-func parseSharingPredicate(p string) (*tir2.ShareGrant, string, bool) {
+func parseSharingPredicate(p string) (*tir.ShareGrant, string, bool) {
 	s := strings.TrimSpace(p)
 	rest := ""
 	if !strings.HasPrefix(s, "exists ") {
@@ -312,7 +312,7 @@ func parseSharingPredicate(p string) (*tir2.ShareGrant, string, bool) {
 	if !ok {
 		return nil, "", false
 	}
-	return &tir2.ShareGrant{
+	return &tir.ShareGrant{
 		ViaTable:     naming.TableName(via),
 		RecordColumn: idField,
 		TypeColumn:   typeField,

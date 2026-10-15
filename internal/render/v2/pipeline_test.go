@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // writeFixtureTarget materializes a minimal v2 target directory (manifest,
@@ -113,25 +113,25 @@ var fixtureTemplates = map[string]string{
 }
 
 // fixtureBackend is a minimal backend IR with one entity/endpoint pair.
-func fixtureBackend() *tir2.Backend {
-	return &tir2.Backend{
-		App: tir2.App{Name: "fixture", Title: "Fixture"},
-		Entities: []tir2.Entity{{
+func fixtureBackend() *tir.Backend {
+	return &tir.Backend{
+		App: tir.App{Name: "fixture", Title: "Fixture"},
+		Entities: []tir.Entity{{
 			Name:  "Customer",
 			Table: "customers",
-			Fields: []tir2.Field{
+			Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "name", Column: "name", Type: "string", Required: true},
 				{Name: "level", Column: "level", Type: "enum", Enum: []string{"a", "b"}},
 			},
 		}},
-		Endpoints: []tir2.Endpoint{{
+		Endpoints: []tir.Endpoint{{
 			Resource:  "Customer",
 			Style:     "rest_resource",
 			Path:      "customers",
 			Parameter: "customer",
 			Actions:   []string{"list", "create", "get", "update", "delete"},
-			Pagination: &tir2.Pagination{
+			Pagination: &tir.Pagination{
 				Mode: "page",
 			},
 		}},
@@ -243,7 +243,7 @@ func TestRenderRejectsUnhandledColumnType(t *testing.T) {
 	dir := writeFixtureTarget(t, manifest, fixtureRegistry, fixtureTemplates)
 	r := loadFixture(t, dir)
 	be := fixtureBackend()
-	be.Entities[0].Fields = append(be.Entities[0].Fields, tir2.Field{Name: "score", Column: "score", Type: "money"})
+	be.Entities[0].Fields = append(be.Entities[0].Fields, tir.Field{Name: "score", Column: "score", Type: "money"})
 	_, err := r.RenderBackend(be, NewWriter(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "columns.money") {
 		t.Fatalf("unhandled column type must fail the render, got %v", err)
@@ -254,9 +254,9 @@ func TestRenderRejectsUnhandledColumnType(t *testing.T) {
 func TestBuildFieldRulesRejectsUnhandledConstraintKind(t *testing.T) {
 	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
 	r := loadFixture(t, dir)
-	_, err := buildFieldRules(r, []tir2.FieldConstraints{{
+	_, err := buildFieldRules(r, []tir.FieldConstraints{{
 		Field:       "name",
-		Constraints: []tir2.Constraint{{Kind: "prohibited"}},
+		Constraints: []tir.Constraint{{Kind: "prohibited"}},
 	}})
 	if err == nil || !strings.Contains(err.Error(), "constraints.prohibited") {
 		t.Fatalf("unhandled constraint kind must fail, got %v", err)
@@ -269,7 +269,7 @@ func TestBuildMethodsBodyRejectsUnhandledAction(t *testing.T) {
 	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
 	r := loadFixture(t, dir)
 	ctx := &EntityContext{
-		Endpoint: &tir2.Endpoint{Actions: []string{"derive"}},
+		Endpoint: &tir.Endpoint{Actions: []string{"derive"}},
 	}
 	if _, err := buildMethodsBody(r, ctx); err == nil || !strings.Contains(err.Error(), "actions.derive") {
 		t.Fatalf("unhandled action must fail, got %v", err)

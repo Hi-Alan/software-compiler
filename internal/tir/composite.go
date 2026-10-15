@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // NumericSpec is the exact integer-conversion metadata from the Kernel snapshot.
 // ToBase is the number of standard ticks per input unit, UnitScale is the

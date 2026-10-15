@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file pins the one defect S7c's bootstrap profiling found in the
@@ -25,12 +25,12 @@ import (
 // lands on another table: an Order grouped by its customer's level. The
 // joins are what the lowering contributes for a via chain (lower/reporting.go
 // lowerViaChain), including the alias-qualified terminal group column.
-func reportingJoinBackendFixture() *tir2.Backend {
+func reportingJoinBackendFixture() *tir.Backend {
 	be := fixtureBackend()
-	be.Entities = []tir2.Entity{{
+	be.Entities = []tir.Entity{{
 		Name:  "Order",
 		Table: "orders",
-		Fields: []tir2.Field{
+		Fields: []tir.Field{
 			{Name: "id", Column: "id", Type: "id", System: true},
 			{Name: "customer", Column: "customer_id", Type: "reference", Required: true},
 			{Name: "status", Column: "status", Type: "enum", Required: true, Enum: []string{"open", "paid"}},
@@ -38,46 +38,46 @@ func reportingJoinBackendFixture() *tir2.Backend {
 			{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
 		},
 	}}
-	be.Endpoints = []tir2.Endpoint{{
+	be.Endpoints = []tir.Endpoint{{
 		Resource:  "Order",
 		Style:     "rest_resource",
 		Path:      "orders",
 		Parameter: "order",
 		Actions:   []string{"list", "get"},
-		Pagination: &tir2.Pagination{
+		Pagination: &tir.Pagination{
 			Mode: "page",
 		},
 	}}
-	be.Reporting = []tir2.EntityReporting{{
+	be.Reporting = []tir.EntityReporting{{
 		Entity: "Order",
 		Table:  "orders",
-		Stats:  tir2.StatsEndpoint{Method: "GET", Path: "orders/stats"},
-		Ranges: []tir2.Range{
+		Stats:  tir.StatsEndpoint{Method: "GET", Path: "orders/stats"},
+		Ranges: []tir.Range{
 			{Name: "this_month", Label: "本月", Kind: "calendar", Period: "month",
-				From: tir2.Bound{Anchor: "month"}, To: tir2.Bound{Anchor: "month", Months: 1}},
+				From: tir.Bound{Anchor: "month"}, To: tir.Bound{Anchor: "month", Months: 1}},
 			{Name: "all_time", Label: "全部", Kind: "calendar", Period: "all"},
 		},
-		Metrics: []tir2.Metric{
+		Metrics: []tir.Metric{
 			{Name: "order_count", Label: "订单数", Agg: "count", DateColumn: "created_at"},
 			{Name: "paid_total", Label: "已付金额", Agg: "sum", Column: "amount", DateColumn: "created_at",
-				Filter: []tir2.MetricFilter{
+				Filter: []tir.MetricFilter{
 					{Column: "status", Type: "enum", Op: "one_of", Values: []string{"paid"}},
 					{Column: "amount", Type: "integer", Op: "greater_than", Values: []string{"0"}},
 				}},
 		},
-		Breakdowns: []tir2.Breakdown{
+		Breakdowns: []tir.Breakdown{
 			{Name: "by_customer_level", Label: "按客户等级", Path: "orders/breakdowns/by_customer_level",
-				Metric: tir2.Metric{
+				Metric: tir.Metric{
 					Name: "paid_total", Label: "已付金额", Agg: "sum", Column: "amount",
 					DateColumn: "created_at",
-					Filter: []tir2.MetricFilter{
+					Filter: []tir.MetricFilter{
 						{Column: "status", Type: "enum", Op: "one_of", Values: []string{"paid"}},
 					},
 				},
 				GroupBy: "by_customer_level", GroupLabel: "客户等级",
 				GroupColumn: "customer.level", GroupType: "enum",
 				Keys: []string{"normal", "vip"},
-				Joins: []tir2.ReportingJoin{{
+				Joins: []tir.ReportingJoin{{
 					Table: "customers",
 					Alias: "customer",
 					On:    "orders.customer_id = customer.id",
@@ -89,7 +89,7 @@ func reportingJoinBackendFixture() *tir2.Backend {
 
 // renderReportingController renders the reporting fixture through one real
 // backend target and returns the generated controller's text.
-func renderReportingController(t *testing.T, target string, be *tir2.Backend) string {
+func renderReportingController(t *testing.T, target string, be *tir.Backend) string {
 	t.Helper()
 	r := loadRealBackendTarget(t, target)
 	out := NewWriter(t.TempDir())

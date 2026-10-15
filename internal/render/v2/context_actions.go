@@ -33,7 +33,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // ActionGateView is one action's registry entry for the generated gate.
@@ -173,19 +173,19 @@ type ActionGateGuard struct {
 // it resolves a row through, and each field's CEL coercion scalar — are read
 // from the target manifest. A target that declares neither fails the build
 // here rather than inheriting another language's spelling.
-func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
+func buildActionGates(r *Renderer, be *tir.Backend) ([]ActionGateView, error) {
 	if r.Wire == nil || len(r.Wire.Actions) == 0 {
 		return nil, nil
 	}
-	endpoints := map[string]*tir2.Endpoint{}
+	endpoints := map[string]*tir.Endpoint{}
 	for i := range be.Endpoints {
 		endpoints[be.Endpoints[i].Resource] = &be.Endpoints[i]
 	}
-	entities := map[string]*tir2.Entity{}
+	entities := map[string]*tir.Entity{}
 	for i := range be.Entities {
 		entities[be.Entities[i].Name] = &be.Entities[i]
 	}
-	transitions := map[string]*tir2.Transition{}
+	transitions := map[string]*tir.Transition{}
 	for i := range be.Transitions {
 		transitions[be.Transitions[i].Entity] = &be.Transitions[i]
 	}
@@ -210,7 +210,7 @@ func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 		if err := g.attachEffects(shape, r, be); err != nil {
 			return nil, err
 		}
-		var ep *tir2.Endpoint
+		var ep *tir.Endpoint
 		if found := endpoints[shape.Entity]; found != nil {
 			ep = found
 		}
@@ -282,7 +282,7 @@ func buildActionGates(r *Renderer, be *tir2.Backend) ([]ActionGateView, error) {
 // A name that does not resolve here is a pipeline bug: the BIR layer already
 // judged the declaration's references (CAP-024), so failing loudly beats
 // emitting a gate that would silently no-op.
-func (g *ActionGateView) attachEffects(shape *wire.ActionShape, r *Renderer, be *tir2.Backend) error {
+func (g *ActionGateView) attachEffects(shape *wire.ActionShape, r *Renderer, be *tir.Backend) error {
 	for _, e := range shape.Effects {
 		if e.Accumulate == nil {
 			g.Effects = append(g.Effects, ActionGateEffect{Kind: "service", Service: e.Service, Mode: e.Mode})
@@ -325,7 +325,7 @@ func (g *ActionGateView) attachEffects(shape *wire.ActionShape, r *Renderer, be 
 }
 
 // findEntity returns the lowered entity by name, or nil.
-func findEntity(be *tir2.Backend, name string) *tir2.Entity {
+func findEntity(be *tir.Backend, name string) *tir.Entity {
 	for i := range be.Entities {
 		if be.Entities[i].Name == name {
 			return &be.Entities[i]
@@ -335,7 +335,7 @@ func findEntity(be *tir2.Backend, name string) *tir2.Entity {
 }
 
 // fieldByLogicalName returns the lowered field by its logical name, or nil.
-func fieldByLogicalName(e *tir2.Entity, name string) *tir2.Field {
+func fieldByLogicalName(e *tir.Entity, name string) *tir.Field {
 	if e == nil || name == "" {
 		return nil
 	}
@@ -350,7 +350,7 @@ func fieldByLogicalName(e *tir2.Entity, name string) *tir2.Field {
 // attachPermissions fills the ring-1 rbac/ownership facts from the endpoint's
 // permission policy — the same matrix the policy product renders, read here
 // as a reference (never a copy: the rbac pattern stays the source).
-func (g *ActionGateView) attachPermissions(ep *tir2.Endpoint, name string) {
+func (g *ActionGateView) attachPermissions(ep *tir.Endpoint, name string) {
 	if ep.Permissions == nil {
 		return
 	}
@@ -439,7 +439,7 @@ func (g *ActionGateView) attachContractFacts(c *capir.ActionContract) {
 // attachTIRGuards conjoins the structured guard families the lowering derived
 // for the endpoint (terminal_state_deny / ownership_deny) when no contract
 // view is available.
-func (g *ActionGateView) attachTIRGuards(ep *tir2.Endpoint, name string) {
+func (g *ActionGateView) attachTIRGuards(ep *tir.Endpoint, name string) {
 	for _, gd := range ep.Guards {
 		for _, action := range gd.Actions {
 			if action != name {
@@ -465,7 +465,7 @@ func (g *ActionGateView) attachTIRGuards(ep *tir2.Endpoint, name string) {
 // attachRequiredInputs widens ring 2's face with the fields the endpoint's
 // validation contract marks `required`, keeping declaration order and
 // de-duplicating. See attachInput for why the two faces must agree.
-func (g *ActionGateView) attachRequiredInputs(ep *tir2.Endpoint) {
+func (g *ActionGateView) attachRequiredInputs(ep *tir.Endpoint) {
 	if ep == nil {
 		return
 	}
@@ -510,7 +510,7 @@ func (g *ActionGateView) attachRequiredInputs(ep *tir2.Endpoint) {
 // So the required fields of the endpoint's own validation contract join the
 // write projection here. Only the gate's face widens: the product's form
 // surface (the vue `input_fields`) still comes from `form_fields` alone.
-func (g *ActionGateView) attachInput(shape *wire.ActionShape, ep *tir2.Endpoint) {
+func (g *ActionGateView) attachInput(shape *wire.ActionShape, ep *tir.Endpoint) {
 	switch g.Kind {
 	case "create", "update":
 		g.Input = append([]string(nil), shape.WriteProjection...)
@@ -546,7 +546,7 @@ func (g *ActionGateView) attachInput(shape *wire.ActionShape, ep *tir2.Endpoint)
 // routePathOf strips the wire's transport prefix from an action path. The
 // endpoint's own path is the anchor (it is the same string the resource
 // routes register), so an action can never be routed under a doubled prefix.
-func routePathOf(path string, ep *tir2.Endpoint) string {
+func routePathOf(path string, ep *tir.Endpoint) string {
 	if ep == nil || ep.Path == "" {
 		return path
 	}

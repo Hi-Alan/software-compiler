@@ -3,7 +3,7 @@ package v2
 import (
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file pins the cap-target context derivations (S3b cap batch): the
@@ -12,11 +12,11 @@ import (
 // The cap targets render through the same generic driver as laravel.v2 and
 // vue.v2 — nothing here branches on a target name.
 
-func capEndpoint() *tir2.Endpoint {
-	return &tir2.Endpoint{
+func capEndpoint() *tir.Endpoint {
+	return &tir.Endpoint{
 		Resource:     "Widget",
 		SearchFields: []string{"label", "ghost_field"},
-		Partition: &tir2.PartitionPolicy{
+		Partition: &tir.PartitionPolicy{
 			PartitionFields:        []string{"tenant"},
 			PartitionColumns:       []string{"tenant_id"},
 			PrimaryPartitionColumn: "tenant_id",
@@ -25,15 +25,15 @@ func capEndpoint() *tir2.Endpoint {
 	}
 }
 
-func capEntity() tir2.Entity {
-	return tir2.Entity{
+func capEntity() tir.Entity {
+	return tir.Entity{
 		Name: "Widget",
-		Fields: []tir2.Field{
+		Fields: []tir.Field{
 			{Name: "label", Column: "label", Type: "string"},
 			{Name: "id", Column: "id", Type: "id", System: true},
 		},
-		ReadShape: tir2.ReadShape{
-			ListKeys: []tir2.ReadKey{
+		ReadShape: tir.ReadShape{
+			ListKeys: []tir.ReadKey{
 				{Name: "id", Column: "id", Type: "id"},
 				{Name: "label", Column: "label", Type: "string"},
 				{Name: "total", Column: "total", Type: "integer", Computed: true},
@@ -99,7 +99,7 @@ func TestPartitionedSubjectTrigger(t *testing.T) {
 		t.Fatal("endpoint with neither permissions nor partition must not trigger HasAuthSubject")
 	}
 
-	ep.Permissions = &tir2.PermissionPolicy{}
+	ep.Permissions = &tir.PermissionPolicy{}
 	if err := buildControllerView(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestPagerCarriesPageKey(t *testing.T) {
 			SizeKey: "per_page", DefaultSize: 20, MaxSize: 100, PageKey: "page",
 		},
 	}
-	pager, ok, err := buildPager(tg, &tir2.Endpoint{Pagination: &tir2.Pagination{Mode: "page"}})
+	pager, ok, err := buildPager(tg, &tir.Endpoint{Pagination: &tir.Pagination{Mode: "page"}})
 	if err != nil || !ok {
 		t.Fatalf("buildPager: ok=%v err=%v", ok, err)
 	}

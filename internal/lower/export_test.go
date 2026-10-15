@@ -6,7 +6,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // exportFixture builds a Visit-shaped host with its data-projection entry
@@ -142,7 +142,7 @@ func TestLowerExportCarriesReadableBy(t *testing.T) {
 	})
 	authz := &entityAuthz{
 		Cropped:       map[string]bool{},
-		RuntimeFields: []tir2.FieldAuthorization{{Field: "state", ReadableBy: []string{"manager"}}},
+		RuntimeFields: []tir.FieldAuthorization{{Field: "state", ReadableBy: []string{"manager"}}},
 	}
 	out, err := l.lowerExport(ec, in, authz, dp, "visits")
 	if err != nil {

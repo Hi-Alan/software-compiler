@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"gopkg.in/yaml.v3"
 )
 
@@ -80,7 +80,7 @@ func loadSmokeMatrix(path string) (*smokeMatrix, error) {
 }
 
 // deriveSmokeScenarios builds one scenario file per matrix entity.
-func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backend *tir2.Backend) ([]*scenarioFile, error) {
+func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backend *tir.Backend) ([]*scenarioFile, error) {
 	shapes := map[string]*wirepkg.ReadShape{}
 	for i := range contract.ReadShapes {
 		shapes[contract.ReadShapes[i].Entity] = &contract.ReadShapes[i]
@@ -124,7 +124,7 @@ func listSourcePath(contract *wirepkg.Contract, entity string) (string, error) {
 
 // requiredCreateFields collects the required fields of the entity's create
 // endpoint from the backend TIR's validation.
-func requiredCreateFields(backend *tir2.Backend, entity string) ([]string, error) {
+func requiredCreateFields(backend *tir.Backend, entity string) ([]string, error) {
 	for _, ep := range backend.Endpoints {
 		if ep.Resource != entity {
 			continue

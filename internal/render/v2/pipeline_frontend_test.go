@@ -8,7 +8,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // The frontend fixture (S3b vue batch): a minimal frontend target, its
@@ -102,11 +102,11 @@ const (
 	fixtureTransitionName = "qualify"
 )
 
-func fixtureFrontend() *tir2.Frontend {
-	fields := []tir2.PageField{
+func fixtureFrontend() *tir.Frontend {
+	fields := []tir.PageField{
 		{Name: "name", Label: "名称", Type: "string", Required: true},
 		{Name: "budget", Label: "预算", Type: "money"},
-		{Name: "owner", Label: "归属", Type: "reference", Selector: &tir2.Selector{
+		{Name: "owner", Label: "归属", Type: "reference", Selector: &tir.Selector{
 			Entity: "User", Path: "users", Display: "name", DisplayColumn: "name",
 			SentinelField: "is_sentinel", SortField: "sort_order",
 			RevealField: "owner_other", RevealLabel: "其他说明",
@@ -114,12 +114,12 @@ func fixtureFrontend() *tir2.Frontend {
 		{Name: "owner_other", Label: "其他说明", Type: "string"},
 		{Name: "state", Label: "状态", Type: "enum", Values: []string{"lead", "won"}, Readonly: true},
 	}
-	return &tir2.Frontend{
-		App: tir2.App{Name: "fixture", Title: "Fixture"},
-		Pages: []tir2.Page{
+	return &tir.Frontend{
+		App: tir.App{Name: "fixture", Title: "Fixture"},
+		Pages: []tir.Page{
 			{Kind: "list", Entity: "Customer", Label: "客户", Path: "/customers", API: "customers",
 				Search: "name",
-				Columns: []tir2.PageCol{
+				Columns: []tir.PageCol{
 					{Name: "name", Label: "名称", Type: "string"},
 					{Name: "level", Label: "等级", Type: "enum"},
 				}},
@@ -129,21 +129,21 @@ func fixtureFrontend() *tir2.Frontend {
 			// copy (S5b-B B-5) — the PageLifecycle here states only the
 			// state field's name.
 			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields,
-				Lifecycle: &tir2.PageLifecycle{Field: fixtureLifecycleField}},
+				Lifecycle: &tir.PageLifecycle{Field: fixtureLifecycleField}},
 			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields,
-				Lifecycle: &tir2.PageLifecycle{Field: fixtureLifecycleField}},
+				Lifecycle: &tir.PageLifecycle{Field: fixtureLifecycleField}},
 		},
-		Menus: []tir2.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
-		APIs:  []tir2.API{{Name: "customers", Entity: "Customer", Base: "/api/customers", Transitions: true}},
+		Menus: []tir.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
+		APIs:  []tir.API{{Name: "customers", Entity: "Customer", Base: "/api/customers", Transitions: true}},
 	}
 }
 
 // fixtureFrontendBackend is the backend half whose composite facts the form
 // context joins (one Customer with a money field).
-func fixtureFrontendBackend() *tir2.Backend {
+func fixtureFrontendBackend() *tir.Backend {
 	be := fixtureBackend()
 	be.Entities[0].Fields = append(be.Entities[0].Fields,
-		tir2.Field{Name: "budget", Column: "budget", Type: "money", Scale: intPtr(2), Currency: "CNY"})
+		tir.Field{Name: "budget", Column: "budget", Type: "money", Scale: intPtr(2), Currency: "CNY"})
 	return be
 }
 
@@ -272,7 +272,7 @@ func blocksFixtureTemplates() map[string]string {
 
 // TestRenderFrontendBlocksRenderPanel is the ps:blocks RENDER-axis gate.
 //
-// ps:blocks gained a second carrier in R50 slice C: tir2.Page.Blocks (IR) and
+// ps:blocks gained a second carrier in R50 slice C: tir.Page.Blocks (IR) and
 // the rendered collapse panel (view model -> template). The IR axis is gated
 // by TestV2IRGolden/conformance-presentation-x6, but before this test the
 // render axis had NO gate: mutating context_frontend.go's block branch
@@ -280,7 +280,7 @@ func blocksFixtureTemplates() map[string]string {
 // <t-collapse-panel> from the rendered form while the entire repo stays green,
 // because nothing rendered a PS-bearing form and looked at the output.
 //
-// This test drives the same code path (a form page carrying tir2.PageBlock
+// This test drives the same code path (a form page carrying tir.PageBlock
 // values) and asserts the block is what the view model renders: the panel
 // appears with the block's title and fields, and the flat widget list is
 // suppressed. It fails for the right reason under the mutation above — the
@@ -293,7 +293,7 @@ func TestRenderFrontendBlocksRenderPanel(t *testing.T) {
 	// One declared field group, over the create and edit form pages (both
 	// project to the same CustomerForm.vue component, so which one renders is
 	// irrelevant — both must carry the block).
-	block := []tir2.PageBlock{{
+	block := []tir.PageBlock{{
 		ID: "main", Type: "field-group", Title: "基本信息",
 		Fields: []string{"name", "budget"},
 	}}
@@ -351,7 +351,7 @@ func TestRenderFrontendRejectsUnhandledWidgetType(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
 	r := loadFrontendFixture(t, dir)
 	fe := fixtureFrontend()
-	fe.Pages[1].Fields = append(fe.Pages[1].Fields, tir2.PageField{Name: "score", Label: "评分", Type: "decimal"})
+	fe.Pages[1].Fields = append(fe.Pages[1].Fields, tir.PageField{Name: "score", Label: "评分", Type: "decimal"})
 	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "field score") || !strings.Contains(err.Error(), "widgets.decimal") {
 		t.Fatalf("unhandled widget type must fail the render, got %v", err)
@@ -521,7 +521,7 @@ func composeFixtureTemplates() map[string]string {
 // TestRenderFrontendComposeColumnCell is the ps:compose RENDER-axis gate.
 //
 // ps:compose has a second carrier below the IR: ListColumnView.CellExpr (the
-// list view model, filled from tir2.PageCol.CellExpr) and the `cell:` branch
+// list view model, filled from tir.PageCol.CellExpr) and the `cell:` branch
 // the two real list templates render from it. The IR axis is gated by
 // TestV2IRGolden/conformance-presentation-x6, but without this test the render
 // axis is ungated: mutating context_frontend.go's fill (dropping CellExpr) or
@@ -530,7 +530,7 @@ func composeFixtureTemplates() map[string]string {
 // added this gate alongside the ps:blocks one (TestRenderFrontendBlocksRenderPanel)
 // for the same reason.
 //
-// It drives the same code path (a list page carrying a tir2.PageCol with a
+// It drives the same code path (a list page carrying a tir.PageCol with a
 // CellExpr) and asserts the pre-baked expression is what the view model
 // renders — matching the real targets' `h('span', <expr>)`.
 func TestRenderFrontendComposeColumnCell(t *testing.T) {
@@ -540,7 +540,7 @@ func TestRenderFrontendComposeColumnCell(t *testing.T) {
 	r := loadFrontendFixture(t, dir)
 
 	fe := fixtureFrontend()
-	fe.Pages[0].Columns = append(fe.Pages[0].Columns, tir2.PageCol{
+	fe.Pages[0].Columns = append(fe.Pages[0].Columns, tir.PageCol{
 		Name: "identity", Label: "客户", Type: "compose",
 		Format:   "{name} · {level}",
 		Parts:    []string{"name", "level"},

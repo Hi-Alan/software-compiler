@@ -15,9 +15,9 @@ func TestLifecycleBasicExpansion(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "approved", "rejected"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "approved", "rejected"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "approved", "action": "approve"},
 				{"from": "draft", "to": "rejected", "action": "reject"},
@@ -52,9 +52,9 @@ func TestLifecycleTerminalStates(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "approved", "rejected"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "approved", "rejected"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "approved", "action": "approve"},
 				{"from": "draft", "to": "rejected", "action": "reject"},
@@ -88,9 +88,9 @@ func TestLifecycleNoTerminal(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "approved"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "approved"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "approved", "action": "approve"},
 			},
@@ -121,9 +121,9 @@ func TestLifecycleFieldRulesProjection(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"draft", "approved"},
-			"initial":    "draft",
+			"field":   "state",
+			"states":  []string{"draft", "approved"},
+			"initial": "draft",
 			"transitions": []map[string]any{
 				{"from": "draft", "to": "approved", "action": "approve"},
 			},
@@ -184,9 +184,9 @@ func TestLifecycleTerminalAndFieldRulesCombined(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":      "state",
-			"states":     []string{"pending", "paid", "cancelled"},
-			"initial":    "pending",
+			"field":   "state",
+			"states":  []string{"pending", "paid", "cancelled"},
+			"initial": "pending",
 			"transitions": []map[string]any{
 				{"from": "pending", "to": "paid", "action": "pay"},
 				{"from": "pending", "to": "cancelled", "action": "cancel"},

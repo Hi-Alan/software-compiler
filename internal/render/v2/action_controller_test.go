@@ -8,7 +8,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // action_controller_test.go — the S5b-B B-4 render smoke for the unified
@@ -26,28 +26,28 @@ import (
 // RED, proving the gate ordering is actually emitted and not silently
 // absent.
 
-func actionBackendFixture() *tir2.Backend {
-	return &tir2.Backend{
-		App: tir2.App{Name: "crm", Title: "CRM"},
-		Entities: []tir2.Entity{{
+func actionBackendFixture() *tir.Backend {
+	return &tir.Backend{
+		App: tir.App{Name: "crm", Title: "CRM"},
+		Entities: []tir.Entity{{
 			Name:  "Visit",
 			Table: "visits",
-			Fields: []tir2.Field{
+			Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "note", Column: "note", Type: "string"},
 			},
-			ReadShape: tir2.ReadShape{
-				ListKeys: []tir2.ReadKey{{Name: "id", Column: "id", Type: "id"}, {Name: "note", Column: "note", Type: "string"}},
-				GetKeys:  []tir2.ReadKey{{Name: "id", Column: "id", Type: "id"}, {Name: "note", Column: "note", Type: "string"}},
+			ReadShape: tir.ReadShape{
+				ListKeys: []tir.ReadKey{{Name: "id", Column: "id", Type: "id"}, {Name: "note", Column: "note", Type: "string"}},
+				GetKeys:  []tir.ReadKey{{Name: "id", Column: "id", Type: "id"}, {Name: "note", Column: "note", Type: "string"}},
 			},
 		}},
-		Endpoints: []tir2.Endpoint{{
+		Endpoints: []tir.Endpoint{{
 			Resource:  "Visit",
 			Style:     "rest_resource",
 			Path:      "visits",
 			Parameter: "visit",
 			Actions:   []string{"list", "create", "get", "update", "delete"},
-			Pagination: &tir2.Pagination{
+			Pagination: &tir.Pagination{
 				Mode:        "page",
 				DefaultSize: 20,
 				MaxSize:     100,

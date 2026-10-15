@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // context_frontend_shape_test.go — the presentation shape assertions (S6a).
@@ -51,10 +51,10 @@ func shapeWire() *wire.Contract {
 // presentation surface owns: a plain column with a declared label, a column
 // whose label is absent (the key is the title of last resort), and an
 // address column the template must join over its declared planes.
-func shapeFrontend(columns []tir2.PageCol) *tir2.Frontend {
-	return &tir2.Frontend{
-		App: tir2.App{Name: "shape-demo", Title: "Shape"},
-		Pages: []tir2.Page{{
+func shapeFrontend(columns []tir.PageCol) *tir.Frontend {
+	return &tir.Frontend{
+		App: tir.App{Name: "shape-demo", Title: "Shape"},
+		Pages: []tir.Page{{
 			Kind:    "list",
 			Entity:  "Site",
 			Label:   "站点",
@@ -62,16 +62,16 @@ func shapeFrontend(columns []tir2.PageCol) *tir2.Frontend {
 			API:     "sites",
 			Columns: columns,
 		}},
-		APIs: []tir2.API{{Name: "sites", Entity: "Site", Base: "/api/sites"}},
+		APIs: []tir.API{{Name: "sites", Entity: "Site", Base: "/api/sites"}},
 	}
 }
 
-func renderShapeFrontend(t *testing.T, columns []tir2.PageCol) string {
+func renderShapeFrontend(t *testing.T, columns []tir.PageCol) string {
 	t.Helper()
 	r := loadRealFrontendTarget(t, "vue-tdesign")
 	r.SetWire(shapeWire())
 	out := NewWriter(t.TempDir())
-	be := &tir2.Backend{App: tir2.App{Name: "shape-demo", Title: "Shape"}}
+	be := &tir.Backend{App: tir.App{Name: "shape-demo", Title: "Shape"}}
 	if _, err := r.RenderFrontend(shapeFrontend(columns), be, out); err != nil {
 		t.Fatalf("render frontend: %v", err)
 	}
@@ -87,7 +87,7 @@ func renderShapeFrontend(t *testing.T, columns []tir2.PageCol) string {
 // grep was reaching for: a golden comparison proves the renderer read the
 // column; only the artifact proves the page still shows it.
 func TestRenderFrontendListColumnsAreTheDeclaredShape(t *testing.T) {
-	page := renderShapeFrontend(t, []tir2.PageCol{
+	page := renderShapeFrontend(t, []tir.PageCol{
 		{Name: "code", Label: "编号", Type: "string"},
 		{Name: "site_address", Label: "地址", Type: "address"},
 		{Name: "level", Label: "等级", Type: "enum"},
@@ -111,7 +111,7 @@ func TestRenderFrontendListColumnsAreTheDeclaredShape(t *testing.T) {
 	// nowhere on the page, and a declared one that was dropped is gone with
 	// it — a page that rendered either would be presenting a fact no
 	// declaration stated.
-	trimmed := renderShapeFrontend(t, []tir2.PageCol{
+	trimmed := renderShapeFrontend(t, []tir.PageCol{
 		{Name: "code", Label: "编号", Type: "string"},
 	})
 	if strings.Contains(trimmed, "colKey: 'level'") {
@@ -128,7 +128,7 @@ func TestRenderFrontendListColumnsAreTheDeclaredShape(t *testing.T) {
 // bound the column but dropped a plane would render an address with a hole
 // in it, and nothing in the IR would say so.
 func TestRenderFrontendAddressColumnJoinsTheDeclaredPlanes(t *testing.T) {
-	page := renderShapeFrontend(t, []tir2.PageCol{
+	page := renderShapeFrontend(t, []tir.PageCol{
 		{Name: "site_address", Label: "地址", Type: "address"},
 	})
 	for _, plane := range []string{"line1", "line2", "city", "region", "country", "postal_code"} {
@@ -143,7 +143,7 @@ func TestRenderFrontendAddressColumnJoinsTheDeclaredPlanes(t *testing.T) {
 
 	// The same column declared as a plain type must NOT carry the join: the
 	// cell renderer is a fact about the declared type, not about the name.
-	plain := renderShapeFrontend(t, []tir2.PageCol{
+	plain := renderShapeFrontend(t, []tir.PageCol{
 		{Name: "site_address", Label: "地址", Type: "string"},
 	})
 	if strings.Contains(plain, "site_address_line1") {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // getKeysHost builds the minimal lowering context readShape needs, with the
@@ -28,7 +28,7 @@ func getKeysHost(listKeys, getKeys []string) (*lowering, *capir.EntityCapabiliti
 	return l, ec, in
 }
 
-func readShapeNames(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput, shape tir2.ReadShape) (list, get []string) {
+func readShapeNames(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput, shape tir.ReadShape) (list, get []string) {
 	t.Helper()
 	for _, k := range shape.ListKeys {
 		list = append(list, k.Name)
@@ -39,7 +39,7 @@ func readShapeNames(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in 
 	return list, get
 }
 
-func lowerGetKeysShape(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput) tir2.ReadShape {
+func lowerGetKeysShape(t *testing.T, l *lowering, ec *capir.EntityCapabilities, in *capir.EntityInput) tir.ReadShape {
 	t.Helper()
 	shape, err := l.readShape(ec, in, map[string]bool{}, &entityAuthz{Cropped: map[string]bool{}}, l.dp["Item"])
 	if err != nil {

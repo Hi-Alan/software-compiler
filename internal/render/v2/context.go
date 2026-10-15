@@ -5,7 +5,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file builds the render contexts from the v2 Target IR. The builders
@@ -24,7 +24,7 @@ const deterministicMigrationTimestamp = "20000101000000"
 // AppContext is the context for app-scoped overlays: the whole application,
 // rendered once.
 type AppContext struct {
-	App tir2.App
+	App tir.App
 	// Routes are the resource routes, in endpoint order.
 	Routes []RouteView
 	// HasPermissions reports whether any endpoint carries an object/action
@@ -80,11 +80,11 @@ type RouteView struct {
 type EntityContext struct {
 	DeriveBody string
 	Derives    []DeriveView
-	App        tir2.App
-	Entity     tir2.Entity
-	Endpoint   *tir2.Endpoint
+	App        tir.App
+	Entity     tir.Entity
+	Endpoint   *tir.Endpoint
 	// Transition is the entity's state machine, nil when it has none.
-	Transition *tir2.Transition
+	Transition *tir.Transition
 
 	// Timestamp / Index anchor the migration file name (deterministic).
 	Timestamp string
@@ -110,8 +110,8 @@ type EntityContext struct {
 	// Templates read the response key set from here — the wire is the only
 	// statement of what the response carries; the entity shape supplies
 	// only the physical column facts a wire key resolves to.
-	WireListKeys []tir2.ReadKey
-	WireGetKeys  []tir2.ReadKey
+	WireListKeys []tir.ReadKey
+	WireGetKeys  []tir.ReadKey
 
 	// Reporting is the entity's reporting capability resolved against the
 	// target's storage vocabulary (S4-B); nil when the entity declares no
@@ -136,12 +136,12 @@ func wireReadShapes(c *wire.Contract) map[string]*wire.ReadShape {
 // (matched by name). The wire owns membership and order; the entity shape
 // owns what each key physically is. A wire key with no physical fact is a
 // pipeline bug — the two halves were derived from one DP.
-func joinWireKeys(entity string, wireKeys []string, physical []tir2.ReadKey) ([]tir2.ReadKey, error) {
-	byName := make(map[string]tir2.ReadKey, len(physical))
+func joinWireKeys(entity string, wireKeys []string, physical []tir.ReadKey) ([]tir.ReadKey, error) {
+	byName := make(map[string]tir.ReadKey, len(physical))
 	for _, k := range physical {
 		byName[k.Name] = k
 	}
-	out := make([]tir2.ReadKey, 0, len(wireKeys))
+	out := make([]tir.ReadKey, 0, len(wireKeys))
 	for _, name := range wireKeys {
 		k, ok := byName[name]
 		if !ok {
@@ -195,13 +195,13 @@ type ControllerView struct {
 	SentinelColumn  string
 	ProtectedColumn string
 
-	Permissions    *tir2.PermissionPolicy
+	Permissions    *tir.PermissionPolicy
 	HasPermissions bool
 
 	// Partition is the endpoint's multi-company partition policy (nil =
 	// none). The shared-definition form carries no per-record enforcement
 	// and counts as absent.
-	Partition    *tir2.PartitionPolicy
+	Partition    *tir.PartitionPolicy
 	HasPartition bool
 	// HasAuthSubject = HasPermissions || HasPartition: the endpoints whose
 	// templates need the injected subject.
@@ -257,7 +257,7 @@ type ParamView struct {
 type LifecycleView struct {
 	Field   string
 	Initial string
-	Rules   []tir2.TransitionRule
+	Rules   []tir.TransitionRule
 }
 
 // FieldMapView translates a logical input name to its physical column on the
@@ -292,13 +292,13 @@ type FieldRuleView struct {
 	// absent, so nothing is prepended for it.
 	Prohibited  bool
 	ScaleFactor int64
-	Numeric     *tir2.NumericSpec
+	Numeric     *tir.NumericSpec
 	ConstValue  string
 	RulesBody   string
 }
 
 // buildAppContext builds the app-scoped context from the backend IR.
-func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
+func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 	ctx := &AppContext{App: be.App}
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
@@ -349,14 +349,14 @@ func buildAppContext(r *Renderer, be *tir2.Backend) (*AppContext, error) {
 
 // partitioned reports whether an endpoint's partition policy enforces
 // per-record partitioning; the shared-definition form does not.
-func partitioned(ep *tir2.Endpoint) bool {
+func partitioned(ep *tir.Endpoint) bool {
 	return ep.Partition != nil && !ep.Partition.SharedDefinition
 }
 
 // buildEntityContexts builds one context per schema-emitting entity, in IR
 // order (the lowering's order, which the v1 render shared).
-func buildEntityContexts(r *Renderer, be *tir2.Backend) ([]*EntityContext, error) {
-	transitions := map[string]*tir2.Transition{}
+func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error) {
+	transitions := map[string]*tir.Transition{}
 	for i := range be.Transitions {
 		tr := &be.Transitions[i]
 		transitions[tr.Entity] = tr
@@ -458,7 +458,7 @@ func buildEntityContexts(r *Renderer, be *tir2.Backend) ([]*EntityContext, error
 	return out, nil
 }
 
-func endpointFor(be *tir2.Backend, resource string) *tir2.Endpoint {
+func endpointFor(be *tir.Backend, resource string) *tir.Endpoint {
 	for i := range be.Endpoints {
 		if be.Endpoints[i].Resource == resource {
 			return &be.Endpoints[i]
@@ -531,7 +531,7 @@ func buildControllerView(ctx *EntityContext) error {
 		c.Lifecycle = &LifecycleView{
 			Field:   ctx.Transition.Field,
 			Initial: ctx.Transition.Initial,
-			Rules:   append([]tir2.TransitionRule(nil), ctx.Transition.Rules...),
+			Rules:   append([]tir.TransitionRule(nil), ctx.Transition.Rules...),
 		}
 	}
 	// The import guard must be the UNION of every branch that renders
@@ -572,7 +572,7 @@ func buildControllerView(ctx *EntityContext) error {
 	return nil
 }
 
-func exprView(rule tir2.ExpressionRule) ExprView {
+func exprView(rule tir.ExpressionRule) ExprView {
 	ev := ExprView{
 		Field: rule.Field, Expression: rule.Expression,
 		Type: rule.Type, Message: rule.Message,
@@ -586,7 +586,7 @@ func exprView(rule tir2.ExpressionRule) ExprView {
 
 // searchColumn applies the v1 fallback chain: the endpoint's Search names one
 // column; its first whitelisted field otherwise.
-func searchColumn(ep *tir2.Endpoint) (string, bool) {
+func searchColumn(ep *tir.Endpoint) (string, bool) {
 	if ep.Search != "" {
 		return ep.Search, true
 	}
@@ -598,7 +598,7 @@ func searchColumn(ep *tir2.Endpoint) (string, bool) {
 
 // fieldMaps translates logical input names to physical columns for the write
 // path: every validated field whose column differs from its logical name.
-func fieldMaps(ent tir2.Entity, ep *tir2.Endpoint) []FieldMapView {
+func fieldMaps(ent tir.Entity, ep *tir.Endpoint) []FieldMapView {
 	columns := map[string]string{}
 	for _, f := range ent.Fields {
 		columns[f.Name] = f.Column
@@ -620,7 +620,7 @@ func fieldMaps(ent tir2.Entity, ep *tir2.Endpoint) []FieldMapView {
 // target's declared keys and caps, overridden by the IR's declared caps.
 // A list action without declared keys and caps is a build failure — the
 // envelope would silently fall back to framework defaults nobody chose.
-func buildPager(t *Target, ep *tir2.Endpoint) (*PagerView, bool, error) {
+func buildPager(t *Target, ep *tir.Endpoint) (*PagerView, bool, error) {
 	if ep.Pagination == nil {
 		return nil, false, nil
 	}

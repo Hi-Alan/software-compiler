@@ -15,12 +15,12 @@ func TestSequenceCapIRProjection(t *testing.T) {
 			},
 		},
 		Params: map[string]any{
-			"field":        "seq_number",
-			"mask":         "{YYYY}-{MM}-INV-{SEQ}",
-			"reset":        "monthly",
+			"field":         "seq_number",
+			"mask":          "{YYYY}-{MM}-INV-{SEQ}",
+			"reset":         "monthly",
 			"gap_tolerance": "gaps_allowed",
-			"admin":        "overlay",
-			"allocate_on":  map[string]any{"kind": "action", "name": "submit"},
+			"admin":         "overlay",
+			"allocate_on":   map[string]any{"kind": "action", "name": "submit"},
 		},
 		Patterns: []PatternRef{
 			{Name: "lifecycle", Params: map[string]any{

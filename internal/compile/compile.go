@@ -18,16 +18,16 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/projection"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 	"gopkg.in/yaml.v3"
 )
 
 // Pipeline selects the compiler pipeline. PipelineV2 is the sc-mini-style
-// pipeline (CapIR → internal/lower → internal/tir2) that lands across the S3a
+// pipeline (CapIR → internal/lower → internal/tir) that lands across the S3a
 // batches and is the only pipeline since S3d batch B removed the v1 pipeline.
-// Since S3a-1 the v2 pipeline emits the v2 Target IRs (backend.ir.v2.yaml /
-// frontend.ir.v2.yaml); since S3b batch 1 it renders the backend target, and
+// Since S3a-1 the v2 pipeline emits the v2 Target IRs (backend.ir.yaml /
+// frontend.ir.yaml); since S3b batch 1 it renders the backend target, and
 // since the vue batch the frontend target, through internal/render/v2 — always
 // on an explicit target request, never by default.
 const (
@@ -53,8 +53,8 @@ type Result struct {
 	Capability *capir.Document
 	Projection *projection.Projection
 	// BackendV2 / FrontendV2 are the v2 Target IRs emitted by the v2 pipeline.
-	BackendV2   *tir2.Backend  `yaml:"-"`
-	FrontendV2  *tir2.Frontend `yaml:"-"`
+	BackendV2   *tir.Backend  `yaml:"-"`
+	FrontendV2  *tir.Frontend `yaml:"-"`
 	Diagnostics []diagnostic.Diagnostic
 }
 
@@ -75,7 +75,7 @@ type NormalizeResult struct {
 
 // Run loads Business IR, runs passes, writes Target IR, and renders code. The
 // v1 pipeline was removed at S3d batch B; every compile now runs the v2
-// pipeline (CapIR → internal/lower → internal/tir2, rendering through
+// pipeline (CapIR → internal/lower → internal/tir, rendering through
 // internal/render/v2 on explicit target requests).
 func Run(opts Options) (*Result, error) {
 	if opts.Pipeline == "" {
@@ -279,10 +279,10 @@ func runV2(opts Options) (*Result, error) {
 	}
 	// The .v2 suffix keeps the two pipelines' IR artifacts from colliding: a
 	// v1 golden and a v2 golden never name the same file.
-	if err := writeYAML(filepath.Join(irDir, "backend.ir.v2.yaml"), backend); err != nil {
+	if err := writeYAML(filepath.Join(irDir, "backend.ir.yaml"), backend); err != nil {
 		return nil, err
 	}
-	if err := writeYAML(filepath.Join(irDir, "frontend.ir.v2.yaml"), frontend); err != nil {
+	if err := writeYAML(filepath.Join(irDir, "frontend.ir.yaml"), frontend); err != nil {
 		return nil, err
 	}
 

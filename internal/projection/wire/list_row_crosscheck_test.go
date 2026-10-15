@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // TestWireListRowCrossCheckStillFires is the R16 companion to the lowering
@@ -31,7 +31,7 @@ func TestWireListRowCrossCheckStillFires(t *testing.T) {
 		// the cross-check takes its "matches no key the row carries" branch —
 		// the same fail-fast refusal either way.
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "secret", Type: "string"})
+			tir.PageCol{Name: "secret", Type: "string"})
 
 		_, _, err := wire.Wire(dp, backend, frontend)
 		if err == nil {
@@ -48,9 +48,9 @@ func TestWireListRowCrossCheckStillFires(t *testing.T) {
 		// the check reaches its per-key membership test (the sc-mini WIRE-003
 		// form). `note` is declared on the entity and absent from ListKeys.
 		backend.Entities[0].Fields = append(backend.Entities[0].Fields,
-			tir2.Field{Name: "note", Column: "note", Type: "string"})
+			tir.Field{Name: "note", Column: "note", Type: "string"})
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "note", Type: "string"})
+			tir.PageCol{Name: "note", Type: "string"})
 
 		_, _, err := wire.Wire(dp, backend, frontend)
 		if err == nil {
@@ -65,7 +65,7 @@ func TestWireListRowCrossCheckStillFires(t *testing.T) {
 		dp, backend, frontend := fixture()
 		// The same page, with a column the L2 list contract does carry.
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "category", Type: "reference"})
+			tir.PageCol{Name: "category", Type: "reference"})
 
 		if _, _, err := wire.Wire(dp, backend, frontend); err != nil {
 			t.Fatalf("a carried column must pass: %v", err)
@@ -88,10 +88,10 @@ func TestWireListRowComposeColumnKeys(t *testing.T) {
 		dp, backend, frontend := fixture()
 		// `sku` is a storage field the L2 carries, but no column shows it.
 		backend.Entities[0].Fields = append(backend.Entities[0].Fields,
-			tir2.Field{Name: "sku", Column: "sku", Type: "string"})
+			tir.Field{Name: "sku", Column: "sku", Type: "string"})
 		dp.Entities[0].ListKeys = append(dp.Entities[0].ListKeys, "sku")
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"title", "sku"}})
+			tir.PageCol{Name: "label", Type: "compose", Parts: []string{"title", "sku"}})
 
 		contract, _, err := wire.Wire(dp, backend, frontend)
 		if err != nil {
@@ -110,7 +110,7 @@ func TestWireListRowComposeColumnKeys(t *testing.T) {
 		// nothing to add: the column must fail closed, never silently emit a
 		// row set the cell_expr would read past.
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"ghost"}})
+			tir.PageCol{Name: "label", Type: "compose", Parts: []string{"ghost"}})
 
 		_, _, err := wire.Wire(dp, backend, frontend)
 		if err == nil {
@@ -127,9 +127,9 @@ func TestWireListRowComposeColumnKeys(t *testing.T) {
 		// so the compose derivation reaches the same key-membership refusal a
 		// plain column would — the fail-closed half is not relaxed for compose.
 		backend.Entities[0].Fields = append(backend.Entities[0].Fields,
-			tir2.Field{Name: "note", Column: "note", Type: "string"})
+			tir.Field{Name: "note", Column: "note", Type: "string"})
 		frontend.Pages[0].Columns = append(frontend.Pages[0].Columns,
-			tir2.PageCol{Name: "label", Type: "compose", Parts: []string{"note"}})
+			tir.PageCol{Name: "label", Type: "compose", Parts: []string{"note"}})
 
 		_, _, err := wire.Wire(dp, backend, frontend)
 		if err == nil {

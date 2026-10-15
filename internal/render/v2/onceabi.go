@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // Once-ABI extraction (T12a). A once file's ABI is the TIR subset its
@@ -59,7 +59,7 @@ type ServiceSignatureParam struct {
 // TIR subset from the backend IR. A declaration the IR cannot answer (an
 // unknown entity, an entity with no read shape) is an error, never an empty
 // extraction — a silently empty ABI would make every golden comparison pass.
-func ExtractOnceAbi(be *tir2.Backend, reg *OverlayRegistry) ([]OnceAbiEntry, error) {
+func ExtractOnceAbi(be *tir.Backend, reg *OverlayRegistry) ([]OnceAbiEntry, error) {
 	if be == nil {
 		return nil, fmt.Errorf("once ABI extraction: the backend TIR is required")
 	}
@@ -118,7 +118,7 @@ func ExtractOnceAbi(be *tir2.Backend, reg *OverlayRegistry) ([]OnceAbiEntry, err
 // names. The union (not either side alone) is the ABI: a hand-written reader
 // that scans a list row depends on the list keys, one that reads a single
 // row on the get keys, and a once file may legitimately depend on both.
-func readShapeKeys(be *tir2.Backend, overlay, entity string) ([]string, error) {
+func readShapeKeys(be *tir.Backend, overlay, entity string) ([]string, error) {
 	for i := range be.Entities {
 		if be.Entities[i].Name != entity {
 			continue
@@ -137,8 +137,8 @@ func readShapeKeys(be *tir2.Backend, overlay, entity string) ([]string, error) {
 // service (or every declared service when name is "*"). A name the TIR does
 // not declare is an error, never an empty extraction — a silently empty
 // ABI would make every golden comparison pass.
-func serviceSignatureEntries(be *tir2.Backend, overlay, name string) ([]OnceAbiEntry, error) {
-	byName := map[string]*tir2.Service{}
+func serviceSignatureEntries(be *tir.Backend, overlay, name string) ([]OnceAbiEntry, error) {
+	byName := map[string]*tir.Service{}
 	for i := range be.Services {
 		byName[be.Services[i].Name] = &be.Services[i]
 	}
@@ -176,7 +176,7 @@ func serviceSignatureEntries(be *tir2.Backend, overlay, name string) ([]OnceAbiE
 	return entries, nil
 }
 
-func readShapeKeysOf(shape tir2.ReadShape, overlay, entity string) ([]string, error) {
+func readShapeKeysOf(shape tir.ReadShape, overlay, entity string) ([]string, error) {
 	if len(shape.ListKeys) == 0 && len(shape.GetKeys) == 0 {
 		return nil, fmt.Errorf("once overlay %q: entity %s carries no read shape to extract an ABI from", overlay, entity)
 	}

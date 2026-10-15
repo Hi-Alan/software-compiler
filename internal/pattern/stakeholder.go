@@ -13,28 +13,28 @@ func (StakeholderPattern) Name() string { return "stakeholder" }
 
 // OrgEdgeMatrixEntry represents a per-role/org edge with optional actions.
 type OrgEdgeMatrixEntry struct {
-	Rel     string   `yaml:"rel" json:"rel"`         // role code with org subject
+	Rel     string   `yaml:"rel" json:"rel"`                             // role code with org subject
 	L1Role  string   `yaml:"l1_role,omitempty" json:"l1_role,omitempty"` // single value
-	Actions []string `yaml:"actions" json:"actions"` // default [read]
+	Actions []string `yaml:"actions" json:"actions"`                     // default [read]
 }
 
 // DerivedRule represents L2-D virtual roles derived from l1_roles + predicate.
 type DerivedRule struct {
-	Role      string `yaml:"role" json:"role"`
+	Role      string   `yaml:"role" json:"role"`
 	L1Roles   []string `yaml:"l1_roles,omitempty" json:"l1_roles,omitempty"`
-	Predicate string `yaml:"predicate,omitempty" json:"predicate,omitempty"`
+	Predicate string   `yaml:"predicate,omitempty" json:"predicate,omitempty"`
 }
 
 type stakeholderConfig struct {
-	Roles        []struct {
+	Roles []struct {
 		Code        string `yaml:"code" json:"code"`
 		Cardinality string `yaml:"cardinality,omitempty" json:"cardinality,omitempty"`
 		Label       string `yaml:"label,omitempty" json:"label,omitempty"`
 	} `yaml:"roles" json:"roles"`
-	SubjectTypes []string         `yaml:"subject_types" json:"subject_types"`
-	Actions      []string         `yaml:"actions" json:"actions"`
-	GrantActions []string         `yaml:"grant_actions" json:"grant_actions"`        // uniform channel
-	EdgeOverride *bool            `yaml:"edge_override" json:"edge_override,omitempty"`
+	SubjectTypes []string `yaml:"subject_types" json:"subject_types"`
+	Actions      []string `yaml:"actions" json:"actions"`
+	GrantActions []string `yaml:"grant_actions" json:"grant_actions"` // uniform channel
+	EdgeOverride *bool    `yaml:"edge_override" json:"edge_override,omitempty"`
 	// NEW: Dual-channel monotone_OR channels (registry L183-192)
 	OrgEdgeMatrix []OrgEdgeMatrixEntry `yaml:"org_edge_matrix" json:"org_edge_matrix"`
 	Derived       []DerivedRule        `yaml:"derived" json:"derived"`

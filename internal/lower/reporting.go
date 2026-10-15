@@ -6,7 +6,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // maxViaDepth is the via chain depth ceiling the pattern validated the first
@@ -32,12 +32,12 @@ var systemDateColumns = map[string]bool{"created_at": true, "updated_at": true}
 // a declarable input state: the pattern's Expand accepted a declaration this
 // lowering cannot resolve, which means the two halves disagree and the
 // pipeline must stop.
-func (l *lowering) lowerReporting(ec *capir.EntityCapabilities, in *capir.EntityInput, table string) (*tir2.EntityReporting, error) {
+func (l *lowering) lowerReporting(ec *capir.EntityCapabilities, in *capir.EntityInput, table string) (*tir.EntityReporting, error) {
 	rep := ec.Reporting
-	out := &tir2.EntityReporting{
+	out := &tir.EntityReporting{
 		Entity: ec.Entity,
 		Table:  table,
-		Stats: tir2.StatsEndpoint{
+		Stats: tir.StatsEndpoint{
 			Method: "GET",
 			Path:   reportingStatsPath(ec),
 		},
@@ -48,13 +48,13 @@ func (l *lowering) lowerReporting(ec *capir.EntityCapabilities, in *capir.Entity
 		if err != nil {
 			return nil, fmt.Errorf("lower: entity %q range %q: %w", ec.Entity, r.Name, err)
 		}
-		out.Ranges = append(out.Ranges, tir2.Range{
+		out.Ranges = append(out.Ranges, tir.Range{
 			Name: r.Name, Label: r.Label, Kind: r.Kind, Period: r.Period,
 			WindowDays: r.WindowDays, From: from, To: to,
 		})
 	}
 
-	metrics := map[string]tir2.Metric{}
+	metrics := map[string]tir.Metric{}
 	for _, m := range rep.Metrics {
 		lm, err := l.lowerMetric(ec.Entity, m, in)
 		if err != nil {
@@ -112,28 +112,28 @@ func reportingStatsPath(ec *capir.EntityCapabilities) string {
 // The offsets stay in years, months and days rather than being summed into a
 // day count, because a month is not thirty days: turning `monthStart + 1
 // month` into `monthStart + 30 days` would put the end of February in March.
-func reportingWindowBounds(r capir.RangeCap) (from, to tir2.Bound, err error) {
+func reportingWindowBounds(r capir.RangeCap) (from, to tir.Bound, err error) {
 	if r.Kind == "rolling" {
 		n := r.WindowDays
 		if n <= 0 {
 			n = 1
 		}
-		return tir2.Bound{Anchor: tir2.AnchorDay, Days: -int(n - 1)},
-			tir2.Bound{Anchor: tir2.AnchorDay, Days: 1}, nil
+		return tir.Bound{Anchor: tir.AnchorDay, Days: -int(n - 1)},
+			tir.Bound{Anchor: tir.AnchorDay, Days: 1}, nil
 	}
 	switch r.Period {
 	case "day":
-		from, to = tir2.Bound{Anchor: tir2.AnchorDay}, tir2.Bound{Anchor: tir2.AnchorDay, Days: 1}
+		from, to = tir.Bound{Anchor: tir.AnchorDay}, tir.Bound{Anchor: tir.AnchorDay, Days: 1}
 	case "week":
-		from, to = tir2.Bound{Anchor: tir2.AnchorWeek}, tir2.Bound{Anchor: tir2.AnchorWeek, Days: 7}
+		from, to = tir.Bound{Anchor: tir.AnchorWeek}, tir.Bound{Anchor: tir.AnchorWeek, Days: 7}
 	case "month":
-		from, to = tir2.Bound{Anchor: tir2.AnchorMonth}, tir2.Bound{Anchor: tir2.AnchorMonth, Months: 1}
+		from, to = tir.Bound{Anchor: tir.AnchorMonth}, tir.Bound{Anchor: tir.AnchorMonth, Months: 1}
 	case "year":
-		from, to = tir2.Bound{Anchor: tir2.AnchorYear}, tir2.Bound{Anchor: tir2.AnchorYear, Years: 1}
+		from, to = tir.Bound{Anchor: tir.AnchorYear}, tir.Bound{Anchor: tir.AnchorYear, Years: 1}
 	case "all":
-		return tir2.Bound{}, tir2.Bound{}, nil
+		return tir.Bound{}, tir.Bound{}, nil
 	default:
-		return tir2.Bound{}, tir2.Bound{}, fmt.Errorf("period %q is outside the closed set (pipeline inconsistency; the pattern validates it) (KERN-012)", r.Period)
+		return tir.Bound{}, tir.Bound{}, fmt.Errorf("period %q is outside the closed set (pipeline inconsistency; the pattern validates it) (KERN-012)", r.Period)
 	}
 
 	// The offset shifts the whole window, From and To alike: shifting only
@@ -151,7 +151,7 @@ func reportingWindowBounds(r capir.RangeCap) (from, to tir2.Bound, err error) {
 // the same step. Rolling and unbounded ranges never reach here with an
 // offset (the pattern rejects the declaration), so the default is a
 // deliberate no-op rather than a silent correction.
-func shiftBound(b tir2.Bound, period string, offset int) tir2.Bound {
+func shiftBound(b tir.Bound, period string, offset int) tir.Bound {
 	switch period {
 	case "day":
 		b.Days += offset
@@ -168,34 +168,34 @@ func shiftBound(b tir2.Bound, period string, offset int) tir2.Bound {
 // lowerMetric resolves one metric to its column face: the aggregate's
 // subject column (count reads rows, not a column), the window anchor
 // column, and the scope predicates resolved to columns.
-func (l *lowering) lowerMetric(entity string, m capir.MetricCap, in *capir.EntityInput) (tir2.Metric, error) {
+func (l *lowering) lowerMetric(entity string, m capir.MetricCap, in *capir.EntityInput) (tir.Metric, error) {
 	if m.Expression != "" {
 		// The pattern rejects expression metrics with EXPR-PROJ-001 while
 		// CEL→SQL is pending (S7a); one reaching the lowering is a pipeline
 		// inconsistency, not a declarable state.
-		return tir2.Metric{}, fmt.Errorf("lower: entity %q metric %q carries an expression metric; the pattern must have rejected it (EXPR-PROJ-001) (KERN-012)", entity, m.Name)
+		return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q carries an expression metric; the pattern must have rejected it (EXPR-PROJ-001) (KERN-012)", entity, m.Name)
 	}
-	out := tir2.Metric{
+	out := tir.Metric{
 		Name: m.Name, Label: m.Label, Agg: m.Agg, Unit: m.Unit,
 	}
 	if m.Agg != "count" {
 		f := l.field(in, m.Field)
 		if f == nil {
-			return tir2.Metric{}, fmt.Errorf("lower: entity %q metric %q reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, m.Field)
+			return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, m.Field)
 		}
 		out.Column = columnFor(f)
 	}
 	dateColumn, err := l.dateColumn(entity, m.Name, in, m.DateField)
 	if err != nil {
-		return tir2.Metric{}, err
+		return tir.Metric{}, err
 	}
 	out.DateColumn = dateColumn
 	for i, f := range m.Filter {
 		fl := l.field(in, f.Field)
 		if fl == nil {
-			return tir2.Metric{}, fmt.Errorf("lower: entity %q metric %q filter[%d] reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, i, f.Field)
+			return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q filter[%d] reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, i, f.Field)
 		}
-		out.Filter = append(out.Filter, tir2.MetricFilter{
+		out.Filter = append(out.Filter, tir.MetricFilter{
 			Column: columnFor(fl), Type: fl.Type, Op: f.Op,
 			Values: append([]string(nil), f.Values...),
 		})
@@ -223,16 +223,16 @@ func (l *lowering) dateColumn(entity, metric string, in *capir.EntityInput, date
 // the metric it references, the dimension it groups by, and — through the
 // via chain when one is declared — the JOIN legs, the grouping column and
 // the closed key set the handler will zero-fill over.
-func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.EntityInput, b capir.BreakdownCap, table string, metrics map[string]tir2.Metric, dimensions map[string]capir.DimensionCap) (tir2.Breakdown, error) {
+func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.EntityInput, b capir.BreakdownCap, table string, metrics map[string]tir.Metric, dimensions map[string]capir.DimensionCap) (tir.Breakdown, error) {
 	metric, ok := metrics[b.Metric]
 	if !ok {
-		return tir2.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q references metric %q which the same host's metrics do not declare (KERN-012)", ec.Entity, b.Name, b.Metric)
+		return tir.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q references metric %q which the same host's metrics do not declare (KERN-012)", ec.Entity, b.Name, b.Metric)
 	}
 	d, ok := dimensions[b.GroupBy]
 	if !ok {
-		return tir2.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q groups by %q which the same host's dimensions do not declare (KERN-012)", ec.Entity, b.Name, b.GroupBy)
+		return tir.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q groups by %q which the same host's dimensions do not declare (KERN-012)", ec.Entity, b.Name, b.GroupBy)
 	}
-	out := tir2.Breakdown{
+	out := tir.Breakdown{
 		Name: b.Name, Label: b.Label,
 		Path:    reportingBreakdownPath(ec, b.Name),
 		Metric:  metric,
@@ -242,12 +242,12 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 	switch {
 	case d.Via != "":
 		if err := l.lowerViaChain(ec, in, d, table, &out); err != nil {
-			return tir2.Breakdown{}, err
+			return tir.Breakdown{}, err
 		}
 	case d.Bucket != "":
 		f := l.field(in, d.Field)
 		if f == nil {
-			return tir2.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q buckets %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
+			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q buckets %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
 		}
 		out.GroupColumn = columnFor(f)
 		out.GroupType = f.Type
@@ -256,7 +256,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 	default:
 		f := l.field(in, d.Field)
 		if f == nil {
-			return tir2.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
+			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
 		}
 		out.GroupColumn = columnFor(f)
 		out.GroupType = f.Type
@@ -266,7 +266,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 		case "enum":
 			out.Keys = append([]string(nil), f.Values...)
 		default:
-			return tir2.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups a %s field; only enum and boolean are groupable without via or bucket (KERN-012)", ec.Entity, d.Name, f.Type)
+			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups a %s field; only enum and boolean are groupable without via or bucket (KERN-012)", ec.Entity, d.Name, f.Type)
 		}
 	}
 	return out, nil
@@ -279,7 +279,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 // boolean field (closed key set) or a reference (runtime set). The pattern
 // validated the first hop against the host; the lowering resolves the rest
 // and re-derives the same depth ceiling.
-func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityInput, d capir.DimensionCap, table string, out *tir2.Breakdown) error {
+func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityInput, d capir.DimensionCap, table string, out *tir.Breakdown) error {
 	hops := strings.Split(d.Via, ".")
 	if len(hops) > maxViaDepth {
 		return fmt.Errorf("lower: entity %q dimension %q via chain has %d hops; the ceiling is %d (PAT-RPT-002)", ec.Entity, d.Name, len(hops), maxViaDepth)
@@ -299,7 +299,7 @@ func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityI
 		}
 		used[alias] = true
 		target := f.Reference.Target
-		out.Joins = append(out.Joins, tir2.ReportingJoin{
+		out.Joins = append(out.Joins, tir.ReportingJoin{
 			Table: naming.TableName(target),
 			Alias: alias,
 			On:    fmt.Sprintf("%s.%s = %s.id", parentRef, naming.FKName(target), alias),

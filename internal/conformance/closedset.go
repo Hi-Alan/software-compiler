@@ -31,7 +31,7 @@ type ClosedSet struct {
 // CheckV2ClosedSetCoverage is the v2-pipeline closed-set coverage entry point:
 // the same inject-and-compare protocol, but the artifact tree comes from a
 // Pipeline v2 compile — the .v2 IR artifacts the v2 lowering writes (no
-// rendering yet, S3b) — so a closed set that lives in internal/tir2 is covered
+// rendering yet, S3b) — so a closed set that lives in internal/tir is covered
 // where it actually takes effect.
 //
 // templatesDir is accepted for signature symmetry; the v2 pipeline is

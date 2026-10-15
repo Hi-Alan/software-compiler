@@ -13,12 +13,12 @@ type LifecyclePattern struct{}
 func (LifecyclePattern) Name() string { return "lifecycle" }
 
 type lifecycleConfig struct {
-	Field       string                                     `yaml:"field" json:"field"`
-	States      []string                                   `yaml:"states" json:"states"`
-	Initial     string                                     `yaml:"initial" json:"initial"`
-	Transitions []capir.Transition                         `yaml:"transitions" json:"transitions"`
-	Terminal    []string                                   `yaml:"terminal" json:"terminal,omitempty"`
-	FieldRules  map[string]capir.LifecycleStateFieldRules  `yaml:"field_rules" json:"field_rules,omitempty"`
+	Field       string                                    `yaml:"field" json:"field"`
+	States      []string                                  `yaml:"states" json:"states"`
+	Initial     string                                    `yaml:"initial" json:"initial"`
+	Transitions []capir.Transition                        `yaml:"transitions" json:"transitions"`
+	Terminal    []string                                  `yaml:"terminal" json:"terminal,omitempty"`
+	FieldRules  map[string]capir.LifecycleStateFieldRules `yaml:"field_rules" json:"field_rules,omitempty"`
 }
 
 func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -90,17 +90,27 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 	// if we can prove provable overlap. Guard overlap detection is conservative here:
 	// different non-empty strings are assumed complementary (full solver deferred to L3).
 	for k, idxs := range grouped {
-		if len(idxs) == 1 { continue } // unique (from, action), no guard needed
+		if len(idxs) == 1 {
+			continue
+		} // unique (from, action), no guard needed
 		allHaveGuards := true
 		for _, i := range idxs {
-			if cfg.Transitions[i].Guard == "" { allHaveGuards = false; break }
+			if cfg.Transitions[i].Guard == "" {
+				allHaveGuards = false
+				break
+			}
 		}
 		if !allHaveGuards {
 			// At least one transition omits guard while another has different action — error
 			idx := 0
-			for _, i := range idxs { if cfg.Transitions[i].Guard == "" { idx = i; break }}
+			for _, i := range idxs {
+				if cfg.Transitions[i].Guard == "" {
+					idx = i
+					break
+				}
+			}
 			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: transition (%s, %s) requires guard for ALL duplicates — " +
+				"entity %s: transition (%s, %s) requires guard for ALL duplicates — "+
 					"omitting guard from index %d creates non-complementary ambiguity (PAT-CONFLICT-001)",
 				ctx.Entity.Name, k.from, k.action, idx,
 			)
@@ -111,7 +121,7 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 			for j := 1; j < len(idxs); j++ {
 				if cfg.Transitions[idxs[j]].Guard == firstGuard {
 					return capir.EntityCapabilities{}, fmt.Errorf(
-						"entity %s: transition (%s, %s) at index %d has identical guard to index %d — " +
+						"entity %s: transition (%s, %s) at index %d has identical guard to index %d — "+
 							"guard expressions must differ for complementary routing (PAT-CONFLICT-001)",
 						ctx.Entity.Name, k.from, k.action, idxs[j], idxs[0],
 					)
@@ -124,14 +134,14 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"lifecycle"},
 		Lifecycle: &capir.Lifecycle{
-			Field:         cfg.Field,
-			States:        cfg.States,
-			Initial:       cfg.Initial,
-			Transitions:   cfg.Transitions,
-			TerminalState: len(cfg.Terminal) > 0,
+			Field:          cfg.Field,
+			States:         cfg.States,
+			Initial:        cfg.Initial,
+			Transitions:    cfg.Transitions,
+			TerminalState:  len(cfg.Terminal) > 0,
 			TerminalStates: cfg.Terminal,
-			FieldRules:    cfg.FieldRules,
-			Source:        trace.EntityElement(ctx.Entity.Name),
+			FieldRules:     cfg.FieldRules,
+			Source:         trace.EntityElement(ctx.Entity.Name),
 		},
 		// Per registry (terminal_states_deny_update_delete_by_default): when terminal states are declared,
 		// project a constraint that update/delete on the host are denied in terminal states.
@@ -162,7 +172,7 @@ func (LifecyclePattern) Interactions(ctx ExpandContext) ([]PatternInteraction, e
 	}
 
 	rules := make([]PatternInteraction, 0, len(cfg.Transitions))
-	actionGuards := make(map[string]string) // action → combined guard expression
+	actionGuards := make(map[string]string)  // action → combined guard expression
 	actionSources := make(map[string]string) // action → when contributors
 
 	for _, tr := range cfg.Transitions {
@@ -182,8 +192,8 @@ func (LifecyclePattern) Interactions(ctx ExpandContext) ([]PatternInteraction, e
 	// Combine all guarded actions into interaction rules.
 	for action, expr := range actionGuards {
 		rules = append(rules, PatternInteraction{
-			ID: fmt.Sprintf("lifecycle.guard-%s", strings.ToLower(action)),
-			On: InteractionTarget{Pattern: "lifecycle", Capability: "endpoint", Action: action},
+			ID:   fmt.Sprintf("lifecycle.guard-%s", strings.ToLower(action)),
+			On:   InteractionTarget{Pattern: "lifecycle", Capability: "endpoint", Action: action},
 			Kind: "add_guard",
 			Guard: capir.ActionGuard{
 				Action:     action,

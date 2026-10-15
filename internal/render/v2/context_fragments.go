@@ -2,14 +2,14 @@ package v2
 
 import (
 	"fmt"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"strings"
 )
 
 // buildColumnsBody composes the migration column block: one fragment per
 // field, resolved against the target's column registry. A field type the
 // target does not handle fails the build (closed-set discipline).
-func buildColumnsBody(r *Renderer, ent *tir2.Entity) (string, error) {
+func buildColumnsBody(r *Renderer, ent *tir.Entity) (string, error) {
 	// Vocabulary coverage check: every field type must be declared in both
 	// vocabulary tables, so a missing entry fails here instead of rendering
 	// a schema the storage engine will reject later.
@@ -61,7 +61,7 @@ type columnContext struct {
 	OnDelete string
 }
 
-func newColumnContext(f tir2.Field) columnContext {
+func newColumnContext(f tir.Field) columnContext {
 	cc := columnContext{
 		Name:       f.Column,
 		Nullable:   !f.Required && !f.System,
@@ -171,7 +171,7 @@ type breakdownFragment struct {
 // buildFieldRules composes one form request's rule sets: per field, the
 // constraint fragments joined in order. A constraint kind the target does not
 // handle fails the build.
-func buildFieldRules(r *Renderer, fields []tir2.FieldConstraints) ([]FieldRuleView, error) {
+func buildFieldRules(r *Renderer, fields []tir.FieldConstraints) ([]FieldRuleView, error) {
 	var out []FieldRuleView
 	for _, fc := range fields {
 		var parts []string

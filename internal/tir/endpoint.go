@@ -1,4 +1,4 @@
-package tir2
+package tir
 
 // Endpoint is a backend access point. Sources: CapIR EndpointCap (resource,
 // style, path, parameter, actions, guards) + DP L1 (write contracts, S3a-1+).
@@ -224,7 +224,7 @@ type Constraint struct {
 }
 
 // ExpressionRule carries a CEL rule verbatim: single-runtime evaluation only
-// (D1/D-expr). No Source: tir2 nodes do not embed provenance (D4 side-car).
+// (D1/D-expr). No Source: tir nodes do not embed provenance (D4 side-car).
 type ExpressionRule struct {
 	Kind       string            `yaml:"kind"` // computed | validation | invariant
 	Field      string            `yaml:"field,omitempty"`

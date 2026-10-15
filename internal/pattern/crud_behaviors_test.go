@@ -20,12 +20,12 @@ func TestCrudBehaviorsExpand(t *testing.T) {
 			[]string{"name"},
 		),
 		Params: map[string]any{
-			"delete_semantics":        "soft_delete",
-			"optimistic_lock":         true,
-			"optimistic_lock_field":   "version",
+			"delete_semantics":      "soft_delete",
+			"optimistic_lock":       true,
+			"optimistic_lock_field": "version",
 			"system_fields": map[string]any{
-				"created_at":  "created_at",
-				"updated_at":  "updated_at",
+				"created_at": "created_at",
+				"updated_at": "updated_at",
 			},
 		},
 	}
@@ -280,10 +280,10 @@ func TestCrudBehaviorsSystemFieldsAll(t *testing.T) {
 		Params: map[string]any{
 			"delete_semantics": "soft_delete",
 			"system_fields": map[string]any{
-				"created_at":  "created_at",
-				"updated_at":  "updated_at",
-				"created_by":  "created_by_id",
-				"updated_by":  "updated_by_id",
+				"created_at": "created_at",
+				"updated_at": "updated_at",
+				"created_by": "created_by_id",
+				"updated_by": "updated_by_id",
 			},
 		},
 	}
@@ -381,10 +381,10 @@ func TestCrudBehaviorsWithDefaultRegistry(t *testing.T) {
 			"optimistic_lock":       true,
 			"optimistic_lock_field": "version",
 			"system_fields": map[string]any{
-				"created_at":  "created_at",
-				"updated_at":  "updated_at",
-				"created_by":  "created_by_id",
-				"updated_by":  "updated_by_id",
+				"created_at": "created_at",
+				"updated_at": "updated_at",
+				"created_by": "created_by_id",
+				"updated_by": "updated_by_id",
 			},
 		}},
 	})

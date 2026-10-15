@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // This file is the S4-B render smoke: a reporting host pushed through the
@@ -17,52 +17,52 @@ import (
 // derivations; this one proves the target data (vocabulary, fragments,
 // templates) composes with them.
 
-func reportingBackendFixture() *tir2.Backend {
+func reportingBackendFixture() *tir.Backend {
 	be := fixtureBackend()
-	be.Entities = []tir2.Entity{{
+	be.Entities = []tir.Entity{{
 		Name:  "Ticket",
 		Table: "tickets",
-		Fields: []tir2.Field{
+		Fields: []tir.Field{
 			{Name: "id", Column: "id", Type: "id", System: true},
 			{Name: "status", Column: "status", Type: "enum", Required: true, Enum: []string{"open", "resolved", "closed"}},
 			{Name: "amount", Column: "amount", Type: "integer", Required: true},
 			{Name: "created_at", Column: "created_at", Type: "timestamp", System: true},
 		},
 	}}
-	be.Endpoints = []tir2.Endpoint{{
+	be.Endpoints = []tir.Endpoint{{
 		Resource:  "Ticket",
 		Style:     "rest_resource",
 		Path:      "tickets",
 		Parameter: "ticket",
 		Actions:   []string{"list", "create", "get"},
-		Pagination: &tir2.Pagination{
+		Pagination: &tir.Pagination{
 			Mode: "page",
 		},
 	}}
-	be.Reporting = []tir2.EntityReporting{{
+	be.Reporting = []tir.EntityReporting{{
 		Entity: "Ticket",
 		Table:  "tickets",
-		Stats:  tir2.StatsEndpoint{Method: "GET", Path: "tickets/stats"},
-		Ranges: []tir2.Range{
+		Stats:  tir.StatsEndpoint{Method: "GET", Path: "tickets/stats"},
+		Ranges: []tir.Range{
 			{Name: "this_month", Label: "本月", Kind: "calendar", Period: "month",
-				From: tir2.Bound{Anchor: "month"}, To: tir2.Bound{Anchor: "month", Months: 1}},
+				From: tir.Bound{Anchor: "month"}, To: tir.Bound{Anchor: "month", Months: 1}},
 			{Name: "last_week", Label: "上周", Kind: "calendar", Period: "week",
-				From: tir2.Bound{Anchor: "week", Days: -7}, To: tir2.Bound{Anchor: "week"}},
+				From: tir.Bound{Anchor: "week", Days: -7}, To: tir.Bound{Anchor: "week"}},
 			{Name: "all_time", Label: "全部", Kind: "calendar", Period: "all"},
 		},
-		Metrics: []tir2.Metric{
+		Metrics: []tir.Metric{
 			{Name: "ticket_count", Label: "工单数", Agg: "count", DateColumn: "created_at"},
 			{Name: "resolved_total", Label: "解决金额", Agg: "sum", Column: "amount", DateColumn: "created_at",
-				Filter: []tir2.MetricFilter{{Column: "status", Type: "enum", Op: "one_of", Values: []string{"resolved", "closed"}}}},
+				Filter: []tir.MetricFilter{{Column: "status", Type: "enum", Op: "one_of", Values: []string{"resolved", "closed"}}}},
 			{Name: "amount_median", Label: "金额中位", Agg: "median", Column: "amount", DateColumn: "created_at"},
 		},
-		Breakdowns: []tir2.Breakdown{
+		Breakdowns: []tir.Breakdown{
 			{Name: "by_status", Label: "按状态", Path: "tickets/breakdowns/by_status",
-				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "status", GroupLabel: "状态", GroupColumn: "status", GroupType: "enum",
 				Keys: []string{"open", "resolved", "closed"}},
 			{Name: "by_month", Label: "按月", Path: "tickets/breakdowns/by_month",
-				Metric:  tir2.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
+				Metric:  tir.Metric{Name: "ticket_count", Agg: "count", DateColumn: "created_at"},
 				GroupBy: "created_at", GroupLabel: "月份", GroupColumn: "created_at", GroupType: "timestamp",
 				Bucket: "month", RuntimeSet: true},
 		},
@@ -216,21 +216,21 @@ func reportingWireFixture() *wire.Contract {
 	}
 }
 
-func reportingFrontendFixture() *tir2.Frontend {
-	return &tir2.Frontend{
-		App: tir2.App{Name: "fixture", Title: "Fixture"},
-		APIs: []tir2.API{{
+func reportingFrontendFixture() *tir.Frontend {
+	return &tir.Frontend{
+		App: tir.App{Name: "fixture", Title: "Fixture"},
+		APIs: []tir.API{{
 			Name:   "tickets",
 			Entity: "Ticket",
 			Base:   "/api/tickets",
 		}},
-		Pages: []tir2.Page{{
+		Pages: []tir.Page{{
 			Kind:    "list",
 			Entity:  "Ticket",
 			Label:   "工单",
 			Path:    "tickets",
 			API:     "tickets",
-			Columns: []tir2.PageCol{{Name: "id", Type: "string"}, {Name: "status", Label: "状态", Type: "enum"}},
+			Columns: []tir.PageCol{{Name: "id", Type: "string"}, {Name: "status", Label: "状态", Type: "enum"}},
 		}},
 	}
 }

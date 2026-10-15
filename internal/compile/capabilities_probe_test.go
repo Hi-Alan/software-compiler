@@ -71,7 +71,7 @@ var wantProbePending = []string{
 func compileProbe(t *testing.T, inputDir string) *Result {
 	t.Helper()
 	result, err := Run(Options{
-		InputDir: inputDir,
+		InputDir:  inputDir,
 		OutputDir: filepath.Join(t.TempDir(), "output"),
 		Pipeline:  PipelineV2,
 	})

@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
 // ProjectV2 applies the Presentation Spec (X6) overlay to the v2 frontend IR
-// (internal/tir2), mirroring the v1 Project (spec.go:341) for the
+// (internal/tir), mirroring the v1 Project (spec.go:341) for the
 // capabilities whose v2 carriers exist:
 //
 //   - ps:label      — a plain list column's Label is overwritten from the
@@ -20,7 +20,7 @@ import (
 //     view's ColSpec.Emphasis (v1 projectListColumns, spec.go:451-452); the
 //     target renders it as the `em-<emphasis>` class.
 //   - ps:blocks     — a form page's Blocks are written from the view's
-//     MaterializeBlocks (v1 projectForm, spec.go:470-483): one tir2.PageBlock
+//     MaterializeBlocks (v1 projectForm, spec.go:470-483): one tir.PageBlock
 //     per group/block, ID/Type/Title/Fields carried verbatim.
 //   - ps:compose    — a composed list column (view ColSpec.Kind=="compose") is
 //     appended with its Format/Parts/CellExpr carrier (v1 projectListColumns,
@@ -47,7 +47,7 @@ import (
 // contract across v1 and v2.
 //
 // A nil spec (absent presentation.yaml) is a no-op: BIR alone drives the UI.
-func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
+func ProjectV2(frontend *tir.Frontend, spec *Spec) []diagnostic.Diagnostic {
 	if frontend == nil || spec == nil {
 		return nil
 	}
@@ -156,7 +156,7 @@ func ProjectV2(frontend *tir2.Frontend, spec *Spec) []diagnostic.Diagnostic {
 // error. The form-order path has no such gap: EffectiveFormFields is the
 // page's own consumed-field set, so a name absent from page.Fields is genuine
 // corruption.
-func projectListColumnsV2(page *tir2.Page, view *View, entityFields map[string]bool) []diagnostic.Diagnostic {
+func projectListColumnsV2(page *tir.Page, view *View, entityFields map[string]bool) []diagnostic.Diagnostic {
 	byName := map[string]int{}
 	for idx, c := range page.Columns {
 		byName[c.Name] = idx
@@ -180,7 +180,7 @@ func projectListColumnsV2(page *tir2.Page, view *View, entityFields map[string]b
 			if unknown {
 				continue
 			}
-			page.Columns = append(page.Columns, tir2.PageCol{
+			page.Columns = append(page.Columns, tir.PageCol{
 				Name:     cs.Name,
 				Label:    cs.Label,
 				Type:     "compose",
@@ -216,14 +216,14 @@ func projectListColumnsV2(page *tir2.Page, view *View, entityFields map[string]b
 // MaterializeBlocks source, the same id/type/title/fields copy, and the same
 // "no blocks ⇒ nil" clearing — so neither compiler invents a second block
 // semantic.
-func projectFormV2(page *tir2.Page, view *View) []diagnostic.Diagnostic {
-	byName := make(map[string]tir2.PageField, len(page.Fields))
+func projectFormV2(page *tir.Page, view *View) []diagnostic.Diagnostic {
+	byName := make(map[string]tir.PageField, len(page.Fields))
 	for _, field := range page.Fields {
 		byName[field.Name] = field
 	}
 	names := EffectiveFormFields(*view)
 	var diags []diagnostic.Diagnostic
-	ordered := make([]tir2.PageField, 0, len(names))
+	ordered := make([]tir.PageField, 0, len(names))
 	for _, name := range names {
 		field, ok := byName[name]
 		if !ok {
@@ -245,9 +245,9 @@ func projectFormV2(page *tir2.Page, view *View) []diagnostic.Diagnostic {
 		page.Blocks = nil
 		return diags
 	}
-	page.Blocks = make([]tir2.PageBlock, len(blocks))
+	page.Blocks = make([]tir.PageBlock, len(blocks))
 	for i, b := range blocks {
-		page.Blocks[i] = tir2.PageBlock{
+		page.Blocks[i] = tir.PageBlock{
 			ID:     b.ID,
 			Type:   b.Type,
 			Title:  b.Title,

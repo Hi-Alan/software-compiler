@@ -5,13 +5,13 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // findRule returns the constraint set the validation builder emitted for one
 // field, on the named path. A missing field yields nil, which is how the
 // callers below tell "no rules at all" from "rules that lost the kind".
-func findRule(rules []tir2.FieldConstraints, field string) []tir2.Constraint {
+func findRule(rules []tir.FieldConstraints, field string) []tir.Constraint {
 	for _, fc := range rules {
 		if fc.Field == field {
 			return fc.Constraints
@@ -20,7 +20,7 @@ func findRule(rules []tir2.FieldConstraints, field string) []tir2.Constraint {
 	return nil
 }
 
-func hasKind(cs []tir2.Constraint, kind string) bool {
+func hasKind(cs []tir.Constraint, kind string) bool {
 	for _, c := range cs {
 		if c.Kind == kind {
 			return true
@@ -58,7 +58,7 @@ func TestValidationCroppedFieldCarriesProhibited(t *testing.T) {
 
 	for _, path := range []struct {
 		name  string
-		rules []tir2.FieldConstraints
+		rules []tir.FieldConstraints
 	}{{"create", v.Create}, {"update", v.Update}} {
 		cs := findRule(path.rules, "ssn")
 		if len(cs) == 0 {
@@ -84,7 +84,7 @@ func TestValidationWritableFieldKeepsOrdinaryRules(t *testing.T) {
 
 	for _, path := range []struct {
 		name  string
-		rules []tir2.FieldConstraints
+		rules []tir.FieldConstraints
 	}{{"create", v.Create}, {"update", v.Update}} {
 		cs := findRule(path.rules, "name")
 		if len(cs) == 0 {
@@ -129,7 +129,7 @@ func TestValidationNoCroppedFieldsEmitsNoProhibited(t *testing.T) {
 	}
 	v := l.validation(&capir.EntityCapabilities{Entity: "Customer"}, in, authz)
 
-	for _, rules := range [][]tir2.FieldConstraints{v.Create, v.Update} {
+	for _, rules := range [][]tir.FieldConstraints{v.Create, v.Update} {
 		for _, fc := range rules {
 			if hasKind(fc.Constraints, "prohibited") {
 				t.Fatalf("field %s: prohibited emitted with an empty crop set", fc.Field)

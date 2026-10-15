@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Alan/SoftwareCompiler/internal/tir2"
+	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // repoTemplatesRoot is the repository's templates/ directory, located from
@@ -30,7 +30,7 @@ func repoTemplatesRoot(t *testing.T) string {
 // It enumerates the official v2 targets the same way the compiler does —
 // Discover over templates/ — and asserts that every backend one registers the
 // `prohibited` constraint fragment. The registration is what a cropped field
-// reaches: `buildFieldRules` resolves every tir2.Constraint.Kind against
+// reaches: `buildFieldRules` resolves every tir.Constraint.Kind against
 // `constraints:` and fails the build on an unregistered one, so a target that
 // omits the key cannot render an authorization-carrying application at all.
 // Asserting it here rather than trusting the registry file turns "a new target
@@ -78,35 +78,35 @@ func TestEveryBackendTargetRegistersProhibited(t *testing.T) {
 // prohibitedBackendIR is a minimal backend IR whose Customer.ssn carries the
 // write-rejection constraint on both the create and the update path — exactly
 // what internal/lower/endpoint.go emits for a field the authorization crops.
-func prohibitedBackendIR() *tir2.Backend {
-	return &tir2.Backend{
-		App: tir2.App{Name: "shop", Title: "Shop"},
-		Entities: []tir2.Entity{{
+func prohibitedBackendIR() *tir.Backend {
+	return &tir.Backend{
+		App: tir.App{Name: "shop", Title: "Shop"},
+		Entities: []tir.Entity{{
 			Name:  "Customer",
 			Table: "customers",
-			Fields: []tir2.Field{
+			Fields: []tir.Field{
 				{Name: "id", Column: "id", Type: "id", System: true},
 				{Name: "name", Column: "name", Type: "string", Required: true},
 				{Name: "ssn", Column: "ssn", Type: "string"},
 			},
 		}},
-		Endpoints: []tir2.Endpoint{{
+		Endpoints: []tir.Endpoint{{
 			Resource:  "Customer",
 			Style:     "rest_resource",
 			Path:      "customers",
 			Parameter: "customer",
 			Actions:   []string{"list", "create", "get", "update", "delete"},
-			Pagination: &tir2.Pagination{
+			Pagination: &tir.Pagination{
 				Mode: "page",
 			},
-			Validation: tir2.EndpointValidation{
-				Create: []tir2.FieldConstraints{
-					{Field: "name", Constraints: []tir2.Constraint{{Kind: "required"}, {Kind: "string", Max: 255}}},
-					{Field: "ssn", Constraints: []tir2.Constraint{{Kind: "prohibited"}}},
+			Validation: tir.EndpointValidation{
+				Create: []tir.FieldConstraints{
+					{Field: "name", Constraints: []tir.Constraint{{Kind: "required"}, {Kind: "string", Max: 255}}},
+					{Field: "ssn", Constraints: []tir.Constraint{{Kind: "prohibited"}}},
 				},
-				Update: []tir2.FieldConstraints{
-					{Field: "name", Constraints: []tir2.Constraint{{Kind: "required"}, {Kind: "string", Max: 255}}},
-					{Field: "ssn", Constraints: []tir2.Constraint{{Kind: "prohibited"}}},
+				Update: []tir.FieldConstraints{
+					{Field: "name", Constraints: []tir.Constraint{{Kind: "required"}, {Kind: "string", Max: 255}}},
+					{Field: "ssn", Constraints: []tir.Constraint{{Kind: "prohibited"}}},
 				},
 			},
 		}},
