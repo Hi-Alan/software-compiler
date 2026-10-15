@@ -1,7 +1,8 @@
 # AGENTS.md - oMLX / Mac Studio M4 专属规则
 
 > **本仓库工作指南（必读）**：`AGENTS-01.md` — software-compiler 仓库的上手与守则。
-> 任何 agent 在本仓库动手前必须先读它；本文仅补充本机运行环境与个性偏好，不替代它。
+> **决策模型（必读）**：`AGENTS-02-decision-model.md` — 遇到岔路时的判定与授权边界（哪些可自决、哪些必须升级）。
+> 任何 agent 在本仓库动手前必须先读这两份；本文仅补充本机运行环境与个性偏好，不替代它们。
 
 ## 1. 硬件与框架认知
 - 运行环境：Apple MLX (oMLX)，64GB 统一内存。
@@ -25,4 +26,5 @@
 | Pattern 与理论 | `theory/`、`spec/`、`docs/patterns/`（语义契约）、`patterns/registry/`（机器草案）、`corpus/` |
 | Pattern 规范体系（三层+一索引；实现/写作纪律；进度索引） | `docs/patterns/pattern-implementation.md`、`docs/patterns/pattern-field-authoring.md`、`docs/patterns/README.md` |
 | 文档分类 | `docs/DOC-MAP.md` |
+| **决策模型（遇到岔路怎么判、哪些可自决）** | `AGENTS-02-decision-model.md` |
 | 旁路权限运行时 | `packages/sra-laravel/README.md`、`packages/sra-laravel/docs/USAGE.md` |
