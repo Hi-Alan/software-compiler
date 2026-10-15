@@ -550,6 +550,7 @@ schema 的 `required` 亦含 `numeric`（`schemas/target.manifest.schema.yaml`�
 ## GAP-008：`crm-gin` 的 T2 完全不执行，而该条目声明 `required: true`
 
 - **状态**：open（**已登记，不阻断 S3d**；见下方「裁决点 4 的归类」与「不修的后果」）
+- **🔴 已归档（owner 裁决 2026-10-15）**：**登记为已知缺口，不阻断删除**（原述保留于上，⛔ 不改写、不改编号）。归档证据：`docs/planning/integrate-sc-mini/PROGRESS.md` **§86.7**（「更正：GAP-008 仍为 hollow（实跑证据推翻 §86.6 的静态误判）」）＋ **§86.8(f)**（「GAP-008 归档（crm-gin T2 hollow，已登记不阻断）」）；版本锚点 `86dbe01c68e7e5cb3f36e13ef8b8691e2ec6f109`（⛔ 不写裸行号，小节号随版本漂移）。实证：实跑 `scc conformance --extension targets.x6` 中 `t2.behavior.crm-gin` 命中 **0**（§86.7）；即「已注册条目（`required: true`）的 T2 从未执行」这一空洞**不再阻断 S3d/v1 删除**（v1 管线已于 `5a6c19b` 删除）。
 - **登记日期**：2026-10-11
 - **来源**：`docs/planning/integrate-sc-mini/PROGRESS.md` §16.3 新发现的第五个裁决点
 - **性质**：**闸门绿而空**（第三例同型）。前两例：S3D-PROGRESS §4.2 的 cap 分区盲区、§8.6 的 terminal 盲区。

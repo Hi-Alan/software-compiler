@@ -947,6 +947,62 @@
 - **落地**：`T-F7`（批次 `r45-tf7-compare`，本会话派发）。验收须含**语义突变**（⛔ 只做「删臂」不足以证明闸门在管语义）。
 - **复盘结论**：（待填）
 
+### D-27｜RFC-0021 §13 八问裁决：Q8 必须加分区 scope（MUST）· Q1 只开 transition · Q3–Q7 按简报默认 · **Q2 未明示待确认**
+
+- **日期 / 出处**：2026-10-15 · RFC-0021 owner 裁决（本轮**不实现**；记账批 `R64`）
+- **背景**：`RFC-0021`（accumulating effect，declared 跨记录累计）§13 列 **8 个开放问题**（`docs/rfcs/RFC-0021-accumulating-effect.md:315-332`）；决策材料由 `RFC-0021-decision-brief.md`（2026-10-11 备好，**只读**）承载。本轮只落盘裁决，⛔ 不派任何实现批、⛔ 不动 `.go`。
+
+**摆在桌上的候选**（§13 提问原文，逐字；Q 编号即 §13 序号 1..8）
+
+> 1. **命令宿主**：`accumulate` 是否允许挂在 **command**（非 transition）上？RC-02 只需 transition，且 command 无生命周期门保护重复投递（§5.2）。**建议本轮只开 transition**，command 宿主登记推迟。
+> 2. **重放保护**：客户端超时重试同一请求在 command 宿主会重复累加（sync effect 无幂等键）。RFC-0020 已推迟 `idempotency`。是否接受「重试即重复累加」并一并推迟？
+> 3. **算子闭集**：`op` 是否只 `{add}`？如需 `sub`（冲正）/`set` 是否本轮纳入？ADR D5 明说退款/负数属**业务决策**，建议只 `add`。
+> 4. **目标行锁**：本轮只靠原子增量；若将来引入「读当前值再判断」的前置（如防超收），是否需对目标行 `lockForUpdate`？属后续。
+> 5. **decimal→integer 舍入**：确认沿用 owner「舍入归 target」裁决，由 `target.yaml` 承载舍入规则（RFC-0017）；RFC-0021 只保证类型相容检查与「不引入浮点」。
+> 6. **样例改动时机**：`examples/led-erp-full/business.ir.yaml` 加声明会 churn golden。是否在实现批同批改，还是先只改 RFC + 实现 + conformance fixture？
+> 7. **整数溢出**：`received_cents` 累加溢出是否本轮处理（声明层限制 / 运行时检测 / 不处理）？
+> 8. **跨租户安全**：目标行解析是否自动施加 multi-company 分区 scope（防止按主键跨租户写）？建议 MUST 施加并经 T2 跨角色场景验证（§2 待查证项）。
+
+- **owner 裁决（原话，逐字）**：
+  > RFC-0021:Q8 必须加分区 scope;Q1 只开 transition;Q3–Q7 按简报默认。本轮不实现。
+- **逐问落实**（Q3–Q7 的「简报默认」逐条给出，⛔ 不写「按默认」了事；默认出处 `RFC-0021-decision-brief.md`）：
+  - **Q1** = 只开 transition（command 宿主**登记推迟**；简报默认 A，`RFC-0021-decision-brief.md:36-54`）。挂载面收窄：command 落 `accumulate` → `CAP-006`。
+  - **Q2** = ⚠️ **未明示 ⇒ 待 owner 确认**（owner 话术只点名 Q1、Q8、Q3–Q7）。**若按简报默认 A**：接受重复累加并推迟；Q1 收窄后 transition 宿主由状态机 `case_allowed` 天然保护、本轮无暴露面，并登记「未来开放 command 宿主前先解决重放」为硬前置（`RFC-0021-decision-brief.md:56-79`）。
+  - **Q3** = 只 `{add}`（`RFC-0021-decision-brief.md:81-99`）；`sub`/`set` 登记推迟、越界报 `CAP-019`。
+  - **Q4** = 本轮只原子增量、**不加**目标行锁（`RFC-0021-decision-brief.md:101-118`）。
+  - **Q5** = **确认沿用**「舍入归 target」（`RFC-0021-decision-brief.md:120-137`；确认题）。
+  - **Q6** = **实现批同批改**样例（`RFC-0021-decision-brief.md:139-160`；RC-02 验收绑定该样例）。
+  - **Q7** = **不处理并登记**（`RFC-0021-decision-brief.md:162-179`）。
+  - **Q8** = **MUST** 自动施加 multi-company 分区 scope，**须经 T2 跨角色场景验证**（简报 A，`RFC-0021-decision-brief.md:181-208`）。
+- **裁决理由（owner 原话）**：见上「owner 裁决（原话，逐字）」，owner 未另陈述理由。
+- **可证伪判据 / 🔴 重开条件**：
+  1. 若实现批把 `accumulate` 挂到 command 宿主（或放宽 `CAP-006`）⇒ Q1 裁决被违反。
+  2. 若 target 解析产物缺少分区谓词（`whereKey(...)` 之后无 `where(<分区列>, tenantId)`）⇒ Q8 裁决被违反；须以 T2 跨角色负例（如 TN-05：租户 A 的 receipt 指向租户 B 的 order ⇒ 不得改写 B 的行）复验。
+  3. 🔴 **重开条件：owner 就 Q2 明示** —— 无论裁「接受并推迟」还是「本轮引入幂等键」，均须重开本条并改写 Q2 行。
+  4. 🔴 **重开条件：Q3–Q7 任一「简报默认」被 owner 另行否决** ⇒ 该问须重开。
+- **落地**：⛔ **本轮不实现**（owner 明示）。裁决记录落在 `RFC-0021-accumulating-effect.md` 新增 **§14**；`front-matter` status **保持 `draft`**（`docs/rfcs/RFC-0021-accumulating-effect.md:5`）；**§13 原文未被修改**。批次报告 `reports/R64-rfc0021-adjudication.md`。
+- **复盘结论**：（待填）
+
+### D-28｜RFC-0007 维持 `draft` ⇒ 解锁项 S6b-B **继续冻结**
+
+- **日期 / 出处**：2026-10-15 · owner「维持」裁决（记账批 `R64`）
+- **背景**：`RFC-0007`（i18n/localization）自 2026-10-09（S6b-A）产出 §11 后停在「写完停下等人审」。owner 本轮裁**维持现状**，不推进。
+- **owner 裁决（原话，逐字）**：
+  > RFC-0007 维持 `draft`（不派 S6b-B）
+- **依据（committed，🅒 亲读）**：`docs/rfcs/RFC-0007-i18n-localization.md:5` —— 逐字 `| **Status** | \`draft\`（§11 为 S6b-A 阶段产出，**待 owner 人审**；\`docs/planning/integrate-sc-mini/tasks/S6b-i18n.md\` 要求「写完停下等人审」） |`。
+- **解锁 / 不解锁**：⛔ **不解锁** —— 解锁项 **S6b-B 继续冻结**（owner 明示「不派 S6b-B」）。
+- **可证伪判据 / 🔴 重开条件**：若 `docs/rfcs/RFC-0007-i18n-localization.md:5` 的 status 被改为非 `draft`，或出现 S6b-B 的派发/提交记录 ⇒ 本条须重开。
+
+### D-29｜RFC-0022 维持 `proposed` ⇒ S6c **后续代码**不派（本体已完成，停止点 ≠ 未完成）
+
+- **日期 / 出处**：2026-10-15 · owner「维持」裁决（记账批 `R64`）
+- **背景**：`RFC-0022`（Remaining BIR Concepts）为 R22-C 批次的落点裁决文档。
+- **owner 裁决（原话，逐字）**：
+  > RFC-0022 维持 `proposed`（不派 S6c 后续代码）。
+- **依据（committed，🅒 亲读）**：`docs/rfcs/RFC-0022-remaining-bir-concepts.md:5` —— 逐字 `| **Status** | \`proposed\`（待 owner 审阅；本 RFC 只做落点裁决，**不改任何代码**） |`。
+- **解锁 / 不解锁**：⛔ **S6c 后续代码不派**。⚠️ **停止点 ≠ 未完成**：**S6c 的本体（写 RFC）已完成**；本轮止的是其**下游代码实现**，不是 S6c 本体。
+- **可证伪判据 / 🔴 重开条件**：若 `docs/rfcs/RFC-0022-remaining-bir-concepts.md:5` 的 status 被改为非 `proposed`，或出现 S6c 下游代码实现批的派发/提交记录 ⇒ 本条须重开。
+
 ---
 
 ## §3 复盘时的一致性口径（引用数字前必读）
@@ -988,3 +1044,5 @@
 | 2026-10-13 | D-19 落地为 ✅：`T-F1`（`link_days`）验收通过（`dd82453`），独立复核含**自设计的受控对照**（换变量删 sqlite 臂）与 **T-F1 未做的语义突变 A/B**（`<=`→`<` 仍被 golden 抓住）；D-20（词汇落点=接口加方法+target 侧）**客观判据实测通过**（`sqlite\|mysql` 在 `sqlgen.go` 改前 2 → 改后 2）；新登记 **O3**（schema 4 个列属性无消费者无校验器）；lead 自纠一处前提错误（§47.4）。 |
 | 2026-10-13 | 补录 **D-24**（「关联条件」中读取对方实体外键列**不算**「查询读取了该字段」，仅输出才算）—— 该裁决使 §56.7 的 (a)/(b)/(c) 三选项**全部作废**，并**关闭** §56.3 的残留缺口与 §56.4 的结构限制；附「Model R vs Model O」待消歧判据（未消歧前⛔不得收窄既有检查）。⚠️ `D-21`/`D-22`/`D-23`（`share_above` 批次归属 · 审计违例线排期 · 降本与上下文纪律）目前**仅登记于 `PROGRESS.md §48.3`**，待补录候选原文。 |
 | 2026-10-14 | 📌 **登记不裁（owner 指示）** —— **D-25：PS 是否仍是「Lower 之后的 overlay」**。张力：`00-decisions.md:175-181` 称「PS 不再作为 Lower 之后的 overlay」，而 `R50` 落地的 `presentation.ProjectV2` 实际就在 `lower.Lower` **之后**（`internal/compile/compile.go:348`；同一段注释自述「Mirrors v1's presentation.Project (compile.go:639), which runs after Lower for the same reason」）。**owner 裁「登记不裁」** ⇒ ⛔ 不改文档、⛔ 不改实现；切片 D（`ps:compose`）**不**因此阻塞。证据等级 🅒（亲读 `compile.go:330-348` 调用序与注释原文）。依据 `PROGRESS.md §74.5 / §74.6`；侦察出处 `reports/R53-compose-v2-recon.md`。**重开条件**：若后续裁定「PS 必须是 Lower **之前**的输入」，则须重排 `ProjectV2`（移到 `lower.Lower` 前）并**重跑三类 golden**——因 DP 的 `wire.views[].input_fields` 序来自前端表单页 `Fields`（`wire.go:286-288`），排序会变（见 §70.3 的反向裁决）。 |
+| 2026-10-15 | 补录 **D-27**（RFC-0021 §13 八问 owner 裁决：**Q8 MUST 加分区 scope + T2 跨角色验证** · **Q1 只开 transition** · Q3–Q7 按简报默认逐条给出 · ⚠️ **Q2 未在 owner 话术点名 ⇒ 未明示待确认**）。owner 明示**本轮不实现** ⇒ RFC `front-matter` status **保持 `draft`**（`docs/rfcs/RFC-0021-accumulating-effect.md:5`），§13 原文未改。落地 = `RFC-0021-accumulating-effect.md` 新增 §14；报告 `reports/R64-rfc0021-adjudication.md`。 |
+| 2026-10-15 | 补录 **D-28**（RFC-0007 **维持 `draft`** ⇒ S6b-B **继续冻结**；证据 `docs/rfcs/RFC-0007-i18n-localization.md:5`，🅒 亲读）· **D-29**（RFC-0022 **维持 `proposed`** ⇒ S6c **后续代码不派**；⚠️ S6c **本体（写 RFC）已完成**，停止点 ≠ 未完成；证据 `docs/rfcs/RFC-0022-remaining-bir-concepts.md:5`，🅒 亲读）。⛔ 两 RFC 文件本身不改（本轮裁决为「维持」）。 |

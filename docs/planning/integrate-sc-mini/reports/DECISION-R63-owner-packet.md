@@ -24,3 +24,37 @@
 | 12 | S7b 排期（未开工；阻塞主因为何） | `docs/planning/integrate-sc-mini/tasks/S7b-analytics-laravel-runtime.md:3`（依赖 S7a、T12a）、`:46`（阶段 A 完停下等人审）；`docs/planning/integrate-sc-mini/PROGRESS.md:69`（记「依赖 S7a 收尾」，仓内无 `reports/S7b-A.md`）⇒ **二因未分离** | 维持未开工、不派 S7b | 分析 PHP 运行时包 `packages/analytics-laravel` | `docs/planning/integrate-sc-mini/tasks/S7b-analytics-laravel-runtime.md` |
 | 13 | §3 #5 `compare` 的 `previous` day/week 分支**无语料无单测**是否补 | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #5（性质=语料补充，优先级 **低**；出处 §65.5 #3） | 维持不补（该分支继续无判别轴） | 补上该分支的 e2e/单测判别轴（⚠️ 会拖拽 §65.4 的 e2e 链，须并入同批域） | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #5 |
 | 14 | §3 #8 的 `O3` **schema 漂移 5 点** 与 `WIRE-014` 是否处置 | `docs/planning/integrate-sc-mini/PROGRESS.md` §3 #8（性质=遗留，优先级 **低**；出处 `reports/R36-*.md` §6）⚠️ **本项未逐项复验**（§3 #8 把三项并列，其中「`SKILL.md` once 策略」已由本索引 **#4** 承担）⇒ 请以 `reports/R36-*.md` §6 原文为准 | 维持现状、不派批 | `O3` schema 与 `WIRE-014` 的漂移收口 | `docs/planning/integrate-sc-mini/reports/R36-*.md` §6 |
+
+---
+
+## R64 裁决落盘（2026-10-15）—— 本索引 14 项的处置结果
+
+owner 于 2026-10-15 对本索引逐项给出裁决。**下表是执行结果**；⛔ 不新问已裁的问题，未闭合项已标出。
+
+| 编号 | 项 | 裁决 | 落点 / 结果 |
+|---|---|---|---|
+| 1 | C2 改名放行 | ✅ **放行** | **已合入主线**（`37c2d2b` + `e806ebb`）；门禁：build 0 · `presentation.x6` PASS · 真实模板 32 PASS · **全量 20 包 ok / 0 FAIL**（§88.1） |
+| 2 | RFC-0007 转 `accepted` | ⏸ **维持 `draft`** | 不派 S6b-B；登记于 `DECISION-JOURNAL.md` **D-28** |
+| 3 | RFC-0022 转 `accepted` | ⏸ **维持 `proposed`** | S6c 后续代码不派；登记于 **D-29** |
+| 4 | S7a-2b 两策略 | ✅ **skill = once；catalog 只列可查询字段** | **收尾完成**（`86dbe01`）；catalog 侧维持现状（**无需改码**）（§88.2） |
+| 5 | GAP-008 归档 | ✅ **归档（不补 gin T2）** | `gap.md:550` 原条目 + **`:553`** 归档标记（§88.4） |
+| 6 | §3 #3 `PRES-040` 接线 | ✅ **不接线** | 本条**闭合**（裸 error 作为已知残留保留，⛔ 不新开码位） |
+| 7 | §3 #4 值层闸门 skip vs fail | ✅ **维持 skip** | 本条**闭合**；残留口径（只跑 sqlite）继续在 §3.1 声明 |
+| 8 | §3 #6 v2 fail-closed | ✅ **维持** | 本条**闭合** |
+| 9 | §3 #14 B 批两处引用点取舍 | ✅ **标过期** | 随 S3d B 批（`5a6c19b`）落地已失效（该行原已有 🔴 已过期标记） |
+| 10 | §3 #16 `migration.php.jet` | ✅ **不补 unique** | 本条**闭合** |
+| 11 | RFC-0021 §13 八问 | ✅ **已裁**（Q8 MUST 分区 scope · Q1 只开 transition · Q3–Q7 按简报默认）· ⛔ 本轮不实现 | 落 `RFC-0021` **§14** + **D-27**；Q2 见下行（§88.3） |
+| 12 | S7b 排期 | ✅ **收尾后只派阶段 A** | 阶段 A 报告 `reports/S7b-A.md` **已交付并停审**；阶段 B 待批（§88.5） |
+| 13 | §3 #5 `compare` day/week 语料 | ✅ **不补** | 本条**闭合**（该分支继续无判别轴，已知未覆盖） |
+| 14 | §3 #8 `O3` 5 点 + `WIRE-014` | ⏳ **先复验** | **已复验**：**5 点 + `WIRE-014` 全部仍 open** ⇒ **待 owner 再裁**（`reports/R64-o3-wire014-reverify.md`，§88.4） |
+
+### ⚠️ 本轮唯一「未明示」项：RFC-0021 **Q2**（重放保护）
+
+owner 话术点名了 Q1、Q8、Q3–Q7，**未点名 Q2**。⇒ 已记录为「**未明示 ⇒ 待 owner 确认**」，⛔ **未静默归入「按简报默认」**（若按简报默认则为「接受「重试即重复累加」并一并推迟」，材料见 `docs/rfcs/RFC-0021-decision-brief.md`）。
+
+### 本轮之后仍未闭合的 4 项
+
+1. **`§3 #8`**：`O3` 5 点 + `WIRE-014`（已复验，待裁；其中仅 #4 可上门控）
+2. **RFC-0021 Q2**：待确认
+3. **S7b 阶段 B**：待审 `reports/S7b-A.md` 并批准方案
+4. **文档旧名批**（C1/C2 followup：markdown 面 `.v2` 与模板内 `tir2.` 注释，不影响产物）+ **once 的代价**（闭集漂移不回流 ⇒ 是否加版本戳 / `--force-skill`）
