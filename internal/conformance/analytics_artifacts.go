@@ -122,6 +122,19 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 	}
 	produced["catalog.json"] = string(catalogBody)
 
+	// The per-app skill is in the artifact set for the same reason catalog.json
+	// is: it is handed to an agent, so a build that quoted a drifted vocabulary
+	// — or that named a field it must never name — has to show up as a diff
+	// rather than a silent change. Its key is the skill's path relative to the
+	// output root, which is also the golden's path under expected/.
+	//
+	// Only the CONTENT is pinned here. "Once" is a write-time property (an
+	// existing file is preserved) and this runner never writes to disk, so that
+	// axis is pinned separately, by
+	// TestWriteAnalyticsSkillOncePreservesTamperedFile in cmd/scc.
+	skillRel := analytics.SkillRelPath(catalog.App)
+	produced[skillRel] = string(analytics.BuildSkill(catalog.App))
+
 	// Sorted so the regen writes in a stable order and a partially-regenerated
 	// tree is still diffable.
 	names := make([]string, 0, len(produced))

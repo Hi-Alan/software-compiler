@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/analytics"
 )
 
 // This file is the falsification protocol for RunAnalyticsArtifactCases: it
@@ -52,11 +54,13 @@ func TestAnalyticsArtifactRunnerPassesItsOwnGoldens(t *testing.T) {
 	if err != nil {
 		t.Fatalf("shipped analytics.x6 artifacts must match their goldens: %v", err)
 	}
-	// One check per artifact, and the base sample declares five queries over
-	// two dialects plus the manifest and the catalog. A count that stopped
-	// tracking the artifacts would mean files are silently going uncompared.
-	if passed < 12 {
-		t.Fatalf("runner compared %d artifact(s); the base sample yields 5 queries × 2 dialects + 1 manifest + 1 catalog = 12", passed)
+	// One check per artifact, and the base sample yields one SQL file per query
+	// per dialect plus the manifest, the catalog and the per-app skill. A count
+	// that stopped tracking the artifacts would mean files are silently going
+	// uncompared.
+	if passed < 13 {
+		t.Fatalf("runner compared %d artifact(s); the base sample yields at least 13 "+
+			"(per-query SQL × 2 dialects + 1 manifest + 1 catalog + 1 skill)", passed)
 	}
 }
 
@@ -199,5 +203,77 @@ func TestAnalyticsCatalogGoldenGoesRedOnAuthorizationChange(t *testing.T) {
 		if !strings.Contains(msg, want) {
 			t.Errorf("failure must name %q so it is attributable to a catalog diff, got: %v", want, msg)
 		}
+	}
+}
+
+// TestAnalyticsSkillGoldenIsCompared is the skill's own "compared, not merely
+// present" proof, and it isolates the skill from every other artifact: only the
+// skill's golden is perturbed, so nothing else can explain a diff.
+//
+// The skill is in the artifact set for the same reason catalog.json is — it is
+// handed to an agent — so its bytes must be read back, not written and
+// forgotten. A runner that listed the skill among its produced artifacts but
+// never compared it would pass this test while publishing any vocabulary.
+func TestAnalyticsSkillGoldenIsCompared(t *testing.T) {
+	root := repoSuiteDir(t)
+	tmp := t.TempDir()
+	dst := filepath.Join(tmp, "analytics.x6")
+	if err := copyTree(filepath.Join(root, "extensions", "analytics.x6"), dst); err != nil {
+		t.Fatalf("copy extension: %v", err)
+	}
+
+	// The app name is read from the corpus rather than hardcoded, so the test
+	// tracks the fixture instead of a copy of one fact about it.
+	_, catalog, err := compileAnalyticsArtifacts(filepath.Join(dst, "input"))
+	if err != nil {
+		t.Fatalf("compile analytics corpus: %v", err)
+	}
+	rel := analytics.SkillRelPath(catalog.App)
+
+	golden := filepath.Join(dst, "expected", filepath.FromSlash(rel))
+	body := readFileString(t, golden)
+	tampered := strings.Replace(body, "- agg:", "- agg_TAMPERED:", 1)
+	if tampered == body {
+		t.Fatalf("mutation did not apply: anchor not found in %s", golden)
+	}
+	writeFileString(t, golden, tampered)
+
+	runErr := RunAnalyticsArtifactCases(filepath.Join(dst, "manifest.yaml"),
+		filepath.Join(root, "..", "templates"), "analytics.x6.artifact", func(string) {})
+	if runErr == nil {
+		t.Fatal("runner passed with a tampered skill golden — the skill's bytes are not being compared")
+	}
+	msg := runErr.Error()
+	for _, want := range []string{rel, "first difference at"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("failure must name %q so it is attributable to a skill diff, got: %v", want, msg)
+		}
+	}
+}
+
+// TestAnalyticsSkillNamesNoForbiddenField enforces on real names the rule the
+// skill shares with catalog.json: it is an authoring surface handed to an
+// agent, so it must not name a field the subject may not read.
+//
+// The fixture declares `remark` (sensitive) and `internal_token` (write_only)
+// precisely so this can be asserted against names that really are forbidden
+// rather than a synthetic string. The golden catches a CHANGE to the skill; it
+// would not catch a leak already baked into the generator, which is the failure
+// this assertion exists to make impossible.
+func TestAnalyticsSkillNamesNoForbiddenField(t *testing.T) {
+	inputDir := filepath.Join(repoSuiteDir(t), "extensions", "analytics.x6", "input")
+	_, catalog, err := compileAnalyticsArtifacts(inputDir)
+	if err != nil {
+		t.Fatalf("compile analytics corpus: %v", err)
+	}
+	body := string(analytics.BuildSkill(catalog.App))
+	for _, forbidden := range []string{"remark", "internal_token"} {
+		if strings.Contains(body, forbidden) {
+			t.Fatalf("skill names the forbidden field %q; it must name no field at all — "+
+				"the field table forks by subject and lives in catalog.json", forbidden)
+		}
+	}
+	if !strings.Contains(body, "catalog.json") {
+		t.Fatal("skill must point the reader at catalog.json for the per-subject field table")
 	}
 }

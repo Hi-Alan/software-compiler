@@ -39,6 +39,15 @@ import (
 // verdict, the SQL artifact set, and — with -o — catalog.json. The agui
 // emitter and the per-app SKILL.md are still S7a-2/S7a-3; see
 // reports/S7a-2a.md §pending and reports/R22-s7a2b-catalog.md.
+//
+// ——— 已过期（S7a-2b 收尾，R64）：本批已落地 ——
+// The "per-app SKILL.md is still S7a-2/S7a-3" sentence above is no longer
+// true: with -o this command now also seeds
+// `.agents/skills/<app>-analytics/SKILL.md` through the S2b writer's once
+// contract (see writeAnalyticsSkillOnce below and
+// reports/R64-s7a2b-skill-once.md). The comment is kept verbatim above rather
+// than rewritten (AGENTS-02 §5 S2: record the supersession, do not delete the
+// original). Still pending: the agui emitter remains a separate program.
 func runAnalytics(args []string) {
 	input := "examples/crm"
 	output := ""
@@ -232,12 +241,46 @@ func runAnalytics(args []string) {
 		fatal("cannot write %s: %v", catalogPath, err)
 	}
 
+	// The per-app skill is seeded ONCE (owner ruling, S7a-2b): an existing
+	// SKILL.md is preserved byte for byte, so a developer's edits survive every
+	// recompile. It is written through the S2b writer contract rather than a
+	// hand-rolled Stat/WriteFile, so "preserved" is a reported outcome instead
+	// of an accident of an if-statement.
+	//
+	// Its content owns no field names — the field table forks by subject and
+	// lives in catalog.json, which is rewritten on every compile, while this
+	// file is one per app and cannot track a subject. See internal/analytics/
+	// skill.go for the full argument.
+	skillRel := analytics.SkillRelPath(snap.App)
+	seeded, err := writeAnalyticsSkillOnce(output, snap.App)
+	if err != nil {
+		fatal("cannot seed %s: %v", filepath.Join(output, filepath.FromSlash(skillRel)), err)
+	}
+
 	fmt.Printf("  wrote: %s\n", filepath.Join(output, "analytics.ir.json"))
 	for _, f := range files {
 		fmt.Printf("  wrote: %s\n", filepath.Join(output, filepath.FromSlash(f.FileName)))
 	}
 	fmt.Printf("  wrote: %s\n", manifestPath)
 	fmt.Printf("  wrote: %s\n", catalogPath)
+	skillPath := filepath.Join(output, filepath.FromSlash(skillRel))
+	if seeded {
+		fmt.Printf("  wrote: %s (once)\n", skillPath)
+	} else {
+		fmt.Printf("  kept:  %s (once; an existing file is never overwritten)\n", skillPath)
+	}
+}
+
+// writeAnalyticsSkillOnce seeds `.agents/skills/<app>-analytics/SKILL.md`
+// under outDir and reports whether it created the file.
+//
+// It is the whole of the "once" behaviour, factored out so a test can pin it
+// directly (cmd/scc/analytics_skill_test.go): an existing file is left
+// untouched and `seeded` is false. The bytes come from analytics.BuildSkill,
+// which is a pure function of the app name and the shared closed sets.
+func writeAnalyticsSkillOnce(outDir, app string) (bool, error) {
+	w := render2.NewWriter(outDir)
+	return w.WriteOnce(analytics.SkillRelPath(app), analytics.BuildSkill(app))
 }
 
 // analyticsTarget picks the target whose storage vocabulary the SQL is spelled
