@@ -254,3 +254,23 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 - `docs/planning/integrate-sc-mini/PROGRESS.md` —— 执行进度与全部裁决记录（§3 是待裁决汇总）
 - `docs/planning/integrate-sc-mini/reports/B1-ps-page-design.md` —— 本轮设计取证（604 行）
 - `docs/planning/integrate-sc-mini/reports/R16-decision-dossier.md` —— `mode` 与 `GetKeys` 的决策证据
+
+---
+
+## 8. B 级攒批（不阻塞当前工作，待兄弟会话协调后派发）
+
+### C2 — C 批改名第二部分：`target.v2.yaml` + 模板目录（🔴 阻塞兄弟会话）
+
+**背景（自包含，不要求了解本轮历史）**：C 批 = 把 v2 资产从 `tir2`/`.v2` 命名洗回干净命名。第一部分 **C1**（包路径 `internal/tir2`→`internal/tir` + IR golden `*.ir.v2.yaml`→`*.ir.yaml`）已派发且**不碰兄弟在途文件**。第二部分 **C2** 涉及：`target.v2.yaml`→`target.yaml`、`templates/<name>.v2`→`templates/<name>`、`internal/render/v2/discover.go:29`（用 `.v2` 后缀发现模板目录）、`target.go:60`（`manifestName`）、`action_vocab.go` 的 `.v2` 拼接，以及 **`internal/conformance/targetlayer.go:27,155` 的 `target.v2.yaml` 引用**。
+
+**阻塞点**：`targetlayer.go` 被**兄弟会话长期在途占用**（约 30 行未提交改动，属 conformance target-layer 工作，非本线产物）。C2 必须改该文件的 `.v2` 引用，但兄弟的其它在途改动不能丢 ⇒ **C2 在兄弟合入/释放 `targetlayer.go` 前无法独立完成**（侦察报告 T1 R3）。
+
+**为何 B 级不升级**：不阻塞 T1/T2/C1；属排期/协调依赖，非不可逆或对外契约变更。
+
+**请评审 / 解锁输入**：兄弟会话何时合入 `targetlayer.go`？合入后由 lead 派 C2（隔离 worktree，同 C1 流程；stage-0 门禁须含**真实模板渲染测试**兜底 R1/R2——`discover.go:29` 与 `target.go:60` 是「编译过但运行时全灭」陷阱）。
+
+**依据**：`docs/planning/integrate-sc-mini/reports/T1-c-batch-rename-scope.md` §5.4 / §6 R1·R2·R3。
+
+### 8.1 复核修正（2026-10-15 续）：阻塞强度降级
+
+实测 `targetlayer.go` 仅 line 27 注释引用 `target.v2.yaml`（无 `:155`），兄弟在途 +30 行为 SIGKILL/OOM 处理、不触该注释。⇒ C2 与兄弟冲突面极小，由「硬阻塞」降为「弱协调」；仍建议兄弟合入后派发以免工作区噪声，但不再机制性阻塞。C1 已证明不碰 `targetlayer.go`，可先闭环。C2 解锁后仍须含真实模板渲染测试兜底 R1/R2（`discover.go:29` / `target.go:60` 是「编译过但运行时全灭」陷阱）。

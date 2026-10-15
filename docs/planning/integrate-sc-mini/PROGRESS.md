@@ -1316,3 +1316,54 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 - ✅ 本次齐套提交 4 份 R60 报告：R60-a（GAP-014 清理）/ R60-b（GAP-011 v2 golden）/ R60-c（ps-pending doc-only 退休）/ R60-d（B 批实现报告）。
 - （可选）**C 批**（改名 `tir2→tir` / `.v2` 去后缀）— 破坏性，须另立隔离 worktree 单批提交，且须先复核 `targetlayer.go` 与 v2 资产命名耦合。
 
+---
+
+## 86. 续派发：T1/T2 收口 + C 批按 AGENTS-02 拆分（2026-10-15）
+
+> 决策框架：`AGENTS-02-decision-model.md`（§4 A/B/C 分级；自决须 `[自决]` 留痕；不可逆/契约变更须升级）。
+
+### 86.1 决策分级（AGENTS-02 §4）
+
+| 项 | 级 | 理由 | 落点 |
+|---|---|---|---|
+| T1 C 批改名影响面侦察（只读） | **A·自决** | 只读、可逆、不改契约 | `[自决]` 报告 `T1-c-batch-rename-scope.md`（62 文件 import `tir2` / 27 个 `.v2` 产物 / 612 符号替换） |
+| T2 `targets.x6`/acceptance 容器证据 | **A·自决** | 只读证据、可逆、`--pull=never` 不改源码 | `[自决]` 后台 agent 跑中 → `T2-targets-x6-acceptance-evidence.md`（docker 可用、`scc-acceptance-php:8.4` 镜像在） |
+| C1 `tir2→tir` + `*.ir.v2.yaml` golden 改名 | **A·自决** | 隔离 worktree 可逆、不触 §2 不变量、闸门兜底（`go build` + `TestPresentationExtensionSuite` 67/0 + `TestValueGate`）；**不碰兄弟 `targetlayer.go`** | 本轮回派（隔离 worktree `/tmp/c1-rename`，stage-0 门禁，build 红→停报不循环） |
+| C2 `target.v2.yaml` + 模板目录 + `discover.go:29`/`target.go:60` + `targetlayer.go` | **B·攒批** | 🔴 阻塞于兄弟会话在途 `targetlayer.go`（T1 R3）；不阻塞 T1/T2/C1 | 落 `OPEN-QUESTIONS.md` §8，兄弟合入/释放后派发 |
+
+### 86.2 C 批拆分依据（T1 侦察 §5.4/§6 R1–R3）
+- **C1 机械部分**：包路径 `internal/tir2`→`internal/tir`（56 import 站点 + 8 `package tir2` 声明）+ 612 处 `tir2.X`→`tir.X` + 27 个 `*.ir.v2.yaml` golden 去 `.v2`（同步 `compile.go:282,285` 写出侧、`runner.go:1172` `v2Artifacts`、§4.3 比对串）。**不含** `target.v2.yaml`/模板目录/`discover.go:29`/`target.go:60`/`action_vocab.go` 拼接/`targetlayer.go` ⇒ 与兄弟零冲突。
+- **C2 耦合部分**：`discover.go:29`（`.v2` 后缀发现模板目录）+ `target.go:60`（`manifestName`）是「编译过但运行时全灭」陷阱（R1/R2），须随 `target.v2.yaml`/模板目录改名同步改；且 `targetlayer.go:27,155` 在兄弟在途 ⇒ **必须兄弟先释放**。
+
+### 86.3 本轮动作
+- ✅ T1 完成（只读，零改动）。
+- 🟢 T2 后台运行中（docker 容器实跑 acceptance；stage-0：容器起不来/harness 找不到→停报）。
+- 🚀 **C1 派发**（A·自决）：隔离 worktree `c1-rename` @ `/tmp/c1-rename`，机械改名 + stage-0 门禁；build 红→停报前 20 错、不循环、不扩范围；完成后 lead `rebase+ff` 合主线（同 B 批流程）。
+- ⏳ C2 登记 `OPEN-QUESTIONS.md` §8（B 级），待兄弟会话释放 `targetlayer.go`。
+- ⏳ T3 PROGRESS.md 压缩（§9 零丢失）defer 至 T1/T2/C1 回报后。
+
+### 86.4 成本控制（按 `scc-lowcost-regress` 纪律，本会话未安装该技能 ⇒ 手动）
+- subagent 只跑目标测试：`go build ./...` + `TestPresentationExtensionSuite` + `TestValueGate.*`，**不跑全量**；只回 3 行摘要；lead **不读报告全文**（只引路径）。
+- 并行 ≤2 代码 agent（T2 后台 + C1 后台）；root 上下文保持简短。
+
+### 86.5 续会话复核（2026-10-15 续）：背景 agent 被压缩截断 + C2 阻塞强度修正
+
+- ⚠️ **上轮后台 agent（C1/T2）被上下文压缩截断**：`/tmp/c1-rename` worktree 干净停在 base `35436ac`（rename 未开始），`T2-targets-x6-acceptance-evidence.md` 未生成。本轮回**重新派发** C1（#11）+ T2（#13）为独立后台 agent，prompt 自包含、stage-0 门禁、build 红即停不循环。
+- 🔬 **独立复核修正 C2 阻塞强度**（推翻 T1 R3 的 `:155` 论断）：`rg 'target\.v2\.yaml' internal/conformance/targetlayer.go` 实测 —— 该文件**仅 line 27 注释**引用 `target.v2.yaml`，**无 `:155` 引用**（T1 报告 §4.4/§5.4 行号已过时）。兄弟在途 +30 行是 **SIGKILL/OOM 处理**（`actions.x6` 137 事故），与 `target.v2.yaml` 无关，且不触及 line 27 注释。
+  ⇒ C2 改 `targetlayer.go` 的 `target.v2.yaml` 引用仅需动 line 27 一处注释，与兄弟在途改动冲突面极小；C2「无法独立完成」由**硬阻塞降级为弱协调**——仍建议兄弟合入后再派（免工作区噪声），但已非机制性阻塞。
+- C1 与 `targetlayer.go` 零交集（C1 不 import 也不改 `target.v2.yaml`），可独立闭环。
+
+### 86.6 本轮收口（2026-10-15 续）：C1 合主线 + T2 证据到位 + GAP-008 推翻
+
+- ✅ **C1 完成并合主线**：`internal/tir2`→`internal/tir` + `*.ir.v2.yaml`→`*.ir.yaml`（机械改名，A·自决）。
+  - commits：`a589e9d`（改名主体）+ `fc6c2d3`（followup：`tir2.go`→`tir.go` 消除文件名残留）。
+  - **lead 独立复验 stage-0 全绿**（在 `/tmp/c1-rename` 复跑，非信 subagent 自报）：`go build ./...` rc=0；`TestPresentationExtensionSuite` ok（67/0）；`TestValueGate.*` ok；`rg 'tir2'` 内容零命中；`ir.v2.yaml` 零命中（仅报告文档 `reports/C1-rename-tir2-to-tir.md` 文件名含 tir2，代码零残留）。
+  - 合并：`git merge --ff-only c1-rename`（同 B 批流程；stash 保护兄弟在途 `targetlayer.go`/AGENTS.md/`.workbuddy/memory/2026-10-14.md` 后回放）。main 现 @ `fc6c2d3`。
+  - 未碰（均属 C2）：`target.v2.yaml` / `templates/*.v2` / `targetlayer.go` / `discover.go:29` / `target.go:60` / `action_vocab.go` `.v2` 拼接。
+- ✅ **T2 证据到位（GAP-008 推翻）**：`targets.x6` 价值闸门 PASS + `TestPresentationExtensionSuite` 67/0（在 `/tmp/t2-acc` 基线 `35436ac` 复跑）。
+  - **GAP-008 `Scenarios` 分支非空心**：`internal/conformance/targetlayer.go:196-280` 有真实逻辑，经 `conformance/targets.yaml` 6× `scenarios: true` 接线，测试覆盖 `t2_target_filter_test.go:203`。原「GAP-008 空心」假说**不成立** ⇒ GAP-008 可结案（非缺口）。
+  - ⚠️ T2 在基线 `35436ac` 复跑、未含 C1 改名；C1 改名后上述闸门 lead 已独立复验仍绿。
+- 🟢 **C2 阻塞降级确认**：`targetlayer.go` 仅 line 27 注释引用 `target.v2.yaml`（无 `:155`），兄弟在途 +30 行为 SIGKILL/OOM（与 `target.v2.yaml` 无关）。C2 与兄弟冲突面极小，由硬阻塞降为弱协调；仍建议兄弟合入 `targetlayer.go` 后派发（免工作区噪声），解锁后须含真实模板渲染测试兜底 R1/R2。
+- ⏳ **T3** PROGRESS.md §67–§85 压缩（§9 零丢失脚本断言）defer 至 C2 落地后。
+- 📌 兄弟在途未提交（非本线产物，lead 不代提）：`targetlayer.go`（+30 SIGKILL/OOM）、`AGENTS.md`、`.workbuddy/memory/2026-10-14.md`。
+
