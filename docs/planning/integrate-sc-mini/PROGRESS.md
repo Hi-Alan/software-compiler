@@ -29,7 +29,7 @@
 | **`ps:*` 剩余** | v2 侧 pending **3 → 2**（D 去 `ps:compose`）；**剩 `interaction`/`overlay`（预存 v2 缺口，v1 亦未落地）** |
 | **S3d 删除动作** | ✅ **owner 已裁（2026-10-14）**：**不放行现在删** —— **v1 冻结（⛔ 不再投入完善/修改）**；**等「可以放心删除」的条件逐项闭合后再删**（判据清单 = `reports/R57-delete-readiness.md`）。⇒ 当前工作 = 逐项闭合拦路石（见 §79）。🔴 **删除清单以 `reports/R55-delete-prec.md` §B-1 为准**（`internal/pass` 只删 **8 文件**；⛔ `S3d-cutover-plan.md §3.1` 的 24 文件版**会破 v2**） |
 | **最近成果（R53–R56）** | ✅ 切片 A/B/C/D 全落地（`5f72249`/`45cdc4e`/`81bc088`/`b1e8c5c`）· 门控补强 `3e4a046`（孤儿 golden 接入比较 ⇒ **GAP-011「被比较」半关** + `ps:blocks` 渲染轴）· `9530462`（emitter 第 5 条 fail-closed）· `6db2dcb`（runner 注释纠错）· **`R54`（`e17cf7b`）= 真实模板轴门控**（blocks/compose）· ✅ **`R55` 三批**：`f425a7f`（删 v1 前置复验）· `7be3a08`（`§3 #6` 降级）· `d2a4583`+`071afce`（真模板轴扩至 stats/breakdowns/derive/地址列）· ✅ **`R56`（`79c8bfa`）= v1/v2 功能平价对账**（20 断言点 **9 已补 / 11 仍 v1**；**GAP-011 载体半已闭合**；🔴 **GAP-014 更强：6 条 `generated_target` 今天就是空账**） |
-| **在途 agent** | 🔄 **`R59` 两批**：`r59-a2-gap013-producers`（**施工**：v2 补 `PRES-003`/`PRES-002` 生产者 + `x6.negative` 切 v2 入口）· `r59-b2-ps-interaction-overlay`（只读 scoping）。⚠️ 首批 `r59a`/`r59b` **因基础设施 500 错误死亡（51s/68s、2s），未留任何改动**，已换通道重派（`R58-A` 报告 §0 也记了一次同类现象）。⚠️ `internal/conformance/targetlayer.go` 是**兄弟会话**长期在途（`M`），非本线产物 |
+| **在途 agent** | ✅ **`R59` 两批均已闭合**：`r59-a3-gap013-impl`（施工，`c123eb0`，GAP-013 闭）· `r59-b2-ps-interaction-overlay`（只读 scoping，`6332428`）。⚠️ `internal/conformance/targetlayer.go` 仍是**兄弟会话**长期在途（`M`），非本线产物 |
 | **待裁项** | 见 **§3**。**已闭合**：#1 · #2 · #7 · #9 · #11 · **#6 已降级为「低」**（`R55` 量化：零真实语料 + v1 端到端同样失败）。**新增**：#13 **B 批放行**（高）· #14 B 批两处引用点取舍（中）· **#15 `GAP-014` 的 6 条 `generated_target` 处置**（高，`R56` 新增） |
 | **⛔ 本期不排期** | **Target 通用性审计 T2 = 24 条**（阻塞 3：`A-F1`/`B-P-01`/`B-P-02`，**全在共享层 / v2，不随 S3d 消失**）—— owner 裁「先完成能完成的工作后再考虑」（`reports/R47-audit-tagging.md`） |
 
@@ -1193,7 +1193,7 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 
 | 批 | 性质 | 任务 | 状态 |
 |---|---|---|---|
-| `r59-a2-gap013-producers` | **施工**（可改域仅 `internal/presentation/spec_v2.go` + `internal/conformance/runner.go` 的 3 处） | 按 `R58-b` §1/§5 施工单补 2 生产者（镜像 `spec.go:344-352` / `:355-362`+`:380-383`）；`restricted-field` 期望码改 `PRES-002`；`runner.go:912` 切 v2 入口（**阶段 0 出口**：非全绿即回滚，⛔ 不许改弱断言）；修 `:852-855` 已被推翻的 stale 注释；**两条新生产者各做语义突变承重证明**；计数锚点必须仍 **77 / 0 skipped** | ❌ **4 次连续 500 基础设施错误**（51s/2s/68s/4m12s），工作区已确认**零残留**、无 `/tmp/r59*` worktree ⇒ 重新派发 `r59-a3`（见 §82.7） |
+| `r59-a2-gap013-producers` | **施工**（可改域仅 `internal/presentation/spec_v2.go` + `internal/conformance/runner.go` 的 3 处） | 按 `R58-b` §1/§5 施工单补 2 生产者（镜像 `spec.go:344-352` / `:355-362`+`:380-383`）；`restricted-field` 期望码改 `PRES-002`；`runner.go:912` 切 v2 入口（**阶段 0 出口**：非全绿即回滚，⛔ 不许改弱断言）；修 `:852-855` 已被推翻的 stale 注释；**两条新生产者各做语义突变承重证明**；计数锚点必须仍 **77 / 0 skipped** | ✅ **已闭合（`r59-a3`，提交 `c123eb0`，lead 换口径独立复核通过）**：v2 补 `PRES-003`/`PRES-002` 两生产者 + `restricted-field` 改 `PRES-002` + `runner.go:912` 切 v2 入口（阶段 0 全绿未回滚）；独立重跑 `conformance presentation.x6` = **77 checks / 77 passed / 0 skipped**（锚点未移动）；两条新生产者语义突变承重证明双向可复现；报告 `reports/R59-a-gap013-implementation.md`（见 §83） |
 | `r59-b2-ps-interaction-overlay` | **只读取证** | `ps:interaction`/`ps:overlay` 的 v1/v2 落地状态（追到**消费点**）+ 最小可行定义 + 代价（含三类 regen env）+ **「纳入前置会不会推远删除时点」** | ✅ **已闭合**（报告完整 100 行；agent 在 500 死前已写完交付物，结论见 §82.4b） |
 | `targets.x6` 今日证据 | 待派 | 按 §82.3 owner 裁决纳入，但**排在施工闭合之后**（否则证据被后续改动作废）；~1h18m、需容器、`--pull=never` | ⏸ 待施工闭合 |
 
@@ -1213,11 +1213,46 @@ R53 把 `conformance-presentation-x6` 并入 `TestV2IRGolden` 之后：
 
 ### 82.6 下一步
 
-1. `r59-b2`（scoping）**已闭合**（§82.4b）；`r59-a3-gap013-impl`（施工）**重新派发中**（前 4 次 500 系基础设施降级，工作区零残留）；回来后 lead 换口径独立复核 ⇒ 收口 **§83**。
+1. `r59-b2`（scoping）**已闭合**（§82.4b，`6332428`）；`r59-a3-gap013-impl`（施工）**已闭合**（`c123eb0`，lead 独立复核通过，见 §83）。两项 owner 裁决前置取证已完成 ⇒ 收口 **§83**。
 2. 取 owner 两项终裁：§3 **#12**（GAP-011 切 vs 保留）· §3 **#17**（GAP-014 删条目 vs 保留）。
 3. owner 终裁 §3 **#18**：`ps:interaction`/`ps:overlay` **退休 pending** vs **保留为 v2 backlog**（均不阻塞删除 v1）。
 3. 按 §3 #17 裁决派「GAP-014 清理批」（删/改写 6 条死条目 + 修 `manifest.yaml:20-23` stale 注释，⛔ 不新增 `recordPass`）。
 4. 全部闭合后 ⇒ `targets.x6` 今日证据 + 执行 B 批（删 v1；清单以 `R55 §B-1` **8 文件版**为准 + `internal/pass/naming.go` 的 4 个孤儿符号）。
 
 ---
+
+## §83 ✅ 第 59 轮（`R59`）收口 —— GAP-013 实现闭合 + ps scoping 结论 + lead 独立复核（2026-10-14/15）
+
+### 83.1 `r59-a3-gap013-impl`（施工）⇒ 提交 `c123eb0`
+
+**owner 路线落地**：v2 补 2 个诊断生产者 + 1 例接受改码 ⇒ **达成 v2 平价，`runner.go:912` 的 10 个 `x6.negative.*` 已切到 v2 入口**。
+
+| 改动 | file:line | 说明 |
+|---|---|---|
+| `PRES-003` app 名比对 | `internal/presentation/spec_v2.go:60-68` | 双非空守卫，镜像 `spec.go:344-352`；不符 ⇒ `PRES-003` |
+| `PRES-002` 未知实体/未知 kind | `spec_v2.go:84-91`（`pageKinds`）+ `:105-118`（遍历 `spec.Views`，`api` 跳过） | 镜像 `spec.go:355-362`+`:380-383`；只发诊断，**IR 逐字节不变** |
+| `restricted-field` 期望码 | `internal/conformance/runner.go:898` | `PRES-PROJ-001` → `PRES-002`（接受 v2 既有码，仍断言具体码） |
+| `:912` 切 v2 入口 | `runner.go:920-936`（原 `LowerOnly`） | 照抄 `R57` 实验 A：`compile.Run` + `PipelineV2`；`diagnostics` 取 `res.Diagnostics` |
+| 修 stale 注释 | `runner.go:837-888` | 「runV2 never opens presentation.yaml」已被 `R57` 推翻（`compile.go:303` `LoadFromDir` 在 `runV2` 内） |
+
+### 83.2 lead 独立复核（⛔ 未采信自述，换口径；五项全过）
+
+| 复核项 | 手段 | 结果 |
+|---|---|---|
+| 提交范围 | `git show --stat c123eb0` | ✅ **恰 3 文件**（`spec_v2.go`/`runner.go`/报告）；`targetlayer.go`（兄弟会话 M）未动、无残留、未带 `??` zip |
+| 越界检查 | `git show c123eb0 -- runner.go` | ✅ 改动仅落在 negative-cases 函数（~834–940）；**`:735-763` GAP-011 区未触**；`negativepatch.go`/v1 文件未动 |
+| IR 不被改 | `git show c123eb0 -- spec_v2.go` | ✅ 两生产者均为 `diags = append(...)`，**无 `frontend` 字段写入**；注释明写「IR byte-for-byte unchanged」 |
+| 号位 | 复用 `diagnostic/codes.go:240-241` Active 号位 | ✅ 未开新号位、未补空位 |
+| **计数锚点（承重）** | 独立重跑 `regress.sh conformance presentation.x6`，读 `/tmp/scc-regress/*/conformance.log` | ✅ **`checks: 77` / `T0 compiler: 77 passed, 0 skipped`**（与 R58 只读批实测锚点**完全一致，未移动**） |
+
+### 83.3 `r59-b2-ps-interaction-overlay`（只读 scoping）⇒ 提交 `6332428`
+
+结论（§82.4b）：`ps:interaction`/`ps:overlay` 在本仓**零能力承载体**（唯一生产点 `lower.go:258-261` append `frontend.Pending` → `pending[]`；v1 无 `Pending` 字段、PS schema 无此关键字、两手段 0 命中）⇒ **列为「删除 v1 前置」是范畴错误**。建议不纳入删除前置；owner 二选一：① 退休这两条 pending ② 保留为 v2 backlog（均不阻塞）。
+
+### 83.4 本轮结论与残留
+
+- ✅ **GAP-013 闭合**：删 v1 前，`x6.negative` 10 例已全在 v2 入口跑且逐例断言具体错误码，无「改写断言降标准」。
+- ⚠️ **残留（已登记，非阻塞）**：`restricted-field` 码族不一致——v1 报 `PRES-PROJ-001`、v2 报 `PRES-002`（本批按 owner 裁决「接受 v2 既有码」，未在 `internal/projection/psdriven.go` 补 `PRES-PROJ-001` 生产者，因不在可改域）⇒ 记入 `gap.md` GAP-013。
+- ⏳ **仍在 owner 裁决**：§3 **#12**（GAP-011 `x6.frontend_projection` 切 v2 golden vs 保留 v1）· §3 **#17**（GAP-014 删 6 条死条目 vs 保留）· §3 **#18**（ps 两 pending 退休 vs 保留 backlog）。
+- ⏸ `targets.x6` / acceptance 今日证据：**排在施工闭合之后**（否则被后续改动作废）。
 
