@@ -138,8 +138,14 @@ func TestAnalysisCodesAreErrorSeverity(t *testing.T) {
 	}
 }
 
-// TestActiveAnalysisCodesHaveARaisingSite is the Status-vs-consumer check the
-// S4-B report registered as a tooling gap after the PAT-RPT-028 drift.
+// TestReservedAnalysisCodesHaveNoRaisingSite is the Reserved half of the
+// Status-vs-consumer check the S4-B report registered as a tooling gap after
+// the PAT-RPT-028 drift. It was originally named
+// TestActiveAnalysisCodesHaveARaisingSite — a misnomer, because the body below
+// only ever enforced the Reserved direction (codes.go said so out loud:
+// "enforces the Reserved half"). The two halves were renamed on 2026-10-15 so
+// each function's name matches the direction it actually asserts; the Active
+// half is TestActiveAnalysisCodesHaveARaisingSite, further down.
 //
 // The registry's Status field is a claim about whether any call site raises the
 // code, and nothing in the lockstep test verified it: TestEveryCodeLiteral-
@@ -151,7 +157,7 @@ func TestAnalysisCodesAreErrorSeverity(t *testing.T) {
 // This test closes the direction that matters for the codes this batch
 // registers: a code marked Reserved must not be raised anywhere in the tree.
 // It reads the repository's Go sources the same way the lockstep test does.
-func TestActiveAnalysisCodesHaveARaisingSite(t *testing.T) {
+func TestReservedAnalysisCodesHaveNoRaisingSite(t *testing.T) {
 	// Reserved analysis codes have no raiser yet by construction: S7a-1
 	// registers the numbers so the analysis track can be specified against a
 	// fixed numbering, and S7a-2 wires them. What must not happen is a Reserved
@@ -199,6 +205,103 @@ func TestActiveAnalysisCodesHaveARaisingSite(t *testing.T) {
 				}
 				t.Errorf("%s is Reserved but is raised at %s — flip it to Active or remove the raiser", code, site)
 			}
+		}
+	}
+}
+
+// TestActiveAnalysisCodesHaveARaisingSite is the Active half of the
+// Status-vs-consumer check — the half its sibling above (now named
+// TestReservedAnalysisCodesHaveNoRaisingSite) promised in name and comment but
+// never asserted.
+//
+// History: the sibling was introduced as "the
+// Status-vs-consumer check" (S4-B, after the PAT-RPT-028 drift) but implemented
+// only the Reserved direction — "a Reserved code must have no raiser". The
+// registry comment in codes.go even said so out loud ("enforces the Reserved
+// half"). The consequence was that the drift PAT-RPT-028 actually exhibited —
+// a code flipped to Active while nothing raises it — stayed silent: the code
+// count was unchanged, the mapping table was unchanged, and the one test whose
+// name claims to catch it only looked the other way. The status field claimed a
+// consumer that did not exist and every gate stayed green.
+//
+// This function pins the other direction, matching the registry's literal
+// definition (codes.go header): a code marked Active is raised somewhere, so at
+// least one raising site must exist outside the two places that only *name*
+// codes without raising them:
+//
+//   - internal/diagnostic/codes.go — the registry row; it carries the status,
+//     so it always mentions the code, but a status declaration is not a raiser.
+//   - internal/diagnostic/analysis_codes_test.go — this file; it lists the codes
+//     it expects to be Active. Counting that list would make the assertion
+//     self-consistent: the test would prove only that it agrees with itself.
+//
+// It shares scanCodeLiterals with its siblings rather than adding a second
+// scanner, so "raiser" means the same thing everywhere in the package.
+//
+// FALSE-NEGATIVE RISK, stated so a green run is not over-read: scanCodeLiterals
+// matches code-shaped tokens inside Go string literals in ANY non-lockstep Go
+// file, including _test.go files in other packages. A code mentioned only in
+// another package's test expectation (for example an expected-code list) would
+// satisfy this assertion without any production call site raising it. So this
+// gate rules out "the number was never wired anywhere", not the stronger "a
+// non-test call site raises it". Closing that gap would require teaching the
+// scanner to distinguish production from test files, which is a change to
+// scanCodeLiterals and out of scope here. The scanner reads only string
+// literals via go/ast, so code names appearing in comments are NOT counted.
+//
+// Kept as its own function, not appended to its sibling, for two reasons. The
+// sibling is left byte-for-byte untouched. And the sibling t.Skip()s when every
+// analysis code is Active — a legitimate future state — which would silently
+// disable anything placed after that skip; an assertion meant to run in exactly
+// that state must live where the skip cannot reach it.
+func TestActiveAnalysisCodesHaveARaisingSite(t *testing.T) {
+	active := map[string]bool{}
+	for _, d := range diagnostic.AllCodes() {
+		if d.Code == wire014 {
+			// WIRE-014 is the analysis track's own reservation, outside the
+			// mapping table's PRES-* shape, so the pattern above cannot see it.
+			if d.Status == diagnostic.StatusActive {
+				active[d.Code] = true
+			}
+			continue
+		}
+		if analysisCodePattern.MatchString(d.Code) && d.Status == diagnostic.StatusActive {
+			active[d.Code] = true
+		}
+	}
+	if len(active) == 0 {
+		// A vacuous pass here would mean the registry or the pattern changed,
+		// not that the tree is clean: this file's whole purpose is to assert
+		// something about the Active codes, and there is nothing to assert if
+		// the set is empty.
+		t.Fatal("no Active analysis codes found; the registry or the analysis-code pattern changed " +
+			"and this test would otherwise pass vacuously")
+	}
+
+	found := scanCodeLiterals(t, repoRoot(t))
+	for code := range active {
+		sites, ok := found[code]
+		if !ok {
+			t.Errorf("%s is Active but no Go string literal anywhere in the tree names it — "+
+				"flip it to Reserved or add the raising call site", code)
+			continue
+		}
+		raised := false
+		for _, site := range sites {
+			// Sites are "path:line" (see scanCodeLiterals).
+			file, _, _ := strings.Cut(site, ":")
+			if file == "internal/diagnostic/codes.go" {
+				continue
+			}
+			if file == "internal/diagnostic/analysis_codes_test.go" {
+				continue
+			}
+			raised = true
+			break
+		}
+		if !raised {
+			t.Errorf("%s is Active but its only mentions are the registry row and this test's "+
+				"expectation list — no raising site exists. Flip it to Reserved or add the raiser", code)
 		}
 	}
 }

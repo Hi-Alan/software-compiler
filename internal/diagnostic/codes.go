@@ -259,9 +259,10 @@ var codeTable = []CodeDef{
 	// Status follows the registry's own definition (codes.go header):
 	// StatusActive = the code is raised somewhere; StatusReserved = the number
 	// is allocated and its meaning is fixed, but nothing raises it yet. So a
-	// code is Active exactly when a raising call site exists, and
-	// TestActiveAnalysisCodesHaveARaisingSite enforces the Reserved half by
-	// scanning the tree. That test is what keeps this block honest: flipping a
+	// code is Active exactly when a raising call site exists, and the pair
+	// TestReservedAnalysisCodesHaveNoRaisingSite /
+	// TestActiveAnalysisCodesHaveARaisingSite enforces both directions by
+	// scanning the tree. Those tests are what keep this block honest: flipping a
 	// Reserved code to Active with no raiser, or leaving a raised code
 	// Reserved, is the Status-vs-consumer drift the S4-B report recorded for
 	// PAT-RPT-028.
