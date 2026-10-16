@@ -177,3 +177,20 @@
 ## 9. 交付回执（≤20 行）
 
 一句话结论 / 五个交付物各自状态 / 全量测试与 conformance 的**数字** / 语料连带三处是否齐 / stage-0 是否触发 / 未完成项与理由 / 改动文件清单。
+
+---
+
+## 10. R67 收口登记（lead 复核后追加，⛔ 不含新决策）
+
+**实现批**：`c914bea`（55 文件，+2728/−222）。**lead 独立复核通过**：`regress.sh build` rc=0 · 全量 `go test -count=1 ./...` = **20 包 ok / 0 FAIL** · `scc conformance --level all --extension analytics.x6` = **`checks: 135`，T0 135 passed / 0 skipped**（= 50 core + 48 negative_patch + 37 artifact）· 受控对照（把值闸门填装 `1 = 1` 改成 `1 = 0`）⇒ **3 条测试红**（含主闸门），已还原。
+
+**已登记缺口（实现批写入代码注释）**
+- (a) duration 派生表内部 `WHERE` 不加孔（本单 §1 ⛔2）。
+- (b) `analytics.projection.json` 的 duration `to_column` / `from_date_column` 未列入（`DurationIR` 只有物理列、无 logical field 名；列出等于造名）。
+
+**🔴 本单未登记、由 lead 补记的已知后果（待 owner 裁处置方式）**
+> 「拒绝一切可解析 via 链」使 `Jumps` 降级路径**在已产物中不可达**：
+> `compile.go:604` 的 `out.Jumps = viaJumps(...)`（守卫 `len(d.Via) > 0`）→ `sqlgen.go:984` 的 `LEFT JOIN … ON j.On` 循环。
+> 因 `validateVia`（`validate.go:150` → `:173` → `:220`）对任何可解析 via 都返回 `PRES-047`，且 `cmd/scc` 在 `result.Failed()` 时**退出且不写盘**，故该循环**不会出现在任何产物里**；语料侧 `input/analysis.yaml` 的 `via:` 计数已为 **0**。
+> ⚠️ 这是「暂时拒绝」（owner 语）的**预期后果**，不是本批缺陷 —— 但按本仓「记录而非删除」纪律须登记。**owner 三选一**：① 保留（未来切片重新启用，现状=短期死路径）；② 在 `sqlgen.go:984` 与 `compile.go:604` 加注释显式标注「当前不可达，S7b 后续切片恢复」；③ 删除降级路径与其测试（⛔ 与「暂时拒绝」矛盾，不推荐）。
+> ⛔ 本单不代裁；在 owner 裁定前**不改代码**。
