@@ -8,6 +8,6 @@ INNER JOIN (
   FROM visits
   GROUP BY customer_id
 ) AS dur0 ON dur0.customer_id = deals.customer_id
-WHERE deals.closed_on >= :from AND deals.closed_on < :to
+WHERE deals.closed_on >= :from AND deals.closed_on < :to AND :scc_auth_0
 GROUP BY deals.stage
 ORDER BY stage ASC;

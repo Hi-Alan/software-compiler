@@ -1,0 +1,252 @@
+{
+  "app": "analytics_x6",
+  "schema_version": 1,
+  "queries": [
+    {
+      "query_id": "customer_stats",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "deals_year_ago",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Deal",
+          "alias": "deals",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "deals_year_ago_prev",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Deal",
+          "alias": "deals",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "duration_by_stage",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Deal",
+          "alias": "deals",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "duration_decision_days",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Deal",
+          "alias": "deals",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "median_decision_days",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Deal",
+          "alias": "deals",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "per_avg_amount",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "scoped_total",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_by_month",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_by_priority",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_by_status",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_linked_prior",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "reqvisit",
+          "required": true
+        },
+        {
+          "token": ":scc_auth_1",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_vs_prev",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_vs_prev_prev",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_year_ago",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    },
+    {
+      "query_id": "visits_year_ago_prev",
+      "dialects": [
+        "sqlite",
+        "mysql"
+      ],
+      "slots": [
+        {
+          "token": ":scc_auth_0",
+          "entity": "Visit",
+          "alias": "visits",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

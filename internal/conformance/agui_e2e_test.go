@@ -592,12 +592,16 @@ func TestAguiE2ECompiledContractCarriesConsumerShape(t *testing.T) {
 	// the corpus itself: R43 grew it 8 -> 9, R44-3 grew it 9 -> 11, and
 	// r45-tf7-compare added three `compare` queries (visits_vs_prev,
 	// visits_year_ago, deals_year_ago) whose three compiler-derived twins
-	// (*_prev) bring it 11 -> 17. This is an EQUIVALENT-VALUE update to a
-	// cardinality that legitimately tracks the corpus, NOT a relaxation: the
-	// per-query assertions below (from/to bound, role ∈ {dim,measure}) are
-	// unchanged and still run over all 17.
-	if len(doc.Queries) != 17 {
-		t.Fatalf("corpus compiled %d queries, want 17", len(doc.Queries))
+	// (*_prev) brought it 11 -> 17. S7b shrank it 17 -> 16: the base sample's
+	// one via-dimension query (visits_by_customer_level) is now REFUSED at
+	// compile time (PRES-047 — a via hop's row visibility can only live on a
+	// join's ON, which this slice does not lower), so it moved to
+	// manifest.yaml as a negative case and left the base. This is an
+	// EQUIVALENT-VALUE update to a cardinality that legitimately tracks the
+	// corpus, NOT a relaxation: the per-query assertions below (from/to bound,
+	// role ∈ {dim,measure}) are unchanged and still run over all 16.
+	if len(doc.Queries) != 16 {
+		t.Fatalf("corpus compiled %d queries, want 16", len(doc.Queries))
 	}
 	for _, q := range doc.Queries {
 		var from *int

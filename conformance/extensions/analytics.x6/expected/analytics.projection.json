@@ -1,0 +1,328 @@
+{
+  "app": "analytics_x6",
+  "subject": "finance",
+  "schema_version": 1,
+  "tables": [
+    {
+      "entity": "Deal",
+      "table": "deals",
+      "columns": [
+        {
+          "field": "closed_on",
+          "column": "closed_on"
+        },
+        {
+          "field": "stage",
+          "column": "stage"
+        }
+      ]
+    },
+    {
+      "entity": "Visit",
+      "table": "visits",
+      "columns": [
+        {
+          "field": "amount",
+          "column": "amount"
+        },
+        {
+          "field": "created_at",
+          "column": "created_at"
+        },
+        {
+          "field": "customer",
+          "column": "customer_id"
+        },
+        {
+          "field": "is_priority",
+          "column": "is_priority"
+        },
+        {
+          "field": "status",
+          "column": "status"
+        },
+        {
+          "field": "visited_on",
+          "column": "visited_on"
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "query_id": "customer_stats",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "deals_year_ago",
+      "tables": [
+        "deals"
+      ]
+    },
+    {
+      "query_id": "deals_year_ago_prev",
+      "tables": [
+        "deals"
+      ]
+    },
+    {
+      "query_id": "duration_by_stage",
+      "tables": [
+        "deals"
+      ]
+    },
+    {
+      "query_id": "duration_decision_days",
+      "tables": [
+        "deals"
+      ]
+    },
+    {
+      "query_id": "median_decision_days",
+      "tables": [
+        "deals"
+      ]
+    },
+    {
+      "query_id": "per_avg_amount",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "scoped_total",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_by_month",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_by_priority",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_by_status",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_linked_prior",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_vs_prev",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_vs_prev_prev",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_year_ago",
+      "tables": [
+        "visits"
+      ]
+    },
+    {
+      "query_id": "visits_year_ago_prev",
+      "tables": [
+        "visits"
+      ]
+    }
+  ],
+  "field_authorization": [
+    {
+      "entity": "Customer",
+      "field": "name",
+      "type": "string",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Customer",
+      "field": "level",
+      "type": "enum",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Customer",
+      "field": "source",
+      "type": "enum",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "customer",
+      "type": "reference",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "status",
+      "type": "enum",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "kind",
+      "type": "enum",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "visited_on",
+      "type": "date",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "amount",
+      "type": "integer",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Visit",
+      "field": "is_priority",
+      "type": "boolean",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "customer",
+      "type": "reference",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "closed_on",
+      "type": "date",
+      "basis": "unrestricted"
+    },
+    {
+      "entity": "Deal",
+      "field": "stage",
+      "type": "enum",
+      "basis": "unrestricted"
+    }
+  ],
+  "dialect_vocabulary": {
+    "mysql": {
+      "aggregates": {
+        "avg": {
+          "expr": "COALESCE(AVG({column}), 0)"
+        },
+        "count": {
+          "expr": "COUNT(*)"
+        },
+        "count_distinct": {
+          "expr": "COUNT(DISTINCT {column})"
+        },
+        "max": {
+          "expr": "COALESCE(MAX({column}), 0)"
+        },
+        "median": {
+          "query": "SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
+        },
+        "min": {
+          "expr": "COALESCE(MIN({column}), 0)"
+        },
+        "sum": {
+          "expr": "COALESCE(SUM({column}), 0)"
+        }
+      },
+      "key_cast": "COALESCE(CAST({expr} AS CHAR), '')",
+      "buckets": {
+        "day": "DATE_FORMAT({col}, '%Y-%m-%d')",
+        "month": "DATE_FORMAT({col}, '%Y-%m')",
+        "quarter": "CONCAT(DATE_FORMAT({col}, '%Y'), '-Q', QUARTER({col}))",
+        "week": "DATE_FORMAT({col}, '%Y-%u')",
+        "year": "DATE_FORMAT({col}, '%Y')"
+      },
+      "link": {
+        "within_days_before_close": "DATE({inner}) \u003c= DATE({outer}) AND DATE({outer}) \u003c DATE_ADD(DATE({inner}), INTERVAL {days} DAY)"
+      },
+      "date_diff_days": "DATEDIFF({end}, {start})"
+    },
+    "sqlite": {
+      "aggregates": {
+        "avg": {
+          "expr": "COALESCE(AVG({column}), 0)"
+        },
+        "count": {
+          "expr": "COUNT(*)"
+        },
+        "count_distinct": {
+          "expr": "COUNT(DISTINCT {column})"
+        },
+        "max": {
+          "expr": "COALESCE(MAX({column}), 0)"
+        },
+        "median": {
+          "query": "SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
+        },
+        "min": {
+          "expr": "COALESCE(MIN({column}), 0)"
+        },
+        "sum": {
+          "expr": "COALESCE(SUM({column}), 0)"
+        }
+      },
+      "key_cast": "COALESCE(CAST({expr} AS TEXT), '')",
+      "buckets": {
+        "day": "strftime('%Y-%m-%d', {col})",
+        "month": "strftime('%Y-%m', {col})",
+        "quarter": "CAST(strftime('%Y', {col}) AS TEXT) || '-Q' || CAST((CAST(strftime('%m', {col}) AS INTEGER) + 2) / 3 AS INTEGER)",
+        "week": "strftime('%Y-%W', {col})",
+        "year": "strftime('%Y', {col})"
+      },
+      "link": {
+        "within_days_before_close": "date({inner}) \u003c= date({outer}) AND date({outer}) \u003c date({inner}, '+{days} days')"
+      },
+      "date_diff_days": "CAST((julianday({end}) - julianday({start})) AS INTEGER)"
+    }
+  },
+  "closed_sets": {
+    "aggregates": [
+      "avg",
+      "count",
+      "count_distinct",
+      "max",
+      "median",
+      "min",
+      "sum"
+    ],
+    "buckets": [
+      "day",
+      "month",
+      "quarter",
+      "week",
+      "year"
+    ],
+    "periods": [
+      "all",
+      "day",
+      "month",
+      "week",
+      "year"
+    ],
+    "anchors": [
+      "created_at",
+      "updated_at"
+    ]
+  }
+}

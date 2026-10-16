@@ -7,11 +7,25 @@ It builds a throwaway sqlite DB from the schema/seed below, binds each query's
 params (each window param resolves its OWN `bound` against BASE; value params
 taken from the manifest's `value`), executes sql/<id>.sqlite.sql, and records
 every returned row keyed by query id.
+
+S7b: every statement now carries one predicate HOLE per scanned relation, a
+named-parameter token `:scc_auth_<n>` the HOST fills with a row-visibility
+predicate (internal/analytics/sqlgen.go's authSlot). Python's sqlite3 raises
+ProgrammingError on an unbound named parameter, so this generator replaces each
+token with `1 = 1` — the semantically faithful no-op ("no visibility
+restriction", the compiler's own documented fallback and the pre-S7b
+behaviour). The same substitution lives in the value gate
+(internal/conformance/value_gate_test.go); keep the two in lockstep.
 """
 import datetime
 import json
+import re
 import sqlite3
 import sys
+
+# S7b predicate-hole marker (see module docstring). Same shape the value gate
+# matches.
+SLOT_TOKEN = re.compile(r":scc_auth_[0-9]+")
 
 SCHEMA = """
 CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, level TEXT, source TEXT);
@@ -183,6 +197,9 @@ def main():
         sql_path = f"{sql_dir}/{qid}.sqlite.sql"
         with open(sql_path) as f:
             sql = f.read()
+        # Fill the S7b predicate holes with the no-op predicate (see module
+        # docstring) before executing; the token itself is not a bindable value.
+        sql = SLOT_TOKEN.sub("1 = 1", sql)
         binds = bindings(q.get("params"))
         cur = conn.execute(sql, binds)
         names = [d[0] for d in cur.description]

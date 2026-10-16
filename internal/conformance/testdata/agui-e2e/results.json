@@ -41,16 +41,6 @@
       "total": 790
     }
   ],
-  "visits_by_customer_level": [
-    {
-      "level": "normal",
-      "visit_count": 2
-    },
-    {
-      "level": "vip",
-      "visit_count": 3
-    }
-  ],
   "visits_by_month": [
     {
       "visit_count": 1,

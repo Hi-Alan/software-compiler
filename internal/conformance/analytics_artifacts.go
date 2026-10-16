@@ -80,7 +80,7 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 		return confError(idPrefix, err)
 	}
 
-	res, catalog, err := compileAnalyticsArtifacts(inputDir)
+	res, catalog, snap, err := compileAnalyticsArtifactsWithSnapshot(inputDir)
 	if err != nil {
 		return confError(idPrefix, err)
 	}
@@ -93,7 +93,7 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 			summarizeAnalyticsDiagnostics(res.Diagnostics)))
 	}
 
-	files, man, err := analytics.GenerateSQL(res, tg)
+	files, man, slots, err := analytics.GenerateArtifacts(res, tg)
 	if err != nil {
 		return confError(idPrefix, err)
 	}
@@ -121,6 +121,34 @@ func RunAnalyticsArtifactCases(manifestPath, templatesDir, idPrefix string, reco
 		return confError(idPrefix, err)
 	}
 	produced["catalog.json"] = string(catalogBody)
+
+	// analytics.slots.json and analytics.projection.json are the HOST-facing
+	// artifacts (S7b), and they are in this set for exactly the reason
+	// catalog.json is: they tell a runtime which physical table, which physical
+	// column and which predicate hole a statement's rows depend on. A lowering
+	// that moved a token, dropped a table from a query's scan set, or let a
+	// dialect spelling drift would otherwise be a silent change in what the
+	// host guards — invisible here because the STATEMENT's bytes are unchanged.
+	//
+	// They are produced from the same compile as everything else (the slots
+	// from the same call that rendered the statements, the projection from the
+	// same catalog), so a golden on them cannot describe a compile that never
+	// happened.
+	slotsBody, err := marshalAnalyticsSlots(slots)
+	if err != nil {
+		return confError(idPrefix, err)
+	}
+	produced["analytics.slots.json"] = string(slotsBody)
+
+	projection, err := analytics.BuildProjection(snap, catalog, res, tg)
+	if err != nil {
+		return confError(idPrefix, err)
+	}
+	projectionBody, err := marshalAnalyticsProjection(projection)
+	if err != nil {
+		return confError(idPrefix, err)
+	}
+	produced["analytics.projection.json"] = string(projectionBody)
 
 	// The per-app skill is in the artifact set for the same reason catalog.json
 	// is: it is handed to an agent, so a build that quoted a drifted vocabulary
@@ -229,9 +257,19 @@ func artifactTarget(templatesDir string) (*render2.Target, error) {
 // negative runner build it: `compile.Check` leaves it nil, and every visibility
 // tier would read as unrestricted.
 func compileAnalyticsArtifacts(inputDir string) (*analytics.CompileResult, *analytics.Catalog, error) {
+	res, cat, _, err := compileAnalyticsArtifactsWithSnapshot(inputDir)
+	return res, cat, err
+}
+
+// compileAnalyticsArtifactsWithSnapshot is compileAnalyticsArtifacts plus the
+// snapshot itself, which the host-facing projection needs: resolving a
+// logical field to its physical column is the snapshot's single convention
+// (EntityView.columnFor), and re-deriving it here would be a second spelling
+// of the same rule.
+func compileAnalyticsArtifactsWithSnapshot(inputDir string) (*analytics.CompileResult, *analytics.Catalog, *analytics.Snapshot, error) {
 	checked, err := compile.Check(inputDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("compile front half: %w", err)
+		return nil, nil, nil, fmt.Errorf("compile front half: %w", err)
 	}
 	tables := bir.ValidateUnitTables(checked.Business, func(string, diagnostic.Severity, string, string) {})
 	checked.Capability.InputContract = pass.BuildInputContract(checked.Business, tables)
@@ -239,16 +277,16 @@ func compileAnalyticsArtifacts(inputDir string) (*analytics.CompileResult, *anal
 	specPath := filepath.Join(inputDir, analytics.DefaultFilename)
 	doc, diags, loadErr := analytics.Load(specPath)
 	if loadErr != nil {
-		return nil, nil, fmt.Errorf("read analysis spec: %w", loadErr)
+		return nil, nil, nil, fmt.Errorf("read analysis spec: %w", loadErr)
 	}
 	if len(diags) > 0 {
-		return nil, nil, fmt.Errorf("analysis spec did not decode: %s",
+		return nil, nil, nil, fmt.Errorf("analysis spec did not decode: %s",
 			summarizeAnalyticsDiagnostics(diags))
 	}
 
 	snap := analytics.NewSnapshotFromCompile(checked.Business, checked.Capability)
 	res := analytics.Compile(doc, snap, analyticsSubject)
-	return res, analytics.BuildCatalog(snap, checked.Capability, analyticsSubject), nil
+	return res, analytics.BuildCatalog(snap, checked.Capability, analyticsSubject), snap, nil
 }
 
 func summarizeAnalyticsDiagnostics(diags []diagnostic.Diagnostic) string {
@@ -288,6 +326,31 @@ func marshalAnalyticsCatalog(cat *analytics.Catalog) ([]byte, error) {
 	body, err := json.MarshalIndent(cat, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode analytics catalog: %w", err)
+	}
+	return append(body, '\n'), nil
+}
+
+// marshalAnalyticsSlots renders the slot list exactly as the CLI writes it.
+func marshalAnalyticsSlots(slots *analytics.SlotsManifest) ([]byte, error) {
+	if slots == nil {
+		return nil, fmt.Errorf("no slot list to encode")
+	}
+	body, err := json.MarshalIndent(slots, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode analytics slot list: %w", err)
+	}
+	return append(body, '\n'), nil
+}
+
+// marshalAnalyticsProjection renders the host-only projection exactly as the
+// CLI writes it.
+func marshalAnalyticsProjection(p *analytics.Projection) ([]byte, error) {
+	if p == nil {
+		return nil, fmt.Errorf("no projection to encode")
+	}
+	body, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode analytics projection: %w", err)
 	}
 	return append(body, '\n'), nil
 }

@@ -3,5 +3,5 @@ SELECT
        COALESCE(CAST(CASE WHEN visits.is_priority THEN :k_true ELSE :k_false END AS TEXT), '') AS is_priority,
        COUNT(*) AS visit_count
 FROM visits
-WHERE visits.created_at >= :from AND visits.created_at < :to
+WHERE visits.created_at >= :from AND visits.created_at < :to AND :scc_auth_0
 GROUP BY CASE WHEN visits.is_priority THEN :k_true ELSE :k_false END;

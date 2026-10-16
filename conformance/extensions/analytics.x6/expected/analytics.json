@@ -138,65 +138,6 @@
       "limit": 10
     },
     {
-      "id": "visits_by_customer_level",
-      "label": "按客户等级",
-      "file": "sql/visits_by_customer_level.sql",
-      "entity": "Visit",
-      "table": "visits",
-      "subject": "finance",
-      "files": {
-        "mysql": "sql/visits_by_customer_level.mysql.sql",
-        "sqlite": "sql/visits_by_customer_level.sqlite.sql"
-      },
-      "date_column": "created_at",
-      "columns": [
-        {
-          "name": "level",
-          "role": "dim",
-          "label": "level",
-          "keys": [
-            "normal",
-            "vip"
-          ]
-        },
-        {
-          "name": "visit_count",
-          "role": "measure",
-          "label": "visit_count",
-          "agg": "count"
-        }
-      ],
-      "params": [
-        {
-          "name": "from",
-          "kind": "date",
-          "layout": "2006-01-02",
-          "bound": {
-            "anchor": "month"
-          }
-        },
-        {
-          "name": "to",
-          "kind": "date",
-          "layout": "2006-01-02",
-          "bound": {
-            "anchor": "month",
-            "months": 1
-          }
-        }
-      ],
-      "rows": [
-        {
-          "key": "normal",
-          "label": "normal"
-        },
-        {
-          "key": "vip",
-          "label": "vip"
-        }
-      ]
-    },
-    {
       "id": "visits_by_priority",
       "label": "按重点拜访",
       "file": "sql/visits_by_priority.sql",

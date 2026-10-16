@@ -10,10 +10,22 @@ app: analytics_x6
 # authoritative consumer exemplar, sc-mini's `visits_by_month`
 # (examples/agent-analytics/analysis.yaml:94-103) — same id, label, entity,
 # date_field, rolling 180-day window, month bucket, count measure and key_asc
-# order. The other five of the six pre-link queries declare no date_field and
+# order. The other four of the five pre-link queries declare no date_field and
 # still anchor on the system-injected created_at implicitly. visits_linked_prior
-# (S7a-2b) is the seventh query and the positive row-relative link case; see its
+# (S7a-2b) is the sixth query and the positive row-relative link case; see its
 # own comment below.
+#
+# THE BASE DECLARES NO VIA DIMENSION ANY MORE (S7b). The former
+# visits_by_customer_level query — Visit → customer → level, one reference hop —
+# was the corpus's positive via case. A via hop scans the landing entity's own
+# table through a LEFT JOIN, whose row visibility can only be expressed on the
+# join's ON condition; this compiler places predicate slots on a relation's
+# WHERE only, so it refuses such a query at compile time (PRES-047, see
+# internal/analytics/validate.go) rather than lowering it with an unguarded
+# join. That refusal is what the base sample must not contain, so the query
+# moved to manifest.yaml as the PRES-047 negative case — the declaration
+# survives, its expectation inverted. Every negative case that used to patch
+# /queries/2/dimensions/0/via now builds the same via chain on the first query.
 
 queries:
   - id: visits_by_status
@@ -39,17 +51,6 @@ queries:
         filter: [{ field: status, op: one_of, values: [done] }]
     order: value_desc
     limit: 10
-
-  # A via dimension: Visit → customer (one reference hop) → level (a grouping
-  # key on the landed entity). One hop, inside the depth cap.
-  - id: visits_by_customer_level
-    label: 按客户等级
-    entity: Visit
-    window: { period: month }
-    dimensions:
-      - { via: [customer], field: level }
-    measures:
-      - { name: visit_count, agg: count }
 
   # Grouping on a boolean: the other own-entity grouping mode.
   - id: visits_by_priority

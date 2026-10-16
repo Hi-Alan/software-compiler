@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
@@ -309,15 +310,31 @@ func safeQueryID(id string) bool {
 // silently answers a different question than the spec asked — fewer columns,
 // no error. Refusing here means the only way to get SQL out of this function
 // is a compile whose every field was authorized.
+//
+// It is the artifacts-only view of GenerateArtifacts, kept so a caller that
+// wants nothing but the statements does not have to name a value it ignores.
 func GenerateSQL(res *CompileResult, vocab SQLVocabulary) ([]SQLFile, *SQLManifest, error) {
+	files, man, _, err := GenerateArtifacts(res, vocab)
+	return files, man, err
+}
+
+// GenerateArtifacts renders the statements, the manifest and the slot list in
+// one pass over the same builder.
+//
+// They come out of ONE function on purpose. The slot list names tokens that
+// exist only inside the statement text, so a second pass over the IR — however
+// careful — could name a token the text does not carry, and the host has no
+// way to detect that: it would substitute into a position that is not there.
+// Producing all three from one build makes that class of drift unrepresentable.
+func GenerateArtifacts(res *CompileResult, vocab SQLVocabulary) ([]SQLFile, *SQLManifest, *SlotsManifest, error) {
 	if res == nil || res.IR == nil {
-		return nil, nil, fmt.Errorf("generate sql: no compiled analysis IR")
+		return nil, nil, nil, fmt.Errorf("generate sql: no compiled analysis IR")
 	}
 	if vocab == nil {
-		return nil, nil, fmt.Errorf("generate sql: no storage vocabulary supplied")
+		return nil, nil, nil, fmt.Errorf("generate sql: no storage vocabulary supplied")
 	}
 	if res.Failed() {
-		return nil, nil, fmt.Errorf("generate sql: compile failed with %d diagnostic(s) and %d refused field(s); "+
+		return nil, nil, nil, fmt.Errorf("generate sql: compile failed with %d diagnostic(s) and %d refused field(s); "+
 			"no statement may be emitted from a failed compile", len(res.Diagnostics), len(res.Rejected))
 	}
 
@@ -328,23 +345,40 @@ func GenerateSQL(res *CompileResult, vocab SQLVocabulary) ([]SQLFile, *SQLManife
 		Dialects: append([]string(nil), Dialects...),
 		Rejected: res.Rejected,
 	}
+	slots := &SlotsManifest{
+		App:           res.IR.App,
+		SchemaVersion: ArtifactSchemaVersion,
+		Queries:       []QuerySlots{},
+	}
 	var files []SQLFile
 	for i := range res.IR.Queries {
 		q := &res.IR.Queries[i]
-		entry, qfiles, err := generateQuery(q, vocab)
+		entry, qfiles, qslots, err := generateQuery(q, vocab)
 		if err != nil {
-			return nil, nil, fmt.Errorf("query %s: %w", q.ID, err)
+			return nil, nil, nil, fmt.Errorf("query %s: %w", q.ID, err)
 		}
 		man.Queries = append(man.Queries, entry)
 		files = append(files, qfiles...)
+		slots.Queries = append(slots.Queries, QuerySlots{
+			QueryID:  q.ID,
+			Dialects: append([]string(nil), Dialects...),
+			Slots:    qslots,
+		})
 	}
-	return files, man, nil
+	// Sorted by query id so two compiles of one spec emit byte-identical
+	// files. The IR's own order is main-then-twin and would move the moment a
+	// query is inserted; the manifest keeps that order because a consumer
+	// reads it as a sequence, while this file is a lookup keyed by query id.
+	sort.Slice(slots.Queries, func(i, j int) bool {
+		return slots.Queries[i].QueryID < slots.Queries[j].QueryID
+	})
+	return files, man, slots, nil
 }
 
 // generateQuery renders one query in every dialect.
-func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error) {
+func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, []Slot, error) {
 	if !safeQueryID(q.ID) {
-		return SQLQuery{}, nil, fmt.Errorf(
+		return SQLQuery{}, nil, nil, fmt.Errorf(
 			"query id %q cannot become an artifact file name; an id carrying a path separator "+
 				"would write outside the output root", q.ID)
 	}
@@ -372,10 +406,12 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 	}
 
 	var out []SQLFile
+	var entrySlots []Slot
+	haveSlots := false
 	for _, dialect := range Dialects {
 		b := &sqlBuilder{dialect: dialect, vocab: vocab}
 		if err := b.build(q); err != nil {
-			return SQLQuery{}, nil, err
+			return SQLQuery{}, nil, nil, err
 		}
 		name := SQLFileName(q.ID, dialect)
 		out = append(out, SQLFile{
@@ -391,6 +427,21 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 		if len(entry.Params) == 0 {
 			entry.Params = b.params
 		}
+		// The predicate holes travel the same way and for the same reason. A
+		// hole is a named token inside the statement text, so two dialects
+		// that disagreed about it would emit two statements whose holes a host
+		// could not resolve from one slot list — the mismatch is refused
+		// rather than recorded, because a slot manifest that describes only
+		// the first dialect is worse than none.
+		if !haveSlots {
+			entrySlots, haveSlots = b.slots, true
+			continue
+		}
+		if !slotsEqual(entrySlots, b.slots) {
+			return SQLQuery{}, nil, nil, fmt.Errorf(
+				"query %s: the %s and %s statements carry different predicate holes; "+
+					"a slot list that describes one dialect cannot be handed to the host", q.ID, Dialects[0], dialect)
+		}
 	}
 	if entry.Params == nil {
 		entry.Params = []SQLParam{}
@@ -398,7 +449,21 @@ func generateQuery(q *QueryIR, vocab SQLVocabulary) (SQLQuery, []SQLFile, error)
 	entry.Columns = columnsOf(q)
 	entry.Order = orderEntriesOf(q)
 	entry.Rows = rowsOf(q)
-	return entry, out, nil
+	return entry, out, entrySlots, nil
+}
+
+// slotsEqual reports whether two dialects of one query left the SAME holes, in
+// the same order, for the same entities.
+func slotsEqual(a, b []Slot) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // columnsOf describes the result column set, its labels, buckets and zero-fill
@@ -498,6 +563,44 @@ type sqlBuilder struct {
 	body string
 	// groups accumulates the GROUP BY expressions in declaration order.
 	groups []string
+	// slots accumulates the predicate holes this statement carries, in the
+	// order the text mentions them (see authSlot). They are recorded here
+	// rather than derived afterwards because the hole IS the token: a slot
+	// list computed from anything but the statement it belongs to could name
+	// a token the text does not carry, which is the one failure the host has
+	// no way to detect.
+	slots []Slot
+	// authSeq numbers the holes within this statement, from 0. It is reset by
+	// construction — one builder renders one statement — and it is what makes
+	// the tokens dialect-independent: both dialects walk the same predicate
+	// construction order, so both see :scc_auth_0 first.
+	authSeq int
+}
+
+// authSlot records one predicate hole and returns the token that stands for
+// it in the statement text.
+//
+// The token is a NAMED PARAMETER (`:scc_auth_<n>`), the same lexical class as
+// the window's `:from` / `:to`. That is deliberate: it is a placeholder an
+// executor already knows how to find, and it is NOT a bound value — it never
+// enters the manifest's params list, because what the host substitutes at the
+// hole is a SQL FRAGMENT (a predicate), not a value to bind.
+//
+// entity is the scanned entity the hole belongs to and alias the relation the
+// fragment must qualify its columns with: the physical table for the query's
+// own FROM, the require's alias inside an EXISTS. Both travel into the slot
+// manifest so the host never has to parse the statement to learn whose rows
+// the hole gates.
+func (b *sqlBuilder) authSlot(entity, alias string) string {
+	token := fmt.Sprintf(":%s%d", authSlotPrefix, b.authSeq)
+	b.authSeq++
+	b.slots = append(b.slots, Slot{
+		Token:    token,
+		Entity:   entity,
+		Alias:    alias,
+		Required: true,
+	})
+	return token
 }
 
 // param records one bound parameter and returns its placeholder.
@@ -1015,7 +1118,38 @@ func (b *sqlBuilder) filterGuard(m MeasureIR) (string, error) {
 }
 
 // predicates composes the statement's WHERE: the window edges, then the
-// correlated EXISTS clauses.
+// correlated EXISTS clauses, then this statement's own predicate holes.
+//
+// # The two holes
+//
+// Every relation the statement SCANS gets exactly one marker — a bare
+// `:scc_auth_<n>` token (see authSlot) standing where the host's row-level
+// predicate for that relation will be substituted. There are two such
+// relations in this lowering:
+//
+//   - the statement's own FROM table (the query entity), whose token is
+//     appended to this function's result and therefore lands in the OUTER
+//     WHERE — which, for the whole-query forms, is the template's INNER
+//     subquery `WHERE ({where})`, the one place the aggregate's row set is
+//     decided;
+//   - each correlated EXISTS's inner relation, whose token is appended to that
+//     EXISTS's own predicate list and therefore lands INSIDE the subquery's
+//     WHERE, beside the correlation condition.
+//
+// Appending the FROM table's token to the predicate LIST — rather than
+// splicing it into the finished text — is what keeps it inside the template:
+// `{where}` is substituted with the joined list, so a marker that never
+// belonged to the list could not reach the inner subquery at all.
+//
+// # What is NOT a hole, deliberately
+//
+// A `JOIN … ON` condition has no predicate table in this IR (JoinIR.On is a
+// static string resolved at compile time), so a via hop cannot take a marker.
+// Such a query is refused at compile time rather than lowered with an
+// unguarded join (see the PRES-047 refusal in validate.go). The duration
+// measure's grouped MIN(date) subquery is likewise left unmarked: it is a
+// compiler-derived relation, not one the host's row visibility is expressed
+// over. Both gaps are registered rather than silent.
 //
 // Window first, then requires, so the WHERE clause's order is fixed by the
 // query's shape rather than by map iteration — two compiles of one spec must
@@ -1050,9 +1184,18 @@ func (b *sqlBuilder) predicates(q *QueryIR) ([]string, error) {
 			inner = append(inner, lp)
 		}
 		inner = append(inner, r.On)
+		// The EXISTS reads its own physical table, so it carries its own
+		// hole — appended last, which is where the correlation condition
+		// already sits. The token is numbered here, so this hole precedes the
+		// FROM table's in both the numbering and the text.
+		inner = append(inner, b.authSlot(r.Entity, r.Alias))
 		out = append(out, kw+" (SELECT 1 FROM "+r.Table+" AS "+r.Alias+
 			" WHERE "+strings.Join(inner, " AND ")+")")
 	}
+	// The statement's own scanned relation. It is appended AFTER the requires
+	// so its token numbers after theirs, matching where it appears in the
+	// text: the EXISTS clauses are earlier terms of the same WHERE.
+	out = append(out, b.authSlot(q.Entity, q.Table))
 	return out, nil
 }
 

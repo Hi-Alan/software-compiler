@@ -97,11 +97,11 @@ tests:
     patches:
       - file: analysis.yaml
         op: replace
-        path: /queries/4/measures/0/agg
+        path: /queries/3/measures/0/agg
         value: count_distinct
       - file: analysis.yaml
         op: replace
-        path: /queries/4/measures/0/field
+        path: /queries/3/measures/0/field
         value: amount
     expect_codes: [PRES-036]
 
@@ -113,7 +113,7 @@ tests:
     patches:
       - file: analysis.yaml
         op: replace
-        path: /queries/4/measures/1/field
+        path: /queries/3/measures/1/field
         value: status
     expect_codes: [PRES-036]
 
@@ -193,6 +193,20 @@ tests:
         value: sliding
     expect_codes: [PRES-038]
 
+  # ---------------------------------------------------------------------------
+  # The via-chain cases (S7a-1, re-homed in S7b).
+  #
+  # Their base was the corpus's own via query, /queries/2 in the pre-S7b sample.
+  # The base no longer declares one — a via hop that resolves is now REFUSED
+  # (PRES-047, see an.047_join_hop_has_no_on_slot at the end of this file), so a
+  # clean base cannot carry a via chain at all. Each case below therefore BUILDS
+  # the chain on /queries/0 (visits_by_status, whose dimension is a plain enum)
+  # with an `add` on the dimension's `via`, which is exactly the declaration the
+  # old path replaced. The diagnosis each one asserts is unchanged: these cases
+  # are about a chain that cannot LOWER, and validateVia still reports that
+  # before the S7b refusal (one declaration, one diagnosis).
+  # ---------------------------------------------------------------------------
+
   - id: an.042_via_hop_not_a_reference
     type: negative_patch
     status: pass
@@ -200,8 +214,8 @@ tests:
     base: input
     patches:
       - file: analysis.yaml
-        op: replace
-        path: /queries/2/dimensions/0/via
+        op: add
+        path: /queries/0/dimensions/0/via
         value: [status]
     expect_codes: [PRES-042]
 
@@ -212,8 +226,8 @@ tests:
     base: input
     patches:
       - file: analysis.yaml
-        op: replace
-        path: /queries/2/dimensions/0/via
+        op: add
+        path: /queries/0/dimensions/0/via
         value: [no_such_hop]
     expect_codes: [PRES-042]
 
@@ -224,8 +238,12 @@ tests:
     base: input
     patches:
       - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/via
+        value: [customer]
+      - file: analysis.yaml
         op: replace
-        path: /queries/2/dimensions/0/field
+        path: /queries/0/dimensions/0/field
         value: no_such_field
     expect_codes: [PRES-043]
 
@@ -236,8 +254,12 @@ tests:
     base: input
     patches:
       - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/via
+        value: [customer]
+      - file: analysis.yaml
         op: replace
-        path: /queries/2/dimensions/0/field
+        path: /queries/0/dimensions/0/field
         value: amount
     expect_codes: [PRES-043]
 
@@ -249,7 +271,11 @@ tests:
     patches:
       - file: analysis.yaml
         op: add
-        path: /queries/2/dimensions/0/bucket
+        path: /queries/0/dimensions/0/via
+        value: [customer]
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/bucket
         value: month
     expect_codes: [PRES-046]
 
@@ -273,11 +299,11 @@ tests:
     patches:
       - file: analysis.yaml
         op: replace
-        path: /queries/3/window/period
+        path: /queries/2/window/period
         value: day
       - file: analysis.yaml
         op: add
-        path: /queries/3/compare
+        path: /queries/2/compare
         value: { kind: year_ago }
     expect_codes: [PRES-046]
 
@@ -296,12 +322,12 @@ tests:
   - id: an.047_via_chain_too_deep
     type: negative_patch
     status: pass
-    description: a via chain longer than the shared depth cap; a chain that revisits an entity is a cycle and always exceeds it (sc-mini PRES-047).
+    description: a via chain longer than the shared depth cap; a chain that revisits an entity is a cycle and always exceeds it (sc-mini PRES-047). The depth check runs BEFORE resolvability, so this stays the depth arm of PRES-047 and not the S7b join refusal.
     base: input
     patches:
       - file: analysis.yaml
-        op: replace
-        path: /queries/2/dimensions/0/via
+        op: add
+        path: /queries/0/dimensions/0/via
         value: [customer, customer, customer, customer, customer]
     expect_codes: [PRES-047]
 
@@ -325,7 +351,7 @@ tests:
     patches:
       - file: analysis.yaml
         op: replace
-        path: /queries/4
+        path: /queries/3
         value: { id: customer_stats, entity: Visit, window: { period: month }, dimensions: [{ field: status }], measures: [{ name: average, agg: avg, field: amount, per: customer }] }
     expect_codes: [PRES-064]
 
@@ -556,12 +582,12 @@ tests:
   - id: neg.pres-042-bad-via
     type: negative_patch
     status: pass
-    description: a via hop names a field the query entity does not declare (sc-mini PRES-042; mapped to parent PRES-042).
+    description: a via hop names a field the query entity does not declare (sc-mini PRES-042; mapped to parent PRES-042). The hop is built on /queries/0 with `add` since the base declares no via dimension (S7b refuses a resolvable via hop; see neg.pres-047-join-hop-has-no-on-slot).
     base: input
     patches:
       - file: analysis.yaml
-        op: replace
-        path: /queries/2/dimensions/0/via
+        op: add
+        path: /queries/0/dimensions/0/via
         value: [bogus]
     expect_codes: [PRES-042]
 
@@ -619,12 +645,12 @@ tests:
   - id: neg.pres-047-via-chain-too-deep
     type: negative_patch
     status: pass
-    description: a via chain longer than the shared depth cap (4); the depth check runs before resolvability, so a chain that revisits an entity always exceeds it (sc-mini PRES-047; mapped to parent PRES-047).
+    description: a via chain longer than the shared depth cap (4); the depth check runs before resolvability, so a chain that revisits an entity always exceeds it (sc-mini PRES-047; mapped to parent PRES-047). Built on /queries/0 with `add` since the base declares no via dimension (S7b).
     base: input
     patches:
       - file: analysis.yaml
-        op: replace
-        path: /queries/2/dimensions/0/via
+        op: add
+        path: /queries/0/dimensions/0/via
         value: [customer, customer, customer, customer, customer]
     expect_codes: [PRES-047]
 
@@ -666,3 +692,48 @@ tests:
         value:
           - { entity: Visit, correlate: customer, date_field: created_at, not: true, link: { kind: within_days_before_close, days: 30 } }
     expect_codes: [PRES-065]
+
+  # ---------------------------------------------------------------------------
+  # S7b — the join-hop refusal.
+  # ---------------------------------------------------------------------------
+
+  # The corpus's own via declaration, now the negative it became. In the base
+  # sample this exact dimension (Visit → customer → level, one reference hop)
+  # was the positive via case, visits_by_customer_level, with its own SQL
+  # goldens. A via hop scans the landing entity's own table through a LEFT JOIN,
+  # so the landing table's row visibility could only be expressed on the join's
+  # ON condition; the SQL generator places predicate slots on a relation's WHERE
+  # only (see internal/analytics/sqlgen.go's predicates), and a predicate moved
+  # into WHERE would demote the LEFT JOIN to an INNER one and silently drop the
+  # rows the join exists to keep. So the query is REFUSED at compile time rather
+  # than lowered with an unguarded join.
+  #
+  # It is patched onto /queries/0 (visits_by_status) because that is where the
+  # via chain can be built from a clean base: the dimension there is a plain
+  # enum, so replacing its field and adding a `via` produces exactly the
+  # declaration the deleted query carried. The assertable half is the code; the
+  # Location half (queries[visits_by_status].dimensions[0], not ".via" — the
+  # refusal is about the DIMENSION, not about one hop) is pinned by
+  # internal/analytics/via_join_rejection_test.go, which this manifest format
+  # has no field for.
+  #
+  # Exactly-one is asserted for PRES-047 as well: a declaration that gets both
+  # the refusal and a second copy of the same code would mean the two refusal
+  # arms overlap, which is what the "one declaration, one diagnosis" rule above
+  # forbids.
+  - id: neg.pres-047-join-hop-has-no-on-slot
+    type: negative_patch
+    status: pass
+    description: a dimension walks a resolvable via chain; the hop scans the landing entity's table through a LEFT JOIN whose row visibility can only live on the ON condition, and the generator places no predicate slot there (sc-mini PRES-047, reused; the depth arm is an.047_via_chain_too_deep).
+    base: input
+    patches:
+      - file: analysis.yaml
+        op: add
+        path: /queries/0/dimensions/0/via
+        value: [customer]
+      - file: analysis.yaml
+        op: replace
+        path: /queries/0/dimensions/0/field
+        value: level
+    expect_codes: [PRES-047]
+    exactly_codes: {PRES-047: 1}

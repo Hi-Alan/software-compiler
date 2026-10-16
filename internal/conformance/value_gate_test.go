@@ -64,6 +64,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -306,6 +307,43 @@ func valueGateRawToText(raw json.RawMessage) string {
 	return string(raw)
 }
 
+// valueGateSlotToken matches one S7b predicate hole: a `:scc_auth_<n>` named
+// parameter the compiler leaves in every scanned relation's predicate list for
+// the HOST to fill with a row-visibility predicate (internal/analytics/
+// sqlgen.go's authSlot). It is NOT a bound value — it never appears in the
+// manifest's params — so neither the sqlite CLI nor python's sqlite3 has a
+// binding for it.
+var valueGateSlotToken = regexp.MustCompile(`:scc_auth_[0-9]+`)
+
+// valueGateFillSlots replaces every predicate hole with the no-op predicate
+// `1 = 1`.
+//
+// # Why this is a faithful substitution, not a relaxation
+//
+// The hole stands where the host's row-visibility predicate goes. This gate has
+// no subject/visibility context of its own, so it fills the hole with the
+// "no restriction" predicate — which is exactly the compiler's own documented
+// fallback for a hole with no authorization source (`0 = 1` when there is one,
+// `1 = 1` when there is not) and exactly the pre-S7b behaviour, where no
+// predicate was emitted at all. A `WHERE ... AND 1 = 1` term is a tautology, so
+// the filled statement answers the SAME question as the committed fixture: the
+// gate still compares the FULL row set, cardinality included. Nothing about the
+// assertions is widened.
+//
+// # Why it is load-bearing
+//
+// Unfilled, the token is an unset named parameter. Python's sqlite3 (used by
+// gen_results.py) raises on it. The sqlite3 CLI instead binds it to NULL, so
+// `... AND :scc_auth_0` becomes `... AND NULL`, which is never true: a GROUPED
+// statement then returns zero rows, and a scalar/aggregate statement still
+// returns its one row but over no rows at all (e.g. `customers = 0`). Either
+// way the answer is the WRONG one — with no error to say so. That is why the
+// fill must happen, and TestValueGateSlotFillIsLoadBearingAndKeepsItsTeeth
+// proves the gate itself would go red if it did not.
+func valueGateFillSlots(sqlText string) string {
+	return valueGateSlotToken.ReplaceAllString(sqlText, "1 = 1")
+}
+
 // valueGateScript renders the sqlite3 CLI script for one query: `.parameter
 // set` lines (the CLI has no driver-level binding; this is the documented
 // equivalent) followed by the statement.
@@ -329,7 +367,7 @@ func valueGateScript(sqlText string, binds map[string]string) string {
 		v := strings.ReplaceAll(binds[n], "'", "''")
 		fmt.Fprintf(&b, ".parameter set :%s \"'%s'\"\n", n, v)
 	}
-	b.WriteString(strings.TrimRight(sqlText, "\n"))
+	b.WriteString(strings.TrimRight(valueGateFillSlots(sqlText), "\n"))
 	if !strings.HasSuffix(strings.TrimSpace(sqlText), ";") {
 		b.WriteString(";")
 	}
@@ -337,9 +375,10 @@ func valueGateScript(sqlText string, binds map[string]string) string {
 	return b.String()
 }
 
-// execute runs one script against the seeded DB and returns the rows sqlite
-// reported in -json mode.
-func (in *valueGateInputs) execute(t *testing.T, db, script string) []map[string]any {
+// tryExec runs one script against the seeded DB and returns sqlite3's -json
+// stdout, or an error. It is the non-fatal half of execute, so a proof can ask
+// "does this statement run at all?" without failing the test on a refusal.
+func (in *valueGateInputs) tryExec(t *testing.T, db, script string) ([]byte, error) {
 	t.Helper()
 	cmd := exec.Command(in.sqliteBin, "-json", db)
 	cmd.Stdin = strings.NewReader(script)
@@ -347,9 +386,28 @@ func (in *valueGateInputs) execute(t *testing.T, db, script string) []map[string
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		t.Fatalf("value gate: sqlite3 exited non-zero: %v\n%s", err, stderr.String())
+		return nil, fmt.Errorf("sqlite3 exited non-zero: %v\n%s", err, stderr.String())
 	}
-	body := strings.TrimSpace(stdout.String())
+	return stdout.Bytes(), nil
+}
+
+// execute runs one script (already rendered by valueGateScript, which applies
+// the S7b slot fill) against the seeded DB and returns the rows sqlite reported
+// in -json mode.
+func (in *valueGateInputs) execute(t *testing.T, db, script string) []map[string]any {
+	t.Helper()
+	out, err := in.tryExec(t, db, script)
+	if err != nil {
+		t.Fatalf("value gate: %v", err)
+	}
+	return rowsFromJSON(t, out)
+}
+
+// rowsFromJSON parses sqlite3's -json stdout into rows, tolerating the empty
+// output sqlite produces for a statement that matched nothing.
+func rowsFromJSON(t *testing.T, out []byte) []map[string]any {
+	t.Helper()
+	body := strings.TrimSpace(string(out))
 	if body == "" {
 		return nil
 	}
@@ -576,4 +634,125 @@ func TestValueGateGoesRedOnSQLSemanticMutation(t *testing.T) {
 	} else {
 		t.Logf("INNER->LEFT mutation caught: %s", d)
 	}
+}
+
+// TestValueGateSlotFillIsLoadBearingAndKeepsItsTeeth is the S7b evidence that
+// filling the predicate holes did not neuter the value gate.
+//
+// # The three facts it pins
+//
+//  1. LOAD-BEARING: the committed statement, executed with its hole UNFILLED,
+//     does NOT return the committed rows. The sqlite CLI binds an unset named
+//     parameter to NULL, so `... AND :scc_auth_0` is never true and the
+//     statement answers over no rows (a scalar/aggregate statement still emits
+//     its one row, but zero-valued) — the fill is a correctness fix, not
+//     cosmetic.
+//  2. CONTENT IS COMPARED: filling the hole with `1 = 0` (a hole that admits
+//     nothing) ALSO fails to match — the gate's row comparison therefore
+//     covers what the host substitutes, so a host that filled the hole wrongly
+//     would show up as a value mismatch.
+//  3. TEETH SURVIVE THE FILL: with the hole filled with `1 = 1`, a semantic
+//     mutation to the SAME statement (AVG -> SUM) still turns the comparison
+//     red. This is the "still goes red after substitution" proof: the fill
+//     happens on the path the mutation proofs run through (valueGateScript),
+//     and it does not blur the axis they measure.
+func TestValueGateSlotFillIsLoadBearingAndKeepsItsTeeth(t *testing.T) {
+	root, err := aguiE2ERepoRoot()
+	if err != nil {
+		t.Fatalf("value gate: repo root: %v", err)
+	}
+	in := loadValueGateInputs(t, root)
+
+	// customer_stats is a slot-bearing statement: `... AND :scc_auth_0`.
+	const qid = "customer_stats"
+	raw, err := os.ReadFile(filepath.Join(in.sqlDir, qid+".sqlite.sql"))
+	if err != nil {
+		t.Fatalf("value gate: read committed SQL for %s: %v", qid, err)
+	}
+	sqlText := string(raw)
+	if !valueGateSlotToken.MatchString(sqlText) {
+		t.Fatalf("committed %s carries no predicate hole; this proof assumes the S7b lowering", qid)
+	}
+	want, ok := in.results[qid]
+	if !ok || len(want) == 0 {
+		t.Fatalf("value gate: no committed rows for %s; cannot prove the fill's effect", qid)
+	}
+
+	params, ok := in.queryParams(qid)
+	if !ok {
+		t.Fatalf("value gate: %s not found in the committed manifest", qid)
+	}
+	binds := valueGateBindings(params)
+	db := in.seedDatabase(t)
+
+	// (1) Unfilled: the hole is an unset named parameter. Either sqlite refuses
+	//     the statement outright, or it binds NULL and the statement answers
+	//     nothing — both mean the fill is load-bearing, never cosmetic.
+	if out, execErr := in.tryExec(t, db, valueGateScriptNoFill(sqlText, binds)); execErr != nil {
+		t.Logf("unfilled hole refused by sqlite (load-bearing): %v", execErr)
+	} else if d := rowsDiffer(qid, rowsFromJSON(t, out), want); d == "" {
+		t.Errorf("the UNFILLED statement matched the committed rows; the hole is not load-bearing")
+	} else {
+		t.Logf("unfilled hole detected: %s", d)
+	}
+
+	// (2) Filled with a false predicate: content of the hole is covered.
+	closedText := valueGateSlotToken.ReplaceAllString(sqlText, "1 = 0")
+	falseFilled := in.execute(t, db, valueGateScriptNoFill(closedText, binds))
+	if d := rowsDiffer(qid, falseFilled, want); d == "" {
+		t.Errorf("filling the hole with `1 = 0` still matched; the gate cannot see the hole's content")
+	} else {
+		t.Logf("false-filled hole detected: %s", d)
+	}
+
+	// (3) Filled with the no-op: matches, AND a semantic mutation still bites.
+	filled := in.execute(t, db, valueGateScript(sqlText, binds))
+	if d := rowsDiffer(qid, filled, want); d != "" {
+		t.Fatalf("the `1 = 1` fill does not reproduce the committed rows: %s", d)
+	}
+	mutated := in.executeAll(t, func(id, s string) string {
+		if id != qid {
+			return s
+		}
+		return strings.Replace(s, "AVG(visits.amount)", "SUM(visits.amount)", 1)
+	})
+	if d := rowsDiffer(qid, mutated[qid], want); d == "" {
+		t.Errorf("after filling the slot, AVG -> SUM in %s did NOT turn it red; the fill masked the axis", qid)
+	} else {
+		t.Logf("semantic mutation caught through the filled slot: %s", d)
+	}
+}
+
+// queryParams returns the committed manifest's params for one query id, so a
+// proof can bind exactly what the gate binds.
+func (in *valueGateInputs) queryParams(qid string) ([]valueGateParam, bool) {
+	for _, q := range in.manifest.Queries {
+		if q.ID == qid {
+			return q.Params, true
+		}
+	}
+	return nil, false
+}
+
+// valueGateScriptNoFill is valueGateScript WITHOUT the slot substitution, so a
+// proof can execute a statement carrying raw `:scc_auth_<n>` tokens (or tokens
+// the caller already rewrote itself).
+func valueGateScriptNoFill(sqlText string, binds map[string]string) string {
+	names := make([]string, 0, len(binds))
+	for n := range binds {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+
+	var b strings.Builder
+	for _, n := range names {
+		v := strings.ReplaceAll(binds[n], "'", "''")
+		fmt.Fprintf(&b, ".parameter set :%s \"'%s'\"\n", n, v)
+	}
+	b.WriteString(strings.TrimRight(sqlText, "\n"))
+	if !strings.HasSuffix(strings.TrimSpace(sqlText), ";") {
+		b.WriteString(";")
+	}
+	b.WriteString("\n")
+	return b.String()
 }

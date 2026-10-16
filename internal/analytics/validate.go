@@ -192,6 +192,31 @@ func validateDimensions(q *Query, ent *EntityView, snap *Snapshot, path string) 
 // validateVia walks the chain hop by hop. The depth cap is the reporting one
 // (MaxViaDepth), so a chain the reporting track would refuse is refused here
 // for the same reason and at the same depth.
+//
+// # A chain that resolves is refused, and why that is the honest answer
+//
+// Every hop that resolves scans ANOTHER physical table
+// (naming.TableName(f.Target)) through a parent-ward LEFT JOIN
+// (compile.go's viaJumps), so the query's row set is decided by two relations:
+// the entity's own table and the chain's landing table. The landing table's
+// row visibility can only be expressed on the JOIN's ON condition — a
+// predicate moved into the WHERE would demote the LEFT JOIN to an INNER one
+// and silently drop the rows the join exists to keep. The SQL generator's hole
+// mechanism (see sqlgen.go's predicates) covers a relation's WHERE and has no
+// ON hole, so this compiler cannot express that visibility at all.
+//
+// Refusing is therefore the fail-closed answer, not a limitation to be worked
+// around: a query that reached the artifact layer with an unguarded join would
+// leak every row of the landing table the subject may not see, and it would
+// look entirely healthy. The depth cap above is checked FIRST and still owns
+// its own arm; so are the chain's resolvability rules, so a chain that cannot
+// lower at all still reports the reason it cannot rather than this refusal —
+// one declaration, one diagnosis.
+//
+// Note what this does NOT refuse: the duration measure's compiler-derived
+// `INNER JOIN (SELECT … GROUP BY …)` subquery. That join is built from the IR's
+// own resolved columns, not from a via hop, and no host-visible relation is
+// being joined — its rows are the query entity's own. It lowers as before.
 func validateVia(q *Query, ent *EntityView, snap *Snapshot, d Dimension, dpath string) []diagnostic.Diagnostic {
 	var out []diagnostic.Diagnostic
 	if len(d.Via) > pattern.MaxViaDepth() {
@@ -225,21 +250,31 @@ func validateVia(q *Query, ent *EntityView, snap *Snapshot, d Dimension, dpath s
 		}
 		cur = target
 	}
-
-	if d.Field == ViaGroupingPrimaryKey {
-		return nil
+	// The landed field is only checked when the chain actually landed. Its
+	// outcome is recorded in `out` rather than returned, because both branches
+	// below share the same "the chain resolved, so it joins" conclusion.
+	if d.Field != ViaGroupingPrimaryKey {
+		tf, ok := cur.Field(d.Field)
+		if !ok {
+			return []diagnostic.Diagnostic{pres("PRES-043", dpath+".field",
+				fmt.Sprintf("via target field %s.%s is not declared", cur.Name, d.Field))}
+		}
+		if !tf.IsViaGroupable() {
+			out = append(out, pres("PRES-043", dpath+".field",
+				fmt.Sprintf("via target field %s.%s (type %s) cannot be used as a grouping key",
+					cur.Name, d.Field, tf.Type)))
+		}
 	}
-	tf, ok := cur.Field(d.Field)
-	if !ok {
-		return []diagnostic.Diagnostic{pres("PRES-043", dpath+".field",
-			fmt.Sprintf("via target field %s.%s is not declared", cur.Name, d.Field))}
+	if len(out) > 0 {
+		return out
 	}
-	if !tf.IsViaGroupable() {
-		out = append(out, pres("PRES-043", dpath+".field",
-			fmt.Sprintf("via target field %s.%s (type %s) cannot be used as a grouping key",
-				cur.Name, d.Field, tf.Type)))
-	}
-	return out
+	return []diagnostic.Diagnostic{pres("PRES-047", dpath, fmt.Sprintf(
+		"dimension walks via %v from %s to %s; a via hop scans the landing entity's own table as a "+
+			"second relation through a LEFT JOIN, whose row visibility can only be expressed on the "+
+			"join's ON condition — a predicate moved into WHERE would demote the LEFT JOIN to an "+
+			"INNER one — and this compiler places no predicate slot there, so the query is refused "+
+			"rather than lowered with an unguarded join",
+		d.Via, ent.Name, cur.Name))}
 }
 
 // validateBucket applies the reporting bucket closed set and the analysis-only

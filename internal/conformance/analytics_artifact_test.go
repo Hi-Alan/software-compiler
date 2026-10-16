@@ -55,12 +55,18 @@ func TestAnalyticsArtifactRunnerPassesItsOwnGoldens(t *testing.T) {
 		t.Fatalf("shipped analytics.x6 artifacts must match their goldens: %v", err)
 	}
 	// One check per artifact, and the base sample yields one SQL file per query
-	// per dialect plus the manifest, the catalog and the per-app skill. A count
-	// that stopped tracking the artifacts would mean files are silently going
-	// uncompared.
-	if passed < 13 {
-		t.Fatalf("runner compared %d artifact(s); the base sample yields at least 13 "+
-			"(per-query SQL × 2 dialects + 1 manifest + 1 catalog + 1 skill)", passed)
+	// per dialect plus the four host/authoring JSON artifacts (manifest,
+	// catalog, and the two S7b host artifacts slots + projection) and the
+	// per-app skill. A count that stopped tracking the artifacts would mean
+	// files are silently going uncompared.
+	//
+	// The floor tracks the corpus: 16 queries × 2 dialects = 32 SQL, plus
+	// analytics.json + catalog.json + analytics.slots.json +
+	// analytics.projection.json + the skill = 37. It is a FLOOR, so adding an
+	// artifact keeps it green; dropping one below it goes red.
+	if passed < 37 {
+		t.Fatalf("runner compared %d artifact(s); the base sample yields at least 37 "+
+			"(per-query SQL × 2 dialects + 4 JSON artifacts + 1 skill)", passed)
 	}
 }
 

@@ -190,7 +190,11 @@ func runAnalytics(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
-	files, manifest, err := analytics.GenerateSQL(result, tg)
+	// The statements, the manifest and the slot list come out of ONE call.
+	// A slot token exists only inside the statement text, so deriving the list
+	// anywhere else could name a placeholder the text does not carry — the one
+	// drift the host has no way to detect (see analytics.GenerateArtifacts).
+	files, manifest, slots, err := analytics.GenerateArtifacts(result, tg)
 	if err != nil {
 		fatal("%v", err)
 	}
@@ -241,6 +245,38 @@ func runAnalytics(args []string) {
 		fatal("cannot write %s: %v", catalogPath, err)
 	}
 
+	// The two host-facing artifacts (S7b) are written beside the catalog and
+	// for the same reason it is: they are projections of the compile's verdict
+	// and of the target's vocabulary, never inputs to it, so nothing
+	// downstream of the SQL could move a byte of either.
+	//
+	// They are what keeps catalog.json clean. A host that has to put a
+	// predicate into a statement's hole needs the PHYSICAL table and column
+	// for a relation, and the engine's own spelling per dialect — exactly the
+	// facts an authoring surface must not carry. Both travel here instead, so
+	// catalog.json still names no table and no column.
+	slotsBody, err := json.MarshalIndent(slots, "", "  ")
+	if err != nil {
+		fatal("cannot encode analytics slot list: %v", err)
+	}
+	slotsPath := filepath.Join(output, "analytics.slots.json")
+	if err := os.WriteFile(slotsPath, append(slotsBody, '\n'), 0o644); err != nil {
+		fatal("cannot write %s: %v", slotsPath, err)
+	}
+
+	projection, err := analytics.BuildProjection(snap, catalog, result, tg)
+	if err != nil {
+		fatal("%v", err)
+	}
+	projectionBody, err := json.MarshalIndent(projection, "", "  ")
+	if err != nil {
+		fatal("cannot encode analytics projection: %v", err)
+	}
+	projectionPath := filepath.Join(output, "analytics.projection.json")
+	if err := os.WriteFile(projectionPath, append(projectionBody, '\n'), 0o644); err != nil {
+		fatal("cannot write %s: %v", projectionPath, err)
+	}
+
 	// The per-app skill is seeded ONCE (owner ruling, S7a-2b): an existing
 	// SKILL.md is preserved byte for byte, so a developer's edits survive every
 	// recompile. It is written through the S2b writer contract rather than a
@@ -263,6 +299,8 @@ func runAnalytics(args []string) {
 	}
 	fmt.Printf("  wrote: %s\n", manifestPath)
 	fmt.Printf("  wrote: %s\n", catalogPath)
+	fmt.Printf("  wrote: %s\n", slotsPath)
+	fmt.Printf("  wrote: %s\n", projectionPath)
 	skillPath := filepath.Join(output, filepath.FromSlash(skillRel))
 	if seeded {
 		fmt.Printf("  wrote: %s (once)\n", skillPath)

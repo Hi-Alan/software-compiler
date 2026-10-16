@@ -2,4 +2,4 @@
 SELECT
        COUNT(*) AS deal_count
 FROM deals
-WHERE deals.closed_on >= :from AND deals.closed_on < :to;
+WHERE deals.closed_on >= :from AND deals.closed_on < :to AND :scc_auth_0;

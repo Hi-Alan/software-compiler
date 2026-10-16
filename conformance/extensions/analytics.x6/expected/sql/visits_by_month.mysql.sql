@@ -3,6 +3,6 @@ SELECT
        COALESCE(CAST(DATE_FORMAT(visits.visited_on, '%Y-%m') AS CHAR), '') AS visited_on,
        COUNT(*) AS visit_count
 FROM visits
-WHERE visits.visited_on >= :from AND visits.visited_on < :to
+WHERE visits.visited_on >= :from AND visits.visited_on < :to AND :scc_auth_0
 GROUP BY DATE_FORMAT(visits.visited_on, '%Y-%m')
 ORDER BY visited_on ASC;

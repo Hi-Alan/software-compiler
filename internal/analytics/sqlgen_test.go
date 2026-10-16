@@ -73,8 +73,15 @@ func artifactSnapshot(t *testing.T) *analytics.Snapshot {
 	return analytics.NewSnapshot(biz, capDoc)
 }
 
-// artifactSpec exercises every grouping mode, both aggregate forms, a scope
-// filter, a correlated require, and every order key.
+// artifactSpec exercises every grouping mode the compiler still lowers, both
+// aggregate forms, a scope filter, a correlated require, and every order key.
+//
+// It used to carry a via dimension (`by_level`) as well. S7b refuses a
+// resolvable via chain (PRES-047, see via_join_rejection_test.go) because the
+// hop's landing table has no predicate slot, so a clean spec cannot declare
+// one — the closure assertion that hung off it moved to
+// TestViaDimensionClosureSurvivesTheRefusal below, where it still runs against
+// the IR the refusal leaves behind.
 const artifactSpec = `version: "0.1"
 app: crm
 queries:
@@ -88,11 +95,6 @@ queries:
       - {name: done_rows, agg: count, filter: [{field: status, op: one_of, values: [done]}]}
     order: value_desc
     limit: 20
-  - id: by_level
-    entity: Visit
-    dimensions: [{via: [customer], field: level}]
-    measures: [{name: n, agg: count}]
-    order: key_desc
   - id: by_priority
     entity: Visit
     dimensions: [{field: is_priority}]
@@ -428,9 +430,15 @@ func TestZeroFillClosureTravelsWithTheManifest(t *testing.T) {
 		"by_status": {"planned", "done", "lost"},
 		// a boolean key carries its label pair, which BIR declares nowhere
 		"by_priority": {"false", "true"},
-		// a via landing on an enum carries the LANDED entity's value set
-		"by_level": {"normal", "vip"},
 	}
+	// The third entry this map used to carry — "a via landing on an enum
+	// carries the LANDED entity's value set" — has no query to run against
+	// here any more: S7b refuses a resolvable via chain, so no artifact golden
+	// describes one. The assertion did not move with it — a closure that only
+	// the IR computes is still a closure an author's zero-fill contract can
+	// name, and the refusal must not silently empty it — so it lives in
+	// TestViaDimensionClosureSurvivesTheRefusal below, against the IR the
+	// refused compile returns.
 	for _, q := range man.Queries {
 		keys, ok := want[q.ID]
 		if !ok {
@@ -530,8 +538,6 @@ func TestManifestMatchesTheConsumerContractShape(t *testing.T) {
 		"by_priority": {Name: "is_priority"},
 		// value_desc → the first measure's name, descending.
 		"by_status": {Name: "all_rows", Desc: true},
-		// key_desc → the first dimension's name, descending.
-		"by_level": {Name: "level", Desc: true},
 	}
 	for _, q := range man.Queries {
 		// The expected path is spelled literally, NOT via ManifestFileName:
@@ -829,7 +835,7 @@ func TestPerReferenceAverageIsLoweredThroughTheVocabulary(t *testing.T) {
 		"SELECT _q._v AS n\n" +
 		"FROM (\n" +
 		"SELECT COALESCE(AVG(per_avg), 0) AS _v FROM (SELECT AVG(visits.amount) AS per_avg " +
-		"FROM visits WHERE visits.visited_on >= :from AND visits.visited_on < :to " +
+		"FROM visits WHERE visits.visited_on >= :from AND visits.visited_on < :to AND :scc_auth_0 " +
 		"GROUP BY visits.customer_id) AS _per\n" +
 		") AS _q\n" +
 		"LIMIT 1;\n"
@@ -863,7 +869,7 @@ func TestPerReferenceAverageIsLoweredThroughTheVocabulary(t *testing.T) {
 	if !strings.Contains(fsql, "SELECT AVG(CASE WHEN (visits.status = :p0) THEN visits.amount END) AS per_avg") {
 		t.Errorf("a filtered per-avg must fold the measure filter into the INNER aggregate:\n%s", fsql)
 	}
-	if !strings.Contains(fsql, "WHERE visits.visited_on >= :from AND visits.visited_on < :to GROUP BY") {
+	if !strings.Contains(fsql, "WHERE visits.visited_on >= :from AND visits.visited_on < :to AND :scc_auth_0 GROUP BY") {
 		t.Errorf("the measure filter must not become a WHERE term; it scopes the mean, not which groups exist:\n%s", fsql)
 	}
 }
@@ -1109,11 +1115,11 @@ func TestRowRelativeLinkIsLoweredThroughTheVocabulary(t *testing.T) {
 		"sqlite": "WHERE EXISTS (SELECT 1 FROM visits AS reqvisit WHERE " +
 			"date(reqvisit.visited_on) <= date(deals.closed_on) AND " +
 			"date(deals.closed_on) < date(reqvisit.visited_on, '+30 days') AND " +
-			"reqvisit.customer_id = deals.customer_id)",
+			"reqvisit.customer_id = deals.customer_id AND :scc_auth_0) AND :scc_auth_1",
 		"mysql": "WHERE EXISTS (SELECT 1 FROM visits AS reqvisit WHERE " +
 			"DATE(reqvisit.visited_on) <= DATE(deals.closed_on) AND " +
 			"DATE(deals.closed_on) < DATE_ADD(DATE(reqvisit.visited_on), INTERVAL 30 DAY) AND " +
-			"reqvisit.customer_id = deals.customer_id)",
+			"reqvisit.customer_id = deals.customer_id AND :scc_auth_0) AND :scc_auth_1",
 	}
 	for dialect, fragment := range want {
 		sql, ok := byDialect[dialect]
@@ -1205,7 +1211,7 @@ func TestDurationIsLoweredThroughTheVocabulary(t *testing.T) {
 			"  FROM visits\n" +
 			"  GROUP BY customer_id\n" +
 			") AS dur0 ON dur0.customer_id = deals.customer_id\n" +
-			"WHERE deals.closed_on >= :from AND deals.closed_on < :to\n" +
+			"WHERE deals.closed_on >= :from AND deals.closed_on < :to AND :scc_auth_0\n" +
 			"LIMIT 1;\n",
 		"mysql": "-- id: decision_days  (generated — do not edit)\n" +
 			"SELECT\n" +
@@ -1216,7 +1222,7 @@ func TestDurationIsLoweredThroughTheVocabulary(t *testing.T) {
 			"  FROM visits\n" +
 			"  GROUP BY customer_id\n" +
 			") AS dur0 ON dur0.customer_id = deals.customer_id\n" +
-			"WHERE deals.closed_on >= :from AND deals.closed_on < :to\n" +
+			"WHERE deals.closed_on >= :from AND deals.closed_on < :to AND :scc_auth_0\n" +
 			"LIMIT 1;\n",
 	}
 	for dialect, expected := range want {
