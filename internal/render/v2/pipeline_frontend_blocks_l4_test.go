@@ -231,6 +231,16 @@ func TestRenderRealTemplateBlocksDataPathIsL4(t *testing.T) {
 // this case a renderer that emitted every declared block regardless would leave
 // all four negative cases passing while the product showed an empty filter bar
 // and a stale related-list request to the user.
+//
+// SCOPE: vue only — the one gate in this file that does NOT drive
+// realFrontendTargets, and it cannot. Its fourth assertion says the layout
+// CARRIER still reaches the page, and templates/vue-cap has no carrier: it
+// mounts a region from its SHAPE (`{{- if .Filters }}`,
+// templates/vue-cap/overlays/list.vue.jet:246) and ignores the layout tree.
+// Driven over both targets at R69 the case fails on that assertion alone while
+// the three refusal assertions pass on cap too, so the exclusion is a property
+// of the mechanism under test, not of the refusal. Registered as §3 #27 instead
+// of papered over with a per-target expectation.
 func TestRenderRealTemplateRefusedBlocksLeaveNoRegion(t *testing.T) {
 	// A wire whose /customers view carries NEITHER shape: exactly the state
 	// blocks.go leaves behind when it refuses a bar or a list.

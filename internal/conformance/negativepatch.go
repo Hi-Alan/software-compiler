@@ -60,13 +60,11 @@ type manifestTest struct {
 	// "v2" = the sc-mini-style pipeline). A diagnostic the v1 pipeline cannot
 	// raise — the DP L4 wire codes, for one — needs the v2 runner.
 	Pipeline string `yaml:"pipeline"`
-	// ExpectResourceFields maps a resource name to field names that must appear
-	// in its Backend IR shape. This is the assertion that distinguishes "the
-	// compile succeeded" from "the compile produced the right shape" — the
-	// failure this suite exists to catch is a gate that goes green while the
-	// artifact is wrong.
-	ExpectResourceFields map[string][]string `yaml:"expect_resource_fields"`
-	// AbsentResourceFields is its mirror: fields that must NOT reach the shape.
+	// AbsentResourceFields lists fields that must NOT reach the shape. Its
+	// positive twin, expect_resource_fields, was removed at R69: once the v1
+	// pipeline's shape assertions went away, neither half had a reader, and
+	// only the pair named in §3 #26 was in scope. See
+	// docs/planning/integrate-sc-mini/reports/R69-closeout.md.
 	AbsentResourceFields map[string][]string `yaml:"absent_resource_fields"`
 	// ExpectFieldAuthorizations maps a resource name to the field names that
 	// must carry readable_by metadata, so the runtime filter has something to
@@ -87,18 +85,12 @@ type manifestTest struct {
 	// response, so a column bound to it renders empty forever and a search
 	// control over it probes a column the subject may not read.
 	AbsentPageColumns map[string][]string `yaml:"absent_page_columns"`
-	// AbsentFrontendMentions lists field names that must not appear anywhere in
-	// the generated frontend output. This is the assertion that looks at the
-	// product rather than the IR: a golden can be satisfied while the rendered
-	// Vue view still binds a column the API never returns, and only reading the
-	// emitted file rules that out.
-	AbsentFrontendMentions []string `yaml:"absent_frontend_mentions"`
 	// ExpectBackendArtifactContains lists strings that must appear somewhere in
 	// the compiled backend artifact, and AbsentBackendArtifactContains the ones
 	// that must appear nowhere in it.
 	//
-	// These are the backend's twin of AbsentFrontendMentions, and they exist
-	// for the same reason: the IR-shape assertions above read what the compiler
+	// These are the backend's twin of the frontend-side artifact read that
+	// AbsentFrontendMentions performed, and they exist for the same reason: the IR-shape assertions above read what the compiler
 	// *decided*, while these read what it *emitted*. A reporting region can
 	// lower into a well-formed IR and still compose a query no engine will
 	// execute — an unqualified column under a LEFT JOIN is a 500 at request
@@ -180,13 +172,11 @@ type positivePatchCase struct {
 	patches                   []Patch
 	expectCodes               []string
 	absentCodes               []string
-	expectResourceFields      map[string][]string
 	absentResourceFields      map[string][]string
 	expectFieldAuthorizations map[string][]string
 	absentFieldAuthorizations map[string][]string
 	expectPageColumns         map[string][]string
 	absentPageColumns         map[string][]string
-	absentFrontendMentions    []string
 	expectEntityReadKeys      map[string][]string
 	expectViewModes           map[string]string
 	expectWriteRejectedFields map[string][]string
@@ -247,10 +237,10 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 		// A case with neither an expected code nor a shape assertion would pass
 		// on any compile that does not error, which is not a test.
 		if len(entry.ExpectCodes) == 0 && len(entry.AbsentCodes) == 0 &&
-			len(entry.ExpectResourceFields) == 0 && len(entry.AbsentResourceFields) == 0 &&
+			len(entry.AbsentResourceFields) == 0 &&
 			len(entry.ExpectFieldAuthorizations) == 0 && len(entry.AbsentFieldAuthorizations) == 0 &&
 			len(entry.ExpectPageColumns) == 0 && len(entry.AbsentPageColumns) == 0 &&
-			len(entry.AbsentFrontendMentions) == 0 && len(entry.ExpectEntityReadKeys) == 0 &&
+			len(entry.ExpectEntityReadKeys) == 0 &&
 			len(entry.ExpectProjectionViewModes) == 0 &&
 			len(entry.ExpectWriteRejectedFields) == 0 &&
 			len(entry.AbsentWriteRejectedFields) == 0 &&
@@ -264,13 +254,11 @@ func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
 			patches:                   entry.Patches,
 			expectCodes:               entry.ExpectCodes,
 			absentCodes:               entry.AbsentCodes,
-			expectResourceFields:      entry.ExpectResourceFields,
 			absentResourceFields:      entry.AbsentResourceFields,
 			expectFieldAuthorizations: entry.ExpectFieldAuthorizations,
 			absentFieldAuthorizations: entry.AbsentFieldAuthorizations,
 			expectPageColumns:         entry.ExpectPageColumns,
 			absentPageColumns:         entry.AbsentPageColumns,
-			absentFrontendMentions:    entry.AbsentFrontendMentions,
 			expectEntityReadKeys:      entry.ExpectEntityReadKeys,
 			expectViewModes:           entry.ExpectProjectionViewModes,
 			expectWriteRejectedFields: entry.ExpectWriteRejectedFields,
@@ -513,61 +501,6 @@ func entityNames(proj *projection.Projection) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// assertFrontendOutputOmits reads the rendered frontend files and fails if a
-// name the case forbids appears anywhere in them.
-//
-// This is the assertion that looks at the product rather than the IR. A golden
-// comparison can be satisfied while the emitted Vue view still binds a column
-// the API never returns, because the golden is the IR the renderer read — if
-// the renderer has its own idea of which fields exist, only the emitted file
-// shows it. Searching the text rather than parsing the Vue is deliberate: the
-// claim is "this name reaches the reader's screen", and any occurrence at all
-// — column, label, search placeholder, type — is a mention.
-func assertFrontendOutputOmits(tc positivePatchCase, frontendDir string) error {
-	if len(tc.absentFrontendMentions) == 0 {
-		return nil
-	}
-	// Extension filter, not a substring test over the whole tree: node_modules
-	// and lockfiles are not compiler output and a dependency's variable name
-	// is not a column this compiler emitted.
-	var offenders []string
-	err := filepath.WalkDir(frontendDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if name := d.Name(); name == "node_modules" || name == ".git" {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		switch filepath.Ext(path) {
-		case ".vue", ".ts", ".js", ".tsx", ".jsx":
-		default:
-			return nil
-		}
-		body, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
-		}
-		for _, name := range tc.absentFrontendMentions {
-			if strings.Contains(string(body), name) {
-				rel, _ := filepath.Rel(frontendDir, path)
-				offenders = append(offenders, fmt.Sprintf("%s mentions %q", rel, name))
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("absent_frontend_mentions: reading generated frontend: %w", err)
-	}
-	if len(offenders) > 0 {
-		sort.Strings(offenders)
-		return fmt.Errorf("absent_frontend_mentions: generated frontend still names a statically cropped field: %v", offenders)
-	}
-	return nil
 }
 
 // sortedNames returns a map's keys in sorted order, so an assertion failure
