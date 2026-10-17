@@ -31,12 +31,14 @@
 
 | 处置 | 数量 |
 |---|---|
-| 映射 | 214 |
-| 暂不迁移 | 17 |
+| 映射 | 211 |
+| 暂不迁移 | 20 |
 | 由构造保证，删除 | 2 |
 | **合计** | **233** |
 
-其中 31 个落到父项目**已有**码（语义并入），183 个为**新分配**码（新分配之间零碰撞）。
+其中 31 个落到父项目**已有**码（语义并入），180 个为**新分配**码（新分配之间零碰撞）。D-39 把 `BIR-033/034/035` 从「映射到未注册的 `KERN-023/024/025`」改为暂不迁移，故映射 214→211、暂不迁移 17→20、新分配 183→180。合计仍是 233。
+
+⚠️ **上表只数 sc-mini 的 233 个码。** 父项目侧**新增号**不在表内，也不改这四个数字（211+20+2=233 是恒等式，且「新分配 180」是「映射 211」的子集）：§3.1 的 `KERN-017`、§3.2 的 `I18N-008..012`、§3.3 的 `PRES-070..073` 均为单列登记。
 
 ## 3. V1 裁决新增的两个码
 
@@ -75,8 +77,27 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 **不预留死号**：D2（并发更新粒度）/ D3（locale 增删的迁移语义）/ D4（导入导出列键名）/ D5–D7（菜单、枚举标签、视图动效标签的 key 坐标）在闭合时才登记号位。
 
-**本批发现的号位 drift（登记待 owner 裁决，不改 §4.2 既有行）**
-§4.2 的 `BIR-033`/`BIR-034`/`BIR-035` → `KERN-023`/`KERN-024`/`KERN-025` 三条，分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提，而 RFC-0007 §11.0 与 `docs/patterns/i18n.md` §3.2 裁决父项目不采用该作者面、不声明 JSON 列名——**这三个条件在父项目不可表达**。与 §3.1 的 `KERN-015/016` 属同类 drift。**code-drift 批已对这五条给出处置**：`BIR-013`/`BIR-021` 两行见 §4.2（分别改为「暂不迁移」与改指 `KERN-003`），`BIR-033`/`034`/`035` 三行仍待 owner 在「注册为 Reserved」与「同样改暂不迁移」之间定调——本批未触碰，因其处置超出号位 drift 的范围。
+**号位 drift（D-39 已闭合，2026-10-15）**
+§4.2 的 `BIR-033`/`BIR-034`/`BIR-035` 曾指向 `KERN-023`/`KERN-024`/`KERN-025`，分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提，而 RFC-0007 §11.0 与 `docs/patterns/i18n.md` §3.2 裁决父项目不采用该作者面、不声明 JSON 列名——这三个条件在父项目不可表达。owner 裁定改为「暂不迁移」，不注册这三个号。与 `BIR-013`（原指向未注册的 `KERN-015`）同一处置。
+
+## 3.3 S6a 批次 1 新增的码（D-44）
+
+本组是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*` 同类，故**不计入 §2 统计**。§2 的 211 / 20 / 2 与合计 233 四个数字**都只数「sc-mini 的 233 个码」**；把这四个号加进任何一行都会与合计 233 冲突（211+20+2 是恒等式，且「新分配 180」是 211 的子集）。因此 §2 不改，本组单列于此。
+
+D-44 允许且只允许四个新号，外加**注册映射表已有的 `PRES-023`**（见 §4.12 该行）。⛔ 不填 `PRES-014`/`PRES-021`/`PRES-067` 的空号；⛔ 不注册 `KERN-023/024/025`。
+
+| 父项目码 | 级别 | 含义 | 出处 | 状态（抛出点） |
+|---|---|---|---|---|
+| `PRES-070` | info | advisory 关系「仅前端生效」：服务端不生成对应校验，绕过页面直调 API 不被拒。**每条被接受的 advisory 发一条** | D-44 §2（Q1）· `theory/INTERACTION.md` §2.3.3 限制 4 | active · `internal/presentation/interact.go` `ExpandInteractions` |
+| `PRES-071` | error | advisory 的 effect 越出「只能收紧」闭集（`require`/`readonly`/`disable`/`confirm`），会放宽或解除一条 BIR 约束 | D-44 §3 · §2.3.3 限制 1 | active · `validateAdvisoryRelation` |
+| `PRES-072` | error | advisory 会让 BIR `required` 字段无法填写（把该字段渲染成只读 / 失效） | D-44 §3 · §2.3.3 限制 2 | active · `validateAdvisoryRelation` |
+| `PRES-073` | error | advisory 的 `when` 缺失、不是闭集谓词、或引用了视图未声明的字段（限制 3 的两半合用一号） | D-44 §3 · §2.3.3 限制 3 | active · `validateAdvisoryRelation` + `checkSlotsAndCondition` |
+
+**四条限制 → 四个号，一一对应**（`conformance/extensions/interact.x6/manifest.yaml` 各一个 `negative_patch`）：限制 1 → `PRES-071`，限制 2 → `PRES-072`，限制 3 → `PRES-073`（两个反例：op 越界 / 字段在视图外）。限制 4 是 **info**，不是拒绝，因此**无法**用 `negative_patch` 断言（该类型要求编译失败、且按 error 级别计数），**改用 `PRES-070`**。
+
+⛔ **不复用 `EXPR-PROJ-002`**：该号语义是「服务端规则投不到客户端」，与 advisory 的「客户端规则服务端不校验」方向相反、条件不同（D-44 §2 明令禁止挪用）。
+
+**与纯呈现类的分工**：纯呈现类的 `when` 违规仍用原有一对（谓词形态 `PAT-VAL-020`、字段在视图外 `PRES-002`）；advisory 通道的限制 3 **整体**归 `PRES-073`——「`when` 必须是闭集谓词且只引用视图内字段」是作者在一处修完的一条规则。
 
 ## 4. 逐码映射
 
@@ -101,7 +122,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `BIR-010` | error | entity name does not match ^[A-Z][A-Za-z0-9]*$ | 映射 | `KERN-006` | entity name 标识符合法性 |
 | `BIR-011` | error | duplicate entity name | 映射 | `KERN-001` | 重复 entity 名 |
 | `BIR-012` | error | entity declares no fields | 映射 | `KERN-007` | entity 无字段 |
-| `BIR-013` | error | entity role is not one of business|catalog | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `KERN-015`。父项目 `bir.Entity` 结构体无 `role` 字段（`internal/bir/types.go`），`role:` 在 IR 中无声明面，闭集校验不可表达（与 §4.2 KERN-023/024/025 同类） |
+| `BIR-013` | error | entity role is not one of business|catalog | 暂不迁移 | `—` | code-drift 归零：原指向未注册的 `KERN-015`。父项目 `bir.Entity` 结构体无 `role` 字段（`internal/bir/types.go`），`role:` 在 IR 中无声明面，闭集校验不可表达（`BIR-033/034/035` 已按 D-39 同样改为暂不迁移） |
 | `BIR-014` | error | duplicate field name within an entity | 映射 | `KERN-002` | 实体内重复字段名 |
 | `BIR-015` | error | field name does not match ^[a-z][a-z0-9_]*$ | 映射 | `KERN-006` | field name 标识符合法性 |
 | `BIR-016` | error | field type is outside the closed type set | 映射 | `KERN-009` | 字段类型越出闭集 |
@@ -121,9 +142,9 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `BIR-030` | error | sensitive field is required, but the write path can never supply it | 映射 | `KERN-014` | sensitive 字段却 required（V1 裁决新增） |
 | `BIR-031` | error | a service export column names a write_only/sensitive field | 映射 | `KERN-021` | service 导出列引用 write_only/sensitive 字段 |
 | `BIR-032` | error | a service filter targets a sensitive field | 映射 | `KERN-022` | service 过滤命中 sensitive 字段 |
-| `BIR-033` | error | field name i18n is reserved for the entity JSON payload column | 映射 | `KERN-023` | 字段名 i18n 为系统保留 |
-| `BIR-034` | error | i18n: true is only allowed on string or text fields | 映射 | `KERN-024` | i18n:true 落在非 string/text 字段 |
-| `BIR-035` | error | default_i18n must not include the source locale | 映射 | `KERN-025` | default_i18n 含源 locale |
+| `BIR-033` | error | field name i18n is reserved for the entity JSON payload column | 暂不迁移 | `—` | D-39：条件依赖已否决的 `i18n: true` 作者面与名为 `i18n` 的 JSON 列，父项目不可表达。原指向未注册的 `KERN-023`。不注册该号 |
+| `BIR-034` | error | i18n: true is only allowed on string or text fields | 暂不迁移 | `—` | D-39：同上，原指向未注册的 `KERN-024`。不注册该号 |
+| `BIR-035` | error | default_i18n must not include the source locale | 暂不迁移 | `—` | D-39：同上，原指向未注册的 `KERN-025`。不注册该号 |
 
 ### 4.3 `REL-*` — 关系声明（11 个）→ `KERN-REL-*`
 
@@ -324,7 +345,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `PRES-019` | error | layout may only be applied to a list view | 映射 | `PRES-019` | 呈现层检查，S6a 落地 |
 | `PRES-020` | error | entity hosts no pattern contributing the view page kind | 映射 | `PRES-020` | 呈现层检查，S6a 落地 |
 | `PRES-022` | error | column emphasis is outside the closed set | 映射 | `PRES-022` | 呈现层检查，S6a 落地 |
-| `PRES-023` | error | a business-layer pattern cannot be applied to a presentation view | 映射 | `PRES-023` | 呈现层检查，S6a 落地 |
+| `PRES-023` | error | a business-layer pattern cannot be applied to a presentation view | 映射 | `PRES-023` | 呈现层检查，**S6a 批次 1 落地**（D-44）：PS 视图声明归业务层的 Kind（`derived`/`cascading-select`/`default-value`）时抛此码，消息给出正确写法（CEL computed / lookup filter / BIR `default`）。抛出点 `internal/presentation/interact.go` `validateRelation`；`internal/diagnostic/codes.go` 已注册为 active |
 | `PRES-024` | error | an interaction shell cannot project a non-validation rule | 映射 | `PRES-024` | 呈现层检查，S6a 落地 |
 | `PRES-025` | error | view action mapping missing action name | 映射 | `PRES-025` | 呈现层检查，S6a 落地 |
 | `PRES-026` | error | duplicate action appearance or missing label | 映射 | `PRES-026` | 呈现层检查，S6a 落地 |
@@ -349,7 +370,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 | `PRES-045` | error | analysis bucket requires a bounded window | 映射 | `PRES-045` | 呈现层检查，S7a 落地 |
 | `PRES-046` | error | analysis compare or dimension combination is illegal | 映射 | `PRES-046` | 呈现层检查，S7a 落地 |
 | `PRES-047` | error | analysis via chain declares more hops than the depth cap allows | 映射 | `PRES-047` | 呈现层检查，S7a 落地 |
-| `PRES-048` | error | an interaction shell binds a field-vs-field ordering rule, which no control state can present | 映射 | `PRES-048` | 呈现层检查，S7a 落地 |
+| `PRES-048` | error | an interaction shell binds a field-vs-field ordering rule, which no control state can present | 映射 | `PRES-048` | 呈现层检查，S6a 批次 1 落地（D-37；本轮不派）。原「S7a 落地」过期 |
 | `PRES-049` | error | command position is incompatible with param from | 映射 | `PRES-049` | 呈现层检查，S7a 落地 |
 | `PRES-050` | error | command position is outside row|toolbar|page | 映射 | `PRES-050` | 呈现层检查，S6a 落地 |
 | `PRES-051` | error | layout mode or arrange is outside the closed set | 映射 | `PRES-051` | 呈现层检查，S6a 落地 |

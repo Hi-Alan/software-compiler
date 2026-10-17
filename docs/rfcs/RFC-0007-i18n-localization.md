@@ -337,6 +337,8 @@ entities: [...]
 
 **代价（设计已批准，阶段 B 未派）**：新增顶层段 = BIR 版本位推进到 **0.5**——`schemas/business.ir.schema.yaml` 的 `version` 枚举、`internal/bir/validate.go:41` 的 `supportedVersions`、`schema_consistency_test.go` 的 drift guard 三处要同步。这一位只服务 `locales:`。RFC-0022 不给 `Entity` 加 `Scopes`，不与本段争版本位。
 
+> **修订注记（owner 2026-10-16 裁定，S6b-B 落地）**：上段原句保留作沿革。**版本位改为 `0.6`，不是 `0.5`**——`0.5` 已被 RFC-0023 占用：`internal/bir/validate.go:52-54` 逐字写明 `0.5 (RFC-0023) adds the 'date' / 'datetime' field types`，`schemas/business.ir.schema.yaml:26` 同样归于 RFC-0023（该 RFC 于 2026-10-15 转 `accepted`，D-30）。三处同步照原计划执行，只是版本号取 `0.6`；`locales:` 出现在 `version < 0.6` 时以 `PROC-001` 拒绝（族码，不新开号）。另：本节两处引的 `internal/bir/validate.go:41` 已漂移（现为 `memberNamePattern`），`supportedVersions` 实际在 `validate.go:47-58`。
+
 ### 11.4 静态轨：两条 sc-mini 规则的处置
 
 **规则一「源语言没有语料文件」（sc-mini 1a，`I18N-004`）——保留。**
@@ -474,7 +476,7 @@ entities: [...]
 
 **不预留死号**：上表之外不再登记。D1–D7 已裁，本批不为此新开号位。导入表头出现未知 locale 时的诊断，在阶段 B 落地时再登记。
 
-**号位 drift（登记，需 owner 裁决，本批不改既有映射行）**：`code-mapping.md` §4.2 把 sc-mini 的 `BIR-033` / `BIR-034` / `BIR-035` 映射到 `KERN-023` / `KERN-024` / `KERN-025`——这三条分别对应「字段名 `i18n` 为系统保留」「`i18n: true` 只允许 string/text」「`default_i18n` 不得含源 locale」。三者都以 sc-mini 的 `i18n: true` 作者面与「每实体一列名为 `i18n` 的 JSON」为前提；§11.0 与 `docs/patterns/i18n.md` §3.2 已裁决父项目**不采用该作者面、不声明 JSON 列名**，故这三个条件在父项目**不可表达**。与 `KERN-015/016` 同类的号位 drift，处置建议（转 reserved 或修正映射行）须由 owner 定调。
+**号位 drift（D-39 已闭合）**：`BIR-033` / `BIR-034` / `BIR-035` 曾映射到 `KERN-023` / `KERN-024` / `KERN-025`。这三个条件依赖已否决的 `i18n: true` 作者面，父项目不可表达。owner 裁定映射行改为「暂不迁移」，不注册这三个号。见 `code-mapping.md` §4.2。
 
 ### 11.10 阶段 B 的前置条件
 
@@ -485,14 +487,16 @@ entities: [...]
 | 3 | ✅ **存储策略归 target**；JSON 列形状 MUST 为 `{字段: {locale: 文本}}`；example 可选每实体一列。不是编译器默认，也不是跨 target 约束 | 已批准 |
 | 4 | ✅ **D1–D7**（§11.5） | 已批准 |
 | 5 | ✅ **vue-cap 产物语料与 skeleton `src/lang` 共存**（新目录 + 模板侧合并；同一 target 一种标签拼写，example 为 `zh_CN`） | 已批准 |
-| 6 | **KERN-023 / 024 / 025 的号位 drift 处置**（转 reserved 或修正 §4.2 映射行） | **未裁**。本轮不改号位 |
+| 6 | ✅ **KERN-023 / 024 / 025 的号位 drift** | D-39：映射行改为暂不迁移，不注册号。本行不派阶段 B |
 | 7 | ✅ **§11.1 第 12 行（chrome 归 target）** | 已批准 |
+
+> **修订注记（owner 2026-10-16 裁定，S6b-B 落地）**：第 2 行原句保留作沿革。**版本位取 `0.6`**，理由同上（§11.3 修订注记）：`0.5` 已由 RFC-0023 的 `date` / `datetime` 占用（`internal/bir/validate.go:52-54`、`schemas/business.ir.schema.yaml:26`）。三处同步已按 `0.6` 落地，`locales:` 的 `version < 0.6` 门控用 `PROC-001`。
 
 ### 11.11 本节速览
 
 | # | 裁决 |
 |---|---|
-| 1 | 存储形态、产物语料路径与格式 → **target 词汇表**；key 体系、语料发现/合并/校验/回退 → **编译器机制**；locale 集 → **BIR 顶层应用级**（BIR 0.5） |
+| 1 | 存储形态、产物语料路径与格式 → **target 词汇表**；key 体系、语料发现/合并/校验/回退 → **编译器机制**；locale 集 → **BIR 顶层应用级**（BIR 0.5；**修订：实际落地为 0.6**，见 §11.3 / §11.10 #2 注记） |
 | 2 | key 由 **IR 坐标派生**（闭集生产者，§11.1 表），target 只决定载体格式，不得重命名 |
 | 3 | 固定 chrome（`ui.*` / `err.*`）**改归 target**——编译器只派生有 IR 坐标的 key |
 | 4 | 输入语料 `<输入目录>/i18n/<locale>.yaml`（编译器输入契约）；产物语料由 `paths.i18n_*` 声明 |

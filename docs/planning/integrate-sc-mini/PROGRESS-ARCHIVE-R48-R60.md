@@ -10,7 +10,7 @@
 > 只有要查**原始论证（行号 / 实验输出 / 逐条复现）**时才按号进来。
 >
 > **寻址关系**：外部文档写「`PROGRESS.md §67`…`§85`」这类引用 ⇒ 指向本文件；
-> `§6–§66` ⇒ `PROGRESS-ARCHIVE-R20-R47.md`；`§86–§89` ⇒ `PROGRESS-ARCHIVE-R61-R64.md`；`§90` 及以后仍在 `PROGRESS.md`。
+> `§6–§66` ⇒ `PROGRESS-ARCHIVE-R20-R47.md`；`§86–§89` ⇒ `PROGRESS-ARCHIVE-R61-R64.md`；`§90–§93` ⇒ `PROGRESS-ARCHIVE-R65-R67.md`；`§94` 及以后仍在 `PROGRESS.md`。
 
 ---
 

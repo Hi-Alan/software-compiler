@@ -1,7 +1,7 @@
 # 把 sc-mini 整合进父项目 software-compiler：执行总索引
 
-**As-of：** 2026-10-15（状态表与进度快照按 [R61 剩余任务盘点](reports/R61-remaining-tasks-audit.md) 复核同步）
-**状态：** 22 个正式任务中全部交付 16、部分交付 5（S6a/S6b/S6c/S7a/S3d）、未交付 1（S7b）；6 项待 owner 裁决，见 [R61](reports/R61-remaining-tasks-audit.md) §2–§5。
+**As-of：** 2026-10-15（按 [PROGRESS.md](PROGRESS.md) §0 / §2 / §3，第六次拆分之后）
+**状态：** 22 个正式任务中全部交付 19、部分交付 3（S6a / S6b / S7b）。D-43：按顺序派 S6a 批次 1→2→3，再派 S6b。同一时刻一个代码 subagent。T2 仍不排期。
 **读者：** 执行这些任务的 subagent（例如 Composer 2.5）和审阅它们的人
 
 本目录取代 `SC/docs/archive/plans/merge-sc-into-parent.md`（历史来源）。旧文档提出的"复制包 + 改写 import"路线已被否决，原因见 [`00-decisions.md`](00-decisions.md) §0。
@@ -131,35 +131,35 @@ flowchart TD
 | S4 | ✅ **已交付**（阶段 A 获批 owner 2026-10-05 + 阶段 B 代码 2026-10-09）：[RFC-0018](../../rfcs/RFC-0018-reporting-metrics-breakdown.md)（`accepted`）+ [报告 A](reports/S4-A.md) + [报告 B](reports/S4-B.md)：Pattern 闭集校验与 CapIR 投影（CEL 出口 EXPR-PROJ-001）、v2 lowering（tir2 metrics/ranges/dimensions/breakdowns 载体）、DP L1 授权裁剪（PAT-RPT-028）+ L4 StatsShape/BreakdownShape、laravel/vue v2 模板渲染 stats/breakdown 端点与前端读取、`storage.aggregates`（median query 形态）/`storage.buckets` 词汇表、crm 样例 Visit 实体 + 三层 golden 归因重生成、**双方言 SQL golden**（产物真实 SQL 于 SQLite + MySQL 8 实跑 26/26）、`reporting.x6` conformance（27 负例覆盖全部活跃 PAT-RPT 错误码 + EXPR-PROJ-001）、T2 metrics 场景窗口恒等式实跑全绿 + 证伪 | 实跑抓到并修复 3 个真缺陷：reporting 路由被 apiResource 遮蔽（404）、产物模型 fillable 丢 created_at、PAT-RPT-028 状态 drift（Reserved→Active + 负例）；median breakdown 为能力边界（显式 build failure）；BIR 无可声明时间字段 → bucket 维度待 BIR 0.3；CEL→SQL 归 S7a |
 | S3c | ✅ **已交付**（见 [报告](reports/S3c.md)）：L3 请求面接入编译（DP 单源键集 × lower 物理列 join，`capir` 分页注释按"crud 基线 20/100 生效"归因修正）+ L4 WireContract（`internal/projection/wire`；L1–L3 留在 projection，`go list -deps` 证明无反向依赖；ReadShapes 逐字取 DP L2；产物 `data.projection.yaml` `views:/entities:/wire:` 三段）+ CrossCheck 七条逐项裁决（WIRE-001 独立保留并以 `wire.x6` 负例入 conformance，WIRE-002/003/004 构造保证 + 回归护栏，WRN-006/WIRE-014/015 延后 PS）+ 四套 v2 模板只读 L4（api.ts path 与 resource toArray 键集均来自 wire sources，`TestWireIsReadOnly` 证明不回写 frontendTIR.Types）+ G4 搜索列静默丢弃改显式 error | stats/breakdown 数据来源已由 S4-B 闭合；command/export Source 归 S5；WIRE-014/015 与 WRN-006 随 PS 接入启用 |
 | S5b | ✅ **已交付**：A 阶段 [RFC-0020](../../rfcs/RFC-0020-action-contract.md)（`accepted`，owner 2026-10-09）+ B 阶段 B-1..B-6（Action 六环闸门 · command effects 单事务 · vue v2 前端动作面 · `actions.x6`），见 [报告 A](reports/S5b-A.md) / [报告 B](reports/S5b-B.md) | 见 R61 §2 |
-| S6a | 🔄 **部分交付**：①`1cec514`（labels 派生重构 + 行级命令/selection UI + 呈现形状断言）；②批次 3 的 `stat-bar`/`breakdown-table` **已接通**（由 **S4-B**：生产 `internal/projection/wire/wire.go:673`/`:702`；消费 `templates/vue.v2/overlays/list.vue.jet:213`/`:242`（vue-cap 同）；门控 `internal/render/v2/pipeline_frontend_realtemplate_test.go:200`/`:228`）；③**未接通**：阶段 A 理论修订 · 批次 1 interact · 批次 2 layout · 批次 3 的 `filter-bar`/`related-list`。`ps:interaction`/`ps:overlay` 已 owner 裁 doc-only 退休（不阻塞）。⚠️ S3d 切片 C 的 `ps:blocks` = form `field-group`，与上述 dashboard 块**不同物** | 见 R61 §7 |
-| S6b | 🔄 **部分交付**：阶段 A ✅（修订 [RFC-0007](../../rfcs/RFC-0007-i18n-localization.md)，纯文档，见 [报告](reports/S6b-A.md)）；阶段 B（代码）⏳ **阻塞在 owner** —— `RFC-0007` 仍 `draft`，须先获批 | 见 R61 §2 / §3 |
-| S6c | 🔄 **RFC 已写完**：[RFC-0022](../../rfcs/RFC-0022-remaining-bir-concepts.md)（`proposed`，Scopes / ViaChain / 序关系三节，仅落点裁决不写代码），见 [报告](reports/R22-s6c.md)；⏳ 待 owner 审阅（⚠️「写完停下等人审」是任务书的**停止点**，非「不能开工」；后续代码任务获批后另派） | 见 R61 §3（S6c） |
-| S7a | 🔄 **部分交付**：S7a-1 ✅（分析轨骨架 + 共享词汇 accessor + 码注册 + `analytics.x6`，见 [报告](reports/S7a-1.md)）· S7a-2a ✅（SQL 双方言 + `analytics.json` 产物闸门，见 [报告](reports/S7a-2a.md)）· S7a-2b 切片 1 ✅（`catalog.json` 投影，`21903f4`，见 [报告](reports/R22-s7a2b-catalog.md)）；余 S7a-2b（`SKILL.md` once 策略 + catalog 字段表语义）⏳ **待 owner 裁** | 见 R61 §2 / §3 |
-| S7b | ⏳ **未开工**：依赖 S7a 收尾；任务书要求阶段 A 先写范围报告（`reports/S7b-A.md`）「写完停下等人审」，仓内**尚无**该报告，`packages/` 下亦无 `analytics-laravel` | 见 R61 §2 / §3 |
+| S6a | 🔄 **部分交付**：①`1cec514`（labels 派生重构 + 行级命令/selection UI + 呈现形状断言）；②批次 3 的 `stat-bar`/`breakdown-table` **已接通**（由 **S4-B**：生产 `internal/projection/wire/wire.go:673`/`:702`；消费 `templates/vue.v2/overlays/list.vue.jet:213`/`:242`（vue-cap 同）；门控 `internal/render/v2/pipeline_frontend_realtemplate_test.go:200`/`:228`）；③阶段 A 已接受（D-37）。D-43 按顺序派批次 1→2→3，当前只派批次 1。`filter-bar`/`related-list` 仍未接通。Q1/Q4 留到派批次 1 时再裁。`ps:interaction`/`ps:overlay` 已 doc-only 退休。⚠️ S3d 切片 C 的 `ps:blocks` = form `field-group`，与 dashboard 块不同物 | 见 [PROGRESS.md](PROGRESS.md) §0 |
+| S6b | 🔄 **部分交付**：阶段 A ✅（修订 [RFC-0007](../../rfcs/RFC-0007-i18n-localization.md)，纯文档，见 [报告](reports/S6b-A.md)）；阶段 B（代码）排在 S6a 三个批次之后（D-43）。RFC-0007 已 `accepted`（D-35），正文是 §11。`BIR-033/034/035` 已改为暂不迁移（D-39），不注册 `KERN-023/024/025` | 见 [PROGRESS.md](PROGRESS.md) §0 |
+| S6c | ✅ **计划任务已完成**（任务书只要求 RFC）：[RFC-0022](../../rfcs/RFC-0022-remaining-bir-concepts.md) 已 `accepted`（D-30）。不另派实现批 | 见 [PROGRESS.md](PROGRESS.md) §0 |
+| S7a | 🔄 **部分交付**：S7a-1 ✅（分析轨骨架 + 共享词汇 accessor + 码注册 + `analytics.x6`，见 [报告](reports/S7a-1.md)）· S7a-2a ✅（SQL 双方言 + `analytics.json` 产物闸门，见 [报告](reports/S7a-2a.md)）· S7a-2b 切片 1 ✅（`catalog.json` 投影，`21903f4`，见 [报告](reports/R22-s7a2b-catalog.md)）；S7a-2b 已收尾（`86dbe01`，once）。O3 / WIRE-014 按 D-32 不做。不加版本戳（D-33）。**计划范围已交付** | 见 [PROGRESS.md](PROGRESS.md) §0 |
+| S7b | 🔄 **编译器侧第一片已合入**（`c914bea`）。PHP 第一片（[S7b-B](reports/S7b-B.md)）与 GROUP BY 小片（[S7b-C](reports/S7b-C.md)）都已落盘、未提交。visits 内层孔仍只声明 | 见 [PROGRESS.md](PROGRESS.md) §0 / §96 / §97 |
 | S7c | ✅ **已交付**（`b56ef72`，补 `794cb36`）：Go/gin 第二后端 target（词汇表 · overlay · once ABI · T1 检查），见 [报告](reports/S7c.md) | 见 R61 §2 |
 | T12 / T12a / T12b | T12a ✅ **已交付**（2026-10-08）：声明式验证分层（`scc conformance --extension targets.x6`：T1 target 静态层 `verify:` + T2 行为层 `runtime:`/scenarios，取代 run.sh 命令式脚本；分层计数与 skipped 显式呈现、不并入 pass）+ 三样例实跑全绿（T0 50/50、T1 4/4、T2 6/6、skipped 0：crm crud+派生冒烟、quote-to-cash lifecycle/validation、procurement composite）+ 原 PHP acceptance v2 管线支持（125 条断言实际执行：M1 8/10 + OTC 4/5，剩余失败为已登记 v2 能力缺口），见 [报告](reports/T12a.md) | cap 对条目已闭合（2026-10-09，crm-cap：T1 3 检查 + T2 5 场景 + once_abi 全绿，见 [S3d-prebatch 报告](reports/S3d-prebatch.md)）；v2 能力缺口（search/filter/sort、received_cents 累加）归 S3b/S5 闭合，其 S3d 阻断判定待 owner 裁决 |
 | T12b | ✅ **已交付**（`4a2180c`）：四个新增能力行为场景（Service effect / 事务回滚 / 授权键集 / 行级拒绝）+ 新增能力迁移矩阵登记，见 [报告](reports/T12b.md) / [selection-binding](reports/T12b-selection-binding.md) | 见 R61 §2 |
-| S3d | 🔄 **owner 已裁（2026-10-14）**：走「先补 v2 前端投影载体，再删 v1」；**B 批（删 v1）已合入主线**（`5a6c19b`，报告 `088fd0f`）、**C1 改名已合入主线**（`a589e9d` + `fc6c2d3`：`internal/tir2`→`internal/tir` + `*.ir.v2.yaml`→`*.ir.yaml`）；余 **C2（改名第二部分：`target.v2.yaml` / `templates/<name>.v2` 去 `.v2`）未做**，已登记为 **B·攒批**（弱协调，非阻塞，见 [OPEN-QUESTIONS §8](OPEN-QUESTIONS.md)） | 见 R61 §2 / §3 |
+| S3d | 🔄 **owner 已裁（2026-10-14）**：走「先补 v2 前端投影载体，再删 v1」；**B 批（删 v1）已合入主线**（`5a6c19b`，报告 `088fd0f`）、**C1 改名已合入主线**（`a589e9d` + `fc6c2d3`：`internal/tir2`→`internal/tir` + `*.ir.v2.yaml`→`*.ir.yaml`）；**C2 已合入**（`37c2d2b`）。切换动作完成 | 见 [PROGRESS.md](PROGRESS.md) §0 |
 | 工作区收尾 | ✅ **已完成**（2026-10-08）：在途工作按 10 个 commit 归属提交、WIRE-007 锁步修复、复验全绿，见[报告](reports/workspace-closure-2026-10-08.md) | prespec 拆包与 AGENTS.md 覆盖两处发现待 owner 确认（报告 §4.2/§4.3） |
 
-### 进度快照（2026-10-15，按 [R61 复核](reports/R61-remaining-tasks-audit.md)）
+### 进度快照（2026-10-15，按 [PROGRESS.md](PROGRESS.md) §2）
 
-按 §3 的 22 个正式任务计数；计划修订不另算任务，旧 T12 是兼容入口，不重复计数。RFC 获批只算部分完成，不算代码任务整体交付。
+按 §3 的 22 个正式任务计数。下面 2026-10-08 / 10-09 的复验行是历史记录，不是当前断点。
 
 | 指标 | 数值 |
 |---|---|
 | 正式任务总数 | 22 |
-| 全部交付 | 16：S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a（全批次）、S3b（四套 target）、S3c、T12a、T12b、S4（A+B）、S5（A+B）、S5b（A+B-1..B-6）、S7c |
-| 部分交付 | 5：S6a（仅正交首批 / 主交付未做）、S6b（A ✅ / B 阻塞在 owner）、S6c（RFC 已写完、待审阅）、S7a（1/2a/切片1 ✅ / 余项待裁）、S3d（B 批 + C1 ✅ / C2 未做） |
-| 尚未交付 | 1：S7b（未开工） |
-| 按任务数量完成率 | 16/22，约 73%；不代表工时或剩余规模比例 |
-| 当前批次 | owner 已裁 S3d「先补 v2 载体再删 v1」；B 批（删 v1，`5a6c19b`）与 C1 改名（`a589e9d` + `fc6c2d3`）已合主线；余 C2（B·攒批，弱协调）与 6 项 owner 裁决，见 [R61](reports/R61-remaining-tasks-audit.md) §2–§5 |
+| 全部交付 | 19：上表已交付项，加上 S3d、S6c、S7a |
+| 部分交付 | 3：S6a（阶段 A 已接受，代码批次未派）、S6b（RFC 已接受，阶段 B 未派）、S7b（编译器两片与 PHP 第一片都已落盘，未提交） |
+| 尚未交付 | 0。S7b 不再算「未开工」 |
+| 按任务数量完成率 | 19/22。不代表剩余工时。S7b 的 PHP 第一片已落盘、未提交。S6a 与 S6b 仍没有开工令 |
+| 当前断点 | D-43 已下令按顺序完成 S6a 与 S6b。当前只派 S6a 批次 1。T2 仍不排期。见 [PROGRESS.md](PROGRESS.md) §0 / §3 |
 | 2026-10-08 现场复验（工作区收尾） | `go build -o /tmp/scc-wt ./cmd/scc` 成功；`/tmp/scc-wt conformance` 50/50 全绿 exit 0；`go test -count=1 ./...` 全部通过（含新注册 WIRE-007 后的 `internal/diagnostic` 锁步与 `internal/projection`）。PHP/四套 target 最终验收未在该次复验中运行 |
 | T12a 验收（2026-10-08） | `targets.x6`：T0 50/50、T1 4/4、T2 6/6、skipped 0；`go test -count=1 ./...` 全绿；`internal/conformance` 工具链字面量 grep 零命中；原 PHP acceptance v2 管线 125 条断言实际执行 |
 | S4-B 验收（2026-10-09） | `reporting.x6` 27/27（T0 77/0）；`targets.x6` T0 50/0 + T1 4/0 + T2 7/0（含新 `crm_metrics_windows` 场景）；双方言 SQL golden（SQLite + MySQL 8 docker 实跑产物 SQL）26/26；`wire.x6` 51/51；conformance 50/50；`go test -count=1 ./...` 全绿 |
 | S3d 前置收尾验收（2026-10-09） | `targets.x6` 最终复跑 T0 50/0 + T1 12/0 + T2 13/0（crm-cap 条目：T1 3 检查含 service_contracts + T2 5 场景 + once_abi，0 skipped，exit 0）；`wire.x6` 51/0、`reporting.x6` 77/0、`service.x6` 66/0、conformance 50/0；`go test -count=1 ./...` 全绿（含新增 capabilities_probe / onceabi_crmcap） |
 
-2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。S3c L3/L4/CrossCheck/模板接线/G4 已于 2026-10-08 交付（[报告](reports/S3c.md)，conformance 50/50 + `wire.x6` 负例 51/51）。T12a 已于 2026-10-08 交付（[报告](reports/T12a.md)，`targets.x6` T0 50/50 + T1 4/4 + T2 6/6、skipped 0）。S3a 收尾实现批、T12a cap 对条目与 T12a 映射清尾已于 2026-10-09 随 S3d 前置收尾批交付（[报告](reports/S3d-prebatch.md)）。核心剩余工作见 [R61 剩余任务盘点](reports/R61-remaining-tasks-audit.md) §2：未交付 S7b，部分交付 S6b/S6c/S7a/S3d（C2 改名第二部分未做）。
+2026-10-05 至 2026-10-08 的在途工作（S3a-4、S3a-5/documentflow、S3b 两套 cap、S3c L3 起步）已于收尾时按批次归属提交，见[工作区收尾报告](reports/workspace-closure-2026-10-08.md)。S3c L3/L4/CrossCheck/模板接线/G4 已于 2026-10-08 交付（[报告](reports/S3c.md)，conformance 50/50 + `wire.x6` 负例 51/51）。T12a 已于 2026-10-08 交付（[报告](reports/T12a.md)，`targets.x6` T0 50/50 + T1 4/4 + T2 6/6、skipped 0）。S3a 收尾实现批、T12a cap 对条目与 T12a 映射清尾已于 2026-10-09 随 S3d 前置收尾批交付（[报告](reports/S3d-prebatch.md)）。核心剩余工作见 [PROGRESS.md](PROGRESS.md) §2.2：D-43 按顺序做 S6a 三个批次，再做 S6b 阶段 B。当前只派批次 1。T2 仍不排期。
 
 每个任务结束时更新本表的任务状态、报告链接和当前检查点；未完成任务保持 pending，不宣称整合已落地。
 
@@ -167,7 +167,7 @@ flowchart TD
 
 ADR 已于 2026-10-04 获批；S1/S2a 已交付，不再等待 ADR。S4/S5 的 RFC 已获批，其代码阶段（S4-B → S5-B）**均已交付**（见上表）。
 
-S3c 所需 laravel/vue/vue-cap 模板已交付，S3c 本体已交付（L3/L4/CrossCheck/模板接线，stats/breakdown 消费已由 S4-B 闭合，command/export 消费归 S5）；T12a 已交付（机制 + 三样例实跑 + cap 对条目，四套 target T1/T2 全覆盖）。S4-B 已于 2026-10-09 交付（[报告](reports/S4-B.md)，reporting.x6 27/27 + 双方言 SQL golden + T2 窗口恒等式实跑全绿）。S3d 前置收尾批已于 2026-10-09 交付（[报告](reports/S3d-prebatch.md)，targets.x6 最终复跑 T0 50/T1 12/T2 13 全绿 0 skipped）；当前剩余见 [R61](reports/R61-remaining-tasks-audit.md) §2（未交付 S7b；部分交付 S6b/S6c/S7a/S3d）。
+S3c 所需 laravel/vue/vue-cap 模板已交付，S3c 本体已交付（L3/L4/CrossCheck/模板接线，stats/breakdown 消费已由 S4-B 闭合，command/export 消费归 S5）；T12a 已交付（机制 + 三样例实跑 + cap 对条目，四套 target T1/T2 全覆盖）。S4-B 已于 2026-10-09 交付（[报告](reports/S4-B.md)，reporting.x6 27/27 + 双方言 SQL golden + T2 窗口恒等式实跑全绿）。S3d 前置收尾批已于 2026-10-09 交付（[报告](reports/S3d-prebatch.md)，targets.x6 最终复跑 T0 50/T1 12/T2 13 全绿 0 skipped）；当前剩余见 [PROGRESS.md](PROGRESS.md) §2.2 与 §3。
 
 ### S2a 交付时遗留（历史记录）
 

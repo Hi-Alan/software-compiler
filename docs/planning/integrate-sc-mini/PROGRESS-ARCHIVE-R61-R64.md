@@ -10,7 +10,7 @@
 >
 > **寻址关系**：外部文档写「`PROGRESS.md §86`…`§89`」这类引用 ⇒ 指向本文件；
 > `§67–§85` ⇒ `PROGRESS-ARCHIVE-R48-R60.md`；`§6–§66` ⇒ `PROGRESS-ARCHIVE-R20-R47.md`；
-> **`§90` 及以后仍在 `PROGRESS.md`**。
+> **`§90–§93` ⇒ `PROGRESS-ARCHIVE-R65-R67.md`；`§94` 及以后仍在 `PROGRESS.md`。**
 
 ---
 

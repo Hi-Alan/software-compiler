@@ -2,6 +2,35 @@
 
 > **规则索引，不是流水账**：实测细节在 `.workbuddy/memory/YYYY-MM-DD.md`；与 `PROGRESS.md` §4（纪律速查）/§5（十五条判据）互为镜像。
 
+## 0. 环境约定：composer 国内镜像（owner 2026-10-16 定，本仓唯一选定的镜像源）
+**固定用腾讯云：`https://mirrors.cloud.tencent.com/composer/`**，以后 composer 安装一律走它。
+
+**用法**（容器内跑 composer 时，写一份 `COMPOSER_HOME` 下的 config.json）：
+```json
+{"config":{"secure-http":false},"repositories":[{"type":"composer","url":"https://mirrors.cloud.tencent.com/composer/","canonical":true}]}
+```
+配`COMPOSER_HOME=/tmp/ch`（容器内可写目录），`HOME` 已被 `.env`/cache 占用不要复用。
+
+**实测筛选结论（勿再重复试错）**：
+| 镜像 | `cel-php 2.0.0` 元数据 | 完整安装 | 耗时 |
+|---|---|---|---|
+| **腾讯云 `mirrors.cloud.tencent.com/composer/`** | ✅ 有 | ✅ PASS（40 包，脚本跑到底） | **20.9s / 22.4s** |
+| 华为云 `mirrors.huaweicloud.com/repository/php/` | ✅ 有 | ❌ FAIL（security advisory 阻断） | 2:55 |
+| 阿里云 `mirrors.aliyun.com/composer/` | ❌ **过期快照**（只有 dev 版） | ❌ FAIL（canonical 抢优先级，`could not be resolved`） | — |
+| 网易 `mirrors.163.com/composer/` | HTTP 404 | — | — |
+
+⛔ **不要写 `"packagist.org": false`**：产物含 `sra-laravel` path repository，禁默认源会连path 源一起解析失败（实测 5.2s FAIL）。**只加镜像、不禁默认源。**
+
+🔴 **镜像只能加在 composer 执行点，不能改镜像**：`scc-acceptance-php:8.4` 锁版禁 pull/build。
+composer 的真实执行点是 **`scripts/field-authz-acceptance.sh:131`**（`actions.x6` 走
+`scripts/field-authz-run.sh` → 此文件），**不是** `scripts/acceptance.sh:320`
+（那是另一条链路）。⛔ `regress.sh` 里没有 docker/composer 字样，别在那里找。
+
+⚠️ **引用耗时数字须写明基线条件**：`field-authz-acceptance.sh:130` 有 `rm -f composer.lock`
+（因 path repository，lock 不认它），故**真实条件是「无 lock」**。同条件基线（packagist 直连）
+后台实测 **11m02s**，腾讯云镜像 **30.5s** ⇒ **约 21.7 倍**，端到端 field-authz 11 项断言全 PASS。
+同条件曾出现 58.6s 与 662s 两次巨大差异（网络波动大）⇒ **只引用单次实测值，不要引用历史好值。**
+
 ## 1. 最高架构原则：编译器不认识业务，也不认识 target
 决策前必问：**换 target 会变吗**（→target 词汇表）？换业务会变吗（→BIR/Pattern）？是**机制**（→编译器）还是**约定**（→target）？
 - 系统性违例清单（42 处：阻塞 6/重要 18/次要 18）：`reports/target-genericity-audit-2026-10-13.md`。核心：`/api` 前缀与 `:id` 形态在 pattern 层写死（`crud.go:156`/`search.go:164`）且 `wire.go:610/634/668/727` 持第二份；命名/类名配方、谓词→目标语言编译、SQL 骨架在 Go；v1 管道 `render/pipeline` 是系统性违例区。
