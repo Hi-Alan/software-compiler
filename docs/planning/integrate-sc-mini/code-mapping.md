@@ -93,11 +93,23 @@ D-44 允许且只允许四个新号，外加**注册映射表已有的 `PRES-023
 | `PRES-072` | error | advisory 会让 BIR `required` 字段无法填写（把该字段渲染成只读 / 失效） | D-44 §3 · §2.3.3 限制 2 | active · `validateAdvisoryRelation` |
 | `PRES-073` | error | advisory 的 `when` 缺失、不是闭集谓词、或引用了视图未声明的字段（限制 3 的两半合用一号） | D-44 §3 · §2.3.3 限制 3 | active · `validateAdvisoryRelation` + `checkSlotsAndCondition` |
 
-**四条限制 → 四个号，一一对应**（`conformance/extensions/interact.x6/manifest.yaml` 各一个 `negative_patch`）：限制 1 → `PRES-071`，限制 2 → `PRES-072`，限制 3 → `PRES-073`（两个反例：op 越界 / 字段在视图外）。限制 4 是 **info**，不是拒绝，因此**无法**用 `negative_patch` 断言（该类型要求编译失败、且按 error 级别计数），**改用 `PRES-070`**。
+**四条限制 → 四个号，一一对应**（`conformance/extensions/interact.x6/manifest.yaml` 各一个 `negative_patch`）：限制 1 → `PRES-071`，限制 2 → `PRES-072`，限制 3 → `PRES-073`（三个反例：when 缺失 / op 越界 / 字段在视图外）。限制 4 是 **info**，不是拒绝，因此**无法**用 `negative_patch` 断言（该类型要求编译失败、且按 error 级别计数），**改用 `PRES-070`**。
 
 ⛔ **不复用 `EXPR-PROJ-002`**：该号语义是「服务端规则投不到客户端」，与 advisory 的「客户端规则服务端不校验」方向相反、条件不同（D-44 §2 明令禁止挪用）。
 
 **与纯呈现类的分工**：纯呈现类的 `when` 违规仍用原有一对（谓词形态 `PAT-VAL-020`、字段在视图外 `PRES-002`）；advisory 通道的限制 3 **整体**归 `PRES-073`——「`when` 必须是闭集谓词且只引用视图内字段」是作者在一处修完的一条规则。
+
+## 3.4 R72 新增的码（D-46）
+
+本号是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*`、§3.3 的 `PRES-070..073` 同类，故**不计入 §2 统计**。§2 的 211 / 20 / 2 与合计 233 四个数字**不变**。
+
+D-46 允许且只允许这一个新号。⛔ 不填 `I18N-001`/`007`（两者 reserved，语义不可表达）；⛔ 不复用 `I18N-010`——该号前置是「声明了 `localized_string` 而 target 无 `storage.i18n`」，本号前置是「声明了 `locales:` 而 target 无 `paths.i18n_catalog`」，混用会让只有 `locales:` 的应用继续静默成功。
+
+| 父项目码 | 级别 | 含义 | 出处 | 状态（抛出点） |
+|---|---|---|---|---|
+| `I18N-013` | error | 应用声明了 `locales:`，但所选 target 没有 `paths.i18n_catalog`（每个不合格的已请求 target 一条；`laravel-cap`/`vue-cap` 声明了该 slot，故豁免） | D-46 · `reports/S6b-B.md` §9.6 | active · `internal/compile/i18n_target.go` `checkI18NTargetCatalog` |
+
+RFC-0007 §11.9 的码表停在 `I18N-012`；本号**不在 RFC 正文内**（与 `PRES-070..073` 同一处置：父项目侧登记，不改 RFC 正文）。
 
 ## 4. 逐码映射
 

@@ -518,7 +518,9 @@ var codeTable = []CodeDef{
 	// Source: RFC-0007 §11.9 (accepted, D-35), code-mapping.md §3.2. The
 	// numbers are pre-registered; this batch enables 002..006 and 008..012
 	// and keeps 001 / 007 reserved. Nothing outside this range is added
-	// (RFC-0007 §11.9 "不预留死号").
+	// (RFC-0007 §11.9 "不预留死号"). I18N-013 arrives later and from outside
+	// that section: it is a parent-side number assigned by D-46, so the RFC's
+	// §11.9 table still ends at I18N-012.
 	//
 	// I18N-001 was sc-mini's "locales declared twice (BIR + i18n/locales.yaml)".
 	// §11.3 removed the second declaration site, so the condition is no
@@ -540,4 +542,11 @@ var codeTable = []CodeDef{
 	{Code: "I18N-010", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field is declared but the target declares no usable storage.i18n strategy (the coverage contract: a missing entry fails the build, never an empty string)", Status: StatusActive},
 	{Code: "I18N-011", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field participates in locale-sensitive query, filter, sort or search, but the selected target strategy cannot support it (no silent fallback to source-language ordering)", Status: StatusActive},
 	{Code: "I18N-012", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "the application-level locales declaration is invalid (empty table, duplicate entry, or malformed tag)", Status: StatusActive},
+	// I18N-013 is a parent-side number with no sc-mini source (D-46, same
+	// class as PRES-070..073): RFC-0007 §11.9 stops at I18N-012 and the RFC
+	// is not amended for it. The condition is "locales declared, but the
+	// target being rendered declares no paths.i18n_catalog", judged per
+	// requested target — never a reuse of I18N-010, whose premise is a
+	// declared localized_string field.
+	{Code: "I18N-013", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "the application declares locales but the selected target declares no paths.i18n_catalog, so the catalogs cannot be written (per requested target: the build refuses rather than silently publish no translations)", Status: StatusActive},
 }

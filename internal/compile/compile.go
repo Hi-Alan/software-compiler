@@ -439,6 +439,24 @@ func runV2(opts Options) (*Result, error) {
 				return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 			}
 		}
+		// The static track's target half (RFC-0007 §11.8, D-46): a build that
+		// declares `locales:` needs a target with somewhere to write the
+		// catalogs. Judged per REQUESTED target and before anything is
+		// written, so laravel + vue-tdesign is two refusals rather than the
+		// first one masking the second. It sits beside checkI18NTarget, after
+		// it, so an application that also declares `localized_string` keeps
+		// seeing its I18N-010 first.
+		if len(check.Business.Locales) != 0 {
+			for _, r := range []*render2.Renderer{backendRenderer, frontendRenderer} {
+				if r == nil {
+					continue
+				}
+				check.Diagnostics = append(check.Diagnostics, checkI18NTargetCatalog(check.Business.Locales, r.Target)...)
+			}
+			if diagnostic.HasErrors(check.Diagnostics) {
+				return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+			}
+		}
 
 		// The S2b writer path: once-declared outputs are expanded against the
 		// IR first, the previous build's developer-owned files are carried into

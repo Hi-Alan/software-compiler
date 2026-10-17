@@ -29,6 +29,32 @@ var jsonI18NStrategies = map[string]bool{
 	"per_field_json": true,
 }
 
+// checkI18NTargetCatalog enforces the static track's target half (RFC-0007
+// §11.8, D-46): an application that declares `locales:` must render through a
+// target that has somewhere to write the catalogs. A target with no
+// `paths.i18n_catalog` slot cannot publish them, and a build that succeeds
+// while dropping every translation is exactly the silent degradation §11
+// forbids. The slot is asked of the target, never matched against a list of
+// target names, so a new target that declares the slot is covered on arrival.
+//
+// This is deliberately NOT folded into checkI18NTarget: that function's
+// premise is a declared `localized_string` field, this one's is a declared
+// `locales:`. One function serving both premises would leave an application
+// with locales and no localized_string succeeding in silence — the shape this
+// code exists to reject.
+func checkI18NTargetCatalog(locales []string, target *render2.Target) []diagnostic.Diagnostic {
+	if len(locales) == 0 || target == nil || target.HasSlot("i18n_catalog") {
+		return nil
+	}
+	return []diagnostic.Diagnostic{{
+		Code: "I18N-013", Severity: diagnostic.SeverityError,
+		Location: "paths.i18n_catalog",
+		Message: fmt.Sprintf("target %s has no i18n product path: it declares no paths.i18n_catalog slot, so the catalogs for this application's locales: [%s] could not be written; the build refuses rather than publish an application whose every translation is missing",
+			target.Name, strings.Join(locales, ", ")),
+		Source: trace.DocumentElement("target.yaml"),
+	}}
+}
+
 // checkI18NTarget enforces the dynamic track's target half (RFC-0007 §11.6,
 // S6b-B): a BIR that declares `localized_string` needs a target whose
 // storage.i18n can honour the declaration, and any search over such a field
