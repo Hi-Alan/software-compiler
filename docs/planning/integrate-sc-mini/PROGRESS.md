@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> **最后更新：2026-10-17（第七次拆分：§94–§98 移入归档。S6a、S6b 正式任务已交付。下一步只做 §3 里不需要新号的收口）**
+> **最后更新：2026-10-17（R72 已验收：`I18N-013` 落地。当前无代码可派。T2 不排期）**
 
 > 🔴 **第七次拆分（2026-10-17）**：§94–§98 逐字移入 `PROGRESS-ARCHIVE-R68-R98.md`。§90–§93 仍在 `PROGRESS-ARCHIVE-R65-R67.md`。
 >
@@ -34,9 +34,9 @@
 | **S6c** | 计划任务只要求写 RFC。RFC-0022 已 `accepted`（D-30）。不另派实现批 |
 | **S6a** | 阶段 A 已接受（D-37）。**三个批次全部完成并收口**：批次 1 = `reports/S6a-B1.md` + `S6a-B1-closeout.md`（五码 `PRES-023`/`070`/`071`/`072`/`073` 注册且有抛出点；`InteractionRule` 在 Go 源码 0 命中；`interact.x6` 10 负 + **1 正**）；批次 2 = `reports/S6a-B2.md`；批次 3 = `reports/S6a-B3.md` + `S6a-B3-closeout.md`（`vue-cap` 分支接通 + enum 闭集前端生效；`…DataPathIsL4` 与 `…ReadTheApiClient` 两条门控已改为遍历两目标） |
 | **S6b** | 阶段 A 已接受（RFC-0007 §11）。**阶段 B 已交付、有阻塞**（`reports/S6b-B.md`）：相 0 版本位 **0.6**（0.5 已归 RFC-0023）· 相 1 静态轨（key #1–#7/#9、`<input>/i18n/<locale>.yaml`、`I18N-002..006`）· 相 2 两 target 产物（`src/i18n/*.json`+`index.ts`；`lang/<locale>/<group>.php`）· 相 4 `scc i18n scaffold` once 均完成；🔴 **相 3 仅编译器侧完成**：`storage.i18n` **无任何 target 声明**（lead 复核确认）⇒ 动态轨运行时侧无验证。7 项待裁见 §3 #28 |
-| **S7b** | 编译器侧第一片已合入（`c914bea`）。PHP 第一片已落盘（§96，未提交）。GROUP BY 形状小片已落盘（§97，`reports/S7b-C.md`，未提交） |
-| **待裁** | 见 **§3**。⚠️ 本节曾误记为「无」，2026-10-16 重整：owner 已裁 decimal 缺陷**只登记不修**；仍待裁 **6 项**（§3 #24–#28，其中 #28 一格里装了 S6b-B 的 7 个子项）。#23 已裁、只登记 |
-| **下一步** | 22 个正式任务已交付。下一刀只收口 §3 #26 与 #27，不重开 S6b，不开新号。#24、#25、#28 仍待裁。T2 仍不排期 |
+| **S7b** | 编译器侧第一片 `c914bea`。PHP 第一片与 GROUP BY 形状在 `1b05ee4`。visits 内层孔仍只声明、不补 |
+| **待裁** | 见 **§3**。D-45 / D-46 已裁完。#28-⑥ 已落地为 `I18N-013` |
+| **下一步** | R72 已验收：`I18N-013` 拒绝「有 `locales:`、无 `paths.i18n_catalog`」的已请求 target（见 `reports/R72-i18n013.md`）。**当前无代码可派**。其余按 D-45 不做。T2 仍不排期 |
 
 **过期措辞，见到不要执行**（原文在归档附录）：
 
@@ -46,8 +46,9 @@
 - 「S6a 阶段 A 待人审」—— D-37 已接受。
 - 🔴 「S6a 先补 D-44 的五个号 / Q4 仍抛 `PRES-001` / `PRES-070`…`073` 不在 `codes.go` / 批次 1 未派」—— **全部已于 2026-10-16 落地**。该组措辞曾在 2026-10-16 08:08 导致一次基于过期前提的派发令（后被 lead 拦停），**是本文件最容易过期的一处**：§0 的「下一步」行写于代码落地前一刻，代码落地后无人回写。⇒ 派发前必须落回**文件 mtime + 代码命中**复核，⛔ 只读 §0 不算复验。
 - 「D-36 本轮不派实现批」—— owner 后来用原话下令做编译器侧第一片；该片已落地。见 §94 的 D-38。
-- 「不写 PHP / §8 仍待裁 / 包尚未创建」—— D-41 已下令，包已在 `packages/analytics-laravel`（未提交）。见 §96。
-- 「MySQL 14/16、两条形状仍待裁、批复前不改编译器」—— §97 / `reports/S7b-C.md` 已把 `GROUP BY` 改成与选列相同的键表达式。`visits_by_priority.mysql.sql` 的 GROUP BY 现为 `COALESCE(CAST(CASE … AS CHAR), '')`。16/16 是报告数字，本轮 lead 没有重跑 MySQL 容器。
+- 「不写 PHP / §8 仍待裁 / 包尚未创建 / PHP 未提交」—— 包在 `packages/analytics-laravel`，已随 `1b05ee4` 提交。
+- 「MySQL 14/16、两条形状仍待裁、批复前不改编译器」—— `GROUP BY` 已与选列同一键表达式，并随 `1b05ee4` 提交。16/16 是 `reports/S7b-C.md` 的数字，lead 没有重跑 MySQL 容器。
+- 「本轮只派 #26 与 #27」—— R69 已结束。#26 闭合。#27 停住并回退，不要再派「改成遍历两个 target」。
 
 ⚠️ 本 worktree 可能有别的会话在改 `internal/conformance/targetlayer.go` 与 `AGENTS.md`。提交用路径限定，不用 `git add -A`。
 
@@ -58,9 +59,9 @@
 1. 读本文件 **§0 速览** + **§2 全局状态** + **§3 待 owner 裁决**。
 2. 读 `README.md` §3 任务表 + §4 执行纪律（纪律为强制，不重复抄在本文件）。
 3. 用 `git log --oneline -15` 与 `git status --short` 确认在途 agent 是否已落地提交。
-4. 22 个正式任务已交付。S6b 按 owner 2026-10-17 的话视为完成，不重开阶段 B。未闭合的收口在 §3 #24–#28。本轮只派 #26 与 #27。T2 不排期。
+4. 22 个正式任务已交付。D-45 / D-46 已裁完。R72 `I18N-013` 已落地。无代码可派。T2 不排期。
 5. 派发 prompt 用 `README.md` §6 模板 + 本文件 **§4 纪律速查** + **§5 十五条判据**（都是强制内容）。
-6. ⛔ **不要读归档**，除非要查某批次的原始论证。当前断点在 §0、§2、§3、§94。
+6. ⛔ **不要读归档**，除非要查某批次的原始论证。当前断点在 §0、§2、§3。§94 及以后已不在本文件。
 7. ⚠️ **派发前逐项复验「§2.3 待派发表」与 §3 待裁项**（该表已腐化过两次）。
 
 ---
@@ -71,13 +72,12 @@
 
 | 状态 | 任务 |
 |---|---|
-| ✅ 已交付（21） | 原 16 项（S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a、S3b、S3c、T12a、T12b、S4、S5、S5b、S7c），加上 **S3d**（v1 已删，C1/C2 已改名）、**S6c**（只要求 RFC，RFC-0022 已接受）、**S7a**（含 once；余项按 D-32/D-33 明确不做）、**S6a**（三批收口，`PRES-023`/`070`–`073` 已注册且有抛出点）、**S6b**（阶段 B 交付；相 3 动态轨运行时侧阻塞，见 §3 #28） |
-| 🔄 部分交付（1） | **S7b**（编译器两片与 PHP 第一片都已落盘，未提交；visits 内层孔仍只声明） |
+| ✅ 已交付（22） | 原 16 项（S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a、S3b、S3c、T12a、T12b、S4、S5、S5b、S7c），加上 **S3d**、**S6c**、**S7a**、**S6a**、**S6b**（阶段 B；相 3 运行时仍见 §3 #28）、**S7b**（`c914bea` + `1b05ee4`；visits 内层孔仍只声明、不补） |
 | ⛔ 不排期 | T2 通用性审计 24 条。D-39 继续冻结 |
 
 ### 2.2 当前断点（一句话）
 
-22 个正式任务已交付。S6b 不重开。下一刀只做 §3 #26 与 #27。#24、#25、#28 待裁。T2 仍不排期。
+22 个正式任务已交付。R72 `I18N-013` 已落地。当前无代码可派。T2 仍不排期。
 
 ### 2.3 ⚠️「待派发表」会腐化 —— 每次开新批次前必须逐项复验
 
@@ -96,15 +96,15 @@
 | # | 裁决 | 落点 |
 |---|---|---|
 | 23 | 🔴 **owner 已裁（2026-10-16）**：`decimal` 跨层 CEL 类型不一致**只在报告登记、不派代码**。事实：`internal/bir/validate.go:633-636` 把 `decimal` 归 `TypeInt`；`internal/pass/expand.go:149-158` 的 `expressionType` 无 `decimal` 分支 ⇒ 落 `default: TypeString`。⇒ 任何 `decimal`-vs-字面量 CEL 在两层之一必报 `EXPR-TYPE-001`；两层都合法的只有「两个 decimal 互比」，而那正是被 `PRES-048` 判序关系的形状。证据：`reports/S6a-B1-closeout.md` §4.4 | `internal/bir/validate.go`、`internal/pass/expand.go` |
-| 24 | S6a-B1 §3.2：`PRES-073` 是否该含「`when` 缺失」态（实现现含三态；D-44 字面两态，且**无 conformance 反例覆盖「缺失」态**） | `internal/presentation/interact.go`、`conformance/extensions/interact.x6/manifest.yaml` |
-| 25 | S6a-B1 §4.3：`code-mapping.md` 的「三行 vs 四个号」登记口径与表头数字是否要动 | `docs/planning/integrate-sc-mini/code-mapping.md` §2/§3.3 |
-| 26 | 🔴 S6a-B1 收口发现：`absent_frontend_mentions` / `expect_resource_fields`（`manifest.yaml:289-291`）**不被断言**。成因是 **v1 删除遗留的孤儿断言函数**：`assertFrontendOutputOmits`（`internal/conformance/negativepatch.go:528`，其唯一读点在 `:555`）**无任何调用点**；`runPositivePatchCase`（`:286-347`）只调 `assertEntityReadKeys`/`assertViewModes`/`assertBackendArtifact`（注释 `:325-330` 自述 v1 形状断言「removed with it」）。⇒ 修法应**恢复调用点或删孤儿函数**，⛔ 不是改字段名 | `internal/conformance/negativepatch.go` |
-| 27 | S6a-B3 收口发现：`TestRenderRealTemplateRefusedBlocksLeaveNoRegion`（`internal/render/v2/pipeline_frontend_blocks_l4_test.go:234`）**仍写死 `renderRealList(t, "vue", …)`**（`:254`）⇒ 拒绝语义的门控**只覆盖 vue**。本批已把同文件另两条门控（`…DataPathIsL4`、`…ReadTheApiClient`）改为遍历 `realFrontendTargets`；这一条按「不扩大范围」**未动**，登记待裁 | `internal/render/v2/pipeline_frontend_blocks_l4_test.go` |
-| 28 | 🔴 **S6b-B 的 7 项待裁**（明细见 `reports/S6b-B.md` §9）。本轮不派：① `storage.i18n` 无 target 声明；② 语言切换没有真请求；③ 未声明 locale 的语料无诊断码；④ `localized_string` 无 vue 表单 fragment；⑤ FormRequest 偏离 §11.8 字面；⑥ 非 cap target 带 `locales:` 时静默不产语料；⑦ 语料目录 CLI 覆盖未做 | `reports/S6b-B.md` §9 |
+| 24 | ✅ **D-45 已裁**：advisory 的 `when` 缺失属于 `PRES-073`。不改抛出条件。**反例已落地（R71，`reports/R71-pres073-when-absent.md`）** | `conformance/extensions/interact.x6/manifest.yaml` |
+| 25 | ✅ **已闭合（2026-10-17）**。`code-mapping.md` §3.3 已有 `PRES-070`–`073` 四行，并写明它们是父项目侧新号，不进 §2。表头保持 211 / 20 / 2 = 233，新分配 180。不改这四个数字 | `code-mapping.md` §2、§3.3 |
+| 26 | ✅ **R69 已闭合**。删掉无调用点的 `assertFrontendOutputOmits`，以及 `absent_frontend_mentions` / `expect_resource_fields`。没有把 v1 断言接回去。代价：已生成前端产物里是否出现 `ssn`，现在没有门控。见 `reports/R69-closeout.md` | `internal/conformance/negativepatch.go` |
+| 27 | ✅ **D-45 已裁**：测试保持只跑 `vue`。不补 cap 布局载体，不拆第 4 条。留下的缺口：cap 拒绝后不画空区域，没有持续集成 | `pipeline_frontend_blocks_l4_test.go` |
+| 28 | ✅ **D-45 + D-46 + R72**：①④ 不选存储、不补控件，继续 `I18N-010`。② 不加真请求脚本。③ 未声明语料继续跳过。⑤ 接受 `Lang::get`。⑦ 目录固定 `<input>/i18n/`。⑥ **`I18N-013` 已落地**（`checkI18NTargetCatalog`，按 `HasSlot("i18n_catalog")` 判每个已请求 target） | `internal/compile/i18n_target.go` |
 
-**已闭合，不要再当待裁**：#20 暂不迁移、#21 T2 冻结、#22 via 注释保留、#23 decimal 只登记不修、D-41 的四条范围、D-44 的五个号。原文在台账与 `PROGRESS-ARCHIVE-R68-R98.md`。
+**已闭合，不要再当待裁**：#20–#28。#28-⑥ 的实现是 R72，不是下一轮工单。
 
-**本轮可派**：#26、#27。同一时刻一个代码 subagent。#26 不得把已删除的 v1 断言接回去。
+**当前可派**：零个代码 subagent。T2 不排期。
 
 ---
 
@@ -462,5 +462,16 @@ R16–R19 的**有效结论**已并入本文件 **§5 十五条判据**。
 
 **§86–§89** 在 `PROGRESS-ARCHIVE-R61-R64.md`。**§90–§93** 在 `PROGRESS-ARCHIVE-R65-R67.md`。一行结论见上方索引。
 ⚠️ 旧文「见 §86.8.1」「见 §88.4」按头部落点对照去归档查。
+
+### 6.4 R69–R71（第七次拆分之后，未再归档）
+
+正文在 `reports/` 与 `.workbuddy/memory/2026-10-17.md`。这里只留一行，避免再胀活页。
+
+| 轮 | 一句话 |
+|---|---|
+| R69 | #26 删孤儿前端断言（`reports/R69-closeout.md`）。#27 停住回退，测试保持 `vue` only |
+| R70 | README 过期状态句对齐（`reports/R70-readme.md`）。R71 之后这些句子再次过期 |
+| R71 | `PRES-073` `advisory.when_absent` 反例落地（12 条，恰好 1 条；`reports/R71-pres073-when-absent.md`） |
+| R72 | D-46 号位 `I18N-013` 落地 + README 对齐（`reports/R72-i18n013.md` / `R72-readme.md`） |
 
 ---
