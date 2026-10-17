@@ -121,6 +121,26 @@ tests:
     exactly_codes: { PRES-073: 1 }
     expect_no_publish: true
 
+  - id: advisory.when_absent
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      An advisory whose `when` is absent altogether. Restriction 3 requires the
+      predicate to exist before it can be closed-set or confined to the view: an
+      advisory with no condition would fire unconditionally, and an unconditional
+      advisory is a BIR constraint wearing the tighten-only channel's clothes.
+      Still PRES-073 (D-45), not a new code — the missing predicate is the empty
+      case of the same rule.
+    base: input
+    patches:
+      - file: presentation.yaml
+        op: remove
+        path: /views/2/interact/1/when
+    expect_codes: [PRES-073]
+    exactly_codes: { PRES-073: 1 }
+    expect_no_publish: true
+
   # ---- rule-bound class: the three binding disciplines (§2.3.2) ----------
   - id: rulebound.binding_undeclared
     type: negative_patch
@@ -259,8 +279,13 @@ tests:
   #     appears nowhere in the backend. A threshold present in the backend would
   #     mean the advisory had become server-enforced, which is the one thing
   #     "not a business error when called directly" forbids.
-  #   - absent_frontend_mentions ["ssn"] — the crop still holds with relations
-  #     present, so a relation did not become a back door around authorization.
+  #   - (retired) this case once also declared absent_frontend_mentions ["ssn"],
+  #     meant to say the crop still holds with relations present. That assertion
+  #     never had a reader: its only reader was assertFrontendOutputOmits, which
+  #     lost its last caller when the v1 pipeline was deleted. R69 removed the
+  #     orphan function together with this declaration, so the case no longer
+  #     asserts anything about the frontend output. Restating it as a shape
+  #     assertion on the v1 Target IR is not an option — that IR is gone.
   #
   # The backend half of the judgement (the `on: [update]` precondition reaching
   # the generated controller) is pinned by
@@ -286,6 +311,3 @@ tests:
         value: "0.1"
     expect_codes: [EXPR-PROJ-002, PRES-070]
     absent_backend_artifact_contains: ["10000", "confirm_large_amount"]
-    absent_frontend_mentions: ["ssn"]
-    expect_resource_fields:
-      Invoice: [title, total, approved_at]
