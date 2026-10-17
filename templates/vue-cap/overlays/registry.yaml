@@ -20,9 +20,16 @@ overlays:
   # --- app scope ---
   - {name: routes, template: scc_routes.ts.jet, scope: app, slot: routes}
   - {name: menu,   template: scc_menu.ts.jet,   scope: app, slot: menu}
+  # i18n bootstrap (S6b-B). Optional: an application that declares no
+  # `locales:` renders nothing here and keeps the skeleton's plugin.
+  - {name: i18n_index,  template: i18n_index.ts.jet,  scope: app, slot: i18n_index,  optional: true}
+  - {name: i18n_plugin, template: i18n_plugin.ts.jet, scope: app, slot: i18n_plugin, optional: true}
 
   # --- api scope ---
   - {name: api,    template: api.ts.jet,       scope: api, slot: api}
+
+  # --- i18n scope (S6b-B): one catalog per declared locale ---
+  - {name: i18n_catalog, template: i18n_catalog.json.jet, scope: i18n, slot: i18n_catalog}
 
   # --- page scope ---
   - {name: list_page, template: list.vue.jet, scope: page, slot: list, page_kind: list}

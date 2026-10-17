@@ -3,7 +3,7 @@ import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DialogPlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { list{{ .Entity }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }} } from '@/api/{{ .API }}'
+import { list{{ .Entity }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -16,7 +16,7 @@ const pageSize = ref({{ .Pager.DefaultSize }})
 
 const columns = [
 {{- range .Columns }}
-  { colKey: '{{ .Name }}', title: '{{ jsStr(.Label) }}'{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
+  { colKey: '{{ .Name }}', title: {{ if .LabelKey }}t('{{ .LabelKey }}'){{ else }}'{{ jsStr(.Label) }}'{{ end }}{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
 {{- end }}
   { colKey: 'ops', title: t('common.actions'), width: 160 },
 ]
@@ -26,6 +26,12 @@ function buildQuery(): Record<string, unknown> {
   if (keyword.value.trim()) {
     params.keywords = keyword.value.trim()
   }
+{{- if .Filters }}
+  // The filter bar narrows THIS list read rather than opening a second one
+  // (S6a batch 3): the bar's values merge into the request the page already
+  // makes. Same rule as the plain target's list page.
+  Object.assign(params, filterQuery())
+{{- end }}
   return params
 }
 
@@ -139,6 +145,70 @@ async function loadBreakdowns() {
 {{- end }}
 }
 {{- end }}
+{{- if .Filters }}
+
+// The filter bar (S6a batch 3). Its field list is the L3 closed set — the DP's
+// own whitelist for this entity's list action — narrowed by the declaration,
+// and the compiler refuses a bar naming anything outside it (PRES-032). The
+// page chooses no field and no label: an enum field's declared closed set
+// (`values`) rides with its entry, so the control is a choice list over exactly
+// those values. The cap shell only changes the page chrome; the contract read
+// is the same one the plain target's list page reads.
+const filterShapes = [
+{{- range .FilterShapes }}
+  { blockId: '{{ .BlockID }}', queryKey: '{{ .QueryKey }}', source: '{{ .Source }}', fields: [
+  {{- range .Fields }}
+    { name: '{{ .Name }}', label: '{{ jsStr(.Label) }}', type: '{{ .Type }}'{{ if .Values }}, values: [{{ range i, v := .Values }}{{ if i }}, {{ end }}'{{ jsStr(v) }}'{{ end }}]{{ end }} },
+  {{- end }}
+  ] },
+{{- end }}
+]
+const filterValues = ref<Record<string, string>>({})
+
+function filterQuery(): Record<string, unknown> {
+  // The parameter name is the wire contract's, and the values are collected
+  // under the field names the contract declared — the page never spells a field
+  // name it was not given.
+  const active: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(filterValues.value)) {
+    if (value !== '') active[name] = value
+  }
+  return Object.keys(active).length > 0 ? { {{ .FilterQueryKey }}: active } : {}
+}
+
+function onFilterChange() {
+  page.value = 1
+  load()
+}
+
+function onFilterReset() {
+  filterValues.value = {}
+  page.value = 1
+  load()
+}
+{{- end }}
+{{- if .Related }}
+
+// The related lists (S6a batch 3). Each is an INDEPENDENT request against the
+// target entity's own list endpoint: the wire composed one source per relation
+// and the client function the page calls is the one api.ts emits for exactly
+// that path. The page neither assembles the path nor enumerates the response —
+// the column list is the declared row key set, so the table cannot grow a
+// column nobody asked for.
+{{- range .RelatedRows }}
+const rel_{{ .Suffix }}_columns = [
+{{- range .Columns }}
+  { colKey: '{{ .Key }}', title: '{{ jsStr(.Title) }}' },
+{{- end }}
+]
+const rel_{{ .Suffix }}_rows = ref<Record<string, unknown>[]>([])
+async function load{{ .SuffixPascal }}() {
+  const { data } = await {{ .Fetch }}()
+  const payload = (data as Record<string, unknown> | undefined)?.data ?? data ?? []
+  rel_{{ .Suffix }}_rows.value = Array.isArray(payload) ? (payload as Record<string, unknown>[]) : []
+}
+{{- end }}
+{{- end }}
 
 onMounted(() => {
   load()
@@ -148,19 +218,22 @@ onMounted(() => {
 {{- if .Breakdowns }}
   loadBreakdowns()
 {{- end }}
+{{- range .RelatedRows }}
+  load{{ .SuffixPascal }}()
+{{- end }}
 })
 </script>
 
 <template>
   <div>
     <div style="display:flex;gap:12px;margin-bottom:16px;align-items:center">
-      <h2 style="margin:0;flex:1">{{ jsStr(.Label) }}</h2>
+      <h2 style="margin:0;flex:1">{{ "{{" }}{{ if .I18N }}t('{{ .LabelKey }}'){{ else }}'{{ jsStr(.Label) }}'{{ end }}{{ "}}" }}</h2>
 {{- if .HasSearch }}
       <t-input v-model="keyword" :placeholder="t('list.keywords_placeholder')" style="width:220px" clearable @enter="onSearch" />
-      <t-button theme="default" @click="onSearch">搜索</t-button>
-      <t-button theme="default" @click="onReset">重置</t-button>
+      <t-button theme="default" @click="onSearch">{{ "{{" }} t('common.search') {{ "}}" }}</t-button>
+      <t-button theme="default" @click="onReset">{{ "{{" }} t('common.reset') {{ "}}" }}</t-button>
 {{- end }}
-      <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
+      <t-button theme="primary" @click="router.push('{{ .Path }}/create')">{{ "{{" }} t('common.create') {{ "}}" }}</t-button>
     </div>
 {{- if .Stats }}
     <div class="stat-bar">
@@ -168,6 +241,45 @@ onMounted(() => {
         <div class="stat-label" v-text="cell.label"></div>
         <div class="stat-value" v-text="cellValue(cell)"></div>
       </div>
+    </div>
+{{- end }}
+{{- if .Filters }}
+    <!--
+      The filter bar (S6a batch 3). The control is chosen by the field's
+      DECLARED type: an enum field's closed set rides with its entry, so its
+      control is a choice list over exactly those values rather than a free-text
+      box that could submit a value the closed set excludes.
+    -->
+    <div class="filter-bar">
+      <t-space>
+        <template v-for="shape in filterShapes" :key="shape.blockId">
+          <template v-for="f in shape.fields" :key="f.name">
+            <t-select
+              v-if="f.type === 'enum'"
+              v-model="filterValues[f.name]"
+              :label="f.label"
+              :placeholder="f.label"
+              style="width:200px"
+              clearable
+              @change="onFilterChange"
+            >
+              <t-option v-for="v in f.values" :key="v" :value="v" :label="v" />
+            </t-select>
+            <t-input
+              v-else
+              v-model="filterValues[f.name]"
+              :label="f.label"
+              :placeholder="f.label"
+              style="width:200px"
+              clearable
+              @enter="onFilterChange"
+              @change="onFilterChange"
+            />
+          </template>
+        </template>
+        <t-button theme="primary" @click="onFilterChange">筛选</t-button>
+        <t-button theme="default" @click="onFilterReset">重置</t-button>
+      </t-space>
     </div>
 {{- end }}
     <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
@@ -193,6 +305,11 @@ onMounted(() => {
       <t-table :data="bd_{{ .Shape.Name }}_rows" :columns="bd_{{ .Shape.Name }}_columns" row-key="rowKey" hover />
     </div>
 {{- end }}
+{{- range .RelatedRows }}
+    <div class="related-list">
+      <t-table :data="rel_{{ .Suffix }}_rows" :columns="rel_{{ .Suffix }}_columns" row-key="id" hover />
+    </div>
+{{- end }}
   </div>
 </template>
 
@@ -207,4 +324,6 @@ onMounted(() => {
 .stat-value { font-size: 22px; font-weight: 600; margin-top: 4px; }
 .bd-section { margin-top: 24px; }
 .bd-title { margin: 0 0 8px; font-size: 15px; }
+.filter-bar { margin: 12px 0; }
+.related-list { margin-top: 16px; }
 </style>

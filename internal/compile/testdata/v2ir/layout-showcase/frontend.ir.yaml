@@ -1,0 +1,732 @@
+app:
+    name: layout_showcase
+    title: Layout Showcase
+pages:
+    - kind: list
+      entity: LayoutLegacy
+      label: 布局·legacy
+      path: /layout_legacies
+      api: layout_legacies
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: stack-2
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: bottom
+              node:
+                type: template
+                mode: side-main
+                side: end
+                slots:
+                    - name: main
+                      node:
+                        type: template
+                        mode: stack-2
+                        slots:
+                            - name: top
+                              node:
+                                type: main
+                            - name: bottom
+                              node:
+                                type: blocks
+                    - name: side
+                      node:
+                        type: blocks
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+        legacy: true
+    - kind: form
+      mode: create
+      entity: LayoutLegacy
+      label: 布局·legacy
+      path: /layout_legacies/create
+      api: layout_legacies
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutLegacy
+      label: 布局·legacy
+      path: /layout_legacies/:id/edit
+      api: layout_legacies
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutStack2
+      label: 布局·stack-2
+      path: /layout_stack2s
+      api: layout_stack2s
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: stack-2
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: bottom
+              node:
+                type: arrange
+                arrange: grid
+                columns: 2
+                slots:
+                    - name: $main
+                      node:
+                        type: main
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+    - kind: form
+      mode: create
+      entity: LayoutStack2
+      label: 布局·stack-2
+      path: /layout_stack2s/create
+      api: layout_stack2s
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutStack2
+      label: 布局·stack-2
+      path: /layout_stack2s/:id/edit
+      api: layout_stack2s
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutStack3
+      label: 布局·stack-3
+      path: /layout_stack3s
+      api: layout_stack3s
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: stack-3
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: middle
+              node:
+                type: main
+            - name: bottom
+              node:
+                type: blocks
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+    - kind: form
+      mode: create
+      entity: LayoutStack3
+      label: 布局·stack-3
+      path: /layout_stack3s/create
+      api: layout_stack3s
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutStack3
+      label: 布局·stack-3
+      path: /layout_stack3s/:id/edit
+      api: layout_stack3s
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutSideMainEnd
+      label: 布局·side-main-end
+      path: /layout_side_main_ends
+      api: layout_side_main_ends
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: side-main
+        side: end
+        slots:
+            - name: side
+              node:
+                type: blocks
+            - name: main
+              node:
+                type: main
+        blocks:
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+    - kind: form
+      mode: create
+      entity: LayoutSideMainEnd
+      label: 布局·side-main-end
+      path: /layout_side_main_ends/create
+      api: layout_side_main_ends
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutSideMainEnd
+      label: 布局·side-main-end
+      path: /layout_side_main_ends/:id/edit
+      api: layout_side_main_ends
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutSideMainStart
+      label: 布局·side-main-start
+      path: /layout_side_main_starts
+      api: layout_side_main_starts
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: side-main
+        side: start
+        slots:
+            - name: side
+              node:
+                type: blocks
+            - name: main
+              node:
+                type: main
+        blocks:
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+    - kind: form
+      mode: create
+      entity: LayoutSideMainStart
+      label: 布局·side-main-start
+      path: /layout_side_main_starts/create
+      api: layout_side_main_starts
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutSideMainStart
+      label: 布局·side-main-start
+      path: /layout_side_main_starts/:id/edit
+      api: layout_side_main_starts
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutDblSide
+      label: 布局·dbl-side
+      path: /layout_dbl_sides
+      api: layout_dbl_sides
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: dbl-side
+        slots:
+            - name: start
+              node:
+                type: blocks
+            - name: main
+              node:
+                type: main
+            - name: end
+              node:
+                type: blocks
+        blocks:
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+    - kind: form
+      mode: create
+      entity: LayoutDblSide
+      label: 布局·dbl-side
+      path: /layout_dbl_sides/create
+      api: layout_dbl_sides
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutDblSide
+      label: 布局·dbl-side
+      path: /layout_dbl_sides/:id/edit
+      api: layout_dbl_sides
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutNsew
+      label: 布局·nsew
+      path: /layout_nsews
+      api: layout_nsews
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: nsew
+        slots:
+            - name: north
+              node:
+                type: blocks
+            - name: west
+              node:
+                type: blocks
+            - name: east
+              node:
+                type: blocks
+            - name: center
+              node:
+                type: main
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+    - kind: form
+      mode: create
+      entity: LayoutNsew
+      label: 布局·nsew
+      path: /layout_nsews/create
+      api: layout_nsews
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutNsew
+      label: 布局·nsew
+      path: /layout_nsews/:id/edit
+      api: layout_nsews
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutArrangeRow
+      label: 布局·arrange-row
+      path: /layout_arrange_rows
+      api: layout_arrange_rows
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: stack-3
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: bottom
+              node:
+                type: arrange
+                arrange: row
+                slots:
+                    - name: $main
+                      node:
+                        type: main
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: breakdown-table
+              kind: breakdown-table
+              title: 分布
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+    - kind: form
+      mode: create
+      entity: LayoutArrangeRow
+      label: 布局·arrange-row
+      path: /layout_arrange_rows/create
+      api: layout_arrange_rows
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutArrangeRow
+      label: 布局·arrange-row
+      path: /layout_arrange_rows/:id/edit
+      api: layout_arrange_rows
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: list
+      entity: LayoutNested
+      label: 布局·nested
+      path: /layout_nesteds
+      api: layout_nesteds
+      search: title
+      search_fields:
+        - title
+        - segment
+      columns:
+        - name: title
+          label: 标题
+          type: string
+          emphasis: primary
+        - name: segment
+          label: 分段
+          type: enum
+      layout:
+        type: template
+        mode: stack-2
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: bottom
+              node:
+                type: template
+                mode: side-main
+                side: end
+                slots:
+                    - name: side
+                      node:
+                        type: blocks
+                    - name: main
+                      node:
+                        type: main
+        blocks:
+            - id: stat-bar
+              kind: stat-bar
+              title: 概览
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+    - kind: form
+      mode: create
+      entity: LayoutNested
+      label: 布局·nested
+      path: /layout_nesteds/create
+      api: layout_nesteds
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+    - kind: form
+      mode: edit
+      entity: LayoutNested
+      label: 布局·nested
+      path: /layout_nesteds/:id/edit
+      api: layout_nesteds
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: segment
+          label: 分段
+          type: enum
+          values:
+            - alpha
+            - beta
+menus:
+    - title: 布局·legacy
+      path: /layout_legacies
+      icon: entity
+    - title: 布局·stack-2
+      path: /layout_stack2s
+      icon: entity
+    - title: 布局·stack-3
+      path: /layout_stack3s
+      icon: entity
+    - title: 布局·side-main-end
+      path: /layout_side_main_ends
+      icon: entity
+    - title: 布局·side-main-start
+      path: /layout_side_main_starts
+      icon: entity
+    - title: 布局·dbl-side
+      path: /layout_dbl_sides
+      icon: entity
+    - title: 布局·nsew
+      path: /layout_nsews
+      icon: entity
+    - title: 布局·arrange-row
+      path: /layout_arrange_rows
+      icon: entity
+    - title: 布局·nested
+      path: /layout_nesteds
+      icon: entity
+apis:
+    - name: layout_legacies
+      entity: LayoutLegacy
+      base: /api/layout_legacies
+    - name: layout_stack2s
+      entity: LayoutStack2
+      base: /api/layout_stack2s
+    - name: layout_stack3s
+      entity: LayoutStack3
+      base: /api/layout_stack3s
+    - name: layout_side_main_ends
+      entity: LayoutSideMainEnd
+      base: /api/layout_side_main_ends
+    - name: layout_side_main_starts
+      entity: LayoutSideMainStart
+      base: /api/layout_side_main_starts
+    - name: layout_dbl_sides
+      entity: LayoutDblSide
+      base: /api/layout_dbl_sides
+    - name: layout_nsews
+      entity: LayoutNsew
+      base: /api/layout_nsews
+    - name: layout_arrange_rows
+      entity: LayoutArrangeRow
+      base: /api/layout_arrange_rows
+    - name: layout_nesteds
+      entity: LayoutNested
+      base: /api/layout_nesteds
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:interaction
+    - ps:overlay

@@ -26,6 +26,11 @@ const (
 	// (tir.Backend.Services): the contract (regenerated every build) and
 	// the once implementation are per-service products (RFC-0019 §5).
 	ScopeService = "service"
+	// ScopeI18N (S6b-B) renders once per produced catalog: per declared
+	// locale on a frontend target, per (locale, group) on a backend target.
+	// It is generated output, never once (RFC-0007 §11.2: an input corpus is
+	// seeded by `scc i18n scaffold`, not by the render).
+	ScopeI18N = "i18n"
 )
 
 // AbiKinds is the closed set of once-ABI declaration kinds a registry entry
@@ -178,10 +183,10 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 	}
 	for _, o := range r.Overlays {
 		switch o.Scope {
-		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService:
+		case ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService, ScopeI18N:
 		default:
-			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s, %s, %s, %s)",
-				path, o.Name, o.Scope, ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService)
+			return nil, fmt.Errorf("%s: overlay %q has unknown scope %q (allowed: %s, %s, %s, %s, %s, %s)",
+				path, o.Name, o.Scope, ScopeApp, ScopeEntity, ScopePage, ScopeAPI, ScopeService, ScopeI18N)
 		}
 		if o.PageKind != "" {
 			if o.Scope != ScopePage {
@@ -198,6 +203,12 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 		}
 		if o.Slot == "" {
 			return nil, fmt.Errorf("%s: overlay %q declares no slot", path, o.Name)
+		}
+		// i18n catalogs are generated every build (RFC-0007 §11.2). A once
+		// declaration here would freeze one build's translations into the
+		// output tree and silently stop tracking the corpus.
+		if o.Once && o.Scope == ScopeI18N {
+			return nil, fmt.Errorf("%s: overlay %q is an i18n catalog and must not be once (catalogs are generated; the input corpus is seeded by `scc i18n scaffold`)", path, o.Name)
 		}
 		// Validation 1: the template file must exist.
 		if _, err := os.Stat(filepath.Join(t.OverlaysDir(), o.Template)); err != nil {

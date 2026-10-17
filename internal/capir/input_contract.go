@@ -100,6 +100,12 @@ type InputField struct {
 	// Reference carries the reference-only relation facts when Type is
 	// "reference".
 	Reference *InputRef `yaml:"reference,omitempty"`
+	// Locales / Fallback carry the localized_string type parameters
+	// (RFC-0007 §11.5 C1). They are semantic facts; the storage shape they
+	// imply is the selected target's storage.i18n vocabulary, never this
+	// contract's.
+	Locales  []string `yaml:"locales,omitempty"`
+	Fallback string   `yaml:"fallback,omitempty"`
 }
 
 // InputSubField is one address subfield fact.

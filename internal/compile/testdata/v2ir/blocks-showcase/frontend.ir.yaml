@@ -1,0 +1,295 @@
+app:
+    name: blocks_showcase
+    title: Blocks Showcase
+pages:
+    - kind: list
+      entity: BlockTenant
+      label: 租户
+      path: /block_tenants
+      api: block_tenants
+      search: code
+      search_fields:
+        - code
+        - stage
+      columns:
+        - name: code
+          label: 编码
+          type: string
+          emphasis: primary
+        - name: stage
+          label: 阶段
+          type: enum
+      layout:
+        type: template
+        mode: stack-3
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: middle
+              node:
+                type: main
+            - name: bottom
+              node:
+                type: blocks
+        blocks:
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+              filter:
+                - code
+                - stage
+            - id: related-list
+              kind: related-list
+              title: 工单
+              related: tickets
+    - kind: form
+      mode: create
+      entity: BlockTenant
+      label: 租户
+      path: /block_tenants/create
+      api: block_tenants
+      fields:
+        - name: code
+          label: 编码
+          type: string
+          required: true
+        - name: stage
+          label: 阶段
+          type: enum
+          values:
+            - trial
+            - live
+            - churned
+        - name: owner_name
+          label: 负责人
+          type: string
+    - kind: form
+      mode: edit
+      entity: BlockTenant
+      label: 租户
+      path: /block_tenants/:id/edit
+      api: block_tenants
+      fields:
+        - name: code
+          label: 编码
+          type: string
+          required: true
+        - name: stage
+          label: 阶段
+          type: enum
+          values:
+            - trial
+            - live
+            - churned
+        - name: owner_name
+          label: 负责人
+          type: string
+    - kind: list
+      entity: BlockTicket
+      label: 工单
+      path: /block_tickets
+      api: block_tickets
+      search: title
+      search_fields:
+        - title
+      columns:
+        - name: title
+          label: 标题
+          type: string
+    - kind: form
+      mode: create
+      entity: BlockTicket
+      label: 工单
+      path: /block_tickets/create
+      api: block_tickets
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: tenant
+          label: 所属租户
+          type: reference
+          selector:
+            entity: BlockTenant
+            label: 租户
+            path: block_tenants
+            display: code
+            display_column: code
+    - kind: form
+      mode: edit
+      entity: BlockTicket
+      label: 工单
+      path: /block_tickets/:id/edit
+      api: block_tickets
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: tenant
+          label: 所属租户
+          type: reference
+          selector:
+            entity: BlockTenant
+            label: 租户
+            path: block_tenants
+            display: code
+            display_column: code
+    - kind: list
+      entity: BlockRegion
+      label: 区域
+      path: /block_regions
+      api: block_regions
+      search: title
+      search_fields:
+        - title
+      columns:
+        - name: title
+          label: 标题
+          type: string
+      layout:
+        type: template
+        mode: stack-3
+        slots:
+            - name: top
+              node:
+                type: blocks
+            - name: middle
+              node:
+                type: main
+            - name: bottom
+              node:
+                type: blocks
+        blocks:
+            - id: filter-bar
+              kind: filter-bar
+              title: 筛选
+            - id: related-list
+              kind: related-list
+              title: 条目
+              related: entries
+    - kind: form
+      mode: create
+      entity: BlockRegion
+      label: 区域
+      path: /block_regions/create
+      api: block_regions
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: tenant
+          label: 所属租户
+          type: reference
+          selector:
+            entity: BlockTenant
+            label: 租户
+            path: block_tenants
+            display: code
+            display_column: code
+    - kind: form
+      mode: edit
+      entity: BlockRegion
+      label: 区域
+      path: /block_regions/:id/edit
+      api: block_regions
+      fields:
+        - name: title
+          label: 标题
+          type: string
+          required: true
+        - name: tenant
+          label: 所属租户
+          type: reference
+          selector:
+            entity: BlockTenant
+            label: 租户
+            path: block_tenants
+            display: code
+            display_column: code
+    - kind: list
+      entity: BlockEntry
+      label: 条目
+      path: /block_entries
+      api: block_entries
+      search: label
+      search_fields:
+        - label
+      columns:
+        - name: label
+          label: 标签
+          type: string
+    - kind: form
+      mode: create
+      entity: BlockEntry
+      label: 条目
+      path: /block_entries/create
+      api: block_entries
+      fields:
+        - name: label
+          label: 标签
+          type: string
+          required: true
+        - name: region
+          label: 所属区域
+          type: reference
+          selector:
+            entity: BlockRegion
+            label: 区域
+            path: block_regions
+            display: title
+            display_column: title
+    - kind: form
+      mode: edit
+      entity: BlockEntry
+      label: 条目
+      path: /block_entries/:id/edit
+      api: block_entries
+      fields:
+        - name: label
+          label: 标签
+          type: string
+          required: true
+        - name: region
+          label: 所属区域
+          type: reference
+          selector:
+            entity: BlockRegion
+            label: 区域
+            path: block_regions
+            display: title
+            display_column: title
+menus:
+    - title: 租户
+      path: /block_tenants
+      icon: entity
+    - title: 工单
+      path: /block_tickets
+      icon: entity
+    - title: 区域
+      path: /block_regions
+      icon: entity
+    - title: 条目
+      path: /block_entries
+      icon: entity
+apis:
+    - name: block_tenants
+      entity: BlockTenant
+      base: /api/block_tenants
+    - name: block_tickets
+      entity: BlockTicket
+      base: /api/block_tickets
+    - name: block_regions
+      entity: BlockRegion
+      base: /api/block_regions
+    - name: block_entries
+      entity: BlockEntry
+      base: /api/block_entries
+pending:
+    - dp:l1
+    - dp:l4
+    - ps:interaction
+    - ps:overlay

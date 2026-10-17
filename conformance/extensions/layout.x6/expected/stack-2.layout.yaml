@@ -1,0 +1,22 @@
+type: template
+mode: stack-2
+slots:
+    - name: top
+      node:
+        type: blocks
+    - name: bottom
+      node:
+        type: arrange
+        arrange: grid
+        columns: 2
+        slots:
+            - name: $main
+              node:
+                type: main
+blocks:
+    - id: stat-bar
+      kind: stat-bar
+      title: 概览
+    - id: filter-bar
+      kind: filter-bar
+      title: 筛选

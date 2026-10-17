@@ -1,0 +1,316 @@
+version: "0.1"
+extension: layout.x6
+
+# S6a batch 2 — the `layout` pattern (INTERACTION.md §9.5).
+#
+# The base sample is examples/layout-showcase — NAMED, not copied into input/.
+# One sample with two homes would be two files to keep in step, and a divergence
+# between them would show up as a conformance failure nobody could attribute.
+# Every case below diverges from that sample by exactly one declaration.
+#
+# The POSITIVE half lives in the runner (runLayoutX6), not here, because the
+# property under test is not "this compile passed" but "each of the five modes
+# reaches the Frontend IR with the geometry it declared". That needs one golden
+# per mode and one recorded check per mode — see the runner for why a single
+# whole-document golden would not do.
+tests:
+  # ---- PRES-051: mode and arrange outside the closed set ------------------
+  - id: mode.outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A layout naming `split-two`. PRES-051, with the five legal modes quoted:
+      the author needs the list to pick from, and "invalid mode" alone leaves
+      them hunting through the spec for it.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/1/layout/mode
+        value: split-two
+    expect_codes: [PRES-051]
+    exactly_codes: { PRES-051: 1 }
+    expect_no_publish: true
+
+  - id: arrange.outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      An arrange group spelling `masonry`. PRES-051 for the same reason: three
+      words are legal and the author cannot guess which.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/1/layout/slots/bottom/arrange
+        value: masonry
+    expect_codes: [PRES-051]
+    exactly_codes: { PRES-051: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-052: a slot the mode does not declare --------------------------
+  - id: slot.outside_mode
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A `sidebar` slot on a stack-2, which declares only top and bottom.
+      PRES-052.
+
+      This case exists because the parser used to DROP a slot the mode does not
+      declare, which made PRES-052 unreachable: the validator only ever saw slots
+      the mode had already filtered to. A misspelled slot name then rendered as a
+      page that quietly lacked the region — the refusal is the point of the case.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: add
+        path: /views/1/layout/slots/sidebar
+        value:
+          - { kind: filter-bar }
+    expect_codes: [PRES-052]
+    exactly_codes: { PRES-052: 1 }
+    expect_no_publish: true
+
+  - id: side.outside_start_end
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A side-main placing its side at `left`. PRES-052 — the two legal words are
+      `start` and `end`, and `left` is the mistake the compiler exists to catch
+      because it reads as obviously right.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: add
+        path: /views/4/layout/side
+        value: left
+    expect_codes: [PRES-052]
+    exactly_codes: { PRES-052: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-053: the $main marker ------------------------------------------
+  - id: main.absent
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A stack-2 with no $main anywhere. PRES-053.
+
+      stack-2 has no default main slot, so the omission is not "the table goes
+      in the usual place" — the page would render with no record table at all,
+      which compiles clean and shows the user nothing.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/1/layout/slots/bottom
+        value:
+          - { kind: filter-bar }
+    expect_codes: [PRES-053]
+    exactly_codes: { PRES-053: 1 }
+    expect_no_publish: true
+
+  - id: main.duplicated
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A stack-3 stating $main in two slots. PRES-053, for the mirror reason: two
+      markers render the record table twice, and the second copy's controls post
+      the same record.
+
+      Two patches, and both are load-bearing. `middle` is ABSENT from the base
+      sample — stack-3's main slot defaults to $main, so the view omits it — which
+      is why the original single `replace` of that key could not even apply
+      ("key middle does not exist"). And `add`ing `middle: $main` alone compiles
+      CLEAN, because the marker the author stated IS the one slot stack-3 defaults
+      to: parseTemplate sees a $main, adds no default, and the count is exactly
+      one. Duplicating the marker means a second one in a slot the default does
+      not reach, which is `top`.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/2/layout/slots/top
+        value: $main
+      - file: presentation.yaml
+        op: add
+        path: /views/2/layout/slots/middle
+        value: $main
+    expect_codes: [PRES-053]
+    exactly_codes: { PRES-053: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-054: the depth ceiling and non-nestable modes -------------------
+  - id: depth.over_ceiling
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      The nested sample with one more level of nesting: the tree reaches depth 4,
+      one past the ceiling of 3. PRES-054.
+
+      This is the case the whole ceiling exists for. The base sample's `nested`
+      view reaches exactly depth 3 and compiles; this patch adds a single
+      `mode: stack-2` wrapper around it, so the ONLY thing that changed is the
+      depth. See the runner's TestLayoutDepthCeilingGateBearsWeight for the
+      controlled mutation that proves this refusal is load-bearing rather than
+      incidentally satisfied.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/8/layout
+        value:
+          mode: stack-2
+          slots:
+            top:
+              mode: stack-2
+              slots:
+                top:
+                  mode: side-main
+                  slots:
+                    side:
+                      - { kind: stat-bar }
+                    main:
+                      mode: stack-2
+                      slots:
+                        top:
+                          - { kind: stat-bar }
+                        bottom: $main
+                bottom:
+                  - { kind: filter-bar }
+            bottom: $main
+    expect_codes: [PRES-054]
+    exactly_codes: { PRES-054: 1 }
+    expect_no_publish: true
+
+  - id: mode.non_nestable_nested
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A dbl-side nested inside a stack-2's top slot. PRES-054, and at depth 2 —
+      well inside the ceiling — which is the point: this refusal is about the MODE,
+      not the depth. A gate that only checked depth would let this through and
+      emit a three-column row inside a column that is already narrow.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/1/layout/slots/top
+        value:
+          mode: dbl-side
+          slots:
+            start:
+              - { kind: filter-bar }
+            end:
+              - { kind: breakdown-table }
+    expect_codes: [PRES-054]
+    exactly_codes: { PRES-054: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-055: the two authoring forms at once ---------------------------
+  - id: form.mixed_with_blocks
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A declaration carrying both `mode`+`slots` and `blocks`. PRES-055, and
+      NOTHING ELSE is reported about it: the two forms mean different trees, so
+      every further finding would be about a tree the author never wrote.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/1/layout
+        value:
+          mode: stack-2
+          slots:
+            top:
+              - { kind: stat-bar }
+            bottom: $main
+          blocks:
+            - { kind: filter-bar, position: bottom }
+    expect_codes: [PRES-055]
+    exactly_codes: { PRES-055: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-018 / PRES-019 / PRES-009: the declaration's own facts ---------
+  - id: legacy.position_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A legacy block placed at `floating`. PRES-018, with the three legal words
+      quoted. The legacy form's vocabulary IS those three, and a fourth one means
+      the author expected a placement this form cannot express.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/0/layout/blocks/0/position
+        value: floating
+    expect_codes: [PRES-018]
+    exactly_codes: { PRES-018: 1 }
+    expect_no_publish: true
+
+  - id: view.layout_on_a_form
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A layout declared on a FORM view. PRES-019, and it is the ONLY finding.
+
+      A form's regions are its groups and blocks, which the form template already
+      renders; letting a form also declare a region tree would give one page two
+      statements of where its sections go. Checking the view kind FIRST is what
+      makes the message point at the real problem — a tree check would have
+      complained about the form's missing slots and sent the author there.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: add
+        path: /views/-
+        value:
+          id: invoice.form.default
+          entity: LayoutLegacy
+          kind: form
+          mode: edit
+          fields: [title]
+          layout:
+            mode: stack-2
+            slots:
+              top:
+                - { kind: stat-bar }
+              bottom: $main
+    expect_codes: [PRES-019]
+    exactly_codes: { PRES-019: 1 }
+    expect_no_publish: true
+
+  - id: block.kind_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A region naming `sparkline`, three levels down inside a nested template.
+      PRES-009, with the three legal kinds quoted.
+
+      The nesting is deliberate: the kind check walks the TREE, so a kind that
+      only appears inside an arrange group inside a nested template is still
+      refused. A check over the declaration's own `blocks` list would find
+      nothing here and the unrenderable region would reach the frontend.
+    base: ../../../examples/layout-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/8/layout/slots/bottom/slots/side
+        value:
+          - { kind: sparkline }
+    expect_codes: [PRES-009]
+    exactly_codes: { PRES-009: 1 }
+    expect_no_publish: true

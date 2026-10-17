@@ -19,7 +19,25 @@
 
 package v2
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
+
+// jsonStr renders s as a complete JSON string literal, quotes included. It is
+// the escaper for the generated i18n catalogs (S6b-B): a catalog is JSON, so
+// a text may not be embedded with the single-quoted-literal helper above.
+// encoding/json escapes every character JSON requires (quotes, backslashes,
+// control characters) and nothing a reader would miss.
+func jsonStr(s string) string {
+	b, err := json.Marshal(s)
+	if err != nil {
+		// A string always marshals; the branch exists so the caller never
+		// receives an empty literal that would render invalid JSON.
+		return `""`
+	}
+	return string(b)
+}
 
 // jsStr escapes s for embedding inside a single-quoted JavaScript string
 // literal.

@@ -1,0 +1,45 @@
+{
+    "name": "software-compiler/analytics-laravel",
+    "description": "Analytics runtime for Laravel — executes compiler-produced analytics artifacts (catalog, run) and composes SRA row/field authorization",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "software-compiler/sra-laravel": "*",
+        "illuminate/contracts": "^11.0|^12.0",
+        "illuminate/database": "^11.0|^12.0",
+        "illuminate/support": "^11.0|^12.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0",
+        "phpunit/phpunit": "^11.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../sra-laravel",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "SoftwareCompiler\\AnalyticsLaravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SoftwareCompiler\\AnalyticsLaravel\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "SoftwareCompiler\\AnalyticsLaravel\\AnalyticsServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

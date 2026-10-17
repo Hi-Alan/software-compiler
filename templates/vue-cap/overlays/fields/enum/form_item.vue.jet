@@ -1,7 +1,7 @@
-      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+      <t-form-item {{ if .LabelKey }}:label="t('{{ .LabelKey }}')"{{ else }}label="{{ jsStr(.Label) }}"{{ end }}{{ if .Required }} required{{ end }}>
         <t-select v-model="form.{{ .Name }}" clearable{{ if .Readonly }} disabled{{ end }}>
-{{- range i, v := .Values }}
-          <t-option value="{{ v }}" label="{{ jsStr(v) }}" />
+{{- range .ValueOptions }}
+          <t-option value="{{ .Value }}"{{ if .LabelKey }} :label="t('{{ .LabelKey }}')"{{ else }} label="{{ jsStr(.Label) }}"{{ end }} />
 {{- end }}
         </t-select>
       </t-form-item>

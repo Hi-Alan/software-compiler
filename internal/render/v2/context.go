@@ -25,6 +25,9 @@ const deterministicMigrationTimestamp = "20000101000000"
 // rendered once.
 type AppContext struct {
 	App tir.App
+	// I18N is the i18n structure (S6b-B). Nil when no `locales:` is
+	// declared; the config overlay is optional and renders nothing then.
+	I18N *tir.I18N
 	// Routes are the resource routes, in endpoint order.
 	Routes []RouteView
 	// HasPermissions reports whether any endpoint carries an object/action
@@ -89,6 +92,11 @@ type EntityContext struct {
 	// Timestamp / Index anchor the migration file name (deterministic).
 	Timestamp string
 	Index     string
+
+	// I18N is the locale carrier, nil when the application declares none.
+	// Templates use its presence to decide whether an author-written message
+	// is emitted as a key resolved at run time or as frozen source text.
+	I18N *tir.I18N
 
 	Model      ModelView
 	Controller ControllerView
@@ -225,6 +233,10 @@ type ControllerView struct {
 	Computed    []ExprView
 	Constraints []ExprView
 	HasRules    bool
+	// HasI18NMessages reports that at least one constraint message is
+	// rendered as a translation key, so the artifact needs the translator
+	// facade imported (RFC-0007 §11.8).
+	HasI18NMessages bool
 
 	Lifecycle *LifecycleView
 
@@ -244,6 +256,10 @@ type ExprView struct {
 	Type       string
 	Message    string
 	Key        string
+	// MessageKey is the fully qualified translation key for Message
+	// ("entities.<Entity>.constraints.<name>.message"), empty when the
+	// message stays a literal (RFC-0007 §11.1 #5).
+	MessageKey string
 	Params     []ParamView
 }
 
@@ -299,7 +315,7 @@ type FieldRuleView struct {
 
 // buildAppContext builds the app-scoped context from the backend IR.
 func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
-	ctx := &AppContext{App: be.App}
+	ctx := &AppContext{App: be.App, I18N: be.I18N}
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
 		rv := RouteView{
@@ -382,6 +398,7 @@ func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error)
 			Transition: transitions[ent.Name],
 			Timestamp:  deterministicMigrationTimestamp,
 			Index:      fmt.Sprintf("%02d", i+1),
+			I18N:       be.I18N,
 		}
 		// The L4 key sets (S3c): templates render the response from the
 		// wire contract's key order, not from a re-derivation.
@@ -524,9 +541,24 @@ func buildControllerView(ctx *EntityContext) error {
 		}
 		ev := exprView(rule)
 		ev.Key = key
+		// RFC-0007 §11.1 #5 / §11.8: when the application declares locales,
+		// an author-written constraint message is emitted as a translation
+		// key the runtime resolves, not as text frozen in one language. The
+		// key needs the constraint's declared name; a constraint without one
+		// keeps its literal message, because inventing a coordinate would
+		// make the catalog key unstable across renames.
+		if ctx.I18N != nil && rule.Name != "" && rule.Message != "" {
+			ev.MessageKey = tir.I18NGroupEntities + "." + ctx.Entity.Name + ".constraints." + rule.Name + ".message"
+		}
 		c.Constraints = append(c.Constraints, ev)
 	}
 	c.HasRules = len(c.Computed) != 0 || len(c.Constraints) != 0
+	for _, ev := range c.Constraints {
+		if ev.MessageKey != "" {
+			c.HasI18NMessages = true
+			break
+		}
+	}
 	if ctx.Transition != nil {
 		c.Lifecycle = &LifecycleView{
 			Field:   ctx.Transition.Field,

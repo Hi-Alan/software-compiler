@@ -1,6 +1,13 @@
 // Package prespec contains portable Presentation Spec data without any IR or rendering dependencies.
 package prespec
 
+import (
+	"fmt"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
 // Spec mirrors schemas/presentation.spec.schema.yaml (X6).
 type Spec struct {
 	Version string `yaml:"version"`
@@ -28,6 +35,203 @@ type View struct {
 	Groups   []FieldGroup   `yaml:"groups,omitempty"`
 	Blocks   []BlockSpec    `yaml:"blocks,omitempty"`
 	Includes []IncludeEntry `yaml:"includes,omitempty"`
+	// Interact are the view's cross-slot relations (S6a,
+	// theory/INTERACTION.md §2.3). Empty on every view that declares none,
+	// which is every view in the tree until S6a batch 1 lands the first
+	// fixture — the field is additive, so an absent `interact` and an empty
+	// one mean the same thing and neither changes a view's key set.
+	Interact []InteractionEntry `yaml:"interact,omitempty"`
+	// Layout is the view's page-region geometry (S6a batch 2, 00-decisions §8).
+	// Nil means the page has no declared regions and renders as it did before
+	// the field existed — an absent layout is NOT an empty one, because an
+	// empty layout (no mode, no blocks) would be a declaration that arranges
+	// nothing, and the tree form requires exactly one $main marker (PRES-053).
+	Layout *LayoutDecl `yaml:"layout,omitempty"`
+}
+
+// LayoutDecl is one view's page-region declaration. It has two mutually
+// exclusive authoring forms (PRES-055):
+//
+//	mode+slots — the named template form: one of the five modes, its slots, and
+//	             optionally nested templates and arrange groups. Required on a
+//	             list view; a form view's regions are its field groups.
+//	blocks     — the legacy form: three positions (top|bottom|sidebar), which
+//	             the layout pass normalizes into the same tree the mode form
+//	             produces.
+//
+// The type is the declaration surface only. The closed sets (the five modes,
+// their slots, whether each may nest, the three arrange kinds and the depth
+// ceiling) live in internal/layouttree, and internal/presentation validates
+// against those — one source, read by the validator and by the frontend
+// renderer alike.
+type LayoutDecl struct {
+	// Mode names the template. Mutually exclusive with Blocks.
+	Mode string `yaml:"mode,omitempty"`
+	// Side is side-main's side placement (start|end, default end). Ignored by
+	// the other modes, and rejected on a side-main that states another value.
+	Side string `yaml:"side,omitempty"`
+	// Slots are the mode's slot assignments. A key the mode does not declare is
+	// PRES-052; a missing key simply leaves that slot empty.
+	Slots map[string]LayoutSlot `yaml:"slots,omitempty"`
+	// Blocks is the legacy form. Mutually exclusive with Mode.
+	Blocks []LayoutBlock `yaml:"blocks,omitempty"`
+}
+
+// LayoutSlot is one slot's content. Exactly one of the four shapes may be
+// present: the $main marker, a block list, a nested template, or an arrange
+// group. A slot carrying two of them is a schema-level rejection
+// (additionalProperties + the oneOf below), because which one won would
+// otherwise be the reader's guess.
+type LayoutSlot struct {
+	// IsMain is the `$main` marker: this slot holds the page's record table.
+	// Spelled as a map (`{main: true}`) as well as the bare string, because the
+	// bare string is the readable one inside an arrange group's items and the
+	// map is the one that survives being a list element unambiguously.
+	IsMain bool `yaml:"-"`
+	// Blocks is a plain list of regions occupying this slot.
+	Blocks []LayoutBlock `yaml:"-"`
+	// Nested is a child template: a further mode+slots declaration.
+	Nested *LayoutDecl `yaml:"-"`
+	// Arrange is a group of items laid out by one of stack|row|grid.
+	Arrange *LayoutArrange `yaml:"-"`
+}
+
+// UnmarshalYAML dispatches a slot's four shapes. The shapes are
+// indistinguishable by type alone (a map is either a nested template, an
+// arrange group or a `{main: true}` marker), so the discriminator is the keys
+// present, and a map carrying keys from two shapes is an error rather than a
+// precedence rule.
+func (s *LayoutSlot) UnmarshalYAML(value *yaml.Node) error {
+	switch value.Kind {
+	case yaml.ScalarNode:
+		var marker string
+		if err := value.Decode(&marker); err != nil {
+			return err
+		}
+		if strings.TrimSpace(marker) != "$main" {
+			return fmt.Errorf("a slot may only be the scalar %q; a bare string is not a block list", "$main")
+		}
+		s.IsMain = true
+		return nil
+	case yaml.SequenceNode:
+		return value.Decode(&s.Blocks)
+	case yaml.MappingNode:
+		keys := map[string]bool{}
+		for i := 0; i+1 < len(value.Content); i += 2 {
+			keys[value.Content[i].Value] = true
+		}
+		switch {
+		case keys["main"] || keys["$main"]:
+			var marker struct {
+				Main  bool `yaml:"main"`
+				DMain bool `yaml:"$main"`
+			}
+			if err := value.Decode(&marker); err != nil {
+				return err
+			}
+			if !marker.Main && !marker.DMain {
+				return fmt.Errorf("slot declares main: false, which says nothing; omit the slot instead")
+			}
+			s.IsMain = true
+			return nil
+		case keys["arrange"] || keys["items"]:
+			var a LayoutArrange
+			if err := value.Decode(&a); err != nil {
+				return err
+			}
+			if _, alsoTemplate := keys["mode"]; alsoTemplate {
+				return fmt.Errorf("a slot may declare either `arrange` or a nested `mode`, not both")
+			}
+			s.Arrange = &a
+			return nil
+		case keys["mode"] || keys["slots"] || keys["side"]:
+			var nested LayoutDecl
+			if err := value.Decode(&nested); err != nil {
+				return err
+			}
+			s.Nested = &nested
+			return nil
+		default:
+			return fmt.Errorf("a slot map must declare one of: the $main marker, `mode` (a nested template), or `arrange` (a group)")
+		}
+	default:
+		return fmt.Errorf("a slot must be the $main marker, a block list, a nested template, or an arrange group")
+	}
+}
+
+// LayoutArrange is a group of items sharing one slot, laid out by `arrange`.
+type LayoutArrange struct {
+	// Arrange is one of the closed set stack|row|grid (PRES-051).
+	Arrange string `yaml:"arrange"`
+	// Columns is the grid's column count. Meaningful for grid only; a grid that
+	// omits it renders two columns, because a grid with no column count has no
+	// geometry at all.
+	Columns int `yaml:"columns,omitempty"`
+	// Items are the group's members: block declarations, and optionally the
+	// $main marker.
+	Items []LayoutArrangeItem `yaml:"items"`
+}
+
+// LayoutArrangeItem is one member of an arrange group. Exactly one of IsMain /
+// Block is set; an item with neither is a schema-level rejection rather than a
+// silently dropped member.
+type LayoutArrangeItem struct {
+	IsMain bool `yaml:"-"`
+	Block  *LayoutBlock `yaml:"-"`
+}
+
+// UnmarshalYAML dispatches an arrange item's two shapes.
+func (i *LayoutArrangeItem) UnmarshalYAML(value *yaml.Node) error {
+	switch value.Kind {
+	case yaml.ScalarNode:
+		var marker string
+		if err := value.Decode(&marker); err != nil {
+			return err
+		}
+		if strings.TrimSpace(marker) != "$main" {
+			return fmt.Errorf("an arrange item may only be the scalar %q or a block", "$main")
+		}
+		i.IsMain = true
+		return nil
+	case yaml.MappingNode:
+		var b LayoutBlock
+		if err := value.Decode(&b); err != nil {
+			return err
+		}
+		i.Block = &b
+		return nil
+	default:
+		return fmt.Errorf("an arrange item must be the $main marker or a block")
+	}
+}
+
+// LayoutBlock is one page region inside a slot. Its Kind is the region kind
+// closed set (stat-bar | breakdown-table | filter-bar — the three the target's
+// render fragments cover); the kind's own parameters belong to the batch that
+// wires the region's data (S6a batch 3), so they are carried here rather than
+// interpreted.
+type LayoutBlock struct {
+	// ID names the region within the view. Optional: the layout pass derives a
+	// stable one from the kind and its ordinal, so a declaration need not spell
+	// it, and a frontend that needs an id has one either way.
+	ID string `yaml:"id,omitempty"`
+	// Kind is the region kind (the closed set above).
+	Kind string `yaml:"kind"`
+	// Position is the legacy form's placement (top|bottom|sidebar, PRES-018).
+	// Ignored by the mode form, which places blocks by the slot they sit in.
+	Position string `yaml:"position,omitempty"`
+	// Title is the region's heading, when it declares one.
+	Title string `yaml:"title,omitempty"`
+	// Params are the kind's own parameters, carried verbatim under one key. The
+	// layout pass does not read them: what a region's data comes from is the
+	// batch that wires it, and reading them here would state a rule the wire
+	// contract contradicts.
+	//
+	// They ride under a named `params` key rather than inline because the
+	// decoder runs with KnownFields(true): inline would make every kind's
+	// parameter vocabulary part of this package's closed set, and a kind the
+	// next batch adds a parameter to would then fail to decode here first.
+	Params map[string]any `yaml:"params,omitempty"`
 }
 
 // Form modes. A form either creates a record or edits one, and the distinction
@@ -113,4 +317,41 @@ type ColSpec struct {
 	Parts    []string `yaml:"parts,omitempty"`
 	Format   string   `yaml:"format,omitempty"`
 	Emphasis string   `yaml:"emphasis,omitempty"` // primary|secondary|muted|status
+}
+
+// InteractionEntry is one cross-slot relation declared on a view.
+//
+// The Kind closed set is theory/INTERACTION.md §9.1's, all twelve entries —
+// including the three business-layer kinds, which are carried here precisely so
+// the compiler can reject them by name (with the correct spelling in the
+// message) instead of reporting them as unknown kinds. A schema-level `enum`
+// rejection cannot say that.
+type InteractionEntry struct {
+	Kind   string `yaml:"kind"`
+	Source string `yaml:"source,omitempty"`
+	Target string `yaml:"target,omitempty"`
+	// Binding is the rule-bound class's only handle on the rule: it names a
+	// `kind: validation` constraint on the host entity. The rule-bound class
+	// writes no condition of its own — that is the whole point of the
+	// discipline (one statement of the rule, two renderings of it).
+	Binding string `yaml:"binding,omitempty"`
+	// Effect is the rule-bound and advisory classes' presentation effect.
+	Effect string `yaml:"effect,omitempty"`
+	// When is the pure-presentation class's condition and the advisory
+	// channel's. A rule-bound relation must NOT carry one.
+	When *ClosedPredicate `yaml:"when,omitempty"`
+	// Advisory marks the scene-dependent channel (§2.3.3): the relation's
+	// constraint is not a business error when the API is called directly, so
+	// it takes effect on the frontend only.
+	Advisory bool `yaml:"advisory,omitempty"`
+}
+
+// ClosedPredicate is the shared closed operator set (RFC-0020 §6's ten
+// operators — the same set a BIR constraint's `require` form uses). It is
+// deliberately the ONLY condition language on the presentation side: no CEL,
+// no JavaScript, nothing that would need a second evaluator in the browser.
+type ClosedPredicate struct {
+	Field  string   `yaml:"field"`
+	Op     string   `yaml:"op"`
+	Values []string `yaml:"values,omitempty"`
 }

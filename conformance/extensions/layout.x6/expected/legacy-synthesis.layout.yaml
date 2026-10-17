@@ -1,0 +1,37 @@
+type: template
+mode: stack-2
+slots:
+    - name: top
+      node:
+        type: blocks
+    - name: bottom
+      node:
+        type: template
+        mode: side-main
+        side: end
+        slots:
+            - name: main
+              node:
+                type: template
+                mode: stack-2
+                slots:
+                    - name: top
+                      node:
+                        type: main
+                    - name: bottom
+                      node:
+                        type: blocks
+            - name: side
+              node:
+                type: blocks
+blocks:
+    - id: stat-bar
+      kind: stat-bar
+      title: 概览
+    - id: filter-bar
+      kind: filter-bar
+      title: 筛选
+    - id: breakdown-table
+      kind: breakdown-table
+      title: 分布
+legacy: true

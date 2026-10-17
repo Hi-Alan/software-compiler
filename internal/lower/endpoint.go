@@ -352,7 +352,7 @@ func expressionRules(in []capir.ExpressionRule) []tir.ExpressionRule {
 	out := make([]tir.ExpressionRule, 0, len(in))
 	for _, rule := range in {
 		out = append(out, tir.ExpressionRule{
-			Kind: rule.Kind, Field: rule.Field, Expression: rule.Expression,
+			Kind: rule.Kind, Name: rule.Name, Field: rule.Field, Expression: rule.Expression,
 			Type: rule.Type, Params: rule.Params, Message: rule.Message,
 		})
 	}

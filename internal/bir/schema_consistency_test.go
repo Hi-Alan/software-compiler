@@ -59,9 +59,10 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 	// (the GAP-006 shape: declared in the contract, absent from the runtime).
 	// load.go decodes with KnownFields(true), so such a section is not merely
 	// unimplemented — every document using it is rejected with PROC-004.
-	// Assert the two directions for RFC-0017's `units` / `currencies`.
+	// Assert the two directions for RFC-0017's `units` / `currencies` and
+	// RFC-0007's `locales` (S6b-B).
 	runtimeDocFields := birTopLevelYAMLKeys(Document{})
-	for _, section := range []string{"units", "currencies"} {
+	for _, section := range []string{"units", "currencies", "locales"} {
 		if _, ok := runtimeDocFields[section]; !ok {
 			t.Errorf("schema declares top-level %q but Document has no such yaml field; "+
 				"documents using it are rejected by the strict decoder with PROC-004", section)

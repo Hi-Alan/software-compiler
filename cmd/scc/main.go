@@ -174,6 +174,11 @@ func main() {
 		}
 	case "analytics":
 		runAnalytics(os.Args[2:])
+	case "i18n":
+		if len(os.Args) < 3 || os.Args[2] != "scaffold" {
+			fatal("i18n accepts exactly one subcommand: scaffold [input-dir] [--locale tag]")
+		}
+		runI18N(os.Args[3:])
 	case "codes":
 		fmt.Print(diagnostic.CodeTable())
 	case "version":
@@ -236,6 +241,9 @@ Usage:
                   compiled CapIR snapshot; -o emits analytics.ir.json,
                   sql/<id>.<dialect>.sql per statement, and analytics.json;
                   the SQL is spelled by the named target's storage vocabulary)
+  scc i18n scaffold [input-dir] [--locale tag]
+                  (seed the input corpus i18n/<locale>.yaml once per declared
+                  target locale; an existing file is never overwritten)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
   scc codes

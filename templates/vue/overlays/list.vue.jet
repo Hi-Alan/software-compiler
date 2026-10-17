@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { list{{ .Entity }}{{ if .RowDelete }}, remove{{ .Entity }}{{ end }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
+{{- if .Layout }}
+// The declared region geometry (S6a batch 2) and the region table it addresses.
+// Both are the COMPILER's literals, not re-derived here: the tree is the
+// normalized form (a legacy blocks declaration arrives already synthesized) and
+// the region table is the closed set this target can draw. Recomputing either in
+// the template would be a second place where "what does this page arrange" is
+// decided.
+import PageFrame from '@/components/PageFrame.vue'
+import type { LayoutNode, LayoutRegions } from '@/components/layout'
+{{- end }}
+import { list{{ .Entity }}{{ if .RowDelete }}, remove{{ .Entity }}{{ end }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const loading = ref(false)
@@ -30,7 +40,7 @@ const columns = [
 async function load() {
   loading.value = true
   try {
-    const { data } = await list{{ .Entity }}({ search: keyword.value || undefined, {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }} })
+    const { data } = await list{{ .Entity }}({{ if .Filters }}withSearch(filterQuery()){{ else }}{ search: keyword.value || undefined, {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }} }{{ end }})
     rows.value = data.data ?? data
   } finally {
     loading.value = false
@@ -188,7 +198,110 @@ onMounted(() => {
 {{- if .Breakdowns }}
   loadBreakdowns()
 {{- end }}
+{{- range .RelatedRows }}
+  load{{ .SuffixPascal }}()
+{{- end }}
 })
+{{- if .Layout }}
+
+// The page's region tree, as the compiler emitted it. `legacy: true` marks a
+// tree SYNTHESIZED from a three-position blocks declaration: the page below was
+// not written with that nesting, and without the marker the emitted file gives
+// its reader no way to tell a derived geometry from an authored one.
+const layoutNode = JSON.parse('{{ jsStr(.Layout.Node) }}') as LayoutNode
+
+// Region id → the region the page renders there. The compiler refuses a kind
+// this target has no fragment for, so every id in the tree has an entry; a
+// lookup that returned nothing would be a region rendering as an empty div.
+const layoutRegions = JSON.parse('{{ jsStr(.Layout.RegionJSON) }}') as LayoutRegions
+{{- end }}
+{{- if .Filters }}
+
+// The filter bar (S6a batch 3). Its field list is the L3 closed set — the DP's
+// own whitelist for this entity's list action — narrowed by the declaration, and
+// the compiler refuses a bar naming anything outside it (PRES-032). The page does
+// not choose a field or read a label off a column: every fact below is emitted
+// from the wire contract's own field entry, which is the same carrier the form's
+// widgets read, so a control here and a form control for one field cannot
+// disagree. An enum field's declared closed set (`values`) rides with it, and the
+// control below picks its widget from the declared type — a choice list over the
+// closed set for an enum, free text otherwise — so the bar cannot offer a value
+// the contract excludes.
+const filterShapes = [
+{{- range .FilterShapes }}
+  { blockId: '{{ .BlockID }}', queryKey: '{{ .QueryKey }}', source: '{{ .Source }}', fields: [
+  {{- range .Fields }}
+    { name: '{{ .Name }}', label: '{{ jsStr(.Label) }}', type: '{{ .Type }}'{{ if .Values }}, values: [{{ range i, v := .Values }}{{ if i }}, {{ end }}'{{ jsStr(v) }}'{{ end }}]{{ end }} },
+  {{- end }}
+  ] },
+{{- end }}
+]
+// Region id → the bar's own shape. The region slot addresses regions by id, so
+// the lookup is by id too: a region the wire refused has no entry here and
+// renders as an empty region, which is the honest outcome for a declaration the
+// compiler already declared illegal.
+const filterById: Record<string, (typeof filterShapes)[number]> = {}
+for (const shape of filterShapes) filterById[shape.blockId] = shape
+const filterValues = ref<Record<string, string>>({})
+
+function filterQuery(): Record<string, unknown> {
+  const params: Record<string, unknown> = { {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }} }
+  // The bar NARROWS the list read; it does not open a second one. The parameter
+  // name is the wire contract's, and the values are collected under the field
+  // names the contract declared — the page never spells a field name it was not
+  // given, and never builds a path.
+  const active: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(filterValues.value)) {
+    if (value !== '') active[name] = value
+  }
+  if (Object.keys(active).length > 0) {
+    params.{{ .FilterQueryKey }} = active
+  }
+  return params
+}
+
+// The keyword search and the filter bar are the same request, not two: the bar
+// narrows the list read the page already makes. Merging them here rather than at
+// each call site keeps "what one list request carries" in one function, so a
+// second caller cannot send half of it.
+function withSearch(params: Record<string, unknown>): Record<string, unknown> {
+  if (keyword.value.trim()) {
+    params.search = keyword.value.trim()
+  }
+  return params
+}
+
+function onFilterChange() {
+  load()
+}
+
+function onFilterReset() {
+  filterValues.value = {}
+  load()
+}
+{{- end }}
+{{- if .Related }}
+
+// The related lists (S6a batch 3). Each is an INDEPENDENT request against the
+// target entity's own list endpoint: the wire composed one source per relation
+// and cross-checked it against the backend's routes, and the client function the
+// page calls is the one api.ts emits for exactly that path. The page neither
+// assembles the path nor enumerates the response — the column list is the
+// declared row key set, so the table cannot grow a column nobody asked for.
+{{- range .RelatedRows }}
+const rel_{{ .Suffix }}_columns = [
+{{- range .Columns }}
+  { colKey: '{{ .Key }}', title: '{{ jsStr(.Title) }}' },
+{{- end }}
+]
+const rel_{{ .Suffix }}_rows = ref<Record<string, unknown>[]>([])
+async function load{{ .SuffixPascal }}() {
+  const { data } = await {{ .Fetch }}()
+  const payload = (data as Record<string, unknown> | undefined)?.data ?? data ?? []
+  rel_{{ .Suffix }}_rows.value = Array.isArray(payload) ? (payload as Record<string, unknown>[]) : []
+}
+{{- end }}
+{{- end }}
 </script>
 
 <template>
@@ -210,6 +323,115 @@ onMounted(() => {
 {{- end }}
 {{- end }}
     </div>
+{{- if .Layout }}
+    <!--
+      The page's declared region geometry (S6a batch 2). PageFrame walks the
+      normalized tree the compiler emitted; the page supplies the two contents
+      it owns — the record table (`main`) and one shell per declared region
+      (`block`).
+
+      The region shell carries the region's id and kind and nothing else, and
+      batch 3 fills each shell's body from the L4 contract's own shape for that
+      region id: a stat-bar's cells, a breakdown-table's rows, a filter-bar's
+      field list, a related-list's row keys. The shell looks a shape up by the
+      id PageFrame hands it and emits nothing for an id with no shape — which is
+      the honest rendering for a region whose declaration the compiler refused
+      (PRES-032 / PRES-058), and a stale region would be worse than an empty
+      one. Every fact in a body is the contract's; nothing here chooses a field,
+      a label, a row key, or a path.
+
+      Pages with no layout take the branch below instead, unchanged — that is the
+      additive case (00-decisions §8).
+    -->
+    <PageFrame :node="layoutNode" :regions="layoutRegions">
+      <template #main>
+        <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover{{ if .HasSelection }} :selected-row-keys="selectedRowKeys" @select-change="onSelectChange"{{ end }}>
+{{- if .RowOps }}
+          <template #ops="{ row }">
+            <t-space>
+{{- if .RowUpdate }}
+{{- if .RowUpdateDisabled }}
+              <t-link theme="primary" :disabled="{{ .RowUpdateDisabled }}" @click="onEdit(row)">编辑</t-link>
+{{- else }}
+              <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+{{- end }}
+{{- end }}
+{{- if .RowDelete }}
+              <t-link theme="danger"{{ if .RowDeleteDisabled }} :disabled="{{ .RowDeleteDisabled }}"{{ end }} @click="onDelete(row)">删除</t-link>
+{{- end }}
+{{- range .RowCommands }}
+              <t-link theme="primary" @click="onRow{{ pascal(.Function) }}(row)">{{ jsStr(.Label) }}</t-link>
+{{- end }}
+            </t-space>
+          </template>
+{{- end }}
+        </t-table>
+      </template>
+      <template #block="{ id, kind, title }">
+        <div class="layout-region" :data-region="id" :data-kind="kind">
+          <h3 v-if="title" class="layout-region-title" v-text="title"></h3>
+{{- if .Filters }}
+          <div v-if="kind === 'filter-bar' && filterById(id)" class="filter-bar">
+            <t-space>
+              <!--
+                The control is chosen by the field's DECLARED type, not by the
+                page: an enum field's closed set (the wire's `values`) arrives
+                with the entry, so its control is a choice list over exactly
+                those values — a free-text box here would let the user submit a
+                value the closed set excludes, which is the request PRES-032
+                exists to refuse.
+              -->
+              <template v-for="f in filterById(id).fields" :key="f.name">
+                <t-select
+                  v-if="f.type === 'enum'"
+                  v-model="filterValues[f.name]"
+                  :label="f.label"
+                  :placeholder="f.label"
+                  style="width:200px"
+                  clearable
+                  @change="onFilterChange"
+                >
+                  <t-option v-for="v in f.values" :key="v" :value="v" :label="v" />
+                </t-select>
+                <t-input
+                  v-else
+                  v-model="filterValues[f.name]"
+                  :label="f.label"
+                  :placeholder="f.label"
+                  style="width:200px"
+                  clearable
+                  @enter="onFilterChange"
+                  @change="onFilterChange"
+                />
+              </template>
+              <t-button theme="primary" @click="onFilterChange">筛选</t-button>
+              <t-button theme="default" @click="onFilterReset">重置</t-button>
+            </t-space>
+          </div>
+{{- end }}
+{{- range .RelatedRows }}
+          <div v-if="kind === 'related-list' && id === '{{ .BlockID }}'" class="related-list">
+            <t-table :data="rel_{{ .Suffix }}_rows" :columns="rel_{{ .Suffix }}_columns" row-key="id" hover />
+          </div>
+{{- end }}
+{{- if .Stats }}
+          <div v-if="kind === 'stat-bar'" class="stat-bar">
+            <div v-for="cell in statCells" :key="cell.range + '.' + cell.metric" class="stat-card">
+              <div class="stat-label" v-text="cell.label"></div>
+              <div class="stat-value" v-text="cellValue(cell)"></div>
+            </div>
+          </div>
+{{- end }}
+{{- range .Breakdowns }}
+          <div v-if="kind === 'breakdown-table' && id === '{{ .Shape.BlockID }}'" class="bd-section">
+            <h3 class="bd-title" v-text="bd_{{ .Shape.Name }}_label"></h3>
+            <t-table :data="bd_{{ .Shape.Name }}_rows" :columns="bd_{{ .Shape.Name }}_columns" row-key="rowKey" hover />
+          </div>
+{{- end }}
+        </div>
+      </template>
+    </PageFrame>
+{{- else }}
 {{- if .Stats }}
     <div class="stat-bar">
       <div v-for="cell in statCells" :key="cell.range + '.' + cell.metric" class="stat-card">
@@ -245,6 +467,7 @@ onMounted(() => {
       <t-table :data="bd_{{ .Shape.Name }}_rows" :columns="bd_{{ .Shape.Name }}_columns" row-key="rowKey" hover />
     </div>
 {{- end }}
+{{- end }}
   </div>
 </template>
 
@@ -259,4 +482,6 @@ onMounted(() => {
 .stat-value { font-size: 22px; font-weight: 600; margin-top: 4px; }
 .bd-section { margin-top: 24px; }
 .bd-title { margin: 0 0 8px; font-size: 15px; }
+.filter-bar { margin: 12px 0; }
+.related-list { margin-top: 16px; }
 </style>

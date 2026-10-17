@@ -1,0 +1,19 @@
+type: template
+mode: stack-3
+slots:
+    - name: top
+      node:
+        type: blocks
+    - name: middle
+      node:
+        type: main
+    - name: bottom
+      node:
+        type: blocks
+blocks:
+    - id: stat-bar
+      kind: stat-bar
+      title: 概览
+    - id: filter-bar
+      kind: filter-bar
+      title: 筛选

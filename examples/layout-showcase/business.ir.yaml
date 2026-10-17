@@ -1,0 +1,97 @@
+# layout-showcase — every migrated layout mode, one list view each.
+#
+# Ported from SC/examples/layout-showcase (S6a batch 2). The sample exists to be
+# the acceptance fixture for the layout pattern's FIVE modes plus the two things
+# that are easy to get wrong and invisible when they are: the legacy synthesis
+# and the arrange group.
+#
+# What CHANGED in the port, and why each is a fact rather than a preference:
+#
+#  1. Nine views → nine views, one per mode/arrange/nesting. sc-mini asserted
+#     against them by grepping the generated .vue files (`grep -F '"mode":"nsew"'`);
+#     here the same nine are asserted against the Frontend IR and the emitted
+#     artifact, which is what §9's verification layering asks for.
+#  2. The block kinds a slot can name are stat-bar / breakdown-table /
+#     filter-bar (the target's fragment set). sc-mini's own sample used the same
+#     three, so nothing was lost — but a layout here states ARRANGEMENT, and
+#     which measures a region holds stays in the reporting pattern on the entity.
+#     sc-mini's per-block `metrics:` / `breakdown:` params therefore have no
+#     home in batch 2, and adding one would be batch 3's decision to make.
+#  3. `label:` / `search:` on a view are sc-mini-only fields this repo's PS has
+#     never had; the entity's label comes from BIR and the columns from the view.
+
+version: "0.2"
+app:
+  name: layout_showcase
+  title: Layout Showcase
+
+entities:
+  # One entity per layout variant. They are deliberately NOT one entity with nine
+  # list views: this repo's list view is (entity, list), and the lowering emits
+  # exactly one list page per entity — so nine views on one entity would leave
+  # eight of them unreachable and the sample would prove nothing about them.
+  #
+  # `segment` exists because a filter-bar needs a field to filter on, and the
+  # same shape on every entity keeps the nine views comparable at a glance.
+  - name: LayoutLegacy
+    label: 布局·legacy
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutStack2
+    label: 布局·stack-2
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutStack3
+    label: 布局·stack-3
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutSideMainEnd
+    label: 布局·side-main-end
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutSideMainStart
+    label: 布局·side-main-start
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutDblSide
+    label: 布局·dbl-side
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutNsew
+    label: 布局·nsew
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutArrangeRow
+    label: 布局·arrange-row
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]
+
+  - name: LayoutNested
+    label: 布局·nested
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: segment, type: enum, values: [alpha, beta], label: 分段 }
+    patterns: [crud]

@@ -1,0 +1,165 @@
+# Pattern: layout (presentation layer, S6a batch 2)
+#
+# Like `interact`, this is a PRESENTATION-layer pattern: it is declared on a
+# view in the Presentation Spec, not on a BIR entity, and it expands into the
+# frontend IR's page-region tree rather than into entity capabilities. That is
+# why it lives beside `patterns/interaction/` and not in `patterns/registry/`:
+# the registry directory is gated on a `DefaultRegistry()` entity registration
+# (internal/pattern/registry_consistency_test.go), and a view-anchored pattern
+# has no entity expansion to register.
+#
+# What it accepts matters more than what it does. A region names a source the
+# Business IR already declares, so a statistics region cannot disagree with a
+# metric definition and a page cannot invent a number no query produces.
+
+__metadata:
+  category: layout
+  conformance_level: optional
+  created_at: "2026-08-27"
+  updated_at: "2026-10-16"
+  description: >-
+    Presentation-layer pattern (ported from sc-mini `patterns/registry/layout.yaml`).
+    It declares a view's page regions and how they are arranged: a named layout
+    template (`mode` + `slots`), optionally nested and arranged, or the legacy
+    `blocks` + `position` form. Decides ARRANGEMENT only — what a region counts
+    is settled by the reporting pattern, and this declaration chooses which
+    declared regions to show and where.
+  evidence_strength: strong
+  layer: presentation
+  name: layout
+  normative_status: level-2-proposed
+  rfc: docs/rfcs/RFC-0018-reporting-metrics-breakdown.md
+  status: accepted
+  version: "2.0.0"
+
+spec_version: "0.3"
+layer: presentation
+category: layout
+
+intent: >-
+  Give a view named page regions rather than a flat column of them. Regions are
+  arranged by a layout template (mode + slots) or, in the legacy form, by
+  per-block position. The pattern's whole claim is that it cannot introduce
+  content: it names regions the reporting pattern declared and chooses their
+  placement.
+
+anchor: view
+
+# --- The closed sets (single fact source, mirrored in internal/layouttree) ----
+#
+# Each mode's `slots` is the template's slot list IN RENDER ORDER: the frontend
+# walks a node's children in this order, and the IR golden is compared byte for
+# byte, so the order is a fact rather than an implementation detail.
+# `main_slot` is the slot that defaults to $main when the author omits it;
+# empty means $main must be stated. `nestable` is data, not derived: dbl-side and
+# nsew declare their geometry across the full page width, so nesting one asks
+# for a three-column row inside a column that is already narrow.
+layout_modes:
+  side-main: {slots: [side, main], main_slot: main, nestable: true, default_side: end}
+  dbl-side: {slots: [start, main, end], main_slot: main, nestable: false}
+  stack-2: {slots: [top, bottom], nestable: true}
+  stack-3: {slots: [top, middle, bottom], main_slot: middle, nestable: true}
+  nsew: {slots: [north, south, west, east, center], main_slot: center, nestable: false}
+
+arranges: [stack, row, grid]
+max_depth: 3
+
+# The region kinds this batch renders a slot for. What each region READS is the
+# layer below's — the reporting pattern's for stat-bar / breakdown-table, L3's
+# closed set for filter-bar, the host's own collection edges for related-list.
+# This closed set is the compiler's refusal of a kind no target can draw
+# (PRES-009), so it is stated here rather than inferred from whichever template
+# happens to exist.
+#
+# The two block-3 kinds also take a `params` selection — `fields` for
+# filter-bar (a NARROWING of L3's set, PRES-032) and `relation` for
+# related-list (REQUIRED, PRES-058). Those are declared by the block, not here:
+# a parameter's vocabulary belongs to the kind's own rule, and a registry that
+# restated it would be a second source with nothing to police agreement.
+block_kinds: [stat-bar, breakdown-table, filter-bar, related-list]
+
+# The legacy form's placement vocabulary. Any other value is PRES-018.
+legacy_positions: [top, bottom, sidebar]
+
+params:
+  mode:
+    type: string
+    enum: [side-main, dbl-side, stack-2, stack-3, nsew]
+    description: >-
+      Named layout template. Mutually exclusive with legacy `blocks` (PRES-055).
+      The main slot (main, middle, or center) defaults to $main when omitted.
+  side:
+    type: string
+    enum: [start, end]
+    description: "For side-main only: start | end (default end)."
+  slots:
+    type: object
+    description: >-
+      Slot assignments for the chosen mode. Each slot holds a block list, an
+      arrange group ({arrange, items}), a nested {mode, slots}, or the $main
+      marker. Exactly one $main across the whole tree (PRES-053): zero leaves the
+      page without its record table, two render it twice.
+  blocks:
+    type: list
+    description: >-
+      Legacy form: regions in author order, each with a position. Mutually
+      exclusive with mode+slots. Normalized into the same tree, which is why a
+      legacy declaration reaches depth 3 without its author writing any nesting.
+
+requires:
+  - op: view_kind_in
+    value: [list]
+    diagnostic: PRES-019
+    note: >-
+      A form's regions are its groups/blocks, which the form template already
+      renders; an api declaration has no page at all. Allowing a layout on either
+      would give one declaration two statements of where its sections go.
+  - op: layout_tree_valid
+    note: >-
+      Codes PRES-051..055. Emitted by internal/layouttree.ValidateDeclaration and
+      Validate, which the Expand calls; the codes live in internal/diagnostic.
+
+diagnostics:
+  - code: PRES-009
+    severity: error
+    condition: a block names a region kind outside block_kinds
+  - code: PRES-018
+    severity: error
+    condition: a legacy block position is not one of top|bottom|sidebar
+  - code: PRES-019
+    severity: error
+    condition: a layout is declared on a view that is not a list view
+  - code: PRES-051
+    severity: error
+    condition: a mode or arrange is outside the closed set
+  - code: PRES-052
+    severity: error
+    condition: a slot name or side placement is invalid for the chosen mode
+  - code: PRES-053
+    severity: error
+    condition: the tree does not declare exactly one $main marker
+  - code: PRES-054
+    severity: error
+    condition: the tree exceeds max_depth, or nests a mode whose nestable is false
+  - code: PRES-055
+    severity: error
+    condition: the declaration mixes mode+slots with legacy blocks
+
+boundaries:
+  - >-
+    A layout block decides *arrangement*, never *content*. What a metric counts,
+    over which field, anchored to which date is settled by the reporting pattern,
+    and a layout can only choose to show some of it.
+  - >-
+    Region kinds and their parameters are NOT interpreted by this pass. Batch 2
+    lands the geometry; the batch that wires a region's data owns what it reads.
+    A rule stated here about a region's parameters would be a second source for a
+    fact the wire contract holds.
+  - >-
+    `layout` and `split-pane` must not impersonate each other (INTERACTION.md
+    §9.5): layout is geometry alone, split-pane carries master-selection. A page
+    that needs "select on the left, react on the right" is a split-pane, and
+    nesting a layout inside one of its columns is the supported composition.
+  - >-
+    Modal and drawer overlays are action-triggered hosts, not layout slots. They
+    belong on view actions, never in the page region tree.

@@ -20,10 +20,11 @@ type InteractionTarget struct {
 // monotonic merge, before validation. There is no last-writer-wins: guards are
 // ANDed (conjoined).
 //
-// Renamed from InteractionRule on 2026-10-03 per ADR-0001 §9 D-pres-8. This is
-// pattern-to-pattern interaction in the merge algebra; S6a introduces
-// "Interaction Pattern" for cross-slot relations on the presentation side, and
-// the two must not share a name.
+// Renamed on 2026-10-03 per ADR-0001 §9 D-pres-8; the pre-rename spelling is
+// recorded there and is not restated here so the old identifier does not
+// survive anywhere in the Go sources. This is pattern-to-pattern interaction in
+// the merge algebra; S6a introduces "Interaction Pattern" for cross-slot
+// relations on the presentation side, and the two must not share a name.
 type PatternInteraction struct {
 	ID     string
 	On     InteractionTarget

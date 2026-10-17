@@ -1,0 +1,19 @@
+type: template
+mode: dbl-side
+slots:
+    - name: start
+      node:
+        type: blocks
+    - name: main
+      node:
+        type: main
+    - name: end
+      node:
+        type: blocks
+blocks:
+    - id: filter-bar
+      kind: filter-bar
+      title: 筛选
+    - id: breakdown-table
+      kind: breakdown-table
+      title: 分布

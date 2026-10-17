@@ -601,6 +601,12 @@ func compileDimension(d Dimension, ent *EntityView, snap *Snapshot, host string)
 		Host: naming.TableName(ent.Name),
 	}
 	if len(d.Via) > 0 {
+		// Unreachable in committed artifacts (D-39, 2026-10-15).
+		// validateVia refuses every resolvable via chain with PRES-047
+		// before this lowering runs: a hop's row visibility can only sit
+		// on JOIN ... ON, and this slice has no ON hole. viaJumps stays.
+		// A later slice that adds the ON hole re-enables this path.
+		// Do not delete it while the refusal is temporary.
 		out.Jumps = viaJumps(ent, snap, d.Via)
 		// The grouping column is qualified by the relation the chain landed
 		// on, which is the last hop's alias — not the table name, which differs

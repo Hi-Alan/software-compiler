@@ -1,5 +1,5 @@
-# Interaction Pattern — conditionally reveal/hide a target component when a
-# source component satisfies an expression.
+# Interaction Pattern — conditionally reveal/hide a target component when the
+# BIR constraint named by `binding` holds for the source component.
 # Each Interaction Pattern MUST have ≥1 overlay implementation:
 #   templates/<target>/overlays/interaction/conditional-reveal/
 # See docs/patterns/INTERACTION.md §9.1 for the complete taxonomy of interaction
@@ -13,9 +13,10 @@ __metadata:
   author: pattern-engine
   description: >-
     A minimal interaction pattern that reveals (or hides) a target component
-    when an expression referencing BIR fields on the source component evaluates
-    to true. The single `condition` slot defines the governing expression.
-    Each instance must be backed by ≥1 overlay template implementation.
+    when the BIR constraint named by the single `binding` slot holds for the
+    source component. The governing expression lives in that constraint (BIR),
+    not in the presentation layer. Each instance must be backed by ≥1 overlay
+    template implementation.
 
 spec_version: "0.1"
 name: conditional-reveal
@@ -27,8 +28,9 @@ normative_status: level-2-proposed
 evidence_strength: weak   # proposal-grade; loader not yet implemented
 
 intent: >-
-  When the source component satisfies a condition expression, reveal or hide
-  the target component. This is an interaction-kind "reveal" per INTERACTION.md §9.1.
+  When the BIR constraint named by `binding` holds for the source component,
+  reveal or hide the target component. This is an interaction-kind "reveal" per
+  INTERACTION.md §9.1.
 
 # ---------------------------------------------------------------------------
 # Slots
@@ -36,37 +38,38 @@ intent: >-
 # Flat key → slot definition (params-style). Each slot has:
 #   name, kind, type, required, description.
 slots:
-  - name: condition
-    kind: expression
+  - name: binding
+    kind: string
     type: string
     required: true
     description: >-
-      A boolean expression referencing fields in the Business IR (BIR).
-      Only BIR field paths are supported (e.g. `host.type`, `customer.vip_level`).
-      Template variables, runtime functions, or external API calls are NOT allowed.
-      If the expression references a field that does not exist in the source entity
-      at expansion time, the loader emits diagnostic PAT-004 (severity: error).
-    example: "host.type == 'vip'"
+      The name of a `kind: validation` BIR constraint declared on the source
+      entity — the rule this interaction presents. The presentation layer states
+      no condition of its own: the constraint's expression is the single source
+      of truth, so the shell and the server guard cannot drift apart. If the
+      named constraint does not exist on the source entity at expansion time,
+      the loader emits diagnostic PAT-004 (severity: error).
+    example: "vip_requires_level"
 
 # Legacy alias — deprecated, kept for back-compat during transition.
 params:
-  condition:
+  binding:
     type: string
     required: true
     description: >-
-      Alias for `slots[0].condition`. Deprecated; use `slots` format directly.
-    example: "host.type == 'vip'"
+      Alias for `slots[0].binding`. Deprecated; use `slots` format directly.
+    example: "vip_requires_level"
 
 # ---------------------------------------------------------------------------
 # Effect
 # ---------------------------------------------------------------------------
 effect:
   kind: reveal                       # one of INTERACTION.md §9.1 enum
-  source_pattern_slot: condition     # which slot drives the effect
+  source_pattern_slot: binding       # which slot drives the effect
   behavior: >-
-    When the `condition` expression evaluates to true on the source component,
+    When the `binding` slot's BIR constraint holds for the source component,
     apply the reveal action (show target) to the target component.
-    False evaluation leaves target in its default visibility state.
+    A false evaluation leaves target in its default visibility state.
   source_placeholder: "<component>"   # resolved at expand from BIR entity context
   target_placeholder: "<component>"  # resolved at expand from BIR entity context
 
@@ -81,8 +84,8 @@ constraints:
   - code: PAT-004
     severity: error
     description: >-
-      The `condition` expression MUST only reference fields that exist in the
-      source entity's BIR definition. If a referenced field is missing at
+      The `binding` MUST name a `kind: validation` constraint that exists on the
+      source entity's BIR definition. If the named constraint is missing at
       expansion, emit an error and halt expansion for this pattern instance.
   - code: PAT-005
     severity: error
@@ -93,8 +96,9 @@ constraints:
   - code: PAT-006
     severity: warning
     description: >-
-      The `condition` expression should be stateless (no side effects). Side-effect
-      expressions may cause unpredictable UI behavior and are discouraged.
+      The expression of the constraint named by `binding` should be stateless (no
+      side effects). Side-effect expressions may cause unpredictable UI behavior
+      and are discouraged.
 
 requires: []           # conditional-reveal has no cross-pattern dependencies
 
@@ -107,7 +111,7 @@ diagnostics:
     condition: pattern_name_not_registered
   - code: PAT-004
     severity: error
-    condition: condition_references_nonexistent_bir_field
+    condition: binding_references_nonexistent_bir_constraint
 
 # ---------------------------------------------------------------------------
 # Cross-references
@@ -124,9 +128,9 @@ uses:
 unspecified:
   expression_language:
     reason: >-
-      Full expression language spec (operators, functions, types) deferred to
-      a future RFC. Currently only supports simple equality / inequality checks
-      on BIR fields.
+      The expression language of the bound constraint is owned by BIR (CEL;
+      RFC-0005, RFC-0020 §6), not by this pattern: the presentation layer states
+      no condition of its own, so it declares no expression language here.
   runtime_binding:
     reason: >-
       Runtime overlay binding mechanism (how overlays are wired into the final
@@ -138,10 +142,11 @@ unspecified:
 examples:
   - name: vip_section_reveal
     description: >-
-      Reveal a VIP-only section in a customer form when customer.type equals 'vip'.
+      Reveal a VIP-only section in a customer form when the `vip_requires_level`
+      BIR constraint holds for the customer entity.
     instance:
       slots:
-        condition: "customer.type == 'vip'"
+        binding: "vip_requires_level"
       effect:
         kind: reveal
         source_placeholder: fields.vip_trigger_field
@@ -157,4 +162,4 @@ examples:
               fields: [vip_level, vip_note]
               interaction: conditional-reveal
               interaction_params:
-                condition: "customer.type == 'vip'"
+                binding: "vip_requires_level"

@@ -10,6 +10,7 @@ import (
 	jet "github.com/CloudyKit/jet/v6"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/i18n"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/render"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -35,6 +36,11 @@ type Renderer struct {
 	// Nil is legal: the gate then emits the rings it can fill from the TIR
 	// and declares the rest empty (a ring with no predicate passes).
 	Contracts *capir.Document
+	// I18N is the loaded input corpus (S6b-B). Like Wire and Contracts it is
+	// a side channel derived once by the compile pipeline and shared by both
+	// renderers: translations are input, not an IR fact, so an IR golden
+	// never carries them. Nil when the application declares no locales.
+	I18N *i18n.Catalog
 
 	set *jet.Set
 }
@@ -56,6 +62,13 @@ func (r *Renderer) SetActionContracts(doc *capir.Document) {
 	r.Contracts = doc
 }
 
+// SetI18N attaches the loaded input corpus. The renderer emits the target's
+// catalogs from it; it never reads the input directory itself (the compile
+// pipeline owns that read, §11.2).
+func (r *Renderer) SetI18N(cat *i18n.Catalog) {
+	r.I18N = cat
+}
+
 // New prepares a renderer for one target: it loads the overlay registry
 // (load-time validation: missing templates and undeclared slots fail here)
 // and parses every overlay template.
@@ -65,11 +78,12 @@ func New(t *Target) (*Renderer, error) {
 		return nil, err
 	}
 	globals := map[string]any{
-		"join":   strings.Join,
-		"phpStr": phpStr,
-		"jsStr":  jsStr,
-		"goStr":  goStr,
-		"pascal": pascalIdentifier,
+		"join":    strings.Join,
+		"phpStr":  phpStr,
+		"jsStr":   jsStr,
+		"jsonStr": jsonStr,
+		"goStr":   goStr,
+		"pascal":  pascalIdentifier,
 	}
 	set, err := render.ParseOverlays(t.OverlaysDir(), globals)
 	if err != nil {
@@ -130,6 +144,17 @@ func (r *Renderer) RenderBackend(be *tir.Backend, w *Writer) (*Result, error) {
 			for _, ctx := range serviceCtxs {
 				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
 					return nil, err
+				}
+			}
+		case ScopeI18N:
+			// Backend catalogs are per (locale, group): the group is the
+			// key's top-level classification (§11.8), and a group with no
+			// key at all produces no file.
+			for _, group := range i18nGroups(be.I18N) {
+				for _, ctx := range i18nContexts(be.I18N, r.I18N, []string{group}) {
+					if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
+						return nil, err
+					}
 				}
 			}
 		default:
@@ -278,6 +303,15 @@ func (r *Renderer) RenderFrontend(fe *tir.Frontend, be *tir.Backend, w *Writer) 
 				if ov.PageKind != "" && ov.PageKind != ctx.Kind {
 					continue
 				}
+				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
+					return nil, err
+				}
+			}
+		case ScopeI18N:
+			// One catalog per locale on a frontend target: the key's group
+			// only classifies backend files, so the whole set goes in one
+			// JSON (§11.8 vue-cap).
+			for _, ctx := range i18nContexts(fe.I18N, r.I18N, nil) {
 				if err := r.emitOverlay(&ov, ctx, w, res); err != nil {
 					return nil, err
 				}

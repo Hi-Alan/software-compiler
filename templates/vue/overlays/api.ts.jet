@@ -72,3 +72,13 @@ export function {{ .Function }}() {
   return http.get('{{ .Path }}')
 }
 {{- end }}
+{{- range .RelatedFetchs }}
+// The related-list source for relation '{{ .Relation }}' (S6a batch 3): an
+// INDEPENDENT request against the target entity's own list path, exactly as the
+// wire composed and cross-checked against the backend's routes. The page does
+// not build this path and does not reuse the host's list request — a related
+// list is its own read.
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.get('{{ .Path }}', { params })
+}
+{{- end }}

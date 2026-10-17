@@ -209,6 +209,8 @@ func (l *lowering) lowerField(f *capir.InputField, authz *entityAuthz) tir.Field
 		Scale:     f.Scale,
 		Currency:  f.Currency,
 		Unit:      f.Unit,
+		Locales:   append([]string(nil), f.Locales...),
+		Fallback:  f.Fallback,
 		WriteOnly: f.WriteOnly,
 		Sensitive: f.Sensitive,
 	}

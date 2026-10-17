@@ -1,3 +1,3 @@
-      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+      <t-form-item {{ if .LabelKey }}:label="t('{{ .LabelKey }}')"{{ else }}label="{{ jsStr(.Label) }}"{{ end }}{{ if .Required }} required{{ end }}>
         <t-date-picker v-model="form.{{ .Name }}" enable-time-picker format="YYYY-MM-DD HH:mm:ss" value-type="YYYY-MM-DD HH:mm:ss"{{ if .Readonly }} disabled{{ end }} style="width:100%" />
       </t-form-item>

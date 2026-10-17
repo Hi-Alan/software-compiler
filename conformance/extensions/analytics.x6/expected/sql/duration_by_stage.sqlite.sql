@@ -9,5 +9,5 @@ INNER JOIN (
   GROUP BY customer_id
 ) AS dur0 ON dur0.customer_id = deals.customer_id
 WHERE deals.closed_on >= :from AND deals.closed_on < :to AND :scc_auth_0
-GROUP BY deals.stage
+GROUP BY COALESCE(CAST(deals.stage AS TEXT), '')
 ORDER BY stage ASC;

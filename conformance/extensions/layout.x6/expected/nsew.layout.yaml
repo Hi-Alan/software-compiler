@@ -1,0 +1,25 @@
+type: template
+mode: nsew
+slots:
+    - name: north
+      node:
+        type: blocks
+    - name: west
+      node:
+        type: blocks
+    - name: east
+      node:
+        type: blocks
+    - name: center
+      node:
+        type: main
+blocks:
+    - id: stat-bar
+      kind: stat-bar
+      title: 概览
+    - id: filter-bar
+      kind: filter-bar
+      title: 筛选
+    - id: breakdown-table
+      kind: breakdown-table
+      title: 分布

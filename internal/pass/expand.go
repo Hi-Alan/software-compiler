@@ -70,7 +70,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 				source = trace.FieldElement(e.Name, constraint.Target)
 			}
 			capEntity.Constraints = append(capEntity.Constraints, capir.ExpressionRule{
-				Kind: constraint.Kind, Field: constraint.Target,
+				Kind: constraint.Kind, Name: constraint.Name, Field: constraint.Target,
 				Expression: constraint.Expression,
 				Type:       string(expression.TypeBool), Params: expressionParams(fieldTypes),
 				Message: constraint.Message, Source: source,

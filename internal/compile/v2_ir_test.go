@@ -67,6 +67,24 @@ func TestV2IRGolden(t *testing.T) {
 		v2ExampleSample("quote-to-cash"),
 		v2ExampleSample("procurement"),
 		v2ExampleSample("led-erp-full"),
+		// The layout sample (S6a batch 2). Registered as an examples/ sample
+		// rather than as a conformance-fixture golden because it IS the migrated
+		// showcase: one list view per layout mode, so a lowering change that
+		// dropped a page's region tree would move this golden. The per-mode
+		// T0 assertions live in internal/conformance (layout.x6), which compares
+		// each mode's subtree separately; this entry is the whole-document half.
+		v2ExampleSample("layout-showcase"),
+		// The blocks sample (S6a batch 3). Registered for the same reason as
+		// layout-showcase above, and for one more: before this entry the sample
+		// had NO consumer anywhere in the tree — not this table, not a
+		// conformance manifest, not a render test. A fixture nothing reads
+		// cannot gate anything, so filter-bar's field closed set and
+		// related-list's row key set were written once and never compared.
+		// The wire section of data.projection.yaml is what this golden pins for
+		// them: `sources` (the L4-composed paths), `filters` (query_key, the
+		// closed set narrowed by the declaration) and `related` (relation,
+		// target, the independent source, the declared column set).
+		v2ExampleSample("blocks-showcase"),
 		// The PS-bearing conformance fixture. Its golden dir keeps the
 		// conformance- prefix so it cannot collide with any examples/ golden.
 		{

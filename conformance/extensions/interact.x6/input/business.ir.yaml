@@ -1,0 +1,119 @@
+version: "0.3"
+app:
+  name: interactdemo
+  title: Interact Demo
+
+# The fixture carries BOTH halves of the scene-dependent-rule judgement
+# (00-decisions §8, theory/INTERACTION.md §2.3.3) on one input, because the
+# judgement is a comparison: a fixture showing only one half cannot be read as
+# the answer to "which is this?".
+#
+#   - Order's `approved_orders_need_a_title` is an ORDINARY CEL validation
+#     constraint. Violating it is a business error whoever calls — the
+#     rule-bound relation that renders it only decides HOW the control looks,
+#     never whether the request is refused. This is the "counts as a business
+#     error" half.
+#
+#     (Closeout note, 2026-10-16: this constraint was `total_is_consistent`,
+#     `total >= amount` — a field-vs-field ordering, so it was PRES-048 and the
+#     base itself did not compile clean. It cannot be a decimal-literal rule
+#     either: `decimal` is typed `int` at the BIR layer but `string` at the
+#     Expand layer, so no decimal-vs-literal CEL type-checks in both. The rule
+#     therefore ranges over the entity's string-typed fields, where both layers
+#     agree. See reports/S6a-B1-closeout.md.)
+#
+#   - Invoice's `approved_total_is_frozen` is a `precondition` scoped
+#     `on: [update]`: once `approved_at` is set, changing `total` on an update
+#     is refused server-side. This is the third §2.3.3 scoping form (by business
+#     operation) and the one whose refusal is a 422.
+#
+#   - Order's form view declares the `confirm_large_amount` ADVISORY relation:
+#     "amount over 10000 asks for a confirmation before submit". Calling the API
+#     directly with amount 50000 and no acknowledgement is NOT a business error,
+#     so the rule is advisory, takes effect on the client only, and the backend
+#     TIR carries no corresponding check. The manifest's T0 assertion pins that
+#     absence.
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: tier, type: enum, values: [gold, silver], label: 等级 }
+      - { name: ssn, type: string, label: 身份证号 }
+      - { name: enterprise_type, type: string, label: 企业类型 }
+      - { name: credit_code, type: string, label: 统一社会信用代码 }
+    constraints:
+      # The rule-bound class's rule. It is a CEL `kind: validation` constraint
+      # because that is the only form a validation constraint can take in this
+      # project (RFC-0020 §6 gives the closed-set `require` form to
+      # `precondition` only) — so the shell renders the RELATION's kind and
+      # effect, and the guard that refuses the request is generated from this
+      # constraint by the ordinary validation path.
+      - name: enterprise_needs_credit_code
+        kind: validation
+        target: credit_code
+        message: 企业客户必须填写统一社会信用代码
+        expression: "enterprise_type != 'enterprise' || credit_code != ''"
+    patterns:
+      - crud
+      - name: field-security
+        params:
+          fields:
+            - { field: ssn, readable_by: [finance] }
+
+  - name: Order
+    label: 订单
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: amount, type: decimal, scale: 2, label: 金额 }
+      - { name: total, type: decimal, scale: 2, label: 合计 }
+      - { name: state, type: enum, values: [draft, approved], label: 状态 }
+    constraints:
+      - name: approved_orders_need_a_title
+        kind: validation
+        target: title
+        message: 已审批的订单必须填写标题
+        expression: "state != 'approved' || title != ''"
+      # An invariant: a whole-entity fact, so no per-control projection. It is
+      # here so the PRES-024 case has a real non-validation constraint to bind —
+      # binding a `validation` one would not exercise the kind check at all.
+      - name: order_has_a_title
+        kind: invariant
+        message: 订单必须有标题
+        expression: "title != ''"
+      # A field-vs-field ordering: the shell can set one control's state, not a
+      # relation between two values, so binding it is PRES-048 rather than a
+      # silently inert shell.
+      - name: amount_before_total
+        kind: validation
+        target: total
+        message: 金额不得大于合计
+        expression: "amount <= total"
+    patterns:
+      - crud
+      - name: lifecycle
+        params:
+          field: state
+          initial: draft
+          states: [draft, approved]
+          transitions:
+            - { from: draft, to: approved, action: approve }
+
+  - name: Invoice
+    label: 发票
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: total, type: decimal, scale: 2, label: 合计 }
+      - { name: approved_at, type: string, label: 审批时间 }
+    constraints:
+      # The "counts as a business error, scoped by business operation" form. A
+      # `precondition` on `update` whose closed-set predicate reads a field of
+      # the record: once approved, an update carrying a changed total is
+      # refused, and the refusal is a 422.
+      - name: approved_total_is_frozen
+        kind: precondition
+        message: 审批后不可改合计
+        on: [update]
+        require: { field: approved_at, op: is_not_empty }
+    patterns:
+      - crud

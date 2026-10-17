@@ -11,6 +11,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/i18n"
 	"github.com/Alan/SoftwareCompiler/internal/lower"
 	"github.com/Alan/SoftwareCompiler/internal/pass"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
@@ -172,6 +173,42 @@ func runV2(opts Options) (*Result, error) {
 	if diagnostic.HasErrors(check.Diagnostics) {
 		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 	}
+	// Interaction Expand (S6a batch 1, 00-decisions §8 pipeline order:
+	// PS Load → Interaction Expand → DP Derive → Lower → DP Wire → Render).
+	//
+	// It runs HERE, before the DP, and that position is load-bearing rather than
+	// conventional: the rule-bound class resolves `binding` against the BIR and
+	// the pure-presentation class resolves its slots against the view, so both
+	// need a PS that has already passed validateStructure and a BIR that is
+	// already in hand. Running it after the DP would make the expansion a second
+	// reader of a projection it was supposed to inform — and the DP would have
+	// already decided the view's consumption set without knowing which slots a
+	// relation needs, so a relation targeting a slot the view does not list would
+	// have been cropped away silently instead of reported.
+	//
+	// Its diagnostics join the pipeline's and fail the build like any other
+	// error, for the same reason the R18 gate above does: a relation the
+	// compiler has already declared unresolvable must not lower into a shell that
+	// silently does nothing.
+	relations, idiags := presentation.ExpandInteractions(spec, check.Business)
+	check.Diagnostics = append(check.Diagnostics, idiags...)
+	// Layout Expand (S6a batch 2, 00-decisions §8). It sits HERE for the same
+	// reason the Interaction Expand above does and not later: layout is a
+	// PRESENTATION-side declaration whose refusals are about the declaration
+	// itself (PRES-051..055, PRES-018/019), so it needs the validated PS and
+	// nothing from the DP. Running it after the DP would make a malformed page
+	// region tree cost a full derive-and-lower cycle before anyone learns the
+	// page has two $main markers.
+	layouts, ldiags := presentation.ExpandLayouts(spec)
+	check.Diagnostics = append(check.Diagnostics, ldiags...)
+	// Every accepted advisory emits one info-grade notice (§2.3.3 restriction
+	// 4: "advisory does not take effect silently"). The code is PRES-070,
+	// assigned by D-44, and ExpandInteractions emits it per accepted advisory —
+	// so it arrives on `idiags` above, not here. Info grade on purpose: the
+	// advisory is legal, and only an error may fail the build.
+	if diagnostic.HasErrors(check.Diagnostics) {
+		return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+	}
 	var proj *projection.Projection
 	var pdiags []diagnostic.Diagnostic
 	if found && spec != nil {
@@ -220,6 +257,24 @@ func runV2(opts Options) (*Result, error) {
 		if diagnostic.HasErrors(check.Diagnostics) {
 			return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 		}
+		// The cross-slot relations (S6a batch 1) project here rather than in
+		// ProjectV2 for a position reason: they are written onto the page AFTER
+		// the authorization crop has decided which fields the page carries, so a
+		// relation naming a cropped field can be reported instead of emitted
+		// against a control that does not exist. The validation half already ran
+		// before the DP (the Interaction Expand above); this is only the carrier.
+		check.Diagnostics = append(check.Diagnostics, presentation.ProjectRelations(frontend, spec, relations)...)
+		if diagnostic.HasErrors(check.Diagnostics) {
+			return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+		}
+		// The page-region tree (S6a batch 2) projects here beside the relations
+		// for the same position reason: it is written onto the page AFTER the
+		// authorization crop, so a layout that names a region the page cannot
+		// carry is reported against a page that is the one the user gets.
+		check.Diagnostics = append(check.Diagnostics, presentation.ProjectLayouts(frontend, spec, layouts)...)
+		if diagnostic.HasErrors(check.Diagnostics) {
+			return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+		}
 	}
 	// Declared-but-unexecuted strong semantics (S3a-5 §4 item 3): parameter
 	// declarations naming runtime behaviors the v2 pipeline does not execute
@@ -227,6 +282,40 @@ func runV2(opts Options) (*Result, error) {
 	// never left to a pending-list entry a completion claim could gloss
 	// over. Warnings do not stop the compile.
 	check.Diagnostics = append(check.Diagnostics, lower.DeclaredButUnexecuted(check.Capability)...)
+	// i18n static track (S6b-B, RFC-0007 §11.1–§11.4). It runs AFTER the PS
+	// projections above because the view-scope keys read the labels the
+	// projection wrote onto the pages, and BEFORE the wire contract because
+	// the derived key set is an input to rendering, not a wire fact.
+	//
+	// The input corpus is read here and never written: §11.2 forbids the
+	// compile / validate path from writing into the input directory, so the
+	// sc-mini `.source` lock is deliberately not carried over. The corpus is
+	// not part of the product tree either — it lives at `<input>/i18n/`,
+	// which is why it cannot be wiped by the publish step.
+	var i18nCatalog *i18n.Catalog
+	var i18nReport *i18n.Report
+	if len(check.Business.Locales) != 0 {
+		// C9's DP half: the crop set is read from the projection that Lower
+		// itself consumed (projection.CroppedSet), never re-classified here.
+		// A field cropped by field authorization therefore loses its label
+		// and enum-value keys, and with them every translation of it.
+		cropped := map[string]map[string]bool{}
+		for _, entity := range check.Business.Entities {
+			if set := proj.CroppedSet(entity.Name); len(set) != 0 {
+				cropped[entity.Name] = set
+			}
+		}
+		keys := i18n.Derive(check.Business, frontend, cropped)
+		var idiags []diagnostic.Diagnostic
+		i18nCatalog, i18nReport, idiags = i18n.Load(opts.InputDir, check.Business, keys)
+		check.Diagnostics = append(check.Diagnostics, idiags...)
+		if diagnostic.HasErrors(check.Diagnostics) {
+			return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+		}
+		carrier := &tir.I18N{Source: i18nCatalog.Source, Locales: i18nCatalog.Locales, Keys: keys}
+		frontend.I18N = carrier
+		backend.I18N = carrier
+	}
 	// L4 (S3c): the wire contract derives after Lower, from the DP and the
 	// two lowered IRs, read-only. It lands in the projection document's
 	// `wire` section and never flows back into the IRs. The composition's
@@ -285,6 +374,16 @@ func runV2(opts Options) (*Result, error) {
 	if err := writeYAML(filepath.Join(irDir, "frontend.ir.yaml"), frontend); err != nil {
 		return nil, err
 	}
+	// The missing-key report (RFC-0007 §11.2): generated, written into the
+	// PRODUCT tree (never back into the input corpus directory) and therefore
+	// recorded in the manifest by the staging walk. It is written whenever
+	// i18n is in use, even when nothing is missing, so a consumer can rely on
+	// its presence instead of guessing from an absent file.
+	if i18nCatalog != nil {
+		if err := writeJSON(filepath.Join(irDir, "i18n.missing.json"), i18nReport); err != nil {
+			return nil, err
+		}
+	}
 
 	// v2 rendering (S3b), only on explicit target requests. The v2 target
 	// namespace is separate from v1's: only templates/* directories are
@@ -315,6 +414,7 @@ func runV2(opts Options) (*Result, error) {
 			// The action gate's rings read contract facts the wire face does
 			// not carry (RFC-0020 §11, S5b-B batch 6).
 			backendRenderer.SetActionContracts(check.Capability)
+			backendRenderer.SetI18N(i18nCatalog)
 		}
 		if opts.FrontendTarget != "" {
 			target, ok := targets[opts.FrontendTarget]
@@ -327,6 +427,17 @@ func runV2(opts Options) (*Result, error) {
 				return nil, fmt.Errorf("v2 target %s: %w", opts.FrontendTarget, err)
 			}
 			frontendRenderer.SetWire(contract)
+			frontendRenderer.SetI18N(i18nCatalog)
+		}
+		// The dynamic i18n track's target half (RFC-0007 §11.6, S6b-B). It
+		// runs before any output exists: a target that cannot store a
+		// declared `localized_string` field must fail the build, never emit
+		// a string column that loses the translations.
+		if backendRenderer != nil {
+			check.Diagnostics = append(check.Diagnostics, checkI18NTarget(backend, backendRenderer.Target)...)
+			if diagnostic.HasErrors(check.Diagnostics) {
+				return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
+			}
 		}
 
 		// The S2b writer path: once-declared outputs are expanded against the

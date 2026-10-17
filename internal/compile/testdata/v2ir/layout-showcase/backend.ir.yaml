@@ -1,0 +1,1161 @@
+app:
+    name: layout_showcase
+    title: Layout Showcase
+entities:
+    - name: LayoutLegacy
+      label: 布局·legacy
+      table: layout_legacies
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutStack2
+      label: 布局·stack-2
+      table: layout_stack2s
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutStack3
+      label: 布局·stack-3
+      table: layout_stack3s
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutSideMainEnd
+      label: 布局·side-main-end
+      table: layout_side_main_ends
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutSideMainStart
+      label: 布局·side-main-start
+      table: layout_side_main_starts
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutDblSide
+      label: 布局·dbl-side
+      table: layout_dbl_sides
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutNsew
+      label: 布局·nsew
+      table: layout_nsews
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutArrangeRow
+      label: 布局·arrange-row
+      table: layout_arrange_rows
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: LayoutNested
+      label: 布局·nested
+      table: layout_nesteds
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: segment
+          column: segment
+          type: enum
+          label: 分段
+          enum:
+            - alpha
+            - beta
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: segment
+              column: segment
+              type: enum
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: segment
+              column: segment
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+endpoints:
+    - resource: LayoutLegacy
+      style: rest_resource
+      path: layout_legacies
+      parameter: layout_legacy
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutStack2
+      style: rest_resource
+      path: layout_stack2s
+      parameter: layout_stack2
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutStack3
+      style: rest_resource
+      path: layout_stack3s
+      parameter: layout_stack3
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutSideMainEnd
+      style: rest_resource
+      path: layout_side_main_ends
+      parameter: layout_side_main_end
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutSideMainStart
+      style: rest_resource
+      path: layout_side_main_starts
+      parameter: layout_side_main_start
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutDblSide
+      style: rest_resource
+      path: layout_dbl_sides
+      parameter: layout_dbl_side
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutNsew
+      style: rest_resource
+      path: layout_nsews
+      parameter: layout_nsew
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutArrangeRow
+      style: rest_resource
+      path: layout_arrange_rows
+      parameter: layout_arrange_row
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: LayoutNested
+      style: rest_resource
+      path: layout_nesteds
+      parameter: layout_nested
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+        - segment
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: segment
+              constraints:
+                - kind: enum
+                  values:
+                    - alpha
+                    - beta
+      requests:
+        filter_keys:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - segment
+            - title
+            - updated_at
+        search_keys:
+            - segment
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+relations: []
+pending:
+    - dp:l1
+    - dp:l4

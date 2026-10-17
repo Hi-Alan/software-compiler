@@ -1,0 +1,4 @@
+{
+{{- range i, e := .Entries }}{{ if i }},
+{{ end }}  {{ jsonStr(e.Key) }}: {{ jsonStr(e.Text) }}{{ end }}
+}

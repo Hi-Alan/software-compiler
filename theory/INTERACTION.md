@@ -627,6 +627,7 @@ CompositePattern = (Name, Intent, Shells[], Relations[], DefaultParams, Invarian
 - **冲突即错误**：见 §5 规则 7。
 - **规则绑定类**：`binding` 必须解析到宿主实体上的 BIR constraint（`PRES-013`；非 validation → `PRES-024`；非 form 宿主 → `PRES-015`）；序关系 `binding` MUST 被拒（`PRES-048`）。**PS 里不写条件**（§2.3.2）。
 - **advisory（§2.3.3）**：不属于 `relations[]`，而是 PS interact 的独立接口（`advisory: true` + `when`）；只收紧、不隐藏 BIR 必填字段、`when` 用闭集谓词且只引用视图内字段、每条发一条 info 级降级诊断。**该 info 级诊断码尚未分配**（[ADR-0001 §9 D-pres-4](../docs/rfcs/ADR-0001-integrate-sc-mini-foundation.md)：「码待 S2a 分配」），属待裁决项。
+  > **修订（2026-10-16，D-44）**：该 info 级诊断码**已分配为 `PRES-070`**（`internal/diagnostic/codes.go:285`，info 级；抛出点 `internal/presentation/interact.go:228` 的 `ExpandInteractions`，每条被接受的 advisory 发一条）。上一句「尚未分配」是 D-44 之前的记录，**保留不改**（记录而非删除，[`PROGRESS.md` §5.8](../docs/planning/integrate-sc-mini/PROGRESS.md)）。出处：`docs/planning/integrate-sc-mini/DECISION-JOURNAL.md` **D-44**；`reports/S6a-B1.md` §2 / §8.3；收口证据见 `reports/S6a-B1-closeout.md`。
 - **落点（设计态，未接线）**：声明于 Presentation Spec 视图内的 `relations[]`；承载于 Frontend IR 的 `Page.Relations`；Renderer 映射为具体控件行为。当前 schema 尚未支持，标记为设计态，不引入现行不支持的字段。
 
 ### 9.4 开放边界

@@ -29,6 +29,10 @@ var allowedFieldTypes = map[string]bool{
 	// otherwise let them through ungated).
 	"date":     true,
 	"datetime": true,
+	// BIR 0.6 (RFC-0007 §7.0 / §11.5): `localized_string` is a Kernel field
+	// type. It is non-composite and takes the `locales` / `fallback` params
+	// validated by validateLocalizedField. It names no storage shape.
+	"localized_string": true,
 }
 
 var allowedRelationTypes = map[string]bool{
@@ -52,6 +56,10 @@ var supportedVersions = map[string]bool{
 	// 0.5 (RFC-0023) adds the `date` / `datetime` field types. It is an
 	// additive MINOR (spec/08 §2.1): every 0.4 declaration stays legal.
 	"0.5": true,
+	// 0.6 (RFC-0007) adds the top-level `locales:` section (the application
+	// language list, §11.3). Additive MINOR: every 0.5 declaration stays
+	// legal. 0.5 is taken by RFC-0023's temporal types — this one is 0.6.
+	"0.6": true,
 }
 
 // Validate checks Business IR structural and whitelist constraints.
@@ -94,7 +102,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 		add("KERN-007", diagnostic.SeverityError, "version", "version is required")
 	} else if !supportedVersions[doc.Version] {
 		add("PROC-001", diagnostic.SeverityError, "version",
-			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3, 0.4, 0.5)", doc.Version))
+			fmt.Sprintf("unsupported Business IR version %q (supported: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6)", doc.Version))
 	}
 	if doc.App.Name == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.name", "app.name is required")
@@ -104,6 +112,10 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 	if strings.TrimSpace(doc.App.Title) == "" {
 		add("KERN-007", diagnostic.SeverityError, "app.title", "app.title is required")
 	}
+	// The application-level language list (BIR 0.6, RFC-0007 §11.3). It is
+	// validated before the entities because a field-level
+	// `localized_string.locales` is judged against it (I18N-008).
+	validateLocales(doc, add)
 	if len(doc.Entities) == 0 {
 		add("KERN-007", diagnostic.SeverityError, "entities", "entities must not be empty")
 	}
@@ -199,6 +211,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 					fmt.Sprintf("field type %q requires Business IR version 0.2", f.Type))
 			}
 			validateFieldTypeParams(doc.Version, unitTables, f, fp, add)
+			validateLocalizedField(doc, f, fp, add)
 			if f.Type == "enum" && len(f.Values) == 0 {
 				add("KERN-004", diagnostic.SeverityError, fp+".values", "enum requires at least one value")
 			}

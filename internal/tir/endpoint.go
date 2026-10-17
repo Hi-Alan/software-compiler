@@ -226,7 +226,13 @@ type Constraint struct {
 // ExpressionRule carries a CEL rule verbatim: single-runtime evaluation only
 // (D1/D-expr). No Source: tir nodes do not embed provenance (D4 side-car).
 type ExpressionRule struct {
-	Kind       string            `yaml:"kind"` // computed | validation | invariant
+	Kind string `yaml:"kind"` // computed | validation | invariant
+	// Name is the BIR constraint's declared name (RFC-0007 §11.1 #5). It is
+	// the coordinate the i18n message key `<Entity>.constraints.<name>.message`
+	// is built from, so the target can resolve the author's message through
+	// the translator instead of freezing one language into the artifact. Empty
+	// for computed rules, and for constraints declared without a name.
+	Name       string            `yaml:"name,omitempty"`
 	Field      string            `yaml:"field,omitempty"`
 	Expression string            `yaml:"expression"`
 	Type       string            `yaml:"type,omitempty"`

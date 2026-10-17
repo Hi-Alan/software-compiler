@@ -17,10 +17,11 @@ import (
 )
 
 // namespaces is the set of code prefixes defined by spec/06 §5.3 plus the WIRE
-// segment approved by ADR-0001 §15.1. A token that starts with one of these is
+// segment approved by ADR-0001 §15.1 and the I18N segment approved by
+// RFC-0007 §11.9 (accepted, D-35). A token that starts with one of these is
 // treated as a diagnostic code candidate.
 var namespaces = []string{
-	"KERN", "PAT", "EXPR", "CAP", "ACT", "PROC", "PRES", "WIRE",
+	"KERN", "PAT", "EXPR", "CAP", "ACT", "PROC", "PRES", "WIRE", "I18N",
 }
 
 // codeToken matches a single diagnostic-code-shaped token inside a string

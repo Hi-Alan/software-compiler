@@ -87,6 +87,9 @@ type Backend struct {
 	// route, endpoint, or caller is generated for a service this round —
 	// the only consumer is the S5b Action effect reference. See service.go.
 	Services []Service `yaml:"services,omitempty"`
+	// I18N is the i18n structure (S6b-B). Nil when the application declares
+	// no `locales:`. See i18n.go.
+	I18N *I18N `yaml:"i18n,omitempty"`
 	// Pending lists, deterministically sorted and deduplicated, the
 	// capabilities an input declared that this batch's lowering did not lower
 	// (e.g. "pattern:tree"), plus the pipeline stages not wired into v2 yet
@@ -289,6 +292,12 @@ type Field struct {
 	// V7: the satellite keys are part of the type and appear unconditionally).
 	Currency string `yaml:"currency,omitempty"`
 	Unit     string `yaml:"unit,omitempty"`
+	// Locales / Fallback are the localized_string semantic parameters
+	// (RFC-0007 §11.5 C1). They carry declaration facts only: the physical
+	// column, its document shape and the storage strategy are the target's
+	// storage.i18n vocabulary and never appear in the IR (§11.6).
+	Locales  []string `yaml:"locales,omitempty"`
+	Fallback string   `yaml:"fallback,omitempty"`
 	// WriteOnly / Sensitive are the visibility tiers (S3-0-decisions §3.3).
 	// They trim read closures and silence the field's JSON key; they never
 	// touch the storage schema. Landed here in the skeleton because they are

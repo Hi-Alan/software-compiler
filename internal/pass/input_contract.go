@@ -79,6 +79,8 @@ func inputField(entityName string, f bir.Field, tables bir.UnitTable) capir.Inpu
 		WriteOnly: f.WriteOnly,
 		Sensitive: f.Sensitive,
 		Source:    src,
+		Locales:   append([]string(nil), f.Locales...),
+		Fallback:  f.Fallback,
 	}
 	switch f.Type {
 	case "decimal", "money", "quantity":

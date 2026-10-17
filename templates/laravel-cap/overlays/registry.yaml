@@ -55,6 +55,15 @@ overlays:
   # only in its read-path subject injection, not in the gate.
   - {name: action_controller, template: action_controller.php.jet, scope: app, slot: action_controller, optional: true}
 
+  # --- i18n scope (S6b-B): one file per (locale, group) ---
+  # Generated every build. A group with no key produces no file, which the
+  # renderer enforces by iterating only the groups the key set contains.
+  - {name: i18n_catalog, template: lang.php.jet, scope: i18n, slot: i18n_catalog}
+  # The locale list + source language for the Accept-Language middleware.
+  # Optional: an application that declares no locales renders no file and
+  # the middleware leaves the framework locale untouched.
+  - {name: i18n_config, template: i18n_config.php.jet, scope: app, slot: i18n_config, optional: true}
+
 # Migration column fragments, keyed by declared field type. Identical to
 # laravel (the cap variant adds no storage shapes).
 columns:

@@ -1,0 +1,1460 @@
+version: "0.1"
+entities:
+    - entity: LayoutArrangeRow
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutDblSide
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutLegacy
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutNested
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutNsew
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutSideMainEnd
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutSideMainStart
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutStack2
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: LayoutStack3
+      list_keys:
+        - id
+        - segment
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - segment
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - segment
+        - title
+        - updated_at
+      search_keys:
+        - segment
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: layout_showcase
+    views:
+        - view_id: /layout_legacies
+          kind: list
+          entity: LayoutLegacy
+          row_type: LayoutLegacyRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_legacies
+              response: LayoutLegacyListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_legacies/create
+          kind: form
+          entity: LayoutLegacy
+          input_type: LayoutLegacyInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_legacies
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_legacies/:id/edit
+          kind: form
+          entity: LayoutLegacy
+          input_type: LayoutLegacyInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_legacies/:id
+              response: LayoutLegacy
+            - name: submit
+              method: PUT
+              path: /api/layout_legacies/:id
+              response: LayoutLegacy
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_stack2s
+          kind: list
+          entity: LayoutStack2
+          row_type: LayoutStack2Row
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_stack2s
+              response: LayoutStack2ListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_stack2s/create
+          kind: form
+          entity: LayoutStack2
+          input_type: LayoutStack2Input
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_stack2s
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_stack2s/:id/edit
+          kind: form
+          entity: LayoutStack2
+          input_type: LayoutStack2Input
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_stack2s/:id
+              response: LayoutStack2
+            - name: submit
+              method: PUT
+              path: /api/layout_stack2s/:id
+              response: LayoutStack2
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_stack3s
+          kind: list
+          entity: LayoutStack3
+          row_type: LayoutStack3Row
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_stack3s
+              response: LayoutStack3ListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_stack3s/create
+          kind: form
+          entity: LayoutStack3
+          input_type: LayoutStack3Input
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_stack3s
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_stack3s/:id/edit
+          kind: form
+          entity: LayoutStack3
+          input_type: LayoutStack3Input
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_stack3s/:id
+              response: LayoutStack3
+            - name: submit
+              method: PUT
+              path: /api/layout_stack3s/:id
+              response: LayoutStack3
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_side_main_ends
+          kind: list
+          entity: LayoutSideMainEnd
+          row_type: LayoutSideMainEndRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_side_main_ends
+              response: LayoutSideMainEndListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+        - view_id: /layout_side_main_ends/create
+          kind: form
+          entity: LayoutSideMainEnd
+          input_type: LayoutSideMainEndInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_side_main_ends
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_side_main_ends/:id/edit
+          kind: form
+          entity: LayoutSideMainEnd
+          input_type: LayoutSideMainEndInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_side_main_ends/:id
+              response: LayoutSideMainEnd
+            - name: submit
+              method: PUT
+              path: /api/layout_side_main_ends/:id
+              response: LayoutSideMainEnd
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_side_main_starts
+          kind: list
+          entity: LayoutSideMainStart
+          row_type: LayoutSideMainStartRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_side_main_starts
+              response: LayoutSideMainStartListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+        - view_id: /layout_side_main_starts/create
+          kind: form
+          entity: LayoutSideMainStart
+          input_type: LayoutSideMainStartInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_side_main_starts
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_side_main_starts/:id/edit
+          kind: form
+          entity: LayoutSideMainStart
+          input_type: LayoutSideMainStartInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_side_main_starts/:id
+              response: LayoutSideMainStart
+            - name: submit
+              method: PUT
+              path: /api/layout_side_main_starts/:id
+              response: LayoutSideMainStart
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_dbl_sides
+          kind: list
+          entity: LayoutDblSide
+          row_type: LayoutDblSideRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_dbl_sides
+              response: LayoutDblSideListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_dbl_sides/create
+          kind: form
+          entity: LayoutDblSide
+          input_type: LayoutDblSideInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_dbl_sides
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_dbl_sides/:id/edit
+          kind: form
+          entity: LayoutDblSide
+          input_type: LayoutDblSideInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_dbl_sides/:id
+              response: LayoutDblSide
+            - name: submit
+              method: PUT
+              path: /api/layout_dbl_sides/:id
+              response: LayoutDblSide
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_nsews
+          kind: list
+          entity: LayoutNsew
+          row_type: LayoutNsewRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_nsews
+              response: LayoutNsewListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_nsews/create
+          kind: form
+          entity: LayoutNsew
+          input_type: LayoutNsewInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_nsews
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_nsews/:id/edit
+          kind: form
+          entity: LayoutNsew
+          input_type: LayoutNsewInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_nsews/:id
+              response: LayoutNsew
+            - name: submit
+              method: PUT
+              path: /api/layout_nsews/:id
+              response: LayoutNsew
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_arrange_rows
+          kind: list
+          entity: LayoutArrangeRow
+          row_type: LayoutArrangeRowRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_arrange_rows
+              response: LayoutArrangeRowListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_arrange_rows/create
+          kind: form
+          entity: LayoutArrangeRow
+          input_type: LayoutArrangeRowInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_arrange_rows
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_arrange_rows/:id/edit
+          kind: form
+          entity: LayoutArrangeRow
+          input_type: LayoutArrangeRowInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_arrange_rows/:id
+              response: LayoutArrangeRow
+            - name: submit
+              method: PUT
+              path: /api/layout_arrange_rows/:id
+              response: LayoutArrangeRow
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_nesteds
+          kind: list
+          entity: LayoutNested
+          row_type: LayoutNestedRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/layout_nesteds
+              response: LayoutNestedListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - segment
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+            - segment
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: segment
+                  label: 分段
+                  type: enum
+                  values:
+                    - alpha
+                    - beta
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+        - view_id: /layout_nesteds/create
+          kind: form
+          entity: LayoutNested
+          input_type: LayoutNestedInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/layout_nesteds
+              response: CreatedId
+          input_fields:
+            - title
+            - segment
+        - view_id: /layout_nesteds/:id/edit
+          kind: form
+          entity: LayoutNested
+          input_type: LayoutNestedInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/layout_nesteds/:id
+              response: LayoutNested
+            - name: submit
+              method: PUT
+              path: /api/layout_nesteds/:id
+              response: LayoutNested
+          input_fields:
+            - title
+            - segment
+    actions:
+        - entity: LayoutArrangeRow
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_arrange_rows
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutArrangeRow
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_arrange_rows/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutArrangeRow
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_arrange_rows/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutArrangeRow
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_arrange_rows
+        - entity: LayoutArrangeRow
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_arrange_rows/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutDblSide
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_dbl_sides
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutDblSide
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_dbl_sides/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutDblSide
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_dbl_sides/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutDblSide
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_dbl_sides
+        - entity: LayoutDblSide
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_dbl_sides/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutLegacy
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_legacies
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutLegacy
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_legacies/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutLegacy
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_legacies/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutLegacy
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_legacies
+        - entity: LayoutLegacy
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_legacies/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutNested
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_nesteds
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutNested
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_nesteds/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutNested
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_nesteds/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutNested
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_nesteds
+        - entity: LayoutNested
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_nesteds/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutNsew
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_nsews
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutNsew
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_nsews/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutNsew
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_nsews/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutNsew
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_nsews
+        - entity: LayoutNsew
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_nsews/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutSideMainEnd
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_side_main_ends
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutSideMainEnd
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_side_main_ends/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutSideMainEnd
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_side_main_ends/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutSideMainEnd
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_side_main_ends
+        - entity: LayoutSideMainEnd
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_side_main_ends/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutSideMainStart
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_side_main_starts
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutSideMainStart
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_side_main_starts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutSideMainStart
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_side_main_starts/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutSideMainStart
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_side_main_starts
+        - entity: LayoutSideMainStart
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_side_main_starts/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutStack2
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_stack2s
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutStack2
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_stack2s/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutStack2
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_stack2s/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutStack2
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_stack2s
+        - entity: LayoutStack2
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_stack2s/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutStack3
+          name: create
+          kind: create
+          method: POST
+          path: /api/layout_stack3s
+          write_projection:
+            - title
+            - segment
+        - entity: LayoutStack3
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/layout_stack3s/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutStack3
+          name: get
+          kind: get
+          method: GET
+          path: /api/layout_stack3s/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: LayoutStack3
+          name: list
+          kind: list
+          method: GET
+          path: /api/layout_stack3s
+        - entity: LayoutStack3
+          name: update
+          kind: update
+          method: PUT
+          path: /api/layout_stack3s/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - segment
+    read_shapes:
+        - entity: LayoutArrangeRow
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutDblSide
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutLegacy
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutNested
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutNsew
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutSideMainEnd
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutSideMainStart
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutStack2
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at
+        - entity: LayoutStack3
+          list_keys:
+            - id
+            - segment
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - segment
+            - created_at
+            - updated_at

@@ -15,6 +15,11 @@ const (
 	NamespaceProcessing   Namespace = "PROC"
 	NamespacePresentation Namespace = "PRES"
 	NamespaceWire         Namespace = "WIRE"
+	// NamespaceI18N is the internationalization segment (RFC-0007 §11.9,
+	// S6b-B). The numbers were pre-registered in
+	// docs/planning/integrate-sc-mini/code-mapping.md §3.2 and the RFC fixed
+	// which ones are live this batch — I18N-001 / I18N-007 stay reserved.
+	NamespaceI18N Namespace = "I18N"
 )
 
 // Status distinguishes codes the compiler can raise today from codes that are
@@ -194,6 +199,15 @@ var codeTable = []CodeDef{
 	{Code: "PAT-VAL-015", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "constraint on references an action the host's derived action vocabulary does not contain (sc-mini CST-011, extended by RFC-0020 §7 to both precondition and validation kinds)", Status: StatusActive},
 	{Code: "PAT-VAL-016", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "precondition require is invalid: require and expression are both or neither present, the predicate shape is bad (field does not resolve, op outside the closed set, or values missing), or a target is set on a precondition (sc-mini CST-012)", Status: StatusActive},
 	{Code: "PAT-VAL-021", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "constraint on is declared on a kind that does not support action qualification (only precondition and validation do) (new issue number, RFC-0020 §7)", Status: StatusActive},
+	// PAT-VAL-020 (S6a batch 1) polices a predicate on the PRESENTATION side:
+	// the closed operator set a PS relation's `when` may use, and the presence
+	// of the right-hand operand. code-mapping.md §4.17 allocates it to sc-mini's
+	// IR-002 ("a predicate op has no server or client compilation") — the same
+	// condition stated for the other consumer of the shared ten-operator set.
+	// It is separate from PAT-VAL-016 because that one is about a constraint's
+	// own `require` form: the same shape at a different declaration site is a
+	// different fix for the author.
+	{Code: "PAT-VAL-020", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a predicate on a presentation relation is outside the closed operator set, is missing its right-hand operand, or is absent where the relation's class requires one", Status: StatusActive},
 	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
 	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
 
@@ -238,6 +252,82 @@ var codeTable = []CodeDef{
 	{Code: "PRES-001", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation spec is malformed (unknown field, duplicate view/group, bad emphasis)", Status: StatusActive},
 	{Code: "PRES-002", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation references a wrong entity or a non-existent BIR field", Status: StatusActive},
 	{Code: "PRES-003", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "presentation is bound to the wrong app or a slot ceiling is exceeded", Status: StatusActive},
+	// The four cross-slot-relation codes (S6a batch 1,
+	// theory/INTERACTION.md §2.3.2). All four were allocated by S2a in
+	// code-mapping.md §4.12 with disposition 映射 and landing "S6a 批次 1";
+	// registering them lands that allocation rather than opening a new number.
+	// They are separate codes, not one folded into PRES-001, because each names
+	// a DISTINCT refusal an author can fix a different way: PRES-013 is a
+	// misspelled or cross-entity constraint name, PRES-024 a constraint kind
+	// with no per-control projection (an invariant, or a CEL rule with no
+	// closed-set form), PRES-048 a field-vs-field ordering that no control
+	// state can present. One code for all three would leave the author unable
+	// to tell "I typed the name wrong" from "this rule cannot be shown here".
+	{Code: "PRES-013", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction binding names a constraint the host entity does not declare", Status: StatusActive},
+	{Code: "PRES-024", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction shell cannot project the bound constraint (an invariant has no per-row projection; a CEL rule has no closed-set predicate form)", Status: StatusActive},
+	{Code: "PRES-048", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction shell binds a field-vs-field ordering rule, which no control state can present", Status: StatusActive},
+	// The business-layer refusal and the advisory channel's four diagnostics
+	// (S6a batch 1 supplement, D-44).
+	//
+	// PRES-023 is NOT a new number: code-mapping.md §4.12 already carries it for
+	// "a business-layer pattern cannot be applied to a presentation view"
+	// (sc-mini PRES-023 → parent PRES-023, disposition 映射), with no registry
+	// row until now. Registering it lands that allocation, and it is the code a
+	// PS declaring a business-layer Kind (derived / cascading-select /
+	// default-value) is refused with.
+	//
+	// PRES-070..073 are the only four NEW numbers D-44 allowed. PRES-014/021/067
+	// stay empty on purpose, and nothing in this batch renumbers anything.
+	//
+	// They are separate codes because each names a refusal an author fixes a
+	// different way: PRES-071 an effect that loosens instead of tightening,
+	// PRES-072 a BIR-required field the advisory would make unfillable,
+	// PRES-073 a `when` that is not a closed-set predicate over the view's own
+	// fields. PRES-070 is deliberately info grade and is the odd one out: the
+	// advisory it describes is ACCEPTED — the notice exists so the channel does
+	// not take effect silently (§2.3.3 restriction 4).
+	{Code: "PRES-023", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a business-layer pattern cannot be applied to a presentation view (a view declares a business-layer Kind: derived, cascading-select, or default-value)", Status: StatusActive},
+	{Code: "PRES-070", Severity: SeverityInfo, Namespace: NamespacePresentation, Meaning: "an advisory relation takes effect on the client only; the server enforces no corresponding rule", Status: StatusActive},
+	{Code: "PRES-071", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an advisory effect is outside the tighten-only set (require|readonly|disable|confirm), so it would loosen or release a BIR constraint", Status: StatusActive},
+	{Code: "PRES-072", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an advisory effect would make a BIR-required field unfillable (it renders the field read-only or disabled)", Status: StatusActive},
+	{Code: "PRES-073", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an advisory `when` is absent, is not a closed-set predicate, or reads a field the view does not declare", Status: StatusActive},
+	// The seven layout codes (S6a batch 2, INTERACTION.md §9.5). All seven were
+	// allocated by S2a in code-mapping.md §4.12 with disposition 映射 and landing
+	// "S6a 落地"; registering them lands that allocation rather than opening a new
+	// number.
+	//
+	// They are separate codes because each is a DIFFERENT mistake with a
+	// different fix, and folding them would leave the author unable to tell
+	// which one they made: PRES-051 is a name outside the closed set, PRES-052 a
+	// slot the chosen mode does not have, PRES-053 a missing or duplicated $main
+	// marker, PRES-054 a tree deeper than the ceiling or a mode that may not
+	// nest, PRES-055 both authoring forms at once, PRES-018 an unknown legacy
+	// position, PRES-019 a layout on something other than a list view.
+	{Code: "PRES-009", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout block names a region kind that is not registered", Status: StatusActive},
+	{Code: "PRES-018", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a legacy layout block position is not one of top|bottom|sidebar", Status: StatusActive},
+	{Code: "PRES-019", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout is declared on a view that is not a list view", Status: StatusActive},
+	{Code: "PRES-051", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout mode or arrange is outside the closed set", Status: StatusActive},
+	{Code: "PRES-052", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout slot name or side placement is invalid for the chosen mode", Status: StatusActive},
+	{Code: "PRES-053", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout does not declare exactly one $main marker", Status: StatusActive},
+	{Code: "PRES-054", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout tree exceeds the maximum nesting depth or nests a mode that may not nest", Status: StatusActive},
+	{Code: "PRES-055", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a layout mixes the mode+slots and legacy blocks authoring forms", Status: StatusActive},
+	// The three blocks-region codes (S6a batch 3, INTERACTION.md §9.5). All
+	// three allocated by S2a in code-mapping.md §4.12 with disposition 映射;
+	// registering them lands that allocation rather than opening a new number.
+	//
+	// They are the checks that make "the region's data comes from the layers
+	// below" enforceable rather than aspirational. PRES-032 is the filter-bar
+	// half — the bar's field closed set is L3's, so a bar naming a field the
+	// entity's list action does not declare as a filter would send a parameter
+	// no endpoint accepts. PRES-058 is the related-list half — the relation
+	// must be an inverse declared on this entity, because a related-list that
+	// reads a relation the host does not own has no row set to address. PRES-030
+	// is the shape half: a block whose parameters do not match its registered
+	// kind spec, which is what a filter-bar with a non-string field or a
+	// related-list with no relation at all is.
+	{Code: "PRES-030", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a block does not match its registered kind spec (unknown key, missing required parameter, or wrongly typed value)", Status: StatusActive},
+	{Code: "PRES-032", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a filter-bar names a field the entity's list action does not declare as a filter", Status: StatusActive},
+	{Code: "PRES-058", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a related-list names a relation that is not an inverse declared on the host entity", Status: StatusActive},
 	{Code: "PRES-PROJ-001", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a restricted field is requested by the presentation", Status: StatusActive},
 	{Code: "PRES-PROJ-002", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "a field consumed by the presentation does not exist on the target", Status: StatusActive},
 	{Code: "PRES-PROJ-003", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "include relation cycle detected in the include graph", Status: StatusActive},
@@ -423,4 +513,31 @@ var codeTable = []CodeDef{
 	// diverge, verified at the composition, not assumed from a shared
 	// derivation.
 	{Code: "WIRE-001", Severity: SeverityError, Namespace: NamespaceWire, Meaning: "a wire contract source has no matching backend route: the composed frontend declaration and the backend endpoint face disagree", Status: StatusActive},
+
+	// ---- i18n: static and dynamic tracks (S6b-B) ------------------------
+	// Source: RFC-0007 §11.9 (accepted, D-35), code-mapping.md §3.2. The
+	// numbers are pre-registered; this batch enables 002..006 and 008..012
+	// and keeps 001 / 007 reserved. Nothing outside this range is added
+	// (RFC-0007 §11.9 "不预留死号").
+	//
+	// I18N-001 was sc-mini's "locales declared twice (BIR + i18n/locales.yaml)".
+	// §11.3 removed the second declaration site, so the condition is no
+	// longer expressible. The number stays reserved and is not reused
+	// (precedent: PAT-RPT-006).
+	{Code: "I18N-001", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "locales are declared in both the BIR and i18n/locales.yaml (unreachable: RFC-0007 §11.3 removed the second declaration site — constructed away)", Status: StatusReserved},
+	{Code: "I18N-002", Severity: SeverityWarning, Namespace: NamespaceI18N, Meaning: "a declared locale has no corpus file, or a corpus is missing a derived key", Status: StatusActive},
+	{Code: "I18N-003", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a corpus file's inline locale: contradicts its file name (the file name is authoritative, RFC-0007 §11.4)", Status: StatusActive},
+	{Code: "I18N-004", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a corpus file targets the source language (source text has exactly one authority: the BIR / PS label)", Status: StatusActive},
+	{Code: "I18N-005", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a corpus key is unknown while its parent coordinate exists in the IR", Status: StatusActive},
+	{Code: "I18N-006", Severity: SeverityWarning, Namespace: NamespaceI18N, Meaning: "a corpus key's top-level coordinate does not exist in the IR", Status: StatusActive},
+	// I18N-007 was sc-mini's "BIR source language disagrees with i18n/.source".
+	// §11.2 moved the source lock to an explicit scaffold and forbids the
+	// compile / validate path from writing or comparing it, so the condition
+	// is unreachable. Reserved, not reused.
+	{Code: "I18N-007", Severity: SeverityWarning, Namespace: NamespaceI18N, Meaning: "the BIR source language disagrees with the i18n/.source lock (unreachable: RFC-0007 §11.2 moved the lock to scc i18n scaffold — constructed away)", Status: StatusReserved},
+	{Code: "I18N-008", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field's locales are not a subset of the application-level locales", Status: StatusActive},
+	{Code: "I18N-009", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field's fallback is not one of that field's locales", Status: StatusActive},
+	{Code: "I18N-010", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field is declared but the target declares no usable storage.i18n strategy (the coverage contract: a missing entry fails the build, never an empty string)", Status: StatusActive},
+	{Code: "I18N-011", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "a localized_string field participates in locale-sensitive query, filter, sort or search, but the selected target strategy cannot support it (no silent fallback to source-language ordering)", Status: StatusActive},
+	{Code: "I18N-012", Severity: SeverityError, Namespace: NamespaceI18N, Meaning: "the application-level locales declaration is invalid (empty table, duplicate entry, or malformed tag)", Status: StatusActive},
 }

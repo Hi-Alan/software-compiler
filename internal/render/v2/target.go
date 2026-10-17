@@ -159,6 +159,13 @@ const modelEntityPlaceholder = "{entity}"
 
 // StorageDesc is the vocabulary of the storage engine behind a target.
 type StorageDesc struct {
+	// I18N is the target's dynamic-i18n strategy (RFC-0007 §11.6, S6b-B).
+	// It is a target fact: whether a JSON column, a translation table or a
+	// column per locale can serve the declared semantic contract depends on
+	// the engine. The compiler only checks that a declared strategy is in
+	// the closed set and can honour the capabilities the application
+	// declared (I18N-010 / I18N-011); it never reads a column name.
+	I18N I18NStorageDesc `yaml:"i18n,omitempty"`
 	// ColumnTypes maps a declared IR type to the engine's column type. The
 	// table is the closed set of types this target can store; a field whose
 	// type is absent fails the build (the migration fragments that spell the
@@ -213,8 +220,31 @@ type StorageDesc struct {
 	DateDiffDays DialectSpelling `yaml:"date_diff_days,omitempty"`
 }
 
-// AggregateDesc is one aggregate's spelling. Most aggregates are plain
-// expressions — spellable over any FROM/WHERE the caller composes — while a
+// I18NStorageDesc is the target's dynamic-i18n strategy (RFC-0007 §11.6).
+//
+// The closed set is the one §11.6 compares; which member a target declares is
+// its own choice, and the compiler does not default to any of them. A target
+// that declares no strategy cannot store a `localized_string` field and the
+// build fails with I18N-010 — an explicit refusal, never a string column that
+// silently loses the translations.
+type I18NStorageDesc struct {
+	// Strategy is the physical implementation: entity_json | per_field_json |
+	// translation_table | locale_columns.
+	Strategy string `yaml:"strategy,omitempty"`
+	// Column names the JSON column for the JSON strategies. Empty on
+	// translation_table / locale_columns.
+	Column string `yaml:"column,omitempty"`
+	// ColumnType is the engine's JSON column type for the JSON strategies
+	// (e.g. json). Empty on translation_table / locale_columns.
+	ColumnType string `yaml:"column_type,omitempty"`
+	// Searchable declares whether this strategy can support a locale-aware
+	// search over a localized field (RFC-0007 §11.5 C7 / I18N-011). It is a
+	// target fact: a JSON column's search support depends on the dialect and
+	// the query lowering, while a translation table's join is uniform.
+	Searchable bool `yaml:"searchable,omitempty"`
+}
+
+// AggregateDesc is one aggregate's spelling. Most aggregates are plain// expressions — spellable over any FROM/WHERE the caller composes — while a
 // few (median) need to own their whole query, because a rolling median cannot
 // be written as an expression over an outer FROM clause. The two forms never
 // mix: a query-form aggregate composes no FROM, a breakdown needs an

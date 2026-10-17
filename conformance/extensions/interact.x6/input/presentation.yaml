@@ -1,0 +1,71 @@
+# Presentation Spec — S6a batch 1 fixture (cross-slot relations).
+#
+# Three relations across two views, one per declarable class plus the advisory
+# channel. Each exists to be the positive half of a negative_patch case: the
+# `input/` sample compiles clean, and every case in the manifest diverges exactly
+# one declaration from it.
+version: "0.1"
+app: interactdemo
+views:
+  # The rule-bound class. `binding` names a `kind: validation` constraint on the
+  # host entity, and the relation writes NO condition — the rule's truth is in
+  # BIR. The shell renders "企业客户必须填统一社会信用代码" as a required-on-
+  # condition control, and the server's guard comes from the same constraint.
+  #
+  # `ssn` is deliberately absent from the view's fields: field-security marks it
+  # readable only by `finance`, so the authorization crop removes it from the
+  # page and a view listing it would be PRES-002.
+  - id: customer.form.edit
+    entity: Customer
+    kind: form
+    mode: edit
+    fields: [name, tier, enterprise_type, credit_code]
+    interact:
+      - kind: conditional-required
+        source: enterprise_type
+        target: credit_code
+        binding: enterprise_needs_credit_code
+        effect: require
+
+  # The pure-presentation class. No binding, no effect: the kind fixes both, and
+  # the condition is a closed-set predicate over this view's own fields.
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - { name: name, label: 客户名称 }
+      - { name: tier, label: 等级 }
+    interact:
+      - kind: filter-linkage
+        source: tier
+        target: name
+        when: { field: tier, op: equals, values: [gold] }
+
+  # The advisory channel. "金额大于 10000 时提交前确认" — calling the API
+  # directly with amount 50000 and no acknowledgement is NOT a business error,
+  # so the rule is advisory: the constraint it produces takes effect on the
+  # client only, and the backend TIR carries no corresponding check. The T0
+  # assertion in the manifest pins that absence.
+  - id: order.form.edit
+    entity: Order
+    kind: form
+    mode: edit
+    fields: [title, amount, total, state]
+    interact:
+      - kind: conditional-required
+        source: state
+        target: title
+        binding: approved_orders_need_a_title
+        effect: require
+      - kind: read-only
+        source: state
+        target: total
+        advisory: true
+        effect: readonly
+        when: { field: state, op: equals, values: [approved] }
+      - kind: conditional-required
+        source: amount
+        target: submit
+        advisory: true
+        effect: confirm
+        when: { field: amount, op: greater_than, values: ["10000"] }

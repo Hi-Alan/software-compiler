@@ -35,6 +35,19 @@ async function load() {
 async function submit() {
   saving.value = true
   try {
+{{- if .ConfirmRelations }}
+    // The `confirm` advisories: an acknowledgement asked for at submit time
+    // when the declared condition holds. FRONTEND ONLY — an advisory is not a
+    // business error when the API is called directly, so the backend TIR
+    // carries no corresponding check. The server still decides every rule that
+    // IS a business error; this only narrows what the user is asked.
+{{- range .ConfirmRelations }}
+    if ({{ .Guard }} && !window.confirm('{{ .Message }}')) {
+      saving.value = false
+      return
+    }
+{{- end }}
+{{- end }}
     const payload = { ...form }
 {{- range .ReadonlyFields }}
     delete payload.{{ . }}
@@ -91,6 +104,39 @@ onMounted(async () => {
 {{ .MountBody }}
   await load()
 })
+{{- if .ControlRelations }}
+
+// The control-state relations (S6a). Each names one field and, when its
+// declared condition holds, applies its effect to that control. The effect is
+// applied to a computed map rather than inline on every widget, because the
+// widgets are per-type fragments and a relation must be able to reach a field
+// whose type this template knows nothing about.
+//
+// FRONTEND ONLY for the advisory ones: an advisory is not a business error when
+// the API is called directly, so the backend TIR carries no corresponding check
+// and a request that bypassed this page is judged by the BIR rules alone. A
+// rule-bound relation renders a rule the server DOES enforce — the binding names
+// it — so its client half only narrows what the user sees.
+//
+// The four flags are the closed set a control carries. They are declared once
+// here rather than inlined at each use because the generated `state` entries are
+// typed: a flag set in one relation and missing from this declaration is a
+// TypeScript error at T1, not a silent no-op.
+type RelationControlState = { hidden: boolean; readonly: boolean; disabled: boolean; required: boolean }
+const relationState = computed<Record<string, RelationControlState>>(() => {
+  const state: Record<string, RelationControlState> = {}
+{{- range .ControlRelations }}
+  if ({{ .Guard }}) {
+    const cur = state['{{ .Target }}'] ?? { hidden: false, readonly: false, disabled: false, required: false }
+{{- range .Effects }}
+    cur.{{ .Name }} = cur.{{ .Name }} || true
+{{- end }}
+    state['{{ .Target }}'] = cur
+  }
+{{- end }}
+  return state
+})
+{{- end }}
 </script>
 
 <template>

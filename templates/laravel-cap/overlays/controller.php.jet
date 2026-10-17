@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
+{{- if .Controller.HasI18NMessages }}
+use Illuminate\Support\Facades\Lang;
+{{- end }}
 {{- if .Controller.Lifecycle || .Controller.HasUpdate || .Controller.HasDelete }}
 use Illuminate\Http\Exceptions\HttpResponseException;
 {{- end }}
@@ -94,7 +97,7 @@ class {{ .Controller.Name }} extends Controller
         $values['{{ .Field }}'] = $data['{{ .Field }}'];
 {{- end }}
 {{- range .Controller.Constraints }}
-        CelEvaluator::assertConstraint('{{ .Key }}', '{{ phpStr(.Expression) }}', $values, '{{ phpStr(.Message) }}', [{{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}]);
+        CelEvaluator::assertConstraint('{{ .Key }}', '{{ phpStr(.Expression) }}', $values, {{ if .MessageKey }}Lang::get('{{ .MessageKey }}'){{ else }}'{{ phpStr(.Message) }}'{{ end }}, [{{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}'{{ p.Key }}' => '{{ p.Value }}'{{ end }}]);
 {{- end }}
         return $data;
     }

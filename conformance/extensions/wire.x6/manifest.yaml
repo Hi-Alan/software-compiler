@@ -1,10 +1,33 @@
 version: "0.2"
 extension: wire.x6
 
-# DP L4 wire cross-check cases (S3c). The v2 pipeline composes the wire
-# contract from the frontend faces and verifies it against the backend route
-# face (internal/projection/wire, WIRE-001). The base sample compiles clean;
-# each patch diverges one declaration and expects the cross-check to catch it.
+# DP L4 wire cross-check cases (S3c) and the blocks-region contracts (S6a batch
+# 3). The v2 pipeline composes the wire contract from the frontend faces and
+# verifies it against the backend route face (internal/projection/wire, WIRE-001)
+# and composes the filter-bar / related-list region contracts on the same view
+# shapes (PRES-032 / PRES-058). Every base sample compiles clean; each patch
+# diverges one declaration and expects the gate to catch it.
+#
+# WHY THE PRES-032/PRES-058 CASES LIVE HERE AND NOT IN layout.x6
+#
+# layout.x6 owns the `layout` pattern's tree rules, and its raiser is a
+# different package (internal/layouttree/tree.go raises PRES-051…055). These two
+# codes are raised by internal/projection/wire/blocks.go — the same package that
+# raises WIRE-001, the case above — so the manifest that already carries this
+# package's negative coverage is where they belong. Putting them in layout.x6
+# would have split one raiser's cases across two manifests whose runners live in
+# different files.
+#
+# WHY THE BASE IS examples/blocks-showcase AND NOT `input`
+#
+# The cases above need a catalog with a missing route; these need an entity that
+# OWNS a collection edge and an entity whose list action declares a filter
+# whitelist. layout-showcase's nine entities are deliberately relation-free, so a
+# related-list declared there would be refused by PRES-058 for the right reason
+# and prove nothing. blocks-showcase declares exactly those two shapes, and
+# `go run ./cmd/scc compile examples/blocks-showcase --pipeline v2` compiles it
+# clean — which is the precondition that makes "each patch sends ONE code"
+# checkable rather than assumed.
 tests:
   - id: wire.lookup_without_route
     type: negative_patch
@@ -29,4 +52,104 @@ tests:
             display_field: name
             sentinel_field: is_sentinel
     expect_codes: [WIRE-001]
+    expect_no_publish: true
+
+  # ---- PRES-032: the filter-bar's field closed set is L3's, narrowed -------
+  - id: filter.field_outside_closed_set
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A filter-bar naming `not_a_field` alongside a legal one. PRES-032, and it
+      is the ONLY code reported: the compile stops at the first offending field
+      rather than reporting the rest of the bar, so a second finding here would
+      mean the case is asserting something it does not mean.
+
+      The narrowed field `code` stays in the declaration deliberately. A bar
+      naming ONE bad field is the case; a bar replaced wholesale by the bad
+      field would also pass, and would not show that the gate fires on the
+      offending NAME inside an otherwise legal bar — which is what an author
+      actually writes.
+    base: ../../../examples/blocks-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/0/layout/slots/top/0/params/fields
+        value: [code, not_a_field]
+    expect_codes: [PRES-032]
+    exactly_codes: { PRES-032: 1 }
+    expect_no_publish: true
+
+  - id: filter.field_duplicated
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      A filter-bar naming `code` twice. PRES-032 again, at a different
+      rejection: both names are inside L3's closed set, so the first gate says
+      yes to each and it is the ONE-control-per-field rule that refuses.
+
+      It is a separate case rather than a variant of the one above because the
+      two branches are independent code paths. A gate that only ever checked
+      membership would pass this declaration and emit two controls bound to one
+      query key; a gate that only ever checked duplicates would pass the case
+      above. Only two cases cover both, and one case covering one branch proves
+      nothing about the other.
+    base: ../../../examples/blocks-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/0/layout/slots/top/0/params/fields
+        value: [code, code]
+    expect_codes: [PRES-032]
+    exactly_codes: { PRES-032: 1 }
+    expect_no_publish: true
+
+  # ---- PRES-058: the related-list reads the host's OWN children ------------
+  - id: related.relation_not_host_edge
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      BlockTenant's related-list switched to `entries`. PRES-058, because
+      `entries` is BlockREGION's edge — the relation exists in the sample, on
+      another host. That is the mistake worth a case: the name resolves
+      everywhere in the document, so a gate that asked "does some relation by
+      this name exist?" would accept it, and the page would ask BlockTenant's
+      endpoint for BlockEntry rows filtered by a field of a tenant. The gate
+      asks the host's OWN edges, which is what makes it total.
+    base: ../../../examples/blocks-showcase
+    patches:
+      - file: presentation.yaml
+        op: replace
+        path: /views/0/layout/slots/bottom/0/params/relation
+        value: entries
+    expect_codes: [PRES-058]
+    exactly_codes: { PRES-058: 1 }
+    expect_no_publish: true
+
+  - id: related.target_without_api_entry
+    type: negative_patch
+    status: pass
+    pipeline: v2
+    description: >
+      BlockTicket keeps its edge on BlockTenant but swaps `crud` for `webhook`,
+      which contributes no frontend API entry and no list endpoint. PRES-058 at
+      its second rejection — a DIFFERENT one from the case above, and the only
+      way to reach it: the relation is still a legal collection edge the host
+      declares, so the first gate accepts it, and it is the cross-check against
+      the frontend API face that finds there is no endpoint to read the far side
+      from. Without this case a reader could believe PRES-058 is one check.
+
+      `webhook` is the pattern that reaches the state: dropping `crud`
+      entirely is KERN-007 (patterns must not be empty), and `validation` is
+      PAT-004 (requires crud), so neither is a way in.
+    base: ../../../examples/blocks-showcase
+    patches:
+      - file: business.ir.yaml
+        op: replace
+        path: /entities/1/patterns/0
+        value: webhook
+    expect_codes: [PRES-058]
+    exactly_codes: { PRES-058: 1 }
     expect_no_publish: true

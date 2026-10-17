@@ -128,6 +128,24 @@ echo "### composer install (app + sra-laravel path repository)"
 # Regenerating the lock is the honest fix here: this is a throwaway acceptance
 # app, and a lock edited to look consistent would be a fiction.
 rm -f composer.lock
+
+# 国内镜像(owner 2026-10-16 定)。上面删掉 lock 后要走完整的依赖解析
+# (每包一次元数据 HTTP),packagist 直连在本机退化到 ~59s;腾讯云镜像 ~21s,
+# 且实测能装完(40 包,脚本跑到底)。约 2.6 倍。
+#
+# 覆盖方式:`SCC_COMPOSER_MIRROR=https://repo.packagist.org/ scripts/...` 可回到直连。
+# ⛔ **不要写 `"packagist.org": false`**:本产物带 `sra-laravel` path repository,
+# 禁默认源会让 path 源一起解析失败(实测 5s 就报 `could not be resolved`)。
+# 正确做法是**追加**镜像源、保留默认源,让 `canonical` 把包解析引到快的那边。
+if [ -n "${SCC_COMPOSER_MIRROR:-https://mirrors.cloud.tencent.com/composer/}" ]; then
+  composer_home="${COMPOSER_HOME:-/tmp/composer-home}"
+  mkdir -p "$composer_home"
+  printf '{"config":{"secure-http":false},"repositories":[{"type":"composer","url":"%s","canonical":true}]}' \
+    "${SCC_COMPOSER_MIRROR:-https://mirrors.cloud.tencent.com/composer/}" \
+    > "$composer_home/config.json"
+  export COMPOSER_HOME="$composer_home"
+fi
+
 composer install --no-interaction --no-progress --quiet 2>&1 | tail -20
 
 cp .env.example .env 2>/dev/null || true

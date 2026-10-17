@@ -1,0 +1,743 @@
+version: "0.1"
+entities:
+    - entity: BlockEntry
+      list_keys:
+        - id
+        - label
+        - region
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - label
+        - region
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - label
+        - region
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - label
+        - region
+        - updated_at
+      search_keys:
+        - label
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: BlockRegion
+      list_keys:
+        - id
+        - title
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - tenant
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - tenant
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - tenant
+        - title
+        - updated_at
+      search_keys:
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: BlockTenant
+      list_keys:
+        - id
+        - code
+        - stage
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - code
+        - owner_name
+        - stage
+        - created_at
+        - updated_at
+      filter_keys:
+        - code
+        - created_at
+        - owner_name
+        - stage
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - code
+        - created_at
+        - owner_name
+        - stage
+        - updated_at
+      search_keys:
+        - code
+        - stage
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - entity: BlockTicket
+      list_keys:
+        - id
+        - title
+        - tenant
+        - created_at
+        - updated_at
+      get_keys:
+        - id
+        - title
+        - tenant
+        - created_at
+        - updated_at
+      filter_keys:
+        - created_at
+        - tenant
+        - title
+        - updated_at
+      query_keys:
+        - filter
+        - page
+        - page_size
+        - search
+        - sort
+        - sort_dir
+      sortable:
+        - created_at
+        - tenant
+        - title
+        - updated_at
+      search_keys:
+        - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+views: []
+wire:
+    app: blocks_showcase
+    views:
+        - view_id: /block_tenants
+          kind: list
+          entity: BlockTenant
+          row_type: BlockTenantRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/block_tenants
+              response: BlockTenantListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - code
+                - created_at
+                - owner_name
+                - stage
+                - updated_at
+            - name: related_tickets
+              method: GET
+              path: /api/block_tickets
+              response: BlockTicketListResponse
+          row_fields:
+            - id
+            - code
+            - stage
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: code
+                  label: 编码
+                  type: string
+                - name: stage
+                  label: 阶段
+                  type: enum
+                  values:
+                    - trial
+                    - live
+                    - churned
+              query_key: filter
+          related:
+            - block_id: related-list
+              kind: related-list
+              relation: tickets
+              target: BlockTicket
+              source: related_tickets
+              columns:
+                - key: id
+                  title: id
+                - key: title
+                  title: 标题
+                - key: tenant
+                  title: 所属租户
+                - key: created_at
+                  title: created_at
+                - key: updated_at
+                  title: updated_at
+              fields:
+                - id
+                - title
+                - tenant
+                - created_at
+                - updated_at
+              response_keys:
+                - id
+                - title
+                - tenant
+                - created_at
+                - updated_at
+        - view_id: /block_tenants/create
+          kind: form
+          entity: BlockTenant
+          input_type: BlockTenantInput
+          sources:
+            - name: submit
+              method: POST
+              path: /api/block_tenants
+              response: CreatedId
+          input_fields:
+            - code
+            - stage
+            - owner_name
+        - view_id: /block_tenants/:id/edit
+          kind: form
+          entity: BlockTenant
+          input_type: BlockTenantInput
+          sources:
+            - name: detail
+              method: GET
+              path: /api/block_tenants/:id
+              response: BlockTenant
+            - name: submit
+              method: PUT
+              path: /api/block_tenants/:id
+              response: BlockTenant
+          input_fields:
+            - code
+            - stage
+            - owner_name
+        - view_id: /block_tickets
+          kind: list
+          entity: BlockTicket
+          row_type: BlockTicketRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/block_tickets
+              response: BlockTicketListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - tenant
+                - title
+                - updated_at
+          row_fields:
+            - id
+            - title
+        - view_id: /block_tickets/create
+          kind: form
+          entity: BlockTicket
+          input_type: BlockTicketInput
+          sources:
+            - name: lookup_tenant
+              method: GET
+              path: /api/block_tenants
+              response: BlockTenantListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - code
+            - name: submit
+              method: POST
+              path: /api/block_tickets
+              response: CreatedId
+          input_fields:
+            - title
+            - tenant
+        - view_id: /block_tickets/:id/edit
+          kind: form
+          entity: BlockTicket
+          input_type: BlockTicketInput
+          sources:
+            - name: lookup_tenant
+              method: GET
+              path: /api/block_tenants
+              response: BlockTenantListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - code
+            - name: detail
+              method: GET
+              path: /api/block_tickets/:id
+              response: BlockTicket
+            - name: submit
+              method: PUT
+              path: /api/block_tickets/:id
+              response: BlockTicket
+          input_fields:
+            - title
+            - tenant
+        - view_id: /block_regions
+          kind: list
+          entity: BlockRegion
+          row_type: BlockRegionRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/block_regions
+              response: BlockRegionListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - tenant
+                - title
+                - updated_at
+            - name: related_entries
+              method: GET
+              path: /api/block_entries
+              response: BlockEntryListResponse
+          row_fields:
+            - id
+            - title
+          filters:
+            - block_id: filter-bar
+              kind: filter-bar
+              source: list
+              fields:
+                - name: created_at
+                  label: created_at
+                  type: timestamp
+                - name: tenant
+                  label: 所属租户
+                  type: reference
+                - name: title
+                  label: 标题
+                  type: string
+                - name: updated_at
+                  label: updated_at
+                  type: timestamp
+              query_key: filter
+          related:
+            - block_id: related-list
+              kind: related-list
+              relation: entries
+              target: BlockEntry
+              source: related_entries
+              columns:
+                - key: id
+                  title: id
+                - key: label
+                  title: 标签
+                - key: region
+                  title: 所属区域
+                - key: created_at
+                  title: created_at
+                - key: updated_at
+                  title: updated_at
+              fields:
+                - id
+                - label
+                - region
+                - created_at
+                - updated_at
+              response_keys:
+                - id
+                - label
+                - region
+                - created_at
+                - updated_at
+        - view_id: /block_regions/create
+          kind: form
+          entity: BlockRegion
+          input_type: BlockRegionInput
+          sources:
+            - name: lookup_tenant
+              method: GET
+              path: /api/block_tenants
+              response: BlockTenantListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - code
+            - name: submit
+              method: POST
+              path: /api/block_regions
+              response: CreatedId
+          input_fields:
+            - title
+            - tenant
+        - view_id: /block_regions/:id/edit
+          kind: form
+          entity: BlockRegion
+          input_type: BlockRegionInput
+          sources:
+            - name: lookup_tenant
+              method: GET
+              path: /api/block_tenants
+              response: BlockTenantListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - code
+            - name: detail
+              method: GET
+              path: /api/block_regions/:id
+              response: BlockRegion
+            - name: submit
+              method: PUT
+              path: /api/block_regions/:id
+              response: BlockRegion
+          input_fields:
+            - title
+            - tenant
+        - view_id: /block_entries
+          kind: list
+          entity: BlockEntry
+          row_type: BlockEntryRow
+          sources:
+            - name: list
+              method: GET
+              path: /api/block_entries
+              response: BlockEntryListResponse
+              pagination:
+                mode: page
+              query_keys:
+                - page
+                - page_size
+                - search
+                - filter
+                - sort
+                - sort_dir
+              filter_keys:
+                - created_at
+                - label
+                - region
+                - updated_at
+          row_fields:
+            - id
+            - label
+        - view_id: /block_entries/create
+          kind: form
+          entity: BlockEntry
+          input_type: BlockEntryInput
+          sources:
+            - name: lookup_region
+              method: GET
+              path: /api/block_regions
+              response: BlockRegionListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - title
+            - name: submit
+              method: POST
+              path: /api/block_entries
+              response: CreatedId
+          input_fields:
+            - label
+            - region
+        - view_id: /block_entries/:id/edit
+          kind: form
+          entity: BlockEntry
+          input_type: BlockEntryInput
+          sources:
+            - name: lookup_region
+              method: GET
+              path: /api/block_regions
+              response: BlockRegionListResponse
+              query_keys:
+                - page_size
+              lookup_keys:
+                - id
+                - title
+            - name: detail
+              method: GET
+              path: /api/block_entries/:id
+              response: BlockEntry
+            - name: submit
+              method: PUT
+              path: /api/block_entries/:id
+              response: BlockEntry
+          input_fields:
+            - label
+            - region
+    actions:
+        - entity: BlockEntry
+          name: create
+          kind: create
+          method: POST
+          path: /api/block_entries
+          write_projection:
+            - label
+            - region
+        - entity: BlockEntry
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/block_entries/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockEntry
+          name: get
+          kind: get
+          method: GET
+          path: /api/block_entries/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockEntry
+          name: list
+          kind: list
+          method: GET
+          path: /api/block_entries
+        - entity: BlockEntry
+          name: update
+          kind: update
+          method: PUT
+          path: /api/block_entries/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - label
+            - region
+        - entity: BlockRegion
+          name: create
+          kind: create
+          method: POST
+          path: /api/block_regions
+          write_projection:
+            - title
+            - tenant
+        - entity: BlockRegion
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/block_regions/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockRegion
+          name: get
+          kind: get
+          method: GET
+          path: /api/block_regions/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockRegion
+          name: list
+          kind: list
+          method: GET
+          path: /api/block_regions
+        - entity: BlockRegion
+          name: update
+          kind: update
+          method: PUT
+          path: /api/block_regions/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - tenant
+        - entity: BlockTenant
+          name: create
+          kind: create
+          method: POST
+          path: /api/block_tenants
+          write_projection:
+            - code
+            - stage
+            - owner_name
+        - entity: BlockTenant
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/block_tenants/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockTenant
+          name: get
+          kind: get
+          method: GET
+          path: /api/block_tenants/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockTenant
+          name: list
+          kind: list
+          method: GET
+          path: /api/block_tenants
+        - entity: BlockTenant
+          name: update
+          kind: update
+          method: PUT
+          path: /api/block_tenants/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - code
+            - stage
+            - owner_name
+        - entity: BlockTicket
+          name: create
+          kind: create
+          method: POST
+          path: /api/block_tickets
+          write_projection:
+            - title
+            - tenant
+        - entity: BlockTicket
+          name: delete
+          kind: delete
+          method: DELETE
+          path: /api/block_tickets/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockTicket
+          name: get
+          kind: get
+          method: GET
+          path: /api/block_tickets/:id
+          bindings:
+            - param: id
+              from: path
+        - entity: BlockTicket
+          name: list
+          kind: list
+          method: GET
+          path: /api/block_tickets
+        - entity: BlockTicket
+          name: update
+          kind: update
+          method: PUT
+          path: /api/block_tickets/:id
+          bindings:
+            - param: id
+              from: path
+          write_projection:
+            - title
+            - tenant
+    read_shapes:
+        - entity: BlockEntry
+          list_keys:
+            - id
+            - label
+            - region
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - label
+            - region
+            - created_at
+            - updated_at
+        - entity: BlockRegion
+          list_keys:
+            - id
+            - title
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - tenant
+            - created_at
+            - updated_at
+        - entity: BlockTenant
+          list_keys:
+            - id
+            - code
+            - stage
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - code
+            - owner_name
+            - stage
+            - created_at
+            - updated_at
+        - entity: BlockTicket
+          list_keys:
+            - id
+            - title
+            - tenant
+            - created_at
+            - updated_at
+          get_keys:
+            - id
+            - title
+            - tenant
+            - created_at
+            - updated_at

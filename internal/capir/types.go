@@ -468,7 +468,13 @@ func (e EntityCapabilities) HasSemanticContent() bool {
 // is stored verbatim and evaluated at runtime by the target's CEL runtime; Type
 // is its result type and Params maps each referenced field to its scalar type.
 type ExpressionRule struct {
-	Kind       string            `yaml:"kind"` // computed | validation | invariant
+	Kind string `yaml:"kind"` // computed | validation | invariant
+	// Name is the BIR constraint's declared name, carried through unchanged.
+	// It is semantically inert on its own — the message is what a runtime
+	// shows — but it is the only stable coordinate an i18n message key can be
+	// built from (RFC-0007 §11.1 #5), and dropping it here would leave the
+	// derived key with no consumer.
+	Name       string            `yaml:"name,omitempty"`
 	Field      string            `yaml:"field,omitempty"`
 	Expression string            `yaml:"expression"`
 	Type       string            `yaml:"type,omitempty"`

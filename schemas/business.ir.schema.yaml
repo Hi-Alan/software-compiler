@@ -15,7 +15,7 @@ required: [version, app, entities]
 properties:
   version:
     type: string
-    enum: ["0.1", "0.2", "0.3", "0.4", "0.5"]
+    enum: ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6"]
     # RFC-0017 "0.4" (unit / currency tables + numeric.rounding) is now
     # enforced at runtime: validate.go admits 0.1-0.5 and Document carries the
     # Units / Currencies fields, so a `units:` document parses instead of being
@@ -27,6 +27,12 @@ properties:
     # spec/08 §2.1). spec/08 §3.2 requires the schema and spec text to be
     # released together and forbids the schema from leading the spec, which is
     # why both land in the same batch.
+    #
+    # RFC-0007 "0.6" adds the top-level `locales:` application language list
+    # (additive MINOR; §11.3). 0.5 is already taken by RFC-0023, so the i18n
+    # section takes 0.6 (owner ruling 2026-10-16). Runtime enforcement lives in
+    # validate.go / locales.go; the drift guard in schema_consistency_test.go
+    # keeps this enum a subset of supportedVersions.
   app:
     type: object
     additionalProperties: false
@@ -34,6 +40,18 @@ properties:
     properties:
       name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
       title: { type: string, minLength: 1 }
+  locales:
+    type: array
+    description: >
+      Application-level language list (BIR 0.6, RFC-0007 §11.3). Optional:
+      omit it when the application does not use i18n, and never declare an
+      empty table. The FIRST entry is the source language and the single
+      fallback target; order is load-bearing. The tag spelling (zh_CN vs
+      zh-CN) is the target's choice, so this schema constrains shape, not
+      which spelling it is.
+    minItems: 1
+    uniqueItems: true
+    items: { type: string, pattern: "^[A-Za-z]{2,8}(?:[_-][A-Za-z0-9]{2,8})*$" }
   units:
     type: object
     description: >
@@ -242,7 +260,7 @@ properties:
             required: [name, type]
             properties:
               name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
-              type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address, date, datetime], description: "`date`/`datetime` are BIR 0.5 (RFC-0023); they take no type parameters (no currency/unit/scale) and require version >= 0.5 (PROC-001 otherwise). `date` is a pure date, `datetime` is date + time." }
+              type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address, date, datetime, localized_string], description: "`date`/`datetime` are BIR 0.5 (RFC-0023); they take no type parameters (no currency/unit/scale) and require version >= 0.5 (PROC-001 otherwise). `date` is a pure date, `datetime` is date + time. `localized_string` is BIR 0.6 (RFC-0007 §7.0/§11.5); its `locales`/`fallback` parameters are checked against the application-level `locales:` (I18N-008/009) and it names NO storage shape." }
               required: { type: boolean }
               label: { type: string }
               currency: { type: string, pattern: "^[A-Z]{3}$", description: "Money-only (BIR 0.3, RFC-0015). ISO 4217 currency code, fixed per field. From BIR 0.4 (RFC-0017) it MUST be an entry of the top-level `currencies` table." }
@@ -272,6 +290,24 @@ properties:
               reveal_field: { type: string, pattern: "^[a-z][a-z0-9_]*$", description: "Reference-only. Names a sibling string field on the same entity that is conditionally revealed (and optionally required) when the chosen catalog row is a sentinel (is_sentinel=true)." }
               write_only: { type: boolean, description: "Field-visibility tier 1 (S3-0 decisions §3.3, sc-mini 2b-2). Writable but never read back (passwords, tokens). Trims the field from read closures; never touches the storage schema. Mutually exclusive with `sensitive` (KERN-013)." }
               sensitive: { type: boolean, description: "Field-visibility tier 2 (S3-0 decisions §3.3, sc-mini 2b-2). Invisible to the whole API surface — forms, responses, client types — and maintained by the server or by hand. Trims the field from read closures; never touches the storage schema. Mutually exclusive with `write_only` (KERN-013); a sensitive field must not be `required` (KERN-014)." }
+              locales:
+                type: array
+                description: >
+                  `localized_string` only (BIR 0.6, RFC-0007 §11.5 C1). The
+                  field-level language set; MUST be a subset of the top-level
+                  `locales:` (I18N-008). Omitted = the application list.
+                  This is a semantic declaration, not a storage shape: no
+                  column name, JSON layout or strategy may appear here.
+                minItems: 1
+                uniqueItems: true
+                items: { type: string, pattern: "^[A-Za-z]{2,8}(?:[_-][A-Za-z0-9]{2,8})*$" }
+              fallback:
+                type: string
+                pattern: "^[A-Za-z]{2,8}(?:[_-][A-Za-z0-9]{2,8})*$"
+                description: >
+                  `localized_string` only (RFC-0007 §11.5 C1). MUST be one of
+                  the field's locales (I18N-009); omitted = the application
+                  source language (the first entry of the top-level list).
             allOf:
               - if:
                   properties: { type: { const: enum } }

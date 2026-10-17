@@ -89,6 +89,14 @@ paths:
   menu: "src/config/scc_menu.ts"
   list: "src/views/{{ .Entity }}List.vue"
   form: "src/views/{{ .Entity }}Form.vue"
+  # i18n (S6b-B, RFC-0007 §11.8). The catalogs are compiler output, one per
+  # declared locale; the index wires the locale set and the source fallback;
+  # the plugin replaces the skeleton's src/plugins/i18n.ts so the shell's
+  # src/lang messages and the generated src/i18n messages merge in one place.
+  # All three are generated (rewritten every build, recorded in the manifest).
+  i18n_catalog: "src/i18n/{{ .Locale }}.json"
+  i18n_index: "src/i18n/index.ts"
+  i18n_plugin: "src/plugins/i18n.ts"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #

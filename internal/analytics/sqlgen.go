@@ -952,12 +952,12 @@ func (b *sqlBuilder) buildComposed(q *QueryIR) error {
 
 	cols := make([]string, 0, len(q.Dims)+len(q.Measure))
 	for _, d := range q.Dims {
-		groupExpr, selExpr, err := b.dimension(d, q)
+		keyExpr, err := b.dimension(d, q)
 		if err != nil {
 			return err
 		}
-		cols = append(cols, selExpr+" AS "+d.Name)
-		b.groups = append(b.groups, groupExpr)
+		cols = append(cols, keyExpr+" AS "+d.Name)
+		b.groups = append(b.groups, keyExpr)
 	}
 	for _, m := range q.Measure {
 		expr, err := b.measure(m)
@@ -980,6 +980,11 @@ func (b *sqlBuilder) buildComposed(q *QueryIR) error {
 	if b.afterFrom != "" {
 		sb.WriteString("\n" + b.afterFrom)
 	}
+	// Unreachable in committed artifacts (D-39, 2026-10-15).
+	// Dims[].Jumps is filled only by viaJumps, and every resolvable via
+	// chain is refused with PRES-047 before SQL is written. The loop stays
+	// so a later slice can put an auth hole on JOIN ... ON and compile
+	// these hops again. Do not delete it while that refusal is temporary.
 	for _, d := range q.Dims {
 		for _, j := range d.Jumps {
 			sb.WriteString("\nLEFT JOIN " + j.Table)
@@ -1011,20 +1016,30 @@ func (b *sqlBuilder) buildComposed(q *QueryIR) error {
 	return nil
 }
 
-// dimension renders one grouping key: the expression to GROUP BY, and the
-// expression to SELECT under the result name.
+// dimension renders a dimension's key expression: the single expression the
+// dimension GROUPs BY and is reported under.
 //
-// They differ on purpose. GROUP BY reads the stored value, so two rows that
-// store the same key land in one group; the SELECT side reads it back through
-// the engine's key cast, so a NULL group surfaces as the deterministic empty
-// key the zero-fill contract promises instead of as NULL.
-func (b *sqlBuilder) dimension(d DimensionIR, q *QueryIR) (groupExpr, selExpr string, err error) {
+// Both sides must be the SAME expression — the key cast — not two equivalent
+// ones. An engine under ONLY_FULL_GROUP_BY (MySQL 8's default) admits a
+// select-list expression only when it is functionally dependent on the GROUP
+// BY. Grouping by the raw expression while selecting the key cast would make
+// the select list a function of a grouping *expression* rather than of a
+// grouping column, which the rule refuses (ERROR 1055) as soon as the grouping
+// key is itself an expression — a bucket or a boolean CASE, i.e. every key that
+// is not a bare column.
+//
+// Casting the group key on both sides is also the contract's own meaning: the
+// reported key IS the cast key, so the group a raw value lands in is the key it
+// is reported under. A NULL raw value therefore belongs in the same group as
+// the empty key it surfaces as, instead of in a NULL group the select side then
+// re-spells to the same empty key — which would report one key for two groups.
+func (b *sqlBuilder) dimension(d DimensionIR, q *QueryIR) (string, error) {
 	var expr string
 	switch {
 	case d.Bucket != "":
 		tmpl, terr := b.vocab.BucketExpr(d.Bucket, b.dialect)
 		if terr != nil {
-			return "", "", fmt.Errorf("dimension %s: %w", d.Name, terr)
+			return "", fmt.Errorf("dimension %s: %w", d.Name, terr)
 		}
 		expr = strings.ReplaceAll(tmpl, "{col}", columnRef(d.Host, d.Field))
 	case d.Boolean:
@@ -1040,9 +1055,9 @@ func (b *sqlBuilder) dimension(d DimensionIR, q *QueryIR) (groupExpr, selExpr st
 	}
 	keyCast, err := b.vocab.KeyCastExpr(b.dialect)
 	if err != nil {
-		return "", "", fmt.Errorf("dimension %s: %w", d.Name, err)
+		return "", fmt.Errorf("dimension %s: %w", d.Name, err)
 	}
-	return expr, strings.ReplaceAll(keyCast, "{expr}", expr), nil
+	return strings.ReplaceAll(keyCast, "{expr}", expr), nil
 }
 
 // measure renders one aggregate column, with its scope filter folded in.

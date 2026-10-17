@@ -4,5 +4,5 @@ SELECT
        COUNT(*) AS visit_count
 FROM visits
 WHERE visits.created_at >= :from AND visits.created_at < :to AND :scc_auth_0
-GROUP BY visits.status
+GROUP BY COALESCE(CAST(visits.status AS CHAR), '')
 ORDER BY status ASC;

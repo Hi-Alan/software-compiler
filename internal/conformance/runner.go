@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" && extension != "analytics.x6" {
+		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" && extension != "analytics.x6" && extension != "interact.x6" && extension != "layout.x6" {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {
@@ -224,6 +224,16 @@ func Run(opts Options) (*Report, error) {
 	}
 	if requestedExtensions["wire.x6"] {
 		if err := runWireX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["interact.x6"] {
+		if err := runInteractX6(opts, recordPass); err != nil {
+			return report, err
+		}
+	}
+	if requestedExtensions["layout.x6"] {
+		if err := runLayoutX6(opts, recordPass); err != nil {
 			return report, err
 		}
 	}
@@ -624,6 +634,44 @@ func runWireX6(opts Options, recordPass func(string)) error {
 		filepath.Join(root, "manifest.yaml"),
 		opts.TemplatesDir,
 		"wire.x6.negative_patch",
+		recordPass,
+	)
+}
+
+// runInteractX6 exercises the interact.x6 extension (S6a batch 1): the
+// cross-slot relations' three classes and the advisory channel's restrictions
+// (theory/INTERACTION.md §2.3). The base sample compiles clean; each manifest
+// case diverges exactly one declaration from it.
+//
+// The negative cases assert that a bad declaration is REFUSED. The positive case
+// asserts the opposite property — that an accepted advisory reaches the frontend
+// and no backend artifact — because a suite of refusals alone cannot tell an
+// advisory channel from one that drops every advisory on the floor.
+//
+// WIRED (S6a batch-1 closeout, 2026-10-16): the positive runner now runs, so
+// `t0.advisory_is_frontend_only` executes alongside the ten negative cases.
+// Wiring it required fixing the base sample first: Order's rule-bound binding
+// named `total_is_consistent` (`total >= amount`), a field-vs-field ordering, so
+// the base itself raised PRES-048 and the manifest's "base compiles clean /
+// diverges exactly one declaration from a legal input" premise was false. No
+// decimal-vs-literal rule can replace it — `decimal` is typed `int` at the BIR
+// layer but `string` at the Expand layer — so the constraint now ranges over the
+// entity's string-typed fields, the base compiles clean, and the positive case
+// passes. See reports/S6a-B1.md §8.1 and reports/S6a-B1-closeout.md.
+func runInteractX6(opts Options, recordPass func(string)) error {
+	root := filepath.Join(opts.SuiteDir, "extensions", "interact.x6")
+	if err := RunNegativePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"interact.x6.negative_patch",
+		recordPass,
+	); err != nil {
+		return err
+	}
+	return RunPositivePatchCases(
+		filepath.Join(root, "manifest.yaml"),
+		opts.TemplatesDir,
+		"interact.x6.positive_patch",
 		recordPass,
 	)
 }

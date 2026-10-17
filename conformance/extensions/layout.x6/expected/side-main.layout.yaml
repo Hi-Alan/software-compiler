@@ -1,0 +1,14 @@
+type: template
+mode: side-main
+side: end
+slots:
+    - name: side
+      node:
+        type: blocks
+    - name: main
+      node:
+        type: main
+blocks:
+    - id: breakdown-table
+      kind: breakdown-table
+      title: 分布

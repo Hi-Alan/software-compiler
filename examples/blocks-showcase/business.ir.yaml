@@ -1,0 +1,88 @@
+# blocks-showcase — the two block kinds S6a batch 3 wires (00-decisions §8
+# item 5, ADR-0001 D-pres-6).
+#
+# The sample exists because neither kind can be proven on layout-showcase's
+# entities: `filter-bar` needs an entity whose list action declares a filter
+# whitelist, and `related-list` needs an entity that OWNS a collection edge.
+# layout-showcase's nine entities are deliberately relation-free (one mode per
+# entity, nothing else), so a related-list declared there would be refused by
+# PRES-058 for the right reason and prove nothing.
+#
+# What this sample pins, and why each fact is declared rather than derived:
+#
+#  1. A filter-bar with NO `params.fields` renders the whole L3 closed set. That
+#     is the case worth pinning: the "empty means everything" rule is the one a
+#     reader is most likely to read as "empty means nothing", and a golden that
+#     showed only a narrowed bar would not catch a reversal.
+#  2. A filter-bar WITH `params.fields` renders exactly the named subset — the
+#     narrowing half, and the half PRES-032 polices.
+#  3. A related-list names one of the host's own collection edges and reads it
+#     through its OWN source. Both tenants' regions point at the same edge, so
+#     the sample also covers the "two regions, one relation, one request" rule
+#     (the emitted import list must carry the fetcher once).
+
+version: "0.2"
+app:
+  name: blocks_showcase
+  title: Blocks Showcase
+
+entities:
+  # The host. `stage` is an enum because a filter control over a closed set is
+  # the case the wire contract's `values` exists for; `owner_name` is a plain
+  # string so the sample covers a free-text control too.
+  - name: BlockTenant
+    label: 租户
+    fields:
+      - { name: code, type: string, required: true, unique: true, label: 编码 }
+      - { name: stage, type: enum, values: [trial, live, churned], label: 阶段 }
+      - { name: owner_name, type: string, label: 负责人 }
+    # `tickets` is the edge both related-lists below read. It is declared HERE,
+    # on the host, because a related-list lists the host's OWN children — a
+    # relation declared on the far side would not be addressable from here, and
+    # PRES-058 is exactly that refusal.
+    #
+    # `regions` exists for the cardinal law rather than for this sample's
+    # assertions: BlockRegion holds a reference back to BlockTenant, and every
+    # reference requires its reciprocal collection (KERN-011). It is not read by
+    # any region below, which is the point — the fixture declares what the law
+    # requires and nothing more.
+    relations:
+      - { name: tickets, type: collection, target: BlockTicket }
+      - { name: regions, type: collection, target: BlockRegion }
+    patterns: [crud]
+    list_columns: [code, stage]
+    form_fields: [code, stage, owner_name]
+
+  - name: BlockTicket
+    label: 工单
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: tenant, type: reference, target: BlockTenant, label: 所属租户 }
+    patterns: [crud]
+    list_columns: [title]
+    form_fields: [title, tenant]
+
+  # The second host. It reads a DIFFERENT edge over a different target on
+  # purpose: two hosts listing the same target entity would have to import the
+  # same fetcher symbol for different hosts, and the fixture is here to show that
+  # the fetcher name is derived from (host entity, relation) rather than from
+  # the relation alone. Distinct targets make that distinction checkable.
+  - name: BlockRegion
+    label: 区域
+    fields:
+      - { name: title, type: string, required: true, label: 标题 }
+      - { name: tenant, type: reference, target: BlockTenant, label: 所属租户 }
+    relations:
+      - { name: entries, type: collection, target: BlockEntry }
+    patterns: [crud]
+    list_columns: [title]
+    form_fields: [title, tenant]
+
+  - name: BlockEntry
+    label: 条目
+    fields:
+      - { name: label, type: string, required: true, label: 标签 }
+      - { name: region, type: reference, target: BlockRegion, label: 所属区域 }
+    patterns: [crud]
+    list_columns: [label]
+    form_fields: [label, region]

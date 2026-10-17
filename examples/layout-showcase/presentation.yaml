@@ -1,0 +1,176 @@
+# Presentation Spec — layout-showcase.
+#
+# One list view per migrated layout mode (S6a batch 2, INTERACTION.md §9.5).
+# The sample is the acceptance fixture for the mode table, so each view states a
+# DIFFERENT mode and the negative cases in conformance/extensions/layout.x6 each
+# diverge from one of these by exactly one declaration.
+
+version: "0.1"
+app: layout_showcase
+
+views:
+  # 1. The LEGACY form: three positions, no mode. The interesting property is
+  #    that this declaration writes NO nesting and still produces a depth-4 tree
+  #    (stack-2 → side-main → stack-2), which is why the legacy form is exempt
+  #    from the depth ceiling. See internal/layouttree's MaxDepth.
+  - id: layout-legacy
+    entity: LayoutLegacy
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      blocks:
+        - { kind: stat-bar, position: top, title: 概览 }
+        - { kind: breakdown-table, position: sidebar, title: 分布 }
+        - { kind: filter-bar, position: bottom, title: 筛选 }
+
+  # 2. stack-2, the simplest template: two slots, $main stated (stack-2 has no
+  #    default main slot, so PRES-053 requires it). The bottom slot is a GRID
+  #    arrange group — a column count the declaration states explicitly, because
+  #    a grid whose column count is left out is a grid with no geometry.
+  - id: layout-stack-2
+    entity: LayoutStack2
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: stack-2
+      slots:
+        top:
+          - { kind: stat-bar, title: 概览 }
+        bottom:
+          arrange: grid
+          columns: 2
+          items:
+            - { kind: filter-bar, title: 筛选 }
+            - $main
+
+  # 3. stack-3: three slots. The middle slot is the mode's default $main, so it
+  #    is omitted here — which is exactly the case that makes PRES-053's
+  #    "omitted means the usual place" reading observable.
+  - id: layout-stack-3
+    entity: LayoutStack3
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: stack-3
+      slots:
+        top:
+          - { kind: stat-bar, title: 概览 }
+        bottom:
+          - { kind: filter-bar, title: 筛选 }
+
+  # 4. side-main with the side at the END (the default). The mode's main slot
+  #    defaults to $main and is omitted, so only `side` is written.
+  - id: layout-side-main-end
+    entity: LayoutSideMainEnd
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: side-main
+      slots:
+        side:
+          - { kind: breakdown-table, title: 分布 }
+
+  # 5. side-main with the side at the START. Kept as its own view rather than a
+  #    variant of #4 because the side's placement is the ONLY thing that differs,
+  #    and a page that renders both correctly is the only evidence that `side`
+  #    reaches the emitted class at all.
+  - id: layout-side-main-start
+    entity: LayoutSideMainStart
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: side-main
+      side: start
+      slots:
+        side:
+          - { kind: breakdown-table, title: 分布 }
+
+  # 6. dbl-side: three fixed regions across the full page width. The one mode
+  #    that may not nest (PRES-054) — its geometry only means anything at the top
+  #    level.
+  - id: layout-dbl-side
+    entity: LayoutDblSide
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: dbl-side
+      slots:
+        start:
+          - { kind: filter-bar, title: 筛选 }
+        end:
+          - { kind: breakdown-table, title: 分布 }
+
+  # 7. nsew: the only mode whose geometry is not a flat list of slots — north and
+  #    south span the width, and west / center / east share the middle band.
+  - id: layout-nsew
+    entity: LayoutNsew
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: nsew
+      slots:
+        north:
+          - { kind: stat-bar, title: 概览 }
+        west:
+          - { kind: filter-bar, title: 筛选 }
+        east:
+          - { kind: breakdown-table, title: 分布 }
+
+  # 8. An ARRANGE group: regions sharing one slot in a ROW. The $main sits among
+  #    the group's items, so the record table renders INSIDE the row rather than
+  #    being hoisted above it — the property that makes "regions beside the table"
+  #    expressible at all.
+  - id: layout-arrange-row
+    entity: LayoutArrangeRow
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: stack-3
+      slots:
+        top:
+          - { kind: stat-bar, title: 概览 }
+        bottom:
+          arrange: row
+          items:
+            - { kind: breakdown-table, title: 分布 }
+            - { kind: filter-bar, title: 筛选 }
+            - $main
+
+  # 9. A NESTED template: stack-2 whose bottom slot is itself a side-main. This
+  #    is the sample's witness for the depth ceiling — the tree reaches exactly
+  #    depth 3, and the negative case in layout.x6 diverges from THIS view by one
+  #    more nesting level to reach depth 4 and be refused.
+  - id: layout-nested
+    entity: LayoutNested
+    kind: list
+    columns:
+      - { name: title, label: 标题, emphasis: primary }
+      - { name: segment, label: 分段 }
+    layout:
+      mode: stack-2
+      slots:
+        top:
+          - { kind: stat-bar, title: 概览 }
+        bottom:
+          mode: side-main
+          side: end
+          slots:
+            side:
+              - { kind: filter-bar, title: 筛选 }
+            main: $main

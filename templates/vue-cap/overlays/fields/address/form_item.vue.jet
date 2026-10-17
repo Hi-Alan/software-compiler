@@ -1,4 +1,4 @@
-      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+      <t-form-item {{ if .LabelKey }}:label="t('{{ .LabelKey }}')"{{ else }}label="{{ jsStr(.Label) }}"{{ end }}{{ if .Required }} required{{ end }}>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
           <t-input v-model="form.{{ .Name }}_line1" placeholder="详细地址 1" />
           <t-input v-model="form.{{ .Name }}_line2" placeholder="详细地址 2" />

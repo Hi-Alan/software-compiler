@@ -1,5 +1,5 @@
 [
-  {"code": "PROC-001", "severity": "error", "message": "unsupported Business IR version \"9.9\" (supported: 0.1, 0.2, 0.3, 0.4, 0.5)", "location": "version"},
+  {"code": "PROC-001", "severity": "error", "message": "unsupported Business IR version \"9.9\" (supported: 0.1, 0.2, 0.3, 0.4, 0.5, 0.6)", "location": "version"},
   {"code": "KERN-006", "severity": "error", "message": "app.name must be a snake_case identifier", "location": "app.name"},
   {"code": "KERN-007", "severity": "error", "message": "app.title is required", "location": "app.title"},
   {"code": "KERN-006", "severity": "error", "message": "entity name \"invalid_entity\" must be PascalCase", "location": "entities[0].name"},

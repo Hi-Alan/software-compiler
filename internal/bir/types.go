@@ -9,6 +9,15 @@ import (
 type Document struct {
 	Version string `yaml:"version"`
 	App     App    `yaml:"app"`
+	// Locales is the application-level language list (BIR 0.6, RFC-0007
+	// §11.3). Optional: an application that does not use i18n MUST omit it
+	// and MUST NOT declare an empty table. The FIRST entry is the source
+	// language and the single fallback target. The spelling (zh_CN vs
+	// zh-CN) is the target's choice, not the compiler's; the list is carried
+	// verbatim. Without this field the strict decoder (load.go
+	// KnownFields(true)) would reject every document declaring `locales:`
+	// with PROC-004.
+	Locales []string `yaml:"locales,omitempty"`
 	// Units is the application-level unit table (BIR 0.4, RFC-0017). Optional:
 	// a document with no quantity field omits it. Keyed by dimension name.
 	// Without this field the strict decoder (load.go KnownFields(true)) would
@@ -162,6 +171,15 @@ type Field struct {
 	// per entity is permitted (entity-level invariant). Projected by Lower
 	// into Target IR validation rules.
 	Unique bool `yaml:"unique,omitempty"`
+	// Locales / Fallback are the `localized_string` type parameters
+	// (RFC-0007 §11.5 C1, BIR 0.6). Locales MUST be a subset of the
+	// application-level `locales:` (I18N-008); an omitted list means the
+	// application list. Fallback MUST be one of the field's locales and
+	// defaults to the application source language (I18N-009). Neither field
+	// names a column, a JSON shape or a strategy: storage belongs to the
+	// target's `storage.i18n` vocabulary (§11.6).
+	Locales  []string `yaml:"locales,omitempty"`
+	Fallback string   `yaml:"fallback,omitempty"`
 	// WriteOnly / Sensitive are the two field-visibility tiers (S3-0
 	// decisions §3.3, adopting sc-mini's 2b-2 model). A write_only field is
 	// writable but never read back (passwords, tokens); a sensitive field is

@@ -104,6 +104,14 @@ type ViewShape struct {
 	// 生产者同为本文件 attachReporting（条件：rep.Breakdowns 非空）；
 	// 真实模板门控 = TestRenderRealTemplateListBreakdowns（同上文件）。
 	Breakdowns []*BreakdownShape `yaml:"breakdowns,omitempty"`
+	// Filters are the filter-bar regions this view owns (S6a batch 3). The
+	// field closed set is the DP's L3 FilterKeys verbatim, narrowed by the
+	// declaration — never chosen by the page.
+	Filters []*FilterShape `yaml:"filters,omitempty"`
+	// Related are the related-list regions this view owns (S6a batch 3). Each
+	// reads one of the host entity's own collection edges, through its own
+	// independent source.
+	Related []*RelatedShape `yaml:"related,omitempty"`
 }
 
 // Source is one endpoint a view reads.
@@ -281,8 +289,8 @@ func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Fronten
 			shape.RowType = page.Entity + "Row"
 			rowFields, err := listRowFields(page, dpEnt, fieldsByEntity[page.Entity])
 			if err != nil {
-				return nil, nil, err
-			}
+			return nil, nil, err
+		}
 			shape.RowFields = rowFields
 			shape.Sources = append(shape.Sources, listSource(page, base, dpEnt))
 		case "form":
@@ -297,6 +305,20 @@ func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Fronten
 			shape.Sources = sources
 		default:
 			return nil, nil, fmt.Errorf("wire: page %s has kind %q outside the lowered set (list|form)", page.Path, page.Kind)
+		}
+		// The two blocks-region contracts (S6a batch 3). They run HERE, after
+		// the list source is composed and before the view joins the contract,
+		// because both read the source they filter or sit beside: a filter-bar
+		// sends its values to the `list` source, so the source must exist before
+		// the bar's shape can be checked against it.
+		//
+		// They run per-page rather than in one post-pass over the contract
+		// because each is keyed on the page's own entity and layout, and a
+		// post-pass would have to re-derive that pairing from the contract — a
+		// second place where "which regions belong to which page" is decided.
+		if page.Layout != nil {
+			attachFilters(&shape, page.Layout.Blocks, dpEnt, fieldsByEntity[page.Entity], &diags)
+			attachRelated(&shape, page.Layout.Blocks, dpByEntity, baseByEntity, backend.Relations, fieldsByEntity, &diags)
 		}
 		out.Views = append(out.Views, shape)
 	}

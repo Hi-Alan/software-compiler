@@ -1,0 +1,581 @@
+app:
+    name: blocks_showcase
+    title: Blocks Showcase
+entities:
+    - name: BlockTenant
+      label: 租户
+      table: block_tenants
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: code
+          column: code
+          type: string
+          label: 编码
+          required: true
+          unique: true
+        - name: stage
+          column: stage
+          type: enum
+          label: 阶段
+          enum:
+            - trial
+            - live
+            - churned
+        - name: owner_name
+          column: owner_name
+          type: string
+          label: 负责人
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: code
+              column: code
+              type: string
+            - name: stage
+              column: stage
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: code
+              column: code
+              type: string
+            - name: owner_name
+              column: owner_name
+              type: string
+            - name: stage
+              column: stage
+              type: enum
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - code
+    - name: BlockTicket
+      label: 工单
+      table: block_tickets
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: tenant
+          column: block_tenant_id
+          type: reference
+          label: 所属租户
+          ref:
+            entity: BlockTenant
+            table: block_tenants
+            column: block_tenant_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: tenant
+              column: block_tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: tenant
+              column: block_tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: BlockRegion
+      label: 区域
+      table: block_regions
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: title
+          column: title
+          type: string
+          label: 标题
+          required: true
+        - name: tenant
+          column: block_tenant_id
+          type: reference
+          label: 所属租户
+          ref:
+            entity: BlockTenant
+            table: block_tenants
+            column: block_tenant_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: title
+              column: title
+              type: string
+            - name: tenant
+              column: block_tenant_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - title
+    - name: BlockEntry
+      label: 条目
+      table: block_entries
+      fields:
+        - name: id
+          column: id
+          type: id
+          system: true
+        - name: label
+          column: label
+          type: string
+          label: 标签
+          required: true
+        - name: region
+          column: block_region_id
+          type: reference
+          label: 所属区域
+          ref:
+            entity: BlockRegion
+            table: block_regions
+            column: block_region_id
+            strength: lookup
+        - name: created_at
+          column: created_at
+          type: timestamp
+          system: true
+        - name: updated_at
+          column: updated_at
+          type: timestamp
+          system: true
+      read_shape:
+        list_keys:
+            - name: id
+              column: id
+              type: id
+            - name: label
+              column: label
+              type: string
+            - name: region
+              column: block_region_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+        get_keys:
+            - name: id
+              column: id
+              type: id
+            - name: label
+              column: label
+              type: string
+            - name: region
+              column: block_region_id
+              type: reference
+            - name: created_at
+              column: created_at
+              type: timestamp
+            - name: updated_at
+              column: updated_at
+              type: timestamp
+      indexes:
+        - columns:
+            - label
+endpoints:
+    - resource: BlockTenant
+      style: rest_resource
+      path: block_tenants
+      parameter: block_tenant
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: code
+      search_fields:
+        - code
+        - stage
+      validation:
+        create:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: unique
+                  table: block_tenants
+                  column: code
+                - kind: string
+                  max: 255
+            - field: stage
+              constraints:
+                - kind: enum
+                  values:
+                    - trial
+                    - live
+                    - churned
+            - field: owner_name
+              constraints:
+                - kind: string
+                  max: 255
+        update:
+            - field: code
+              constraints:
+                - kind: required
+                - kind: unique
+                  table: block_tenants
+                  column: code
+                - kind: string
+                  max: 255
+            - field: stage
+              constraints:
+                - kind: enum
+                  values:
+                    - trial
+                    - live
+                    - churned
+            - field: owner_name
+              constraints:
+                - kind: string
+                  max: 255
+      requests:
+        filter_keys:
+            - code
+            - created_at
+            - owner_name
+            - stage
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - code
+            - created_at
+            - owner_name
+            - stage
+            - updated_at
+        search_keys:
+            - code
+            - stage
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: BlockTicket
+      style: rest_resource
+      path: block_tickets
+      parameter: block_ticket
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tenant
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_tenants
+                  column: id
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tenant
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_tenants
+                  column: id
+      requests:
+        filter_keys:
+            - created_at
+            - tenant
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - tenant
+            - title
+            - updated_at
+        search_keys:
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: BlockRegion
+      style: rest_resource
+      path: block_regions
+      parameter: block_region
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: title
+      search_fields:
+        - title
+      validation:
+        create:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tenant
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_tenants
+                  column: id
+        update:
+            - field: title
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: tenant
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_tenants
+                  column: id
+      requests:
+        filter_keys:
+            - created_at
+            - tenant
+            - title
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - tenant
+            - title
+            - updated_at
+        search_keys:
+            - title
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+    - resource: BlockEntry
+      style: rest_resource
+      path: block_entries
+      parameter: block_entry
+      actions:
+        - list
+        - create
+        - get
+        - update
+        - delete
+      search: label
+      search_fields:
+        - label
+      validation:
+        create:
+            - field: label
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: region
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_regions
+                  column: id
+        update:
+            - field: label
+              constraints:
+                - kind: required
+                - kind: string
+                  max: 255
+            - field: region
+              constraints:
+                - kind: integer
+                - kind: exists
+                  table: block_regions
+                  column: id
+      requests:
+        filter_keys:
+            - created_at
+            - label
+            - region
+            - updated_at
+        query_keys:
+            - filter
+            - page
+            - page_size
+            - search
+            - sort
+            - sort_dir
+        sortable:
+            - created_at
+            - label
+            - region
+            - updated_at
+        search_keys:
+            - label
+      pagination:
+        mode: page
+        default_size: 20
+        max_size: 100
+relations:
+    - name: tickets
+      from: BlockTenant
+      to: BlockTicket
+      column: block_tenant_id
+      kind: collection
+      strength: lookup
+    - name: regions
+      from: BlockTenant
+      to: BlockRegion
+      column: block_tenant_id
+      kind: collection
+      strength: lookup
+    - name: tenant
+      from: BlockTicket
+      to: BlockTenant
+      column: block_tenant_id
+      kind: reference
+      strength: lookup
+    - name: entries
+      from: BlockRegion
+      to: BlockEntry
+      column: block_region_id
+      kind: collection
+      strength: lookup
+    - name: tenant
+      from: BlockRegion
+      to: BlockTenant
+      column: block_tenant_id
+      kind: reference
+      strength: lookup
+    - name: region
+      from: BlockEntry
+      to: BlockRegion
+      column: block_region_id
+      kind: reference
+      strength: lookup
+pending:
+    - dp:l1
+    - dp:l4

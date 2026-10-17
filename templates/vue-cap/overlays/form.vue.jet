@@ -7,8 +7,15 @@ import http from '@/services/http'
 import { watch } from 'vue'
 {{- end }}
 
+{{- if .I18N }}
+import { useI18n } from 'vue-i18n'
+{{- end }}
+
 const route = useRoute()
 const router = useRouter()
+{{- if .I18N }}
+const { t } = useI18n()
+{{- end }}
 const id = computed(() => route.params.id as string | undefined)
 const isEdit = computed(() => !!id.value)
 const saving = ref(false)
@@ -87,7 +94,7 @@ onMounted(async () => {
 
 <template>
   <div style="max-width:640px">
-    <h2>{{ jsStr(.Label) }}{{ "{{" }} isEdit ? '编辑' : '新建' {{ "}}" }}</h2>
+    <h2>{{ "{{" }}{{ if .I18N }}t('{{ .LabelKey }}'){{ else }}'{{ jsStr(.Label) }}'{{ end }}{{ "}}" }}{{ "{{" }} isEdit ? {{ if .I18N }}t('common.edit'){{ else }}'编辑'{{ end }} : {{ if .I18N }}t('common.create'){{ else }}'新建'{{ end }} {{ "}}" }}</h2>
     <t-form @submit="submit">
 {{- if .HasBlocks }}
       <t-collapse default-expand-all>

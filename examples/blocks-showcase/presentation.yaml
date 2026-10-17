@@ -1,0 +1,63 @@
+# Presentation Spec — blocks-showcase (S6a batch 3).
+#
+# Three list views, each declaring one arrangement over the regions batch 3
+# wires. The declarations differ in exactly the ways the batch's rules turn on,
+# and each difference is stated here rather than left to a default so the golden
+# says which rule produced the artifact:
+#
+#   - `tenant.list`:   a filter-bar that NAMES its fields (the narrowing PRES-032
+#                      polices) plus a related-list over the host's own edge.
+#   - `region.list`:   a filter-bar that names none — the whole L3 closed set —
+#                      plus a related-list on a second host with its own edge, so
+#                      the emitted fetcher names show they derive from
+#                      (host entity, relation) rather than the relation alone.
+#
+# Each bar sits on a DIFFERENT entity on purpose: this pipeline lowers one list
+# page per entity, so a second list view on the same entity is unreachable and
+# its layout would never reach a rendered page.
+
+version: "0.1"
+app: blocks_showcase
+
+views:
+  # The narrowed bar: an explicit `fields` list, which is the case PRES-032
+  # polices. Declared on its own entity rather than as a second view on
+  # BlockTenant because this pipeline lowers ONE list page per entity — a second
+  # list view on the same entity is unreachable, so its layout would never reach
+  # a rendered page and the fixture would prove nothing about it.
+  - id: tenant.list
+    entity: BlockTenant
+    kind: list
+    columns:
+      - { name: code, label: 编码, emphasis: primary }
+      - { name: stage, label: 阶段 }
+    layout:
+      mode: stack-3
+      slots:
+        top:
+          - { kind: filter-bar, title: 筛选, params: { fields: [code, stage] } }
+        bottom:
+          - { kind: related-list, title: 工单, params: { relation: tickets } }
+
+  # The whole-set bar: NO `params.fields`, which means the entire L3 closed set
+  # rather than no filters. Pinned because "empty means everything" is the rule a
+  # reader is most likely to invert, and a fixture that only showed the narrowed
+  # bar would not notice the reversal.
+  - id: region.list
+    entity: BlockRegion
+    kind: list
+    columns:
+      - { name: title, label: 标题 }
+    layout:
+      mode: stack-3
+      slots:
+        top:
+          - { kind: filter-bar, title: 筛选 }
+        bottom:
+          - { kind: related-list, title: 条目, params: { relation: entries } }
+
+  - id: tenant.form
+    entity: BlockTenant
+    kind: form
+    mode: edit
+    fields: [code, stage, owner_name]

@@ -1,4 +1,4 @@
-      <t-form-item label="{{ jsStr(.Label) }}"{{ if .Required }} required{{ end }}>
+      <t-form-item {{ if .LabelKey }}:label="t('{{ .LabelKey }}')"{{ else }}label="{{ jsStr(.Label) }}"{{ end }}{{ if .Required }} required{{ end }}>
         <t-select v-model="form.{{ .Name }}" :options="{{ .Name }}Options" clearable placeholder="请选择{{ jsStr(.Selector.Label) }}" />
       </t-form-item>
 {{- if .Selector.RevealField }}

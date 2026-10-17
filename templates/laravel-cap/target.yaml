@@ -223,6 +223,14 @@ paths:
   # controller serves every derived action contract's six-ring gate +
   # command effects.
   action_controller: "app/Http/Controllers/Generated/ActionController.php"
+  # i18n catalogs (S6b-B, RFC-0007 §11.8): one file per (locale, group), where
+  # the group is the key's top-level coordinate. Generated every build; a
+  # group with no key produces no file.
+  i18n_catalog: "lang/{{ .Locale }}/{{ .Group }}.php"
+  # The locale-negotiation config the skeleton middleware reads. Generated
+  # only when locales are declared; an application without i18n keeps the
+  # framework's own locale behavior.
+  i18n_config: "config/scc_i18n.php"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #
