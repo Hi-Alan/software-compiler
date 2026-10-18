@@ -6,7 +6,7 @@
 | **Created** | 2026-10-04 |
 | **Closes** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter Q15 补充裁决（计量单位表方向已定、载体未定）。**注意：不关闭 appendix-b X9 整体**——X9「字段类型扩展」的主 RFC 是 [RFC-0015](RFC-0015-field-type-system.md)（`accepted`），本 RFC 仅**修订其 `quantity` 分支与 `scale` 语义**，X9 仍为 `accepted` 状态 |
 | **修订** | [RFC-0015](RFC-0015-field-type-system.md)（`accepted`）——修订其 `quantity` 行与 `scale` 语义 |
-| **Spec impact** | [02-kernel.md](../spec/02-kernel.md) §2.1/§2.4/§7/§8；[level-2-profile.md](../spec/level-2-profile.md) §8；[07-conformance.md](../spec/07-conformance.md) |
+| **Spec impact** | [02-kernel.md](../../spec/02-kernel.md) §2.1/§2.4/§7/§8；[level-2-profile.md](../../spec/level-2-profile.md) §8；[07-conformance.md](../../spec/07-conformance.md) |
 | **Conformance** | Level 2；新增 `level2.unit_conversion`（`conformance/level-2/procurement/` 内扩或新套件，实施批次决定） |
 | **Reference** | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §14ter Q15 补充裁决 · §13 D-mig-5 · §8.6 判据；[S3-0-decisions.md](../planning/integrate-sc-mini/reports/S3-0-decisions.md) §3.2（D2） |
 | **前置裁决** | owner 2026-10-04（单位表三要素 / 汇率不进编译器 / 舍入归target / `quantity` 用整数）。**本文只定载体与消费点，不推翻该裁决。** |
@@ -842,7 +842,7 @@ ADR-0001 §14「Q15/Q16 与「v1 等价清单」的关系」（`:1548-1553`）�
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §13 D-mig-5 | `money` 改 int 的 v1→v2 登记先例 |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) §8.6 | 分层判据（本 RFC §4.1 的依据） |
 | [RFC-0015](RFC-0015-field-type-system.md) | 被本 RFC 修订的字段类型系统 |
-| [02-kernel.md](../spec/02-kernel.md) §2.4 | 字段类型表（`:83` 为 `quantity` 行） |
+| [02-kernel.md](../../spec/02-kernel.md) §2.4 | 字段类型表（`:83` 为 `quantity` 行） |
 | [00-decisions.md](../planning/integrate-sc-mini/00-decisions.md) §12 | v1 等价清单（`:200`） |
 | [S3-0-decisions.md](../planning/integrate-sc-mini/reports/S3-0-decisions.md) §3.2 | D2（`money` 改 int）及其两个待补参数 |
 | [gap.md](../gap.md) GAP-006 | 「声明了无消费点」的缺口先例（§4.3.2 的依据） |

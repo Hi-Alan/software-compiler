@@ -1306,7 +1306,7 @@ Route::post('{{ .Path }}/{{ .Parameter }}/transitions/{action}',
 - `quantity` 在 [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)（**`accepted`**）中定义为
   `decimal` + 固定计量单位码，`unit` 匹配 `^[A-Za-z0-9]{1,16}$`，缺省 `scale: 2`；
   Lowering 展开为 `<name> decimal(19, scale)` + `<name>_unit varchar(16)`（常量）。
-- [spec/02-kernel.md](../spec/02-kernel.md) §2.4 第 83 行把 `quantity` 列为
+- [spec/02-kernel.md](../../spec/02-kernel.md) §2.4 第 83 行把 `quantity` 列为
   **Specified（0.3.0 + RFC-0015）**。
 - **换算比例在现行规范中不存在**——`unit` 是**单个标签常量**，不是可换算的量纲。
   卫星列的注释也写明是「常量」（`internal/pass/field_expand.go` 的
@@ -1363,7 +1363,7 @@ v1 等价清单含「直接更新状态的拒绝规则」，软删除是其组�
 
 | # | 冲突 | 依据 |
 |---|---|---|
-| 1 | **「计量单位分类 + 换算比例」在规范中不存在** | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) 只定义 `unit` 为**单个标签常量**（`^[A-Za-z0-9]{1,16}$`）；[spec/02-kernel.md](../spec/02-kernel.md):83 同。无 dimension、无换算比例 |
+| 1 | **「计量单位分类 + 换算比例」在规范中不存在** | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) 只定义 `unit` 为**单个标签常量**（`^[A-Za-z0-9]{1,16}$`）；[spec/02-kernel.md](../../spec/02-kernel.md):83 同。无 dimension、无换算比例 |
 | 2 | **「有的单位只能是整数」与 `scale` 缺省 2 冲突** | RFC-0015 表格：`quantity` 的 `scale` **缺省 2**（即可存小数）；`defaultScale = 2`、`maxScale = 8`（`internal/bir/field_types.go`）。整数化后 `scale` 对 `quantity` 须失效或改为由单位表决定 |
 | 3 | **「舍入由 target 决定」是新的分层决定** | 现行规范无舍入概念。这与 §8.6 的判据**方向一致**（约定归 target），但需在 spec 中显式登记，否则实现者会默认用语言内置 `round()` |
 

@@ -6,7 +6,7 @@
 | **Created** | 2026-09-02 |
 | **Accepted** | 2026-09-02 |
 | **Closes** | appendix-b §8.1 (money/decimal 长期 Unspecified) |
-| **Spec impact** | [02-kernel.md](../spec/02-kernel.md) §2.1/§2.4/§7/§8；[level-2-profile.md](../spec/level-2-profile.md) §8；[07-conformance.md](../spec/07-conformance.md) |
+| **Spec impact** | [02-kernel.md](../../spec/02-kernel.md) §2.1/§2.4/§7/§8；[level-2-profile.md](../../spec/level-2-profile.md) §8；[07-conformance.md](../../spec/07-conformance.md) |
 | **Conformance** | Level 2 (字段类型系统 0.3.0 起) |
 | **Reference case** | [examples/procurement](../examples/procurement/business.ir.yaml)；`conformance/level-2/procurement/` |
 
@@ -97,13 +97,13 @@
 
 | 文件 | 变更 |
 |------|------|
-| [02-kernel.md](../spec/02-kernel.md) §2.1 | `FieldType` grammar 增补 `decimal | money | quantity | address` |
-| [02-kernel.md](../spec/02-kernel.md) §2.4 | `money`/`address`/`decimal` 由 Unspecified 改 **Specified（0.3.0 + RFC-0015）**；新增 `quantity` 行 |
-| [02-kernel.md](../spec/02-kernel.md) §7 (Conformance) | Conformance 表更新：`money`/`decimal` 从 Unspecified 改 Specified |
-| [02-kernel.md](../spec/02-kernel.md) §8 (Traceability) | 字段类型扩展追溯至 `RFC-0015` + `conformance/level-2/procurement/` |
-| [level-2-profile.md](../spec/level-2-profile.md) §1 | 排除清单移除 money/decimal/quantity/address；补充 date/datetime/percent/journal/integer（0.4 候选） |
-| [level-2-profile.md](../spec/level-2-profile.md) §8 | 新增"字段类型系统（0.3.0 起）"章节：L2-FTS-001 ~ L2-FTS-006（版本门控、lowering 语义、required 传播、卫星常量、computed 禁止、排除清单移除） |
-| [07-conformance.md](../spec/07-conformance.md) §3 | "字段类型扩展"从后续候选移入已规范清单 |
+| [02-kernel.md](../../spec/02-kernel.md) §2.1 | `FieldType` grammar 增补 `decimal | money | quantity | address` |
+| [02-kernel.md](../../spec/02-kernel.md) §2.4 | `money`/`address`/`decimal` 由 Unspecified 改 **Specified（0.3.0 + RFC-0015）**；新增 `quantity` 行 |
+| [02-kernel.md](../../spec/02-kernel.md) §7 (Conformance) | Conformance 表更新：`money`/`decimal` 从 Unspecified 改 Specified |
+| [02-kernel.md](../../spec/02-kernel.md) §8 (Traceability) | 字段类型扩展追溯至 `RFC-0015` + `conformance/level-2/procurement/` |
+| [level-2-profile.md](../../spec/level-2-profile.md) §1 | 排除清单移除 money/decimal/quantity/address；补充 date/datetime/percent/journal/integer（0.4 候选） |
+| [level-2-profile.md](../../spec/level-2-profile.md) §8 | 新增"字段类型系统（0.3.0 起）"章节：L2-FTS-001 ~ L2-FTS-006（版本门控、lowering 语义、required 传播、卫星常量、computed 禁止、排除清单移除） |
+| [07-conformance.md](../../spec/07-conformance.md) §3 | "字段类型扩展"从后续候选移入已规范清单 |
 
 ---
 
@@ -190,8 +190,8 @@
 
 | 链接 | 说明 |
 |------|------|
-| [02-kernel.md §2.4](../spec/02-kernel.md) | 字段类型表 |
-| [level-2-profile.md §8](../spec/level-2-profile.md) | 字段类型系统 L2 规则 |
+| [02-kernel.md §2.4](../../spec/02-kernel.md) | 字段类型表 |
+| [level-2-profile.md §8](../../spec/level-2-profile.md) | 字段类型系统 L2 规则 |
 | [examples/procurement/](../examples/procurement/) | BIR 0.3 采购管理样例 |
 | [conformance/level-2/procurement/](../conformance/level-2/procurement/) | Conformance 套件 |
 | `internal/bir/field_types.go` | 参数校验 + 卫星展开 |

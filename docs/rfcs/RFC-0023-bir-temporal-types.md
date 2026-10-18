@@ -6,9 +6,9 @@
 | **Accepted** | 2026-10-13（owner 批准 §11 五处 🟡 · §6.6 门控形态 · §6.7 要求 1 承载点）；同日**二次裁决**：§6.7 要求 1 的承载**层**由「BIR 值域校验」改判为**各 target 的入参校验面**（实现批实测：BIR 内无 substrate；见 §6.7 与 §12 U1/U6） |
 | **Created** | 2026-10-13 |
 | **Task** | 批次 `R27b`（起草任务）；证据来源 [R27-temporal-scope.md](../planning/integrate-sc-mini/reports/R27-temporal-scope.md) |
-| **Closes** | appendix-b [G14](../spec/appendix-b-open-decisions.md) 的**字段类型部分**（**部分关闭**，见 §10.3） |
+| **Closes** | appendix-b [G14](../../spec/appendix-b-open-decisions.md) 的**字段类型部分**（**部分关闭**，见 §10.3） |
 | **Lifts** | [RFC-0015](RFC-0015-field-type-system.md) §9（`:183`）「v1 边界」中 `date`/`datetime` 的一半 |
-| **Spec impact** | [02-kernel.md §2.4](../spec/02-kernel.md)（`:85`）；[appendix-b](../spec/appendix-b-open-decisions.md)（登记行 `:32` 与 §5 正文 `:149-163`）；[level-2-profile.md §1](../spec/level-2-profile.md)（`:18-24`）。**本 RFC 只提议文本，不动 `spec/**`**（见 §6 头部） |
+| **Spec impact** | [02-kernel.md §2.4](../../spec/02-kernel.md)（`:85`）；[appendix-b](../../spec/appendix-b-open-decisions.md)（登记行 `:32` 与 §5 正文 `:149-163`）；[level-2-profile.md §1](../../spec/level-2-profile.md)（`:18-24`）。**本 RFC 只提议文本，不动 `spec/**`**（见 §6 头部） |
 | **Conformance** | Level 2（字段类型系统，0.5.0 起）＋ analytics 扩展（时态锚的可达性） |
 | **Reference** | `SC/internal/bir/field_types.go:41-42`（sc-mini 首类时态类型）；[R27-temporal-scope.md](../planning/integrate-sc-mini/reports/R27-temporal-scope.md) |
 
@@ -582,10 +582,10 @@ sc-mini 的佐证：二者分设且 `Widget` 不同（`SC/internal/bir/field_typ
 
 | 链接 | 说明 |
 |---|---|
-| [spec/02-kernel.md §2.4](../spec/02-kernel.md)（`:73-89`） | 字段类型表；`:85` 为 `date`/`datetime` 行 |
-| [spec/appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md)（`:32`、`:149-163`、§8） | G14 登记行、§5 正文、关闭清单 |
-| [spec/level-2-profile.md §1](../spec/level-2-profile.md)（`:18-24`）/ §8（`:109-153`） | 排除清单；字段类型系统 L2 规则 |
-| [spec/08-versioning-and-evolution.md](../spec/08-versioning-and-evolution.md) §2.1/§3.2/§4.1/§4.2/§6 | 版本语义、schema 纪律、RFC 触发条件与文档要求、Kernel RFC 附加项 |
+| [spec/02-kernel.md §2.4](../../spec/02-kernel.md)（`:73-89`） | 字段类型表；`:85` 为 `date`/`datetime` 行 |
+| [spec/appendix-b-open-decisions.md](../../spec/appendix-b-open-decisions.md)（`:32`、`:149-163`、§8） | G14 登记行、§5 正文、关闭清单 |
+| [spec/level-2-profile.md §1](../../spec/level-2-profile.md)（`:18-24`）/ §8（`:109-153`） | 排除清单；字段类型系统 L2 规则 |
+| [spec/08-versioning-and-evolution.md](../../spec/08-versioning-and-evolution.md) §2.1/§3.2/§4.1/§4.2/§6 | 版本语义、schema 纪律、RFC 触发条件与文档要求、Kernel RFC 附加项 |
 | [RFC-0015](RFC-0015-field-type-system.md) §5（`:104`）/ §9（`:176-186`） | level-2-profile 排除清单动作；v1 边界 |
 | [RFC-0018](RFC-0018-reporting-metrics-breakdown.md) | bucket 粒度闭集（accepted） |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | 整合底座决策（含「须先立 RFC」的裁决） |

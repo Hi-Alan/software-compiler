@@ -7,7 +7,7 @@
 | **任务** | [S5-declared-service.md](../planning/integrate-sc-mini/tasks/S5-declared-service.md) 阶段 A |
 | **Closes** | [BCT.md](../../theory/BCT.md) §5 第 164 行缺口——「命名扩展点上手写代码如何在重编译中幸存，仍待机制设计」 |
 | **依据** | [00-decisions.md](../planning/integrate-sc-mini/00-decisions.md) §3 · [BM-SPEC.md](../../theory/BM-SPEC.md) §3 · [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) D-exec-2 |
-| **Spec impact** | [05-actions-and-capabilities.md](../spec/05-actions-and-capabilities.md)（capabilities 注册表规范位已存在，本文给 service 条目定形）；[02-kernel.md](../spec/02-kernel.md) 不改 |
+| **Spec impact** | [05-actions-and-capabilities.md](../../spec/05-actions-and-capabilities.md)（capabilities 注册表规范位已存在，本文给 service 条目定形）；[02-kernel.md](../../spec/02-kernel.md) 不改 |
 | **下游** | S5-B（代码）· S5b（Action effects 引用）· T12a（abi 比较）· S2a（CAP-021/022 号位确认） |
 
 > **读者注意**：本文只裁决 S5 阶段 A 的 5 个问题，不实现任何代码。每项裁决给出

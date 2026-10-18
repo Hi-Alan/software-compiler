@@ -1,6 +1,9 @@
-# RFC-0023: Pipeline Architecture Review — Dual IR 合规性与扩展管线审查
+# Pipeline Architecture Review — Dual IR 合规性与扩展管线审查
 
-> **范围**: `c7ca4aa..HEAD` 全部 29 次提交（~3029 行有效代码 diff）
+> **档案性质：** 历史审查报告（unattributed），**不是** BM Spec RFC。正式 [RFC-0023 BIR Temporal Types](../../../rfcs/RFC-0023-bir-temporal-types.md) 见 `docs/rfcs/`。  
+> **原路径：** `spec/03-rfc/0023-pipeline-arch-review.md`（已移出规范树，2026-10-17）。
+
+> **范围**: `c7ca4aa..HEAD` 全部 29 次提交（~3029 行有效代码 diff）  
 > **审查目标**: 验证 render/template 与编译层的边界，评估架构改进空间与扩展机制
 
 ---

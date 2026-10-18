@@ -93,6 +93,13 @@ RFC MUST 包含：
 | Migration | 对现有 BIR 的迁移策略 |
 | Test plan | golden / conformance 用例 |
 
+**Normative landing（`accepted` → `implemented`）：**
+
+1. 当 RFC 状态升为 **`implemented`** 时，该 RFC 所定义的 **Normative requirement MUST 已全部写入** [本目录 `spec/`](README.md) 对应章节（及被纳入的 Level Profile）；`docs/rfcs/` 中的 RFC **MUST NOT** 再作为与 `spec/` **并列的第二份现行法律**。
+2. RFC 内原 **Normative Text / Spec Impact 提议段** SHOULD 改为 **Informative**：简短摘要 + 指向 `spec/` 具体小节（例如：「已落地，见 [02-kernel.md §2.5.1](02-kernel.md)」）。
+3. 动机、语料、Alternatives、Decision Record **MAY** 保留在 RFC 中作为决策档案。
+4. 落点登记见 [docs/rfcs/README.md §规范落点台账](../docs/rfcs/README.md)。
+
 ### 4.3 RFC 状态
 
 ```

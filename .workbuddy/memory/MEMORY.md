@@ -58,6 +58,7 @@ composer 的真实执行点是 **`scripts/field-authz-acceptance.sh:131`**（`ac
 18. 🔴 **「同名 ≠ 同载体」**：判「X 侧有无载体」时同名字段可能属**不同层**。实测 `projection/projection.go:239/:287` 的 `col.Emphasis`/`col.Parts` 是 **PS spec 类型**，`DeriveV2FromPS` 返回**后端读形状**、不写任何 tir2 前端字段 ⇒ 必须**追到消费点**（产物/模板/golden），⛔ 不凭同名字段或注释下结论。
    - 同族①：agent 报「X 会使能力回归」类影响面判断，若它**自己**把「影响面未量化」列入未完成项 ⇒ **不得采信**，派回量化。
    - 同族②：**只读批的「否定结论」价值不打折** ⇒ 派实现批时给「**阶段 0 不可行即停**」出口，最省 token。
+19. 🔴 **「把测试改成遍历多目标」不是机械重构**：一条测试里常混着 target 中立断言与**依赖 target 私有载体**的断言，改前逐条数清。实测 R69 #27：`TestRenderRealTemplateRefusedBlocksLeaveNoRegion` 遍历 `{vue,vue-cap}` 后 cap 只在第 4 条（布局载体仍到页）红，前三条拒绝断言全过 ⇒ 根因是 `templates/vue-cap/overlays/list.vue.jet:246` 只有 `{{- if .Filters }}`、**cap 不读布局树**，区域由 shape 驱动 ⇒ 被测机制 vue 独有，**不是漏测**。判据：红若是单条且该条恰好查 target 私有机制 ⇒ 停住登记（回退 + 注释写 `SCOPE: <target> only` + 实测表），⛔ 不放宽断言、⛔ 不改模板、⛔ 用 per-target 期望悄悄掩掉。
 
 ## 3. 工具陷阱（本机 shell 的 grep/sed/find 是 toybox shim）
 - toybox 0.8.13 BRE 不支持 `\|`/`\d`/`\>`，无 `-P`，**静默返回空 + exit 1（假阴性）**。优先级：① Grep 工具（rg）② `~/.local/bin/rg` ③ shell 加 `-E` 或 `/usr/bin/grep`。`git grep` 不支持 `\b`。

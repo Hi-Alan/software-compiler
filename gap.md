@@ -704,6 +704,35 @@ v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 
 
 ---
 
+## GAP-010：`I18N-010`/`I18N-011` 动态轨 target 校验仅在后端 renderer 存在时运行
+
+- **状态**：open（**已登记，不阻断**；只请求前端 target 时存在静默放过面）
+- **登记日期**：2026-10-17
+- **来源**：[`reports/R72-i18n013.md`](docs/planning/integrate-sc-mini/reports/R72-i18n013.md) §发现 #3（本批未修，原仅留在批次报告）
+
+### 事实
+
+`checkI18NTarget`（`I18N-010`/`I18N-011`：target 是否声明 `storage.i18n` 以承载 `localized_string`）在 `internal/compile/compile.go:436-441` **仅当** `backendRenderer != nil` 时调用。只请求 `--frontend`、不请求 `--backend` 的 v2 构建路径上，含 `localized_string` 的应用**不会**触发上述诊断。
+
+（对照：`checkI18NTargetCatalog` / `I18N-013` 在声明 `locales:` 时对前后端 renderer **分别**判断，见 `:449-454`。）
+
+### 不修的后果
+
+前端-only 编译可**静默**通过，产物侧可能缺少动态 i18n 存储契约，直到运行期才暴露 —— 与「构建期拒绝」的 RFC-0007 意图不一致。
+
+### 关闭判据
+
+- **必须**：仅 `--frontend`（无 backend）且输入含 `localized_string` 字段时，`scc compile` **exit 非 0**，且至少一条 **`I18N-010` 或 `I18N-011`**（severity error），location 指向所请求前端 target 的 `storage.i18n`（或等价槽位）。
+- **必须**：现有「laravel + vue-tdesign 双端」路径行为不变（仍可在 backend 路径上先看到 `I18N-010/011`，catalog 路径仍见 `I18N-013`）。
+- **建议**：负例夹具 + `go test` 锁步（frontend-only 构建），避免回归。
+
+### 关联
+
+- `internal/compile/i18n_target.go` — `checkI18NTarget`
+- S6b 相 3：`storage.i18n` 仍无 target 声明（D-45）—— 本 gap 是 **校验覆盖面**，不是相 3 交付本身
+
+---
+
 ## GAP-011：`presentation.x6` 的前端投影（compose / emphasis / label 覆盖 / 表单顺序 / blocks）在 v2 无等价断言
 
 - **状态**：open（**已登记，不阻断**；断言面在 v2 上是**有意缩小**的，不是丢失）

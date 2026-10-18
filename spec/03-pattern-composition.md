@@ -355,4 +355,4 @@ informative（见 §1 Note）：
   `replace_if`（compare-and-set，带 `expect` 与 `origin`）；跨实体组合（如
   `master-detail × permission-propagation` 互斥）由 document-level validator 检查。
   声明式 override DSL 延后至第三方 Pattern authoring 成为明确需求。
-- 与 accepted RFC（RFC-0001 / RFC-0002）冲突时，以 RFC 为准。
+- 与 accepted RFC 或规范正文冲突时的裁决顺序见 [README.md §1.1](README.md)（Level Profile → 规范正文 → 被 Profile 纳入的 accepted RFC）。

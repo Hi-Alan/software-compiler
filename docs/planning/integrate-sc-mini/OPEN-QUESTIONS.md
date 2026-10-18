@@ -5,6 +5,12 @@
 > 若某条结论您认为与代码不符，**请直接指出** —— 本项目历史上 lead 的断言被 agent 实测推翻 **4 次**，
 > 您的反驳会被认真对待（见 §6「本项目的纠错记录」）。
 
+> **状态（2026-10-17，引用复核）** —— ⛔ **不是**「§2 四问已全部裁决」。
+> - **仍开放（代码未闭合）**：① 无 PS→`PageCap` 管线（`PageCap{` 生产字面量仍只在 `internal/pattern/crud.go` / `search.go`）；② 前端仍 **每实体一个 Form 组件**（`internal/render/v2/context_frontend.go:671-714`）；③ 路由模板仍从 list 展开 `/create` 与 `/:id/edit`（`templates/vue/overlays/scc_routes.ts.jet:13-17`，vue-cap 同形）。
+> - **引用已漂移（正文行号勿盲信）**：`prespec/types.go:22-23` **仍含** *never from this spec*（原 `:16`）；`:410` 的 `Contains(..."/create")` **已移除**，create/edit 路由改读 form 页的 `Mode`（`:571-576`）。R22/R23 为**评审**，R24 记 Q4 **owner 未裁** —— 勿与 S6a 的 Q1/Q4（D-37/D-44 → `PRES-070`/`023`）混号。
+> - **owner 方向（PROGRESS §14–§16）**：PS 声明页面、只引用既有端点；`path`+`api` 双声明 + 简化形态 —— **实现未落地**，§2 论证仍有效。
+> - **§8 C2**：已合入主线 **`37c2d2b`**（`target.yaml`、模板去 `.v2`）；§8.0–§8.1 的「兄弟阻塞 C2」为**历史**，见 §8.1 末段。
+
 ---
 
 ## 0. 一页纸摘要
@@ -259,9 +265,12 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 
 ## 8. B 级攒批（不阻塞当前工作，待兄弟会话协调后派发）
 
-> **级别声明**：本节各条均为 **B·攒批**（依据 `AGENTS-02` §4：需 owner 判断但**不阻塞当前批次**）。⛔ 不阻塞 C2 与其余可派发工作；攒批一次问。
+> **级别声明**：本节各条均为 **B·攒批**（依据 `AGENTS-02` §4：需 owner 判断但**不阻塞当前批次**）。
+> **C2 改名**：✅ 已于 **`37c2d2b`** 合入（见 [PROGRESS.md](PROGRESS.md) §0、`reports/C2-rename-target-v2.md`）。下列 §8.0–§8.1 保留为决策前论证。
 
-### C2 — C 批改名第二部分：`target.v2.yaml` + 模板目录（🔴 阻塞兄弟会话）
+### C2 — C 批改名第二部分：`target.v2.yaml` + 模板目录（✅ 已合入 `37c2d2b`；以下为历史）
+
+### 8.0 C2 — 历史：曾 🔴 阻塞兄弟会话
 
 **背景（自包含，不要求了解本轮历史）**：C 批 = 把 v2 资产从 `tir2`/`.v2` 命名洗回干净命名。第一部分 **C1**（包路径 `internal/tir2`→`internal/tir` + IR golden `*.ir.v2.yaml`→`*.ir.yaml`）已派发且**不碰兄弟在途文件**。第二部分 **C2** 涉及：`target.v2.yaml`→`target.yaml`、`templates/<name>.v2`→`templates/<name>`、`internal/render/v2/discover.go:29`（用 `.v2` 后缀发现模板目录）、`target.go:60`（`manifestName`）、`action_vocab.go` 的 `.v2` 拼接，以及 **`internal/conformance/targetlayer.go:27,155` 的 `target.v2.yaml` 引用**。
 

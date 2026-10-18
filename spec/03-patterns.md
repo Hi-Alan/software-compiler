@@ -226,7 +226,7 @@ org-scope:
 
 完整频次表与候选说明：[corpus/inventory.md §2](../corpus/inventory.md)（含与 Expression 主从聚合、`snapshot`、`audit-log` 的划界）。
 
-**横切关注点（非 Pattern）：** `i18n` / localization **不是**业务 Pattern（无业务不变量、不展开动作/页面）。按 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md)（`draft`）拆分落点：内容 i18n（目录 display、code+name）进 Kernel（新增 `localized_string` 字段类型 + `lookup` 的 `display_i18n` / `code_field` 参数）；结构标签 i18n（entity/field/enum `label`）进 Presentation / Target 层消息目录，不进 BIR。与 `enum` / `lookup` / `reference` 的协调矩阵见该 RFC §6。
+**横切关注点（非 Pattern）：** `i18n` / localization **不是**业务 Pattern（无业务不变量、不展开动作/页面）。按 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md)（`accepted`）拆分落点：内容 i18n（目录 display、code+name）进 Kernel（新增 `localized_string` 字段类型 + `lookup` 的 `display_i18n` / `code_field` 参数）；结构标签 i18n（entity/field/enum `label`）进 Presentation / Target 层消息目录，不进 BIR。与 `enum` / `lookup` / `reference` 的协调矩阵见该 RFC §6。
 
 ---
 

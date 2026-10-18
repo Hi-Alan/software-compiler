@@ -5,7 +5,7 @@
 | **Status** | `accepted`（owner 批准 2026-10-04）· 批次 1+2 已实施 |
 | **Created** | 2026-10-04 |
 | **Closes** | 非 appendix-b 单号（Endpoint 身份键定义空白；见 §9 说明） |
-| **Spec impact** | [03-pattern-composition.md](../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；[appendix-b-open-decisions.md](../spec/appendix-b-open-decisions.md) §1 跨切表 **X10**（已登记） |
+| **Spec impact** | [03-pattern-composition.md](../../spec/03-pattern-composition.md) §2 / §3.2 / §4.1 / §4.2 / §5.2；[appendix-b-open-decisions.md](../../spec/appendix-b-open-decisions.md) §1 跨切表 **X10**（已登记） |
 | **Conformance** | Level 1 + Level 2；新增 `level2.endpoint_identity_key`（`conformance/level-2/crud-search/`） |
 | **Reference** | [S3-0-search-crud-merge-analysis.md](../planning/integrate-sc-mini/reports/S3-0-search-crud-merge-analysis.md)；[S2a.md](../planning/integrate-sc-mini/reports/S2a.md) §PAT-CONFLICT-001；[实施报告](RFC-0016-batch12-implementation.md) |
 | **Implemented** | 批次 1 = `537dccc`（规范）；批次 2 = `9604c6f`（实现 + 测试 + 新 golden） |
@@ -234,14 +234,14 @@ p₁ = p₂ ∧ s₁ = s₂ ∧ t₁ = t₂ → 同一端点，形状一致 → 
 - 变的只是 §3.2 表格中「哪几个字段参与分组」这一条规则；
 - `resource` / `path` / `style` / `parameter` 四个字段早已存在。
 
-按 [spec/08 §6](../spec/08-versioning-and-evolution.md) 「Kernel 概念数增速是体系健康度
+按 [spec/08 §6](../../spec/08-versioning-and-evolution.md) 「Kernel 概念数增速是体系健康度
 信号」，本RFC **不增加 Kernel 概念数**，无需「为什么不能是 Pattern」的论证。
 
 ---
 
 ## 5. Normative Text
 
-> 以下文本提议写入 [spec/03-pattern-composition.md](../spec/03-pattern-composition.md)。
+> 以下文本提议写入 [spec/03-pattern-composition.md](../../spec/03-pattern-composition.md)。
 > **本 RFC 状态为 `draft`，尚未经人审批准；实施任务 MUST 在 `accepted` 之后另派。**
 > 批准前 `spec/` 正文保持原样。
 

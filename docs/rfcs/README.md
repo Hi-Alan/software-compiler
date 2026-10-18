@@ -37,11 +37,45 @@ draft → review → accepted → implemented → superseded
 | [RFC-0023](RFC-0023-bir-temporal-types.md) | BIR Temporal Types (`date` / `datetime`) | G14（部分）；提升 RFC-0015 §9 的 date/datetime 一半 | accepted |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
 
-> **消歧（编号争用）**：`spec/03-rfc/0023-pipeline-arch-review.md` **不在本索引内**，与本索引的
-> [RFC-0023](RFC-0023-bir-temporal-types.md) **无关**——它是 `8287ce2` 引入的**未归属（unattributed）历史草稿**，
-> 内容为 sc-mini `c7ca4aa..HEAD` 29 次提交的管线架构审查，`docs/planning/integrate-sc-mini/reports/workspace-closure-2026-10-08.md:63`
-> 已记为「**无关草稿**」。**本索引只登记 `docs/rfcs/` 下的 RFC**；`spec/03-rfc/` 不在登记范围内，
-> 该目录内的编号与本索引无对应关系。
+## 规范落点台账
+
+权威顺序见 [spec/README.md §1.1](../../spec/README.md)：Level Profile → `spec/` 正文 → 被 Profile 纳入的 accepted RFC。**同一条 MUST 最终以 `spec/` 为唯一现行法律**；RFC 在 `implemented` 后应改为指向 spec，不再并列完整 Normative Text（见 [spec/08 §4.2](../../spec/08-versioning-and-evolution.md)）。
+
+| 落点标记 | 含义 |
+|----------|------|
+| **双源，待收口** | `spec/` 已吸收摘要或正文，RFC §6 仍保留完整 MUST；尚未标 `implemented` |
+| **accepted 未吸收** | RFC `accepted`，规范正文尚未写入（阶段 B 未派） |
+| **Profile 外** | RFC `accepted`，但当前 Level Profile 未纳入，不得增加现行符合性要求 |
+| **RFC 决策** | `draft` 或 informative；`spec/` 仅登记 / 摘要 |
+| **非 spec 正文** | 主要落点在 registry、实现或 theory |
+
+| RFC | Status | 规范落点 | 主要 spec / 其它落点 |
+|-----|--------|----------|----------------------|
+| 0001 | accepted | **双源，待收口** | [03-patterns §3.2.1](../../spec/03-patterns.md) + RFC §6 |
+| 0002 | accepted | **双源，待收口** | [03-patterns §3.2.2](../../spec/03-patterns.md)（Profile 外）+ RFC §6 |
+| 0003 | draft | RFC 决策 | appendix-b G15；[ledger pattern](../../docs/patterns/ledger.md) |
+| 0004 | draft | RFC 决策 | [07-conformance §3](../../spec/07-conformance.md) 边界引用 |
+| 0005 | accepted | **双源，待收口** | [02-kernel §2.5.1](../../spec/02-kernel.md) + RFC §6 |
+| 0006 | draft | RFC 决策 | [03-patterns inventory](../../spec/03-patterns.md) |
+| 0007 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b X8；§11 阶段 B 未派 |
+| 0008 | draft | RFC 决策 | [02-kernel §2.2](../../spec/02-kernel.md) 提案引用；§7 Unspecified |
+| 0009 | accepted | **Profile 外** | [03-patterns](../../spec/03-patterns.md)（未纳入 0.3.0-rc.1 Profile） |
+| 0010 | draft / scope-bounded | RFC 决策 | [02-kernel §4](../../spec/02-kernel.md)、theory/PRESENTATION |
+| 0011–0014 | draft | RFC 决策 | [03-patterns](../../spec/03-patterns.md) 摘要或 pattern 文档 |
+| 0015 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、[level-2-profile §8](../../spec/level-2-profile.md)；quantity 由 0017 修订 |
+| 0016 | accepted | **双源，待收口** | [03-pattern-composition §3.2](../../spec/03-pattern-composition.md) + RFC §5 |
+| 0017 | accepted | **双源，待收口** | [02-kernel §2.4.1–2.4.2](../../spec/02-kernel.md)、level-2-profile |
+| 0018 | accepted | **非 spec 正文** | [patterns/registry/reporting.yaml](../../patterns/registry/reporting.yaml)、实现 |
+| 0019 | accepted | **accepted 未吸收** | [05-actions](../../spec/05-actions-and-capabilities.md) 仍 Unspecified（service 形） |
+| 0020 | accepted | **accepted 未吸收** | [02-kernel §2.6](../../spec/02-kernel.md)、05-actions 待阶段 B |
+| 0021 | draft | RFC 决策 | capability-matrix；决策材料见伴随文档 |
+| 0022 | accepted | **accepted 未吸收** | kernel §2.6、search/reporting registry 待阶段 B |
+| 0023 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b G14（部分）、level-2-profile |
+
+> **消歧（编号争用）**：原 `spec/03-rfc/0023-pipeline-arch-review.md` 曾误用「RFC-0023」标题，**不在本索引内**，
+> 与本索引的 [RFC-0023](RFC-0023-bir-temporal-types.md) **无关**。该稿已移出规范树，归档为
+> [`sc-mini-pipeline-arch-review-2026-10-05.md`](../planning/integrate-sc-mini/reports/sc-mini-pipeline-arch-review-2026-10-05.md)
+>（`8287ce2` 引入的 unattributed 审查报告）。**本索引只登记 `docs/rfcs/` 下的 RFC**。
 
 规划中的扩展机制 RFC（尚未起草）：Pattern Registry + L1 声明式 Expand DSL — 见 [extension-mechanism.md](../extension-mechanism.md) §12。
 

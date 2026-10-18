@@ -60,7 +60,7 @@ diagnostic code literal WIRE-007 (e.g. internal/projection/requests.go:34) is no
 1. **WIRE-007 号位语义漂移（已登记，未停止）**：code-mapping §4.11 的 sc-mini WIRE-007 是 CrossCheck 侧键集闭合检查；S3c L3 起步把同号用作 derive 侧输入契约诊断。两者同属请求限定键面、不冲突但不同一。已在映射表行内注明承接关系。若 owner 认为应换新号（如 WIRE-014），需单独裁决——改名会变动 `requests_test.go` 断言与锁步。
 2. **prespec 拆包无报告归属**：`internal/presentation/spec.go` 的可移植 Spec 类型被移入新包 `internal/prespec`（types.go/form.go），`projection.go` 改 import。五份批次报告与计划文档均未提及。已随批 5 提交并在 message 注明。该重构编译干净（`go vet` 无输出），`presentation/spec_test.go` 未随迁仍在原包。建议后续派发时确认这是 S3c L1 的准备步骤还是独立重构，并补报告。
 3. **AGENTS.md 被整体覆盖（疑似污染，建议人审）**：仓库级 agent 工作指南（243 行）被替换为"oMLX / Mac Studio M4 专属规则"（25 行），原文备份为新增的 `AGENTS-01.md`。无任何报告归属。按收尾指令原样提交（批 7，commit message 带 WARNING），如属意外可单独 revert 该 commit。
-4. **spec/03-rfc/0023-pipeline-arch-review.md 为无关草稿**：审查 sc-mini 历史 29 个提交范围的管线架构 RFC（引用 `c7ca4aa..HEAD`、`d9fc2d6`），与 integrate-sc-mini 计划无关联。按指令单独提交（批 8）并注明。
+4. **sc-mini 管线架构审查报告为无关草稿**（原 `spec/03-rfc/0023-pipeline-arch-review.md`，已归档至 [`sc-mini-pipeline-arch-review-2026-10-05.md`](sc-mini-pipeline-arch-review-2026-10-05.md)）：审查 sc-mini 历史 29 个提交范围（引用 `c7ca4aa..HEAD`、`d9fc2d6`），与 integrate-sc-mini 计划无关联；**不是** BM Spec RFC-0023。
 5. **`internal/tir2/request.go` 初次清点遗漏**：它是 L3 的 tir2 侧 `RequestProjection` 载体（当前无消费者），第一轮批次清单漏收；已在批 9 补交并注明。已提交的批 1–8 树不受影响（该类型无引用者）。
 6. **两份早期分析报告无派发来源**：`reports/RESOURCES-field-probe.md`（507 行）与 `reports/S3-0-search-crud-merge-analysis.md`（458 行）内容完整但不在本计划任何任务的交付清单里；随批 6 归档，建议在下次任务核对时确认其结论是否已被吸收（后者主题对应 S2a 遗留 #2 crud+search 合并问题）。
 7. **`examples/procurement/acceptance/GeneratedProcurementTest.php`**：整数断言变化（`50.00`→`50`、`5000.00`→`5000`）对应 RFC-0017/0.4 整数存储的响应契约；该文件属原 acceptance，不在五份报告的改动清单中，按指令随 docs 批提交。原 LED OTC acceptance 失败（seed tenant 422）仍开放，归 T12a。

@@ -337,7 +337,7 @@ entities:
 | decimal | — | **Specified**（[RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)） | **Specified** |
 | 关系属主强度 | — | **MUST**（§2.5.1 / RFC-0005） | **MUST** |
 | Constraint 构造 | — | **Unspecified** | **Unspecified** |
-| 实体继承 (G13) | — | **Specified**（[RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`，提案） | **Specified** |
+| 实体继承 (G13) | — | **Unspecified in this version**（提案见 [RFC-0008](../docs/rfcs/RFC-0008-entity-inheritance.md) `draft`） | **Unspecified in this version** |
 | 计量单位表 / 币种表（`units` / `currencies`） | — | **Specified**（[RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md)，BIR 0.4 起） | **Specified** |
 | 数值舍入声明位（`numeric.rounding`） | — | **Specified**（[RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) §2.4.2） | **Specified** |
 
