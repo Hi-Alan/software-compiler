@@ -57,9 +57,12 @@ proposed_params:
   pagination:
     type: object
     required: false
-    default: "{ mode: offset, default_page_size: 20, max_page_size: 500 }"
+    default: "{ mode: offset, default_page_size: 20, max_page_size: 100 }"
     description: >-
       默认分页契约（原独立 pagination pattern 于 2026-08-27 移除后并入本参数）。
+      本段是文档性默认值，没有 expansion 执行器；活缺省由 DP 的
+      internal/projection/requests.go DeriveRequests 应用——实体未声明
+      default_page_size / max_page_size 时取 20 / 100，声明了则以声明为准。
       list 端点默认应用 offset 分页（page/per_page + total_count），适合可书签的
       列表视图。mode=cursor 用于大表/实时流：必须提供 stable_sort_column 作为
       最终排序键以防分页循环，cursor token 有效期由 cursor_expiry_seconds 控制

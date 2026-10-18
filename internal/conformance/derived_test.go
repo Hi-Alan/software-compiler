@@ -5,12 +5,22 @@ import (
 	"testing"
 
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
 // The derived-smoke negative and shape tests. The derived scenarios' value
 // depends entirely on where their expectations come from — the wire contract
 // and the TIR — so these tests pin both the assembly and the independence.
+
+// derivedTransport is the target's own wire join, built the way the renderer
+// builds it (a Target whose transport.api_prefix is the only input). Using
+// the real function keeps these tests honest about the one place the prefix
+// is applied.
+func derivedTransport(prefix string) func(string) string {
+	t := &render2.Target{Transport: render2.TransportDesc{APIPrefix: prefix}}
+	return t.TransportURL
+}
 
 func sampleMatrix() *smokeMatrix {
 	return &smokeMatrix{Derived: []smokeDerived{{
@@ -51,7 +61,9 @@ func derivedViewWire() *wirepkg.Contract {
 	c.Views = []wirepkg.ViewShape{{
 		ViewID: "customer.list.default", Kind: "list", Entity: "Customer",
 		Sources: []wirepkg.Source{{
-			Name: "list", Method: "GET", Path: "/api/customers",
+			// The wire contract carries the resource path; the mount prefix
+			// is the target's, applied by transport at request time.
+			Name: "list", Method: "GET", Path: "/customers",
 			Response:   "CustomerListResponse",
 			Pagination: &wirepkg.PaginationShape{Mode: "page"},
 		}},
@@ -60,7 +72,7 @@ func derivedViewWire() *wirepkg.Contract {
 }
 
 func TestDerivedSmokeScenarioShape(t *testing.T) {
-	scenarios, err := deriveSmokeScenarios(sampleMatrix(), derivedViewWire(), derivedBackend())
+	scenarios, err := deriveSmokeScenarios(sampleMatrix(), derivedViewWire(), derivedBackend(), derivedTransport("/api"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,6 +87,14 @@ func TestDerivedSmokeScenarioShape(t *testing.T) {
 	// missing-required POST.
 	if len(s.Steps) != 4 {
 		t.Fatalf("expected 4 steps, got %d", len(s.Steps))
+	}
+	// The wire names the resource path; the request must reach the mounted
+	// path. With transport.api_prefix /api that is /api/customers — the same
+	// path the server hangs its routes from.
+	for i, want := range []string{"/api/customers", "/api/customers", "/api/customers/{id}", "/api/customers"} {
+		if got := s.Steps[i].Request.Path; got != want {
+			t.Fatalf("step %d path = %q, want %q", i, got, want)
+		}
 	}
 	if s.Steps[0].Request.Method != "POST" || s.Steps[0].Expect.Status != 201 {
 		t.Fatalf("step 0 should be the seed write: %+v", s.Steps[0])
@@ -112,7 +132,7 @@ func TestDerivedSmokeScenarioShape(t *testing.T) {
 // only the empty-body missing-required scenario is derived.
 func TestDerivedSmokeWithoutSeedOnlyDerivesWriteNegative(t *testing.T) {
 	matrix := &smokeMatrix{Derived: []smokeDerived{{Entity: "Customer"}}}
-	scenarios, err := deriveSmokeScenarios(matrix, derivedViewWire(), derivedBackend())
+	scenarios, err := deriveSmokeScenarios(matrix, derivedViewWire(), derivedBackend(), derivedTransport("/api"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +151,7 @@ func TestDerivedSmokeWithoutSeedOnlyDerivesWriteNegative(t *testing.T) {
 // cannot answer is an error, never an empty scenario.
 func TestDerivedSmokeRejectsUnknownEntity(t *testing.T) {
 	matrix := &smokeMatrix{Derived: []smokeDerived{{Entity: "NoSuch"}}}
-	if _, err := deriveSmokeScenarios(matrix, derivedViewWire(), derivedBackend()); err == nil {
+	if _, err := deriveSmokeScenarios(matrix, derivedViewWire(), derivedBackend(), derivedTransport("/api")); err == nil {
 		t.Fatal("unknown entity must be rejected")
 	}
 }
@@ -146,12 +166,30 @@ func TestDerivedKeysetAssertionFailsOnWrongEntity(t *testing.T) {
 	other := &wirepkg.Contract{
 		ReadShapes: []wirepkg.ReadShape{{Entity: "Vendor", ListKeys: []string{"id"}}},
 	}
-	scenarios, err := deriveSmokeScenarios(sampleMatrix(), derivedViewWire(), derivedBackend())
+	scenarios, err := deriveSmokeScenarios(sampleMatrix(), derivedViewWire(), derivedBackend(), derivedTransport("/api"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ref := scenarios[0].Steps[1].Expect.Keyset.Equals
 	if _, err := resolveWireKeyset(other, ref); err == nil {
 		t.Fatal("a keyset reference the contract cannot answer must fail the scenario")
+	}
+}
+
+// TestDerivedSmokeFollowsTargetPrefix: the prefix belongs to the target, not
+// to the wire. A target that mounts its API under /v1 must be driven at
+// /v1/customers, and the entity read at /v1/customers/{id} — one prefix, both
+// request kinds. A derived path that stayed at /api while the server mounted
+// /v1 would be a 404 no assertion could explain.
+func TestDerivedSmokeFollowsTargetPrefix(t *testing.T) {
+	scenarios, err := deriveSmokeScenarios(sampleMatrix(), derivedViewWire(), derivedBackend(), derivedTransport("/v1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := scenarios[0]
+	for i, want := range []string{"/v1/customers", "/v1/customers", "/v1/customers/{id}", "/v1/customers"} {
+		if got := s.Steps[i].Request.Path; got != want {
+			t.Fatalf("step %d path = %q, want %q", i, got, want)
+		}
 	}
 }

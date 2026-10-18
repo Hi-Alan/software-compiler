@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 )
 
 // SearchPattern expands search capability surface on a host entity. It requires
@@ -84,7 +85,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		cfg.SavedViewsEnabled = &trueVal
 	}
 
-	path := resourcePath(ctx.Entity.Name)
+	path := naming.ResourcePath(ctx.Entity.Name)
 	entityName := ctx.Entity.Name
 
 	// --- Validate CRUD presence on this host ---
@@ -136,7 +137,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
 		Path:      path,
-		Parameter: routeParam(ctx.Entity.Name),
+		Parameter: naming.ToSnake(ctx.Entity.Name),
 		Actions:   []string{"list"},
 	}
 
@@ -145,7 +146,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
 		Path:      path + "/search",
-		Parameter: routeParam(ctx.Entity.Name),
+		Parameter: naming.ToSnake(ctx.Entity.Name),
 	}
 	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "offset" {
 		searchEndpoint.Actions = []string{"search_list", "list_saved_views", "create_saved_view", "update_saved_view", "delete_saved_view", "run_saved_view"}

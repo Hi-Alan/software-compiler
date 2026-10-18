@@ -208,6 +208,10 @@ service:
 
 paths:
   numeric_input: "app/Services/NumericInput.php"
+  # The transport mount constant (transport.api_prefix). Regenerated every
+  # build; bootstrap/app.php reads it as the routing prefix. Identical to
+  # laravel: the cap variant mounts at the same declared prefix.
+  transport_mount: "app/Support/SccTransport.php"
   migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
   model: "app/Models/{{ .Model.Name }}.php"
   form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"

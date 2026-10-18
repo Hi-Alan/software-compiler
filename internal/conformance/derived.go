@@ -80,7 +80,13 @@ func loadSmokeMatrix(path string) (*smokeMatrix, error) {
 }
 
 // deriveSmokeScenarios builds one scenario file per matrix entity.
-func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backend *tir.Backend) ([]*scenarioFile, error) {
+//
+// transport is the target's wire join (render2.Target.TransportURL): the
+// scenarios below read resource paths out of the wire contract, and a
+// request has to reach the path the server actually mounts. Passing the
+// join in keeps the prefix in one place — the target manifest — instead of
+// hard-coding a second copy here.
+func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backend *tir.Backend, transport func(string) string) ([]*scenarioFile, error) {
 	shapes := map[string]*wirepkg.ReadShape{}
 	for i := range contract.ReadShapes {
 		shapes[contract.ReadShapes[i].Entity] = &contract.ReadShapes[i]
@@ -91,7 +97,7 @@ func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backe
 		if !ok {
 			return nil, fmt.Errorf("smoke matrix: entity %q has no wire read shape", d.Entity)
 		}
-		listPath, err := listSourcePath(contract, d.Entity)
+		resourcePath, err := listSourcePath(contract, d.Entity)
 		if err != nil {
 			return nil, fmt.Errorf("smoke matrix: entity %q: %w", d.Entity, err)
 		}
@@ -99,7 +105,7 @@ func deriveSmokeScenarios(matrix *smokeMatrix, contract *wirepkg.Contract, backe
 		if err != nil {
 			return nil, fmt.Errorf("smoke matrix: entity %q: %w", d.Entity, err)
 		}
-		scenario := deriveScenario(d, shape, listPath, required)
+		scenario := deriveScenario(d, shape, resourcePath, required, transport)
 		scenarios = append(scenarios, scenario)
 	}
 	return scenarios, nil
@@ -152,13 +158,19 @@ func requiredCreateFields(backend *tir.Backend, entity string) ([]string, error)
 	return nil, fmt.Errorf("no create endpoint to derive the missing-required scenario from")
 }
 
-// deriveScenario assembles the per-entity scenario.
-func deriveScenario(d smokeDerived, shape *wirepkg.ReadShape, listPath string, required []string) *scenarioFile {
+// deriveScenario assembles the per-entity scenario. resourcePath is the wire
+// contract's spelling of the collection (the resource path, no mount
+// prefix); transport turns it into the path a request must reach.
+func deriveScenario(d smokeDerived, shape *wirepkg.ReadShape, resourcePath string, required []string, transport func(string) string) *scenarioFile {
 	name := "derived." + strings.ToLower(d.Entity)
 	scenario := &scenarioFile{
 		Name:  name,
 		Steps: []scenarioStep{},
 	}
+	// Every derived request targets the mounted path, never the raw wire
+	// resource path: the wire says /customers, the server answers under the
+	// declared transport prefix.
+	listPath := transport(resourcePath)
 	rowPath := d.ListKeysetPath
 	if rowPath == "" {
 		rowPath = "data.0"
@@ -197,7 +209,7 @@ func deriveScenario(d smokeDerived, shape *wirepkg.ReadShape, listPath string, r
 		step := scenarioStep{
 			Request: scenarioRequest{
 				Method: "GET",
-				Path:   listPath + "/{id}",
+				Path:   transport(resourcePath + "/{id}"),
 				AsRole: d.AsRole,
 			},
 			Expect: scenarioExpect{

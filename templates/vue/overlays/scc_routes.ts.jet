@@ -1,20 +1,11 @@
 import type { RouteRecordRaw } from 'vue-router'
-{{- range .Routes }}
-import {{ .Entity }}List from '@/views/{{ .Entity }}List.vue'
-{{- if .HasCreate || .HasEdit }}
-import {{ .Entity }}Form from '@/views/{{ .Entity }}Form.vue'
-{{- end }}
+{{- range .Imports }}
+import {{ . }} from '@/views/{{ . }}.vue'
 {{- end }}
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '{{ .LandingPath }}' },
 {{- range .Routes }}
-  { path: '{{ .Path }}', component: {{ .Entity }}List },
-{{- if .HasCreate }}
-  { path: '{{ .Path }}/create', component: {{ .Entity }}Form },
-{{- end }}
-{{- if .HasEdit }}
-  { path: '{{ .Path }}/:id/edit', component: {{ .Entity }}Form },
-{{- end }}
+  { path: '{{ .Path }}', component: {{ .Component }} },
 {{- end }}
 ]

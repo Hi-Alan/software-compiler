@@ -257,7 +257,9 @@ func runEntryScenarios(entry targetEntry, result *compile.Result, targets map[st
 		return err
 	}
 	if matrix != nil {
-		derived, err := deriveSmokeScenarios(matrix, contract, result.BackendV2)
+		// The derived requests mount where the target says: its own
+		// transport join, not a second spelling of the prefix.
+		derived, err := deriveSmokeScenarios(matrix, contract, result.BackendV2, backend.TransportURL)
 		if err != nil {
 			return err
 		}

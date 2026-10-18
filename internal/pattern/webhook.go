@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 )
 
 // WebhookPattern provides webhook-dispatch capabilities on any entity.
@@ -145,7 +146,7 @@ func (WebhookPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 
 	var endpoints []capir.WebhookCap
 	endpoints = append(endpoints, capir.WebhookCap{
-		Path:           "/" + toSnake(ctx.Entity.Name) + "/webhooks",
+		Path:           "/" + naming.ToSnake(ctx.Entity.Name) + "/webhooks",
 		DeliveryMethod: "POST",
 		EventVersion:   cfg.EventVersion,
 		HMACAlgorithm:  cfg.HMACAlgorithm,

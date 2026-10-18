@@ -233,7 +233,9 @@ onMounted(() => {
       <t-button theme="default" @click="onSearch">{{ "{{" }} t('common.search') {{ "}}" }}</t-button>
       <t-button theme="default" @click="onReset">{{ "{{" }} t('common.reset') {{ "}}" }}</t-button>
 {{- end }}
-      <t-button theme="primary" @click="router.push('{{ .Path }}/create')">{{ "{{" }} t('common.create') {{ "}}" }}</t-button>
+{{- if .CreatePath }}
+      <t-button theme="primary" @click="router.push('{{ .CreatePath }}')">{{ "{{" }} t('common.create') {{ "}}" }}</t-button>
+{{- end }}
     </div>
 {{- if .Stats }}
     <div class="stat-bar">
@@ -285,7 +287,9 @@ onMounted(() => {
     <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
       <template #ops="{ row }">
         <t-space>
-          <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+{{- if .EditPath }}
+          <t-link theme="primary" @click="router.push(`{{ replace(.EditPath, ":id", "${row.id}", -1) }}`)">编辑</t-link>
+{{- end }}
           <t-link theme="danger" @click="onDelete(row)">删除</t-link>
         </t-space>
       </template>

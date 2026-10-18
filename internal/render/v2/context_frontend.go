@@ -2,6 +2,8 @@ package v2
 
 import (
 	"fmt"
+	"path"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -30,8 +32,17 @@ type FrontendAppContext struct {
 	// Menus are the navigation entries, icon-resolved against the target's
 	// icon vocabulary.
 	Menus []MenuView
-	// Routes are the resource routes, one per list page, in IR page order.
+	// Routes are the application's routes, ONE PER PAGE of the frontend IR in
+	// IR page order. The path is the page's own declared path — no route is
+	// assembled by appending a suffix to a sibling page's path — so a page
+	// declared at any path (a wizard step, a read-only detail, a second form)
+	// reaches the router without a template knowing its shape.
 	Routes []FrontRouteView
+	// Imports are the component identifiers the route table imports, one per
+	// distinct component, in first-use order. Two pages served by one
+	// component contribute one entry — a router that imported it twice would
+	// declare the identifier twice (a TypeScript error).
+	Imports []string
 	// LandingPath is where '/' redirects: the first list page's path.
 	LandingPath string
 	// I18N is the i18n structure (S6b-B). Nil when no `locales:` is
@@ -46,20 +57,55 @@ type MenuView struct {
 	Icon  string
 }
 
-// FrontRouteView is one resource route set (list + whichever form pages the
-// entity actually has) for the routes overlay.
+// FrontRouteView is one route: one page of the IR, at its own path, mounting
+// the component the target's `paths` table names for a page of that kind.
 //
-// HasCreate / HasEdit are read off the entity's own pages in fe.Pages — the
-// same carrier the pages are rendered from — so the overlay never emits a
-// route (or a component import) for a page the IR does not lower. They are
-// never re-derived from the action subset or the BIR: the page set is the
-// single statement of which pages exist (RFC-0020 §5 — the crud page surface
-// converges with the verb subset).
+// The pairing is per PAGE, not per entity. Before this, the router carried one
+// entry per LIST page and a template expanded the create and edit routes out of
+// it by string concatenation, so the two facts the entry recorded (which form
+// pages exist) were booleans: a third form page was inexpressible and silently
+// got no route. Now the entry IS the page, which is why an additional page
+// needs no template change.
+//
+// Kind is carried for the landing-path choice (a redirect must land on a list)
+// and for the caller's own reasoning; Component is what the import and the
+// route read.
 type FrontRouteView struct {
-	Entity    string
 	Path      string
-	HasCreate bool
-	HasEdit   bool
+	Component string
+	Kind      string
+	Entity    string
+}
+
+// frontendPageComponent spells the component identifier the target's `paths`
+// table names for a page of this kind.
+//
+// The slot name is the page kind — the same convention the page overlays use
+// (overlays/registry.yaml's page_kind) — and the identifier is that path's base
+// name without its extension. Reading it here rather than spelling
+// `<Entity>List` / `<Entity>Form` in this package keeps the import and the
+// emitted file one fact: a target that renames its page files renames both
+// sides, and a page kind with no declared slot fails the build instead of
+// producing an import for a file nothing writes.
+func frontendPageComponent(t *Target, kind, entity string) (string, error) {
+	// The closed set of page kinds, checked here because this is where a kind
+	// is turned into a slot: a kind with no slot has no component, and the
+	// page would be emitted against a file the router names from nothing.
+	switch kind {
+	case "list", "form":
+	default:
+		return "", fmt.Errorf("kind %q is outside the known page kinds (list|form)", kind)
+	}
+	rel, err := t.Slot(kind, struct{ Entity string }{Entity: entity})
+	if err != nil {
+		return "", err
+	}
+	base := path.Base(rel)
+	component := strings.TrimSuffix(base, path.Ext(base))
+	if component == "" {
+		return "", fmt.Errorf("target %s declares the %s page path %q, which names no component", t.Name, kind, rel)
+	}
+	return component, nil
 }
 
 // FrontendAPIContext is the context for api-scoped overlays: one API client
@@ -188,6 +234,26 @@ type FrontendPageContext struct {
 	LabelKey string
 	Path     string
 	API      string
+	// CreatePath is the destination of the list page's "new" entry, empty when
+	// the page has none. It is set only when BOTH facts hold — the action
+	// contract serves create (RowCreate) and the IR lowers a create form page
+	// — because either one alone would mount a button that cannot work: no
+	// page means nothing to navigate to, no verb means a form whose submit
+	// route does not exist. The destination is the create page's own path:
+	// appending "/create" to this page's path would re-state a naming
+	// convention the page set already decided, and be wrong the moment the
+	// create page sits elsewhere.
+	CreatePath string
+	// EditPath is the destination of the list page's "edit" entry, empty when
+	// the page has none. It folds BOTH facts into one value for the same
+	// reason CreatePath does — the action contract serves update (RowUpdate)
+	// and the IR lowers exactly one edit form page — because a link gated on
+	// only one of them would navigate nowhere or mount a control the API
+	// cannot serve. The destination is that page's own path, with its ":id"
+	// parameter waiting for the row's id: appending "/edit" to this page's
+	// path would re-state a naming convention the page set already decided,
+	// and point at nothing the moment the edit page sits elsewhere.
+	EditPath string
 	// I18N reports that the application declares locales, so the templates
 	// route their text through t(key) instead of embedding the source text.
 	I18N bool
@@ -566,34 +632,56 @@ func buildFrontendAppContext(r *Renderer, fe *tir.Frontend) (*FrontendAppContext
 		}
 		ctx.Menus = append(ctx.Menus, MenuView{Title: m.Title, Path: m.Path, Icon: icon})
 	}
-	for _, p := range fe.Pages {
-		if p.Kind != "list" {
-			continue
+	// routeOwner maps a path to the page that claimed it, so a duplicate is
+	// named rather than silently overwritten; imported dedupes the component
+	// list without depending on a map's iteration order.
+	routeOwner := map[string]string{}
+	imported := map[string]bool{}
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		if err != nil {
+			return nil, fmt.Errorf("page %s: %w", p.Path, err)
 		}
-		// Whether this entity has a create form page and/or an edit form
-		// page is read from the entity's own form pages in the same IR, so
-		// the routes overlay emits exactly the routes the pages lowered. A
-		// crud entity whose `actions:` subset drops update has no edit page,
-		// and one that drops create has no create page; emitting the route
-		// anyway would point at a page that does not exist.
-		rv := FrontRouteView{Entity: p.Entity, Path: p.Path}
-		for _, q := range fe.Pages {
-			if q.Kind != "form" || q.Entity != p.Entity {
-				continue
-			}
-			switch q.Mode {
-			case "create":
-				rv.HasCreate = true
-			case "edit":
-				rv.HasEdit = true
-			}
+		// One route per path is what a router can hold. Two pages declaring the
+		// same path would leave the router's behaviour to whichever entry the
+		// array happens to reach last, so it is refused here rather than
+		// emitted: the emitted file would be a working router with a page
+		// nobody can navigate to.
+		if owner, taken := routeOwner[p.Path]; taken {
+			return nil, fmt.Errorf(
+				"pages %s and %s both declare the route path %q; one path is one route, and emitting both would leave the second silently unreachable",
+				owner, pageLabel(p), p.Path)
 		}
-		ctx.Routes = append(ctx.Routes, rv)
+		routeOwner[p.Path] = pageLabel(p)
+		ctx.Routes = append(ctx.Routes, FrontRouteView{
+			Path:      p.Path,
+			Component: component,
+			Kind:      p.Kind,
+			Entity:    p.Entity,
+		})
+		if !imported[component] {
+			imported[component] = true
+			ctx.Imports = append(ctx.Imports, component)
+		}
 	}
-	if len(ctx.Routes) > 0 {
-		ctx.LandingPath = ctx.Routes[0].Path
+	// The landing page is the first LIST page, not the first route: the routes
+	// array now interleaves pages of every kind, and booting an application on
+	// a form would be a route table that is right and a first impression that
+	// is wrong.
+	for _, rt := range ctx.Routes {
+		if rt.Kind == "list" {
+			ctx.LandingPath = rt.Path
+			break
+		}
 	}
 	return ctx, nil
+}
+
+// pageLabel names a page in diagnostics: its entity and kind are what a reader
+// has to go on, since a page has no identity field of its own.
+func pageLabel(p *tir.Page) string {
+	return fmt.Sprintf("%s %s page", p.Entity, p.Kind)
 }
 
 // buildFrontendAPIContexts builds one context per API client entry.
@@ -668,8 +756,21 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 	return out, nil
 }
 
-// buildFrontendPageContexts builds one list context per list page and one
-// form context per form-page entity, in IR order.
+// buildFrontendPageContexts builds one context per rendered page, in IR order.
+//
+// The unit is the COMPONENT the page resolves to, not the entity and not the
+// page. A page's component is the target's `paths` slot for its kind, so two
+// pages of one entity resolve to the same file; that is legal exactly when the
+// two pages render the same thing, which the seed pass below checks rather than
+// assumes. Two pages that differ in more than their route (or their create/edit
+// intent, which the mode-agnostic form component reads off the route at
+// runtime) cannot share a file: the second would be emitted over the first and
+// the build would still return 0, which is the failure this check exists to
+// turn into a build error.
+//
+// A per-page component FILE would need the target's `paths.form` to name the
+// page rather than the entity; that is the target's declaration, not this
+// package's, so the check is the honest half this batch can own.
 func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) ([]*FrontendPageContext, error) {
 	// The composite-fact join index: entity name -> field name -> field.
 	entityFields := map[string]map[string]*tir.Field{}
@@ -682,63 +783,118 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 		entityFields[ent.Name] = fields
 	}
 
-	var out []*FrontendPageContext
-	formSeen := map[string]bool{}
-	// One form component per entity. The v2 form template is mode-agnostic —
-	// it derives create-vs-edit from the route id at runtime — so a single
-	// component serves both routes; it is seeded from one form page per
-	// entity: the create page when the entity has one, else its first form
-	// page in IR order. Every crud entity that exposes `create` lowers a
-	// create page, so the common case is unchanged byte for byte; an entity
-	// whose `actions:` subset drops create lowers only an edit page, and
-	// seeding from that page is what keeps the component set converged with
-	// the page set — otherwise the routes overlay emits a Form import with no
-	// component file behind it (R24-A).
-	formSource := map[string]*tir.Page{}
+	// componentSeed is the page whose content the shared component carries.
+	// The create page seeds it when the entity has one — that keeps every
+	// artifact emitted before this batch byte-identical (R24-A) — otherwise the
+	// first page in IR order does. Whichever seeds it, the other pages must
+	// render the same content: sharing a file is a claim about equality, and a
+	// claim this pass verifies instead of assuming.
+	componentSeed := map[string]*tir.Page{}
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
-		if p.Kind != "form" {
+		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		if err != nil {
+			return nil, fmt.Errorf("page %s: %w", p.Path, err)
+		}
+		seed, ok := componentSeed[component]
+		if !ok {
+			componentSeed[component] = p
 			continue
 		}
-		prev, ok := formSource[p.Entity]
-		if !ok || (prev.Mode != "create" && p.Mode == "create") {
-			formSource[p.Entity] = p
+		if !samePageRendering(*seed, *p) {
+			return nil, fmt.Errorf(
+				"pages %s and %s are both served by component %q, but they render different content; one would be emitted over the other, so give the second page its own component path or share the field set",
+				seed.Path, p.Path, component)
+		}
+		if seed.Mode != "create" && p.Mode == "create" {
+			componentSeed[component] = p
 		}
 	}
-	actions := wireActionsByEntity(r.Wire)
+
+	// createPath is the entity's create form page, which the list page's "new"
+	// entry navigates to. It is read from the same page set the routes read, so
+	// the button and the route cannot disagree about where creating a record
+	// happens.
+	createPath := map[string]string{}
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
+		if p.Kind != "form" || p.Mode != "create" {
+			continue
+		}
+		if _, ok := createPath[p.Entity]; !ok {
+			createPath[p.Entity] = p.Path
+		}
+	}
+
+	// editPath is the entity's edit form page, which the list page's "edit"
+	// entry navigates to. Unlike create, a second edit page is not silently
+	// ignorable: the list carries ONE edit entry, so an entity with two edit
+	// pages forces a choice, and any choice drops the other page from the only
+	// entry that reaches it. Refused here, naming every path of the entity, in
+	// page order (fe.Pages is the IR's order, so the message is stable).
+	editPath := map[string]string{}
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		if p.Kind != "form" || p.Mode != "edit" {
+			continue
+		}
+		if _, ok := editPath[p.Entity]; ok {
+			var paths []string
+			for j := range fe.Pages {
+				q := &fe.Pages[j]
+				if q.Kind == "form" && q.Mode == "edit" && q.Entity == p.Entity {
+					paths = append(paths, q.Path)
+				}
+			}
+			return nil, fmt.Errorf(
+				"entity %s has %d mode=edit pages (%s); a list page carries one edit entry, so taking the first would silently drop the others — keep exactly one mode=edit page per entity",
+				p.Entity, len(paths), strings.Join(paths, ", "))
+		}
+		editPath[p.Entity] = p.Path
+	}
+
+	actions := wireActionsByEntity(r.Wire)
+	var out []*FrontendPageContext
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		if err != nil {
+			return nil, fmt.Errorf("page %s: %w", p.Path, err)
+		}
+		if componentSeed[component] != p {
+			continue
+		}
 		switch p.Kind {
 		case "list":
-			ctx, err := buildListPageContext(r, p, actions)
+			ctx, err := buildListPageContext(r, p, actions, be, createPath[p.Entity], editPath[p.Entity])
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
 			out = append(out, ctx)
 		case "form":
-			// Only the entity's chosen form page seeds its component; the
-			// other form page's field set is identical and its route is
-			// registered by the routes overlay.
-			if formSource[p.Entity] != p {
-				continue
-			}
-			if formSeen[p.Entity] {
-				continue
-			}
-			formSeen[p.Entity] = true
 			ctx, err := buildFormPageContext(r, p, entityFields[p.Entity], actions)
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
 			out = append(out, ctx)
-		default:
-			return nil, fmt.Errorf("page %s: kind %q is outside the known page kinds (list|form)", p.Path, p.Kind)
 		}
 	}
 	return out, nil
 }
 
-func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.ActionShape) (*FrontendPageContext, error) {
+// samePageRendering reports whether two pages render the same component
+// content: everything but the route they are mounted at and the create/edit
+// intent. Both exceptions are facts the rendered page reads at runtime — the
+// form component derives create-vs-edit from the route id
+// (`const isEdit = computed(() => !!id.value)`) — so two pages that differ only
+// in Path and Mode are one component, and any other difference is not.
+func samePageRendering(a, b tir.Page) bool {
+	a.Path, b.Path = "", ""
+	a.Mode, b.Mode = "", ""
+	return reflect.DeepEqual(a, b)
+}
+
+func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.ActionShape, be *tir.Backend, createPath, editPath string) (*FrontendPageContext, error) {
 	var err error
 	ctx := &FrontendPageContext{
 		Kind:     "list",
@@ -816,6 +972,20 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 		}
 	}
 	ctx.HasSearch = p.Search != ""
+	// The "new" entry: the contract must serve create and a create page must
+	// exist to navigate to (see FrontendPageContext.CreatePath). Emitted only
+	// when both hold, which is why the template needs no gate of its own.
+	if ctx.RowCreate && createPath != "" {
+		ctx.CreatePath = createPath
+	}
+	// The "edit" entry folds the same two facts (see
+	// FrontendPageContext.EditPath): the contract must serve update and an
+	// edit page must exist to navigate to. The templates gate on this one
+	// field rather than on RowUpdate, so a contract that serves update but
+	// lowers no edit page cannot mount a link to a route no page claims.
+	if ctx.RowUpdate && editPath != "" {
+		ctx.EditPath = editPath
+	}
 	// Type coverage: every column's declared type must be in the target's
 	// language vocabulary (the frontend's coverage contract, mirroring the
 	// backend's column check). A composed column's declared type is "compose"
@@ -831,24 +1001,27 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 		}
 		ctx.Columns = append(ctx.Columns, view)
 	}
-	// The list request's envelope is the target's declared pagination
-	// vocabulary (the frontend IR carries no caps of its own; the declared
-	// caps live on the endpoint, whose defaults agree because both targets
-	// declare them). A list page without declared keys is a build failure —
-	// the request would silently fall back to framework defaults nobody
-	// chose.
-	if r.Target.Pagination.SizeKey == "" {
-		return nil, fmt.Errorf("target %s declares no pagination.size_key, but the list page renders", r.Target.Name)
+	// The list request's envelope: the transport keys (size_key / page_key)
+	// are the target's declared vocabulary; the caps are the endpoint's DP L3
+	// projection — a declared CapIR cap wins, an undeclared one falls back to
+	// the crud baseline 20/100. Resolving through buildPager, the same
+	// resolver the backend context uses, is what keeps the two halves of one
+	// request from disagreeing about the page size.
+	var ep *tir.Endpoint
+	if be != nil {
+		ep = endpointFor(be, p.Entity)
 	}
-	if r.Target.Pagination.DefaultSize == 0 || r.Target.Pagination.MaxSize == 0 {
-		return nil, fmt.Errorf("target %s declares incomplete pagination caps, but the list page renders", r.Target.Name)
+	if ep == nil || ep.Pagination == nil {
+		// No projected list endpoint (a frontend-only fixture renders pages
+		// against an empty backend half): the target's declared caps are the
+		// only source there is.
+		ep = &tir.Endpoint{Pagination: &tir.Pagination{Mode: "page"}}
 	}
-	ctx.Pager = &PagerView{
-		SizeKey:     r.Target.Pagination.SizeKey,
-		DefaultSize: r.Target.Pagination.DefaultSize,
-		MaxSize:     r.Target.Pagination.MaxSize,
-		PageKey:     r.Target.Pagination.PageKey,
+	pager, _, err := buildPager(r.Target, ep)
+	if err != nil {
+		return nil, err
 	}
+	ctx.Pager = pager
 	// The declared page geometry (S6a batch 2) is read from the IR, not from
 	// the wire: a layout ARRANGES the page's regions and does not declare them,
 	// so its source is the PS declaration the Expand validated. Building the view

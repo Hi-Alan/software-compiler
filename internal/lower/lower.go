@@ -382,13 +382,21 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 			l.pend["pattern:"+p] = true
 		}
 	}
-	if ec.DeleteSemantics == "soft_delete" && (ec.OptimisticLock || len(ec.SystemFields) != 0) {
-		if ec.OptimisticLock {
-			l.pend["crud-behaviors:optimistic_lock"] = true
-		}
-		if len(ec.SystemFields) != 0 {
-			l.pend["crud-behaviors:system_fields"] = true
-		}
+	// The two crud-behaviors capabilities are gated on their own declarations,
+	// not on the delete policy. OptimisticLock is carried on the entity IR
+	// (OptimisticLock/OptimisticLockField, lowerEntity) and SystemFields stays
+	// a CapIR declaration, but neither has a runtime consumer: no target emits
+	// a compare-and-swap update, and no target attributes created_by/
+	// updated_by (the lowering always emits created_at/updated_at columns and
+	// never the attribution pair). Gating the pending entry on soft_delete made
+	// the gap invisible exactly where it was most likely — a host declaring
+	// optimistic_lock with hard_delete used to compile with no pending entry at
+	// all, so a completion claim could not see the missing behavior.
+	if ec.OptimisticLock {
+		l.pend["crud-behaviors:optimistic_lock"] = true
+	}
+	if len(ec.SystemFields) != 0 {
+		l.pend["crud-behaviors:system_fields"] = true
 	}
 	// Pagination: the per-host caps (Paginated as the total gate, the
 	// per-context page-size overrides) have no consumer, while their

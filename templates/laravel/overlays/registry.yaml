@@ -20,6 +20,10 @@ version: 1
 overlays:
   - {name: numeric_input, template: numeric_input.php.jet, scope: app, slot: numeric_input}
   # --- app scope ---
+  # The transport mount constant. bootstrap/app.php reads it as withRouting's
+  # apiPrefix, so the prefix has one source (target.yaml transport.api_prefix)
+  # instead of the framework's own `api` default as a second truth.
+  - {name: transport_mount,        template: transport_mount.php.jet,           scope: app,    slot: transport_mount}
   - {name: routes,                 template: scc_api.php.jet,                   scope: app,    slot: routes}
   - {name: current_subject,        template: current_subject.php.jet,           scope: app,    slot: current_subject,        optional: true}
   - {name: laravel_current_subject, template: laravel_current_subject.php.jet, scope: app,    slot: laravel_current_subject, optional: true}

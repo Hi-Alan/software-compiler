@@ -150,6 +150,70 @@ func TestCollectPendingPaginationHostCaps(t *testing.T) {
 	}
 }
 
+// TestCollectPendingCrudBehaviorsIndependentOfDeleteSemantics pins that a
+// declared optimistic lock or system-field attribution is registered as
+// pending on its own declaration, not on DeleteSemantics. The two entries
+// used to sit behind `DeleteSemantics == "soft_delete"`, so a hard_delete
+// host declaring optimistic_lock lowered with no pending entry at all — the
+// one host shape where the missing compare-and-swap is most likely was the
+// one shape the gap list stayed silent about. The first two cases fail on
+// that gate; the negative case keeps the entries from firing on a host that
+// declares neither.
+func TestCollectPendingCrudBehaviorsIndependentOfDeleteSemantics(t *testing.T) {
+	cases := []struct {
+		name     string
+		mutate   func(ec *capir.EntityCapabilities)
+		wantLock bool
+		wantSys  bool
+	}{
+		{
+			name: "optimistic lock with hard delete",
+			mutate: func(ec *capir.EntityCapabilities) {
+				ec.DeleteSemantics = "hard_delete"
+				ec.OptimisticLock = true
+				ec.OptimisticLockField = "version"
+			},
+			wantLock: true,
+		},
+		{
+			name: "system fields with hard delete",
+			mutate: func(ec *capir.EntityCapabilities) {
+				ec.DeleteSemantics = "hard_delete"
+				ec.SystemFields = []string{"created_at", "updated_at"}
+			},
+			wantSys: true,
+		},
+		{
+			name: "both with soft delete keep the pre-existing entries",
+			mutate: func(ec *capir.EntityCapabilities) {
+				ec.DeleteSemantics = "soft_delete"
+				ec.OptimisticLock = true
+				ec.SystemFields = []string{"created_at"}
+			},
+			wantLock: true,
+			wantSys:  true,
+		},
+		{
+			name:   "neither declared",
+			mutate: func(ec *capir.EntityCapabilities) { ec.DeleteSemantics = "soft_delete" },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l := &lowering{pend: map[string]bool{}}
+			ec := &capir.EntityCapabilities{Entity: "Item", EmitSchema: true, Patterns: []string{"crud"}}
+			tc.mutate(ec)
+			l.collectPending(ec)
+			if got := l.pend["crud-behaviors:optimistic_lock"]; got != tc.wantLock {
+				t.Errorf("crud-behaviors:optimistic_lock pending = %v, want %v (pend=%v)", got, tc.wantLock, l.pend)
+			}
+			if got := l.pend["crud-behaviors:system_fields"]; got != tc.wantSys {
+				t.Errorf("crud-behaviors:system_fields pending = %v, want %v (pend=%v)", got, tc.wantSys, l.pend)
+			}
+		})
+	}
+}
+
 // TestCollectPendingNoPaginationPendingWhenUndeclared is the negative half:
 // the entry must not fire on a host that declares none of the caps, or every
 // entity would claim a pending it never asked for.

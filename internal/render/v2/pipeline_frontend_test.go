@@ -131,9 +131,9 @@ func fixtureFrontend() *tir.Frontend {
 			// legal edges themselves are the wire's cases, never this
 			// copy (S5b-B B-5) — the PageLifecycle here states only the
 			// state field's name.
-			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields,
+			{Kind: "form", Mode: "create", Entity: "Customer", Label: "客户", Path: "/customers/create", API: "customers", Fields: fields,
 				Lifecycle: &tir.PageLifecycle{Field: fixtureLifecycleField}},
-			{Kind: "form", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields,
+			{Kind: "form", Mode: "edit", Entity: "Customer", Label: "客户", Path: "/customers/:id/edit", API: "customers", Fields: fields,
 				Lifecycle: &tir.PageLifecycle{Field: fixtureLifecycleField}},
 		},
 		Menus: []tir.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
@@ -354,7 +354,13 @@ func TestRenderFrontendRejectsUnhandledWidgetType(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
 	r := loadFrontendFixture(t, dir)
 	fe := fixtureFrontend()
-	fe.Pages[1].Fields = append(fe.Pages[1].Fields, tir.PageField{Name: "score", Label: "评分", Type: "decimal"})
+	// Both form pages, because the fixture's two form pages share ONE component
+	// (CustomerForm.vue) and a component cannot be half re-typed: mutating only
+	// the create page would be refused by the shared-component content check
+	// before the widget vocabulary was ever consulted.
+	for _, i := range []int{1, 2} {
+		fe.Pages[i].Fields = append(fe.Pages[i].Fields, tir.PageField{Name: "score", Label: "评分", Type: "decimal"})
+	}
 	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
 	if err == nil || !strings.Contains(err.Error(), "field score") || !strings.Contains(err.Error(), "widgets.decimal") {
 		t.Fatalf("unhandled widget type must fail the render, got %v", err)

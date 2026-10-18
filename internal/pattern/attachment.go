@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 )
 
 // AttachmentPattern projects file/attachment management capabilities onto a host entity.
@@ -51,7 +52,7 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	}
 
 	e := ctx.Entity.Name
-	path := resourcePath(e)
+	path := naming.ResourcePath(e)
 
 	// --- Validate: host entity has fields (PAT-ATT-001) ---
 	if len(ctx.Entity.Fields) == 0 {

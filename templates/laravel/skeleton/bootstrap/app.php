@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\SccTransport;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -11,6 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // The API mount point is a target fact, not a framework default:
+        // app/Support/SccTransport.php is generated from target.yaml's
+        // transport.api_prefix on every build. Naming `api` here instead
+        // would be a second truth the compiler cannot see.
+        apiPrefix: SccTransport::API_PREFIX,
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(HandleCors::class);

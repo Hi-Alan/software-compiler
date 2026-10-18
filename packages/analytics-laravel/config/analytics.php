@@ -17,8 +17,11 @@ return [
     |   analytics.projection.json physical tables, dialect vocabulary, field authorization
     |   sql/<id>.<dialect>.sql    the statements to execute (with predicate holes)
     |
-    | The host never re-runs the compiler: every value the runtime needs —
-    | including the catalog itself — is read from these files (D-36 #4).
+    | The host never re-runs the compiler for these: every value the runtime
+    | needs — including the catalog itself — is read from them (D-36 #4). The
+    | one request-time compile is the SESSION path (a `spec` in the run body),
+    | and it is performed by a separate released program, not by PHP — see the
+    | `compiler` block below.
     */
     'artifacts_path' => env('ANALYTICS_ARTIFACTS_DIR', base_path('conformance/extensions/analytics.x6/expected')),
 
@@ -38,6 +41,44 @@ return [
     'dialect' => env('ANALYTICS_DIALECT', 'mysql'),
 
     'base_date' => env('ANALYTICS_BASE_DATE', '2026-01-01'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Session compiler (spec → SQL at request time)
+    |--------------------------------------------------------------------------
+    |
+    | D-36 #1 puts a released compiler program between a session spec and the
+    | SQL it becomes. The host sends the spec on the program's stdin and reads
+    | one statement (plus its column list and predicate holes) back; it never
+    | translates a spec itself and never edits the statement it receives.
+    |
+    |   binary            the program (`scc-analytics-session`), built from
+    |                     internal/analytics/cmd/scc-analytics-session. Unset
+    |                     means the session path answers 503, and the
+    |                     precompiled `query` path keeps working.
+    |   app_path          the application directory the program compiles the
+    |                     spec against (business.ir.yaml and its inputs). The
+    |                     compiler needs the app's own world — entity names,
+    |                     field tiers, grants — and re-deriving it in PHP is the
+    |                     second compiler this seam exists to prevent.
+    |   templates_path    templates root holding the target whose storage
+    |                     vocabulary spells the SQL.
+    |   backend           target name (e.g. `laravel`). Required when the
+    |                     templates root declares more than one backend.
+    |   protocol_version  the request/response shape the host speaks
+    |                     (analytics.SessionProtocolVersion in Go). A mismatch is
+    |                     refused rather than interpreted.
+    |   timeout           seconds to wait for an answer; a wedged compiler is a
+    |                     504, not a held request worker.
+    */
+    'compiler' => [
+        'binary' => env('ANALYTICS_COMPILER_BINARY'),
+        'app_path' => env('ANALYTICS_COMPILER_APP'),
+        'templates_path' => env('ANALYTICS_COMPILER_TEMPLATES', 'templates'),
+        'backend' => env('ANALYTICS_COMPILER_BACKEND'),
+        'protocol_version' => env('ANALYTICS_COMPILER_PROTOCOL', '1'),
+        'timeout' => (int) env('ANALYTICS_COMPILER_TIMEOUT', 10),
+    ],
 
     /*
     |--------------------------------------------------------------------------

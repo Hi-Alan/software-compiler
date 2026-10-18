@@ -67,14 +67,18 @@ function onSelectChange(value: (string | number)[]) {
   selectedRowKeys.value = value
 }
 {{- end }}
+{{- if .EditPath }}
 {{- if .RowUpdateDisabled }}
 
 // The edit entry's half of the same gate: the update contract's projectable
-// preconditions read off the row the link addresses.
+// preconditions read off the row the link addresses. Emitted only alongside
+// the link that calls it — without an edit page there is nothing to navigate
+// to, and the handler would push an empty path.
 function onEdit(row: any) {
   if ({{ .RowUpdateDisabled }}) return
-  router.push(`{{ .Path }}/${row.id}/edit`)
+  router.push(`{{ replace(.EditPath, ":id", "${row.id}", -1) }}`)
 }
+{{- end }}
 {{- end }}
 {{- range .CollectionActions }}
 
@@ -312,8 +316,8 @@ async function load{{ .SuffixPascal }}() {
       <t-input v-model="keyword" placeholder="搜索{{ jsStr(.Search) }}" style="width:220px" clearable @enter="load" />
       <t-button theme="default" @click="load">搜索</t-button>
 {{- end }}
-{{- if .RowCreate }}
-      <t-button theme="primary" @click="router.push('{{ .Path }}/create')">新建</t-button>
+{{- if .CreatePath }}
+      <t-button theme="primary" @click="router.push('{{ .CreatePath }}')">新建</t-button>
 {{- end }}
 {{- range .CollectionActions }}
 {{- if .SelectionParam }}
@@ -349,11 +353,11 @@ async function load{{ .SuffixPascal }}() {
 {{- if .RowOps }}
           <template #ops="{ row }">
             <t-space>
-{{- if .RowUpdate }}
+{{- if .EditPath }}
 {{- if .RowUpdateDisabled }}
               <t-link theme="primary" :disabled="{{ .RowUpdateDisabled }}" @click="onEdit(row)">编辑</t-link>
 {{- else }}
-              <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+              <t-link theme="primary" @click="router.push(`{{ replace(.EditPath, ":id", "${row.id}", -1) }}`)">编辑</t-link>
 {{- end }}
 {{- end }}
 {{- if .RowDelete }}
@@ -444,11 +448,11 @@ async function load{{ .SuffixPascal }}() {
 {{- if .RowOps }}
       <template #ops="{ row }">
         <t-space>
-{{- if .RowUpdate }}
+{{- if .EditPath }}
 {{- if .RowUpdateDisabled }}
           <t-link theme="primary" :disabled="{{ .RowUpdateDisabled }}" @click="onEdit(row)">编辑</t-link>
 {{- else }}
-          <t-link theme="primary" @click="router.push(`{{ .Path }}/${row.id}/edit`)">编辑</t-link>
+          <t-link theme="primary" @click="router.push(`{{ replace(.EditPath, ":id", "${row.id}", -1) }}`)">编辑</t-link>
 {{- end }}
 {{- end }}
 {{- if .RowDelete }}

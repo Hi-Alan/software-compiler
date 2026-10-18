@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/naming"
 )
 
 // crudActions is the canonical verb order. It matches the pre-RFC-0020
@@ -96,8 +97,8 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		return false
 	}
 
-	path := resourcePath(e.Name)
-	param := routeParam(e.Name)
+	path := naming.ResourcePath(e.Name)
+	param := naming.ToSnake(e.Name)
 	apiName := path
 	searchField := firstSearchableField(e)
 

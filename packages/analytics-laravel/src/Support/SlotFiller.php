@@ -45,8 +45,28 @@ final class SlotFiller
     public function fill(string $sql, string $queryId, mixed $user, SlotMode $mode): array
     {
         $slotsEntry = $this->artifacts->slotsFor($queryId);
+
+        return $this->fillWithSlots($sql, $queryId, $slotsEntry['slots'] ?? [], $user, $mode);
+    }
+
+    /**
+     * The same fill, for a hole list that did not come from the committed
+     * slots artifact.
+     *
+     * A session-compiled statement has no entry in analytics.slots.json — it
+     * was not in the build — so its holes travel with the compiler's answer
+     * (SessionCompiler). Everything after the hole list is identical to the
+     * precompiled path: one token, one predicate, one fill, and a token left
+     * behind refuses execution. That is deliberate: the two paths differ in
+     * where the SQL and its holes were BORN, never in how they are guarded.
+     *
+     * @param list<array<string, mixed>> $slots
+     * @return array{0: string, 1: array<string, mixed>} the filled SQL and the named bindings the fill introduced
+     */
+    public function fillWithSlots(string $sql, string $queryId, array $slots, mixed $user, SlotMode $mode, array $tables = []): array
+    {
         $slotsByToken = [];
-        foreach ($slotsEntry['slots'] ?? [] as $slot) {
+        foreach ($slots as $slot) {
             $slotsByToken[(string) ($slot['token'] ?? '')] = $slot;
         }
 
@@ -59,7 +79,7 @@ final class SlotFiller
 
         $filled = preg_replace_callback(
             '/:scc_auth_\d+/',
-            function (array $matches) use ($queryId, $slotsByToken, $user, $mode, &$namedBindings, &$next): string {
+            function (array $matches) use ($queryId, $slotsByToken, $user, $mode, $tables, &$namedBindings, &$next): string {
                 $token = $matches[0];
 
                 if ($mode === SlotMode::Noop) {
@@ -71,7 +91,7 @@ final class SlotFiller
                     throw new UnreplacedSlotException($queryId, $token);
                 }
 
-                [$predicate, $bindings] = $this->predicateFor($slot, $user);
+                [$predicate, $bindings] = $this->predicateFor($slot, $user, $tables);
 
                 if ($predicate === '') {
                     throw new UnreplacedSlotException($queryId, $token);
@@ -101,9 +121,12 @@ final class SlotFiller
      * authorizer through a probe query carrying the compiler-given alias.
      *
      * @param array<string, mixed> $slot
+     * @param array<string, string> $tables entity → physical table, for holes the
+     *                                     host's committed projection may not
+     *                                     know (a session query's own scans)
      * @return array{0: string, 1: list<mixed>}
      */
-    private function predicateFor(array $slot, mixed $user): array
+    private function predicateFor(array $slot, mixed $user, array $tables = []): array
     {
         if ($this->authorizer === null) {
             throw new UnreplacedSlotException('*', '(no authorizer configured)');
@@ -116,7 +139,7 @@ final class SlotFiller
             throw new UnreplacedSlotException('*', '(slot without entity or alias)');
         }
 
-        $builder = $this->probeQuery($entity, $alias);
+        $builder = $this->probeQuery($entity, $alias, $tables);
 
         // scopeVisible mutates the builder in place and returns it; with no
         // contributing source its own fallback is whereRaw('0 = 1').
@@ -130,9 +153,9 @@ final class SlotFiller
      * alias, on the analytics connection (so the extracted predicate is
      * quoted by the same grammar that will run the statement).
      */
-    private function probeQuery(string $entity, string $alias): Builder
+    private function probeQuery(string $entity, string $alias, array $tables = []): Builder
     {
-        $model = $this->modelFor($entity);
+        $model = $this->modelFor($entity, $tables);
         $connection = (string) ($this->config['connection'] ?? 'mysql');
 
         $model->setConnection($connection);
@@ -140,7 +163,7 @@ final class SlotFiller
         return $model->newQuery()->from($model->getTable(), $alias);
     }
 
-    private function modelFor(string $entity): Model
+    private function modelFor(string $entity, array $tables = []): Model
     {
         $configured = $this->config['models'][$entity] ?? null;
 
@@ -148,15 +171,21 @@ final class SlotFiller
             return new $configured;
         }
 
-        // No host model declared for this entity: build one from the
-        // projection's physical table. The authorizer sees the same class for
-        // every entity, so grant sources keyed on model class must be
-        // configured with a real model — the fallback is for hosts whose
-        // authorization does not discriminate by class.
-        $table = $this->artifacts->tableFor($entity);
+        // No host model declared for this entity: build one from the physical
+        // table. The authorizer sees the same class for every entity, so grant
+        // sources keyed on model class must be configured with a real model —
+        // the fallback is for hosts whose authorization does not discriminate
+        // by class.
+        //
+        // The caller's own table map wins over the committed projection: a
+        // session query may scan an entity no committed query ever touched, so
+        // the projection legitimately says nothing about it. Both names come
+        // from the compiler, and the map is the compiler's answer for THIS
+        // statement.
+        $table = $tables[$entity] ?? $this->artifacts->tableFor($entity);
 
         if ($table === null) {
-            throw new UnreplacedSlotException('*', "(no projection table for entity {$entity})");
+            throw new UnreplacedSlotException('*', "(no physical table known for entity {$entity})");
         }
 
         $model = new class extends Model
