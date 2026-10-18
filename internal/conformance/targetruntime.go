@@ -200,8 +200,7 @@ func (s *runtimeSession) readyURL() string {
 }
 
 func (s *runtimeSession) expand(text string) string {
-	text = strings.ReplaceAll(text, "{{ .Port }}", s.port)
-	return strings.ReplaceAll(text, "{{ .Repo }}", s.repo)
+	return s.expandWith(text, s.repo)
 }
 
 // expandInContainer is the image-mode variant of expand: inside a container
@@ -209,8 +208,34 @@ func (s *runtimeSession) expand(text string) string {
 // exist there, and a path repository wired with it would fail inside the
 // very container the manifest prepared it for.
 func (s *runtimeSession) expandInContainer(text string) string {
+	return s.expandWith(text, "/repo")
+}
+
+// expandWith renders the placeholders the runner owns. Three exist:
+// {{ .Port }} (the allocated port), {{ .Repo }} (the repository root),
+// and {{ .APIPrefix }} (the target's transport mount).
+//
+// The prefix is read from the target's own transport section rather than
+// spelled into the manifest, because a probe URL that names its prefix
+// literally stops measuring anything the moment the routes move: the probe
+// only requires *some* HTTP status, so a hard-coded path answering 404 from
+// the framework's own router keeps the readiness gate green while the real
+// mount is never touched.
+func (s *runtimeSession) expandWith(text, repo string) string {
 	text = strings.ReplaceAll(text, "{{ .Port }}", s.port)
-	return strings.ReplaceAll(text, "{{ .Repo }}", "/repo")
+	text = strings.ReplaceAll(text, "{{ .Repo }}", repo)
+	return strings.ReplaceAll(text, "{{ .APIPrefix }}", s.apiPrefix())
+}
+
+// apiPrefix is the target's mount prefix in the form a URL path wants it.
+// TransportURL owns that normalisation — the trailing-slash trim and the
+// empty-prefix case live there and are not restated here, so a root-mounted
+// target expands to "...:{{ .Port }}/customers" and never to a double slash.
+func (s *runtimeSession) apiPrefix() string {
+	if s.target == nil {
+		return ""
+	}
+	return s.target.TransportURL("")
 }
 
 // awaitReady polls the ready URL until it answers with any HTTP status. A

@@ -569,7 +569,10 @@ runtime:
         '
       save_output: token_warehouse
   start: php artisan serve --host 0.0.0.0 --port {{ .Port }}
-  ready_url: http://127.0.0.1:{{ .Port }}/api/customers
+  # The probe's path prefix is transport.api_prefix, not a literal /api: a
+  # target that mounts its API at /v1 must be probed at /v1, or the readiness
+  # gate keeps passing on the router's 404 for a path nothing ever mounted.
+  ready_url: http://127.0.0.1:{{ .Port }}{{ .APIPrefix }}/customers
   reset:
     - run: DB_CONNECTION=sqlite DB_DATABASE=database/database.sqlite php artisan migrate:fresh --force
   stop: signal
