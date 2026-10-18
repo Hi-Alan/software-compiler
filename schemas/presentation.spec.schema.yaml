@@ -82,6 +82,36 @@ properties:
             a caller is internal or external is deployment configuration, not
             an             artifact fact, so it is not spelled here. An `api` declaration
             nobody calls is NOT retired — a declared surface keeps its shape.
+        path:
+          type: string
+          pattern: "^/"
+          description: >-
+            The route this declaration's OWN page lives at. A view that states a
+            `path` is an additional page of its entity: it is materialized as a
+            page of its own instead of overlaying the page the pattern emits, so
+            its field set may differ from the entity's create/edit form and it
+            gets its own component file. An entity may declare several, `mode:
+            edit` included: the list page carries ONE "edit" entry and it points
+            at the entity's FIRST edit page (the one the pattern emits), so a
+            second edit page is reached by its own route and adds no row
+            action. `path` and `api` are a pair — both or neither — and this
+            batch admits them on form views only: the route is never composed
+            from another page's path (no "/create", no "/:id/edit" suffixes),
+            because a second spelling of where a page lives is a second truth
+            about it, and it is never inferred from the entity's list path. A
+            declaration without `path` keeps the overlay behaviour byte for
+            byte.
+        api:
+          type: string
+          description: >-
+            The API client entry the additional page consumes — the CapIR
+            APICap name (`tir.API.Name`, e.g. `customers`), not a URL. Required
+            exactly when `path` is, and never inferred from the entity: "which
+            client entry this page talks to" is a declaration, and the compiler
+            guessing it would hide the case where a page was meant to consume a
+            different surface. Whether that entry exists, and whether the
+            endpoints it composes are backed by backend routes, is WIRE-001's
+            cross-check — there is no second existence check here.
         mode:
           type: string
           enum: [create, edit]
@@ -259,11 +289,15 @@ properties:
           # that reasoning which makes this requirement read as a uniqueness
           # constraint — and it is not one:
           #
-          #   - The finder does NOT read mode. `findView`
-          #     (internal/presentation/spec.go:486) takes (entity, kind) and
-          #     returns the FIRST match, so on the page-projection path a second
-          #     form view for one entity is silently unreachable. That is a known
-          #     gap in that consumer, not a reason to reject the declaration.
+          #   - The finder does NOT read mode. It used to be `findView`
+          #     (entity, kind), returning the FIRST match; it is now
+          #     `viewForPage` (internal/presentation/spec.go), which resolves an
+          #     exact `path` match first and then the first path-LESS view of
+          #     that (entity, kind). So a second form view for one entity is
+          #     reachable exactly when it states its own `path`; a second
+          #     overlay form view (no path) is still silently unreachable. That
+          #     remains a known gap in that consumer, not a reason to reject the
+          #     declaration.
           #   - The L2 aggregate does the opposite. `DeriveV2FromPS`
           #     (internal/projection/psdriven.go:116,203) walks EVERY view and
           #     unions their grants, so a same-entity pair both contribute. That
@@ -284,6 +318,20 @@ properties:
             - required: [fields]
             - required: [groups]
             - required: [blocks]
+      # `path`/`api` are a pair and are form-only. A view that states one of
+      # them without the other is refused rather than completed by inference:
+      # a page with a route but no client entry consumes nothing, and a client
+      # entry with no route is an overlay, which is a different statement. Form
+      # only because an additional page needs a file-naming rule the target can
+      # state per page, and only the form slot has one; a declaration that wants
+      # a second list page has no such rule to lean on yet.
+      - if:
+          anyOf:
+            - required: [path]
+            - required: [api]
+        then:
+          required: [path, api]
+          properties: { kind: { const: form } }
       # An api declaration carries the granted field set in `columns` and must
       # not carry form layout: a form's groups/blocks/fields describe how a
       # page arranges fields for a human, and an api declaration has no page

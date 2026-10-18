@@ -1,0 +1,29 @@
+# extra-form-page — the fixture for a PS-declared ADDITIONAL page.
+#
+# One crud entity, so the pattern emits the usual list + create + edit pages.
+# presentation.yaml then declares a THIRD form page of that same entity at a
+# route of its own (`/customers/import`), consuming the existing `customers`
+# API entry, with a field set that differs from both create and edit.
+#
+# What the test asserts (internal/compile/ps_extra_page_test.go):
+#   - the extra route is in the emitted router, next to the three default ones;
+#   - the extra page has a component file of its own, and
+#     `CustomerForm.vue` still carries the create/edit field set (it is not
+#     overwritten by the third page);
+#   - the default pages keep their own paths and component.
+#
+# The entity is deliberately small: three fields, no relations, no reporting,
+# so the artifact diff a reader checks is the page set and nothing else.
+version: "0.2"
+app:
+  name: ps_extra_page
+  title: 额外页面夹具
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: level, type: enum, values: [normal, vip], label: 等级 }
+    patterns: [crud]

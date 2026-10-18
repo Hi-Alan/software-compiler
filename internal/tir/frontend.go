@@ -68,6 +68,24 @@ type Page struct {
 	// arranges nothing — which the validator refuses (PRES-053: the record table
 	// must be placed exactly once). Nil is the additive case.
 	Layout *PageLayout `yaml:"layout,omitempty"`
+	// AdditionalPage marks a page the presentation layer APPENDED as an
+	// author-declared page of its own (a view that states `path`, materialized
+	// by presentation.projectPagesV2). It is a statement about where the page
+	// came from — the author declared another page, rather than the pattern
+	// generating the screen the entity always has — and NOT a statement about
+	// what the page renders or what its file is called.
+	//
+	// It decides one thing: whether the page may be folded into a sibling's
+	// component file when the two happen to render the same content (see
+	// render/v2 pageStems). An author who declares a page asked for a page; two
+	// pages that are equal by accident are still two pages.
+	//
+	// Every page the pattern emits keeps the zero value, which is why the flag
+	// cannot change the artifact of an application that declares none. It is
+	// `yaml:"-"` because it is not a fact of the emitted IR: a page read back
+	// from ir/frontend.ir.yaml is a page set, and which of those pages a
+	// declaration added is a fact of the declaration, not of the artifact.
+	AdditionalPage bool `yaml:"-"`
 }
 
 // PageLayout is the frontend IR carrier for one page's region tree. Its shape

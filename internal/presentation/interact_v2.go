@@ -33,7 +33,7 @@ func ProjectRelations(frontend *tir.Frontend, spec *Spec, relations []Relation) 
 	var diags []diagnostic.Diagnostic
 	for i := range frontend.Pages {
 		page := &frontend.Pages[i]
-		view := findView(spec, page.Entity, page.Kind)
+		view := viewForPage(spec, page.Entity, page.Kind, page.Path)
 		if view == nil {
 			continue
 		}

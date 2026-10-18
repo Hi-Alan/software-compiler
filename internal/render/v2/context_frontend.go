@@ -77,8 +77,23 @@ type FrontRouteView struct {
 	Entity    string
 }
 
+// pageSlotContext is the page-fact surface a target's `paths` slot may read.
+//
+// It is deliberately the same four field NAMES the page-scoped write path
+// carries (FrontendPageContext: Kind, Entity, Path, Stem) because both sides
+// must resolve one path for one page: the identifier the router imports and
+// the file the writer writes are the same fact, and a target that names a page
+// file from the page rather than from the entity would otherwise get an import
+// pointing at a file nothing writes.
+type pageSlotContext struct {
+	Kind   string
+	Entity string
+	Path   string
+	Stem   string
+}
+
 // frontendPageComponent spells the component identifier the target's `paths`
-// table names for a page of this kind.
+// table names for a page.
 //
 // The slot name is the page kind — the same convention the page overlays use
 // (overlays/registry.yaml's page_kind) — and the identifier is that path's base
@@ -87,25 +102,154 @@ type FrontRouteView struct {
 // emitted file one fact: a target that renames its page files renames both
 // sides, and a page kind with no declared slot fails the build instead of
 // producing an import for a file nothing writes.
-func frontendPageComponent(t *Target, kind, entity string) (string, error) {
+//
+// The stem is the page's share of the name when the entity has more than one
+// page of this kind (see pageStems). A target whose slot never reads Stem is
+// unaffected — the field is there to be read, not required.
+func frontendPageComponent(t *Target, p *tir.Page, stem string) (string, error) {
 	// The closed set of page kinds, checked here because this is where a kind
 	// is turned into a slot: a kind with no slot has no component, and the
 	// page would be emitted against a file the router names from nothing.
-	switch kind {
+	switch p.Kind {
 	case "list", "form":
 	default:
-		return "", fmt.Errorf("kind %q is outside the known page kinds (list|form)", kind)
+		return "", fmt.Errorf("kind %q is outside the known page kinds (list|form)", p.Kind)
 	}
-	rel, err := t.Slot(kind, struct{ Entity string }{Entity: entity})
+	rel, err := t.Slot(p.Kind, pageSlotContext{Kind: p.Kind, Entity: p.Entity, Path: p.Path, Stem: stem})
 	if err != nil {
 		return "", err
 	}
 	base := path.Base(rel)
 	component := strings.TrimSuffix(base, path.Ext(base))
 	if component == "" {
-		return "", fmt.Errorf("target %s declares the %s page path %q, which names no component", t.Name, kind, rel)
+		return "", fmt.Errorf("target %s declares the %s page path %q, which names no component", t.Name, p.Kind, rel)
 	}
 	return component, nil
+}
+
+// pageStems assigns each page the stem its target's `paths` slot may append to
+// the entity name, so that pages of one entity can have distinct component
+// files.
+//
+// The rule has three halves, and the first half is what keeps every artifact
+// emitted before this existed byte-identical:
+//
+//   - The entity's FIRST form page owns the entity's own file: its stem is "".
+//     Every later form page that renders the same content joins it (same stem,
+//     one file) — which is the create/edit pair, whose components read
+//     create-vs-edit off the route at runtime.
+//   - A form page that renders something else — a different field set, a
+//     different block arrangement, a different relation — cannot share that
+//     file, so it gets a stem of its own, derived from its own route
+//     (pagePathStem). Two such pages that would still collide keep the
+//     collision check in buildFrontendPageContexts: the build fails and names
+//     both paths rather than letting one page be written over the other.
+//   - A page the presentation layer appended is its own page: it gets its own
+//     file even when it renders exactly the default one (Page.AdditionalPage).
+//     Equality is the wrong question for it, because the claim that makes a
+//     shared file legal — "these are one screen" — is a claim about how the
+//     page came to exist. The create/edit pair IS one screen (the same form
+//     reading create-vs-edit off the route), while an author-declared page is
+//     a second screen that happens to look the same today; folding it into the
+//     default file would make a later edit to one silently change the other,
+//     and would leave the route the author declared pointing at a file named
+//     after a page they did not declare.
+//
+// List pages keep their stem "" — a list page names its own file per entity
+// and this batch adds no second list page — so the list half of both frontends
+// is untouched.
+func pageStems(fe *tir.Frontend) []string {
+	stems := make([]string, len(fe.Pages))
+	// seeds is, per entity, the pages that already own a component file. Only
+	// pages the pattern generated are recorded: an appended page is never a
+	// seed, so it cannot make a later page adopt its stem.
+	seeds := map[string][]int{}
+	for i := range fe.Pages {
+		p := &fe.Pages[i]
+		if p.Kind != "form" {
+			continue
+		}
+		// An appended page is named after its own route, unconditionally. It
+		// is not compared against the seeds and is not added to them: the
+		// marker answers "who declared this page", and a declared page never
+		// yields to — nor stands in for — a generated one.
+		if p.AdditionalPage {
+			stems[i] = pagePathStem(p.Path)
+			continue
+		}
+		joined := false
+		for _, seed := range seeds[p.Entity] {
+			if samePageRendering(fe.Pages[seed], *p) {
+				stems[i] = stems[seed]
+				joined = true
+				break
+			}
+		}
+		if joined {
+			continue
+		}
+		seeds[p.Entity] = append(seeds[p.Entity], i)
+		if len(seeds[p.Entity]) > 1 {
+			stems[i] = pagePathStem(p.Path)
+		}
+	}
+	return stems
+}
+
+// pagePathStem turns a page's own route into the token a target appends to the
+// entity name to name that page's component file.
+//
+// It is a mechanical projection, not a naming policy: the page's last literal
+// path segment, with every run of non-alphanumerics acting as a word boundary.
+// `/customers/import` gives "Import", `/customers/:id/address-edit` gives
+// "AddressEdit". A page whose path has no literal segment (`/customers/:id`)
+// falls back to the last segment with its `:param` marker dropped.
+//
+// The route is the only fact that distinguishes two pages of one entity, so it
+// is the only input. Nothing here knows where the pattern puts a create or an
+// edit page: deriving the token from "the list path plus /create" would re-state
+// a convention this repo has already removed from the templates once.
+func pagePathStem(routePath string) string {
+	segments := strings.Split(strings.Trim(routePath, "/"), "/")
+	literal, all := "", ""
+	for _, seg := range segments {
+		token := identifierToken(seg)
+		if token == "" {
+			continue
+		}
+		all = token
+		if !strings.HasPrefix(seg, ":") {
+			literal = token
+		}
+	}
+	if literal != "" {
+		return literal
+	}
+	return all
+}
+
+// identifierToken reduces one path segment to a Go/TS-safe filename token:
+// letters and digits kept, every other run acting as a word boundary, and each
+// word capitalised. A segment with nothing usable left is "".
+func identifierToken(segment string) string {
+	var b strings.Builder
+	upper := true
+	for _, r := range segment {
+		isLower := r >= 'a' && r <= 'z'
+		isUpper := r >= 'A' && r <= 'Z'
+		isDigit := r >= '0' && r <= '9'
+		switch {
+		case isLower && upper:
+			b.WriteRune(r - ('a' - 'A'))
+			upper = false
+		case isLower || isUpper || isDigit:
+			b.WriteRune(r)
+			upper = false
+		default:
+			upper = true
+		}
+	}
+	return b.String()
 }
 
 // FrontendAPIContext is the context for api-scoped overlays: one API client
@@ -234,6 +378,13 @@ type FrontendPageContext struct {
 	LabelKey string
 	Path     string
 	API      string
+	// Stem is this page's share of its component FILE name, for the target
+	// whose `paths` slot names a page rather than an entity (see pageStems).
+	// It matches the stem the app context used for this page's import — the
+	// router and the writer must name one file — and it is "" for every page
+	// that owns its entity's file, which is every page in the tree until an
+	// entity has a second, differently-shaped form page.
+	Stem string
 	// CreatePath is the destination of the list page's "new" entry, empty when
 	// the page has none. It is set only when BOTH facts hold — the action
 	// contract serves create (RowCreate) and the IR lowers a create form page
@@ -247,12 +398,14 @@ type FrontendPageContext struct {
 	// EditPath is the destination of the list page's "edit" entry, empty when
 	// the page has none. It folds BOTH facts into one value for the same
 	// reason CreatePath does — the action contract serves update (RowUpdate)
-	// and the IR lowers exactly one edit form page — because a link gated on
+	// and the IR lowers at least one edit form page — because a link gated on
 	// only one of them would navigate nowhere or mount a control the API
-	// cannot serve. The destination is that page's own path, with its ":id"
-	// parameter waiting for the row's id: appending "/edit" to this page's
-	// path would re-state a naming convention the page set already decided,
-	// and point at nothing the moment the edit page sits elsewhere.
+	// cannot serve. When the entity has several edit pages the entry takes the
+	// FIRST one (see buildFrontendPageContexts): one list, one edit entry. The
+	// destination is that page's own path, with its ":id" parameter waiting
+	// for the row's id: appending "/edit" to this page's path would re-state a
+	// naming convention the page set already decided, and point at nothing the
+	// moment the edit page sits elsewhere.
 	EditPath string
 	// I18N reports that the application declares locales, so the templates
 	// route their text through t(key) instead of embedding the source text.
@@ -637,9 +790,10 @@ func buildFrontendAppContext(r *Renderer, fe *tir.Frontend) (*FrontendAppContext
 	// list without depending on a map's iteration order.
 	routeOwner := map[string]string{}
 	imported := map[string]bool{}
+	stems := pageStems(fe)
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
-		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		component, err := frontendPageComponent(r.Target, p, stems[i])
 		if err != nil {
 			return nil, fmt.Errorf("page %s: %w", p.Path, err)
 		}
@@ -768,9 +922,12 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 // the build would still return 0, which is the failure this check exists to
 // turn into a build error.
 //
-// A per-page component FILE would need the target's `paths.form` to name the
-// page rather than the entity; that is the target's declaration, not this
-// package's, so the check is the honest half this batch can own.
+// A page gets a component FILE of its own when the target's `paths` slot reads
+// the page's stem (see pageStems): the create/edit pair keeps one file because
+// the two render the same thing, and a page that renders something else lands
+// in a file of its own instead of being written over its sibling. The equality
+// check below is still what decides whether two pages may share a file — it
+// now also covers the case where two distinct stems happen to coincide.
 func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) ([]*FrontendPageContext, error) {
 	// The composite-fact join index: entity name -> field name -> field.
 	entityFields := map[string]map[string]*tir.Field{}
@@ -790,9 +947,10 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 	// render the same content: sharing a file is a claim about equality, and a
 	// claim this pass verifies instead of assuming.
 	componentSeed := map[string]*tir.Page{}
+	stems := pageStems(fe)
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
-		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		component, err := frontendPageComponent(r.Target, p, stems[i])
 		if err != nil {
 			return nil, fmt.Errorf("page %s: %w", p.Path, err)
 		}
@@ -827,11 +985,28 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 	}
 
 	// editPath is the entity's edit form page, which the list page's "edit"
-	// entry navigates to. Unlike create, a second edit page is not silently
-	// ignorable: the list carries ONE edit entry, so an entity with two edit
-	// pages forces a choice, and any choice drops the other page from the only
-	// entry that reaches it. Refused here, naming every path of the entity, in
-	// page order (fe.Pages is the IR's order, so the message is stable).
+	// entry navigates to. An entity may now have MORE than one mode=edit page:
+	// a PS view that declares its own `path` is a page of its own ("edit this
+	// record's address"), and the page mechanism would be pointless if the
+	// only mode it accepted were create.
+	//
+	// The list still carries exactly ONE edit entry — a second button is not
+	// this batch's to add — so the entry takes the entity's FIRST mode=edit
+	// page in IR order. That page is the pattern's own edit page: the declared
+	// pages are appended after the pattern's (presentation.projectPagesV2), so
+	// a declaration can never move the list's entry, and the link keeps
+	// reading as the default edit screen.
+	//
+	// The later edit pages are not dropped. Each one is a page in its own
+	// right: buildFrontendAppContext emits one route per page, and a page
+	// whose content differs from its sibling gets a component file of its own
+	// (pageStems). They are reachable by URL; what they do not get is a second
+	// entry in the list, which is a fact about the LIST page, not about them.
+	//
+	// The earlier code refused the second page outright. That was written when
+	// an entity had one edit page and a second one existed only by accident;
+	// it is not a rule about the edit mode, and it made the declaration
+	// impossible.
 	editPath := map[string]string{}
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
@@ -839,16 +1014,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 			continue
 		}
 		if _, ok := editPath[p.Entity]; ok {
-			var paths []string
-			for j := range fe.Pages {
-				q := &fe.Pages[j]
-				if q.Kind == "form" && q.Mode == "edit" && q.Entity == p.Entity {
-					paths = append(paths, q.Path)
-				}
-			}
-			return nil, fmt.Errorf(
-				"entity %s has %d mode=edit pages (%s); a list page carries one edit entry, so taking the first would silently drop the others — keep exactly one mode=edit page per entity",
-				p.Entity, len(paths), strings.Join(paths, ", "))
+			continue
 		}
 		editPath[p.Entity] = p.Path
 	}
@@ -857,7 +1023,7 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 	var out []*FrontendPageContext
 	for i := range fe.Pages {
 		p := &fe.Pages[i]
-		component, err := frontendPageComponent(r.Target, p.Kind, p.Entity)
+		component, err := frontendPageComponent(r.Target, p, stems[i])
 		if err != nil {
 			return nil, fmt.Errorf("page %s: %w", p.Path, err)
 		}
@@ -870,12 +1036,14 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
+			ctx.Stem = stems[i]
 			out = append(out, ctx)
 		case "form":
 			ctx, err := buildFormPageContext(r, p, entityFields[p.Entity], actions)
 			if err != nil {
 				return nil, fmt.Errorf("page %s: %w", p.Path, err)
 			}
+			ctx.Stem = stems[i]
 			out = append(out, ctx)
 		}
 	}
@@ -888,9 +1056,16 @@ func buildFrontendPageContexts(r *Renderer, fe *tir.Frontend, be *tir.Backend) (
 // form component derives create-vs-edit from the route id
 // (`const isEdit = computed(() => !!id.value)`) — so two pages that differ only
 // in Path and Mode are one component, and any other difference is not.
+//
+// The AdditionalPage marker is cleared for the same reason the route is: it
+// answers "who declared this page", not "what does it render", so it states
+// nothing about the component's content. It is pageStems that reads the marker
+// before ever asking this question — which is what keeps an appended page out
+// of a shared file while leaving the comparison itself about content.
 func samePageRendering(a, b tir.Page) bool {
 	a.Path, b.Path = "", ""
 	a.Mode, b.Mode = "", ""
+	a.AdditionalPage, b.AdditionalPage = false, false
 	return reflect.DeepEqual(a, b)
 }
 

@@ -91,7 +91,9 @@ paths:
   routes: "src/router/scc_routes.ts"
   menu: "src/config/scc_menu.ts"
   list: "src/views/{{ .Entity }}List.vue"
-  form: "src/views/{{ .Entity }}Form.vue"
+  # `Stem` is the page's own share of the name, empty for the page that owns
+  # the entity's file (see templates/vue/target.yaml's `form` for the rule).
+  form: "src/views/{{ .Entity }}{{ .Stem }}Form.vue"
   # i18n (S6b-B, RFC-0007 §11.8). The catalogs are compiler output, one per
   # declared locale; the index wires the locale set and the source fallback;
   # the plugin replaces the skeleton's src/plugins/i18n.ts so the shell's

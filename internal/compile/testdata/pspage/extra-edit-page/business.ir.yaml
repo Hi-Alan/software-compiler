@@ -1,0 +1,30 @@
+# extra-edit-page — the fixture for a PS-declared SECOND edit page.
+#
+# One crud entity, so the pattern emits the usual list + create + edit pages.
+# presentation.yaml then narrows the default form through a path-less view
+# (name + phone only, i.e. `level` is dropped from the default edit screen) and
+# declares a second mode=edit page of that same entity at a route of its own
+# (`/customers/:id/addressEdit`) whose field set names `level` — a field that
+# exists on the page the PATTERN emitted and not on the overlaid default page.
+#
+# What the test asserts (internal/compile/ps_extra_edit_page_test.go):
+#   - the second edit page compiles, with its own route and its own component
+#     file, while the list's single edit entry still points at the pattern's
+#     edit page;
+#   - naming `level` on the second page works, so a path-less overlay is not
+#     the gatekeeper for every page of the entity;
+#   - the default pages keep their own paths and their own (narrowed) field
+#     set in CustomerForm.vue.
+version: "0.2"
+app:
+  name: ps_extra_edit_page
+  title: 额外编辑页夹具
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: level, type: enum, values: [normal, vip], label: 等级 }
+    patterns: [crud]

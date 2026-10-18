@@ -29,7 +29,7 @@ func ProjectLayouts(frontend *tir.Frontend, spec *Spec, layouts []Layout) []diag
 		if page.Kind != "list" {
 			continue
 		}
-		view := findView(spec, page.Entity, page.Kind)
+		view := viewForPage(spec, page.Entity, page.Kind, page.Path)
 		if view == nil {
 			continue
 		}

@@ -42,10 +42,11 @@ func pageRoutesSince(t *testing.T, router string) []string {
 // express — and asserts the router registers it at its declared path, sharing
 // the entity's component because the pages differ only in route and intent.
 //
-// The third page's mode is deliberately neither create nor edit: an entity's
-// second edit page is refused by the edit-entry rule (see
-// TestFrontendRejectsSecondEditPage), so route enumeration is pinned on a form
-// page that does not claim the list's one edit entry.
+// The third page is the entity's SECOND edit page, which the edit-entry rule
+// now accepts (the list still links to the first one — see
+// TestFrontendSecondEditPageKeepsListEntryOnFirst). It used to carry a
+// made-up mode here only so route enumeration could skip that rule; that
+// workaround is gone with the rule.
 func TestFrontendRoutesEnumerateEveryPage(t *testing.T) {
 	r := loadRealFrontendTarget(t, "vue-tdesign")
 	r.SetWire(fixtureWire())
@@ -53,7 +54,6 @@ func TestFrontendRoutesEnumerateEveryPage(t *testing.T) {
 	fe := fixtureFrontend()
 	addressEdit := fe.Pages[2]
 	addressEdit.Path = "/customers/:id/addressEdit"
-	addressEdit.Mode = "duplicate"
 	fe.Pages = append(fe.Pages, addressEdit)
 
 	out := NewWriter(t.TempDir())
@@ -222,31 +222,92 @@ func listContextOf(t *testing.T, contexts []*FrontendPageContext) *FrontendPageC
 	return nil
 }
 
-// TestFrontendRejectsSecondEditPage is the edit-entry rule: a list page carries
-// ONE edit entry whose destination is the entity's edit page, so two
-// mode=edit pages leave that entry no way to reach the second. Taking the
-// first would be a silent drop — refused instead, naming every path of the
-// entity in page order.
-func TestFrontendRejectsSecondEditPage(t *testing.T) {
+// TestFrontendSecondEditPageKeepsListEntryOnFirst is the edit-entry rule with
+// more than one edit page: the list carries ONE edit entry, and that entry is
+// the entity's FIRST mode=edit page — the pattern's own edit screen. A second
+// edit page (a PS view with its own path: "edit this record's address") is a
+// page of its own, so it must survive the build with a route and a component
+// file, while the list keeps pointing at the first one and gains no second
+// button.
+//
+// The route assertions are what a "take the first and drop the rest"
+// implementation fails: dropping the page from the page set shrinks the
+// router, which this test counts.
+func TestFrontendSecondEditPageKeepsListEntryOnFirst(t *testing.T) {
 	r := loadRealFrontendTarget(t, "vue-tdesign")
 	r.SetWire(fixtureWire())
 
 	fe := fixtureFrontend()
 	addressEdit := fe.Pages[2]
 	addressEdit.Path = "/customers/:id/addressEdit"
+	// A field set of its own: two fields where create/edit show five, so the
+	// page cannot share the create/edit component file and the target has to
+	// name a file for it (pageStems / paths.form's Stem).
+	addressEdit.Fields = []tir.PageField{
+		{Name: "name", Label: "名称", Type: "string", Required: true},
+		{Name: "budget", Label: "预算", Type: "money"},
+	}
 	fe.Pages = append(fe.Pages, addressEdit)
 
-	_, err := r.RenderFrontend(fe, fixtureFrontendBackend(), NewWriter(t.TempDir()))
-	if err == nil {
-		t.Fatal("two mode=edit pages of one entity must fail the build")
+	contexts, err := buildFrontendPageContexts(r, fe, fixtureFrontendBackend())
+	if err != nil {
+		t.Fatalf("a second mode=edit page must not fail the build: %v", err)
 	}
-	for _, path := range []string{"/customers/:id/edit", "/customers/:id/addressEdit"} {
-		if !strings.Contains(err.Error(), path) {
-			t.Errorf("the error must name %q, got %v", path, err)
+	if got := listContextOf(t, contexts).EditPath; got != "/customers/:id/edit" {
+		t.Errorf("list EditPath = %q, want the first edit page's path /customers/:id/edit", got)
+	}
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderFrontend(fe, fixtureFrontendBackend(), out); err != nil {
+		t.Fatalf("render frontend: %v", err)
+	}
+
+	// The list: one edit entry, still the first edit page's path, and it does
+	// not navigate to the declared page.
+	list := readFileString(t, filepath.Join(out.root, "frontend", "src", "views", "CustomerList.vue"))
+	first := "router.push(`/customers/${row.id}/edit`)"
+	if !strings.Contains(list, first) {
+		t.Errorf("the edit entry must still navigate to the first edit page's path %q\n--- page ---\n%s", first, list)
+	}
+	if strings.Contains(list, "addressEdit") {
+		t.Errorf("the list navigates to the second edit page; its one edit entry is the first edit page's\n--- page ---\n%s", list)
+	}
+	if got := strings.Count(list, ">编辑</t-link>"); got != 1 {
+		t.Errorf("the list carries %d edit links, want exactly 1 — a second edit page is not a second row entry:\n%s", got, list)
+	}
+
+	// The router: the second page is still a route, with a component of its
+	// own. A build that kept only the first edit page would fail here.
+	router := readFileString(t, filepath.Join(out.root, "frontend", "src", "router", "scc_routes.ts"))
+	routes := pageRoutesSince(t, router)
+	want := []string{
+		"{ path: '/customers', component: CustomerList },",
+		"{ path: '/customers/create', component: CustomerForm },",
+		"{ path: '/customers/:id/edit', component: CustomerForm },",
+		"{ path: '/customers/:id/addressEdit', component: CustomerAddressEditForm },",
+	}
+	if len(routes) != len(want) {
+		t.Fatalf("router carries %d routes, want %d (the second edit page must not be dropped):\n%s", len(routes), len(want), router)
+	}
+	for i := range want {
+		if routes[i] != want[i] {
+			t.Errorf("route %d is %q, want %q", i, routes[i], want[i])
 		}
 	}
-	if !strings.Contains(err.Error(), "mode=edit") {
-		t.Errorf("the error must say what the conflicting pages are, got %v", err)
+	// Both components exist as files: the second edit page renders something
+	// else, so it cannot be written over the create/edit file.
+	viewsDir := filepath.Join(out.root, "frontend", "src", "views")
+	for _, name := range []string{"CustomerForm.vue", "CustomerAddressEditForm.vue"} {
+		if _, err := os.Stat(filepath.Join(viewsDir, name)); err != nil {
+			t.Fatalf("expected %s in the artifact: %v", name, err)
+		}
+	}
+	// Non-vacuity: the two files carry different field sets, so "own component"
+	// is not a claim about a copy of the same content.
+	defaultForm := readFileString(t, filepath.Join(viewsDir, "CustomerForm.vue"))
+	secondForm := readFileString(t, filepath.Join(viewsDir, "CustomerAddressEditForm.vue"))
+	if !strings.Contains(defaultForm, "owner") || strings.Contains(secondForm, "owner") {
+		t.Errorf("the two form files must carry their own field sets (default has `owner`, the declared page does not)")
 	}
 }
 

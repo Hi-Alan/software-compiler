@@ -80,7 +80,13 @@ paths:
   routes: "src/router/scc_routes.ts"
   menu: "src/config/scc_menu.ts"
   list: "src/views/{{ .Entity }}List.vue"
-  form: "src/views/{{ .Entity }}Form.vue"
+  # `Stem` is the page's own share of the name, empty for the page that owns
+  # the entity's file. One entity's create and edit pages render the same
+  # component, so both resolve to `<Entity>Form.vue`; an ADDITIONAL form page
+  # (a presentation view that declares its own path) renders something else and
+  # therefore gets a file of its own — `<Entity><Stem>Form.vue`. The default
+  # name is unchanged, byte for byte.
+  form: "src/views/{{ .Entity }}{{ .Stem }}Form.vue"
 
 # --- T1 verification (T12a) ---------------------------------------------------
 #

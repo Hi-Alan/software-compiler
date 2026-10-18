@@ -19,8 +19,11 @@ type Spec struct {
 // (kind list|form, which carries a page) or an API surface with no page at all
 // (kind api, which declares a granted field set and nothing else).
 //
-// The kind is what the declaration is FOR, not what it renders: pages are
-// derived from CapIR/Pattern, never from this spec, so `api` costs no page.
+// The kind is what the declaration is FOR, not what it renders: the DEFAULT
+// pages are derived from CapIR/Pattern, never from this spec, so an
+// `api`-kind declaration costs no page. The one exception is a declaration
+// that states a `path` (see Path): that one adds a page, and it is the only
+// way this spec brings a page into existence.
 // There is no audience marker — internal-vs-external is deployment
 // configuration, not an artifact fact.
 type View struct {
@@ -29,7 +32,24 @@ type View struct {
 	Kind   string `yaml:"kind"` // list | form | api
 	// Mode is a form's create|edit intent (see EffectiveMode). Empty on list
 	// and api declarations, which the schema forbids from carrying it.
-	Mode     string         `yaml:"mode,omitempty"`
+	Mode string `yaml:"mode,omitempty"`
+	// Path makes this declaration an ADDITIONAL PAGE of its entity instead of
+	// an overlay on the page the pattern already emits. `path` and `api` are
+	// a pair: a page needs a route to be reachable at and an API entry to
+	// consume, and either one alone would be a declaration the compiler has
+	// to guess the other half of. Absent path (the default, and every
+	// declaration in the tree before this field existed) keeps the overlay
+	// behaviour unchanged.
+	//
+	// The route is the view's own — it is never composed from another page's
+	// path (no "/create" or "/:id/edit" suffixing): a spec that wants a page
+	// at /customers/import says so. `api` names an existing API client entry
+	// (CapIR APICap.Name); the endpoint-exists cross-check is WIRE-001's, not
+	// a second check raised here.
+	Path string `yaml:"path,omitempty"`
+	// API names the API client entry the additional page consumes. Required
+	// exactly when Path is.
+	API      string         `yaml:"api,omitempty"`
 	Columns  []ColSpec      `yaml:"columns,omitempty"`
 	Fields   []string       `yaml:"fields,omitempty"`
 	Groups   []FieldGroup   `yaml:"groups,omitempty"`

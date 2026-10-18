@@ -1,0 +1,43 @@
+# Presentation Spec for the second-edit-page fixture.
+#
+# `customer.form.default` is an OVERLAY (no `path`): it rewrites the field set
+# of both form pages the pattern emits, and it drops `level` from them. That
+# narrowing is deliberate — it is the state a second page has to survive.
+#
+# `customer.form.addressEdit` declares `path` + `api`, so it is a PAGE: a
+# second mode=edit page of Customer at its own route, with a field set of its
+# own. It names `level`, which the overlay above removed from the default form:
+# a field's existence is a fact of the entity (and of the page the pattern
+# emitted), not of whatever the default page happens to show.
+#
+# One list page, one "edit" entry, and it stays on `/customers/:id/edit`.
+version: "0.1"
+app: ps_extra_edit_page
+
+views:
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - { name: name, label: 名称 }
+      - { name: phone, label: 电话 }
+      - { name: level, label: 等级 }
+
+  # The overlay: the default edit screen shows identity only.
+  - id: customer.form.default
+    entity: Customer
+    kind: form
+    mode: edit
+    fields: [name, phone]
+
+  # The second edit page: same intent, different route, and it still shows the
+  # classification field the overlay took off the default screen.
+  # `api: customers` is the crud pattern's API entry for this entity — the
+  # endpoint cross-check is WIRE-001's, not a second check in the projector.
+  - id: customer.form.address-edit
+    entity: Customer
+    kind: form
+    mode: edit
+    path: /customers/:id/addressEdit
+    api: customers
+    fields: [level, name]

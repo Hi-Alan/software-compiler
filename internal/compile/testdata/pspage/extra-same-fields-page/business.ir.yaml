@@ -1,0 +1,35 @@
+# extra-same-fields-page — the fixture for a PS-declared page whose content is
+# the DEFAULT form's.
+#
+# Same one crud entity as extra-form-page, so the pattern emits the usual
+# list + create + edit pages. presentation.yaml then declares a THIRD form page
+# of that entity at `/customers/quick-add`, consuming the existing `customers`
+# API entry — and its field set is the create page's, same names in the same
+# order.
+#
+# The fixture exists to separate two questions that used to have one answer:
+# "does this page render the default form?" (yes) and "did someone declare this
+# page?" (yes). The second is what decides the component file, so the page must
+# come out as `CustomerQuickAddForm.vue` while `CustomerForm.vue` keeps serving
+# create and edit untouched.
+#
+# What the test asserts (internal/compile/ps_extra_page_test.go):
+#   - the extra route is in the emitted router, next to the three default ones,
+#     mounted on its own component rather than on CustomerForm;
+#   - `CustomerQuickAddForm.vue` exists as a file of its own;
+#   - `CustomerForm.vue` still carries the create/edit field set (level).
+#
+# The entity is deliberately small: three fields, no relations, no reporting.
+version: "0.2"
+app:
+  name: ps_extra_page
+  title: 额外页面夹具（内容与默认表单相同）
+
+entities:
+  - name: Customer
+    label: 客户
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: phone, type: string, label: 电话 }
+      - { name: level, type: enum, values: [normal, vip], label: 等级 }
+    patterns: [crud]

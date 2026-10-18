@@ -1,0 +1,44 @@
+# Presentation Spec for the "declared page with the default form's content"
+# fixture.
+#
+# The first two views are OVERLAYS: no `path`, so they rewrite the pages the
+# pattern emits (list columns, the create/edit form's field order) exactly as
+# they did before `path` existed. Note that the overlay states all three fields
+# in the entity's order, so the pages it touches end up carrying precisely the
+# pattern's field set.
+#
+# The third view declares `path` + `api`, which makes it an ADDITIONAL PAGE of
+# Customer rather than an overlay. Its field set is `[name, phone, level]` —
+# the SAME names in the SAME order as the create page's, which is the point:
+# the page is byte-for-byte the default form's rendering at another route.
+# Only "who declared this page" distinguishes it, and only that distinction can
+# explain why it gets a component file of its own.
+version: "0.1"
+app: ps_extra_page
+
+views:
+  - id: customer.list.default
+    entity: Customer
+    kind: list
+    columns:
+      - { name: name, label: 名称 }
+      - { name: phone, label: 电话 }
+      - { name: level, label: 等级 }
+
+  - id: customer.form.default
+    entity: Customer
+    kind: form
+    mode: edit
+    fields: [name, phone, level]
+
+  # The additional page: a create-mode form at its own route, with the same
+  # field set the create page shows. `api: customers` is the crud pattern's API
+  # entry for this entity — the endpoint cross-check is WIRE-001's, not a
+  # second check in the projector.
+  - id: customer.form.quick_add
+    entity: Customer
+    kind: form
+    mode: create
+    path: /customers/quick-add
+    api: customers
+    fields: [name, phone, level]

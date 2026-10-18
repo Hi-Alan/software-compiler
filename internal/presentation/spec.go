@@ -84,6 +84,11 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 		add("presentation spec requires at least one view", path+".views")
 	}
 	seen := map[string]bool{}
+	// pathOwner names the view that claimed each additional-page route, so a
+	// second declaration of one path is refused by name. A router holds one
+	// entry per path: whoever wrote second would silently displace the first
+	// page, which is the failure mode this check exists to make a build error.
+	pathOwner := map[string]string{}
 	validEmphasis := map[string]bool{"": true, "primary": true, "secondary": true, "muted": true, "status": true}
 	for i, view := range spec.Views {
 		loc := fmt.Sprintf("%s.views[%d]", path, i)
@@ -94,6 +99,34 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 			add(fmt.Sprintf("duplicate presentation view id %q", view.ID), loc+".id")
 		}
 		seen[view.ID] = true
+		// An additional page: `path` + `api` together or neither, on a form
+		// view only (this batch's live page kinds are the pattern's list and
+		// form pages, and only a form page has a field set the spec can own
+		// per page). Both halves are required because a page with a route but
+		// no API entry consumes nothing, and a declaration with an API entry
+		// but no route is an overlay — the two are different statements and
+		// the spec must say which one it is making.
+		if view.Path != "" || view.API != "" {
+			if view.Kind != "form" {
+				add("path and api are only valid on a form view (an additional page is a form page in this batch)", loc)
+			}
+			if view.Path == "" {
+				add("a view that declares api must also declare path (api names the client entry the additional page consumes, path is where it lives)", loc+".path")
+			}
+			if view.API == "" {
+				add("a view that declares path must also declare api (an additional page consumes an existing API entry; it is not inferred from the entity)", loc+".api")
+			}
+			if view.Path != "" {
+				if !strings.HasPrefix(view.Path, "/") {
+					add(fmt.Sprintf("page path %q must begin with /", view.Path), loc+".path")
+				}
+				if owner, taken := pathOwner[view.Path]; taken {
+					add(fmt.Sprintf("duplicate page path %q: views %q and %q both declare it, and a router holds one entry per path", view.Path, owner, view.ID), loc+".path")
+				} else {
+					pathOwner[view.Path] = view.ID
+				}
+			}
+		}
 		if view.Kind == "list" || view.Kind == "api" {
 			if len(view.Fields) != 0 {
 				add(view.Kind+" view must not declare fields", loc+".fields")
@@ -140,6 +173,18 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 			}
 			if view.Mode != "" && view.Mode != prespec.ModeCreate && view.Mode != prespec.ModeEdit {
 				add(fmt.Sprintf("form view mode %q must be create|edit", view.Mode), loc+".mode")
+			}
+			// A form view that already has a path is its own page. The shared
+			// form template branches on route.params.id (`!!id.value`) at
+			// runtime, while the wire contract follows page.Mode. Those two
+			// agree only when an edit path has exactly one `:id` segment and
+			// a create path has no parameter segment. An overlay view has no
+			// path and is not checked: create and edit share one component
+			// file, and that file has to keep the runtime branch.
+			if view.Path != "" && (view.Mode == prespec.ModeCreate || view.Mode == prespec.ModeEdit) {
+				if msg := formPathModeMismatch(view.Path, view.Mode); msg != "" {
+					add(msg, loc+".path")
+				}
 			}
 			validateFormLayout(view, loc, add)
 		}
@@ -339,10 +384,32 @@ func presentationViewSource(viewID string) *trace.SourceRef {
 	return &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + viewID}
 }
 
-func findView(spec *Spec, entity, kind string) *View {
+// viewForPage resolves the declaration that governs ONE page.
+//
+// Two shapes of declaration reach this lookup. A view with no `path` is an
+// overlay on the page the pattern already emits, and it governs every page of
+// that (entity, kind) — the pre-existing behaviour, untouched. A view WITH a
+// `path` is a page of its own, and it governs exactly the page at that path:
+// letting it govern a sibling as well would project one page's field set onto
+// the other, which is the collision the duplicate-path check refuses.
+//
+// The exact path match is tried first, then the first path-less view of that
+// (entity, kind). The fallback is what makes this a superset of the old
+// findView: with no `path` in the spec at all, the second loop is the whole
+// function, so every pre-existing declaration means exactly what it meant.
+func viewForPage(spec *Spec, entity, kind, pagePath string) *View {
+	if pagePath != "" {
+		for i := range spec.Views {
+			v := &spec.Views[i]
+			if v.Path != "" && v.Path == pagePath && v.Entity == entity && v.Kind == kind {
+				return v
+			}
+		}
+	}
 	for i := range spec.Views {
-		if spec.Views[i].Entity == entity && spec.Views[i].Kind == kind {
-			return &spec.Views[i]
+		v := &spec.Views[i]
+		if v.Path == "" && v.Entity == entity && v.Kind == kind {
+			return v
 		}
 	}
 	return nil

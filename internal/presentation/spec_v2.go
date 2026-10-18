@@ -102,8 +102,13 @@ func ProjectV2(frontend *tir.Frontend, spec *Spec) []diagnostic.Diagnostic {
 	// are validated elsewhere, so they are skipped. Diagnostics only — the
 	// projection loop below still runs for every matching page, so the IR is
 	// byte-for-byte unchanged for valid inputs.
+	//
+	// A view that declares a `path` is skipped here too, for a different
+	// reason: it is not an overlay on an existing page, it IS a page, and its
+	// own preconditions (a form page of that entity to derive from) are
+	// checked where that page is built (projectPagesV2).
 	for _, view := range spec.Views {
-		if view.Kind == "api" {
+		if view.Kind == "api" || view.Path != "" {
 			continue
 		}
 		if _, ok := known[view.Entity]; !ok || !pageKinds[view.Entity][view.Kind] {
@@ -116,9 +121,32 @@ func ProjectV2(frontend *tir.Frontend, spec *Spec) []diagnostic.Diagnostic {
 			})
 		}
 	}
+	// patternFormFields is each entity's form-page field set as the PATTERN
+	// emitted it, captured before the overlay loop below narrows it. An
+	// additional page derives its field universe from THIS, not from the
+	// overlaid page: a path-less form view states what the DEFAULT page shows
+	// ("the edit screen is name + phone"), which is not a statement about which
+	// fields a different page of the same entity may name. Reading the narrowed
+	// page instead made every overlay the gatekeeper of every page — a field
+	// dropped from the default form then became unnameable everywhere, and the
+	// declaration failed with a PRES-002 that pointed at the wrong author.
+	//
+	// Captured here because this is the only point that runs before any
+	// projectFormV2 call; projectPagesV2 runs after the loop by design (an
+	// overlay must not rewrite a page appended later).
+	patternFormFields := map[string][]tir.PageField{}
+	for i := range frontend.Pages {
+		p := &frontend.Pages[i]
+		if p.Kind != "form" {
+			continue
+		}
+		if _, ok := patternFormFields[p.Entity]; !ok {
+			patternFormFields[p.Entity] = append([]tir.PageField(nil), p.Fields...)
+		}
+	}
 	for i := range frontend.Pages {
 		page := &frontend.Pages[i]
-		view := findView(spec, page.Entity, page.Kind)
+		view := viewForPage(spec, page.Entity, page.Kind, page.Path)
 		if view == nil {
 			continue
 		}
@@ -128,7 +156,114 @@ func ProjectV2(frontend *tir.Frontend, spec *Spec) []diagnostic.Diagnostic {
 			diags = append(diags, projectFormV2(page, view)...)
 		}
 	}
+	// The additional pages come last: an overlay rewrites the page it lands
+	// on, so appending a page before the overlay pass would let one
+	// declaration rewrite a page it does not own.
+	diags = append(diags, projectPagesV2(frontend, spec, patternFormFields)...)
 	return diags
+}
+
+// projectPagesV2 materializes the spec's additional pages: exactly one per
+// view that states a `path`.
+//
+// The page is DERIVED from the entity's own form page (the one the pattern
+// emits), because the facts a form page carries beyond its field set — the
+// label, the lifecycle edges, the derived actions — are the entity's, and a
+// second declaration of them would be a second source for one fact. Only the
+// four facts the declaration owns are written over: the route it lives at, the
+// API client entry it consumes, its create|edit intent, and its field set and
+// blocks. The last two go through projectFormV2, the same projection the
+// overlay path uses, so "what a PS field list means on a form page" has one
+// implementation rather than two.
+//
+// A declared field set is read against the PATTERN's field set for that entity
+// (patternFormFields, captured before any overlay ran), never against the page
+// this one derives from. The derived page may already be narrowed by a
+// path-less form view — that view describes the DEFAULT page, so a field it
+// leaves out is still a field of the entity and still nameable here. Without
+// the distinction, `fields: [level]` on an additional page would fail with
+// "unknown field level" whenever the default form happened not to show level,
+// and the only way to pass would be to repeat the default page's narrowing.
+// A declaration that states no fields keeps the derived page's set as it
+// stands, which is how a page "like the default one, but at its own route"
+// stays a one-line declaration.
+//
+// `path` is the page's own route: it is never composed from the list page's
+// path (no "/create", no "/:id/edit"). `api` is not checked for existence
+// here either — WIRE-001 owns that cross-check for every page alike, and a
+// second copy of it in this package would be a check that can disagree with
+// the wire about what "the endpoint exists" means.
+func projectPagesV2(frontend *tir.Frontend, spec *Spec, patternFormFields map[string][]tir.PageField) []diagnostic.Diagnostic {
+	var diags []diagnostic.Diagnostic
+	// occupant names what already sits at each route, so an additional page
+	// that would displace something is refused by name rather than emitted on
+	// top of it. The router cannot hold two pages at one path, and the second
+	// write would be the one a reader believes.
+	occupant := map[string]string{}
+	for i := range frontend.Pages {
+		p := &frontend.Pages[i]
+		occupant[p.Path] = fmt.Sprintf("the %s page the pattern emits for %s", p.Kind, p.Entity)
+	}
+	for i := range spec.Views {
+		view := &spec.Views[i]
+		if view.Path == "" {
+			continue
+		}
+		if owner, taken := occupant[view.Path]; taken {
+			diags = append(diags, diagnostic.Diagnostic{
+				Code:     "PRES-001",
+				Severity: diagnostic.SeverityError,
+				Message:  fmt.Sprintf("view %q declares the page path %q, which %s already occupies; one path is one page", view.ID, view.Path, owner),
+				Location: view.ID,
+				Source:   presentationViewSource(view.ID),
+			})
+			continue
+		}
+		source := formPageFor(frontend, view.Entity)
+		if source == nil {
+			diags = append(diags, diagnostic.Diagnostic{
+				Code:     "PRES-002",
+				Severity: diagnostic.SeverityError,
+				Message:  fmt.Sprintf("view %q declares an additional form page for entity %q, which has no form page to derive one from", view.ID, view.Entity),
+				Location: view.ID,
+				Source:   presentationViewSource(view.ID),
+			})
+			continue
+		}
+		page := *source
+		page.Path = view.Path
+		page.API = view.API
+		page.Mode = view.Mode
+		// This page exists because a declaration asked for it, not because the
+		// pattern generated it: the marker carries that one fact downstream
+		// (render/v2 pageStems), so an additional page keeps its own component
+		// file even when its content is identical to the default form's. The
+		// derived page is the default form's — the pattern's create page — and
+		// that page is never marked.
+		page.AdditionalPage = true
+		if len(EffectiveFormFields(*view)) != 0 {
+			// The universe the names are looked up in is the pattern's, not
+			// the (possibly narrowed) page's — see this function's doc.
+			page.Fields = append([]tir.PageField(nil), patternFormFields[view.Entity]...)
+			diags = append(diags, projectFormV2(&page, view)...)
+		}
+		frontend.Pages = append(frontend.Pages, page)
+		occupant[view.Path] = fmt.Sprintf("view %q", view.ID)
+	}
+	return diags
+}
+
+// formPageFor returns the entity's form page from the pattern's emission — the
+// page an additional page of the same entity is derived from. Nil when the
+// entity has no form page at all, which is a declarable input state and
+// reported as PRES-002 by the caller.
+func formPageFor(frontend *tir.Frontend, entity string) *tir.Page {
+	for i := range frontend.Pages {
+		if p := &frontend.Pages[i]; p.Kind == "form" && p.Entity == entity {
+			return p
+		}
+	}
+	return nil
 }
 
 // projectListColumnsV2 mirrors v1's projectListColumns (spec.go:425) for the
