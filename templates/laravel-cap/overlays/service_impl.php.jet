@@ -18,7 +18,7 @@ use App\Services\Generated\{{ .Class }}Contract;
  */
 final class {{ .Class }} implements {{ .Class }}Contract
 {
-    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.PHPType }} ${{ p.PHPName }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array
+    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.Type }} ${{ p.Name }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array
     {
         // TODO: replace the stub with the real implementation.
         throw new \LogicException('{{ .Class }}::execute() is not implemented yet.');

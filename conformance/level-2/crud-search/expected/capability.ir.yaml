@@ -21,13 +21,7 @@ entities:
             - delete
         - resource: Invoice
           style: rest_resource
-          path: /invoices
-          parameter: invoice
-          actions:
-            - list
-        - resource: Invoice
-          style: rest_resource
-          path: /invoices/search
+          path: invoices/search
           parameter: invoice
           actions:
             - search_list
@@ -39,7 +33,7 @@ entities:
       apis:
         - name: invoices
           entity: Invoice
-          base: /api/invoices
+          base: /invoices
       menus:
         - title: 发票
           path: /invoices

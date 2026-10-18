@@ -43,10 +43,10 @@ type ServiceContext struct {
 
 // ServiceParamView is one typed parameter of the contract method.
 type ServiceParamView struct {
-	// PHPName is the declared parameter name (pattern-validated
-	// snake_case); PHPType is the language spelling of the declared type.
-	PHPName string
-	PHPType string
+	// Name is the declared parameter name (pattern-validated snake_case);
+	// Type is the language spelling of the declared type.
+	Name string
+	Type string
 	// Nullable marks an optional parameter: the contract spells it
 	// nullable with a null default, so a caller may omit it.
 	Nullable bool
@@ -90,12 +90,14 @@ func buildServiceContext(r *Renderer, be *tir.Backend, svc *tir.Service) (*Servi
 			return nil, fmt.Errorf("input %s: %w", p.Name, err)
 		}
 		ctx.Params = append(ctx.Params, ServiceParamView{
-			PHPName:  p.Name,
-			PHPType:  spell,
+			Name:     p.Name,
+			Type:     spell,
 			Nullable: !p.Required,
 		})
 	}
-	sortParamsRequiredFirst(ctx.Params)
+	if r.Target.Service.SortRequiredParamsFirst {
+		sortParamsRequiredFirst(ctx.Params)
+	}
 	for _, e := range svc.Errors {
 		ctx.Throws = append(ctx.Throws, ServiceThrowView{Code: e.Code})
 	}

@@ -148,7 +148,7 @@ func TestCapabilityMergeUnionsPageFields(t *testing.T) {
 }
 
 func TestCapabilityMergeDeduplicatesEqualClaims(t *testing.T) {
-	api := capir.APICap{Name: "quotes", Entity: "Quote", Base: "/api/quotes"}
+	api := capir.APICap{Name: "quotes", Entity: "Quote", Base: "/quotes"}
 	menu := capir.MenuCap{Title: "报价", Path: "/quotes", Icon: "entity"}
 	relation := capir.EntityRelation{Name: "lines", Kind: "collection", Target: "QuoteLine", Strength: "master_detail"}
 	caps := capir.EntityCapabilities{
@@ -187,8 +187,8 @@ func TestCapabilityMergeRejectsConflictingClaims(t *testing.T) {
 		},
 		{
 			name: "API",
-			a:    capir.EntityCapabilities{Entity: "Quote", APIs: []capir.APICap{{Name: "quotes", Entity: "Quote", Base: "/api/quotes"}}},
-			b:    capir.EntityCapabilities{Entity: "Quote", APIs: []capir.APICap{{Name: "quotes", Entity: "Quote", Base: "/api/v2/quotes"}}},
+			a:    capir.EntityCapabilities{Entity: "Quote", APIs: []capir.APICap{{Name: "quotes", Entity: "Quote", Base: "/quotes"}}},
+			b:    capir.EntityCapabilities{Entity: "Quote", APIs: []capir.APICap{{Name: "quotes", Entity: "Quote", Base: "/v2/quotes"}}},
 			key:  "apis[quotes]",
 		},
 		{
@@ -259,7 +259,7 @@ func TestCapabilityMergeRejectsInvalidFragment(t *testing.T) {
 			name: "wrong nested entity",
 			caps: capir.EntityCapabilities{
 				Entity: "Quote",
-				APIs:   []capir.APICap{{Name: "customers", Entity: "Customer", Base: "/api/customers"}},
+				APIs:   []capir.APICap{{Name: "customers", Entity: "Customer", Base: "/customers"}},
 			},
 			code: "PAT-INV-001",
 		},

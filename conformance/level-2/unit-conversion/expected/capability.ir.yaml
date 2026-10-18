@@ -21,7 +21,7 @@ entities:
       apis:
         - name: products
           entity: Product
-          base: /api/products
+          base: /products
       menus:
         - title: 产品
           path: /products

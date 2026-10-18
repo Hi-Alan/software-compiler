@@ -69,7 +69,6 @@ properties:
               computed: { type: boolean }
               expression: { type: string }
               const_value: { type: string, description: "System-managed satellite column (money currency / quantity unit, RFC-0015): the target defaults it on create and keeps it out of client write rules." }
-              php: { type: string }
         relations:
           type: array
           items:
@@ -114,10 +113,9 @@ properties:
 $defs:
   expression_rule:
     type: object
-    required: [kind, expression, php]
+    required: [kind, expression]
     properties:
       kind: { type: string }
       field: { type: string }
       expression: { type: string }
-      php: { type: string }
       message: { type: string }

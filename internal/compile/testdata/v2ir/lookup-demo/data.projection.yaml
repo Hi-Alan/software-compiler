@@ -24,7 +24,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -64,7 +64,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -92,13 +92,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/complaint_categories
+              path: /complaint_categories
               response: ComplaintCategoryListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -121,7 +121,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/complaint_categories
+              path: /complaint_categories
               response: CreatedId
           input_fields:
             - name
@@ -134,11 +134,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/complaint_categories/:id
+              path: /complaint_categories/:id
               response: ComplaintCategory
             - name: submit
               method: PUT
-              path: /api/complaint_categories/:id
+              path: /complaint_categories/:id
               response: ComplaintCategory
           input_fields:
             - name
@@ -151,13 +151,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/tickets
+              path: /tickets
               response: TicketListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -180,17 +180,17 @@ wire:
           sources:
             - name: lookup_category
               method: GET
-              path: /api/complaint_categories
+              path: /complaint_categories
               response: ComplaintCategoryListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
                 - is_sentinel
             - name: submit
               method: POST
-              path: /api/tickets
+              path: /tickets
               response: CreatedId
           input_fields:
             - title
@@ -203,21 +203,21 @@ wire:
           sources:
             - name: lookup_category
               method: GET
-              path: /api/complaint_categories
+              path: /complaint_categories
               response: ComplaintCategoryListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
                 - is_sentinel
             - name: detail
               method: GET
-              path: /api/tickets/:id
+              path: /tickets/:id
               response: Ticket
             - name: submit
               method: PUT
-              path: /api/tickets/:id
+              path: /tickets/:id
               response: Ticket
           input_fields:
             - title
@@ -228,7 +228,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/complaint_categories
+          path: /complaint_categories
           write_projection:
             - name
             - sort_order
@@ -237,7 +237,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/complaint_categories/:id
+          path: /complaint_categories/:id
           bindings:
             - param: id
               from: path
@@ -245,7 +245,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/complaint_categories/:id
+          path: /complaint_categories/:id
           bindings:
             - param: id
               from: path
@@ -253,12 +253,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/complaint_categories
+          path: /complaint_categories
         - entity: ComplaintCategory
           name: update
           kind: update
           method: PUT
-          path: /api/complaint_categories/:id
+          path: /complaint_categories/:id
           bindings:
             - param: id
               from: path
@@ -270,7 +270,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/tickets
+          path: /tickets
           write_projection:
             - title
             - category
@@ -279,7 +279,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/tickets/:id
+          path: /tickets/:id
           bindings:
             - param: id
               from: path
@@ -287,7 +287,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/tickets/:id
+          path: /tickets/:id
           bindings:
             - param: id
               from: path
@@ -295,12 +295,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/tickets
+          path: /tickets
         - entity: Ticket
           name: update
           kind: update
           method: PUT
-          path: /api/tickets/:id
+          path: /tickets/:id
           bindings:
             - param: id
               from: path

@@ -101,7 +101,7 @@ func Run(opts Options) (*Report, error) {
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
-		if extension != "presentation.x6" && extension != "wire.x6" && extension != "targets.x6" && extension != "reporting.x6" && extension != "service.x6" && extension != "actions.x6" && extension != "analytics.x6" && extension != "interact.x6" && extension != "layout.x6" {
+		if !KnownExtension(extension) {
 			return report, fmt.Errorf("unknown conformance extension %q", extension)
 		}
 		if requestedExtensions[extension] {

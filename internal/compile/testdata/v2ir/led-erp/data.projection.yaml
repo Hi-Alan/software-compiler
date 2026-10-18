@@ -27,7 +27,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -81,7 +81,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -132,7 +132,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -180,7 +180,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -226,7 +226,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -278,7 +278,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -325,7 +325,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -371,7 +371,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -421,7 +421,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -467,7 +467,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -518,7 +518,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -548,13 +548,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -581,7 +581,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/partners
+              path: /partners
               response: CreatedId
           input_fields:
             - name
@@ -596,11 +596,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/partners/:id
+              path: /partners/:id
               response: Partner
             - name: submit
               method: PUT
-              path: /api/partners/:id
+              path: /partners/:id
               response: Partner
           input_fields:
             - name
@@ -615,13 +615,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/linkmans
+              path: /linkmans
               response: LinkmanListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -644,16 +644,16 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/linkmans
+              path: /linkmans
               response: CreatedId
           input_fields:
             - name
@@ -666,20 +666,20 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/linkmans/:id
+              path: /linkmans/:id
               response: Linkman
             - name: submit
               method: PUT
-              path: /api/linkmans/:id
+              path: /linkmans/:id
               response: Linkman
           input_fields:
             - name
@@ -692,13 +692,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/product_categories
+              path: /product_categories
               response: ProductCategoryListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -722,7 +722,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/product_categories
+              path: /product_categories
               response: CreatedId
           input_fields:
             - name
@@ -735,11 +735,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/product_categories/:id
+              path: /product_categories/:id
               response: ProductCategory
             - name: submit
               method: PUT
-              path: /api/product_categories/:id
+              path: /product_categories/:id
               response: ProductCategory
           input_fields:
             - name
@@ -752,13 +752,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -785,17 +785,17 @@ wire:
           sources:
             - name: lookup_category
               method: GET
-              path: /api/product_categories
+              path: /product_categories
               response: ProductCategoryListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
                 - is_sentinel
             - name: submit
               method: POST
-              path: /api/products
+              path: /products
               response: CreatedId
           input_fields:
             - category
@@ -810,21 +810,21 @@ wire:
           sources:
             - name: lookup_category
               method: GET
-              path: /api/product_categories
+              path: /product_categories
               response: ProductCategoryListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
                 - is_sentinel
             - name: detail
               method: GET
-              path: /api/products/:id
+              path: /products/:id
               response: Product
             - name: submit
               method: PUT
-              path: /api/products/:id
+              path: /products/:id
               response: Product
           input_fields:
             - category
@@ -839,13 +839,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/leads
+              path: /leads
               response: LeadListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -874,16 +874,16 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/leads
+              path: /leads
               response: CreatedId
           input_fields:
             - company
@@ -899,20 +899,20 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/leads/:id
+              path: /leads/:id
               response: Lead
             - name: submit
               method: PUT
-              path: /api/leads/:id
+              path: /leads/:id
               response: Lead
           input_fields:
             - company
@@ -928,13 +928,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/quotations
+              path: /quotations
               response: QuotationListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -959,16 +959,16 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/quotations
+              path: /quotations
               response: CreatedId
           input_fields:
             - quote_no
@@ -981,20 +981,20 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/quotations/:id
+              path: /quotations/:id
               response: Quotation
             - name: submit
               method: PUT
-              path: /api/quotations/:id
+              path: /quotations/:id
               response: Quotation
           input_fields:
             - quote_no
@@ -1007,13 +1007,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/quotation_lines
+              path: /quotation_lines
               response: QuotationLineListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - filter
                 - sort
                 - sort_dir
@@ -1040,25 +1040,25 @@ wire:
           sources:
             - name: lookup_quotation
               method: GET
-              path: /api/quotations
+              path: /quotations
               response: QuotationListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_no
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - sku
             - name: submit
               method: POST
-              path: /api/quotation_lines
+              path: /quotation_lines
               response: CreatedId
           input_fields:
             - quotation
@@ -1073,29 +1073,29 @@ wire:
           sources:
             - name: lookup_quotation
               method: GET
-              path: /api/quotations
+              path: /quotations
               response: QuotationListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_no
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - sku
             - name: detail
               method: GET
-              path: /api/quotation_lines/:id
+              path: /quotation_lines/:id
               response: QuotationLine
             - name: submit
               method: PUT
-              path: /api/quotation_lines/:id
+              path: /quotation_lines/:id
               response: QuotationLine
           input_fields:
             - quotation
@@ -1110,13 +1110,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -1143,25 +1143,25 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: lookup_source_quote
               method: GET
-              path: /api/quotations
+              path: /quotations
               response: QuotationListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_no
             - name: submit
               method: POST
-              path: /api/sales_orders
+              path: /sales_orders
               response: CreatedId
           input_fields:
             - order_no
@@ -1175,29 +1175,29 @@ wire:
           sources:
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: lookup_source_quote
               method: GET
-              path: /api/quotations
+              path: /quotations
               response: QuotationListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_no
             - name: detail
               method: GET
-              path: /api/sales_orders/:id
+              path: /sales_orders/:id
               response: SalesOrder
             - name: submit
               method: PUT
-              path: /api/sales_orders/:id
+              path: /sales_orders/:id
               response: SalesOrder
           input_fields:
             - order_no
@@ -1211,13 +1211,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/order_lines
+              path: /order_lines
               response: OrderLineListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - filter
                 - sort
                 - sort_dir
@@ -1244,25 +1244,25 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - sku
             - name: submit
               method: POST
-              path: /api/order_lines
+              path: /order_lines
               response: CreatedId
           input_fields:
             - order
@@ -1277,29 +1277,29 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - sku
             - name: detail
               method: GET
-              path: /api/order_lines/:id
+              path: /order_lines/:id
               response: OrderLine
             - name: submit
               method: PUT
-              path: /api/order_lines/:id
+              path: /order_lines/:id
               response: OrderLine
           input_fields:
             - order
@@ -1314,13 +1314,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/delivery_orders
+              path: /delivery_orders
               response: DeliveryOrderListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -1345,25 +1345,25 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/delivery_orders
+              path: /delivery_orders
               response: CreatedId
           input_fields:
             - order
@@ -1377,29 +1377,29 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/delivery_orders/:id
+              path: /delivery_orders/:id
               response: DeliveryOrder
             - name: submit
               method: PUT
-              path: /api/delivery_orders/:id
+              path: /delivery_orders/:id
               response: DeliveryOrder
           input_fields:
             - order
@@ -1413,13 +1413,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/receipts
+              path: /receipts
               response: ReceiptListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -1446,25 +1446,25 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/receipts
+              path: /receipts
               response: CreatedId
           input_fields:
             - order
@@ -1479,29 +1479,29 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_no
             - name: lookup_partner
               method: GET
-              path: /api/partners
+              path: /partners
               response: PartnerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/receipts/:id
+              path: /receipts/:id
               response: Receipt
             - name: submit
               method: PUT
-              path: /api/receipts/:id
+              path: /receipts/:id
               response: Receipt
           input_fields:
             - order
@@ -1514,7 +1514,7 @@ wire:
           name: complete_delivery
           kind: transition
           method: POST
-          path: /api/delivery_orders/:id/transitions/complete_delivery
+          path: /delivery_orders/:id/transitions/complete_delivery
           bindings:
             - param: id
               from: path
@@ -1530,7 +1530,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/delivery_orders
+          path: /delivery_orders
           write_projection:
             - order
             - partner
@@ -1540,7 +1540,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/delivery_orders/:id
+          path: /delivery_orders/:id
           bindings:
             - param: id
               from: path
@@ -1548,7 +1548,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/delivery_orders/:id
+          path: /delivery_orders/:id
           bindings:
             - param: id
               from: path
@@ -1556,12 +1556,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/delivery_orders
+          path: /delivery_orders
         - entity: DeliveryOrder
           name: start_delivery
           kind: transition
           method: POST
-          path: /api/delivery_orders/:id/transitions/start_delivery
+          path: /delivery_orders/:id/transitions/start_delivery
           bindings:
             - param: id
               from: path
@@ -1577,7 +1577,7 @@ wire:
           name: update
           kind: update
           method: PUT
-          path: /api/delivery_orders/:id
+          path: /delivery_orders/:id
           bindings:
             - param: id
               from: path
@@ -1590,7 +1590,7 @@ wire:
           name: contact
           kind: transition
           method: POST
-          path: /api/leads/:id/transitions/contact
+          path: /leads/:id/transitions/contact
           bindings:
             - param: id
               from: path
@@ -1608,7 +1608,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/leads
+          path: /leads
           write_projection:
             - company
             - contact
@@ -1620,7 +1620,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/leads/:id
+          path: /leads/:id
           bindings:
             - param: id
               from: path
@@ -1628,7 +1628,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/leads/:id
+          path: /leads/:id
           bindings:
             - param: id
               from: path
@@ -1636,12 +1636,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/leads
+          path: /leads
         - entity: Lead
           name: mark_lost
           kind: transition
           method: POST
-          path: /api/leads/:id/transitions/mark_lost
+          path: /leads/:id/transitions/mark_lost
           bindings:
             - param: id
               from: path
@@ -1659,7 +1659,7 @@ wire:
           name: mark_won
           kind: transition
           method: POST
-          path: /api/leads/:id/transitions/mark_won
+          path: /leads/:id/transitions/mark_won
           bindings:
             - param: id
               from: path
@@ -1677,7 +1677,7 @@ wire:
           name: qualify
           kind: transition
           method: POST
-          path: /api/leads/:id/transitions/qualify
+          path: /leads/:id/transitions/qualify
           bindings:
             - param: id
               from: path
@@ -1695,7 +1695,7 @@ wire:
           name: update
           kind: update
           method: PUT
-          path: /api/leads/:id
+          path: /leads/:id
           bindings:
             - param: id
               from: path
@@ -1710,7 +1710,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/linkmans
+          path: /linkmans
           write_projection:
             - name
             - phone
@@ -1721,7 +1721,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/linkmans/:id
+          path: /linkmans/:id
           bindings:
             - param: id
               from: path
@@ -1729,7 +1729,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/linkmans/:id
+          path: /linkmans/:id
           bindings:
             - param: id
               from: path
@@ -1737,12 +1737,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/linkmans
+          path: /linkmans
         - entity: Linkman
           name: update
           kind: update
           method: PUT
-          path: /api/linkmans/:id
+          path: /linkmans/:id
           bindings:
             - param: id
               from: path
@@ -1756,7 +1756,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/order_lines
+          path: /order_lines
           write_projection:
             - order
             - product
@@ -1767,7 +1767,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1775,7 +1775,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1783,12 +1783,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/order_lines
+          path: /order_lines
         - entity: OrderLine
           name: update
           kind: update
           method: PUT
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1802,7 +1802,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/partners
+          path: /partners
           write_projection:
             - name
             - code
@@ -1813,7 +1813,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/partners/:id
+          path: /partners/:id
           bindings:
             - param: id
               from: path
@@ -1821,7 +1821,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/partners/:id
+          path: /partners/:id
           bindings:
             - param: id
               from: path
@@ -1829,12 +1829,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/partners
+          path: /partners
         - entity: Partner
           name: update
           kind: update
           method: PUT
-          path: /api/partners/:id
+          path: /partners/:id
           bindings:
             - param: id
               from: path
@@ -1848,7 +1848,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/products
+          path: /products
           write_projection:
             - category
             - sku
@@ -1859,7 +1859,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1867,7 +1867,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1875,12 +1875,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/products
+          path: /products
         - entity: Product
           name: update
           kind: update
           method: PUT
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1894,7 +1894,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/product_categories
+          path: /product_categories
           write_projection:
             - name
             - sort_order
@@ -1903,7 +1903,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/product_categories/:id
+          path: /product_categories/:id
           bindings:
             - param: id
               from: path
@@ -1911,7 +1911,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/product_categories/:id
+          path: /product_categories/:id
           bindings:
             - param: id
               from: path
@@ -1919,12 +1919,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/product_categories
+          path: /product_categories
         - entity: ProductCategory
           name: update
           kind: update
           method: PUT
-          path: /api/product_categories/:id
+          path: /product_categories/:id
           bindings:
             - param: id
               from: path
@@ -1936,7 +1936,7 @@ wire:
           name: approve
           kind: transition
           method: POST
-          path: /api/quotations/:id/transitions/approve
+          path: /quotations/:id/transitions/approve
           bindings:
             - param: id
               from: path
@@ -1951,7 +1951,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/quotations
+          path: /quotations
           write_projection:
             - quote_no
             - partner
@@ -1960,7 +1960,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/quotations/:id
+          path: /quotations/:id
           bindings:
             - param: id
               from: path
@@ -1968,7 +1968,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/quotations/:id
+          path: /quotations/:id
           bindings:
             - param: id
               from: path
@@ -1976,12 +1976,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/quotations
+          path: /quotations
         - entity: Quotation
           name: mark_lost
           kind: transition
           method: POST
-          path: /api/quotations/:id/transitions/mark_lost
+          path: /quotations/:id/transitions/mark_lost
           bindings:
             - param: id
               from: path
@@ -1996,7 +1996,7 @@ wire:
           name: mark_won
           kind: transition
           method: POST
-          path: /api/quotations/:id/transitions/mark_won
+          path: /quotations/:id/transitions/mark_won
           bindings:
             - param: id
               from: path
@@ -2011,7 +2011,7 @@ wire:
           name: submit
           kind: transition
           method: POST
-          path: /api/quotations/:id/transitions/submit
+          path: /quotations/:id/transitions/submit
           bindings:
             - param: id
               from: path
@@ -2026,7 +2026,7 @@ wire:
           name: update
           kind: update
           method: PUT
-          path: /api/quotations/:id
+          path: /quotations/:id
           bindings:
             - param: id
               from: path
@@ -2038,7 +2038,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/quotation_lines
+          path: /quotation_lines
           write_projection:
             - quotation
             - product
@@ -2049,7 +2049,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/quotation_lines/:id
+          path: /quotation_lines/:id
           bindings:
             - param: id
               from: path
@@ -2057,7 +2057,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/quotation_lines/:id
+          path: /quotation_lines/:id
           bindings:
             - param: id
               from: path
@@ -2065,12 +2065,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/quotation_lines
+          path: /quotation_lines
         - entity: QuotationLine
           name: update
           kind: update
           method: PUT
-          path: /api/quotation_lines/:id
+          path: /quotation_lines/:id
           bindings:
             - param: id
               from: path
@@ -2084,7 +2084,7 @@ wire:
           name: confirm
           kind: transition
           method: POST
-          path: /api/receipts/:id/transitions/confirm
+          path: /receipts/:id/transitions/confirm
           bindings:
             - param: id
               from: path
@@ -2101,7 +2101,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/receipts
+          path: /receipts
           write_projection:
             - order
             - partner
@@ -2112,7 +2112,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/receipts/:id
+          path: /receipts/:id
           bindings:
             - param: id
               from: path
@@ -2120,7 +2120,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/receipts/:id
+          path: /receipts/:id
           bindings:
             - param: id
               from: path
@@ -2128,12 +2128,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/receipts
+          path: /receipts
         - entity: Receipt
           name: update
           kind: update
           method: PUT
-          path: /api/receipts/:id
+          path: /receipts/:id
           bindings:
             - param: id
               from: path
@@ -2147,7 +2147,7 @@ wire:
           name: cancel
           kind: transition
           method: POST
-          path: /api/sales_orders/:id/transitions/cancel
+          path: /sales_orders/:id/transitions/cancel
           bindings:
             - param: id
               from: path
@@ -2163,7 +2163,7 @@ wire:
           name: confirm
           kind: transition
           method: POST
-          path: /api/sales_orders/:id/transitions/confirm
+          path: /sales_orders/:id/transitions/confirm
           bindings:
             - param: id
               from: path
@@ -2179,7 +2179,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/sales_orders
+          path: /sales_orders
           write_projection:
             - order_no
             - partner
@@ -2189,7 +2189,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path
@@ -2197,7 +2197,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path
@@ -2205,12 +2205,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/sales_orders
+          path: /sales_orders
         - entity: SalesOrder
           name: update
           kind: update
           method: PUT
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path

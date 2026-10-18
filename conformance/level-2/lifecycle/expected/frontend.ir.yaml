@@ -266,6 +266,6 @@ pages:
 apis:
     - name: procurement_orders
       entity: ProcurementOrder
-      base: /api/procurement_orders
+      base: /procurement_orders
       source:
         element: Entity.ProcurementOrder

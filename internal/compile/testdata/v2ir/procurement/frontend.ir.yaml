@@ -448,17 +448,17 @@ menus:
 apis:
     - name: suppliers
       entity: Supplier
-      base: /api/suppliers
+      base: /suppliers
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
     - name: purchase_orders
       entity: PurchaseOrder
-      base: /api/purchase_orders
+      base: /purchase_orders
       transitions: true
     - name: purchase_order_lines
       entity: PurchaseOrderLine
-      base: /api/purchase_order_lines
+      base: /purchase_order_lines
 pending:
     - dp:l1
     - dp:l4

@@ -1255,49 +1255,49 @@ menus:
 apis:
     - name: tenants
       entity: Tenant
-      base: /api/tenants
+      base: /tenants
     - name: partners
       entity: Partner
-      base: /api/partners
+      base: /partners
     - name: linkmans
       entity: Linkman
-      base: /api/linkmans
+      base: /linkmans
     - name: product_categories
       entity: ProductCategory
-      base: /api/product_categories
+      base: /product_categories
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
     - name: quotations
       entity: Quotation
-      base: /api/quotations
+      base: /quotations
       transitions: true
     - name: quotation_lines
       entity: QuotationLine
-      base: /api/quotation_lines
+      base: /quotation_lines
     - derive_actions:
         - ship_from_order
       name: sales_orders
       entity: SalesOrder
-      base: /api/sales_orders
+      base: /sales_orders
       transitions: true
     - name: order_lines
       entity: OrderLine
-      base: /api/order_lines
+      base: /order_lines
     - name: delivery_orders
       entity: DeliveryOrder
-      base: /api/delivery_orders
+      base: /delivery_orders
       transitions: true
     - name: delivery_order_lines
       entity: DeliveryOrderLine
-      base: /api/delivery_order_lines
+      base: /delivery_order_lines
     - name: receipts
       entity: Receipt
-      base: /api/receipts
+      base: /receipts
       transitions: true
     - name: partner_balances
       entity: PartnerBalance
-      base: /api/partner_balances
+      base: /partner_balances
 pending:
     - dp:l1
     - dp:l4

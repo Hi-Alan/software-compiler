@@ -21,7 +21,7 @@ entities:
       apis:
         - name: customers
           entity: Customer
-          base: /api/customers
+          base: /customers
       menus:
         - title: 客户
           path: /customers
@@ -132,7 +132,7 @@ entities:
       apis:
         - name: contacts
           entity: Contact
-          base: /api/contacts
+          base: /contacts
       menus:
         - title: 联系人
           path: /contacts
@@ -242,7 +242,7 @@ entities:
       apis:
         - name: products
           entity: Product
-          base: /api/products
+          base: /products
       menus:
         - title: 商品
           path: /products
@@ -353,7 +353,7 @@ entities:
       apis:
         - name: quotes
           entity: Quote
-          base: /api/quotes
+          base: /quotes
       menus:
         - title: 报价单
           path: /quotes
@@ -469,7 +469,7 @@ entities:
       apis:
         - name: quote_lines
           entity: QuoteLine
-          base: /api/quote_lines
+          base: /quote_lines
       menus:
         - title: 报价明细
           path: /quote_lines
@@ -590,7 +590,7 @@ entities:
       apis:
         - name: sales_orders
           entity: SalesOrder
-          base: /api/sales_orders
+          base: /sales_orders
       menus:
         - title: 销售订单
           path: /sales_orders
@@ -711,7 +711,7 @@ entities:
       apis:
         - name: order_lines
           entity: OrderLine
-          base: /api/order_lines
+          base: /order_lines
       menus:
         - title: 订单明细
           path: /order_lines

@@ -507,8 +507,8 @@ func TestWindowTravelsAsBoundParameters(t *testing.T) {
 				continue
 			}
 			seen[p.Name] = true
-			if p.Kind != "date" || p.Layout != analytics.LayoutDate || p.Bound == nil {
-				t.Errorf("parameter %s = %+v, want a date with layout %q and a bound", p.Name, p, analytics.LayoutDate)
+			if p.Kind != "date" || p.Bound == nil {
+				t.Errorf("parameter %s = %+v, want a date kind and a bound", p.Name, p)
 				continue
 			}
 			if *p.Bound != edge {

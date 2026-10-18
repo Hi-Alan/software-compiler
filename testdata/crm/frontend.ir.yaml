@@ -321,16 +321,16 @@ pages:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
       source:
         element: Entity.Customer
     - name: contacts
       entity: Contact
-      base: /api/contacts
+      base: /contacts
       source:
         element: Entity.Contact
     - name: visits
       entity: Visit
-      base: /api/visits
+      base: /visits
       source:
         element: Entity.Visit

@@ -700,31 +700,31 @@ menus:
 apis:
     - name: layout_legacies
       entity: LayoutLegacy
-      base: /api/layout_legacies
+      base: /layout_legacies
     - name: layout_stack2s
       entity: LayoutStack2
-      base: /api/layout_stack2s
+      base: /layout_stack2s
     - name: layout_stack3s
       entity: LayoutStack3
-      base: /api/layout_stack3s
+      base: /layout_stack3s
     - name: layout_side_main_ends
       entity: LayoutSideMainEnd
-      base: /api/layout_side_main_ends
+      base: /layout_side_main_ends
     - name: layout_side_main_starts
       entity: LayoutSideMainStart
-      base: /api/layout_side_main_starts
+      base: /layout_side_main_starts
     - name: layout_dbl_sides
       entity: LayoutDblSide
-      base: /api/layout_dbl_sides
+      base: /layout_dbl_sides
     - name: layout_nsews
       entity: LayoutNsew
-      base: /api/layout_nsews
+      base: /layout_nsews
     - name: layout_arrange_rows
       entity: LayoutArrangeRow
-      base: /api/layout_arrange_rows
+      base: /layout_arrange_rows
     - name: layout_nesteds
       entity: LayoutNested
-      base: /api/layout_nesteds
+      base: /layout_nesteds
 pending:
     - dp:l1
     - dp:l4

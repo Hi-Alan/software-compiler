@@ -40,8 +40,8 @@ type Options struct {
 	InputDir       string
 	OutputDir      string
 	TemplatesDir   string // defaults to "templates"
-	BackendTarget  string // defaults to "laravel"
-	FrontendTarget string // defaults to "vue-tdesign"
+	BackendTarget  string // empty = lowering only, no backend render
+	FrontendTarget string // empty = no frontend render
 	// Pipeline selects the compile pipeline. The empty string and any other
 	// value both run the v2 pipeline; the v1 pipeline was removed at S3d
 	// batch B.

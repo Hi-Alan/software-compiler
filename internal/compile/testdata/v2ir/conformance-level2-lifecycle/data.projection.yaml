@@ -26,7 +26,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -54,13 +54,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/procurement_orders
+              path: /procurement_orders
               response: ProcurementOrderListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -84,7 +84,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/procurement_orders
+              path: /procurement_orders
               response: CreatedId
           input_fields:
             - title
@@ -97,11 +97,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/procurement_orders/:id
+              path: /procurement_orders/:id
               response: ProcurementOrder
             - name: submit
               method: PUT
-              path: /api/procurement_orders/:id
+              path: /procurement_orders/:id
               response: ProcurementOrder
           input_fields:
             - title
@@ -112,7 +112,7 @@ wire:
           name: approve
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/approve
+          path: /procurement_orders/:id/transitions/approve
           bindings:
             - param: id
               from: path
@@ -127,7 +127,7 @@ wire:
           name: cancel
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/cancel
+          path: /procurement_orders/:id/transitions/cancel
           bindings:
             - param: id
               from: path
@@ -154,7 +154,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/procurement_orders
+          path: /procurement_orders
           write_projection:
             - title
             - total_amount
@@ -163,7 +163,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/procurement_orders/:id
+          path: /procurement_orders/:id
           bindings:
             - param: id
               from: path
@@ -171,7 +171,7 @@ wire:
           name: escalate
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/escalate
+          path: /procurement_orders/:id/transitions/escalate
           bindings:
             - param: id
               from: path
@@ -186,7 +186,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/procurement_orders/:id
+          path: /procurement_orders/:id
           bindings:
             - param: id
               from: path
@@ -194,12 +194,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/procurement_orders
+          path: /procurement_orders
         - entity: ProcurementOrder
           name: order
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/order
+          path: /procurement_orders/:id/transitions/order
           bindings:
             - param: id
               from: path
@@ -214,7 +214,7 @@ wire:
           name: receive
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/receive
+          path: /procurement_orders/:id/transitions/receive
           bindings:
             - param: id
               from: path
@@ -229,7 +229,7 @@ wire:
           name: reject
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/reject
+          path: /procurement_orders/:id/transitions/reject
           bindings:
             - param: id
               from: path
@@ -250,7 +250,7 @@ wire:
           name: review
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/review
+          path: /procurement_orders/:id/transitions/review
           bindings:
             - param: id
               from: path
@@ -265,7 +265,7 @@ wire:
           name: submit
           kind: transition
           method: POST
-          path: /api/procurement_orders/:id/transitions/submit
+          path: /procurement_orders/:id/transitions/submit
           bindings:
             - param: id
               from: path
@@ -280,7 +280,7 @@ wire:
           name: update
           kind: update
           method: PUT
-          path: /api/procurement_orders/:id
+          path: /procurement_orders/:id
           bindings:
             - param: id
               from: path

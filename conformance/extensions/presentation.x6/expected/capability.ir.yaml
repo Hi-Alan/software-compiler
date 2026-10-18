@@ -22,7 +22,7 @@ entities:
       apis:
         - name: customers
           entity: Customer
-          base: /api/customers
+          base: /customers
       menus:
         - title: 客户
           path: /customers

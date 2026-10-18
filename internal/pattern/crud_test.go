@@ -288,8 +288,8 @@ func TestCrudAPIs(t *testing.T) {
 	if got.APIs[0].Name != "customers" {
 		t.Fatalf("APIs[0].Name = %q, want customers", got.APIs[0].Name)
 	}
-	if got.APIs[0].Base != "/api/customers" {
-		t.Fatalf("APIs[0].Base = %q, want /api/customers", got.APIs[0].Base)
+	if got.APIs[0].Base != "/customers" {
+		t.Fatalf("APIs[0].Base = %q, want /customers", got.APIs[0].Base)
 	}
 }
 

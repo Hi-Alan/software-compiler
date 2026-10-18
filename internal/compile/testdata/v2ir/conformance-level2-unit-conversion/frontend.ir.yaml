@@ -135,7 +135,7 @@ menus:
 apis:
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
 pending:
     - dp:l1
     - dp:l4

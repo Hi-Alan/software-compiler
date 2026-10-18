@@ -163,18 +163,22 @@ func wireActionsByEntity(c *wire.Contract) map[string][]wire.ActionShape {
 // be resolved here, which charged every target for a spelling — including
 // the ones whose templates mount no entry at all — because this derivation
 // is shared. The key is recorded instead and resolved at the mount point.
-func frontAction(entity string, a wire.ActionShape) (FrontActionView, error) {
+func frontAction(entity string, a wire.ActionShape, transportURL func(string) string) (FrontActionView, error) {
 	verb, ok := clientVerbs[strings.ToUpper(a.Method)]
 	if !ok {
 		return FrontActionView{}, fmt.Errorf("entity %s: action %s declares method %q which no client caller spells", entity, a.Name, a.Method)
+	}
+	path := a.Path
+	if transportURL != nil {
+		path = transportURL(a.Path)
 	}
 	v := FrontActionView{
 		Entity:         entity,
 		Name:           a.Name,
 		Kind:           a.Kind,
 		Method:         verb,
-		Path:           a.Path,
-		PathTS:         tsPath(a.Path),
+		Path:           path,
+		PathTS:         tsPath(path),
 		RowAddressed:   strings.Contains(a.Path, ":id"),
 		SelectionParam: selectionParam(a),
 		RowPayload:     rowPayload(a),
@@ -430,7 +434,7 @@ func frontActionName(prefix, entity, name string) string {
 }
 
 // frontActions builds the entity's mounted action faces in wire order.
-func frontActions(entity string, shapes []wire.ActionShape) ([]FrontActionView, error) {
+func frontActions(entity string, shapes []wire.ActionShape, transportURL func(string) string) ([]FrontActionView, error) {
 	var out []FrontActionView
 	for _, a := range shapes {
 		if !frontActionKinds[a.Kind] {
@@ -439,7 +443,7 @@ func frontActions(entity string, shapes []wire.ActionShape) ([]FrontActionView, 
 			}
 			return nil, fmt.Errorf("entity %s: action %s declares kind %q, which is outside the action kind closed set the frontend mounts (a new kind must land a client-side handler with it, not pass through silently)", entity, a.Name, a.Kind)
 		}
-		v, err := frontAction(entity, a)
+		v, err := frontAction(entity, a, transportURL)
 		if err != nil {
 			return nil, err
 		}
@@ -454,12 +458,12 @@ func frontActions(entity string, shapes []wire.ActionShape) ([]FrontActionView, 
 // an entity the action face knows nothing about would render a page whose
 // row entries came from nowhere, which is the silent-degradation shape the
 // wire discipline forbids.
-func frontEntityActions(entity string, actions map[string][]wire.ActionShape) ([]FrontActionView, error) {
+func frontEntityActions(entity string, actions map[string][]wire.ActionShape, transportURL func(string) string) ([]FrontActionView, error) {
 	shapes, ok := actions[entity]
 	if !ok {
 		return nil, fmt.Errorf("entity %s has no action contracts in the wire contract; the row entries are the action contract's, so the render has no source for them", entity)
 	}
-	return frontActions(entity, shapes)
+	return frontActions(entity, shapes, transportURL)
 }
 
 // frontRowCommands returns the entity's commands the page may mount once

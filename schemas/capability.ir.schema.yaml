@@ -102,12 +102,11 @@ properties:
 $defs:
   expression_rule:
     type: object
-    required: [kind, expression, php]
+    required: [kind, expression]
     properties:
       kind: { type: string, enum: [computed, validation, invariant] }
       field: { type: string }
       expression: { type: string }
-      php: { type: string }
       message: { type: string }
   lifecycle:
     type: object

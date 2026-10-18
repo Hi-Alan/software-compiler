@@ -169,8 +169,3 @@ func ComposeFragmentsWithSep(
 	return strings.Join(parts, sep), nil
 }
 
-// TargetPaths returns skeleton and overlays dirs for a target under templatesRoot.
-func TargetPaths(templatesRoot, target string) (skeleton, overlays string) {
-	base := filepath.Join(templatesRoot, target)
-	return filepath.Join(base, "skeleton"), filepath.Join(base, "overlays")
-}

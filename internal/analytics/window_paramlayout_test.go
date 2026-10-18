@@ -138,35 +138,34 @@ func windowParam(t *testing.T, man *analytics.SQLManifest, queryID, name string,
 }
 
 // TestWindowLayoutFollowsAnchorType is the contract for this batch: the window
-// parameter's Kind and Layout come from the anchor column's BIR temporal type.
+// parameter's Kind comes from the anchor column's BIR temporal type.
 //
-//   - a `date` anchor keeps the date layout and the "date" kind;
-//   - a `datetime` anchor widens BOTH to the datetime layout/kind;
+//   - a `date` anchor keeps the "date" kind;
+//   - a `datetime` anchor widens to the datetime kind;
 //   - a SYSTEM anchor (no declared date_field → created_at) has no BIR type and
-//     must keep the historical date layout/kind unchanged (owner's ruling
-//     covers explicit date_field only).
+//     must keep the historical date kind unchanged (owner's ruling covers
+//     explicit date_field only).
 func TestWindowLayoutFollowsAnchorType(t *testing.T) {
 	man := layoutGenerateFor(t, layoutSpec)
 
 	cases := []struct {
-		query  string
-		nth    int
-		kind   string
-		layout string
-		why    string
+		query string
+		nth   int
+		kind  string
+		why   string
 	}{
-		{"q_date", 0, "date", analytics.LayoutDate, "explicit date anchor"},
-		{"q_datetime", 0, "datetime", analytics.LayoutDateTime, "explicit datetime anchor"},
-		{"q_system", 0, "date", analytics.LayoutDate, "system anchor (no declared type)"},
-		{"q_require_datetime", 0, "datetime", analytics.LayoutDateTime, "require arm on a datetime anchor"},
+		{"q_date", 0, "date", "explicit date anchor"},
+		{"q_datetime", 0, "datetime", "explicit datetime anchor"},
+		{"q_system", 0, "date", "system anchor (no declared type)"},
+		{"q_require_datetime", 0, "datetime", "require arm on a datetime anchor"},
 	}
 	for _, c := range cases {
 		for _, name := range []string{"from", "to"} {
 			p := windowParam(t, man, c.query, name, c.nth)
-			t.Logf("%s :%s => kind=%q layout=%q", c.query, name, p.Kind, p.Layout)
-			if p.Kind != c.kind || p.Layout != c.layout {
-				t.Errorf("%s (%s) :%s = kind %q layout %q, want kind %q layout %q",
-					c.query, c.why, name, p.Kind, p.Layout, c.kind, c.layout)
+			t.Logf("%s :%s => kind=%q", c.query, name, p.Kind)
+			if p.Kind != c.kind {
+				t.Errorf("%s (%s) :%s = kind %q, want kind %q",
+					c.query, c.why, name, p.Kind, c.kind)
 			}
 			if p.Bound == nil {
 				t.Errorf("%s :%s carries no bound; the window edges must stay bound parameters", c.query, name)

@@ -83,7 +83,7 @@ menus:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
 pending:
     - dp:l1
     - dp:l4

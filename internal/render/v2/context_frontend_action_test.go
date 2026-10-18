@@ -35,22 +35,22 @@ func actionFrontWire() *wire.Contract {
 	return &wire.Contract{
 		App: "actions-demo",
 		Actions: []wire.ActionShape{
-			{Entity: actionFrontEntity, Name: "create", Kind: "create", Method: "POST", Path: "/api/quotes"},
-			{Entity: actionFrontEntity, Name: "delete", Kind: "delete", Method: "DELETE", Path: "/api/quotes/:id"},
-			{Entity: actionFrontEntity, Name: "get", Kind: "get", Method: "GET", Path: "/api/quotes/:id"},
-			{Entity: actionFrontEntity, Name: "list", Kind: "list", Method: "GET", Path: "/api/quotes"},
-			{Entity: actionFrontEntity, Name: "update", Kind: "update", Method: "PUT", Path: "/api/quotes/:id"},
-			{Entity: actionFrontEntity, Name: "export", Kind: "export", Method: "GET", Path: "/api/quotes/export"},
-			{Entity: actionFrontEntity, Name: "import_lines", Kind: "command", Method: "POST", Path: "/api/quotes/commands/import_lines",
+			{Entity: actionFrontEntity, Name: "create", Kind: "create", Method: "POST", Path: "/quotes"},
+			{Entity: actionFrontEntity, Name: "delete", Kind: "delete", Method: "DELETE", Path: "/quotes/:id"},
+			{Entity: actionFrontEntity, Name: "get", Kind: "get", Method: "GET", Path: "/quotes/:id"},
+			{Entity: actionFrontEntity, Name: "list", Kind: "list", Method: "GET", Path: "/quotes"},
+			{Entity: actionFrontEntity, Name: "update", Kind: "update", Method: "PUT", Path: "/quotes/:id"},
+			{Entity: actionFrontEntity, Name: "export", Kind: "export", Method: "GET", Path: "/quotes/export"},
+			{Entity: actionFrontEntity, Name: "import_lines", Kind: "command", Method: "POST", Path: "/quotes/commands/import_lines",
 				Bindings: []capir.ActionBindingCap{{Param: "file", From: "body"}}},
 			{
 				Entity: actionFrontEntity, Name: "cancel", Kind: "transition",
-				Method: "POST", Path: "/api/quotes/:id/transitions/cancel",
+				Method: "POST", Path: "/quotes/:id/transitions/cancel",
 				Cases: []wire.ActionCase{{From: "draft", To: "cancelled"}, {From: "sent", To: "cancelled"}},
 			},
 			{
 				Entity: actionFrontEntity, Name: "submit", Kind: "transition",
-				Method: "POST", Path: "/api/quotes/:id/transitions/submit",
+				Method: "POST", Path: "/quotes/:id/transitions/submit",
 				Cases: []wire.ActionCase{{From: "draft", To: "pending"}},
 			},
 		},
@@ -59,9 +59,9 @@ func actionFrontWire() *wire.Contract {
 			Kind:   "list",
 			Entity: actionFrontEntity,
 			Sources: []wire.Source{
-				{Name: "list", Method: "GET", Path: "/api/quotes", Response: "QuoteListResponse"},
-				{Name: "detail", Method: "GET", Path: "/api/quotes/:id", Response: "Quote"},
-				{Name: "submit", Method: "POST", Path: "/api/quotes", Response: "Quote"},
+				{Name: "list", Method: "GET", Path: "/quotes", Response: "QuoteListResponse"},
+				{Name: "detail", Method: "GET", Path: "/quotes/:id", Response: "Quote"},
+				{Name: "submit", Method: "POST", Path: "/quotes", Response: "Quote"},
 			},
 		}},
 	}
@@ -88,7 +88,7 @@ func actionFrontendFixture() *tir.Frontend {
 			{Kind: "form", Entity: actionFrontEntity, Label: "报价单", Path: "/quotes/:id/edit", API: "quotes", Fields: fields,
 				Lifecycle: &tir.PageLifecycle{Field: "state"}},
 		},
-		APIs: []tir.API{{Name: "quotes", Entity: actionFrontEntity, Base: "/api/quotes"}},
+		APIs: []tir.API{{Name: "quotes", Entity: actionFrontEntity, Base: "/quotes"}},
 	}
 }
 
@@ -409,7 +409,7 @@ func TestRenderFrontendRejectsUnmountedActionKind(t *testing.T) {
 	_, err := renderActionFrontendErr(t, func(c *wire.Contract) {
 		c.Actions = append(c.Actions, wire.ActionShape{
 			Entity: actionFrontEntity, Name: "audit", Kind: "audit",
-			Method: "POST", Path: "/api/quotes/audit",
+			Method: "POST", Path: "/quotes/audit",
 		})
 	})
 	if err == nil || !strings.Contains(err.Error(), "kind \"audit\"") {
@@ -500,12 +500,12 @@ func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 	_ = loadFixture(t, dir) // the registry is loaded for its closed-set validation, not read by the derivation
 	entity := "Ticket"
 	got, err := frontActions(entity, []wire.ActionShape{
-		{Entity: entity, Name: "approve", Kind: "transition", Method: "POST", Path: "/api/tickets/:id/transitions/approve",
+		{Entity: entity, Name: "approve", Kind: "transition", Method: "POST", Path: "/tickets/:id/transitions/approve",
 			Cases: []wire.ActionCase{{From: "open", To: "done"}}},
-		{Entity: entity, Name: "notify", Kind: "command", Method: "POST", Path: "/api/tickets/commands/notify"},
-		{Entity: entity, Name: "export", Kind: "export", Method: "GET", Path: "/api/tickets/export"},
-		{Entity: entity, Name: "update", Kind: "update", Method: "PUT", Path: "/api/tickets/:id"},
-	})
+		{Entity: entity, Name: "notify", Kind: "command", Method: "POST", Path: "/tickets/commands/notify"},
+		{Entity: entity, Name: "export", Kind: "export", Method: "GET", Path: "/tickets/export"},
+		{Entity: entity, Name: "update", Kind: "update", Method: "PUT", Path: "/tickets/:id"},
+	}, nil)
 	if err != nil {
 		t.Fatalf("frontActions: %v", err)
 	}
@@ -515,18 +515,18 @@ func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 	want := []FrontActionView{
 		{
 			Entity: entity, Name: "approve", Kind: "transition", Method: "post",
-			Path: "/api/tickets/:id/transitions/approve", PathTS: "/api/tickets/${id}/transitions/approve",
+			Path: "/tickets/:id/transitions/approve", PathTS: "/tickets/${id}/transitions/approve",
 			Function: "transitionTicketApprove", Label: "approve", RowAddressed: true,
 			Cases: []FrontActionCase{{From: "open", To: "done"}},
 		},
 		{
 			Entity: entity, Name: "notify", Kind: "command", Method: "post",
-			Path: "/api/tickets/commands/notify", PathTS: "/api/tickets/commands/notify",
+			Path: "/tickets/commands/notify", PathTS: "/tickets/commands/notify",
 			Function: "commandTicketNotify", Label: "notify", HasBody: true,
 		},
 		{
 			Entity: entity, Name: "export", Kind: "export", Method: "get",
-			Path: "/api/tickets/export", PathTS: "/api/tickets/export",
+			Path: "/tickets/export", PathTS: "/tickets/export",
 			Function: "exportTicket",
 			// The label is the target's spelling of the role (S5b-B B-5),
 			// never a string the IR carried — and it is resolved where the
@@ -567,8 +567,8 @@ func TestFrontActionsRejectUnspellableMethod(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
 	_ = loadFixture(t, dir) // loaded for the closed-set validation it asserts, not read by the derivation
 	_, err := frontActions("Ticket", []wire.ActionShape{
-		{Entity: "Ticket", Name: "approve", Kind: "transition", Method: "PATCH", Path: "/api/tickets/:id"},
-	})
+		{Entity: "Ticket", Name: "approve", Kind: "transition", Method: "PATCH", Path: "/tickets/:id"},
+	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "PATCH") {
 		t.Fatalf("an unspellable method must fail, got %v", err)
 	}
@@ -623,7 +623,7 @@ func selectionCommand(name string, bindings ...capir.ActionBindingCap) func(*wir
 	return func(c *wire.Contract) {
 		c.Actions = append(c.Actions, wire.ActionShape{
 			Entity: actionFrontEntity, Name: name, Kind: "command",
-			Method: "POST", Path: "/api/quotes/commands/" + name,
+			Method: "POST", Path: "/quotes/commands/" + name,
 			Bindings: bindings,
 		})
 	}

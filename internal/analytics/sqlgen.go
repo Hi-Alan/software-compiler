@@ -134,10 +134,6 @@ type SQLParam struct {
 	// executor how to bind, and it is why the boolean key pair travels as two
 	// parameters instead of as a literal pair spelled in this file.
 	Kind string `json:"kind" yaml:"kind"`
-	// Layout is the storage format the executor uses to materialise Bound
-	// (see window.go's LayoutDate / LayoutDateTime). Present on a window
-	// parameter; absent on a value parameter, which carries no window.
-	Layout string `json:"layout,omitempty" yaml:"layout,omitempty"`
 	// Bound is THIS edge's offsets-from-anchor expression. Present on a window
 	// parameter; absent on a value parameter.
 	Bound *Bound `json:"bound,omitempty" yaml:"bound,omitempty"`
@@ -622,21 +618,20 @@ func (b *sqlBuilder) value(kind, v string) string {
 // A date's text form is deliberately not recorded here: it is the engine's
 // business and the executor already owns it. What the manifest records is
 // WHICH bound each edge is — the resolved offsets-from-anchor (window.go),
-// separately for from and to — plus the layout the executor materialises it in.
+// separately for from and to. The executor materialises each bound from Kind.
 //
 // anchorKind is the anchor column's BIR temporal type (QueryIR.DateFieldKind),
-// resolved at compile time. `datetime` widens both the Layout and the Kind from
-// the date defaults (window.go's paramLayout); an empty kind — a system anchor,
-// which has no declared type — keeps the historical date behaviour.
+// resolved at compile time. `datetime` widens Kind from the date default; an
+// empty kind — a system anchor, which has no declared type — keeps the
+// historical date behaviour.
 func (b *sqlBuilder) windowPredicates(col string, win *WindowIR, anchorKind string) []string {
 	from, to := windowBounds(win)
 	kind := anchorKind
 	if kind == "" {
 		kind = "date"
 	}
-	layout := paramLayout(kind)
-	fromParam := b.param(SQLParam{Name: "from", Kind: kind, Layout: layout, Bound: &from})
-	toParam := b.param(SQLParam{Name: "to", Kind: kind, Layout: layout, Bound: &to})
+	fromParam := b.param(SQLParam{Name: "from", Kind: kind, Bound: &from})
+	toParam := b.param(SQLParam{Name: "to", Kind: kind, Bound: &to})
 	return []string{col + " >= " + fromParam, col + " < " + toParam}
 }
 

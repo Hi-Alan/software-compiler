@@ -622,21 +622,21 @@ pages:
 apis:
     - name: suppliers
       entity: Supplier
-      base: /api/suppliers
+      base: /suppliers
       source:
         element: Entity.Supplier
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
       source:
         element: Entity.Product
     - name: purchase_orders
       entity: PurchaseOrder
-      base: /api/purchase_orders
+      base: /purchase_orders
       source:
         element: Entity.PurchaseOrder
     - name: purchase_order_lines
       entity: PurchaseOrderLine
-      base: /api/purchase_order_lines
+      base: /purchase_order_lines
       source:
         element: Entity.PurchaseOrderLine

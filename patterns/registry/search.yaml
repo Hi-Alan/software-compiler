@@ -283,7 +283,7 @@ expansion:
   deterministic: true
   idempotence_scope: same_input_fragment
   naming:
-    resource_path: pluralize(snance_case(host.name))
+    resource_path: pluralize(snake_case(host.name))
     api_id: "search.{resource_path}"
     saved_view_api_id: "saved_view_{resource_path}_v1"
     list_route: /{resource_path}

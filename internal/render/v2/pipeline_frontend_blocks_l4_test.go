@@ -86,8 +86,8 @@ func blocksWire() *wire.Contract {
 		// fixture gets wrong — the page would render and the fetcher would not
 		// exist — so the fixture states both halves.
 		Sources: []wire.Source{
-			{Name: "list", Method: "GET", Path: "/api/customers", Response: "CustomerListResponse"},
-			{Name: "related_invoices", Method: "GET", Path: "/api/invoices", Response: "InvoiceListResponse"},
+			{Name: "list", Method: "GET", Path: "/customers", Response: "CustomerListResponse"},
+			{Name: "related_invoices", Method: "GET", Path: "/invoices", Response: "InvoiceListResponse"},
 		},
 	})
 	return c
@@ -351,8 +351,8 @@ func TestRenderRealTemplateBlocksReadTheApiClient(t *testing.T) {
 				// assertion below checks. Two sources would be the duplicate
 				// this rule prevents.
 				Sources: []wire.Source{
-					{Name: "list", Method: "GET", Path: "/api/customers", Response: "CustomerListResponse"},
-					{Name: "related_invoices", Method: "GET", Path: "/api/invoices", Response: "InvoiceListResponse"},
+					{Name: "list", Method: "GET", Path: "/customers", Response: "CustomerListResponse"},
+					{Name: "related_invoices", Method: "GET", Path: "/invoices", Response: "InvoiceListResponse"},
 				},
 			})
 			r.SetWire(c)

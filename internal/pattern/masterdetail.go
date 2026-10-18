@@ -98,7 +98,7 @@ func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 
 // RenderTouches declares the Target IR semantics this Pattern relies on.
 // master-detail reuses crud's endpoints/pages; it adds cascade FK semantics on
-// the backend resource relations, which Laravel renders via the foreignId overlay.
+// the backend resource relations, which the target's foreign-key column overlay renders.
 func (MasterDetailPattern) RenderTouches() RenderTouches {
 	return RenderTouches{
 		Actions:   append([]string{}, crudActions...),

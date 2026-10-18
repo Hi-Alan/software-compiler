@@ -23,7 +23,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -50,13 +50,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -77,7 +77,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/customers
+              path: /customers
               response: CreatedId
           input_fields:
             - tier
@@ -89,11 +89,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
             - name: submit
               method: PUT
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
           input_fields:
             - tier
@@ -103,7 +103,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/customers
+          path: /customers
           write_projection:
             - name
             - tier
@@ -112,7 +112,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -120,7 +120,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -128,12 +128,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/customers
+          path: /customers
         - entity: Customer
           name: update
           kind: update
           method: PUT
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path

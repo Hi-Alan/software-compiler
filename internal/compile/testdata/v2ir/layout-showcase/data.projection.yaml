@@ -21,7 +21,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -58,7 +58,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -95,7 +95,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -132,7 +132,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -169,7 +169,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -206,7 +206,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -243,7 +243,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -280,7 +280,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -317,7 +317,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -344,13 +344,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_legacies
+              path: /layout_legacies
               response: LayoutLegacyListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -392,7 +392,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_legacies
+              path: /layout_legacies
               response: CreatedId
           input_fields:
             - title
@@ -404,11 +404,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_legacies/:id
+              path: /layout_legacies/:id
               response: LayoutLegacy
             - name: submit
               method: PUT
-              path: /api/layout_legacies/:id
+              path: /layout_legacies/:id
               response: LayoutLegacy
           input_fields:
             - title
@@ -420,13 +420,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_stack2s
+              path: /layout_stack2s
               response: LayoutStack2ListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -468,7 +468,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_stack2s
+              path: /layout_stack2s
               response: CreatedId
           input_fields:
             - title
@@ -480,11 +480,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_stack2s/:id
+              path: /layout_stack2s/:id
               response: LayoutStack2
             - name: submit
               method: PUT
-              path: /api/layout_stack2s/:id
+              path: /layout_stack2s/:id
               response: LayoutStack2
           input_fields:
             - title
@@ -496,13 +496,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_stack3s
+              path: /layout_stack3s
               response: LayoutStack3ListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -544,7 +544,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_stack3s
+              path: /layout_stack3s
               response: CreatedId
           input_fields:
             - title
@@ -556,11 +556,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_stack3s/:id
+              path: /layout_stack3s/:id
               response: LayoutStack3
             - name: submit
               method: PUT
-              path: /api/layout_stack3s/:id
+              path: /layout_stack3s/:id
               response: LayoutStack3
           input_fields:
             - title
@@ -572,13 +572,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_side_main_ends
+              path: /layout_side_main_ends
               response: LayoutSideMainEndListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -599,7 +599,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_side_main_ends
+              path: /layout_side_main_ends
               response: CreatedId
           input_fields:
             - title
@@ -611,11 +611,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_side_main_ends/:id
+              path: /layout_side_main_ends/:id
               response: LayoutSideMainEnd
             - name: submit
               method: PUT
-              path: /api/layout_side_main_ends/:id
+              path: /layout_side_main_ends/:id
               response: LayoutSideMainEnd
           input_fields:
             - title
@@ -627,13 +627,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_side_main_starts
+              path: /layout_side_main_starts
               response: LayoutSideMainStartListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -654,7 +654,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_side_main_starts
+              path: /layout_side_main_starts
               response: CreatedId
           input_fields:
             - title
@@ -666,11 +666,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_side_main_starts/:id
+              path: /layout_side_main_starts/:id
               response: LayoutSideMainStart
             - name: submit
               method: PUT
-              path: /api/layout_side_main_starts/:id
+              path: /layout_side_main_starts/:id
               response: LayoutSideMainStart
           input_fields:
             - title
@@ -682,13 +682,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_dbl_sides
+              path: /layout_dbl_sides
               response: LayoutDblSideListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -730,7 +730,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_dbl_sides
+              path: /layout_dbl_sides
               response: CreatedId
           input_fields:
             - title
@@ -742,11 +742,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_dbl_sides/:id
+              path: /layout_dbl_sides/:id
               response: LayoutDblSide
             - name: submit
               method: PUT
-              path: /api/layout_dbl_sides/:id
+              path: /layout_dbl_sides/:id
               response: LayoutDblSide
           input_fields:
             - title
@@ -758,13 +758,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_nsews
+              path: /layout_nsews
               response: LayoutNsewListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -806,7 +806,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_nsews
+              path: /layout_nsews
               response: CreatedId
           input_fields:
             - title
@@ -818,11 +818,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_nsews/:id
+              path: /layout_nsews/:id
               response: LayoutNsew
             - name: submit
               method: PUT
-              path: /api/layout_nsews/:id
+              path: /layout_nsews/:id
               response: LayoutNsew
           input_fields:
             - title
@@ -834,13 +834,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_arrange_rows
+              path: /layout_arrange_rows
               response: LayoutArrangeRowListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -882,7 +882,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_arrange_rows
+              path: /layout_arrange_rows
               response: CreatedId
           input_fields:
             - title
@@ -894,11 +894,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_arrange_rows/:id
+              path: /layout_arrange_rows/:id
               response: LayoutArrangeRow
             - name: submit
               method: PUT
-              path: /api/layout_arrange_rows/:id
+              path: /layout_arrange_rows/:id
               response: LayoutArrangeRow
           input_fields:
             - title
@@ -910,13 +910,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/layout_nesteds
+              path: /layout_nesteds
               response: LayoutNestedListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -958,7 +958,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/layout_nesteds
+              path: /layout_nesteds
               response: CreatedId
           input_fields:
             - title
@@ -970,11 +970,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/layout_nesteds/:id
+              path: /layout_nesteds/:id
               response: LayoutNested
             - name: submit
               method: PUT
-              path: /api/layout_nesteds/:id
+              path: /layout_nesteds/:id
               response: LayoutNested
           input_fields:
             - title
@@ -984,7 +984,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_arrange_rows
+          path: /layout_arrange_rows
           write_projection:
             - title
             - segment
@@ -992,7 +992,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_arrange_rows/:id
+          path: /layout_arrange_rows/:id
           bindings:
             - param: id
               from: path
@@ -1000,7 +1000,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_arrange_rows/:id
+          path: /layout_arrange_rows/:id
           bindings:
             - param: id
               from: path
@@ -1008,12 +1008,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_arrange_rows
+          path: /layout_arrange_rows
         - entity: LayoutArrangeRow
           name: update
           kind: update
           method: PUT
-          path: /api/layout_arrange_rows/:id
+          path: /layout_arrange_rows/:id
           bindings:
             - param: id
               from: path
@@ -1024,7 +1024,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_dbl_sides
+          path: /layout_dbl_sides
           write_projection:
             - title
             - segment
@@ -1032,7 +1032,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_dbl_sides/:id
+          path: /layout_dbl_sides/:id
           bindings:
             - param: id
               from: path
@@ -1040,7 +1040,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_dbl_sides/:id
+          path: /layout_dbl_sides/:id
           bindings:
             - param: id
               from: path
@@ -1048,12 +1048,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_dbl_sides
+          path: /layout_dbl_sides
         - entity: LayoutDblSide
           name: update
           kind: update
           method: PUT
-          path: /api/layout_dbl_sides/:id
+          path: /layout_dbl_sides/:id
           bindings:
             - param: id
               from: path
@@ -1064,7 +1064,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_legacies
+          path: /layout_legacies
           write_projection:
             - title
             - segment
@@ -1072,7 +1072,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_legacies/:id
+          path: /layout_legacies/:id
           bindings:
             - param: id
               from: path
@@ -1080,7 +1080,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_legacies/:id
+          path: /layout_legacies/:id
           bindings:
             - param: id
               from: path
@@ -1088,12 +1088,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_legacies
+          path: /layout_legacies
         - entity: LayoutLegacy
           name: update
           kind: update
           method: PUT
-          path: /api/layout_legacies/:id
+          path: /layout_legacies/:id
           bindings:
             - param: id
               from: path
@@ -1104,7 +1104,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_nesteds
+          path: /layout_nesteds
           write_projection:
             - title
             - segment
@@ -1112,7 +1112,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_nesteds/:id
+          path: /layout_nesteds/:id
           bindings:
             - param: id
               from: path
@@ -1120,7 +1120,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_nesteds/:id
+          path: /layout_nesteds/:id
           bindings:
             - param: id
               from: path
@@ -1128,12 +1128,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_nesteds
+          path: /layout_nesteds
         - entity: LayoutNested
           name: update
           kind: update
           method: PUT
-          path: /api/layout_nesteds/:id
+          path: /layout_nesteds/:id
           bindings:
             - param: id
               from: path
@@ -1144,7 +1144,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_nsews
+          path: /layout_nsews
           write_projection:
             - title
             - segment
@@ -1152,7 +1152,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_nsews/:id
+          path: /layout_nsews/:id
           bindings:
             - param: id
               from: path
@@ -1160,7 +1160,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_nsews/:id
+          path: /layout_nsews/:id
           bindings:
             - param: id
               from: path
@@ -1168,12 +1168,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_nsews
+          path: /layout_nsews
         - entity: LayoutNsew
           name: update
           kind: update
           method: PUT
-          path: /api/layout_nsews/:id
+          path: /layout_nsews/:id
           bindings:
             - param: id
               from: path
@@ -1184,7 +1184,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_side_main_ends
+          path: /layout_side_main_ends
           write_projection:
             - title
             - segment
@@ -1192,7 +1192,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_side_main_ends/:id
+          path: /layout_side_main_ends/:id
           bindings:
             - param: id
               from: path
@@ -1200,7 +1200,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_side_main_ends/:id
+          path: /layout_side_main_ends/:id
           bindings:
             - param: id
               from: path
@@ -1208,12 +1208,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_side_main_ends
+          path: /layout_side_main_ends
         - entity: LayoutSideMainEnd
           name: update
           kind: update
           method: PUT
-          path: /api/layout_side_main_ends/:id
+          path: /layout_side_main_ends/:id
           bindings:
             - param: id
               from: path
@@ -1224,7 +1224,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_side_main_starts
+          path: /layout_side_main_starts
           write_projection:
             - title
             - segment
@@ -1232,7 +1232,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_side_main_starts/:id
+          path: /layout_side_main_starts/:id
           bindings:
             - param: id
               from: path
@@ -1240,7 +1240,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_side_main_starts/:id
+          path: /layout_side_main_starts/:id
           bindings:
             - param: id
               from: path
@@ -1248,12 +1248,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_side_main_starts
+          path: /layout_side_main_starts
         - entity: LayoutSideMainStart
           name: update
           kind: update
           method: PUT
-          path: /api/layout_side_main_starts/:id
+          path: /layout_side_main_starts/:id
           bindings:
             - param: id
               from: path
@@ -1264,7 +1264,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_stack2s
+          path: /layout_stack2s
           write_projection:
             - title
             - segment
@@ -1272,7 +1272,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_stack2s/:id
+          path: /layout_stack2s/:id
           bindings:
             - param: id
               from: path
@@ -1280,7 +1280,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_stack2s/:id
+          path: /layout_stack2s/:id
           bindings:
             - param: id
               from: path
@@ -1288,12 +1288,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_stack2s
+          path: /layout_stack2s
         - entity: LayoutStack2
           name: update
           kind: update
           method: PUT
-          path: /api/layout_stack2s/:id
+          path: /layout_stack2s/:id
           bindings:
             - param: id
               from: path
@@ -1304,7 +1304,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/layout_stack3s
+          path: /layout_stack3s
           write_projection:
             - title
             - segment
@@ -1312,7 +1312,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/layout_stack3s/:id
+          path: /layout_stack3s/:id
           bindings:
             - param: id
               from: path
@@ -1320,7 +1320,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/layout_stack3s/:id
+          path: /layout_stack3s/:id
           bindings:
             - param: id
               from: path
@@ -1328,12 +1328,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/layout_stack3s
+          path: /layout_stack3s
         - entity: LayoutStack3
           name: update
           kind: update
           method: PUT
-          path: /api/layout_stack3s/:id
+          path: /layout_stack3s/:id
           bindings:
             - param: id
               from: path

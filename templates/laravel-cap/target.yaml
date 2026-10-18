@@ -200,6 +200,12 @@ pagination:
   default_size: 20
   max_size: 100
 
+transport:
+  api_prefix: /api
+
+service:
+  sort_required_params_first: true
+
 paths:
   numeric_input: "app/Services/NumericInput.php"
   migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"

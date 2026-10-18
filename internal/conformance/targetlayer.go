@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
@@ -343,6 +344,20 @@ func runVerifyCheckInImage(check render2.VerifyCheck, workDir string) error {
 	if err != nil {
 		if exitCodeOf(err) == check.ExpectExit {
 			// The only legal non-zero outcome: the final step's declared one.
+		} else if isSIGKILL(err) {
+			// A container killed by SIGKILL (exit status 137) is the canonical
+			// signature of the OOM killer. This is an environment/resource
+			// problem — NOT a defect in the generated artifact — so we must
+			// say so explicitly, otherwise the failure reads like a product bug
+			// and wastes a whole diagnosis cycle (see actions.x6 137 incident).
+			return fmt.Errorf("image %s: container killed by SIGKILL (exit status 137) — almost certainly the OOM killer.\n"+
+				"The verify container runs inside the OrbStack Linux VM (Total Memory ~15.66GiB), not the macOS host.\n"+
+				"A full `composer install` (Laravel 12 dependency tree) can spike past the VM's free memory when other\n"+
+				"containers/services are occupying the VM. Mitigations, in order of preference:\n"+
+				"  1. stop unrelated containers before conformance: docker stop <other-containers>\n"+
+				"  2. raise the OrbStack VM memory limit (Settings -> Resources)\n"+
+				"  3. pre-bake vendor/ into the acceptance image so `composer install` is skipped\n"+
+				"Underlying error: %v", check.Image, err)
 		} else {
 			return fmt.Errorf("image %s: %v\n%s", check.Image, err, tailOf(stderr.String()))
 		}
@@ -429,6 +444,21 @@ func exitCodeOf(err error) int {
 		return exitErr.ExitCode()
 	}
 	return -1
+}
+
+// isSIGKILL reports whether err comes from a process killed by SIGKILL
+// (signal 9), reported by the shell/Go as "exit status 137" (128+9).
+// exitCodeOf returns -1 in this case (Go's ExitCode() is -1 on signal), so we
+// must inspect the signal directly, with the error-string form as a fallback.
+func isSIGKILL(err error) bool {
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return false
+	}
+	if ws, ok := exitErr.Sys().(syscall.WaitStatus); ok {
+		return ws.Signal() == syscall.SIGKILL
+	}
+	return strings.Contains(err.Error(), "exit status 137")
 }
 
 func tailOf(s string) string {

@@ -85,16 +85,12 @@
       "type": "object",
       "description": "一个绑定参数。值一律 BOUND（:name），绝不内联进 SQL 文本。",
       "additionalProperties": false,
-      "required": ["name", "kind", "layout", "bound"],
+      "required": ["name", "kind", "bound"],
       "properties": {
         "name": { "type": "string", "description": "参数名（如 from / to）。" },
         "kind": {
           "type": "string",
           "description": "值类型。已观测：date。契约允许 date/text/number/boolean（见 6-4），此处**不枚举**以免复制闭集。"
-        },
-        "layout": {
-          "type": "string",
-          "description": "日期/时间格式约定。已观测：2006-01-02。"
         },
         "bound": { "$ref": "#/$defs/bound" }
       }

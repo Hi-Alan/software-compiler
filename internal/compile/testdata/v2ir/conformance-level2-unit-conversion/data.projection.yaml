@@ -43,7 +43,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -71,13 +71,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - filter
                 - sort
                 - sort_dir
@@ -110,7 +110,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/products
+              path: /products
               response: CreatedId
           input_fields:
             - price
@@ -126,11 +126,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/products/:id
+              path: /products/:id
               response: Product
             - name: submit
               method: PUT
-              path: /api/products/:id
+              path: /products/:id
               response: Product
           input_fields:
             - price
@@ -144,7 +144,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/products
+          path: /products
           write_projection:
             - price
             - yen_price
@@ -156,7 +156,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -164,7 +164,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -172,12 +172,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/products
+          path: /products
         - entity: Product
           name: update
           kind: update
           method: PUT
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path

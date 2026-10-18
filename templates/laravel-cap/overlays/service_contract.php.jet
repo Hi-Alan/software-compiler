@@ -23,7 +23,7 @@ interface {{ .Class }}Contract
      * Parameters (declared in the Business IR, in declaration order):
      *
 {{- range .Params }}
-     *  - ${{ .PHPName }} ({{ .PHPType }}{{ if .Nullable }}, optional{{ end }})
+     *  - ${{ .Name }} ({{ .Type }}{{ if .Nullable }}, optional{{ end }})
 {{- end }}
      *
 {{- end }}
@@ -38,5 +38,5 @@ interface {{ .Class }}Contract
      * @throws \LogicException while the implementation is the seeded stub
 {{- end }}
      */
-    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.PHPType }} ${{ p.PHPName }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array;
+    public function execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.Type }} ${{ p.Name }}{{ if p.Nullable }} = null{{ end }}{{ end }}): array;
 }

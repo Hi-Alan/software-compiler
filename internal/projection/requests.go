@@ -63,11 +63,11 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 		if ec.MaxPageSize > 0 {
 			rp.MaxSize = ec.MaxPageSize
 		}
-		queryKeys := []string{"filter", "page", "page_size", "search", "sort", "sort_dir"}
+		queryKeys := []string{"filter", "page", "size", "search", "sort", "sort_dir"}
 		if ec.CursorSupport {
 			rp.Mode = "cursor"
 			rp.StableSortKey = ec.StableSortColumn
-			queryKeys = []string{"cursor", "filter", "page_size", "search", "sort", "sort_dir"}
+			queryKeys = []string{"cursor", "filter", "size", "search", "sort", "sort_dir"}
 		}
 		if rp.DefaultSize > rp.MaxSize {
 			diags = append(diags, requestError(ec.Entity, "default page size exceeds maximum"))

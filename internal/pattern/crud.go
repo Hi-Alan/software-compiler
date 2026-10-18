@@ -153,7 +153,7 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		APIs: []capir.APICap{{
 			Name:   apiName,
 			Entity: e.Name,
-			Base:   "/api/" + path,
+			Base:   "/" + path,
 		}},
 		Menus: []capir.MenuCap{{
 			Title: e.Label,

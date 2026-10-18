@@ -24,7 +24,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -65,7 +65,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -107,7 +107,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -134,13 +134,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -163,7 +163,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/customers
+              path: /customers
               response: CreatedId
           input_fields:
             - name
@@ -176,11 +176,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
             - name: submit
               method: PUT
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
           input_fields:
             - name
@@ -193,13 +193,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/contacts
+              path: /contacts
               response: ContactListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -222,16 +222,16 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/contacts
+              path: /contacts
               response: CreatedId
           input_fields:
             - name
@@ -244,20 +244,20 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/contacts/:id
+              path: /contacts/:id
               response: Contact
             - name: submit
               method: PUT
-              path: /api/contacts/:id
+              path: /contacts/:id
               response: Contact
           input_fields:
             - name
@@ -270,13 +270,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/visits
+              path: /visits
               response: VisitListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -289,15 +289,15 @@ wire:
                 - updated_at
             - name: stats
               method: GET
-              path: /api/visits/stats
+              path: /visits/stats
               response: MetricsSummary
             - name: breakdown_by_status
               method: GET
-              path: /api/visits/breakdowns/by_status
+              path: /visits/breakdowns/by_status
               response: BreakdownRows
             - name: breakdown_by_customer_level
               method: GET
-              path: /api/visits/breakdowns/by_customer_level
+              path: /visits/breakdowns/by_customer_level
               response: BreakdownRows
           row_fields:
             - id
@@ -307,7 +307,7 @@ wire:
           stats:
             block_id: Visit-stats
             kind: stat-bar
-            endpoint: /api/visits/stats
+            endpoint: /visits/stats
             ranges:
                 - name: this_week
                   label: 本周
@@ -510,7 +510,7 @@ wire:
               kind: breakdown-table
               name: by_status
               label: 状态分布
-              endpoint: /api/visits/breakdowns/by_status
+              endpoint: /visits/breakdowns/by_status
               metric:
                 name: visit_count
                 label: 拜访数
@@ -560,7 +560,7 @@ wire:
               kind: breakdown-table
               name: by_customer_level
               label: 客户等级分布
-              endpoint: /api/visits/breakdowns/by_customer_level
+              endpoint: /visits/breakdowns/by_customer_level
               metric:
                 name: deal_total
                 label: 商机总额
@@ -606,16 +606,16 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/visits
+              path: /visits
               response: CreatedId
           input_fields:
             - customer
@@ -628,20 +628,20 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/visits/:id
+              path: /visits/:id
               response: Visit
             - name: submit
               method: PUT
-              path: /api/visits/:id
+              path: /visits/:id
               response: Visit
           input_fields:
             - customer
@@ -652,7 +652,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/contacts
+          path: /contacts
           write_projection:
             - name
             - email
@@ -661,7 +661,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -669,7 +669,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -677,12 +677,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/contacts
+          path: /contacts
         - entity: Contact
           name: update
           kind: update
           method: PUT
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -694,7 +694,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/customers
+          path: /customers
           write_projection:
             - name
             - phone
@@ -703,7 +703,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -711,7 +711,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -719,12 +719,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/customers
+          path: /customers
         - entity: Customer
           name: update
           kind: update
           method: PUT
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -736,7 +736,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/visits
+          path: /visits
           write_projection:
             - customer
             - status
@@ -745,7 +745,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/visits/:id
+          path: /visits/:id
           bindings:
             - param: id
               from: path
@@ -753,12 +753,12 @@ wire:
           name: export
           kind: export
           method: GET
-          path: /api/visits/export
+          path: /visits/export
         - entity: Visit
           name: get
           kind: get
           method: GET
-          path: /api/visits/:id
+          path: /visits/:id
           bindings:
             - param: id
               from: path
@@ -766,12 +766,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/visits
+          path: /visits
         - entity: Visit
           name: update
           kind: update
           method: PUT
-          path: /api/visits/:id
+          path: /visits/:id
           bindings:
             - param: id
               from: path

@@ -22,6 +22,7 @@ overlays:
   # --- app scope ---
   - {name: go_mod,   template: go_mod.go.jet,   scope: app,   slot: go_mod}
   - {name: main,     template: main.go.jet,     scope: app,   slot: main}
+  - {name: mount,    template: mount.go.jet,    scope: app,   slot: mount}
   - {name: routes,   template: routes.go.jet,   scope: app,   slot: routes}
   - {name: services, template: services.go.jet, scope: app,   slot: services}
 

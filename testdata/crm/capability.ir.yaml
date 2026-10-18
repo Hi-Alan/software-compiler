@@ -21,7 +21,7 @@ entities:
       apis:
         - name: customers
           entity: Customer
-          base: /api/customers
+          base: /customers
       menus:
         - title: 客户
           path: /customers
@@ -132,7 +132,7 @@ entities:
       apis:
         - name: contacts
           entity: Contact
-          base: /api/contacts
+          base: /contacts
       menus:
         - title: 联系人
           path: /contacts
@@ -244,7 +244,7 @@ entities:
       apis:
         - name: visits
           entity: Visit
-          base: /api/visits
+          base: /visits
       menus:
         - title: 拜访
           path: /visits

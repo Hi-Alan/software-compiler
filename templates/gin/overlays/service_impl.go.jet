@@ -19,7 +19,7 @@ import "fmt"
 type {{ .Class }} struct{}
 
 // Execute implements {{ .ContractClass }}.
-func ({{ .Class }}) Execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ p.PHPName }} {{ if p.Nullable }}*{{ end }}{{ p.PHPType }}{{ end }}) (map[string]any, error) {
+func ({{ .Class }}) Execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ p.Name }} {{ if p.Nullable }}*{{ end }}{{ p.Type }}{{ end }}) (map[string]any, error) {
 	// TODO: replace the stub with the real implementation.
 	return nil, fmt.Errorf("{{ .Class }}.Execute is not implemented yet")
 }

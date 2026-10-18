@@ -793,36 +793,36 @@ pages:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
       source:
         element: Entity.Customer
     - name: contacts
       entity: Contact
-      base: /api/contacts
+      base: /contacts
       source:
         element: Entity.Contact
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
       source:
         element: Entity.Product
     - name: quotes
       entity: Quote
-      base: /api/quotes
+      base: /quotes
       source:
         element: Entity.Quote
     - name: quote_lines
       entity: QuoteLine
-      base: /api/quote_lines
+      base: /quote_lines
       source:
         element: Entity.QuoteLine
     - name: sales_orders
       entity: SalesOrder
-      base: /api/sales_orders
+      base: /sales_orders
       source:
         element: Entity.SalesOrder
     - name: order_lines
       entity: OrderLine
-      base: /api/order_lines
+      base: /order_lines
       source:
         element: Entity.OrderLine

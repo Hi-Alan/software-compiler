@@ -245,18 +245,18 @@ Usage:
                   (seed the input corpus i18n/<locale>.yaml once per declared
                   target locale; an existing file is never overwritten)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
-                  [--extension id]...  (ids: presentation.x6, wire.x6, targets.x6)
+                  [--extension id]...  (ids: %s)
   scc codes
   scc version
 
 Flags:
   --backend   Backend target (default: laravel; available: %s)
   --frontend  Frontend target (default: vue-tdesign; available: %s)
-  --pipeline  Compiler pipeline: v2 (default; S3a/S3b batches: CapIR →
-              internal/lower → internal/tir, writes the .v2 IR artifacts
-              and renders the requested targets via templates/* —
-              laravel backend and vue-tdesign frontend).
-              "v2" is the only accepted value; every other value is rejected.
+  --pipeline  Compiler pipeline: v2 (default; CapIR → internal/lower →
+              internal/tir, writes *.ir.yaml artifacts and renders the
+              requested targets via templates/* — laravel backend and
+              vue-tdesign frontend). "v2" is the only accepted value;
+              every other value is rejected.
 
 Examples:
   scc compile examples/crm -o output
@@ -265,7 +265,7 @@ Examples:
   scc normalize examples/crm -o business.ir.normalized.yaml
   scc conformance
   scc codes
-`, backends, frontends)
+`, strings.Join(conformance.ExtensionIDs, ", "), backends, frontends)
 }
 
 func printDiagnostics(writer io.Writer, diagnostics []diagnostic.Diagnostic) {

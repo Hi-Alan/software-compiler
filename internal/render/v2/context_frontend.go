@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
@@ -151,6 +152,18 @@ func findSource(sources []*wire.Source, name string) *wire.Source {
 		}
 	}
 	return nil
+}
+
+// wireSourceAtTransport returns a copy of the wire source with the target's
+// transport prefix applied to its path. The wire contract stays prefix-free;
+// only the rendered client reads the transport URL.
+func wireSourceAtTransport(src *wire.Source, transport func(string) string) *wire.Source {
+	if src == nil || transport == nil {
+		return src
+	}
+	out := *src
+	out.Path = transport(src.Path)
+	return &out
 }
 
 // tsPath spells a wire path as a JS template expression: the :id path
@@ -593,16 +606,17 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
 	for i := range fe.APIs {
 		ctx := &FrontendAPIContext{API: fe.APIs[i]}
-		entityActions, err := frontEntityActions(ctx.Entity, actions)
+		entityActions, err := frontEntityActions(ctx.Entity, actions, r.Target.TransportURL)
 		if err != nil {
 			return nil, err
 		}
 		ctx.Actions = entityActions
 		if byEntity != nil {
 			sources := byEntity[ctx.Entity]
-			ctx.WireList = findSource(sources, "list")
-			ctx.WireDetail = findSource(sources, "detail")
-			ctx.WireSubmit = findSource(sources, "submit")
+			transport := func(path string) string { return r.Target.TransportURL(path) }
+			ctx.WireList = wireSourceAtTransport(findSource(sources, "list"), transport)
+			ctx.WireDetail = wireSourceAtTransport(findSource(sources, "detail"), transport)
+			ctx.WireSubmit = wireSourceAtTransport(findSource(sources, "submit"), transport)
 			if ctx.WireList != nil {
 				ctx.WireListPathTS = tsPath(ctx.WireList.Path)
 			}
@@ -618,7 +632,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 			// controller methods were, so the client and the endpoint agree
 			// by construction.
 			if src := findSource(sources, "stats"); src != nil {
-				ctx.StatsFetch = &StatsFetchView{Function: statsFetchName(ctx.Entity), Path: src.Path}
+				ctx.StatsFetch = &StatsFetchView{Function: statsFetchName(ctx.Entity), Path: transport(src.Path)}
 			}
 			for _, s := range sources {
 				name, ok := strings.CutPrefix(s.Name, "breakdown_")
@@ -627,7 +641,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 				}
 				ctx.BreakdownFetches = append(ctx.BreakdownFetches, BreakdownFetchView{
 					Function: breakdownFetchName(ctx.Entity, name),
-					Path:     s.Path,
+					Path:     transport(s.Path),
 					Name:     name,
 				})
 			}
@@ -644,7 +658,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 				seenRelations[rel] = true
 				ctx.RelatedFetchs = append(ctx.RelatedFetchs, RelatedFetchView{
 					Function: relatedFetchName(ctx.Entity, rel),
-					Path:     s.Path,
+					Path:     transport(s.Path),
 					Relation: rel,
 				})
 			}
@@ -770,7 +784,7 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 	// spell — but mounting is the target's own declaration: it is the one
 	// that knows whether its list template has a header button row, and
 	// only the mount point owes the vocabulary an entry needs (S6a).
-	collection, err := frontActions(p.Entity, shapes)
+	collection, err := frontActions(p.Entity, shapes, r.Target.TransportURL)
 	if err != nil {
 		return nil, err
 	}
@@ -1023,7 +1037,7 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 			Readonly: f.Readonly,
 			Values:   f.Values,
 			Selector: f.Selector,
-			Keys:     formPayloadKeys(f.Type, f.Name),
+			Keys:     bir.FieldColumns(bir.Field{Name: f.Name, Type: f.Type}),
 		}
 		if r.I18N != nil {
 			fv.LabelKey = fieldLabelKey(p.Entity, f.Name)
@@ -1085,7 +1099,7 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 			if !ok {
 				return nil, fmt.Errorf("field %s: reference selector reads catalog %q which the wire contract composes no lookup source for", f.Name, f.Selector.Entity)
 			}
-			fv.WireLookupPath = path
+			fv.WireLookupPath = r.Target.TransportURL(path)
 		}
 		if f.Readonly {
 			ctx.ReadonlyFields = append(ctx.ReadonlyFields, f.Name)
@@ -1160,7 +1174,7 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 		// a divergence between two derivations of one fact — it fails here
 		// rather than rendering a form with no way to advance the state.
 		shapes := actions[p.Entity]
-		built, err := frontActions(p.Entity, shapes)
+		built, err := frontActions(p.Entity, shapes, r.Target.TransportURL)
 		if err != nil {
 			return nil, err
 		}
@@ -1226,25 +1240,3 @@ func composeFrontendFieldKind(r *Renderer, kind string, fields []FormFieldView, 
 	return strings.Join(parts, sep), nil
 }
 
-// formPayloadKeys returns the flat form keys a declared type occupies in the
-// frontend payload: the main key plus satellites (money/quantity) or the six
-// address subkeys. Simple types occupy their own key.
-//
-// This mirrors the v1 lowering's compositeKeys (the RFC-0015 payload shape):
-// the v2 frontend IR does not carry the keys yet, so the render context
-// derives them until the composite batch lifts the facts into tir (S3a-4).
-func formPayloadKeys(declaredType, name string) []string {
-	switch declaredType {
-	case "money":
-		return []string{name, name + "_currency"}
-	case "quantity":
-		return []string{name, name + "_unit"}
-	case "address":
-		return []string{
-			name + "_line1", name + "_line2", name + "_city",
-			name + "_region", name + "_country", name + "_postal_code",
-		}
-	default:
-		return []string{name}
-	}
-}

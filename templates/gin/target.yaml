@@ -219,6 +219,9 @@ pagination:
   max_size: 100
   page_key: page
 
+transport:
+  api_prefix: /api
+
 # The output slots. Every overlay names one of these; an overlay naming a slot
 # this file does not declare fails the load.
 #
@@ -229,6 +232,7 @@ pagination:
 paths:
   go_mod: "go.mod"
   main: "main.go"
+  mount: "scc/mount.go"
   routes: "gen_routes.go"
   services: "gen_services.go"
   # Declared Service slots (S5-B, RFC-0019 §5). The contract is regenerated

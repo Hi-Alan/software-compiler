@@ -171,23 +171,23 @@ func reportingWireFixture() *wire.Contract {
 		// no delete): the list page's row entries are derived from these
 		// contracts, so the fixture has to state them like any other input.
 		Actions: []wire.ActionShape{
-			{Entity: "Ticket", Name: "create", Kind: "create", Method: "POST", Path: "/api/tickets"},
-			{Entity: "Ticket", Name: "get", Kind: "get", Method: "GET", Path: "/api/tickets/:id"},
-			{Entity: "Ticket", Name: "list", Kind: "list", Method: "GET", Path: "/api/tickets"},
+			{Entity: "Ticket", Name: "create", Kind: "create", Method: "POST", Path: "/tickets"},
+			{Entity: "Ticket", Name: "get", Kind: "get", Method: "GET", Path: "/tickets/:id"},
+			{Entity: "Ticket", Name: "list", Kind: "list", Method: "GET", Path: "/tickets"},
 		},
 		Views: []wire.ViewShape{{
 			ViewID: "tickets",
 			Kind:   "list",
 			Entity: "Ticket",
 			Sources: []wire.Source{
-				{Name: "list", Method: "GET", Path: "/api/tickets", Response: "TicketListResponse"},
-				{Name: "stats", Method: "GET", Path: "/api/tickets/stats", Response: "MetricsSummary"},
-				{Name: "breakdown_by_status", Method: "GET", Path: "/api/tickets/breakdowns/by_status", Response: "BreakdownRows"},
+				{Name: "list", Method: "GET", Path: "/tickets", Response: "TicketListResponse"},
+				{Name: "stats", Method: "GET", Path: "/tickets/stats", Response: "MetricsSummary"},
+				{Name: "breakdown_by_status", Method: "GET", Path: "/tickets/breakdowns/by_status", Response: "BreakdownRows"},
 			},
 			Stats: &wire.StatsShape{
 				BlockID:  "Ticket-stats",
 				Kind:     "stat-bar",
-				Endpoint: "/api/tickets/stats",
+				Endpoint: "/tickets/stats",
 				Ranges:   []wire.RangeView{{Name: "this_month", Label: "本月"}, {Name: "last_week", Label: "上周"}},
 				Metrics:  []wire.MetricView{{Name: "ticket_count", Label: "工单数"}},
 				Cells: []wire.Cell{
@@ -201,7 +201,7 @@ func reportingWireFixture() *wire.Contract {
 				Kind:       "breakdown-table",
 				Name:       "by_status",
 				Label:      "按状态",
-				Endpoint:   "/api/tickets/breakdowns/by_status",
+				Endpoint:   "/tickets/breakdowns/by_status",
 				Metric:     wire.MetricView{Name: "ticket_count", Label: "工单数"},
 				GroupBy:    "status",
 				GroupLabel: "状态",
@@ -222,7 +222,7 @@ func reportingFrontendFixture() *tir.Frontend {
 		APIs: []tir.API{{
 			Name:   "tickets",
 			Entity: "Ticket",
-			Base:   "/api/tickets",
+			Base:   "/tickets",
 		}},
 		Pages: []tir.Page{{
 			Kind:    "list",

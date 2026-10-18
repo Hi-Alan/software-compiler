@@ -111,10 +111,10 @@ menus:
 apis:
     - name: orders
       entity: Order
-      base: /api/orders
+      base: /orders
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
 pending:
     - dp:l1
     - dp:l4

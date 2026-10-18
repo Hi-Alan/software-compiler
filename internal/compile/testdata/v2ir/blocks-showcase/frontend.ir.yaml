@@ -278,16 +278,16 @@ menus:
 apis:
     - name: block_tenants
       entity: BlockTenant
-      base: /api/block_tenants
+      base: /block_tenants
     - name: block_tickets
       entity: BlockTicket
-      base: /api/block_tickets
+      base: /block_tickets
     - name: block_regions
       entity: BlockRegion
-      base: /api/block_regions
+      base: /block_regions
     - name: block_entries
       entity: BlockEntry
-      base: /api/block_entries
+      base: /block_entries
 pending:
     - dp:l1
     - dp:l4

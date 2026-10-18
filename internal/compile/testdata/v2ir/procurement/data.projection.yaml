@@ -34,7 +34,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -95,7 +95,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -148,7 +148,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -206,7 +206,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -236,13 +236,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/suppliers
+              path: /suppliers
               response: SupplierListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -268,7 +268,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/suppliers
+              path: /suppliers
               response: CreatedId
           input_fields:
             - name
@@ -288,11 +288,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/suppliers/:id
+              path: /suppliers/:id
               response: Supplier
             - name: submit
               method: PUT
-              path: /api/suppliers/:id
+              path: /suppliers/:id
               response: Supplier
           input_fields:
             - name
@@ -312,13 +312,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -346,7 +346,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/products
+              path: /products
               response: CreatedId
           input_fields:
             - name
@@ -361,11 +361,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/products/:id
+              path: /products/:id
               response: Product
             - name: submit
               method: PUT
-              path: /api/products/:id
+              path: /products/:id
               response: Product
           input_fields:
             - name
@@ -380,13 +380,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/purchase_orders
+              path: /purchase_orders
               response: PurchaseOrderListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -413,16 +413,16 @@ wire:
           sources:
             - name: lookup_supplier
               method: GET
-              path: /api/suppliers
+              path: /suppliers
               response: SupplierListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/purchase_orders
+              path: /purchase_orders
               response: CreatedId
           input_fields:
             - order_number
@@ -442,20 +442,20 @@ wire:
           sources:
             - name: lookup_supplier
               method: GET
-              path: /api/suppliers
+              path: /suppliers
               response: SupplierListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/purchase_orders/:id
+              path: /purchase_orders/:id
               response: PurchaseOrder
             - name: submit
               method: PUT
-              path: /api/purchase_orders/:id
+              path: /purchase_orders/:id
               response: PurchaseOrder
           input_fields:
             - order_number
@@ -475,13 +475,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/purchase_order_lines
+              path: /purchase_order_lines
               response: PurchaseOrderLineListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - filter
                 - sort
                 - sort_dir
@@ -509,25 +509,25 @@ wire:
           sources:
             - name: lookup_purchase_order
               method: GET
-              path: /api/purchase_orders
+              path: /purchase_orders
               response: PurchaseOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/purchase_order_lines
+              path: /purchase_order_lines
               response: CreatedId
           input_fields:
             - purchase_order
@@ -542,29 +542,29 @@ wire:
           sources:
             - name: lookup_purchase_order
               method: GET
-              path: /api/purchase_orders
+              path: /purchase_orders
               response: PurchaseOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/purchase_order_lines/:id
+              path: /purchase_order_lines/:id
               response: PurchaseOrderLine
             - name: submit
               method: PUT
-              path: /api/purchase_order_lines/:id
+              path: /purchase_order_lines/:id
               response: PurchaseOrderLine
           input_fields:
             - purchase_order
@@ -577,7 +577,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/products
+          path: /products
           write_projection:
             - name
             - sku
@@ -588,7 +588,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -596,7 +596,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -604,12 +604,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/products
+          path: /products
         - entity: Product
           name: update
           kind: update
           method: PUT
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -623,7 +623,7 @@ wire:
           name: confirm
           kind: transition
           method: POST
-          path: /api/purchase_orders/:id/transitions/confirm
+          path: /purchase_orders/:id/transitions/confirm
           bindings:
             - param: id
               from: path
@@ -640,7 +640,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/purchase_orders
+          path: /purchase_orders
           write_projection:
             - order_number
             - supplier
@@ -651,7 +651,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/purchase_orders/:id
+          path: /purchase_orders/:id
           bindings:
             - param: id
               from: path
@@ -659,7 +659,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/purchase_orders/:id
+          path: /purchase_orders/:id
           bindings:
             - param: id
               from: path
@@ -667,12 +667,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/purchase_orders
+          path: /purchase_orders
         - entity: PurchaseOrder
           name: receive
           kind: transition
           method: POST
-          path: /api/purchase_orders/:id/transitions/receive
+          path: /purchase_orders/:id/transitions/receive
           bindings:
             - param: id
               from: path
@@ -689,7 +689,7 @@ wire:
           name: update
           kind: update
           method: PUT
-          path: /api/purchase_orders/:id
+          path: /purchase_orders/:id
           bindings:
             - param: id
               from: path
@@ -703,7 +703,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/purchase_order_lines
+          path: /purchase_order_lines
           write_projection:
             - purchase_order
             - product
@@ -714,7 +714,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/purchase_order_lines/:id
+          path: /purchase_order_lines/:id
           bindings:
             - param: id
               from: path
@@ -722,7 +722,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/purchase_order_lines/:id
+          path: /purchase_order_lines/:id
           bindings:
             - param: id
               from: path
@@ -730,12 +730,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/purchase_order_lines
+          path: /purchase_order_lines
         - entity: PurchaseOrderLine
           name: update
           kind: update
           method: PUT
-          path: /api/purchase_order_lines/:id
+          path: /purchase_order_lines/:id
           bindings:
             - param: id
               from: path
@@ -749,7 +749,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/suppliers
+          path: /suppliers
           write_projection:
             - name
             - contact
@@ -760,7 +760,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/suppliers/:id
+          path: /suppliers/:id
           bindings:
             - param: id
               from: path
@@ -768,7 +768,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/suppliers/:id
+          path: /suppliers/:id
           bindings:
             - param: id
               from: path
@@ -776,12 +776,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/suppliers
+          path: /suppliers
         - entity: Supplier
           name: update
           kind: update
           method: PUT
-          path: /api/suppliers/:id
+          path: /suppliers/:id
           bindings:
             - param: id
               from: path

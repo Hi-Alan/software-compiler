@@ -68,7 +68,7 @@ func TestWireAttachesStatsShape(t *testing.T) {
 	if s.BlockID != "Ticket-stats" || s.Kind != "stat-bar" {
 		t.Fatalf("block id/kind = %s/%s", s.BlockID, s.Kind)
 	}
-	if s.Endpoint != "/api/tickets/stats" {
+	if s.Endpoint != "/tickets/stats" {
 		t.Fatalf("stats endpoint = %q", s.Endpoint)
 	}
 	// The cells are the flattened render order: one per (range, metric)
@@ -88,7 +88,7 @@ func TestWireAttachesStatsShape(t *testing.T) {
 	}
 	// The stats read is a source the client fetches; the cross-check must
 	// verify it against the backend's reporting route.
-	if !hasSource(list.Sources, "stats", "/api/tickets/stats") {
+	if !hasSource(list.Sources, "stats", "/tickets/stats") {
 		t.Fatalf("stats source missing: %+v", list.Sources)
 	}
 }
@@ -130,7 +130,7 @@ func TestWireAttachesBreakdownShapes(t *testing.T) {
 	if !runtime.RuntimeSet || runtime.Rows != nil {
 		t.Fatalf("reference breakdown must be a runtime set: %+v", runtime)
 	}
-	if runtime.Endpoint != "/api/tickets/breakdowns/by_category" {
+	if runtime.Endpoint != "/tickets/breakdowns/by_category" {
 		t.Fatalf("breakdown endpoint = %q", runtime.Endpoint)
 	}
 }

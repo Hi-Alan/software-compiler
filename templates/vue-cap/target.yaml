@@ -83,6 +83,9 @@ pagination:
   max_size: 100
   page_key: page
 
+transport:
+  api_prefix: /api
+
 paths:
   api: "src/api/{{ .API.Name }}.ts"
   routes: "src/router/scc_routes.ts"

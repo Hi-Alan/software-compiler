@@ -25,6 +25,8 @@ const deterministicMigrationTimestamp = "20000101000000"
 // rendered once.
 type AppContext struct {
 	App tir.App
+	// Transport is this target's HTTP mount vocabulary (from target.yaml).
+	Transport TransportView
 	// I18N is the i18n structure (S6b-B). Nil when no `locales:` is
 	// declared; the config overlay is optional and renders nothing then.
 	I18N *tir.I18N
@@ -66,6 +68,11 @@ type AppContext struct {
 	// method both render from this one table, so an action cannot be gated
 	// differently depending on which route reached it.
 	ActionGates []ActionGateView
+}
+
+// TransportView is the HTTP transport facts app-scoped overlays spell.
+type TransportView struct {
+	APIMount string
 }
 
 // RouteView is one resource route for the routes overlay.
@@ -315,7 +322,11 @@ type FieldRuleView struct {
 
 // buildAppContext builds the app-scoped context from the backend IR.
 func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
-	ctx := &AppContext{App: be.App, I18N: be.I18N}
+	ctx := &AppContext{
+		App: be.App,
+		I18N: be.I18N,
+		Transport: TransportView{APIMount: r.Target.Transport.APIPrefix},
+	}
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
 		rv := RouteView{

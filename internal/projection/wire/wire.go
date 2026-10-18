@@ -379,9 +379,9 @@ func listSource(page *tir.Page, base string, dp *projection.EntityProjection) So
 	// page/size always, the keyword intent when the DP kept search keys, the
 	// filter intent when the whitelist is non-empty, and the sort pair when
 	// anything is sortable.
-	queryKeys := []string{"page", "page_size"}
+	queryKeys := []string{"page", "size"}
 	if pagination.Mode == "cursor" {
-		queryKeys = []string{"cursor", "page_size"}
+		queryKeys = []string{"cursor", "size"}
 	}
 	if len(dp.SearchKeys) != 0 {
 		queryKeys = append(queryKeys, "search")
@@ -553,7 +553,7 @@ func formSources(page *tir.Page, base string, dp *projection.EntityProjection, d
 			Method:     "GET",
 			Path:       catalogBase,
 			Response:   f.Selector.Entity + "ListResponse",
-			QueryKeys:  []string{"page_size"},
+			QueryKeys:  []string{"size"},
 			LookupKeys: keys,
 		})
 	}
@@ -666,7 +666,7 @@ func reportingRouteMatches(backend *tir.Backend, src Source) bool {
 	if src.Method != "GET" {
 		return false
 	}
-	rest := strings.Trim(strings.TrimPrefix(src.Path, "/api"), "/")
+	rest := strings.Trim(strings.TrimPrefix(src.Path, "/"), "/")
 	for i := range backend.Reporting {
 		rep := &backend.Reporting[i]
 		if rest == rep.Stats.Path {
@@ -690,7 +690,7 @@ func reportingRouteMatches(backend *tir.Backend, src Source) bool {
 func attachReporting(views []ViewShape, backend *tir.Backend) {
 	for i := range backend.Reporting {
 		rep := &backend.Reporting[i]
-		statsPath := "/api/" + rep.Stats.Path
+		statsPath := "/" + strings.TrimPrefix(rep.Stats.Path, "/")
 		view := listViewById(views, rep.Entity)
 		if view == nil {
 			continue
@@ -724,7 +724,7 @@ func attachReporting(views []ViewShape, backend *tir.Backend) {
 			})
 		}
 		for _, b := range rep.Breakdowns {
-			bp := "/api/" + b.Path
+			bp := "/" + strings.TrimPrefix(b.Path, "/")
 			shape := &BreakdownShape{
 				BlockID:    rep.Entity + "-breakdown-" + b.Name,
 				Kind:       "breakdown-table",
@@ -783,7 +783,7 @@ func routeMatches(backend *tir.Backend, src Source) bool {
 	if !ok {
 		return false
 	}
-	rest := strings.TrimPrefix(src.Path, "/api")
+	rest := strings.TrimPrefix(src.Path, "/")
 	var action string
 	if strings.HasSuffix(rest, "/:id") {
 		action = shapes["/:id"]

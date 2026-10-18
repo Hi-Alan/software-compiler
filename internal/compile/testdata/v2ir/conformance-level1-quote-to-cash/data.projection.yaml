@@ -24,7 +24,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -65,7 +65,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -113,7 +113,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -157,7 +157,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -202,7 +202,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -251,7 +251,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -301,7 +301,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -332,13 +332,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -361,7 +361,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/customers
+              path: /customers
               response: CreatedId
           input_fields:
             - name
@@ -374,11 +374,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
             - name: submit
               method: PUT
-              path: /api/customers/:id
+              path: /customers/:id
               response: Customer
           input_fields:
             - name
@@ -391,13 +391,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/contacts
+              path: /contacts
               response: ContactListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -420,16 +420,16 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/contacts
+              path: /contacts
               response: CreatedId
           input_fields:
             - name
@@ -442,20 +442,20 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/contacts/:id
+              path: /contacts/:id
               response: Contact
             - name: submit
               method: PUT
-              path: /api/contacts/:id
+              path: /contacts/:id
               response: Contact
           input_fields:
             - name
@@ -468,13 +468,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -497,7 +497,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/products
+              path: /products
               response: CreatedId
           input_fields:
             - name
@@ -510,11 +510,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/products/:id
+              path: /products/:id
               response: Product
             - name: submit
               method: PUT
-              path: /api/products/:id
+              path: /products/:id
               response: Product
           input_fields:
             - name
@@ -527,13 +527,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/quotes
+              path: /quotes
               response: QuoteListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -558,16 +558,16 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/quotes
+              path: /quotes
               response: CreatedId
           input_fields:
             - quote_number
@@ -581,20 +581,20 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/quotes/:id
+              path: /quotes/:id
               response: Quote
             - name: submit
               method: PUT
-              path: /api/quotes/:id
+              path: /quotes/:id
               response: Quote
           input_fields:
             - quote_number
@@ -608,13 +608,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/quote_lines
+              path: /quote_lines
               response: QuoteLineListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -641,25 +641,25 @@ wire:
           sources:
             - name: lookup_quote
               method: GET
-              path: /api/quotes
+              path: /quotes
               response: QuoteListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/quote_lines
+              path: /quote_lines
               response: CreatedId
           input_fields:
             - quote
@@ -674,29 +674,29 @@ wire:
           sources:
             - name: lookup_quote
               method: GET
-              path: /api/quotes
+              path: /quotes
               response: QuoteListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/quote_lines/:id
+              path: /quote_lines/:id
               response: QuoteLine
             - name: submit
               method: PUT
-              path: /api/quote_lines/:id
+              path: /quote_lines/:id
               response: QuoteLine
           input_fields:
             - quote
@@ -711,13 +711,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -744,25 +744,25 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: lookup_source_quote
               method: GET
-              path: /api/quotes
+              path: /quotes
               response: QuoteListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_number
             - name: submit
               method: POST
-              path: /api/sales_orders
+              path: /sales_orders
               response: CreatedId
           input_fields:
             - order_number
@@ -777,29 +777,29 @@ wire:
           sources:
             - name: lookup_customer
               method: GET
-              path: /api/customers
+              path: /customers
               response: CustomerListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: lookup_source_quote
               method: GET
-              path: /api/quotes
+              path: /quotes
               response: QuoteListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - quote_number
             - name: detail
               method: GET
-              path: /api/sales_orders/:id
+              path: /sales_orders/:id
               response: SalesOrder
             - name: submit
               method: PUT
-              path: /api/sales_orders/:id
+              path: /sales_orders/:id
               response: SalesOrder
           input_fields:
             - order_number
@@ -814,13 +814,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/order_lines
+              path: /order_lines
               response: OrderLineListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -847,25 +847,25 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: submit
               method: POST
-              path: /api/order_lines
+              path: /order_lines
               response: CreatedId
           input_fields:
             - order
@@ -880,29 +880,29 @@ wire:
           sources:
             - name: lookup_order
               method: GET
-              path: /api/sales_orders
+              path: /sales_orders
               response: SalesOrderListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - order_number
             - name: lookup_product
               method: GET
-              path: /api/products
+              path: /products
               response: ProductListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - name
             - name: detail
               method: GET
-              path: /api/order_lines/:id
+              path: /order_lines/:id
               response: OrderLine
             - name: submit
               method: PUT
-              path: /api/order_lines/:id
+              path: /order_lines/:id
               response: OrderLine
           input_fields:
             - order
@@ -915,7 +915,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/contacts
+          path: /contacts
           write_projection:
             - name
             - email
@@ -924,7 +924,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -932,7 +932,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -940,12 +940,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/contacts
+          path: /contacts
         - entity: Contact
           name: update
           kind: update
           method: PUT
-          path: /api/contacts/:id
+          path: /contacts/:id
           bindings:
             - param: id
               from: path
@@ -957,7 +957,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/customers
+          path: /customers
           write_projection:
             - name
             - phone
@@ -966,7 +966,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -974,7 +974,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -982,12 +982,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/customers
+          path: /customers
         - entity: Customer
           name: update
           kind: update
           method: PUT
-          path: /api/customers/:id
+          path: /customers/:id
           bindings:
             - param: id
               from: path
@@ -999,7 +999,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/order_lines
+          path: /order_lines
           write_projection:
             - order
             - product
@@ -1010,7 +1010,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1018,7 +1018,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1026,12 +1026,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/order_lines
+          path: /order_lines
         - entity: OrderLine
           name: update
           kind: update
           method: PUT
-          path: /api/order_lines/:id
+          path: /order_lines/:id
           bindings:
             - param: id
               from: path
@@ -1045,7 +1045,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/products
+          path: /products
           write_projection:
             - name
             - sku
@@ -1054,7 +1054,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1062,7 +1062,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1070,12 +1070,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/products
+          path: /products
         - entity: Product
           name: update
           kind: update
           method: PUT
-          path: /api/products/:id
+          path: /products/:id
           bindings:
             - param: id
               from: path
@@ -1087,7 +1087,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/quotes
+          path: /quotes
           write_projection:
             - quote_number
             - customer
@@ -1097,7 +1097,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/quotes/:id
+          path: /quotes/:id
           bindings:
             - param: id
               from: path
@@ -1105,7 +1105,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/quotes/:id
+          path: /quotes/:id
           bindings:
             - param: id
               from: path
@@ -1113,12 +1113,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/quotes
+          path: /quotes
         - entity: Quote
           name: update
           kind: update
           method: PUT
-          path: /api/quotes/:id
+          path: /quotes/:id
           bindings:
             - param: id
               from: path
@@ -1131,7 +1131,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/quote_lines
+          path: /quote_lines
           write_projection:
             - quote
             - product
@@ -1142,7 +1142,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/quote_lines/:id
+          path: /quote_lines/:id
           bindings:
             - param: id
               from: path
@@ -1150,7 +1150,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/quote_lines/:id
+          path: /quote_lines/:id
           bindings:
             - param: id
               from: path
@@ -1158,12 +1158,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/quote_lines
+          path: /quote_lines
         - entity: QuoteLine
           name: update
           kind: update
           method: PUT
-          path: /api/quote_lines/:id
+          path: /quote_lines/:id
           bindings:
             - param: id
               from: path
@@ -1177,7 +1177,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/sales_orders
+          path: /sales_orders
           write_projection:
             - order_number
             - customer
@@ -1188,7 +1188,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path
@@ -1196,7 +1196,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path
@@ -1204,12 +1204,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/sales_orders
+          path: /sales_orders
         - entity: SalesOrder
           name: update
           kind: update
           method: PUT
-          path: /api/sales_orders/:id
+          path: /sales_orders/:id
           bindings:
             - param: id
               from: path

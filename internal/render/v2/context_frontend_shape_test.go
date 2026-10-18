@@ -31,17 +31,17 @@ func shapeWire() *wire.Contract {
 	return &wire.Contract{
 		App: "shape-demo",
 		Actions: []wire.ActionShape{
-			{Entity: "Site", Name: "list", Kind: "list", Method: "GET", Path: "/api/sites"},
-			{Entity: "Site", Name: "create", Kind: "create", Method: "POST", Path: "/api/sites"},
-			{Entity: "Site", Name: "update", Kind: "update", Method: "PUT", Path: "/api/sites/:id"},
-			{Entity: "Site", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/api/sites/:id"},
+			{Entity: "Site", Name: "list", Kind: "list", Method: "GET", Path: "/sites"},
+			{Entity: "Site", Name: "create", Kind: "create", Method: "POST", Path: "/sites"},
+			{Entity: "Site", Name: "update", Kind: "update", Method: "PUT", Path: "/sites/:id"},
+			{Entity: "Site", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/sites/:id"},
 		},
 		Views: []wire.ViewShape{{
 			ViewID: "/sites",
 			Kind:   "list",
 			Entity: "Site",
 			Sources: []wire.Source{
-				{Name: "list", Method: "GET", Path: "/api/sites", Response: "SiteListResponse"},
+				{Name: "list", Method: "GET", Path: "/sites", Response: "SiteListResponse"},
 			},
 		}},
 	}
@@ -62,7 +62,7 @@ func shapeFrontend(columns []tir.PageCol) *tir.Frontend {
 			API:     "sites",
 			Columns: columns,
 		}},
-		APIs: []tir.API{{Name: "sites", Entity: "Site", Base: "/api/sites"}},
+		APIs: []tir.API{{Name: "sites", Entity: "Site", Base: "/sites"}},
 	}
 }
 

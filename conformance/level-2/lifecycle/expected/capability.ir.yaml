@@ -22,7 +22,7 @@ entities:
       apis:
         - name: procurement_orders
           entity: ProcurementOrder
-          base: /api/procurement_orders
+          base: /procurement_orders
       menus:
         - title: 采购订单
           path: /procurement_orders

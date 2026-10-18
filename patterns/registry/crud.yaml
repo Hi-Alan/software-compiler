@@ -138,7 +138,7 @@ expansion:
     resource_path: pluralize(snake_case(host.name))
     route_parameter: snake_case(host.name)
     api_id: resource_path
-    api_base: "/api/{resource_path}"
+    api_base: "/{resource_path}"
   operations:
     - op: ensure_resource
       from: host_entity
@@ -275,7 +275,7 @@ examples:
         - name: customers
           id: customers
           entity: Customer
-          base: /api/customers
+          base: /customers
       menus:
         - name: menu_customers
           title: Customer

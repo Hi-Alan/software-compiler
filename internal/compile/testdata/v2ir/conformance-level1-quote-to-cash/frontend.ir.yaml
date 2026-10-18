@@ -597,25 +597,25 @@ menus:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
     - name: contacts
       entity: Contact
-      base: /api/contacts
+      base: /contacts
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
     - name: quotes
       entity: Quote
-      base: /api/quotes
+      base: /quotes
     - name: quote_lines
       entity: QuoteLine
-      base: /api/quote_lines
+      base: /quote_lines
     - name: sales_orders
       entity: SalesOrder
-      base: /api/sales_orders
+      base: /sales_orders
     - name: order_lines
       entity: OrderLine
-      base: /api/order_lines
+      base: /order_lines
 pending:
     - dp:l1
     - dp:l4

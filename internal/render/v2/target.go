@@ -94,6 +94,14 @@ type Target struct {
 	// lexicon (tir.Endpoint.Pagination carries only the caps).
 	Pagination PaginationDesc `yaml:"pagination"`
 
+	// Transport is how this target mounts HTTP APIs on the wire. The IR and
+	// wire contract carry resource paths only; the prefix is applied here at
+	// render time (and in gin's generated mount constant).
+	Transport TransportDesc `yaml:"transport"`
+
+	// Service is target-specific service rendering vocabulary.
+	Service ServiceDesc `yaml:"service,omitempty"`
+
 	// Verify is the target's T1 (target static layer) checks: build and
 	// static-inspection commands run against the compiled artifact. The
 	// commands name the toolchain, the runner only executes and judges —
@@ -267,6 +275,39 @@ type AggregateDesc struct {
 type DialectSpelling struct {
 	SQLite string `yaml:"sqlite"`
 	MySQL  string `yaml:"mysql"`
+}
+
+// TransportDesc is the HTTP transport vocabulary for this target.
+// ServiceDesc is target-specific declared-service rendering vocabulary.
+type ServiceDesc struct {
+	// SortRequiredParamsFirst reorders required parameters before optional
+	// ones in generated signatures (PHP treats a required parameter after an
+	// optional one as implicitly optional).
+	SortRequiredParamsFirst bool `yaml:"sort_required_params_first,omitempty"`
+}
+
+type TransportDesc struct {
+	// APIPrefix is the mount point prepended to every resource path the wire
+	// contract names (for example "/api"). Empty when routes are mounted at
+	// the server root.
+	APIPrefix string `yaml:"api_prefix"`
+}
+
+// TransportURL joins this target's API prefix with a wire resource path.
+// The path is the contract's spelling (leading slash optional); the result
+// is what clients and mount tables use on the wire.
+func (t *Target) TransportURL(path string) string {
+	if path == "" {
+		return strings.TrimSuffix(t.Transport.APIPrefix, "/")
+	}
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	prefix := strings.TrimSuffix(t.Transport.APIPrefix, "/")
+	if prefix == "" {
+		return path
+	}
+	return prefix + path
 }
 
 // PaginationDesc is the list-request envelope vocabulary.

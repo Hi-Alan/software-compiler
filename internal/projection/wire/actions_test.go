@@ -19,7 +19,7 @@ func actionsFixture() *capir.Document {
 		Entities: []capir.EntityCapabilities{
 			{
 				Entity: "Visit",
-				APIs:   []capir.APICap{{Name: "visits", Entity: "Visit", Base: "/api/visits"}},
+				APIs:   []capir.APICap{{Name: "visits", Entity: "Visit", Base: "/visits"}},
 				ActionContracts: []capir.ActionContract{
 					{ID: "demo.visit.list", Name: "list", Subject: "Visit", Kind: "list", Transaction: "sync"},
 					{ID: "demo.visit.get", Name: "get", Subject: "Visit", Kind: "get", Transaction: "sync",
@@ -50,7 +50,7 @@ func actionsFixture() *capir.Document {
 			},
 			{
 				Entity: "Customer",
-				APIs:   []capir.APICap{{Name: "customers", Entity: "Customer", Base: "/api/customers"}},
+				APIs:   []capir.APICap{{Name: "customers", Entity: "Customer", Base: "/customers"}},
 				ActionContracts: []capir.ActionContract{
 					{ID: "demo.customer.list", Name: "list", Subject: "Customer", Kind: "list", Transaction: "sync"},
 				},
@@ -69,15 +69,15 @@ func TestAttachActionsRoutes(t *testing.T) {
 		t.Fatalf("unexpected diagnostics: %+v", diags)
 	}
 	want := map[string][2]string{
-		"Customer.list":     {"GET", "/api/customers"},
-		"Visit.list":        {"GET", "/api/visits"},
-		"Visit.get":         {"GET", "/api/visits/:id"},
-		"Visit.create":      {"POST", "/api/visits"},
-		"Visit.update":      {"PUT", "/api/visits/:id"},
-		"Visit.delete":      {"DELETE", "/api/visits/:id"},
-		"Visit.submit":      {"POST", "/api/visits/:id/transitions/submit"},
-		"Visit.sync_to_erp": {"POST", "/api/visits/commands/sync_to_erp"},
-		"Visit.export":      {"GET", "/api/visits/export"},
+		"Customer.list":     {"GET", "/customers"},
+		"Visit.list":        {"GET", "/visits"},
+		"Visit.get":         {"GET", "/visits/:id"},
+		"Visit.create":      {"POST", "/visits"},
+		"Visit.update":      {"PUT", "/visits/:id"},
+		"Visit.delete":      {"DELETE", "/visits/:id"},
+		"Visit.submit":      {"POST", "/visits/:id/transitions/submit"},
+		"Visit.sync_to_erp": {"POST", "/visits/commands/sync_to_erp"},
+		"Visit.export":      {"GET", "/visits/export"},
 	}
 	if len(contract.Actions) != len(want) {
 		t.Fatalf("actions = %d entries, want %d", len(contract.Actions), len(want))
@@ -161,7 +161,7 @@ func preconditionFixture(preconditions ...capir.ActionPrecondition) *capir.Docum
 		App: capir.AppMeta{Name: "demo", Title: "Demo"},
 		Entities: []capir.EntityCapabilities{{
 			Entity: "Order",
-			APIs:   []capir.APICap{{Name: "orders", Entity: "Order", Base: "/api/orders"}},
+			APIs:   []capir.APICap{{Name: "orders", Entity: "Order", Base: "/orders"}},
 			ActionContracts: []capir.ActionContract{
 				{ID: "demo.order.list", Name: "list", Subject: "Order", Kind: "list", Transaction: "sync"},
 				{ID: "demo.order.approve", Name: "approve", Subject: "Order", Kind: "transition", Transaction: "sync",

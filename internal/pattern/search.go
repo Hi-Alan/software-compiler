@@ -135,7 +135,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	listEndpoint := capir.EndpointCap{
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
-		Path:      "/" + path,
+		Path:      path,
 		Parameter: routeParam(ctx.Entity.Name),
 		Actions:   []string{"list"},
 	}
@@ -144,7 +144,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	searchEndpoint := capir.EndpointCap{
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
-		Path:      "/" + path + "/search",
+		Path:      path + "/search",
 		Parameter: routeParam(ctx.Entity.Name),
 	}
 	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "offset" {
@@ -161,7 +161,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		APIs: []capir.APICap{{
 			Name:   path,
 			Entity: ctx.Entity.Name,
-			Base:   "/api/" + path,
+			Base:   "/" + path,
 		}},
 		Menus: []capir.MenuCap{{
 			Title: ctx.Entity.Label,

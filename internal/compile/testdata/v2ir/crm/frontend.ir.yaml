@@ -245,13 +245,13 @@ menus:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
     - name: contacts
       entity: Contact
-      base: /api/contacts
+      base: /contacts
     - name: visits
       entity: Visit
-      base: /api/visits
+      base: /visits
 pending:
     - dp:l1
     - dp:l4

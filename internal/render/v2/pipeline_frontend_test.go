@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -35,6 +36,8 @@ pagination:
   size_key: per_page
   default_size: 20
   max_size: 100
+transport:
+  api_prefix: /api
 paths:
   api: "src/api/{{ .API.Name }}.ts"
   routes: "src/router.ts"
@@ -134,7 +137,7 @@ func fixtureFrontend() *tir.Frontend {
 				Lifecycle: &tir.PageLifecycle{Field: fixtureLifecycleField}},
 		},
 		Menus: []tir.Menu{{Title: "客户", Path: "/customers", Icon: "entity"}},
-		APIs:  []tir.API{{Name: "customers", Entity: "Customer", Base: "/api/customers", Transitions: true}},
+		APIs:  []tir.API{{Name: "customers", Entity: "Customer", Base: "/customers", Transitions: true}},
 	}
 }
 
@@ -159,17 +162,17 @@ func fixtureWire() *wire.Contract {
 	return &wire.Contract{
 		App: "fixture",
 		Actions: []wire.ActionShape{
-			{Entity: "Customer", Name: "create", Kind: "create", Method: "POST", Path: "/api/customers"},
-			{Entity: "Customer", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/api/customers/:id"},
-			{Entity: "Customer", Name: "get", Kind: "get", Method: "GET", Path: "/api/customers/:id"},
-			{Entity: "Customer", Name: "list", Kind: "list", Method: "GET", Path: "/api/customers"},
-			{Entity: "Customer", Name: "update", Kind: "update", Method: "PUT", Path: "/api/customers/:id"},
-			{Entity: "Customer", Name: "export", Kind: "export", Method: "GET", Path: "/api/customers/export"},
-			{Entity: "Customer", Name: "import_members", Kind: "command", Method: "POST", Path: "/api/customers/commands/import_members",
+			{Entity: "Customer", Name: "create", Kind: "create", Method: "POST", Path: "/customers"},
+			{Entity: "Customer", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/customers/:id"},
+			{Entity: "Customer", Name: "get", Kind: "get", Method: "GET", Path: "/customers/:id"},
+			{Entity: "Customer", Name: "list", Kind: "list", Method: "GET", Path: "/customers"},
+			{Entity: "Customer", Name: "update", Kind: "update", Method: "PUT", Path: "/customers/:id"},
+			{Entity: "Customer", Name: "export", Kind: "export", Method: "GET", Path: "/customers/export"},
+			{Entity: "Customer", Name: "import_members", Kind: "command", Method: "POST", Path: "/customers/commands/import_members",
 				Bindings: []capir.ActionBindingCap{{Param: "file", From: "body"}}},
 			{
 				Entity: "Customer", Name: fixtureTransitionName, Kind: "transition",
-				Method: "POST", Path: "/api/customers/:id/transitions/" + fixtureTransitionName,
+				Method: "POST", Path: "/customers/:id/transitions/" + fixtureTransitionName,
 				Bindings: []capir.ActionBindingCap{{Param: "id", From: "path"}},
 				Cases:    []wire.ActionCase{{From: "lead", To: "won"}},
 			},
@@ -180,7 +183,7 @@ func fixtureWire() *wire.Contract {
 				Kind:   "form",
 				Entity: "Customer",
 				Sources: []wire.Source{
-					{Name: "lookup_owner", Method: "GET", Path: "/api/users", Response: "UserListResponse", QueryKeys: []string{"page_size"}},
+					{Name: "lookup_owner", Method: "GET", Path: "/users", Response: "UserListResponse", QueryKeys: []string{"size"}},
 				},
 			},
 		},
@@ -214,7 +217,7 @@ func TestRenderFrontendFixture(t *testing.T) {
 	mustContain := map[string][]string{
 		"frontend/src/router.ts":        {"Customer@/customers", "landing /customers"},
 		"frontend/src/menu.ts":          {"客户/user"},
-		"frontend/src/api/customers.ts": {"api Customer /api/customers", "transitions=true"},
+		"frontend/src/api/customers.ts": {"api Customer /customers", "transitions=true", "/api/customers/export"},
 		"frontend/src/views/CustomerList.vue": {
 			"name:名称", "level:等级", "pager per_page/20/100",
 		},
@@ -470,16 +473,19 @@ func TestLoadRegistryRejectsPageKindOnNonPageScope(t *testing.T) {
 // load path — the money/quantity/address branches are asserted individually
 // so the shape stays pinned.
 func TestFormPayloadKeys(t *testing.T) {
-	if got := formPayloadKeys("money", "total"); len(got) != 2 || got[0] != "total" || got[1] != "total_currency" {
+	col := func(typ, name string) []string {
+		return bir.FieldColumns(bir.Field{Name: name, Type: typ})
+	}
+	if got := col("money", "total"); len(got) != 2 || got[0] != "total" || got[1] != "total_currency" {
 		t.Fatalf("money keys = %v", got)
 	}
-	if got := formPayloadKeys("quantity", "qty"); len(got) != 2 || got[1] != "qty_unit" {
+	if got := col("quantity", "qty"); len(got) != 2 || got[1] != "qty_unit" {
 		t.Fatalf("quantity keys = %v", got)
 	}
-	if got := formPayloadKeys("address", "addr"); len(got) != 6 || got[0] != "addr_line1" || got[5] != "addr_postal_code" {
+	if got := col("address", "addr"); len(got) != 6 || got[0] != "addr_line1" || got[5] != "addr_postal_code" {
 		t.Fatalf("address keys = %v", got)
 	}
-	if got := formPayloadKeys("string", "name"); len(got) != 1 || got[0] != "name" {
+	if got := col("string", "name"); len(got) != 1 || got[0] != "name" {
 		t.Fatalf("simple keys = %v", got)
 	}
 }

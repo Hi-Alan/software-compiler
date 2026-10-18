@@ -107,6 +107,6 @@ pages:
 apis:
     - name: customers
       entity: Customer
-      base: /api/customers
+      base: /customers
       source:
         element: Entity.Customer

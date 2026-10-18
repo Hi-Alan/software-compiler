@@ -141,10 +141,10 @@ menus:
 apis:
     - name: complaint_categories
       entity: ComplaintCategory
-      base: /api/complaint_categories
+      base: /complaint_categories
     - name: tickets
       entity: Ticket
-      base: /api/tickets
+      base: /tickets
 pending:
     - dp:l1
     - dp:l4

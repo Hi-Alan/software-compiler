@@ -336,7 +336,7 @@ endpoints:
         query_keys:
             - filter
             - page
-            - page_size
+            - size
             - search
             - sort
             - sort_dir
@@ -400,7 +400,7 @@ endpoints:
         query_keys:
             - filter
             - page
-            - page_size
+            - size
             - search
             - sort
             - sort_dir
@@ -462,7 +462,7 @@ endpoints:
         query_keys:
             - filter
             - page
-            - page_size
+            - size
             - search
             - sort
             - sort_dir
@@ -524,7 +524,7 @@ endpoints:
         query_keys:
             - filter
             - page
-            - page_size
+            - size
             - search
             - sort
             - sort_dir

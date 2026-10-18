@@ -56,7 +56,7 @@ var serviceTemplates = map[string]string{
 	"model.php.jet":    "model {{ .Model.Name }} {{ .ColumnsBody }}",
 	"routes.php.jet":   "routes {{ .App.Name }}",
 	"provider.php.jet": "provider{{ range .Services }} bind {{ .ContractClass }} => {{ .Class }}{{ end }}",
-	"contract.php.jet": "contract {{ .Class }}Contract execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.PHPType }} ${{ p.PHPName }}{{ if p.Nullable }} = null{{ end }}{{ end }})",
+	"contract.php.jet": "contract {{ .Class }}Contract execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ if p.Nullable }}?{{ end }}{{ p.Type }} ${{ p.Name }}{{ if p.Nullable }} = null{{ end }}{{ end }})",
 	"impl.php.jet":     "impl {{ .Class }}",
 	"columns.php.jet":  "column {{ .Name }}",
 	"rule.php.jet":     "'rule'",

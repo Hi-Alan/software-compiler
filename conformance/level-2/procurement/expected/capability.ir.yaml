@@ -21,7 +21,7 @@ entities:
       apis:
         - name: suppliers
           entity: Supplier
-          base: /api/suppliers
+          base: /suppliers
       menus:
         - title: 供应商
           path: /suppliers
@@ -139,7 +139,7 @@ entities:
       apis:
         - name: products
           entity: Product
-          base: /api/products
+          base: /products
       menus:
         - title: 物料
           path: /products
@@ -260,7 +260,7 @@ entities:
       apis:
         - name: purchase_orders
           entity: PurchaseOrder
-          base: /api/purchase_orders
+          base: /purchase_orders
       menus:
         - title: 采购订单
           path: /purchase_orders
@@ -446,7 +446,7 @@ entities:
       apis:
         - name: purchase_order_lines
           entity: PurchaseOrderLine
-          base: /api/purchase_order_lines
+          base: /purchase_order_lines
       menus:
         - title: 采购明细
           path: /purchase_order_lines

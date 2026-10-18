@@ -21,7 +21,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -56,7 +56,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -94,7 +94,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -132,7 +132,7 @@ entities:
       query_keys:
         - filter
         - page
-        - page_size
+        - size
         - search
         - sort
         - sort_dir
@@ -158,13 +158,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/block_tenants
+              path: /block_tenants
               response: BlockTenantListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -177,7 +177,7 @@ wire:
                 - updated_at
             - name: related_tickets
               method: GET
-              path: /api/block_tickets
+              path: /block_tickets
               response: BlockTicketListResponse
           row_fields:
             - id
@@ -235,7 +235,7 @@ wire:
           sources:
             - name: submit
               method: POST
-              path: /api/block_tenants
+              path: /block_tenants
               response: CreatedId
           input_fields:
             - code
@@ -248,11 +248,11 @@ wire:
           sources:
             - name: detail
               method: GET
-              path: /api/block_tenants/:id
+              path: /block_tenants/:id
               response: BlockTenant
             - name: submit
               method: PUT
-              path: /api/block_tenants/:id
+              path: /block_tenants/:id
               response: BlockTenant
           input_fields:
             - code
@@ -265,13 +265,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/block_tickets
+              path: /block_tickets
               response: BlockTicketListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -291,16 +291,16 @@ wire:
           sources:
             - name: lookup_tenant
               method: GET
-              path: /api/block_tenants
+              path: /block_tenants
               response: BlockTenantListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - code
             - name: submit
               method: POST
-              path: /api/block_tickets
+              path: /block_tickets
               response: CreatedId
           input_fields:
             - title
@@ -312,20 +312,20 @@ wire:
           sources:
             - name: lookup_tenant
               method: GET
-              path: /api/block_tenants
+              path: /block_tenants
               response: BlockTenantListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - code
             - name: detail
               method: GET
-              path: /api/block_tickets/:id
+              path: /block_tickets/:id
               response: BlockTicket
             - name: submit
               method: PUT
-              path: /api/block_tickets/:id
+              path: /block_tickets/:id
               response: BlockTicket
           input_fields:
             - title
@@ -337,13 +337,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/block_regions
+              path: /block_regions
               response: BlockRegionListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -355,7 +355,7 @@ wire:
                 - updated_at
             - name: related_entries
               method: GET
-              path: /api/block_entries
+              path: /block_entries
               response: BlockEntryListResponse
           row_fields:
             - id
@@ -414,16 +414,16 @@ wire:
           sources:
             - name: lookup_tenant
               method: GET
-              path: /api/block_tenants
+              path: /block_tenants
               response: BlockTenantListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - code
             - name: submit
               method: POST
-              path: /api/block_regions
+              path: /block_regions
               response: CreatedId
           input_fields:
             - title
@@ -435,20 +435,20 @@ wire:
           sources:
             - name: lookup_tenant
               method: GET
-              path: /api/block_tenants
+              path: /block_tenants
               response: BlockTenantListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - code
             - name: detail
               method: GET
-              path: /api/block_regions/:id
+              path: /block_regions/:id
               response: BlockRegion
             - name: submit
               method: PUT
-              path: /api/block_regions/:id
+              path: /block_regions/:id
               response: BlockRegion
           input_fields:
             - title
@@ -460,13 +460,13 @@ wire:
           sources:
             - name: list
               method: GET
-              path: /api/block_entries
+              path: /block_entries
               response: BlockEntryListResponse
               pagination:
                 mode: page
               query_keys:
                 - page
-                - page_size
+                - size
                 - search
                 - filter
                 - sort
@@ -486,16 +486,16 @@ wire:
           sources:
             - name: lookup_region
               method: GET
-              path: /api/block_regions
+              path: /block_regions
               response: BlockRegionListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - title
             - name: submit
               method: POST
-              path: /api/block_entries
+              path: /block_entries
               response: CreatedId
           input_fields:
             - label
@@ -507,20 +507,20 @@ wire:
           sources:
             - name: lookup_region
               method: GET
-              path: /api/block_regions
+              path: /block_regions
               response: BlockRegionListResponse
               query_keys:
-                - page_size
+                - size
               lookup_keys:
                 - id
                 - title
             - name: detail
               method: GET
-              path: /api/block_entries/:id
+              path: /block_entries/:id
               response: BlockEntry
             - name: submit
               method: PUT
-              path: /api/block_entries/:id
+              path: /block_entries/:id
               response: BlockEntry
           input_fields:
             - label
@@ -530,7 +530,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/block_entries
+          path: /block_entries
           write_projection:
             - label
             - region
@@ -538,7 +538,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/block_entries/:id
+          path: /block_entries/:id
           bindings:
             - param: id
               from: path
@@ -546,7 +546,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/block_entries/:id
+          path: /block_entries/:id
           bindings:
             - param: id
               from: path
@@ -554,12 +554,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/block_entries
+          path: /block_entries
         - entity: BlockEntry
           name: update
           kind: update
           method: PUT
-          path: /api/block_entries/:id
+          path: /block_entries/:id
           bindings:
             - param: id
               from: path
@@ -570,7 +570,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/block_regions
+          path: /block_regions
           write_projection:
             - title
             - tenant
@@ -578,7 +578,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/block_regions/:id
+          path: /block_regions/:id
           bindings:
             - param: id
               from: path
@@ -586,7 +586,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/block_regions/:id
+          path: /block_regions/:id
           bindings:
             - param: id
               from: path
@@ -594,12 +594,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/block_regions
+          path: /block_regions
         - entity: BlockRegion
           name: update
           kind: update
           method: PUT
-          path: /api/block_regions/:id
+          path: /block_regions/:id
           bindings:
             - param: id
               from: path
@@ -610,7 +610,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/block_tenants
+          path: /block_tenants
           write_projection:
             - code
             - stage
@@ -619,7 +619,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/block_tenants/:id
+          path: /block_tenants/:id
           bindings:
             - param: id
               from: path
@@ -627,7 +627,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/block_tenants/:id
+          path: /block_tenants/:id
           bindings:
             - param: id
               from: path
@@ -635,12 +635,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/block_tenants
+          path: /block_tenants
         - entity: BlockTenant
           name: update
           kind: update
           method: PUT
-          path: /api/block_tenants/:id
+          path: /block_tenants/:id
           bindings:
             - param: id
               from: path
@@ -652,7 +652,7 @@ wire:
           name: create
           kind: create
           method: POST
-          path: /api/block_tickets
+          path: /block_tickets
           write_projection:
             - title
             - tenant
@@ -660,7 +660,7 @@ wire:
           name: delete
           kind: delete
           method: DELETE
-          path: /api/block_tickets/:id
+          path: /block_tickets/:id
           bindings:
             - param: id
               from: path
@@ -668,7 +668,7 @@ wire:
           name: get
           kind: get
           method: GET
-          path: /api/block_tickets/:id
+          path: /block_tickets/:id
           bindings:
             - param: id
               from: path
@@ -676,12 +676,12 @@ wire:
           name: list
           kind: list
           method: GET
-          path: /api/block_tickets
+          path: /block_tickets
         - entity: BlockTicket
           name: update
           kind: update
           method: PUT
-          path: /api/block_tickets/:id
+          path: /block_tickets/:id
           bindings:
             - param: id
               from: path

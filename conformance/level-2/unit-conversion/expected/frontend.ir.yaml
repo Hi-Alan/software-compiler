@@ -191,6 +191,6 @@ pages:
 apis:
     - name: products
       entity: Product
-      base: /api/products
+      base: /products
       source:
         element: Entity.Product

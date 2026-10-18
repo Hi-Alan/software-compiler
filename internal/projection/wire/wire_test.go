@@ -21,7 +21,7 @@ func fixture() (*projection.Projection, *tir.Backend, *tir.Frontend) {
 				ListKeys:    []string{"id", "title", "category", "created_at", "updated_at"},
 				GetKeys:     []string{"id", "title", "category", "created_at", "updated_at"},
 				FilterKeys:  []string{"created_at", "title", "updated_at"},
-				QueryKeys:   []string{"filter", "page", "page_size", "search", "sort", "sort_dir"},
+				QueryKeys:   []string{"filter", "page", "size", "search", "sort", "sort_dir"},
 				Sortable:    []string{"created_at", "title", "updated_at"},
 				SearchKeys:  []string{"title"},
 				Pagination:  &projection.RequestPagination{Mode: "page", DefaultSize: 20, MaxSize: 100},
@@ -76,8 +76,8 @@ func fixture() (*projection.Projection, *tir.Backend, *tir.Frontend) {
 			}},
 		},
 		APIs: []tir.API{
-			{Name: "tickets", Entity: "Ticket", Base: "/api/tickets"},
-			{Name: "categories", Entity: "Category", Base: "/api/categories"},
+			{Name: "tickets", Entity: "Ticket", Base: "/tickets"},
+			{Name: "categories", Entity: "Category", Base: "/categories"},
 		},
 	}
 	return dp, backend, frontend
@@ -147,7 +147,7 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 			listSrc = &list.Sources[i]
 		}
 	}
-	if listSrc == nil || listSrc.Method != "GET" || listSrc.Path != "/api/tickets" {
+	if listSrc == nil || listSrc.Method != "GET" || listSrc.Path != "/tickets" {
 		t.Fatal(list.Sources)
 	}
 	if listSrc.Response != "TicketListResponse" || listSrc.Pagination == nil || listSrc.Pagination.Mode != "page" {
@@ -156,7 +156,7 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 	if !reflect.DeepEqual(listSrc.FilterKeys, []string{"created_at", "title", "updated_at"}) {
 		t.Fatal(listSrc.FilterKeys)
 	}
-	if !reflect.DeepEqual(listSrc.QueryKeys, []string{"page", "page_size", "search", "filter", "sort", "sort_dir"}) {
+	if !reflect.DeepEqual(listSrc.QueryKeys, []string{"page", "size", "search", "filter", "sort", "sort_dir"}) {
 		t.Fatal(listSrc.QueryKeys)
 	}
 	// The row contract: the presentation columns' keys, from the L2 set.
@@ -173,10 +173,10 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 			lookup = &create.Sources[i]
 		}
 	}
-	if submit == nil || submit.Method != "POST" || submit.Path != "/api/tickets" || submit.Response != wire.CreatedIDResponse {
+	if submit == nil || submit.Method != "POST" || submit.Path != "/tickets" || submit.Response != wire.CreatedIDResponse {
 		t.Fatal(create.Sources)
 	}
-	if lookup == nil || lookup.Path != "/api/categories" {
+	if lookup == nil || lookup.Path != "/categories" {
 		t.Fatal(create.Sources)
 	}
 	if !reflect.DeepEqual(lookup.LookupKeys, []string{"id", "name", "is_sentinel"}) {
@@ -192,7 +192,7 @@ func TestWireDerivesViewsAndReadShapes(t *testing.T) {
 			editSubmit = &edit.Sources[i]
 		}
 	}
-	if detail == nil || detail.Path != "/api/tickets/:id" {
+	if detail == nil || detail.Path != "/tickets/:id" {
 		t.Fatal(edit.Sources)
 	}
 	if editSubmit == nil || editSubmit.Method != "PUT" || editSubmit.Response != "Ticket" {

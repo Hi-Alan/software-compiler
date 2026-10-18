@@ -25,7 +25,7 @@ type {{ .ContractClass }} interface {
 	// Parameters (declared in the Business IR, in declaration order):
 	//
 {{- range .Params }}
-	//  - {{ .PHPName }} ({{ .PHPType }}{{ if .Nullable }}, optional{{ end }})
+	//  - {{ .Name }} ({{ .Type }}{{ if .Nullable }}, optional{{ end }})
 {{- end }}
 	//
 {{- end }}
@@ -35,5 +35,5 @@ type {{ .ContractClass }} interface {
 	//  - {{ .Code }}
 {{- end }}
 {{- end }}
-	Execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ p.PHPName }} {{ if p.Nullable }}*{{ end }}{{ p.PHPType }}{{ end }}) (map[string]any, error)
+	Execute({{ range i, p := .Params }}{{ if i > 0 }}, {{ end }}{{ p.Name }} {{ if p.Nullable }}*{{ end }}{{ p.Type }}{{ end }}) (map[string]any, error)
 }

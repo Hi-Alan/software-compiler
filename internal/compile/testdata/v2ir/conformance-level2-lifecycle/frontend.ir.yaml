@@ -158,7 +158,7 @@ menus:
 apis:
     - name: procurement_orders
       entity: ProcurementOrder
-      base: /api/procurement_orders
+      base: /procurement_orders
       transitions: true
 pending:
     - dp:l1
