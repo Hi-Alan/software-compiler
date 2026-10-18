@@ -433,8 +433,19 @@ func runV2(opts Options) (*Result, error) {
 		// runs before any output exists: a target that cannot store a
 		// declared `localized_string` field must fail the build, never emit
 		// a string column that loses the translations.
-		if backendRenderer != nil {
-			check.Diagnostics = append(check.Diagnostics, checkI18NTarget(backend, backendRenderer.Target)...)
+		//
+		// Judged per REQUESTED target, like the catalog half below. It used to
+		// run only for the backend renderer (GAP-010): a frontend-only build
+		// requests no backend, so a `localized_string` application compiled
+		// with no target ever asked to honour the declaration. The loop stops
+		// at the FIRST target that refuses — a build that already fails on
+		// the backend keeps exactly the one diagnostic it produced before the
+		// frontend arm existed, and keeps seeing it before I18N-013.
+		for _, r := range []*render2.Renderer{backendRenderer, frontendRenderer} {
+			if r == nil {
+				continue
+			}
+			check.Diagnostics = append(check.Diagnostics, checkI18NTarget(backend, r.Target)...)
 			if diagnostic.HasErrors(check.Diagnostics) {
 				return &Result{Diagnostics: check.Diagnostics}, &diagnostic.Error{Diagnostics: check.Diagnostics}
 			}
