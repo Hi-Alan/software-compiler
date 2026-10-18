@@ -115,6 +115,113 @@ func TestFrontendListEditEntryUsesPagePath(t *testing.T) {
 	}
 }
 
+// TestFrontendListEditEntryAbsentWithoutEditPage is the negative half of the
+// edit entry: the link exists only when the contract serves update AND a page
+// exists to navigate to. Dropping the entity's only mode=edit page leaves the
+// entry with no destination, so neither the context nor the artifact may carry
+// one — the build stays green, the link does not appear.
+//
+// The delete link is asserted PRESENT as a non-vacuity control: `#ops` is
+// mounted by RowOps (update || delete), so an absent edit link must not be the
+// consequence of an operation column that never rendered at all.
+func TestFrontendListEditEntryAbsentWithoutEditPage(t *testing.T) {
+	r := loadRealFrontendTarget(t, "vue-tdesign")
+	r.SetWire(fixtureWire())
+
+	be := fixtureFrontendBackend()
+	fe := fixtureFrontend()
+	// Keep the list page and the create page; drop the only mode=edit page.
+	fe.Pages = fe.Pages[:2]
+
+	contexts, err := buildFrontendPageContexts(r, fe, be)
+	if err != nil {
+		t.Fatalf("page contexts: %v", err)
+	}
+	got := listContextOf(t, contexts)
+	if got.EditPath != "" {
+		t.Errorf("list page EditPath = %q, want empty: no mode=edit page exists to link to", got.EditPath)
+	}
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderFrontend(fe, be, out); err != nil {
+		t.Fatalf("render frontend: %v", err)
+	}
+	list := readFileString(t, filepath.Join(out.root, "frontend", "src", "views", "CustomerList.vue"))
+
+	if strings.Contains(list, ">编辑</t-link>") {
+		t.Errorf("the list must carry no edit link when the entity has no mode=edit page:\n%s", list)
+	}
+	// Non-vacuity: the operation column itself still renders.
+	if !strings.Contains(list, ">删除</t-link>") {
+		t.Errorf("the delete link must still render (RowOps is update||delete), so the missing edit link is the gate and not an absent #ops slot:\n%s", list)
+	}
+}
+
+// TestFrontendListEditEntryAbsentWithoutUpdateVerb is the other half: the edit
+// page still exists, but the wire contract no longer serves the update verb for
+// the entity. The entry's destination would exist while the API behind it does
+// not, so the link is withheld on the contract's fact alone.
+//
+// delete is deliberately left in the contract: RowOps stays true, `#ops` still
+// renders, and the delete link is the non-vacuity control for the edit link's
+// absence.
+func TestFrontendListEditEntryAbsentWithoutUpdateVerb(t *testing.T) {
+	r := loadRealFrontendTarget(t, "vue-tdesign")
+
+	w := fixtureWire()
+	kept := w.Actions[:0]
+	for _, a := range w.Actions {
+		if a.Entity == "Customer" && a.Kind == "update" {
+			continue
+		}
+		kept = append(kept, a)
+	}
+	w.Actions = kept
+	r.SetWire(w)
+
+	be := fixtureFrontendBackend()
+	fe := fixtureFrontend() // the edit page stays: only the contract changed
+
+	contexts, err := buildFrontendPageContexts(r, fe, be)
+	if err != nil {
+		t.Fatalf("page contexts: %v", err)
+	}
+	got := listContextOf(t, contexts)
+	if got.EditPath != "" {
+		t.Errorf("list page EditPath = %q, want empty: the contract serves no update verb", got.EditPath)
+	}
+	if got.RowUpdate {
+		t.Errorf("RowUpdate = true, want false: the update action was removed from the wire")
+	}
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderFrontend(fe, be, out); err != nil {
+		t.Fatalf("render frontend: %v", err)
+	}
+	list := readFileString(t, filepath.Join(out.root, "frontend", "src", "views", "CustomerList.vue"))
+
+	if strings.Contains(list, ">编辑</t-link>") {
+		t.Errorf("the list must carry no edit link when the contract serves no update verb:\n%s", list)
+	}
+	// Non-vacuity: delete stays in the contract, so the operation column renders.
+	if !strings.Contains(list, ">删除</t-link>") {
+		t.Errorf("the delete link must still render (delete is still in the contract), so the missing edit link is the gate and not an absent #ops slot:\n%s", list)
+	}
+}
+
+// listContextOf returns the rendered list page's context, failing the test when
+// the page set produced none.
+func listContextOf(t *testing.T, contexts []*FrontendPageContext) *FrontendPageContext {
+	t.Helper()
+	for _, c := range contexts {
+		if c.Kind == "list" {
+			return c
+		}
+	}
+	t.Fatalf("no list page context")
+	return nil
+}
+
 // TestFrontendRejectsSecondEditPage is the edit-entry rule: a list page carries
 // ONE edit entry whose destination is the entity's edit page, so two
 // mode=edit pages leave that entry no way to reach the second. Taking the
