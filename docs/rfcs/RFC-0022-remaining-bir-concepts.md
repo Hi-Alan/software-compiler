@@ -209,6 +209,10 @@ sc-mini 的两个「路径/切片」类概念（`ViaChain` vs `Scope`）必须�
 **裁决：采纳 A（结构化引用），落 `reporting.dimensions[].via`。** ✅ 落点已有明文（F22/F29），
 🆕 形状需本 RFC 补齐（见 §4.4）。
 
+`via` 的词义**唯一登记方**是 [spec/00-conventions.md §3.2](../../spec/00-conventions.md)
+（D-47 / D-19）。本节与 §4.4 的 ViaChain 是该词条下的**分析链形状**，不另立词表；
+权限、报表、export 各语境下的 `via` MUST 引用同一词条。
+
 **理由**：
 1. **D-expr 直接形式化**：via 要编进 SQL JOIN，属于「必须同时编译进 SQL」的多投影位置 —— 与
    RFC-0019 §6 拒绝「export 走 CEL 过滤」是**同款判据**（F31）。CEL 路径表达式无法生成 JOIN 计划。
@@ -368,6 +372,7 @@ shell 能投影它**（F17）。
 | 12 | validation Pattern 已用 CEL 表达跨字段依赖 | `internal/pattern/validation.go:118-135` |
 | 13 | D-expr / D-bir 判据 | `00-decisions.md:25-26` |
 | 14 | 「多投影位置 ⇒ 闭集，CEL 只在单一运行时」的反向先例（export） | RFC-0019 §6 `:261-270, 291` |
+| 15 | `via` 词条的唯一登记方 = `spec/00-conventions.md` §3.2（五义锁定，D-47 / D-19）；本 RFC 的 ViaChain 只引用该词条、不另立词表 | [spec/00-conventions.md §3.2](../../spec/00-conventions.md) |
 
 ### 6.2 🆕 需要本 RFC 新定义
 
@@ -390,7 +395,7 @@ shell 能投影它**（F17）。
 | 2 | 序关系 CEL 是否需扩 CEL 类型环境（date/datetime/decimal） | §5.5 Q2 |
 | 3 | 未接 CEL runtime 的 target 上，序关系约束是否要求显式声明求值路径（GAP-006 同型） | §5.5 Q3 |
 
-**统计**（起草时）：✅ **14** 条 · 🆕 **8** 条 · ⏳ **3** 条。
+**统计**（D-47 收口批后）：✅ **15** 条 · 🆕 **8** 条 · ⏳ **3** 条。
 
 > **2026-10-15**：上表三问均已裁决，见 §11。本表保留为问题索引，不改写问题原文。
 

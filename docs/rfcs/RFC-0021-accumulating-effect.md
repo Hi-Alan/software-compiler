@@ -128,6 +128,8 @@ accumulations:
 - **兼容**：service 变体形状不变（`{service, mode}` 仍是合法条目）；`accumulate` 是**并列**变体。
 - **挂载点不变**：累计 effect 走 RFC-0020 §4.2 的 enrichment 条目（`name` + `entity` 命中派生
   transition）或 command 条目；不新增作者面块。
+  > **勘误（D-27 Q1 / D-47 收口，2026-10-19）：** 本轮**只开 transition**；command 宿主
+  > 登记推迟，`accumulate` 落 command → `CAP-006`。本句「或 command 条目」以 **§14** 为准。
 - **L4 命名不变**：累计不改端点形状（§8），transition 仍是 `POST /{res}/{id}/transitions/{action}`。
 
 ---
@@ -202,6 +204,11 @@ F8/F10）。因此实现批 MUST 让 transition 路径也执行 effects，否则
 | `target.entity` 未声明 / `target.field` 不在该实体上 / `via` 非指向 `target.entity` 的 reference / `value.field` 不在宿主上 | **新号 `CAP-024`（待 S2a 查重后注册）** | 这是**声明引用解析**，与 CAP-018（service 引用）语义不同，不宜复用；CAP 族最大号为 CAP-023（F15），CAP-008/009/010 reserved 不可挪用。号位 MUST 先经映射表查重 |
 | **spec 冲突（必须登记修订）**：CAP-005 现为「command action 的 effects **缺 service 引用**」（判定在 `internal/bir/actions.go:78-81`，另在 `:89-92` 判「command 无 effects」）。引入 accumulate 后，一个只声明 `accumulate`（无 service）的 command 会**误触** `:78-81` 那半 | `CAP-005`（**语义修订**） | 修订为「一个 command/transition 声明的 effects 为空，**或**其中的效果条目无可识别变体」。否则合法声明被误判 |
 
+> **勘误（D-27 Q1 / D-31，2026-10-19，追加标记）：** `accumulate` 挂在 **command**（非派生
+> transition）上 ⇒ **`CAP-006`**。本轮挂载点闭集 = **只含 transition**；command 宿主登记推迟，
+> 开放前 MUST 先有重放保护。上表「落在既非 command 又非派生 transition」一行保留原述；
+> 挂载面的最终裁决以 **§14** 为准。
+
 **备选（供 owner 取舍）**：若倾向单码，可把「引用解析失败」并入 CAP-019 的 shape domain；
 但那样负例无法精确断言「是引用错还是形状错」，与「稳定错误码」纪律相悖，故**不推荐**。
 
@@ -259,6 +266,16 @@ F8/F10）。因此实现批 MUST 让 transition 路径也执行 effects，否则
 - 不引入 async effect / Outbox / 重试 / `idempotency`（RFC-0020 §15 推迟延续）；
 - 不做一般算术表达式（只 `op: add` 闭集；无 `set`/`sub`/`mul`）；
 - 不改 RFC-0020 正文（只在本文引用与说明）；不改 `00-decisions.md`。
+
+### 10.1 与 ledger 的划界（D-47 Q7）
+
+- **ledger 桶 MUST 可重放**：已声明为 ledger 桶的量（余额、账户余额等）MUST 可从流水重放/对账，
+  不得改用 `accumulate` 维护；账务语义归 [ledger 模式](../patterns/ledger.md) 与
+  [RFC-0003](RFC-0003-ledger-multi-bucket-balance.md)。
+- **`accumulate` 只限非账务标量**：用于跨记录汇总量（如 `received_cents`）等非账务标量；
+  不得借此承载复式记账、桶余额或多币种账务。
+- 同一实体同一量同时存在 ledger 桶与 `accumulate` 声明，属声明冲突，须在实现/校验批给出
+  诊断（本 RFC 不新开号位，按既有 PAT/CAP 号位规则另行登记）。
 
 ---
 

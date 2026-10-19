@@ -149,7 +149,12 @@
 ### 6.7 Requires / Expansion（summary）
 
 - Requires：宿主 Entity；非空 `balance_key`；每个声明的硬/软事件类型有桶增量向量；`buckets` 含最小集（或显式超集）。
-- Expansion：注入 journal（硬流水）与 balance（桶字段，派生只读）投影；过账 / 软承诺动作词汇；未知事件禁写；可选与 lifecycle `on_state` 钉过账（交互，非本 RFC 锁死语法）。
+- Expansion：注入 journal（硬流水）与 balance（桶字段，派生只读）投影；过账 / 软承诺动作词汇；未知事件禁写；可选与 lifecycle **`on_transition` 钉子**钉过账（交互，非本 RFC 锁死语法）。旧名 `on_state` 只保留在 [`snapshot`](../patterns/snapshot.md) 的 `lifecycle_pin`（`kind: state`）语境；ledger 的过账钉子一律用 `on_transition`（D-47 / D-13）。
+
+**过账钉子的寻址与载荷（D-47 / D-13）：**
+
+- 钉子寻址 lifecycle 变迁的 **`(from, action)`**，见 [spec/level-2-profile.md §5](../../spec/level-2-profile.md) `L2-LIFE-001`；本 RFC 不新增第二套寻址。
+- `events[]` 是 **`ledger` Pattern 的参数**（该变迁触发的硬 / 软事件名），**不是** Kernel 钉子语法；本 RFC 不为 Kernel 定义 `events[]` 形状。
 
 ### 6.8 Diagnostics（draft）
 

@@ -153,7 +153,7 @@ customer.owner in subtree(current_user)
 | `EXPR-PURE-001` | error | 在非纯 Function 或 Service 上下文使用 |
 | `EXPR-LOOP-001` | error | 检测到循环/递归（若实现） |
 | `EXPR-DEPTH-001` | warning | 嵌套深度超过 lint 阈值（阈值 Unspecified） |
-| `EXPR-PROJ-001` | info | 投影降级：规则无法全层投影 |
+| `EXPR-PROJ-001` | error | 投影降级：规则无法全层投影（与 RFC-0018 及现行编译器一致；D-47 Q6） |
 | `EXPR-FUNC-001` | error | 调用未注册 / 非纯 / 非有界的注入函数 |
 
 ---

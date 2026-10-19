@@ -133,103 +133,23 @@ ownership_strength ::= lookup | master_detail
 
 ---
 
-## 6. Normative Text
+## 6. Normative Text — 已收口（Informative）
 
-> 以下文本写入 [spec/02-kernel.md](../../spec/02-kernel.md) §2.5 及静态语义。本 RFC 状态为 `accepted`；下列条款对 Level 2 为规范性要求。门控交叉引用见 03 / 04。
+> **Status:** Informative（决策档案）。**已落地，见 [spec/02-kernel.md](../../spec/02-kernel.md) §2.5.1**
+> （Level 2 MUST）。本节不再构成第二份 MUST；与 spec 正文不一致时以 spec 为准——
+> 尤其 `delete_behavior` 取值与自引用 `reparent` 以 §2.5.1 为准（RFC-0013 草案的修订方向已先在 spec 反映）。
 
-### 6.0 Abstract Semantics（MUST）
+| 原小节 | 决策要点 | 规范落点 |
+|--------|----------|----------|
+| §6.0 Abstract semantics | `strength ∈ {lookup, master_detail}`；Field(`type=reference`) 与 Relation 同为 EdgeCarrier；缺省 `lookup` | spec/02 §2.5.1 |
+| §6.1 Defaults | 省略 `strength` ≡ `lookup`；显式 `master_detail` 无配套强属主图像 → `PAT-003` | spec/02 §2.5.1 |
+| §6.2 Delete behavior space | `on_delete` 合法空间随 `strength` 门控；越界 → `KERN-REL-001` | spec/02 §2.5.1（含自引用 `reparent`） |
+| §6.3 Pairing and Expand | `master-detail` Expand 双端标 `master_detail` 并投影 `on_delete`；两端不一致 → `PAT-CONFLICT-001` | spec/02 §2.5.1 |
+| §6.4 Dual axis | Pattern `lookup`（字典）与边强度 `lookup`（弱引用）正交 | spec/02 §2.5.1 |
+| §6.5 Capability gates | 受限聚合与 L3-C 仅对 `master_detail` 开放 | spec/02 §2.5.1；04 / RFC-0002 |
+| §6.6 Diagnostics | 四码条件（`KERN-REL-001` 在 02 §5；`PAT-*` 见 03 §5） | spec/02 §2.5.1 / §5 |
 
-```
-Relation ::= {
-  name: RelationName,
-  type: relation_kind,          # reference | collection | …
-  target: EntityName,
-  strength?: ownership_strength, # 省略则等价 lookup
-  on_delete?: delete_behavior,
-  ...
-}
-
-# Field.type = reference 时，Field 与 Relation.type = reference 同为 EdgeCarrier：
-Field ::= {
-  name: FieldName,
-  type: reference,
-  target: EntityName,
-  required?: Boolean,
-  strength?: ownership_strength,
-  on_delete?: delete_behavior,
-  ...
-}
-
-ownership_strength ::= lookup | master_detail
-
-delete_behavior ::= restrict | set_null | cascade
-```
-
-**EdgeCarrier（MUST）：** `strength` / `on_delete` 附着于引用边。源文本中 detail 回指常写在 `fields[]`（如 `OrderLine.order`）；master `collection` 写在 `relations[]`（如 `SalesOrder.lines`）。二者 MUST 服从同一强度与删除空间规则。
-
-**路径解析（MUST）：** 路径 `EntityName.edgeName.strength`（及 `.on_delete`）：
-
-1. 若 `entities[EntityName].relations[edgeName]` 存在 → 取该 Relation；
-2. 否则若 `entities[EntityName].fields[edgeName]` 存在且 `type = reference` → 取该 Field；
-3. 否则路径非法（Validate 失败）。
-
-命名：BIR / CapIR 使用 snake_case 值 `master_detail`（与 Pattern 名 `master-detail` 区分）。
-
-### 6.1 Defaults（MUST）
-
-| 规则 | 级别 |
-|------|------|
-| `strength` 省略时 MUST 视为 `lookup` | MUST |
-| Level 1 BIR 可不出现 `strength`；语义等同全 `lookup` | MUST |
-| 显式 `strength: master_detail` 而无配套强属主图像（可解析的 `master-detail` Pattern，或等价完整强属主约束：双端强度、父引用必填、行序、合法 `on_delete`）时，Validate MUST 报 `PAT-003` | MUST |
-
-### 6.2 Delete behavior space（MUST）
-
-| `strength` | 合法 `on_delete` | 默认倾向 |
-|------------|------------------|----------|
-| `lookup` | `restrict` \| `set_null` | `restrict`；`set_null` 仅当引用可空 |
-| `master_detail` | `cascade` \| `restrict` | Pattern `cascade_delete: true` → `cascade`，否则 `restrict` |
-
-`lookup` 强度下 MUST NOT 将 `cascade` 作为默认或字典 Pattern 默认空间（见 [`lookup`](../patterns/lookup.md)）。显式 `strength: lookup`（含缺省）且 `on_delete: cascade` → Validate MUST 报 `KERN-REL-001`。
-
-`master_detail` 强度下 MUST NOT 使用 `set_null` 作为父引用删除策略（父引用必填，与强存在依赖冲突）→ Validate MUST 报 `KERN-REL-001`。
-
-### 6.3 Pairing and Expand（MUST）
-
-挂在 master 上的 Pattern `master-detail` Expand MUST：
-
-1. 将指定（或唯一解析的）master `collection` 标记为 `strength: master_detail`；
-2. 将 detail 上指向 master 的必填 `reference`（Field 或 Relation）同步标记为 `strength: master_detail`；
-3. 按 `cascade_delete` 投影两端的 `on_delete`；
-4. 确保行序整型字段与父引用必填约束（细节见 Pattern 文档）。
-
-若 BIR 同时声明 `strength: lookup` 与要求 `master_detail` 的 Pattern 投影，或同关系两端强度不一致（Expand 后仍不一致）→ `PAT-CONFLICT-001`。
-
-### 6.4 Dual axis（MUST）
-
-| 轴 | 载体 | 语义 |
-|----|------|------|
-| Pattern `lookup` | 字典 Entity 上的 Pattern | 可维护目录 |
-| Edge `strength: lookup` | Kernel EdgeCarrier | 弱引用 |
-
-指向 `Product` / `Contact` 等业务主数据的边可以为强度 `lookup`，目标实体 MUST NOT 因此获得 Pattern `lookup`。`tree` 自引用边 MUST NOT 仅因「父子」被建模为 `master_detail`（见 [`tree`](../patterns/tree.md)）。
-
-### 6.5 Capability gates（MUST for Level 2 门控谓词）
-
-| 能力 | 门控 | 备注 |
-|------|------|------|
-| Expression 沿 collection 的 sum/count/min/max（受限聚合） | 仅 `strength = master_detail` | 完整增量规则属 Expression RFC；本 RFC 只锁门控谓词 |
-| L3-C `controlled_by_parent` | 仅 master-detail 结构且强度为 `master_detail` | 纪律见 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`） |
-| L3-P `permission-propagation` | 与 L3-C 互斥；不要求改强度枚举 | RFC-0002 `accepted` |
-
-### 6.6 Diagnostics（MUST）
-
-| Code | Severity | Condition（可判定） |
-|------|----------|---------------------|
-| `PAT-CONFLICT-001` | error | 同边主张 `lookup` 与 `master_detail`；或 master `collection` 与 detail 回指两端强度不一致；或 L3-C ↔ L3-P 同挂（后项属 RFC-0002） |
-| `PAT-002` | error | `master-detail` 参数不可解析或消歧歧义（既有 Pattern 纪律） |
-| `PAT-003` | error | 显式 `strength: master_detail` 而无配套强属主图像；或 host/child/relation 要求未满足 |
-| `KERN-REL-001` | error | `on_delete` 不在当前 `strength` 的合法空间（含 `lookup`+`cascade`、`master_detail`+`set_null`） |
+完整规范性文本：[spec/02-kernel.md §2.5.1](../../spec/02-kernel.md)。
 
 ---
 
@@ -252,7 +172,7 @@ delete_behavior ::= restrict | set_null | cascade
 | Level | 影响 |
 |-------|------|
 | Level 1 | 无新 MUST；省略 `strength` ≡ `lookup` |
-| Level 2 | MUST 实现 §6.0–6.6；golden：`kernel.relation.ownership_strength`；`pattern.master_detail` 依赖强度投影 |
+| Level 2 | MUST 实现 [spec/02 §2.5.1](../../spec/02-kernel.md)（本 RFC §6 已改为 Informative 指针）；golden：`kernel.relation.ownership_strength`；`pattern.master_detail` 依赖强度投影 |
 | Level 3 | 继承 Level 2；reparenting / soft-delete 组合仍 Unspecified |
 
 测试计划见 §10。

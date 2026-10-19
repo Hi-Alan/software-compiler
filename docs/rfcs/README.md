@@ -41,36 +41,43 @@ draft → review → accepted → implemented → superseded
 
 权威顺序见 [spec/README.md §1.1](../../spec/README.md)：Level Profile → `spec/` 正文 → 被 Profile 纳入的 accepted RFC。**同一条 MUST 最终以 `spec/` 为唯一现行法律**；RFC 在 `implemented` 后应改为指向 spec，不再并列完整 Normative Text（见 [spec/08 §4.2](../../spec/08-versioning-and-evolution.md)）。
 
-| 落点标记 | 含义 |
-|----------|------|
-| **双源，待收口** | `spec/` 已吸收摘要或正文，RFC §6 仍保留完整 MUST；尚未标 `implemented` |
-| **accepted 未吸收** | RFC `accepted`，规范正文尚未写入（阶段 B 未派） |
-| **Profile 外** | RFC `accepted`，但当前 Level Profile 未纳入，不得增加现行符合性要求 |
-| **RFC 决策** | `draft` 或 informative；`spec/` 仅登记 / 摘要 |
-| **非 spec 正文** | 主要落点在 registry、实现或 theory |
+| 落点标记 | 含义 | 对外口径（D-47 Q1） |
+|----------|------|---------------------|
+| **双源，待收口** | `spec/` 已吸收摘要或正文，RFC §6 仍保留完整 MUST；尚未标 `implemented` | 符合性声称以 **`spec/` 正文为准**；RFC §6 为决策档案，不得与 spec 并列作第二份 MUST |
+| **已收口（spec 正文）** | Normative 已写入 `spec/`；RFC §6 已改为 Informative 指针 | 同左；RFC 仅作追溯 |
+| **accepted 未吸收** | RFC `accepted`，规范正文尚未写入（阶段 B 未派） | **不得**声称符合该 RFC 的 Normative；超前实现视为实验产物 |
+| **Profile 外** | RFC `accepted`，但当前 Level Profile 未纳入，不得增加现行符合性要求 | **不得**增加当前 Level 的符合性要求（见 [spec/README.md §1.1](../../spec/README.md)） |
+| **RFC 决策** | `draft` 或 informative；`spec/` 仅登记 / 摘要 | 仅登记 / 摘要，非现行 MUST |
+| **非 spec 正文** | 主要落点在 registry、实现或 theory | 符合性看 `spec/`；registry/实现为伴随物 |
+| **伴随文档（第四档）** | 修订提案 / 决策材料；无 RFC 生命周期状态 | **Informative**；结论仅作裁决输入；**裁决落地以本体勘误回写为完成标志** |
 
 | RFC | Status | 规范落点 | 主要 spec / 其它落点 |
 |-----|--------|----------|----------------------|
-| 0001 | accepted | **双源，待收口** | [03-patterns §3.2.1](../../spec/03-patterns.md) + RFC §6 |
-| 0002 | accepted | **双源，待收口** | [03-patterns §3.2.2](../../spec/03-patterns.md)（Profile 外）+ RFC §6 |
+| 0001 | accepted | **已收口（spec 正文）** | [03-patterns §3.2.1](../../spec/03-patterns.md)；RFC §6 为指针 |
+| 0002 | accepted | **已收口（spec 正文；Profile 外）** | [03-patterns §3.2.2](../../spec/03-patterns.md)（未纳入 Level 2 Core）；RFC §6 为指针 |
 | 0003 | draft | RFC 决策 | appendix-b G15；[ledger pattern](../../docs/patterns/ledger.md) |
 | 0004 | draft | RFC 决策 | [07-conformance §3](../../spec/07-conformance.md) 边界引用 |
-| 0005 | accepted | **双源，待收口** | [02-kernel §2.5.1](../../spec/02-kernel.md) + RFC §6 |
+| 0005 | accepted | **已收口（spec 正文）** | [02-kernel §2.5.1](../../spec/02-kernel.md)；RFC §6 为指针 |
 | 0006 | draft | RFC 决策 | [03-patterns inventory](../../spec/03-patterns.md) |
-| 0007 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b X8；§11 阶段 B 未派 |
+| 0007 | accepted | **已收口（spec 正文）** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b X8；RFC §7 为指针；§11 阶段 B 未派 |
 | 0008 | draft | RFC 决策 | [02-kernel §2.2](../../spec/02-kernel.md) 提案引用；§7 Unspecified |
 | 0009 | accepted | **Profile 外** | [03-patterns](../../spec/03-patterns.md)（未纳入 0.3.0-rc.1 Profile） |
 | 0010 | draft / scope-bounded | RFC 决策 | [02-kernel §4](../../spec/02-kernel.md)、theory/PRESENTATION |
 | 0011–0014 | draft | RFC 决策 | [03-patterns](../../spec/03-patterns.md) 摘要或 pattern 文档 |
-| 0015 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、[level-2-profile §8](../../spec/level-2-profile.md)；quantity 由 0017 修订 |
-| 0016 | accepted | **双源，待收口** | [03-pattern-composition §3.2](../../spec/03-pattern-composition.md) + RFC §5 |
-| 0017 | accepted | **双源，待收口** | [02-kernel §2.4.1–2.4.2](../../spec/02-kernel.md)、level-2-profile |
-| 0018 | accepted | **非 spec 正文** | [patterns/registry/reporting.yaml](../../patterns/registry/reporting.yaml)、实现 |
-| 0019 | accepted | **accepted 未吸收** | [05-actions](../../spec/05-actions-and-capabilities.md) 仍 Unspecified（service 形） |
-| 0020 | accepted | **accepted 未吸收** | [02-kernel §2.6](../../spec/02-kernel.md)、05-actions 待阶段 B |
-| 0021 | draft | RFC 决策 | capability-matrix；决策材料见伴随文档 |
-| 0022 | accepted | **accepted 未吸收** | kernel §2.6、search/reporting registry 待阶段 B |
-| 0023 | accepted | **双源，待收口** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b G14（部分）、level-2-profile |
+| 0015 | accepted | **已收口（spec 正文）** | [02-kernel §2.4](../../spec/02-kernel.md)、[level-2-profile §8](../../spec/level-2-profile.md)；quantity 由 0017 修订 |
+| 0016 | accepted | **已收口（spec 正文）** | [03-pattern-composition §3.2](../../spec/03-pattern-composition.md)；RFC §5 为指针 |
+| 0017 | accepted | **已收口（spec 正文）** | [02-kernel §2.4.1–2.4.2](../../spec/02-kernel.md)、level-2-profile |
+| 0018 | accepted | **非 spec 正文** | [patterns/registry/reporting.yaml](../../patterns/registry/reporting.yaml)、实现；本代仅运营统计面（交叉表 / 财年 / 层级 = Level 3 候选 / S7a） |
+| 0019 | accepted | **accepted 未吸收** | [05-actions](../../spec/05-actions-and-capabilities.md) 的 service 形仍为 Future Level 3；RFC §11 为闭集与 `once` 勘误 |
+| 0020 | accepted | **accepted 未吸收** | [02-kernel §2.6](../../spec/02-kernel.md)、05-actions 待阶段 B；RFC §14.1 已回写 403 / ring 1 勘误 |
+| 0021 | draft | RFC 决策 | capability-matrix；决策材料见伴随文档（选项已标追认项） |
+| 0022 | accepted | **accepted 未吸收** | kernel §2.6、search/reporting registry 待阶段 B；§6 已补 `via` 词条引用 |
+| 0023 | accepted | **已收口（spec 正文）** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b G14（部分）、level-2-profile |
+
+> **D-47 Q1 收口批（2026-10-19）口径：** 「已收口」仅指该 RFC 的 Normative 节已改为
+> Informative 指针、且 `spec/` 正文已承载对应 MUST；**不**表示 RFC 状态升级为 `implemented`。
+> `0019` / `0020` / `0022` 因 `spec/05` 章首仍为 Future Level 3、`spec/02 §2.6` 仍 Unspecified，
+> 保持 **accepted 未吸收**；超前实现只能视为实验产物。
 
 > **消歧（编号争用）**：原 `spec/03-rfc/0023-pipeline-arch-review.md` 曾误用「RFC-0023」标题，**不在本索引内**，
 > 与本索引的 [RFC-0023](RFC-0023-bir-temporal-types.md) **无关**。该稿已移出规范树，归档为
@@ -88,9 +95,14 @@ draft → review → accepted → implemented → superseded
 对已定稿 RFC 的**修订提案**与**决策材料**（现存两例：`RFC-0020-revision-ownership-ring.md`、`RFC-0021-decision-brief.md`）
 按项目惯例**单独追加**为同目录下的伴随文档，命名为「`RFC-NNNN-<用途后缀>.md`」：
 
+**伴随文档双闸门（D-29）：** 时序闸门 + 完备性闸门；另设落地闸门（D-47 Q1）。
+
 - ✅ 它们 **不是** RFC 本体：只声明**用途 / 性质**（如「修订提案 …… 本提案不改原文」「决策辅助，不修改正文」），
   **不声明** `draft → review → accepted → implemented → superseded` 生命周期状态
   ⇒ ⛔ **不在上方 Index 单列行**（Index 只登记 RFC 本体）。
 - ✅ 它们**不占用** RFC 序号：`RFC-NNNN` 仍指其对应的 RFC 本体，同名伴随件可有多份。
 - ✅ 修改 RFC **正文**仍须走 [08 §4](../../spec/08-versioning-and-evolution.md) 的流程；
   伴随文档本身不改原文，裁决通过后以**勘误节**形式落回正文。
+- ✅ **时序闸门（D-47 Q1 / D-29）**：决策材料只列**未开工**的选项；已在代码中落地的选项 MUST 标为「追认项」并注明落地提交号；不得先实现后补材料当作未裁选项。
+- ✅ **完备性闸门**：决策材料每问选项表 SHOULD 含「spec 落点 / 诊断 / registry」三列；末尾 SHOULD 附「已知不可表达」清单（场景、语料、候选落点、登记动作）。
+- ✅ **落地闸门**：伴随文档所裁结论若已落地实现，MUST 同批改 `docs/rfcs/` **本体**勘误节；否则视为**未落地**（见 D-47 Q1）。

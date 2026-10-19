@@ -131,7 +131,12 @@ effective(op, r, u [, attrs]) ⇔
 Level 2 Core 的 grant 源封闭为 `ownership` 与 `rbac-wide`。org-scope、sharing、
 stakeholder、permission-propagation、field-security 与 WSB 不属于本 Profile。
 
-试金石：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)；golden：[conformance/level-2/quote-to-cash/permission-matrix.yaml](../conformance/level-2/quote-to-cash/permission-matrix.yaml)。完整规范性文本见 RFC-0001 §6。
+**`current_user`（Profile 现行封闭集）：** 生成 Target 只经 `CurrentSubject` 适配器取
+`{id, roles}`（[level-2-profile.md §6](level-2-profile.md) L2-AUTH-001）。`org` / `orgs` /
+`managed_orgs` 等上下文属性**不在**当前 Profile；它们只出现在本节与 §6 的 **Informative** 示例中，
+MUST NOT 据示例扩大该封闭集（扩展须经 Profile 演进，见 [appendix-b §10](appendix-b-open-decisions.md)）。
+
+试金石：[examples/quote-to-cash/README.md §4](../examples/quote-to-cash/README.md)；golden：[conformance/level-2/quote-to-cash/permission-matrix.yaml](../conformance/level-2/quote-to-cash/permission-matrix.yaml)。本节即规范正文；[RFC-0001 §6](../docs/rfcs/RFC-0001-permission-composition-algebra.md) 为决策档案（informative），不得与本节并列作第二份 MUST。
 
 #### 3.2.2 Permission propagation & crosscuts（Specified — RFC-0002）
 
@@ -191,7 +196,7 @@ org-scope:
 | `PAT-PERM-001` | error | WSB 或其它构造违反单调性（§3.2.1） |
 | `PAT-003` | error | 传导 `role` / 推导 `role` 在源或本字典不可解析 |
 
-完整规范性文本见 RFC-0002 §6。
+本节即规范落点；[RFC-0002 §6](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md) 为决策档案（informative），不得并列作第二份 MUST。本节的 L3-P / L3-C / WSB **不在** 0.3.0-rc.1 Level 2 Core 内。
 
 ### 3.3 已登记 Pattern（inventory 摘要）
 
@@ -324,6 +329,10 @@ entities:
 **Example（Informative）— Quote-to-Cash 权限与流程组合：**
 
 完整 Model 参考见 [examples/quote-to-cash/business.model.yaml](../examples/quote-to-cash/business.model.yaml)；L2 IR 见 [business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)。SalesOrder 片段：
+
+> **Informative only.** 下列示例中的 `approval`、`org-scope`、`sharing` 与
+> `current_user.managed_orgs` **均不在** Level 2 Profile；Profile 现行 `current_user`
+> 封闭集为 `{id, roles}`（[level-2-profile.md §6](level-2-profile.md)）。示例不得作为符合性依据。
 
 ```yaml
 patterns:

@@ -115,74 +115,23 @@ allowed = ∧_group ( ∨_rules_in_group rule )
 
 ---
 
-## 6. Normative Text
+## 6. Normative Text — 已收口（Informative）
 
-> 以下文本写入 [spec/03-patterns.md](../../spec/03-patterns.md) §3.2.1。本 RFC 状态为 `accepted`；下列条款对 Level 2 为规范性要求。
+> **Status:** Informative（决策档案）。**已落地，见 [spec/03-patterns.md](../../spec/03-patterns.md) §3.2.1**
+> （Level 2 Core 仅纳入 `ownership` / `rbac` 的闭合子集）。本节不再构成第二份 MUST；
+> 与 spec 正文不一致时以 spec 为准。
 
-### 6.0 Layering（MUST）
+| 原小节 | 决策要点 | 规范落点 |
+|--------|----------|----------|
+| §6.0 Layering | `effective ⇔ State.allows ∧ WSB.allows ∧ allowed_grants`；State/WSB 只能收紧 | spec/03 §3.2.1（公式）；WSB 见 §3.2.2（Profile 外） |
+| §6.1 Grant composition | 同操作 grant 取 **OR**；新增 grant 不得使既有 `(op,r,u)` 从 true→false（单调） | spec/03 §3.2.1 |
+| §6.2 Ownership / 空 grant 集 | ownership 参与 OR；无记录级 grant Pattern → 语义 Unspecified + `PAT-PERM-002` | spec/03 §3.2.1 |
+| §6.3 Field-security 正交 | 记录可见 ∧ 字段可读；字段轴与记录轴不得互代 | spec/03 §3.2.1 |
+| §6.4 Write vs read | 代数适用于声明的每个 `op`（含 create 的拟写属性） | spec/03 §3.2.1 |
+| §6.5 Revocation / deny | deny / except / revoke 本代**不可表达**；不得提供静默 deny 旁路 | [spec/appendix-b §10](../../spec/appendix-b-open-decisions.md)（D-47 Q5） |
+| §6.6 Diagnostics | `PAT-PERM-001` / `002` / `003` 的条件与级别 | spec/03 §3.2.1 / §5 |
 
-```
-effective(op, r, u [, attrs]) ⇔
-    State.allows(op, r)
-  ∧  WSB.allows(op, r, attrs?)     # 若启用；细节见 RFC-0002
-  ∧  allowed_grants(op, r, u)
-```
-
-| 层 | 语义 | 单调方向 |
-|----|------|----------|
-| `allowed_grants` | 本 RFC：已声明 grant Pattern 的 OR | 只能放开（§6.1） |
-| State / WSB | 流程态守卫、写范围绑定等 | **只能收紧** `effective`；MUST NOT 伪装成记录级 deny 剥夺他人已有 grant |
-| field-security | §6.3 | 与记录级正交 |
-
-本 RFC 的单调性作用于 **grant 层**。State / WSB / L3-P / L3-C 参数细节属 [RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`；见 [03-patterns §3.2.2](../../spec/03-patterns.md)）；分层合取在本 RFC 锁死。
-
-### 6.1 Record-level grant composition（MUST for Level 2）
-
-对操作 `op ∈ {read, update, delete, create, …}` 与记录 `r`（或 `create` 的拟创建属性/归属）、主体 `u`：
-
-1. 每个已启用的记录级权限 Pattern 实例展开为一组 **grant predicate** `P_i(op, r, u) → bool`（纯 Expression，见 04）；
-2. **组合：** `allowed_grants(op,r,u) ⇔ ∨_i P_i(op,r,u)`；
-3. **单调性：** 新增权限 Pattern 实例或放宽其谓词 MUST NOT 使任何既有 `(op,r,u)` 的 `allowed_grants` 从 true 变为 false；
-4. **冲突（可判定）：** grant Pattern 的参数或展开若含 deny / except / revoke 形收紧语义，或声称剥夺其他 grant 源已覆盖的主体，Validate MUST 报 `PAT-PERM-001`。Validate **不**要求对任意 Expression 做全局语义单调性证明。
-
-Grant 源（若已声明）包括但不限于：ownership、org-scope、sharing、rbac-wide、stakeholder、permission-propagation。
-
-### 6.2 Ownership and empty grant set（SHOULD / Unspecified）
-
-实体若声明 `ownership`，则 ownership 谓词参与 OR 集合（SHOULD 作为常见最小可见源）。
-
-实体若未声明任何记录级权限 Pattern：
-
-- 记录级访问语义 **Unspecified**；
-- Validate SHOULD 报 `PAT-PERM-002`（warning）；
-- Target MUST 在文档中声明默认（「认证用户全可读」或「全拒绝」等），不得静默；
-- Level 2 conformance 中声明权限语义的实体 MUST 至少声明一个 record grant Pattern。
-
-### 6.3 Orthogonality with field-security（MUST）
-
-记录级 `effective(read,r,u)`（或在无 State/WSB 时等价于 `allowed_grants`）与字段级 `field_readable(f,u)` **正交**：
-
-```
-可见字段值 ⇔ effective(read,r,u) ∧ field_readable(f,u)
-```
-
-field-security MUST NOT 通过「让记录不可见」实现；记录级 Pattern MUST NOT 覆盖字段 ACL。对齐 SF-24、SN-20（字段 ACL 先于表 ACL 的分析需求保留为 diagnostic 顺序，不改变真值表）。
-
-### 6.4 Write vs read（MUST）
-
-默认代数适用于声明的每个 `op`。`create` 的 record-level grant 求值对象可为拟创建属性/归属（如 owner、org）。quote-to-cash 首版仅强制 **read** 的 golden；`update`/`delete`/`create` 的 grant 集合 MAY 与 read 不同（例如仅 owner 可改，经理只读），但 MUST 仍服从单调 OR 模型。
-
-### 6.5 Revocation / deny rules（Unspecified）
-
-显式 deny、临时收回、例外封锁 **不在本 RFC**。G10 的 sharing 是 **grant**；对称的 revoke 留待后续 RFC。在 revoke 落地前，实现 MUST NOT 提供静默 deny 旁路。
-
-### 6.6 Diagnostics
-
-| Code | Severity | Condition（可判定） |
-|------|----------|---------------------|
-| `PAT-PERM-001` | error | grant Pattern 参数/展开含 deny、except、revoke 形收紧语义，或声称剥夺其他 grant 源已覆盖主体；State/WSB 伪装记录级 deny 同此码 |
-| `PAT-PERM-002` | warning | 实体无任何记录级权限 Pattern |
-| `PAT-PERM-003` | error | field-security 表达式被写成记录级过滤（与记录级谓词耦合） |
+完整规范性文本：[spec/03-patterns.md §3.2.1](../../spec/03-patterns.md)。本 RFC 保留决策理由（§3–§5、§9–§12）；判决以 spec 正文为准。
 
 ---
 
@@ -205,7 +154,7 @@ field-security MUST NOT 通过「让记录不可见」实现；记录级 Pattern
 | Level | 影响 |
 |-------|------|
 | Level 1 | 无（无权限族） |
-| Level 2 | MUST 实现 §6.0–6.4；golden：`expr.permission.composition_algebra` |
+| Level 2 | MUST 实现 [spec/03 §3.2.1](../../spec/03-patterns.md)（本 RFC §6 已改为 Informative 指针）；golden：`expr.permission.composition_algebra` |
 | Level 3 | 继承 Level 2；revoke/deny 仍 Unspecified |
 
 测试计划见 §10。
@@ -267,7 +216,7 @@ BIR `version`：引入本语义的规范版本建议为 `0.2.0`（MINOR）；旧
 |----|------|------|
 | X3 | ownership 是否 Kernel 内建 | 后续 RFC |
 | G10 | sharing / RecordShare 完整语义 | 与本代数兼容的 grant Pattern；参数待 RFC |
-| — | State / WSB / Controlled by Parent / L3-P 细节 | **[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)** `accepted`（分层合取已由本 RFC §6.0 锁死；L3-C 依赖 RFC-0005 强度位） |
+| — | State / WSB / Controlled by Parent / L3-P 细节 | **[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)** `accepted`（分层合取已由 [spec/03 §3.2.1](../../spec/03-patterns.md) 锁死；L3-C 依赖 RFC-0005 强度位） |
 | — | 权限谓词的字段可达性窄化（SF-22） | Expression RFC |
 | — | 干系人关系型授权（SRA）整体入库 | **不入库**为单一 Pattern；分解见 RFC-0002 + [theory/SRA.md](../../theory/SRA.md) |
 

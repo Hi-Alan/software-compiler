@@ -163,6 +163,30 @@ allowed(op, r, u) ⇔ ∨ { ownership?, org-scope?, sharing?, rbac-grant?, … }
 - `shared_definitions=true` 的目录实体对所有租户可见（如国家/币种表），但仍由 `org-scope` 决定谁能在业务单据上引用。
 - `cross_partition ≠ none` 按枚举形态放宽分区谓词，使运营数据可跨租户可见——须与 `org-scope` 显式交互规则并存，不构成访问 grant（`read_all`/`declared_pairs` 语义 Unspecified）。
 
+### 6.3 登记权与本代 defer（D-47 / D-18）
+
+**登记权（采纳 A 的登记半边）：** `multi-company` 是**分区维度（partition dimension）的唯一登记方**。
+其他 Pattern（包括 `org-scope` 的 `via`）MUST 引用本 Pattern 已登记的 `dimensions`，
+MUST NOT 另立维度形状或第二套 `via` 词表；`via` 的词义登记处为
+[spec/00-conventions.md §3.2](../../spec/00-conventions.md)。
+
+**本代不做（采纳 B 的能力半边）：** 下列八项能力在本代**不进入**符合性范围，
+登记为 defer（`Unspecified` / 非当前 Level Profile 要求）。其中**集团上卷（roll-up）与
+合并报表（consolidation）本代明文不做**，归 Level 3 候选 / S7a：
+
+| # | 能力 | 本代状态 |
+|---|------|---------|
+| 1 | `company_dependent_fields` | defer — 本代不做 |
+| 2 | `record_level_mixing` | defer — 本代不做 |
+| 3 | `active_company_default_on_create` | defer — 本代不做 |
+| 4 | `inter_company_transactions` | defer — 本代不做 |
+| 5 | `cross_partition_read_all` | defer — 本代不做 |
+| 6 | `consolidation`（合并报表 / 集团上卷） | **本代不做**（Level 3 候选 / S7a） |
+| 7 | `embedded_posture_overlay` | defer — 本代不做 |
+| 8 | `cross_schema_isolation` | defer — 本代不做 |
+
+本表只登记 defer 边界，不构成新的符合性要求；本 RFC 转为 `accepted` 前，上述能力均为提案。
+
 ---
 
 ## 7. Diagnostics

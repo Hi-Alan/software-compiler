@@ -187,12 +187,11 @@ sc-mini 也把二者**分设**为两个类型（`SC/internal/bir/field_types.go:
 
 ---
 
-## 6. Spec Impact
+## 6. Spec Impact（Informative — 已落地）
 
-> **本节只提议文本，不动 `spec/**`。** 仓库流程（已由 lead 核实）是：
-> `draft`（RFC 文件 + README + 报告）→ `accept`（RFC 状态 + README + 跨 RFC 更正，**无 spec、无 schema**）
-> → `implementation`（**spec 正文 + schemas + 报告，一起**）。
-> 因此下列 before/after 是**供实现批次逐字应用**的提议，**在 `accepted` 之后**才落到 `spec/`。
+> **收口指针（D-47 Q1，2026-10-19）：** 本节提议文本已落地到 [02-kernel.md §2.4](../../spec/02-kernel.md)、[level-2-profile.md §1 / §8](../../spec/level-2-profile.md)（`L2-FTS-007`）与 [appendix-b](../../spec/appendix-b-open-decisions.md)。以下 §6.1–§6.7 的 before/after 为**历史档案（Informative）**，不得作为第二份 MUST；若与 `spec/` 正文不一致，以 `spec/` 为准。
+>
+> **D-15（记账时区，Normative）：** 本代平台记账时区 MUST 为 **UTC only**，见 [02-kernel.md §2.4.4](../../spec/02-kernel.md)。本地化显示归 target / Renderer，MUST NOT 回写存储或比较口径。
 
 ### 6.1 `spec/02-kernel.md:85`（类型表行）
 
@@ -537,6 +536,8 @@ RFC-0015 §5（`:104`）记录了对 `level-2-profile.md` §1 的动作：移除
 | **D7** | `bucket` 粒度是否同批解禁 | **同批解禁 day/week/month/quarter/year**（边际成本≈0） | ✅ DECIDED | lowering 已就位 `internal/lower/reporting.go:247-255`；闭集 `internal/pattern/reporting.go:121`；SQL 词汇 `templates/gin.v2/target.v2.yaml:141-156`（sqlite+mysql 双臂） |
 | **D8** | 版本号落点 | **`0.5`** | ✅ DECIDED | `0.4` 已被 RFC-0017 占用：`internal/bir/validate.go:41-46`；`spec/08` §2.1（MINOR = 向后兼容的功能增加） |
 | **D9** | 是否同批移植 `date_diff_days`（duration）/ `link_days` | **全部推迟到后续独立批次**；`per`/`compare` **不属于** temporal 工作 | ✅ DECIDED | `internal/analytics/sqlgen.go:322-340`（per/compare/link 三处 refuse）；`per` 要求 reference：`internal/analytics/validate.go:490-491` |
+
+> **D-15 收口（2026-10-19，Informative）：** D2 的「时区归 serving target 契约」在本代收窄为「平台记账只服务 UTC」；规范落点为 [02-kernel.md §2.4.4](../../spec/02-kernel.md)。多法人本地时区仍无声明位。
 
 ### 11.1 D1 → D3 的派生论证（**必须显式写出**）
 

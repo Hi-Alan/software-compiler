@@ -159,6 +159,13 @@ capabilities:
 
 ### 决定
 
+> **勘误（D-47 Q1 / 审计 D-11，2026-10-19，追加标记）：** 已交付的现行形态是
+> overlay 条目式 **`once: true`**（`templates/laravel/overlays/registry.yaml:35`，
+> `templates/laravel-cap/overlays/registry.yaml` 同形），不是本节与下方拒绝表所写的
+> 顶层 `once:` 路径列表 + 单层通配。本轮**认条目式为现行**，本节「顶层 `once:` +
+> 通配」文本与拒绝表中「条目式 `once: true`」一条为历史叙述，**以本节勘误与 §11 为准**。
+> 编译器对顶层 `once:` 列表的解析保持不变（兼容路径，非 service 实现的声明方式）。
+
 **复用 S2b 已交付的机制**（F4），不引入第二种 once 语法：
 
 - **契约**：`app/Services/Generated/{Service}Contract.php`——generated，每次编译
@@ -316,7 +323,7 @@ S5-B 语义定稿（对照映射表 §4.8）：
 
 spec 既有码（S5b 消费，本文登记不实现）：`CAP-001`（引用未注册）、`CAP-002`
 （`usable_in` 不含 `action_effect`）、`CAP-003`（契约不完整）、`CAP-PROJ-001`
-（Service 动作投影降级，info）。
+（Service 动作投影降级；**D-47 Q6 后为 error**，与 `EXPR-PROJ-001` 同族）。
 
 **两项新增号位议题**（SC 侧无源码可映射，属父项目新增校验；按 S2a 使用规则
 在 CAP 族内追加，**不另起前缀**。S5-B 开工前与映射表确认）：
@@ -366,3 +373,47 @@ spec 既有码（S5b 消费，本文登记不实现）：`CAP-001`（引用未�
 2. xlsx 导出的 target 支持矩阵与降级码（S5-B 只接 csv；声明 xlsx 的报错路径
    要在 S4/S7 的 format 体系里复核一次）。
 3. `outputs` 结构化（object）何时进闭集——需真实语料（BM-SPEC §4.1）。
+
+---
+
+## 11. Spec 落点与勘误（Informative，D-47 Q1 收口）
+
+> 本节为**追加**记录，不删改 §3–§10 原述。normative 落点已转至 `spec/`；
+> 本文 §3/§4/§7 自本节起为 **Informative 摘要**，不得与 spec 并列作第二份 MUST。
+
+### 11.1 声明字段闭集（审计 D-10）
+
+`kind: service` 的唯一条目形状，以 `spec/05-actions-and-capabilities.md` §2.2 为准，
+与 `internal/capir/service.go` 的 `ServiceCap` 对齐：
+
+| 层级 | 字段 | 说明 |
+|---|---|---|
+| 条目 | `name` | `^[a-z][a-z0-9_]*$`（`CAP-011`） |
+| 条目 | `title` | 必填 |
+| 条目 | `description` | 选填 |
+| 条目 | `usable_in` | **闭集 `{action_effect}`**；闭集外 → `CAP-021`（error，不降级） |
+| 条目 | `inputs[]` / `outputs[]` | `{name, type, target?, required?}`；`type` ∈ BIR 字段类型闭集；`reference` MUST 带已声明的 `target`（`CAP-014`） |
+| 条目 | `errors[]` | `{code, retryable?}` |
+
+- `kind` 固定 `service`；其他取值 → `CAP-013`。
+- 禁止 `object` / 嵌套结构类型；`implementation` / `entity` / `from` / `field` 不进 BIR（`CAP-017`）。
+- **非当前 Level Profile 符合性要求：** 该形状属 Future Level 3（`spec/05` 章首）；当前
+  Level Profile 不因本文增加声明要求。
+
+### 11.2 `once` 勘误（审计 D-11）
+
+- **现行（已交付）：** overlay 注册表**条目式 `once: true`**——`templates/laravel/overlays/registry.yaml:35`
+  的 `service_impl` 条目；`internal/render/overlay_registry.go` 的 `Once []string` 顶层列表
+  仍被解析，但 service 实现不使用该声明方式。
+- **RFC 勘误：** §5「实现 = 顶层 `once:` 列表 + 单层通配 `app/Services/*.php`」与 §5 拒绝表中
+  「条目式 `once: true`」一条，均为历史叙述，**不再作为现行契约**；「一次归属，终身归属」
+  三条契约（`ARCHITECTURE.md`）不变。
+- 顶层 `once:` 列表的解析与通配语义不删除（兼容既有 target），但不得作为新增 service
+  声明的推荐写法。
+
+### 11.3 代码映射
+
+- 服务/export 面诊断：`CAP-011..022`（`codes.go` 现行 Active；CAP-021 = `usable_in` 闭集外，
+  CAP-022 = export `scope.range.from` 未声明）。
+- 行动面消费：`CAP-018`（未声明 service）→ `CAP-002`（`usable_in` 不含 `action_effect`）→
+  `CAP-PROJ-001`（error）。

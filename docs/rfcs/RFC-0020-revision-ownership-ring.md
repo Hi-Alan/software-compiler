@@ -1,11 +1,13 @@
 # RFC-0020 修订提案：ownership 的环归属
 
-- **状态**：提案（待 owner 裁决）
+- **状态**：已裁并回写本体勘误（方案 A，403）——`RFC-0020-action-contract.md` §14.1；D-47 / `b18c741`
+- **性质**：**伴随文档（informative）**。本文只记录裁决输入与影响面，**不承担 Normative**；
+  规范以 `RFC-0020` 本体 §11 / §14.1 为准
 - **提出**：2026-10-10 · team-lead
 - **触发**：S3d 裁决点 1 —— acceptance `RB-02` 实测「越权改他人报价应 403，实得 422」
 - **依据**：`reports/RB-02-diagnosis.md`（`rb-diag` 诊断 + lead 逐条复核）
-- **修改对象**：`docs/rfcs/RFC-0020-action-contract.md` §11 的环表（**本提案不改原文**，
-  按项目惯例单独追加本文；裁决通过后再落 `RFC-0020` 的勘误节）
+- **修改对象**：`docs/rfcs/RFC-0020-action-contract.md` §11 的环表（**原文已按方案 A 修订**，
+  勘误落 §14.1；本文保持为决策过程记录，不再自带规范条款）
 
 ---
 
@@ -46,7 +48,7 @@ RFC-0020 §11 的环表把 ownership 列在**两个**环里：
 
 ⇒ 规范内部矛盾 + 实现选了其中一支 ⇒ **越权访问的可观测语义漂移**。
 
-## 4. 提案（二选一，均需 owner 裁决）
+## 4. 提案（二选一；已裁方案 A，见状态行与 `RFC-0020` §14.1）
 
 ### 方案 A（推荐）：身份半边归 ring 1
 
@@ -82,7 +84,7 @@ RFC-0020 §11 的环表把 ownership 列在**两个**环里：
 
 | 场景 | 钉住 | 归属 |
 |---|---|---|
-| `500_ring5_guard_failed_ownership.yaml` | `status: 422` · `code: guard_failed` | 文件头即写「Ring 5 — action_guards (422 guard_failed): **the ownership_deny family**」 |
+| `500_ring5_guard_failed_ownership.yaml`（已随 `b18c741` 更名为 `500_ring1_authorization_denied_ownership.yaml`，422→403） | `status: 422` · `code: guard_failed`（旧基线） | 文件头即写「Ring 5 — action_guards (422 guard_failed): **the ownership_deny family**」 |
 | `510_ring5_guard_failed_terminal.yaml` | `422 / guard_failed` | terminal 族，**不受本提案影响** |
 | `110_ring1_precedes_later_rings.yaml` | `403 / authorization_denied` | ring 1 优先 |
 | `200_ring2_parameters_invalid.yaml` | `422 / parameters_invalid` | transition 路径，**不受本提案影响** |
@@ -131,3 +133,5 @@ required 字段，见 commit `6402737`）。实跑确认 `actions.x6` **不受�
 本提案不解决 RB-02，只决定**用哪种语义解决它**。
 
 ⇒ 在裁决前，RB-02 无法闭合，S3d 的「原 PHP acceptance 全部通过」不成立。
+
+**（已裁决：方案 A 随 `b18c741` 落地，`RB-02` 转绿为 403；本节保留裁决前的事实记录。）**

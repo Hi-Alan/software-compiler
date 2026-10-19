@@ -781,7 +781,9 @@ UI 可见 = PS 场景 ∧ allowed 中可投影到前端的部分
 PS Load → Interaction Expand → DP Derive(L1–L3) → Lower → DP Wire(L4) → Render
 ```
 
-**PS 不再作为 Lower 之后的 overlay。**
+**PS 不再作为 Lower 之后的 overlay。** [^ps-overlay]
+
+[^ps-overlay]: **本句未裁决；现行实现为 Lower 之后 `ProjectV2`（D-25 冻结）。** 2026-10-14 owner 对本句涉及的位置问题裁「登记不裁」：`compile.go` 中 `presentation.ProjectV2` 仍在 `lower.Lower` 之后执行。本 ADR 本句只记录 D-pres-10 的目标管线，不构成对现行实现的否决；不得据此改写实现或文档中的现行描述。若后续裁定 PS 必须在 Lower 之前，须重排 `ProjectV2` 并重跑三类 golden（见 DECISION-JOURNAL D-25 的重开条件）。
 
 **依据**：`00-decisions.md` §8 第 9 条。当前实现相反：`presentation/spec.go:384 Project(frontend, spec)` 在 **Lower 之后**改 FrontendIR，由 `compile.go:255-268` 调用（`S3-0-estimate.md` §2 第 21 行）。
 

@@ -10,6 +10,8 @@
 | **Conformance** | Level 2 (字段类型系统 0.3.0 起) |
 | **Reference case** | [examples/procurement](../examples/procurement/business.ir.yaml)；`conformance/level-2/procurement/` |
 
+> **收口状态（D-47 Q1，2026-10-19，Informative）：** 本 RFC 的规范内容已落地到 [02-kernel.md §2.4](../../spec/02-kernel.md) 与 [level-2-profile.md §8](../../spec/level-2-profile.md)。自本注起，本文正文（含 §1 类型表、§5 Spec Impact、§6 Conformance Impact）为**决策档案（Informative）**；符合性以 `spec/` 正文为准，本文不构成第二份 MUST。
+
 ---
 
 ## 1. Summary
@@ -22,6 +24,8 @@
 | `money` | `currency`（ISO 4217 3 位大写码，必填）+ `scale`（缺省 2） | `<name> decimal(19, scale)` + `<name>_currency char(3)`（常量） | SAP 金额+币种键、Salesforce 组织币种 |
 | `quantity` | `unit`（`^[A-Za-z0-9]{1,16}$`，必填）+ `scale`（缺省 2） | `<name> decimal(19, scale)` + `<name>_unit varchar(16)`（常量） | SAP UoM / ISO 80000 码 |
 | `address` | 无参数 | 6 个子字段：`<name>_{line1,line2,city,region,country,postal_code}`（均 string 255） | Salesforce Address / SAP BP 地址 |
+
+> **BIR 0.4 修订（RFC-0017，Informative）：** 上表是 BIR 0.3 的物理展开。自 BIR 0.4 起，`money` / `quantity` 的物理列为 `<name> bigint`（币种最小单位 / 标准刻度）+ 卫星列；见 [level-2-profile.md §8](../../spec/level-2-profile.md) `L2-FTS-001a`。上表不得用于声称 BIR 0.4 的列类型。
 
 ---
 
@@ -107,7 +111,9 @@
 
 ---
 
-## 6. Conformance Impact
+## 6. Conformance Impact（Informative — 已落地）
+
+> **收口指针（D-47 Q1）：** 本文的 conformance 断言由 [level-2-profile.md §8](../../spec/level-2-profile.md) 与 `conformance/level-2/procurement/` 承载；本节为历史清单（Informative），不作为新增符合性要求的来源。
 
 新增 conformance level-2 套件 `procurement/`：
 

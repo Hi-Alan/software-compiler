@@ -64,6 +64,7 @@
 | **Projection** | BIR 语义到某层产物（DB 约束、API 校验、UI 表单等）的映射 |
 | **Projection Degradation** | 含外部能力时，投影显式收缩为部分层执行的编译期诊断 |
 | **Conformance Level** | 实现声明符合规范的能力子集（见 [07-conformance.md](07-conformance.md)） |
+| **`via`** | 跨语境关系/维度/过滤词；**唯一定义方**为本表（D-47 / D-19）。同一词在不同语境（Field 名、Entity 名、export `scope`、报表维度、ViaChain 分析链等）MUST 在此登记或引用已登记义项；draft RFC MUST NOT 自立 `via` 词表。关系链分析形状见 [RFC-0022](../docs/rfcs/RFC-0022-remaining-bir-concepts.md) ViaChain；fan-out 硬禁不变 |
 
 ### 3.3 简写与可读性
 

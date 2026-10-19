@@ -244,6 +244,8 @@ value_in(v)      = value_in(u) × to_base(u) ÷ to_base(v)  // 合并
 > **故 `standard` 的选择是业务决策**，编译器只负责**校验其一致性**，
 > 不代选。这与「1 kg = 1000 g 是业务事实」同一原则。
 
+> **口径统一（D-04，Informative）：** 「`standard` 不代选」指编译器不替业务决定**哪个成员充当标准单位**；声明完成后，`to_base == 1` 的成员结构上已唯一（Kernel 规定它 MUST 恰好是 `standard`），故不存在「在多个 `to_base == 1` 成员之间代选」的空间。本代不扩字段级 `rounding` 覆盖位；同一 target 仍只有一个 `numeric.rounding`。
+
 #### 4.1.6 `money` 的对应表（**不含汇率**）
 
 owner 裁决第 2 条：`money` **类似**（走表 + 小数位数），但**汇率不进编译器**。
@@ -484,6 +486,8 @@ func expressionType(fieldType string) expression.Type {
 RFC-0015 §7 迁移指南第 4 步「库存/数量字段改 `quantity`」**继续适用**，
 但**若该字段实际无单位（如百分比、系数），应保持 `decimal`**。
 
+> **账本桶的加注（D-02，Informative）：** 无单位量纲的桶字段（比率、系数、纯计数余额）**可**保持 `decimal`；带单位或可换算量纲的桶**应**改用 `quantity` + `units` 表，或在该蓝本处显式登记「与 `units` 表的交互 defer」。本条只统一口径，不把 `decimal` 判为错侧，也不改任何蓝本的 Informative 状态。
+
 ### 4.5 已否证方案的记录（避免后人重复试错）
 
 **不要重走以下四条**（前两条owner 已裁决，后两条本 RFC 已论证）：
@@ -504,9 +508,9 @@ RFC-0015 §7 迁移指南第 4 步「库存/数量字段改 `quantity`」**继�
 
 ---
 
-## 5. Normative Text（提议）
+## 5. Normative Text（历史提议；Informative — 已落地）
 
-> **以下为提议，尚未写入 `spec/`。本 RFC 转 `accepted` 后由实施批次落。**
+> **收口指针（D-47 Q1，2026-10-19）：** 本节提议文本已落地到 [02-kernel.md §2.4 / §2.4.1 / §2.4.2](../../spec/02-kernel.md) 与 [level-2-profile.md §8](../../spec/level-2-profile.md)。以下逐字提议为**历史档案（Informative）**，不得作为第二份 MUST；若与 `spec/` 正文不一致，以 `spec/` 为准。
 > §5.1/§5.2 对应 `spec/02-kernel.md`；§5.3 对应 `schemas/`；§5.4 对应 `target.yaml`。
 
 ### 5.1 `spec/02-kernel.md` §2.4 表格行替换（`:83`）

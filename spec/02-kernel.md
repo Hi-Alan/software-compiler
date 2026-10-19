@@ -157,6 +157,28 @@ CurrenciesTable ::= [ { code: CurrencyCode, scale: Int }, ... ]   -- CurrencyCod
 
 > ⚠️ **本节是 GAP-006 教训的直接应用**（`gap.md` GAP-006：`lifecycle.terminal` 声明了但对产物零影响）。若本节与 target manifest 的 `numeric` 段不同步，`rounding` 将成为无消费点的声明。批次 2 的验收因此包含**突变验证**：删除 `numeric.rounding` 后产物 MUST 逐字节变化。
 
+#### 2.4.3 类型原则与收口注（Informative）
+
+**Q2 A′ — 物理列归属原则。** Kernel / Profile 只定义类型的**语义、量纲与刻度**；**物理列类型由 target manifest 声明**（`date` / `datetime` 即按此原则落地：SQLite = `TEXT`，MySQL = `DATE` / `DATETIME`）。
+
+**例外（不得回退）：** Level 2 Profile 已指定 BIR 0.4 的 `money` / `quantity` 为 `bigint`（分别以币种最小单位与标准刻度计），见 [level-2-profile.md §8](level-2-profile.md) `L2-FTS-001a`。该例外是 Profile 的既定 MUST；本原则不得被读成「`money` / `quantity` 的物理列改由 target 声明」。
+
+**D-02 — 账本桶与 `decimal` / `quantity`。** 无单位量纲的桶字段（比率、系数、纯计数余额）可使用 `decimal`；带单位或可换算量纲的桶应使用 `quantity` + `units` 表，或在该声明处显式登记「与 `units` 表的交互 defer」。`decimal` 不查 `units` 表，精度只由 `scale` 与列定义固定（见 [RFC-0017 §4.4.4](../docs/rfcs/RFC-0017-unit-conversion.md)）。
+
+#### 2.4.4 新类型准入与记账时区（Normative）
+
+**D-23 — 新类型准入契约。** 任何新 `FieldType` 进入 Kernel 前 MUST 同时具备以下五项；缺任一项 MUST NOT 进入 Kernel：
+
+| # | 准入项 | 要求 |
+|---|--------|------|
+| 1 | 单处词条 | 只在 §2.4 类型表登记一次；参数与状态不得在别处另立第二份定义 |
+| 2 | 语料 / 出处 | 至少一条语料编号或行业出处（[08-versioning-and-evolution.md](08-versioning-and-evolution.md) §4.2） |
+| 3 | 诊断 | 参数非法与版本门控均有诊断码（复用既有号位或按流程新开） |
+| 4 | target 映射 | 每个受支持 target 的物理列类型、表达式类型与入参校验落点 |
+| 5 | 批次排队 | 按「spec 正文 → schema → 实现 → golden」顺序排入批次；RFC 或实现产物不得代替 spec 正文 |
+
+**D-15 — 记账时区。** 本代平台记账时区 MUST 为 **UTC only**：`datetime`、系统时间戳及所有跨行比较 / 窗口算术均按 UTC 求值。本地化显示归 target / Renderer；MUST NOT 以显示时区回写存储或比较口径。多法人本地时区本代无声明位。
+
 ### 2.5 关系 `Relation`
 
 ```
@@ -205,7 +227,7 @@ delete_behavior ::= restrict | set_null | cascade | reparent
 | Pattern `lookup`（字典）与边强度 `lookup` 正交；业务主数据被弱引用 MUST NOT 因此获得 Pattern `lookup` | MUST |
 | Expression 受限聚合、L3-C `controlled_by_parent` 仅当边 `strength = master_detail` | MUST（门控谓词；细则见 04 / RFC-0002 `accepted`） |
 
-命名：BIR / CapIR 使用 snake_case 值 `master_detail`（与 Pattern 名 `master-detail` 区分）。完整规范性文本见 RFC-0005 §6。
+命名：BIR / CapIR 使用 snake_case 值 `master_detail`（与 Pattern 名 `master-detail` 区分）。**本节即规范正文；[RFC-0005 §6](../docs/rfcs/RFC-0005-relation-ownership-strength.md) 为决策档案（informative）。**
 
 试金石：[examples/quote-to-cash/business.ir.normalized.yaml](../examples/quote-to-cash/business.ir.normalized.yaml)；golden：[conformance/level-2/quote-to-cash/manifest.yaml](../conformance/level-2/quote-to-cash/manifest.yaml) 条目 `kernel.relation.ownership_strength`。
 ### 2.6 约束 `Constraint`

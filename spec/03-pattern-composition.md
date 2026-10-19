@@ -84,6 +84,16 @@ identity key：`path` 不同即为不同端点（各自成格），不再作为�
 形态为 `<resource>|<path>` 的诊断键按下例拼写：
 `endpoints[Invoice|invoices]`。
 
+**`path` 的形态（MUST）：** `path` 是**目标无关的逻辑路径**，即路径段的序列；
+CapIR 中存储的形态 MUST **不带前导斜杠**（例：`invoices`、`invoices/search`）。
+`/api/` 类前缀、前导 / 尾随 / 连续斜杠均为 target 实现约定，
+MUST NOT 进入 CapIR 或参与 identity key 比较。**斜杠归一是生产者义务**：Pattern
+与词汇层 MUST 在写 CapIR 前输出上述规范形态；Merge MUST 直接比较已存储的规范
+`path`，MUST NOT 在合并阶段加入归一分支（normalization 属数据 / 词汇层，不是合并语义）。
+
+嵌套子资源路径（父段锚定）与「多源态同名动作」的合并语义本代**不定义（defer）**，
+登记见 [07-conformance.md §9](07-conformance.md)。
+
 ### 3.3 Lookup atomic configuration
 
 以下字段构成一个原子配置：
@@ -123,6 +133,12 @@ identity key：`path` 不同即为不同端点（各自成格），不再作为�
   不在普通合并中实现；须经 RFC 裁决并在 interaction phase 中执行（见 §7）。
 - `RBAC` 的动作词汇注入遵循 RFC-0001 的 `grant-OR` 与 RFC-0002 的 `boundary-AND`；
   单一 Pattern 不得越过 RFC 安全边界。
+
+**Lifecycle 钉子（D-47 / D-13）：** 跨 Pattern 引用 lifecycle 变迁的统一参数名为
+`on_transition`；变迁的寻址为 **`(from, action)`**（`(from, action)` 在宿主 lifecycle
+内 MUST 唯一，见 [level-2-profile.md §5](level-2-profile.md) `L2-LIFE-001`），本规范
+不新增第二套寻址。钉子是纯引用，消费 Pattern 的载荷（如 ledger 的 `events[]`）是该
+Pattern 的参数，**不是** Kernel 钉子语法；本规范不为 `events[]` 定义 Kernel 级形状。
 
 ### 3.5 Output retention
 

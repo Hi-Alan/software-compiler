@@ -66,6 +66,7 @@ flowchart TD
 - approval（BPF 中间层参数）
 - sequence、document-flow、snapshot、multi-company
 - G2 动作机制、Capability Registry
+- reporting 的**交叉表 / 财年 / 层级**（本代 reporting 仅运营统计面，见 [RFC-0018](../docs/rfcs/RFC-0018-reporting-metrics-breakdown.md) §范围边界；归 S7a）
 
 来源：[corpus/inventory.md §6.2](../corpus/inventory.md)。
 
@@ -163,3 +164,41 @@ BM Spec Conformance Level 与 [theory/BCT.md §3](../theory/BCT.md) 正确性分
 | golden 雏形 | testdata/crm/, conformance/level-1/quote-to-cash/ |
 
 详见 [appendix-a-traceability.md](appendix-a-traceability.md)。
+
+---
+
+## 9. 当前不可表达与待指定 owner（D-47 登记）
+
+> 本节是**登记**，不增加任何 Level Profile 的符合性要求；列入项在获得新裁决与
+> 唯一落点之前，声明层写不出、编译器也不得据其报「已支持」。
+
+### 9.1 Presentation / Formatting owner 待指定（D-20）
+
+**Presentation / Formatting 的 owner 本代待指定**（不立项 widget registry）。
+下列**格式类能力**列入「当前不可表达」，不得为它们新增 BIR / Pattern 声明位：
+
+- 复数 / 性别形态；
+- 千分位与数字格式；
+- 日期格式本地化；
+- RTL。
+
+结构标签 i18n 仍按 [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) 归 Presentation 层；
+内容 i18n 的 `localized_string` 不受本节影响（见 [02-kernel.md §2.4](02-kernel.md)）。
+
+### 9.2 事件半边 RFC 的输入（D-27）
+
+后续**事件半边（event half）** RFC 的输入 MUST 至少包含下列三项；缺任一项，
+该 RFC 视为输入不完备、不得进入裁决：
+
+1. **悬空清单**——已声明、但当前无执行载体的项；
+2. **归属变更留痕**——ownership 变更的审计轨迹要求；
+3. **非变迁触发登记**——不是由 lifecycle 变迁触发的累计 / 事件触发点。
+
+本节只登记输入要求，不定义事件半边的语义或诊断码。
+
+### 9.3 Endpoint 合并语义的 defer（D-12）
+
+下列两项在本代**不定义合并语义**，不得由实现自行发明规则；需要时须先经 RFC 裁决：
+
+1. **嵌套子资源路径**——父路径段的锚定与受控子资源名闭集（当前父段是自由字符串）；
+2. **多源态同名动作**——同一个 `action` 名由多个来源 / 多个状态主张时的合并语义。

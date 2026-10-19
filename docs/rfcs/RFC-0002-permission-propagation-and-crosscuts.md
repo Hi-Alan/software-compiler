@@ -7,7 +7,7 @@
 | **Accepted** | 2026-07-26 |
 | **Related** | [RFC-0001](RFC-0001-permission-composition-algebra.md)（单调 OR）；[theory/SRA.md](../../theory/SRA.md) L3-P / L3-C / WSB |
 | **Spec impact** | [03-patterns.md](../../spec/03-patterns.md) §3.2.2；[`permission-propagation`](../patterns/permission-propagation.md)；[`stakeholder`](../patterns/stakeholder.md) L2-D；[`master-detail`](../patterns/master-detail.md) 交互；[`org-scope`](../patterns/org-scope.md) 写侧 |
-| **Conformance** | Level 2 MUST（L3-P/L3-C 互斥、WSB 只能收紧、禁止 `sra` Pattern）；Expand 可执行性仍待各 Pattern 落地 |
+| **Conformance** | **Profile 外**（0.3.0-rc.1 Level 2 Core 未纳入；纪律见 [spec/03 §3.2.2](../../spec/03-patterns.md)）；Expand 可执行性仍待各 Pattern 落地 |
 | **Reference** | sra-laravel L3-P / L3-C / WSB golden；SF-25 |
 
 ---
@@ -103,71 +103,23 @@
 
 ---
 
-## 6. Normative Text
+## 6. Normative Text — 已收口（Informative）
 
-> 以下文本写入 [spec/03-patterns.md](../../spec/03-patterns.md) §3.2.2。本 RFC 状态为 `accepted`；下列条款对 Level 2 为规范性要求。各 Pattern 的 Expand / 完整参数语法仍可为 Unspecified / proposal-draft。
+> **Status:** Informative（决策档案）。**已落地，见 [spec/03-patterns.md](../../spec/03-patterns.md) §3.2.2**
+> （该节自述「**Not included in BM Spec 0.3.0-rc.1 Level 2 Core**」——本节纪律不得据以声明
+> 当前 Level 2 能力）。本节不再构成第二份 MUST；与 spec 正文不一致时以 spec 为准。
 
-### 6.1 Record-axis grant sources（扩展 RFC-0001）
+| 原小节 | 决策要点 | 规范落点 |
+|--------|----------|----------|
+| §6.1 Record-axis grant sources | OR 集合可含 ownership / org-scope / sharing / stakeholder / propagation / rbac-wide（已声明时）；服从 RFC-0001 单调性 | spec/03 §3.2.2 |
+| §6.2 L3-P vs L3-C | 同一宿主互斥；冲突 → `PAT-CONFLICT-001` | spec/03 §3.2.2 |
+| §6.3 L2-D | `stakeholder` 的 `derived` / `org_edge_matrix`；不得 Expand 物化海量任命边 | spec/03 §3.2.2 |
+| §6.4 WSB | 写范围绑定只能收紧、不得伪装记录级 deny；违反 → `PAT-PERM-001` | spec/03 §3.2.2 |
+| §6.5 SRA 不作为 Pattern | BIR 不得使用 Pattern 名 `sra` | spec/03 §3.2.2 |
+| §6.6 Diagnostics | 三码条件 | spec/03 §3.2.2 / §5 |
 
-记录级 `allowed(op,r,u)` 的 OR 集合 MAY 包含（在已声明时）：
-
-```
-ownership ∨ org-scope ∨ sharing ∨ stakeholder(L2-E∨L2-D) ∨ permission-propagation ∨ rbac-wide
-```
-
-新增上述 grant 源 MUST 服从 RFC-0001 单调性。
-
-### 6.2 L3-P vs L3-C（MUST 互斥）
-
-| 符号 | BIR 表达 | 语义 |
-|------|----------|------|
-| L3-P | 宿主声明 `permission-propagation` | 子实体**保留**授权面；grant 来自源岗位传导 |
-| L3-C | master-detail 交互 `controlled_by_parent` | 子实体**无**独立授权面；check/list/subjects 归约到父 |
-
-同一宿主 MUST NOT 同时启用两者；冲突 → `PAT-CONFLICT-001`。
-
-### 6.3 L2-D（SHOULD）
-
-`stakeholder` MAY 声明 `derived` / `org_edge_matrix`。推导 MUST NOT 被 Expand 物化为海量用户级任命边。禁止用加宽 `org-scope` 或批写 `sharing` 冒充 L2-D。
-
-### 6.4 WSB — Write-Scope Binding（横切）
-
-对 `create` / `update`：
-
-```
-effective(op,r,u,attrs?) ⇔
-    State.allows(op, r)
-    ∧  WSB.allows(op, r, attrs?)
-    ∧  ( ∨ grants )
-```
-
-- WSB 约束拟写属性落在授权范围（与 org-scope **同源范围、不同挂点**）；
-- WSB MUST **只能收紧**；MUST NOT 作为记录级 deny 剥夺他人已有的 read（保持单调 OR）；
-- 声称「用 WSB 收紧别人的可见性」→ `PAT-PERM-001`。
-
-BIR 形状（informative 候选，挂 `org-scope`）：
-
-```yaml
-org-scope:
-  via: department_id
-  write_scope:
-    fields: [department_id]
-    # 拟写值须 ∈ current_user 授权组织集
-```
-
-完整参数语法本 RFC 不锁死；纪律优先于语法。
-
-### 6.5 SRA 不作为 Pattern（MUST）
-
-BIR MUST NOT 使用 Pattern 名 `sra`。需求用本 RFC 所列 Pattern / 交互表达；Target MAY 用 SRA 代数实现求值。
-
-### 6.6 Diagnostics
-
-| Code | Severity | Condition |
-|------|----------|-----------|
-| `PAT-CONFLICT-001` | error | `permission-propagation` 与 `controlled_by_parent` 同宿主 |
-| `PAT-PERM-001` | error | WSB 或其它构造违反单调性（RFC-0001） |
-| `PAT-003` | error | 传导 `role` / 推导 `role` 在源或本字典不可解析 |
+BIR 形状（`org-scope.write_scope`）与完整参数语法仍按 §11 登记为 Unspecified；纪律优先于语法。
+完整规范性文本：[spec/03-patterns.md §3.2.2](../../spec/03-patterns.md)。
 
 ---
 
@@ -192,7 +144,7 @@ BIR MUST NOT 使用 Pattern 名 `sra`。需求用本 RFC 所列 Pattern / 交互
 | Level | 影响 |
 |-------|------|
 | Level 1 | 无 |
-| Level 2 | 互斥与 WSB 纪律 MUST（§6）；Expand 可执行性仍待各 Pattern 落地（剩余 Unspecified 与处理顺序见 §11） |
+| Level 2 | **Profile 外**：0.3.0-rc.1 Level 2 Core 未纳入本 RFC 的 L3-P / L3-C / WSB；纪律已落 [spec/03 §3.2.2](../../spec/03-patterns.md)，Expand 可执行性仍待各 Pattern 落地（剩余 Unspecified 与处理顺序见 §11） |
 | Level 3 | 继承 |
 
 ---

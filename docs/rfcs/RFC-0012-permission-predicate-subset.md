@@ -7,7 +7,7 @@
 | **Closes** | 横切（非 appendix-b 单号；权限谓词方言统一） |
 | **Amends** | [RFC-0001](RFC-0001-permission-composition-algebra.md) §6.1(4)（deny 静态检查形）；[RFC-0002](RFC-0002-permission-propagation-and-crosscuts.md)（谓词方言 Unspecified 收编） |
 | **Spec impact** | [03-patterns.md](../../spec/03-patterns.md) §3.2.1–3.2.2；[04-expressions.md](../../spec/04-expressions.md)（子集文法）；org-scope / sharing / stakeholder / field-security Pattern 文档 |
-| **Conformance** | Level 2（org-scope / sharing）；Level 3（stakeholder derived / field-security when） |
+| **Conformance** | Level 2 候选（org-scope / sharing，**均 Profile 外**）；Level 3（stakeholder derived / field-security when）；`draft` 不作为符合性依据 |
 | **Reference case** | [examples/quote-to-cash](../../examples/quote-to-cash/README.md)；[docs/patterns 审查 2026-08-19](../审查-pattern提案-2026-08-19/主报告.md)（S2） |
 
 ---
@@ -158,6 +158,10 @@ current_user.roles                  # 持有角色集合
 - 扩展属性 MUST 经规范版本演进添加（MINOR），MUST NOT 由 BIR 私有命名；
 - `managed_orgs` 等上下文属性由 Target 提供——Target registry / preflight MUST 声明提供该属性，否则宿主引用它的 pattern 实例编译失败（报 `PAT-003`，而非运行时缺属性）；
 - 属性的**求值**（管辖集闭包、组成员解析）属运行时；BIR 只引用名字。
+
+**draft 边界：** 本 RFC 状态为 `draft`。扩展属性须经 **Profile 演进**
+（[level-2-profile.md](../../spec/level-2-profile.md)）生效，**不得以本 draft 自立 MUST**；
+现行 Profile 的 `current_user` 封闭集仍为 `{id, roles}`（L2-AUTH-001）。
 
 ### 6.3 compileScope 契约（MUST）
 

@@ -1,0 +1,7 @@
+2026-10-19T14:38:00Z run=3cf357dd-65b2-4768-8373-82c376b6146f active=False acceptance_rc=0
+ACCEPTANCE PASS
+---
+2026-10-19T14:48:00Z run=3cf357dd-65b2-4768-8373-82c376b6146f active=False acceptance_rc=0
+ACCEPTANCE PASS
+---
+2026-10-19T14:48:00Z monitor: acceptance PASS + run inactive — stopping after round 2

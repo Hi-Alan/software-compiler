@@ -134,6 +134,8 @@ BIR 0.4 起以整数存储：`<name>` 是 `bigint`，计该币种的最小货币
 按该 target 声明的 `numeric.rounding` 处理（见 [02-kernel.md](02-kernel.md) §2.4.2）。
 `decimal` 的精度仍由列定义固定，MUST NOT 受 `numeric.rounding` 影响。
 
+> **加注（D-47 Q1 / Q2 A′，Informative）：** 物理列类型的默认原则（Kernel / Profile 定语义与量纲，target manifest 声明物理列）见 [02-kernel.md §2.4.3](02-kernel.md)。本节的 `money` / `quantity` = `bigint` 是该原则的**具名例外**，按 `L2-FTS-001a` 的 MUST 执行；不得以「物理列由 target 声明」为由回退本节。
+
 **L2-FTS-002 — Lowering semantics.** Composite fields lower to flat Target IR:
 main part uses the business field name, satellites use the physical column name
 with `_currency`/`_unit`/`_{subfield}` suffix. The REST payload is flat.

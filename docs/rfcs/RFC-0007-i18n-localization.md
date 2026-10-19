@@ -135,11 +135,14 @@ entity.label / field.label / enum.value.label → 消息目录（locale → 文�
 
 ---
 
-## 7. Normative Text（proposal）
+## 7. Normative Text（已落地，informative）
 
-> 以下文本待 `accepted` 后写入 [spec/02-kernel.md](../../spec/02-kernel.md) §2.4 及 [patterns/registry/lookup.yaml](../../patterns/registry/lookup.yaml)。当前为提案。
+> **已落地**：`localized_string` 的 Kernel 规范文本已写入
+> [spec/02-kernel.md §2.4](../../spec/02-kernel.md)（Level 2，`locales` / `fallback`）。
+> 本节保留为**决策档案**与形状说明；符合性判定以 spec 正文为准，本节不得作为第二份 MUST。
+> `lookup` 参数侧仍以 registry 的现行 schema 为准。
 
-### 7.0 Kernel 字段类型（提案）
+### 7.0 Kernel 字段类型（归档形状）
 
 ```
 FieldType ::= string | enum | reference | localized_string | ...
@@ -151,7 +154,7 @@ localized_string ::= {
 
 `localized_string` 仅用于**内容 display**（如 lookup 目录的 `name`）；结构 `label` 不进 BIR。
 
-### 7.1 lookup 参数（提案）
+### 7.1 lookup 参数（归档形状）
 
 | 参数 | 类型 | 必填 | 默认 | 语义 |
 |------|------|------|------|------|
@@ -392,7 +395,7 @@ entities: [...]
 | PUT 全量替换 `name` + `i18n` | **不作为规范**：C4 要求 MUST 支持部分更新，C5 要求删除必须显式 |
 | 接受缺口 D4 PATCH（部分 locale 更新）不拉回 MVP | **拉回**：C4 是契约的一部分，不是缺口 |
 
-复数 / 性别形态、RTL、日期与数字格式本地化**不在本契约内**（RFC-0007 §5 Escape 已排除，归 Presentation / Formatting 层）。
+复数 / 性别形态、RTL、日期与数字格式本地化**不在本契约内**（RFC-0007 §5 Escape 已排除，归 Presentation / Formatting 层）。这些格式类能力当前登记为「**当前不可表达**」（Presentation / Formatting owner 待指定），见 [spec/07-conformance.md §9.1](../../spec/07-conformance.md)。
 
 ### 11.6 动态轨：物理实现候选比较与选择
 

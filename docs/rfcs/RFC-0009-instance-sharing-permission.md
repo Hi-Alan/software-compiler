@@ -1,19 +1,33 @@
-# RFC-0009: Instance-Level Sharing Permission（升格 `sharing` Pattern 为 Level 2 MUST）
+# RFC-0009: Instance-Level Sharing Permission（`sharing` Pattern；**Profile 外**）
 
 | Field | Value |
 |-------|-------|
 | **Status** | `accepted` |
 | **Created** | 2026-07-28 |
 | **Closes** | G10 ([appendix-b](../../spec/appendix-b-open-decisions.md#注册表)) |
-| **Spec impact** | [03-patterns.md](../../spec/03-patterns.md) §3.3（`sharing` 由 Unspecified → Specified）、[02-kernel.md](../../spec/02-kernel.md) 查询 / 权限谓词 |
-| **Conformance** | Level 2 |
+| **Spec impact** | [03-patterns.md](../../spec/03-patterns.md) §3.3（`sharing` 仍为 `Unspecified in this version`） |
+| **Conformance** | **Profile 外**——0.3.0-rc.1 Level 2 未纳入；不得作为 Level 2 符合性依据 |
 | **Reference case** | [corpus/arch/relationship-based-sharing.md](../../corpus/arch/relationship-based-sharing.md) PD-32（Platform Dynamics）、[corpus/systems/salesforce.md](../../corpus/systems/salesforce.md) SF-23（manual + Apex-managed sharing）、SF-22（共享规则两型；Q2C rule 13） |
+
+---
+
+## 0. 规范落点（D-47 Q5）
+
+**`sharing` 属 Profile 外。** 本 RFC 的 `accepted` 是**决策档案**状态，不是符合性状态：
+
+- **不得升为 Level 2 MUST。** [level-2-profile.md](../../spec/level-2-profile.md) L2-SCOPE-001 明列 `sharing` 为 out of scope；
+  [spec/03-patterns.md](../../spec/03-patterns.md) §3.3 对 `sharing` 的现行状态是 `Unspecified in this version`。
+- 引用本 RFC 的实现**不得**声称符合 Level 2；超范围实现按实验/超前产物处理（口径见
+  [docs/rfcs/README.md](README.md)「规范落点台账」）。
+- 本代**不写入** Profile 纳入条款；§6 只作为形状与语义的决策输入，Normative 以未来 Profile 演进为准。
+- 其依赖的「按组共享」仍为[当前不可表达](../../spec/appendix-b-open-decisions.md#10-当前不可表达d-47-q5)，
+  `current_user` 现行封闭集保持 `{id, roles}`（[level-2-profile.md §6](../../spec/level-2-profile.md)）。
 
 ---
 
 ## 1. Summary
 
-将已 vet 的 [`sharing` Pattern](../../docs/patterns/sharing.md) 升格为 **Level 2 MUST**：实例级（行级）权限覆盖，在「记录级例外授权」这一层补充 RFC-0001 的权限组合代数。语义：
+将已 vet 的 [`sharing` Pattern](../../docs/patterns/sharing.md) 定为记录级例外授权的形状（历史裁决目标为 Level 2 MUST；**现行 Profile 未纳入**，见 §0）：实例级（行级）权限覆盖，在「记录级例外授权」这一层补充 RFC-0001 的权限组合代数。语义：
 
 - 为实体生成**共享指针表** `${entity}_${label}`，列含 `record_id` / `record_type`（指向宿主实例）、`shared_with`、`shared_by`、`granted_at` 等——**指针表形态**（§6.0），不把宿主字段反规范化进共享表（反规范化属 RFC-0010 X5 Target/Enrichment 优化）；
 - 解析谓词沿 RFC-0001 单调 **OR** 与其他权限源（ownership / org-scope / rbac）合并，**仅 grant**（对称 revoke 延后，见 §4 备选）；
@@ -66,7 +80,7 @@ Level 2 权限族（ownership / org-scope / rbac，RFC-0001）提供的是「**�
 
 ## 4. Alternatives
 
-### A. `sharing` Pattern 升格 L2 MUST（采纳）
+### A. `sharing` Pattern 单列（采纳；历史目标 L2 MUST，现行 Profile 外）
 
 语义见 §6。与 RFC-0001 组合代数 OR 对齐；仅 grant。
 
@@ -104,11 +118,13 @@ Level 2 权限族（ownership / org-scope / rbac，RFC-0001）提供的是「**�
 
 ---
 
-## 6. Normative Text
+## 6. Pattern 形状（Informative；Profile 外）
 
-> 以下文本写入 [spec/03-patterns.md](../../spec/03-patterns.md) §3.3 `sharing`；并在 `sharing.md` 标注 Specified(L2)。
+> 以下为决策档案中的形状与语义（原拟写入 [spec/03-patterns.md](../../spec/03-patterns.md) §3.3）；
+> 现行 spec §3.3 仍标 `Unspecified in this version`。**本节不构成 Level 2 符合性要求**
+> （见 §0）；若未来纳入 Profile，须经 Profile 演进后另立规范性文本。
 
-### 6.0 Pattern abstract syntax（Specified, L2）
+### 6.0 Pattern abstract syntax（Informative 形状；Profile 外）
 
 ```
 shared(entity, {
@@ -123,7 +139,7 @@ shared(entity, {
 
 分享行落在独立实体 `via`（如 `RecordShare`），其字段含 `record_id` / `record_type`（指向宿主实例）、`shared_with`、`shared_by` 等；**不**把被分享用户写进 BIR（运行时数据）。
 
-### 6.1 Semantics（Specified, L2）
+### 6.1 Semantics（决策形状；非 Profile 符合性要求）
 
 | 规则 | 级别 |
 |------|------|
@@ -134,7 +150,7 @@ shared(entity, {
 | 共享表为**指针表形态**：`record_id` / `record_type` / `shared_with` / `shared_by` 等；**不**把宿主字段反规范化进共享表（反规范化属 RFC-0010 X5 Target/Enrichment 优化，须额外生成「宿主字段更新时同步共享表」的维护语义） | MUST |
 | **不**注入对象级 rbac；**不**替代 ownership / org-scope；**不**生成分享 UI；**不**把具体被分享用户写进 BIR | MUST |
 
-### 6.2 Composition（Specified, L2）
+### 6.2 Composition（决策形状；非 Profile 符合性要求）
 
 ```
 allowed_grants(op, r, u) ⇔ ∨_i P_i(op, r, u)   # 记录级 grant 源
@@ -148,7 +164,7 @@ access(E.row, actor) :=
 
 不变量（RFC-0001）：任一来源为真 ⇒ 授权为真；**仅 grant**，revoke 延后（见 §4）。
 
-### 6.3 Diagnostics（Specified, L2）
+### 6.3 Diagnostics（决策形状；非 Profile 符合性要求）
 
 | Code | Severity | Condition |
 |------|----------|-----------|
@@ -161,12 +177,12 @@ access(E.row, actor) :=
 
 | 文档 | 动作 |
 |------|------|
-| [03-patterns.md](../../spec/03-patterns.md) §3.3 | `sharing`：Unspecified → **Specified (L2)**；填入 §6.0–6.3 |
-| [02-kernel.md](../../spec/02-kernel.md) | §3 权限谓词引用本 RFC 的 OR 合并项 |
-| [docs/patterns/sharing.md](../../docs/patterns/sharing.md) | 标注 Specified(L2) + 链接本 RFC |
-| [appendix-a-traceability.md](../../spec/appendix-a-traceability.md) | `pattern.sharing` → specified（本 RFC） |
-| [appendix-b](../../spec/appendix-b-open-decisions.md) | G10 → RFC-0009 `accepted` |
-| `conformance/level-2/` | 新增 `sharing` golden / conformance gate |
+| [03-patterns.md](../../spec/03-patterns.md) §3.3 | 维持 `sharing`：`Unspecified in this version`（Profile 外；不填入 §6） |
+| [02-kernel.md](../../spec/02-kernel.md) | 无变更（不引用本 RFC 作为 Level 2 谓词来源） |
+| [docs/patterns/sharing.md](../../docs/patterns/sharing.md) | 已标「未纳入 Level 2 Core Profile」；本批不改该文件 |
+| [appendix-a-traceability.md](../../spec/appendix-a-traceability.md) | `pattern.sharing` 维持 unspecified |
+| [appendix-b](../../spec/appendix-b-open-decisions.md) | G10 → RFC-0009 `accepted`（决策档案）；按记录例外登记为当前不可表达 |
+| `conformance/level-2/` | **不新增** `sharing` gate（Profile 外） |
 
 ---
 
@@ -175,7 +191,7 @@ access(E.row, actor) :=
 | Level | 影响 |
 |-------|------|
 | Level 1 | 无 `sharing` MUST |
-| Level 2 | MUST 实现 §6.0–6.3（编译器当前 Registry 可执行集为 `crud` / `lookup`；`sharing` Expand 为 follow-up 波次）；golden `pattern.sharing` 待登记 |
+| Level 2 | **无 `sharing` MUST**（Profile 外，见 §0）；`sharing` Expand 不属本代 Profile 义务；`pattern.sharing` golden 不登记 |
 | Level 3 | 继承 Level 2；revoke 算子仍 Unspecified |
 
 测试计划见 §10。
@@ -238,7 +254,7 @@ Manifest（规划）：`conformance/level-2/sharing/manifest.yaml` 条目 `patte
 
 **裁决（2026-07-28，accepted）：**
 
-1. **Accept A**：`sharing` 升格 L2 MUST，语义见 §6；
+1. **Accept A**：`sharing` 的语义形状见 §6（**历史目标为 L2 MUST，现行 Profile 未纳入**——D-47 Q5，见 §0；不得据本条声明 Level 2 符合性）；
 2. **Reject B**（对称 revoke，违反 RFC-0001 单调 OR）、**Reject C**（并入 ownership）；
 3. 组合沿用 RFC-0001 单调 OR；**仅 grant**；
 4. `sharing` 为 Pattern，不进 Kernel；

@@ -13,6 +13,12 @@
 
 > **停止点**：本 RFC 是 S4 阶段 A 的全部交付物。按任务文件要求，写完即停，等人审；获批前不写任何 Go 代码、模板或 golden。
 
+> **范围边界（D-47 / D-22）**：本 RFC 的 reporting 能力本代仅覆盖**运营统计面**
+> （`metrics` / `ranges` / `dimensions` / `breakdowns` 的闭集结构）。
+> **交叉表（cross-tab）、财年（fiscal year）、层级（hierarchy）**不在本代符合性范围，
+> 登记为 **Level 3 候选 / S7a**，非当前 Level Profile 的符合性要求。
+> 本节不为这三类能力增加 MUST，也不把它们写入 `reporting.yaml` 的现行闭集。
+
 ---
 
 ## 1. Summary

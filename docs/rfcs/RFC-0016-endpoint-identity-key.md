@@ -241,9 +241,13 @@ p₁ = p₂ ∧ s₁ = s₂ ∧ t₁ = t₂ → 同一端点，形状一致 → 
 
 ## 5. Normative Text
 
-> 以下文本提议写入 [spec/03-pattern-composition.md](../../spec/03-pattern-composition.md)。
-> **本 RFC 状态为 `draft`，尚未经人审批准；实施任务 MUST 在 `accepted` 之后另派。**
-> 批准前 `spec/` 正文保持原样。
+> **已落地（informative）**：本节提议的表格与示例文本已于批次 1（`537dccc`）写入
+> [spec/03-pattern-composition.md](../../spec/03-pattern-composition.md) §3.2 / §4.1 / §5.6；
+> `path` 的形态（目标无关逻辑路径、无前导斜杠、斜杠归一是生产者义务）由 D-47 收口批
+> 补入 spec §3.2。**符合性判定以 spec 正文为准**；本节保留为决策档案，不得与 spec
+> 并列作为第二份 MUST。
+>
+> 以下为起草时的原文（历史记录），**不再单独生效**。
 
 ### 5.1 §3.2 表格行替换（`spec/03-pattern-composition.md:69`）
 
@@ -351,6 +355,10 @@ fmt.Sprintf("entity %s: capability %s conflicts between pattern %q (%v) and patt
 ---
 
 ## 6. 对既有测试与 golden 的影响
+
+> **本节为实施记录（informative）**。规范语义以
+> [spec/03-pattern-composition.md §3.2](../../spec/03-pattern-composition.md) 为准；
+> 本节只保留批次 1+2 的实测与迁移记录。
 
 ### 6.1 必须修改的测试（1 处）
 

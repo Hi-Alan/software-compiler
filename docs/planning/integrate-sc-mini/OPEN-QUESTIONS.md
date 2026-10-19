@@ -5,11 +5,44 @@
 > 若某条结论您认为与代码不符，**请直接指出** —— 本项目历史上 lead 的断言被 agent 实测推翻 **4 次**，
 > 您的反驳会被认真对待（见 §6「本项目的纠错记录」）。
 
-> **状态（2026-10-17，引用复核）** —— ⛔ **不是**「§2 四问已全部裁决」。
-> - **仍开放（代码未闭合）**：① 无 PS→`PageCap` 管线（`PageCap{` 生产字面量仍只在 `internal/pattern/crud.go` / `search.go`）；② 前端仍 **每实体一个 Form 组件**（`internal/render/v2/context_frontend.go:671-714`）；③ 路由模板仍从 list 展开 `/create` 与 `/:id/edit`（`templates/vue/overlays/scc_routes.ts.jet:13-17`，vue-cap 同形）。
-> - **引用已漂移（正文行号勿盲信）**：`prespec/types.go:22-23` **仍含** *never from this spec*（原 `:16`）；`:410` 的 `Contains(..."/create")` **已移除**，create/edit 路由改读 form 页的 `Mode`（`:571-576`）。R22/R23 为**评审**，R24 记 Q4 **owner 未裁** —— 勿与 S6a 的 Q1/Q4（D-37/D-44 → `PRES-070`/`023`）混号。
-> - **owner 方向（PROGRESS §14–§16）**：PS 声明页面、只引用既有端点；`path`+`api` 双声明 + 简化形态 —— **实现未落地**，§2 论证仍有效。
-> - **§8 C2**：已合入主线 **`37c2d2b`**（`target.yaml`、模板去 `.v2`）；§8.0–§8.1 的「兄弟阻塞 C2」为**历史**，见 §8.1 末段。
+> **状态（2026-10-18，代码复核；行号锚点 = HEAD `fa84f8b`）** —— ⛔ **仍不是**「§2 四问已全部裁决」。
+> ⚠️ **判定口径**：以 **committed 代码**为准。工作区存在**未提交的在途改动**（见本节末条），
+> 该改动会改变 ① 与 ②，但**未入库**，故不计入下面的状态。
+> - **① 仍成立：PS 不能声明新页面。** HEAD 的 `internal/prespec/types.go` **无 `path`/`api` 字段**
+>   （`git show HEAD:internal/prespec/types.go | grep -n 'Path string'` 零命中；`:23` 原文 *"pages
+>   derived from CapIR/Pattern, **never from this spec**"*）；`internal/presentation/spec_v2.go`
+>   **无 `projectPagesV2`**；`internal/presentation/spec.go` 无 path/api 校验；schema 亦无该二键。
+>   `capir.PageCap{` 的生产字面量只在 pattern：`internal/pattern/crud.go:105,121,132`、
+>   `internal/pattern/search.go:176` ⇒ **无 PS→`PageCap` 管线**。
+> - **② 仍成立：前端每实体一个 Form 组件。** `internal/render/v2/context_frontend.go:90` 的
+>   `frontendPageComponent(t *Target, kind, entity string)` 签名**只吃 `kind`+`entity`（无 stem）**，
+>   调用点 `:642` / `:795` / `:860` ⇒ 组件名由「实体 + 页类型」决定。`FrontRouteView`（`:73`）
+>   本身已是逐页（`:35` 注释「ONE PER PAGE of the frontend IR」），但**组件仍是每实体一个**。
+> - **③ 已变：路由模板逐页枚举，不再拼 `/create`。** `templates/vue/overlays/scc_routes.ts.jet`
+>   （HEAD）为 `{{- range .Routes }} { path: '{{ .Path }}', component: {{ .Component }} }`，
+>   `templates/vue-cap/overlays/scc_routes.ts.jet` 同形；渲染层的**按路径推断**已消失
+>   （`strings.Contains(p.Path, "/create")` 在非测试 Go 中零命中），create/edit 改读页的 `Mode`
+>   （`context_frontend.go:809,821,838`）。
+>   ⚠️ 准确说：`/create` 与 `/:id/edit` 作为**页面自身的 path** 仍由 pattern 生成
+>   （`internal/pattern/crud.go:126,137`）—— 那是「页面在哪」的定义处，不是渲染层「这页是 create 还是 edit」
+>   的推断处；两者的区别正是 ③ 的变化点。
+> - **仍开放**：**Q2**（`api` 能否省略/简化 —— HEAD 连 `path`/`api` 字段都没有，见上）；
+>   **Q3**（DP 是否唯一产出 API：`capir.APICap{` 仍只在 `internal/pattern/crud.go:154`/`search.go:162`）；
+>   **Q4**（crud 页能否由 PS 简化声明）。
+> - **引用已漂移（正文行号勿盲信）**：Q1 正文的 `context_frontend.go:410` `Contains(..."/create")`
+>   **已不存在**，判定改读 `p.Mode`；`prespec/types.go` 的 *never from this spec* 现为 `:23`
+>   （旧文写的 `:16` 已偏）。R22/R23 为**评审**，R24 记 Q4 **owner 未裁** —— 勿与 S6a 的
+>   Q1/Q4（D-37/D-44 → `PRES-070`/`023`）混号。
+> - **owner 方向（PROGRESS §14–§16）**：PS 声明页面、只引用既有端点；`path`+`api` 双声明 +
+>   简化形态 —— **HEAD 一项未实现**，§2 论证仍有效。
+> - ⚠️ **在途未提交改动（不计入上述判定，但读者必读）**：`git diff --stat` 显示工作区已改
+>   `internal/prespec/types.go`（+`path`/`api`）、`internal/presentation/{spec.go,spec_v2.go}`
+>   （+`projectPagesV2` 附加页投影）、`internal/render/v2/context_frontend.go`（+`pageStems` 按页分配
+>   组件）、`schemas/presentation.spec.schema.yaml`、`templates/vue{,-cap}/target.yaml`，并新增
+>   `internal/compile/ps_extra_page_test.go`。**该批一旦合入，① 与 ② 都会翻转**（PS 可声明附加页、
+>   组件按页而非按实体）。⇒ 合入后必须按新提交重核本节。
+> - **§8 C2**：已合入主线 **`37c2d2b`**（`target.yaml`、模板去 `.v2`；现 `templates/` 仅
+>   `gin laravel laravel-cap vue vue-cap`）；§8.0–§8.1 的「兄弟阻塞 C2」为**历史**，见 §8.1 末段。
 
 ---
 
@@ -21,13 +54,19 @@
 **当前卡在一个架构问题**：owner 发现业务上需要「一个实体有多个 form 页面」，
 但当前设计**只允许每个实体固定两个 form 页**（create + edit）。
 
-**根本障碍**：页面目前**只能由代码里的 pattern 生成，PS 不能声明页面**
-（`internal/prespec/types.go:16` 原文：*"pages derived from CapIR/Pattern, **never from this spec**"*）。
+**根本障碍（HEAD `fa84f8b`）**：页面目前**只能由代码里的 pattern 生成，PS 不能声明页面**
+（`internal/prespec/types.go:23` 原文：*"pages derived from CapIR/Pattern, **never from this spec**"*；
+HEAD 的 `View` 结构体**没有 `path`/`api` 字段**）。
 
 已裁定的方向是：**让 PS 能声明页面，但只允许引用既有端点**。
 本文档列出**由此引出的 4 个待决问题**，每个都给出选项、代价与判据。
 
-⏳ **请重点评审 §2 的 Q1 与 Q3** —— 这两个决定后续所有形态。
+> ⚠️ 工作区已有一批**未提交**的附加页实现（`prespec` 加 `path`/`api`、`presentation/spec_v2.go` 加
+> `projectPagesV2`、`context_frontend.go` 加 `pageStems`）。它**尚未入库**，所以本节与 §2 仍按 HEAD
+> 描述；合入后 ① 与 ② 需要按新提交重核——见文首状态块的「在途未提交改动」。
+
+⏳ **请重点评审 §2 的 Q2 与 Q3** —— 这两个决定后续所有形态（Q1 已按选项 A 落地，
+见该节「现状」；Q4 待 owner 拍板）。
 
 ---
 
@@ -42,8 +81,11 @@
 - **一致性**：wire 层已改读 `page.Mode`（`internal/projection/wire/wire.go:553`），
   **停止按路径推断**
 
-⚠️ **但渲染层还没跟上**（`internal/render/v2/context_frontend.go:410` 仍用
-`strings.Contains(p.Path, "/create")` 判定 create/edit）—— 见 §2 Q1。
+✅ **渲染层也已跟上（2026-10-18 复核，HEAD）**：`internal/render/v2/context_frontend.go:809` 的
+种子页选取与 `:821`/`:838` 的 create/edit 筛选**都读 `p.Mode`**，`:890-893` 的 `samePageRendering`
+按 `Path`+`Mode` 判同一组件；`strings.Contains(p.Path, "/create")` 这类**按路径推断**在非测试 Go 中
+零命中（`/create` 仍作为页面自身 path 由 `internal/pattern/crud.go:126` 生成 —— 那是定义处，不是推断处）。
+⇒ 原「渲染层还没跟上（`:410` 仍用 `strings.Contains(p.Path, "/create")`）」一条**已不成立**，见 §2 Q1。
 
 ### 1.2 验证规则分层 ✅（方向已定，具体设计待决）
 
@@ -63,8 +105,9 @@ one_of/ref_is_sentinel/greater_than/less_than`）
 ### 1.3 `GetKeys` 取并集 ✅（已论证）
 
 多个 form 视图都贡献 `GetKeys` 时**取并集**，理由：
-- `GetKeys` 的定义是**「item 响应携带的键」**（`internal/tir2/tir2.go:209` 原文：
-  *"GetKeys the keys an **item response** carries"*）⇒ 它是 **API 响应契约**，
+- `GetKeys` 的定义是**「item 响应携带的键」**（`internal/tir/tir.go:216` 原文：
+  *"GetKeys the keys an **item response** carries"*；旧文引的 `internal/tir2/tir2.go:209`
+  是 C1 改名前的路径，`internal/tir2/` **已不存在**）⇒ 它是 **API 响应契约**，
   而非「某个 form 的字段集」⇒ 取交集会让它降格为「所有 form 的公约数」
 - **取交集会产生静默失败**：某字段只被一个 form 预填时 ⇒ detail 响应缺它
   ⇒ form 渲染空白且**无任何报错**（该失败形态在 `wire.go:504-507` 有原文描述）
@@ -74,6 +117,15 @@ one_of/ref_is_sentinel/greater_than/less_than`）
 ## 2. ⏳ 待决问题（请评审）
 
 ### Q1 🔴 `path` 的语义归属：谁决定「这是 create 页还是 edit 页」？
+
+**现状（2026-10-18，HEAD `fa84f8b`）**：⚠️ **下表列出的 `:410` 行已不存在**。create/edit 判定现在读
+**页的 `Mode`**：`internal/render/v2/context_frontend.go:809`（`seed.Mode != "create" && p.Mode == "create"`
+选种子页）、`:821`（`p.Kind != "form" || p.Mode != "create"`）、`:838`（`p.Kind != "form" || p.Mode != "edit"`）；
+`:890-893` 的 `samePageRendering` 明确「Path 与 Mode 相同才算同一个组件」。
+全仓非测试 Go 代码中**按路径推断 create/edit**的写法（`strings.Contains(p.Path, "/create")`）零命中；
+`/create`/`/:id/edit` 作为**页面自身 path** 仍由 `internal/pattern/crud.go:126,137` 生成（定义处，非推断处）。
+路由由 `FrontRouteView`（`:73`，注释 `:35`「ONE PER PAGE」）**逐页**产出。⇒ **本节 A/B 取舍已按 A
+（改读 `p.Mode`）落地**，Q1 不再是开放项；下方表格保留为决策前记录。
 
 **背景**：owner 说「`tir2.Page.Path` 会在构建前端路由时消费」——这**证实了 lead 之前
 「Path 无消费方」的判断是错的**。
@@ -101,6 +153,17 @@ one_of/ref_is_sentinel/greater_than/less_than`）
 
 ### Q2 🔴 「api 公用 ⇒ 允许简化声明」的具体形态
 
+**现状（2026-10-18，HEAD `fa84f8b`）**：⚠️ **Q2 在 HEAD 完全未实现** —— PS 的 `View` **没有
+`path`/`api` 字段**（`git show HEAD:internal/prespec/types.go | grep -n 'Path string'` 零命中），
+`internal/presentation/spec.go` 无相关校验，`schemas/presentation.spec.schema.yaml` 亦无该二键。
+⇒ HEAD 上「api 公用能否简化」无从谈起：**先得有 `path`/`api`，才谈得上简化形态**。
+
+⚠️ 工作区那批**未提交**实现选的是「显式成对、不推导」（`internal/presentation/spec.go:113-117`：
+只写一个即报错，`api` 明确 *not inferred from the entity*，且只允许出现在 `kind: form`），
+即下表 **C 的严格版**；owner 原话要的 **A（可省略、按 entity 推导）在该在途实现里同样未落地**。
+⇒ 本条待裁对象（待该批合入后）：**是否要在「显式成对」之上再引入 A/B 的简化形态，
+以及推导规则出错时如何被看见**。
+
 **owner 原话**：「『PS 声明页面』时，`path` 和 `api` 应都声明，
 **若 api 公用的，允许简化声明**；也可由 data projection 具体实现专用 api」
 
@@ -122,6 +185,11 @@ one_of/ref_is_sentinel/greater_than/less_than`）
 
 ### Q3 🔴🔴 「专用 api 由 DP 实现」= 补充，还是唯一来源？
 
+**现状（2026-10-18，HEAD `fa84f8b`）**：⚠️ **仍未裁**。`capir.APICap{` 的生产字面量**全仓只有两处**，
+且都在 pattern 层：`internal/pattern/crud.go:154`、`internal/pattern/search.go:162`；
+`internal/projection/` 侧**零生产点**。⇒ 下表解读 **A（补充）是当前事实**，
+「B（DP 唯一来源）」既未被采用、也未被否决。
+
 **owner 原话**：「也可由 **data projection** 具体实现专用 api」
 
 ⚠️ **这是本轮最关键的歧义**，两种解读的改动面差一个数量级：
@@ -141,7 +209,16 @@ one_of/ref_is_sentinel/greater_than/less_than`）
 
 ### Q4 ⚠️ 「crud 生成的页面」要不要也让 PS 声明？
 
-**背景机制（lead 已逐环核实，这是理解全部代价的关键）**：
+> 🔁 **2026-10-18 复核（HEAD）：下方「背景机制」图示已过期。** 当前事实是：
+> `context_frontend.go:35` 的 `Routes` 注释为「ONE PER PAGE of the frontend IR」，`:657` 逐页 append
+> `FrontRouteView`（组件名由 `frontendPageComponent(kind, entity)` 定，`:90`），
+> 路由模板 `templates/{vue,vue-cap}/overlays/scc_routes.ts.jet` 只剩 **2 份**（`.v2` 目录随 C2 消失），
+> 内容是 `{{- range .Routes }} { path: '{{ .Path }}', component: {{ .Component }} }` ——
+> **没有 `/create`、`/:id/edit` 字面量**。⇒ 「模板从 list 页展开三条路由」这一步**已经不存在**；
+> Q4 的剩余问题是「**同一实体多个 form 页时组件仍按实体去重**」（`:90` 无 stem 参数），
+> 而不是「路由拼不出来」。下方图示与「三处写死」中第 2、3 处均属历史。
+
+**背景机制（2026-10-12 记录，理解当时的代价；现状见上框）**：
 
 ```
 context_frontend.go:314-317   if p.Kind != "list" { continue }   ⇒ .Routes 只收 list 页
@@ -165,9 +242,10 @@ templates/vue.v2/overlays/scc_routes.ts.jet:9-12
 ⚠️⇒ **不改后两处 ⇒ 新页面「有组件、无路由」，而编译仍然成功**
 ⇒ **这是「一个不报错的错误」的完整形态**：用户拿到编译成功但功能缺失的产物。
 
-⚠️ **模板副本**：`templates/{vue,vue.v2,vue-cap,vue-cap.v2}/overlays/scc_routes.ts.jet`
-共 4 份；两份 `.v2` **逐字节相同**（md5 `b4c378…`），v1 两份各不相同
-⇒ **改 v2 必须同步改两份 `.v2`**。
+⚠️ **模板副本**（**现状 2026-10-18：只剩 2 份** —— `templates/vue/overlays/` 与
+`templates/vue-cap/overlays/`，`.v2` 目录已随 C2 删除）：原记录为
+`templates/{vue,vue.v2,vue-cap,vue-cap.v2}/overlays/scc_routes.ts.jet` 共 4 份、两份 `.v2` 逐字节相同
+⇒ 当时「改 v2 必须同步改两份」的约束**已随目录合并消失**。
 
 **owner 第三问**：「crud 的相关页面，若没有特殊情况，是否允许 PS 简化的方式声明？」
 
@@ -365,3 +443,15 @@ A（只列可查询）—— 「不泄漏禁止字段」是 catalog 作为**授�
 #### D7 回退需要什么
 
 回滚点：`internal/analytics/catalog.go` 未改动前 = 无副作用；若已改 B 则 revert 该分支 + 重跑 `analytics.x6`（当前 anchor 88/0）+ 重生成 golden。
+
+#### 已裁（2026-10-15）
+
+**A（只列可查询字段）**。代码与 golden 双向钉住，⛔ 不再按待决项处理：
+
+- 代码：`internal/analytics/catalog.go:160` 的 `BuildCatalog` 对每个字段先取
+  `snap.FieldVisibilityOf(entity, field, subject)`（`:181`），**非 `Visible` 直接 `continue`** ——
+  被拒字段连名字都不进 `cat.Fields`（`:188` 才 append）。
+- golden：`conformance/extensions/analytics.x6/expected/catalog.json` 即该形态（无被拒字段条目）。
+- ⇒ 与 `analytics.json.rejected_fields` 的口径差异是**有意分工**（诊断留痕归 `analytics.json`，
+  授权面不泄漏归 `catalog.json`），不是待修的不一致。
+- 若将来改判为 B，改动点就是 `:181-183` 那处 `continue` + 重生成 golden，不涉及第二处定义。

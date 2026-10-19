@@ -7,6 +7,13 @@
 
 新增条目的纪律：必须有**代码或产物证据**，不接受「可能」「应该」。
 
+> **版本锚点（2026-10-18 复核）**：本文 2026-10-18 这批行号**一律按 HEAD `fa84f8b`** 核对，本轮只改
+> 本文档、未提交任何代码。⚠️ 工作区另有**未提交的在途改动**（`internal/compile/compile.go`、
+> `internal/prespec/`、`internal/presentation/`、`internal/render/v2/context_frontend.go`、`schemas/`、
+> `templates/vue{,-cap}/target.yaml`），这些文件的工作区行号会整体偏移 —— 例如 GAP-010 引的
+> `compile.go:436` 在 HEAD 与工作区分别对应 `backendRenderer != nil` 与 `:477`。
+> ⇒ 复核时请先 `git show HEAD:<file>`，不要直接拿工作区行号对本文。
+
 ---
 
 ## GAP-001：生成应用的 acceptance 测试无自动执行入口
@@ -14,6 +21,8 @@
 - **状态**：**部分关闭**（2026-10-04）。执行入口已建立并实测通过 `crm`；
   `quote-to-cash` 的 `GeneratedMasterDetailTest` 因**模板缺 Model 工厂**而失败（见下「残余缺口」）。
   关闭方式与实测数据见 [`reports/GAP-001-acceptance-runner.md`](docs/planning/integrate-sc-mini/reports/GAP-001-acceptance-runner.md)。
+  ⚠️ 残余 R1–R5 的**逐条现状**见下方「残余缺口现状（2026-10-18 代码复核）」表：R1 仍开放、
+  R3 已关闭（独立 alter 迁移随 v1 删除）、R4/R5 未复跑故状态不变。
 - **登记日期**：2026-10-03
 - **来源**：S3-0 盘点 D7，经 lead 独立复核确认
 - **裁决**：见 `reports/S3-0-decisions.md` §3.5（裁决为「后续实现」）
@@ -133,8 +142,24 @@ R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Ac
 即引擎跑起来了，剩下的是 R4 这类真实能力缺口。
 **R1、R3、R4、R5 属模板/生成逻辑缺陷，本任务不改 `templates/` 与 `examples/`，故留作残余。**
 
+#### 残余缺口现状（2026-10-18 代码复核，逐条重核、不抄旧表）
+
+| # | 现状 | 当前代码证据 |
+|---|---|---|
+| **R1** | 🔴 **仍开放** | `templates/laravel/overlays/model.php.jet` 与 `templates/laravel-cap/overlays/model.php.jet` 全文**无 `HasFactory`**（`git grep HasFactory templates/` 只命中骨架 `*/skeleton/app/Models/User.php` 与 `*/target.yaml` 的 User 改写步骤）；`examples/quote-to-cash/acceptance/GeneratedMasterDetailTest.php:30,31,43,44,55,56` 仍调 `Quote::factory()` / `QuoteLine::factory()` / `SalesOrder::factory()` / `OrderLine::factory()` / `Customer::factory()` / `Contact::factory()`。模板无工厂 + 验收调工厂 ⇒ 该样例后端链路仍不可能全绿 |
+| **R2** | 维持（非缺陷） | 注入仍由 `scripts/acceptance.sh` 从 `shared/acceptance/` 按需完成，未改成引擎能力 |
+| **R3** | ✅ **关闭** | 原因是「**独立 alter 迁移在建表前**」。该独立迁移文件 `templates/laravel/overlays/soft_delete_migration.php.jet`（`5a74c46` 引入）**已随 v1 管线删除**（`5a6c19b`）：`ls templates/laravel/overlays/` 无此文件。软删除列改为建表闭包内产出（`templates/{laravel,laravel-cap}/overlays/migration.php.jet:14-16`），且 `templates/` 内 `Schema::table(` **只剩 users.role 一处**（`laravel/target.yaml:508`、`laravel-cap/target.yaml:448`）⇒ 无「先 alter 后建表」的形态 |
+| **R4** | ⚠️ **未复跑，状态不变（仍记为开放/未复验）** | 未在本轮执行 `--backend-only led-erp-full`；按纪律「未复跑不得写关闭」，保留原实测结论 |
+| **R5** | ⚠️ **未复跑，状态不变（仍记为开放/未复验）** | 同上，`procurement` 未复跑 |
+
+⛔ **不要把 R4/R5 写成「已修复」**：本轮只做了静态复核，没有跑 `scripts/acceptance.sh`，
+没有任何新实测数据支撑其状态变化。R3 之所以能标关闭，是因为**缺陷的成因（独立 alter 迁移文件）
+在代码里已不存在**，这是可静态判定的事实；R4/R5 的成因（缺 Sanctum、tenant_id 无 seeding、
+数值类型投影）本轮**未逐项重核**，故不作判定。
+
 按优先级：**R1 最高**——它让 `quote-to-cash` 这条 L2 全套样例永远无法变绿，
-直接卡住 S3d 的闸门；其次 R3（建议与 GAP-002 软删除一并查）。
+直接卡住 S3d 的闸门；其次 R3（建议与 GAP-002 软删除一并查）—— ⚠️ **R3 已在下方关闭**，
+其成因（独立 alter 迁移）随 v1 管线删除而消失，此处优先级排序只对 R1 仍有效。
 
 ### 不修的后果
 
@@ -154,9 +179,17 @@ R2 已由脚本按需注入 `shared/acceptance/` 兜住（样例用到 `Tests\Ac
 
 ## GAP-002：软删除「列就位、trait 缺失」
 
-- **状态**：open
+- **状态**：✅ **已关闭**（2026-10-18，代码复核）。三段链路齐全，均为当前树：
+  ① `internal/lower/fields.go:52-55` —— `ec.DeleteSemantics == "soft_delete"` 时置 `out.SoftDelete = true` + `out.DeletedAtColumn = "deleted_at"`（载体字段定义在 `internal/tir/tir.go:133-138`）；
+  ② `templates/laravel/overlays/model.php.jet:8-16` 与 `templates/laravel-cap/overlays/model.php.jet:8-16` —— 均在 `{{- if .Entity.SoftDelete }}` 内输出 `use Illuminate\Database\Eloquent\SoftDeletes;` 与类体 `use SoftDeletes;`；
+  ③ `templates/{laravel,laravel-cap}/overlays/migration.php.jet:14-16` —— `Schema::create` 闭包内输出 `$table->softDeletes()`。
 - **登记日期**：2026-10-03
 - **来源**：R2 修复时顺带发现
+
+> ⚠️ 下方「事实」「为何现在不修」两节是**关闭前的记录**，保留供追溯。其中
+> 「`model.php.jet` 不输出 `use SoftDeletes`」已不成立；原生承载 `$table->softDeletes()` 的
+> **独立迁移文件** `templates/laravel/overlays/soft_delete_migration.php.jet`（`5a74c46` 引入）
+> 已随 v1 管线删除（`5a6c19b`），软删除列改为在建表模板内产出 —— 这正是 GAP-001 残余 R3 关闭的原因。
 
 ### 事实
 
@@ -203,9 +236,24 @@ S3a 裁决「v1 是否承诺软删除」时。若承诺 → S3a 必须补全并�
 
 ## GAP-003：determinism 闸门未覆盖 document-flow 线复制
 
-- **状态**：open
+- **状态**：✅ **已关闭（闸门缺口部分）**（2026-10-18，代码复核）。
+  证据：`internal/compile/compile_test.go:211` `TestDocumentFlowCompileIsDeterministic` —— 编译
+  `examples/led-erp-full`（该样例 `business.ir.yaml:352` 声明 `document-flow`，是唯一含线复制推导的
+  已交付样例），先断言渲染出的 `$row['x'] = $line->y;` 列**顺序逐项等于**
+  `[product_id, shipped_qty, seq, tenant_id]`，再断言两次编译整树逐字节相同。
+  ⇒ 「F3 这类缺陷从未被任何闸门捕获」这一条**不再成立**：该类缺陷现在有 e2e 闸门。
+- **残余（仍开放，但不是「闸门盲」）**：**conformance 输入侧仍无 document-flow 线复制样例**。
+  `conformance/` 下 `document-flow` 只出现在 (a) `level-1/negative/invalid-kernel/expected/diagnostics.json:6`
+  的允许 pattern 名单字符串，(b) `level-3/quote-to-cash/manifest.yaml:65,78` 的断言 id；
+  而 `conformance/level-3/quote-to-cash/` **只有 `manifest.yaml`、没有 `input/` 目录**，
+  且 `level-3` 在 `internal/conformance/*.go` 与 `scripts/` 中**零引用**。
+  ⇒ 闸门覆盖靠的是 Go 测试而非 conformance 样例；这一点按残余保留，待 T12a 决定是否新增最小样例。
 - **登记日期**：2026-10-03
 - **来源**：F3 修复时查实（提交 `65a360e`）
+
+> ⚠️ 下方「事实」表的第三列是 2026-10-03 的快照，其中「三个 determinism 检查无一编译含
+> document-flow 的输入」已被上述测试推翻；`LineFieldColumns` 类型本身也已随 GAP-005 的合并消失
+> （`compile_test.go:211` 附近注释仍用该旧名，属注释滞后，不是代码残留）。
 
 ### 事实
 
@@ -266,9 +314,18 @@ document-flow 相关的产物不确定性无闸门防线。F3 这类缺陷会再
 
 ## GAP-004：`laravel-cap/overlays/columns/soft_deletes.php.jet` 是死文件
 
-- **状态**：open
+- **状态**：✅ **已关闭**（2026-10-18，代码复核）。**文件已不在树里**：
+  `find templates -name 'soft_deletes*'` 零命中；`git ls-tree -r HEAD --name-only | grep -i soft_delete`
+  亦零命中。删除提交 `5a6c19b`（S3d batch B：删除 v1 管线）—— 该文件随 `laravel-cap` 的 v1
+  `columns` 闭集一并移除，因此「模板存在但 registry 无对应键」这一冗余形态**不再存在**；
+  `templates/` 与 `patterns/` 全树对 `soft_deletes` 亦零命中。
 - **登记日期**：2026-10-03
 - **来源**：R2 修复时发现
+
+> ⚠️ 下方「事实/为何现在不删」是**关闭前的记录**。S3b 对该文件的处置问题（是否让
+> `soft_deletes` 成为合法列类型）随文件消失而失去对象：当前软删除列由
+> `templates/{laravel,laravel-cap}/overlays/migration.php.jet:14-16` 在建表闭包内直接产出，
+> 不经过 `columns` 闭集。
 
 ### 事实
 
@@ -313,9 +370,17 @@ S3b 决定 `columns` 闭集是否包含 soft_delete 列类型时：
 
 ## GAP-005：`LineFieldMap` 与 `LineFieldColumns` 表达冗余
 
-- **状态**：open
+- **状态**：✅ **已关闭**（2026-10-18，代码复核）。两份表示**已合并为一份有序列表**：
+  - 类型：`internal/capir/documentflow.go:5-19` —— `DeriveMapping{SourceEntity, TargetEntity, Fields []DeriveFieldMapping}`，`Fields` 是唯一载体，无第二个 map 字段。
+  - 产出：`internal/pass/documentflow_contract.go:50-65` —— `lineFieldMap` 得到的键**先 `sort.Strings(keys)`**，再按序 append 进 `m.Fields`；外层 `out` 在 `:71-76` 再按 `(SourceEntity, TargetEntity)` 排序。
+  - 消费：`internal/lower/documentflow.go:161` 遍历 `l.cap.InputContract.DeriveMappings`（`internal/capir/input_contract.go:28`）。
+  - 反证：`git grep -n "LineFieldMap\|LineFieldColumns"` 在 `internal/` 的 Go 代码中**仅剩 `internal/compile/compile_test.go` 两处注释文本**，无类型定义、无字段、无消费点。
 - **登记日期**：2026-10-03
 - **来源**：F3 修复时发现
+
+> ⚠️ 下方「事实」两行是**关闭前的记录**。现在的形态即该节「何时可以关闭」所设想的
+> 「只留结构化序列」；`LineFieldMap` 未作为推导中间态保留在 IR 上，它只在
+> `documentflow_contract.go:50` 的局部变量里短暂存在。
 
 ### 事实
 
@@ -446,6 +511,13 @@ grep -rn "terminal_states_deny_update_delete_by_default" --include=*.go   → �
 |---|---|---|---|
 | GAP-001 | 2026-10-04 | **部分关闭**：建 `scripts/acceptance.sh` + `scripts/lib/acceptance-env.sh` + `scripts/Dockerfile.acceptance` 执行入口。`crm` 后端链路（`artisan test` **4 passed / 29 assertions**，exit 0）与 `crm`/`quote-to-cash` 前端三步实测通过，退出码 0/1/2 语义逐项验证，**skipped 为零**。**未完全关闭**——`quote-to-cash` 后端因残余缺口 R1（模板缺 Model 工厂，`GeneratedMasterDetailTest` 3 用例失败）报失败。R1 属**产物缺陷**而非执行入口缺失，另立修复 | `b40292f`（+ `4480255` 补交 lib） |
 | GAP-006 | 2026-10-05 | **v2 侧闭合**：S3a-2 将 CapIR TerminalStates 投影为 `tir2.Endpoint.Guards` 的 `terminal_state_deny` 结构化 guard（拒 update/delete），lifecycle FieldRules 执行语义同批落地（端点 `StateRules` + `PageLifecycle.FieldRules`）。突变验证双通道通过：测试 fixture 与 checked-in 样例 `conformance/level-2/lifecycle` 删 `params.terminal` 后 v2 产物必变、guard 消失——v1 时代「删 terminal 后 backend/frontend IR 逐字节不变」的不变量在 v2 反转。v1 侧缺口随 S3d 删除 v1 管线。证据：`reports/S3a-2.md` §1.2–1.3、§5 | （本批提交） |
+| GAP-002 | 2026-10-18 | **代码复核关闭**：`internal/lower/fields.go:52-55` 置 `tir.Entity.SoftDelete`；`templates/{laravel,laravel-cap}/overlays/model.php.jet:8-16` 输出 `use SoftDeletes;`；`migration.php.jet:14-16` 输出 `$table->softDeletes()`。详见本条「状态」 | （文档批次，未提交） |
+| GAP-003 | 2026-10-18 | **闸门缺口关闭**：`internal/compile/compile_test.go:211` `TestDocumentFlowCompileIsDeterministic` 编译含 `document-flow` 的 `examples/led-erp-full`，断言线复制列序 + 两跑整树逐字节相同。残余：conformance 输入侧仍无 document-flow 样例（`level-3/quote-to-cash` 只有 `manifest.yaml`，且在 `internal/conformance/*.go`／`scripts/` 零引用） | （文档批次，未提交） |
+| GAP-004 | 2026-10-18 | **代码复核关闭**：`templates/laravel-cap/overlays/columns/soft_deletes.php.jet` **已不在树**（`find templates -name 'soft_deletes*'` 与 `git ls-tree HEAD` 均零命中），随 `5a6c19b` 的 v1 管线删除一并移除；`templates/`+`patterns/` 全树 `soft_deletes` 零命中 | `5a6c19b`（删除） |
+| GAP-005 | 2026-10-18 | **代码复核关闭**：两份表示合并为 `capir.DeriveMapping.Fields []DeriveFieldMapping`（`internal/capir/documentflow.go:5-19`），在 `internal/pass/documentflow_contract.go:51-65` 排序后写入单一列表，`internal/lower/documentflow.go:161` 消费；`LineFieldMap`/`LineFieldColumns` 在 Go 代码中零命中（仅 `compile_test.go` 注释） | （文档批次，未提交） |
+| GAP-009 | 2026-10-18 | **代码复核关闭**：`internal/render/v2/target.go` 的 `Target.Slot` 在 `:587` 调 `render.NormalizeOutputPath`（定义 `internal/render/overlay_registry.go:104`），与 v1 `once` 声明同一校验；注释 `:566-573` 点名 GAP-009 | （文档批次，未提交） |
+| GAP-011 | 2026-10-18 | **代码 + golden 复核关闭**：`internal/conformance/runner.go:777/:791/:794/:796` 使 `x6.frontend_projection` 比对 v2 golden（`runV2Sample` 走 `PipelineV2`，`:1303`；常量 `conformance-presentation-x6`，`:1246`），且 `internal/compile/testdata/v2ir/conformance-presentation-x6/frontend.ir.yaml` 内 compose / emphasis / label 覆盖 / 表单序 / blocks **五类全可检出** | （文档批次，未提交） |
+| GAP-013 | 2026-10-18 | **代码复核关闭**：`internal/conformance/runner.go:921` `runPresentationNegativeCases` 以 `Pipeline: compile.PipelineV2`（`:963`）跑 10 例，`:922-934` 逐例断言具体 `PRES-*` 码，`:970` 用 `hasDiagnosticCode`（error 级）判定，另断言不发布产物。残余：`restricted-field` 期望码为 v2 的 `PRES-002`（v1 曾为 `PRES-PROJ-001`，`:882`/`:920`） | （文档批次，未提交） |
 
 ### GAP-001 残余缺口
 
@@ -479,7 +551,7 @@ owner 于 2026-10-04 对 S2a 遗留的 5 项作出裁决。当前落地状态：
 
 | # | 裁决 | 状态 |
 |---|---|---|
-| ① | `PAT-ATT-*` 统一（短形式） | ⏳ **未落地**。需改 `patterns/registry/attachment.yaml` 的 `diagnostics:` 契约（`PAT-ATTC-001~004` → `PAT-ATT-*`）+ Go 侧 `attachment.go`。**且 Go 侧还缺 `004`（storage adapter 缺失）与 `WARN-001` 的实现**——不只是改名。归 S3b |
+| ① | `PAT-ATT-*` 统一（短形式） | ⏳ **未落地，且不是「一次改名」**。两侧**同名号对应的条件不是同一件事**（S3b 已记录）：Go 侧 `PAT-ATT-002` = 「storage_backend 不在允许的 provider 内」（`internal/pattern/attachment.go:63-69`），而 registry 侧 `PAT-ATTC-002` = 「upload MIME type not allowed」（`patterns/registry/attachment.yaml:305` 的 `mime_type_allowed`；`internal/diagnostic/codes.go:124` 的 meaning 亦如此）⇒ 直接替换号位会把**两种不同拒绝**并成一个码。另：`codes.go:114-119` 明写这是 drift，两套拼写**同时**注册为 active（`:120-127`，`PAT-ATT-001/002/003` 是编译器今天实际发出的，`PAT-ATTC-001/002/003/004` + `PAT-ATTC-WARN-001` 是 registry 拼写），因此重命名会改动**可观测诊断**。缺口还有实现面：`PAT-ATTC-004`（storage adapter 缺失）与 `PAT-ATTC-WARN-001`（access inheritance 无父实体）在 `internal/` 内**零 emit 点**（`attachment.go` 只发 001/002/003）。归 S3b，需先逐码对齐语义再改名 |
 | ② | crud+search 合并 | ✅ **已提 RFC-0016**（`docs/rfcs/RFC-0016-endpoint-identity-key.md`）。Endpoint identity key 从 `resource` 改为 `(resource, path)`。待人审批准后实施 |
 | ③ | `freeze-fieldlock` / `merge` **不作为 pattern** | ✅ **已落地**（`6fa589dd`）。`registry_test.go` 的 `want` 删去这两项，测试转绿 |
 | ④ | `ACT-*` / `CAP-*` 预留号按 S2a 建议 | ✅ **已落地**。`code-mapping.md` 为唯一权威，S5 引用它而非另选 |
@@ -550,6 +622,9 @@ schema 的 `required` 亦含 `numeric`（`schemas/target.manifest.schema.yaml`�
 ## GAP-008：`crm-gin` 的 T2 完全不执行，而该条目声明 `required: true`
 
 - **状态**：open（**已登记，不阻断 S3d**；见下方「裁决点 4 的归类」与「不修的后果」）
+- **🔁 复核（2026-10-18，代码）**：`conformance/targets.yaml:71-78` 的 `crm-gin` 条目**仍是**
+  `scenarios: false`（`:76`）＋ `required: true`（`:78`）。⇒ 本条**维持开放**，且按 owner 2026-10-15
+  的归档裁决**不阻断删除**；不要把它读成「已修」。
 - **🔴 已归档（owner 裁决 2026-10-15）**：**登记为已知缺口，不阻断删除**（原述保留于上，⛔ 不改写、不改编号）。归档证据：`docs/planning/integrate-sc-mini/PROGRESS.md` **§86.7**（「更正：GAP-008 仍为 hollow（实跑证据推翻 §86.6 的静态误判）」）＋ **§86.8(f)**（「GAP-008 归档（crm-gin T2 hollow，已登记不阻断）」）；版本锚点 `86dbe01c68e7e5cb3f36e13ef8b8691e2ec6f109`（⛔ 不写裸行号，小节号随版本漂移）。实证：实跑 `scc conformance --extension targets.x6` 中 `t2.behavior.crm-gin` 命中 **0**（§86.7）；即「已注册条目（`required: true`）的 T2 从未执行」这一空洞**不再阻断 S3d/v1 删除**（v1 管线已于 `5a6c19b` 删除）。
 - **登记日期**：2026-10-11
 - **来源**：`docs/planning/integrate-sc-mini/PROGRESS.md` §16.3 新发现的第五个裁决点
@@ -668,11 +743,21 @@ notification / permission-propagation / sequence / snapshot / stakeholder / webh
 
 ## GAP-009：v2 的 once 声明路径缺少越界校验（当前无可利用面）
 
-- **状态**：open（**已登记，不阻断**；无当前影响面，但缺的是一道拦截）
+- **状态**：✅ **已关闭**（2026-10-18，代码复核）。拦截**已存在**：
+  `internal/render/v2/target.go:574-594` 的 `Target.Slot` 在展开 slot 模板后，把结果送进
+  `render.NormalizeOutputPath`（`:587`，定义在 `internal/render/overlay_registry.go:104`）——
+  即 v1 `once` 声明所走的**同一条**校验规则。`target.go:566-573` 的注释逐字点名
+  「a `paths` entry that expands to an absolute path or escapes the target's root is rejected
+  instead of written outside the output tree … without this check the v2 format would be a way
+  around a guard v1 already enforces (GAP-009)」。
 - **登记日期**：2026-10-11
 - **来源**：`docs/planning/integrate-sc-mini/reports/R7-explicit-contract.md`（R7-4 自报，lead 复核属实）
-- **性质**：**缺一道校验**，而非闸门盲区。与 GAP-006/008 不同——那两条是「闸门绿而空」，
-  这条是「闸门绿且当前正确，但少了一道本该存在的拒绝」。
+- **性质（关闭前）**：**缺一道校验**，而非闸门盲区。与 GAP-006/008 不同——那两条是「闸门绿而空」，
+  这条是「闸门绿且当前正确，但少了一道本该存在的拒绝」。**该拒绝已由上述 `NormalizeOutputPath` 补上。**
+
+> ⚠️ 下方「事实」是**关闭前的记录**（`Slot()` 展开结果未再校验）。本条关闭的正是
+> 该节要求的「必须落在输出目录内」这道拒绝；原「关联」里「B 批删 v1 时需确认 v2 是否补上等价拦截」
+> 的待办**已由本实现回答**。
 
 ### 事实
 
@@ -707,6 +792,19 @@ v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 
 ## GAP-010：`I18N-010`/`I18N-011` 动态轨 target 校验仅在后端 renderer 存在时运行
 
 - **状态**：open（**已登记，不阻断**；只请求前端 target 时存在静默放过面）
+- **🔁 复核（2026-10-18，代码）**：**HEAD 上仍成立，但工作区已有未提交的修复**——
+  ① **HEAD `fa84f8b`**：唯一调用点 `internal/compile/compile.go:436-441` 是
+  `if backendRenderer != nil { … checkI18NTarget(backend, backendRenderer.Target) … }`
+  ⇒ 无 backend renderer 时不执行；对照 `checkI18NTargetCatalog`（HEAD `:454`）位于对
+  `[]*render2.Renderer{backendRenderer, frontendRenderer}` 的循环内，**分别**判断、`nil` 才跳过。
+  ② **工作区（未提交）**：该调用已改成同一形态的循环 ——
+  `internal/compile/compile.go:444` 的 `for _, r := range []*render2.Renderer{backendRenderer, frontendRenderer}`，
+  `:448` 调用 `checkI18NTarget(backend, r.Target)`，`HasErrors` 留在循环内（首个拒绝者即停）。
+  配套：`internal/compile/i18n_target_frontend_test.go`（新增 3 条）、
+  `docs/planning/integrate-sc-mini/reports/GAP-010.md`。
+  ⇒ **本条按 HEAD 保持 open**（判定口径 = committed）；工作区那批合入后应改为关闭，
+  并把下方「事实」与「不修的后果」按报告 §「对 gap.md 措辞的更正」重写
+  （缺口真实形态是「诊断不运行 + 后果由下游偶然机制代偿」，不是「静默编译通过」）。
 - **登记日期**：2026-10-17
 - **来源**：[`reports/R72-i18n013.md`](docs/planning/integrate-sc-mini/reports/R72-i18n013.md) §发现 #3（本批未修，原仅留在批次报告）
 
@@ -735,11 +833,21 @@ v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 
 
 ## GAP-011：`presentation.x6` 的前端投影（compose / emphasis / label 覆盖 / 表单顺序 / blocks）在 v2 无等价断言
 
-- **状态**：open（**已登记，不阻断**；断言面在 v2 上是**有意缩小**的，不是丢失）
+- **状态**：✅ **已关闭**（2026-10-18，代码 + golden 复核）。`x6.frontend_projection` 现在比对的是
+  **v2 golden**，且该 golden 内**五类 PS 语义全部可检出**：
+  - 比对入口：`internal/conformance/runner.go:777` 先用 `runV2Sample(inputDir, v2GoldenDir(opts, v2GoldenPresentationX6))`
+    产出 v2 样本（`runV2Sample` 以 `compile.PipelineV2` 编译，`:1303`），`:791` 执行
+    `backendSample.compare("frontend.ir.yaml")`，`:794/:796` 是 `x6.frontend_projection` 的报错与 `recordPass`；
+    常量 `v2GoldenPresentationX6 = "conformance-presentation-x6"`（`:1246`）。
+  - golden：`internal/compile/testdata/v2ir/conformance-presentation-x6/frontend.ir.yaml`
+    （91 行）内 compose 列 `type: compose` + `format: '{name} · {tier}'` + `parts: [name, tier]` + `cell_expr`；
+    `emphasis: primary` / `emphasis: secondary`；`name` 列 label 为「客户名称」（覆盖 BIR 的「名称」）；
+    表单字段序 `[tier, name]`（PS 序）；`blocks: [{id: main, type: field-group, fields: [tier, name]}]`。
+  - 收窄佐证：同一 golden 的 `pending:` 只剩 `ps:interaction` / `ps:overlay` 两项（原 7 项）。
 - **登记日期**：2026-10-12
 - **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
-- **性质**：**载体缺失**，不是「未接线」。与 GAP-009（缺一道校验）不同——这条是
-  **IR 里根本没有能放这个东西的字段**。
+- **性质（关闭前）**：**载体缺失**，不是「未接线」。与 GAP-009（缺一道校验）不同——这条是
+  **IR 里根本没有能放这个东西的字段**。**载体已由 `tir2.PageCol` / `tir2.Page` 补齐，故本条关闭。**
 
 ### 事实（实测）
 
@@ -784,7 +892,13 @@ v2 的 `paths` 表**没有可承载字面量的槽位**——路径由 `Slot()` 
 
 `x6.frontend_projection` 切到 v2 golden，且该 golden 中可检出 compose / emphasis /
 label 覆盖 / 表单顺序 / blocks **全部 5 类**语义；`internal/lower` 的 7 项 PS pending
-相应减少，且 `capabilities_probe_test.go` 的精确集合断言同步更新。
+相应减少，且精确集合断言同步更新。
+
+> ✅ **关闭判据已满足（2026-10-18）**：`x6.frontend_projection` 已切 v2 golden 且 5 类语义可在
+> 该 golden 中检出（见本条目「状态」）；frontend pending 的**精确集合断言**已同步收窄为
+> `ps:interaction` / `ps:overlay`（`internal/compile/v2_ir_test.go:162`、
+> `internal/conformance/v2_conformance_golden_test.go:185`；个别样例另含 `ps:label`，
+> 见同两文件的 `:179` / `:195`）。上方「事实」表的「v2 载体」一列（全为 ❌/⚠️）是关闭前记录。
 
 ---
 
@@ -855,7 +969,17 @@ owner 裁决落地，且 `x6.data_projection` 的断言**名字与内容一致**
 
 ## GAP-013：10 个 `x6.negative.*` 负例是 v1 PS 闸门，v2 下无被测对象
 
-- **状态**：open（**已登记，不阻断**；这 10 个断言**今天是真的在拦东西**）
+- **状态**：✅ **已关闭**（2026-10-18，代码复核）。10 个负例**已跑在 v2 上并断言具体诊断码**：
+  - 驱动：`internal/conformance/runner.go:921` `runPresentationNegativeCases`；每个用例以
+    `compile.Options{Pipeline: compile.PipelineV2}` 编译（`:963`），**不是** `LowerOnly`。
+  - 断言：`:922-934` 的 `cases := []struct{ name, code string }` 逐例给出**具体码**
+    （`PRES-001` / `PRES-002` / `PRES-003`），`:970` 用 `hasDiagnosticCode(diagnostics, tc.code)`
+    要求「error 严重度 + 该码存在」，随后 `runInvalidInputNoPublish` 另断言**不发布产物**。
+  - 反证：`:900-919` 的注释明确写着「⛔ NOT DONE, DELIBERATELY」——**没有**改写成「v2 无诊断」。
+- **残余（不是本条缺口，随码族附带）**：`restricted-field` 在 v2 报 `PRES-002`，v1 时代报
+  `PRES-PROJ-001`（`:882` 的对照表、`:920` 的「residual PRES-PROJ-001 code-family mismatch」）。
+  ⇒ 该用例的**期望码已按 v2 更新**（`:930`）；「v2 是否该复用 `PRES-PROJ-001` 号位」未裁，
+  按 GAP-013 残余保留，不影响「负例在 v2 上有被测对象」这一结论。
 - **登记日期**：2026-10-12
 - **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
 
@@ -895,11 +1019,28 @@ v1 删除（B 批）时二选一，**且必须显式**：
 （判据：把一个**已知应被排除**的 id 填进去，计数确实变化）。
 ⚛️ 在此之前，**任何人不得以「让 B 批变绿」为由改写这 10 例的断言**。
 
+> ✅ **关闭判据已满足（2026-10-18）**：第 1 条路径达成——10 例在 v2 下逐例变红、码逐个核对
+> （见本条目「状态」）。上方「当前处置（本批已做）」是 2026-10-12 的记录（当时 v1 仍在位），
+> 其「保留为红、v1 删除后自然变红」的结论已被本批取代；且 10 例**未**被改写成「v2 无诊断」，
+> 符合该节禁令。
+
 ---
 
 ## GAP-014：🔴 即便 S6a 全部完成，`presentation.x6` 的 6 个 `generated_target` 断言仍无 v2 等价物
 
 - **状态**：open（**已登记，不阻断**；但这是**排期陷阱**，必须让 owner 知情）
+- **🔁 复核（2026-10-18，代码）**：**前提已变，本轮不关闭**。
+  - 那 6 个 `generated_target` 条目**已从 manifest 删除**：`conformance/extensions/presentation.x6/manifest.yaml:22-24`
+    原文「The 6 `generated_target` entries were REMOVED earlier (GAP-014): `testTypeGeneratedTarget`
+    has no consumer in the runner, so they never produced a check.」⇒ 本条担心的
+    「manifest 写着 pass、Go 侧断言被删」这一形式**已不存在**（现在是 manifest 侧也没了）。
+  - PS→v2 的覆盖现在落在两处：`internal/conformance/presentation_x6_ps_independence_test.go:56`
+    的 `TestPresentationX6V2ReadsPS`（同一输入 with / without `presentation.yaml` 两次编译，
+    断言 frontend **必须不同**，是突变式对照），以及已关闭的 GAP-011 那条
+    `x6.frontend_projection`（比 v2 golden，且 golden 内含 compose/emphasis/label 覆盖/表单序/blocks）。
+  - ⚠️ **未重核**：原 6 个 id（compose_column / emphasis / form_order / form_groups /
+    data_projection.derived / data_projection.backend_crop）是否**逐条**都有等价断言，本轮未逐条对表
+    ⇒ 因此维持 open，但请按「覆盖清单待核对」读，不要按「闸门消失但账面全绿」读。
 - **登记日期**：2026-10-12
 - **来源**：`docs/planning/integrate-sc-mini/reports/R11-presentation-gamma.md`
   （核实自 `docs/planning/integrate-sc-mini/tasks/S6a-presentation-interaction.md`）

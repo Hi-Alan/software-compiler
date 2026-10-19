@@ -14,6 +14,8 @@
 
 **Normative requirement：** Declared Service MUST NOT 出现在 Expression 中。编译器 MUST 按 `usable_in` 强制环节边界。
 
+**Future Level 3 / 非现行 Profile MUST：** 本章整章为 Future Level 3；本章任何条款（含 §5 的 CAP/ACT 码义）**均不构成当前 Level Profile 的符合性要求**。
+
 ---
 
 ## 2. Abstract Syntax
@@ -75,6 +77,19 @@ ServiceCapability ::= {
 UseSite ::= expression | validation | workflow_step | entity_action | agent_tool | ...
 EffectTag ::= external_io | notification | database_write | ...
 ```
+
+**`kind: service` 字段闭集（Future Level 3 / Informative 形状；D-47 审计 D-10）：**
+
+> **非当前 Level Profile 符合性要求。** 与 `internal/capir/service.go` 的 `ServiceCap` 对齐，本轮唯一 service 条目形状：
+>
+> `{name, title, description?, usable_in, inputs?, outputs?, errors?}`
+> - `name`：`^[a-z][a-z0-9_]*$`（`CAP-011`）；`title` 必填；`description` 选填。
+> - `usable_in`：**闭集 `{action_effect}`**；闭集外取值编译错误（`CAP-021`），不得降级为 warning。
+> - `inputs[]` / `outputs[]`：`{name, type, target?, required?}`；`type` MUST ∈ BIR 字段类型闭集；`reference` MUST 带 `target`（已声明实体，`CAP-014`）。禁止 `object` / 嵌套结构类型。
+> - `errors[]`：`{code, retryable?}`。
+> - `kind` 固定 `service`（其他取值 → `CAP-013`）；`implementation`、`entity`、`from`、`field` **不进 BIR**（`CAP-017`）。
+>
+> 上方 `FunctionCapability` / `UseSite` 词表仅为 Future Level 3 概念示意，**不适用于本轮 service 声明**。
 
 词法边界：**Normative requirement：** `implementations` 绑定（Laravel 类、HTTP endpoint 等）MUST NOT 出现在 BIR 中。属于 Target / 运行时配置。
 
@@ -148,15 +163,24 @@ Declared Function 与 Declared Service 均计入模型外扩展占比（[theory/
 
 ## 5. Diagnostics
 
-| Code | Severity | Condition |
-|------|----------|-----------|
-| `CAP-001` | error | 引用未注册 Capability |
-| `CAP-002` | error | `usable_in` 不含当前环节 |
+> **D-47 Q6 / 非现行 Profile MUST：** `CAP-001..007` 与 `ACT-001/002` 的语义**逐字**对齐 `internal/diagnostic/codes.go`；`CAP-KIND-001` / `CAP-PROJ-001` 为 spec 位（Go 码表未注册）。本表供 Future Level 3 与实现对照；**当前 Level Profile 不得据此增加符合性要求**（本章 §1 仍为 Future Level 3）。
+
+| Code | Severity | Condition（逐字取自 codes.go Meaning） |
+|------|----------|--------------------------------------|
+| `CAP-001` | error | declared action name does not match ^[a-z][a-z0-9_]*$ |
+| `CAP-002` | error | two declared actions share one (entity, name) |
+| `CAP-003` | error | declared action kind is outside {command}: structural verbs are pattern-derived and cannot be declared (narrowed by RFC-0020 §4.2) |
+| `CAP-004` | error | declared action names an entity that is not declared |
+| `CAP-005` | error | a command action's effects are empty, or an effect entry carries no recognizable variant (neither `service` nor `accumulate`) — the effect-face revision of the old "declares no service reference" (re-judged by RFC-0020 Q6 and RFC-0021 §7 row 5, so a legal accumulate declaration is not misjudged) |
+| `CAP-006` | error | effects are claimed for an action that is neither a declared command nor a derived transition; a command-mount or a structural-verb mounting of an effect (extended by RFC-0021 §7/§13 Q1: an accumulate effect may ride only a transition this round, never a command) |
+| `CAP-007` | error | a declared action has no backing: no pattern-derived contract on the host and no service effect |
+| `CAP-008`–`010` | — | **Reserved**（RFC-0020 Q6；constructed away） |
 | `CAP-KIND-001` | error | Service 或 impure Function 渗入 Expression |
-| `CAP-003` | error | 契约不完整（缺 description / 类型签名） |
-| `CAP-PROJ-001` | info | Service 动作投影降级 |
-| `ACT-001` | error | 未知 EventName |
-| `ACT-002` | error | Action 编排冲突（待定义） |
+| `CAP-PROJ-001` | error | 投影降级（与 `EXPR-PROJ-001` 同族；D-47 Q6） |
+| `ACT-001` | error | action id conflict: two sources declare the same (subject, name) contract (a command declaration colliding with a pattern-derived contract, or two explicit commands) |
+| `ACT-002` | error | non-monotonic merge claim: an explicit action tries to override derived transition topology or guards, restates a state condition, or rebinds a derived default binding |
+
+> **ACT 号义勘误：** `ACT-*` 仅为 Action Contract 合并冲突族（D-code-3）；历史 spec-05 中「未知 EventName / Action 编排冲突」的 ACT 号义已废止，事件半边仍为 Unspecified。
 
 ---
 
@@ -184,18 +208,11 @@ capabilities:
     name: send_contract_sms
     title: 发送合同签署短信
     description: 向联系人发送签署链接；5 分钟内幂等
-    params:
-      contract: Contract
-      contact: Contact
-    returns:
-      type: object
-      fields:
-        - { name: message_id, type: string }
-        - { name: status, type: enum, values: [queued, sent, failed] }
-    async: true
-    idempotent: true
-    effects: [external_io, notification]
-    usable_in: [workflow_step, entity_action]
+    usable_in: [action_effect]
+    inputs:
+      - { name: contract, type: reference, target: Contract, required: true }
+      - { name: contact, type: reference, target: Contact, required: true }
+    outputs: []
     errors:
       - { code: GATEWAY_UNAVAILABLE, retryable: true }
 ```
@@ -208,7 +225,6 @@ actions:
     when: "entity == SalesOrder && new_state == confirmed"
     do:
       - call: send_contract_sms
-        mode: async
         args:
           order: self
           contact: self.customer.primary_contact

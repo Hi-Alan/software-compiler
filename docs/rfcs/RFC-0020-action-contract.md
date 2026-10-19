@@ -78,6 +78,9 @@ Tool 全部推迟并写入路线图执行记录（裁决 8、§15）。
 
 > 裁决点顺序按任务书 1–8 展开（§5=裁决 1，§6=裁决 3，§7=裁决 4，§8=裁决 5，
 > §9 前半=裁决 6，§10=裁决 7，§15=裁决 8）。本节先立契约骨架，后续裁决引用它。
+>
+> **非当前 Level Profile 符合性要求。** 本节 Contract 字段集与 CapIR 落点属 Future Level 3 /
+> `accepted` 未吸收；当前 Level 2 Profile 不含 Action Contract（见 §11 首注）。
 
 ### 4.1 决定
 
@@ -99,9 +102,9 @@ EntityCapabilities.ActionContracts []ActionContract
 | `bindings` | 参数绑定列表 `[]{param, from, field?}`，`from` 闭集 **{path, body, subject, selection}** | command：显式声明；transition/get/update/delete：默认 `{param: id, from: path}`；create/update：L1 写投影字段，`from: body` | 统一端点参数校验环（§11） |
 | `parameters` | 类型化调用契约 = bindings ×（service inputs 或 L1 写投影） | 派生 | parameters_valid 环 |
 | `preconditions` | `[]`（闭集谓词或 CEL，两形态互斥，§6） | kernel Constraint `kind: precondition` + `on: [name]` | 前置环、前端 disable |
-| `authorization` | **派生引用**：rbac `RoleGrant.Actions` 按名匹配 ∩ ownership `OwnershipActions` ∩ field-security 写面 | PermissionPolicy 派生 | 授权环（§11）。显式 action 块**不设** authorization 字段——单一事实源是 rbac pattern |
+| `authorization` | **派生引用**：rbac `RoleGrant.Actions` 按名匹配，与 ownership 组成 `rbac_object_allows ∧ (ownership_grant ∨ rbac_wide_grant)`（析取 grant + 合取收紧，与 Profile 同形；见 §14.1）；field-security 写面（Profile 外）只能合取叠加 | PermissionPolicy 派生 | 授权环（§11）。显式 action 块**不设** authorization 字段——单一事实源是 rbac pattern |
 | `transition.cases` | `[]{from, to, guard?}`（`guard` = lifecycle 的 CEL 边守卫，归一化进 cases） | lifecycle Normalize | case_allowed 环 |
-| `guards` | 合取守卫集：CEL（现 ActionGuard，F2）+ 结构化两族（terminal_state_deny / ownership_deny，F18 来源） | ActionGuard 合取 + Lifecycle/Permissions 派生 | 边守卫环（§11 第 5 环） |
+| `guards` | 合取守卫集：CEL（现 ActionGuard，F2）+ 结构化族 `terminal_state_deny`；ownership 的**身份半边归 authorization 环**（§14.1），`ownership_deny` 降为空操作保留位置 | ActionGuard 合取 + Lifecycle 派生 | 边守卫环（§11 第 5 环） |
 | `transaction` | `sync`（本地原子性；与主体变更同进同退） | 固定值 | 事务边界（裁决 8） |
 | `effects` | `[]{service, mode}`，`mode` 闭集本轮 **{sync}** | 显式 action 块 | command 执行（RFC-0019 service 三件套） |
 | `errors` | 服务错误码集（retryable 透传） | `ServiceCap.Errors` 派生 | 契约视图、T2 失败路径 |
@@ -409,6 +412,9 @@ patterns:
 
 ## 10. 裁决 7：诊断码（ACT 只留合并冲突；ACT-001/002 撞号处置）
 
+> **非当前 Level Profile 符合性要求。** 本节 CAP/ACT 码位属 Future Level 3 / `accepted` 未吸收；
+> 当前码表以 [spec/05 §5](../../spec/05-actions-and-capabilities.md) 为准。
+
 ### 决定
 
 **`ACT-*` 只留给 Action Contract 的合并冲突**（D-code-3、映射表 §1.2、任务书原文）。
@@ -463,6 +469,12 @@ CAP-002/CAP-PROJ-001（usable_in 链，RFC-0019 §8 既定）、PAT-VAL-015/016�
 
 ## 11. 判定公式与求值顺序（任务书原文，阶段 B 错误码语义的唯一依据）
 
+> **非当前 Level Profile 符合性要求。** 本节的 Action Contract 与六环表属 Future Level 3 /
+> `accepted` 未吸收（`spec/05` 表头仍是 Future Level 3）。当前 Level 2 Profile 的授权合取以
+> [level-2-profile.md §6](../../spec/level-2-profile.md) 为准：
+> `effective = lifecycle_allows ∧ rbac_object_allows ∧ (ownership_grant ∨ rbac_wide_grant)`
+> ——**析取 grant + 合取收紧**。本节只锁阶段 B 的运行时错误码语义，不改 Profile 纳入范围。
+
 ```text
 allowed = authorization ∧ parameters_valid ∧ case_allowed(lifecycle from + when)
         ∧ preconditions ∧ action_guards ∧ binding_complete
@@ -474,11 +486,11 @@ UI 可见 = PS 场景 ∧ allowed 可投影部分
 
 | 环 | 顺序 | 判定内容 | 拒绝码（runtime） | HTTP |
 |---|---|---|---|---|
-| authorization | 1 | rbac RoleGrant（动作名匹配）∩ ownership ∩ field-security 写面 | `authorization_denied` | 403 |
+| authorization | 1 | `rbac_object_allows`（RoleGrant 动作名匹配）∧ `(ownership_grant ∨ rbac_wide_grant)`——**析取 grant + 合取收紧**，与 [level-2-profile §6](../../spec/level-2-profile.md) 同形；field-security 写面（Profile 外）只能合取叠加。**ownership 身份校验失败 MUST 在本环拒绝**（§14.1） | `authorization_denied` | **403** |
 | parameters_valid | 2 | 请求体对入参契约（L1 写投影 / service inputs）：类型、闭集、必填形状 | `parameters_invalid` | 422 |
 | case_allowed | 3 | `transition.cases` 中 `from` 匹配当前状态且 `guard` 成立（或为空） | `case_not_allowed` | 422 |
 | preconditions | 4 | 闭集谓词与 CEL 全部成立（Constraint message 透传） | `precondition_failed` | 422 |
-| action_guards | 5 | CEL 守卫（ActionGuard 合取）+ 结构化守卫（terminal/ownership） | `guard_failed` | 422 |
+| action_guards | 5 | CEL 守卫（ActionGuard 合取）+ 结构化守卫（terminal 等；**不含** ownership 身份半边，见勘误 §14.1） | `guard_failed` | 422 |
 | binding_complete | 6 | 绑定值齐全（selection 非空数组、path 参数存在、subject 已认证注入） | `binding_incomplete` | 422 |
 
 - **UI 可见的可投影部分** = `case_allowed` 的 from 集（`lifecycleVerbEnabledWhen` 形态）∧
@@ -631,6 +643,33 @@ RFC-0017 头部「实施任务 MUST 单独派发，不得顺手实现」纪律�
 
 无冲突确认：判定公式与 roadmap §3.2 同合取项（F21）；「method/path 覆盖不迁移」
 （00-decisions §7）与 L4 统一命名约定一致；export 半边完全复用 RFC-0019 accepted 语义。
+
+### 14.1 勘误：ownership 身份半边的环归属（D-28 / Q4，2026-10-19）
+
+> **非当前 Level Profile 符合性要求。** 本条修正 §11 环表与 §4.1 的 `authorization` / `guards`
+> 行，二者属 Future Level 3 / `accepted` 未吸收。当前 Level 2 Profile 仍以
+> [level-2-profile.md §6](../../spec/level-2-profile.md) 为准。
+
+**裁决（方案 A，已由提交 `b18c741` 落地）：** ownership 轴的**存在性半边与身份半边都在 ring 1**。
+`owner == current_user.id` 不成立 ⇒ `authorization_denied` / **403**；不再落到 ring 5 的
+`guard_failed` / 422（422 只表示请求形状不合法）。
+
+- **与 Profile 同形：** ring 1 的授权合取为
+  `rbac_object_allows ∧ (ownership_grant ∨ rbac_wide_grant)` —— **析取 grant + 合取收紧**；
+  field-security 写面等 Profile 外的收紧项（若声明）只能合取叠加。
+- **不设第四 object 槽。** 不得以「新增授权槽」表达 deny / except / revoke 或按组共享；
+  这些仍是「当前不可表达」（D-47 Q5，[spec/appendix-b §10](../../spec/appendix-b-open-decisions.md)）。
+- **ring 5：** 结构化守卫仅 `terminal_state_deny`；`ownership_deny` 降为显式空操作（保留契约
+  字段位置）。`guards` 行已按此修订（§4.1）。
+- **有意变更的 conformance 场景：** `actions.x6` 的 ownership 越权用例由
+  `422 / guard_failed` 改为 `403 / authorization_denied`
+  （`500_ring1_authorization_denied_ownership.yaml`）；`510_ring5_guard_failed_terminal.yaml`
+  与 `200_ring2_parameters_invalid.yaml` 不变。
+
+**理由：** 「越权访问」是可观测的授权语义，必须是 403。旧 §11 把 ownership 同时列在 ring 1
+与 ring 5，规范自相矛盾；实现此前把身份半边放在 ring 5，导致 `RB-02` 实测 422。裁决依据
+与影响面见伴随文档 [RFC-0020-revision-ownership-ring.md](RFC-0020-revision-ownership-ring.md)
+（informative；不承担 Normative）。
 
 ---
 

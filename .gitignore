@@ -17,3 +17,6 @@
 **/node_modules/
 **/.env
 **/dist/
+
+# WorkBuddy / CodeBuddy 本机密钥脚本（仅 *.local.sh）
+docs/planning/integrate-sc-mini/scripts/*.local.sh

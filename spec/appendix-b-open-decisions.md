@@ -168,6 +168,15 @@ embedded → 默认 admin: off
 
 **不属于当前规范**（effective dating / 双时态 / correction-rescind 部分）。
 
+**D-17 显式 defer（D-47 附议包；pending，不闭合 G14 本体）** — 下列三项**本代无声明位**，
+不得以 Target/Escape 手写反推为规范能力，也不因 RFC-0023 的字段类型收口而视为已裁：
+
+| 议题 | 状态 | 现行落点 | 说明 |
+|------|------|---------|------|
+| **锁账 / 结账截止**（period close / lock date） | `pending` | 无声明位 | 无 BIR 字段表达「某期间后禁止过账」；本代靠 Target/Escape 手写 |
+| **posting vs effective 双日期** | `pending` | 无声明位（`date`/`datetime` 仅是类型） | 过账日与业务生效日分离未建模；RFC-0003 亦不覆盖 |
+| **`exchange_rate_policy` 声明位** | `pending` | 无声明位 | 汇率选取策略无字段/参数槽；不得由 target manifest 私设 |
+
 ---
 
 ## 5b. G15 — 过账序 / 倒签重算（ledger）
@@ -273,3 +282,20 @@ embedded → 默认 admin: off
 **观察命名（非本表 Gap）：** [SRA 干系人关系型授权](../theory/SRA.md)——系统境 × 对象干系人 × 关联传导；与 X1/G10 相关。**不**升格为单一 Pattern；分解见 [RFC-0002](../docs/rfcs/RFC-0002-permission-propagation-and-crosscuts.md)（`accepted`；`stakeholder`、`permission-propagation`、master-detail `controlled_by_parent`、WSB 横切）。
 
 此优先级为 informative，最终由 RFC review 调整。
+
+---
+
+## 10. 当前不可表达（D-47 Q5）
+
+**性质：** Informative 登记。下列三型在**本代声明层写不出**，也不存在 Expand 执行落点。
+登记用途是让「本代不开」可被检查：不得以下一轮的草案或实现把其中之一当作现行 MUST。
+
+| 场景 | 本代为何不可表达 | 现行边界 | 需要的开口（未裁） |
+|------|-----------------|---------|------------------|
+| **按记录例外**（deny / except / revoke） | 权限组合只有「析取 grant + 合取收紧」，无否定算子 | Profile 禁令不变；不得以 `current_user` 扩字段代偿 | 新的权限算子形状 + Profile 演进 |
+| **临时授权到期** | 无有效期字段、无时间窗谓词、无到期清理语义 | 授权为静态声明；`datetime` 类型不代表时间窗授权 | 授权有效期声明 + 生效/失效语义 |
+| **按组共享** | 实例共享（RFC-0009）为 **Profile 外**；无组→实例的共享关系 Expand | 组属主 / 组共享不得编译为现行符合性要求 | 组模型 + 共享 relation 形状 + Profile 裁决 |
+
+⛔ 以上三型**不是**「永远不做」，而是「本代无声明位」。若下一轮要做，MUST 走新裁决 +
+新 Capability/Expand 形状 + Profile 演进，不得直接改 `current_user` 现行封闭集
+（`{id, roles}`，见 [level-2-profile.md](level-2-profile.md)）。
