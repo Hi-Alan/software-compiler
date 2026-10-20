@@ -53,6 +53,14 @@ var actionStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The I18N namespace uses the same naming-only allowlist as the other families:
+// the registry and this file name codes for bookkeeping, they are not
+// production raisers.
+var i18nStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -228,4 +236,30 @@ func TestReservedActionCodesHaveNoRaisingSite(t *testing.T) {
 		t.Skip("no Reserved ACT codes: every ACT code is Active today (nothing for D3 to check)")
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, actionStatusNamingOnly)
+}
+
+// TestActiveI18NCodesHaveARaisingSite applies the same gate to the I18N
+// namespace (spec/06 §5.3.2 D2; cap-audit impl-20, the final family in the
+// GAP-INFRA-7 roll).
+func TestActiveI18NCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceI18N, diagnostic.StatusActive), i18nStatusNamingOnly)
+}
+
+// TestReservedI18NCodesHaveNoRaisingSite is the reserved half of the I18N
+// gate. I18N-001 and I18N-007 are reserved today (RFC-0007 §11.3 and §11.2
+// constructed their conditions away), so D3 must actually run. An empty
+// reserved set is a failure rather than a skip (mirrors the CAP guard): it
+// would mean those numbers were flipped without the declaring preconditions
+// they wait on, and the gate would silently stop policing them.
+func TestReservedI18NCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceI18N, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Fatal("no Reserved I18N codes: I18N-001/007 must stay reserved until the conditions RFC-0007 constructed away come back")
+	}
+	for _, code := range []string{"I18N-001", "I18N-007"} {
+		if !reserved[code] {
+			t.Errorf("%s is no longer Reserved; record the flip in a closeout before shrinking this guard", code)
+		}
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, i18nStatusNamingOnly)
 }

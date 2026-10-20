@@ -1,0 +1,15 @@
+impl-20 已完成（GAP-INFRA-7 · I18N，status 闸门滚动收官）。
+
+**改动**
+- `internal/diagnostic/status_consumer_test.go:59` — `i18nStatusNamingOnly`（`codes.go` + 本测试文件）
+- `status_consumer_test.go:244` — `TestActiveI18NCodesHaveARaisingSite`
+- `status_consumer_test.go:254` — `TestReservedI18NCodesHaveNoRaisingSite`：空集 `t.Fatal`；显式断言 `I18N-001/007` 仍在 reserved；实跑 D3（PASS，非 SKIP）
+- `spec/06` §5.3.2 Informative / §5.3.4.1 — 补 I18N，写明「PAT/KERN/PROC/EXPR/CAP/ACT/I18N 已双向」
+- DECISION GAP-INFRA-7 — 行内事实列、收口脚注、下一批指向 GAP-INFRA-2 / STALE-KERN-TYPES-3
+- `cap-audit-impl-wave1-summary.md` §2 I18N 行
+- 新增 `cap-audit-impl-20-closeout.md`
+
+**结果**
+- I18N 13 码 = 11 active（均有生产抛出点）+ 2 reserved（`I18N-001/007` 零站点）；无 flip
+- `go test ./internal/diagnostic/... -count=1` → `ok ... 1.195s`
+- 未 regen golden、未跑全量 x6、未 commit，未改 `codes.go` / `registry.go`；D6（`scc codes`）已列为 follow-up 残余。

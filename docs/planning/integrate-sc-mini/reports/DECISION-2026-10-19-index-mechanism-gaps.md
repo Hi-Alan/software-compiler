@@ -23,7 +23,7 @@
 | **GAP-INFRA-3** | `StatusActive/Reserved` 与「有无 raiser」无双态条款；PAT/PRES 已有测试，KERN 已补（impl-15）、PROC 已补（impl-16） | **A** §5.3 增「机器闸门」小节 + 逐族补测试（先 PAT✅、PRES✅，再 KERN✅、PROC✅） | **B** 仅文档 SHOUL D，不扩测试 | **C** 代码生成码表 from registry YAML | **A**（impl-11 可只写 spec 句；测试另批） | M | impl-9 |
 | **GAP-INFRA-5** | extension manifest 字段与断言语义在 `spec/07` 与仓库 manifest 形态不一致 | **A** 按 RFC-0032 + 现存 `conformance/extensions` 重写 §4.2 示例 | **B** 改 runner 迁就旧 §4.2 文字 | **C** defer | **A** | M | 4.8 |
 | **GAP-INFRA-6** | severity × 符合性（warning 是否 fail compile）无统一 MUST | **A** 在 §5.3/§7 写清：error fail、warning 不 fail（与 `compile.Check` 一致） | **B** 引入新 Profile 级开关 | **C** defer | **A**（spec 句已落地 `spec/06` §5.3.4.1；测试另批） | S | 4.7 |
-| **GAP-INFRA-7** | 闭集覆盖闸门（registry 承诺 ⊆ 实现）无通用测试 | **A** 按族加 lockstep（PAT/KERN/PROC/EXPR/CAP/ACT 已双向；下一 I18N） | **B** 只维护 planning 层 `code-mapping` | **C** defer | **A** 分族滚动 | L | INFRA-3 |
+| **GAP-INFRA-7** | 闭集覆盖闸门（registry 承诺 ⊆ 实现）无通用测试 | **A** 按族加 lockstep（PAT/KERN/PROC/EXPR/CAP/ACT/I18N 已双向） | **B** 只维护 planning 层 `code-mapping` | **C** defer | **A** 分族滚动 | L | INFRA-3 |
 | **GAP-INFRA-8** | once 写入 / staging / once-ABI golden 纪律未成文 | **A** RFC-0032 § + `spec/07` §4.4 对齐 impl-5 行为 | **B** 仅注释代码 | **C** defer | **A** | M | impl-5 |
 | **GAP-INFRA-9** | T2 scenario 与 derived smoke 断言闭集未立法 | **A** `spec/07` 列 MUST 断言族 + 指向 `conformance/` 目录 | **B** 只扩 golden 不写 spec | **C** defer | **A** | M | 4.8 |
 | **GAP-INFRA-10** | 作者面 CLI 集合（`scc` 子命令闭集）无 spec | **A** `spec/07` 或 MVP 文档列命令闭集 + smoke | **B** 仅 README | **C** defer | **B** | S | — |
@@ -35,6 +35,8 @@
 > **GAP-INFRA-7 CAP 双向闸门已收口（impl-18，2026-10-19）**：`status_consumer_test.go` 增 `TestActiveCapabilityCodesHaveARaisingSite` / `TestReservedCapabilityCodesHaveNoRaisingSite`，与 PAT/KERN/PROC/EXPR 同形并复用同一对 helper；CAP 24 码当日为 21 `active`（均有抛出点）+ 3 `reserved`（`CAP-008/009/010`，零抛出点），`reserved` 半实际执行 D3，不 skip，并以空集 `t.Fatal` 守卫。无码表 flip。**下一族为 ACT**。见 [`cap-audit-impl-18-closeout.md`](cap-audit-impl-18-closeout.md)。
 
 > **GAP-INFRA-7 ACT 双向闸门已收口（impl-19，2026-10-19）**：`status_consumer_test.go` 增 `TestActiveActionCodesHaveARaisingSite` / `TestReservedActionCodesHaveNoRaisingSite`，与 CAP 同形并复用同一对 helper；ACT 2 码当日全为 `active`（`ACT-001` 抛于 `internal/pass/actions.go`，`ACT-002` 抛于 `internal/pass/contract.go`），`reserved` 半按 KERN/EXPR 先例以显式理由 skip（当日无 reserved ACT 码），不以 vacuous pass 代替。无码表 flip。**下一族为 I18N**。见 [`cap-audit-impl-19-closeout.md`](cap-audit-impl-19-closeout.md)。
+
+> **GAP-INFRA-7 I18N 双向闸门已收口（impl-20，2026-10-19）**：`status_consumer_test.go` 增 `TestActiveI18NCodesHaveARaisingSite` / `TestReservedI18NCodesHaveNoRaisingSite`，与 PAT/KERN/PROC/EXPR/CAP/ACT 同形并复用同一对 helper；I18N 13 码当日为 11 `active`（均有抛出点）+ 2 `reserved`（`I18N-001/007`，零抛出点），`reserved` 半实际执行 D3，不 skip，并以空集 `t.Fatal` 与 `I18N-001/007` 显式成员断言守卫。无码表 flip。**status 闸门滚动完成**；下一批指向 **GAP-INFRA-2**（Profile 与 §5.3 收口）或 **STALE-KERN-TYPES-3**（mapping hygiene）。见 [`cap-audit-impl-20-closeout.md`](cap-audit-impl-20-closeout.md)。
 
 ## 2. STALE-INFRA / KERN / RPT（映射与规范陈旧）
 
@@ -64,7 +66,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-7** 按族滚动（impl-20 起 I18N）或 **GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）或 **STALE-KERN-TYPES-3**（mapping hygiene）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）。
 
 ---
 

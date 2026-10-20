@@ -13,7 +13,7 @@
 | GAP-INFRA-3 | 15–16 | KERN + PROC `status_consumer_test` 双向闸门 |
 | RFC-0032 runner | 5 | not_run / once 行为（早前 WB） |
 
-**未在本波收口（DECISION 仍 open）**：GAP-INFRA-2/5/7/8/9/10 · STALE-INFRA-* · STALE-KERN-TYPES-3。
+**未在本波收口（DECISION 仍 open）**：GAP-INFRA-2/5/8/9/10 · STALE-INFRA-* · STALE-KERN-TYPES-3。（GAP-INFRA-7 **status 闸门滚动**已于 impl-17…20 完成；registry 闭集 / D6 等仍 open。）
 
 ## 2. 机器闸门现状（informative）
 
@@ -26,7 +26,7 @@
 | EXPR | `status_consumer_test.go` | ✅ impl-17 / SKIP reserved |
 | CAP | `status_consumer_test.go` | ✅ impl-18（21 active + 3 reserved D3） |
 | ACT | `status_consumer_test.go` | ✅ impl-19（2 active；reserved SKIP） |
-| I18N | — | **impl-20** |
+| I18N | `status_consumer_test.go` | ✅ impl-20（11 active + 2 reserved D3，锁 001/007） |
 
 ## 3. 验收命令（本机）
 
@@ -36,6 +36,7 @@ go test ./internal/diagnostic/... ./internal/compile/... ./internal/pattern/... 
 
 ## 4. 下一批建议
 
-1. **GAP-INFRA-7**：EXPR → CAP → ACT → I18N 同形 status 闸门（分 impl 单派发）。
+1. **GAP-INFRA-2** / **STALE-KERN-TYPES-3**（文档 hygiene）。
+2. **GAP-INFRA-7 残余**：D6 `scc codes` 全命名空间、WIRE/PRES 全族闸门（可选）。
 2. **GAP-INFRA-2**：Profile 与 `spec/06` §5.3 码位表 diff 收口（偏文档）。
 3. **STALE-KERN-TYPES-3** / **STALE-INFRA-3**：mapping 单行 hygiene（S 面，可 WB）。
