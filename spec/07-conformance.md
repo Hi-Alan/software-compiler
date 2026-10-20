@@ -79,14 +79,16 @@ flowchart TD
 
 符合性判定 MUST 依赖 **可执行测试**，而非 implementer 自述。规范文档说人话，**golden 测试套件才是仲裁者**（[theory/BM-SPEC.md §4.2](../theory/BM-SPEC.md)）。
 
-### 4.2 测试套件结构（目标形态）
+### 4.2 测试套件结构与清单形态
 
-```
+现行目录布局：
+
+```text
 conformance/
   level-1/
     quote-to-cash/             # L1 positive goldens
       input/business.ir.yaml   # 同步 examples/quote-to-cash/business.ir.yaml
-      expected/
+      expected/                # 五件套
         business.ir.normalized.yaml
         capability.ir.yaml
         backend.ir.yaml
@@ -95,17 +97,88 @@ conformance/
     negative/                  # error diagnostics
     warnings/                  # non-fatal diagnostics
   level-2/
-    quote-to-cash/
-      manifest.yaml         # version / level / case / status / profile / tests (+ excluded)
+    <case>/
+      manifest.yaml            # 可选：覆盖登记
+      input/
+      expected/
+    negative/<case>/
   level-3/
-    quote-to-cash/
-      manifest.yaml
-  extensions/               # 扩展检查套件（§5.1），不是能力扩展声明
+    quote-to-cash/manifest.yaml  # Unspecified；status: pending
+  extensions/                  # 扩展检查套件（§5.1），不是能力扩展声明
     <id>.x6/
       manifest.yaml
-  targets.yaml              # T1/T2 检查注册表（§4.4）
-  goldens/targets/          # once-ABI golden（T1）
+      input/                   # 可选：套件内基线样本
+      expected/                # 可选：产物 golden
+      negative/                # 可选：独立负例样本
+      scenarios/               # 可选：T2 场景
+  targets.yaml                 # T1/T2 检查注册表（§4.4）
+  goldens/targets/<entry>.once-abi.json
 ```
+
+**Level 清单。** `level-N/<case>/manifest.yaml` 的共同字段为 `version`、`level`、`case`、
+`spec_version`、`status`、`profile`、`tests`；各用例可再加 `excluded`、`description`、
+`tags`、`categories`、`build`、`gate` 等登记字段。`level` 的取值闭集为 `{1, 2, 3}`；
+`status` 的取值闭集为 `{executable, pending}`。该清单是覆盖登记；现行 runner 不解析它，
+其中任何字段（含 `excluded`）都不产生 pass、skip 或 `not_run` 记录。
+
+> **脚注（STALE-INFRA-1）**：旧版本节把 `source_model` 与 `source_ir` 记为 level-2 清单
+> 字段。该形态只存在于 `conformance/level-3/quote-to-cash/manifest.yaml`（`status: pending`）；
+> 现行 level-2 清单没有这两个字段。
+
+**扩展检查套件清单。** `extensions/<id>.x6/manifest.yaml` 的形态如下。示例取自
+`service.x6`；字段名与断言键以现行清单为准。顶层共同字段为 `version`、`extension`、
+`tests`；`presentation.x6` 的 `requires_bir` / `requires_spec` / `status` / `profile` /
+`manifest` 属套件元数据，runner 不读取。
+
+```yaml
+version: "0.2"                 # 清单格式版本；当前 runner 不读取
+extension: service.x6          # 套件 ID；通常与目录名一致
+tests:
+  - id: svc.000_base_compiles  # 必填；作为检查 ID 的后缀
+    type: positive_patch       # 闭集：generated_target | negative | negative_patch | positive_patch
+    status: pass               # informative：自述，不是符合性证据
+    description: ...           # informative
+    pipeline: v2               # 闭集：省略或 v2
+    base: input                # 必填；相对清单目录解析
+    patches:
+      - file: business.ir.yaml # 相对 base 解析
+        op: replace            # 闭集：add | replace | remove
+        path: /app/title       # RFC 6901 JSON Pointer；空串 = 文档根
+        value: Service X6
+    expect_codes: []
+    absent_codes: [CAP-011, CAP-012]
+```
+
+| 断言键 | 语义 | 现行消费范围 |
+|--------|------|-------------|
+| `expect_codes` | 包含：每个码至少出现一次 | `negative_patch` 按 error 级；`positive_patch` 按任意 severity |
+| `absent_codes` | 排除：列出的码不得出现 | 同上 |
+| `exactly_codes` | 计数：每个码的出现次数等于声明值；`{X: 0}` 等价于 `absent_codes: [X]` | `negative_patch`，error 级 |
+| `expect_no_publish` | 布尔：编译失败时不得产出 output 目录 | `negative_patch` |
+| `expect_entity_read_keys` | 实体 → ListKeys / GetKeys 必须携带的读键 | `positive_patch` |
+| `expect_projection_view_modes` | view id → `ProjectedView.mode` | `positive_patch` |
+| `expect_backend_artifact_contains` | 字符串必须出现在 backend 产物（`.php` / `.go` / `.sql`） | `positive_patch` |
+| `absent_backend_artifact_contains` | 字符串不得出现在 backend 产物 | `positive_patch` |
+
+`expect_entity_read_keys` 与 `expect_projection_view_modes` 由 positive runner 支持，现行
+8 份清单尚未使用；其余 6 键均有现行用例。
+
+**清单边界。**
+
+- `negative_patch` MUST 声明 `id`、`base`、至少一个 `patches` 和至少一个 `expect_codes`；
+  `positive_patch` MUST 声明 `id`、`base`、至少一个 `patches`，并至少声明一条断言。
+- `patches[].op` 的未知值 MUST 判为清单错误。`pipeline` 的未知值 MUST 判为错误；编译器只
+  接受空值与 `v2`。
+- `type` 的取值闭集为 `{generated_target, negative, negative_patch, positive_patch}`。本版
+  runner 只执行后两者；其余值不产生检查，MUST NOT 被报告为已执行。
+- 条目 `status` 与 `description` 无消费点；顶层 `version` 与 `extension` 也不参与判定。
+  四者 MUST NOT 作为符合性证据。
+- 解码器另保留一组 v1 形状键；其现行清单无使用，现行 runner 无消费点。新清单 SHOULD NOT
+  依赖它们。
+
+**计分与指针。** 断言的 severity 域、pass / fail / skip / `not_run` 四态与报告义务见
+RFC-0032 §5；清单的最小 MUST 见 RFC-0032 §8。该 RFC 为 `draft` 时，本节只描述现行
+执行边界，不把其提案条款升为现行要求。
 
 参考实现通过 `scc conformance --level all` 累计执行 Level 1/2 全部门槛；扩展检查套件由
 `scc conformance --extension <id>` 单独开启（§5.1）。CRM 回归资产位于

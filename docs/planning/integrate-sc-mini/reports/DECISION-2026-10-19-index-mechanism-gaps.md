@@ -40,6 +40,8 @@
 
 > **GAP-INFRA-2 已收口（impl-26，2026-10-19，选项 A）**：`spec/level-1-profile.md` §7 删除与归属章节重复的 16 行条件表，改为指向 `spec/06` §5.3/§5.3.1/§5.3.5 与 `spec/02`/`spec/03` §5 的指针（N7 单点）；仅保留 Level 1 特有的 `KERN-010`、`PAT-003` 两条补充。漂移随表消失：Profile 未列 `PROC-002/003`、`PROC-004` 缺「多个 YAML document」、`KERN-005` 多出「或重复」。Profile 既有 MUST（`L1-DIAG-001`、severity 指针、`ir/diagnostics.json` 义务）未动；未改 Go、未改 `spec/06`。见 [`cap-audit-impl-26-closeout.md`](cap-audit-impl-26-closeout.md)。
 
+> **GAP-INFRA-5 已收口（impl-27，2026-10-19，选项 A）**：`spec/07` §4.2 按 `conformance/extensions/*/manifest.yaml` 实际形态重写——目录布局（`input/` / `expected/` / `negative/` / `scenarios/` 均可选）、顶层 `version` / `extension` / `tests`、条目 `id` / `type` / `status` / `description` / `pipeline` / `base` / `patches[]`（`file` / `op` / `path` / `value`）与 8 个执行器支持的断言键（其中 6 个有现行用例）。断言语义成文：`expect_codes` 包含、`absent_codes` 排除、`exactly_codes` 计数；负例按 error 级，正例的 codes 断言按任意 severity。`status` / `description` 明标 informative 且无消费点；`type` / `op` / `pipeline` 闭集与 `op` / `pipeline` 未知值错误成文。计分口径指针 RFC-0032 §5，清单最小 MUST 指针 §8（draft）。未改 runner Go、未改 `conformance/**`、未 regen golden。见 [`cap-audit-impl-27-closeout.md`](cap-audit-impl-27-closeout.md)。
+
 ## 2. STALE-INFRA / KERN / RPT（映射与规范陈旧）
 
 | ID | 事实 | 选项 A | 选项 B | 选项 C | 推荐默认（非 binding） | 面 | 依赖 |
@@ -65,6 +67,8 @@
 
 > **STALE-INFRA-4 已收口（impl-23，2026-10-19）**：`spec/appendix-a-traceability.md` §6 的 `meta.ir_traceability` 行与 §9 改为 **Informative** 措辞——仅索引**诊断支路**，明确不构成符合性证据链、不表示 `PROC-TRACE-001` 已全量覆盖；v2 Target IR provenance 不在该测试范围。未扩新证据、未改 Go。见 [`cap-audit-impl-23-closeout.md`](cap-audit-impl-23-closeout.md)。
 
+> **STALE-INFRA-1 已收口（impl-27，2026-10-19，随 GAP-INFRA-5）**：`spec/07` §4.2 的 level 清单字段改为实际形态——共同字段 `version / level / case / spec_version / status / profile / tests`，用例另可加 `excluded` / `description` / `tags` / `categories` / `build` / `gate` 等登记字段；并声明 `level ∈ {1,2,3}`、`status ∈ {executable, pending}`。脚注指出 `source_model` / `source_ir` 只存在于 `conformance/level-3/quote-to-cash/manifest.yaml`（`status: pending`），level-2 清单无此二字段。未改 `conformance/**`。见 [`cap-audit-impl-27-closeout.md`](cap-audit-impl-27-closeout.md)。
+
 > **GAP-INFRA-10 已收口（impl-24，2026-10-19，选项 B）**：`README.md` 快速开始下增 **「作者面 CLI 闭集（informative）」** 表，列出 `scc` 当前 10 个子命令（`compile/validate/normalize/actions/analytics/i18n scaffold/conformance/codes/version/help`）及一句用途，并明确 `scc conformance` 是 Profile 引用的符合性入口、其余为参考实现便利入口；normative 指针指向 `spec/07` §4/§5。未改 `spec/07`、未新增 MUST、未改 Go。见 [`cap-audit-impl-24-closeout.md`](cap-audit-impl-24-closeout.md)。
 
 ---
@@ -76,7 +80,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-5**（extension manifest 与 `spec/07` §4.2 对齐；STALE-INFRA-1 依赖它）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）· **GAP-INFRA-2（impl-26，Profile 码位表去重改指针）**。
+**下一实现批（若只选一条开工）**：GAP-INFRA-5 与 STALE-INFRA-1 已于 impl-27 收口；剩余机制项为 **GAP-INFRA-8**（once/ABI 所有权）与 **GAP-INFRA-9**（T2 scenario 断言闭集），陈旧项余 **STALE-INFRA-2**。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）· **GAP-INFRA-2（impl-26，Profile 码位表去重改指针）** · **GAP-INFRA-5 + STALE-INFRA-1（impl-27，`spec/07` §4.2 按实际清单形态重写）**。
 
 ---
 
