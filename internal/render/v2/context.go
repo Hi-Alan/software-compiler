@@ -323,8 +323,8 @@ type FieldRuleView struct {
 // buildAppContext builds the app-scoped context from the backend IR.
 func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 	ctx := &AppContext{
-		App: be.App,
-		I18N: be.I18N,
+		App:       be.App,
+		I18N:      be.I18N,
 		Transport: TransportView{APIMount: r.Target.Transport.APIPrefix},
 	}
 	for i := range be.Endpoints {
@@ -546,6 +546,16 @@ func buildControllerView(ctx *EntityContext) error {
 		c.Computed = append(c.Computed, exprView(rule))
 	}
 	for _, rule := range ep.Constraints {
+		// Structured validation predicates (CONF-REL-04) carry the whole
+		// contract in Params with an empty Expression; the target has no
+		// structured-predicate renderer yet, so they are not emitted as CEL.
+		// Emitting the empty string would call CelEvaluator with "" and fail
+		// at runtime, and re-synthesizing the old pseudo-CEL is forbidden by
+		// spec/04 §4.3. The rule stays on the TIR endpoint contract; the
+		// bridge to a rendered 422 check is recorded in the impl-37 closeout.
+		if structuredValidationPredicate(rule) {
+			continue
+		}
 		key := rule.Field
 		if key == "" {
 			key = "_invariant"
@@ -613,6 +623,16 @@ func buildControllerView(ctx *EntityContext) error {
 	c.FieldMaps = fieldMaps(ctx.Entity, ep)
 	ctx.Controller = c
 	return nil
+}
+
+// structuredValidationPredicate reports whether a constraint is carried as the
+// closed validation predicate vocabulary (Params["predicate"]) instead of a
+// CEL string (spec/04-expressions.md §4.3, CONF-REL-04). The empty Expression
+// is part of the test: BIR-declared constraints also carry a Params map (the
+// field→type coercion table), so predicate presence alone would misclassify an
+// entity that happens to have a field named "predicate".
+func structuredValidationPredicate(rule tir.ExpressionRule) bool {
+	return rule.Kind == "validation" && rule.Expression == "" && rule.Params["predicate"] != ""
 }
 
 func exprView(rule tir.ExpressionRule) ExprView {

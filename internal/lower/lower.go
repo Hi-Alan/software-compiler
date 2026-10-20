@@ -370,9 +370,10 @@ func (l *lowering) collectPending(ec *capir.EntityCapabilities) {
 			// consumes them and the form-request rules render), so the
 			// pattern itself no longer pends. What pends is the legacy
 			// five-expression family (is unique / => / matchesRegex —
-			// pseudo-CEL the validation pattern synthesizes without a CEL
-			// check; Z11 owns the syntax/semantics repair). A declaration
-			// with no legacy expressions pends nothing here.
+			// pseudo-CEL left over on a rule that carries no structured
+			// predicate). The pattern now emits the structured form
+			// (CONF-REL-04), so a declaration with no legacy expressions
+			// pends nothing here.
 			if hasLegacyValidationExpressions(ec.Constraints) {
 				l.pend["validation:legacy-expressions"] = true
 			}
@@ -483,12 +484,22 @@ func pendingList(pend map[string]bool) []string {
 
 // hasLegacyValidationExpressions reports whether the entity's constraints
 // carry the validation pattern's legacy five-expression family. The pattern
-// synthesizes pseudo-CEL ("is unique", "=>", "matchesRegex") that no CEL
-// checker has validated; BIR-declared constraints pass expression.Check and
-// use the author's own kind, so only Kind=="validation" rules are in scope.
+// used to synthesize pseudo-CEL ("is unique", "=>", "matchesRegex") that no
+// CEL checker had validated; BIR-declared constraints pass expression.Check
+// and use the author's own kind, so only Kind=="validation" rules are in
+// scope.
+//
+// Rules in the structured predicate form (CONF-REL-04) carry the semantics in
+// Params and leave Expression empty; they are not legacy by construction. A
+// rule that carries both a predicate and pseudo-CEL text is contradictory and
+// stays legacy (and pending), so the repair remains visible rather than being
+// hidden by the presence of a Params key.
 func hasLegacyValidationExpressions(rules []capir.ExpressionRule) bool {
 	for _, r := range rules {
 		if r.Kind != "validation" {
+			continue
+		}
+		if r.Expression == "" && r.Params["predicate"] != "" {
 			continue
 		}
 		if strings.Contains(r.Expression, "is unique") ||

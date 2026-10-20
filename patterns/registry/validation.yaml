@@ -39,7 +39,11 @@ intent: >-
   `unique_constraint` ⇔ `constraint_kind: unique`；`range_check` / `format_pattern` /
   `cross_field_dependency` / `enum_check` ⇔ `constraint_kind: validation` + CEL expression
   （conformance quote-to-cash 已以 `kind: validation, target: qty, expression: "qty > 0"`
-  形式实际使用 kernel 载体）。**因此本 pattern 不重复定义 kernel 约束原语，而是 kernel
+  形式实际使用 kernel 载体）。该等价是**表达力**层面的；本 pattern 的 Expand 不生成
+  伪 CEL：按 `spec/04-expressions.md` §4.3，五类规则投影为 `Kind: validation` +
+  闭集 `Params` 谓词（`field_is_unique` / `field_matches_regex` / `field_range` /
+  `field_enum` / `cross_field_implication`），仅跨字段 condition 本身是合法 L2 CEL。
+  **因此本 pattern 不重复定义 kernel 约束原语，而是 kernel
   Constraint 的"结构化声明层"**，提供裸表达式没有的工程价值：
 
   1. 规则命名与 severity（error/warn），支撑结构化错误响应与审计日志；

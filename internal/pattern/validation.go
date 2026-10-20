@@ -2,10 +2,12 @@ package pattern
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/expression"
 )
 
 // ValidationPattern provides data-validation capabilities on CRUD entities.
@@ -72,83 +74,124 @@ func decodeTyped[T any](params map[string]any, key string) (T, bool) {
 	return target, true
 }
 
-var _ = strings.Join // imported for buildExpressionRules
+// Structured validation predicates (spec/04-expressions.md §4.3). A rule in
+// this family carries its meaning in Params, never in Expression: `is unique`,
+// `matchesRegex`, `=>` and `in [...]` are not Level 2 CEL, so writing them to
+// Expression would hand downstream targets a string no CEL checker accepts.
+const (
+	predicateFieldIsUnique         = "field_is_unique"
+	predicateFieldMatchesRegex     = "field_matches_regex"
+	predicateFieldRange            = "field_range"
+	predicateFieldEnum             = "field_enum"
+	predicateCrossFieldImplication = "cross_field_implication"
+	paramPredicate                 = "predicate"
+	paramField                     = "field"
+	paramPattern                   = "pattern"
+	paramFields                    = "fields"
+	paramCondition                 = "condition"
+	paramMin                       = "min"
+	paramMax                       = "max"
+	paramValues                    = "values"
+)
 
-func buildExpressionRules(ctx ExpandContext) []capir.ExpressionRule {
+// buildExpressionRules translates the validation pattern's five param shapes
+// into structured expression rules. Expression stays empty for every rule:
+// the closed predicate vocabulary in Params is the whole contract. The single
+// exception is cross_field_dependency's condition, which is authored CEL and
+// is type-checked here before it is carried in Params["condition"].
+func buildExpressionRules(ctx ExpandContext) ([]capir.ExpressionRule, error) {
 	var rules []capir.ExpressionRule
 	params := ctx.Params
 
 	if cfg, ok := decodeTyped[uniqueConstraintConfig](params, "unique_constraint"); ok && cfg.FieldName != "" {
-		rules = append(rules, capir.ExpressionRule{
-			Kind:       "validation",
-			Field:      cfg.FieldName,
-			Expression: fmt.Sprintf("has(resource.%s) && resource.%s is unique", cfg.FieldName, cfg.FieldName),
-		})
+		rules = append(rules, structuredRule(cfg.FieldName, map[string]string{
+			paramPredicate: predicateFieldIsUnique,
+			paramField:     cfg.FieldName,
+		}))
 	}
 
 	if cfg, ok := decodeTyped[rangeCheckConfig](params, "range_check"); ok && cfg.FieldName != "" {
 		if cfg.Min == nil && cfg.Max == nil {
-			return rules // skip range without any bounds
+			return rules, nil // skip range without any bounds
 		}
-		var expr string
-		switch {
-		case cfg.Min != nil && cfg.Max != nil:
-			expr = fmt.Sprintf("has(resource.%s) && resource.%s >= %v && resource.%s <= %v",
-				cfg.FieldName, cfg.FieldName, cfg.Min, cfg.FieldName, cfg.Max)
-		case cfg.Min != nil:
-			expr = fmt.Sprintf("has(resource.%s) && resource.%s >= %v", cfg.FieldName, cfg.FieldName, cfg.Min)
-		default:
-			expr = fmt.Sprintf("has(resource.%s) && resource.%s <= %v", cfg.FieldName, cfg.FieldName, cfg.Max)
+		ruleParams := map[string]string{
+			paramPredicate: predicateFieldRange,
+			paramField:     cfg.FieldName,
 		}
-		rules = append(rules, capir.ExpressionRule{
-			Kind:       "validation",
-			Field:      cfg.FieldName,
-			Expression: expr,
-		})
+		if cfg.Min != nil {
+			ruleParams[paramMin] = fmt.Sprint(cfg.Min)
+		}
+		if cfg.Max != nil {
+			ruleParams[paramMax] = fmt.Sprint(cfg.Max)
+		}
+		rules = append(rules, structuredRule(cfg.FieldName, ruleParams))
 	}
 
 	if cfg, ok := decodeTyped[formatPatternConfig](params, "format_pattern"); ok && cfg.FieldName != "" {
-		rules = append(rules, capir.ExpressionRule{
-			Kind:       "validation",
-			Field:      cfg.FieldName,
-			Expression: fmt.Sprintf("has(resource.%s) && !resource.%s.matchesRegex(%q)", cfg.FieldName, cfg.FieldName, cfg.Regex),
-		})
+		rules = append(rules, structuredRule(cfg.FieldName, map[string]string{
+			paramPredicate: predicateFieldMatchesRegex,
+			paramField:     cfg.FieldName,
+			paramPattern:   cfg.Regex,
+		}))
 	}
 
 	if cfg, ok := decodeTyped[crossFieldDependencyConfig](params, "cross_field_dependency"); ok {
-		if len(cfg.Fields) >= 2 && cfg.ConditionExpr != "" {
-			var andParts []string
-			for _, f := range cfg.Fields {
-				andParts = append(andParts, fmt.Sprintf("has(resource.%s)", f))
+		if len(cfg.Fields) >= 1 && cfg.ConditionExpr != "" {
+			if err := expression.Check(cfg.ConditionExpr, celFieldTypes(ctx.Entity.Fields), expression.TypeBool); err != nil {
+				code := "PAT-VAL-001"
+				message := err.Error()
+				var celErr *expression.Error
+				if errors.As(err, &celErr) {
+					code = celErr.Code
+					message = celErr.Message
+				}
+				return nil, patternDiagnostic("validation", ctx.Entity.Name, code,
+					fmt.Sprintf("cross_field_dependency condition %q is not a valid boolean CEL expression: %s", cfg.ConditionExpr, message))
 			}
-			rules = append(rules, capir.ExpressionRule{
-				Kind:       "validation",
-				Expression: fmt.Sprintf("(%s) => %s", strings.Join(andParts, " && "), cfg.ConditionExpr),
-			})
-		} else if len(cfg.Fields) == 1 && cfg.ConditionExpr != "" {
-			rules = append(rules, capir.ExpressionRule{
-				Kind:       "validation",
-				Field:      cfg.Fields[0],
-				Expression: fmt.Sprintf("has(resource.%s) => %s", cfg.Fields[0], cfg.ConditionExpr),
-			})
+			ruleParams := map[string]string{
+				paramPredicate: predicateCrossFieldImplication,
+				paramFields:    strings.Join(cfg.Fields, ","),
+				paramCondition: cfg.ConditionExpr,
+			}
+			field := ""
+			if len(cfg.Fields) == 1 {
+				field = cfg.Fields[0]
+			}
+			rules = append(rules, structuredRule(field, ruleParams))
 		}
 	}
 
 	if cfg, ok := decodeTyped[enumCheckConfig](params, "enum_check"); ok && cfg.FieldName != "" {
 		if len(cfg.AllowedVals) > 0 {
-			var allowed []string
-			for _, v := range cfg.AllowedVals {
-				allowed = append(allowed, fmt.Sprintf("%q", v))
-			}
-			rules = append(rules, capir.ExpressionRule{
-				Kind:       "validation",
-				Field:      cfg.FieldName,
-				Expression: fmt.Sprintf("has(resource.%s) && resource.%s in [%s]", cfg.FieldName, cfg.FieldName, strings.Join(allowed, ", ")),
-			})
+			rules = append(rules, structuredRule(cfg.FieldName, map[string]string{
+				paramPredicate: predicateFieldEnum,
+				paramField:     cfg.FieldName,
+				paramValues:    strings.Join(cfg.AllowedVals, ","),
+			}))
 		}
 	}
 
-	return rules
+	return rules, nil
+}
+
+// structuredRule is one structured validation predicate: Kind=validation,
+// optional Field, empty Expression and the closed-key Params map.
+func structuredRule(field string, params map[string]string) capir.ExpressionRule {
+	return capir.ExpressionRule{
+		Kind:   "validation",
+		Field:  field,
+		Params: params,
+	}
+}
+
+// celFieldTypes projects the host entity's scalar fields into the type map
+// expression.Check needs.
+func celFieldTypes(fields []HostField) map[string]expression.Type {
+	out := make(map[string]expression.Type, len(fields))
+	for _, f := range fields {
+		out[f.Name] = expression.FieldCELType(f.Type)
+	}
+	return out
 }
 
 func (ValidationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
@@ -159,7 +202,10 @@ func (ValidationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 			"at least one validation rule must be configured")
 	}
 
-	expressionRules := buildExpressionRules(ctx)
+	expressionRules, err := buildExpressionRules(ctx)
+	if err != nil {
+		return capir.EntityCapabilities{}, err
+	}
 
 	caps := capir.EntityCapabilities{
 		Entity:      e,

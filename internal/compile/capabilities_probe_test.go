@@ -25,9 +25,9 @@ import (
 //     validatable, attachment storage config, propagation sources validated
 //     by the pattern layer).
 //  2. The pending list is exactly the expected split: whole patterns pend as
-//     pattern:<name>; the validation pattern no longer pends as a block —
-//     only its legacy five-expression family (is unique / => / matchesRegex,
-//     the Z11 pseudo-CEL) pends as validation:legacy-expressions.
+//     pattern:<name>; the validation pattern no longer pends at all — its
+//     constraints are carried in the structured predicate form
+//     (CONF-REL-04), so the legacy pseudo-CEL pending entry is gone.
 //  3. KERN-017 warnings name the three parameter-level strong semantics
 //     (approval freeze rules, field-security storage encryption, attachment
 //     file limits) — carried, never silently dropped.
@@ -65,7 +65,6 @@ var wantProbePending = []string{
 	"pattern:snapshot",
 	"pattern:stakeholder",
 	"pattern:webhook",
-	"validation:legacy-expressions",
 }
 
 func compileProbe(t *testing.T, inputDir string) *Result {
@@ -168,16 +167,19 @@ func TestCapabilitiesProbeCapIRProjection(t *testing.T) {
 			t.Errorf("capability IR section %s: projection missing or wrong", c.name)
 		}
 	}
-	// The legacy five-expression family must be carried: the merge dropped
-	// validation pattern constraints entirely before the closing batch.
-	legacy := false
+	// The validation constraints must be carried in the structured predicate
+	// form: Kind=validation, Params["predicate"], and no pseudo-CEL string.
+	structured := false
 	for _, r := range probe.Constraints {
-		if r.Kind == "validation" && strings.Contains(r.Expression, "is unique") {
-			legacy = true
+		if r.Kind == "validation" && r.Params["predicate"] == "field_is_unique" && r.Field == "code" {
+			structured = true
+			if r.Expression != "" {
+				t.Errorf("structured validation rule carries expression %q", r.Expression)
+			}
 		}
 	}
-	if !legacy {
-		t.Error("validation pattern constraints (Kind=validation, legacy is-unique expression) missing from capability IR")
+	if !structured {
+		t.Error("validation pattern constraints (Kind=validation, predicate=field_is_unique) missing from capability IR")
 	}
 }
 

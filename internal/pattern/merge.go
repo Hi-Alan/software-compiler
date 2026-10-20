@@ -3,6 +3,7 @@ package pattern
 import (
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
@@ -507,13 +508,18 @@ func (m *capabilityMerger) merge(origin string, src capir.EntityCapabilities) er
 	// Validation rules accumulate. The validation pattern's synthesized
 	// constraints were silently dropped here before the S3a-5 closing batch
 	// — a dead path no fixture had ever compiled (the probe sample surfaced
-	// it). Rules are deduplicated by (kind, field, expression); the legacy
-	// five-expression family stays identifiable downstream by Kind ==
-	// "validation", which no BIR-declared constraint uses (those keep the
-	// author's own kind and pass expression.Check).
+	// it). Structured predicates (CONF-REL-04) all share Kind=validation and
+	// an empty Expression, so the key includes the closed Params vocabulary;
+	// keying on (kind, field, expression) alone would collapse a unique rule
+	// and a regex rule on the same field into one.
 	seenRules := map[string]bool{}
 	ruleKey := func(r capir.ExpressionRule) string {
-		return r.Kind + "\x00" + r.Field + "\x00" + r.Expression
+		p := r.Params
+		return strings.Join([]string{
+			r.Kind, r.Field, r.Expression,
+			p[paramPredicate], p[paramFields], p[paramCondition],
+			p[paramMin], p[paramMax], p[paramValues], p[paramPattern],
+		}, "\x00")
 	}
 	for _, r := range m.out.Constraints {
 		seenRules[ruleKey(r)] = true

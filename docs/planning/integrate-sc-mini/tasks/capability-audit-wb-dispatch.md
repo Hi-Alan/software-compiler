@@ -156,3 +156,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-19 | WB-impl-33（`capability-audit-wb-prompt-impl-33.txt`） | ✅ M3/M9 清单校验 `loadExtensionManifest` + 6 单测；`cap-audit-impl-33-closeout.md` |
 | 2026-10-19 | WB-impl-34 | ✅ `cap-audit-index-reconciliation-2026-10-19.md` |
 | 2026-10-19 | WB-impl-35（`capability-audit-wb-prompt-impl-35.txt`） | ✅ RFC-0025/0026/0032 `accepted` + README/spec 指针；`cap-audit-impl-35-closeout.md` |
+| 2026-10-19 | WB-impl-37 | ✅ CONF-REL-04 structured validation predicates |
