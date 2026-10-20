@@ -234,6 +234,58 @@ Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实
 一个扩展检查套件 MAY 同时贡献 T0、T1、T2 检查（例：`actions.x6`）。层由 Check ID
 决定，**不**由目录决定。
 
+#### 4.4.3 once 写入、staging 所有权与 once-ABI golden（informative）
+
+本小节描述参考实现已执行的产物所有权机制与现行纪律，不新增符合性 MUST。正式条款
+候选见 [RFC-0032 §7](../docs/rfcs/RFC-0032-layered-conformance.md)（`draft`）；该 RFC
+`accepted` 并回写本节前，本节只描述现行边界，不把其提案条款升为现行要求。
+
+**staging 与发布。** 编译先渲染到输出目录同级的临时 staging 目录，完成后整体替换
+输出目录。staging 阶段失败时，旧输出保持不变（见 `internal/compile/output.go` 的
+`newStagingDir` / `publishStagingDir`）。
+
+**所有权清单。** 每次编译在输出根发布 `.scc-manifest.json`，逐文件记录（清单自身
+除外）`path` / `mode` / `bytes` / `sha256`，once 路径另带 `once: true`（见
+`internal/compile/manifest.go`）：
+
+| 模式 | 所有者 | 含义 |
+|------|--------|------|
+| `generated` | 编译器 | 每次编译重写 |
+| `written_once` | 开发者 | 本轮首次 seed；此后不再覆盖 |
+| `preserved` | 开发者 | 旧输出中已存在，原字节带入 staging |
+
+路径相对输出根并按字典序排列，记录不含时间戳；确定性比较要求清单本身可复现。
+发布是整树替换，因此旧输出中未被带入 staging 的文件不会出现在新输出中——清单是
+「这次编译拥有哪些文件」的可检查记录，而不是增量补丁。
+
+**once 写入。** overlay 条目以 `once: true` 声明。once 路径的字节来源按以下顺序确定：
+
+1. 旧输出存在同名文件 ⇒ 原字节拷入 staging，记 `preserved`；渲染结果不覆盖它；
+2. 旧输出不存在 ⇒ 渲染 seed 新文件，记 `written_once`；
+3. 声明了 once 但本轮没有任何模板产出 ⇒ 编译向 stderr 报
+   `declared once but not produced by any template: …`。这是可见性报告，不是编译错误。
+
+已发布为 once 的文件其内容归开发者所有；后续编译不会用重新生成的字节覆盖它。
+once 路径的枚举先于渲染：先确定本轮声明的 once 路径，再搬运旧文件，最后渲染。
+
+**once-ABI golden。** `abi` 只允许声明在 `once: true` 的条目上；kind 为闭集
+`read_shape` / `service_signature`（`internal/render/v2/registry.go`）。检查纪律：
+
+| 规则 | 现行行为 |
+|------|----------|
+| 期望值来源 | 从 backend TIR 提取（`ExtractOnceAbi`），不读取 once 文件自身 |
+| 比较 | 规范化 JSON 与 `conformance/goldens/targets/<entry>.once-abi.json` 逐字节比较 |
+| golden 缺失 | 报错并使该 target 层失败；缺基线不是 pass |
+| 子集漂移 | 报错并使该 target 层失败；检查 ID 为 `t1.once_abi.<entry>`，归 T1 |
+| 无 ABI 声明 | 不产生检查；当前也不记为 `not_run` |
+
+once 文件是开发者资产，ABI golden 是它的外部基线：期望侧与比较侧都不读 once
+文件的字节，因此手写代码不能给自己签发合格证。
+
+**与 `not_run` 的关系。** 层归属与计分见 §4.4.2 与 RFC-0032 §5。本版只有 manifest
+主动关闭的块（如 `scenarios: false`）按 `not_run` 报告；`once_abi: false` 尚未分类为
+`not_run`，不产生检查也不伪装成通过。
+
 ---
 
 ## 5. Extensions

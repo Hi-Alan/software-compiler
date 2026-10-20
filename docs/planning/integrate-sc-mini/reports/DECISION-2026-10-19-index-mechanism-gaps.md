@@ -42,6 +42,8 @@
 
 > **GAP-INFRA-5 已收口（impl-27，2026-10-19，选项 A）**：`spec/07` §4.2 按 `conformance/extensions/*/manifest.yaml` 实际形态重写——目录布局（`input/` / `expected/` / `negative/` / `scenarios/` 均可选）、顶层 `version` / `extension` / `tests`、条目 `id` / `type` / `status` / `description` / `pipeline` / `base` / `patches[]`（`file` / `op` / `path` / `value`）与 8 个执行器支持的断言键（其中 6 个有现行用例）。断言语义成文：`expect_codes` 包含、`absent_codes` 排除、`exactly_codes` 计数；负例按 error 级，正例的 codes 断言按任意 severity。`status` / `description` 明标 informative 且无消费点；`type` / `op` / `pipeline` 闭集与 `op` / `pipeline` 未知值错误成文。计分口径指针 RFC-0032 §5，清单最小 MUST 指针 §8（draft）。未改 runner Go、未改 `conformance/**`、未 regen golden。见 [`cap-audit-impl-27-closeout.md`](cap-audit-impl-27-closeout.md)。
 
+> **GAP-INFRA-8 已收口（impl-29，2026-10-19，选项 A）**：`spec/07` §4.4 新增 **§4.4.3（informative）**——staging 原子发布与失败不触碰旧输出；`.scc-manifest.json` 三模式所有权（`generated` / `written_once` / `preserved`）、相对路径与排序；once 的三条写入路径（存在则 `preserved`、缺失则 seed 为 `written_once`、声明未产出则 stderr 报 `declared once but not produced by any template: …`）；once-ABI golden 纪律（`abi` 仅限 `once: true`、kind 闭集 `read_shape` / `service_signature`、期望从 TIR 提取而非 once 文件、缺 golden 判失败、漂移判 `t1.once_abi.<entry>` 失败），并注明 `once_abi: false` 当前不记为 `not_run`、与 impl-5 的 `not_run` 并列但未合流。**不新增 MUST**，正式条款仍以 RFC-0032 §7（`draft`）为候选。未改 Go、未改 golden、未改 `conformance/**`。见 [`cap-audit-impl-29-closeout.md`](cap-audit-impl-29-closeout.md)。
+
 ## 2. STALE-INFRA / KERN / RPT（映射与规范陈旧）
 
 | ID | 事实 | 选项 A | 选项 B | 选项 C | 推荐默认（非 binding） | 面 | 依赖 |
@@ -82,7 +84,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：GAP-INFRA-5 与 STALE-INFRA-1 已于 impl-27 收口；STALE-INFRA-2 已于 impl-28 收口，陈旧项清零。剩余机制项为 **GAP-INFRA-8**（once/ABI 所有权）与 **GAP-INFRA-9**（T2 scenario 断言闭集）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）· **GAP-INFRA-2（impl-26，Profile 码位表去重改指针）** · **GAP-INFRA-5 + STALE-INFRA-1（impl-27，`spec/07` §4.2 按实际清单形态重写）** · **STALE-INFRA-2（impl-28，mapping 闭集 / §7.1 条款号 / `CONF-*` 指针 hygiene）**。
+**下一实现批（若只选一条开工）**：GAP-INFRA-5 与 STALE-INFRA-1 已于 impl-27 收口；STALE-INFRA-2 已于 impl-28 收口，陈旧项清零。GAP-INFRA-8 已于 impl-29 收口；剩余机制项为 **GAP-INFRA-9**（T2 scenario 断言闭集）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）· **GAP-INFRA-2（impl-26，Profile 码位表去重改指针）** · **GAP-INFRA-5 + STALE-INFRA-1（impl-27，`spec/07` §4.2 按实际清单形态重写）** · **STALE-INFRA-2（impl-28，mapping 闭集 / §7.1 条款号 / `CONF-*` 指针 hygiene）** · **GAP-INFRA-8（impl-29，`spec/07` §4.4.3 once/staging/once-ABI informative）**。
 
 ---
 

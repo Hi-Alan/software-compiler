@@ -149,3 +149,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-19 | WB-impl-26（`capability-audit-wb-prompt-impl-26.txt`） | ✅ `cap-audit-impl-26-closeout.md`；日志 `cap-audit-wb-impl-26-run.log` |
 | 2026-10-19 | WB-impl-27（`capability-audit-wb-prompt-impl-27.txt`） | ✅ `cap-audit-impl-27-closeout.md`；日志 `cap-audit-wb-impl-27-run.log` |
 | 2026-10-19 | WB-impl-28（`capability-audit-wb-prompt-impl-28.txt`，续派 A） | ✅ `cap-audit-impl-28-closeout.md`；日志 `cap-audit-wb-impl-28-run.log` |
+| 2026-10-19 | WB-impl-29（`capability-audit-wb-prompt-impl-29.txt`） | ✅ `cap-audit-impl-29-closeout.md`；日志 `cap-audit-wb-impl-29-run.log` |
