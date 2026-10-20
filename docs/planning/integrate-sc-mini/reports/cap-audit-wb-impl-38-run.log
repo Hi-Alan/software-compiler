@@ -1,0 +1,22 @@
+impl-38 已按 `spec/level-2-profile.md` L2-EXPR-001 完成收尾。
+
+**改动**
+- `internal/expression/expression.go:93` 在成功 type-check 后新增投影闸门：
+  - 成员遍历、成员/全局调用、宏/comprehension、列表/映射/结构字面量、`in`/`?:`/索引等非允许运算符 → `*expression.Error{Code:"EXPR-PROJ-001"}`。
+  - 允许集保持：字面量、标识符、`! && ||`、比较、整数 `+ - * / %`（含一元负号）。
+  - 判定顺序：compile 失败仍保留既有 `EXPR-TYPE-001` / `EXPR-REF-001`；因此 `.matchesRegex`、`is unique`、`=>` 在更早的类型/语法判定即被拒绝（分别 `EXPR-REF-001` / `EXPR-TYPE-001`），能通过 type-check 的禁式才是 `EXPR-PROJ-001`。
+- `internal/expression/expression_test.go:54/78/112` 新增三组用例：六类旧伪 validation 串 MUST 失败；可投影禁式 MUST 返回 `EXPR-PROJ-001`；`qty > 0` 及合法运算符集 MUST 通过。
+- `internal/pass/contract_test.go` 两处夹具原本使用 `code.size()` / `code.startsWith(...)`，属非 L2 CEL，已改为可移植表达式，测试意图不变。
+- closeout：新增 `reports/cap-audit-impl-38-closeout.md`；`cap-audit-index-reconciliation-2026-10-19.md` 中 `CONF-KERN-TYPES-6 → 已闭合`，并同步 `CONF-REL-04`（impl-37 已交付但此前未回写）与计数。
+
+**验证**
+```bash
+go test ./internal/expression/... -count=1
+# ok
+go test ./internal/pass/... ./internal/bir/... ./internal/pattern/... \
+  ./internal/projection/... ./internal/compile/... ./internal/lower/... -count=1
+# 全部 ok
+```
+`go test ./internal/...` 仅 `internal/conformance` 失败于 median artifact golden 仍含 `COALESCE(..., 0)`，属 batch3 未 regen golden 的既有偏差（CONF-RPT-02），与本次改动无关。
+
+未改 validation pattern 本体，未放宽规范文本，未开新号，未 commit，未写 memory。

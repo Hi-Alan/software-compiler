@@ -243,15 +243,15 @@ entities:
     constraints:
       - name: code_gate
         kind: precondition
-        message: 编码必须以 SO 开头
+        message: 编码不能为空
         on: [update]
-        expression: 'code.startsWith("SO")'
+        expression: 'code != ""'
 `)
 	c := contractByName(t, cap, "Order", "update")
 	if len(c.Preconditions) != 1 {
 		t.Fatalf("preconditions = %+v, want one", c.Preconditions)
 	}
-	if p := c.Preconditions[0]; p.Form != "expression" || p.Expression != `code.startsWith("SO")` {
+	if p := c.Preconditions[0]; p.Form != "expression" || p.Expression != `code != ""` {
 		t.Fatalf("precondition = %+v, want the CEL form", p)
 	}
 }
@@ -504,7 +504,7 @@ entities:
       - { name: code, type: string, required: true }
       - { name: note, type: string }
       - { name: owner, type: principal }
-      - { name: total, type: integer, computed: "code.size()", editable: false }
+      - { name: total, type: integer, computed: "0", editable: false }
 `)
 	want := []string{"code", "note"}
 	for _, verb := range []string{"create", "update"} {

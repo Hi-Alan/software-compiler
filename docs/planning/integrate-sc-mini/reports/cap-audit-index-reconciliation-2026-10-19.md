@@ -3,6 +3,7 @@
 > **性质**：纯 planning。未改 RFC / spec / Go / registry / template / golden；未 commit。
 > **对象**：[`sc-mini-capability-audit-2026-10-19/INDEX.md`](sc-mini-capability-audit-2026-10-19/INDEX.md) §3.1（13 CONF）+ §4.1（15 GAP + 3 STALE）+ §9（D-47 对账）。
 > **判据**：以**仓库当前内容**为准，不以审计快照或 closeout 自述为准。每条至少回读一处落点（spec 行、Go 符号、schema、RFC 标题）。
+> **回写（2026-10-19）**：`CONF-KERN-TYPES-6` 由 impl-38 闭合；`CONF-REL-04` 由 impl-37 闭合（本表此前未回写）。证据见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) 与 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。
 
 ## 0. 口径
 
@@ -21,21 +22,21 @@
 
 | ID | 状态 | 证据（当前仓库） |
 |----|------|------------------|
-| CONF-KERN-TYPES-1 | **已闭合** | batch3：`internal/expression/expression.go:30 FieldCELType` 为单点；`internal/bir/validate.go:645`、`internal/pass/expand.go:49/54/147` 全部消费，不再各存一份映射 |
+| CONF-KERN-TYPES-1 | **已闭合** | batch3：`internal/expression/expression.go:32 FieldCELType` 为单点；`internal/bir/validate.go:645`、`internal/pass/expand.go:49/54/147` 全部消费，不再各存一份映射 |
 | CONF-KERN-TYPES-2 | **已闭合** | R1 裁 `decimal` MAY `computed`；`spec/level-2-profile.md:207-211` L2-FTS-005 已改写为「`decimal` MAY carry `computed`，CEL 按 integer 检查」，与 `validate.go:652-655` 一致（batch1 文档半边） |
 | CONF-KERN-TYPES-3 | **已闭合** | R2；`spec/level-2-profile.md:40` L2-SER-001 改为 `"0.1"`…`"0.6"`，与 `internal/bir/validate.go:51 supportedVersions` 同区间；`spec/08` §2.2 只留 grammar，不再立法第二份根版本（batch1） |
-| CONF-KERN-TYPES-6 | **仍 open** | `internal/expression/expression.go:75-110 Check` 仍用默认 `cel.NewEnv`，无 L2-EXPR-001 禁式（`=>`、`.all`、列表/映射、调用）闸门；R8 明令本代不写 Expand 侧实现，此后无代码批 |
+| CONF-KERN-TYPES-6 | **已闭合**（impl-38） | `internal/expression/expression.go:93/144` 在成功 type-check 后遍历 checked AST：成员遍历、调用、宏/comprehension、列表/映射/结构字面量、非允许运算符一律 `EXPR-PROJ-001`；允许集仅 `! && \|\|`、比较、整数 `+ - * / %`。负例见 `internal/expression/expression_test.go:54/78`，合法 `qty > 0` 见 `:112`。见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) |
 | CONF-REL-01 | **部分闭合** | batch3 只补「非自引用 `reparent` → `KERN-REL-001`」一臂（`validate.go` `checkEdge`）；`code-mapping.md:169-178` 仍映射 `KERN-REL-002…009`，`internal/diagnostic/codes.go:67` 仍只注册 `KERN-REL-001`。重名、strength/on_delete 闭集、`set_null` 可空、同字段双锚仍无结构化判定 |
 | CONF-REL-02 | **部分闭合** | batch2：`spec/02-kernel.md` §2.5.1 声明「本节即规范正文」，`RFC-0005` §6 改为 informative 指针；batch3 补 reparent 臂。残余：`internal/bir/types.go:153/307` 注释仍三值；`schemas/business.ir.schema.yaml:282/364` 仍对普通边开放 `reparent` |
 | CONF-REL-03 | **部分闭合** | batch2 R7：`spec/03-patterns.md:302` 动作闭集已含 `derive` + 6 个 search 动词，并把 Target 义务改为「按其声称支持的 Pattern 覆盖，缺覆盖 MUST 诊断」。残余：三份 `templates/*/overlays/registry.yaml:87-93` 仍只有 6 个 CRUD 动词，search 动词无片段 |
-| CONF-REL-04 | **仍 open** | `internal/pattern/validation.go:85/114/126/132/146` 仍生成 `is unique`、`matchesRegex`、`=>`、`in [...]`；`internal/lower/lower.go:376-377/489` 仍把该族登记为 `validation:legacy-expressions` pending。R8 只裁「不放宽 L2-EXPR-001」，未改 Pattern |
+| CONF-REL-04 | **已闭合**（impl-37） | `internal/pattern/validation.go` 已无伪 CEL 生成（仅注释保留旧形）；五类规则改为 `Kind=validation` + 空 `Expression` + 闭集 `Params`（`predicate`），`internal/lower/lower.go` 的 `validation:legacy-expressions` 只对残留旧串生效。见 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。残余（Laravel/Gin 尚未渲染结构化谓词）另属目标执行面，不在本条 |
 | CONF-RPT-01 | **已闭合**（D-47 Q6） | `spec/04-expressions.md:156` 已是 `error`；`spec/05:179` 新增 `CAP-PROJ-001`。见 `D47-q1-closeout.md` §1 WP4 |
 | CONF-RPT-02 | **已闭合** | batch3：三 target 的 `median` 改为整查询、去掉 `COALESCE(...,0)`（`templates/laravel/target.yaml:106`、`gin:125`、`laravel-cap:107`）；R14 裁「空集≠0」。golden 未 regen，执行核验仍应做 |
 | CONF-CAP-TARGET-VOCAB-3 | **已闭合** | R9；`spec/10-target-vocabulary.md:57-58`：IR/CapIR 携带**逻辑成员槽名**，路由语法（`:id` vs `:customer`）由 target 的 `transport` 词汇声明，规范 MUST NOT 强制全局字面量 `id` |
 | CONF-INFRA-2 | **已闭合** | batch3b：18 码逐条对账，2 码补结构化抛出（`PAT-005`、`PAT-DG-001`），17 码改 `reserved`；`scc codes` 163 active / 30 reserved；`spec/06` §5.3.1 reserved 表同步 |
 | CONF-INFRA-4 | **已闭合** | R5；`spec/06-processing-and-diagnostics.md:258-274` §7.1 明写「Target IR MAY omit inline provenance；claiming conformance MUST NOT require per-node source refs」；`appendix-a` 已标 informative（impl-23） |
 
-**表 A 小计**：已闭合 8 · 部分闭合 3 · 仍 open 2。
+**表 A 小计**：已闭合 10 · 部分闭合 3 · 仍 open 0。
 
 ---
 
@@ -70,12 +71,12 @@
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 17 | 11 | 3 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **15** | **11** | **3** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 19 | 11 | 1 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **17** | **11** | **1** | **29** |
 
-- **严格 open = 3**：`CONF-KERN-TYPES-6`、`CONF-REL-04`、`GAP-KERN-TYPES-4`。三条全是代码/机制缺口，不是文档缺口。
-- **未完全闭合 = 14**（11 部分 + 3 open）。其中 7 条的剩余部分只需文本（`CONF-REL-02` 注释/schema、`CONF-REL-03` target 片段、`GAP-KERN-TYPES-1` schema/corpus、4 条 PRESENT、`STALE-ACT-SVC-2`、`STALE-CAP-TARGET-VOCAB-1`）；另 7 条需代码。
-- **不要误读为「文档阶段未完成」**：15 条已完全闭合里，8 条的落点是本轮文本批（batch1/2/4.x）或 D-47；这些条目的剩余风险在「执行核验」（golden / 负例），不在法律缺失。
+- **严格 open = 1**：`GAP-KERN-TYPES-4`（系统列与保留名），是唯一仍严格 open 的机制空白。
+- **未完全闭合 = 12**（11 部分 + 1 open）。其中 7 条只需文本（`CONF-REL-02` 注释/schema、`CONF-REL-03` target 片段、`GAP-KERN-TYPES-1` schema/corpus、4 条 PRESENT、`STALE-ACT-SVC-2`、`STALE-CAP-TARGET-VOCAB-1`）；另 5 条需代码。
+- **不要误读为「文档阶段未完成」**：17 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37（`CONF-REL-04`）与 impl-38（`CONF-KERN-TYPES-6`）；这些条目的剩余风险在「执行核验」（golden / 负例），不在法律缺失。
 
 ---
 
@@ -83,8 +84,8 @@
 
 | 优先 | 条目 | 面 | 理由 |
 |---|---|---|---|
-| P0 | `CONF-REL-04` — `validation` Pattern 伪 CEL 改结构化谓词 | 代码 | 产物已被下游消费却未过 CEL 检查；同一产物又登记 pending，是「假执行」最直接的样本 |
-| P0 | `CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门 | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
+| P0 | ~~`CONF-REL-04` — `validation` Pattern 伪 CEL 改结构化谓词~~ **✅ impl-37** | 代码 | 产物已被下游消费却未过 CEL 检查；同一产物又登记 pending，是「假执行」最直接的样本 |
+| P0 | ~~`CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门~~ **✅ impl-38** | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
 | P1 | `CONF-REL-01`（含 `CONF-REL-02` 残余）— `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
 | P1 | `GAP-KERN-TYPES-4` — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
 | P2 | `STALE-ACT-SVC-2` + `STALE-CAP-TARGET-VOCAB-1` 残余 | 文本（S） | 各 1–5 行：`spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令；成本最低，先清干净 |

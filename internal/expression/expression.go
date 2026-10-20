@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/google/cel-go/cel"
+	celast "github.com/google/cel-go/common/ast"
+	"github.com/google/cel-go/common/operators"
 )
 
 // Type enumerates the scalar field types a CEL expression may reference.
@@ -88,6 +90,9 @@ func Check(source string, fields map[string]Type, want Type) error {
 		}
 		return &Error{Code: code, Message: describeCompileIssue(raw)}
 	}
+	if err := checkPortableProjection(ast); err != nil {
+		return err
+	}
 	if ast.OutputType().String() != string(want) {
 		return &Error{
 			Code:    "EXPR-TYPE-001",
@@ -95,6 +100,101 @@ func Check(source string, fields map[string]Type, want Type) error {
 		}
 	}
 	return nil
+}
+
+// portableOperators is the closed operator set of L2-EXPR-001: logical
+// negation, conjunction, disjunction, comparisons, and integer arithmetic
+// (including unary negation, which CEL encodes as the `-_` call).
+var portableOperators = map[string]struct{}{
+	operators.LogicalNot:    {},
+	operators.LogicalAnd:    {},
+	operators.LogicalOr:     {},
+	operators.Equals:        {},
+	operators.NotEquals:     {},
+	operators.Less:          {},
+	operators.LessEquals:    {},
+	operators.Greater:       {},
+	operators.GreaterEquals: {},
+	operators.Add:           {},
+	operators.Subtract:      {},
+	operators.Multiply:      {},
+	operators.Divide:        {},
+	operators.Modulo:        {},
+	operators.Negate:        {},
+}
+
+// operatorNames restates the non-portable CEL operators in the author's terms
+// so the diagnostic does not leak internal spellings such as `@in`.
+var operatorNames = map[string]string{
+	operators.In:          "in",
+	operators.Conditional: "?:",
+	operators.Index:       "index",
+	operators.OptIndex:    "optional index",
+	operators.OptSelect:   "optional select",
+}
+
+// checkPortableProjection rejects constructs outside the Level 2 portable
+// scalar CEL subset (L2-EXPR-001): member traversal, calls, comprehensions and
+// macros, list/map/struct literals, and non-portable operators.
+//
+// It runs only on a successfully type-checked AST, so a source that already
+// fails the type-checker keeps its more specific EXPR-TYPE-001 / EXPR-REF-001
+// diagnosis. A source that type-checks but cannot be projected through every
+// layer is EXPR-PROJ-001.
+func checkPortableProjection(ast *cel.Ast) error {
+	if ast == nil || ast.NativeRep() == nil {
+		return nil
+	}
+	construct := firstForbiddenConstruct(ast.NativeRep().Expr())
+	if construct == "" {
+		return nil
+	}
+	return &Error{
+		Code: "EXPR-PROJ-001",
+		Message: fmt.Sprintf(
+			"expression uses %s, which is outside the Level 2 portable scalar CEL subset (L2-EXPR-001)",
+			construct),
+	}
+}
+
+// firstForbiddenConstruct walks e and returns a description of the first
+// construct outside the portable subset, or "" when the whole tree is
+// portable.
+func firstForbiddenConstruct(e celast.Expr) string {
+	switch e.Kind() {
+	case celast.LiteralKind, celast.IdentKind:
+		return ""
+	case celast.SelectKind:
+		return "member traversal (a.b)"
+	case celast.ListKind:
+		return "a list literal"
+	case celast.MapKind:
+		return "a map literal"
+	case celast.StructKind:
+		return "a struct literal"
+	case celast.ComprehensionKind:
+		return "a comprehension or macro (all/exists/map/filter)"
+	case celast.CallKind:
+		call := e.AsCall()
+		if call.IsMemberFunction() {
+			return fmt.Sprintf("a member call .%s()", call.FunctionName())
+		}
+		if _, ok := portableOperators[call.FunctionName()]; !ok {
+			name := operatorNames[call.FunctionName()]
+			if name == "" {
+				name = call.FunctionName()
+			}
+			return fmt.Sprintf("the %q operator", name)
+		}
+		for _, arg := range call.Args() {
+			if construct := firstForbiddenConstruct(arg); construct != "" {
+				return construct
+			}
+		}
+		return ""
+	default:
+		return "an unsupported construct"
+	}
 }
 
 // The patterns below match cel-go's issue wording and capture only what the
