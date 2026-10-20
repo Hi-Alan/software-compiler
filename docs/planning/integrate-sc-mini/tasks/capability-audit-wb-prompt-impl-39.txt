@@ -1,0 +1,13 @@
+角色：WorkBuddy（波次 5 · GAP-KERN-TYPES-4，M 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：`internal/lower/fields.go` 系统列注入；`spec/02-kernel.md` §3.1 unique 先例；`code-mapping.md` BIR-025；对账报告 GAP-KERN-TYPES-4。
+
+任务（impl-39）：
+1. `spec/02-kernel.md` §3.1（或 Field 节）增 **一条 MUST**：作者声明的字段名 MUST NOT 与 Lower 无条件注入的系统列名冲突（至少 `id`、`created_at`、`updated_at`）；违反 MUST 报 **`KERN-002`**（字段名冲突语义）或 **`KERN-006`**（若更符合 identifier 纪律）——**禁止注册新 KERN 号**。
+2. `internal/bir/validate.go` 实体字段循环：检测上述保留名，结构化诊断 + 测试（负例 YAML/fixture）。
+3. closeout + 对账报告脚注一行「GAP-KERN-TYPES-4 已收口（impl-39）」可选（若改 planning DECISION 外文件则只改 reconciliation 附录节）。
+4. `go test ./internal/bir/... -count=1 -run Validate`（或等价）。
+
+禁止：改 Lower 注入行为；新 KERN 号；commit；memory。

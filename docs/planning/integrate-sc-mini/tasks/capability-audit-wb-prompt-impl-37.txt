@@ -1,0 +1,23 @@
+角色：WorkBuddy（波次 5 · CONF-REL-04，M 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `spec/04-expressions.md` §4.3 结构化谓词表（field_is_unique / field_matches_regex / cross_field_implication）
+- `internal/pattern/validation.go` `buildExpressionRules`
+- `internal/lower/lower.go` `hasLegacyValidationExpressions` / `collectPending`
+- `reports/cap-audit-index-reconciliation-2026-10-19.md` P0 CONF-REL-04
+
+任务（impl-37）：
+1. **停止**向 `capir.ExpressionRule.Expression` 写入伪 CEL（`is unique`、`matchesRegex`、`=>`、` in [`）。
+2. 改为 `Kind: "validation"` + **`Params`** 闭集键（至少）：
+   - `predicate=field_is_unique` + `field`
+   - `predicate=field_matches_regex` + `field` + `pattern`
+   - `predicate=cross_field_implication` + `fields`（逗号分隔）+ `condition`（仅 **合法 L2 CEL** 子式，须过 `expression.Check(..., TypeBool)`）
+   - `range_check` / `enum_check`：用 `predicate=field_range` / `field_enum` 或等价结构化键，**禁止**伪造 CEL 比较式
+3. `cross_field_dependency`：`condition_expr` 单独 `expression.Check`；失败用 `patternDiagnostic` + 既有 PAT-VAL 或 EXPR 码（**禁止新号**）。
+4. 更新 `hasLegacyValidationExpressions`：新 Params 形不再触发 `validation:legacy-expressions` pending（无 legacy 串时 pending 清除）。
+5. 更新 **消费侧**（`internal/render/v2` 或 `internal/lower` 中读 validation 规则处）能识别新 Params 形，或明确文档化「结构化谓词仅进 TIR 422 规则、暂不渲染 CEL 字符串」并在 closeout 说明；**不得**回退为伪 CEL。
+6. 增/改 `internal/pattern/*_test.go`；`go test ./internal/pattern/... ./internal/lower/... -count=1`（子集即可）。
+
+禁止：开新诊断号；regen golden；全量 x6；commit；memory。
