@@ -21,7 +21,7 @@
 | STALE-RPT-3 mapping 前言 hygiene | ✅ WB impl-14 | `cap-audit-impl-14-closeout.md` |
 | GAP-INFRA-3 KERN 双向闸门 | ✅ WB impl-15 | `cap-audit-impl-15-closeout.md` |
 | GAP-INFRA-3 PROC 双向闸门 | ✅ WB impl-16 | `cap-audit-impl-16-closeout.md` |
-| GAP-INFRA-7 EXPR 双向闸门 | ⏳ WB impl-17 | `capability-audit-wb-prompt-impl-17.txt` |
+| GAP-INFRA-7 EXPR 双向闸门 | ✅ WB impl-17 | `cap-audit-impl-17-closeout.md` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **波次 1 小结（2026-10-19）**：[`cap-audit-impl-wave1-summary.md`](../reports/cap-audit-impl-wave1-summary.md) — STALE-RPT 1–3 与 GAP-INFRA-3/6 已收口；**波次 2** 入口 GAP-INFRA-7（EXPR 起）。

@@ -23,7 +23,8 @@
 | KERN | 同上 | ✅ / SKIP（当日无 reserved） |
 | PROC | 同上 | ✅ / ✅（锁 PROC-003） |
 | PRES 分析码 | `analysis_codes_test.go` | ✅ / ✅ |
-| EXPR / CAP / ACT / I18N | — | **impl-17 起按 GAP-INFRA-7 滚动** |
+| EXPR | `status_consumer_test.go` | ✅ impl-17 / SKIP reserved |
+| CAP / ACT / I18N | — | **impl-18 起滚动** |
 
 ## 3. 验收命令（本机）
 

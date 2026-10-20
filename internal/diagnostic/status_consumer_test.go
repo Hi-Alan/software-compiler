@@ -29,6 +29,14 @@ var processingStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The EXPR namespace uses the same naming-only allowlist as PAT, KERN and PROC:
+// the registry and this file name codes for bookkeeping, they are not
+// production raisers.
+var expressionStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -144,4 +152,22 @@ func TestReservedProcessingCodesHaveNoRaisingSite(t *testing.T) {
 		t.Fatal("no Reserved PROC codes: PROC-003 must stay reserved until Normalize reports defaults")
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, processingStatusNamingOnly)
+}
+
+// TestActiveExpressionCodesHaveARaisingSite applies the same gate to the EXPR
+// namespace (spec/06 §5.3.2 D2; cap-audit impl-17).
+func TestActiveExpressionCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceExpression, diagnostic.StatusActive), expressionStatusNamingOnly)
+}
+
+// TestReservedExpressionCodesHaveNoRaisingSite is the reserved half of the EXPR
+// gate. Every EXPR code is Active today, so the test skips with an explicit
+// reason instead of passing vacuously; it starts policing D3 the moment a
+// reserved EXPR code lands.
+func TestReservedExpressionCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceExpression, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Skip("no Reserved EXPR codes: every EXPR code is Active today (nothing for D3 to check)")
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, expressionStatusNamingOnly)
 }
