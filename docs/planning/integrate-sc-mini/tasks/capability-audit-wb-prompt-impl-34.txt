@@ -1,0 +1,21 @@
+角色：WorkBuddy（波次 4 · INDEX blocking 对账，S 面，纯 planning）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `reports/sc-mini-capability-audit-2026-10-19/INDEX.md` §3.1（13 blocking CONF）、§4.1（15 GAP + 3 STALE blocking）、§9 D-47 对账
+- `reports/DECISION-2026-10-19-index-mechanism-gaps.md`（17/17 完成）
+- `reports/cap-audit-text-phase-closeout.md`、`tasks/capability-audit-wave3.md`
+- `reports/D47-q1-closeout.md`（若有）
+- `reports/cap-audit-batch3b-closeout.md`（CONF-INFRA-2 方向）
+
+任务（impl-34）：
+1. 新建 `reports/cap-audit-index-reconciliation-2026-10-19.md`：
+   - 表 A：§3.1 每条 CONF blocking → 状态 `{已闭合|部分闭合|仍 open}` + 一句证据（commit/closeout/spec 指针）；已闭合须指具体交付（如 DECISION、D-47、batch3b、impl-32）。
+   - 表 B：§4.1 每条 GAP/STALE blocking → 同上。
+   - 汇总行：对账前 blocking 29 → 现仍 open 计数（诚实，勿粉饰）。
+   - §「仍建议下一批」：按优先级列 5 条以内（代码 CONF 优先）。
+2. 更新 `PROGRESS.md` §0「下一步」指向 impl-35。
+3. `cap-audit-text-phase-closeout.md` §5 增一行 pointer 到本对账报告。
+
+禁止：改 RFC/spec/Go；commit；memory。

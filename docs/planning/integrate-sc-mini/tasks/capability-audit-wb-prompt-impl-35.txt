@@ -1,0 +1,16 @@
+角色：WorkBuddy（波次 4 · RFC draft→accepted，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：`docs/rfcs/README.md` 中 0025/0026/0032 行；三份 RFC front matter；`spec/07`、`spec/03` 对三 RFC 的现有指针（batch 4.5/4.6/4.8 已写）。
+
+任务（impl-35）：
+1. 将下列 RFC 的 **Status** 从 `draft` 改为 **`accepted`**（仅 front matter / 文首元数据表，不改正文条款实质）：
+   - `docs/rfcs/RFC-0025-presentation-spec-x6.md`
+   - `docs/rfcs/RFC-0026-analytics-track.md`
+   - `docs/rfcs/RFC-0032-layered-conformance.md`
+2. 同步 `docs/rfcs/README.md` 对应三行的 Status 列。
+3. 若 RFC 正文有「draft 不构成现行作者契约」类自限句，改为「accepted；规范落点见 spec/…」级 pointer（一句即可，勿重写 RFC）。
+4. closeout + PROGRESS 指向 impl-36。
+
+禁止：改 Go/golden；0024/0027 等其他 draft（本单仅三份）；commit；memory。

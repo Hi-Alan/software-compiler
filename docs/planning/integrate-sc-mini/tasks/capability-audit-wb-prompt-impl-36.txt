@@ -1,0 +1,17 @@
+角色：WorkBuddy（波次 4 · WIRE + PRES status 闸门，M 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：`spec/06-processing-and-diagnostics.md` §5.3.2 Informative（WIRE/PRES 待补）；`internal/diagnostic/status_consumer_test.go`（PAT/I18N 同形）；`analysis_codes_test.go`（PRES 分析轨 mapping，勿删）。
+
+任务（impl-36）：
+1. 在 `status_consumer_test.go` 增四测试（复用 `codesByStatus` + `assertActiveCodesHaveRaisingSite` / `assertReservedCodesHaveNoRaisingSite`）：
+   - `TestActiveWireCodesHaveARaisingSite` / `TestReservedWireCodesHaveNoRaisingSite`（NamespaceWire）
+   - `TestActivePresentationCodesHaveARaisingSite` / `TestReservedPresentationCodesHaveNoRaisingSite`（NamespacePresentation，**全族**含 PRES-PROJ-*）
+2. naming-only allowlist 同 PAT（codes.go + status_consumer_test.go）。
+3. reserved 半：WIRE-014、PRES-040、PRES-PROJ-005/006/007 等若仍为 reserved，须实际跑 D3（非 vacuous skip）；若某族当日无 reserved 则显式 Skip 并写理由（同 KERN/EXPR）。
+4. active 半若有零抛出点：**不得** flip 码表；在 closeout 列出并 `t.Fatal` 或按 batch3b 规则改 reserved（需 closeout 论证——优先 flip reserved 若符合 §5.3.2）。
+5. `spec/06` Informative 闸门列表补 WIRE + PRES（全族）。
+6. `go test ./internal/diagnostic/... -count=1`；closeout；PROGRESS 波次 4 完成。
+
+禁止：regen golden；全量 x6；commit；memory。
