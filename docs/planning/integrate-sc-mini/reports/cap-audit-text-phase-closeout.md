@@ -46,7 +46,7 @@
 ## 5. 仍 open（波次 3+）
 
 - RFC-0032 **M6/M3** 与 runner 残余 → [`capability-audit-wave3.md`](../tasks/capability-audit-wave3.md)（impl-32/33）
-- 能力审计 INDEX 其余 blocking（非本 DECISION 表）
+- 能力审计 INDEX 其余 blocking（非本 DECISION 表）→ 对账见 [`cap-audit-index-reconciliation-2026-10-19.md`](cap-audit-index-reconciliation-2026-10-19.md)（impl-34：29 条 → 完全闭合 15 / 部分闭合 11 / 仍 open 3）
 - owner 闸门（下节）
 
 ## 6. owner 闸门（波次 2 外）

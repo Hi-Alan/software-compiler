@@ -1,0 +1,25 @@
+已完成 impl-34。改动仅 3 个文档，未改 RFC/spec/Go，未 commit。
+
+## 交付
+
+新建 `docs/planning/integrate-sc-mini/reports/cap-audit-index-reconciliation-2026-10-19.md`
+
+- **表 A**：§3.1 的 13 条 blocking CONF，逐条给状态与当前仓库行号证据。
+- **表 B**：§4.1 的 15 GAP + 3 STALE blocking，同口径。
+- **汇总（诚实口径）**：
+  - 原始 31 → D-47 已闭合 2 → **对账前 29**。
+  - **完全闭合 15 · 部分闭合 11 · 严格仍 open 3**。
+  - 严格 open 仅 3 条，全是代码/机制缺口：`CONF-KERN-TYPES-6`、`CONF-REL-04`、`GAP-KERN-TYPES-4`。
+  - 若按「未完全闭合」计，共 **14 条**仍需动作。
+- **仍建议下一批 5 条**（代码 CONF 优先）：`CONF-REL-04`、`CONF-KERN-TYPES-6`、`CONF-REL-01`（含 REL-02 注释/schema 残余）、`GAP-KERN-TYPES-4`、两条 STALE 文本残余。
+
+## 对账中值得注意的判断
+
+- `GAP-REL-03` 已由 batch1 的 `spec/05` §1.1（R4）关闭，且 `KERN-017` 确有抛出点（`internal/lower/lower.go:522`）；INDEX §9 的「零命中」判断已过期。
+- `spec/09`、`spec/10`、`spec/07` §4.5 标注 Normative，因此按规范落点计为闭合；对应 RFC-0024/0027/0032 仍 draft，归 impl-35 治理，不重复计为 blocking。
+- `STALE-CAP-TARGET-VOCAB-1` 未完全闭合：`docs/mvp/extending-targets.md:95` 仍写「调整 `paths` 与 `globals`」，与 v2 形状冲突。
+
+## 其他更新
+
+- `PROGRESS.md` §0「下一步」已指向 **impl-35**（RFC-0025/0026/0032 accepted + README 回写）。
+- `cap-audit-text-phase-closeout.md` §5 已加对账报告 pointer。
