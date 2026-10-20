@@ -11,10 +11,10 @@
 - spec/06-processing-and-diagnostics.md §5.3.2（active/reserved 与 raiser 纪律——映射表前言须指针，勿重复立法）
 
 任务（impl-14 / STALE-RPT-3）：
-1. 修订 `code-mapping.md` §4.9 blockquote 前言：删除「PAT-RPT-028（B3 接线前 reserved）」等过期状态；改为与现状一致（S4-B B3 已接线、码表 active、负例 `conformance/extensions/reporting.x6`）。
-2. 同节「RFC-0018 新增检查」表中 `PAT-RPT-028` 行：出处列去掉「B3 接线前登记为 reserved」，可补「`codes.go` active；抛出点 `internal/projection/reporting.go`」一句（保持表格列宽合理）。
+1. 修订 `code-mapping.md` §4.9 blockquote 前言：删除 `PAT-RPT-028` 的过期 reserved 注记（原文见审计 STALE-RPT-03）；改为与现状一致（S4-B B3 已接线、码表 active、负例 `conformance/extensions/reporting.x6`）。
+2. 同节「RFC-0018 新增检查」表中 `PAT-RPT-028` 行：出处列去掉该过期 reserved 说明，可补「`codes.go` active；抛出点 `internal/projection/reporting.go`」一句（保持表格列宽合理）。
 3. 在映射表**文首**（「状态」 bullet 附近）增**一句**指针：`active`/`reserved` 的现行真值以 `internal/diagnostic/codes.go` 为准，语义纪律见 `spec/06` §5.3.2（勿在本表重复 D2–D4 全文）。
-4. `rg -n 'B3 接线前'` 全仓 planning 层应零命中（或仅 closeout/审计原文保留——本表与 tasks 内勿留）。
+4. 全仓 planning 层对过期 reserved 注记应零命中（或仅 closeout/审计原文保留——本表与 tasks 内勿留）。
 5. DECISION 表 STALE-RPT-3 行下补脚注「映射前言已 hygiene」，指向 closeout。
 6. 写 `reports/cap-audit-impl-14-closeout.md`（含 grep 证据）。
 

@@ -3,6 +3,7 @@
 - **范围**：[`/Users/edo/Projects/sc-mini`](/Users/edo/Projects/sc-mini) `internal/diagnostics/diagnostics.go` 的全部 **233** 个诊断码
 - **所有者**：本表由 S2a 维护，是 sc-mini 233 个码到父项目命名空间的**唯一映射**（`00-decisions.md` §11 第 8 条）
 - **状态**：只写不实现。每一行在引入对应语义的任务里才落地；落地前码号已锁定，不得另选命名空间
+- **状态真值**：`active`/`reserved` 的现行真值以 `internal/diagnostic/codes.go` 为准，语义纪律见 `spec/06` §5.3.2；本表不复制该节条文
 - **核对命令**（必须用这一条，`[A-Z]+-[0-9]{3}` 会把 `PRES-WIRE-*` 截断而漏码）：
 
   ```bash
@@ -263,7 +264,7 @@ RFC-0007 §11.9 的码表停在 `I18N-012`；本号**不在 RFC 正文内**（�
 
 ### 4.9 `MET-*` — 指标与维度（26 个）→ `PAT-RPT-*`
 
-> **RFC-0018 改判（2026-10-08，S4-B 落地时同步）**：原判「暂不迁移 → S7a」的 `MET-001..007`（ranges 族）因 RFC-0018 决定 ranges 归 S4 落地而改判「映射」，分配 `PAT-RPT-020..026` 号段（段内逐码指派见下表）；原判「由构造保证，删除」的 `MET-017/018` 因父项目引入 range 声明后重新可表达而改判「映射」，分配 `PAT-RPT-018/019`。新增三个号：跨宿主同名 range 不一致 `PAT-RPT-027`、L1 授权裁剪 `PAT-RPT-028`（B3 接线前 reserved）、CEL→SQL pending 出口 `EXPR-PROJ-001`（见本节末新增表）。依据：docs/rfcs/RFC-0018-reporting-metrics-breakdown.md §9。
+> **RFC-0018 改判（2026-10-08，S4-B 落地时同步）**：原判「暂不迁移 → S7a」的 `MET-001..007`（ranges 族）因 RFC-0018 决定 ranges 归 S4 落地而改判「映射」，分配 `PAT-RPT-020..026` 号段（段内逐码指派见下表）；原判「由构造保证，删除」的 `MET-017/018` 因父项目引入 range 声明后重新可表达而改判「映射」，分配 `PAT-RPT-018/019`。新增三个号：跨宿主同名 range 不一致 `PAT-RPT-027`、L1 授权裁剪 `PAT-RPT-028`（S4-B 阶段 B3 已接线，码表 active；负例 `conformance/extensions/reporting.x6`）、CEL→SQL pending 出口 `EXPR-PROJ-001`（见本节末新增表）。依据：docs/rfcs/RFC-0018-reporting-metrics-breakdown.md §9。
 
 | sc-mini 码 | 级别 | 含义 | 处置 | 父项目码 | 说明 |
 |---|---|---|---|---|---|
@@ -299,7 +300,7 @@ RFC-0007 §11.9 的码表停在 `I18N-012`；本号**不在 RFC 正文内**（�
 | 父项目码 | 级别 | 含义 | 出处 |
 |---|---|---|---|
 | `PAT-RPT-027` | error | 跨宿主同名 range 的 kind/period/window_days/offset 逐字段不一致 | RFC-0018 §5.2，Expand 后、Lower 前的编译器层检查（internal/pass/reporting.go） |
-| `PAT-RPT-028` | error | L1 授权裁剪：reporting 消费的聚合/分组字段在 DP 第 1 层不可读，metric 无法投影 | RFC-0018 §10；B3 接线前登记为 reserved |
+| `PAT-RPT-028` | error | L1 授权裁剪：reporting 消费的聚合/分组字段在 DP 第 1 层不可读，metric 无法投影 | RFC-0018 §10；`codes.go` 为 active，抛出点 `internal/projection/reporting.go` |
 | `EXPR-PROJ-001` | error | 表达式无法全层投影即整体拒绝：CEL→SQL pending（S7a）期间声明 expression metric 显式编译错误，禁止静默/fallback | RFC-0018 §8 owner 裁决；severity 按 RFC 取 error（spec 04 表的 info 档在本场景被 RFC 覆盖，差异登记于 reports/S4-B.md） |
 
 ### 4.10 `SCP-*` — 命名切片（8 个）→ 暂不迁移

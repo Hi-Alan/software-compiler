@@ -45,6 +45,8 @@
 
 > **STALE-RPT-2 已收口（impl-13，2026-10-19）**：RFC 勘误已落地——RFC-0018 §9.1 与 §13 第 6 行改为「005/006 保持 Reserved；目标语义不变；实现与转 active 归阶段 B」，删除「落地即已 active」的误读句；`reporting.yaml` cross_references 同步。`spec/09` §5 原文即「已被其他语义占用或保留」，与勘误一致，未改。见 [`cap-audit-impl-13-closeout.md`](cap-audit-impl-13-closeout.md)。
 
+> **STALE-RPT-3 映射前言已 hygiene（impl-14，2026-10-19）**：`code-mapping.md` §4.9 删除 PAT-RPT-028 的过期 reserved 注记，改为 S4-B B3 已接线、码表 active、负例 `conformance/extensions/reporting.x6`；文首增「状态真值以 `internal/diagnostic/codes.go` 为准、纪律见 `spec/06` §5.3.2」指针。见 [`cap-audit-impl-14-closeout.md`](cap-audit-impl-14-closeout.md)。
+
 ---
 
 ## 3. 建议 owner 一次裁什么
@@ -54,7 +56,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-3**（§5.3.2 机器闸门扩 KERN）或 **STALE-RPT-3**（mapping 前言）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1（impl-12）· STALE-RPT-2（impl-13）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-3**（§5.3.2 机器闸门扩 KERN）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1（impl-12）· STALE-RPT-2（impl-13）· STALE-RPT-3（impl-14）。
 
 ---
 
