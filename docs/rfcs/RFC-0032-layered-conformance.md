@@ -204,7 +204,7 @@ conformance/
 | S5 | T0 MUST 不产生 skip。T0 的 skipped 计数非零 MUST 判为实现错误 | MUST |
 | S6 | `not_run` MUST 在报告中按条目与层枚举。`required: true` 的条目关闭某层时，MUST 报为**声明的覆盖缺口** | MUST |
 | S7 | `not_run` 的层 MUST NOT 被描述为「通过」「零 skipped」或「已覆盖」 | MUST |
-| S8 | skip 的计数口径 MUST 声明其 severity 域。补丁断言的现行口径是 **error 级**（见 §8.3） | MUST |
+| S8 | skip 的计数口径 MUST 声明其 severity 域。补丁断言的 severity 域按用例类型分开，见 §8 M6a / M6b：`negative_patch` 计 **error** 级，`positive_patch` 计**任意 severity** | MUST |
 
 **Known delta（informative）：** 参考实现满足 S1–S3、S5，未满足 S4 的退出语义
 （`cmd/scc/main.go:196-220` 无条件打印 `conformant`）与 S6/S7
@@ -312,10 +312,19 @@ GAP-INFRA-5。现行 manifest 由 `internal/conformance/negativepatch.go:38-131`
 | M3 | `patches[].op` MUST 取自闭集 `{add, replace, remove}`。未知 `type` 或 `op` MUST 判为 manifest 错误，MUST NOT 静默忽略 | MUST |
 | M4 | `patches[].file` MUST 相对 `base` 解析。`patches[].path` MUST 是 RFC 6901 JSON Pointer；空指针 MUST 表示文档根 | MUST |
 | M5 | `expect_codes` MUST 为包含语义；`absent_codes` MUST 为排除语义；`exactly_codes` MUST 为计数语义 | MUST |
-| M6 | 每条断言 MUST 声明其计数的 severity 域。现行补丁断言只计 **error** 级；该事实 MUST 成文 | MUST |
+| M6a | 每条补丁断言 MUST 声明其计数的 severity 域。`negative_patch` 的 `expect_codes` / `absent_codes` / `exactly_codes` MUST 按 **error** 级计数；同码 warning MUST NOT 满足包含断言，也 MUST NOT 触发排除或计数断言 | MUST |
+| M6b | `positive_patch` 的 `expect_codes` / `absent_codes` MUST 按**任意 severity**计数：warning 出现即满足包含断言，也即触发排除断言 | MUST |
 | M7 | `status` 字段无消费方。它 MUST 被明确标为 informative，或从 manifest 移除；MUST NOT 作为符合性证据 | MUST |
 | M8 | `pipeline` MUST 取自实现声明的闭集；未知值 MUST 判为 manifest 错误。新用例 SHOULD 显式写 `v2` | MUST |
 | M9 | 未知字段 SHOULD 被拒绝。至少，未知的 `type` / `op` / `pipeline` MUST 被拒绝 | SHOULD / MUST |
+
+**Severity 域的分界（reference）：** M5 只定义包含 / 排除 / 计数的语义，不规定 severity 域；
+severity 域由 M6a / M6b 按用例类型规定，二者不重复。参考实现的两个谓词不同，且这是有意的：
+`negative_patch` 用 `hasDiagnosticCode`（仅 error，`internal/conformance/runner.go:1012-1019`），
+同码 warning 不得冒充负例点名的 error；`positive_patch` 用 `hasDiagnostic`（任意 severity，
+`internal/conformance/runner.go:1021-1032`），因为正例的期望结果本身可能就是 warning，限定
+error 会让断言不可满足（`internal/conformance/negativepatch.go:668-688`）。
+[`spec/07` §4.2](../../spec/07-conformance.md) 的断言键表已与参考实现对齐，本 RFC 与之同口径。
 
 **Why M7：** 146 处 `status: pass` 是自述。`spec/07` §4.1 已规定符合性依赖可执行
 测试，不依赖 implementer 自述。
@@ -370,7 +379,7 @@ skip 不改变退出码。现行 `--level all` 解析为 2，不读取声称值�
 | F6 | `buildinfo` 常量与 declaration 自比较 | `internal/buildinfo/info.go:8,26-36`；`internal/conformance/runner.go:1057-1071` | high |
 | F7 | once 写入、manifest、missing-once 报告 | `internal/render/v2/emit.go:38-46`；`internal/compile/manifest.go:18,243-264` | high |
 | F8 | once-ABI 提取、kind 闭集、golden 比较 | `internal/render/v2/onceabi.go:62`；`internal/render/v2/registry.go:47`；`internal/conformance/onceabi.go:30-85` | high |
-| F9 | 补丁断言字段与 error 计数口径 | `internal/conformance/negativepatch.go:38-131,689-703,736` | high |
+| F9 | 补丁断言字段与 severity 口径（负例 error / 正例任意 severity） | `internal/conformance/negativepatch.go:38-131,303-312,610-624,689-746`；`runner.go:1012-1032` | high |
 | F10 | scenario 闭集与派生期望 | `internal/conformance/scenario.go:26-33`；`internal/conformance/derived.go:14-33` | high |
 | F11 | RFC-0019 的 `accepted 未吸收` 状态 | `docs/rfcs/README.md` 规范落点台账 | high |
 | F12 | 外部语料 | — | 无。本文不作语料完备性声称 |

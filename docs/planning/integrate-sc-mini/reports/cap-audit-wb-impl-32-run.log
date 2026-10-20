@@ -1,0 +1,17 @@
+已完成 impl-32 文档勘误。
+
+**改动**
+- `docs/rfcs/RFC-0032-layered-conformance.md:315-316`：M6 拆为 M6a/M6b
+  - M6a：`negative_patch` 的 `expect_codes` / `absent_codes` / `exactly_codes` 只计 **error** 级；同码 warning 不满足包含、不触发排除/计数。
+  - M6b：`positive_patch` 的 `expect_codes` / `absent_codes` 计**任意 severity**。
+- 同文 `:321-327`：补一段分界说明——M5 只管包含/排除/计数语义，不管 severity；记录两个谓词不同的理由，并 cross-ref `spec/07` §4.2 已与实现同口径。
+- `:207` S8：删除「补丁断言只计 error（见 §8.3）」的错误传播与悬空锚点，改指 M6a/M6b。
+- `:382` F9：证据行补正例路径与 severity 口径。
+- `PROGRESS.md:43`：§0「下一步」指向 impl-33（M3/M9 runner）。
+- 新增 `reports/cap-audit-impl-32-closeout.md`。
+
+**依据核对**：`negativepatch.go:610-624,730-747` 走 `hasDiagnosticCode`（仅 error）；`:303-312` 走 `hasDiagnostic`（任意 severity）；正例结构不含 `exactly_codes`（`:255-256`）。
+
+**验证**：`只计 **error** 级` 与 `§8.3` 在 RFC 中已零命中；`spec/07:154` 原口径未动。
+
+未改 Go、未 regen golden、未 commit、未写 `.workbuddy/memory/**`。
