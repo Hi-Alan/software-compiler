@@ -1,0 +1,7 @@
+角色：WorkBuddy（DECISION · GAP-INFRA-10，推荐 B）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：DECISION GAP-INFRA-10；`cmd/scc` 子命令（rg `Use:` in cmd/scc）；README.md / AGENTS-01 MVP 指针。
+
+任务（impl-24）：在 `docs/mvp/compile-pipeline-intro.md` 或 `README.md` 增一节 **作者面 CLI 闭集（informative）**：列出 `scc` 本子命令名 + 一句用途；指针「normative 符合性见 spec/07」。不写 spec/07 新 MUST（选项 B）。DECISION 脚注 + closeout。禁止 commit、memory。

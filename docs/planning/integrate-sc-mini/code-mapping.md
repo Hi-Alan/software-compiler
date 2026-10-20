@@ -32,14 +32,14 @@
 
 | 处置 | 数量 |
 |---|---|
-| 映射 | 211 |
-| 暂不迁移 | 20 |
+| 映射 | 205 |
+| 暂不迁移 | 26 |
 | 由构造保证，删除 | 2 |
 | **合计** | **233** |
 
-其中 31 个落到父项目**已有**码（语义并入），180 个为**新分配**码（新分配之间零碰撞）。D-39 把 `BIR-033/034/035` 从「映射到未注册的 `KERN-023/024/025`」改为暂不迁移，故映射 214→211、暂不迁移 17→20、新分配 183→180。合计仍是 233。
+其中 31 个落到父项目**已有**码（语义并入），174 个为**新分配**码（新分配之间零碰撞）。D-39 把 `BIR-033/034/035` 从「映射到未注册的 `KERN-023/024/025`」改为暂不迁移，故映射 214→211、暂不迁移 17→20、新分配 183→180；impl-21（STALE-KERN-TYPES-3）再把 `BIR-022/023/024/025/031/032` 六行改为暂不迁移，故映射 211→205、暂不迁移 20→26、新分配 180→174。合计仍是 233。
 
-⚠️ **上表只数 sc-mini 的 233 个码。** 父项目侧**新增号**不在表内，也不改这四个数字（211+20+2=233 是恒等式，且「新分配 180」是「映射 211」的子集）：§3.1 的 `KERN-017`、§3.2 的 `I18N-008..012`、§3.3 的 `PRES-070..073` 均为单列登记。
+⚠️ **上表只数 sc-mini 的 233 个码。** 父项目侧**新增号**不在表内，也不改这四个数字（205+26+2=233 是恒等式，且「新分配 174」是「映射 205」的子集）：§3.1 的 `KERN-017`、§3.2 的 `I18N-008..012`、§3.3 的 `PRES-070..073` 均为单列登记。
 
 ## 3. V1 裁决新增的两个码
 
@@ -62,6 +62,8 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 判据（写在 `internal/lower/lower.go` 的 `DeclaredButUnexecuted`）：参数级强语义——作者声明了具体的运行时行为期望——区别于整 pattern pending（由 pending 列表登记）。触发面当前为 S3a-5 §4.3 点名的三族；其余参数级候选（notification 投递规则、sequence 掩码、snapshot 捕获、ledger 桶、webhook 投递）在探针锁定下按需扩展，不预留死号。
 
+**STALE-KERN-TYPES-3 号位台账（impl-21，2026-10-19）**：§4.2 的 `BIR-022`/`023`/`024`/`025`/`031`/`032` 曾分别映射到 `KERN-017`~`KERN-022`。其中 `KERN-017` **已注册**，但语义是「capability 参数指向 v2 不执行的运行期行为」，与 `reveal_field` 无关；`KERN-018`/`019`/`020`/`021`/`022` **从未注册，显式声明为未占用**，不得因本表曾出现而视为已分配。六行已全部改为「暂不迁移」（`BIR-022` 为切断 silent 双义），本批不新增任何注册项。逐行理由见 §4.2。
+
 **号位 drift 已归零（code-drift 批，2026-10-11）**：本表 §4.2 曾把 `BIR-013`/`BIR-021` 映射到 `KERN-015`/`KERN-016`，`§4.14` 曾把 `WRN-001`/`002`/`004`/`005`/`006`/`007` 映射到 `PAT-WARN-001`~`005` 与 `KERN-026`，而 `internal/diagnostic/codes.go` 从未注册其中任何一个号——「映射表有、码表无」的真 drift。**`PAT-WARN` 号族（001–005）经三手段复核确认只有这 5 个槽位，无第 6 条。** 逐条处置见 `reports/code-drift-resolution.md`，摘要：`BIR-021` 改指既有 `KERN-003`（语义已由 `internal/bir/validate.go` 表达，垃圾用例实测红在该码）；其余各条的前提在父项目被构造掉、被既有裁决消解、或作者面尚未落地，映射行改为「暂不迁移」并注明理由。**八个号位均未注册**，故两批均不新增任何注册项，§3.1 新增仍直接取 `KERN-017`。
 
 ## 3.2 S6b 阶段 A 新增的码（RFC-0007 §11.9）
@@ -83,7 +85,7 @@ S3a-5 §4 第 3 条（[报告](reports/S3a-5.md)）要求已声明但未执行�
 
 ## 3.3 S6a 批次 1 新增的码（D-44）
 
-本组是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*` 同类，故**不计入 §2 统计**。§2 的 211 / 20 / 2 与合计 233 四个数字**都只数「sc-mini 的 233 个码」**；把这四个号加进任何一行都会与合计 233 冲突（211+20+2 是恒等式，且「新分配 180」是 211 的子集）。因此 §2 不改，本组单列于此。
+本组是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*` 同类，故**不计入 §2 统计**。§2 的 205 / 26 / 2 与合计 233 四个数字**都只数「sc-mini 的 233 个码」**；把这四个号加进任何一行都会与合计 233 冲突（205+26+2 是恒等式，且「新分配 174」是 205 的子集）。因此 §2 不改，本组单列于此。
 
 D-44 允许且只允许四个新号，外加**注册映射表已有的 `PRES-023`**（见 §4.12 该行）。⛔ 不填 `PRES-014`/`PRES-021`/`PRES-067` 的空号；⛔ 不注册 `KERN-023/024/025`。
 
@@ -102,7 +104,7 @@ D-44 允许且只允许四个新号，外加**注册映射表已有的 `PRES-023
 
 ## 3.4 R72 新增的码（D-46）
 
-本号是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*`、§3.3 的 `PRES-070..073` 同类，故**不计入 §2 统计**。§2 的 211 / 20 / 2 与合计 233 四个数字**不变**。
+本号是**父项目侧新增号**，**无 sc-mini 来源**——与 §3.1 的 `KERN-017`、§3.2 的 `I18N-*`、§3.3 的 `PRES-070..073` 同类，故**不计入 §2 统计**。§2 的 205 / 26 / 2 与合计 233 四个数字**不变**。
 
 D-46 允许且只允许这一个新号。⛔ 不填 `I18N-001`/`007`（两者 reserved，语义不可表达）；⛔ 不复用 `I18N-010`——该号前置是「声明了 `localized_string` 而 target 无 `storage.i18n`」，本号前置是「声明了 `locales:` 而 target 无 `paths.i18n_catalog`」，混用会让只有 `locales:` 的应用继续静默成功。
 
@@ -144,17 +146,17 @@ RFC-0007 §11.9 的码表停在 `I18N-012`；本号**不在 RFC 正文内**（�
 | `BIR-019` | error | reference field declares no target | 映射 | `KERN-003` | reference 缺 target |
 | `BIR-020` | error | non-reference field declares a target | 映射 | `KERN-009` | 非 reference 却声明 target |
 | `BIR-021` | error | reference target is not a declared entity | 映射 | `KERN-003` | reference target 非已声明实体（code-drift 归零：原指向未注册的 `KERN-016`；父项目由 `internal/bir/validate.go` 的 `KERN-003` "reference target not found" 发出，语义已表达，故改指既有号而非新开号） |
-| `BIR-022` | error | reveal_field is not a sibling string field on the same entity | 映射 | `KERN-017` | reveal_field 非同实体兄弟 string 字段 |
-| `BIR-023` | error | max_length set on a non-text field | 映射 | `KERN-018` | max_length 落在非文本字段 |
-| `BIR-024` | error | default value does not belong to the field's enum values | 映射 | `KERN-019` | default 不属 enum 取值 |
-| `BIR-025` | error | field name shadows a system field (id/created_at/updated_at) | 映射 | `KERN-020` | 字段名遮蔽系统字段 |
+| `BIR-022` | error | reveal_field is not a sibling string field on the same entity | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向的 `KERN-017` **已注册**，但语义是「capability 参数指向 v2 不执行的运行期行为」（`internal/diagnostic/codes.go:265`），与 `reveal_field` 无关——照原样保留即 silent 双义。专属号位未分配，本单禁止注册新号；当前实现以 `KERN-009` 兜底（`internal/bir/validate.go:961-983`），故不映射到任何已注册号。待 GAP-KERN-TYPES-3/5 的号位裁决后按本表编号 |
+| `BIR-023` | error | max_length set on a non-text field | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向未注册的 `KERN-018`。父项目作者面无 `max_length` 键——`bir.Field`（`internal/bir/types.go:145-193`）与 Field schema（`schemas/business.ir.schema.yaml:259-300`）均不允许该属性，strict decoding 在到达「非文本字段」判断前即以 `PROC-004` 拒绝。不注册该号 |
+| `BIR-024` | error | default value does not belong to the field's enum values | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向未注册的 `KERN-019`。父项目 `bir.Field`（`internal/bir/types.go:145-193`）与 Field schema（`schemas/business.ir.schema.yaml:259-300`）均无字段级 `default` 键，`default` 不可声明 ⇒「不属 enum 取值」的条件不可表达。不注册该号 |
+| `BIR-025` | error | field name shadows a system field (id/created_at/updated_at) | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向未注册的 `KERN-020`。父项目 `internal/bir/` 无保留名校验（`rg -n 'created_at\|updated_at' internal/bir/` 零命中，`SystemFields` 亦零命中），而 `internal/lower/fields.go:27,47-48` 无条件注入 `id`/`created_at`/`updated_at`——作者可写同名字段，但无拒绝路径。语义由 GAP-KERN-TYPES-4 的保留名 RFC 承接（审计拟用 `KERN-015` 槽位），本单不注册号位 |
 | `BIR-026` | error | entity declares no patterns | 映射 | `KERN-007` | entity 未声明 pattern |
 | `BIR-027` | error | document declares no entities | 映射 | `KERN-007` | 文档未声明 entity |
 | `BIR-028` | error | field declares both write_only and sensitive (mutually exclusive) | 映射 | `KERN-013` | write_only 与 sensitive 互斥（V1 裁决新增） |
 | `BIR-029` | error | field declares readable_by, which is reserved for R3 and not implemented | 暂不迁移 | `—` | S1：readable_by 保留给 R3；父项目以运行时授权过滤替代，见 00-decisions §11 |
 | `BIR-030` | error | sensitive field is required, but the write path can never supply it | 映射 | `KERN-014` | sensitive 字段却 required（V1 裁决新增） |
-| `BIR-031` | error | a service export column names a write_only/sensitive field | 映射 | `KERN-021` | service 导出列引用 write_only/sensitive 字段 |
-| `BIR-032` | error | a service filter targets a sensitive field | 映射 | `KERN-022` | service 过滤命中 sensitive 字段 |
+| `BIR-031` | error | a service export column names a write_only/sensitive field | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向未注册的 `KERN-021`。父项目 declared service（`capir.ServiceCap`，`internal/capir/service.go:13-21`）只有 name/title/usable_in/inputs/outputs/errors，无导出列作者面；export 归 import-export pattern，隐藏字段已在 DP L1 读闭包被裁剪（`internal/lower/fields.go:41`、`internal/lower/export.go:61`），表现为「列被静默剔除」而非诊断。不注册该号 |
+| `BIR-032` | error | a service filter targets a sensitive field | 暂不迁移 | `—` | STALE-KERN-TYPES-3：原指向未注册的 `KERN-022`。`capir.ServiceCap` 无 filters 作者面；import-export 的 `ExportDeclaration.Filters` 指向隐藏字段时不在 `FilterKeys`（`internal/projection/requests.go:55-58` 的 `eligible()` 排除 `WriteOnly`/`Sensitive`），由既有 `WIRE-007` 判 error（`internal/lower/export.go:86-90`）。不注册该号 |
 | `BIR-033` | error | field name i18n is reserved for the entity JSON payload column | 暂不迁移 | `—` | D-39：条件依赖已否决的 `i18n: true` 作者面与名为 `i18n` 的 JSON 列，父项目不可表达。原指向未注册的 `KERN-023`。不注册该号 |
 | `BIR-034` | error | i18n: true is only allowed on string or text fields | 暂不迁移 | `—` | D-39：同上，原指向未注册的 `KERN-024`。不注册该号 |
 | `BIR-035` | error | default_i18n must not include the source locale | 暂不迁移 | `—` | D-39：同上，原指向未注册的 `KERN-025`。不注册该号 |

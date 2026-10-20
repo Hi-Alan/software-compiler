@@ -1,0 +1,7 @@
+角色：WorkBuddy（DECISION · STALE-INFRA-2，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：spec/07 §5.3；RFC-0032；cap-audit-batch4-8-closeout 授权错位清单。
+
+任务（impl-28）：按 4.8 closeout 逐处修正 spec/07 §5.3 三处授权表述，与 RFC-0032 / 现 runner 一致。DECISION 脚注 + closeout。禁止改 Go、commit、memory。

@@ -1,0 +1,7 @@
+角色：WorkBuddy（DECISION · STALE-INFRA-4，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：DECISION STALE-INFRA-4 推荐 B（标 informative）；spec/07 或 appendix-a provenance 相关段；cap-audit-batch4-8 若提及。
+
+任务（impl-23）：将 appendix-a / provenance 缩窄证据处加 **Informative** 注记或改措辞，避免读成 blocking 证据链；不扩新证据。DECISION 脚注 + closeout。禁止改 Go、commit、memory。

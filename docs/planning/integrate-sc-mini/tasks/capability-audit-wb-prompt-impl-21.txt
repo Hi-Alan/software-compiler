@@ -1,0 +1,19 @@
+角色：WorkBuddy 主会话（DECISION 收口 · STALE-KERN-TYPES-3，S 面）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（STALE-KERN-TYPES-3 推荐 A）
+- reports/sc-mini-capability-audit-2026-10-19/CAP-KERN-TYPES-review.md § STALE-KERN-TYPES-3
+- docs/planning/integrate-sc-mini/code-mapping.md §4.2（BIR-023/024/025/031/032 与 BIR-022）
+- internal/bir/types.go、schemas（确认 max_length/default/系统字段/reveal_field 作者面）
+- internal/diagnostic/codes.go（KERN-017/018/019/020/021/022 登记情况）
+- reports/code-drift-resolution.md（同型先例）
+
+任务（impl-21）：
+1. 将 §4.2 中**仍标「映射」到未注册 KERN 号或不可表达作者面**的行改为「暂不迁移」+ `—` + 精确理由（参照 BIR-013/033 写法）：至少 **BIR-023/024/025**；若 BIR-031/032 指向未注册 KERN-021/022 一并改；**BIR-022** 若 KERN-017 语义冲突（capability param vs reveal_field），改「暂不迁移」或改指已有码并在 closeout 说明（禁止 silent 双义）。
+2. 同步 `code-drift-resolution.md` 若有对应 # 条目。
+3. DECISION STALE-KERN-TYPES-3 行下脚注「映射已 hygiene（impl-21）」→ closeout。
+4. 写 `reports/cap-audit-impl-21-closeout.md`（rg 证据：KERN-018/019/020/021/022 在 codes.go 零登记或行已改暂不迁移）。
+
+禁止：注册新 KERN 号（除非 owner 级 flip——本单禁止）；改 Go；regen golden；commit；`.workbuddy/memory/**`。

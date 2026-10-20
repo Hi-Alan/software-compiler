@@ -57,6 +57,8 @@
 
 > **STALE-RPT-3 映射前言已 hygiene（impl-14，2026-10-19）**：`code-mapping.md` §4.9 删除 PAT-RPT-028 的过期 reserved 注记，改为 S4-B B3 已接线、码表 active、负例 `conformance/extensions/reporting.x6`；文首增「状态真值以 `internal/diagnostic/codes.go` 为准、纪律见 `spec/06` §5.3.2」指针。见 [`cap-audit-impl-14-closeout.md`](cap-audit-impl-14-closeout.md)。
 
+> **STALE-KERN-TYPES-3 映射已 hygiene（impl-21，2026-10-19）**：`code-mapping.md` §4.2 的 `BIR-022/023/024/025/031/032` 六行改为「暂不迁移」+ `—` 并注明理由；`KERN-018`~`KERN-022` 显式声明为未占用（零注册），`BIR-022` 切断与已注册但异义的 `KERN-017` 的映射。本批不注册新号、不改 Go。见 [`cap-audit-impl-21-closeout.md`](cap-audit-impl-21-closeout.md)。
+
 ---
 
 ## 3. 建议 owner 一次裁什么
@@ -66,7 +68,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）或 **STALE-KERN-TYPES-3**（mapping hygiene）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）。
 
 ---
 

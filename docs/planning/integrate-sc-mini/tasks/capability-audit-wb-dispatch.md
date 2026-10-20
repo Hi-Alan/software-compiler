@@ -41,6 +41,7 @@
 | 2026-10-19 | WB-impl-18（`capability-audit-wb-prompt-impl-18.txt`） | ✅ `cap-audit-impl-18-closeout.md`；日志 `cap-audit-wb-impl-18-run.log` |
 | 2026-10-19 | WB-impl-19（`capability-audit-wb-prompt-impl-19.txt`） | ✅ `cap-audit-impl-19-closeout.md`；日志 `cap-audit-wb-impl-19-run.log` |
 | 2026-10-19 | WB-impl-20（`capability-audit-wb-prompt-impl-20.txt`） | ✅ `cap-audit-impl-20-closeout.md`；日志 `cap-audit-wb-impl-20-run.log` |
+| 2026-10-19 | WB-impl-21（`capability-audit-wb-prompt-impl-21.txt`） | ✅ `cap-audit-impl-21-closeout.md`；日志 `cap-audit-wb-impl-21-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：

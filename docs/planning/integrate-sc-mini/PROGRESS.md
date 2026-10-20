@@ -40,7 +40,7 @@
 | **S6b** | 阶段 A 已接受（RFC-0007 §11）。**阶段 B 已交付、有阻塞**（`reports/S6b-B.md`）：相 0 版本位 **0.6**（0.5 已归 RFC-0023）· 相 1 静态轨（key #1–#7/#9、`<input>/i18n/<locale>.yaml`、`I18N-002..006`）· 相 2 两 target 产物（`src/i18n/*.json`+`index.ts`；`lang/<locale>/<group>.php`）· 相 4 `scc i18n scaffold` once 均完成；🔴 **相 3 仅编译器侧完成**：`storage.i18n` **无任何 target 声明**（lead 复核确认）⇒ 动态轨运行时侧无验证。#28 七项已由 D-45/D-46/R72 裁完并落地（⑥ = `I18N-013`）；其余按 D-45 不做 |
 | **S7b** | 编译器侧第一片 `c914bea`。PHP 第一片与 GROUP BY 形状在 `1b05ee4`。visits 内层孔仍只声明、不补 |
 | **待裁** | 见 **§3**。D-45 / D-46 / **D-47** 已裁完。#28-⑥ 已落地为 `I18N-013`。D-47 Q1 收口批 **WB 已完成**（`runId=3cf357dd-…`，API `active:false`） |
-| **下一步** | GAP-INFRA-7 status 滚动已收口（impl-17…20）；建议 **GAP-INFRA-2** 或 **STALE-KERN-TYPES-3**。见 [`cap-audit-impl-wave1-summary.md`](reports/cap-audit-impl-wave1-summary.md) |
+| **下一步** | GAP-INFRA-7 status 滚动已收口（impl-17…20）；STALE-KERN-TYPES-3 mapping hygiene 已收口（impl-21）。建议 **GAP-INFRA-2**。见 [`cap-audit-impl-21-closeout.md`](reports/cap-audit-impl-21-closeout.md) |
 
 **过期措辞，见到不要执行**（原文在归档附录）：
 

@@ -1,0 +1,7 @@
+角色：WorkBuddy（DECISION · STALE-INFRA-3，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：DECISION STALE-INFRA-3；spec/08-versioning-and-evolution.md:123；CAP-INFRA-DIAG-CONF STALE-INFRA-3。
+
+任务（impl-22）：选项 A — 删或改 `DEPR-001` 建议句：改为「弃用提示 MUST 使用已注册码族 / 条款号，不得引用未登记码位 `DEPR-*`」，或删 `DEPR-001` 字面量；全仓 rg `DEPR-001` 仅 planning 审计允许保留。DECISION 脚注 + `cap-audit-impl-22-closeout.md`。禁止注册 DEPR-001、改 Go、commit、memory。
