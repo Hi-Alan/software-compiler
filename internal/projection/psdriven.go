@@ -250,8 +250,8 @@ func DeriveV2FromPS(cap *capir.Document, ps *presentation.Spec) (*Projection, []
 		}
 		trimmed := trimmedSet(proj, ec, in)
 		ep := proj.ensureEntity(ec.Entity)
-		ep.AuthTrimmed = sortedSetKeys(trimmed)
 		ep.FieldAuthorizations = runtimeAuthorizations(proj.authorization, ec.Entity)
+		ep.AuthTrimmed = authTrimmedForEntity(trimmed, ep.FieldAuthorizations)
 
 		c := granted[ec.Entity]
 		if c != nil && len(c.list) > 0 {

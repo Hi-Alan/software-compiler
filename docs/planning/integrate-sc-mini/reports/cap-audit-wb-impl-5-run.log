@@ -1,0 +1,14 @@
+已完成 impl-5 最小切片，未 commit。
+
+**实现**
+- `internal/conformance/runner.go:37` — `Report` 新增 `NotRun []NotRunCheck`，与 `Checks`（pass）、`Skipped`（skip）分列；新增 `TierNotRun(tier)` 按前缀归层计数。
+- `internal/conformance/targetlayer.go:44` — 新增 `NotRunCheck`；`:67` 的 `targetEntry.notRunChecks()` 将 `scenarios: false` 映射为 `t2.behavior.<entry>`，`Required` 继承条目标记；`:155` 在编译前记录，避免被误读为“零 skipped”。
+- `internal/conformance/notrun_test.go` — 新建 3 组测试：四态计数互不重叠、真实 `conformance/targets.yaml` 中 `crm-gin` 为 required `not_run`、`required` 继承。
+- 仅更新 `targetlayer_test.go` 的调用签名。
+
+**验证**
+- 目标测试全部通过（含 `TestTierOfCheck` 等相邻用例）。
+- `go test ./internal/conformance/... -count=1` 仍有 2 个**既有、无关**失败：analytics median SQL golden 与工作树既有改动不一致；`spec/03-patterns.md` 指向不存在的 `patterns/registry/`。未 regen 任何 golden。
+- 沙箱网络不可达，测试使用本机 `GOMODCACHE=~/go/pkg/mod`、`GOPROXY=off`。
+
+**产出**：`docs/planning/integrate-sc-mini/reports/cap-audit-impl-5-closeout.md`（含 CLI 未展示 `not_run` 的残余说明）。

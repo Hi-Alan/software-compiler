@@ -170,7 +170,7 @@ targets:
 		t.Fatal(err)
 	}
 	err := runTargetsLayer(Options{SuiteDir: suite, TemplatesDir: "templates"},
-		func(string) {}, func(SkippedCheck) {})
+		func(string) {}, func(SkippedCheck) {}, func(NotRunCheck) {})
 	if err == nil {
 		t.Fatal("a foreign verify target must be rejected")
 	}

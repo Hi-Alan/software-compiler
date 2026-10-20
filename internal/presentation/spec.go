@@ -89,6 +89,9 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 	// entry per path: whoever wrote second would silently displace the first
 	// page, which is the failure mode this check exists to make a build error.
 	pathOwner := map[string]string{}
+	// pathlessOwner records the first path-less view for each (entity, kind).
+	// A second overlay for the same pair would be silently ignored by viewForPage.
+	pathlessOwner := map[string]string{}
 	validEmphasis := map[string]bool{"": true, "primary": true, "secondary": true, "muted": true, "status": true}
 	for i, view := range spec.Views {
 		loc := fmt.Sprintf("%s.views[%d]", path, i)
@@ -125,6 +128,15 @@ func validateStructure(spec *Spec, path string) []diagnostic.Diagnostic {
 				} else {
 					pathOwner[view.Path] = view.ID
 				}
+			}
+		} else if view.Entity != "" && (view.Kind == "list" || view.Kind == "form" || view.Kind == "api") {
+			key := view.Entity + "\x00" + view.Kind
+			if owner, taken := pathlessOwner[key]; taken {
+				add(fmt.Sprintf(
+					"duplicate path-less %s view for entity %q: views %q and %q both apply as overlay; declare at most one path-less view per (entity, kind), or give extra pages a distinct path",
+					view.Kind, view.Entity, owner, view.ID), loc)
+			} else {
+				pathlessOwner[key] = view.ID
 			}
 		}
 		if view.Kind == "list" || view.Kind == "api" {

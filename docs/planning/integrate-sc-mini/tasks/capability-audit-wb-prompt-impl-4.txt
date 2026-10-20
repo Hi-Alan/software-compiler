@@ -1,0 +1,14 @@
+角色：WorkBuddy 主会话。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：spec/06 §5.3.2 D4（PAT 双向闸门 SHOULD）；internal/diagnostic/analysis_codes_test.go（PRES 族先例）；internal/diagnostic/codes.go PAT 族；reports/cap-audit-batch3b-closeout.md 回归基线。
+
+任务（impl-4 / P2）：
+1. 推广双向测试：每个 `NamespacePattern` 且 `StatusActive` 的码，非测试 Go 源中须有可定位结构化抛出点（与 `TestActiveAnalysisCodesHaveARaisingSite` 同思路，可扩展现有测试文件）。
+2. 不把 message 文本通道算 structured raiser（与 CONF-INFRA-6 一致）。
+3. `go test ./internal/diagnostic/... -count=1`
+
+产出：reports/cap-audit-impl-4-closeout.md
+
+禁止：改 codes 状态（除非测试发现 PROC-003 类问题单独记入 closeout）；commit。

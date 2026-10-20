@@ -3,7 +3,7 @@ package presentation
 import (
 	"os"
 	"path/filepath"
-
+	"strings"
 	"testing"
 )
 
@@ -68,6 +68,20 @@ func TestLoadFromDirRejectsUnknownFieldAndInvalidShape(t *testing.T) {
 	_, found, diags, err := LoadFromDir(dir)
 	if err != nil || !found || len(diags) == 0 || diags[0].Severity != "error" {
 		t.Fatalf("expected strict parse error, found=%v err=%v diags=%v", found, err, diags)
+	}
+}
+
+func TestValidateStructureRejectsDuplicatePathlessOverlay(t *testing.T) {
+	spec := &Spec{Version: "0.1", App: "crm", Views: []View{
+		{ID: "customer.form.a", Entity: "Customer", Kind: "form", Mode: "edit", Fields: []string{"name"}},
+		{ID: "customer.form.b", Entity: "Customer", Kind: "form", Mode: "edit", Fields: []string{"phone"}},
+	}}
+	diags := validateStructure(spec, "presentation.yaml")
+	if len(diags) != 1 || diags[0].Code != "PRES-001" {
+		t.Fatalf("expected one PRES-001 for duplicate path-less form, got %v", diags)
+	}
+	if !strings.Contains(diags[0].Message, "duplicate path-less") {
+		t.Fatalf("message = %q, want duplicate path-less hint", diags[0].Message)
 	}
 }
 

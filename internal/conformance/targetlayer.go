@@ -41,6 +41,36 @@ type SkippedCheck struct {
 	Required bool   `json:"required"`
 }
 
+// NotRunCheck records one layer block that the manifest deliberately switched
+// off, so no check was requested for it (RFC-0032 §5.1/§5.4). It is neither a
+// pass nor a skip: a `scenarios: false` entry that is merely absent from the
+// pass/skip tally would report "zero skipped, zero failed" while its behavior
+// coverage is zero.
+//
+// Check carries both identity axes S6 requires: the ID prefix names the tier
+// (RFC-0032 §4.1 T1) and the suffix names the targets.yaml entry.
+type NotRunCheck struct {
+	Check  string `json:"check"`
+	Reason string `json:"reason"`
+	// Required marks the not_run as a declared coverage gap: the entry is
+	// mandatory, yet the manifest disabled the block.
+	Required bool `json:"required"`
+}
+
+// notRunChecks derives the blocks one entry switches off. Pure by design: it
+// takes no compile result and touches no toolchain, so the same rule that the
+// runner applies can be pinned against the checked-in targets.yaml in a test.
+func (e targetEntry) notRunChecks() []NotRunCheck {
+	if e.Scenarios {
+		return nil
+	}
+	return []NotRunCheck{{
+		Check:    "t2.behavior." + e.ID,
+		Reason:   "manifest declares scenarios: false; the T2 block was not requested",
+		Required: e.Required,
+	}}
+}
+
 // targetsManifest is conformance/targets.yaml: the registration list of the
 // per-target-layer checks. Samples are named relative to the repository root
 // (the directory `scc conformance` runs from), matching examples.sh.
@@ -87,8 +117,10 @@ var errVerifyToolMissing = errors.New("declared verify tool is not available")
 // runTargetsLayer executes the targets manifest's entries. It is called by
 // Run when the targets.x6 extension is requested. recordPass receives the
 // checks that actually executed and passed; recordSkip receives the ones that
-// could not, with the reason.
-func runTargetsLayer(opts Options, recordPass func(string), recordSkip func(SkippedCheck)) error {
+// could not, with the reason; recordNotRun receives the blocks the manifest
+// switched off, before execution starts, so the report can never mistake them
+// for a clean zero.
+func runTargetsLayer(opts Options, recordPass func(string), recordSkip func(SkippedCheck), recordNotRun func(NotRunCheck)) error {
 	manifestPath := filepath.Join(opts.SuiteDir, "targets.yaml")
 	body, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -119,6 +151,9 @@ func runTargetsLayer(opts Options, recordPass func(string), recordSkip func(Skip
 					fmt.Errorf("entry %q names verify target %q, which is neither its backend (%q) nor frontend (%q) — this compile did not produce that target's artifact",
 						entry.ID, name, entry.Backend, entry.Frontend))
 			}
+		}
+		for _, notRun := range entry.notRunChecks() {
+			recordNotRun(notRun)
 		}
 		if err := runTargetEntry(opts, entry, recordPass, recordSkip); err != nil {
 			return confError("targets."+entry.ID, err)

@@ -34,6 +34,11 @@ type Options struct {
 // declared but the environment could not actually execute — they are
 // reported, with their reason and required flag, because "skipped" must stay
 // visible for the S3d gate that requires it to be zero.
+//
+// NotRun checks are the fourth state (RFC-0032 §5): a manifest deliberately
+// switched the layer block off, so the check was never requested. They are
+// neither passes nor skips. Keeping them in their own list is what stops a
+// `scenarios: false` entry from reading as a clean zero.
 type Report struct {
 	SpecVersion string
 	Level       int
@@ -41,6 +46,8 @@ type Report struct {
 	Extensions  []string
 	// Skipped lists the target-layer checks that did not execute.
 	Skipped []SkippedCheck
+	// NotRun lists the layer blocks a manifest switched off before the run.
+	NotRun []NotRunCheck
 }
 
 // TierPassed counts the checks of one verification tier that actually
@@ -59,6 +66,21 @@ func (r *Report) TierPassed(tier int) int {
 func (r *Report) TierSkipped(tier int) int {
 	n := 0
 	for _, s := range r.Skipped {
+		if tierOfCheck(s.Check) == tier {
+			n++
+		}
+	}
+	return n
+}
+
+// TierNotRun counts the layer blocks of one verification tier that the
+// manifest switched off. NotRun is deliberately counted apart from
+// TierPassed and TierSkipped: a block that was never requested is neither a
+// pass nor a skip, and RFC-0032 §5 S7 forbids describing it as covered or as
+// a clean zero.
+func (r *Report) TierNotRun(tier int) int {
+	n := 0
+	for _, s := range r.NotRun {
 		if tierOfCheck(s.Check) == tier {
 			n++
 		}
@@ -241,7 +263,10 @@ func Run(opts Options) (*Report, error) {
 		recordSkip := func(s SkippedCheck) {
 			report.Skipped = append(report.Skipped, s)
 		}
-		if err := runTargetsLayer(opts, recordPass, recordSkip); err != nil {
+		recordNotRun := func(s NotRunCheck) {
+			report.NotRun = append(report.NotRun, s)
+		}
+		if err := runTargetsLayer(opts, recordPass, recordSkip, recordNotRun); err != nil {
 			return report, err
 		}
 	}

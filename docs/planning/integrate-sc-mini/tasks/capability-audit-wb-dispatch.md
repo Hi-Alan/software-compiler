@@ -27,6 +27,7 @@
 | 2026-10-19 | WB-4.6（`capability-audit-wb-prompt-4.6.txt`） | ✅ RFC-0026 draft + `cap-audit-batch4-6-closeout.md`；日志 `cap-audit-wb-4.6-run.log` |
 | 2026-10-19 | WB-4.7（`capability-audit-wb-prompt-4.7.txt`） | ✅ `spec/06` §5.3 扩写 + `cap-audit-batch4-7-closeout.md`；日志 `cap-audit-wb-4.7-run.log` |
 | 2026-10-19 | WB-4.8（`capability-audit-wb-prompt-4.8.txt`） | ✅ RFC-0032 draft + `spec/07` §4.4 + `cap-audit-batch4-8-closeout.md`；日志 `cap-audit-wb-4.8-run.log` |
+| 2026-10-19 | WB-impl-5（`capability-audit-wb-prompt-impl-5.txt`） | ✅ `cap-audit-impl-5-closeout.md`；日志 `cap-audit-wb-impl-5-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：
@@ -36,7 +37,9 @@ codebuddy -p -y --permission-mode bypassPermissions \
   "$(cat docs/planning/integrate-sc-mini/tasks/capability-audit-wb-prompt-4.3.txt)"
 ```
 
-后续单 prompt 文件：`capability-audit-wb-prompt-{3b,4.2b,4.3,4.4,4.5,4.6,4.7,4.8}.txt`（同目录）。**4.4–4.8 已全部派发完成（2026-10-19）。**
+后续 prompt：`capability-audit-wb-prompt-{3b,4.2b,4.3–4.8,impl-1..5}.txt`。**文本批 4.4–4.8 + impl-5 已完成**；impl-1..4 由 Cursor 补做（CLI 首次被拦截）。
+
+**实现批 closeout**：`cap-audit-impl-{1..5}-closeout.md`。
 
 ---
 

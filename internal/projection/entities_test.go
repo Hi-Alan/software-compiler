@@ -1,6 +1,7 @@
 package projection
 
 import (
+	"reflect"
 	"sort"
 	"testing"
 
@@ -556,6 +557,42 @@ func TestWriteRejectedFieldsNilProjection(t *testing.T) {
 // writable_by-only 必须既不被裁也不被拒绝写入。这条走AuthorizationFromCapIR
 // 而不是手搓Grants：D1 的过滤（仅 WritableBy 的 grant 不算受限）发生在那个
 // 桥接函数里，手搓的 Grants 跳过了它，测到的就不是编译器的真实路径。
+func TestDeriveV2AuthTrimmedUnionReachable(t *testing.T) {
+	cap := &capir.Document{
+		InputContract: &capir.InputContract{Entities: []capir.EntityInput{{
+			Entity:     "Customer",
+			FormFields: []string{"name", "ssn"},
+			Fields: []capir.InputField{
+				{Name: "name", Type: "string"},
+				{Name: "ssn", Type: "string"},
+				{Name: "secret", Type: "string", Sensitive: true},
+			},
+		}}},
+		Entities: []capir.EntityCapabilities{{
+			Entity: "Customer", EmitSchema: true,
+			FieldGrants: []capir.FieldGrant{{Field: "ssn", ReadableBy: []string{"finance"}}},
+			Permissions: &capir.PermissionPolicy{Roles: []capir.RoleGrant{{
+				Role: "finance", Actions: []capir.ActionGrant{{Action: "read"}},
+			}}},
+		}},
+	}
+	dp, diags := DeriveV2(cap)
+	if len(diags) != 0 {
+		t.Fatal(diags)
+	}
+	ep := dp.entity("Customer")
+	if ep == nil {
+		t.Fatal("missing Customer entity projection")
+	}
+	wantTrimmed := []string{"secret", "ssn"}
+	if !reflect.DeepEqual(ep.AuthTrimmed, wantTrimmed) {
+		t.Fatalf("AuthTrimmed = %v, want %v (reachable restricted must be listed)", ep.AuthTrimmed, wantTrimmed)
+	}
+	if len(ep.FieldAuthorizations) != 1 || ep.FieldAuthorizations[0].Field != "ssn" {
+		t.Fatalf("FieldAuthorizations = %+v, want one ssn entry", ep.FieldAuthorizations)
+	}
+}
+
 func TestWriteRejectedFieldsWritableOnlyIsWritable(t *testing.T) {
 	auth := AuthorizationFromCapIR([]capir.EntityCapabilities{{
 		Entity: "Customer",

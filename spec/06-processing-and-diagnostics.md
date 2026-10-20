@@ -188,13 +188,11 @@ Expand 没有 warning 通道（§5.3.4）。在通道与双向闸门落地前，
 |------|----------|-----------|
 | `PROC-001` | error | 输入 IR 版本不受支持 |
 | `PROC-002` | error | Pass 管线配置无效 |
-| `PROC-003` | warning | Normalize 补全了缺省值（informative） |
+| `PROC-003` | warning | Normalize 补全了缺省值（informative；**reserved**，Normalize 尚未申报） |
 | `PROC-004` | error | 输入序列化非法、包含未知字段或多个 YAML document |
 | `PROC-005` | error | 必需的输入文件缺失或不可读 |
 
-> **已知账实差（informative，本版）：** `PROC-003` 在机器码表中为 `active`，但全仓没有
-> 抛出点；按 D2 它应为 `reserved`。本版只登记该差，不重编号、不新开号。收敛方式：
-> 后续代码批让 Normalize 申报补全，或把本行降为 informative 注记。
+> **2026-10-19 实现波次 2：** `PROC-003` 已改 `reserved`（无 Normalize 申报路径）；若未来申报补全再 flip active。
 
 #### 5.3.6 非诊断码形
 

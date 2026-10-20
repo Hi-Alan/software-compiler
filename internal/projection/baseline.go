@@ -163,13 +163,10 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 		}
 		add("created_at", "updated_at")
 
-		authTrimmed := sortedSetKeys(trimmed)
-
 		ep.ListKeys = keys
 		// S1 invariant: GetKeys ≡ ListKeys until detail views exist (S3a
 		// constraint 4). One slice, two names — the equality is structural.
 		ep.GetKeys = append([]string(nil), keys...)
-		ep.AuthTrimmed = authTrimmed
 		// The restricted fields D2 keeps under runtime filtering are part of
 		// the L2 aggregate: they stay in the key sets and carry the role
 		// lists the runtime SRA filter needs (PRES-PROJ-008's compile-time
@@ -177,6 +174,7 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 		// the lowering's job, and the wire contract carries the same
 		// field-level record.
 		ep.FieldAuthorizations = runtimeAuthorizations(proj.authorization, ec.Entity)
+		ep.AuthTrimmed = authTrimmedForEntity(trimmed, ep.FieldAuthorizations)
 	}
 
 	diags := DeriveRequests(cap, proj)
@@ -243,6 +241,22 @@ func sortedSetKeys(set map[string]bool) []string {
 	}
 	sortStrings(out)
 	return out
+}
+
+// authTrimmedForEntity implements spec/09 §4.5: fields that never enter read
+// keys (crop + visibility tiers) union fields kept under runtime filtering.
+func authTrimmedForEntity(trimmed map[string]bool, runtime []FieldAuthorization) []string {
+	if len(trimmed) == 0 && len(runtime) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(trimmed)+len(runtime))
+	for name := range trimmed {
+		set[name] = true
+	}
+	for _, fa := range runtime {
+		set[fa.Field] = true
+	}
+	return sortedSetKeys(set)
 }
 
 func sortStrings(in []string) {

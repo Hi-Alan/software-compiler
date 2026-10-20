@@ -1,0 +1,14 @@
+角色：WorkBuddy 主会话。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：RFC-0032 §not_run；internal/conformance/runner.go、targetlayer.go；conformance/targets.yaml gin scenarios:false 条目；reports/cap-audit-batch4-8-closeout.md §5 残余。
+
+任务（impl-5 / P2，最小切片）：
+1. 在 runner 报告/计数中显式区分 `not_run`（manifest 关闭 scenarios 的 required 项）与 skip/pass；不要求一次改完 RFC 全部 MUST，但 MUST 有测试锁定新计数语义。
+2. 仅改 `internal/conformance/` + 必要测试；⛔ 不 regen 全量 extension golden。
+3. `go test ./internal/conformance/... -count=1`
+
+产出：reports/cap-audit-impl-5-closeout.md
+
+禁止：commit。

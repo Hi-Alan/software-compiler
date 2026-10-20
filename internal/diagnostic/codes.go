@@ -273,7 +273,7 @@ var codeTable = []CodeDef{
 	// Source: spec/06 §5.3 plus internal/bir/load.go, internal/compile.
 	{Code: "PROC-001", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input IR version is not supported", Status: StatusActive},
 	{Code: "PROC-002", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "pass pipeline configuration is invalid", Status: StatusActive},
-	{Code: "PROC-003", Severity: SeverityWarning, Namespace: NamespaceProcessing, Meaning: "Normalize filled in a default value (informative)", Status: StatusActive},
+	{Code: "PROC-003", Severity: SeverityWarning, Namespace: NamespaceProcessing, Meaning: "Normalize filled in a default value (informative)", Status: StatusReserved},
 	{Code: "PROC-004", Severity: SeverityError, Namespace: NamespaceProcessing, Meaning: "input serialization is invalid, has unknown fields, or has multiple YAML documents", Status: StatusActive},
 	// PROC-005: a required input file is missing or unreadable (S2a mapping of
 	// sc-mini's SCM-003). Kept distinct from PROC-004 because an unreadable
