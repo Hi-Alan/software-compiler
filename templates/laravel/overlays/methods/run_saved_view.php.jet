@@ -1,10 +1,24 @@
-    // TODO(saved-views): run the stored definition through the collection
-    // query once the `saved_views` table is declared (see
-    // list_saved_views.php.jet).
+    // Resolves a stored definition the subject may run: its own views or a
+    // public one. The response is the definition itself (filter + sort), which
+    // the client replays against the search endpoint. Executing the query here
+    // would duplicate C1/C2/C3 and give the two paths a chance to drift; the
+    // search endpoint remains the one owner of the collection query.
     public function runSavedView(Request $request, string $viewId)
     {
-        return response()->json([
-            'code' => 'not_implemented',
-            'message' => 'Saved views are not implemented for this target yet.',
-        ], 501);
+        if (! $this->subject->authenticated()) {
+            abort(401);
+        }
+
+        $row = DB::table('{{ .SavedViews.Table }}')
+            ->where('id', $viewId)
+            ->where(function ($query): void {
+                $query->where('subject', $this->subject->id())
+                    ->orWhere('visibility', 'public');
+            })
+            ->first();
+        if ($row === null) {
+            abort(404);
+        }
+
+        return response()->json($this->savedViewPayload($row));
     }

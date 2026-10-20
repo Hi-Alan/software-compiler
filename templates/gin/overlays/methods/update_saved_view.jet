@@ -1,6 +1,83 @@
 
-// updateSavedView{{ .Entity.Name }} would update one saved view definition.
-// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+// updateSavedView{{ .Entity.Name }} rewrites a view the subject owns. A public
+// view owned by another subject stays read-only: visibility controls who may
+// run a view, never who may rewrite it.
 func updateSavedView{{ .Entity.Name }}(c *gin.Context) {
-	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+	subject := scc.SubjectOf(c)
+	if !subject.Authenticated() {
+		scc.Fail(c, 401, "unauthenticated", "Unauthenticated.")
+		return
+	}
+	viewID, err := strconv.ParseInt(c.Param("viewId"), 10, 64)
+	if err != nil {
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	}
+	var owner string
+	err = appDB.QueryRow("SELECT subject FROM {{ .SavedViews.Table }} WHERE id = ?", viewID).Scan(&owner)
+	switch {
+	case err == nil:
+		if owner != subject.ID() {
+			scc.Fail(c, 404, "not_found", "No saved view for this id.")
+			return
+		}
+	case errors.Is(err, sql.ErrNoRows):
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	default:
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+
+	var payload savedViewRequest{{ .Entity.Name }}
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		scc.Fail(c, 422, "validation_failed", "The given data was invalid.")
+		return
+	}
+	if payload.Name == "" {
+		scc.ValidationFailed(c, map[string]string{"name": "The name field is required."})
+		return
+	}
+	visibility := payload.Visibility
+	if visibility == "" {
+		visibility = "private"
+	}
+	switch visibility {
+	case "private", "shared", "public":
+	default:
+		scc.ValidationFailed(c, map[string]string{"visibility": "The selected visibility is invalid."})
+		return
+	}
+	filter := payload.Filter
+	if filter == nil {
+		filter = map[string]any{}
+	}
+	filterJSON, err := json.Marshal(filter)
+	if err != nil {
+		scc.Fail(c, 500, "encode_failed", err.Error())
+		return
+	}
+	var sortValue any
+	if payload.Sort != nil {
+		encoded, err := json.Marshal(payload.Sort)
+		if err != nil {
+			scc.Fail(c, 500, "encode_failed", err.Error())
+			return
+		}
+		sortValue = string(encoded)
+	}
+	if _, err := appDB.Exec(
+		"UPDATE {{ .SavedViews.Table }} SET name = ?, filter_json = ?, sort_json = ?, visibility = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		payload.Name, string(filterJSON), sortValue, visibility, viewID,
+	); err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	c.JSON(200, gin.H{
+		"id":         viewID,
+		"name":       payload.Name,
+		"filter":     filter,
+		"sort":       payload.Sort,
+		"visibility": visibility,
+	})
 }

@@ -1,0 +1,33 @@
+{{- if .SavedViews -}}
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+// The saved-view companion table. It is derived from the host entity's search
+// surface, not declared by the input schema: a saved view is user data, not a
+// business column. One table per host collection keeps the scope explicit in
+// the table name instead of adding a host discriminator column.
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('{{ .SavedViews.Table }}', function (Blueprint $table) {
+            $table->id();
+            $table->string('subject');
+            $table->string('name');
+            $table->text('filter_json');
+            $table->text('sort_json')->nullable();
+            $table->string('visibility')->default('private');
+            $table->timestamps();
+            $table->index('subject');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('{{ .SavedViews.Table }}');
+    }
+};
+{{- end -}}

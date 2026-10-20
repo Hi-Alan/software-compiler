@@ -241,6 +241,10 @@ paths:
   service_contract: "gen_service_{{ .Class }}_contract.go"
   service_impl: "service_{{ .Class }}.go"
   migration: "migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}.sql"
+  # Saved-view companion table, when the search surface carries the saved-view
+  # verbs. No foreign key to the host table, so the file-name order is not
+  # load-bearing.
+  migration_saved_views: "migrations/{{ .Timestamp }}_{{ .Index }}_create_saved_views_for_{{ .Entity.Table }}.sql"
   model: "gen_model_{{ .Entity.Name }}.go"
   validation: "gen_validation_{{ .Entity.Name }}.go"
   handler: "gen_handler_{{ .Entity.Name }}.go"

@@ -1,9 +1,18 @@
-    // TODO(saved-views): remove the stored definition once the `saved_views`
-    // table is declared (see list_saved_views.php.jet).
+    // Deletes a view the subject owns. A public view owned by another subject
+    // is not deletable here, for the same reason it is not updatable.
     public function destroySavedView(Request $request, string $viewId)
     {
-        return response()->json([
-            'code' => 'not_implemented',
-            'message' => 'Saved views are not implemented for this target yet.',
-        ], 501);
+        if (! $this->subject->authenticated()) {
+            abort(401);
+        }
+
+        $deleted = DB::table('{{ .SavedViews.Table }}')
+            ->where('id', $viewId)
+            ->where('subject', $this->subject->id())
+            ->delete();
+        if ($deleted === 0) {
+            abort(404);
+        }
+
+        return response()->json(null, 204);
     }

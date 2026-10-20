@@ -113,6 +113,19 @@ type SearchRouteEntry struct {
 	Method string
 }
 
+// SavedViewsView is the companion-table fact set of a resource's saved-view
+// surface. A saved view is user data (name + filter + sort + visibility)
+// scoped to the authenticated subject; it is not a column of the host entity,
+// so the table is derived here rather than declared by the input schema.
+//
+// HostKey is the host table's surrogate key column. It orders the collection
+// the saved views belong to; it is not a foreign key, because a saved view
+// addresses the whole collection, not one row.
+type SavedViewsView struct {
+	Table   string
+	HostKey string
+}
+
 // EntityContext is the context for entity-scoped overlays: one entity with
 // its endpoint and lifecycle, plus every derived view the templates spell.
 type EntityContext struct {
@@ -128,6 +141,12 @@ type EntityContext struct {
 	// SearchRoutes is the entity's search endpoint route table (nil when the
 	// entity declares no search verb).
 	SearchRoutes []SearchRouteView
+	// SavedViews is the companion table the saved-view verbs persist to; nil
+	// when the entity declares no saved-view verb. The host entity schema does
+	// not declare this table (a saved view is user data, not a business
+	// column), so the renderer carries it as a derived fact instead of
+	// inventing a migration the input never asked for.
+	SavedViews *SavedViewsView
 	// Transition is the entity's state machine, nil when it has none.
 	Transition *tir.Transition
 
@@ -256,10 +275,21 @@ type ControllerView struct {
 	// HasAuthSubject = HasPermissions || HasPartition: the endpoints whose
 	// templates need the injected subject.
 	HasAuthSubject bool
+	// HasReadScope reports whether the read path narrows the query through
+	// the subject (a role policy or a partition). It is narrower than
+	// HasAuthSubject: a saved-view surface needs the subject for its
+	// companion table but applies no read scope to the host collection.
+	HasReadScope bool
 
 	// HasReporting marks a host of the reporting pattern: the controller
 	// renders the reporting method fragments and needs the DB facade.
 	HasReporting bool
+
+	// HasSavedViews marks a resource whose search endpoint carries the
+	// saved-view verbs. The controller then owns the companion-table methods
+	// and needs the Request/DB imports and the subject contract even when no
+	// authorization policy is declared.
+	HasSavedViews bool
 
 	// SearchColumns is the keyword-search whitelist resolved to physical
 	// columns: the endpoint's SearchFields when it declares any, else its
@@ -365,6 +395,12 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 	seenRoute := map[string]bool{}
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
+		// Saved views require the authenticated subject even when no
+		// authorization policy is declared: the companion table is scoped by
+		// subject, so the subject contract is part of the surface.
+		if hasSavedViewVerb(ep.Actions) {
+			ctx.HasAuthSubject = true
+		}
 		if hasSearchVerb(ep.Actions) {
 			sv, err := buildSearchRouteView(r, ep)
 			if err != nil {
@@ -433,6 +469,21 @@ func hasSearchVerb(actions []string) bool {
 		switch a {
 		case "search_list", "list_saved_views", "create_saved_view",
 			"update_saved_view", "delete_saved_view", "run_saved_view":
+			return true
+		}
+	}
+	return false
+}
+
+// hasSavedViewVerb reports whether an endpoint carries the five persisted
+// saved-view verbs (as opposed to only `search_list`). The companion table is
+// needed only when one of these is present; cursor pagination and
+// `saved_views.enabled: false` both expand `search_list` alone.
+func hasSavedViewVerb(actions []string) bool {
+	for _, a := range actions {
+		switch a {
+		case "list_saved_views", "create_saved_view", "update_saved_view",
+			"delete_saved_view", "run_saved_view":
 			return true
 		}
 	}
@@ -529,6 +580,17 @@ func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error)
 			I18N:       be.I18N,
 		}
 		ctx.ActionVerbs = endpointActions(be, ent.Name)
+		if hasSavedViewVerb(ctx.ActionVerbs) {
+			// The companion table is derived from the host table name: one
+			// table per host collection, not one shared table with a host
+			// discriminator column. The physical key column is the surrogate
+			// id the lowering injects into every entity (migration fragment
+			// `columns/id` renders nothing because it heads the column list).
+			ctx.SavedViews = &SavedViewsView{
+				Table:   ent.Table + "_saved_views",
+				HostKey: "id",
+			}
+		}
 		for j := range be.Endpoints {
 			sep := &be.Endpoints[j]
 			if sep.Resource != ent.Name || !hasSearchVerb(sep.Actions) {
@@ -678,7 +740,9 @@ func buildControllerView(ctx *EntityContext) error {
 		c.Partition = ep.Partition
 		c.HasPartition = true
 	}
-	c.HasAuthSubject = c.HasPermissions || c.HasPartition || deriveNeedsSubject(ep)
+	c.HasSavedViews = ctx.SavedViews != nil
+	c.HasReadScope = c.HasPermissions || c.HasPartition
+	c.HasAuthSubject = c.HasPermissions || c.HasPartition || deriveNeedsSubject(ep) || c.HasSavedViews
 	c.HasReporting = ctx.Reporting != nil
 	c.SearchColumns = searchColumns(ep, ctx.Entity)
 	c.QueryMaps = queryMaps(ctx.Entity)

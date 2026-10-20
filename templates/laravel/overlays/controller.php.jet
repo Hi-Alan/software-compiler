@@ -23,7 +23,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
-{{- if .Controller.HasList || .Export }}
+{{- if .Controller.HasList || .Export || .Controller.HasSavedViews }}
 use Illuminate\Http\Request;
 {{- end }}
 {{- if .Controller.HasList }}
@@ -32,7 +32,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 {{- if .Controller.HasDelete }}
 use Illuminate\Http\Response;
 {{- end }}
-{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 || .Controller.HasReporting }}
+{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 || .Controller.HasReporting || .Controller.HasSavedViews }}
 use Illuminate\Support\Facades\DB;
 {{- end }}
 

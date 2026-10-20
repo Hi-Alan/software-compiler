@@ -33,6 +33,9 @@ overlays:
 
   # --- entity scope ---
   - {name: migration,  template: migration.sql.jet,  scope: entity, slot: migration}
+  # Saved-view companion table. Optional: the template emits nothing for a
+  # resource without the saved-view verbs and the optional overlay is skipped.
+  - {name: migration_saved_views, template: migration_saved_views.sql.jet, scope: entity, slot: migration_saved_views, optional: true}
   - {name: model,      template: model.go.jet,       scope: entity, slot: model}
   - {name: validation, template: validation.go.jet,  scope: entity, slot: validation}
   - {name: handler,    template: handler.go.jet,     scope: entity, slot: handler}

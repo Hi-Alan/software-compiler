@@ -1,6 +1,31 @@
 
-// deleteSavedView{{ .Entity.Name }} would remove one saved view definition.
-// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+// deleteSavedView{{ .Entity.Name }} removes a view the subject owns. A public
+// view owned by another subject is not deletable here, for the same reason it
+// is not updatable.
 func deleteSavedView{{ .Entity.Name }}(c *gin.Context) {
-	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+	subject := scc.SubjectOf(c)
+	if !subject.Authenticated() {
+		scc.Fail(c, 401, "unauthenticated", "Unauthenticated.")
+		return
+	}
+	viewID, err := strconv.ParseInt(c.Param("viewId"), 10, 64)
+	if err != nil {
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	}
+	res, err := appDB.Exec("DELETE FROM {{ .SavedViews.Table }} WHERE id = ? AND subject = ?", viewID, subject.ID())
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	if affected == 0 {
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	}
+	c.Status(204)
 }

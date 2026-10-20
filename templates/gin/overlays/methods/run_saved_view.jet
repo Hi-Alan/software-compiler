@@ -1,7 +1,41 @@
 
-// runSavedView{{ .Entity.Name }} would run one stored view against the
-// collection query.
-// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+// runSavedView{{ .Entity.Name }} resolves a stored definition the subject may
+// run: its own views or a public one. The response is the definition itself
+// (filter + sort), which the client replays against the search endpoint.
+// Executing the query here would duplicate the search handler's whitelist
+// validation and give the two paths a chance to drift.
 func runSavedView{{ .Entity.Name }}(c *gin.Context) {
-	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+	subject := scc.SubjectOf(c)
+	if !subject.Authenticated() {
+		scc.Fail(c, 401, "unauthenticated", "Unauthenticated.")
+		return
+	}
+	viewID, err := strconv.ParseInt(c.Param("viewId"), 10, 64)
+	if err != nil {
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	}
+	var (
+		id         int64
+		name       string
+		filterJSON string
+		sortJSON   sql.NullString
+		visibility string
+		createdAt  string
+		updatedAt  string
+	)
+	err = appDB.QueryRow(
+		"SELECT id, name, filter_json, sort_json, visibility, created_at, updated_at FROM {{ .SavedViews.Table }} WHERE id = ? AND (subject = ? OR visibility = 'public')",
+		viewID, subject.ID(),
+	).Scan(&id, &name, &filterJSON, &sortJSON, &visibility, &createdAt, &updatedAt)
+	switch {
+	case err == nil:
+	case errors.Is(err, sql.ErrNoRows):
+		scc.Fail(c, 404, "not_found", "No saved view for this id.")
+		return
+	default:
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	c.JSON(200, savedViewResponse{{ .Entity.Name }}(id, name, filterJSON, sortJSON, visibility, createdAt, updatedAt))
 }

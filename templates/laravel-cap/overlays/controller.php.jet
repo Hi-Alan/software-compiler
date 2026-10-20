@@ -29,14 +29,16 @@ use Illuminate\Support\Facades\Lang;
 {{- if .Controller.Lifecycle || .Controller.HasUpdate || .Controller.HasDelete }}
 use Illuminate\Http\Exceptions\HttpResponseException;
 {{- end }}
-{{- if .Controller.HasList }}
+{{- if .Controller.HasList || .Controller.HasSavedViews }}
 use Illuminate\Http\Request;
+{{- end }}
+{{- if .Controller.HasList }}
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 {{- end }}
 {{- if .Controller.HasDelete }}
 use Illuminate\Http\Response;
 {{- end }}
-{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 || .Controller.HasReporting }}
+{{- if .Controller.Lifecycle || len(.Endpoint.Derives) > 0 || .Controller.HasReporting || .Controller.HasSavedViews }}
 use Illuminate\Support\Facades\DB;
 {{- end }}
 
@@ -75,6 +77,7 @@ class {{ .Controller.Name }} extends Controller
         return $query->where('{{ .Controller.Partition.PrimaryPartitionColumn }}', $tenantId);
     }
 {{- end }}
+{{- if .Controller.HasReadScope }}
 
     private function scopeRead($query)
     {
@@ -86,6 +89,7 @@ class {{ .Controller.Name }} extends Controller
         return $this->scopePartition($query);
 {{- end }}
     }
+{{- end }}
 {{- end }}
 
 {{- if .Controller.HasRules }}

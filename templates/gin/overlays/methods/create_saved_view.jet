@@ -1,6 +1,68 @@
 
-// createSavedView{{ .Entity.Name }} would persist one saved view definition.
-// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+// createSavedView{{ .Entity.Name }} persists one view definition for the
+// authenticated subject. The stored filter is the logical-field map and the
+// stored sort is `{field, direction}` — the portable shape both targets read.
 func createSavedView{{ .Entity.Name }}(c *gin.Context) {
-	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+	subject := scc.SubjectOf(c)
+	if !subject.Authenticated() {
+		scc.Fail(c, 401, "unauthenticated", "Unauthenticated.")
+		return
+	}
+	var payload savedViewRequest{{ .Entity.Name }}
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		scc.Fail(c, 422, "validation_failed", "The given data was invalid.")
+		return
+	}
+	if payload.Name == "" {
+		scc.ValidationFailed(c, map[string]string{"name": "The name field is required."})
+		return
+	}
+	visibility := payload.Visibility
+	if visibility == "" {
+		visibility = "private"
+	}
+	switch visibility {
+	case "private", "shared", "public":
+	default:
+		scc.ValidationFailed(c, map[string]string{"visibility": "The selected visibility is invalid."})
+		return
+	}
+	filter := payload.Filter
+	if filter == nil {
+		filter = map[string]any{}
+	}
+	filterJSON, err := json.Marshal(filter)
+	if err != nil {
+		scc.Fail(c, 500, "encode_failed", err.Error())
+		return
+	}
+	var sortValue any
+	if payload.Sort != nil {
+		encoded, err := json.Marshal(payload.Sort)
+		if err != nil {
+			scc.Fail(c, 500, "encode_failed", err.Error())
+			return
+		}
+		sortValue = string(encoded)
+	}
+	res, err := appDB.Exec(
+		"INSERT INTO {{ .SavedViews.Table }} (subject, name, filter_json, sort_json, visibility) VALUES (?, ?, ?, ?, ?)",
+		subject.ID(), payload.Name, string(filterJSON), sortValue, visibility,
+	)
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	c.JSON(201, gin.H{
+		"id":         id,
+		"name":       payload.Name,
+		"filter":     filter,
+		"sort":       payload.Sort,
+		"visibility": visibility,
+	})
 }

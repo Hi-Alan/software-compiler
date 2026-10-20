@@ -4,8 +4,9 @@
 # schema：string + crud + search（search 需要 BIR 0.2）
 # 本 case 只做 CapIR 展开断言。search 的 6 个 action 已由 impl-44 在三个后端
 #   registry 注册，Laravel/gin 后端可渲染本输入；前端侧由 impl-50 挂载（vue /
-#   vue-cap 的 api client 与 cap list 页），全链路 compile 可用。本 case 仍不产出
-#   backend/frontend golden（saved-view 四动词在表声明前返回 501）。
+#   vue-cap 的 api client 与 cap list 页），全链路 compile 可用。saved-view 由
+#   impl-53 落为伴生表 `{host}_saved_views` + 第二 migration，不再返回 501；本
+#   case 仍不产出 backend/frontend golden（它与 CapIR 断言是两条独立基线）。
 
 version: "0.2"
 app:

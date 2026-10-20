@@ -1,12 +1,85 @@
 
-// listSavedViews{{ .Entity.Name }} serves the collection's saved views.
-//
-// Saved views need a per-subject store the entity schema does not declare: a
-// `saved_views` migration owned by the saved-view batch, not by the crud
-// expansion. An empty list would claim the feature works, so the handler is
-// explicit about the gap (501) instead of faking success.
-// TODO(saved-views): back this with a declared table once the migration and
-// its subject scope are specified.
+// savedViewSort{{ .Entity.Name }} is the stored sort definition. It is a
+// logical field name plus a direction; the search handler resolves the name
+// against its whitelist, exactly as it resolves an incoming `sort` parameter.
+type savedViewSort{{ .Entity.Name }} struct {
+	Field     string `json:"field"`
+	Direction string `json:"direction"`
+}
+
+// savedViewRequest{{ .Entity.Name }} is the create/update body.
+type savedViewRequest{{ .Entity.Name }} struct {
+	Name       string                        `json:"name"`
+	Visibility string                        `json:"visibility"`
+	Filter     map[string]any                `json:"filter"`
+	Sort       *savedViewSort{{ .Entity.Name }} `json:"sort"`
+}
+
+// savedViewResponse{{ .Entity.Name }} renders one stored row. filter_json and
+// sort_json are decoded so the response carries the definition, not its
+// storage spelling.
+func savedViewResponse{{ .Entity.Name }}(id int64, name, filterJSON string, sortJSON sql.NullString, visibility, createdAt, updatedAt string) map[string]any {
+	filter := map[string]any{}
+	if err := json.Unmarshal([]byte(filterJSON), &filter); err != nil || filter == nil {
+		filter = map[string]any{}
+	}
+	var sort any
+	if sortJSON.Valid && sortJSON.String != "" {
+		var parsed any
+		if err := json.Unmarshal([]byte(sortJSON.String), &parsed); err == nil {
+			sort = parsed
+		}
+	}
+	return map[string]any{
+		"id":         id,
+		"name":       name,
+		"filter":     filter,
+		"sort":       sort,
+		"visibility": visibility,
+		"created_at": createdAt,
+		"updated_at": updatedAt,
+	}
+}
+
+// listSavedViews{{ .Entity.Name }} serves the collection's saved views to the
+// authenticated subject: its own rows plus the public ones. `shared` has no
+// collaborator model in the current contract, so it behaves as private until a
+// sharing surface is declared.
 func listSavedViews{{ .Entity.Name }}(c *gin.Context) {
-	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+	subject := scc.SubjectOf(c)
+	if !subject.Authenticated() {
+		scc.Fail(c, 401, "unauthenticated", "Unauthenticated.")
+		return
+	}
+	rows, err := appDB.Query(
+		"SELECT id, name, filter_json, sort_json, visibility, created_at, updated_at FROM {{ .SavedViews.Table }} WHERE subject = ? OR visibility = 'public' ORDER BY {{ .SavedViews.HostKey }} DESC",
+		subject.ID(),
+	)
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	defer rows.Close()
+	views := []map[string]any{}
+	for rows.Next() {
+		var (
+			id         int64
+			name       string
+			filterJSON string
+			sortJSON   sql.NullString
+			visibility string
+			createdAt  string
+			updatedAt  string
+		)
+		if err := rows.Scan(&id, &name, &filterJSON, &sortJSON, &visibility, &createdAt, &updatedAt); err != nil {
+			scc.Fail(c, 500, "query_failed", err.Error())
+			return
+		}
+		views = append(views, savedViewResponse{{ .Entity.Name }}(id, name, filterJSON, sortJSON, visibility, createdAt, updatedAt))
+	}
+	if err := rows.Err(); err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	c.JSON(200, gin.H{"data": views})
 }

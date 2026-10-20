@@ -177,6 +177,136 @@ func TestEndpointActionsUnionRendersOneController(t *testing.T) {
 	}
 }
 
+// TestSavedViewsFactsFollowTheVerbSet pins the companion-table fact: it exists
+// only when the search endpoint carries a persisted saved-view verb. A
+// `search_list`-only endpoint (cursor pagination, or saved_views disabled)
+// must not grow a table nobody asked for, and a saved-view surface must carry
+// the table name and host key the migration and handlers render.
+func TestSavedViewsFactsFollowTheVerbSet(t *testing.T) {
+	target, err := LoadTarget(filepath.Join(templatesRoot, "laravel"))
+	if err != nil {
+		t.Fatalf("load target: %v", err)
+	}
+	r, err := New(target)
+	if err != nil {
+		t.Fatalf("load renderer: %v", err)
+	}
+	backend := func(searchActions []string) *tir.Backend {
+		return &tir.Backend{
+			Entities: []tir.Entity{{
+				Name:   "Invoice",
+				Table:  "invoices",
+				Fields: []tir.Field{{Name: "number", Column: "number", Type: "string"}},
+			}},
+			Endpoints: []tir.Endpoint{
+				{
+					Resource:   "Invoice",
+					Path:       "invoices",
+					Parameter:  "invoice",
+					Actions:    []string{"list", "create", "get", "update", "delete"},
+					Pagination: &tir.Pagination{DefaultSize: 20, MaxSize: 100},
+				},
+				{Resource: "Invoice", Path: "invoices/search", Actions: searchActions},
+			},
+		}
+	}
+
+	ctxs, err := buildEntityContexts(r, backend([]string{"search_list"}))
+	if err != nil {
+		t.Fatalf("search_list-only: %v", err)
+	}
+	if ctxs[0].SavedViews != nil {
+		t.Fatalf("search_list alone must not derive a saved-view table: %+v", ctxs[0].SavedViews)
+	}
+	if ctxs[0].Controller.HasSavedViews {
+		t.Fatal("search_list alone must not mark the controller as a saved-view host")
+	}
+	if ctxs[0].Controller.HasAuthSubject {
+		t.Fatal("search_list alone does not need the subject contract")
+	}
+
+	ctxs, err = buildEntityContexts(r, backend(searchVerbs))
+	if err != nil {
+		t.Fatalf("saved-view verbs: %v", err)
+	}
+	sv := ctxs[0].SavedViews
+	if sv == nil {
+		t.Fatal("saved-view verbs must derive the companion table")
+	}
+	if sv.Table != "invoices_saved_views" || sv.HostKey != "id" {
+		t.Fatalf("SavedViews = %+v, want table invoices_saved_views host key id", sv)
+	}
+	if !ctxs[0].Controller.HasSavedViews {
+		t.Fatal("controller must know it hosts the saved-view methods")
+	}
+	if !ctxs[0].Controller.HasAuthSubject {
+		t.Fatal("the companion table is subject-scoped; the subject contract must be present")
+	}
+	if ctxs[0].Controller.HasReadScope {
+		t.Fatal("saved views must not turn on the host collection's read scope")
+	}
+}
+
+// TestSavedViewFragmentsPersistToTheCompanionTable is the honesty half: the
+// five verbs must render real persistence against the derived table, not the
+// 501 placeholder they carried before the table existed. The migration
+// template is checked in the same pass so a fragment and its table cannot
+// drift apart.
+func TestSavedViewFragmentsPersistToTheCompanionTable(t *testing.T) {
+	for _, name := range backendTargets {
+		t.Run(name, func(t *testing.T) {
+			target, err := LoadTarget(filepath.Join(templatesRoot, name))
+			if err != nil {
+				t.Fatalf("load target: %v", err)
+			}
+			r, err := New(target)
+			if err != nil {
+				t.Fatalf("load renderer: %v", err)
+			}
+			ctx := &EntityContext{
+				Entity:     tir.Entity{Name: "Invoice", Table: "invoices"},
+				SavedViews: &SavedViewsView{Table: "invoices_saved_views", HostKey: "id"},
+			}
+			for _, action := range searchVerbs[1:] {
+				rel, err := r.Registry.resolveFragment("actions", action, "overlays/registry.yaml")
+				if err != nil {
+					t.Fatalf("actions.%s: %v", action, err)
+				}
+				body, err := r.execFragment(rel, ctx)
+				if err != nil {
+					t.Fatalf("render actions.%s: %v", action, err)
+				}
+				if strings.Contains(body, "not_implemented") || strings.Contains(body, "501") {
+					t.Errorf("actions.%s still renders the 501 placeholder", action)
+				}
+				if !strings.Contains(body, "invoices_saved_views") {
+					t.Errorf("actions.%s does not name the companion table", action)
+				}
+			}
+			if !target.HasSlot("migration_saved_views") {
+				t.Fatal("target declares no migration_saved_views slot")
+			}
+			var template string
+			for _, ov := range r.Registry.Overlays {
+				if ov.Slot == "migration_saved_views" {
+					template = ov.Template
+					break
+				}
+			}
+			if template == "" {
+				t.Fatal("registry declares no migration_saved_views overlay")
+			}
+			body, err := r.execTemplate(template, ctx)
+			if err != nil {
+				t.Fatalf("render saved-view migration: %v", err)
+			}
+			if !strings.Contains(body, "invoices_saved_views") {
+				t.Fatalf("migration does not create the companion table:\n%s", body)
+			}
+		})
+	}
+}
+
 // TestSearchActionMethodMatchesFragmentName closes the loop between the
 // registry's route spelling and the fragment's declaration: the method name
 // the route table emits must be the method the fragment defines. Without it a

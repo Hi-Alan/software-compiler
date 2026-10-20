@@ -1,13 +1,42 @@
-    // Saved views need a per-subject store the entity schema does not declare:
-    // a `saved_views` migration owned by the saved-view batch, not by the crud
-    // expansion. Returning an empty list would claim the feature works, so the
-    // endpoint is explicit about the gap instead of faking success.
-    // TODO(saved-views): back these endpoints with a declared table once the
-    // migration and its subject scope are specified.
+    // Saved views live in the host's companion table. The table is not part of
+    // the entity schema: a saved view is user data (name + filter + sort +
+    // visibility), not a business column, so the renderer derives it beside
+    // the entity's own migration.
+    //
+    // Scope: the authenticated subject sees its own rows plus the public ones.
+    // `shared` has no collaborator model in the current contract, so it behaves
+    // as private until a sharing surface is declared.
     public function savedViews(Request $request)
     {
-        return response()->json([
-            'code' => 'not_implemented',
-            'message' => 'Saved views are not implemented for this target yet.',
-        ], 501);
+        if (! $this->subject->authenticated()) {
+            abort(401);
+        }
+
+        $rows = DB::table('{{ .SavedViews.Table }}')
+            ->where(function ($query): void {
+                $query->where('subject', $this->subject->id())
+                    ->orWhere('visibility', 'public');
+            })
+            ->orderByDesc('{{ .SavedViews.HostKey }}')
+            ->get();
+
+        $views = [];
+        foreach ($rows as $row) {
+            $views[] = $this->savedViewPayload($row);
+        }
+
+        return response()->json(['data' => $views]);
+    }
+
+    private function savedViewPayload(object $row): array
+    {
+        return [
+            'id' => (int) $row->id,
+            'name' => $row->name,
+            'filter' => json_decode((string) $row->filter_json, true) ?: [],
+            'sort' => json_decode((string) $row->sort_json, true) ?: null,
+            'visibility' => $row->visibility,
+            'created_at' => $row->created_at,
+            'updated_at' => $row->updated_at,
+        ];
     }

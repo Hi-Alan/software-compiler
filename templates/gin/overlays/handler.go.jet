@@ -16,7 +16,12 @@ import (
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if .Controller.HasGet || .Controller.HasUpdate || .Controller.HasDelete || .Endpoint.Transitions }}
+{{- if .Controller.HasSavedViews }}
+	"database/sql"
+	"encoding/json"
+	"errors"
+{{- end }}
+{{- if .Controller.HasGet || .Controller.HasUpdate || .Controller.HasDelete || .Endpoint.Transitions || .Controller.HasSavedViews }}
 	"strconv"
 {{- end }}
 	"{{ .App.Name }}/scc"

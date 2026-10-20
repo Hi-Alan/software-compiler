@@ -1,9 +1,58 @@
-    // TODO(saved-views): update the stored definition once the `saved_views`
-    // table is declared (see list_saved_views.php.jet).
+    // Updates a view the subject owns. A public view owned by another subject
+    // stays read-only: visibility controls who may run a view, never who may
+    // rewrite it.
     public function updateSavedView(Request $request, string $viewId)
     {
-        return response()->json([
-            'code' => 'not_implemented',
-            'message' => 'Saved views are not implemented for this target yet.',
-        ], 501);
+        if (! $this->subject->authenticated()) {
+            abort(401);
+        }
+
+        $row = DB::table('{{ .SavedViews.Table }}')
+            ->where('id', $viewId)
+            ->where('subject', $this->subject->id())
+            ->first();
+        if ($row === null) {
+            abort(404);
+        }
+
+        $data = [];
+        if ($request->has('name')) {
+            $name = trim((string) $request->input('name', ''));
+            if ($name === '') {
+                return response()->json([
+                    'code' => 'validation_failed',
+                    'message' => 'The given data was invalid.',
+                    'errors' => ['name' => 'The name field is required.'],
+                ], 422);
+            }
+            $data['name'] = $name;
+        }
+        if ($request->has('visibility')) {
+            $visibility = (string) $request->input('visibility', 'private');
+            if (! in_array($visibility, ['private', 'shared', 'public'], true)) {
+                return response()->json([
+                    'code' => 'validation_failed',
+                    'message' => 'The given data was invalid.',
+                    'errors' => ['visibility' => 'The selected visibility is invalid.'],
+                ], 422);
+            }
+            $data['visibility'] = $visibility;
+        }
+        if (array_key_exists('filter', $request->all())) {
+            $filter = $request->input('filter', []);
+            $data['filter_json'] = json_encode(is_array($filter) ? $filter : []);
+        }
+        if (array_key_exists('sort', $request->all())) {
+            $sort = $request->input('sort');
+            $data['sort_json'] = is_array($sort) ? json_encode($sort) : null;
+        }
+
+        if ($data !== []) {
+            $data['updated_at'] = now();
+            DB::table('{{ .SavedViews.Table }}')->where('id', $viewId)->update($data);
+        }
+
+        $row = DB::table('{{ .SavedViews.Table }}')->where('id', $viewId)->first();
+
+        return response()->json($this->savedViewPayload($row));
     }

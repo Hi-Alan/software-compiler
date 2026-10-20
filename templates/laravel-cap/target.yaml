@@ -213,6 +213,9 @@ paths:
   # laravel: the cap variant mounts at the same declared prefix.
   transport_mount: "app/Support/SccTransport.php"
   migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
+  # Saved-view companion table, identical to laravel. No foreign key to the
+  # host table, so the file-name order is not load-bearing.
+  migration_saved_views: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_saved_views_for_{{ .Entity.Table }}_table.php"
   model: "app/Models/{{ .Model.Name }}.php"
   form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"
   form_request_update: "app/Http/Requests/{{ .Entity.Name }}/Update{{ .Entity.Name }}Request.php"

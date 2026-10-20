@@ -1,9 +1,51 @@
-    // TODO(saved-views): persist the submitted view definition once the
-    // `saved_views` table is declared (see list_saved_views.php.jet).
+    // Persists one view definition for the authenticated subject. The stored
+    // shape is the portable one: `filter` is a logical-field map and `sort` is
+    // `{field, direction}`, so the same row means the same thing on every
+    // backend target.
     public function storeSavedView(Request $request)
     {
-        return response()->json([
-            'code' => 'not_implemented',
-            'message' => 'Saved views are not implemented for this target yet.',
-        ], 501);
+        if (! $this->subject->authenticated()) {
+            abort(401);
+        }
+
+        $name = trim((string) $request->input('name', ''));
+        if ($name === '') {
+            return response()->json([
+                'code' => 'validation_failed',
+                'message' => 'The given data was invalid.',
+                'errors' => ['name' => 'The name field is required.'],
+            ], 422);
+        }
+
+        $visibility = (string) $request->input('visibility', 'private');
+        if (! in_array($visibility, ['private', 'shared', 'public'], true)) {
+            return response()->json([
+                'code' => 'validation_failed',
+                'message' => 'The given data was invalid.',
+                'errors' => ['visibility' => 'The selected visibility is invalid.'],
+            ], 422);
+        }
+
+        $filter = $request->input('filter', []);
+        if (! is_array($filter)) {
+            $filter = [];
+        }
+        $sort = $request->input('sort');
+        if (! is_array($sort)) {
+            $sort = null;
+        }
+
+        $id = DB::table('{{ .SavedViews.Table }}')->insertGetId([
+            'subject' => $this->subject->id(),
+            'name' => $name,
+            'filter_json' => json_encode($filter),
+            'sort_json' => $sort === null ? null : json_encode($sort),
+            'visibility' => $visibility,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $row = DB::table('{{ .SavedViews.Table }}')->where('id', $id)->first();
+
+        return response()->json($this->savedViewPayload($row), 201);
     }

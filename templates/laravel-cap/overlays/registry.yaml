@@ -43,6 +43,9 @@ overlays:
 
   # --- entity scope ---
   - {name: migration,          template: migration.php.jet,           scope: entity, slot: migration}
+  # Saved-view companion table, identical to laravel: optional, emitted only
+  # for a resource whose search endpoint carries the saved-view verbs.
+  - {name: migration_saved_views, template: migration_saved_views.php.jet, scope: entity, slot: migration_saved_views, optional: true}
   - {name: model,              template: model.php.jet,               scope: entity, slot: model}
   - {name: form_request_store, template: form_request_store.php.jet,  scope: entity, slot: form_request_store}
   - {name: form_request_update, template: form_request_update.php.jet, scope: entity, slot: form_request_update}

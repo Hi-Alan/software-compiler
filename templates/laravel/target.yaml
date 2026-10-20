@@ -276,6 +276,11 @@ paths:
   # build; bootstrap/app.php reads it as the routing prefix.
   transport_mount: "app/Support/SccTransport.php"
   migration: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_{{ .Entity.Table }}_table.php"
+  # The saved-view companion table, when the search surface carries the
+  # saved-view verbs. It carries no foreign key to the host table (a saved
+  # view addresses the collection, not one row), so its file-name order
+  # against the host migration is not load-bearing.
+  migration_saved_views: "database/migrations/{{ .Timestamp }}_{{ .Index }}_create_saved_views_for_{{ .Entity.Table }}_table.php"
   model: "app/Models/{{ .Model.Name }}.php"
   form_request_store: "app/Http/Requests/{{ .Entity.Name }}/Store{{ .Entity.Name }}Request.php"
   form_request_update: "app/Http/Requests/{{ .Entity.Name }}/Update{{ .Entity.Name }}Request.php"

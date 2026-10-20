@@ -36,6 +36,12 @@ overlays:
 
   # --- entity scope ---
   - {name: migration,          template: migration.php.jet,           scope: entity, slot: migration}
+  # The saved-view companion table. Optional: it renders only for a resource
+  # whose search endpoint carries the saved-view verbs (the template emits an
+  # empty body otherwise, and an optional overlay is skipped then). It is a
+  # second migration rather than extra statements in the entity's own file so
+  # the host schema stays exactly what the input declared.
+  - {name: migration_saved_views, template: migration_saved_views.php.jet, scope: entity, slot: migration_saved_views, optional: true}
   - {name: model,              template: model.php.jet,               scope: entity, slot: model}
   - {name: form_request_store, template: form_request_store.php.jet,  scope: entity, slot: form_request_store}
   - {name: form_request_update, template: form_request_update.php.jet, scope: entity, slot: form_request_update}

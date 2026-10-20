@@ -4,7 +4,7 @@
     // sort, C4 page size, C5 eager-load) and only differs in its name and route.
     public function search(Request $request): AnonymousResourceCollection
     {
-        $query = {{ if .Controller.HasAuthSubject }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
+        $query = {{ if .Controller.HasReadScope }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
 {{- if .Controller.SearchColumns }}
 
         // C1 multi-field keyword search (whitelisted physical columns).
