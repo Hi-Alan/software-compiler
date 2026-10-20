@@ -178,3 +178,6 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-56（`capability-audit-wb-prompt-impl-56.txt`） | ✅ search `params.search` + filter 信封测试；`cap-audit-impl-56-closeout.md` |
 | 2026-10-20 | WB-impl-57（`capability-audit-wb-prompt-impl-57.txt`） | ✅ saved_views UNIQUE(subject,name) + 422；`cap-audit-impl-57-closeout.md` |
 | 2026-10-20 | WB-impl-58（`capability-audit-wb-prompt-impl-58.txt`） | ✅ run_saved_view 服务端执行：三 target 共享集合查询体、gin `filter[logical]` 信封；`cap-audit-impl-58-closeout.md`；日志 `cap-audit-wb-impl-58-run.log` |
+| 2026-10-20 | WB-impl-59 | ✅ gin `Named` json tags + loadSubjects；`cap-audit-impl-59-closeout.md` |
+| 2026-10-20 | WB-impl-60 | ✅ `schema_migrations` 幂等；`cap-audit-impl-60-closeout.md` |
+| 2026-10-20 | WB-impl-61 | ✅ `gin_runtime_contract_test.go` + extending-targets 一句；`cap-audit-impl-61-closeout.md` |

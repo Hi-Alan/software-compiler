@@ -66,6 +66,8 @@ numeric:          # 后端 narrowing cast 时 SHOULD 声明
 
 细节与必填子集见 [spec/10-target-vocabulary.md](../../spec/10-target-vocabulary.md)。Overlay 注册见同目录 `overlays/registry.yaml`。
 
+声明 T2 `runtime.prepare` 的 target 由该段写凭据表（gin 的 `subjects.json`）。表里的键名**就是 skeleton 解码结构体的契约**：每行 `{"id", "roles"}` 必须与 `skeleton/scc/subject.go` 的 `Named` json tag 逐字对齐，否则解码会静默成功而主体为空（impl-59）。任一 target 改配方或改结构体，都要同步改另一边；gin 由 [`gin_runtime_contract_test.go`](../../internal/render/v2/gin_runtime_contract_test.go) 守门（从 `target.yaml` 的 heredoc 抽样本 → 对比 skeleton 的 tag → 断言每个 token 解出非空 `id`/`roles`）。
+
 ---
 
 ## 在现有 Target 上扩展（不改 Go）
