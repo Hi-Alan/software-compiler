@@ -1,0 +1,9 @@
+# 能力审计 · 波次 6（INDEX P1 · 关系诊断）
+
+| impl | ID | 面 |
+|------|-----|-----|
+| 41 | **CONF-REL-01** — 注册并接线 `KERN-REL-002…009` | M |
+| 42 | **CONF-REL-02 残余** — schema/注释与 §2.5.1 `delete_behavior` 闭集 | S |
+| 43 | **STALE-CAP-TARGET-VOCAB-1** — `target.manifest.schema.yaml` + 对账汇总 refresh | M/S |
+
+依据：[`cap-audit-index-reconciliation-2026-10-19.md`](../reports/cap-audit-index-reconciliation-2026-10-19.md) §4 P1。

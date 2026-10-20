@@ -1,0 +1,24 @@
+角色：WorkBuddy（波次 6 · CONF-REL-01，M 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `docs/planning/integrate-sc-mini/code-mapping.md` §4.3（REL→KERN-REL 映射）
+- `spec/02-kernel.md` §2.5.1；`internal/bir/validate.go`（关系循环、`validateRelationStrength`）
+- `internal/diagnostic/codes.go`（仅已有 `KERN-REL-001`）
+- `internal/compile/masterdetail_test.go`（KERN-REL-001 先例）
+
+任务（impl-41）：
+1. **注册** `KERN-REL-002`…`KERN-REL-009`（`StatusActive`），Meaning 与 code-mapping §4.3 一致；更新 `spec/02` §5 诊断表对应行（若缺）。
+2. **接线**（在 `validate.go` 或专用 helper，勿重复逻辑）：
+   - **002**：同一实体 **重复 relation 名**（仅 relation–relation；relation 与 field 同名可继续用 `KERN-008` 或 `KERN-002`——closeout 说明选型）。
+   - **005**：`strength` 非空且 ∉ `{lookup, master_detail}`（relation 与 reference field 均查）。
+   - **006**：`on_delete` 非空且 ∉ `{restrict, set_null, cascade, reparent}`。
+   - **009**：reference field 上 `on_delete=set_null` 且 `required=true`（relation 边同理若可判定）。
+   - **007**：两个 relation/collection **锚定同一 reference 字段**（若 BIR 无 `via` 作者面，用「同一 field 作 detail 回指被两 collection 声明」等可判定规则；不可判定则 **Reserved + closeout**，禁止 silent 无码）。
+   - **003/004/008**：BIR schema **无** `relation.via` / `inverse` 时 → 注册为 **`StatusReserved`**，零抛出点，closeout 引用 schema 证据；**禁止**伪造抛出点。
+3. 增 `internal/bir/validate_test.go`（或扩展现有）负例：002/005/006/009 至少各 1；跑 `go test ./internal/bir/... ./internal/diagnostic/... -count=1`。
+4. 若 KERN 族新增 active 码，确认 `status_consumer_test` 仍 PASS（或补抛出点）。
+5. closeout；对账报告 §4 勾掉 CONF-REL-01；PROGRESS 指向 impl-42。
+
+禁止：开 **KERN-REL 以外**新号；regen golden；全量 x6；commit；memory。

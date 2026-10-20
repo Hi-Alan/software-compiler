@@ -1,0 +1,12 @@
+角色：WorkBuddy（波次 6 · CONF-REL-02 残余，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：对账表 CONF-REL-02；`spec/02-kernel.md` §2.5.1 `delete_behavior`；`internal/bir/types.go:153/307` 注释；`schemas/business.ir.schema.yaml` relation/reference 的 `on_delete` enum。
+
+任务（impl-42）：
+1. `types.go` 注释：`on_delete` 闭集与 spec 一致（含 `reparent` 仅自引用边，由 validate 执法）。
+2. schema：reference/relation 的 `on_delete` **enum** 与 §2.5.1 对齐；若 schema 对非自引用边允许 `reparent`，改为 document 说明「语法允许、语义由 KERN-REL-001 拒绝」或在 schema 层无法表达则保持 enum 全四值 + informative 注。
+3. closeout；PROGRESS → impl-43。
+
+禁止：改 validate 逻辑（impl-41 已做）；commit；memory。
