@@ -61,6 +61,23 @@ var i18nStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The WIRE namespace uses the same naming-only allowlist as PAT, plus
+// analysis_codes_test.go: that file declares WIRE-014 as the analysis track's
+// own reservation (const wire014) so the PRES mapping-table lockstep can see
+// it. That declaration names the code, it does not raise it.
+var wireStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+	"internal/diagnostic/analysis_codes_test.go",
+}
+
+// The PRES namespace uses the same naming-only allowlist as PAT. The family is
+// checked whole, including the PRES-PROJ-* subsegment.
+var presentationStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -262,4 +279,53 @@ func TestReservedI18NCodesHaveNoRaisingSite(t *testing.T) {
 		}
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, i18nStatusNamingOnly)
+}
+
+// TestActiveWireCodesHaveARaisingSite applies the same gate to the WIRE
+// namespace (spec/06 §5.3.2 D2/D4; cap-audit impl-36).
+func TestActiveWireCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceWire, diagnostic.StatusActive), wireStatusNamingOnly)
+}
+
+// TestReservedWireCodesHaveNoRaisingSite is the reserved half of the WIRE
+// gate. WIRE-014 is reserved today (the hidden-field consumption refusal has
+// no raiser), so D3 must actually run. An empty reserved set is a failure
+// rather than a skip: it would mean WIRE-014 was flipped without the raising
+// call site the code table requires.
+func TestReservedWireCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceWire, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Fatal("no Reserved WIRE codes: WIRE-014 must stay reserved until the hidden-field refusal has a raiser")
+	}
+	if !reserved["WIRE-014"] {
+		t.Errorf("WIRE-014 is no longer Reserved; record the flip in a closeout before shrinking this guard")
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, wireStatusNamingOnly)
+}
+
+// TestActivePresentationCodesHaveARaisingSite applies the same gate to the
+// whole PRES namespace, including the PRES-PROJ-* subsegment (spec/06 §5.3.2
+// D2/D4; cap-audit impl-36). The analysis-track PRES codes are additionally
+// pinned by analysis_codes_test.go; this gate is family-wide and does not
+// replace that mapping-table lockstep.
+func TestActivePresentationCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespacePresentation, diagnostic.StatusActive), presentationStatusNamingOnly)
+}
+
+// TestReservedPresentationCodesHaveNoRaisingSite is the reserved half of the
+// PRES gate. PRES-040 and PRES-PROJ-005/006/007 are reserved today, so D3
+// must actually run. An empty reserved set is a failure rather than a skip:
+// it would mean those codes were flipped without the raising call sites their
+// conditions require.
+func TestReservedPresentationCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespacePresentation, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Fatal("no Reserved PRES codes: PRES-040/PRES-PROJ-005/006/007 must stay reserved until their raisers exist")
+	}
+	for _, code := range []string{"PRES-040", "PRES-PROJ-005", "PRES-PROJ-006", "PRES-PROJ-007"} {
+		if !reserved[code] {
+			t.Errorf("%s is no longer Reserved; record the flip in a closeout before shrinking this guard", code)
+		}
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, presentationStatusNamingOnly)
 }

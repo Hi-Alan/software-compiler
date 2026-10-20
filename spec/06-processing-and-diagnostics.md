@@ -156,9 +156,9 @@ Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT
 守护：`CodeTable()` 的数据行与 `AllCodes()` 逐码对齐，覆盖 `I18N` 等全部命名空间并逐行
 标出 `status`。参考实现另有字面量登记闸门
 （`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）以及
-`PAT`、`KERN`、`PROC`、`EXPR`、`CAP`、`ACT`、`I18N` 与 `PRES` 分析码的双向状态闸门
-（§5.3.4.1）——即 PAT/KERN/PROC/EXPR/CAP/ACT/I18N 已双向。其余码族（`WIRE` 及
-`PRES` 非分析码）SHOULD 补同形状闸门；闸门缺位不放宽 D2/D3 的规范效力。
+`PAT`、`KERN`、`PROC`、`EXPR`、`CAP`、`ACT`、`I18N`、`WIRE` 与 `PRES`（全族，含
+`PRES-PROJ-*`）的双向状态闸门（§5.3.4.1）——即上述码族均已双向。`PRES` 分析码另有
+mapping-table lockstep（`analysis_codes_test.go`）。闸门缺位不放宽 D2/D3 的规范效力。
 
 #### 5.3.3 号位与拼写纪律
 
@@ -200,10 +200,11 @@ Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT
 参考实现中 [`compile.Check`](../internal/compile/compile.go) 将 error 经 `diagnostic.Error` 返回，
 并将 Expand 的 warning 并入 `CheckResult.Diagnostics` 后继续；该接线与 S7–S9 一致（informative）。
 
-**闸门示例（informative，SHOULD）：** PAT、KERN、PROC、EXPR、CAP、ACT、I18N 与 PRES 已有「`active` ⇒ 至少一个抛出点、`reserved`
-⇒ 零抛出点」的双向机器闸门：PAT、KERN、PROC、EXPR、CAP、ACT 与 I18N 见 [`internal/diagnostic/status_consumer_test.go`](../internal/diagnostic/status_consumer_test.go)，
-PRES 见 [`internal/diagnostic/analysis_codes_test.go`](../internal/diagnostic/analysis_codes_test.go)。其他码族
-SHOULD 按同一形状补闸门；闸门缺位不放宽 S7–S9（见 §5.3.2 D4）。
+**闸门示例（informative，SHOULD）：** PAT、KERN、PROC、EXPR、CAP、ACT、I18N、WIRE 与
+PRES（全族，含 `PRES-PROJ-*`）已有「`active` ⇒ 至少一个抛出点、`reserved`
+⇒ 零抛出点」的双向机器闸门，见 [`internal/diagnostic/status_consumer_test.go`](../internal/diagnostic/status_consumer_test.go)；
+PRES 分析码另有 mapping-table lockstep，见 [`internal/diagnostic/analysis_codes_test.go`](../internal/diagnostic/analysis_codes_test.go)。
+新增码族 SHOULD 按同一形状补闸门；闸门缺位不放宽 S7–S9（见 §5.3.2 D4）。
 
 #### 5.3.5 PROC 码表
 

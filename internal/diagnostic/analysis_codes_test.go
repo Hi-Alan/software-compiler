@@ -189,15 +189,20 @@ func TestReservedAnalysisCodesHaveNoRaisingSite(t *testing.T) {
 	found := scanCodeLiterals(t, repoRoot(t))
 	for code := range reserved {
 		if sites, ok := found[code]; ok {
-			// Two kinds of site are legitimate and must not count as a raiser:
+			// Three kinds of site are legitimate and must not count as a raiser:
 			// this file's own declaration of which codes it expects to be
-			// Reserved, and the registry entry that carries that status. A
-			// Reserved code is *named* in both places by construction — that is
-			// how the status is asserted at all. Anything else is a real raiser.
+			// Reserved, the registry entry that carries that status, and the
+			// family-wide gate in status_consumer_test.go, which names the
+			// same codes in its expected-Reserved list. A Reserved code is
+			// *named* in all three places by construction — that is how the
+			// status is asserted at all. Anything else is a real raiser.
 			for _, site := range sites {
 				// Sites are "path:line" (see scanCodeLiterals).
 				file, _, _ := strings.Cut(site, ":")
 				if file == "internal/diagnostic/analysis_codes_test.go" {
+					continue
+				}
+				if file == "internal/diagnostic/status_consumer_test.go" {
 					continue
 				}
 				if file == "internal/diagnostic/codes.go" {
