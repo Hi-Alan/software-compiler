@@ -39,6 +39,14 @@ var allowedRelationTypes = map[string]bool{
 	"collection": true,
 }
 
+// The edge-attribute closed sets (spec/02-kernel.md §2.5). `strength` and
+// `on_delete` ride on two carriers — Relation and reference Field (EdgeCarrier,
+// §2.5.1) — so membership is judged once, in validateEdgeVocabulary, for both.
+var (
+	allowedStrengths = map[string]bool{"lookup": true, "master_detail": true}
+	allowedOnDelete  = map[string]bool{"restrict": true, "set_null": true, "cascade": true, "reparent": true}
+)
+
 // reservedSystemFieldNames are the columns the lowering injects into every
 // entity (internal/lower/fields.go). An author field with one of these names
 // would collide with the injected column, so it is rejected as KERN-002
@@ -295,6 +303,15 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				add("PROC-001", diagnostic.SeverityError, fp,
 					"relation strength and on_delete require Business IR version 0.2")
 			}
+			validateEdgeVocabulary(fp, "field", f.Name, f.Strength, f.OnDelete, add)
+			// set_null nulls the FK column on parent delete, so the column must
+			// admit null: a required reference can never satisfy it (§2.5.1).
+			// The Relation carrier has no `required` bit of its own, so the
+			// check is decidable on reference Fields only.
+			if f.Type == "reference" && f.OnDelete == "set_null" && f.Required {
+				add("KERN-REL-009", diagnostic.SeverityError, fp+".on_delete",
+					fmt.Sprintf("field %q: on_delete=set_null requires an optional field, but the field is required", f.Name))
+			}
 			if f.Target != "" && !entityNamePattern.MatchString(f.Target) {
 				add("KERN-006", diagnostic.SeverityError, fp+".target",
 					fmt.Sprintf("reference target %q must be PascalCase", f.Target))
@@ -316,7 +333,13 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 					add("KERN-006", diagnostic.SeverityError, rp+".name",
 						fmt.Sprintf("relation name %q must be snake_case", r.Name))
 				}
-				if relationNames[r.Name] || fieldNames[r.Name] {
+				// relation-vs-relation is the duplicate-relation-name
+				// condition (KERN-REL-002); relation-vs-field stays KERN-008,
+				// whose meaning already covers a conflicting member.
+				if relationNames[r.Name] {
+					add("KERN-REL-002", diagnostic.SeverityError, rp+".name",
+						fmt.Sprintf("relation name %q is duplicated", r.Name))
+				} else if fieldNames[r.Name] {
 					add("KERN-008", diagnostic.SeverityError, rp+".name",
 						fmt.Sprintf("relation name %q conflicts with another entity member", r.Name))
 				}
@@ -344,6 +367,7 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 				add("PROC-001", diagnostic.SeverityError, rp,
 					"relation strength and on_delete require Business IR version 0.2")
 			}
+			validateEdgeVocabulary(rp, "relation", r.Name, r.Strength, r.OnDelete, add)
 		}
 
 		validateExpressions(doc.Version, e, path, fieldNames, add, cur)
@@ -803,6 +827,23 @@ func addExpressionError(
 		code = exprErr.Code
 	}
 	add(code, diagnostic.SeverityError, location, err.Error())
+}
+
+// validateEdgeVocabulary enforces the closed sets of the two edge attributes
+// (spec/02-kernel.md §2.5): strength ∈ {lookup, master_detail} and on_delete ∈
+// {restrict, set_null, cascade, reparent}. Both carriers go through this one
+// function so a Relation edge and a reference Field are judged identically
+// (EdgeCarrier, §2.5.1). An omitted attribute is legal — the default is
+// applied downstream — so only a declared value is judged.
+func validateEdgeVocabulary(loc, kind, name, strength, onDelete string, add func(string, diagnostic.Severity, string, string)) {
+	if strength != "" && !allowedStrengths[strength] {
+		add("KERN-REL-005", diagnostic.SeverityError, loc+".strength",
+			fmt.Sprintf("%s %q: strength %q is not one of lookup|master_detail", kind, name, strength))
+	}
+	if onDelete != "" && !allowedOnDelete[onDelete] {
+		add("KERN-REL-006", diagnostic.SeverityError, loc+".on_delete",
+			fmt.Sprintf("%s %q: on_delete %q is not one of restrict|set_null|cascade|reparent", kind, name, onDelete))
+	}
 }
 
 // validateRelationStrength enforces RFC-0005 relation ownership strength rules.

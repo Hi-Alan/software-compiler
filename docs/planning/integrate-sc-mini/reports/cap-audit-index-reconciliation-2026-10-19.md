@@ -26,7 +26,7 @@
 | CONF-KERN-TYPES-2 | **已闭合** | R1 裁 `decimal` MAY `computed`；`spec/level-2-profile.md:207-211` L2-FTS-005 已改写为「`decimal` MAY carry `computed`，CEL 按 integer 检查」，与 `validate.go:652-655` 一致（batch1 文档半边） |
 | CONF-KERN-TYPES-3 | **已闭合** | R2；`spec/level-2-profile.md:40` L2-SER-001 改为 `"0.1"`…`"0.6"`，与 `internal/bir/validate.go:51 supportedVersions` 同区间；`spec/08` §2.2 只留 grammar，不再立法第二份根版本（batch1） |
 | CONF-KERN-TYPES-6 | **已闭合**（impl-38） | `internal/expression/expression.go:93/144` 在成功 type-check 后遍历 checked AST：成员遍历、调用、宏/comprehension、列表/映射/结构字面量、非允许运算符一律 `EXPR-PROJ-001`；允许集仅 `! && \|\|`、比较、整数 `+ - * / %`。负例见 `internal/expression/expression_test.go:54/78`，合法 `qty > 0` 见 `:112`。见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) |
-| CONF-REL-01 | **部分闭合** | batch3 只补「非自引用 `reparent` → `KERN-REL-001`」一臂（`validate.go` `checkEdge`）；`code-mapping.md:169-178` 仍映射 `KERN-REL-002…009`，`internal/diagnostic/codes.go:67` 仍只注册 `KERN-REL-001`。重名、strength/on_delete 闭集、`set_null` 可空、同字段双锚仍无结构化判定 |
+| CONF-REL-01 | **已闭合**（impl-41） | `internal/diagnostic/codes.go` 注册 `KERN-REL-002…009`：002/005/006/009 active（有抛出点），003/004/007/008 reserved（零抛出点）。`internal/bir/validate.go` 接线：relation 重名 → `KERN-REL-002`、strength/on_delete 闭集 → `KERN-REL-005/006`（`validateEdgeVocabulary`，relation 与 reference field 共用）、`set_null` + `required` → `KERN-REL-009`。负例 `internal/bir/relation_diagnostics_test.go`。007 的可判定形态由既有 `KERN-010` 抛出并被 `level-1/negative/duplicate-edges` golden 钉住，故不重开抛出点。见 [`cap-audit-impl-41-closeout.md`](cap-audit-impl-41-closeout.md) |
 | CONF-REL-02 | **部分闭合** | batch2：`spec/02-kernel.md` §2.5.1 声明「本节即规范正文」，`RFC-0005` §6 改为 informative 指针；batch3 补 reparent 臂。残余：`internal/bir/types.go:153/307` 注释仍三值；`schemas/business.ir.schema.yaml:282/364` 仍对普通边开放 `reparent` |
 | CONF-REL-03 | **部分闭合** | batch2 R7：`spec/03-patterns.md:302` 动作闭集已含 `derive` + 6 个 search 动词，并把 Target 义务改为「按其声称支持的 Pattern 覆盖，缺覆盖 MUST 诊断」。残余：三份 `templates/*/overlays/registry.yaml:87-93` 仍只有 6 个 CRUD 动词，search 动词无片段 |
 | CONF-REL-04 | **已闭合**（impl-37） | `internal/pattern/validation.go` 已无伪 CEL 生成（仅注释保留旧形）；五类规则改为 `Kind=validation` + 空 `Expression` + 闭集 `Params`（`predicate`），`internal/lower/lower.go` 的 `validation:legacy-expressions` 只对残留旧串生效。见 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。残余（Laravel/Gin 尚未渲染结构化谓词）另属目标执行面，不在本条 |
@@ -36,7 +36,7 @@
 | CONF-INFRA-2 | **已闭合** | batch3b：18 码逐条对账，2 码补结构化抛出（`PAT-005`、`PAT-DG-001`），17 码改 `reserved`；`scc codes` 163 active / 30 reserved；`spec/06` §5.3.1 reserved 表同步 |
 | CONF-INFRA-4 | **已闭合** | R5；`spec/06-processing-and-diagnostics.md:258-274` §7.1 明写「Target IR MAY omit inline provenance；claiming conformance MUST NOT require per-node source refs」；`appendix-a` 已标 informative（impl-23） |
 
-**表 A 小计**：已闭合 10 · 部分闭合 3 · 仍 open 0。
+**表 A 小计**：已闭合 11 · 部分闭合 2 · 仍 open 0。
 
 ---
 
@@ -86,7 +86,7 @@
 |---|---|---|---|
 | P0 | ~~`CONF-REL-04` — `validation` Pattern 伪 CEL 改结构化谓词~~ **✅ impl-37** | 代码 | 产物已被下游消费却未过 CEL 检查；同一产物又登记 pending，是「假执行」最直接的样本 |
 | P0 | ~~`CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门~~ **✅ impl-38** | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
-| P1 | `CONF-REL-01`（含 `CONF-REL-02` 残余）— `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
+| P1 | ~~`CONF-REL-01`~~ **✅ impl-41**（`CONF-REL-02` 残余 → **impl-42**）— `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
 | P1 | `GAP-KERN-TYPES-4` — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
 | P2 | ~~`STALE-ACT-SVC-2` + `STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40** | 文本（S） | 各 1–5 行：`spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令；成本最低，先清干净 |
 
@@ -119,3 +119,17 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   `paths` / `language` / `transport` 闭集键。证据见
   [`cap-audit-impl-40-closeout.md`](cap-audit-impl-40-closeout.md)。
   本节取代 §4 表中该行的「仍 open」状态。
+
+## 8. 附录 · impl-41 回写（2026-10-20）
+
+- **CONF-REL-01 已闭合（impl-41）**：`internal/diagnostic/codes.go` 注册
+  `KERN-REL-002…009`（002/005/006/009 active；003/004/007/008 reserved）；
+  `internal/bir/validate.go` 新增 `validateEdgeVocabulary` 一处分派 relation 与
+  reference field 的 strength/on_delete 闭集判定，relation 重名改走
+  `KERN-REL-002`（relation–field 同名仍 `KERN-008`，golden 不动），
+  `set_null` + `required` 走 `KERN-REL-009`；`spec/02` §2.5.1 / §3.1 / §5 同步。
+  `KERN-REL-007` 取 reserved：其可判定形态（同 target 双 collection）已由
+  `KERN-010` 抛出，`level-1/negative/duplicate-edges` golden 逐字钉住该归属，
+  另开抛出点会双码且需 regen golden。证据见
+  [`cap-audit-impl-41-closeout.md`](cap-audit-impl-41-closeout.md)。
+  **`CONF-REL-02` 残余（`bir/types.go` 注释、schema enum 注）按波次表交 impl-42。**

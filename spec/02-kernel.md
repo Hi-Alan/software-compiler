@@ -222,6 +222,9 @@ delete_behavior ::= restrict | set_null | cascade | reparent
 | `strength` 省略时 MUST 视为 `lookup`；Level 1 可不出现 `strength` | MUST |
 | `lookup` 合法 `on_delete`：`restrict` \| `set_null`；`master_detail`：`cascade` \| `restrict`；自引用边（tree 父边）：`restrict` \| `cascade` \| `reparent` | MUST |
 | `lookup` + `on_delete: cascade`，或 `master_detail` + `on_delete: set_null`，或非自引用边 + `on_delete: reparent` → `KERN-REL-001` | MUST |
+| 声明的 `strength` MUST 限于 `lookup` \| `master_detail`；越出闭集 → `KERN-REL-005` | MUST |
+| 声明的 `on_delete` MUST 限于 `restrict` \| `set_null` \| `cascade` \| `reparent`；越出闭集 → `KERN-REL-006` | MUST |
+| `reference` 字段声明 `on_delete: set_null` 时 MUST 可空（`required` 不为真）；违反 → `KERN-REL-009`（`Relation` 边无 `required` 位，故该条只在 `Field` 边可判定） | MUST |
 | 显式 `master_detail` 而无配套强属主图像（可解析 `master-detail` Pattern 或等价完整约束）→ `PAT-003` | MUST |
 | Pattern `master-detail` Expand MUST 将 master `collection` 与 detail 回指 **两端** 标为 `master_detail`，并投影 `on_delete` | MUST |
 | 同边主张 `lookup` 与 `master_detail`，或两端强度不一致 → `PAT-CONFLICT-001` | MUST |
@@ -262,7 +265,7 @@ constraint_kind ::= required | unique | validation | invariant | ...
 |------|------|
 | `Entity.name` MUST 在 BIR 内全局唯一 | MUST |
 | `Field.name` MUST 在所属 Entity 内唯一 | MUST |
-| `Relation.name` MUST 在所属 Entity 内唯一 | MUST |
+| `Relation.name` MUST 在所属 Entity 内唯一；违反 MUST 报 `KERN-REL-002` | MUST |
 | 标识符格式 MUST 符合 [00-conventions.md §4](00-conventions.md) | MUST |
 | 标量 Field MAY 声明 `unique: true`；同一 Entity 内至多一个 Field 可声明 `unique: true`；违反 MUST 报 `KERN-009` | MUST |
 | `unique: true` MUST 产生物理唯一约束（lower 与 input contract 一致） | MUST |
@@ -325,6 +328,14 @@ Enrichment 标准表示（可序列化、可审计）由 [RFC-0010](../docs/rfcs
 | `KERN-010` | error | Level 1 同一实体对存在多条 reference |
 | `KERN-011` | error | reference/collection 未双向配对 |
 | `KERN-REL-001` | error | `on_delete` 不在当前 `strength` 合法空间（§2.5.1） |
+| `KERN-REL-002` | error | 同一 Entity 内重复 `Relation.name`（relation–relation；relation 与 field 同名仍是 `KERN-008`） |
+| `KERN-REL-003` | error | `relation.via` 未解析为 `<Entity>.<field>`（reserved：BIR 无 `via` 作者面） |
+| `KERN-REL-004` | error | `relation.via` 指向非 `reference` 字段（reserved：同上） |
+| `KERN-REL-005` | error | `strength` 不在闭集 `lookup`\|`master_detail`（relation 与 reference field 均判） |
+| `KERN-REL-006` | error | `on_delete` 不在闭集 `restrict`\|`set_null`\|`cascade`\|`reparent` |
+| `KERN-REL-007` | error | 两个 relation 锚定同一 reference 字段（reserved：可判定形态已由 `KERN-010` 抛出） |
+| `KERN-REL-008` | error | `relation.inverse` 名与另一 relation 冲突（reserved：BIR 无 `inverse` 作者面） |
+| `KERN-REL-009` | error | `on_delete: set_null` 要求 optional 字段，但该 reference 字段 `required` |
 
 ---
 

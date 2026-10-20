@@ -2,7 +2,7 @@
 
 | impl | ID | 面 |
 |------|-----|-----|
-| 41 | **CONF-REL-01** — 注册并接线 `KERN-REL-002…009` | M |
+| 41 | **CONF-REL-01** — 注册并接线 `KERN-REL-002…009` | M | ✅ impl-41（002/005/006/009 active；003/004/007/008 reserved，理由见 closeout） |
 | 42 | **CONF-REL-02 残余** — schema/注释与 §2.5.1 `delete_behavior` 闭集 | S |
 | 43 | **STALE-CAP-TARGET-VOCAB-1** — `target.manifest.schema.yaml` + 对账汇总 refresh | M/S |
 

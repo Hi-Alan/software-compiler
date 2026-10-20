@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // fieldVisibilityDoc builds a minimal valid BIR 0.2 document whose Customer
@@ -26,10 +28,10 @@ entities:
 ` + extraFieldYAML
 }
 
-// validateInlineDoc writes the document to a temp input dir and runs the
-// strict loader (KnownFields(true) + ValidateDiagnostics), returning the
-// diagnostic codes it produced.
-func validateInlineDoc(t *testing.T, body string) []string {
+// loadInlineDocDiagnostics writes the document to a temp input dir and runs
+// the strict loader (KnownFields(true) + ValidateDiagnostics), returning the
+// diagnostics it produced.
+func loadInlineDocDiagnostics(t *testing.T, body string) []diagnostic.Diagnostic {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "business.ir.yaml"), []byte(body), 0o644); err != nil {
@@ -41,6 +43,13 @@ func validateInlineDoc(t *testing.T, body string) []string {
 		// still identify what fired.
 		_ = err
 	}
+	return diags
+}
+
+// validateInlineDoc is the code-only view of loadInlineDocDiagnostics.
+func validateInlineDoc(t *testing.T, body string) []string {
+	t.Helper()
+	diags := loadInlineDocDiagnostics(t, body)
 	codes := make([]string, 0, len(diags))
 	for _, d := range diags {
 		codes = append(codes, d.Code)

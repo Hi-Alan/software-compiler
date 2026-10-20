@@ -1,0 +1,26 @@
+impl-41 已完成。
+
+**注册** `internal/diagnostic/codes.go`
+- `KERN-REL-002/005/006/009` = active（有抛出点）；`KERN-REL-003/004/007/008` = reserved（零抛出点）。
+
+**接线** `internal/bir/validate.go`
+- 新增闭集 `allowedStrengths` / `allowedOnDelete` 与单点函数 `validateEdgeVocabulary`（validate.go:832），relation 与 reference field 两个载体共用，不复制逻辑。
+- 002：relation–relation 重名 → `KERN-REL-002`；relation 与 field 同名**留在 `KERN-008`**（其 meaning 已含 conflicting member，且 `duplicate-members` golden 逐字钉住该归属，改码需 regen golden）。
+- 005/006：两载体均查，Location 分别落到 `.strength` / `.on_delete`。
+- 009：仅 reference field 可判定（`Relation` 无 `required` 位），规范正文已写明该限定。
+
+**三个判断（详见 closeout §3–§4）**
+- 009 的 relation 边不可判定，不是漏接线。
+- 003/004/008：schema 零 `via`/`inverse` 键（`grep` 0 命中 + `Relation` 结构体无该字段），条件不可构造 → Reserved，不伪造抛出点。
+- 007：可判定形态＝「同一 E 两条 collection 指向同一 D」，但**已由 `KERN-010` 抛出且被 `duplicate-edges` golden 钉住**；另开抛出点会双码且需 regen golden → Reserved + closeout 留证，无静默缺口。
+
+**测试**：新增 `internal/bir/relation_diagnostics_test.go`（002/005×2/006×2/009 + 两个负向对照）；`field_visibility_test.go` 只把 loader 拆出 `loadInlineDocDiagnostics` 以断言 Location。
+- `go test ./internal/bir/... ./internal/diagnostic/... -count=1` → 双 ok；`TestReservedKernelCodesHaveNoRaisingSite` 由 skip 转为**实跑**并通过。
+
+**文档**：`spec/02` §3.1 / §2.5.1 / §5 已同步；对账报告 §1（已闭合 11·部分 2）、§4 勾掉 CONF-REL-01、附录 8；`PROGRESS.md` 与波次表指向 **impl-42**。
+
+两点提请注意：
+1. `go test ./internal/conformance/...` 有 1 例失败（`analytics` median 少 `COALESCE`）。已在 HEAD `66abbd4` 的独立 worktree 实测同样失败，**属既有基线漂移**，与本批无关，未 regen。
+2. 新发现 `internal/lower/lower.go:329` 的 `onDeleteClosedSet` 缺 `reparent`：自引用边 `reparent` 能过 BIR 但会在 lower 以 `KERN-008` 文本失败。非本批引入，已记入 closeout §8 残余（与 CONF-REL-02 同源），未改 lower。
+
+未 commit、未写 memory。

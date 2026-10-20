@@ -64,7 +64,24 @@ var codeTable = []CodeDef{
 	{Code: "KERN-010", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "Level 1 cardinality: only one reference/collection per target", Status: StatusActive},
 	{Code: "KERN-011", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation pass rejected the relation set", Status: StatusActive},
 	{Code: "KERN-012", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "lowering input is missing or inconsistent (enrichment, capability IR, entity lookup)", Status: StatusActive},
+
+	// ---- Kernel: relation-declaration segment (KERN-REL-*) ----------------
+	// Source: internal/bir/validate.go (validateEdgeVocabulary, the relation
+	// loop) and docs/planning/integrate-sc-mini/code-mapping.md §4.3.
+	// KERN-REL-003/004/007/008 are Reserved: their conditions are written
+	// against `relation.via` / `relation.inverse`, author surfaces BIR 0.2
+	// does not have (schemas/business.ir.schema.yaml has no `via`/`inverse`
+	// key). KERN-REL-007's condition is decidable in the derived-anchor form
+	// but KERN-010 already raises on it and a golden pins that code.
 	{Code: "KERN-REL-001", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation strength and on_delete are incompatible", Status: StatusActive},
+	{Code: "KERN-REL-002", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation name is duplicated within an entity", Status: StatusActive},
+	{Code: "KERN-REL-003", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation via does not resolve to <Entity>.<field> (no via surface in BIR)", Status: StatusReserved},
+	{Code: "KERN-REL-004", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation via points at a field that is not of type reference (no via surface in BIR)", Status: StatusReserved},
+	{Code: "KERN-REL-005", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation strength is outside the closed set (lookup|master_detail)", Status: StatusActive},
+	{Code: "KERN-REL-006", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation on_delete is outside the closed set (restrict|set_null|cascade|reparent)", Status: StatusActive},
+	{Code: "KERN-REL-007", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "two relations anchor the same reference field (KERN-010 raises on the decidable form)", Status: StatusReserved},
+	{Code: "KERN-REL-008", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "relation inverse name collides with another relation (no inverse surface in BIR)", Status: StatusReserved},
+	{Code: "KERN-REL-009", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "on_delete set_null requires an optional (non-required) field", Status: StatusActive},
 
 	// ---- Expressions -----------------------------------------------------
 	// Source: internal/expression/expression.go, internal/bir/validate.go.

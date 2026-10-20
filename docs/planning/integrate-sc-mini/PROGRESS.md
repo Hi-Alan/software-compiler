@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> **最后更新：2026-10-19（波次 5：impl-37/38/39/40 全部收口；P2 文本残余清零。T2 不排期）**
+> **最后更新：2026-10-20（波次 6：impl-41 收口 — `KERN-REL-002…009` 注册与接线；下一步 impl-42）**
 > **2026-10-18 旁路交付（不动代码）**：`docs/rfcs/` 全部 26 份文件的「生产表达力审计」已完成并待第三方确认，入口见 [reports/rfc-audit-2026-10-18/HANDOFF.md](reports/rfc-audit-2026-10-18/HANDOFF.md)（索引 `INDEX.md` · 待拍板 29 项 `OWNER-DECISIONS.md` · 反矛盾终检 `CONCLUSION-CHECK.md`）。本轮未修改任何 RFC / spec / registry / pattern。
 > **2026-10-19 owner 建议（不动代码）**：29 项压成 7 问 + 附议包，见 [reports/DECISION-2026-10-19-rfc-audit-owner-recs.md](reports/DECISION-2026-10-19-rfc-audit-owner-recs.md)。与审计原文 6 处改判（D-02/D-04/D-07/D-15/D-18 收窄，D-19 降为批次）。
 > **2026-10-19 已裁 D-47**：7 问按推荐、附议包整包接受。原则＝执行滤镜（先一份真值、开口走已点名落点），不改 Q5「本代不开」。本轮不派实现。下一步若派：Q1 文本收口。台账 [DECISION-JOURNAL.md D-47](DECISION-JOURNAL.md)。
@@ -40,7 +40,7 @@
 | **S6b** | 阶段 A 已接受（RFC-0007 §11）。**阶段 B 已交付、有阻塞**（`reports/S6b-B.md`）：相 0 版本位 **0.6**（0.5 已归 RFC-0023）· 相 1 静态轨（key #1–#7/#9、`<input>/i18n/<locale>.yaml`、`I18N-002..006`）· 相 2 两 target 产物（`src/i18n/*.json`+`index.ts`；`lang/<locale>/<group>.php`）· 相 4 `scc i18n scaffold` once 均完成；🔴 **相 3 仅编译器侧完成**：`storage.i18n` **无任何 target 声明**（lead 复核确认）⇒ 动态轨运行时侧无验证。#28 七项已由 D-45/D-46/R72 裁完并落地（⑥ = `I18N-013`）；其余按 D-45 不做 |
 | **S7b** | 编译器侧第一片 `c914bea`。PHP 第一片与 GROUP BY 形状在 `1b05ee4`。visits 内层孔仍只声明、不补 |
 | **待裁** | 见 **§3**。D-45 / D-46 / **D-47** 已裁完。#28-⑥ 已落地为 `I18N-013`。D-47 Q1 收口批 **WB 已完成**（`runId=3cf357dd-…`，API `active:false`） |
-| **下一步** | **波次 6 进行中**（CONF-REL-01 → REL-02 残余 → STALE-TARGET-VOCAB schema）— [`tasks/capability-audit-wave6.md`](tasks/capability-audit-wave6.md) |
+| **下一步** | **波次 6 进行中**（~~CONF-REL-01~~ **✅ impl-41** → **impl-42** = CONF-REL-02 残余 → impl-43 = STALE-TARGET-VOCAB schema）— [`tasks/capability-audit-wave6.md`](tasks/capability-audit-wave6.md) |
 
 **过期措辞，见到不要执行**（原文在归档附录）：
 

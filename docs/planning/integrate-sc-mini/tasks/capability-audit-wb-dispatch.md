@@ -160,3 +160,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-19 | WB-impl-38 | ✅ CONF-KERN-TYPES-6 L2-EXPR-001 gate |
 | 2026-10-19 | WB-impl-39 | ✅ GAP-KERN-TYPES-4 system column shadow KERN-002 |
 | 2026-10-19 | WB-impl-40 | ✅ P2 STALE text (spec/05 §7 + extending-targets) |
+| 2026-10-20 | WB-impl-41（`capability-audit-wb-prompt-impl-41.txt`） | ✅ CONF-REL-01 KERN-REL-002…009；`cap-audit-impl-41-closeout.md`；日志 `cap-audit-wb-impl-41-run.log` |
