@@ -166,3 +166,6 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-44（`capability-audit-wb-prompt-impl-44.txt`） | ✅ CONF-REL-03 search registry + render 路由；`cap-audit-impl-44-closeout.md`；日志 `cap-audit-wb-impl-44-run.log` |
 | 2026-10-20 | WB-impl-45（`capability-audit-wb-prompt-impl-45.txt`） | ✅ CONF-REL-02 lower last mile（`onDeleteClosedSet` 四值 + 错误文本 + `relation_facts_test.go`）；`cap-audit-impl-45-closeout.md`；日志 `cap-audit-wb-impl-45-run.log` |
 | 2026-10-20 | WB-impl-46（`capability-audit-wb-prompt-impl-46.txt`） | ✅ GAP-KERN-TYPES-1（schema `unique` + 标量守卫、`L2-FTS-008`、led-erp-full 语料勘误、`TestSchemaDeclaresUniqueFieldFlag`）；`cap-audit-impl-46-closeout.md`；日志 `cap-audit-wb-impl-46-run.log` |
+| 2026-10-20 | WB-impl-47（`capability-audit-wb-prompt-impl-47.txt`） | ✅ STALE-CAP-ACT-SVC-2 spec/05 指针化；`cap-audit-impl-47-closeout.md`；日志 `cap-audit-wb-impl-47-run.log` |
+| 2026-10-20 | WB-impl-48（`capability-audit-wb-prompt-impl-48.txt`） | ✅ spec/11 + RFC-0025 吸收；`cap-audit-impl-48-closeout.md`；日志 `cap-audit-wb-impl-48-run.log` |
+| 2026-10-20 | WB-impl-49（`capability-audit-wb-prompt-impl-49.txt`） | ✅ spec/12 + RFC-0026 吸收；INDEX 31/31；`cap-audit-impl-49-closeout.md`；日志 `cap-audit-wb-impl-49-run.log` |

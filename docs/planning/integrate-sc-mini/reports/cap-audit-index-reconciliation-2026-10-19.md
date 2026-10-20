@@ -7,6 +7,7 @@
 > **回写（2026-10-20）**：`CONF-REL-03` 由 impl-44 闭合（三份后端 registry + 18 个片段 + search 路由渲染）。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。
 > **回写（2026-10-20）**：`STALE-CAP-ACT-SVC-2` 由 impl-47 闭合（`spec/05` §2.1/§2.3/§3.3 三处 `Unspecified` 改为带落点的非符合性声明；§5 码表未动）。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md)。
 > **回写（2026-10-20）**：`GAP-PRESENT-1…4` 由 impl-48 闭合（RFC-0025 §7.2–§7.4 吸收为 `spec/11-presentation-authoring.md`，RFC 对应节改 informative 指针）。见 [`cap-audit-impl-48-closeout.md`](cap-audit-impl-48-closeout.md)。
+> **回写（2026-10-20）**：`GAP-ANL-01` 由 impl-49 闭合（RFC-0026 §5–§8 吸收为 `spec/12-analytics-track.md`，RFC 对应节改 informative 指针；`GAP-ANL-02` 随 §8 一并闭合）。见 [`cap-audit-impl-49-closeout.md`](cap-audit-impl-49-closeout.md)。
 
 ## 0. 口径
 
@@ -56,7 +57,7 @@
 | GAP-REL-03 | **已闭合** | R4；`spec/05-actions-and-capabilities.md:22-26` §1.1 立「声明未执行」MUST 允许声明 + warning 可见 + **MUST NOT 静默丢弃**；`internal/lower/lower.go:509-522` 发 `KERN-017`（有结构化抛出点，`status_consumer_test` 覆盖） |
 | GAP-REL-04 | **已闭合** | batch4 §4.1：`docs/patterns/{attachment,crud-behaviors,reporting,search,validation,webhook}.md` 六页 + `spec/03-patterns.md:263-268` 六行 |
 | GAP-RPT-01 | **已闭合** | batch4 §4.2：`spec/03-patterns.md` §4.2 规范展开 + `spec/level-2-profile.md:93-131` `L2-RPT-001..005` + `reporting` 进 Level 2 optional surface |
-| GAP-ANL-01 | **部分闭合** | `RFC-0026-analytics-track.md` §5–§8 已有 `analysis.yaml` 契约、产物集、session 协议、PHP 运行时孔 normative 正文；但状态仍 `draft`，未落 `spec/` |
+| GAP-ANL-01 | **已闭合**（impl-49） | `spec/12-analytics-track.md`（Status: **Normative**）：§3 `analysis.yaml` 编译期契约（文档标识、query 形状、分析轨闭集、共享词表与方言、字段授权、失败方向）、§4 产物集与 G0–G10 闸门、§5 session 协议与 11 拒绝码、§6 PHP 运行时孔（target 义务）、§7 诊断归属。RFC-0026 §5–§8 已改 informative 指针；`spec/07 §4.4` 登记分析轨落点；`spec/06` §5.3.1 分析族指向 `spec/12 §7`。见 [`cap-audit-impl-49-closeout.md`](cap-audit-impl-49-closeout.md)。`GAP-ANL-02` 随本条闭合 |
 | GAP-PRESENT-1 | **已闭合**（impl-48） | `spec/11-presentation-authoring.md` §2（Status: **Normative**）：12 Kind 闭集与三类归属、`PRES-023` 优先于 advisory、规则绑定类八条、纯呈现类六条、advisory 四限制（`PRES-070`–`073`）、槽位宇宙。RFC-0025 §7.2 已改 informative 指针 |
 | GAP-PRESENT-2 | **已闭合**（impl-48） | `spec/11` §3：`layout` list-only、两形互斥、五 mode 槽位集、`$main` 恰一处、嵌套 ≤3、arrange 三值、legacy position、block kind、ID 派生。RFC-0025 §7.3 已改指针 |
 | GAP-PRESENT-3 | **已闭合**（impl-48） | `spec/11` §4.1：`path`+`api` 成对、form-only、路径唯一与 `mode` 一致、派生自 Pattern form 页、只覆盖四事实、独立 component + `AdditionalPage`。RFC-0025 §7.4.1 已改指针 |
@@ -66,22 +67,24 @@
 | STALE-CAP-ACT-SVC-2 | **已闭合**（D-47 Q1 + impl-40 + impl-47） | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 把 §7 五行 inventory 由 `Unspecified` 改为语义指针；impl-47 清剩余三处：§2.1 事件面四项改为「本 Level Profile 不要求符合性 + 落点」（appendix-b G2/G4、`spec/07` §9.2、RFC-0020 裁决 8 的 `mode: sync` 边界）、§2.3 Catalog 传输/存储改为「语义见 BM-SPEC §3.3、传输属 target/service 扩展而非 core MUST、Catalog/SDK 延至 RFC-0020 裁决 8 Phase 9」、§3.3 统计改为「BOSE §5 公式 + §6 20% 线、MAY 出 informative 计数、MUST NOT 作 L2 门禁」；§5 表与 `codes.go` 未动。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md) |
 | STALE-CAP-TARGET-VOCAB-1 | **已闭合**（impl-40 + impl-43） | `docs/mvp/extending-targets.md` 主体与检查清单已去 `globals`（impl-40，`:95` 现为 `spec/10` 闭集键）；`schemas/target.manifest.schema.yaml` 顶层 16 键闭集、`additionalProperties: false`、嵌套闭集，v1 `globals`/`steps` 不声明且由 `KnownFields(true)` 拒绝；`internal/render/v2/target_schema_test.go` 断言 schema ↔ `Target` struct ↔ 五份模板三者一致，并负例验证两键被拒。见 [`cap-audit-impl-43-closeout.md`](cap-audit-impl-43-closeout.md) |
 
-**表 B 小计**：已闭合 17（GAP 14 + STALE 3）· 部分闭合 1（`GAP-ANL-01`）· 仍 open 0。
+**表 B 小计**：已闭合 18（GAP 15 + STALE 3）· 部分闭合 0 · 仍 open 0。
 
 ---
 
 ## 3. 汇总
 
-> 最后回写：impl-48（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+> 最后回写：impl-49（2026-10-20）。§1/§2 各行已是当前状态；下表按其重算。
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 30 | 1 | 0 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **28** | **1** | **0** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 31 | 0 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **29** | **0** | **0** | **29** |
 
-- **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
-- **未完全闭合 = 1**（1 部分 + 0 open）：只剩 `GAP-ANL-01`（RFC-0026 升 `spec/12`，波次 7 的 impl-49）。四条 PRESENT 已由 impl-48 吸收进 `spec/11`，代码半边（impl-3 的重复 path-less 拒绝）与规范半边同源。
-- **不要误读为「文档阶段未完成」**：28 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43/47/48；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
+- **blocking 31/31 全闭合。** `GAP-ANL-01` 由 impl-49 吸收 RFC-0026 §5–§8 为 `spec/12`
+  后闭合；此前 30 条已由 batch1/2/4.x、D-47、impl-37/38/39/41/42/43/44/45/46/47/48 收口。
+- **严格 open = 0；部分闭合 = 0。** §3.1 + §4.1 已无「零交付」或「只补一半」条目。
+- **不要误读为「执行核验已完成」**：这些条目的剩余风险在「执行核验」（golden / 负例 /
+  运行时）与记录在案的投影面/语料残余，不在法律缺失。逐条残余见各条证据与 closeout。
 
 ---
 
@@ -241,3 +244,26 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
 - **未改**：Go、golden、schema、registry、templates；未 commit。
 - **残余（另派）**：`conformance/extensions/presentation.x6` 仍 `tests: []`（v1→v2
   迁移缺口，RFC-0025 §11 有 T1–T42 清单）；RFC-0025 §10.2 四项 STALE 未动。
+
+## 14. 附录 · impl-49 回写（2026-10-20）
+
+- **GAP-ANL-01 已闭合（impl-49）**：新建
+  [`spec/12-analytics-track.md`](../../../../spec/12-analytics-track.md)
+  （Status: **Normative**），吸收 RFC-0026 §5–§8：
+  §3 `analysis.yaml` 编译期契约（文档标识、query 形状、独有闭集、共享词表与方言、字段授权、
+  失败方向）、§4 七类产物与 G0–G10 闸门、§5 `scc-analytics-session` 协议（11 拒绝码、
+  与 build 逐字节同构）、§6 PHP 运行时孔契约（明标 **target 义务**，与
+  `packages/analytics-laravel` 对齐）、§7 诊断归属。**`GAP-ANL-02` 随 §6 一并闭合**
+  （其不在 blocking 表内，由 RFC-0026 header 的 `Closes` 登记）。
+- **RFC 改指针**：`RFC-0026` 的 Normative landing 指向 `spec/12`；§5–§8 正文替换为
+  informative 指针（保留条目清单）；§13/§14/§17-1/§18 同步现状。
+- **跨章指针**：`spec/06` §5.3.1 的 `PRES` 行把分析族 `PRES-033…069` 指向 `spec/12 §7`
+  （计数 45 / 1 未动）；`spec/07` §4.4 增「分析轨落点」段，明写不属于 T0/T1/T2、
+  定级仍为 L3 候选；`spec/README` §2.1 补 `spec/12` 行；`docs/rfcs/README.md` 0026
+  状态与台账改为「已收口」。
+- **计数**：表 B 小计 18 / 0 / 0；§3 汇总 31 / 31 已闭合（对账前 29 / 29）。
+  至此 **INDEX blocking 对账全闭合**，波次 7 完成。
+- **未改**：Go、golden、schema、registry、templates、`codes.go`；未 commit；未写 memory。
+- **残余（另派）**：分析轨无正式 T0/T1/T2 定级；`analytics.x6` 未覆盖 `PRES-040`、部分
+  duration 正例与 session 全部拒绝码；`visits` 内层孔与可解析 `via` 链仍为编译器侧缺口
+  （RFC-0026 §17-4/5）；`limit < 1` 无 active 门。

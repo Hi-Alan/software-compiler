@@ -1,0 +1,17 @@
+impl-49 完成。
+
+**交付**
+
+| 项 | 结果 |
+|---|---|
+| 新建 `spec/12-analytics-track.md` | **Normative**；§3 吸收 RFC-0026 §5（`analysis.yaml` 契约）、§4 吸收 §6（产物与 G0–G10 闸门）、§5 吸收 §7（session 协议）、§6 吸收 §8（PHP 运行时孔，明标 **target 义务**）；另加 §2 载体边界、§7 诊断、§8 符合性、§9 追溯 |
+| RFC-0026 | Normative landing 指向 `spec/12`；§5–§8 正文改为 informative 指针；§13/§14/§17-1/§18 同步 |
+| 索引与指针 | `spec/README` §2.1 增行；`spec/06` §5.3.1 分析族指向 `spec/12 §7`；`spec/07` §4.4 增分析轨落点段；`docs/rfcs/README.md` 0026 改「已收口」 |
+| closeout | `reports/cap-audit-impl-49-closeout.md` |
+| 对账 | `GAP-ANL-01/02` 已闭合；表 B 18/0/0；§3 汇总 **31/31** |
+| 波次/进度 | `capability-audit-wave7.md` 全 ✅；`PROGRESS.md` §0 波次 7 完成、INDEX blocking 对账全闭合 |
+
+**验证**
+- RFC §5–§8 仅余 4 处「不再构成第二份 MUST」声明，无条款式 MUST。
+- `git status` 显示 `internal/ cmd/ testdata/ schemas/ templates/ patterns/ packages/` 无改动。
+- 未 commit，未写 memory。

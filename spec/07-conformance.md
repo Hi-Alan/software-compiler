@@ -207,6 +207,11 @@ Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实
 Normative 文本不单独构成现行符合性要求；本节以下条款是
 现行边界。
 
+**分析轨（analysis track）的落点。** 分析轨不属于本节 T0/T1/T2 分层符合性：其规范正文为
+[spec/12-analytics-track.md](12-analytics-track.md)（Status: **Normative**），分析族
+`PRES-033…069` 的 Condition 归属 `spec/12 §7`。分析轨的定级仍为 Level 3 数据/分析族**候选**；
+本节不升级 Profile，也不把分析检查纳入 T0/T1/T2 的必需集合。
+
 #### 4.4.1 现行 Normative 边界
 
 | # | 义务 | 级别 |

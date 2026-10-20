@@ -9,6 +9,9 @@
 | 46 | ~~**GAP-KERN-TYPES-1** — schema `unique`、L2-FTS-008、语料勘误~~ **✅ impl-46** | M/S |
 | 47 | ~~**STALE-CAP-ACT-SVC-2** — `spec/05` 剩余 Unspecified → 语义指针~~ **✅ impl-47** | S |
 | 48 | ~~**GAP-PRESENT-1…4** — RFC-0025 §7.2–7.4 吸收为 `spec/11-presentation-authoring.md`~~ **✅ impl-48** | S |
-| 49 | **GAP-ANL-01** — RFC-0026 §5–8 吸收为 `spec/12-analytics-track.md` | S |
+| 49 | ~~**GAP-ANL-01** — RFC-0026 §5–8 吸收为 `spec/12-analytics-track.md`~~ **✅ impl-49** | S |
 
 依据：[`cap-audit-index-reconciliation-2026-10-19.md`](../reports/cap-audit-index-reconciliation-2026-10-19.md) §3（8 部分闭合；impl-44…48 后仅剩 `GAP-ANL-01`）。
+
+**状态（2026-10-20）：全部 ✅。** 六条均闭合；INDEX blocking 对账 31/31 全闭合，
+见 [`cap-audit-impl-49-closeout.md`](../reports/cap-audit-impl-49-closeout.md) 与对账表 §3。
