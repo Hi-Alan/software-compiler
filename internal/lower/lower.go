@@ -319,14 +319,20 @@ func contractByName(in *capir.InputContract) map[string]*capir.EntityInput {
 }
 
 // The relation-fact closed sets (RFC-0005 strength, the on_delete clause set).
-// The declaration surface (bir validate) checks strength/on_delete pair
-// legality but not closed-set membership — an unknown strength reaches the
-// contract verbatim — so the lowering enforces membership itself: the v2
-// artifacts must never carry a strength or delete clause outside these sets
-// (README §4 discipline 5, negative half; reported as a front-half gap).
+// The declaration surface judges a BIR document's edges (bir
+// validateEdgeVocabulary); the lowering's input is CapIR, which can also arrive
+// from a pattern expansion, so it re-checks membership itself: the v2 artifacts
+// must never carry a strength or delete clause outside these sets
+// (README §4 discipline 5, negative half).
+//
+// The on_delete set is the four values BIR admits (spec/02-kernel.md §2.5.1
+// KERN-REL-006: restrict|set_null|cascade|reparent). `reparent` is runtime-only
+// on a self-reference — no FK clause is expressible — but it is legal
+// declaration-surface vocabulary, so the back-half guard must not narrow it
+// (impl-45; the projection side is the target's).
 var (
 	strengthClosedSet = map[string]bool{"lookup": true, "master_detail": true}
-	onDeleteClosedSet = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true}
+	onDeleteClosedSet = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true, "reparent": true}
 )
 
 // validateRelationFacts rejects relation facts outside their closed sets
@@ -340,7 +346,7 @@ func validateRelationFacts(entity string, in *capir.EntityInput) error {
 				entity, r.Name, r.Strength)
 		}
 		if !onDeleteClosedSet[r.OnDelete] {
-			return fmt.Errorf("lower: entity %q relation %q declares on_delete %q outside the closed set (restrict|set_null|cascade) (KERN-008)",
+			return fmt.Errorf("lower: entity %q relation %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent) (KERN-008)",
 				entity, r.Name, r.OnDelete)
 		}
 	}
@@ -353,7 +359,7 @@ func validateRelationFacts(entity string, in *capir.EntityInput) error {
 				entity, f.Name, f.Reference.Strength)
 		}
 		if !onDeleteClosedSet[f.Reference.OnDelete] {
-			return fmt.Errorf("lower: entity %q field %q declares on_delete %q outside the closed set (restrict|set_null|cascade) (KERN-008)",
+			return fmt.Errorf("lower: entity %q field %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent) (KERN-008)",
 				entity, f.Name, f.Reference.OnDelete)
 		}
 	}

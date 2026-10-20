@@ -28,7 +28,7 @@
 | CONF-KERN-TYPES-3 | **已闭合** | R2；`spec/level-2-profile.md:40` L2-SER-001 改为 `"0.1"`…`"0.6"`，与 `internal/bir/validate.go:51 supportedVersions` 同区间；`spec/08` §2.2 只留 grammar，不再立法第二份根版本（batch1） |
 | CONF-KERN-TYPES-6 | **已闭合**（impl-38） | `internal/expression/expression.go:93/144` 在成功 type-check 后遍历 checked AST：成员遍历、调用、宏/comprehension、列表/映射/结构字面量、非允许运算符一律 `EXPR-PROJ-001`；允许集仅 `! && \|\|`、比较、整数 `+ - * / %`。负例见 `internal/expression/expression_test.go:54/78`，合法 `qty > 0` 见 `:112`。见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) |
 | CONF-REL-01 | **已闭合**（impl-41） | `internal/diagnostic/codes.go` 注册 `KERN-REL-002…009`：002/005/006/009 active（有抛出点），003/004/007/008 reserved（零抛出点）。`internal/bir/validate.go` 接线：relation 重名 → `KERN-REL-002`、strength/on_delete 闭集 → `KERN-REL-005/006`（`validateEdgeVocabulary`，relation 与 reference field 共用）、`set_null` + `required` → `KERN-REL-009`。负例 `internal/bir/relation_diagnostics_test.go`。007 的可判定形态由既有 `KERN-010` 抛出并被 `level-1/negative/duplicate-edges` golden 钉住，故不重开抛出点。见 [`cap-audit-impl-41-closeout.md`](cap-audit-impl-41-closeout.md) |
-| CONF-REL-02 | **已闭合**（impl-42） | batch2：`spec/02-kernel.md` §2.5.1 声明「本节即规范正文」，`RFC-0005` §6 改为 informative 指针；batch3 补 reparent 臂。impl-42 清残余：`internal/bir/types.go` 两处 `OnDelete` 注释改为四值闭集 + 按 `strength` 收窄的合法空间 + `reparent` 仅自引用边（`KERN-REL-001`）；`schemas/business.ir.schema.yaml` 两处 `on_delete` 描述显式写「enum 四值是语法级闭集，语义由 `KERN-REL-001` 拒」，并说明 JSON Schema 无法表达「target 等于声明实体」；`schema_consistency_test.go` 新增四条等值断言防止再漂移。见 [`cap-audit-impl-42-closeout.md`](cap-audit-impl-42-closeout.md)。残余（非本条）：`internal/lower/lower.go:329` 的 `onDeleteClosedSet` 仍三值 |
+| CONF-REL-02 | **已闭合**（impl-42） | batch2：`spec/02-kernel.md` §2.5.1 声明「本节即规范正文」，`RFC-0005` §6 改为 informative 指针；batch3 补 reparent 臂。impl-42 清残余：`internal/bir/types.go` 两处 `OnDelete` 注释改为四值闭集 + 按 `strength` 收窄的合法空间 + `reparent` 仅自引用边（`KERN-REL-001`）；`schemas/business.ir.schema.yaml` 两处 `on_delete` 描述显式写「enum 四值是语法级闭集，语义由 `KERN-REL-001` 拒」，并说明 JSON Schema 无法表达「target 等于声明实体」；`schema_consistency_test.go` 新增四条等值断言防止再漂移。见 [`cap-audit-impl-42-closeout.md`](cap-audit-impl-42-closeout.md)。**lower 侧残余已由 impl-45 清零**：`internal/lower/lower.go` 的 `onDeleteClosedSet` 加 `reparent`（四值与 `allowedOnDelete` 等值）、两处 `KERN-008` 错误文本同步四值、`internal/lower/relation_facts_test.go` 钉住两条载体（`relations[]` / `fields[]` reference）的合法 `reparent` 与非法第五值；见 [`cap-audit-impl-45-closeout.md`](cap-audit-impl-45-closeout.md)。残余（非本条，投影面）：v2 渲染的 `onDeleteValues` 仍三值（`reparent` 无 FK 子句可渲染，`checkOnDelete` 有意拒之） |
 | CONF-REL-03 | **已闭合**（impl-44） | batch2 R7 已把 `spec/03-patterns.md:302` 的动作闭集扩到 `derive` + 6 个 search 动词。残余已清：三份后端 registry 注册全部 12 个动词（`templates/laravel/overlays/registry.yaml:93-105`、`laravel-cap:110-122`、`gin:95-111`），Laravel/cap 的 `action_methods` 给出不与 apiResource 冲突的方法名，18 个 methods 片段（3 target × 6 动词）均可渲染；v2 现在把同 resource 多 endpoint 的动作聚合成一个 controller，并把 CapIR 的 `/<resource>/search` 直出为显式路由。`internal/render/v2/search_registry_test.go` 钉住闭集与路由来源。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。残余（另属前端面）：前端 action-kind 闭集仍拒这 6 个 kind，saved-view 五动词在表声明前返回 501 |
 | CONF-REL-04 | **已闭合**（impl-37） | `internal/pattern/validation.go` 已无伪 CEL 生成（仅注释保留旧形）；五类规则改为 `Kind=validation` + 空 `Expression` + 闭集 `Params`（`predicate`），`internal/lower/lower.go` 的 `validation:legacy-expressions` 只对残留旧串生效。见 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。残余（Laravel/Gin 尚未渲染结构化谓词）另属目标执行面，不在本条 |
 | CONF-RPT-01 | **已闭合**（D-47 Q6） | `spec/04-expressions.md:156` 已是 `error`；`spec/05:179` 新增 `CAP-PROJ-001`。见 `D47-q1-closeout.md` §1 WP4 |
@@ -149,10 +149,11 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   等值断言（`fields[]/relations[] × strength/on_delete` 的 schema enum ==
   `validate.go` 闭集），已实测能捕获漂移。证据见
   [`cap-audit-impl-42-closeout.md`](cap-audit-impl-42-closeout.md)。
-- **不在本条范围、仍遗留**：`internal/lower/lower.go:329` 的
+- ~~**不在本条范围、仍遗留**：`internal/lower/lower.go:329` 的
   `onDeleteClosedSet` 仍三值（无 `reparent`），自引用 `reparent` 过 BIR 后会在
   lower 以 `KERN-008` 文本失败。这是 lower 行为变更（须同时判「`reparent`
-  无 FK 子句、仅运行时投影」），需单独派批，不计入 `CONF-REL-02` 的闭合判据。
+  无 FK 子句、仅运行时投影」），需单独派批，不计入 `CONF-REL-02` 的闭合判据。~~
+  ⇒ **已由 impl-45 处理（2026-10-20）**，见 §11。
 
 ## 10. 附录 · impl-43 回写（2026-10-20）
 
@@ -175,3 +176,20 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   `skeleton`/`overlays`（`target.go:506-511`），schema 按规范列 `required`——
   这是 spec ↔ loader 的差，不是 schema ↔ 模板的差；③ 五份模板头注释仍写
   `internal/tir2`（STALE-CAP-TARGET-VOCAB-2，minor）。
+
+## 11. 附录 · impl-45 回写（2026-10-20）
+
+- **CONF-REL-02 的 lower last mile 已清零（impl-45）**：
+  `internal/lower/lower.go` 的 `onDeleteClosedSet` 由三值改为四值
+  （`"" / restrict / set_null / cascade / reparent`），与
+  `internal/bir/validate.go` 的 `allowedOnDelete` 等值；`validateRelationFacts`
+  两处 `KERN-008` 错误文本同步为 `restrict|set_null|cascade|reparent`。
+  自引用边声明 `reparent` 不再在 lower 被误杀。
+- **守门**：`internal/lower/relation_facts_test.go`——两条载体
+  （`relations[]`、`fields[]` reference）的合法 `reparent` 通过，非法第五值
+  `orphan` 在两条载体上仍被拒且错误文本含完整四值集。
+- **不在本条范围（投影面，登记不立案）**：`internal/render/v2/context_fragments.go`
+  的 `onDeleteValues` 仍三值；`checkOnDelete` 有意拒 `reparent`（无 FK 子句可渲染，
+  tree pattern 的 policy 走 `DeleteBehavior`）。把 `reparent` 投影成空子句等于
+  静默丢约束，需 owner 另裁。见
+  [`cap-audit-impl-45-closeout.md`](cap-audit-impl-45-closeout.md) §4。

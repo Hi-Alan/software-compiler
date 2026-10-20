@@ -1,0 +1,22 @@
+impl-45 已闭合。
+
+**代码**
+- `internal/lower/lower.go:327-337`：`onDeleteClosedSet` 增 `reparent`，与 BIR `allowedOnDelete` 四值等值；同步改写过期的「BIR 不判闭集」注释为「BIR 判文档面、lower 判 CapIR 侧」。
+- `internal/lower/lower.go:349,362`：两处 `KERN-008` 文本同步为 `restrict|set_null|cascade|reparent`。
+- 新增 `internal/lower/relation_facts_test.go`：`relations[]` 与 `fields[]` reference 两条载体的合法自引用 `reparent` 通过；第五值 `orphan` 仍拒且文本含完整四值集。
+
+**验证**（沙箱默认 `GOMODCACHE` 为空且无法联网，改用本机缓存离线跑）
+```
+GOMODCACHE=/Users/edo/go/pkg/mod GOFLAGS=-mod=mod GOPROXY=off \
+  go test ./internal/lower/... ./internal/bir/... -count=1
+ok  internal/lower  0.452s
+ok  internal/bir    0.267s
+```
+未 regen golden（闭集只放宽，既有正例产物不变），未 commit，未写 memory。
+
+**文档**
+- 新增 `reports/cap-audit-impl-45-closeout.md`。
+- 对账表 A `CONF-REL-02` 行删去「lower 三值」脚注，改记已闭合 + 投影面残余；§9 原「仍遗留」条划线指向 §11；新增 §11 impl-45 回写。
+- `tasks/capability-audit-wave7.md` impl-45 标 ✅；dispatch 日志补一行；`PROGRESS.md` 下一步 → **impl-46 unique schema**。
+
+**须知残余（已登记，未擅自放宽）**：`internal/render/v2` 的 `onDeleteValues` 仍是三值且 `checkOnDelete` 有意拒 `reparent`（无 FK 子句可渲染）。所以「门控后」的自引用 reference 字段显式写 `reparent` 现在能过 lower，但 v2 渲染仍会失败。把它投影成空子句等于静默丢约束——这条要 owner 裁，不在 impl-45 范围。
