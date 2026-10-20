@@ -1,0 +1,33 @@
+已完成 impl-26（GAP-INFRA-2，选项 A）。改动仅限文档，未改 Go、未 commit、未写 memory。
+
+## 改动文件与行号
+
+**`spec/level-1-profile.md` §7**
+- 旧 `172-191`：删除 16 行重复的 `Code/Severity/Condition` 表。
+- 新 `172-182`：
+  - `172-177`：改为 Level 1 码位清单（`PROC-001`、`PROC-004`、`KERN-001…011`、`PAT-001…003`），并规定按 `spec/06` §5.3.1「语义归属」指向的章节取 `severity`/`Condition`（`KERN`→02 §5，`PROC`→06 §5.3.5，`PAT`→03 §5），并引用 §5.3.3 N7。
+  - `179-182`：保留 Level 专有条目 `KERN-010`（同一实体对按 §4.3 配对计）与 `PAT-003`（`crud` fields 前置由 `KERN-007` 覆盖）。
+- `L1-DIAG-001`、severity 指针、`ir/diagnostics.json` 义务未动。
+
+**`docs/planning/integrate-sc-mini/reports/DECISION-2026-10-19-index-mechanism-gaps.md`**
+- `22`：GAP-INFRA-2 事实列改为「号位纪律已由 §5.3.3 N1–N7 立法；Profile 条件表已去重改指针（impl-26）」。
+- `41`：新增收口脚注（选项 A、三处漂移、边界）。
+- `79`：GAP-INFRA-2 移入「已收口」；下一批建议 **GAP-INFRA-5**。
+
+**`docs/planning/integrate-sc-mini/PROGRESS.md:43`**：同步下一步。
+
+**新增** `reports/cap-audit-impl-26-closeout.md`：逐行 diff、交付表、残余与验收命令。
+
+## 冲突处置
+
+| 旧表漂移 | 处置 |
+|---|---|
+| Profile 未列 `PROC-002/003` | 表整体删除，不再维护第二份全集 |
+| `PROC-004` 缺「多个 YAML document」 | 归属 §5.3.5 为准 |
+| `KERN-005` 多「或重复」 | 表内删除；§4.4 的「或重复」保留为残余（删它会削弱现行 MUST，需另裁） |
+
+## 验证
+
+- `rg '^\| \`(PROC|KERN|PAT)-' spec/level-1-profile.md` → 无输出。
+- 三处链接目标文件均存在。
+- `go test ./internal/conformance` 未能执行：依赖未缓存且 `proxy.golang.org` 超时（本单未改 Go）。

@@ -169,26 +169,17 @@ severity 的符合性判定（error 失败、warning 不单独失败）见
 [06 §5.3.4.1](06-processing-and-diagnostics.md#5341-severity--符合性)；warning MUST 出现在
 编译结果及 `ir/diagnostics.json`。
 
-Level 1 定义或保留的诊断码：
+Level 1 涉及的诊断码位：`PROC-001`、`PROC-004`、`KERN-001`…`KERN-011`、`PAT-001`…`PAT-003`。
+其 `severity` 与 `Condition` MUST 以 [06 §5.3.1](06-processing-and-diagnostics.md#531-族登记表)
+「语义归属」列指向的章节为准：`KERN` → [02 §5](02-kernel.md#5-diagnostics)、
+`PROC` → [06 §5.3.5](06-processing-and-diagnostics.md#535-proc-码表)、
+`PAT` → [03 §5](03-patterns.md#5-diagnostics)。本 Profile 不复制条件表
+（见 [06 §5.3.3 N7](06-processing-and-diagnostics.md#533-号位与拼写纪律)）。
 
-| Code | Severity | Condition |
-|------|----------|-----------|
-| `PROC-001` | error | BIR version 不受支持 |
-| `PROC-004` | error | 序列化非法或含未知字段 |
-| `KERN-001` | error | Entity name 重复 |
-| `KERN-002` | error | Field name 重复 |
-| `KERN-003` | error | reference/relation target 缺失或不存在 |
-| `KERN-004` | error | enum values 非法 |
-| `KERN-005` | warning | presentation hint 非法或重复 |
-| `KERN-006` | error | 标识符格式非法 |
-| `KERN-007` | error | 必填构造缺失 |
-| `KERN-008` | error | Relation 非法或成员名冲突 |
-| `KERN-009` | error | Field type 或 type-specific 参数非法 |
-| `KERN-010` | error | 同一实体对存在多条 Level 1 reference |
-| `KERN-011` | error | reference/collection 未双向配对 |
-| `PAT-001` | error | Pattern 未知 |
-| `PAT-002` | error | Pattern 重复或参数形状非法 |
-| `PAT-003` | error | Pattern 前置条件不满足；`crud` 的 fields 前置条件已由 `KERN-007` 覆盖 |
+Level 1 特有的补充（不改写上述归属章节的 Condition）：
+
+- `KERN-010`：「同一实体对」按 §4.3 的 reference Field / collection Relation 配对计。
+- `PAT-003`：`crud` 的 fields 前置条件已由 `KERN-007` 覆盖。
 
 ---
 

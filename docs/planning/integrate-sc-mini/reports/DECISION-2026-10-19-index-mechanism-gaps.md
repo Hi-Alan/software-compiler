@@ -19,7 +19,7 @@
 
 | ID | 事实 | 选项 A | 选项 B | 选项 C | 推荐默认（非 binding） | 面 | 依赖 |
 |----|------|--------|--------|--------|------------------------|----|------|
-| **GAP-INFRA-2** | 子段/中缀号位纪律只在 `code-mapping.md`，`spec/06` 与 Profile 表曾漂移 | **A** 以 §5.3 为唯一 normative，删/改 Profile 重复表（4.7 已起步，补 diff 收口） | **B** 新开 RFC 专章号位代数 | **C** defer 至下一大版本 | **A** | M | 4.7 已合入 |
+| **GAP-INFRA-2** | 号位纪律已由 §5.3.3 N1–N7 立法；Profile 条件表已去重改指针（impl-26） | **A** 以 §5.3 为唯一 normative，删/改 Profile 重复表（4.7 已起步，补 diff 收口） | **B** 新开 RFC 专章号位代数 | **C** defer 至下一大版本 | **A** | M | 4.7 已合入；impl-26 收口 |
 | **GAP-INFRA-3** | §5.3.2 已立法；PAT/PRES/KERN/PROC + status 闸门已施工 | **A** §5.3 增「机器闸门」小节 + 逐族补测试（先 PAT✅、PRES✅，再 KERN✅、PROC✅） | **B** 仅文档 SHOUL D，不扩测试 | **C** 代码生成码表 from registry YAML | **A**（impl-11 可只写 spec 句；测试另批） | M | impl-9 |
 | **GAP-INFRA-5** | extension manifest 字段与断言语义在 `spec/07` 与仓库 manifest 形态不一致 | **A** 按 RFC-0032 + 现存 `conformance/extensions` 重写 §4.2 示例 | **B** 改 runner 迁就旧 §4.2 文字 | **C** defer | **A** | M | 4.8 |
 | **GAP-INFRA-6** | severity × 符合性（warning 是否 fail compile）无统一 MUST | **A** 在 §5.3/§7 写清：error fail、warning 不 fail（与 `compile.Check` 一致） | **B** 引入新 Profile 级开关 | **C** defer | **A**（spec 句已落地 `spec/06` §5.3.4.1；测试另批） | S | 4.7 |
@@ -37,6 +37,8 @@
 > **GAP-INFRA-7 ACT 双向闸门已收口（impl-19，2026-10-19）**：`status_consumer_test.go` 增 `TestActiveActionCodesHaveARaisingSite` / `TestReservedActionCodesHaveNoRaisingSite`，与 CAP 同形并复用同一对 helper；ACT 2 码当日全为 `active`（`ACT-001` 抛于 `internal/pass/actions.go`，`ACT-002` 抛于 `internal/pass/contract.go`），`reserved` 半按 KERN/EXPR 先例以显式理由 skip（当日无 reserved ACT 码），不以 vacuous pass 代替。无码表 flip。**下一族为 I18N**。见 [`cap-audit-impl-19-closeout.md`](cap-audit-impl-19-closeout.md)。
 
 > **GAP-INFRA-7 I18N 双向闸门已收口（impl-20，2026-10-19）**：`status_consumer_test.go` 增 `TestActiveI18NCodesHaveARaisingSite` / `TestReservedI18NCodesHaveNoRaisingSite`，与 PAT/KERN/PROC/EXPR/CAP/ACT 同形并复用同一对 helper；I18N 13 码当日为 11 `active`（均有抛出点）+ 2 `reserved`（`I18N-001/007`，零抛出点），`reserved` 半实际执行 D3，不 skip，并以空集 `t.Fatal` 与 `I18N-001/007` 显式成员断言守卫。无码表 flip。**status 闸门滚动完成**；下一批指向 **GAP-INFRA-2**（Profile 与 §5.3 收口）或 **STALE-KERN-TYPES-3**（mapping hygiene）。见 [`cap-audit-impl-20-closeout.md`](cap-audit-impl-20-closeout.md)。
+
+> **GAP-INFRA-2 已收口（impl-26，2026-10-19，选项 A）**：`spec/level-1-profile.md` §7 删除与归属章节重复的 16 行条件表，改为指向 `spec/06` §5.3/§5.3.1/§5.3.5 与 `spec/02`/`spec/03` §5 的指针（N7 单点）；仅保留 Level 1 特有的 `KERN-010`、`PAT-003` 两条补充。漂移随表消失：Profile 未列 `PROC-002/003`、`PROC-004` 缺「多个 YAML document」、`KERN-005` 多出「或重复」。Profile 既有 MUST（`L1-DIAG-001`、severity 指针、`ir/diagnostics.json` 义务）未动；未改 Go、未改 `spec/06`。见 [`cap-audit-impl-26-closeout.md`](cap-audit-impl-26-closeout.md)。
 
 ## 2. STALE-INFRA / KERN / RPT（映射与规范陈旧）
 
@@ -74,7 +76,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-5**（extension manifest 与 `spec/07` §4.2 对齐；STALE-INFRA-1 依赖它）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 机制包默认 A（impl-9/15/16/25）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）· GAP-INFRA-10（impl-24，README 作者面 CLI 闭集 informative）· **GAP-INFRA-2（impl-26，Profile 码位表去重改指针）**。
 
 ---
 
