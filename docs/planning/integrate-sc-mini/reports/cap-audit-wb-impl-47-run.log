@@ -1,0 +1,16 @@
+impl-47 已完成。
+
+**改动**
+- `spec/05` §2.1：事件面四项改为「未定义项 ↔ 落点」表，抬头写明**本 Level Profile 不要求事件面符合性**，保留 `spec/00` §3 的 `Unspecified` 语义；落点 = appendix-b G2/G4、`spec/07` §9.2、RFC-0020 裁决 8（本轮 effect 仅 `mode: sync`）。
+- §2.3：Catalog 语义归 BM-SPEC §3.3；传输/持久化属 **target/service 扩展面，非编译器 core MUST**；Catalog/SDK 延至 RFC-0020 Phase 9。
+- §3.3：统计引 BOSE 公式 + 20% 线；编译器 MAY 出 informative 计数，**MUST NOT** 作 L2 门禁。
+- §5 勘误段改写；**表体逐字未动**（`git diff -U0 | grep CAP-00\|ACT-00` 无输出）。
+
+**一处偏差（有据）**：施工单说 BOSE「§6 公式」，实际公式在 **§5**，§6 只有 20% 定性句 ⇒ 写成 `§5–§6` 分别标注。
+
+**对账/进度**
+- `STALE-CAP-ACT-SVC-2` → **已闭合**（表 B 小计 13/5/0；§3 汇总 26+5 与 24+5 两行同步）。
+- 波次 7 表 impl-47 标 ✅；PROGRESS 头行与断点行 → 下一批 **impl-48**。
+- closeout：`reports/cap-audit-impl-47-closeout.md`。
+
+未改 Go、未 commit、未写 memory（`.workbuddy/memory/**` 两处改动为开工前既有状态）。

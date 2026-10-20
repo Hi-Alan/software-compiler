@@ -41,12 +41,14 @@ ActionSpec ::= CapabilityCall | AssignField | EmitEvent | ...
 CapabilityCall ::= { call: CapabilityName, args: ArgMap }
 ```
 
-**Unspecified in this version：**
+**本 Level Profile 不要求事件面符合性（Future Level 3）。** 下列四项在本版**未定义**；实现 MUST NOT 以它们声称符合本 Profile（[spec/00 §3](00-conventions.md) 的 `Unspecified` 语义仍然适用，本节只把落点写明）：
 
-- 完整 EventName 词汇表；
-- 方法挂点 vs 数据挂点（EP-10 vs SN-30）；
-- sync/async 事务语义（EN-24 / EP-11 二分）；
-- 执行序与编排（避免 SN-30 式魔数排序）。
+| 未定义项 | 落点 |
+|---------|------|
+| 完整 EventName 词汇表 | [appendix-b](appendix-b-open-decisions.md) G2 / G4（`pending`）；未来事件半边 RFC 的输入要求见 [07-conformance.md §9.2](07-conformance.md) |
+| 方法挂点 vs 数据挂点（EP-10 vs SN-30） | appendix-b G2 语料（`pending`） |
+| sync/async 事务语义（EN-24 / EP-11 二分） | §4.1（本版未定义）；已裁边界见 [RFC-0020](../docs/rfcs/RFC-0020-action-contract.md) 裁决 8——本轮 effect 仅 `mode: sync`，async / Outbox / 重试 / 事件投递整体推迟 |
+| 执行序与编排（避免 SN-30 式魔数排序） | appendix-b G2：「编排语义 MUST 显式，不得转嫁给用户」（`pending`） |
 
 候选构造：`on <event> when <expr> do <declared-action>` — 见 appendix-b G2。
 
@@ -116,7 +118,11 @@ CapabilityCatalog ::= {
 
 Catalog 接口语义：[theory/BM-SPEC.md §3.3](../theory/BM-SPEC.md)。
 
-**Unspecified in this version：** Catalog 的传输协议与存储格式。
+**本 Level Profile 不要求 Catalog 接口符合性（Future Level 3）。** 传输协议与存储格式在本版未定义：
+
+- 语义以 [theory/BM-SPEC.md §3.3](../theory/BM-SPEC.md) 为准：编译期目录是唯一真相；「运行时可选二次发现」只补「已绑定 / 未绑定」状态，不改变契约。
+- 传输绑定（进程内调用 / HTTP / gRPC）与目录持久化形态属 **target / service 扩展面**，不是编译器 core 的 MUST；`implementations` 同属 Target 配置（§2.2 词法边界）。
+- Catalog / SDK 的落地排在 [RFC-0020](../docs/rfcs/RFC-0020-action-contract.md) 裁决 8 的推迟清单（Phase 9）。
 
 ---
 
@@ -141,7 +147,9 @@ Catalog 接口语义：[theory/BM-SPEC.md §3.3](../theory/BM-SPEC.md)。
 
 ### 3.3 模型外扩展统计
 
-Declared Function 与 Declared Service 均计入模型外扩展占比（[theory/BOSE.md §6](../theory/BOSE.md) 20% 警戒线）。统计方法 **Unspecified in this version**。
+Declared Function 与 Declared Service 均计入模型外扩展占比（[theory/BOSE.md §5–§6](../theory/BOSE.md)：加权点数比公式见 §5、20% 警戒线见 §6；亦见 [theory/BM-SPEC.md §3.6](../theory/BM-SPEC.md) 防空心化纪律第 1 条）。终态口径以 [theory/VALIDATION.md](../theory/VALIDATION.md) 为准。
+
+本 Level Profile **不定义**该统计的采集与计算方法：编译器 MAY 输出 informative 计数（能力条数、引用次数等），**MUST NOT** 把该统计作为 Level 2 符合性门禁。
 
 ---
 
@@ -188,7 +196,7 @@ Declared Function 与 Declared Service 均计入模型外扩展占比（[theory/
 | `ACT-001` | error | action id conflict: two sources declare the same (subject, name) contract (a command declaration colliding with a pattern-derived contract, or two explicit commands) |
 | `ACT-002` | error | non-monotonic merge claim: an explicit action tries to override derived transition topology or guards, restates a state condition, or rebinds a derived default binding |
 
-> **ACT 号义勘误：** `ACT-*` 仅为 Action Contract 合并冲突族（D-code-3）；历史 spec-05 中「未知 EventName / Action 编排冲突」的 ACT 号义已废止，事件半边仍为 Unspecified。
+> **ACT 号义勘误：** `ACT-*` 仅为 Action Contract 合并冲突族（D-code-3）；历史 spec-05 中「未知 EventName / Action 编排冲突」的 ACT 号义已废止。事件半边不在本版定义（Future Level 3；落点见 §2.1、输入要求见 [07-conformance.md §9.2](07-conformance.md)），其未来诊断码届时另配。
 
 ---
 

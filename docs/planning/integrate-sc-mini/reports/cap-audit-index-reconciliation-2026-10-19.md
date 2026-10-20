@@ -5,6 +5,7 @@
 > **判据**：以**仓库当前内容**为准，不以审计快照或 closeout 自述为准。每条至少回读一处落点（spec 行、Go 符号、schema、RFC 标题）。
 > **回写（2026-10-19）**：`CONF-KERN-TYPES-6` 由 impl-38 闭合；`CONF-REL-04` 由 impl-37 闭合（本表此前未回写）。证据见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) 与 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。
 > **回写（2026-10-20）**：`CONF-REL-03` 由 impl-44 闭合（三份后端 registry + 18 个片段 + search 路由渲染）。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。
+> **回写（2026-10-20）**：`STALE-CAP-ACT-SVC-2` 由 impl-47 闭合（`spec/05` §2.1/§2.3/§3.3 三处 `Unspecified` 改为带落点的非符合性声明；§5 码表未动）。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md)。
 
 ## 0. 口径
 
@@ -61,25 +62,25 @@
 | GAP-PRESENT-4 | **部分闭合** | 同上 §7.4 overlay-vs-page 选择律；impl-3 已把重复 path-less 视图改为 `PRES-001`（代码半边），规范仍在 draft |
 | GAP-CAP-I18N-STATIC-1 | **已闭合** | `docs/rfcs/RFC-0007-i18n-localization.md:274-285` §11.1.1「坐标代数」：ViewID 四步、MenuKey、`I18N-005/006` 只比首点段、chrome 前缀 `{ui., err., locale.}`（batch1，accepted RFC 就地扩写） |
 | STALE-CAP-ACT-SVC-1 | **已闭合**（D-47 Q1） | `RFC-0020` §14.1 勘误、§4.1 authorization 行、`actions.x6` 场景改名。见 `D47-q1-closeout.md` §1 WP3 |
-| STALE-CAP-ACT-SVC-2 | **部分闭合** | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 已把 §7 五行 inventory 由 `Unspecified` 改为语义指针。残余（非 §7）：`spec/05:44/119`（Catalog 传输与存储）、`:144`（扩展占比统计方法）、`:191`（事件半边）仍标 `Unspecified` |
+| STALE-CAP-ACT-SVC-2 | **已闭合**（D-47 Q1 + impl-40 + impl-47） | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 把 §7 五行 inventory 由 `Unspecified` 改为语义指针；impl-47 清剩余三处：§2.1 事件面四项改为「本 Level Profile 不要求符合性 + 落点」（appendix-b G2/G4、`spec/07` §9.2、RFC-0020 裁决 8 的 `mode: sync` 边界）、§2.3 Catalog 传输/存储改为「语义见 BM-SPEC §3.3、传输属 target/service 扩展而非 core MUST、Catalog/SDK 延至 RFC-0020 裁决 8 Phase 9」、§3.3 统计改为「BOSE §5 公式 + §6 20% 线、MAY 出 informative 计数、MUST NOT 作 L2 门禁」；§5 表与 `codes.go` 未动。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md) |
 | STALE-CAP-TARGET-VOCAB-1 | **已闭合**（impl-40 + impl-43） | `docs/mvp/extending-targets.md` 主体与检查清单已去 `globals`（impl-40，`:95` 现为 `spec/10` 闭集键）；`schemas/target.manifest.schema.yaml` 顶层 16 键闭集、`additionalProperties: false`、嵌套闭集，v1 `globals`/`steps` 不声明且由 `KnownFields(true)` 拒绝；`internal/render/v2/target_schema_test.go` 断言 schema ↔ `Target` struct ↔ 五份模板三者一致，并负例验证两键被拒。见 [`cap-audit-impl-43-closeout.md`](cap-audit-impl-43-closeout.md) |
 
-**表 B 小计**：已闭合 12（GAP 10 + STALE 2）· 部分闭合 6（GAP 5 + STALE 1）· 仍 open 0。
+**表 B 小计**：已闭合 13（GAP 10 + STALE 3）· 部分闭合 5（GAP 5）· 仍 open 0。
 
 ---
 
 ## 3. 汇总
 
-> 最后回写：impl-46（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+> 最后回写：impl-47（2026-10-20）。§2 各行已是当前状态；下表按其重算。
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 25 | 6 | 0 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **23** | **6** | **0** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 26 | 5 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **24** | **5** | **0** | **29** |
 
 - **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
-- **未完全闭合 = 6**（6 部分 + 0 open），全部缺文本/治理（`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除；`GAP-KERN-TYPES-1` 的三项文本/schema 残余已由 impl-46 清零（渲染侧物理唯一约束另派）。
-- **不要误读为「文档阶段未完成」**：23 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
+- **未完全闭合 = 5**（5 部分 + 0 open），全部缺文本/治理（`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除；`GAP-KERN-TYPES-1` 的三项文本/schema 残余已由 impl-46 清零（渲染侧物理唯一约束另派）；`STALE-CAP-ACT-SVC-2` 的事件/Catalog/统计三处 `Unspecified` 已由 impl-47 改为带落点的非符合性声明。
+- **不要误读为「文档阶段未完成」**：24 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43/47；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
 
 ---
 
@@ -91,7 +92,7 @@
 | P0 | ~~`CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门~~ **✅ impl-38** | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
 | P1 | ~~`CONF-REL-01`~~ **✅ impl-41** · ~~`CONF-REL-02` 残余~~ **✅ impl-42** — `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
 | P1 | ~~`GAP-KERN-TYPES-4`~~ **✅ impl-39** — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
-| P2 | ~~`STALE-ACT-SVC-2`~~ **✅ impl-40** · ~~`STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40 + impl-43** | 文本（S）+ schema 守门 | `spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令、schema 与模板/加载器的三方一致性 |
+| P2 | ~~`STALE-ACT-SVC-2`~~ **✅ impl-40 + impl-47** · ~~`STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40 + impl-43** | 文本（S）+ schema 守门 | `spec/05` §7 inventory 与 §2.1/§2.3/§3.3 的事件/Catalog/统计三处、`extending-targets.md:95` 的 `globals` 旧指令、schema 与模板/加载器的三方一致性 |
 
 **不列入本表**：RFC-0025 / 0026 / 0032 的 `accepted` 与 README 回写 → 已由 **impl-35** 承接（治理，不是代码）。`RFC-0027` 的 accepted 同理留后。
 
