@@ -54,6 +54,41 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 		}
 	}
 
+	// The edge attributes ride on two carriers (spec/02 §2.5.1 EdgeCarrier)
+	// and are judged at runtime by validateEdgeVocabulary, whose closed sets
+	// live in validate.go. The schema must advertise the same set for both
+	// carriers: a schema-only extra value is a false promise (KERN-REL-005/006
+	// would refuse it), a runtime-only extra value hides a legal BIR from the
+	// design contract. Equality, not subset.
+	edgePath := func(carrier, attr string) []string {
+		return []string{"properties", "entities", "items", "properties", carrier, "items", "properties", attr}
+	}
+	for _, edge := range []struct {
+		label string
+		path  []string
+		want  map[string]bool
+	}{
+		{"fields[].strength", edgePath("fields", "strength"), allowedStrengths},
+		{"fields[].on_delete", edgePath("fields", "on_delete"), allowedOnDelete},
+		{"relations[].strength", edgePath("relations", "strength"), allowedStrengths},
+		{"relations[].on_delete", edgePath("relations", "on_delete"), allowedOnDelete},
+	} {
+		got := enumStrings(t, nav(t, schema, edge.path...), edge.label)
+		if len(got) != len(edge.want) {
+			want := keys(edge.want)
+			sort.Strings(want)
+			t.Errorf("schema %s enum %v != validate.go closed set %v (spec/02-kernel.md §2.5.1)",
+				edge.label, got, want)
+			continue
+		}
+		for _, v := range got {
+			if !edge.want[v] {
+				t.Errorf("schema %s enum contains %q, which validate.go refuses (spec/02-kernel.md §2.5.1)",
+					edge.label, v)
+			}
+		}
+	}
+
 	// The version / pattern / field-type checks above only cover enums, so a
 	// new top-level schema section with no Go counterpart would pass unnoticed
 	// (the GAP-006 shape: declared in the contract, absent from the runtime).

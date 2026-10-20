@@ -148,11 +148,18 @@ type Field struct {
 	Required bool     `yaml:"required,omitempty"`
 	Label    string   `yaml:"label,omitempty"`
 	Values   []string `yaml:"values,omitempty"`
-	Target   string   `yaml:"target,omitempty"`    // for reference
-	Strength string   `yaml:"strength,omitempty"`  // lookup | master_detail (RFC-0005); default lookup
-	OnDelete string   `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
-	Computed string   `yaml:"computed,omitempty"`  // Level 2 scalar CEL
-	Editable *bool    `yaml:"editable,omitempty"`  // computed fields MUST explicitly be false
+	Target   string   `yaml:"target,omitempty"`   // for reference
+	Strength string   `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005); default lookup
+	// OnDelete is the edge's delete behavior (spec/02-kernel.md §2.5.1, the
+	// normative text). The closed set is restrict | set_null | cascade |
+	// reparent, but a value is legal only inside the space of the edge's
+	// strength: lookup → restrict | set_null; master_detail → restrict |
+	// cascade; reparent → self-referential edges only (target == the entity
+	// declaring the field). Out-of-space → KERN-REL-001; a value outside the
+	// four-value set → KERN-REL-006.
+	OnDelete string `yaml:"on_delete,omitempty"`
+	Computed string `yaml:"computed,omitempty"` // Level 2 scalar CEL
+	Editable *bool  `yaml:"editable,omitempty"` // computed fields MUST explicitly be false
 	// Type-specific parameters (BIR 0.3, RFC-0015):
 	// Currency is money-only: ISO 4217 code (e.g. CNY).
 	Currency string `yaml:"currency,omitempty"`
@@ -303,6 +310,13 @@ type Relation struct {
 	Name     string `yaml:"name"`
 	Type     string `yaml:"type"`
 	Target   string `yaml:"target"`
-	Strength string `yaml:"strength,omitempty"`  // lookup | master_detail (RFC-0005); default lookup
-	OnDelete string `yaml:"on_delete,omitempty"` // restrict | set_null | cascade
+	Strength string `yaml:"strength,omitempty"` // lookup | master_detail (RFC-0005); default lookup
+	// OnDelete is the edge's delete behavior (spec/02-kernel.md §2.5.1, the
+	// normative text). The closed set is restrict | set_null | cascade |
+	// reparent, but a value is legal only inside the space of the edge's
+	// strength: lookup → restrict | set_null; master_detail → restrict |
+	// cascade; reparent → self-referential edges only (target == the entity
+	// declaring the relation). Out-of-space → KERN-REL-001; a value outside
+	// the four-value set → KERN-REL-006.
+	OnDelete string `yaml:"on_delete,omitempty"`
 }

@@ -75,9 +75,12 @@ func newColumnContext(f tir.Field) columnContext {
 	return cc
 }
 
-// onDeleteValues is the closed set of effective delete behaviors the IR can
-// carry (BIR schema restrict|set_null|cascade; reparent is the tree pattern's,
-// pended with its batch). Empty means the database's own RESTRICT.
+// onDeleteValues is the closed set of effective delete behaviors the renderer
+// can project (restrict|set_null|cascade; `reparent` is the tree pattern's,
+// pended with its batch). It is narrower than the BIR closed set
+// (spec/02-kernel.md §2.5.1, four values): a `reparent` edge that BIR admits
+// on a self-reference has no FK clause to render. Empty means the database's
+// own RESTRICT.
 var onDeleteValues = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true}
 
 func checkOnDelete(v string) error {

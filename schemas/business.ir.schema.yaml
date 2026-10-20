@@ -280,7 +280,19 @@ properties:
               on_delete:
                 type: string
                 enum: [restrict, set_null, cascade, reparent]
-                description: RFC-0005 delete behavior; legal space depends on strength.
+                description: >
+                  Delete behavior of this reference edge; spec/02-kernel.md
+                  §2.5.1 is the normative text (`delete_behavior ::=
+                  restrict | set_null | cascade | reparent`). The four values
+                  are the syntax-level closed set; the legal space is narrower
+                  and depends on `strength`: `lookup` admits `restrict |
+                  set_null`; `master_detail` admits `restrict | cascade`;
+                  `reparent` is legal only on a self-referential edge (target
+                  names the declaring entity). Out-of-space values are refused
+                  at compile time by KERN-REL-001. JSON Schema cannot state
+                  "target equals the declaring entity", so `reparent` remains
+                  in the enum for non-self edges: syntactically allowed,
+                  semantically refused.
               values:
                 type: array
                 minItems: 1
@@ -362,7 +374,19 @@ properties:
               on_delete:
                 type: string
                 enum: [restrict, set_null, cascade, reparent]
-                description: RFC-0005 delete behavior; legal space depends on strength.
+                description: >
+                  Delete behavior of this collection edge; spec/02-kernel.md
+                  §2.5.1 is the normative text (`delete_behavior ::=
+                  restrict | set_null | cascade | reparent`). The four values
+                  are the syntax-level closed set; the legal space is narrower
+                  and depends on `strength`: `lookup` admits `restrict |
+                  set_null`; `master_detail` admits `restrict | cascade`;
+                  `reparent` is legal only on a self-referential edge (target
+                  names the declaring entity). Out-of-space values are refused
+                  at compile time by KERN-REL-001. JSON Schema cannot state
+                  "target equals the declaring entity", so `reparent` remains
+                  in the enum for non-self edges: syntactically allowed,
+                  semantically refused.
         constraints:
           type: array
           items:
