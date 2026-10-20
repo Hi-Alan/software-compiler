@@ -96,7 +96,7 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 	// unimplemented — every document using it is rejected with PROC-004.
 	// Assert the two directions for RFC-0017's `units` / `currencies` and
 	// RFC-0007's `locales` (S6b-B).
-	runtimeDocFields := birTopLevelYAMLKeys(Document{})
+	runtimeDocFields := yamlKeys(Document{})
 	for _, section := range []string{"units", "currencies", "locales"} {
 		if _, ok := runtimeDocFields[section]; !ok {
 			t.Errorf("schema declares top-level %q but Document has no such yaml field; "+
@@ -108,8 +108,52 @@ func TestSchemaContractMatchesRuntimeEnforcer(t *testing.T) {
 	}
 }
 
-// birTopLevelYAMLKeys returns the yaml keys of a struct via reflection.
-func birTopLevelYAMLKeys(v any) map[string]bool {
+// TestSchemaDeclaresUniqueFieldFlag pins the field-level `unique` flag on both
+// sides (spec/02-kernel.md §3.1; spec/level-2-profile.md L2-FTS-008). A
+// schema without the property is not merely incomplete: with
+// `additionalProperties: false` every document declaring `unique: true` — the
+// shipped examples/led-erp-full sample among them — contradicts the design
+// contract although validate.go accepts it (the GAP-KERN-TYPES-1 shape).
+func TestSchemaDeclaresUniqueFieldFlag(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "schemas", "business.ir.schema.yaml"))
+	if err != nil {
+		t.Fatalf("read schema: %v", err)
+	}
+	var schema map[string]any
+	if err := yaml.Unmarshal(data, &schema); err != nil {
+		t.Fatalf("parse schema: %v", err)
+	}
+
+	unique := nav(t, schema, "properties", "entities", "items", "properties", "fields", "items", "properties", "unique")
+	if got := unique["type"]; got != "boolean" {
+		t.Errorf("schema fields[].unique type = %v, want boolean (spec/02-kernel.md §3.1)", got)
+	}
+	if !yamlKeys(Field{})["unique"] {
+		t.Errorf("schema declares fields[].unique but bir.Field has no `unique` yaml field; " +
+			"every such document is rejected by the strict decoder with PROC-004")
+	}
+
+	// The decoder side of the same claim: an accepted declaration must reach
+	// Field.Unique, not merely survive decoding.
+	doc, diagnostics, err := ParseWithDiagnostics([]byte(`version: "0.2"
+app: { name: x, title: X }
+entities:
+  - name: Foo
+    label: Foo
+    patterns: [crud]
+    fields:
+      - { name: code, type: string, unique: true }
+`))
+	if err != nil {
+		t.Fatalf("expected a valid document with unique: true, got %v: %v", err, diagnostics)
+	}
+	if got := doc.Entities[0].Fields[0].Unique; !got {
+		t.Errorf("Field.Unique = false after decoding `unique: true`")
+	}
+}
+
+// yamlKeys returns the yaml keys of a struct via reflection.
+func yamlKeys(v any) map[string]bool {
 	rv := reflect.Indirect(reflect.ValueOf(v))
 	rt := rv.Type()
 	out := map[string]bool{}

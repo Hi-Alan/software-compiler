@@ -49,7 +49,7 @@
 | GAP-INFRA-1 | **已闭合** | `spec/06` §5.3.1 族登记表列出 `KERN/EXPR/PAT/CAP/ACT/PROC/PRES/PRES-PROJ/WIRE/I18N` 及子段；§5.3.3 **N6**：「新增命名空间或子段 MUST 走 RFC 并回写 §5.3.1；未回写 MUST NOT 进入机器码表」（batch4-7） |
 | GAP-INFRA-4 | **已闭合** | `spec/07-conformance.md` §4.4 + §4.5.1（Normative）：T0/T1/T2 资产载体、`verify:`/`runtime:`/`negative_patch`、T2 场景 A1–A10 成文（batch4-8 + impl-30）。`RFC-0032` 仍 draft，属 impl-35 治理 |
 | GAP-PERM-1 | **已闭合** | `spec/09-data-projection.md`（Status: **Normative**）：L1–L4 定义、静态语义、诊断、符合性成章（batch4-4）；`RFC-0027` draft |
-| GAP-KERN-TYPES-1 | **部分闭合** | `spec/02-kernel.md` §3.1 已立两条 MUST：标量 `unique: true`、每实体≤1、违者 `KERN-009`、MUST 产物理唯一约束。残余：`schemas/business.ir.schema.yaml` 无 `unique` 属性；`docs/examples/led-erp-full/` 两处仍断言「BIR 无 unique 语义」；`level-2-profile` 无 `L2-FTS-008` |
+| GAP-KERN-TYPES-1 | **已闭合**（impl-46） | `spec/02-kernel.md` §3.1 的 MUST（标量 `unique: true`、每实体≤1、`KERN-009`、MUST 产物理唯一约束）已三面补齐：`schemas/business.ir.schema.yaml` 增 `fields[].unique`（boolean + 标量 `allOf` 守卫，与 `validate.go` 闭集同形）；`spec/level-2-profile.md` 新增 `L2-FTS-008`（载体 / 入参契约 / 物理约束 / 复合不继承）；`docs/examples/led-erp-full/` 两份注册表就地勘误。守门：`schema_consistency_test.go` `TestSchemaDeclaresUniqueFieldFlag`、`field_types_test.go` `TestUniqueFieldValidation`（三标量 + 跨实体各一 + 两条负例）。见 [`cap-audit-impl-46-closeout.md`](cap-audit-impl-46-closeout.md)。**残余（另派）**：渲染侧尚不产物理唯一约束（只有写路径规则） |
 | GAP-KERN-TYPES-4 | **已闭合**（impl-39） | `spec/02-kernel.md` §3.1 保留名 MUST（`id`/`created_at`/`updated_at` 与 Lower 无条件注入列冲突 → `KERN-002`），§5 同步条件；`internal/bir/validate.go` 加 `reservedSystemFieldNames`；负例 `validate_test.go` `TestValidateRejectsSystemColumnFieldNames`。见 [`cap-audit-impl-39-closeout.md`](cap-audit-impl-39-closeout.md) |
 | GAP-REL-03 | **已闭合** | R4；`spec/05-actions-and-capabilities.md:22-26` §1.1 立「声明未执行」MUST 允许声明 + warning 可见 + **MUST NOT 静默丢弃**；`internal/lower/lower.go:509-522` 发 `KERN-017`（有结构化抛出点，`status_consumer_test` 覆盖） |
 | GAP-REL-04 | **已闭合** | batch4 §4.1：`docs/patterns/{attachment,crud-behaviors,reporting,search,validation,webhook}.md` 六页 + `spec/03-patterns.md:263-268` 六行 |
@@ -64,21 +64,21 @@
 | STALE-CAP-ACT-SVC-2 | **部分闭合** | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 已把 §7 五行 inventory 由 `Unspecified` 改为语义指针。残余（非 §7）：`spec/05:44/119`（Catalog 传输与存储）、`:144`（扩展占比统计方法）、`:191`（事件半边）仍标 `Unspecified` |
 | STALE-CAP-TARGET-VOCAB-1 | **已闭合**（impl-40 + impl-43） | `docs/mvp/extending-targets.md` 主体与检查清单已去 `globals`（impl-40，`:95` 现为 `spec/10` 闭集键）；`schemas/target.manifest.schema.yaml` 顶层 16 键闭集、`additionalProperties: false`、嵌套闭集，v1 `globals`/`steps` 不声明且由 `KnownFields(true)` 拒绝；`internal/render/v2/target_schema_test.go` 断言 schema ↔ `Target` struct ↔ 五份模板三者一致，并负例验证两键被拒。见 [`cap-audit-impl-43-closeout.md`](cap-audit-impl-43-closeout.md) |
 
-**表 B 小计**：已闭合 11（GAP 9 + STALE 2）· 部分闭合 7（GAP 6 + STALE 1）· 仍 open 0。
+**表 B 小计**：已闭合 12（GAP 10 + STALE 2）· 部分闭合 6（GAP 5 + STALE 1）· 仍 open 0。
 
 ---
 
 ## 3. 汇总
 
-> 最后回写：impl-44（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+> 最后回写：impl-46（2026-10-20）。§2 各行已是当前状态；下表按其重算。
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 24 | 7 | 0 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **22** | **7** | **0** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 25 | 6 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **23** | **6** | **0** | **29** |
 
 - **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
-- **未完全闭合 = 7**（7 部分 + 0 open），全部缺文本/治理（`GAP-KERN-TYPES-1` schema/corpus、`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除。
+- **未完全闭合 = 6**（6 部分 + 0 open），全部缺文本/治理（`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除；`GAP-KERN-TYPES-1` 的三项文本/schema 残余已由 impl-46 清零（渲染侧物理唯一约束另派）。
 - **不要误读为「文档阶段未完成」**：23 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
 
 ---
@@ -193,3 +193,26 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   tree pattern 的 policy 走 `DeleteBehavior`）。把 `reparent` 投影成空子句等于
   静默丢约束，需 owner 另裁。见
   [`cap-audit-impl-45-closeout.md`](cap-audit-impl-45-closeout.md) §4。
+
+## 12. 附录 · impl-46 回写（2026-10-20）
+
+- **GAP-KERN-TYPES-1 已闭合（impl-46）**：三项残余全部清零。
+  ① `schemas/business.ir.schema.yaml` 的 field 对象增 `unique`（`type: boolean`），
+  并在 `allOf` 末条把「只有 `string|integer|enum` 可声明」写成 schema 约束，
+  与 `internal/bir/validate.go:287` 的闭集同形——此前 `additionalProperties: false`
+  会让 schema 拒绝自家正例（`examples/led-erp-full/business.ir.yaml:18,41` 已声明
+  `unique: true`）。
+  ② `spec/level-2-profile.md` 新增 `L2-FTS-008`：明写「声明面即 §3.1，本节不制造
+  第二份真值」，只落 Level 2 义务（BIR→TIR→CapIR 三处同值、写路径 422 规则、
+  物理唯一约束、复合卫星列不继承），并补标量闭集 / 实体级预算 / 无复合唯一三条边界。
+  ③ `docs/examples/led-erp-full/{out-of-model-registry,business-rules-registry}.yaml`
+  就地勘误（BR-09「已由 BIR 闭合」、BR-17 拆分 unique 与 sequence），M1 计数按快照
+  保留不动。见 [`cap-audit-impl-46-closeout.md`](cap-audit-impl-46-closeout.md)。
+- **守门**：`schema_consistency_test.go` 的 `TestSchemaDeclaresUniqueFieldFlag`
+  同时钉 schema 键位、`Field` yaml tag 与解码后位；`field_types_test.go` 的
+  `TestUniqueFieldValidation` 覆盖三个标量类型、跨实体各一合法、reference 与
+  同实体重复仍 `KERN-009`。
+- **不在本条范围（投影面，登记不立案）**：`templates/*/overlays/constraints/unique.rule.jet`
+  只产写路径查重；migration/model 侧尚不消费 `TIR.Field.Unique`，故 §3.1「MUST 产
+  物理唯一约束」的 DB 半边仍未接线。另 `unique` 无版本门控（0.2 文档可用，见
+  `examples/led-erp-full`），是独立决策，本批未擅加。

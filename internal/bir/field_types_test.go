@@ -301,20 +301,49 @@ entities:
 }
 
 func TestUniqueFieldValidation(t *testing.T) {
-	// Unique allowed on scalar types.
-	doc := strings.Replace(fieldTypesDoc, "%s", `
-      - { name: email, type: string, unique: true }
-`, 1)
-	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
-	if err != nil {
-		t.Fatalf("expected valid for unique string, got %v: %v", err, diagnostics)
+	// Unique allowed on the scalar closed set (spec/02-kernel.md §3.1;
+	// L2-FTS-008), and the flag must survive decoding.
+	for _, field := range []string{
+		`{ name: email, type: string, unique: true }`,
+		`{ name: seq, type: integer, unique: true }`,
+		`{ name: kind, type: enum, values: [a, b], unique: true }`,
+	} {
+		doc := strings.Replace(fieldTypesDoc, "%s", "\n      - "+field+"\n", 1)
+		parsed, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
+		if err != nil {
+			t.Fatalf("expected valid for unique %s, got %v: %v", field, err, diagnostics)
+		}
+		if !parsed.Entities[0].Fields[0].Unique {
+			t.Fatalf("%s: Field.Unique is false after decoding unique: true", field)
+		}
+	}
+
+	// The budget is per entity, not per document: two entities may each
+	// declare one unique field.
+	doc := `
+version: "0.3"
+app: { name: x, title: X }
+entities:
+  - name: Foo
+    label: Foo
+    patterns: [crud]
+    fields:
+      - { name: code, type: string, unique: true }
+  - name: Bar
+    label: Bar
+    patterns: [crud]
+    fields:
+      - { name: code, type: string, unique: true }
+`
+	if _, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc)); err != nil {
+		t.Fatalf("expected one unique per entity to be legal, got %v: %v", err, diagnostics)
 	}
 
 	// Unique forbidden on reference types.
 	doc = strings.Replace(fieldTypesDoc, "%s", `
       - { name: owner, type: reference, target: User, unique: true }
 `, 1)
-	_, diagnostics, err = bir.ParseWithDiagnostics([]byte(doc))
+	_, diagnostics, err := bir.ParseWithDiagnostics([]byte(doc))
 	if err == nil {
 		t.Fatalf("expected error for unique on reference, got diagnostics=%v", diagnostics)
 	}

@@ -98,8 +98,8 @@ rules:
     capability: C10
     m1_status: out-of-model
     track_a: StorePartnerRequest rules unique:m_partner,code（手写）
-    track_b: 无法渲染——BIR 字段/constraints 均无 unique 语义（唯一性仅存在于 backend.ir 列级）
-    evidence: "Track A Request 代码形态；Track B 请求无 unique → 业务能力缺口样本，计分子（见 out-of-model-registry.yaml）"
+    track_b: M1 产物无法渲染（当时 BIR 字段/constraints 均无 unique 语义）；现 BIR 已可声明 unique: true（spec/02 §3.1 / L2-FTS-008），重生成即产出入参 unique 规则
+    evidence: "Track A Request 代码形态；M1 Track B 请求无 unique ⇒ M1 时点的能力缺口样本，计分子。2026-10-20 勘误（impl-46）：BIR 已有 unique，本条不再是模型外条目；M1 计数按快照保留（见 out-of-model-registry.yaml）"
   - id: BR-10
     entity: Linkman
     weight: 2
@@ -178,7 +178,7 @@ rules:
     capability: C10
     m1_status: deferred
     track_a: 手填 + unique 已实现；自动生成（AutoCode A-only 覆盖报价/订单号，Partner 未启用规则）
-    track_b: 手填已实现；unique 与 sequence 均缺 BIR 语义
+    track_b: 手填已实现；unique 于 M1 时点缺 BIR 语义（现已有：spec/02 §3.1 / L2-FTS-008）；sequence 仍缺（M3）
     evidence: "AutoCode 归 A-only（见 out-of-model-registry.yaml）；sequence 归 M3"
   - id: BR-18
     entity: QuotationLine

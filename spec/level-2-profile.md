@@ -240,3 +240,23 @@ MySQL: `DATE` for `date`, `DATETIME` for `datetime`). MySQL silently truncates a
 value carrying a time component into a `DATE` column (Note 1292 — the row still
 inserts, and strict mode does not raise it to an error); the specification MUST
 NOT claim strict mode rejects that truncation.
+
+**L2-FTS-008 — Field-level `unique` (spec/02-kernel.md §3.1).** The declaration
+face is §3.1's and this section does not restate it as a second truth: a scalar
+field MAY declare `unique: true` (default false), at most one field per entity
+MAY declare it, and every violation is `KERN-009`. What Level 2 adds is the
+obligation to carry an accepted declaration through to the artifact:
+
+| 义务 | 落点 | 要求 |
+|------|------|------|
+| 载体 | BIR `Field.unique` → TIR `Field.Unique` → CapIR `InputField.unique` | 三处同值；MUST NOT 在任一中间层丢失或改写 |
+| 入参契约 | `tir.Constraint{Kind: "unique", Table, Column}` | 写路径 MUST 产出唯一性拒绝规则（422），MUST NOT 让冲突落到数据库错误或 500 |
+| 物理约束 | target 的列 / 索引声明 | `unique: true` MUST 产生物理唯一约束（唯一索引或 `UNIQUE` 子句）；只做应用层查重 MUST NOT 视为满足 §3.1 |
+| 复合字段 | `money` / `quantity` / `address` 的卫星列 | MUST NOT 继承 `unique`（`internal/lower/composite.go` 清零）；复合唯一在本版本不可表达 |
+
+- 标量闭集与 `internal/bir/validate.go` 一致：`string` | `integer` | `enum`。
+  其余类型（含 `boolean` / `decimal` / `date` / `datetime`）声明 `unique: true`
+  MUST 报 `KERN-009`。
+- 「每实体≤1」是**实体级**不变量而非文档级：两个实体各自声明一个 unique 合法。
+- 本版本没有复合唯一（`Constraint.kind: unique` 仍 `Unspecified`，§2.6），也没有
+  命名或条件唯一；`unique` 只是字段级布尔位，不带谓词。

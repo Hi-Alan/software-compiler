@@ -1,0 +1,24 @@
+impl-46 完成。核心结论：`unique` 的**运行期判定早已存在**，缺的是契约、Profile 与语料三处口径；本批只补这三处，未动 `validate.go`。
+
+**改动**
+
+| 面 | 文件 | 内容 |
+|---|---|---|
+| schema | `schemas/business.ir.schema.yaml:265` | field 增 `unique`（boolean，optional），描述对齐 §3.1；`allOf` 末条（:372）补标量守卫 `string|integer|enum`，与 `validate.go:287` 同集 |
+| Profile | `spec/level-2-profile.md:244` | 新增 `L2-FTS-008`：明写「声明面即 §3.1，本节不制造第二份真值」；义务表载 载体三处同值 / 入参 422 / 物理唯一约束 / 复合卫星列不继承 |
+| 语料 | `out-of-model-registry.yaml` BR-09、`business-rules-registry.yaml` BR-09/BR-17 | 过时断言改为「M1 时点缺失，现 BIR 已可表达」；M1 计数按快照保留（重算须整份重出 `diff-m1.md`，本批不伪造历史） |
+| 测试 | `internal/bir/schema_consistency_test.go:111` | 新增 `TestSchemaDeclaresUniqueFieldFlag`：schema 键位 + `Field` yaml tag + 解码后位；顺带把反射助手改名 `yamlKeys` |
+| 测试 | `internal/bir/field_types_test.go:303` | 扩为三标量正例（含解码断言）、跨实体各一正例、原有两条 `KERN-009` 负例不变 |
+
+**发现（值得记录）**：`examples/led-erp-full/business.ir.yaml:18,41` 早已写 `unique: true`，而 schema 的 `additionalProperties: false` 会判它非法——即改动前 schema 与自家正例互相矛盾。这比「少一条属性」更能说明 GAP 的实质。
+
+**验证**
+```
+go test ./internal/bir/... -count=1
+ok  github.com/Alan/SoftwareCompiler/internal/bir  0.560s
+```
+未 regen golden（schema 不入运行期，判定逻辑未改）。
+
+**残余（已登记，未放宽）**：渲染侧 `unique.rule.jet` 只产写路径查重，migration/model 不消费 `TIR.Field.Unique` ⇒ §3.1「MUST 产物理唯一约束」的 DB 半边仍未接线；另 `unique` 无版本门控（0.2 文档可用）属独立决策。
+
+closeout：`reports/cap-audit-impl-46-closeout.md`；对账表 B 已改「已闭合」并重算 25/6（对账前 23/6），新增 §12；`PROGRESS.md` 下一步 → **impl-47 spec/05**。未开新 KERN 号、未 commit、未写 memory。

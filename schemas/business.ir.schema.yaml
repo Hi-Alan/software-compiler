@@ -262,6 +262,19 @@ properties:
               name: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
               type: { type: string, enum: [string, enum, reference, integer, boolean, principal, decimal, money, quantity, address, date, datetime, localized_string], description: "`date`/`datetime` are BIR 0.5 (RFC-0023); they take no type parameters (no currency/unit/scale) and require version >= 0.5 (PROC-001 otherwise). `date` is a pure date, `datetime` is date + time. `localized_string` is BIR 0.6 (RFC-0007 §7.0/§11.5); its `locales`/`fallback` parameters are checked against the application-level `locales:` (I18N-008/009) and it names NO storage shape." }
               required: { type: boolean }
+              unique:
+                type: boolean
+                description: >
+                  Field-level uniqueness (spec/02-kernel.md §3.1; Level 2
+                  obligations in spec/level-2-profile.md `L2-FTS-008`).
+                  Scalar fields only — `string` | `integer` | `enum`; any
+                  other type is KERN-009 (the `allOf` below states the same
+                  restriction). At most ONE field per entity may declare it;
+                  a second one is KERN-009. The declaration MUST become a
+                  physical unique constraint in the lowered target (lower
+                  carries it on the field and in the input contract), not a
+                  presentation hint. Composite uniqueness is not expressible
+                  in this version.
               label: { type: string }
               currency: { type: string, pattern: "^[A-Z]{3}$", description: "Money-only (BIR 0.3, RFC-0015). ISO 4217 currency code, fixed per field. From BIR 0.4 (RFC-0017) it MUST be an entry of the top-level `currencies` table." }
               unit: { type: string, pattern: "^[A-Za-z0-9]{1,16}$", description: "Quantity-only (BIR 0.3, RFC-0015; BIR 0.4, RFC-0017). Unit-of-measure code; from BIR 0.4 it MUST be a member of some dimension in the top-level `units` table." }
@@ -356,6 +369,13 @@ properties:
                   required: [unit]
                 else:
                   not: { required: [unit] }
+              - if:
+                  properties: { type: { enum: [string, integer, enum] } }
+                  required: [type]
+                then:
+                  required: []
+                else:
+                  not: { required: [unique] }
         relations:
           type: array
           uniqueItems: true

@@ -6,7 +6,7 @@
 |------|-----|-----|
 | 44 | ~~**CONF-REL-03** — search 动词 registry + 可渲染片段（laravel / laravel-cap / gin）~~ **✅ impl-44** | M |
 | 45 | ~~**CONF-REL-02 残余（lower）** — `onDeleteClosedSet` 含 `reparent`，与 BIR 四值一致~~ **✅ impl-45** | M |
-| 46 | **GAP-KERN-TYPES-1** — schema `unique`、L2-FTS-008、语料勘误 | M/S |
+| 46 | ~~**GAP-KERN-TYPES-1** — schema `unique`、L2-FTS-008、语料勘误~~ **✅ impl-46** | M/S |
 | 47 | **STALE-CAP-ACT-SVC-2** — `spec/05` 剩余 Unspecified → 语义指针 | S |
 | 48 | **GAP-PRESENT-1…4** — RFC-0025 §7.2–7.4 吸收为 `spec/11-presentation-authoring.md` | S |
 | 49 | **GAP-ANL-01** — RFC-0026 §5–8 吸收为 `spec/12-analytics-track.md` | S |

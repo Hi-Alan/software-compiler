@@ -3,7 +3,7 @@
 > 归属：`docs/examples/led-erp-full/` ｜ 阶段：M1-9 ｜ 依据：方案 v2 §1 命题③（表达力·模型外扩展占比）+ VALIDATION.md §3
 > 纪律（v2 §0 重申）：**纯格式差异零计入**——只有「业务能力缺失 / BIR+Pattern 无法表达而须手写」才计入分子。
 > 分母口径：`business-rules-registry.yaml`（逐条合计 41）。分子含 BR 权重项与 A-only 隔离扩展点两类，分别说明。
-> 复核声明：全部条目均以「Track B 产物缺该语义 / Track A 需手写」为据；任何一条若实际可由 BIR 表达，即应移除（review 硬检查项）。
+> 复核声明：全部条目均以「Track B 产物缺该语义 / Track A 需手写」为据；任何一条若实际可由 BIR 表达，即应移除（review 硬检查项）。M1 快照条目若其后由 BIR 闭合，就地勘误并保留 M1 计数（重算属新版本口径，需连同 `diff-m1.md` 一起改）。
 
 registry:
   version: 1
@@ -17,10 +17,14 @@ items:
     weight: 2
     rule: Partner 编码唯一
     reason: >
-      BIR 字段与 constraints 词汇均无 unique 语义（唯一性仅存在于 backend.ir 列级 unique:boolean），
-      编译产物无法渲染唯一约束；Track A 在 StorePartnerRequest 手写 rules unique:m_partner,code。
-      属「规则存在但模型缺表达能力」的能力缺口样本，计入分子。
-    track_b_gap: 生成 StorePartnerRequest 无 unique
+      【2026-10-20 勘误 · impl-46，本条已由 BIR 闭合】M1 时点：BIR 字段与 constraints
+      词汇均无 unique 语义，编译产物无法渲染唯一约束；Track A 在 StorePartnerRequest
+      手写 rules unique:m_partner,code ⇒ 计入分子。该前提现已失效：`spec/02-kernel.md`
+      §3.1 立「标量 Field MAY 声明 unique: true；每实体≤1；违反 KERN-009；MUST 产物理
+      唯一约束」，`Field.unique` 经 lower 落到 TIR `Field.Unique` 与入参契约
+      `unique:{table},{column}`（Level 2 义务见 `L2-FTS-008`）。⇒ BR-09 不再是模型外
+      条目；本行与分子计数保留 M1 快照口径（重算须连同 `diff-m1.md` 改，不在本批）。
+    track_b_gap: M1 产物无 unique（现可表达：BIR Field.unique + 入参 unique 规则）
     track_a_manual: app/Http/Requests/StorePartnerRequest.php（unique:m_partner,code）
 
   # ---------- B. A-only 隔离扩展点（freeze.md §4，不进 BIR；计数与 BR 权重隔离） ----------
