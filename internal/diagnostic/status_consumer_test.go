@@ -14,10 +14,17 @@ var patternStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
-func patternCodesByStatus(status diagnostic.Status) map[string]bool {
+// The KERN namespace uses the same naming-only allowlist as PAT: the registry
+// and this file name codes for bookkeeping, they are not production raisers.
+var kernelStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
+func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
-		if d.Namespace != diagnostic.NamespacePattern || d.Status != status {
+		if d.Namespace != ns || d.Status != status {
 			continue
 		}
 		out[d.Code] = true
@@ -85,11 +92,29 @@ func assertReservedCodesHaveNoRaisingSite(t *testing.T, reserved map[string]bool
 // TestActivePatternCodesHaveARaisingSite mirrors TestActiveAnalysisCodesHaveARaisingSite
 // for the PAT namespace (spec/06 §5.3.2 D4 SHOULD).
 func TestActivePatternCodesHaveARaisingSite(t *testing.T) {
-	assertActiveCodesHaveRaisingSite(t, patternCodesByStatus(diagnostic.StatusActive), patternStatusNamingOnly)
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespacePattern, diagnostic.StatusActive), patternStatusNamingOnly)
 }
 
 // TestReservedPatternCodesHaveNoRaisingSite mirrors TestReservedAnalysisCodesHaveNoRaisingSite
 // for PAT (cap-audit batch3b regression baseline).
 func TestReservedPatternCodesHaveNoRaisingSite(t *testing.T) {
-	assertReservedCodesHaveNoRaisingSite(t, patternCodesByStatus(diagnostic.StatusReserved), patternStatusNamingOnly)
+	assertReservedCodesHaveNoRaisingSite(t, codesByStatus(diagnostic.NamespacePattern, diagnostic.StatusReserved), patternStatusNamingOnly)
+}
+
+// TestActiveKernelCodesHaveARaisingSite applies the same gate to the KERN
+// namespace (spec/06 §5.3.2 D4; cap-audit impl-15).
+func TestActiveKernelCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceKernel, diagnostic.StatusActive), kernelStatusNamingOnly)
+}
+
+// TestReservedKernelCodesHaveNoRaisingSite is the reserved half of the KERN
+// gate. Every KERN code is Active today, so the test skips with an explicit
+// reason instead of passing vacuously; it starts policing D3 the moment a
+// reserved KERN code lands.
+func TestReservedKernelCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceKernel, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Skip("no Reserved KERN codes: every KERN code is Active today (nothing for D3 to check)")
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, kernelStatusNamingOnly)
 }

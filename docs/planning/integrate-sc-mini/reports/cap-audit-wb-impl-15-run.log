@@ -1,0 +1,13 @@
+KERN 闸门已落地并通过。
+
+**改动**
+- `internal/diagnostic/status_consumer_test.go`：`patternCodesByStatus` 泛化为 `codesByStatus(ns, status)`；新增 `kernelStatusNamingOnly`（同 PAT：`codes.go` + 本文件）与两个测试 `TestActiveKernelCodesHaveARaisingSite` / `TestReservedKernelCodesHaveNoRaisingSite`，复用既有 helper。
+- `spec/06`：§5.3.4.1 闸门示例改为「PAT、KERN 与 PRES」（PAT/KERN → `status_consumer_test.go`，PRES 仍指 `analysis_codes_test.go`）；§5.3.2 Informative 的「KERN 待补」句同步删去，否则与新事实矛盾。
+- DECISION 表：GAP-INFRA-3 行下补收口脚注，事实列与「下一实现批」改为 PROC 半。
+- 新增 `docs/planning/integrate-sc-mini/reports/cap-audit-impl-15-closeout.md`。
+
+**验证**
+- KERN 共 16 码，全部 `active`，均有抛出点 → 无需 flip，`codes.go` 未动，未开新号。
+- `go test ./internal/diagnostic/... -count=1` → `ok`；四道闸门中 KERN reserved 半显式 `SKIP`（今日无 reserved KERN 码），非 vacuous pass。
+
+**需要你知道的一条残余**：KERN-012 的唯一生产站点是 `internal/lower/reporting.go` 的 `fmt.Errorf("… (KERN-012)")` 文本，不是结构化诊断。闸门判据是「字符串字面量站点」，因此**机械通过**，但 D2 的「结构化载体」要求并未满足——即审计里的 GAP-KERN-TYPES-6。处置（补 `spec/02` §5 行，或按 D5 翻 reserved）涉及码表/规范决策，我按本单边界未动，只写进 closeout §5。
