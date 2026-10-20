@@ -65,6 +65,7 @@ entities:
       indexes:
         - columns:
             - code
+          unique: true
     - name: Partner
       label: 经销商
       table: partners
@@ -175,6 +176,9 @@ entities:
               column: updated_at
               type: timestamp
       indexes:
+        - columns:
+            - code
+          unique: true
         - columns:
             - name
     - name: Linkman

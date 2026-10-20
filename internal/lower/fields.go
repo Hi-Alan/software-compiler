@@ -67,17 +67,36 @@ func (l *lowering) lowerEntity(ec *capir.EntityCapabilities, in *capir.EntityInp
 		out.Tree = l.tree(ec)
 	}
 
+	// A declared unique scalar field requires a physical unique constraint
+	// (BIR §3.1 / L2-FTS-008). The constraint is a storage fact: a read
+	// surface crop (authz.Cropped) trims the response key set, never the
+	// schema, so cropped fields keep their constraint. `unique` is gated to
+	// the scalar closed set upstream (internal/bir validate.go), so the
+	// lowering does not re-derive that rule here.
+	unique := map[string]bool{}
+	for i := range in.Fields {
+		f := &in.Fields[i]
+		if !f.Unique {
+			continue
+		}
+		col := columnFor(f)
+		out.Indexes = append(out.Indexes, tir.Index{Columns: []string{col}, Unique: true})
+		unique[col] = true
+	}
+
 	// The keyword-search index, mirroring the v1 table builder
 	// (internal/pass lower.go buildTable): one secondary index on the list
 	// page's *singular* search column — v1 indexes `page.Search`, never the
 	// plural `page.SearchFields`. The column is dropped when it is cropped
 	// from every response, exactly as the endpoint's Search is filtered, and
 	// no index is emitted when the entity declares no list search field.
-	// The v1 builder emits an unnamed, non-unique index; tir.Index carries
-	// those same facts (no Name/Unique today — the v1 lowering sets neither).
+	// A column that already carries the unique constraint above needs no
+	// second plain index: the unique index serves the same lookups.
 	if search, _ := listSearch(ec); search != "" && !authz.Cropped[search] {
 		if f := l.field(in, search); f != nil {
-			out.Indexes = append(out.Indexes, tir.Index{Columns: []string{columnFor(f)}})
+			if col := columnFor(f); !unique[col] {
+				out.Indexes = append(out.Indexes, tir.Index{Columns: []string{col}})
+			}
 		}
 	}
 

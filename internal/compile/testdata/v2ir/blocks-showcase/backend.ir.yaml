@@ -75,6 +75,7 @@ entities:
       indexes:
         - columns:
             - code
+          unique: true
     - name: BlockTicket
       label: 工单
       table: block_tickets

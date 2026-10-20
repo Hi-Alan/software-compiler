@@ -12,5 +12,5 @@ CREATE TABLE {{ .Entity.Table }} (
 );
 {{- ec := . }}
 {{- range ec.Entity.Indexes }}
-CREATE INDEX {{ ec.Entity.Table }}_{{ join(.Columns, "_") }}_index ON {{ ec.Entity.Table }} ({{ join(.Columns, ", ") }});
+CREATE {{ if .Unique }}UNIQUE {{ end }}INDEX {{ ec.Entity.Table }}_{{ join(.Columns, "_") }}_{{ if .Unique }}unique{{ else }}index{{ end }} ON {{ ec.Entity.Table }} ({{ join(.Columns, ", ") }});
 {{- end }}

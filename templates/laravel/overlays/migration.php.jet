@@ -15,7 +15,7 @@ return new class extends Migration
             $table->softDeletes();
 {{- end }}
 {{- range .Entity.Indexes }}
-            $table->index([{{ range i, c := .Columns }}{{ if i > 0 }}, {{ end }}'{{ c }}'{{ end }}]);
+            $table->{{ if .Unique }}unique{{ else }}index{{ end }}([{{ range i, c := .Columns }}{{ if i > 0 }}, {{ end }}'{{ c }}'{{ end }}]);
 {{- end }}
         });
     }

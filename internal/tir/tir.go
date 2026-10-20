@@ -127,8 +127,10 @@ type Entity struct {
 	// becomes its source when DP lands (S1 keeps GetKeys ≡ ListKeys until
 	// detail views exist, S3-0 §11).
 	ReadShape ReadShape `yaml:"read_shape"`
-	// Indexes are the secondary indexes the lowering derives (currently the
-	// keyword-search column, mirroring the v1 table builder).
+	// Indexes are the secondary indexes the lowering derives: the physical
+	// unique constraints a declared `unique` field requires (BIR §3.1 /
+	// L2-FTS-008) and the keyword-search column, mirroring the v1 table
+	// builder.
 	Indexes []Index `yaml:"indexes,omitempty"`
 	// SoftDelete / DeletedAtColumn carry the crud-behaviors soft-delete
 	// policy (CapIR DeleteSemantics == "soft_delete"): the target emits the
@@ -262,6 +264,11 @@ type ReadKey struct {
 // Index is a secondary index over physical columns.
 type Index struct {
 	Columns []string `yaml:"columns"`
+	// Unique marks the index as a physical uniqueness constraint rather than
+	// a plain lookup index. Source: a scalar field's declared `unique`
+	// (BIR §3.1, L2-FTS-008); the flag is the structural fact, and the
+	// constraint's spelling belongs to the target template.
+	Unique bool `yaml:"unique,omitempty"`
 }
 
 // Field is one storage field with every structural fact a target template
