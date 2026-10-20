@@ -1,0 +1,31 @@
+impl-55 完成。
+
+## 改了什么
+
+1. **`SearchAction` 赋值（步骤 1）**：无需补。`buildListPageContext`（`internal/render/v2/context_frontend.go:1158`）是两个前端 target 共用的构造器，vue 早已拿到同一份 face；缺的只是模板挂载点。
+
+2. **`templates/vue/overlays/list.vue.jet`**
+   - import：有 `SearchAction` 时 import search caller，否则仍 `list{{ .Entity }}`。
+   - 新增 `buildQuery()`（仅在 search 宿主导出）：目标声明的分页 size（声明了 `page_key` 时带 `page: 1`）+ 非空 `keywords` + 声明 filter 时并入 `filterQuery()`。
+   - `load()`：search 时 `await search{{ .Entity }}(buildQuery())`，否则原分支整段不变（非 search 页面产物逐字未变，已用 lifecycle 语料核验）。
+
+3. **测试**：`TestRenderFrontendMountsSearchSurface` 的 list 页子测从 cap-only 扩成 vue-tdesign / vue-cap 双例，断言调用 search caller、import 同名、不再出现 `await listQuote(`、`buildQuery` 带 `keywords`。
+
+## 验证
+
+- `go test ./internal/render/v2/ -run 'SearchActionKinds|MountSearch|MountsSearchSurface' -v` → 全 PASS（含两个 list 页子例）
+- `go test ./internal/render/...` → 绿
+- `scc compile conformance/level-2/crud-search/input --frontend vue-tdesign`（laravel / gin 两个 backend）→ exit 0；`vue-cap` 复跑 → exit 0
+- 反证：模板 `{{- if .SearchAction }}` 改 `false` 后 vue 子测立刻 RED，回改即绿
+
+## 需要你知道的一个真问题（已记为残余 R1）
+
+两个前端 target 的 search 页都发 **`keywords`**，而三个后端模板（`laravel` / `laravel-cap` / `gin`）都读 **`query('search')`**。即 cap 与 vue 的 search 页当前**能编译但关键字不过滤**。本次按任务要求与 cap 对齐（`keywords`），没有单方面改后端或 cap——键名归 wire 还是归 target 需要先裁。其余残余：R2 filter 信封→impl-56、R3 vue 页无分页 UI、R4 无 TS 工具链。
+
+## 文档
+
+- 新增 `reports/cap-audit-impl-55-closeout.md`
+- `tasks/capability-audit-wave9.md` 行 55 标 ✅
+- `PROGRESS.md` → 下一步 impl-56
+
+未改 cel_types，未 commit，未写 memory。

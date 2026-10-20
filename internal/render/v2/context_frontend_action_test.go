@@ -691,29 +691,50 @@ func TestRenderFrontendMountsSearchSurface(t *testing.T) {
 			}
 		})
 	}
-	// The cap shell's list page is the mount point: one request builder,
-	// aimed at the search route when the wire serves one.
-	t.Run("vue-cap list page reads the search route", func(t *testing.T) {
-		r := loadRealFrontendTarget(t, "vue-cap")
-		r.SetWire(w)
-		out := NewWriter(t.TempDir())
-		be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
-		if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
-			t.Fatalf("render frontend: %v", err)
-		}
-		page := readFileString(t, filepath.Join(out.root, "frontend/src/views/QuoteList.vue"))
-		if !strings.Contains(page, "const res = await searchQuote(buildQuery())") {
-			t.Errorf("list page does not read the search route:\n%s", page)
-		}
-		if !strings.Contains(page, "import { searchQuote,") {
-			t.Errorf("list page does not import the search caller:\n%s", page)
-		}
-		// The crud list caller must not survive as a second read: one page,
-		// one request.
-		if strings.Contains(page, "await listQuote(") {
-			t.Errorf("list page still reads the crud list route:\n%s", page)
-		}
-	})
+	// Both list pages are the mount point: one request builder, aimed at the
+	// search route when the wire serves one. The targets differ only in how
+	// they open the response envelope — the cap shell reads `res.data`, the
+	// plain page destructures — so the shared fact pinned here is the call
+	// and the one builder behind it.
+	for _, tc := range []struct {
+		target string
+		call   string
+	}{
+		{"vue-tdesign", "const { data } = await searchQuote(buildQuery())"},
+		{"vue-cap", "const res = await searchQuote(buildQuery())"},
+	} {
+		t.Run(tc.target+" list page reads the search route", func(t *testing.T) {
+			r := loadRealFrontendTarget(t, tc.target)
+			r.SetWire(w)
+			out := NewWriter(t.TempDir())
+			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
+				t.Fatalf("render frontend: %v", err)
+			}
+			page := readFileString(t, filepath.Join(out.root, "frontend/src/views/QuoteList.vue"))
+			if !strings.Contains(page, tc.call) {
+				t.Errorf("list page does not read the search route:\n%s", page)
+			}
+			if !strings.Contains(page, "import { searchQuote") {
+				t.Errorf("list page does not import the search caller:\n%s", page)
+			}
+			// The crud list caller must not survive as a second read: one
+			// page, one request.
+			if strings.Contains(page, "await listQuote(") {
+				t.Errorf("list page still reads the crud list route:\n%s", page)
+			}
+			// The search host's one request builder carries the pager
+			// envelope and the keyword — the same envelope the cap page's
+			// builder sends, so the two targets cannot disagree about what
+			// one search read contains.
+			if !strings.Contains(page, "function buildQuery(): Record<string, unknown>") {
+				t.Errorf("list page has no request builder:\n%s", page)
+			}
+			if !strings.Contains(page, "params.keywords = keyword.value.trim()") {
+				t.Errorf("list page's request builder does not carry the keyword:\n%s", page)
+			}
+		})
+	}
 }
 
 // --- helpers ---------------------------------------------------------------

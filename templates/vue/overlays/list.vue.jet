@@ -11,7 +11,7 @@ import { useRouter } from 'vue-router'
 import PageFrame from '@/components/PageFrame.vue'
 import type { LayoutNode, LayoutRegions } from '@/components/layout'
 {{- end }}
-import { list{{ .Entity }}{{ if .RowDelete }}, remove{{ .Entity }}{{ end }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
+import { {{ if .SearchAction }}{{ .SearchAction.Function }}{{ else }}list{{ .Entity }}{{ end }}{{ if .RowDelete }}, remove{{ .Entity }}{{ end }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const loading = ref(false)
@@ -37,10 +37,35 @@ const columns = [
 {{- end }}
 ]
 
+{{- if .SearchAction }}
+
+// The search endpoint is this page's read when the wire serves one: the
+// envelope below is the list envelope either way, and the caller is the one
+// api.ts exported for the contract's search route. Same rule as the cap
+// target's list page — one page, one read.
+function buildQuery(): Record<string, unknown> {
+  const params: Record<string, unknown> = { {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }}{{ if .Pager.PageKey }}, {{ .Pager.PageKey }}: 1{{ end }} }
+  if (keyword.value.trim()) {
+    params.keywords = keyword.value.trim()
+  }
+{{- if .Filters }}
+  // The filter bar narrows THIS read rather than opening a second one
+  // (S6a batch 3): the bar's values merge into the request the page already
+  // makes. Same rule as the cap target's list page.
+  Object.assign(params, filterQuery())
+{{- end }}
+  return params
+}
+{{- end }}
+
 async function load() {
   loading.value = true
   try {
+{{- if .SearchAction }}
+    const { data } = await {{ .SearchAction.Function }}(buildQuery())
+{{- else }}
     const { data } = await list{{ .Entity }}({{ if .Filters }}withSearch(filterQuery()){{ else }}{ search: keyword.value || undefined, {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }} }{{ end }})
+{{- end }}
     rows.value = data.data ?? data
   } finally {
     loading.value = false
