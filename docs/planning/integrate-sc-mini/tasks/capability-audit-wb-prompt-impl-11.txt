@@ -1,0 +1,17 @@
+角色：WorkBuddy 主会话（纯 spec 文本，S 面）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（推荐默认：GAP-INFRA-6 优先 S 批）
+- spec/06-processing-and-diagnostics.md §5.3（4.7 已扩写，勿推翻）
+- internal/compile/compile.go Check 对 warning 的合并行为
+- reports/cap-audit-impl-9-closeout.md（PAT 闸门已存在）
+
+任务（impl-11 / GAP-INFRA-6 立法切片）：
+1. 在 `spec/06` §5.3 增一小节（≤40 行）：**severity × 符合性** — error MUST 使 compile/check 失败；warning MUST NOT 单独导致失败；与 `compile.Check` / Expand warning 通道一致。引用 PAT/PRES 机器闸门为 SHOULD 示例（指向 `internal/diagnostic/status_consumer_test.go` 与 `analysis_codes_test.go`，informative）。
+2. 若 Level Profile 有冲突句，改一句指针回 spec/06，不双表。
+3. 更新 DECISION 表 GAP-INFRA-6 行脚注「spec 句已落地，测试另批」。
+4. 写 `reports/cap-audit-impl-11-closeout.md`；`rg 'severity.*符合性|warning MUST NOT' spec/06`.
+
+禁止：改 Go；开新诊断号；regen golden；commit；`.workbuddy/memory/**`。

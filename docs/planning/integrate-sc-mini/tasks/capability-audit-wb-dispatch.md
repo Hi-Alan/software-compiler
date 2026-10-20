@@ -30,7 +30,8 @@
 | 2026-10-19 | WB-impl-5（`capability-audit-wb-prompt-impl-5.txt`） | ✅ `cap-audit-impl-5-closeout.md`；日志 `cap-audit-wb-impl-5-run.log` |
 | 2026-10-19 | WB-impl-8（`capability-audit-wb-prompt-impl-8.txt`） | ✅ Cursor 等价 → `cap-audit-impl-8-closeout.md`（CLI 未跑通） |
 | 2026-10-19 | WB-impl-9（`capability-audit-wb-prompt-impl-9.txt`） | ✅ Cursor 等价 → `cap-audit-impl-9-closeout.md` |
-| 2026-10-19 | WB-impl-10（`capability-audit-wb-prompt-impl-10.txt`） | ⏳ 派发中 — INDEX 机制 GAP owner 决策包；日志 `cap-audit-wb-impl-10-run.log` |
+| 2026-10-19 | WB-impl-10（`capability-audit-wb-prompt-impl-10.txt`） | ✅ Cursor 等价 → `DECISION-2026-10-19-index-mechanism-gaps.md` + impl-10 closeout |
+| 2026-10-19 | WB-impl-11（`capability-audit-wb-prompt-impl-11.txt`） | ⏳ 派发中 — GAP-INFRA-6 severity×符合性；日志 `cap-audit-wb-impl-11-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：
@@ -44,12 +45,12 @@ codebuddy -p -y --permission-mode bypassPermissions \
 
 **实现批 closeout**：`cap-audit-impl-{1..8}-closeout.md`（impl-8 待 WB）。
 
-**本机派 impl-10**：
+**本机派 impl-11**：
 
 ```bash
 docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh -y --permission-mode bypassPermissions --model Deepseek-V4.1-Flash \
-  -p "$(cat docs/planning/integrate-sc-mini/tasks/capability-audit-wb-prompt-impl-10.txt)" \
-  2>&1 | tee docs/planning/integrate-sc-mini/reports/cap-audit-wb-impl-10-run.log
+  -p "$(cat docs/planning/integrate-sc-mini/tasks/capability-audit-wb-prompt-impl-11.txt)" \
+  2>&1 | tee docs/planning/integrate-sc-mini/reports/cap-audit-wb-impl-11-run.log
 ```
 
 ---

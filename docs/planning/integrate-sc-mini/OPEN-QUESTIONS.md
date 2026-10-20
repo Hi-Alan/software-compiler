@@ -455,3 +455,14 @@ A（只列可查询）—— 「不泄漏禁止字段」是 catalog 作为**授�
 - ⇒ 与 `analytics.json.rejected_fields` 的口径差异是**有意分工**（诊断留痕归 `analytics.json`，
   授权面不泄漏归 `catalog.json`），不是待修的不一致。
 - 若将来改判为 B，改动点就是 `:181-183` 那处 `continue` + 重生成 golden，不涉及第二处定义。
+
+---
+
+## INDEX 机制 GAP（2026-10-19）
+
+能力审计 INDEX §4.2 中 **GAP-INFRA-2…-10** 与 **STALE-INFRA/KERN/RPT**（17 条）已收成 owner 决策包，**未裁决**：
+
+- **决策表**：[`reports/DECISION-2026-10-19-index-mechanism-gaps.md`](reports/DECISION-2026-10-19-index-mechanism-gaps.md)
+- **已施工勿重复**：批 4.7（`spec/06` §5.3）· impl-9（PAT 双向闸门）· impl-8（`auth_trimmed`）
+- **建议 owner 两枚章**：机制包（INFRA-2/3/6…） vs 陈旧包（STALE 映射/勘误）；见决策表 §3
+- **closeout**：[`reports/cap-audit-impl-10-closeout.md`](reports/cap-audit-impl-10-closeout.md)

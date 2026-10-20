@@ -1,0 +1,62 @@
+# 裁：INDEX 机制 GAP / STALE（2026-10-19）
+
+> **状态：待 owner 裁**（非 binding 默认见「推荐默认」列）。  
+> **范围**：[`INDEX.md`](sc-mini-capability-audit-2026-10-19/INDEX.md) §4.2 中 **GAP-INFRA-2…-10** 与 **STALE-INFRA-1…4 / STALE-KERN-TYPES-3 / STALE-RPT-1…3**（17 条）。  
+> **已施工、勿重复**：文本批 **4.7**（`spec/06` §5.3 立法）· impl **9**（PAT Active/Reserved 双向闸门）· impl **8**（`auth_trimmed` lower 对齐）。
+
+## 0. 怎么用本表
+
+| 列 | 含义 |
+|----|------|
+| **事实** | 审计取证一句话 |
+| **选项** | 2–3 条路；**推荐默认**标注「非 binding」 |
+| **面** | S / M / L（单仓估计） |
+| **依赖** | 须先裁或先合入的前项 |
+
+---
+
+## 1. GAP-INFRA（机制）
+
+| ID | 事实 | 选项 A | 选项 B | 选项 C | 推荐默认（非 binding） | 面 | 依赖 |
+|----|------|--------|--------|--------|------------------------|----|------|
+| **GAP-INFRA-2** | 子段/中缀号位纪律只在 `code-mapping.md`，`spec/06` 与 Profile 表曾漂移 | **A** 以 §5.3 为唯一 normative，删/改 Profile 重复表（4.7 已起步，补 diff 收口） | **B** 新开 RFC 专章号位代数 | **C** defer 至下一大版本 | **A** | M | 4.7 已合入 |
+| **GAP-INFRA-3** | `StatusActive/Reserved` 与「有无 raiser」无双态条款；PAT/PRES 已有测试、KERN/PROC 无 | **A** §5.3 增「机器闸门」小节 + 逐族补测试（先 PAT✅、PRES✅，再 KERN） | **B** 仅文档 SHOUL D，不扩测试 | **C** 代码生成码表 from registry YAML | **A**（impl-11 可只写 spec 句；测试另批） | M | impl-9 |
+| **GAP-INFRA-5** | extension manifest 字段与断言语义在 `spec/07` 与仓库 manifest 形态不一致 | **A** 按 RFC-0032 + 现存 `conformance/extensions` 重写 §4.2 示例 | **B** 改 runner 迁就旧 §4.2 文字 | **C** defer | **A** | M | 4.8 |
+| **GAP-INFRA-6** | severity × 符合性（warning 是否 fail compile）无统一 MUST | **A** 在 §5.3/§7 写清：error fail、warning 不 fail（与 `compile.Check` 一致） | **B** 引入新 Profile 级开关 | **C** defer | **A** | S | 4.7 |
+| **GAP-INFRA-7** | 闭集覆盖闸门（registry 承诺 ⊆ 实现）无通用测试 | **A** 按族加 lockstep（PAT 已双向；下一 KERN 或 PROC） | **B** 只维护 planning 层 `code-mapping` | **C** defer | **A** 分族滚动 | L | INFRA-3 |
+| **GAP-INFRA-8** | once 写入 / staging / once-ABI golden 纪律未成文 | **A** RFC-0032 § + `spec/07` §4.4 对齐 impl-5 行为 | **B** 仅注释代码 | **C** defer | **A** | M | impl-5 |
+| **GAP-INFRA-9** | T2 scenario 与 derived smoke 断言闭集未立法 | **A** `spec/07` 列 MUST 断言族 + 指向 `conformance/` 目录 | **B** 只扩 golden 不写 spec | **C** defer | **A** | M | 4.8 |
+| **GAP-INFRA-10** | 作者面 CLI 集合（`scc` 子命令闭集）无 spec | **A** `spec/07` 或 MVP 文档列命令闭集 + smoke | **B** 仅 README | **C** defer | **B** | S | — |
+
+## 2. STALE-INFRA / KERN / RPT（映射与规范陈旧）
+
+| ID | 事实 | 选项 A | 选项 B | 选项 C | 推荐默认（非 binding） | 面 | 依赖 |
+|----|------|--------|--------|--------|------------------------|----|------|
+| **STALE-INFRA-1** | `spec/07` §4.2 manifest 形态与仓库 extension 不一致 | **A** 随 INFRA-5 一并改 §4.2 | **B** 标 §4.2 deprecated | **C** defer | **A** | S | INFRA-5 |
+| **STALE-INFRA-2** | `spec/07` §5.3 三处授权与 RFC-0032 错位 | **A** 4.8 closeout 清单逐处改 | **B** 整节重写 | **C** defer | **A** | S | 4.8 |
+| **STALE-INFRA-3** | `DEPR-001` 码位在码表不存在 | **A** 删映射行或注册 Reserved | **B** 实现 DEPR-001 | **C** defer | **A** 删/改 mapping | S | — |
+| **STALE-INFRA-4** | appendix-a provenance 证据缩窄后正文未跟 | **A** 缩 appendix 或补证据 | **B** 标 informative | **C** defer | **B** | S | — |
+| **STALE-KERN-TYPES-3** | `code-mapping.md` §4.2 五行映射到不存在的作者面/号位 | **A** code-drift 批：改「暂不迁移」+ 理由 | **B** 注册号位 | **C** defer | **A** | S | — |
+| **STALE-RPT-1** | `PAT-RPT-WARN-002` 映射行无码表无 raiser | **A** 删映射行（同 WRN-003 登记） | **B** 注册 002 + 实现 | **C** defer | **A** | S | — |
+| **STALE-RPT-2** | RFC-0018 §9.1 承诺 `PRES-PROJ-005/006` active 未发生 | **A** RFC 勘误改 Reserved/删除承诺 | **B** 实现投影检查 | **C** defer | **A** 文本勘误 | S | — |
+| **STALE-RPT-3** | `code-mapping.md` 前言状态注记过期 | **A** 与 §5.3 同步一句 | **B** 删前言 | **C** defer | **A** | S | 4.7 |
+
+---
+
+## 3. 建议 owner 一次裁什么
+
+不必 17 条逐条开会。建议 **两枚章**：
+
+1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
+2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
+
+**下一实现批（若只选一条开工）**：**GAP-INFRA-6**（S，severity×符合性一句 MUST）或 **STALE-RPT-1**（S，纯 mapping  hygiene）。
+
+---
+
+## 4. 验收 grep
+
+```bash
+rg -n 'GAP-INFRA|STALE-INFRA|STALE-KERN-TYPES-3|STALE-RPT' docs/planning/integrate-sc-mini/reports/DECISION-2026-10-19-index-mechanism-gaps.md | wc -l
+# expect ≥ 17 ID 行
+```
