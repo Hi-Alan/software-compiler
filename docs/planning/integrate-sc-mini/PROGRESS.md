@@ -2,7 +2,7 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> **最后更新：2026-10-20（波次 6 完成：impl-43 收口 — target schema 与 `LoadTarget`/五份模板三方对齐 + 守门测试；对账严格 open 归零）**
+> **最后更新：2026-10-20（波次 7 进行中：INDEX 剩余 8 条部分闭合 → impl-44…49；决策：RFC normative 吸收进 `spec/11`/`spec/12`）**
 > **2026-10-18 旁路交付（不动代码）**：`docs/rfcs/` 全部 26 份文件的「生产表达力审计」已完成并待第三方确认，入口见 [reports/rfc-audit-2026-10-18/HANDOFF.md](reports/rfc-audit-2026-10-18/HANDOFF.md)（索引 `INDEX.md` · 待拍板 29 项 `OWNER-DECISIONS.md` · 反矛盾终检 `CONCLUSION-CHECK.md`）。本轮未修改任何 RFC / spec / registry / pattern。
 > **2026-10-19 owner 建议（不动代码）**：29 项压成 7 问 + 附议包，见 [reports/DECISION-2026-10-19-rfc-audit-owner-recs.md](reports/DECISION-2026-10-19-rfc-audit-owner-recs.md)。与审计原文 6 处改判（D-02/D-04/D-07/D-15/D-18 收窄，D-19 降为批次）。
 > **2026-10-19 已裁 D-47**：7 问按推荐、附议包整包接受。原则＝执行滤镜（先一份真值、开口走已点名落点），不改 Q5「本代不开」。本轮不派实现。下一步若派：Q1 文本收口。台账 [DECISION-JOURNAL.md D-47](DECISION-JOURNAL.md)。

@@ -1,0 +1,17 @@
+角色：WorkBuddy（波次 7 · STALE-CAP-ACT-SVC-2 残余，S 面）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `spec/05-actions-and-capabilities.md` 行 ~44–49（Event 半边 Unspecified）、~119（Catalog 传输）、~144（扩展占比统计）、~191（ACT 事件勘误段）
+- impl-40 closeout；D-47 Q1 风格（指针化，不假装立法未实现行为）
+
+任务（impl-47）：
+1. 将上述 **Unspecified** 块改为：
+   - **EventName 词汇表 / 编排 / sync-async**：指向 Future L3 + `appendix-b` / RFC-0020 已裁边界；明确「本 Level Profile 不要求事件面符合性」。
+   - **Catalog 传输与存储**：指向 `theory/BM-SPEC.md` §3.3 语义 + 「传输绑定由 target/service 扩展，非编译器 core MUST」。
+   - **模型外扩展占比统计**：指向 `theory/BOSE.md` §6 公式 + 「编译器 MAY 输出 informatic 计数，MUST NOT 作为 L2 门禁」。
+2. 保持 §5 诊断表与 codes.go 对齐（勿改 CAP/ACT 条件）。
+3. closeout；对账 STALE-CAP-ACT-SVC-2 → 已闭合；PROGRESS → impl-48。
+
+禁止：改 Go；commit；memory。

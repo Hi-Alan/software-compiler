@@ -1,0 +1,15 @@
+角色：WorkBuddy（波次 7 · GAP-ANL-01，S 面 — spec 吸收）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `docs/rfcs/RFC-0026-analytics-track.md` §5–§8
+- `spec/03-patterns.md`（analytics 相关指针）；`spec/07-conformance.md` §4.4
+
+任务（impl-49）：
+1. 新建 **`spec/12-analytics-track.md`**（Status: **Normative**），吸收 RFC-0026 §5–8：`analysis.yaml` 契约、产物集与闸门、session 协议、PHP 运行时孔（可标「target 义务」处与 packages/analytics-laravel 指针对齐）。
+2. RFC-0026：§5–8 改 informative 指针 → `spec/12`；更新 Normative landing 句。
+3. 更新 `spec/README.md`；`spec/07` §4.4 增一句 analytics 规范落点 → `spec/12`。
+4. closeout；对账 GAP-ANL-01 → 已闭合；**刷新** `cap-audit-index-reconciliation-2026-10-19.md` §3 汇总（31/31 已闭合或明确标注非 blocking 残余）；`capability-audit-wave7.md` 全 ✅；PROGRESS §0 **波次 7 完成、INDEX blocking 对账全闭合**。
+
+禁止：改 Go；commit；memory。

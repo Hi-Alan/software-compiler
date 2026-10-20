@@ -1,0 +1,19 @@
+角色：WorkBuddy（波次 7 · GAP-KERN-TYPES-1，M/S）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `spec/02-kernel.md` §3.1（unique MUST）
+- `internal/bir/types.go` `Field.Unique`；`internal/bir/validate.go` unique 判定（已有）
+- `schemas/business.ir.schema.yaml` field 定义
+- `docs/examples/led-erp-full/` 内「无 unique」过时断言
+
+任务（impl-46）：
+1. BIR schema：标量 field 增加 `unique: boolean`（optional），描述对齐 §3.1。
+2. `spec/level-2-profile.md` 新增 **L2-FTS-008**（unique 声明、每实体≤1、KERN-009、lower 物理约束义务），与 §3.1 不冲突。
+3. 修正 led-erp-full 两处过时文案；若需示例 YAML 可增 `unique: true` 示范字段（最小 diff）。
+4. 增/扩 `internal/bir/*_test.go`：schema 可加载带 unique 的文档；重复 unique 仍 KERN-009。
+5. `go test ./internal/bir/... -count=1`。
+6. closeout；对账 GAP-KERN-TYPES-1 → 已闭合；PROGRESS → impl-47。
+
+禁止：开新 KERN 号；commit；memory。

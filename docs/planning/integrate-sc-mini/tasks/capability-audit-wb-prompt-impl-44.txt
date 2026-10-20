@@ -1,0 +1,23 @@
+角色：WorkBuddy（波次 7 · CONF-REL-03，M 面 — 生产力：让 search Pattern 能过渲染预检并产出可用 handler）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `spec/03-patterns.md` §4.1 actions 闭集（含 6 个 search 动词）
+- `internal/pattern/search.go`（Expand 产出的 action 名）
+- `templates/{laravel,laravel-cap,gin}/overlays/registry.yaml` 与 `methods/*.jet`
+- `docs/planning/integrate-sc-mini/reports/S3-0-search-crud-merge-analysis.md`（F1 缺口）
+- `conformance/level-2/crud-search/`（期望 CapIR action 面）
+
+任务（impl-44）：
+1. 在三份**后端** registry（laravel、laravel-cap、gin）的 `actions:` 注册闭集动词：
+   `search_list`, `list_saved_views`, `create_saved_view`, `update_saved_view`, `delete_saved_view`, `run_saved_view`（已有 `derive` 勿删）。
+2. 为每个动词新增或复用 **methods 片段**（`.php.jet` / `.jet`）：
+   - `search_list` SHOULD 复用 list 的 C1/C2 检索逻辑（见 `list.php.jet` / `list.jet`），方法名与路由由 `action_methods`（Laravel）或 gin 路由惯例对齐。
+   - saved-view 四动词 + `run_saved_view` MAY 先实现**最小可用** REST（占位表/内存或 TODO 注释 + 501 仅当无法无 DB 迁移完成；优先 Laravel 可编译、gin 可编译）。禁止空 registry 键。
+3. Laravel：`action_methods` 为 search 动词映射合理路由方法名（勿与 apiResource 五动词冲突）；注释说明 search 端点路径来自 CapIR（`/resource/search`）。
+4. 增测试：`internal/render/v2/` 中断言三 target 的 registry **Preflight** 通过 §4.1 闭集（至少对 crud-search 期望的 6 动词）；可编译 `go test ./internal/render/v2/... -run 'Registry|Search|Action' -count=1`（或新建 `search_registry_test.go`）。
+5. 可选：若 `scc overlay` / render 对 crud-search 仍红，修到 **编译/预检绿**（⛔ 不要求 regen 全量 golden，除非本改触发现有断言）。
+6. closeout；对账表 A `CONF-REL-03` → 已闭合；PROGRESS 指向 impl-45。
+
+禁止：改 `templates/*/target.yaml` 的 `cel_types`；开新诊断号；regen 全量 golden；commit；memory。
