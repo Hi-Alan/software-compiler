@@ -1,0 +1,14 @@
+已按选项 A 收口 STALE-INFRA-3。
+
+**改动**
+- `spec/08-versioning-and-evolution.md:123` — 删 `DEPR-001` 字面量，改为规范句：
+  「弃用提示 **MUST** 使用已注册码族或条款号（`warning` 级），**MUST NOT** 引用未登记码位；`DEPR-*` 是未分配占位记号，登记前不得引用（见 06 §5.3.6）」
+- `reports/DECISION-2026-10-19-index-mechanism-gaps.md:62,73` — 补 impl-22 脚注 + 收口清单
+- 新增 `reports/cap-audit-impl-22-closeout.md` — 事实基线、逐项交付、选「改」不选「注册」的理由、验收 grep、闸门、未做
+
+**验收**
+- `rg DEPR-001 spec/` → 零命中；全仓仅剩 planning（决策表 / 审计原文 / 4.7 closeout / 任务书）
+- `rg DEPR internal/` → 零命中（未注册、未改 Go）
+- `go test ./internal/diagnostic` → PASS (1.288s)
+
+未 commit、未写 memory。`.workbuddy/memory/**` 的改动在我介入前已存在，与本批无关。

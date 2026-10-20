@@ -120,7 +120,7 @@ RFC 编号格式：`RFC-NNNN`（四位数字，仓库内自增）。登记处：
 | 弃用 MUST 在规范正文中标注 `Deprecated since spec X.Y.Z` | MUST |
 | 移除 MUST 递增 MAJOR | MUST |
 
-弃用诊断码建议：`DEPR-001`（warning）。
+弃用提示 **MUST** 使用已注册码族或条款号（`warning` 级），**MUST NOT** 引用未登记码位；`DEPR-*` 是未分配占位记号，登记前不得引用（见 [06-processing-and-diagnostics.md §5.3.6](06-processing-and-diagnostics.md)）。
 
 ---
 

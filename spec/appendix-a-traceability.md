@@ -5,7 +5,7 @@
 
 本附录定义规范概念到语料、RFC、schema、conformance test 的追溯格式，并提供初始索引。矩阵随 RFC 实施逐步填充。
 
-IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing-and-diagnostics.md)；本附录只索引证据，不增加符合性要求。
+IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing-and-diagnostics.md)；本附录只索引证据，不增加符合性要求，也不表示所索引条款已被全量测试覆盖。
 
 **重要：** 语料是**不完整参考**（九系统、四域采样），证据强度标注见 [00-conventions.md §7](00-conventions.md)。不得因某概念有语料证据即视为规范已定义——规范状态以 02–05 各章为准。
 
@@ -106,7 +106,7 @@ IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing
 | `perm.ownership_kernel_vs_pattern` | — | unspecified | SF-06 | pending | — |
 | `ext.runtime_custom_fields` | — | unspecified | G1, 8 systems | pending | — |
 | `meta.introspection_api` | — | n/a (Target) | G11 | pending | Target 需求池 |
-| `meta.ir_traceability` | [06 §7.1](06-processing-and-diagnostics.md) | specified (`PROC-TRACE-001`) | — | — | `internal/conformance/traceability_test.go` |
+| `meta.ir_traceability` | [06 §7.1](06-processing-and-diagnostics.md) | specified (`PROC-TRACE-001`) | — | — | informative：`internal/conformance/traceability_test.go`（仅诊断支路，见 §9） |
 | `kernel.enrichment` | [02-kernel §4](02-kernel.md) | extension design | MVP 实践 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) draft（X5） | — | implementation regression（不计入 Core） |
 | `cross.presentation_spec` | [theory/PRESENTATION.md](../theory/PRESENTATION.md) | extension `presentation.x6` | PRESENTATION.md | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) scope-bounded（X6） | — | `conformance/extensions/presentation.x6` |
 
@@ -137,6 +137,11 @@ IR provenance 的规范要求已移至 [06 §7.1 `PROC-TRACE-001`](06-processing
 
 ## 9. IR Provenance Evidence
 
-规范条款见 [06 §7.1 `PROC-TRACE-001`](06-processing-and-diagnostics.md)。参考实现证据为
-`internal/conformance/traceability_test.go`；运行时数据溯源（例如 document-flow
-的 `trace_field`）属于不同问题，不由本矩阵定义。
+规范条款见 [06 §7.1 `PROC-TRACE-001`](06-processing-and-diagnostics.md)。
+
+本节为 **Informative** 证据索引，不构成符合性证据链，也不表示 `PROC-TRACE-001`
+已被全量覆盖。当前索引的参考实现证据
+`internal/conformance/traceability_test.go` 只覆盖**诊断支路**（可定位诊断必须携带
+`SourceRef`）；v2 Target IR 的 provenance 不在该测试范围内，按 06 §7.1 由 Capability IR
+与 diagnostics 承载。运行时数据溯源（例如 document-flow 的 `trace_field`）属于不同问题，
+不由本矩阵定义。

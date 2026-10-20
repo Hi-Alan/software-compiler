@@ -59,6 +59,10 @@
 
 > **STALE-KERN-TYPES-3 映射已 hygiene（impl-21，2026-10-19）**：`code-mapping.md` §4.2 的 `BIR-022/023/024/025/031/032` 六行改为「暂不迁移」+ `—` 并注明理由；`KERN-018`~`KERN-022` 显式声明为未占用（零注册），`BIR-022` 切断与已注册但异义的 `KERN-017` 的映射。本批不注册新号、不改 Go。见 [`cap-audit-impl-21-closeout.md`](cap-audit-impl-21-closeout.md)。
 
+> **STALE-INFRA-3 已收口（impl-22，2026-10-19）**：`spec/08` §5:123 的 `DEPR-001` 建议句改为规范句——弃用提示 MUST 使用已注册码族或条款号，MUST NOT 引用未登记码位，`DEPR-*` 指回 `spec/06` §5.3.6 的占位声明。未注册 `DEPR-001`、未改 Go；`DEPR-001` 字面量此后仅存于 planning 审计/决策档。见 [`cap-audit-impl-22-closeout.md`](cap-audit-impl-22-closeout.md)。
+
+> **STALE-INFRA-4 已收口（impl-23，2026-10-19）**：`spec/appendix-a-traceability.md` §6 的 `meta.ir_traceability` 行与 §9 改为 **Informative** 措辞——仅索引**诊断支路**，明确不构成符合性证据链、不表示 `PROC-TRACE-001` 已全量覆盖；v2 Target IR provenance 不在该测试范围。未扩新证据、未改 Go。见 [`cap-audit-impl-23-closeout.md`](cap-audit-impl-23-closeout.md)。
+
 ---
 
 ## 3. 建议 owner 一次裁什么
@@ -68,7 +72,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）· GAP-INFRA-7 EXPR（impl-17）· GAP-INFRA-7 CAP（impl-18）· GAP-INFRA-7 ACT（impl-19）· GAP-INFRA-7 I18N（impl-20，status 闸门滚动完成）· STALE-KERN-TYPES-3（impl-21，mapping hygiene）· STALE-INFRA-3（impl-22，`DEPR-001` 建议句改规范句）· STALE-INFRA-4（impl-23，appendix-a provenance 证据标 Informative）。
 
 ---
 
