@@ -445,3 +445,143 @@ func TestSearchActionMethodMatchesFragmentName(t *testing.T) {
 		})
 	}
 }
+
+// savedViewHostBackend is the smallest crud-search host: one entity with a
+// read shape (the filter/sort whitelist source), a resource endpoint carrying
+// the CRUD verbs and the keyword columns, and the search endpoint carrying
+// whatever verbs the case needs.
+func savedViewHostBackend(searchActions []string) *tir.Backend {
+	return &tir.Backend{
+		Entities: []tir.Entity{{
+			Name:  "Invoice",
+			Table: "invoices",
+			Fields: []tir.Field{
+				{Name: "id", Column: "id", Type: "id", System: true},
+				{Name: "number", Column: "number", Type: "string"},
+				{Name: "amount", Column: "amount", Type: "string"},
+			},
+			ReadShape: tir.ReadShape{ListKeys: []tir.ReadKey{
+				{Name: "number", Column: "number", Type: "string"},
+				{Name: "amount", Column: "amount", Type: "string"},
+				{Name: "id", Column: "id", Type: "id"},
+			}},
+		}},
+		Endpoints: []tir.Endpoint{
+			{
+				Resource:     "Invoice",
+				Path:         "invoices",
+				Parameter:    "invoice",
+				Actions:      []string{"list", "create", "get", "update", "delete"},
+				Pagination:   &tir.Pagination{DefaultSize: 20, MaxSize: 100},
+				SearchFields: []string{"number"},
+			},
+			{Resource: "Invoice", Path: "invoices/search", Actions: searchActions},
+		},
+	}
+}
+
+// TestRunSavedViewExecutesTheSharedCollectionQuery is impl-58's honesty half:
+// `run_saved_view` answers with the collection row set — not the stored
+// definition — and it gets there through the same body the search endpoint
+// runs. The spelling differs by target (a PHP private method, a Go function),
+// so each target names its own helper; what every target must show is one
+// rendered body and two call sites (search + run).
+//
+// Falsification: restore the definition-only response, or copy the
+// filter/sort body into the run fragment, and this test names the target.
+func TestRunSavedViewExecutesTheSharedCollectionQuery(t *testing.T) {
+	cases := []struct {
+		target string
+		// helperDecl is the shared body's declaration; exactly one per host.
+		helperDecl string
+		// helperCall is how the two entry points reach it: search and run.
+		helperCall string
+		// definition is the old response shape (the stored definition), which
+		// the run fragment must not answer with any more.
+		definition string
+		// duplicated is a fragment of the predicate body that must live in
+		// the helper, never in the run fragment.
+		duplicated string
+	}{
+		{
+			target:     "laravel",
+			helperDecl: "private function collectionPage(",
+			helperCall: "$this->collectionPage(",
+			definition: "savedViewPayload($row)",
+			duplicated: "$sortable =",
+		},
+		{
+			target:     "laravel-cap",
+			helperDecl: "private function collectionPage(",
+			helperCall: "$this->collectionPage(",
+			definition: "savedViewPayload($row)",
+			duplicated: "$sortable =",
+		},
+		{
+			target:     "gin",
+			helperDecl: "func collectionRowsInvoice(",
+			helperCall: "collectionRowsInvoice(c, ",
+			definition: "savedViewResponseInvoice(",
+			duplicated: "spec.WhereValues(",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.target, func(t *testing.T) {
+			target, err := LoadTarget(filepath.Join(templatesRoot, tc.target))
+			if err != nil {
+				t.Fatalf("load target: %v", err)
+			}
+			r, err := New(target)
+			if err != nil {
+				t.Fatalf("load renderer: %v", err)
+			}
+			ctxs, err := buildEntityContexts(r, savedViewHostBackend(searchVerbs))
+			if err != nil {
+				t.Fatalf("build contexts: %v", err)
+			}
+			ctx := ctxs[0]
+			if !ctx.Controller.HasCollectionQuery {
+				t.Fatal("a saved-view host must render the shared collection query")
+			}
+			if got := strings.Count(ctx.MethodsBody, tc.helperDecl); got != 1 {
+				t.Errorf("the collection query body renders %d times, want 1", got)
+			}
+			if got := strings.Count(ctx.MethodsBody, tc.helperCall); got != 2 {
+				t.Errorf("the collection query body is called %d times, want 2 (search + run)", got)
+			}
+
+			rel, err := r.Registry.resolveFragment("actions", "run_saved_view", "overlays/registry.yaml")
+			if err != nil {
+				t.Fatalf("actions.run_saved_view: %v", err)
+			}
+			run, err := r.execFragment(rel, ctx)
+			if err != nil {
+				t.Fatalf("render actions.run_saved_view: %v", err)
+			}
+			if strings.Contains(run, tc.definition) {
+				t.Errorf("run_saved_view still answers with the stored definition (%q); it must return the collection row set", tc.definition)
+			}
+			if !strings.Contains(run, tc.helperCall) {
+				t.Errorf("run_saved_view does not reach the shared collection query (%q)", tc.helperCall)
+			}
+			if strings.Contains(run, tc.duplicated) {
+				t.Errorf("run_saved_view re-implements the collection predicates (%q); the body belongs to the helper", tc.duplicated)
+			}
+
+			rel, err = r.Registry.resolveFragment("actions", "search_list", "overlays/registry.yaml")
+			if err != nil {
+				t.Fatalf("actions.search_list: %v", err)
+			}
+			search, err := r.execFragment(rel, ctx)
+			if err != nil {
+				t.Fatalf("render actions.search_list: %v", err)
+			}
+			if !strings.Contains(search, tc.helperCall) {
+				t.Errorf("search_list does not reach the shared collection query (%q)", tc.helperCall)
+			}
+			if strings.Contains(search, tc.duplicated) {
+				t.Errorf("search_list still carries its own copy of the collection predicates (%q)", tc.duplicated)
+			}
+		})
+	}
+}

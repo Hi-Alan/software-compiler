@@ -124,6 +124,15 @@ actions:
   delete_saved_view: methods/delete_saved_view.php.jet
   run_saved_view: methods/run_saved_view.php.jet
 
+# Shared method fragments, keyed by helper name. A helper is not an action: it
+# renders once per host that declares the facts it reads, and the action
+# fragments call it by name. `collection_query` is the whitelisted collection
+# predicate body (C1 keyword, C2 filter, C3 sort, C4 page size) the search
+# endpoint and a saved view's replay both run — one body, so the two entry
+# points cannot return different rows for the same stored definition (impl-58).
+helpers:
+  collection_query: methods/collection_query.php.jet
+
 # Reporting method fragments (S4-B), keyed by region kind. Identical to
 # laravel: the fragments read their SQL and bound values from the
 # context's resolved reporting view — never from a re-derivation.

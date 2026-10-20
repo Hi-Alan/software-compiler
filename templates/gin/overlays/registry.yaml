@@ -113,6 +113,15 @@ actions:
   delete_saved_view: methods/delete_saved_view.jet
   run_saved_view: methods/run_saved_view.jet
 
+# Shared handler fragments, keyed by helper name. A helper is not an action: it
+# renders once per host that declares the facts it reads, and the action
+# fragments call it by name. `collection_query` is the whitelisted collection
+# query (filter, sort, keyword, read scope, pager envelope) the search endpoint
+# and a saved view's replay both run — one body, so the two entry points cannot
+# return different rows for the same stored definition (impl-58).
+helpers:
+  collection_query: methods/collection_query.jet
+
 # Reporting handler fragments (S4-B), keyed by region kind: `stats` serves the
 # range × metric matrix, `breakdown` serves one grouping region. The fragments
 # read their SQL and window facts from the context's resolved reporting view —

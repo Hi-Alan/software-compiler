@@ -1,0 +1,29 @@
+impl-58 完成。波次 9（4/4 ✅）。
+
+## 做法（DRY：一个查询体 + 两个按值调用点）
+
+| target | 共享体 | 两个调用点 |
+|---|---|---|
+| laravel / laravel-cap | `methods/collection_query.php.jet` → `collectionPage($query, Request, $keywords, $filter, $sortField, $sortDir, $with = [])` | `search_list` 传请求值；`run_saved_view` 传解码后的 `filter_json`/`sort_json` |
+| gin | `methods/collection_query.jet` → `collectionRows<Entity>(c, stored *storedQuery<Entity>)` | `search_list` 传 `nil`；`run_saved_view` 传存储定义 |
+
+- 谓词（C1/C2/C3，cap 另含 C4，两者含 C5）只写一次；`nil`/请求值与存储值在体内走同一段代码。
+- `run` 的响应从「定义」改为与 search **同一分页信封**；权限沿用 `subject = 我 OR visibility='public'`，非 owner 404、匿名 401，宿主读 scope 不旁路。
+- 注册：`registry.yaml` 新增 `helpers:` 段（非 action、无 slot），`buildMethodsBody` 渲染一次（`internal/render/v2/context_fragments.go:166`），`ControllerView.HasCollectionQuery` 由 `search_list`/`run_saved_view` 触发。
+- gin 新增按值入口 `WhereValues`/`OrderKey`/`SearchValue`（`templates/gin/skeleton/scc/query.go`），`Where`/`Order`/`Search` 委派，请求面行为不变。
+
+## 顺带修正（否则「同形」无法成立）
+
+gin 的 `QuerySpec.Where` 只读平坦键，读不到 wire/前端发的 `filter[number]`（impl-56 R5 的 grep 断言不成立）。已在 `Values` 里读信封、保留平坦键作兼容——run（存 logical→value 映射）与 search 现在同源。
+
+## 验证
+
+- 单测：`TestRunSavedViewExecutesTheSharedCollectionQuery`（三 target × 共享体只渲染 1 次 / 被调用 2 次 / run 不再返回定义 / 两处都不自带谓词）＋ 既有 saved-view 三测，`go test ./...` 全绿。
+- 三 target `scc compile conformance/level-2/crud-search/input` exit 0；两份 PHP `php -l` 绿；gin `go build` + `-check` 绿；search-only 变体（`enabled:false`）两后端仍绿。
+- gin 真实 HTTP 冒烟：`filter[number]=A-100` → `[1]`，同定义 run → `[1]`；`sort=amount&direction=desc` → `[3,2,1]`，同定义 run → `[3,2,1]`；u2 跑 private 404、匿名 401、public 200、`per_page/page` 生效。
+
+## 残余（写入 closeout §4）
+
+R1 run 不读 `with`；R2 gin 过滤值只接受字符串（数组不展开 IN）；R3 laravel 未跑 artisan；R4 无 conformance 运行时场景；R5 `list` 仍自带一份集合逻辑（被 `plain_list_query_test.go` 的渲染级 pin 保护，留后续批）；R6 gin 信封修正无仓内单测。
+
+closeout：`reports/cap-audit-impl-58-closeout.md`；wave9 表与 PROGRESS §0 已更新。未 commit、未写 memory、未 regen 无关 golden。

@@ -127,6 +127,13 @@ type OverlayRegistry struct {
 	// fragments. A declared export format the target does not handle fails
 	// the build (closed-set discipline).
 	Export map[string]string `yaml:"export"`
+	// Helpers maps a shared method fragment to its template. A helper is not
+	// an action: it renders once per host that declares the facts it reads,
+	// and the fragments that share it call it by name. `collection_query` is
+	// the collection predicate body the search endpoint and a saved view's
+	// replay both run — one body, so the two entry points cannot return
+	// different row sets for the same definition (impl-58).
+	Helpers map[string]string `yaml:"helpers"`
 
 	// The frontend fragment tables (S3b vue batch). Each is a closed set:
 	// a declared type or icon key absent from its table fails the build.
@@ -298,6 +305,8 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 		table = r.Reporting
 	case "export":
 		table = r.Export
+	case "helpers":
+		table = r.Helpers
 	case "widgets":
 		table = r.Widgets
 	case "field_init":

@@ -291,6 +291,12 @@ type ControllerView struct {
 	// authorization policy is declared.
 	HasSavedViews bool
 
+	// HasCollectionQuery marks a host that renders the shared collection
+	// query body: the search endpoint and a saved view's replay both call it,
+	// so it renders whenever either verb is present. It is what keeps the two
+	// entry points one implementation instead of two (impl-58).
+	HasCollectionQuery bool
+
 	// SearchColumns is the keyword-search whitelist resolved to physical
 	// columns: the endpoint's SearchFields when it declares any, else its
 	// single Search (the v1 fallback chain). A declared search field with no
@@ -741,6 +747,12 @@ func buildControllerView(ctx *EntityContext) error {
 		c.HasPartition = true
 	}
 	c.HasSavedViews = ctx.SavedViews != nil
+	for _, a := range ctx.ActionVerbs {
+		if a == "search_list" || a == "run_saved_view" {
+			c.HasCollectionQuery = true
+			break
+		}
+	}
 	c.HasReadScope = c.HasPermissions || c.HasPartition
 	c.HasAuthSubject = c.HasPermissions || c.HasPartition || deriveNeedsSubject(ep) || c.HasSavedViews
 	c.HasReporting = ctx.Reporting != nil

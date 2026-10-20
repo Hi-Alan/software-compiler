@@ -1,9 +1,9 @@
 
-// runSavedView{{ .Entity.Name }} resolves a stored definition the subject may
-// run: its own views or a public one. The response is the definition itself
-// (filter + sort), which the client replays against the search endpoint.
-// Executing the query here would duplicate the search handler's whitelist
-// validation and give the two paths a chance to drift.
+// runSavedView{{ .Entity.Name }} runs a stored definition the subject may run:
+// its own views or a public one. It answers with the collection row set, not
+// the stored definition: the stored filter and sort go through the same
+// `collectionRows` body the search endpoint runs, so replaying a view and
+// running it here cannot disagree (impl-58).
 func runSavedView{{ .Entity.Name }}(c *gin.Context) {
 	subject := scc.SubjectOf(c)
 	if !subject.Authenticated() {
@@ -16,18 +16,13 @@ func runSavedView{{ .Entity.Name }}(c *gin.Context) {
 		return
 	}
 	var (
-		id         int64
-		name       string
 		filterJSON string
 		sortJSON   sql.NullString
-		visibility string
-		createdAt  string
-		updatedAt  string
 	)
 	err = appDB.QueryRow(
-		"SELECT id, name, filter_json, sort_json, visibility, created_at, updated_at FROM {{ .SavedViews.Table }} WHERE id = ? AND (subject = ? OR visibility = 'public')",
+		"SELECT filter_json, sort_json FROM {{ .SavedViews.Table }} WHERE id = ? AND (subject = ? OR visibility = 'public')",
 		viewID, subject.ID(),
-	).Scan(&id, &name, &filterJSON, &sortJSON, &visibility, &createdAt, &updatedAt)
+	).Scan(&filterJSON, &sortJSON)
 	switch {
 	case err == nil:
 	case errors.Is(err, sql.ErrNoRows):
@@ -37,5 +32,19 @@ func runSavedView{{ .Entity.Name }}(c *gin.Context) {
 		scc.Fail(c, 500, "query_failed", err.Error())
 		return
 	}
-	c.JSON(200, savedViewResponse{{ .Entity.Name }}(id, name, filterJSON, sortJSON, visibility, createdAt, updatedAt))
+	stored := &storedQuery{{ .Entity.Name }}{Filter: map[string]any{}}
+	if err := json.Unmarshal([]byte(filterJSON), &stored.Filter); err != nil || stored.Filter == nil {
+		// A row the create/update path wrote is the only writer; a definition
+		// that does not decode degrades to "no filter" rather than failing the
+		// read, exactly as the response payload does.
+		stored.Filter = map[string]any{}
+	}
+	if sortJSON.Valid && sortJSON.String != "" {
+		var sort savedViewSort{{ .Entity.Name }}
+		if err := json.Unmarshal([]byte(sortJSON.String), &sort); err == nil {
+			stored.SortKey = sort.Field
+			stored.Direction = sort.Direction
+		}
+	}
+	collectionRows{{ .Entity.Name }}(c, stored)
 }

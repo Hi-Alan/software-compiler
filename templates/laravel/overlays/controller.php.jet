@@ -26,7 +26,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
-{{- if .Controller.HasList || .Export || .Controller.HasSavedViews }}
+{{- if .Controller.HasList || .Export || .Controller.HasSavedViews || .Controller.HasCollectionQuery }}
 use Illuminate\Http\Request;
 {{- end }}
 {{- if .Controller.HasList }}

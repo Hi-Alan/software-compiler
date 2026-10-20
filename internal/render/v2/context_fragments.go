@@ -163,6 +163,24 @@ func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
 			parts = append(parts, frag)
 		}
 	}
+	// The shared helper renders last: it is a private body the fragments
+	// above call by name, not an action of its own. One helper per host —
+	// the search endpoint and a saved view's replay resolve their values from
+	// different places but run the same predicates (impl-58).
+	if ctx.Controller.HasCollectionQuery {
+		rel, err := r.Registry.resolveFragment("helpers", "collection_query", "overlays/registry.yaml")
+		if err != nil {
+			return "", err
+		}
+		frag, err := r.execFragment(rel, ctx)
+		if err != nil {
+			return "", fmt.Errorf("helpers.collection_query: %w", err)
+		}
+		if frag == "" {
+			return "", fmt.Errorf("helpers.collection_query rendered no body for host %s", ctx.Entity.Name)
+		}
+		parts = append(parts, frag)
+	}
 	// The fragments carry their own trailing newline (the template files end
 	// with one), so the join is direct concatenation — matching the v1
 	// fragment composition byte for byte.

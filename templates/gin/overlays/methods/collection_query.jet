@@ -1,0 +1,89 @@
+
+// collectionRows{{ .Entity.Name }} is the one collection query behind the
+// search endpoint and a saved view's replay: the whitelisted filter and sort,
+// the keyword, the read scope, and the declared pager envelope. `stored` is
+// nil on the search endpoint (the request carries the values); a saved view
+// passes its stored definition instead, which supplies filter and sort but no
+// keyword — a view stores a filter, not a search term. One body is what keeps
+// the two entry points returning the same row set for the same definition
+// (impl-58).
+func collectionRows{{ .Entity.Name }}(c *gin.Context, stored *storedQuery{{ .Entity.Name }}) {
+	spec := scc.QuerySpec{
+		Filters: map[string]string{
+{{- range .Controller.QueryMaps }}
+			"{{ .From }}": "{{ .To }}",
+{{- end }}
+		},
+		Sortable: []string{ {{- range i, q := .Controller.QueryMaps }}{{ if i > 0 }}, {{ end }}"{{ q.From }}"{{ end }} },
+	}
+	var (
+		clauses []string
+		args    []any
+		order   string
+		keyword string
+	)
+	if stored == nil {
+		clauses, args = spec.Where(c)
+		order = spec.Order(c, {{ .Entity.Table }}ColumnOf)
+		keyword = c.Query("search")
+	} else {
+		clauses, args = spec.WhereValues(stored.Filter)
+		order = spec.OrderKey(stored.SortKey, stored.Direction, {{ .Entity.Table }}ColumnOf)
+	}
+	if clause, likes := scc.SearchValue(keyword, []string{ {{- range i, s := .Controller.SearchColumns }}{{ if i > 0 }}, {{ end }}"{{ s }}"{{ end }} }); clause != "" {
+		clauses = append(clauses, clause)
+		args = append(args, likes...)
+	}
+{{- if .Controller.HasPermissions }}
+	if !authorize{{ .Entity.Name }}Object(c, scc.SubjectOf(c), "read") {
+		return
+	}
+{{- if .Controller.Permissions.OwnershipField }}
+	if !hasWide{{ .Entity.Name }}Grant(scc.SubjectOf(c), "read") {
+		clauses = append(clauses, "{{ .Controller.Permissions.OwnershipField }} = ?")
+		args = append(args, scc.SubjectOf(c).ID())
+	}
+{{- end }}
+{{- end }}
+	where := scc.WhereClause(clauses)
+	var total int64
+	if err := appDB.QueryRow("SELECT COUNT(*) FROM {{ .Entity.Table }}"+where, args...).Scan(&total); err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	perPage := scc.PageSize(c, "{{ .Pager.SizeKey }}", {{ .Pager.DefaultSize }}, {{ .Pager.MaxSize }})
+	page := scc.PageNumber(c, "{{ .Pager.PageKey }}")
+	rows, err := appDB.Query("SELECT "+{{ .Entity.Table }}Select+" FROM {{ .Entity.Table }}"+where+
+		" ORDER BY "+order+" LIMIT ? OFFSET ?",
+		append(args, perPage, (page-1)*perPage)...)
+	if err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	defer rows.Close()
+	list := []map[string]any{}
+	for rows.Next() {
+		row, err := scan{{ pascal(.Entity.Table) }}(rows)
+		if err != nil {
+			scc.Fail(c, 500, "query_failed", err.Error())
+			return
+		}
+		list = append(list, row.projectList(scc.SubjectOf(c)))
+	}
+	if err := rows.Err(); err != nil {
+		scc.Fail(c, 500, "query_failed", err.Error())
+		return
+	}
+	c.JSON(200, scc.NewEnvelope(list, total, perPage, page))
+}
+
+// storedQuery{{ .Entity.Name }} is a saved view's stored definition as the
+// collection query reads it: the filter map the create path stored and the
+// `{field, direction}` sort it stored. The whitelist stays the contract's —
+// a stored key outside it changes nothing, exactly as a request key outside
+// it does.
+type storedQuery{{ .Entity.Name }} struct {
+	Filter    map[string]any
+	SortKey   string
+	Direction string
+}

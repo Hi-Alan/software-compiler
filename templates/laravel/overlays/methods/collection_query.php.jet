@@ -1,0 +1,61 @@
+    // The collection query both the search endpoint and a saved view's replay
+    // run: C1 keyword, C2 whitelisted filter, C3 whitelisted sort, C5
+    // whitelisted eager-load, and the declared pager. The callers differ only
+    // in where the values come from — the request, or a stored definition — so
+    // one body is what keeps their row sets identical (impl-58).
+    private function collectionPage($query, Request $request, string $keywords, array $filter, string $sortField, string $sortDir, array $with = [])
+    {
+{{- if .Controller.SearchColumns }}
+        // C1 multi-field keyword search (whitelisted physical columns).
+        $searchable = [{{ range i, f := .Controller.SearchColumns }}{{ if i > 0 }}, {{ end }}'{{ f }}'{{ end }}];
+        if ($keywords !== '') {
+            $query->where(function ($q) use ($searchable, $keywords): void {
+                $first = true;
+                foreach ($searchable as $column) {
+                    if ($first) {
+                        $q->where($column, 'like', '%'.$keywords.'%');
+                        $first = false;
+                    } else {
+                        $q->orWhere($column, 'like', '%'.$keywords.'%');
+                    }
+                }
+            });
+        }
+{{- end }}
+
+        // C2 whitelist field filter: filter[logical_field]=value | v1,v2 (in).
+        $filterable = [{{ range i, m := .Controller.QueryMaps }}{{ if i > 0 }}, {{ end }}'{{ m.From }}' => '{{ m.To }}'{{ end }}];
+        foreach ($filter as $key => $value) {
+            if (! array_key_exists($key, $filterable)) {
+                continue;
+            }
+            $column = $filterable[$key];
+            if (is_array($value)) {
+                $query->whereIn($column, array_values($value));
+            } elseif (str_contains((string) $value, ',')) {
+                $query->whereIn($column, explode(',', (string) $value));
+            } else {
+                $query->where($column, (string) $value);
+            }
+        }
+
+        // C3 whitelist sort: sort=logical_field&sort_dir=asc|desc, or the
+        // stored `{field, direction}` pair a saved view carries.
+        $sortable = [{{ range i, m := .Controller.QueryMaps }}{{ if i > 0 }}, {{ end }}'{{ m.From }}' => '{{ m.To }}'{{ end }}];
+        $sortDir = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+        if ($sortField !== '' && array_key_exists($sortField, $sortable)) {
+            $query->orderBy($sortable[$sortField], $sortDir);
+        } else {
+            $query->orderByDesc('id');
+        }
+
+        // C5 whitelist eager-load: with=rel1,rel2 (belongsTo relations only).
+        $withable = [{{ range .Model.Relations }}{{ if .Kind == "reference" }}'{{ .Name }}', {{ end }}{{ end }}];
+        foreach ($with as $relation) {
+            if (in_array($relation, $withable, true)) {
+                $query->with($relation);
+            }
+        }
+
+        return $query->paginate(min(max((int) $request->query('{{ .Pager.SizeKey }}', {{ .Pager.DefaultSize }}), 1), {{ .Pager.MaxSize }}));
+    }

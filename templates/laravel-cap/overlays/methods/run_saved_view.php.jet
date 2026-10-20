@@ -1,8 +1,8 @@
-    // Resolves a stored definition the subject may run: its own views or a
-    // public one. The response is the definition itself (filter + sort), which
-    // the client replays against the search endpoint. Executing the query here
-    // would duplicate C1/C2/C3 and give the two paths a chance to drift; the
-    // search endpoint remains the one owner of the collection query.
+    // Runs a stored definition the subject may run: its own views or a public
+    // one. The response is the search endpoint's own row set, not the stored
+    // definition: the stored filter and sort are handed to `collectionPage` —
+    // the body the search endpoint runs — so replaying a view and running it
+    // here return the same envelope over the same rows (impl-58).
     public function runSavedView(Request $request, string $viewId)
     {
         if (! $this->subject->authenticated()) {
@@ -20,5 +20,25 @@
             abort(404);
         }
 
-        return response()->json($this->savedViewPayload($row));
+        $filter = json_decode((string) $row->filter_json, true);
+        if (! is_array($filter)) {
+            $filter = [];
+        }
+        $sort = json_decode((string) ($row->sort_json ?? ''), true);
+        if (! is_array($sort)) {
+            $sort = [];
+        }
+
+        $query = {{ if .Controller.HasReadScope }}$this->scopeRead({{ .Model.Name }}::query()){{ else }}{{ .Model.Name }}::query(){{ end }};
+
+        return {{ .Model.Name }}Resource::collection(
+            $this->collectionPage(
+                $query,
+                $request,
+                '', // a view stores filter + sort, not a keyword
+                $filter,
+                (string) ($sort['field'] ?? ''),
+                (string) ($sort['direction'] ?? '')
+            )
+        );
     }

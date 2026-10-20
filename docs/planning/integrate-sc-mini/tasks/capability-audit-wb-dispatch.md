@@ -177,3 +177,5 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-55（`capability-audit-wb-prompt-impl-55.txt`） | ✅ vue-tdesign SearchAction list 页；`cap-audit-impl-55-closeout.md` |
 | 2026-10-20 | WB-impl-56（`capability-audit-wb-prompt-impl-56.txt`） | ✅ search `params.search` + filter 信封测试；`cap-audit-impl-56-closeout.md` |
 | 2026-10-20 | WB-impl-57（`capability-audit-wb-prompt-impl-57.txt`） | ✅ saved_views UNIQUE(subject,name) + 422；`cap-audit-impl-57-closeout.md` |
+| 2026-10-20 | WB-impl-58（`capability-audit-wb-prompt-impl-58.txt`） | ✅ run_saved_view 复用 collection_query；gin filter 信封；`cap-audit-impl-58-closeout.md` |
+| 2026-10-20 | WB-impl-58（`capability-audit-wb-prompt-impl-58.txt`） | ✅ run_saved_view 服务端执行：三 target 共享集合查询体（`collectionPage` / `collectionRows<Entity>`）、run 返回同形信封、gin `filter[logical]` 信封修正；波次 9 完成 4/4；`cap-audit-impl-58-closeout.md`；日志 `cap-audit-wb-impl-58-run.log` |

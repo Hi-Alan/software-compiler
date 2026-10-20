@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Lang;
 {{- if .Controller.Lifecycle || .Controller.HasUpdate || .Controller.HasDelete }}
 use Illuminate\Http\Exceptions\HttpResponseException;
 {{- end }}
-{{- if .Controller.HasList || .Controller.HasSavedViews }}
+{{- if .Controller.HasList || .Controller.HasSavedViews || .Controller.HasCollectionQuery }}
 use Illuminate\Http\Request;
 {{- end }}
 {{- if .Controller.HasList }}
