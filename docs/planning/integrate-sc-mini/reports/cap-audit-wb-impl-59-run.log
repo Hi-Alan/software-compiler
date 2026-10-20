@@ -1,0 +1,30 @@
+impl-59 完成。
+
+## 改动
+
+| 文件 | 内容 |
+|---|---|
+| `templates/gin/skeleton/scc/subject.go:49-53` | `SubjectID` → `json:"id"`、`RoleList` → `json:"roles"`、`Recognized` → `json:"-"` |
+| `templates/gin/overlays/main.go.jet:97-107` | `loadSubjects` 丢弃 `SubjectID == ""` 的行并 `log.Printf`；该 token 之后解析为匿名 |
+| `templates/gin/skeleton/scc/subject_test.go` | 新增：`target.yaml` 同形 JSON → 中间件 → 断言 `Authenticated()`/非空 `ID()`/非空 `Roles()`；另一用例锁「表外凭据一律匿名」 |
+
+## 关键判断
+
+- **`Recognized` 用 `json:"-"`**：识别是中间件命中 token 的动作（`subject.go:84`）。留在解码面会变成假开关（写 `false` 像吊销、写 `true` 像授权，实际都被覆盖）。
+- **空 id 丢行而非启动失败**：空串是 `owner = subject` 比较里唯一能偶然相等的操作数；丢行 = fail-closed（匿名），与「缺整份表」的既有处理一致。日志避免「改了表怎么没生效」无从排查。
+
+## 证据
+
+- `cd templates/gin/skeleton && gofmt -l . && go test ./scc/...` → ok
+- **塞垃圾**：删三个 tag → 4 个 token 全 `id is empty` / `role set is empty` RED；恢复即 GREEN
+- 渲染产物 `/tmp/out59-gin`：`go build`/`go vet`/`go test ./...` 全绿（单测随产物交付）
+- 真实进程：`tok-broken`（缺 id）被丢弃并输出 `subjects: dropping "tok-broken": the row names no id`，`tok-finance` 列表 200
+
+## 残余（closeout §5）
+
+- **R1**：新单测无自动执行路径（根 `go test ./...` 不覆盖嵌套 module）。给 gin `verify` 加 `go test` 会把 T1 18→19、历史报告口径漂移 ⇒ 留给 **impl-61**（其定义已收窄为 render 断言 + 执行路径）。
+- R2 裸 token 未钉行为；R3 不 trim；R4 无 conformance 场景。
+
+已落：closeout `reports/cap-audit-impl-59-closeout.md`、wave10 表 59 ✅、PROGRESS 指向 **impl-60**。未 commit、未写 memory、未动 cel_types。
+
+环境备注：本机沙箱 `GOMODCACHE` 指向空临时目录且 `proxy.golang.org` 超时，所有 go 命令加了 `GOMODCACHE=/Users/edo/go/pkg/mod GOPROXY=off`。

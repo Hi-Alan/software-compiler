@@ -94,5 +94,16 @@ func loadSubjects(path string) (map[string]scc.Named, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
+	// A row without an id names nobody. Keeping it would resolve its token to
+	// a recognized subject whose ownership operand is the empty string, and
+	// an empty operand is the one value an "owner equals subject" comparison
+	// can match by accident. The token then resolves anonymous instead, which
+	// leaves the verdict where it belongs — with the policy.
+	for token, named := range out {
+		if named.SubjectID == "" {
+			log.Printf("subjects: dropping %q: the row names no id", token)
+			delete(out, token)
+		}
+	}
 	return out, nil
 }

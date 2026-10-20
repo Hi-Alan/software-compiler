@@ -37,10 +37,19 @@ func (anonymous) ID() string          { return "" }
 func (anonymous) Roles() []string     { return nil }
 
 // Named is a recognized subject: one id and its role set.
+//
+// The JSON names are the host credential table's — target.yaml's
+// runtime.prepare writes subjects.json as a token keyed to {"id", "roles"} —
+// and they are not the Go field names, so the tags are the whole contract
+// between that file and this struct.
+//
+// Recognized is not the file's to claim. It is the middleware's act when a
+// token matches a row, which is why the tag keeps it out of the decode: a
+// credential table names principals, it does not authenticate them.
 type Named struct {
-	SubjectID  string
-	RoleList   []string
-	Recognized bool
+	SubjectID  string   `json:"id"`
+	RoleList   []string `json:"roles"`
+	Recognized bool     `json:"-"`
 }
 
 // Authenticated implements Subject.

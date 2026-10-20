@@ -4,8 +4,13 @@
 
 | impl | 主题 | 面 |
 |------|------|-----|
-| 59 | **`subjects.json` 解码**：`Named` 与 `id`/`roles` 对齐 + `Recognized` | M |
+| 59 | ~~**`subjects.json` 解码**：`Named` 与 `id`/`roles` 对齐 + `Recognized`~~ **✅ 已闭合**（[closeout](../reports/cap-audit-impl-59-closeout.md)） | M |
 | 60 | **migration 幂等**：`ApplyMigrations` 版本表，避免二次 `CREATE TABLE` | M |
-| 61 | **回归守门**：skeleton 单测 + render 断言 subjects 配方可加载 | M |
+| 61 | **回归守门**：~~skeleton 单测~~（impl-59 已交 `scc/subject_test.go`） + **render 断言 subjects 配方可加载 + 给单测一条执行路径** | M |
 
 依据：impl-57 closeout §3 发现 1–2；impl-58 §4 R3/R4 部分覆盖。
+
+**进展**：impl-59 ✅（2026-10-20）——`Named` 加 `json:"id"`/`json:"roles"`、`Recognized` 用 `json:"-"`；
+`loadSubjects` 丢弃无 `id` 行；skeleton 新增 `scc/subject_test.go`（删 tag 即 RED）。
+⇒ impl-61 只剩「render 侧断言 + 执行路径」（`scc/subject_test.go` 不要重写）。
+下一步 **impl-60**（migration 幂等）。
