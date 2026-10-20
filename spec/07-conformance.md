@@ -286,6 +286,61 @@ once 文件是开发者资产，ABI golden 是它的外部基线：期望侧与�
 主动关闭的块（如 `scenarios: false`）按 `not_run` 报告；`once_abi: false` 尚未分类为
 `not_run`，不产生检查也不伪装成通过。
 
+### 4.5 断言族（T0/T1/T2）
+
+本节列出三层符合性现行的断言族、资产载体与判定语义，并给出 `conformance/` 下的
+权威落点。断言由 runner 执行并判定；语言工具链命令只来自 target manifest 的
+`verify:` / `runtime:`（§4.4.1 L1）。层归属仍由 Check ID 前缀决定（§4.4.1 L5），
+目录只是资产的存放位置。RFC-0032 §4、§8、§9 是同一机制的正式条款候选；该 RFC
+`accepted` 并回写本节前，本节是现行边界。
+
+#### 4.5.1 断言族清单（Normative）
+
+| 层 | 断言族 | 资产载体 | 判定语义 |
+|----|--------|----------|----------|
+| T0 | normalize / expand / projection golden | `conformance/level-1/<case>/`、`conformance/level-2/<case>/` 的 `input/` 与 `expected/` | 规范化 IR、展开 IR、Target IR 与诊断的比较 |
+| T0 | diagnostics 包含 / 排除 / 计数 | `conformance/level-1/negative/`、`conformance/level-1/warnings/` | 期望诊断码至少出现 / 不得出现 / 出现次数精确相等 |
+| T0 | 补丁断言 | `conformance/extensions/<id>.x6/manifest.yaml` 的 `negative_patch` / `positive_patch` | 施加 RFC 6901 补丁后编译；断言键与 severity 域见 §4.2 |
+| T0 | 产物 golden | `conformance/extensions/<id>.x6/expected/` | 产物字节或结构比较 |
+| T0 | 闭集覆盖 | 扩展套件与 target 词汇的闭集声明 | 每个闭集取值可区分；不得出现不可达或同义取值 |
+| T1 | `verify:` | `conformance/targets.yaml` 的 `verify_targets` → target manifest `verify:` | 命令在 target 产物子树内执行；退出码与 stdout RE2 匹配 |
+| T1 | once-ABI | `targets.yaml` 的 `once_abi: true` → `conformance/goldens/targets/<entry>.once-abi.json` | 从 TIR 提取的 ABI 子集与 golden 规范化比较（§4.4.3） |
+| T2 | scenarios | `targets.yaml` 的 `scenarios: true` + target manifest `runtime:` + 样例 `scenarios/*.yaml` | 起服务、重置、按文件名顺序执行 HTTP 场景并断言响应 |
+| T2 | derived smoke | 样例 `scenarios/smoke.yaml` → L4 wire contract + backend TIR | 读键集、缺参拒绝、裁字段缺席的派生断言 |
+
+扩展检查套件 MAY 同时贡献多个层（例：`actions.x6` 的补丁用例归 T0、
+`scenarios/` 归 T2）；具体层仍由每条检查的 ID 前缀决定。
+
+**Normative requirement：**
+
+| # | 义务 | 级别 |
+|---|------|------|
+| A1 | T2 场景文件 MUST 与 target 无关：只使用语义词汇（路径、角色、JSON 期望），MUST NOT 指名框架、语言或工具链 | MUST |
+| A2 | `expect.json` 的值形态 MUST 取自闭集：字面量、`{regex: <RE2>}`、`{exists: true}`、`{absent: true}`。未知形态 MUST 判为场景错误 | MUST |
+| A3 | 期望值 MUST 来自与被测 HTTP 栈无关的派生产物（L4 wire contract、TIR 必写参数、样例独立声明的 `smoke.yaml`）；MUST NOT 从被测实现的响应复制 | MUST |
+| A4 | 缺参拒绝 MUST 在授权满足之后判定。先返回授权失败会遮住参数校验缺失，使该断言永不可见 | MUST |
+| A5 | 场景声明的 target 集合本轮未产出时 MUST 记为 skip 并计数；MUST NOT 记为 pass 或 fail | MUST |
+| A6 | `scenarios/smoke.yaml` MUST 作为派生矩阵读取，MUST NOT 作为一个场景执行，MUST NOT 计入场景数 | MUST |
+| A7 | 场景文件 MUST 按文件名排序执行，排序 MUST 稳定；`smoke.yaml` 在排序后排除 | MUST |
+| A8 | 场景步骤 MUST 声明 `status` 或 `status_in`；两者皆无的步骤 MUST 判为加载错误，不得作为空断言执行 | MUST |
+| A9 | `keyset` 断言 MUST 以 `wire.read_shapes.<Entity>.<list_keys\|get_keys>` 引用 L4 wire contract；MUST NOT 内联从响应抄录的键集 | MUST |
+| A10 | `verify_targets` MUST 只指名本轮编译产出的 backend 或 frontend；指名其他 target MUST 判为 manifest 错误 | MUST |
+
+#### 4.5.2 资产落点（informative）
+
+| 想查 | 位置 |
+|------|------|
+| T0 Level 1/2 golden 与负例 | `conformance/level-1/`、`conformance/level-2/` |
+| T0 扩展检查套件 | `conformance/extensions/<id>.x6/`（`manifest.yaml`、`input/`、`expected/`、`negative/`、`scenarios/`） |
+| T1/T2 检查注册表 | `conformance/targets.yaml` |
+| T1 once-ABI golden | `conformance/goldens/targets/<entry>.once-abi.json` |
+| T1 `verify:` 与 T2 `runtime:` 命令 | target manifest（`templates/<target>/target.yaml`） |
+| T2 手写场景与派生矩阵 | 样例的 `scenarios/*.yaml` 与 `scenarios/smoke.yaml` |
+
+`targets.yaml` 中 `scenarios: false` 的条目按 §4.4.3 报告为 `not_run`；关闭原因登记在
+该文件的注释与相应 gap 文档中，本节不复制。断言的实际执行顺序、重置与跳过的判定
+口径见 RFC-0032 §5（`draft`）。
+
 ---
 
 ## 5. Extensions
