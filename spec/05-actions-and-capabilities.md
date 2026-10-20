@@ -246,15 +246,15 @@ actions:
 
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|
-| Capability Registry 语法 | — | — | **Unspecified** |
-| Declared Function | — | — | **Unspecified** |
-| Declared Service | — | — | **Unspecified** |
-| Capability Catalog 接口 | — | — | **Unspecified** |
-| ActionRule / 副作用动作 | — | — | **Unspecified** |
+| Capability Registry 语法 | — | — | 语义见 §2.3、§5；[RFC-0019](../docs/rfcs/RFC-0019-declared-service-export.md) |
+| Declared Function | — | — | 语义见 §2.2、§5；产物见 [`internal/capir/`](../internal/capir/) |
+| Declared Service | — | — | 语义见 §2.2、§5；[RFC-0019](../docs/rfcs/RFC-0019-declared-service-export.md)、`capir.ServiceCap` |
+| Capability Catalog 接口 | — | — | 语义见 §2.3；[RFC-0020](../docs/rfcs/RFC-0020-action-contract.md) §4.1 |
+| ActionRule / 副作用动作 | — | — | 语义见 §2.1、§4.2；[RFC-0020](../docs/rfcs/RFC-0020-action-contract.md)–[RFC-0022](../docs/rfcs/RFC-0022-remaining-bir-concepts.md)；产物见 `capir` 的 `action_contracts` |
 | Projection Degradation 诊断 | — | — | MUST（一旦引入 Capability） |
 | Function/Service 环节隔离 | — | — | MUST（一旦引入 Capability） |
 
-Level 1–2 不包含本层。
+Level 1–2 不包含本层。上表指针仅指向语义正文与现行产物，**不改变符合性状态**：本章仍为 Future Level 3，五行无现行 Level Profile MUST。
 
 ---
 

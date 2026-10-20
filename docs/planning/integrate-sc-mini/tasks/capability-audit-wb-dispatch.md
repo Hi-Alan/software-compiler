@@ -159,3 +159,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-19 | WB-impl-37 | ✅ CONF-REL-04 structured validation predicates |
 | 2026-10-19 | WB-impl-38 | ✅ CONF-KERN-TYPES-6 L2-EXPR-001 gate |
 | 2026-10-19 | WB-impl-39 | ✅ GAP-KERN-TYPES-4 system column shadow KERN-002 |
+| 2026-10-19 | WB-impl-40 | ✅ P2 STALE text (spec/05 §7 + extending-targets) |

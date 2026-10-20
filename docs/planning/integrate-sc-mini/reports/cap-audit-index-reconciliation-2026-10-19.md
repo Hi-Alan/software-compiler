@@ -88,7 +88,7 @@
 | P0 | ~~`CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门~~ **✅ impl-38** | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
 | P1 | `CONF-REL-01`（含 `CONF-REL-02` 残余）— `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
 | P1 | `GAP-KERN-TYPES-4` — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
-| P2 | `STALE-ACT-SVC-2` + `STALE-CAP-TARGET-VOCAB-1` 残余 | 文本（S） | 各 1–5 行：`spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令；成本最低，先清干净 |
+| P2 | ~~`STALE-ACT-SVC-2` + `STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40** | 文本（S） | 各 1–5 行：`spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令；成本最低，先清干净 |
 
 **不列入本表**：RFC-0025 / 0026 / 0032 的 `accepted` 与 README 回写 → 已由 **impl-35** 承接（治理，不是代码）。`RFC-0027` 的 accepted 同理留后。
 
@@ -110,3 +110,12 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
 - **GAP-KERN-TYPES-4 已收口（impl-39）**：`spec/02-kernel.md` §3.1 新增保留名 MUST（`id`/`created_at`/`updated_at` 与 Lower 无条件注入列冲突 → `KERN-002`），§5 同步 `KERN-002` 条件；`internal/bir/validate.go` 增加 `reservedSystemFieldNames` 结构化诊断；负例见 `internal/bir/validate_test.go` `TestValidateRejectsSystemColumnFieldNames`。证据见 [`cap-audit-impl-39-closeout.md`](cap-audit-impl-39-closeout.md)。本节取代 §2 表 B 中该行的「仍 open」状态。
 
 <!-- impl-34 · 纯 planning · 未改 RFC / spec / Go · 未 commit -->
+
+## 7. 附录 · impl-40 回写（2026-10-19）
+
+- **P2 文本已收口（impl-40）**：`spec/05` §7 五行 inventory 由 `Unspecified` 改为语义指针
+  （§2.1–§2.3 / §5 / RFC-0019–0022 / `internal/capir`），并声明指针不改变符合性状态；
+  `docs/mvp/extending-targets.md` 检查清单删除 `globals` 旧指令，改为 `spec/10` 的
+  `paths` / `language` / `transport` 闭集键。证据见
+  [`cap-audit-impl-40-closeout.md`](cap-audit-impl-40-closeout.md)。
+  本节取代 §4 表中该行的「仍 open」状态。

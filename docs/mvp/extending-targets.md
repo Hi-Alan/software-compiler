@@ -92,13 +92,13 @@ numeric:          # 后端 narrowing cast 时 SHOULD 声明
 以假想 `nestjs` 后端为例（**不必**落盘本仓库）：
 
 1. 复制 `templates/laravel/` → `templates/nestjs/`
-2. 改 `target.yaml`：`name: nestjs`，调整 `paths` 与 `globals`
+2. 改 `target.yaml`：`name: nestjs`，按 [spec/10](../../spec/10-target-vocabulary.md) 调整 `paths`、`language` 与 `transport` 等词汇键（⛔ `globals` / `steps` 已废弃，加载器拒绝）
 3. 重写 `skeleton/` 与 `overlays/*.jet` + `registry.yaml`（Nest/TS 词法）
 4. 确认 `registry.yaml` 覆盖所用 Pattern 的 `RenderTouches`（至少 `crud` 的五个 `actions`）
 5. `scc compile examples/crm -o /tmp/out --backend nestjs`
 6. discover 自动注册；**无需**改 `compile.go`、**无需**新 `driverX.go`
 
-前端同理：复制 `templates/vue/`，改 `frontend_crud` 的 `paths` / `icons`。
+前端同理：复制 `templates/vue/`，改 `target.yaml` 的 `paths` / `language` / `transport` 词汇，再在 `overlays/registry.yaml` 调整 `icons` 等前端语义键。
 
 ---
 
