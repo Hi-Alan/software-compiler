@@ -39,6 +39,17 @@ var allowedRelationTypes = map[string]bool{
 	"collection": true,
 }
 
+// reservedSystemFieldNames are the columns the lowering injects into every
+// entity (internal/lower/fields.go). An author field with one of these names
+// would collide with the injected column, so it is rejected as KERN-002
+// (spec/02-kernel.md §3.1). deleted_at is not listed: it is injected only for
+// soft-delete entities and is not an unconditional system column.
+var reservedSystemFieldNames = map[string]bool{
+	"id":         true,
+	"created_at": true,
+	"updated_at": true,
+}
+
 var (
 	entityNamePattern = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 	memberNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -195,7 +206,10 @@ func ValidateDiagnostics(doc *Document) []diagnostic.Diagnostic {
 					add("KERN-006", diagnostic.SeverityError, fp+".name",
 						fmt.Sprintf("field name %q must be snake_case", f.Name))
 				}
-				if fieldNames[f.Name] {
+				if reservedSystemFieldNames[f.Name] {
+					add("KERN-002", diagnostic.SeverityError, fp+".name",
+						fmt.Sprintf("field name %q conflicts with a system column injected by the lowering (id, created_at, updated_at)", f.Name))
+				} else if fieldNames[f.Name] {
 					add("KERN-002", diagnostic.SeverityError, fp+".name",
 						fmt.Sprintf("field name %q is duplicated", f.Name))
 				}

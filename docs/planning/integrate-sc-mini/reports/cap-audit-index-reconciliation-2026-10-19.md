@@ -105,4 +105,8 @@ cd ../../..
 rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/expression.go spec/level-2-profile.md | head
 ```
 
+## 6. 附录 · impl-39 回写（2026-10-19）
+
+- **GAP-KERN-TYPES-4 已收口（impl-39）**：`spec/02-kernel.md` §3.1 新增保留名 MUST（`id`/`created_at`/`updated_at` 与 Lower 无条件注入列冲突 → `KERN-002`），§5 同步 `KERN-002` 条件；`internal/bir/validate.go` 增加 `reservedSystemFieldNames` 结构化诊断；负例见 `internal/bir/validate_test.go` `TestValidateRejectsSystemColumnFieldNames`。证据见 [`cap-audit-impl-39-closeout.md`](cap-audit-impl-39-closeout.md)。本节取代 §2 表 B 中该行的「仍 open」状态。
+
 <!-- impl-34 · 纯 planning · 未改 RFC / spec / Go · 未 commit -->

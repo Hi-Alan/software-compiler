@@ -2,6 +2,7 @@ package bir_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -259,6 +260,37 @@ entities:
 	if len(diagnostics) != 1 || diagnostics[0].Code != "KERN-005" ||
 		diagnostics[0].Severity != diagnostic.SeverityWarning {
 		t.Fatalf("unexpected diagnostics: %#v", diagnostics)
+	}
+}
+
+// TestValidateRejectsSystemColumnFieldNames covers spec/02-kernel.md §3.1:
+// an author field whose name collides with a column the lowering injects
+// unconditionally (id/created_at/updated_at) is KERN-002.
+func TestValidateRejectsSystemColumnFieldNames(t *testing.T) {
+	for _, name := range []string{"id", "created_at", "updated_at"} {
+		t.Run(name, func(t *testing.T) {
+			src := fmt.Sprintf(`
+version: "0.2"
+app: { name: x, title: X }
+entities:
+  - name: Foo
+    label: Foo
+    patterns: [crud]
+    fields:
+      - { name: %s, type: string }
+      - { name: title, type: string }
+`, name)
+			_, diagnostics, err := bir.ParseWithDiagnostics([]byte(src))
+			if err == nil {
+				t.Fatalf("expected KERN-002 for reserved field name %q", name)
+			}
+			for _, d := range diagnostics {
+				if d.Code == "KERN-002" && d.Location == "entities[0].fields[0].name" {
+					return
+				}
+			}
+			t.Fatalf("missing KERN-002 at entities[0].fields[0].name in %#v", diagnostics)
+		})
 	}
 }
 

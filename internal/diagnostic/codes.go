@@ -53,7 +53,7 @@ var codeTable = []CodeDef{
 	// Source: internal/bir/validate.go, internal/bir/field_types.go,
 	// internal/pass/relation.go, internal/pass/lower.go.
 	{Code: "KERN-001", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "entity name is duplicated", Status: StatusActive},
-	{Code: "KERN-002", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field name is duplicated within an entity", Status: StatusActive},
+	{Code: "KERN-002", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field name is duplicated within an entity or conflicts with an injected system column", Status: StatusActive},
 	{Code: "KERN-003", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "reference target is missing or relation target is required", Status: StatusActive},
 	{Code: "KERN-004", Severity: SeverityError, Namespace: NamespaceKernel, Meaning: "field attribute combination is invalid (e.g. enum with no values)", Status: StatusActive},
 	{Code: "KERN-005", Severity: SeverityWarning, Namespace: NamespaceKernel, Meaning: "presentation hint references an unknown field", Status: StatusActive},

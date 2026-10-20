@@ -266,6 +266,7 @@ constraint_kind ::= required | unique | validation | invariant | ...
 | 标识符格式 MUST 符合 [00-conventions.md §4](00-conventions.md) | MUST |
 | 标量 Field MAY 声明 `unique: true`；同一 Entity 内至多一个 Field 可声明 `unique: true`；违反 MUST 报 `KERN-009` | MUST |
 | `unique: true` MUST 产生物理唯一约束（lower 与 input contract 一致） | MUST |
+| 作者声明的 `Field.name` MUST NOT 与 Lower 无条件注入的系统列名冲突（至少 `id`、`created_at`、`updated_at`）；违反 MUST 报 `KERN-002` | MUST |
 
 ### 3.2 引用完整性
 
@@ -313,7 +314,7 @@ Enrichment 标准表示（可序列化、可审计）由 [RFC-0010](../docs/rfcs
 | Code | Severity | Condition |
 |------|----------|-----------|
 | `KERN-001` | error | 重复 Entity 名 |
-| `KERN-002` | error | 重复 Field 名（同 Entity） |
+| `KERN-002` | error | 重复 Field 名（同 Entity），或与 Lower 无条件注入的系统列（`id`/`created_at`/`updated_at`）冲突 |
 | `KERN-003` | error | reference/collection target 不存在 |
 | `KERN-004` | error | enum 字段缺少 values |
 | `KERN-005` | warning | list_columns/form_fields 引用不存在的 field |
