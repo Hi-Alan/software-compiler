@@ -726,12 +726,100 @@ func TestRenderFrontendMountsSearchSurface(t *testing.T) {
 			// The search host's one request builder carries the pager
 			// envelope and the keyword — the same envelope the cap page's
 			// builder sends, so the two targets cannot disagree about what
-			// one search read contains.
+			// one search read contains. The keyword rides the wire's key
+			// (`search`), the one both backend reads answer to.
 			if !strings.Contains(page, "function buildQuery(): Record<string, unknown>") {
 				t.Errorf("list page has no request builder:\n%s", page)
 			}
-			if !strings.Contains(page, "params.keywords = keyword.value.trim()") {
-				t.Errorf("list page's request builder does not carry the keyword:\n%s", page)
+			if !strings.Contains(page, "params.search = keyword.value.trim()") {
+				t.Errorf("list page's request builder does not carry the keyword under the wire's `search` key:\n%s", page)
+			}
+			if strings.Contains(page, "params.keywords") {
+				t.Errorf("list page sends the spec's `keywords` spelling, which no endpoint declares:\n%s", page)
+			}
+		})
+	}
+}
+
+// A search host whose presentation declares a filter-bar sends ONE envelope:
+// the keyword under the wire's `search` key, the bar's values under the wire's
+// `filter` key, and the pager. The search route is the page's read, so a bar
+// merged only into the crud list caller would narrow a request the page no
+// longer makes — the two callers must not diverge about what one list read is.
+//
+// Both template forms are pinned because they merge at different points: the
+// plain target folds the bar in through filterQuery and collects the keyword in
+// buildQuery, while the cap shell assigns the bar's object into buildQuery's
+// params. The emitted filter fields are the wire's shape, which is the
+// compiler's projection — the page spells no field it was not given.
+func TestRenderFrontendSearchHostCarriesFilterEnvelope(t *testing.T) {
+	w := actionFrontWire()
+	w.Actions = append(w.Actions, searchFrontShapes(actionFrontEntity, "/quotes/search")...)
+	w.Views[0].Filters = []*wire.FilterShape{{
+		BlockID: "filters", Kind: "filter-bar", Source: "list", QueryKey: "filter",
+		Fields: []wire.FilterFieldView{
+			{Name: "quote_number", Label: "编号", Type: "string"},
+			{Name: "state", Label: "状态", Type: "enum", Values: []string{"draft", "sent"}},
+		},
+	}}
+	// The key the bar's values ride under differs per target: both are the
+	// wire's query key, spelled at each template's merge point. So does the
+	// pager: the plain page has no page-key vocabulary of its own, the cap
+	// shell pages client-side.
+	filterAssignment := map[string]string{
+		"vue-tdesign": "params.filter = active",
+		"vue-cap":     "{ filter: active }",
+	}
+	pager := map[string]string{
+		"vue-tdesign": "const params: Record<string, unknown> = { per_page: 20 }",
+		"vue-cap":     "const params: Record<string, unknown> = { per_page: pageSize.value, page: page.value }",
+	}
+	for _, target := range []string{"vue-tdesign", "vue-cap"} {
+		t.Run(target, func(t *testing.T) {
+			r := loadRealFrontendTarget(t, target)
+			r.SetWire(w)
+			fe := actionFrontendFixture()
+			fe.Pages[0].Layout = &tir.PageLayout{
+				Type: "template", Mode: "stack-3",
+				Blocks: []tir.PageLayoutBlock{{ID: "filters", Kind: "filter-bar", Title: "筛选"}},
+			}
+			out := NewWriter(t.TempDir())
+			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			if _, err := r.RenderFrontend(fe, be, out); err != nil {
+				t.Fatalf("render frontend: %v", err)
+			}
+			page := readFileString(t, filepath.Join(out.root, "frontend/src/views/QuoteList.vue"))
+
+			for _, want := range []string{
+				// One request: the search caller takes the builder, and the
+				// builder carries the bar.
+				"await searchQuote(buildQuery())",
+				"Object.assign(params, filterQuery())",
+				// The keyword rides the wire's key, not the spec's vocabulary.
+				"params.search = keyword.value.trim()",
+				// The bar's parameter and field set are the compiler's
+				// projection of the wire shape — nothing re-derived here.
+				"queryKey: 'filter'",
+				"{ name: 'quote_number', label: '编号', type: 'string' }",
+				"{ name: 'state', label: '状态', type: 'enum', values: ['draft', 'sent'] }",
+			} {
+				if !strings.Contains(page, want) {
+					t.Errorf("search host's list page missing %q\n--- page ---\n%s", want, page)
+				}
+			}
+			if want := filterAssignment[target]; !strings.Contains(page, want) {
+				t.Errorf("search host's list page does not send the bar's values under the wire's key (%q):\n%s", want, page)
+			}
+			if want := pager[target]; !strings.Contains(page, want) {
+				t.Errorf("search host's list page does not carry the pager envelope (%q):\n%s", want, page)
+			}
+			if strings.Contains(page, "params.keywords") {
+				t.Errorf("the search envelope must not send the spec's `keywords` key:\n%s", page)
+			}
+			// The bar narrows the search read; it must not open the crud list
+			// route as a second read.
+			if strings.Contains(page, "await listQuote(") {
+				t.Errorf("the search host's page still reads the crud list route:\n%s", page)
 			}
 		})
 	}

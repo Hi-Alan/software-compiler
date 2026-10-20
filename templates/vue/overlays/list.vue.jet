@@ -45,8 +45,12 @@ const columns = [
 // target's list page — one page, one read.
 function buildQuery(): Record<string, unknown> {
   const params: Record<string, unknown> = { {{ .Pager.SizeKey }}: {{ .Pager.DefaultSize }}{{ if .Pager.PageKey }}, {{ .Pager.PageKey }}: 1{{ end }} }
+  // The key is the wire contract's `search` (the list source's query-key set),
+  // not the spec's `keywords` vocabulary: both the search and the plain list
+  // endpoint read `search`, and a page that sent `keywords` would address a
+  // parameter neither declares.
   if (keyword.value.trim()) {
-    params.keywords = keyword.value.trim()
+    params.search = keyword.value.trim()
   }
 {{- if .Filters }}
   // The filter bar narrows THIS read rather than opening a second one

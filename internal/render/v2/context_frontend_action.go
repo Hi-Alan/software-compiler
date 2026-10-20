@@ -72,7 +72,8 @@ type FrontActionView struct {
 	// QueryParams reports that the caller takes the request envelope as
 	// query params rather than a body: a list-shaped read (the search
 	// route) is the page's own list request aimed at another path, so the
-	// keywords, filters and paging ride where the list caller puts them.
+	// keyword search, the filter bar and paging ride where the list caller
+	// puts them.
 	QueryParams bool
 	// Cases carries a transition's projectable case topology — the from
 	// states its button appears in. Empty for every other kind.
@@ -236,8 +237,8 @@ func frontAction(entity string, a wire.ActionShape, transportURL func(string) st
 		v.LabelKey = "export"
 	case "search_list":
 		v.Function = searchActionCaller(entity, a.Kind)
-		// The search read IS a list read: the page's envelope (keywords,
-		// filters, paging) is built once and aimed at the pattern's own
+		// The search read IS a list read: the page's envelope (search,
+		// filter, paging) is built once and aimed at the pattern's own
 		// route. The call site therefore takes query params, not a body.
 		v.QueryParams = true
 	case "list_saved_views", "delete_saved_view":
