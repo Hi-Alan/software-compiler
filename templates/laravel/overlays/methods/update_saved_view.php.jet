@@ -49,7 +49,11 @@
 
         if ($data !== []) {
             $data['updated_at'] = now();
-            DB::table('{{ .SavedViews.Table }}')->where('id', $viewId)->update($data);
+            try {
+                DB::table('{{ .SavedViews.Table }}')->where('id', $viewId)->update($data);
+            } catch (UniqueConstraintViolationException) {
+                return $this->savedViewNameTaken();
+            }
         }
 
         $row = DB::table('{{ .SavedViews.Table }}')->where('id', $viewId)->first();

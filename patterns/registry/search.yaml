@@ -154,14 +154,6 @@ saved_views:
         Whether this shared saved view can be accessed via a public link (beyond
         authenticated user context). Requires token-based access control when enabled.
 
-  proposed_constraints:
-    - name: saved_view_unique_name
-      status: proposed
-      description: >-
-        Name must be unique within the host-entity + visibility-scope boundary.
-        Duplicate detection is Target responsibility; this constraint documents
-        the invariant for loader validation.
-
 slots:
   - name: filter_slots
     kind: object
@@ -225,6 +217,17 @@ constraints:
       All fields in params.fields, filter_slots[*].field_name, and save view
       filter expressions MUST be declared on the host entity's schema. A loader
       validation MUST emit PAT-SRCH-001 for any unresolvable field reference.
+
+  - code: SRCH-SAVED-VIEW-UNIQUE-NAME
+    severity: error
+    description: >-
+      A saved view name MUST be unique per host collection and subject. The
+      host collection IS the scope (one companion table per host), so the
+      physical key is (subject, name) on `{host}_saved_views`. Visibility is a
+      property of the view, not a namespace: the same subject cannot hold a
+      private and a public view under one name. A colliding create or update
+      MUST answer 422 with the `name` field named and create no row; the
+      database constraint, not a read-then-write check, is the authority.
 
   - code: SRCH-SAVED-VIEWS-COMPOSE
     severity: warning

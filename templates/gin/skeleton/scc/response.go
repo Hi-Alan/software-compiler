@@ -70,6 +70,17 @@ func ValidationFailed(c *gin.Context, errs map[string]string) {
 	})
 }
 
+// ValidationConflict answers 422 for a well-formed request that collides with
+// a stored row. It keeps the validation code and shape; the difference is the
+// message, which names the invariant the generic verdict cannot name.
+func ValidationConflict(c *gin.Context, field, message string) {
+	c.JSON(http.StatusUnprocessableEntity, ErrorBody{
+		Code:    "validation_failed",
+		Message: message,
+		Errors:  map[string]string{field: message},
+	})
+}
+
 // TextCell renders one stored value as its CSV text (S5-B). A NULL cell is an
 // empty field — never the text "null" — because a spreadsheet cell and an
 // absent value are the same thing in a flat file.

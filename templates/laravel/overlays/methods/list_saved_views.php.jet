@@ -40,3 +40,17 @@
             'updated_at' => $row->updated_at,
         ];
     }
+
+    // The companion table's (subject, name) key rejected the write. The
+    // request is well-formed, so this is a validation verdict on `name` —
+    // not a server fault and not a new error code.
+    private function savedViewNameTaken(): \Illuminate\Http\JsonResponse
+    {
+        $message = 'A saved view with this name already exists.';
+
+        return response()->json([
+            'code' => 'validation_failed',
+            'message' => $message,
+            'errors' => ['name' => $message],
+        ], 422);
+    }

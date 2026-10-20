@@ -50,6 +50,10 @@ func createSavedView{{ .Entity.Name }}(c *gin.Context) {
 		subject.ID(), payload.Name, string(filterJSON), sortValue, visibility,
 	)
 	if err != nil {
+		if isSavedViewNameConflict(err) {
+			scc.ValidationConflict(c, "name", "A saved view with this name already exists.")
+			return
+		}
 		scc.Fail(c, 500, "query_failed", err.Error())
 		return
 	}

@@ -12,7 +12,9 @@ CREATE TABLE {{ .SavedViews.Table }} (
   sort_json TEXT NULL,
   visibility TEXT NOT NULL DEFAULT 'private',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- A name is unique per host collection (the table itself) and subject. The
+  -- composite key's leading column serves the subject-scoped reads.
+  UNIQUE (subject, name)
 );
-CREATE INDEX {{ .SavedViews.Table }}_subject_index ON {{ .SavedViews.Table }} (subject);
 {{- end -}}

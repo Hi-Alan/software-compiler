@@ -70,6 +70,10 @@ func updateSavedView{{ .Entity.Name }}(c *gin.Context) {
 		"UPDATE {{ .SavedViews.Table }} SET name = ?, filter_json = ?, sort_json = ?, visibility = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
 		payload.Name, string(filterJSON), sortValue, visibility, viewID,
 	); err != nil {
+		if isSavedViewNameConflict(err) {
+			scc.ValidationConflict(c, "name", "A saved view with this name already exists.")
+			return
+		}
 		scc.Fail(c, 500, "query_failed", err.Error())
 		return
 	}

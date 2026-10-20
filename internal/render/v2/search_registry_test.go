@@ -307,6 +307,113 @@ func TestSavedViewFragmentsPersistToTheCompanionTable(t *testing.T) {
 	}
 }
 
+// TestSavedViewNamesAreUniquePerSubject is the uniqueness half of the
+// companion table: the DDL carries the (subject, name) key and both write
+// verbs turn a collision into the established 422 verdict instead of a 500.
+// The host collection is the table itself, so no host discriminator column
+// takes part in the key.
+//
+// Falsification: drop the UNIQUE clause, or remove either collision branch,
+// and this test names the target and the fragment.
+func TestSavedViewNamesAreUniquePerSubject(t *testing.T) {
+	const taken = "A saved view with this name already exists."
+	cases := []struct {
+		target string
+		// ddl is the physical unique key as each target writes it.
+		ddl string
+		// conflict is how the write verbs recognize the constraint violation.
+		conflict string
+		// verdictFragment is where the target spells the 422 verdict: the PHP
+		// targets share one helper in the list fragment, the Go target names
+		// the field at each call site.
+		verdictFragment string
+		// verdict is how that fragment answers 422 with the name field named.
+		verdict string
+	}{
+		{
+			target:          "laravel",
+			ddl:             "$table->unique(['subject', 'name']);",
+			conflict:        "catch (UniqueConstraintViolationException)",
+			verdictFragment: "list_saved_views",
+			verdict:         "], 422);",
+		},
+		{
+			target:          "laravel-cap",
+			ddl:             "$table->unique(['subject', 'name']);",
+			conflict:        "catch (UniqueConstraintViolationException)",
+			verdictFragment: "list_saved_views",
+			verdict:         "], 422);",
+		},
+		{
+			target:          "gin",
+			ddl:             "UNIQUE (subject, name)",
+			conflict:        "isSavedViewNameConflict(err)",
+			verdictFragment: "create_saved_view",
+			verdict:         `scc.ValidationConflict(c, "name",`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.target, func(t *testing.T) {
+			target, err := LoadTarget(filepath.Join(templatesRoot, tc.target))
+			if err != nil {
+				t.Fatalf("load target: %v", err)
+			}
+			r, err := New(target)
+			if err != nil {
+				t.Fatalf("load renderer: %v", err)
+			}
+			ctx := &EntityContext{
+				Entity:     tir.Entity{Name: "Invoice", Table: "invoices"},
+				SavedViews: &SavedViewsView{Table: "invoices_saved_views", HostKey: "id"},
+			}
+			var template string
+			for _, ov := range r.Registry.Overlays {
+				if ov.Slot == "migration_saved_views" {
+					template = ov.Template
+					break
+				}
+			}
+			if template == "" {
+				t.Fatal("registry declares no migration_saved_views overlay")
+			}
+			migration, err := r.execTemplate(template, ctx)
+			if err != nil {
+				t.Fatalf("render saved-view migration: %v", err)
+			}
+			if !strings.Contains(migration, tc.ddl) {
+				t.Errorf("migration does not carry the (subject, name) unique key %q:\n%s", tc.ddl, migration)
+			}
+			for _, action := range []string{"create_saved_view", "update_saved_view"} {
+				rel, err := r.Registry.resolveFragment("actions", action, "overlays/registry.yaml")
+				if err != nil {
+					t.Fatalf("actions.%s: %v", action, err)
+				}
+				body, err := r.execFragment(rel, ctx)
+				if err != nil {
+					t.Fatalf("render actions.%s: %v", action, err)
+				}
+				if !strings.Contains(body, tc.conflict) {
+					t.Errorf("actions.%s does not catch the unique-key violation (%q)", action, tc.conflict)
+				}
+			}
+			rel, err := r.Registry.resolveFragment("actions", tc.verdictFragment, "overlays/registry.yaml")
+			if err != nil {
+				t.Fatalf("actions.%s: %v", tc.verdictFragment, err)
+			}
+			verdict, err := r.execFragment(rel, ctx)
+			if err != nil {
+				t.Fatalf("render actions.%s: %v", tc.verdictFragment, err)
+			}
+			if !strings.Contains(verdict, taken) {
+				t.Errorf("the collision verdict does not carry the explicit message %q", taken)
+			}
+			if !strings.Contains(verdict, tc.verdict) {
+				t.Errorf("the collision verdict does not use the 422 surface (%q)", tc.verdict)
+			}
+		})
+	}
+}
+
 // TestSearchActionMethodMatchesFragmentName closes the loop between the
 // registry's route spelling and the fragment's declaration: the method name
 // the route table emits must be the method the fragment defines. Without it a

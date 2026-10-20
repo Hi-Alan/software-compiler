@@ -174,3 +174,6 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-52（`capability-audit-wb-prompt-impl-52.txt`） | ✅ TIR Index.Unique + migration unique()；`cap-audit-impl-52-closeout.md`；日志 `cap-audit-wb-impl-52-run.log` |
 | 2026-10-20 | WB-impl-53（`capability-audit-wb-prompt-impl-53.txt`） | ✅ saved_views 伴生表 + 第二 migration + 五段真实持久化（laravel/laravel-cap/gin）；`cap-audit-impl-53-closeout.md`；日志 `cap-audit-wb-impl-53-run.log` |
 | 2026-10-20 | WB-impl-54（`capability-audit-wb-prompt-impl-54.txt`） | ✅ analytics.x6 golden regen（CONF-RPT-02 执行核验）：median 去 `COALESCE` 的 3 文件、全仓测试绿；`cap-audit-impl-54-closeout.md`；日志 `cap-audit-wb-impl-54-run.log` |
+| 2026-10-20 | WB-impl-55（`capability-audit-wb-prompt-impl-55.txt`） | ✅ vue-tdesign SearchAction list 页；`cap-audit-impl-55-closeout.md` |
+| 2026-10-20 | WB-impl-56（`capability-audit-wb-prompt-impl-56.txt`） | ✅ search `params.search` + filter 信封测试；`cap-audit-impl-56-closeout.md` |
+| 2026-10-20 | WB-impl-57（`capability-audit-wb-prompt-impl-57.txt`） | ✅ saved_views UNIQUE(subject,name) + 422；`cap-audit-impl-57-closeout.md` |

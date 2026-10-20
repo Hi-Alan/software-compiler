@@ -41,6 +41,15 @@ func savedViewResponse{{ .Entity.Name }}(id int64, name, filterJSON string, sort
 	}
 }
 
+// isSavedViewNameConflict reports whether the driver refused the write because
+// the companion table's (subject, name) key is already taken. The check stays
+// on the driver's message so the handler needs no driver import; SQLite spells
+// a composite-key collision as "UNIQUE constraint failed: <table>.subject,
+// <table>.name".
+func isSavedViewNameConflict(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed")
+}
+
 // listSavedViews{{ .Entity.Name }} serves the collection's saved views to the
 // authenticated subject: its own rows plus the public ones. `shared` has no
 // collaborator model in the current contract, so it behaves as private until a

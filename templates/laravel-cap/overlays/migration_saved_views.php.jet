@@ -21,7 +21,10 @@ return new class extends Migration
             $table->text('sort_json')->nullable();
             $table->string('visibility')->default('private');
             $table->timestamps();
-            $table->index('subject');
+            // A name is unique per host collection (the table itself) and
+            // subject. The composite key's leading column also serves the
+            // subject-scoped reads, so no separate subject index is added.
+            $table->unique(['subject', 'name']);
         });
     }
 

@@ -24,6 +24,9 @@ import (
 {{- if .Controller.HasGet || .Controller.HasUpdate || .Controller.HasDelete || .Endpoint.Transitions || .Controller.HasSavedViews }}
 	"strconv"
 {{- end }}
+{{- if .Controller.HasSavedViews }}
+	"strings"
+{{- end }}
 	"{{ .App.Name }}/scc"
 
 	"github.com/gin-gonic/gin"

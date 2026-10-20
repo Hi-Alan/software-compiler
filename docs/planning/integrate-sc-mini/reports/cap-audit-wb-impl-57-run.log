@@ -1,0 +1,26 @@
+impl-57 已收口。
+
+**决策落点**：host scope 就是伴生表本身，`subject_id` 对应既有列 `subject`，所以三 target 统一加 **`UNIQUE (subject, name)`**；visibility 是行属性、不进键。impl-53 的单列 `subject` 索引被复合键左前缀覆盖，已删除。
+
+**改动**
+- DDL：`templates/{laravel,laravel-cap}/overlays/migration_saved_views.php.jet`、`templates/gin/overlays/migration_saved_views.sql.jet`
+- laravel/cap：`create/update_saved_view` 捕获 `UniqueConstraintViolationException` → `savedViewNameTaken()`（422 `validation_failed` + `errors.name` + 明确文案）；`controller.php.jet` 条件导入异常类
+- gin：`isSavedViewNameConflict`（SQLite `UNIQUE constraint failed`）→ `scc.ValidationConflict`（`response.go` 新增，同码同形只换 message）；`handler.go.jet` 增 `strings` 导入
+- registry：`proposed_constraints.saved_view_unique_name` 删除，顶层 `constraints` 新增 `SRCH-SAVED-VIEW-UNIQUE-NAME`
+- 单测：`TestSavedViewNamesAreUniquePerSubject`（三 target：DDL + 两写动词 + 422 形状/文案）
+
+**证据**
+- `go test ./internal/render/v2/ -run SavedView` 三组 PASS；`./internal/{render,pattern}/...` 绿；`go build ./...` 绿
+- 三 target `crud-search` 渲染 exit 0；gin `go build` + `-check` 绿；两份 PHP `php -l` 无语法错误
+- gin 真实 HTTP：同 subject 重名 **422**（无第二行）、异 subject 同名 **201**、改名撞他人名 **422**（不覆盖）、自身同名 **200**
+
+**需要你注意的两处发现（未修，已记残余）**
+1. `target.yaml` 写的 `subjects.json` 键是 `id`/`roles`，而 `scc.Named` 字段为 `SubjectID`/`RoleList` —— 按声明配方加载时所有 subject id 为空。冒烟改用结构体拼写才验证到 subject 隔离。
+2. gin `runtime.reset` 先 `-check` 建表再 `start`，而迁移无版本表、每次启动重放 DDL → `table already exists`。
+
+Laravel 侧我沿用了既有手写 JSON 422 形状，没有抛 `ValidationException`（否则同一端点会有两种 422 形状），理由写在 closeout §2.2。
+
+closeout：`reports/cap-audit-impl-57-closeout.md`；wave9 57 ✅；PROGRESS → impl-58。未 commit、未写 memory。
+修——gin `reset` 先 `-check` 建表再 `start` 重放 DDL 会报 `table already exists`；R4 laravel 未跑 `artisan migrate`；R5 无 conformance 运行时场景。
+
+closeout 已写入 `docs/planning/integrate-sc-mini/reports/cap-audit-impl-57-closeout.md`；wave9 impl-57 标 ✅；PROGRESS 下一步 → **impl-58 run 执行查询**。未 commit、未开新诊断号、未写 memory。

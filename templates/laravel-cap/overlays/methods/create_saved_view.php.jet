@@ -35,15 +35,19 @@
             $sort = null;
         }
 
-        $id = DB::table('{{ .SavedViews.Table }}')->insertGetId([
-            'subject' => $this->subject->id(),
-            'name' => $name,
-            'filter_json' => json_encode($filter),
-            'sort_json' => $sort === null ? null : json_encode($sort),
-            'visibility' => $visibility,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        try {
+            $id = DB::table('{{ .SavedViews.Table }}')->insertGetId([
+                'subject' => $this->subject->id(),
+                'name' => $name,
+                'filter_json' => json_encode($filter),
+                'sort_json' => $sort === null ? null : json_encode($sort),
+                'visibility' => $visibility,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return $this->savedViewNameTaken();
+        }
 
         $row = DB::table('{{ .SavedViews.Table }}')->where('id', $id)->first();
 

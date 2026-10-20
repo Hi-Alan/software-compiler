@@ -127,7 +127,7 @@ $ go test ./... -count=1
 | R1 | `visibility = shared` 没有协作者模型，行为等同 private | 需要 sharing/collaborator 契约落地后再收紧 |
 | R2 | `run` 返回定义、不在服务端执行查询 | 若后续要求服务端执行，把 stored filter 注入 search 的同一 query builder；本批选择不复制 C1/C2/C3 |
 | R3 | saved-view 列表不分页 | 视图集合通常很小；若需分页，复用 `Pager` |
-| R4 | 名称唯一性未落物理唯一约束（registry 的 `saved_view_unique_name` 仍是 proposed） | 等约束语义裁决定 |
+| R4 | 名称唯一性未落物理唯一约束（registry 的 `saved_view_unique_name` 仍是 proposed） | 已由 [impl-57](cap-audit-impl-57-closeout.md) 闭合 |
 | R5 | 无 saved-view 的 conformance 运行时场景/语料（gin 已做手工 HTTP 冒烟：CRUD + subject scope；laravel 未跑 HTTP） | 后续 conformance 批次 |
 | R6 | laravel/laravel-cap 只跑了 `php -l` 与 migration 语法，未跑完整 `artisan migrate` / `route:list`（T1 镜像验收负责） | 验收环境 |
 

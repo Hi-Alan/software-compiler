@@ -20,6 +20,9 @@ use App\Models\{{ .Model.Name }};
 {{- if .Controller.HasValidationException }}
 use Illuminate\Validation\ValidationException;
 {{- end }}
+{{- if .Controller.HasSavedViews }}
+use Illuminate\Database\UniqueConstraintViolationException;
+{{- end }}
 {{- if .Controller.HasRules }}
 use App\Services\CelEvaluator;
 {{- end }}
