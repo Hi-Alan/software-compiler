@@ -34,6 +34,7 @@
 | 2026-10-19 | WB-impl-11（`capability-audit-wb-prompt-impl-11.txt`） | ✅ `cap-audit-impl-11-closeout.md`；日志 `cap-audit-wb-impl-11-run.log` |
 | 2026-10-19 | WB-impl-12（`capability-audit-wb-prompt-impl-12.txt`） | ✅ `cap-audit-impl-12-closeout.md`；日志 `cap-audit-wb-impl-12-run.log` |
 | 2026-10-19 | WB-impl-13（`capability-audit-wb-prompt-impl-13.txt`） | ✅ `cap-audit-impl-13-closeout.md`；日志 `cap-audit-wb-impl-13-run.log` |
+| 2026-10-19 | WB-impl-14（`capability-audit-wb-prompt-impl-14.txt`） | ⏳ 派发中 — STALE-RPT-3 映射前言；日志 `cap-audit-wb-impl-14-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：
