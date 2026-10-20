@@ -1,0 +1,17 @@
+角色：WorkBuddy（波次 10 · gin migration 幂等，M — 必要）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `templates/gin/skeleton/scc/db.go` `ApplyMigrations`（每次全量 Exec）
+- impl-57 closeout「发现 2」：reset 先 `-check` 再 `start` → `table already exists`
+- `templates/gin/target.yaml` runtime.reset 序列
+
+任务（impl-60）：
+1. 在 `ApplyMigrations` 引入 **`schema_migrations`**（或等价）表：已应用的 migration 文件名跳过。
+2. 首次启动 / `-check` / 二次 `start` 同一 `app.db` MUST 均成功。
+3. `db_test.go` 或 skeleton 单测：同一 FS 应用两次 → 第二次 no-op。
+4. 实跑：`scc compile crud-search --backend gin`，产物 `go run . -check` 连续两次 exit 0。
+5. closeout；wave10 impl-60 ✅；PROGRESS → impl-61。
+
+禁止：改 laravel migration 语义；commit；memory。
