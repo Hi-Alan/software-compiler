@@ -36,7 +36,7 @@ func TestLevel2PatternsCompose(t *testing.T) {
 			}},
 		}},
 	}
-	got, err := pattern.DefaultRegistry().ExpandEntity(host, refs)
+	got, _, err := pattern.DefaultRegistry().ExpandEntity(host, refs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestLevel2PatternsCompose(t *testing.T) {
 
 func TestRBACRejectsDeny(t *testing.T) {
 	host := pattern.HostEntity{Name: "Quote", Fields: []pattern.HostField{{Name: "name", Type: "string"}}}
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "rbac", Params: map[string]any{
 			"deny_roles": []any{"blocked"},

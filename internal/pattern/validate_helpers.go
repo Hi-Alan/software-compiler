@@ -19,6 +19,40 @@ func patternDiagnostic(patternName, entity, code, message string) error {
 	}}}
 }
 
+func patternWarning(patternName, entity, code, message string) error {
+	return &diagnostic.Error{Diagnostics: []diagnostic.Diagnostic{{
+		Code:     code,
+		Severity: diagnostic.SeverityWarning,
+		Message:  fmt.Sprintf("entity %s: %s", entity, message),
+		Source:   &trace.SourceRef{Pattern: patternName},
+	}}}
+}
+
+// splitWarnings separates non-fatal pattern diagnostics from a real failure.
+// A warning-only *diagnostic.Error does not abort Expand.
+func splitWarnings(err error) ([]diagnostic.Diagnostic, error) {
+	if err == nil {
+		return nil, nil
+	}
+	diags := diagnostic.FromError(err)
+	if len(diags) != 0 && !diagnostic.HasErrors(diags) {
+		return diags, nil
+	}
+	return nil, err
+}
+
+func joinWarnings(a, b error) error {
+	if a == nil {
+		return b
+	}
+	if b == nil {
+		return a
+	}
+	da := diagnostic.FromError(a)
+	db := diagnostic.FromError(b)
+	return &diagnostic.Error{Diagnostics: append(da, db...)}
+}
+
 // lifecyclePin is the RFC-0013 §6.2 pin shape {kind, name} as written in
 // pattern params (allocate_on / on_state / source_gate / on_transition).
 type lifecyclePin struct {

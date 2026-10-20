@@ -563,7 +563,8 @@ func Check(inputDir string) (*CheckResult, error) {
 		return result, err
 	}
 	result.enrichment = enrichment
-	capability, err := pass.ExpandPass(result.Business, pattern.DefaultRegistry())
+	capability, expandWarns, err := pass.ExpandPass(result.Business, pattern.DefaultRegistry())
+	result.Diagnostics = append(result.Diagnostics, expandWarns...)
 	if err != nil {
 		diags := diagnostic.FromError(err)
 		if len(diags) == 0 {

@@ -160,7 +160,7 @@ func TestAssignmentRegistryIntegration(t *testing.T) {
 	if !registered {
 		t.Fatal("DefaultRegistry 未注册 assignment pattern")
 	}
-	caps, err := pattern.DefaultRegistry().ExpandEntity(assignmentHost(), []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(assignmentHost(), []pattern.PatternRef{
 		{Name: "assignment", Params: map[string]any{"mode": "assignee_field", "field": "assignee"}},
 	})
 	if err != nil {

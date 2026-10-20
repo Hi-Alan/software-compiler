@@ -127,12 +127,6 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		}
 	}
 
-	// --- Warn: saved views with cursor pagination (bookmarkable page positions unavailable) ---
-	// The condition is legal, so it must not fail the build; pattern Expand has
-	// no warning channel yet, so PAT-SRCH-WARN-001 stays reserved and nothing
-	// is raised here. The previous code built a fmt.Errorf and discarded it,
-	// which made the code look raised without ever reaching diagnostics.
-
 	// --- CRUD list endpoint (remapped to single list action) ---
 	listEndpoint := capir.EndpointCap{
 		Resource:  ctx.Entity.Name,
@@ -155,7 +149,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		searchEndpoint.Actions = []string{"search_list"}
 	}
 
-	return capir.EntityCapabilities{
+	caps := capir.EntityCapabilities{
 		Entity:     ctx.Entity.Name,
 		Patterns:   []string{"search", "crud"},
 		EmitSchema: true,
@@ -191,7 +185,13 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			"paginated",
 			queryIntentBool("has_saved_views", *cfg.SavedViewsEnabled && cfg.PaginationMode == "offset"),
 		},
-	}, nil
+	}
+	var warn error
+	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "cursor" {
+		warn = patternWarning("search", entityName, "PAT-SRCH-WARN-001",
+			"saved views are enabled with cursor pagination; bookmarkable page positions are unavailable")
+	}
+	return caps, warn
 }
 
 // --- private helpers ---

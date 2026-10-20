@@ -336,7 +336,7 @@ Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是*
 
 **Intent：** 宿主实体声明结构化查询能力：metrics（闭集聚合）、ranges（命名时间窗）、dimensions（分组轴）与 breakdowns（metric × dimension 引用）。聚合与分桶的方言拼写归 target 词汇表（`storage.aggregates` / `storage.buckets`），不在本节定义。
 
-**Requires：** 无。`reporting` 可与任意实体组合；宿主无 `crud` 时 `PAT-RPT-WARN-001` 为 reserved warning，当前不抛出，不构成展开前置。
+**Requires：** 无。`reporting` 可与任意实体组合；宿主无 `crud` 时 Expand 发出 warning `PAT-RPT-WARN-001`（不使编译失败），不构成展开前置。
 
 **Expansion（normative summary）：**
 
@@ -395,7 +395,7 @@ Expand 之后、Render 之前，契约挂在 **CapIR/TIR 语义键**，**不是*
 | `PAT-PERM-001` | error | grant / WSB 违反单调性（§3.2.1 / §3.2.2） |
 | `PAT-INV-001` | error | 展开后不变量验证失败 |
 
-上表只列 Pattern 层的通用码。各 Pattern 的条件专属码（如 `PAT-VAL-*`、`PAT-ATTC-*`、`PAT-WB-*`、`PAT-DG-001`）由 [`patterns/registry/`](../../patterns/registry/) 对应文件的 `diagnostics:` 块声明条件与级别。码的现行状态（`active` / `reserved`）以 `internal/diagnostic/codes.go` 为准：`reserved` 表示号位与含义已固定、但当前没有抛出点，**不构成**任何 Level 的符合性要求。
+上表只列 Pattern 层的通用码。各 Pattern 的条件专属码（如 `PAT-VAL-*`、`PAT-ATTC-*`、`PAT-WB-*`、`PAT-DG-001`）由 [`patterns/registry/`](../patterns/registry/) 对应文件的 `diagnostics:` 块声明条件与级别。码的现行状态（`active` / `reserved`）以 `internal/diagnostic/codes.go` 为准：`reserved` 表示号位与含义已固定、但当前没有抛出点，**不构成**任何 Level 的符合性要求。
 
 ---
 

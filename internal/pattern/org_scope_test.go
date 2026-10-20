@@ -19,7 +19,7 @@ func TestOrgScopeExpandShortForm(t *testing.T) {
 		[]string{"name"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via":     "sales_org",
 			"scope":   "department_and_below",
@@ -64,7 +64,7 @@ func TestOrgScopeExpandLongForm(t *testing.T) {
 		[]string{"number"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"roles": []map[string]any{
 				{
@@ -105,7 +105,7 @@ func TestOrgScopeSelfScope(t *testing.T) {
 		[]string{"content"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via":   "owner",
 			"scope": "self",
@@ -132,7 +132,7 @@ func TestOrgScopeSelfScopeEmptyPredicateReturnsNoGrant(t *testing.T) {
 		[]string{"content"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via":   "owner",
 			"scope": "self",
@@ -157,7 +157,7 @@ func TestOrgScopeAllScope(t *testing.T) {
 		[]string{"title"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"scope":   "all",
 			"actions": []string{"read"},
@@ -190,7 +190,7 @@ func TestOrgScopeInvalidScope(t *testing.T) {
 		[]string{"value"},
 	)
 
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via":   "org",
 			"scope": "invalid_scope_value",
@@ -211,7 +211,7 @@ func TestOrgScopeViaFieldNotReference(t *testing.T) {
 		[]string{"org_id"},
 	)
 
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via": "nonexistent_field", // field doesn't exist at all
 		}},
@@ -234,7 +234,7 @@ func TestOrgScopeComposeIsMonotoneOr(t *testing.T) {
 		[]string{"name"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "org-scope", Params: map[string]any{
 			"via":     "dept",
 			"scope":   "department_and_below",

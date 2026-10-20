@@ -72,7 +72,7 @@ func TestRegistryRegister_AddsPattern(t *testing.T) {
 func TestExpandEntity_EmptyPatterns(t *testing.T) {
 	r := pattern.DefaultRegistry()
 	host := pattern.HostEntityFrom("Customer", "客户", nil, nil, nil)
-	got, err := r.ExpandEntity(host, nil)
+	got, _, err := r.ExpandEntity(host, nil)
 	if got != nil {
 		t.Fatal("expected nil capabilities for empty patterns")
 	}
@@ -84,7 +84,7 @@ func TestExpandEntity_EmptyPatterns(t *testing.T) {
 func TestExpandEntity_EmptyPatternSlice(t *testing.T) {
 	r := pattern.DefaultRegistry()
 	host := pattern.HostEntityFrom("Customer", "客户", nil, nil, nil)
-	got, err := r.ExpandEntity(host, []pattern.PatternRef{})
+	got, _, err := r.ExpandEntity(host, []pattern.PatternRef{})
 	if got != nil {
 		t.Fatal("expected nil capabilities for empty pattern slice")
 	}
@@ -96,7 +96,7 @@ func TestExpandEntity_EmptyPatternSlice(t *testing.T) {
 func TestExpandEntity_UnknownPattern(t *testing.T) {
 	r := pattern.DefaultRegistry()
 	host := pattern.HostEntityFrom("Customer", "客户", nil, nil, nil)
-	_, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "unknown-pat"}})
+	_, _, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "unknown-pat"}})
 	if err == nil {
 		t.Fatal("expected error for unknown pattern")
 	}
@@ -126,7 +126,7 @@ func TestExpandEntity_DuplicatePattern(t *testing.T) {
 		{Name: "crud"},
 		{Name: "crud"},
 	}
-	_, err := r.ExpandEntity(host, patterns)
+	_, _, err := r.ExpandEntity(host, patterns)
 	if err == nil {
 		t.Fatal("expected error for duplicate pattern")
 	}
@@ -145,7 +145,7 @@ func TestExpandEntity_MissingRequires(t *testing.T) {
 	host := pattern.HostEntityFrom("Order", "订单", nil, nil, nil)
 	// Register approval which requires lifecycle, but only declare approval.
 	patterns := []pattern.PatternRef{{Name: "approval"}}
-	_, err := r.ExpandEntity(host, patterns)
+	_, _, err := r.ExpandEntity(host, patterns)
 	if err == nil {
 		t.Fatal("expected error when approval's required pattern is missing")
 	}
@@ -169,7 +169,7 @@ func TestExpandEntity_CrudOnly(t *testing.T) {
 		[]string{"name"},
 		[]string{"name", "phone"},
 	)
-	got, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
+	got, _, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestExpandEntity_CrudPlusLifecycle(t *testing.T) {
 			},
 		}},
 	}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestExpandEntity_MultiPatternMerge(t *testing.T) {
 			},
 		}},
 	}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -299,7 +299,7 @@ func TestExpandEntity_InteractionProvider(t *testing.T) {
 	patterns := []pattern.PatternRef{
 		{Name: "interaction"},
 	}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		// Interaction pattern might have specific requirements; this is fine.
 		// We just want to verify it doesn't crash on UnknownPattern.
@@ -416,7 +416,7 @@ func TestExpandEntity_MergesCapabilitiesFromMultiplePatterns(t *testing.T) {
 			},
 		}},
 	}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		// Known pre-existing defect, not a fixture problem: capabilityMerger
 		// indexes endpoints by Resource alone, so search's two endpoints collide
@@ -492,7 +492,7 @@ func TestExpandEntity_ValidationError(t *testing.T) {
 	r := pattern.DefaultRegistry()
 	// Create a HostEntity without fields but try to expand crud.
 	host := pattern.HostEntityFrom("Empty", "空", nil, nil, nil)
-	_, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
+	_, _, err := r.ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
 	if err == nil {
 		t.Fatal("expected error for entity without fields")
 	}
@@ -539,7 +539,7 @@ func TestExpandEntity_PatternExpansion_FailureDoesNotProduceNilEndSteps(t *testi
 			},
 		}},
 	}
-	_, err := r.ExpandEntity(host, patterns)
+	_, _, err := r.ExpandEntity(host, patterns)
 	if err == nil {
 		t.Fatal("expected error for lifecycle with non-enum field")
 	}
@@ -559,7 +559,7 @@ func TestRegistry_MergeCapabilitiesCombinesEndpointsAndPages(t *testing.T) {
 		[]string{"id", "name"},
 	)
 	patterns := []pattern.PatternRef{{Name: "crud"}}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -611,7 +611,7 @@ func TestRegistry_LifecycleMergingProducesStateInfo(t *testing.T) {
 			"terminal": []string{"delivered"},
 		}},
 	}
-	got, err := r.ExpandEntity(host, patterns)
+	got, _, err := r.ExpandEntity(host, patterns)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

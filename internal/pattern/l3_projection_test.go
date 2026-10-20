@@ -20,7 +20,7 @@ func TestLedgerExpandProjectsCapabilities(t *testing.T) {
 			{Name: "qty", Type: "integer"},
 		},
 		nil, nil)
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "ledger", Params: map[string]any{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "ledger", Params: map[string]any{
 		"balance_key":            []string{"item", "location"},
 		"soft_events_in_journal": true,
 		"allow_negative_on_hand": true,
@@ -68,7 +68,7 @@ func TestLedgerExpandProjectsOnTransition(t *testing.T) {
 			{Name: "state", Type: "enum", Values: []string{"draft", "confirmed"}},
 		},
 		nil, nil)
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "ledger", Params: map[string]any{
 			"balance_key": []string{"item"},
 			"on_transition": map[string]any{
@@ -104,7 +104,7 @@ func TestDocumentFlowExpandProjectsInferredTraceField(t *testing.T) {
 			{Name: "order_no", Type: "string"},
 		},
 		nil, nil)
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "document-flow", Params: map[string]any{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "document-flow", Params: map[string]any{
 		"from":     "Quote",
 		"action":   "convert",
 		"preserve": []string{"customer", "lines"},
@@ -134,7 +134,7 @@ func TestDocumentFlowExpandProjectsExplicitTraceFieldAndGate(t *testing.T) {
 			{Name: "customer", Type: "string"},
 		},
 		nil, nil)
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "document-flow", Params: map[string]any{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "document-flow", Params: map[string]any{
 		"from":           "Quote",
 		"action":         "convert",
 		"preserve":       []string{"customer"},
@@ -167,7 +167,7 @@ func TestSnapshotExpandProjectsCapturesAndArtifacts(t *testing.T) {
 	host.Relations = []HostRelation{
 		{Name: "lines", Type: "collection", Target: "OrderLine", Strength: "master_detail"},
 	}
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "snapshot", Params: map[string]any{
 			"on_state": map[string]any{"kind": "state", "name": "confirmed"},
 			"fields":   []string{"unit_price"},
@@ -219,7 +219,7 @@ func TestMultiCompanyExpandProjectsDimensions(t *testing.T) {
 		nil, nil)
 
 	// Default dimension (company) + explicit optional fields.
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "multi-company", Params: map[string]any{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "multi-company", Params: map[string]any{
 		"cross_partition":    "read_all",
 		"shared_definitions": true,
 	}}})
@@ -238,7 +238,7 @@ func TestMultiCompanyExpandProjectsDimensions(t *testing.T) {
 	}
 
 	// Explicit dimensions replace the default.
-	got2, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "multi-company", Params: map[string]any{
+	got2, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "multi-company", Params: map[string]any{
 		"dimensions": []string{"company", "warehouse"},
 	}}})
 	if err != nil {
@@ -272,7 +272,7 @@ func TestCapabilityMergeKeepsL3SingleValuedFields(t *testing.T) {
 		Snapshot:     &capir.SnapshotCapabilities{OnState: capir.LifecyclePinCap{Kind: "state", Name: "confirmed"}},
 	}})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Item"}, []PatternRef{
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Item"}, []PatternRef{
 		{Name: "base"}, {Name: "ledger-claim"}, {Name: "flow-claim"},
 	})
 	if err != nil {
@@ -302,7 +302,7 @@ func TestCapabilityMergeRejectsConflictingL3Claims(t *testing.T) {
 		Entity: "Item",
 		Ledger: &capir.LedgerCapabilities{BalanceKey: []string{"location"}},
 	}})
-	_, err := registry.ExpandEntity(HostEntity{Name: "Item"}, []PatternRef{
+	_, _, err := registry.ExpandEntity(HostEntity{Name: "Item"}, []PatternRef{
 		{Name: "ledger-a"}, {Name: "ledger-b"},
 	})
 	if err == nil || !strings.Contains(err.Error(), "PAT-CONFLICT-001") {
@@ -374,7 +374,7 @@ func TestL3ExpandRejectsInvalidParams(t *testing.T) {
 		nil, nil)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := DefaultRegistry().ExpandEntity(host, tc.refs)
+			_, _, err := DefaultRegistry().ExpandEntity(host, tc.refs)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("expected %s, got %v", tc.want, err)
 			}

@@ -234,7 +234,12 @@ func (ReportingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 	if len(cfg.SortFields) > 0 {
 		caps.Reporting.SortFields = append([]string(nil), cfg.SortFields...)
 	}
-	return caps, nil
+	var warn error
+	if !hasCrudPattern(ctx.Patterns) {
+		warn = patternWarning("reporting", entity, "PAT-RPT-WARN-001",
+			"reporting is declared on a host without crud, so query results degrade")
+	}
+	return caps, warn
 }
 
 // p_ranges validates and projects the range declarations. window_days is

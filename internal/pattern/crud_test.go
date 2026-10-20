@@ -424,7 +424,7 @@ func TestRegistryExpandEntity(t *testing.T) {
 		[]string{"name"},
 		[]string{"name"},
 	)
-	got, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
+	got, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{{Name: "crud"}})
 	if err != nil {
 		t.Fatal(err)
 	}

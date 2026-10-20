@@ -17,7 +17,7 @@ func TestMasterDetailExpandMarksCollection(t *testing.T) {
 			{Name: "lines", Type: "collection", Target: "QuoteLine", Strength: "master_detail"},
 		},
 	}
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "master-detail", Params: map[string]any{
 			"parent_field":     "quote",
@@ -53,7 +53,7 @@ func TestMasterDetailExpandCascadeOff(t *testing.T) {
 			{Name: "lines", Type: "collection", Target: "QuoteLine", Strength: "master_detail"},
 		},
 	}
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "master-detail", Params: map[string]any{"cascade_delete": false}},
 	})
 	if err != nil {
@@ -71,7 +71,7 @@ func TestMasterDetailRejectsUnknownAndWrongTypeParams(t *testing.T) {
 		{"cascade_delete": "yes"},
 		{"parent_field": true},
 	} {
-		if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "master-detail", Params: params}}); err == nil {
+		if _, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "master-detail", Params: params}}); err == nil {
 			t.Fatalf("expected invalid params to fail: %#v", params)
 		}
 	}
@@ -84,7 +84,7 @@ func TestMasterDetailExpandMarksReference(t *testing.T) {
 			{Name: "quote", Type: "reference", Target: "Quote", Strength: "master_detail"},
 		},
 	}
-	got, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	got, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "master-detail", Params: map[string]any{"line_order_field": "seq"}},
 	})
@@ -118,7 +118,7 @@ var _ = capir.EntityCapabilities{}
 
 func TestMasterDetailDeleteGuardRequiresLifecycle(t *testing.T) {
 	host := HostEntity{Name: "Quote"}
-	_, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	_, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "master-detail", Params: map[string]any{"delete_guard": "status == 'draft'"}},
 	})
 	if err == nil {

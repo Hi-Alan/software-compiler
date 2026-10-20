@@ -148,7 +148,7 @@ func TestFieldSecurityExpandRegistered(t *testing.T) {
 	if !reg.IsKnown("field-security") {
 		t.Fatal("field-security not registered")
 	}
-	caps, err := reg.ExpandEntity(fieldSecurityHost(), []pattern.PatternRef{
+	caps, _, err := reg.ExpandEntity(fieldSecurityHost(), []pattern.PatternRef{
 		{Name: "field-security", Params: map[string]any{
 			"fields": []any{
 				map[string]any{"field": "cost_price", "readable_by": []any{"finance"}},
@@ -169,7 +169,7 @@ func TestFieldSecurityExpandRegistered(t *testing.T) {
 func TestFieldSecurityMergeConflict(t *testing.T) {
 	reg := pattern.DefaultRegistry()
 	host := fieldSecurityHost()
-	_, err := reg.ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := reg.ExpandEntity(host, []pattern.PatternRef{
 		{Name: "field-security", Params: map[string]any{
 			"fields": []any{
 				map[string]any{"field": "cost_price", "readable_by": []any{"finance"}},
@@ -181,7 +181,7 @@ func TestFieldSecurityMergeConflict(t *testing.T) {
 	}
 	// A second, conflicting field-security on the same entity is rejected as a
 	// duplicated pattern (PAT-002) before reaching field_grants merge.
-	_, err = reg.ExpandEntity(host, []pattern.PatternRef{
+	_, _, err = reg.ExpandEntity(host, []pattern.PatternRef{
 		{Name: "field-security", Params: map[string]any{
 			"fields": []any{
 				map[string]any{"field": "cost_price", "readable_by": []any{"finance"}},

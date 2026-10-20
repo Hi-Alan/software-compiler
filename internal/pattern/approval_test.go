@@ -66,7 +66,7 @@ func TestApprovalWithBypassTo(t *testing.T) {
 		"initial":     "draft",
 		"transitions": srv.transitions,
 	}
-	caps, err := reg.ExpandEntity(entityWithLifecycle, []PatternRef{
+	caps, _, err := reg.ExpandEntity(entityWithLifecycle, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleCfg},
 		{Name: "approval", Params: params},
@@ -342,7 +342,7 @@ func TestApprovalExcludeInitiatorInCapIR(t *testing.T) {
 	}
 
 	reg := DefaultRegistry()
-	caps, err := reg.ExpandEntity(host, []PatternRef{
+	caps, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: params},
@@ -513,7 +513,7 @@ func TestApprovalLifecycleActionValidation(t *testing.T) {
 	reg := DefaultRegistry()
 
 	// Invalid on_reject → PAT-002.
-	_, err := reg.ExpandEntity(host, []PatternRef{
+	_, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
 			"when":             "true",
@@ -541,7 +541,7 @@ func TestApprovalLifecycleActionValidation(t *testing.T) {
 		"on_approve":       "approve", // valid
 		"on_reject":        "reject",  // valid
 	}
-	_, err = reg.ExpandEntity(host, []PatternRef{
+	_, _, err = reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: params},
@@ -587,7 +587,7 @@ func TestApprovalPendingStateValidation(t *testing.T) {
 	reg := DefaultRegistry()
 
 	// Valid pending_state.
-	caps, err := reg.ExpandEntity(host, []PatternRef{
+	caps, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
@@ -607,7 +607,7 @@ func TestApprovalPendingStateValidation(t *testing.T) {
 	}
 
 	// Invalid pending_state → PAT-002.
-	_, err = reg.ExpandEntity(host, []PatternRef{
+	_, _, err = reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
@@ -651,7 +651,7 @@ func TestApprovalWithStepsFullExpansion(t *testing.T) {
 	}
 
 	reg := DefaultRegistry()
-	caps, err := reg.ExpandEntity(host, []PatternRef{
+	caps, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: params},
@@ -708,7 +708,7 @@ func TestApprovalFreezeRulesConjoinWithLifecycleFieldRules(t *testing.T) {
 	}
 
 	reg := DefaultRegistry()
-	caps, err := reg.ExpandEntity(host, []PatternRef{
+	caps, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: params},
@@ -746,7 +746,7 @@ func TestApprovalFreezeRulesConjoinWithLifecycleFieldRules(t *testing.T) {
 		"freeze_on_submit": false, // not frozen
 	}
 
-	capsNoFreeze, err := reg.ExpandEntity(host, []PatternRef{
+	capsNoFreeze, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: paramsNoFreeze},
@@ -778,7 +778,7 @@ func TestApprovalFreezeRulesConjoinWithLifecycleFieldRules(t *testing.T) {
 		"freeze_on_submit": true,
 	}
 
-	capsNoFR, err := reg.ExpandEntity(lifecycleNoFieldRulesHost, []PatternRef{
+	capsNoFR, _, err := reg.ExpandEntity(lifecycleNoFieldRulesHost, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleNoFieldRules},
 		{Name: "approval", Params: paramsNoFR},
@@ -875,7 +875,7 @@ func TestApprovalCandidateRolesInjectedToCapIR(t *testing.T) {
 	}
 
 	reg := DefaultRegistry()
-	caps, err := reg.ExpandEntity(host, []PatternRef{
+	caps, _, err := reg.ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: integParams},

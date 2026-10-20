@@ -24,7 +24,7 @@ func TestExpandPassRetainsLookupOnlyCapabilities(t *testing.T) {
 		}},
 	}
 
-	got, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
+	got, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestExpandPassRetainsRelationOnlyCapabilities(t *testing.T) {
 		}},
 	}
 
-	got, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
+	got, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}

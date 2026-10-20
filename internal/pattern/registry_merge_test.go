@@ -42,7 +42,7 @@ func TestRegistryMergesCrudAndLookupInEitherOrder(t *testing.T) {
 		{{Name: "crud"}, lookup},
 		{lookup, {Name: "crud"}},
 	} {
-		got, err := DefaultRegistry().ExpandEntity(host, refs)
+		got, _, err := DefaultRegistry().ExpandEntity(host, refs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +61,7 @@ func TestRegistryMergesCrudAndLookupInEitherOrder(t *testing.T) {
 
 func TestRegistryRejectsDuplicatePatternWithoutBIRValidation(t *testing.T) {
 	host := HostEntityFrom("Customer", "客户", []HostField{{Name: "name", Type: "string"}}, nil, nil)
-	_, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "crud"}, {Name: "crud"}})
+	_, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{{Name: "crud"}, {Name: "crud"}})
 	if err == nil || !strings.Contains(err.Error(), "PAT-002") {
 		t.Fatalf("expected PAT-002, got %v", err)
 	}
@@ -84,7 +84,7 @@ func TestCapabilityMergeAllowsMonotoneEndpointActions(t *testing.T) {
 		}},
 	}})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "base"}, {Name: "approval"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "base"}, {Name: "approval"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestCapabilityMergeNormalizesDuplicatesWithinOneFragment(t *testing.T) {
 		}},
 	}})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "duplicated"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "duplicated"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestCapabilityMergeUnionsPageFields(t *testing.T) {
 		}},
 	}})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "base"}, {Name: "extra"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "base"}, {Name: "extra"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestCapabilityMergeDeduplicatesEqualClaims(t *testing.T) {
 	registry.Register(staticPattern{name: "one", caps: caps})
 	registry.Register(staticPattern{name: "two", caps: caps})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "one"}, {Name: "two"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "one"}, {Name: "two"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestCapabilityMergeRejectsConflictingClaims(t *testing.T) {
 			registry := &Registry{}
 			registry.Register(staticPattern{name: "one", caps: tc.a})
 			registry.Register(staticPattern{name: "two", caps: tc.b})
-			_, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "one"}, {Name: "two"}})
+			_, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "one"}, {Name: "two"}})
 			if err == nil || !strings.Contains(err.Error(), "PAT-CONFLICT-001") || !strings.Contains(err.Error(), tc.key) {
 				t.Fatalf("expected conflict for %s, got %v", tc.key, err)
 			}
@@ -269,7 +269,7 @@ func TestCapabilityMergeRejectsInvalidFragment(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			registry := &Registry{}
 			registry.Register(staticPattern{name: "bad", caps: tc.caps})
-			_, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "bad"}})
+			_, _, err := registry.ExpandEntity(HostEntity{Name: "Quote"}, []PatternRef{{Name: "bad"}})
 			if err == nil || !strings.Contains(err.Error(), tc.code) {
 				t.Fatalf("expected %s, got %v", tc.code, err)
 			}
@@ -308,13 +308,13 @@ func TestExpandEntityRejectsMissingRequires(t *testing.T) {
 	host := HostEntityFrom("Thing", "Thing", nil, nil, nil)
 
 	// Missing prerequisite pattern -> PAT-004 before any merge.
-	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}}); err == nil ||
+	if _, _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}}); err == nil ||
 		!strings.Contains(err.Error(), "PAT-004") || !strings.Contains(err.Error(), "lifecycle") {
 		t.Fatalf("expected PAT-004 naming lifecycle, got %v", err)
 	}
 
 	// Satisfied when declared together -> no error.
-	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}, {Name: "lifecycle"}}); err != nil {
+	if _, _, err := registry.ExpandEntity(host, []PatternRef{{Name: "needsLifecycle"}, {Name: "lifecycle"}}); err != nil {
 		t.Fatalf("expected no error when requires satisfied, got %v", err)
 	}
 }
@@ -342,7 +342,7 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 		"approver":         map[string]any{"kind": "role", "role": "sales_manager"},
 		"freeze_on_submit": true,
 	}
-	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	caps, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: approvalParams},
@@ -381,7 +381,7 @@ func TestApprovalFreezesUpdateViaInteraction(t *testing.T) {
 	}
 
 	// approval interaction targeting a missing action must error (PAT-INV-002).
-	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	if _, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: approvalParams},
 	}); err == nil {
@@ -406,7 +406,7 @@ func TestApprovalRequiresCoreParams(t *testing.T) {
 	}
 
 	// Bare approval (no params) must be rejected with PAT-002.
-	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	if _, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval"},
@@ -415,7 +415,7 @@ func TestApprovalRequiresCoreParams(t *testing.T) {
 	}
 
 	// on_approve must correspond to an existing lifecycle transition action.
-	if _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	if _, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
@@ -444,7 +444,7 @@ func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
 		},
 	}
 	countGuards := func(refs []PatternRef) int {
-		caps, err := DefaultRegistry().ExpandEntity(host, refs)
+		caps, _, err := DefaultRegistry().ExpandEntity(host, refs)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -468,7 +468,7 @@ func TestApprovalFreezeSwitchIsHonored(t *testing.T) {
 
 	// freeze_on_submit: true with a non-default field name and an explicit
 	// pending_state -> guard must be derived from lifecycle params.
-	caps, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+	caps, _, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: lifecycleParams},
 		{Name: "approval", Params: map[string]any{
@@ -514,7 +514,7 @@ func TestReplaceIfIsGatedUntilRealUseCases(t *testing.T) {
 	registry := &Registry{}
 	registry.Register(dep)
 	host := HostEntityFrom("Thing", "Thing", nil, nil, nil)
-	if _, err := registry.ExpandEntity(host, []PatternRef{{Name: "freezer"}}); err == nil ||
+	if _, _, err := registry.ExpandEntity(host, []PatternRef{{Name: "freezer"}}); err == nil ||
 		!strings.Contains(err.Error(), "replace_if") {
 		t.Fatalf("expected replace_if to be reserved, got %v", err)
 	}

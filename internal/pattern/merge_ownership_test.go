@@ -42,7 +42,7 @@ func TestCapabilityMergeCarriesOwnershipDecision(t *testing.T) {
 	registry.Register(staticPattern{name: "one", caps: ownershipCaps("Group", false)})
 	registry.Register(staticPattern{name: "two", caps: ownershipCaps("Group", false)})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "one"}, {Name: "two"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "one"}, {Name: "two"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestCapabilityMergeDoesNotBorrowOwnershipDecision(t *testing.T) {
 		},
 	}})
 
-	got, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "rbac"}})
+	got, _, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "rbac"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestCapabilityMergeRejectsConflictingOwnershipDecision(t *testing.T) {
 			registry := &Registry{}
 			registry.Register(staticPattern{name: "one", caps: tc.a})
 			registry.Register(staticPattern{name: "two", caps: tc.b})
-			_, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "one"}, {Name: "two"}})
+			_, _, err := registry.ExpandEntity(HostEntity{Name: "Doc"}, []PatternRef{{Name: "one"}, {Name: "two"}})
 			if err == nil || !strings.Contains(err.Error(), "PAT-CONFLICT-001") || !strings.Contains(err.Error(), tc.key) {
 				t.Fatalf("expected conflict for %s, got %v", tc.key, err)
 			}

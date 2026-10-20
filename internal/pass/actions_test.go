@@ -49,7 +49,7 @@ entities:
 func passCodes(t *testing.T, actions, constraints string) map[string]int {
 	t.Helper()
 	doc := actionDoc(t, actions, constraints)
-	_, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
+	_, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err == nil {
 		t.Fatalf("expected ExpandPass to fail, got nil error")
 	}
@@ -138,7 +138,7 @@ actions:
         on: [update, delete]
         require: { field: status, op: equals, values: [draft] }
 `)
-	cap, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
+	cap, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err != nil {
 		t.Fatalf("valid action references must expand cleanly: %v", err)
 	}
@@ -180,7 +180,7 @@ entities:
 	if err != nil {
 		t.Fatalf("lifecycle document must be valid BIR: %v", err)
 	}
-	if _, err := pass.ExpandPass(doc, pattern.DefaultRegistry()); err != nil {
+	if _, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry()); err != nil {
 		t.Fatalf("on: naming a lifecycle transition must resolve: %v", err)
 	}
 }

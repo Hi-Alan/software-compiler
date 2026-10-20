@@ -12,14 +12,16 @@ import (
 )
 
 // ExpandPass expands Pattern instances on Business IR into Capability IR.
-func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, error) {
+// Non-fatal pattern warnings are returned separately and MUST NOT fail the pass.
+func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, []diagnostic.Diagnostic, error) {
 	if doc == nil {
-		return nil, fmt.Errorf("document is required")
+		return nil, nil, fmt.Errorf("document is required")
 	}
 	if reg == nil {
 		reg = pattern.DefaultRegistry()
 	}
 
+	var warnings []diagnostic.Diagnostic
 	out := &capir.Document{
 		Version: doc.Version,
 		App: capir.AppMeta{
@@ -31,9 +33,10 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 
 	for _, e := range doc.Entities {
 		host := hostEntityFromBIR(e)
-		capEntity, err := reg.ExpandEntity(host, e.Patterns)
+		capEntity, pw, err := reg.ExpandEntity(host, e.Patterns)
+		warnings = append(warnings, pw...)
 		if err != nil {
-			return nil, err
+			return nil, warnings, err
 		}
 		if capEntity == nil {
 			capEntity = &capir.EntityCapabilities{Entity: e.Name}
@@ -44,7 +47,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 				continue
 			}
 			if err := expression.Check(field.Computed, fieldTypes, expression.FieldCELType(field.Type)); err != nil {
-				return nil, fmt.Errorf("entity %s field %s: %w", e.Name, field.Name, err)
+				return nil, warnings, fmt.Errorf("entity %s field %s: %w", e.Name, field.Name, err)
 			}
 			capEntity.Computed = append(capEntity.Computed, capir.ExpressionRule{
 				Kind: "computed", Field: field.Name, Expression: field.Computed,
@@ -63,7 +66,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 				continue
 			}
 			if err := expression.Check(constraint.Expression, fieldTypes, expression.TypeBool); err != nil {
-				return nil, fmt.Errorf("entity %s constraint %s: %w", e.Name, constraint.Kind, err)
+				return nil, warnings, fmt.Errorf("entity %s constraint %s: %w", e.Name, constraint.Kind, err)
 			}
 			source := trace.EntityElement(e.Name)
 			if constraint.Target != "" {
@@ -88,7 +91,7 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 	// ACT-001 (command × derived-contract id collision) fires here too —
 	// before the derivation, so the merge order is never undefined.
 	if adiags := checkActionReferences(doc, out); len(adiags) != 0 {
-		return nil, &diagnostic.Error{Diagnostics: adiags}
+		return nil, warnings, &diagnostic.Error{Diagnostics: adiags}
 	}
 
 	// The Canonical Action Contract derivation (RFC-0020 §4, S5b-B batch
@@ -96,17 +99,17 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 	// entity expanded and the reference checks passed, before lowering.
 	// ACT-002 (non-monotonic merge claims) fires here.
 	if adiags := DeriveActionContracts(doc, out); len(adiags) != 0 {
-		return nil, &diagnostic.Error{Diagnostics: adiags}
+		return nil, warnings, &diagnostic.Error{Diagnostics: adiags}
 	}
 
 	// The cross-host same-name range consistency check (RFC-0018 §5.2,
 	// PAT-RPT-027): pure literal declarations, globally judgeable the moment
 	// every entity has expanded.
 	if err := checkReportingRanges(out); err != nil {
-		return nil, err
+		return nil, warnings, err
 	}
 
-	return out, nil
+	return out, warnings, nil
 }
 
 func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {

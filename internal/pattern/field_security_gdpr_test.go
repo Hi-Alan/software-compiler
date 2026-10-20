@@ -25,7 +25,7 @@ func TestFieldSecurityGDPRProjection(t *testing.T) {
 		[]string{"name"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "field-security", Params: map[string]any{
 			"fields": []any{

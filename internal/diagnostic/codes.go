@@ -183,9 +183,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-RPT-026", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "rolling range declares a missing or non-positive window_days (sc-mini MET-007)", Status: StatusActive},
 	{Code: "PAT-RPT-027", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "ranges sharing a name across hosts disagree on kind, period, window_days, or offset (new check, RFC-0018 §5.2)", Status: StatusActive},
 	{Code: "PAT-RPT-028", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "L1 authorization pruning: a reporting aggregate or grouping field is not readable at DP layer 1, so the metric cannot be projected (new check, RFC-0018 §10)", Status: StatusActive},
-	// PAT-RPT-WARN-001 is a legal-declaration warning; pattern Expand has no
-	// warning channel, and ReportingPattern.Requires() stays empty on purpose.
-	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusReserved},
+	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusActive},
 
 	// search Pattern.
 	{Code: "PAT-SRCH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "no searchable fields are available on the host", Status: StatusActive},
@@ -196,10 +194,7 @@ var codeTable = []CodeDef{
 	// rather than deleted; it activates if the crud precondition is ever relaxed.
 	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host (unreachable: PAT-004 fires first because search.Requires()[\"crud\"])", Status: StatusReserved},
 	{Code: "PAT-SRCH-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter operator set or pagination mode is invalid", Status: StatusActive},
-	// PAT-SRCH-WARN-001/002 are compile-time checkable but pattern Expand has
-	// no warning channel. WARN-001's construction in search.go was discarded
-	// (a literal is not a raiser), so both are reserved.
-	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusReserved},
+	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusActive},
 	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search declares no fields and the host has no list_columns, so the filterable surface is empty", Status: StatusReserved},
 
 	// validation Pattern.

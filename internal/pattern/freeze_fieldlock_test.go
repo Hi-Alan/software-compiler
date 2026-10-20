@@ -67,7 +67,7 @@ func findGrant(t *testing.T, caps *capir.EntityCapabilities, field string) *capi
 // (admin/system/root); a grant whose writers are all non-exempt loses
 // write entirely (writable_by nil) while the grant itself survives.
 func TestFreezeFLSConjoinFullyFrozenState(t *testing.T) {
-	caps, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
 			"field":   "state",
@@ -109,7 +109,7 @@ func TestFreezeFLSConjoinFullyFrozenState(t *testing.T) {
 // TestFreezeFLSConjoinDisabled: freeze_on_submit=false must leave FLS
 // grants untouched — the conjoin only fires on an active freeze.
 func TestFreezeFLSConjoinDisabled(t *testing.T) {
-	caps, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
 			"field":   "state",
@@ -142,7 +142,7 @@ func TestFreezeFLSConjoinDisabled(t *testing.T) {
 // editable list is not fully frozen, so it contributes no frozen fields
 // and the conjoin must not restrict grants.
 func TestFreezeFLSConjoinPartiallyEditableState(t *testing.T) {
-	caps, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(hostPO(), []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
 			"field":   "state",

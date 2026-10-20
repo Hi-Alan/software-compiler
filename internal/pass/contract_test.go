@@ -55,7 +55,7 @@ func expandDoc(t *testing.T, src string) *capir.Document {
 	if err != nil {
 		t.Fatalf("base document must be valid BIR: %v", err)
 	}
-	cap, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
+	cap, _, err := pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err != nil {
 		t.Fatalf("expand must succeed: %v", err)
 	}
@@ -127,7 +127,7 @@ actions:
 			if err != nil {
 				t.Fatalf("case must parse at the BIR layer: %v", err)
 			}
-			_, err = pass.ExpandPass(doc, pattern.DefaultRegistry())
+			_, _, err = pass.ExpandPass(doc, pattern.DefaultRegistry())
 			if err == nil {
 				t.Fatalf("expected ExpandPass to fail")
 			}
@@ -169,7 +169,7 @@ actions:
 	if err != nil {
 		t.Fatalf("case must parse at the BIR layer: %v", err)
 	}
-	_, err = pass.ExpandPass(doc, pattern.DefaultRegistry())
+	_, _, err = pass.ExpandPass(doc, pattern.DefaultRegistry())
 	if err == nil {
 		t.Fatalf("expected ExpandPass to fail on the undeclared service effect")
 	}

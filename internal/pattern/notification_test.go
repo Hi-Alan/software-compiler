@@ -17,7 +17,7 @@ func TestNotificationExpand(t *testing.T) {
 		[]string{"title"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch":          true,
 			"events":         []interface{}{"create", "update"},
@@ -61,7 +61,7 @@ func TestNotificationRequiresLifecycleForStateChange(t *testing.T) {
 		[]string{"status"},
 	)
 
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch":  true,
 			"events": []string{"state_change"},
@@ -82,7 +82,7 @@ func TestNotificationNoVisibilityGrant(t *testing.T) {
 		[]string{"title"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch": true,
 		}},
@@ -108,7 +108,7 @@ func TestNotificationRules(t *testing.T) {
 		[]string{"title"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch":  true,
 			"events": []interface{}{"create", "update"},
@@ -151,7 +151,7 @@ func TestNotificationAutoSubscribeOwnerRequiresOwnership(t *testing.T) {
 		[]string{"name"},
 	)
 
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"auto_subscribe": []string{"owner"},
 		}},
@@ -171,7 +171,7 @@ func TestNotificationRoleBroadcast(t *testing.T) {
 		[]string{"level"},
 	)
 
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"watch": true,
 			"rules": []map[string]any{
@@ -215,7 +215,7 @@ func TestNotificationAutoSubscribeAssigneeRequiresAssignment(t *testing.T) {
 	)
 
 	// assignee without the assignment pattern must be rejected (PAT-003).
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{"auto_subscribe": []string{"assignee"}}},
 	})
 	if err == nil {
@@ -223,7 +223,7 @@ func TestNotificationAutoSubscribeAssigneeRequiresAssignment(t *testing.T) {
 	}
 
 	// With assignment present the cascade resolves and expansion succeeds.
-	caps, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	caps, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{"auto_subscribe": []string{"assignee"}}},
 		{Name: "assignment", Params: map[string]any{"mode": "assignee_field", "field": "assignee"}},
 	})
@@ -244,7 +244,7 @@ func TestNotificationRejectsDuplicateRuleTuple(t *testing.T) {
 		[]string{"title"},
 	)
 
-	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	_, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "notification", Params: map[string]any{
 			"rules": []map[string]any{
 				{"event": "create", "recipients": []string{"owner"}},

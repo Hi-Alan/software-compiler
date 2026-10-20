@@ -374,7 +374,7 @@ func TestCrudBehaviorsWithDefaultRegistry(t *testing.T) {
 	}
 
 	// Expand with crud + crud-behaviors together
-	capabilities, err := reg.ExpandEntity(host, []pattern.PatternRef{
+	capabilities, _, err := reg.ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "crud-behaviors", Params: map[string]any{
 			"delete_semantics":      "soft_delete",
@@ -430,7 +430,7 @@ func TestCrudBehaviorsInteractionsAppliedViaRegistry(t *testing.T) {
 
 	reg := pattern.DefaultRegistry()
 
-	capabilities, err := reg.ExpandEntity(host, []pattern.PatternRef{
+	capabilities, _, err := reg.ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "crud-behaviors", Params: map[string]any{
 			"delete_semantics":      "hard_delete",

@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/patternref"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
@@ -145,13 +146,15 @@ func (r *Registry) IsKnown(name string) bool {
 }
 
 // ExpandEntity expands all patterns declared on an entity and merges the results.
-func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capir.EntityCapabilities, error) {
+// Non-fatal pattern warnings are returned separately and MUST NOT fail the pass.
+func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capir.EntityCapabilities, []diagnostic.Diagnostic, error) {
 	if len(patterns) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	merger := newCapabilityMerger(entity.Name)
 	seenPatterns := map[string]bool{}
+	var warnings []diagnostic.Diagnostic
 
 	// requires pre-check: a pattern's declared Requires() must be present among
 	// the patterns declared in this entity's BIR. Missing prerequisite -> PAT-004.
@@ -163,7 +166,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 		if reqr, ok := r.byName[ref.Name].(Requirer); ok {
 			for _, req := range reqr.Requires() {
 				if !declared[req] {
-					return nil, mergeDiagnostic("PAT-004",
+					return nil, warnings, mergeDiagnostic("PAT-004",
 						fmt.Sprintf("entity %s: pattern %q requires missing pattern %q", entity.Name, ref.Name, req),
 						&trace.SourceRef{Pattern: ref.Name})
 				}
@@ -173,7 +176,7 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 
 	for _, ref := range patterns {
 		if seenPatterns[ref.Name] {
-			return nil, mergeDiagnostic("PAT-002",
+			return nil, warnings, mergeDiagnostic("PAT-002",
 				fmt.Sprintf("entity %s: pattern %q is duplicated", entity.Name, ref.Name),
 				&trace.SourceRef{Pattern: ref.Name})
 		}
@@ -181,16 +184,20 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 
 		p, ok := r.byName[ref.Name]
 		if !ok {
-			return nil, mergeDiagnostic("PAT-001",
+			return nil, warnings, mergeDiagnostic("PAT-001",
 				fmt.Sprintf("entity %s: unknown pattern %q", entity.Name, ref.Name),
 				&trace.SourceRef{Pattern: ref.Name})
 		}
 		frag, err := p.Expand(ExpandContext{Entity: entity, Params: ref.Params, Patterns: patterns})
 		if err != nil {
-			return nil, err
+			w, fatal := splitWarnings(err)
+			if fatal != nil {
+				return nil, warnings, fatal
+			}
+			warnings = append(warnings, w...)
 		}
 		if err := merger.merge(ref.Name, frag); err != nil {
-			return nil, err
+			return nil, warnings, err
 		}
 	}
 
@@ -202,23 +209,23 @@ func (r *Registry) ExpandEntity(entity HostEntity, patterns []PatternRef) (*capi
 		if provider, ok := r.byName[ref.Name].(InteractionProvider); ok {
 			rules, err := provider.Interactions(ExpandContext{Entity: entity, Params: ref.Params, Patterns: patterns})
 			if err != nil {
-				return nil, err
+				return nil, warnings, err
 			}
 			interactionRules = append(interactionRules, rules...)
 		}
 	}
 	if len(interactionRules) > 0 {
 		if err := ApplyInteractions(&merger.out, interactionRules); err != nil {
-			return nil, err
+			return nil, warnings, err
 		}
 	}
 
 	if err := validateMergedCapabilities(entity.Name, &merger.out); err != nil {
-		return nil, err
+		return nil, warnings, err
 	}
 	// Apply freeze+FLS AND conjoin: restrict FLS writability for fields frozen by approval pattern.
 	applyFreezeConjoin(&merger.out)
-	return &merger.out, nil
+	return &merger.out, warnings, nil
 }
 
 // HostEntityFrom converts a host entity snapshot for Pattern expansion.

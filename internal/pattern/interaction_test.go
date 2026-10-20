@@ -178,7 +178,7 @@ func TestFreezeOnSubmitEndToEnd(t *testing.T) {
 		[]string{"number"},
 	)
 
-	capabilities, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	capabilities, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "lifecycle", Params: map[string]any{
 			"field":   "status",
@@ -247,7 +247,7 @@ func TestMultiPatternInteractions(t *testing.T) {
 		[]string{"title"},
 	)
 
-	capabilities, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+	capabilities, _, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
 		{Name: "crud"},
 		{Name: "crud-behaviors", Params: map[string]any{
 			"delete_semantics":      "soft_delete",
