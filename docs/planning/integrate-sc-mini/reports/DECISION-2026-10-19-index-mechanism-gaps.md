@@ -41,6 +41,8 @@
 | **STALE-RPT-2** | RFC-0018 §9.1 承诺 `PRES-PROJ-005/006` active 未发生 | **A** RFC 勘误改 Reserved/删除承诺 | **B** 实现投影检查 | **C** defer | **A** 文本勘误 | S | — |
 | **STALE-RPT-3** | `code-mapping.md` 前言状态注记过期 | **A** 与 §5.3 同步一句 | **B** 删前言 | **C** defer | **A** | S | 4.7 |
 
+> **STALE-RPT-1 已收口（impl-12，2026-10-19）**：映射已 hygiene——`code-mapping.md` §4.14 `WRN-003` 行改为「暂不迁移」并附理由；行保留（不删）以与原映射可追溯，处置档位与同节其余 WRN 行一致。见 [`cap-audit-impl-12-closeout.md`](cap-audit-impl-12-closeout.md)。
+
 ---
 
 ## 3. 建议 owner 一次裁什么
@@ -50,7 +52,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-6**（S，severity×符合性一句 MUST）或 **STALE-RPT-1**（S，纯 mapping  hygiene）。
+**下一实现批（若只选一条开工）**：**STALE-RPT-2**（RFC-0018 勘误）或 **GAP-INFRA-3**（§5.3.2 机器闸门扩 KERN）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1（impl-12）。
 
 ---
 

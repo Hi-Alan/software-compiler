@@ -1,0 +1,17 @@
+impl-12 已完成，与任务要求的 4 项任务全部对齐。
+
+**关键修正**：派发理由「父项目 check 依赖 PS layout；本仓无消费面」的前半句目前不成立——PS layout 已在 S6a 批次 2 落地（`internal/prespec/types.go:69`）。若照原句直写，会留下一个下一批次一眼就能推翻的陈述。因此，实测后改成了更精确的版本：该检查依赖 **layout block → metric 引用**，而 `schemas/presentation.spec.schema.yaml:608` 明确规定 stat-bar / breakdown-table「name NOTHING」（度量归 reporting pattern），`LayoutBlock.Params` 只是按 kind 透传、layout pass 不读——所以真正的缺口是「引用面按设计不存在」，并非「layout 不存在」。
+
+**改动**（5 个文件，含新增报告）：
+- `code-mapping.md:420` — 处置改「暂不迁移」，父项目码 `—`，理由含实测行号；现 §4.14 七行同形
+- `DECISION-2026-10-19-index-mechanism-gaps.md` — STALE-RPT-1 行下补脚注，并写明「行保留不删」与选项 A 字面的差异及原因
+- `code-drift-resolution.md` §4 #6 — 标 ✅（沿用同表 #1 写法）
+- `PROGRESS.md` §0 下一步 — 回写 impl-11/12 状态（原行仍写 impl-11 待派发）
+- 新增 `reports/cap-audit-impl-12-closeout.md`
+
+**验收**：
+- `grep PAT-RPT-WARN` `codes.go` → 仅 `:186` 的 `-001`（Active，raiser 在 `internal/pattern/reporting.go:239`）
+- 全仓 `PAT-RPT-WARN-002` → `internal/`、`cmd/` 零命中，只剩 planning 文字
+- `go test ./internal/diagnostic` → PASS
+
+未注册新码、未改 Go、未 regen golden、未 commit、未碰 `.workbuddy/memory/**`。

@@ -81,7 +81,7 @@
 | 3 | `KERN-003` 的 Meaning 补「reference target 非已声明实体」半义 | owner（改动面大于本批） |
 | 4 | `WIRE-007` 的 Meaning 补 export filter 半义 | owner |
 | 5 | filter-bar 落地后重估 `WRN-005` / `PAT-WARN-004` | 等呈现层 S3b/S6b |
-| 6 | `WRN-003` / `PAT-RPT-WARN-002` 同类 drift（见 §6.2） | owner 或另派批 |
+| 6 | ~~`WRN-003` / `PAT-RPT-WARN-002` 同类 drift（见 §6.2）~~ | ✅ 已由 impl-12 完成，见 [`cap-audit-impl-12-closeout.md`](cap-audit-impl-12-closeout.md) |
 
 ---
 
