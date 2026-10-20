@@ -56,6 +56,27 @@ cd output/frontend && npm ci && npm run dev
 
 完整步骤与 Dual IR 说明见 [MVP.md](MVP.md)。
 
+### 作者面 CLI 闭集（informative）
+
+本节是参考实现的**信息性**清单，不增加规范条款。`scc` 当前子命令闭集如下：
+
+| 子命令 | 用途（一句话） |
+|--------|----------------|
+| `scc compile [input-dir]` | 跑完整流水线，落盘 `output/ir/` 并渲染所选后端/前端 |
+| `scc validate [input-dir]` | 只加载与校验输入，打印诊断，不写产物 |
+| `scc normalize [input-dir] [-o out]` | 输出规范化后的 Business IR（缺省写 stdout） |
+| `scc actions [input-dir]` | 打印 Canonical Action Contract 只读视图（RFC-0020） |
+| `scc analytics [input-dir] [-o out]` | 编译 `analysis.yaml`；带 `-o` 时落盘分析 IR、SQL 与 `analytics.json` |
+| `scc i18n scaffold [input-dir] [--locale tag]` | 一次性播种输入语料 `i18n/<locale>.yaml`，不覆盖已有文件 |
+| `scc conformance [flags]` | 运行 BM Spec 一致性套件（`--suite/--templates/--level/--extension`） |
+| `scc codes` | 打印结构化诊断的机器码表 |
+| `scc version` | 打印编译器、Spec、Level 与 BIR 版本 |
+| `scc help` | 打印用法与可用 backend/frontend（同 `-h`/`--help`） |
+
+其中 `scc conformance` 是 Profile 引用的符合性入口；其余子命令是参考实现的便利入口。
+**normative 的符合性契约见 [`spec/07-conformance.md`](spec/07-conformance.md)**（§4 测试
+原则与分层、§5 扩展），本表不改变其义务。
+
 ### 输入示例（Business IR，非 DSL）
 
 ```yaml

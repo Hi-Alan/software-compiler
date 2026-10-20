@@ -42,6 +42,8 @@
 | 2026-10-19 | WB-impl-19（`capability-audit-wb-prompt-impl-19.txt`） | ✅ `cap-audit-impl-19-closeout.md`；日志 `cap-audit-wb-impl-19-run.log` |
 | 2026-10-19 | WB-impl-20（`capability-audit-wb-prompt-impl-20.txt`） | ✅ `cap-audit-impl-20-closeout.md`；日志 `cap-audit-wb-impl-20-run.log` |
 | 2026-10-19 | WB-impl-21（`capability-audit-wb-prompt-impl-21.txt`） | ✅ `cap-audit-impl-21-closeout.md`；日志 `cap-audit-wb-impl-21-run.log` |
+| 2026-10-19 | WB-impl-22（`capability-audit-wb-prompt-impl-22.txt`） | ✅ `cap-audit-impl-22-closeout.md`；日志 `cap-audit-wb-impl-22-run.log` |
+| 2026-10-19 | WB-impl-23（`capability-audit-wb-prompt-impl-23.txt`） | ✅ `cap-audit-impl-23-closeout.md`；日志 `cap-audit-wb-impl-23-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：
@@ -142,3 +144,5 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 
 产出：reports/cap-audit-batch4-4-closeout.md
 ```
+| 2026-10-19 | WB-impl-24（`capability-audit-wb-prompt-impl-24.txt`） | ✅ `cap-audit-impl-24-closeout.md`；日志 `cap-audit-wb-impl-24-run.log` |
+| 2026-10-19 | WB-impl-25（`capability-audit-wb-prompt-impl-25.txt`） | ✅ `cap-audit-impl-25-closeout.md`；日志 `cap-audit-wb-impl-25-run.log` |
