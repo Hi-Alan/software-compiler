@@ -33,6 +33,7 @@
 | 2026-10-19 | WB-impl-10（`capability-audit-wb-prompt-impl-10.txt`） | ✅ Cursor 等价 → `DECISION-2026-10-19-index-mechanism-gaps.md` + impl-10 closeout |
 | 2026-10-19 | WB-impl-11（`capability-audit-wb-prompt-impl-11.txt`） | ✅ `cap-audit-impl-11-closeout.md`；日志 `cap-audit-wb-impl-11-run.log` |
 | 2026-10-19 | WB-impl-12（`capability-audit-wb-prompt-impl-12.txt`） | ✅ `cap-audit-impl-12-closeout.md`；日志 `cap-audit-wb-impl-12-run.log` |
+| 2026-10-19 | WB-impl-13（`capability-audit-wb-prompt-impl-13.txt`） | ⏳ 派发中 — STALE-RPT-2 RFC-0018 勘误；日志 `cap-audit-wb-impl-13-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：

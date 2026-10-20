@@ -1,0 +1,20 @@
+角色：WorkBuddy 主会话（纯 spec/RFC/registry 文本勘误，S 面）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（STALE-RPT-2 推荐 A：RFC 勘误，删除「已转 active」承诺）
+- reports/sc-mini-capability-audit-2026-10-19/CAP-REPORT-ANALYTICS-review.md § STALE-RPT-02
+- docs/rfcs/RFC-0018-reporting-metrics-breakdown.md §9.1 与 §13 表第 6 行
+- internal/diagnostic/codes.go（PRES-PROJ-005/006 仍为 StatusReserved；全仓无 raiser——只读验收，勿改 Go）
+- patterns/registry/reporting.yaml cross_references / note 若暗示「005 已在 v2 执法」
+- spec/09-data-projection.md 对 005/006 的一句（应与勘误后 RFC 一致）
+
+任务（impl-13 / STALE-RPT-2）：
+1. **RFC-0018 勘误**：§9.1 改为 normative 真值——005/006 **保留 Reserved**，**目标语义**仍是「视图引用 reporting 未声明 metric → error、阻断投影」；**实现与转 active 归属阶段 B**，不得在 accepted RFC 中读成「落地时已 active」。§13 速览表第 6 行与 §9.1 同口径（勿写「已转 active」）。
+2. **registry**：若 `reporting.yaml` 有 "PRES-PROJ-005 semantics unchanged" 或类似会被读成「已在编译器抛出」的措辞，改为「码位 Reserved；目标语义见 RFC-0018 §9.1；实现 pending 阶段 B」类一句（勿扩 YAML 行为字段）。
+3. **spec/09**：若与勘误冲突（例如暗示 005 已 active），改一句指针 RFC §9.1；无冲突则 closeout 记「已一致」。
+4. **DECISION 表**：在 STALE-RPT-2 行下补脚注「RFC 勘误已收口」，指向 closeout。
+5. 写 `reports/cap-audit-impl-13-closeout.md`（含 rg：`PRES-PROJ-005`/`006` 在 internal/cmd 无 Raise；RFC 全文无「转 active」误读句的 grep 说明）。
+
+禁止：注册新码；改 Go；regen golden；commit；`.workbuddy/memory/**`；改 `templates/*/target.yaml` cel_types。

@@ -17,6 +17,7 @@
 | owner INDEX 机制 GAP 决策包 | ✅ Cursor impl-10 | `DECISION-2026-10-19-index-mechanism-gaps.md` |
 | GAP-INFRA-6 severity×符合性 | ✅ WB impl-11 | `cap-audit-impl-11-closeout.md` |
 | STALE-RPT-1 映射 hygiene | ✅ WB impl-12 | `cap-audit-impl-12-closeout.md` |
+| STALE-RPT-2 RFC-0018 §9.1 勘误 | ⏳ WB impl-13 | `capability-audit-wb-prompt-impl-13.txt` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **WorkBuddy**：Cursor 环境无法跑含密钥的 CLI；请本机：
