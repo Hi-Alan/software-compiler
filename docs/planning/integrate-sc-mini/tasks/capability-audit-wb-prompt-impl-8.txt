@@ -1,0 +1,23 @@
+角色：WorkBuddy 主会话（可写 Go + 测试）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- tasks/capability-audit-rulings-workbuddy.md（全局禁令）
+- spec/09-data-projection.md §4.5 `auth_trimmed` 并集
+- reports/cap-audit-impl-1-closeout.md（projection 侧已对齐）
+- reports/cap-audit-impl-7-closeout.md §计划下一步
+- internal/projection/baseline.go `authTrimmedForEntity`
+- internal/lower/fields.go `readShape` 中 authTrimmed 校验（约 170–177 行）
+- 失败用例：`go test ./internal/compile/... -count=1 -run 'I18N|V2Ownership|V2FieldSecurity|V2SoD'` 中的
+  `the DP auth trim record ([…]) disagrees with the lowering classification ([])` 
+
+任务（impl-8 / P0 续）：
+1. **根因**：Lowering 只把 `trimmed` map 写入校验集，未并入 DP 的 `FieldAuthorizations`（Reachable 受限字段）；与 spec/09 §4.5 及 projection 已实现的 `authTrimmedForEntity` 不一致。
+2. **修复**：让 lower 与 projection 使用同一并集语义（优先导出/复用 `authTrimmedForEntity`，避免三处拷贝；若导出则命名为 `projection.AuthTrimmedForEntity` 并改 baseline/psdriven 调用）。
+3. **验证**：
+   - `go test ./internal/projection/... ./internal/lower/... -count=1`
+   - `go test ./internal/compile/... -count=1`（至少上述 auth/i18n/v2authz 子测绿）
+4. 写 `reports/cap-audit-impl-8-closeout.md`（改动函数、前后 grep、残余未绿测）。
+
+禁止：regen 全量 golden；改 cel_types；开新诊断号；写 `.workbuddy/memory/**`；commit（本单不 commit）。
