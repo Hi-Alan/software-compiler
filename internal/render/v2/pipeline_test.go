@@ -278,17 +278,74 @@ func TestBuildMethodsBodyRejectsUnhandledAction(t *testing.T) {
 }
 
 // An on_delete value outside the closed set fails the build instead of
-// silently losing the constraint.
+// silently losing the constraint. `reparent` is inside the set (its no-clause
+// projection is tested separately); the fifth value is not.
 func TestCheckOnDeleteRejectsUnknownValue(t *testing.T) {
-	if err := checkOnDelete("cascade"); err != nil {
-		t.Fatalf("cascade is a known value: %v", err)
+	for _, known := range []string{"", "restrict", "set_null", "cascade", "reparent"} {
+		if err := checkOnDelete(known); err != nil {
+			t.Fatalf("%q is a known value: %v", known, err)
+		}
 	}
-	if err := checkOnDelete(""); err != nil {
-		t.Fatalf("empty (database default) is known: %v", err)
-	}
-	err := checkOnDelete("reparent")
-	if err == nil || !strings.Contains(err.Error(), "reparent") {
+	err := checkOnDelete("orphan")
+	if err == nil || !strings.Contains(err.Error(), "orphan") {
 		t.Fatalf("unknown on_delete must fail, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "reparent") {
+		t.Fatalf("the error text must name the full set, got %q", err)
+	}
+}
+
+// A `reparent` reference renders its foreign key and no delete clause: the
+// value is known (the kernel admits it on a self-reference), but no foreign
+// key can express "re-attach the children to the grandparent", so the
+// projection is the key alone. Every other value keeps its clause — the
+// positive control that the branch was not simply deleted.
+func TestColumnFragmentOmitsDeleteClauseForReparent(t *testing.T) {
+	selfRef := tir.Field{
+		Name:   "parent",
+		Column: "parent_id",
+		Type:   "reference",
+		Ref:    &tir.Ref{Entity: "Category", Table: "categories", Column: "id", Strength: "lookup", OnDelete: "reparent"},
+	}
+	for _, target := range []string{"laravel", "gin"} {
+		t.Run(target, func(t *testing.T) {
+			tg, err := LoadTarget(filepath.Join(repoTemplatesRoot(t), target))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := New(tg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rel, err := r.Registry.resolveFragment("columns", storageKind(selfRef), "overlays/registry.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			render := func(f tir.Field) string {
+				t.Helper()
+				frag, err := r.execFragment(rel, newColumnContext(f))
+				if err != nil {
+					t.Fatalf("render %s column: %v", f.Ref.OnDelete, err)
+				}
+				return frag
+			}
+			frag := render(selfRef)
+			if !strings.Contains(frag, "categories") {
+				t.Fatalf("the foreign key must survive reparent, got %q", frag)
+			}
+			for _, clause := range []string{"ON DELETE", "OnDelete"} {
+				if strings.Contains(frag, clause) {
+					t.Fatalf("reparent must render no delete clause, got %q", frag)
+				}
+			}
+			cascade := selfRef
+			ref := *selfRef.Ref
+			ref.OnDelete = "cascade"
+			cascade.Ref = &ref
+			if got := render(cascade); !strings.Contains(got, "DELETE CASCADE") && !strings.Contains(got, "cascadeOnDelete") {
+				t.Fatalf("cascade must still render its clause, got %q", got)
+			}
+		})
 	}
 }
 

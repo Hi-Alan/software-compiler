@@ -1,5 +1,7 @@
 {* The foreign key is declared here, not inferred: the on_delete closed
-       set is the BIR's, and an unhandled value fails the build at the
-       fragment resolver instead of silently losing its constraint. *}
+       set is checked before this fragment renders, and an unhandled value
+       fails the build instead of silently losing its constraint. A known
+       value with no SQL form (reparent) writes the key and no delete
+       clause, by decision. *}
 ,
   {{ .Name }} INTEGER{{ if .Nullable }}{{ else }} NOT NULL{{ end }} REFERENCES {{ .FKTable }}(id){{ if .OnDelete == "cascade" }} ON DELETE CASCADE{{ end }}{{ if .OnDelete == "set_null" }} ON DELETE SET NULL{{ end }}{{ if .OnDelete == "restrict" }} ON DELETE RESTRICT{{ end }}

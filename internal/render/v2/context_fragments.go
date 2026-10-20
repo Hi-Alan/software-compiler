@@ -26,7 +26,8 @@ func buildColumnsBody(r *Renderer, ent *tir.Entity) (string, error) {
 		if f.Ref != nil {
 			// The closed-set guard for delete behaviors: a newly added value
 			// fails the build instead of silently losing its constraint (the
-			// fragment template branches only on the known values).
+			// fragment template branches only on the values that carry an FK
+			// clause; `reparent` is known and renders none, by decision).
 			if err := checkOnDelete(f.Ref.OnDelete); err != nil {
 				return "", fmt.Errorf("field %s: %w", f.Name, err)
 			}
@@ -75,17 +76,19 @@ func newColumnContext(f tir.Field) columnContext {
 	return cc
 }
 
-// onDeleteValues is the closed set of effective delete behaviors the renderer
-// can project (restrict|set_null|cascade; `reparent` is the tree pattern's,
-// pended with its batch). It is narrower than the BIR closed set
-// (spec/02-kernel.md §2.5.1, four values): a `reparent` edge that BIR admits
-// on a self-reference has no FK clause to render. Empty means the database's
-// own RESTRICT.
-var onDeleteValues = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true}
+// onDeleteValues is the closed set the renderer accepts, equal to the BIR's
+// (spec/02-kernel.md §2.5.1). The projection differs by value: restrict,
+// set_null and cascade have an FK clause, `reparent` has none — a child that
+// outlives its parent cannot be expressed by a foreign key, so the column
+// fragment writes the foreign key and no delete clause (the column still
+// exists; only the delete rule is deferred to the tree pattern's
+// DeleteBehavior). Accepting it here is what keeps the renderer from rejecting
+// a declaration the kernel admits. Empty means the database's own RESTRICT.
+var onDeleteValues = map[string]bool{"": true, "restrict": true, "set_null": true, "cascade": true, "reparent": true}
 
 func checkOnDelete(v string) error {
 	if !onDeleteValues[v] {
-		return fmt.Errorf("on_delete %q is outside the known set (restrict|set_null|cascade)", v)
+		return fmt.Errorf("on_delete %q is outside the known set (restrict|set_null|cascade|reparent)", v)
 	}
 	return nil
 }

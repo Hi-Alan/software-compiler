@@ -5,7 +5,7 @@
 | impl | 主题 | 面 |
 |------|------|-----|
 | 50 ✅ | search **前端** action kind + vue client caller（`crud-search` 全链路 compile）— [closeout](../reports/cap-audit-impl-50-closeout.md)；`searchActionKinds` 与 `restActionKinds` 并列、L4 search 路由改真（`actionRoute` 6 分支）、vue/vue-cap caller + cap list 页改读 search 路由；残余 R1（vue 页未改向）/ R2（501→53）/ R3（无 TS 工具链）/ R4（filter 算子未投影） | M |
-| 51 | **`reparent` 渲染**：FK 子句省略，非 build 误杀 | M |
+| 51 ✅ | **`reparent` 渲染**：FK 子句省略，非 build 误杀 — [closeout](../reports/cap-audit-impl-51-closeout.md)；`onDeleteValues` 四值+空与 BIR 等值、错误文本同步、模板本就只对带子句的值分支（gin 注释改真）、真实 laravel+gin 双 target 单测；残余 R1（无 tree 的自引用边运行期无执行者）/ R2（DeleteBehavior 路径无双路径断言）/ R3（无语料 fixture） | M |
 | 52 | **`unique` 物理约束**：TIR index + migration `unique()` | M |
 | 53 | **saved_views** 表 + 后端实现（替换 501） | M |
 | 54 | **analytics** golden 与 CONF-RPT-02 执行核验 | M |
