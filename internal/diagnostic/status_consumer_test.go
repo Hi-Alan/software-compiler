@@ -21,6 +21,14 @@ var kernelStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The PROC namespace uses the same naming-only allowlist as PAT and KERN: the
+// registry and this file name codes for bookkeeping, they are not production
+// raisers.
+var processingStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -117,4 +125,23 @@ func TestReservedKernelCodesHaveNoRaisingSite(t *testing.T) {
 		t.Skip("no Reserved KERN codes: every KERN code is Active today (nothing for D3 to check)")
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, kernelStatusNamingOnly)
+}
+
+// TestActiveProcessingCodesHaveARaisingSite applies the same gate to the PROC
+// namespace (spec/06 §5.3.2 D2; cap-audit impl-16).
+func TestActiveProcessingCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceProcessing, diagnostic.StatusActive), processingStatusNamingOnly)
+}
+
+// TestReservedProcessingCodesHaveNoRaisingSite is the reserved half of the PROC
+// gate. PROC-003 is reserved today (Normalize has no warning channel), so D3
+// must actually run. An empty reserved set is a failure rather than a skip: it
+// would mean PROC-003 was flipped without the Normalize channel the code table
+// requires, and the gate would silently stop policing it.
+func TestReservedProcessingCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceProcessing, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Fatal("no Reserved PROC codes: PROC-003 must stay reserved until Normalize reports defaults")
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, processingStatusNamingOnly)
 }

@@ -20,7 +20,7 @@
 | STALE-RPT-2 RFC-0018 §9.1 勘误 | ✅ WB impl-13 | `cap-audit-impl-13-closeout.md` |
 | STALE-RPT-3 mapping 前言 hygiene | ✅ WB impl-14 | `cap-audit-impl-14-closeout.md` |
 | GAP-INFRA-3 KERN 双向闸门 | ✅ WB impl-15 | `cap-audit-impl-15-closeout.md` |
-| GAP-INFRA-3 PROC 双向闸门 | ⏳ WB impl-16 | `capability-audit-wb-prompt-impl-16.txt` |
+| GAP-INFRA-3 PROC 双向闸门 | ✅ WB impl-16 | `cap-audit-impl-16-closeout.md` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **WorkBuddy**：Cursor 环境无法跑含密钥的 CLI；请本机：
