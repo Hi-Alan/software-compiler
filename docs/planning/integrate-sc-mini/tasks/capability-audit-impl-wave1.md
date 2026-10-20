@@ -24,6 +24,7 @@
 | GAP-INFRA-7 EXPR 双向闸门 | ✅ WB impl-17 | `cap-audit-impl-17-closeout.md` |
 | GAP-INFRA-7 CAP 双向闸门 | ✅ WB impl-18 | `cap-audit-impl-18-closeout.md` |
 | GAP-INFRA-7 ACT 双向闸门 | ✅ WB impl-19 | `cap-audit-impl-19-closeout.md` |
+| GAP-INFRA-7 I18N 双向闸门 | ⏳ WB impl-20 | `capability-audit-wb-prompt-impl-20.txt` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **波次 1 小结（2026-10-19）**：[`cap-audit-impl-wave1-summary.md`](../reports/cap-audit-impl-wave1-summary.md) — STALE-RPT 1–3 与 GAP-INFRA-3/6 已收口；**波次 2** 入口 GAP-INFRA-7（EXPR 起）。
