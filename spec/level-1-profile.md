@@ -165,7 +165,8 @@ location: entities[0].fields[1].target
 ```
 
 必需字段为 `code`、`severity`、`message`；`location` SHOULD 存在。
-存在 error 时 MUST 停止 Lower/Render。warning 可继续，但 MUST 出现在
+severity 的符合性判定（error 失败、warning 不单独失败）见
+[06 §5.3.4.1](06-processing-and-diagnostics.md#5341-severity--符合性)；warning MUST 出现在
 编译结果及 `ir/diagnostics.json`。
 
 Level 1 定义或保留的诊断码：

@@ -1,0 +1,26 @@
+完成 impl-11（GAP-INFRA-6 立法切片），未改 Go、未开诊断号、未 regen、未 commit。
+
+**改动**
+
+| 文件 | 内容 |
+|------|------|
+| `spec/06-processing-and-diagnostics.md:185` | 新增 §5.3.4.1「severity × 符合性」（19 行）：S7 error ⇒ compile/check MUST 失败；S8 warning 单独存在 MUST NOT 导致失败；S9 并存时失败归因 error，warning 不得升级/静默丢弃 |
+| `spec/level-1-profile.md:168` | 原「error MUST 停止 Lower/Render / warning 可继续」改为一句指针回 §5.3.4.1，保留 `ir/diagnostics.json` 义务 |
+| `DECISION-...-gaps.md` GAP-INFRA-6 行 | 推荐默认列补「spec 句已落地 `spec/06` §5.3.4.1；测试另批」 |
+| `reports/cap-audit-impl-11-closeout.md` | 新建 closeout |
+
+**一致性依据（已核对）**
+- `compile.Check`：error 经 `diagnostic.Error` 返回；Expand 的 warning 追加进 `CheckResult.Diagnostics` 后继续（`internal/compile/compile.go:552`）。
+- 闸门引用仅作 informative/SHOULD：`internal/diagnostic/status_consumer_test.go`、`analysis_codes_test.go`。
+- PAT/PRES 之外码族未补闸门，已在 closeout 的「未做」标注。
+
+**验收**
+
+```text
+$ rg -n 'severity.*符合性|warning MUST NOT' spec/06-processing-and-diagnostics.md
+185:#### 5.3.4.1 severity × 符合性
+187:本节细化 §5.2 的聚合规则；severity 的符合性判据只有这一处，不另设 Profile 级开关。
+193:| S9 | warning 与 error 并存时，失败 MUST 归因于 error；warning MUST NOT 升级为 error，也 MUST NOT 被静默丢弃 | MUST |
+```
+
+说明：Level Profile 那句与 §5.2/§5.3 是重复而非语义冲突，按「不双表」处理为指针；Profile §4.4 的 `KERN-005`「MAY 继续」与 S8 不冲突，未动。`.workbuddy/memory/**` 的既有工作区改动未触碰。

@@ -31,7 +31,8 @@
 | 2026-10-19 | WB-impl-8（`capability-audit-wb-prompt-impl-8.txt`） | ✅ Cursor 等价 → `cap-audit-impl-8-closeout.md`（CLI 未跑通） |
 | 2026-10-19 | WB-impl-9（`capability-audit-wb-prompt-impl-9.txt`） | ✅ Cursor 等价 → `cap-audit-impl-9-closeout.md` |
 | 2026-10-19 | WB-impl-10（`capability-audit-wb-prompt-impl-10.txt`） | ✅ Cursor 等价 → `DECISION-2026-10-19-index-mechanism-gaps.md` + impl-10 closeout |
-| 2026-10-19 | WB-impl-11（`capability-audit-wb-prompt-impl-11.txt`） | ⏳ 派发中 — GAP-INFRA-6 severity×符合性；日志 `cap-audit-wb-impl-11-run.log` |
+| 2026-10-19 | WB-impl-11（`capability-audit-wb-prompt-impl-11.txt`） | ✅ `cap-audit-impl-11-closeout.md`；日志 `cap-audit-wb-impl-11-run.log` |
+| 2026-10-19 | WB-impl-12（`capability-audit-wb-prompt-impl-12.txt`） | ⏳ 派发中 — STALE-RPT-1 映射 hygiene；日志 `cap-audit-wb-impl-12-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：

@@ -22,7 +22,7 @@
 | **GAP-INFRA-2** | 子段/中缀号位纪律只在 `code-mapping.md`，`spec/06` 与 Profile 表曾漂移 | **A** 以 §5.3 为唯一 normative，删/改 Profile 重复表（4.7 已起步，补 diff 收口） | **B** 新开 RFC 专章号位代数 | **C** defer 至下一大版本 | **A** | M | 4.7 已合入 |
 | **GAP-INFRA-3** | `StatusActive/Reserved` 与「有无 raiser」无双态条款；PAT/PRES 已有测试、KERN/PROC 无 | **A** §5.3 增「机器闸门」小节 + 逐族补测试（先 PAT✅、PRES✅，再 KERN） | **B** 仅文档 SHOUL D，不扩测试 | **C** 代码生成码表 from registry YAML | **A**（impl-11 可只写 spec 句；测试另批） | M | impl-9 |
 | **GAP-INFRA-5** | extension manifest 字段与断言语义在 `spec/07` 与仓库 manifest 形态不一致 | **A** 按 RFC-0032 + 现存 `conformance/extensions` 重写 §4.2 示例 | **B** 改 runner 迁就旧 §4.2 文字 | **C** defer | **A** | M | 4.8 |
-| **GAP-INFRA-6** | severity × 符合性（warning 是否 fail compile）无统一 MUST | **A** 在 §5.3/§7 写清：error fail、warning 不 fail（与 `compile.Check` 一致） | **B** 引入新 Profile 级开关 | **C** defer | **A** | S | 4.7 |
+| **GAP-INFRA-6** | severity × 符合性（warning 是否 fail compile）无统一 MUST | **A** 在 §5.3/§7 写清：error fail、warning 不 fail（与 `compile.Check` 一致） | **B** 引入新 Profile 级开关 | **C** defer | **A**（spec 句已落地 `spec/06` §5.3.4.1；测试另批） | S | 4.7 |
 | **GAP-INFRA-7** | 闭集覆盖闸门（registry 承诺 ⊆ 实现）无通用测试 | **A** 按族加 lockstep（PAT 已双向；下一 KERN 或 PROC） | **B** 只维护 planning 层 `code-mapping` | **C** defer | **A** 分族滚动 | L | INFRA-3 |
 | **GAP-INFRA-8** | once 写入 / staging / once-ABI golden 纪律未成文 | **A** RFC-0032 § + `spec/07` §4.4 对齐 impl-5 行为 | **B** 仅注释代码 | **C** defer | **A** | M | impl-5 |
 | **GAP-INFRA-9** | T2 scenario 与 derived smoke 断言闭集未立法 | **A** `spec/07` 列 MUST 断言族 + 指向 `conformance/` 目录 | **B** 只扩 golden 不写 spec | **C** defer | **A** | M | 4.8 |

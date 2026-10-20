@@ -1,0 +1,17 @@
+角色：WorkBuddy 主会话（纯 planning 文档，S 面）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（STALE-RPT-1 推荐 A：删映射行）
+- docs/planning/integrate-sc-mini/code-mapping.md §4.14 WRN-003 行
+- internal/diagnostic/codes.go（确认无 PAT-RPT-WARN-002）
+- reports/code-drift-resolution.md（同类 drift 先例）
+
+任务（impl-12 / STALE-RPT-1）：
+1. 将 `code-mapping.md` 中 `WRN-003` → `PAT-RPT-WARN-002` 映射行改为「暂不迁移」并写一句理由（父项目 check 依赖 PS layout；本仓无消费面），与 §4.14 其他 WRN 行同形。
+2. 若 DECISION 表 STALE-RPT-1 行需脚注「映射已 hygiene」，补一句。
+3. `rg PAT-RPT-WARN-002` 全仓应为 codes.go 零命中或仅 planning 注释。
+4. 写 `reports/cap-audit-impl-12-closeout.md`。
+
+禁止：注册新码；改 Go；regen golden；commit；`.workbuddy/memory/**`。

@@ -15,7 +15,8 @@
 | P0 auth_trim lower 对齐 | ✅ Cursor impl-8 | `cap-audit-impl-8-closeout.md` |
 | P2 PAT 双向诊断闸门 | ✅ Cursor impl-9 | `cap-audit-impl-9-closeout.md` |
 | owner INDEX 机制 GAP 决策包 | ✅ Cursor impl-10 | `DECISION-2026-10-19-index-mechanism-gaps.md` |
-| GAP-INFRA-6 severity×符合性 | ⏳ WB impl-11 | `capability-audit-wb-prompt-impl-11.txt` |
+| GAP-INFRA-6 severity×符合性 | ✅ WB impl-11 | `cap-audit-impl-11-closeout.md` |
+| STALE-RPT-1 映射 hygiene | ⏳ WB impl-12 | `capability-audit-wb-prompt-impl-12.txt` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **WorkBuddy**：Cursor 环境无法跑含密钥的 CLI；请本机：

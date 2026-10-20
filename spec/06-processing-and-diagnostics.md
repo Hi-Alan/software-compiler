@@ -132,9 +132,9 @@ ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工�
 | `WIRE` | `WIRE-014` |
 | `I18N` | `I18N-001/007` |
 
-`PAT` 族的 9 个 `warning` 码全部在 reserved 列：它们的 Condition 可从声明判定，但 Pattern
-Expand 没有 warning 通道（§5.3.4）。在通道与双向闸门落地前，其中任何一个 MUST NOT 翻为
-`active`。
+Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT warning 码 MAY 为
+`active` 并 MUST 经该通道发布。仍登记为 `reserved` 的 PAT warning 码 MUST 在码表注明
+原因（运行期条件、target 侧检查，或拼写待收敛）。
 
 #### 5.3.2 状态与抛出点
 
@@ -151,10 +151,10 @@ Expand 没有 warning 通道（§5.3.4）。在通道与双向闸门落地前，
 | D6 | 机器产物（如 `scc codes`）MUST 覆盖机器码表全集、逐码标出 `status`，MUST NOT 按命名空间白名单过滤 | MUST |
 | D7 | 每个码的 Condition MUST 有一个规范落点（归属章节、pattern registry 的 `diagnostics:` 块，或 §5.3.1 指定的族文档），且 MUST 可从「语义归属」列定位；多处陈述并存时 MUST NOT 语义冲突，冲突 MUST 以归属章节为准 | MUST |
 
-**Informative（闸门现状）：** 参考实现已有字面量方向的登记闸门
-（`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）与 `PRES` 分析码的
-双向状态闸门；`PAT` 等族尚无双向闸门。D2/D3 的机器化是该方向的后续 conformance 工作；
-闸门缺位不放宽 D2/D3 的规范效力。
+**Informative（闸门现状）：** 参考实现已有字面量登记闸门
+（`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）以及 `PAT` 与 `PRES`
+分析码的双向状态闸门（§5.3.4.1）。`KERN` / `PROC` 等族 SHOULD 补同形状闸门；闸门缺位
+不放宽 D2/D3 的规范效力。
 
 #### 5.3.3 号位与拼写纪律
 
@@ -181,6 +181,25 @@ Expand 没有 warning 通道（§5.3.4）。在通道与双向闸门落地前，
 
 `info` 级只用于「已接受但不生效」的通知（如 `PRES-070`）与投影降级；`error` 级 MUST NOT
 用于合法声明。
+
+#### 5.3.4.1 severity × 符合性
+
+本节细化 §5.2 的聚合规则；severity 的符合性判据只有这一处，不另设 Profile 级开关。
+
+| # | 规则 | 级别 |
+|---|------|------|
+| S7 | 存在 `severity: error` 时，compile 与 check MUST 以失败结束 | MUST |
+| S8 | `severity: warning` 单独存在时 MUST NOT 使 compile 或 check 失败 | MUST |
+| S9 | warning 与 error 并存时，失败 MUST 归因于 error；warning MUST NOT 升级为 error，也 MUST NOT 被静默丢弃 | MUST |
+
+判定只依据诊断的 `severity` 字段，MUST NOT 依据码形、message 文本或进程退出码反推级别。
+参考实现中 [`compile.Check`](../internal/compile/compile.go) 将 error 经 `diagnostic.Error` 返回，
+并将 Expand 的 warning 并入 `CheckResult.Diagnostics` 后继续；该接线与 S7–S9 一致（informative）。
+
+**闸门示例（informative，SHOULD）：** PAT 与 PRES 已有「`active` ⇒ 至少一个抛出点、`reserved`
+⇒ 零抛出点」的双向机器闸门，见 [`internal/diagnostic/status_consumer_test.go`](../internal/diagnostic/status_consumer_test.go)
+与 [`internal/diagnostic/analysis_codes_test.go`](../internal/diagnostic/analysis_codes_test.go)。其他码族
+SHOULD 按同一形状补闸门；闸门缺位不放宽 S7–S9（见 §5.3.2 D4）。
 
 #### 5.3.5 PROC 码表
 
