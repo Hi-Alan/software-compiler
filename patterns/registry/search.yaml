@@ -293,7 +293,12 @@ expansion:
     list_route: /{resource_path}
     list_api_id: api_id
     search_route: /{resource_path}/search
-    saved_views_route: /{resource_path}/saved-views
+    # saved_views_route removed (B5): the saved-view sub-routes are Go-owned —
+    # internal/projection/wire/actions.go:searchActionBase -> actionRoute,
+    # kept in lockstep with the renderer route table by
+    # internal/render/v2/search_wire_route_test.go. The old
+    # /{resource_path}/saved-views contradicted the served
+    # /<resource>/search/saved-views, so the registry must not declare it.
   operations:
     - op: validate_host_entity_filter_fields_exist
       condition: params.fields.length > 0 || saved_views.enabled
@@ -322,7 +327,10 @@ expansion:
       condition: saved_views.enabled == true
       resource: host.name
       actions: [list_saved_views, create_saved_view, update_saved_view, delete_saved_view, run_saved_view]
-      route_prefix: saved_views_route
+      # The saved-view sub-routes are not declared here: the wire projection
+      # derives them from this search base (search_route); the registry owns
+      # no saved-view path of its own.
+      route_prefix: search_route
 
 invariants:
   - id: I1

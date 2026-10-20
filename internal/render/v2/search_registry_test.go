@@ -480,6 +480,65 @@ func savedViewHostBackend(searchActions []string) *tir.Backend {
 	}
 }
 
+// TestActionMethodPrefersActionMethods pins the lookup order the frontend
+// targets depend on: action_methods is authoritative, the actions fragment
+// table is the closed-set fallback (an action whose fragment mounts outside a
+// route table spells its own name), and an action in neither table still
+// fails. Before the reorder, a frontend target with no fragments could not
+// resolve any caller prefix.
+func TestActionMethodPrefersActionMethods(t *testing.T) {
+	reg := &OverlayRegistry{
+		Actions:       map[string]string{"derive": "methods/derive.jet"},
+		ActionMethods: map[string]string{"search_list": "search"},
+	}
+	if got, err := reg.ActionMethod("search_list", "overlays/registry.yaml"); err != nil || got != "search" {
+		t.Fatalf("action_methods entry = %q, err %v; want search", got, err)
+	}
+	if got, err := reg.ActionMethod("derive", "overlays/registry.yaml"); err != nil || got != "derive" {
+		t.Fatalf("actions-only fallback = %q, err %v; want derive", got, err)
+	}
+	if _, err := reg.ActionMethod("ghost", "overlays/registry.yaml"); err == nil {
+		t.Fatal("an action in neither table must still fail")
+	}
+}
+
+// TestFrontendRegistriesOwnSearchCallerPrefixes pins the single source the
+// renderer reads: the vue/vue-cap action_methods entries are exactly the six
+// client-caller prefixes the Go map used to spell. A missing or renamed entry
+// is what the negative test (fixture with related removed) turns red.
+func TestFrontendRegistriesOwnSearchCallerPrefixes(t *testing.T) {
+	want := map[string]string{
+		"search_list":       "search",
+		"list_saved_views":  "listSavedViews",
+		"create_saved_view": "createSavedView",
+		"update_saved_view": "updateSavedView",
+		"delete_saved_view": "deleteSavedView",
+		"run_saved_view":    "runSavedView",
+	}
+	for _, name := range []string{"vue", "vue-cap"} {
+		t.Run(name, func(t *testing.T) {
+			target, err := LoadTarget(filepath.Join(templatesRoot, name))
+			if err != nil {
+				t.Fatalf("load target: %v", err)
+			}
+			reg, err := LoadRegistry(target)
+			if err != nil {
+				t.Fatalf("load registry: %v", err)
+			}
+			for verb, prefix := range want {
+				got, err := reg.ActionMethod(verb, "overlays/registry.yaml")
+				if err != nil {
+					t.Errorf("action_methods.%s: %v", verb, err)
+					continue
+				}
+				if got != prefix {
+					t.Errorf("action_methods.%s = %q, want %q", verb, got, prefix)
+				}
+			}
+		})
+	}
+}
+
 // TestRunSavedViewExecutesTheSharedCollectionQuery is impl-58's honesty half:
 // `run_saved_view` answers with the collection row set — not the stored
 // definition — and it gets there through the same body the search endpoint

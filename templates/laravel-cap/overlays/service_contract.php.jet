@@ -14,7 +14,7 @@ namespace App\Services\Generated;
  * container binds the contract to your implementation in
  * App\Providers\SccServiceProvider.
  */
-interface {{ .Class }}Contract
+interface {{ .ContractClass }}
 {
     /**
      * Execute the '{{ .Name }}' service.

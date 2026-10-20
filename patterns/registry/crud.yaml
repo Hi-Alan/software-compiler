@@ -130,6 +130,12 @@ presentation_defaults:
       interaction_params:
         condition: "host.type == 'vip'"   # 引用 BIR 字段，Expand 后解析
 
+# Placeholder convention (applies to every route field in patterns/registry/):
+# a path parameter is written in the neutral `{name}` form. Target router
+# punctuation belongs to the target's templates (gin `:name`, Laravel `{name}`,
+# Vue `:name`), never to this declaration. A route segment that begins with
+# `:` is target syntax and is rejected by
+# internal/pattern/registry_placeholder_test.go.
 expansion:
   input: business_ir.entity
   output: capability_ir.entity
@@ -188,7 +194,7 @@ expansion:
       mode: edit
       entity: host.name
       label: host.label
-      path: "/{resource_path}/:id/edit"
+      path: "/{resource_path}/{id}/edit"
       api: api_id
       form_fields: host.form_fields
 
@@ -301,6 +307,6 @@ examples:
         - kind: form
           entity: Customer
           label: Customer
-          path: /customers/:id/edit
+          path: /customers/{id}/edit
           api_id: customers
           form_fields: [name, phone]

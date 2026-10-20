@@ -363,12 +363,6 @@ func wireSourceAtTransport(src *wire.Source, transport func(string) string) *wir
 	return &out
 }
 
-// tsPath spells a wire path as a JS template expression: the :id path
-// parameter becomes a ${id} interpolation.
-func tsPath(path string) string {
-	return strings.ReplaceAll(path, ":id", "${id}")
-}
-
 // FrontendPageContext is the context for page-scoped overlays: one rendered
 // page. The v2 frontend IR has a create and an edit form page per entity with
 // identical field sets; the form context is built once per entity from the
@@ -409,7 +403,7 @@ type FrontendPageContext struct {
 	// only one of them would navigate nowhere or mount a control the API
 	// cannot serve. When the entity has several edit pages the entry takes the
 	// FIRST one (see buildFrontendPageContexts): one list, one edit entry. The
-	// destination is that page's own path, with its ":id" parameter waiting
+	// destination is that page's own path, with its member parameter waiting
 	// for the row's id: appending "/edit" to this page's path would re-state a
 	// naming convention the page set already decided, and point at nothing the
 	// moment the edit page sits elsewhere.
@@ -699,27 +693,10 @@ func relatedSuffix(id string) (string, error) {
 	return string(out), nil
 }
 
-// statsFetchName spells the api.ts function that reads the entity's stats
-// summary; breakdownFetchName does the same per breakdown region. The page
-// context and the api context derive the same names, so the import and the
-// call agree by construction.
-func statsFetchName(entity string) string {
-	return "fetch" + entity + "Stats"
-}
-
-func breakdownFetchName(entity, breakdown string) string {
-	return "fetch" + entity + "Breakdown" + pascalIdentifier(breakdown)
-}
-
-// relatedFetchName spells the api.ts function that reads one related-list's
-// rows. The name is derived from the relation, not the region id, because two
-// regions listing the same relation read the same rows and must call the same
-// client function (wire's relatedSourceName derives the source name from the
-// relation for the same reason). The page context and the api context call this
-// one function, so the import and the call agree by construction.
-func relatedFetchName(entity, relation string) string {
-	return "fetch" + entity + "Related" + pascalIdentifier(relation)
-}
+// The stats / breakdown / related fetch names are the target's naming
+// recipes (naming.stats_fetch / breakdown_fetch / related_fetch). The page
+// context and the api context resolve the same recipes, so the import and
+// the call agree by construction.
 
 // FormFieldView is one form field prepared for the widget fragments. The
 // Selector is the IR's catalog binding; Scale/Currency/Unit are the composite
@@ -745,9 +722,10 @@ type FormFieldView struct {
 	// Keys are the flat payload keys the field occupies (the main key plus
 	// satellites for composite types), used by the load assignment.
 	Keys []string
-	// OptionPageSize is the option-loader request cap for reference controls
-	// (the target's pagination.max_size), so the loader and the backend's
-	// declared envelope agree. Set on reference fields only.
+	// OptionPageSize is the option-loader request size for reference controls
+	// (the target's pagination.options_size) — a separate fact from the list
+	// caps. Set on reference fields only; a target that renders a reference
+	// field without declaring it fails the build.
 	OptionPageSize int64
 	// WireLookupPath is the lookup-catalog fetch path the wire contract
 	// composed for the field's catalog entity (S3c L4). The selector overlay
@@ -861,7 +839,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 	out := make([]*FrontendAPIContext, 0, len(fe.APIs))
 	for i := range fe.APIs {
 		ctx := &FrontendAPIContext{API: fe.APIs[i]}
-		entityActions, err := frontEntityActions(ctx.Entity, actions, r.Target.TransportURL)
+		entityActions, err := frontEntityActions(ctx.Entity, actions, r.Registry, r.Target.TransportURL)
 		if err != nil {
 			return nil, err
 		}
@@ -874,13 +852,13 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 			ctx.WireDetail = wireSourceAtTransport(findSource(sources, "detail"), transport)
 			ctx.WireSubmit = wireSourceAtTransport(findSource(sources, "submit"), transport)
 			if ctx.WireList != nil {
-				ctx.WireListPathTS = tsPath(ctx.WireList.Path)
+				ctx.WireListPathTS = SpellJSPath(ctx.WireList.Route, ctx.WireList.Path)
 			}
 			if ctx.WireDetail != nil {
-				ctx.WireDetailPathTS = tsPath(ctx.WireDetail.Path)
+				ctx.WireDetailPathTS = SpellJSPath(ctx.WireDetail.Route, ctx.WireDetail.Path)
 			}
 			if ctx.WireSubmit != nil {
-				ctx.WireSubmitPathTS = tsPath(ctx.WireSubmit.Path)
+				ctx.WireSubmitPathTS = SpellJSPath(ctx.WireSubmit.Route, ctx.WireSubmit.Path)
 			}
 			// The reporting sources (S4-B): the wire attached one stats
 			// source and one per breakdown region to the host's list view.
@@ -888,15 +866,23 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 			// controller methods were, so the client and the endpoint agree
 			// by construction.
 			if src := findSource(sources, "stats"); src != nil {
-				ctx.StatsFetch = &StatsFetchView{Function: statsFetchName(ctx.Entity), Path: transport(src.Path)}
+				fn, err := r.Target.StatsFetchName(ctx.Entity)
+				if err != nil {
+					return nil, fmt.Errorf("entity %s: %w", ctx.Entity, err)
+				}
+				ctx.StatsFetch = &StatsFetchView{Function: fn, Path: transport(src.Path)}
 			}
 			for _, s := range sources {
 				name, ok := strings.CutPrefix(s.Name, "breakdown_")
 				if !ok {
 					continue
 				}
+				fn, err := r.Target.BreakdownFetchName(ctx.Entity, pascalIdentifier(name))
+				if err != nil {
+					return nil, fmt.Errorf("entity %s: %w", ctx.Entity, err)
+				}
 				ctx.BreakdownFetches = append(ctx.BreakdownFetches, BreakdownFetchView{
-					Function: breakdownFetchName(ctx.Entity, name),
+					Function: fn,
 					Path:     transport(s.Path),
 					Name:     name,
 				})
@@ -912,8 +898,12 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 					continue
 				}
 				seenRelations[rel] = true
+				fn, err := r.Target.RelatedFetchName(ctx.Entity, pascalIdentifier(rel))
+				if err != nil {
+					return nil, fmt.Errorf("entity %s: %w", ctx.Entity, err)
+				}
 				ctx.RelatedFetchs = append(ctx.RelatedFetchs, RelatedFetchView{
-					Function: relatedFetchName(ctx.Entity, rel),
+					Function: fn,
 					Path:     transport(s.Path),
 					Relation: rel,
 				})
@@ -1129,7 +1119,7 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 	// spell — but mounting is the target's own declaration: it is the one
 	// that knows whether its list template has a header button row, and
 	// only the mount point owes the vocabulary an entry needs (S6a).
-	collection, err := frontActions(p.Entity, shapes, r.Target.TransportURL)
+	collection, err := frontActions(p.Entity, shapes, r.Registry, r.Target.TransportURL)
 	if err != nil {
 		return nil, err
 	}
@@ -1203,18 +1193,17 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 	// The list request's envelope: the transport keys (size_key / page_key)
 	// are the target's declared vocabulary; the caps are the endpoint's DP L3
 	// projection — a declared CapIR cap wins, an undeclared one falls back to
-	// the crud baseline 20/100. Resolving through buildPager, the same
-	// resolver the backend context uses, is what keeps the two halves of one
-	// request from disagreeing about the page size.
+	// the crud baseline 20/100 in DeriveRequests. Resolving through
+	// buildPager, the same resolver the backend context uses, is what keeps
+	// the two halves of one request from disagreeing about the page size.
+	// There is no target-level fallback: a page whose entity has no projected
+	// pagination has no caps to render and fails the build.
 	var ep *tir.Endpoint
 	if be != nil {
 		ep = endpointFor(be, p.Entity)
 	}
 	if ep == nil || ep.Pagination == nil {
-		// No projected list endpoint (a frontend-only fixture renders pages
-		// against an empty backend half): the target's declared caps are the
-		// only source there is.
-		ep = &tir.Endpoint{Pagination: &tir.Pagination{Mode: "page"}}
+		return nil, fmt.Errorf("list page %s (entity %s): backend IR declares no paginated endpoint, so the pager has no DP-derived caps", p.Path, p.Entity)
 	}
 	pager, _, err := buildPager(r.Target, ep)
 	if err != nil {
@@ -1239,12 +1228,20 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 		if view != nil {
 			if view.Stats != nil {
 				ctx.Stats = view.Stats
-				ctx.StatsFetch = statsFetchName(p.Entity)
+				fn, err := r.Target.StatsFetchName(p.Entity)
+				if err != nil {
+					return nil, fmt.Errorf("page %s: %w", p.Path, err)
+				}
+				ctx.StatsFetch = fn
 			}
 			for _, bd := range view.Breakdowns {
+				fn, err := r.Target.BreakdownFetchName(p.Entity, pascalIdentifier(bd.Name))
+				if err != nil {
+					return nil, fmt.Errorf("page %s: %w", p.Path, err)
+				}
 				ctx.Breakdowns = append(ctx.Breakdowns, FrontBreakdownView{
 					Shape: bd,
-					Fetch: breakdownFetchName(p.Entity, bd.Name),
+					Fetch: fn,
 				})
 			}
 			// The two batch-3 regions (S6a). The shapes are the wire's, carried
@@ -1282,7 +1279,11 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 				ids := make([]string, 0, len(view.Related))
 				for _, rel := range view.Related {
 					ctx.Related[rel.BlockID] = rel
-					ctx.RelatedFetch[rel.BlockID] = relatedFetchName(p.Entity, rel.Relation)
+					fn, err := r.Target.RelatedFetchName(p.Entity, pascalIdentifier(rel.Relation))
+					if err != nil {
+						return nil, fmt.Errorf("page %s: %w", p.Path, err)
+					}
+					ctx.RelatedFetch[rel.BlockID] = fn
 					ids = append(ids, rel.BlockID)
 				}
 				sort.Strings(ids)
@@ -1454,10 +1455,10 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 		}
 		if f.Type == "reference" {
 			ctx.HasReference = true
-			if r.Target.Pagination.MaxSize == 0 {
-				return nil, fmt.Errorf("target %s declares no pagination.max_size, but the reference field %s loads options", r.Target.Name, f.Name)
+			if r.Target.Pagination.OptionsSize <= 0 {
+				return nil, fmt.Errorf("target %s declares no pagination.options_size, but the reference field %s loads options", r.Target.Name, f.Name)
 			}
-			fv.OptionPageSize = r.Target.Pagination.MaxSize
+			fv.OptionPageSize = r.Target.Pagination.OptionsSize
 			if f.Selector == nil {
 				return nil, fmt.Errorf("field %s: reference field declares no selector; the option loader has no catalog to read", f.Name)
 			}
@@ -1546,7 +1547,7 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 		// a divergence between two derivations of one fact — it fails here
 		// rather than rendering a form with no way to advance the state.
 		shapes := actions[p.Entity]
-		built, err := frontActions(p.Entity, shapes, r.Target.TransportURL)
+		built, err := frontActions(p.Entity, shapes, r.Registry, r.Target.TransportURL)
 		if err != nil {
 			return nil, err
 		}

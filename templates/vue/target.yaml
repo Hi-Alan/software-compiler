@@ -63,14 +63,25 @@ language:
     # and never checks a column type, which is why it needed no entry.
     compose: string
 
-# The list request's envelope vocabulary: the query key the client sends, the
-# default page size it requests, and the option-loader cap. The backend half
-# of the same compile declares its own envelope; the two agree because both
-# are declared per target and checked in the T2 layer.
+# The request-envelope vocabulary: the list query key the client sends and the
+# reference-option page size. The list page caps are DP L3 facts carried in the
+# TIR; this target does not declare them.
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
+  options_size: 100
+
+# --- naming recipes ----------------------------------------------------------
+#
+# The client-caller recipes the renderer derives and the templates import. The
+# prefixes here are the spelling the API client exports (see
+# overlays/registry.yaml action_methods). A recipe a used path omits fails the
+# build.
+naming:
+  controller_suffix: "Controller"
+  service_contract_suffix: "Contract"
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 
 transport:
   api_prefix: /api

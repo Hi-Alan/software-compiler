@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -72,6 +73,10 @@ type AppContext struct {
 	// method both render from this one table, so an action cannot be gated
 	// differently depending on which route reached it.
 	ActionGates []ActionGateView
+	// ActionGateRings are the canonical six-ring rows (RFC-0020 §11), derived
+	// from SixRingSpec so the generated GATE table has one authority. They
+	// are populated whether or not the application declares any action.
+	ActionGateRings []ActionGateRingView
 }
 
 // TransportView is the HTTP transport facts app-scoped overlays spell.
@@ -81,8 +86,12 @@ type TransportView struct {
 
 // RouteView is one resource route for the routes overlay.
 type RouteView struct {
-	HasDerive     bool
-	Path          string
+	HasDerive bool
+	Path      string
+	// Route is the semantic shape Path spells. It is here so a target's
+	// templates can spell their own member punctuation from the carrier;
+	// Path remains the serialized spelling for templates that read it.
+	Route         routepath.RoutePath
 	Controller    string
 	Parameter     string
 	Only          []string
@@ -415,10 +424,21 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 			ctx.SearchRoutes = append(ctx.SearchRoutes, sv)
 			continue
 		}
+		controller, err := r.Target.ControllerName(ep.Resource)
+		if err != nil {
+			return nil, fmt.Errorf("endpoint %s: %w", ep.Resource, err)
+		}
+		route := ep.Route
+		if route.IsZero() {
+			// A zero carrier on an unpunctuated path is a legacy collection
+			// route, the same fallback the wire uses.
+			route = routepath.Collection(ep.Path)
+		}
 		rv := RouteView{
 			HasDerive:     len(ep.Derives) > 0,
 			Path:          ep.Path,
-			Controller:    ep.Resource + "Controller",
+			Route:         route,
+			Controller:    controller,
 			Parameter:     ep.Parameter,
 			HasTransition: ep.Transitions,
 		}
@@ -449,9 +469,17 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 	}
 	// The reporting hosts' routes (S4-B): the routes overlay spells one GET
 	// per stats endpoint and per breakdown region, next to the resources.
-	ctx.ReportingRoutes = reportingRoutes(be)
+	reportRoutes, err := reportingRoutes(r.Target, be)
+	if err != nil {
+		return nil, err
+	}
+	ctx.ReportingRoutes = reportRoutes
 	// The export projections' routes (S5-B), in endpoint order.
-	ctx.ExportRoutes = exportRoutes(be)
+	exportRouteViews, err := exportRoutes(r.Target, be)
+	if err != nil {
+		return nil, err
+	}
+	ctx.ExportRoutes = exportRouteViews
 	// The action contracts' L4 faces (S5b-B B-4) for the unified action
 	// endpoint. Guarded: a backend rendered without a wire contract (the
 	// v2 pipeline always sets one, but a bare render test may not) leaves
@@ -464,6 +492,9 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 		return nil, err
 	}
 	ctx.ActionGates = gates
+	// The canonical gate rows come from SixRingSpec alone, so they exist even
+	// when the application declares no action contract.
+	ctx.ActionGateRings = buildActionGateRings()
 	return ctx, nil
 }
 
@@ -503,7 +534,11 @@ func hasSavedViewVerb(actions []string) bool {
 // from the target's action_methods, so the route table and the fragment
 // declaration cannot drift apart.
 func buildSearchRouteView(r *Renderer, ep *tir.Endpoint) (SearchRouteView, error) {
-	sv := SearchRouteView{Path: ep.Path, Controller: ep.Resource + "Controller"}
+	controller, err := r.Target.ControllerName(ep.Resource)
+	if err != nil {
+		return SearchRouteView{}, err
+	}
+	sv := SearchRouteView{Path: ep.Path, Controller: controller}
 	for _, a := range ep.Actions {
 		m, err := r.Registry.ActionMethod(a, "overlays/registry.yaml")
 		if err != nil {
@@ -648,7 +683,7 @@ func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error)
 		if ep.Export != nil {
 			ctx.Export = buildExportView(ep, ent)
 		}
-		if err := buildControllerView(ctx); err != nil {
+		if err := buildControllerView(r.Target, ctx); err != nil {
 			return nil, fmt.Errorf("entity %s: %w", ent.Name, err)
 		}
 		body, err := buildColumnsBody(r, ent)
@@ -730,11 +765,22 @@ func buildModelView(t *Target, ctx *EntityContext, rels []RelationView) error {
 	return nil
 }
 
+// invariantKey is the 422 response key for a constraint declared without a
+// field — an entity-level invariant. It is a compiler protocol key, not
+// target vocabulary (A2): the same IR rendered through any backend target
+// must answer the same 422 key set, so externalizing this spelling per target
+// would turn a compatibility guarantee into a target difference.
+const invariantKey = "_invariant"
+
 // buildControllerView derives the controller view from the endpoint facts.
-func buildControllerView(ctx *EntityContext) error {
+func buildControllerView(t *Target, ctx *EntityContext) error {
 	ep := ctx.Endpoint
+	name, err := t.ControllerName(ep.Resource)
+	if err != nil {
+		return err
+	}
 	c := ControllerView{
-		Name:            ep.Resource + "Controller",
+		Name:            name,
 		ModelName:       ctx.Entity.Name,
 		Parameter:       ep.Parameter,
 		SentinelColumn:  ep.SentinelColumn,
@@ -775,7 +821,7 @@ func buildControllerView(ctx *EntityContext) error {
 		}
 		key := rule.Field
 		if key == "" {
-			key = "_invariant"
+			key = invariantKey
 		}
 		ev := exprView(rule)
 		ev.Key = key
@@ -897,9 +943,11 @@ func fieldMaps(ent tir.Entity, ep *tir.Endpoint) []FieldMapView {
 }
 
 // buildPager resolves the pagination vocabulary for the list action: the
-// target's declared keys and caps, overridden by the IR's declared caps.
-// A list action without declared keys and caps is a build failure — the
-// envelope would silently fall back to framework defaults nobody chose.
+// target's declared keys and the IR's declared caps. The caps have exactly
+// one source — DP L3 (internal/projection/requests.go DeriveRequests), copied
+// into the TIR by lower/endpoint.go. A zero cap is therefore a producer
+// contract violation, never a cue to fall back to target vocabulary: the
+// envelope would silently use a page size nobody projected.
 func buildPager(t *Target, ep *tir.Endpoint) (*PagerView, bool, error) {
 	if ep.Pagination == nil {
 		return nil, false, nil
@@ -907,23 +955,15 @@ func buildPager(t *Target, ep *tir.Endpoint) (*PagerView, bool, error) {
 	if t.Pagination.SizeKey == "" {
 		return nil, false, fmt.Errorf("target %s declares no pagination.size_key, but the list action paginates", t.Name)
 	}
-	p := &PagerView{
+	if ep.Pagination.DefaultSize <= 0 || ep.Pagination.MaxSize <= 0 {
+		return nil, false, fmt.Errorf(
+			"endpoint %s (entity %s) declares pagination mode %q but no caps (default_size=%d, max_size=%d): a zero cap is a DP producer contract violation — DeriveRequests (internal/projection/requests.go) must fill them from RequestPagination and lower/endpoint.go must copy them into the TIR; targets do not declare list page sizes",
+			ep.Path, ep.Resource, ep.Pagination.Mode, ep.Pagination.DefaultSize, ep.Pagination.MaxSize)
+	}
+	return &PagerView{
 		SizeKey:     t.Pagination.SizeKey,
 		DefaultSize: ep.Pagination.DefaultSize,
 		MaxSize:     ep.Pagination.MaxSize,
 		PageKey:     t.Pagination.PageKey,
-	}
-	if p.DefaultSize == 0 {
-		if t.Pagination.DefaultSize == 0 {
-			return nil, false, fmt.Errorf("target %s declares no pagination.default_size, and the IR declares none", t.Name)
-		}
-		p.DefaultSize = t.Pagination.DefaultSize
-	}
-	if p.MaxSize == 0 {
-		if t.Pagination.MaxSize == 0 {
-			return nil, false, fmt.Errorf("target %s declares no pagination.max_size, and the IR declares none", t.Name)
-		}
-		p.MaxSize = t.Pagination.MaxSize
-	}
-	return p, true, nil
+	}, true, nil
 }

@@ -192,6 +192,79 @@ func conformToSchema(t *testing.T, root, node map[string]any, value any, path st
 	}
 }
 
+// TestTargetSchemaPaginationMatchesLoader pins the nested pagination key set
+// to PaginationDesc. The target vocabulary no longer carries list caps: those
+// are DP L3 facts. Re-adding default_size/max_size to either side turns this
+// red before a manifest can be authored against a stale shape.
+func TestTargetSchemaPaginationMatchesLoader(t *testing.T) {
+	doc := loadTargetSchema(t)
+	node, ok := schemaProps(doc)["pagination"].(map[string]any)
+	if !ok {
+		t.Fatal("schema declares no pagination object")
+	}
+	if ap, closed := node["additionalProperties"]; !closed || ap != false {
+		t.Fatalf("schema pagination must be closed (mirrors KnownFields(true)), got %v", ap)
+	}
+	want := structYAMLKeys(reflect.TypeOf(PaginationDesc{}))
+	got := yamlKeys(schemaProps(node))
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("schema pagination keys drift from PaginationDesc\n schema: %v\n struct: %v", got, want)
+	}
+	for _, gone := range []string{"default_size", "max_size"} {
+		if _, declared := schemaProps(node)[gone]; declared {
+			t.Fatalf("schema pagination declares the removed target cap %q; list caps are DP L3 facts", gone)
+		}
+	}
+	if _, declared := schemaProps(node)["options_size"]; !declared {
+		t.Fatal("schema pagination does not declare options_size")
+	}
+}
+
+// TestLoadTargetRejectsTargetPageSizeKeys is the behavioural half: a target
+// manifest carrying default_size/max_size is a second truth for list caps and
+// must fail to load rather than be silently ignored.
+func TestLoadTargetRejectsTargetPageSizeKeys(t *testing.T) {
+	const base = `name: probe
+kind: backend
+driver: generic
+root: backend
+skeleton: skeleton
+overlays: overlays
+language: {types: {string: string}}
+transport: {api_prefix: /api}
+paths: {model: "model"}
+`
+	for _, tc := range []struct {
+		name       string
+		key        string
+		pagination string
+	}{
+		{"default_size", "default_size", "pagination: {size_key: page_size, default_size: 20}\n"},
+		{"max_size", "max_size", "pagination: {size_key: page_size, max_size: 100}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, manifestName), []byte(base+tc.pagination), 0o644); err != nil {
+				t.Fatalf("write manifest: %v", err)
+			}
+			if _, err := LoadTarget(dir); err == nil {
+				t.Fatalf("LoadTarget accepted the removed target page-size key %q", tc.key)
+			} else if !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("LoadTarget rejected the manifest but did not name %q: %v", tc.key, err)
+			}
+		})
+	}
+	// The baseline without a page size must load: the failures above are
+	// attributable to the added key, not to the fixture.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, manifestName), []byte(base+"pagination: {size_key: page_size}\n"), 0o644); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	if _, err := LoadTarget(dir); err != nil {
+		t.Fatalf("baseline manifest does not load: %v", err)
+	}
+}
+
 // TestLoadTargetRejectsV1Shape is the behavioural half: the schema says the
 // v1 keys are gone, and the loader proves it. A manifest carrying either key
 // must fail to load rather than half-parse.
@@ -203,7 +276,7 @@ root: backend
 skeleton: skeleton
 overlays: overlays
 language: {types: {string: string}}
-pagination: {size_key: page_size, default_size: 20, max_size: 100}
+pagination: {size_key: page_size}
 transport: {api_prefix: /api}
 paths: {model: "model"}
 `

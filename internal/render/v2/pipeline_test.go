@@ -66,10 +66,14 @@ storage:
     boolean: tinyint
     principal: varchar
     timestamp: timestamp
+naming:
+  controller_suffix: Controller
+  service_contract_suffix: Contract
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
 paths:
   model: "app/Models/{{ .Model.Name }}.php"
   routes: "routes/api.php"
@@ -132,9 +136,24 @@ func fixtureBackend() *tir.Backend {
 			Parameter: "customer",
 			Actions:   []string{"list", "create", "get", "update", "delete"},
 			Pagination: &tir.Pagination{
-				Mode: "page",
+				Mode:        "page",
+				DefaultSize: 20,
+				MaxSize:     100,
 			},
 		}},
+	}
+}
+
+// namingTarget is the minimal target a view builder needs when a test
+// constructs a context without loading a manifest. Only the naming facts the
+// builder consumes are declared.
+func namingTarget() *Target {
+	return &Target{
+		Name: "naming-fixture",
+		Naming: NamingDesc{
+			ControllerSuffix:      "Controller",
+			ServiceContractSuffix: "Contract",
+		},
 	}
 }
 

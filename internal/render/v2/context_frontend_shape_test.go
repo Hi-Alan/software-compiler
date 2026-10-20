@@ -71,7 +71,17 @@ func renderShapeFrontend(t *testing.T, columns []tir.PageCol) string {
 	r := loadRealFrontendTarget(t, "vue-tdesign")
 	r.SetWire(shapeWire())
 	out := NewWriter(t.TempDir())
-	be := &tir.Backend{App: tir.App{Name: "shape-demo", Title: "Shape"}}
+	be := &tir.Backend{
+		App: tir.App{Name: "shape-demo", Title: "Shape"},
+		// The list page's pager reads DP-derived caps; there is no target
+		// page-size fallback.
+		Endpoints: []tir.Endpoint{{
+			Resource:   "Site",
+			Path:       "sites",
+			Actions:    []string{"list"},
+			Pagination: &tir.Pagination{Mode: "page", DefaultSize: 20, MaxSize: 100},
+		}},
+	}
 	if _, err := r.RenderFrontend(shapeFrontend(columns), be, out); err != nil {
 		t.Fatalf("render frontend: %v", err)
 	}

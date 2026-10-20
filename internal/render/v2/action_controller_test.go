@@ -3,6 +3,7 @@ package v2
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -133,5 +134,89 @@ func TestRenderActionControllerThroughLaravel(t *testing.T) {
 	if !strings.Contains(string(routes), "ActionController") ||
 		!strings.Contains(string(routes), "visits/commands/sync_to_erp") {
 		t.Fatalf("command route not registered:\n%s", string(routes))
+	}
+}
+
+// TestActionControllerGateTableIsDerivedFromSixRingSpec proves the generated
+// GATE table is a projection of SixRingSpec, not a second hand-written copy:
+// the rows match the spec's names, codes and statuses in order, the row count
+// is the spec's, and the template source carries none of the runtime codes.
+func TestActionControllerGateTableIsDerivedFromSixRingSpec(t *testing.T) {
+	r := loadRealBackendTarget(t, "laravel")
+	be := actionBackendFixture()
+	r.SetWire(actionWireFixture())
+
+	out := NewWriter(t.TempDir())
+	if _, err := r.RenderBackend(be, out); err != nil {
+		t.Fatalf("render backend: %v", err)
+	}
+	bodyBytes, err := os.ReadFile(filepath.Join(out.root, "backend/app/Http/Controllers/Generated/ActionController.php"))
+	if err != nil {
+		t.Fatalf("action controller missing: %v", err)
+	}
+	body := string(bodyBytes)
+
+	start := strings.Index(body, "private const GATE = [")
+	if start < 0 {
+		t.Fatal("generated controller carries no GATE table")
+	}
+	rest := body[start:]
+	end := strings.Index(rest, "];")
+	if end < 0 {
+		t.Fatal("generated GATE table is not terminated")
+	}
+	var rows []string
+	for _, line := range strings.Split(rest[:end], "\n") {
+		if strings.Contains(line, "['ring' => '") {
+			rows = append(rows, line)
+		}
+	}
+	if len(rows) != len(SixRingSpec) || len(rows) != 6 {
+		t.Fatalf("GATE has %d rows, want %d (SixRingSpec has %d)", len(rows), 6, len(SixRingSpec))
+	}
+	for i, spec := range SixRingSpec {
+		for _, want := range []string{
+			"'ring' => '" + ringName[spec.Ring] + "'",
+			"'code' => '" + spec.Code + "'",
+			"'http' => " + strconv.Itoa(spec.HTTP),
+		} {
+			if !strings.Contains(rows[i], want) {
+				t.Errorf("GATE row %d = %s; want %q (derived from SixRingSpec row %+v)", i, rows[i], want, spec)
+			}
+		}
+	}
+
+	// The anti-duplication proof: both templates render the rows from the
+	// context view and carry none of the runtime codes themselves, while the
+	// rendered controller carries every code.
+	for _, tmpl := range []string{
+		"../../../templates/laravel/overlays/action_controller.php.jet",
+		"../../../templates/laravel-cap/overlays/action_controller.php.jet",
+	} {
+		src, err := os.ReadFile(tmpl)
+		if err != nil {
+			t.Fatalf("read template %s: %v", tmpl, err)
+		}
+		if !strings.Contains(string(src), "range .ActionGateRings") {
+			t.Errorf("%s must render the GATE rows from .ActionGateRings", tmpl)
+		}
+		for _, spec := range SixRingSpec {
+			if strings.Contains(string(src), spec.Code) {
+				t.Errorf("%s still hardcodes gate code %q; it must come from SixRingSpec", tmpl, spec.Code)
+			}
+			if !strings.Contains(body, spec.Code) {
+				t.Errorf("rendered controller is missing gate code %q", spec.Code)
+			}
+		}
+	}
+
+	// The rows exist even when the application declares no action contract.
+	bare, err := buildAppContext(loadRealBackendTarget(t, "laravel"), be)
+	if err != nil {
+		t.Fatalf("build app context without a wire: %v", err)
+	}
+	if len(bare.ActionGateRings) != len(SixRingSpec) {
+		t.Fatalf("context without actions carries %d gate rings, want %d",
+			len(bare.ActionGateRings), len(SixRingSpec))
 	}
 }

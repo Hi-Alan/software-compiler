@@ -7,6 +7,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -23,6 +24,12 @@ var compositeTypes = map[string]bool{
 // validation set is the form_request carrier; the rest are the controller /
 // routes / policy / current_subject / soft_delete carriers.
 func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, authz *entityAuthz) ([]tir.Endpoint, error) {
+	// One route fact per endpoint/page: Path must be exactly the semantic
+	// RoutePath spelling. This is the gate that keeps a producer from
+	// re-introducing route punctuation without stating what it means.
+	if err := ec.ValidateRoutes(); err != nil {
+		return nil, err
+	}
 	out := make([]tir.Endpoint, 0, len(ec.Endpoints))
 	for _, ep := range ec.Endpoints {
 		one, err := l.lowerOneEndpoint(ec, in, ep, authz, l.dp[ec.Entity])
@@ -44,10 +51,18 @@ func (l *lowering) lowerEndpoint(ec *capir.EntityCapabilities, in *capir.EntityI
 }
 
 func (l *lowering) lowerOneEndpoint(ec *capir.EntityCapabilities, in *capir.EntityInput, ep capir.EndpointCap, authz *entityAuthz, dp *projection.EntityProjection) (tir.Endpoint, error) {
+	route := ep.Route
+	if route.IsZero() {
+		// Legacy in-memory CapIR built before the carrier existed: the
+		// spelling has no punctuation (ValidateRoutes guarantees it), so the
+		// route is a collection.
+		route = routepath.Collection(ep.Path)
+	}
 	out := tir.Endpoint{
 		Resource:    ep.Resource,
 		Style:       ep.Style,
 		Path:        ep.Path,
+		Route:       route,
 		Parameter:   ep.Parameter,
 		Actions:     append([]string(nil), ep.Actions...),
 		Validation:  l.validation(ec, in, authz),

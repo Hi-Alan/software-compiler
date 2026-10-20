@@ -25,6 +25,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/projection"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -116,10 +117,16 @@ type ViewShape struct {
 
 // Source is one endpoint a view reads.
 type Source struct {
-	Name     string `yaml:"name"`
-	Method   string `yaml:"method"`
-	Path     string `yaml:"path"`
-	Response string `yaml:"response"`
+	Name   string `yaml:"name"`
+	Method string `yaml:"method"`
+	Path   string `yaml:"path"`
+	// Route is the source's semantic route shape. Path above remains the
+	// serialized portable spelling (derived from this carrier); routeMatches
+	// compares Base/Member/Slot/Suffix instead of searching Path for a
+	// literal suffix. The carrier rides the in-memory contract the renderers
+	// consume.
+	Route    routepath.RoutePath `yaml:"-" json:"-"`
+	Response string              `yaml:"response"`
 	// Pagination is set on collection reads. Mode is the DP L3 mode; the
 	// key spellings (page / per_page / total / data in the v1 target) are
 	// target vocabulary (S3b V1 ruling) and stay declared by the target.
@@ -289,8 +296,8 @@ func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Fronten
 			shape.RowType = page.Entity + "Row"
 			rowFields, err := listRowFields(page, dpEnt, fieldsByEntity[page.Entity])
 			if err != nil {
-			return nil, nil, err
-		}
+				return nil, nil, err
+			}
 			shape.RowFields = rowFields
 			shape.Sources = append(shape.Sources, listSource(page, base, dpEnt))
 		case "form":
@@ -350,7 +357,11 @@ func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Fronten
 	// (APIs, pages, selectors); the routes live on the backend face — two
 	// declarations that can diverge, and their agreement is checked here,
 	// not assumed from a shared derivation.
-	diags = append(diags, checkSourcesAgainstRoutes(out.Views, backend)...)
+	routeDiags, err := checkSourcesAgainstRoutes(out.Views, backend)
+	if err != nil {
+		return nil, diags, err
+	}
+	diags = append(diags, routeDiags...)
 
 	return out, diags, nil
 }
@@ -392,10 +403,12 @@ func listSource(page *tir.Page, base string, dp *projection.EntityProjection) So
 	if len(dp.Sortable) != 0 {
 		queryKeys = append(queryKeys, "sort", "sort_dir")
 	}
+	route := routepath.Collection(base)
 	return Source{
 		Name:       "list",
 		Method:     "GET",
-		Path:       base,
+		Path:       route.PortableSpelling(),
+		Route:      route,
 		Response:   page.Entity + "ListResponse",
 		Pagination: pagination,
 		QueryKeys:  queryKeys,
@@ -548,16 +561,19 @@ func formSources(page *tir.Page, base string, dp *projection.EntityProjection, d
 				}
 			}
 		}
+		catalogRoute := routepath.Collection(catalogBase)
 		out = append(out, Source{
 			Name:       "lookup_" + f.Name,
 			Method:     "GET",
-			Path:       catalogBase,
+			Path:       catalogRoute.PortableSpelling(),
+			Route:      catalogRoute,
 			Response:   f.Selector.Entity + "ListResponse",
 			QueryKeys:  []string{"size"},
 			LookupKeys: keys,
 		})
 	}
 	edit := isEditForm(page)
+	memberRoute := routepath.Member(base, routepath.RecordSlot, "")
 	if edit && hasAction(backend, page.Entity, "get") {
 		// Edit-prefill reads the entity's approved baseline read contract —
 		// the L2 GetKeys, never a full-model fallback. writable-only fields
@@ -567,7 +583,8 @@ func formSources(page *tir.Page, base string, dp *projection.EntityProjection, d
 		out = append(out, Source{
 			Name:     "detail",
 			Method:   "GET",
-			Path:     base + "/:id",
+			Path:     memberRoute.PortableSpelling(),
+			Route:    memberRoute,
 			Response: page.Entity,
 		})
 	}
@@ -575,14 +592,17 @@ func formSources(page *tir.Page, base string, dp *projection.EntityProjection, d
 		out = append(out, Source{
 			Name:     "submit",
 			Method:   "PUT",
-			Path:     base + "/:id",
+			Path:     memberRoute.PortableSpelling(),
+			Route:    memberRoute,
 			Response: page.Entity,
 		})
 	} else {
+		submitRoute := routepath.Collection(base)
 		out = append(out, Source{
 			Name:     "submit",
 			Method:   "POST",
-			Path:     base,
+			Path:     submitRoute.PortableSpelling(),
+			Route:    submitRoute,
 			Response: CreatedIDResponse,
 		})
 	}
@@ -627,14 +647,21 @@ func hasAction(backend *tir.Backend, entity, action string) bool {
 	return false
 }
 
-// routeActions maps the HTTP verb + path shape onto the backend action the
-// route serves. The closed set the v2 crud lowering emits.
-var routeActions = map[string]map[string]string{
-	// method -> collection action
-	"GET":    {"": "list", "/:id": "get"},
-	"POST":   {"": "create"},
-	"PUT":    {"/:id": "update"},
-	"DELETE": {"/:id": "delete"},
+// routeAction names the backend action an HTTP method serves at the
+// collection position and at the member position. The keys are methods, not
+// path syntax: whether a source addresses a member is a fact the RoutePath
+// carrier states, and this table only maps that structural position onto the
+// action vocabulary.
+type routeAction struct {
+	collection string
+	member     string
+}
+
+var routeActions = map[string]routeAction{
+	"GET":    {collection: "list", member: "get"},
+	"POST":   {collection: "create"},
+	"PUT":    {member: "update"},
+	"DELETE": {member: "delete"},
 }
 
 // checkSourcesAgainstRoutes is the kept-independent cross-check (WIRE-001,
@@ -644,10 +671,19 @@ var routeActions = map[string]map[string]string{
 // face — the check verifies the two declarations agree rather than trusting
 // a shared derivation, which is what makes it a cross-check and not a
 // self-reflection of one function's output.
-func checkSourcesAgainstRoutes(views []ViewShape, backend *tir.Backend) []diagnostic.Diagnostic {
+//
+// Before matching, each source's serialized Path is pinned to its carrier
+// (CheckSpelling): Path remains the single spelling in the artifact, so a
+// source whose RoutePath disagrees with it would make the cross-check match a
+// different route than the one the client calls. That is a construction
+// error, not a declaration gap, and it fails closed.
+func checkSourcesAgainstRoutes(views []ViewShape, backend *tir.Backend) ([]diagnostic.Diagnostic, error) {
 	var diags []diagnostic.Diagnostic
 	for _, view := range views {
 		for _, src := range view.Sources {
+			if err := src.Route.CheckSpelling(src.Path); err != nil {
+				return nil, fmt.Errorf("wire: view %s source %s: %w", view.ViewID, src.Name, err)
+			}
 			if routeMatches(backend, src) || reportingRouteMatches(backend, src) {
 				continue
 			}
@@ -655,7 +691,7 @@ func checkSourcesAgainstRoutes(views []ViewShape, backend *tir.Backend) []diagno
 				fmt.Sprintf("the wire contract declares %s %s but no backend route implements it", src.Method, src.Path)))
 		}
 	}
-	return diags
+	return diags, nil
 }
 
 // reportingRouteMatches reports whether the reporting face serves the
@@ -718,9 +754,10 @@ func attachReporting(views []ViewShape, backend *tir.Backend) {
 				}
 			}
 			view.Stats = shape
+			statsRoute := routepath.Collection(statsPath)
 			view.Sources = append(view.Sources, Source{
-				Name: "stats", Method: "GET", Path: statsPath,
-				Response: "MetricsSummary",
+				Name: "stats", Method: "GET", Path: statsRoute.PortableSpelling(),
+				Route: statsRoute, Response: "MetricsSummary",
 			})
 		}
 		for _, b := range rep.Breakdowns {
@@ -753,9 +790,10 @@ func attachReporting(views []ViewShape, backend *tir.Backend) {
 				}
 			}
 			view.Breakdowns = append(view.Breakdowns, shape)
+			breakdownRoute := routepath.Collection(bp)
 			view.Sources = append(view.Sources, Source{
-				Name: "breakdown_" + b.Name, Method: "GET", Path: bp,
-				Response: "BreakdownRows",
+				Name: "breakdown_" + b.Name, Method: "GET", Path: breakdownRoute.PortableSpelling(),
+				Route: breakdownRoute, Response: "BreakdownRows",
 			})
 		}
 	}
@@ -773,30 +811,36 @@ func listViewById(views []ViewShape, entity string) *ViewShape {
 }
 
 // routeMatches reports whether some backend endpoint serves the source's
-// method and path: the /api prefix is transport lexicon the frontend bases
-// carry, and the remainder must equal an endpoint's resource path (an item
-// source adds /:id), with the verb mapping to an action that endpoint
-// exposes. The reporting routes (stats / breakdowns) are checked separately
-// by reportingRouteMatches.
+// method and route. The route carrier states the structural facts — base,
+// member position, logical slot, literal suffix — and this check compares
+// them against the endpoint's carrier instead of searching the spelling for
+// route punctuation. A source that predates the carrier (a related-list read
+// composed from an API base) falls back to a collection route over Path.
+// The reporting routes (stats / breakdowns) are checked separately by
+// reportingRouteMatches.
 func routeMatches(backend *tir.Backend, src Source) bool {
-	shapes, ok := routeActions[src.Method]
+	actions, ok := routeActions[src.Method]
 	if !ok {
 		return false
 	}
-	rest := strings.TrimPrefix(src.Path, "/")
-	var action string
-	if strings.HasSuffix(rest, "/:id") {
-		action = shapes["/:id"]
-		rest = strings.TrimSuffix(rest, "/:id")
-	} else {
-		action = shapes[""]
+	sourceRoute := src.Route
+	if sourceRoute.IsZero() {
+		sourceRoute = routepath.Collection(src.Path)
+	}
+	action := actions.collection
+	if sourceRoute.Member {
+		action = actions.member
 	}
 	if action == "" {
 		return false
 	}
-	rest = strings.Trim(rest, "/")
-	for _, ep := range backend.Endpoints {
-		if ep.Path != rest {
+	for i := range backend.Endpoints {
+		ep := &backend.Endpoints[i]
+		endpointRoute := ep.Route
+		if endpointRoute.IsZero() {
+			endpointRoute = routepath.Collection(ep.Path)
+		}
+		if !routeServes(sourceRoute, endpointRoute) {
 			continue
 		}
 		for _, a := range ep.Actions {
@@ -806,4 +850,30 @@ func routeMatches(backend *tir.Backend, src Source) bool {
 		}
 	}
 	return false
+}
+
+// routeServes reports whether an endpoint at ep implements a source at src,
+// ignoring the action vocabulary. A collection source is served by a
+// collection endpoint. A member source is served either by an endpoint whose
+// carrier states the same member position (equal logical slot and literal
+// suffix) or, for the rest_resource shape, by a collection endpoint whose
+// action vocabulary carries the member verb: that endpoint's member address
+// is implicit in the action, and it binds the slot itself. A suffixed member
+// source names a sub-route a collection endpoint does not declare.
+//
+// Bases compare without their leading/trailing slashes: frontend API bases
+// carry the transport leading slash, backend endpoint paths do not. The
+// /api prefix is transport lexicon on both faces, and equality after
+// normalization is the one structural relation both declarations share.
+func routeServes(src, ep routepath.RoutePath) bool {
+	if strings.Trim(src.Base, "/") != strings.Trim(ep.Base, "/") {
+		return false
+	}
+	if !src.Member {
+		return !ep.Member
+	}
+	if !ep.Member {
+		return src.Suffix == ""
+	}
+	return src.Slot == ep.Slot && src.Suffix == ep.Suffix
 }

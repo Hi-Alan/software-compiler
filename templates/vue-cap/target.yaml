@@ -73,15 +73,28 @@ language:
     # v1 has no analogue (its frontend render never checks a column type).
     compose: string
 
-# The list request's envelope vocabulary: the query keys the client sends and
-# the caps it applies. The cap list page adds the page-number key the plain
-# target does not send (its lists show a pagination control, so the page
-# number is part of the request envelope).
+# The list request's envelope keys: the query keys the client sends and the
+# reference-option page size. The list page caps are DP L3 facts carried in the
+# TIR; this target does not declare them. The cap list page adds the
+# page-number key the plain target does not send (its lists show a pagination
+# control, so the page number is part of the request envelope).
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
   page_key: page
+  options_size: 100
+
+# --- naming recipes ----------------------------------------------------------
+#
+# The client-caller recipes the renderer derives and the templates import. The
+# prefixes here are the spelling the API client exports (see
+# overlays/registry.yaml action_methods). A recipe a used path omits fails the
+# build.
+naming:
+  controller_suffix: "Controller"
+  service_contract_suffix: "Contract"
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 
 transport:
   api_prefix: /api

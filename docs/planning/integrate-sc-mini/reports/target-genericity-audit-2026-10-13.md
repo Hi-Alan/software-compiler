@@ -12,6 +12,8 @@
 
 ## 0. 结论（先行）
 
+> 2026-10-20 指针：42 条逐条复验与整改批次见 [target-genericity-remediation-2026-10-20.md](target-genericity-remediation-2026-10-20.md)；A1–A4 裁决草案见 [DECISION-2026-10-20-target-genericity-architecture.md](DECISION-2026-10-20-target-genericity-architecture.md)。
+
 **原则成立性判断：本项目编译器的 target 通用性处于「机制已通、策略半外置」状态。**
 
 - v2 主管线（`internal/render/v2` + `templates/*.v2/target.v2.yaml`）已把类型拼写、列类型、聚合/CAST/分桶方言、分页键、路径槽位、验证/运行期声明外置为 target 数据，且 `gin.v2` 的 target 文件明言 "Nothing in internal/ knows that gin exists"——**目标形态已被第二个 target 部分实证**。

@@ -94,6 +94,19 @@ field_mount:
   date: fields/date/mount.vue.jet
   datetime: fields/datetime/mount.vue.jet
 
+# The client-caller prefixes for the six search verbs (spec/03-patterns.md
+# §4.1). The exported api.ts function is <prefix><Entity>. These are this
+# target's client spellings, not the backend controller method names: a
+# backend target's own action_methods (laravel: savedViews / storeSavedView /
+# ...) is a separate fact. Read through OverlayRegistry.ActionMethod.
+action_methods:
+  search_list: search
+  list_saved_views: listSavedViews
+  create_saved_view: createSavedView
+  update_saved_view: updateSavedView
+  delete_saved_view: deleteSavedView
+  run_saved_view: runSavedView
+
 # The IR's abstract menu icon keys, spelled by this target.
 icons:
   entity: user

@@ -1,5 +1,7 @@
 package tir
 
+import "github.com/Alan/SoftwareCompiler/internal/routepath"
+
 // Endpoint is a backend access point. Sources: CapIR EndpointCap (resource,
 // style, path, parameter, actions, guards) + DP L1 (write contracts, S3a-1+).
 type Endpoint struct {
@@ -11,6 +13,11 @@ type Endpoint struct {
 	Style string `yaml:"style"`
 	// Path is the API path derived from the naming conventions.
 	Path string `yaml:"path"`
+	// Route is the semantic shape of Path: collection base, member position,
+	// logical slot, literal suffix. It carries no route punctuation — the
+	// target's templates spell that (A1). Path is the single serialized
+	// spelling; the carrier rides the in-memory IR the renderers consume.
+	Route routepath.RoutePath `yaml:"-" json:"-"`
 	// Parameter is the path parameter name for item routes, empty on
 	// collection-only endpoints.
 	Parameter string `yaml:"parameter,omitempty"`

@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -77,19 +78,23 @@ type ExportRouteView struct {
 // exportRoutes collects the export routes in endpoint order. They render
 // before the apiResource block (the S4-B shadowing lesson) so the
 // parameterized resource routes cannot swallow them.
-func exportRoutes(be *tir.Backend) []ExportRouteView {
+func exportRoutes(t *Target, be *tir.Backend) ([]ExportRouteView, error) {
 	var out []ExportRouteView
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
 		if ep.Export == nil {
 			continue
 		}
+		controller, err := t.ControllerName(ep.Resource)
+		if err != nil {
+			return nil, fmt.Errorf("endpoint %s: %w", ep.Resource, err)
+		}
 		out = append(out, ExportRouteView{
 			Path:       ep.Export.Path,
-			Controller: ep.Resource + "Controller",
+			Controller: controller,
 		})
 	}
-	return out
+	return out, nil
 }
 
 // buildExportView converts the lowered export projection into its render

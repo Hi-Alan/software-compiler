@@ -215,9 +215,19 @@ action:
 
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
   page_key: page
+
+# --- naming recipes ----------------------------------------------------------
+#
+# The identifier spellings this target and the generic renderer share. The
+# renderer resolves them through this manifest, so no suffix is spelled in Go;
+# a recipe a used path omits fails the build.
+naming:
+  controller_suffix: "Controller"
+  service_contract_suffix: "Contract"
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 
 transport:
   api_prefix: /api

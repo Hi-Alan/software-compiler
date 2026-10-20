@@ -91,6 +91,16 @@ func TestAttachActionsRoutes(t *testing.T) {
 		if a.Method != route[0] || a.Path != route[1] {
 			t.Fatalf("%s = %s %s, want %s %s", key, a.Method, a.Path, route[0], route[1])
 		}
+		// Path is the single serialized spelling and the carrier is its
+		// structure: the two must agree, and the rest_resource item verbs must
+		// state a member position with the logical record slot.
+		if got := a.Route.PortableSpelling(); got != a.Path {
+			t.Fatalf("%s carrier spells %q, Path is %q", key, got, a.Path)
+		}
+		memberVerb := key == "Visit.get" || key == "Visit.update" || key == "Visit.delete"
+		if memberVerb && (!a.Route.Member || a.Route.Slot != "id") {
+			t.Fatalf("%s carrier = %+v, want a member route at slot id", key, a.Route)
+		}
 		delete(want, key)
 	}
 	// The call-site face rides along: bindings, the write projection of the
@@ -191,6 +201,17 @@ func TestAttachActionsSearchRoutes(t *testing.T) {
 		}
 		if a.Method != route[0] || a.Path != route[1] {
 			t.Fatalf("%s.%s = %s %s, want %s %s", a.Entity, a.Name, a.Method, a.Path, route[0], route[1])
+		}
+		if got := a.Route.PortableSpelling(); got != a.Path {
+			t.Fatalf("%s.%s carrier spells %q, Path is %q", a.Entity, a.Name, got, a.Path)
+		}
+		// The saved-view routes state the same structure their spelling
+		// carries: update/delete/run address one saved view.
+		switch a.Name {
+		case "update_saved_view", "delete_saved_view", "run_saved_view":
+			if !a.Route.Member || a.Route.Slot != "id" {
+				t.Fatalf("%s carrier = %+v, want a member route at slot id", a.Name, a.Route)
+			}
 		}
 		delete(want, a.Name)
 	}

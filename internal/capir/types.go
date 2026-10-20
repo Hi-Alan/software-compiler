@@ -1,6 +1,11 @@
 package capir
 
-import "github.com/Alan/SoftwareCompiler/internal/trace"
+import (
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
+	"github.com/Alan/SoftwareCompiler/internal/trace"
+)
 
 // Document is the root Capability IR document produced by Pattern Expand.
 // It holds portable semantic capabilities before Lower projects them to Target IR.
@@ -818,6 +823,15 @@ type EndpointCap struct {
 	Parameter string        `yaml:"parameter"`
 	Actions   []string      `yaml:"actions"`
 	Guards    []ActionGuard `yaml:"guards,omitempty"`
+
+	// Route is the semantic route carrier: Base + member position + logical
+	// slot + literal suffix. It never carries route punctuation; a target's
+	// templates spell that (A1, DECISION-2026-10-20). Path above remains the
+	// single serialized spelling and is derived from this carrier; ValidateRoutes
+	// pins the two together. The carrier is not serialized because Path is the
+	// one spelling an artifact carries (the checked-in goldens keep it byte for
+	// byte), and the in-memory IR is what Lower and the renderers consume.
+	Route routepath.RoutePath `yaml:"-" json:"-"`
 }
 
 // ActionGuard is a runtime predicate conjoined with an action: the action stays in
@@ -866,13 +880,35 @@ type PageCap struct {
 	// records it so consumers need not re-derive it from the path. Consumers
 	// include internal/projection/wire's isEditForm, which previously inferred
 	// the same fact by searching the route for `:id`.
-	Mode         string   `yaml:"mode,omitempty"`
-	Entity       string   `yaml:"entity"`
-	Label        string   `yaml:"label"`
-	Path         string   `yaml:"path"`
-	API          string   `yaml:"api"`
-	Search       string   `yaml:"search,omitempty"`
-	SearchFields []string `yaml:"search_fields,omitempty"`
-	ListColumns  []string `yaml:"list_columns,omitempty"`
-	FormFields   []string `yaml:"form_fields,omitempty"`
+	Mode         string              `yaml:"mode,omitempty"`
+	Entity       string              `yaml:"entity"`
+	Label        string              `yaml:"label"`
+	Path         string              `yaml:"path"`
+	Route        routepath.RoutePath `yaml:"-" json:"-"`
+	API          string              `yaml:"api"`
+	Search       string              `yaml:"search,omitempty"`
+	SearchFields []string            `yaml:"search_fields,omitempty"`
+	ListColumns  []string            `yaml:"list_columns,omitempty"`
+	FormFields   []string            `yaml:"form_fields,omitempty"`
+}
+
+// ValidateRoutes pins every endpoint and page to one route fact: the
+// serialized Path must be exactly the semantic Route's portable spelling. A
+// zero carrier is accepted only for an unpunctuated collection path (legacy
+// in-memory fixtures); a member route must carry its RoutePath, so `:id` can
+// never re-enter the IR as syntax without a producer stating what it means.
+func (e EntityCapabilities) ValidateRoutes() error {
+	for i := range e.Endpoints {
+		ep := &e.Endpoints[i]
+		if err := ep.Route.CheckSpelling(ep.Path); err != nil {
+			return fmt.Errorf("entity %s endpoint %q: %w", e.Entity, ep.Path, err)
+		}
+	}
+	for i := range e.Pages {
+		page := &e.Pages[i]
+		if err := page.Route.CheckSpelling(page.Path); err != nil {
+			return fmt.Errorf("entity %s page %q: %w", e.Entity, page.Path, err)
+		}
+	}
+	return nil
 }

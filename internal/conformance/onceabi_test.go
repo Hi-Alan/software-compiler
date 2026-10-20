@@ -46,8 +46,12 @@ storage:
     string: varchar
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
+naming:
+  controller_suffix: Controller
+  service_contract_suffix: Contract
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 paths:
   model: "app/Models/{{ .Model.Name }}.php"
   routes: "routes/api.php"

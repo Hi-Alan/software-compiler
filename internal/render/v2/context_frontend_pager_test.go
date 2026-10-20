@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -67,5 +68,79 @@ func TestFrontendPagerUsesProjectedBaseline(t *testing.T) {
 	if ctx.Pager.DefaultSize != 20 || ctx.Pager.MaxSize != 100 {
 		t.Fatalf("pager caps = %d/%d, want the projected baseline 20/100",
 			ctx.Pager.DefaultSize, ctx.Pager.MaxSize)
+	}
+}
+
+// TestFrontendPagerRejectsMissingProjectedCaps pins the absence of a target
+// fallback on the frontend side too: the pager caps are DP facts, so a
+// hand-built TIR with a mode but no caps fails the build instead of rendering
+// the target's old 20/100.
+func TestFrontendPagerRejectsMissingProjectedCaps(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+
+	for _, tc := range []struct {
+		name string
+		pg   *tir.Pagination
+		want string
+	}{
+		{"zero caps", &tir.Pagination{Mode: "page"}, "DP producer"},
+		{"no pagination", nil, "DP-derived caps"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			be := fixtureFrontendBackend()
+			be.Endpoints[0].Pagination = tc.pg
+			_, err := buildFrontendPageContexts(r, fixtureFrontend(), be)
+			if err == nil {
+				t.Fatal("buildFrontendPageContexts accepted a list page without projected caps")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error %q does not name %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestFrontendOptionPageSizeReadsTargetOptionsSize: the reference option
+// loader is a separate fact from the list caps. Changing the target's
+// options_size changes the form field, proving the value is read and not a
+// hardcoded 100.
+func TestFrontendOptionPageSizeReadsTargetOptionsSize(t *testing.T) {
+	manifest := strings.Replace(frontendFixtureManifest, "options_size: 100", "options_size: 77", 1)
+	dir := writeFixtureTarget(t, manifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+
+	pages, err := buildFrontendPageContexts(r, fixtureFrontend(), fixtureFrontendBackend())
+	if err != nil {
+		t.Fatalf("page contexts: %v", err)
+	}
+	var optionSize int64
+	for _, p := range pages {
+		if p.Kind != "form" {
+			continue
+		}
+		for _, f := range p.Fields {
+			if f.Name == "owner" {
+				optionSize = f.OptionPageSize
+			}
+		}
+		break
+	}
+	if optionSize != 77 {
+		t.Fatalf("reference OptionPageSize = %d, want the target's 77", optionSize)
+	}
+}
+
+// TestFrontendReferenceRequiresOptionsSize: a target that renders a reference
+// field without declaring options_size fails the build rather than guessing a
+// page size.
+func TestFrontendReferenceRequiresOptionsSize(t *testing.T) {
+	manifest := strings.Replace(frontendFixtureManifest, "  options_size: 100\n", "", 1)
+	dir := writeFixtureTarget(t, manifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	r := loadFrontendFixture(t, dir)
+
+	_, err := buildFrontendPageContexts(r, fixtureFrontend(), fixtureFrontendBackend())
+	if err == nil || !strings.Contains(err.Error(), "pagination.options_size") {
+		t.Fatalf("missing options_size must fail the build naming the key, got %v", err)
 	}
 }

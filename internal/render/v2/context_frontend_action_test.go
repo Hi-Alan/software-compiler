@@ -8,6 +8,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -36,21 +37,26 @@ func actionFrontWire() *wire.Contract {
 		App: "actions-demo",
 		Actions: []wire.ActionShape{
 			{Entity: actionFrontEntity, Name: "create", Kind: "create", Method: "POST", Path: "/quotes"},
-			{Entity: actionFrontEntity, Name: "delete", Kind: "delete", Method: "DELETE", Path: "/quotes/:id"},
-			{Entity: actionFrontEntity, Name: "get", Kind: "get", Method: "GET", Path: "/quotes/:id"},
+			{Entity: actionFrontEntity, Name: "delete", Kind: "delete", Method: "DELETE", Path: "/quotes/:id",
+				Route: routepath.Member("/quotes", routepath.RecordSlot, "")},
+			{Entity: actionFrontEntity, Name: "get", Kind: "get", Method: "GET", Path: "/quotes/:id",
+				Route: routepath.Member("/quotes", routepath.RecordSlot, "")},
 			{Entity: actionFrontEntity, Name: "list", Kind: "list", Method: "GET", Path: "/quotes"},
-			{Entity: actionFrontEntity, Name: "update", Kind: "update", Method: "PUT", Path: "/quotes/:id"},
+			{Entity: actionFrontEntity, Name: "update", Kind: "update", Method: "PUT", Path: "/quotes/:id",
+				Route: routepath.Member("/quotes", routepath.RecordSlot, "")},
 			{Entity: actionFrontEntity, Name: "export", Kind: "export", Method: "GET", Path: "/quotes/export"},
 			{Entity: actionFrontEntity, Name: "import_lines", Kind: "command", Method: "POST", Path: "/quotes/commands/import_lines",
 				Bindings: []capir.ActionBindingCap{{Param: "file", From: "body"}}},
 			{
 				Entity: actionFrontEntity, Name: "cancel", Kind: "transition",
 				Method: "POST", Path: "/quotes/:id/transitions/cancel",
+				Route: routepath.Member("/quotes", routepath.RecordSlot, "/transitions/cancel"),
 				Cases: []wire.ActionCase{{From: "draft", To: "cancelled"}, {From: "sent", To: "cancelled"}},
 			},
 			{
 				Entity: actionFrontEntity, Name: "submit", Kind: "transition",
 				Method: "POST", Path: "/quotes/:id/transitions/submit",
+				Route: routepath.Member("/quotes", routepath.RecordSlot, "/transitions/submit"),
 				Cases: []wire.ActionCase{{From: "draft", To: "pending"}},
 			},
 		},
@@ -60,7 +66,8 @@ func actionFrontWire() *wire.Contract {
 			Entity: actionFrontEntity,
 			Sources: []wire.Source{
 				{Name: "list", Method: "GET", Path: "/quotes", Response: "QuoteListResponse"},
-				{Name: "detail", Method: "GET", Path: "/quotes/:id", Response: "Quote"},
+				{Name: "detail", Method: "GET", Path: "/quotes/:id", Response: "Quote",
+					Route: routepath.Member("/quotes", routepath.RecordSlot, "")},
 				{Name: "submit", Method: "POST", Path: "/quotes", Response: "Quote"},
 			},
 		}},
@@ -92,6 +99,21 @@ func actionFrontendFixture() *tir.Frontend {
 	}
 }
 
+// actionFrontendBackend is the minimal backend half for the action fixture:
+// the Quote list endpoint carries the DP-derived caps the pager renders.
+// There is no target-level page size to fall back to.
+func actionFrontendBackend() *tir.Backend {
+	return &tir.Backend{
+		App: tir.App{Name: "actions-demo", Title: "Actions"},
+		Endpoints: []tir.Endpoint{{
+			Resource:   actionFrontEntity,
+			Path:       "quotes",
+			Actions:    []string{"list"},
+			Pagination: &tir.Pagination{Mode: "page", DefaultSize: 20, MaxSize: 100},
+		}},
+	}
+}
+
 // renderActionFrontend renders the fixture through the real vue-tdesign
 // target with an optional mutation applied to the wire contract (the mutation
 // is how the batch proves its assertions can go RED).
@@ -106,7 +128,7 @@ func renderActionFrontend(t *testing.T, mutate func(*wire.Contract)) map[string]
 	out := NewWriter(t.TempDir())
 	// The frontend form contexts join nothing composite here (no money,
 	// address or reference field), so the backend half carries no facts.
-	be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+	be := actionFrontendBackend()
 	if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 		t.Fatalf("render frontend: %v", err)
 	}
@@ -497,15 +519,17 @@ func TestRenderFrontendRejectsUnknownPreconditionForm(t *testing.T) {
 // kind.
 func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
-	_ = loadFixture(t, dir) // the registry is loaded for its closed-set validation, not read by the derivation
+	fixture := loadFixture(t, dir) // the registry is loaded for its closed-set validation and the search prefixes
 	entity := "Ticket"
 	got, err := frontActions(entity, []wire.ActionShape{
 		{Entity: entity, Name: "approve", Kind: "transition", Method: "POST", Path: "/tickets/:id/transitions/approve",
+			Route: routepath.Member("/tickets", routepath.RecordSlot, "/transitions/approve"),
 			Cases: []wire.ActionCase{{From: "open", To: "done"}}},
 		{Entity: entity, Name: "notify", Kind: "command", Method: "POST", Path: "/tickets/commands/notify"},
 		{Entity: entity, Name: "export", Kind: "export", Method: "GET", Path: "/tickets/export"},
-		{Entity: entity, Name: "update", Kind: "update", Method: "PUT", Path: "/tickets/:id"},
-	}, nil)
+		{Entity: entity, Name: "update", Kind: "update", Method: "PUT", Path: "/tickets/:id",
+			Route: routepath.Member("/tickets", routepath.RecordSlot, "")},
+	}, fixture.Registry, nil)
 	if err != nil {
 		t.Fatalf("frontActions: %v", err)
 	}
@@ -565,10 +589,10 @@ func TestFrontActionsAreDerivedFromTheWire(t *testing.T) {
 // alternative is emitting a call that cannot exist.
 func TestFrontActionsRejectUnspellableMethod(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
-	_ = loadFixture(t, dir) // loaded for the closed-set validation it asserts, not read by the derivation
+	fixture := loadFixture(t, dir) // loaded for the closed-set validation it asserts
 	_, err := frontActions("Ticket", []wire.ActionShape{
 		{Entity: "Ticket", Name: "approve", Kind: "transition", Method: "PATCH", Path: "/tickets/:id"},
-	}, nil)
+	}, fixture.Registry, nil)
 	if err == nil || !strings.Contains(err.Error(), "PATCH") {
 		t.Fatalf("an unspellable method must fail, got %v", err)
 	}
@@ -583,9 +607,12 @@ func searchFrontShapes(entity, searchBase string) []wire.ActionShape {
 		{Entity: entity, Name: "search_list", Kind: "search_list", Method: "GET", Path: searchBase},
 		{Entity: entity, Name: "list_saved_views", Kind: "list_saved_views", Method: "GET", Path: searchBase + "/saved-views"},
 		{Entity: entity, Name: "create_saved_view", Kind: "create_saved_view", Method: "POST", Path: searchBase + "/saved-views"},
-		{Entity: entity, Name: "update_saved_view", Kind: "update_saved_view", Method: "PUT", Path: searchBase + "/saved-views/:id"},
-		{Entity: entity, Name: "delete_saved_view", Kind: "delete_saved_view", Method: "DELETE", Path: searchBase + "/saved-views/:id"},
-		{Entity: entity, Name: "run_saved_view", Kind: "run_saved_view", Method: "POST", Path: searchBase + "/saved-views/:id/run"},
+		{Entity: entity, Name: "update_saved_view", Kind: "update_saved_view", Method: "PUT", Path: searchBase + "/saved-views/:id",
+			Route: routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "")},
+		{Entity: entity, Name: "delete_saved_view", Kind: "delete_saved_view", Method: "DELETE", Path: searchBase + "/saved-views/:id",
+			Route: routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "")},
+		{Entity: entity, Name: "run_saved_view", Kind: "run_saved_view", Method: "POST", Path: searchBase + "/saved-views/:id/run",
+			Route: routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "/run")},
 	}
 }
 
@@ -615,9 +642,9 @@ func TestSearchActionKindsAreMountedAndSeparateFromRest(t *testing.T) {
 // query flag from the one verb that is a list read.
 func TestFrontActionsMountSearchCallers(t *testing.T) {
 	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
-	_ = loadFixture(t, dir)
+	fixture := loadFixture(t, dir)
 	entity := "Invoice"
-	got, err := frontActions(entity, searchFrontShapes(entity, "/invoices/search"), nil)
+	got, err := frontActions(entity, searchFrontShapes(entity, "/invoices/search"), fixture.Registry, nil)
 	if err != nil {
 		t.Fatalf("frontActions: %v", err)
 	}
@@ -661,7 +688,7 @@ func TestRenderFrontendMountsSearchSurface(t *testing.T) {
 			r := loadRealFrontendTarget(t, target)
 			r.SetWire(w)
 			out := NewWriter(t.TempDir())
-			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			be := actionFrontendBackend()
 			if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 				t.Fatalf("render frontend: %v", err)
 			}
@@ -707,7 +734,7 @@ func TestRenderFrontendMountsSearchSurface(t *testing.T) {
 			r := loadRealFrontendTarget(t, tc.target)
 			r.SetWire(w)
 			out := NewWriter(t.TempDir())
-			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			be := actionFrontendBackend()
 			if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 				t.Fatalf("render frontend: %v", err)
 			}
@@ -784,7 +811,7 @@ func TestRenderFrontendSearchHostCarriesFilterEnvelope(t *testing.T) {
 				Blocks: []tir.PageLayoutBlock{{ID: "filters", Kind: "filter-bar", Title: "筛选"}},
 			}
 			out := NewWriter(t.TempDir())
-			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			be := actionFrontendBackend()
 			if _, err := r.RenderFrontend(fe, be, out); err != nil {
 				t.Fatalf("render frontend: %v", err)
 			}
@@ -834,7 +861,7 @@ func renderActionFrontendErr(t *testing.T, mutate func(*wire.Contract)) (map[str
 	mutate(w)
 	r.SetWire(w)
 	out := NewWriter(t.TempDir())
-	be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+	be := actionFrontendBackend()
 	if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
 		return nil, err
 	}

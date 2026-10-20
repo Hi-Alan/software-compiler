@@ -1,6 +1,7 @@
 package v2
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -92,7 +93,7 @@ func TestPartitionedSubjectTrigger(t *testing.T) {
 
 	ep.Partition = nil
 	ctx := &EntityContext{Entity: capEntity(), Endpoint: ep}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	if ctx.Controller.HasAuthSubject {
@@ -100,7 +101,7 @@ func TestPartitionedSubjectTrigger(t *testing.T) {
 	}
 
 	ep.Permissions = &tir.PermissionPolicy{}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	if !ctx.Controller.HasAuthSubject {
@@ -112,20 +113,45 @@ func TestPartitionedSubjectTrigger(t *testing.T) {
 }
 
 // TestPagerCarriesPageKey pins the pass-through of the optional page-key
-// vocabulary into the pager view.
+// vocabulary into the pager view and the DP caps into the pager numbers.
 func TestPagerCarriesPageKey(t *testing.T) {
 	tg := &Target{
-		Name: "pager-fixture",
-		Pagination: PaginationDesc{
-			SizeKey: "per_page", DefaultSize: 20, MaxSize: 100, PageKey: "page",
-		},
+		Name:       "pager-fixture",
+		Pagination: PaginationDesc{SizeKey: "per_page", PageKey: "page"},
 	}
-	pager, ok, err := buildPager(tg, &tir.Endpoint{Pagination: &tir.Pagination{Mode: "page"}})
+	pager, ok, err := buildPager(tg, &tir.Endpoint{Pagination: &tir.Pagination{Mode: "page", DefaultSize: 20, MaxSize: 100}})
 	if err != nil || !ok {
 		t.Fatalf("buildPager: ok=%v err=%v", ok, err)
 	}
 	if pager.PageKey != "page" {
 		t.Fatalf("PageKey = %q, want page", pager.PageKey)
+	}
+	if pager.DefaultSize != 20 || pager.MaxSize != 100 {
+		t.Fatalf("caps = %d/%d, want the IR's 20/100", pager.DefaultSize, pager.MaxSize)
+	}
+}
+
+// TestBuildPagerRejectsMissingCaps pins the removal of the target fallback:
+// caps are DP L3 facts. A hand-built endpoint with a mode but zero caps is a
+// producer contract violation, not an invitation to render 20/100.
+func TestBuildPagerRejectsMissingCaps(t *testing.T) {
+	tg := &Target{
+		Name:       "pager-fixture",
+		Pagination: PaginationDesc{SizeKey: "per_page", PageKey: "page"},
+	}
+	ep := &tir.Endpoint{
+		Resource:   "Widget",
+		Path:       "widgets",
+		Pagination: &tir.Pagination{Mode: "page"},
+	}
+	if _, _, err := buildPager(tg, ep); err == nil {
+		t.Fatal("buildPager accepted zero caps; the target fallback is supposed to be gone")
+	} else {
+		for _, want := range []string{"DP producer", "DeriveRequests", "lower/endpoint.go"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("error %q does not name %q", err, want)
+			}
+		}
 	}
 }
 

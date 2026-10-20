@@ -108,14 +108,27 @@ properties:
       cel_types:
         type: object
         additionalProperties: { type: string }
+  naming:
+    type: object
+    additionalProperties: false
+    description: >-
+      Identifier recipes both the generic renderer and the target's templates
+      consume. A recipe a render path uses but the manifest omits fails the
+      build; the loader never falls back to a Go suffix.
+    properties:
+      controller_suffix: { type: string }
+      service_contract_suffix: { type: string }
+      # Placeholders: {Entity}, and {Name} for the per-region recipes.
+      stats_fetch: { type: string }
+      breakdown_fetch: { type: string }
+      related_fetch: { type: string }
   pagination:
     type: object
     additionalProperties: false
     properties:
       size_key: { type: string }
-      default_size: { type: integer }
-      max_size: { type: integer }
       page_key: { type: string }
+      options_size: { type: integer }
   transport:
     type: object
     additionalProperties: false

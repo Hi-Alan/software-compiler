@@ -23,6 +23,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
 
 // searchActionVerbs is the closed set of search-pattern verbs that reach the
@@ -45,6 +46,12 @@ type ActionShape struct {
 	Kind   string `yaml:"kind"`
 	Method string `yaml:"method"`
 	Path   string `yaml:"path"`
+	// Route is the semantic shape Path spells: collection base, member
+	// position, logical slot, literal suffix. It carries no route punctuation
+	// (A1) and does not serialize: Path remains the single spelling in the
+	// artifact, and the in-memory carrier feeds the templates that need the
+	// structure rather than the spelling.
+	Route routepath.RoutePath `yaml:"-" json:"-"`
 	// Bindings are the contract's call-site parameter bindings, verbatim.
 	Bindings []capir.ActionBindingCap `yaml:"bindings,omitempty"`
 	// WriteProjection is the action's body face for create/update (the DP
@@ -166,13 +173,14 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 					fmt.Sprintf("action %s (kind %s) rides the search endpoint, which the entity's endpoints do not declare; no route can carry it", c.Name, c.Kind)))
 				continue
 			}
-			method, path := actionRoute(c.Kind, c.Name, base, searchBase)
+			method, route := actionRoute(c.Kind, c.Name, base, searchBase)
 			shape := ActionShape{
 				Entity:          ec.Entity,
 				Name:            c.Name,
 				Kind:            c.Kind,
 				Method:          method,
-				Path:            path,
+				Path:            route.PortableSpelling(),
+				Route:           route,
 				Bindings:        append([]capir.ActionBindingCap(nil), c.Bindings...),
 				WriteProjection: append([]string(nil), c.WriteProjection...),
 			}
@@ -301,52 +309,56 @@ func searchActionBase(ec *capir.EntityCapabilities) string {
 	return ""
 }
 
-// actionRoute assigns the L4 method and path per the RFC-0020 §4.3 naming
+// actionRoute assigns the L4 method and route per the RFC-0020 §4.3 naming
 // convention (no override surface): the rest_resource verbs keep the crud
-// shapes, transitions keep the v1-equivalent independent route (POST
-// {base}/:id/transitions/{action}, the shape internal/lower/endpoint.go
-// documents), commands are collection-level POSTs with row parameters in
-// the body, and export rides the collection.
+// shapes, transitions keep the v1-equivalent independent route (POST member
+// route with the literal /transitions/{action} suffix, the shape
+// internal/lower/endpoint.go documents), commands are collection-level POSTs
+// with row parameters in the body, and export rides the collection.
 //
 // The search verbs are the one family whose paths are not derivable from the
 // resource base: they ride the search endpoint (searchBase), and their
 // saved-view sub-paths are the same REST spelling the backend route tables
 // emit. A search verb with an empty searchBase cannot reach here — the
 // caller reports it instead of falling through to a path nothing serves.
-func actionRoute(kind, name, base, searchBase string) (method, path string) {
+//
+// The route is built as a carrier, never by concatenating path punctuation:
+// callers derive the serialized Path from PortableSpelling (the one spelling
+// point) and match on Base/Member/Slot/Suffix.
+func actionRoute(kind, name, base, searchBase string) (method string, route routepath.RoutePath) {
 	switch kind {
 	case "list":
-		return "GET", base
+		return "GET", routepath.Collection(base)
 	case "get":
-		return "GET", base + "/:id"
+		return "GET", routepath.Member(base, routepath.RecordSlot, "")
 	case "create":
-		return "POST", base
+		return "POST", routepath.Collection(base)
 	case "update":
-		return "PUT", base + "/:id"
+		return "PUT", routepath.Member(base, routepath.RecordSlot, "")
 	case "delete":
-		return "DELETE", base + "/:id"
+		return "DELETE", routepath.Member(base, routepath.RecordSlot, "")
 	case "transition":
-		return "POST", base + "/:id/transitions/" + name
+		return "POST", routepath.Member(base, routepath.RecordSlot, "/transitions/"+name)
 	case "command":
-		return "POST", base + "/commands/" + name
+		return "POST", routepath.Collection(base + "/commands/" + name)
 	case "export":
-		return "GET", base + "/export"
+		return "GET", routepath.Collection(base + "/export")
 	case "search_list":
-		return "GET", searchBase
+		return "GET", routepath.Collection(searchBase)
 	case "list_saved_views":
-		return "GET", searchBase + "/saved-views"
+		return "GET", routepath.Collection(searchBase + "/saved-views")
 	case "create_saved_view":
-		return "POST", searchBase + "/saved-views"
+		return "POST", routepath.Collection(searchBase + "/saved-views")
 	case "update_saved_view":
-		return "PUT", searchBase + "/saved-views/:id"
+		return "PUT", routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "")
 	case "delete_saved_view":
-		return "DELETE", searchBase + "/saved-views/:id"
+		return "DELETE", routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "")
 	case "run_saved_view":
-		return "POST", searchBase + "/saved-views/:id/run"
+		return "POST", routepath.Member(searchBase+"/saved-views", routepath.RecordSlot, "/run")
 	}
 	// An out-of-set kind cannot reach here: the contract derivation only
 	// produces the eight values and the closed set is covered elsewhere.
 	// Falling through with the collection read is the least-privilege
 	// shape a broken contract could project.
-	return "GET", base
+	return "GET", routepath.Collection(base)
 }

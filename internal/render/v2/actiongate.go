@@ -4,9 +4,9 @@ package v2
 // (RFC-0020 §11, S5b-B batch B-4). This is the single source of truth for
 // the gate's *semantics* in the v2 pipeline: the fixed evaluation order,
 // the stable runtime codes, and the HTTP statuses. The laravel endpoint
-// template (overlays/action_controller.php.jet) mirrors this ordering
-// exactly; the Go evaluator is what the unit tests prove, and what keeps
-// the generated controller honest about the contract.
+// templates (overlays/action_controller.php.jet) render their GATE table
+// from SixRingSpec through AppContext.ActionGateRings, so the Go spec is the
+// only place the ring order and vocabulary are declared.
 //
 // The six rings are evaluated in fixed order and short-circuit on the FIRST
 // failing ring — the gate never reports a later ring's code when an earlier
@@ -60,16 +60,20 @@ var ringName = map[GateRing]string{
 	RingBindingComplete: "binding_complete",
 }
 
+// SixRingSpecRow is one canonical gate row: the ring, its stable runtime
+// code, and the HTTP status a denial from that ring carries.
+type SixRingSpecRow struct {
+	Ring GateRing
+	Code string
+	HTTP int
+}
+
 // SixRingSpec is the canonical, fixed evaluation sequence (RFC-0020 §11).
 // The runtime codes and HTTP statuses are the contract's stable vocabulary:
 // ring 1 is the only 403; the rest are 422. Callers MUST NOT reorder or
 // re-map these — the gate's correctness (and the double-violation test)
 // depends on this being the single authority.
-var SixRingSpec = []struct {
-	Ring GateRing
-	Code string
-	HTTP int
-}{
+var SixRingSpec = []SixRingSpecRow{
 	{RingAuthorization, "authorization_denied", 403},
 	{RingParametersValid, "parameters_invalid", 422},
 	{RingCaseAllowed, "case_not_allowed", 422},

@@ -21,8 +21,10 @@ type ServiceView struct {
 	// the pascal rule applies to pattern-validated names.
 	Name  string
 	Class string
-	// ContractClass is the generated interface's class name, always
-	// Class + "Contract".
+	// ContractClass is the generated interface's class name, spelled by the
+	// target's naming.service_contract_suffix. The template reads this field
+	// directly, so the interface name has one source and cannot drift from
+	// the name the compiler reports.
 	ContractClass string
 }
 
@@ -75,12 +77,16 @@ func buildServiceContexts(r *Renderer, be *tir.Backend) ([]*ServiceContext, erro
 
 func buildServiceContext(r *Renderer, be *tir.Backend, svc *tir.Service) (*ServiceContext, error) {
 	class := pascalIdentifier(svc.Name)
+	contractClass, err := r.Target.ServiceContractClass(class)
+	if err != nil {
+		return nil, err
+	}
 	ctx := &ServiceContext{
 		App: be.App,
 		ServiceView: ServiceView{
 			Name:          svc.Name,
 			Class:         class,
-			ContractClass: class + "Contract",
+			ContractClass: contractClass,
 		},
 		Service: *svc,
 	}

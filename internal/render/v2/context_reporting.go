@@ -508,11 +508,14 @@ func pascalIdentifier(name string) string {
 // reportingRoutes collects the app-scope reporting routes: one stats route
 // and one route per breakdown region, per reporting host, in backend
 // reporting order.
-func reportingRoutes(be *tir.Backend) []ReportingRouteView {
+func reportingRoutes(t *Target, be *tir.Backend) ([]ReportingRouteView, error) {
 	var out []ReportingRouteView
 	for i := range be.Reporting {
 		rep := &be.Reporting[i]
-		controller := rep.Entity + "Controller"
+		controller, err := t.ControllerName(rep.Entity)
+		if err != nil {
+			return nil, fmt.Errorf("reporting host %s: %w", rep.Entity, err)
+		}
 		rv := ReportingRouteView{
 			Path:       rep.Stats.Path,
 			Controller: controller,
@@ -526,7 +529,7 @@ func reportingRoutes(be *tir.Backend) []ReportingRouteView {
 		}
 		out = append(out, rv)
 	}
-	return out
+	return out, nil
 }
 
 // ReportingRouteView is one reporting host's route group for the routes

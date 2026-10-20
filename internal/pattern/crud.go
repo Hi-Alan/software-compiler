@@ -5,6 +5,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
 
 // crudActions is the canonical verb order. It matches the pre-RFC-0020
@@ -102,12 +103,22 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	apiName := path
 	searchField := firstSearchableField(e)
 
+	// Routes are assembled as semantic carriers, never as punctuation
+	// strings: the edit page is a member route with logical slot id and the
+	// literal suffix /edit. Path is derived from the carrier for the
+	// artifacts that still serialize a concrete spelling.
+	listRoute := routepath.Collection("/" + path)
+	createRoute := routepath.Collection("/" + path + "/create")
+	editRoute := routepath.Member("/"+path, routepath.RecordSlot, "/edit")
+	endpointRoute := routepath.Collection(path)
+
 	pages := []capir.PageCap{
 		{
 			Kind:         "list",
 			Entity:       e.Name,
 			Label:        e.Label,
-			Path:         "/" + path,
+			Path:         listRoute.PortableSpelling(),
+			Route:        listRoute,
 			API:          apiName,
 			Search:       searchField,
 			SearchFields: crudSearchFields(e),
@@ -123,7 +134,8 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 			Mode:       capir.ModeCreate,
 			Entity:     e.Name,
 			Label:      e.Label,
-			Path:       "/" + path + "/create",
+			Path:       createRoute.PortableSpelling(),
+			Route:      createRoute,
 			API:        apiName,
 			FormFields: append([]string{}, e.FormFields...),
 		})
@@ -134,7 +146,8 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 			Mode:       capir.ModeEdit,
 			Entity:     e.Name,
 			Label:      e.Label,
-			Path:       "/" + path + "/:id/edit",
+			Path:       editRoute.PortableSpelling(),
+			Route:      editRoute,
 			API:        apiName,
 			FormFields: append([]string{}, e.FormFields...),
 		})
@@ -147,7 +160,8 @@ func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		Endpoints: []capir.EndpointCap{{
 			Resource:  e.Name,
 			Style:     "rest_resource",
-			Path:      path,
+			Path:      endpointRoute.PortableSpelling(),
+			Route:     endpointRoute,
 			Parameter: param,
 			Actions:   actions,
 		}},

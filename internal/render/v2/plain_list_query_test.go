@@ -106,7 +106,7 @@ func TestPlainListRendersWhitelistedQuerySurface(t *testing.T) {
 	// buildControllerView derives SearchColumns/QueryMaps itself (context.go),
 	// so the fixture must not hand-set them — the point is to prove the
 	// context these are derived from reaches the plain template.
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	ctx.Model = ModelView{Name: ctx.Entity.Name}
@@ -164,7 +164,7 @@ func TestPlainListKeepsUnscopedSubjectGuard(t *testing.T) {
 	// A permissions-carrying endpoint keeps scopeRead.
 	ctx := plainListContext(t)
 	ctx.Endpoint.Permissions = &tir.PermissionPolicy{}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	ctx.Model = ModelView{Name: ctx.Entity.Name}
@@ -176,7 +176,7 @@ func TestPlainListKeepsUnscopedSubjectGuard(t *testing.T) {
 	// that is HasPermissions, not the cap variant's HasAuthSubject.
 	ctx = plainListContext(t)
 	ctx.Endpoint.Partition = &tir.PartitionPolicy{PartitionFields: []string{"tenant"}}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	ctx.Model = ModelView{Name: ctx.Entity.Name}

@@ -8,6 +8,20 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
+// DefaultPageSize and DefaultMaxPageSize are the crud pattern's declared
+// pagination baseline (patterns/registry/crud.yaml
+// proposed_params.pagination.default, pinned to these constants by
+// internal/pattern's consistency test). They are the ONLY baseline for list
+// caps: targets no longer declare page sizes.
+const (
+	DefaultPageSize    int64 = 20
+	DefaultMaxPageSize int64 = 100
+
+	// PaginationModePage / PaginationModeCursor are the IR closed set.
+	PaginationModePage   = "page"
+	PaginationModeCursor = "cursor"
+)
+
 // DeriveRequests derives L3, the request surface, onto each entity's L2
 // projection: the filter / sort / search / pagination whitelists, from the
 // entity's declared query intents and its capability input contract.
@@ -16,9 +30,8 @@ import (
 // neither builds nor expands response shapes, and requires no backend TIR.
 //
 // The pagination baseline (page mode, default 20, max 100) is the crud
-// pattern's declared baseline (patterns/registry/search.yaml pagination
-// note); no pattern projects capir.DefaultPageSize yet, so an undeclared cap
-// falls back to that baseline and a declared one wins.
+// pattern's declared baseline; no pattern projects capir.DefaultPageSize yet,
+// so an undeclared cap falls back to that baseline and a declared one wins.
 func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnostic {
 	if cap == nil || cap.InputContract == nil || proj == nil {
 		return []diagnostic.Diagnostic{{Code: "WIRE-007", Severity: diagnostic.SeverityError, Message: "request projection requires a capability input contract and DP"}}
@@ -56,7 +69,7 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 			f := fields[name]
 			return f != nil && !crop[name] && !f.WriteOnly && !f.Sensitive && f.Computed == ""
 		}
-		rp := RequestPagination{Mode: "page", DefaultSize: 20, MaxSize: 100}
+		rp := RequestPagination{Mode: PaginationModePage, DefaultSize: DefaultPageSize, MaxSize: DefaultMaxPageSize}
 		if ec.DefaultPageSize > 0 {
 			rp.DefaultSize = ec.DefaultPageSize
 		}
@@ -65,7 +78,7 @@ func DeriveRequests(cap *capir.Document, proj *Projection) []diagnostic.Diagnost
 		}
 		queryKeys := []string{"filter", "page", "size", "search", "sort", "sort_dir"}
 		if ec.CursorSupport {
-			rp.Mode = "cursor"
+			rp.Mode = PaginationModeCursor
 			rp.StableSortKey = ec.StableSortColumn
 			queryKeys = []string{"cursor", "filter", "size", "search", "sort", "sort_dir"}
 		}

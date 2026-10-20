@@ -8,15 +8,14 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 )
 
-// window_paramlayout_test.go pins the layout/kind a window parameter is bound
-// in being taken from the ANCHOR COLUMN's BIR temporal type — not from a
-// literal "date" spelled at the lowering site.
+// window_paramlayout_test.go pins the manifest contract for a window edge
+// parameter: its Kind is taken from the ANCHOR COLUMN's BIR temporal type —
+// not from a literal "date" spelled at the lowering site.
 //
-// paramLayout's own doc (window.go:126-133) says it is handed a BIR temporal
-// type and only `datetime` widens the date layout. Until this batch the single
-// caller passed the literal "date", so the datetime arm was unreachable. These
-// tests make the two arms reachable and observable through the produced
-// manifest, which is the artifact the executor reads.
+// A `date` anchor keeps the date kind, a `datetime` anchor widens it, and a
+// system anchor (no declared date_field, so no BIR type) keeps the historical
+// date kind. The assertions read the produced manifest, which is the artifact
+// the executor reads.
 
 // layoutSnapshot carries one `date` anchor and one `datetime` anchor on the
 // same entity (so one spec exercises both), plus a reference pair for the

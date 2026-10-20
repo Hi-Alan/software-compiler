@@ -1,6 +1,8 @@
 package v2
 
 import (
+	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/tir"
@@ -57,7 +59,7 @@ func partitionedWidget(t *testing.T, computed []tir.ExpressionRule) *EntityConte
 // rule, lifecycle, derive, or computed field exists.
 func TestImportGuardCoversPartitionInjection(t *testing.T) {
 	ctx := partitionedWidget(t, nil)
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	if !ctx.Controller.HasValidationException {
@@ -80,7 +82,7 @@ func TestComputedGuardRidesOnHasRules(t *testing.T) {
 		Endpoint: &tir.Endpoint{Resource: "Widget", Parameter: "widget"},
 	}
 	ctx.Endpoint.Computed = []tir.ExpressionRule{{Field: "total"}}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	if !ctx.Controller.HasRules {
@@ -102,7 +104,7 @@ func TestImportGuardStaysFalseWhenNothingRenders(t *testing.T) {
 		Entity:   importGuardEntity(),
 		Endpoint: &tir.Endpoint{Resource: "Widget", Parameter: "widget"},
 	}
-	if err := buildControllerView(ctx); err != nil {
+	if err := buildControllerView(namingTarget(), ctx); err != nil {
 		t.Fatal(err)
 	}
 	if ctx.Controller.HasValidationException {
@@ -130,7 +132,7 @@ func TestImportGuardEnumeratesEveryRenderingBranch(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := &EntityContext{Entity: importGuardEntity(), Endpoint: tc.ep}
-			if err := buildControllerView(ctx); err != nil {
+			if err := buildControllerView(namingTarget(), ctx); err != nil {
 				t.Fatal(err)
 			}
 			if got := ctx.Controller.HasValidationException; got != tc.want {
@@ -151,3 +153,63 @@ func TestImportGuardEnumeratesEveryRenderingBranch(t *testing.T) {
 //
 // If a future template adds a branch, add it here — otherwise the artifact
 // compiles, passes `php -l`, and 500s at runtime on the first affected call.
+
+// TestInvariantKeyIsSharedAcrossBackends pins the 422 key set as a compiler
+// protocol: the same IR rendered through laravel and laravel-cap must answer
+// the same keys, and a constraint declared without a field must use the
+// invariantKey constant. This is why _invariant stays in Go instead of moving
+// into target vocabulary (A2): externalizing it would let one backend answer
+// a different key for the same declaration, which is a compatibility break.
+func TestInvariantKeyIsSharedAcrossBackends(t *testing.T) {
+	be := savedViewHostBackend(searchVerbs)
+	be.Endpoints[0].Constraints = []tir.ExpressionRule{
+		{Kind: "validation", Field: "amount", Expression: "amount > 0", Message: "must be positive"},
+		{Kind: "validation", Expression: "amount > 0", Message: "cross-field invariant"},
+	}
+	assertCall := regexp.MustCompile(`assertConstraint\('([^']*)'`)
+	keysByTarget := map[string]map[string]bool{}
+	for _, name := range []string{"laravel", "laravel-cap"} {
+		t.Run(name, func(t *testing.T) {
+			target, err := LoadTarget(filepath.Join(templatesRoot, name))
+			if err != nil {
+				t.Fatalf("load target: %v", err)
+			}
+			r, err := New(target)
+			if err != nil {
+				t.Fatalf("load renderer: %v", err)
+			}
+			ctxs, err := buildEntityContexts(r, be)
+			if err != nil {
+				t.Fatalf("build contexts: %v", err)
+			}
+			ov, ok := r.Registry.Get("controller")
+			if !ok {
+				t.Fatal("registry declares no controller overlay")
+			}
+			out, err := r.execTemplate(ov.Template, ctxs[0])
+			if err != nil {
+				t.Fatalf("render controller: %v", err)
+			}
+			keys := map[string]bool{}
+			for _, m := range assertCall.FindAllStringSubmatch(out, -1) {
+				keys[m[1]] = true
+			}
+			if !keys["amount"] {
+				t.Errorf("the field constraint's 422 key is missing; got %v", keys)
+			}
+			if !keys[invariantKey] {
+				t.Errorf("the field-less constraint must answer key %q; got %v", invariantKey, keys)
+			}
+			keysByTarget[name] = keys
+		})
+	}
+	laravel, cap := keysByTarget["laravel"], keysByTarget["laravel-cap"]
+	if len(laravel) != len(cap) {
+		t.Fatalf("422 key sets differ: laravel %v, laravel-cap %v", laravel, cap)
+	}
+	for key := range laravel {
+		if !cap[key] {
+			t.Fatalf("422 key %q is emitted by laravel but not laravel-cap", key)
+		}
+	}
+}

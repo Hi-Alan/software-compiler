@@ -224,8 +224,7 @@ time. Neither takes a type parameter (`currency` / `unit` / `scale` are
 Temporal storage and comparison MUST obey two constraints:
 
 1. **Storage-format closed set.** A temporal column accepts only the compiler
-   layouts — `date` = `2006-01-02`, `datetime` = `2006-01-02 15:04:05` (the
-   constants at `internal/analytics/window.go`'s `LayoutDate` / `LayoutDateTime`).
+   layouts — `date` = `2006-01-02`, `datetime` = `2006-01-02 15:04:05`.
    Every other spelling MUST be rejected, including ISO variants carrying `T`,
    `Z`, or a timezone offset. This is a **preventive** constraint: a value in a
    foreign spelling breaks the lexicographic-equals-chronological property the

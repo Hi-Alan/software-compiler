@@ -22,6 +22,8 @@ package v2
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
 
 // jsonStr renders s as a complete JSON string literal, quotes included. It is
@@ -37,6 +39,25 @@ func jsonStr(s string) string {
 		return `""`
 	}
 	return string(b)
+}
+
+// SpellJSPath spells a route's member position as a JS template
+// interpolation. It is this package's single place where route punctuation
+// becomes JavaScript: the route's structure (base, member position, slot,
+// suffix) comes from the carrier, and only the punctuation around the slot is
+// spelled here.
+//
+// A zero carrier or a collection route returns path unchanged: a legacy path
+// without a carrier is a collection route, and a collection route has no
+// member position to interpolate. A member route replaces the portable
+// member segment "/:"+Slot with "/${"+Slot+"}", so the usual slot "id"
+// reproduces the historical `:id` -> `${id}` spelling while a named slot
+// spells itself.
+func SpellJSPath(route routepath.RoutePath, path string) string {
+	if route.IsZero() || !route.Member {
+		return path
+	}
+	return strings.ReplaceAll(path, "/:"+route.Slot, "/${"+route.Slot+"}")
 }
 
 // jsStr escapes s for embedding inside a single-quoted JavaScript string

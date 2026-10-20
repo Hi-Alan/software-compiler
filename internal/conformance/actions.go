@@ -460,14 +460,6 @@ func mounted(kind string) bool {
 	return kind == "transition" || kind == "command" || kind == "export"
 }
 
-// tsPathOf spells a wire path the way the client spells it: the row parameter
-// becomes a template interpolation. The wire states the path once and both
-// halves read it; a client that re-derived it would be the drift this check
-// exists to catch.
-func tsPathOf(path string) string {
-	return strings.ReplaceAll(path, ":id", "${id}")
-}
-
 // runActionFrontendChecks executes the five frontend assertions.
 func runActionFrontendChecks(templatesDir, root string, recordPass func(string)) error {
 	base := filepath.Join(root, "input")
@@ -509,9 +501,9 @@ func checkActionPathsAreWirePaths(templatesDir, base string, art *actionFrontArt
 		if !mounted(a.Kind) {
 			continue
 		}
-		want := "http." + strings.ToLower(a.Method) + "('" + tsPathOf(a.Path) + "'"
-		if strings.Contains(a.Path, ":id") {
-			want = "http." + strings.ToLower(a.Method) + "(`" + tsPathOf(a.Path) + "`"
+		want := "http." + strings.ToLower(a.Method) + "('" + render2.SpellJSPath(a.Route, a.Path) + "'"
+		if a.Route.Member {
+			want = "http." + strings.ToLower(a.Method) + "(`" + render2.SpellJSPath(a.Route, a.Path) + "`"
 		}
 		if !strings.Contains(api, want) {
 			return fmt.Errorf("the api client never calls %s for action %s (kind %s)", want, a.Name, a.Kind)

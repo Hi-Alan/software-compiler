@@ -6,6 +6,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
 
 // AttachmentPattern projects file/attachment management capabilities onto a host entity.
@@ -17,13 +18,13 @@ func (AttachmentPattern) Name() string { return "attachment" }
 func (AttachmentPattern) Requires() []string { return []string{"crud"} }
 
 type attachmentConfig struct {
-	StorageBackend      string          `json:"storage_backend"`
-	MaxFileSizeBytes    *int64          `json:"max_file_size_bytes"`
-	FileTypes           []string        `json:"file_types"`
-	ThumbnailGeneration thumbnailConfig `json:"thumbnail_generation"`
-	VirusScan           virusScanConfig `json:"virus_scan"`
-	AccessInheritance    bool   `json:"access_inheritance"`
-	ParentEntityRelation string `json:"parent_entity_relation"`
+	StorageBackend       string          `json:"storage_backend"`
+	MaxFileSizeBytes     *int64          `json:"max_file_size_bytes"`
+	FileTypes            []string        `json:"file_types"`
+	ThumbnailGeneration  thumbnailConfig `json:"thumbnail_generation"`
+	VirusScan            virusScanConfig `json:"virus_scan"`
+	AccessInheritance    bool            `json:"access_inheritance"`
+	ParentEntityRelation string          `json:"parent_entity_relation"`
 }
 
 type thumbnailConfig struct {
@@ -96,26 +97,32 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	// no fixture had ever compiled (surfaced by the S3a-5 capabilities
 	// probe).
 	attachmentsPath := "/" + path + "/attachments"
+	uploadRoute := routepath.Collection(attachmentsPath)
+	downloadRoute := routepath.Member(attachmentsPath, routepath.RecordSlot, "")
+	previewRoute := routepath.Member(attachmentsPath, routepath.RecordSlot, "/preview")
 
 	endpoints := []capir.EndpointCap{
 		{
 			Resource:  e,
 			Style:     "rest_resource",
-			Path:      attachmentsPath,
+			Path:      uploadRoute.PortableSpelling(),
+			Route:     uploadRoute,
 			Parameter: "id",
 			Actions:   []string{"create"}, // upload
 		},
 		{
 			Resource:  e,
 			Style:     "rest_resource",
-			Path:      attachmentsPath + "/:id",
+			Path:      downloadRoute.PortableSpelling(),
+			Route:     downloadRoute,
 			Parameter: "id",
 			Actions:   []string{"get"}, // download
 		},
 		{
 			Resource:  e,
 			Style:     "rest_resource",
-			Path:      attachmentsPath + "/:id/preview",
+			Path:      previewRoute.PortableSpelling(),
+			Route:     previewRoute,
 			Parameter: "id",
 			Actions:   []string{"get"}, // preview
 		},

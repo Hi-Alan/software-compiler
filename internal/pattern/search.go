@@ -8,6 +8,7 @@ import (
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
 
 // SearchPattern expands search capability surface on a host entity. It requires
@@ -133,19 +134,24 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	}
 
 	// --- CRUD list endpoint (remapped to single list action) ---
+	listRoute := routepath.Collection(path)
+	pageRoute := routepath.Collection("/" + path)
 	listEndpoint := capir.EndpointCap{
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
-		Path:      path,
+		Path:      listRoute.PortableSpelling(),
+		Route:     listRoute,
 		Parameter: naming.ToSnake(ctx.Entity.Name),
 		Actions:   []string{"list"},
 	}
 
 	// --- Search endpoint (POST /{resource_path}/search) ---
+	searchRoute := routepath.Collection(path + "/search")
 	searchEndpoint := capir.EndpointCap{
 		Resource:  ctx.Entity.Name,
 		Style:     "rest_resource",
-		Path:      path + "/search",
+		Path:      searchRoute.PortableSpelling(),
+		Route:     searchRoute,
 		Parameter: naming.ToSnake(ctx.Entity.Name),
 	}
 	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "offset" {
@@ -177,7 +183,8 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			Kind:         "list",
 			Entity:       ctx.Entity.Name,
 			Label:        ctx.Entity.Label,
-			Path:         "/" + path,
+			Path:         pageRoute.PortableSpelling(),
+			Route:        pageRoute,
 			API:          path,
 			Search:       firstSearchableField(ctx.Entity),
 			SearchFields: searchFieldNames(fields),

@@ -37,13 +37,13 @@ const (
 // may carry (T12a). `read_shape` names an entity whose response key set is
 // the once file's ABI: the generated code reads columns the ReadShape names,
 // so a silent key-set change would strand the hand-written file against a
-// schema it was never written for. `service_signature` (S5-B) names a
-// Declared Service whose contract signature — the execute method's typed
-// parameter list plus the declared error codes — is the once file's ABI; a
-// signature change is exactly the "contract changed, hand-written
-// implementation left behind" break RFC-0019 §5 charges the ABI lock with
-// catching. A new kind lands here with the batch that implements its
-// extraction.
+// schema it was never written for. `service_signature` (S5-B) declares the
+// contract signature shape — service selector, method, return type — of a
+// Declared Service, so the once file's ABI lock covers the execute surface
+// the hand-written implementation was written against; a signature change is
+// exactly the "contract changed, hand-written implementation left behind"
+// break RFC-0019 §5 charges the ABI lock with catching. A new kind lands here
+// with the batch that implements its extraction.
 var AbiKinds = []string{"read_shape", "service_signature"}
 
 // ActionMountPoints is the closed set of action entry mount points a
@@ -63,10 +63,17 @@ var ActionMountPoints = []string{"collection", "row"}
 // AbiReadShape is the abi kind whose value names an entity.
 const AbiReadShape = "read_shape"
 
-// AbiServiceSignature is the abi kind whose value names a declared service,
-// or "*" for every service the registry's service-scope once overlay
-// renders (the registry is static; the service set is authored input).
+// AbiServiceSignature is the abi kind whose value declares the contract
+// signature shape of a declared service: an object {services, method,
+// returns}, where services names one service or "*" for every service the
+// registry's service-scope once overlay renders (the registry is static; the
+// service set is authored input).
 const AbiServiceSignature = "service_signature"
+
+// serviceSignatureKeys is the closed key set of the abi.service_signature
+// declaration. A key outside it is a load error, so a typo cannot silently
+// leave one of the extracted facts at its zero value.
+var serviceSignatureKeys = []string{"services", "method", "returns"}
 
 // Overlay is one entry of a v2 overlay registry.
 type Overlay struct {
@@ -250,16 +257,40 @@ func LoadRegistry(t *Target) (*OverlayRegistry, error) {
 				}
 			}
 			if kind == AbiServiceSignature {
-				name, ok := value.(string)
-				if !ok || name == "" {
-					return nil, fmt.Errorf("%s: overlay %q abi.%s must name a service (a non-empty string, or \"*\" for every declared service)",
-						path, o.Name, kind)
+				if err := validateServiceSignatureAbi(path, o.Name, value); err != nil {
+					return nil, err
 				}
 			}
 		}
 		r.byName[o.Name] = o
 	}
 	return &r, nil
+}
+
+// validateServiceSignatureAbi enforces the object form of the
+// abi.service_signature declaration. The legacy bare service name is
+// rejected: it left the method and return type to the extractor, which is
+// exactly the target-genericity leak the object closes.
+func validateServiceSignatureAbi(path, overlay string, value any) error {
+	decl, ok := value.(map[string]any)
+	if !ok {
+		return fmt.Errorf("%s: overlay %q abi.%s must be an object {services, method, returns}; a bare service name is not accepted",
+			path, overlay, AbiServiceSignature)
+	}
+	for key := range decl {
+		if !contains(serviceSignatureKeys, key) {
+			return fmt.Errorf("%s: overlay %q abi.%s has unknown key %q (allowed: services, method, returns)",
+				path, overlay, AbiServiceSignature, key)
+		}
+	}
+	for _, key := range serviceSignatureKeys {
+		s, ok := decl[key].(string)
+		if !ok || s == "" {
+			return fmt.Errorf("%s: overlay %q abi.%s.%s must be a non-empty string",
+				path, overlay, AbiServiceSignature, key)
+		}
+	}
+	return nil
 }
 
 // Mounts reports whether this target's templates provide the named action
@@ -335,14 +366,21 @@ func (r *OverlayRegistry) resolveFragment(kind, key, registryPath string) (strin
 	return rel, nil
 }
 
-// ActionMethod maps an IR action to the route method name. An action outside
-// the registered closed set fails the build.
+// ActionMethod maps an IR action to the route method name. The declared
+// action_methods table is authoritative; the actions fragment table is the
+// closed-set fallback (an action with a fragment but no method entry spells
+// its own name — `derive`, whose fragment is mounted by no route table). An
+// action in neither table fails the build.
+//
+// The order matters for frontend targets: vue/vue-cap declare action_methods
+// for the six search verbs (the client caller prefixes) and no fragments at
+// all, so requiring a fragment first would reject every search caller.
 func (r *OverlayRegistry) ActionMethod(action, registryPath string) (string, error) {
-	if _, ok := r.Actions[action]; !ok {
-		return "", fmt.Errorf("%s: actions.%s is not registered", registryPath, action)
-	}
 	if m, ok := r.ActionMethods[action]; ok && m != "" {
 		return m, nil
 	}
-	return action, nil
+	if _, ok := r.Actions[action]; ok {
+		return action, nil
+	}
+	return "", fmt.Errorf("%s: action %s is not registered (neither action_methods nor actions)", registryPath, action)
 }

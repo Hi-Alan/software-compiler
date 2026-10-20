@@ -113,21 +113,3 @@ func shiftBound(b Bound, period string, offset int) Bound {
 	}
 	return b
 }
-
-// Canonical layouts for a window parameter's Layout (the storage format the
-// executor uses when materialising a bound — not a language spelling). Same
-// vocabulary reporting carries, declared here because a consumer reads the
-// JSON string.
-const (
-	LayoutDate     = "2006-01-02"
-	LayoutDateTime = "2006-01-02 15:04:05"
-)
-
-// paramLayout returns the storage layout for a window parameter of the given
-// BIR temporal type. Only `datetime` widens the date layout.
-func paramLayout(kind string) string {
-	if kind == "datetime" {
-		return LayoutDateTime
-	}
-	return LayoutDate
-}

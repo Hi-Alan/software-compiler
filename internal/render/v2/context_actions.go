@@ -106,6 +106,20 @@ type ActionGateView struct {
 	terminal []string
 }
 
+// ActionGateRingView is one row of the generated six-ring gate table. The
+// rows are a projection of SixRingSpec (actiongate.go), so the controller's
+// GATE constant cannot drift from the evaluator's order, codes or statuses.
+type ActionGateRingView struct {
+	Ring string
+	Code string
+	HTTP int
+	// RingPad / CodePad are the inter-column spaces that keep the generated
+	// PHP table aligned. They are layout only: the literal values above stay
+	// unpadded, because the runtime matches $step['ring'] against them.
+	RingPad string
+	CodePad string
+}
+
 // ActionGateBinding is one call-site binding, with the row-addressed default
 // bound to the endpoint's real route parameter.
 type ActionGateBinding struct {
@@ -163,6 +177,37 @@ type ActionGateGuard struct {
 	StateField string
 	States     []string
 	Field      string
+}
+
+// buildActionGateRings projects the Canonical six-ring spec (actiongate.go)
+// into the rows the action controller templates render, padded so the
+// generated PHP table stays column-aligned. It is unconditional: the gate
+// table belongs to the endpoint contract, not to whether this application
+// declares any action.
+func buildActionGateRings() []ActionGateRingView {
+	rings := mapRings(SixRingSpec, func(row SixRingSpecRow) ActionGateRingView {
+		return ActionGateRingView{Ring: ringName[row.Ring], Code: row.Code, HTTP: row.HTTP}
+	})
+	ringWidth, codeWidth := 0, 0
+	for _, ring := range rings {
+		ringWidth = max(ringWidth, len(ring.Ring))
+		codeWidth = max(codeWidth, len(ring.Code))
+	}
+	for i := range rings {
+		rings[i].RingPad = strings.Repeat(" ", ringWidth-len(rings[i].Ring)+1)
+		rings[i].CodePad = strings.Repeat(" ", codeWidth-len(rings[i].Code)+1)
+	}
+	return rings
+}
+
+// mapRings is generic over the spec row type so the render view can only be
+// derived from SixRingSpec, never restated as a second table.
+func mapRings[T any](spec []T, project func(T) ActionGateRingView) []ActionGateRingView {
+	out := make([]ActionGateRingView, 0, len(spec))
+	for _, row := range spec {
+		out = append(out, project(row))
+	}
+	return out
 }
 
 // buildActionGates derives the gate registry from the wire's action face, the

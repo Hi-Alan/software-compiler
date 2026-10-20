@@ -37,12 +37,9 @@ class ActionController extends Controller
     // carries the whole authorization conjunct — rbac, ownership (both the
     // presence and the identity half) and field-security.
     private const GATE = [
-        ['ring' => 'authorization',    'code' => 'authorization_denied', 'http' => 403],
-        ['ring' => 'parameters_valid', 'code' => 'parameters_invalid',  'http' => 422],
-        ['ring' => 'case_allowed',     'code' => 'case_not_allowed',     'http' => 422],
-        ['ring' => 'preconditions',    'code' => 'precondition_failed',  'http' => 422],
-        ['ring' => 'action_guards',    'code' => 'guard_failed',         'http' => 422],
-        ['ring' => 'binding_complete', 'code' => 'binding_incomplete',   'http' => 422],
+{{- range .ActionGateRings }}
+        ['ring' => '{{ .Ring }}',{{ .RingPad }}'code' => '{{ .Code }}',{{ .CodePad }}'http' => {{ .HTTP }}],
+{{- end }}
     ];
 
     // Action registry: id => the facts the six rings read. Generated from
@@ -274,7 +271,7 @@ class ActionController extends Controller
     // record must belong to the current subject, unless the subject holds
     // an all_within_tenant grant for the action (the policy product's own
     // override of ownership). Either half denying is ring 1's
-    // authorization_denied / 403 — the ownership conjunct RFC-0020 §11's
+    // authorization denial / 403 — the ownership conjunct RFC-0020 §11's
     // ring-1 row names. The field-security axis is already cut into the
     // input contract (the DP L1 write projection is PS ∩ field
     // authorizations), so it is enforced by ring 2 rather than re-checked

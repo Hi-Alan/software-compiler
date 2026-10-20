@@ -152,19 +152,13 @@ var searchActionKinds = map[string]bool{
 	"update_saved_view": true, "delete_saved_view": true, "run_saved_view": true,
 }
 
-// searchActionPrefixes spells each search verb's caller prefix. The verb's
-// own name is the kind (there is no business-declared name to mount), so the
-// function is the prefix plus the host entity — the same shape the backend
-// target's action_methods derive (`searchInvoice`, `listSavedViewsInvoice`),
-// which keeps the client's caller and the handler it reaches named alike.
-var searchActionPrefixes = map[string]string{
-	"search_list":       "search",
-	"list_saved_views":  "listSavedViews",
-	"create_saved_view": "createSavedView",
-	"update_saved_view": "updateSavedView",
-	"delete_saved_view": "deleteSavedView",
-	"run_saved_view":    "runSavedView",
-}
+// The search verbs' caller prefixes are this frontend target's
+// overlays/registry.yaml action_methods (search, listSavedViews,
+// createSavedView, ...). They are resolved through the registry rather than
+// copied here: the vue and vue-cap targets own the client callers, and a
+// backend target's own action_methods names its controller methods instead
+// (templates/laravel/overlays/registry.yaml: savedViews / storeSavedView /
+// ...). The two tables are separate facts and are not promised to be alike.
 
 // clientVerbs is the client-caller spelling of the wire verbs the action
 // contracts use (RFC-0020 §4.3). A verb outside the set is a contract fact
@@ -189,14 +183,17 @@ func wireActionsByEntity(c *wire.Contract) map[string][]wire.ActionShape {
 }
 
 // frontAction builds one action's client face. It reads the wire and names
-// no target: the caller shape (whether an id argument precedes the payload)
+// no language: the caller shape (whether an id argument precedes the payload)
 // is derived from the path the contract composed.
 //
 // It resolves no target vocabulary either. A role-only entry's text used to
 // be resolved here, which charged every target for a spelling — including
 // the ones whose templates mount no entry at all — because this derivation
 // is shared. The key is recorded instead and resolved at the mount point.
-func frontAction(entity string, a wire.ActionShape, transportURL func(string) string) (FrontActionView, error) {
+// The one thing it does consult is the frontend target's action_methods, and
+// only for the search verbs: those callers have no business-declared name, so
+// their prefixes are the target's registry entries (see searchActionCaller).
+func frontAction(entity string, a wire.ActionShape, reg *OverlayRegistry, transportURL func(string) string) (FrontActionView, error) {
 	verb, ok := clientVerbs[strings.ToUpper(a.Method)]
 	if !ok {
 		return FrontActionView{}, fmt.Errorf("entity %s: action %s declares method %q which no client caller spells", entity, a.Name, a.Method)
@@ -211,8 +208,8 @@ func frontAction(entity string, a wire.ActionShape, transportURL func(string) st
 		Kind:           a.Kind,
 		Method:         verb,
 		Path:           path,
-		PathTS:         tsPath(path),
-		RowAddressed:   strings.Contains(a.Path, ":id"),
+		PathTS:         SpellJSPath(a.Route, path),
+		RowAddressed:   a.Route.Member,
 		SelectionParam: selectionParam(a),
 		RowPayload:     rowPayload(a),
 	}
@@ -236,15 +233,27 @@ func frontAction(entity string, a wire.ActionShape, transportURL func(string) st
 		// where the entry is mounted.
 		v.LabelKey = "export"
 	case "search_list":
-		v.Function = searchActionCaller(entity, a.Kind)
+		fn, err := searchActionCaller(reg, entity, a.Kind)
+		if err != nil {
+			return FrontActionView{}, err
+		}
+		v.Function = fn
 		// The search read IS a list read: the page's envelope (search,
 		// filter, paging) is built once and aimed at the pattern's own
 		// route. The call site therefore takes query params, not a body.
 		v.QueryParams = true
 	case "list_saved_views", "delete_saved_view":
-		v.Function = searchActionCaller(entity, a.Kind)
+		fn, err := searchActionCaller(reg, entity, a.Kind)
+		if err != nil {
+			return FrontActionView{}, err
+		}
+		v.Function = fn
 	case "create_saved_view", "update_saved_view", "run_saved_view":
-		v.Function = searchActionCaller(entity, a.Kind)
+		fn, err := searchActionCaller(reg, entity, a.Kind)
+		if err != nil {
+			return FrontActionView{}, err
+		}
+		v.Function = fn
 		// A view's definition is written on create and update, and a run
 		// posts the filters it runs with.
 		v.HasBody = true
@@ -480,14 +489,23 @@ func frontActionName(prefix, entity, name string) string {
 }
 
 // searchActionCaller spells a search verb's caller: the verb's prefix plus
-// the host entity. The verb names the contract, so there is no second name
-// to append — the same rule the export entry follows.
-func searchActionCaller(entity, kind string) string {
-	return frontActionName(searchActionPrefixes[kind], entity, "")
+// the host entity. The prefix is the frontend target's
+// overlays/registry.yaml action_methods entry for the verb — the vue/vue-cap
+// targets own the client's spelling, so a missing entry is a build failure
+// rather than a silent fallback to the verb's IR name.
+func searchActionCaller(reg *OverlayRegistry, entity, kind string) (string, error) {
+	if reg == nil {
+		return "", fmt.Errorf("entity %s: search verb %s has no overlay registry to resolve its caller prefix from", entity, kind)
+	}
+	prefix, err := reg.ActionMethod(kind, "overlays/registry.yaml")
+	if err != nil {
+		return "", fmt.Errorf("entity %s: search verb %s: %w", entity, kind, err)
+	}
+	return frontActionName(prefix, entity, ""), nil
 }
 
 // frontActions builds the entity's mounted action faces in wire order.
-func frontActions(entity string, shapes []wire.ActionShape, transportURL func(string) string) ([]FrontActionView, error) {
+func frontActions(entity string, shapes []wire.ActionShape, reg *OverlayRegistry, transportURL func(string) string) ([]FrontActionView, error) {
 	var out []FrontActionView
 	for _, a := range shapes {
 		if !frontActionKinds[a.Kind] && !searchActionKinds[a.Kind] {
@@ -496,7 +514,7 @@ func frontActions(entity string, shapes []wire.ActionShape, transportURL func(st
 			}
 			return nil, fmt.Errorf("entity %s: action %s declares kind %q, which is outside the action kind closed set the frontend mounts (a new kind must land a client-side handler with it, not pass through silently)", entity, a.Name, a.Kind)
 		}
-		v, err := frontAction(entity, a, transportURL)
+		v, err := frontAction(entity, a, reg, transportURL)
 		if err != nil {
 			return nil, err
 		}
@@ -525,12 +543,12 @@ func frontSearchActions(actions []FrontActionView) []FrontActionView {
 // an entity the action face knows nothing about would render a page whose
 // row entries came from nowhere, which is the silent-degradation shape the
 // wire discipline forbids.
-func frontEntityActions(entity string, actions map[string][]wire.ActionShape, transportURL func(string) string) ([]FrontActionView, error) {
+func frontEntityActions(entity string, actions map[string][]wire.ActionShape, reg *OverlayRegistry, transportURL func(string) string) ([]FrontActionView, error) {
 	shapes, ok := actions[entity]
 	if !ok {
 		return nil, fmt.Errorf("entity %s has no action contracts in the wire contract; the row entries are the action contract's, so the render has no source for them", entity)
 	}
-	return frontActions(entity, shapes, transportURL)
+	return frontActions(entity, shapes, reg, transportURL)
 }
 
 // frontRowCommands returns the entity's commands the page may mount once

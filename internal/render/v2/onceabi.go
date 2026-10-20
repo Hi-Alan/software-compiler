@@ -91,11 +91,17 @@ func ExtractOnceAbi(be *tir.Backend, reg *OverlayRegistry) ([]OnceAbiEntry, erro
 					Keys:    keys,
 				})
 			case AbiServiceSignature:
-				name, ok := raw.(string)
-				if !ok || name == "" {
-					return nil, fmt.Errorf("once overlay %q: abi.%s must name a service or \"*\"", overlay.Name, kind)
+				decl, ok := raw.(map[string]any)
+				if !ok {
+					return nil, fmt.Errorf("once overlay %q: abi.%s must be an object {services, method, returns}", overlay.Name, kind)
 				}
-				sig, err := serviceSignatureEntries(be, overlay.Name, name)
+				services, _ := decl["services"].(string)
+				method, _ := decl["method"].(string)
+				returns, _ := decl["returns"].(string)
+				if services == "" || method == "" || returns == "" {
+					return nil, fmt.Errorf("once overlay %q: abi.%s must carry non-empty services, method and returns", overlay.Name, kind)
+				}
+				sig, err := serviceSignatureEntries(be, overlay.Name, services, method, returns)
 				if err != nil {
 					return nil, err
 				}
@@ -134,16 +140,17 @@ func readShapeKeys(be *tir.Backend, overlay, entity string) ([]string, error) {
 }
 
 // serviceSignatureEntries extracts the contract signature of the named
-// service (or every declared service when name is "*"). A name the TIR does
-// not declare is an error, never an empty extraction — a silently empty
-// ABI would make every golden comparison pass.
-func serviceSignatureEntries(be *tir.Backend, overlay, name string) ([]OnceAbiEntry, error) {
+// service (or every declared service when services is "*"), spelling the
+// method and return type the declaration carries. A service name the TIR does
+// not declare is an error, never an empty extraction — a silently empty ABI
+// would make every golden comparison pass.
+func serviceSignatureEntries(be *tir.Backend, overlay, services, method, returns string) ([]OnceAbiEntry, error) {
 	byName := map[string]*tir.Service{}
 	for i := range be.Services {
 		byName[be.Services[i].Name] = &be.Services[i]
 	}
-	names := []string{name}
-	if name == "*" {
+	names := []string{services}
+	if services == "*" {
 		names = make([]string, 0, len(be.Services))
 		for i := range be.Services {
 			names = append(names, be.Services[i].Name)
@@ -156,7 +163,7 @@ func serviceSignatureEntries(be *tir.Backend, overlay, name string) ([]OnceAbiEn
 		if !ok {
 			return nil, fmt.Errorf("once overlay %q: abi.%s names service %s, which the backend TIR does not declare", overlay, AbiServiceSignature, n)
 		}
-		sig := &ServiceSignature{Method: "execute", Returns: "array"}
+		sig := &ServiceSignature{Method: method, Returns: returns}
 		for _, p := range svc.Inputs {
 			sig.Params = append(sig.Params, ServiceSignatureParam{
 				Name: p.Name, Type: p.Type, Required: p.Required,

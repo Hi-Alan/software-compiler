@@ -88,10 +88,17 @@ type Target struct {
 	// either would hand every backend the same language's names.
 	Action ActionDesc `yaml:"action,omitempty"`
 
-	// Pagination is the request-envelope vocabulary of the list action: the
-	// query keys the target reads and the caps it applies when the IR does
-	// not declare its own. Declared here because the wire key names are HTTP
-	// lexicon (tir.Endpoint.Pagination carries only the caps).
+	// Naming is the target's identifier-recipe vocabulary (A2): the suffixes
+	// and client-function recipes that both the generic renderer and this
+	// target's templates must agree on. The IR carries the resource/entity
+	// name; the spelling around it is the target's.
+	Naming NamingDesc `yaml:"naming"`
+
+	// Pagination is the request-envelope vocabulary: the query key names the
+	// target reads (list actions) and the option-loader page size (reference
+	// controls). The list caps are NOT here: their only source is DP L3
+	// (internal/projection/requests.go DeriveRequests), carried in the TIR by
+	// the lowering.
 	Pagination PaginationDesc `yaml:"pagination"`
 
 	// Transport is how this target mounts HTTP APIs on the wire. The IR and
@@ -277,6 +284,133 @@ type DialectSpelling struct {
 	MySQL  string `yaml:"mysql"`
 }
 
+// NamingDesc is the target's identifier-recipe vocabulary (A2). These five
+// recipes are the only identifier spellings both the generic renderer and a
+// target's own templates must know: a backend's controller and service
+// contract names, and a frontend's stats / breakdown / related fetch
+// functions. Every value is the spelling this target shipped before the
+// vocabulary existed, so externalizing it changes no product.
+//
+// A recipe may carry placeholders ({{ .Entity }}, {{ .Name }}); the suffix
+// entries are literal concatenation suffixes. A recipe the render path uses
+// but the target does not declare is a build failure — never an empty
+// suffix, which would silently name the resource itself as its controller.
+type NamingDesc struct {
+	// ControllerSuffix is appended to the endpoint's resource name to spell
+	// the controller class (RouteView, ControllerView, export and reporting
+	// routes).
+	ControllerSuffix string `yaml:"controller_suffix"`
+	// ServiceContractSuffix is appended to a service's PascalCase class name
+	// to spell the generated contract interface.
+	ServiceContractSuffix string `yaml:"service_contract_suffix"`
+	// StatsFetch spells the frontend API client function that reads an
+	// entity's stats summary. Placeholder: {Entity}.
+	StatsFetch string `yaml:"stats_fetch"`
+	// BreakdownFetch spells the client function per breakdown region.
+	// Placeholders: {Entity}, {Name} (the breakdown name, already PascalCase).
+	BreakdownFetch string `yaml:"breakdown_fetch"`
+	// RelatedFetch spells the client function per related-list relation.
+	// Placeholders: {Entity}, {Name} (the relation, already PascalCase).
+	RelatedFetch string `yaml:"related_fetch"`
+}
+
+// namingKeys is the closed set NamingDesc declares. NamingValue refuses a key
+// outside it, so a misspelled recipe cannot fall back to the action name the
+// way the old registry lookup did.
+var namingKeys = []string{
+	"controller_suffix",
+	"service_contract_suffix",
+	"stats_fetch",
+	"breakdown_fetch",
+	"related_fetch",
+}
+
+// NamingValue resolves one of NamingDesc's literal recipes. A key outside the
+// closed set, or a declared-but-empty value, is a build failure: silently
+// returning "" would make the controller of `Invoice` the class `Invoice`,
+// which no template or route table can tell from a deliberate spelling.
+func (t *Target) NamingValue(key string) (string, error) {
+	var v string
+	switch key {
+	case "controller_suffix":
+		v = t.Naming.ControllerSuffix
+	case "service_contract_suffix":
+		v = t.Naming.ServiceContractSuffix
+	case "stats_fetch":
+		v = t.Naming.StatsFetch
+	case "breakdown_fetch":
+		v = t.Naming.BreakdownFetch
+	case "related_fetch":
+		v = t.Naming.RelatedFetch
+	default:
+		return "", fmt.Errorf("target %s: naming.%s is outside the known set (%s)",
+			t.Name, key, strings.Join(namingKeys, ", "))
+	}
+	if v == "" {
+		return "", fmt.Errorf("target %s declares no naming.%s (a used naming fact missing from the manifest is a build failure, never an empty spelling)", t.Name, key)
+	}
+	return v, nil
+}
+
+// NamingRecipe renders one naming recipe against fields. The recipe is a
+// text/template with missingkey=error, so a placeholder the caller does not
+// supply (or a malformed recipe) fails the build instead of rendering an
+// empty or partial identifier.
+func (t *Target) NamingRecipe(key string, fields map[string]string) (string, error) {
+	raw, err := t.NamingValue(key)
+	if err != nil {
+		return "", err
+	}
+	tpl, err := template.New("naming:" + key).Option("missingkey=error").Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("target %s naming.%s recipe %q: %w", t.Name, key, raw, err)
+	}
+	var buf bytes.Buffer
+	if err := tpl.Execute(&buf, fields); err != nil {
+		return "", fmt.Errorf("target %s naming.%s recipe %q: %w", t.Name, key, raw, err)
+	}
+	if buf.Len() == 0 {
+		return "", fmt.Errorf("target %s naming.%s recipe %q rendered an empty identifier", t.Name, key, raw)
+	}
+	return buf.String(), nil
+}
+
+// ControllerName spells the controller class for a resource.
+func (t *Target) ControllerName(resource string) (string, error) {
+	suffix, err := t.NamingValue("controller_suffix")
+	if err != nil {
+		return "", err
+	}
+	return resource + suffix, nil
+}
+
+// ServiceContractClass spells the generated contract interface for a
+// declared service's PascalCase class.
+func (t *Target) ServiceContractClass(class string) (string, error) {
+	suffix, err := t.NamingValue("service_contract_suffix")
+	if err != nil {
+		return "", err
+	}
+	return class + suffix, nil
+}
+
+// StatsFetchName spells the client function that reads an entity's stats.
+func (t *Target) StatsFetchName(entity string) (string, error) {
+	return t.NamingRecipe("stats_fetch", map[string]string{"Entity": entity})
+}
+
+// BreakdownFetchName spells the client function for one breakdown region.
+// name is the breakdown name already capitalized by pascalIdentifier.
+func (t *Target) BreakdownFetchName(entity, name string) (string, error) {
+	return t.NamingRecipe("breakdown_fetch", map[string]string{"Entity": entity, "Name": name})
+}
+
+// RelatedFetchName spells the client function for one related-list relation.
+// name is the relation already capitalized by pascalIdentifier.
+func (t *Target) RelatedFetchName(entity, name string) (string, error) {
+	return t.NamingRecipe("related_fetch", map[string]string{"Entity": entity, "Name": name})
+}
+
 // TransportDesc is the HTTP transport vocabulary for this target.
 // ServiceDesc is target-specific declared-service rendering vocabulary.
 type ServiceDesc struct {
@@ -312,14 +446,19 @@ func (t *Target) TransportURL(path string) string {
 
 // PaginationDesc is the list-request envelope vocabulary.
 type PaginationDesc struct {
-	SizeKey     string `yaml:"size_key"`
-	DefaultSize int64  `yaml:"default_size"`
-	MaxSize     int64  `yaml:"max_size"`
+	SizeKey string `yaml:"size_key"`
 	// PageKey is the page-number query key the target's client sends when
 	// its list requests carry an explicit page number (the server side reads
 	// its framework's own page parameter). Declared only by targets whose
 	// list requests send one; empty = the target sends none.
 	PageKey string `yaml:"page_key,omitempty"`
+	// OptionsSize is the page size a frontend target's reference-option
+	// loader requests from a lookup catalog. It is a separate fact from the
+	// list page caps: those are DP L3 facts (projection/requests.go) carried
+	// in the TIR, never target vocabulary. Declared only by frontend targets
+	// that render reference controls; a reference field under a target
+	// without it fails the build rather than guessing a size.
+	OptionsSize int64 `yaml:"options_size,omitempty"`
 }
 
 // VerifyStep is one shell command of a T1 verification check. It runs in the

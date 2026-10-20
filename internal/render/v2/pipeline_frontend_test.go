@@ -9,6 +9,7 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/bir"
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/projection/wire"
+	"github.com/Alan/SoftwareCompiler/internal/routepath"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
 
@@ -32,10 +33,15 @@ language:
     boolean: boolean
     money: number
     decimal: number
+naming:
+  controller_suffix: Controller
+  service_contract_suffix: Contract
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 pagination:
   size_key: per_page
-  default_size: 20
-  max_size: 100
+  options_size: 100
 transport:
   api_prefix: /api
 paths:
@@ -78,6 +84,15 @@ field_mount:
   money: m.jet
 icons:
   entity: user
+# The client-caller prefixes for the six search verbs (the frontend target's
+# own action_methods, read by OverlayRegistry.ActionMethod).
+action_methods:
+  search_list: search
+  list_saved_views: listSavedViews
+  create_saved_view: createSavedView
+  update_saved_view: updateSavedView
+  delete_saved_view: deleteSavedView
+  run_saved_view: runSavedView
 # The text a role-only action entry carries (S5b-B B-5).
 labels:
   export: 导出
@@ -163,16 +178,20 @@ func fixtureWire() *wire.Contract {
 		App: "fixture",
 		Actions: []wire.ActionShape{
 			{Entity: "Customer", Name: "create", Kind: "create", Method: "POST", Path: "/customers"},
-			{Entity: "Customer", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/customers/:id"},
-			{Entity: "Customer", Name: "get", Kind: "get", Method: "GET", Path: "/customers/:id"},
+			{Entity: "Customer", Name: "delete", Kind: "delete", Method: "DELETE", Path: "/customers/:id",
+				Route: routepath.Member("/customers", routepath.RecordSlot, "")},
+			{Entity: "Customer", Name: "get", Kind: "get", Method: "GET", Path: "/customers/:id",
+				Route: routepath.Member("/customers", routepath.RecordSlot, "")},
 			{Entity: "Customer", Name: "list", Kind: "list", Method: "GET", Path: "/customers"},
-			{Entity: "Customer", Name: "update", Kind: "update", Method: "PUT", Path: "/customers/:id"},
+			{Entity: "Customer", Name: "update", Kind: "update", Method: "PUT", Path: "/customers/:id",
+				Route: routepath.Member("/customers", routepath.RecordSlot, "")},
 			{Entity: "Customer", Name: "export", Kind: "export", Method: "GET", Path: "/customers/export"},
 			{Entity: "Customer", Name: "import_members", Kind: "command", Method: "POST", Path: "/customers/commands/import_members",
 				Bindings: []capir.ActionBindingCap{{Param: "file", From: "body"}}},
 			{
 				Entity: "Customer", Name: fixtureTransitionName, Kind: "transition",
 				Method: "POST", Path: "/customers/:id/transitions/" + fixtureTransitionName,
+				Route:    routepath.Member("/customers", routepath.RecordSlot, "/transitions/"+fixtureTransitionName),
 				Bindings: []capir.ActionBindingCap{{Param: "id", From: "path"}},
 				Cases:    []wire.ActionCase{{From: "lead", To: "won"}},
 			},

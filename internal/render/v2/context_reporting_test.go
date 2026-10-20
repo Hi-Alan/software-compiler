@@ -36,7 +36,9 @@ func reportingBackendFixture() *tir.Backend {
 		Parameter: "ticket",
 		Actions:   []string{"list", "create", "get"},
 		Pagination: &tir.Pagination{
-			Mode: "page",
+			Mode:        "page",
+			DefaultSize: 20,
+			MaxSize:     100,
 		},
 	}}
 	be.Reporting = []tir.EntityReporting{{
