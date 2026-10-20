@@ -36,7 +36,6 @@ import (
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	wirepkg "github.com/Alan/SoftwareCompiler/internal/projection/wire"
 	render2 "github.com/Alan/SoftwareCompiler/internal/render/v2"
-	"gopkg.in/yaml.v3"
 )
 
 // actionsBackendTarget is the v2 backend the extension compiles onto. It is
@@ -108,13 +107,9 @@ type actionPositiveCase struct {
 }
 
 func loadActionPositiveCases(manifestPath string) ([]actionPositiveCase, error) {
-	body, err := os.ReadFile(manifestPath)
+	manifest, err := loadExtensionManifest(manifestPath)
 	if err != nil {
 		return nil, err
-	}
-	var manifest extensionManifest
-	if err := yaml.Unmarshal(body, &manifest); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", filepath.Base(manifestPath), err)
 	}
 	baseRoot := filepath.Dir(manifestPath)
 	cases := make([]actionPositiveCase, 0, len(manifest.Tests))

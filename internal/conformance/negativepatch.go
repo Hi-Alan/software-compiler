@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -131,6 +132,60 @@ type extensionManifest struct {
 	Tests     []manifestTest `yaml:"tests"`
 }
 
+// manifestTestTypes is the closed set RFC-0032 M1 allows for tests[].type.
+// Entries outside it are a manifest error: a loader that only `continue`s past
+// them silently drops a case whose author believed it was executing.
+var manifestTestTypes = []string{
+	testTypeGeneratedTarget,
+	testTypeNegative,
+	testTypeNegativePatch,
+	testTypePositivePatch,
+}
+
+// manifestPatchOps is the closed set RFC-0032 M3 allows for patches[].op.
+var manifestPatchOps = []string{patchOpAdd, patchOpReplace, patchOpRemove}
+
+// manifestPipelines is the closed set the compiler accepts (RFC-0032 M8/M9):
+// empty selects the default, which has been v2 since the v1 pipeline was
+// removed.
+var manifestPipelines = []string{"", compile.PipelineV2}
+
+// loadExtensionManifest reads and validates an extension manifest. Validation
+// runs after decoding and before any type routing, so an unknown type or op is
+// rejected whichever runner happened to read the file — and even when the case
+// would not have been executed by that runner.
+func loadExtensionManifest(manifestPath string) (*extensionManifest, error) {
+	body, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return nil, err
+	}
+	var manifest extensionManifest
+	if err := yaml.Unmarshal(body, &manifest); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", filepath.Base(manifestPath), err)
+	}
+	for i, entry := range manifest.Tests {
+		if entry.Type == "" {
+			return nil, fmt.Errorf("tests[%d] %q has no type (want one of %s)",
+				i, entry.ID, strings.Join(manifestTestTypes, ", "))
+		}
+		if !slices.Contains(manifestTestTypes, entry.Type) {
+			return nil, fmt.Errorf("tests[%d] %q has unknown type %q (want one of %s)",
+				i, entry.ID, entry.Type, strings.Join(manifestTestTypes, ", "))
+		}
+		if !slices.Contains(manifestPipelines, entry.Pipeline) {
+			return nil, fmt.Errorf("tests[%d] %q has unknown pipeline %q (want one of %v)",
+				i, entry.ID, entry.Pipeline, manifestPipelines)
+		}
+		for j, patch := range entry.Patches {
+			if !slices.Contains(manifestPatchOps, patch.Op) {
+				return nil, fmt.Errorf("tests[%d] %q patches[%d] has unknown op %q (want one of %s)",
+					i, entry.ID, j, patch.Op, strings.Join(manifestPatchOps, ", "))
+			}
+		}
+	}
+	return &manifest, nil
+}
+
 // Patch is one in-memory mutation of a base sample file, located by JSON
 // Pointer (RFC 6901). It replaces the sed expressions used by sc-mini's
 // run.sh: the target is addressed structurally, so a patch survives edits to
@@ -211,13 +266,9 @@ func RunPositivePatchCases(manifestPath, templatesDir, checkPrefix string, recor
 }
 
 func loadPositivePatchCases(manifestPath string) ([]positivePatchCase, error) {
-	body, err := os.ReadFile(manifestPath)
+	manifest, err := loadExtensionManifest(manifestPath)
 	if err != nil {
 		return nil, err
-	}
-	var manifest extensionManifest
-	if err := yaml.Unmarshal(body, &manifest); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", filepath.Base(manifestPath), err)
 	}
 	baseRoot := filepath.Dir(manifestPath)
 	cases := make([]positivePatchCase, 0, len(manifest.Tests))
@@ -538,13 +589,9 @@ func RunNegativePatchCases(manifestPath, templatesDir, checkPrefix string, recor
 }
 
 func loadNegativePatchCases(manifestPath string) ([]negativePatchCase, error) {
-	body, err := os.ReadFile(manifestPath)
+	manifest, err := loadExtensionManifest(manifestPath)
 	if err != nil {
 		return nil, err
-	}
-	var manifest extensionManifest
-	if err := yaml.Unmarshal(body, &manifest); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", filepath.Base(manifestPath), err)
 	}
 	baseRoot := filepath.Dir(manifestPath)
 	cases := make([]negativePatchCase, 0, len(manifest.Tests))
