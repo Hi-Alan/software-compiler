@@ -6,6 +6,7 @@
 > **回写（2026-10-19）**：`CONF-KERN-TYPES-6` 由 impl-38 闭合；`CONF-REL-04` 由 impl-37 闭合（本表此前未回写）。证据见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) 与 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。
 > **回写（2026-10-20）**：`CONF-REL-03` 由 impl-44 闭合（三份后端 registry + 18 个片段 + search 路由渲染）。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。
 > **回写（2026-10-20）**：`STALE-CAP-ACT-SVC-2` 由 impl-47 闭合（`spec/05` §2.1/§2.3/§3.3 三处 `Unspecified` 改为带落点的非符合性声明；§5 码表未动）。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md)。
+> **回写（2026-10-20）**：`GAP-PRESENT-1…4` 由 impl-48 闭合（RFC-0025 §7.2–§7.4 吸收为 `spec/11-presentation-authoring.md`，RFC 对应节改 informative 指针）。见 [`cap-audit-impl-48-closeout.md`](cap-audit-impl-48-closeout.md)。
 
 ## 0. 口径
 
@@ -56,31 +57,31 @@
 | GAP-REL-04 | **已闭合** | batch4 §4.1：`docs/patterns/{attachment,crud-behaviors,reporting,search,validation,webhook}.md` 六页 + `spec/03-patterns.md:263-268` 六行 |
 | GAP-RPT-01 | **已闭合** | batch4 §4.2：`spec/03-patterns.md` §4.2 规范展开 + `spec/level-2-profile.md:93-131` `L2-RPT-001..005` + `reporting` 进 Level 2 optional surface |
 | GAP-ANL-01 | **部分闭合** | `RFC-0026-analytics-track.md` §5–§8 已有 `analysis.yaml` 契约、产物集、session 协议、PHP 运行时孔 normative 正文；但状态仍 `draft`，未落 `spec/` |
-| GAP-PRESENT-1 | **部分闭合** | `RFC-0025-presentation-spec-x6.md` §7.2 有交互三分法 + advisory 四限制 normative 正文；`draft`，未落 `spec/` |
-| GAP-PRESENT-2 | **部分闭合** | 同上 §7.3 布局区域几何；`draft` |
-| GAP-PRESENT-3 | **部分闭合** | 同上 §7.4 额外页（`path`+`api`）；`draft` |
-| GAP-PRESENT-4 | **部分闭合** | 同上 §7.4 overlay-vs-page 选择律；impl-3 已把重复 path-less 视图改为 `PRES-001`（代码半边），规范仍在 draft |
+| GAP-PRESENT-1 | **已闭合**（impl-48） | `spec/11-presentation-authoring.md` §2（Status: **Normative**）：12 Kind 闭集与三类归属、`PRES-023` 优先于 advisory、规则绑定类八条、纯呈现类六条、advisory 四限制（`PRES-070`–`073`）、槽位宇宙。RFC-0025 §7.2 已改 informative 指针 |
+| GAP-PRESENT-2 | **已闭合**（impl-48） | `spec/11` §3：`layout` list-only、两形互斥、五 mode 槽位集、`$main` 恰一处、嵌套 ≤3、arrange 三值、legacy position、block kind、ID 派生。RFC-0025 §7.3 已改指针 |
+| GAP-PRESENT-3 | **已闭合**（impl-48） | `spec/11` §4.1：`path`+`api` 成对、form-only、路径唯一与 `mode` 一致、派生自 Pattern form 页、只覆盖四事实、独立 component + `AdditionalPage`。RFC-0025 §7.4.1 已改指针 |
+| GAP-PRESENT-4 | **已闭合**（impl-48） | `spec/11` §4.2：三段解析顺序、path-less 仅 overlay、带 `path` 只治理自身页、同 `(entity, kind)` 多条 path-less MUST 报 `PRES-001` 并点名 id。代码半边（impl-3）与规范半边现已同源 |
 | GAP-CAP-I18N-STATIC-1 | **已闭合** | `docs/rfcs/RFC-0007-i18n-localization.md:274-285` §11.1.1「坐标代数」：ViewID 四步、MenuKey、`I18N-005/006` 只比首点段、chrome 前缀 `{ui., err., locale.}`（batch1，accepted RFC 就地扩写） |
 | STALE-CAP-ACT-SVC-1 | **已闭合**（D-47 Q1） | `RFC-0020` §14.1 勘误、§4.1 authorization 行、`actions.x6` 场景改名。见 `D47-q1-closeout.md` §1 WP3 |
 | STALE-CAP-ACT-SVC-2 | **已闭合**（D-47 Q1 + impl-40 + impl-47） | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 把 §7 五行 inventory 由 `Unspecified` 改为语义指针；impl-47 清剩余三处：§2.1 事件面四项改为「本 Level Profile 不要求符合性 + 落点」（appendix-b G2/G4、`spec/07` §9.2、RFC-0020 裁决 8 的 `mode: sync` 边界）、§2.3 Catalog 传输/存储改为「语义见 BM-SPEC §3.3、传输属 target/service 扩展而非 core MUST、Catalog/SDK 延至 RFC-0020 裁决 8 Phase 9」、§3.3 统计改为「BOSE §5 公式 + §6 20% 线、MAY 出 informative 计数、MUST NOT 作 L2 门禁」；§5 表与 `codes.go` 未动。见 [`cap-audit-impl-47-closeout.md`](cap-audit-impl-47-closeout.md) |
 | STALE-CAP-TARGET-VOCAB-1 | **已闭合**（impl-40 + impl-43） | `docs/mvp/extending-targets.md` 主体与检查清单已去 `globals`（impl-40，`:95` 现为 `spec/10` 闭集键）；`schemas/target.manifest.schema.yaml` 顶层 16 键闭集、`additionalProperties: false`、嵌套闭集，v1 `globals`/`steps` 不声明且由 `KnownFields(true)` 拒绝；`internal/render/v2/target_schema_test.go` 断言 schema ↔ `Target` struct ↔ 五份模板三者一致，并负例验证两键被拒。见 [`cap-audit-impl-43-closeout.md`](cap-audit-impl-43-closeout.md) |
 
-**表 B 小计**：已闭合 13（GAP 10 + STALE 3）· 部分闭合 5（GAP 5）· 仍 open 0。
+**表 B 小计**：已闭合 17（GAP 14 + STALE 3）· 部分闭合 1（`GAP-ANL-01`）· 仍 open 0。
 
 ---
 
 ## 3. 汇总
 
-> 最后回写：impl-47（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+> 最后回写：impl-48（2026-10-20）。§2 各行已是当前状态；下表按其重算。
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 26 | 5 | 0 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **24** | **5** | **0** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 30 | 1 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **28** | **1** | **0** | **29** |
 
 - **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
-- **未完全闭合 = 5**（5 部分 + 0 open），全部缺文本/治理（`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除；`GAP-KERN-TYPES-1` 的三项文本/schema 残余已由 impl-46 清零（渲染侧物理唯一约束另派）；`STALE-CAP-ACT-SVC-2` 的事件/Catalog/统计三处 `Unspecified` 已由 impl-47 改为带落点的非符合性声明。
-- **不要误读为「文档阶段未完成」**：24 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43/47；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
+- **未完全闭合 = 1**（1 部分 + 0 open）：只剩 `GAP-ANL-01`（RFC-0026 升 `spec/12`，波次 7 的 impl-49）。四条 PRESENT 已由 impl-48 吸收进 `spec/11`，代码半边（impl-3 的重复 path-less 拒绝）与规范半边同源。
+- **不要误读为「文档阶段未完成」**：28 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43/47/48；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
 
 ---
 
@@ -217,3 +218,26 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   只产写路径查重；migration/model 侧尚不消费 `TIR.Field.Unique`，故 §3.1「MUST 产
   物理唯一约束」的 DB 半边仍未接线。另 `unique` 无版本门控（0.2 文档可用，见
   `examples/led-erp-full`），是独立决策，本批未擅加。
+
+## 13. 附录 · impl-48 回写（2026-10-20）
+
+- **GAP-PRESENT-1…4 已闭合（impl-48）**：新建
+  [`spec/11-presentation-authoring.md`](../../../../spec/11-presentation-authoring.md)
+  （Status: **Normative**），吸收 RFC-0025 §7.2（12 Kind 三分法、`PRES-023` 优先于
+  advisory、规则绑定类八条、纯呈现类六条、advisory 四限制、槽位宇宙）、§7.3（布局五
+  mode、两形互斥、`$main` 恰一处、嵌套 ≤3、arrange、legacy position、block kind、
+  ID 派生）、§7.4（额外页 `path`+`api`、overlay-vs-page 选择律、component 折叠）。
+  §4.3 一并吸收，故 **GAP-PRESENT-7 随本条闭合**（其不在 blocking 集内）。
+- **RFC 改指针**：`RFC-0025` 的 Normative landing 指向 `spec/11`；§7.2–§7.4 正文替换为
+  informative 指针；§7.6 保留为 informative 汇总并注明 Condition 归属 `spec/11 §5`；
+  §8/§9/§13 同步现状。**未吸收**：§7.0、§7.1、§7.5 仍为 RFC 条款。
+- **命名空间归属**：`spec/06` §5.3.1 的 `PRES` 行改指 `spec/11 §5`，分析族
+  `PRES-033…069` 仍归 RFC-0026（impl-49 待吸收）；码表计数 45/1 未动。
+- **README**：`spec/README` §2.1 补 `spec/11` 行；`docs/rfcs/README.md` 的 0025 状态
+  与台账同步。
+- **与审计快照的差异**：快照称「重复 path-less 规范仍在 draft」，实际代码半边已由
+  impl-3 落地（`internal/presentation/spec.go` `pathlessOwner`）。`spec/11` §4.2 按
+  「已实现」书写，RFC §13 的「当前无实现」记载已同步删除。
+- **未改**：Go、golden、schema、registry、templates；未 commit。
+- **残余（另派）**：`conformance/extensions/presentation.x6` 仍 `tests: []`（v1→v2
+  迁移缺口，RFC-0025 §11 有 T1–T42 清单）；RFC-0025 §10.2 四项 STALE 未动。

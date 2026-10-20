@@ -282,7 +282,7 @@ constraint_kind ::= required | unique | validation | invariant | ...
 
 ### 3.3 Presentation hints（Deprecated-toward-PS）
 
-`list_columns` / `form_fields` 是 MVP 寄居 BIR 的 **presentation hint**（convention），**不是** UI Target。呈现决策的正式归属是独立的 [Presentation Spec](../theory/PRESENTATION.md)。新模型 SHOULD 将字段子集与列组织写在 PS 中，而非继续扩张 BIR 呈现字段。
+`list_columns` / `form_fields` 是 MVP 寄居 BIR 的 **presentation hint**（convention），**不是** UI Target。呈现决策的正式归属是独立的 Presentation Spec；作者面契约见 [spec/11](11-presentation-authoring.md)，设计正文见 [theory/PRESENTATION.md](../theory/PRESENTATION.md)。新模型 SHOULD 将字段子集与列组织写在 PS 中，而非继续扩张 BIR 呈现字段。
 
 | 规则 | 级别 |
 |------|------|

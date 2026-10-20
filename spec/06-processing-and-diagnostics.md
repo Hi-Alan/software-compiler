@@ -44,7 +44,7 @@ flowchart TD
 | **Presentation Lower** | Presentation Spec + BIR 符号表 → overlay Frontend Target IR | [PRESENTATION.md](../theory/PRESENTATION.md) §3 |
 | **Render** | Target IR → Code | BCT §2.4 |
 
-Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。Presentation Lower 的输入另须为通过校验的 Presentation Spec（若存在）；PS **不在** BM Spec 规范性范围内。参考实现接线状态见 [appendix-b X6](appendix-b-open-decisions.md#7-x6--presentation-spec-接线与-conformance)。
+Lower / Render 的输入 MUST 是通过 Validate 的 BIR（或有明确 documented 的 warning 容忍策略）。Presentation Lower 的输入另须为通过校验的 Presentation Spec（若存在）；PS 作者面契约见 [spec/11](11-presentation-authoring.md)（X6 扩展），**不在** Level 1/2 Profile 的符合性范围内。参考实现接线状态见 [appendix-b X6](appendix-b-open-decisions.md#7-x6--presentation-spec-接线与-conformance)。
 
 ---
 
@@ -113,7 +113,7 @@ ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工�
 | `CAP` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 21 | 3 |
 | `ACT` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 2 | — |
 | `PROC` | — | 本章 §5.3.5 | 4 | 1 |
-| `PRES` | — | RFC-0025 §7.6（accepted；阶段 B 回写前不构成现行作者契约），`PRES-PROJ` 除外 | 45 | 1 |
+| `PRES` | — | [11-presentation-authoring.md §5](11-presentation-authoring.md)（X6 作者契约）；`PRES-030/032/058` 仍以 RFC-0025 §7.5 为准（未吸收），分析族 `PRES-033…069` 属 RFC-0026；`PRES-PROJ` 除外 | 45 | 1 |
 | `PRES-PROJ` | （`PRES` 的子段） | [09-data-projection.md §5](09-data-projection.md#5-diagnostics) | 5 | 3 |
 | `WIRE` | — | [09-data-projection.md §5](09-data-projection.md#5-diagnostics)（`WIRE-007`）；`WIRE-001` 的 Condition 以机器码表为准，规范义务见 `spec/09` §4.8 | 2 | 1 |
 | `I18N` | — | RFC-0007 §11.9 | 11 | 2 |

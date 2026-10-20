@@ -1,0 +1,15 @@
+impl-48 完成。
+
+**交付**
+- 新建 `spec/11-presentation-authoring.md`（Status: Normative，214 行）：§2 交互（12 Kind 三分、advisory 四限制、槽位宇宙）、§3 布局几何（13 条）、§4 页面路由（额外页 10 条、overlay 选择律、component 折叠）、§5 诊断 Condition 归属、§6 符合性（extension-only）。
+- `RFC-0025` §7.2–§7.4 改为 informative 指针；§7.6 降为一览并注明 Condition 归 `spec/11 §5`；§8/§9/§13 与头部 landing 同步。
+- `spec/06` §5.3.1 `PRES` 行 → `spec/11 §5`，并保留 `PRES-030/032/058`（§7.5 未吸收）与分析族的例外。
+- `spec/README` §2.1 补行；`spec/01`、`spec/02`、`spec/06` 三处「PS 不在规范范围」旧句改为边界指针。
+- closeout `reports/cap-audit-impl-48-closeout.md`；对账表 B 四行 → 已闭合（小计 17/1/0，汇总 28/1/0）；PROGRESS → impl-49。
+
+**需你知道的三处判断**
+1. RFC §7.4.3 在 §7.4 内，一并吸收，`GAP-PRESENT-7` 顺带闭合。
+2. RFC/审计快照称「重复 path-less 未实现」已过期（`internal/presentation/spec.go:92/136` 已抛 `PRES-001`），`spec/11` 按已实现书写，RFC 过期句删除。
+3. §2.5 原 RFC 未给诊断码，`spec/11` 补为 `PRES-002`（与 `interact.go` 一致）；这是补足，不放宽也不收紧既有 MUST。
+
+**未动**：Go / golden / schema / registry / templates；未 commit；未写 memory。`spec/11` 引用的 18 个 `PRES-*` 码全部在 `codes.go` 中已注册。

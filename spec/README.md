@@ -61,6 +61,7 @@ RFC `accepted` 仅表示设计决策被接受；未被当前 Profile 纳入时�
 | [07-conformance.md](07-conformance.md) | 一致性级别声明方式 |
 | [09-data-projection.md](09-data-projection.md) | Data Projection L1–L4、授权分拣与诊断（RFC-0027） |
 | [10-target-vocabulary.md](10-target-vocabulary.md) | Target manifest 闭集与缺声明语义（RFC-0024） |
+| [11-presentation-authoring.md](11-presentation-authoring.md) | Presentation Spec 作者契约：交互三分、布局几何、页面路由（X6；**不在** Level 1/2 范围内） |
 | [08-versioning-and-evolution.md](08-versioning-and-evolution.md) | 版本、兼容、RFC、弃用 |
 | [level-1-profile.md](level-1-profile.md) | Level 1 可执行范围、语义与 conformance gates |
 | [level-2-profile.md](level-2-profile.md) | Level 2 累计 Profile、BIR 0.2 与生成目标验收 |

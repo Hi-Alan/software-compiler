@@ -31,7 +31,7 @@ BM Spec **MUST NOT** 规范以下内容：
 |--------|------|
 | 具体 Renderer 或 Target 框架行为 | Target 文档 / Renderer 实现 |
 | UI 组件库、样式、皮肤、布局引擎（像素/画布） | Renderer / 主题 |
-| 信息架构与可移植呈现语义（视图、列序、组合列、强调档位） | **[Presentation Spec](../theory/PRESENTATION.md)**（BCT 管线并列输入；**不在** BM Spec 规范性范围内） |
+| 信息架构与可移植呈现语义（视图、列序、组合列、强调档位） | **[spec/11](11-presentation-authoring.md)**（作者面契约）与 [theory/PRESENTATION.md](../theory/PRESENTATION.md)（设计正文）；BCT 管线并列输入，X6 扩展，**不在** Level 1/2 Profile |
 | 数据库物理设计（索引策略、分片） | Target / 运维 |
 | AI Pass 的模型选择与 prompt 工程 | [theory/AAC.md](../theory/AAC.md) |
 | Pattern 库的具体行业扩展内容 | POEA 行业库 / 企业私有库 |
