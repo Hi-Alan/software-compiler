@@ -13,7 +13,8 @@
 | P2 Expand warning 通道 | ✅ Cursor 波次 2 | `cap-audit-impl-6-closeout.md` |
 | P2 batch3b 剩余 PAT-WARN | ✅ Cursor 波次 3 | `cap-audit-impl-7-closeout.md` |
 | P0 auth_trim lower 对齐 | ✅ Cursor impl-8 | `cap-audit-impl-8-closeout.md` |
-| P2 PAT 双向诊断闸门 | ⏳ WB impl-9 | `capability-audit-wb-prompt-impl-9.txt` |
+| P2 PAT 双向诊断闸门 | ✅ Cursor impl-9 | `cap-audit-impl-9-closeout.md` |
+| owner INDEX 机制 GAP 决策包 | ⏳ WB impl-10 | `capability-audit-wb-prompt-impl-10.txt` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **WorkBuddy**：Cursor 环境无法跑含密钥的 CLI；请本机：

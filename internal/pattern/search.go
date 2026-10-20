@@ -91,7 +91,7 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	// --- Validate CRUD presence on this host ---
 	if !hasCrudPattern(ctx.Patterns) {
 		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: search pattern requires crud; register crud on the host first (PAT-SRCH-002)",
+			"entity %s: search pattern requires crud; register crud on the host first",
 			entityName)
 	}
 
