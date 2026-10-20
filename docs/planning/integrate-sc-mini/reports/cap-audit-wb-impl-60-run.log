@@ -1,0 +1,42 @@
+impl-60 完成（未 commit、未写 memory）。
+
+## 改动
+
+| 文件 | 内容 |
+|---|---|
+| `templates/gin/skeleton/scc/db.go:48-53` | 新账本 `schema_migrations(name PK, applied_at DEFAULT datetime('now'))`，`IF NOT EXISTS` |
+| `db.go:82-112` | 建表 / 脚本 / 记账同一事务；`defer tx.Rollback()`；已应用的**文件名** `continue` |
+| `db.go:115-135` | `appliedMigrations` 读账本成集合 |
+| `templates/gin/skeleton/scc/db_test.go` | 新增三例（两次应用 no-op、增量只跑新脚本、坏脚本零残留） |
+
+## 关键判断
+
+- **键用文件名，不用校验和**：laravel 的已应用 migration 本就不可变，gin 不另立真值；生成器 migration 时间戳是确定性的（`internal/render/v2/context.go:22`），同名即同内容。校验和会把「重新生成」变成硬失败 —— 属策略裁决，记残余 R1。
+- **建表也在事务内**：坏脚本回滚后连账本表都不存在，不留「空账本 + 半套 schema」。
+- **不改 `target.yaml`**：`rm -f app.db` 仍是 reset 的正解，账本只让「不 rm 也不炸」成立。
+
+## 验证
+
+- skeleton：5 例全绿；`git stash` 回旧实现 → 前两例 RED（`table invoices already exists`），pop 后 GREEN。
+- 产物 `/tmp/out60-gin`：`go build` / `go vet` / `go test ./...` 绿。
+- 同一 `app.db`：`-check` 连跑两次均 exit 0；`reset` 序列（`rm` → `-check` → `start`）后 `/healthz` 200、列表 200；停进程再 `start` 仍 200、日志为空；账本两行与两个 migration 文件名一致。
+- 仓库 `go build ./...` 绿；`gofmt -l` 无输出。
+
+## 残余（closeout §5）
+
+R1 账本按文件名（同名内容变了不重放，与 laravel 同契约）· R2 旧产物建的库无账本会重放并显式报错 · R3 reset 不清 `-wal`/`-shm` · R4 三个单测仍无自动执行路径 → **impl-61** · R5 无 conformance T2 场景。
+
+已落：`reports/cap-audit-impl-60-closeout.md`、`reports/cap-audit-wb-impl-60-run.log`、wave10 impl-60 ✅、PROGRESS → impl-61。
+ration 文件名一致
+- 仓库 `go build ./...` 绿
+
+## 残余（closeout §5）
+
+- R1 账本按文件名：同名内容变了不重放（与 laravel 同契约，今天由 reset 删库兜住）
+- R2 旧产物建的 `app.db` 无账本表 ⇒ 新二进制首启重放并显式报 `table already exists`（删库即可，非静默）
+- R4 三个单测仍无自动执行路径（嵌套 module）⇒ **impl-61**
+- R5 无 conformance T2 场景跑「装 → 重启同一库」
+
+已落：closeout `reports/cap-audit-impl-60-closeout.md`、wave10 表 60 ✅、PROGRESS 指向 **impl-61**。未 commit、未写 memory、未改 laravel migration 语义。
+
+环境备注：本机 `GOMODCACHE` 指向空临时目录，所有 go 命令加了 `GOMODCACHE=/Users/edo/go/pkg/mod GOPROXY=off`。
