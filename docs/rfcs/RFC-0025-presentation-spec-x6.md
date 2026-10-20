@@ -2,10 +2,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted` |
 | **Created** | 2026-10-19 |
 | **Closes** | GAP-PRESENT-1…7（能力审计 2026-10-19） |
-| **Normative landing** | 待阶段 B：`spec/06` 处理章（或新 `spec/11-presentation-x6.md`）；本 RFC 为草案，未吸收前不构成现行 MUST |
+| **Normative landing** | `accepted`；规范落点见 `spec/06 §5.3`（`PRES` 命名空间）与 `spec/06` 处理章（或新 `spec/11-presentation-x6.md`，待阶段 B）；未吸收前不构成现行 MUST |
 | **Profile** | X6 扩展；**不在** Level 1/2 Profile 符合性范围内（D-37、[spec/README §2.2](../../spec/README.md)） |
 | **Related** | RFC-0020（F18 十算子）、RFC-0007 §11.1（label 坐标）、RFC-0027（include / DP） |
 
@@ -69,7 +69,7 @@
 | 方案 | 优点 | 代价 |
 |------|------|------|
 | **A. 维持 theory informative + 代码真值** | 零立法成本；不触碰 Profile | 作者无法从规范判断「写错会怎样」；实现之间可自由漂移。审计已判为 Q2 高发区。 |
-| **B. 本 RFC（draft，作者面 MUST + 诊断契约）** | 冻结可判定行为；保留 X6 的 Profile 外边界；可逐条对照代码 | 需要后续阶段 B 落 `spec/` 才成为现行法律；draft 期间仍是决策档案。 |
+| **B. 本 RFC（accepted，作者面 MUST + 诊断契约）** | 冻结可判定行为；保留 X6 的 Profile 外边界；可逐条对照代码 | 需要后续阶段 B 落 `spec/` 才成为现行法律；accepted 后仍作为决策档案。 |
 | **C. 直接写入 `spec/` 并纳入 Profile** | 一步到位 | 违反 D-37 与 spec/README §2.2 的边界；会把 X6 变成 Level 符合性要求，超出授权。 |
 
 选择 **B**。本 RFC 是作者契约，不是 Profile 变更。
@@ -84,7 +84,7 @@ PS 不进 Kernel。理由：
 
 ## 7. Normative Text
 
-本章的「MUST / MUST NOT」在阶段 B 写入 `spec/` 前属于 RFC 草案条款。诊断码均为**既有码**；本 RFC 不开新号。
+本章的「MUST / MUST NOT」在阶段 B 写入 `spec/` 前属于 accepted RFC 条款（规范落点见 §8）。诊断码均为**既有码**；本 RFC 不开新号。
 
 ### 7.0 文档良构性
 
@@ -216,7 +216,7 @@ Kind 越界 → `PRES-001`。归业务层 Kind MUST 被拒 → `PRES-023`，且�
 3. 同一 `(entity, kind)` 存在**多条** path-less view 时，实现 MUST 发出 error 诊断（复用 `PRES-001`，本 RFC 不开新号），MUST NOT 静默取首条。诊断 MUST 点名冲突的 view id。
 4. 作者要新增页面 MUST 使用 `path`；用 overlay 造页 MUST 被拒（即第 1 条）。
 
-> 当前实现状态：第 3 条尚未实现——`viewForPage` 取首条匹配，`validateStructure` 不拒绝同实体多条 path-less 同 kind view。见 §10.2 与 §13。本文为 draft，条款先行，代码批次另行派发。
+> 当前实现状态：第 3 条尚未实现——`viewForPage` 取首条匹配，`validateStructure` 不拒绝同实体多条 path-less 同 kind view。见 §10.2 与 §13。本文为 accepted，条款先行，实现批次另行派发。
 
 #### 7.4.3 component 文件折叠律（GAP-PRESENT-7）
 
@@ -278,7 +278,7 @@ Kind 越界 → `PRES-001`。归业务层 Kind MUST 被拒 → `PRES-023`，且�
 
 - 影响扩展 **`presentation.x6`** only；不影响 Level 1/2。
 - 现有 `conformance/extensions/presentation.x6/manifest.yaml` 的 `tests: []`：v1→v2 迁移后没有可执行用例。本 RFC §11 给出用例清单；补 manifest 属后续批。
-- 符合性声称 MUST NOT 把本文的 draft MUST 当作现行 `spec/` 法律。
+- 符合性声称 MUST NOT 把本文尚未吸收的 MUST 当作现行 `spec/` 法律；规范落点见 §8。
 
 ## 10. Migration
 
@@ -371,7 +371,7 @@ Kind 越界 → `PRES-001`。归业务层 Kind MUST 被拒 → `PRES-023`，且�
 
 - `spec/06 §5.3` 的 `PRES-*` 码表登记**留给批次 4.7**；本 RFC §7.6 只给码义，不改 spec。
 - 本批不改 Go、schema、golden、templates `cel_types`；不 regen；不 commit。
-- §7.4.2 第 3 条（重复 path-less 视图必须诊断）当前无实现；本文作为 draft 条款先行，代码批次另行派发。
+- §7.4.2 第 3 条（重复 path-less 视图必须诊断）当前无实现；本文作为 accepted 条款先行，实现批次另行派发。
 - `PRES-015`、`PAT-REG-012`、`groups[].interaction`、`presentation_defaults` 四项按 §10.2 登记，不在本批修复。
 - 本文不覆盖 analytics 轨 `PRES-033…069` 与 DP 的 `PRES-PROJ-*`；它们各有归属域。
 

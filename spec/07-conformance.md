@@ -177,8 +177,8 @@ tests:
   依赖它们。
 
 **计分与指针。** 断言的 severity 域、pass / fail / skip / `not_run` 四态与报告义务见
-RFC-0032 §5；清单的最小 MUST 见 RFC-0032 §8。该 RFC 为 `draft` 时，本节只描述现行
-执行边界，不把其提案条款升为现行要求。
+RFC-0032 §5；清单的最小 MUST 见 RFC-0032 §8。该 RFC 已 `accepted`；回写本节前，本节只描述现行
+执行边界，不把其条款升为现行要求。
 
 参考实现通过 `scc conformance --level all` 累计执行 Level 1/2 全部门槛；扩展检查套件由
 `scc conformance --extension <id>` 单独开启（§5.1）。CRM 回归资产位于
@@ -203,8 +203,8 @@ Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实
 
 符合性检查分为三层：**T0**（target 无关）、**T1**（target 静态）、**T2**（target 行为）。
 完整定义、评分规则、Level 推导、扩展清单与 once/ABI 最小 MUST 见
-[RFC-0032](../docs/rfcs/RFC-0032-layered-conformance.md)（`draft`）。RFC-0032 被
-`accepted` 并回写本节前，其 Normative 文本不单独构成现行符合性要求；本节以下条款是
+[RFC-0032](../docs/rfcs/RFC-0032-layered-conformance.md)（`accepted`）。RFC-0032 回写本节前，其
+Normative 文本不单独构成现行符合性要求；本节以下条款是
 现行边界。
 
 #### 4.4.1 现行 Normative 边界
@@ -237,8 +237,8 @@ Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实
 #### 4.4.3 once 写入、staging 所有权与 once-ABI golden（informative）
 
 本小节描述参考实现已执行的产物所有权机制与现行纪律，不新增符合性 MUST。正式条款
-候选见 [RFC-0032 §7](../docs/rfcs/RFC-0032-layered-conformance.md)（`draft`）；该 RFC
-`accepted` 并回写本节前，本节只描述现行边界，不把其提案条款升为现行要求。
+候选见 [RFC-0032 §7](../docs/rfcs/RFC-0032-layered-conformance.md)（`accepted`）；该 RFC
+回写本节前，本节只描述现行边界，不把其提案条款升为现行要求。
 
 **staging 与发布。** 编译先渲染到输出目录同级的临时 staging 目录，完成后整体替换
 输出目录。staging 阶段失败时，旧输出保持不变（见 `internal/compile/output.go` 的
@@ -291,8 +291,8 @@ once 文件是开发者资产，ABI golden 是它的外部基线：期望侧与�
 本节列出三层符合性现行的断言族、资产载体与判定语义，并给出 `conformance/` 下的
 权威落点。断言由 runner 执行并判定；语言工具链命令只来自 target manifest 的
 `verify:` / `runtime:`（§4.4.1 L1）。层归属仍由 Check ID 前缀决定（§4.4.1 L5），
-目录只是资产的存放位置。RFC-0032 §4、§8、§9 是同一机制的正式条款候选；该 RFC
-`accepted` 并回写本节前，本节是现行边界。
+目录只是资产的存放位置。RFC-0032 §4、§8、§9 是同一机制的正式条款；该 RFC
+回写本节前，本节是现行边界。
 
 #### 4.5.1 断言族清单（Normative）
 
@@ -339,7 +339,7 @@ once 文件是开发者资产，ABI golden 是它的外部基线：期望侧与�
 
 `targets.yaml` 中 `scenarios: false` 的条目按 §4.4.3 报告为 `not_run`；关闭原因登记在
 该文件的注释与相应 gap 文档中，本节不复制。断言的实际执行顺序、重置与跳过的判定
-口径见 RFC-0032 §5（`draft`）。
+口径见 RFC-0032 §5（`accepted`）。
 
 ---
 

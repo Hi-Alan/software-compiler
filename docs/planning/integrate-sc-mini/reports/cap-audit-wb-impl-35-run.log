@@ -1,0 +1,14 @@
+impl-35 完成。
+
+**改动**
+- `RFC-0025` / `RFC-0026` / `RFC-0032`：front matter `Status: draft → accepted`；`Normative landing` 改为「accepted；规范落点见 spec/…」；正文 5 处 draft 自限句改为 accepted 表述（未动条款实质）。
+- `docs/rfcs/README.md`：Index 三行 + 规范落点台账三行 Status → `accepted`；台账落点标记改为 `accepted 未吸收`（符合图例：spec 尚未承载完整 Normative）。
+- `spec/06:116`、`spec/07` 五处（180/206/239/293/341）：draft 限定改为 accepted +「回写本节前」边界，未改规范条款。
+- 新增 `reports/cap-audit-impl-35-closeout.md`；`PROGRESS` 下一步指向 impl-36；派发日志补一行。
+
+**验收**
+- `grep -rn "RFC-0025\|RFC-0026\|RFC-0032" spec/ | grep -i draft` → 无输出。
+- 三份 RFC 文首均为 `accepted`；README 索引与台账均为 `accepted`。
+- 未改 Go / golden / conformance，未动 0024 / 0027，未 commit、未写 memory。
+
+**下一步**：impl-36（WIRE + PRES 全族 status 双向闸门）。

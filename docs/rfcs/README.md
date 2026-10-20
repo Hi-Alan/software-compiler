@@ -35,10 +35,10 @@ draft → review → accepted → implemented → superseded
 | [RFC-0021](RFC-0021-accumulating-effect.md) | Accumulating Effect（声明式跨记录累计） | `capability-matrix.md` 的 `transition_hooks`（窄槽） | draft |
 | [RFC-0022](RFC-0022-remaining-bir-concepts.md) | Remaining BIR Concepts（剩余三概念：Scopes · ViaChain · 序关系） | `00-decisions.md` §7 命名切片剩余部分（Scopes）；`code-mapping.md` §4.10 `SCP-*` 落点确认 | accepted |
 | [RFC-0023](RFC-0023-bir-temporal-types.md) | BIR Temporal Types (`date` / `datetime`) | G14（部分）；提升 RFC-0015 §9 的 date/datetime 一半 | accepted |
-| [RFC-0025](RFC-0025-presentation-spec-x6.md) | Presentation Spec (X6)：交互面、页面几何与作者契约 | GAP-PRESENT-1…7 | draft |
-| [RFC-0026](RFC-0026-analytics-track.md) | Analysis Track：`analysis.yaml` 编译期契约、产物与宿主运行时接缝 | GAP-ANL-01、GAP-ANL-02 | draft |
+| [RFC-0025](RFC-0025-presentation-spec-x6.md) | Presentation Spec (X6)：交互面、页面几何与作者契约 | GAP-PRESENT-1…7 | accepted |
+| [RFC-0026](RFC-0026-analytics-track.md) | Analysis Track：`analysis.yaml` 编译期契约、产物与宿主运行时接缝 | GAP-ANL-01、GAP-ANL-02 | accepted |
 | [RFC-0027](RFC-0027-data-projection.md) | Data Projection（L1–L4）与授权分拣 | GAP-PERM-1 | draft |
-| [RFC-0032](RFC-0032-layered-conformance.md) | Layered Conformance（T0/T1/T2、target 委托、skipped 计分、Level 推导、once/ABI 所有权） | GAP-INFRA-4/5/8/9/10、STALE-INFRA-1 | draft |
+| [RFC-0032](RFC-0032-layered-conformance.md) | Layered Conformance（T0/T1/T2、target 委托、skipped 计分、Level 推导、once/ABI 所有权） | GAP-INFRA-4/5/8/9/10、STALE-INFRA-1 | accepted |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
 
 ## 规范落点台账
@@ -77,10 +77,10 @@ draft → review → accepted → implemented → superseded
 | 0021 | draft | RFC 决策 | capability-matrix；决策材料见伴随文档（选项已标追认项） |
 | 0022 | accepted | **accepted 未吸收** | kernel §2.6、search/reporting registry 待阶段 B；§6 已补 `via` 词条引用 |
 | 0023 | accepted | **已收口（spec 正文）** | [02-kernel §2.4](../../spec/02-kernel.md)、appendix-b G14（部分）、level-2-profile |
-| 0025 | draft | RFC 决策（X6 作者面；Profile 外） | `spec/06`（或新 `spec/11`）待阶段 B；`spec/06 §5.3` 已登记 `PRES` 命名空间与状态（4.7），逐码条件仍以 RFC-0025 §7.6 为准；实现 `internal/presentation`、`internal/layouttree`；`conformance/extensions/presentation.x6` 待补用例 |
-| 0026 | draft | RFC 决策（分析轨；Profile 外） | `spec/03` 分析轨小节与 `spec/07` 分析族定级待阶段 B；实现 `internal/analytics`、`internal/analytics/cmd/scc-analytics-session`、`packages/analytics-laravel`；语料 `conformance/extensions/analytics.x6` |
+| 0025 | accepted | accepted 未吸收（X6 作者面；Profile 外） | `spec/06`（或新 `spec/11`）待阶段 B；`spec/06 §5.3` 已登记 `PRES` 命名空间与状态（4.7），逐码条件仍以 RFC-0025 §7.6 为准；实现 `internal/presentation`、`internal/layouttree`；`conformance/extensions/presentation.x6` 待补用例 |
+| 0026 | accepted | accepted 未吸收（分析轨；Profile 外） | `spec/03` 分析轨小节与 `spec/07` 分析族定级待阶段 B；实现 `internal/analytics`、`internal/analytics/cmd/scc-analytics-session`、`packages/analytics-laravel`；语料 `conformance/extensions/analytics.x6` |
 | 0027 | draft | **已收口（spec 正文）** | [09-data-projection](../../spec/09-data-projection.md)；RFC §2 为指针；`PRES-PROJ`/`WIRE` 命名空间与状态已由 `spec/06 §5.3` 登记（4.7） |
-| 0032 | draft | RFC 决策（`spec/07 §4.4` 为 Normative 指针 + 核心边界 + 映射摘要） | [07-conformance §4.4](../../spec/07-conformance.md)、§5.1 术语；Level 推导 / once-ABI / manifest / scenario / CLI 完整 MUST 待阶段 B |
+| 0032 | accepted | accepted 未吸收（`spec/07 §4.4` 为 Normative 指针 + 核心边界 + 映射摘要） | [07-conformance §4.4](../../spec/07-conformance.md)、§5.1 术语；Level 推导 / once-ABI / manifest / scenario / CLI 完整 MUST 待阶段 B |
 
 > **D-47 Q1 收口批（2026-10-19）口径：** 「已收口」仅指该 RFC 的 Normative 节已改为
 > Informative 指针、且 `spec/` 正文已承载对应 MUST；**不**表示 RFC 状态升级为 `implemented`。

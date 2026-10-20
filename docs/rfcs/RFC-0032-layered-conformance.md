@@ -2,17 +2,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted` |
 | **Created** | 2026-10-19 |
 | **Task** | 能力审计批次 4.8（`capability-audit-wb-prompt-4.8`） |
 | **Closes** | GAP-INFRA-4/5/8/9/10、STALE-INFRA-1（能力审计 2026-10-19） |
-| **Normative landing** | [spec/07 §4.4](../../spec/07-conformance.md)：Normative 指针 + 核心边界 + 映射摘要。本 RFC 其余 Normative 文本在 `accepted` 前**不**单独构成现行 MUST |
+| **Normative landing** | `accepted`；规范落点见 [spec/07 §4.4](../../spec/07-conformance.md)：Normative 指针 + 核心边界 + 映射摘要。本 RFC 其余 Normative 文本在回写 spec 前**不**单独构成现行 MUST |
 | **Related** | [RFC-0019](RFC-0019-declared-service-export.md)（`accepted`，规范落点台账为「accepted 未吸收」）；[spec/06 §5.3](../../spec/06-processing-and-diagnostics.md)；[spec/10](../../spec/10-target-vocabulary.md)；ADR-0001 D-exec-2 |
 | **Numbering note** | 本 RFC 使用 `0032`（INDEX §6 建议号）；`0028`–`0031` 留给并行批 |
 
 > **读者注意**：本文只定义**符合性机制**，不新增 BIR / Kernel / Pattern 构造，不改
-> `templates/*/target.yaml` 的 `cel_types`，不改 golden。§4–§10 是提案条款；现行
-> 符合性要求以 [spec/07 §4.4](../../spec/07-conformance.md) 与各 Level Profile 为准。
+> `templates/*/target.yaml` 的 `cel_types`，不改 golden。§4–§10 是 accepted 条款（待回写
+> `spec/`）；现行符合性要求以 [spec/07 §4.4](../../spec/07-conformance.md) 与各 Level Profile 为准。
 
 ---
 
@@ -267,8 +267,8 @@ pass/skip 统计，会得到「零 skipped、零 failed」的干净数字，但�
 **「accepted 未吸收」**（[docs/rfcs/README.md](README.md)）。其 §11.2 已勘误：
 现行 once 写法是 overlay 注册表的**条目式 `once: true`**，不是顶层路径列表。
 本文**不吸收** Declared Service 的声明形状；本文只固定 once/ABI 的**符合性侧**
-最小 MUST。二者同时 `accepted` 后，所有权条款落 `spec/06` §2.2（Render）或
-`spec/07` §4.4。
+最小 MUST。二者均已 `accepted`；所有权条款落 `spec/06` §2.2（Render）或
+`spec/07` §4.4（待阶段 B 回写）。
 
 ### 7.2 Normative requirement
 
@@ -418,8 +418,8 @@ skip 不改变退出码。现行 `--level all` 解析为 2，不读取声称值�
 | [spec/07 §4.4](../../spec/07-conformance.md) | 新增：三层定义摘要、五条现行边界、目录/检查类映射、RFC-0032 指针 | 本批 |
 | [spec/07 §5](../../spec/07-conformance.md) | 新增 §5.1：能力扩展 vs 扩展检查套件的术语与 MUST | 本批 |
 | [spec/07 §7](../../spec/07-conformance.md) | 增加一句：`CONF-*` 是 runner 结果码，不是结构化诊断码 | 本批 |
-| `spec/06` §2.2（Render） | once 所有权条款的候选落点 | 待 RFC-0019 / 本文 accepted |
-| `spec/07` §4.4 | Level 推导、once/abi、manifest、scenario、CLI 的完整 MUST | 待本文 accepted |
+| `spec/06` §2.2（Render） | once 所有权条款的候选落点 | 待阶段 B 回写 |
+| `spec/07` §4.4 | Level 推导、once/abi、manifest、scenario、CLI 的完整 MUST | 待阶段 B 回写 |
 | Level Profile | 不增加任何符合性要求 | 无变更 |
 
 **RFC-0019 状态：** 保持 `accepted 未吸收`。本文不把它升级，也不声称其 service 形状

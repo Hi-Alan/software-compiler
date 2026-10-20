@@ -2,12 +2,12 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `draft` |
+| **Status** | `accepted` |
 | **Created** | 2026-10-19 |
 | **Task** | 能力审计批次 4.6（`capability-audit-wb-prompt-4.6.txt`） |
 | **Closes** | `GAP-ANL-01`（分析轨整体无立法）、`GAP-ANL-02`（PHP 运行时授权孔契约无立法） |
 | **Related** | [RFC-0018](RFC-0018-reporting-metrics-breakdown.md)（reporting Pattern，边界见 §3）；[RFC-0023](RFC-0023-bir-temporal-types.md)（时态字段）；[RFC-0027](RFC-0027-data-projection.md)（DP 字段授权）；[ADR-0001](ADR-0001-integrate-sc-mini-foundation.md)；DECISION-JOURNAL `D-26` / `D-36` / `D-41` / `D-42` |
-| **Normative landing** | 阶段 B 待写：`spec/03` 分析轨小节 + `spec/07` 分析族定级；本 RFC 不修改 `spec/` 正文 |
+| **Normative landing** | `accepted`；规范落点见 `spec/03` 分析轨小节 + `spec/07` 分析族定级（待阶段 B）；本 RFC 不修改 `spec/` 正文 |
 | **Conformance** | 未定级。本 RFC 不增加 Level 1/2 的符合性要求；候选落点为 Level 3 数据/分析族 |
 | **Source of truth** | 已实现：`internal/analytics/**`、`packages/analytics-laravel/**`、`conformance/extensions/analytics.x6`；D-36/D-41/D-42 是 planning 裁定，本 RFC 将其升格为可判定条款 |
 | **Numbering note** | 审计建议的 `RFC-0024` 已被 [target 词汇](RFC-0024-target-manifest-vocabulary.md)占用；本 RFC 取 `0026`，不占用 `spec/10` |
@@ -90,7 +90,7 @@
 
 ## 5. Normative Text — `analysis.yaml` 编译期契约
 
-> **状态。** 本节是 draft 的 Normative Text。阶段 B 应把它写入 `spec/03`，
+> **状态。** 本节是 accepted RFC 的 Normative Text。阶段 B 应把它写入 `spec/03`，
 > 并在 `spec/07` 给分析族定级。当前 `spec/` 尚无对应正文。
 
 ### 5.1 文档标识与解码
@@ -592,7 +592,7 @@ metric 的语义权威仍是 RFC-0018。
 
 ## 17. Open items / residuals
 
-1. **分析轨没有 spec 正文。** 本 RFC 是 draft；阶段 B 写入 `spec/03` 前，作者只能按
+1. **分析轨没有 spec 正文。** 本 RFC 已 accepted；阶段 B 写入 `spec/03` 前，作者只能按
    RFC 决策档阅读。**不得**宣称 Level 1/2 符合性。
 2. **`PRES-040` 仍为 Reserved。** `order` 越界在 SQL 生成期失败（session 报
    `sql_generation_failed`），`limit < 1` 没有 active 门（`types.go:122-123` 的注释是

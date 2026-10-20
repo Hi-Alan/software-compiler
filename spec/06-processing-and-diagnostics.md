@@ -113,7 +113,7 @@ ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工�
 | `CAP` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 21 | 3 |
 | `ACT` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 2 | — |
 | `PROC` | — | 本章 §5.3.5 | 4 | 1 |
-| `PRES` | — | RFC-0025 §7.6（draft；阶段 B 前不构成现行作者契约），`PRES-PROJ` 除外 | 45 | 1 |
+| `PRES` | — | RFC-0025 §7.6（accepted；阶段 B 回写前不构成现行作者契约），`PRES-PROJ` 除外 | 45 | 1 |
 | `PRES-PROJ` | （`PRES` 的子段） | [09-data-projection.md §5](09-data-projection.md#5-diagnostics) | 5 | 3 |
 | `WIRE` | — | [09-data-projection.md §5](09-data-projection.md#5-diagnostics)（`WIRE-007`）；`WIRE-001` 的 Condition 以机器码表为准，规范义务见 `spec/09` §4.8 | 2 | 1 |
 | `I18N` | — | RFC-0007 §11.9 | 11 | 2 |
