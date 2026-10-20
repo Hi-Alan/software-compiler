@@ -1,0 +1,20 @@
+角色：WorkBuddy（波次 8 · saved_views 实装，M）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- impl-44 closeout §2.1（为何 501）
+- `templates/laravel/overlays/methods/*saved*.php.jet`；`context.go` `SearchRouteView`
+- `patterns/registry/search.yaml` saved_views 字段语义
+
+决策：最小可用 = **伴生表** `{host_table}_saved_views`（id, subject/user scope, name, filter_json, sort_json, visibility, timestamps），Laravel + gin 后端替换 501；scope 用现有 auth subject（与 list scopeRead 同族）。
+
+任务（impl-53）：
+1. 渲染上下文：实体带 saved-view 动词时 `EntityContext`（或 AppContext）携带 **SavedViews** 事实（表名、host 键列）。
+2. 额外 migration 片段或第二 migration 文件（registry `once` 或 entity 钩子——跟仓库既有 once 纪律一致）。
+3. 重写五段 saved-view method 片段：list/create/update/delete/run **真实 SQL/Eloquent/gin**（run 应用 stored filter 到 search_list 查询或返回 filter payload）。
+4. 保持 honesty：若 gin/laravel-cap 无法同批完成，closeout 分列；至少 **laravel + gin** 两 target 绿。
+5. `scc compile crud-search --backend laravel|gin` exit 0；相关 `go test ./internal/render/v2/...`。
+6. closeout；wave8 impl-53 ✅；PROGRESS → impl-54。
+
+禁止：开新诊断号；commit；memory。

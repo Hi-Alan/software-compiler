@@ -1,0 +1,19 @@
+角色：WorkBuddy（波次 8 · unique 物理索引，M）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `internal/tir/tir.go` `Index`；`internal/lower/fields.go`（Indexes 发射）
+- `Field.Unique` 已在 lower 传到 TIR（`fields.go:202`）
+- `templates/laravel/overlays/migration.php.jet`；gin 等价 migration
+- impl-46 closeout §4 R1
+
+任务（impl-52）：
+1. `tir.Index` 增 `Unique bool`（yaml omitempty）；lower 对 `f.Unique` 标量字段追加 `{Columns:[col], Unique:true}`（与 list search 非 unique index 区分）。
+2. migration 模板：`Unique` → `$table->unique([...])`；否则保持 `$table->index`。
+3. gin 侧同步（若有 migration/handler 模板）。
+4. 单测：lower 或 render 断言 unique 字段产出 unique index 行。
+5. `go test ./internal/lower/... ./internal/render/v2/... -count=1`。
+6. closeout；wave8 impl-52 ✅；PROGRESS → impl-53。
+
+禁止：commit；memory。

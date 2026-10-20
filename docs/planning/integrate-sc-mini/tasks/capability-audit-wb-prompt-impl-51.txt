@@ -1,0 +1,19 @@
+角色：WorkBuddy（波次 8 · reparent 渲染，M）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `internal/render/v2/context_fragments.go`（`checkOnDelete` / `buildColumnsBody` / `newColumnContext`）
+- impl-45 closeout §4 R1；`pipeline_test.go` `TestCheckOnDeleteRejectsUnknownValue`
+
+决策（owner）：`reparent` = **已知值、投影为无 FK 子句**（非静默丢约束——模板显式不写 onDelete），与 tree pattern 的 DeleteBehavior 分工不变。
+
+任务（impl-51）：
+1. `checkOnDelete` 接受 `reparent`；未知第五值仍拒。
+2. reference 列 fragment 上下文：`OnDelete==reparent` 时不输出 FK delete 子句（laravel/gin columns 相关 .jet 若需分支则改）。
+3. 更新 `TestCheckOnDeleteRejectsUnknownValue`：reparent 为 known；`orphan` 仍拒。
+4. 若有自引用 reparent 负例/正例 fixture，补一条 render 或 column 单测。
+5. `go test ./internal/render/v2/... -count=1`。
+6. closeout；wave8 impl-51 ✅；PROGRESS → impl-52。
+
+禁止：改 BIR/lower 闭集；commit；memory。
