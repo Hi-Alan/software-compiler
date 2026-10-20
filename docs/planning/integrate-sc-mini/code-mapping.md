@@ -22,7 +22,7 @@
 
 **命名空间原则**（`ADR-0001` §11 D-code-4、`00-decisions.md` §10）：
 
-1. 父项目命名空间固定为 `KERN / PAT / EXPR / CAP / ACT / PROC / PRES`（`spec/06` §5.3），加 `WIRE`（`ADR-0001` §15.1 已批准）。本表不引入 `SCM`/`BIR`/`MET`/`REG`/`REL`/`SVC`/`SCP`/`WRN`/`REN`/`CST`/`IR` 前缀。
+1. 父项目命名空间是 `spec/06` §5.3.1 族登记表定义的闭集：`KERN / EXPR / PAT / CAP / ACT / PROC / PRES / PRES-PROJ / WIRE / I18N`（`WIRE` 另见 `ADR-0001` §15.1，`I18N` 另见 RFC-0007 §11.9）。本表不引入 `SCM`/`BIR`/`MET`/`REG`/`REL`/`SVC`/`SCP`/`WRN`/`REN`/`CST`/`IR` 前缀。
 2. **`ACT-*` 不接收 sc-mini 的结构类码**（D-code-3）。sc-mini 的 `ACT-001..010` 全部落到 `CAP-*`；`ACT-*` 留给 Action Contract 的合并冲突。
 3. **`WIRE-*` 保留 sc-mini 原编号**（§15.1），不改成 `PROJ-WIRE-*`。
 4. **`MET-*` 全部落到 `PAT-RPT-*`**（父项目已有 `PAT-RPT-001/002/003`）。这是唯一映射，S4 RFC 引用并确认本表；变更须同步本表。

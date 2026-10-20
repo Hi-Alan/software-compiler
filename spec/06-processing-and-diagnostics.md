@@ -253,7 +253,10 @@ Business IR (YAML)
 
 ## 7. Conformance
 
-### 7.1 Traceability and provenance (`PROC-TRACE-001`)
+### 7.1 Traceability and provenance（条款号 `PROC-TRACE-001`）
+
+> **Informative：** `PROC-TRACE-001` 是本节的**条款号**（requirement ID），不是诊断码。
+> 它不属于 §5.3.1 的命名空间，按 §5.3.6 的非诊断码形排除规则 MUST NOT 进入机器码表。
 
 **Observable traceability** for Level 1 and Level 2 MUST be established on
 **Capability IR and diagnostics** (and any side structures the implementation

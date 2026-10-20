@@ -284,7 +284,7 @@ BM Spec Conformance Level 与 [theory/BCT.md §3](../theory/BCT.md) 正确性分
 | `CONF-001` | error | 实现声称 Level N 但未通过 level-N 套件 |
 | `CONF-002` | warning | 使用了未声明的 extension |
 
-`CONF-*` 是 conformance runner 的**结果码**，不是 [06-processing-and-diagnostics.md §5.1](06-processing-and-diagnostics.md) 的结构化诊断码（见该章 §5.3.6）。本版参考实现不产出 `CONF-002`（informative）。
+`CONF-*` 是 conformance runner 的**结果码**，不是 [06-processing-and-diagnostics.md §5.1](06-processing-and-diagnostics.md) 的结构化诊断码（见该章 §5.3.6）。计分四态（pass / fail / skip / not_run）、`skip` 与失败的区分及报告义务见 [RFC-0032 §5](../docs/rfcs/RFC-0032-layered-conformance.md)。本版参考实现不产出 `CONF-002`（informative）；失败经 `confError`（[`internal/conformance/runner.go`](../internal/conformance/runner.go)）包成 `CONF-001 <check>: <err>`，随进程错误发布，不写入结构化诊断流（informative）。
 
 ---
 
