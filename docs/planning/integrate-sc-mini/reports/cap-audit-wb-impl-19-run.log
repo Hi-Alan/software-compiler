@@ -1,0 +1,16 @@
+impl-19 完成。
+
+**代码**：`internal/diagnostic/status_consumer_test.go`
+- 新增 `actionStatusNamingOnly`（`codes.go` + 本文件），`status_consumer_test.go:51`
+- `TestActiveActionCodesHaveARaisingSite`（:217）：ACT-001/002 均在 `internal/pass` 有生产抛出点
+- `TestReservedActionCodesHaveNoRaisingSite`（:225）：当日 0 个 reserved ACT 码，按 KERN/EXPR 先例显式 `t.Skip`，不 vacuous pass
+- 无码表 flip；`codes.go` 未改
+
+**验证**：`go test ./internal/diagnostic/... -count=1` → ok（六族双向闸门 Active 全 PASS，Reserved 的 KERN/EXPR/ACT 显式 SKIP，PROC/CAP 实际执行）
+
+**文档**
+- `spec/06` §5.3.2 Informative 与 §5.3.4.1 闸门示例补 ACT
+- DECISION GAP-INFRA-7 行内事实列改为「…CAP/ACT 已双向；下一 I18N」，新增 impl-19 脚注，下一族 I18N
+- 新增 `reports/cap-audit-impl-19-closeout.md`
+
+未 regen golden、未跑全量 x6、未 commit、未写 `.workbuddy/memory/**`、未碰 I18N/WIRE/PRES。

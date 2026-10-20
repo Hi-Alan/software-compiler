@@ -153,7 +153,7 @@ Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT
 | D7 | 每个码的 Condition MUST 有一个规范落点（归属章节、pattern registry 的 `diagnostics:` 块，或 §5.3.1 指定的族文档），且 MUST 可从「语义归属」列定位；多处陈述并存时 MUST NOT 语义冲突，冲突 MUST 以归属章节为准 | MUST |
 
 **Informative（闸门现状）：** 参考实现已有字面量登记闸门
-（`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）以及 `PAT`、`KERN`、`PROC`、`EXPR`、`CAP` 与
+（`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）以及 `PAT`、`KERN`、`PROC`、`EXPR`、`CAP`、`ACT` 与
 `PRES` 分析码的双向状态闸门（§5.3.4.1）。其余码族 SHOULD 补同形状闸门；闸门缺位
 不放宽 D2/D3 的规范效力。
 
@@ -197,8 +197,8 @@ Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT
 参考实现中 [`compile.Check`](../internal/compile/compile.go) 将 error 经 `diagnostic.Error` 返回，
 并将 Expand 的 warning 并入 `CheckResult.Diagnostics` 后继续；该接线与 S7–S9 一致（informative）。
 
-**闸门示例（informative，SHOULD）：** PAT、KERN、PROC、EXPR、CAP 与 PRES 已有「`active` ⇒ 至少一个抛出点、`reserved`
-⇒ 零抛出点」的双向机器闸门：PAT、KERN、PROC、EXPR 与 CAP 见 [`internal/diagnostic/status_consumer_test.go`](../internal/diagnostic/status_consumer_test.go)，
+**闸门示例（informative，SHOULD）：** PAT、KERN、PROC、EXPR、CAP、ACT 与 PRES 已有「`active` ⇒ 至少一个抛出点、`reserved`
+⇒ 零抛出点」的双向机器闸门：PAT、KERN、PROC、EXPR、CAP 与 ACT 见 [`internal/diagnostic/status_consumer_test.go`](../internal/diagnostic/status_consumer_test.go)，
 PRES 见 [`internal/diagnostic/analysis_codes_test.go`](../internal/diagnostic/analysis_codes_test.go)。其他码族
 SHOULD 按同一形状补闸门；闸门缺位不放宽 S7–S9（见 §5.3.2 D4）。
 

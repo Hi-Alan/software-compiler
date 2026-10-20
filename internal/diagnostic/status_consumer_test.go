@@ -45,6 +45,14 @@ var capabilityStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The ACT namespace uses the same naming-only allowlist as the other families:
+// the registry and this file name codes for bookkeeping, they are not
+// production raisers.
+var actionStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -202,4 +210,22 @@ func TestReservedCapabilityCodesHaveNoRaisingSite(t *testing.T) {
 		}
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, capabilityStatusNamingOnly)
+}
+
+// TestActiveActionCodesHaveARaisingSite applies the same gate to the ACT
+// namespace (spec/06 §5.3.2 D2; cap-audit impl-19).
+func TestActiveActionCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceAction, diagnostic.StatusActive), actionStatusNamingOnly)
+}
+
+// TestReservedActionCodesHaveNoRaisingSite is the reserved half of the ACT
+// gate. Every ACT code is Active today (ACT-001/002 are the only merge-conflict
+// codes), so the test skips with an explicit reason instead of passing
+// vacuously; it starts policing D3 the moment a reserved ACT code lands.
+func TestReservedActionCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceAction, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Skip("no Reserved ACT codes: every ACT code is Active today (nothing for D3 to check)")
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, actionStatusNamingOnly)
 }

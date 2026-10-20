@@ -25,7 +25,8 @@
 | PRES 分析码 | `analysis_codes_test.go` | ✅ / ✅ |
 | EXPR | `status_consumer_test.go` | ✅ impl-17 / SKIP reserved |
 | CAP | `status_consumer_test.go` | ✅ impl-18（21 active + 3 reserved D3） |
-| ACT / I18N | — | **impl-19 起滚动** |
+| ACT | `status_consumer_test.go` | ✅ impl-19（2 active；reserved SKIP） |
+| I18N | — | **impl-20** |
 
 ## 3. 验收命令（本机）
 
