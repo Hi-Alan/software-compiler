@@ -36,7 +36,7 @@ Target IR
 
 官方证明物：[`templates/laravel/target.yaml`](../../templates/laravel/target.yaml)、[`templates/gin/target.yaml`](../../templates/gin/target.yaml)、[`templates/vue/target.yaml`](../../templates/vue/target.yaml)。
 
-Schema（informative，须与 `LoadTarget` 一致）：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
+Schema（informative，须与 `LoadTarget` 一致；顶层闭集、嵌套闭集与五份官方模板的一致性由 [`target_schema_test.go`](../../internal/render/v2/target_schema_test.go) 守门）：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
 
 ### `target.yaml` 形状（现行，⛔ 无 `globals` / `steps`）
 

@@ -49,7 +49,7 @@
 | GAP-INFRA-4 | **已闭合** | `spec/07-conformance.md` §4.4 + §4.5.1（Normative）：T0/T1/T2 资产载体、`verify:`/`runtime:`/`negative_patch`、T2 场景 A1–A10 成文（batch4-8 + impl-30）。`RFC-0032` 仍 draft，属 impl-35 治理 |
 | GAP-PERM-1 | **已闭合** | `spec/09-data-projection.md`（Status: **Normative**）：L1–L4 定义、静态语义、诊断、符合性成章（batch4-4）；`RFC-0027` draft |
 | GAP-KERN-TYPES-1 | **部分闭合** | `spec/02-kernel.md` §3.1 已立两条 MUST：标量 `unique: true`、每实体≤1、违者 `KERN-009`、MUST 产物理唯一约束。残余：`schemas/business.ir.schema.yaml` 无 `unique` 属性；`docs/examples/led-erp-full/` 两处仍断言「BIR 无 unique 语义」；`level-2-profile` 无 `L2-FTS-008` |
-| GAP-KERN-TYPES-4 | **仍 open** | `spec/02-kernel.md` 对 `id`/`created_at`/`updated_at` 注入与保留名**零条款**（`grep 系统列\|created_at` 零命中）；`internal/lower/fields.go:27-50` 仍三处各自注入；`KERN-015`/`KERN-020` 仍未注册 |
+| GAP-KERN-TYPES-4 | **已闭合**（impl-39） | `spec/02-kernel.md` §3.1 保留名 MUST（`id`/`created_at`/`updated_at` 与 Lower 无条件注入列冲突 → `KERN-002`），§5 同步条件；`internal/bir/validate.go` 加 `reservedSystemFieldNames`；负例 `validate_test.go` `TestValidateRejectsSystemColumnFieldNames`。见 [`cap-audit-impl-39-closeout.md`](cap-audit-impl-39-closeout.md) |
 | GAP-REL-03 | **已闭合** | R4；`spec/05-actions-and-capabilities.md:22-26` §1.1 立「声明未执行」MUST 允许声明 + warning 可见 + **MUST NOT 静默丢弃**；`internal/lower/lower.go:509-522` 发 `KERN-017`（有结构化抛出点，`status_consumer_test` 覆盖） |
 | GAP-REL-04 | **已闭合** | batch4 §4.1：`docs/patterns/{attachment,crud-behaviors,reporting,search,validation,webhook}.md` 六页 + `spec/03-patterns.md:263-268` 六行 |
 | GAP-RPT-01 | **已闭合** | batch4 §4.2：`spec/03-patterns.md` §4.2 规范展开 + `spec/level-2-profile.md:93-131` `L2-RPT-001..005` + `reporting` 进 Level 2 optional surface |
@@ -60,23 +60,25 @@
 | GAP-PRESENT-4 | **部分闭合** | 同上 §7.4 overlay-vs-page 选择律；impl-3 已把重复 path-less 视图改为 `PRES-001`（代码半边），规范仍在 draft |
 | GAP-CAP-I18N-STATIC-1 | **已闭合** | `docs/rfcs/RFC-0007-i18n-localization.md:274-285` §11.1.1「坐标代数」：ViewID 四步、MenuKey、`I18N-005/006` 只比首点段、chrome 前缀 `{ui., err., locale.}`（batch1，accepted RFC 就地扩写） |
 | STALE-CAP-ACT-SVC-1 | **已闭合**（D-47 Q1） | `RFC-0020` §14.1 勘误、§4.1 authorization 行、`actions.x6` 场景改名。见 `D47-q1-closeout.md` §1 WP3 |
-| STALE-CAP-ACT-SVC-2 | **部分闭合** | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；但 §7 仍有 5 行 Unspecified（Capability Registry 语法 / Declared Function / Declared Service / Capability Catalog / ActionRule） |
-| STALE-CAP-TARGET-VOCAB-1 | **部分闭合** | `schemas/target.manifest.schema.yaml` 已去 `globals`/`steps` 并指向 `spec/10`；`docs/mvp/extending-targets.md` 主体已改 v2。残余：`:95` 检查清单仍写「调整 `paths` 与 `globals`」 |
+| STALE-CAP-ACT-SVC-2 | **部分闭合** | D-47 Q1 已使 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、`008–010` 标 reserved；impl-40 已把 §7 五行 inventory 由 `Unspecified` 改为语义指针。残余（非 §7）：`spec/05:44/119`（Catalog 传输与存储）、`:144`（扩展占比统计方法）、`:191`（事件半边）仍标 `Unspecified` |
+| STALE-CAP-TARGET-VOCAB-1 | **已闭合**（impl-40 + impl-43） | `docs/mvp/extending-targets.md` 主体与检查清单已去 `globals`（impl-40，`:95` 现为 `spec/10` 闭集键）；`schemas/target.manifest.schema.yaml` 顶层 16 键闭集、`additionalProperties: false`、嵌套闭集，v1 `globals`/`steps` 不声明且由 `KnownFields(true)` 拒绝；`internal/render/v2/target_schema_test.go` 断言 schema ↔ `Target` struct ↔ 五份模板三者一致，并负例验证两键被拒。见 [`cap-audit-impl-43-closeout.md`](cap-audit-impl-43-closeout.md) |
 
-**表 B 小计**：已闭合 9（GAP 8 + STALE 1）· 部分闭合 8（GAP 6 + STALE 2）· 仍 open 1。
+**表 B 小计**：已闭合 11（GAP 9 + STALE 2）· 部分闭合 7（GAP 6 + STALE 1）· 仍 open 0。
 
 ---
 
 ## 3. 汇总
 
+> 最后回写：impl-43（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 19 | 11 | 1 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **18** | **10** | **1** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 23 | 8 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **21** | **8** | **0** | **29** |
 
-- **严格 open = 1**：`GAP-KERN-TYPES-4`（系统列与保留名），是唯一仍严格 open 的机制空白。
-- **未完全闭合 = 11**（10 部分 + 1 open）。其中 6 条只需文本（`CONF-REL-03` target 片段、`GAP-KERN-TYPES-1` schema/corpus、4 条 PRESENT、`STALE-ACT-SVC-2`、`STALE-CAP-TARGET-VOCAB-1`）；另 5 条需代码。
-- **不要误读为「文档阶段未完成」**：18 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37（`CONF-REL-04`）、impl-38（`CONF-KERN-TYPES-6`）与 impl-42（`CONF-REL-02`）；这些条目的剩余风险在「执行核验」（golden / 负例），不在法律缺失。
+- **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
+- **未完全闭合 = 8**（8 部分 + 0 open）。其中 7 条主要缺文本/治理（`GAP-KERN-TYPES-1` schema/corpus、`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）；另 1 条 `CONF-REL-03` 需 target 片段（代码）。
+- **不要误读为「文档阶段未完成」**：23 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
 
 ---
 
@@ -87,8 +89,8 @@
 | P0 | ~~`CONF-REL-04` — `validation` Pattern 伪 CEL 改结构化谓词~~ **✅ impl-37** | 代码 | 产物已被下游消费却未过 CEL 检查；同一产物又登记 pending，是「假执行」最直接的样本 |
 | P0 | ~~`CONF-KERN-TYPES-6` — L2-EXPR-001 执法闸门~~ **✅ impl-38** | 代码 | 与上条同批：Pattern 改完后必须有闸门防止回退；`expression.Check` 是唯一收口点 |
 | P1 | ~~`CONF-REL-01`~~ **✅ impl-41** · ~~`CONF-REL-02` 残余~~ **✅ impl-42** — `KERN-REL-002…009` 判定臂与号位 | 代码 | 映射表已承诺 8 个码，码表只有 1 个；重名/闭集/可空三类判定缺失会放行非法关系 |
-| P1 | `GAP-KERN-TYPES-4` — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
-| P2 | ~~`STALE-ACT-SVC-2` + `STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40** | 文本（S） | 各 1–5 行：`spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令；成本最低，先清干净 |
+| P1 | ~~`GAP-KERN-TYPES-4`~~ **✅ impl-39** — 系统列与保留名 | 代码 + spec | 唯一仍严格 open 的机制空白；作者声明 `id` 会与注入列撞名而无诊断 |
+| P2 | ~~`STALE-ACT-SVC-2`~~ **✅ impl-40** · ~~`STALE-CAP-TARGET-VOCAB-1` 残余~~ **✅ impl-40 + impl-43** | 文本（S）+ schema 守门 | `spec/05` §7 inventory、`extending-targets.md:95` 的 `globals` 旧指令、schema 与模板/加载器的三方一致性 |
 
 **不列入本表**：RFC-0025 / 0026 / 0032 的 `accepted` 与 README 回写 → 已由 **impl-35** 承接（治理，不是代码）。`RFC-0027` 的 accepted 同理留后。
 
@@ -150,3 +152,25 @@ rg -n 'FieldCELType|L2-FTS-005|L2-SER-001|Specified' internal/expression/express
   `onDeleteClosedSet` 仍三值（无 `reparent`），自引用 `reparent` 过 BIR 后会在
   lower 以 `KERN-008` 文本失败。这是 lower 行为变更（须同时判「`reparent`
   无 FK 子句、仅运行时投影」），需单独派批，不计入 `CONF-REL-02` 的闭合判据。
+
+## 10. 附录 · impl-43 回写（2026-10-20）
+
+- **STALE-CAP-TARGET-VOCAB-1 已闭合（impl-43）**：`schemas/target.manifest.schema.yaml`
+  重写为与 `LoadTarget` 同形的 informative 契约——顶层 16 键闭集（不是删两行，
+  而是与 `Target` struct 的 yaml tag 集合等值）、`additionalProperties: false`、
+  各词汇段（`language`/`storage`/`numeric`/`action`/`pagination`/`transport`/
+  `service`/`verify[]`/`runtime`）补全为加载器实际接受的键；v1 `globals`/`steps`
+  不声明，并在文件头写明「已移除、加载器拒绝、禁止回潮」（`verify[].steps` 是
+  另一回事，保持）。
+- **新增守门**：`internal/render/v2/target_schema_test.go`——① schema 顶层键集合
+  == `Target` struct 的 yaml tag 集合；② 五份官方 `templates/*/target.yaml`
+  逐层满足 schema（含嵌套闭集）；③ `globals`/`steps` 的负例确实被 `LoadTarget`
+  拒绝，且基线 manifest 可加载。schema 不再只是无人执行的注释。
+- **计数**：见表 A/B 小计与 §3；`GAP-KERN-TYPES-4`（impl-39）与
+  `STALE-CAP-TARGET-VOCAB-1`（impl-43）转入已闭合，严格 open 归零。
+- **不在本条范围、仍遗留（登记不立案）**：① `driver` 取值只在 schema 有
+  `enum: [generic]`，`LoadTarget` 仍不校验（`GAP-CAP-TARGET-VOCAB-2` 第 4 条）；
+  ② `skeleton`/`overlays` 在 `spec/10` 属 MUST，但 `LoadTarget` 缺省时静默取
+  `skeleton`/`overlays`（`target.go:506-511`），schema 按规范列 `required`——
+  这是 spec ↔ loader 的差，不是 schema ↔ 模板的差；③ 五份模板头注释仍写
+  `internal/tir2`（STALE-CAP-TARGET-VOCAB-2，minor）。

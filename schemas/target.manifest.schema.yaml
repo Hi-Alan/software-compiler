@@ -1,51 +1,199 @@
-# Target manifest schema (informative — MUST stay aligned with internal/render/v2/target.go LoadTarget)
-# STALE v1 fields globals/steps removed (S3d). Authority: spec/10-target-vocabulary.md
+# Target manifest schema (informative) for templates/<name>/target.yaml.
+#
+# Authority: spec/10-target-vocabulary.md §2 (closed top-level key set).
+# Loader:    internal/render/v2/target.go `LoadTarget` with `KnownFields(true)`.
+# Guard:     internal/render/v2/target_schema_test.go asserts this file, the
+#            `Target` struct and the five official templates agree.
+#
+# The top-level key set is CLOSED. `additionalProperties: false` here mirrors
+# `KnownFields(true)`: a key this file does not declare fails the load.
+#
+# v1 pipeline keys `globals` and `steps` are REMOVED, not deprecated: the v1
+# pipeline was deleted in the S3d cutover and the loader rejects both keys.
+# Do not reintroduce them. (`verify[].steps` is a different, live key — the
+# commands of one T1 check — and is unrelated to the removed top-level `steps`.)
 
 type: object
 additionalProperties: false
 required: [name, kind, driver, root, skeleton, overlays, language, pagination, transport, paths]
 properties:
-  name: { type: string }
-  kind: { type: string, enum: [backend, frontend] }
-  driver: { type: string, enum: [generic] }
-  root: { type: string }
-  skeleton: { type: string }
-  overlays: { type: string }
+  name:
+    type: string
+    description: Target ID. Never the directory name.
+  kind:
+    type: string
+    enum: [backend, frontend]
+  driver:
+    type: string
+    # Only live value. Note: LoadTarget does not yet reject another spelling;
+    # the loader is authoritative until it does (GAP-CAP-TARGET-VOCAB-2).
+    enum: [generic]
+  root:
+    type: string
+    description: Output subtree this target owns (backend/ or frontend/).
+  skeleton:
+    type: string
+    description: Skeleton directory, relative to the target directory.
+  overlays:
+    type: string
+    description: Overlays directory, relative to the target directory.
   language:
     type: object
+    additionalProperties: false
     required: [types]
     properties:
+      # Coverage contract: every stored IR type must map, no empty spelling.
       types:
         type: object
         additionalProperties: { type: string }
   storage:
     type: object
+    additionalProperties: false
     properties:
-      column_types: { type: object, additionalProperties: { type: string } }
-      aggregates: { type: object }
-      buckets: { type: object }
-      key_cast: { type: object }
-      i18n: { type: object }
+      # Coverage contract (I18N-010 fires when a localized_string exists and
+      # this section is absent).
+      i18n:
+        type: object
+        additionalProperties: false
+        properties:
+          strategy:
+            type: string
+            enum: [entity_json, per_field_json, translation_table, locale_columns]
+          column: { type: string }
+          column_type: { type: string }
+          searchable: { type: boolean }
+      column_types:
+        type: object
+        additionalProperties: { type: string }
+      aggregates:
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          properties:
+            expr: { type: string }
+            query: { type: string }
+      buckets:
+        type: object
+        additionalProperties: { $ref: '#/$defs/dialectSpelling' }
+      key_cast:
+        $ref: '#/$defs/dialectSpelling'
+      link:
+        type: object
+        additionalProperties: { $ref: '#/$defs/dialectSpelling' }
+      per_avg:
+        type: object
+        additionalProperties: false
+        properties:
+          expr: { type: string }
+          query: { type: string }
+      date_diff_days:
+        $ref: '#/$defs/dialectSpelling'
   numeric:
     type: object
+    additionalProperties: false
     properties:
+      # Required of backend targets that produce a narrowing cast or a unit
+      # conversion (spec/02-kernel.md §2.4.2); frontend targets omit it.
       rounding:
         type: string
         enum: [half_up, half_even, half_down, toward_zero, away_from_zero, floor, ceiling]
   action:
     type: object
+    additionalProperties: false
     properties:
-      cel_types: { type: object, additionalProperties: { type: string } }
+      # Must carry the {entity} placeholder (load-time failure otherwise).
+      model_class: { type: string }
+      # Coverage contract over the declared language types.
+      cel_types:
+        type: object
+        additionalProperties: { type: string }
   pagination:
     type: object
+    additionalProperties: false
+    properties:
+      size_key: { type: string }
+      default_size: { type: integer }
+      max_size: { type: integer }
+      page_key: { type: string }
   transport:
     type: object
+    additionalProperties: false
+    properties:
+      api_prefix: { type: string }
   service:
     type: object
+    additionalProperties: false
+    properties:
+      sort_required_params_first: { type: boolean }
   paths:
     type: object
+    description: Output slot to path template. Open by design; the registry rejects a slot not declared here.
     additionalProperties: { type: string }
   verify:
     type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [name, steps]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [run]
+            properties:
+              run: { type: string }
+        expect_exit: { type: integer }
+        expect_stdout: { type: string }
+        required: { type: boolean }
   runtime:
     type: object
+    additionalProperties: false
+    required: [prepare, start, ready_url]
+    properties:
+      image: { type: string }
+      prepare:
+        type: array
+        minItems: 1
+        items: { $ref: '#/$defs/runtimeStep' }
+      start: { type: string }
+      ready_url: { type: string }
+      reset:
+        type: array
+        items: { $ref: '#/$defs/runtimeStep' }
+      stop:
+        type: string
+        enum: [signal]
+      auth:
+        type: object
+        additionalProperties: false
+        # `header` is required in practice when `roles` is declared; JSON
+        # Schema cannot express that conditional, so it stays unenforced here.
+        properties:
+          header: { type: string }
+          roles:
+            type: object
+            additionalProperties: { type: string }
+
+$defs:
+  dialectSpelling:
+    type: object
+    additionalProperties: false
+    properties:
+      sqlite: { type: string }
+      mysql: { type: string }
+  runtimeStep:
+    type: object
+    additionalProperties: false
+    required: [run]
+    properties:
+      run: { type: string }
+      save_output: { type: string }
+      targets:
+        type: array
+        items: { type: string }
