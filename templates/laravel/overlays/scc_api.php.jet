@@ -22,6 +22,16 @@ Route::get('{{ .Path }}', [{{ rv.Controller }}::class, '{{ .Method }}']);
 {{- range .ExportRoutes }}
 Route::get('{{ .Path }}', [{{ .Controller }}::class, 'export']);
 {{- end }}
+{{- range .SearchRoutes }}
+{{- sr := . }}
+
+// The search endpoint's path is CapIR's own (endpoints[].path, spelled
+// `/<resource>/search` by the search pattern); only the saved-view sub-paths
+// are this target's REST spelling of the pattern's verbs.
+{{- range .Entries }}
+Route::{{ .HTTP | lower }}('{{ .Path }}{{ if .Param }}/{{ "{" }}viewId{{ "}" }}{{ end }}{{ .Suffix }}', [{{ sr.Controller }}::class, '{{ .Method }}']);
+{{- end }}
+{{- end }}
 {{- range .Routes }}
 
 Route::apiResource('{{ .Path }}', {{ .Controller }}::class)

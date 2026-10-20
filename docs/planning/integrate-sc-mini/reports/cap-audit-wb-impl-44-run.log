@@ -1,0 +1,49 @@
+impl-44 已完成。核心结果：三份后端 registry 覆盖 §4.1 全部 12 个动词；`crud-search` 的 Laravel/gin **后端**从“预检硬失败”变为“路由 + handler 可渲染、gin 生成工程可 `go build`”。
+
+## 交付
+
+**Registry（每份 6 个 search 动词，`derive` 保留）**
+- `templates/laravel/overlays/registry.yaml:93-139`
+- `templates/laravel-cap/overlays/registry.yaml:110-155`
+- `templates/gin/overlays/registry.yaml:95-144`
+
+**Laravel 方法名**（不与 apiResource 五动词冲突）
+`search_list→search`、`list_saved_views→savedViews`、`create_saved_view→storeSavedView`、`update_saved_view→updateSavedView`、`delete_saved_view→destroySavedView`、`run_saved_view→runSavedView`。
+
+**片段（18 个）**
+- `search_list` 复用 list 的 C1/C2/C3/C5 检索逻辑（Laravel/cap），gin 复用 `scc.QuerySpec`/`scc.Search`。
+- saved-view 四动词 + `run_saved_view` 为 501 + TODO：saved view 需要 `saved_views` 表与 subject scope，本批不越界开迁移；空列表或内存数组都是静默假成功。
+
+**渲染接线（让片段真正变成 handler）**
+- `internal/render/v2/context.go:127` `ActionVerbs`：同一 resource 的多 endpoint 动作并入一个 controller。
+- `internal/render/v2/context.go:97,448` `SearchRouteView`：路径直接取 CapIR 的 `invoices/search`，不重新拼。
+- `templates/{laravel,laravel-cap}/overlays/scc_api.php.jet:25`、`templates/gin/overlays/handler.go.jet:118`：显式发射 search / saved-view 路由。
+- 顺带修掉 gin 的 `registerInvoices/searchRoutes` 非法函数名与 Laravel 重复 `use`。
+
+**测试**
+- `internal/render/v2/search_registry_test.go`：三 target 闭集预检、方法名不冲突、方法名↔片段一致、CapIR 路径来源、多 endpoint 动作并集。
+- `internal/render/v2/pipeline_test.go:270` 同步 `ActionVerbs` 真值。
+
+## 验证
+
+```
+go test ./internal/render/v2/... -run 'Registry|Search|Action' -count=1   ok
+go test ./internal/render/v2/... ./internal/compile/... ./internal/pattern/... -count=1  ok
+scc compile crud-search --backend laravel|gin --frontend ""              exit 0
+/tmp/out-gin/backend: go build ./...                                     ok
+go test ./...                                                            仅既有 analytics golden 失败（CONF-RPT-02 残余，与本批无关）
+```
+
+## 残余（已写入 closeout）
+
+- **前端**仍拒这 6 个 action kind（`context_frontend_action.go`），带 frontend 的完整 compile 仍红。没有把它们塞进 `restActionKinds`——那会把未实现的入口伪装成已挂载。
+- saved-view 五端点 501，待 `saved_views` 表声明。
+- `pagination_mode: cursor` 仍无实现（既有缺口）。
+
+## Closeout
+
+- `docs/planning/integrate-sc-mini/reports/cap-audit-impl-44-closeout.md`
+- 对账表 A `CONF-REL-03` → **已闭合**，小计 13/0/0，汇总 29 条中未完全闭合降至 7。
+- `PROGRESS.md` 下一步指向 **impl-45**。
+
+未改 `target.yaml` 的 `cel_types`、未开诊断号、未 regen 全量 golden、未 commit、未写 memory。

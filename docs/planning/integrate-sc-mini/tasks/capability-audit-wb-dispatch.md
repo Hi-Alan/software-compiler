@@ -163,3 +163,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-41（`capability-audit-wb-prompt-impl-41.txt`） | ✅ CONF-REL-01 KERN-REL-002…009；`cap-audit-impl-41-closeout.md`；日志 `cap-audit-wb-impl-41-run.log` |
 | 2026-10-20 | WB-impl-42（`capability-audit-wb-prompt-impl-42.txt`） | ✅ CONF-REL-02 schema/注释对齐 §2.5.1；`cap-audit-impl-42-closeout.md`；日志 `cap-audit-wb-impl-42-run.log` |
 | 2026-10-20 | WB-impl-43（`capability-audit-wb-prompt-impl-43.txt`） | ✅ STALE-CAP-TARGET-VOCAB-1 + 对账 refresh；`cap-audit-impl-43-closeout.md`；日志 `cap-audit-wb-impl-43-run.log` |
+| 2026-10-20 | WB-impl-44（`capability-audit-wb-prompt-impl-44.txt`） | ✅ CONF-REL-03 search registry + render 路由；`cap-audit-impl-44-closeout.md`；日志 `cap-audit-wb-impl-44-run.log` |

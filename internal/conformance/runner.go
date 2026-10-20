@@ -558,10 +558,10 @@ func runUnitConversionGolden(opts Options, recordPass func(string)) error {
 // source states (each split into its own transition so `(from, action)` stays
 // unique per spec/level-2-profile.md).
 //
-// Unlike runEndpointIdentityKeyGolden this asserts the full chain, because this
-// input's patterns are all registered in the Laravel overlay registry, so
-// Lower/Render succeed and backend/frontend goldens encode real behavior
-// rather than a known gap.
+// Unlike runEndpointIdentityKeyGolden this asserts the full chain: the
+// lifecycle input's patterns are all registered in the Laravel overlay
+// registry and its backend/frontend goldens encode real behavior rather than
+// a known gap.
 func runLifecycleGolden(opts Options, recordPass func(string)) error {
 	root := filepath.Join(opts.SuiteDir, "level-2", "lifecycle")
 	inputDir := filepath.Join(root, "input")
@@ -625,10 +625,11 @@ func runLifecycleGolden(opts Options, recordPass func(string)) error {
 // search`, whose three endpoints share one `resource` and differ only in
 // `path`, so it fails loudly if the key ever reverts to `resource` alone.
 //
-// It asserts CapIR only: `search`'s six actions are not yet registered in
-// templates/laravel/overlays/registry.yaml (RFC-0016 §9 F1, owned by S3b), so
-// Lower/Render hard-fails on this input. Adding backend/frontend goldens here
-// would encode that gap as expected behavior.
+// It asserts CapIR only. That is now a scope choice, not a known gap: impl-44
+// registered the six search verbs in all three backend registries and the
+// Laravel/gin backends render this input, but the case owns no
+// backend/frontend golden. Adding them would be a separate batch (the
+// saved-view verbs are 501 until their table is declared).
 func runEndpointIdentityKeyGolden(opts Options, recordPass func(string)) error {
 	root := filepath.Join(opts.SuiteDir, "level-2", "crud-search")
 	inputDir := filepath.Join(root, "input")

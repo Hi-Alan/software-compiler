@@ -95,7 +95,10 @@ func checkOnDelete(v string) error {
 // the stats method and one method per breakdown region.
 func buildMethodsBody(r *Renderer, ctx *EntityContext) (string, error) {
 	var parts []string
-	for _, a := range ctx.Endpoint.Actions {
+	// One fragment per action, in the order the entity's endpoints declare
+	// them: the CRUD verbs first, then the search endpoint's verbs (the
+	// resource owns one controller, so both action sets render here).
+	for _, a := range ctx.ActionVerbs {
 		rel, err := r.Registry.resolveFragment("actions", a, "overlays/registry.yaml")
 		if err != nil {
 			return "", err

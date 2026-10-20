@@ -1,0 +1,7 @@
+
+// runSavedView{{ .Entity.Name }} would run one stored view against the
+// collection query.
+// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+func runSavedView{{ .Entity.Name }}(c *gin.Context) {
+	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+}

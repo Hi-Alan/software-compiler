@@ -101,6 +101,12 @@ constraints:
   prohibited: constraints/prohibited.rule.jet
 
 # Controller method fragments, keyed by IR action.
+#
+# The search verbs (spec/03-patterns.md §4.1) arrive on a second endpoint whose
+# path comes from CapIR (`/<resource>/search`), not from `apiResource`. The
+# fragments are therefore separate from the five CRUD methods: `search_list`
+# carries the same C1/C2/C3/C5 collection logic as `list`, and the saved-view
+# verbs are the minimal REST surface around it.
 actions:
   derive: methods/derive.php.jet
   list: methods/list.php.jet
@@ -108,6 +114,12 @@ actions:
   get: methods/get.php.jet
   update: methods/update.php.jet
   delete: methods/delete.php.jet
+  search_list: methods/search_list.php.jet
+  list_saved_views: methods/list_saved_views.php.jet
+  create_saved_view: methods/create_saved_view.php.jet
+  update_saved_view: methods/update_saved_view.php.jet
+  delete_saved_view: methods/delete_saved_view.php.jet
+  run_saved_view: methods/run_saved_view.php.jet
 
 # Reporting method fragments (S4-B), keyed by region kind. Identical to
 # laravel: the fragments read their SQL and bound values from the
@@ -123,10 +135,21 @@ reporting:
 export:
   csv: methods/export.php.jet
 
-# IR action -> Laravel apiResource method name.
+# IR action -> Laravel method name.
+#
+# The five CRUD actions reuse apiResource's own names. The search verbs cannot:
+# their routes live on the CapIR search endpoint (`/<resource>/search`), so they
+# map to methods outside the apiResource set — `update`/`destroy` are already
+# taken by the resource routes, and reusing them would silently collide.
 action_methods:
   list: index
   create: store
   get: show
   update: update
   delete: destroy
+  search_list: search
+  list_saved_views: savedViews
+  create_saved_view: storeSavedView
+  update_saved_view: updateSavedView
+  delete_saved_view: destroySavedView
+  run_saved_view: runSavedView

@@ -269,7 +269,8 @@ func TestBuildMethodsBodyRejectsUnhandledAction(t *testing.T) {
 	dir := writeFixtureTarget(t, fixtureManifest, fixtureRegistry, fixtureTemplates)
 	r := loadFixture(t, dir)
 	ctx := &EntityContext{
-		Endpoint: &tir.Endpoint{Actions: []string{"derive"}},
+		Endpoint:    &tir.Endpoint{Actions: []string{"derive"}},
+		ActionVerbs: []string{"derive"},
 	}
 	if _, err := buildMethodsBody(r, ctx); err == nil || !strings.Contains(err.Error(), "actions.derive") {
 		t.Fatalf("unhandled action must fail, got %v", err)

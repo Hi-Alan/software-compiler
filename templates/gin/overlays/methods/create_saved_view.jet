@@ -1,0 +1,6 @@
+
+// createSavedView{{ .Entity.Name }} would persist one saved view definition.
+// TODO(saved-views): see list_saved_views.jet — the table is not declared yet.
+func createSavedView{{ .Entity.Name }}(c *gin.Context) {
+	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+}

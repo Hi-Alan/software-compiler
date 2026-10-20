@@ -99,6 +99,16 @@ actions:
   update: methods/update.jet
   delete: methods/delete.jet
   derive: methods/derive.jet
+  # Search verbs (spec/03-patterns.md §4.1). The search pattern emits a second
+  # endpoint whose path comes from CapIR (`/<resource>/search`); these
+  # fragments keep the same `list<Entity>` C1/C2 shape and the route convention
+  # (`GET /<path>`) for the collection verb.
+  search_list: methods/search_list.jet
+  list_saved_views: methods/list_saved_views.jet
+  create_saved_view: methods/create_saved_view.jet
+  update_saved_view: methods/update_saved_view.jet
+  delete_saved_view: methods/delete_saved_view.jet
+  run_saved_view: methods/run_saved_view.jet
 
 # Reporting handler fragments (S4-B), keyed by region kind: `stats` serves the
 # range × metric matrix, `breakdown` serves one grouping region. The fragments
@@ -123,3 +133,12 @@ action_methods:
   get: Get
   update: Update
   delete: Delete
+  # Search verbs (spec/03-patterns.md §4.1). The route table spells
+  # `<method><Entity>` (e.g. searchInvoice), matching the fragment names; the
+  # search endpoint's path is CapIR's own (`/<resource>/search`).
+  search_list: search
+  list_saved_views: listSavedViews
+  create_saved_view: createSavedView
+  update_saved_view: updateSavedView
+  delete_saved_view: deleteSavedView
+  run_saved_view: runSavedView

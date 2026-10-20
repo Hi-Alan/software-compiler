@@ -1,0 +1,13 @@
+    // Saved views need a per-subject store the entity schema does not declare:
+    // a `saved_views` migration owned by the saved-view batch, not by the crud
+    // expansion. Returning an empty list would claim the feature works, so the
+    // endpoint is explicit about the gap instead of faking success.
+    // TODO(saved-views): back these endpoints with a declared table once the
+    // migration and its subject scope are specified.
+    public function savedViews(Request $request)
+    {
+        return response()->json([
+            'code' => 'not_implemented',
+            'message' => 'Saved views are not implemented for this target yet.',
+        ], 501);
+    }

@@ -1,0 +1,12 @@
+
+// listSavedViews{{ .Entity.Name }} serves the collection's saved views.
+//
+// Saved views need a per-subject store the entity schema does not declare: a
+// `saved_views` migration owned by the saved-view batch, not by the crud
+// expansion. An empty list would claim the feature works, so the handler is
+// explicit about the gap (501) instead of faking success.
+// TODO(saved-views): back this with a declared table once the migration and
+// its subject scope are specified.
+func listSavedViews{{ .Entity.Name }}(c *gin.Context) {
+	scc.Fail(c, 501, "not_implemented", "Saved views are not implemented for this target yet.")
+}

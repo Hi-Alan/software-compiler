@@ -4,6 +4,7 @@
 > **对象**：[`sc-mini-capability-audit-2026-10-19/INDEX.md`](sc-mini-capability-audit-2026-10-19/INDEX.md) §3.1（13 CONF）+ §4.1（15 GAP + 3 STALE）+ §9（D-47 对账）。
 > **判据**：以**仓库当前内容**为准，不以审计快照或 closeout 自述为准。每条至少回读一处落点（spec 行、Go 符号、schema、RFC 标题）。
 > **回写（2026-10-19）**：`CONF-KERN-TYPES-6` 由 impl-38 闭合；`CONF-REL-04` 由 impl-37 闭合（本表此前未回写）。证据见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) 与 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。
+> **回写（2026-10-20）**：`CONF-REL-03` 由 impl-44 闭合（三份后端 registry + 18 个片段 + search 路由渲染）。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。
 
 ## 0. 口径
 
@@ -28,7 +29,7 @@
 | CONF-KERN-TYPES-6 | **已闭合**（impl-38） | `internal/expression/expression.go:93/144` 在成功 type-check 后遍历 checked AST：成员遍历、调用、宏/comprehension、列表/映射/结构字面量、非允许运算符一律 `EXPR-PROJ-001`；允许集仅 `! && \|\|`、比较、整数 `+ - * / %`。负例见 `internal/expression/expression_test.go:54/78`，合法 `qty > 0` 见 `:112`。见 [`cap-audit-impl-38-closeout.md`](cap-audit-impl-38-closeout.md) |
 | CONF-REL-01 | **已闭合**（impl-41） | `internal/diagnostic/codes.go` 注册 `KERN-REL-002…009`：002/005/006/009 active（有抛出点），003/004/007/008 reserved（零抛出点）。`internal/bir/validate.go` 接线：relation 重名 → `KERN-REL-002`、strength/on_delete 闭集 → `KERN-REL-005/006`（`validateEdgeVocabulary`，relation 与 reference field 共用）、`set_null` + `required` → `KERN-REL-009`。负例 `internal/bir/relation_diagnostics_test.go`。007 的可判定形态由既有 `KERN-010` 抛出并被 `level-1/negative/duplicate-edges` golden 钉住，故不重开抛出点。见 [`cap-audit-impl-41-closeout.md`](cap-audit-impl-41-closeout.md) |
 | CONF-REL-02 | **已闭合**（impl-42） | batch2：`spec/02-kernel.md` §2.5.1 声明「本节即规范正文」，`RFC-0005` §6 改为 informative 指针；batch3 补 reparent 臂。impl-42 清残余：`internal/bir/types.go` 两处 `OnDelete` 注释改为四值闭集 + 按 `strength` 收窄的合法空间 + `reparent` 仅自引用边（`KERN-REL-001`）；`schemas/business.ir.schema.yaml` 两处 `on_delete` 描述显式写「enum 四值是语法级闭集，语义由 `KERN-REL-001` 拒」，并说明 JSON Schema 无法表达「target 等于声明实体」；`schema_consistency_test.go` 新增四条等值断言防止再漂移。见 [`cap-audit-impl-42-closeout.md`](cap-audit-impl-42-closeout.md)。残余（非本条）：`internal/lower/lower.go:329` 的 `onDeleteClosedSet` 仍三值 |
-| CONF-REL-03 | **部分闭合** | batch2 R7：`spec/03-patterns.md:302` 动作闭集已含 `derive` + 6 个 search 动词，并把 Target 义务改为「按其声称支持的 Pattern 覆盖，缺覆盖 MUST 诊断」。残余：三份 `templates/*/overlays/registry.yaml:87-93` 仍只有 6 个 CRUD 动词，search 动词无片段 |
+| CONF-REL-03 | **已闭合**（impl-44） | batch2 R7 已把 `spec/03-patterns.md:302` 的动作闭集扩到 `derive` + 6 个 search 动词。残余已清：三份后端 registry 注册全部 12 个动词（`templates/laravel/overlays/registry.yaml:93-105`、`laravel-cap:110-122`、`gin:95-111`），Laravel/cap 的 `action_methods` 给出不与 apiResource 冲突的方法名，18 个 methods 片段（3 target × 6 动词）均可渲染；v2 现在把同 resource 多 endpoint 的动作聚合成一个 controller，并把 CapIR 的 `/<resource>/search` 直出为显式路由。`internal/render/v2/search_registry_test.go` 钉住闭集与路由来源。见 [`cap-audit-impl-44-closeout.md`](cap-audit-impl-44-closeout.md)。残余（另属前端面）：前端 action-kind 闭集仍拒这 6 个 kind，saved-view 五动词在表声明前返回 501 |
 | CONF-REL-04 | **已闭合**（impl-37） | `internal/pattern/validation.go` 已无伪 CEL 生成（仅注释保留旧形）；五类规则改为 `Kind=validation` + 空 `Expression` + 闭集 `Params`（`predicate`），`internal/lower/lower.go` 的 `validation:legacy-expressions` 只对残留旧串生效。见 [`cap-audit-impl-37-closeout.md`](cap-audit-impl-37-closeout.md)。残余（Laravel/Gin 尚未渲染结构化谓词）另属目标执行面，不在本条 |
 | CONF-RPT-01 | **已闭合**（D-47 Q6） | `spec/04-expressions.md:156` 已是 `error`；`spec/05:179` 新增 `CAP-PROJ-001`。见 `D47-q1-closeout.md` §1 WP4 |
 | CONF-RPT-02 | **已闭合** | batch3：三 target 的 `median` 改为整查询、去掉 `COALESCE(...,0)`（`templates/laravel/target.yaml:106`、`gin:125`、`laravel-cap:107`）；R14 裁「空集≠0」。golden 未 regen，执行核验仍应做 |
@@ -36,7 +37,7 @@
 | CONF-INFRA-2 | **已闭合** | batch3b：18 码逐条对账，2 码补结构化抛出（`PAT-005`、`PAT-DG-001`），17 码改 `reserved`；`scc codes` 163 active / 30 reserved；`spec/06` §5.3.1 reserved 表同步 |
 | CONF-INFRA-4 | **已闭合** | R5；`spec/06-processing-and-diagnostics.md:258-274` §7.1 明写「Target IR MAY omit inline provenance；claiming conformance MUST NOT require per-node source refs」；`appendix-a` 已标 informative（impl-23） |
 
-**表 A 小计**：已闭合 12 · 部分闭合 1 · 仍 open 0。
+**表 A 小计**：已闭合 13 · 部分闭合 0 · 仍 open 0。
 
 ---
 
@@ -69,15 +70,15 @@
 
 ## 3. 汇总
 
-> 最后回写：impl-43（2026-10-20）。§2 各行已是当前状态；下表按其重算。
+> 最后回写：impl-44（2026-10-20）。§2 各行已是当前状态；下表按其重算。
 
 | 口径 | 已闭合 | 部分闭合 | 仍 open | 合计 |
 |---|---:|---:|---:|---:|
-| 原始 §3.1 + §4.1（含 D-47 两行） | 23 | 8 | 0 | 31 |
-| **对账前 29**（扣除 D-47 已闭合 2） | **21** | **8** | **0** | **29** |
+| 原始 §3.1 + §4.1（含 D-47 两行） | 24 | 7 | 0 | 31 |
+| **对账前 29**（扣除 D-47 已闭合 2） | **22** | **7** | **0** | **29** |
 
 - **严格 open = 0**：impl-39 收口 `GAP-KERN-TYPES-4` 后，§3.1 + §4.1 已无「零交付」条目。
-- **未完全闭合 = 8**（8 部分 + 0 open）。其中 7 条主要缺文本/治理（`GAP-KERN-TYPES-1` schema/corpus、`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）；另 1 条 `CONF-REL-03` 需 target 片段（代码）。
+- **未完全闭合 = 7**（7 部分 + 0 open），全部缺文本/治理（`GAP-KERN-TYPES-1` schema/corpus、`GAP-ANL-01` 与 4 条 PRESENT 的 draft RFC 升规范、`STALE-ACT-SVC-2` 剩余的事件/Catalog/统计 `Unspecified`）。`CONF-REL-03` 的 target 片段残余已由 impl-44 清除。
 - **不要误读为「文档阶段未完成」**：23 条已完全闭合里，含本轮文本批（batch1/2/4.x）、D-47、impl-37/38/39/41/42/43；这些条目的剩余风险在「执行核验」（golden / 负例 / 运行时），不在法律缺失。
 
 ---

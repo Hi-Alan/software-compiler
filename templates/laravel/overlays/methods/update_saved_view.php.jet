@@ -1,0 +1,9 @@
+    // TODO(saved-views): update the stored definition once the `saved_views`
+    // table is declared (see list_saved_views.php.jet).
+    public function updateSavedView(Request $request, string $viewId)
+    {
+        return response()->json([
+            'code' => 'not_implemented',
+            'message' => 'Saved views are not implemented for this target yet.',
+        ], 501);
+    }

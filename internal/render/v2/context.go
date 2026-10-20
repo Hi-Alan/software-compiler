@@ -32,6 +32,10 @@ type AppContext struct {
 	I18N *tir.I18N
 	// Routes are the resource routes, in endpoint order.
 	Routes []RouteView
+	// SearchRoutes are the search endpoints' explicit routes. They cannot use
+	// apiResource: their verbs are not the five resource actions, and their
+	// path is the CapIR search path.
+	SearchRoutes []SearchRouteView
 	// HasPermissions reports whether any endpoint carries an object/action
 	// policy — the marker that drives the current-subject contract.
 	HasPermissions bool
@@ -85,6 +89,30 @@ type RouteView struct {
 	HasTransition bool
 }
 
+// SearchRouteView is the explicit route table for a search endpoint.
+//
+// Its Path is the CapIR endpoint path (`/<resource>/search`), never a
+// re-derivation: the search pattern owns that spelling and the target only
+// spells the sub-paths of the saved-view surface around it.
+type SearchRouteView struct {
+	Path       string
+	Controller string
+	Entries    []SearchRouteEntry
+}
+
+// SearchRouteEntry is one REST route of the search surface.
+type SearchRouteEntry struct {
+	HTTP string
+	// Path is the full route path below the transport prefix. A view-addressed
+	// entry carries Param (the saved-view id follows Path) and, for `run`,
+	// Suffix after that id. The templates spell the parameter the way their
+	// router does (`{viewId}` vs `:viewId`).
+	Path   string
+	Param  bool
+	Suffix string
+	Method string
+}
+
 // EntityContext is the context for entity-scoped overlays: one entity with
 // its endpoint and lifecycle, plus every derived view the templates spell.
 type EntityContext struct {
@@ -93,6 +121,13 @@ type EntityContext struct {
 	App        tir.App
 	Entity     tir.Entity
 	Endpoint   *tir.Endpoint
+	// ActionVerbs is every action the entity's endpoints declare, in endpoint
+	// order. A resource with a second (search) endpoint renders both action
+	// sets in the one controller, because the resource owns one controller.
+	ActionVerbs []string
+	// SearchRoutes is the entity's search endpoint route table (nil when the
+	// entity declares no search verb).
+	SearchRoutes []SearchRouteView
 	// Transition is the entity's state machine, nil when it has none.
 	Transition *tir.Transition
 
@@ -327,8 +362,17 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 		I18N:      be.I18N,
 		Transport: TransportView{APIMount: r.Target.Transport.APIPrefix},
 	}
+	seenRoute := map[string]bool{}
 	for i := range be.Endpoints {
 		ep := &be.Endpoints[i]
+		if hasSearchVerb(ep.Actions) {
+			sv, err := buildSearchRouteView(r, ep)
+			if err != nil {
+				return nil, fmt.Errorf("endpoint %s: %w", ep.Resource, err)
+			}
+			ctx.SearchRoutes = append(ctx.SearchRoutes, sv)
+			continue
+		}
 		rv := RouteView{
 			HasDerive:     len(ep.Derives) > 0,
 			Path:          ep.Path,
@@ -343,6 +387,13 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 			}
 			rv.Only = append(rv.Only, m)
 		}
+		// One resource route per controller: a resource that somehow carries
+		// two non-search endpoints must still not emit two imports or two
+		// registrations for the same class.
+		if seenRoute[rv.Controller] {
+			continue
+		}
+		seenRoute[rv.Controller] = true
 		ctx.Routes = append(ctx.Routes, rv)
 		if ep.Permissions != nil {
 			ctx.HasPermissions = true
@@ -372,6 +423,72 @@ func buildAppContext(r *Renderer, be *tir.Backend) (*AppContext, error) {
 	}
 	ctx.ActionGates = gates
 	return ctx, nil
+}
+
+// hasSearchVerb reports whether an endpoint carries a §4.1 search action. The
+// six search verbs live on the pattern's second endpoint, never on the CRUD
+// resource endpoint.
+func hasSearchVerb(actions []string) bool {
+	for _, a := range actions {
+		switch a {
+		case "search_list", "list_saved_views", "create_saved_view",
+			"update_saved_view", "delete_saved_view", "run_saved_view":
+			return true
+		}
+	}
+	return false
+}
+
+// buildSearchRouteView spells an endpoint's search verbs as REST routes.
+//
+// The endpoint's Path is CapIR's own (`/<resource>/search`); the saved-view
+// sub-paths are this renderer's convention around it. The method names come
+// from the target's action_methods, so the route table and the fragment
+// declaration cannot drift apart.
+func buildSearchRouteView(r *Renderer, ep *tir.Endpoint) (SearchRouteView, error) {
+	sv := SearchRouteView{Path: ep.Path, Controller: ep.Resource + "Controller"}
+	for _, a := range ep.Actions {
+		m, err := r.Registry.ActionMethod(a, "overlays/registry.yaml")
+		if err != nil {
+			return SearchRouteView{}, err
+		}
+		switch a {
+		case "search_list":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "GET", Path: ep.Path, Method: m})
+		case "list_saved_views":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "GET", Path: ep.Path + "/saved-views", Method: m})
+		case "create_saved_view":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "POST", Path: ep.Path + "/saved-views", Method: m})
+		case "update_saved_view":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "PUT", Path: ep.Path + "/saved-views", Param: true, Method: m})
+		case "delete_saved_view":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "DELETE", Path: ep.Path + "/saved-views", Param: true, Method: m})
+		case "run_saved_view":
+			sv.Entries = append(sv.Entries, SearchRouteEntry{HTTP: "POST", Path: ep.Path + "/saved-views", Param: true, Suffix: "/run", Method: m})
+		}
+	}
+	return sv, nil
+}
+
+// endpointActions is the union of every endpoint's actions for one resource,
+// in endpoint order. A resource renders one controller, so its search
+// endpoint's methods belong in the same method body.
+func endpointActions(be *tir.Backend, resource string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for i := range be.Endpoints {
+		if be.Endpoints[i].Resource != resource {
+			continue
+		}
+		for _, a := range be.Endpoints[i].Actions {
+			if seen[a] {
+				continue
+			}
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // partitioned reports whether an endpoint's partition policy enforces
@@ -410,6 +527,18 @@ func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error)
 			Timestamp:  deterministicMigrationTimestamp,
 			Index:      fmt.Sprintf("%02d", i+1),
 			I18N:       be.I18N,
+		}
+		ctx.ActionVerbs = endpointActions(be, ent.Name)
+		for j := range be.Endpoints {
+			sep := &be.Endpoints[j]
+			if sep.Resource != ent.Name || !hasSearchVerb(sep.Actions) {
+				continue
+			}
+			sv, err := buildSearchRouteView(r, sep)
+			if err != nil {
+				return nil, fmt.Errorf("entity %s: %w", ent.Name, err)
+			}
+			ctx.SearchRoutes = append(ctx.SearchRoutes, sv)
 		}
 		// The L4 key sets (S3c): templates render the response from the
 		// wire contract's key order, not from a re-derivation.
@@ -487,12 +616,24 @@ func buildEntityContexts(r *Renderer, be *tir.Backend) ([]*EntityContext, error)
 }
 
 func endpointFor(be *tir.Backend, resource string) *tir.Endpoint {
+	var fallback *tir.Endpoint
 	for i := range be.Endpoints {
-		if be.Endpoints[i].Resource == resource {
+		if be.Endpoints[i].Resource != resource {
+			continue
+		}
+		// The controller/migration/model views spell the resource endpoint's
+		// facts (route parameter, write contracts, pager). A search endpoint
+		// shares the resource but not those facts, so it is only the
+		// fallback for the (pattern-requires-crud) case where no resource
+		// endpoint exists.
+		if !hasSearchVerb(be.Endpoints[i].Actions) {
 			return &be.Endpoints[i]
 		}
+		if fallback == nil {
+			fallback = &be.Endpoints[i]
+		}
 	}
-	return nil
+	return fallback
 }
 
 // buildModelView derives the model view: the fillable list, the casts spelled

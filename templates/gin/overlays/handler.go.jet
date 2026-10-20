@@ -116,6 +116,13 @@ func register{{ pascal(.Endpoint.Path) }}Routes(api *gin.RouterGroup) {
 {{- end }}
 {{- end }}
 {{- ec := . }}
+{{- range .SearchRoutes }}
+	// The search endpoint's path comes from CapIR (endpoints[].path); the
+	// saved-view sub-paths are this target's REST spelling of the verbs.
+{{- range .Entries }}
+	api.{{ .HTTP }}("/{{ .Path }}{{ if .Param }}/:viewId{{ end }}{{ .Suffix }}", {{ .Method }}{{ ec.Entity.Name }})
+{{- end }}
+{{- end }}
 {{- range i, action := ec.Endpoint.Actions }}
 {{- if action == "list" }}
 	api.GET("/{{ ec.Endpoint.Path }}", list{{ ec.Entity.Name }})
