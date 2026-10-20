@@ -71,7 +71,7 @@ Pass 类型形式化：[theory/BCT.md §2.2](../theory/BCT.md)。
 「确定性等价」定义：
 
 1. 输出 BIR 的语义内容相同（序列化顺序 MAY 不同，但 canonical 序列化 MUST 一致——canonical 格式 **Unspecified in this version**）；
-2. Diagnostics 集合相同（顺序 MAY 不同）。
+2. Diagnostics 集合相同（同一 `code` + `severity` + location 语义；**conformance golden MAY 要求稳定顺序**以实现确定性回归，这不与「语义相等为集合」矛盾）。
 
 **Informative note：** 参考实现使用 golden file 回归（[testdata/crm/](../testdata/crm/)）。
 
@@ -93,13 +93,96 @@ Pass 类型形式化：[theory/BCT.md §2.2](../theory/BCT.md)。
 
 ### 5.3 诊断码命名空间
 
-| 前缀 | 章节 |
+**命名空间是闭集。** 本节是命名空间集合、子段词表与状态语义的唯一规范来源。逐码登记
+（`code` / `severity` / `meaning` / `status`）由实现以机器可读码表承载，并经机器产物
+（参考实现：`scc codes`）输出。机器码表是本节的**执行产物**，不是本节的替代：任何码位
+MUST 同时满足本节与机器码表的登记。
+
+#### 5.3.1 族登记表
+
+`PRES`、`PRES-PROJ`、`WIRE`、`I18N` 的命名空间授权**以本表为准**（`WIRE` 另见
+ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工：
+`CAP-*` 承载结构、声明、服务与导出校验；`ACT-*` 只承载 Action Contract 合并冲突
+（D-code-3，RFC-0020 §10）。
+
+| 前缀 | 子段词表 | 语义归属 | active | reserved |
+|------|----------|----------|--------|----------|
+| `KERN` | `REL` | [02-kernel.md](02-kernel.md) | 16 | — |
+| `EXPR` | `TYPE`、`REF`、`PROJ` | [04-expressions.md](04-expressions.md) | 4 | — |
+| `PAT` | `CRUD`、`ATT`、`ATTC`、`CONFLICT`、`DEPTH`、`DG`、`INV`、`PERM`、`RPT`、`SRCH`、`VAL`、`WB` | [03-patterns.md](03-patterns.md) | 53 | 20 |
+| `CAP` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 21 | 3 |
+| `ACT` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 2 | — |
+| `PROC` | — | 本章 §5.3.5 | 5 | — |
+| `PRES` | — | RFC-0025 §7.6（draft；阶段 B 前不构成现行作者契约），`PRES-PROJ` 除外 | 45 | 1 |
+| `PRES-PROJ` | （`PRES` 的子段） | [09-data-projection.md §5](09-data-projection.md#5-diagnostics) | 5 | 3 |
+| `WIRE` | — | [09-data-projection.md §5](09-data-projection.md#5-diagnostics)（`WIRE-007`）；`WIRE-001` 的 Condition 以机器码表为准，规范义务见 `spec/09` §4.8 | 2 | 1 |
+| `I18N` | — | RFC-0007 §11.9 | 11 | 2 |
+
+表中计数是本版快照。D6 的机器产物是逐码事实源；计数差异 MUST 视为本节勘误项，不得据以
+推断码位新增或删除。
+
+**reserved 码位**（不得依赖）：
+
+| 前缀 | 码位 |
 |------|------|
-| `KERN-*` | [02-kernel.md](02-kernel.md) |
-| `PAT-*` | [03-patterns.md](03-patterns.md) |
-| `EXPR-*` | [04-expressions.md](04-expressions.md) |
-| `CAP-*`, `ACT-*` | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) |
-| `PROC-*` | 本章（处理阶段通用） |
+| `PAT` | `PAT-020`、`PAT-ATTC-001`…`004`、`PAT-ATTC-WARN-001`、`PAT-DEPTH-001`、`PAT-RPT-006`、`PAT-RPT-016`、`PAT-RPT-WARN-001`、`PAT-SRCH-002`、`PAT-SRCH-WARN-001/002`、`PAT-VAL-002`…`004`、`PAT-VAL-WARN-001/002`、`PAT-WB-004/005` |
+| `PRES` | `PRES-040` |
+| `PRES-PROJ` | `PRES-PROJ-005/006/007` |
+| `CAP` | `CAP-008/009/010` |
+| `WIRE` | `WIRE-014` |
+| `I18N` | `I18N-001/007` |
+
+`PAT` 族的 9 个 `warning` 码全部在 reserved 列：它们的 Condition 可从声明判定，但 Pattern
+Expand 没有 warning 通道（§5.3.4）。在通道与双向闸门落地前，其中任何一个 MUST NOT 翻为
+`active`。
+
+#### 5.3.2 状态与抛出点
+
+`status` 只有两种取值：`active` 表示实现**可以**抛出该码；`reserved` 表示号位与 Condition
+已固定、实现**不**抛出。
+
+| # | 义务 | 级别 |
+|---|------|------|
+| D1 | 机器码表 MUST 为每个码登记 `namespace`、`severity`、`meaning`、`status` 四元组；缺一 MUST 判为码表错误 | MUST |
+| D2 | 每个 `active` 码 MUST 存在至少一个可定位的抛出点，且该抛出点 MUST 经结构化诊断载体（§5.1）发布 | MUST |
+| D3 | `reserved` 码 MUST NOT 被抛出；MUST NOT 成为任何 Conformance Level 的符合性要求 | MUST |
+| D4 | D2 与 D3 SHOULD 由**双向机器闸门**校验：扫描非测试源，`active` ⇒ 至少一个站点，`reserved` ⇒ 零站点 | SHOULD |
+| D5 | 状态翻转 MUST NOT 改变码位与 Condition；`active` → `reserved` MUST 在码表注明原因（条件被构造消除、发布通道缺失，或拼写待收敛） | MUST |
+| D6 | 机器产物（如 `scc codes`）MUST 覆盖机器码表全集、逐码标出 `status`，MUST NOT 按命名空间白名单过滤 | MUST |
+| D7 | 每个码的 Condition MUST 有一个规范落点（归属章节、pattern registry 的 `diagnostics:` 块，或 §5.3.1 指定的族文档），且 MUST 可从「语义归属」列定位；多处陈述并存时 MUST NOT 语义冲突，冲突 MUST 以归属章节为准 | MUST |
+
+**Informative（闸门现状）：** 参考实现已有字面量方向的登记闸门
+（`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）与 `PRES` 分析码的
+双向状态闸门；`PAT` 等族尚无双向闸门。D2/D3 的机器化是该方向的后续 conformance 工作；
+闸门缺位不放宽 D2/D3 的规范效力。
+
+#### 5.3.3 号位与拼写纪律
+
+| # | 规则 | 级别 |
+|---|------|------|
+| N1 | 码形 MUST 为 `<NAMESPACE>[-<SUBSEGMENT>…]-<NNN>`；子段 MUST 取自 §5.3.1 词表，未列子段 MUST 判为码表错误 | MUST |
+| N2 | `<NNN>` MUST 三位零填充，同一子段内 MUST 单调分配 | MUST |
+| N3 | 已分配号位 MUST NOT 重编号、回收或复用；条件被构造消除的号位 MUST 保持 `reserved` 并保留原含义 | MUST |
+| N4 | 一个码 MUST 对应一个可判定的 Condition；一个码承载多个 Condition MUST 在本节或归属章节显式许可，并说明作者如何区分（先例：`PRES-073` 的三态合用一号） | MUST |
+| N5 | severity MUST NOT 编入码位；`WARN` 只是 warning 级码的历史中缀位置，带该中缀的码 MUST 为 `warning`，MUST NOT 新增该中缀 | MUST |
+| N6 | 新增命名空间或子段 MUST 走 RFC 并回写 §5.3.1；未回写者 MUST NOT 进入机器码表 | MUST |
+| N7 | 每个码族的 Condition 表 SHOULD 只保留一份；多份并存时（本节、归属章节、Level Profile）MUST NOT 语义冲突，冲突 MUST 以归属章节为准并限期收口 | SHOULD / MUST |
+
+#### 5.3.4 严重级与发布通道
+
+| # | 规则 | 级别 |
+|---|------|------|
+| S1 | 某个 Condition 只能以 `warning` 表达（合法声明、不使产物失效），而该 Pass 没有 warning 通道时，该码 MUST 登记为 `reserved` | MUST |
+| S2 | 实现 MUST NOT 把合法声明报成 `error`，以替代缺失的 warning 通道 | MUST |
+| S3 | Pass 管线 SHOULD 提供 warning 通道；通道落地前，相关 warning 码 MUST 保持 `reserved` | SHOULD / MUST |
+| S4 | 诊断 MUST 经结构化载体发布（§5.1）；MUST NOT 新增依赖 message 文本中码形 token 的发布路径 | MUST |
+| S5 | 已存在的文本通道 SHOULD 逐条收敛为结构化诊断 | SHOULD |
+| S6 | `info` 级诊断 MUST NOT 使编译失败；`info` 级能否作为符合性证据，MUST 由断言条款逐条声明（本版未指定） | MUST |
+
+`info` 级只用于「已接受但不生效」的通知（如 `PRES-070`）与投影降级；`error` 级 MUST NOT
+用于合法声明。
+
+#### 5.3.5 PROC 码表
 
 | Code | Severity | Condition |
 |------|----------|-----------|
@@ -107,6 +190,24 @@ Pass 类型形式化：[theory/BCT.md §2.2](../theory/BCT.md)。
 | `PROC-002` | error | Pass 管线配置无效 |
 | `PROC-003` | warning | Normalize 补全了缺省值（informative） |
 | `PROC-004` | error | 输入序列化非法、包含未知字段或多个 YAML document |
+| `PROC-005` | error | 必需的输入文件缺失或不可读 |
+
+> **已知账实差（informative，本版）：** `PROC-003` 在机器码表中为 `active`，但全仓没有
+> 抛出点；按 D2 它应为 `reserved`。本版只登记该差，不重编号、不新开号。收敛方式：
+> 后续代码批让 Normalize 申报补全，或把本行降为 informative 注记。
+
+#### 5.3.6 非诊断码形
+
+下列形式形似诊断码，但**不是**命名空间成员，MUST NOT 进入机器码表：
+
+| 形式 | 性质 | 出处 |
+|------|------|------|
+| `L1-*`、`L2-*`、`PROC-TRACE-*` | BM Spec 条款号（requirement ID），不是诊断 | Level Profile；本章 §7.1 |
+| `CONF-*` | conformance runner 的结果码：Condition 由 [07-conformance.md §7](07-conformance.md) 定义，以 runner 退出消息发布，不按 §5.1 的结构化诊断字段承载 | [07-conformance.md §7](07-conformance.md) |
+| `DEPR-*` | 弃用建议的占位记号，未分配码位；登记前 MUST NOT 被实现引用 | [08-versioning-and-evolution.md §5](08-versioning-and-evolution.md) |
+
+条款号与诊断码 MUST 用不同的首段：条款号以 Level 前缀或章名开头，诊断码以 §5.3.1 的
+命名空间开头。
 
 ---
 
@@ -133,17 +234,21 @@ Business IR (YAML)
 
 ## 7. Conformance
 
-### 7.1 Target IR provenance (`PROC-TRACE-001`)
+### 7.1 Traceability and provenance (`PROC-TRACE-001`)
 
-Any Level 1 or Level 2 implementation that emits Target IR MUST attach a
-non-empty source reference to every derived table, column, resource, relation,
-endpoint, constraint, menu, page, page field/column, and API node. A diagnostic
-MUST carry a source reference whenever the originating Business IR element is
-known. Missing provenance is a conformance failure. Concrete field names are an
-implementation serialization choice; the observable mapping MUST identify the
-originating Entity, Field, Relation, Pattern, or Presentation element.
+**Observable traceability** for Level 1 and Level 2 MUST be established on
+**Capability IR and diagnostics** (and any side structures the implementation
+documents), not by embedding source references inside every v2 Target IR node.
+Target IR MAY omit inline provenance; claiming conformance MUST NOT require
+non-empty source refs on each TIR table/column/endpoint when the reference
+implementation stores trace on CapIR instead.
 
-This requirement is normative. Appendix A only indexes its evidence.
+Diagnostics MUST carry a source reference whenever the originating Business IR
+element is known. Missing diagnostic provenance when the origin is known is a
+conformance failure. Appendix A indexes evidence; it MUST NOT contradict this
+section.
+
+> **R5（能力审计重裁）：** 废止「每个 TIR 节点 MUST 内嵌 source ref」的旧读法；side-car TIR trace 未立项前 MUST NOT 写成 MUST。
 
 | 能力 | Level 1 | Level 2 | Level 3 |
 |------|---------|---------|---------|

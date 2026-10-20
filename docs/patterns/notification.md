@@ -123,7 +123,7 @@ Expand 产生协作级 Capability IR 候选：
 
 `role:{l1_role}` 全员广播为 **proposed**（见「尚未确定的语义」）。
 
-非法 `events` / `auto_subscribe` 值、`rules[].recipients` 为空、`when` 不合谓词方言 → `PAT-002`。依赖 Pattern 缺失、`stakeholder:{code}` 岗位码不在字典、`field:{name}` 非 User/Group reference、`state_change` 无 lifecycle → `PAT-003`。
+非法 `events` / `auto_subscribe` 值、`rules[].recipients` 为空、`when` 不合谓词方言 → `PAT-002`。依赖 Pattern 缺失、`stakeholder:{code}` 岗位码不在字典、`field:{name}` 非 User/Group reference、`state_change` 无 lifecycle → `PAT-003`。重复的 `(event, when, recipients)` 元组 → `PAT-005`（按声明逐字比较，收件人顺序参与元组）。
 
 ## 权限是通知的前置（核心不变量）
 

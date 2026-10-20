@@ -1,5 +1,5 @@
 # Target: vue (v2) — Vite + Vue 3 + vue-router + TDesign, rendered by the
-# v2 pipeline (internal/render/v2) over the v2 Target IR (internal/tir2).
+# v2 pipeline (internal/render/v2) over the v2 Target IR (internal/tir).
 #
 # A target is data plus templates. It decides where files go and which
 # templates render them; it does not decide what the IR means. Everything this

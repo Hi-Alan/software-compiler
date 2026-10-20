@@ -351,6 +351,8 @@ diagnostics:
     condition: post_expansion_invariant_failed
   - code: PAT-DEPTH-001
     severity: error
+    # Status: reserved (cap-audit batch 3b) — a runtime data check. The compiler
+    # projects max_depth as a target intent; it cannot observe record depth.
     condition: max_depth_exceeded_at_runtime
     when_applies: params.max_depth is set
 

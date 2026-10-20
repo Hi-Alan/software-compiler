@@ -1,6 +1,6 @@
 # Target: vue-cap (v2) — Vite + Vue 3 + vue-router + TDesign with the cap
 # application shell, rendered by the v2 pipeline (internal/render/v2) over
-# the v2 Target IR (internal/tir2).
+# the v2 Target IR (internal/tir).
 #
 # The cap variant of the vue v2 target. It renders the same v2 TIR with the
 # same generic driver; what differs is the list page and the shell wiring,

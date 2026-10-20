@@ -1,0 +1,21 @@
+任务 4.5 已完成。
+
+**产出**
+- 新建 `docs/rfcs/RFC-0025-presentation-spec-x6.md`（draft，388 行）
+  - §7.1 覆盖 GAP-PRESENT-5（`views[]` 作者面）
+  - §7.2 覆盖 GAP-PRESENT-1（三分法 + advisory 四限制）
+  - §7.3 覆盖 GAP-PRESENT-2（layout 五 mode / slot / `$main` / 深度 / arrange）
+  - §7.4 覆盖 GAP-PRESENT-3/4/7（额外页、overlay-vs-page、冗余 path-less 非静默、component 折叠）
+  - §7.5 覆盖 GAP-PRESENT-6（区域 kind 选择面）
+  - §7.6 诊断契约汇总（24 个既有码，无新号）
+  - §3.2 指针 RFC-0020 F18、RFC-0007 §11.1，不重复立法
+  - §10.2 登记 STALE-PRESENT-1…4（`PRES-015` 未注册、`PAT-REG-012`、`groups[].interaction`、`presentation_defaults`）
+  - §11 给出 T1–T42 测试用例
+- 更新 `docs/rfcs/README.md`：Index 与落点台账均登记 0025
+- 新建 `docs/planning/integrate-sc-mini/reports/cap-audit-batch4-5-closeout.md`：grep 证据 + 残余清单
+
+**边界**
+- 未改 Go / schema / golden / `cel_types`；未 regen；未 commit。
+- PS 仍声明为 X6、Level Profile out-of-scope（D-37）；RFC 仅为作者面 MUST 与诊断契约。
+- `spec/06 §5.3` 码表登记留给 4.7；重复 path-less 诊断与 `PRES-015` 作为已知实现缺口登记，未开新号。
+- 未与 RFC-0024/0027 撞主题；注：其它域报告曾建议 0025，已在 RFC §12 记录编号争用。

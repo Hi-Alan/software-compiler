@@ -1,0 +1,119 @@
+# 能力审计 · WorkBuddy 派发令（Cursor → WB）
+
+- **日期**：2026-10-19
+- **CLI**：`docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh`
+- **cwd**：`/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini`
+- **已完成（勿重做）**：批次 1–3、`reports/cap-audit-batch{1,2,3}-closeout.md`；4.1/4.2、`reports/cap-audit-batch4-closeout.md`
+- **权威**：[`capability-audit-rulings-workbuddy.md`](capability-audit-rulings-workbuddy.md)（R1–R17）优先于 INDEX
+
+## 全局纪律（每条派发给 subagent 时附带）
+
+- ⛔ 不改 `templates/*/target.yaml` 的 `cel_types`
+- ⛔ 不开新诊断号；⛔ 不 regen golden；⛔ 不写 `.workbuddy/memory/**`
+- ⛔ 不跑全量 `targets.x6`；⛔ 除非 owner 指示不 commit
+- 同一文件编辑失败两次无新证据 ⇒ 停该条，写 closeout
+
+---
+
+## WorkBuddy CLI 派发记录
+
+| 时间 | 任务 | 结果 |
+|------|------|------|
+| 2026-10-19 | WB-4.3（`capability-audit-wb-prompt-4.3.txt`） | CLI 返回 **无 Write/Edit 权限**；见 `reports/cap-audit-wb-4.3-run.log`。Cursor 已按 WB 定稿补落盘 → `cap-audit-batch4-3-closeout.md` |
+| 2026-10-19 | WB-3b（`capability-audit-wb-prompt-3b.txt`） | ✅ `reports/cap-audit-batch3b-closeout.md`；日志 `cap-audit-wb-3b-run.log` |
+| 2026-10-19 | WB-4.2b（`capability-audit-wb-prompt-4.2b.txt`） | ✅ 更新 `cap-audit-batch4-closeout.md` §4.2；日志 `cap-audit-wb-4.2b-run.log` |
+| 2026-10-19 | WB-4.4（`capability-audit-wb-prompt-4.4.txt`） | ✅ `cap-audit-batch4-4-closeout.md` + `spec/09` + RFC-0027；日志 `cap-audit-wb-4.4-run.log` |
+| 2026-10-19 | WB-4.5（`capability-audit-wb-prompt-4.5.txt`） | ✅ RFC-0025 draft + `cap-audit-batch4-5-closeout.md`；日志 `cap-audit-wb-4.5-run.log` |
+| 2026-10-19 | WB-4.6（`capability-audit-wb-prompt-4.6.txt`） | ✅ RFC-0026 draft + `cap-audit-batch4-6-closeout.md`；日志 `cap-audit-wb-4.6-run.log` |
+| 2026-10-19 | WB-4.7（`capability-audit-wb-prompt-4.7.txt`） | ✅ `spec/06` §5.3 扩写 + `cap-audit-batch4-7-closeout.md`；日志 `cap-audit-wb-4.7-run.log` |
+| 2026-10-19 | WB-4.8（`capability-audit-wb-prompt-4.8.txt`） | ✅ RFC-0032 draft + `spec/07` §4.4 + `cap-audit-batch4-8-closeout.md`；日志 `cap-audit-wb-4.8-run.log` |
+| — | MCP `run_workbuddy_task` | **需 /login** |
+
+**本机重跑（需放行写权限）**：
+
+```bash
+codebuddy -p -y --permission-mode bypassPermissions \
+  "$(cat docs/planning/integrate-sc-mini/tasks/capability-audit-wb-prompt-4.3.txt)"
+```
+
+后续单 prompt 文件：`capability-audit-wb-prompt-{3b,4.2b,4.3,4.4,4.5,4.6,4.7,4.8}.txt`（同目录）。**4.4–4.8 已全部派发完成（2026-10-19）。**
+
+---
+
+## 派发顺序（一章一单，验收后再派下一单）
+
+| 序 | 任务文件 | closeout 产出 |
+|---|---|---|
+| **WB-4.3** | 本节 Prompt A | `reports/cap-audit-batch4-3-closeout.md` |
+| **WB-3b** | 本节 Prompt B | `reports/cap-audit-batch3b-closeout.md` |
+| **WB-4.2b** | 本节 Prompt C | 更新 `cap-audit-batch4-closeout.md` §4.2 |
+| **WB-4.4** | Prompt D | `reports/cap-audit-batch4-4-closeout.md` |
+| **WB-4.5–4.8** | [`capability-audit-batch4-backlog.md`](capability-audit-batch4-backlog.md) | 各写 `batch4-{5,6,7,8}-closeout.md` |
+
+---
+
+## Prompt A — WB-4.3 target 词汇表（当前应派）
+
+```text
+角色：WorkBuddy 主会话（可派 1 个 subagent 写 spec/RFC，你自己做 grep 验收）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- docs/planning/integrate-sc-mini/tasks/capability-audit-rulings-workbuddy.md（R3 R4 R9 R17）
+- docs/planning/integrate-sc-mini/reports/sc-mini-capability-audit-2026-10-19/CAP-TARGET-VOCAB-review.md §4（GAP-1…6、STALE-1/2）
+- internal/render/v2/target.go LoadTarget KnownFields
+- templates/gin/target.yaml 现行 16 键形状（对照 schemas/target.manifest.schema.yaml 与 docs/mvp/extending-targets.md 的旧形状）
+
+任务（4.3）：
+1. 新建 spec/10-target-vocabulary.md（INDEX §6 编号；Data Projection 用 spec/09 留给 4.4）。
+2. 新建 docs/rfcs/RFC-0024-target-manifest-vocabulary.md（draft）：Informative 附表可列方言名示例；Normative 指针 spec/10。
+3. 重写 schemas/target.manifest.schema.yaml 与 docs/mvp/extending-targets.md 到现行 manifest（STALE-1）；五份 target.yaml 头注释 internal/tir2→internal/tir（STALE-2，仅注释）。
+4. 立法：封闭顶层键、覆盖契约 vs 可缺省、成员槽 R9（逻辑槽/target 路由语法，本单只写 spec 不写生成代码）、分页 mode 闭集（page|cursor 与 author offset 的归一规则写清）。
+5. 不写 storage.i18n 策略选型（D-45）；只写「声明 localized_string 且无 storage.i18n ⇒ 构建失败」与指针 RFC-0007。
+6. 写 reports/cap-audit-batch4-3-closeout.md（grep 证据 + 未完成项）。
+
+禁止：改 Go（除若你误判需要 — 本单应零 Go）；改 cel_types。
+```
+
+**CLI 一键派（编排者）**：
+
+```bash
+docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-V4.1-Flash -p "$(sed -n '/^## Prompt A/,/^## Prompt B/p' docs/planning/integrate-sc-mini/tasks/capability-audit-wb-dispatch.md | sed '1d;$d')"
+```
+
+---
+
+## Prompt B — WB-3b 18 个 PAT active 零抛出
+
+```text
+角色：WorkBuddy 主会话，逐码单线程（禁止批量改 reserved）。
+
+必读：reports/sc-mini-capability-audit-2026-10-19/CAP-INFRA-DIAG-CONF-review.md CONF-INFRA-2 列表；internal/diagnostic/codes.go；code-mapping.md §5「有 raiser⇒active」。
+
+任务：对 registry 承诺且 active 但零抛出的 PAT 码逐条：找作者路径 → 补抛出点或改 StatusReserved + spec/03 registry 注释；看不清就停该码记入 closeout。
+
+测试：go test ./internal/diagnostic/... ./internal/pattern/... 窄范围。
+
+产出：reports/cap-audit-batch3b-closeout.md
+```
+
+---
+
+## Prompt C — WB-4.2b reporting Profile 补全
+
+```text
+补全 spec/03 与 level-2-profile 中 reporting 的 MUST（非仅 L2-RPT-001 informative）；对照 patterns/registry/reporting.yaml 与 internal/pattern/reporting.go。不展开分析轨 session（留给 4.6）。
+
+产出：更新 cap-audit-batch4-closeout.md §4.2 为「完成」。
+```
+
+---
+
+## Prompt D — WB-4.4 Data Projection
+
+```text
+新建 spec/09-data-projection.md + docs/rfcs/RFC-0027-data-projection.md（draft）；吸收 ADR-0001 / internal/projection 四层 L1–L4；R4 声明未执行与 DP 裁剪关系写一句。
+
+产出：reports/cap-audit-batch4-4-closeout.md
+```

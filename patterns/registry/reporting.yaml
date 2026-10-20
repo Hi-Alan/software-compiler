@@ -3,7 +3,7 @@ __metadata:
   category: data
   conformance_level: optional
   created_at: "2026-08-27"
-  updated_at: "2026-10-08"
+  updated_at: "2026-10-19"
   description: >-
     Data pattern defining declarative query capabilities on a host entity:
     metrics (aggregations over a closed aggregate set), time ranges, dimensions
@@ -15,7 +15,7 @@ __metadata:
   evidence_strength: weak
   layer: business
   name: reporting
-  normative_status: level-2-proposed
+  normative_status: specified
   rfc: docs/rfcs/RFC-0018-reporting-metrics-breakdown.md
   status: accepted
   version: "0.3.0"
@@ -119,6 +119,10 @@ metric_def:
       description: >-
         Canonical metric identifier (^[a-z][a-z0-9_]*$, unique within the
         host's metrics list).
+    label:
+      type: string
+      description: >-
+        Presentation label carried through CapIR; no semantic effect.
     agg:
       type: string
       enum: [count, count_distinct, sum, avg, median, min, max]
@@ -171,6 +175,10 @@ range_def:
       type: string
       description: >-
         Range identifier (^[a-z][a-z0-9_]*$, unique per host, PAT-RPT-020/021).
+    label:
+      type: string
+      description: >-
+        Presentation label carried through CapIR; no semantic effect.
     kind:
       type: string
       enum: [calendar, rolling]
@@ -208,6 +216,10 @@ dimension_def:
       description: >-
         Dimension identifier (^[a-z][a-z0-9_]*$, unique per host; shared with
         breakdown names, PAT-RPT-012).
+    label:
+      type: string
+      description: >-
+        Presentation label carried through CapIR; no semantic effect.
     field:
       type: string
       description: >-
@@ -237,6 +249,10 @@ breakdown_def:
     name:
       type: string
       description: Breakdown identifier (same name discipline, PAT-RPT-012).
+    label:
+      type: string
+      description: >-
+        Presentation label carried through CapIR; no semantic effect.
     metric:
       type: string
       description: >-
@@ -314,7 +330,8 @@ diagnostics:
   # internal/diagnostic/codes.go (authoritative for severity/meaning) and
   # docs/planning/integrate-sc-mini/code-mapping.md §4.9 (per-code
   # provenance, updated by RFC-0018 §9). This block lists the codes this
-  # pattern's Expand raises, with the condition that fires them.
+  # pattern declares; the Status note per entry says whether Expand raises it
+  # today (cap-audit batch 3b).
   - code: PAT-RPT-001
     severity: error
     message: "metric.field does not resolve to a field on the host entity."
@@ -468,6 +485,9 @@ diagnostics:
 
   - code: PAT-RPT-WARN-001
     severity: warning
+    # Status: reserved (cap-audit batch 3b) — compile-time checkable, but
+    # Pattern Expand has no warning channel, and Requires() stays empty on
+    # purpose (reporting composes with any entity).
     message: >-
       Reporting declared on a host without crud; results degrade. Ensure CRUD
       is present before enabling reporting.

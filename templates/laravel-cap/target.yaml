@@ -1,6 +1,6 @@
 # Target: laravel-cap (v2) — Laravel + MySQL with the full policy product,
 # rendered by the v2 pipeline (internal/render/v2) over the v2 Target IR
-# (internal/tir2).
+# (internal/tir).
 #
 # The cap variant of the laravel v2 target. It renders the same v2 TIR with
 # the same generic driver; what differs is artifact organization and query
@@ -106,7 +106,7 @@ storage:
       expr: "COALESCE(MAX({column}), 0)"
     median:
       query: >-
-        SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v,
+        SELECT AVG(_m._v) AS _v FROM (SELECT {column} AS _v,
         ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt
         FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE
         _m._rn >= _m._cnt / 2.0 AND _m._rn <= _m._cnt / 2.0 + 1

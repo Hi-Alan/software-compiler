@@ -1,68 +1,51 @@
-# Target manifest schema (informative)
-# Declares how a templates/<target>/ bundle is rendered by the generic pipeline.
+# Target manifest schema (informative — MUST stay aligned with internal/render/v2/target.go LoadTarget)
+# STALE v1 fields globals/steps removed (S3d). Authority: spec/10-target-vocabulary.md
 
 type: object
-required: [name, kind, skeleton, overlays, numeric]
+additionalProperties: false
+required: [name, kind, driver, root, skeleton, overlays, language, pagination, transport, paths]
 properties:
-  name:
-    type: string
-    description: CLI target name (--backend / --frontend)
-  kind:
-    type: string
-    enum: [backend, frontend]
-  skeleton:
-    type: string
-    description: Relative path under templates/<target>/
-  overlays:
-    type: string
-    description: Relative path under templates/<target>/
-  driver:
-    type: string
-    description: "generic (default CRUD steps) or a registered L2 specialized driver id"
-    enum: [generic]
-  globals:
-    type: array
-    items:
-      type: string
-      enum: [php, vue]
-    description: Which shared Jet helper bundles to register
-  steps:
-    type: array
-    description: Declarative pipeline steps (required for driver generic)
-    items:
-      type: object
-      required: [op]
-      properties:
-        op:
-          type: string
-          enum: [copy_skeleton, backend_crud, frontend_crud]
-        id: { type: string }
-        paths:
-          type: object
-          additionalProperties: { type: string }
-        icons:
-          type: object
-          additionalProperties: { type: string }
+  name: { type: string }
+  kind: { type: string, enum: [backend, frontend] }
+  driver: { type: string, enum: [generic] }
+  root: { type: string }
+  skeleton: { type: string }
+  overlays: { type: string }
+  language:
+    type: object
+    required: [types]
+    properties:
+      types:
+        type: object
+        additionalProperties: { type: string }
+  storage:
+    type: object
+    properties:
+      column_types: { type: object, additionalProperties: { type: string } }
+      aggregates: { type: object }
+      buckets: { type: object }
+      key_cast: { type: object }
+      i18n: { type: object }
   numeric:
     type: object
-    description: >
-      Numeric conversion conventions (RFC-0017). Rounding is a target
-      convention, never a compiler built-in: the compiler MUST NOT pick a mode
-      on its own. Required so that "target omits numeric.rounding" is a schema
-      error rather than a silent default.
-    additionalProperties: false
-    required: [rounding]
     properties:
       rounding:
         type: string
-        description: >
-          Rounding mode used wherever a narrowing cast or a lossy unit
-          conversion produces a fraction. Semantics only; each target maps it to
-          its own language / DB facilities.
         enum: [half_up, half_even, half_down, toward_zero, away_from_zero, floor, ceiling]
-      scale_mode:
-        type: string
-        description: >
-          Whether the target honours the unit table's scale for money/quantity
-          or takes the field-level override.
-        enum: [from_unit_table, from_field]
+  action:
+    type: object
+    properties:
+      cel_types: { type: object, additionalProperties: { type: string } }
+  pagination:
+    type: object
+  transport:
+    type: object
+  service:
+    type: object
+  paths:
+    type: object
+    additionalProperties: { type: string }
+  verify:
+    type: array
+  runtime:
+    type: object

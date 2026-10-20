@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 )
 
@@ -231,5 +232,31 @@ func TestNotificationAutoSubscribeAssigneeRequiresAssignment(t *testing.T) {
 	}
 	if caps.Notification == nil {
 		t.Fatal("expected notification capabilities")
+	}
+}
+
+func TestNotificationRejectsDuplicateRuleTuple(t *testing.T) {
+	host := pattern.HostEntityFrom(
+		"Incident",
+		"事件",
+		[]pattern.HostField{{Name: "title", Type: "string"}},
+		[]string{"title"},
+		[]string{"title"},
+	)
+
+	_, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+		{Name: "notification", Params: map[string]any{
+			"rules": []map[string]any{
+				{"event": "create", "recipients": []string{"owner"}},
+				{"event": "create", "recipients": []string{"owner"}},
+			},
+		}},
+	})
+	if err == nil {
+		t.Fatal("expected a duplicate (event, when, recipients) tuple to fail")
+	}
+	diags := diagnostic.FromError(err)
+	if len(diags) != 1 || diags[0].Code != "PAT-005" {
+		t.Fatalf("diagnostics = %+v, want one PAT-005", diags)
 	}
 }

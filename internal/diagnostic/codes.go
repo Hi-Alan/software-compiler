@@ -92,8 +92,12 @@ var codeTable = []CodeDef{
 	{Code: "PAT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "pattern params are not well formed", Status: StatusActive},
 	{Code: "PAT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "host requirements are not satisfied (field, enum, or prerequisite missing)", Status: StatusActive},
 	{Code: "PAT-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a pattern's declared Requires() prerequisite is absent from the host", Status: StatusActive},
+	// PAT-005 is raised by internal/pattern/notification.go for a repeated
+	// (event, when, recipients) tuple.
 	{Code: "PAT-005", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "duplicate declaration within the pattern (e.g. repeated notification rule tuple)", Status: StatusActive},
-	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusActive},
+	// PAT-020 is a warning (soft-delete auto-injects deleted_at), and pattern
+	// Expand has no warning channel; reserved until that channel exists.
+	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusReserved},
 
 	// crud actions subset param (RFC-0020 §5). The closed set is
 	// {list, get, create, update, delete}; the default is all five verbs, so
@@ -112,23 +116,29 @@ var codeTable = []CodeDef{
 	//
 	// Drift: the Go call sites in internal/pattern/attachment.go emit the
 	// `PAT-ATT-*` segment, while patterns/registry/attachment.yaml declares
-	// `PAT-ATTC-*` for the same four conditions. The Go spelling is registered
-	// as active because that is what the compiler actually emits today; the
-	// registry spelling is registered alongside it so neither is unregistered.
-	// Reconciling the two is S3b's call, not S2a's: renaming either side changes
-	// observable diagnostics. See reports/S2a.md.
+	// `PAT-ATTC-*` for the same four conditions. The Go spelling is active
+	// because that is what the compiler actually emits today. The registry
+	// spelling is reserved (cap-audit batch 3b, CONF-INFRA-2): 001's condition
+	// is already raised as PAT-ATT-001, 002/003 are runtime upload checks with
+	// no compile-time author path, and 004 needs target-adapter knowledge that
+	// Pattern Expand does not have. Reconciling the two spellings is RFC-0031's
+	// call: renaming either side changes observable diagnostics.
 	{Code: "PAT-ATT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment requires the host entity to have at least one field", Status: StatusActive},
 	{Code: "PAT-ATT-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment storage_backend is not one of the allowed providers", Status: StatusActive},
 	{Code: "PAT-ATT-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "attachment max_file_size_bytes is below the 1KB floor", Status: StatusActive},
-	{Code: "PAT-ATTC-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-001 (attachment requires host fields)", Status: StatusActive},
-	{Code: "PAT-ATTC-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-002 (upload MIME type not allowed)", Status: StatusActive},
-	{Code: "PAT-ATTC-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-003 (upload exceeds max_file_size_bytes)", Status: StatusActive},
-	{Code: "PAT-ATTC-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "storage provider has no compliant target adapter", Status: StatusActive},
-	{Code: "PAT-ATTC-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "access inheritance has no parent entity relation defined", Status: StatusActive},
+	{Code: "PAT-ATTC-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "registry spelling of PAT-ATT-001 (attachment requires host fields); the condition is raised as PAT-ATT-001 today", Status: StatusReserved},
+	{Code: "PAT-ATTC-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "an uploaded file's MIME type is not in allowed_content_types (runtime upload check)", Status: StatusReserved},
+	{Code: "PAT-ATTC-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "an uploaded file exceeds max_file_size_bytes (runtime upload check; the declared 1KB floor is PAT-ATT-003)", Status: StatusReserved},
+	{Code: "PAT-ATTC-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "the storage provider has no compliant target adapter (target capability, not a declaration check)", Status: StatusReserved},
+	{Code: "PAT-ATTC-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "access inheritance has no parent entity relation defined", Status: StatusReserved},
 
 	{Code: "PAT-CONFLICT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "conflicting pattern claims are unresolved", Status: StatusActive},
-	{Code: "PAT-DEPTH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "maximum tree depth exceeded at runtime", Status: StatusActive},
-	{Code: "PAT-DG-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "master-detail constraint violated (see master-detail.yaml)", Status: StatusActive},
+	// PAT-DEPTH-001 is a runtime data check (max_depth is projected as an
+	// intent for the target), so the compiler has no author path for it.
+	{Code: "PAT-DEPTH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "maximum tree depth exceeded at runtime", Status: StatusReserved},
+	// PAT-DG-001 is raised by internal/pattern/masterdetail.go when
+	// delete_guard is declared without lifecycle on the host.
+	{Code: "PAT-DG-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "delete_guard is declared but the host has no lifecycle pattern", Status: StatusActive},
 	{Code: "PAT-INV-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "post-expansion capability invariant failed", Status: StatusActive},
 	{Code: "PAT-INV-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter tier exceeds level 1", Status: StatusActive},
 	{Code: "PAT-PERM-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "permission claim is not expressible (deny/revoke/except, or org-scope tightening)", Status: StatusActive},
@@ -173,7 +183,9 @@ var codeTable = []CodeDef{
 	{Code: "PAT-RPT-026", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "rolling range declares a missing or non-positive window_days (sc-mini MET-007)", Status: StatusActive},
 	{Code: "PAT-RPT-027", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "ranges sharing a name across hosts disagree on kind, period, window_days, or offset (new check, RFC-0018 §5.2)", Status: StatusActive},
 	{Code: "PAT-RPT-028", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "L1 authorization pruning: a reporting aggregate or grouping field is not readable at DP layer 1, so the metric cannot be projected (new check, RFC-0018 §10)", Status: StatusActive},
-	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusActive},
+	// PAT-RPT-WARN-001 is a legal-declaration warning; pattern Expand has no
+	// warning channel, and ReportingPattern.Requires() stays empty on purpose.
+	{Code: "PAT-RPT-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "reporting is declared on a host without crud, so results degrade", Status: StatusReserved},
 
 	// search Pattern.
 	{Code: "PAT-SRCH-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "no searchable fields are available on the host", Status: StatusActive},
@@ -184,14 +196,28 @@ var codeTable = []CodeDef{
 	// rather than deleted; it activates if the crud precondition is ever relaxed.
 	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host (unreachable: PAT-004 fires first because search.Requires()[\"crud\"])", Status: StatusReserved},
 	{Code: "PAT-SRCH-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter operator set or pagination mode is invalid", Status: StatusActive},
-	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusActive},
-	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search configuration degrades at runtime (see search.yaml)", Status: StatusActive},
+	// PAT-SRCH-WARN-001/002 are compile-time checkable but pattern Expand has
+	// no warning channel. WARN-001's construction in search.go was discarded
+	// (a literal is not a raiser), so both are reserved.
+	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusReserved},
+	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search declares no fields and the host has no list_columns, so the filterable surface is empty", Status: StatusReserved},
 
 	// validation Pattern.
+	//
+	// PAT-VAL-002..004 are conditions patterns/registry/validation.yaml
+	// declares, but none has an author path in the implemented param surface
+	// (cap-audit batch 3b, CONF-INFRA-2), so they stay reserved:
+	//   - 002 needs a graph of cross_field_dependency rules; the implementation
+	//     decodes one object with fields + condition_expr, not a rule graph;
+	//   - 003 needs the target's regex engine (the registry says PCRE or RE2);
+	//     Expand has no target context, so a Go-side check would misjudge a
+	//     PCRE-only pattern;
+	//   - 004's duplicate rule name is PAT-VAL-006 per code-mapping.md §4.4;
+	//     this number's condition has no declaration site on the param face.
 	{Code: "PAT-VAL-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed", Status: StatusActive},
-	{Code: "PAT-VAL-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
-	{Code: "PAT-VAL-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
-	{Code: "PAT-VAL-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "validation constraint is malformed (see validation.yaml)", Status: StatusActive},
+	{Code: "PAT-VAL-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "cross-field dependency rules form a cycle, so no deterministic firing order exists", Status: StatusReserved},
+	{Code: "PAT-VAL-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a format_pattern regex does not compile in the target's regex engine", Status: StatusReserved},
+	{Code: "PAT-VAL-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "two validation rules in the same host entity share one name", Status: StatusReserved},
 	// RFC-0020 §6/§7: the kernel Constraint grows kind=precondition and the
 	// on: [action] qualifier (legal on precondition and validation). These
 	// three codes police that surface; they land with S5b-B (code-mapping.md
@@ -208,16 +234,25 @@ var codeTable = []CodeDef{
 	// own `require` form: the same shape at a different declaration site is a
 	// different fix for the author.
 	{Code: "PAT-VAL-020", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "a predicate on a presentation relation is outside the closed operator set, is missing its right-hand operand, or is absent where the relation's class requires one", Status: StatusActive},
-	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
-	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "validation degrades at runtime (see validation.yaml)", Status: StatusActive},
+	// PAT-VAL-WARN-001/002 are compile-time checkable from the params and the
+	// host, but pattern Expand has no warning channel: it returns error only,
+	// and a warning must not fail the build. Reserved until that channel
+	// exists (same blocker as the other warning codes in this batch).
+	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "range_check bounds are valid but narrower than the field type's intrinsic range", Status: StatusReserved},
+	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "a unique constraint is declared on a field only admin users may write", Status: StatusReserved},
 
 	// webhook Pattern.
+	//
+	// PAT-WB-004/005 are registry-declared warnings with no raiser
+	// (cap-audit batch 3b, CONF-INFRA-2): 004 is compile-time checkable but
+	// pattern Expand has no warning channel, and 005's endpoint URL is runtime
+	// configuration, not a declared param.
 	{Code: "PAT-WB-000", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "webhook configuration is incomplete", Status: StatusActive},
 	{Code: "PAT-WB-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "hmac_algorithm must be HMAC-SHA256", Status: StatusActive},
 	{Code: "PAT-WB-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "endpoint_url exceeds the maximum length", Status: StatusActive},
 	{Code: "PAT-WB-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "webhook retry or delivery configuration is invalid", Status: StatusActive},
-	{Code: "PAT-WB-004", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "webhook degrades at runtime (see webhook.yaml)", Status: StatusActive},
-	{Code: "PAT-WB-005", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "webhook degrades at runtime (see webhook.yaml)", Status: StatusActive},
+	{Code: "PAT-WB-004", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "base_interval_seconds is 1..4, below the safe floor of 5", Status: StatusReserved},
+	{Code: "PAT-WB-005", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "the delivery endpoint uses http:// in production mode", Status: StatusReserved},
 
 	// ---- Field visibility (V1 decision: write_only / sensitive) ----------
 	// Source: reports/S3-0-decisions.md §3.3, which adopts sc-mini's two-tier
@@ -264,6 +299,9 @@ var codeTable = []CodeDef{
 	// state can present. One code for all three would leave the author unable
 	// to tell "I typed the name wrong" from "this rule cannot be shown here".
 	{Code: "PRES-013", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction binding names a constraint the host entity does not declare", Status: StatusActive},
+	// code-mapping.md §4.12 / theory/INTERACTION.md §2.3.2: rule-bound relations
+	// project onto form controls only.
+	{Code: "PRES-015", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "interaction binding is not hosted by a form view", Status: StatusActive},
 	{Code: "PRES-024", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction shell cannot project the bound constraint (an invariant has no per-row projection; a CEL rule has no closed-set predicate form)", Status: StatusActive},
 	{Code: "PRES-048", Severity: SeverityError, Namespace: NamespacePresentation, Meaning: "an interaction shell binds a field-vs-field ordering rule, which no control state can present", Status: StatusActive},
 	// The business-layer refusal and the advisory channel's four diagnostics

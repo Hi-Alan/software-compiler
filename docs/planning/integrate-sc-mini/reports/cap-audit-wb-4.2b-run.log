@@ -1,0 +1,25 @@
+已完成 4.2b（reporting 落点）。
+
+**spec/03-patterns.md**
+- §2.2 增 Level 2 可选 `reporting` 参数签名
+- §3.3 `reporting` 状态改为 **Specified（Level 2 可选）**
+- 新增 §4.2：metrics / ranges / dimensions / breakdowns 的规范性展开摘要，覆盖 agg 闭集、类型门、`date_field`、filter 闭集、跨宿主同名 range 恒等、via/bucket、同宿主 breakdown、CEL 投影闸门
+- §7 增 reporting 符合性行
+
+**spec/level-2-profile.md**
+- §1 定级为 Level 2 optional surface
+- §5 拆为 5.1 Lifecycle / 5.2 Reporting
+- 新增 `L2-RPT-001..005` MUST：可选面、L1 读投影（`PAT-RPT-028`）、聚合空集与结果形状、请求面 L3 预留、`reporting.x6` 可执行闸门
+
+**配套一致性**
+- `patterns/registry/reporting.yaml`：`normative_status` → `specified`，补四个子结构的 `label`
+- `docs/patterns/reporting.md`：状态与规范指针同步
+- `reports/cap-audit-batch4-closeout.md` §4.2 → **完成（文本批）**
+- PROGRESS / 施工单状态同步
+
+**验证**
+- `go test ./internal/diagnostic` 通过
+- Markdown 链接与 YAML 解析通过
+- `internal/conformance` 因依赖下载超时未运行
+
+残余：`CONF-RPT-02`（模板 median 空集 `COALESCE(...,0)`）与新增 `L2-RPT-003` 相反，属实现批，已在 closeout 标注。分析轨 session 未展开。

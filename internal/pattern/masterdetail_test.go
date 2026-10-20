@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 func TestMasterDetailExpandMarksCollection(t *testing.T) {
@@ -114,3 +115,17 @@ func TestMasterDetailRenderTouches(t *testing.T) {
 }
 
 var _ = capir.EntityCapabilities{}
+
+func TestMasterDetailDeleteGuardRequiresLifecycle(t *testing.T) {
+	host := HostEntity{Name: "Quote"}
+	_, err := DefaultRegistry().ExpandEntity(host, []PatternRef{
+		{Name: "master-detail", Params: map[string]any{"delete_guard": "status == 'draft'"}},
+	})
+	if err == nil {
+		t.Fatal("expected delete_guard without lifecycle to fail")
+	}
+	diags := diagnostic.FromError(err)
+	if len(diags) != 1 || diags[0].Code != "PAT-DG-001" {
+		t.Fatalf("diagnostics = %+v, want one PAT-DG-001", diags)
+	}
+}

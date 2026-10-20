@@ -59,6 +59,8 @@ RFC `accepted` 仅表示设计决策被接受；未被当前 Profile 纳入时�
 | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | Action / Capability 层章节槽位 |
 | [06-processing-and-diagnostics.md](06-processing-and-diagnostics.md) | 处理阶段、确定性、诊断分类 |
 | [07-conformance.md](07-conformance.md) | 一致性级别声明方式 |
+| [09-data-projection.md](09-data-projection.md) | Data Projection L1–L4、授权分拣与诊断（RFC-0027） |
+| [10-target-vocabulary.md](10-target-vocabulary.md) | Target manifest 闭集与缺声明语义（RFC-0024） |
 | [08-versioning-and-evolution.md](08-versioning-and-evolution.md) | 版本、兼容、RFC、弃用 |
 | [level-1-profile.md](level-1-profile.md) | Level 1 可执行范围、语义与 conformance gates |
 | [level-2-profile.md](level-2-profile.md) | Level 2 累计 Profile、BIR 0.2 与生成目标验收 |

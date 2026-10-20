@@ -334,6 +334,8 @@ diagnostics:
 
   - code: PAT-WB-004
     severity: warn
+    # Status: reserved (cap-audit batch 3b) — compile-time checkable, but
+    # Pattern Expand has no warning channel.
     condition: >-
       base_interval_seconds_below_safe_threshold
     description: >-
@@ -341,6 +343,8 @@ diagnostics:
 
   - code: PAT-WB-005
     severity: warn
+    # Status: reserved (cap-audit batch 3b) — the endpoint URL is runtime
+    # delivery configuration, not a declared pattern param.
     condition: >-
       http_endpoint_used_in_production_mode
     description: >-

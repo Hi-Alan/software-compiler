@@ -1,0 +1,17 @@
+角色：WorkBuddy 主会话。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- tasks/capability-audit-rulings-workbuddy.md
+- reports/sc-mini-capability-audit-2026-10-19/CAP-INFRA-DIAG-CONF-review.md（CONF-INFRA-2/3、命名空间表缺口）
+- spec/06-processing-and-diagnostics.md §5.3 现状；internal/diagnostic/codes.go；reports/cap-audit-batch3b-closeout.md §5–6（PAT active⇔raiser、PRES-PROJ/WIRE 待登记）
+- spec/09-data-projection.md §5（PRES-PROJ/WIRE 码义已写，待进 06）
+
+任务（4.7）：
+1. 就地扩写 spec/06 §5.3「诊断码命名空间」：补全 PAT/PRES/PRES-PROJ/WIRE/CAP/… 族登记表（与 codes.go 已注册 active 码对齐；reserved 可标 reserved）；写 active⇔raiser 的规范义务（informative 指向 conformance 测试方向，本单不加 Go 测试）。
+2. 吸收 batch3b 旁证：warning 通道缺口、PAT 族双向闸门建议写为 MUST/SHOULD 分层。
+3. 不新开诊断号；不重编号；不改 codes.go。
+4. reports/cap-audit-batch4-7-closeout.md + grep 证据。
+
+禁止：改 Go；regen golden；commit。

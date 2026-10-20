@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Status** | `accepted`（owner 2026-10-15。D1–D7、locale 拼写、JSON 形状已写入 §11。阶段 B 未派。） |
+| **Status** | `accepted`（owner 2026-10-15。D1–D7、locale 拼写、JSON 形状已写入 §11。**§11 阶段 B 已交付**（S6b-B，BIR 0.6）。） |
 | **Created** | 2026-07-27 |
 | **Updated** | 2026-10-15（owner 批准 §11 裁定）。2026-10-09：S6b-A 新增 §11，报告 `docs/planning/integrate-sc-mini/reports/S6b-A.md` |
 | **Closes** | `lookup.yaml` `unspecified.localization: [display_i18n, code_plus_name]`（"No cross-system normative shape yet"） |
@@ -271,6 +271,19 @@ sc-mini 实测的生产者在 `internal/pass/i18n_keys.go` 与 `internal/pass/lo
 
 **表单字段不引入视图级副本**：sc-mini 的表单字段复用实体级 key（`i18n_stamp.go:41-45` 只在 `LabelKey` 为空时填 `keyEntityFieldLabel`），本 RFC 沿用——页面级字段标签若要覆盖，走 PS 的列/字段 label，不新增 `<viewID>.fields.<f>.label` 这一族 key。
 
+#### 11.1.1 坐标代数（ViewID 与未知键判定）
+
+**ViewID（#6 / #7 的 `<viewID>`）** MUST 由页面路径唯一派生，与参考实现一致：
+
+1. 去掉 leading `/`；
+2. 将 `/` 替换为 `.`；
+3. 去掉路由参数前的 `:`（例：`/customers/:id/edit` → `customers.id.edit`）；
+4. 空路径 → `root`。
+
+**MenuKey（#9）** MUST 为 `menu.` + path 去掉首 `/` 并将 `/` 换为 `.`。
+
+**I18N-005 / I18N-006 的坐标比较** MUST 只比较 key 的**第一个点段**（top-level coordinate）是否在 IR 派生闭集内；chrome 前缀 `{ui., err., locale.}` MUST 显式排除（见 §11.1 第 12 行）。
+
 ### 11.2 静态轨：语料文件位置
 
 **输入语料（编译器输入契约，非 target 词汇）：**
@@ -283,7 +296,8 @@ sc-mini 实测的生产者在 `internal/pass/i18n_keys.go` 与 `internal/pass/lo
     <locale>.yaml                 # 每个目标语言一个文件；源语言不写语料
 ```
 
-- 目录定位沿用 `presentation.LoadFromDir(inputDir)` 的既有形状：默认 `<输入目录>/i18n/`，可用 CLI 的语料目录参数覆盖。**该参数是定位参数，不是 target 词汇**——同一份语料同时喂 vue-cap 与 laravel-cap，换 target 不变。
+- 目录定位沿用 `presentation.LoadFromDir(inputDir)` 的既有形状：**固定**为 `<输入目录>/i18n/`（D-45 #28-⑦；**不提供** CLI 语料目录覆盖参数）。
+- 文件名 locale **不在**应用级 `locales:` 清单中的语料文件 MUST NOT 被静默丢弃；实现 MUST 发出可见 warning（R6），编译仍 MAY 继续。
 - **文件名即 locale**，`locale:` 的可选冗余断言见 §11.4。
 - 输入语料 **不是产物**：不进 staging、不进 `.scc-manifest.json`，因此不受「不在 manifest 里、也不是 once 的文件在发布时被清掉」（D-output）的约束。**阶段 B 必须保证输入语料目录不在产物树内**，否则会被发布逻辑清掉（`reports/S3-0-estimate.md` §7.6 已登记同类风险）。
 
@@ -449,7 +463,7 @@ entities: [...]
 | 产物语料 | `paths.i18n_catalog: "lang/{{ .Locale }}/{{ .Group }}.php"`——按 Laravel 的 group 语义，group 由 key 的顶层坐标分类 |
 | group 闭集 | `{app, entities, views, menu, ui, errors}`：#1 → `app`；#2–#5 → `entities`；#6–#7 → `views`；#9 → `menu`；运行时 `err.*` → `errors`。#8、#10、#11 不产出。chrome 归 target，故 `ui` 组只在 target 自有 chrome 落入产物时才产出——**无对应 key 的 group 不产出文件** |
 | 写语义 | **generated**（每编重写，进 manifest） |
-| 校验消息 | FormRequest 的 `messages()` 返回 `<Entity>.constraints.<name>.message` 的 **key**，由 `Lang::get` 解析；运行时错误返回 `err.*` 的 key |
+| 校验消息 | 控制器侧 `Lang::get('<Entity>.constraints.<name>.message')` 解析 constraint 消息 key；运行时错误返回 `err.*` 的 key（**不**使用 FormRequest `messages()` 形态） |
 | locale 协商 | `Accept-Language` → 命中应用级 `locales` 之一，否则源语言（sc-mini 的 `Negotiate` 行为作为参考，实现在 target 侧） |
 | 动态轨 | example 可选每实体一列 JSON。列类型由 `storage.i18n.column_type` 声明；文档形状 MUST 为 `{字段: {locale: 文本}}`。model cast 与 Resource 按字段键展开，并按 C8 / C9 裁剪 |
 

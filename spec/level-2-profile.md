@@ -17,8 +17,9 @@ It adds the following closed, executable set:
 `lookup` is a reference-implementation extension and is not a Level 2 MUST.
 org-scope, sharing, field-security, permission propagation, aggregate or
 multi-hop CEL, injected functions, approval, free workflow,
-`percent`/`journal`/`integer`（0.4 候选）,
+`percent`/`journal`（0.4 候选）,
 Presentation Spec, Interaction Pattern, and authentication UI are out of scope.
+`integer`, `boolean`, and `principal` are in scope as kernel scalar types (see [02-kernel.md §2.4](02-kernel.md)).
 `lookup` is a reference-implementation extension and is not a Level 2 MUST.
 money/decimal/quantity/address were previously in scope and have been specified
 since 0.3.0 — they are no longer listed here.
@@ -26,11 +27,17 @@ since 0.3.0 — they are no longer listed here.
 ([RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md)) — they are no longer
 listed here.
 
+`reporting` is a **Level 2 optional surface**: an implementation MAY reject a
+document that declares it. An implementation that accepts
+`patterns: [reporting]` MUST satisfy §5.2 and
+[03-patterns.md §4.2](03-patterns.md). It is not part of the closed Core set
+above.
+
 ## 2. Serialization and compatibility
 
 **L2-SER-001 — Versioned closed serialization.**
 
-- A Level 2 document MUST declare `version: "0.2"`.
+- A Level 2 document MUST declare a root `version` in **`"0.1"` … `"0.6"`** (inclusive). Each capability MUST be gated by its BIR version threshold; declaring a type or construct below its gate MUST emit `PROC-001` (unsupported for that root version).
 - A `0.1` document is validated strictly against the Level 1 Profile and MUST
   reject Level 2 fields, relation strength, Pattern parameters, and Patterns.
 - Unknown fields and multiple YAML documents are `PROC-004`.
@@ -55,8 +62,9 @@ constraints:
     message: 数量必须大于零
 ```
 
-`kind` is `validation` or `invariant`; `target` is required for validation and
-omitted for invariant.
+`kind` is `validation`, `invariant`, or `precondition` (precondition is
+annotation-only in Level 2; MUST NOT affect projection or runtime). `target` is
+required for validation and omitted for invariant.
 
 ## 4. CEL subset
 
@@ -70,13 +78,58 @@ I/O, and runtime interpretation are forbidden. Type errors are
 `EXPR-TYPE-001`, unknown references are `EXPR-REF-001`, and expressions outside
 the portable projection subset are `EXPR-PROJ-001`.
 
-## 5. Lifecycle
+## 5. Lifecycle and reporting
+
+### 5.1 Lifecycle
 
 **L2-LIFE-001 — Single-field lifecycle.** `lifecycle` requires `field`, non-empty `states`, `initial`, and explicit
 `transitions`. The field MUST be an enum whose values equal the state set.
 Every transition has `from`, `to`, and `action`; `(from, action)` MUST be
 unique. The state field cannot be changed by CRUD update. Create assigns the
 initial state and transitions execute atomically through a dedicated endpoint.
+
+### 5.2 Reporting (Level 2 optional)
+
+**L2-RPT-001 — Optional Level 2 surface.** `reporting` is not part of the closed
+Level 2 Core set in §1. An implementation MAY reject a document that declares
+`patterns: [reporting]`. An implementation that accepts it MUST implement the
+declaration and expansion semantics in [03-patterns.md §4.2](03-patterns.md) and
+the Level 2 gates below.
+
+**L2-RPT-002 — Layer-1 read projection.** Consistent with the non-widening
+invariant in [03-patterns.md §4.2](03-patterns.md), every field consumed by a
+metric (aggregate field, window anchor, scope-filter field, CEL identifier) or
+by a dimension (grouping field, including the terminal field of a `via` chain)
+MUST be in the host's Layer-1 read projection. A field pruned at Layer 1 MUST
+emit `PAT-RPT-028` and the affected metric MUST NOT be projected. An
+implementation MUST NOT degrade a pruned metric to an empty cell or to zero.
+
+**L2-RPT-003 — Aggregate and result shape.** `sum`, `avg`, `min`, and `max` over
+an empty set MUST read 0; `median` over an empty set MUST read NULL/empty and
+MUST NOT be coalesced to 0. For a closed-set dimension (a plain `enum` or
+`boolean` field), the response MUST carry every declared key in declaration
+order for each declared range and MUST zero-fill rows that the query did not
+return; keys outside the declared set MUST be discarded. Runtime-set dimensions
+(`bucket`, `via`, and reference-terminal groupings) MUST NOT be zero-filled and
+MUST follow the query's key order. A NULL grouping key MUST land on the
+deterministic empty key `""` and MUST NOT be dropped.
+
+**L2-RPT-004 — Request-side surface is reserved (L3).** `filters`,
+`sort_fields`, and `max_page_size` MUST be carried into CapIR verbatim.
+`filters[].field` MUST be non-empty and `filters[].operator` MUST be one of
+`eq | neq | gt | lt | gte | lte | in` (`PAT-RPT-011`); this vocabulary MUST NOT
+be conflated with the metric-scope operator vocabulary in
+[03-patterns.md §4.2](03-patterns.md). Until Data Projection L3 grows a reporting
+consumer, targets and runtimes MUST NOT interpret these keys on their own. An
+implementation that claims `max_page_size` enforcement MUST enforce it
+target-side; it MUST NOT silently ignore it.
+
+**L2-RPT-005 — Executable gate.** An implementation claiming Level 2 reporting
+support MUST pass [`conformance/extensions/reporting.x6`](../conformance/extensions/reporting.x6/manifest.yaml):
+the clean base MUST compile, every negative case MUST emit its expected
+`PAT-RPT-*` / `EXPR-PROJ-001`, and the artifact assertions MUST hold. This suite
+is necessary, not sufficient: L2-RPT-002..004 are normative even where the suite
+has no case.
 
 ## 6. Authorization
 
@@ -118,7 +171,7 @@ documents declaring `version: "0.2"` or lower MUST reject `decimal`, `money`,
 
 | 类型 | 物理展开 | 约束 |
 |------|----------|------|
-| `decimal` | `<name> decimal(19, scale)` | `scale` 缺省 2；无单位表，MUST NOT 受 `numeric.rounding` 影响 |
+| `decimal` | 物理列由 target 声明；MUST 保证精确十进制、MUST NOT 使用浮点。`decimal(19, scale)` 为参考缺省 | `scale` 缺省 2；无单位表，MUST NOT 受 `numeric.rounding` 影响 |
 | `money` | **BIR 0.4 起** `<name> bigint` + `<name>_currency char(3)`；BIR 0.3 为 `<name> decimal(19, scale)` + 同卫星列 | 卫星列 `Nullable: false`，`ConstValue` = currency |
 | `quantity` | **BIR 0.4 起** `<name> bigint` + `<name>_unit varchar(16)`；BIR 0.3 为 `<name> decimal(19, scale)` + 同卫星列 | 同左 |
 | `address` | 6 个子字段 `<name>_{line1,line2,city,region,country,postal_code}` | `Nullable: false` 仅 `line1` 继承 `required` |
@@ -151,8 +204,12 @@ inherit from the field's `required` flag (money/quantity satellites are
 so the target must default them on create and keep them out of client write
 rules. Satellite columns are `Nullable: false`.
 
-**L2-FTS-005 — `computed` prohibition.** v1 forbids `computed` on the 4 new types;
-structured diagnostic `EXPR-TYPE-001` must be emitted.
+**L2-FTS-005 — `computed` on composite types.** `computed` MUST NOT appear on
+`money`, `quantity`, or `address` (composite or unit-bearing); structured diagnostic
+`EXPR-TYPE-001` MUST be emitted. **`decimal` MAY carry `computed`** when typed as a
+fixed-scale scalar; CEL type-checking MUST treat `decimal` as integer (same as
+reference implementation). `integer`, `boolean`, `string`, and `enum` follow the
+portable scalar rules in §4.
 
 **L2-FTS-006 — L2-SCOPE-001 exclusion.** `money`/`decimal`/`quantity`/`address`
 have been specified since 0.3.0 and are no longer in the exclusion list.

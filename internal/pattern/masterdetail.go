@@ -1,8 +1,6 @@
 package pattern
 
 import (
-	"fmt"
-
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
@@ -49,10 +47,8 @@ func (MasterDetailPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, 
 			}
 		}
 		if !hasLifecycle {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: delete_guard requires lifecycle pattern on host (PAT-003)",
-				ctx.Entity.Name,
-			)
+			return capir.EntityCapabilities{}, patternDiagnostic("master-detail", ctx.Entity.Name, "PAT-DG-001",
+				"delete_guard requires lifecycle pattern on host")
 		}
 	}
 

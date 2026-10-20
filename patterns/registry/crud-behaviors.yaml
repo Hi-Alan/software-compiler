@@ -125,4 +125,7 @@ diagnostics:
     condition: host_requirements_not_satisfied
   - code: PAT-020
     severity: warn
+    # Status: reserved (cap-audit batch 3b) — compile-time checkable, but
+    # Pattern Expand has no warning channel; the declaration is legal because
+    # deleted_at is auto-injected.
     condition: soft_delete_missing_deleted_at

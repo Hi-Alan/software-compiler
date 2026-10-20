@@ -163,6 +163,24 @@ func TestRuleBoundBindingDisciplines(t *testing.T) {
 	}
 }
 
+func TestRuleBoundRejectsNonFormHost(t *testing.T) {
+	listView := &presentation.Spec{
+		Version: "0.1", App: "p",
+		Views: []prespec.View{{
+			ID: "order.list", Entity: "Order", Kind: "list",
+			Columns: []prespec.ColSpec{{Name: "title"}},
+			Interact: []prespec.InteractionEntry{{
+				Kind: "conditional-required", Target: "title",
+				Binding: "total_is_consistent", Effect: "require",
+			}},
+		}},
+	}
+	_, diags := presentation.ExpandInteractions(listView, interactDoc())
+	if !hasCode(diags, "PRES-015") {
+		t.Fatalf("expected PRES-015 for rule-bound on list view, got %v", summarize(diags))
+	}
+}
+
 // TestRuleBoundAcceptsCELConstraintAsServerOnly is the case that decided the
 // rule-bound design. RFC-0020 §6 gives the closed-set `require` form to
 // `precondition` only, so a `kind: validation` constraint — the only kind a

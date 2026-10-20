@@ -78,15 +78,16 @@ FieldType ::= string | enum | reference | localized_string | ...   -- see §2.4
 | `enum` | `values: String+` | **Specified** (Level 1) |
 | `reference` | `target: EntityName`；可选 `strength` / `on_delete`（Level 2，§2.5.1） | **Specified** (Level 1；强度位 Level 2) |
 | `localized_string` | `locales: Locale+`, `fallback: Locale` | **Specified** (Level 2 — [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md))；仅用于**内容 display**（如 lookup 目录 name），结构 label 不进 BIR |
-| `decimal` | `scale: Int`（缺省 2，0–8） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 数值基座，物理展开 `<name> decimal(19, scale)` |
+| `decimal` | `scale: Int`（缺省 2，0–8） | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 数值基座；物理列由 target 声明，MUST 精确十进制、禁浮点；`decimal(19, scale)` 为参考缺省 |
+| `integer` | — | **Specified** — 标量整数；物理列由 target 声明 |
+| `boolean` | — | **Specified** — 标量布尔；物理列由 target 声明 |
+| `principal` | — | **Specified** — 不透明外部认证主体标识（字符串）；MUST NOT 建模为指向 User 实体的 relation；endpoint 写入由 lower 拒绝 |
 | `money` | `currency: String`（ISO 4217 3 位大写，必填），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取 `currencies` 表中该币种的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_currency`（常量） |
 | `quantity` | `unit: String`（`^[A-Za-z0-9]{1,16}$`，必填；**BIR 0.4 起 MUST 为 §2.4.1 `units` 表中某成员**），`scale`（0.3 缺省 2；**BIR 0.4 起缺省取该单位成员的 `scale`，且 MUST NOT 大于表值**）；换算舍入由 target 声明，见 §2.4.2 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)；**BIR 0.4 起由 [RFC-0017](../docs/rfcs/RFC-0017-unit-conversion.md) 修订**）— 物理展开 `<name>` + `<name>_unit`（常量） |
 | `address` | 无参数 | **Specified**（0.3.0 + [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md)）— 物理展开 6 个标准子字段 |
 | `date` / `datetime` | — | **Specified**（0.5.0 + [RFC-0023](../docs/rfcs/RFC-0023-bir-temporal-types.md)）— `date` 为纯日期（无时刻），`datetime` 为日期 + 时刻；无 `currency`/`unit`/`scale` 参数；物理列类型由 target 声明（SQLite = `TEXT`） |
 | `percent` | — | **Unspecified**（0.4 候选） |
 | `journal` | — | **Unspecified** — Evidence: SN-02（0.4 候选） |
-| `boolean` | — | **Unspecified** |
-| `integer` | — | **Unspecified** |
 
 #### 2.4.1 计量单位表与币种表（`units` / `currencies`）
 
@@ -245,7 +246,8 @@ constraint_kind ::= required | unique | validation | invariant | ...
 ```
 
 - `expression` 字段承载 **CEL 表达式**（语法见 [04-expressions.md §2](04-expressions.md)）。
-- `invariant` 对应 OCL 不变量（`context E inv: ...`），表达"始终成立"的性质；`precondition` / `postcondition` 待 Level 3。
+- `invariant` 对应 OCL 不变量（`context E inv: ...`），表达"始终成立"的性质。
+- **Level 2：** `kind: precondition` MAY 声明，**仅作标注**；MUST NOT 参与投影与运行时判定（Level 3 起成为强制项）。`postcondition` 仍待 Level 3。
 - `required` / `unique` 可由 `expression` 等价表达（`required` ⇔ `expression: "field != null"`），MVP 保留 `Field.required` 简写。
 
 **Unspecified in this version.** MVP 仅通过 Field.required 表达必填；复合唯一、校验规则、invariant 待 Level 2。
@@ -262,6 +264,8 @@ constraint_kind ::= required | unique | validation | invariant | ...
 | `Field.name` MUST 在所属 Entity 内唯一 | MUST |
 | `Relation.name` MUST 在所属 Entity 内唯一 | MUST |
 | 标识符格式 MUST 符合 [00-conventions.md §4](00-conventions.md) | MUST |
+| 标量 Field MAY 声明 `unique: true`；同一 Entity 内至多一个 Field 可声明 `unique: true`；违反 MUST 报 `KERN-009` | MUST |
+| `unique: true` MUST 产生物理唯一约束（lower 与 input contract 一致） | MUST |
 
 ### 3.2 引用完整性
 

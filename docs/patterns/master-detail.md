@@ -196,7 +196,7 @@ Salesforce 明确规定「master-detail 的子对象不能同时是另一个 mas
 | BIR 包络 | `child` / `relation` / 级联与行序策略、`controlled_by_parent`（L3-C）；实例行数据 ∈ 运行时 |
 | 核心 params | `child`（必填）；`relation`、`cascade_delete`、`line_order_field`、`controlled_by_parent`（后者 L3-C / proposed） |
 | proposed / unspecified | proposed: `reparentable`、`delete_guard`、`line_order_scope`；unspecified: 聚合增量维护、`controlled_by_parent`、与 soft-delete 组合序 |
-| Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003` |
+| Requires | child 实体存在；关系可解析 → `PAT-002`/`PAT-003`；`delete_guard` 已声明但宿主无 lifecycle → `PAT-DG-001` |
 | Expansion | 已实现子集：投影 BIR 预标的 `strength: master_detail` 边（`masterdetail.go`）；标 **双端** 强度、补父引用/行序、消歧仍是声明式草案；裁决方向：削减 auto-inject（`ensure_*` → `project_*`） |
 | Invariants | 目标一致、父引用唯一必填、行序整数、detail 不脱离 master、两端 `strength` 一致 |
 | Composition | 与同关系 `lookup` 强度 **互斥**；`controlled_by_parent` ↔ [`permission-propagation`](permission-propagation.md) **互斥**；MAY 收窄 detail 的 `crud`（抑制独立 menu/list）；允许多级链（A→B→C）但 cascade×restrict 冲突链发 warning；junction（双父从属）不在本 pattern |

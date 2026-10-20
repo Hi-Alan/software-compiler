@@ -395,8 +395,13 @@ related_patterns:
       the parent entity's main lifecycle field.
 
 diagnostics:
+  # All five PAT-ATTC-* entries are reserved in the code table (cap-audit
+  # batch 3b, CONF-INFRA-2). The compiler emits the PAT-ATT-* spelling for the
+  # same conditions; the two spellings converge via RFC-0031. See the per-entry
+  # Status notes below.
   - code: PAT-ATTC-001
     severity: error
+    # Status: reserved — the condition is raised as PAT-ATT-001 today.
     condition: >-
       required_fields_not_present_on_host_entity_schema
     description: >-
@@ -405,6 +410,7 @@ diagnostics:
 
   - code: PAT-ATTC-002
     severity: error
+    # Status: reserved — a runtime upload check; no compile-time author path.
     condition: >-
       upload_mime_type_not_in_allowed_content_types
     description: >-
@@ -414,6 +420,8 @@ diagnostics:
 
   - code: PAT-ATTC-003
     severity: error
+    # Status: reserved — a runtime upload check; the declared 1KB floor is
+    # PAT-ATT-003, which the compiler raises at Expand.
     condition: >-
       uploaded_file_exceeds_max_file_size_bytes
     description: >-
@@ -422,6 +430,8 @@ diagnostics:
 
   - code: PAT-ATTC-004
     severity: error
+    # Status: reserved — target-adapter capability; Pattern Expand has no
+    # target context.
     condition: >-
       storage_provider_no_adapter_implemented
     description: >-
@@ -431,6 +441,8 @@ diagnostics:
 
   - code: PAT-ATTC-WARN-001
     severity: warning
+    # Status: reserved — compile-time checkable, but Pattern Expand has no
+    # warning channel.
     condition: >-
       access_inheritance_is_same_as_parent_but_no_parent_entity_relation_defined
     description: >-

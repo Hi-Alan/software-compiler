@@ -642,21 +642,7 @@ func validateExpressions(
 	}
 	fieldTypes := map[string]expression.Type{}
 	for _, field := range entity.Fields {
-		switch field.Type {
-		case "integer", "reference", "decimal":
-			// decimal maps to int for CEL type-checking (amounts stored
-			// as integer/cents; runtime casting is a renderer concern).
-			fieldTypes[field.Name] = expression.TypeInt
-		case "boolean":
-			fieldTypes[field.Name] = expression.TypeBool
-		case "money", "quantity", "address":
-			// These new BIR 0.3 types remain forbidden for computed at
-			// L2 because CEL's scalar subset lacks operator overloads
-			// for currency乘积 / quantity units / address structs.
-			fieldTypes[field.Name] = expression.TypeString
-		default:
-			fieldTypes[field.Name] = expression.TypeString
-		}
+		fieldTypes[field.Name] = expression.FieldCELType(field.Type)
 	}
 	for i, field := range entity.Fields {
 		if field.Computed == "" || version == "0.1" {
@@ -674,11 +660,7 @@ func validateExpressions(
 		// for money/quantity/address). Decimal uses TypeInt because the CEL
 		// environment models amounts as integer/cents.
 		if field.Type != "money" && field.Type != "quantity" && field.Type != "address" {
-			wantType := fieldTypes[field.Name]
-			if field.Type == "decimal" {
-				wantType = expression.TypeInt
-			}
-			if err := expression.Check(field.Computed, fieldTypes, wantType); err != nil {
+			if err := expression.Check(field.Computed, fieldTypes, fieldTypes[field.Name]); err != nil {
 				addExpressionError(err, fmt.Sprintf("%s.fields[%d].computed", path, i), add)
 			}
 		}
@@ -843,7 +825,7 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 		path := fmt.Sprintf("entities[%d]", i)
 		*cur = *trace.EntityElement(e.Name)
 		md := hasPattern(e, "master-detail")
-		checkEdge := func(loc, edgeName, strength, onDelete string) {
+		checkEdge := func(loc, edgeName, strength, onDelete, targetEntity string) {
 			s := eff(strength)
 			switch {
 			case s == "lookup" && onDelete == "cascade":
@@ -852,6 +834,9 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 			case s == "master_detail" && onDelete == "set_null":
 				add("KERN-REL-001", diagnostic.SeverityError, loc,
 					fmt.Sprintf("relation %q: on_delete=set_null is not allowed for master_detail strength", edgeName))
+			case onDelete == "reparent" && targetEntity != e.Name:
+				add("KERN-REL-001", diagnostic.SeverityError, loc,
+					fmt.Sprintf("relation %q: on_delete=reparent is only allowed on self-referential edges (target must be %q)", edgeName, e.Name))
 			case s == "master_detail" && !md:
 				add("PAT-003", diagnostic.SeverityError, loc,
 					fmt.Sprintf("relation %q declares strength=master_detail but entity %q does not declare the master-detail pattern", edgeName, e.Name))
@@ -859,14 +844,14 @@ func validateRelationStrength(doc *Document, names map[string]bool, add func(str
 		}
 		for j, r := range e.Relations {
 			*cur = *trace.RelationElement(e.Name, r.Name)
-			checkEdge(fmt.Sprintf("%s.relations[%d]", path, j), r.Name, r.Strength, r.OnDelete)
+			checkEdge(fmt.Sprintf("%s.relations[%d]", path, j), r.Name, r.Strength, r.OnDelete, r.Target)
 		}
 		for j, f := range e.Fields {
 			if f.Type != "reference" {
 				continue
 			}
 			*cur = *trace.FieldElement(e.Name, f.Name)
-			checkEdge(fmt.Sprintf("%s.fields[%d]", path, j), f.Name, f.Strength, f.OnDelete)
+			checkEdge(fmt.Sprintf("%s.fields[%d]", path, j), f.Name, f.Strength, f.OnDelete, f.Target)
 		}
 	}
 

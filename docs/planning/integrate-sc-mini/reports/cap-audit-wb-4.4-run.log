@@ -1,0 +1,18 @@
+已完成 batch 4.4。
+
+**产出**
+- `spec/09-data-projection.md` — 新建规范正文，覆盖 L1–L4、D1/D2、`auth_trimmed`、L3 闭集、L4 单向性、诊断与 Conformance。
+- `docs/rfcs/RFC-0027-data-projection.md` — 新建 draft RFC，含 ADR-0001 决策吸收表、备选方案、迁移与测试计划。
+- `docs/planning/integrate-sc-mini/reports/cap-audit-batch4-4-closeout.md` — 本批 closeout。
+- `spec/README.md`、`docs/rfcs/README.md` — 索引/落点台账已登记。
+- `capability-audit-rulings-workbuddy.md` — 执行状态更新至 4.4。
+
+**关键口径**
+- 编号用 `spec/09`，未占用 `spec/10`。
+- L1–L3 在 Lower 前；L4 在 Lower 后且只读、不回流。
+- D2 明确 Unknown ≠ Empty；`auth_trimmed` 按 GAP-PERM-1 写成「永不暴露 ∪ 运行时受限」全集。
+- R4 已写一句：声明未执行的能力允许声明 + warning，但 MUST NOT 被 DP 当作已执行的裁剪/放行依据。
+
+**残余**
+- 参考实现 `auth_trimmed` 尚未并入 Reachable 受限字段；`resolveRelationTarget` 仍是占位；`PRES-PROJ-*`/`WIRE-*` 命名空间登记待 4.7；GAP-PERM-2…6 未在本批范围。
+- 未改 Go、schema、golden，未 commit。

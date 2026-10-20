@@ -142,6 +142,18 @@ customer.owner in subtree(current_user)
 
 含 Declared Function 的规则：见 Projection Degradation（[05-actions-and-capabilities.md](05-actions-and-capabilities.md)）。
 
+### 4.3 校验结构化谓词（R8，Future enforcement）
+
+validation Pattern 需要的 **`is unique`**、**`matchesRegex`**、**箭头形跨字段规则** MUST NOT 以伪 CEL 字符串长期承载。它们 MUST 迁移到**封闭谓词词表**（由 validation Expand 产出结构化约束，经统一检查器校验）：
+
+| 谓词 | 意图 |
+|------|------|
+| `field_is_unique` | 字段级唯一 |
+| `field_matches_regex` | 正则 |
+| `cross_field_implication` | 跨字段蕴含（原 `=>` 形） |
+
+Level 2 的 **CEL 字符串子集**（L2-EXPR-001）不变；谓词词表与 CEL 并行，禁止用放宽 CEL 宏来「追认」伪表达式。
+
 ---
 
 ## 5. Diagnostics

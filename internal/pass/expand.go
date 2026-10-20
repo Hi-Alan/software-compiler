@@ -43,12 +43,12 @@ func ExpandPass(doc *bir.Document, reg *pattern.Registry) (*capir.Document, erro
 			if field.Computed == "" {
 				continue
 			}
-			if err := expression.Check(field.Computed, fieldTypes, expressionType(field.Type)); err != nil {
+			if err := expression.Check(field.Computed, fieldTypes, expression.FieldCELType(field.Type)); err != nil {
 				return nil, fmt.Errorf("entity %s field %s: %w", e.Name, field.Name, err)
 			}
 			capEntity.Computed = append(capEntity.Computed, capir.ExpressionRule{
 				Kind: "computed", Field: field.Name, Expression: field.Computed,
-				Type: string(expressionType(field.Type)), Params: expressionParams(fieldTypes),
+				Type: string(expression.FieldCELType(field.Type)), Params: expressionParams(fieldTypes),
 				Source: trace.FieldElement(e.Name, field.Name),
 			})
 		}
@@ -141,20 +141,9 @@ func hostEntityFromBIR(e bir.Entity) pattern.HostEntity {
 func expressionFieldTypes(e bir.Entity) map[string]expression.Type {
 	out := make(map[string]expression.Type, len(e.Fields))
 	for _, field := range e.Fields {
-		out[field.Name] = expressionType(field.Type)
+		out[field.Name] = expression.FieldCELType(field.Type)
 	}
 	return out
-}
-
-func expressionType(fieldType string) expression.Type {
-	switch fieldType {
-	case "integer", "reference":
-		return expression.TypeInt
-	case "boolean":
-		return expression.TypeBool
-	default:
-		return expression.TypeString
-	}
 }
 
 // expressionParams converts the portable field-type map into a string-keyed

@@ -1,0 +1,28 @@
+批次 4.8 已完成。任务中给出的 `tasks/`、`reports/` 路径实际位于 `docs/planning/integrate-sc-mini/` 下，已按实际位置执行。
+
+## 产出
+
+| 文件 | 内容 |
+|---|---|
+| `docs/rfcs/RFC-0032-layered-conformance.md` | 新建 draft，499 行，19 节 |
+| `spec/07-conformance.md` | §2 Level 推导；§4.2 目录树勘误；新增 §4.4；§5.1 术语；§7 `CONF-*` 定性 |
+| `docs/rfcs/README.md` | Index 与规范落点台账各登记 0032 |
+| `docs/planning/integrate-sc-mini/reports/cap-audit-batch4-8-closeout.md` | 本批 closeout |
+
+## 关键裁决
+
+1. **术语二选一**：`conformance.extensions` = 能力扩展；`conformance/extensions/*.x6` 与 `--extension` = 扩展检查套件。执行套件不增删声明；报告必须分列。
+2. **T0/T1/T2**：T0 target 无关且不可 skip；T1 target 静态（`verify:` + once-ABI）；T2 target 行为（`runtime:` + scenarios）。层由 Check ID 前缀决定，不由目录决定。
+3. **计分新增 `not_run`**：`scenarios: false` 的 required 条目既不产生 pass 也不产生 skip，必须显式报为覆盖缺口，不能显示成干净的零。
+4. **Level 与 buildinfo**：Level 由同一次套件结果推导；`buildinfo` 只能缓存。T1/T2 是独立的 target 层声称，不得抬高编译器 Level。
+5. **once/ABI**：所有权清单、清单外清除、once 不可覆盖、ABI kind 闭集、golden 从 IR 提取。RFC-0019 保持 `accepted 未吸收`。
+6. **权威口径**：`spec/README §1.1` 权威链不含 draft，因此 `spec/07 §4.4` 只作 Normative 指针，现行边界写成 L1–L5；完整 MUST 待 RFC 接受后回写。
+
+## 验收
+
+- RFC：499 行、19 个一级节；本地链接全部可解析。
+- `spec/07`：§4.4 位于 129 行，§4.4.1/§4.4.2 位于 137/147 行，§5.1 位于 168 行。
+- `git diff --check` 通过。
+- 未改 Go、`templates/*/target.yaml`、`conformance/**` 或 golden；未 commit。
+
+残余：RFC-0032 仍为 draft；required skip 退出码、Level 推导、`CONF-002`、`status` 字段与 CLI 分列均留代码批。

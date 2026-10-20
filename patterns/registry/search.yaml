@@ -446,6 +446,9 @@ diagnostics:
 
   - code: PAT-SRCH-WARN-001
     severity: warning
+    # Status: reserved (cap-audit batch 3b) — compile-time checkable, but
+    # Pattern Expand has no warning channel. The previous `_ = fmt.Errorf`
+    # construction in search.go was not a raiser and has been removed.
     condition: saved_views_enabled_with_cursor_pagination
     description: >-
       Saved views coexist with cursor pagination mode, which does not support
@@ -454,6 +457,8 @@ diagnostics:
 
   - code: PAT-SRCH-WARN-002
     severity: warning
+    # Status: reserved (cap-audit batch 3b) — same warning-channel blocker as
+    # PAT-SRCH-WARN-001.
     condition: >-
       params.fields_empty_and_no_default_columns_defined_on_host_entity
     description: >-

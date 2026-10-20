@@ -17,55 +17,54 @@
 
 ---
 
-## 扩展模式（已落地）
+## 扩展模式（v2，已落地）
 
 ```text
 Target IR
-    → 通用 CRUD Driver（pipeline steps 解释器）
-    → templates/<name>/{target.yaml, skeleton, overlays}
+    → internal/render/v2（LoadTarget + Jet overlays）
+    → templates/<name>/{target.yaml, skeleton, overlays/registry.yaml}
     → output/
 ```
 
 | 层 | 谁维护 | 改什么 |
 |----|--------|--------|
-| **通用 Driver** | 厂商（[`internal/render/pipeline/`](../../internal/render/pipeline/)） | `copy_skeleton` / `backend_crud` / `frontend_crud` 等封闭 op |
-| **templates/\<name\>/** | Target 作者 | 路径、Jet、registry、skeleton |
-| **专用 L2 Driver** | 仅复杂异构时 | 新 Go 配方（非常态；须说明为何 generic 不够） |
+| **v2 renderer** | 厂商（[`internal/render/v2/`](../../internal/render/v2/)） | 读 manifest 词汇表，执行 overlay 注册表 |
+| **templates/\<name\>/** | Target 作者 | `target.yaml` 闭集键、Jet、registry、skeleton |
+| **专用 Driver** | 仅 `driver: generic` 现行 | 新 driver id 须先扩规范 |
 
-`scc compile` 启动时 [`DiscoverTargets`](../../internal/render/pipeline/discover.go) 扫描 `templates/*/target.yaml` 并自动注册（**无需 blank import**）。
+`scc compile --pipeline v2` 使用 v2 发现与渲染路径。规范闭集见 [spec/10-target-vocabulary.md](../../spec/10-target-vocabulary.md)。
 
-官方证明物：
+官方证明物：[`templates/laravel/target.yaml`](../../templates/laravel/target.yaml)、[`templates/gin/target.yaml`](../../templates/gin/target.yaml)、[`templates/vue/target.yaml`](../../templates/vue/target.yaml)。
 
-- [`templates/laravel/target.yaml`](../../templates/laravel/target.yaml) — `driver: generic` + `backend_crud`
-- [`templates/vue/target.yaml`](../../templates/vue/target.yaml) — `driver: generic` + `frontend_crud`
+Schema（informative，须与 `LoadTarget` 一致）：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
 
-Schema：[`schemas/target.manifest.schema.yaml`](../../schemas/target.manifest.schema.yaml)
-
-### `target.yaml` 形状
+### `target.yaml` 形状（现行，⛔ 无 `globals` / `steps`）
 
 ```yaml
-name: nestjs                 # --backend / --frontend 名
-kind: backend                # backend | frontend
+name: my-backend
+kind: backend
+driver: generic
+root: backend
 skeleton: skeleton
 overlays: overlays
-driver: generic
-globals: []                  # php | vue（Jet helpers）
-steps:
-  - op: copy_skeleton
-  - op: backend_crud         # 或 frontend_crud
-    paths:
-      migration: "src/migrations/{{timestamp}}_{{index}}_{{table}}.ts"
-      model: "src/models/{{model}}.ts"
-      # … 按需覆盖默认路径
+language:
+  types: { string: string, integer: int, ... }
+storage:
+  column_types: { ... }
+  aggregates: { ... }
+pagination:
+  size_key: page_size
+  page_key: page
+transport:
+  api_prefix: /api
+paths:
+  migration: "..."
+  # …
+numeric:          # 后端 narrowing cast 时 SHOULD 声明
+  rounding: half_up
 ```
 
-封闭 op（MVP）：
-
-| op | 作用 |
-|----|------|
-| `copy_skeleton` | 复制 skeleton → outDir |
-| `backend_crud` | REST CRUD：表 / 模型 / 校验 / 控制器 / 路由（路径由 `paths` 配置） |
-| `frontend_crud` | list/form/api/router/menu（路径与 `icons` 可配置） |
+细节与必填子集见 [spec/10-target-vocabulary.md](../../spec/10-target-vocabulary.md)。Overlay 注册见同目录 `overlays/registry.yaml`。
 
 ---
 

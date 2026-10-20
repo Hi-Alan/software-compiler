@@ -62,4 +62,5 @@ var namespaceOrder = []Namespace{
 	NamespaceProcessing,
 	NamespacePresentation,
 	NamespaceWire,
+	NamespaceI18N,
 }

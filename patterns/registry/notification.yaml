@@ -309,6 +309,8 @@ diagnostics:
     condition: post_expansion_invariant_failed
   - code: PAT-005
     severity: error
+    # Raised by internal/pattern/notification.go (cap-audit batch 3b). The tuple
+    # is compared as declared; recipient order is part of the rule.
     condition: duplicate (event, when, recipients) tuple found in rules
 
 schema_extensions:

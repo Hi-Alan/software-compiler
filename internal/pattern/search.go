@@ -128,9 +128,10 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	}
 
 	// --- Warn: saved views with cursor pagination (bookmarkable page positions unavailable) ---
-	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "cursor" {
-		_ = fmt.Errorf("entity %s: saved_views enabled with cursor pagination does not support bookmarkable page positions (PAT-SRCH-WARN-001)", entityName)
-	}
+	// The condition is legal, so it must not fail the build; pattern Expand has
+	// no warning channel yet, so PAT-SRCH-WARN-001 stays reserved and nothing
+	// is raised here. The previous code built a fmt.Errorf and discarded it,
+	// which made the code look raised without ever reaching diagnostics.
 
 	// --- CRUD list endpoint (remapped to single list action) ---
 	listEndpoint := capir.EndpointCap{

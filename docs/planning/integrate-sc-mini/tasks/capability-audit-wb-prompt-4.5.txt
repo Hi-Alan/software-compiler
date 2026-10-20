@@ -1,0 +1,21 @@
+角色：WorkBuddy 主会话（可派 1 个 subagent 写 RFC，你自己 grep 验收）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- tasks/capability-audit-rulings-workbuddy.md（R4；不改 cel_types）
+- reports/sc-mini-capability-audit-2026-10-19/CAP-PRESENT-review.md §4（GAP-PRESENT-1…7 blocking 最小 MUST）
+- internal/presentation/spec.go、interact.go、prespec/types.go、layouttree（对照实现，立法对齐代码真值）
+- theory/INTERACTION.md §2.3、theory/PRESENTATION.md（informative → 升格为 RFC MUST 时逐条对照）
+- docs/rfcs/README.md 序号：Presentation 用 RFC-0025（勿用 0024，已占 target 词汇）
+
+任务（4.5）：
+1. 新建 docs/rfcs/RFC-0025-presentation-spec-x6.md（draft）：Normative 正文覆盖 GAP-PRESENT-1..4（交互三分法、advisory 四限制、layout 区域几何、额外页 path+api、overlay-vs-page 与冗余 path-less 视图 MUST 诊断非静默）；GAP-PRESENT-5..7 并入同 RFC 相应节。
+2. 在 RFC 中 pointer：accepted RFC-0020 F18 十算子、RFC-0007 §11.1 label 坐标（不重复立法）；声明 PS 仍属 X6 / Level Profile out-of-scope 边界（D-37），但本 RFC 为作者面 MUST 与诊断契约。
+3. STALE-PRESENT-1/2/3/4：在 RFC §迁移或 §已知偏差 登记（PRES-015 未注册、REG-012 等），本单不补 Go、不开新诊断号。
+4. 更新 docs/rfcs/README.md 索引与落点台账（0025）。
+5. 写 reports/cap-audit-batch4-5-closeout.md（grep 证据 + 残余：spec/06 §5.3 码表登记留给 4.7）。
+
+禁止：改 Go/schema/golden；regen；commit；改 templates cel_types；与 RFC-0024/0027 撞主题。
+
+产出：RFC-0025 draft + batch4-5-closeout + README 登记

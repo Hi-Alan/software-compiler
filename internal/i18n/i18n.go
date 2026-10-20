@@ -281,10 +281,8 @@ func Load(inputDir string, doc *bir.Document, keys []tir.I18NKey) (*Catalog, *Re
 				}
 			}
 			if !declared {
-				// No code covers "corpus for an undeclared locale" in
-				// RFC-0007 §11.9; the gap is recorded in the S6b-B report.
-				// The file is read but its messages never reach a rendered
-				// catalog, because rendering iterates the declared list.
+				add("I18N-002", diagnostic.SeverityWarning, name,
+					fmt.Sprintf("corpus file %q uses locale %q which is not listed in locales:; file is ignored for catalog output", name, raw.locale), name)
 				continue
 			}
 			cat.Present[raw.locale] = true

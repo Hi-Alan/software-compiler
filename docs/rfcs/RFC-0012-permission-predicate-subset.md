@@ -126,7 +126,9 @@ conjunct ::=
   | scope_enum                           # 封闭枚举，如 org-scope 五档
 ```
 
-**禁用（MUST NOT）**：否定（`not` / `¬` / `!=`）、任意函数调用、聚合、跨实体路径（field_ref 不得越出宿主实体）、字面量与字段间的任意比较（仅 field × user_attr 两侧）。
+**禁用（MUST NOT）**：否定（`not` / `¬` / `!=`）、任意**未登记**函数调用、聚合、跨实体路径（field_ref 不得越出宿主实体）、字面量与字段间的任意比较（仅 field × user_attr 两侧）。
+
+> **草案修订方向（R16，informative）：** 参考实现已投产的 org-scope 形状（含角色合取、`managed_orgs`、`explicit_list` 等）在本 RFC 升 `accepted` 前 MUST 被收编进 §6.0/§6.2 的**封闭扩展**，而不是要求先删代码再对齐草案。`user_has_role(role)` 类检查 SHOULD 规范化为合取形态（`current_user.roles` 与闭集 role 名）。
 
 **语义**：谓词求值为真 ⇔ 该 grant 参与记录级 OR（并入 RFC-0001 单调代数）。子集内**不存在**可表达「剥夺他人已有授权」的形状——单调性由文法结构保证，而非运行时检查。
 

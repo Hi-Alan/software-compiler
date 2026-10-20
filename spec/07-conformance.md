@@ -27,6 +27,7 @@ conformance:
 **Normative requirement：**
 
 - 声明 Level N 的实现 MUST 满足 Level 1..N 的全部 MUST 要求；
+- 声明的 Level MUST 由可执行符合性套件的实际结果推导（§4.4）；实现 MAY 在构建信息中缓存该值，但缓存 MUST NOT 取代套件结果；
 - 不得声称符合未在 BM Spec 中定义的能力（即使语料中有证据）；
 - 不得将 MVP 实现细节（如仅支持 YAML 输入）隐含为 Level 1 要求，除非本章或下层章节显式写入。
 
@@ -95,13 +96,19 @@ conformance/
     warnings/                  # non-fatal diagnostics
   level-2/
     quote-to-cash/
-      manifest.yaml         # source_model + source_ir (normalized)
+      manifest.yaml         # version / level / case / status / profile / tests (+ excluded)
   level-3/
     quote-to-cash/
       manifest.yaml
+  extensions/               # 扩展检查套件（§5.1），不是能力扩展声明
+    <id>.x6/
+      manifest.yaml
+  targets.yaml              # T1/T2 检查注册表（§4.4）
+  goldens/targets/          # once-ABI golden（T1）
 ```
 
-参考实现通过 `scc conformance --level all` 累计执行 Level 1/2 全部门槛；CRM 回归资产位于
+参考实现通过 `scc conformance --level all` 累计执行 Level 1/2 全部门槛；扩展检查套件由
+`scc conformance --extension <id>` 单独开启（§5.1）。CRM 回归资产位于
 [testdata/crm/](../testdata/crm/)，规范套件位于
 [conformance/level-1/](../conformance/level-1/)。
 
@@ -119,11 +126,63 @@ Quote-to-Cash 制品分层见 [examples/quote-to-cash/README.md](../examples/quo
 Level 1 参考套件 MUST 能由仓库测试命令执行；发布形式与跨实现分发协议
 **Unspecified in this version**。
 
+### 4.4 分层符合性（T0/T1/T2）与 target 委托
+
+符合性检查分为三层：**T0**（target 无关）、**T1**（target 静态）、**T2**（target 行为）。
+完整定义、评分规则、Level 推导、扩展清单与 once/ABI 最小 MUST 见
+[RFC-0032](../docs/rfcs/RFC-0032-layered-conformance.md)（`draft`）。RFC-0032 被
+`accepted` 并回写本节前，其 Normative 文本不单独构成现行符合性要求；本节以下条款是
+现行边界。
+
+#### 4.4.1 现行 Normative 边界
+
+| # | 义务 | 级别 |
+|---|------|------|
+| L1 | 检查由 runner 执行与判定，由 target 声明。语言工具链命令 MUST 只出现在 target manifest 的 `verify:` / `runtime:`；编译器与 runner MUST NOT 内嵌语言工具链 | MUST |
+| L2 | 环境缺少 target 声明的前置（工具链、镜像）时，该检查 MUST 记为 skipped，MUST NOT 记为 pass，MUST NOT 静默丢弃；skip MUST 携带原因与 `required` | MUST |
+| L3 | T0 检查 MUST 可执行且不依赖 target。T0 的不可执行 MUST 判为失败，MUST NOT 记为 skipped | MUST |
+| L4 | 声称 Level N 时，该声称范围内被标 `required` 的检查 skipped 数 MUST 为零 | MUST |
+| L5 | 检查的层 MUST 由其 Check ID 前缀决定：无前缀 = T0，`t1.` = T1，`t2.` = T2 | MUST |
+
+#### 4.4.2 目录与检查类映射
+
+下表是摘要；逐项定义见 RFC-0032 §4.2。
+
+| 目录 / 检查类 | 层 | 判定 |
+|---------------|----|------|
+| `level-1/<case>/`、`level-2/<case>/` 的 `input/` 与 `expected/` | T0 | normalize / expand / projection / diagnostics 比较 |
+| `level-1/negative/`、`level-1/warnings/` | T0 | 诊断码包含 / 排除 / 计数 |
+| `extensions/<id>.x6/` 的补丁用例与产物 golden | T0 | 编译侧断言 |
+| 闭集覆盖检查 | T0 | 每个闭集值必须可区分 |
+| `targets.yaml` → target `verify:` | T1 | 声明的命令在 target 产物子树内执行 |
+| `targets.yaml` → `once_abi: true` | T1 | IR 子集与 golden 比较（无语言工具链） |
+| `targets.yaml` → `scenarios: true` + target `runtime:` + `scenarios/*.yaml` | T2 | 起服务、重置、执行场景 |
+
+一个扩展检查套件 MAY 同时贡献 T0、T1、T2 检查（例：`actions.x6`）。层由 Check ID
+决定，**不**由目录决定。
+
 ---
 
 ## 5. Extensions
 
-实现 MAY 声明超出 BM Spec 的 **extensions**，但 MUST：
+### 5.1 术语：能力扩展与扩展检查套件
+
+本规范区分两个「extension」，二者 MUST NOT 混用：
+
+| 术语 | 载体 | 含义 |
+|------|------|------|
+| **能力扩展**（capability extension） | `conformance.extensions` 键 | 实现声称支持的非标准能力名空间 |
+| **扩展检查套件**（extension suite） | `conformance/extensions/<id>.x6/`；`scc conformance --extension <id>` | 可选的符合性测试资产；不是能力声明 |
+
+- 不带限定的 **extensions** MUST 只指**能力扩展**。
+- 套件 ID MUST 以 `.x6` 结尾。执行套件 MUST NOT 增删 `conformance.extensions`。
+- 声明能力扩展 MUST NOT 被解读为「对应套件已执行」。报告 MUST 分列声明的能力扩展与
+  执行的检查套件。
+- 同一字符串同时出现在两处时，MUST 按字段或目录语境解释为两个不同角色。
+
+### 5.2 声明义务
+
+实现 MAY 声明超出 BM Spec 的**能力扩展**，但 MUST：
 
 1. 在 `conformance.extensions` 中列出名空间与文档链接；
 2. MUST NOT 与标准构造冲突或 silent 覆盖标准语义；
@@ -151,6 +210,8 @@ BM Spec Conformance Level 与 [theory/BCT.md §3](../theory/BCT.md) 正确性分
 |------|----------|-----------|
 | `CONF-001` | error | 实现声称 Level N 但未通过 level-N 套件 |
 | `CONF-002` | warning | 使用了未声明的 extension |
+
+`CONF-*` 是 conformance runner 的**结果码**，不是 [06-processing-and-diagnostics.md §5.1](06-processing-and-diagnostics.md) 的结构化诊断码（见该章 §5.3.6）。本版参考实现不产出 `CONF-002`（informative）。
 
 ---
 

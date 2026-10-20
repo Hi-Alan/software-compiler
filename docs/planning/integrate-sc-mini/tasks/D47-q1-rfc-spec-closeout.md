@@ -2,7 +2,8 @@
 
 - **日期**：2026-10-19
 - **权威**：`DECISION-JOURNAL.md` **D-47**；细则 `reports/DECISION-2026-10-19-rfc-audit-owner-recs.md`
-- **性质**：**纯文本批**（`docs/rfcs/**` + `spec/**`）。⛔ 不改 Go、registry、templates、conformance、golden；⛔ 不 commit；⛔ 不写 `.workbuddy/memory/**`；⛔ 不跑全量 `targets.x6` / conformance 聚合。
+- **性质**：**纯文本批**（`docs/rfcs/**` + `spec/**`）。⛔ 不改 Go、registry、templates、conformance、golden；⛔ 不写 `.workbuddy/memory/**`；⛔ 不跑全量 `targets.x6` / conformance 聚合。
+- **验收状态**：**已验收（Cursor lead，2026-10-19）** — 证据 [`reports/D47-q1-acceptance-cursor-lead.md`](../reports/D47-q1-acceptance-cursor-lead.md)、WB [`reports/D47-q1-closeout.md`](../reports/D47-q1-closeout.md)；轮询 [`D47-q1-watch.log`](../reports/D47-q1-watch.log) 双次 PASS。已 commit **`1cd9bf8`**（施工当时 WB 约束为不 commit，owner 后续指示落盘）。
 - **cwd**：`/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini`
 - **编排角色**：WorkBuddy 主会话。顺序：**WP1 自己做** → **WP2–WP5 派 4 个 subagent 并行** → **主会话独自回写 `docs/rfcs/README.md` 落点表** → 写 `reports/D47-q1-closeout.md`。
 
@@ -184,10 +185,12 @@ cwd: /Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
 
 ## 验收清单（Cursor lead）
 
-- [ ] `RFC-0020-action-contract.md` 含勘误 / 403 / ring 1 与 Profile 一致表述
-- [ ] `RFC-0020-revision-ownership-ring.md` 不再「待 owner 裁决」
-- [ ] `spec/05` CAP 表与 `codes.go` Meaning 一致（抽样 CAP-005/006）
-- [ ] `spec/04` EXPR-PROJ-001 = error
-- [ ] `spec/00-conventions.md` §3.2 含 `via`
-- [ ] `docs/rfcs/README.md` 四档口径 + 落点表已更新
-- [ ] `reports/D47-q1-closeout.md` 存在
+- [x] `RFC-0020-action-contract.md` 含勘误 / 403 / ring 1 与 Profile 一致表述
+- [x] `RFC-0020-revision-ownership-ring.md` 不再「待 owner 裁决」
+- [x] `spec/05` CAP 表与 `codes.go` Meaning 一致（抽样 CAP-005/006；closeout 记 CAP-001..007 + ACT-001/002 逐字）
+- [x] `spec/04` EXPR-PROJ-001 = error
+- [x] `spec/00-conventions.md` §3.2 含 `via`
+- [x] `docs/rfcs/README.md` 四档口径 + 落点表已更新
+- [x] `reports/D47-q1-closeout.md` 存在
+
+> **WP1–WP5 完成定义**：未在本表逐条打勾；以 closeout §1–2 + 上列抽样为准。已知刻意未闭合项见 closeout §3（0019/0020/0022 仍 accepted 未吸收、G14 pending 等）。

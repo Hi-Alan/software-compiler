@@ -43,7 +43,7 @@
 | **X5** | Enrichment 标准表示 | MVP 实践 | 02-kernel §4 | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) `draft` | P2 |
 | **X6** | Presentation Spec 接线与 conformance | [PRESENTATION.md](../theory/PRESENTATION.md)；产品呈现与业务 diff 分离 | BCT / Frontend IR；非 BM Kernel | [RFC-0010](../docs/rfcs/RFC-0010-lookup-expansion-enrichment-presentation.md) `scope-bounded` | P1 |
 | **X7** | 配置分层：BIR 包络 vs 租户配置面（双姿态 product/embedded） | BM-SPEC §1.5；SRA 岗位可配；sra-laravel admin off/overlay | 01-scope；field-security 样板 | informed（原则+双姿态已立；`config_posture` RFC 可后补） | P0 |
-| **X8** | i18n / localization 落点（横切，非 Pattern） | lookup.yaml `unspecified.localization`；EP-13 code+name | 内容 i18n → 02-kernel `localized_string` + `lookup.display_i18n`/`code_field`；结构标签 i18n → Presentation 层 | [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `accepted`（§11 阶段 B 未派） | P1 |
+| **X8** | i18n / localization 落点（横切，非 Pattern） | lookup.yaml `unspecified.localization`；EP-13 code+name | 内容 i18n → 02-kernel `localized_string` + `lookup.display_i18n`/`code_field`；结构标签 i18n → Presentation 层 | [RFC-0007](../docs/rfcs/RFC-0007-i18n-localization.md) `accepted`（§11 阶段 B 已交付；`storage.i18n` 策略仍 D-45 不做） | P1 |
 | **X9** | 字段类型扩展：money/decimal/quantity/address | OD-02, DL-07, PD-06, EN-02, SF-02, SN-02 | 02-kernel `FieldType` | [RFC-0015](../docs/rfcs/RFC-0015-field-type-system.md) `accepted` | P1 |
 | **X10** | Endpoint 身份键：单一字段 vs 复合键 | `EndpointCap.Resource` 一身二职（§3.2 身份键与 §4.2 宿主归属压在同一字段）⇒ 一个实体在合法 CapIR 中最多 1 个 endpoint | 03-pattern-composition §3.2 / §4.1；§4.2 不变量保留不变 | [RFC-0016](../docs/rfcs/RFC-0016-endpoint-identity-key.md) `accepted` | P0 |
 
@@ -116,7 +116,7 @@ embedded → 默认 admin: off
 
 **协调矩阵（enum / lookup / reference × i18n）：** 见 RFC-0007 §6——`enum` 仅翻译选项 label（PS 层，values 封闭）；`reference` 透明继承目标 `display`（目标为 `localized_string` 时自动多语）；`lookup` 为内容 i18n 主载体（code+name 拆分）；结构标签归 PS。
 
-**状态：** `accepted` — 核心落点已写入 [02-kernel.md §2.4](02-kernel.md) 与 [03-patterns.md](03-patterns.md)；RFC-0007 §11（应用级 `locales:`、I18N 诊断族等）阶段 B 未派。
+**状态：** `accepted` — 核心落点已写入 [02-kernel.md §2.4](02-kernel.md) 与 [03-patterns.md](03-patterns.md)；RFC-0007 §11 静态轨（应用级 `locales:`、key 派生、I18N 诊断族）**阶段 B 已交付**（BIR 0.6）；动态轨 `storage.i18n` 仍待 target 声明（D-45）。
 
 ---
 

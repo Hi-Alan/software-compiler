@@ -4,10 +4,11 @@
 > 性质：**纯审计**。本轮未改动任何 RFC、spec、pattern 文档、registry、模板或 Go 代码。
 > 准绳：[BRIEF.md](BRIEF.md)（四分类 CONF/GAP/STALE/OK、六步取证、权威顺序=Level Profile → spec 正文 → 被 Profile 纳入的 accepted RFC）。
 > 逐条证据一律回到对应域报告，本文件不复制论证。
+> ⚠️ **读 §3/§4 前先看 [§9 与 D-47 的对账](#9-与-d-47-的对账汇总轮补判)**：审计期间并发落地的 `1cd9bf8`（D-47 Q1 文本收口，spec-only）已闭合本登记册 2 条、并预定了 4 组条目的收敛方向。
 
 ## 1. 直接回答两个问题
 
-**Q1 有没有与 RFC/spec 冲突的？** 有。**29 条 CONF**，其中 **13 条 blocking**。冲突集中在三处：
+**Q1 有没有与 RFC/spec 冲突的？** 有。**29 条 CONF**，其中 **13 条 blocking**。⚠️ 本审计快照后并发落地的 D-47 Q1 收口批已闭合其中 1 条、并预定了 4 组的收敛方向 —— **对账后的现行口径见 [§9](#9-与-d-47-的对账汇总轮补判)**：CONF 28 · GAP 55 · STALE 33 · blocking 29。冲突集中在三处：
 
 1. **同一条规则两处各存一份真值且已漂移**（13 条 blocking 里 8 条属此类）：`decimal` 的 CEL 标量映射两份、`EXPR-PROJ-001` 的 severity 两份、根版本 MUST 三份、删除行为词汇两份、成员槽（主键位）两套、`median` 空集语义自相矛盾、`validation` Pattern 合成的伪 CEL 表达式违反 Level Profile 的 CEL 闭集、`spec/06` §7.1 的 provenance MUST 闸门已被 S3d 删除而无任何裁定废止它。
 2. **规范立法了、代码从不执法**：18 个 registry 承诺 + 码表标 `active` 的码零抛出点、`PROC-003` 全仓零抛出、`L2-EXPR-001` 的禁式集合没有执法点（默认 `cel.NewEnv` + `DynType` 兜底）、`numeric.rounding` 的必填与缺省报错从未落地。
@@ -45,6 +46,8 @@
 **口径更正（汇总轮发现，本审计自身的账实差）**：两份域报告的 front matter 多报了 3 条 —— `CAP-PRESENT` 申报 GAP 8、正文逐条只有 `GAP-PRESENT-1…7`（其 §2 映射表也只引用到这 7 条）；`CAP-TARGET-VOCAB` 申报 STALE 4、正文只有 `STALE-CAP-TARGET-VOCAB-1/2`。
 按 BRIEF §5「每份报告只对本域负责」的隔离约定，**汇总轮不回改域报告**，以正文逐条 ID 为准计数；程序化汇总时须用正文 ID 集合而非 front matter 数字。第九域 `CAP-I18N-STATIC` 账实相符（5 GAP / 4 STALE 逐条可数）。CONF 29 / blocking 31 不受影响。
 
+**九域逐条 ID 已机械复算**（2026-10-19，取各报告 §3/§4 的行首声明式 ID，去重后与 front matter 比对）：`KERN-TYPES 8/6/3`、`REL-PATTERNS 6/8/6`、`PERM 1/6/3`、`ACT-SVC 1/3/5`、`REPORT-ANALYTICS 3/4/3`、`PRESENT 0/**7**/4`、`TARGET-VOCAB 3/6/**2**`、`INFRA-DIAG-CONF 7/10/4`、`I18N-STATIC 0/5/4` ⇒ 合计 **CONF 29 · GAP 55 · STALE 34**，能力面 230、OK 92、blocking 31（= §3.1 的 13 + §4.1 的 15 GAP + 3 STALE，逐行核过）。唯一的两处账实差就是上文的 PRESENT/TARGET-VOCAB，其余七域申报与逐条一致。
+
 `verdict`：7 域判 `conflicts-and-gaps`，2 域判 `conforms-with-gaps`（`CAP-PRESENT` 与 `CAP-I18N-STATIC` —— 两域同因，理由见 §5 主题三）。
 
 ## 3. Q1 冲突登记册（29 条 CONF，blocking 在前）
@@ -61,7 +64,7 @@
 | CONF-REL-02 | 同一条 MUST 两份且已漂移（删除词汇 + `reparent` 判定臂） | registry 与 Go 各一套 | `spec/02` §2.5.1 / RFC-0013 | 一份定义 |
 | CONF-REL-03 | Pattern 写入的行为键越出规范封闭集，Target 义务无法满足 | `internal/pattern/*` 写入面 | `spec/03-patterns.md` 闭集 | 改文档需裁定 |
 | CONF-REL-04 | `validation` Pattern 合成非 CEL 伪表达式，违反 Level Profile | `internal/pattern/validation.go` | `spec/level-*-profile` CEL 闭集 | 改代码 |
-| CONF-RPT-01 | `EXPR-PROJ-001` 同码两份 severity 真值 | `codes.go:86` = error | `spec/04-expressions.md:156` = info | **lead 已复验**；改 spec |
+| CONF-RPT-01 | `EXPR-PROJ-001` 同码两份 severity 真值 | `codes.go:86` = error | ~~`spec/04-expressions.md:156` = info~~ **✅ 本审计快照后已由 D-47 Q6 闭合**（`1cd9bf8` 把该改 error 并注「D-47 Q6」，同时 `spec/05:179` 新增 `CAP-PROJ-001`） | **已裁已落地**，本条转执行核验 |
 | CONF-RPT-02 | `median` 空集读回 0，违反自身 MUST | `COALESCE(AVG(_m._v),0)`（laravel + gin 两 target） | RFC-0018 空集 MUST | 改模板 |
 | CONF-CAP-TARGET-VOCAB-3 | 成员槽（主键位）两套互不换算真值 | `Endpoint.Parameter` 蛇形实体名 vs 字面量 `:id` | `spec/02`/RFC-0016 | 先改文档定规则 |
 | CONF-INFRA-2 | 18 个码 registry 承诺 + 码表 `active`，全仓零抛出 | `codes.go` vs 抛出点 | `code-drift-resolution.md:29` 判据 | 补抛出或转 reserved |
@@ -92,7 +95,7 @@
 | GAP-PRESENT-3 | 额外页机制（`path`+`api`）— **lead 已复验**：`grep -rn additional_page\|AdditionalPage spec/ docs/rfcs/` 零命中，而功能已交付（`40fbdd1`） | RFC-0025 §页面与路由 |
 | GAP-PRESENT-4 | overlay-vs-page 选择律 + 冗余 path-less 视图**静默丢弃** | RFC-0025 §页面与路由 |
 | GAP-CAP-I18N-STATIC-1 | key 坐标代数（`ViewID` 的 path→点分拼法、`I18N-005` vs `006` 的「只比第一个点段」判据、无名约束静默跳过）唯一真源是 Go | **就地**扩写 RFC-0007 §11.1.1（该域提的 `RFC-0027` 备选与 Data Projection 撞号，见 §6） |
-| STALE-CAP-ACT-SVC-1 | 六环 ownership 归属三份真值已漂移（owner 裁 A、代码一致、RFC-0020 本体未勘误） | RFC-0020 §4.1/§11 加勘误节 |
+| STALE-CAP-ACT-SVC-1 | 六环 ownership 归属三份真值已漂移（owner 裁 A、代码一致、RFC-0020 本体未勘误） | ~~RFC-0020 §4.1/§11 加勘误节~~ **✅ 已闭合**：本体现有 §14.1「勘误：ownership 身份半边的环归属（D-28 / Q4，2026-10-19）」，§4.1 `authorization` 行已写成「析取 grant + 合取收紧」，`actions.x6` 场景已改名 `500_ring1_...` |
 | STALE-CAP-ACT-SVC-2 | `spec/05` 整层仍写 Unspecified，而 service/action/effects/export 已是现行产物 | `spec/05` 吸收 RFC-0019/0020/0021/0022 |
 | STALE-CAP-TARGET-VOCAB-1 | `schemas/target.manifest.schema.yaml` 与 `docs/mvp/extending-targets.md` 在立法加载器会拒运的旧 manifest 形状 | 二者随 RFC-0024 重写 |
 
@@ -133,7 +136,7 @@
 | RFC-0027 | Data Projection L1–L4 与授权分拣 | GAP-PERM-1（+ `PRES-PROJ-*` 命名空间登记） | 该域原写 RFC-00NN |
 | RFC-0028 | 字段级安全维度与职责分离（SoD） | GAP-PERM-3/4 | 该域原写 RFC-00NN |
 | RFC-0029 | 字段唯一性、系统列与保留名 | GAP-KERN-TYPES-1/4 | 该域原写 RFC-0024/0025（撞车） |
-| RFC-0030 | 「已声明但未执行」的处置契约 | GAP-REL-03、GAP-CAP-TARGET-VOCAB-2、GAP-PERM-4 的执行面、CONF-KERN-TYPES-6 | 新（由主题二提出） |
+| RFC-0030 | 「已声明但未执行」的处置契约 | GAP-REL-03、GAP-CAP-TARGET-VOCAB-2、GAP-PERM-4 的执行面、CONF-KERN-TYPES-6 | 新（由主题二提出）。**⚠️ D-47 Q6 已裁处置（一律 error，除非 spec 明文 info）⇒ 本行降级为「Q6 文本落地批 + 闸门」，不新开 RFC**；唯一残留张力见 §9 末行（Q6 与附议 D-25 的 pending 冲突） |
 | RFC-0031 | Pattern Registry 契约、自校验与 `docs/patterns/` 档案完备性 | GAP-REL-02/04/05、STALE-REL-01/03/06 | 该域原写 RFC-0028 |
 | RFC-0032 | 分层符合性模型（T0/T1/T2、`verify:`/`runtime:`/`negative_patch`）与 once/staging 所有权 | GAP-INFRA-4/5/8/9/10、STALE-INFRA-1 | 该域原写 RFC-0024/0025/0026（撞车） |
 
@@ -154,10 +157,28 @@
 
 ## 8. 阅读与处置顺序
 
-1. 本 INDEX（冲突与空白总账 + 编号消解）。
+1. 本 INDEX（冲突与空白总账 + 编号消解 + **§9 与 D-47 的对账**）。
 2. 要拍板 → 先看 §5 主题一与主题二（两条系统性成因，决定后续批次粒度），再读 [CAP-INFRA-DIAG-CONF](CAP-INFRA-DIAG-CONF-review.md) §4 与 [CAP-REL-PATTERNS](CAP-REL-PATTERNS-review.md) §4。
-3. 要动手改代码 → 按 §3.1 的 13 条 blocking CONF 逐条回域报告取「收敛方向」，每条都要配负例；`CONF-CAP-TARGET-VOCAB-3`（成员槽）与 `CONF-REL-04`（伪 CEL 表达式）会动到产物，优先级最高。
+3. 要动手改代码 → 按 §3.1 的 13 条 blocking CONF（**扣除 §9 已闭合的 `CONF-RPT-01`，现为 12 条**）逐条回域报告取「收敛方向」，每条都要配负例；`CONF-CAP-TARGET-VOCAB-3`（成员槽）与 `CONF-REL-04`（伪 CEL 表达式）会动到产物，优先级最高。
 4. 要起草规范 → 按 §6 编号表逐部开稿，⛔ 不要直接用各域报告里的临时编号（会撞名）。
-5. 与 [`rfc-audit-2026-10-18`](../rfc-audit-2026-10-18/INDEX.md) 合并看：该轮的 `OWNER-DECISIONS.md` 29 项是**文档内部**待裁，本轮的 30 条 blocking 是**代码与文档之间**待裁；两批有交集但判据不同，去重后才是完整的待拍板集。
+5. 与 [`rfc-audit-2026-10-18`](../rfc-audit-2026-10-18/INDEX.md) 合并看：该轮的 `OWNER-DECISIONS.md` 29 项是**文档内部**待裁（已于本日由 **D-47** 整包裁定，见 `DECISION-JOURNAL.md:1341`），本轮的 31 条 blocking 是**代码与文档之间**待裁（对账 D-47 后为 **29**，见 §9）；两批有交集但判据不同，去重后才是完整的待拍板集。**去重后（D-47 已裁的不再重复问）**：① Q1/Q2/Q5/Q6 已预定方向的条目 —— 主题二全组、§4.2 各 `STALE-*`、§3.1 的「双源已漂移」8 条 —— 转「文本 + 闸门落地批」，不再是待裁项；② **D-47 未触及的机制空白**才是新开 RFC/新章的唯一待裁主体，即 **14 条 GAP blocking**（= 15 扣除被 Q6 吸收的 `GAP-REL-03`）：target 词汇表机制、诊断命名空间扩族、分层符合性 T0/T1/T2、Data Projection 四层、字段唯一性、系统列与保留名、6 个无档案 Pattern、reporting 落点、分析轨、PS 四条、i18n 坐标代数；③ 另有 `GAP-PERM-4` 撞上一处需 owner 澄清的处置冲突（Q6 要 error vs 附议 D-25 要 pending），和 §3.1 中 4 条仍无任何裁决覆盖的 CONF（`CONF-REL-03/04`、`CONF-INFRA-4`、`CONF-CAP-TARGET-VOCAB-3`）。
 
-<!-- aggregate-verified: lead 亲核 3 条 blocking，其余按域报告逐条引用；本轮未改动任何被审对象 -->
+<!-- aggregate-verified: lead 亲核 5 条（含第九域 2 条），其余按域报告逐条引用；本轮未改动任何被审对象 -->
+
+## 9. 与 D-47 的对账（汇总轮补判）
+
+- **事实**：本审计进行中，并发批次 **`1cd9bf8`（2026-10-19 07:48 PDT，"D-47 Q1 文本收口与 RFC 审计交付落盘"）** 改动了被审对象 `spec/` 与 `docs/rfcs/`。各域报告的判定基于其读取时的快照，且 agent 的裁定核查一律做到 **D-46** 为止。汇总轮按本仓库纪律「判据必须是仓库当前内容」，对 D-47 七问 + 附议包的触点逐条复验。
+
+| 对账结果 | 条目 | 仓库当前内容（已复验） |
+|---|---|---|
+| **已闭合，不再待裁**（2） | `CONF-RPT-01` | `spec/04-expressions.md:156` 现为 **error** 并注「与 RFC-0018 及现行编译器一致；D-47 Q6」；`spec/05:179` 新增 `CAP-PROJ-001 \| error \| 投影降级（与 EXPR-PROJ-001 同族；D-47 Q6）` ⇒ 双源已收口，本条只剩「执行核验」 |
+| | `STALE-CAP-ACT-SVC-1` | `RFC-0020` 本体已有 **§14.1 勘误（D-28 / Q4，2026-10-19）**，§4.1 `authorization` 行写成「析取 grant + 合取收紧」，`actions.x6` 场景改名 `500_ring1_authorization_denied_ownership.yaml` ⇒ 三份真值已并为一份 |
+| **修正后待裁总数** | — | **CONF 28（blocking 12）· GAP 55（blocking 15）· STALE 33（blocking 2）· 合计 blocking 29** |
+| **方向已由 owner 预定，法律文本仍缺**（4 组） | 主题二全部条目：`GAP-REL-03`、`CONF-INFRA-2/3`、`CONF-KERN-TYPES-6`、`GAP-CAP-TARGET-VOCAB-2` | D-47 **Q6** 已裁「降级 / 不可投影 / 未实现 / 已声明无执行载体一律 error，除非 spec 明文 info」，且其**重开条件 6** 正是本审计的现象（「已声明无执行继续静默通过」）。但 `grep -rn "KERN-017\|DeclaredButUnexecuted" spec/` **零命中** ⇒ 裁定只活在 `DECISION-JOURNAL.md` 与 Go，尚未成为 `spec/` 法律。**故 §6 建议的 `RFC-0030` 应降级为「Q6 落地批」：写进 `spec/05`/`spec/06` + 建闸门，不新开 RFC。** |
+| | §4.2 各 `STALE-*` + 三处「阶段 B 未派」台账 | D-47 **Q1 收口令**已含此三项（RFC §6 改指针 / 伴随文档不回写本体视为未落地 / 三种台账状态各一句对外口径）。本审计独立测得的「同一条 MUST 两份真值」正是该令的适用范围 ⇒ 归 Q1 后续文本批，不再单列待裁。**范围核实**（`reports/D47-q1-closeout.md`）：该批已把 `spec/05` §5 的 `CAP-001..007` + `ACT-001/002` 与 `codes.go` 逐字对齐、008–010 标 reserved、并给 §3.2.1 补 `current_user` 闭集 ⇒ `STALE-ACT-SVC-2` 的**码义半边已闭合**，只剩 §7 inventory 五行的 Unspecified（`241-245`）；三处「阶段 B 未派」台账、成员槽（`CONF-CAP-TARGET-VOCAB-3`）、provenance（`CONF-INFRA-4`）、删除词汇（`CONF-REL-02`）**均不在该批范围**，仍待处理。 |
+| | `CONF-KERN-TYPES-7`（复合数值物理展开被 target 改写） | D-47 **Q2 A′**：「新类型 Kernel/Profile 只定量纲与刻度，**物理列由 target 声明**；BIR 0.4 `money`/`quantity` = bigint 不动」。⇒ 本条需按触点范围复判：被改写者若是 **0.4 既有类型**仍是违例（Q2 重开条件 2），若是**新类型**则属已授权行为、应从 CONF 撤下。域报告未区分这两类，**留作执行批的第一件事**。 |
+| | `GAP-PERM-5`（org-scope 谓词方言，现代码若照 RFC-0012 原样接受即违规） | D-47 **Q5 本代不开** deny/except/revoke，并明令「收口批必须登记这三型为『当前不可表达』」。⇒ 收敛顺序确定为「先改 RFC-0012 草案 → 再登记不可表达行」，本条严重度不再依赖 owner 新裁。 |
+| **需 owner 澄清的一处张力**（1） | `GAP-PERM-4`（field-security 多维 · `encrypt_at_rest` 死声明） | D-47 **Q6** 要求「已声明无执行」变 **error**，同条**附议 D-25** 却写「字段安全六轴各补 **pending**」。二者对同一现象给出不同处置，且 `KERN-017` 现仅为 warning。本审计不代裁，登记为**待澄清**（唯一一条）。 |
+| **不受 D-47 影响** | `GAP-CAP-TARGET-VOCAB-1…6`（target 词汇表机制）、`GAP-PERM-1`（Data Projection 四层）、`GAP-INFRA-1`（命名空间扩族准入）、`GAP-INFRA-4`（分层符合性 T0/T1/T2）、`GAP-REL-04`（6 个无档案 Pattern）、`GAP-CAP-I18N-STATIC-1`（key 坐标代数）、`GAP-KERN-TYPES-1/4`、`GAP-ANL-01`、`GAP-PRESENT-1…7` | D-47 七问与附议包均未触及这些**机制本身**的立法；Q1 收口令只处理「已存在两份真值」的条目，不覆盖「根本没有真值源」的条目 ⇒ 这 15 条 GAP blocking 中**只有 `GAP-REL-03`** 被 Q6 吸收（见「方向已由 owner 预定」行），其余 **14 条机制空白** D-47 从未点名，全部仍然待派。 |
+
+- **方法论留痕（本审计的第二个自身缺陷，与 §7 的分区漏轨并列）**：域 agent 未记录起始 `HEAD`，导致与并发 spec-only 批赛跑。**下轮审计必须在 BRIEF/各报告 front matter 钉住 `base_commit` 哈希**，并在汇总轮做一次「D-N 触点复扫」；本轮的复扫只覆盖了 D-47 的显性触点，`spec/05` §7 inventory 仍标 Unspecified（`241-245` 行）这类**部分闭合**的条目，其边界需执行批逐条确认。

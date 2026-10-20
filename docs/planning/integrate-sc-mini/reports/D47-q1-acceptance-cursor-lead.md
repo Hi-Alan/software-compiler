@@ -18,7 +18,7 @@
 | README 四档 + 落点表 | PASS | `docs/rfcs/README.md` |
 | closeout 存在 | PASS | `reports/D47-q1-closeout.md` |
 
-**结论：首轮自动验收 PASS。**
+**结论：首轮自动验收 PASS。** 施工单 [`tasks/D47-q1-rfc-spec-closeout.md`](../tasks/D47-q1-rfc-spec-closeout.md) §验收清单已于 2026-10-19 勾选同步（WP1–WP5 见 closeout §3 刻意未闭合说明）。
 
 ## 持续轮询
 

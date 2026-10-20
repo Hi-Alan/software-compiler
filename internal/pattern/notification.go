@@ -135,6 +135,19 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 		}
 	}
 
+	// PAT-005: the same (event, when, recipients) tuple declared twice. The
+	// tuple is compared as declared — recipient order is part of the
+	// declaration, so reordering produces a different rule.
+	seenRules := make(map[string]bool, len(cfg.Rules))
+	for i, rule := range cfg.Rules {
+		key := rule.Event + "\x00" + rule.When + "\x00" + strings.Join(rule.Recipients, "\x00")
+		if seenRules[key] {
+			return capir.EntityCapabilities{}, patternDiagnostic("notification", ctx.Entity.Name, "PAT-005",
+				fmt.Sprintf("notification: rules[%d] duplicates an earlier (event, when, recipients) tuple", i))
+		}
+		seenRules[key] = true
+	}
+
 	caps := capir.EntityCapabilities{
 		Entity:   ctx.Entity.Name,
 		Patterns: []string{"notification"},

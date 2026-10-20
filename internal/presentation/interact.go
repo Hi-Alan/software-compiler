@@ -332,6 +332,12 @@ func validateRuleBound(view View, entity *bir.Entity, slots map[string]bool, ent
 		add("PRES-002", fmt.Sprintf("interaction source field %q, which view %q does not declare", entry.Source, view.ID), loc+".source")
 		return rel, false
 	}
+	if view.Kind != "form" {
+		add("PRES-015", fmt.Sprintf(
+			"rule-bound interaction %q MUST be declared on a form view; view %q is kind %q",
+			entry.Kind, view.ID, view.Kind), loc)
+		return rel, false
+	}
 
 	// Binding resolution needs the BIR. A nil entity means the view names no
 	// declared entity, which compile's R18 gate already reports as PRES-002;

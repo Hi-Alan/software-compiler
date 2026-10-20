@@ -1,0 +1,19 @@
+角色：WorkBuddy 主会话（可派 1 个 subagent 写 spec/RFC，你自己做 grep 验收）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- docs/planning/integrate-sc-mini/tasks/capability-audit-rulings-workbuddy.md（R3 R4 R9 R17）
+- docs/planning/integrate-sc-mini/reports/sc-mini-capability-audit-2026-10-19/CAP-TARGET-VOCAB-review.md §4（GAP-1…6、STALE-1/2）
+- internal/render/v2/target.go LoadTarget KnownFields
+- templates/gin/target.yaml 现行 16 键形状（对照 schemas/target.manifest.schema.yaml 与 docs/mvp/extending-targets.md 的旧形状）
+
+任务（cap-audit backlog 4.3）：
+1. 新建 spec/10-target-vocabulary.md（Data Projection 用 spec/09 留给 4.4）。
+2. 新建 docs/rfcs/RFC-0024-target-manifest-vocabulary.md（draft）：Informative 附表可列方言名示例；Normative 指针 spec/10。
+3. 重写 schemas/target.manifest.schema.yaml 与 docs/mvp/extending-targets.md 到现行 manifest（STALE-1）；五份 target.yaml 头注释 internal/tir2→internal/tir（STALE-2，仅注释）。
+4. 立法：封闭顶层键、覆盖契约 vs 可缺省、成员槽 R9（逻辑槽/target 路由语法，本单只写 spec 不写生成代码）、分页 mode 闭集（page|cursor 与 author offset 的归一规则写清）。
+5. 不写 storage.i18n 策略选型（D-45）；只写「声明 localized_string 且无 storage.i18n ⇒ 构建失败」与指针 RFC-0007。
+6. 写 reports/cap-audit-batch4-3-closeout.md（grep 证据 + 未完成项）。
+
+全局禁止：改 templates/*/target.yaml 的 cel_types；改 Go；开新诊断号；regen golden；写 .workbuddy/memory/**；跑全量 targets.x6；除非 owner 指示否则不 commit。

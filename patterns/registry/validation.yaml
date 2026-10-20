@@ -46,6 +46,9 @@ intent: >-
   2. 确定性触发顺序（拓扑排序，I1），避免交叉字段规则的竞态；
   3. 与 field-security 的显式交互（skip_invisible / enforce_before_mask），kernel 裸约束无此语义；
   4. 诊断码（PAT-VAL-001..004 / WARN-001..002）与 regex/范围/枚举的编译期静态校验。
+     2026-10-19 cap-audit batch 3b 对账：只有 PAT-VAL-001 有抛出点；002/003/004
+     与 WARN-001/002 在码表标 `reserved`，原因见下方各条 `Status:` 注释。本块仍是
+     条件与级别的权威表述，但不表示当前编译器会发出这些码。
 
   迁移约定：kernel 约束原语细则若在后续规范版本落地（02-kernel.md §2.6 当前标注
   "复合唯一、校验规则、invariant 待 Level 2"），本 pattern 的规则定义仍保持为权威的
@@ -233,6 +236,9 @@ diagnostics:
 
   - code: PAT-VAL-002
     severity: error
+    # Status: reserved (cap-audit batch 3b) — the implemented param surface
+    # decodes one cross_field_dependency object (fields + condition_expr), not
+    # a rule graph, so no cycle can be formed.
     condition: >-
       cross_field_dependency_circular_graph_detected
     description: >-
@@ -241,6 +247,9 @@ diagnostics:
 
   - code: PAT-VAL-003
     severity: error
+    # Status: reserved (cap-audit batch 3b) — compilation needs the target's
+    # regex engine (PCRE or RE2); Pattern Expand has no target context, so a
+    # Go-side check would misjudge a PCRE-only pattern.
     condition: >-
       format_pattern_regex_compile_failure
     description: >-
@@ -249,6 +258,10 @@ diagnostics:
 
   - code: PAT-VAL-004
     severity: error
+    # Status: reserved (cap-audit batch 3b) — this number has no declaration
+    # site on the implemented validation param face. Duplicate constraint
+    # names are allocated to PAT-VAL-006 (code-mapping.md §4.4), which is not
+    # registered yet either; that drift is outside this batch's 18-code list.
     condition: >-
       unique_constraint_name_collision
     description: >-
@@ -256,6 +269,8 @@ diagnostics:
 
   - code: PAT-VAL-WARN-001
     severity: warning
+    # Status: reserved (cap-audit batch 3b) — compile-time checkable, but
+    # Pattern Expand has no warning channel (it returns error only).
     condition: >-
       range_check_bounds_might_be_overly_restrictive_for_field_type_range
     description: >-
@@ -265,6 +280,8 @@ diagnostics:
 
   - code: PAT-VAL-WARN-002
     severity: warning
+    # Status: reserved (cap-audit batch 3b) — same warning-channel blocker as
+    # PAT-VAL-WARN-001.
     condition: >-
       unique_constraint_on_admin_writable_only_field
     description: >-

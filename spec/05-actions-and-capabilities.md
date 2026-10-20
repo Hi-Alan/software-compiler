@@ -16,6 +16,14 @@
 
 **Future Level 3 / 非现行 Profile MUST：** 本章整章为 Future Level 3；本章任何条款（含 §5 的 CAP/ACT 码义）**均不构成当前 Level Profile 的符合性要求**。
 
+### 1.1 声明与执行（能力审计 R4）
+
+| 现象 | 处置 | 级别 |
+|------|------|------|
+| **假执行** — 规范或 registry 声称已检查/已聚合/码为 `active`，实现无抛出或产物与 MUST 相反（例：空集 median 读成 0、active 零抛出、伪 CEL 冒充已校验表达式） | MUST 报 **error**（除非 spec 明文 info） | error |
+| **声明未执行** — 作者声明了本代尚未 enforcement 的能力（字段安全各轴、`encrypt_at_rest`、`constraints[].kind: precondition` 等） | MUST 允许声明；语义写入 spec/Pattern；本代以 **warning**（如 `KERN-017`）可见，**MUST NOT 静默丢弃** | warning |
+| 两者 MUST NOT 混为一谈：禁止用「一律 error」阻止尚未落地的安全/前置条件句子 | — | — |
+
 ---
 
 ## 2. Abstract Syntax

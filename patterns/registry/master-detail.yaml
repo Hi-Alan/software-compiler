@@ -313,6 +313,7 @@ diagnostics:
     condition: post_expansion_invariant_failed
   - code: PAT-DG-001
     severity: error
+    # Raised by internal/pattern/masterdetail.go (cap-audit batch 3b).
     condition: >-
       delete_guard referenced but lifecycle pattern not present on host
 

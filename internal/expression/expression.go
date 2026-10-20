@@ -25,6 +25,19 @@ const (
 	TypeString Type = "string"
 )
 
+// FieldCELType maps a BIR field type to the CEL scalar used for type-checking
+// computed fields and constraints. Single source of truth (cap-audit R1).
+func FieldCELType(fieldType string) Type {
+	switch fieldType {
+	case "integer", "reference", "decimal":
+		return TypeInt
+	case "boolean":
+		return TypeBool
+	default:
+		return TypeString
+	}
+}
+
 // Error is a typed compile-time error for CEL expressions. The Code field
 // mirrors the diagnostic codes used by the BIR validator.
 type Error struct {
