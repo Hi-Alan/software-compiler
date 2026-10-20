@@ -37,6 +37,7 @@
 | 2026-10-19 | WB-impl-14（`capability-audit-wb-prompt-impl-14.txt`） | ✅ `cap-audit-impl-14-closeout.md`；日志 `cap-audit-wb-impl-14-run.log` |
 | 2026-10-19 | WB-impl-15（`capability-audit-wb-prompt-impl-15.txt`） | ✅ `cap-audit-impl-15-closeout.md`；日志 `cap-audit-wb-impl-15-run.log` |
 | 2026-10-19 | WB-impl-16（`capability-audit-wb-prompt-impl-16.txt`） | ✅ `cap-audit-impl-16-closeout.md`；日志 `cap-audit-wb-impl-16-run.log` |
+| 2026-10-19 | WB-impl-17（`capability-audit-wb-prompt-impl-17.txt`） | ⏳ 派发中 — GAP-INFRA-7 EXPR 闸门；日志 `cap-audit-wb-impl-17-run.log` |
 | — | MCP `run_workbuddy_task` | **需 /login** |
 
 **本机重跑（需放行写权限）**：

@@ -58,7 +58,7 @@
 1. **机制包**：INFRA-2/3/6 是否按默认走 **spec + 测试分波**（2→3→7 顺序）。  
 2. **陈旧包**：STALE-* 是否默认 **映射/勘误删行**（A），实现留到表达力批。
 
-**下一实现批（若只选一条开工）**：**GAP-INFRA-7**（闭集覆盖闸门，INFRA-3 已给出 PAT/KERN/PROC 先例）或 **GAP-INFRA-2**（子段/中缀号位纪律收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1（impl-12）· STALE-RPT-2（impl-13）· STALE-RPT-3（impl-14）· GAP-INFRA-3 / KERN（impl-15）· GAP-INFRA-3 / PROC（impl-16）。
+**下一实现批（若只选一条开工）**：**GAP-INFRA-7** 按族滚动（impl-17 起 EXPR → CAP → ACT → I18N）或 **GAP-INFRA-2**（Profile 与 §5.3 收口）。**已收口**：GAP-INFRA-6（impl-11）· STALE-RPT-1…3（impl-12…14）· GAP-INFRA-3 KERN+PROC（impl-15/16）。
 
 ---
 

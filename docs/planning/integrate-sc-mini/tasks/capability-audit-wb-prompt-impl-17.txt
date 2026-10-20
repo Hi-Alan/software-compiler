@@ -1,0 +1,20 @@
+角色：WorkBuddy 主会话（Go 测试 + spec 一句，GAP-INFRA-7 第一族）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（GAP-INFRA-7：下一族 EXPR）
+- reports/cap-audit-impl-wave1-summary.md
+- reports/cap-audit-impl-16-closeout.md（PROC 闸门先例）
+- internal/diagnostic/status_consumer_test.go（`codesByStatus` + KERN/PROC）
+- internal/diagnostic/codes.go（`NamespaceExpression`：EXPR-TYPE-001、EXPR-REF-001、EXPR-PROJ-001/002）
+
+任务（impl-17 / GAP-INFRA-7 · EXPR）：
+1. 为 **EXPR 族**补 `TestActiveExpressionCodesHaveARaisingSite` / `TestReservedExpressionCodesHaveNoRaisingSite`（命名可微调但须含 Expression/Expr 且与 PAT 同形）。
+2. naming-only allowlist 同 PAT/KERN/PROC。
+3. `go test ./internal/diagnostic/... -count=1`；码表 flip 规则同 impl-15/16。
+4. `spec/06` §5.3.2 Informative / §5.3.4.1：闸门示例补 EXPR（仍与 PAT/KERN/PROC 同文件）。
+5. DECISION GAP-INFRA-7 行下脚注「EXPR 双向闸门已收口（impl-17）」；下一族写 CAP。
+6. 写 `reports/cap-audit-impl-17-closeout.md`。
+
+禁止：regen golden；全量 x6；commit；`.workbuddy/memory/**`；本单不做 CAP/ACT/I18N。
