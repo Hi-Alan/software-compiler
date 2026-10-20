@@ -1,0 +1,16 @@
+角色：WorkBuddy（波次 9 · vue search 页对齐，M）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- `templates/vue-cap/overlays/list.vue.jet`（`SearchAction` / `buildQuery`）
+- `templates/vue/overlays/list.vue.jet`（仍 `list{{ .Entity }}`）
+- impl-50 closeout §4 R1
+
+任务（impl-55）：
+1. `context_frontend.go` 已为 cap 设 `SearchAction`；确认 **vue** target 同路径赋值（若缺则补）。
+2. 改 `templates/vue/overlays/list.vue.jet`：`load()` 在存在 `SearchAction` 时调用 search caller（与 cap 同模式）；import 与 `buildQuery` 分页/keywords 行为一致。
+3. 测试：扩 `context_frontend_action_test.go` 或 render 测试；`scc compile conformance/level-2/crud-search --frontend vue` exit 0（backend 任意已支持 target）。
+4. closeout；wave9 impl-55 ✅；PROGRESS → impl-56。
+
+禁止：改 cel_types；commit；memory。

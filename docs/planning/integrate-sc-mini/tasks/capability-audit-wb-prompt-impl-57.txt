@@ -1,0 +1,18 @@
+角色：WorkBuddy（波次 9 · saved_view 名称唯一，M）。
+
+cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- impl-53 closeout §4 R4
+- `templates/*/overlays/migration_saved_views.*`
+- `patterns/registry/search.yaml` `saved_view_unique_name`（proposed → 本批落物理约束）
+
+决策：同一 `(host scope, subject_id, name)` MUST 唯一；违反返回 **422**（Laravel ValidationException / gin 4xx JSON），不开新码。
+
+任务（impl-57）：
+1. 三 target 的 saved_views migration 增 **UNIQUE**（列组合由你根据现有 schema 定，closeout 写清）。
+2. create/update 处理器捕获冲突 → 422 + 明确 message。
+3. 单测或 gin 冒烟一条重复名负例。
+4. closeout；wave9 impl-57 ✅；PROGRESS → impl-58。
+
+禁止：commit；memory。
