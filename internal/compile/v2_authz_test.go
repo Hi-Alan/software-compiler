@@ -220,8 +220,8 @@ func TestV2FieldSecurityReachableAndCrop(t *testing.T) {
 	if !readKeyNames(t, rs.GetKeys)["secret_note"] {
 		t.Fatalf("reachable restricted field secret_note must stay in get_keys")
 	}
-	if len(rs.AuthTrimmed) != 0 {
-		t.Errorf("auth trimmed = %v, want empty on the reachable probe", rs.AuthTrimmed)
+	if !containsString(rs.AuthTrimmed, "secret_note") {
+		t.Errorf("auth trimmed = %v, want secret_note (spec/09 §4.5: reachable runtime-restricted fields are listed too)", rs.AuthTrimmed)
 	}
 
 	var field *tir.Field

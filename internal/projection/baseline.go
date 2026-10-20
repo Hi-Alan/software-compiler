@@ -174,7 +174,7 @@ func DeriveV2(cap *capir.Document) (*Projection, []diagnostic.Diagnostic) {
 		// the lowering's job, and the wire contract carries the same
 		// field-level record.
 		ep.FieldAuthorizations = runtimeAuthorizations(proj.authorization, ec.Entity)
-		ep.AuthTrimmed = authTrimmedForEntity(trimmed, ep.FieldAuthorizations)
+		ep.AuthTrimmed = AuthTrimmedForEntity(trimmed, ep.FieldAuthorizations)
 	}
 
 	diags := DeriveRequests(cap, proj)
@@ -243,9 +243,9 @@ func sortedSetKeys(set map[string]bool) []string {
 	return out
 }
 
-// authTrimmedForEntity implements spec/09 §4.5: fields that never enter read
+// AuthTrimmedForEntity implements spec/09 §4.5: fields that never enter read
 // keys (crop + visibility tiers) union fields kept under runtime filtering.
-func authTrimmedForEntity(trimmed map[string]bool, runtime []FieldAuthorization) []string {
+func AuthTrimmedForEntity(trimmed map[string]bool, runtime []FieldAuthorization) []string {
 	if len(trimmed) == 0 && len(runtime) == 0 {
 		return nil
 	}

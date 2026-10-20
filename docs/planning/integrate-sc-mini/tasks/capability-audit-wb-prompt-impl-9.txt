@@ -1,0 +1,20 @@
+角色：WorkBuddy 主会话（Go + 文档，窄范围）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- tasks/capability-audit-rulings-workbuddy.md（全局禁令）
+- reports/cap-audit-batch3b-closeout.md §5.2（PAT 双向闸门）
+- reports/cap-audit-impl-4-closeout.md（已有 `TestActivePatternCodesHaveARaisingSite`）
+- internal/diagnostic/analysis_codes_test.go（PRES 族双向先例）
+- spec/06-processing-and-diagnostics.md §5.3.2 D4
+
+任务（impl-9 / P2）：
+1. 把 PAT 的 active/reserved 双向检查与 PRES 测试对齐到同一纪律（可扩 `analysis_codes_test.go` 或抽共享 helper，避免三份拷贝）。
+2. **Reserved PAT 码**在非测试 Go 中不得出现整串字面量 raiser（与 batch3b 19 码回归基线一致）；**Active** 须有 production raiser（排除 `codes.go`、`*_test.go`）。
+3. 不把 `passDiagnostic` message 文本通道计为 structured raiser（CONF-INFRA-6）。
+4. `go test ./internal/diagnostic/... -count=1`
+
+产出：`reports/cap-audit-impl-9-closeout.md`
+
+禁止：批量改 codes 状态（发现账实差只记入 closeout）；regen golden；cel_types；`.workbuddy/memory/**`；commit。

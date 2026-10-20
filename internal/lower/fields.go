@@ -2,7 +2,6 @@ package lower
 
 import (
 	"fmt"
-	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
@@ -167,11 +166,7 @@ func (l *lowering) readShape(ec *capir.EntityCapabilities, in *capir.EntityInput
 		joinedGet = append(joinedGet, k)
 	}
 
-	authTrimmed := make([]string, 0, len(trimmed))
-	for name := range trimmed {
-		authTrimmed = append(authTrimmed, name)
-	}
-	sort.Strings(authTrimmed)
+	authTrimmed := projection.AuthTrimmedForEntity(trimmed, dp.FieldAuthorizations)
 	if !equalStrings(authTrimmed, dp.AuthTrimmed) {
 		return tir.ReadShape{}, fmt.Errorf("lower: entity %q: the DP auth trim record (%v) disagrees with the lowering classification (%v)", ec.Entity, dp.AuthTrimmed, authTrimmed)
 	}
