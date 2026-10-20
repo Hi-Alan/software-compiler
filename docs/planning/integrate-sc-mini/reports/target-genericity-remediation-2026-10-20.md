@@ -78,7 +78,7 @@ A-F3、R-01、R-02、R-03、R-12、R-14、R-15、R-16、R-17、R-18、R-19、R-2
 
 只把 pattern 发射端的 `:id` 换掉而不动这里，WIRE-001 交叉检查会立刻失效。**B3a 的必改点**；这也是 A1「词汇表不承载路由语法」的最强证据。
 
-> 工作区现状：B5 已把 `search.yaml:296` 的 `saved_views_route` 删除并改 `route_prefix: search_route`，并把 `crud.yaml` 的 `:id/edit` 改为 `{id}/edit`（未提交）。这与 HEAD 的台账状态不冲突：HEAD 仍是残余，B5 提交后 B-P-08 转 `closed`。
+> 落盘记录：B5 已把 `search.yaml:296` 的 `saved_views_route` 删除并改 `route_prefix: search_route`，并把 `crud.yaml` 的 `:id/edit` 改为 `{id}/edit`；B5 随 `28a765b` 提交，B-P-08 转 `closed`（见 §6）。
 
 ### 2.5 计划 §3 自纠一：R-23 不再需要 owner 裁决
 
@@ -215,9 +215,9 @@ wave5: B4(v2)
 
 ---
 
-## 6. 批次收口（2026-10-20 工作区，未提交）
+## 6. 批次收口（2026-10-20；B0–B5 `28a765b`，第二轮 `b78a687`）
 
-> §1/§3 是 `820a067` 的基线快照；本节是 B0–B5 落盘后的**工作区实测状态**，§6.6 追加第二轮（裁决后）并给出最终口径。证据均为未提交文件与实跑结果。
+> §1/§3 是 `820a067` 的基线快照；本节是 B0–B5 落盘后的**实测状态**，§6.6 追加第二轮（裁决后）并给出最终口径。证据均为文件内容与实跑结果；两轮提交号见 §6.5。
 
 ### 6.1 状态重算
 
@@ -265,9 +265,9 @@ wave5: B4(v2)
 
 ### 6.5 提交
 
-本轮所有代码与文档改动截至本节**未提交**（工作区）。提交时排除与整改无关的既有改动：`.workbuddy/memory/**`、`.workbuddy/skills/*.zip`、`docs/planning/realsee-blind-audit/`、`reports/cap-audit-impl-wave1-review-2026-10-20.md`、`tasks/capability-audit-wb-prompt-impl-59.txt`。
+B0–B5 已提交为 `28a765b`（`refactor(target): make routes, naming, pagination and gates target-owned`），第二轮（R-22 + A5/D-49）已提交为 `b78a687`（`refactor(frontend): make payload and predicate spelling target-owned`）。两次提交均排除与整改无关的既有改动：`.workbuddy/memory/**`、`.workbuddy/skills/*.zip`、`docs/planning/realsee-blind-audit/`、`reports/cap-audit-impl-wave1-review-2026-10-20.md`、`tasks/capability-audit-wb-prompt-impl-59.txt`。
 
-第二轮（R-22 + A5/D-49）追加的未提交范围：新文件 `reports/DECISION-2026-10-20-a5-frontend-predicates.md`、`internal/render/v2/context_frontend_predicates_test.go`；改动 `internal/render/v2/{context_frontend.go,context_frontend_action.go,context_frontend_action_test.go,target.go}`、`schemas/target.manifest.schema.yaml`、`templates/{vue,vue-cap}/target.yaml`、`templates/vue/overlays/list.vue.jet`、`spec/10-target-vocabulary.md`、`DECISION-JOURNAL.md`（D-49）。上述排除项不变。
+第二轮（R-22 + A5/D-49）的提交范围：新文件 `reports/DECISION-2026-10-20-a5-frontend-predicates.md`、`internal/render/v2/context_frontend_predicates_test.go`；改动 `internal/render/v2/{context_frontend.go,context_frontend_action.go,context_frontend_action_test.go,target.go}`、`schemas/target.manifest.schema.yaml`、`templates/{vue,vue-cap}/target.yaml`、`templates/vue/overlays/list.vue.jet`、`spec/10-target-vocabulary.md`、`DECISION-JOURNAL.md`（D-49）。上述排除项不变。
 
 ### 6.6 裁决后收口（2026-10-20 第二轮）
 
@@ -304,4 +304,4 @@ wave5: B4(v2)
 - `go test ./internal/render/v2 -count=1` → ok。
 - `bash .workbuddy/skills/scc-lowcost-regress/scripts/regress.sh all` → 2 个 PASS：`./internal/render` 与 `conformance (all extensions)`；0 failing。
 - goldens / fixtures 无变更（该命令的 diff 为空）。
-- ⚠️ 第二轮全部改动（代码、schema、spec、模板、两份 `target.yaml`、D-49 与本台账）**未提交**；HEAD 仍是 `28a765b`。提交范围见 §6.5。
+- 第二轮全部改动（代码、schema、spec、模板、两份 `target.yaml`、D-49 与本台账）已提交为 `b78a687`；提交范围见 §6.5。
