@@ -288,10 +288,17 @@ type FrontendAPIContext struct {
 	RelatedFetchs []RelatedFetchView
 	// Actions are the api.ts faces of the entity's derived action
 	// contracts that this target mounts (RFC-0020 §4.3, S5b-B B-5): one
-	// caller per transition, command and export contract, in wire order.
-	// The five rest_resource verbs have their own callers over the wire's
-	// list/detail/submit sources and appear here only as row-gating facts.
+	// caller per transition, command, export and search contract, in wire
+	// order. The five rest_resource verbs have their own callers over the
+	// wire's list/detail/submit sources and appear here only as row-gating
+	// facts.
 	Actions []FrontActionView
+	// SearchActions is the search-pattern subset of Actions, in wire
+	// order: one caller per search verb the entity's wire carries. It is
+	// a subset rather than a second derivation — the same faces — so a
+	// target that mounts only the search surface (the cap shell) reads the
+	// same facts the generic action loop does.
+	SearchActions []FrontActionView
 }
 
 // StatsFetchView is the api.ts face of the stats summary source.
@@ -414,7 +421,13 @@ type FrontendPageContext struct {
 	// List facts.
 	Search    string
 	HasSearch bool
-	Columns   []ListColumnView
+	// SearchAction is the wire's search_list caller for this entity, nil
+	// when the wire serves no search route. The list page's read aims at
+	// the search path when it exists: the search endpoint IS a list read
+	// (same envelope, same response shape), so the page keeps one request
+	// builder and only changes the caller it hands it to.
+	SearchAction *FrontActionView
+	Columns      []ListColumnView
 	// Pager carries the declared request-envelope vocabulary for the list
 	// request; nil when the page has no search/list envelope — every crud
 	// list page has one.
@@ -853,6 +866,7 @@ func buildFrontendAPIContexts(r *Renderer, fe *tir.Frontend) ([]*FrontendAPICont
 			return nil, err
 		}
 		ctx.Actions = entityActions
+		ctx.SearchActions = frontSearchActions(entityActions)
 		if byEntity != nil {
 			sources := byEntity[ctx.Entity]
 			transport := func(path string) string { return r.Target.TransportURL(path) }
@@ -1136,6 +1150,16 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 				ctx.HasSelection = true
 			}
 			ctx.CollectionActions = append(ctx.CollectionActions, a)
+		}
+	}
+	// The search read: the list page calls it when the wire serves one.
+	// It is not a mount decision — the caller exists in the API client
+	// whenever the verb is in the wire — but where the page reads from is.
+	for i := range collection {
+		if collection[i].Kind == "search_list" {
+			v := collection[i]
+			ctx.SearchAction = &v
+			break
 		}
 	}
 	// The per-row command entries: mounted only where the target declares

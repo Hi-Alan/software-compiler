@@ -3,7 +3,7 @@ import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DialogPlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { list{{ .Entity }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }} } from '@/api/{{ .API }}'
+import { {{ if .SearchAction }}{{ .SearchAction.Function }}{{ else }}list{{ .Entity }}{{ end }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -38,7 +38,14 @@ function buildQuery(): Record<string, unknown> {
 async function load() {
   loading.value = true
   try {
+{{- if .SearchAction }}
+    // The search endpoint is this page's read when the wire serves one: the
+    // envelope built above is the list envelope either way, and the caller
+    // is the one api.ts exported for the contract's search route.
+    const res = await {{ .SearchAction.Function }}(buildQuery())
+{{- else }}
     const res = await list{{ .Entity }}(buildQuery())
+{{- end }}
     const payload = res.data
     rows.value = payload.data ?? payload
     total.value = Number(payload.meta?.total ?? rows.value.length)

@@ -1,0 +1,24 @@
+impl-50 完成。
+
+## 交付
+
+**1. kind 闭集拆分**（`context_frontend_action.go`）
+- 新增 `searchActionKinds`（6 动词），与 `restActionKinds` **并列不合并**；`frontActions` 对 search kind 走挂载分支（`frontActionKinds ∪ searchActionKinds`），rest 集仍只 `continue`。
+- `frontAction` 为 6 动词各生成 caller：`searchInvoice` / `listSavedViewsInvoice` / `createSavedViewInvoice` / `updateSavedViewInvoice` / `deleteSavedViewInvoice` / `runSavedViewInvoice`；新增 `QueryParams`（`search_list` 是列表读，信封走 query）。
+
+**2. 发现并修了一处 L4 必改点**：wire 里 6 个 search 动作全是 `GET /invoices`（`actionRoute` 无 search 分支，落兜底），而后端发的是 `invoices/search...`。照 wire 出 caller 会生成「两端都能编译的静默分歧」。故在派生端补：`searchActionVerbs` + `searchActionBase`（取 pattern 自己的 endpoint）+ 6 条路由；缺 search endpoint 则发 `WIRE-001` 且不猜基址。全仓仅 `crud-search` 带 search 动作且不产 golden ⇒ **零 golden 变更**。
+
+**3. 模板**：vue-cap `api.ts.jet` 出 `{{ range .SearchActions }}`（4 种 call 形状）；vue-cap `list.vue.jet` 改读 search 路由（同一个 `buildQuery()`）；vue `api.ts.jet` 加 `QueryParams` 分支。
+
+**4. 验证**
+- `go test ./internal/render/v2/... -run Front -count=1` → ok
+- 新增 3 个渲染/派生用例（含集合互斥回归）+ 2 个 wire 用例；
+- **反证**：把 list 模板的门控临时改 `false`，用例立刻 RED，改回 green；
+- `scc compile conformance/level-2/crud-search --backend laravel --frontend vue-cap` → **exit 0**（vue-tdesign 同样 0）；
+- 受影响包全绿；全仓仅剩既有的 `TestAnalyticsArtifactRunnerPassesItsOwnGoldens`（CONF-RPT-02）。
+
+**5. 文档**：`reports/cap-audit-impl-50-closeout.md`；wave8 表 impl-50 ✅；PROGRESS 下一步指向 impl-51。
+
+残余记在 closeout §4：R1 vue 页未改向（未派）· R2 saved-view 501→impl-53 · R3 本机无 TS 工具链，未跑 `vue-tsc` · R4 filter 算子仍未投影。
+
+未 commit、未写 memory、未 regen 无关 golden。

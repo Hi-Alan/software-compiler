@@ -574,6 +574,148 @@ func TestFrontActionsRejectUnspellableMethod(t *testing.T) {
 	}
 }
 
+// searchFrontShapes is the L4 face the search pattern puts on the wire for
+// one host: the six verbs, on the pattern's own route, with the saved-view
+// sub-paths the backend route table spells. It is stated here rather than
+// derived so the render tests pin the callers against literal facts.
+func searchFrontShapes(entity, searchBase string) []wire.ActionShape {
+	return []wire.ActionShape{
+		{Entity: entity, Name: "search_list", Kind: "search_list", Method: "GET", Path: searchBase},
+		{Entity: entity, Name: "list_saved_views", Kind: "list_saved_views", Method: "GET", Path: searchBase + "/saved-views"},
+		{Entity: entity, Name: "create_saved_view", Kind: "create_saved_view", Method: "POST", Path: searchBase + "/saved-views"},
+		{Entity: entity, Name: "update_saved_view", Kind: "update_saved_view", Method: "PUT", Path: searchBase + "/saved-views/:id"},
+		{Entity: entity, Name: "delete_saved_view", Kind: "delete_saved_view", Method: "DELETE", Path: searchBase + "/saved-views/:id"},
+		{Entity: entity, Name: "run_saved_view", Kind: "run_saved_view", Method: "POST", Path: searchBase + "/saved-views/:id/run"},
+	}
+}
+
+// The search verbs are MOUNTED, and mounted as their own set. The distinction
+// from restActionKinds is the whole point of the batch: the rest verbs are
+// reached through the wire's list/detail/submit callers, so skipping them is
+// honest; the search verbs had no caller at all, and letting them through as
+// "already mounted" would have produced a client with no search surface while
+// the compiler reported the entry mounted.
+func TestSearchActionKindsAreMountedAndSeparateFromRest(t *testing.T) {
+	for kind := range searchActionKinds {
+		if restActionKinds[kind] {
+			t.Errorf("kind %q is in both sets: a search verb declared as already-mounted is the silent omission impl-44 §4 R1 refused", kind)
+		}
+		if frontActionKinds[kind] {
+			t.Errorf("kind %q is in both the transition/command/export set and the search set; the two derivation branches would both run", kind)
+		}
+	}
+	if restActionKinds["search_list"] || frontActionKinds["search_list"] {
+		t.Fatal("search_list must be mounted through searchActionKinds alone")
+	}
+}
+
+// Every search verb derives a caller, and the caller's shape is read off the
+// wire: method and path ride the contract, the id argument comes from the
+// path's :id segment, the payload flag from what the verb writes, and the
+// query flag from the one verb that is a list read.
+func TestFrontActionsMountSearchCallers(t *testing.T) {
+	dir := writeFixtureTarget(t, frontendFixtureManifest, frontendFixtureRegistry, frontendFixtureTemplates)
+	_ = loadFixture(t, dir)
+	entity := "Invoice"
+	got, err := frontActions(entity, searchFrontShapes(entity, "/invoices/search"), nil)
+	if err != nil {
+		t.Fatalf("frontActions: %v", err)
+	}
+	want := []FrontActionView{
+		{Name: "search_list", Kind: "search_list", Method: "get", Path: "/invoices/search", PathTS: "/invoices/search",
+			Function: "searchInvoice", QueryParams: true},
+		{Name: "list_saved_views", Kind: "list_saved_views", Method: "get", Path: "/invoices/search/saved-views",
+			PathTS: "/invoices/search/saved-views", Function: "listSavedViewsInvoice"},
+		{Name: "create_saved_view", Kind: "create_saved_view", Method: "post", Path: "/invoices/search/saved-views",
+			PathTS: "/invoices/search/saved-views", Function: "createSavedViewInvoice", HasBody: true},
+		{Name: "update_saved_view", Kind: "update_saved_view", Method: "put", Path: "/invoices/search/saved-views/:id",
+			PathTS: "/invoices/search/saved-views/${id}", Function: "updateSavedViewInvoice", HasBody: true, RowAddressed: true},
+		{Name: "delete_saved_view", Kind: "delete_saved_view", Method: "delete", Path: "/invoices/search/saved-views/:id",
+			PathTS: "/invoices/search/saved-views/${id}", Function: "deleteSavedViewInvoice", RowAddressed: true},
+		{Name: "run_saved_view", Kind: "run_saved_view", Method: "post", Path: "/invoices/search/saved-views/:id/run",
+			PathTS: "/invoices/search/saved-views/${id}/run", Function: "runSavedViewInvoice", HasBody: true, RowAddressed: true},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("mounted %d search faces, want %d: %+v", len(got), len(want), got)
+	}
+	for i, w := range want {
+		g := got[i]
+		if g.Entity != entity || g.Name != w.Name || g.Kind != w.Kind || g.Method != w.Method ||
+			g.Path != w.Path || g.PathTS != w.PathTS || g.Function != w.Function ||
+			g.HasBody != w.HasBody || g.QueryParams != w.QueryParams || g.RowAddressed != w.RowAddressed {
+			t.Errorf("search face %d = %+v, want %+v", i, g, w)
+		}
+	}
+}
+
+// The generated clients carry the search surface. The api client exports one
+// caller per verb at the wire's paths — including the saved-view verbs the
+// backend still answers with 501, because a client surface that stopped at
+// the implemented one would hide the rest — and the list page reads from the
+// search route instead of the crud list route.
+func TestRenderFrontendMountsSearchSurface(t *testing.T) {
+	w := actionFrontWire()
+	w.Actions = append(w.Actions, searchFrontShapes(actionFrontEntity, "/quotes/search")...)
+	for _, target := range []string{"vue-tdesign", "vue-cap"} {
+		t.Run(target, func(t *testing.T) {
+			r := loadRealFrontendTarget(t, target)
+			r.SetWire(w)
+			out := NewWriter(t.TempDir())
+			be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+			if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
+				t.Fatalf("render frontend: %v", err)
+			}
+			api := readFileString(t, filepath.Join(out.root, "frontend/src/api/quotes.ts"))
+			for _, want := range []string{
+				"export function searchQuote(params?: Record<string, unknown>) {",
+				"return http.get('/api/quotes/search', { params })",
+				"export function listSavedViewsQuote() {",
+				"return http.get('/api/quotes/search/saved-views')",
+				"export function createSavedViewQuote(data?: Record<string, unknown>) {",
+				"return http.post('/api/quotes/search/saved-views', data ?? {})",
+				"export function updateSavedViewQuote(id: number, data?: Record<string, unknown>) {",
+				"return http.put(`/api/quotes/search/saved-views/${id}`, data ?? {})",
+				"export function deleteSavedViewQuote(id: number) {",
+				"export function runSavedViewQuote(id: number, data?: Record<string, unknown>) {",
+				"return http.post(`/api/quotes/search/saved-views/${id}/run`, data ?? {})",
+			} {
+				if !strings.Contains(api, want) {
+					t.Errorf("api client missing %q\n--- client ---\n%s", want, api)
+				}
+			}
+			// A path parameter left unresolved would be a caller that
+			// reaches a literal ":id" route — the shape of a wire fact the
+			// target could not spell.
+			if strings.Contains(api, "saved-views/:id") {
+				t.Errorf("api client left an unresolved path parameter:\n%s", api)
+			}
+		})
+	}
+	// The cap shell's list page is the mount point: one request builder,
+	// aimed at the search route when the wire serves one.
+	t.Run("vue-cap list page reads the search route", func(t *testing.T) {
+		r := loadRealFrontendTarget(t, "vue-cap")
+		r.SetWire(w)
+		out := NewWriter(t.TempDir())
+		be := &tir.Backend{App: tir.App{Name: "actions-demo", Title: "Actions"}}
+		if _, err := r.RenderFrontend(actionFrontendFixture(), be, out); err != nil {
+			t.Fatalf("render frontend: %v", err)
+		}
+		page := readFileString(t, filepath.Join(out.root, "frontend/src/views/QuoteList.vue"))
+		if !strings.Contains(page, "const res = await searchQuote(buildQuery())") {
+			t.Errorf("list page does not read the search route:\n%s", page)
+		}
+		if !strings.Contains(page, "import { searchQuote,") {
+			t.Errorf("list page does not import the search caller:\n%s", page)
+		}
+		// The crud list caller must not survive as a second read: one page,
+		// one request.
+		if strings.Contains(page, "await listQuote(") {
+			t.Errorf("list page still reads the crud list route:\n%s", page)
+		}
+	})
+}
+
 // --- helpers ---------------------------------------------------------------
 
 func renderActionFrontendErr(t *testing.T, mutate func(*wire.Contract)) (map[string]string, error) {

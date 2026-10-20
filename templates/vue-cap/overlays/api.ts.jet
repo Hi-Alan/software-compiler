@@ -35,6 +35,41 @@ export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
 export function remove{{ .Entity }}(id: number) {
   return http.delete(detailPath.replace(':id', String(id)))
 }
+{{- if .SearchActions }}
+
+// The search surface (search pattern): the paths are the wire's — the
+// pattern's own route and its saved-view sub-paths, the same facts the
+// backend's route table emits. The saved-view verbs answer 501 until the
+// pattern's table is declared, but their callers exist: a client surface
+// that stopped at the one implemented verb would hide the rest.
+{{- range .SearchActions }}
+{{- if .QueryParams }}
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', { params })
+}
+{{- else if .RowAddressed }}
+{{- if .HasBody }}
+export function {{ .Function }}(id: number, data?: Record<string, unknown>) {
+  return http.{{ .Method }}(`{{ .PathTS }}`, data ?? {})
+}
+{{- else }}
+export function {{ .Function }}(id: number) {
+  return http.{{ .Method }}(`{{ .PathTS }}`)
+}
+{{- end }}
+{{- else }}
+{{- if .HasBody }}
+export function {{ .Function }}(data?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', data ?? {})
+}
+{{- else }}
+export function {{ .Function }}() {
+  return http.{{ .Method }}('{{ .Path }}')
+}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if .Transitions }}
 
 export function transition{{ .Entity }}(id: number, action: string) {

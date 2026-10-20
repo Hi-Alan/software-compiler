@@ -69,6 +69,11 @@ type FrontActionView struct {
 	RowAddressed bool
 	// HasBody reports whether the call site may send a payload.
 	HasBody bool
+	// QueryParams reports that the caller takes the request envelope as
+	// query params rather than a body: a list-shaped read (the search
+	// route) is the page's own list request aimed at another path, so the
+	// keywords, filters and paging ride where the list caller puts them.
+	QueryParams bool
 	// Cases carries a transition's projectable case topology — the from
 	// states its button appears in. Empty for every other kind.
 	Cases []FrontActionCase
@@ -131,6 +136,33 @@ var frontActionKinds = map[string]bool{
 // wants an unknown kind to fail the render, not to vanish.
 var restActionKinds = map[string]bool{
 	"list": true, "get": true, "create": true, "update": true, "delete": true,
+}
+
+// searchActionKinds is the closed set of search-pattern verbs. They are a
+// SEPARATE set from restActionKinds on purpose: the rest verbs are already
+// mounted by the wire's list/detail/submit callers, so listing them as
+// mounted here would be true; the search verbs were not mounted by anything,
+// and folding them into restActionKinds would have written a client artifact
+// with no search caller while declaring the entry mounted (impl-44 §4 R1).
+// Now that this file derives a caller for each of them, they are mounted by
+// name, and the API client gets one exported function per verb.
+var searchActionKinds = map[string]bool{
+	"search_list": true, "list_saved_views": true, "create_saved_view": true,
+	"update_saved_view": true, "delete_saved_view": true, "run_saved_view": true,
+}
+
+// searchActionPrefixes spells each search verb's caller prefix. The verb's
+// own name is the kind (there is no business-declared name to mount), so the
+// function is the prefix plus the host entity — the same shape the backend
+// target's action_methods derive (`searchInvoice`, `listSavedViewsInvoice`),
+// which keeps the client's caller and the handler it reaches named alike.
+var searchActionPrefixes = map[string]string{
+	"search_list":       "search",
+	"list_saved_views":  "listSavedViews",
+	"create_saved_view": "createSavedView",
+	"update_saved_view": "updateSavedView",
+	"delete_saved_view": "deleteSavedView",
+	"run_saved_view":    "runSavedView",
 }
 
 // clientVerbs is the client-caller spelling of the wire verbs the action
@@ -202,6 +234,19 @@ func frontAction(entity string, a wire.ActionShape, transportURL func(string) st
 		// the key travels with the derived face; the text is resolved
 		// where the entry is mounted.
 		v.LabelKey = "export"
+	case "search_list":
+		v.Function = searchActionCaller(entity, a.Kind)
+		// The search read IS a list read: the page's envelope (keywords,
+		// filters, paging) is built once and aimed at the pattern's own
+		// route. The call site therefore takes query params, not a body.
+		v.QueryParams = true
+	case "list_saved_views", "delete_saved_view":
+		v.Function = searchActionCaller(entity, a.Kind)
+	case "create_saved_view", "update_saved_view", "run_saved_view":
+		v.Function = searchActionCaller(entity, a.Kind)
+		// A view's definition is written on create and update, and a run
+		// posts the filters it runs with.
+		v.HasBody = true
 	}
 	pre, err := frontPreconditions(entity, a)
 	if err != nil {
@@ -433,11 +478,18 @@ func frontActionName(prefix, entity, name string) string {
 	return prefix + entity + pascalIdentifier(name)
 }
 
+// searchActionCaller spells a search verb's caller: the verb's prefix plus
+// the host entity. The verb names the contract, so there is no second name
+// to append — the same rule the export entry follows.
+func searchActionCaller(entity, kind string) string {
+	return frontActionName(searchActionPrefixes[kind], entity, "")
+}
+
 // frontActions builds the entity's mounted action faces in wire order.
 func frontActions(entity string, shapes []wire.ActionShape, transportURL func(string) string) ([]FrontActionView, error) {
 	var out []FrontActionView
 	for _, a := range shapes {
-		if !frontActionKinds[a.Kind] {
+		if !frontActionKinds[a.Kind] && !searchActionKinds[a.Kind] {
 			if restActionKinds[a.Kind] {
 				continue
 			}
@@ -450,6 +502,20 @@ func frontActions(entity string, shapes []wire.ActionShape, transportURL func(st
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// frontSearchActions filters the mounted faces down to the search-pattern
+// verbs, in wire order. It selects from the faces frontActions built rather
+// than deriving a second time, so the API client's search section and its
+// generic action loop can never disagree.
+func frontSearchActions(actions []FrontActionView) []FrontActionView {
+	var out []FrontActionView
+	for _, a := range actions {
+		if searchActionKinds[a.Kind] {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // frontEntityActions builds the entity's mounted action faces, requiring

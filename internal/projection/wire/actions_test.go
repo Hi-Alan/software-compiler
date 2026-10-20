@@ -124,6 +124,98 @@ func TestAttachActionsRoutes(t *testing.T) {
 	}
 }
 
+// searchActionFixture builds the CapIR an entity carrying the search pattern
+// produces: the crud resource endpoint plus the pattern's OWN endpoint, whose
+// path is the route the search verbs ride. The six verbs are their own kinds
+// (the pattern names them, not the action contract convention), so their
+// routes cannot be derived from the resource base.
+func searchActionFixture(withSearchEndpoint bool) *capir.Document {
+	ec := capir.EntityCapabilities{
+		Entity: "Invoice",
+		APIs:   []capir.APICap{{Name: "invoices", Entity: "Invoice", Base: "/invoices"}},
+		Endpoints: []capir.EndpointCap{{
+			Resource: "Invoice", Style: "rest_resource", Path: "invoices", Parameter: "invoice",
+			Actions: []string{"list", "create", "get", "update", "delete"},
+		}},
+		ActionContracts: []capir.ActionContract{
+			{ID: "demo.invoice.search_list", Name: "search_list", Subject: "Invoice", Kind: "search_list", Transaction: "sync"},
+			{ID: "demo.invoice.list_saved_views", Name: "list_saved_views", Subject: "Invoice", Kind: "list_saved_views", Transaction: "sync"},
+			{ID: "demo.invoice.create_saved_view", Name: "create_saved_view", Subject: "Invoice", Kind: "create_saved_view", Transaction: "sync"},
+			{ID: "demo.invoice.update_saved_view", Name: "update_saved_view", Subject: "Invoice", Kind: "update_saved_view", Transaction: "sync"},
+			{ID: "demo.invoice.delete_saved_view", Name: "delete_saved_view", Subject: "Invoice", Kind: "delete_saved_view", Transaction: "sync"},
+			{ID: "demo.invoice.run_saved_view", Name: "run_saved_view", Subject: "Invoice", Kind: "run_saved_view", Transaction: "sync"},
+		},
+	}
+	if withSearchEndpoint {
+		ec.Endpoints = append(ec.Endpoints, capir.EndpointCap{
+			Resource: "Invoice", Style: "rest_resource", Path: "invoices/search", Parameter: "invoice",
+			Actions: []string{
+				"search_list", "list_saved_views", "create_saved_view",
+				"update_saved_view", "delete_saved_view", "run_saved_view",
+			},
+		})
+	}
+	return &capir.Document{
+		App:      capir.AppMeta{Name: "demo", Title: "Demo"},
+		Entities: []capir.EntityCapabilities{ec},
+	}
+}
+
+// TestAttachActionsSearchRoutes pins the search verbs' L4 face to the route
+// the backend actually serves. The resource base cannot carry them: the
+// pattern puts them on its own endpoint (`/<resource>/search`), and the
+// saved-view sub-paths are the same REST spelling the backend route table
+// emits. A wire that named the resource base here would hand every client a
+// path nothing serves — and the client/server disagreement would be
+// invisible, because both would compile.
+func TestAttachActionsSearchRoutes(t *testing.T) {
+	contract := &wire.Contract{App: "demo"}
+	if diags := wire.AttachActions(contract, searchActionFixture(true)); len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", diags)
+	}
+	want := map[string][2]string{
+		"Invoice.search_list":       {"GET", "/invoices/search"},
+		"Invoice.list_saved_views":  {"GET", "/invoices/search/saved-views"},
+		"Invoice.create_saved_view": {"POST", "/invoices/search/saved-views"},
+		"Invoice.update_saved_view": {"PUT", "/invoices/search/saved-views/:id"},
+		"Invoice.delete_saved_view": {"DELETE", "/invoices/search/saved-views/:id"},
+		"Invoice.run_saved_view":    {"POST", "/invoices/search/saved-views/:id/run"},
+	}
+	if len(contract.Actions) != len(want) {
+		t.Fatalf("actions = %d entries, want %d", len(contract.Actions), len(want))
+	}
+	for _, a := range contract.Actions {
+		route, ok := want[a.Entity+"."+a.Name]
+		if !ok {
+			t.Fatalf("unexpected action %s.%s", a.Entity, a.Name)
+		}
+		if a.Method != route[0] || a.Path != route[1] {
+			t.Fatalf("%s.%s = %s %s, want %s %s", a.Entity, a.Name, a.Method, a.Path, route[0], route[1])
+		}
+		delete(want, a.Name)
+	}
+}
+
+// TestAttachActionsSearchWithoutSearchEndpoint is the negative: a search verb
+// with no search endpoint has no route to ride, so it is reported (WIRE-001)
+// and withheld — never pointed at the resource base, which would be a path
+// the backend does not serve and the frontend would call anyway.
+func TestAttachActionsSearchWithoutSearchEndpoint(t *testing.T) {
+	contract := &wire.Contract{App: "demo"}
+	diags := wire.AttachActions(contract, searchActionFixture(false))
+	if len(diags) != 6 {
+		t.Fatalf("diagnostics = %+v, want one WIRE-001 per search verb", diags)
+	}
+	for _, d := range diags {
+		if d.Code != "WIRE-001" {
+			t.Fatalf("diagnostic code = %q, want WIRE-001", d.Code)
+		}
+	}
+	if len(contract.Actions) != 0 {
+		t.Fatalf("actions = %+v, want none (no route can carry them)", contract.Actions)
+	}
+}
+
 // TestAttachActionsSortedDeterministic pins the wire face's determinism:
 // entities sort by name and actions follow the contract order (already
 // sorted by name), so two derivations serialize identically regardless of

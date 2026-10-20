@@ -43,6 +43,10 @@ export function remove{{ .Entity }}(id: number) {
 export function {{ .Function }}(params?: Record<string, unknown>) {
   return http.{{ .Method }}('{{ .Path }}', { params, responseType: 'blob' })
 }
+{{ else if .QueryParams }}
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', { params })
+}
 {{ else if .RowAddressed }}
 export function {{ .Function }}(id: number{{ if .HasBody }}, data?: Record<string, unknown>{{ end }}) {
   return http.{{ .Method }}(`{{ .PathTS }}`{{ if .HasBody }}, data ?? {}{{ end }})

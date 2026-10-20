@@ -19,10 +19,20 @@ package wire
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
+
+// searchActionVerbs is the closed set of search-pattern verbs that reach the
+// action face as contracts. They are not rest_resource verbs: they ride the
+// pattern's SECOND endpoint (the search route), not the resource base, so
+// the L4 naming convention cannot spell their paths from the base alone.
+var searchActionVerbs = map[string]bool{
+	"search_list": true, "list_saved_views": true, "create_saved_view": true,
+	"update_saved_view": true, "delete_saved_view": true, "run_saved_view": true,
+}
 
 // ActionShape is the L4 face of one derived ActionContract: the route the
 // naming convention assigns it (method + path), the parameter bindings,
@@ -143,8 +153,20 @@ func AttachActions(contract *Contract, cap *capir.Document) []diagnostic.Diagnos
 			continue
 		}
 		shapes := make([]ActionShape, 0, len(ec.ActionContracts))
+		// The search verbs ride the pattern's own endpoint, so their base
+		// is read once for the entity rather than per contract.
+		searchBase := searchActionBase(ec)
 		for _, c := range ec.ActionContracts {
-			method, path := actionRoute(c.Kind, c.Name, base)
+			if searchActionVerbs[c.Kind] && searchBase == "" {
+				// Without the search endpoint there is no route the
+				// contract could name, and guessing the resource base
+				// would put a path in the artifact that no backend
+				// serves.
+				diags = append(diags, wire001("wire.actions["+ec.Entity+"."+c.Name+"]",
+					fmt.Sprintf("action %s (kind %s) rides the search endpoint, which the entity's endpoints do not declare; no route can carry it", c.Name, c.Kind)))
+				continue
+			}
+			method, path := actionRoute(c.Kind, c.Name, base, searchBase)
 			shape := ActionShape{
 				Entity:          ec.Entity,
 				Name:            c.Name,
@@ -257,13 +279,41 @@ func actionBase(ec *capir.EntityCapabilities) string {
 	return ""
 }
 
+// searchActionBase returns the path of the endpoint that carries the search
+// verbs — the pattern's own route (`/<resource>/search`), normalized to the
+// leading-slash spelling the other action paths use. Empty when the entity
+// declares no such endpoint: the search verbs then have no route at all.
+func searchActionBase(ec *capir.EntityCapabilities) string {
+	for _, ep := range ec.Endpoints {
+		if ep.Path == "" {
+			continue
+		}
+		for _, a := range ep.Actions {
+			if !searchActionVerbs[a] {
+				continue
+			}
+			if !strings.HasPrefix(ep.Path, "/") {
+				return "/" + ep.Path
+			}
+			return ep.Path
+		}
+	}
+	return ""
+}
+
 // actionRoute assigns the L4 method and path per the RFC-0020 §4.3 naming
 // convention (no override surface): the rest_resource verbs keep the crud
 // shapes, transitions keep the v1-equivalent independent route (POST
 // {base}/:id/transitions/{action}, the shape internal/lower/endpoint.go
 // documents), commands are collection-level POSTs with row parameters in
 // the body, and export rides the collection.
-func actionRoute(kind, name, base string) (method, path string) {
+//
+// The search verbs are the one family whose paths are not derivable from the
+// resource base: they ride the search endpoint (searchBase), and their
+// saved-view sub-paths are the same REST spelling the backend route tables
+// emit. A search verb with an empty searchBase cannot reach here — the
+// caller reports it instead of falling through to a path nothing serves.
+func actionRoute(kind, name, base, searchBase string) (method, path string) {
 	switch kind {
 	case "list":
 		return "GET", base
@@ -281,6 +331,18 @@ func actionRoute(kind, name, base string) (method, path string) {
 		return "POST", base + "/commands/" + name
 	case "export":
 		return "GET", base + "/export"
+	case "search_list":
+		return "GET", searchBase
+	case "list_saved_views":
+		return "GET", searchBase + "/saved-views"
+	case "create_saved_view":
+		return "POST", searchBase + "/saved-views"
+	case "update_saved_view":
+		return "PUT", searchBase + "/saved-views/:id"
+	case "delete_saved_view":
+		return "DELETE", searchBase + "/saved-views/:id"
+	case "run_saved_view":
+		return "POST", searchBase + "/saved-views/:id/run"
 	}
 	// An out-of-set kind cannot reach here: the contract derivation only
 	// produces the eight values and the closed set is covered elsewhere.

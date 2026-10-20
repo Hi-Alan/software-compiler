@@ -169,3 +169,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-47（`capability-audit-wb-prompt-impl-47.txt`） | ✅ STALE-CAP-ACT-SVC-2 spec/05 指针化；`cap-audit-impl-47-closeout.md`；日志 `cap-audit-wb-impl-47-run.log` |
 | 2026-10-20 | WB-impl-48（`capability-audit-wb-prompt-impl-48.txt`） | ✅ spec/11 + RFC-0025 吸收；`cap-audit-impl-48-closeout.md`；日志 `cap-audit-wb-impl-48-run.log` |
 | 2026-10-20 | WB-impl-49（`capability-audit-wb-prompt-impl-49.txt`） | ✅ spec/12 + RFC-0026 吸收；INDEX 31/31；`cap-audit-impl-49-closeout.md`；日志 `cap-audit-wb-impl-49-run.log` |
+| 2026-10-20 | WB-impl-50（`capability-audit-wb-prompt-impl-50.txt`） | ✅ search 前端 kind + wire 路由 + vue-cap compile；`cap-audit-impl-50-closeout.md`；日志 `cap-audit-wb-impl-50-run.log` |
