@@ -47,6 +47,7 @@ type crudBehaviorsConfig struct {
 		UpdatedAt string `yaml:"updated_at" json:"updated_at"`
 		CreatedBy string `yaml:"created_by" json:"created_by"`
 		UpdatedBy string `yaml:"updated_by" json:"updated_by"`
+		DeletedAt string `yaml:"deleted_at" json:"deleted_at"`
 	} `yaml:"system_fields" json:"system_fields"`
 }
 
@@ -118,14 +119,21 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 		}
 	}
 
-	return capir.EntityCapabilities{
+	caps := capir.EntityCapabilities{
 		Entity:              ctx.Entity.Name,
 		Patterns:            []string{"crud-behaviors"},
 		DeleteSemantics:     cfg.DeleteSemantics,
 		OptimisticLock:      cfg.OptimisticLock,
 		OptimisticLockField: cfg.OptimisticLockField,
 		SystemFields:        systemFields,
-	}, nil
+	}
+	var warn error
+	if cfg.DeleteSemantics == "soft_delete" && cfg.SystemFields.DeletedAt == "" &&
+		!hasHostField(ctx.Entity.Fields, "deleted_at") && !hasHostField(ctx.Entity.Fields, "_deleted_at") {
+		warn = patternWarning("crud-behaviors", ctx.Entity.Name, "PAT-020",
+			"soft delete is declared but deleted_at is missing; the compiler will auto-inject a tombstone field")
+	}
+	return caps, warn
 }
 
 // Interactions wires the optimistic-lock gate onto update. Conjoined with any

@@ -97,6 +97,11 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 
 	// --- Resolve search fields ---
 	fields := resolveSearchFields(entityName, ctx.Entity, cfg.Fields)
+	var warn error
+	if len(cfg.Fields) == 0 && len(ctx.Entity.ListCols) == 0 && len(fields) > 0 {
+		warn = patternWarning("search", entityName, "PAT-SRCH-WARN-002",
+			"no search fields or list_columns declared; relying on implicit string/enum columns for the filterable surface")
+	}
 	if len(fields) == 0 {
 		return capir.EntityCapabilities{}, fmt.Errorf(
 			"entity %s: no searchable fields available; at least one field is required (PAT-SRCH-001)",
@@ -186,10 +191,9 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			queryIntentBool("has_saved_views", *cfg.SavedViewsEnabled && cfg.PaginationMode == "offset"),
 		},
 	}
-	var warn error
 	if *cfg.SavedViewsEnabled && cfg.PaginationMode == "cursor" {
-		warn = patternWarning("search", entityName, "PAT-SRCH-WARN-001",
-			"saved views are enabled with cursor pagination; bookmarkable page positions are unavailable")
+		warn = joinWarnings(warn, patternWarning("search", entityName, "PAT-SRCH-WARN-001",
+			"saved views are enabled with cursor pagination; bookmarkable page positions are unavailable"))
 	}
 	return caps, warn
 }

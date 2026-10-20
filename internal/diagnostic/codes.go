@@ -97,7 +97,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-005", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "duplicate declaration within the pattern (e.g. repeated notification rule tuple)", Status: StatusActive},
 	// PAT-020 is a warning (soft-delete auto-injects deleted_at), and pattern
 	// Expand has no warning channel; reserved until that channel exists.
-	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusReserved},
+	{Code: "PAT-020", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "soft delete is declared but deleted_at is missing", Status: StatusActive},
 
 	// crud actions subset param (RFC-0020 §5). The closed set is
 	// {list, get, create, update, delete}; the default is all five verbs, so
@@ -130,7 +130,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-ATTC-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "an uploaded file's MIME type is not in allowed_content_types (runtime upload check)", Status: StatusReserved},
 	{Code: "PAT-ATTC-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "an uploaded file exceeds max_file_size_bytes (runtime upload check; the declared 1KB floor is PAT-ATT-003)", Status: StatusReserved},
 	{Code: "PAT-ATTC-004", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "the storage provider has no compliant target adapter (target capability, not a declaration check)", Status: StatusReserved},
-	{Code: "PAT-ATTC-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "access inheritance has no parent entity relation defined", Status: StatusReserved},
+	{Code: "PAT-ATTC-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "access inheritance has no parent entity relation defined", Status: StatusActive},
 
 	{Code: "PAT-CONFLICT-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "conflicting pattern claims are unresolved", Status: StatusActive},
 	// PAT-DEPTH-001 is a runtime data check (max_depth is projected as an
@@ -195,7 +195,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-SRCH-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "search requires crud on the same host (unreachable: PAT-004 fires first because search.Requires()[\"crud\"])", Status: StatusReserved},
 	{Code: "PAT-SRCH-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "filter operator set or pagination mode is invalid", Status: StatusActive},
 	{Code: "PAT-SRCH-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "saved views are enabled together with cursor pagination", Status: StatusActive},
-	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search declares no fields and the host has no list_columns, so the filterable surface is empty", Status: StatusReserved},
+	{Code: "PAT-SRCH-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "search declares no fields and the host has no list_columns, so the filterable surface relies on implicit columns", Status: StatusActive},
 
 	// validation Pattern.
 	//
@@ -233,8 +233,8 @@ var codeTable = []CodeDef{
 	// host, but pattern Expand has no warning channel: it returns error only,
 	// and a warning must not fail the build. Reserved until that channel
 	// exists (same blocker as the other warning codes in this batch).
-	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "range_check bounds are valid but narrower than the field type's intrinsic range", Status: StatusReserved},
-	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "a unique constraint is declared on a field only admin users may write", Status: StatusReserved},
+	{Code: "PAT-VAL-WARN-001", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "range_check bounds are valid but narrower than the field type's intrinsic range", Status: StatusActive},
+	{Code: "PAT-VAL-WARN-002", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "a unique constraint is declared on a field only admin users may write", Status: StatusActive},
 
 	// webhook Pattern.
 	//
@@ -246,7 +246,7 @@ var codeTable = []CodeDef{
 	{Code: "PAT-WB-001", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "hmac_algorithm must be HMAC-SHA256", Status: StatusActive},
 	{Code: "PAT-WB-002", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "endpoint_url exceeds the maximum length", Status: StatusActive},
 	{Code: "PAT-WB-003", Severity: SeverityError, Namespace: NamespacePattern, Meaning: "webhook retry or delivery configuration is invalid", Status: StatusActive},
-	{Code: "PAT-WB-004", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "base_interval_seconds is 1..4, below the safe floor of 5", Status: StatusReserved},
+	{Code: "PAT-WB-004", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "base_interval_seconds is 1..4, below the safe floor of 5", Status: StatusActive},
 	{Code: "PAT-WB-005", Severity: SeverityWarning, Namespace: NamespacePattern, Meaning: "the delivery endpoint uses http:// in production mode", Status: StatusReserved},
 
 	// ---- Field visibility (V1 decision: write_only / sensitive) ----------

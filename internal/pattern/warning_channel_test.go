@@ -65,6 +65,35 @@ func TestReportingExpandEmitsMissingCrudWarning(t *testing.T) {
 	}
 }
 
+func TestCrudBehaviorsSoftDeleteMissingDeletedAtWarning(t *testing.T) {
+	ctx := pattern.ExpandContext{
+		Entity: pattern.HostEntityFrom("Log", "Log", []pattern.HostField{{Name: "msg", Type: "string"}}, nil, nil),
+		Params: map[string]any{"delete_semantics": "soft_delete"},
+	}
+	_, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
+	if err == nil {
+		t.Fatal("expected PAT-020 warning")
+	}
+	diags := diagnostic.FromError(err)
+	if !containsCode(diags, "PAT-020") {
+		t.Fatalf("diagnostics = %#v", diags)
+	}
+}
+
+func TestSearchExpandEmitsImplicitColumnsWarning(t *testing.T) {
+	host := pattern.HostEntityFrom("Item", "Item", []pattern.HostField{{Name: "name", Type: "string"}}, nil, nil)
+	_, warns, err := pattern.DefaultRegistry().ExpandEntity(host, []pattern.PatternRef{
+		{Name: "crud"},
+		{Name: "search", Params: map[string]any{"filter_operators": []string{"eq"}}},
+	})
+	if err != nil {
+		t.Fatalf("ExpandEntity failed: %v", err)
+	}
+	if !containsCode(warns, "PAT-SRCH-WARN-002") {
+		t.Fatalf("warnings = %#v", warns)
+	}
+}
+
 func containsCode(diags []diagnostic.Diagnostic, code string) bool {
 	for _, d := range diags {
 		if d.Code == code {

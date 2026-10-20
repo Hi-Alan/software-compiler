@@ -167,12 +167,19 @@ func (WebhookPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 	}
 	sort.Strings(sortedEvents)
 
-	return capir.EntityCapabilities{
+	caps := capir.EntityCapabilities{
 		Entity:               e,
 		Patterns:             []string{"webhook"},
 		WebhookEndpoints:     endpoints,
 		AllowedWebhookEvents: sortedEvents,
-	}, nil
+	}
+	var warn error
+	baseInterval := int32OrDefault(cfg.DeliveryStrategy.BaseIntervalSeconds, 1)
+	if baseInterval >= 1 && baseInterval <= 4 {
+		warn = patternWarning("webhook", e, "PAT-WB-004",
+			fmt.Sprintf("delivery_strategy.base_interval_seconds is %d; values below 5 may be unstable for network retries", baseInterval))
+	}
+	return caps, warn
 }
 
 func int32OrDefault(v *int64, def int32) int32 {

@@ -4,8 +4,21 @@ import (
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/pattern"
 )
+
+func expandCrudBehaviors(t *testing.T, ctx pattern.ExpandContext) capir.EntityCapabilities {
+	t.Helper()
+	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
+	if err != nil {
+		diags := diagnostic.FromError(err)
+		if len(diags) == 0 || diagnostic.HasErrors(diags) {
+			t.Fatal(err)
+		}
+	}
+	return got
+}
 
 func TestCrudBehaviorsExpand(t *testing.T) {
 	ctx := pattern.ExpandContext{
@@ -30,10 +43,7 @@ func TestCrudBehaviorsExpand(t *testing.T) {
 		},
 	}
 
-	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := expandCrudBehaviors(t, ctx)
 
 	if got.Entity != "Customer" {
 		t.Fatalf("entity = %q, want Customer", got.Entity)
@@ -164,10 +174,7 @@ func TestCrudBehaviorsHardDelete(t *testing.T) {
 		},
 	}
 
-	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := expandCrudBehaviors(t, ctx)
 
 	if got.DeleteSemantics != "hard_delete" {
 		t.Fatalf("delete_semantics = %q, want hard_delete", got.DeleteSemantics)
@@ -191,10 +198,7 @@ func TestCrudBehaviorsSoftDeleteNoLock(t *testing.T) {
 		},
 	}
 
-	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := expandCrudBehaviors(t, ctx)
 
 	if got.OptimisticLock {
 		t.Fatal("expected optimistic_lock false by default")
@@ -288,10 +292,7 @@ func TestCrudBehaviorsSystemFieldsAll(t *testing.T) {
 		},
 	}
 
-	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := expandCrudBehaviors(t, ctx)
 
 	if len(got.SystemFields) != 4 {
 		t.Fatalf("system_fields count = %d, want 4", len(got.SystemFields))
@@ -327,10 +328,7 @@ func TestCrudBehaviorsExpandRegistersPattern(t *testing.T) {
 		},
 	}
 
-	got, err := pattern.CrudBehaviorsPattern{}.Expand(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := expandCrudBehaviors(t, ctx)
 
 	hasCrudBehaviors := false
 	for _, p := range got.Patterns {

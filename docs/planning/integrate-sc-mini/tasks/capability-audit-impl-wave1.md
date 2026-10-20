@@ -11,6 +11,7 @@
 | P1 EXPR-PROJ-001 | ✅（D-47 Q1 / spec/04 error） | 勿重复 |
 | P2 PAT 双向测试 | ✅ | `cap-audit-impl-4-closeout.md` |
 | P2 Expand warning 通道 | ✅ Cursor 波次 2 | `cap-audit-impl-6-closeout.md` |
+| P2 batch3b 剩余 PAT-WARN | ✅ Cursor 波次 3 | `cap-audit-impl-7-closeout.md` |
 | P2 RFC-0032 not_run/runner | ✅ WB impl-5 | `cap-audit-impl-5-closeout.md` |
 
 **WorkBuddy**：Cursor 环境无法跑含密钥的 CLI；请本机：

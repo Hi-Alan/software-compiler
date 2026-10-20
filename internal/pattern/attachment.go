@@ -22,7 +22,8 @@ type attachmentConfig struct {
 	FileTypes           []string        `json:"file_types"`
 	ThumbnailGeneration thumbnailConfig `json:"thumbnail_generation"`
 	VirusScan           virusScanConfig `json:"virus_scan"`
-	AccessInheritance   bool            `json:"access_inheritance"`
+	AccessInheritance    bool   `json:"access_inheritance"`
+	ParentEntityRelation string `json:"parent_entity_relation"`
 }
 
 type thumbnailConfig struct {
@@ -145,13 +146,19 @@ func (AttachmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 		VirusScan:           cfg.VirusScan.Enabled,
 	}
 
-	return capir.EntityCapabilities{
+	caps := capir.EntityCapabilities{
 		Entity:       e,
 		Patterns:     []string{"attachment"},
 		Endpoints:    endpoints,
 		QueryIntents: queryIntents,
 		Attachment:   attachmentCaps,
-	}, nil
+	}
+	var warn error
+	if cfg.AccessInheritance && cfg.ParentEntityRelation == "" {
+		warn = patternWarning("attachment", e, "PAT-ATTC-WARN-001",
+			"access inheritance is enabled but no parent_entity_relation is configured; attachments use their own CRUD access rules")
+	}
+	return caps, warn
 }
 
 // validateFileTypes validates that MIME type allowlist entries contain '/'.

@@ -161,10 +161,24 @@ func (ValidationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 
 	expressionRules := buildExpressionRules(ctx)
 
-	return capir.EntityCapabilities{
+	caps := capir.EntityCapabilities{
 		Entity:      e,
 		Patterns:    []string{"validation"},
 		Validatable: true,
 		Constraints: expressionRules,
-	}, nil
+	}
+	var warn error
+	if cfg, ok := decodeTyped[uniqueConstraintConfig](ctx.Params, "unique_constraint"); ok && cfg.FieldName != "" {
+		if fieldSecurityAdminOnlyWritable(ctx, cfg.FieldName) {
+			warn = joinWarnings(warn, patternWarning("validation", e, "PAT-VAL-WARN-002",
+				fmt.Sprintf("unique_constraint targets field %q that field-security marks as admin-writable only", cfg.FieldName)))
+		}
+	}
+	if cfg, ok := decodeTyped[rangeCheckConfig](ctx.Params, "range_check"); ok && cfg.FieldName != "" {
+		if rangeCheckNarrowerThanFieldType(ctx.Entity, cfg) {
+			warn = joinWarnings(warn, patternWarning("validation", e, "PAT-VAL-WARN-001",
+				fmt.Sprintf("range_check on field %q uses bounds narrower than the field type's intrinsic range", cfg.FieldName)))
+		}
+	}
+	return caps, warn
 }
