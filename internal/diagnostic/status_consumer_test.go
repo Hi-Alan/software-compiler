@@ -37,6 +37,14 @@ var expressionStatusNamingOnly = []string{
 	"internal/diagnostic/status_consumer_test.go",
 }
 
+// The CAP namespace uses the same naming-only allowlist as the other families:
+// the registry and this file name codes for bookkeeping, they are not
+// production raisers.
+var capabilityStatusNamingOnly = []string{
+	"internal/diagnostic/codes.go",
+	"internal/diagnostic/status_consumer_test.go",
+}
+
 func codesByStatus(ns diagnostic.Namespace, status diagnostic.Status) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range diagnostic.AllCodes() {
@@ -170,4 +178,28 @@ func TestReservedExpressionCodesHaveNoRaisingSite(t *testing.T) {
 		t.Skip("no Reserved EXPR codes: every EXPR code is Active today (nothing for D3 to check)")
 	}
 	assertReservedCodesHaveNoRaisingSite(t, reserved, expressionStatusNamingOnly)
+}
+
+// TestActiveCapabilityCodesHaveARaisingSite applies the same gate to the CAP
+// namespace (spec/06 §5.3.2 D2; cap-audit impl-18).
+func TestActiveCapabilityCodesHaveARaisingSite(t *testing.T) {
+	assertActiveCodesHaveRaisingSite(t, codesByStatus(diagnostic.NamespaceCapability, diagnostic.StatusActive), capabilityStatusNamingOnly)
+}
+
+// TestReservedCapabilityCodesHaveNoRaisingSite is the reserved half of the CAP
+// gate. CAP-008/009/010 are reserved today (constructed away by RFC-0019/0020),
+// so D3 must actually run. An empty reserved set is a failure rather than a
+// skip (mirrors the PROC-003 guard): it would mean those codes were flipped
+// without the declaring preconditions they wait on.
+func TestReservedCapabilityCodesHaveNoRaisingSite(t *testing.T) {
+	reserved := codesByStatus(diagnostic.NamespaceCapability, diagnostic.StatusReserved)
+	if len(reserved) == 0 {
+		t.Fatal("no Reserved CAP codes: CAP-008/009/010 must stay reserved until their constructing preconditions exist")
+	}
+	for _, code := range []string{"CAP-008", "CAP-009", "CAP-010"} {
+		if !reserved[code] {
+			t.Errorf("%s is no longer Reserved; record the flip in a closeout before shrinking this guard", code)
+		}
+	}
+	assertReservedCodesHaveNoRaisingSite(t, reserved, capabilityStatusNamingOnly)
 }

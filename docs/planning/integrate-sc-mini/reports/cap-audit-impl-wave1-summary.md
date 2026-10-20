@@ -24,7 +24,8 @@
 | PROC | 同上 | ✅ / ✅（锁 PROC-003） |
 | PRES 分析码 | `analysis_codes_test.go` | ✅ / ✅ |
 | EXPR | `status_consumer_test.go` | ✅ impl-17 / SKIP reserved |
-| CAP / ACT / I18N | — | **impl-18 起滚动** |
+| CAP | `status_consumer_test.go` | ✅ impl-18（21 active + 3 reserved D3） |
+| ACT / I18N | — | **impl-19 起滚动** |
 
 ## 3. 验收命令（本机）
 

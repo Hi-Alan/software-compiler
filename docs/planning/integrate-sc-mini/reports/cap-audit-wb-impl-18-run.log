@@ -1,0 +1,20 @@
+impl-18（GAP-INFRA-7 · CAP）已完成。
+
+**改动**
+- `internal/diagnostic/status_consumer_test.go:43` 增 `capabilityStatusNamingOnly`（`codes.go` + 本文件）
+- `:185` `TestActiveCapabilityCodesHaveARaisingSite`、`:194` `TestReservedCapabilityCodesHaveNoRaisingSite`，复用既有 helper
+- Reserved 半：CAP 有 3 个 reserved 码，**实际执行 D3（未 skip）**；空集 `t.Fatal`（同 PROC-003 守卫）；并显式断言 `CAP-008/009/010` 仍在 reserved 集
+- `spec/06` §5.3.2 / §5.3.4.1 闸门示例补 CAP
+- DECISION GAP-INFRA-7：事实列 + 脚注「CAP 已收口（impl-18）」，下一族 **ACT**
+- 新增 `docs/planning/integrate-sc-mini/reports/cap-audit-impl-18-closeout.md`
+
+**码数**：CAP 共 24 = **21 active（均有抛出点）+ 3 reserved**（`CAP-008/009/010`，零站点；CAP-008 仅两处行注释）。**无码表 flip**。
+
+**验证**
+```
+go test ./internal/diagnostic/... -count=1
+ok github.com/Alan/SoftwareCompiler/internal/diagnostic 0.903s
+```
+CAP 两闸门 PASS；KERN/EXPR reserved 半保持既有 SKIP 语义。
+
+未 regen golden、未跑全量 x6、未 commit、未写 `.workbuddy/memory/**`、未动 ACT/I18N/WIRE。
