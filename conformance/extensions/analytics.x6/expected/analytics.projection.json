@@ -236,7 +236,7 @@
           "expr": "COALESCE(MAX({column}), 0)"
         },
         "median": {
-          "query": "SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
+          "query": "SELECT AVG(_m._v) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
         },
         "min": {
           "expr": "COALESCE(MIN({column}), 0)"
@@ -273,7 +273,7 @@
           "expr": "COALESCE(MAX({column}), 0)"
         },
         "median": {
-          "query": "SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
+          "query": "SELECT AVG(_m._v) AS _v FROM (SELECT {column} AS _v, ROW_NUMBER() OVER (ORDER BY {column}) AS _rn, COUNT(*) OVER () AS _cnt FROM {table} WHERE ({where}) AND {column} IS NOT NULL) _m WHERE _m._rn \u003e= _m._cnt / 2.0 AND _m._rn \u003c= _m._cnt / 2.0 + 1"
         },
         "min": {
           "expr": "COALESCE(MIN({column}), 0)"

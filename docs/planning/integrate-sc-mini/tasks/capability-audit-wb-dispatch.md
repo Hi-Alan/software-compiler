@@ -173,3 +173,4 @@ docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh --model Deepseek-
 | 2026-10-20 | WB-impl-51（`capability-audit-wb-prompt-impl-51.txt`） | ✅ reparent 渲染闭集 + 列片段 omit FK；`cap-audit-impl-51-closeout.md`；日志 `cap-audit-wb-impl-51-run.log` |
 | 2026-10-20 | WB-impl-52（`capability-audit-wb-prompt-impl-52.txt`） | ✅ TIR Index.Unique + migration unique()；`cap-audit-impl-52-closeout.md`；日志 `cap-audit-wb-impl-52-run.log` |
 | 2026-10-20 | WB-impl-53（`capability-audit-wb-prompt-impl-53.txt`） | ✅ saved_views 伴生表 + 第二 migration + 五段真实持久化（laravel/laravel-cap/gin）；`cap-audit-impl-53-closeout.md`；日志 `cap-audit-wb-impl-53-run.log` |
+| 2026-10-20 | WB-impl-54（`capability-audit-wb-prompt-impl-54.txt`） | ✅ analytics.x6 golden regen（CONF-RPT-02 执行核验）：median 去 `COALESCE` 的 3 文件、全仓测试绿；`cap-audit-impl-54-closeout.md`；日志 `cap-audit-wb-impl-54-run.log` |

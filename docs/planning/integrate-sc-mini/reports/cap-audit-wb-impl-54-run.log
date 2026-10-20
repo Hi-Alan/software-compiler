@@ -1,0 +1,26 @@
+impl-54 完成。
+
+**失败定位**
+- `TestAnalyticsArtifactRunnerPassesItsOwnGoldens` 红，3 个产物差同一处：golden 是 `COALESCE(AVG(_m._v), 0)`，编译器输出 `AVG(_m._v)`。
+
+**Regen（仅 analytics.x6）**
+- `S7A2_REGEN_SQL=1 scc conformance --extension analytics.x6` → 写 37 个产物，实际变动 **3 文件 / 4 行**：
+  - `expected/sql/median_decision_days.mysql.sql`：`COALESCE(AVG(_m._v), 0)` → `AVG(_m._v)`
+  - `expected/sql/median_decision_days.sqlite.sql`：同上
+  - `expected/analytics.projection.json`：两处 `median.query` 同步去 COALESCE（laravel / laravel-cap 词汇）
+- 其余 34 个 golden（manifest/catalog/slots/skill/其他 SQL）逐字节未动，未碰无关 suite。
+
+**裁决对账**
+- `spec/level-2-profile.md` `L2-RPT-003`：`sum/avg/min/max` 空集读 0；`median` 空集 MUST NULL、MUST NOT coalesce 到 0。模板（batch3）已符合，本批只追 golden。
+- sqlite 空集实证：新语句 → `NULL`，旧语句 → `0`。
+
+**验收**
+- `go test ./internal/conformance/... -run Analytics -count=1` ✅
+- 完整 conformance 包 ✅；`go test ./... -count=1` exit 0（24 包 ok，0 FAIL）
+- 无 regen 开关的 `scc conformance --extension analytics.x6` exit 0，135 checks
+
+**文档**
+- 新增 `reports/cap-audit-impl-54-closeout.md`（含 regen 清单与残余）
+- `PROGRESS.md` §0 标「波次 8 完成（5/5 ✅）」；wave8 表 impl-54 ✅；dispatch 表登记
+- run log 已写入 `cap-audit-wb-impl-54-run.log`
+- 未 commit、未写 memory（`.workbuddy/memory` 的改动是会话开始前既有的，未触碰）

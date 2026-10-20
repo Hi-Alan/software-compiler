@@ -1,7 +1,7 @@
 -- id: median_decision_days  (generated — do not edit)
 SELECT _q._v AS decision_days
 FROM (
-SELECT COALESCE(AVG(_m._v), 0) AS _v FROM (SELECT CAST((julianday(deals.closed_on) - julianday(dur0.first_on)) AS INTEGER) AS _v, ROW_NUMBER() OVER (ORDER BY CAST((julianday(deals.closed_on) - julianday(dur0.first_on)) AS INTEGER)) AS _rn, COUNT(*) OVER () AS _cnt FROM deals
+SELECT AVG(_m._v) AS _v FROM (SELECT CAST((julianday(deals.closed_on) - julianday(dur0.first_on)) AS INTEGER) AS _v, ROW_NUMBER() OVER (ORDER BY CAST((julianday(deals.closed_on) - julianday(dur0.first_on)) AS INTEGER)) AS _rn, COUNT(*) OVER () AS _cnt FROM deals
 INNER JOIN (
   SELECT customer_id, MIN(visited_on) AS first_on
   FROM visits
