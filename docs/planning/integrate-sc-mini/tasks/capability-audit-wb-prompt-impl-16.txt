@@ -1,0 +1,24 @@
+角色：WorkBuddy 主会话（Go 测试 + spec 一句，M 面 PROC 闸门）。
+
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+
+必读：
+- reports/DECISION-2026-10-19-index-mechanism-gaps.md（GAP-INFRA-3：KERN 已于 impl-15；本单 PROC 半）
+- reports/cap-audit-impl-15-closeout.md（KERN 闸门先例）
+- spec/06-processing-and-diagnostics.md §5.3.2 Informative、§5.3.4.1 闸门示例、§5.3.5 PROC 码表（PROC-003 reserved）
+- internal/diagnostic/status_consumer_test.go（`codesByStatus` + PAT/KERN 测试）
+- internal/diagnostic/codes.go（`NamespaceProcessing`：PROC-001..005，003 为 StatusReserved）
+- reports/cap-audit-impl-2-closeout.md（PROC-003 reserved 背景，勿 flip 回 active）
+
+任务（impl-16 / GAP-INFRA-3 · PROC）：
+1. 在 `status_consumer_test.go` 为 **PROC 族**（`diagnostic.NamespaceProcessing`）补两个测试：
+   - `TestActiveProcessingCodesHaveARaisingSite`
+   - `TestReservedProcessingCodesHaveNoRaisingSite`
+   naming-only allowlist：`codes.go` + `status_consumer_test.go`（与 PAT/KERN 同）。
+   Reserved 半：**必须**实际跑 D3（今日有 PROC-003 reserved），禁止 skip。
+2. `go test ./internal/diagnostic/... -count=1`。若 Active PROC 无 raiser：flip `reserved` 并 closeout 说明；若 Reserved 有 raiser（含 message 文本 token，与 PAT-SRCH-002 同类）：flip active 或删 raiser——本单预期 PROC-003 零站点。
+3. 更新 `spec/06`：§5.3.2 Informative 与 §5.3.4.1 闸门示例纳入 **PROC**（与 PAT/KERN 同文件）；删「PROC 等族 SHOULD 补」若已全部点名。
+4. DECISION 表 GAP-INFRA-3：脚注改为「KERN+PROC 双向闸门已收口（impl-15/16）」；「下一实现批」指向 GAP-INFRA-7 或 GAP-INFRA-2。
+5. 写 `reports/cap-audit-impl-16-closeout.md`（PROC 码数、active/reserved 列表、测试输出）。
+
+禁止：regen golden；全量 targets.x6；commit；`.workbuddy/memory/**`；改 `templates/*/target.yaml` cel_types；把 PROC-003 flip active（无 Normalize 通道）。
