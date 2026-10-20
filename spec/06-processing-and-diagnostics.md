@@ -152,7 +152,9 @@ Pattern Expand 已提供 warning 通道（§5.3.4）；可编译期判定的 PAT
 | D6 | 机器产物（如 `scc codes`）MUST 覆盖机器码表全集、逐码标出 `status`，MUST NOT 按命名空间白名单过滤 | MUST |
 | D7 | 每个码的 Condition MUST 有一个规范落点（归属章节、pattern registry 的 `diagnostics:` 块，或 §5.3.1 指定的族文档），且 MUST 可从「语义归属」列定位；多处陈述并存时 MUST NOT 语义冲突，冲突 MUST 以归属章节为准 | MUST |
 
-**Informative（闸门现状）：** 参考实现已有字面量登记闸门
+**Informative（闸门现状）：** D6 由 `TestCodeTableListsEveryRegisteredCode`
+守护：`CodeTable()` 的数据行与 `AllCodes()` 逐码对齐，覆盖 `I18N` 等全部命名空间并逐行
+标出 `status`。参考实现另有字面量登记闸门
 （`TestEveryCodeLiteralIsRegistered` / `TestNoSpecClauseIsRegistered`）以及
 `PAT`、`KERN`、`PROC`、`EXPR`、`CAP`、`ACT`、`I18N` 与 `PRES` 分析码的双向状态闸门
 （§5.3.4.1）——即 PAT/KERN/PROC/EXPR/CAP/ACT/I18N 已双向。其余码族（`WIRE` 及
