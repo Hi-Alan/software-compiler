@@ -1,6 +1,6 @@
 # 能力审计 · 文本阶段 + 实现波次 1 总收口
 
-- **日期**：2026-10-19（文本批 1–4.8；实现波次 1 impl-1…16 + WB 5）
+- **日期**：2026-10-19（文本批 1–4.8；实现波次 1 impl-1…20 + WB 5；**DECISION 17/17** impl-21…31）
 - **裁定依据**：[`tasks/capability-audit-rulings-workbuddy.md`](../tasks/capability-audit-rulings-workbuddy.md)（R1–R17）
 - **派发记录**：[`tasks/capability-audit-wb-dispatch.md`](../tasks/capability-audit-wb-dispatch.md)
 - **实现波次小结**：[`cap-audit-impl-wave1-summary.md`](cap-audit-impl-wave1-summary.md)
@@ -39,13 +39,17 @@
 | RFC-0024/0025/0026/0027/0032 在 `docs/rfcs/README.md` | ✅ |
 | median 模板 | ✅ 批次 3（`median.query` = `AVG(_m._v)`） |
 
-## 4. 仍 open（DECISION 表）
+## 4. DECISION INDEX 17 条（2026-10-19）
 
-- **机制**：GAP-INFRA-2/5/7/8/9/10（INFRA-7 自 impl-17 起按族滚动）
-- **陈旧**：STALE-INFRA-1…4、STALE-KERN-TYPES-3
-- **owner**：DECISION §3 两枚章（机制包 / 陈旧包）仍待拍板
+**施工完成**：[`DECISION-2026-10-19-index-mechanism-gaps.md`](DECISION-2026-10-19-index-mechanism-gaps.md)（impl-21…31）。§3 **owner 两枚章**仍作治理备忘（机制包/陈旧包已按表内「推荐默认」落地，非 blocking 施工）。
 
-## 5. owner 闸门（波次 2 外）
+## 5. 仍 open（波次 3+）
+
+- RFC-0032 **M6/M3** 与 runner 残余 → [`capability-audit-wave3.md`](../tasks/capability-audit-wave3.md)（impl-32/33）
+- 能力审计 INDEX 其余 blocking（非本 DECISION 表）
+- owner 闸门（下节）
+
+## 6. owner 闸门（波次 2 外）
 
 - draft RFC **0025 / 0026 / 0032** 是否 `accepted` 并回写 `spec/`
 - D-47 Q3 `cel_types`、RFC-0030 等 **明确不推翻** 项
