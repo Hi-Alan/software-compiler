@@ -147,7 +147,7 @@ async function on{{ pascal(.Function) }}() {
 // command invoked on one record is still the batch command, and the keys
 // beside it are the bindings the row can actually fill.
 async function onRow{{ pascal(.Function) }}(row: any) {
-  await {{ .Function }}({ {{ range i, p := .RowPayload }}{{ if i }}, {{ end }}{{ p.Key }}: {{ p.Expr }}{{ end }} })
+  await {{ .Function }}({ {{ range i, p := .RowPayload }}{{ if i }}, {{ end }}{{ p.Key }}: {{ if p.Selection }}[row.id]{{ else }}row.{{ p.Field }}{{ end }}{{ end }} })
   await load()
 }
 {{- end }}

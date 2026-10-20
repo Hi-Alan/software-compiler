@@ -108,6 +108,24 @@ properties:
       cel_types:
         type: object
         additionalProperties: { type: string }
+      # Frontend field-accessor templates, keyed by kind (row | form).
+      # Each value must carry {field} and no other placeholder.
+      accessors:
+        type: object
+        additionalProperties: { type: string }
+      # Frontend predicate templates: one entry per operator of the compiler's
+      # ten-operator closed set. Placeholders: {read}, {value}, {terms}.
+      predicates:
+        type: object
+        additionalProperties: { type: string }
+      # How several predicate atoms join: separator between atoms, wrap
+      # around all of them ({terms} placeholder).
+      disjunction:
+        type: object
+        additionalProperties: false
+        properties:
+          separator: { type: string }
+          wrap: { type: string }
   naming:
     type: object
     additionalProperties: false

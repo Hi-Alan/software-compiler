@@ -135,9 +135,10 @@ type LanguageDesc struct {
 	Types map[string]string `yaml:"types"`
 }
 
-// ActionDesc is the vocabulary of the canonical Action gate's runtime
-// registry (RFC-0020 §11): the two names the gate itself has to spell in the
-// target's language.
+// ActionDesc is the target's action vocabulary: the canonical Action gate's
+// runtime registry (RFC-0020 §11) — the two names the gate itself has to
+// spell in the target's language — plus the frontend client's predicate,
+// accessor and disjunction spellings (A5).
 //
 // It is deliberately NOT a reuse of Language.Types. That table is the *model
 // cast* — the spelling the persistence layer reads a column back with — while
@@ -165,12 +166,46 @@ type ActionDesc struct {
 	// gate (every frontend target) declare backend vocabulary it can never
 	// consume.
 	CelTypes map[string]string `yaml:"cel_types"`
+	// Accessors maps a frontend predicate's field-accessor kind (row, form)
+	// to the expression template that reads a field through it. Placeholder:
+	// {field}. The kind set is the frontend's; a kind the render path uses
+	// but the target omits fails at use time rather than borrowing another
+	// target's spelling.
+	Accessors map[string]string `yaml:"accessors,omitempty"`
+	// Predicates maps one of the frontend compiler's ten closed-set predicate
+	// operators to the target's expression template for it. The operator set
+	// is semantic and lives in this compiler (frontPredicateOps); the
+	// spelling is this target's data. Placeholders: {read} (the field
+	// accessor), {value} (one literal value), {terms} (a one_of term list).
+	// A used operator the target omits fails the render; it never falls back.
+	Predicates map[string]string `yaml:"predicates,omitempty"`
+	// Disjunction joins several predicate atoms into one disabled expression.
+	// Placeholder in Wrap: {terms}. Separator carries none. Both are target
+	// spelling: the compiler does not own the joining operator.
+	Disjunction DisjunctionDesc `yaml:"disjunction,omitempty"`
+}
+
+// DisjunctionDesc is how a target joins several disabled predicate atoms.
+type DisjunctionDesc struct {
+	// Separator is inserted between two compiled atoms.
+	Separator string `yaml:"separator"`
+	// Wrap encloses the joined atoms; {terms} is the substitution point.
+	Wrap string `yaml:"wrap"`
 }
 
 // modelEntityPlaceholder is the substitution point ActionDesc.ModelClass must
 // carry. It is a plain string rather than a template because the value is a
 // class name, not a rendered document: one substitution, one failure mode.
 const modelEntityPlaceholder = "{entity}"
+
+// actionPredicatePlaceholders is the closed set a predicate template may
+// carry. Anything else fails the load: an unknown placeholder would survive
+// substitution and reach the generated guard as dead text.
+var actionPredicatePlaceholders = map[string]bool{
+	"{read}":  true,
+	"{value}": true,
+	"{terms}": true,
+}
 
 // StorageDesc is the vocabulary of the storage engine behind a target.
 type StorageDesc struct {
@@ -669,8 +704,102 @@ func LoadTarget(dir string) (*Target, error) {
 				path, ty)
 		}
 	}
+	// The frontend predicate vocabulary is validated here for the same reason
+	// the model class is: the shape of a template is checkable without an
+	// application, and a template that cannot be substituted correctly is a
+	// wrong artifact rather than a missing one. Which operators are declared
+	// remains the target's choice — a target that renders no gated entry owes
+	// no spelling — so absence is a use-time failure (PredicateExpr).
+	if err := validateActionPredicates(path, &t); err != nil {
+		return nil, err
+	}
 	t.dir = dir
 	return &t, nil
+}
+
+// validateActionPredicates checks the shape of every frontend predicate and
+// accessor template: the operator must be in the compiler's closed set, each
+// template must carry the placeholders its operator needs, and no template
+// may carry a placeholder outside the declared substitution points.
+func validateActionPredicates(path string, t *Target) error {
+	for _, op := range sortedKeys(t.Action.Predicates) {
+		tpl := t.Action.Predicates[op]
+		if !frontPredicateOps[op] {
+			return fmt.Errorf("%s: action.predicates spells %q, which is outside the closed predicate set the frontend compiles (an unknown operator would silently admit every row)",
+				path, op)
+		}
+		if !strings.Contains(tpl, "{read}") {
+			return fmt.Errorf("%s: action.predicates entry for %q carries no {read} placeholder (the field accessor would be missing from the guard)",
+				path, op)
+		}
+		switch op {
+		case "equals", "not_equals", "greater_than", "less_than":
+			if !strings.Contains(tpl, "{value}") {
+				return fmt.Errorf("%s: action.predicates entry for %q carries no {value} placeholder (the predicate has nothing to compare against)",
+					path, op)
+			}
+		case "one_of":
+			if !strings.Contains(tpl, "{terms}") {
+				return fmt.Errorf("%s: action.predicates entry for %q carries no {terms} placeholder (the predicate's values would not be listed)",
+					path, op)
+			}
+		}
+		for _, ph := range actionTemplatePlaceholders(tpl) {
+			if !actionPredicatePlaceholders[ph] {
+				return fmt.Errorf("%s: action.predicates entry for %q carries the placeholder %s, which is outside the known set ({read}, {value}, {terms})",
+					path, op, ph)
+			}
+		}
+	}
+	for _, kind := range sortedKeys(t.Action.Accessors) {
+		tpl := t.Action.Accessors[kind]
+		if !strings.Contains(tpl, "{field}") {
+			return fmt.Errorf("%s: action.accessors entry for %q carries no {field} placeholder (every field would read the same accessor)",
+				path, kind)
+		}
+		for _, ph := range actionTemplatePlaceholders(tpl) {
+			if ph != "{field}" {
+				return fmt.Errorf("%s: action.accessors entry for %q carries the placeholder %s, which is outside the known set ({field})",
+					path, kind, ph)
+			}
+		}
+	}
+	if wrap := t.Action.Disjunction.Wrap; wrap != "" {
+		if !strings.Contains(wrap, "{terms}") {
+			return fmt.Errorf("%s: action.disjunction.wrap %q carries no {terms} placeholder (the joined atoms would be dropped)",
+				path, wrap)
+		}
+		for _, ph := range actionTemplatePlaceholders(wrap) {
+			if ph != "{terms}" {
+				return fmt.Errorf("%s: action.disjunction.wrap %q carries the placeholder %s, which is outside the known set ({terms})",
+					path, wrap, ph)
+			}
+		}
+	}
+	for _, ph := range actionTemplatePlaceholders(t.Action.Disjunction.Separator) {
+		return fmt.Errorf("%s: action.disjunction.separator %q carries the placeholder %s (the separator joins compiled atoms and has no substitution point)",
+			path, t.Action.Disjunction.Separator, ph)
+	}
+	return nil
+}
+
+// actionTemplatePlaceholders returns every {...} token in a template, in
+// order. The loader uses it to reject a placeholder no substitution would
+// replace.
+func actionTemplatePlaceholders(tpl string) []string {
+	var out []string
+	for i := 0; i < len(tpl); i++ {
+		if tpl[i] != '{' {
+			continue
+		}
+		j := strings.IndexByte(tpl[i:], '}')
+		if j < 0 {
+			break
+		}
+		out = append(out, tpl[i:i+j+1])
+		i += j
+	}
+	return out
 }
 
 // sortedKeys returns a map's keys in a stable order, so a load-time failure
@@ -768,6 +897,31 @@ func (t *Target) ActionModelClass(entity string) (string, error) {
 // strings, which is a silent wrong answer rather than a visible failure.
 func (t *Target) CelScalar(declaredType string) (string, error) {
 	return t.lookup("action.cel_types", t.Action.CelTypes, declaredType)
+}
+
+// PredicateExpr resolves the target's expression template for one closed-set
+// predicate operator. A missing operator is a build failure, never a fallback:
+// the operator's meaning is this compiler's, but the expression that carries it
+// is the target's, and no other target's spelling can stand in for it.
+func (t *Target) PredicateExpr(op string) (string, error) {
+	v, ok := t.Action.Predicates[op]
+	if !ok || v == "" {
+		return "", fmt.Errorf("target %s declares no action.predicates entry for %q (a used operator's spelling is target data, never a compiler default)",
+			t.Name, op)
+	}
+	return v, nil
+}
+
+// AccessorExpr resolves one field-accessor kind's template and substitutes
+// the field. A missing kind is a build failure for the same reason a missing
+// predicate is: the accessor is target spelling.
+func (t *Target) AccessorExpr(kind, field string) (string, error) {
+	tpl, ok := t.Action.Accessors[kind]
+	if !ok || tpl == "" {
+		return "", fmt.Errorf("target %s declares no action.accessors entry for %q (a used accessor's spelling is target data, never a compiler default)",
+			t.Name, kind)
+	}
+	return strings.ReplaceAll(tpl, "{field}", field), nil
 }
 
 // ColumnType renders a declared type the way the storage engine spells it.

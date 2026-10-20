@@ -1450,3 +1450,4 @@
 | 2026-10-17 | 补录 **D-46**：#28-⑥ 号位 = 新开 `I18N-013`。不填 `I18N-001`/`007`。不复用 `I18N-010`。 |
 | 2026-10-19 | 补录 **D-47**：RFC 审计 29 项。7 问按推荐、附议包整包接受。原则＝执行滤镜（常用一份真值、个性走已点名落点），不改 Q5「本代不开」。本轮不派实现。 |
 | 2026-10-20 | 补录 **D-48**：owner 授权执行 target 通用性改进计划，并明确**允许推翻旧的不合理决定**。接受 **A1–A4** 四项架构裁决（全文见 `reports/DECISION-2026-10-20-target-genericity-architecture.md`）。其中 **A1 推翻 `spec/10 §5` 第二条**：由「路由语法由 target 在 `transport` 词汇中声明」改为「IR/CapIR 只携逻辑成员槽名与成员位标记；路由标点由各 target 模板拼写，词汇表不承载路由语法」。要求按计划执行 **B0–B5**（台账 `reports/target-genericity-remediation-2026-10-20.md`）。 |
+| 2026-10-20 | 补录 **D-49**：接受 **A5**（前端谓词/访问器/disjunction 拼写归 target 数据；全文见 reports/DECISION-2026-10-20-a5-frontend-predicates.md）。R-21 与 R-27 随本批关闭；**R-28 不做**，登记 by-design。 |

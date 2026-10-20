@@ -2,8 +2,8 @@
 
 > 用途：每轮派发后更新本文件，使新会话无需重读全部报告即可继续。
 > 权威索引仍是 `README.md`；本文件只记**当前断点、在途 agent、待裁决项、下一轮建议**。
-> **最后更新：2026-10-20（波次 10 完成 3/3 ✅；待 owner 裁 1：gin skeleton 单测的执行路径）**。同日 owner 解冻 T2 通用性并授权 B0–B5，台账见 [reports/target-genericity-remediation-2026-10-20.md](reports/target-genericity-remediation-2026-10-20.md)。
-> **2026-10-20 T2 整改收口**：B0–B5 全部落盘；42 条 → `closed 35` / `partial 3` / `open 3`；残余 5 项见台账 §6.3。`regress.sh all` 全绿（8 个变更包 + 全量 conformance）。工作区未提交，提交范围见台账 §6.5。
+> **最后更新：2026-10-20（波次 10 完成 3/3 ✅；T2 无代码待裁；§3 #29 的 gin skeleton 单测口径仍待 owner）**。同日 owner 解冻 T2 通用性并授权 B0–B5，台账见 [reports/target-genericity-remediation-2026-10-20.md](reports/target-genericity-remediation-2026-10-20.md)。
+> **2026-10-20 T2 整改收口**：B0–B5 + 第二轮（R-22、A5/D-49）全部落盘；42 条 → `closed 38` / `partial 0` / `open 0` / `by-design 4`（R-11、R-23、B-P-04、R-28）；R-21/R-22/R-27 已 closed。两轮 `regress.sh all` 全绿（B0–B5：8 个变更包；第二轮：1 个变更包 `./internal/render` + 全量 conformance，共 2 PASS）。工作区未提交，提交范围见台账 §6.5、最终口径见 §6.6。
 > **2026-10-20 lead 复核（不动代码）**：对 `impl-1…5` 波次及其后 71 个提交（`7887b08..820a067`）做了独立复核，见 [reports/cap-audit-impl-wave1-review-2026-10-20.md](reports/cap-audit-impl-wave1-review-2026-10-20.md)。三条结论：① 全量 `go test ./...` **零失败**，波次 1 曾留下的两组跨包红（`internal/lower` 与 DP 并集反对、median golden 未重生）已由 `405ad7d`/`f85f913` 正确收口；② 唯一方法性缺陷是**状态闸门检测不了自身规定的违例**——`status_consumer_test.go` 经 `scanCodeLiterals` 把 `fmt.Errorf` 格式串文本与其它包 `_test.go` 都算抛出点，约 **30 个 Active 码（29 PAT + KERN-012）纯靠消息文本通过**，与已裁的 `CONF-INFRA-6` 相悖；③ **完成度台账高估**：reconciliation sidecar 记「blocking 31/31 全闭合」，实测 `CONF-CAP-TARGET-VOCAB-3` 未闭合且**由收口批自己新增** `spec/10:57-58` vs `spec/11:131` 的成员槽互斥立法，`CONF-INFRA-2`/`GAP-CAP-TARGET-VOCAB-1` 为部分闭合（新写 MUST 反被代码违反 ⇒ 按审计口径是新增 CONF），且 `INDEX.md:162/176` 与 sidecar 已是两份互相矛盾的账。建议下一步顺序：修闸门判据 → 给 `spec/06 §5.3` 状态表加闸门并合并两份台账 → owner 裁成员槽。
 > **2026-10-18 旁路交付（不动代码）**：`docs/rfcs/` 全部 26 份文件的「生产表达力审计」已完成并待第三方确认，入口见 [reports/rfc-audit-2026-10-18/HANDOFF.md](reports/rfc-audit-2026-10-18/HANDOFF.md)（索引 `INDEX.md` · 待拍板 29 项 `OWNER-DECISIONS.md` · 反矛盾终检 `CONCLUSION-CHECK.md`）。本轮未修改任何 RFC / spec / registry / pattern。
 > **2026-10-19 owner 建议（不动代码）**：29 项压成 7 问 + 附议包，见 [reports/DECISION-2026-10-19-rfc-audit-owner-recs.md](reports/DECISION-2026-10-19-rfc-audit-owner-recs.md)。与审计原文 6 处改判（D-02/D-04/D-07/D-15/D-18 收窄，D-19 降为批次）。
@@ -65,7 +65,7 @@
 1. 读本文件 **§0 速览** + **§2 全局状态** + **§3 待 owner 裁决**。
 2. 读 `README.md` §3 任务表 + §4 执行纪律（纪律为强制，不重复抄在本文件）。
 3. 用 `git log --oneline -15` 与 `git status --short` 确认在途 agent 是否已落地提交。
-4. 22 个正式任务已交付。D-45 / D-46 已裁完。R72 `I18N-013` 已落地。无代码可派。T2 已解冻（B0–B5）。
+4. 22 个正式任务已交付。D-45 / D-46 已裁完。R72 `I18N-013` 已落地。无代码可派。T2 已收口（B0–B5 + 第二轮，0 open / 4 by-design）。
 5. 派发 prompt 用 `README.md` §6 模板 + 本文件 **§4 纪律速查** + **§5 十五条判据**（都是强制内容）。
 6. ⛔ **不要读归档**，除非要查某批次的原始论证。当前断点在 §0、§2、§3。§94 及以后已不在本文件。
 7. ⚠️ **派发前逐项复验「§2.3 待派发表」与 §3 待裁项**（该表已腐化过两次）。
@@ -79,11 +79,11 @@
 | 状态 | 任务 |
 |---|---|
 | ✅ 已交付（22） | 原 16 项（S0-worktree、S0-adr、T0、S1、S2a、S2b、S3-0、S3a、S3b、S3c、T12a、T12b、S4、S5、S5b、S7c），加上 **S3d**、**S6c**、**S7a**、**S6a**、**S6b**（阶段 B；相 3 运行时仍见 §3 #28）、**S7b**（`c914bea` + `1b05ee4`；visits 内层孔仍只声明、不补） |
-| ✅ 已交付 | T2 通用性 B0–B5（2026-10-20；42 条 → closed 35 / partial 3 / open 3，残余见台账 §6.3） |
+| ✅ 已交付 | T2 通用性 B0–B5 + 第二轮（2026-10-20；42 条 → closed 38 / partial 0 / open 0 / by-design 4；R-21/R-22/R-27 已闭，R-23/B-P-04/R-28 by-design，见台账 §6.6） |
 
 ### 2.2 当前断点（一句话）
 
-22 个正式任务已交付。R72 `I18N-013` 已落地。T2 B0–B5 已收口；当前无代码可派，余 5 项待裁（台账 §6.3）。
+22 个正式任务已交付。R72 `I18N-013` 已落地。T2 已收口（0 open、4 by-design）；当前无代码批待派（台账 §6.6）。
 
 ### 2.3 ⚠️「待派发表」会腐化 —— 每次开新批次前必须逐项复验
 
@@ -114,7 +114,9 @@
 
 > **2026-10-20 T2 已收口**：通用性 B0–B5 全部落盘；A1–A4 裁决见 [DECISION-2026-10-20-target-genericity-architecture.md](reports/DECISION-2026-10-20-target-genericity-architecture.md)，逐条台账见 [target-genericity-remediation-2026-10-20.md](reports/target-genericity-remediation-2026-10-20.md)。B3b 已按 A1 落 `spec/10 §5` 并保留 `spec/11` 的历史 `:id` 措辞（只登记、不改写）。
 
-**当前可派**：零个代码 subagent；T2 残余 5 项（B-P-04、R-21/R-28、R-23、R-22 rowPayload）待 owner 裁后再派，见台账 §6.3。
+> **2026-10-20 T2 第二轮（裁决后）**：owner 采纳建议，两批落盘——A5（[DECISION-2026-10-20-a5-frontend-predicates.md](reports/DECISION-2026-10-20-a5-frontend-predicates.md)、D-49）把前端谓词/访问器/析取拼写迁入 `templates/{vue,vue-cap}/target.yaml` 的 `action.*`（加载期与使用期 fail-loud）；R-22 把 `FrontPayloadEntry` 改为 `{Key, Selection, Field}`，JS 拼写归 `list.vue.jet`。R-21/R-22/R-27 → closed；R-23、B-P-04、R-28 → by-design（理由与重开条件见台账 §6.6）。`go test ./internal/render/v2` ok、`regress.sh all` 2 包 + conformance PASS、goldens 零 diff；改动**未提交**（HEAD `28a765b`）。
+
+**当前可派**：零个代码 subagent；T2 已无 open 项（4 项 by-design 见台账 §6.6），无代码批待派。
 
 ---
 

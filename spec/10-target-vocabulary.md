@@ -20,7 +20,7 @@ Target manifest（`target.yaml`）声明**如何把 Target IR 拼成框架产物
 | `language` | MUST | MUST | `language.types` 覆盖契约 |
 | `storage` | MUST | 部分 | 见 §3 |
 | `numeric` | SHOULD | 通常省略 | 后端 narrowing cast / 单位换算舍入 |
-| `action` | MAY | MAY | `cel_types` 等（RFC-0020 gate） |
+| `action` | MAY | MAY | `cel_types`（后端 gate）/ `predicates`、`accessors`、`disjunction`（前端谓词、访问器与连接拼写，§3） |
 | `naming` | MUST | MUST | 标识符配方：`controller_suffix` / `service_contract_suffix` / `stats_fetch` / `breakdown_fetch` / `related_fetch`（§3） |
 | `pagination` | MUST | MUST | 列表请求 envelope 键名 |
 | `transport` | MUST | 部分 | API 前缀 |
@@ -39,8 +39,13 @@ Target manifest（`target.yaml`）声明**如何把 Target IR 拼成框架产物
 - `storage.column_types` — 后端
 - `storage.aggregates` / `storage.buckets` / `storage.key_cast` — 使用对应 IR 时
 - `action.cel_types` — 使用 CEL gate 时
+- `action.predicates` — 使用前端禁用谓词时（算子闭集归编译器，表达式拼写归 target）
+- `action.accessors` — 使用前端谓词时（`row` / `form` 两支）
+- `action.disjunction` — 同一 entry 合并多个谓词原子时（`separator` 与 `wrap` 均须非空）
 - `naming` — 标识符配方（闭集 5 键，见 §2）：渲染路径使用到的键 MUST 声明且非空，缺键 = 构建失败。renderer MUST NOT 回落到 Go 内的后缀/函数名默认值；`service_contract_suffix` 的消费端是模板的 `.ContractClass`，MUST NOT 在模板里二次拼接后缀
 - `storage.i18n` — 当 BIR 存在 `localized_string` 字段时 MUST 声明（策略闭集见 [RFC-0007 §11.6](../docs/rfcs/RFC-0007-i18n-localization.md)；**不选默认策略**，失败见 `I18N-010`）
+
+前端谓词的十个算子（`is_empty`、`is_not_empty`、`equals`、`not_equals`、`is_true`、`is_false`、`one_of`、`ref_is_sentinel`、`greater_than`、`less_than`）是**编译器拥有的语义闭集**；其表达式拼写、字段访问器拼写与多原子连接方式（`separator` / `wrap`）是 **target 数据**。占位符闭集：`{read}`（字段访问器）、`{value}`（单值字面量）、`{terms}`（`one_of` 项列表）、`{field}`（访问器内字段名）。加载期校验算子键、必需占位符与未知占位符；**缺键或使用未声明的算子/访问器 MUST 构建失败，禁止回退**到 Go 内拼写或其它 target 的拼写。
 
 **可缺省（缺省行为 MUST 在本表或 RFC-0024 附表写清，禁止无声改变产物）：**
 

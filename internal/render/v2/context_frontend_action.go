@@ -85,10 +85,12 @@ type FrontActionView struct {
 }
 
 // FrontPayloadEntry is one request key a mounted entry fills: the declared
-// param and the page-side expression that carries its value.
+// param plus the row fact that fills it — the row's id (Selection) or a
+// declared field off the row — not a page-side expression.
 type FrontPayloadEntry struct {
-	Key  string
-	Expr string
+	Key       string
+	Selection bool
+	Field     string
 }
 
 // FrontActionCase is one transition edge a button may appear in.
@@ -318,12 +320,12 @@ func rowPayload(a wire.ActionShape) []FrontPayloadEntry {
 	for _, b := range a.Bindings {
 		switch b.From {
 		case "selection":
-			out = append(out, FrontPayloadEntry{Key: b.Param, Expr: "[row.id]"})
+			out = append(out, FrontPayloadEntry{Key: b.Param, Selection: true})
 		case "body":
 			if b.Field == "" {
 				return nil
 			}
-			out = append(out, FrontPayloadEntry{Key: b.Param, Expr: "row." + b.Field})
+			out = append(out, FrontPayloadEntry{Key: b.Param, Field: b.Field})
 		case "subject":
 			// The subject is the caller, which the client never sends.
 			continue
@@ -337,22 +339,23 @@ func rowPayload(a wire.ActionShape) []FrontPayloadEntry {
 }
 
 // frontDisabledExpr compiles an action's projectable preconditions into the
-// JavaScript expression that is TRUE WHEN THE ENTRY MUST BE DISABLED — the
-// negation of the predicate's conjunction, because the client has no runtime
-// to evaluate the predicate and the template has no room for one (Jet carries
-// no boolean algebra, B-5 §8.5).
+// expression that is TRUE WHEN THE ENTRY MUST BE DISABLED — the negation of
+// the predicate's conjunction, because the client has no runtime to evaluate
+// the predicate and the template has no room for one (Jet carries no boolean
+// algebra, B-5 §8.5).
 //
-// read is the accessor the page evaluates the field through: the form page's
-// reactive `form`, a list row's `row`. Empty when the action declares no
-// precondition, which is what lets a page that gates nothing render the entry
-// exactly as it did before this half existed.
-func frontDisabledExpr(entity string, a FrontActionView, read func(field string) string) (string, error) {
+// accessor names the target's field-accessor kind: the form page's reactive
+// state, a list row. The accessor and predicate spellings are the target's
+// data; this compiler owns only the operator set and the substitution. Empty
+// preconditions yield an empty expression, which is what lets a page that
+// gates nothing render the entry exactly as it did before this half existed.
+func frontDisabledExpr(t *Target, entity string, a FrontActionView, accessor string) (string, error) {
 	if len(a.Preconditions) == 0 {
 		return "", nil
 	}
 	parts := make([]string, 0, len(a.Preconditions))
 	for _, p := range a.Preconditions {
-		expr, err := frontDisabledAtom(entity, a, p, read(p.Field))
+		expr, err := frontDisabledAtom(t, entity, a, p, accessor)
 		if err != nil {
 			return "", err
 		}
@@ -361,39 +364,41 @@ func frontDisabledExpr(entity string, a FrontActionView, read func(field string)
 	if len(parts) == 1 {
 		return parts[0], nil
 	}
-	return "(" + strings.Join(parts, " || ") + ")", nil
+	sep := t.Action.Disjunction.Separator
+	wrap := t.Action.Disjunction.Wrap
+	if sep == "" || wrap == "" {
+		return "", fmt.Errorf("target %s declares no action.disjunction separator and wrap, but entity %s: action %s carries %d projectable preconditions; joining them is the target's spelling, not the compiler's",
+			t.Name, entity, a.Name, len(parts))
+	}
+	return strings.ReplaceAll(wrap, "{terms}", strings.Join(parts, sep)), nil
 }
 
 // frontDisabledAtom spells one predicate as the expression that disables the
-// entry. The spellings are JavaScript's own: a declared string compares
-// through String(), a magnitude through Number(), and a flag through
-// truthiness — the last because the backend stores a boolean as a tinyint and
-// the JSON carries 0/1, not false/true.
-func frontDisabledAtom(entity string, a FrontActionView, p FrontPrecondition, read string) (string, error) {
+// entry. The operator's meaning is the compiler's closed set; the expression
+// is the target's template, and the only work done here is substituting the
+// field accessor, the escaped value literal, or the quoted one_of term list.
+func frontDisabledAtom(t *Target, entity string, a FrontActionView, p FrontPrecondition, accessor string) (string, error) {
 	if !frontPredicateOps[p.Op] {
 		return "", fmt.Errorf("entity %s: action %s carries the precondition op %q, which is outside the closed predicate set the frontend compiles (an uncompiled op would silently admit every row)", entity, a.Name, p.Op)
 	}
+	read, err := t.AccessorExpr(accessor, p.Field)
+	if err != nil {
+		return "", fmt.Errorf("entity %s: action %s: %w", entity, a.Name, err)
+	}
+	tpl, err := t.PredicateExpr(p.Op)
+	if err != nil {
+		return "", fmt.Errorf("entity %s: action %s: %w", entity, a.Name, err)
+	}
+	expr := tpl
 	switch p.Op {
-	case "is_empty":
-		return "String(" + read + " ?? '') !== ''", nil
-	case "is_not_empty":
-		return "String(" + read + " ?? '') === ''", nil
-	case "equals":
+	case "equals", "not_equals":
 		value, err := frontPredicateValue(entity, a, p)
 		if err != nil {
 			return "", err
 		}
-		return "String(" + read + " ?? '') !== '" + jsStr(value) + "'", nil
-	case "not_equals":
-		value, err := frontPredicateValue(entity, a, p)
-		if err != nil {
-			return "", err
-		}
-		return "String(" + read + " ?? '') === '" + jsStr(value) + "'", nil
-	case "is_true":
-		return "!" + read, nil
-	case "is_false":
-		return "!!" + read, nil
+		// The template supplies the quotes; the value is escaped for the
+		// target's lexical boundary only.
+		expr = strings.ReplaceAll(expr, "{value}", jsStr(value))
 	case "one_of":
 		if len(p.Values) == 0 {
 			return "", fmt.Errorf("entity %s: action %s declares a one_of precondition with no values", entity, a.Name)
@@ -402,9 +407,7 @@ func frontDisabledAtom(entity string, a FrontActionView, p FrontPrecondition, re
 		for _, v := range p.Values {
 			quoted = append(quoted, "'"+jsStr(v)+"'")
 		}
-		return "![" + strings.Join(quoted, ", ") + "].includes(String(" + read + " ?? ''))", nil
-	case "ref_is_sentinel":
-		return "Number(" + read + " ?? 0) !== 0", nil
+		expr = strings.ReplaceAll(expr, "{terms}", strings.Join(quoted, ", "))
 	case "greater_than", "less_than":
 		value, err := frontPredicateValue(entity, a, p)
 		if err != nil {
@@ -414,14 +417,10 @@ func frontDisabledAtom(entity string, a FrontActionView, p FrontPrecondition, re
 		if err != nil {
 			return "", fmt.Errorf("entity %s: action %s declares a %s precondition whose bound %q is not a number: %w", entity, a.Name, p.Op, value, err)
 		}
-		sign := ">"
-		if p.Op == "less_than" {
-			sign = "<"
-		}
-		return "!(Number(" + read + ") " + sign + " " + strconv.FormatFloat(bound, 'f', -1, 64) + ")", nil
+		expr = strings.ReplaceAll(expr, "{value}", strconv.FormatFloat(bound, 'f', -1, 64))
 	}
-	// Unreachable: frontPredicateOps gates the switch.
-	return "", fmt.Errorf("entity %s: action %s carries the precondition op %q, which the frontend compiles to nothing", entity, a.Name, p.Op)
+	// {read} is substituted last so no value or term can be mistaken for it.
+	return strings.ReplaceAll(expr, "{read}", read), nil
 }
 
 // frontPredicateValue is the single declared value of a value-carrying
@@ -461,9 +460,9 @@ func frontPreconditions(entity string, a wire.ActionShape) ([]FrontPrecondition,
 }
 
 // frontKindDisabled is the list page's half: the disabled expression of the
-// entity's one contract of the named kind, read off the row the entry
-// addresses. Empty when the contract carries no precondition.
-func frontKindDisabled(entity string, shapes []wire.ActionShape, kind string) (string, error) {
+// entity's one contract of the named kind, read through the named accessor.
+// Empty when the contract carries no precondition.
+func frontKindDisabled(t *Target, entity string, shapes []wire.ActionShape, kind, accessor string) (string, error) {
 	for _, a := range shapes {
 		if a.Kind != kind {
 			continue
@@ -473,7 +472,7 @@ func frontKindDisabled(entity string, shapes []wire.ActionShape, kind string) (s
 			return "", err
 		}
 		view := FrontActionView{Name: a.Name, Preconditions: pre}
-		return frontDisabledExpr(entity, view, func(field string) string { return "row." + field })
+		return frontDisabledExpr(t, entity, view, accessor)
 	}
 	return "", nil
 }

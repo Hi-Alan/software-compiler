@@ -96,6 +96,32 @@ naming:
   breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
   related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
 
+# --- action vocabulary -------------------------------------------------------
+#
+# Identical to templates/vue: the cap variant changes the list page and the
+# shell wiring, not how a predicate reads a field or a row is joined. The ten
+# operators are the compiler's closed semantic set (RFC-0020 §6); the
+# expressions are this target's data. A used operator, accessor or
+# disjunction the manifest omits fails the render.
+action:
+  accessors:
+    row: "row.{field}"
+    form: "form.{field}"
+  predicates:
+    is_empty: "String({read} ?? '') !== ''"
+    is_not_empty: "String({read} ?? '') === ''"
+    equals: "String({read} ?? '') !== '{value}'"
+    not_equals: "String({read} ?? '') === '{value}'"
+    is_true: "!{read}"
+    is_false: "!!{read}"
+    one_of: "![{terms}].includes(String({read} ?? ''))"
+    ref_is_sentinel: "Number({read} ?? 0) !== 0"
+    greater_than: "!(Number({read}) > {value})"
+    less_than: "!(Number({read}) < {value})"
+  disjunction:
+    separator: " || "
+    wrap: "({terms})"
+
 transport:
   api_prefix: /api
 

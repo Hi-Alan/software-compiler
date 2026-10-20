@@ -100,9 +100,9 @@ A-F3、R-01、R-02、R-03、R-12、R-14、R-15、R-16、R-17、R-18、R-19、R-2
 
 ## 3. 42 条逐条台账（基线 `820a067`）
 
-状态词：`open` / `partially-closed` / `closed` / `by-design` / `not-scheduled`。归属批次里的「—」表示无需再派。
+状态词：`open` / `partially-closed` / `closed` / `by-design` / `not-scheduled`。归属批次里的「—」表示无需再派。B-P-04、R-21、R-22、R-23、R-27、R-28 六行已按 §6.6 改为裁决后终态，证据列同步为工作区地址。
 
-| ID | 严重度 | 文件:行（10-13 原址） | 状态 | 归属批次 | 复核证据（2026-10-20，820a067） |
+| ID | 严重度 | 文件:行（10-13 原址） | 状态 | 归属批次 | 复核证据（2026-10-20，基线 820a067；§6.6 六行为工作区） |
 |---|---|---|---|---|---|
 | A-F1 | 阻塞 | `wire.go:610,634,668,727` | `closed` | —（`7ee9ce3`） | 生产 Go 已无 `"/api"` 字面量；前缀只由 `TransportDesc.APIPrefix` + `TransportURL`（`target.go:289-299`）提供，wire 的命中仅在注释与测试 |
 | A-F2 | 重要 | `analytics/window.go:121-124`（消费 `sqlgen.go:509-511,113-114`） | `open` | B4 | 常量仍在 `window.go:122-123`；生产调用者已消失（`paramLayout` 无外部引用，`SQLParam` 已无 `Layout` 字段）；残留是死常量 + `spec/level-2-profile.md:227-228` 仍以其为权威 |
@@ -110,7 +110,7 @@ A-F3、R-01、R-02、R-03、R-12、R-14、R-15、R-16、R-17、R-18、R-19、R-2
 | B-P-01 | 阻塞 | `pattern/crud.go:156`；`search.go:164` | `closed` | —（`7ee9ce3`） | 当前 `Base: "/" + path`（`crud.go:157`；`search.go:165`），前缀由 render 按 target 声明拼 |
 | B-P-02 | 阻塞 | `crud.go:136`；`attachment.go:109,116` | `open` | B3a | `crud.go:137`、`attachment.go:111/118` 仍写 `:id`；wire 匹配表仍以 `/:id` 为键（`wire.go:634-637,788`） |
 | B-P-03 | 重要 | `crud.go:149` vs `search.go:138`；CapIR golden:12-38 | `closed` | —（`7ee9ce3`） | `search.go:139` 已改 `Path: path`；`conformance/level-2/crud-search` 的 endpoint 只剩 `invoices`(14) 与 `invoices/search`(24)，无 `/invoices` 第二张脸 |
-| B-P-04 | 重要 | `pattern/naming.go:44-50`；`naming/naming.go:59-71` | `open` | **未覆盖**（DRY 半已闭） | `internal/pattern/naming.go` 已删（`8e02deb`），pattern 改用 `internal/naming`；但五份 `target.yaml` 无资源命名词汇键，pluralize/snake_case 仍是编译器内置 |
+| B-P-04 | 重要 | `pattern/naming.go:44-50`；`naming/naming.go:59-71` | `by-design` | —（§6.6） | `internal/pattern/naming.go` 已删（`8e02deb`），pattern 改用 `internal/naming`；资源路径与表名是 DB/后端路由/前端调用/分析 SQL 的共享契约，target 化会致同一资源 URL 漂移 ⇒ 必须 target-invariant；若要改复数化，入口在领域输入（显式资源名） |
 | B-P-05 | 重要 | `schemas/capability.ir.schema.yaml:105-110` | `closed` | —（`7ee9ce3`） | schema 内 `php` 零命中；`expression_rule.required` 仅 `[kind, expression]` |
 | B-P-06 | 次要 | `schemas/backend.ir.schema.yaml:72,117,122`；`tir/types.go:112` | `closed` | —（`7ee9ce3`） | schema 无 `php`；`internal/tir/types.go` 已不存在（tir 拆分），全包无 PHP 字段 |
 | B-P-07 | 次要 | `pattern/masterdetail.go:101` | `closed` | —（`7ee9ce3`） | 注释已改为 target 中立语（`masterdetail.go:95-97`「the target's foreign-key column overlay renders」） |
@@ -133,12 +133,12 @@ A-F3、R-01、R-02、R-03、R-12、R-14、R-15、R-16、R-17、R-18、R-19、R-2
 | R-18 | 阻塞 | `crud_backend_vm.go:341-385` | `closed` | —（v1 退役） | v1 删；列类型走 `storage.column_types` |
 | R-19 | 重要 | `crud_backend_vm.go:419-436` | `closed` | —（v1 退役） | v1 删 |
 | R-20 | 重要 | `crud_backend.go:347` | `closed` | —（v1 退役） | v1 删 |
-| R-21 | 重要 | `context_frontend_action.go:313-366` | `open` | **未覆盖** | `frontDisabledExpr`/`frontDisabledAtom`（`context_frontend_action.go:340/363`）仍把闭集谓词直接编译成 JS 字符串；B1–B5 无「谓词→目标语言」钩子 |
-| R-22 | 重要 | `context_frontend.go:137-139`；`context_frontend_action.go:262,267` | `open` | B3b（半） | `tsPath` 仍在 Go（`context_frontend.go:366-370`，`:id`→`${id}`）；`rowPayload` 仍拼 `[row.id]`/`row.`（`action.go:312/317`）；B3b 只计划移 `tsPath` |
-| R-23 | 重要 | `context_reporting.go:245-491` | `partially-closed` | **未覆盖**（残余） | `spec/12:160-161` 已把 SQL 结构词合法化；仍余布尔分组硬编码 `CASE WHEN`（443）与 fail-loud |
+| R-21 | 重要 | `context_frontend_action.go:313-366` | `closed` | —（D-49） | A5/D-49 已把 10 个闭集谓词、`row`/`form` 访问器与析取拼写迁入两份前端 `target.yaml` 的 `action.*`；`frontDisabledAtom`（`context_frontend_action.go:380`）只解析+代入；加载期 `validateActionPredicates`（`target.go:724`）+ 使用期 `PredicateExpr`/`AccessorExpr`（`target.go:906/918`）fail-loud；测试 `context_frontend_predicates_test.go` |
+| R-22 | 重要 | `context_frontend.go:137-139`；`context_frontend_action.go:262,267` | `closed` | —（§6.6） | B3b 已移 `tsPath`；第二轮把 `FrontPayloadEntry` 改为 `{Key, Selection, Field}`（`context_frontend_action.go:90`），`list.vue.jet:150` 拼 `[row.id]`/`row.<field>`；测试 `TestRowPayloadCarriesRowFactsNotExpressions`（`context_frontend_action_test.go:985`）；产物逐字节不变 |
+| R-23 | 重要 | `context_reporting.go:245-491` | `by-design` | —（§6.6） | 字段类型闭集在 `internal/bir/validate.go:226-228` 上游校验，未知 `GroupType` 到不了渲染器（`internal/lower/reporting.go:253/262/319` 只复制 BIR 类型）；`CASE WHEN` 是 `spec/12:160-161` 合法化的 SQL 结构词，`'true'/'false'` 是跨 target API 字符串键契约；外置两行片段只加面不加能力 |
 | R-24 | 次要 | `pipeline/globals.go:9-27,29-35,62-73` | `closed` | —（v1 退役） | v1 删 |
-| R-27 | 重要 | `templates/*` 的 v2 词汇盘点 | `open` | B1+B2+B3b（分摊） | 五份 `target.yaml` 对 `controller_suffix`/`service_contract_suffix`/`stats_fetch`/`breakdown_fetch`/`related_fetch`/`options_size` **全部零命中**；路由标点与 JS 谓词仍无钩子 |
-| R-28 | 次要 | `v2/pipeline.go:67-73` | `open` | **未覆盖** | Jet globals 仍仅 6 个（`pipeline.go:80-87`），无模板内自定义函数机制 |
+| R-27 | 重要 | `templates/*` 的 v2 词汇盘点 | `closed` | —（D-49） | 与 R-21 同一机制缺口，随 A5/D-49 收口：B2 已落命名/页大小键，B3a/B3b 落路由标点，A5 落前端谓词/访问器/析取（两份 `target.yaml` 的 `action.*`）；「五份 yaml 零命中」不再成立 |
+| R-28 | 次要 | `v2/pipeline.go:67-73` | `by-design` | —（§6.6） | Jet globals 仍仅 6 个（`pipeline.go:80-87`）；通用模板函数 API 会把 target 从数据变成 Go 插件（版本/命名冲突/沙箱面），A5 已用数据满足唯一具体需求；重开条件=出现占位符词汇无法表达的具体需求 |
 | R-30 | 次要 | `templates/{laravel,vue,laravel-cap}/…/list.php.jet:11` | `closed` | —（v1 退役） | v1 模板随 `5a6c19b` 删除；现行 laravel `methods/list.php.jet:63` 用 `.Pager.SizeKey/DefaultSize/MaxSize`，已无 `paginate(20)` |
 | R-31 | 重要 | `v2/actiongate.go` vs `laravel/…/action_controller.php.jet:39-46` | `open` | B4 | `SixRingSpec`（`actiongate.go:63-79`）仍无生产消费者；laravel 与 laravel-cap 模板各写一份 `private const GATE`（39-46，245 range） |
 | R-32 | 次要 | `pipeline/paths.go` + `crud_backend.go:57-58` | `closed` | —（v1 退役） | v1 删 |
@@ -147,7 +147,7 @@ A-F3、R-01、R-02、R-03、R-12、R-14、R-15、R-16、R-17、R-18、R-19、R-2
 | R-36 | 次要 | `pipeline/prohibited_test.go:98-101` | `closed` | —（v1 退役） | v1 测试删 |
 | R-37 | 次要 | `pipeline/numeric_rounding_test.go:127-181` | `closed` | —（v1 退役） | v1 测试删 |
 
-> 表内行号是 2026-10-13 的**原址**（便于回查旧报告）；「复核证据」列给的是 `820a067` 的现状地址。两者不一致时以证据列为准。
+> 表内行号是 2026-10-13 的**原址**（便于回查旧报告）；「复核证据」列除 §6.6 的六行（工作区地址）外，给的是 `820a067` 的现状地址。两者不一致时以证据列为准。
 
 ---
 
@@ -217,16 +217,18 @@ wave5: B4(v2)
 
 ## 6. 批次收口（2026-10-20 工作区，未提交）
 
-> §1/§3 是 `820a067` 的基线快照；本节是 B0–B5 全部落盘后的**工作区实测状态**。证据均为未提交文件与实跑结果。
+> §1/§3 是 `820a067` 的基线快照；本节是 B0–B5 落盘后的**工作区实测状态**，§6.6 追加第二轮（裁决后）并给出最终口径。证据均为未提交文件与实跑结果。
 
 ### 6.1 状态重算
 
-| 状态 | 基线（§1） | 收口后 | 变化 |
-|---|---:|---:|---|
-| `closed` | 26 | **35** | +9：B-P-02、B-P-08、R-06、R-07、R-08、R-09、A-F2、R-10、R-31 |
-| `partially-closed` | 2 | **3** | B-P-08 → closed；R-22、R-27 由 open 转 partial；R-23 保持 |
-| `open` | 13 | **3** | 余 B-P-04、R-21、R-28（§6.3） |
-| `by-design` | 1 | 1 | R-11 不变 |
+> 中段三列是 B0–B5 落盘时的快照（历史）；末列是 §6.6 裁决后的最终口径。
+
+| 状态 | 基线（§1） | 收口后（B0–B5） | 变化 | 裁决后（§6.6） |
+|---|---:|---:|---|---:|
+| `closed` | 26 | **35** | +9：B-P-02、B-P-08、R-06、R-07、R-08、R-09、A-F2、R-10、R-31 | **38** |
+| `partially-closed` | 2 | **3** | B-P-08 → closed；R-22、R-27 由 open 转 partial；R-23 保持 | **0** |
+| `open` | 13 | **3** | 余 B-P-04、R-21、R-28（§6.3） | **0** |
+| `by-design` | 1 | 1 | R-11 不变 | **4**（R-11、R-23、B-P-04、R-28） |
 
 ### 6.2 批次交付与负例
 
@@ -241,6 +243,8 @@ wave5: B4(v2)
 | B5 | `search.yaml` 删 `saved_views_route`；`crud.yaml` 改 `{id}/edit`；占位符元数据测试；wire↔renderer saved-view 路由一致断言 | B-P-08 | `registry_placeholder_test.go` 三测试；`search_wire_route_test.go` 正负例 |
 
 ### 6.3 仍未排期（需 owner / 后续批裁决）
+
+> 本节是 B0–B5 落盘时的快照；表内 5 项已于同日全部裁决（R-21、R-22 → closed，B-P-04、R-23、R-28 → by-design），终态见 §6.6。
 
 | 缺口 | 为什么本轮不做 | 建议 |
 |---|---|---|
@@ -262,3 +266,42 @@ wave5: B4(v2)
 ### 6.5 提交
 
 本轮所有代码与文档改动截至本节**未提交**（工作区）。提交时排除与整改无关的既有改动：`.workbuddy/memory/**`、`.workbuddy/skills/*.zip`、`docs/planning/realsee-blind-audit/`、`reports/cap-audit-impl-wave1-review-2026-10-20.md`、`tasks/capability-audit-wb-prompt-impl-59.txt`。
+
+第二轮（R-22 + A5/D-49）追加的未提交范围：新文件 `reports/DECISION-2026-10-20-a5-frontend-predicates.md`、`internal/render/v2/context_frontend_predicates_test.go`；改动 `internal/render/v2/{context_frontend.go,context_frontend_action.go,context_frontend_action_test.go,target.go}`、`schemas/target.manifest.schema.yaml`、`templates/{vue,vue-cap}/target.yaml`、`templates/vue/overlays/list.vue.jet`、`spec/10-target-vocabulary.md`、`DECISION-JOURNAL.md`（D-49）。上述排除项不变。
+
+### 6.6 裁决后收口（2026-10-20 第二轮）
+
+> owner 采纳 §6.3 的建议后，两批代码在**同一工作日**落盘：R-22 把行 payload 结构化，A5（D-49）把前端谓词/访问器/析取拼写外移到 target 数据；R-21 与 R-27 随之关闭。本节是 42 条的**最终口径**。
+
+#### 6.6.1 已关闭（3 条）
+
+| 条目 | 交付 | 证据 |
+|---|---|---|
+| R-22 | `FrontPayloadEntry` 改为 `{Key, Selection, Field}`；JS 拼写归模板 | `internal/render/v2/context_frontend_action.go:90`（结构体）、`:315-328`（`rowPayload` 只填行事实）；`templates/vue/overlays/list.vue.jet:150` 拼 `[row.id]` / `row.<field>`；`TestRowPayloadCarriesRowFactsNotExpressions`（`internal/render/v2/context_frontend_action_test.go:985`）；生成物逐字节不变 |
+| A5 / R-21 | 10 个闭集谓词、`row`/`form` 访问器、析取分隔与包裹迁入 target 数据 | `templates/vue/target.yaml:94-111`、`templates/vue-cap/target.yaml:107-124` 的 `action.predicates`/`accessors`/`disjunction`；`schemas/target.manifest.schema.yaml:113-125`；加载期 `validateActionPredicates`（`internal/render/v2/target.go:724`），使用期 `PredicateExpr`/`AccessorExpr`（`target.go:906/918`）缺键 fail-loud；`frontDisabledAtom`（`context_frontend_action.go:380`）只解析+代入；测试 `internal/render/v2/context_frontend_predicates_test.go`（含 `TestPredicateCompilerCarriesNoJavaScript`）；裁决 `reports/DECISION-2026-10-20-a5-frontend-predicates.md`、D-49 |
+| R-27 | 词汇盘点项随 A5 收口 | 路由标点（B3a/B3b）、命名键（B2）与前端谓词（A5/D-49）均有 target 落点；`target.yaml` 不再是「谓词无钩子」状态 |
+
+三项的生成物与 goldens **零 diff**（`git diff -- conformance/goldens internal/compile/testdata` 空）。
+
+#### 6.6.2 by-design（3 条，加原有 R-11）
+
+- **B-P-04（资源命名 pluralize/snake_case）**：资源路径与表名是 DB、后端路由、前端调用与分析 SQL 的**共享契约**。target 作用域命名会让 gin 与 vue 对同一资源 URL 产生契约漂移，因此必须 target-invariant。若将来需要非默认复数化，入口在**领域输入**（显式资源名），不在 `target.yaml`。**重开条件**：出现「按输入指定资源命名策略」的需求。
+- **R-28（通用 Jet 函数机制）**：按 YAGNI 驳回。通用模板函数 API 会把 target 从数据变成 Go 插件，并引入版本、命名冲突与沙箱面。A5 已用数据满足唯一具体需求，target 保持为数据。**重开条件**：出现占位符词汇无法表达的具体需求（先扩占位符，再谈函数 API）。
+- **R-23（布尔分组 `CASE WHEN` + fail-loud）**：字段类型闭集在 `internal/bir/validate.go:226-228` 上游校验，未知 `GroupType` 到不了渲染器（`GroupType` 由 `internal/lower/reporting.go:253/262/319` 从 BIR 字段类型复制）；`CASE WHEN` 是 `spec/12:160-161` 合法化的 SQL 结构词；`'true'/'false'` 是跨 target API 的字符串键契约，不是方言词汇。外置两行片段只加面不加能力。**重开条件**：某 target 必须发非文本分组键，或第二种 SQL 方言要求不同结构。
+
+#### 6.6.3 最终状态
+
+| 状态 | 数量 |
+|---|---:|
+| `closed` | **38** |
+| `partially-closed` | **0** |
+| `open` | **0** |
+| `by-design` | **4**（R-11、R-23、B-P-04、R-28） |
+| 合计 | **42** |
+
+#### 6.6.4 机械证据与提交状态
+
+- `go test ./internal/render/v2 -count=1` → ok。
+- `bash .workbuddy/skills/scc-lowcost-regress/scripts/regress.sh all` → 2 个 PASS：`./internal/render` 与 `conformance (all extensions)`；0 failing。
+- goldens / fixtures 无变更（该命令的 diff 为空）。
+- ⚠️ 第二轮全部改动（代码、schema、spec、模板、两份 `target.yaml`、D-49 与本台账）**未提交**；HEAD 仍是 `28a765b`。提交范围见 §6.5。

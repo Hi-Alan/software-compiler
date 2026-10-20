@@ -344,10 +344,23 @@ func TestRenderFrontendCarriesNoCelPreconditionContent(t *testing.T) {
 	}
 }
 
+// predicateVocabularyTarget loads the shipped vue target, whose action block
+// declares the full predicate vocabulary. The compiler owns the operator set;
+// the spellings under test are the target's.
+func predicateVocabularyTarget(t *testing.T) *Target {
+	t.Helper()
+	tg, err := LoadTarget(filepath.Join(repoTemplatesRoot(t), "vue"))
+	if err != nil {
+		t.Fatalf("load templates/vue: %v", err)
+	}
+	return tg
+}
+
 // The predicate operator closed set: every operator compiles to its own
 // expression, and one outside the set fails the render instead of compiling
 // to a guard that admits everything.
 func TestFrontPreconditionsCoverTheOperatorClosedSet(t *testing.T) {
+	tg := predicateVocabularyTarget(t)
 	ops := []struct {
 		op     string
 		values []string
@@ -365,9 +378,9 @@ func TestFrontPreconditionsCoverTheOperatorClosedSet(t *testing.T) {
 	}
 	seen := map[string]string{}
 	for _, tc := range ops {
-		got, err := frontDisabledExpr("Quote", FrontActionView{Name: "submit",
+		got, err := frontDisabledExpr(tg, "Quote", FrontActionView{Name: "submit",
 			Preconditions: []FrontPrecondition{{Field: "state", Op: tc.op, Values: tc.values}}},
-			func(field string) string { return "form." + field })
+			"form")
 		if err != nil {
 			t.Fatalf("op %s must compile: %v", tc.op, err)
 		}
@@ -388,6 +401,7 @@ func TestFrontPreconditionsCoverTheOperatorClosedSet(t *testing.T) {
 // value, and a non-numeric bound all fail the render: each one's alternative
 // is a guard that decides wrongly for every row.
 func TestFrontPreconditionsRejectUncompilablePredicates(t *testing.T) {
+	tg := predicateVocabularyTarget(t)
 	cases := []struct {
 		name string
 		pre  FrontPrecondition
@@ -399,9 +413,9 @@ func TestFrontPreconditionsRejectUncompilablePredicates(t *testing.T) {
 		{"empty one_of", FrontPrecondition{Field: "state", Op: "one_of"}, "one_of precondition with no values"},
 	}
 	for _, tc := range cases {
-		_, err := frontDisabledExpr("Quote", FrontActionView{Name: "submit",
+		_, err := frontDisabledExpr(tg, "Quote", FrontActionView{Name: "submit",
 			Preconditions: []FrontPrecondition{tc.pre}},
-			func(field string) string { return "form." + field })
+			"form")
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want it to mention %q", tc.name, err, tc.want)
 		}
@@ -960,6 +974,34 @@ func TestRenderFrontendRowCommandSendsTheRowAsAOneElementSelection(t *testing.T)
 	} {
 		if !strings.Contains(list, want) {
 			t.Errorf("list page missing %q\n--- page ---\n%s", want, list)
+		}
+	}
+}
+
+// The row entry's payload carries facts, not spellings: the selection
+// binding is the row's id and a body binding is the declared field, each
+// under its declared param. Spelling them into JavaScript is the target
+// template's job.
+func TestRowPayloadCarriesRowFactsNotExpressions(t *testing.T) {
+	a := wire.ActionShape{
+		Entity: actionFrontEntity, Name: "archive", Kind: "command",
+		Method: "POST", Path: "/quotes/commands/archive",
+		Bindings: []capir.ActionBindingCap{
+			{Param: "rows", From: "selection"},
+			{Param: "quote", From: "body", Field: "quote_number"},
+		},
+	}
+	got := rowPayload(a)
+	want := []FrontPayloadEntry{
+		{Key: "rows", Selection: true},
+		{Key: "quote", Field: "quote_number"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("rowPayload returned %d entries, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d = %+v, want %+v", i, got[i], want[i])
 		}
 	}
 }

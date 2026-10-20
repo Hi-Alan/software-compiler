@@ -1100,10 +1100,10 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 	ctx.RowOps = ctx.RowUpdate || ctx.RowDelete
 	// The row entries' precondition half: a crud verb the contract gates
 	// disables its link for the rows the predicate rejects.
-	if ctx.RowUpdateDisabled, err = frontKindDisabled(p.Entity, shapes, "update"); err != nil {
+	if ctx.RowUpdateDisabled, err = frontKindDisabled(r.Target, p.Entity, shapes, "update", "row"); err != nil {
 		return nil, err
 	}
-	if ctx.RowDeleteDisabled, err = frontKindDisabled(p.Entity, shapes, "delete"); err != nil {
+	if ctx.RowDeleteDisabled, err = frontKindDisabled(r.Target, p.Entity, shapes, "delete", "row"); err != nil {
 		return nil, err
 	}
 	// The create entry has no record in scope either — the button opens an
@@ -1560,7 +1560,7 @@ func buildFormPageContext(r *Renderer, p *tir.Page, fields map[string]*tir.Field
 			// preconditions read off the form's record: the same predicate
 			// the server's preconditions ring enforces as a 422. The client
 			// narrows — the server still decides.
-			disabled, err := frontDisabledExpr(p.Entity, a, func(field string) string { return "form." + field })
+			disabled, err := frontDisabledExpr(r.Target, p.Entity, a, "form")
 			if err != nil {
 				return nil, err
 			}
