@@ -292,11 +292,18 @@ owner 人审裁决：「可以删除自由 DSL expression，**改用 CEL 表达�
 
 ## 9. 裁决六：诊断码——PRES-PROJ-005 与其余码
 
-### 9.1 PRES-PROJ-005 按预留语义使用
+### 9.1 PRES-PROJ-005 / 006 按预留语义使用（码位保持 Reserved）
 
-**决定：`PRES-PROJ-005` 维持预留语义并在本能力落地时转 active**：PS/DP 视图（stat-bar、breakdown-table 等）引用了 reporting Pattern 中**不存在**的 metric 名 → error、阻断投影、提示到 reporting Pattern 声明该 metric。
+**决定：`PRES-PROJ-005` 与 `PRES-PROJ-006` 的码位维持 `StatusReserved`。** 两者的**目标语义**不变：
 
-依据链：`reporting.yaml:54/169/240` 与 `docs/RFC-0XXX §4.2`（163–175 行）预留 → ADR-0001 §11 D-code-1 确认占用、DP 计划 D2 的 warning 用途改道 `PRES-PROJ-007`（已登记，`internal/diagnostic/codes.go:163-172`）→ 本文确认消费场景。`PRES-PROJ-006`（trend/time-series 进视图）同批转 active，同为 reporting 路由诊断。阶段 B 落地时同步码表状态，不改号。
+- `PRES-PROJ-005`：PS/DP 视图（stat-bar、breakdown-table 等）引用了 reporting Pattern 中**不存在**的 metric 名 → error、阻断投影、提示到 reporting Pattern 声明该 metric；
+- `PRES-PROJ-006`：trend / time-series metric 进视图 → error，同为 reporting 路由诊断。
+
+**归属：上述检查的实现、以及码位由 reserved 转 active，均归阶段 B。** 本 RFC 只固定号位与目标语义；阶段 B 落地前码表保持 reserved、全仓无 raiser。因此本节是「应当如此」的规范陈述，不是「编译器已经如此」的事实陈述——不得把 §9.1 读成「本能力落地后 005/006 已转 active」。
+
+依据链：`reporting.yaml:54/169/240` 与 `docs/RFC-0XXX §4.2`（163–175 行）预留 → ADR-0001 §11 D-code-1 确认占用、DP 计划 D2 的 warning 用途改道 `PRES-PROJ-007`（已登记，`internal/diagnostic/codes.go:163-172`）→ 本文确认消费场景。阶段 B 落地时同步码表状态（reserved → active）并补 raiser，不改号。
+
+> **勘误（2026-10-19，STALE-RPT-2）**：旧稿写「维持预留语义并在本能力落地时转 active」，在 accepted RFC 中会被读成「落地即已 active」的事实承诺。现按 normative 真值改写为「保留 Reserved + 目标语义 + 实现与转 active 归阶段 B」。见 [`reports/cap-audit-impl-13-closeout.md`](../planning/integrate-sc-mini/reports/cap-audit-impl-13-closeout.md)。
 
 ### 9.2 其余码：全部按 S2a 映射表
 
@@ -358,7 +365,7 @@ PAT-RPT 族在 `internal/diagnostic/codes.go:104-109` 已登记 001/002/003/WARN
 | 3 | dimensions | via ≤4 仅 many-to-one（S6c 引用）；bucket 闭集 5 值；删 data_type | 保留 data_type（第二事实源）；collection 方向 via |
 | 4 | breakdowns | `{name,label,metric,group_by}` 仅同宿主引用；仅闭集维度补零；守恒/口径/偏移恒等式为 T2 场景 | 全部补零 / 全部不补 |
 | 5 | expression 删除迁移 | 8 处占用点实测列出（7 改 1 删，样例零处）；**owner 修订（2026-10-05）：删 DSL 照旧，出口改用 CEL（§8.1），CEL→SQL pending 归 S7a，pending 期声明即显式报错** | 兼容层；大写 SQL DSL 形态 |
-| 6 | 诊断码 | PRES-PROJ-005/006 按预留语义转 active；其余按映射表 | 另选编号、改作 warning |
+| 6 | 诊断码 | PRES-PROJ-005/006 保持 Reserved（号位与目标语义固定，实现与转 active 归阶段 B）；其余按映射表 | 另选编号、改作 warning |
 | 7 | 与 DP 关系 | 聚合字段授权裁剪报诊断归 L1；filters/sort_fields/max_page_size 归 L3（与 metric.filter 严格区分）；stats/breakdown 路由归 L4 补全 StatsShape | 检查放 L4；metric.filter 并入 L3；模板自拼路由 |
 | 8 | 命名空间 | 确认 MET-*→PAT-RPT-* 唯一映射；两处改判（MET-001..007、MET-017/018）+ 新号 018/019/020..026/027，落地时同步映射表 | 另建编号体系 |
 

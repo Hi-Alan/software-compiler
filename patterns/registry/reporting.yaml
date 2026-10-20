@@ -504,4 +504,4 @@ cross_references:
     - name: field-security
       note: "Reporting must NOT grant visibility; only readable_by controls what is visible. L1 pruning of a consumed field aborts the metric (PAT-RPT-028)."
     - name: data-projection
-      note: "v2 pipeline: reporting capabilities flow through CapIR → projection DeriveV2 → lowering → wire (StatsShape cells). PRES-PROJ-005 semantics unchanged for undeclared metrics."
+      note: "v2 pipeline: reporting capabilities flow through CapIR → projection DeriveV2 → lowering → wire (StatsShape cells). PRES-PROJ-005/006 are Reserved code slots (no raiser in the compiler yet): the target semantics — a view referencing an undeclared metric is an error that blocks projection — is fixed in RFC-0018 §9.1; implementation and activation are pending stage B."

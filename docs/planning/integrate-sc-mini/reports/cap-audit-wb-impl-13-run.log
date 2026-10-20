@@ -1,0 +1,19 @@
+impl-13（STALE-RPT-2）收口完成，全部为文本改动。
+
+**改动**
+
+| 文件 | 改动 |
+|---|---|
+| `docs/rfcs/RFC-0018-reporting-metrics-breakdown.md` §9.1 | 标题改为「按预留语义使用（码位保持 Reserved）」；005/006 **保留 Reserved**，**目标语义不变**（视图引用未声明 metric → error、阻断投影），**实现与转 active 归阶段 B**；补 2026-10-19 勘误注记 |
+| 同上 §13 第 6 行 | 与 §9.1 同口径，删除「按预留语义转 active」 |
+| `patterns/registry/reporting.yaml:507` | `"PRES-PROJ-005 semantics unchanged…"` → 「Reserved code slots（no raiser yet）；目标语义见 RFC-0018 §9.1；实现 pending stage B」，未扩行为字段 |
+| `spec/09-data-projection.md` | **未改**：§5 `:218` 原文「已被其他语义占用或保留」已一致，closeout 记录「已一致」 |
+| `DECISION-2026-10-19-index-mechanism-gaps.md` §2 | STALE-RPT-2 行下补脚注「RFC 勘误已收口」，指向 closeout |
+| `reports/cap-audit-impl-13-closeout.md` | 新建，含事实基线、逐项交付、选项 A/B 理由、验收 grep |
+
+**验收**
+- `rg 'PRES-PROJ-00[56]' internal cmd` → 仅 `codes.go:430/437/438`（注释 + 两条 `StatusReserved`），无 raise 调用点。
+- `rg '转 ?active' RFC-0018` → 仅否定句、勘误注记、§13「归阶段 B」，无「已转 active」陈述。
+- `go test ./internal/diagnostic` PASS；`./internal/pattern` 因 `proxy.golang.org` 拉 `cel-go`/`yaml.v3` 超时未跑（setup failed，非测试失败，已在报告中注明）。
+
+未注册新码、未改 Go、未 regen golden、未 commit、未动 `.workbuddy/memory/**` 与 `templates/*/target.yaml`。
