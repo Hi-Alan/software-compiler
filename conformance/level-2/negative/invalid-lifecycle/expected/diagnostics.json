@@ -2,6 +2,6 @@
   {
     "code": "PAT-002",
     "severity": "error",
-    "message": "entity Quote: lifecycle requires field, states, initial, and transitions (PAT-002)"
+    "message": "entity Quote: lifecycle requires field, states, initial, and transitions"
   }
 ]
