@@ -222,7 +222,11 @@ func TestLowerReportingErrors(t *testing.T) {
 			change: func(ec *capir.EntityCapabilities) {
 				ec.Reporting.Metrics = append(ec.Reporting.Metrics, capir.MetricCap{Name: "bad", Expression: "amount + 1"})
 			},
-			want: "EXPR-PROJ-001",
+			// The pattern raises EXPR-PROJ-001 for a declared expression
+			// metric; one reaching the lowering means the pipeline skipped
+			// that gate, which is KERN-012's meaning, not a second
+			// EXPR-PROJ-001 site.
+			want: "KERN-012",
 		},
 		{
 			name: "via depth beyond ceiling",

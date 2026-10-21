@@ -1,9 +1,8 @@
 package pattern
 
 import (
-	"fmt"
-
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -37,14 +36,14 @@ func (OwnershipPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 	switch target {
 	case "User", "Group":
 	default:
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: ownership target %q must be \"User\" or \"Group\" (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: ownership target %q must be \"User\" or \"Group\"",
 			ctx.Entity.Name, target)
 	}
 
 	if cfg.Field == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: ownership requires field (PAT-002)", ctx.Entity.Name)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: ownership requires field", ctx.Entity.Name)
 	}
 	found := false
 	for _, field := range ctx.Entity.Fields {
@@ -54,8 +53,8 @@ func (OwnershipPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		}
 	}
 	if !found {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: ownership field %q must have type principal (PAT-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: ownership field %q must have type principal",
 			ctx.Entity.Name, cfg.Field,
 		)
 	}

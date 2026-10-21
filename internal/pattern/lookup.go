@@ -1,9 +1,8 @@
 package pattern
 
 import (
-	"fmt"
-
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // LookupPattern declares the host entity as a maintainable catalog of reference
@@ -41,35 +40,35 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 		displayField = resolveLookupDisplayField(ctx.Entity.Fields)
 	}
 	if displayField == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup requires a resolvable display_field (set params.display_field or add a name/title/label field) (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lookup requires a resolvable display_field (set params.display_field or add a name/title/label field)",
 			ctx.Entity.Name)
 	}
 	if !hasHostField(ctx.Entity.Fields, displayField) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup display_field %q does not exist (PAT-002)", ctx.Entity.Name, displayField)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lookup display_field %q does not exist", ctx.Entity.Name, displayField)
 	}
 
 	// Custom-named sentinel/sort fields must exist on the host.
 	if _, ok := params["sentinel_field"]; ok && !hasHostField(ctx.Entity.Fields, sentinelField) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup sentinel_field %q does not exist (PAT-002)", ctx.Entity.Name, sentinelField)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lookup sentinel_field %q does not exist", ctx.Entity.Name, sentinelField)
 	}
 	if _, ok := params["sort_field"]; ok && !hasHostField(ctx.Entity.Fields, sortField) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup sort_field %q does not exist (PAT-002)", ctx.Entity.Name, sortField)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lookup sort_field %q does not exist", ctx.Entity.Name, sortField)
 	}
 
 	// on_delete must stay within the lookup legal space.
 	if onDelete != "restrict" && onDelete != "set_null" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup on_delete %q is invalid (allowed: restrict, set_null) (PAT-002)", ctx.Entity.Name, onDelete)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lookup on_delete %q is invalid (allowed: restrict, set_null)", ctx.Entity.Name, onDelete)
 	}
 
 	// code_field validation: if present and non-empty must be an existing host field.
 	if codeField != "" && !hasHostField(ctx.Entity.Fields, codeField) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lookup code_field %q does not exist on the host (KERN-009)", ctx.Entity.Name, codeField)
+		return capir.EntityCapabilities{}, diagnostic.Failf("KERN-009",
+			"entity %s: lookup code_field %q does not exist on the host", ctx.Entity.Name, codeField)
 	}
 
 	// display_i18n validation: when true, display_field MUST be localized_string type.
@@ -81,8 +80,8 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			}
 		}
 		if displayFieldType != "localized_string" && displayFieldType != "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lookup display_i18n=true but display_field %q type is %q, expected localized_string (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: lookup display_i18n=true but display_field %q type is %q, expected localized_string",
 				ctx.Entity.Name, displayField, displayFieldType)
 		}
 	}
@@ -97,8 +96,8 @@ func (LookupPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			}
 		}
 		if !hasDiscriminator {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lookup allow_inactive requires an active/archived discriminator field (e.g. is_active or record_status), found none (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: lookup allow_inactive requires an active/archived discriminator field (e.g. is_active or record_status), found none",
 				ctx.Entity.Name)
 		}
 	}

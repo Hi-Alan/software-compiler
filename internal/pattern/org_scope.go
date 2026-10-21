@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // OrgScopePattern gives the host entity an organization dimension slot and a
@@ -54,8 +55,8 @@ func (p OrgScopePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 		scope = "department_and_below"
 	}
 	if !validScopes[scope] {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"org-scope: scope %q invalid (allowed: self, own_department, department_and_below, specified, all) (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"org-scope: scope %q invalid (allowed: self, own_department, department_and_below, specified, all)",
 			scope)
 	}
 
@@ -65,8 +66,8 @@ func (p OrgScopePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	hasVia := cfg.Via != "" && len(ctx.Params) > 0
 
 	if !hasVia && !hasRoles && !isAllScope {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"org-scope: requires via or roles (PAT-002)")
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"org-scope: requires via or roles")
 	}
 
 	// If via is provided, check it exists as a field on the host
@@ -79,8 +80,8 @@ func (p OrgScopePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 			}
 		}
 		if !hasField {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"org-scope: via %q must be a field on host (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"org-scope: via %q must be a field on host",
 				cfg.Via)
 		}
 	}

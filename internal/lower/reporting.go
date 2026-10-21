@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/tir"
 )
@@ -133,7 +134,7 @@ func reportingWindowBounds(r capir.RangeCap) (from, to tir.Bound, err error) {
 	case "all":
 		return tir.Bound{}, tir.Bound{}, nil
 	default:
-		return tir.Bound{}, tir.Bound{}, fmt.Errorf("period %q is outside the closed set (pipeline inconsistency; the pattern validates it) (KERN-012)", r.Period)
+		return tir.Bound{}, tir.Bound{}, diagnostic.Failf("KERN-012", "period %q is outside the closed set (pipeline inconsistency; the pattern validates it)", r.Period)
 	}
 
 	// The offset shifts the whole window, From and To alike: shifting only
@@ -173,7 +174,7 @@ func (l *lowering) lowerMetric(entity string, m capir.MetricCap, in *capir.Entit
 		// The pattern rejects expression metrics with EXPR-PROJ-001 while
 		// CEL→SQL is pending (S7a); one reaching the lowering is a pipeline
 		// inconsistency, not a declarable state.
-		return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q carries an expression metric; the pattern must have rejected it (EXPR-PROJ-001) (KERN-012)", entity, m.Name)
+		return tir.Metric{}, diagnostic.Failf("KERN-012", "lower: entity %q metric %q carries an expression metric; the pattern must have rejected it", entity, m.Name)
 	}
 	out := tir.Metric{
 		Name: m.Name, Label: m.Label, Agg: m.Agg, Unit: m.Unit,
@@ -181,7 +182,7 @@ func (l *lowering) lowerMetric(entity string, m capir.MetricCap, in *capir.Entit
 	if m.Agg != "count" {
 		f := l.field(in, m.Field)
 		if f == nil {
-			return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, m.Field)
+			return tir.Metric{}, diagnostic.Failf("KERN-012", "lower: entity %q metric %q reads field %q which the input contract does not carry", entity, m.Name, m.Field)
 		}
 		out.Column = columnFor(f)
 	}
@@ -193,7 +194,7 @@ func (l *lowering) lowerMetric(entity string, m capir.MetricCap, in *capir.Entit
 	for i, f := range m.Filter {
 		fl := l.field(in, f.Field)
 		if fl == nil {
-			return tir.Metric{}, fmt.Errorf("lower: entity %q metric %q filter[%d] reads field %q which the input contract does not carry (KERN-012)", entity, m.Name, i, f.Field)
+			return tir.Metric{}, diagnostic.Failf("KERN-012", "lower: entity %q metric %q filter[%d] reads field %q which the input contract does not carry", entity, m.Name, i, f.Field)
 		}
 		out.Filter = append(out.Filter, tir.MetricFilter{
 			Column: columnFor(fl), Type: fl.Type, Op: f.Op,
@@ -214,7 +215,7 @@ func (l *lowering) dateColumn(entity, metric string, in *capir.EntityInput, date
 	}
 	f := l.field(in, dateField)
 	if f == nil {
-		return "", fmt.Errorf("lower: entity %q metric %q anchors on %q which the input contract does not carry (KERN-012)", entity, metric, dateField)
+		return "", diagnostic.Failf("KERN-012", "lower: entity %q metric %q anchors on %q which the input contract does not carry", entity, metric, dateField)
 	}
 	return columnFor(f), nil
 }
@@ -226,11 +227,11 @@ func (l *lowering) dateColumn(entity, metric string, in *capir.EntityInput, date
 func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.EntityInput, b capir.BreakdownCap, table string, metrics map[string]tir.Metric, dimensions map[string]capir.DimensionCap) (tir.Breakdown, error) {
 	metric, ok := metrics[b.Metric]
 	if !ok {
-		return tir.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q references metric %q which the same host's metrics do not declare (KERN-012)", ec.Entity, b.Name, b.Metric)
+		return tir.Breakdown{}, diagnostic.Failf("KERN-012", "lower: entity %q breakdown %q references metric %q which the same host's metrics do not declare", ec.Entity, b.Name, b.Metric)
 	}
 	d, ok := dimensions[b.GroupBy]
 	if !ok {
-		return tir.Breakdown{}, fmt.Errorf("lower: entity %q breakdown %q groups by %q which the same host's dimensions do not declare (KERN-012)", ec.Entity, b.Name, b.GroupBy)
+		return tir.Breakdown{}, diagnostic.Failf("KERN-012", "lower: entity %q breakdown %q groups by %q which the same host's dimensions do not declare", ec.Entity, b.Name, b.GroupBy)
 	}
 	out := tir.Breakdown{
 		Name: b.Name, Label: b.Label,
@@ -247,7 +248,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 	case d.Bucket != "":
 		f := l.field(in, d.Field)
 		if f == nil {
-			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q buckets %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
+			return tir.Breakdown{}, diagnostic.Failf("KERN-012", "lower: entity %q dimension %q buckets %q which the input contract does not carry", ec.Entity, d.Name, d.Field)
 		}
 		out.GroupColumn = columnFor(f)
 		out.GroupType = f.Type
@@ -256,7 +257,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 	default:
 		f := l.field(in, d.Field)
 		if f == nil {
-			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, d.Field)
+			return tir.Breakdown{}, diagnostic.Failf("KERN-012", "lower: entity %q dimension %q groups %q which the input contract does not carry", ec.Entity, d.Name, d.Field)
 		}
 		out.GroupColumn = columnFor(f)
 		out.GroupType = f.Type
@@ -266,7 +267,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 		case "enum":
 			out.Keys = append([]string(nil), f.Values...)
 		default:
-			return tir.Breakdown{}, fmt.Errorf("lower: entity %q dimension %q groups a %s field; only enum and boolean are groupable without via or bucket (KERN-012)", ec.Entity, d.Name, f.Type)
+			return tir.Breakdown{}, diagnostic.Failf("KERN-012", "lower: entity %q dimension %q groups a %s field; only enum and boolean are groupable without via or bucket", ec.Entity, d.Name, f.Type)
 		}
 	}
 	return out, nil
@@ -282,7 +283,7 @@ func (l *lowering) lowerBreakdown(ec *capir.EntityCapabilities, in *capir.Entity
 func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityInput, d capir.DimensionCap, table string, out *tir.Breakdown) error {
 	hops := strings.Split(d.Via, ".")
 	if len(hops) > maxViaDepth {
-		return fmt.Errorf("lower: entity %q dimension %q via chain has %d hops; the ceiling is %d (PAT-RPT-002)", ec.Entity, d.Name, len(hops), maxViaDepth)
+		return diagnostic.Failf("PAT-RPT-002", "lower: entity %q dimension %q via chain has %d hops; the ceiling is %d", ec.Entity, d.Name, len(hops), maxViaDepth)
 	}
 	curEntity := ec.Entity
 	curEntityInput := in
@@ -291,7 +292,7 @@ func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityI
 	for i, hop := range hops {
 		f := l.field(curEntityInput, hop)
 		if f == nil || f.Reference == nil {
-			return fmt.Errorf("lower: entity %q dimension %q via hop %d (%q) does not resolve to a reference field on %q (PAT-RPT-002)", ec.Entity, d.Name, i+1, hop, curEntity)
+			return diagnostic.Failf("PAT-RPT-002", "lower: entity %q dimension %q via hop %d (%q) does not resolve to a reference field on %q", ec.Entity, d.Name, i+1, hop, curEntity)
 		}
 		alias := naming.ToSnake(hop)
 		for used[alias] {
@@ -308,12 +309,12 @@ func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityI
 		curEntity = target
 		curEntityInput = l.byName[target]
 		if curEntityInput == nil {
-			return fmt.Errorf("lower: entity %q dimension %q via hop %d targets %q which the input contract does not carry (KERN-012)", ec.Entity, d.Name, i+1, target)
+			return diagnostic.Failf("KERN-012", "lower: entity %q dimension %q via hop %d targets %q which the input contract does not carry", ec.Entity, d.Name, i+1, target)
 		}
 	}
 	g := l.field(curEntityInput, d.Field)
 	if g == nil {
-		return fmt.Errorf("lower: entity %q dimension %q groups %q which the via target %q does not declare (PAT-RPT-002)", ec.Entity, d.Name, d.Field, curEntity)
+		return diagnostic.Failf("PAT-RPT-002", "lower: entity %q dimension %q groups %q which the via target %q does not declare", ec.Entity, d.Name, d.Field, curEntity)
 	}
 	out.GroupColumn = parentRef + "." + columnFor(g)
 	out.GroupType = g.Type
@@ -325,7 +326,7 @@ func (l *lowering) lowerViaChain(ec *capir.EntityCapabilities, in *capir.EntityI
 	case "reference":
 		out.RuntimeSet = true
 	default:
-		return fmt.Errorf("lower: entity %q dimension %q lands on a %s field via %q; a via chain may only land on an enum, boolean, or reference field (PAT-RPT-002)", ec.Entity, d.Name, g.Type, d.Via)
+		return diagnostic.Failf("PAT-RPT-002", "lower: entity %q dimension %q lands on a %s field via %q; a via chain may only land on an enum, boolean, or reference field", ec.Entity, d.Name, g.Type, d.Via)
 	}
 	return nil
 }

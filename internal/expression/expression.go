@@ -84,11 +84,10 @@ func Check(source string, fields map[string]Type, want Type) error {
 		// Classify on cel-go's own wording, but do not ship it: see
 		// describeCompileIssue.
 		raw := issues.Errors()[0].Message
-		code := "EXPR-TYPE-001"
 		if strings.Contains(raw, "undeclared reference") {
-			code = "EXPR-REF-001"
+			return &Error{Code: "EXPR-REF-001", Message: describeCompileIssue(raw)}
 		}
-		return &Error{Code: code, Message: describeCompileIssue(raw)}
+		return &Error{Code: "EXPR-TYPE-001", Message: describeCompileIssue(raw)}
 	}
 	if err := checkPortableProjection(ast); err != nil {
 		return err

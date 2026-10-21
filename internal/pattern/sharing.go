@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // SharingPattern grants record-level flat exception access via a share table.
@@ -33,15 +34,15 @@ func (SharingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error
 	// PAT-002: predicate is the core grant expression — must be non-empty.
 	predicate := cfg.Predicate
 	if strings.TrimSpace(predicate) == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: sharing requires non-empty predicate (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: sharing requires non-empty predicate",
 			ctx.Entity.Name)
 	}
 
 	// PAT-003: via entity name must be non-empty.
 	if strings.TrimSpace(cfg.Via) == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: sharing requires via (share entity name) (PAT-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: sharing requires via (share entity name)",
 			ctx.Entity.Name)
 	}
 

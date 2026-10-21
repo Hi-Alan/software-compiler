@@ -1,10 +1,10 @@
 package pattern
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // AssignmentPattern declares work assignment slots on the host entity.
@@ -47,26 +47,26 @@ func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 
 	// PAT-002: mode must be non-empty and valid enum.
 	if strings.TrimSpace(string(cfg.Mode)) == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: assignment requires non-empty mode (PAT-002)", e)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: assignment requires non-empty mode", e)
 	}
 	validModes := map[assignMode]bool{ReassignOwnerMode: true, AssigneeFieldMode: true}
 	if !validModes[cfg.Mode] {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: assignment mode %q not in [reassign_owner, assignee_field] (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: assignment mode %q not in [reassign_owner, assignee_field]",
 			e, cfg.Mode)
 	}
 
 	// PAT-002: field must be non-empty.
 	if strings.TrimSpace(cfg.Field) == "" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: assignment requires non-empty field (PAT-002)", e)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: assignment requires non-empty field", e)
 	}
 
 	// PAT-003: field must exist on host entity.
 	if !hasHostField(ctx.Entity.Fields, cfg.Field) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: assignment field %q does not exist on the host (PAT-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: assignment field %q does not exist on the host",
 			e, cfg.Field)
 	}
 
@@ -78,8 +78,8 @@ func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	validActions := map[string]bool{"assign": true, "reassign": true, "claim": true}
 	for _, a := range actions {
 		if !validActions[a] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: assignment action %q not in [assign, reassign, claim] (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: assignment action %q not in [assign, reassign, claim]",
 				e, a)
 		}
 	}
@@ -99,8 +99,8 @@ func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 		}
 		validCOC := map[string]bool{"deny": true, "allow": true, "tenant": true}
 		if !validCOC[coc] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: claim_own_created %q must be [deny, allow, tenant] (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: claim_own_created %q must be [deny, allow, tenant]",
 				e, coc)
 		}
 	}
@@ -108,8 +108,8 @@ func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	// PAT-003: group_field only when allow_group=true, must exist on host.
 	if cfg.AllowGroup && cfg.GroupField != "" {
 		if !hasHostField(ctx.Entity.Fields, cfg.GroupField) {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: assignment group_field %q does not exist on the host (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: assignment group_field %q does not exist on the host",
 				e, cfg.GroupField)
 		}
 	}
@@ -121,8 +121,8 @@ func (AssignmentPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, er
 	}
 	validMultiplicity := map[string]bool{"single": true, "multi": true}
 	if !validMultiplicity[multiplicity] {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: assignment multiplicity %q not in [single, multi] (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: assignment multiplicity %q not in [single, multi]",
 			e, multiplicity)
 	}
 

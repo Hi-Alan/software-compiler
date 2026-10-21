@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -27,8 +28,8 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		return capir.EntityCapabilities{}, err
 	}
 	if cfg.Field == "" || len(cfg.States) == 0 || cfg.Initial == "" || cfg.Transitions == nil {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lifecycle requires field, states, initial, and transitions (PAT-002)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: lifecycle requires field, states, initial, and transitions",
 			ctx.Entity.Name,
 		)
 	}
@@ -40,34 +41,34 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 		}
 	}
 	if stateField == nil || stateField.Type != "enum" {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lifecycle field %q must be an enum (PAT-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: lifecycle field %q must be an enum",
 			ctx.Entity.Name, cfg.Field,
 		)
 	}
 	if len(stateField.Values) != len(cfg.States) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lifecycle states must equal enum values (PAT-003)", ctx.Entity.Name)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: lifecycle states must equal enum values", ctx.Entity.Name)
 	}
 	for i := range stateField.Values {
 		if stateField.Values[i] != cfg.States[i] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lifecycle states must equal enum values in order (PAT-003)", ctx.Entity.Name)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: lifecycle states must equal enum values in order", ctx.Entity.Name)
 		}
 	}
 	states := map[string]bool{}
 	for _, state := range cfg.States {
 		if state == "" || states[state] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lifecycle states must be non-empty and unique (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: lifecycle states must be non-empty and unique",
 				ctx.Entity.Name,
 			)
 		}
 		states[state] = true
 	}
 	if !states[cfg.Initial] {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: lifecycle initial %q is not a state (PAT-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+			"entity %s: lifecycle initial %q is not a state",
 			ctx.Entity.Name, cfg.Initial,
 		)
 	}
@@ -77,8 +78,8 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 	grouped := map[fromActionKey][]int{}
 	for i, tr := range cfg.Transitions {
 		if !states[tr.From] || !states[tr.To] || tr.Action == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: lifecycle transition has an invalid endpoint or action (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: lifecycle transition has an invalid endpoint or action",
 				ctx.Entity.Name,
 			)
 		}
@@ -109,9 +110,9 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 					break
 				}
 			}
-			return capir.EntityCapabilities{}, fmt.Errorf(
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-CONFLICT-001",
 				"entity %s: transition (%s, %s) requires guard for ALL duplicates — "+
-					"omitting guard from index %d creates non-complementary ambiguity (PAT-CONFLICT-001)",
+					"omitting guard from index %d creates non-complementary ambiguity",
 				ctx.Entity.Name, k.from, k.action, idx,
 			)
 		}
@@ -120,9 +121,9 @@ func (LifecyclePattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 			firstGuard := cfg.Transitions[idxs[0]].Guard
 			for j := 1; j < len(idxs); j++ {
 				if cfg.Transitions[idxs[j]].Guard == firstGuard {
-					return capir.EntityCapabilities{}, fmt.Errorf(
+					return capir.EntityCapabilities{}, diagnostic.Failf("PAT-CONFLICT-001",
 						"entity %s: transition (%s, %s) at index %d has identical guard to index %d — "+
-							"guard expressions must differ for complementary routing (PAT-CONFLICT-001)",
+							"guard expressions must differ for complementary routing",
 						ctx.Entity.Name, k.from, k.action, idxs[j], idxs[0],
 					)
 				}

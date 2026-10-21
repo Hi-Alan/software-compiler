@@ -103,7 +103,7 @@ func assertActiveCodesHaveRaisingSite(t *testing.T, active map[string]bool, nami
 	if len(active) == 0 {
 		t.Fatal("no Active codes in set; vacuous pass")
 	}
-	found := scanCodeLiterals(t, repoRoot(t))
+	found := scanRaisingSites(t, repoRoot(t))
 	for code := range active {
 		sites, ok := found[code]
 		if !ok {
@@ -130,7 +130,7 @@ func assertReservedCodesHaveNoRaisingSite(t *testing.T, reserved map[string]bool
 	if len(reserved) == 0 {
 		t.Skip("no Reserved PAT codes; nothing to check")
 	}
-	found := scanCodeLiterals(t, repoRoot(t))
+	found := scanRaisingSites(t, repoRoot(t))
 	for code := range reserved {
 		sites, ok := found[code]
 		if !ok {

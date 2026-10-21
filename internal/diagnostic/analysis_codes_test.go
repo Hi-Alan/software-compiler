@@ -186,7 +186,7 @@ func TestReservedAnalysisCodesHaveNoRaisingSite(t *testing.T) {
 		t.Skip("every analysis code is Active; nothing left to check for Reserved drift")
 	}
 
-	found := scanCodeLiterals(t, repoRoot(t))
+	found := scanRaisingSites(t, repoRoot(t))
 	for code := range reserved {
 		if sites, ok := found[code]; ok {
 			// Three kinds of site are legitimate and must not count as a raiser:
@@ -240,19 +240,15 @@ func TestReservedAnalysisCodesHaveNoRaisingSite(t *testing.T) {
 //     it expects to be Active. Counting that list would make the assertion
 //     self-consistent: the test would prove only that it agrees with itself.
 //
-// It shares scanCodeLiterals with its siblings rather than adding a second
+// It shares scanRaisingSites with its siblings rather than adding a second
 // scanner, so "raiser" means the same thing everywhere in the package.
 //
-// FALSE-NEGATIVE RISK, stated so a green run is not over-read: scanCodeLiterals
-// matches code-shaped tokens inside Go string literals in ANY non-lockstep Go
-// file, including _test.go files in other packages. A code mentioned only in
-// another package's test expectation (for example an expected-code list) would
-// satisfy this assertion without any production call site raising it. So this
-// gate rules out "the number was never wired anywhere", not the stronger "a
-// non-test call site raises it". Closing that gap would require teaching the
-// scanner to distinguish production from test files, which is a change to
-// scanCodeLiterals and out of scope here. The scanner reads only string
-// literals via go/ast, so code names appearing in comments are NOT counted.
+// The scanner counts only production call arguments that are exactly a
+// registered code, and composite-literal Code fields. Message text and test
+// expectations are not counted, so this gate rules out both "the number was
+// never wired anywhere" and "the number only appears in prose". A code stored
+// in a package-level constant and passed by identifier is not counted either;
+// the migration keeps codes as literal arguments so the gate can see them.
 //
 // Kept as its own function, not appended to its sibling, for two reasons. The
 // sibling is left byte-for-byte untouched. And the sibling t.Skip()s when every
@@ -283,7 +279,7 @@ func TestActiveAnalysisCodesHaveARaisingSite(t *testing.T) {
 			"and this test would otherwise pass vacuously")
 	}
 
-	found := scanCodeLiterals(t, repoRoot(t))
+	found := scanRaisingSites(t, repoRoot(t))
 	for code := range active {
 		sites, ok := found[code]
 		if !ok {

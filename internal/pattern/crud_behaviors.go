@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -65,8 +66,8 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 	switch cfg.DeleteSemantics {
 	case "hard_delete", "soft_delete":
 	default:
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: crud-behaviors delete_semantics %q invalid (allowed: hard_delete, soft_delete) (PAT-001)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-001",
+			"entity %s: crud-behaviors delete_semantics %q invalid (allowed: hard_delete, soft_delete)",
 			ctx.Entity.Name, cfg.DeleteSemantics)
 	}
 
@@ -82,8 +83,8 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 	// Optimistic lock requires an existing integer/bigint/varchar version field.
 	if cfg.OptimisticLock {
 		if cfg.OptimisticLockField == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: crud-behaviors optimistic_lock requires optimistic_lock_field (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: crud-behaviors optimistic_lock requires optimistic_lock_field",
 				ctx.Entity.Name)
 		}
 		if cfg.OptimisticLockField == cfg.DeleteSemantics { // no-op tie-break guard
@@ -92,8 +93,8 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 				ctx.Entity.Name)
 		}
 		if !hasHostField(ctx.Entity.Fields, cfg.OptimisticLockField) {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: crud-behaviors optimistic_lock_field %q is not a host field (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: crud-behaviors optimistic_lock_field %q is not a host field",
 				ctx.Entity.Name, cfg.OptimisticLockField)
 		}
 		// NEW: Check version_field type — must be integer|bigint|varchar.
@@ -112,8 +113,8 @@ func (CrudBehaviorsPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 				"int": true, "int64": true, "uint32": true, "unsigned_int_32": true,
 			}
 			if !validVersionTypes[versionType] {
-				return capir.EntityCapabilities{}, fmt.Errorf(
-					"entity %s: crud-behaviors optimistic_lock_field %q type %q is not integer/bigint/varchar (PAT-002)",
+				return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+					"entity %s: crud-behaviors optimistic_lock_field %q type %q is not integer/bigint/varchar",
 					ctx.Entity.Name, cfg.OptimisticLockField, versionType)
 			}
 		}

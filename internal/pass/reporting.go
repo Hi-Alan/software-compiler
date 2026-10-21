@@ -1,10 +1,10 @@
 package pass
 
 import (
-	"fmt"
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // checkReportingRanges is the cross-host same-name range consistency check
@@ -54,8 +54,8 @@ func checkReportingRanges(doc *capir.Document) error {
 			other := hosts[host]
 			if first.Kind != other.Kind || first.Period != other.Period ||
 				first.WindowDays != other.WindowDays || first.Offset != other.Offset {
-				return fmt.Errorf(
-					"range %q is declared on hosts %s and %s with different windows: %s declares {kind: %s, period: %s, window_days: %d, offset: %d} but %s declares {kind: %s, period: %s, window_days: %d, offset: %d}; same-name ranges must be field-identical, or the same card reads different windows on different hosts (PAT-RPT-027)",
+				return diagnostic.Failf("PAT-RPT-027",
+					"range %q is declared on hosts %s and %s with different windows: %s declares {kind: %s, period: %s, window_days: %d, offset: %d} but %s declares {kind: %s, period: %s, window_days: %d, offset: %d}; same-name ranges must be field-identical, or the same card reads different windows on different hosts",
 					name, hostList[0], host,
 					hostList[0], first.Kind, first.Period, first.WindowDays, first.Offset,
 					host, other.Kind, other.Period, other.WindowDays, other.Offset)

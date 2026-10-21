@@ -342,11 +342,11 @@ var (
 func validateRelationFacts(entity string, in *capir.EntityInput) error {
 	for _, r := range in.Relations {
 		if !strengthClosedSet[r.Strength] {
-			return fmt.Errorf("lower: entity %q relation %q declares strength %q outside the closed set (lookup|master_detail) (KERN-008)",
+			return diagnostic.Failf("KERN-008", "lower: entity %q relation %q declares strength %q outside the closed set (lookup|master_detail)",
 				entity, r.Name, r.Strength)
 		}
 		if !onDeleteClosedSet[r.OnDelete] {
-			return fmt.Errorf("lower: entity %q relation %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent) (KERN-008)",
+			return diagnostic.Failf("KERN-008", "lower: entity %q relation %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent)",
 				entity, r.Name, r.OnDelete)
 		}
 	}
@@ -355,11 +355,11 @@ func validateRelationFacts(entity string, in *capir.EntityInput) error {
 			continue
 		}
 		if !strengthClosedSet[f.Reference.Strength] {
-			return fmt.Errorf("lower: entity %q field %q declares strength %q outside the closed set (lookup|master_detail) (KERN-008)",
+			return diagnostic.Failf("KERN-008", "lower: entity %q field %q declares strength %q outside the closed set (lookup|master_detail)",
 				entity, f.Name, f.Reference.Strength)
 		}
 		if !onDeleteClosedSet[f.Reference.OnDelete] {
-			return fmt.Errorf("lower: entity %q field %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent) (KERN-008)",
+			return diagnostic.Failf("KERN-008", "lower: entity %q field %q declares on_delete %q outside the closed set (restrict|set_null|cascade|reparent)",
 				entity, f.Name, f.Reference.OnDelete)
 		}
 	}

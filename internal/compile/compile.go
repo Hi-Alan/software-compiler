@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/bir"
@@ -577,16 +576,9 @@ func Check(inputDir string) (*CheckResult, error) {
 	return result, nil
 }
 
-var passDiagnosticCode = regexp.MustCompile(`\(([A-Z][A-Z0-9-]+)\)`)
-
 func passDiagnostic(err error) diagnostic.Diagnostic {
-	code := "PROC-002"
-	matches := passDiagnosticCode.FindAllStringSubmatch(err.Error(), -1)
-	if len(matches) != 0 {
-		code = matches[len(matches)-1][1]
-	}
 	return diagnostic.Diagnostic{
-		Code: code, Severity: diagnostic.SeverityError,
+		Code: "PROC-002", Severity: diagnostic.SeverityError,
 		Message: err.Error(), Location: "$", Source: trace.DocumentElement("business.ir.yaml"),
 	}
 }

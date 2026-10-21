@@ -404,17 +404,24 @@ func includeProjections(
 		targetEntity := resolveRelationTarget(view.Entity, ie.Relation, relations)
 		if err := d.check(ie); err != nil {
 			msg := fmt.Sprintf("include %q on view %q: %s", ie.Relation, view.ID, err.Error())
-			code := "PRES-PROJ-004"
 			if d.isSet && d.depth > 5 {
-				code = "PRES-PROJ-003" // cycle at excessive depth — treat as structural breach
+				// cycle at excessive depth — treat as structural breach
+				*diags = append(*diags, diagnostic.Diagnostic{
+					Code:     "PRES-PROJ-003",
+					Severity: diagnostic.SeverityError,
+					Message:  msg,
+					Location: view.ID,
+					Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID},
+				})
+			} else {
+				*diags = append(*diags, diagnostic.Diagnostic{
+					Code:     "PRES-PROJ-004",
+					Severity: diagnostic.SeverityError,
+					Message:  msg,
+					Location: view.ID,
+					Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID},
+				})
 			}
-			*diags = append(*diags, diagnostic.Diagnostic{
-				Code:     code,
-				Severity: diagnostic.SeverityError,
-				Message:  msg,
-				Location: view.ID,
-				Source:   &trace.SourceRef{Document: "presentation.yaml", Element: "Presentation." + view.ID},
-			})
 			result = append(result, entry)
 			continue
 		}

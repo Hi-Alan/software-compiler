@@ -173,6 +173,141 @@ func scanCodeLiterals(t *testing.T, root string) map[string][]string {
 	return found
 }
 
+// scanRaisingSites returns the registered codes raised by production source
+// files through a structured carrier. It counts exactly two shapes:
+//
+//   - an argument that IS a registered code ("PAT-002"), as in
+//     diagnostic.Failf("PAT-002", ...) or add("PRES-001", ...);
+//   - a composite-literal field Code: "<registered code>".
+//
+// Message text is never counted. A code embedded in prose, as in
+// fmt.Errorf("... (PAT-002)"), is precisely the vacuous case this gate exists
+// to reject. Test files are excluded (they name codes in expectations) and so
+// is the registry itself (internal/diagnostic/codes.go).
+func scanRaisingSites(t *testing.T, root string) map[string][]string {
+	t.Helper()
+	found := map[string][]string{}
+
+	record := func(code, rel string, line int) {
+		found[code] = append(found[code], fmt.Sprintf("%s:%d", rel, line))
+	}
+	exactCode := func(expr ast.Expr) (string, bool) {
+		lit, ok := expr.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return "", false
+		}
+		value, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return "", false
+		}
+		if _, ok := diagnostic.Lookup(value); !ok {
+			return "", false
+		}
+		return value, true
+	}
+	isMessageConstructor := func(call *ast.CallExpr) bool {
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return false
+		}
+		pkg, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return false
+		}
+		return (pkg.Name == "fmt" || pkg.Name == "errors") &&
+			(sel.Sel.Name == "Errorf" || sel.Sel.Name == "Sprintf" || sel.Sel.Name == "New")
+	}
+
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			switch filepath.Base(path) {
+			case ".git", "node_modules", "vendor":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, path)
+		rel = filepath.ToSlash(rel)
+		if rel == "internal/diagnostic/codes.go" {
+			return nil
+		}
+		fset := token.NewFileSet()
+		f, perr := parser.ParseFile(fset, path, nil, 0)
+		if perr != nil {
+			t.Errorf("parse %s: %v", path, perr)
+			return nil
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch node := n.(type) {
+			case *ast.CallExpr:
+				if isMessageConstructor(node) {
+					return true
+				}
+				for _, arg := range node.Args {
+					if code, ok := exactCode(arg); ok {
+						record(code, rel, fset.Position(arg.Pos()).Line)
+					}
+				}
+			case *ast.KeyValueExpr:
+				key, ok := node.Key.(*ast.Ident)
+				if !ok || key.Name != "Code" {
+					return true
+				}
+				if code, ok := exactCode(node.Value); ok {
+					record(code, rel, fset.Position(node.Value.Pos()).Line)
+				}
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk repository: %v", err)
+	}
+	return found
+}
+
+// TestRaisingSitesIgnoreMessageText pins the gate's non-vacuity: a code that
+// appears only inside an error message must not count, while a structured
+// argument in the same file must.
+func TestRaisingSitesIgnoreMessageText(t *testing.T) {
+	dir := t.TempDir()
+	src := `package fixture
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
+)
+
+func messageOnly() error {
+	return fmt.Errorf("entity x: broken (PAT-002)")
+}
+
+func structured() error {
+	_ = errors.New("PAT-002")
+	return diagnostic.Failf("PAT-003", "entity x: broken")
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "fixture.go"), []byte(src), 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	sites := scanRaisingSites(t, dir)
+	if got := sites["PAT-002"]; len(got) != 0 {
+		t.Fatalf("message text and errors.New argument counted as raising sites: %v", got)
+	}
+	if got := sites["PAT-003"]; len(got) != 1 {
+		t.Fatalf("structured Failf argument not counted: got %v", got)
+	}
+}
+
 func hasNamespace(code string) bool {
 	for _, ns := range namespaces {
 		if code == ns || strings.HasPrefix(code, ns+"-") {

@@ -1,11 +1,11 @@
 package pattern
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/trace"
 )
 
@@ -29,8 +29,8 @@ func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	for key := range ctx.Params {
 		lower := strings.ToLower(key)
 		if strings.Contains(lower, "deny") || strings.Contains(lower, "revoke") || strings.Contains(lower, "except") {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: rbac cannot contain deny, revoke, or except (PAT-PERM-001)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-PERM-001",
+				"entity %s: rbac cannot contain deny, revoke, or except",
 				ctx.Entity.Name,
 			)
 		}
@@ -40,15 +40,15 @@ func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		return capir.EntityCapabilities{}, err
 	}
 	if len(cfg.Roles) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: rbac requires non-empty roles (PAT-002)", ctx.Entity.Name)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: rbac requires non-empty roles", ctx.Entity.Name)
 	}
 	policy := &capir.PermissionPolicy{Source: trace.EntityElement(ctx.Entity.Name)}
 	seenRoles := map[string]bool{}
 	for _, role := range cfg.Roles {
 		if role.Role == "" || len(role.Actions) == 0 || seenRoles[role.Role] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: rbac roles and actions must be non-empty and unique (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: rbac roles and actions must be non-empty and unique",
 				ctx.Entity.Name,
 			)
 		}
@@ -62,8 +62,8 @@ func (RBACPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 		for _, action := range names {
 			scope := role.Actions[action]
 			if scope != "standard" && scope != "all_within_tenant" {
-				return capir.EntityCapabilities{}, fmt.Errorf(
-					"entity %s: rbac action %q has invalid scope %q (PAT-003)",
+				return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+					"entity %s: rbac action %q has invalid scope %q",
 					ctx.Entity.Name, action, scope,
 				)
 			}

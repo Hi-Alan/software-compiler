@@ -107,9 +107,9 @@ ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工�
 
 | 前缀 | 子段词表 | 语义归属 | active | reserved |
 |------|----------|----------|--------|----------|
-| `KERN` | `REL` | [02-kernel.md](02-kernel.md) | 16 | — |
+| `KERN` | `REL` | [02-kernel.md](02-kernel.md) | 20 | 4 |
 | `EXPR` | `TYPE`、`REF`、`PROJ` | [04-expressions.md](04-expressions.md) | 4 | — |
-| `PAT` | `CRUD`、`ATT`、`ATTC`、`CONFLICT`、`DEPTH`、`DG`、`INV`、`PERM`、`RPT`、`SRCH`、`VAL`、`WB` | [03-patterns.md](03-patterns.md) | 53 | 20 |
+| `PAT` | `CRUD`、`ATT`、`ATTC`、`CONFLICT`、`DEPTH`、`DG`、`INV`、`PERM`、`RPT`、`SRCH`、`VAL`、`WB` | [03-patterns.md](03-patterns.md) | 61 | 12 |
 | `CAP` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 21 | 3 |
 | `ACT` | — | [05-actions-and-capabilities.md](05-actions-and-capabilities.md) | 2 | — |
 | `PROC` | — | 本章 §5.3.5 | 4 | 1 |
@@ -125,7 +125,8 @@ ADR-0001 §15.1，`I18N` 另见 RFC-0007 §11.9）。`CAP` 与 `ACT` 的分工�
 
 | 前缀 | 码位 |
 |------|------|
-| `PAT` | `PAT-020`、`PAT-ATTC-001`…`004`、`PAT-ATTC-WARN-001`、`PAT-DEPTH-001`、`PAT-RPT-006`、`PAT-RPT-016`、`PAT-RPT-WARN-001`、`PAT-SRCH-002`、`PAT-SRCH-WARN-001/002`、`PAT-VAL-002`…`004`、`PAT-VAL-WARN-001/002`、`PAT-WB-004/005` |
+| `KERN` | `KERN-REL-003/004/007/008` |
+| `PAT` | `PAT-ATTC-001`…`004`、`PAT-DEPTH-001`、`PAT-RPT-006`、`PAT-RPT-016`、`PAT-SRCH-002`、`PAT-VAL-002`…`004`、`PAT-WB-005` |
 | `PRES` | `PRES-040` |
 | `PRES-PROJ` | `PRES-PROJ-005/006/007` |
 | `CAP` | `CAP-008/009/010` |

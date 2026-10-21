@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // NotificationPattern declares subscription slots and event-notification rules on the host entity.
@@ -54,8 +55,8 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 	hasStateChange := false
 	for _, e := range cfg.Events {
 		if !validEvents[e] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: event %q not in closed vocabulary %v (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"notification: event %q not in closed vocabulary %v",
 				e, []string{"create", "update", "delete", "state_change"})
 		}
 		if e == "state_change" {
@@ -72,8 +73,8 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 			}
 		}
 		if !hasLifecycle {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: state_change event requires lifecycle pattern on host (PAT-003)")
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"notification: state_change event requires lifecycle pattern on host")
 		}
 	}
 
@@ -83,8 +84,8 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 		case "creator", "owner", "assignee":
 			// valid
 		default:
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: auto_subscribe source %q invalid (allowed: creator, owner, assignee) (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"notification: auto_subscribe source %q invalid (allowed: creator, owner, assignee)",
 				src)
 		}
 	}
@@ -92,32 +93,32 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 	// If owner in auto_subscribe, require ownership pattern
 	if hasSource(cfg.AutoSubscribe, "owner") {
 		if !hasPattern(ctx, "ownership") {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: auto_subscribe owner requires ownership on host (PAT-003)")
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"notification: auto_subscribe owner requires ownership on host")
 		}
 	}
 
 	// If assignee in auto_subscribe, require assignment pattern
 	if hasSource(cfg.AutoSubscribe, "assignee") {
 		if !hasPattern(ctx, "assignment") {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: auto_subscribe assignee requires assignment on host (PAT-003)")
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"notification: auto_subscribe assignee requires assignment on host")
 		}
 	}
 
 	// Validate rules
 	for i, rule := range cfg.Rules {
 		if rule.Event == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: rules[%d] requires event (PAT-002)", i)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"notification: rules[%d] requires event", i)
 		}
 		if len(rule.Recipients) == 0 {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: rules[%d] requires non-empty recipients (PAT-002)", i)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"notification: rules[%d] requires non-empty recipients", i)
 		}
 		if !validEvents[rule.Event] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"notification: rules[%d] event %q not in events list (PAT-003)", i, rule.Event)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"notification: rules[%d] event %q not in events list", i, rule.Event)
 		}
 
 		for _, recipient := range rule.Recipients {
@@ -129,8 +130,8 @@ func (p NotificationPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities
 				recipient != "creator" &&
 				recipient != "owner" &&
 				recipient != "assignee" {
-				return capir.EntityCapabilities{}, fmt.Errorf(
-					"notification: rules[%d] recipients source %q not recognized (PAT-002)", i, recipient)
+				return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+					"notification: rules[%d] recipients source %q not recognized", i, recipient)
 			}
 		}
 	}

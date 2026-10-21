@@ -1,11 +1,11 @@
 package pattern
 
 import (
-	"fmt"
 	"regexp"
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // FieldSecurityPattern declares field-level read visibility on the host entity
@@ -47,20 +47,20 @@ func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 		return capir.EntityCapabilities{}, err
 	}
 	if len(cfg.Fields) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: field-security requires a non-empty fields list (PAT-002)", ctx.Entity.Name)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+			"entity %s: field-security requires a non-empty fields list", ctx.Entity.Name)
 	}
 
 	grants := make([]capir.FieldGrant, 0, len(cfg.Fields))
 	seen := map[string]bool{}
 	for _, item := range cfg.Fields {
 		if item.Field == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: field-security field name must not be empty (PAT-002)", ctx.Entity.Name)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: field-security field name must not be empty", ctx.Entity.Name)
 		}
 		if seen[item.Field] {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: field-security field %q is duplicated (PAT-002)", ctx.Entity.Name, item.Field)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: field-security field %q is duplicated", ctx.Entity.Name, item.Field)
 		}
 
 		// If profile is specified, resolve it later (near-wins override).
@@ -72,8 +72,8 @@ func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 			item.Storage != nil || len(item.When) > 0
 
 		if !hasDimension && profileName == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: field-security field %q requires at least one dimension or a profile (PAT-002)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-002",
+				"entity %s: field-security field %q requires at least one dimension or a profile",
 				ctx.Entity.Name, item.Field)
 		}
 
@@ -108,8 +108,8 @@ func (FieldSecurityPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities,
 		}
 
 		if !hasHostField(ctx.Entity.Fields, item.Field) {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: field-security field %q does not exist on the host (PAT-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003",
+				"entity %s: field-security field %q does not exist on the host",
 				ctx.Entity.Name, item.Field)
 		}
 		seen[item.Field] = true
@@ -200,8 +200,8 @@ func validateFieldSecurityComputedBan(ctx ExpandContext, grants []capir.FieldGra
 			}
 		}
 		if violated {
-			return fmt.Errorf(
-				"entity %s: field-security computed field %q references constrained field(s) %v without inheriting their constraints (PAT-003)",
+			return diagnostic.Failf("PAT-003",
+				"entity %s: field-security computed field %q references constrained field(s) %v without inheriting their constraints",
 				ctx.Entity.Name, hf.Name, refs)
 		}
 	}

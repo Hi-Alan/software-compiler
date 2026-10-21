@@ -1,8 +1,9 @@
 package pattern
 
 import (
-	"fmt"
 	"sort"
+
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 // RenderTouches is the Pattern → Target overlay contract after Expand + Lower.
@@ -48,7 +49,7 @@ func (r *Registry) UnionRenderTouches(names []string) (RenderTouches, error) {
 	for _, name := range names {
 		p, ok := r.byName[name]
 		if !ok {
-			return RenderTouches{}, fmt.Errorf("unknown pattern %q (PAT-001)", name)
+			return RenderTouches{}, diagnostic.Failf("PAT-001", "unknown pattern %q", name)
 		}
 		ht, ok := p.(HasRenderTouches)
 		if !ok {

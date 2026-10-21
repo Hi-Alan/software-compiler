@@ -1,10 +1,10 @@
 package pattern
 
 import (
-	"fmt"
 	"sort"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 )
 
 type StakeholderPattern struct{}
@@ -53,13 +53,13 @@ func (StakeholderPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, e
 	hasValidRole := false
 	for i, role := range cfg.Roles {
 		if role.Code == "" {
-			diags = append(diags, fmt.Errorf(
-				"entity %s: roles[%d].code must be non-empty (PAT-002)", ctx.Entity.Name, i))
+			diags = append(diags, diagnostic.Failf("PAT-002",
+				"entity %s: roles[%d].code must be non-empty", ctx.Entity.Name, i))
 			continue
 		}
 		if role.Cardinality != "" && !validCardinalities[role.Cardinality] {
-			diags = append(diags, fmt.Errorf(
-				"entity %s: roles[%d].cardinality %q must be \"one\" or \"many\" (PAT-002)",
+			diags = append(diags, diagnostic.Failf("PAT-002",
+				"entity %s: roles[%d].cardinality %q must be \"one\" or \"many\"",
 				ctx.Entity.Name, i, role.Cardinality))
 		}
 		hasValidRole = true
@@ -71,8 +71,8 @@ func (StakeholderPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, e
 	}
 	for _, st := range subjectTypes {
 		if !validSubjectTypes[st] {
-			diags = append(diags, fmt.Errorf(
-				"entity %s: subject_types item %q not in [user, org, group] (PAT-002)",
+			diags = append(diags, diagnostic.Failf("PAT-002",
+				"entity %s: subject_types item %q not in [user, org, group]",
 				ctx.Entity.Name, st))
 		}
 	}
@@ -83,8 +83,8 @@ func (StakeholderPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, e
 	}
 
 	if !hasValidRole {
-		diags = append(diags, fmt.Errorf(
-			"entity %s: roles must have at least one entry with non-empty code (PAT-002)",
+		diags = append(diags, diagnostic.Failf("PAT-002",
+			"entity %s: roles must have at least one entry with non-empty code",
 			ctx.Entity.Name))
 	}
 	if len(diags) > 0 {

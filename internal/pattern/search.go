@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
@@ -104,22 +105,22 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 			"no search fields or list_columns declared; relying on implicit string/enum columns for the filterable surface")
 	}
 	if len(fields) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: no searchable fields available; at least one field is required (PAT-SRCH-001)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-SRCH-001",
+			"entity %s: no searchable fields available; at least one field is required",
 			entityName)
 	}
 
 	// --- Validate pagination mode ---
 	if !slices.Contains([]string{"offset", "cursor"}, cfg.PaginationMode) {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: invalid pagination_mode %q (PAT-SRCH-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-SRCH-003",
+			"entity %s: invalid pagination_mode %q",
 			entityName, cfg.PaginationMode)
 	}
 
 	// --- Validate operator list is non-empty ---
 	if len(cfg.FilterOperators) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: filter_operators must declare at least one operator (PAT-SRCH-003)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-SRCH-003",
+			"entity %s: filter_operators must declare at least one operator",
 			entityName)
 	}
 
@@ -127,8 +128,8 @@ func (SearchPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error)
 	globalOps := setOf(cfg.FilterOperators)
 	for _, fs := range cfg.filterSlots {
 		if !isSubset(setOf(fs.AllowedOperators), globalOps) {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: filter slot for field %q has operators not in the global filter_operators list (PAT-SRCH-003)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-SRCH-003",
+				"entity %s: filter slot for field %q has operators not in the global filter_operators list",
 				entityName, fs.FieldName)
 		}
 	}

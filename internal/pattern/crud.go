@@ -1,9 +1,8 @@
 package pattern
 
 import (
-	"fmt"
-
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/naming"
 	"github.com/Alan/SoftwareCompiler/internal/routepath"
 )
@@ -43,19 +42,19 @@ func resolveCrudActions(entity string, declared []string) ([]string, error) {
 	seen := map[string]bool{}
 	for _, a := range declared {
 		if !crudActionSet[a] {
-			return nil, fmt.Errorf(
-				"entity %s: crud actions param declares %q, outside the closed set {list, get, create, update, delete} (PAT-CRUD-001)",
+			return nil, diagnostic.Failf("PAT-CRUD-001",
+				"entity %s: crud actions param declares %q, outside the closed set {list, get, create, update, delete}",
 				entity, a)
 		}
 		if seen[a] {
-			return nil, fmt.Errorf(
-				"entity %s: crud actions param declares %q more than once (PAT-CRUD-002)", entity, a)
+			return nil, diagnostic.Failf("PAT-CRUD-002",
+				"entity %s: crud actions param declares %q more than once", entity, a)
 		}
 		seen[a] = true
 	}
 	if !seen["list"] {
-		return nil, fmt.Errorf(
-			"entity %s: crud actions param must include list (a crud instance with no list action is dead) (PAT-CRUD-003)",
+		return nil, diagnostic.Failf("PAT-CRUD-003",
+			"entity %s: crud actions param must include list (a crud instance with no list action is dead)",
 			entity)
 	}
 	out := make([]string, 0, len(declared))
@@ -78,7 +77,7 @@ func (CrudPattern) Name() string { return "crud" }
 func (CrudPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	e := ctx.Entity
 	if len(e.Fields) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf("entity %s: pattern crud requires at least one field (PAT-003)", e.Name)
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-003", "entity %s: pattern crud requires at least one field", e.Name)
 	}
 
 	var cfg crudConfig

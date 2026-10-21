@@ -5,6 +5,7 @@ import (
 	"regexp"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
 	"github.com/Alan/SoftwareCompiler/internal/expression"
 )
 
@@ -165,7 +166,7 @@ func p_hostFields(ctx ExpandContext) map[string]hostField {
 func (ReportingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, error) {
 	cfg := reportConfig{}
 	if err := decodeParams("reporting", ctx.Params, &cfg); err != nil {
-		return capir.EntityCapabilities{}, fmt.Errorf("entity %s: pattern reporting: %w (PAT-002)", ctx.Entity.Name, err)
+		return capir.EntityCapabilities{}, diagnostic.Wrapf("PAT-002", err, "entity %s: pattern reporting", ctx.Entity.Name)
 	}
 	fields := p_hostFields(ctx)
 	entity := ctx.Entity.Name
@@ -175,13 +176,13 @@ func (ReportingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 	// meaningful against a window, and a window with nothing to measure is
 	// dead vocabulary.
 	if len(cfg.Metrics) > 0 && len(cfg.Ranges) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: %d metrics are declared but no time ranges are; a metric is only meaningful against a window (PAT-RPT-022)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-RPT-022",
+			"entity %s: %d metrics are declared but no time ranges are; a metric is only meaningful against a window",
 			entity, len(cfg.Metrics))
 	}
 	if len(cfg.Ranges) > 0 && len(cfg.Metrics) == 0 {
-		return capir.EntityCapabilities{}, fmt.Errorf(
-			"entity %s: %d time ranges are declared but no metrics are (PAT-RPT-023)",
+		return capir.EntityCapabilities{}, diagnostic.Failf("PAT-RPT-023",
+			"entity %s: %d time ranges are declared but no metrics are",
 			entity, len(cfg.Ranges))
 	}
 
@@ -218,12 +219,12 @@ func (ReportingPattern) Expand(ctx ExpandContext) (capir.EntityCapabilities, err
 
 	for i, f := range cfg.Filters {
 		if f.Field == "" {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: reporting.filters[%d] has empty field (PAT-RPT-011)", entity, i)
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-RPT-011",
+				"entity %s: reporting.filters[%d] has empty field", entity, i)
 		}
 		if !validRequestOp(f.Operator) {
-			return capir.EntityCapabilities{}, fmt.Errorf(
-				"entity %s: reporting.filters[%d].operator %q is not one of [eq, neq, gt, lt, gte, lte, in] (PAT-RPT-011)",
+			return capir.EntityCapabilities{}, diagnostic.Failf("PAT-RPT-011",
+				"entity %s: reporting.filters[%d].operator %q is not one of [eq, neq, gt, lt, gte, lte, in]",
 				entity, i, f.Operator)
 		}
 		caps.Reporting.Filters = append(caps.Reporting.Filters, capir.FilterCap{Field: f.Field, Operator: f.Operator})
@@ -252,17 +253,17 @@ func p_ranges(entity string, cfg reportConfig) ([]capir.RangeCap, error) {
 	for i, r := range cfg.Ranges {
 		path := fmt.Sprintf("entity %s: reporting.ranges[%d] (%s)", entity, i, r.Name)
 		if !namePattern.MatchString(r.Name) {
-			return nil, fmt.Errorf("%s: name %q must match ^[a-z][a-z0-9_]*$ (PAT-RPT-020)", path, r.Name)
+			return nil, diagnostic.Failf("PAT-RPT-020", "%s: name %q must match ^[a-z][a-z0-9_]*$", path, r.Name)
 		}
 		if seen[r.Name] {
-			return nil, fmt.Errorf("%s: duplicate range name %q (PAT-RPT-021)", path, r.Name)
+			return nil, diagnostic.Failf("PAT-RPT-021", "%s: duplicate range name %q", path, r.Name)
 		}
 		seen[r.Name] = true
 		if !reportPeriods[r.Period] {
-			return nil, fmt.Errorf("%s: period %q is outside the closed set day|week|month|year|all (PAT-RPT-024)", path, r.Period)
+			return nil, diagnostic.Failf("PAT-RPT-024", "%s: period %q is outside the closed set day|week|month|year|all", path, r.Period)
 		}
 		if !reportRangeKinds[r.Kind] {
-			return nil, fmt.Errorf("%s: kind %q must be one of calendar|rolling (PAT-RPT-025)", path, r.Kind)
+			return nil, diagnostic.Failf("PAT-RPT-025", "%s: kind %q must be one of calendar|rolling", path, r.Kind)
 		}
 		kind := r.Kind
 		if kind == "" {
@@ -270,15 +271,15 @@ func p_ranges(entity string, cfg reportConfig) ([]capir.RangeCap, error) {
 		}
 		if kind == "rolling" {
 			if r.WindowDays == nil || *r.WindowDays <= 0 {
-				return nil, fmt.Errorf("%s: rolling range must declare a positive window_days (PAT-RPT-026)", path)
+				return nil, diagnostic.Failf("PAT-RPT-026", "%s: rolling range must declare a positive window_days", path)
 			}
 			if r.Offset != nil && *r.Offset != 0 {
-				return nil, fmt.Errorf("%s: combines kind rolling with offset %d; a rolling window is anchored to today and has no period edge to shift (PAT-RPT-019)",
+				return nil, diagnostic.Failf("PAT-RPT-019", "%s: combines kind rolling with offset %d; a rolling window is anchored to today and has no period edge to shift",
 					path, *r.Offset)
 			}
 		}
 		if r.Offset != nil && *r.Offset != 0 && r.Period == "all" {
-			return nil, fmt.Errorf("%s: declares offset on period all; an unbounded window has no edge to shift (PAT-RPT-018)", path)
+			return nil, diagnostic.Failf("PAT-RPT-018", "%s: declares offset on period all; an unbounded window has no edge to shift", path)
 		}
 		out = append(out, capir.RangeCap{
 			Name:       r.Name,
@@ -317,10 +318,10 @@ func p_metrics(entity string, cfg reportConfig, fields map[string]hostField) ([]
 	for i, m := range cfg.Metrics {
 		path := fmt.Sprintf("entity %s: reporting.metrics[%d] (%s)", entity, i, m.Name)
 		if !namePattern.MatchString(m.Name) {
-			return nil, fmt.Errorf("%s: name %q must match ^[a-z][a-z0-9_]*$ (PAT-RPT-004)", path, m.Name)
+			return nil, diagnostic.Failf("PAT-RPT-004", "%s: name %q must match ^[a-z][a-z0-9_]*$", path, m.Name)
 		}
 		if seen[m.Name] {
-			return nil, fmt.Errorf("%s: duplicate metric name %q (PAT-RPT-005)", path, m.Name)
+			return nil, diagnostic.Failf("PAT-RPT-005", "%s: duplicate metric name %q", path, m.Name)
 		}
 		seen[m.Name] = true
 
@@ -332,7 +333,7 @@ func p_metrics(entity string, cfg reportConfig, fields map[string]hostField) ([]
 			// today is a compile error — never a silent fallback, never a
 			// dead declaration that lowers to nothing.
 			if m.Agg != "" || m.Field != "" {
-				return nil, fmt.Errorf("%s: expression and agg/field are mutually exclusive; pick one metric form (PAT-RPT-003)", path)
+				return nil, diagnostic.Failf("PAT-RPT-003", "%s: expression and agg/field are mutually exclusive; pick one metric form", path)
 			}
 			for fi, f := range m.Filter {
 				if _, err := p_metricFilter(entity, m.Name, fi, f, fields); err != nil {
@@ -342,30 +343,30 @@ func p_metrics(entity string, cfg reportConfig, fields map[string]hostField) ([]
 			if err := expression.Check(m.Expression, p_celFieldTypes(fields), expression.TypeInt); err != nil {
 				return nil, fmt.Errorf("%s: %w", path, err)
 			}
-			return nil, fmt.Errorf("%s: CEL metric expressions cannot be projected to SQL yet; the CEL→SQL compiler is pending (S7a), so an expression metric cannot lower — declare an agg/field metric instead (EXPR-PROJ-001)", path)
+			return nil, diagnostic.Failf("EXPR-PROJ-001", "%s: CEL metric expressions cannot be projected to SQL yet; the CEL→SQL compiler is pending (S7a), so an expression metric cannot lower — declare an agg/field metric instead", path)
 		}
 
 		if !reportAggs[m.Agg] {
-			return nil, fmt.Errorf("%s: agg %q is outside the closed set count|count_distinct|sum|avg|median|min|max (PAT-RPT-003)", path, m.Agg)
+			return nil, diagnostic.Failf("PAT-RPT-003", "%s: agg %q is outside the closed set count|count_distinct|sum|avg|median|min|max", path, m.Agg)
 		}
 		if m.Agg == "count" {
 			if m.Field != "" {
-				return nil, fmt.Errorf("%s: agg count counts rows and must not name a field (got %q); use count_distinct to count a field's values (PAT-RPT-007)", path, m.Field)
+				return nil, diagnostic.Failf("PAT-RPT-007", "%s: agg count counts rows and must not name a field (got %q); use count_distinct to count a field's values", path, m.Field)
 			}
 		} else {
 			if m.Field == "" {
-				return nil, fmt.Errorf("%s: agg %s requires a field (PAT-RPT-007)", path, m.Agg)
+				return nil, diagnostic.Failf("PAT-RPT-007", "%s: agg %s requires a field", path, m.Agg)
 			}
 			f, ok := fields[m.Field]
 			if !ok {
-				return nil, fmt.Errorf("%s: field %s.%s is not declared (PAT-RPT-001)", path, entity, m.Field)
+				return nil, diagnostic.Failf("PAT-RPT-001", "%s: field %s.%s is not declared", path, entity, m.Field)
 			}
 			switch {
 			case m.Agg == "count_distinct" && f.Type != "reference" && f.Type != "enum":
-				return nil, fmt.Errorf("%s: count_distinct on %s.%s (type %s) is not meaningful; distinct counting applies to reference or enum fields (PAT-RPT-009)",
+				return nil, diagnostic.Failf("PAT-RPT-009", "%s: count_distinct on %s.%s (type %s) is not meaningful; distinct counting applies to reference or enum fields",
 					path, entity, m.Field, f.Type)
 			case (m.Agg == "sum" || m.Agg == "avg" || m.Agg == "median") && !numericFieldTypes[f.Type]:
-				return nil, fmt.Errorf("%s: agg %s requires a numeric field, but %s.%s has type %s (PAT-RPT-010)",
+				return nil, diagnostic.Failf("PAT-RPT-010", "%s: agg %s requires a numeric field, but %s.%s has type %s",
 					path, m.Agg, entity, m.Field, f.Type)
 			}
 		}
@@ -376,11 +377,11 @@ func p_metrics(entity string, cfg reportConfig, fields map[string]hostField) ([]
 		}
 		if af, ok := fields[anchor]; ok {
 			if !temporalFieldTypes[af.Type] {
-				return nil, fmt.Errorf("%s: date_field %s.%s has type %s; a time window needs a date or datetime field (PAT-RPT-008)",
+				return nil, diagnostic.Failf("PAT-RPT-008", "%s: date_field %s.%s has type %s; a time window needs a date or datetime field",
 					path, entity, anchor, af.Type)
 			}
 		} else if !systemDateFields[anchor] {
-			return nil, fmt.Errorf("%s: date_field %s.%s is not declared (PAT-RPT-008)", path, entity, anchor)
+			return nil, diagnostic.Failf("PAT-RPT-008", "%s: date_field %s.%s is not declared", path, entity, anchor)
 		}
 
 		cap := capir.MetricCap{
@@ -405,23 +406,23 @@ func p_metrics(entity string, cfg reportConfig, fields map[string]hostField) ([]
 func p_metricFilter(entity, metric string, index int, f metricFilterParam, fields map[string]hostField) (capir.MetricFilterCap, error) {
 	path := fmt.Sprintf("entity %s: metric %s filter[%d] (%s)", entity, metric, index, f.Field)
 	if !reportFilterOps[f.Op] {
-		return capir.MetricFilterCap{}, fmt.Errorf("%s: op %q is outside the allowed subset equals|not_equals|one_of|is_empty|is_not_empty|is_true|is_false|greater_than|less_than (ref_is_sentinel is excluded: a measure counts rows, it does not drive form behaviour) (PAT-RPT-011)",
+		return capir.MetricFilterCap{}, diagnostic.Failf("PAT-RPT-011", "%s: op %q is outside the allowed subset equals|not_equals|one_of|is_empty|is_not_empty|is_true|is_false|greater_than|less_than (ref_is_sentinel is excluded: a measure counts rows, it does not drive form behaviour)",
 			path, f.Op)
 	}
 	fl, ok := fields[f.Field]
 	if !ok {
-		return capir.MetricFilterCap{}, fmt.Errorf("%s: field %s.%s is not declared (PAT-RPT-011)", path, entity, f.Field)
+		return capir.MetricFilterCap{}, diagnostic.Failf("PAT-RPT-011", "%s: field %s.%s is not declared", path, entity, f.Field)
 	}
 	if f.Op == "greater_than" || f.Op == "less_than" {
 		if !numericFieldTypes[fl.Type] && !temporalFieldTypes[fl.Type] {
-			return capir.MetricFilterCap{}, fmt.Errorf("%s: op %s applies to numeric or temporal fields, but %s.%s has type %s (PAT-RPT-011)",
+			return capir.MetricFilterCap{}, diagnostic.Failf("PAT-RPT-011", "%s: op %s applies to numeric or temporal fields, but %s.%s has type %s",
 				path, f.Op, entity, f.Field, fl.Type)
 		}
 	}
 	switch f.Op {
 	case "equals", "not_equals", "one_of", "greater_than", "less_than":
 		if len(f.Values) == 0 {
-			return capir.MetricFilterCap{}, fmt.Errorf("%s: op %s requires values (PAT-RPT-011)", path, f.Op)
+			return capir.MetricFilterCap{}, diagnostic.Failf("PAT-RPT-011", "%s: op %s requires values", path, f.Op)
 		}
 	}
 	return capir.MetricFilterCap{Field: f.Field, Op: f.Op, Values: append([]string(nil), f.Values...)}, nil
@@ -457,15 +458,15 @@ func p_dimensions(entity string, cfg reportConfig, fields map[string]hostField) 
 	for i, d := range cfg.Dimensions {
 		path := fmt.Sprintf("entity %s: reporting.dimensions[%d] (%s)", entity, i, d.Name)
 		if !namePattern.MatchString(d.Name) {
-			return nil, fmt.Errorf("%s: name %q must match ^[a-z][a-z0-9_]*$ (PAT-RPT-012)", path, d.Name)
+			return nil, diagnostic.Failf("PAT-RPT-012", "%s: name %q must match ^[a-z][a-z0-9_]*$", path, d.Name)
 		}
 		if seen[d.Name] {
-			return nil, fmt.Errorf("%s: duplicate dimension name %q (PAT-RPT-012)", path, d.Name)
+			return nil, diagnostic.Failf("PAT-RPT-012", "%s: duplicate dimension name %q", path, d.Name)
 		}
 		seen[d.Name] = true
 
 		if d.Via != "" && d.Bucket != "" {
-			return nil, fmt.Errorf("%s: declares both via and bucket; pick one grouping mode (PAT-RPT-002)", path)
+			return nil, diagnostic.Failf("PAT-RPT-002", "%s: declares both via and bucket; pick one grouping mode", path)
 		}
 		switch {
 		case d.Via != "":
@@ -475,31 +476,31 @@ func p_dimensions(entity string, cfg reportConfig, fields map[string]hostField) 
 			// many-to-one only — PAT-RPT-002 names depth violations there).
 			vf, ok := fields[d.Via]
 			if !ok {
-				return nil, fmt.Errorf("%s: via %s.%s is not declared (PAT-RPT-002)", path, entity, d.Via)
+				return nil, diagnostic.Failf("PAT-RPT-002", "%s: via %s.%s is not declared", path, entity, d.Via)
 			}
 			if vf.Type != "reference" {
-				return nil, fmt.Errorf("%s: via %s.%s must be a reference field (got %s) (PAT-RPT-002)",
+				return nil, diagnostic.Failf("PAT-RPT-002", "%s: via %s.%s must be a reference field (got %s)",
 					path, entity, d.Via, vf.Type)
 			}
 		case d.Bucket != "":
 			f, ok := fields[d.Field]
 			if !ok {
-				return nil, fmt.Errorf("%s: field %s.%s is not declared (PAT-RPT-002)", path, entity, d.Field)
+				return nil, diagnostic.Failf("PAT-RPT-002", "%s: field %s.%s is not declared", path, entity, d.Field)
 			}
 			if !reportBuckets[d.Bucket] {
-				return nil, fmt.Errorf("%s: bucket %q is outside the closed set day|week|month|quarter|year (PAT-RPT-013)", path, d.Bucket)
+				return nil, diagnostic.Failf("PAT-RPT-013", "%s: bucket %q is outside the closed set day|week|month|quarter|year", path, d.Bucket)
 			}
 			if !temporalFieldTypes[f.Type] {
-				return nil, fmt.Errorf("%s: buckets %s.%s (type %s); bucket applies only to date or datetime fields (PAT-RPT-013)",
+				return nil, diagnostic.Failf("PAT-RPT-013", "%s: buckets %s.%s (type %s); bucket applies only to date or datetime fields",
 					path, entity, d.Field, f.Type)
 			}
 		default:
 			f, ok := fields[d.Field]
 			if !ok {
-				return nil, fmt.Errorf("%s: field %s.%s is not declared (PAT-RPT-002)", path, entity, d.Field)
+				return nil, diagnostic.Failf("PAT-RPT-002", "%s: field %s.%s is not declared", path, entity, d.Field)
 			}
 			if f.Type != "enum" && f.Type != "boolean" {
-				return nil, fmt.Errorf("%s: groups %s.%s (type %s); without via or bucket only enum and boolean fields are supported (PAT-RPT-017)",
+				return nil, diagnostic.Failf("PAT-RPT-017", "%s: groups %s.%s (type %s); without via or bucket only enum and boolean fields are supported",
 					path, entity, d.Field, f.Type)
 			}
 		}
@@ -529,17 +530,17 @@ func p_breakdowns(entity string, cfg reportConfig, metrics []capir.MetricCap, di
 	for i, b := range cfg.Breakdowns {
 		path := fmt.Sprintf("entity %s: reporting.breakdowns[%d] (%s)", entity, i, b.Name)
 		if !namePattern.MatchString(b.Name) {
-			return nil, fmt.Errorf("%s: name %q must match ^[a-z][a-z0-9_]*$ (PAT-RPT-012)", path, b.Name)
+			return nil, diagnostic.Failf("PAT-RPT-012", "%s: name %q must match ^[a-z][a-z0-9_]*$", path, b.Name)
 		}
 		if seen[b.Name] {
-			return nil, fmt.Errorf("%s: duplicate breakdown name %q (PAT-RPT-012)", path, b.Name)
+			return nil, diagnostic.Failf("PAT-RPT-012", "%s: duplicate breakdown name %q", path, b.Name)
 		}
 		seen[b.Name] = true
 		if !metricNames[b.Metric] {
-			return nil, fmt.Errorf("%s: references metric %q, which is not declared in reporting.metrics (PAT-RPT-014)", path, b.Metric)
+			return nil, diagnostic.Failf("PAT-RPT-014", "%s: references metric %q, which is not declared in reporting.metrics", path, b.Metric)
 		}
 		if !dimNames[b.GroupBy] {
-			return nil, fmt.Errorf("%s: groups by %q, which is not declared in reporting.dimensions (PAT-RPT-015)", path, b.GroupBy)
+			return nil, diagnostic.Failf("PAT-RPT-015", "%s: groups by %q, which is not declared in reporting.dimensions", path, b.GroupBy)
 		}
 		out = append(out, capir.BreakdownCap{
 			Name: b.Name, Label: b.Label, Metric: b.Metric, GroupBy: b.GroupBy,
