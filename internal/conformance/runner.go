@@ -41,13 +41,81 @@ type Options struct {
 // `scenarios: false` entry from reading as a clean zero.
 type Report struct {
 	SpecVersion string
-	Level       int
-	Checks      []string
-	Extensions  []string
+	// RequestedLevel is the level the caller asked the suite to prove.
+	RequestedLevel int
+	// AchievedLevel is the level this run actually proved. Zero means the run
+	// proved none: a T0 skip, a required skip, or a required block that was
+	// never requested withholds the claim rather than being rounded up.
+	AchievedLevel int
+	// PublishedLevel is the level conformance.yaml publishes, zero when the
+	// declaration carries none. It is checked against AchievedLevel only when
+	// the run is at least as broad as the claim.
+	PublishedLevel int
+	Checks         []string
+	// CapabilityExtensions is what the build declares it supports. It is not
+	// evidence that the matching extension suite executed (spec/07 §5.1).
+	CapabilityExtensions []string
+	// ExtensionSuites lists the suites this run executed.
+	ExtensionSuites []string
 	// Skipped lists the target-layer checks that did not execute.
 	Skipped []SkippedCheck
 	// NotRun lists the layer blocks a manifest switched off before the run.
 	NotRun []NotRunCheck
+}
+
+// RequiredSkipped counts skips that carry required: true.
+func (r *Report) RequiredSkipped() int {
+	n := 0
+	for _, s := range r.Skipped {
+		if s.Required {
+			n++
+		}
+	}
+	return n
+}
+
+// RequiredNotRun counts blocks a required entry switched off.
+func (r *Report) RequiredNotRun() int {
+	n := 0
+	for _, s := range r.NotRun {
+		if s.Required {
+			n++
+		}
+	}
+	return n
+}
+
+// Conformant reports whether the run proves the level it was asked to prove
+// and, when it was broad enough to exercise the published claim, whether it
+// also supports that claim. Neither equality of two constants nor the
+// presence of a declaration substitutes for this: both sides come from the
+// run's own records.
+func (r *Report) Conformant() bool {
+	if r.AchievedLevel == 0 || r.AchievedLevel != r.RequestedLevel {
+		return false
+	}
+	if r.PublishedLevel > 0 && r.RequestedLevel >= r.PublishedLevel && r.AchievedLevel != r.PublishedLevel {
+		return false
+	}
+	return true
+}
+
+// finalize derives AchievedLevel from the run's records and refuses the one
+// state the spec calls an implementation error rather than an environment gap:
+// a T0 check that did not execute. T0 is target independent, so a T0 skip
+// means the suite itself could not run its own core checks.
+func (r *Report) finalize() error {
+	r.AchievedLevel = 0
+	if skipped := r.TierSkipped(0); skipped > 0 {
+		return confError("t0.skip", fmt.Errorf(
+			"%d T0 check(s) were skipped; T0 is target-independent, so a T0 skip is an implementation error, not an environment gap",
+			skipped))
+	}
+	if r.RequiredSkipped() > 0 || r.RequiredNotRun() > 0 {
+		return nil
+	}
+	r.AchievedLevel = r.RequestedLevel
+	return nil
 }
 
 // TierPassed counts the checks of one verification tier that actually
@@ -112,14 +180,16 @@ func Run(opts Options) (*Report, error) {
 		opts.TemplatesDir = "templates"
 	}
 	if opts.Level == 0 {
-		opts.Level = buildinfo.ConformanceLevel
+		opts.Level = buildinfo.DefaultRequestedLevel
 	}
 	if opts.Level != 1 && opts.Level != 2 {
 		return nil, fmt.Errorf("conformance level must be 1 or 2")
 	}
+	declaration := buildinfo.CurrentDeclaration()
 	report := &Report{
-		SpecVersion: buildinfo.SpecVersion,
-		Level:       opts.Level,
+		SpecVersion:          buildinfo.SpecVersion,
+		RequestedLevel:       opts.Level,
+		CapabilityExtensions: append([]string(nil), declaration.Conformance.Extensions...),
 	}
 	requestedExtensions := map[string]bool{}
 	for _, extension := range opts.Extensions {
@@ -130,16 +200,18 @@ func Run(opts Options) (*Report, error) {
 			return report, fmt.Errorf("duplicate conformance extension %q", extension)
 		}
 		requestedExtensions[extension] = true
-		report.Extensions = append(report.Extensions, extension)
+		report.ExtensionSuites = append(report.ExtensionSuites, extension)
 	}
 	recordPass := func(name string) {
 		report.Checks = append(report.Checks, name)
 	}
 
 	declarationPath := filepath.Join(filepath.Dir(filepath.Clean(opts.SuiteDir)), "conformance.yaml")
-	if err := compareDeclaration(declarationPath); err != nil {
+	publishedLevel, err := compareDeclaration(declarationPath)
+	if err != nil {
 		return report, confError("declaration", err)
 	}
+	report.PublishedLevel = publishedLevel
 	recordPass("declaration")
 
 	levelRoot := filepath.Join(opts.SuiteDir, "level-1")
@@ -316,6 +388,9 @@ func Run(opts Options) (*Report, error) {
 		if err := runActionsX6(opts, recordPass, recordSkip); err != nil {
 			return report, err
 		}
+	}
+	if err := report.finalize(); err != nil {
+		return report, err
 	}
 	return report, nil
 }
@@ -1080,20 +1155,28 @@ func compileForCoverage(inputDir, outputDir, templatesDir, pipeline string) erro
 	return err
 }
 
-func compareDeclaration(path string) error {
+// compareDeclaration checks the published declaration's identity and
+// capability extensions against the build, and returns the level it publishes.
+//
+// The level is deliberately NOT compared with a build constant: two constants
+// that agree are not a run (RFC-0032 §6.1 L4). The caller keeps the value and
+// the report checks it against what this run actually proved.
+func compareDeclaration(path string) (int, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var published buildinfo.Declaration
 	if err := yaml.Unmarshal(body, &published); err != nil {
-		return err
+		return 0, err
 	}
+	claimed := published.Conformance.Level
+	published.Conformance.Level = 0
 	current := buildinfo.CurrentDeclaration()
 	if !reflect.DeepEqual(published, current) {
-		return fmt.Errorf("published declaration does not match compiler build info")
+		return 0, fmt.Errorf("published declaration does not match compiler build info")
 	}
-	return nil
+	return claimed, nil
 }
 
 func runDiagnosticCases(root string, expectError bool, templatesDir string, pass func(string)) error {

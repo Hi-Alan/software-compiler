@@ -78,19 +78,27 @@ func runActionGateVocabChecks(templatesDir, root string, recordPass func(string)
 	checks := []struct {
 		id  string
 		run func(templatesDir, base string) error
+		// required is the check's own required attribution (RFC-0032 §5.2 S2).
+		// Only the artifact-level Go check is optional, and for the reason
+		// recorded on its skip predicate: a pre-existing, separately-owned
+		// template defect must not block the gate. Every other check here is
+		// required — a skip they cannot currently produce would still be one
+		// that withholds the claim.
+		required bool
 		// skip, when non-nil, is how this check reports "declared but could
 		// not execute" instead of failing. Only the artifact-level Go check
 		// carries one.
 		skip func(templatesDir, base string) (reason string, blocked bool)
 	}{
-		{id: "v2.gate_model_class_is_the_targets_declaration", run: checkGateModelClassIsTargetDeclared},
-		{id: "v2.gate_cel_scalars_are_the_targets_declaration", run: checkGateCelScalarsAreTargetDeclared},
-		{id: "v2.gate_vocab_ungoverned_fails_the_build", run: checkGateVocabUngovernedFailsBuild},
-		{id: "v2.gate_go_target_declares_no_foreign_class", run: checkGateGoTargetDeclaresNoForeignClass},
+		{id: "v2.gate_model_class_is_the_targets_declaration", run: checkGateModelClassIsTargetDeclared, required: true},
+		{id: "v2.gate_cel_scalars_are_the_targets_declaration", run: checkGateCelScalarsAreTargetDeclared, required: true},
+		{id: "v2.gate_vocab_ungoverned_fails_the_build", run: checkGateVocabUngovernedFailsBuild, required: true},
+		{id: "v2.gate_go_target_declares_no_foreign_class", run: checkGateGoTargetDeclaresNoForeignClass, required: true},
 		{
-			id:   "v2.gate_go_artifact_carries_no_foreign_class",
-			run:  checkGateGoArtifactCarriesNoForeignClass,
-			skip: goArtifactClaimSkipReason,
+			id:       "v2.gate_go_artifact_carries_no_foreign_class",
+			run:      checkGateGoArtifactCarriesNoForeignClass,
+			required: false,
+			skip:     goArtifactClaimSkipReason,
 		},
 	}
 	for _, c := range checks {
@@ -102,7 +110,7 @@ func runActionGateVocabChecks(templatesDir, root string, recordPass func(string)
 				if recordSkip == nil {
 					return confError(c.id, fmt.Errorf("cannot run and cannot record the skip: %s", reason))
 				}
-				recordSkip(SkippedCheck{Check: c.id, Reason: reason, Required: false})
+				recordSkip(SkippedCheck{Check: c.id, Reason: reason, Required: c.required})
 				continue
 			}
 		}

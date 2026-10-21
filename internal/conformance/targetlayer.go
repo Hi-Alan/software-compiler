@@ -219,7 +219,7 @@ func runTargetEntry(opts Options, entry targetEntry, recordPass func(string), re
 		}
 	}
 	if entry.OnceAbi {
-		if err := runOnceAbiChecks(entry, result, targets, recordPass); err != nil {
+		if err := runOnceAbiChecks(opts.SuiteDir, entry, result, targets, recordPass); err != nil {
 			return err
 		}
 	}
@@ -235,7 +235,16 @@ func runEntryScenarios(entry targetEntry, result *compile.Result, targets map[st
 		return fmt.Errorf("scenario run: backend target %q not discovered", entry.Backend)
 	}
 	if backend.Runtime == nil {
-		return fmt.Errorf("scenario run: target %s declares no runtime section; no executable service to drive", entry.Backend)
+		// A target that declares no runtime has no service to drive. That is a
+		// declared coverage gap, not a defect in the generated artifact: record
+		// it as a skip for the whole T2 block so the report cannot read as a
+		// clean zero (RFC-0032 §5.2 S6).
+		recordSkip(SkippedCheck{
+			Check:    "t2.behavior." + entry.ID,
+			Reason:   fmt.Sprintf("target %s declares no runtime section, so the entry's T2 block was not executed", entry.Backend),
+			Required: entry.Required,
+		})
+		return nil
 	}
 	if result.Projection == nil || result.Projection.Wire == nil {
 		return fmt.Errorf("scenario run: the compile produced no wire contract; keyset assertions have no source")
@@ -251,6 +260,14 @@ func runEntryScenarios(entry targetEntry, result *compile.Result, targets map[st
 	}
 	defer session.stop()
 	if err := session.start(); err != nil {
+		if runtimePrerequisite(err) {
+			recordSkip(SkippedCheck{
+				Check:    "t2.behavior." + entry.ID,
+				Reason:   "runtime prerequisites are unavailable: " + err.Error(),
+				Required: entry.Required,
+			})
+			return nil
+		}
 		return fmt.Errorf("runtime start: %w", err)
 	}
 	scenarioDir := filepath.Join(entry.Sample, "scenarios")

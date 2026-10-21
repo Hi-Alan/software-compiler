@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Alan/SoftwareCompiler/internal/capir"
+	"github.com/Alan/SoftwareCompiler/internal/conformance"
 )
 
 func TestParseNormalizeArgs(t *testing.T) {
@@ -38,6 +41,108 @@ func TestWriteFileAtomic(t *testing.T) {
 	}
 	if string(body) != "version: \"0.1\"\n" {
 		t.Fatalf("unexpected body: %q", body)
+	}
+}
+
+// TestPrintConformanceReport pins the report's two claims: whether the level
+// was proven (exit code included), and the evidence that was or was not
+// produced. The distinction between declared capability extensions and
+// executed extension suites is part of the output, because printing one list
+// is how a declaration starts reading as evidence (spec/07 §5.1).
+func TestPrintConformanceReport(t *testing.T) {
+	tests := []struct {
+		name      string
+		report    *conformance.Report
+		wantRC    int
+		wantOut   []string
+		absentOut []string
+	}{
+		{
+			name: "proven level",
+			report: &conformance.Report{
+				SpecVersion: "0.3.0-rc.1", RequestedLevel: 2, AchievedLevel: 2, PublishedLevel: 2,
+				Checks:               []string{"declaration"},
+				CapabilityExtensions: []string{"pattern.lookup", "presentation.x6"},
+				ExtensionSuites:      []string{"interact.x6"},
+			},
+			wantRC: 0,
+			wantOut: []string{
+				"conformant: BM Spec 0.3.0-rc.1 Level 2",
+				"capability extensions (declared): pattern.lookup, presentation.x6",
+				"extension suites (executed): interact.x6",
+			},
+			absentOut: []string{"not conformant"},
+		},
+		{
+			name: "required skip withholds the claim",
+			report: &conformance.Report{
+				SpecVersion: "0.3.0-rc.1", RequestedLevel: 2, AchievedLevel: 0, PublishedLevel: 2,
+				Skipped: []conformance.SkippedCheck{
+					{Check: "t2.behavior.crm", Reason: "php absent", Required: true},
+				},
+			},
+			wantRC: 1,
+			wantOut: []string{
+				"not conformant: Level 2 not claimed (1 required skipped)",
+				"reason: 1 required check(s) did not execute",
+				"⊘ skipped: t2.behavior.crm — php absent (REQUIRED)",
+			},
+		},
+		{
+			name: "required not-run is printed",
+			report: &conformance.Report{
+				SpecVersion: "0.3.0-rc.1", RequestedLevel: 2, AchievedLevel: 0, PublishedLevel: 2,
+				NotRun: []conformance.NotRunCheck{
+					{Check: "t2.scenario.crm", Reason: "scenarios: false", Required: true},
+				},
+			},
+			wantRC: 1,
+			wantOut: []string{
+				"reason: 1 required block(s) were not requested",
+				"⊘ not run: t2.scenario.crm — scenarios: false (REQUIRED)",
+			},
+		},
+		{
+			name: "T0 skip is a failure",
+			report: &conformance.Report{
+				SpecVersion: "0.3.0-rc.1", RequestedLevel: 2, AchievedLevel: 0, PublishedLevel: 2,
+				Skipped: []conformance.SkippedCheck{
+					{Check: "positive.normalize", Reason: "golden missing", Required: false},
+				},
+			},
+			wantRC: 1,
+			wantOut: []string{
+				"reason: 1 T0 check(s) skipped; T0 must not skip",
+			},
+		},
+		{
+			name: "published declaration disagrees with the run",
+			report: &conformance.Report{
+				SpecVersion: "0.3.0-rc.1", RequestedLevel: 2, AchievedLevel: 1, PublishedLevel: 2,
+			},
+			wantRC: 1,
+			wantOut: []string{
+				"CONF-001: the published declaration claims Level 2, but this run proved Level 1",
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if rc := printConformanceReport(&out, tc.report); rc != tc.wantRC {
+				t.Fatalf("exit code = %d, want %d\n%s", rc, tc.wantRC, out.String())
+			}
+			for _, want := range tc.wantOut {
+				if !strings.Contains(out.String(), want) {
+					t.Fatalf("output does not contain %q\n%s", want, out.String())
+				}
+			}
+			for _, absent := range tc.absentOut {
+				if strings.Contains(out.String(), absent) {
+					t.Fatalf("output unexpectedly contains %q\n%s", absent, out.String())
+				}
+			}
+		})
 	}
 }
 

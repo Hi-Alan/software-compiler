@@ -3,6 +3,7 @@ package conformance
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -56,6 +57,18 @@ type runtimeSession struct {
 
 	// image-mode container
 	container string
+}
+
+// runtimePrerequisite reports whether a failed start is the environment
+// missing a declared tool rather than the generated service failing to run.
+//
+// Only these two forms qualify: exec.ErrNotFound (the command itself is absent,
+// e.g. docker in image mode) and errVerifyToolMissing (the runner's own PATH
+// probe for a declared command). A migration that fails, a start command that
+// crashes, and a service that never becomes ready are failures: they are the
+// artifact's behaviour, not the environment's gap.
+func runtimePrerequisite(err error) bool {
+	return errors.Is(err, exec.ErrNotFound) || errors.Is(err, errVerifyToolMissing)
 }
 
 // newRuntimeSession allocates a session for a target whose Runtime section is

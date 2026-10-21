@@ -47,6 +47,13 @@ const (
 	actionsFrontendTarget = "vue-tdesign"
 )
 
+// actionsScenarioRequired is the required attribution of this suite's T2
+// scenarios (RFC-0032 §5.2 S2). The suite is only run when it is requested
+// explicitly, and when it is, its behavioral half is the claim under test: a
+// scenario that cannot execute withholds that claim instead of reading as a
+// clean zero.
+const actionsScenarioRequired = true
+
 func runActionsX6(opts Options, recordPass func(string), recordSkip func(SkippedCheck)) error {
 	root := filepath.Join(opts.SuiteDir, "extensions", "actions.x6")
 	if err := RunNegativePatchCases(
@@ -254,7 +261,7 @@ func runActionsTargetLayers(opts Options, root string, recordPass func(string), 
 	if err := runActionGateVocabChecks(templatesDirOr(opts), root, recordPass, recordSkip); err != nil {
 		return err
 	}
-	return runActionScenarios(root, result, backend, workDir, recordPass, recordSkip)
+	return runActionScenarios(root, result, backend, workDir, actionsScenarioRequired, recordPass, recordSkip)
 }
 
 // runActionsVerify executes one target's own declared verify checks against
@@ -285,9 +292,21 @@ func runActionsVerify(target *render2.Target, outputDir string, recordPass func(
 // artifact, driving every scenario in the extension's scenarios/ directory.
 // Each scenario is preceded by the target's declared reset (and the
 // re-prepare it forces), so a scenario cannot inherit another's rows.
-func runActionScenarios(root string, result *compile.Result, backend *render2.Target, workDir string, recordPass func(string), recordSkip func(SkippedCheck)) error {
+//
+// A block that cannot execute is a skip carrying required, never a failure
+// and never a silent pass: RFC-0032 §5.2 S2 makes the required attribution
+// decide whether the run may still claim a level, and this function must not
+// hardcode that decision. The same rule the targets layer follows applies
+// here — an environment gap is a skip; a start that fails after the toolchain
+// was found is the implementation error it looks like.
+func runActionScenarios(root string, result *compile.Result, backend *render2.Target, workDir string, required bool, recordPass func(string), recordSkip func(SkippedCheck)) error {
 	if backend.Runtime == nil {
-		return fmt.Errorf("target %s declares no runtime section; the six-ring gate has no live service to drive", backend.Name)
+		recordSkip(SkippedCheck{
+			Check:    "t2.action_behavior.actions",
+			Reason:   fmt.Sprintf("target %s declares no runtime section, so the six-ring gate was not driven", backend.Name),
+			Required: required,
+		})
+		return nil
 	}
 	if result.Projection == nil || result.Projection.Wire == nil {
 		return fmt.Errorf("the compile produced no wire contract; the action face has nowhere to come from")
@@ -302,6 +321,14 @@ func runActionScenarios(root string, result *compile.Result, backend *render2.Ta
 	}
 	defer session.stop()
 	if err := session.start(); err != nil {
+		if runtimePrerequisite(err) {
+			recordSkip(SkippedCheck{
+				Check:    "t2.action_behavior.actions",
+				Reason:   "runtime prerequisites are unavailable: " + err.Error(),
+				Required: required,
+			})
+			return nil
+		}
 		return fmt.Errorf("runtime start: %w", err)
 	}
 	scenarioDir := filepath.Join(root, "scenarios")
@@ -331,7 +358,7 @@ func runActionScenarios(root string, result *compile.Result, backend *render2.Ta
 		// a declaration with no consumer in this extension — the exact shape
 		// of the false-protection class this suite has been bitten by.
 		if applies, reason := session.scenarioAppliesTo(scenario); !applies {
-			recordSkip(SkippedCheck{Check: id, Reason: reason})
+			recordSkip(SkippedCheck{Check: id, Reason: reason, Required: required})
 			continue
 		}
 		if err := session.runScenario(scenario, contract); err != nil {

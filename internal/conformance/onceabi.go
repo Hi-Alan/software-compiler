@@ -52,12 +52,20 @@ func compareOnceAbiGolden(goldenPath string, entries []render2.OnceAbiEntry) err
 	return nil
 }
 
+// onceAbiGoldenPath is where an entry's ABI golden lives, relative to the
+// suite it belongs to. Deriving it from SuiteDir rather than the repository
+// makes a custom suite self-contained: the same suite can sit anywhere and
+// still find its own goldens.
+func onceAbiGoldenPath(suiteDir, entryID string) string {
+	return filepath.Join(suiteDir, "goldens", "targets", entryID+".once-abi.json")
+}
+
 // runOnceAbiChecks extracts the once-ABI subset of one compiled entry's
 // backend target and compares it against the entry's golden. A target with
 // no abi-declaring once entry produces no check — there is nothing to lock
 // yet (the first real declaration is S5's service implementation) — and
 // producing no check is honest: the count is visible in the report.
-func runOnceAbiChecks(entry targetEntry, result *compile.Result, targets map[string]*render2.Target, recordPass func(string)) error {
+func runOnceAbiChecks(suiteDir string, entry targetEntry, result *compile.Result, targets map[string]*render2.Target, recordPass func(string)) error {
 	backend := targets[entry.Backend]
 	if backend == nil {
 		return fmt.Errorf("once ABI: backend target %q not discovered", entry.Backend)
@@ -76,7 +84,7 @@ func runOnceAbiChecks(entry targetEntry, result *compile.Result, targets map[str
 	if len(entries) == 0 {
 		return nil
 	}
-	goldenPath := filepath.Join("conformance", "goldens", "targets", entry.ID+".once-abi.json")
+	goldenPath := onceAbiGoldenPath(suiteDir, entry.ID)
 	if err := compareOnceAbiGolden(goldenPath, entries); err != nil {
 		return err
 	}

@@ -183,8 +183,11 @@ func main() {
 		fmt.Print(diagnostic.CodeTable())
 	case "version":
 		fmt.Printf("scc %s\n", buildinfo.CompilerVersion)
-		fmt.Printf("BM Spec %s, Level %d, BIR %s\n",
-			buildinfo.SpecVersion, buildinfo.ConformanceLevel, buildinfo.BIRVersion)
+		fmt.Printf("BM Spec %s, BIR %s\n", buildinfo.SpecVersion, buildinfo.BIRVersion)
+		// The level is not a build fact. Printing it here as one was the
+		// self-declaration the layered conformance model forbids.
+		fmt.Printf("  conformance: `scc conformance` proves the level (default request: Level %d)\n",
+			buildinfo.DefaultRequestedLevel)
 	case "conformance":
 		suiteDir, templatesDir, level, extensions := parseConformanceArgs(os.Args[2:])
 		report, err := conformance.Run(conformance.Options{
@@ -196,27 +199,8 @@ func main() {
 		if err != nil {
 			fatal("conformance failed: %v", err)
 		}
-		fmt.Printf("conformant: BM Spec %s Level %d\n", report.SpecVersion, report.Level)
-		fmt.Printf("  checks: %d\n", len(report.Checks))
-		for _, check := range report.Checks {
-			fmt.Printf("  ✓ %s\n", check)
-		}
-		for _, extension := range report.Extensions {
-			fmt.Printf("  extension: %s\n", extension)
-		}
-		// The three verification tiers (plan §9): T0 compiler, T1 target
-		// static, T2 behavior. A skip is a check the target declared but the
-		// environment could not actually execute — reported, never folded
-		// into a pass count.
-		fmt.Printf("  T0 compiler: %d passed, 0 skipped\n", report.TierPassed(0))
-		fmt.Printf("  T1 target static: %d passed, %d skipped\n", report.TierPassed(1), report.TierSkipped(1))
-		fmt.Printf("  T2 behavior: %d passed, %d skipped\n", report.TierPassed(2), report.TierSkipped(2))
-		for _, s := range report.Skipped {
-			marker := ""
-			if s.Required {
-				marker = " (REQUIRED)"
-			}
-			fmt.Printf("  ⊘ skipped: %s — %s%s\n", s.Check, s.Reason, marker)
+		if code := printConformanceReport(os.Stdout, report); code != 0 {
+			os.Exit(code)
 		}
 	case "help", "-h", "--help":
 		usage()
@@ -266,6 +250,85 @@ Examples:
   scc conformance
   scc codes
 `, strings.Join(conformance.ExtensionIDs, ", "), backends, frontends)
+}
+
+// printConformanceReport writes one run's report and returns the process exit
+// code. The claim is printed only when the run proved what it was asked to
+// prove; a required skip or an unrequested required block withholds it, and
+// the reasons are listed rather than inferred from a count.
+func printConformanceReport(writer io.Writer, report *conformance.Report) int {
+	conformant := report.Conformant()
+	if conformant {
+		fmt.Fprintf(writer, "conformant: BM Spec %s Level %d\n", report.SpecVersion, report.AchievedLevel)
+	} else {
+		fmt.Fprintf(writer, "not conformant: Level %d not claimed (%d required skipped)\n",
+			report.RequestedLevel, report.RequiredSkipped())
+		for _, reason := range conformanceRefusals(report) {
+			fmt.Fprintf(writer, "  reason: %s\n", reason)
+		}
+	}
+	fmt.Fprintf(writer, "  checks: %d\n", len(report.Checks))
+	for _, check := range report.Checks {
+		fmt.Fprintf(writer, "  ✓ %s\n", check)
+	}
+	// The three verification tiers (plan §9): T0 compiler, T1 target static,
+	// T2 behavior. A skip is a check the target declared but the environment
+	// could not actually execute — reported, never folded into a pass count.
+	fmt.Fprintf(writer, "  T0 compiler: %d passed, %d skipped\n", report.TierPassed(0), report.TierSkipped(0))
+	fmt.Fprintf(writer, "  T1 target static: %d passed, %d skipped\n", report.TierPassed(1), report.TierSkipped(1))
+	fmt.Fprintf(writer, "  T2 behavior: %d passed, %d skipped\n", report.TierPassed(2), report.TierSkipped(2))
+	for _, s := range report.Skipped {
+		marker := ""
+		if s.Required {
+			marker = " (REQUIRED)"
+		}
+		fmt.Fprintf(writer, "  ⊘ skipped: %s — %s%s\n", s.Check, s.Reason, marker)
+	}
+	for _, n := range report.NotRun {
+		marker := ""
+		if n.Required {
+			marker = " (REQUIRED)"
+		}
+		fmt.Fprintf(writer, "  ⊘ not run: %s — %s%s\n", n.Check, n.Reason, marker)
+	}
+	// Two different roles share the word "extension" (spec/07 §5.1): what the
+	// build declares it supports, and which suites this run executed. Printing
+	// them as one list would let a declaration read as evidence.
+	fmt.Fprintf(writer, "  capability extensions (declared): %s\n", joinedOrNone(report.CapabilityExtensions))
+	fmt.Fprintf(writer, "  extension suites (executed): %s\n", joinedOrNone(report.ExtensionSuites))
+	if conformant {
+		return 0
+	}
+	return 1
+}
+
+func conformanceRefusals(report *conformance.Report) []string {
+	var reasons []string
+	if n := report.TierSkipped(0); n > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d T0 check(s) skipped; T0 must not skip", n))
+	}
+	if n := report.RequiredSkipped(); n > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d required check(s) did not execute", n))
+	}
+	if n := report.RequiredNotRun(); n > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d required block(s) were not requested", n))
+	}
+	if report.PublishedLevel > 0 && report.RequestedLevel >= report.PublishedLevel && report.AchievedLevel != report.PublishedLevel {
+		reasons = append(reasons, fmt.Sprintf(
+			"CONF-001: the published declaration claims Level %d, but this run proved Level %d",
+			report.PublishedLevel, report.AchievedLevel))
+	}
+	if len(reasons) == 0 {
+		reasons = append(reasons, "the run did not prove the requested level")
+	}
+	return reasons
+}
+
+func joinedOrNone(values []string) string {
+	if len(values) == 0 {
+		return "(none)"
+	}
+	return strings.Join(values, ", ")
 }
 
 func printDiagnostics(writer io.Writer, diagnostics []diagnostic.Diagnostic) {

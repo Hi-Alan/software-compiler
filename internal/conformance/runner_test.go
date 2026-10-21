@@ -20,8 +20,13 @@ func TestLevel1Suite(t *testing.T) {
 	if report.SpecVersion != buildinfo.SpecVersion {
 		t.Fatalf("spec version: want %s, got %s", buildinfo.SpecVersion, report.SpecVersion)
 	}
-	if report.Level != 1 {
-		t.Fatalf("level: want 1, got %d", report.Level)
+	if report.RequestedLevel != 1 {
+		t.Fatalf("level: want 1, got %d", report.RequestedLevel)
+	}
+	// The level is derived from the run, not copied from the request: a clean
+	// Level-1 suite proves Level 1.
+	if report.AchievedLevel != 1 {
+		t.Fatalf("achieved level: want 1, got %d", report.AchievedLevel)
 	}
 	if len(report.Checks) != 25 {
 		t.Fatalf("expected 25 conformance checks, got %d", len(report.Checks))
@@ -35,8 +40,15 @@ func TestLevel2CumulativeSuite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Level != 2 {
-		t.Fatalf("level: want 2, got %d", report.Level)
+	if report.RequestedLevel != 2 {
+		t.Fatalf("level: want 2, got %d", report.RequestedLevel)
+	}
+	if report.AchievedLevel != 2 {
+		t.Fatalf("achieved level: want 2, got %d", report.AchievedLevel)
+	}
+	if !report.Conformant() {
+		t.Fatalf("a clean Level-2 run (required skipped %d, required not-run %d) must prove its level",
+			report.RequiredSkipped(), report.RequiredNotRun())
 	}
 	// 50. The count alone would accept a suite that dropped a check and gained an
 	// unrelated one, so every golden check is pinned by name below. Pinning only
@@ -72,8 +84,8 @@ func TestPresentationExtensionSuite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Extensions) != 1 || report.Extensions[0] != "presentation.x6" {
-		t.Fatalf("unexpected extensions: %v", report.Extensions)
+	if len(report.ExtensionSuites) != 1 || report.ExtensionSuites[0] != "presentation.x6" {
+		t.Fatalf("unexpected extension suites: %v", report.ExtensionSuites)
 	}
 	// The presentation.x6 extension's negative_patch / positive_patch cases were
 	// removed at S3d batch B (v1 pipeline deletion): they asserted v1 Target IR

@@ -18,6 +18,11 @@ func TestPublishedConformanceDeclarationMatchesBuildInfo(t *testing.T) {
 	if err := yaml.Unmarshal(body, &published); err != nil {
 		t.Fatal(err)
 	}
+	// The published level is a claim about a suite run, not about this binary,
+	// so it is not compared with buildinfo. The identity and capability
+	// extensions still must match: a stale capability list is a stale build
+	// fact. The runner reads the level and checks it against a run's result.
+	published.Conformance.Level = 0
 	current := buildinfo.CurrentDeclaration()
 	if !reflect.DeepEqual(published, current) {
 		t.Fatalf("published declaration is stale\nwant: %#v\ngot:  %#v", current, published)
