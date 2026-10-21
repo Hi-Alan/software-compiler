@@ -35,6 +35,30 @@ export function update{{ .Entity }}(id: number, data: Record<string, unknown>) {
 export function remove{{ .Entity }}(id: number) {
   return http.delete(detailPath.replace(':id', String(id)))
 }
+{{- range .Actions }}
+// {{ .Kind }} action '{{ .Name }}' (RFC-0020 §4.3): method and path are the
+// action contract's L4 face — the client posts exactly the route the wire
+// composed, never a base it re-assembled from the resource verbs. Same rule as
+// the plain target's api client; the cap shell only changes where the http
+// client lives.
+{{ if .Kind == "export" }}
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', { params, responseType: 'blob' })
+}
+{{ else if .QueryParams }}
+export function {{ .Function }}(params?: Record<string, unknown>) {
+  return http.{{ .Method }}('{{ .Path }}', { params })
+}
+{{ else if .RowAddressed }}
+export function {{ .Function }}(id: number{{ if .HasBody }}, data?: Record<string, unknown>{{ end }}) {
+  return http.{{ .Method }}(`{{ .PathTS }}`{{ if .HasBody }}, data ?? {}{{ end }})
+}
+{{ else }}
+export function {{ .Function }}({{ if .HasBody }}data?: Record<string, unknown>{{ end }}) {
+  return http.{{ .Method }}('{{ .Path }}'{{ if .HasBody }}, data ?? {}{{ end }})
+}
+{{ end }}
+{{- end }}
 {{- if .SearchActions }}
 
 // The search surface (search pattern): the paths are the wire's — the

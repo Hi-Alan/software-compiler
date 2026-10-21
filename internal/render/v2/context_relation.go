@@ -142,13 +142,24 @@ func buildFormRelations(page *tir.Page, read func(field string) string) ([]FormR
 // frontRelationGuard spells one relation's predicate as the expression that is
 // true when the relation's condition HOLDS.
 func frontRelationGuard(entity string, rel tir.PageRelation, read string) (string, error) {
-	p := rel.When
+	return frontPredicateExpr(entity, rel.Kind, rel.When, read)
+}
+
+// frontPredicateExpr compiles one closed-set predicate into the JavaScript
+// expression that is true when it holds, reading the subject through read.
+//
+// It is the one compiler both classes use: a form relation reads `form.<field>`
+// and a list's pure-presentation relation reads `row['<field>']` or
+// `v['<field>']`, but the ten operators, their spellings and their refusals must
+// not be able to diverge between the two surfaces — the same author who writes
+// `equals` on a form writes it on a list.
+func frontPredicateExpr(entity, kind string, p *tir.RelationPredicate, read string) (string, error) {
 	if p == nil {
 		return "", nil
 	}
 	if !relationPredicateOps[p.Op] {
 		return "", fmt.Errorf("entity %s: relation %s carries the predicate op %q, which is outside the closed set the frontend compiles (an uncompiled op would admit every value, leaving a shell that looks like it gates something while gating nothing)",
-			entity, rel.Kind, p.Op)
+			entity, kind, p.Op)
 	}
 	switch p.Op {
 	case "is_empty":
@@ -156,13 +167,13 @@ func frontRelationGuard(entity string, rel tir.PageRelation, read string) (strin
 	case "is_not_empty":
 		return "String(" + read + " ?? '') !== ''", nil
 	case "equals":
-		v, err := frontRelationValue(entity, rel, p)
+		v, err := frontRelationValue(entity, kind, p)
 		if err != nil {
 			return "", err
 		}
 		return "String(" + read + " ?? '') === '" + jsStr(v) + "'", nil
 	case "not_equals":
-		v, err := frontRelationValue(entity, rel, p)
+		v, err := frontRelationValue(entity, kind, p)
 		if err != nil {
 			return "", err
 		}
@@ -173,7 +184,7 @@ func frontRelationGuard(entity string, rel tir.PageRelation, read string) (strin
 		return "!" + read, nil
 	case "one_of":
 		if len(p.Values) == 0 {
-			return "", fmt.Errorf("entity %s: relation %s declares a one_of condition with no values", entity, rel.Kind)
+			return "", fmt.Errorf("entity %s: relation %s declares a one_of condition with no values", entity, kind)
 		}
 		quoted := make([]string, 0, len(p.Values))
 		for _, v := range p.Values {
@@ -183,13 +194,13 @@ func frontRelationGuard(entity string, rel tir.PageRelation, read string) (strin
 	case "ref_is_sentinel":
 		return "Number(" + read + " ?? 0) === 0", nil
 	case "greater_than", "less_than":
-		v, err := frontRelationValue(entity, rel, p)
+		v, err := frontRelationValue(entity, kind, p)
 		if err != nil {
 			return "", err
 		}
 		bound, perr := strconv.ParseFloat(v, 64)
 		if perr != nil {
-			return "", fmt.Errorf("entity %s: relation %s declares a %s condition whose bound %q is not a number: %w", entity, rel.Kind, p.Op, v, perr)
+			return "", fmt.Errorf("entity %s: relation %s declares a %s condition whose bound %q is not a number: %w", entity, kind, p.Op, v, perr)
 		}
 		sign := ">"
 		if p.Op == "less_than" {
@@ -198,15 +209,15 @@ func frontRelationGuard(entity string, rel tir.PageRelation, read string) (strin
 		return "Number(" + read + " ?? 0) " + sign + " " + strconv.FormatFloat(bound, 'f', -1, 64), nil
 	}
 	// Unreachable: relationPredicateOps gates the switch.
-	return "", fmt.Errorf("entity %s: relation %s carries the predicate op %q, which the frontend compiles to nothing", entity, rel.Kind, p.Op)
+	return "", fmt.Errorf("entity %s: relation %s carries the predicate op %q, which the frontend compiles to nothing", entity, kind, p.Op)
 }
 
 // frontRelationValue is the single declared value of a value-carrying
 // predicate. A predicate naming no value has nothing to compare against, and the
 // alternative is an expression comparing against undefined.
-func frontRelationValue(entity string, rel tir.PageRelation, p *tir.RelationPredicate) (string, error) {
+func frontRelationValue(entity, kind string, p *tir.RelationPredicate) (string, error) {
 	if len(p.Values) == 0 {
-		return "", fmt.Errorf("entity %s: relation %s declares a %s condition with no value", entity, rel.Kind, p.Op)
+		return "", fmt.Errorf("entity %s: relation %s declares a %s condition with no value", entity, kind, p.Op)
 	}
 	return p.Values[0], nil
 }

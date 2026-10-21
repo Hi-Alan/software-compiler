@@ -71,6 +71,22 @@
 4. 需要右值的算子 MUST 声明非空 `values`；违反 → `PAT-VAL-020`。
 5. `when.field` MUST 为本 view 已声明的槽位；违反 → `PRES-002`。
 6. MUST 声明 `target`；`source` 可选；槽位规则同 §2.2 第 6 条。
+7. **宿主**：本类关系的固定效应读取 list 的行与筛选条，因此 MUST 仅声明在 `kind: list` 的 view 上；其他 kind → `PRES-015`。
+8. **普通列**：`source`、`target`、`when.field` MUST 为 list 的普通列（非 compose 列，也不是 compose 列的 `parts`）。compose 列及其 parts 不承载单一行取值，引用 → `PRES-002`。
+9. **固定效应**：四个 Kind 的效应如下表；实现 MUST 按下表渲染，MUST NOT 为某个 Kind 自选效应。
+
+   | Kind | `source` | `target` | `when` 求值对象 | 固定效应 |
+   |------|----------|----------|-----------------|----------|
+   | `filter-linkage` | filter-bar 已提供的列（必填） | 查询可筛列（DP L3 `FilterKeys`） | filter-bar 当前值 | `when` 成立时，把 `{target: filterValues[source]}` 并入该 list 读的过滤对象 |
+   | `badge-count` | 可选（不参与效应） | 普通列（徽标锚点） | 行 | 徽标显示**当前已加载行**中满足谓词的行数，文案 MUST 注明“当前页” |
+   | `master-selection` | 可选（不参与效应） | 普通列（详情取值） | 行 | 开启单选列；选中行满足谓词时，表格下方详情条显示该行 `target` 列的值 |
+   | `selection-action` | 可选（不参与效应） | 普通列（批量条目标签） | 行 | 选中非空且**每个**选中行都满足谓词时，启用本页所有 selection-bound 集合动作；多条该 Kind 取合取 |
+
+   说明：
+
+   - `filter-linkage` 的 `source` 与 `when.field` MUST 是同一 filter-bar 声明的字段，`target` MUST ∈ 该 list source 的 `FilterKeys`；违反 → `PRES-032`。`when` 求值对象是 filter-bar 的当前值，不是行。
+   - `selection-action` 没有“关系→具体动作”的绑定字段，因此门控本页全部 selection-bound 集合动作；`target` 只用于批量条目标签。
+   - compose 列继续按其自身声明渲染，但 MUST NOT 作为本类关系的宿主槽位（第 8 条）。
 
 ### 2.4 advisory 通道与四限制
 
@@ -86,7 +102,7 @@
 
 ### 2.5 槽位宇宙
 
-关系可引用的槽位是**本 view 自己声明的**字段集合：form 的 `fields` / `groups[].fields` / `blocks[].fields`；list 的 `columns[].name` 与 compose 的 `parts`。跨 view 引用 MUST 被拒（→ `PRES-002`）。
+关系可引用的槽位是**本 view 自己声明的**字段集合：form 的 `fields` / `groups[].fields` / `blocks[].fields`；list 的 `columns[].name` 与 compose 的 `parts`。跨 view 引用 MUST 被拒（→ `PRES-002`）。纯呈现类在本集合之上另有普通列限制（§2.3 第 8 条）：compose 的 `parts` 虽然是槽位，但不承载该类的单一行取值。
 
 ---
 

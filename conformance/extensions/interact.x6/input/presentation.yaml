@@ -29,15 +29,38 @@ views:
 
   # The pure-presentation class. No binding, no effect: the kind fixes both, and
   # the condition is a closed-set predicate over this view's own fields.
+  #
+  # The filter-linkage is the one pure kind that reads the page's filter bar, so
+  # this view also declares the bar it reads: the bar's fields are the L3 closed
+  # set (PRES-032), and the linkage's source and condition may only name controls
+  # the bar renders. The other three kinds are row-level and need no region.
   - id: customer.list.default
     entity: Customer
     kind: list
     columns:
       - { name: name, label: 客户名称 }
       - { name: tier, label: 等级 }
+    layout:
+      mode: side-main
+      slots:
+        side:
+          - { kind: filter-bar, params: { fields: [name, tier] } }
+        main: $main
     interact:
       - kind: filter-linkage
         source: tier
+        target: name
+        when: { field: tier, op: equals, values: [gold] }
+      # The row-level kinds (spec/11 §2.3): each reads one value off a row, so
+      # its target and condition name plain columns of this view — never a
+      # composed column, whose value the page would have to build.
+      - kind: badge-count
+        target: tier
+        when: { field: tier, op: equals, values: [gold] }
+      - kind: master-selection
+        target: name
+        when: { field: tier, op: equals, values: [gold] }
+      - kind: selection-action
         target: name
         when: { field: tier, op: equals, values: [gold] }
 

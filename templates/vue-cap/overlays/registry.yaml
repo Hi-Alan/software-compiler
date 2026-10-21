@@ -110,3 +110,19 @@ action_methods:
 # The IR's abstract menu icon keys, spelled by this target.
 icons:
   entity: user
+
+# The text a role-only action's entry carries (S5b-B B-5). A named action
+# (a command, a lifecycle transition) mounts its own name — that name is a
+# business fact the IR carries. The export action has no such name: its
+# entry's text is this target's spelling of the role, exactly like an icon.
+# A key absent from this table fails the build — at the mount point (S6a),
+# which is why a target that mounts no action entry owes no spelling.
+labels:
+  export: 导出
+
+# The action entry mount points this target's templates provide (S6a):
+# `collection` is the list header's command/export button row. The cap shell's
+# list page has no per-row command entry, so it declares none — this target is
+# charged only for the vocabulary of the entries it renders.
+action_mounts:
+  - collection

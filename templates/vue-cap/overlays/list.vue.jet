@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { {{ if .Breakdowns }}computed, {{ end }}onMounted, ref } from 'vue'
+import { {{ if .UsesComputed }}computed, {{ end }}onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { DialogPlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
-import { {{ if .SearchAction }}{{ .SearchAction.Function }}{{ else }}list{{ .Entity }}{{ end }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }} } from '@/api/{{ .API }}'
+{{- if .HasListInteractions }}
+// The pure-presentation helpers (spec/11 §2.3): the compiler emits each
+// relation's condition as a compiled arrow function, and the effects themselves
+// are generic — they live in one module so every generated list page does not
+// restate them.
+import { {{ if .FilterLinkages }}applyLinkages, {{ end }}{{ if .BadgeCounts }}countRows, {{ end }}{{ if .UsesSelectedRows }}selectedRows, {{ end }}{{ if .SelectionGate }}selectionGuardHolds, {{ end }} } from '@/components/listInteractions'
+{{- end }}
+import { {{ if .SearchAction }}{{ .SearchAction.Function }}{{ else }}list{{ .Entity }}{{ end }}, remove{{ .Entity }}{{ if .Stats }}, {{ .StatsFetch }}{{ end }}{{ range .Breakdowns }}, {{ .Fetch }}{{ end }}{{ range .RelatedFetchNames }}, {{ . }}{{ end }}{{ range .CollectionActions }}, {{ .Function }}{{ end }} } from '@/api/{{ .API }}'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -13,13 +20,75 @@ const rows = ref<any[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref({{ .Pager.DefaultSize }})
+{{- if .HasSelection }}
+// The selection the compiler's column mode addresses: `multiple` when a
+// selection-bound collection entry mounts, `single` for a master-selection
+// detail.
+const selectedRowKeys = ref<(string | number)[]>([])
+{{- end }}
 
 const columns = [
+{{- if .HasSelection }}
+  { colKey: 'row-select', type: '{{ .SelectionMode }}', width: 50 },
+{{- end }}
 {{- range .Columns }}
   { colKey: '{{ .Name }}', title: {{ if .LabelKey }}t('{{ .LabelKey }}'){{ else }}'{{ jsStr(.Label) }}'{{ end }}{{ if .Emphasis }}, className: 'em-{{ .Emphasis }}'{{ end }}{{ if .Type == "address" }}, cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => [row.{{ .Name }}_line1, row.{{ .Name }}_line2, row.{{ .Name }}_city, row.{{ .Name }}_region, row.{{ .Name }}_country, row.{{ .Name }}_postal_code].filter(Boolean).join(', '){{ end }}{{ if .CellExpr }}, cell: (h: typeof import('vue').h, { row }: { row: Record<string, string | number> }) => h('span', {{ .CellExpr }}){{ end }} },
 {{- end }}
   { colKey: 'ops', title: t('common.actions'), width: 160 },
 ]
+{{- if .BadgeCounts }}
+
+// The badge anchors (spec/11 §2.3): each shows how many of the rows CURRENTLY
+// LOADED satisfy the condition. The count is over `rows` — the page's current
+// window — so the template's text says "当前页": a count over one page must not
+// read as a total.
+const badgeCounts = [
+{{- range .BadgeCounts }}
+  { target: '{{ .Target }}', label: '{{ jsStr(.Label) }}', when: {{ .When }} },
+{{- end }}
+]
+{{- end }}
+{{- if .MasterSelections }}
+
+// The master-selection detail strip (spec/11 §2.3): when the selected row
+// satisfies a relation's condition, the strip below the table shows that row's
+// target column. A page that also mounts a selection-bound entry selects
+// MULTIPLE (the batch need), and the strip then reads the FIRST selected row —
+// one row cannot be singled out of a multi-selection.
+const masterSelections = [
+{{- range .MasterSelections }}
+  { target: '{{ .Target }}', label: '{{ jsStr(.Label) }}', when: {{ .When }} },
+{{- end }}
+]
+const masterDetail = computed(() => {
+  const row = selectedRows(rows.value, selectedRowKeys.value)[0]
+  if (!row) return []
+  return masterSelections
+    .filter((m) => m.when(row))
+    .map((m) => ({ target: m.target, label: m.label, value: String(row[m.target] ?? '') }))
+})
+{{- end }}
+{{- if .SelectionGate }}
+
+// The selection-action gate (spec/11 §2.3): a selection-bound collection entry
+// is enabled only when the selection is non-empty AND every selected row
+// satisfies every declared condition (the relations conjoin). The handlers
+// refuse too — a disabled control is a hint, not a fence.
+const selectionGuards = [
+{{- range .SelectionActions }}
+  {{ .When }},
+{{- end }}
+]
+const selectionAllowed = computed(() => selectionGuardHolds(rows.value, selectedRowKeys.value, selectionGuards))
+const selectionLabelField = '{{ .SelectionLabelField }}'
+const selectionSummary = computed(() => {
+  if (selectedRowKeys.value.length === 0) return ''
+  return selectedRows(rows.value, selectedRowKeys.value)
+    .map((row) => String(row[selectionLabelField] ?? ''))
+    .filter(Boolean)
+    .join('、')
+})
+{{- end }}
 
 function buildQuery(): Record<string, unknown> {
   const params: Record<string, unknown> = { {{ .Pager.SizeKey }}: pageSize.value, {{ .Pager.PageKey }}: page.value }
@@ -83,6 +152,43 @@ async function onDelete(row: any) {
   await remove{{ .Entity }}(row.id)
   await load()
 }
+{{- if .HasSelection }}
+
+function onSelectChange(value: (string | number)[]) {
+  selectedRowKeys.value = value
+}
+{{- end }}
+{{- range .CollectionActions }}
+
+// Collection-level action '{{ .Name }}' (RFC-0020 §4.3): the route is the
+// contract's, so the button calls exactly what the unified action endpoint
+// serves.
+{{ if .SelectionParam }}
+// A selection-bound command (S6a): the row set rides the declared binding
+// param and nothing else — a key the page cannot fill from the selection is
+// a gap the server's rings judge, not a value the page invents.
+async function on{{ pascal(.Function) }}() {
+  if ({{ if .SelectionGuard }}!selectionAllowed.value{{ else }}selectedRowKeys.value.length === 0{{ end }}) return
+  await {{ .Function }}({ {{ .SelectionParam }}: selectedRowKeys.value })
+  await load()
+}
+{{ else if .Kind == "export" }}
+async function on{{ pascal(.Function) }}() {
+  const { data } = await {{ .Function }}()
+  const url = URL.createObjectURL(new Blob([data]))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = '{{ .Entity }}.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+{{ else }}
+async function on{{ pascal(.Function) }}() {
+  await {{ .Function }}()
+  await load()
+}
+{{ end }}
+{{- end }}
 
 {{- if .Stats }}
 // The statistics region (S4-B): the cells and their json paths are the wire
@@ -175,6 +281,18 @@ const filterShapes = [
 {{- end }}
 ]
 const filterValues = ref<Record<string, string>>({})
+{{- if .FilterLinkages }}
+
+// The declared filter linkages (spec/11 §2.3). Each condition was compiled
+// against the bar's values, and the wire already refused a linkage whose source
+// or condition names a control the bar does not render. Same rule as the plain
+// target's list page; the cap shell only changes the page chrome.
+const filterLinkages = [
+{{- range .FilterLinkages }}
+  { source: '{{ .Source }}', target: '{{ .Target }}', when: {{ .When }} },
+{{- end }}
+]
+{{- end }}
 
 function filterQuery(): Record<string, unknown> {
   // The parameter name is the wire contract's, and the values are collected
@@ -184,6 +302,13 @@ function filterQuery(): Record<string, unknown> {
   for (const [name, value] of Object.entries(filterValues.value)) {
     if (value !== '') active[name] = value
   }
+{{- if .FilterLinkages }}
+  // The linkages run AFTER the direct controls: when a condition holds, the
+  // source control's value is merged under the target key — the fixed effect —
+  // and it replaces a direct value for that key, because the linkage is the
+  // more specific rule.
+  applyLinkages(active, filterValues.value, filterLinkages)
+{{- end }}
   return Object.keys(active).length > 0 ? { {{ .FilterQueryKey }}: active } : {}
 }
 
@@ -247,7 +372,24 @@ onMounted(() => {
 {{- if .CreatePath }}
       <t-button theme="primary" @click="router.push('{{ .CreatePath }}')">{{ "{{" }} t('common.create') {{ "}}" }}</t-button>
 {{- end }}
+{{- range .CollectionActions }}
+{{- if .SelectionParam }}
+      <t-button variant="outline" :disabled="{{ if .SelectionGuard }}!selectionAllowed{{ else }}selectedRowKeys.length === 0{{ end }}" @click="on{{ pascal(.Function) }}">{{ jsStr(.Label) }}</t-button>
+{{- else }}
+      <t-button variant="outline" @click="on{{ pascal(.Function) }}">{{ jsStr(.Label) }}</t-button>
+{{- end }}
+{{- end }}
+{{- if .SelectionGate }}
+      <span v-if="selectionSummary" class="selection-summary" v-text="'已选：' + selectionSummary"></span>
+{{- end }}
     </div>
+{{- if .BadgeCounts }}
+    <div class="badge-bar">
+      <!-- The badge counts the rows CURRENTLY LOADED that satisfy its condition
+           (spec/11 §2.3's fixed effect), which is why the text says "当前页". -->
+      <span v-for="b in badgeCounts" :key="b.target" class="badge" v-text="b.label + '：' + countRows(rows, b.when) + '（当前页）'"></span>
+    </div>
+{{- end }}
 {{- if .Stats }}
     <div class="stat-bar">
       <div v-for="cell in statCells" :key="cell.range + '.' + cell.metric" class="stat-card">
@@ -295,7 +437,7 @@ onMounted(() => {
       </t-space>
     </div>
 {{- end }}
-    <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover>
+    <t-table :data="rows" :columns="columns" row-key="id" :loading="loading" hover{{ if .HasSelection }} :selected-row-keys="selectedRowKeys" @select-change="onSelectChange"{{ end }}>
       <template #ops="{ row }">
         <t-space>
 {{- if .EditPath }}
@@ -305,6 +447,13 @@ onMounted(() => {
         </t-space>
       </template>
     </t-table>
+{{- if .MasterSelections }}
+    <!-- The detail strip (spec/11 §2.3): the selected row's target value,
+         shown only while that row satisfies the relation's condition. -->
+    <div v-if="masterDetail.length" class="master-detail">
+      <span v-for="m in masterDetail" :key="m.target" class="master-detail-item" v-text="m.label + '：' + m.value"></span>
+    </div>
+{{- end }}
     <t-pagination
       v-if="total > pageSize"
       v-model:current="page"
@@ -341,4 +490,8 @@ onMounted(() => {
 .bd-title { margin: 0 0 8px; font-size: 15px; }
 .filter-bar { margin: 12px 0; }
 .related-list { margin-top: 16px; }
+.badge-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.badge { border: 1px solid var(--td-component-border, #e7e7e7); border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+.master-detail { display: flex; gap: 16px; margin-top: 12px; padding: 8px 12px; background: var(--td-bg-color-container-hover, #f3f3f3); border-radius: 6px; }
+.selection-summary { color: var(--td-text-color-secondary, #666); font-size: 13px; }
 </style>

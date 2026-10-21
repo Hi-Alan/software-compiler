@@ -98,6 +98,26 @@ func orderForm(entries ...prespec.InteractionEntry) *presentation.Spec {
 	}
 }
 
+// orderList is the list-host counterpart of orderForm. Its columns carry one
+// plain column per BIR field the relations reference plus one composed column
+// whose Parts are slots but not row-valued columns — the two shapes spec/11
+// §2.3 item 8 distinguishes.
+func orderList(entries ...prespec.InteractionEntry) *presentation.Spec {
+	return &presentation.Spec{
+		Version: "0.1", App: "p",
+		Views: []prespec.View{{
+			ID: "order.list", Entity: "Order", Kind: "list",
+			Columns: []prespec.ColSpec{
+				{Name: "title", Label: "标题"},
+				{Name: "state", Label: "状态"},
+				{Name: "total", Label: "合计"},
+				{Name: "summary", Label: "摘要", Kind: "compose", Parts: []string{"amount", "total"}},
+			},
+			Interact: entries,
+		}},
+	}
+}
+
 // TestRuleBoundBindingDisciplines covers §2.3.2's four rules, one case each.
 // They are separate tests rather than a table because each names a DIFFERENT
 // fix for the author: a misspelled name, a kind with no projection, an ordering
@@ -424,25 +444,34 @@ func TestSlotsAreViewScoped(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		entry prespec.InteractionEntry
+		list  bool
 	}{
 		{"rule-bound target outside the view", prespec.InteractionEntry{
 			Kind: "conditional-required", Source: "amount", Target: "title",
 			Binding: "total_is_consistent", Effect: "require",
-		}},
+		}, false},
 		{"rule-bound source outside the view", prespec.InteractionEntry{
 			Kind: "conditional-required", Source: "state", Target: "total",
 			Binding: "total_is_consistent", Effect: "require",
-		}},
+		}, false},
 		{"pure-presentation target outside the view", prespec.InteractionEntry{
 			Kind: "filter-linkage", Source: "amount", Target: "state",
 			When: &prespec.ClosedPredicate{Field: "amount", Op: "is_not_empty"},
-		}},
+		}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			view := orderForm(tc.entry)
-			// `title` and `state` drop out of the view, so a relation naming
-			// either has left the universe §2.3 discipline 2 confines it to.
-			view.Views[0].Fields = []string{"amount", "total"}
+			// `state` drops out of the view, so a relation naming it has left the
+			// universe §2.3 discipline 2 confines it to. The list host is used for
+			// the pure-presentation case so the refusal is the slot rule, not the
+			// host rule.
+			var view *presentation.Spec
+			if tc.list {
+				view = orderList(tc.entry)
+				view.Views[0].Columns = []prespec.ColSpec{{Name: "amount"}, {Name: "total"}}
+			} else {
+				view = orderForm(tc.entry)
+				view.Views[0].Fields = []string{"amount", "total"}
+			}
 			_, diags := presentation.ExpandInteractions(view, interactDoc())
 			if !hasCode(diags, "PRES-002") {
 				t.Fatalf("expected PRES-002, got %v", summarize(diags))
@@ -517,14 +546,98 @@ func TestClosedPredicateSetMatchesTheActionPath(t *testing.T) {
 	for op := range ops {
 		// A value-carrying operator with no value is its own refusal
 		// (TestPredicateNeedsItsOperand), so the operand is supplied here: this
-		// case is about the OPERATOR being in the set, not about the value.
-		_, diags := presentation.ExpandInteractions(orderForm(prespec.InteractionEntry{
-			Kind: "filter-linkage", Source: "amount", Target: "total",
-			When: &prespec.ClosedPredicate{Field: "amount", Op: op, Values: []string{"0"}},
+		// case is about the OPERATOR being in the set, not about the value. The
+		// host is a list and the slots are plain columns, so the accepted set is
+		// the operator's doing alone.
+		_, diags := presentation.ExpandInteractions(orderList(prespec.InteractionEntry{
+			Kind: "filter-linkage", Source: "state", Target: "total",
+			When: &prespec.ClosedPredicate{Field: "state", Op: op, Values: []string{"0"}},
 		}), interactDoc())
-		if hasCode(diags, "PAT-VAL-020") {
-			t.Errorf("op %q is in the shared closed set but the relation validator rejected it", op)
+		if len(diags) != 0 {
+			t.Errorf("op %q is in the shared closed set but the relation validator refused it: %v", op, summarize(diags))
 		}
+	}
+}
+
+// TestPurePresentationHostMustBeAList is spec/11 §2.3 item 7. The class's four
+// fixed effects read the list's rows and filter bar; a form view owns neither,
+// so accepting the declaration would ship a shell with nothing to drive.
+func TestPurePresentationHostMustBeAList(t *testing.T) {
+	entry := prespec.InteractionEntry{
+		Kind: "filter-linkage", Source: "state", Target: "total",
+		When: &prespec.ClosedPredicate{Field: "state", Op: "equals", Values: []string{"approved"}},
+	}
+	_, diags := presentation.ExpandInteractions(orderForm(entry), interactDoc())
+	if !hasCode(diags, "PRES-015") {
+		t.Fatalf("expected PRES-015 for a pure-presentation relation on a form view, got %v", summarize(diags))
+	}
+	if !anyMessageContains(diags, "MUST be declared on a list view") {
+		t.Errorf("the refusal does not name the host it requires: %v", summarize(diags))
+	}
+	rels, diags := presentation.ExpandInteractions(orderList(entry), interactDoc())
+	if len(diags) != 0 {
+		t.Fatalf("the same relation on a list view must be accepted: %v", summarize(diags))
+	}
+	if len(rels) != 1 || rels[0].Class != presentation.ClassPurePresentation {
+		t.Fatalf("expected one accepted pure-presentation relation, got %+v", rels)
+	}
+}
+
+// TestPurePresentationSlotsMustBePlainColumns is spec/11 §2.3 item 8. A
+// composed column has no single value and its Parts are row keys the composed
+// cell reads, so a relation naming either would guard over `undefined` —
+// accepted and silently inert, which is the failure this rule refuses.
+func TestPurePresentationSlotsMustBePlainColumns(t *testing.T) {
+	cases := []struct {
+		name   string
+		entry  prespec.InteractionEntry
+		wantAt string
+	}{
+		{"source names the composed column", prespec.InteractionEntry{
+			Kind: "badge-count", Source: "summary", Target: "state",
+			When: &prespec.ClosedPredicate{Field: "state", Op: "is_not_empty"},
+		}, ".source"},
+		{"target names one of the composed column's parts", prespec.InteractionEntry{
+			Kind: "master-selection", Target: "amount",
+			When: &prespec.ClosedPredicate{Field: "state", Op: "is_not_empty"},
+		}, ".target"},
+		{"when reads one of the composed column's parts", prespec.InteractionEntry{
+			Kind: "selection-action", Target: "state",
+			When: &prespec.ClosedPredicate{Field: "amount", Op: "is_not_empty"},
+		}, ".when.field"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, diags := presentation.ExpandInteractions(orderList(tc.entry), interactDoc())
+			var found bool
+			for _, d := range diags {
+				if d.Code != "PRES-002" {
+					continue
+				}
+				if !anyMessageContains([]diagnostic.Diagnostic{d}, "plain list column") {
+					t.Errorf("PRES-002 does not say the slot is not a plain column: %s", d.Message)
+				}
+				if !strings.HasSuffix(d.Location, tc.wantAt) {
+					t.Errorf("PRES-002 location = %q, want it to name %q", d.Location, tc.wantAt)
+				}
+				found = true
+			}
+			if !found {
+				t.Fatalf("expected PRES-002 for a composed slot, got %v", summarize(diags))
+			}
+			if hasCode(diags, "PAT-VAL-020") || hasCode(diags, "PRES-015") {
+				t.Errorf("the plain-column refusal must be the only one reported: %v", summarize(diags))
+			}
+		})
+	}
+	// The positive half: a plain column in any of the three positions is
+	// accepted — the rule narrows the slot set, it does not forbid the class.
+	_, diags := presentation.ExpandInteractions(orderList(prespec.InteractionEntry{
+		Kind: "badge-count", Source: "state", Target: "title",
+		When: &prespec.ClosedPredicate{Field: "state", Op: "is_not_empty"},
+	}), interactDoc())
+	if len(diags) != 0 {
+		t.Fatalf("plain columns must be accepted, got %v", summarize(diags))
 	}
 }
 

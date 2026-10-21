@@ -524,10 +524,48 @@ type FrontendPageContext struct {
 	// assembled.
 	RowCommands []FrontActionView
 	// HasSelection reports whether any mounted collection entry reads a
-	// row set (a command binding a `selection` source). The page then
-	// renders a selection column: a batch entry with nothing to select is
-	// a button that cannot be pressed.
+	// row set (a command binding a `selection` source) — or a
+	// master-selection relation reads the selection. The page then renders a
+	// selection column: a batch entry with nothing to select is a button that
+	// cannot be pressed.
 	HasSelection bool
+	// SelectionMode is the selection column's TDesign type: "multiple" when a
+	// selection-bound collection entry mounts, "single" when only
+	// master-selection reads the selection. Empty when the page selects
+	// nothing; the template then emits no column.
+	SelectionMode string
+	// The four lists below are the page's pure-presentation relations
+	// (spec/11 §2.3), split by Kind. The split is a build-time one because Jet
+	// can range a field but not a method, and a single list the template
+	// switched on would carry four dead branches on every page.
+	//
+	// HasListInteractions reports that any of them is non-empty — the gate for
+	// importing the shared helpers at all. A page with no relations imports
+	// nothing new, which keeps every existing artifact byte-identical.
+	HasListInteractions bool
+	FilterLinkages      []ListInteractionView
+	BadgeCounts         []ListInteractionView
+	MasterSelections    []ListInteractionView
+	SelectionActions    []ListInteractionView
+	// SelectionGate reports that the selection-action conditions have an entry
+	// to gate: a selection-bound collection action is mounted, which is also
+	// what gives the page its multiple selection column. A page whose target
+	// mounts no batch entry has nothing for the gate to enable, and emitting
+	// the gate there would reference a selection ref the page does not own.
+	SelectionGate bool
+	// UsesSelectedRows reports that something on the page reads the selection
+	// as rows — the master-selection strip or the batch summary. It gates the
+	// helper import so a page that declares neither imports nothing extra.
+	UsesSelectedRows bool
+	// SelectionLabelField is the column the batch selection summary reads its
+	// names from: the first selection-action's target. Empty when the page
+	// declares no selection-action relation.
+	SelectionLabelField string
+	// UsesComputed reports whether the emitted script imports Vue's
+	// `computed`, which the breakdown tables and the selection guard need.
+	// It is computed here rather than tested in the template because Jet has no
+	// `or` over four fields that would read clearly.
+	UsesComputed bool
 
 	// Relations are the page's cross-slot relations (S6a). Each carries a guard
 	// expression over the reactive `form` and the effect to apply when it holds.
@@ -1138,6 +1176,7 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 			}
 			if a.SelectionParam != "" {
 				ctx.HasSelection = true
+				ctx.SelectionMode = "multiple"
 			}
 			ctx.CollectionActions = append(ctx.CollectionActions, a)
 		}
@@ -1324,8 +1363,19 @@ func buildListPageContext(r *Renderer, p *tir.Page, actions map[string][]wire.Ac
 					})
 				}
 			}
+			// The pure-presentation face (spec/11 §2.3): the wire validated it
+			// against the query face, and the renderer compiles each condition
+			// through the same predicate compiler a form relation uses. The
+			// compiled guards are what the template evaluates — no operator is
+			// parsed in the browser.
+			if len(view.Interactions) > 0 {
+				if err := ctx.applyInteractions(view.Interactions); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
+	ctx.UsesComputed = len(ctx.Breakdowns) > 0 || len(ctx.MasterSelections) > 0 || ctx.SelectionGate
 	return ctx, nil
 }
 

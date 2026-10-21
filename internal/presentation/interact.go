@@ -387,7 +387,8 @@ func validateRuleBound(view View, entity *bir.Entity, slots map[string]bool, ent
 }
 
 // validatePurePresentation applies the pure-presentation class's rules: no
-// binding, no free effect, and a closed-set `when` over the view's own slots.
+// binding, no free effect, a closed-set `when` over the view's own slots, a
+// list host, and row-valued slots that are plain columns.
 func validatePurePresentation(view View, entity *bir.Entity, slots map[string]bool, entry prespec.InteractionEntry, rel Relation, loc string, add func(code, message, where string)) (Relation, bool) {
 	if entry.Binding != "" {
 		add("PRES-001", fmt.Sprintf(
@@ -412,8 +413,54 @@ func validatePurePresentation(view View, entity *bir.Entity, slots map[string]bo
 	if !ok {
 		return rel, false
 	}
+	// The host rule (spec/11 §2.3 item 7). The class's four fixed effects read
+	// the list's rows and filter bar: a filter link merges into the list read,
+	// a badge counts loaded rows, and the selection effects read the row set.
+	// A form owns none of those, so the declaration is refused rather than
+	// accepted as a shell with nothing to drive.
+	if view.Kind != "list" {
+		add("PRES-015", fmt.Sprintf(
+			"pure-presentation interaction %q MUST be declared on a list view: its effect reads the list's rows and filter bar, which a %q view does not own (view %q)",
+			entry.Kind, view.Kind, view.ID), loc)
+		return rel, false
+	}
+	// The plain-column rule (spec/11 §2.3 item 8). Each of these slots is read
+	// as one row value (or one filter-bar value that mirrors a column). A
+	// composed column has no value of its own, and its parts are row keys the
+	// composed cell consumes — rendering either as the relation's subject would
+	// read `undefined`, which is the silent shell this rule refuses.
+	plain := plainListColumns(view)
+	for _, slot := range []struct{ name, field string }{
+		{"source", entry.Source},
+		{"target", entry.Target},
+		{"when.field", entry.When.Field},
+	} {
+		if slot.field == "" {
+			continue
+		}
+		if !plain[slot.field] {
+			add("PRES-002", fmt.Sprintf(
+				"interaction %s %q is not a plain list column: a pure-presentation effect reads one row value, and a composed column (or one of its parts) has no single value to read; declare the field as its own column",
+				entry.Kind, slot.field), loc+"."+slot.name)
+			return rel, false
+		}
+	}
 	rel.RequiredTarget = entity != nil && birFieldRequired(entity, entry.Target)
 	return rel, true
+}
+
+// plainListColumns is the set of the view's columns that carry a single value:
+// a plain column. A composed column (`kind: compose`) has no value of its own —
+// its Parts are the row keys its cell function reads — so neither it nor its
+// Parts belongs here.
+func plainListColumns(view View) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range view.Columns {
+		if c.Kind == "" && len(c.Parts) == 0 {
+			out[c.Name] = true
+		}
+	}
+	return out
 }
 
 // validateAdvisoryRelation applies §2.3.3's four restrictions. Restrictions 1

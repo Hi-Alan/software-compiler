@@ -60,6 +60,11 @@ type FrontActionView struct {
 	// binds nothing from the selection, which is what keeps the list page
 	// from growing a selection column no entry reads.
 	SelectionParam string
+	// SelectionGuard reports that the page declares selection-action
+	// relations (spec/11 §2.3), whose conjunction the entry's enabled state
+	// and handler both honour. False on every page that declares none, so the
+	// entry renders exactly as it did before the class existed.
+	SelectionGuard bool
 	// RowPayload is the row-level entry's request body: one key per
 	// binding the row can fill, in binding order. Empty when the action
 	// declares no such entry.

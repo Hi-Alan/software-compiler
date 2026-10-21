@@ -113,6 +113,12 @@ type ViewShape struct {
 	// reads one of the host entity's own collection edges, through its own
 	// independent source.
 	Related []*RelatedShape `yaml:"related,omitempty"`
+	// Interactions are the view's pure-presentation relations (spec/11 §2.3):
+	// the four fixed effects a list page renders as client behaviour. They
+	// carry the closed-set condition and nothing else — the effect is implied
+	// by Kind, and the filter-linkage's source/target were checked against the
+	// query face this contract composes.
+	Interactions []PureInteractionShape `yaml:"interactions,omitempty"`
 }
 
 // Source is one endpoint a view reads.
@@ -327,6 +333,11 @@ func Wire(dp *projection.Projection, backend *tir.Backend, frontend *tir.Fronten
 			attachFilters(&shape, page.Layout.Blocks, dpEnt, fieldsByEntity[page.Entity], &diags)
 			attachRelated(&shape, page.Layout.Blocks, dpByEntity, baseByEntity, backend.Relations, fieldsByEntity, &diags)
 		}
+		// The pure-presentation face runs whether or not the page declares a
+		// layout: three of the four effects need no region, and a linkage with
+		// no bar must be refused by the cross-check rather than dropped by a
+		// layout guard.
+		attachInteractions(&shape, page.Relations, &diags)
 		out.Views = append(out.Views, shape)
 	}
 
