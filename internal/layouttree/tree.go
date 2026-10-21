@@ -133,8 +133,14 @@ type Slot struct {
 
 // UsesTree reports whether a layout declaration uses mode+slots rather than the
 // legacy blocks form.
+//
+// Slots alone count: a declaration that writes `slots` and forgets `mode` is an
+// ATTEMPT at the tree form, not a legacy one. Reading it as legacy silently
+// discarded the slots and rendered a three-region page the author never asked
+// for; reading it as tree lets ValidateDeclaration refuse it (PRES-001) as a
+// form §3 does not define.
 func UsesTree(d *prespec.LayoutDecl) bool {
-	return d != nil && strings.TrimSpace(d.Mode) != ""
+	return d != nil && (strings.TrimSpace(d.Mode) != "" || len(d.Slots) > 0)
 }
 
 // Parse normalizes a layout declaration into a tree. It never fails: a
@@ -233,8 +239,12 @@ func parseTemplate(mode, side string, slots map[string]prespec.LayoutSlot) Node 
 	children := map[string]Node{}
 	mainSeen := false
 	for name, raw := range slots {
-		child, isMain := parseSlotContent(raw)
-		if isMain {
+		child, _ := parseSlotContent(raw)
+		// CountMain, not parseSlotContent's isMain: a $main inside a NESTED
+		// template is still the page's one table. Reading only the direct shape
+		// injected a second default $main above it, and PRES-053 then refused a
+		// declaration that stated the marker exactly once.
+		if CountMain(child) > 0 {
 			mainSeen = true
 		}
 		children[name] = child
@@ -307,11 +317,18 @@ func parseArrange(a *prespec.LayoutArrange) Node {
 	for _, item := range a.Items {
 		if item.IsMain {
 			// An arrange group carrying $main renders the table in the group's
-			// flow; the group then has no blocks of its own. Recorded as a slot
-			// so CountMain finds it and the frontend renders it where the group
-			// stands, rather than hoisting it out of the group.
+			// flow. Recorded as a slot so CountMain finds it and the frontend
+			// renders it where the group stands, rather than hoisting it out of
+			// the group.
+			//
+			// The loop does NOT stop here: returning at the first marker
+			// silently discarded every item after it, so an author who wrote
+			// `[$main, block]` got a group with the block missing and no
+			// finding. Later markers are appended too, which is what lets
+			// CountMain report two $main markers as PRES-053 instead of
+			// swallowing the second.
 			n.Slots = append(n.Slots, Slot{Name: MainMarker, Node: Node{Type: NodeMain}})
-			return n
+			continue
 		}
 		if item.Block != nil {
 			n.Blocks = append(n.Blocks, *item.Block)
@@ -456,7 +473,8 @@ func Validate(n Node, depth int, path string, add func(code, path, message strin
 //
 // A declaration that mixes the forms is refused and NOT walked further: the two
 // forms mean different trees, so every finding after this point would be about a
-// tree the author never wrote.
+// tree the author never wrote. Slots without a mode is refused for the same
+// reason — it is a third shape §3 does not define.
 //
 // The legacy form returns after the mixing check and is not walked at all. Its
 // tree is SYNTHESIZED by this package, not written by the author: every node in
@@ -465,10 +483,19 @@ func Validate(n Node, depth int, path string, add func(code, path, message strin
 // construction (see MaxDepth). Its only author-written facts are the three
 // positions, which the Expand checks (PRES-018).
 func ValidateDeclaration(d *prespec.LayoutDecl, n Node, path string, add func(code, path, message string)) {
-	hasMode := UsesTree(d)
+	hasMode := strings.TrimSpace(d.Mode) != ""
+	hasSlots := len(d.Slots) > 0
 	hasBlocks := len(d.Blocks) > 0
 	if hasMode && hasBlocks {
 		add("PRES-055", path, "layout cannot mix mode+slots with blocks — use one authoring form: mode+slots for a named template, blocks+position for the legacy three-region page")
+		return
+	}
+	// Slots without a mode is neither authoring form: the slot map has no
+	// meaning until a mode's slot list names its keys, so there is no tree to
+	// validate and no default worth inventing (assuming side-main would render
+	// a page the author never wrote). It is refused once, here.
+	if hasSlots && !hasMode {
+		add("PRES-001", path, "layout declares `slots` without a `mode`: the tree form is `mode`+`slots`, where the mode's slot list is what gives the map its keys — add `mode`, or write the legacy blocks+position form")
 		return
 	}
 	if !hasMode {

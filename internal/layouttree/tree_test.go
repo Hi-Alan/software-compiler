@@ -185,6 +185,82 @@ func TestArrangeCarryingMainKeepsTheTableInItsFlow(t *testing.T) {
 	}
 }
 
+// TestArrangeKeepsItemsAfterMain: an arrange group is a flow, so the marker's
+// position among its items is the author's statement of where the table sits.
+// Stopping at the marker dropped every later item with no finding, and the page
+// rendered a group that was missing a region its declaration names.
+func TestArrangeKeepsItemsAfterMain(t *testing.T) {
+	slot := prespec.LayoutSlot{Arrange: &prespec.LayoutArrange{
+		Arrange: "stack",
+		Items:   []prespec.LayoutArrangeItem{{IsMain: true}, {Block: &prespec.LayoutBlock{Kind: "stat-bar"}}},
+	}}
+	d := &prespec.LayoutDecl{Mode: "stack-2", Slots: map[string]prespec.LayoutSlot{"bottom": slot}}
+	if got := validate(d); len(got) != 0 {
+		t.Fatalf("[$main, block] is a legal group, got %v", codes(got))
+	}
+	arr := findArrange(Parse(d))
+	if arr == nil {
+		t.Fatal("arrange group did not survive parsing")
+	}
+	if len(arr.Blocks) != 1 || arr.Blocks[0].Kind != "stat-bar" {
+		t.Fatalf("the item after $main was dropped: group blocks = %v, want one stat-bar", arr.Blocks)
+	}
+	if CountMain(*arr) != 1 {
+		t.Fatalf("the $main inside the group was lost: main count = %d", CountMain(*arr))
+	}
+}
+
+// TestArrangeWithTwoMainsIsPres053: with the walk stopping at the first marker,
+// a second one was unreachable and the page rendered one table while its
+// declaration stated two. Both survive parsing now, so the count check fires.
+func TestArrangeWithTwoMainsIsPres053(t *testing.T) {
+	slot := prespec.LayoutSlot{Arrange: &prespec.LayoutArrange{
+		Arrange: "stack",
+		Items:   []prespec.LayoutArrangeItem{{IsMain: true}, {IsMain: true}},
+	}}
+	got := validate(&prespec.LayoutDecl{Mode: "stack-2", Slots: map[string]prespec.LayoutSlot{"bottom": slot}})
+	if !hasCode(got, "PRES-053") {
+		t.Fatalf("two $main markers in one group must be PRES-053, got %v", codes(got))
+	}
+}
+
+// TestNestedMainIsNotCountedTwice: stack-3's `middle` defaults to $main when the
+// declaration states no marker. A nested template that DOES state one is the
+// page's table, so the default must not inject a second one above it — that
+// produced PRES-053 against a declaration that named the marker exactly once.
+func TestNestedMainIsNotCountedTwice(t *testing.T) {
+	nested := prespec.LayoutSlot{Nested: &prespec.LayoutDecl{Mode: "side-main", Slots: map[string]prespec.LayoutSlot{
+		"main": mainOnly(),
+		"side": blockSlot(statBar()),
+	}}}
+	d := &prespec.LayoutDecl{Mode: "stack-3", Slots: map[string]prespec.LayoutSlot{
+		"top":    nested,
+		"bottom": blockSlot(filterBar()),
+	}}
+	got := validate(d)
+	if hasCode(got, "PRES-053") {
+		t.Fatalf("the nested $main must satisfy the default, got %v", codes(got))
+	}
+	if n := CountMain(Parse(d)); n != 1 {
+		t.Fatalf("the parsed tree carries %d $main markers, want 1", n)
+	}
+}
+
+// TestSlotsWithoutModeIsPres001: §3 defines two authoring forms, mode+slots and
+// blocks+position. A slot map with no mode belongs to neither — it cannot be
+// read against a mode's slot list and must not be reinterpreted as the legacy
+// three-region page, which is a geometry the author never wrote.
+func TestSlotsWithoutModeIsPres001(t *testing.T) {
+	d := &prespec.LayoutDecl{Slots: map[string]prespec.LayoutSlot{"top": blockSlot(statBar())}}
+	got := validate(d)
+	if len(got) != 1 || got[0].Code != "PRES-001" {
+		t.Fatalf("slots without mode must be exactly one PRES-001, got %v", codes(got))
+	}
+	if blocks := Blocks(Parse(d)); len(blocks) != 0 {
+		t.Fatalf("the slots were reinterpreted as a legacy page: %v", blocks)
+	}
+}
+
 // TestArrangeOutsideClosedSetIsRefused: `arrange: masonry` is PRES-051, and the
 // message quotes the closed set — a refusal that only says "invalid" leaves the
 // author with three legal words to find on their own.
@@ -217,7 +293,7 @@ func TestDepthThreeIsLegalAndDepthFourIsRefused(t *testing.T) {
 	legal := &prespec.LayoutDecl{Mode: "stack-2", Slots: map[string]prespec.LayoutSlot{
 		"top": blockSlot(statBar()),
 		"bottom": {Nested: &prespec.LayoutDecl{Mode: "stack-2", Slots: map[string]prespec.LayoutSlot{
-			"top": blockSlot(filterBar()),
+			"top":    blockSlot(filterBar()),
 			"bottom": mainOnly(),
 		}}},
 	}}
@@ -272,7 +348,7 @@ func TestNonNestableModeIsRefusedBelowTheRoot(t *testing.T) {
 	for _, mode := range []string{"dbl-side", "nsew"} {
 		t.Run(mode, func(t *testing.T) {
 			d := &prespec.LayoutDecl{Mode: "stack-2", Slots: map[string]prespec.LayoutSlot{
-				"top": blockSlot(statBar()),
+				"top":    blockSlot(statBar()),
 				"bottom": {Nested: &prespec.LayoutDecl{Mode: mode, Slots: map[string]prespec.LayoutSlot{"main": mainOnly()}}},
 			}}
 			got := validate(d)

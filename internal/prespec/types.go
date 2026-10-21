@@ -3,6 +3,7 @@ package prespec
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -140,8 +141,40 @@ func (s *LayoutSlot) UnmarshalYAML(value *yaml.Node) error {
 		for i := 0; i+1 < len(value.Content); i += 2 {
 			keys[value.Content[i].Value] = true
 		}
+		hasMain := keys["main"] || keys["$main"]
+		hasArrange := keys["arrange"] || keys["items"]
+		hasTemplate := keys["mode"] || keys["slots"] || keys["side"]
+		shapes := 0
+		for _, present := range []bool{hasMain, hasArrange, hasTemplate} {
+			if present {
+				shapes++
+			}
+		}
+		if shapes > 1 {
+			return fmt.Errorf("a slot must declare exactly one shape (the $main marker, a nested `mode` template, or `arrange`); got a map mixing two or more, which would make the reader guess which one wins")
+		}
+		rejectUnknown := func(allowed ...string) error {
+			ok := map[string]bool{}
+			for _, key := range allowed {
+				ok[key] = true
+			}
+			unknown := make([]string, 0, len(keys))
+			for key := range keys {
+				if !ok[key] {
+					unknown = append(unknown, key)
+				}
+			}
+			if len(unknown) == 0 {
+				return nil
+			}
+			sort.Strings(unknown)
+			return fmt.Errorf("slot carries unknown key %q; keys for this shape are %s", unknown[0], strings.Join(allowed, ", "))
+		}
 		switch {
-		case keys["main"] || keys["$main"]:
+		case hasMain:
+			if err := rejectUnknown("main", "$main"); err != nil {
+				return err
+			}
 			var marker struct {
 				Main  bool `yaml:"main"`
 				DMain bool `yaml:"$main"`
@@ -154,17 +187,20 @@ func (s *LayoutSlot) UnmarshalYAML(value *yaml.Node) error {
 			}
 			s.IsMain = true
 			return nil
-		case keys["arrange"] || keys["items"]:
+		case hasArrange:
+			if err := rejectUnknown("arrange", "items", "columns"); err != nil {
+				return err
+			}
 			var a LayoutArrange
 			if err := value.Decode(&a); err != nil {
 				return err
 			}
-			if _, alsoTemplate := keys["mode"]; alsoTemplate {
-				return fmt.Errorf("a slot may declare either `arrange` or a nested `mode`, not both")
-			}
 			s.Arrange = &a
 			return nil
-		case keys["mode"] || keys["slots"] || keys["side"]:
+		case hasTemplate:
+			if err := rejectUnknown("mode", "slots", "side"); err != nil {
+				return err
+			}
 			var nested LayoutDecl
 			if err := value.Decode(&nested); err != nil {
 				return err
@@ -196,7 +232,7 @@ type LayoutArrange struct {
 // Block is set; an item with neither is a schema-level rejection rather than a
 // silently dropped member.
 type LayoutArrangeItem struct {
-	IsMain bool `yaml:"-"`
+	IsMain bool         `yaml:"-"`
 	Block  *LayoutBlock `yaml:"-"`
 }
 
