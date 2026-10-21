@@ -50,6 +50,11 @@ func Validate(doc *Document, snap *Snapshot) []diagnostic.Diagnostic {
 		path := "queries[" + q.ID + "]"
 		if q.ID == "" {
 			path = fmt.Sprintf("queries[%d]", i)
+			// An unnamed query cannot be referenced by a compare twin or by
+			// any consumer, and reporting it as "illegal" keeps one code for
+			// the id's validity (the same condition duplicate ids violate).
+			out = append(out, pres("PRES-033", path+".id",
+				"query id MUST be non-empty"))
 		}
 		if q.ID != "" {
 			if seenID[q.ID] {

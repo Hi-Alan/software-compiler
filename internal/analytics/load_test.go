@@ -135,6 +135,31 @@ queries:
 	}
 }
 
+// TestRequireWindowRejectsUnknownKey: the window object is decoded through a
+// custom unmarshaller, so KnownFields(true) never sees inside it. Without an
+// explicit key whitelist a typo (`windo_days`) was silently dropped, and the
+// require then inherited a window the author did not ask for.
+func TestRequireWindowRejectsUnknownKey(t *testing.T) {
+	raw := []byte(`version: "0.1"
+app: crm
+queries:
+  - id: q
+    entity: Deal
+    requires:
+      - {entity: Visit, correlate: customer, date_field: visited_on, window: {period: month, windo_days: 30}}
+`)
+	_, diags := analytics.Decode(raw, "analysis.yaml")
+	if len(diags) != 1 {
+		t.Fatalf("want exactly 1 diagnostic, got %d: %v", len(diags), diags)
+	}
+	if diags[0].Code != "PROC-004" {
+		t.Errorf("code = %s, want PROC-004", diags[0].Code)
+	}
+	if !strings.Contains(diags[0].Message, "windo_days") {
+		t.Errorf("message must name the unknown key, got %q", diags[0].Message)
+	}
+}
+
 // TestDecodeIsDeterministic guards the byte-determinism acceptance property at
 // the decode layer: the same bytes must yield the same document every time.
 func TestDecodeIsDeterministic(t *testing.T) {

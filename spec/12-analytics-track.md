@@ -72,7 +72,9 @@
    （`internal/analytics/validate.go:37-40`）。会话路径使用 `app_mismatch`（§5.4）。
 4. 解码 MUST 严格：未知键 MUST 以 `PROC-004` 拒绝，不得静默忽略
    （`internal/analytics/load.go:38-56`）。这一条针对最常见的失败模式：把 `metrics` 写成
-   `metirc` 后查询静默消失。
+   `metirc` 后查询静默消失。严格性 MUST 同样覆盖自定义解码的嵌套对象——
+   `requires[].window` 的未知键 MUST 报 `PROC-004` 并点名该键
+   （`internal/analytics/types.go`，`RequireWindow.UnmarshalYAML`）。
 5. 文档 MUST 至少声明一条 query；零条 MUST 以 `PRES-041` 拒绝
    （`internal/analytics/validate.go:41-45`）。
 
@@ -82,7 +84,7 @@
 
 | 键 | 必填 | 语义 | 校验 |
 |----|------|------|------|
-| `id` | 是 | 查询标识；结果与产物按它索引 | 非空、同文档唯一；重复 `PRES-033` |
+| `id` | 是 | 查询标识；结果与产物按它索引 | 非空、同文档唯一；空 id 与重复 id 均为 `PRES-033`（N4 见 §7） |
 | `label` | 否 | 呈现标签；不参与语义 | — |
 | `entity` | 是 | 被查询实体 | 未声明 `PRES-034` |
 | `date_field` | 否 | 窗口锚点；缺省 `created_at` | 必须是 `date`/`datetime` 或系统锚点；否则 `PRES-039` |
@@ -211,10 +213,10 @@
 ```
 G0  前置编译 + 严格解码 + app 匹配
 G1  Compile：语义诊断 + 字段授权            ── 失败：不写任何产物
-G2  写 analytics.ir.json（可追溯）
-G3  选择 target + 解析 storage 词汇          ── 失败：只有 analytics.ir.json 存在
-G4  GenerateArtifacts（SQL + manifest + slots 一次调用）
-G5  ValidateTwinLinks（PRES-069）             ── 失败：不写 SQL/manifest
+G2  选择 target + 解析 storage 词汇          ── 失败：不写任何产物
+G3  GenerateArtifacts（SQL + manifest + slots 一次调用）── 失败：不写任何产物
+G4  ValidateTwinLinks（PRES-069）             ── 失败：不写任何产物
+G5  创建输出目录，写 analytics.ir.json（可追溯，首写）
 G6  写 sql/*.sql 与 analytics.json
 G7  BuildCatalog（只从 snapshot 投影）        ── 写 catalog.json
 G8  写 analytics.slots.json
@@ -225,19 +227,21 @@ G10 写 SKILL.md（once）
 条款：
 
 1. G1 失败 MUST NOT 留下任何产物。实现先在内存完成编译与授权，再进入写文件路径。
-2. `analytics.ir.json` MUST 第一个写；它是「语句可被追溯回哪次降级」的唯一凭据
-   （`cmd/scc/analytics.go:169-182`）。
-3. SQL、manifest、slots MUST 由**同一次** `GenerateArtifacts` 调用产生。槽位记号只存在于
-   语句文本内；从别处推导槽位清单会命名一个文本不存在的占位符，宿主无法检测
-   （`cmd/scc/analytics.go:193-200`）。
-4. `PRES-069` 孪生链接检查 MUST 在 SQL 与 manifest 落盘前完成：manifest 不得指向不存在的
-   基线、两条孪生不得共享基线、非孪生不得带 `compare_of`（`cmd/scc/analytics.go:202-213`）。
-   **准确保证是「不写 SQL/manifest」**；`analytics.ir.json` 已在前一步写出。
-5. `catalog.json` MUST 从 snapshot 投影，MUST NOT 从某个呈现视图的 ReadShape 投影
+2. G2–G4 MUST 在创建输出目录之前全部完成。任一失败 MUST NOT 留下
+   `analytics.ir.json`：一次失败的构建不得看起来像部分成功（`writeAnalyticsArtifacts`，
+   `cmd/scc/analytics.go`；ANL-CONF-003）。
+3. G4 通过后，`analytics.ir.json` MUST 是第一个写入的文件；它是「语句可被追溯回哪次降级」
+   的唯一凭据。
+4. SQL、manifest、slots MUST 由**同一次** `GenerateArtifacts` 调用产生。槽位记号只存在于
+   语句文本内；从别处推导槽位清单会命名一个文本不存在的占位符，宿主无法检测。
+5. `PRES-069` 孪生链接检查 MUST 在创建输出目录之前完成：manifest 不得指向不存在的
+   基线、两条孪生不得共享基线、非孪生不得带 `compare_of`。**准确保证是「不写任何产物」**，
+   包括 `analytics.ir.json`（见条款 2）。
+6. `catalog.json` MUST 从 snapshot 投影，MUST NOT 从某个呈现视图的 ReadShape 投影
    （`catalog.go:13-22`）。
-6. 五个 JSON MUST 以 UTF-8、缩进 JSON、末尾换行写出，使两次相同编译逐字节相同。
-7. `SKILL.md` MUST 经 `WriteOnce` 写出；已存在的文件 MUST 原样保留，构建结果 MUST 报告
-   「保留」而非「写入」（`cmd/scc/analytics.go:280-309`）。
+7. 五个 JSON MUST 以 UTF-8、缩进 JSON、末尾换行写出，使两次相同编译逐字节相同。
+8. `SKILL.md` MUST 经 `WriteOnce` 写出；已存在的文件 MUST 原样保留，构建结果 MUST 报告
+   「保留」而非「写入」。
 
 ### 4.3 各产物的额外约束
 
@@ -467,7 +471,7 @@ Condition 归属以本章为准，命名空间与状态登记以 [spec/06 §5.3]
 | 族 | 码 | 用途 |
 |----|----|------|
 | 处理 | `PROC-001` `PROC-004` `PROC-005` | spec 版本 / 严格解码 / 输入不可读 |
-| 文档 | `PRES-001` `PRES-033` `PRES-041` | app 不符 / id 重复 / 零 query |
+| 文档 | `PRES-001` `PRES-033` `PRES-041` | app 不符 / id 空或重复 / 零 query |
 | 形状 | `PRES-034`–`PRES-047` | 实体、字段、agg、filter、窗口、via、bucket、compare 组合 |
 | 分析独有 | `PRES-061`–`PRES-069` | correlate、时态、窗口继承、per、link、duration、孪生链接 |
 
@@ -477,6 +481,12 @@ Condition 归属以本章为准，命名空间与状态登记以 [spec/06 §5.3]
 **一号多义显式许可。** `PRES-001` 在本章的 Condition 是「`app` 与编译应用不符」
 （§3.1 第 3 条）；与 [spec/11 §5](11-presentation-authoring.md) 的 PS 结构违规共用一号。
 两处载体不同、判定阶段不同，按 [spec/06 §5.3.3 N4](06-processing-and-diagnostics.md) 显式登记。
+
+`PRES-033` 在本章承载两个 Condition，按 N4 显式许可：**id 为空**与 **id 重复**。
+两者的 Location 都是 `queries[i].id`，作者按 message 区分——空 id 的 message 为
+「query id MUST be non-empty」，重复 id 的 message 点名重复的值。合用一个号是因为二者
+是同一个不变量「id MUST 是本文档内唯一且非空的引用键」的两个违例方向；拆号会让作者在
+同一位置拿到两种「id 非法」而无法据此改写。
 
 ---
 

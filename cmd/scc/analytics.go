@@ -123,10 +123,9 @@ func runAnalytics(args []string) {
 		fatal("invalid analysis spec %s", specPath)
 	}
 
-	if doc.App != "" && doc.App != checked.Business.App.Name {
-		fatal("analysis spec is for app %q but %s declares %q",
-			doc.App, input, checked.Business.App.Name)
-	}
+	// The app check belongs to analytics.Validate (PRES-001), which Compile
+	// runs below. Checking it here first would replace a structured diagnostic
+	// with a bare fatal and make the two entry points disagree.
 
 	snap := analytics.NewSnapshotFromCompile(checked.Business, checked.Capability)
 	result := analytics.Compile(doc, snap, subject)
@@ -162,24 +161,6 @@ func runAnalytics(args []string) {
 	if output == "" {
 		return
 	}
-	if err := os.MkdirAll(output, 0o755); err != nil {
-		fatal("cannot create %s: %v", output, err)
-	}
-
-	// The compiled IR is written first so the artifact set can be traced back
-	// to the exact lowering that produced it. The manifest and the statements
-	// are a rendering of this IR; without it, a reader who disagrees with a
-	// statement has nothing to check the statement against.
-	irBody, err := json.MarshalIndent(result.IR, "", "  ")
-	if err != nil {
-		fatal("cannot encode analysis IR: %v", err)
-	}
-	// Trailing newline so the artifact is a well-formed text file and two
-	// runs differ only if their content differs.
-	irBody = append(irBody, '\n')
-	if err := os.WriteFile(filepath.Join(output, "analytics.ir.json"), irBody, 0o644); err != nil {
-		fatal("cannot write %s: %v", filepath.Join(output, "analytics.ir.json"), err)
-	}
 
 	// The SQL artifact set is generated only after the authorization verdict
 	// is clean. GenerateSQL refuses a failed compile on its own, so reaching
@@ -190,26 +171,12 @@ func runAnalytics(args []string) {
 	if err != nil {
 		fatal("%v", err)
 	}
-	// The statements, the manifest and the slot list come out of ONE call.
-	// A slot token exists only inside the statement text, so deriving the list
-	// anywhere else could name a placeholder the text does not carry — the one
-	// drift the host has no way to detect (see analytics.GenerateArtifacts).
-	files, manifest, slots, err := analytics.GenerateArtifacts(result, tg)
+	files, manifest, slots, genDiags, err := writeAnalyticsArtifacts(output, result, tg)
+	if len(genDiags) > 0 {
+		printDiagnostics(os.Stdout, genDiags)
+	}
 	if err != nil {
 		fatal("%v", err)
-	}
-
-	// The manifest's compare-baseline pairs must be coherent BEFORE anything is
-	// written. A consumer resolves main and twin by the twin's compare_of alone
-	// (compile.go:66-71), so a manifest that names a baseline no query declares,
-	// has two twins share one baseline, or carries a compare_of on a non-twin
-	// is a broken pair handed to a reader that cannot detect it. This is the
-	// producing end's PRES-069 gate — the raiser its Active status refers to —
-	// and it runs before the first artifact is written so no illegal manifest
-	// reaches disk.
-	if diags := analytics.ValidateTwinLinks(manifest); len(diags) > 0 {
-		printDiagnostics(os.Stdout, diags)
-		fatal("analytics manifest for %s states an incoherent compare twin link (PRES-069); no artifact written", input)
 	}
 
 	for _, f := range files {
@@ -307,6 +274,43 @@ func runAnalytics(args []string) {
 	} else {
 		fmt.Printf("  kept:  %s (once; an existing file is never overwritten)\n", skillPath)
 	}
+}
+
+// writeAnalyticsArtifacts completes the artifact gates and writes the
+// traceability root; the caller writes the generated set afterwards.
+//
+// Both gates that can refuse the SET run before the output directory exists:
+// GenerateArtifacts (SQL + manifest + slots in one call, so the slot list cannot
+// name a token the text does not carry) and ValidateTwinLinks (PRES-069: a
+// consumer resolves main and twin by the twin's compare_of alone, so an
+// incoherent pair is undetectable downstream). A failed run therefore leaves no
+// analytics.ir.json behind — the IR used to be written first, which made a
+// generation failure look like a partial success and contradicted ANL-CONF-003.
+//
+// The IR is still the FIRST file written: it is the traceability root, and a
+// reader who disputes a statement has nothing to check it against without it.
+func writeAnalyticsArtifacts(output string, result *analytics.CompileResult, tg analytics.SQLVocabulary) ([]analytics.SQLFile, *analytics.SQLManifest, *analytics.SlotsManifest, []diagnostic.Diagnostic, error) {
+	files, manifest, slots, err := analytics.GenerateArtifacts(result, tg)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if diags := analytics.ValidateTwinLinks(manifest); len(diags) > 0 {
+		return nil, nil, nil, diags, fmt.Errorf("analytics manifest states an incoherent compare twin link; no artifact written")
+	}
+
+	if err := os.MkdirAll(output, 0o755); err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("cannot create %s: %w", output, err)
+	}
+	irBody, err := json.MarshalIndent(result.IR, "", "  ")
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("cannot encode analysis IR: %w", err)
+	}
+	irBody = append(irBody, '\n')
+	irPath := filepath.Join(output, "analytics.ir.json")
+	if err := os.WriteFile(irPath, irBody, 0o644); err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("cannot write %s: %w", irPath, err)
+	}
+	return files, manifest, slots, nil, nil
 }
 
 // writeAnalyticsSkillOnce seeds `.agents/skills/<app>-analytics/SKILL.md`

@@ -30,6 +30,68 @@ func rejectionFor(res *analytics.CompileResult, field string) (analytics.Rejecti
 	return analytics.Rejection{}, false
 }
 
+// TestEmptyQueryIDIsPres033: an id-less query cannot be referenced by a compare
+// twin or by any consumer, and the empty id used to be accepted silently — the
+// code only adjusted the diagnostic path. One code covers the id's validity
+// (N4: empty and duplicate, distinguished by the message and location).
+func TestEmptyQueryIDIsPres033(t *testing.T) {
+	spec := `version: "0.1"
+app: crm
+queries:
+  - id: ""
+    entity: Visit
+    measures: [{name: n, agg: count}]
+`
+	res := compileFor(t, spec, "finance")
+	if !res.Failed() {
+		t.Fatal("an empty query id must fail the compile")
+	}
+	found := false
+	for _, d := range res.Diagnostics {
+		if d.Code != "PRES-033" {
+			continue
+		}
+		found = true
+		if d.Location != "queries[0].id" {
+			t.Errorf("location = %q, want queries[0].id", d.Location)
+		}
+		if !strings.Contains(d.Message, "non-empty") {
+			t.Errorf("message must state the condition, got %q", d.Message)
+		}
+	}
+	if !found {
+		t.Fatalf("empty query id must be PRES-033, got %v", res.Diagnostics)
+	}
+}
+
+// TestAppMismatchIsPres001: the CLI used to check the app itself and exit with
+// a bare fatal, so the same mistake produced a structured diagnostic through the
+// session/API path and a message-only fatal through the build path. The check
+// belongs to Validate, which both paths run.
+func TestAppMismatchIsPres001(t *testing.T) {
+	spec := `version: "0.1"
+app: other
+queries:
+  - {id: q, entity: Visit, measures: [{name: n, agg: count}]}
+`
+	res := compileFor(t, spec, "finance")
+	if !res.Failed() {
+		t.Fatal("a spec for another app must fail the compile")
+	}
+	for _, d := range res.Diagnostics {
+		if d.Code == "PRES-001" {
+			if d.Location != "app" {
+				t.Errorf("location = %q, want app", d.Location)
+			}
+			if !strings.Contains(d.Message, "other") || !strings.Contains(d.Message, "crm") {
+				t.Errorf("message must name both apps, got %q", d.Message)
+			}
+			return
+		}
+	}
+	t.Fatalf("app mismatch must be PRES-001, got %v", res.Diagnostics)
+}
+
 // TestSensitiveFieldInFilterNowCompiles is the Model O (D-25) positive case at
 // the query level. A filter field is a WHERE predicate: it GATES rows, but its
 // value never reaches the result set, so under "仅输出才算" it is not an

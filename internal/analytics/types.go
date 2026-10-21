@@ -26,6 +26,7 @@ package analytics
 
 import (
 	"fmt"
+	"sort"
 
 	"gopkg.in/yaml.v3"
 )
@@ -165,6 +166,26 @@ func (w *RequireWindow) UnmarshalYAML(node *yaml.Node) error {
 		}
 		w.Inherit = true
 		return nil
+	}
+	// Decode the key set explicitly: yaml.v3 ignores keys a struct does not
+	// declare, so `node.Decode(&win)` would accept a misspelled `window_day`
+	// and silently run with the zero value. The rest of the spec is decoded
+	// with KnownFields(true); this one nested shape must agree.
+	var raw map[string]any
+	if err := node.Decode(&raw); err != nil {
+		return fmt.Errorf("requires window: %w", err)
+	}
+	keys := make([]string, 0, len(raw))
+	for key := range raw {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "kind", "period", "window_days", "offset":
+		default:
+			return fmt.Errorf("requires window: unknown key %q (allowed: kind, period, window_days, offset)", key)
+		}
 	}
 	var win Window
 	if err := node.Decode(&win); err != nil {
