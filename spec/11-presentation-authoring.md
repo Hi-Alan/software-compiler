@@ -177,20 +177,23 @@
 
 本章引用码的 **Condition 归属在本节**；命名空间、severity 政策与状态语义仍以 [spec/06 §5.3](06-processing-and-diagnostics.md) 为准。本节不新增号位。
 
-**N4 许可（[spec/06 §5.3.3](06-processing-and-diagnostics.md)）：** `PRES-001` 与 `PRES-002` 在本章承载多个 Condition（见下表）。作者按**诊断位置**（view / relation / column / path 字段）与 message 区分；实现 MUST NOT 因为一号多义而省略定位信息。
+**N4 许可（[spec/06 §5.3.3](06-processing-and-diagnostics.md)）：** `PRES-001`、`PRES-002`、`PRES-015` 与 `PRES-032` 在本章承载多个 Condition（见下表）。作者按**诊断位置**（view / relation / column / path 字段）与 message 区分；`PRES-032` 的两组 Condition 还按位置分界：filter-bar 半边落在 `layout[...]`，纯呈现 linkage 半边落在 `interactions`。实现 MUST NOT 因为一号多义而省略定位信息。
 
-**本章不承载的 `PRES` 码：** `PRES-030/032/058`（区域 kind 参数面）仍以 RFC-0025 §7.5 为准；`PRES-033…069` 属分析族（RFC-0026）；`PRES-PROJ-*` 属 [spec/09](09-data-projection.md)。
+**本章不承载的 `PRES` 码：** `PRES-030/058`（区域 kind 参数面）仍以 RFC-0025 §7.5 为准；`PRES-032` 的 filter-bar 半边（bar 字段越出 L3 闭集、重复字段、页面无 list source、list source 不声明 filter query key）属 RFC-0025 §7.5 的现状，纯呈现 linkage 的查询面半边归本章 §2.3；`PRES-033…069` 属分析族（RFC-0026）；`PRES-PROJ-*` 属 [spec/09](09-data-projection.md)。
 
 | Code | Severity | 本章 Condition |
 |------|----------|----------------|
 | `PRES-001` | error | 关系或布局的**声明形**违规；`path`/`api` 配对、重复、与 Pattern 路径或 `mode` 冲突；同一 `(entity, kind)` 多条 path-less view；block 缺 `kind` 或 ID 解析后重复 |
-| `PRES-002` | error | 关系槽位越出本 view；额外页实体无 form 页 |
+| `PRES-002` | error | 关系槽位越出本 view；纯呈现关系的 `source`/`target`/`when.field` 不是 list 的普通列（compose 列或其 `parts`）；额外页实体无 form 页 |
+| `PRES-003` | error | PS 的 `app` 与 BIR 文档的 `app` 不符（两处都非空才比较） |
 | `PRES-009` | error | 区域 kind 越界 |
 | `PRES-013` | error | 规则绑定 `binding` 未解析到宿主约束 |
+| `PRES-015` | error | 交互宿主不是能渲染该关系的视图：规则绑定类 MUST 在 `kind: form`；纯呈现类 MUST 在 `kind: list` |
 | `PRES-018` | error | legacy 布局 position 越界 |
 | `PRES-019` | error | `layout` 声明在非 list view 上 |
 | `PRES-023` | error | 声明归业务层 Kind |
 | `PRES-024` | error | `binding` 指向非 `validation` 约束 |
+| `PRES-032` | error | 纯呈现 `filter-linkage` 的查询面不成立：`source`/`when.field` 不是 filter-bar 提供的字段，或 `target` 不在 list source 的 `FilterKeys` 内（filter-bar 半边的 Condition 见上） |
 | `PRES-048` | error | `binding` 指向字段间序关系 |
 | `PRES-051` | error | layout mode 或 arrange 越界 |
 | `PRES-052` | error | slot 名或 `side` 值越界 |
