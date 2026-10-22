@@ -1,5 +1,9 @@
 # Sharing Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`sharing` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: 语义由 [RFC-0009](../rfcs/RFC-0009-instance-sharing-permission.md)（`accepted`）规定；**未纳入 0.2.0-rc.1 Level 2 Core Profile**（[`spec/03-patterns.md` §3.3](../../spec/03-patterns.md)、level-2-profile L2-SCOPE-001）；registry 草案仍 `proposal-draft` 
 > Registry entry: [`patterns/registry/sharing.yaml`](../../patterns/registry/sharing.yaml)  
 > Scope: Business Pattern / access / proposed Level 2（G10）

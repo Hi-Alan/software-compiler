@@ -1,5 +1,9 @@
 # Validation Pattern
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-10-19
+> **Authority:** yes（`validation` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-draft` (cap-audit batch 4.1)  
 > Registry: [`patterns/registry/validation.yaml`](../../patterns/registry/validation.yaml)
 

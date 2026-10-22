@@ -1,5 +1,9 @@
 # Lookup Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`lookup` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `implemented`（编译器已接入：`internal/pattern/lookup.go`）；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md)）  
 > Registry entry: [`patterns/registry/lookup.yaml`](../../patterns/registry/lookup.yaml)  
 > Scope: Business Pattern / structural / Level 2  

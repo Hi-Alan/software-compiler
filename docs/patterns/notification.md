@@ -1,5 +1,9 @@
 # Notification Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-10-19
+> **Authority:** yes（`notification` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/notification.yaml`](../../patterns/registry/notification.yaml)  
 > Scope: Business Pattern / collaboration / proposed Level 2

@@ -1,5 +1,9 @@
 # Org-scope Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`org-scope` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`；**不在当前 0.2.0-rc.1 Level 2 Core Profile**（[`spec/03-patterns.md` §3.2.1](../../spec/03-patterns.md)、level-2-profile L2-SCOPE-001）  
 > Registry entry: [`patterns/registry/org-scope.yaml`](../../patterns/registry/org-scope.yaml)  
 > Scope: Business Pattern / access / proposed Level 2

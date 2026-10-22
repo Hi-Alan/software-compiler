@@ -1,5 +1,9 @@
 # Field-security Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-20
+> **Authority:** yes（`field-security` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/field-security.yaml`](../../patterns/registry/field-security.yaml)  
 > Scope: Business Pattern / access / proposed Level 2

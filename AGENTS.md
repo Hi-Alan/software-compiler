@@ -45,5 +45,6 @@
 | Pattern 与理论 | `theory/`、`spec/`、`docs/patterns/`（语义契约）、`patterns/registry/`（机器草案）、`corpus/` |
 | Pattern 规范体系（三层+一索引；实现/写作纪律；进度索引） | `docs/patterns/pattern-implementation.md`、`docs/patterns/pattern-field-authoring.md`、`docs/patterns/README.md` |
 | 文档分类 | `docs/DOC-MAP.md` |
+| 文档怎么写、写完怎么校验 | `docs/governance/doc-style.md`、`python3 scripts/doc-style-lint.py` |
 | **决策模型（遇到岔路怎么判、哪些可自决）** | `AGENTS-02-decision-model.md` |
 | 旁路权限运行时 | `packages/sra-laravel/README.md`、`packages/sra-laravel/docs/USAGE.md` |

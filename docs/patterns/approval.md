@@ -1,5 +1,9 @@
 # Approval Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`approval` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/approval.yaml`](../../patterns/registry/approval.yaml)  
 > Scope: Business Pattern / behavioral / proposed Level 2（扩展候选供 Level 3）

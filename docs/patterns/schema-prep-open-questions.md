@@ -1,5 +1,9 @@
 # Pattern Schema 前未决决策与建议
 
+> **Doc-status:** plan
+> **As-of:** 2026-08-25
+> **Authority:** yes（Pattern schema 前置未决决策清单；非规范）
+
 > **Status:** Working notes（非规范）  
 > **目的:** 在编写 Pattern Registry **meta-schema / JSON Schema** 之前，集中无法在单 Pattern 内拍板的跨切决策；给出选项、推荐、理由与可延后时机。  
 > **配套:** 各 Pattern 的预写资料以 [`docs/patterns/*.md`](.) 为准；物理草案见 [`patterns/registry/*.yaml`](../../patterns/registry/)。  

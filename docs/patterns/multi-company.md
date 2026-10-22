@@ -1,5 +1,9 @@
 # Multi-Company Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-25
+> **Authority:** yes（`multi-company` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；规范状态 `Unspecified`（RFC-0006 `draft`）  
 > Registry entry: [`patterns/registry/multi-company.yaml`](../../patterns/registry/multi-company.yaml)  
 > Scope: Business Pattern / data / proposed Level 3  

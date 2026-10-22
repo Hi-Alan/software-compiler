@@ -1,5 +1,9 @@
 # Rbac Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`rbac` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-core`；Level 2 冻结 role × action × `standard|all_within_tenant`
 > Registry entry: [`patterns/registry/rbac.yaml`](../../patterns/registry/rbac.yaml)  
 > Scope: Business Pattern / access / proposed Level 2

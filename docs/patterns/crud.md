@@ -1,5 +1,9 @@
 # CRUD Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-26
+> **Authority:** yes（`crud` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-draft`  
 > Registry entry: [`patterns/registry/crud.yaml`](../../patterns/registry/crud.yaml)  
 > Scope: Business Pattern / structural

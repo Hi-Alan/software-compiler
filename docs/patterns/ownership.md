@@ -1,5 +1,9 @@
 # Ownership Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`ownership` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-core`；Level 2 使用外部 `principal` 字段，不生成 User 认证实体
 > Registry entry: [`patterns/registry/ownership.yaml`](../../patterns/registry/ownership.yaml)  
 > Scope: Business Pattern / access / proposed Level 2

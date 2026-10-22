@@ -1,5 +1,9 @@
 # Reporting Pattern
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-10-19
+> **Authority:** yes（`reporting` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified` (cap-audit batch 4.2)  
 > Normative: [spec/03-patterns.md §4.2](../../spec/03-patterns.md); [level-2-profile.md §5.2](../../spec/level-2-profile.md)  
 > Registry: [`patterns/registry/reporting.yaml`](../../patterns/registry/reporting.yaml)

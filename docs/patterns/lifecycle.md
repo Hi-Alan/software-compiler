@@ -1,5 +1,9 @@
 # Lifecycle Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-19
+> **Authority:** yes（`lifecycle` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-core`；Level 2 冻结 `field/states/initial/transitions`，`field_rules` 仍为后续提案
 > Registry entry: [`patterns/registry/lifecycle.yaml`](../../patterns/registry/lifecycle.yaml)  
 > Scope: Business Pattern / behavioral / proposed Level 2

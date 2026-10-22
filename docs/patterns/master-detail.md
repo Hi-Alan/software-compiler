@@ -1,5 +1,9 @@
 # Master-Detail Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-10-19
+> **Authority:** yes（`master-detail` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `specified-core` —— Specified（Level 2 Core），见 [`spec/03-patterns.md` §3.3](../../spec/03-patterns.md)；Kernel 强度位已 Specified（[RFC-0005](../rfcs/RFC-0005-relation-ownership-strength.md) `accepted`）  
 > Registry entry: [`patterns/registry/master-detail.yaml`](../../patterns/registry/master-detail.yaml)  
 > Scope: Business Pattern / structural / Level 2 Core

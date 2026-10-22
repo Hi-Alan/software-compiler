@@ -1,5 +1,9 @@
 # Permission-Propagation Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-20
+> **Authority:** yes（`permission-propagation` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/permission-propagation.yaml`](../../patterns/registry/permission-propagation.yaml)  
 > Scope: Business Pattern / access / proposed Level 2（SRA L3-P）  

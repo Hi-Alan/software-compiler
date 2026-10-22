@@ -1,5 +1,9 @@
 # Snapshot Pattern Spec
 
+> **Doc-status:** living-spec
+> **As-of:** 2026-08-20
+> **Authority:** yes（`snapshot` Pattern 语义契约；实现进度见 [README.md](README.md)）
+
 > Status: `proposal-draft`；当前规范状态仍为 `Unspecified`  
 > Registry entry: [`patterns/registry/snapshot.yaml`](../../patterns/registry/snapshot.yaml)  
 > Scope: Business Pattern / data（交易时点固化）/ proposed Level 3
