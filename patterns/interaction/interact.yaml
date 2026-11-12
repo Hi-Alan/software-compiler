@@ -1,0 +1,33 @@
+# Cross-slot interaction kinds: closed enumeration aligned with
+# internal/presentation/interact.go (theory/INTERACTION.md §2.3.1).
+# Per-kind overlay files (e.g. conditional-reveal.yaml) hold expansion prose only;
+# this file is the sole kind → class mapping.
+
+spec_version: "0.1"
+layer: interaction
+anchor: view
+
+rule_bound_kinds:
+  - conditional-reveal
+  - enable-disable
+  - read-only
+  - conditional-required
+  - range-gating
+
+rule_bound_effects: [disable, reveal, hide, require, confirm]
+
+pure_presentation_kinds:
+  - filter-linkage
+  - master-selection
+  - selection-action
+  - badge-count
+
+business_layer_kinds:
+  - derived
+  - cascading-select
+  - default-value
+
+business_layer_correction:
+  derived: "a CEL computed field (RFC-0005): the aggregate is a business-layer calculation, not a view relation"
+  cascading-select: "the lookup pattern's filter parameter: the narrowing is a data-source property, not a view relation"
+  default-value: "the BIR field's `default`: an initial value belongs to the model, not to the page"
