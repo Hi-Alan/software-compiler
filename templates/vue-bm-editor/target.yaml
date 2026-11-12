@@ -1,0 +1,66 @@
+# Target: vue-bm-editor (v2) — the compiler-generated editor application model.
+#
+# This is a normal frontend target discovered by render/v2 Discover. The
+# application shell is a developer-owned skeleton/app tree; the app-scoped
+# overlays derive the editor's manifest and route declarations from Target IR.
+# The generic driver owns the IR walk; this file owns only vocabulary and paths.
+
+name: vue-bm-editor
+kind: frontend
+driver: generic
+root: frontend
+skeleton: skeleton/app
+overlays: overlays
+
+# The declared field types used by the editor's own BIR model. This is the
+# frontend type-coverage contract; every rendered field/column must resolve here.
+language:
+  types:
+    string: string
+    enum: string
+    reference: number
+    integer: number
+    boolean: boolean
+    decimal: number
+    money: number
+    quantity: number
+    address: Record<string, string>
+    principal: string
+    date: string
+    datetime: string
+    compose: string
+
+pagination:
+  size_key: per_page
+  options_size: 100
+
+# Shared naming recipes are also consumed by the generic frontend context.
+naming:
+  controller_suffix: "Controller"
+  service_contract_suffix: "Contract"
+  stats_fetch: "fetch{{ .Entity }}Stats"
+  breakdown_fetch: "fetch{{ .Entity }}Breakdown{{ .Name }}"
+  related_fetch: "fetch{{ .Entity }}Related{{ .Name }}"
+
+transport:
+  api_prefix: /api
+
+# `editor_manifest` and `editor_routes` are emitted by app-scope overlays.
+# `list` and `form` are required by frontendPageComponent (one slot per page
+# kind); they name the component identifiers carried in the Target IR-derived
+# manifest, without emitting those files from this target.
+paths:
+  editor_manifest: "src/generated/editor-manifest.json"
+  editor_routes: "src/generated/editor-routes.ts"
+  list: "src/generated/pages/{{ .Entity }}List.vue"
+  form: "src/generated/pages/{{ .Entity }}{{ .Stem }}Form.vue"
+
+# Deterministic Go-only verification: rendering itself validates the registry,
+# slots and generated JSON/TS syntax through the compiler pipeline. No npm
+# install/build step is declared here.
+verify:
+  - name: compile_render_probe
+    required: false
+    steps:
+      - run: "test -f src/generated/editor-manifest.json"
+      - run: "test -f src/generated/editor-routes.ts"

@@ -1,0 +1,89 @@
+version: "0.2"
+app:
+  name: bm_editor_ui
+  title: BM Editor UI
+entities:
+  - name: Project
+    label: 项目
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: title, type: string, label: 标题 }
+      - { name: workspace_path, type: string, label: 工作区路径 }
+      - { name: status, type: enum, values: [draft, compilable], label: 状态 }
+    relations:
+      - { name: entities, type: collection, target: BusinessEntity }
+      - { name: views, type: collection, target: PresentationView }
+    patterns: [crud]
+    list_columns: [name, title, status]
+    form_fields: [name, title, workspace_path, status]
+
+  - name: BusinessEntity
+    label: 业务实体
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: label, type: string, label: 标签 }
+      - { name: project, type: reference, target: Project, required: true, label: 所属项目 }
+    relations:
+      - { name: fields, type: collection, target: FieldSpec }
+      - { name: bindings, type: collection, target: PatternBinding }
+    patterns: [crud]
+    list_columns: [name, label]
+    form_fields: [name, label, project]
+
+  - name: FieldSpec
+    label: 字段规格
+    fields:
+      - { name: name, type: string, required: true, label: 名称 }
+      - { name: label, type: string, label: 标签 }
+      - { name: type, type: enum, values: [string, enum, integer, boolean, reference], label: 类型 }
+      - { name: required, type: boolean, label: 必填 }
+      - { name: entity, type: reference, target: BusinessEntity, required: true, label: 所属实体 }
+    patterns: [crud]
+    list_columns: [name, label, type, required]
+    form_fields: [name, label, type, required, entity]
+
+  - name: PatternBinding
+    label: Pattern 绑定
+    fields:
+      - { name: pattern_name, type: string, required: true, label: Pattern 名称 }
+      - { name: params_json, type: string, label: 参数 JSON }
+      - { name: entity, type: reference, target: BusinessEntity, required: true, label: 所属实体 }
+    patterns: [crud]
+    list_columns: [pattern_name, params_json]
+    form_fields: [pattern_name, params_json, entity]
+
+  - name: PresentationView
+    label: 呈现视图
+    fields:
+      - { name: view_id, type: string, required: true, label: 视图 ID }
+      - { name: kind, type: enum, values: [list, form, api], label: 视图种类 }
+      - { name: mode, type: enum, values: [create, edit], label: 表单模式 }
+      - { name: project, type: reference, target: Project, required: true, label: 所属项目 }
+    relations:
+      - { name: regions, type: collection, target: LayoutRegion }
+      - { name: rules, type: collection, target: InteractRule }
+    patterns: [crud]
+    list_columns: [view_id, kind, mode]
+    form_fields: [view_id, kind, mode, project]
+
+  - name: LayoutRegion
+    label: 布局区域
+    fields:
+      - { name: region_id, type: string, required: true, label: 区域 ID }
+      - { name: kind, type: string, required: true, label: 区域种类 }
+      - { name: view, type: reference, target: PresentationView, required: true, label: 所属视图 }
+    patterns: [crud]
+    list_columns: [region_id, kind]
+    form_fields: [region_id, kind, view]
+
+  - name: InteractRule
+    label: 交互规则
+    fields:
+      - { name: rule_id, type: string, required: true, label: 规则 ID }
+      - { name: kind, type: string, required: true, label: 规则种类 }
+      - { name: source, type: string, label: 来源槽位 }
+      - { name: target, type: string, label: 目标槽位 }
+      - { name: view, type: reference, target: PresentationView, required: true, label: 所属视图 }
+    patterns: [crud]
+    list_columns: [rule_id, kind, source, target]
+    form_fields: [rule_id, kind, source, target, view]

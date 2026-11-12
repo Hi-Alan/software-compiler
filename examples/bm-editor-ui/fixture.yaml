@@ -1,0 +1,14 @@
+version: "0.2"
+app:
+  name: bm-editor-ui-fixture
+  title: BM Editor UI Fixture
+entities:
+  - name: Customer
+    label: Customer
+    fields:
+      - name: id
+        type: integer
+      - name: name
+        type: string
+    patterns:
+      - crud

@@ -1,0 +1,27 @@
+// Generated from Target IR by templates/vue-bm-editor. Do not edit.
+export type EditorRoute = {
+  id: string;
+  title: string;
+  path: string;
+  entity: string;
+  kind: string;
+  component: string;
+};
+
+export const appTitle: string = {{ jsonStr(.App.Title) }};
+export const landing: string = {{ jsonStr(.LandingPath) }};
+export const landingPath: string = landing;
+
+export const routes: readonly EditorRoute[] = [
+{{- range i, route := .Routes }}{{ if i }},{{ end }}
+  {
+    id: {{ jsonStr(route.Path) }},
+    title: {{ jsonStr(route.Component) }},
+    path: {{ jsonStr(route.Path) }},
+    entity: {{ jsonStr(route.Entity) }},
+    kind: {{ jsonStr(route.Kind) }},
+    component: {{ jsonStr(route.Component) }},
+  }{{ end }}
+] as const;
+
+export default { appTitle, routes, landing };

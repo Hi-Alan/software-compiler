@@ -1,0 +1,81 @@
+version: 1
+
+# The editor target emits two app-scope products, both derived from Target IR:
+# a JSON application manifest and a TypeScript route table. There are no
+# page/api overlays: the editor shell is a developer-owned generic interpreter.
+overlays:
+  - {name: editor_manifest, template: editor-manifest.json.jet, scope: app, slot: editor_manifest}
+  - {name: editor_routes,   template: editor-routes.ts.jet,   scope: app, slot: editor_routes}
+
+# The generic frontend context preflights every form field against these four
+# tables. Each entry is a minimal no-op fragment: the editor shell interprets
+# the generated manifest rather than rendering per-field controls.
+widgets:
+  string: fields/form_item.vue.jet
+  enum: fields/form_item.vue.jet
+  reference: fields/form_item.vue.jet
+  integer: fields/form_item.vue.jet
+  boolean: fields/form_item.vue.jet
+  decimal: fields/form_item.vue.jet
+  money: fields/form_item.vue.jet
+  quantity: fields/form_item.vue.jet
+  address: fields/form_item.vue.jet
+  principal: fields/form_item.vue.jet
+  date: fields/form_item.vue.jet
+  datetime: fields/form_item.vue.jet
+
+field_init:
+  string: fields/init.vue.jet
+  enum: fields/init.vue.jet
+  reference: fields/init.vue.jet
+  integer: fields/init.vue.jet
+  boolean: fields/init.vue.jet
+  decimal: fields/init.vue.jet
+  money: fields/init.vue.jet
+  quantity: fields/init.vue.jet
+  address: fields/init.vue.jet
+  principal: fields/init.vue.jet
+  date: fields/init.vue.jet
+  datetime: fields/init.vue.jet
+
+field_setup:
+  string: fields/setup.vue.jet
+  enum: fields/setup.vue.jet
+  reference: fields/setup.vue.jet
+  integer: fields/setup.vue.jet
+  boolean: fields/setup.vue.jet
+  decimal: fields/setup.vue.jet
+  money: fields/setup.vue.jet
+  quantity: fields/setup.vue.jet
+  address: fields/setup.vue.jet
+  principal: fields/setup.vue.jet
+  date: fields/setup.vue.jet
+  datetime: fields/setup.vue.jet
+
+field_mount:
+  string: fields/mount.vue.jet
+  enum: fields/mount.vue.jet
+  reference: fields/mount.vue.jet
+  integer: fields/mount.vue.jet
+  boolean: fields/mount.vue.jet
+  decimal: fields/mount.vue.jet
+  money: fields/mount.vue.jet
+  quantity: fields/mount.vue.jet
+  address: fields/mount.vue.jet
+  principal: fields/mount.vue.jet
+  date: fields/mount.vue.jet
+  datetime: fields/mount.vue.jet
+
+icons:
+  entity: user
+
+labels:
+  export: 导出
+
+action_methods:
+  search_list: search
+  list_saved_views: listSavedViews
+  create_saved_view: createSavedView
+  update_saved_view: updateSavedView
+  delete_saved_view: deleteSavedView
+  run_saved_view: runSavedView

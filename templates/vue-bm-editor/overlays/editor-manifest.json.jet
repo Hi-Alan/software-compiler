@@ -1,0 +1,26 @@
+{
+  "appTitle": {{ jsonStr(.App.Title) }},
+  "title": {{ jsonStr(.App.Title) }},
+  "app": {
+    "name": {{ jsonStr(.App.Name) }},
+    "title": {{ jsonStr(.App.Title) }}
+  },
+  "landing": {{ jsonStr(.LandingPath) }},
+  "landingPath": {{ jsonStr(.LandingPath) }},
+  "menus": [
+    {{- range i, menu := .Menus }}{{ if i }},
+    {{ end }}{{ "{" }}"id": {{ jsonStr(menu.Path) }}, "title": {{ jsonStr(menu.Title) }}, "path": {{ jsonStr(menu.Path) }}, "icon": {{ jsonStr(menu.Icon) }}{{ "}" }}{{ end }}
+  ],
+  "navigation": [
+    {{- range i, menu := .Menus }}{{ if i }},
+    {{ end }}{{ "{" }}"id": {{ jsonStr(menu.Path) }}, "title": {{ jsonStr(menu.Title) }}, "path": {{ jsonStr(menu.Path) }}, "icon": {{ jsonStr(menu.Icon) }}{{ "}" }}{{ end }}
+  ],
+  "routes": [
+    {{- range i, route := .Routes }}{{ if i }},
+    {{ end }}{{ "{" }}"id": {{ jsonStr(route.Path) }}, "title": {{ jsonStr(route.Component) }}, "path": {{ jsonStr(route.Path) }}, "entity": {{ jsonStr(route.Entity) }}, "kind": {{ jsonStr(route.Kind) }}, "component": {{ jsonStr(route.Component) }}{{ "}" }}{{ end }}
+  ],
+  "pages": [
+    {{- range i, route := .Routes }}{{ if i }},
+    {{ end }}{{ "{" }}"id": {{ jsonStr(route.Path) }}, "title": {{ jsonStr(route.Component) }}, "path": {{ jsonStr(route.Path) }}, "entity": {{ jsonStr(route.Entity) }}, "kind": {{ jsonStr(route.Kind) }}, "component": {{ jsonStr(route.Component) }}{{ "}" }}{{ end }}
+  ]
+}

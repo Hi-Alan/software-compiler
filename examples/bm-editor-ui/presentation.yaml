@@ -1,0 +1,41 @@
+version: "0.1"
+app: bm_editor_ui
+
+views:
+  - id: project.list.default
+    entity: Project
+    kind: list
+    columns:
+      - { name: name, label: 名称 }
+      - { name: title, label: 标题 }
+      - { name: status, label: 状态 }
+  - id: project.form.default
+    entity: Project
+    kind: form
+    mode: edit
+    fields: [name, title, workspace_path, status]
+
+  - id: business_entity.list.default
+    entity: BusinessEntity
+    kind: list
+    columns:
+      - { name: name, label: 名称 }
+      - { name: label, label: 标签 }
+  - id: business_entity.form.default
+    entity: BusinessEntity
+    kind: form
+    mode: edit
+    fields: [name, label, project]
+
+  - id: field_spec.list.default
+    entity: FieldSpec
+    kind: list
+    columns:
+      - { name: name, label: 名称 }
+      - { name: label, label: 标签 }
+      - { name: type, label: 类型 }
+  - id: field_spec.form.default
+    entity: FieldSpec
+    kind: form
+    mode: edit
+    fields: [name, label, type, required, entity]
