@@ -14,7 +14,26 @@
 - [Pattern 七列字段写作指南](patterns/pattern-field-authoring.md) — Intent/边界、Params、Requires、Expansion、Invariants、Composition、render_touches 含义与写法
 - [呈现层完成指南](presentation-authoring-guide.md) — 受约束设计器哲学（PS 侧；本指南为 BIR 侧同构物）
 
-> **当前状态：** 本文是产品层设计规范。编译器 MVP 仍以手写 BIR YAML 为主；Editor 尚未接线 `scc`。线框与可点原型见 [prototypes/bm-editor/](prototypes/bm-editor/)。
+> **当前状态（Web UI 2.0 在途）：** `cmd/bm-editor` 提供项目工作区、`GET /api/bootstrap|projects|model|diagnostics|completeness|compile-state` 与 `POST /api/projects|apply|compile`。BIR 与 `presentation.yaml` 经同一校验门做双文档原子事务；元模型由运行时结构反射与 registry 资产导出；前端为 `templates/vue-bm-editor/skeleton/app` 的 Vue3 工作台，由 `scc compile-editor-ui` 在临时 staging 确定性构建。Web UI 自身的应用声明、路由与生成清单来自 `examples/bm-editor-ui/{business.ir.yaml,presentation.yaml}` 经 `scc compile --backend gin --frontend vue-bm-editor`。权威裁决见 [webui-editor-architecture-decision](planning/integrate-sc-mini/reports/webui-editor-architecture-decision-2026-11-11.md)。模块树、`config_posture` 与 interaction shell 仍不作 BIR 字段；它们的有效能力由元模型诚实登记。
+
+### P0 与本文差异（记录，不删除）
+
+| 主题 | 本文设想 | P0 运行时 |
+|------|----------|-----------|
+| 左栏模块树 | `module` 字段分组 | BIR **无** `module` 字段；P0 为扁平实体列表 |
+| 顶栏 `config_posture` | 编译姿态切换 | **无** BIR 载体；不展示 |
+| Interaction shell | list-page / wizard 等可选 | **无机器声明**；元模型 `unavailable` + [RFC-0033](rfcs/RFC-0033-interaction-shell-machine-declaration.md) |
+| 写入路径 | `applyIRDelta` 完整语义 | **`POST /api/apply`** + `delta.Patch`；`compile.Check` 闸门 |
+| Relations / 实体 CRUD | 专家面完整 | **已**（通用 YAML 文档编辑 + Vue3 工作台） |
+| Presentation Spec | PS 侧同构设计器 | **已**（双文档事务、layout/interact 结构编辑与统一校验） |
+| Completeness | 启发式不阻断 | **`internal/bmedit/completeness`** + 诊断面板 |
+
+```bash
+go run ./cmd/bm-editor --dir examples/crm --registry patterns/registry --allowed-dirs examples
+# 控制台打印 token；请求头 X-BM-Editor-Token: <token>
+```
+
+产品层远期设计与线框仍见 [prototypes/bm-editor/](prototypes/bm-editor/)。
 
 ---
 

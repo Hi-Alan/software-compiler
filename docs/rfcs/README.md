@@ -39,6 +39,7 @@ draft → review → accepted → implemented → superseded
 | [RFC-0026](RFC-0026-analytics-track.md) | Analysis Track：`analysis.yaml` 编译期契约、产物与宿主运行时接缝 | GAP-ANL-01、GAP-ANL-02 | accepted（§5–§8 已吸收进 [spec/12](../../spec/12-analytics-track.md)） |
 | [RFC-0027](RFC-0027-data-projection.md) | Data Projection（L1–L4）与授权分拣 | GAP-PERM-1 | draft |
 | [RFC-0032](RFC-0032-layered-conformance.md) | Layered Conformance（T0/T1/T2、target 委托、skipped 计分、Level 推导、once/ABI 所有权） | GAP-INFRA-4/5/8/9/10、STALE-INFRA-1 | accepted |
+| [RFC-0033](RFC-0033-interaction-shell-machine-declaration.md) | Interaction Shell 机器声明与 Expand 落点 | interaction shell 无机器形态 | draft |
 | [ADR-0001](ADR-0001-integrate-sc-mini-foundation.md) | sc-mini → software-compiler 整合底座决策（sc-mini 机制吸收与重新设计的范围） | （非 appendix-b 单号；sc-mini 整合计划 §0–§12 的父项目正式记录） | accepted |
 
 ## 规范落点台账

@@ -36,12 +36,12 @@ Backend / Frontend / …
 
 ## 快速开始（当前 MVP）
 
-**范围：** 手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL。  
+**范围：** 手写 Business IR ⇒ Laravel + Vue(TDesign) + MySQL 默认栈；`gin` + `vue-tdesign` 是已存在的第二后端/前端目标对，`vue-bm-editor` 是 Web UI 自身使用的 Go + Vue3 目标。  
 **Level 2 核心：** BIR `0.2`、master-detail、受限 CEL 校验/计算字段、
 lifecycle、ownership/RBAC、org-scope。
 **扩展：** `lookup`（显式 extension，非 L2 MUST）、`presentation.x6`（Presentation Spec 已接线）。
 **不在本轮核心范围：** Domain DSL / Parser、完整 Workflow Pass、AI Pass、
-Interaction Pattern 接线、第二个真实 Target 实现。
+Interaction Pattern 的 shell/wizard 执行语义。
 
 ```bash
 go run ./cmd/scc validate examples/crm
@@ -55,6 +55,25 @@ cd output/frontend && npm ci && npm run dev
 ```
 
 完整步骤与 Dual IR 说明见 [MVP.md](MVP.md)。
+
+### BM Editor（Web UI 2.0）
+
+Go HTTP 服务 + Vue3 工作台：新建/打开/克隆项目，统一编辑 `business.ir.yaml` 与 `presentation.yaml`，提供 BIR、Pattern、layout、interact 的完整属性编辑、诊断、编译与预览。元模型由运行时结构和 registry 资产导出；完成运行时注册或闭集扩展后，Web UI 自动获得能力，不复制词表到前端。
+
+```bash
+go run ./cmd/scc compile-editor-ui -o cmd/bm-editor/editor/dist
+go run ./cmd/bm-editor --allowed-dirs examples --dir examples/crm
+# 浏览器打开启动日志中的 /login?token=... 一次性入口
+```
+
+Web UI 自身的应用声明与路由由 `examples/bm-editor-ui/{business.ir.yaml,presentation.yaml}` 经正式 v2 流水线生成：
+
+```bash
+go run ./cmd/scc compile examples/bm-editor-ui -o /tmp/bm-editor-target \
+  --backend gin --frontend vue-bm-editor --pipeline v2
+```
+
+详见 [docs/bm-editor-authoring-guide.md](docs/bm-editor-authoring-guide.md)、[docs/mvp/metamodel-export.md](docs/mvp/metamodel-export.md) 与 [docs/mvp/bm-editor-build.md](docs/mvp/bm-editor-build.md)。
 
 ### 作者面 CLI 闭集（informative）
 
@@ -70,6 +89,7 @@ cd output/frontend && npm ci && npm run dev
 | `scc i18n scaffold [input-dir] [--locale tag]` | 一次性播种输入语料 `i18n/<locale>.yaml`，不覆盖已有文件 |
 | `scc conformance [flags]` | 运行 BM Spec 一致性套件（`--suite/--templates/--level/--extension`） |
 | `scc codes` | 打印结构化诊断的机器码表 |
+| `scc compile-editor-ui [-o dir] [--source dir]` | 由 Web UI 自身 BIR/PS 生成声明并构建/嵌入 Vue3 工作台 |
 | `scc version` | 打印编译器、Spec、Level 与 BIR 版本 |
 | `scc help` | 打印用法与可用 backend/frontend（同 `-h`/`--help`） |
 
