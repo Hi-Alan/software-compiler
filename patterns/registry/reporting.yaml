@@ -92,7 +92,7 @@ params:
   max_page_size:
     kind: integer
     required: false
-    type: positive_integer
+    type: integer
     default: "1000"
     description: >-
       Safety ceiling on result rows. Carried into CapIR as the L3 pending

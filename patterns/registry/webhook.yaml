@@ -42,7 +42,7 @@ params:
   endpoint_url_max_length:
     kind: integer
     required: false
-    type: positive_integer
+    type: integer
     default: "2048"
     description: >-
       Maximum allowed length in characters for an endpoint URL. Prevents overly long URLs
@@ -71,7 +71,7 @@ params:
   secret_rotation_interval_days:
     kind: integer
     required: false
-    type: positive_integer
+    type: integer
     default: "90"
     description: >-
       After this many days, the webhook signing secret must be rotated if a rotation policy
@@ -113,7 +113,7 @@ slots:
       - name: max_retries
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "3"
         description: >-
           Maximum number of delivery retry attempts after the initial send fails. Values 0-100;
@@ -131,7 +131,7 @@ slots:
       - name: base_interval_seconds
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "60"
         description: >-
           Base time unit in seconds for the backoff calculation. With exponential strategy and
@@ -140,7 +140,7 @@ slots:
       - name: max_interval_seconds
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "3600"
         description: >-
           Maximum retry interval cap in seconds. Exponential backoff will never exceed this value
@@ -150,7 +150,7 @@ slots:
       - name: timeout_seconds
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "10"
         description: >-
           HTTP request timeout in seconds before the outbound request is considered timed out and
@@ -179,7 +179,7 @@ slots:
       - name: retention_days
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "30"
         description: >-
           How long failed deliveries are retained in the DLQ before automatic deletion.
@@ -189,7 +189,7 @@ slots:
       - name: max_entries_per_host
         kind: integer
         required: false
-        type: positive_integer
+        type: integer
         default: "1000"
         description: >-
           Maximum number of entries in the DLQ per host entity scope. When this limit is reached

@@ -88,7 +88,7 @@ params:
   max_page_size:
     kind: integer
     required: false
-    type: positive_integer
+    type: integer
     default: 100
     description: >-
       Hard ceiling on items returned per page. Prevents runaway results from

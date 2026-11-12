@@ -66,7 +66,7 @@ params:
   max_file_size_bytes:
     kind: integer
     required: false
-    type: positive_integer
+    type: integer
     default: "10485760"
     description: >-
       Maximum allowed file size in bytes (default 10 MB). Uploaded files exceeding
