@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BM Editor — build required</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; font: 15px/1.55 system-ui, sans-serif; background: #f4f6fa; color: #142033; }
+    main { max-width: 34rem; padding: 28px; border: 1px solid #dbe3ee; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px #14203312; }
+    code { font-family: ui-monospace, monospace; background: #eef2f7; padding: 2px 5px; border-radius: 5px; }
+    @media (prefers-color-scheme: dark) { body { background: #0d1420; color: #e7eef9; } main { background: #131d2c; border-color: #26364c; } code { background: #182436; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p style="margin:0;color:#2f5fdd;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase">Build required</p>
+    <h1>BM Editor UI is not embedded</h1>
+    <p>Run <code>go run ./cmd/scc compile-editor-ui</code> to compile the editor's own BIR/PS, build the Vue3 bundle, and restart <code>bm-editor</code>.</p>
+    <p>There is no legacy fallback. The API remains reachable at <code>/api/bootstrap</code> after login.</p>
+  </main>
+</body>
+</html>
