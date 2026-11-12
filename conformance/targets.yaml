@@ -131,3 +131,15 @@ targets:
     verify_targets: [laravel]
     scenarios: true
     required: true
+
+  # The editor's own application model exercises the vue-bm-editor frontend
+  # target and its lightweight, deterministic generated-declaration verify.
+  # This entry locks the T1 target declaration only: it promises no T2
+  # behavioral scenario coverage, hence scenarios: false and required: false.
+  - id: bm-editor-ui
+    sample: examples/bm-editor-ui
+    backend: gin
+    frontend: vue-bm-editor
+    verify_targets: [vue-bm-editor]
+    scenarios: false
+    required: false

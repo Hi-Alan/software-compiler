@@ -202,6 +202,31 @@ func main() {
 		if code := printConformanceReport(os.Stdout, report); code != 0 {
 			os.Exit(code)
 		}
+	case "compile-editor-ui":
+		out := "cmd/bm-editor/editor/dist"
+		source := "examples/bm-editor-ui"
+		args := os.Args[2:]
+		for i := 0; i < len(args); i++ {
+			switch args[i] {
+			case "-o", "--output":
+				if i+1 >= len(args) {
+					fatal("-o requires a path")
+				}
+				out = args[i+1]
+				i++
+			case "--source":
+				if i+1 >= len(args) {
+					fatal("--source requires a path")
+				}
+				source = args[i+1]
+				i++
+			default:
+				fatal("unknown compile-editor-ui flag: %s", args[i])
+			}
+		}
+		if err := compileEditorUI(out, source); err != nil {
+			fatal("compile-editor-ui: %v", err)
+		}
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -228,6 +253,8 @@ Usage:
   scc i18n scaffold [input-dir] [--locale tag]
                   (seed the input corpus i18n/<locale>.yaml once per declared
                   target locale; an existing file is never overwritten)
+  scc compile-editor-ui [-o cmd/bm-editor/editor/dist] [--source examples/bm-editor-ui]
+                  (compile the Web UI's own BIR/PS, then build and embed the Vue3 bundle)
   scc conformance [--suite path] [--templates path] [--level 1|2|all]
                   [--extension id]...  (ids: %s)
   scc codes
