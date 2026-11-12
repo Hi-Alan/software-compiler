@@ -14,7 +14,6 @@ package pattern
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -68,42 +67,6 @@ func TestRegistryYAMLNamesMatchRegisteredPatterns(t *testing.T) {
 			t.Errorf("DefaultRegistry 注册了 %q 但缺少 patterns/registry/%s.yaml", name, name)
 		}
 	}
-}
-
-// goParamSource 描述一个 pattern 的 Go 接受面来源。
-type goParamSource struct {
-	typ    reflect.Type // 类型化配置结构体（decodeParams 严格解码），反射其 json/yaml tag
-	manual []string     // 手工维护的接受面（lookup/validation/crud 无类型化顶层配置）
-}
-
-// goConfigTypes 覆盖所有带参数面的 pattern。新增 expander 时必须在此登记，
-// 否则本测试会断言「配置结构体存在但未注册」。
-var goConfigTypes = map[string]goParamSource{
-	"approval":               {typ: reflect.TypeOf(approvalParams{})},
-	"attachment":             {typ: reflect.TypeOf(attachmentConfig{})},
-	"audit-log":              {typ: reflect.TypeOf(auditLogConfig{})},
-	"crud-behaviors":         {typ: reflect.TypeOf(crudBehaviorsConfig{})},
-	"document-flow":          {typ: reflect.TypeOf(documentFlowConfig{})},
-	"field-security":         {typ: reflect.TypeOf(fieldSecurityConfig{})},
-	"import-export":          {typ: reflect.TypeOf(importExportConfig{})},
-	"ledger":                 {typ: reflect.TypeOf(ledgerConfig{})},
-	"lifecycle":              {typ: reflect.TypeOf(lifecycleConfig{})},
-	"master-detail":          {typ: reflect.TypeOf(masterDetailConfig{})},
-	"multi-company":          {typ: reflect.TypeOf(multiCompanyConfig{})},
-	"notification":           {typ: reflect.TypeOf(notificationConfig{})},
-	"org-scope":              {typ: reflect.TypeOf(orgScopeConfig{})},
-	"ownership":              {typ: reflect.TypeOf(ownershipConfig{})},
-	"permission-propagation": {typ: reflect.TypeOf(propagationConfig{})},
-	"rbac":                   {typ: reflect.TypeOf(rbacConfig{})},
-	"reporting":              {typ: reflect.TypeOf(reportConfig{})},
-	"search":                 {typ: reflect.TypeOf(searchConfig{})},
-	"sequence":               {typ: reflect.TypeOf(sequenceConfig{})},
-	"snapshot":               {typ: reflect.TypeOf(snapshotConfig{})},
-	"tree":                   {typ: reflect.TypeOf(treeConfig{})},
-	"webhook":                {typ: reflect.TypeOf(webhookConfig{})},
-	"lookup":                 {manual: []string{"display_field", "on_delete", "sentinel_field", "sort_field", "allow_inactive"}},
-	"validation":             {manual: []string{"unique_constraint", "range_check", "format_pattern", "cross_field_dependency", "enum_check"}},
-	"crud":                   {typ: reflect.TypeOf(crudConfig{})}, // actions 参数（RFC-0020 §5）
 }
 
 // goParamExemptions — Go expander 接受但 registry YAML 未登记的参数（方向 1 豁免）。
@@ -164,17 +127,13 @@ func TestRegistryYAMLParamVocabularyConsistentWithGo(t *testing.T) {
 		}
 	}
 
-	for name, src := range goConfigTypes {
+	for name := range goConfigTypes {
 		t.Run(name, func(t *testing.T) {
 			declared, proposed, status := loadRegistryEntry(t, dir, name)
 
+			keys, _ := ParamSurface(name)
 			goAccepted := map[string]bool{}
-			if src.typ != nil {
-				for _, k := range structKeys(src.typ) {
-					goAccepted[k] = true
-				}
-			}
-			for _, k := range src.manual {
+			for _, k := range keys {
 				goAccepted[k] = true
 			}
 
@@ -218,31 +177,6 @@ func TestRegistryYAMLParamVocabularyConsistentWithGo(t *testing.T) {
 			}
 		})
 	}
-}
-
-// structKeys 反射结构体的顶层 json/yaml tag（json 优先，其次 yaml，兜底小写字段名）。
-// 与 decodeParams 的编码路径一致：params map 先 json.Marshal 再 json.Decode。
-func structKeys(typ reflect.Type) []string {
-	var keys []string
-	for i := 0; i < typ.NumField(); i++ {
-		f := typ.Field(i)
-		if f.PkgPath != "" { // 未导出字段不参与解码
-			continue
-		}
-		tag := f.Tag.Get("json")
-		if tag == "" {
-			tag = f.Tag.Get("yaml")
-		}
-		if tag == "" {
-			keys = append(keys, strings.ToLower(f.Name))
-			continue
-		}
-		name := strings.Split(tag, ",")[0]
-		if name != "" && name != "-" {
-			keys = append(keys, name)
-		}
-	}
-	return keys
 }
 
 // loadRegistryEntry 读取并解析一份 registry YAML 的 params / proposed_params / status。
