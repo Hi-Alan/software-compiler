@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
+import { useDebouncedCommit } from "../../composables/useDebouncedCommit";
 
 const props = withDefaults(
   defineProps<{
@@ -37,10 +38,12 @@ function commit(): void {
   if (local.value !== text) emit("update:modelValue", local.value);
 }
 
+const { schedule, flush } = useDebouncedCommit(commit);
+
 function onKeydown(event: KeyboardEvent): void {
   if (!props.multiline && event.key === "Enter") {
     event.preventDefault();
-    commit();
+    flush();
   }
 }
 </script>
@@ -56,8 +59,9 @@ function onKeydown(event: KeyboardEvent): void {
     :disabled="disabled"
     :readonly="readonly"
     :data-testid="testid || undefined"
-    @change="commit"
-    @blur="commit"
+    @input="schedule"
+    @change="flush"
+    @blur="flush"
   />
   <input
     v-else
@@ -69,8 +73,9 @@ function onKeydown(event: KeyboardEvent): void {
     :disabled="disabled"
     :readonly="readonly"
     :data-testid="testid || undefined"
-    @change="commit"
-    @blur="commit"
+    @input="schedule"
+    @change="flush"
+    @blur="flush"
     @keydown="onKeydown"
   />
 </template>

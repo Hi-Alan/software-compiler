@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import CommandPalette from "./CommandPalette.vue";
 import DiagnosticPanel from "./DiagnosticPanel.vue";
 import YamlMirror from "./YamlMirror.vue";
@@ -22,6 +22,7 @@ import type { ClientIssue } from "../model/validate";
 import { t } from "../i18n";
 import { useEditorState } from "../composables/useEditorState";
 import { useScenarioNav } from "../scenarios/nav";
+import { readRoute, writeRoute } from "../scenarios/route";
 import { useToasts } from "../composables/useToasts";
 import { useDialog } from "../composables/useDialog";
 import { entitiesOf, viewsOf } from "../model/access";
@@ -41,6 +42,7 @@ const dirty = computed(() => editor.dirty.value);
 const page = computed(() => nav.page.value);
 const projectLabel = computed(() => currentProject.value.name || currentProject.value.title || currentProject.value.id || "");
 const projectPath = computed(() => currentProject.value.path || currentProject.value.dir || "");
+const routeKey = computed(() => currentProject.value.name || currentProject.value.id || "");
 
 const commands = computed<Command[]>(() => [
   { id: "overview", label: t("command.overview"), group: t("palette.navigate"), run: () => select("overview") },
@@ -56,11 +58,17 @@ const commands = computed<Command[]>(() => [
   { id: "back", label: t("command.back"), group: t("palette.workspace"), run: () => void goBack() },
 ]);
 
+/**
+ * A scene switch keeps the draft: the editor state is shared, so the unsaved
+ * save bar follows the user into the next scene. Only leaving the project
+ * discards, so only that asks (see goBack and App.closeProject).
+ */
 function select(id: string): void {
   focusTab.value = "";
   nav.select(id);
 }
 
+/** Drill-down inside the current scene (tab focus, entity open): never asks. */
 function openAt(id: string, tab: string): void {
   focusTab.value = tab;
   nav.select(id);
@@ -239,9 +247,21 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = "";
 }
 
+/** The URL is the single source of truth for the open scene, so a refresh can rebuild it. */
+watch(
+  () => nav.activeId.value,
+  (id) => writeRoute(routeKey.value, id),
+);
+
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   window.addEventListener("beforeunload", onBeforeUnload);
+  const route = readRoute();
+  if (route && route.project === routeKey.value && nav.hasScene(route.scene) && route.scene !== nav.activeId.value) {
+    nav.select(route.scene);
+    return;
+  }
+  if (!route || route.project !== routeKey.value) nav.select("overview");
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
@@ -251,7 +271,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="workspace">
-    <header class="workspace-bar">
+    <div class="workspace-bar">
       <button class="button button-ghost button-compact" type="button" @click="goBack">← {{ t("workspace.projectBack") }}</button>
       <div class="workspace-title">
         <strong>{{ projectLabel }}</strong>
@@ -260,16 +280,30 @@ onBeforeUnmount(() => {
       <div class="workspace-actions">
         <span class="badge" :class="editor.compileState.value === 'compilable' ? 'badge-success' : 'badge-warning'">{{ editor.compileState.value }}</span>
         <span v-if="dirty" class="badge badge-warning">{{ t("common.unsaved") }}</span>
-        <button class="button button-ghost button-compact" type="button" :disabled="!editor.canUndo.value" :title="t('workspace.undo')" @click="editor.undo()">↶</button>
-        <button class="button button-ghost button-compact" type="button" :disabled="!editor.canRedo.value" :title="t('workspace.redo')" @click="editor.redo()">↷</button>
+        <button
+          class="button button-ghost button-compact"
+          type="button"
+          :aria-label="t('workspace.undo')"
+          :disabled="!editor.canUndo.value"
+          :title="editor.canUndo.value ? t('workspace.undo') : t('workspace.undoUnavailable')"
+          @click="editor.undo()"
+        >↶</button>
+        <button
+          class="button button-ghost button-compact"
+          type="button"
+          :aria-label="t('workspace.redo')"
+          :disabled="!editor.canRedo.value"
+          :title="editor.canRedo.value ? t('workspace.redo') : t('workspace.redoUnavailable')"
+          @click="editor.redo()"
+        >↷</button>
         <button class="button button-ghost button-compact" type="button" :disabled="editor.loading.value" @click="reload">↻ <span class="compact-hide">{{ t("common.reload") }}</span></button>
         <button class="button button-ghost button-compact" type="button" :disabled="!editor.dirty.value || editor.saving.value" data-testid="top-save" @click="save">{{ t("common.save") }}</button>
         <button class="button button-primary button-compact" type="button" :disabled="editor.compiling.value || editor.saving.value" data-testid="top-compile" @click="compile">
           {{ editor.compiling.value ? t("workspace.compiling") : `▶ ${t("common.compile")}` }}
         </button>
-        <button class="button button-ghost button-compact" type="button" :title="t('palette.search')" @click="paletteOpen = true">⌘K</button>
+        <button class="button button-ghost button-compact" type="button" :aria-label="t('palette.search')" :title="t('palette.search')" @click="paletteOpen = true">⌘K</button>
       </div>
-    </header>
+    </div>
 
     <div class="workspace-body">
       <aside class="sidebar" :aria-label="t('workspace.navigate')">

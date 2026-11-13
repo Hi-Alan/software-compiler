@@ -29,22 +29,20 @@ const catalog = computed(() => {
 });
 
 const projectName = computed(() => editor.project.value?.name || editor.project.value?.title || editor.project.value?.id || "");
-const compileState = computed(() => editor.compileState.value);
 </script>
 
 <template>
   <div class="scenario-page">
-    <header class="overview-hero">
+    <div class="overview-hero">
       <div>
         <p class="eyebrow">{{ t("overview.title") }}</p>
         <h1>{{ projectName }}</h1>
         <p class="muted">{{ editor.project.value?.path || editor.project.value?.dir || "" }}</p>
       </div>
       <div class="overview-actions">
-        <span class="badge" :class="compileState === 'compilable' ? 'badge-success' : 'badge-warning'">{{ compileState }}</span>
         <button class="button button-primary" type="button" @click="emit('compile')">▶ {{ t("common.compile") }}</button>
       </div>
-    </header>
+    </div>
 
     <div class="overview-grid">
       <article class="stat-card"><span class="stat-value">{{ entities.length }}</span><span class="stat-label">{{ t("workspace.entities") }}</span></article>

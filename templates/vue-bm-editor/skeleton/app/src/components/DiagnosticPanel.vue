@@ -79,13 +79,13 @@ function activate(row: Row): void {
 
 <template>
   <section class="diagnostic-panel" :class="{ compact }" aria-label="Diagnostics">
-    <header class="panel-head sticky">
+    <div class="panel-head sticky">
       <div class="diagnostic-title">
         <p class="eyebrow">{{ t("workspace.inspector") }}</p>
         <h2>{{ t("diagnostics.title") }}</h2>
       </div>
       <button class="icon-button" type="button" :aria-label="t('diagnostics.refresh')" @click="emit('refresh')">↻</button>
-    </header>
+    </div>
     <div class="diagnostic-summary">
       <span class="badge badge-danger">{{ t("diagnostics.errors", { count: errorCount }) }}</span>
       <span class="badge badge-warning">{{ t("diagnostics.warnings", { count: warnCount }) }}</span>

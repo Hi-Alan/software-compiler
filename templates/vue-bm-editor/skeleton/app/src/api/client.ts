@@ -272,6 +272,12 @@ export const api = {
     );
   },
 
+  logout(): Promise<void> {
+    // POST only: /api/logout is not a GET route, and an empty options object
+    // would default to GET.
+    return request<Record<string, unknown>>("/api/logout", { method: "POST" }).then(() => undefined);
+  },
+
   compileState(project: ProjectSummary | string, dir?: string): Promise<{ compile_state: string }> {
     return request<Record<string, unknown>>("/api/compile-state", { query: projectQuery(project, dir) }).then((response) => ({
       compile_state: String(response.compile_state ?? response.compileState ?? response.state ?? "draft"),

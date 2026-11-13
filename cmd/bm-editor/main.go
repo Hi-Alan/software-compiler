@@ -49,6 +49,10 @@ type server struct {
 	repoRoot     string
 	previewRoot  string
 	capabilities map[string]any
+	// previewBuild turns one generated frontend tree into a runnable bundle.
+	// It runs on first preview request, not on compile, so a compile click
+	// stays fast. Tests replace it with a stub.
+	previewBuild func(frontendDir string) error
 
 	mu      sync.Mutex
 	current string
@@ -131,6 +135,7 @@ func newServer(cfg serverConfig) *server {
 		templateDir:  cfg.TemplateDir,
 		repoRoot:     cfg.RepoRoot,
 		previewRoot:  preview,
+		previewBuild: buildPreviewBundle,
 		current:      cfg.DefaultDir,
 		capabilities: map[string]any{
 			"api_version":          "1",
@@ -148,6 +153,7 @@ func newServer(cfg serverConfig) *server {
 			"compile_state":        true,
 			"preview":              true,
 			"auth":                 "token-header+csrf-header",
+			"logout":               true,
 			"patch_path_syntax":    []string{"json-pointer", "dotted-bracket"},
 			"patch_ops":            []string{"set", "add", "remove", "move", "rename_key", "append", "insert"},
 			"atomic_publish":       true,
@@ -230,6 +236,7 @@ func newMux(s *server) http.Handler {
 	api("/api/diagnostics", http.MethodGet, s.handleDiagnostics)
 	api("/api/completeness", http.MethodGet, s.handleCompleteness)
 	api("/api/compile-state", http.MethodGet, s.handleCompileState)
+	api("/api/logout", http.MethodPost, s.handleLogout)
 	// Compatibility aliases for old clients. They use the same validation,
 	// authentication and transaction gates as their canonical endpoints.
 	api("/api/metamodel", http.MethodGet, s.handleLegacyMetamodel)
@@ -259,7 +266,13 @@ func (s *server) securityHeaders(next http.Handler) http.Handler {
 func (s *server) apiHandler(method string, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.authorized(r) {
-			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized", "message": "token, Origin/Referer, or CSRF check failed"})
+			// One sentence the UI can show verbatim. It names the fix instead of
+			// listing the three checks the server happened to run.
+			writeJSON(w, http.StatusUnauthorized, map[string]any{
+				"error":   "unauthorized",
+				"message": "登录已失效或 token 不正确，请重新登录（/login）。Unauthorized: sign in again at /login.",
+				"hint":    "send X-BM-Editor-Token, or open /login?token=<startup token>",
+			})
 			return
 		}
 		if method == "" {

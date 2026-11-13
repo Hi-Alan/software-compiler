@@ -490,5 +490,7 @@ R16–R19 的**有效结论**已并入本文件 **§5 十五条判据**。
 | R70 | README 过期状态句对齐（`reports/R70-readme.md`）。R71 之后这些句子再次过期 |
 | R71 | `PRES-073` `advisory.when_absent` 反例落地（12 条，恰好 1 条；`reports/R71-pres073-when-absent.md`） |
 | R72 | D-46 号位 `I18N-013` 落地 + README 对齐（`reports/R72-i18n013.md` / `R72-readme.md`） |
+| R73 | BM Editor Web UI 走查：14 项，1 阻断（预览 404/白屏）+ 3 严重（切场不挡未保存 / 保存重排两份 YAML / 无 URL 态）（`reports/bm-editor-ui-audit-2026-11-12.md`）。首轮零代码改动 |
+| R73-fix | 上述 14 项：12 项已修，§3.2「切场挡未保存」试做后回退（草稿本就跨场景存在，确认框是假承诺），§3.6「EN 中文残留」判为用户数据不修。主要改动：预览改「首开懒构建」（编译点击 39 ms）、`<base href>`/MIME/JSON-404；YAML 写回就地替换（1 行 diff，另一份 0 行）；新增 `#/p/<project>/<scene>` 路由；输入 250 ms 防抖；`useModalFocus` 焦点陷阱；`POST /api/logout` 真失效服务端会话。预览目录补 LRU 清理（保留最新 6 个 + 一小时护栏 + 打开预览刷新访问时间，本机 438 MB → 129 MB）。验证：`go test ./cmd/bm-editor/ ./internal/bmedit/...` 全绿（新增 15 + 4 例，含反向验证）、`scripts/bm-editor-e2e.mjs` **42/42**（同报告 §6） |
 
 ---

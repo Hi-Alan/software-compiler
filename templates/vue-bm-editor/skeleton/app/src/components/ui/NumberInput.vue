@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useDebouncedCommit } from "../../composables/useDebouncedCommit";
 
 const props = withDefaults(
   defineProps<{
@@ -37,6 +38,15 @@ function commit(): void {
   const clamped = Math.min(props.max, Math.max(props.min, parsed));
   if (clamped !== props.modelValue) emit("update:modelValue", clamped);
 }
+
+const { schedule, flush } = useDebouncedCommit(commit);
+
+/** Partial input such as "-" or "1e" must not be reverted under the cursor. */
+function scheduleCommit(): void {
+  const raw = local.value.trim();
+  if (raw && !Number.isFinite(Number(raw))) return;
+  schedule();
+}
 </script>
 
 <template>
@@ -50,7 +60,8 @@ function commit(): void {
     :placeholder="placeholder"
     :disabled="disabled"
     :data-testid="testid || undefined"
-    @change="commit"
-    @blur="commit"
+    @input="scheduleCommit"
+    @change="flush"
+    @blur="flush"
   />
 </template>

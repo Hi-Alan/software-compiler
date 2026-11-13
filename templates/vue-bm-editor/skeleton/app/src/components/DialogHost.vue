@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import { useDialog } from "../composables/useDialog";
+import { useModalFocus } from "../composables/useModalFocus";
 import { t } from "../i18n";
 
 const { current, close } = useDialog();
+const backdrop = ref<HTMLElement | null>(null);
+const panel = ref<HTMLElement | null>(null);
 const input = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
 const value = ref("");
 const error = ref("");
 
-watch(current, async (state) => {
+watch(current, (state) => {
   error.value = "";
   value.value = state?.kind === "prompt" ? state.request.value ?? "" : "";
-  if (state) {
-    await nextTick();
-    input.value?.focus();
-  }
+});
+
+const { onKeydown } = useModalFocus({
+  active: () => Boolean(current.value),
+  backdrop,
+  panel,
+  initial: () => input.value,
+  onEscape: () => cancel(),
 });
 
 function accept() {
@@ -38,13 +45,15 @@ function cancel() {
 </script>
 
 <template>
-  <div v-if="current" class="dialog-backdrop" @click.self="cancel">
+  <div v-if="current" ref="backdrop" class="dialog-backdrop" @click.self="cancel">
     <section
+      ref="panel"
       class="dialog"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-label="current.request.title"
-      @keydown.esc.stop.prevent="cancel"
+      @keydown="onKeydown"
     >
       <div class="dialog-heading">
         <h2>{{ current.request.title }}</h2>

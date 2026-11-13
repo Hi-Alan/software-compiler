@@ -21,13 +21,7 @@ async function refresh(): Promise<void> {
 
 <template>
   <div class="scenario-page">
-    <header class="scenario-head">
-      <div>
-        <p class="eyebrow">{{ t("workspace.inspector") }}</p>
-        <h1>{{ t("diagnostics.title") }}</h1>
-        <p class="muted">{{ t("diagnostics.client") }} · {{ t("diagnostics.compiler") }}</p>
-      </div>
-    </header>
+    <!-- The panel below already renders the inspector title, so the page must not repeat it. -->
     <div class="panel diagnostics-full">
       <DiagnosticPanel
         :diagnostics="editor.diagnostics.value"

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 	"github.com/Alan/SoftwareCompiler/internal/diagnostic"
@@ -61,6 +62,9 @@ func (s *server) handleCompile(w http.ResponseWriter, r *http.Request) {
 		InputDir: input, OutputDir: outDir, TemplatesDir: s.templatesDir,
 		BackendTarget: "gin", FrontendTarget: "vue-bm-editor", Pipeline: compile.PipelineV2,
 	})
+	// Every build keeps its own node_modules, so the preview root grows by tens
+	// of megabytes per content change. Bound it here, where builds are created.
+	prunePreviewRoot(s.previewRoot, outDir, previewKeep, time.Now())
 	diags := validation.Diagnostics
 	if result != nil {
 		diags = append(diags, result.Diagnostics...)
@@ -89,6 +93,11 @@ func (s *server) handleCompile(w http.ResponseWriter, r *http.Request) {
 			"output_dir":  outDir,
 			"manifest":    manifest,
 			"asset_count": len(artifacts),
+			// A preview is bundled on first use, not here: npm ci + vite would
+			// add seconds to every compile click, including the ones where the
+			// user never opens the preview.
+			"built":     previewBundleReady(outDir),
+			"build_url": previewPathPrefix + buildID + "/",
 		},
 	}
 	if compileErr != nil {

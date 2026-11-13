@@ -4,6 +4,7 @@ import { api, normalizeError } from "../api/client";
 import type { BootstrapMetamodel, ProjectSummary } from "../types/editor";
 import { formatDate, t } from "../i18n";
 import { useDialog } from "../composables/useDialog";
+import { useModalFocus } from "../composables/useModalFocus";
 import { useToasts } from "../composables/useToasts";
 
 const props = defineProps<{ title: string; metamodel: BootstrapMetamodel | null }>();
@@ -14,6 +15,8 @@ const loading = ref(true);
 const error = ref("");
 const query = ref("");
 const wizard = ref(false);
+const wizardBackdrop = ref<HTMLElement | null>(null);
+const wizardPanel = ref<HTMLElement | null>(null);
 const form = ref({ name: "", path: "", template: "starter" });
 const saving = ref(false);
 const formError = ref("");
@@ -36,6 +39,17 @@ const metamodelCount = computed(() => {
   if (Array.isArray(value)) return value.length;
   if (value && typeof value === "object") return Object.keys(value).length;
   return 0;
+});
+
+/** Real count of available patterns, so the card shows data instead of a status label. */
+const patternCount = computed(() => props.metamodel?.patterns?.length ?? 0);
+
+const { onKeydown: onWizardKeydown } = useModalFocus({
+  active: () => wizard.value,
+  backdrop: wizardBackdrop,
+  panel: wizardPanel,
+  initial: () => wizardPanel.value?.querySelector<HTMLElement>("[data-testid='project-name']") ?? null,
+  onEscape: () => (wizard.value = false),
 });
 
 async function load(): Promise<void> {
@@ -154,11 +168,11 @@ onMounted(load);
     <section class="dashboard-stats" :aria-label="t('dashboard.summaryLabel')">
       <article class="stat-card"><span class="stat-value">{{ projects.length }}</span><span class="stat-label">{{ t("dashboard.projects") }}</span></article>
       <article class="stat-card"><span class="stat-value">{{ metamodelCount }}</span><span class="stat-label">{{ t("dashboard.documentSchemas") }}</span></article>
-      <article class="stat-card"><span class="stat-value">{{ props.metamodel ? t("dashboard.live") : "—" }}</span><span class="stat-label">{{ t("dashboard.metamodel") }}</span></article>
+      <article class="stat-card"><span class="stat-value">{{ props.metamodel ? patternCount : "—" }}</span><span class="stat-label">{{ t("common.patterns") }}</span></article>
     </section>
 
     <section class="panel project-panel">
-      <header class="panel-head sticky">
+      <div class="panel-head sticky">
         <div>
           <p class="eyebrow">{{ t("dashboard.library") }}</p>
           <h2>{{ t("dashboard.projects") }}</h2>
@@ -170,7 +184,7 @@ onMounted(load);
           </label>
           <button class="button button-ghost" type="button" @click="load">{{ t("common.refresh") }}</button>
         </div>
-      </header>
+      </div>
 
       <div v-if="loading" class="skeleton-list" :aria-label="t('dashboard.loading')">
         <div v-for="n in 3" :key="n" class="skeleton-card"><span></span><span></span><span></span></div>
@@ -203,8 +217,16 @@ onMounted(load);
       </div>
     </section>
 
-    <div v-if="wizard" class="dialog-backdrop" @click.self="wizard = false">
-      <section class="dialog wizard" role="dialog" aria-modal="true" :aria-label="t('dashboard.newProjectTitle')" @keydown.esc="wizard = false">
+    <div v-if="wizard" ref="wizardBackdrop" class="dialog-backdrop" @click.self="wizard = false">
+      <section
+        ref="wizardPanel"
+        class="dialog wizard"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        :aria-label="t('dashboard.newProjectTitle')"
+        @keydown="onWizardKeydown"
+      >
         <div class="dialog-heading">
           <div><p class="eyebrow">{{ t("dashboard.setup") }}</p><h2>{{ t("dashboard.newProjectTitle") }}</h2></div>
           <button class="icon-button" type="button" :aria-label="t('common.close')" @click="wizard = false">×</button>

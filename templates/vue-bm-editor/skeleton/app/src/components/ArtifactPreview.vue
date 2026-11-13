@@ -15,10 +15,10 @@ const language = computed(() => active.value?.language || active.value?.path.spl
 
 <template>
   <section class="artifact-preview" :aria-label="t('compile.artifacts')">
-    <header class="panel-head">
+    <div class="panel-head">
       <div><p class="eyebrow">{{ t("compile.output") }}</p><h2>{{ t("compile.artifacts") }}</h2></div>
       <label class="checkbox-label"><input v-model="wrap" type="checkbox" /> {{ t("compile.wrap") }}</label>
-    </header>
+    </div>
     <div v-if="compiling" class="skeleton-list compact-skeleton" :aria-label="t('workspace.compiling')"><div v-for="n in 4" :key="n" class="skeleton-row"></div></div>
     <div v-else-if="!artifacts.length && !output" class="state-card empty-state compact-empty">
       <div class="empty-illustration" aria-hidden="true">▤</div>

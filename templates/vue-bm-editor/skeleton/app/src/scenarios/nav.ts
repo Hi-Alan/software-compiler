@@ -178,6 +178,11 @@ export function useScenarioNav() {
     activeId.value = id;
   }
 
+  /** True when the id addresses a real nav node, so a deep link cannot select nothing. */
+  function hasScene(id: string): boolean {
+    return sections.value.some((section) => section.id === id || Boolean(section.children?.some((child) => child.id === id)));
+  }
+
   const entityCount = computed(() => entitiesOf(editor.documents.value.bir).length);
   const viewCount = computed(() => viewsOf(editor.documents.value.ps).length);
   const patternCount = computed(() =>
@@ -193,6 +198,7 @@ export function useScenarioNav() {
     breadcrumbs,
     page,
     select,
+    hasScene,
     entityCount,
     viewCount,
     patternCount,

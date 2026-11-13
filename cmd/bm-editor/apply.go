@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -253,6 +254,7 @@ func applyPatchesToDir(dir string, patches []documentPatch) error {
 	trees := map[string]*yaml.Node{}
 	raws := map[string][]byte{}
 	present := map[string]bool{}
+	originals := map[string]*scalarSnapshot{}
 	for _, doc := range []string{docBIR, docPS} {
 		raw, err := os.ReadFile(filepath.Join(dir, filenameForDoc(doc)))
 		if err == nil {
@@ -265,14 +267,27 @@ func applyPatchesToDir(dir string, patches []documentPatch) error {
 			return fmt.Errorf("%s: %w", filenameForDoc(doc), err)
 		}
 		trees[doc], raws[doc] = tree, raw
+		if present[doc] {
+			// Reference copy of every scalar, keyed by its position in the file
+			// text. spliceScalars uses it to find the exact source span of a
+			// scalar that a patch changed.
+			originals[doc] = snapshotScalars(tree)
+		}
 	}
+	// touch records the documents a patch actually hit: a document the request
+	// never names must keep its exact bytes on disk.
+	touch := map[string]bool{}
+	noSplice := map[string]bool{}
 	for _, p := range patches {
 		doc, err := canonicalDoc(p.Doc)
 		if err != nil {
 			return err
 		}
-		present[doc] = true
+		touch[doc] = true
 		if p.Op == "legacy_delta" {
+			// The delta path re-serializes the document itself, so its output is
+			// no longer the text the snapshot positions refer to.
+			noSplice[doc] = true
 			var legacy delta.Patch
 			if err := json.Unmarshal(p.Value, &legacy); err != nil {
 				return err
@@ -294,12 +309,23 @@ func applyPatchesToDir(dir string, patches []documentPatch) error {
 		}
 	}
 	for _, doc := range []string{docBIR, docPS} {
-		if !present[doc] {
+		if !touch[doc] {
 			continue
 		}
 		out, err := marshalTree(trees[doc])
 		if err != nil {
 			return fmt.Errorf("%s: %w", filenameForDoc(doc), err)
+		}
+		if present[doc] && !noSplice[doc] {
+			// Preferred path: when the only changes are scalar values that
+			// already existed, patch the original text in place so the file
+			// keeps its flow spacing, blank lines and comments.
+			if inPlace, ok := spliceScalars(raws[doc], trees[doc], originals[doc]); ok {
+				out = inPlace
+			}
+		}
+		if present[doc] && bytes.Equal(out, raws[doc]) {
+			continue
 		}
 		if err := os.WriteFile(filepath.Join(dir, filenameForDoc(doc)), out, 0o644); err != nil {
 			return err

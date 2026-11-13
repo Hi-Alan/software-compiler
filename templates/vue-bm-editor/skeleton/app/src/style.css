@@ -52,7 +52,8 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+/* Safety net: a stray wide child must never scroll the whole page sideways. On body (not html) the value propagates to the viewport, so sticky bars keep working. */
+body { margin: 0; overflow-x: hidden; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 code, pre { font-family: var(--mono); }
@@ -248,6 +249,7 @@ textarea.text-input { min-height: 90px; resize: vertical; }
 .segmented button { border: 0; background: transparent; padding: 4px 8px; font-size: 11px; color: var(--ink-muted); }
 .segmented button.active { background: var(--surface-muted); color: var(--ink); }
 .diff-count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 3px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 10px; }
+.yaml-summary { margin: 0; padding: 8px 12px; color: var(--ink-muted); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yaml-content { max-height: 220px; overflow: auto; background: var(--code-bg); color: var(--code-ink); }
 .yaml-content pre { margin: 0; padding: 12px; font-size: 11px; line-height: 1.55; white-space: pre-wrap; }
 .diff-view { font-size: 11px; }
@@ -297,17 +299,30 @@ textarea.text-input { min-height: 90px; resize: vertical; }
   .workspace-body { display: block; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); max-height: 210px; }
   .workspace-main { padding: 10px; }
-  .workspace-bar { flex-wrap: wrap; top: 62px; }
-  .workspace-actions { width: 100%; margin-left: 0; }
+  .workspace-bar { flex-wrap: wrap; position: static; }
+  .workspace-title { flex: 1 1 120px; }
+  .workspace-actions { width: 100%; margin-left: 0; min-width: 0; }
   .artifact-layout { grid-template-columns: 1fr; }
   .artifact-list { border-right: 0; border-bottom: 1px solid var(--line); grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 160px; }
 }
 @media (max-width: 560px) {
-  .app-bar { padding: 0 10px; }
+  /* The bar must wrap instead of pushing the page wider than the viewport. */
+  .app-bar { height: auto; min-height: 62px; flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+  .app-bar-actions { flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .brand { min-width: 0; }
+  .brand > span { min-width: 0; }
+  .brand strong, .brand small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .brand small, .compact-hide { display: none; }
   .dashboard { padding: 20px 10px 40px; }
-  .project-grid { grid-template-columns: 1fr; }
+  .project-grid { grid-template-columns: 1fr; padding: 10px; }
+  .project-path { white-space: normal; overflow-wrap: anywhere; }
+  .panel-head, .yaml-bar, .toolbar { flex-wrap: wrap; }
+  .search-field { flex: 1 1 100%; }
+  .search-field input { min-width: 0; }
   .overview-hero, .editor-head { flex-direction: column; }
+  .stat-card, .project-card, .panel-head > div, .scenario-page { min-width: 0; }
+  .interact-head .ui-field { min-width: 0; }
+  .workspace-bar .button-compact { padding: 4px 7px; }
   .toast-stack { right: 8px; bottom: 8px; width: calc(100vw - 16px); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -449,7 +464,7 @@ textarea.text-input { min-height: 90px; resize: vertical; }
 .issue-dot { color: var(--danger); }
 .issue-dot.issue-warning { color: var(--warning); }
 
-.yaml-caption { margin: 0; padding: 6px 12px; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 10px; }
+
 .diagnostics-full { border: 1px solid var(--line); border-radius: var(--radius-small); overflow: hidden; }
 .locale-switch { background: var(--surface-muted); }
 .wizard-card { border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }

@@ -13,6 +13,9 @@ const props = defineProps<{
 const activeDoc = ref<"bir" | "ps">("bir");
 const mode = ref<"mirror" | "diff">("mirror");
 const copied = ref(false);
+// Collapsed by default: the read-only mirror must not own most of the viewport.
+const expanded = ref(false);
+const bodyId = "yaml-mirror-body";
 
 const ids = computed(() => ["bir", "ps"] as const);
 const current = computed(() => activeDoc.value);
@@ -21,6 +24,15 @@ const generated = computed(() => toYaml((props.documents[current.value] ?? {}) a
 const saved = computed(() => toYaml((props.savedDocuments[current.value] ?? {}) as unknown as JsonValue));
 const diff = computed<DiffLine[]>(() => lineDiff(saved.value, generated.value));
 const changedLines = computed(() => diff.value.filter((line) => line.kind !== "same").length);
+const lineCount = computed(() => {
+  const text = generated.value.replace(/\n$/, "");
+  return text ? text.split("\n").length : 0;
+});
+
+function setMode(next: "mirror" | "diff"): void {
+  mode.value = next;
+  if (next === "diff") expanded.value = true;
+}
 
 function textOf(value: unknown): string {
   return value === undefined || value === null ? "" : String(value);
@@ -43,7 +55,7 @@ async function copy(): Promise<void> {
 
 <template>
   <section class="yaml-mirror" :aria-label="t('yaml.readonly')">
-    <header class="yaml-bar">
+    <div class="yaml-bar">
       <div class="yaml-tabs" role="tablist" :aria-label="t('yaml.readonly')">
         <button
           v-for="id in ids"
@@ -58,13 +70,20 @@ async function copy(): Promise<void> {
       <div class="yaml-actions">
         <div class="segmented" role="group" :aria-label="t('yaml.readonly')">
           <button type="button" :class="{ active: mode === 'mirror' }" @click="mode = 'mirror'">{{ t("yaml.mirror") }}</button>
-          <button type="button" :class="{ active: mode === 'diff' }" @click="mode = 'diff'">{{ t("yaml.diff") }} <span v-if="changedLines" class="diff-count">{{ changedLines }}</span></button>
+          <button type="button" :class="{ active: mode === 'diff' }" @click="setMode('diff')">{{ t("yaml.diff") }} <span v-if="changedLines" class="diff-count">{{ changedLines }}</span></button>
         </div>
         <span v-if="dirty" class="badge badge-warning">{{ t("yaml.pending") }}</span>
         <button class="button button-ghost button-compact" type="button" @click="copy">{{ copied ? t("common.copied") : t("common.copy") }}</button>
+        <button
+          class="button button-ghost button-compact"
+          type="button"
+          :aria-expanded="expanded"
+          :aria-controls="bodyId"
+          @click="expanded = !expanded"
+        >{{ expanded ? t("yaml.collapse") : t("yaml.expand") }}</button>
       </div>
-    </header>
-    <div class="yaml-content">
+    </div>
+    <div v-if="expanded" :id="bodyId" class="yaml-content">
       <pre v-if="mode === 'mirror'"><code>{{ generated }}</code></pre>
       <div v-else-if="!diff.length" class="state-card compact-empty"><p>{{ t("yaml.noDiff") }}</p></div>
       <div v-else class="diff-view" role="table" :aria-label="`${currentLabel} ${t('yaml.diff')}`">
@@ -74,6 +93,6 @@ async function copy(): Promise<void> {
         </div>
       </div>
     </div>
-    <p class="yaml-caption">{{ t("yaml.readonly") }}</p>
+    <p v-else :id="bodyId" class="yaml-summary">{{ t("yaml.readonly") }} · {{ t("yaml.lines", { count: lineCount }) }}</p>
   </section>
 </template>

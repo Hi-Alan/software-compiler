@@ -1,6 +1,7 @@
 package compileui
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -8,9 +9,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/Alan/SoftwareCompiler/internal/compile"
 )
+
+// buildTimeout caps one npm ci + typecheck + build sequence. A cold cache on a
+// slow link is the only realistic way to approach it.
+const buildTimeout = 10 * time.Minute
 
 // Compile builds the Web UI from its own BIR/PS through the normal v2 compile
 // pipeline and then produces the Vite bundle that cmd/bm-editor embeds.
@@ -54,21 +60,8 @@ func Compile(outDir, sourceDir string) error {
 	if _, err := os.Stat(generated); err != nil {
 		return fmt.Errorf("generated editor manifest missing: %w", err)
 	}
-	npm, err := exec.LookPath("npm")
-	if err != nil {
-		return fmt.Errorf("npm is required to build the web UI (no legacy fallback): %w", err)
-	}
-	cache := filepath.Join(stage, "npm-cache")
-	env := append(os.Environ(), "NPM_CONFIG_CACHE="+cache, "npm_config_cache="+cache,
-		"NPM_CONFIG_FUND=false", "NPM_CONFIG_AUDIT=false")
-	if err := run(npm, frontend, env, "ci", "--ignore-scripts", "--no-audit", "--no-fund"); err != nil {
-		return fmt.Errorf("npm ci: %w", err)
-	}
-	if err := run(npm, frontend, env, "run", "typecheck"); err != nil {
-		return fmt.Errorf("vue typecheck: %w", err)
-	}
-	if err := run(npm, frontend, env, "run", "build"); err != nil {
-		return fmt.Errorf("vite build: %w", err)
+	if err := BuildFrontend(frontend, filepath.Join(stage, "npm-cache")); err != nil {
+		return err
 	}
 	dist := filepath.Join(frontend, "dist")
 	if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
@@ -77,13 +70,64 @@ func Compile(outDir, sourceDir string) error {
 	return publish(dist, outDir)
 }
 
+// BuildFrontend turns a generated frontend skeleton into a runnable bundle at
+// <dir>/dist. It is shared by the embed builder and the compile preview so both
+// produce byte-identical output from the same generated sources.
+//
+// The generated index.html points at /src/main.ts and only works behind a Vite
+// dev server; without this step a preview is guaranteed to render a blank page.
+func BuildFrontend(dir, cacheDir string) error {
+	if strings.TrimSpace(dir) == "" {
+		return fmt.Errorf("empty frontend directory")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "package.json")); err != nil {
+		return fmt.Errorf("generated frontend skeleton missing: %w", err)
+	}
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		return fmt.Errorf("npm is required to build the web UI (no legacy fallback): %w", err)
+	}
+	if strings.TrimSpace(cacheDir) == "" {
+		cacheDir = filepath.Join(os.TempDir(), "bm-editor-npm-cache")
+	}
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return fmt.Errorf("npm cache directory: %w", err)
+	}
+	env := append(os.Environ(), "NPM_CONFIG_CACHE="+cacheDir, "npm_config_cache="+cacheDir,
+		"NPM_CONFIG_FUND=false", "NPM_CONFIG_AUDIT=false")
+	for _, step := range []struct {
+		args []string
+		what string
+	}{
+		{[]string{"ci", "--ignore-scripts", "--no-audit", "--no-fund"}, "npm ci"},
+		{[]string{"run", "typecheck"}, "vue typecheck"},
+		{[]string{"run", "build"}, "vite build"},
+	} {
+		if err := run(npm, dir, env, step.args...); err != nil {
+			return fmt.Errorf("%s: %w", step.what, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "dist", "index.html")); err != nil {
+		return fmt.Errorf("vite produced no index.html: %w", err)
+	}
+	return nil
+}
+
 func run(cmd, dir string, env []string, args ...string) error {
-	c := exec.Command(cmd, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
+	defer cancel()
+	c := exec.CommandContext(ctx, cmd, args...)
 	c.Dir = dir
 	c.Env = env
 	c.Stdout = os.Stdout
 	c.Stderr = os.Stderr
-	return c.Run()
+	if err := c.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return fmt.Errorf("timed out after %s", buildTimeout)
+		}
+		return err
+	}
+	return nil
 }
 
 func publish(src, dst string) error {
