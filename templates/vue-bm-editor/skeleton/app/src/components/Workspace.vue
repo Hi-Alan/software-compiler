@@ -26,6 +26,7 @@ import { readRoute, writeRoute } from "../scenarios/route";
 import { useToasts } from "../composables/useToasts";
 import { useDialog } from "../composables/useDialog";
 import { entitiesOf, viewsOf } from "../model/access";
+import { compileStateHint, compileStateLabel, compileStateTone } from "../model/compile-state";
 
 const props = defineProps<{ project: ProjectSummary }>();
 const emit = defineEmits<{ (event: "back"): void }>();
@@ -221,6 +222,18 @@ function jump(location: string, doc?: string): void {
   else select("diagnostics");
 }
 
+/** True when the keystroke belongs to a text field, which has its own undo stack. */
+function inTextField(): boolean {
+  const active = document.activeElement;
+  if (!active) return false;
+  if (active instanceof HTMLInputElement) {
+    // Checkboxes and buttons take no text, so Cmd+Z stays a document undo there.
+    return !["button", "checkbox", "radio", "submit", "reset", "file"].includes(active.type);
+  }
+  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return true;
+  return active instanceof HTMLElement && active.isContentEditable;
+}
+
 function onKeydown(event: KeyboardEvent): void {
   const meta = event.metaKey || event.ctrlKey;
   if (meta && event.key.toLowerCase() === "k") {
@@ -233,9 +246,12 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     void compile();
   } else if (meta && !event.shiftKey && event.key.toLowerCase() === "z") {
+    // Inside a text field the browser undo must win, or typing can never be undone.
+    if (inTextField()) return;
     event.preventDefault();
     editor.undo();
   } else if (meta && event.shiftKey && event.key.toLowerCase() === "z") {
+    if (inTextField()) return;
     event.preventDefault();
     editor.redo();
   }
@@ -278,7 +294,12 @@ onBeforeUnmount(() => {
         <small>{{ projectPath }}</small>
       </div>
       <div class="workspace-actions">
-        <span class="badge" :class="editor.compileState.value === 'compilable' ? 'badge-success' : 'badge-warning'">{{ editor.compileState.value }}</span>
+        <span
+          class="badge"
+          :class="`badge-${compileStateTone(editor.compileState.value)}`"
+          :title="compileStateHint(editor.compileState.value)"
+          data-testid="compile-state"
+        >{{ compileStateLabel(editor.compileState.value) }}</span>
         <span v-if="dirty" class="badge badge-warning">{{ t("common.unsaved") }}</span>
         <button
           class="button button-ghost button-compact"
@@ -298,7 +319,14 @@ onBeforeUnmount(() => {
         >↷</button>
         <button class="button button-ghost button-compact" type="button" :disabled="editor.loading.value" @click="reload">↻ <span class="compact-hide">{{ t("common.reload") }}</span></button>
         <button class="button button-ghost button-compact" type="button" :disabled="!editor.dirty.value || editor.saving.value" data-testid="top-save" @click="save">{{ t("common.save") }}</button>
-        <button class="button button-primary button-compact" type="button" :disabled="editor.compiling.value || editor.saving.value" data-testid="top-compile" @click="compile">
+        <button
+          class="button button-primary button-compact"
+          type="button"
+          :disabled="editor.compiling.value || editor.saving.value"
+          :title="t('workspace.compileHint')"
+          data-testid="top-compile"
+          @click="compile"
+        >
           {{ editor.compiling.value ? t("workspace.compiling") : `▶ ${t("common.compile")}` }}
         </button>
         <button class="button button-ghost button-compact" type="button" :aria-label="t('palette.search')" :title="t('palette.search')" @click="paletteOpen = true">⌘K</button>
@@ -311,6 +339,7 @@ onBeforeUnmount(() => {
           <span aria-hidden="true">⌕</span>
           <input v-model="nav.query.value" type="search" :placeholder="t('workspace.search')" :aria-label="t('workspace.search')" />
         </label>
+        <p v-if="!nav.filtered.value.length" class="nav-empty" role="status">{{ t("workspace.noMatch") }}</p>
         <nav class="nav-tree">
           <div v-for="section in nav.filtered.value" :key="section.id" class="nav-section">
             <button

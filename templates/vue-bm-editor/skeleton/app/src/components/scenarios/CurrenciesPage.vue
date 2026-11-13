@@ -8,6 +8,7 @@ import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import NumberInput from "../ui/NumberInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import EmptyState from "../ui/EmptyState.vue";
 
 const editor = useEditorState();
 const docs = editor.documents;
@@ -74,10 +75,7 @@ function upgrade(): void {
     </div>
 
     <SectionCard v-else :title="t('currencies.title')">
-      <div v-if="!currencies.length" class="state-card empty-state">
-        <div class="empty-illustration" aria-hidden="true">¤</div>
-        <h3>{{ t("currencies.empty") }}</h3>
-      </div>
+      <EmptyState v-if="!currencies.length" :title="t('currencies.empty')" icon="¤" />
       <div v-else class="table-wrap">
         <table class="data-table">
           <thead>

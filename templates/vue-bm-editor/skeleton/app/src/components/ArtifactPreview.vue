@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import type { CompileArtifact } from "../types/editor";
 import { t } from "../i18n";
+import EmptyState from "./ui/EmptyState.vue";
 
 const props = defineProps<{ artifacts: CompileArtifact[]; output?: string; compiling?: boolean }>();
 const selected = ref(0);
@@ -20,11 +21,7 @@ const language = computed(() => active.value?.language || active.value?.path.spl
       <label class="checkbox-label"><input v-model="wrap" type="checkbox" /> {{ t("compile.wrap") }}</label>
     </div>
     <div v-if="compiling" class="skeleton-list compact-skeleton" :aria-label="t('workspace.compiling')"><div v-for="n in 4" :key="n" class="skeleton-row"></div></div>
-    <div v-else-if="!artifacts.length && !output" class="state-card empty-state compact-empty">
-      <div class="empty-illustration" aria-hidden="true">▤</div>
-      <h3>{{ t("compile.noArtifacts") }}</h3>
-      <p>{{ t("compile.noArtifactsHint") }}</p>
-    </div>
+    <EmptyState v-else-if="!artifacts.length && !output" :title="t('compile.noArtifacts')" :hint="t('compile.noArtifactsHint')" icon="▤" compact />
     <div v-else class="artifact-layout">
       <nav class="artifact-list" :aria-label="t('compile.artifacts')">
         <button

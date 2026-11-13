@@ -12,6 +12,7 @@ import TextInput from "../ui/TextInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import TagListInput from "../ui/TagListInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
 
 const props = defineProps<{ entityIndex: number }>();
 const editor = useEditorState();
@@ -130,7 +131,7 @@ function selectedErrors() {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('entity', 'constraints')" :aria-labelledby="tabId('entity', 'constraints')" tabindex="0">
     <div v-if="gated" class="gate-card">
       <div><strong>{{ t("constraint.gate") }}</strong></div>
     </div>

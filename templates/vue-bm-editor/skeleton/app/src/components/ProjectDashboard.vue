@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { api, normalizeError } from "../api/client";
 import type { BootstrapMetamodel, ProjectSummary } from "../types/editor";
 import { formatDate, t } from "../i18n";
 import { useDialog } from "../composables/useDialog";
 import { useModalFocus } from "../composables/useModalFocus";
 import { useToasts } from "../composables/useToasts";
+import EmptyState from "./ui/EmptyState.vue";
 
 const props = defineProps<{ title: string; metamodel: BootstrapMetamodel | null }>();
 const emit = defineEmits<{ (event: "open", project: ProjectSummary): void; (event: "refresh-bootstrap"): void }>();
@@ -17,6 +18,7 @@ const query = ref("");
 const wizard = ref(false);
 const wizardBackdrop = ref<HTMLElement | null>(null);
 const wizardPanel = ref<HTMLElement | null>(null);
+const nameInput = ref<HTMLInputElement | null>(null);
 const form = ref({ name: "", path: "", template: "starter" });
 const saving = ref(false);
 const formError = ref("");
@@ -66,6 +68,13 @@ async function load(): Promise<void> {
   }
 }
 
+watch(
+  () => form.value.name,
+  (value) => {
+    if (formError.value && value.trim() && validName(value.trim())) formError.value = "";
+  },
+);
+
 function startCreate(): void {
   form.value = { name: "", path: "", template: "starter" };
   formError.value = "";
@@ -101,19 +110,22 @@ async function startClone(project: ProjectSummary): Promise<void> {
   }
 }
 
+/** Shows the message where the user must act, and puts the caret there. */
+function failWith(message: string): void {
+  formError.value = message;
+  nameInput.value?.focus();
+}
+
 async function submitWizard(): Promise<void> {
   const name = form.value.name.trim();
   if (!name) {
-    formError.value = t("dashboard.nameRequired");
-    return;
+    return failWith(t("dashboard.nameRequired"));
   }
   if (!validName(name)) {
-    formError.value = t("dashboard.invalidName");
-    return;
+    return failWith(t("dashboard.invalidName"));
   }
   if (projects.value.some((project) => project.name === name || project.id === name)) {
-    formError.value = t("dashboard.exists");
-    return;
+    return failWith(t("dashboard.exists"));
   }
   saving.value = true;
   formError.value = "";
@@ -194,12 +206,14 @@ onMounted(load);
         <p>{{ error }}</p>
         <button class="button" type="button" @click="load">{{ t("common.retry") }}</button>
       </div>
-      <div v-else-if="!filtered.length" class="state-card empty-state">
-        <div class="empty-illustration" aria-hidden="true">◇</div>
-        <h3>{{ query ? t("dashboard.noMatch") : t("dashboard.empty") }}</h3>
-        <p>{{ query ? t("dashboard.noMatchHint") : t("dashboard.emptyHint") }}</p>
+      <EmptyState
+        v-else-if="!filtered.length"
+        :title="query ? t('dashboard.noMatch') : t('dashboard.empty')"
+        :hint="query ? t('dashboard.noMatchHint') : t('dashboard.emptyHint')"
+        icon="◇"
+      >
         <button class="button button-primary" type="button" @click="startCreate">{{ t("dashboard.createProject") }}</button>
-      </div>
+      </EmptyState>
       <div v-else class="project-grid">
         <article v-for="project in filtered" :key="project.id" class="project-card" :data-testid="`project-${project.name}`">
           <div class="project-card-top">
@@ -234,7 +248,19 @@ onMounted(load);
         <p class="dialog-message">{{ t("dashboard.createHint") }}</p>
         <div class="form-grid">
           <label class="field-label" for="project-name">{{ t("dashboard.projectName") }}</label>
-          <input id="project-name" v-model="form.name" class="text-input" autofocus data-testid="project-name" :placeholder="t('dashboard.projectName')" @keydown.enter.prevent="submitWizard" />
+          <input
+            id="project-name"
+            ref="nameInput"
+            v-model="form.name"
+            class="text-input"
+            autofocus
+            data-testid="project-name"
+            :aria-invalid="Boolean(formError)"
+            :aria-describedby="formError ? 'project-name-error' : undefined"
+            @keydown.enter.prevent="submitWizard"
+          />
+          <!-- The error sits under the field it belongs to, not at the foot of the form. -->
+          <p v-if="formError" id="project-name-error" class="field-error" role="alert">{{ formError }}</p>
           <label class="field-label" for="project-path">{{ t("dashboard.projectPath") }}</label>
           <input id="project-path" v-model="form.path" class="text-input" :placeholder="t('dashboard.projectPath')" />
           <label class="field-label" for="project-template">{{ t("dashboard.projectTemplate") }}</label>
@@ -242,7 +268,6 @@ onMounted(load);
             <option value="blank">{{ t("dashboard.templateBlank") }}</option>
             <option value="starter">{{ t("dashboard.templateStarter") }}</option>
           </select>
-          <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
         </div>
         <div class="dialog-actions">
           <button class="button button-ghost" type="button" @click="wizard = false">{{ t("common.cancel") }}</button>

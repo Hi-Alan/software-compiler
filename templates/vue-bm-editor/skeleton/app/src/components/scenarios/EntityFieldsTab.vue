@@ -8,6 +8,8 @@ import { entitiesOf, fieldsOf } from "../../model/access";
 import { newField } from "../../model/defaults";
 import { fieldDeleteBlockers, removeField } from "../../model/operations";
 import FieldForm from "./FieldForm.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ entityIndex: number }>();
 const editor = useEditorState();
@@ -77,7 +79,7 @@ function issueCount(index: number): number {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('entity', 'fields')" :aria-labelledby="tabId('entity', 'fields')" tabindex="0">
     <div v-if="entity" class="master-detail">
       <aside class="master-list">
         <header class="master-list-head">
@@ -109,7 +111,7 @@ function issueCount(index: number): number {
       </aside>
       <section class="master-panel">
         <FieldForm v-if="fields.length" :entity-index="entityIndex" :field-index="selected" />
-        <div v-else class="state-card empty-state"><h3>{{ t("field.select") }}</h3></div>
+        <EmptyState v-else :title="t('field.select')" />
       </section>
     </div>
   </section>

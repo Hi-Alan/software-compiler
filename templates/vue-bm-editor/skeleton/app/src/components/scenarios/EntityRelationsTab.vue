@@ -13,6 +13,8 @@ import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ entityIndex: number }>();
 const editor = useEditorState();
@@ -104,12 +106,12 @@ async function remove(index: number): Promise<void> {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('entity', 'relations')" :aria-labelledby="tabId('entity', 'relations')" tabindex="0">
     <SectionCard :title="t('relation.title')" :hint="t('relation.nameHint')">
       <template #actions>
         <button class="button button-primary button-compact" type="button" data-testid="relation-add" @click="add">＋ {{ t("relation.add") }}</button>
       </template>
-      <div v-if="!relations.length" class="state-card empty-state"><h3>{{ t("relation.empty") }}</h3></div>
+      <EmptyState v-if="!relations.length" :title="t('relation.empty')" />
       <div v-else class="table-wrap">
         <table class="data-table">
           <thead>

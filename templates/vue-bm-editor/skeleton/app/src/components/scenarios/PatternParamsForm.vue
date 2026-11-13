@@ -32,7 +32,8 @@ function missing(schema: PatternParamField, value: JsonValue | undefined): boole
         :entity-index="entityIndex"
         @update:model-value="update(key, $event)"
       />
-      <p v-if="field.description" class="field-help">{{ field.description }}</p>
+      <!-- Pattern param descriptions are compiler truth from the registry and are written in English. lang="en" makes a screen reader switch voice instead of reading them with the Chinese one. -->
+      <p v-if="field.description" class="field-help" lang="en">{{ field.description }}</p>
       <p v-if="missing(field, params[key])" class="field-error">{{ t("pattern.paramRequired") }}</p>
     </div>
   </div>

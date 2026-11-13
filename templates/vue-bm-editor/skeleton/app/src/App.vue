@@ -156,8 +156,17 @@ onMounted(() => {
           <button type="button" :class="{ active: locale === 'zh-CN' }" data-testid="locale-zh" @click="changeLocale('zh-CN')">{{ t("app.zh") }}</button>
           <button type="button" :class="{ active: locale === 'en' }" data-testid="locale-en" @click="changeLocale('en')">{{ t("app.en") }}</button>
         </div>
-        <button class="button button-ghost button-compact" type="button" :title="t('app.theme')" @click="toggle">
-          {{ theme === "dark" ? "☀" : "☾" }} <span class="compact-hide">{{ t("app.theme") }}</span>
+        <button
+          class="button button-ghost button-compact"
+          type="button"
+          :aria-pressed="theme === 'dark'"
+          :aria-label="t('app.darkMode')"
+          :title="t('app.themeSwitchTo', { theme: theme === 'dark' ? t('app.themeLight') : t('app.themeDark') })"
+          data-testid="theme-toggle"
+          @click="toggle"
+        >
+          <span aria-hidden="true">{{ theme === "dark" ? "☀" : "☾" }}</span>
+          <span class="compact-hide">{{ theme === "dark" ? t("app.themeLight") : t("app.themeDark") }}</span>
         </button>
         <button v-if="!tokenRequired && !booting" class="button button-ghost button-compact" type="button" @click="signOut">{{ t("app.signOut") }}</button>
       </div>

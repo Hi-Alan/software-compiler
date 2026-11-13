@@ -10,6 +10,8 @@ import SelectInput from "../ui/SelectInput.vue";
 import NumberInput from "../ui/NumberInput.vue";
 import TagListInput from "../ui/TagListInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ viewIndex: number }>();
 const editor = useEditorState();
@@ -66,12 +68,12 @@ function remove(index: number): void {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('view', 'structure')" :aria-labelledby="tabId('view', 'structure')" tabindex="0">
     <SectionCard :title="t('include.title')">
       <template #actions>
         <button class="button button-primary button-compact" type="button" :disabled="!relations.length" data-testid="include-add" @click="add">＋ {{ t("include.add") }}</button>
       </template>
-      <div v-if="!includes.length" class="state-card empty-state"><h3>{{ t("include.empty") }}</h3></div>
+      <EmptyState v-if="!includes.length" :title="t('include.empty')" />
       <div v-else class="table-wrap">
         <table class="data-table">
           <thead>

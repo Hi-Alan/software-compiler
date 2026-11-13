@@ -10,6 +10,8 @@ import SelectInput from "../ui/SelectInput.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import TagListInput from "../ui/TagListInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ viewIndex: number }>();
 const editor = useEditorState();
@@ -113,13 +115,13 @@ function isPure(kind: string): boolean {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('view', 'interact')" :aria-labelledby="tabId('view', 'interact')" tabindex="0">
     <SectionCard :title="t('interact.title')" :hint="isForm ? t('interact.ruleBoundHint') : t('interact.pureHint')">
       <template #actions>
         <button class="button button-primary button-compact" type="button" :disabled="!kindOptions.length" data-testid="interact-add" @click="add">＋ {{ t("interact.add") }}</button>
       </template>
       <p v-if="!validations.length && isForm" class="field-help">{{ t("interact.noConstraints") }}</p>
-      <div v-if="!entries.length" class="state-card empty-state"><h3>{{ t("interact.empty") }}</h3></div>
+      <EmptyState v-if="!entries.length" :title="t('interact.empty')" />
       <div v-else class="interact-list">
         <article v-for="(entry, index) in entries" :key="index" class="interact-card">
           <header class="interact-head">

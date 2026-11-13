@@ -10,6 +10,7 @@ import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import EmptyState from "../ui/EmptyState.vue";
 
 const editor = useEditorState();
 const toasts = useToasts();
@@ -179,10 +180,7 @@ function visibleErrors() {
     </header>
     <p v-if="!capabilityOptions.length" class="field-help">{{ t("actions.commandNeedsCapability") }}</p>
 
-    <div v-if="!actions.length" class="state-card empty-state">
-      <div class="empty-illustration" aria-hidden="true">▶</div>
-      <h3>{{ t("actions.empty") }}</h3>
-    </div>
+    <EmptyState v-if="!actions.length" :title="t('actions.empty')" icon="▶" />
 
     <div v-else class="master-detail">
       <aside class="master-list">

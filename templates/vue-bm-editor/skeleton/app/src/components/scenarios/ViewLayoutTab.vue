@@ -8,6 +8,8 @@ import type { LayoutBlock, LayoutDecl } from "../../model/types";
 import SectionCard from "../ui/SectionCard.vue";
 import LayoutEditor from "./LayoutEditor.vue";
 import LayoutBlockEditor from "./LayoutBlockEditor.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ viewIndex: number }>();
 const editor = useEditorState();
@@ -78,16 +80,13 @@ function addLegacyBlock(): void {
 </script>
 
 <template>
-  <section class="tab-panel">
-    <div v-if="!layout" class="state-card empty-state">
-      <div class="empty-illustration" aria-hidden="true">▥</div>
-      <h3>{{ t("layout.title") }}</h3>
-      <p>{{ t("layout.hint", { depth: maxDepth }) }}</p>
+  <section class="tab-panel" role="tabpanel" :id="panelId('view', 'layout')" :aria-labelledby="tabId('view', 'layout')" tabindex="0">
+    <EmptyState v-if="!layout" :title="t('layout.title')" :hint="t('layout.hint', { depth: maxDepth })" icon="▥">
       <div class="scenario-actions">
         <button class="button button-primary button-compact" type="button" data-testid="layout-add-mode" @click="addMode">＋ {{ t("layout.addMode") }}</button>
         <button class="button button-ghost button-compact" type="button" data-testid="layout-add-legacy" @click="addLegacy">＋ {{ t("layout.legacy") }}</button>
       </div>
-    </div>
+    </EmptyState>
 
     <template v-else>
       <div class="layout-toolbar">

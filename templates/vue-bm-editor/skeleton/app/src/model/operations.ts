@@ -221,11 +221,19 @@ export function renameEntity(docs: Docs, oldName: string, newName: string): void
   }
 }
 
-export function renameField(docs: Docs, entityName: string, oldName: string, newName: string): void {
-  if (!oldName || !newName || oldName === newName) return;
+/**
+ * Renames a field and every reference to it. Both names may be empty: clearing a
+ * name is a legitimate intermediate edit whose error the caller reports, and the
+ * position lets the field still be found when `oldName` is empty. References follow
+ * the same empty name, so a later rename repairs them.
+ */
+export function renameField(docs: Docs, entityName: string, oldName: string, newName: string, fieldIndex?: number): void {
+  if (oldName === newName) return;
+  if (!oldName && fieldIndex === undefined) return;
   const entity = ensureEntities(docs.bir).find((item) => item.name === entityName);
   if (!entity) return;
-  const field = (Array.isArray(entity.fields) ? entity.fields : []).find((item) => item.name === oldName);
+  const fields = Array.isArray(entity.fields) ? entity.fields : [];
+  const field = fieldIndex === undefined ? fields.find((item) => item.name === oldName) : fields[fieldIndex];
   if (!field) return;
   field.name = newName;
   entity.list_columns = replaceName(entity.list_columns, oldName, newName);

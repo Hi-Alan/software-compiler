@@ -8,6 +8,7 @@ import type { FieldGroup, FormBlock, PsView } from "../../model/types";
 import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
 
 const props = defineProps<{ viewIndex: number }>();
 const editor = useEditorState();
@@ -129,7 +130,7 @@ function removeBlock(index: number): void {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('view', 'fields')" :aria-labelledby="tabId('view', 'fields')" tabindex="0">
     <SectionCard :title="t('formFields.mode')" :hint="t('formFields.hint')">
       <div class="segmented">
         <button type="button" :class="{ active: mode === 'simple' }" data-testid="form-mode-simple" @click="setMode('simple')">{{ t("formFields.simple") }}</button>

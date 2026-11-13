@@ -9,6 +9,7 @@ import { newPatternRef, supportedParams } from "../../model/defaults";
 import PatternParamsForm from "./PatternParamsForm.vue";
 import SectionCard from "../ui/SectionCard.vue";
 import EmptyState from "../ui/EmptyState.vue";
+import { panelId, tabId } from "../ui/tabs";
 
 const props = defineProps<{ entityIndex: number }>();
 const editor = useEditorState();
@@ -111,7 +112,7 @@ function selectedIssues() {
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('entity', 'patterns')" :aria-labelledby="tabId('entity', 'patterns')" tabindex="0">
     <div class="master-detail">
       <aside class="master-list">
         <header class="master-list-head">
@@ -185,7 +186,7 @@ function selectedIssues() {
             <p v-for="issue in selectedIssues()" :key="issue.id" class="field-error">{{ issue.message }}</p>
           </div>
         </SectionCard>
-        <div v-else class="state-card empty-state"><h3>{{ t("pattern.noSelection") }}</h3></div>
+        <EmptyState v-else :title="t('pattern.noSelection')" />
       </section>
     </div>
   </section>

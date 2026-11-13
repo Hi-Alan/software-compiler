@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { t } from "../../i18n";
 
 const props = withDefaults(
   defineProps<{
@@ -36,7 +37,7 @@ function remove(value: string): void {
   <div class="tag-list" :data-testid="testid || undefined">
     <span v-for="value in modelValue ?? []" :key="value" class="tag">
       {{ value }}
-      <button v-if="!disabled" type="button" class="tag-remove" :aria-label="`${value} remove`" @click="remove(value)">×</button>
+      <button v-if="!disabled" type="button" class="tag-remove" :aria-label="t('common.removeItem', { name: value })" @click="remove(value)">×</button>
     </span>
     <input
       v-if="!disabled"

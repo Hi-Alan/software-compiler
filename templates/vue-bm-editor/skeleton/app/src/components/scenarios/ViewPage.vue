@@ -15,6 +15,8 @@ import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import TabsBar from "../ui/TabsBar.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ viewIndex: number; initialTab?: string }>();
 const emit = defineEmits<{ (event: "navigate", id: string): void }>();
@@ -124,10 +126,9 @@ function setKind(value: string): void {
 
 <template>
   <div v-if="!view" class="scenario-page">
-    <div class="state-card empty-state">
-      <h3>{{ t("view.notFound") }}</h3>
+    <EmptyState :title="t('view.notFound')" icon="◇">
       <button class="button button-primary button-compact" type="button" @click="emit('navigate', 'views')">{{ t("views.title") }}</button>
-    </div>
+    </EmptyState>
   </div>
   <div v-else class="scenario-page">
     <header class="scenario-head">
@@ -139,9 +140,10 @@ function setKind(value: string): void {
       <span v-if="errors.length" class="badge badge-danger">{{ errors.length }}</span>
     </header>
 
-    <TabsBar :tabs="tabs" :active="activeTab" @select="activeTab = $event" />
+    <TabsBar :tabs="tabs" :active="activeTab" id-prefix="view" :aria-label="view.id || t('common.untitled')" @select="activeTab = $event" />
 
-    <section v-if="activeTab === 'basic'" class="tab-panel">
+    <section v-if="activeTab === 'basic'" class="tab-panel" role="tabpanel"
+      :id="panelId('view', 'basic')" :aria-labelledby="tabId('view', 'basic')" tabindex="0">
       <div class="form-grid two-column">
         <UiField :label="t('view.id')" :help="t('view.idHint')" :error="issueAt('.id')" required>
           <TextInput :model-value="view.id" testid="view-id" @update:model-value="setId" />

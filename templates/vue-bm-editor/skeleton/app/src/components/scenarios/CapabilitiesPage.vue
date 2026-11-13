@@ -14,6 +14,7 @@ import TextInput from "../ui/TextInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import EmptyState from "../ui/EmptyState.vue";
 
 const editor = useEditorState();
 const toasts = useToasts();
@@ -150,11 +151,9 @@ function setErrorRetryable(index: number, retryable: boolean): void {
       <button class="button button-primary button-compact" type="button" data-testid="capability-add" @click="add">＋ {{ t("capabilities.add") }}</button>
     </header>
 
-    <div v-if="!capabilities.length" class="state-card empty-state">
-      <div class="empty-illustration" aria-hidden="true">◈</div>
-      <h3>{{ t("capabilities.empty") }}</h3>
+    <EmptyState v-if="!capabilities.length" :title="t('capabilities.empty')" icon="◈">
       <button class="button button-primary button-compact" type="button" @click="add">{{ t("capabilities.add") }}</button>
-    </div>
+    </EmptyState>
 
     <div v-else class="master-detail">
       <aside class="master-list">

@@ -12,6 +12,8 @@ import EntityHintsTab from "./EntityHintsTab.vue";
 import UiField from "../ui/UiField.vue";
 import TextInput from "../ui/TextInput.vue";
 import TabsBar from "../ui/TabsBar.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ entityIndex: number; initialTab?: string }>();
 const emit = defineEmits<{ (event: "navigate", id: string): void }>();
@@ -61,10 +63,9 @@ function setLabel(next: string): void {
 
 <template>
   <div v-if="!entity" class="scenario-page">
-    <div class="state-card empty-state">
-      <h3>{{ t("entity.notFound") }}</h3>
+    <EmptyState :title="t('entity.notFound')" icon="◇">
       <button class="button button-primary button-compact" type="button" @click="emit('navigate', 'entities')">{{ t("entities.title") }}</button>
-    </div>
+    </EmptyState>
   </div>
   <div v-else class="scenario-page">
     <header class="scenario-head">
@@ -78,9 +79,10 @@ function setLabel(next: string): void {
       </div>
     </header>
 
-    <TabsBar :tabs="tabs" :active="activeTab" @select="activeTab = $event" />
+    <TabsBar :tabs="tabs" :active="activeTab" id-prefix="entity" :aria-label="entity.label || entity.name" @select="activeTab = $event" />
 
-    <section v-if="activeTab === 'basic'" class="tab-panel">
+    <section v-if="activeTab === 'basic'" class="tab-panel" role="tabpanel"
+      :id="panelId('entity', 'basic')" :aria-labelledby="tabId('entity', 'basic')" tabindex="0">
       <div class="form-grid two-column">
         <UiField :label="t('entity.name')" :help="t('entity.nameHint')" :error="errorAt(`entities[${entityIndex}].name`)">
           <TextInput :model-value="entity.name" testid="entity-name" @update:model-value="setName" />

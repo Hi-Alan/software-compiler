@@ -4,6 +4,8 @@ import { t } from "../../i18n";
 import { useEditorState } from "../../composables/useEditorState";
 import { entitiesOf, fieldNames } from "../../model/access";
 import SectionCard from "../ui/SectionCard.vue";
+import { panelId, tabId } from "../ui/tabs";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ entityIndex: number }>();
 const editor = useEditorState();
@@ -30,9 +32,9 @@ function toggle(kind: "list_columns" | "form_fields", name: string, checked: boo
 </script>
 
 <template>
-  <section class="tab-panel">
+  <section class="tab-panel" role="tabpanel" :id="panelId('entity', 'hints')" :aria-labelledby="tabId('entity', 'hints')" tabindex="0">
     <SectionCard :title="t('hints.title')" :hint="t('hints.hint')">
-      <div v-if="!fields.length" class="state-card empty-state"><h3>{{ t("hints.empty") }}</h3></div>
+      <EmptyState v-if="!fields.length" :title="t('hints.empty')" />
       <div v-else class="hint-grid">
         <div class="hint-column">
           <h3>{{ t("hints.listColumns") }}</h3>

@@ -10,6 +10,7 @@ import TextInput from "../ui/TextInput.vue";
 import NumberInput from "../ui/NumberInput.vue";
 import SelectInput from "../ui/SelectInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import EmptyState from "../ui/EmptyState.vue";
 
 const editor = useEditorState();
 const toasts = useToasts();
@@ -129,10 +130,7 @@ function upgrade(): void {
     </div>
 
     <SectionCard v-else :title="t('units.title')">
-      <div v-if="!dimensions.length" class="state-card empty-state">
-        <div class="empty-illustration" aria-hidden="true">▤</div>
-        <h3>{{ t("units.empty") }}</h3>
-      </div>
+      <EmptyState v-if="!dimensions.length" :title="t('units.empty')" icon="▤" />
       <div v-else class="dimension-list">
         <article v-for="[name, dimension] in dimensions" :key="name" class="dimension-card" :data-testid="`unit-dimension-${name}`">
           <header class="dimension-head">

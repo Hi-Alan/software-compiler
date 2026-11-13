@@ -13,6 +13,7 @@ import SelectInput from "../ui/SelectInput.vue";
 import ToggleSwitch from "../ui/ToggleSwitch.vue";
 import TagListInput from "../ui/TagListInput.vue";
 import SectionCard from "../ui/SectionCard.vue";
+import EmptyState from "../ui/EmptyState.vue";
 
 const props = defineProps<{ entityIndex: number; fieldIndex: number }>();
 const editor = useEditorState();
@@ -61,12 +62,15 @@ function mutateField(label: string, recipe: (target: FieldSpec) => void): void {
   });
 }
 
-function setName(next: string): void {
+function setName(raw: string): void {
   const current = field.value;
-  if (!current || !next || next === current.name) return;
+  // Identifiers hold no spaces, so trimming turns a whitespace-only entry into the
+  // required-field error instead of a misleading "bad identifier" one.
+  const next = raw.trim();
+  if (!current || next === current.name) return;
   editor.mutate(t("field.name"), (draft) => {
     const host = draft.bir.entities?.[props.entityIndex];
-    if (host) renameField(draft, host.name, current.name, next);
+    if (host) renameField(draft, host.name, current.name, next, props.fieldIndex);
   });
 }
 
@@ -243,5 +247,5 @@ function setEnumValues(next: string[]): void {
       </div>
     </SectionCard>
   </div>
-  <div v-else class="state-card empty-state"><h3>{{ t("field.select") }}</h3></div>
+  <EmptyState v-else :title="t('field.select')" />
 </template>

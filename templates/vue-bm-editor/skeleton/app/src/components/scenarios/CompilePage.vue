@@ -27,10 +27,24 @@ function openPreview(): void {
         <p class="muted">{{ t("overview.compileHint") }}</p>
       </div>
       <div class="scenario-actions">
-        <button v-if="editor.compilePreview.value" class="button button-ghost button-compact" type="button" @click="openPreview">
+        <button
+          v-if="editor.compilePreview.value"
+          class="button button-ghost button-compact"
+          type="button"
+          :title="t('compile.openPreviewHint')"
+          data-testid="open-preview"
+          @click="openPreview"
+        >
           {{ t("compile.openPreview") }}
         </button>
-        <button class="button button-primary button-compact" type="button" :disabled="editor.compiling.value" data-testid="compile-run" @click="run">
+        <button
+          class="button button-primary button-compact"
+          type="button"
+          :disabled="editor.compiling.value"
+          :title="t('workspace.compileHint')"
+          data-testid="compile-run"
+          @click="run"
+        >
           {{ editor.compiling.value ? t("workspace.compiling") : t("compile.run") }}
         </button>
       </div>

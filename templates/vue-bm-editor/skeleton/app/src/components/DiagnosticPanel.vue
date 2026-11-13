@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { t } from "../i18n";
 import type { ClientIssue } from "../model/validate";
 import type { CompletenessFinding, Diagnostic } from "../types/editor";
+import EmptyState from "./ui/EmptyState.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -78,7 +79,7 @@ function activate(row: Row): void {
 </script>
 
 <template>
-  <section class="diagnostic-panel" :class="{ compact }" aria-label="Diagnostics">
+  <section class="diagnostic-panel" :class="{ compact }" :aria-label="t('workspace.diagnosticsPanel')">
     <div class="panel-head sticky">
       <div class="diagnostic-title">
         <p class="eyebrow">{{ t("workspace.inspector") }}</p>
@@ -98,10 +99,13 @@ function activate(row: Row): void {
       </button>
     </div>
     <div v-if="loading" class="skeleton-list compact-skeleton"><div v-for="n in 3" :key="n" class="skeleton-row"></div></div>
-    <div v-else-if="!shown.length" class="state-card empty-state compact-empty" role="status">
-      <div class="empty-illustration" aria-hidden="true">✓</div>
-      <p>{{ rows.length ? t("diagnostics.emptyFilter") : t("diagnostics.empty") }}</p>
-    </div>
+    <EmptyState
+      v-else-if="!shown.length"
+      :title="rows.length ? t('diagnostics.emptyFilter') : t('diagnostics.empty')"
+      icon="✓"
+      compact
+      role="status"
+    />
     <ul v-else class="diagnostic-list">
       <li v-for="(row, index) in shown" :key="index" class="diagnostic-item" :class="`severity-${row.severity}`">
         <button class="diagnostic-button" type="button" :aria-label="`${codeOf(row)}: ${messageOf(row)}`" @click="activate(row)">

@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import type { Command } from "../types/command";
 import { t } from "../i18n";
+import { useModalFocus } from "../composables/useModalFocus";
+import EmptyState from "./ui/EmptyState.vue";
 
 const props = defineProps<{ open: boolean; commands: Command[] }>();
 const emit = defineEmits<{ (event: "close"): void }>();
@@ -9,6 +11,8 @@ const query = ref("");
 const active = ref(0);
 const input = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
+const backdrop = ref<HTMLElement | null>(null);
+const panel = ref<HTMLElement | null>(null);
 
 const filtered = computed(() => {
   const needle = query.value.trim().toLowerCase();
@@ -60,10 +64,21 @@ function onKeydown(event: KeyboardEvent): void {
   } else if (event.key === "Enter") {
     event.preventDefault();
     void execute(filtered.value[active.value]);
-  } else if (event.key === "Escape") {
-    event.preventDefault();
-    emit("close");
   }
+}
+
+// Esc, the Tab loop and focus restore are the same here as in every other modal panel.
+const { onKeydown: onModalKeydown } = useModalFocus({
+  active: () => props.open,
+  backdrop,
+  panel,
+  initial: () => input.value,
+  onEscape: () => emit("close"),
+});
+
+function onPaletteKeydown(event: KeyboardEvent): void {
+  onModalKeydown(event);
+  onKeydown(event);
 }
 
 function scrollActive(): void {
@@ -76,8 +91,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="open" class="palette-backdrop" @click.self="emit('close')">
-    <section class="command-palette" role="dialog" aria-modal="true" :aria-label="t('palette.search')" @keydown="onKeydown">
+  <div v-if="open" ref="backdrop" class="palette-backdrop" @click.self="emit('close')">
+    <section ref="panel" class="command-palette" role="dialog" aria-modal="true" :aria-label="t('palette.search')" @keydown="onPaletteKeydown">
       <div class="palette-search">
         <span aria-hidden="true">⌕</span>
         <input ref="input" v-model="query" type="search" :placeholder="t('palette.search')" :aria-label="t('palette.search')" autocomplete="off" />
@@ -102,7 +117,7 @@ onMounted(() => {
             <kbd v-if="entry.command.shortcut">{{ entry.command.shortcut }}</kbd>
           </button>
         </div>
-        <div v-if="!filtered.length" class="state-card empty-state compact-empty"><p>{{ t("palette.empty") }}</p></div>
+        <EmptyState v-if="!filtered.length" :title="t('palette.empty')" :icon="''" compact />
       </div>
       <footer class="palette-footer"><span>{{ t("palette.upDown") }}</span><span>{{ t("palette.enter") }}</span><span>{{ t("palette.esc") }}</span></footer>
     </section>
