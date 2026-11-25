@@ -135,3 +135,33 @@
 - **需求抽取的翻译损失**：从 PHP 代码反推"业务规则点"可能把实现细节当成需求。缓解：权重口径机械化 + 10% 独立复判。
 - **冻结红线的执行诱惑**：测到一半会强烈想改编译器补洞。任何此类改动一律记为 U，不许顺手实现。
 - **`money/quantity` 可能已修好**：若 §4 第 3 项实测通过，则 led-erp §7 的部分排除项已 stale，需同步更正那份文档（该更正属于本计划允许的文档改动之外，登记后交后续轮处理）。
+
+---
+
+## 9. 修订（只追加，§1 至 §8 原文不改）
+
+### 9.1 2026-11-24：重新锚定、两项增补、权重表冻结
+
+依据：`docs/planning/integrate-sc-mini/DECISION-JOURNAL.md` 的 D-52（owner 对简报 Q5 选 A）。
+
+**重新锚定**
+
+- 被测编译器钉在提交 `959afba`。红线内的路径（`internal/**`、`patterns/registry/**`、`templates/**`、`spec/**`、`docs/rfcs/**`）在该提交与 `6f4c1ee` 之间无差异（`git diff --stat` 实测为空）。本文件其他位置的 `47aa4ce` 是历史锚点，以本节为准。
+- W1、W2 使用的 `scc` 必须由该提交的干净检出构建（`git worktree add <临时目录> 959afba`）。理由：本 worktree 有别的会话的未提交改动，直接构建会把它们带进被测物。
+- realsee 钉在提交 `f7b6552`（2026-07-09）。2026-11-24 复算普查锚点，与 §2 完全一致：133 Models、123 migrations、30 Policies、117 `*Request.php`、75 Controllers、`routes/api.php` 742 行、44 Enum 文件。
+
+**增补一：逃生阶梯注记列**
+
+- `data/verdict.csv` 加一列 `ladder`。只对 D、U 两桶的点填写，值为能承载该点的最低一级（1 至 7），或 `none`。级别定义见 `docs/planning/integrate-sc-mini/tasks/convergence-roadmap-2026-11-24.md` §4 的逃生阶梯表。
+- 该列不改变分桶，不改变权重，不进入 §3 的三项指标，也不进入 §7 的档位判定。
+- 该列随 10% 独立复判一起复判。该列的分歧率超过 20% 时，该列作废，三项主指标不受影响。
+
+**增补二：AI 首次通过率副指标**
+
+- 做法：W1 统笔结束后，取 `E1-AU` 一批已冻结的需求清单，交给一个新会话。该会话只读面向作者的文档（`README.md`、`MVP.md`、`docs/patterns/`、`examples/`），不读统笔会话的 Business IR，一次写出该批的 Business IR。
+- 记录两个数：第一次 `scc validate` 时无 error 的实体数除以该批实体数；修到零 error 所用的轮数。
+- 该副指标不进入 §7 的档位判定。它写出的 Business IR 不进入 `data/verdict.csv`，放在 `examples/realsee-blind/ai-first-pass/`。
+
+**权重表冻结**
+
+§3 的权重表与分桶口径自本次提交起冻结，内容与原文一致，没有调整。此后不得改权重或分桶口径（红线 2）。
