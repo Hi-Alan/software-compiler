@@ -1,0 +1,130 @@
+{"n": 1, "kind": "field", "source": "database/migrations/2025_05_01_230834_create_autocode_table.php:21,app/Models/AutoCodeRule.php:94-112"}
+{"n": 2, "kind": "field", "source": "database/migrations/2025_05_01_230834_create_autocode_table.php:27,app/Models/AutoCodeRule.php:133-148"}
+{"n": 3, "kind": "field", "source": "app/Models/AutoCodeExpr.php:14,database/migrations/2025_05_01_230834_create_autocode_table.php:43"}
+{"n": 4, "kind": "field", "source": "app/Models/AutoCodeExpr.php:14,database/migrations/2025_05_01_230834_create_autocode_table.php:46"}
+{"n": 5, "kind": "constraint", "source": "database/migrations/2025_05_01_230834_create_autocode_table.php:48-49,app/Models/BaseModel.php:24"}
+{"n": 6, "kind": "action", "source": "routes/api.php:601,app/Http/Controllers/AutoCodeExprController.php:86-91"}
+{"n": 7, "kind": "permission", "source": "app/Http/Controllers/AutoCodeRuleController.php:48,app/Http/Controllers/AutoCodeRuleController.php:91,app/Http/Controllers/AutoCodeRuleController.php:138,app/Http/Controllers/AutoCodeRuleController.php:159-164"}
+{"n": 8, "kind": "entity", "source": "app/Models/Product.php:27, database/migrations/2024_12_26_210834_create_products_table.php:204"}
+{"n": 9, "kind": "entity", "source": "app/Models/ProductCategory.php:19, database/migrations/2024_12_26_210834_create_products_table.php:398"}
+{"n": 10, "kind": "entity", "source": "app/Models/MediaReference.php:15, database/migrations/2024_01_01_000000_create_media_reference_table.php:14"}
+{"n": 11, "kind": "field", "source": "app/Http/Requests/StoreProductRequest.php:34, app/Http/Requests/UpdateProductRequest.php:37, database/migrations/2024_12_26_210834_create_products_table.php:209"}
+{"n": 12, "kind": "field", "source": "app/Http/Requests/StoreProductRequest.php:35, app/Http/Requests/UpdateProductRequest.php:38, database/migrations/2024_12_26_210834_create_products_table.php:210"}
+{"n": 13, "kind": "field", "source": "app/Http/Requests/StoreProductRequest.php:36, app/Http/Requests/UpdateProductRequest.php:39, database/migrations/2024_12_26_210834_create_products_table.php:211"}
+{"n": 14, "kind": "field", "source": "app/Http/Requests/StoreProductRequest.php:70, app/Http/Requests/UpdateProductRequest.php:75, database/migrations/2025_08_22_153631_add_attach_category_id_to_products_table.php:15"}
+{"n": 15, "kind": "field", "source": "app/Http/Requests/StoreProductRequest.php:71, app/Http/Requests/UpdateProductRequest.php:76, database/migrations/2024_12_26_210834_create_products_table.php:224"}
+{"n": 16, "kind": "field", "source": "app/Http/Requests/StoreProductVariantRequest.php:47, app/Http/Requests/UpdateProductVariantRequest.php:48, database/migrations/2024_12_26_210834_create_products_table.php:283"}
+{"n": 17, "kind": "field", "source": "database/migrations/2026_04_24_130000_add_pick_generated_columns_to_m_product_variant_table.php:19, app/Models/ProductVariant.php:563"}
+{"n": 18, "kind": "field", "source": "app/Http/Requests/StoreProductSpecFieldRequest.php:32, app/Http/Requests/UpdateProductSpecFieldRequest.php:33, database/migrations/2025_08_31_113419_add_field_to_spec_filed.php:17"}
+{"n": 19, "kind": "field", "source": "app/Http/Requests/StoreProductSpecGroupRequest.php:31, app/Http/Requests/UpdateProductSpecGroupRequest.php:31, database/migrations/2024_12_26_210834_create_products_table.php:93"}
+{"n": 20, "kind": "field", "source": "app/Http/Requests/StoreProductSpecGroupRequest.php:32, app/Http/Requests/UpdateProductSpecGroupRequest.php:32, database/migrations/2024_12_26_210834_create_products_table.php:96"}
+{"n": 21, "kind": "field", "source": "app/Http/Requests/StoreProductSpecGroupRequest.php:36, app/Http/Requests/UpdateProductSpecGroupRequest.php:36, database/migrations/2024_12_26_210834_create_products_table.php:92"}
+{"n": 22, "kind": "field", "source": "app/Http/Requests/StoreIndustryRequest.php:30, app/Http/Requests/UpdateIndustryRequest.php:31, database/migrations/2025_06_09_102335_industry_table.php:22"}
+{"n": 23, "kind": "relation", "source": "app/Models/ProductVariant.php:108"}
+{"n": 24, "kind": "constraint", "source": "database/migrations/2025_06_09_102335_industry_table.php:17"}
+{"n": 25, "kind": "rule", "source": "app/Http/Controllers/ProductSpecController.php:115, app/Http/Controllers/ProductBrandController.php:91, app/Http/Controllers/IndustryController.php:96"}
+{"n": 26, "kind": "action", "source": "routes/api.php:70, app/Http/Controllers/ProductSpecController.php:210"}
+{"n": 27, "kind": "action", "source": "routes/api.php:105, app/Http/Controllers/ProductSpecController.php:299"}
+{"n": 28, "kind": "action", "source": "routes/api.php:119, app/Http/Controllers/ProductSpecValueController.php:96"}
+{"n": 29, "kind": "action", "source": "routes/api.php:116, app/Http/Controllers/ProductSpecValueController.php:189"}
+{"n": 30, "kind": "action", "source": "routes/api.php:118, app/Http/Controllers/ProductSpecValueController.php:284"}
+{"n": 31, "kind": "action", "source": "routes/api.php:241, app/Http/Controllers/ProductCategoryController.php:120"}
+{"n": 32, "kind": "state", "source": "app/Models/Product.php:110, app/Models/Product.php:114"}
+{"n": 33, "kind": "state", "source": "app/Models/ProductVariant.php:102, database/migrations/2024_12_26_210834_create_products_table.php:283"}
+{"n": 34, "kind": "permission", "source": "app/Policies/ProductPolicy.php:44"}
+{"n": 35, "kind": "permission", "source": "app/Policies/ProductPolicy.php:51"}
+{"n": 36, "kind": "permission", "source": "app/Policies/ProductBrandPolicy.php:57"}
+{"n": 37, "kind": "entity", "source": "app/Models/Supplier.php:1-30"}
+{"n": 38, "kind": "field", "source": "app/Models/PurchaseOrder.php:28,database/migrations/2024_07_08_121313_create_bussiness_table.php:105,app/Http/Controllers/PurchaseOrderController.php:223-225,app/Http/Requests/StorePurchaseOrderRequest.php:30,app/Http/Requests/UpdatePurchaseOrderRequest.php:31"}
+{"n": 39, "kind": "field", "source": "app/Models/PurchaseOrder.php:61,database/migrations/2024_07_08_121313_create_bussiness_table.php:147"}
+{"n": 40, "kind": "field", "source": "app/Models/PurchaseOrder.php:43,database/migrations/2024_07_08_121313_create_bussiness_table.php:119,app/Services/PurchaseOrderService.php:373,app/Http/Requests/StorePurchaseOrderRequest.php:44,app/Http/Requests/UpdatePurchaseOrderRequest.php:45"}
+{"n": 41, "kind": "field", "source": "app/Models/PurchaseOrder.php:47,database/migrations/2024_07_08_121313_create_bussiness_table.php:122,database/migrations/2025_07_30_153419_add_field_to_purchase_order.php:19"}
+{"n": 42, "kind": "field", "source": "app/Models/PurchaseOrder.php:76,database/migrations/2024_07_08_121313_create_bussiness_table.php:136,app/Http/Requests/StorePurchaseOrderRequest.php:74,app/Http/Requests/UpdatePurchaseOrderRequest.php:75"}
+{"n": 43, "kind": "field", "source": "app/Models/PurchaseOrderDetail.php:28,database/migrations/2024_07_08_121313_create_bussiness_table.php:71,app/Http/Requests/StorePurchaseOrderDetailRequest.php:37"}
+{"n": 44, "kind": "field", "source": "app/Models/PurchaseOrderDetail.php:29,database/migrations/2024_07_08_121313_create_bussiness_table.php:72,app/Http/Requests/StorePurchaseOrderDetailRequest.php:38"}
+{"n": 45, "kind": "field", "source": "app/Models/DeliveryReceipt.php:44,database/migrations/2025_08_17_104419_add_field_to_delivery.php:15-17"}
+{"n": 46, "kind": "rule", "source": "app/Http/Controllers/PurchaseOrderController.php:909-917"}
+{"n": 47, "kind": "rule", "source": "app/Http/Controllers/PurchaseOrderController.php:947-983"}
+{"n": 48, "kind": "rule", "source": "app/Services/PurchaseOrderService.php:341-383"}
+{"n": 49, "kind": "rule", "source": "app/Models/SettlementPrice.php:86-108"}
+{"n": 50, "kind": "rule", "source": "app/Http/Controllers/PurchaseOrderDetailController.php:485-548"}
+{"n": 51, "kind": "constraint", "source": "database/migrations/2024_07_08_121313_create_bussiness_table.php:68-73"}
+{"n": 52, "kind": "relation", "source": "app/Models/PurchaseOrder.php:240-243"}
+{"n": 53, "kind": "relation", "source": "app/Models/PurchaseOrder.php:360-365"}
+{"n": 54, "kind": "action", "source": "routes/api.php:127,app/Http/Controllers/PurchaseOrderController.php:1255-1305"}
+{"n": 55, "kind": "action", "source": "routes/api.php:134,app/Http/Controllers/PurchaseOrderDetailController.php:52-222"}
+{"n": 56, "kind": "action", "source": "routes/api.php:148,app/Http/Controllers/PurchaseOrderController.php:740-787"}
+{"n": 57, "kind": "action", "source": "routes/api.php:156,app/Http/Controllers/PurchaseOrderController.php:1058-1123"}
+{"n": 58, "kind": "action", "source": "routes/api.php:180,app/Http/Controllers/PurchaseOrderSkuController.php:45-130"}
+{"n": 59, "kind": "permission", "source": "app/Policies/PurchaseOrderPolicy.php"}
+{"n": 60, "kind": "permission", "source": "app/Policies/DeliveryReceiptPolicy.php"}
+{"n": 61, "kind": "presentation", "source": "app/Http/Controllers/PurchaseOrderController.php:92-152,app/Http/Controllers/PurchaseOrderController.php:519-540"}
+{"n": 62, "kind": "field", "source": "app/Models/Partner.php:18, database/migrations/2024_06_20_230834_create_partner_table.php:28, app/Http/Requests/StorePartnerRequest.php:26"}
+{"n": 63, "kind": "field", "source": "app/Models/PartnerBalance.php:42, database/migrations/2026_01_30_000001_create_partner_balance_table.php:18"}
+{"n": 64, "kind": "field", "source": "app/Models/TenantCredit.php:42, database/migrations/2026_02_20_000001_rename_tenant_credit_balance_to_credit.php:28, app/Http/Requests/StoreTenantCreditRequest.php:26, app/Http/Requests/UpdateTenantCreditRequest.php:27"}
+{"n": 65, "kind": "field", "source": "app/Models/PartnerBank.php:17, database/migrations/2025_07_26_171313_create_partner_bank_table.php:18, app/Http/Requests/StorePartnerBankRequest.php:31, app/Http/Requests/UpdatePartnerBankRequest.php:32"}
+{"n": 66, "kind": "field", "source": "app/Models/PartnerBank.php:26, database/migrations/2025_07_26_171313_create_partner_bank_table.php:24"}
+{"n": 67, "kind": "field", "source": "app/Models/PartnerLinkman.php:23, database/migrations/2026_04_08_000001_add_new_fields_to_m_partner_linkman_table.php:16-18, app/Http/Requests/StorePartnerLinkmanRequest.php:84, app/Http/Requests/UpdatePartnerLinkmanRequest.php:85"}
+{"n": 68, "kind": "field", "source": "app/Models/PartnerLinkman.php:28,41-43,144-147, database/migrations/2026_01_11_000001_create_linkman_table.php:30, app/Http/Requests/StorePartnerLinkmanRequest.php:90, app/Http/Requests/UpdatePartnerLinkmanRequest.php:91"}
+{"n": 69, "kind": "field", "source": "app/Models/PartnerLinkman.php:35, database/migrations/2026_01_11_000001_create_linkman_table.php:31, app/Http/Requests/StorePartnerLinkmanRequest.php:78, app/Http/Requests/UpdatePartnerLinkmanRequest.php:79"}
+{"n": 70, "kind": "relation", "source": "app/Models/Partner.php:50-52"}
+{"n": 71, "kind": "relation", "source": "app/Models/TenantCredit.php:81-84"}
+{"n": 72, "kind": "relation", "source": "app/Models/PartnerLinkman.php:86-88"}
+{"n": 73, "kind": "rule", "source": "app/Http/Controllers/PartnerController.php:225-249, app/Models/Partner.php:39-43"}
+{"n": 74, "kind": "rule", "source": "app/Http/Controllers/TenantCreditController.php:52,107,140,153,172"}
+{"n": 75, "kind": "rule", "source": "app/Models/PartnerType.php:18-83, app/Models/EnumPartnerType.php:12-77"}
+{"n": 76, "kind": "action", "source": "routes/api.php:206, app/Http/Controllers/PartnerController.php:149-162"}
+{"n": 77, "kind": "action", "source": "routes/api.php:227, app/Http/Controllers/TenantController.php:144-159"}
+{"n": 78, "kind": "action", "source": "routes/api.php:423, app/Http/Controllers/PartnerController.php:164-202"}
+{"n": 79, "kind": "action", "source": "routes/api.php:424, app/Http/Controllers/PartnerController.php:132-144"}
+{"n": 80, "kind": "action", "source": "routes/api.php:444, app/Http/Controllers/TenantController.php:244-265"}
+{"n": 81, "kind": "action", "source": "routes/api.php:577, app/Http/Controllers/PartnerLinkmanController.php:50-78"}
+{"n": 82, "kind": "action", "source": "routes/api.php:577, app/Http/Controllers/PartnerLinkmanController.php:166-196"}
+{"n": 83, "kind": "action", "source": "routes/api.php:742, app/Http/Controllers/TenantCreditController.php:150-167"}
+{"n": 84, "kind": "permission", "source": "app/Policies/PartnerPolicy.php:33,70-78, app/Http/Controllers/PartnerController.php:53"}
+{"n": 85, "kind": "permission", "source": "app/Policies/PartnerPolicy.php:36,79-84"}
+{"n": 86, "kind": "permission", "source": "app/Policies/PartnerBankPolicy.php:33,79-84"}
+{"n": 87, "kind": "rule", "source": "app/Services/CustomerService.php:221-223"}
+{"n": 88, "kind": "permission", "source": "app/Policies/ActivityPolicy.php:49"}
+{"n": 89, "kind": "permission", "source": "app/Policies/DeliveryAddressPolicy.php:71,app/Http/Controllers/DeliveryAddressController.php:52,app/Http/Controllers/DeliveryAddressController.php:99"}
+{"n": 90, "kind": "permission", "source": "app/Policies/InquiryPolicy.php:50,app/Http/Controllers/InquiryController.php:247,app/Http/Controllers/InquiryController.php:350"}
+{"n": 91, "kind": "permission", "source": "app/Policies/InvoiceInfoPolicy.php:103"}
+{"n": 92, "kind": "permission", "source": "app/Policies/InvoiceInfoPolicy.php:114"}
+{"n": 93, "kind": "permission", "source": "app/Policies/PartnerBankPolicy.php:79"}
+{"n": 94, "kind": "permission", "source": "app/Policies/PartnerPolicy.php:52,app/Http/Controllers/PartnerController.php:95"}
+{"n": 95, "kind": "permission", "source": "app/Policies/PaymentOrderDetailPolicy.php:86,app/Policies/PaymentOrderDetailPolicy.php:129,app/Http/Controllers/PaymentOrderDetailController.php:296,app/Policies/PaymentOrderPolicy.php:86"}
+{"n": 96, "kind": "permission", "source": "app/Policies/ProductDevelopingPolicy.php:63"}
+{"n": 97, "kind": "permission", "source": "app/Policies/ProductDevelopingPolicy.php:90"}
+{"n": 98, "kind": "permission", "source": "app/Policies/PurchaseOrderPolicy.php:110,app/Policies/PurchaseOrderPolicy.php:227,app/Http/Controllers/PurchaseOrderController.php:329,app/Http/Controllers/PurchaseOrderController.php:549"}
+{"n": 99, "kind": "permission", "source": "app/Policies/PurchaseOrderPolicy.php:149,app/Policies/PurchaseOrderPolicy.php:239,app/Http/Controllers/PurchaseOrderDetailController.php:227"}
+{"n": 100, "kind": "permission", "source": "app/Policies/ReceiptDetailPolicy.php:51"}
+{"n": 101, "kind": "permission", "source": "app/Policies/ReceiptDetailPolicy.php:69,app/Http/Controllers/ReceiptDetailController.php:219"}
+{"n": 102, "kind": "permission", "source": "app/Policies/RemindSettingPolicy.php:63,app/Http/Controllers/RemindSettingController.php:134"}
+{"n": 103, "kind": "permission", "source": "app/Policies/RoleModelPolicy.php:54,app/Http/Controllers/RoleController.php:406"}
+{"n": 104, "kind": "permission", "source": "app/Policies/UserModelPolicy.php:55,app/Http/Controllers/UserController.php:66,app/Http/Controllers/UserController.php:81"}
+{"n": 105, "kind": "permission", "source": "app/Policies/UserModelPolicy.php:59"}
+{"n": 106, "kind": "field", "source": "app/Http/Requests/StoreQuotationRequest.php:29;app/Models/SalesOrder.php:243-245"}
+{"n": 107, "kind": "field", "source": "app/Models/DeliveryOrder.php:19;app/Services/DeliveryOrderBoxService.php:136-186"}
+{"n": 108, "kind": "field", "source": "app/Models/DeliveryOrderBox.php:19;app/Http/Controllers/DeliveryOrderBoxController.php:247,258"}
+{"n": 109, "kind": "field", "source": "app/Models/DeliveryOrderBox.php:20;database/migrations/2025_07_03_153419_add_field_to_c_delivery_order_box.php:18"}
+{"n": 110, "kind": "field", "source": "app/Models/DeliveryOrderBox.php:21-25;app/Services/DeliveryOrderBoxService.php:270-276"}
+{"n": 111, "kind": "field", "source": "database/migrations/2025_05_02_154255_create_receipt_table.php:61"}
+{"n": 112, "kind": "field", "source": "app/Models/Receipt.php:26,40;database/migrations/2025_08_28_163419_add_field_to_receipt.php:17"}
+{"n": 113, "kind": "field", "source": "app/Models/Receipt.php:28-35;app/Services/ReceiptDetailService.php:181-203"}
+{"n": 114, "kind": "relation", "source": "app/Models/ReceiptDetail.php:85-88"}
+{"n": 115, "kind": "constraint", "source": "database/migrations/2025_05_02_154255_create_sales_order_table.php:38-43;database/migrations/2026_01_12_162335_add_field_to_order.php:22-23"}
+{"n": 116, "kind": "constraint", "source": "database/migrations/2024_07_08_121313_create_bussiness_table.php:285-320"}
+{"n": 117, "kind": "rule", "source": "app/Http/Controllers/SalesOrderController.php:406-419;app/Services/SalesOrderService.php:531-548"}
+{"n": 118, "kind": "rule", "source": "app/Http/Controllers/SalesOrderController.php:575-591"}
+{"n": 119, "kind": "rule", "source": "app/Http/Controllers/SalesOrderController.php:667-673"}
+{"n": 120, "kind": "state", "source": "app/Services/ReceiptDetailService.php:181-184,249-258"}
+{"n": 121, "kind": "permission", "source": "app/Policies/SalesOrderPolicy.php:230-235"}
+{"n": 122, "kind": "permission", "source": "app/Policies/SalesOrderPolicy.php:236-241"}
+{"n": 123, "kind": "permission", "source": "app/Policies/DeliveryOrderPolicy.php:113-118"}
+{"n": 124, "kind": "action", "source": "routes/api.php:482,628"}
+{"n": 125, "kind": "action", "source": "routes/api.php:487;app/Http/Controllers/SalesOrderController.php:628-629"}
+{"n": 126, "kind": "action", "source": "routes/api.php:490;app/Http/Controllers/SalesOrderController.php:796-840"}
+{"n": 127, "kind": "action", "source": "routes/api.php:526,641;app/Http/Controllers/DeliveryOrderController.php:242-254"}
+{"n": 128, "kind": "action", "source": "routes/api.php:538;app/Http/Controllers/DeliveryOrderBoxController.php:154-334"}
+{"n": 129, "kind": "action", "source": "routes/api.php:542,653;app/Http/Controllers/DeliveryReceiptController.php:171-184"}
+{"n": 130, "kind": "action", "source": "routes/api.php:522;app/Http/Controllers/ReceiptDetailController.php:228-275"}

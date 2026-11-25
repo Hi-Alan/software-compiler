@@ -12,8 +12,8 @@
 
 | 项 | 状态 |
 |---|---|
-| **当前断点** | 收敛路线图 P1（realsee 盲测）的 W0：权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9；口径澄清见 §9.2），六批已交回，机械复核通过，去重与独立复判未做（见 §3）。批次状态看 `../realsee-blind-audit/wb-closeout.<批次>.md` 是否存在 |
-| **下一步** | 去重、10% 独立复判、合并总表，三步做完后进入 W1（单会话手写 Business IR）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
+| **当前断点** | 收敛路线图 P1（realsee 盲测）：W0 已完成，W1 未开始。权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9；口径澄清见 §9.2）。六批需求清单已冻结，数字见 [../realsee-blind-audit/wb-closeout.W0.md](../realsee-blind-audit/wb-closeout.W0.md) |
+| **下一步** | 开新会话做 W1（单会话手写 Business IR）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
 | **已交付** | 整合计划 22 个正式任务；T2 通用性整改（0 open、4 by-design）；能力审计波次 7 至 10；BM Editor Web UI 2.0 及其后续修复。明细在归档标签里 |
 | **默认管线** | v2。`--pipeline v1` 会被拒绝，v1 已删除 |
 | **冻结** | 见路线图 §2（owner 2026-11-24 已确认）。盲测期间禁止修改 `internal/**`、`patterns/registry/**`、`templates/**`、`spec/**`、`docs/rfcs/**`；被测编译器钉在提交 `959afba` |
@@ -42,7 +42,8 @@
 
 | 项 | 落点 |
 |---|---|
-| W0 抽取：六批全部交回并提交（2026-11-24），合计 1,399 点；ok 1,348 点，权重 2,141；blocked 51 点，权重 82，不进分母。机械复核全部通过（字段、权重表、引用文件与行号、禁词、普查锚点）。**六批都还没有达到冻结条件**，缺三步：① 跨批重复去重（同一 Policy 方法、同一路由在两批各记一次；保守估计 49 条、权重 86，规则待 owner 定）；② 10% 独立复判；③ 合并总表。点数是标准预估（600 至 670）的两倍 | `../realsee-blind-audit/data/`、`../realsee-blind-audit/wb-closeout.*.md` |
+| W0 已完成（2026-11-24）：分母 1,300 点、权重 2,055；blocked 50 点；跨批重复 49 点。10% 独立复判分歧率 20.0%，门槛是「大于 20% 作废」，余量为零；分歧集中在 `permission` 类。第一判有 6 条被判与代码不符，更正须 owner 批准后走 `data/amendments.md` | `../realsee-blind-audit/wb-closeout.W0.md` |
+| W1 的入口：被测 `scc` 已从 `959afba` 的干净 worktree 构建，路径 `/Users/edo/Projects/software-compiler-worktrees/realsee-blind-scc-959afba/scc-pinned`（不要用本 worktree 构建的二进制）。W1 必须由一个新会话单独统笔，输入是 `data/requirements.merged.jsonl` 里 `status=ok` 且 `dup_of` 为空的行，输出写 `examples/realsee-blind/` 与 `data/verdict.csv` | `../realsee-blind-audit/PLAN.md` §5、§9 |
 | 派发通道：MCP 通道需要先登录；CLI 通道可用，模型 ID 须小写 `deepseek-v4.1-flash`，权限参数 `-y --permission-mode bypassPermissions`（owner 2026-11-24 选定） | `../realsee-blind-audit/wb-prompt-extract.txt` |
 | 本 worktree 有别的会话在 `cmd/bm-editor/`、`templates/vue-bm-editor/`、`docs/rfcs/RFC-0007` 的未提交改动，后两处在盲测红线内，且编辑器新功能已冻结。去留由 owner 定 | `git status --short` |
 | 归档前抽出的 14 条遗留未闭合项（含原 #23 `decimal` 跨层 CEL 类型、原 #29 gin skeleton 单测执行路径） | [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) §7 |

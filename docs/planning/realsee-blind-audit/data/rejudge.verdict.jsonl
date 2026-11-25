@@ -1,0 +1,130 @@
+{"n": 1, "verdict": "partial", "reason": "A说按公司取规则，B说按单据类型取规则，各说一面", "code_says": "both", "code_says_who": "both", "id": "REQ-AU-006", "first_is": "B"}
+{"n": 2, "verdict": "agree", "reason": "", "id": "REQ-AU-011", "first_is": "A"}
+{"n": 3, "verdict": "agree", "reason": "", "id": "REQ-AU-017", "first_is": "B"}
+{"n": 4, "verdict": "agree", "reason": "", "id": "REQ-AU-019", "first_is": "A"}
+{"n": 5, "verdict": "agree", "reason": "", "id": "REQ-AU-022", "first_is": "A"}
+{"n": 6, "verdict": "agree", "reason": "", "id": "REQ-AU-044", "first_is": "B"}
+{"n": 7, "verdict": "agree", "reason": "", "id": "REQ-AU-049", "first_is": "B"}
+{"n": 8, "verdict": "disagree", "reason": "A说删除后可按编码重建，B说删除后仍占用编码", "code_says": "B", "code_says_who": "second", "id": "REQ-PD-001", "first_is": "A"}
+{"n": 9, "verdict": "partial", "reason": "A说层级，B另加用途相容与默认规格组", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-008", "first_is": "B"}
+{"n": 10, "verdict": "partial", "reason": "B多出无引用才删文件的条件", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-011", "first_is": "B"}
+{"n": 11, "verdict": "disagree", "reason": "A说只收五档，B说档外值仍可保存", "code_says": "B", "code_says_who": "second", "id": "REQ-PD-015", "first_is": "A"}
+{"n": 12, "verdict": "agree", "reason": "", "id": "REQ-PD-016", "first_is": "B"}
+{"n": 13, "verdict": "agree", "reason": "", "id": "REQ-PD-017", "first_is": "A"}
+{"n": 14, "verdict": "agree", "reason": "", "id": "REQ-PD-036", "first_is": "B"}
+{"n": 15, "verdict": "agree", "reason": "", "id": "REQ-PD-037", "first_is": "A"}
+{"n": 16, "verdict": "agree", "reason": "", "id": "REQ-PD-064", "first_is": "B"}
+{"n": 17, "verdict": "agree", "reason": "", "id": "REQ-PD-073", "first_is": "A"}
+{"n": 18, "verdict": "agree", "reason": "", "id": "REQ-PD-094", "first_is": "A"}
+{"n": 19, "verdict": "partial", "reason": "A多出剔除内置项与仅可填清单项的条件", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-100", "first_is": "A"}
+{"n": 20, "verdict": "agree", "reason": "", "id": "REQ-PD-101", "first_is": "A"}
+{"n": 21, "verdict": "agree", "reason": "", "id": "REQ-PD-102", "first_is": "A"}
+{"n": 22, "verdict": "disagree", "reason": "A说省略描述无法落库，B说可留空", "code_says": "A", "code_says_who": "second", "id": "REQ-PD-128", "first_is": "B"}
+{"n": 23, "verdict": "disagree", "reason": "A说无分类列取不到，B说可取分类", "code_says": "B", "code_says_who": "second", "id": "REQ-PD-144", "first_is": "A"}
+{"n": 24, "verdict": "disagree", "reason": "A说可同号，B说必须唯一编号", "code_says": "A", "code_says_who": "first", "id": "REQ-PD-169", "first_is": "A"}
+{"n": 25, "verdict": "agree", "reason": "", "id": "REQ-PD-199", "first_is": "B"}
+{"n": 26, "verdict": "partial", "reason": "A限字段名非空，B多出按规格取值分支", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-228", "first_is": "B"}
+{"n": 27, "verdict": "agree", "reason": "", "id": "REQ-PD-230", "first_is": "A"}
+{"n": 28, "verdict": "partial", "reason": "A说权限，B说同规格重名校验", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-232", "first_is": "B"}
+{"n": 29, "verdict": "agree", "reason": "", "id": "REQ-PD-236", "first_is": "A"}
+{"n": 30, "verdict": "agree", "reason": "", "id": "REQ-PD-238", "first_is": "A"}
+{"n": 31, "verdict": "partial", "reason": "A多用途相容校验，B多说封面图处理", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-257", "first_is": "A"}
+{"n": 32, "verdict": "partial", "reason": "A只讲可售隐藏，B多讲生产阶段", "code_says": "both", "code_says_who": "both", "id": "REQ-PD-279", "first_is": "A"}
+{"n": 33, "verdict": "agree", "reason": "", "id": "REQ-PD-281", "first_is": "B"}
+{"n": 34, "verdict": "agree", "reason": "", "id": "REQ-PD-286", "first_is": "A"}
+{"n": 35, "verdict": "agree", "reason": "", "id": "REQ-PD-287", "first_is": "B"}
+{"n": 36, "verdict": "agree", "reason": "", "id": "REQ-PD-300", "first_is": "A"}
+{"n": 37, "verdict": "disagree", "reason": "A说数据表不存在，B说可读写", "code_says": "A", "code_says_who": "first", "id": "REQ-PO-006", "first_is": "A"}
+{"n": 38, "verdict": "agree", "reason": "", "id": "REQ-PO-013", "first_is": "B"}
+{"n": 39, "verdict": "disagree", "reason": "A说0/10/20/90状态，B说100/99/1", "code_says": "A", "code_says_who": "second", "id": "REQ-PO-022", "first_is": "B"}
+{"n": 40, "verdict": "agree", "reason": "", "id": "REQ-PO-028", "first_is": "B"}
+{"n": 41, "verdict": "agree", "reason": "", "id": "REQ-PO-031", "first_is": "A"}
+{"n": 42, "verdict": "partial", "reason": "A说三份备注独立，B说提交人备注可见范围", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-053", "first_is": "B"}
+{"n": 43, "verdict": "partial", "reason": "A说按折扣重算，B说必填结算价", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-059", "first_is": "A"}
+{"n": 44, "verdict": "partial", "reason": "A说公开价必填，B说取型号公开价", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-060", "first_is": "B"}
+{"n": 45, "verdict": "partial", "reason": "A说从发货单复制，B说默认0与两位小数", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-083", "first_is": "A"}
+{"n": 46, "verdict": "agree", "reason": "", "id": "REQ-PO-091", "first_is": "B"}
+{"n": 47, "verdict": "partial", "reason": "A多出已有明细与未重复提交两项校验", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-093", "first_is": "B"}
+{"n": 48, "verdict": "disagree", "reason": "A说提交时重算，B说由询价单生成新单", "code_says": "A", "code_says_who": "first", "id": "REQ-PO-095", "first_is": "A"}
+{"n": 49, "verdict": "agree", "reason": "", "id": "REQ-PO-097", "first_is": "A"}
+{"n": 50, "verdict": "agree", "reason": "", "id": "REQ-PO-112", "first_is": "A"}
+{"n": 51, "verdict": "partial", "reason": "A多出申请/审批数量非空约束", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-125", "first_is": "A"}
+{"n": 52, "verdict": "agree", "reason": "", "id": "REQ-PO-132", "first_is": "A"}
+{"n": 53, "verdict": "agree", "reason": "", "id": "REQ-PO-143", "first_is": "A"}
+{"n": 54, "verdict": "agree", "reason": "", "id": "REQ-PO-147", "first_is": "A"}
+{"n": 55, "verdict": "partial", "reason": "A多出删行重算，B多出返回型号单位", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-151", "first_is": "A"}
+{"n": 56, "verdict": "partial", "reason": "A说归档状态前提，B说付款收货前提", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-157", "first_is": "B"}
+{"n": 57, "verdict": "partial", "reason": "A说置值，B多出须已发货完成前提", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-161", "first_is": "A"}
+{"n": 58, "verdict": "disagree", "reason": "A说子表不存在全失败，B说列表删除可用", "code_says": "A", "code_says_who": "first", "id": "REQ-PO-169", "first_is": "A"}
+{"n": 59, "verdict": "disagree", "reason": "A说列表数据范围，B说各操作状态前提", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-179", "first_is": "A"}
+{"n": 60, "verdict": "partial", "reason": "A说删除恒被拒，B说确认与编辑删除状态前提", "code_says": "both", "code_says_who": "both", "id": "REQ-PO-198", "first_is": "A"}
+{"n": 61, "verdict": "agree", "reason": "", "id": "REQ-PO-202", "first_is": "A"}
+{"n": 62, "verdict": "agree", "reason": "", "id": "REQ-PT-009", "first_is": "B"}
+{"n": 63, "verdict": "partial", "reason": "A说精度与充值累加，B说余额用途", "code_says": "both", "code_says_who": "both", "id": "REQ-PT-039", "first_is": "A"}
+{"n": 64, "verdict": "partial", "reason": "A说接收方可空，B说自授信与重复校验", "code_says": "both", "code_says_who": "both", "id": "REQ-PT-041", "first_is": "A"}
+{"n": 65, "verdict": "disagree", "reason": "A说显示名可留空，B说由简称账号拼接", "code_says": "A", "code_says_who": "second", "id": "REQ-PT-045", "first_is": "B"}
+{"n": 66, "verdict": "agree", "reason": "", "id": "REQ-PT-054", "first_is": "B"}
+{"n": 67, "verdict": "agree", "reason": "", "id": "REQ-PT-063", "first_is": "A"}
+{"n": 68, "verdict": "agree", "reason": "", "id": "REQ-PT-068", "first_is": "A"}
+{"n": 69, "verdict": "agree", "reason": "", "id": "REQ-PT-075", "first_is": "B"}
+{"n": 70, "verdict": "agree", "reason": "", "id": "REQ-PT-084", "first_is": "A"}
+{"n": 71, "verdict": "agree", "reason": "", "id": "REQ-PT-089", "first_is": "B"}
+{"n": 72, "verdict": "agree", "reason": "", "id": "REQ-PT-092", "first_is": "B"}
+{"n": 73, "verdict": "agree", "reason": "", "id": "REQ-PT-112", "first_is": "B"}
+{"n": 74, "verdict": "agree", "reason": "", "id": "REQ-PT-138", "first_is": "A"}
+{"n": 75, "verdict": "agree", "reason": "", "id": "REQ-PT-152", "first_is": "A"}
+{"n": 76, "verdict": "agree", "reason": "", "id": "REQ-PT-159", "first_is": "B"}
+{"n": 77, "verdict": "agree", "reason": "", "id": "REQ-PT-170", "first_is": "A"}
+{"n": 78, "verdict": "agree", "reason": "", "id": "REQ-PT-176", "first_is": "B"}
+{"n": 79, "verdict": "agree", "reason": "", "id": "REQ-PT-180", "first_is": "A"}
+{"n": 80, "verdict": "agree", "reason": "", "id": "REQ-PT-190", "first_is": "B"}
+{"n": 81, "verdict": "agree", "reason": "", "id": "REQ-PT-198", "first_is": "A"}
+{"n": 82, "verdict": "partial", "reason": "A说权限，B说爱好清空与保留规则", "code_says": "both", "code_says_who": "both", "id": "REQ-PT-201", "first_is": "A"}
+{"n": 83, "verdict": "partial", "reason": "A说免登录与自身查重，B说公司覆盖与校验", "code_says": "both", "code_says_who": "both", "id": "REQ-PT-214", "first_is": "A"}
+{"n": 84, "verdict": "agree", "reason": "", "id": "REQ-PT-220", "first_is": "A"}
+{"n": 85, "verdict": "disagree", "reason": "A说导出受权限控制，B说导出能力未被使用", "code_says": "B", "code_says_who": "first", "id": "REQ-PT-221", "first_is": "B"}
+{"n": 86, "verdict": "disagree", "reason": "A说搜索受权限控制，B说搜索能力未被使用", "code_says": "B", "code_says_who": "first", "id": "REQ-PT-235", "first_is": "B"}
+{"n": 87, "verdict": "partial", "reason": "B多出生成内部法人合作方并回写", "code_says": "both", "code_says_who": "both", "id": "REQ-PT-255", "first_is": "A"}
+{"n": 88, "verdict": "disagree", "reason": "A说删除日志受权限控制，B说入口未检查", "code_says": "B", "code_says_who": "first", "id": "REQ-SEC-002", "first_is": "B"}
+{"n": 89, "verdict": "agree", "reason": "", "id": "REQ-SEC-026", "first_is": "B"}
+{"n": 90, "verdict": "agree", "reason": "", "id": "REQ-SEC-057", "first_is": "B"}
+{"n": 91, "verdict": "disagree", "reason": "A说能力未被调用，B说状态条件生效", "code_says": "A", "code_says_who": "first", "id": "REQ-SEC-067", "first_is": "A"}
+{"n": 92, "verdict": "disagree", "reason": "A说状态条件生效，B说能力未被调用", "code_says": "B", "code_says_who": "first", "id": "REQ-SEC-069", "first_is": "B"}
+{"n": 93, "verdict": "disagree", "reason": "A说搜索受权限控制，B说搜索能力未被使用", "code_says": "B", "code_says_who": "first", "id": "REQ-SEC-080", "first_is": "B"}
+{"n": 94, "verdict": "agree", "reason": "", "id": "REQ-SEC-087", "first_is": "A"}
+{"n": 95, "verdict": "agree", "reason": "", "id": "REQ-SEC-097", "first_is": "B"}
+{"n": 96, "verdict": "disagree", "reason": "A说入口未检查，B说删除需独立授权", "code_says": "A", "code_says_who": "first", "id": "REQ-SEC-119", "first_is": "A"}
+{"n": 97, "verdict": "disagree", "reason": "A说入口未检查，B说价格管理需授权", "code_says": "A", "code_says_who": "first", "id": "REQ-SEC-123", "first_is": "A"}
+{"n": 98, "verdict": "agree", "reason": "", "id": "REQ-SEC-143", "first_is": "B"}
+{"n": 99, "verdict": "disagree", "reason": "A说已提交不能加商品，B说只按对象授权", "code_says": "B", "code_says_who": "first", "id": "REQ-SEC-149", "first_is": "B"}
+{"n": 100, "verdict": "disagree", "reason": "A说入口未检查，B说查看需授权", "code_says": "A", "code_says_who": "first", "id": "REQ-SEC-161", "first_is": "A"}
+{"n": 101, "verdict": "agree", "reason": "", "id": "REQ-SEC-164", "first_is": "A"}
+{"n": 102, "verdict": "agree", "reason": "", "id": "REQ-SEC-178", "first_is": "A"}
+{"n": 103, "verdict": "agree", "reason": "", "id": "REQ-SEC-187", "first_is": "A"}
+{"n": 104, "verdict": "partial", "reason": "B多出未填公司归当前公司", "code_says": "both", "code_says_who": "both", "id": "REQ-SEC-217", "first_is": "A"}
+{"n": 105, "verdict": "disagree", "reason": "A说入口未检查，B说搜索需授权", "code_says": "A", "code_says_who": "first", "id": "REQ-SEC-221", "first_is": "A"}
+{"n": 106, "verdict": "agree", "reason": "", "id": "REQ-SO-013", "first_is": "A"}
+{"n": 107, "verdict": "disagree", "reason": "A说待装箱清单算法，B说发货单须挂订单", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-047", "first_is": "B"}
+{"n": 108, "verdict": "partial", "reason": "A说关单明细与回写，B多说金额计算", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-060", "first_is": "A"}
+{"n": 109, "verdict": "partial", "reason": "A说材质名，B说数量为0跳过", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-063", "first_is": "B"}
+{"n": 110, "verdict": "agree", "reason": "", "id": "REQ-SO-067", "first_is": "B"}
+{"n": 111, "verdict": "agree", "reason": "", "id": "REQ-SO-086", "first_is": "A"}
+{"n": 112, "verdict": "agree", "reason": "", "id": "REQ-SO-090", "first_is": "A"}
+{"n": 113, "verdict": "partial", "reason": "A说八字段可空，B说确认联动三单状态", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-091", "first_is": "A"}
+{"n": 114, "verdict": "agree", "reason": "", "id": "REQ-SO-122", "first_is": "B"}
+{"n": 115, "verdict": "agree", "reason": "", "id": "REQ-SO-125", "first_is": "B"}
+{"n": 116, "verdict": "disagree", "reason": "A说收支共用表无方向列，B说付款明细字段", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-133", "first_is": "A"}
+{"n": 117, "verdict": "agree", "reason": "", "id": "REQ-SO-140", "first_is": "B"}
+{"n": 118, "verdict": "agree", "reason": "", "id": "REQ-SO-146", "first_is": "A"}
+{"n": 119, "verdict": "agree", "reason": "", "id": "REQ-SO-150", "first_is": "A"}
+{"n": 120, "verdict": "agree", "reason": "", "id": "REQ-SO-189", "first_is": "B"}
+{"n": 121, "verdict": "disagree", "reason": "A说可标记已处理单，B说已处理不能再标记", "code_says": "A", "code_says_who": "first", "id": "REQ-SO-197", "first_is": "A"}
+{"n": 122, "verdict": "agree", "reason": "", "id": "REQ-SO-198", "first_is": "B"}
+{"n": 123, "verdict": "agree", "reason": "", "id": "REQ-SO-200", "first_is": "A"}
+{"n": 124, "verdict": "agree", "reason": "", "id": "REQ-SO-221", "first_is": "B"}
+{"n": 125, "verdict": "agree", "reason": "", "id": "REQ-SO-230", "first_is": "A"}
+{"n": 126, "verdict": "agree", "reason": "", "id": "REQ-SO-233", "first_is": "A"}
+{"n": 127, "verdict": "disagree", "reason": "A说仅未发货可删，B说仅草稿可删", "code_says": "B", "code_says_who": "first", "id": "REQ-SO-239", "first_is": "B"}
+{"n": 128, "verdict": "partial", "reason": "B多出新建单、回滚旧箱与不校验权限", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-255", "first_is": "B"}
+{"n": 129, "verdict": "partial", "reason": "B多出先校验更新授权", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-260", "first_is": "A"}
+{"n": 130, "verdict": "partial", "reason": "B多出确认授权校验", "code_says": "both", "code_says_who": "both", "id": "REQ-SO-277", "first_is": "A"}
