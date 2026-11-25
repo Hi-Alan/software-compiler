@@ -1,0 +1,97 @@
+{"type": "anchor", "models": 133, "migrations": 123, "policies": 30, "requests": 117, "controllers": 75, "api_php_lines": 742, "enums": 44, "match": true, "diff": 0, "as_of": "2026-11-24", "source": "realsee @ f7b6552"}
+{"type": "total", "scope_policies": 30, "scope_models": 29, "scope_requests": 11, "scope_routes": 25, "requirements": 291, "note": "E2-SEC 范围：30 Policy + 授权用法 + 状态门禁"}
+{"type": "policy", "name": "ActivityPolicy", "model": "操作日志", "source": "app/Policies/ActivityPolicy.php", "abilities": 3, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 3}
+{"type": "policy", "name": "ArticlePolicy", "model": "文章", "source": "app/Policies/ArticlePolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "CustomerFollowupPolicy", "model": "客户跟进记录", "source": "app/Policies/CustomerFollowupPolicy.php", "abilities": 5, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 5}
+{"type": "policy", "name": "CustomerPolicy", "model": "客户", "source": "app/Policies/CustomerPolicy.php", "abilities": 7, "logic_with_conditions": 0, "data_roles": 2, "related_roles": 0, "requirement_count": 9}
+{"type": "policy", "name": "DeliveryAddressPolicy", "model": "收货地址", "source": "app/Policies/DeliveryAddressPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "DeliveryOrderPolicy", "model": "发货单", "source": "app/Policies/DeliveryOrderPolicy.php", "abilities": 8, "logic_with_conditions": 4, "data_roles": 1, "related_roles": 0, "requirement_count": 9}
+{"type": "policy", "name": "DeliveryReceiptPolicy", "model": "收货单", "source": "app/Policies/DeliveryReceiptPolicy.php", "abilities": 7, "logic_with_conditions": 3, "data_roles": 0, "related_roles": 1, "requirement_count": 8}
+{"type": "policy", "name": "DictOptionPolicy", "model": "字典项", "source": "app/Policies/DictOptionPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "FreightCompanyPolicy", "model": "货运公司", "source": "app/Policies/FreightCompanyPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "InquiryPolicy", "model": "询价单", "source": "app/Policies/InquiryPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 3, "related_roles": 0, "requirement_count": 9}
+{"type": "policy", "name": "InvoiceInfoPolicy", "model": "开票信息", "source": "app/Policies/InvoiceInfoPolicy.php", "abilities": 6, "logic_with_conditions": 9, "data_roles": 0, "related_roles": 1, "requirement_count": 15}
+{"type": "policy", "name": "PartnerBankPolicy", "model": "合作伙伴银行账户", "source": "app/Policies/PartnerBankPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "PartnerLinkmanPolicy", "model": "合作伙伴联系人", "source": "app/Policies/PartnerLinkmanPolicy.php", "abilities": 5, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 5}
+{"type": "policy", "name": "PartnerPolicy", "model": "合作伙伴", "source": "app/Policies/PartnerPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 1, "requirement_count": 7}
+{"type": "policy", "name": "PaymentOrderDetailPolicy", "model": "付款明细", "source": "app/Policies/PaymentOrderDetailPolicy.php", "abilities": 9, "logic_with_conditions": 6, "data_roles": 1, "related_roles": 1, "requirement_count": 11}
+{"type": "policy", "name": "PaymentOrderPolicy", "model": "付款单", "source": "app/Policies/PaymentOrderPolicy.php", "abilities": 9, "logic_with_conditions": 6, "data_roles": 0, "related_roles": 1, "requirement_count": 10}
+{"type": "policy", "name": "PolicyBase", "model": "Poli", "source": "app/Policies/PolicyBase.php", "abilities": 5, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 0, "na_reason": "基类：能力由子类覆盖；其判定算法已作为 rule 条目登记"}
+{"type": "policy", "name": "ProductBrandPolicy", "model": "产品品牌", "source": "app/Policies/ProductBrandPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "ProductDevelopingPolicy", "model": "产品开发", "source": "app/Policies/ProductDevelopingPolicy.php", "abilities": 8, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 8}
+{"type": "policy", "name": "ProductPolicy", "model": "产品", "source": "app/Policies/ProductPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "ProductVariantPolicy", "model": "产品型号", "source": "app/Policies/ProductVariantPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "ProjectPolicy", "model": "项目", "source": "app/Policies/ProjectPolicy.php", "abilities": 5, "logic_with_conditions": 0, "data_roles": 3, "related_roles": 0, "requirement_count": 8}
+{"type": "policy", "name": "PurchaseOrderPolicy", "model": "订货单", "source": "app/Policies/PurchaseOrderPolicy.php", "abilities": 20, "logic_with_conditions": 12, "data_roles": 1, "related_roles": 1, "requirement_count": 22}
+{"type": "policy", "name": "ReceiptDetailPolicy", "model": "收款明细", "source": "app/Policies/ReceiptDetailPolicy.php", "abilities": 7, "logic_with_conditions": 1, "data_roles": 0, "related_roles": 0, "requirement_count": 7}
+{"type": "policy", "name": "ReceiptPolicy", "model": "收款单", "source": "app/Policies/ReceiptPolicy.php", "abilities": 8, "logic_with_conditions": 2, "data_roles": 4, "related_roles": 0, "requirement_count": 12}
+{"type": "policy", "name": "RemindSettingPolicy", "model": "消息提醒设置", "source": "app/Policies/RemindSettingPolicy.php", "abilities": 6, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 6}
+{"type": "policy", "name": "RoleModelPolicy", "model": "角色", "source": "app/Policies/RoleModelPolicy.php", "abilities": 9, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 9}
+{"type": "policy", "name": "SalesOrderPolicy", "model": "销货单", "source": "app/Policies/SalesOrderPolicy.php", "abilities": 16, "logic_with_conditions": 9, "data_roles": 1, "related_roles": 1, "requirement_count": 18}
+{"type": "policy", "name": "TenantPolicy", "model": "租户", "source": "app/Policies/TenantPolicy.php", "abilities": 8, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 8}
+{"type": "policy", "name": "UserModelPolicy", "model": "用户", "source": "app/Policies/UserModelPolicy.php", "abilities": 8, "logic_with_conditions": 0, "data_roles": 0, "related_roles": 0, "requirement_count": 8}
+{"type": "model", "name": "Activity", "policy": "ActivityPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Article", "policy": "ArticlePolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "CustomerFollowup", "policy": "CustomerFollowupPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Customer", "policy": "CustomerPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "DeliveryAddress", "policy": "DeliveryAddressPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "DeliveryOrder", "policy": "DeliveryOrderPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "DeliveryReceipt", "policy": "DeliveryReceiptPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "DictOption", "policy": "DictOptionPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "FreightCompany", "policy": "FreightCompanyPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Inquiry", "policy": "InquiryPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "InvoiceInfo", "policy": "InvoiceInfoPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "PartnerBank", "policy": "PartnerBankPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "PartnerLinkman", "policy": "PartnerLinkmanPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Partner", "policy": "PartnerPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "PaymentOrderDetail", "policy": "PaymentOrderDetailPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "PaymentOrder", "policy": "PaymentOrderPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "ProductBrand", "policy": "ProductBrandPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "ProductDeveloping", "policy": "ProductDevelopingPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Product", "policy": "ProductPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "ProductVariant", "policy": "ProductVariantPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Project", "policy": "ProjectPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "PurchaseOrder", "policy": "PurchaseOrderPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "ReceiptDetail", "policy": "ReceiptDetailPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Receipt", "policy": "ReceiptPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "RemindSetting", "policy": "RemindSettingPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "RoleModel", "policy": "RoleModelPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "SalesOrder", "policy": "SalesOrderPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "Tenant", "policy": "TenantPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "model", "name": "UserModel", "policy": "UserModelPolicy", "requirement_count": 0, "na_reason": "权限与数据角色需求登记在对应 Policy 行；本行只确认模型存在"}
+{"type": "request", "name": "StoreSalesOrderRequest", "source": "app/Http/Requests/StoreSalesOrderRequest.php", "authorize_false": true, "validation_keys": 28, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "UpdateSalesOrderRequest", "source": "app/Http/Requests/UpdateSalesOrderRequest.php", "authorize_false": true, "validation_keys": 36, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "StoreDeliveryOrderRequest", "source": "app/Http/Requests/StoreDeliveryOrderRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "StoreDeliveryReceiptRequest", "source": "app/Http/Requests/StoreDeliveryReceiptRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "StorePaymentOrderRequest", "source": "app/Http/Requests/StorePaymentOrderRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "UpdatePaymentOrderRequest", "source": "app/Http/Requests/UpdatePaymentOrderRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "StoreReceiptRequest", "source": "app/Http/Requests/StoreReceiptRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "UpdateReceiptRequest", "source": "app/Http/Requests/UpdateReceiptRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "UpdateReceiptDetailRequest", "source": "app/Http/Requests/UpdateReceiptDetailRequest.php", "authorize_false": true, "validation_keys": 0, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "StorePaymentOrderDetailRequest", "source": "app/Http/Requests/StorePaymentOrderDetailRequest.php", "authorize_false": false, "validation_keys": 27, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "request", "name": "UpdatePaymentOrderDetailRequest", "source": "app/Http/Requests/UpdatePaymentOrderDetailRequest.php", "authorize_false": false, "validation_keys": 26, "requirement_count": 0, "na_reason": "校验键归各业务域批次；本批只登记授权布尔与阻断结果"}
+{"type": "route", "path": "sales-order/updateOrderStatus", "source": "routes/api.php:484", "action": "SalesOrderController@updateOrderStatus", "requirement_count": 1}
+{"type": "route", "path": "sales-order/updateQuotationStatus", "source": "routes/api.php:485", "action": "SalesOrderController@updateQuotationStatus", "requirement_count": 1}
+{"type": "route", "path": "sales-order/packing", "source": "routes/api.php:486", "action": "SalesOrderController@packing", "requirement_count": 1}
+{"type": "route", "path": "sales-order/confirmShip", "source": "routes/api.php:487", "action": "SalesOrderController@confirmShip", "requirement_count": 1}
+{"type": "route", "path": "sales-order/returnExchange", "source": "routes/api.php:488", "action": "SalesOrderController@returnExchange", "requirement_count": 1}
+{"type": "route", "path": "sales-order/paymentRemind", "source": "routes/api.php:490", "action": "SalesOrderController@paymentRemind", "requirement_count": 1}
+{"type": "route", "path": "delivery-order/confirmShip", "source": "routes/api.php:529", "action": "DeliveryOrderController@confirmShip", "requirement_count": 1}
+{"type": "route", "path": "delivery-receipt/confirmReceipt", "source": "routes/api.php:544", "action": "DeliveryReceiptController@confirmReceipt", "requirement_count": 1}
+{"type": "route", "path": "delivery-receipt/confirmReceiptOne", "source": "routes/api.php:546", "action": "DeliveryReceiptController@confirmReceiptOne", "requirement_count": 1}
+{"type": "route", "path": "receipt-detail/confirmReceive", "source": "routes/api.php:522", "action": "ReceiptDetailController@confirmReceive", "requirement_count": 1}
+{"type": "route", "path": "receipt/confirmReceive", "source": "routes/api.php:516", "action": "ReceiptController@confirmReceive", "requirement_count": 1}
+{"type": "route", "path": "payment-order/onSubmit", "source": "routes/api.php:499", "action": "PaymentOrderController@onSubmit", "requirement_count": 1}
+{"type": "route", "path": "payment-order/agentAppr", "source": "routes/api.php:500", "action": "PaymentOrderController@purchaserAppr", "requirement_count": 1}
+{"type": "route", "path": "payment-order/confirmPay", "source": "routes/api.php:501", "action": "PaymentOrderController@confirmPay", "requirement_count": 1}
+{"type": "route", "path": "payment-order-detail/onSubmit", "source": "routes/api.php:506", "action": "PaymentOrderDetailController@onSubmit", "requirement_count": 1}
+{"type": "route", "path": "payment-order-detail/agentAppr", "source": "routes/api.php:507", "action": "PaymentOrderDetailController@purchaserAppr", "requirement_count": 1}
+{"type": "route", "path": "payment-order-detail/confirmPay", "source": "routes/api.php:508", "action": "PaymentOrderDetailController@confirmPay", "requirement_count": 1}
+{"type": "route", "path": "purchase-order/updateStatus", "source": "routes/api.php:140", "action": "PurchaseOrderController@updateStatus", "requirement_count": 1}
+{"type": "route", "path": "purchase-order/agentAppr", "source": "routes/api.php:150", "action": "PurchaseOrderController@purchaserAppr", "requirement_count": 1}
+{"type": "route", "path": "purchase-order/fileOrder", "source": "routes/api.php:148", "action": "PurchaseOrderController@fileOrder", "requirement_count": 1}
+{"type": "route", "path": "purchase-order/copyOrder", "source": "routes/api.php:142", "action": "PurchaseOrderController@copyOrder", "requirement_count": 1}
+{"type": "route", "path": "purchase-order/returnExchange", "source": "routes/api.php:156", "action": "PurchaseOrderController@returnExchange", "requirement_count": 1}
+{"type": "route", "path": "role/authorize", "source": "routes/api.php:255", "action": "RoleController@authorizeForModel", "requirement_count": 1}
+{"type": "route", "path": "role/mandate", "source": "routes/api.php:252", "action": "RoleController@mandate", "requirement_count": 1}
+{"type": "route", "path": "role/mandated", "source": "routes/api.php:251", "action": "RoleController@mandated", "requirement_count": 1}

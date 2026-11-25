@@ -1,0 +1,98 @@
+{"batch": "E1-PT", "kind": "model", "name": "Partner", "source": "app/Models/Partner.php", "requirement_count": 23}
+{"batch": "E1-PT", "kind": "model", "name": "PartnerBalance", "source": "app/Models/PartnerBalance.php", "requirement_count": 8}
+{"batch": "E1-PT", "kind": "model", "name": "PartnerBank", "source": "app/Models/PartnerBank.php", "requirement_count": 16}
+{"batch": "E1-PT", "kind": "model", "name": "PartnerLinkman", "source": "app/Models/PartnerLinkman.php", "requirement_count": 27}
+{"batch": "E1-PT", "kind": "model", "name": "PartnerLevelPrice", "source": "app/Models/PartnerLevelPrice.php", "requirement_count": 0, "na_reason": "模型与两份请求均存在，但 routes/api.php 未注册任何接口，无可观测业务动作"}
+{"batch": "E1-PT", "kind": "model", "name": "PartnerType", "source": "app/Models/PartnerType.php", "requirement_count": 4}
+{"batch": "E1-PT", "kind": "model", "name": "Tenant", "source": "app/Models/Tenant.php", "requirement_count": 22}
+{"batch": "E1-PT", "kind": "model", "name": "TenantConfig", "source": "app/Models/TenantConfig.php", "requirement_count": 9}
+{"batch": "E1-PT", "kind": "model", "name": "TenantCredit", "source": "app/Models/TenantCredit.php", "requirement_count": 13}
+{"batch": "E1-PT", "kind": "model", "name": "Customer", "source": "app/Models/Customer.php", "requirement_count": 0, "na_reason": "仅 create-tenant 路由通过客户编号定位伙伴；客户实体本身不属 E1-PT 范围"}
+{"batch": "E1-PT", "kind": "enum", "name": "EnumPartnerType", "source": "app/Models/EnumPartnerType.php", "requirement_count": 2}
+{"batch": "E1-PT", "kind": "policy", "name": "PartnerPolicy", "source": "app/Policies/PartnerPolicy.php", "requirement_count": 6}
+{"batch": "E1-PT", "kind": "policy", "name": "TenantPolicy", "source": "app/Policies/TenantPolicy.php", "requirement_count": 8}
+{"batch": "E1-PT", "kind": "policy", "name": "PartnerBankPolicy", "source": "app/Policies/PartnerBankPolicy.php", "requirement_count": 6}
+{"batch": "E1-PT", "kind": "policy", "name": "PartnerLinkmanPolicy", "source": "app/Policies/PartnerLinkmanPolicy.php", "requirement_count": 5}
+{"batch": "E1-PT", "kind": "policy", "name": "TenantCredit（无文件）", "source": "app/Policies/", "requirement_count": 0, "na_reason": "realsee 没有租户授信对应的权限规则文件；控制器的权限判定找不到能力定义"}
+{"batch": "E1-PT", "kind": "request", "name": "StorePartnerRequest", "source": "app/Http/Requests/StorePartnerRequest.php", "requirement_count": 14}
+{"batch": "E1-PT", "kind": "request", "name": "UpdatePartnerRequest", "source": "app/Http/Requests/UpdatePartnerRequest.php", "requirement_count": 10}
+{"batch": "E1-PT", "kind": "request", "name": "StoreTenantRequest", "source": "app/Http/Requests/StoreTenantRequest.php", "requirement_count": 12}
+{"batch": "E1-PT", "kind": "request", "name": "UpdateTenantRequest", "source": "app/Http/Requests/UpdateTenantRequest.php", "requirement_count": 10}
+{"batch": "E1-PT", "kind": "request", "name": "StoreTenantCreditRequest", "source": "app/Http/Requests/StoreTenantCreditRequest.php", "requirement_count": 4}
+{"batch": "E1-PT", "kind": "request", "name": "UpdateTenantCreditRequest", "source": "app/Http/Requests/UpdateTenantCreditRequest.php", "requirement_count": 4}
+{"batch": "E1-PT", "kind": "request", "name": "StorePartnerBankRequest", "source": "app/Http/Requests/StorePartnerBankRequest.php", "requirement_count": 8}
+{"batch": "E1-PT", "kind": "request", "name": "UpdatePartnerBankRequest", "source": "app/Http/Requests/UpdatePartnerBankRequest.php", "requirement_count": 9}
+{"batch": "E1-PT", "kind": "request", "name": "StorePartnerLinkmanRequest", "source": "app/Http/Requests/StorePartnerLinkmanRequest.php", "requirement_count": 22}
+{"batch": "E1-PT", "kind": "request", "name": "UpdatePartnerLinkmanRequest", "source": "app/Http/Requests/UpdatePartnerLinkmanRequest.php", "requirement_count": 20}
+{"batch": "E1-PT", "kind": "request", "name": "StorePartnerLevelPriceRequest", "source": "app/Http/Requests/StorePartnerLevelPriceRequest.php", "requirement_count": 0, "na_reason": "无路由调用；校验规则为空且授权直接返回否"}
+{"batch": "E1-PT", "kind": "request", "name": "UpdatePartnerLevelPriceRequest", "source": "app/Http/Requests/UpdatePartnerLevelPriceRequest.php", "requirement_count": 0, "na_reason": "无路由调用；校验规则为空且授权直接返回否"}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/customer/{customer}/create-tenant", "source": "routes/api.php:187", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner/options/{partnerType?}/{nullable?}", "source": "routes/api.php:205", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner", "source": "routes/api.php:206", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/partner", "source": "routes/api.php:206", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner/{partner}", "source": "routes/api.php:206", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/partner/{partner}", "source": "routes/api.php:206", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/partner/{partner}", "source": "routes/api.php:206", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-linkman/options", "source": "routes/api.php:219", "requirement_count": 1, "note": "控制器无 options 方法"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-linkman", "source": "routes/api.php:218", "requirement_count": 1, "note": "apiResource 在 218 与 220 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/partner-linkman", "source": "routes/api.php:218", "requirement_count": 1, "note": "apiResource 在 218 与 220 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-linkman/{partner_linkman}", "source": "routes/api.php:218", "requirement_count": 1, "note": "apiResource 在 218 与 220 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/partner-linkman/{partner_linkman}", "source": "routes/api.php:218", "requirement_count": 1, "note": "apiResource 在 218 与 220 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/partner-linkman/{partner_linkman}", "source": "routes/api.php:218", "requirement_count": 1, "note": "apiResource 在 218 与 220 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant/options", "source": "routes/api.php:226", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant", "source": "routes/api.php:227", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/tenant", "source": "routes/api.php:227", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant/{tenant}", "source": "routes/api.php:227", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/tenant/{tenant}", "source": "routes/api.php:227", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/tenant/{tenant}", "source": "routes/api.php:227", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenants/search", "source": "routes/api.php:228", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant-setting", "source": "routes/api.php:235", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant-setting/show", "source": "routes/api.php:236", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/tenant-setting", "source": "routes/api.php:237", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner/options/{partnerType?}/{nullable?}", "source": "routes/api.php:423", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner", "source": "routes/api.php:424", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/partner", "source": "routes/api.php:424", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner/{partner}", "source": "routes/api.php:424", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/mini/partner/{partner}", "source": "routes/api.php:424", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/mini/partner/{partner}", "source": "routes/api.php:424", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/partner/getCurPartner", "source": "routes/api.php:425", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/tenant/options", "source": "routes/api.php:441", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/tenant", "source": "routes/api.php:442", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/tenant", "source": "routes/api.php:442", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/tenant/{tenant}", "source": "routes/api.php:442", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/mini/tenant/{tenant}", "source": "routes/api.php:442", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/mini/tenant/{tenant}", "source": "routes/api.php:442", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/tenant/getCurTenant", "source": "routes/api.php:443", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/tenant/getBalance", "source": "routes/api.php:444", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-bank/options", "source": "routes/api.php:557", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-bank", "source": "routes/api.php:558", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/partner-bank", "source": "routes/api.php:558", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-bank/{partner_bank}", "source": "routes/api.php:558", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/mini/partner-bank/{partner_bank}", "source": "routes/api.php:558", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/mini/partner-bank/{partner_bank}", "source": "routes/api.php:558", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/partner-bank/getSupplierBank", "source": "routes/api.php:559", "requirement_count": 1}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-linkman", "source": "routes/api.php:577", "requirement_count": 1, "note": "apiResource 在 577 与 579 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/mini/partner-linkman", "source": "routes/api.php:577", "requirement_count": 1, "note": "apiResource 在 577 与 579 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-linkman/{partner_linkman}", "source": "routes/api.php:577", "requirement_count": 1, "note": "apiResource 在 577 与 579 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/mini/partner-linkman/{partner_linkman}", "source": "routes/api.php:577", "requirement_count": 1, "note": "apiResource 在 577 与 579 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/mini/partner-linkman/{partner_linkman}", "source": "routes/api.php:577", "requirement_count": 1, "note": "apiResource 在 577 与 579 各注册一次"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/mini/partner-linkman/options", "source": "routes/api.php:578", "requirement_count": 1, "note": "控制器无 options 方法"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-bank/options", "source": "routes/api.php:729", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-bank", "source": "routes/api.php:730", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/partner-bank", "source": "routes/api.php:730", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/partner-bank/{partner_bank}", "source": "routes/api.php:730", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/partner-bank/{partner_bank}", "source": "routes/api.php:730", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/partner-bank/{partner_bank}", "source": "routes/api.php:730", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant-credit/options", "source": "routes/api.php:741", "requirement_count": 1, "note": "控制器无 options 方法；该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant-credit", "source": "routes/api.php:742", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "POST /api/tenant-credit", "source": "routes/api.php:742", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "GET /api/tenant-credit/{tenant_credit}", "source": "routes/api.php:742", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "PUT/PATCH /api/tenant-credit/{tenant_credit}", "source": "routes/api.php:742", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "route", "name": "DELETE /api/tenant-credit/{tenant_credit}", "source": "routes/api.php:742", "requirement_count": 1, "note": "该路由不在登录中间件组内"}
+{"batch": "E1-PT", "kind": "anchor", "name": "Models", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 133，实测 133，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "migrations", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 123，实测 123，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "Policies", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 30，实测 30，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "Request.php", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 117，实测 117，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "Controllers", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 75，实测 75，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "routes/api.php 行数", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 742，实测 742，差 0"}
+{"batch": "E1-PT", "kind": "anchor", "name": "Enum 文件", "source": "realsee f7b6552", "requirement_count": 0, "na_reason": "全局锚点：期望 44，实测 44，差 0"}

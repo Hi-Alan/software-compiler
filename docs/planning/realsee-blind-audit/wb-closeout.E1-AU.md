@@ -2,7 +2,7 @@
 
 > **Doc-status:** snapshot
 > **As-of:** 2026-11-24
-> **Authority:** no（WorkBuddy 交回的原文，含一次按 EXTRACT-STANDARD §10.1 的订正；本头部由 lead 加；批次于 2026-11-24 复核后冻结）
+> **Authority:** no（WorkBuddy 交回的原文，含一次按 EXTRACT-STANDARD §10.1 的订正；本头部由 lead 加；2026-11-24 机械复核通过，10% 独立复判未做，因此尚未达到 EXTRACT-STANDARD §8 的全部冻结条件）
 
 ## 1. census（realsee @ f7b6552 实跑，本次未动）
 133 Models ｜ 123 migrations ｜ 30 Policies ｜ 117 `*Request.php` ｜ 75 Controllers ｜ `routes/api.php` 742 行 ｜ 44 `Enum*` 文件 —— 与 §5 锚点一致，diff 0（`census.E1-AU.jsonl` 首行 `type=anchor`）。

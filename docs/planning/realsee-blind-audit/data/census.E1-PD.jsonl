@@ -1,0 +1,49 @@
+{"type": "anchor", "batch": "E1-PD", "source_commit": "f7b6552", "repo_totals": {"models": 133, "migrations": 123, "policies": 30, "requests": 117, "controllers": 75, "api_php_lines": 742, "enum_files": 44}, "verified": "2026-11-24 实跑 find/wc，与 EXTRACT-STANDARD §5 锚点逐项相等"}
+{"type": "model", "name": "Product", "table": "m_product", "label": "商品主档", "requirement_count": 15}
+{"type": "model", "name": "ProductVariant", "table": "m_product_variant", "label": "商品型号", "requirement_count": 16}
+{"type": "model", "name": "ProductSpec", "table": "m_product_spec", "label": "规格定义", "requirement_count": 3}
+{"type": "model", "name": "ProductSpecField", "table": "m_product_spec_field", "label": "规格附属字段", "requirement_count": 1}
+{"type": "model", "name": "ProductSpecGroup", "table": "m_product_spec_group", "label": "规格组", "requirement_count": 6}
+{"type": "model", "name": "ProductSpecValue", "table": "m_product_spec_value", "label": "规格取值", "requirement_count": 3}
+{"type": "model", "name": "ProductSpecValuePrice", "table": "m_product_spec_value_price", "label": "规格加价基线", "requirement_count": 3}
+{"type": "model", "name": "ProductCategory", "table": "m_product_category", "label": "商品分类树", "requirement_count": 6}
+{"type": "model", "name": "ProductBrand", "table": "m_product_brand", "label": "品牌", "requirement_count": 1}
+{"type": "model", "name": "Industry", "table": "industry", "label": "行业", "requirement_count": 1}
+{"type": "model", "name": "MediaReference", "table": "media_reference", "label": "媒体共享引用", "requirement_count": 8}
+{"type": "model", "name": "ProductSearchAdv", "table": "m_product_search_v2", "label": "选购检索表", "requirement_count": 1}
+{"type": "model", "name": "ProductSeries", "table": "m_product_series", "label": "产品系列（未落地）", "requirement_count": 0, "na_reason": "建表迁移中被注释，表未创建；无路由、无关系声明、无规则"}
+{"type": "model", "name": "ProductType", "table": "m_product_type", "label": "产品类型（未落地）", "requirement_count": 0, "na_reason": "建表迁移中被注释，表未创建；无路由、无关系声明、无规则"}
+{"type": "model", "name": "ProductDeveloping", "table": "m_product_developing", "label": "产品开发单", "requirement_count": 0, "na_reason": "产品开发工作流为独立子系统，不在本批范围（其 24 个路由未登记）；仅其定价规则被 REQ-PD-184/185/186 引用"}
+{"type": "policy", "name": "ProductPolicy", "requirement_count": 6, "methods": 6}
+{"type": "policy", "name": "ProductVariantPolicy", "requirement_count": 6, "methods": 6}
+{"type": "policy", "name": "ProductBrandPolicy", "requirement_count": 6, "methods": 6}
+{"type": "request", "name": "StoreProductRequest", "requirement_count": 36}
+{"type": "request", "name": "UpdateProductRequest", "requirement_count": 34}
+{"type": "request", "name": "StoreProductVariantRequest", "requirement_count": 22}
+{"type": "request", "name": "UpdateProductVariantRequest", "requirement_count": 20}
+{"type": "request", "name": "StoreProductSpecRequest", "requirement_count": 14}
+{"type": "request", "name": "UpdateProductSpecRequest", "requirement_count": 13}
+{"type": "request", "name": "StoreProductSpecFieldRequest", "requirement_count": 7}
+{"type": "request", "name": "UpdateProductSpecFieldRequest", "requirement_count": 7}
+{"type": "request", "name": "StoreProductSpecGroupRequest", "requirement_count": 9}
+{"type": "request", "name": "UpdateProductSpecGroupRequest", "requirement_count": 8}
+{"type": "request", "name": "StoreProductSpecValueRequest", "requirement_count": 6}
+{"type": "request", "name": "UpdateProductSpecValueRequest", "requirement_count": 6}
+{"type": "request", "name": "BatchUpdateProductSpecValueI18nRequest", "requirement_count": 0, "na_reason": "请求本身只做必填与格式校验，业务规则并入 REQ-PD-237（批量多语言更新）"}
+{"type": "request", "name": "StoreProductSpecValuePriceRequest", "requirement_count": 0, "na_reason": "该表的写入无路由入口（价格基线表由定价入口直接写），校验规则为空"}
+{"type": "request", "name": "UpdateProductSpecValuePriceRequest", "requirement_count": 0, "na_reason": "该表的写入无路由入口（价格基线表由定价入口直接写），校验规则为空"}
+{"type": "request", "name": "StoreProductCategoryRequest", "requirement_count": 8}
+{"type": "request", "name": "UpdateProductCategoryRequest", "requirement_count": 7}
+{"type": "request", "name": "StoreProductBrandRequest", "requirement_count": 3}
+{"type": "request", "name": "UpdateProductBrandRequest", "requirement_count": 3}
+{"type": "request", "name": "StoreIndustryRequest", "requirement_count": 4}
+{"type": "request", "name": "UpdateIndustryRequest", "requirement_count": 4}
+{"type": "route_group", "controller": "ProductController", "route_lines": 15, "distinct_actions": 12, "requirement_count": 23, "paths": ["routes/api.php:475", "routes/api.php:664", "routes/api.php:88-97", "routes/api.php:272"]}
+{"type": "route_group", "controller": "ProductVariantController", "route_lines": 23, "distinct_actions": 11, "requirement_count": 18, "paths": ["routes/api.php:74-80", "routes/api.php:316-324"]}
+{"type": "route_group", "controller": "ProductSpecController", "route_lines": 12, "distinct_actions": 8, "requirement_count": 11, "paths": ["routes/api.php:70", "routes/api.php:105-111", "routes/api.php:340-345"]}
+{"type": "route_group", "controller": "ProductSpecValueController", "route_lines": 13, "distinct_actions": 9, "requirement_count": 11, "paths": ["routes/api.php:115-119", "routes/api.php:349-351"]}
+{"type": "route_group", "controller": "ProductCategoryController", "route_lines": 19, "distinct_actions": 10, "requirement_count": 11, "paths": ["routes/api.php:99-102", "routes/api.php:240-241", "routes/api.php:334-337", "routes/api.php:448-449"]}
+{"type": "route_group", "controller": "ProductSpecGroupController", "route_lines": 8, "distinct_actions": 8, "requirement_count": 11, "paths": ["routes/api.php:244-247", "routes/api.php:452-455"]}
+{"type": "route_group", "controller": "ProductSpecFieldController", "route_lines": 13, "distinct_actions": 8, "requirement_count": 8, "paths": ["routes/api.php:703-706", "routes/api.php:478-479"]}
+{"type": "route_group", "controller": "ProductBrandController", "route_lines": 12, "distinct_actions": 7, "requirement_count": 8, "paths": ["routes/api.php:660-661", "routes/api.php:468-470"]}
+{"type": "route_group", "controller": "IndustryController", "route_lines": 4, "distinct_actions": 6, "requirement_count": 7, "paths": ["routes/api.php:669-670"]}
