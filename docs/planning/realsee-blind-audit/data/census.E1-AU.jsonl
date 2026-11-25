@@ -1,0 +1,35 @@
+{"batch":"E1-AU","type":"anchor","name":"global","path":"/Users/edo/Projects/realsee@f7b6552","expected":{"models":133,"migrations":123,"policies":30,"requests":117,"controllers":75,"api_php_lines":742,"enums":44},"actual":{"models":133,"migrations":123,"policies":30,"requests":117,"controllers":75,"api_php_lines":742,"enums":44},"diff":0}
+{"batch":"E1-AU","type":"total","name":"requirements.E1-AU.jsonl","path":"docs/planning/realsee-blind-audit/data/requirements.E1-AU.jsonl","requirement_count":63,"weight_sum":90,"by_status":{"ok":38,"blocked":25},"by_kind":{"action":21,"field":17,"rule":14,"constraint":6,"permission":3,"entity":2},"na_reason":"requirement_count 为逐条点数（63）；上面 model/request/route 行的 requirement_count 是“该物件上登记的点数”，同一点会同时记在多个物件上，故各行相加为 74，不等于 63"}
+{"batch":"E1-AU","type":"model","name":"AutoCodeRule","path":"app/Models/AutoCodeRule.php","line_count":219,"requirement_count":23,"na_reason":null}
+{"batch":"E1-AU","type":"model","name":"AutoCodeExpr","path":"app/Models/AutoCodeExpr.php","line_count":37,"requirement_count":5,"na_reason":null}
+{"batch":"E1-AU","type":"model","name":"Inquiry","path":"app/Models/Inquiry.php","requirement_count":2,"na_reason":null,"note":"仅作为取号使用点登记，实体字段属 E2-SO"}
+{"batch":"E1-AU","type":"model","name":"Quotation","path":"app/Models/Quotation.php","requirement_count":1,"na_reason":null,"note":"仅取号使用点"}
+{"batch":"E1-AU","type":"model","name":"PurchaseOrder","path":"app/Models/PurchaseOrder.php","requirement_count":2,"na_reason":null,"note":"取号使用点 + 单号前缀解析"}
+{"batch":"E1-AU","type":"model","name":"SalesOrder","path":"app/Models/SalesOrder.php","requirement_count":2,"na_reason":null,"note":"取号使用点 + 单号前缀解析"}
+{"batch":"E1-AU","type":"model","name":"DeliveryOrder","path":"app/Models/DeliveryOrder.php","requirement_count":2,"na_reason":null,"note":"取号使用点"}
+{"batch":"E1-AU","type":"model","name":"PaymentOrder","path":"app/Models/PaymentOrder.php","requirement_count":2,"na_reason":null,"note":"取号使用点"}
+{"batch":"E1-AU","type":"model","name":"PaymentOrderDetail","path":"app/Models/PaymentOrderDetail.php","requirement_count":1,"na_reason":null,"note":"与主单共用号码"}
+{"batch":"E1-AU","type":"model","name":"Receipt","path":"app/Models/Receipt.php","requirement_count":1,"na_reason":null,"note":"取号使用点"}
+{"batch":"E1-AU","type":"model","name":"Tenant","path":"app/Models/Tenant.php","requirement_count":2,"na_reason":null,"note":"公司编码取号 + 编码全局唯一"}
+{"batch":"E1-AU","type":"model","name":"Customer","path":"app/Models/Customer.php","requirement_count":1,"na_reason":null,"note":"开户时为公司取号"}
+{"batch":"E1-AU","type":"model","name":"CommonOrder","path":"app/Models/CommonOrder.php","requirement_count":0,"na_reason":"仅为询价/报价/订货单共享的订单头，自身无编号规则；取号发生在子单据上（InquiryController:214 / QuotationController:214 / PurchaseOrderController:295）"}
+{"batch":"E1-AU","type":"policy","name":"AutoCodeRulePolicy","path":null,"requirement_count":0,"na_reason":"文件不存在（app/Policies 共 29 个策略 + PolicyBase，无规则策略）；授权仅由控制器内联检查，已作为 REQ-AU-049 登记"}
+{"batch":"E1-AU","type":"policy","name":"AutoCodeExprPolicy","path":null,"requirement_count":0,"na_reason":"文件不存在；仅有清单内联检查，已作为 REQ-AU-050 登记"}
+{"batch":"E1-AU","type":"request","name":"StoreAutoCodeRuleRequest","path":"app/Http/Requests/StoreAutoCodeRuleRequest.php","validation_key_count":0,"requirement_count":1,"na_reason":null,"note":"rules() 为空，无可逐键登记的校验；授权恒否已并入 REQ-AU-038"}
+{"batch":"E1-AU","type":"request","name":"UpdateAutoCodeRuleRequest","path":"app/Http/Requests/UpdateAutoCodeRuleRequest.php","validation_key_count":13,"requirement_count":7,"na_reason":null,"note":"13 键：name,full_name,tenant_id,for_model,unique_expr,part_prefix,part_autoinc,part_appenidx,start,min_length,descr,is_valid,serial"}
+{"batch":"E1-AU","type":"request","name":"StoreAutoCodeExprRequest","path":"app/Http/Requests/StoreAutoCodeExprRequest.php","validation_key_count":0,"requirement_count":0,"na_reason":"rules() 为空且未被控制器使用（AutoCodeExprController:86 用普通请求对象），无校验键可登记"}
+{"batch":"E1-AU","type":"request","name":"UpdateAutoCodeExprRequest","path":"app/Http/Requests/UpdateAutoCodeExprRequest.php","validation_key_count":0,"requirement_count":0,"na_reason":"rules() 为空且未被控制器使用（AutoCodeExprController:113 用普通请求对象），无校验键可登记"}
+{"batch":"E1-AU","type":"route","name":"auto-code-rule/options","path":"routes/api.php:596","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"auto-code-rule (apiResource)","path":"routes/api.php:597","action_count":5,"requirement_count":5,"na_reason":null,"note":"index/store/show/update/destroy 五动作逐条登记为 REQ-AU-037/038/039/040/041"}
+{"batch":"E1-AU","type":"route","name":"auto-code-expr/options","path":"routes/api.php:600","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"auto-code-expr (apiResource)","path":"routes/api.php:601","action_count":5,"requirement_count":5,"na_reason":null,"note":"index/store/show/update/destroy 五动作逐条登记为 REQ-AU-043/044/045/046/047"}
+{"batch":"E1-AU","type":"route","name":"inquiry store","path":"routes/api.php:710","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"quotation store","path":"routes/api.php:714","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"purchase-order store","path":"routes/api.php:129","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"purchase-order/copyOrder","path":"routes/api.php:142","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"payment-order-detail store","path":"routes/api.php:505","action_count":1,"requirement_count":2,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"delivery-order-box/saveDeliveryDetail","path":"routes/api.php:538","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"delivery-order/detailInit","path":"routes/api.php:527","action_count":1,"requirement_count":0,"na_reason":"初始化明细不触碰单号，取号只在装箱保存时发生（DeliveryOrderBoxController:206）"}
+{"batch":"E1-AU","type":"route","name":"tenant store","path":"routes/api.php:227","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"customer/{customer}/create-tenant","path":"routes/api.php:187","action_count":1,"requirement_count":1,"na_reason":null}
+{"batch":"E1-AU","type":"route","name":"sales-order store","path":"routes/api.php:629","action_count":1,"requirement_count":1,"na_reason":null}

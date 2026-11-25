@@ -12,7 +12,7 @@
 
 | 项 | 状态 |
 |---|---|
-| **当前断点** | 收敛路线图 P1（realsee 盲测）的 W0：权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9），需求抽取按批派给 WorkBuddy。批次状态看 `../realsee-blind-audit/wb-closeout.<批次>.md` 是否存在 |
+| **当前断点** | 收敛路线图 P1（realsee 盲测）的 W0：权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9），首批 `E1-AU` 已交回待定（见 §3），其余五批未派。批次状态看 `../realsee-blind-audit/wb-closeout.<批次>.md` 是否存在 |
 | **下一步** | 六批抽取交回并复核后进入 W1（单会话手写 Business IR）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
 | **已交付** | 整合计划 22 个正式任务；T2 通用性整改（0 open、4 by-design）；能力审计波次 7 至 10；BM Editor Web UI 2.0 及其后续修复。明细在归档标签里 |
 | **默认管线** | v2。`--pipeline v1` 会被拒绝，v1 已删除 |
@@ -42,7 +42,8 @@
 
 | 项 | 落点 |
 |---|---|
-| W0 抽取尚未开始：2026-11-24 首批 `E1-AU` 派发两次都没有产出。MCP 通道返回「需要登录」；CLI 通道（模型 ID 须小写 `deepseek-v4.1-flash`）在默认权限模式下被拒绝读取 `/Users/edo/Projects/realsee`、执行命令和写文件。用哪种权限模式重派由 owner 定 | 派发 prompt 模板：`../realsee-blind-audit/wb-prompt-extract.txt` |
+| W0 首批 `E1-AU` 已交回（2026-11-24），**未冻结**：63 点，38 ok，25 blocked。引用行号经机械核对全部存在，抽 5 处对照源码属实。三件事待 owner 定，定之前不派其余五批：① 6 条列表和详情路由被记为权重 0，而权重表写路由动作为 2；② `rule`（14 条，记 2）和普通 `field`（16 条，记 1）在权重表里没有对应行，是抽取方自定的映射；③ blocked 占四成，抽取标准没写它进不进分母、由谁裁 | `../realsee-blind-audit/wb-closeout.E1-AU.md`、`../realsee-blind-audit/data/` |
+| 派发通道：MCP 通道需要先登录；CLI 通道可用，模型 ID 须小写 `deepseek-v4.1-flash`，权限参数 `-y --permission-mode bypassPermissions`（owner 2026-11-24 选定） | `../realsee-blind-audit/wb-prompt-extract.txt` |
 | 本 worktree 有别的会话在 `cmd/bm-editor/`、`templates/vue-bm-editor/`、`docs/rfcs/RFC-0007` 的未提交改动，后两处在盲测红线内，且编辑器新功能已冻结。去留由 owner 定 | `git status --short` |
 | 归档前抽出的 14 条遗留未闭合项（含原 #23 `decimal` 跨层 CEL 类型、原 #29 gin skeleton 单测执行路径） | [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) §7 |
 
