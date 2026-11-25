@@ -10,13 +10,17 @@
 
 ## 2. 范围与非目标
 
-| 保留并投入 | 冻结（待简报 Q2 确认） |
+| 保留并投入 | 冻结（owner 2026-11-24 已确认，简报 Q2 A） |
 |---|---|
 | 一个参考栈 | 新 Pattern、新 Target |
 | AI 写 Business IR 的闭环 | Interaction Pattern、analytics、i18n 动态轨 |
 | `scc diff` 审查报告 | Domain DSL、WASM、声明式 Registry |
 | 逃生口机制、模型演进迁移 | BM Editor 的新编辑功能 |
 | realsee 盲测与对照实验 | 规范与 RFC 的对账工作 |
+
+另两项已裁：`spec/` 条款不动，只停掉规范对账（Q3 B）；不删模板变体，只停止向变体与 `gin` 同步新功能（Q4 B）。
+
+**当前阶段**：P0 已完成（2026-11-24）；P1 在 W0。
 
 AI 闭环不做成编译器内的 AI Pass。做法是给现有编码 agent 一份技能说明，让它把 `scc validate` 和 `scc diff` 当工具调用。
 

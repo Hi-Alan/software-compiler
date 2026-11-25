@@ -12,11 +12,11 @@
 
 | 项 | 状态 |
 |---|---|
-| **当前断点** | 收敛路线图 P0：等 owner 回复简报五问。见 [reports/DECISION-2026-11-24-convergence.md](reports/DECISION-2026-11-24-convergence.md) |
-| **下一步** | P1：执行 realsee 盲测（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md)）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
+| **当前断点** | 收敛路线图 P1（realsee 盲测）的 W0：权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9），需求抽取按批派给 WorkBuddy。批次状态看 `../realsee-blind-audit/wb-closeout.<批次>.md` 是否存在 |
+| **下一步** | 六批抽取交回并复核后进入 W1（单会话手写 Business IR）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
 | **已交付** | 整合计划 22 个正式任务；T2 通用性整改（0 open、4 by-design）；能力审计波次 7 至 10；BM Editor Web UI 2.0 及其后续修复。明细在归档标签里 |
 | **默认管线** | v2。`--pipeline v1` 会被拒绝，v1 已删除 |
-| **冻结** | 见路线图 §2（待简报 Q2 确认）。盲测期间禁止修改 `internal/**`、`templates/**`、`spec/**`、`docs/rfcs/**` |
+| **冻结** | 见路线图 §2（owner 2026-11-24 已确认）。盲测期间禁止修改 `internal/**`、`patterns/registry/**`、`templates/**`、`spec/**`、`docs/rfcs/**`；被测编译器钉在提交 `959afba` |
 
 ⚠️ 仓库根的 `./scc` 是陈旧二进制，回归一律经 `regress.sh build` 的产物（§5.2）。
 ⚠️ 本 worktree 可能有别的会话的未提交改动。提交用路径限定，不用 `git add -A`。
@@ -42,7 +42,7 @@
 
 | 项 | 落点 |
 |---|---|
-| 简报五问：执行顺序、冻结清单、规范地位、Target 减并、盲测增补 | [reports/DECISION-2026-11-24-convergence.md](reports/DECISION-2026-11-24-convergence.md) |
+| 本 worktree 有别的会话在 `cmd/bm-editor/`、`templates/vue-bm-editor/`、`docs/rfcs/RFC-0007` 的未提交改动，后两处在盲测红线内，且编辑器新功能已冻结。去留由 owner 定 | `git status --short` |
 | 归档前抽出的 14 条遗留未闭合项（含原 #23 `decimal` 跨层 CEL 类型、原 #29 gin skeleton 单测执行路径） | [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) §7 |
 
 ---
