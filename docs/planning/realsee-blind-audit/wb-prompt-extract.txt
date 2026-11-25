@@ -23,15 +23,24 @@
    缺任一项在 closeout 明写「未覆盖 + 原因」，不许沉默跳过。
 5. 同一规则在 realsee 两处实现不一致（典型：Policy 与 FormRequest 各写一遍校验）⇒ status=blocked 并并列两处行号，⛔ 自行择一。
 6. E1-PT 特别注意：realsee 明文区分 Partner ≠ Tenant、PartnerBalance ≠ TenantCredit，四者不得合并成一个概念。
-7. 写 wb-closeout.<BATCH>.md，≤ 40 行：census 数字、点数与 kind 分布、§4 自检实跑输出、blocked 清单、未覆盖硬项。
+7. 写 docs/planning/realsee-blind-audit/wb-closeout.<BATCH>.md，≤ 40 行：census 数字、点数与 kind 分布、权重合计（分母内 / blocked 单列）、§4 自检实跑输出、blocked 清单、未覆盖硬项。
+   文件第 1 行是标题，第 3 至 5 行必须是这三行头部：
+   > **Doc-status:** snapshot
+   > **As-of:** <当天日期>
+   > **Authority:** no（WorkBuddy 交回的原文；批次未冻结）
+8. 交回前用 python3 实跑自检：requirements 文件每行是合法 JSON、id 唯一、十个字段齐全、每条 weight 与 EXTRACT-STANDARD §10.1 的表一致。
+9. 数据文件都写在 docs/planning/realsee-blind-audit/data/ 下；id 用 REQ-<flow>-<NNN>，flow 取值见 EXTRACT-STANDARD §2。
 
 全局禁止：
 - 修改本仓任何代码/模板/spec/RFC/registry（internal/** templates/** patterns/** spec/** docs/rfcs/**）；本单只允许写 docs/planning/realsee-blind-audit/data/** 与 wb-closeout.<BATCH>.md
-- 读 spec/** theory/** patterns/** internal/** docs/rfcs/**（独立性污染，读了本批作废）
+- 读 spec/** theory/** patterns/** internal/** docs/rfcs/** templates/** docs/patterns/** examples/** docs/planning/integrate-sc-mini/**，以及 data/ 下别的批次的文件（独立性污染，读了本批作废）
 - 为了让需求"看起来能被本项目表达"而调整描述口径 —— 需求清单先于编译器能力判定，冻结后只能靠 amendments.md 更正
 - 写 .workbuddy/memory/**；开新诊断号；regen golden；跑全量 conformance
-- 未经允许不 commit（交回后由 owner/lead 复核再提交）
+- ⛔ 不 commit，不 git add（交回后由 lead 复核再提交）
+- 防循环：同一个文件读第三遍、或同一条命令失败两次，就停下来把现状写进 closeout 并结束
 - 不要输出对 realsee 的改进建议，也不要评价本项目能否表达 —— 那是 W1/W3 的事
+
+最后的回复只需三行：点数、blocked 条数、closeout 路径。
 
 派发方式（lead 用，2026-11-24）：
 docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh -y --permission-mode bypassPermissions --model deepseek-v4.1-flash -p "$(cat <替换好 BATCH 的本文件>)"
