@@ -73,6 +73,7 @@
 | **D-19** | T-F 四项（`duration`/`link_days`/`per`/`compare`）如何派发 | 拆 3+1，先 `link_days` | 同左 | 是 | `T-F1` 已派发 | ⏳ |
 | **D-20** | 新的 dialect 日期算术词汇落在哪一层 | 接口加方法 + target 侧实现 | 同左 | 是 | 随 `T-F1` | ⏳ |
 | **D-47** | RFC 审计 29 项：7 问按推荐 + 附议包整包 | 7 问第一行 + 附议包 | 同左（原则＝执行滤镜） | 是 | 台账 + **Q1 文本收口**（`spec/` + `docs/rfcs/`；见 `reports/D47-q1-closeout.md`） | ✅ |
+| **D-52** | 收敛：BM Editor 改审查工具；逃生口走「能力抽象 + 系统内编排」；历史文档打标签移出工作树 | 同 owner 方向；归档方式与范围取推荐项 | 同左（三条 owner 原话 + 两项选择） | 是 | `reports/DECISION-2026-11-24-convergence.md` + `tasks/convergence-roadmap-2026-11-24.md` + 标签 `docs-archive-2026-11-24` | ⏳ |
 
 **统计**：共 **21** 条 owner 级裁决。其中 owner **否决 lead 推荐 3 条**（D-00 / D-02 / D-14）；
 **已被证据推翻 1 条**（D-08）；**落地但带未验面 5 条**（D-00 / D-01 / D-05 / D-06 / D-14）。
@@ -97,6 +98,9 @@
 | 同一 BIR 两实现两份可见集，或修订件落地却不回写本体 | **D-47** | 收口令（Q1）被绕过 |
 | 本代把 deny/except/revoke、会签、字段舍入、非 UTC 时区做成现行 MUST | **D-47** | 附议包与 Q5「本代不开」被推翻 |
 | 新类型不经准入契约、直接改 Kernel 语法 | **D-47** | 审计 D-23 / Q2 A′ 被绕过 |
+| realsee 盲测判 C 档，或对照实验未达事先写死的阈值 | **D-52** | 核心假设不成立，须收缩定位 |
+| 编排闭集被加入循环、任意分支或变量；或单个逃生能力长期占某实体模型外扩展的大头 | **D-52** | 逃生口退化成通用流程语言或「大模块」 |
+| 需要已归档文档的次数明显变多，或 `reports/` 再次堆积非决策简报 | **D-52** | 归档范围过大，或过程文档上限规则失效 |
 
 ---
 
@@ -1393,6 +1397,31 @@
   7. 若同一实体既有 ledger 桶又有对该量的 accumulate，且无 `PAT-CONFLICT-001` ⇒ 违反 Q7。
   8. 若把本条读成「可以开始改编译器 / 做会签 / 做时区槽」⇒ 违反「本轮不派实现」。
 
+### D-52｜收敛：审查工具、逃生口编排、历史文档归档
+
+- **日期 / 出处**：2026-11-24 · owner 在一轮「项目价值与收敛」讨论中的四次表态。简报 `reports/DECISION-2026-11-24-convergence.md`，分步计划 `tasks/convergence-roadmap-2026-11-24.md`。
+- **owner 裁决（原话，逐字）**：
+  > BM Editor 的方向应该改为 BM 审查工具，便于人理解、识别、审查 AI 产出的 Business IR 或变更
+
+  > 逃生口机制需要明确、灵活，避免逃生不变干脆完全重新实现；应将外部能力抽象，在系统内通过编排调度，这样使逃生的能力纳入统一管理， 便于审查和重新编排，避免“大模块”作为逃生的整体
+
+  > 同意你的观点； 写成一份决策文档和分步计划
+
+  <!-- lint:ignore -->
+  > 本项目的“文档”过多，遗留的多轮审查和计划，也请进行收敛或归档
+- **当时的候选**：
+  - 归档方式三选一：打 git 标签后移出工作树（推荐，已选）· 仓内移到 `docs/archive/` · 原地加标记与忽略规则。
+  - 收敛范围三选一：归档历史层并给活文档瘦身（推荐，已选）· 只归档历史层 · 连理论、RFC、规范、博客一并收敛。
+- **裁决内容**：
+  1. BM Editor 的方向改为审查工具。lead 的落法：先做 `scc diff` 命令行报告，编辑器只渲染它；现有编辑功能冻结但不删。
+  2. 逃生口走「外部能力抽象 + 系统内编排调度 + 统一管理」。lead 的落法（owner 以「同意你的观点」认可）：补挂载点、最小编排闭集、受控领域接口；粒度靠可见不靠禁止；七级逃生阶梯。细节见路线图 §4。
+  3. 历史过程文档打标签 `docs-archive-2026-11-24` 后移出工作树，活文档瘦身。索引见 `docs/planning/ARCHIVE.md`。
+- **未裁（不得读成已裁）**：简报的五问——执行顺序、冻结清单、规范地位、Target 减并、盲测增补。过期按简报 D5 的默认走。
+- **当时证据强度**：现状判断来自读代码与目录统计（`internal/bir/types.go:224`、`:234`，`internal/capir/service.go:17`）；「逃生口缺口导致大模块逃生」是推断，尚无 realsee 数据支持；归档范围经机械依赖核对。
+- **落地**：本条 + 简报 + 路线图 + 归档索引。⛔ 本条不改 Go、模板、`spec/`、`docs/rfcs/`。
+- **可证伪判据 / 🔴 重开条件**：见 §1.5 的三行 D-52。
+- **复盘结论**：（待填；简报五问的结果也记在这里）
+
 
 ## §3 复盘时的一致性口径（引用数字前必读）
 
@@ -1453,3 +1482,4 @@
 | 2026-10-20 | 补录 **D-49**：接受 **A5**（前端谓词/访问器/disjunction 拼写归 target 数据；全文见 reports/DECISION-2026-10-20-a5-frontend-predicates.md）。R-21 与 R-27 随本批关闭；**R-28 不做**，登记 by-design。 |
 | 2026-11-11 | 补录 **D-50（lead `[自决]` 执行裁决）**：owner 要求 Web UI 子项目用既有 BIR/presentation 机制生成并允许推翻旧决策。按 `AGENTS-02-decision-model.md` §4 A 级判据执行：推翻手写 Vue/embed 旁路、无效 `templates/vue-bm-editor/target.yaml`、手抄 `KernelSchemaBIR()`、双轨 legacy/Vue 前端；保留 YAML 定点编辑/原子写/路径白名单；采用 `examples/bm-editor-ui` 的 BIR/PS 经 `scc compile --backend gin --frontend vue-bm-editor` 生成应用声明、路由与生成清单，Go/Vue 通用壳保留为 target skeleton/once 组件。三条候选与取舍见 [reports/webui-editor-architecture-decision-2026-11-11.md](reports/webui-editor-architecture-decision-2026-11-11.md)。证据：无效 target 已使 `internal/render/v2` 两个闸门实测变红；`gin + vue-tdesign` 编译 `/tmp/scc-webui-probe` 成功。重开条件：若 owner 要求连通用壳也逐文件由 BIR 生成，则需新开 TIR/lower/golden 扩展里程碑；本条不授权该不可逆契约变更。 |
 | 2026-11-11 | 补录 **D-51（lead `[自决]`，owner 直接要求）**：bm-editor-ui 的语言策略定为「默认 `zh-CN`、`en` 全量并行」。实现约束：`i18n/messages.ts` 的 `zhCN` 是键集真值源，`en` 以 `Record<MessageKey, string>` 类型强制对齐（当前各 699 键、双向差集为空）；`src/` 除该文件外**不得出现中文字面量**，新增文案必须两语言同时补齐，新建对象的默认值（字段标签、约束消息、能力标题等）也走 `t()` 而非硬编码。校验方式为全树 U+4E00–U+9FFF 扫描 + 键集差集比对，并由 `scripts/bm-editor-e2e.mjs` 的「默认值随语言切换」断言守住。同时确认**不使用通用 JSON 编辑器维护配置**：每个场景一个专用页面，`YamlMirror.vue` 只做只读镜像与 diff，浏览器回归显式断言全站 `.json-editor` / `textarea.code-input` 计数为 0。 |
+| 2026-11-24 | 补录 **D-52**：收敛三条已裁（BM Editor 改审查工具；逃生口走能力抽象加系统内编排；历史文档打标签 `docs-archive-2026-11-24` 后移出工作树、活文档瘦身）。简报 `reports/DECISION-2026-11-24-convergence.md` 另列五问待裁；分步计划 `tasks/convergence-roadmap-2026-11-24.md`；归档索引 `docs/planning/ARCHIVE.md`。 |

@@ -178,7 +178,7 @@ views:
         - { fields: [lines] }
 ```
 
-**今日：** `scc` 不读 `presentation.yaml`；Interaction Expand 未实现（appendix-b X6 pending）。
+**今日：** `scc` 读取输入目录的 `presentation.yaml`（`internal/compile/compile.go:167`）；Interaction Expand 未实现（appendix-b X6 pending）。
 
 ---
 

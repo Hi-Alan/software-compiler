@@ -54,7 +54,7 @@ Business IR(YAML)  →  Normalize / Relation / Expand / Lower  →  Target IR(YA
 - Domain DSL / Parser（MVP 从手写 BIR 起步）。
 - Permission / Workflow / Menu Pass，AI Pass。
 - Interaction Pattern Expand、RFC-0011 呈现默认、DP includes 深度参数化（RFC-0016 候选）。
-- 第二个真实 Target（`gin` / `react`）尚未实现——多目标技术栈是既定扩展方向，当前切片只落地 `laravel` + `vue-tdesign`。
+- `react` Target 尚未实现。第二个后端 Target `gin` 已存在（`templates/gin/target.yaml:26`；`conformance/targets.yaml` 的 `crm-gin` 条目），但该条目 `scenarios: false`，T2 行为场景不执行（见 `gap.md` GAP-008）。
 - 编译器内权限：权限由旁路运行时 `packages/sra-laravel` 承担，与 Permission Pass 是不同轨道。
 
 ---

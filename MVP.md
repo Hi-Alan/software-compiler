@@ -49,11 +49,11 @@ BIR `0.2`、结构化诊断、Normalize/Relation/Expand/LowerToTarget 完整 Pas
 Capability IR golden 与确定性测试；30+ Pattern（可执行 27 + validation-only 7）。
 
 **不在本轮核心范围：** Domain DSL / Parser、完整 Workflow Pass、AI Pass、
-Interaction Pattern 接线、第二个真实 Target 实现。
+Interaction Pattern 接线。第二个后端 Target `gin` 已存在（`templates/gin/target.yaml:26`），不属于 MVP 默认栈。
 Presentation Spec `presentation.x6` 已接线（样例见 `examples/crm/presentation.yaml`），
 Interaction Pattern 仍未接线；MVP 仍用 BIR `list_columns` / `form_fields` hints（Deprecated-toward-PS）。
 
-**不做：** Domain DSL / Parser、权限、工作流、AI Pass、第二个真实 Target 实现；**Presentation Spec / Interaction Pattern 接线**（设计与样例见 [theory/PRESENTATION.md](theory/PRESENTATION.md)、[theory/INTERACTION.md](theory/INTERACTION.md)；MVP 仅 BIR 上的 `list_columns` / `form_fields` hints）。
+**不做：** Domain DSL / Parser、权限、工作流、AI Pass；**Interaction Pattern 接线**（设计与样例见 [theory/INTERACTION.md](theory/INTERACTION.md)）。Presentation Spec 已接线：`scc` 在 `internal/compile/compile.go:167` 读取输入目录的 `presentation.yaml`（设计见 [theory/PRESENTATION.md](theory/PRESENTATION.md)）；没有该文件时仍用 BIR 上的 `list_columns` / `form_fields` hints。
 
 ```
 examples/crm/business.ir.yaml

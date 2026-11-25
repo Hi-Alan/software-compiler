@@ -34,6 +34,7 @@
   - gap*.md
   - decision*.md
   - PROGRESS.md
+- 过程文档上限：每轮只写一份收尾小结（不超过 40 行）；`docs/planning/integrate-sc-mini/reports/` 只放决策简报；里程碑结束时把过程文档打 git 标签后移出工作树，并在 `docs/planning/ARCHIVE.md` 登记
 
 ## 3. 文档导航
 

@@ -28,15 +28,15 @@ git grep -n "关键词" docs-archive-2026-11-24 -- docs/planning
 git worktree add /tmp/scc-docs-archive docs-archive-2026-11-24
 ```
 
-## 3. 归档内容（标签 `docs-archive-2026-11-24`）
+## 3. 已移出工作树的内容（标签 `docs-archive-2026-11-24`）
 
-行数含目录下的非 Markdown 文本（YAML、JSON、日志）。
+行数按 `git diff --numstat` 的文本行计；`reports/` 另有 38 个二进制文件（截图等）不计行。
 
 | 路径 | 文件数 | 行数 | 内容 |
 |---|---|---|---|
-| `docs/planning/integrate-sc-mini/reports/` | 496 | 106,487 | 各轮批次报告、审计、决策简报、证据 |
-| `docs/planning/integrate-sc-mini/tasks/` | 108 | 3,841 | 任务单与派发提示词 |
-| `docs/planning/integrate-sc-mini/PROGRESS-ARCHIVE-*.md` 等顶层 21 份、`docs/planning/phase1-production-readiness.md`、`docs/审查-2026-07-28.md`、`docs/审查-pattern提案-2026-08-19/`、`docs/spec-2026-07-28.md`、`docs/progress-2026-08-03.md`、`docs/patterns/pattern-review-2026-08-25.md`、`docs/mvp/document-consistency-report.md` | 34 | 14,342 | 轮次日志归档、早期计划与快照审查 |
+| `docs/planning/integrate-sc-mini/reports/` | 493 | 80,020 | 各轮批次报告、审计、决策简报、证据 |
+| `docs/planning/integrate-sc-mini/tasks/` | 108 | 3,850 | 任务单与派发提示词 |
+| `docs/planning/integrate-sc-mini/PROGRESS-ARCHIVE-*.md` 等顶层 21 份、`docs/planning/phase1-production-readiness.md`、`docs/审查-2026-07-28.md`、`docs/审查-pattern提案-2026-08-19/`、`docs/spec-2026-07-28.md`、`docs/progress-2026-08-03.md`、`docs/patterns/pattern-review-2026-08-25.md`、`docs/mvp/document-consistency-report.md` | 34 | 14,346 | 轮次日志归档、早期计划与快照审查 |
 
 顶层 21 份指：`PROGRESS-ARCHIVE-*.md` 七份、`S3D-PROGRESS.md`、`R6-dispatch.md`、`R6-summary.md`、`R7-summary.md`、`R8-B-batch-decision.md`、`R8-pending-decisions.md`、`R9-decision2-itemized.md`、`00-errata-2026-10-03.md`、`00-decision-*.md` 三份、`2026-10-02-data-projection-*.md` 两份。
 
@@ -66,4 +66,5 @@ git worktree add /tmp/scc-docs-archive docs-archive-2026-11-24
 | `integrate-sc-mini/code-mapping.md` | 诊断码映射；`internal/diagnostic/analysis_codes_test.go` 直接读取 |
 | `integrate-sc-mini/reports/DECISION-2026-11-24-convergence.md` | 当前待裁简报 |
 | `integrate-sc-mini/tasks/convergence-roadmap-2026-11-24.md` | 当前路线图 |
+| `integrate-sc-mini/reports/sc-mini-capability-audit-2026-10-19/` 的 `INDEX.md`、`CAP-PERM-review.md`、`CAP-PRESENT-review.md` | `spec/09`、`spec/11`、`spec/12` 用 Markdown 链接指向它们；`internal/conformance/spec_quality_test.go` 的 `TestSpecMarkdownLinksResolve` 要求链接可解析。该目录其余文件已移出 |
 | `realsee-blind-audit/` | 路线图 P1 的输入 |
