@@ -1,0 +1,33 @@
+角色：WorkBuddy 主会话（本单**禁止再派 subagent**；单批单会话，防上下文膨胀与无效循环）。
+
+批次：<BATCH>（取值 E1-AU | E1-PD | E1-PT | E2-SO | E2-PO | E2-SEC，一次只做一个）
+仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
+数据源（只读）：/Users/edo/Projects/realsee
+
+必读（按序，读完即开工，不要扩展阅读）：
+- docs/planning/realsee-blind-audit/EXTRACT-STANDARD.md（全文，尤其 §1 禁读清单、§2 schema、§4 词汇隔离、§5 计数锚点）
+- docs/planning/realsee-blind-audit/PLAN.md §3（权重表）与 §4（硬覆盖清单）
+- realsee：routes/api.php（作为唯一入口索引）、doc/product-model.d2、doc/tbl-define.d2、doc/需求.md（仅线索）
+
+任务：
+1. 先做 census：对 <BATCH> 范围内的 Model/Policy/Request/Route 逐条计数，写 data/census.<BATCH>.jsonl；
+   与全局锚点核对（133 Models｜123 migrations｜30 Policies｜117 Request｜75 Controllers｜api.php 742 行｜44 Enum）。差 >0 不交。
+2. 按入口法（Route → Controller → Request/Policy → Model/Migration，单向走，⛔ 不通读 app/**）抽取需求点，
+   写 data/requirements.<BATCH>.jsonl，一行一 JSON，字段严格按 EXTRACT-STANDARD §2（id/flow/kind/source/weight/intent/assertion/oracle/generality/status）。
+3. 每条 intent 与 assertion 用**业务语言**写，禁止出现本仓 Pattern 名、IR/CapIR 键、诊断码、RFC 编号、target 词汇、框架词法（§4 禁词表）。
+   自检必须实跑并把输出贴进 closeout：
+   grep -nE 'CapIR|BIR|presentation\.x6|document_flow|master-detail|audit-log|field_rules|usable_in|PRES-[0-9]|KERN-[0-9]|RFC-00|column_types|cel_types' data/requirements.<BATCH>.jsonl
+   期望零命中。
+4. 覆盖 PLAN §4 中属于本批的硬覆盖项（E1-AU→1；E1-PD→2/3/5；E1-PT→4；E2-SO→6/7/10；E2-SEC→8/9），
+   缺任一项在 closeout 明写「未覆盖 + 原因」，不许沉默跳过。
+5. 同一规则在 realsee 两处实现不一致（典型：Policy 与 FormRequest 各写一遍校验）⇒ status=blocked 并并列两处行号，⛔ 自行择一。
+6. E1-PT 特别注意：realsee 明文区分 Partner ≠ Tenant、PartnerBalance ≠ TenantCredit，四者不得合并成一个概念。
+7. 写 wb-closeout.<BATCH>.md，≤ 40 行：census 数字、点数与 kind 分布、§4 自检实跑输出、blocked 清单、未覆盖硬项。
+
+全局禁止：
+- 修改本仓任何代码/模板/spec/RFC/registry（internal/** templates/** patterns/** spec/** docs/rfcs/**）；本单只允许写 docs/planning/realsee-blind-audit/data/** 与 wb-closeout.<BATCH>.md
+- 读 spec/** theory/** patterns/** internal/** docs/rfcs/**（独立性污染，读了本批作废）
+- 为了让需求"看起来能被本项目表达"而调整描述口径 —— 需求清单先于编译器能力判定，冻结后只能靠 amendments.md 更正
+- 写 .workbuddy/memory/**；开新诊断号；regen golden；跑全量 conformance
+- 未经允许不 commit（交回后由 owner/lead 复核再提交）
+- 不要输出对 realsee 的改进建议，也不要评价本项目能否表达 —— 那是 W1/W3 的事

@@ -491,6 +491,8 @@ R16–R19 的**有效结论**已并入本文件 **§5 十五条判据**。
 | R71 | `PRES-073` `advisory.when_absent` 反例落地（12 条，恰好 1 条；`reports/R71-pres073-when-absent.md`） |
 | R72 | D-46 号位 `I18N-013` 落地 + README 对齐（`reports/R72-i18n013.md` / `R72-readme.md`） |
 | R73 | BM Editor Web UI 走查：14 项，1 阻断（预览 404/白屏）+ 3 严重（切场不挡未保存 / 保存重排两份 YAML / 无 URL 态）（`reports/bm-editor-ui-audit-2026-11-12.md`）。首轮零代码改动 |
+| R74 | 表单字段错位（owner 报「实体名/显示名不齐」）。根因在 `.ui-field`：`form-grid` 的网格项被拉满整行高，字段内部的行再去分摊多出来的高度，于是没有 `field-help` 的字段把自己的控件往下推、还把它拉高。修法两行 CSS（`align-content: start` + 清掉 help/error 的 UA 外边距，仅剩既有的 4px 网格 gap）。走查 9 个示例项目 × 全部导航/标签页，零错位；`scripts/bm-editor-e2e.mjs` 42/42 |
 | R73-fix | 上述 14 项：12 项已修，§3.2「切场挡未保存」试做后回退（草稿本就跨场景存在，确认框是假承诺），§3.6「EN 中文残留」判为用户数据不修。主要改动：预览改「首开懒构建」（编译点击 39 ms）、`<base href>`/MIME/JSON-404；YAML 写回就地替换（1 行 diff，另一份 0 行）；新增 `#/p/<project>/<scene>` 路由；输入 250 ms 防抖；`useModalFocus` 焦点陷阱；`POST /api/logout` 真失效服务端会话。预览目录补 LRU 清理（保留最新 6 个 + 一小时护栏 + 打开预览刷新访问时间，本机 438 MB → 129 MB）。验证：`go test ./cmd/bm-editor/ ./internal/bmedit/...` 全绿（新增 15 + 4 例，含反向验证）、`scripts/bm-editor-e2e.mjs` **42/42**（同报告 §6） |
+| R75 | 本机调试体验（owner 报「每次启动都换 token，不方便调试；希望能固定 token，并通过 HTTP 让进程退出」）。范围**仅 Go 服务侧**，Vue 不动：新增可选 `bm-editor.yaml`（仓库根，gitignored；`bm-editor.yaml.example` 入库）+ `--config` 覆盖；`token:` 固定 token，缺文件/缺键保持每次随机 64-hex；`POST /api/shutdown` 只校验 token 与 Origin/Referer、**不要求 CSRF 头**（owner 明示选择：它是 curl 目标而非浏览器路径，其余检查不放松），返回 200 后异步 graceful shutdown。配置优先级 flag > 文件 > 默认；显式 `--config` 指向不存在的路径报错而非静默降级。验证：`go test ./cmd/bm-editor/` 全绿（新增 5 例，含真实二进制起来→401 不停服→带 token 停服的端到端用例）；e2e 脚本的 token 正则放宽以兼容非 64-hex 的固定值 |
 
 ---
