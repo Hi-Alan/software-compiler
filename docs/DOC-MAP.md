@@ -24,6 +24,7 @@
 | 理论体系（非规范） | `theory/README.md` |
 | 旁路权限运行时 | `packages/sra-laravel/README.md` |
 | 文档治理 | `docs/governance/` |
+| 已移出工作树的历史过程文档 | `docs/planning/ARCHIVE.md`（git 标签 `docs-archive-2026-11-24`） |
 
 **不要**用下列东西判断当前实现进度：`docs/planning/**/reports/`、`docs/审查-*`、`docs/spec-2026-*.md`、`docs/progress-*.md`、`output/`、`.workbuddy/memory/`、`.codebuddy/memory/`。
 

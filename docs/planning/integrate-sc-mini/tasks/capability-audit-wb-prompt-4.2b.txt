@@ -1,5 +1,0 @@
-补全 spec/03 与 level-2-profile 中 reporting 的 MUST（非仅 L2-RPT-001 informative）；对照 patterns/registry/reporting.yaml 与 internal/pattern/reporting.go。不展开分析轨 session（留给 4.6）。
-
-必读：capability-audit-rulings-workbuddy.md；cap-audit-batch4-closeout.md。
-
-产出：更新 reports/cap-audit-batch4-closeout.md §4.2 为「完成」。

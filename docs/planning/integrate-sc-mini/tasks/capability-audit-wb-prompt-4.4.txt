@@ -1,7 +1,0 @@
-新建 spec/09-data-projection.md + docs/rfcs/RFC-0027-data-projection.md（draft）；吸收 ADR-0001 / internal/projection 四层 L1–L4；R4 声明未执行与 DP 裁剪关系写一句。
-
-必读：capability-audit-rulings-workbuddy.md GAP-PERM-1；reports/sc-mini-capability-audit-2026-10-19/CAP-PERM-review.md。
-
-禁止：与 spec/10 撞号（10 已用于 target 词汇）。
-
-产出：reports/cap-audit-batch4-4-closeout.md

@@ -1,7 +1,0 @@
-角色：WorkBuddy（DECISION · GAP-INFRA-3 文档收口）。
-
-cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-
-必读：spec/06 §5.3.2；impl-9/15/16 closeout；DECISION GAP-INFRA-3 行。
-
-任务（impl-25）：DECISION 表 GAP-INFRA-3 事实列更新为「§5.3.2 已立法；PAT/PRES/KERN/PROC + status 闸门已施工」；行下脚注「机制包默认 A 已收口（impl-9/15/16/25）」。若 spec/06 Informative 仍写 PROC/KERN 待补，改一致。写 closeout；**不改 Go**。禁止 commit、memory。

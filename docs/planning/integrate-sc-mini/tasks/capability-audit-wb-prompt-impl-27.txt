@@ -1,7 +1,0 @@
-角色：WorkBuddy（DECISION · GAP-INFRA-5 + STALE-INFRA-1，M 面）。
-
-cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-
-必读：spec/07 §4.2；RFC-0032；`conformance/extensions/*/manifest.yaml` 真实字段；cap-audit-batch4-8-closeout。
-
-任务（impl-27）：重写 spec/07 §4.2 示例/manifest 说明，与现仓 extension 形态一致（字段名、断言键、目录布局）；STALE-INFRA-1 随本单一并脚注。指针 RFC-0032 §5。DECISION 双脚注 + closeout。禁止改 runner Go（除非 typo 注释）；禁止 regen golden、commit、memory。

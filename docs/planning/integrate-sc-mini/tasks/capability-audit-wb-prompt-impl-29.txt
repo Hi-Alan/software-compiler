@@ -1,7 +1,0 @@
-角色：WorkBuddy（DECISION · GAP-INFRA-8，M 面）。
-
-cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-
-必读：RFC-0032 once/staging；spec/07 §4.4；impl-5 closeout；`.once` / onceabi 若存在。
-
-任务（impl-29）：补 spec/07 §4.4（或 RFC-0032 指针段）写清 once 写入、staging 所有权、once-ABI golden 纪律（与 impl-5 not_run 并列 inform）。DECISION 脚注 + closeout。禁止改 Go、commit、memory。

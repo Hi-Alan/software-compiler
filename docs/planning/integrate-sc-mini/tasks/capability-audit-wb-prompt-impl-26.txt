@@ -1,7 +1,0 @@
-角色：WorkBuddy（DECISION · GAP-INFRA-2，M 面）。
-
-cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-
-必读：spec/06 §5.3；spec/level-1-profile.md 诊断码表（约 170–190）；DECISION GAP-INFRA-2。
-
-任务（impl-26）：选项 A — diff Profile 与 §5.3/§5.3.5 冲突行：删或改 Profile 重复/漂移条件表，改为指针 spec/06 §5.3（N7）；保留 Level 专有条目。不得削弱已有 MUST。DECISION 脚注 + closeout + 列出改动的文件与行号。禁止改 Go、commit、memory。

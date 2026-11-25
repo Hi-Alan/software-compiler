@@ -1,7 +1,0 @@
-角色：WorkBuddy（DECISION · GAP-INFRA-9，M 面）。
-
-cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-
-必读：spec/07；conformance/ 目录结构；RFC-0032 T2；DECISION GAP-INFRA-9。
-
-任务（impl-30）：在 spec/07 增 MUST/informative 段：列 T0/T1/T2 断言族（verify/runtime/scenarios/negative_patch 等）并指针 `conformance/extensions/`、`conformance/targets.yaml`。DECISION 脚注 + closeout。禁止 commit、memory。
