@@ -42,6 +42,7 @@
 
 | 项 | 落点 |
 |---|---|
+| W0 抽取尚未开始：2026-11-24 首批 `E1-AU` 派发两次都没有产出。MCP 通道返回「需要登录」；CLI 通道（模型 ID 须小写 `deepseek-v4.1-flash`）在默认权限模式下被拒绝读取 `/Users/edo/Projects/realsee`、执行命令和写文件。用哪种权限模式重派由 owner 定 | 派发 prompt 模板：`../realsee-blind-audit/wb-prompt-extract.txt` |
 | 本 worktree 有别的会话在 `cmd/bm-editor/`、`templates/vue-bm-editor/`、`docs/rfcs/RFC-0007` 的未提交改动，后两处在盲测红线内，且编辑器新功能已冻结。去留由 owner 定 | `git status --short` |
 | 归档前抽出的 14 条遗留未闭合项（含原 #23 `decimal` 跨层 CEL 类型、原 #29 gin skeleton 单测执行路径） | [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) §7 |
 
