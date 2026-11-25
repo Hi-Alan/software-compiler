@@ -2,11 +2,12 @@
 
 批次：<BATCH>（取值 E1-AU | E1-PD | E1-PT | E2-SO | E2-PO | E2-SEC，一次只做一个）
 仓库 cwd：/Users/edo/Projects/software-compiler-worktrees/integrate-sc-mini
-数据源（只读）：/Users/edo/Projects/realsee
+数据源（只读）：/Users/edo/Projects/realsee（钉在提交 f7b6552；不要在该目录写任何文件）
 
 必读（按序，读完即开工，不要扩展阅读）：
 - docs/planning/realsee-blind-audit/EXTRACT-STANDARD.md（全文，尤其 §1 禁读清单、§2 schema、§4 词汇隔离、§5 计数锚点）
-- docs/planning/realsee-blind-audit/PLAN.md §3（权重表）与 §4（硬覆盖清单）
+- docs/planning/realsee-blind-audit/EXTRACT-STANDARD.md §10.1（按 kind 取权重的表、blocked 的收紧定义；与前文冲突时以 §10.1 为准）
+- docs/planning/realsee-blind-audit/PLAN.md 只读 §3（权重表）与 §4（硬覆盖清单）；⛔ 不要读该文件的 §9 及其引用的任何文件
 - realsee：routes/api.php（作为唯一入口索引）、doc/product-model.d2、doc/tbl-define.d2、doc/需求.md（仅线索）
 
 任务：
@@ -31,3 +32,6 @@
 - 写 .workbuddy/memory/**；开新诊断号；regen golden；跑全量 conformance
 - 未经允许不 commit（交回后由 owner/lead 复核再提交）
 - 不要输出对 realsee 的改进建议，也不要评价本项目能否表达 —— 那是 W1/W3 的事
+
+派发方式（lead 用，2026-11-24）：
+docs/planning/integrate-sc-mini/scripts/workbuddy-cli.local.sh -y --permission-mode bypassPermissions --model deepseek-v4.1-flash -p "$(cat <替换好 BATCH 的本文件>)"

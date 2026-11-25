@@ -139,3 +139,32 @@ grep -nE 'CapIR|BIR|presentation\.x6|document_flow|master-detail|audit-log|field
 `docs/planning/realsee-blind-audit/wb-closeout.<batch>.md`（≤ 40 行：实跑证据 + 未完成项 + blocked 清单）
 
 ⛔ 不写 `docs/planning/integrate-sc-mini/reports/**`，⛔ 不写 `.workbuddy/memory/**`，⛔ 不碰本仓代码与模板（PLAN §2 红线 1）。
+
+---
+
+## 10. 修订（只追加，§0 至 §9 原文不改）
+
+### 10.1 2026-11-24：首批 `E1-AU` 复核后的三项口径（owner 裁定）
+
+**按 `kind` 取权重（六批统一）**
+
+| `kind` | `weight` | 说明 |
+|---|---|---|
+| `entity` | 1 | 一个模型一条 |
+| `field` | 1 | 一个字段一条；同一字段的校验键与列定义合并进这一条的 `source` |
+| `relation` | 1 | 逐关系 |
+| `constraint` | 1 | 逐约束 |
+| `rule` | 2 | 从业务代码里抽出的行为规则，逐条 |
+| `action` | 2 | 逐路由，**包括列表、详情、下拉等只读路由** |
+| `state` | 2 | 逐状态 |
+| `permission` | 2 | 逐方法 |
+| `presentation` | 0 | 只登记，本轮不计 |
+| `infra` | 0 | 只登记，判据见 §3 |
+
+只读路由不是 infra。§3 的 infra 清单是闭集，不得类推。
+
+**`blocked` 的定义收紧**
+
+- 只在这种情况用 `blocked`：同一条规则在两处有实现，两处给出不同的业务结果。两处行号并列，不得择一。
+- 下列情况不是 `blocked`，按代码的单一事实写成 `ok`：缺少约束（如没有唯一键）、缺少权限检查、没有调用方的死代码、校验了但不落库的字段。`assertion` 写代码实际表现出的结果。
+- `blocked` 条目照常登记 `weight`，但**不进分母**。合并时单独统计它的条数与权重合计。
