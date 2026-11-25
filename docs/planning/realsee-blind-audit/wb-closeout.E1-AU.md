@@ -1,5 +1,9 @@
 # closeout E1-AU（AutoCodeRule/AutoCodeExpr + 单据号使用点）
 
+> **Doc-status:** snapshot
+> **As-of:** 2026-11-24
+> **Authority:** no（WorkBuddy 交回的原文；本头部由 lead 为通过文档校验而加，正文未改；批次未冻结）
+
 ## 1. census（realsee @ f7b6552 实跑）
 133 Models ｜ 123 migrations ｜ 30 Policies ｜ 117 `*Request.php` ｜ 75 Controllers ｜ `routes/api.php` 742 行 ｜ 44 `Enum*` 文件 —— 与 §5 锚点一致，diff 0（census 首行 `type=anchor` 记 expected/actual）。
 命令：`ls app/Models/*.php|wc -l`、`ls database/migrations/*.php|wc -l`、`ls app/Policies`、`find app -name '*Request.php'`、`ls app/Http/Controllers/**/*.php`、`wc -l routes/api.php`、`find app -name 'Enum*.php'`（44 含 `EnumOptionPickController.php`）。
