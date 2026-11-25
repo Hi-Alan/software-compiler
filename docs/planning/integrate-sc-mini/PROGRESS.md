@@ -13,7 +13,7 @@
 | 项 | 状态 |
 |---|---|
 | **当前断点** | 收敛路线图 P1（realsee 盲测）：W0 已完成，W1 未开始。权重表已冻结（[../realsee-blind-audit/PLAN.md](../realsee-blind-audit/PLAN.md) §9；口径澄清见 §9.2）。六批需求清单已冻结，数字见 [../realsee-blind-audit/wb-closeout.W0.md](../realsee-blind-audit/wb-closeout.W0.md) |
-| **下一步** | 开新会话做 W1（单会话手写 Business IR）。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
+| **下一步** | 开新会话做 W1（单会话手写 Business IR）。**盲测在另一个 worktree 做**：`/Users/edo/Projects/software-compiler-worktrees/realsee-blind`，分支 `blind/realsee`；入口与进度都在 [../realsee-blind-audit/HANDOFF.md](../realsee-blind-audit/HANDOFF.md)，盲测期间本文件不再记录盲测进度。分步计划见 [tasks/convergence-roadmap-2026-11-24.md](tasks/convergence-roadmap-2026-11-24.md) |
 | **已交付** | 整合计划 22 个正式任务；T2 通用性整改（0 open、4 by-design）；能力审计波次 7 至 10；BM Editor Web UI 2.0 及其后续修复。明细在归档标签里 |
 | **默认管线** | v2。`--pipeline v1` 会被拒绝，v1 已删除 |
 | **冻结** | 见路线图 §2（owner 2026-11-24 已确认）。盲测期间禁止修改 `internal/**`、`patterns/registry/**`、`templates/**`、`spec/**`、`docs/rfcs/**`；被测编译器钉在提交 `959afba` |
